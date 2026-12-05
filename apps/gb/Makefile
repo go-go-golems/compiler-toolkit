@@ -7,7 +7,7 @@ RT_SRC := runtime/gb_core.c runtime/gb_ppu.c runtime/gb_interp.c runtime/gb_run.
 RT_HDR := runtime/gb.h runtime/gb_apu.h runtime/gb_cpu.h runtime/ppu_span.h runtime/gb_script.h runtime/gen/interp_ops.inc
 B := build
 
-.PHONY: all host gen clean cpu-test
+.PHONY: all host gen clean cpu-test image-tool
 all: host
 
 # the interpreter's cases, generated from the instruction table
@@ -54,3 +54,9 @@ cpu-test: $(CPU_VEC) $(CPU_BINS)
 
 clean:
 	rm -rf $(B)
+
+# the image loader (runtime/gb_image.c) on the host, for tests/image/
+image-tool: $(B)/tests/image_tool
+$(B)/tests/image_tool: runtime/gb_image.c runtime/gb_image.h runtime/gb_abi.h runtime/gb.h tests/image/image_tool.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -Iruntime runtime/gb_image.c tests/image/image_tool.c -o $@

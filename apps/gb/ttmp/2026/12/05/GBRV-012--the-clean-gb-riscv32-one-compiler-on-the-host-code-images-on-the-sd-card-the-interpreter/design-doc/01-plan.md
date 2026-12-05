@@ -77,20 +77,33 @@ docs/            architecture, the image format, provenance (which lab ticket ea
 ## 4. The code image
 
 Lab GBRV-006 §3.3 designed an image encoded for a fixed `link_base`. Here the image is relocatable instead, so the
-loader can put it wherever the PSRAM alias is mapped:
+loader can put it wherever the PSRAM alias is mapped. The format is specified in `runtime/gb_image.h`; in short:
 
-- the encoder works at base 0 and records every place that depends on the final address;
-- the code never calls relaxed `jal`s into the runtime (the runtime is in flash, more than 1 MiB away), so the layout
-  does not depend on the base;
-- three relocation kinds: a call (`auipc`+`jalr`) to runtime symbol *s*; a `lui`/`addi` (or load) pair of an image
-  address; a 32-bit word holding an image address (jump tables).
+- each region is encoded alone at a nominal base (`0x4a000000`; the encoder does not model code within 256 KiB of
+  address 0, so not at 0) with the runtime's functions 160 MB away, so no call of the runtime is relaxed and the
+  layout cannot depend on the address (the encoder reports `baseFree`, and the writer refuses code that is not);
+- the encoder lists every place whose bits depend on the address. Four kinds: a call (`auipc`+`jalr`) of runtime
+  function *s*; a `lui` (`%hi`) and an `addi` or load (`%lo`) of an address in the image (a jump table's, a
+  function's); a 32-bit word holding an address in the image (a jump table's entries). In the file those bits are
+  zero; everything else (branches, jumps, calls inside the code) is relative;
+- regions follow each other at 4-aligned offsets; a block table (bank, pc, maxcyc, entry, region), sorted by bank and
+  pc, becomes the runtime's `gb_bank_blocks` at load.
 
-Header: magic, format version, `abi_hash` (the `gb_t` offsets the code bakes in, and the runtime symbol list),
-`rom_crc32`, `compiler_hash`, the options, sizes and offsets of code, block tables and relocations, a CRC of the rest.
-The loader refuses any mismatch and the game runs on the interpreter.
+Header: magic, format version, sizes and offsets, a CRC-32 of the rest, flags (RVC), the ROM's CRC-32 and bank count,
+the **ABI string** and an info string. The ABI string is the `gb_t` offsets and constants the code bakes in and the
+runtime functions it calls, `a=0;b=1;…;ent_fn=8;syms=gb_read_slow,gb_write_slow`, from one list in
+`runtime/gb_abi.h`: the runtime formats it (`gbi_abi`), `tools/gb-layout.mjs` asks the RV32 compiler for the values
+(`compiler/gb-layout-rv32.json`, the compiler's `L`), and the loader compares the two strings, naming the first entry
+that differs. The info string (game, region count, compiler version with a hash of `compiler/`, toolkit version) is for
+people. The loader refuses any mismatch, and the game runs on the interpreter.
 
-**Host check of the loader:** encoding at base B directly and loading the base-0 image at B with the loader's C code
-must give the same bytes. That checks the relocations on every region without the board.
+On the SD card an image lives at `gbrv/<ROM CRC-32>/images/<game>.gbimg`, beside the lab's `save.sav` and `game.txt`
+(`gbrv image GAME --sd MOUNT` writes it there).
+
+**Host check of the loader:** the C loader (`runtime/gb_image.c`, built on the host as `tests/image/image_tool.c`)
+places an image at three bases; each region must equal the region encoded directly at base + its offset, and the block
+tables must point every block at its region's function. On the synthetic program in `npm test` (every relocation
+kind, with and without RVC, and each refusal), and on the three games in `npm run image-check`.
 
 ## 5. How each part is checked
 

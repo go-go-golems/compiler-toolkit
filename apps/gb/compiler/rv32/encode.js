@@ -27,13 +27,23 @@
 // fixed point over gas's addresses, followed by ld's deletions, not a minimal one over the final addresses.
 //
 // Calls of the module's host functions go to the addresses in `syms` (our runtime's gb_read_slow and gb_write_slow);
-// nothing else is resolved outside the modules, so the code needs no relocation once placed at `base`.
+// nothing else is resolved outside the modules.
+//
+// Relocations (for code images, compiler/image.js): the bytes depend on `base` only where they hold an absolute
+// address or reach the runtime, and the encoder lists those places, as offsets from `base`:
+//   { at, kind: 'call', sym }        auipc at `at`, jalr at at+4: a call of runtime function `sym` (HOST's names)
+//   { at, kind: 'hi20', value }      lui at `at`: %hi(base + value)
+//   { at, kind: 'lo12', value }      an I-type (addi, a load) at `at`: %lo(base + value)
+//   { at, kind: 'abs32', value }     a 32-bit word: base + value (a jump table's entry)
+// Everything else is relative to the code (branches, jumps, calls within the module). The layout itself does not
+// depend on `base` unless a call of the runtime was relaxed (the runtime within 1 MiB of the code): then `baseFree`
+// is false and the code cannot be moved.
 // Not modelled (an error if met): addresses within 256 KiB of 0 or of 4 GiB, where ld would relax a lui into c.lui or
 // an x0-relative access, or a call into `jalr rd, addr(x0)`; a global pointer (the link defines none).
 //
 //   encodeModule(m, mfs, { base, syms, rvc = true, maxAlign = 4 })
 //       -> { bytes: Uint8Array, funcs: Map(name -> address), size, tables, insts, c16, calls: { far, jal, cjal },
-//            text, tableBytes, gas: { rounds, sweeps }, slack: { ret, br, call } }
+//            text, tableBytes, gas: { rounds, sweeps }, slack: { ret, br, call }, relocs, baseFree }
 //       size = text + tableBytes + alignment padding; c16: compressed instructions; gas: relax_segment calls and
 //       relaxation sweeps, summed over functions; slack: bytes the tools leave by being conservative (see below)
 //   encodeModules([{ m, mfs }, ...], opts) -> the same for several modules linked in order (functions, then tables)
@@ -335,6 +345,8 @@ function encodeModules(mods, { base, syms = {}, rvc = true, maxAlign = 4 } = {})
     return a;
   };
   const stats = { insts: 0, c16: 0, calls: { far: 0, jal: 0, cjal: 0 } };
+  const relocs = [];
+  let baseFree = true;
   // slack (rvc only, information, not used): bytes a minimal choice would save at these final addresses, where the
   // tools are conservative or literal: ret/jalr — `jalr zero|ra, 0(rX)` as printed stays 32-bit, c.jr/c.jalr would do;
   // br — gas sized the branch or jump on its own addresses (nops and pads included), a shorter form reaches now;
@@ -386,6 +398,10 @@ function encodeModules(mods, { base, syms = {}, rvc = true, maxAlign = 4 } = {})
         }
         case CALL: {
           const off = (fnAddr(sec, mi.sym.fn) - pc) | 0;
+          if (sec.funcs.get(mi.sym.fn).host) {
+            if (it.n === 8) relocs.push({ at: pc - base, kind: 'call', sym: HOST[mi.sym.fn] });
+            else baseFree = false;
+          }
           if (rvc) slack.call += it.n - (!validJ(off) ? 8 : C.cjOk(off) && it.rd <= 1 ? 2 : 4);
           if (it.n === 8) {
             const { hi, lo } = ISA.split(off);
@@ -403,22 +419,34 @@ function encodeModules(mods, { base, syms = {}, rvc = true, maxAlign = 4 } = {})
         }
         case ABS:
           if (mi.op === 'la') {
+            if (sec.funcs.get(mi.sym.fn).host) throw new Error('p4/encode: the address of a runtime function (la) is not relocatable');
+            relocs.push({ at: pc - base, kind: 'hi20', value: fnAddr(sec, mi.sym.fn) - base }, { at: pc + 4 - base, kind: 'lo12', value: fnAddr(sec, mi.sym.fn) - base });
             const { hi, lo } = ISA.split(fnAddr(sec, mi.sym.fn) | 0);
             emit(pc, 4, W({ op: 'lui', rd: mi.rd, imm: hi }));
             emit(pc + 4, 4, W({ op: 'addi', rd: mi.rd, rs1: mi.rd, imm: lo }));
-          } else if (mi.op === 'lahi') emit(pc, 4, W({ op: 'lui', rd: mi.rd, imm: ISA.split(table(mi.sym.table) | 0).hi }));
-          // %lo(table + imm), as the assembler resolves the printed operand
-          else emit(pc, 4, W({ ...mi, imm: ISA.split((table(mi.sym.table) + (mi.imm | 0)) | 0).lo }));
+          } else if (mi.op === 'lahi') {
+            relocs.push({ at: pc - base, kind: 'hi20', value: table(mi.sym.table) - base });
+            emit(pc, 4, W({ op: 'lui', rd: mi.rd, imm: ISA.split(table(mi.sym.table) | 0).hi }));
+          } else {
+            // %lo(table + imm), as the assembler resolves the printed operand
+            relocs.push({ at: pc - base, kind: 'lo12', value: table(mi.sym.table) + (mi.imm | 0) - base });
+            emit(pc, 4, W({ ...mi, imm: ISA.split((table(mi.sym.table) + (mi.imm | 0)) | 0).lo }));
+          }
           break;
       }
     }
-  for (const t of tables) t.labels.forEach((i, k) => put(tableAt.get(t.id) + 4 * k, 4, label(t.sec, i)));
+  for (const t of tables)
+    t.labels.forEach((i, k) => {
+      relocs.push({ at: tableAt.get(t.id) + 4 * k - base, kind: 'abs32', value: label(t.sec, i) - base });
+      put(tableAt.get(t.id) + 4 * k, 4, label(t.sec, i));
+    });
   const funcs = new Map(secs.map((s) => [s.fn, s.addr]));
   // text: the functions' code; tableBytes: the jump tables; the rest of size is alignment padding
   const text = secs.reduce((a, s) => a + s.code, 0);
   const tableBytes = tables.reduce((a, t) => a + 4 * t.labels.length, 0);
   const gas = { rounds: secs.reduce((a, s) => a + s.rounds, 0), sweeps: secs.reduce((a, s) => a + s.sweeps, 0) };
-  return { bytes, funcs, size, tables: tables.length, insts: stats.insts, c16: stats.c16, calls: stats.calls, text, tableBytes, gas, slack };
+  relocs.sort((a, b) => a.at - b.at);
+  return { bytes, funcs, size, tables: tables.length, insts: stats.insts, c16: stats.c16, calls: stats.calls, text, tableBytes, gas, slack, relocs, baseFree };
 }
 
 const encodeModule = (m, mfs, opts) => encodeModules([{ m, mfs }], opts);

@@ -7,3 +7,5 @@
   equal to the lab's (profiles and 8,000-frame hash lists identical).
 - Phase 4: the compiler as ES modules on `@go-go-golems/compiler-toolkit` 0.1.0; book code owned; irwb replaced by
   the toolkit's dataflow, loops and dominators; `npm run golden`: all 1,728 regions equal to the lab's, norvc and rvc.
+- Phase 5: code images: format (`runtime/gb_image.h`), writer (`compiler/image.js`, `gbrv image`), the C loader
+  (`runtime/gb_image.c`); placed by the loader at three bases, all regions of the three games equal direct encoding.

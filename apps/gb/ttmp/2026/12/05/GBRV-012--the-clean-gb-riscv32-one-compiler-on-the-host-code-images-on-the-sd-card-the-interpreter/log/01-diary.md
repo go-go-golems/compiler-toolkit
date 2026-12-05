@@ -219,7 +219,7 @@ and 8,000-frame frame and sound hash lists are identical for all three games.
 **User prompt (verbatim):** see Step 1.
 **Assistant interpretation:** Plan phase 3.
 **Inferred user intent:** The emulator half of the product, proven identical to the lab's.
-**Commit (code):** 4a646c4 — "GBRV-012 phase 3: the runtime, the host emulator and the CPU test; JS as ES modules"
+**Commit (code):** 4a646c4 — "GBRV-012 phase 3: the runtime and host emulator, identical to the lab's" (corrected in Step 5: Step 4 first quoted this message wrongly)
 
 ### What I did
 - **Copied unchanged** from the lab (714a976): `runtime/*.c`, `runtime/*.h`, `runtime/gen/interp_ops.inc`,
@@ -301,7 +301,7 @@ all 1,728 regions of the three games are byte-identical to the lab's, with and w
 **User prompt (verbatim):** see Step 1.
 **Assistant interpretation:** Plan phase 4.
 **Inferred user intent:** One compiler, on the published toolkit, provably the lab's.
-**Commit (code):** see the commit that adds this step (hash in Step 5).
+**Commit (code):** d218d47 — "GBRV-012 phase 4: the compiler on the published toolkit, equal to the lab's on all 1,728 regions"
 
 ### What I did
 - **Toolkit from npm:** `npm install --before="$(date -u +%Y-%m-%dT%H:%M:%SZ)" --save-exact
@@ -408,4 +408,109 @@ all 1,728 regions of the three games are byte-identical to the lab's, with and w
 ### Technical details
 - Golden encoding: base `0x4a000000`, `gb_read_slow 0x480946fa`, `gb_write_slow 0x48094a00` (from the tables).
 - A row is `[blocks, instructions, crc32(JSON of the records), norvc bytes, norvc crc32, rvc bytes, rvc crc32]`.
+
+## Step 5: Code images: the format, the writer, the C loader and its host check
+
+A game's compiled regions now become one relocatable file, a code image, that the firmware can load at whatever
+address its code cache has. The encoder lists every place whose bits depend on the address, the writer stores those
+bits as zeros, and the loader's portable half (`runtime/gb_image.c`) checks the file and fills them in. The image
+carries the `gb_t` layout it was compiled for as a string; the runtime formats its own from the same list in
+`runtime/gb_abi.h`, so a firmware whose `gb_t` differs refuses the image and names the field. The host check passes on
+all three games: each image, placed by the C loader at three bases, is every region encoded directly at its address.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Plan phase 5.
+**Inferred user intent:** Compiled code reaches the board as a file on the SD card, checked before it runs.
+**Commit (code):** see the commit that adds this step (hash in Step 6).
+
+### What I did
+- **`runtime/gb_abi.h`:** one X-macro list of what compiled code bakes in: the 29 `gb_t` offsets, pointer size,
+  `GB_RESYNC_ALL`, the lookup cache's size and entry shape, `gb_block_ent`'s offsets (the golden layout's 37 keys, in
+  its order), and the runtime functions (`gb_read_slow`, `gb_write_slow`).
+- **`tools/gb-layout.mjs`** (from the lab's `hir/ours/gbt.js`): compiles the list with the host cc (names, host values)
+  and with `riscv32-esp-elf-gcc -S` (RV32 values from the `.word` lines); `--write` stores
+  `compiler/gb-layout-rv32.json`; without it, exits 1 when the file differs from the toolchain.
+- **Encoder:** `encodeModules` returns `relocs` (`call` with the runtime symbol, `hi20`/`lo12`/`abs32` with an offset
+  from the base) and `baseFree` (false when a runtime call was relaxed). `la` of a runtime function throws: never
+  emitted, and not relocatable as designed.
+- **`compiler/image.js`:** `buildImage` compiles and encodes each region alone at `0x4a000000` with the runtime
+  stand-ins at `0x40000000`/`0x40000010` (160 MB away), clears the relocated bits, lays regions at 4-aligned offsets,
+  sorts the block table and refuses a block in two regions; `readImage`; `abiString(L)`; `compilerId()` (package
+  version, sha256 of `compiler/`, toolkit version).
+- **Format** (specified in `runtime/gb_image.h`): 96-byte header, CRC-32 of bytes [24, end), flags (RVC), ROM CRC and
+  banks, ABI string, info string, code, regions (16 B), blocks (12 B), relocations (12 B).
+- **`runtime/gb_image.c`:** `gbi_open` checks header, CRC, every table's bounds and order, each block (bank, pc,
+  region, entry) and each relocation (kind, bounds, alignment, the instruction it sits on, zero bits, no overlap);
+  `gbi_abi`, `gbi_check_abi` (names the first differing entry), `gbi_check_rom`, `gbi_relocate`, `gbi_blocks`.
+- **Host check:** `tests/image/image_tool.c` (the loader as a command: `abi`, `check`, `place`; `make image-tool`),
+  `tests/image/lib.mjs` (place at `0x4a000000`, `0x4a123454`, `0x40800000` with the lab's runtime addresses; compare
+  each region with `encode` at base + offset, and the block tables with the image's blocks),
+  `tests/image/image.test.mjs` (synthetic program: placement with and without RVC, every relocation kind present,
+  acceptance for its ABI and ROM, seven refusals), `tests/image/check.mjs` (`npm run image-check`, the games).
+- **`tools/gbrv.mjs`:** `records GAME`, `image GAME [--norvc] [--out FILE] [--sd MOUNT]` (also writes
+  `MOUNT/gbrv/<crc>/images/GAME.gbimg` and `game.txt`), `inspect FILE`.
+- Plan §4 rewritten to what was built.
+
+### Why
+- A nominal base instead of base 0: the encoder throws for code within 256 KiB of address 0 (where `ld` would relax a
+  `lui` into `c.lui` or an x0-relative access, which it does not model). At a base far from the runtime nothing about
+  the layout depends on the address, and the relocations carry the rest.
+- Each region encoded alone: then the image's region k at base B is exactly what the golden check encodes (the same
+  module at a different address), so the loader check and the golden check speak about the same bytes.
+- The layout as a string, not a hash: a refusal can say which field moved (`compiled for another runtime: the image
+  has "cyc=20", this runtime "cyc=24"`), and the firmware needs no table of its own besides `gb_abi.h`.
+- Relocated bits zero in the file: the image does not depend on the nominal base, and the loader can verify each site.
+
+### What worked
+- `node tools/gb-layout.mjs rv32 --write`: the RV32 layout equals the golden tables' `inputs.layout` exactly, key order
+  included.
+- `build/tests/image_tool abi` and `abiString(layoutFor('host'))`: identical strings.
+- `npm test`: 7 pass (3 compiler, 4 image).
+- `node tests/image/check.mjs`:
+  - `sml: 265 regions, 1602 blocks, code 553016 bytes, image 806016 bytes, relocations {"call":2853,"hi20":157,"lo12":157,"abs32":15914}; … 0 problems; 28.1 s`
+  - `metroid2: 521 regions, 2897 blocks, code 831932 bytes, image 1183772 bytes, relocations {"call":3715,"hi20":263,"lo12":263,"abs32":21440}; … 0 problems; 39.1 s`
+  - `sml2: 942 regions, 3888 blocks, code 1337424 bytes, image 1828668 bytes, relocations {"call":8588,"hi20":323,"lo12":323,"abs32":26512}; … 0 problems; 65.8 s`
+  The code sizes equal the golden RVC totals.
+- `node tests/golden/check.mjs` again after the encoder change: `sml: records equal; 265 regions, 0 differ`,
+  `metroid2: … 521 regions, 0 differ`, `sml2: … 942 regions, 0 differ`; exit 0.
+- `node tools/gbrv.mjs records sml`: `ROM crc32 2c27ec70, 4 banks; 6 profiles; 1602 blocks in 265 regions, 6833
+  instructions`.
+
+### What didn't work
+- The first run of the refusal test: `AssertionError [ERR_ASSERTION]: accepted: …/synthetic-crc.gbimg`. The test read
+  the header with `new DataView(readFileSync(file).buffer)`; a small file's Buffer is a view into Node's shared pool,
+  so the offsets came from the pool's start, and the "damaged" byte was flipped somewhere else. Fixed by copying into a
+  fresh `Uint8Array` first (`lib.mjs` already compared Buffers through `subarray`, so it was not affected).
+- I first wrote a stray assertion into the refusal test (matching an unedited copy against `/^ok$|.*/`) and removed it
+  before the run.
+
+### What I learned
+- Jump tables dominate the relocations: about 85% are `abs32` words, 12 bytes of relocation each for a 4-byte word.
+  The image is 30-46% larger than its code for it (fine on an SD card; a table-run relocation kind would shrink it).
+- With RVC, `hi20`/`lo12` come only from jump tables (`lahi` and the `%lo` load), one pair per table; no region takes
+  a function's address (`la`).
+
+### What was tricky to build
+- Matching the encoder's `%hi`/`%lo` exactly: the `lui` holds `%hi(table)` and the load `%lo(table + imm)`, separately,
+  as the assembler resolves them; the relocations carry those two values, not one.
+- Keeping the layout lists in step: the order of `GB_ABI_FIELDS` is the order of the string and of the JSON, and both
+  are checked (the golden layout, and C against JS on the host).
+
+### What warrants a second pair of eyes
+- `gbi_open`'s checks (`runtime/gb_image.c`): an image is untrusted input on the board.
+- `check_reloc`'s alignment rule: 2 bytes with RVC, 4 without, 4 for `abs32`.
+
+### What should be done in the future
+- The firmware half (phase 6). A compact relocation for jump tables if image size ever matters.
+
+### Code review instructions
+- Format: `runtime/gb_image.h`; writer: `compiler/image.js`; loader: `runtime/gb_image.c`; encoder changes:
+  `git diff d218d47 -- compiler/rv32/encode.js`.
+- Validate: `npm test`; `npm run image-check` (ROMs and profiles needed); `node tools/gb-layout.mjs` (exit 0 = the
+  committed layout is the toolchain's).
+
+### Technical details
+- Relocation fields: `call` sets auipc[31:12] = (S - P + 0x800) >> 12 and jalr[31:20] = (S - P) & 0xfff; `hi20`
+  lui[31:12] = (T + 0x800) >> 12; `lo12` [31:20] = T & 0xfff; `abs32` the word = T (T = base + value).
 

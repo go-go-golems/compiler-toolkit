@@ -874,8 +874,7 @@ lab's Stage 2 code, which chained regions. That is the one speed gap left, and i
 **Assistant interpretation:** The PicoCalc is on USB again: run phase 8 (board validation) now.
 **Inferred user intent:** Prove that the clean repository works on the hardware, not only on the host, before the lab
 is retired.
-**Commit (code):** see Evidence below (this step's commit holds the README's performance section, the sound script and
-this entry)
+**Commit (code):** b46ed1a — "GBRV-012 phase 8: validated on the board; README performance section; diary Step 11"
 
 ### What I did
 - Built the firmware (`build/fw/gbrv-p4.bin`, 1,510,384 bytes, sha256 `e9f4cbac53b0…`) and the images

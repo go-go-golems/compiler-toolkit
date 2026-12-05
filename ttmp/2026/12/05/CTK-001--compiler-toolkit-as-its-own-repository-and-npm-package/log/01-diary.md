@@ -157,3 +157,24 @@ publishes the repository as `go-go-golems/compiler-toolkit` (public, like both r
 
 ### Technical details
 - Repository: https://github.com/go-go-golems/compiler-toolkit (public, default branch `main`).
+
+## Step 3: v0.1.0 tagged; the publish workflow's dry run
+
+Tagged `v0.1.0` (annotated, on bddab49) and pushed it, then ran publish-npm with `dry_run=true` to check the workflow
+before the first real publish. It passed every step: the tests, the check that 0.1.0 is not on npm and that
+`v0.1.0` exists, and `npm publish --dry-run`.
+
+### Evidence and commits
+- `git ls-remote --tags origin`: `refs/tags/v0.1.0^{}` → bddab49.
+- `gh workflow run publish-npm.yml -f dry_run=true -f npm_tag=latest`: run 47559763770, exit 0; its log ends
+  `npm notice Publishing to https://registry.npmjs.org/ with tag latest and public access (dry-run)` and
+  `+ @go-go-golems/compiler-toolkit@0.1.0` (20 files).
+
+### Noteworthy decisions or failures
+- Nothing is on npm yet: `npm whoami` here gives `E401`, and trusted publishing cannot be set up before the package
+  exists.
+
+### Remaining requirements and next action
+- The user publishes 0.1.0 by hand from a clean checkout of `v0.1.0` (`npm login`, `npm publish --access public`),
+  then sets the package's trusted publisher (repository `go-go-golems/compiler-toolkit`, workflow `publish-npm.yml`,
+  environment `npm-production`). Later versions go through the workflow.

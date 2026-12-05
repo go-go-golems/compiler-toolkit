@@ -1,4 +1,5 @@
 // gen-interp.js — writes runtime/gen/interp_ops.inc, the interpreter's cases, from the table in sm83.js.
+// From: lab recomp/gen-interp.js (GBRV-001).
 //   node compiler/sm83/gen-interp.js [out]
 import fs from 'node:fs';
 import path from 'node:path';

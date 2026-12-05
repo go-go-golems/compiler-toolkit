@@ -1,4 +1,5 @@
 // sem core: the language instruction semantics are written in.
+// From: the book's lib/sem/core.js; see NOTICE.
 //
 // A machine declares its state locations (name -> width in bits) and its bus map (address regions, each with
 // an effect class for reads and for writes). An instruction is a template: the fetch of its opcode bytes, then

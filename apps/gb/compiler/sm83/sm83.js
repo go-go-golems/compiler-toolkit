@@ -1,4 +1,5 @@
 // sm83.js — every SM83 instruction written once, as a C snippet over the macros of runtime/gb_cpu.h.
+// From: lab recomp/sm83.js (GBRV-001).
 //
 // The interpreter is generated from this table: `node compiler/sm83/gen-interp.js` writes runtime/gen/interp_ops.inc,
 // one `case` per opcode, with the operands read from memory at run time. The compiler's front end decodes with the same

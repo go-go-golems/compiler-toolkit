@@ -1,4 +1,5 @@
 // The SM83 (the Game Boy's CPU), specified in sem.
+// From: the book's lib/sm83/spec.js; see NOTICE.
 //
 // `machine` declares the state and the bus map of a DMG with an MBC1 cartridge. `decode(b0, b1)` names the
 // template an instruction's opcode bytes select. `templates` holds all 511 of them: 255 one-byte opcodes

@@ -12,5 +12,8 @@
     "test": "node --test tests/compiler/*.test.mjs",
     "golden": "node tests/golden/check.mjs",
     "cpu-test": "make cpu-test"
+  },
+  "dependencies": {
+    "@go-go-golems/compiler-toolkit": "0.1.0"
   }
 }

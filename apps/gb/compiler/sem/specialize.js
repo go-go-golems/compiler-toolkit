@@ -1,4 +1,5 @@
 // The specializer: an online partial evaluator for sem, Chapter 3's subject.
+// From: the book's lib/sem/specialize.js; see NOTICE.
 //
 // `specializeBlock(machine, code, pc, opts)` follows the guest's instructions from `pc` while their bytes come from
 // static memory. It runs every part of each template whose inputs it knows, and emits the rest as a residual

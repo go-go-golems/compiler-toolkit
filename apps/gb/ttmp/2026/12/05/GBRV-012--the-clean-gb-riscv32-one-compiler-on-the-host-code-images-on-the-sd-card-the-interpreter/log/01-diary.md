@@ -219,7 +219,7 @@ and 8,000-frame frame and sound hash lists are identical for all three games.
 **User prompt (verbatim):** see Step 1.
 **Assistant interpretation:** Plan phase 3.
 **Inferred user intent:** The emulator half of the product, proven identical to the lab's.
-**Commit (code):** see the commit that adds this step (hash in Step 4).
+**Commit (code):** 4a646c4 — "GBRV-012 phase 3: the runtime, the host emulator and the CPU test; JS as ES modules"
 
 ### What I did
 - **Copied unchanged** from the lab (714a976): `runtime/*.c`, `runtime/*.h`, `runtime/gen/interp_ops.inc`,
@@ -286,3 +286,126 @@ and 8,000-frame frame and sound hash lists are identical for all three games.
 ### Technical details
 - Training: `gbrv-host-profile ROM --frames 20000 --keys START --monkey SEED:500 --hash-every 0 --profile FILE`,
   seeds 1-6, START from `games.json`.
+
+## Step 4: The compiler on the published toolkit, equal to the lab's on all 1,728 regions
+
+The compiler moves into `compiler/` as ES modules on `@go-go-golems/compiler-toolkit` 0.1.0 from npm. The book code it
+loaded from the lab's `imports/` becomes files of this repository (with a "From:" line and NOTICE), and the vendored
+graph library (irwb, 10,035 lines) is gone: liveness runs on the toolkit's dataflow solver, the loop and dominator
+queries on the toolkit's. The two backends of the lab become one (the toolkit backend; the book backend and the
+conversions that compared the two are dropped). The golden check, written here as `tests/golden/check.mjs`,
+recomputes every game's records from this repository's own training profiles and compiles and encodes every region:
+all 1,728 regions of the three games are byte-identical to the lab's, with and without compressed instructions.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Plan phase 4.
+**Inferred user intent:** One compiler, on the published toolkit, provably the lab's.
+**Commit (code):** see the commit that adds this step (hash in Step 5).
+
+### What I did
+- **Toolkit from npm:** `npm install --before="$(date -u +%Y-%m-%dT%H:%M:%SZ)" --save-exact
+  @go-go-golems/compiler-toolkit@0.1.0`. The user's `min-release-age = 7` stays as it is; the one-off `--before`
+  lets the install through and `package-lock.json` pins the version
+  (`sha512-X5idgF1e5jGuHLBRhxWqCEC7QWvmcIDvUebfuPNLBNQIczgz84Kuo5Z19EOOG+88Jt7u6O/+bbIRSMv90gv+2A==`).
+  `diff -r node_modules/@go-go-golems/compiler-toolkit/src <lab>/imports/irwb-toolkit/src`: no difference.
+- **Converted** with `scripts/01-cjs-to-esm.mjs` (path maps per file), into this layout:
+
+  | here | from the lab |
+  | --- | --- |
+  | `compiler/frontend/discover.js`, `regions.js` | `recomp/discover.js`, `recomp/regions.js` |
+  | `compiler/frontend/records.js` | `hir/p4/records.js` without its CLI, plus `blocksOf` from `hir/p4/compile.js` |
+  | `compiler/frontend/module.js`, `sem.js`, `build.js` | `hir/ours/module.js`, `hir/ours/sem.js`, `hir/tk/build.js` |
+  | `compiler/hir/ir.js`, `text.js` | the book's `lib/hir/ir.js`, `lib/hir/text.js` |
+  | `compiler/hir/hir.js`, `passes.js`, `cleanup.js` | `hir/tk/hir.js`, `passes.js` (+ the book's O2 list), `cleanup.js` |
+  | `compiler/rv32/isa.js`, `freq.js` | the book's `lib/hir/rv32/isa.js`, `freq.js` |
+  | `compiler/rv32/machine.js` (new) | `V0`, `useDef`, `succOf` from the book's `lib/hir/rv32/select.js` |
+  | `compiler/rv32/liveness.js` (new) | the book's `lib/hir/flow.js` `liveness`, on the toolkit's solver |
+  | `compiler/rv32/layout.js` (new) | `layout` from `hir/asm.js` |
+  | `compiler/rv32/mir.js`, `select.js`, `regalloc.js`, `mclean.js`, `backend.js` | `hir/tk/` of the same names |
+  | `compiler/rv32/encode.js`, `rvc.js` | `hir/p4/encode.js` + `hir/tk/encode.js`, `hir/p4/rvc.js` |
+  | `compiler/compile.js` | `hir/tk/compile.js`, the toolkit backend only |
+
+- **Fixed by hand** the 21 `require(path.join(…))` lines the converter flagged (all became plain imports of files in
+  `compiler/`), and the two multi-line `module.exports` of `ir.js` and `isa.js`.
+- **Replaced irwb** (the vendored library the book's code used):
+  - `ir.js verify`: `I.dominators` + `I.dominates(idom, a, b)` → `tk.std.dominators(g).dominates`.
+  - `freq.js`: `naturalLoops` → `tk.std.loops(g).all`; `dominators`/`dominates` and `depthFirst(g).rpo` → the
+    toolkit's.
+  - `regalloc.js`: `naturalLoops` → `tk.std.loops(g).all` (it only counts each block's loop depth).
+  - `liveness.js`: the book solved liveness with irwb's `solve` and `setLattice`, joining blocks that no path reaches to
+    the entry by edges that carry nothing (an `edge` hook). The toolkit's `dataflow` has no edge hook and visits only
+    what the entry reaches, so the graph gets a root before the entry and before every unreachable block, whose
+    transfer is the empty set.
+- **Dropped:** the book backend path of `compile.js` (`backend: 'book'`, `toBook` into `allocateModule`), the
+  `encodeModuleTk` wrapper file (merged into `encode.js` as `encode`, `encodeAll`, `codeSize`), `canon` in `hir.js`,
+  `fromMachine`/`addMachine`/`toMachine`/`canonMf` in `mir.js` (they compared the two backends in the lab).
+  `toBook` stays: with `text.js print` it is how to look at a region's HIR.
+- **Headers:** each moved file's first line names its new path, and a second line says where it comes from (the lab
+  file and ticket, or the book file and NOTICE). The rest of the old comments still name lab paths in places.
+- **`tests/golden/check.mjs`** (`npm run golden [GAMES] [all|a-b|k,…]`): checks the ROM's CRC against the table,
+  merges `build/games/GAME/prof/*.txt` in sorted order, runs `recordsOf` (cap from the table) and compares the sha256 of
+  the records with the table's `regionsSha256`, then per region compiles (`compileRegion`, L from the table, tag
+  `GAME_p4`), encodes norvc and rvc at the table's base and symbols, and compares the row.
+- **`tests/compiler/`**: `synthetic.mjs` (a 32 KB program written for the tests: a counted loop, a store, a call),
+  `compile.test.mjs` (its records and its machine code pinned), `liveness.test.mjs` (a loop and an unreachable block).
+  `scripts/02-synthetic-from-lab.cjs` compiles the same program with the lab's compiler.
+
+### Why
+- The toolkit's solver instead of an exact port of irwb's `solve`: liveness is the least fixed point of a monotone
+  problem, so it does not depend on the order a solver visits blocks in. Only the sets matter, and the allocator sorts
+  the intervals it builds from them (`[...iv.values()].sort((a, b) => a.s - b.s || a.r - b.r)`), so the order of a
+  set's members does not reach the machine code either. The golden check was the test of that reasoning; an exact port
+  was the fallback.
+- `tk.std.loops(g).all` is sorted innermost first where irwb's list was in discovery order. The allocator only counts
+  each block's loop depth. `freq.js` takes, for each block, the smallest loop body around it (`cur.size > body.size`)
+  and counts the loops each header heads. Both libraries make one loop per header (back edges grouped by header), and
+  two natural loops with different headers are either disjoint or one strictly contains the other, so the loops around
+  a block all differ in size: the smallest is unique and neither result depends on the list's order.
+- Pinned machine code for a synthetic program: CI has no ROMs, and the compiler's exactness is the property most
+  likely to break silently.
+
+### What worked
+- `node tests/golden/check.mjs` (all three games, every region):
+  `sml: records equal; 265 regions, 0 differ; 19.8 s`, `metroid2: records equal; 521 regions, 0 differ; 26.8 s`,
+  `sml2: records equal; 942 regions, 0 differ; 38.8 s`; exit 0; 1:26 wall.
+- `npm test`: 3 pass, 0 fail.
+- The lab's compiler on the synthetic program (`scripts/02-synthetic-from-lab.cjs`) prints byte-for-byte what
+  `node tests/compiler/synthetic.mjs` prints (`cmp`): rows `[21,269,3880,"13ca4e8b",3136,"1b4acdfa"]` and
+  `[1,1,60,"30069845",52,"91f30873"]`.
+- `node compiler/sm83/gen-interp.js` after the header edits: `runtime/gen/interp_ops.inc` unchanged.
+
+### What didn't work
+- N/A (the converter's 21 `TODO` lines are its intended output for path-built requires, not failures).
+
+### What I learned
+- The toolkit's graph algorithms are exact replacements for the book's vendored ones in this compiler: no region of
+  the three games changes by a byte.
+- Discovery with an empty profile still finds code (the entry and the restart vectors, which zero-filled ROM space
+  makes runs of NOPs), so a synthetic ROM is enough to run the whole pipeline.
+
+### What was tricky to build
+- Liveness without an edge hook: the root node is not one of the blocks (index `blocks.length`), its successors are
+  the entry and the unreachable blocks, and its own transfer returns the empty set; the result arrays leave it out.
+
+### What warrants a second pair of eyes
+- `compiler/rv32/liveness.js`: the root construction, and `max: 100_000 + 256 * blocks.length` (irwb's limit was by
+  iterations too; the toolkit throws `TkError` past it).
+- The "order does not matter" argument for `loops().all` in `freq.js` (Why, second point); the golden check agrees on
+  1,728 regions.
+
+### What should be done in the future
+- Comments that still name lab paths (`hir/ours/…`, `hir/tk/…`, `GBRV-0xx` phases): rewrite in the docs phase.
+- Exports nothing in the repository uses (for example `blockFunction`, `residualOf`, the `*Fn` variants in
+  `mclean.js`): keep as API or remove, decided with the docs.
+
+### Code review instructions
+- Start with `compiler/compile.js` (the pipeline in 25 lines), then `compiler/rv32/liveness.js` and the irwb
+  replacements (`git grep -n "tk.std" compiler/`).
+- Validate: `tools/train.sh sml && tools/train.sh metroid2 && tools/train.sh sml2` (needs the ROMs in `roms/`), then
+  `npm run golden` and `npm test`.
+
+### Technical details
+- Golden encoding: base `0x4a000000`, `gb_read_slow 0x480946fa`, `gb_write_slow 0x48094a00` (from the tables).
+- A row is `[blocks, instructions, crc32(JSON of the records), norvc bytes, norvc crc32, rvc bytes, rvc crc32]`.
+

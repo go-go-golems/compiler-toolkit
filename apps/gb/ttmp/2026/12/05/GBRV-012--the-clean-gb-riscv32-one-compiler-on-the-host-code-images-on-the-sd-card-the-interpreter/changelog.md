@@ -3,3 +3,7 @@
 ## 2026-12-05
 
 - Initial workspace created
+- Phases 1-3 (4d64efd, 4a646c4): skeleton and plan; golden tables from the lab; runtime, host emulator and CPU test
+  equal to the lab's (profiles and 8,000-frame hash lists identical).
+- Phase 4: the compiler as ES modules on `@go-go-golems/compiler-toolkit` 0.1.0; book code owned; irwb replaced by
+  the toolkit's dataflow, loops and dominators; `npm run golden`: all 1,728 regions equal to the lab's, norvc and rvc.

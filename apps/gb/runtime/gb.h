@@ -1,12 +1,13 @@
 /* gb.h — the Game Boy (DMG) runtime shared by the host harness and the ESP32-P4 firmware.
  *
  * One machine, two engines:
- *   - an SM83 interpreter (gb_interp.c), generated from recomp/sm83.js;
- *   - recompiled blocks: C functions generated per game by recomp/gbrv-recomp.js from the same table,
- *     compiled to RV32 by riscv32-esp-elf-gcc (or to x86 for host tests).
+ *   - an SM83 interpreter (gb_interp.c), its cases generated from compiler/sm83/sm83.js;
+ *   - compiled regions: RV32 functions made on the host by compiler/ and loaded from a code image (gb_image.h)
+ *     into a gb_program (on the board only).
  * The dispatcher (gb_run.c) runs a compiled block when one starts at PC and ends before the next device
  * event that could raise an interrupt (the "horizon"); otherwise it interprets. Devices are lazy: each
  * one is caught up to the current time only when the CPU touches it or an event is due.
+ * The offsets of the fields compiled code uses are its ABI (gb_abi.h): changing them changes every image.
  *
  * Time is counted in T-cycles (4,194,304 per second; an M-cycle is 4) in a wrapping uint32_t. Compare
  * times with BEFORE(a, b), never with <.
@@ -110,9 +111,8 @@ struct gb {
 
   /* ---- memories */
   uint8_t wram[0x2000];
-  /* 0xFF80-0xFFFF; hram[0x7f] is IE. Aligned (GBRV-003): hir/gbx.c copies it twice per slice, and at the odd offset it
-   * had (0xa845) the P4 ROM's memcpy copied byte by byte, 650 instead of 137 cycles per copy; aligning it took 46.5 us
-   * per SML frame off the bookc engine on the chip and changed nothing for the others. GB_HRAM_ALIGN overrides it. */
+  /* 0xFF80-0xFFFF; hram[0x7f] is IE. Aligned for an engine of the lab's that copied it (GBRV-003: at its odd offset,
+   * 0xa845, the P4 ROM's memcpy copied byte by byte); its offset is part of the images' ABI, so it stays. */
   uint8_t hram[0x80] __attribute__((aligned(GB_HRAM_ALIGN)));
   uint8_t io[0x80];   /* raw IO register storage for registers without a device */
 
@@ -154,18 +154,12 @@ struct gb {
   /* host builds with -DGB_PROFILE: called before each interpreted instruction */
   void (*on_insn)(gb_t *g, uint16_t pc);
   void (*on_irq)(gb_t *g, uint16_t ret_pc); /* an interrupt is dispatched; ret_pc is where its RETI will return */
-  /* GBRV-002 Phase B: another engine for compiled code (hir/gbx.c, the book's Host IR compiled to RV32). The
-   * dispatcher calls it at the point where it would look up a block; it returns 1 if it ran anything. NULL: none. */
-  int (*slice)(gb_t *g);
-  /* host test hook: called around each compiled block (lockstep checking) */
-  void (*on_block)(gb_t *g, const gb_block_ent *b, int after);
   void *user;
   /* host test hook (GBRV-005): every access the sound unit sees, before it sees it: kind 'W' a write to 0xFF10-0xFF3F,
    * 'D' a write to DIV, 'R' a read of 0xFF10-0xFF3F (for 'R', v is the value read, and the hook runs after it) */
   void (*on_sound)(gb_t *g, char kind, uint32_t cyc, uint16_t addr, uint8_t v);
 
-  /* ---- the sound unit (GBRV-005, gb_apu.c). Last, so that every field above keeps its offset except those that
-   * followed the old 0x30-byte register copy (hir/ours/gbt.js asserts the offsets its modules were made for). */
+  /* ---- the sound unit (GBRV-005, gb_apu.c) */
   gb_apu snd;
 };
 

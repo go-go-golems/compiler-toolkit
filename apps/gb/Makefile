@@ -7,7 +7,7 @@ RT_SRC := runtime/gb_core.c runtime/gb_ppu.c runtime/gb_interp.c runtime/gb_run.
 RT_HDR := runtime/gb.h runtime/gb_apu.h runtime/gb_cpu.h runtime/ppu_span.h runtime/gb_script.h runtime/gen/interp_ops.inc
 B := build
 
-.PHONY: all host gen clean cpu-test image-tool
+.PHONY: all host gen clean cpu-test image-tool pie-test
 all: host
 
 # the interpreter's cases, generated from the instruction table
@@ -60,3 +60,10 @@ image-tool: $(B)/tests/image_tool
 $(B)/tests/image_tool: runtime/gb_image.c runtime/gb_image.h runtime/gb_abi.h runtime/gb.h tests/image/image_tool.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -Iruntime runtime/gb_image.c tests/image/image_tool.c -o $@
+
+# the PIE renderer on the host, its operations emulated (tests/pie/pie_check.c includes runtime/ppu_span_pie.c)
+pie-test: $(B)/tests/pie_check
+	$(B)/tests/pie_check 1 2000
+$(B)/tests/pie_check: tests/pie/pie_check.c runtime/ppu_span_pie.c runtime/ppu_span.c runtime/ppu_span.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -DGBRV_PIE -Iruntime tests/pie/pie_check.c runtime/ppu_span.c -o $@

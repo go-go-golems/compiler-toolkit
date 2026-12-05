@@ -13,3 +13,5 @@
   without warnings, partition table identical to the lab's; not yet on the board.
 - Phase 7: README and docs (architecture, image format, provenance); CI without ROMs (host tests, CPU test, firmware
   build).
+- Clean-up: the lab's experiment hooks and modes removed from runtime, host and firmware (host hash lists identical);
+  `make pie-test`; NOTICE names the book's runtime files.

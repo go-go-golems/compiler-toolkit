@@ -1,5 +1,5 @@
-/* gb_interp.c — the SM83 interpreter. Its cases are generated from recomp/sm83.js (gen/interp_ops.inc), the same
- * table the recompiler instantiates, so the two engines cannot disagree about what an instruction does.
+/* gb_interp.c — the SM83 interpreter. Its cases are generated from compiler/sm83/sm83.js (gen/interp_ops.inc);
+ * `make cpu-test` checks them, and the table's metadata the compiler uses, against the book's specification.
  * The registers live in locals while it runs and go back to gb_t when it stops. */
 #include "gb_cpu.h"
 
@@ -74,7 +74,7 @@ void gb_interp_run(gb_t *g, uint32_t horizon) {
   /* GBRV-004 A3: the OAM DMA routine nearly every game copies into HRAM (the CPU may only run from HRAM during the
    * DMA; Pan Docs, "OAM DMA"), [LD A,page] / LDH [$46],A / LD A,n / DEC A / JR NZ,-3 / RET, as one step when it ends
    * by the horizon. All three of our games use the form with the leading LD A,page. The step makes the interpreter's
-   * accesses at the interpreter's times (recomp/sm83.js: LD A,n8 takes 8; LDH writes at +8 and takes 12; a pass is
+   * accesses at the interpreter's times (compiler/sm83/sm83.js: LD A,n8 takes 8; LDH writes at +8 and takes 12; a pass is
    * DEC 4 + JR 12, the last JR 8; RET reads the stack at +4 and +8 and takes 16). With the prefix's p = 8 or 0 T-cycles
    * and P passes, the DMA write is at p+8, the pops at p+16P+20 and p+16P+24, and the routine takes p+16P+32 T-cycles.
    * Nothing else can happen before the horizon, so the dispatcher's round trips (one per JR and RET) changed nothing. */

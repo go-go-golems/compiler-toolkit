@@ -124,16 +124,6 @@ void snd0_attach(gb_apu *a) {
   gb_apu_log_put(&snd0_log, a->base + a->seq_at, GB_APU_EV_RESET, 0); /* the runtime time of the first sequencer step */
 }
 
-void snd0_adopt(gb_apu *a) {
-  snd0_drain();
-  U = *a; /* a full unit, current to the end of the last frame, its samples taken */
-  U.log = NULL;
-  U.n = 0;
-  c1_h = xTaskGetCurrentTaskHandle();
-  a->mute = GB_APU_LAZY;
-  a->log = &snd0_log;
-}
-
 void snd0_mute(uint8_t mute) { gb_apu_log_put(&snd0_log, 0, GB_APU_EV_MUTE, mute); }
 gb_apu *snd0_unit(void) { return &U; }
 uint32_t snd0_cum(void) { return cum; }

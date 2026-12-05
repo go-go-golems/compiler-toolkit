@@ -24,7 +24,6 @@ extern gb_apu_log snd0_log; /* the access unit's log (a->log) */
 
 void snd0_start(uint8_t mute);   /* (app_main) the ring, core 0's unit (GB_APU_PLAY or GB_APU_MUTE), the task */
 void snd0_attach(gb_apu *a);     /* after gb_init: a becomes the LAZY access unit with the log; core 0's unit is reset */
-void snd0_adopt(gb_apu *a);      /* a is a full unit (sound path 1): core 0's unit takes its state, a becomes LAZY */
 static inline void snd0_frame_begin(uint32_t flags) { snd0_log.run_v = flags; }
 void snd0_frame_end(int paced);  /* after the frame: publish it; paced: wait until core 0 is at most one frame behind */
 void snd0_mute(uint8_t mute);    /* core 0's unit makes samples (GB_APU_PLAY) or keeps its state (GB_APU_MUTE) from now */

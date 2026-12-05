@@ -70,6 +70,7 @@ Games are listed in `games.json` (key, title, ROM file name, start keys for trai
 |---|---|---|
 | `npm test` | node, cc | the compiler on a synthetic program (pinned machine code), liveness, the image writer and loader (every relocation kind, refusals) |
 | `make cpu-test` | node, cc | the interpreter against the SM83 specification |
+| `make pie-test` | cc | the P4's PIE renderer, its SIMD operations emulated, against the reference renderer on random spans |
 | `npm run golden` | ROMs, profiles | every region of every game against `tests/golden/` (size and CRC, with and without RVC) |
 | `npm run image-check` | ROMs, profiles | each game's image, placed by the C loader at three bases, equals direct encoding |
 | `node tools/gb-layout.mjs` | ESP-IDF toolchain | `compiler/gb-layout-rv32.json` is the firmware's `gb_t` layout |
@@ -83,5 +84,5 @@ Games are listed in `games.json` (key, title, ROM file name, start keys for trai
 
 ## Licence
 
-MIT (`LICENSE`). Parts of `compiler/` come from the book workspace "One Machine, Many Targets" under the ISC
-licence; see `NOTICE`.
+MIT (`LICENSE`). Parts of `compiler/` and `runtime/` come from the book workspace "One Machine, Many Targets"
+under the ISC licence; see `NOTICE`.

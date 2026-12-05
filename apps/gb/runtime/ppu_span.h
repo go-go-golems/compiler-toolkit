@@ -41,9 +41,8 @@ void ppu_span_sprites(struct ppu *p, int y, int p0, int p1, int winOn, int wl);
 #if defined(GBRV_PIE)
 /* ppu_span_pie.c: the background and window sixteen pixels at a time with ESP32-P4 PIE instructions */
 void ppu_span_pie(struct ppu *p, int y, int p0, int p1);
-/* checks the PIE operations it relies on, then n random spans against ppu_span_words; 0 when all agree */
+/* checks the PIE operations it relies on, then n random spans against ppu_span_words; 0 when all agree (on the host
+ * with PIE_EMULATE: tests/pie/pie_check.c) */
 int ppu_span_pie_selftest(unsigned seed, int n);
-/* times ppu_span_words and ppu_span_pie on p's current picture (frames of whole lines); p is restored */
-void ppu_span_pie_bench(struct ppu *p, int frames);
 #endif
 #endif

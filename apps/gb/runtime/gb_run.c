@@ -83,18 +83,12 @@ int gb_run_frame(gb_t *g) {
     }
     /* nothing may run past the next event, nor past the frame's time budget (which matters with the LCD off) */
     g->horizon = BEFORE(limit, g->next_event) ? limit : g->next_event;
-    if (g->slice && g->slice(g)) { /* another engine ran up to an instruction boundary before the horizon */
-      g->resync = 0;
-      continue;
-    }
     if (g->use_blocks) {
       const gb_block_ent *b = lookup(g, g->pc);
       if (b) {
         if (!BEFORE(g->horizon, g->cyc + b->maxcyc)) {
           uint32_t c0 = g->cyc;
-          if (g->on_block) g->on_block(g, b, 0);
           g->pc = b->fn(g, b->entry);
-          if (g->on_block) g->on_block(g, b, 1);
           g->stats.blocks_run++;
           g->stats.block_cycles += g->cyc - c0;
           g->resync = 0;

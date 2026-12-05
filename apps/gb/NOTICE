@@ -1,7 +1,8 @@
 gb-riscv32
 Copyright (c) 2026 Manuel Odendahl. MIT License, see LICENSE.
 
-Parts of compiler/ are ported from "One Machine, Many Targets", a book workspace that the lab
+Parts of compiler/ and of runtime/ (the PPU span renderers ppu_span.c and ppu_span.h, vendored, and the sound unit
+gb_apu.c and gb_apu.h, forked) come from "One Machine, Many Targets", a book workspace that the lab
 (github.com/wesen/2026-12-04--gb-riscv32, imports/one-machine-many-targets/book, last imported in 85003ee on
 2026-12-04) carried as upstream reference code. Its package.json declares the ISC licence:
 

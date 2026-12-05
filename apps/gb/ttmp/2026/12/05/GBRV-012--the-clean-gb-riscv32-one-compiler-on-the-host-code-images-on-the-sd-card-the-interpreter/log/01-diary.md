@@ -616,7 +616,7 @@ built in ESP-IDF's container. Both jobs were run locally in a fresh worktree wit
 **User prompt (verbatim):** see Step 1.
 **Assistant interpretation:** Plan phase 7, first half: documentation and CI.
 **Inferred user intent:** A repository someone else can understand, build and trust without reading the lab.
-**Commit (code):** see the commit that adds this step (hash in Step 8).
+**Commit (code):** 2e56677 — "GBRV-012 phase 7: README, architecture/image-format/provenance docs, CI without ROMs"
 
 ### What I did
 - `README.md` rewritten; `docs/architecture.md`, `docs/image-format.md`, `docs/provenance.md` new.
@@ -667,4 +667,90 @@ built in ESP-IDF's container. Both jobs were run locally in a fresh worktree wit
 
 ### Technical details
 - Relocations per game (Step 5): `abs32` 15,914 of 19,081 (sml), 21,440 of 25,681 (metroid2), 26,512 of 35,746 (sml2).
+
+## Step 8: Clean-up of the lab's experiment code in runtime, host and firmware
+
+What the lab built to compare engines and measure costs goes: `gb_t`'s `slice` and `on_block` hooks, the host's
+compiled-program paths (`--no-blocks`, `--lockstep`, `--misses`, `--block-stats`; the host can never have compiled
+code, images are RV32), `--sound-trace` and the APU's measurement-only `NONE` mode, the firmware's `sound
+synth|none|path` (the sound path is now always core 0's), the PIE bench, and comments that named lab files as if they
+were here. The PIE self-test stays and becomes a host test, `make pie-test`, because the lab already ran it on the
+host with the SIMD operations emulated. What the host computes is unchanged on every hash list I recorded before.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Plan phase 7: the clean-up list.
+**Inferred user intent:** One clean version: no code whose only purpose was an experiment in the lab.
+**Commit (code):** see the commit that adds this step (hash in Step 9).
+
+### What I did
+- **Baseline first:** `scripts/03-host-hashes.sh OUT` records, without timing fields, the host's frame hashes (with
+  cycle count, PC, bank) and sound hashes for sml, metroid2 and sml2 (3,000 frames each, seed 77), the reference
+  renderer (sml), the reference machine `--step` (metroid2) and the sound split with its check (sml2). Recorded before
+  any edit, again after all of them.
+- **Runtime:** `gb_t.slice` and `gb_t.on_block` and their calls in `gb_run.c` removed; `GB_APU_NONE` removed from
+  `gb_apu.c/.h`; the PIE bench (`ppu_span_pie_bench`, `time_*`, the cycle counter) removed; comments in `gb.h`,
+  `gb_cpu.h`, `gb_interp.c`, `gb_apu.c` rewritten where they named `recomp/`, `hir/gbx.c`, `hir/ours/gbt.js` or the
+  lockstep check.
+- **Host (`host/main.c`):** the weak `gbrv_programs`, `--no-blocks`, `--lockstep` (`clone_into`, `on_block`),
+  `--misses`, `--block-stats`, `--sound-trace`, `--sound none`, renderers `span`/`packed` removed; the stats line keeps
+  only interpreter numbers, the first line drops `"program"`.
+- **Firmware:** `sound synth|none|path` removed; `core0()` was always true in the product and is gone, with the
+  path-1 branches of `run_script`, the frame loop, `apply_sound`, `attach_unit`; `snd0_adopt` removed; renderers
+  `pie|words|ref|none` (F-key cycle `pie → words → ref`).
+- **Kept on purpose:** the book's renderer steps and the vector model in `ppu_span.c`, and the four stages of
+  `gb_apu.c`: both files are the book's (vendored, forked), and staying close to upstream is worth more than the lines.
+  `hram`'s alignment: its offset is part of the images' ABI.
+- **PIE test:** `tests/pie/pie_check.c` from lab GBRV-001 `scripts/08-pie-span-host-check.c` (unchanged below a new
+  header); `make pie-test`; in CI, README, architecture and provenance.
+- **NOTICE:** names `runtime/` (ppu_span, gb_apu) as well as `compiler/`.
+
+### Why
+- `slice`/`on_block` sit after the last field the ABI uses (`stats.region_blocks` at 107,672), so removing them
+  moves no offset compiled code depends on; `node tools/gb-layout.mjs` confirms.
+
+### What worked
+- Hash lists after vs before (`diff`, the removed `"program":false` field stripped from the old header): 0 differing
+  lines in all six (`sml` 3,061 lines, `metroid2` 3,061, `sml2` 3,061, `sml-ref` 21, `metroid2-step` 13, `sml2-split`
+  1,532 with `{"split_check":{"reads":0,"probes":72000,"differ":0}}`).
+- `npm test` 7 pass; `make cpu-test` PASS; `make pie-test`: `pie: operations ok`, `pie: 2000 random cases, 44128
+  spans, 0 cases differ`, `q3 untouched`, `PASS`.
+- `node tools/gb-layout.mjs` (RV32, ESP-IDF's gcc) exit 0: equal to `compiler/gb-layout-rv32.json`.
+- Firmware: `Project build complete`, no warnings; 1,510,384 bytes (4,384 fewer).
+- `make host` with `-Wall -Wextra`: no warnings (nothing left half-used).
+
+### What didn't work
+- The first `make pie-test`: `error: unknown type name '__u_char'` from `/usr/include/x86_64-linux-gnu/sys/types.h`.
+  Cause: my new header comment contained `GBRV-001--*/scripts`, and its `*/` ended the comment early. Rewritten
+  without the glob.
+- Step 7's `NOTICE` change was wrong in the other direction: while dropping `tests/cpu/` I narrowed it to
+  `compiler/`, but `runtime/ppu_span.c` is vendored and `runtime/gb_apu.c` forked from the book (their headers say
+  so). Found when reading `gb_apu.c` to decide whether its stages could go; fixed here, in the same commit as the
+  clean-up. Commit 2e56677 has the incomplete NOTICE.
+
+### What I learned
+- The host emulator runs about 88 M SM83 instructions/s (sml2, 3,000 frames in 0.105 s, 58% of the cycles halted),
+  so a full hash-list comparison of all three games takes under a second; cheap enough to run on every runtime change.
+
+### What was tricky to build
+- The firmware's sound path: `run_script`'s `cum` was the path-1 running hash, assigned from `snd0_cum()` only on path
+  0; with path 1 gone it is now declared after the loop from `snd0_cum()`. The `#GBRV run` line's `scum` is the same
+  value as before on the product path.
+
+### What warrants a second pair of eyes
+- The firmware edits are not yet run on the board. They only fold `snd_path = 0, snd_none = 0, snd_synth = 0`, but the
+  frame loop's pacing branch is the one that matters for sound; phase 8 should check `sound hash on` + `run` (#SND)
+  against the host's `--sound-hash --sound-split` list as well as the frame hashes.
+
+### What should be done in the future
+- The compiler's comments that name lab paths (next step), then publish.
+
+### Code review instructions
+- `git show --stat HEAD`; read the diffs of `firmware/main/app_main.c` and `host/main.c`.
+- Validate: `make host && ttmp/.../scripts/03-host-hashes.sh /tmp/a` on the parent commit and on this one, then `diff -r`
+  (the parent's header lines carry `"program":false`).
+
+### Technical details
+- `runtime/gb.h`: the comment on the sound unit no longer says "Last, so that every field above keeps its offset"; the
+  layout is now guarded by `gb_abi.h` and the firmware's static asserts, not by field order.
 

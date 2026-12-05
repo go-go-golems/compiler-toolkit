@@ -25,6 +25,8 @@ jobs:
         run: npm test
       - name: the interpreter against the SM83 specification
         run: make cpu-test
+      - name: the P4's PIE renderer, its operations emulated, against the reference renderer
+        run: make pie-test
 
   firmware:
     # ESP-IDF's image; with no ROMs in roms/ the firmware embeds no games. The build also checks

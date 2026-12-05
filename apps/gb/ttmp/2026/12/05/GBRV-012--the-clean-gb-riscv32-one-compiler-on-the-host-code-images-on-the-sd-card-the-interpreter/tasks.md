@@ -13,7 +13,9 @@ Phases of design-doc/01 §6.
   - [x] README, docs/architecture.md, image-format.md, provenance.md
   - [x] CI without ROMs: generated interpreter, npm test, cpu-test, firmware build (layout asserts)
   - [ ] comments that still name lab paths (Step 4)
-  - [ ] dead code from the lab's experiments: `G.slice`, host lockstep/misses, renderer and APU variants,
-        `GBRV_BOOK_VECTOR_MODEL`, the PIE self-test and bench, sound measurement commands; unused exports
+  - [x] dead code from the lab's experiments: `G.slice`, `on_block`, host lockstep/misses/block-stats/trace, APU
+        `NONE`, firmware `sound synth|none|path`, PIE bench (self-test kept: `make pie-test`); the book's files kept
+        whole (Step 8)
+  - [ ] unused exports in compiler/
   - [ ] publish (ask first)
 - [ ] 8. Board: hash lists per game, refusal tests, timing against the lab (needs the PicoCalc connected)

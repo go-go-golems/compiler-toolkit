@@ -20,16 +20,14 @@
  *   help | games | game N|NAME | reset | mode compiled|interp | keys SPEC|none | press SPEC FRAMES
  *   images                                the running ROM's code images on the card
  *   image | image use NAME|none           the loaded image ("#IMAGE {...}"), or load another (or none) and run it
- *   stats | hash | shot | renderer none|ref|span|packed|words|pie | palette green|gray | misses [clear]
+ *   stats | hash | shot | renderer pie|words|ref|none | palette green|gray | misses [clear]
  *   run FRAMES [KEYSCRIPT|-] [SEED:START] [EVERY]   reset, then run unpaced with scripted input,
  *                                                    printing "#HASH frame hash" every EVERY frames
  *   turbo on|off | lcd on|off | lcd mhz N | lcd full on|off | lcd sync latest|skip | status on|off | hold | reboot
  *   sound [on|off] | sound tone [HZ] [MS] | sound hash on|off | sound clear | volume N    the sound unit's samples on
  *                          the PicoCalc's speakers; `sound` alone prints the state and the measured rate; with
- *                          `sound hash on`, `run` prints "#SND frame hash cumulative-hash samples" beside #HASH
- *   sound synth | sound none | sound path 0|1   synth: samples made, the driver off; none: no sound unit at all (a
- *                          measurement; NR52 reads see no channel); path 0 (default): synthesis and the driver on
- *                          core 0 (snd0.c), path 1: both on the emulator core. `run` also prints "#CORE0 {...}"
+ *                          `sound hash on`, `run` prints "#SND frame hash cumulative-hash samples" beside #HASH;
+ *                          `run` and `sound` also print "#CORE0 {...}", core 0's sound work per frame
  *   sd ... | recv REL SIZE CRCHEX [BAUD]   the SD card (sdcard.c); recv uploads a file under <card>/gbrv/
  */
 #include <inttypes.h>
@@ -92,43 +90,21 @@ static volatile uint32_t bar_load_x10, bar_fps_x10, bar_share;
 static const uint16_t BAR_BG = 0x0000, BAR_FG = 0xc618, BAR_GREEN = 0x07e0, BAR_ORANGE = 0xfc00, BAR_BLUE = 0x7dff;
 
 /* sound (GBRV-005): on = the unit makes samples and the I2S plays them (and paces the emulator); off = the unit keeps
- * its state without samples (gb_apu mute), the channel is stopped, the esp_timer paces */
+ * its state without samples (gb_apu mute), the channel is stopped, the esp_timer paces.
+ * (GBRV-008) The samples are made on core 0 (snd0.c) by a full unit that replays the log of G.snd, the emulator core's
+ * LAZY unit, which only answers the game's reads. */
 static int snd_hash;                   /* `sound hash on`: run prints #SND lines */
-static int snd_synth; /* GBRV-008 `sound synth`: the unit makes samples, the driver is off (measures synthesis alone) */
-static int snd_none;  /* GBRV-008 `sound none`: no unit at all (G.snd in GB_APU_NONE), to measure the floor */
-static int snd_path;  /* GBRV-008: 0 = the sound unit on core 0 fed by G.snd's log (snd0.c), 1 = G.snd itself (before) */
 static uint64_t snd_clear_t;           /* when the sound statistics were cleared (for the measured rate) */
-static int core0(void) { return snd_path == 0 && !snd_none; }
-/* the mode of the unit that makes the samples: G.snd (path 1) or core 0's (path 0) */
-static uint8_t unit_mute(void) { return sound_enabled() || snd_synth ? GB_APU_PLAY : GB_APU_MUTE; }
+/* the mode of core 0's unit, which makes the samples */
+static uint8_t unit_mute(void) { return sound_enabled() ? GB_APU_PLAY : GB_APU_MUTE; }
 static void apply_sound(int on) {
-  if (core0()) snd0_drain(); /* core 0 idle: never inside i2s_channel_write while the channel is switched */
+  snd0_drain(); /* core 0 idle: never inside i2s_channel_write while the channel is switched */
   sound_enable(on);
-  if (snd_none) G.snd.mute = GB_APU_NONE;
-  else if (snd_path == 0) snd0_mute(unit_mute());
-  else G.snd.mute = unit_mute();
+  snd0_mute(unit_mute());
   status_dirty = 1;
 }
-/* after gb_init cleared G.snd */
-static void attach_unit(void) {
-  if (snd_none) G.snd.mute = GB_APU_NONE;
-  else if (snd_path == 0) snd0_attach(&G.snd); /* LAZY with the log; core 0's unit is reset (its mode kept) */
-  else G.snd.mute = unit_mute();
-}
-/* sound path 0|1: the full unit's state moves to the side that makes the samples, so nothing is lost or changed */
-static void set_path(int p) {
-  if (p == snd_path) return;
-  if (!snd_none && p == 1) {
-    snd0_drain();
-    G.snd = *snd0_unit(); /* current to the last frame's end, its samples taken */
-    G.snd.log = NULL;
-    G.snd.mute = unit_mute();
-  } else if (!snd_none) {
-    G.snd.mute = unit_mute();
-    snd0_adopt(&G.snd);
-  }
-  snd_path = p;
-}
+/* after gb_init cleared G.snd: LAZY with the log; core 0's unit is reset (its mode kept) */
+static void attach_unit(void) { snd0_attach(&G.snd); }
 /* core 0's work (snd0.c, since the last `sound clear` or `run`) and the driver's (sound.c, since `since`), per frame */
 static void print_snd0(const char *tag, uint32_t frames, const sound_stats_t *since) {
   snd0_stats_t a;
@@ -138,11 +114,11 @@ static void print_snd0(const char *tag, uint32_t frames, const sound_stats_t *si
   b.conv_cyc -= since->conv_cyc;
   b.write_cyc -= since->write_cyc;
   double f = frames ? frames : a.frames ? a.frames : 1, mhz = 360.0;
-  printf("#CORE0 {\"tag\":\"%s\",\"path\":%d,\"frames\":%" PRIu32 ",\"events\":%" PRIu32 ",\"slots\":%" PRIu32
+  printf("#CORE0 {\"tag\":\"%s\",\"frames\":%" PRIu32 ",\"events\":%" PRIu32 ",\"slots\":%" PRIu32
          ",\"samples\":%" PRIu32 ",\"c0_unit_us\":%.2f,\"c0_unit_ins\":%.0f,\"c0_hash_us\":%.2f,\"c0_play_us\":%.2f"
          ",\"conv_us\":%.2f,\"write_us\":%.2f,\"sleeps\":%" PRIu32 ",\"wakes\":%" PRIu32 ",\"full\":%" PRIu32
          ",\"c1_waits\":%" PRIu32 ",\"c1_paced\":%" PRIu32 ",\"c1_drains\":%" PRIu32 ",\"c1_wait_us\":%.1f}\n",
-         tag, snd_path, a.frames, a.events, a.slots, a.samples, a.unit_cyc / mhz / f, a.unit_ins / f,
+         tag, a.frames, a.events, a.slots, a.samples, a.unit_cyc / mhz / f, a.unit_ins / f,
          a.hash_cyc / mhz / f, a.play_cyc / mhz / f, b.conv_cyc / mhz / f, b.write_cyc / mhz / f, a.sleeps, a.wakes,
          a.full, a.c1_waits, a.c1_paced, a.c1_drains, a.c1_wait_us / f);
 }
@@ -250,8 +226,6 @@ static void set_renderer(const char *name) {
   /* renderer_name must point at a constant: the command line it came from is reused */
   if (!strcmp(name, "none")) { G.span = span_none; renderer_name = "none"; }
   else if (!strcmp(name, "ref")) { G.span = ppu_span_ref; renderer_name = "ref"; }
-  else if (!strcmp(name, "span")) { G.span = ppu_span; renderer_name = "span"; }
-  else if (!strcmp(name, "packed")) { G.span = ppu_span_packed; renderer_name = "packed"; }
   else if (!strcmp(name, "pie")) { G.span = ppu_span_pie; renderer_name = "pie"; }
   else { G.span = ppu_span_words; renderer_name = "words"; }
 }
@@ -288,7 +262,7 @@ static void use_image(const char *name) {
 
 /* GBRV-010: battery saves. While save_live, the running game's cartridge RAM belongs to its file on the SD card: it was
  * loaded from there, and save_check hands it to the card's writer task when it differs from save_shadow (what the card
- * holds). Interactive loads attach (boot, F1-F3, Esc, `game`, `reset`); `run` (tests, lockstep, hash lists) detaches:
+ * holds). Interactive loads attach (boot, F1-F3, Esc, `game`, `reset`); `run` (tests, hash lists) detaches:
  * zeroed RAM as before and nothing written, so a test never sees or overwrites a save. */
 /* save_shadow: what the card holds or the writer will put there (a posted snapshot is the writer's until it is on a
  * card: sdcard.c keeps it and tries again after a failed write) */
@@ -502,36 +476,24 @@ static void run_script(uint32_t frames, const char *keys, uint32_t seed, uint32_
   static gb_script sc;
   load_game(cur_game, 0); /* detached from the save (GBRV-010) */
   gb_script_init(&sc, keys, seed, start);
-  if (core0()) snd0_drain(); /* the frames still in flight from before, and the reset: core 0 starts the run idle */
+  snd0_drain(); /* the frames still in flight from before, and the reset: core 0 starts the run idle */
   snd0_clear_stats();
   sound_stats_t ss0;
   sound_get_stats(&ss0);
   uint64_t t0 = esp_timer_get_time();
-  uint32_t cum = GB_APU_HASH0;
   for (uint32_t f = 1; f <= frames; f++) {
     gb_set_keys(&G, gb_script_keys(&sc, f));
     int print = every && f % every == 0;
-    if (core0()) { /* GBRV-008: core 0 makes, hashes, prints and plays (unpaced: dropped where the DMA has no room) */
-      snd0_frame_begin((sound_enabled() ? SND0_PLAY : 0) | (snd_hash ? SND0_HASH : 0) | (snd_hash && print ? SND0_PRINT : 0));
-      gb_run_frame(&G);
-      snd0_frame_end(0);
-    } else {
-      gb_run_frame(&G);
-      uint32_t sn;
-      const uint32_t *sp = gb_apu_take(&G.snd, &sn);
-      sound_play(sp, sn, 0); /* unpaced: what the DMA has no room for is dropped (nothing when sound is off) */
-      if (snd_hash) cum = gb_apu_hash(cum, sp, sn);
-      if (snd_hash && print)
-        printf("#SND %" PRIu32 " %08" PRIx32 " %08" PRIx32 " %" PRIu32 "\n", f, gb_apu_hash(GB_APU_HASH0, sp, sn), cum, sn);
-    }
+    /* GBRV-008: core 0 makes, hashes, prints and plays (unpaced: dropped where the DMA has no room) */
+    snd0_frame_begin((sound_enabled() ? SND0_PLAY : 0) | (snd_hash ? SND0_HASH : 0) | (snd_hash && print ? SND0_PRINT : 0));
+    gb_run_frame(&G);
+    snd0_frame_end(0);
     if (print) printf("#HASH %" PRIu32 " %08" PRIx32 " %" PRIu32 "\n", f, gb_frame_hash(&G), G.cyc);
     if ((f & 31) == 0) offer_frame();
   }
   uint64_t us = esp_timer_get_time() - t0;
-  if (core0()) { /* after the timing: core 0 finishes the last frames (and prints their #SND lines) */
-    snd0_drain();
-    cum = snd0_cum();
-  }
+  snd0_drain(); /* after the timing: core 0 finishes the last frames (and prints their #SND lines) */
+  uint32_t cum = snd0_cum();
   print_snd0("run", frames, &ss0);
   const gb_stats *s = &G.stats;
   double run = (double)s->block_cycles + (double)s->interp_cycles;
@@ -555,9 +517,9 @@ static void command(char *line) {
   if (!strcmp(c, "help")) {
     puts("help | games | game N|NAME | reset | mode compiled|interp | keys SPEC|none | press SPEC FRAMES");
     puts("images | image | image use NAME|none   (code images: <card>/gbrv/<rom crc32>/images/NAME.gbimg)");
-    puts("stats | hash | shot | renderer none|ref|span|packed|words|pie | palette green|gray | misses [clear]");
+    puts("stats | hash | shot | renderer pie|words|ref|none | palette green|gray | misses [clear]");
     puts("run FRAMES [KEYSCRIPT|-] [SEED:START] [EVERY] | turbo on|off | lcd on|off | lcd mhz N | lcd full on|off | lcd sync latest|skip | status on|off | hold | reboot");
-    puts("sound [on|off|synth|none] | sound path 0|1 | sound tone [HZ] [MS] | sound hash on|off | sound clear | volume 0-16");
+    puts("sound [on|off] | sound tone [HZ] [MS] | sound hash on|off | sound clear | volume 0-16");
     puts("sd [info] | sd cd | sd ldo on|off | sd mount pc|mod [KHZ] | sd umount | sd ls [PATH] | sd rm REL | sd crc REL");
     puts("sd bench [MB] [raw] | recv REL SIZE CRCHEX [BAUD]   (REL is under /sd/gbrv/, saves and images in /sd/gbrv/<crc>/)");
     puts("keys: arrows=D-pad X/K/L=A Z/J=B Enter=START Space=SELECT; F1-F3 game, F4 status bars, F5 mode,");
@@ -607,49 +569,30 @@ static void command(char *line) {
     if (argc > 3) sscanf(argv[3], "%" SCNu32 ":%" SCNu32, &seed, &start);
     run_script(frames, argc > 2 && strcmp(argv[2], "-") ? argv[2] : "", seed, start, every);
   } else if (!strcmp(c, "sound")) {
-    /* sound on|off|synth|none: leaving `none` reloads the game (a unit in GB_APU_NONE has no state to go on from) */
-    int was_none = snd_none;
-    if (argc > 1 && (!strcmp(argv[1], "on") || !strcmp(argv[1], "off") || !strcmp(argv[1], "synth")))
-      snd_none = 0;
-    if (argc > 1 && (!strcmp(argv[1], "on") || !strcmp(argv[1], "off"))) {
-      snd_synth = 0;
-      apply_sound(!strcmp(argv[1], "on"));
-    }
-    /* GBRV-008: the unit makes its samples but the driver is off (sound_play returns at once), to measure synthesis
-     * apart from the output path; kept across game reloads */
-    else if (argc > 1 && !strcmp(argv[1], "synth")) { snd_synth = 1; apply_sound(0); }
-    else if (argc > 1 && !strcmp(argv[1], "none")) {
-      snd_synth = 0;
-      apply_sound(0);
-      snd_none = 1;
-      load_game(cur_game, save_live);
-    }
-    else if (argc > 2 && !strcmp(argv[1], "path")) set_path(atoi(argv[2]) ? 1 : 0);
+    if (argc > 1 && (!strcmp(argv[1], "on") || !strcmp(argv[1], "off"))) apply_sound(!strcmp(argv[1], "on"));
     else if (argc > 1 && !strcmp(argv[1], "tone")) {
-      if (core0()) snd0_drain(); /* the driver is core 0's while it plays frames */
+      snd0_drain(); /* the driver is core 0's while it plays frames */
       sound_tone(argc > 2 ? atoi(argv[2]) : 440, argc > 3 ? atoi(argv[3]) : 1000);
     }
     else if (argc > 2 && !strcmp(argv[1], "hash")) snd_hash = !strcmp(argv[2], "on");
     else if (argc > 1 && !strcmp(argv[1], "clear")) {
-      if (core0()) snd0_drain();
+      snd0_drain();
       sound_clear_stats();
       snd0_clear_stats();
       G.snd.dropped = 0;
       snd0_unit()->dropped = 0;
       snd_clear_t = esp_timer_get_time();
     }
-    if (was_none && !snd_none) load_game(cur_game, save_live);
     sound_stats_t st;
     sound_get_stats(&st);
-    const gb_apu *u = core0() ? snd0_unit() : &G.snd; /* the unit that makes the samples */
+    const gb_apu *u = snd0_unit(); /* the unit that makes the samples */
     double secs = (esp_timer_get_time() - snd_clear_t) / 1e6;
     printf("#SOUND {\"ready\":%d,\"on\":%d,\"volume\":%d,\"rate\":%" PRIu32 ",\"accepted\":%" PRIu32
            ",\"dropped\":%" PRIu32 ",\"sent\":%" PRIu32 ",\"played_hz\":%.1f,\"underruns\":%" PRIu32
-           ",\"write_us_max\":%" PRIu32 ",\"unit_dropped\":%" PRIu32 ",\"mute\":%d,\"hash\":%d,\"secs\":%.1f"
-           ",\"path\":%d,\"none\":%d,\"synth\":%d}\n",
+           ",\"write_us_max\":%" PRIu32 ",\"unit_dropped\":%" PRIu32 ",\"mute\":%d,\"hash\":%d,\"secs\":%.1f}\n",
            sound_ready(), sound_enabled(), sound_volume(), st.rate_hz, st.accepted, st.dropped, st.sent_bufs,
            secs > 0 ? st.sent_bufs * (double)st.buf_frames / secs : 0, st.underruns, st.write_us_max, u->dropped,
-           u->mute, snd_hash, secs, snd_path, snd_none, snd_synth);
+           u->mute, snd_hash, secs);
     /* core 0's share over the same time (paced play: play/write include waiting on the DMA, so the load is
      * unit + hash + conversion; the copy is measured by unpaced runs) */
     static const sound_stats_t zero;
@@ -717,7 +660,7 @@ static void emu_task(void *arg) {
     case KBD_CMD_GAME3: load_game(2, 1); break;
     case KBD_CMD_MODE: apply_mode(!G.use_blocks); print_stats("mode"); break;
     case KBD_CMD_RENDERER: {
-      static const char *R[] = {"words", "packed", "span", "ref", "pie"};
+      static const char *R[] = {"pie", "words", "ref"};
       const int nr = (int)(sizeof R / sizeof R[0]);
       int k = 0;
       while (k < nr && strcmp(R[k], renderer_name)) k++;
@@ -751,7 +694,7 @@ static void emu_task(void *arg) {
     gb_set_keys(&G, keys);
     /* GBRV-008: what core 0 does with this frame's samples; paced (sound on, not turbo): it waits on the DMA */
     int paced = sound_enabled() && !turbo;
-    if (core0()) snd0_frame_begin(sound_enabled() ? SND0_PLAY | (paced ? SND0_WAIT : 0) : 0);
+    snd0_frame_begin(sound_enabled() ? SND0_PLAY | (paced ? SND0_WAIT : 0) : 0);
     uint64_t t0 = esp_timer_get_time();
     gb_run_frame(&G);
     uint64_t t1 = esp_timer_get_time();
@@ -775,26 +718,13 @@ static void emu_task(void *arg) {
     }
     offer_frame();
     if ((win.frames & 63) == 0) save_check(0); /* about once a second: a changed battery RAM to the card (GBRV-010) */
-    if (core0()) { /* GBRV-008: the frame's log to core 0. Paced: wait until core 0 is at most one frame behind; core 0
-                      waits on the DMA's 47 ms, so the audio clock paces the game and the esp_timer pacing is skipped */
-      snd0_frame_end(paced);
-      if (paced) {
-        deadline = (double)esp_timer_get_time();
-        if (t1 - last_report > 10000000) { print_stats("status"); last_report = t1; }
-        continue;
-      }
-    } else { /* the frame's samples (GBRV-005, sound path 1). Sound on and not turbo: this write blocks while the DMA's
-                47 ms are full, so the audio clock paces the game and the esp_timer pacing below is skipped */
-      uint32_t sn;
-      const uint32_t *sp = gb_apu_take(&G.snd, &sn);
-      if (sound_enabled()) {
-        sound_play(sp, sn, !turbo);
-        if (!turbo) {
-          deadline = (double)esp_timer_get_time();
-          if (t1 - last_report > 10000000) { print_stats("status"); last_report = t1; }
-          continue;
-        }
-      }
+    /* GBRV-008: the frame's log to core 0. Paced: wait until core 0 is at most one frame behind; core 0 waits on the
+     * DMA's 47 ms, so the audio clock paces the game and the esp_timer pacing is skipped */
+    snd0_frame_end(paced);
+    if (paced) {
+      deadline = (double)esp_timer_get_time();
+      if (t1 - last_report > 10000000) { print_stats("status"); last_report = t1; }
+      continue;
     }
     if (t1 - last_report > 10000000) { print_stats("status"); last_report = t1; }
     /* pace to the Game Boy's 59.73 frames per second */

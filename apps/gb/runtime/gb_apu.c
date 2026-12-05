@@ -7,8 +7,8 @@
  * book's JavaScript unit (lib/gb/apu.js) sample for sample. What changed, and why:
  *
  *   1. State. The book keeps one unit in globals (A, OUT, NOUT, LOG). Here the whole unit, sample buffer included,
- *      is a gb_apu inside gb_t: host/main.c --lockstep copies the machine and replays a block on the copy, whose
- *      writes must not reach the real unit. The jump tables (stage 4) and FLIP stay global: they are caches of pure
+ *      is a gb_apu inside gb_t: a machine can be copied (the lab's lockstep check of compiled blocks), and the
+ *      firmware runs two units, the machine's and core 0's (7. below). The jump tables (stage 4) and FLIP stay global: they are caches of pure
  *      functions, correct for any number of units.
  *   2. Time. The book compares uint32_t times with <; our g->cyc wraps every 2^32 T-cycles. The unit works in its own
  *      time, cyc - base, and gb_apu_run moves base forward by a multiple of 128 once unit time passes GB_APU_REBASE,
@@ -639,7 +639,6 @@ uint8_t gb_apu_read(gb_apu *a, uint32_t cyc, uint16_t addr) {
   uint32_t i = addr - 0xff10u;
   if (i >= 0x20) return a->r[i];
   if (i == NR52) {
-    if (a->mute == GB_APU_NONE) return (uint8_t)(0x70 | a->r[NR52]); /* (GBRV-008) a measurement: no unit */
     if (a->log) gb_apu_log_put(a->log, cyc, GB_APU_EV_READ, 0);
     catch_up(a, T);
     uint32_t v = 0x70 | a->r[NR52];
@@ -653,10 +652,6 @@ uint8_t gb_apu_read(gb_apu *a, uint32_t cyc, uint16_t addr) {
 void gb_apu_write(gb_apu *a, uint32_t cyc, uint16_t addr, uint8_t v) {
   uint32_t T = unit_time(a, cyc);
   uint32_t i = addr - 0xff10u;
-  if (a->mute == GB_APU_NONE) { /* (GBRV-008) a measurement: no unit, the register stored */
-    a->r[i] = i == NR52 ? v & 0x80 : v;
-    return;
-  }
   if (a->log) gb_apu_log_put(a->log, cyc, i, v);
   catch_up(a, T);
   if (i >= 0x20) {
@@ -695,7 +690,6 @@ void gb_apu_write(gb_apu *a, uint32_t cyc, uint16_t addr, uint8_t v) {
 
 /* a write to DIV at T: a frame-sequencer step if DIV's bit 4 was set */
 void gb_apu_div(gb_apu *a, uint32_t cyc) {
-  if (a->mute == GB_APU_NONE) return;
   uint32_t T = unit_time(a, cyc);
   if (a->log) gb_apu_log_put(a->log, cyc, GB_APU_EV_DIV, 0);
   catch_up(a, T);
@@ -707,8 +701,7 @@ void gb_apu_div(gb_apu *a, uint32_t cyc) {
 void gb_apu_run(gb_apu *a, uint32_t cyc) {
   if (a->log) gb_apu_log_put(a->log, cyc, GB_APU_EV_RUN, a->log->run_v);
   uint32_t T = unit_time(a, cyc);
-  if (a->mute >= GB_APU_LAZY) {
-    if (a->mute == GB_APU_NONE) return;
+  if (a->mute == GB_APU_LAZY) {
     /* (GBRV-008) nothing to make: the sequencer runs at the next access, unless it fell 32 steps behind (so that no
      * single access pays for minutes of steps) or the rebase is due (it moves seq_at, which must be current) */
     if (T < GB_APU_REBASE && (int32_t)(T - a->seq_at) < (int32_t)(32 * SEQ)) return;

@@ -8,7 +8,7 @@
  * Buffers: 6 DMA buffers of 256 stereo samples (6 KB internal RAM), 47 ms. A waiting write blocks while all are full,
  * which paces the emulator by the audio clock; on_sent counts the buffers the hardware finished (the true rate),
  * on_send_q_ovf the times it found none written (an underrun: with auto_clear it plays zeros). Since GBRV-008 the
- * writer is the snd task on core 0 (snd0.c), and the emulator waits on it; with `sound path 1`, the emulator itself.
+ * writer is the snd task on core 0 (snd0.c), and the emulator waits on it.
  */
 #include "sound.h"
 

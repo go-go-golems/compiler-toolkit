@@ -80,6 +80,7 @@ The ROMs are embedded in the firmware at build time from `roms/` (the `games.jso
 | what | how |
 |---|---|
 | the interpreter | `make cpu-test`: every opcode against the SM83 specification, 1,462,272 vectors |
+| the PIE renderer | `make pie-test`: on the host, its operations emulated, against `ppu_span_words` on random spans |
 | the compiler | `npm run golden` (all regions of the games), `npm test` (a synthetic program, pinned) |
 | images and the loader | `npm run image-check`, `npm test` (relocation kinds, refusals) |
 | the firmware's layout | a static assert per `gb_abi.h` entry against `compiler/gb-layout-rv32.json` |

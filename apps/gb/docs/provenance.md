@@ -10,6 +10,7 @@ made from the lab at commit 714a976 (ticket GBRV-012 here). Each source file nam
 |---|---|---|
 | `runtime/` (CPU, PPU, dispatcher), `host/`, `compiler/sm83/sm83.js`, `gen-interp.js` | `runtime/`, `host/`, `recomp/sm83.js`, `recomp/gen-interp.js` | GBRV-001: compile Metroid II and Super Mario Land to RV32 on a serial-connected ESP32-P4 |
 | `tests/cpu/` (the interpreter against the book's specification as oracle) | `tests/cpu/` (lab commit 2b13b8a) | GBRV-001 |
+| `tests/pie/pie_check.c` | GBRV-001's `scripts/08-pie-span-host-check.c` | GBRV-001 |
 | `compiler/frontend/discover.js`, `regions.js` | `recomp/discover.js`, `recomp/regions.js` | GBRV-002: region-based compilation (training heat and flow, groups of blocks) |
 | `compiler/frontend/module.js`, `sem.js` | `hir/ours/module.js`, `sem.js` | GBRV-004: our own compiler (our regions as Host IR) |
 | `compiler/frontend/records.js` | `hir/p4/records.js`, `hir/p4/compile.js` | GBRV-004 Stage 3 |
@@ -34,6 +35,9 @@ our own modules:
 | `compiler/rv32/machine.js`, `liveness.js` | parts of `lib/hir/rv32/select.js` and `lib/hir/flow.js` |
 | the O2 list in `compiler/hir/passes.js` | `lib/hir/passes.js` |
 | `compiler/sem/core.js`, `specialize.js`, `compiler/sm83/spec.js` | `lib/sem/core.js`, `specialize.js`, `lib/sm83/spec.js` |
+| `runtime/ppu_span.c`, `ppu_span.h` (vendored: the renderers of Chapter 12, from the reference to `words`) | `lib/ppu/span.c` |
+| `runtime/gb_apu.c`, `gb_apu.h` (forked: Chapter 14's sound unit and its four stages; the changes are listed in its header) | `lib/apu/apu.c` |
+| the PPU's timing model in `runtime/gb_ppu.c` (our C) | `lib/gb/full.js` (Chapter 12) |
 
 The book's vendored graph library (irwb) is not used: liveness, loops and dominators come from the toolkit
 (`tk.std.dataflow`, `loops`, `dominators`), with byte-identical results on every region.

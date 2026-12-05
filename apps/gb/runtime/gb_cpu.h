@@ -1,8 +1,8 @@
 /* gb_cpu.h — the SM83 instruction semantics as C macros over local variables.
  *
- * Both engines include this file: the interpreter (gb_interp.c, its cases generated into gen/interp_ops.inc)
- * and every recompiled block (generated per game). recomp/sm83.js writes each instruction once, as a C snippet
- * using these macros; the interpreter fills the operands from memory, a block fills them with constants.
+ * The interpreter (gb_interp.c) includes this file: compiler/sm83/sm83.js writes each instruction once, as a C snippet
+ * using these macros, and gen-interp.js makes the interpreter's cases of them (gen/interp_ops.inc), filling the
+ * operands from memory. (The lab also instantiated the snippets into C functions per game, operands as constants.)
  *
  * The locals a snippet may use:
  *   g                 gb_t *

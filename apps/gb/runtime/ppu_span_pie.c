@@ -29,9 +29,9 @@
  * 160 = 10 x 16 bytes; BITS is aligned); esp.vldbc.16 needs 2 (tile rows are at even offsets in VRAM). A struct
  * whose fb is not 16-byte aligned is drawn by ppu_span_words instead.
  *
- * Built only for the ESP32-P4 (firmware/main/CMakeLists.txt, which defines GBRV_PIE). The ticket script
- * scripts/08-pie-span-host-check.c compiles this same file on the host with PIE_EMULATE and the operations
- * emulated in C, and checks it against ppu_span_words there; ppu_span_pie_selftest checks it on the board.
+ * Built for the ESP32-P4 (firmware/main/CMakeLists.txt, which defines GBRV_PIE). tests/pie/pie_check.c (make
+ * pie-test) compiles this same file on the host with PIE_EMULATE and the operations emulated in C, and runs
+ * ppu_span_pie_selftest there: the operations against their assumed meaning, random spans against ppu_span_words.
  */
 #include "ppu_span.h"
 #include <stdint.h>
@@ -70,14 +70,6 @@
 #ifndef PIE_BC16A
 #define PIE_BC16A PIE_BC16
 #define PIE_BC16B PIE_BC16
-#endif
-
-#ifdef PIE_EMULATE
-#include <time.h>
-static uint32_t cycles(void) { return (uint32_t)clock(); }
-#else
-#include "esp_cpu.h"
-static uint32_t cycles(void) { return (uint32_t)esp_cpu_get_cycle_count(); }
 #endif
 
 #define W PPU_W
@@ -237,98 +229,7 @@ void ppu_span_pie(struct ppu *p, int y, int p0, int p1) {
   }
 }
 
-/* ------------------------------------------------------------------ timing (console: pie bench) */
-
-typedef void (*span_fn)(struct ppu *p, int y, int p0, int p1);
-
-static uint32_t time_frames(struct ppu *p, span_fn fn, int frames) {
-  uint32_t t0 = cycles();
-  for (int f = 0; f < frames; f++) {
-    ppu_frame_start(p);
-    for (int y = 0; y < PPU_H; y++) fn(p, y, 0, PPU_W);
-  }
-  return cycles() - t0;
-}
-
-/* cycles per operation, 16 in a row, dependent (each uses the one before) or not */
-#define X4(...) __VA_ARGS__; __VA_ARGS__; __VA_ARGS__; __VA_ARGS__
-#define X16(...) X4(__VA_ARGS__); X4(__VA_ARGS__); X4(__VA_ARGS__); X4(__VA_ARGS__)
-#define OPTIME(label, nops, setup, ...)                                                                     \
-  do {                                                                                                       \
-    setup;                                                                                                   \
-    uint32_t t0_ = cycles();                                                                                 \
-    for (int i_ = 0; i_ < 64; i_++) { __VA_ARGS__; }                                                         \
-    uint32_t t1_ = cycles();                                                                                 \
-    printf("#PIEOPS %-30s %.2f cycles/op\n", label, (t1_ - t0_) / (64.0 * (nops)));                       \
-  } while (0)
-
-static void time_ops(const struct ppu *p) {
-  static uint8_t buf[64] __attribute__((aligned(16)));
-  const uint8_t *v = p->vram;
-  OPTIME("andq dependent", 16, , X16(PIE_AND(5, 5, 6)));
-  OPTIME("andq independent", 16, , X4(PIE_AND(4, 0, 1); PIE_AND(5, 0, 1); PIE_AND(6, 0, 1); PIE_AND(7, 0, 1)));
-  OPTIME("vcmp.eq.u8 dependent", 16, , X16(PIE_CMPEQ(5, 5, 6)));
-  OPTIME("vunzip.8 dependent", 16, , X16(PIE_UNZIP(5, 6)));
-  OPTIME("src.q.qup dependent", 16, PIE_SAR(3), X16(PIE_SRCQUP(6, 7, 5)));
-  OPTIME("vld.128", 16, , X16(PIE_LD(5, buf)));
-  OPTIME("vldbc.16", 16, , X16(PIE_BC16A(5, v)));
-  OPTIME("vst.128", 16, , X16(PIE_ST(5, buf)));
-  OPTIME("vldbc.16 + andq on it (pair)", 16, , X16(PIE_BC16A(5, v); PIE_AND(6, 5, 4)));
-  OPTIME("vld.128 + andq on it (pair)", 16, , X16(PIE_LD(5, buf); PIE_AND(6, 5, 4)));
-  OPTIME("andq + vst.128 of it (pair)", 16, , X16(PIE_AND(5, 6, 4); PIE_ST(5, buf)));
-#ifndef PIE_EMULATE
-  /* do scalar instructions run while a PIE operation is in flight? */
-  OPTIME("2 scalar adds (group)", 16, , X16(__asm__ volatile("addi t0, t0, 1\n addi t1, t1, 1" ::: "t0", "t1")));
-  OPTIME("andq + 2 scalar adds (group)", 16, ,
-         X16(PIE_AND(5, 6, 4); __asm__ volatile("addi t0, t0, 1\n addi t1, t1, 1" ::: "t0", "t1")));
-  OPTIME("andq + 4 scalar adds (group)", 16, ,
-         X16(PIE_AND(5, 6, 4); __asm__ volatile("addi t0, t0, 1\n addi t1, t1, 1\n addi t2, t2, 1\n"
-                                                "addi a7, a7, 1" ::: "t0", "t1", "t2", "a7")));
-  OPTIME("vldbc.16 + 2 scalar adds (group)", 16, ,
-         X16(PIE_BC16A(5, v); __asm__ volatile("addi t0, t0, 1\n addi t1, t1, 1" ::: "t0", "t1")));
-#endif
-}
-
-/* the renderers alone on p's VRAM, OAM and registers: frames of 144 whole-line spans, with the sprites as the
- * registers say and without them; then the sprite choice alone (ppu_span.c's, through ppu_span_sprites with an
- * empty span, and choose_sprites_pie); then the PIE operations one by one. p is put back as it was. */
-void ppu_span_pie_bench(struct ppu *p, int frames) {
-  struct ppu *keep = malloc(sizeof *keep);
-  if (!keep || frames <= 0) {
-    free(keep);
-    return;
-  }
-  memcpy(keep, p, sizeof *keep);
-  static const struct { const char *name; span_fn fn; } R[] = {{"words", ppu_span_words}, {"pie", ppu_span_pie}};
-  for (int spr = 1; spr >= 0; spr--) {
-    for (int r = 0; r < 2; r++) {
-      p->lcdc = spr ? keep->lcdc : keep->lcdc & ~2;
-      p->lineOf = -1;
-      time_frames(p, R[r].fn, 1); /* warm the caches */
-      uint32_t c = time_frames(p, R[r].fn, frames);
-      printf("#PIEBENCH renderer=%s sprites=%s lcdc=%02x cycles/frame=%lu cycles/pixel=%.2f\n", R[r].name,
-             spr ? "as-is" : "off", p->lcdc, (unsigned long)(c / (uint32_t)frames),
-             c / (double)frames / (PPU_W * PPU_H));
-    }
-  }
-  p->lcdc = keep->lcdc | 0x02;
-  for (int r = 0; r < 2; r++) {
-    uint32_t t0 = cycles();
-    for (int f = 0; f < frames; f++)
-      for (int y = 0; y < PPU_H; y++) {
-        p->lineOf = -1;
-        if (r) choose_sprites_pie(p, y);
-        else ppu_span_sprites(p, y, 0, 0, 0, 0);
-      }
-    uint32_t c = cycles() - t0;
-    printf("#PIEBENCH choose_sprites=%s cycles/line=%.1f\n", r ? "pie" : "scalar", c / (double)frames / PPU_H);
-  }
-  time_ops(p);
-  memcpy(p, keep, sizeof *keep);
-  free(keep);
-}
-
-/* ------------------------------------------------------------------ self-test (console: pie test) */
+/* ------------------------------------------------------------------ self-test (tests/pie, make pie-test) */
 
 /* each PIE operation the renderer relies on, against the meaning assumed above; prints what differs */
 static int check(const char *what, const uint8_t *got, const uint8_t *want) {

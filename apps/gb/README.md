@@ -30,7 +30,27 @@ derived from their bytes is committed.
 | Compiler | byte-identical to the lab's on all 1,728 regions of three games (`npm run golden`) |
 | Code images | the C loader, placing each image at three addresses, reproduces every region of the three games (`npm run image-check`) |
 | CPU | 1,462,272 single-instruction vectors against the SM83 specification, 0 mismatches (`make cpu-test`) |
-| Firmware | builds; **not yet run on the board** with images |
+| On the board | each game's image loads, and compiled code gives the host interpreter's frame hashes, cycle counts and sound hashes on all three games; damaged images, other games' images and images for another runtime are refused |
+
+## Performance
+
+On the PicoCalc's ESP32-P4 (360 MHz), 3,000 unpaced frames of scripted play, sound on, microseconds per frame (a Game
+Boy frame lasts 16,742 µs):
+
+| | SML | Metroid II | SML2 |
+|---|---:|---:|---:|
+| compiled, PIE renderer | 540.1 | 670.9 | 630.7 |
+| interpreted, PIE renderer | 990.1 | 1,302.5 | 1,446.8 |
+| compiled, no drawing | 198.3 | 236.5 | 280.3 |
+| interpreted, no drawing | 646.5 | 869.2 | 1,098.8 |
+
+95-98% of the cycles run in compiled code. In paced play with sound, SML2 uses about 5.5% of each frame. Loading an
+image takes 1.5 s (SML) to 3.3 s (SML2).
+
+For comparison, the lab linked its compiled code into the firmware. Its Stage 1 code took 195.2 µs for SML
+without drawing; here SML takes 197.5 µs with sound off, and the sound unit, which the lab did not have yet, costs
+1.6-2.5 µs. The lab's Stage 2 code chains regions directly, which this compiler does not do. It was 10-14% faster
+than this code without drawing, and 2-4% faster with drawing and sound.
 
 The development history (four compiler generations, six engines, the measurements) is in the lab,
 [wesen/2026-12-04--gb-riscv32](https://github.com/wesen/2026-12-04--gb-riscv32); `docs/provenance.md` maps each part

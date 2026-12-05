@@ -855,3 +855,200 @@ state and matches it exactly.
   compare GAME 3000 compiled` against the host's interpreter, `#SND` against the host's `--sound-hash --sound-split`,
   refusals, timing against the lab. Then tag the lab `lab-final`.
 
+
+## Step 11: Phase 8 on the board: images load, frames and sound equal the host's, bad images are refused, timing
+
+The PicoCalc was connected, so this step ran phase 8 on the board. I flashed this repository's firmware, put the three
+games' images on the card and checked them three ways against the host's interpreter: frame hashes and cycle counts,
+compiled and interpreted, and sound hashes. I made three bad images and had the board refuse each one. Then I timed
+every game in both modes with both renderers and compared the numbers with the lab's.
+
+Everything agreed. All three games give the host's frame hashes, cycle counts and sound hashes. The loader refuses a
+damaged image, an image compiled from another ROM, and an image compiled for another runtime, and each message names
+the reason. Compiled code runs SML at 540 µs a frame with PIE and sound, against 990 µs interpreted, and runs SML2
+paced, with sound, at about 5.5% of each frame, with no underruns. Without drawing, this code is 10-14% slower than the
+lab's Stage 2 code, which chained regions. That is the one speed gap left, and it is a known one.
+
+### Prompt Context
+**User prompt (verbatim):** "ok connected."
+**Assistant interpretation:** The PicoCalc is on USB again: run phase 8 (board validation) now.
+**Inferred user intent:** Prove that the clean repository works on the hardware, not only on the host, before the lab
+is retired.
+**Commit (code):** see Evidence below (this step's commit holds the README's performance section, the sound script and
+this entry)
+
+### What I did
+- Built the firmware (`build/fw/gbrv-p4.bin`, 1,510,384 bytes, sha256 `e9f4cbac53b0…`) and the images
+  (`npm run image`: sml 806,016 bytes in 15.6 s, metroid2 1,183,772 in 24.3 s, sml2 1,828,668 in 35.2 s).
+- `tools/board-lock.sh acquire gbrv012-board` at 16:53:56 EST. Before flashing, `cmd games` showed the lab's firmware
+  (`compiled=yes ours=no oursc=no`).
+- `python3 -I tools/gbrv.py flash build/fw/gbrv-p4.bin`: "Wrote 1510384 bytes (799996 compressed) at 0x00010000 in 14.6
+  seconds", "Hash of data verified." After that, `cmd games` listed the three games without the lab's engine
+  columns, `cmd image` printed `#IMAGE {"ev":"none","why":"no image for this ROM on the card"}`, and `cmd sd` showed the
+  card mounted (`"name":"SD32G"`, 30,336 MB free).
+- `tools/gbrv.py put build/games/G/G.gbimg CRC/images/G.gbimg` for each game:
+  - `2c27ec70/images/sml.gbimg: 806016 bytes at 6000000 baud in 1.72 s (459 KB/s), 1 resent (1 short); card write
+    866 ms, verify 570 ms, crc acc5dc15`
+  - `dee05370/images/metroid2.gbimg: 1183772 bytes … in 2.29 s (505 KB/s), 0 resent; card write 1260 ms, verify
+    833 ms, crc 4d94cbbb`
+  - `635a9112/images/sml2.gbimg: 1828668 bytes … in 3.59 s (498 KB/s), 0 resent; card write 1932 ms, verify 1282 ms,
+    crc 9e2ad2bc`
+
+  The CRCs equal the host's (`zlib.crc32` of each file).
+- `cmd game sml`: `#IMAGE {"ev":"loaded","name":"sml","crc32":"2c27ec70","file":806016,"code":553016,"regions":265,
+  "blocks":1602,"relocs":19081,"at":"0x4a000000","ms":1460,"info":"game=sml;regions=265;rvc=1;compiler=gb-riscv32
+  0.1.0 (compiler sha256 53e85d0f2a6a, toolkit 0.1.0)"}`. sml2 reported `"relocs":35746,"at":"0x4a000000","ms":3305`.
+- `tools/gbrv.py compare GAME 3000 compiled`, then `… interp`, for each game. This runs 3,000 frames of seeded input
+  on the board and on `build/host/gbrv-host`, with a hash every 100 frames.
+- Wrote `scripts/05-board-sound-compare.py`. It runs the same input with `sound hash on` on the board and
+  `--sound-hash` on the host, then compares each printed frame's sample hash, the cumulative hash and the sample count.
+- Made three bad images from sml's in `build/refusal/` (not committed):
+  - `damaged`: one code byte flipped, header CRC left as it was;
+  - `abi`: `;cyc=20;` changed to `;cyc=24;` in the ABI string, CRC recomputed, so the file is well-formed but for
+    another runtime;
+  - `other`: metroid2's image.
+
+  I put all three in sml's directory next to `sml.gbimg`, then ran `game sml`, `images`, and `image use` with each
+  one.
+- After the refusals: `image use sml`, then `compare sml 3000 compiled` again.
+- `tools/gbrv.py bench sml,metroid2,sml2 3000 none,pie` (sound on). Then `sound off`, the same bench with renderer
+  `none` (the lab's "isolated" condition, GBRV-007), and `sound on`.
+- Paced play: `sound clear`, `game sml2`, `monitor 62`, `sound`.
+- Removed the three bad images (`cmd sd rm 2c27ec70/images/NAME.gbimg`: `ok` ×3) and released the lease at 17:02:29.
+- Found the lab's numbers for the same conditions (below). Added a "Performance" section to the README and marked the
+  status row as validated on the board.
+- A second short session (lease 17:04:19-17:04:52) for `image use none`, which I had not run: flash again (AGENTS.md:
+  never assume the board still runs what you left), `game sml`, `image use none`, `stats`, `images`, `image use sml`,
+  `stats`.
+
+### Why
+- Compiled code on the board is checked against the host's interpreter, which is the reference: two independent
+  executors of the same ROM and input agreeing on every 100th frame hash and on the total cycle count leaves little
+  room for a wrong compiled block. Interpreted mode is checked too, because the firmware's interpreter is the fallback
+  whenever no image loads.
+- Sound is checked separately because the frame hash does not cover the samples, and core 0 makes them.
+- The bad images exercise all three of the loader's lines of defence. The first is the file CRC (`gbi_open`). The
+  second is the ABI string (`gbi_check_abi`), which a well-formed image can only fail by being built for another
+  `gb_t` layout or another set of runtime symbols. The third is the ROM check (`gbi_check_rom`).
+- Putting the bad images next to `sml.gbimg` also tests the default pick with several images in one directory.
+
+### What worked
+- Frames, compiled (`compare … compiled`, 3,000 frames, 30 hashes each):
+
+  | game | result | µs/frame | compiled share | final hash | cycles |
+  |---|---|---:|---:|---|---:|
+  | sml | `30 hashes compared, 0 differ` | 547.2 | 0.9543 | 3146913e | 210,501,780 |
+  | metroid2 | `30 hashes compared, 0 differ` | 678.0 | 0.9713 | 304fffc7 | 210,609,488 |
+  | sml2 | `30 hashes compared, 0 differ` | 637.2 | 0.9778 | 4b8fb0ed | 210,423,660 |
+
+- Frames, interpreted: `sml interp: 30 hashes compared, 0 differ` (996.6 µs; same hash 3146913e, same cycles),
+  `metroid2 interp: … 0 differ` (1,308.9 µs), `sml2 interp: … 0 differ` (1,452.5 µs).
+- Sound: `sml compiled sound: 30 frames compared (of 30 printed), 0 differ`, and the same for metroid2 and sml2.
+- Default pick: with `sml`, `damaged`, `abi` and `other` in the directory, `game sml` loaded `sml` by name (`#GBRV
+  {…,"image":"sml",…}`); `images` listed all four, with `sml 806016 (loaded)`.
+- Refusals, each with its reason:
+  - `image use damaged` → `#IMAGE {"ev":"none","why":"the image's CRC does not match (damaged)"}`
+  - `image use abi` → `#IMAGE {"ev":"none","why":"compiled for another runtime: the image has 'cyc=24', this runtime
+    'cyc=20'"}`
+  - `image use other` → `#IMAGE {"ev":"none","why":"compiled from another ROM (CRC differs)"}`
+
+  After the refusals the game ran interpreted (`stats`: `"mode":"interp"`). `image use sml` loaded it again, and the
+  compiled compare afterwards was `0 differ` with the same hash and cycles as before, so the earlier refusals left
+  nothing behind in the code cache.
+- `image use none` → `#IMAGE {"ev":"none","why":"none chosen (image use none)"}`, `"mode":"interp"`, and `images` showed
+  `sml 806016` without "(loaded)". `image use sml` → loaded, `"mode":"compiled"`.
+- Bench, 3,000 unpaced frames, sound on, µs per frame (hashes equal between modes in every pair):
+
+  | | SML | Metroid II | SML2 |
+  |---|---:|---:|---:|
+  | compiled, pie | 540.1 | 670.9 | 630.7 |
+  | interp, pie | 990.1 | 1,302.5 | 1,446.8 |
+  | compiled, none | 198.3 | 236.5 | 280.3 |
+  | interp, none | 646.5 | 869.2 | 1,098.8 |
+  | compiled, none, sound off | 197.5 | 235.6 | 278.6 |
+
+- Paced play, SML2, 62 s with sound and PIE. The last status lines: `"fps":59.75,"emu_us":970,…,"load":0.058,
+  "compiled_share":0.9830` and `"fps":59.71,"emu_us":894,"load":0.053`. Sound: `"played_hz":32768.0,"underruns":0,
+  "dropped":0`. `#CORE0LOAD {"secs":62.8,"c0_busy_pct":0.581,"frames_per_s":59.76}`.
+
+### What didn't work
+- `grep -rhoE … --include=*.md .` in zsh: `(eval):1: no matches found: --include=*.md`, the glob problem from Step 9
+  again. I used `grep -rlE … . | grep "\.md$"` instead.
+- In the first README draft I wrote that loading an image takes 1.5-3.3 s, "mostly reading the card". I had not
+  measured the split: the upload's read-back took 1,282 ms for SML2's whole file, against 3,305 ms for the load. I
+  removed the clause before committing. The same draft said that image code "runs as fast as the same code linked into
+  the firmware did in the lab". That is not the same code, because the lab's Stage 1 went through the book's backend.
+  It is replaced by the measured comparison below.
+- No failure on the board. Opening the port printed one `unknown command ��Z…` (line noise at open, answered with
+  `#OK`), as with the lab's tool.
+
+### What I learned
+- The lab's numbers for the same conditions (L2 256 KB, 3,000 bench frames):
+
+  | | SML | Metroid II | SML2 | source |
+  |---|---:|---:|---:|---|
+  | lab Stage 2 `ours`, renderer none, sound off | 176.9 | 202.9 | 246.6 | GBRV-007 design-doc/01 Table 1 ("isolated") |
+  | this repo, the same | 197.5 | 235.6 | 278.6 | this step |
+  | lab Stage 2 `ours`, pie, sound on | 529.0 | 648.8 | 607.5 | GBRV-007 Table 1 ("realistic") |
+  | this repo, the same | 540.1 | 670.9 | 630.7 | this step |
+  | lab Stage 1 `ours`, CPU only, before the sound unit | 195.2 | | | GBRV-004 design-doc/01 §13.2 |
+  | lab interp, pie, sound on (old sound path) | 1,078.8 | 1,359.4 | 1,550.3 | GBRV-005 design-doc/01 §13.4 |
+  | this repo, interp, pie, sound on | 990.1 | 1,302.5 | 1,446.8 | this step |
+
+  - Without drawing, the lab's Stage 2 code is 10.4% (SML), 13.9% (Metroid II) and 11.5% (SML2) faster than this
+    repository's. With drawing and sound the gap is 2.1-3.7%.
+  - Stage 2 is region chaining plus the entry routine (GBRV-004 B2). Step 9 removed the chaining as code an image
+    could not hold: the lab linked its Stage 2 code into the firmware and never wrote images (GBRV-006 reached its
+    encoder; it planned chaining as a machine-level pass with the helpers in the firmware, §3.2).
+  - Against Stage 1, which also had no chaining, SML is 197.5 µs here against 195.2. The lab's GBRV-008 puts the muted
+    sound unit at 1.6-2.5 µs over no unit, so code run from the PSRAM code cache shows no measurable cost.
+  - The interpreter is 4-8% faster than the lab's GBRV-005 numbers, which were taken on the old sound path that GBRV-008
+    replaced. That fits the sound change and says nothing new about the interpreter.
+- The firmware's sound in paced play costs core 0 0.58% of its time, as in GBRV-008 (0.4-0.7%).
+
+### What was tricky to build
+- Making an ABI refusal that reaches `gbi_check_abi`. An edited ABI string with the old CRC fails the CRC check
+  first, so the test image needs its CRC recomputed (bytes [24, end) at offset 20). The changed entry keeps its
+  length (`cyc=20` → `cyc=24`) so that it can be changed in place; a longer string would move every later section and
+  the header's offsets. On the host, `build/tests/image_tool check … --rom 2c27ec70 4` printed `ok` for this image,
+  because it compares ABI strings only when given one (`--abi FILE`, the target runtime's string), and I gave none.
+  The board compares against its own string and refused it.
+- Whether a refused load can damage the next one. Nothing is written to the code cache until every check has passed
+  (`img_load` relocates and syncs the caches only when `err` is NULL), so a refusal cannot leave half-written code.
+  The compiled compare after the refusals, with the same hash and cycles as before, confirms this on the hardware.
+
+### What warrants a second pair of eyes
+- After `image use none`, `stats` still showed `"compiled_share":0.9446`. I did not check whether that counter is
+  meant to reset when the program changes. It is a display question, not a correctness one: `mode` was `interp`.
+- The default pick when several images exist and none is named after the game ("several images … choose one with
+  `image use NAME`") was not exercised on the board: one of the four was always named `sml`. It is three lines of
+  `img_load`.
+- The comparison with the lab mixes firmwares from different dates (Stage 1 before the sound unit, Stage 2 after
+  GBRV-008). The Stage 2 rows are the like-for-like ones: same conditions and the same L2 size.
+
+### What should be done in the future
+- Stage 2 in images, if the 10-14% CPU-only gain matters (2-4% of a realistic frame): chaining as a pass over machine
+  functions, with the chaining helpers and the entry routine in the firmware, reached through CALL relocations (GBRV-006
+  design §3.2).
+- Tag the lab `lab-final` now that this repository matches it on the board (ask first: it is a push to the lab's repo).
+- `compiled_share` after `image use none` (above).
+
+### Code review instructions
+- `README.md`: the Status row and the Performance section. Check the numbers against this step's tables.
+- `ttmp/…/scripts/05-board-sound-compare.py`: how it drives the board and the host and what it compares.
+- To repeat on a board: `tools/board-lock.sh acquire ROLE`, flash, `put` each image, then `python3 -I tools/gbrv.py
+  compare GAME 3000 compiled`, `… interp`, `python3 -I ttmp/…/scripts/05-board-sound-compare.py GAME`, and
+  `python3 -I tools/gbrv.py bench sml,metroid2,sml2 3000 none,pie`.
+
+### Technical details
+- The bad images were made like this (offsets from `runtime/gb_image.h`):
+
+  ```python
+  code_off = struct.unpack_from('<I', b, 52)[0]; b[code_off + 100] ^= 1            # damaged
+  off, ln = struct.unpack_from('<II', b, 36)                                         # abi string
+  b[off + i : off + i + 8] = b';cyc=24;'; struct.pack_into('<I', b, 20, zlib.crc32(b[24:]))
+  ```
+
+- The code cache was at `0x4a000000` for every load, the first address of the executable alias that `esp_mmu_map`
+  handed out.
+- The ABI string starts `a=0;b=1;c=2;d=3;e=4;h=5;l=6;fz=7;fn=8;fh=9;fc=10;sp=12;pc=14`.

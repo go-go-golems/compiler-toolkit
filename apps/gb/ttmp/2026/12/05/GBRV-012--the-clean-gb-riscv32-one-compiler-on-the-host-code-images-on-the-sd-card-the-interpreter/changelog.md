@@ -18,3 +18,6 @@
 - Compiler clean-up: region chaining and the lab's module builders removed, comments name this repository's files;
   golden unchanged.
 - Published: github.com/go-go-golems/gb-riscv32 (public); CI green on the first run; actions moved to v7.
+- Phase 8 on the board: images load (1.5-3.3 s); frame hashes, cycles and sound hashes equal the host's for all three
+  games, compiled and interpreted; damaged, other-ROM and other-runtime images refused with their reasons; timing in
+  the README (compiled SML 540 µs a frame with PIE and sound, 10-14% behind the lab's Stage 2 code without drawing).

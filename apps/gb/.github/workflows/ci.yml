@@ -1,0 +1,41 @@
+# CI without ROMs: everything here runs on code and synthetic inputs only. The checks that need the games (npm run
+# golden, npm run image-check) and the board (tools/gbrv.py compare) run locally; see README.md.
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: the interpreter's cases are generated from the instruction table
+        run: |
+          node compiler/sm83/gen-interp.js
+          git diff --exit-code runtime/gen
+      - run: make host
+      - name: compiler (synthetic program, liveness) and code images (writer, C loader, refusals)
+        run: npm test
+      - name: the interpreter against the SM83 specification
+        run: make cpu-test
+
+  firmware:
+    # ESP-IDF's image; with no ROMs in roms/ the firmware embeds no games. The build also checks
+    # compiler/gb-layout-rv32.json against the firmware's gb_t (one static assert per runtime/gb_abi.h entry).
+    runs-on: ubuntu-24.04
+    container: espressif/idf:v5.4.2
+    steps:
+      - uses: actions/checkout@v4
+      - name: build
+        shell: bash
+        run: |
+          . "$IDF_PATH/export.sh"
+          idf.py -C firmware -B build/fw -D SDKCONFIG="$PWD/build/fw/sdkconfig" build
+          ls -la build/fw/gbrv-p4.bin

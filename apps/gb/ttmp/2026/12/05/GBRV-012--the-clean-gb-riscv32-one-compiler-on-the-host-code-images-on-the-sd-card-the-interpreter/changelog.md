@@ -11,3 +11,5 @@
   (`runtime/gb_image.c`); placed by the loader at three bases, all regions of the three games equal direct encoding.
 - Phase 6: the firmware without the lab's engines and QuickJS, with the image engine (`images`, `image use`); builds
   without warnings, partition table identical to the lab's; not yet on the board.
+- Phase 7: README and docs (architecture, image format, provenance); CI without ROMs (host tests, CPU test, firmware
+  build).

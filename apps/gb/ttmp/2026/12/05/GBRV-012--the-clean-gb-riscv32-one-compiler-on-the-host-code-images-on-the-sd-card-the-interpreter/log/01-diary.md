@@ -488,6 +488,8 @@ all three games: each image, placed by the C loader at three bases, is every reg
 ### What I learned
 - Jump tables dominate the relocations: about 85% are `abs32` words, 12 bytes of relocation each for a 4-byte word.
   The image is 30-46% larger than its code for it (fine on an SD card; a table-run relocation kind would shrink it).
+  *(Correction, Step 7, by the main agent: computed from the counts above, `abs32` is 83.4% (sml), 83.5% (metroid2)
+  and 74.2% (sml2) of the relocations, and the images are 45.7%, 42.3% and 36.7% larger than their code.)*
 - With RVC, `hi20`/`lo12` come only from jump tables (`lahi` and the `%lo` load), one pair per table; no region takes
   a function's address (`la`).
 
@@ -528,7 +530,7 @@ now stops the build. It has not run on the board yet: the PicoCalc is not connec
 **User prompt (verbatim):** see Step 1.
 **Assistant interpretation:** Plan phase 6.
 **Inferred user intent:** A firmware that is the product: the interpreter, plus compiled code from the SD card.
-**Commit (code):** see the commit that adds this step (hash in Step 7).
+**Commit (code):** ca7f0b3 — "GBRV-012 phase 6: the firmware — the interpreter plus the image engine, without the lab's engines"
 
 ### What I did
 - **Copied unchanged** from the lab (714a976, a clean tree): `firmware/partitions.csv`, `sdkconfig.defaults` (one
@@ -600,4 +602,69 @@ now stops the build. It has not run on the board yet: the PicoCalc is not connec
 
 ### Technical details
 - Code cache: `CC_BYTES` 2 MB; the largest image's code is SML2's 1,337,424 bytes.
+
+## Step 7: README, three documents and CI without ROMs
+
+With every part in place, the repository gets the documentation a newcomer needs: a README (what the project is,
+its status, the route from a ROM to the board, the tests and what each needs), `docs/architecture.md` (runtime,
+dispatcher contract, compiler stages, images, firmware tasks, checks), `docs/image-format.md` (the format explained,
+with `runtime/gb_image.h` as the normative text) and `docs/provenance.md` (each part's origin in the lab and the
+book). CI runs what needs no ROM: the generated interpreter is current, `npm test`, `make cpu-test`, and the firmware
+built in ESP-IDF's container. Both jobs were run locally in a fresh worktree without `roms/`; they pass.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Plan phase 7, first half: documentation and CI.
+**Inferred user intent:** A repository someone else can understand, build and trust without reading the lab.
+**Commit (code):** see the commit that adds this step (hash in Step 8).
+
+### What I did
+- `README.md` rewritten; `docs/architecture.md`, `docs/image-format.md`, `docs/provenance.md` new.
+- `.github/workflows/ci.yml`: job `host` (node 22: `npm ci`, regenerate `runtime/gen` and `git diff --exit-code`,
+  `make host`, `npm test`, `make cpu-test`); job `firmware` (container `espressif/idf:v5.4.2`, `idf.py build`).
+- Checked each factual claim in the documents against the code or the lab before committing (below).
+
+### Why
+- Firmware in CI: the build is the only check of the firmware that does not need the board, and it now includes the
+  layout asserts of Step 6, so it also guards `compiler/gb-layout-rv32.json`. Without ROMs the CMake file skips each
+  game with a warning and embeds none; `load_game` already refuses an index outside `gbrv_ngames`.
+
+### What worked
+- In `git worktree add --detach` of HEAD plus the new files (no `roms/`): `npm ci`; `gen-interp.js` wrote
+  `255 + 256 cases`, `git diff --exit-code runtime/gen` clean; `make host`; `npm test` 7 pass; `make cpu-test`
+  `PASS` (8.2 s locally, vectors 1,462,272, 0 mismatching).
+- The firmware in the same worktree (local ESP-IDF 5.4.2, the same command as CI): exit 0, three
+  `gbrv: no ROM for … skipped` warnings, `gbrv-p4.bin` 662,656 bytes, `gbrv_ngames = 0`.
+- Claims checked: the ROM CRC in the README's `put` example (`2c27ec70`, sml, computed with zlib); Makefile targets
+  `host` and `cpu-test`; `tools/train.sh` and `tools/gbrv.mjs` output paths; relocation shares from Step 5's counts.
+
+### What didn't work
+- Two claims in my first drafts were wrong and are corrected before the commit:
+  - `docs/provenance.md` attributed the PIE renderer to GBRV-007; `git log --diff-filter=A` in the lab gives
+    6a7303a "GBRV-001: PIE span renderer (ppu_span_pie) for the ESP32-P4, verified against words on the board".
+  - README and `NOTICE` said parts of `tests/cpu/` come from the book; the files are the lab's (2b13b8a, "CPU oracle
+    test vs the book's spec"), which use the book's specification as their oracle. `NOTICE` now names `compiler/` only.
+- Step 5's diary said "about 85%" of relocations are `abs32` and images are "30-46%" larger than their code; computed
+  from its own counts it is 74.2-83.5% and 36.7-45.7%. Corrected there with an attributed note.
+
+### What I learned
+- The CI's firmware job cannot run the static layout check unless the build reaches `gb_layout_check.c`, which it does
+  regardless of games; good, because that is the check most likely to catch a forgotten `gb-layout.mjs --write`.
+
+### What was tricky to build
+- N/A.
+
+### What warrants a second pair of eyes
+- The workflow has not run on GitHub (the repository is not published yet). The `espressif/idf` container runs as root
+  with the checkout owned by another user; ESP-IDF's version lookup through git may warn. First run to be watched.
+
+### What should be done in the future
+- The rest of phase 7: the clean-up list (below in tasks.md), then ask before creating and pushing the public repo.
+
+### Code review instructions
+- Read `README.md`, then `docs/architecture.md`; compare `docs/image-format.md` with the comment in
+  `runtime/gb_image.h`.
+
+### Technical details
+- Relocations per game (Step 5): `abs32` 15,914 of 19,081 (sml), 21,440 of 25,681 (metroid2), 26,512 of 35,746 (sml2).
 

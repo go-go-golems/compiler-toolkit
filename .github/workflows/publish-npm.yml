@@ -27,16 +27,19 @@ jobs:
       group: npm-publish
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
           registry-url: 'https://registry.npmjs.org'
       - name: npm with trusted publishing
         run: npm install -g npm@^11.10.0
-      - name: Tests, checks off and on
-        run: npm test
+      - name: Install the workspaces
+        run: npm ci
+      - name: The toolkit's tests, checks off and on
+        run: npm test -w @go-go-golems/compiler-toolkit
       - name: The version is not on npm yet, and is tagged here
+        working-directory: packages/toolkit
         shell: bash
         run: |
           set -euo pipefail
@@ -49,6 +52,7 @@ jobs:
             echo "tag v$version is missing: tag the release commit first" >&2; exit 1
           fi
       - name: Publish
+        working-directory: packages/toolkit
         shell: bash
         env:
           NPM_TAG: ${{ inputs.npm_tag }}

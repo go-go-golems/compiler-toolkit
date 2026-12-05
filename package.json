@@ -1,32 +1,18 @@
 {
-  "name": "@go-go-golems/compiler-toolkit",
-  "version": "0.1.0",
-  "description": "A composable compiler toolkit: IRs, passes, rewrite rules, a standard library of algorithms, and provenance",
-  "keywords": ["compiler", "ir", "ssa", "passes", "rewrite-rules", "provenance", "quickjs"],
+  "name": "compiler-toolkit-monorepo",
+  "private": true,
+  "description": "The compiler toolkit (packages/toolkit, published as @go-go-golems/compiler-toolkit) and real compilers built on it (apps/)",
   "license": "MIT",
-  "author": "Manuel Odendahl",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/go-go-golems/compiler-toolkit.git"
-  },
-  "homepage": "https://github.com/go-go-golems/compiler-toolkit#readme",
-  "bugs": "https://github.com/go-go-golems/compiler-toolkit/issues",
   "type": "module",
-  "main": "src/index.js",
-  "exports": {
-    ".": "./src/index.js",
-    "./package.json": "./package.json"
-  },
-  "files": ["src/", "docs/", "README.md", "LICENSE"],
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --test test/*.test.mjs && TK_CHECKS=1 node --test test/*.test.mjs",
-    "test:quickjs": "node scripts/quickjs-check.mjs",
-    "bench:checks": "node scripts/checks-cost.bench.mjs && TK_CHECKS=1 node scripts/checks-cost.bench.mjs"
-  },
-  "publishConfig": {
-    "access": "public"
+    "test": "npm test --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present"
   }
 }

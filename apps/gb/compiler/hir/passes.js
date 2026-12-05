@@ -1,7 +1,7 @@
-// passes.js — the book's HIR passes (imports/.../lib/hir/passes.js) as toolkit passes over the HIR of
+// passes.js — the book's HIR passes (its lib/hir/passes.js) as toolkit passes over the HIR of hir.js. Each port decides
+// exactly as the book's pass does: in the lab, GBRV-011's scripts/03-pass-check.js ran both on every region of the
+// three games, at every place the pipeline runs the pass, and compared the modules; here the golden tables hold it.
 // From: lab hir/tk/passes.js (GBRV-011).
-// hir/tk/hir.js. Each port must decide exactly as the book's pass does: ttmp/.../GBRV-011.../scripts/03-pass-check.js
-// runs both on every region of the three games, at every place the pipeline runs the pass, and compares the modules.
 //
 //   PORTED      { name: toolkit pass } for the passes ported so far, under the book's names (P.PASSES)
 import { tk } from '@go-go-golems/compiler-toolkit';

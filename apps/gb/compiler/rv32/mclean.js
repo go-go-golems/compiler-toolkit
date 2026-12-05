@@ -1,6 +1,6 @@
-// mclean.js — the book's machine clean-ups (lib/hir/rv32/cleanup.js) as passes over the
+// mclean.js — the book's machine clean-ups (its lib/hir/rv32/cleanup.js) as passes over the toolkit machine IR
+// (mir.js). Each decides exactly as the book's: see the book's file for what each is for.
 // From: lab hir/tk/mclean.js (GBRV-011).
-// toolkit machine IR (hir/tk/mir.js). Each decides exactly as the book's: see cleanup.js for what each is for.
 //
 //   dead      before allocation: instructions without an effect whose register nothing reads, and such moves of a
 //             parallel copy, go (repeatedly)

@@ -230,17 +230,6 @@ function decode(read, pc) {
   return { e, pc, bytes, next, n8, n16, rel, target };
 }
 
-// The C snippet of a decoded instruction with its operands as constants (a block's view).
-function constSnippet(d) {
-  const o = {
-    n8: d.n8 !== undefined ? hex(d.n8, 2) : undefined,
-    n16: d.n16 !== undefined ? hex(d.n16, 4) : undefined,
-    next: hex(d.next, 4),
-    rel: d.rel !== undefined ? hex(d.rel, 4) : undefined,
-  };
-  return d.e.code(o);
-}
-
 // The interpreter's view: operands named n8, n16, the fall-through and relative target computed from pc.
 function interpSnippet(e) {
   return e.code({ n8: 'n8', n16: 'n16', next: 'NEXT', rel: '(uint16_t)(NEXT + (int8_t)n8)' });
@@ -254,4 +243,4 @@ function mnemonic(d) {
   return s;
 }
 
-export { BASE, CB, KINDS, ENDS, entryOf, decode, constSnippet, interpSnippet, mnemonic, hex };
+export { BASE, CB, KINDS, ENDS, entryOf, decode, interpSnippet, mnemonic, hex };

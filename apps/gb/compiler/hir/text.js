@@ -1,7 +1,7 @@
 // Host IR's text form: what each pass prints, what the tests and the runtime
-// From: the book's lib/hir/text.js; see NOTICE.
 // are written in, and what the workbench shows. print(parse(t)) === t for any t
 // that print made, and parse(print(m)) has m's meaning.
+// From: the book's lib/hir/text.js; see NOTICE.
 //
 //   global ROM rom u8[32768] = base64:... global OPS table u32[256] = [0,...]
 //   refs [0:op_00, ...]

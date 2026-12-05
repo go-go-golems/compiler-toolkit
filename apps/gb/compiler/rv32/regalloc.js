@@ -1,15 +1,15 @@
-// regalloc.js — the book's register allocator (lib/hir/rv32/regalloc.js) on the toolkit
-// From: lab hir/tk/regalloc.js (GBRV-011), the book's allocator on the toolkit; see NOTICE.
-// machine IR (hir/tk/mir.js). allocateFn(fn, opts) changes the MIR function in place, and decides exactly as the
-// book's allocate(mf, opts) (which returns a new machine function):
+// regalloc.js — the book's register allocator (its lib/hir/rv32/regalloc.js) on the toolkit machine IR (mir.js).
+// allocateFn(fn, opts) changes the MIR function in place, and decides exactly as the book's allocate(mf, opts) (which
+// returns a new machine function):
 //   - steps 1 to 4 (positions, liveness, intervals, coalescing, the scan) are the book's code, unchanged, over a
-//     read-only view of the function's instructions in the book's shape (hir/tk/mclean.js inst): they compute with
+//     read-only view of the function's instructions in the book's shape (mclean.js inst): they compute with
 //     register numbers and positions only;
 //   - step 5, the rewrite, edits the function: an instruction's virtual registers become physical ones (setAttr);
 //     reloads, call saves and the prologue go in before an instruction, a spilled definition's store after it; a
 //     parallel copy becomes its moves, `ret` the epilogue and `jalr`; a rematerialized definition and a move to its
 //     own register are erased. The book's result fields (frame, shrink, spills, remat, coalesced, saved, where) go to
 //     fn.meta.mf.
+// From: lab hir/tk/regalloc.js (GBRV-011), the book's allocator on the toolkit; see NOTICE.
 // The book's header follows.
 //
 // Register allocation by linear scan (Poletto and Sarkar, 1999) over a whole
@@ -17,7 +17,7 @@
 // Mossenbock, 2005).
 //   1. Number the instructions in block order: an instruction's uses at 2n, its
 //      definitions at 2n + 1.
-//   2. Liveness over the blocks, by the framework's solver (lib/hir/flow.js).
+//   2. Liveness over the blocks (liveness.js: the book's lib/hir/flow.js on the toolkit's dataflow solver).
 //   3. Each virtual register gets an interval: the ranges of positions where it
 //      is live, with holes where it is not. The two sides of a copy whose
 //      intervals do not meet become one interval (coalescing).

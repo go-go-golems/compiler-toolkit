@@ -12,10 +12,10 @@ Phases of design-doc/01 §6.
 - [ ] 7. Docs and CI; clean-up; publish `go-go-golems/gb-riscv32`
   - [x] README, docs/architecture.md, image-format.md, provenance.md
   - [x] CI without ROMs: generated interpreter, npm test, cpu-test, firmware build (layout asserts)
-  - [ ] comments that still name lab paths (Step 4)
+  - [x] comments that still name lab paths (Steps 8, 9)
   - [x] dead code from the lab's experiments: `G.slice`, `on_block`, host lockstep/misses/block-stats/trace, APU
         `NONE`, firmware `sound synth|none|path`, PIE bench (self-test kept: `make pie-test`); the book's files kept
         whole (Step 8)
-  - [ ] unused exports in compiler/
+  - [x] dead code in compiler/: chaining, the book-module builders, codeSize, constSnippet (Step 9)
   - [ ] publish (ask first)
 - [ ] 8. Board: hash lists per game, refusal tests, timing against the lab (needs the PicoCalc connected)

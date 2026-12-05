@@ -30,7 +30,7 @@
 //       { label, args: [value] }
 //
 // Values are numbers, unique in their function. `locals` are variables a front
-// end may assign more than once (`lget`, `lset`); the SSA pass (lib/hir/ssa.js)
+// end may assign more than once (`lget`, `lset`); the SSA pass (passes.js ssa)
 // turns them into values and block parameters, as LLVM's mem2reg does for
 // allocas. An instruction's origin `o` names what it was made from: a guest
 // statement ('0150:body/2'), or a line of the runtime's text.

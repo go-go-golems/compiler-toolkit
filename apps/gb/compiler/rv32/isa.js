@@ -1,7 +1,7 @@
 // RV32IM for the book's backend: register numbers, the encodings of the
-// From: the book's lib/hir/rv32/isa.js; see NOTICE.
 // instructions the backend emits, and the calling convention it follows (the
 // standard ilp32 one, which the interpreter of §P.5 checks at every call).
+// From: the book's lib/hir/rv32/isa.js; see NOTICE.
 const R = {
   zero: 0,
   ra: 1,

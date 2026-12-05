@@ -15,7 +15,7 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import * as BIR from './ir.js';
 
-// the attributes of the ops that have any (lib/hir/text.js prints exactly these)
+// the attributes of the ops that have any (text.js prints exactly these)
 const ATTRS = {
   const: { k: 'int' },
   gaddr: { g: 'str' },

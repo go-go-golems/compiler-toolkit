@@ -1,39 +1,27 @@
-// module.js — OUR region structure as Host IR (GBRV-004 Track B Stage 0; design doc §7.1).
+// module.js — a region as Host IR: one function per group of blocks (lab GBRV-004 Track B Stage 0).
 // From: lab hir/ours/module.js (GBRV-004).
 //
-// The same blocks and groups as recomp/gbrv-recomp.js (recomp/discover.js, recomp/regions.js), and the same control
-// flow as recomp/emit.js emitRegion — entry switch, `again` with the dispatcher's checks, an L-check per block, direct
-// jumps to known successors, `out` storing the registers — but written in the book's Host IR, with each
-// instruction's semantics taken from the book's SM83 specification through its specializer
-// (lib/sem/specialize.js, one instruction at a time) and lowered by hir/ours/sem.js. With GBRV-004 Track A's runtime:
-// resync is a bit set (blockBody, `again`), a GB_RESYNC_ALL write clamps the horizon so the L-check is the horizon test
-// alone, and a region of one block has no switches (singleFunction, emit.js emitSingle).
+// The blocks and groups come from discover.js and regions.js. The control flow is that of the lab's C emitter, which
+// this replaced (recomp/emit.js emitRegion; "emit.js" below): an entry switch, `again` with the dispatcher's checks, an
+// L-check per block, direct jumps to known successors, `out` storing the registers. Each instruction's semantics come
+// from the book's SM83 specification (../sm83/spec.js) through its specializer (../sem/specialize.js, one instruction
+// at a time), lowered by sem.js. The runtime's conventions (lab GBRV-004 Track A): resync is a bit set (blockBody,
+// `again`), a GB_RESYNC_ALL write clamps the horizon so the L-check is the horizon test alone, and a region of one
+// block has no switches (singleFunction, emit.js emitSingle).
 //
-//   regionsModule(rom, groups, firstIndex, byKey, L, name, { chain }) -> Host IR module (before optimisation)
-//       one function `gbrv_<name>_r<i>(%g, %entry) -> npc` per group, i = firstIndex.., plus the host functions
-//       rd_slow / wr_slow (our gb_read_slow / gb_write_slow)
-//       chain (GBRV-004 Stage 2, T2): a Map from every block key of the program to { sym, entry, maxcyc }. A block's
-//       known successor in ANOTHER region is then entered directly: the same horizon test as a jump inside the
-//       region, the registers, the time and the statistics stored as at `out`, g->resync cleared (what the
-//       dispatcher does after a region), and a tail call of the other region's function at that block's entry
-//       (`%r = calli faddr(tail_<sym>), %g, entry; ret %r`, which hir/ours/asm.js prints as a tail call; the host
-//       function tail_<sym> is the target's stand-in). Only the known successors of hir/ours CHAIN kinds are
-//       chained, so the reasoning is that of a jump inside a region (recomp/regions.js CHAIN): the dispatcher would
-//       find no event due (cyc + maxcyc <= horizon <= next_event), no HALT, STOP or EI, and no interrupt to take.
-//   blockFunction(mb, name, block, L, rom)   one block as `name(%g) -> npc`, emit.js emitBlock's shape (for tests)
-//   residualOf(rom, bank, pc) -> the specializer's residual statements for the one instruction at bank:pc
+//   regionFunction(mb, name, group, byKey, L, rom)   the region `name(%g, %entry) -> npc`, built with mb (build.js)
+//   HOST                                             the host functions' stand-ins, rd_slow / wr_slow (the runtime's
+//                                                    gb_read_slow / gb_write_slow), in the book's text form
 //
 // How the module touches memory (Host IR regions; the passes rely on them, see the book's passes.js forwardLoads):
-//   state  gb_t's fields at %g + L.<field> (L from hir/ours/gbt.js, per target)
+//   state  gb_t's fields at %g + L.<field> (L: rv32/layout.js over compiler/gb-layout-rv32.json, runtime/gb_abi.h)
 //   io     g->resync (never cached or moved, as the C side's volatile)
 //   ram    guest memory: WRAM and HRAM inside gb_t, and every page the page tables point to
 // The host functions' stand-ins access memory through a base that is not a global, so the passes assume a slow call
 // may change any field (the horizon, resync, the page tables) and load them again after it.
 //
 // Instructions our runtime gives other semantics than the specification (HALT, STOP, illegal opcodes: no halt bug)
-// are written here from recomp/sm83.js's snippets; they always end a block.
-import * as IR from '../hir/ir.js';
-import * as TX from '../hir/text.js';
+// are written here from ../sm83/sm83.js's snippets; they always end a block.
 import * as S from '../sem/core.js';
 import * as SPEC from '../sm83/spec.js';
 import { specializeBlock } from '../sem/specialize.js';
@@ -54,9 +42,9 @@ const MACHINE_BANK0 = S.defineMachine({
 const REGS = { A: ['a', 8], B: ['b', 8], C: ['c', 8], D: ['d', 8], E: ['e', 8], H: ['h', 8], L: ['l', 8],
   FZ: ['fz', 8], FN: ['fn', 8], FH: ['fh', 8], FC: ['fc', 8], SP: ['sp', 16] };
 const OUT_KINDS = new Set(['halt', 'stop', 'ei', 'illegal']); // back to the dispatcher, always (as emit.js)
-const OURS_ONLY = { halt: ['halted', 1], stop: ['stopped', 1], illegal: ['stopped', 2] }; // recomp/sm83.js
+const OURS_ONLY = { halt: ['halted', 1], stop: ['stopped', 1], illegal: ['stopped', 2] }; // ../sm83/sm83.js
 
-// recomp/emit.js needsResyncCheck (not exported there): may this instruction's write set resync?
+// emit.js needsResyncCheck: may this instruction's write set resync?
 const mayResync = (addr) => addr < 0x8000 || (addr >= 0xff00 && addr < 0xff80) || addr === 0xffff;
 function needsResyncCheck(d) {
   const w = d.e.writes;
@@ -108,95 +96,6 @@ b0:
   ret
 }
 `;
-
-function regionsModule(rom, groups, firstIndex, byKey, L, name, { chain = null } = {}) {
-  const m = TX.parse(HOST);
-  const mb = IR.createModule(m);
-  const tails = new Set();
-  groups.forEach((group, k) => regionFunction(mb, `gbrv_${name}_r${firstIndex + k}`, group, byKey, L, rom, chain, tails, name));
-  // the stand-ins of the chained regions: they may read and write anything, as the slow paths
-  for (const sym of [...tails].sort()) m.funcs.push(...TX.parse(TAIL.replace('SYM', sym)).funcs);
-  return m;
-}
-const TAIL = `
-func tail_SYM(%g, %e) -> 1 noinline host {
-b0:
-  %p = add %g, %e
-  %x = load.u8 state %p + 0x0
-  store.8 state %p + 0x1, %x
-  store.8 ram %p + 0x2, %x
-  store.8 io %p + 0x3, %x
-  ret %x
-}
-`;
-
-// GBRV-004 Stage 2, T2/T3: every way out of a chained region goes through one block, exit(fn, x): it stores what
-// `out` stored (the registers the region writes, the time, the statistics) and tail-calls fn(g, x) (hir/ours/asm.js
-// prints `%r = calli ...; ret %r` as a tail call). fn is
-//   - another region's function, x the entry index of a known successor in it (exitTo(key): after the same horizon
-//     test as a jump inside the region, and g->resync = 0 as the dispatcher would after a return);
-//   - gbrv_<tag>_chain_look (dynamic(false)) or _chain_dyn (dynamic(true): the dispatcher's checks first), x the next
-//     PC, for a next PC known only at run time: the C helpers (hir/ours/chain.js) look it up in the dispatcher's
-//     own lookup cache and tail-call the region or return the PC;
-//   - gbrv_<tag>_chain_ret, x the next PC (`out`): returns it to the dispatcher.
-// The host functions tail_<sym> are the targets' stand-ins in the module: they may read and write anything.
-function chainExits(fb, M, L, chain, tails, written, out, name) {
-  const g = fb.param(0), K = (k) => fb.const(k);
-  const exits = new Map();
-  const later = (build) => {
-    const here = fb.cur;
-    const r = build();
-    fb.at(here);
-    return r;
-  };
-  const fn = (sym) => {
-    tails.add(sym);
-    return fb.faddr(`tail_${sym}`);
-  };
-  let ex = null;
-  const exitB = () =>
-    ex ||
-    later(() => {
-      ex = fb.block(2, 'exit');
-      fb.at(ex);
-      for (const [n, [f, w]] of Object.entries(REGS)) if (written.has(n)) M.st(w, 'state', L[f], fb.lget(n));
-      M.st(32, 'state', L.cyc, fb.lget('cyc'));
-      regionBlocksAdd(fb, M, L);
-      fb.ret(fb.calli(ex.params[0], [g, ex.params[1]]));
-      return ex;
-    });
-  // `out` itself: back to the dispatcher with the next PC
-  later(() => {
-    fb.at(out);
-    fb.jump(exitB(), [fn(`gbrv_${name}_chain_ret`), fb.lget('npc')]);
-  });
-  const dyn = {};
-  const dynamic = (checks) =>
-    dyn[checks] ||
-    (dyn[checks] = later(() => {
-      const d = fb.block(0, 'dyn');
-      fb.at(d);
-      fb.jump(exitB(), [fn(`gbrv_${name}_chain_${checks ? 'dyn' : 'look'}`), fb.lget('npc')]);
-      return d;
-    }));
-  const exitTo = (key) => {
-    if (exits.has(key)) return exits.get(key);
-    const t = chain.get(key);
-    if (!t) return null;
-    return later(() => {
-      const c = fb.block(0, 'C'), go = fb.block(0, 'CG');
-      exits.set(key, c);
-      fb.at(c);
-      const d = fb.sub(M.ld(32, 'state', L.horizon), fb.add(fb.lget('cyc'), K(t.maxcyc)));
-      fb.br(fb.lts(d, K(0)), out, go, [], [], 'unlikely');
-      fb.at(go);
-      M.st(8, 'io', L.resync, K(0));
-      fb.jump(exitB(), [fn(t.sym), K(t.entry)]);
-      return c;
-    });
-  };
-  return { exitTo, dynamic };
-}
 
 // The machine as a function sees it: gb_t fields at %g + L.<field>, our bus (gb_read8 / gb_write8, and emit.js
 // specialize() for constant WRAM/HRAM addresses), and the specification's locations (registers in locals).
@@ -318,35 +217,9 @@ function blockBody(fb, M, b, res, L, out) {
   });
 }
 
-// One block as one function `name(%g) -> npc`, the shape of emit.js emitBlock (without its self-loop): for the
-// differential test against emit.js (scripts 18-20) and for looking at the code of single instructions.
-function blockFunction(mb, fname, b, L, rom) {
-  const fb = mb.func(fname, 1);
-  const g = fb.param(0);
-  const res = b.insns.map((d) => (OURS_ONLY[d.e.kind] ? null : residualOf(rom, b.bank, d.pc, d)));
-  const written = new Set();
-  for (const ss of res) if (ss) writes(ss, written);
-  const M = machineOf(fb, g, L, fname);
-  const entryB = fb.block(0, 'entry'), out = fb.block(0, 'out');
-  fb.at(entryB);
-  for (const [n, [f, w]] of Object.entries(REGS)) fb.lset(n, M.ld(w, 'state', L[f]));
-  fb.lset('cyc', M.ld(32, 'state', L.cyc));
-  fb.lset('npc', fb.const(0));
-  blockBody(fb, M, b, res, L, out);
-  fb.jump(out);
-  fb.at(out);
-  for (const [n, [f, w]] of Object.entries(REGS)) if (written.has(n)) M.st(w, 'state', L[f], fb.lget(n));
-  M.st(32, 'state', L.cyc, fb.lget('cyc'));
-  fb.ret(fb.lget('npc'));
-}
-
-function hostModule() {
-  return TX.parse(HOST);
-}
-
 // A region of one block, as emit.js emitSingle (GBRV-004 A4): no entry switch, no `again`; a jump back to the
 // block's own start stays inside after the horizon test alone.
-function singleFunction(mb, fname, b, L, rom, chain, tails, byKey, name) {
+function singleFunction(mb, fname, b, L, rom) {
   const fb = mb.func(fname, 2);
   const g = fb.param(0);
   const K = (k) => fb.const(k);
@@ -357,8 +230,6 @@ function singleFunction(mb, fname, b, L, rom, chain, tails, byKey, name) {
   const last = b.insns[b.insns.length - 1];
   const selfLoop = ['jr', 'jp', 'jrcc', 'jpcc'].includes(last.e.kind) && last.target === b.pc;
   const entryB = fb.block(0, 'entry'), top = fb.block(0, 'top'), out = fb.block(0, 'out');
-  const CX = chain ? chainExits(fb, M, L, chain, tails, written, out, name) : null;
-  const exitTo = CX && CX.exitTo;
   fb.at(entryB);
   for (const [n, [f, w]] of Object.entries(REGS)) fb.lset(n, M.ld(w, 'state', L[f]));
   fb.lset('cyc', M.ld(32, 'state', L.cyc));
@@ -367,25 +238,11 @@ function singleFunction(mb, fname, b, L, rom, chain, tails, byKey, name) {
   fb.jump(top);
   fb.at(top);
   blockBody(fb, M, b, res, L, out);
-  // T2: the successors in other regions (the block's own start is the self-loop's)
-  const toOthers = () => {
-    if (!exitTo) return;
-    for (const k of R.successorsOf(b, byKey)) {
-      const pc = byKey.get(k).pc;
-      if (k === R.blockKey(b) || !exitTo(k)) continue;
-      const no = fb.block(0, 'succ');
-      fb.br(fb.eq(fb.lget('npc'), K(pc)), exitTo(k), no);
-      fb.at(no);
-    }
-  };
-  // T3: any other next PC after the dispatcher's checks (not after HALT, STOP, EI: the dispatcher handles those)
-  const toDynamic = () => fb.jump(!CX || OUT_KINDS.has(last.e.kind) ? out : CX.dynamic(true));
   if (selfLoop) {
     const self = fb.block(0, 'self'), again = fb.block(0, 'loop'), other = fb.block(0, 'other');
     fb.br(fb.eq(fb.lget('npc'), K(b.pc)), self, other);
     fb.at(other);
-    toOthers();
-    toDynamic();
+    fb.jump(out);
     fb.at(self);
     const d = fb.sub(M.ld(32, 'state', L.horizon), fb.add(fb.lget('cyc'), K(b.maxcyc)));
     fb.br(fb.lts(d, K(0)), out, again, [], [], 'unlikely');
@@ -393,10 +250,8 @@ function singleFunction(mb, fname, b, L, rom, chain, tails, byKey, name) {
     fb.lset('nb', fb.add(fb.lget('nb'), K(1)));
     fb.jump(top);
   } else {
-    toOthers();
-    toDynamic();
+    fb.jump(out);
   }
-  if (CX) return;
   fb.at(out);
   for (const [n, [f, w]] of Object.entries(REGS)) if (written.has(n)) M.st(w, 'state', L[f], fb.lget(n));
   M.st(32, 'state', L.cyc, fb.lget('cyc'));
@@ -412,8 +267,8 @@ function regionBlocksAdd(fb, M, L) {
   M.st(32, 'state', L.region_blocks + 4, fb.add(hi, fb.ltu(nlo, lo)));
 }
 
-function regionFunction(mb, fname, group, byKey, L, rom, chain = null, tails = new Set(), name = '') {
-  if (group.length === 1) return singleFunction(mb, fname, group[0], L, rom, chain, tails, byKey, name);
+function regionFunction(mb, fname, group, byKey, L, rom) {
+  if (group.length === 1) return singleFunction(mb, fname, group[0], L, rom);
   const fb = mb.func(fname, 2);
   const g = fb.param(0), entry = fb.param(1);
   const K = (k) => fb.const(k);
@@ -431,8 +286,6 @@ function regionFunction(mb, fname, group, byKey, L, rom, chain = null, tails = n
   const entryB = fb.block(0, 'entry');
   const noEntry = fb.block(0, 'noentry'), again = fb.block(0, 'again'), sw = fb.block(0, 'sw'), out = fb.block(0, 'out');
   const Lb = group.map((b, i) => fb.block(0, `L${i}_`)), Eb = group.map((b, i) => fb.block(0, `E${i}_`));
-  const CX = chain ? chainExits(fb, M, L, chain, tails, written, out, name) : null;
-  const exitTo = CX && CX.exitTo;
 
   // entry: the registers into locals, then the block the dispatcher chose (it checked that block fits)
   fb.at(entryB);
@@ -483,7 +336,7 @@ function regionFunction(mb, fname, group, byKey, L, rom, chain = null, tails = n
       bankChecks.push([bb, list]);
     }
   }
-  fb.switch(fb.lget('npc'), cases, CX ? CX.dynamic(false) : out);
+  fb.switch(fb.lget('npc'), cases, out);
   for (const [bb, list] of bankChecks) {
     fb.at(bb);
     const bank = ld(32, 'state', L.rom_bank);
@@ -519,18 +372,10 @@ function regionFunction(mb, fname, group, byKey, L, rom, chain = null, tails = n
       fb.br(fb.eq(fb.lget('npc'), K(byKey.get(k).pc)), Lb[idx.get(k)], no);
       fb.at(no);
     }
-    if (exitTo)
-      for (const k of R.successorsOf(b, byKey)) {
-        if (idx.has(k) || !exitTo(k)) continue;
-        const no = fb.block(0, 'succ');
-        fb.br(fb.eq(fb.lget('npc'), K(byKey.get(k).pc)), exitTo(k), no);
-        fb.at(no);
-      }
     fb.jump(again);
   });
 
   // out: the registers the group writes, the time, the statistics; the next PC
-  if (CX) return;
   fb.at(out);
   for (const [n, [f, w]] of Object.entries(REGS)) if (written.has(n)) st(w, 'state', L[f], fb.lget(n));
   st(32, 'state', L.cyc, fb.lget('cyc'));
@@ -538,5 +383,5 @@ function regionFunction(mb, fname, group, byKey, L, rom, chain = null, tails = n
   fb.ret(fb.lget('npc'));
 }
 
-// regionFunction, HOST and TAIL: for hir/tk/build.js (GBRV-011), which builds the same functions into a toolkit module
-export { regionsModule, regionFunction, HOST, TAIL, blockFunction, hostModule, residualOf, needsResyncCheck, MACHINE_BANK0, REGS };
+// regionFunction and HOST: for build.js, which builds the functions into a toolkit module
+export { regionFunction, HOST };

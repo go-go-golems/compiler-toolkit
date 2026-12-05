@@ -1,14 +1,14 @@
 // sem.js — the book's sem statements (the specializer's residual programs) lowered into OUR region functions
-// From: lab hir/ours/sem.js (GBRV-004).
 // (GBRV-004 Track B Stage 0). A fork of the book's lib/hir/sem.js emitExpr/emitStmts: the expressions are lowered the
 // same way (every value masked to its width, as the book's evaluator does), but
 //   - a location is not a field of the book's `st`: the caller maps it (ctx.readLoc / ctx.writeLoc), so that the
 //     guest registers are the function's locals, which the ssa pass makes values (registers across a region);
 //   - time is our T-cycle counter `cyc`: a tick of n M-cycles adds 4n, and a bus access happens at `cyc` before its
-//     own M-cycle is counted (the book's convention, and recomp/sm83.js's TICK-before-RD: `make cpu-test` checks
+//     own M-cycle is counted (the book's convention, and ../sm83/sm83.js's TICK-before-RD: `make cpu-test` checks
 //     that the two agree on every access time);
 //   - a load or store goes to our bus through the caller (ctx.read / ctx.write), which knows our page tables and slow
 //     paths.
+// From: lab hir/ours/sem.js (GBRV-004).
 //
 //   lowerStmts(fb, stmts, ctx)      ctx: { readLoc(name), writeLoc(name, v), read(addr, t), write(addr, v, t) },
 //                                   addr = { c: constant address } or { v: value }

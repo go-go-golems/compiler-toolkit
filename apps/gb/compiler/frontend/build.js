@@ -1,18 +1,22 @@
-// build.js — the frontend builds straight into a toolkit module. hir/ours/module.js's
+// build.js — the frontend builds straight into a toolkit module.
 // From: lab hir/tk/build.js (GBRV-011).
-// regionFunction (and hir/ours/sem.js under it) are written against the book's builder (lib/hir/ir.js FuncBuilder:
-// mb.func, fb.block / at / cur, one method per op, the terminators). FuncBuilder here has the same interface and builds
-// into hir/tk/hir.js's HIR instead, numbering as the book's does: the function's parameters 0..n-1, a block's parameters
-// when the block is made, a value when it is emitted. Blocks are the toolkit's own (block.params are its parameters);
-// values are the toolkit's values. The first block made is the entry, as in the book.
 //
-//   createModule(tm)                    the book's createModule over a toolkit module: { m, func(name, nparams, { ret }) }
-//   regionsModuleTk(rom, groups, firstIndex, byKey, L, name, { chain })   hir/ours/module.js regionsModule, built in the
-//                                       toolkit: the host functions, one function per group, the tail stand-ins
+// module.js's regionFunction (and sem.js under it) are written against the book's builder (the book's lib/hir/ir.js
+// FuncBuilder, ../hir/ir.js here: mb.func, fb.block / at / cur, one method per op, the terminators). FuncBuilder here
+// has the same interface and builds into ../hir/hir.js's HIR instead, numbering as the book's does: the function's
+// parameters 0..n-1, a block's parameters when the block is made, a value when it is emitted. Blocks are the toolkit's
+// own (block.params are its parameters); values are the toolkit's values. The first block made is the entry, as in
+// the book.
+//
+//   createModule(tm)                    the book's createModule over a toolkit module:
+//                                       { m, func(name, nparams, { ret }) }
+//   regionsModuleTk(rom, groups, firstIndex, byKey, L, name)
+//                                       the module of a list of regions: the host functions (module.js HOST), then one
+//                                       function gbrv_<name>_r<i> per group, i = firstIndex..
 import * as TX from '../hir/text.js';
 import * as BIR from '../hir/ir.js';
-import { fromBook, importFunc } from '../hir/hir.js';
-import { regionFunction, HOST, TAIL } from './module.js';
+import { fromBook } from '../hir/hir.js';
+import { regionFunction, HOST } from './module.js';
 
 const PENDING = '\u0000entry'; // the entry's name until the first block is made
 
@@ -142,13 +146,10 @@ function createModule(tm) {
   };
 }
 
-function regionsModuleTk(rom, groups, firstIndex, byKey, L, name, { chain = null } = {}) {
+function regionsModuleTk(rom, groups, firstIndex, byKey, L, name) {
   const tm = fromBook(TX.parse(HOST));
   const mb = createModule(tm);
-  const tails = new Set();
-  groups.forEach((group, k) => regionFunction(mb, `gbrv_${name}_r${firstIndex + k}`, group, byKey, L, rom, chain, tails, name));
-  // the stand-ins of the chained regions: they may read and write anything, as the slow paths
-  for (const sym of [...tails].sort()) for (const f of TX.parse(TAIL.replace('SYM', sym)).funcs) importFunc(tm, f);
+  groups.forEach((group, k) => regionFunction(mb, `gbrv_${name}_r${firstIndex + k}`, group, byKey, L, rom));
   return tm;
 }
 

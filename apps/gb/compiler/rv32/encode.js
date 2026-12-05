@@ -1,16 +1,16 @@
-// encode.js — allocated machine functions of our modules (hir/p4/compile.js, hir/ours/asm.js's input) to RV32
+// encode.js — allocated machine functions of our region modules (compile.js) to RV32 machine code at a known address:
+// the assembler and linker the P4 does not have (GBRV-004 Stage 3; GBRV-006 phase 1).
 // From: lab hir/p4/encode.js (GBRV-004 Stage 3, GBRV-006 phase 1) and hir/tk/encode.js (GBRV-011).
-// machine code at a known address: the assembler and linker the P4 does not have (GBRV-004 Stage 3; GBRV-006 phase 1).
 //
-// The bytes are exactly those GNU as and ld make of hir/ours/asm.js's text for the same modules, linked at `base` with
-// the module's functions in their own sections, `.text.*` in order, then `. = ALIGN(4)` and the jump tables
-// (GBRV-006 scripts/01-encode-vs-gas.js checks this byte for byte on every region of three games):
+// The bytes are exactly those GNU as and ld make of the lab's assembler text (hir/ours/asm.js) for the same modules,
+// linked at `base` with the module's functions in their own sections, `.text.*` in order, then `. = ALIGN(4)` and the
+// jump tables (GBRV-006 scripts/01-encode-vs-gas.js checks this byte for byte on every region of three games):
 //   rvc: true (default)  `.option rvc` + `.option relax`, `as -march=rv32imafc_zicsr_zifencei`, `ld` (relaxing):
 //   rvc: false           `.option norvc` + `.option norelax`, `ld --no-relax` (GBRV-004 Stage 3; the book's
 //                        interpreter runs RV32IM only)
 //
 // Three stages, as in the tools:
-//  1. as, per instruction (hir/p4/rvc.js form): the encoding gas picks for the printed line, compressed where its
+//  1. as, per instruction (rvc.js form): the encoding gas picks for the printed line, compressed where its
 //     opcode table allows. `call` is auipc + jalr (8 bytes, R_RISCV_CALL_PLT + R_RISCV_RELAX); `la`, a jump table's
 //     `lui %hi` and `%lo` loads are 32-bit with relocations; `j` and conditional branches are variable.
 //  2. as, per function section (gasLayout): the sizes of the variable branches, by gas's own relaxation (gas/write.c
@@ -47,8 +47,6 @@
 //       size = text + tableBytes + alignment padding; c16: compressed instructions; gas: relax_segment calls and
 //       relaxation sweeps, summed over functions; slack: bytes the tools leave by being conservative (see below)
 //   encodeModules([{ m, mfs }, ...], opts) -> the same for several modules linked in order (functions, then tables)
-//   layoutSize(m, mfs, { rvc = true }) -> bytes encodeModule will take at any 4-aligned base: exact when no call is
-//       relaxed (our runtime is more than 1 MiB from generated code), otherwise an upper bound
 import * as ISA from './isa.js';
 import * as C from './rvc.js';
 import { view } from './mclean.js';
@@ -64,7 +62,7 @@ function sectionsOf(mods, rvc) {
   const secs = [];
   const tables = [];
   mods.forEach(({ m, mfs }) => {
-    if (m.globals.length) throw new Error('p4/encode: a module of ours has no globals');
+    if (m.globals.length) throw new Error('encode: a region module has no globals');
     const funcs = new Map(m.funcs.map((fn) => [fn.name, fn]));
     mfs.forEach((mf, fi) => {
       const fn = m.funcs[fi];
@@ -314,10 +312,6 @@ function layoutOf(mods, { base = 0, syms = {}, rvc = true, maxAlign = 4, relaxCa
   return { secs, tables, tableAt, end: dot, base, host, fnSec, target };
 }
 
-function layoutSize(m, mfs, { rvc = true } = {}) {
-  const L = layoutOf([{ m, mfs }], { rvc, relaxCalls: false });
-  return L.end - L.base;
-}
 
 function encodeModules(mods, { base, syms = {}, rvc = true, maxAlign = 4 } = {}) {
   if (typeof base !== 'number') throw new Error('p4/encode: base is required');
@@ -457,7 +451,7 @@ const encodeModule = (m, mfs, opts) => encodeModules([{ m, mfs }], opts);
 // functions' names and which are the host's; its MIR functions, compiler/rv32/backend.js, for the code) reach it as
 // read-only views in the shape it reads (mclean.js view). From the lab's hir/tk/encode.js.
 //
-//   encode(tm, fns, opts) -> as encodeModule above;  encodeAll([{ tm, fns }, ...], opts);  codeSize(tm, fns, opts)
+//   encode(tm, fns, opts) -> as encodeModule above;  encodeAll([{ tm, fns }, ...], opts)
 //   fns in tm's function order
 function shape(tm, fns) {
   if (fns.length !== tm.fns.length) throw new Error('encode: one machine function per module function');
@@ -471,9 +465,4 @@ function shape(tm, fns) {
 }
 const encodeAll = (mods, opts) => encodeModules(mods.map(({ tm, fns }) => shape(tm, fns)), opts);
 const encode = (tm, fns, opts) => encodeAll([{ tm, fns }], opts);
-function codeSize(tm, fns, opts) {
-  const { m, mfs } = shape(tm, fns);
-  return layoutSize(m, mfs, opts);
-}
-
-export { encode, encodeAll, codeSize, HOST };
+export { encode, encodeAll, HOST };

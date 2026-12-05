@@ -681,7 +681,7 @@ host with the SIMD operations emulated. What the host computes is unchanged on e
 **User prompt (verbatim):** see Step 1.
 **Assistant interpretation:** Plan phase 7: the clean-up list.
 **Inferred user intent:** One clean version: no code whose only purpose was an experiment in the lab.
-**Commit (code):** see the commit that adds this step (hash in Step 9).
+**Commit (code):** 3b58c5a — "GBRV-012 clean-up: the lab's experiment code out of runtime, host and firmware; make pie-test"
 
 ### What I did
 - **Baseline first:** `scripts/03-host-hashes.sh OUT` records, without timing fields, the host's frame hashes (with
@@ -753,4 +753,74 @@ host with the SIMD operations emulated. What the host computes is unchanged on e
 ### Technical details
 - `runtime/gb.h`: the comment on the sound unit no longer says "Last, so that every field above keeps its offset"; the
   layout is now guarded by `gb_abi.h` and the firmware's static asserts, not by field order.
+
+## Step 9: The compiler's dead code and its comments
+
+The compiler still carried the lab's region chaining (GBRV-004 Stage 2: a region tail-calling another region's
+function), which nothing here asks for and an image could not hold, and three builders of the book's module form
+that only the lab's differential tests called. They go, with two dead helpers. The comments that named lab files as
+if they were here (`hir/tk/…`, `hir/ours/…`, `recomp/…`) now name this repository's files, or say "the lab's" where
+the reference really is to the lab. The machine code of all 1,728 regions is unchanged.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Plan phase 7: the last two clean-up items, comments and unused exports.
+**Inferred user intent:** Code a newcomer can read without the lab next to it.
+**Commit (code):** see the commit that adds this step (hash in Step 10).
+
+### What I did
+- `scripts/04-unused-exports.mjs`: the exports of `compiler/` that no module of `compiler/`, `tools/` or `tests/`
+  imports: 80. Then per name, references in its own file outside comments and its definition/export lines: 14 with
+  none at all.
+- **Removed:** `module.js` `regionsModule`, `blockFunction`, `hostModule`, and chaining (`chainExits`, `TAIL`, the
+  `chain`/`tails`/`name` parameters of `regionFunction`/`singleFunction`, the `CX`/`exitTo` branches); `build.js`
+  `regionsModuleTk`'s `{ chain }` option and the stand-in import; `encode.js` `codeSize` and `layoutSize` (only
+  `codeSize` used it); `sm83.js` `constSnippet` (it made the C regions' snippets); two imports left unused.
+- **Kept:** `hir.js` `toBook` (with `text.js` `print`, the way to look at a region's HIR at any point: a debugging
+  path, as its header says); the book modules' API (`text.print`, `sem/core.js` `readSet`/`writeSet`/`showTemplate`,
+  `specialize.deadCode`); `sm83.js` `KINDS` (documents the kinds) and `mnemonic`. The other 66 exports are used inside
+  their modules; an unneeded `export` keyword costs nothing, so they stay.
+- **Comments:** headers of `module.js`, `build.js`, `cleanup.js`, `passes.js`, `backend.js`, `encode.js`,
+  `mclean.js`, `regalloc.js`, `rvc.js`, `select.js`, and lines in `sem.js`, `hir.js`, `ir.js` rewritten.
+- **Headers fixed:** in ten files the `// From:` line I inserted in phase 4 (after line 1) split the first sentence.
+  Moved to the end of the first paragraph (mechanically where line 1 did not end a sentence; `select.js`,
+  `backend.js`, `regalloc.js` by hand), and the paragraphs I joined reflowed to 120 columns.
+
+### Why
+- Chaining: `compile.js` never passes `chain`, and an image has no relocation kind for a jump into another region's
+  code (regions are placed independently). Keeping it would mean keeping code nothing can exercise.
+
+### What worked
+- `npm run golden` after the removals and again after the comment edits: `sml: records equal; 265 regions, 0 differ`,
+  `metroid2: … 521 regions, 0 differ`, `sml2: … 942 regions, 0 differ` (sizes and CRCs, RVC and not).
+- `npm test` 7 pass; `node --check` on every changed file.
+
+### What didn't work
+- My scripted header edit for `select.js` failed (`AssertionError` on the expected text): the mover had left its
+  `// From:` line in place because line 1 ends in `)`, so lines 1 and 3 were not adjacent. The edits after it in the
+  same script did not run; redone by hand.
+- The first pass of the mover put `backend.js`'s `// From:` between a colon and the list it introduces, and
+  `regalloc.js`'s after "The book's header follows."; both moved by hand.
+
+### What I learned
+- Phase 4's mechanical header insertion broke ten first sentences, and I did not notice then. A check that reads
+  each file's header as prose would have caught it.
+
+### What was tricky to build
+- Removing chaining without changing block numbering: the HIR's value and block numbers come from the order of
+  `fb.block` calls, which the golden CRCs would expose. With `chain` null, `toOthers` and `chainExits` created no
+  blocks, so deleting them keeps the order; the golden check confirms.
+
+### What warrants a second pair of eyes
+- N/A beyond the diff: the golden check covers every line of the region builders that can run.
+
+### What should be done in the future
+- Publish (ask first), then phase 8 on the board.
+
+### Code review instructions
+- `git show HEAD -- compiler/frontend/module.js`, then the header diffs.
+- Validate: `npm test`, `npm run golden` (needs the ROMs and profiles).
+
+### Technical details
+- `git diff --stat` of the code and comments: 16 files, 83 insertions, 260 deletions.
 

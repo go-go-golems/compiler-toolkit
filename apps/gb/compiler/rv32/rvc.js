@@ -1,6 +1,6 @@
-// rvc.js — compressed instructions (RV32C) for hir/p4/encode.js, and the choice GNU as makes between a compressed
+// rvc.js — compressed instructions (RV32C) for encode.js, and the choice GNU as makes between a compressed and a full
+// encoding for each line of the lab's assembler text (hir/ours/asm.js; GBRV-006 phase 1).
 // From: lab hir/p4/rvc.js (GBRV-006 phase 1).
-// and a full encoding for each line hir/ours/asm.js prints (GBRV-006 phase 1).
 //
 // GNU as (binutils 2.43, opcodes/riscv-opc.c; gas/config/tc-riscv.c riscv_ip) tries the opcode-table entries of a
 // mnemonic in order, compressed ones first, and takes the first whose operands parse and whose match function accepts

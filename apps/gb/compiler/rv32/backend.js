@@ -1,16 +1,15 @@
-// backend.js — the backend driver (hir/rv32/index.js allocateModule) on the toolkit: a
-// From: lab hir/tk/backend.js (GBRV-011).
-// toolkit HIR module in, a toolkit machine IR module out, every step a toolkit lowering or pass:
+// backend.js — the backend driver (the lab's hir/rv32/index.js allocateModule) on the toolkit: a toolkit HIR module in,
+// a toolkit machine IR module out, every step a toolkit lowering or pass:
 //
-//   select (hir/tk/select.js) -> mdead -> regalloc -> mreuse -> mthread -> mlayout -> mthread  (hir/tk/mclean.js,
-//   hir/tk/regalloc.js)
+//   select (select.js) -> mdead -> regalloc -> mreuse -> mthread -> mlayout -> mthread  (mclean.js, regalloc.js)
 //
 // one function at a time, callees first, so that a call's clobbered registers are those its callee writes.
+// From: lab hir/tk/backend.js (GBRV-011).
 //
 //   allocateModuleTk(tm, { layout, ra }) -> { mm, fns }
 //       mm: the MIR module (its functions in the order they were allocated); fns: the same functions in tm's order
 //       (as allocateModule's result)
-//   calleesFirstTk(tm), writesTk(fn, clobbers)    as hir/rv32/index.js calleesFirst and writes
+//   calleesFirstTk(tm), writesTk(fn, clobbers)    as the lab's hir/rv32/index.js calleesFirst and writes
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { CALLEE, CLOBBERED } from './isa.js';
 import { MIR } from './mir.js';

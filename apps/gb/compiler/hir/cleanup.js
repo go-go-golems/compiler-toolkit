@@ -1,9 +1,9 @@
-// cleanup.js — hir/ours/bits.js (our clean-ups after the book's O2) as a toolkit pass over
+// cleanup.js — the lab's hir/ours/bits.js (our clean-ups after the book's O2) as a toolkit pass over hir.js's HIR. Per
+// function (host functions excepted): thread, fold (constant add chains), bits (known bits: an and that keeps every bit
+// that may be set goes), sink. Each decides exactly as bits.js does; see that file (in the lab) for what each is for.
+// As in passes.js, values are made in the order bits.js numbers them (f.next++), and a value bits.js changes in place
+// is replaced by one with its number, in its place.
 // From: lab hir/tk/cleanup.js (GBRV-011).
-// hir/tk/hir.js's HIR. Per function (host functions excepted): thread, fold (constant add chains), bits (known bits:
-// an and that keeps every bit that may be set goes), sink. Each decides exactly as bits.js does; see that file for what
-// each is for. As in hir/tk/passes.js, values are made in the order bits.js numbers them (f.next++), and a value bits.js
-// changes in place is replaced by one with its number, in its place.
 //
 //   cleanup                       the toolkit pass (all four)
 //   cleanupWith({ thread, fold, bits, sink })   the same with some left out

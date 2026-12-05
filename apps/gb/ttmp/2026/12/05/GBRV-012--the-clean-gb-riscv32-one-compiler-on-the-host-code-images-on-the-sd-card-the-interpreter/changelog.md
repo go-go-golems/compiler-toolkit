@@ -15,3 +15,5 @@
   build).
 - Clean-up: the lab's experiment hooks and modes removed from runtime, host and firmware (host hash lists identical);
   `make pie-test`; NOTICE names the book's runtime files.
+- Compiler clean-up: region chaining and the lab's module builders removed, comments name this repository's files;
+  golden unchanged.

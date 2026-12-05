@@ -1,4 +1,6 @@
-# toolkit: a composable compiler toolkit
+# compiler-toolkit
+
+A composable compiler toolkit for JavaScript: `@go-go-golems/compiler-toolkit`.
 
 The toolkit is a small JavaScript library for writing compilers. An IR is a set of ops; a function is built with a
 builder whose methods are those ops; passes, rewrite rules and lowerings to other IRs then change it. An op can carry
@@ -6,12 +8,21 @@ an `eval` lambda, which makes every stage of a compilation runnable. Every chang
 it, so any value, and any line of the assembly at the end, can be traced back to the source. The toolkit is plain ES
 modules with no dependencies, and runs under node and under QuickJS.
 
+## Install
+
+```sh
+npm install @go-go-golems/compiler-toolkit
+```
+
+Node 22 or later. The package is ES modules only (`import`, not `require`). In a clone of this repository, import
+`./src/index.js` instead.
+
 ## Quick start
 
-A script in this directory (`toolkit/`), run with node 22 or later:
+A script run with node 22 or later:
 
 ```js
-import { tk } from './src/index.js';
+import { tk } from '@go-go-golems/compiler-toolkit';
 
 // An IR is a set of ops. `eval` gives an op its meaning; the fragments add blocks, terminators and phis.
 const Mini = tk.ir('mini')
@@ -503,34 +514,53 @@ attribute definitions, rule patterns, lowering cases.
 | `src/std/asm.js` | assembly text from a machine IR, with traceable lines |
 | `test/examples.test.mjs` | the design doc's examples, as tests |
 | `test/more.test.mjs` | errors a pass author meets, regressions, and 300 random programs through optimization and lowering |
+| `test/blocks.test.mjs` | editing existing functions: builders on them, adding, removing and ordering blocks, `moveTo`, `setAttr` |
+| `scripts/quickjs-check.mjs` | the tests under QuickJS |
+| `scripts/checks-cost.bench.mjs` | what the checks mode costs |
+| `scripts/doc-outputs.mjs` | the design doc's example 14 listings |
+| `docs/guide.md` | the manual |
+| `docs/design.md` | the design document |
 
 ## Testing
 
-- **node:** `npm test`, from this directory, with node 22 or later. It runs every test twice: with checks off, then
+- **node:** `npm test`, with node 22 or later. It runs every test twice: with checks off, then
   with `TK_CHECKS=1`. Both runs must end with `fail 0`. One file in one mode:
   `TK_CHECKS=1 node --test test/more.test.mjs`.
-- **QuickJS**, the JavaScript engine the toolkit also runs under on an ESP32-P4: from the repository root,
+- **QuickJS**, the JavaScript engine the toolkit also runs under on an ESP32-P4:
 
   ```sh
-  QJS_STACK=57344 QJS=/home/manuel/code/wesen/2026-12-04--gb-riscv32/.claude/worktrees/agent-a82d0f832c2bb2eb4/build/qjs/qjs-run \
-    node ttmp/2026/12/04/IRWB-143--*/scripts/01-quickjs-check.mjs
+  QJS_STACK=57344 QJS=/path/to/qjs-run npm run test:quickjs
   ```
 
-  `QJS` is the host QuickJS runner built by gb-riscv32 (`build/qjs/qjs-run`, from GBRV-004's
-  `scripts/10-qjs-runner.c`; the path above is the development machine's), and `QJS_STACK=57344` limits the
-  JavaScript stack to the P4's 56 KB. The script bundles each test file with the toolkit and runs it with checks off
+  `QJS` is a host QuickJS runner that evaluates one plain script; gb-riscv32 builds one (`build/qjs/qjs-run`) over
+  the QuickJS its P4 firmware embeds. `QJS_STACK=57344` limits the JavaScript stack to the P4's 56 KB. The script bundles each test file with the toolkit and runs it with checks off
   and on; every run must print `failed 0`, and the script exits 1 otherwise. This QuickJS has no `structuredClone`
   and no `Array.prototype.at`: the toolkit and its tests do not use them.
 
 ## Status
 
-A prototype. Its first real user is gb-riscv32's Game Boy compiler, where ported passes produce output identical to
-the original's on all 1,728 regions of three games. Not built yet: SSA construction from variables, register
-allocation, and an equality-saturation rule driver (see section 6 of the design doc).
+Version 0.1: the API may still change between minor versions. Its first real user is
+[gb-riscv32](https://github.com/wesen/2026-12-04--gb-riscv32)'s Game Boy compiler, which runs on the toolkit from its
+regions' IR to RV32 machine code and gives machine code identical to its original compiler's on all 1,728 regions of
+three games. Not in the toolkit yet: SSA construction from variables, register allocation (gb-riscv32 has its own),
+and an equality-saturation rule driver (see section 6 of the design doc).
+
+The toolkit started as `toolkit/` in
+[compiler-workbench](https://github.com/wesen/2026-11-24--compiler-workbench); this repository carries that history.
+
+## Releasing
+
+1. Bump `version` in `package.json` and commit; tag it `vX.Y.Z` and push the tag.
+2. Run the workflow **publish-npm** (Actions, `workflow_dispatch`) with `dry_run` on, read what it would publish,
+   then again with `dry_run` off. It runs the tests first and publishes with npm provenance through trusted
+   publishing, so no npm token is stored in the repository.
+
+## License
+
+MIT; see [LICENSE](LICENSE).
 
 ## Further reading
 
 - [The guide](docs/guide.md), the toolkit's manual: each part of the toolkit by task, with runnable examples, and a
   reference of every public function and option.
-- The design doc, `ttmp/2026/12/04/IRWB-143--*/design-doc/01-the-toolkit-api-in-examples.md` from the repository
-  root, presents the API in fourteen examples, from simple to complex, with the reasons for each decision.
+- [The design doc](docs/design.md) presents the API in fourteen examples, from simple to complex, with the reasons for each decision.

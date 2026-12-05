@@ -1,9 +1,9 @@
 # The toolkit guide
 
-This is the manual of the toolkit in `toolkit/`. It is organised by task: each section explains one part of the
+This is the toolkit's manual. It is organised by task: each section explains one part of the
 toolkit and shows it in examples that run against the current code, and the last section lists every public function
 and option. For a short introduction, read [the README](../README.md) first. For the reasons behind the design, read
-the design doc, `ttmp/2026/12/04/IRWB-143--*/design-doc/01-the-toolkit-api-in-examples.md` in the repository.
+[the design doc](design.md).
 
 ## Contents
 
@@ -28,11 +28,11 @@ the design doc, `ttmp/2026/12/04/IRWB-143--*/design-doc/01-the-toolkit-api-in-ex
 ## 1. Setting up
 
 The toolkit is plain ES modules with no dependencies and no build step. It runs under node 22 or later, and under
-QuickJS (section 16). A script in `toolkit/` imports it like this; from elsewhere, import `toolkit/src/index.js` by its
-path:
+QuickJS (section 16). Install it with `npm install @go-go-golems/compiler-toolkit` and import it like this (in a
+clone of the repository, import `./src/index.js` instead):
 
 ```js
-import { tk } from './src/index.js';
+import { tk } from '@go-go-golems/compiler-toolkit';
 ```
 
 `tk` is the whole API. The module also exports `TkError`, the class of the toolkit's own errors.
@@ -1366,7 +1366,7 @@ The toolkit can check its own use. With checks on:
 Checks never change what a pass computes, only how early a mistake throws. They are off by default, because a proxy
 runs on every property read: measured on the toolkit's own benchmark, they make passes that read many properties 3
 to 9 times slower under node and 2 to 4 times slower under QuickJS
-(`ttmp/2026/12/04/IRWB-143--*/scripts/02-checks-cost.bench.mjs`).
+(`scripts/checks-cost.bench.mjs`).
 
 Some validation runs in both modes, because it runs once per creation or definition rather than on every read: the
 arguments and attributes of each new value, op and attribute definitions, rule patterns and their bindings, and
@@ -1432,18 +1432,16 @@ The toolkit also runs under QuickJS, the JavaScript engine of the ESP32-P4 board
 uses nothing beyond what that QuickJS has: in particular, the toolkit and its tests do not use `structuredClone` or
 `Array.prototype.at`, which it lacks, and nor should code meant to run there.
 
-`ttmp/2026/12/04/IRWB-143--*/scripts/01-quickjs-check.mjs` runs the test files under QuickJS. Run it from the
-repository root:
+`scripts/quickjs-check.mjs` runs the test files under QuickJS (`npm run test:quickjs` runs it on every test file):
 
 ```sh
-QJS_STACK=57344 QJS=/home/manuel/code/wesen/2026-12-04--gb-riscv32/.claude/worktrees/agent-a82d0f832c2bb2eb4/build/qjs/qjs-run \
-  node ttmp/2026/12/04/IRWB-143--*/scripts/01-quickjs-check.mjs [test files…]
+QJS_STACK=57344 QJS=/path/to/qjs-run node scripts/quickjs-check.mjs [test files…]
 ```
 
-- `QJS` is the host QuickJS runner built by gb-riscv32 (`build/qjs/qjs-run`, from GBRV-004's
-  `scripts/10-qjs-runner.c`); the path above is the development machine's.
+- `QJS` is a host QuickJS runner that evaluates one plain script and prints with `print`: gb-riscv32 builds one
+  (`build/qjs/qjs-run`, from its GBRV-004 `scripts/10-qjs-runner.c`) over the QuickJS the P4 firmware embeds.
 - `QJS_STACK` is the runner's limit on the JavaScript stack, in bytes (default 1 MiB); 57344 is the P4's 56 KB.
-- Without arguments the script runs `toolkit/test/*.test.mjs`; with arguments, the files named.
+- Without arguments the script runs `test/*.test.mjs`; with arguments, the files named.
 - The runner evaluates plain scripts only, so the script bundles each file with the toolkit's modules: every module
   becomes a function scope that returns its exports. It understands one-line `import { … } from '…'` and
   `import x from '…'`, and `export const|let|function|class` and `export { … }`. `node:test` and

@@ -1,0 +1,60 @@
+name: publish-npm
+
+# Publishes package.json's version to npmjs with trusted publishing (OIDC): no npm token is stored here. npm must list
+# this repository, this workflow file and the environment npm-production as the package's trusted publisher.
+on:
+  workflow_dispatch:
+    inputs:
+      npm_tag:
+        description: npm dist-tag to publish under
+        required: true
+        default: latest
+        type: string
+      dry_run:
+        description: Run npm publish with --dry-run
+        required: true
+        default: true
+        type: boolean
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: npm-production
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: npm-publish
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+      - name: npm with trusted publishing
+        run: npm install -g npm@^11.10.0
+      - name: Tests, checks off and on
+        run: npm test
+      - name: The version is not on npm yet, and is tagged here
+        shell: bash
+        run: |
+          set -euo pipefail
+          name=$(node -p 'require("./package.json").name')
+          version=$(node -p 'require("./package.json").version')
+          if npm view "$name@$version" version > /dev/null 2>&1; then
+            echo "$name@$version is already on npm" >&2; exit 1
+          fi
+          if ! git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then
+            echo "tag v$version is missing: tag the release commit first" >&2; exit 1
+          fi
+      - name: Publish
+        shell: bash
+        env:
+          NPM_TAG: ${{ inputs.npm_tag }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          args=(--tag "$NPM_TAG" --access public)
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          npm publish "${args[@]}"

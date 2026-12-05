@@ -1,4 +1,4 @@
-// The design doc's examples (IRWB-143 design-doc/01), simple to complex, as tests. Each test is the example's code;
+// The design doc's examples (docs/design.md), simple to complex, as tests. Each test is the example's code;
 // the assertions are the outputs the doc shows.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

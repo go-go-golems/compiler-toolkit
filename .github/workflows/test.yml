@@ -1,0 +1,36 @@
+name: test
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: ['22', '24']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Tests, checks off and on
+        run: npm test
+      - name: The design doc's listings still print
+        run: node scripts/doc-outputs.mjs > /dev/null
+      - name: The package holds what it should
+        run: |
+          npm pack --dry-run --json > pack.json
+          node -e '
+            const [p] = JSON.parse(require("fs").readFileSync("pack.json", "utf8"));
+            const files = p.files.map((f) => f.path);
+            const bad = files.filter((f) => !/^(src\/|docs\/|README\.md$|LICENSE$|package\.json$)/.test(f));
+            if (!files.includes("src/index.js") || bad.length) { console.error("unexpected package contents:", bad); process.exit(1); }
+            console.log(p.name + "@" + p.version + ": " + files.length + " files, " + p.size + " bytes");
+          '

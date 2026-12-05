@@ -1,0 +1,193 @@
+// pass.ts — passes and how they compose. A pass is a name and a lambda: run on every value (each), on every function
+// (run), or a set of rewrite rules (rules). Anything with applyTo(target) composes: seq, fixpoint, when, choose, and
+// lowerings. A target is a module, a function or an expression graph.
+
+import { TkError, strict, checks, didYouMean, describe } from './diag.ts';
+import { Module, Fn } from './ir.ts';
+import { withBy } from './context.ts';
+import { RuleSet, rewriteGreedy } from './rules.ts';
+import type { AnalysisLike, AnyValue, Applicable, Results } from './types.ts';
+
+const fnsOf = (target: Module<any> | Fn<any>): Fn<any>[] => (target instanceof Module ? target.fns : [target]);
+const revisionOf = (target: Module<any> | Fn<any>): number => target.revision;
+
+/** an analysis: a named function of a function, cached per revision (on: 'cfg' caches per control-flow revision) */
+export class Analysis<R = unknown, F = Fn<any>> {
+  declare analysisName: string;
+  declare compute: (fn: F) => R;
+  declare on: 'all' | 'cfg';
+  constructor(name: string, compute: (fn: F) => R, opts: { on?: 'all' | 'cfg' } = {}) {
+    if (typeof compute !== 'function')
+      throw new TypeError(`tk.analysis('${name}', f): f computes the result from a function, got ${describe(compute)}`);
+    this.analysisName = name;
+    this.compute = compute;
+    this.on = opts.on ?? 'all';
+    return strict(this, t => `analysis ${t.analysisName}`);
+  }
+}
+
+/** the analyses a pass asked for, computed on first read; with checks on, reading one it did not ask for is an error */
+function analysesFor(pass: Pass<any, any>, fn: Fn<any>): any {
+  const needs = pass._needs;
+  if (!checks()) {
+    const o = {};
+    for (const k of Object.keys(needs)) Object.defineProperty(o, k, { get: () => fn.get(needs[k]), enumerable: true });
+    return o;
+  }
+  return new Proxy(
+    {},
+    {
+      get(_, k) {
+        if (typeof k === 'symbol') return undefined;
+        if (!(k in needs))
+          throw new TkError(
+            `pass ${pass.name} did not ask for '${k}'${didYouMean(k, Object.keys(needs))}: add it to .needs({ … })` +
+              ` (it needs: ${Object.keys(needs).join(', ') || 'nothing'})`,
+          );
+        return fn.get(needs[k]);
+      },
+    },
+  );
+}
+
+/**
+ * A pass. V is the type of the values .each(…) sees (any value of any IR by default; tk.pass<ValueOf<typeof Mini>>(…)
+ * narrows it), and N the analyses it asked for with .needs(…), which its lambdas receive typed.
+ */
+export class Pass<V = AnyValue, N extends Record<string, AnalysisLike> = {}> implements Applicable {
+  declare name: string;
+  declare text: string;
+  declare kind: 'each' | 'run' | 'module' | 'rules' | null;
+  declare body: ((...a: any[]) => unknown) | null;
+  declare sets: RuleSet<any>[];
+  declare _needs: Record<string, AnalysisLike>;
+  constructor(name: string) {
+    this.name = name;
+    this.text = '';
+    this.kind = null;
+    this.body = null;
+    this.sets = [];
+    this._needs = {};
+    return strict(this, t => `pass ${t.name}`);
+  }
+  about(text: string): this {
+    this.text = text;
+    return this;
+  }
+  /** analyses the lambda receives as its last argument: { name: analysis } */
+  needs<M extends Record<string, AnalysisLike>>(map: M): Pass<V, N & M> {
+    Object.assign(this._needs, map);
+    return this as any;
+  }
+  /** run f(value, analyses) on every value, in order */
+  each(f: (v: V, a: Results<N>) => unknown): this {
+    return this._set('each', f);
+  }
+  /** run f(fn, analyses) once per function */
+  run(f: (fn: Fn<any>, a: Results<N>) => unknown): this {
+    return this._set('run', f);
+  }
+  /** run f(module) once: for passes over the functions together (inlining, removing functions) */
+  module(f: (m: Module<any>) => unknown): this {
+    return this._set('module', f);
+  }
+  /** apply rule sets greedily to a fixpoint */
+  rules(...sets: RuleSet<any>[]): this {
+    for (const s of sets)
+      if (!(s instanceof RuleSet))
+        throw new TypeError(`pass ${this.name}: .rules(…) takes rule sets (tk.rules), got ${describe(s)}`);
+    this.kind = 'rules';
+    this.sets = sets;
+    return this;
+  }
+  _set(kind: 'each' | 'run' | 'module', f: unknown): this {
+    if (typeof f !== 'function') throw new TypeError(`pass ${this.name}: .${kind}(…) takes a function, got ${describe(f)}`);
+    if (this.kind) throw new TypeError(`pass ${this.name} already has a .${this.kind}(…) body`);
+    this.kind = kind;
+    this.body = f as (...a: any[]) => unknown;
+    return this;
+  }
+  applyTo<T extends Module<any> | Fn<any>>(target: T): T {
+    if (!this.kind)
+      throw new TkError(`pass ${this.name} has no body: give it .each(…), .run(…), .module(…) or .rules(…)`);
+    if (this.kind === 'module') {
+      if (!(target instanceof Module)) throw new TypeError(`pass ${this.name} works on a module, not on ${describe(target)}`);
+      withBy(this.name, () => this.body!(target));
+      return target;
+    }
+    for (const fn of fnsOf(target))
+      withBy(this.name, () => {
+        if (this.kind === 'rules') return rewriteGreedy(fn, this.sets, this.name);
+        const a = analysesFor(this, fn);
+        if (this.kind === 'run') return this.body!(fn, a);
+        for (const v of fn.values()) if (!v.erased) this.body!(v, a);
+      });
+    return target;
+  }
+}
+
+/** what seq, fixpoint, when and choose make: a name and applyTo */
+export class Combinator implements Applicable {
+  declare name: string;
+  declare applyTo: <T extends Module<any> | Fn<any>>(target: T) => T;
+  constructor(name: string, applyTo: (target: any) => any) {
+    this.name = name;
+    this.applyTo = applyTo;
+  }
+}
+
+const check = (p: Applicable, where: string): Applicable => {
+  if (!p || typeof p.applyTo !== 'function') throw new TypeError(`${where} takes passes, got ${describe(p)}`);
+  return p;
+};
+
+/** passes in order */
+export const seq = (...passes: Applicable[]): Combinator => {
+  passes.forEach(p => check(p, 'tk.seq(…)'));
+  return new Combinator(`seq(${passes.map(p => p.name).join(', ')})`, target => {
+    for (const p of passes) p.applyTo(target);
+    return target;
+  });
+};
+
+/** repeat until the target stops changing */
+export const fixpoint = (pass: Applicable, { max = 100 }: { max?: number } = {}): Combinator => {
+  check(pass, 'tk.fixpoint(…)');
+  return new Combinator(`fixpoint(${pass.name})`, target => {
+    for (let n = 0; ; n++) {
+      if (n === max)
+        throw new TkError(
+          `fixpoint(${pass.name}) still changes ${target instanceof Fn ? target.name : 'the module'} after ${max} rounds`,
+        );
+      const before = revisionOf(target);
+      pass.applyTo(target);
+      if (revisionOf(target) === before) return target;
+    }
+  });
+};
+
+/** apply a pass to the functions a predicate accepts */
+export const when = (pred: (fn: Fn<any>) => unknown, pass: Applicable): Combinator => {
+  check(pass, 'tk.when(…)');
+  return new Combinator(`when(${pass.name})`, target => {
+    for (const fn of fnsOf(target)) if (pred(fn)) pass.applyTo(fn);
+    return target;
+  });
+};
+
+/** run each alternative on a clone of the module and keep the one with the lowest cost */
+export const choose = (alternatives: Applicable[], cost: (m: Module<any>) => number): Combinator => {
+  alternatives.forEach(p => check(p, 'tk.choose(…)'));
+  return new Combinator('choose', target => {
+    if (!(target instanceof Module)) throw new TypeError('tk.choose(…) works on a module: it clones it once per alternative');
+    const tried = alternatives.map((p, i) => {
+      const m = target.clone();
+      p.applyTo(m);
+      return { i, name: p.name, m, cost: cost(m) };
+    });
+    const best = tried.reduce((a, b) => (b.cost < a.cost ? b : a));
+    withBy('choose', () => target.adopt(best.m));
+    target.choices.push({ picked: best.name, costs: tried.map(t => ({ name: t.name, cost: t.cost })) });
+    return target;
+  });
+};

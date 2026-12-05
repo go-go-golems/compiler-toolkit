@@ -16,21 +16,29 @@ jobs:
       matrix:
         node: ['22', '24']
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
-      - name: Tests, checks off and on
+      - name: Install the workspaces
+        run: npm ci
+      - name: Tests of every workspace (the toolkit's type check, then its tests on the sources, checks off and on)
         run: npm test
+      - name: The toolkit built (dist/), its declarations type-checked by the tests, the tests run on it
+        working-directory: packages/toolkit
+        run: npm run test:dist
       - name: The design doc's listings still print
-        run: node scripts/doc-outputs.mjs > /dev/null
-      - name: The package holds what it should
+        working-directory: packages/toolkit
+        run: npm run -s doc-outputs > /dev/null
+      - name: The toolkit's package holds what it should
+        working-directory: packages/toolkit
         run: |
           npm pack --dry-run --json > pack.json
           node -e '
             const [p] = JSON.parse(require("fs").readFileSync("pack.json", "utf8"));
             const files = p.files.map((f) => f.path);
-            const bad = files.filter((f) => !/^(src\/|docs\/|README\.md$|LICENSE$|package\.json$)/.test(f));
-            if (!files.includes("src/index.js") || bad.length) { console.error("unexpected package contents:", bad); process.exit(1); }
+            const bad = files.filter((f) => !/^(dist\/|src\/|docs\/|README\.md$|LICENSE$|package\.json$)/.test(f));
+            const need = ["dist/index.js", "dist/index.d.ts", "src/index.ts"].filter((f) => !files.includes(f));
+            if (need.length || bad.length) { console.error("unexpected package contents:", { missing: need, extra: bad }); process.exit(1); }
             console.log(p.name + "@" + p.version + ": " + files.length + " files, " + p.size + " bytes");
           '

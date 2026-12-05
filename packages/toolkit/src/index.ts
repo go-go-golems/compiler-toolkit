@@ -1,0 +1,68 @@
+// index.ts — the toolkit: tk.ir, tk.fragment and tk.frag, tk.rules, tk.pass, tk.analysis, tk.seq / fixpoint / when /
+// choose, tk.lower, tk.attr, tk.graph and tk.view, tk.std (algorithms and passes), tk.lattice. The types an IR
+// carries (ValueOf, BuilderOfIR, …) are exported alongside, for annotations.
+
+import { strict, checks, TkError } from './diag.ts';
+import { IR, Fragment } from './ir.ts';
+import type { Fn, GraphView } from './ir.ts';
+import { cfg, ssa, edges, machine, REGS } from './frag.ts';
+import { RuleSet } from './rules.ts';
+import { Pass, Analysis, seq, fixpoint, when, choose } from './pass.ts';
+import { Lowering } from './lower.ts';
+import { attr } from './data.ts';
+import { StageGraph } from './stages.ts';
+import { asGraph, depthFirst, dominators, loops, scc } from './std/graph.ts';
+import { dataflow } from './std/dataflow.ts';
+import { sets, constants, TOP } from './std/lattice.ts';
+import { fold, dce, verifySSA } from './std/passes.ts';
+import { asm } from './std/asm.ts';
+import type { AnyValue, FragShape, Shape } from './types.ts';
+
+const named = <T extends object>(name: string, o: T): T => strict(o, () => name);
+
+const tkObject = {
+  /** a new IR, with only the built-in op `param`; grow it with .op(…) and .use(…) */
+  ir: (name: string): IR => new IR(name),
+  /** a new fragment: members for values (.op), for builders (.builder), setup for IRs (.define) */
+  fragment: (name: string): Fragment<{ ops: {}; value: {}; builder: {} }> => new Fragment(name),
+  frag: named('tk.frag', { cfg, ssa, edges, machine }),
+  /** a rule set over an IR's ops */
+  rules: <S extends Shape>(name: string, ir: IR<S>): RuleSet<S> => new RuleSet(name, ir),
+  /** a pass; V types the values .each(…) sees */
+  pass: <V = AnyValue>(name: string): Pass<V> => new Pass<V>(name),
+  /** an analysis: a function of a function, cached per revision ({ on: 'cfg' }: per control-flow revision) */
+  analysis: <R, F = Fn<any>>(name: string, compute: (fn: F) => R, opts?: { on?: 'all' | 'cfg' }): Analysis<R, F> =>
+    new Analysis(name, compute, opts),
+  seq,
+  fixpoint,
+  when,
+  choose,
+  /** a lowering from one IR to another */
+  lower: <F extends Shape, T extends Shape>(from: IR<F>, to: IR<T>, name?: string): Lowering<F, T> =>
+    new Lowering(from, to, name),
+  attr,
+  /** a compilation as a graph of stages */
+  graph: (name: string): StageGraph => new StageGraph(name),
+  view: named('tk.view', { graph: <N>(spec: GraphView<N>) => asGraph(spec) }),
+  std: named('tk.std', { fold, dce, verifySSA, dataflow, dominators, loops, scc, depthFirst, asm }),
+  lattice: named('tk.lattice', { sets, constants, TOP }),
+  regs: REGS,
+  checks,
+  TkError,
+};
+/** the toolkit */
+export const tk: typeof tkObject = named('tk', tkObject);
+
+export { TkError };
+export { IR, Fragment, Value, Block, Fn, Module, Builder } from './ir.ts';
+export type { GraphView, Loc, LogEvent, SideTable, Diff } from './ir.ts';
+export type { Pass, Analysis, Combinator } from './pass.ts';
+export type { RuleSet, Rule, Bindings, Pattern } from './rules.ts';
+export type { Lowering, LowerCase } from './lower.ts';
+export type { StageGraph } from './stages.ts';
+export type { Dominators, Loop, Loops, DepthFirst } from './std/graph.ts';
+export type { Problem, Solution } from './std/dataflow.ts';
+export type { Asm, AsmLine } from './std/asm.ts';
+export type { CfgShape, SsaShape, EdgesShape, MachineShape, ValueOfBuilder } from './frag.ts';
+export type * from './types.ts';
+export type { FragShape, Shape };

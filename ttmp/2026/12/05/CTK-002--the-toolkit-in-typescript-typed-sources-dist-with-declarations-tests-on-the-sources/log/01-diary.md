@@ -380,3 +380,19 @@ the user publishes it.
 ### Technical details
 - Scratch locations used: the baseline worktree of 3b909aa, the gb-riscv32 worktree with the packed toolkit, the
   QuickJS bundles; all in the session's scratch directory, none in either repository.
+
+## Step 5: The commit
+
+The TypeScript conversion is commit 8c43bd7 on `ctk-002/typescript` (the monorepo layout was 3b909aa). Not pushed.
+
+### Evidence and commits
+- `8c43bd7` "CTK-002: the toolkit in TypeScript (0.2.0): typed IRs, dist/ with declarations, the same run time".
+- Git records several sources as deleted and added rather than renamed (`src/frag.js`, `index.js`, `stages.js`,
+  `std/*.js`): the typed files differ too much for its rename detection. `git log --follow` will not cross them; the
+  history is at 3b909aa and before.
+
+### Noteworthy decisions or failures
+- The version is 0.2.0 in `package.json`, but nothing is tagged or published.
+
+### Remaining requirements and next action
+- Push and a PR when the user asks; publishing 0.2.0 is the user's call. Then the first application ticket (query).

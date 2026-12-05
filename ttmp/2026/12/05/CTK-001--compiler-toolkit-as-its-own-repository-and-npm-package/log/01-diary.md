@@ -178,3 +178,32 @@ before the first real publish. It passed every step: the tests, the check that 0
 - The user publishes 0.1.0 by hand from a clean checkout of `v0.1.0` (`npm login`, `npm publish --access public`),
   then sets the package's trusted publisher (repository `go-go-golems/compiler-toolkit`, workflow `publish-npm.yml`,
   environment `npm-production`). Later versions go through the workflow.
+
+## Step 4: 0.1.0 on npm
+
+The user published 0.1.0 by hand. Their first attempt ran in the gb-riscv32 directory (`npm error enoent Could not
+read package.json: … /home/manuel/code/wesen/2026-12-04--gb-riscv32/package.json`); the second ran in this clone,
+whose packaged files are identical to `v0.1.0` (`git diff v0.1.0 HEAD -- src docs README.md LICENSE package.json` is
+empty). The registry took about 4.5 minutes to show it.
+
+### Evidence and commits
+- **User prompt (verbatim):** "done" (after running `npm publish --access public` in this clone).
+- **npm's log** (`~/.npm/_logs/2026-12-05T19_54_04_521Z-debug-0.log`): cwd this clone, `notice name:
+  @go-go-golems/compiler-toolkit`, `notice version: 0.1.0`, `PUT 401` (the login step), then `PUT 202`.
+- **The registry:** `npm view` gave `E404` for about 270 s after the `202`, then `version = '0.1.0'`,
+  `dist-tags.latest = '0.1.0'`, `dist.fileCount = 20`, `dist.unpackedSize = 227052`, `license = 'MIT'`.
+- **Installed from the registry** into an empty scratch project: `import { tk } from '@go-go-golems/compiler-toolkit'`
+  built and ran a function (`from npm: run 40`).
+
+### Noteworthy decisions or failures
+- **The first registry install failed:** `npm error notarget No matching version found for
+  @go-go-golems/compiler-toolkit@0.1.0 with a date before 11/28/2026, 2:59:17 PM`. The user's `~/.npmrc` sets
+  `min-release-age = 7`, so npm installs only versions at least 7 days old. 0.1.0 installs normally from 2026-12-12.
+  For the check I overrode it once (`npm install --before="$(date -u +%Y-%m-%dT%H:%M:%SZ)"`) in the scratch project
+  only; the setting itself is the user's and unchanged.
+
+### Remaining requirements and next action
+- **The user sets the trusted publisher** on npmjs (package settings): repository `go-go-golems/compiler-toolkit`,
+  workflow `publish-npm.yml`, environment `npm-production`. Later versions are published by the workflow.
+- **The new gb-riscv32 meets the 7-day rule** when it adds this package and each new version of it: a lockfile made
+  with a one-off `--before`, a project `.npmrc`, or waiting. To decide with the user.

@@ -183,7 +183,7 @@ const char *gbi_check_abi(const gbi_image *im, const char *abi, char *msg, uint3
   while (ea < im->abi_len && im->abi[ea] != ';') ea++;
   while (eb < len && abi[eb] != ';') eb++;
   if (msg && n)
-    snprintf(msg, n, "compiled for another runtime: the image has \"%.*s\", this runtime \"%.*s\"", (int)(ea - a),
+    snprintf(msg, n, "compiled for another runtime: the image has '%.*s', this runtime '%.*s'", (int)(ea - a),
              im->abi + a, (int)(eb - a), abi + a);
   return msg && n ? msg : "compiled for another runtime";
 }

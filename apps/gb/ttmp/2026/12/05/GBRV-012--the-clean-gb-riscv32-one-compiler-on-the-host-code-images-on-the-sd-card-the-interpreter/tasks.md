@@ -8,6 +8,6 @@ Phases of design-doc/01 §6.
 - [x] 4. Compiler: ES modules on `@go-go-golems/compiler-toolkit`; book pieces owned; irwb replaced; golden check on
       all 1,728 regions, norvc and rvc
 - [x] 5. Image: writer, relocations, the loader's portable half in C, host loader check, `gbrv image`
-- [ ] 6. Firmware: without the dropped engines and QuickJS; the image engine; `images`, `image use`; builds
+- [x] 6. Firmware: without the dropped engines and QuickJS; the image engine; `images`, `image use`; builds
 - [ ] 7. Docs and CI; publish `go-go-golems/gb-riscv32`; comments that still name lab paths (Step 4)
 - [ ] 8. Board: hash lists per game, refusal tests, timing against the lab (needs the PicoCalc connected)

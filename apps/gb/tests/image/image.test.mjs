@@ -74,6 +74,6 @@ test('the loader refuses damaged, foreign and malformed images', () => {
   })), /blocks out of order/);
   const other = join(OUT, 'abi-other.txt');
   writeFileSync(other, abiString({ ...L, cyc: L.cyc + 4 }));
-  assert.equal(refusal(built.file, '--abi', other), `compiled for another runtime: the image has "cyc=${L.cyc}", this runtime "cyc=${L.cyc + 4}"`);
+  assert.equal(refusal(built.file, '--abi', other), `compiled for another runtime: the image has 'cyc=${L.cyc}', this runtime 'cyc=${L.cyc + 4}'`);
   assert.match(refusal(built.file, '--rom', '12345678', 2), /another ROM/);
 });

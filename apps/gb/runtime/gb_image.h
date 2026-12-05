@@ -70,7 +70,8 @@ const char *gbi_open(gbi_image *im, const uint8_t *file, uint32_t size);
  * bytes with the NUL; returns the full length without it. */
 uint32_t gbi_abi(char *buf, uint32_t n);
 
-/* NULL if the image's ABI string is `abi`; else a message naming the first entry that differs, in msg[n] */
+/* NULL if the image's ABI string is `abi`; else a message naming the first entry that differs, in msg[n] (no double
+ * quotes: the firmware prints it inside JSON) */
 const char *gbi_check_abi(const gbi_image *im, const char *abi, char *msg, uint32_t n);
 
 /* NULL if the image was compiled from this ROM */

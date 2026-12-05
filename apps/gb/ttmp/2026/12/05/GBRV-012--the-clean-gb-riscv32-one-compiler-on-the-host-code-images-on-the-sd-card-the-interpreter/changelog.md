@@ -9,3 +9,5 @@
   the toolkit's dataflow, loops and dominators; `npm run golden`: all 1,728 regions equal to the lab's, norvc and rvc.
 - Phase 5: code images: format (`runtime/gb_image.h`), writer (`compiler/image.js`, `gbrv image`), the C loader
   (`runtime/gb_image.c`); placed by the loader at three bases, all regions of the three games equal direct encoding.
+- Phase 6: the firmware without the lab's engines and QuickJS, with the image engine (`images`, `image use`); builds
+  without warnings, partition table identical to the lab's; not yet on the board.

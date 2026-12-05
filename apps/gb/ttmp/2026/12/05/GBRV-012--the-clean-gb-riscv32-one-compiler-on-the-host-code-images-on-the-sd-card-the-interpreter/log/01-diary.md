@@ -422,7 +422,7 @@ all three games: each image, placed by the C loader at three bases, is every reg
 **User prompt (verbatim):** see Step 1.
 **Assistant interpretation:** Plan phase 5.
 **Inferred user intent:** Compiled code reaches the board as a file on the SD card, checked before it runs.
-**Commit (code):** see the commit that adds this step (hash in Step 6).
+**Commit (code):** 4187d72 — "GBRV-012 phase 5: code images — format, writer, C loader, host check on all three games"
 
 ### What I did
 - **`runtime/gb_abi.h`:** one X-macro list of what compiled code bakes in: the 29 `gb_t` offsets, pointer size,
@@ -513,4 +513,91 @@ all three games: each image, placed by the C loader at three bases, is every reg
 ### Technical details
 - Relocation fields: `call` sets auipc[31:12] = (S - P + 0x800) >> 12 and jalr[31:20] = (S - P) & 0xfff; `hi20`
   lui[31:12] = (T + 0x800) >> 12; `lo12` [31:20] = T & 0xfff; `abs32` the word = T (T = base + value).
+
+## Step 6: The firmware: the interpreter plus the image engine, without the lab's engines
+
+The firmware moves over with its devices (LCD, keyboard, sound on core 0, SD card and battery saves, console)
+unchanged, and loses everything that existed to compare engines: the gcc, book, bookc, ours, oursc and p4 engines,
+QuickJS and the on-chip compiler, the cost model's calibration commands and counters, and the PIE renderer's test and
+bench commands. In their place is the image engine: when a game loads, it reads the game's code image from the SD card,
+checks it against the runtime and the ROM, relocates it into the code cache (the lab's executable PSRAM alias) and runs
+it. The firmware builds with no warnings, its partition table is byte-identical to the lab's, and a stale layout file
+now stops the build. It has not run on the board yet: the PicoCalc is not connected.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Plan phase 6.
+**Inferred user intent:** A firmware that is the product: the interpreter, plus compiled code from the SD card.
+**Commit (code):** see the commit that adds this step (hash in Step 7).
+
+### What I did
+- **Copied unchanged** from the lab (714a976, a clean tree): `firmware/partitions.csv`, `sdkconfig.defaults` (one
+  comment rewritten), `main/{lcd,kbd,sound,snd0,console}.{c,h}`, `font5x7.h`, `sdcard.{c,h}`, `tools/gbrv.py`,
+  `tools/fw-build.sh`.
+- **`sdcard.c`:** `sd_image_list` and `sd_image_read` for `<card>/gbrv/<rom crc32>/images/NAME.gbimg`, under the card's
+  mutex like the save path (no unmount in between).
+- **`main/image.c` (new):** the code cache from the lab's `p4jit.c` (`cc_init` unchanged: 2 MB of PSRAM, 64 KB aligned,
+  mapped again with `esp_mmu_map`; the write-back and instruction-cache invalidation of `cc_place`, as `cc_sync`), and
+  `img_load`: pick the image (the one named after the game, else the only one), read it, `gbi_open`, `gbi_check_abi`
+  against `gbi_abi()`, `gbi_check_rom`, size against the cache, block tables in PSRAM, `gbi_relocate` straight into the
+  alias with `gb_read_slow`/`gb_write_slow` (from `GB_ABI_SYMS`), sync, `gbi_blocks`, a `gb_program`. `img_print`
+  prints `#IMAGE {...}`: what was loaded (name, sizes, address, load time, info) or why nothing was.
+- **`main/app_main.c`:** the lab's, edited: engine selection, `G.slice`/`gbx`, `p4jit`, `cal`, `pie test|bench`,
+  `xmem|js|p4`, the `GBRV_G_PSRAM` variant and the `#PERF` counters removed; `load_game` loads the image when the game
+  changes (detaching the old program first) and `gb_init` gets it as the program; new commands `images`,
+  `image`, `image use NAME|none`; `games` without engine columns; the status bar says COMPILED or INTERP; the PIE
+  renderer stays the default (it is the product's renderer: pixel-identical to `words`, 0.38-0.56 of its time).
+- **`main/gbrv_games.h`, `main/CMakeLists.txt`:** a game is name, title, ROM; the ROM path and title come from
+  `games.json`; no generated code, no QuickJS, no embedded bundles. A generated `gb_layout_check.c` turns
+  `compiler/gb-layout-rv32.json` into one `_Static_assert` per `GB_ABI_FIELDS` entry.
+- **`tools/gbrv.py`:** `compare` runs `build/host/gbrv-host` (this repository has no per-game host builds); ROMs and
+  start keys come from `games.json`.
+- **`gb_image.c`:** the ABI refusal message quotes with `'`, because the firmware prints it inside JSON (test updated).
+
+### Why
+- The plan's table dropped "PIE experiments"; on reading `app_main.c` the PIE *renderer* turned out to be the default,
+  so only its test and bench commands went. Recorded here as a refinement of the plan.
+- The sound measurement commands (`sound synth|none|path`) stay for now: they are working features with their own
+  checks (`#CORE0`), and removing them belongs with the runtime's APU knobs in the clean-up list.
+- The layout assert: the loader would refuse every image of a stale layout at run time with a clear message, but the
+  build is where that mistake should surface.
+
+### What worked
+- `tools/fw-build.sh`: `Project build complete`, no `warning:` lines. The first build: `build/fw/gbrv-p4.bin`
+  1,514,768 bytes, sha256 `bd6a6fbe…`; the committed state: 1,514,768 bytes, sha256 `ec1e55f818d5eeff…`.
+- `build/fw/partition_table/partition-table.bin`: sha256 `72721dc3…d571d30`, the same as the lab's build;
+  `firmware/partitions.csv` identical (`cmp`).
+- The layout assert: the generated file compiles; with `GB_LAYOUT_cyc` changed to 24 the RV32 compiler stops with
+  `error: static assertion failed: "gb_t layout: cyc differs from compiler/gb-layout-rv32.json (node tools/gb-layout.mjs
+  --write, then rebuild the images)"`.
+- `npm test` after the message change: 7 pass.
+
+### What didn't work
+- No board: `ls /dev/serial/by-id/` → `No such file or directory`. Nothing in this step has run on the P4.
+
+### What I learned
+- The lab's `compare` in `gbrv.py` compared the board with the per-game host build that linked the gcc regions; here
+  the reference is the interpreter, so compiled code on the board must reproduce the interpreter's frame hashes and
+  cycle counts. That is the strongest check phase 8 can make.
+
+### What was tricky to build
+- Ordering in `load_game`: the old game's save is flushed under the old CRC before `cur_crc` changes, and the old
+  program is detached (`use_program(NULL)`) before `img_unload` frees its tables and `img_load` overwrites its code.
+
+### What warrants a second pair of eyes
+- `img_load`'s error paths (every allocation and the file buffer freed; `why` reused for the ABI message).
+- Writing relocated code through the alias and then syncing once over the whole code, instead of per region as the
+  lab's compiler did per function.
+
+### What should be done in the future
+- Phase 8 on the board: upload each image (`tools/gbrv.py put build/games/GAME/GAME.gbimg <crc>/images/GAME.gbimg`),
+  `images`, `image`, then `tools/gbrv.py compare GAME 3000 compiled` against the interpreter, refusal tests (a damaged
+  file, another game's image), timing against the lab's `ours`/`oursc` numbers.
+
+### Code review instructions
+- `firmware/main/image.c`, then `git diff --no-index <lab>/firmware/main/app_main.c firmware/main/app_main.c`.
+- Validate: `tools/fw-build.sh` (needs ESP-IDF v5.4.2 and the ROMs).
+
+### Technical details
+- Code cache: `CC_BYTES` 2 MB; the largest image's code is SML2's 1,337,424 bytes.
 

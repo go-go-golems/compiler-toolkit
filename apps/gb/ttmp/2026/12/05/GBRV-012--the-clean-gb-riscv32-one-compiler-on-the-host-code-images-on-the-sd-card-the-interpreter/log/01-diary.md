@@ -766,7 +766,7 @@ the reference really is to the lab. The machine code of all 1,728 regions is unc
 **User prompt (verbatim):** see Step 1.
 **Assistant interpretation:** Plan phase 7: the last two clean-up items, comments and unused exports.
 **Inferred user intent:** Code a newcomer can read without the lab next to it.
-**Commit (code):** see the commit that adds this step (hash in Step 10).
+**Commit (code):** ed1cef9 — "GBRV-012 compiler clean-up: no region chaining, no lab-only builders; comments name this repo's files"
 
 ### What I did
 - `scripts/04-unused-exports.mjs`: the exports of `compiler/` that no module of `compiler/`, `tools/` or `tests/`
@@ -823,4 +823,35 @@ the reference really is to the lab. The machine code of all 1,728 regions is unc
 
 ### Technical details
 - `git diff --stat` of the code and comments: 16 files, 83 insertions, 260 deletions.
+
+## Step 10: Published as go-go-golems/gb-riscv32; the first CI run passes
+
+The repository is public on GitHub with `main` at ed1cef9, and CI's first run passed both jobs. Before asking the
+user, I audited what a push would expose. Their answer to "Should I create go-go-golems/gb-riscv32 on GitHub and push
+main now?" was "Public, push now (Recommended)". The image check, last run in phase 5, was run again on the final
+state and matches it exactly.
+
+### Evidence and commits
+- Audit: 140 tracked files, none binary (`file --mime-encoding`), no `*.gb|*.gbc|*.sav|*.gbimg|*.bin|*.zip` and no
+  `roms/`, the user's email in no file; two lines of this diary (Step 1) name local home-directory paths.
+- `gh repo create go-go-golems/gb-riscv32 --public --source . --remote origin --push` → `https://github.com/go-go-golems/gb-riscv32`,
+  `* [new branch] HEAD -> main`.
+- CI run 47569871215: `host` success in 33 s (npm ci, generated interpreter current, make host, npm test, cpu-test,
+  pie-test); `firmware` success in 2 min 5 s (`gbrv: no ROM for …` ×3, `Building C object
+  …/gb_layout_check.c.obj`, `Generated …/gbrv-p4.bin`).
+- `npm run image-check` on ed1cef9: sml 265 regions / 1,602 blocks / code 553,016 / image 806,016; metroid2 521 /
+  2,897 / 831,932 / 1,183,772; sml2 942 / 3,888 / 1,337,424 / 1,828,668; 0 problems at 4a000000, 4a123454, 40800000,
+  the same numbers as phase 5.
+
+### Noteworthy decisions or failures
+- CI annotations: "Node.js 20 is deprecated. The following actions target Node.js 20 …: actions/checkout@v4,
+  actions/setup-node@v4". Moved to `@v7` (latest releases: checkout v7.0.1, setup-node v7.2.0).
+- The firmware job logged `git rev-parse returned 'fatal: detected dubious ownership in repository at
+  '/__w/gb-riscv32/gb-riscv32'` (ESP-IDF's version lookup; the build was unaffected), as Step 7 expected:
+  `git config --global --add safe.directory "$PWD"` before the build.
+
+### Remaining requirements and next action
+- Phase 8 on the board (PicoCalc not connected): flash, upload the three images, `images`/`image`, `tools/gbrv.py
+  compare GAME 3000 compiled` against the host's interpreter, `#SND` against the host's `--sound-hash --sound-split`,
+  refusals, timing against the lab. Then tag the lab `lab-final`.
 

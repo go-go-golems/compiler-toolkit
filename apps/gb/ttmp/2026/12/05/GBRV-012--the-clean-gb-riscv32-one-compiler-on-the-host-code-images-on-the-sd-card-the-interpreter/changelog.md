@@ -17,3 +17,4 @@
   `make pie-test`; NOTICE names the book's runtime files.
 - Compiler clean-up: region chaining and the lab's module builders removed, comments name this repository's files;
   golden unchanged.
+- Published: github.com/go-go-golems/gb-riscv32 (public); CI green on the first run; actions moved to v7.

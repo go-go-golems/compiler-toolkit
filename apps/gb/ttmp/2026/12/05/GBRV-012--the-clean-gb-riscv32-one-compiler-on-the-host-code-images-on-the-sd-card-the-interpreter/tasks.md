@@ -9,7 +9,7 @@ Phases of design-doc/01 §6.
       all 1,728 regions, norvc and rvc
 - [x] 5. Image: writer, relocations, the loader's portable half in C, host loader check, `gbrv image`
 - [x] 6. Firmware: without the dropped engines and QuickJS; the image engine; `images`, `image use`; builds
-- [ ] 7. Docs and CI; clean-up; publish `go-go-golems/gb-riscv32`
+- [x] 7. Docs and CI; clean-up; publish `go-go-golems/gb-riscv32`
   - [x] README, docs/architecture.md, image-format.md, provenance.md
   - [x] CI without ROMs: generated interpreter, npm test, cpu-test, firmware build (layout asserts)
   - [x] comments that still name lab paths (Steps 8, 9)
@@ -17,5 +17,5 @@ Phases of design-doc/01 §6.
         `NONE`, firmware `sound synth|none|path`, PIE bench (self-test kept: `make pie-test`); the book's files kept
         whole (Step 8)
   - [x] dead code in compiler/: chaining, the book-module builders, codeSize, constSnippet (Step 9)
-  - [ ] publish (ask first)
+  - [x] publish: public at github.com/go-go-golems/gb-riscv32 (Step 10)
 - [ ] 8. Board: hash lists per game, refusal tests, timing against the lab (needs the PicoCalc connected)

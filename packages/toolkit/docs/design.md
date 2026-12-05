@@ -22,8 +22,8 @@ IR to the source position it came from. Checks such as SSA verification are pass
 compiler author puts them, not as a protocol around every step.
 
 Fourteen examples, ordered from simple to complex, specify the design (section 4). Thirteen of them run: each is a
-test in `test/examples.test.mjs`, and every output shown here is asserted by those tests (example 14's two
-listings are printed by `scripts/doc-outputs.mjs`). Example 12, equality saturation, is planned and not built.
+test in `test/examples.test.ts`, and every output shown here is asserted by those tests (example 14's two
+listings are printed by `scripts/doc-outputs.ts`). Example 12, equality saturation, is planned and not built.
 
 The prototype is plain ES-module JavaScript with no dependencies. Its 20 tests pass under node 24, and under QuickJS
 with the ESP32-P4's 56 KB stack (`scripts/quickjs-check.mjs`).
@@ -48,7 +48,7 @@ The toolkit keeps what proved useful and drops the protocol.
   code:
   - the interpreter runs any stage of any IR;
   - `verifySSA` is a pass;
-  - a test can compare stages on random programs (`test/more.test.mjs` does this for 300 programs).
+  - a test can compare stages on random programs (`test/more.test.ts` does this for 300 programs).
 
 The prototype does far less than the workbench (no frontend, no register allocation, no equality saturation), so the
 line counts are not a like-for-like comparison. Its source is about 2,200 lines.
@@ -620,7 +620,7 @@ build.get('opt').run('sum', [10]);   // 45: any stage runs
 build.get('rv').run('sum', [10]);    // 45
 ```
 
-The optimized `mini` function (left) and the assembly (right), as printed by `scripts/doc-outputs.mjs`:
+The optimized `mini` function (left) and the assembly (right), as printed by `scripts/doc-outputs.ts`:
 
 ```text
 fn sum(%n) {                                 1  sum:
@@ -677,7 +677,7 @@ build.runs('opt');                  // 2
 
 - **One lambda, two uses.** An op's `eval` is its meaning. The interpreter uses it to run a program, `fold` uses it
   to fold constants, and a lowered program runs on its own IR's lambdas. A compiler therefore gets an executable
-  reference at every stage without writing an interpreter, and differential tests come for free (`more.test.mjs`).
+  reference at every stage without writing an interpreter, and differential tests come for free (`more.test.ts`).
 - **Mutation, with provenance on the side.** Passes change values in place, the way compiler code is naturally
   written. Each of the five kinds of change records the current actor (`withBy`, a stack), so passes do no
   provenance bookkeeping. A clone's values point at the values they copy, and traces treat them as one entity.
@@ -729,18 +729,21 @@ Next, in the order that would let a real compiler be written:
   nothing from `src/`, so either is a move, not a rewrite.
 - **TypeScript declarations** (`.d.ts`) for editor completion. A builder's methods depend on its IR, so the types
   would be generic over a record of op names.
+  *Answered (2026-12-05, 0.2.0):* the toolkit is now written in TypeScript. An IR's type is one record, its shape
+  (`{ ops, value, builder }`), grown by each `.op(…)` and `.use(…)`; builders and values are typed from it, and the
+  run time is the same JavaScript as before. See section 17 of the guide.
 - **A first real user:** should the gb-riscv32 compiler (GBRV-004/006) be it? Its regions are already an IR, and the
   toolkit runs on the P4.
 
 ## 8. References
 
 - `docs/guide.md`: the user guide, by task, with a reference of every public function and option.
-- `src/index.js`: the `tk` surface.
-- `src/ir.js`: values, the five kinds of change, the builder, the analysis cache, traces.
-- `test/examples.test.mjs`: examples 1–11, 13 and 14.
-- `test/more.test.mjs`: pass-author errors, and 300 random programs through O2 and lowering.
+- `src/index.ts`: the `tk` surface.
+- `src/ir.ts`: values, the five kinds of change, the builder, the analysis cache, traces.
+- `test/examples.test.ts`: examples 1–11, 13 and 14.
+- `test/more.test.ts`: pass-author errors, and 300 random programs through O2 and lowering.
 - `scripts/quickjs-check.mjs`: the tests under QuickJS.
-- `scripts/doc-outputs.mjs`: example 14's two listings.
+- `scripts/doc-outputs.ts`: example 14's two listings.
 - compiler-workbench sources ported: `src/stdlib/graph/dominators.ts`, `src/stdlib/graph/loops.ts`,
   `src/stdlib/flow/solve.ts`.
 - Cooper, Harvey and Kennedy, "A Simple, Fast Dominance Algorithm" (2001).

@@ -1,12 +1,14 @@
 # compiler-toolkit
 
-A composable compiler toolkit for JavaScript: `@go-go-golems/compiler-toolkit`.
+A composable compiler toolkit for TypeScript and JavaScript: `@go-go-golems/compiler-toolkit`.
 
-The toolkit is a small JavaScript library for writing compilers. An IR is a set of ops; a function is built with a
+The toolkit is a small library for writing compilers. An IR is a set of ops; a function is built with a
 builder whose methods are those ops; passes, rewrite rules and lowerings to other IRs then change it. An op can carry
 an `eval` lambda, which makes every stage of a compilation runnable. Every change records the pass or rule that made
-it, so any value, and any line of the assembly at the end, can be traced back to the source. The toolkit is plain ES
-modules with no dependencies, and runs under node and under QuickJS.
+it, so any value, and any line of the assembly at the end, can be traced back to the source. The toolkit is written in
+TypeScript, and an IR defined with it is a type: its builders have one typed method per op, and its values have their
+op's attributes as typed fields. The package is JavaScript (ES modules) with type declarations and no dependencies; it
+runs under node and under QuickJS.
 
 ## Install
 
@@ -14,12 +16,12 @@ modules with no dependencies, and runs under node and under QuickJS.
 npm install @go-go-golems/compiler-toolkit
 ```
 
-Node 22 or later. The package is ES modules only (`import`, not `require`). In a clone of this repository, import
-`./src/index.js` instead.
+Node 22 or later. The package is ES modules only (`import`, not `require`), and includes its TypeScript
+declarations.
 
 ## Quick start
 
-A script run with node 22 or later:
+A script run with node 22 or later; the same code is a TypeScript program, with every builder call checked:
 
 ```js
 import { tk } from '@go-go-golems/compiler-toolkit';
@@ -468,6 +470,26 @@ Without checks, `cb.ad(one, one)` is JavaScript's own `TypeError` (not a functio
 Some validation runs in both modes, once per creation or definition: a value's arguments and attributes, op and
 attribute definitions, rule patterns, lowering cases.
 
+### TypeScript
+
+In TypeScript the IR is a type, grown by each `.op(…)` and `.use(…)`: keep the result of the chain
+(`const Mini = tk.ir('mini')…`), and its builders and values are typed from it. A builder call with the wrong number
+of arguments, an attribute of the wrong type or an op the IR does not have is a type error, `v.is('const')` narrows
+`v` so that `v.value` is a number, and a pass, an analysis, a lowering or a stage graph carries the types of what it
+works on. `ValueOf<typeof Mini>`, `ValueOfOp<typeof Mini, 'const'>`, `BuilderOfIR<typeof Mini>` and
+`ModuleOf<typeof Mini>` name the IR's types:
+
+```ts
+import type { ValueOf, ValueOfOp } from '@go-go-golems/compiler-toolkit';
+
+// a type guard: where it holds, v is a const and v.value a number
+const isConst = (v: ValueOf<typeof Mini>): v is ValueOfOp<typeof Mini, 'const'> => v.is('const');
+mod.fn('scale').values().filter(isConst).map(v => v.value); // [3]
+mod.fn('triple', ['x'], (b, x) => b.ret(b.mul(x, b.const('3')))); // type error: const's value is a number
+```
+
+[Section 17 of the guide](docs/guide.md#17-typescript) covers the rest: narrowing, fragments, and the types to name.
+
 ## API overview
 
 | Call | Makes | Its main members |
@@ -497,35 +519,42 @@ attribute definitions, rule patterns, lowering cases.
 
 | File | What it holds |
 |---|---|
-| `src/index.js` | the `tk` namespace |
-| `src/ir.js` | IRs, ops, values and their mutations, blocks, functions, modules, the builder, the analysis cache, traces |
-| `src/frag.js` | the fragments `cfg`, `ssa`, `edges` and `machine` |
-| `src/rules.js` | patterns, rule sets, the greedy driver |
-| `src/pass.js` | passes, analyses, `seq`, `fixpoint`, `when`, `choose` |
-| `src/lower.js` | lowering between IRs |
-| `src/stages.js` | `tk.graph` |
-| `src/data.js` | `tk.attr` |
-| `src/context.js` | the current actor (the pass, rule or lowering running), which every mutation records |
-| `src/diag.js` | errors, "did you mean", the checks switch (`tk.checks`, `TK_CHECKS`) and the strict proxy |
-| `src/std/graph.js` | `depthFirst`, `dominators`, `loops`, `scc` |
-| `src/std/dataflow.js` | the worklist solver |
-| `src/std/lattice.js` | `sets`, `constants` |
-| `src/std/passes.js` | `fold`, `dce`, `verifySSA` |
-| `src/std/asm.js` | assembly text from a machine IR, with traceable lines |
-| `test/examples.test.mjs` | the design doc's examples, as tests |
-| `test/more.test.mjs` | errors a pass author meets, regressions, and 300 random programs through optimization and lowering |
-| `test/blocks.test.mjs` | editing existing functions: builders on them, adding, removing and ordering blocks, `moveTo`, `setAttr` |
+| `src/index.ts` | the `tk` namespace, and the exported classes and types |
+| `src/types.ts` | the types an IR carries: its shape, typed builders and values, op specs (nothing at run time) |
+| `src/ir.ts` | IRs, ops, values and their mutations, blocks, functions, modules, the builder, the analysis cache, traces |
+| `src/frag.ts` | the fragments `cfg`, `ssa`, `edges` and `machine` |
+| `src/rules.ts` | patterns, rule sets, the greedy driver |
+| `src/pass.ts` | passes, analyses, `seq`, `fixpoint`, `when`, `choose` |
+| `src/lower.ts` | lowering between IRs |
+| `src/stages.ts` | `tk.graph` |
+| `src/data.ts` | `tk.attr` |
+| `src/context.ts` | the current actor (the pass, rule or lowering running), which every mutation records |
+| `src/diag.ts` | errors, "did you mean", the checks switch (`tk.checks`, `TK_CHECKS`) and the strict proxy |
+| `src/std/graph.ts` | `depthFirst`, `dominators`, `loops`, `scc` |
+| `src/std/dataflow.ts` | the worklist solver |
+| `src/std/lattice.ts` | `sets`, `constants` |
+| `src/std/passes.ts` | `fold`, `dce`, `verifySSA` |
+| `src/std/asm.ts` | assembly text from a machine IR, with traceable lines |
+| `dist/` | built by `npm run build` (and before packing): the JavaScript and the declarations; not in git |
+| `test/examples.test.ts` | the design doc's examples, as tests |
+| `test/more.test.ts` | errors a pass author meets, regressions, and 300 random programs through optimization and lowering |
+| `test/blocks.test.ts` | editing existing functions: builders on them, adding, removing and ordering blocks, `moveTo`, `setAttr` |
+| `test/types.test.ts` | what the types say: typed builders and values, narrowing, fragments, passes, lowerings, stage graphs |
 | `scripts/quickjs-check.mjs` | the tests under QuickJS |
-| `scripts/checks-cost.bench.mjs` | what the checks mode costs |
-| `scripts/doc-outputs.mjs` | the design doc's example 14 listings |
+| `scripts/checks-cost.bench.ts` | what the checks mode costs |
+| `scripts/doc-outputs.ts` | the design doc's example 14 listings |
+| `tsconfig.json`, `tsconfig.build.json`, `tsconfig.dist.json` | the type check of everything; the build; the tests checked against `dist/` |
 | `docs/guide.md` | the manual |
 | `docs/design.md` | the design document |
 
 ## Testing
 
-- **node:** `npm test`, with node 22 or later. It runs every test twice: with checks off, then
-  with `TK_CHECKS=1`. Both runs must end with `fail 0`. One file in one mode:
-  `TK_CHECKS=1 node --test test/more.test.mjs`.
+- **node:** `npm test`, with node 22.18 or later (the tests run the TypeScript sources with node's type stripping).
+  It type-checks the sources, tests and scripts (`npm run check`), then runs every test twice on the sources: with
+  checks off, then with `TK_CHECKS=1`. Both runs must end with `fail 0`. One file in one mode:
+  `TK_CHECKS=1 node --conditions=ctk-source --test test/more.test.ts`.
+- **the built package:** `npm run test:dist` builds `dist/`, type-checks the tests against its declarations (as a user
+  of the package sees them), and runs the tests on its JavaScript, checks off and on.
 - **QuickJS**, the JavaScript engine the toolkit also runs under on an ESP32-P4:
 
   ```sh
@@ -539,7 +568,8 @@ attribute definitions, rule patterns, lowering cases.
 
 ## Status
 
-Version 0.1: the API may still change between minor versions. Its first real user is
+Version 0.2: the API may still change between minor versions. 0.2 is 0.1 written in TypeScript, with declarations;
+the run time is unchanged. Its first real user is
 [gb-riscv32](https://github.com/wesen/2026-12-04--gb-riscv32)'s Game Boy compiler, which runs on the toolkit from its
 regions' IR to RV32 machine code and gives machine code identical to its original compiler's on all 1,728 regions of
 three games. Not in the toolkit yet: SSA construction from variables, register allocation (gb-riscv32 has its own),
@@ -552,8 +582,9 @@ The toolkit started as `toolkit/` in
 
 1. Bump `version` in `package.json` and commit; tag it `vX.Y.Z` and push the tag.
 2. Run the workflow **publish-npm** (Actions, `workflow_dispatch`) with `dry_run` on, read what it would publish,
-   then again with `dry_run` off. It runs the tests first and publishes with npm provenance through trusted
-   publishing, so no npm token is stored in the repository.
+   then again with `dry_run` off. It runs the tests first (on the sources and on `dist/`), builds the package
+   (`prepack`), and publishes with npm provenance through trusted publishing, so no npm token is stored in the
+   repository.
 
 ## License
 

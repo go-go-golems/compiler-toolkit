@@ -1,7 +1,7 @@
-// blocks.test.mjs — building into an existing function (fn.builder) and removing blocks (fn.removeBlocks).
+// blocks.test.ts — building into an existing function (fn.builder) and removing blocks (fn.removeBlocks).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tk } from '../src/index.js';
+import { tk } from '@go-go-golems/compiler-toolkit';
 
 const H = () =>
   tk
@@ -28,11 +28,11 @@ test('a builder on an existing function, and blocks removed with what is in them
   assert.equal(mod.run('f', [1]), 2);
 
   // the branch on x becomes a jump to yes: built at the end of the entry once its terminator is gone
-  const t = f.entry.terminator;
+  const t = f.entry.terminator!;
   t.erase();
   f.builder(f.entry).jump(f.block('yes').to());
   // and a value just before another one
-  const ret = f.block('out').terminator;
+  const ret = f.block('out').terminator!;
   const k = f.builder(ret).const(10);
   ret.setArg(0, f.builder(ret).add(ret.args[0], k));
   assert.equal(mod.run('f', [1]), 12);
@@ -61,7 +61,7 @@ test('a builder on an existing function, and blocks removed with what is in them
     b.at(c);
     b.ret(b.add(one, x));
   });
-  g.entry.terminator.erase();
+  g.entry.terminator!.erase();
   g.builder().jump(g.block('c').to());
   assert.throws(
     () => g.block('a').remove(),
@@ -88,6 +88,7 @@ test('blocks added at a place; a block before the entry is the new entry', () =>
     ['pre', 'entry', 'mid', 'out'],
   );
   assert.equal(mod.run('f', [7]), 7);
+  // @ts-expect-error a block's name is not a block: the types refuse it, and so does the run time
   assert.throws(() => f.addBlock('z', { after: 'out' }), /addBlock: the string 'out' is not a block of f/);
 });
 
@@ -105,7 +106,7 @@ test('moveTo a place: before a value of another block, or within the same block'
   });
   const [one, two, s, t] = f.entry.values();
   const out = f.block('out');
-  t.moveTo(out, { before: out.terminator });
+  t.moveTo(out, { before: out.terminator! });
   s.moveTo(out, { before: t });
   assert.deepEqual(
     out.values().map(v => v.kind),
@@ -131,7 +132,7 @@ test('setAttr changes an attribute, checked; orderBlocks reorders the blocks, th
     b.at(c);
     b.ret(b.add(x, b.const(1)));
   });
-  const k = f.values().find(v => v.kind === 'const');
+  const k = f.values().find(v => v.kind === 'const')!;
   k.setAttr('k', 41);
   assert.equal(mod.run('f', [1]), 42);
   assert.match(k.history().join(' / '), /attr k set/);

@@ -36,8 +36,10 @@ jobs:
         run: npm install -g npm@^11.10.0
       - name: Install the workspaces
         run: npm ci
-      - name: The toolkit's tests, checks off and on
-        run: npm test -w @go-go-golems/compiler-toolkit
+      - name: The toolkit's tests (type check; sources, then dist/; checks off and on)
+        run: |
+          npm test -w @go-go-golems/compiler-toolkit
+          npm run test:dist -w @go-go-golems/compiler-toolkit
       - name: The version is not on npm yet, and is tagged here
         working-directory: packages/toolkit
         shell: bash

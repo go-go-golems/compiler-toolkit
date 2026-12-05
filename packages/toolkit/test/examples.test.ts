@@ -2,7 +2,8 @@
 // the assertions are the outputs the doc shows.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tk } from '../src/index.js';
+import { tk } from '@go-go-golems/compiler-toolkit';
+import type { AnyBuilder, AnyValue, Module, ModuleOf, Value, ValueOf, ValueOfOp } from '@go-go-golems/compiler-toolkit';
 
 // ------------------------------------------------------------------ shared definitions (examples 4 on)
 function mini() {
@@ -17,8 +18,9 @@ function mini() {
     .op('load', { args: 1, effect: 'read' })
     .op('store', { args: 2, effect: 'write' });
 }
+type Mini = ReturnType<typeof mini>;
 
-function sum(mod) {
+function sum(mod: ModuleOf<Mini>) {
   return mod.fn('sum', ['n'], (b, n) => {
     const entry = b.current,
       head = b.block('head'),
@@ -37,8 +39,8 @@ function sum(mod) {
   });
 }
 
-const isPow2 = c => c > 0 && (c & (c - 1)) === 0;
-const peepholeRules = Mini =>
+const isPow2 = (c: number) => c > 0 && (c & (c - 1)) === 0;
+const peepholeRules = (Mini: Mini) =>
   tk
     .rules('peephole', Mini)
     .rule('add-zero')
@@ -105,18 +107,26 @@ test('3. misuse gets a precise message', () => {
     y = other.const(2);
 
   // with checks on (TK_CHECKS=1), a misspelled member throws where it is read; off, it is plain JavaScript
+  // (in TypeScript the types refuse each of these before they run: @ts-expect-error marks them)
   if (tk.checks())
+    // @ts-expect-error no op 'ad'
     assert.throws(() => b.ad(x, x), {
       message: "arith has no op 'ad': did you mean 'add'? (ops: const, add, mul)",
     });
+  // @ts-expect-error no op 'ad'
   else assert.throws(() => b.ad(x, x), TypeError);
+  // @ts-expect-error add takes 2 args
   assert.throws(() => b.add(x), { message: 'add takes 2 args, got 1' });
+  // @ts-expect-error const.value is a number
   assert.throws(() => b.const('7'), { message: "const.value is i32, got the string '7'" });
   assert.throws(() => b.add(x, y), { message: '%0 (const) belongs to another builder' });
   if (tk.checks())
+    // @ts-expect-error no attribute 'vlaue'
     assert.throws(() => x.vlaue, { message: "arith value %0 (const) has no 'vlaue': did you mean 'value'?" });
+  // @ts-expect-error no attribute 'vlaue'
   else assert.equal(x.vlaue, undefined);
   assert.throws(
+    // @ts-expect-error no attribute type 'int32'
     () => tk.ir('bad').op('k', { attrs: { v: 'int32' } }),
     /attr 'v' has unknown type 'int32': did you mean 'i32'\?/,
   );
@@ -240,10 +250,8 @@ test('8. standard-library algorithms are generic and configured with lambdas', (
   assert.deepEqual([...live.in(f.block('body'))].map(v => v.ref).sort(), ['%1', '%i', '%n', '%s']);
 
   // the same algorithms on any graph you can describe
-  const calls = tk.view.graph({
-    nodes: ['main', 'a', 'b', 'c'],
-    succ: n => ({ main: ['a'], a: ['b'], b: ['a', 'c'], c: [] })[n],
-  });
+  const callees: Record<string, string[]> = { main: ['a'], a: ['b'], b: ['a', 'c'], c: [] };
+  const calls = tk.view.graph({ nodes: ['main', 'a', 'b', 'c'], succ: n => callees[n] });
   assert.deepEqual(tk.std.scc(calls), [['c'], ['a', 'b'], ['main']]); // callees first
   assert.equal(tk.std.dominators(calls).dominates('a', 'c'), true);
 
@@ -277,10 +285,10 @@ test('9. composition', () => {
   );
 
   // a value inside a loop costs 10 for each loop around it
-  const weighted = m =>
+  const weighted = (m: Module) =>
     m.fns.reduce((n, f) => {
       const loops = f.get(tk.std.loops);
-      return n + f.values().reduce((c, v) => c + 10 ** loops.depthOf(v.block), 0);
+      return n + f.values().reduce((c, v) => c + 10 ** loops.depthOf(v.block!), 0);
     }, 0);
   const m2 = Mini.module();
   sum(m2);
@@ -318,14 +326,20 @@ function rv32() {
     })
     .op('slt', { args: 2, asm: 'slt {d}, {0}, {1}', eval: ([a, b]) => +(a < b) });
 }
+type RV = ReturnType<typeof rv32>;
 
-function selector(Mini, RV) {
-  const small = v => v.is('const') && v.value >= -2048 && v.value < 2048;
+function selector(Mini: Mini, RV: RV) {
+  // a type guard: where it holds, v is a const and v.value a number
+  const small = (v: ValueOf<Mini>): v is ValueOfOp<Mini, 'const'> => v.is('const') && v.value >= -2048 && v.value < 2048;
   return tk
     .lower(Mini, RV, 'select')
     .op('const', (v, b) => b.li({ imm: v.value }))
-    .op('add', (v, b, [x, y]) => (small(v.arg(1)) ? b.addi(x, { imm: v.arg(1).value }) : b.add(x, y)))
-    .op('shl', (v, b, [x]) => b.slli(x, { imm: v.arg(1).value }))
+    .op('add', (v, b, [x, y]) => {
+      const k = v.arg(1);
+      return small(k) ? b.addi(x, { imm: k.value }) : b.add(x, y);
+    })
+    // the rules leave a const as the shift amount; the types cannot know it, so the attribute is read untyped
+    .op('shl', (v, b, [x]) => b.slli(x, { imm: v.arg(1).attrs.value }))
     .op('lt', (v, b, [x, y]) => b.slt(x, y));
 }
 
@@ -369,7 +383,6 @@ test('10. lowering to another IR', () => {
 });
 
 test('11. fragments extend ops, values and builders', () => {
-  const Mini = mini();
   const commutative = tk.fragment('commutative').op({
     canonicalize() {
       if (this.arg(0).is('const') && !this.arg(1).is('const')) this.swapArgs();
@@ -380,10 +393,9 @@ test('11. fragments extend ops, values and builders', () => {
       return this.spec.cost ?? 1;
     },
   });
-  Mini.extend(['add', 'mul'], commutative).extend('mul', { cost: 3 }).use(cost);
 
   const forRange = tk.fragment('for-range').builder({
-    forRange(n, init, body) {
+    forRange(n: Value, init: Value[], body: (b: AnyBuilder, i: AnyValue, acc: AnyValue[]) => Value[]): AnyValue[] {
       const from = this.current,
         head = this.block(),
         loop = this.block(),
@@ -397,11 +409,12 @@ test('11. fragments extend ops, values and builders', () => {
       const i1 = this.add(i, this.const(1));
       this.br(head).at(exit);
       i.incoming(from, zero).incoming(loop, i1);
-      acc.forEach((p, k) => p.incoming(from, init[k]).incoming(loop, next[k]));
+      acc.forEach((p: AnyValue, k: number) => p.incoming(from, init[k]).incoming(loop, next[k]));
       return acc;
     },
   });
-  Mini.use(forRange);
+  // an IR's type grows with what extends it: keep the result (it is the same IR object)
+  const Mini = mini().extend(['add', 'mul'], commutative).extend('mul', { cost: 3 }).use(cost).use(forRange);
 
   const mod = Mini.module();
   mod.fn('sum', ['n'], (b, n) => b.ret(b.forRange(n, [b.const(0)], (b, i, [s]) => [b.add(s, i)])[0]));
@@ -457,7 +470,7 @@ test('14. a whole compiler as a graph of stages, with provenance end to end', ()
   const select = selector(Mini, RV);
 
   // a frontend: here builder calls with source positions; a parser's tree would be walked the same way
-  const frontend = step => {
+  const frontend = (step: number) => {
     const mod = Mini.module();
     mod.fn('sum', ['n'], (b, n) => {
       const entry = b.current,

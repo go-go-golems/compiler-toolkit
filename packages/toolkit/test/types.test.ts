@@ -1,0 +1,187 @@
+// types.test.ts — what the types say about an IR built with the toolkit. Each `expect<Equal<…>>()` is checked by the
+// type checker (npm run check, and against dist/ by npm run test:dist); each `@ts-expect-error` must be an error,
+// or the check fails. The code also runs, so the types describe what the run time does.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { tk } from '@go-go-golems/compiler-toolkit';
+import type {
+  AnyBuilder,
+  AnyValue,
+  BuilderOfIR,
+  Edge,
+  ModuleOf,
+  Value,
+  ValueOf,
+  ValueOfBuilder,
+  ValueOfOp,
+} from '@go-go-golems/compiler-toolkit';
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+/** each assignable to the other (Equal also needs the same written form, which intersections do not always keep) */
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+const expect = <T extends true>(): T | void => {};
+
+const Mini = tk
+  .ir('mini')
+  .use(tk.frag.cfg, tk.frag.ssa)
+  .op('const', { attrs: { value: 'i32' }, eval: (_, { value }) => value })
+  .op('add', { args: 2, eval: ([a, b]) => (a + b) | 0 })
+  .op('call', { args: '*', attrs: { callee: 'str', tail: 'bool?' }, eval: () => 0 })
+  .op('lt', { args: 2, eval: ([a, b]) => +(a < b) });
+
+test('a builder has one typed method per op; values of an op have its attributes', () => {
+  const b = Mini.builder();
+  const one = b.const(1);
+  expect<Equal<typeof one.value, number>>();
+  expect<Equal<typeof one.kind, 'const'>>();
+  expect<Equal<typeof one.attrs, { value: number }>>();
+  const two = b.const({ value: 2 }); // the attributes as an object
+  const s = b.add(one, two);
+  expect<Equal<typeof s.kind, 'add'>>();
+  // a variadic op; an optional attribute is optional, and typed where present
+  const c = b.call(one, two, s, { callee: 'f' });
+  expect<Equal<typeof c.tail, boolean | undefined>>();
+  expect<Equal<typeof c.callee, string>>();
+  assert.equal(Mini.eval(s), 3);
+
+  // @ts-expect-error add takes two values
+  assert.throws(() => b.add(one), /add takes 2 args, got 1/);
+  // @ts-expect-error const.value is a number
+  assert.throws(() => b.const('1'), /const.value is i32/);
+  // @ts-expect-error call needs its callee
+  assert.throws(() => b.call(one, {}), /call needs attr 'callee'/);
+  // @ts-expect-error an attribute may not hide a member of the value (here its name)
+  assert.throws(() => tk.ir('bad').op('call', { attrs: { name: 'str' } }), /would hide the value member 'name'/);
+  // @ts-expect-error a value of add has no attribute value (with checks on, reading it throws)
+  if (tk.checks()) assert.throws(() => s.value, /mini value %2 \(add\) has no 'value'/);
+});
+
+test('is() narrows a value to its op; values(kind) gives values of that op', () => {
+  const mod = Mini.module();
+  const f = mod.fn('f', ['x'], (b, x) => {
+    expect<Equal<typeof x, ValueOf<typeof Mini>>>();
+    b.ret(b.add(x, b.const(41)));
+  });
+  const sum = f.values()[1];
+  // @ts-expect-error not every value has a value attribute
+  if (tk.checks()) assert.throws(() => sum.value, /has no 'value'/);
+  for (const v of f.values()) {
+    if (v.is('const')) expect<Equal<typeof v.value, number>>();
+    // @ts-expect-error mini has no op 'cnst'
+    if (tk.checks()) assert.throws(() => v.is('cnst'), /has no op 'cnst'/);
+  }
+  const ks = f.values('const');
+  expect<Equal<(typeof ks)[number], ValueOfOp<typeof Mini, 'const'>>>();
+  assert.deepEqual(
+    ks.map(k => k.value),
+    [41],
+  );
+  assert.equal(mod.run('f', [1]), 42);
+  expect<Equal<typeof mod, ModuleOf<typeof Mini>>>();
+});
+
+test('fragments add typed members to values and builders', () => {
+  const cost = tk.fragment('cost').op({
+    get cost(): number {
+      return this.kind === 'call' ? 10 : 1;
+    },
+  });
+  // a builder member returns a value of whatever IR uses the fragment: `this: T` names the caller's builder type
+  const sugar = tk.fragment('sugar').builder({
+    /** x + x */
+    twice<T>(this: T, x: Value): ValueOfBuilder<T> {
+      return (this as AnyBuilder).add(x, x);
+    },
+  });
+  const M = Mini.use(cost, sugar);
+  const b = M.builder();
+  const t = b.twice(b.const(3));
+  expect<Equal<typeof t.cost, number>>();
+  assert.equal(t.cost, 1);
+  assert.equal(M.eval(t), 6);
+  // cfg's terminators return the builder, typed: chains keep its methods
+  const mod = M.module();
+  mod.fn('g', ['n'], (b, n) => {
+    const done = b.block('done');
+    const same = b.br(done);
+    expect<Same<typeof same, BuilderOfIR<typeof M>>>();
+    same.at(done).ret(b.twice(n));
+  });
+  assert.equal(mod.run('g', [5]), 10);
+});
+
+test('blocks with parameters: edges and params are typed', () => {
+  const H = tk
+    .ir('h')
+    .use(tk.frag.edges)
+    .op('const', { attrs: { k: 'int' }, eval: (_, { k }) => k })
+    .op('add', { args: 2, eval: ([a, b]) => (a + b) | 0 });
+  const mod = H.module();
+  const f = mod.fn('f', ['x'], (b, x) => {
+    const out = b.block('out');
+    b.jump(out.to(b.add(x, b.const(1))));
+    const [r] = b.at(out).params(out, 1);
+    expect<Equal<typeof r, ValueOf<typeof H>>>();
+    b.ret(r);
+  });
+  const j = f.entry.terminator!;
+  expect<Equal<typeof j.edges, Edge[]>>();
+  assert.equal(j.edges[0].block.name, 'out');
+  assert.equal(mod.run('f', [1]), 2);
+});
+
+test('analyses, passes, lowerings and stage graphs carry their types', () => {
+  const mod = Mini.module();
+  const f = mod.fn('f', ['x'], (b, x) => b.ret(b.add(x, b.const(1))));
+  const size = tk.analysis('size', fn => fn.size);
+  const n = f.get(size);
+  expect<Equal<typeof n, number>>();
+  const dom = f.get(tk.std.dominators);
+  assert.equal(dom.dominates(f.entry, f.entry), true);
+
+  // a pass's lambdas get the analyses it asked for
+  const p = tk
+    .pass('p')
+    .needs({ size, loops: tk.std.loops })
+    .run((fn, a) => {
+      expect<Equal<typeof a.size, number>>();
+      assert.equal(a.loops.all.length, 0);
+    });
+  f.apply(p);
+  // a pass over the values of one IR
+  const q = tk.pass<ValueOf<typeof Mini>>('q').each(v => {
+    if (v.is('const')) v.setAttr('value', v.value + 1);
+  });
+  f.apply(q);
+  assert.equal(mod.run('f', [1]), 3);
+  const any = tk.pass('any').each(v => {
+    expect<Equal<typeof v, AnyValue>>();
+  });
+  f.apply(any);
+
+  const RV = tk
+    .ir('rv')
+    .use(tk.frag.cfg)
+    .op('li', { attrs: { imm: 'i32' }, eval: (_, { imm }) => imm })
+    .op('add', { args: 2, eval: ([a, b]) => (a + b) | 0 });
+  const lower = tk
+    .lower(Mini, RV)
+    .op('const', (v, b) => b.li(v.value)) // v is a const of mini, b a builder of rv
+    .op('add', (v, b, [x, y]) => b.add(x, y));
+  // @ts-expect-error mini has no op 'mul'
+  assert.throws(() => tk.lower(Mini, RV).op('mul', () => undefined), /mini has no op 'mul'/);
+  const rv = lower.run(mod);
+  expect<Equal<typeof rv, ModuleOf<typeof RV>>>();
+  assert.equal(rv.run('f', [1]), 3);
+
+  const g = tk
+    .graph('g')
+    .node('src', () => 'x + 1')
+    .node('len', ['src'], s => s.length)
+    .node('twice', ['len'], n => n * 2);
+  const t = g.get('twice');
+  expect<Equal<typeof t, number>>();
+  assert.equal(t, 10);
+  // @ts-expect-error no node 'size' to depend on
+  assert.throws(() => g.node('bad', ['size'], () => 0), /no node 'size'/);
+});

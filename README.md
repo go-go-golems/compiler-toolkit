@@ -15,7 +15,8 @@ npm install     # once, at the root
 npm test        # every workspace's tests
 ```
 
-Node 22 or later.
+Everything here is TypeScript, run directly by node (type stripping) in development: node 22.18 or later. The toolkit's
+package is built to JavaScript with declarations, and needs node 22 or later.
 
 ## License
 

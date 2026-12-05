@@ -1,0 +1,8 @@
+{
+  // the tests and scripts type-checked against the built package (dist/*.d.ts), as a user of the package sees it
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "customConditions": []
+  },
+  "include": ["test", "scripts"]
+}

@@ -2,7 +2,8 @@
 // before and after optimizing and lowering.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tk } from '../src/index.js';
+import { tk } from '@go-go-golems/compiler-toolkit';
+import type { ModuleOf, ValueOf, ValueOfOp } from '@go-go-golems/compiler-toolkit';
 
 const Mini = tk
   .ir('mini')
@@ -34,16 +35,24 @@ const RV = tk
   })
   .op('slt', { args: 2, asm: 'slt {d}, {0}, {1}', eval: ([a, b]) => +(a < b) });
 
-const constIn = (v, lo, hi) => v.is('const') && v.value >= lo && v.value < hi;
+type MiniValue = ValueOf<typeof Mini>;
+const constIn = (v: MiniValue, lo: number, hi: number): v is ValueOfOp<typeof Mini, 'const'> =>
+  v.is('const') && v.value >= lo && v.value < hi;
 const select = tk
   .lower(Mini, RV, 'select')
   .op('const', (v, b) => b.li(v.value))
-  .op('add', (v, b, [x, y]) => (constIn(v.arg(1), -2048, 2048) ? b.addi(x, v.arg(1).value) : b.add(x, y)))
+  .op('add', (v, b, [x, y]) => {
+    const k = v.arg(1);
+    return constIn(k, -2048, 2048) ? b.addi(x, k.value) : b.add(x, y);
+  })
   .op('mul', (v, b, [x, y]) => b.mul(x, y))
-  .op('shl', (v, b, [x, y]) => (constIn(v.arg(1), 0, 32) ? b.slli(x, v.arg(1).value) : b.sll(x, y)))
+  .op('shl', (v, b, [x, y]) => {
+    const k = v.arg(1);
+    return constIn(k, 0, 32) ? b.slli(x, k.value) : b.sll(x, y);
+  })
   .op('lt', (v, b, [x, y]) => b.slt(x, y));
 
-const isPow2 = c => c > 0 && (c & (c - 1)) === 0;
+const isPow2 = (c: number) => c > 0 && (c & (c - 1)) === 0;
 const peephole = tk.pass('peephole').rules(
   tk
     .rules('peephole', Mini)
@@ -74,7 +83,7 @@ const licm = tk
 const O1 = tk.seq(tk.std.fold, peephole, tk.std.dce);
 const O2 = tk.seq(tk.fixpoint(O1), licm, O1, tk.std.verifySSA);
 
-function sum(mod) {
+function sum(mod: ModuleOf<typeof Mini>) {
   return mod.fn('sum', ['n'], (b, n) => {
     const entry = b.current,
       head = b.block('head'),
@@ -98,7 +107,7 @@ test('verifySSA names what is wrong', () => {
   const f = sum(mod);
   f.apply(tk.std.verifySSA); // well formed
   f.values()
-    .find(v => v.name === 'i1')
+    .find(v => v.name === 'i1')!
     .moveTo(f.entry);
   assert.throws(() => f.apply(tk.std.verifySSA), {
     message:
@@ -111,10 +120,13 @@ test('verifySSA names what is wrong', () => {
 test('a pass reads only the analyses it asked for', () => {
   const mod = Mini.module();
   sum(mod);
+  // (in TypeScript the types refuse both: a pass's lambdas see only the analyses it asked for)
+  // @ts-expect-error p asked for nothing
   const p = tk.pass('p').run((f, { loops }) => assert.equal(loops, undefined));
   const q = tk
     .pass('q')
     .needs({ loops: tk.std.loops })
+    // @ts-expect-error q asked for loops, not lops
     .run((f, { lops, loops }) => {
       assert.equal(lops, undefined);
       assert.equal(loops, f.get(tk.std.loops)); // computed when read
@@ -197,7 +209,7 @@ test('blocks with parameters (tk.frag.edges); values without a result take no id
     b.jump(head.to(b.add(i, b.const(1)), b.add(s, i))).at(exit);
     b.ret(r);
   });
-  const ctx = {};
+  const ctx: { stores?: number } = {};
   assert.equal(mod.run('sum', [10], ctx), 45);
   assert.equal(ctx.stores, 10);
   assert.equal(
@@ -248,7 +260,7 @@ test('blocks with parameters (tk.frag.edges); values without a result take no id
   assert.deepEqual([mod.run('pick', [0]), mod.run('pick', [1])], [7, 1]);
   assert.throws(() => mod.run('pick', [5]), { message: 'trap' });
 
-  const t = f.entry.terminator;
+  const t = f.entry.terminator!;
   t.setEdge(0, f.block('exit').to(f.params[0]));
   assert.equal(String(t), 'jump exit(%n)');
   assert.equal(mod.run('sum', [10]), 10);
@@ -261,7 +273,7 @@ test('blocks with parameters (tk.frag.edges); values without a result take no id
     () => f.eraseAll([one, s1]),
     /%6 \(const\) is used by %7 \(add\), which is not erased with it/,
   );
-  f.block('body').terminator.setEdge(0, f.block('head').to(f.params[0], f.params[0]));
+  f.block('body').terminator!.setEdge(0, f.block('head').to(f.params[0], f.params[0]));
   assert.equal(f.eraseAll([one, i1, s1]), 3);
   assert.deepEqual(f.block('body').values().map(String), ['store %n, %2, 4', 'jump head(%n, %n)']);
 
@@ -274,7 +286,7 @@ test('blocks with parameters (tk.frag.edges); values without a result take no id
   assert.equal(String(st), 'store %n, %2, 4');
   assert.equal(k.uses.length, 0);
   assert.ok(f.values('const').includes(k));
-  assert.match(k.history().pop(), /uses moved to %n/);
+  assert.match(k.history().pop()!, /uses moved to %n/);
 
   // module-level passes, and removing a function
   const drop = tk.pass('drop').module(m => m.remove('pick'));
@@ -340,7 +352,7 @@ test('a snapshot cannot adopt: tk.choose on a snapshot throws and changes nothin
 });
 
 // ------------------------------------------------------------------ random programs
-function rng(seed) {
+function rng(seed: number) {
   return () => {
     seed = (seed + 0x6d2b79f5) | 0;
     let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
@@ -350,9 +362,9 @@ function rng(seed) {
 }
 
 /** f(a, b): s = 0; for i < 6: s = s + E(i, a, b), E a random expression over i, a, b and constants */
-function randomProgram(mod, seed) {
+function randomProgram(mod: ModuleOf<typeof Mini>, seed: number) {
   const r = rng(seed);
-  const pick = xs => xs[Math.floor(r() * xs.length)];
+  const pick = <T>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)];
   return mod.fn('f', ['a', 'b'], (b, pa, pb) => {
     const entry = b.current,
       head = b.block('head'),
@@ -370,7 +382,7 @@ function randomProgram(mod, seed) {
         r() < 0.3 ? b.const(pick([0, 1, 2, 3, 4, 8, -1, 31, 33, 2047, 4096, 1 << 20])) : pick(pool);
       const x = operand(),
         y = operand();
-      pool.push(b[pick(['add', 'mul', 'shl', 'lt'])](x, y));
+      pool.push(b[pick(['add', 'mul', 'shl', 'lt'] as const)](x, y));
     }
     const s1 = b.add(s, pool[pool.length - 1]);
     const i1 = b.add(i, b.const(1));

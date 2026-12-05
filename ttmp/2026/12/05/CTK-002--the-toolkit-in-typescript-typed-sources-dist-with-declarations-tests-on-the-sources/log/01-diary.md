@@ -162,3 +162,221 @@ The toolkit moves into `packages/toolkit` unchanged, and the repository root bec
 
 ### Remaining requirements and next action
 - The TypeScript conversion of `packages/toolkit`.
+
+## Step 3: The sources in TypeScript, and proof that they run the same code
+
+Every file under `packages/toolkit/src` is now TypeScript (`git mv` first, so history follows), and a new
+`src/types.ts` carries the types an IR has. The point of the conversion is the user's side: an IR's type is grown by
+`.op(…)` and `.use(…)`, so a builder of that IR has one typed method per op and `v.is('const')` narrows a value to
+one whose attributes are typed fields. Inside, the code is the same JavaScript with annotations. Because I rewrote
+1,200 lines of `ir.ts` by hand, a type check and the tests were not enough proof of that: a script strips the types
+and compares the token stream with the `.js` at HEAD, and every remaining difference was read.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1 ("can we make the toolkit typescript, actually?").
+**Assistant interpretation:** Convert the toolkit's sources to TypeScript without changing what they do, typed so that
+an IR defined with the toolkit gives typed builders and values.
+**Inferred user intent:** Applications (the three ports) written in TypeScript get real checking from the toolkit's
+types, and the published package ships declarations.
+**Commit (code):** not yet; the tests and scripts are next.
+
+### What I did
+- `src/types.ts`: one generic `Shape` `{ ops, value, builder }` per IR. `IR.op<const N, const A, const C>` returns
+  `IR<WithOp<S, N, { args: C; attrs: A }>>`; `use(...frags)` folds the fragments' shapes in (`WithFragments`, read from
+  each fragment's `declare readonly _shape`). `BuilderOf<S>` = the `Builder` class, one method per op (`OpMethods`,
+  argument count as a tuple, then the attributes), and the fragments' builder members, which hide op methods of the
+  same name as the run time does. `Val<S>`, `ValOf<S, K>` (attributes as typed fields, `attrs` typed),
+  `ValueOf<typeof IR>`, `BuilderOfIR`, `ModuleOf`, `FnOf`, `BlockOf`; `OpSpec<A, C>` (its `eval` receives typed attrs);
+  `AnalysisLike`/`ResultOf`/`Results` for `fn.get(…)` and `pass.needs(…)`.
+- `ir.ts`: `Value`, `Builder` (made with `Object.create`) have only `declare` fields; `is()` is the type predicate
+  `this is ValOf<S, K>`; `Fn.values(kind)` and `Fn.get(analysis)` are typed; `Module.fn(name, params, body)` passes the
+  body one typed value per parameter name. `frag.ts`: each built-in fragment has an explicit shape (`CfgShape`,
+  `SsaShape`, `EdgesShape`, `MachineShape`); builder members are typed with a `this` parameter
+  (`br<T>(this: T, to): T`) so `b.br(head).at(head)` keeps the builder's full type.
+- `rules.ts` (`RuleSet<S>`, `Bindings`), `pass.ts` (`Pass<V, N>`: `.needs({...})` types the analyses the lambdas get),
+  `lower.ts` (`Lowering<F, T>`, each case gets `ValOf<F, K>` and a `BuilderOf<T>`), `stages.ts` (`StageGraph<N>`:
+  each node's value type, so `get('asm')` is typed), `data.ts` (`attr<T>`), `std/*` (graph views generic in the node
+  type; `dominators`/`loops` overloads for a view or a function).
+- `npx tsc -p tsconfig.build.json --noEmit` is clean. The build config sees plain ES2022 and no Node types, so a
+  Node-only API in `src/` is a type error (QuickJS lacks them). That made `console` unknown: a `print(text)` in
+  `diag.ts` reaches it through `globalThis`, and the `print()` methods use it.
+- `scripts/01-compare-stripped.mjs` (this ticket): strips each `src/**/*.ts` with `node:module`'s
+  `stripTypeScriptTypes`, tokenizes it and the `.js` from a git revision, and prints the differences of a token LCS.
+- Tests and scripts import `@go-go-golems/compiler-toolkit` now (the workspace link; `--conditions=ctk-source` gives
+  `src/index.ts`); their content is still JavaScript.
+
+### Why
+- One `Shape` type parameter, instead of separate parameters for ops, value members and builder members, keeps every
+  class at one parameter (`Fn<S>`, `Block<S>`, `Module<S>`) and lets `ValueOf<typeof Mini>` work without the user
+  writing a type.
+- `declare` for every class field the constructor assigns: a plain field declaration is a JavaScript class field,
+  defined before the constructor body runs. With `declare` the stripped code, and the emitted `dist/`, is the old
+  JavaScript.
+
+### What worked
+- Tests on the TS sources, unchanged test content: `node --conditions=ctk-source --test test/*.test.ts` →
+  `ℹ tests 27`, `ℹ pass 27`, `ℹ fail 0`; the same with `TK_CHECKS=1`.
+- `scripts/doc-outputs` from a worktree at HEAD (the JS toolkit) and from the TS sources: 41 lines each, `cmp` reports
+  no difference.
+- The final comparison: every remaining token difference is an import path (`.js` → `.ts`), `print` for `console.log`,
+  a `declare`d type moved out, a local alias (`const argc = this.edgeArgc`, `const from = this.block`,
+  `const inc = v.incomingBlocks`), parentheses left by a stripped `as`, `?? null` where the old value was `undefined`
+  and only tested for truth, `tk` built as `tkObject` then wrapped, and new exports (`Op`, the classes from `index.ts`).
+
+### What didn't work
+- `npx tsc -p tsconfig.build.json --noEmit`, first run: `src/ir.ts(616,5): error TS2584: Cannot find name 'console'`
+  (six places), `src/std/dataflow.ts(32,17): error TS2394: This overload signature is not compatible with its
+  implementation signature.`, `src/std/passes.ts(56,69): error TS7006: Parameter 'x' implicitly has an 'any' type.`
+  Fixed with `print`, an implementation signature on `Problem<any, any>`, and annotations.
+- The comparison script's first run printed "context.ts: 2 tokens before, 2 after": the tokenizer had no rule for a
+  lone `=`, and a failed sticky `exec` resets `lastIndex` to 0, which hid the stop. Fixed (`=` added; the end is tracked
+  and an untokenized rest is printed).
+- The first real comparison found six things that were not the same code, all mine, all put back:
+  `describe` printed `String(x)` (it was `${x}`); `op(name, spec = {})` had become `spec ?? {}` (null would have been
+  accepted); `fire` called the rule's `to` as a bare function (it was `rule.to(…)`, with `this` the rule); a loop's
+  `depth: 0` was in the object literal (it is assigned after, which keeps the old key order); class fields were plain
+  declarations; and `index.ts` had lost the named export `TkError`.
+
+### What I learned
+- `Val<any>` is `any` (an intersection with `any`), so inside the toolkit, code that works on `Fn<any>` is untyped; the
+  types do their work where an IR's own type is known, which is the applications' code.
+
+### What was tricky to build
+- Fragment builder members need to return "the builder this was called on" with its full type. A `this: T`
+  parameter does it without the fragment knowing the IR.
+- `std.dominators` and `std.loops` are both functions and analyses (`on: 'cfg'`, and `Fn.get` uses the function's
+  `name` in its messages), so they stay named function declarations with overloads and a property assigned after.
+
+### What warrants a second pair of eyes
+- `types.ts` `AttrTail`: an op with several attributes takes them only as an object in TypeScript (positional calls
+  still work at run time). Whether the applications want positional multi-attribute calls typed is open.
+
+### What should be done in the future
+- Convert the tests to TypeScript; build `dist/` and run the tests on it; the QuickJS check on the stripped sources;
+  the workflows (type check, build, the pack check's file list); README and guide; the gb-riscv32 golden check against
+  the built package.
+
+### Code review instructions
+- Start with `packages/toolkit/src/types.ts`, then `ir.ts` (`IR.op`, `IR.use`, `Value.is`, `Module.fn`, `Builder`).
+- Rerun the comparison: `node ttmp/2026/12/05/CTK-002--*/scripts/01-compare-stripped.mjs . HEAD` from the repository
+  root (until the commit; after it, against the commit before).
+
+### Technical details
+- Baseline worktree for comparisons: `git worktree add --detach <scratch>/ctk-head HEAD` (3b909aa).
+
+## Step 4: Tests in TypeScript, a test of the types, the build, QuickJS, CI and the documentation
+
+The tests and scripts are TypeScript now, written the way an application would write them, so they show what typed
+toolkit code looks like. A new test file checks the types themselves: exact inferred types, and `@ts-expect-error`
+for what must be refused. Writing it found three gaps in the types, all fixed. The package builds to `dist/`
+(JavaScript and declarations); the tests type-check against those declarations and run on that JavaScript. QuickJS
+runs the stripped sources. CI, publishing, the READMEs, the guide and AGENTS.md are updated, and the version is 0.2.0.
+gb-riscv32's compiler, on the packed 0.2.0, still gives identical machine code on all 1,728 regions.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Finish the conversion: tests, build, checks, documentation, release preparation (no
+publishing).
+**Inferred user intent:** A TypeScript toolkit the three application ports can be built on, released as 0.2.0 when
+the user publishes it.
+**Commit (code):** see Step 5.
+
+### What I did
+- **Tests:** typed helpers (`sum(mod: ModuleOf<Mini>)`, `type Mini = ReturnType<typeof mini>`); `small`/`constIn`
+  became type guards, with `v.arg(1)` bound to a name before narrowing; test 11 chains
+  `mini().extend(…).extend(…).use(cost).use(forRange)` and keeps the result; the misuse lines of example 3 and of
+  `.needs` carry `@ts-expect-error` (each is a type error and still a run-time one); `!` where a terminator or a `find`
+  may be null.
+- **`test/types.test.ts`** (5 tests): `expect<Equal<…>>()` for builder results, attributes (optional ones included),
+  `attrs`, `is()` narrowing, `values(kind)`, module types, fragment members, chained builders, edges, `fn.get`,
+  `.needs`, `tk.pass<V>`, lowering cases and stage graphs; `@ts-expect-error` for wrong argument counts, attribute
+  types, unknown ops, a lowering case for a missing op, a stage dependency that is not a node, a reserved attribute.
+- **Types changed:** `Val<any>` is `AnyValue` (was `any`), `BuilderOf<any>` is `AnyBuilder`; `Value` has a second type
+  parameter, its attributes, so a narrowed value's `attrs` is exactly its op's; `ReservedAttr`/`NoReservedAttrs` make
+  `.op` refuse an attribute named like a value member; `tk.analysis`'s function parameter defaults to `Fn<any>`;
+  `Loop.values()` and `ValueOfBuilder` use `Val`.
+- **Build:** `npm run build` (`tsconfig.build.json`) writes `dist/` (JS, `.d.ts`, maps). `tsconfig.dist.json`
+  type-checks tests and scripts with no `ctk-source` condition, so through `dist/index.d.ts`; `test:dist` runs it and
+  the tests on `dist/`.
+- **QuickJS:** `quickjs-check.mjs` strips `.ts` with `stripTypeScriptTypes`, maps the package name to `src/index.ts`,
+  bundles `export { … } from '…'`, defaults to `test/*.test.ts`.
+- **CI:** `test.yml` adds `npm run test:dist`, runs `doc-outputs` through its npm script, and the pack check now allows
+  `dist/` and requires `dist/index.js`, `dist/index.d.ts` and `src/index.ts`. `publish-npm.yml` runs `test:dist` too.
+- **Docs:** guide section 17 "TypeScript" (Reference is 18), setup and QuickJS sections; README description, install,
+  a TypeScript subsection, source layout, testing, releasing, status; root README (node 22.18 for development);
+  AGENTS.md (erasable TypeScript only, `declare` fields, tests on sources and build, types tests, apps in TypeScript);
+  design.md: file names, and a dated note under the open question on declarations.
+- **Version** 0.2.0; root `engines` `>=22.18`; `npm install --package-lock-only` synced the lock.
+
+### Why
+- A types test is the only way to test declarations: the run-time tests pass whatever the types say.
+- `tsconfig.dist.json`: the published declarations are what users get; checking the tests against them catches a
+  declaration that `src/` gets right and the emitted `.d.ts` loses.
+
+### What worked
+- `npm ci`, then `npm test`: the type check, then `ℹ tests 32`, `ℹ pass 32`, `ℹ fail 0` twice (checks off, on).
+- `npm run test:dist`: the build, the type check against `dist/index.d.ts` (`--explainFiles` shows
+  `packageId '@go-go-golems/compiler-toolkit/dist/index.d.ts@0.1.0'` at the time), 32/32 twice.
+- `npm run -s doc-outputs` is byte-identical to the JS toolkit's output at 3b909aa (`cmp`).
+- QuickJS (`QJS_STACK=57344`, the runner in the gb-riscv32 lab worktree `agent-a82d0f832c2bb2eb4`):
+  `passed 4/13/10/5, failed 0` for blocks/examples/more/types, checks off and on.
+- Node 22.22.1: 32/32 on the sources and on `dist/`, checks off and on (TAP reporter: `# pass 32`, `# fail 0`).
+- The pack check: 85 files, 148,183 bytes packed, none missing or extra.
+- gb-riscv32 at 1e32fdf in a scratch worktree, with `node_modules/@go-go-golems/compiler-toolkit` = the packed
+  tarball (resolves to `dist/index.js`): `npm test` 7/7; `npm run golden`: `sml: records equal; 265 regions, 0 differ;
+  11.6 s`, `metroid2: … 521 regions, 0 differ; 17.2 s`, `sml2: … 942 regions, 0 differ; 25.2 s`. The same check on
+  the published 0.1.0 (the main checkout): 11.8 s, 20.1 s, 28.3 s, all equal. Same code, so the time difference is
+  run-to-run variation, not a speed-up; what it shows is that 0.2.0 is not slower.
+- The README quick start, saved as a `.ts` file, type-checks and prints the README's output; the TypeScript
+  snippets of the README and of guide section 17 were checked the same way (expected errors as `@ts-expect-error`).
+
+### What didn't work
+- `npx tsc -p tsconfig.json` on the unconverted tests: 86 errors, mostly implicit `any` in helpers; the rest are
+  listed under "What I learned".
+- The types test, first run: `test/types.test.ts(25,10): error TS2344: Type 'false' does not satisfy the constraint
+  'true'.` (`one.attrs` was `{ [name: string]: any } & { value: number }`), the same at line 31 (an attribute named
+  `pure`, which the value's `pure` getter shadows), and at line 83 (`t.cost`: a fragment builder member returned `any`).
+- Then, at run time: `TypeError: op call: attr 'name' would hide the value member 'name'`: my test op's attribute.
+  That is twice that a reserved name went unnoticed until run time, so the types now refuse them.
+- With `TK_CHECKS=1`, two types tests failed: `mini value %2 (add) has no 'value'`. The `@ts-expect-error` lines also
+  ran, and with checks on, reading a missing member throws. They are assertions now.
+- `npm run test:quickjs`, first run: `SyntaxError: invalid redefinition of lexical identifier` in every bundle:
+  `index.ts` imports `IR` and re-exports it, and the new re-export rewrite declared it twice. Re-exports are now
+  properties of the module's exports.
+- The QuickJS runner is not at `2026-12-04--gb-riscv32/build/qjs/qjs-run`; CTK-001's diary names the worktree.
+- Node 22.15.0: `TypeError [ERR_UNKNOWN_FILE_EXTENSION]: Unknown file extension ".ts"` (type stripping is default
+  from 22.18): development needs 22.18; the package's JavaScript does not.
+- A Bash `rm -f $S/*.tgz` was refused by the harness's safety check (a removal through a variable); it was not needed.
+
+### What I learned
+- What TypeScript code does differently from the JavaScript in the guide: an IR is extended by keeping the result of
+  `.use`/`.extend` (a type cannot change in place); a helper that tests a value is a type guard; a value from a call
+  narrows once it has a name; a fragment's builder member that returns a value uses `this: T` and
+  `ValueOfBuilder<T>`; ops added in `.define` need its type argument.
+- An intersection cannot override a property: `Value`'s open `attrs` record absorbed the op's typed attributes.
+  A type parameter for the attributes can.
+
+### What was tricky to build
+- `Same` instead of `Equal` for the chained builder: the two types are mutually assignable but not written alike, and
+  the strict `Equal` check compares the written form.
+
+### What warrants a second pair of eyes
+- `ReservedAttr` is `keyof Value<any>` plus the instance fields; the run time checks `a in Value.prototype` plus its
+  own list. They agree today; a new `Value` member enters both.
+- The `ctk-source` condition ships in the published `exports`. Node does not strip types under `node_modules`, so it
+  only works through the workspace link; outside, nobody sets that condition.
+
+### What should be done in the future
+- Publishing 0.2.0 is the user's: the tag `v0.2.0`, then the publish workflow (dry run first). gb-riscv32 can move
+  to it after that (its `min-release-age = 7` applies).
+- Then the applications: query, tensor, typed, each its own ticket.
+
+### Code review instructions
+- `packages/toolkit/test/types.test.ts` shows what the types promise. `src/types.ts` `ValOf`, `BuilderOf`,
+  `NoReservedAttrs`; `src/ir.ts` `Value<S, A>`.
+- Validate: `npm ci && npm test`; in `packages/toolkit`: `npm run test:dist`, `npm run -s doc-outputs`,
+  `QJS_STACK=57344 QJS=… npm run test:quickjs`.
+
+### Technical details
+- Scratch locations used: the baseline worktree of 3b909aa, the gb-riscv32 worktree with the packed toolkit, the
+  QuickJS bundles; all in the session's scratch directory, none in either repository.

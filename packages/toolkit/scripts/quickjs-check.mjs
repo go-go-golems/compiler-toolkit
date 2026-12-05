@@ -1,10 +1,12 @@
 // quickjs-check.mjs — run the toolkit's tests under QuickJS, the engine the ESP32-P4 runs.
 //
-//   QJS=/path/to/qjs-run node scripts/quickjs-check.mjs [test files…]     (default: test/*.test.mjs)
+//   QJS=/path/to/qjs-run node scripts/quickjs-check.mjs [test files…]     (default: test/*.test.ts)
 //
 // The host runner (gb-riscv32 GBRV-004 scripts/10-qjs-runner.c, built as build/qjs/qjs-run) evaluates global scripts
 // only, so this bundles each test with the toolkit's modules: every module becomes a function scope that returns its
-// exports, in dependency order. node:test and node:assert/strict are replaced by small shims (test, equal, deepEqual, match,
+// exports, in dependency order. TypeScript is stripped first (node:module stripTypeScriptTypes: types become blanks,
+// which is all the sources use), and @go-go-golems/compiler-toolkit is src/index.ts, so QuickJS runs the sources
+// themselves. node:test and node:assert/strict are replaced by small shims (test, equal, deepEqual, match,
 // throws, ok). Each test runs twice: with the toolkit's checks off (the default) and on (globalThis.TK_CHECKS = true
 // at the top of the bundle). The bundles go to $OUT (default: a temp directory); the script exits 1 if any test fails.
 import { readFileSync, writeFileSync, mkdtempSync, readdirSync } from 'node:fs';
@@ -12,6 +14,7 @@ import { dirname, resolve, relative, join, basename } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { stripTypeScriptTypes } from 'node:module';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
@@ -26,8 +29,11 @@ const out = process.env.OUT ?? mkdtempSync(join(tmpdir(), 'tk-qjs-'));
 const tests = process.argv.slice(2).length
   ? process.argv.slice(2).map(f => resolve(f))
   : readdirSync(join(root, 'test'))
-      .filter(f => f.endsWith('.test.mjs'))
+      .filter(f => f.endsWith('.test.ts'))
       .map(f => join(root, 'test', f));
+
+/** packages imported by name: the toolkit's own sources */
+const PACKAGES = { '@go-go-golems/compiler-toolkit': join(root, 'src', 'index.ts') };
 
 const SHIMS = {
   'node:test': `
@@ -71,20 +77,37 @@ function bundle(entry) {
   const visit = file => {
     if (seen.has(file)) return;
     seen.add(file);
-    const src = readFileSync(file, 'utf8');
+    const raw = readFileSync(file, 'utf8');
+    const src = file.endsWith('.ts') ? stripTypeScriptTypes(raw) : raw;
     const imports = [];
     const names = [];
+    const moduleOf = from => {
+      const key = from.startsWith('.') ? resolve(dirname(file), from) : (PACKAGES[from] ?? from);
+      if (key !== from || from.startsWith('.')) visit(key);
+      else if (!SHIMS[from]) throw new Error(`${file}: no shim for '${from}'`);
+      imports.push(key);
+      return key;
+    };
     let body = src.replace(
       /^import\s+(?:\{([^}]*)\}|(\w+))\s+from\s+'([^']+)';?$/gm,
       (_, list, def, from) => {
-        const key = from.startsWith('.') ? resolve(dirname(file), from) : from;
-        if (from.startsWith('.')) visit(key);
-        else if (!SHIMS[from]) throw new Error(`${file}: no shim for '${from}'`);
-        imports.push(key);
+        const key = moduleOf(from);
         const binding = def ? `{ default: ${def} }` : `{ ${list.replace(/\s+as\s+/g, ': ')} }`;
         return `const ${binding} = __mods[${JSON.stringify(key)}];`;
       },
     );
+    // export { a, b as c } from './x': a re-export, a property of the exports (no binding: the module may import a too)
+    body = body.replace(/^export\s+\{([^}]*)\}\s+from\s+'([^']+)';?$/gm, (_, list, from) => {
+      const key = moduleOf(from);
+      for (const s of list
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean)) {
+        const [orig, alias = orig] = s.split(/\s+as\s+/);
+        names.push(`${alias}: __mods[${JSON.stringify(key)}].${orig}`);
+      }
+      return '';
+    });
     body = body.replace(/^export\s+\{([^}]*)\};?$/gm, (_, list) => {
       names.push(
         ...list
@@ -117,7 +140,7 @@ let bad = 0;
 for (const t of tests)
   for (const mode of ['checks off', 'checks on']) {
     const tag = mode === 'checks on' ? '.checks' : '';
-    const js = join(out, basename(t).replace(/(\.test|\.bench)?\.mjs$/, `${tag}.qjs.js`));
+    const js = join(out, basename(t).replace(/(\.test|\.bench)?\.(mjs|ts)$/, `${tag}.qjs.js`));
     writeFileSync(js, (mode === 'checks on' ? 'globalThis.TK_CHECKS = true;\n' : '') + bundle(t));
     let text;
     try {

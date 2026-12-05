@@ -1,13 +1,13 @@
-// checks-cost.bench.mjs — what the toolkit's checks cost, under node and under QuickJS (the P4's engine).
+// checks-cost.bench.ts — what the toolkit's checks cost, under node and under QuickJS (the P4's engine).
 //
-//   node checks-cost.bench.mjs;  TK_CHECKS=1 node checks-cost.bench.mjs
-//   QJS=… node quickjs-check.mjs checks-cost.bench.mjs        (runs it with checks off, then on)
+//   npm run bench:checks;  TK_CHECKS=1 npm run bench:checks
+//   QJS=… node scripts/quickjs-check.mjs scripts/checks-cost.bench.ts      (runs it with checks off, then on)
 //
 // Builds 20 functions of 500 arithmetic values each (about a third are repeats), then times a common-subexpression pass
 // (keys made of kind, attrs and operand ids: the reads gvn does) and a dce, on three clones. Prints the times and a
 // result that must be the same in both modes.
 import { test } from 'node:test';
-import { tk } from '../src/index.js';
+import { tk } from '@go-go-golems/compiler-toolkit';
 
 test('the cost of the checks', () => {
   const H = tk

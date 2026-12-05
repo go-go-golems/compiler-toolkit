@@ -1,7 +1,8 @@
-// doc-outputs.mjs — print the outputs docs/design.md shows that the tests do not assert in full: example 14's
-// optimized mini function and its whole assembly listing. Run: node scripts/doc-outputs.mjs.
-// The definitions are example 14's (test/examples.test.mjs), copied so this script stands alone.
-import { tk } from '../src/index.js';
+// doc-outputs.ts — print the outputs docs/design.md shows that the tests do not assert in full: example 14's
+// optimized mini function and its whole assembly listing. Run: npm run doc-outputs.
+// The definitions are example 14's (test/examples.test.ts), copied so this script stands alone.
+import { tk } from '@go-go-golems/compiler-toolkit';
+import type { ValueOf, ValueOfOp } from '@go-go-golems/compiler-toolkit';
 
 const Mini = tk
   .ir('mini')
@@ -29,7 +30,7 @@ const RV = tk
     eval: ([a], { imm }) => a << imm,
   })
   .op('slt', { args: 2, asm: 'slt {d}, {0}, {1}', eval: ([a, b]) => +(a < b) });
-const isPow2 = c => c > 0 && (c & (c - 1)) === 0;
+const isPow2 = (c: number) => c > 0 && (c & (c - 1)) === 0;
 const peephole = tk.pass('peephole').rules(
   tk
     .rules('peephole', Mini)
@@ -58,15 +59,19 @@ const licm = tk
           if (v.pure && v.args.every(a => !loop.contains(a))) v.moveTo(loop.preheader);
   });
 const O2 = tk.seq(tk.fixpoint(tk.seq(tk.std.fold, peephole, tk.std.dce)), licm);
-const small = v => v.is('const') && v.value >= -2048 && v.value < 2048;
+const small = (v: ValueOf<typeof Mini>): v is ValueOfOp<typeof Mini, 'const'> =>
+  v.is('const') && v.value >= -2048 && v.value < 2048;
 const select = tk
   .lower(Mini, RV, 'select')
   .op('const', (v, b) => b.li({ imm: v.value }))
-  .op('add', (v, b, [x, y]) => (small(v.arg(1)) ? b.addi(x, { imm: v.arg(1).value }) : b.add(x, y)))
-  .op('shl', (v, b, [x]) => b.slli(x, { imm: v.arg(1).value }))
+  .op('add', (v, b, [x, y]) => {
+    const k = v.arg(1);
+    return small(k) ? b.addi(x, { imm: k.value }) : b.add(x, y);
+  })
+  .op('shl', (v, b, [x]) => b.slli(x, { imm: v.arg(1).attrs.value }))
   .op('lt', (v, b, [x, y]) => b.slt(x, y));
 
-const frontend = step => {
+const frontend = (step: number) => {
   const mod = Mini.module();
   mod.fn('sum', ['n'], (b, n) => {
     const entry = b.current,

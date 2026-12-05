@@ -1,0 +1,97 @@
+// stages.ts — a compilation as a graph of stages: each node computes its value from its dependencies' values, once,
+// and again only when one of them changed. set() replaces a node's value (an input), invalidate() recomputes it. The
+// graph's type N maps each node's name to its value's type, so get('asm') is typed.
+
+import { TkError, strict, didYouMean, describe } from './diag.ts';
+
+interface Node {
+  name: string;
+  deps: string[];
+  f: (...a: any[]) => unknown;
+  value: unknown;
+  version: number;
+  seen: number[] | null;
+  fixed: boolean;
+  runs: number;
+}
+
+type DepValues<N, D extends readonly unknown[]> = { -readonly [I in keyof D]: D[I] extends keyof N ? N[D[I]] : never };
+
+export class StageGraph<N extends Record<string, unknown> = {}> {
+  declare name: string;
+  declare _nodes: Map<string, Node>;
+  constructor(name: string) {
+    this.name = name;
+    this._nodes = new Map();
+    return strict(this, t => `stage graph ${t.name}`);
+  }
+  /** node(name, f) or node(name, [deps], (…depValues) => value) */
+  node<const K extends string, R>(name: K, f: () => R): StageGraph<N & { [P in K]: R }>;
+  node<const K extends string, const D extends readonly (keyof N & string)[], R>(
+    name: K,
+    deps: D,
+    f: (...values: DepValues<N, D>) => R,
+  ): StageGraph<N & { [P in K]: R }>;
+  node(name: string, deps: unknown, f?: unknown): unknown {
+    if (typeof deps === 'function') [f, deps] = [deps, []];
+    if (typeof f !== 'function') throw new TypeError(`node('${name}', …) needs a function, got ${describe(f)}`);
+    for (const d of deps as string[]) this._get(d, name);
+    this._nodes.set(name, {
+      name,
+      deps: deps as string[],
+      f: f as (...a: any[]) => unknown,
+      value: undefined,
+      version: 0,
+      seen: null,
+      fixed: false,
+      runs: 0,
+    });
+    return this;
+  }
+  get<K extends keyof N & string>(name: K): N[K] {
+    const n = this._get(name);
+    this._ensure(n, []);
+    return n.value as N[K];
+  }
+  /** use this value for a node; the nodes after it recompute when read */
+  set<K extends keyof N & string>(name: K, value: N[K]): this {
+    const n = this._get(name);
+    n.value = value;
+    n.version++;
+    n.fixed = true;
+    return this;
+  }
+  /** forget a node's value (and any set()): it recomputes when read */
+  invalidate(name: keyof N & string): this {
+    const n = this._get(name);
+    n.seen = null;
+    n.fixed = false;
+    return this;
+  }
+  /** how many times a node has been computed */
+  runs(name: keyof N & string): number {
+    return this._get(name).runs;
+  }
+  get names(): string[] {
+    return [...this._nodes.keys()];
+  }
+  _get(name: string, from?: string): Node {
+    const n = this._nodes.get(name);
+    if (!n)
+      throw new TypeError(
+        `stage graph ${this.name} has no node '${name}'${didYouMean(name, [...this._nodes.keys()])}${from ? ` (a dependency of ${from})` : ''}`,
+      );
+    return n;
+  }
+  _ensure(n: Node, path: string[]): void {
+    if (path.includes(n.name)) throw new TkError(`stage graph ${this.name}: a cycle ${[...path, n.name].join(' -> ')}`);
+    for (const d of n.deps) this._ensure(this._nodes.get(d)!, [...path, n.name]);
+    if (n.fixed) return;
+    const now = n.deps.map(d => this._nodes.get(d)!.version);
+    if (n.seen && now.every((v, i) => v === n.seen![i])) return;
+    n.value = n.f(...n.deps.map(d => this._nodes.get(d)!.value));
+    n.version++;
+    n.runs++;
+    n.seen = now;
+  }
+}

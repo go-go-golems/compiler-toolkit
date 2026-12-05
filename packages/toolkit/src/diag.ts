@@ -1,4 +1,4 @@
-// diag.js — diagnostics. With checks on, the toolkit's objects are proxies that turn a misspelled or missing member into
+// diag.ts — diagnostics. With checks on, the toolkit's objects are proxies that turn a misspelled or missing member into
 // an error that names what exists and the closest match, instead of `undefined` three calls later.
 //
 // Checks are off by default: a proxy runs on every property read, and in a pass that reads many (gvn on real code) the
@@ -7,18 +7,28 @@
 //   toolkit's own objects: tk, tk.std, tk.frag), or tk.checks(true) before the IRs, modules and passes are made.
 // An object keeps the mode it was made in. Checks never change what a pass computes, only how early a mistake throws.
 // What does not depend on the mode: the validation of each new value's args and attrs, of op and attr definitions,
-// of rule patterns and of lowerings (once per creation or definition, not per read).
+// of rule patterns and of lowerings (once per creation or definition, not per read). In TypeScript most of what the
+// proxies catch is a compile-time error already; they still matter for JavaScript callers and for names built at run
+// time.
+
+/**
+ * print a line (the print() methods): the console of Node, a browser or QuickJS. The build sees no host's types (it
+ * checks src/ against plain ES2022, so a Node-only API is a type error), so the console is reached through globalThis.
+ */
+export function print(text: string): void {
+  (globalThis as unknown as { console: { log(text: string): void } }).console.log(text);
+}
 
 export class TkError extends Error {
-  constructor(message) {
+  constructor(message: string) {
     super(message);
     this.name = 'TkError';
   }
 }
 
 /** Edit distance where swapping two neighbours counts as one edit (optimal string alignment), for "did you mean". */
-export function distance(a, b) {
-  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+export function distance(a: string, b: string): number {
+  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i]);
   for (let j = 1; j <= b.length; j++) d[0][j] = j;
   for (let i = 1; i <= a.length; i++)
     for (let j = 1; j <= b.length; j++) {
@@ -30,8 +40,8 @@ export function distance(a, b) {
 }
 
 /** ': did you mean "x"?' when a candidate is close enough, else ''. */
-export function didYouMean(word, candidates) {
-  let best = null;
+export function didYouMean(word: unknown, candidates: Iterable<unknown>): string {
+  let best: unknown = null;
   let bestD = Infinity;
   for (const c of candidates) {
     const x = distance(String(word).toLowerCase(), String(c).toLowerCase());
@@ -47,16 +57,19 @@ export function didYouMean(word, candidates) {
 }
 
 /** How a value reads in an error message. */
-export function describe(x) {
+export function describe(x: unknown): string {
   if (typeof x === 'string') return `the string '${x}'`;
   if (x === null || x === undefined) return String(x);
   if (Array.isArray(x)) return 'an array';
-  if (typeof x === 'object') return x.constructor?.name ? `a ${x.constructor.name}` : 'an object';
+  if (typeof x === 'object') {
+    const o = x as { constructor?: { name?: string } };
+    return o.constructor?.name ? `a ${o.constructor.name}` : 'an object';
+  }
   return `${typeof x} ${x}`;
 }
 
 // Names that JavaScript itself, the test runner or console.log probe on any object: missing, they read as undefined.
-export const PROBES = new Set([
+export const PROBES: Set<string> = new Set([
   'then',
   'catch',
   'finally',
@@ -79,32 +92,31 @@ export const PROBES = new Set([
 ]);
 
 /** The public member names of an object, along its prototype chain. */
-export function memberNames(o) {
-  const names = new Set();
-  for (let p = o; p && p !== Object.prototype; p = Object.getPrototypeOf(p))
-    for (const k of Object.getOwnPropertyNames(p))
-      if (!k.startsWith('_') && k !== 'constructor') names.add(k);
+export function memberNames(o: object): string[] {
+  const names = new Set<string>();
+  for (let p: object | null = o; p && p !== Object.prototype; p = Object.getPrototypeOf(p))
+    for (const k of Object.getOwnPropertyNames(p)) if (!k.startsWith('_') && k !== 'constructor') names.add(k);
   return [...names];
 }
 
-const fromEnvironment = () => {
-  const g = globalThis;
+const fromEnvironment = (): boolean => {
+  const g = globalThis as { TK_CHECKS?: unknown; process?: { env?: Record<string, string | undefined> } };
   const v = g.TK_CHECKS !== undefined ? g.TK_CHECKS : g.process?.env?.TK_CHECKS;
   return v !== undefined && v !== false && v !== '' && v !== '0' && v !== 'false';
 };
 let checking = fromEnvironment();
 
 /** checks() says whether checks are on; checks(on) turns them on or off for the objects made from then on */
-export function checks(on) {
+export function checks(on?: boolean): boolean {
   if (on !== undefined) checking = !!on;
   return checking;
 }
 
 /**
- * With checks on, a proxy that throws on a read of a member the object does not have; with checks off, the object. `what(target)` names the object in the
- * message; `names(target)` lists the candidates (default: its public members).
+ * With checks on, a proxy that throws on a read of a member the object does not have; with checks off, the object.
+ * `what(target)` names the object in the message; `names(target)` lists the candidates (default: its public members).
  */
-export function strict(target, what, names = memberNames) {
+export function strict<T extends object>(target: T, what: (t: T) => string, names: (t: T) => string[] = memberNames): T {
   if (!checking) return target;
   return new Proxy(target, {
     get(t, k, r) {

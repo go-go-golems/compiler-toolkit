@@ -23,19 +23,26 @@ and option. For a short introduction, read [the README](../README.md) first. For
 14. [The stage graph](#14-the-stage-graph)
 15. [The checks mode](#15-the-checks-mode)
 16. [Running under QuickJS](#16-running-under-quickjs)
-17. [Reference](#17-reference)
+17. [TypeScript](#17-typescript)
+18. [Reference](#18-reference)
 
 ## 1. Setting up
 
-The toolkit is plain ES modules with no dependencies and no build step. It runs under node 22 or later, and under
-QuickJS (section 16). Install it with `npm install @go-go-golems/compiler-toolkit` and import it like this (in a
-clone of the repository, import `./src/index.js` instead):
+The toolkit is written in TypeScript and has no dependencies. Its package holds the JavaScript it compiles to (ES
+modules) with type declarations, so it is used the same way from JavaScript and from TypeScript; section 17 is about
+what the types add. It runs under node 22 or later, and under QuickJS (section 16). Install it with
+`npm install @go-go-golems/compiler-toolkit` and import it:
 
 ```js
 import { tk } from '@go-go-golems/compiler-toolkit';
 ```
 
-`tk` is the whole API. The module also exports `TkError`, the class of the toolkit's own errors.
+`tk` is the whole API. The module also exports `TkError`, the class of the toolkit's own errors, the classes `IR`,
+`Fragment`, `Module`, `Fn`, `Block`, `Value` and `Builder` (for `instanceof`; they are made through `tk`, never with
+`new`), and, for TypeScript, the types of section 17.
+
+The examples of this guide are JavaScript. In a TypeScript file most of them type-check as they are; section 17 shows
+the few places where TypeScript code is written differently.
 
 Each section of this guide is one program: its examples run in order and build on each other. Every section also
 starts from the definitions marked `// used in the rest of this guide`, which are given once, where they are
@@ -1366,7 +1373,7 @@ The toolkit can check its own use. With checks on:
 Checks never change what a pass computes, only how early a mistake throws. They are off by default, because a proxy
 runs on every property read: measured on the toolkit's own benchmark, they make passes that read many properties 3
 to 9 times slower under node and 2 to 4 times slower under QuickJS
-(`scripts/checks-cost.bench.mjs`).
+(`scripts/checks-cost.bench.ts`).
 
 Some validation runs in both modes, because it runs once per creation or definition rather than on every read: the
 arguments and attributes of each new value, op and attribute definitions, rule patterns and their bindings, and
@@ -1441,18 +1448,140 @@ QJS_STACK=57344 QJS=/path/to/qjs-run node scripts/quickjs-check.mjs [test files�
 - `QJS` is a host QuickJS runner that evaluates one plain script and prints with `print`: gb-riscv32 builds one
   (`build/qjs/qjs-run`, from its GBRV-004 `scripts/10-qjs-runner.c`) over the QuickJS the P4 firmware embeds.
 - `QJS_STACK` is the runner's limit on the JavaScript stack, in bytes (default 1 MiB); 57344 is the P4's 56 KB.
-- Without arguments the script runs `test/*.test.mjs`; with arguments, the files named.
+- Without arguments the script runs `test/*.test.ts`; with arguments, the files named.
 - The runner evaluates plain scripts only, so the script bundles each file with the toolkit's modules: every module
-  becomes a function scope that returns its exports. It understands one-line `import { … } from '…'` and
-  `import x from '…'`, and `export const|let|function|class` and `export { … }`. `node:test` and
-  `node:assert/strict` are replaced by small shims (`test`; `equal`, `deepEqual`, `ok`, `match`, `throws`); any other
-  package import is an error.
+  becomes a function scope that returns its exports. A `.ts` file has its types stripped first (node's
+  `stripTypeScriptTypes`), so QuickJS runs the toolkit's sources themselves, and `@go-go-golems/compiler-toolkit` is
+  `src/index.ts`. The bundler understands one-line `import { … } from '…'` and `import x from '…'`, and
+  `export const|let|function|class`, `export { … }` and `export { … } from '…'` (type-only imports and exports are
+  gone once the types are stripped). `node:test` and `node:assert/strict` are replaced by small shims (`test`;
+  `equal`, `deepEqual`, `ok`, `match`, `throws`); any other package import is an error.
 - Each file runs twice, with checks off and with `globalThis.TK_CHECKS = true` at the top of the bundle. Each run
   prints a line per test and a summary `passed N, failed M`; the script exits 1 unless every run ends with
   `failed 0`.
 - The bundles are written to `$OUT`, or to a new temporary directory, and their paths are printed.
 
-## 17. Reference
+## 17. TypeScript
+
+The toolkit's declarations give a compiler written in TypeScript the IR it defines as a type: a builder with one typed
+method per op, values whose attributes are typed fields, and a type error where the run time would throw. JavaScript
+code uses the same package and needs none of this.
+
+### An IR's type grows as it is defined
+
+`.op(name, spec)` and `.use(...fragments)` each return the IR with a larger type. The object is the same IR, but its
+type is the one the chain returns, so keep the result:
+
+```ts
+import { tk } from '@go-go-golems/compiler-toolkit';
+import type { AnyBuilder, Value, ValueOf, ValueOfBuilder, ValueOfOp } from '@go-go-golems/compiler-toolkit';
+
+const Mini = tk.ir('mini')
+  .use(tk.frag.cfg, tk.frag.ssa)
+  .op('const', { attrs: { value: 'i32' }, eval: (_, { value }) => value })
+  .op('add', { args: 2, eval: ([a, b]) => (a + b) | 0 })
+  .op('lt', { args: 2, eval: ([a, b]) => +(a < b) })
+  .op('call', { args: '*', attrs: { callee: 'str', tail: 'bool?' }, eval: () => 0 });
+
+const mod = Mini.module();
+mod.fn('f', ['x'], (b, x) => {
+  const one = b.const(1); // one.value: number
+  const c = b.call(x, one, { callee: 'g' }); // c.callee: string; c.tail: boolean | undefined
+  b.ret(b.add(x, one));
+  b.add(x); // type error: add takes 2 values
+  b.const('1'); // type error: value is a number
+  b.mull(x, one); // type error: Mini has no op mull
+});
+```
+
+The types check what the run time checks when a value is made: the argument count (`args`), the attribute types (the
+integer types and `num` are numbers, `str` strings, `bool` booleans, `any` anything), optional attributes (`?`), and
+the attributes given as an object or, for an op with one attribute, as the value alone. They differ in two places:
+
+- An op with several attributes takes them as an object in TypeScript. The run time also accepts them one by one after
+  the arguments; the types do not.
+- An attribute named like a member of a value (`name`, `kind`, `args`, `pure`, …: the type `ReservedAttr`) is a type
+  error in `.op(…)`. The run time refuses it when the op is defined.
+
+### Types to name
+
+| Type | What it is |
+|---|---|
+| `ValueOf<typeof IR>` | a value of the IR |
+| `ValueOfOp<typeof IR, 'const'>` | a value of one op: its attributes as typed fields, and `attrs` typed |
+| `BuilderOfIR<typeof IR>` | a builder of the IR |
+| `ModuleOf<typeof IR>`, `FnOf<typeof IR>`, `BlockOf<typeof IR>` | the IR's modules, functions and blocks |
+| `ShapeOf<typeof IR>` | the IR's type itself: `{ ops, value, builder }`, what `.op` and `.use` grow |
+| `AnyValue`, `AnyBuilder` | a value or builder of an IR whose type is not known: any member, untyped |
+| `ValueOfBuilder<T>` | a value of the IR that a builder of type `T` builds (for fragments, below) |
+| `Edge` | `{ block, args }`, what `block.to(...)` makes |
+| `AttrType`, `OpSpec`, `ReservedAttr` | the attribute types; an op's spec; the names an attribute may not take |
+
+### Narrowing
+
+`v.is('const')` is a type guard: where it holds, `v` is a `ValueOfOp<…, 'const'>` and `v.value` a number, and
+`fn.values('const')` gives values of that op. A helper that tests a value is written as a type guard too, and a value
+that comes from a call (`v.arg(1)`) narrows once it has a name:
+
+```ts
+const small = (v: ValueOf<typeof Mini>): v is ValueOfOp<typeof Mini, 'const'> =>
+  v.is('const') && v.value >= -2048 && v.value < 2048;
+
+// a lowering case (section 10)
+.op('add', (v, b, [x, y]) => {
+  const k = v.arg(1);
+  return small(k) ? b.addi(x, k.value) : b.add(x, y);
+})
+```
+
+Where you know more than the types (a rule leaves a constant there), the `attrs` of a value that is not narrowed is a
+record of `any`: `v.arg(1).attrs.value`.
+
+### Passes, rules, lowerings and stage graphs
+
+- `.each(v => …)` of `tk.pass(name)` sees `AnyValue`; `tk.pass<ValueOf<typeof Mini>>(name)` sees Mini's values.
+- `.needs({ loops: tk.std.loops })` types the analyses the pass's lambdas receive. Reading one the pass did not ask
+  for is a type error (with checks on, a run-time error as well).
+- `fn.get(analysis)` has the analysis's result type: `fn.get(tk.analysis('size', fn => fn.size))` is a number.
+- Rule bindings are not typed: a pattern is a string, so `({ x, c }) => …` sees `any`. The builder `.to` passes is
+  typed.
+- A lowering case `.op('const', (v, b, args) => …)` gets `v` as a value of that op of the source IR and `b` as a
+  builder of the target IR. A case for an op the source IR does not have is a type error.
+- A stage graph's `get(name)` has the type of that node's value, and each node's function receives its dependencies'
+  values typed. A dependency that is not a node yet is a type error.
+
+### Fragments
+
+A fragment's members are typed by the object given to `.op({ … })` or `.builder({ … })`: after `IR.use(cost)`, `v.cost`
+has the type the `cost` getter returns, and `IR.extend(names, fragment)` gives the members to those ops' values only.
+Inside the object, `this` is a value, or a builder, of any IR (`AnyValue`, `AnyBuilder`), because the fragment does not
+know which IR will use it. A builder member that returns a value of that IR names the caller's builder with a `this`
+parameter:
+
+```ts
+const sugar = tk.fragment('sugar').builder({
+  /** x + x */
+  twice<T>(this: T, x: Value): ValueOfBuilder<T> {
+    return (this as AnyBuilder).add(x, x);
+  },
+});
+const M = Mini.use(sugar);
+const e = M.builder();
+const two = e.twice(e.const(1)); // a value of M
+```
+
+Ops a fragment adds in `.define(ir => …)` are not visible to the types. Name them with its type argument, as the
+built-in fragments do: `.define<{ nop: { args: 0; attrs: {} } }>(ir => ir.op('nop'))`.
+
+### The package and the sources
+
+The package's `dist/` holds the JavaScript (ES2022 modules) and the declarations, with maps back to `src/`, which the
+package also contains. The JavaScript is what runs: using the package needs no TypeScript tooling. In the toolkit's own
+repository, the tests and the applications run the TypeScript sources directly with node's type stripping (node 22.18
+or later): the export condition `ctk-source` maps the package to `src/index.ts`, given to node as
+`--conditions=ctk-source` and to the type checker as `customConditions`.
+
+## 18. Reference
 
 Every public function, member and option, by object. "Throws" names the errors raised in both check modes.
 

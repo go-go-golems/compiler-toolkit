@@ -1,0 +1,207 @@
+---
+Title: Diary
+Ticket: GBRV-012
+Status: active
+Topics:
+    - gameboy
+    - riscv
+    - esp32-p4
+    - compiler
+DocType: log
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: ""
+LastUpdated: 2026-12-05T15:15:39.726148461-05:00
+WhatFor: ""
+WhenToUse: ""
+---
+
+# Diary
+
+The diary of GBRV-012: the clean gb-riscv32, built from the lab (`wesen/2026-12-04--gb-riscv32`). Steps are in
+chronological order. The plan is [design-doc/01](../design-doc/01-plan.md).
+
+## Step 1: Scope, survey of the lab, plan and skeleton
+
+The user decided on a fresh repository for "one clean version" of the lab's work, the toolkit as its own npm package
+(CTK-001 in go-go-golems/compiler-toolkit, done and published), and then, answering my recommendation, that the
+compiler is too slow to run on the P4. This step turns those decisions into a scope and a plan, from a survey of what
+the lab actually contains, and creates this repository's skeleton.
+
+### Prompt Context
+**User prompt (verbatim):** "compiler is too slow for P4, Build it ,commit at appropriate intervals and keep a
+detailed diary as you work (using the diary format from the skill)"
+
+The conversation that led here, verbatim and in order:
+- (three paragraphs)
+
+  > merge, rebase.
+  >
+  > Now that we have done all this work and refactoring, we want to make this "professional", clean everything up and
+  > keep like, one clean version of it all.
+  >
+  > What does that mean? What options do we have?
+
+- "we could make a fresh repo, if you want."
+- "Hold on, go-go-golems/riscv32. what other questions did you have? No need to migrate ttmp, new repo"
+- "go-go-golems/gb-riscv32 sorry, and ake separate repo with npm package for toolkit and call it like
+  go-go-golems/compiler-toolkit @go-go-golems/compiler-toolkit"
+- "which do you recommend?" (answered: the toolkit compiler as the only compiler, the interpreter, compiling on the
+  device; book code ported in, in the lab first; public; a lockfile for the npm 7-day rule)
+
+**Assistant interpretation:** Build the clean product now, without the on-device compiler: the interpreter, the
+toolkit compiler on the host, and its output on the P4 as code images loaded from the SD card. Commit at coherent
+points, and keep this diary in the skill's investigation format.
+**Inferred user intent:** A repository that holds one working version of the system, readable and checkable, instead
+of the lab's four compiler generations and six engines; on-device compiling is not worth its cost.
+**Commit (code):** see Step 2 (the skeleton is committed with the first content).
+
+### What I did
+- **Read the lab's state** (lab main at 714a976, PR #1 merged):
+  - `firmware/main/app_main.c` header: engines `gcc`, `book`, `bookc`, `ours`, `oursc`, `p4`, plus the interpreter;
+    `p4jit.c` (697 lines) is the only QuickJS user (`grep -ln "JS_\|quickjs" firmware/main/*` → `p4jit.c`).
+  - Lab GBRV-006's design doc (§1-6): the encoder (phase 1) is done; the code image (§3.3), the loader (§3.4), SD
+    storage (§3.5) and Stage 2 at machine level (phase 2) were never built. So `ours` is still assembled by GNU `as`
+    and linked into the firmware, and the only engine that runs code from our own encoder is `p4`, compiled on the
+    chip. §3.6 gives the on-chip compile time: "all of SML ... (65 minutes today)".
+  - Lab GBRV-004 §13.2, µs per frame on the board, SML CPU only: gcc 188.3, oursc 190.2, ours 195.2; with PIE
+    rendering 544.7 / 547.4 / 552.1. Interpreter only: 630.8 / 850.3 / 1075.0 (SML / Metroid II / SML2). A frame is
+    16.7 ms, so even the interpreter runs 15x faster than real time.
+  - `hir/p4/compile.js`: the pipeline the toolkit port (lab GBRV-011) reproduces byte for byte is Stage 1 (no chaining;
+    post cleanups `thread,fold,bits,sink`).
+  - `hir/p4/encode.js` header: the only references outside the code are calls to `gb_read_slow`/`gb_write_slow`
+    (`auipc`+`jalr`, never relaxed when the runtime is more than 1 MiB away) and absolute addresses of jump tables
+    (`lui %hi`/`%lo` and table words).
+  - The files the toolkit compiler loads (`node -e "require('./hir/tk/compile.js'); require('./hir/tk/encode.js')"`
+    over `require.cache`), and each kept module's own `require`s. Book files really needed once the `book` backend
+    option and `blocksOf`'s home in `hir/p4/compile.js` are gone: `lib/hir/ir.js` 495, `text.js` 389,
+    `rv32/isa.js` 180, `rv32/select.js` 537, `rv32/freq.js` 184, `flow.js` 171, `lib/sem/core.js` 303,
+    `specialize.js` 248, `lib/sm83/spec.js` 263, and only the `O2` name list of `passes.js` (1,892). The vendored
+    `irwb.js` (10,035) is required by `hir/tk/regalloc.js` alone.
+  - The book's licence: `"license": "ISC"` in `imports/one-machine-many-targets/book/package.json`, no author field.
+  - `tools/recompile-game.sh`: the host pipeline is training runs of `gbrv-host-profile` (seeded "monkey" input) →
+    profiles → `discover` → `blocks` (max 48 instructions) → `groupsOf` (cap 32) → per region compile.
+    `hir/p4/records.js` writes the same records the compiler takes (`[[bank, pc, n], ...]` per region).
+  - `tools/board-lock.sh` keeps its lease in `$HOME/.cache/gbrv-board.lock`, shared with any repository.
+  - `/dev/serial/by-id/` does not exist: the PicoCalc is not connected.
+- **Wrote the plan,** design-doc/01: scope, kept and dropped parts with reasons, layout, a relocatable code image
+  (a change from lab GBRV-006's fixed `link_base`), the checks for each part, eight phases, follow-ups.
+- **Created the repository** `/home/manuel/code/wesen/go-go-golems/gb-riscv32`: `git init -b main`, `roms` as a link
+  to the lab's `roms/` (ignored), `.gitignore`, `docmgr configure --root ttmp`, `docmgr init --seed-vocabulary`,
+  ticket GBRV-012 with this diary and the plan, `AGENTS.md` (the lab's rules, adapted), `LICENSE` (MIT), `NOTICE`
+  (the book's ISC terms).
+
+### Why
+- **No on-device compiling** removes QuickJS (81k lines) from the firmware and the whole Stage 3 machinery, and makes
+  the image loader the only new firmware code.
+- **The gcc engine goes too,** although it is 1-4% faster than `ours` on the board: it is a second compiler, needs a
+  firmware build per set of games, and every engine already has 25x headroom.
+- **A relocatable image** instead of GBRV-006's fixed `link_base`: `esp_mmu_map` chooses the alias address at run
+  time, and three relocation kinds are enough (above), so nothing forces a fixed address.
+- **Golden tables** of per-region CRCs make the lab's compiler unnecessary after the port, while it can still be run
+  as an oracle (`GBRV_LAB`) when a CRC differs.
+
+### What worked
+- The survey answered every scoping question from the lab's own files; no design question is left for the user before
+  building.
+
+### What didn't work
+- N/A
+
+### What I learned
+- The lab's "fastest engine" (`ours` with Stage 2) depends on GNU `as` text rewriting that our encoder does not do;
+  the clean product starts at Stage 1 speed (3.7% slower than gcc on SML) and Stage 2 at machine level is the first
+  follow-up.
+- The interpreter alone is 15x faster than real time, so a game without an image is still fully playable: the
+  loader's refusals are safe in practice, not only in principle.
+
+### What was tricky to build
+- N/A (planning step)
+
+### What warrants a second pair of eyes
+- Dropping the gcc engine and Stage 2's speed for now (plan §2, §8).
+- The book's licence: ISC by its `package.json`, with no named author. NOTICE reproduces the ISC terms; the user
+  should confirm that this is how the book is to be credited.
+
+### What should be done in the future
+- The phases of the plan, in order.
+
+### Code review instructions
+- Read design-doc/01, then this step's "What I did" for the evidence behind each scoping decision.
+
+### Technical details
+- Lab checkout used for reading: `/home/manuel/code/wesen/2026-12-04--gb-riscv32/.claude/worktrees/gbrv-011-toolkit`
+  (branch `gbrv-011/toolkit-port`, at 714a976 = lab main).
+
+## Step 2: Golden tables from the lab
+
+Before any code moves, the lab's compiler records what it produces, so the port can be checked region by region
+without the lab afterwards. `tools/golden-from-lab.mjs` runs the lab's toolkit compiler read-only (`GBRV_LAB`) on
+the lab's own inputs and writes `tests/golden/<game>.json`: hashes of the inputs, and per region the size and CRC of
+its machine code with and without compressed instructions. The totals equal the lab's GBRV-011 results to the byte.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Plan phase 2: the reference the compiler port must reproduce.
+**Inferred user intent:** A port that provably produces the lab's code.
+**Commit (code):** see the commit that adds this step (hash in Step 3).
+
+### What I did
+- Read the lab's GBRV-011 `scripts/08-machine-code-check.js` for the inputs the machine code depends on:
+  `build/layout-rv32.json` (the `gb_t` offsets, made by `hir/ours/gbt.js` with `riscv32-esp-elf-gcc`),
+  `build/games/GAME/p4/regions.json` (records), the region's tag `GAME_p4`, the runtime addresses
+  `syms = { gb_read_slow: 0x480946fa, gb_write_slow: 0x48094a00 }`.
+- Checked that the inputs are current and reproducible:
+  - `build/games/*/prof/` holds only `monkey1.txt`..`monkey6.txt` per game (host training runs, no board miss lists).
+  - `build/layout-rv32.json` was written 12-04 21:31; the last change to `runtime/gb.h`/`gb_apu.h` is f4e35e2 at
+    16:39, so the layout is current. (The `static_assert` failure of the lab's stale `ours-fw`, `region_blocks` 107720,
+    is that directory's age, not the layout's: the current value is 107672.)
+- Wrote `tools/golden-from-lab.mjs` (ES module; `createRequire` on the lab checkout). Per game: the profiles merged
+  in file order, `recordsOf(rom, profile, 32)`, then for every region `compileRegionTk` and `encodeModuleTk` at
+  `BASE = 0x4a000000`, norvc and rvc. Each region is encoded alone at the same base, unlike script 08 (which placed
+  them one after another), so a change in one region cannot shift another's CRC.
+- Ran it: `GBRV_LAB=<lab worktree> node tools/golden-from-lab.mjs`.
+
+### Why
+- Hashes of the profiles, the records and the layout are in each table, so a later difference can be traced to its
+  input before suspecting the compiler.
+- Only counts, sizes and CRCs are committed (AGENTS.md): the records themselves (bank, pc, length per block) stay
+  under `build/`.
+
+### What worked
+- `sml: 265 regions, 1602 blocks; norvc 771340 bytes, rvc 553016 bytes; 17.9 s`
+- `metroid2: 521 regions, 2897 blocks; norvc 1158652 bytes, rvc 831932 bytes; 22.4 s`
+- `sml2: 942 regions, 3888 blocks; norvc 1887392 bytes, rvc 1337424 bytes; 48.8 s`
+- These totals equal lab GBRV-011's (`build/gbrv011/20-machine-code-tk-backend.txt`: sml norvc 771,340, rvc 553,016;
+  metroid2 1,158,652 / 831,932; sml2 1,887,392 / 1,337,424), so region sizes do not depend on the base.
+- The records rebuilt from the profiles equal the lab's stored `regions.json` for all three games (sha256 of the
+  `regions` arrays), and so do the ROM CRCs (sml `2c27ec70`).
+- Files: `tests/golden/sml.json` 14,802 bytes, `metroid2.json` 27,299, `sml2.json` 47,776.
+
+### What didn't work
+- N/A
+
+### What I learned
+- The encoder refuses addresses within 256 KiB of 0 (`LOW = 0x40000` in `hir/p4/encode.js`), because `ld` would relax
+  a `lui` there. An image therefore cannot be encoded at base 0; it is encoded at a nominal base and relocated
+  (plan §4 is adjusted in Step 5's design).
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- `SYMS` are the lab's fixed addresses from script 08, not a real firmware's. They only make the `auipc`/`jalr`
+  immediates deterministic; the image relocates those calls at load time.
+
+### What should be done in the future
+- The host emulator here must reproduce `profilesSha256` from its own training runs (phase 3), and the compiler
+  `regionsSha256` and every row (phase 4).
+
+### Code review instructions
+- `tools/golden-from-lab.mjs`; rerun with a lab checkout to see the same files (they are deterministic).
+
+### Technical details
+- Row: `[blocks, insns, recordsCrc32, norvcBytes, norvcCrc32, rvcBytes, rvcCrc32]`; the lab revision used is in
+  `made.lab` (714a976).

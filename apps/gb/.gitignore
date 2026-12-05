@@ -1,0 +1,11 @@
+# ROMs and save games are copyrighted or personal: they stay local (roms/ is a link to a local directory)
+*.gb
+*.gbc
+*.sav
+roms
+# build outputs, including everything derived from a ROM (profiles, records, code images)
+build/
+node_modules/
+__pycache__/
+backups/
+*.tgz

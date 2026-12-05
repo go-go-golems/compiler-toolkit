@@ -4,7 +4,7 @@ Phases of design-doc/01 §6.
 
 - [x] 1. Skeleton: repository, AGENTS.md, LICENSE, NOTICE, ticket, diary, plan
 - [x] 2. Golden tables from the lab (`tools/golden-from-lab.mjs`, `tests/golden/`)
-- [ ] 3. Runtime and host emulator: C sources, build, `cpu-test`; hash lists and profiles equal to the lab's
+- [x] 3. Runtime and host emulator: C sources, build, `cpu-test`; hash lists and profiles equal to the lab's
 - [ ] 4. Compiler: ES modules on `@go-go-golems/compiler-toolkit`; book pieces owned; irwb replaced; golden check on
       all 1,728 regions, norvc and rvc
 - [ ] 5. Image: writer, relocations, the loader's portable half in C, host loader check, `gbrv image`

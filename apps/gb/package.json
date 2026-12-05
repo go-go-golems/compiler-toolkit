@@ -1,0 +1,16 @@
+{
+  "name": "gb-riscv32",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Game Boy games compiled to RV32 on the host and run on an ESP32-P4 from code images",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test tests/compiler/*.test.mjs",
+    "golden": "node tests/golden/check.mjs",
+    "cpu-test": "make cpu-test"
+  }
+}

@@ -70,7 +70,7 @@ t1 is clobbered by the `tail` sequence of the trap stubs (which do not return). 
 | 20 | `stackLimit` | **new**: the lowest sp a frame may reach; below it, trap 9 |
 | 32 | import funcs | one function object address per imported function |
 | … | tables | one table address per table (imported first) |
-| … | globals | defined: the value (4 bytes; i64/f64 8 bytes, low word first); imported: the address of the value |
+| … | globals | defined: the value (4 bytes; i64/f64 8 bytes, low word first; v128 16 bytes, word 0 first); imported: the address of the value |
 | … | type ids | per type of the module: its canonical id (runtime-wide) |
 | … | function objects | one 24-byte object per defined function |
 
@@ -147,6 +147,30 @@ ABI hash) and a window that holds them.
   check bounds themselves and trap with the spec's messages (through the trap entry, never returning).
 - **Helper routines** (`src/rv32/helpers.ts`): ilp32f, as libgcc and libm define them.
 
+### v128 (CTK-009 S3)
+
+SIMD code is legalized to scalar code (`src/rv32/v128.ts`, the first stage of RV32 legalization); a v128 value is four
+i32 words, **word k = bytes 4k … 4k+3 of the value, little-endian** (word 0 first). At every boundary it is those four
+words:
+
+- **Internal calling convention**: four consecutive i32 places, word 0 first, assigned like four i32 parameters or
+  results (X registers a0–a7 while they last, then 4-byte stack words; no alignment, so a v128 may straddle a7 and the
+  stack). An f32x4 or f64x2 goes in X registers too: the vector's class is X, whatever its lanes.
+- **Globals**: a defined v128 global is 16 bytes of the context, word 0 at the lowest address; an imported one is its
+  address (as every imported global). Compiled code reads and writes the four words (`global.get_v128`,
+  `global.set_v128`).
+- **Image metadata**: a v128.const constant expression is `[0xfd0c, value]` (0xfd0c: the prefix and the sub-opcode of
+  v128.const), value the 128 bits as an unsigned decimal integer, byte 0 the lowest.
+- **Memory**: one bounds check of the whole access width (16 for v128.load/store) before the word accesses, which use
+  the same address register at offset, offset + 4, …; a store that runs past the end traps before writing a byte.
+  The fast check for K = offset + 16 is the existing K > 8 form.
+- **Hosts**: the emulator runtime passes a v128 as one 128-bit integer, byte 0 the lowest, i.e. word k = bits
+  32k … 32k+31.
+- The ABI version stays 1: nothing that existed changes (the images of modules without v128 are byte-identical).
+  The P4 firmware's runtime (`p4/firmware/main/wasmrt.c`) does not know the v128 type yet.
+
+The details and what PIE (S4) can rely on: CTK-009 `reference/01-simd-in-the-ir.md`, section "RV32 (S3)".
+
 ### Frames and the stack check
 
 Frame from sp up: outgoing words, saved ra (if the function calls) and used callee-saved registers, spill slots;
@@ -186,7 +210,7 @@ hash `abiHash(['ctk-wasm-rv32', 'abi 1', 'ilp32f', 's9 ctx, s10 memlimit, s11 me
 `ImageMeta` (`module.ts`): ABI version, `v2` (Wasm 2.0 instantiation: segments in order, traps; else 1.0: every
 segment checked first), the context's size and offsets, types, imports (module, name, kind, type or limits or global
 type), functions (type, symbol `f<index>` for defined ones), tables, memory limits and whether imported, globals with
-constant expressions `[op, value]` (op as in the x86-64 descriptor; the value a decimal string), exports, element
+constant expressions `[op, value]` (op as in the x86-64 descriptor, 0xfd0c for v128.const; the value a decimal string), exports, element
 segments (mode, table, offset, items as constant expressions), data segments (mode, offset, bytes in base64), the
 start function. The x86-64 backend writes an assembly file with a binary descriptor instead.
 

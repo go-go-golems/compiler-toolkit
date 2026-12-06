@@ -20,6 +20,10 @@ RelatedFiles:
       Note: v128 representation and the semantics tables
     - Path: repo://apps/wasm/test/simd.test.ts
       Note: unit tests of the SIMD semantics and pipeline
+    - Path: repo://apps/wasm/src/rv32/v128.ts
+      Note: S3, the v128 pass of RV32 legalization
+    - Path: repo://apps/wasm/test/rv32-simd.test.ts
+      Note: S3, SIMD on both RV32 engines against the interpreter
 ExternalSources: []
 Summary: 'How apps/wasm''s IR represents WebAssembly SIMD: the v128 value, the 18 op kinds and their attributes, memory accesses and bounds checks, NaN rules, and what the backends (S2 x86-64, S3 RV32, S4 PIE) must lower.'
 LastUpdated: 2026-12-06T08:23:53.326339502-05:00
@@ -191,6 +195,7 @@ Running SIMD on the interpreter from the command line: `npm run wasm -- run m.wa
 - **Engines refuse SIMD today.** `compileWasm` (`backend/compile.ts`) and `compileRv32` (`rv32/engine.ts`) throw
   `UnsupportedError` when `usesSimd(module)`; `test/rv32-legalize.test.ts` exempts the SIMD kinds from "every op is
   legal or legalized" for that reason. A phase that supports SIMD removes its refusal and that exemption.
+  (S3 note: done for RV32 — both RV32 engines run SIMD, the exemption is gone; see "RV32 (S3)" below.)
 - **x86-64 (S2):** v128 values in xmm registers (the allocator's float class); `select`, block parameters, calls,
   returns and globals of type v128 (16 bytes in the context's global area; the runtime ABI document
   `CTK-006 reference/02` needs a v128 global and argument layout); the native spec host (`native/host.c`,
@@ -210,9 +215,96 @@ Two wrong implementations pass every `simd_*` script (found with `scripts/03-sim
 as `extmul_low` (every extmul test has uniform lanes). `test/simd.test.ts` covers both; a backend should be tested
 on non-uniform lanes and on ties (1.5, 2.5, −2.5) too.
 
+S3's mutation check of the RV32 lowering (`scripts/06-v128-mutations.ts`) found a third: `i32x4.trunc_sat_f32x4_u`
+lowered as `_s` passes every script on the RV32 legalization engine. `test/rv32-simd.test.ts` catches all three.
+
+## RV32 (S3)
+
+How the RV32 backend runs SIMD: every v128 is split into scalar code, for correctness first (S4 adds PIE for speed).
+Code: `apps/wasm/src/rv32/v128.ts` (the pass), `split.ts` (the engine it shares with the i64 and f64 passes),
+`boundary.ts` (the ABI); tests `test/rv32-simd.test.ts` with the harness `test/simd-harness.ts`.
+
+### The stage
+
+`legalize` (`rv32/legalize.ts`) runs `v128 → i64 → f64 → f32 → div → bits`. The v128 pass is first, and runs only on
+a module that has a v128 somewhere (`hasV128`: a parameter, result, value type, `ty` attribute or argument); a module
+without SIMD meets exactly the pipeline it met before S3, so its image is byte-identical (checked on the 13
+benchmarks). `RV32_STAGE=v128` stops after it (with `copy`, `i64`, … as before).
+
+A v128 value becomes four i32 words: **word k = bytes 4k … 4k+3 of the value, little-endian** (word 0 = lanes 0-3 of
+i8x16, lanes 0-1 of i16x8, lane 0 of i32x4/f32x4, the low half of lane 0 of i64x2/f64x2). A lane-wise op becomes the
+scalar op on each lane, the lane typed as the scalar type the later passes legalize:
+
+| lane | as | in | out |
+|---|---|---|---|
+| i8, i16 | i32 (sign- or zero-extended) | shifts / `extend8_s` / masks of its word | or of shifted, masked lanes |
+| i32 | i32 | the word | the word |
+| f32 | f32 | `f32.reinterpret_i32` | `i32.reinterpret_f32` |
+| i64 | i64 | `i64.join` of two words (new op) | `i64.split` (new op) |
+| f64 | f64 | `f64.join` | `f64.split` |
+
+The i64 and f64 passes turn the joins and splits into nothing (the lane is already a pair). So `f64x2.nearest` is
+two `f64.nearest`, i.e. two `nearbyint` calls; `f32x4.add` is four `fadd.s`. **The NaN rules are the scalar ops'**:
+f32 lanes get the F extension's canonical NaN, f64 lanes the libgcc helpers' results, which the spec allows; abs, neg,
+pmin, pmax, bitselect, shuffles and moves keep every bit (they work on words or select whole operands).
+
+Exact whole-word forms are used where they exist: bitwise ops; i32x4 add/sub/mul/eq/…; i8x16 and i16x8 add/sub by
+SWAR (`((a & L) + (b & L)) ^ ((a ^ b) & H)`, H the lanes' high bits, so no carry crosses a lane); i8x16.popcnt by SWAR;
+f32/f64 abs and neg on the sign bits; i64x2 extmul by `mul` and `mulh`/`mulhu`. Comparisons give `0 - (a op b)` (all
+ones). Shifts mask the count with lane bits − 1; a constant count (an `i32.const` operand) is masked at compile time.
+
+### The ABI of v128 (an extension of CTK-007 `reference/02-the-rv32-runtime-abi.md`)
+
+- **Arguments and results**: four consecutive i32 places, word 0 first, assigned like any i32 (a0-a7 while they last,
+  then 4-byte stack words; no alignment; a v128 may straddle a7 and the stack). An f32x4 is in X registers too.
+- **Globals**: a defined v128 global is 16 bytes in the context, word 0 at the lowest address; an imported one is its
+  address, as for every imported global. New legalized ops `global.get_v128` (four projections) and
+  `global.set_v128`.
+- **Image metadata**: a v128.const initializer is `[0xfd0c, "<the 128 bits as a decimal integer, byte 0 lowest>"]`.
+- **Hosts**: the emulator runtime (`backend/rv32/emu.ts`) passes a v128 as one 128-bit bigint, byte 0 lowest.
+- `RV32_ABI_VERSION` stays 1: nothing that existed changes, and the hash is part of every image.
+- The P4 firmware's runtime (`p4/firmware/main/wasmrt.c`) does not know the v128 type yet (it shows '?'): calling an
+  export with v128 parameters from the firmware needs it taught; code that uses v128 internally runs.
+
+### Memory accesses and their checks
+
+The bounds pass (`prepareRv32` → `boundsChecks`, before legalization) puts one `mem.check {offset, bytes}` before
+each SIMD access with `accessWidth` (16 for v128.load/store, 8 for load_extend, the lane width for splat/zero/lane).
+The v128 pass keeps that check and replaces the access by narrower accesses **on the same address value** at
+offset, offset + 4, …:
+
+| access | becomes |
+|---|---|
+| `v128.load`, `v128.store` | 4 × `i32.load` / `i32.store` at offset + 4k |
+| `load8x8_s/u` | 8 × `i32.load8_s/u`; `load16x4` 4 × `load16`; `load32x2` 2 × `i32.load` (+ sign or zero word) |
+| `load*_splat` | one load of the lane width, spread (×0x01010101, ×0x10001, copies) |
+| `load32_zero`, `load64_zero` | 1 or 2 × `i32.load`, zero words |
+| `load*_lane`, `store*_lane` | one access of the lane width (8, 16, 32 bits; 64 as two words) |
+
+Every word access lies inside the checked range, so the selector's rule (an access is covered by a check of the same
+address in the same block) holds, and an access past the end traps at the check: **a store that straddles the end
+writes no byte** (tested at 65521, 65528 and 65535). The selector's check for K = offset + 16 is the existing one for
+K > 8 (`addi t6, s10, -(K − 8); bgeu`, or the exact slow path).
+
+### What S4 can rely on
+
+- After the v128 pass there is no v128 value and no `v128.*` op (tested); every lane op is a scalar op of the i32,
+  i64, f32 or f64 passes, so PIE work can start from the wasm IR's SIMD ops (before the v128 pass) without touching the
+  later passes: a PIE lowering would replace entries of `V128_CASES` (or claim ops before the pass) for the integer
+  shapes it covers, and leave the rest to the split.
+- The ABI above (four X places, 16-byte globals) is what PIE code must accept at function boundaries unless the ABI
+  is versioned; PIE's 128-bit q registers would be filled from the four words (or from memory).
+- The tests: `test/rv32-simd.test.ts` runs every SIMD instruction on the interpreter, the legalization engine and the
+  emulator (`sweepValues`, `sweepMemory` of `test/simd-harness.ts`, reusable with other engines through `Engine`);
+  `scripts/06-v128-mutations.ts` checks that the sweeps catch wrong lowerings; `scripts/07-simd-bench.ts` compares the
+  `-msimd128` builds of the 13 benchmarks with the scalar builds on the P4 cycle model.
+- The cost today (P4_V1 model, n = P4 n / 8): the `-msimd128` builds run at 0.97 … 1.16 of the scalar builds' cycles
+  (geomean 1.020 over the 9 modules with SIMD instructions), with the same checksums.
+
 ## Related
 
 - `apps/wasm/src/simd.ts`, `opcodes.ts` (the SIMD section), `ir.ts` (`wasm-simd`), `translate.ts`, `validate.ts`
 - `apps/wasm/test/simd.test.ts`; the spec runner `apps/wasm/src/spec/runner.ts`
 - CTK-009 diary `log/02-diary-front-end.md`; plan in `log/01-diary.md` Step 1
 - CTK-006 `reference/02-the-native-runtime-abi.md` (to be extended for v128 in S2)
+- CTK-007 `reference/02-the-rv32-runtime-abi.md` (v128 section added in S3); S3 diary `log/03-diary-rv32.md`

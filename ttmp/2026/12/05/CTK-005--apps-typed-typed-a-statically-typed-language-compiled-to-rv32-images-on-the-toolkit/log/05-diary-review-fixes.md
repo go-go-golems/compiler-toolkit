@@ -210,3 +210,119 @@ was rewritten"; 64a85a0 — "apps/typed: bce needs the edge that proved i < len 
 - The reviewer's bce program after O2 (before the fix): `b4: ... br %10, b7(), b6()`, `b6: set x = 1; jump b7()`,
   `b7: ... add %13, (shl %12, 1) ... load16u +4`. Here `b7` dominates itself but has the predecessors `b4` and `b6`,
   and `b6` is not dominated by `b7`, so the edge `b4 → b7` does not dominate the read.
+
+## Step 3: Push and replies
+
+The branch was pushed as a plain fast-forward, and both review threads were answered.
+
+### Evidence and commits
+- `git push`: `409d6c2..ab4f442  ctk-005/typed -> ctk-005/typed` (1efaa03 lvn, 64a85a0 bce, ab4f442 this diary's
+  Steps 1-2).
+- Reply to 4814423382 (lvn): https://github.com/go-go-golems/compiler-toolkit/pull/4#discussion_r4814790313
+- Reply to 4814423386 (bce): https://github.com/go-go-golems/compiler-toolkit/pull/4#discussion_r4814790386
+
+### Noteworthy decisions or failures
+- None in this step.
+
+### Remaining requirements and next action
+- The trial merge (Step 4).
+
+## Step 4: Trial merge of #2 → #3 → #4 on origin/main
+
+The three updated branches merge in the intended order onto `origin/main` (`77ed3c7`), with the recorded rerere
+resolutions and no new conflict, and the merged tree passes `npm ci` and the root `npm test`. The scratch worktree
+was not pushed.
+
+One failure of mine: the benchmark check before `npm ci` / `npm test` found another agent's timing run, but my
+command did not stop on it, so the root tests ran while that run was timing.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Check that the PRs, as updated, still merge in the order #2 → #3 → #4 with the known
+resolutions, and that the result passes the tests.
+**Inferred user intent:** The fixes do not make the planned merges harder.
+**Commit (code):** N/A (scratch merges only, not pushed)
+
+### What I did
+- `git fetch origin`. Heads: `origin/main 77ed3c7`, `ctk-004/tensor 1c33d7d`, `ctk-003/query a08cb1c`,
+  `ctk-005/typed ab4f442`. All three fork from `3bf3246`, which main contains.
+- `git worktree add --detach /tmp/claude-1000/s/143966256292/scratchpad/trial origin/main`.
+- `git merge --no-ff --no-edit origin/ctk-004/tensor`: clean (`ac28e73`).
+- `git merge --no-ff --no-edit origin/ctk-003/query`: conflicts in `package-lock.json`,
+  `packages/toolkit/docs/guide.md`, `packages/toolkit/test/more.test.ts`, each followed by
+  `Resolved '...' using previous resolution.` (rerere). Checks: no conflict markers in the three files; the guide's
+  RuleSet table has `match(pattern)` (query) and `when(...)`, `to(...)` (tensor); `git diff origin/ctk-004/tensor` and
+  `git diff origin/ctk-003/query` on `more.test.ts` remove no line of either side (both tests kept).
+  `npm install --package-lock-only --ignore-scripts` left the lock byte-identical to rerere's resolution (`cmp`).
+  Committed (`4cc31ef`).
+- `git merge --no-ff --no-edit origin/ctk-005/typed`: only `package-lock.json` conflicts, resolved by rerere; no markers;
+  the regenerated lock is again byte-identical. Committed (`456f585`).
+- `npm ci`: `added 8 packages, and audited 13 packages`, exit 0. Root `npm test`, exit 0:
+  ```
+  toolkit  ℹ tests 36 / ℹ pass 36 / ℹ fail 0   (twice: checks off, on)
+  query    ℹ tests 36 / ℹ pass 36 / ℹ fail 0   and the checks run 4 / 4 / 0
+  tensor   ℹ tests 31 / ℹ pass 31 / ℹ fail 0
+  typed    ℹ tests 35 / ℹ pass 35 / ℹ fail 0
+  ```
+
+### Why
+- The fixes touch only `apps/<app>` and each ticket's folder, so they could not add a conflict. The run confirms that
+  the recorded resolutions still apply and that the merged tree builds and tests.
+
+### What worked
+- See above: three merges, three known conflicts resolved by rerere, a lock regeneration that changes nothing, and
+  every suite green.
+
+### What didn't work
+- The benchmark check at the head of the `npm ci` / `npm test` command printed a running timing process and
+  `bench check exit=0`, but the command went on (I had not made it conditional):
+  ```
+  370944  00:02 bench-native .../compiler-toolkit-wt/wasm/apps/wasm/bench/out/bench-native .../sieve.so 32 --runs 9 --warmup 1 --result i32 --name sieve --engine native
+  ```
+  Right after: `362016  Sat Dec  5 22:02:36 2026  node apps/wasm/bench/run.ts --no-build --engines
+  native,native-novec,wazero-compiler --extra ours=... --extra ours-checked=... --no-write` was still running at
+  22:04:14. My `npm ci` and root `npm test` ran inside that run's window and ended at 22:04:08 (the output file's
+  time). The two `npm install --package-lock-only` calls (about 1 s each) were probably in it too. Timings that
+  run took between about 22:03 and 22:04:08 may be perturbed and should be repeated. The removal of the scratch
+  worktree also fell inside that run (see Step 5).
+
+### What I learned
+- A check that only prints is not a gate; it has to stop the command (`if ...; then exit; fi`).
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- Whether the other agent's benchmark numbers from 22:02:36 onwards were used; they overlap my test run.
+
+### What should be done in the future
+- Gate heavy commands on the benchmark check instead of printing it.
+
+### Code review instructions
+- N/A (no code).
+
+### Technical details
+- `rerere.enabled=1` in `/home/manuel/code/wesen/go-go-golems/compiler-toolkit`; the scratch merges used its rr-cache.
+
+## Step 5: Scratch worktree removed; the work is complete
+
+The scratch worktree was removed with `git worktree remove` (exit 0; it no longer appears in `git worktree list`).
+I meant to remove it only after the other agent's timing run ended, but my wait loop (`until ! ps -eo args | grep -E
+'^node apps/wasm/bench/run.ts|bench-native|bench-wazero' | grep -v grep >/dev/null; do sleep 5; done`) returned at
+22:04:46 while the run was still going. Right after, `ps` showed `362016 02:26 node apps/wasm/bench/run.ts ...` and
+`378615 00:26 .../bench-wazero ... -name matmul`. I did not establish why the loop ended. The removal (a source
+checkout and 8 packages) ran at about 22:05, inside that run. After that I ran only git commits and pushes of
+diaries.
+
+### Evidence and commits
+- `git worktree remove /tmp/claude-1000/s/143966256292/scratchpad/trial`: `remove exit=0`.
+- After the trial merge, `ctk-004/tensor` and `ctk-003/query` got one more diary-only commit each (`418aac4`,
+  `99b55a6`): a pointer step to Step 4. They touch only their tickets' `log/` files, so the trial merge's result
+  stands for them.
+
+### Noteworthy decisions or failures
+- Two overlaps with another agent's benchmark run (Step 4: `npm ci` and the root tests; here: the worktree removal).
+  Its numbers from 22:02:36 to about 22:05 should be rerun.
+
+### Remaining requirements and next action
+- None. The three PRs have their fixes, tests, replies and diaries; the order #2 → #3 → #4 merges and tests green.

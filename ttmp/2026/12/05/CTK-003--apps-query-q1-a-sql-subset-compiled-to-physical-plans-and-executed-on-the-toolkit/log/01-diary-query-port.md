@@ -355,7 +355,7 @@ while reordering 11 of the 40 queries.
 **User prompt (verbatim):** see Step 1.
 **Assistant interpretation:** Keep the normal form, without the certificate machinery around it.
 **Inferred user intent:** The port should carry the workbench's ideas, not only its outputs.
-**Commit (code):** see the commit after this step — "apps/query: the SPJ normal form as an analysis"
+**Commit (code):** 64c4882 — "apps/query: the SPJ normal form as an analysis"
 
 ### What I did
 - `src/normal-form.ts`: `exprText`, `skeleton`, and `normalForm = tk.analysis('normal-form', skeleton)`; ported from
@@ -393,3 +393,21 @@ while reordering 11 of the 40 queries.
 
 ### Technical details
 - N/A
+
+## Step 6: Hand-off
+
+The port is complete on branch `ctk-003/query`; nothing was pushed, published or merged.
+
+### Evidence and commits
+- 48c9bc0 toolkit change (as-patterns, `tk.choose` per function); 7db8d07 the compiler; 69cbb85 CLI, language tests,
+  README; 64c4882 the normal form.
+- Root `npm test` (after 69cbb85): toolkit 34 + 34, app 28 + 4, fail 0. App `npm test` (after 64c4882): 30 + 4,
+  fail 0. Toolkit `npm run test:dist` (at 48c9bc0): 34 + 34, fail 0; QuickJS: 8 runs, failed 0.
+
+### Noteworthy decisions or failures
+- Left out, as asked: certificates, evidence, contracts, per-step checks, observation stores, replay, and the
+  workbench's measured-time cost (`--cost time`, which needs its sampling session).
+- Strategy costs agree with the workbench to a relative 1e-12, not bit for bit (summation order; Step 3).
+
+### Remaining requirements and next action
+- None for this ticket. Open: no corpus hash join has a residual that is NULL on generated rows (Step 3).

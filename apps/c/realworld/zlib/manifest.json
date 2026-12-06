@@ -1,0 +1,231 @@
+{
+ "name": "zlib",
+ "rung": 4,
+ "title": "zlib",
+ "version": "1.3.1",
+ "licence": "zlib licence",
+ "homepage": "https://zlib.net",
+ "archives": [
+  {
+   "url": "https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.gz",
+   "sha256": "9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23"
+  }
+ ],
+ "root": "zlib-1.3.1",
+ "programs": [
+  {
+   "name": "example",
+   "sources": [
+    "test/example.c",
+    "adler32.c",
+    "compress.c",
+    "crc32.c",
+    "deflate.c",
+    "gzclose.c",
+    "gzlib.c",
+    "gzread.c",
+    "gzwrite.c",
+    "infback.c",
+    "inffast.c",
+    "inflate.c",
+    "inftrees.c",
+    "trees.c",
+    "uncompr.c",
+    "zutil.c"
+   ],
+   "runs": [
+    {
+     "name": "run",
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "foo.gz"
+      ],
+      "stdoutContains": [
+       "zlib version 1.3.1",
+       "uncompress(): hello, hello!",
+       "gzread(): hello, hello!",
+       "gzgets() after gzseek:  hello!",
+       "inflate(): hello, hello!",
+       "large_inflate(): OK",
+       "after inflateSync(): hello, hello!",
+       "inflate with dictionary: hello, hello!"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "minigzip",
+   "sources": [
+    "test/minigzip.c",
+    "adler32.c",
+    "compress.c",
+    "crc32.c",
+    "deflate.c",
+    "gzclose.c",
+    "gzlib.c",
+    "gzread.c",
+    "gzwrite.c",
+    "infback.c",
+    "inffast.c",
+    "inflate.c",
+    "inftrees.c",
+    "trees.c",
+    "uncompr.c",
+    "zutil.c"
+   ],
+   "runs": [
+    {
+     "name": "stdin",
+     "stdin": "README",
+     "check": {
+      "exit": 0,
+      "reference": true
+     }
+    },
+    {
+     "name": "file",
+     "args": [
+      "-9",
+      "zlib.h"
+     ],
+     "files": [
+      {
+       "from": "zlib.h"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "zlib.h.gz"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "infcover",
+   "sources": [
+    "test/infcover.c",
+    "adler32.c",
+    "compress.c",
+    "crc32.c",
+    "deflate.c",
+    "gzclose.c",
+    "gzlib.c",
+    "gzread.c",
+    "gzwrite.c",
+    "infback.c",
+    "inffast.c",
+    "inflate.c",
+    "inftrees.c",
+    "trees.c",
+    "uncompr.c",
+    "zutil.c"
+   ],
+   "runs": [
+    {
+     "name": "run",
+     "check": {
+      "exit": 0,
+      "reference": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "roundtrip",
+   "sources": [
+    "ours:roundtrip.c",
+    "adler32.c",
+    "compress.c",
+    "crc32.c",
+    "deflate.c",
+    "gzclose.c",
+    "gzlib.c",
+    "gzread.c",
+    "gzwrite.c",
+    "infback.c",
+    "inffast.c",
+    "inflate.c",
+    "inftrees.c",
+    "trees.c",
+    "uncompr.c",
+    "zutil.c"
+   ],
+   "runs": [
+    {
+     "name": "small",
+     "args": [
+      "-n",
+      "3000",
+      "README"
+     ],
+     "files": [
+      {
+       "from": "README"
+      },
+      {
+       "from": "deflate.c"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "out.gz"
+      ],
+      "stdoutContains": [
+       "zlib roundtrip: ",
+       " 0 failed"
+      ]
+     }
+    },
+    {
+     "name": "full",
+     "args": [
+      "README",
+      "deflate.c"
+     ],
+     "files": [
+      {
+       "from": "README"
+      },
+      {
+       "from": "deflate.c"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "out.gz"
+      ],
+      "stdoutContains": [
+       "zlib roundtrip: ",
+       " 0 failed"
+      ]
+     },
+     "engines": [
+      "native",
+      "wazero"
+     ]
+    }
+   ]
+  }
+ ],
+ "include": [
+  "."
+ ],
+ "defines": {
+  "HAVE_UNISTD_H": "1",
+  "HAVE_STDARG_H": "1"
+ },
+ "notes": [
+  "The 15 library sources compiled with the test programs (no libz.a); -DHAVE_UNISTD_H -DHAVE_STDARG_H is what zlib's configure writes into zconf.h on Linux. zlib's configure and Makefile are not run.",
+  "Oracles: example.c's own checks (it exits with 1 on any wrong result) and its output, minigzip compressing stdin and a file, infcover.c (inflate's coverage test: assert()s), and our roundtrip.c (run small on every engine and full-size natively and under wazero: known CRC-32/Adler-32 values, deflate at levels 0\u20139 \u00d7 5 strategies \u00d7 3 wrappers inflated back, a dictionary, gzip files). The compressed bytes (stdout, foo.gz, zlib.h.gz, out.gz) must equal the reference build's: deflate is deterministic."
+ ]
+}

@@ -8,12 +8,15 @@
 //   rv32emu  apps/wasm's RV32 backend on packages/rv32's emulator (apps/c/src/rv32emu.ts): this file run as
 //            `11-corpus.ts --rv32emu MODULE.wasm ARGV0` (C3)
 //
+// Each run sees an empty file system of its own (CTK-011: the C library's files go through WASI's path_open): an
+// in-memory one on interp and rv32emu, a fresh directory, removed afterwards, natively and under wazero.
+//
 // Corpus files are untrusted input: they are read as text and compiled; only the modules ctk-c makes from them run,
 // and nothing is executed from their directories or written into them. Before each engine's phase the harness waits
 // until no timed benchmark runs on the machine (the machine-sharing rule of the ticket).
 
 import { spawn, execFile } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync, writeSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, writeSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,7 +25,7 @@ import { compileProgram, CError, decodeSource } from '../../../../../../apps/c/s
 import { fileResolver, libcSources } from '../../../../../../apps/c/src/resolve.ts';
 import { buildWasiHost, NATIVE_OUT } from '../../../../../../apps/c/src/native.ts';
 import { WAZERO_RUN } from '../../../../../../apps/c/src/wazero.ts';
-import { runWasi } from '../../../../../../apps/c/src/wasi.ts';
+import { memFS, runWasi } from '../../../../../../apps/c/src/wasi.ts';
 import { runRv32Emu } from '../../../../../../apps/c/src/rv32emu.ts';
 import { compileWasm } from '../../../../../../apps/wasm/src/backend/compile.ts';
 import { linkArgs } from '../../../../../../apps/wasm/src/native/build.ts';
@@ -57,12 +60,12 @@ export interface Compiled {
 // ------------------------------------------------------------------ the interpreter's child process
 if (process.argv[2] === '--interp') {
   const [wasm, ...args] = process.argv.slice(3);
-  const res = runWasi(new Uint8Array(readFileSync(wasm)), { args, write: (fd, b) => writeSync(fd, b) });
+  const res = runWasi(new Uint8Array(readFileSync(wasm)), { args, fs: memFS(), write: (fd, b) => writeSync(fd, b) });
   process.exitCode = res.code;
 }
 if (process.argv[2] === '--rv32emu') {
   const [wasm, ...args] = process.argv.slice(3);
-  const res = runRv32Emu(new Uint8Array(readFileSync(wasm)), { args, write: (fd, b) => writeSync(fd, b) });
+  const res = runRv32Emu(new Uint8Array(readFileSync(wasm)), { args, fs: memFS(), write: (fd, b) => writeSync(fd, b) });
   process.exitCode = res.code;
 }
 
@@ -132,6 +135,17 @@ function run(cmd: string, args: string[], timeout: number): Promise<RunResult> {
   });
 }
 
+/** `f` with a fresh empty directory under `work`, removed afterwards */
+async function inFreshDir<T>(work: string, f: (dir: string) => Promise<T>): Promise<T> {
+  mkdirSync(work, { recursive: true });
+  const dir = mkdtempSync(join(work, 'root-'));
+  try {
+    return await f(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 const execFileP = (cmd: string, args: string[]) =>
   new Promise<string | null>(res => execFile(cmd, args, (e, _o, stderr) => res(e ? String(stderr || e.message).trim() : null)));
 
@@ -170,7 +184,7 @@ export async function runEngine(engine: Engine, mods: Compiled[], argv0: (name: 
   }
   if (engine === 'wazero') {
     if (!existsSync(WAZERO_RUN)) throw new Error(`${WAZERO_RUN} is not built (npm run build:wazero in apps/c)`);
-    return pool(mods, o.jobs, m => (m.wasm ? run(WAZERO_RUN, [m.wasm, ...argv0(m.name)], t) : Promise.resolve(null)), progress);
+    return pool(mods, o.jobs, m => (m.wasm ? inFreshDir(o.work, dir => run(WAZERO_RUN, ['-dir', dir, m.wasm!, ...argv0(m.name)], t)) : Promise.resolve(null)), progress);
   }
   // native: assembler text here (one at a time: it is this process's work), links and runs in the pool
   const host = buildWasiHost(NATIVE_OUT);
@@ -188,7 +202,7 @@ export async function runEngine(engine: Engine, mods: Compiled[], argv0: (name: 
       }
       const err = await execFileP(process.env['CC'] || 'cc', linkArgs(asm, so, NATIVE_OUT));
       if (err) return { code: null, signal: null, timedOut: false, stdout: '', stderr: `native link: ${err.split('\n')[0]}` };
-      return run(host, [so, ...argv0(m.name)], t);
+      return inFreshDir(o.work, dir => run(host, ['--dir', dir, so, ...argv0(m.name)], t));
     },
     progress,
   );

@@ -1,0 +1,262 @@
+{
+ "name": "coremark",
+ "rung": 1,
+ "title": "CoreMark",
+ "version": "1.01",
+ "licence": "CoreMark licence (Apache-2.0-like, EEMBC; see LICENSE.md)",
+ "homepage": "https://github.com/eembc/coremark",
+ "archives": [
+  {
+   "url": "https://github.com/eembc/coremark/archive/refs/tags/v1.01.tar.gz",
+   "sha256": "99c5a6d63af85a281b4e4d6ccb522c446653c435dfec9455ad73ef9e71f28bde",
+   "file": "coremark-v1.01.tar.gz"
+  }
+ ],
+ "root": "coremark-1.01",
+ "programs": [
+  {
+   "name": "coremark-2k-performance",
+   "sources": [
+    "core_list_join.c",
+    "core_main.c",
+    "core_matrix.c",
+    "core_state.c",
+    "core_util.c",
+    "ours:core_portme.c"
+   ],
+   "defines": {
+    "TOTAL_DATA_SIZE": "2000",
+    "PERFORMANCE_RUN": "1",
+    "ITERATIONS": "20"
+   },
+   "runs": [
+    {
+     "name": "run",
+     "check": {
+      "stdoutContains": [
+       "2K performance run parameters for coremark.",
+       "[0]crclist       : 0xe714",
+       "[0]crcmatrix     : 0x1fd7",
+       "[0]crcstate      : 0x8e3a"
+      ],
+      "stdoutNotContains": [
+       "ERROR! list crc",
+       "ERROR! matrix crc",
+       "ERROR! state crc",
+       "ERROR! Please define",
+       "Cannot validate"
+      ],
+      "reference": true,
+      "ignoreLines": [
+       "^Total ticks",
+       "^Total time",
+       "^Iterations/Sec",
+       "^Compiler version",
+       "^CoreMark 1.0 :",
+       "^ERROR! Must execute for at least 10 secs",
+       "^Errors detected",
+       "^Correct operation validated"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "coremark-2k-validation",
+   "sources": [
+    "core_list_join.c",
+    "core_main.c",
+    "core_matrix.c",
+    "core_state.c",
+    "core_util.c",
+    "ours:core_portme.c"
+   ],
+   "defines": {
+    "TOTAL_DATA_SIZE": "2000",
+    "VALIDATION_RUN": "1",
+    "ITERATIONS": "20"
+   },
+   "runs": [
+    {
+     "name": "run",
+     "check": {
+      "stdoutContains": [
+       "2K validation run parameters for coremark.",
+       "[0]crclist       : 0xe3c1",
+       "[0]crcmatrix     : 0x0747",
+       "[0]crcstate      : 0x8d84"
+      ],
+      "stdoutNotContains": [
+       "ERROR! list crc",
+       "ERROR! matrix crc",
+       "ERROR! state crc",
+       "ERROR! Please define",
+       "Cannot validate"
+      ],
+      "reference": true,
+      "ignoreLines": [
+       "^Total ticks",
+       "^Total time",
+       "^Iterations/Sec",
+       "^Compiler version",
+       "^CoreMark 1.0 :",
+       "^ERROR! Must execute for at least 10 secs",
+       "^Errors detected",
+       "^Correct operation validated"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "coremark-profile",
+   "sources": [
+    "core_list_join.c",
+    "core_main.c",
+    "core_matrix.c",
+    "core_state.c",
+    "core_util.c",
+    "ours:core_portme.c"
+   ],
+   "defines": {
+    "TOTAL_DATA_SIZE": "1200",
+    "PROFILE_RUN": "1",
+    "ITERATIONS": "20"
+   },
+   "runs": [
+    {
+     "name": "run",
+     "check": {
+      "stdoutContains": [
+       "Profile generation run parameters for coremark.",
+       "[0]crclist       : 0x6a79",
+       "[0]crcmatrix     : 0x5608",
+       "[0]crcstate      : 0xe5a4"
+      ],
+      "stdoutNotContains": [
+       "ERROR! list crc",
+       "ERROR! matrix crc",
+       "ERROR! state crc",
+       "ERROR! Please define",
+       "Cannot validate"
+      ],
+      "reference": true,
+      "ignoreLines": [
+       "^Total ticks",
+       "^Total time",
+       "^Iterations/Sec",
+       "^Compiler version",
+       "^CoreMark 1.0 :",
+       "^ERROR! Must execute for at least 10 secs",
+       "^Errors detected",
+       "^Correct operation validated"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "coremark-6k-performance",
+   "sources": [
+    "core_list_join.c",
+    "core_main.c",
+    "core_matrix.c",
+    "core_state.c",
+    "core_util.c",
+    "ours:core_portme.c"
+   ],
+   "defines": {
+    "TOTAL_DATA_SIZE": "6000",
+    "PERFORMANCE_RUN": "1",
+    "ITERATIONS": "10"
+   },
+   "runs": [
+    {
+     "name": "run",
+     "check": {
+      "stdoutContains": [
+       "6k performance run parameters for coremark.",
+       "[0]crclist       : 0xd4b0",
+       "[0]crcmatrix     : 0xbe52",
+       "[0]crcstate      : 0x5e47"
+      ],
+      "stdoutNotContains": [
+       "ERROR! list crc",
+       "ERROR! matrix crc",
+       "ERROR! state crc",
+       "ERROR! Please define",
+       "Cannot validate"
+      ],
+      "reference": true,
+      "ignoreLines": [
+       "^Total ticks",
+       "^Total time",
+       "^Iterations/Sec",
+       "^Compiler version",
+       "^CoreMark 1.0 :",
+       "^ERROR! Must execute for at least 10 secs",
+       "^Errors detected",
+       "^Correct operation validated"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "coremark-6k-validation",
+   "sources": [
+    "core_list_join.c",
+    "core_main.c",
+    "core_matrix.c",
+    "core_state.c",
+    "core_util.c",
+    "ours:core_portme.c"
+   ],
+   "defines": {
+    "TOTAL_DATA_SIZE": "6000",
+    "VALIDATION_RUN": "1",
+    "ITERATIONS": "10"
+   },
+   "runs": [
+    {
+     "name": "run",
+     "check": {
+      "stdoutContains": [
+       "6k validation run parameters for coremark.",
+       "[0]crclist       : 0x3340",
+       "[0]crcmatrix     : 0x1199",
+       "[0]crcstate      : 0x39bf"
+      ],
+      "stdoutNotContains": [
+       "ERROR! list crc",
+       "ERROR! matrix crc",
+       "ERROR! state crc",
+       "ERROR! Please define",
+       "Cannot validate"
+      ],
+      "reference": true,
+      "ignoreLines": [
+       "^Total ticks",
+       "^Total time",
+       "^Iterations/Sec",
+       "^Compiler version",
+       "^CoreMark 1.0 :",
+       "^ERROR! Must execute for at least 10 secs",
+       "^Errors detected",
+       "^Correct operation validated"
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "include": [
+  ".",
+  "ours:"
+ ],
+ "notes": [
+  "Our own port layer (ours:core_portme.c, core_portme.h): clock() for the timer, the data block on the stack, the seeds in volatile variables. CoreMark's Makefiles and its own ports are not used.",
+  "The oracle is CoreMark's own: its known CRCs of the list, matrix and state results for each of the five known seed/size configurations (core_main.c's tables), so a wrong result prints `[0]ERROR! list crc \u2026`. The lines with times are left out of the comparison with the reference build.",
+  "CoreMark counts a run shorter than 10 s as an error and then prints `Errors detected` instead of `Correct operation validated`: that is its rule for reporting a score, not a check of the computation, so these short runs (ITERATIONS 10 or 20, for the interpreter) are judged by the CRCs. The score is measured later, by the coordinator, on a quiet machine and on the board. The lines that depend on the run time (the 10 s error, `Errors detected` or `Correct operation validated`) are left out of the comparison with the reference too."
+ ]
+}

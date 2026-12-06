@@ -105,6 +105,8 @@ export interface FuncDef {
 }
 export interface ModuleDef {
   types: [TypeName[], TypeName[]][];
+  /** imported functions (numbered before `funcs`) */
+  imports?: { module: string; name: string; type: number }[];
   funcs: FuncDef[];
   memory?: number;
 }
@@ -113,9 +115,11 @@ export interface ModuleDef {
 export function wasm(m: ModuleDef): Uint8Array {
   const bytes = [0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00];
   bytes.push(...section(1, vec(m.types.map(([p, r]) => [0x60, ...vec(p.map(t => [T[t]])), ...vec(r.map(t => [T[t]]))]))));
+  if (m.imports?.length) bytes.push(...section(2, vec(m.imports.map(im => [...name(im.module), ...name(im.name), 0x00, ...uleb(im.type)]))));
   bytes.push(...section(3, vec(m.funcs.map(f => uleb(f.type)))));
   if (m.memory !== undefined) bytes.push(...section(5, vec([[0x00, ...uleb(m.memory)]])));
-  const exports = m.funcs.flatMap((f, i) => (f.export ? [[...name(f.export), 0x00, ...uleb(i)]] : []));
+  const nimp = m.imports?.length ?? 0;
+  const exports = m.funcs.flatMap((f, i) => (f.export ? [[...name(f.export), 0x00, ...uleb(nimp + i)]] : []));
   bytes.push(...section(7, vec(exports)));
   const codes = m.funcs.map(f => {
     const locals = vec((f.locals ?? []).map(t => [1, T[t]]));

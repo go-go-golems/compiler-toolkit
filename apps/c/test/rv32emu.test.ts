@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { compileProgram } from '../src/index.ts';
 import { fileResolver, libcSources } from '../src/resolve.ts';
 import { runRv32Emu } from '../src/rv32emu.ts';
-import { TRAP_EXIT } from '../src/wasi.ts';
+import { TRAP_EXIT, memFS } from '../src/wasi.ts';
 import { formatRun, testArgs, testStdin } from './libc-format.ts';
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), 'libc');
@@ -19,7 +19,7 @@ const hosted = (path: string, text: string) => compileProgram([{ path, text }], 
 for (const p of readdirSync(dir).filter(f => f.endsWith('.c')).sort()) {
   const file = join(dir, p);
   test(`rv32emu: ${p}`, () => {
-    const res = runRv32Emu(hosted(file, readFileSync(file, 'utf8')), { args: testArgs(file), stdin: testStdin(file) });
+    const res = runRv32Emu(hosted(file, readFileSync(file, 'utf8')), { args: testArgs(file), stdin: testStdin(file), fs: memFS() });
     assert.equal(formatRun(res.stdout, res.stderr, res.code), readFileSync(file.replace(/\.c$/, '.expected'), 'latin1'));
   });
 }

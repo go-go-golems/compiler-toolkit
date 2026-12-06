@@ -14,7 +14,9 @@
 //   MIR             the toolkit IR
 //   OPS, FIELDS     its ops and the instruction fields its attributes hold; attrOf(field) -> the attribute's name
 import { tk } from '@go-go-golems/compiler-toolkit';
+import type { ValueOf, FnOf, OpSpec } from '@go-go-golems/compiler-toolkit';
 import * as ISA from './isa.ts';
+import type { MInst } from './isa.ts';
 
 // every op the ISA encodes, and selection's pseudo-instructions (select.js's header) and what the allocator and the
 // encoder add (jal, jalr, lui, auipc, ebreak)
@@ -29,18 +31,29 @@ const OPS = [
 ];
 // every field an instruction may have besides its op (a survey in the lab found the same set on all three games at
 // every stage)
-const FIELDS = ['rd', 'rs1', 'rs2', 'imm', 'cc', 'hint', 'target', 'targets', 'sym', 'symlo', 'nargs', 'moves', 'args'];
+/** an instruction's fields besides its op */
+export type Field = Exclude<keyof MInst, 'op'>;
+const FIELDS: readonly Field[] = ['rd', 'rs1', 'rs2', 'imm', 'cc', 'hint', 'target', 'targets', 'sym', 'symlo', 'nargs', 'moves', 'args'];
 // fields whose names a toolkit value already has as members (a terminator's targets, every value's args): their
 // attributes are named otherwise, and named back on the way out
-const ATTR = { targets: 'jumpTargets', args: 'argsCopy' };
-const attrOf = (f) => ATTR[f] ?? f;
+const ATTR: Readonly<Partial<Record<Field, string>>> = { targets: 'jumpTargets', args: 'argsCopy' };
+const attrOf = (f: Field) => ATTR[f] ?? f;
+
+// the ops for the types: every op, no arguments, each field an attribute of any type (mclean.ts's `at` reads one with
+// the type MInst gives it)
+type MirAttrs = { [K in Exclude<Field, 'targets' | 'args'> | 'jumpTargets' | 'argsCopy']: 'any?' };
+export type MirOps = { [K in ISA.MOp]: { args: 0; attrs: MirAttrs } };
 
 const MIR = tk
   .ir('mir')
-  .use(tk.fragment('machine-blocks').define((ir) => {
+  .use(tk.fragment('machine-blocks').define<MirOps>((ir) => {
     ir.hasBlocks = true;
+    const attrs = Object.fromEntries(FIELDS.map((k) => [attrOf(k), 'any?']));
+    for (const op of [...new Set(OPS)]) ir.op(op, { args: 0, attrs, result: false, effect: 'other' } as OpSpec<{}>);
   }));
-const attrs = Object.fromEntries(FIELDS.map((k) => [attrOf(k), 'any?']));
-for (const op of [...new Set(OPS)]) MIR.op(op, { args: 0, attrs, result: false, effect: 'other' });
+
+/** the MIR's values and functions */
+export type MValue = ValueOf<typeof MIR>;
+export type MFn = FnOf<typeof MIR>;
 
 export { MIR, OPS, FIELDS, attrOf };

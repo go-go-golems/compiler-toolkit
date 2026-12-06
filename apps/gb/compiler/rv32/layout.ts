@@ -10,10 +10,13 @@ import * as IR from '../hir/ir.ts';
 const WRITABLE = new Set(['state', 'ram', 'io']);
 const STATE_BASE = 0x100000;
 
-export function layout(m) {
-  const at = new Map();
-  const sec = new Map();
-  const place = (gs, base) => {
+/** where a module's globals are: each one's address and section, the sections' bounds */
+export type DataLayout = ReturnType<typeof layout>;
+
+export function layout(m: { globals: IR.Global[] }) {
+  const at = new Map<string, number>();
+  const sec = new Map<string, 'state' | 'ro'>();
+  const place = (gs: IR.Global[], base: number) => {
     let p = base;
     for (const g of gs) {
       const al = Math.max(IR.TYPES[g.type], 4);

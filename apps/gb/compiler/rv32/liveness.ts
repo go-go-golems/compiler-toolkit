@@ -8,14 +8,19 @@
 //
 //   liveness({ blocks: [{ uses: Set, defs: Set, succ: [index] }], entry = 0 }) -> { in: [Set], out: [Set] }
 import { tk } from '@go-go-golems/compiler-toolkit';
+import type { Reg } from './isa.ts';
 
-export function liveness(graph) {
+/** a block for liveness: the registers it reads before writing (uses), writes (defs), its successors' indices */
+export interface LiveBlock { uses: Set<Reg>; defs: Set<Reg>; succ: number[] }
+export interface Liveness { in: Set<Reg>[]; out: Set<Reg>[] }
+
+export function liveness(graph: { blocks: LiveBlock[]; entry?: number }): Liveness {
   const blocks = graph.blocks;
   const entry = graph.entry ?? 0;
   const seen = new Set([entry]);
   const work = [entry];
   while (work.length)
-    for (const s of blocks[work.pop()].succ)
+    for (const s of blocks[work.pop()!].succ)
       if (!seen.has(s)) {
         seen.add(s);
         work.push(s);
@@ -23,11 +28,11 @@ export function liveness(graph) {
   const root = blocks.length;
   const rootSucc = [entry, ...blocks.keys()].filter((k, i) => i === 0 || !seen.has(k));
   const sol = tk.std.dataflow(
-    { nodes: [...blocks.keys(), root], entry: root, succ: (k) => (k === root ? rootSucc : blocks[k].succ) },
+    { nodes: [...blocks.keys(), root], entry: root, succ: (k: number) => (k === root ? rootSucc : blocks[k].succ) },
     {
       dir: 'backward',
       ...tk.lattice.sets,
-      transfer: (k, out) => {
+      transfer: (k: number, out: Set<Reg>) => {
         if (k === root) return new Set();
         const inn = new Set(blocks[k].uses);
         for (const r of out) if (!blocks[k].defs.has(r)) inn.add(r);
@@ -36,7 +41,7 @@ export function liveness(graph) {
       max: 100_000 + 256 * blocks.length,
     },
   );
-  const empty = new Set();
+  const empty = new Set<Reg>();
   return {
     in: blocks.map((_, k) => sol.in(k) ?? empty),
     out: blocks.map((_, k) => sol.out(k) ?? empty),

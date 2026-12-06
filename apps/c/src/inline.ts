@@ -2,8 +2,8 @@
 // qualifies when it has no frame, calls nothing, and its body (after the passes) is a few statements without branches
 // or loops followed by `return E` (or nothing, for a void function), small in all: `static inline` helpers such as
 // `rotl(x, k) { return (x << k) | (x >> (32 - k)); }` or `mix32(h, v) { h ^= v; h *= K; return h ^ (h >> 16); }`.
-// A call becomes the arguments stored in fresh locals of the caller (a constant argument whose parameter is never
-// assigned is substituted directly), the statements and E with every local of the callee renumbered to a fresh
+// A call becomes the arguments stored in fresh locals of the caller (a constant or a read of a local or global, for a
+// parameter the body never assigns, is substituted directly), the statements and E with every local of the callee renumbered to a fresh
 // local of the caller, each copied node keeping its C position, so a trace still leads into the callee's source.
 //
 // The trees are separate toolkit expression graphs, one per function, with no module around them, so this is plain
@@ -104,10 +104,12 @@ export function inlineCalls(m: ModuleOut): number {
           caller.locals.push(t as FuncOut['locals'][number]);
           return caller.params.length + caller.locals.length - 1;
         };
-        const constArg = new Map<number, Node>();
+        const direct = new Map<number, Node>();
         const local = new Map<number, number>();
         args.forEach((a, i) => {
-          if (isConst(a) && !written.has(i)) constArg.set(i, a);
+          // a constant, or a read of a local or global, stands for a parameter the body never assigns: the body
+          // writes only its own (fresh) locals and no globals, so what the read sees does not change
+          if ((isConst(a) || a.kind === 'local.get' || a.kind === 'global.get') && !written.has(i)) direct.set(i, a);
           else {
             const l = fresh(f.params[i]);
             local.set(i, l);
@@ -117,8 +119,8 @@ export function inlineCalls(m: ModuleOut): number {
         f.locals.forEach((t, k) => local.set(f.params.length + k, fresh(t)));
         const copy = (v: Snap): Node => {
           b.loc(v.loc?.where ?? null, v.loc?.text);
-          if (v.kind === 'local.get' && constArg.has(v.attrs.local as number)) {
-            const c = constArg.get(v.attrs.local as number)!;
+          if (v.kind === 'local.get' && direct.has(v.attrs.local as number)) {
+            const c = direct.get(v.attrs.local as number)!;
             return b[c.kind]({ ...(c.attrs as object) });
           }
           const kids = v.args.map(copy);

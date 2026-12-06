@@ -1286,6 +1286,7 @@ class Sema {
     if (e.f.k === 'ident' && !this.lookup(e.f.name)) {
       const b = this.builtin(e.f.name, e.args, pos);
       if (b) return b;
+      if (e.f.name.startsWith('__builtin_')) fail(e.f.pos ?? pos, `use of unknown builtin '${e.f.name}'`);
       // C89 implicit declaration: int name()
       this.warn(pos, `call to undeclared function '${e.f.name}'; ISO C99 and later do not support implicit function declarations`);
       this.declareFunc(e.f.name, { k: 'func', ret: T.int, params: [], variadic: false, proto: false }, pos, false, []);

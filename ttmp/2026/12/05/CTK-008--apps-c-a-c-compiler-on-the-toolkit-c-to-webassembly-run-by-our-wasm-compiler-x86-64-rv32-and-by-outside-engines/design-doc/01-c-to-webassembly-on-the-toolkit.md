@@ -269,8 +269,8 @@ loop $dispatch
 end
 ```
 
-Leaving `block $B[k-1]` lands at the start of basic block k, so a jump forward from block i to block j > i is a
-direct `br` to `$B[j-1]` (no dispatch), and falling through to the next block costs nothing. Only backward jumps
+Leaving `block $B[k]` lands at the start of basic block k, so a jump forward from block i to block j > i is a
+direct `br` to `$B[j]` (no dispatch), and falling through to the next block costs nothing. Only backward jumps
 (j ≤ i, which includes every loop's back edge) set `$state = j` and `br $dispatch`, which re-enters through the
 `br_table`. The scheme handles any control flow, including irreducible graphs and jumps into loop bodies, and costs
 one indirect branch per backward jump. `--goto-all` compiles every function this way, which lets the whole test
@@ -286,8 +286,10 @@ non-zero bytes (runs of zeros longer than 16 bytes are skipped).
 ### Emission and encoding (`src/emit.ts`, `src/encode.ts`)
 
 Emission walks each tree in postorder (structured ops in prefix: `block`, children, `end`), producing apps/wasm's
-`Instr[]`, and records for each instruction the tree value it came from: `--trace` prints every instruction with
-its C source line through `v.trace()`. The encoder writes the binary format (type, import, function, table, memory,
+`Instr[]`, and records for each instruction the C position of the tree value it came from (`locOf`: the value's
+own `b.loc` stamp, or, for a value a pass created, the stamp of the value it replaced, through the toolkit's origin
+links): `--trace` prints every instruction with its C source line. Emission also puts the frame epilogue before each
+`return` (see Statements), and turns `local.set x` directly followed by `local.get x` into `local.tee x`. The encoder writes the binary format (type, import, function, table, memory,
 global, export, element, data count, code, data sections, and a `name` section with the C function names); its output
 must decode with apps/wasm's decoder to the same module, and every module is validated.
 
@@ -297,15 +299,20 @@ must decode with apps/wasm's decoder to the same module, and every module is val
   and the text it prints through the test host's `putchar`, which the test harness provides as an `env` import).
   Each is compiled, decoded, validated and run in apps/wasm's interpreter, in CI without clang. Each runs twice: with
   the structured scheme, and with `--goto-all`.
-- Unit tests for the preprocessor (the C11 standard's macro examples), the parser, constant expressions, layouts,
-  and the encoder's round trip.
+- Unit tests: the preprocessor (the C11 standard's macro examples), the encoder's round trip through apps/wasm's
+  decoder, diagnostics with their positions, provenance, folding with wasm semantics, const objects, the word
+  load/store rewrites. Layouts, conversions and the ABI are covered by the programs (`structs.c`, `abi.c`, …).
 - The benchmarks: compiled by ctk-c and run in the interpreter at small n, against clang's checksums at the same n
   (the expected checksums are committed); natively through apps/wasm's x86-64 backend by a script.
 - A differential script in the ticket's `scripts/`: compiles a C file with ctk-c and with clang
   (`--target=wasm32 -nostdlib`, rust-lld with `--allow-undefined`), runs both in the interpreter with the same host,
   and compares the results and the printed text.
 - c-testsuite (220 programs, read in place, never executed, never copied): how many preprocess, parse and type-check
-  (they need `printf`, which is C2).
+  (most need `printf`, which is C2, so the script also tries a shim of hosted-header prototypes).
+
+Status at the end of C1: 52 tests pass (12 programs, each structured and `--goto-all`; pp, compile and bench tests);
+the differential script finds the 12 programs the same as clang in all three modes; all 13 benchmarks give clang's
+checksums on the interpreter and natively; c-testsuite: 220 parse, 219 type-check, 217 compile with the shim.
 
 ## Seams for C2 and C3
 

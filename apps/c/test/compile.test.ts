@@ -45,6 +45,7 @@ test('errors have file:line:col', () => {
     ['#define F(x) x\nint main(void) { return F(1, 2); }', /^t\.c:2:25: error: macro 'F' requires 1 argument, but 2 given/],
     ['int main(void) { return sizeof(int[-1]); }', /^t\.c:1:\d+: error: .*negative size/],
     ['int main(void) { goto nowhere; }', /^t\.c:1:18: error: use of undeclared label 'nowhere'/],
+    ['int main(void) { __builtin_nonexistent(1); return 0; }', /^t\.c:1:18: error: use of unknown builtin '__builtin_nonexistent'/],
   ];
   for (const [src, re] of bad)
     assert.throws(

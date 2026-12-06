@@ -17,4 +17,4 @@
 - [x] Module size and hot-loop instruction counts vs clang
 - [x] Differential test script (scripts/) against clang
 - [x] c-testsuite: parse and type-check counts
-- [ ] README for apps/c, root README row, root npm test wiring
+- [x] README for apps/c, root README row, root npm test wiring (the workspaces glob runs apps/c's tests)

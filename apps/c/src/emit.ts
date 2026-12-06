@@ -106,7 +106,22 @@ export function emitFunc(f: FuncOut, frameLocal: number | null): EmittedFunc {
     else put({ op: k }, v);
   };
   walk(f.root);
-  return { name: f.name, body, locs };
+  // `local.set x` then `local.get x` is `local.tee x` (one instruction instead of two, the same stack and locals)
+  const outB: Instr[] = [];
+  const outL: (Loc | null)[] = [];
+  for (let i = 0; i < body.length; i++) {
+    const ins = body[i];
+    const next = body[i + 1];
+    if (ins.op === 'local.set' && next && next.op === 'local.get' && next.x === ins.x) {
+      outB.push({ op: 'local.tee', x: ins.x });
+      outL.push(locs[i]);
+      i++;
+    } else {
+      outB.push(ins);
+      outL.push(locs[i]);
+    }
+  }
+  return { name: f.name, body: outB, locs: outL };
 }
 
 /** the whole module as apps/wasm's WasmModule, ready to validate, run or encode */

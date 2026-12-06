@@ -17,6 +17,11 @@
 // Spilling rewrites the machine IR: a spilled value is stored to its slot after its definition and reloaded before
 // each use, by new values that cannot be spilled again; then allocation starts over. The result is tk.regs set for
 // every value with a class, and the number of spill slots.
+//
+// Reloads that a terminator passes to block parameters all live up to it, so a jump with more spilled arguments than
+// registers leaves some reload without a color. Such a round relieves the jump instead of failing (`relieve`): the
+// parameters those reloads go to are spilled too, and each edge store moves up to its reload. Only rounds that would
+// otherwise fail do this, so every function the allocator could allocate before is allocated as it was.
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block, Fn } from '@go-go-golems/compiler-toolkit';
@@ -27,6 +32,22 @@ type AnyBlock = Block<any>;
 
 /** values made by spill code: their ranges are short and they are never spilled again */
 const NO_SPILL = tk.attr('ra.no-spill');
+/** the slot a reload made by spill code reads, or a store made by it writes */
+const SLOT = tk.attr<{ slot: number; store: boolean }>('ra.slot');
+
+/** t.spill and t.reload, with the slot recorded */
+function store(fn: AnyFn, t: Target, at: AnyValue, x: AnyValue, slot: number): AnyValue {
+  const st = t.spill(fn.builder(at) as unknown as AnyBuilder, x, slot);
+  NO_SPILL.set(st, true);
+  SLOT.set(st, { slot, store: true });
+  return st;
+}
+function reload(fn: AnyFn, t: Target, at: AnyValue, slot: number, cls: string): AnyValue {
+  const r = t.reload(fn.builder(at) as unknown as AnyBuilder, slot, cls);
+  NO_SPILL.set(r, true);
+  SLOT.set(r, { slot, store: false });
+  return r;
+}
 
 /**
  * Give every tied operand a copy of its own, so that the result and the copy can share one register. A commutative
@@ -77,12 +98,22 @@ export function allocate(fn: AnyFn, t: Target): Allocation {
     if (round > 50) throw new Error(`${fn.name}: register allocation did not converge`);
     const r = new Round(fn, t);
     r.run();
-    if (!r.spilledNodes.size) {
+    if (!r.spilledNodes.size && !r.stuck.size) {
       r.commit();
       return { slots, rounds: round, spilled, coalesced: r.coalescedMoves.size, moves: r.moves.length };
     }
+    // the parameters spilled in this round, so that none is spilled twice
+    const params = new Set<AnyValue>();
+    if (r.stuck.size) {
+      const relief = relieve(fn, t, r, () => slots++, params);
+      if (!relief.changes) {
+        const n = first(r.stuck);
+        throw new Error(`${fn.name}: no register left for a value that cannot be spilled (${r.nodeValues[n].map(v => v.ref).join(', ')})`);
+      }
+      spilled += relief.spilled;
+    }
     for (const n of r.spilledNodes) {
-      spillNode(fn, t, r.nodeValues[n], slots++);
+      spillNode(fn, t, r.nodeValues[n], slots++, params);
       spilled += r.nodeValues[n].length;
     }
   }
@@ -118,8 +149,7 @@ function reloadUses(fn: AnyFn, t: Target, w: AnyValue, slot: number, cls: string
     if (skip.has(u)) continue;
     const at = registerReads(u, w, dead);
     if (!at.length) continue;
-    const r = t.reload(fn.builder(u) as unknown as AnyBuilder, slot, cls);
-    NO_SPILL.set(r, true);
+    const r = reload(fn, t, u, slot, cls);
     for (const i of at) u.setArg(i, r);
   }
 }
@@ -128,26 +158,43 @@ function reloadUses(fn: AnyFn, t: Target, w: AnyValue, slot: number, cls: string
  * Rewrite a spilled node's values. An ordinary value is stored to its slot after its definition and reloaded before
  * each use. A block parameter lives in its slot instead: every edge into its block stores the argument there, before
  * the predecessor's terminator, and the parameter is left unread. (Reloading the arguments of many spilled parameters
- * before one jump would need them all in registers at once.)
+ * before one jump would need them all in registers at once.) `params` holds the parameters spilled in this round
+ * already (by `relieve`), which are skipped.
  */
-function spillNode(fn: AnyFn, t: Target, members: AnyValue[], slot: number): void {
+function spillNode(fn: AnyFn, t: Target, members: AnyValue[], slot: number, params: Set<AnyValue>): void {
   const set = new Set(members);
   const cls = t.classOf(members[0])!;
   for (const w of members) {
     if (w.kind === 'arg') {
+      if (params.has(w)) continue;
+      params.add(w);
       spillParam(fn, t, w, slot, cls);
       continue;
     }
     if (!w.uses.some((u: AnyValue) => !set.has(u) && registerReads(u, w, deadParam).length)) continue;
     const blk = w.block!;
     const vals = blk.values() as AnyValue[];
-    const st = t.spill(fn.builder(vals[vals.indexOf(w) + 1]) as unknown as AnyBuilder, w, slot);
-    NO_SPILL.set(st, true);
+    const st = store(fn, t, vals[vals.indexOf(w) + 1], w, slot);
     NO_SPILL.set(w, true);
     reloadUses(fn, t, w, slot, cls, new Set([...set, st]), deadParam);
   }
 }
 
+/** whether spillParam can take p: no terminator with several targets passes it different arguments */
+function paramSpillable(fn: AnyFn, p: AnyValue): boolean {
+  const B = p.block!;
+  const i = (B.params as AnyValue[]).indexOf(p);
+  for (const b of fn.blocks) {
+    const term = b.terminator as AnyValue | null;
+    if (!term || !term.targets || (term.targets as AnyBlock[]).length < 2) continue;
+    const args = new Set<AnyValue>();
+    for (const e of term.edges as { block: AnyBlock; args: AnyValue[] }[]) if (e.block === B && e.args[i] !== p) args.add(e.args[i]);
+    if (args.size > 1) return false;
+  }
+  return true;
+}
+
+/** Spill block parameter p: reload it before each use, and store each edge's argument to its slot before the edge's terminator. */
 function spillParam(fn: AnyFn, t: Target, p: AnyValue, slot: number, cls: string): void {
   const B = p.block!;
   const i = (B.params as AnyValue[]).indexOf(p);
@@ -164,9 +211,91 @@ function spillParam(fn: AnyFn, t: Target, p: AnyValue, slot: number, cls: string
       stored.add(x);
       if ((term.targets as AnyBlock[]).length > 1 && stored.size > 1)
         throw new Error(`${fn.name}: edges from one terminator pass different arguments to ${p.ref}`);
-      NO_SPILL.set(t.spill(fn.builder(term) as unknown as AnyBuilder, x, slot), true);
+      store(fn, t, term, x, slot);
     }
   }
+}
+
+type Edge = { block: AnyBlock; args: AnyValue[] };
+
+/**
+ * A round left nodes that cannot be spilled without a color (`r.stuck`). They are reloads that live up to their
+ * block's terminator because it passes them to block parameters: a jump with more spilled arguments than registers.
+ * For each such reload v:
+ *   - the parameters it goes to are spilled as well (into new slots): each edge into their block stores its argument
+ *     to the slot, and they are read from it;
+ *   - parameters that no register read depends on any more are removed, with their arguments (`pruneParams`): the
+ *     spilled ones, and those that were spilled earlier and are only passed on;
+ *   - the stores that write v to a slot move up to just after v, so that v lives only up to them. A store moves only
+ *     past values that neither read nor write its slot (the edge's other reloads and stores, which all belong to the
+ *     terminator's parallel copy).
+ * The next round then has v's register free for the other arguments. Returns the parameters spilled, and the
+ * changes made (parameters spilled or removed, stores moved): none when nothing could be done.
+ */
+function relieve(fn: AnyFn, t: Target, r: Round, newSlot: () => number, params: Set<AnyValue>): { spilled: number; changes: number } {
+  const reloads = r.stuckValues().filter(v => SLOT.get(v)?.store === false);
+  let spilled = 0;
+  for (const v of reloads) {
+    const term = v.block!.terminator as AnyValue | null;
+    if (!term || !term.targets) continue;
+    const to = new Set<AnyValue>();
+    for (const e of term.edges as Edge[])
+      (e.block.params as AnyValue[]).forEach((q, j) => {
+        if (e.args[j] === v && !deadParam(q) && !params.has(q) && !tk.regs.has(q) && paramSpillable(fn, q)) to.add(q);
+      });
+    for (const q of to) {
+      params.add(q);
+      spillParam(fn, t, q, newSlot(), t.classOf(q)!);
+      spilled++;
+    }
+  }
+  let done = spilled + pruneParams(fn);
+  for (const v of reloads) {
+    const blk = v.block!;
+    for (const u of [...new Set(v.uses as AnyValue[])]) {
+      const s = SLOT.get(u);
+      if (!s?.store || u.block !== blk) continue;
+      const vals = blk.values() as AnyValue[];
+      const a = vals.indexOf(v),
+        b = vals.indexOf(u);
+      if (b <= a + 1) continue;
+      if (vals.slice(a + 1, b).some(x => SLOT.get(x)?.slot === s.slot)) continue;
+      u.moveTo(blk, { before: vals[a + 1] });
+      done++;
+    }
+  }
+  return { spilled, changes: done };
+}
+
+/**
+ * Remove the block parameters that no register read depends on, with the arguments every edge passes them: those
+ * read only as edge arguments of such parameters (themselves included). A spilled parameter is one once its uses are
+ * reloads; it lives in its slot, which the edges' stores write. Returns how many were removed.
+ */
+function pruneParams(fn: AnyFn): number {
+  const all: AnyValue[] = [];
+  for (const b of fn.blocks) if (b !== fn.entry) all.push(...(b.params as AnyValue[]));
+  const live = new Set<AnyValue>();
+  const read = (p: AnyValue): boolean =>
+    (p.uses as AnyValue[]).some(
+      u => !u.op.terminator || (u.own as AnyValue[]).includes(p) || ((u.edges ?? []) as Edge[]).some(e => e.args.some((a, j) => a === p && live.has(e.block.params[j]))),
+    );
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const p of all) if (!live.has(p) && read(p)) (live.add(p), (changed = true));
+  }
+  const dead = new Set(all.filter(p => !live.has(p)));
+  if (!dead.size) return 0;
+  for (const b of fn.blocks) {
+    const term = b.terminator as AnyValue | null;
+    if (!term || !term.targets) continue;
+    (term.edges as Edge[]).forEach((e, k) => {
+      const ps = e.block.params as AnyValue[];
+      if (ps.some(q => dead.has(q))) term.setEdge(k, { block: e.block, args: e.args.filter((_, j) => !dead.has(ps[j])) });
+    });
+  }
+  for (const p of dead) p.erase();
+  return dead.size;
 }
 
 interface Instr {
@@ -220,6 +349,8 @@ class Round {
   declare freezeWorklist: Set<number>;
   declare spillWorklist: Set<number>;
   declare spilledNodes: Set<number>;
+  /** nodes that cannot be spilled and got no color (allocate relieves them, see relieve) */
+  declare stuck: Set<number>;
   declare coalescedNodes: Set<number>;
   declare coloredNodes: Set<number>;
   declare selectStack: number[];
@@ -460,6 +591,7 @@ class Round {
     this.freezeWorklist = new Set();
     this.spillWorklist = new Set();
     this.spilledNodes = new Set();
+    this.stuck = new Set();
     this.coalescedNodes = new Set();
     this.coloredNodes = new Set();
     this.selectStack = [];
@@ -620,8 +752,7 @@ class Round {
         if (this.isPre(a) || this.coloredNodes.has(a)) okColors.delete(this.color[a]!);
       }
       if (!okColors.size) {
-        if (this.noSpill[n]) throw new Error(`${this.fn.name}: no register left for a value that cannot be spilled (${this.nodeValues[n].map(v => v.ref).join(', ')})`);
-        this.spilledNodes.add(n);
+        (this.noSpill[n] ? this.stuck : this.spilledNodes).add(n);
         continue;
       }
       // biased: a color a move partner already has, else the class's first
@@ -639,6 +770,13 @@ class Round {
       this.color[n] = pick ?? first(okColors);
     }
     for (const n of this.coalescedNodes) this.color[n] = this.color[this.getAlias(n)];
+  }
+
+  /** the values of the stuck nodes and of the nodes coalesced into them */
+  stuckValues(): AnyValue[] {
+    const out: AnyValue[] = [];
+    for (const [v, m] of this.nodeOfValue) if (!this.isPre(m) && this.stuck.has(this.getAlias(m))) out.push(v);
+    return out;
   }
 
   /** write the colors to tk.regs */

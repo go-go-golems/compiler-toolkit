@@ -1,19 +1,20 @@
 /* math.c — math.h. sqrt, fabs, floor, ceil, trunc, rint, nearbyint, fmin, fmax and copysign are single wasm
  * instructions (exact, or correctly rounded). The rest is computed here in double precision, using double-double
  * arithmetic (pairs hi + lo, with Dekker's exact products) where the last bits matter. The accuracy below was
- * measured against glibc's libm on random arguments (apps/c/test/libc/math-accuracy.c and the ticket's scripts):
+ * measured against x87 long double references on 4000 arguments per function spread over its domain (the ticket's
+ * scripts/15-math-accuracy.ts, which prints the full table and glibc's figures beside them): the largest error in
+ * units in the last place, and the share of results that are correctly rounded.
  *
- *   exp, exp2, log, log2, log10, pow   under 1 ulp (double-double cores, one final rounding; pow is exact when
- *                                      the result is representable, e.g. pow(10, 2) == 100)
- *   sin, cos                           under 1 ulp: Cody-Waite reduction with a 4-part pi/2 below 2^20, Payne-Hanek
- *                                      with 1280 bits of 2/pi above (any finite argument)
- *   tan, atan, atan2, asin, acos       within 2 ulps
- *   expm1, log1p, sinh, cosh, tanh,    within 2 ulps
- *   asinh, acosh, atanh, cbrt, hypot
- *   fmod, remainder, frexp, ldexp,     exact
- *   modf, scalbn, nextafter
- *   fma                                not fused in one rounding: an exact product (Dekker) plus one addition
- *   float versions                     the double function, rounded to float
+ *   exp 0.53 ulp (99.8%), exp2 0.51 (99.7%), expm1 0.57 (99.5%), pow 0.52 (99.8%; exact when the result is
+ *   representable, e.g. pow(10, 2) == 100), log, log2, log10 and cbrt 0.50 (100%), log1p 1.5 (86%)
+ *   sin 0.68 (98.7%), cos 0.62 (98.1%): Cody-Waite reduction with a 4-part pi/2 below 2^20, Payne-Hanek with 1280
+ *   bits of 2/pi above (any finite argument); tan 1.9 (68%)
+ *   atan 1.1 (99%), atan2 1.1 (83%), asin 2.8 (62%), acos 2.1 (81%)
+ *   sinh 1.3 (93%), cosh 0.98 (92%), tanh 1.4 (96%), asinh 1.4 (82%), acosh 2.1 (74%), atanh 2.2 (72%),
+ *   hypot 0.83 (89%)
+ *   fmod, remainder, frexp, ldexp, modf, scalbn, nextafter: exact
+ *   fma: not fused in one rounding: an exact product (Dekker) plus one addition
+ *   float versions: the double function, rounded to float
  *
  * Polynomials are truncated Taylor series whose coefficients are 1/n! or 1/n, written as divisions the compiler
  * folds, so no coefficient table is copied from anywhere. Split constants (ln 2, pi/2, …) were computed exactly with
@@ -320,6 +321,9 @@ static const double EXP3[11] = {1.0 / 6, 1.0 / 24, 1.0 / 120, 1.0 / 720, 1.0 / 5
                                 1.0 / 3628800, 1.0 / 39916800, 1.0 / 479001600, 1.0 / 6227020800.0};
 static const double SIN3[9] = {-1.0 / 6, 1.0 / 120, -1.0 / 5040, 1.0 / 362880, -1.0 / 39916800, 1.0 / 6227020800.0,
                                -1.0 / 1307674368000.0, 1.0 / 355687428096000.0, -1.0 / 121645100408832000.0};
+static const double SINH3[10] = {1.0 / 6, 1.0 / 120, 1.0 / 5040, 1.0 / 362880, 1.0 / 39916800, 1.0 / 6227020800.0,
+                                1.0 / 1307674368000.0, 1.0 / 355687428096000.0, 1.0 / 121645100408832000.0,
+                                1.0 / 51090942171709440000.0};
 static const double COS4[8] = {1.0 / 24, -1.0 / 720, 1.0 / 40320, -1.0 / 3628800, 1.0 / 479001600,
                                -1.0 / 87178291200.0, 1.0 / 20922789888000.0, -1.0 / 6402373705728000.0};
 static const double ATANH5[10] = {1.0 / 5, 1.0 / 7, 1.0 / 9, 1.0 / 11, 1.0 / 13, 1.0 / 15, 1.0 / 17, 1.0 / 19, 1.0 / 21, 1.0 / 23};
@@ -327,15 +331,21 @@ static const double ATAN3[14] = {-1.0 / 3, 1.0 / 5, -1.0 / 7, 1.0 / 9, -1.0 / 11
                                  1.0 / 17, -1.0 / 19, 1.0 / 21, -1.0 / 23, 1.0 / 25, -1.0 / 27, 1.0 / 29};
 
 /* ------------------------------------------------------------------ exp and log */
-/* e^(r + c) * 2^k, |r| <= 0.35, |c| tiny: 1 + r + r^2/2 exactly as double-double, the rest of the series in double */
-static double exp_core(double r, double c, int k) {
+/* e^(r + c) as a double-double, |r| <= 0.35, |c| tiny: 1 + r + r^2/2 exactly as double-double, the rest of the
+   series in double */
+static dd exp_core_dd(double r, double c) {
   double t = r * r * r * poly(r, EXP3, 11);
   dd h = two_prod(r, r);
   h.hi *= 0.5;
   h.lo *= 0.5;
   dd s = fast_sum(1.0, r);
   s = dd_add(s, h);
-  s = dd_add_d(s, t + c * (1 + r + 0.5 * r * r));
+  return dd_add_d(s, t + c * (1 + r + 0.5 * r * r));
+}
+
+/* e^(r + c) * 2^k */
+static double exp_core(double r, double c, int k) {
+  dd s = exp_core_dd(r, c);
   double y = s.hi + s.lo;
   if (k > 1023) return y * 2.0 * D((uint64_t)(0x3ff + k - 1) << 52);
   if (k < -1021) return scalbn(y, k);
@@ -379,14 +389,22 @@ double expm1(double x) {
   if (x != x) return x;
   if (__builtin_fabs(x) < 0.35) {
     double x2 = x * x;
-    double t = x * x2 * poly(x, EXP3, 10);
+    double t = x * x2 * poly(x, EXP3, 11); /* (through x^13/13!: the first term left out is under 0.2 ulp) */
     dd h = two_prod(x, x);
     dd s = fast_sum(x, 0.5 * h.hi);
     s.lo += 0.5 * h.lo + t;
     return s.hi + s.lo;
   }
   if (x < -40) return -1;
-  return exp(x) - 1;
+  if (x > 700) return exp(x);
+  /* e^x = s * 2^k as a double-double; s * 2^k - 1 with one rounding at the end */
+  double kd = __builtin_rint(x * LOG2E.hi);
+  double r = x - kd * LN2_HI; /* exact */
+  dd rc = two_sum(r, -kd * LN2_LO);
+  dd s = exp_core_dd(rc.hi, rc.lo);
+  double sc = D((uint64_t)(0x3ff + (int)kd) << 52);
+  dd y = two_sum(s.hi * sc, -1.0);
+  return y.hi + (y.lo + s.lo * sc);
 }
 
 /* log of x > 0 (finite) as a double-double: x = m * 2^k with m in [sqrt(1/2), sqrt(2)), f = m - 1 (exact), and
@@ -822,8 +840,8 @@ double sinh(double x) {
   double ax = __builtin_fabs(x), r;
   if (ax != ax) return x;
   if (ax < 1) {
-    double e = expm1(ax);
-    r = 0.5 * (e + e / (e + 1));
+    /* the series x + x^3/3! + x^5/5! + …, whose terms after x add up to at most x/5 */
+    r = ax + ax * ax * ax * poly(ax * ax, SINH3, 10);
   } else if (ax < 709) {
     double e = exp(ax);
     r = 0.5 * (e - 1 / e);

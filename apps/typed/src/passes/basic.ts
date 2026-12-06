@@ -9,7 +9,8 @@
 //   licm       pure trees whose locals a loop never assigns move to its preheader (one local per distinct tree)
 //   lvn        the same pure tree computed twice in a block is computed once, into a new local
 //   strength   x / 2^k and x % 2^k become x >> k and x & (2^k - 1) when ranges prove x >= 0
-//   bce        an explicit bounds check (`br geu i, len -> trap`) goes when a dominating branch proved i < len
+//   bce        an explicit bounds check (`br geu i, len -> trap`) goes when a branch edge every path to it takes
+//              proved i < len
 //   subst      a local assigned once and read once, later in the same block, is replaced by its tree
 //   div-to-shift  deliberately wrong (x / 2^k = x >> k for every x): the `broken` pipeline
 //
@@ -537,8 +538,8 @@ export const divToShift = fnPass(
 // ------------------------------------------------------------------ bce
 
 /**
- * A bounds check goes when a dominating branch's arm that leads to it proved `i < len` on the same values (the same
- * SSA names, followed through copies) and ranges prove i >= 0 at that branch. Two forms of check:
+ * A bounds check goes when a branch proved `i < len` on an edge that every path to the check takes, on the same values
+ * (the same SSA names, followed through copies), and ranges prove i >= 0 at that branch. Two forms of check:
  *
  * - `br (geu i, load buf) -> trap block`, the workbench's form (its default front end expands a checked address into
  *   it): the branch becomes a jump to the other arm;
@@ -564,7 +565,21 @@ export const bce = fnPass<{ S: SsaView; R: RangeView }>(
       return undefined;
     };
     const isLength = (v: TypedValue) => v.kind === 'load' && v.attrs.offset === 0 && v.args[0].kind === 'get';
-    /** whether a branch dominating block b proved idx < length(buf), with idx >= 0 */
+    /**
+     * Whether the edge from block d through its branch t's target k dominates b: every path from the entry to b takes
+     * it. Its target dominating b is not enough, since the branch's other arm can lead into that target too (after
+     * cfg, `if (i < n) {} else {…}` joins at the true arm's target). So the other arm must not go to the same block,
+     * and every other way into the target must come from a block it dominates (a loop back to it): the first entry
+     * into the target is then through the edge, and a later one keeps the same SSA names unless a phi there renames
+     * them (and then `nameOf` no longer matches).
+     */
+    const edgeDominates = (d: TypedBlock, t: TypedValue, k: number, b: TypedBlock): boolean => {
+      const targets = t.targets as TypedBlock[],
+        to = targets[k];
+      if (to === f.entry || !S.dominates(to, b) || targets.some((x, j) => j !== k && x === to)) return false;
+      return (to.preds as TypedBlock[]).every(p => p === d || !S.idom.has(p) || S.dominates(to, p));
+    };
+    /** whether a branch dominating block b proved idx < length(buf), with idx >= 0, on an edge that dominates b */
     const proven = (b: TypedBlock, idx: string, buf: string): boolean => {
       for (let d = S.idom.get(b) ?? null; d; d = S.idom.get(d) ?? null) {
         const t = d.terminator as TypedValue | null;
@@ -577,8 +592,7 @@ export const bce = fnPass<{ S: SsaView; R: RangeView }>(
         }
         if (cond.kind === 'ge') onTrue = !onTrue;
         else if (cond.kind !== 'lt') continue;
-        const arm = (t.targets as TypedBlock[])[onTrue ? 0 : 1];
-        if (!S.dominates(arm, b)) continue;
+        if (!edgeDominates(d, t, onTrue ? 0 : 1, b)) continue;
         const [x, l2] = cond.args as TypedValue[];
         // the branch reads the index itself, so the interval of its local there is the interval of what it tested
         if (x.kind !== 'get' || !isLength(l2)) continue;

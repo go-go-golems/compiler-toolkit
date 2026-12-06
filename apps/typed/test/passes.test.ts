@@ -111,3 +111,23 @@ test('lvn: a cached tree is forgotten when a local its first occurrence read is 
     keeps('lvn-reads', r0, module, String(p));
   }
 });
+
+test('bce: the edge that proved i < len must dominate the check, not only the block it leads to', () => {
+  // PR #4 review: after cfg, `if (i < a.length) {} else { x = 1; }` sends both arms to one block, and the read after
+  // it is reached whether or not i < a.length
+  const r0 = compileSource(`
+function f(a: buffer, i: i32): i32 { if (i < 0) { return 0; } let x = 0; if (i < a.length) {} else { x = 1; } return a.charCodeAt(i) + x; }
+function g(a: buffer, i: i32): i32 { if (i < 0) { return 0; } if (i < a.length) { return a.charCodeAt(i); } return -1; }
+function s(a: buffer): i32 { let t = 0; let i = 0; while (i < a.length) { t = t + a.charCodeAt(i); i = i + 1; } return t; }`);
+  const M = new Memory();
+  const one = M.buffer([7], 'a');
+  const trap = evaluate(r0, 'f', [one, 3], M.bytes).trap;
+  assert.match(String(trap), /checked address out of range/);
+  for (const p of [['cfg', 'bce'], 'O2', 'speed', 'checks']) {
+    const { module } = optimize(r0, p);
+    assert.equal(evaluate(module, 'f', [one, 3], M.bytes).trap, trap, `${p}: f(a of length 1, 3)`);
+    keeps('bce-edge', r0, module, String(p));
+    // where the edge into the read is the proof, the check still goes
+    for (const fn of ['g', 's']) assert.doesNotMatch(String(module.fn(fn)), /caddr|geu/, `${p}: ${fn}`);
+  }
+});

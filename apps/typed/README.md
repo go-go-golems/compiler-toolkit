@@ -577,9 +577,10 @@ $ typed corpus/start-here -p O2 --stages --fn smooth   # excerpt: grep ^;;
 
 After O2, `simplify` has turned `eqz (lt i, n)` into `ge i, n`. `subst` has moved the copy `t5 = i` into its only
 reader, the checked address. `smooth` keeps its bounds check: its loop tests `i < n`, and `n` is not the buffer's
-length. In `peak`, which loops to `samples.length`, `bce` proves the check redundant. The SSA view shows that the
-dominating branch compared the same `i` against the same buffer's length, and the ranges analysis shows `i >= 0`. The
-checked address `caddr samples, i` then becomes `samples + (i << 1)`:
+length. In `peak`, which loops to `samples.length`, `bce` proves the check redundant. The loop test's edge into the
+body is the only way to the read. The SSA view shows that this test compared the same `i` against the same buffer's
+length, and the ranges analysis shows `i >= 0`. The checked address `caddr samples, i` then becomes
+`samples + (i << 1)`:
 
 <!-- run: corpus/start-here -p O2 --ir --fn peak | from after O2 99 | from ^  b3: 9 -->
 ```text
@@ -1053,8 +1054,8 @@ run by name, the backend's design, the encoder, the emulator, and the corpus. Ru
 workbench. `lvn` changes two more projects and `bce` one more. `cfg` and `subst` differ more, because the two
 compilers lift different code. The workbench compiles its corpus through a Wasm front end, which expands a checked
 address into a length load and a branch; this port lifts the tape, which keeps the address as one op. `bce` is
-extended here to work on that op: under a dominating `i < buf.length` with `i >= 0`, `caddr buf, i` becomes
-`buf + (i << 1)`.
+extended here to work on that op: when `i < buf.length` with `i >= 0` holds on an edge that every path to it takes,
+`caddr buf, i` becomes `buf + (i << 1)`.
 
 The port leaves out the workbench's checking machinery: certificates and evidence for each pass, rule verification,
 mutation testing, strong case generation, edit classes, fact checking, missed-optimization tables, the parallel

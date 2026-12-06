@@ -22,7 +22,8 @@
 //   - a splat, when every lane is the same loop-invariant value or constant — v128.splat before the loop;
 //   - a first-order recurrence, when lane l is x at iteration l - 1 (a header parameter whose back edge passes x, at
 //     the first lane the previous vector iteration's last x): a shuffle of the carried x pack and the current one,
-//     as clang does for jacobi2d with palignr (U = 1 only).
+//     as clang does for jacobi2d with palignr (U = 1 only). Two parameters whose back edges pass the same x are one
+//     recurrence, so they must also enter with the same value; otherwise the loop is refused.
 // Anything else is refused: lanes that are different values, a cycle through a carried value (a reduction), a
 // counter used as data.
 //
@@ -213,6 +214,15 @@ function plan(fn: Fn<any>, L: Loop<AnyBlock>, R: Ranges): Plan | string {
     else if (a.block === H && a.kind !== 'arg') rec.set(p, a);
     else refuse(`a carried value passed through (${p.ref})`);
   });
+  // parameters whose back edges pass one value become one recurrence (lanes are normalized to that value), which is
+  // right only if they also enter with one value: from p = 1, q = 2, then p = q = x, they differ in the first iteration
+  const enter = (b: AnyBlock, q: V): V => (b.terminator as V).edges.find((e: EdgeOf) => e.block === H)!.args[params.indexOf(q)] as V;
+  const firstOf = new Map<V, V>();
+  for (const [q, x] of rec) {
+    const o = firstOf.get(x);
+    if (!o) firstOf.set(x, q);
+    else if (entering.some(b => enter(b, o) !== enter(b, q))) refuse(`two carried values from one value, with different starts (${o.ref}, ${q.ref})`);
+  }
   const values = (H.values() as V[]).filter(v => v.kind !== 'arg' && !v.op.terminator);
   const pos = new Map<V, number>(values.map((v, i) => [v, i]));
   for (const v of values) {

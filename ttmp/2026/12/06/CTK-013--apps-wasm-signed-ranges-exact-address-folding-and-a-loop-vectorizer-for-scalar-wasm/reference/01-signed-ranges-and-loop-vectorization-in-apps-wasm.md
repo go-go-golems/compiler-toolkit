@@ -200,7 +200,10 @@ packs of its lanes' operands; a pack is
 - a **first-order recurrence**: lane l is x at iteration l - 1, x being what a header parameter's back edge passes
   (lane 0: the previous vector iteration's last x) → `i8x16.shuffle` of the carried x pack and the current one
   (U = 1 only). The carried pack is a v128 parameter of the vector loop, initially the splat of the parameter's
-  entering value.
+  entering value. Two parameters whose back edges pass the same x normalize to one recurrence, which is right only if
+  they also enter with the same value: `recur2` (p = 1, q = 2, then p = q = A[i]) is refused with "two carried values
+  from one value, with different starts", `recur2s` (p = q = 1) is vectorized. (Found in PR #10's review: before the
+  check, `recur2` vectorized with one starting value for both.)
 
 ### 6.3 Legality rules
 

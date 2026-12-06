@@ -44,3 +44,28 @@ branch and regenerated the lock; no force-push.
 
 ### Remaining requirements and next action
 - After #2 is merged, this branch will likely conflict again in package-lock.json; the same regeneration resolves it.
+
+## Step 2: main merged again after PR #2 went in
+
+PR #2 was merged after Step 1, and package-lock.json conflicted again, as Step 1 expected. Same resolution.
+
+### Prompt Context
+**User prompt (verbatim):** "resolve conflict on #4 again"
+**Assistant interpretation:** Merge the new main into the branch and resolve the lock conflict.
+**Inferred user intent:** Merge #4.
+**Commit (code):** 6e64d12 — "Merge origin/main (PR #2, apps/tensor) into ctk-005/typed: resolve the package-lock.json conflict again"
+
+### Evidence and commits
+- `git merge --no-ff --no-commit origin/main` (main at 42e6c91, "Merge pull request #2 …"): `CONFLICT (content): Merge
+  conflict in package-lock.json`, nothing else. `git checkout --theirs package-lock.json`, `npm install
+  --package-lock-only`: workspaces apps/query, apps/tensor, apps/typed, packages/toolkit; 19 changed lines against main,
+  only the apps/typed entry and its link.
+- After `npm ci`: root `npm test` toolkit 36/36 (both modes), query 36/36 and 4/4, tensor 31/31, typed 35/35;
+  `npm run test:corpus` 51 projects, O2 199340 / 10497692, speed 350704 / 7988972 (unchanged); README check
+  `every block is current`.
+
+### Noteworthy decisions or failures
+- N/A
+
+### Remaining requirements and next action
+- Push; the user merges #4.

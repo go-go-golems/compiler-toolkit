@@ -187,7 +187,8 @@ class Sema {
     const m = attrs.find(a => a.name === 'mode');
     if (!m) return t;
     const name = String(m.args[0] ?? '').replace(/^__(.*)__$/, '$1');
-    const size = ({ QI: 1, HI: 2, SI: 4, DI: 8, byte: 1, word: 4, pointer: 4 } as Record<string, number>)[name];
+    const modes: Record<string, number> = { QI: 1, HI: 2, SI: 4, DI: 8, byte: 1, word: 4, pointer: 4 };
+    const size = Object.hasOwn(modes, name) ? modes[name] : undefined;
     // (an enum becomes the integer type of that width, with the signedness of the enum's compatible type)
     const it = t.k === 'enum' ? t.e.base : t;
     if (!size || it.k !== 'int' || it.kind === 'bool') fail(m.pos, `__attribute__((mode(${name}))) is not supported`);
@@ -1733,7 +1734,7 @@ class Sema {
         return null;
     }
     const lib = name.startsWith('__builtin_') ? name.slice(10) : '';
-    if (lib in LIB_BUILTINS) {
+    if (Object.hasOwn(LIB_BUILTINS, lib)) {
       const s = this.lookup(lib);
       if (s && s.kind !== 'func') fail(pos, `${name} calls the library function '${lib}', which is declared here as something else`);
       if (!s) this.declareFunc(lib, LIB_BUILTINS[lib], pos, false, []);

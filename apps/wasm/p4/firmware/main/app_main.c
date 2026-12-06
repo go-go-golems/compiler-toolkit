@@ -6,6 +6,7 @@
  *   bench ...                bench.c
  *   exec HEX [A0 [A1]]       exec.c
  *   mmu info|grow|test|reset mmu_grow.c
+ *   w ...                    wasmrt.c: load, instantiate and run code images of CTK-007's RV32 backend
  *
  * Every reply ends with "#OK <command>"; machine-readable lines start with "#JSON ", errors with "#ERR ". After boot
  * the firmware prints "#READY p4wasm".
@@ -137,9 +138,9 @@ static void info_cmd(void) {
 
 /* ------------------------------------------------------------------ the console */
 static void handle(char *line) {
-  char *argv[16];
+  char *argv[80]; /* `w call` carries a function's arguments */
   int argc = 0;
-  for (char *t = strtok(line, " \t"); t && argc < 16; t = strtok(NULL, " \t")) argv[argc++] = t;
+  for (char *t = strtok(line, " \t"); t && argc < 80; t = strtok(NULL, " \t")) argv[argc++] = t;
   if (!argc) return;
   const char *c = argv[0];
   if (!strcmp(c, "info"))
@@ -152,6 +153,8 @@ static void handle(char *line) {
     exec_cmd(argc, argv);
   else if (!strcmp(c, "mmu"))
     mmu_cmd(argc, argv);
+  else if (!strcmp(c, "w"))
+    wasmrt_cmd(argc, argv);
 #if P4_ENGINES
   else if (!strcmp(c, "engine"))
     engine_cmd(argc, argv);
@@ -161,7 +164,7 @@ static void handle(char *line) {
     fflush(stdout);
     esp_restart();
   } else
-    printf("#ERR unknown command: %s (info, isa, bench, exec, mmu, reboot)\n", c);
+    printf("#ERR unknown command: %s (info, isa, bench, exec, mmu, w, reboot)\n", c);
   printf("#OK %s\n", c);
 }
 
@@ -170,10 +173,12 @@ void app_main(void) {
   p4_mmu_init();
   bench_init();
   mmu_reserve();
+  wasmrt_reserve();
   exec_init();
 #if P4_ENGINES
   engines_init();
 #endif
+  wasmrt_init();
   jobs = xQueueCreate(1, sizeof(job_t));
   done = xSemaphoreCreateBinary();
   xTaskCreatePinnedToCore(worker, "worker", 32768, NULL, 5, NULL, 1);

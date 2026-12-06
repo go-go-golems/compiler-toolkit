@@ -388,3 +388,62 @@ probe_lp_time_br:
     csrr  t1, 0xb00
     sub   a0, t1, t0
     ret
+
+/* ---- misaligned loads and stores (CTK-007 R3): Wasm accesses may be misaligned and the RV32 backend emits plain
+ * lw/lh/lhu/sw/sh/flw/fsw for them. a0 = an address with the misalignment under test (isa_probe.c's BUF_S1, BUF_P1,
+ * BUF_P62, BUF_P63); a store writes a1 and reads the bytes back one by one. */
+.macro RD4 /* a0 = the four bytes at 0(a0), little-endian */
+    lbu   t0, 0(a0)
+    lbu   t1, 1(a0)
+    lbu   t2, 2(a0)
+    lbu   t3, 3(a0)
+    slli  t1, t1, 8
+    slli  t2, t2, 16
+    slli  t3, t3, 24
+    or    t0, t0, t1
+    or    t2, t2, t3
+    or    a0, t0, t2
+.endm
+    .globl probe_mis_lw
+    .balign 4
+probe_mis_lw:
+    lw    a0, 0(a0)
+    ret
+    .globl probe_mis_lh
+    .balign 4
+probe_mis_lh:
+    lh    a0, 0(a0)
+    ret
+    .globl probe_mis_lhu
+    .balign 4
+probe_mis_lhu:
+    lhu   a0, 0(a0)
+    ret
+    .globl probe_mis_flw
+    .balign 4
+probe_mis_flw:
+    flw   fa0, 0(a0)
+    fmv.x.w a0, fa0
+    ret
+    .globl probe_mis_sw
+    .balign 4
+probe_mis_sw:
+    sw    a1, 0(a0)
+    RD4
+    ret
+    .globl probe_mis_sh
+    .balign 4
+probe_mis_sh:
+    sh    a1, 0(a0)
+    lbu   t0, 0(a0)
+    lbu   t1, 1(a0)
+    slli  t1, t1, 8
+    or    a0, t0, t1
+    ret
+    .globl probe_mis_fsw
+    .balign 4
+probe_mis_fsw:
+    fmv.w.x fa0, a1
+    fsw   fa0, 0(a0)
+    RD4
+    ret

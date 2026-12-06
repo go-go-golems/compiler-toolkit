@@ -53,6 +53,14 @@ IRAM_ATTR NOINLINE_ATTR void p4_map_pages(uint32_t vaddr, const uint32_t *paddrs
   spi_flash_enable_interrupts_caches_and_other_cpu();
 }
 
+/* Unmaps n pages at vaddr (wasmrt.c, when it drops its memories); the caller has written back and invalidated them. */
+IRAM_ATTR NOINLINE_ATTR void p4_unmap_pages(uint32_t vaddr, uint32_t n) {
+  spi_flash_disable_interrupts_caches_and_other_cpu();
+  mmu_hal_unmap_region(mmu_id, vaddr, n * PAGE);
+  cache_hal_invalidate_addr(vaddr, n * PAGE);
+  spi_flash_enable_interrupts_caches_and_other_cpu();
+}
+
 void p4_mmu_init(void) { mmu_id = mmu_hal_get_id_from_target(MMU_TARGET_PSRAM0); }
 
 void mmu_reserve(void) {

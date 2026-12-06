@@ -1,7 +1,9 @@
 # The p4wasm firmware component: a console (console.c) with the ISA probe (isa_probe.c/.S), the native benchmarks
-# (bench.c), run-time code execution (exec.c) and memory growth through the PSRAM MMU (mmu_grow.c).
+# (bench.c), run-time code execution (exec.c), memory growth through the PSRAM MMU (mmu_grow.c) and, in every build,
+# the runtime and loader of the RV32 backend's code images (wasmrt.c, wasmrt_asm.S; CTK-007 R3).
 #
-# The benchmarks are phase 0's C sources (../../../bench/src), unchanged. Each is compiled with ESP-IDF's flags (this
+# The benchmarks are phase 0's C sources (../../../bench/src) at the P4 sizes of p4_sizes.cmake (generated from
+# apps/wasm/bench/p4.ts by `p4.ts sizes`: -D overrides of their size macros). Each is compiled with ESP-IDF's flags (this
 # directory's compile options, which idf_component_register sets, so the object libraries are created after it) plus
 # -fno-data-sections and -fno-tree-loop-distribute-patterns (see below), then post-processed by objcopy:
 #   --redefine-sym bench_run=bench_run_<name>       thirteen bench_run in one image
@@ -13,7 +15,8 @@
 #
 # P4_ENGINES=ON (the engines build, see ../CMakeLists.txt) adds engines.c with WAMR and wasm3, and embeds the modules
 # from apps/wasm/p4/build/wasm (NAME.wasm and NAME.aot, made by `p4.ts wasm-build`).
-set(P4_REQUIRES esp_driver_uart esp_timer esp_psram heap esp_mm hal esp_hw_support spi_flash esp_app_format efuse)
+set(P4_REQUIRES esp_driver_uart esp_timer esp_psram heap esp_mm hal esp_hw_support spi_flash esp_app_format efuse json
+    esp_rom)
 idf_build_get_property(P4_ENGINES P4_ENGINES) # set by ../CMakeLists.txt; visible in the early expansion too
 if(P4_ENGINES)
   list(APPEND P4_REQUIRES wamr wasm3 pthread)
@@ -26,7 +29,7 @@ if(NOT DEFINED P4_NATIVE_BENCH)
   set(P4_NATIVE_BENCH ON)
 endif()
 
-set(P4_SRCS app_main.c console.c isa_probe.c isa_probe.S bench.c exec.c mmu_grow.c)
+set(P4_SRCS app_main.c console.c isa_probe.c isa_probe.S bench.c exec.c mmu_grow.c wasmrt.c wasmrt_asm.S)
 if(P4_ENGINES)
   list(APPEND P4_SRCS engines.c)
 endif()
@@ -57,8 +60,12 @@ if(P4_NATIVE_BENCH)
   set(P4_BENCH_BASE 0x4A000000)
   target_compile_definitions(${COMPONENT_LIB} PRIVATE P4_NATIVE_BENCH=1 P4_BENCH_BASE=${P4_BENCH_BASE})
   target_link_options(${COMPONENT_LIB} INTERFACE "-Wl,--section-start=p4bench=${P4_BENCH_BASE}")
+  include("${CMAKE_CURRENT_LIST_DIR}/p4_sizes.cmake") # P4_SIZES_<name>: the P4 sizes (apps/wasm/bench/p4.ts)
   foreach(b ${P4_BENCHES})
     add_library(p4b_${b} OBJECT "${P4_BENCH_SRC}/${b}.c")
+    if(DEFINED P4_SIZES_${b})
+      target_compile_definitions(p4b_${b} PRIVATE ${P4_SIZES_${b}})
+    endif()
     # -Wno-error=array-bounds: GCC 14 warns about sha256.c:63 (pad[k] = k < rest ? msg[i + k] : 0), a false positive.
     # -fno-tree-loop-distribute-patterns: without it GCC 14 compiles bench.h's memset loop into a call to memset, which
     # is itself after objcopy localizes it (infinite recursion), and turns loops such as sieve's into memset calls.

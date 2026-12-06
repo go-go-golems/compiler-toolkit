@@ -8,6 +8,8 @@
 //   npm run spec -- --native …        compile every module to x86-64 and run the scripts natively (out/native/);
 //                                     --checked with explicit bounds checks, --jobs N links at a time (default 4)
 //   npm run spec -- --rv32-emu …      compile every module to RV32 and run the scripts on packages/rv32's emulator
+//   npm run spec -- --rv32-board …    compile every module to RV32 and run the scripts on the ESP32-P4 over its serial
+//                                     console (apps/wasm/p4: the p4wasm firmware's runtime; take the board lease first)
 
 import { listScripts, outOfScope, runScript } from './runner.ts';
 import type { ScriptResult } from './runner.ts';
@@ -17,6 +19,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { rv32Engine } from '../rv32/engine.ts';
 import { runScriptRv32Emu } from './rv32emu.ts';
+import { openBoard, runScriptRv32Board } from './rv32board.ts';
 
 const argv = process.argv.slice(2);
 const verbose = argv.includes('-v');
@@ -26,6 +29,8 @@ for (let i = argv.indexOf('--legalize'); i >= 0; i = argv.indexOf('--legalize', 
 const native = argv.includes('--native');
 const checked = argv.includes('--checked');
 const rv32emu = argv.includes('--rv32-emu');
+const rv32board = argv.includes('--rv32-board');
+const port = rv32board ? openBoard() : null;
 const jobs = argv.includes('--jobs') ? Number(argv[argv.indexOf('--jobs') + 1]) : 4;
 const words = argv.filter((a, i) => !a.startsWith('-') && argv[i - 1] !== '--legalize' && argv[i - 1] !== '--jobs');
 const work = join(dirname(fileURLToPath(import.meta.url)), '../../out/native');
@@ -41,7 +46,7 @@ for (const suite of suites) {
   const total = { passed: 0, failed: 0, skipped: 0, mismatches: 0 };
   const outside: string[] = [];
   const failing: string[] = [];
-  console.log(`== ${suite}${native ? ` (native${checked ? ', checked' : ''})` : rv32emu ? ' (rv32 emulator)' : ''}`);
+  console.log(`== ${suite}${native ? ` (native${checked ? ', checked' : ''})` : rv32emu ? ' (rv32 emulator)' : rv32board ? ' (rv32 on the ESP32-P4)' : ''}`);
   console.log(`${'script'.padEnd(34)} ${'passed'.padStart(7)} ${'failed'.padStart(7)} ${'skipped'.padStart(7)} ${'msg≠'.padStart(5)} ${'ms'.padStart(7)}`);
   for (const name of scripts) {
     const why = outOfScope(suite, name);
@@ -56,7 +61,9 @@ for (const suite of suites) {
         ? await runScriptNative(name, { suite, verbose, checked, work: join(work, checked ? 'checked' : 'plain'), libDir: work, host, jobs })
         : rv32emu
           ? runScriptRv32Emu(name, { suite, verbose })
-          : runScript(name, { suite, verbose, legalize, ...engine });
+          : port
+            ? runScriptRv32Board(name, { suite, verbose, port })
+            : runScript(name, { suite, verbose, legalize, ...engine });
     } catch (e) {
       r = { name, passed: 0, failed: 1, skipped: 0, mismatches: 0, failures: [`${name}: ${(e as Error).stack}`], notes: [] };
     }
@@ -80,4 +87,5 @@ for (const suite of suites) {
   if (outside.length) console.log(`${suite}: scripts out of scope (${outside.length}): ${outside.join(' ')}`);
   if (total.failed) failedAny = true;
 }
+port?.close();
 process.exitCode = failedAny ? 1 : 0;

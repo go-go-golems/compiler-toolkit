@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "esp_heap_caps.h"
 #include "p4.h"
 
 typedef struct {
@@ -33,11 +34,15 @@ typedef uint32_t (*probe_fn)(uint32_t a, uint32_t b);
   X(fli_quarter) X(fli_inf) X(fminm) X(fmaxm) X(fround) X(froundnx) X(fleq) X(fltq) X(fcvt_s_h) X(amoadd)            \
   X(csr_misa) X(csr_mvendorid) X(csr_marchid) X(csr_mimpid) X(csr_mhartid) X(csr_mcycle) X(csr_cycle) X(csr_time)  \
   X(csr_instret) X(csr_lp_start0) X(csr_lp_end0) X(csr_lp_count0) X(csr_lp_start1) X(csr_lp_end1)                  \
-  X(csr_lp_count1) X(csr_hwlp_state) X(lp_setupi) X(lp_setup) X(lp_manual) X(lp_csr) X(lp_time_hw) X(lp_time_br)
+  X(csr_lp_count1) X(csr_hwlp_state) X(lp_setupi) X(lp_setup) X(lp_manual) X(lp_csr) X(lp_time_hw) X(lp_time_br)  \
+  X(mis_lw) X(mis_lh) X(mis_lhu) X(mis_flw) X(mis_sw) X(mis_sh) X(mis_fsw)
 PROBES(P)
 
 enum { ANY, EXACT, TRAP };
-enum { BUF_NONE, BUF_LOAD, BUF_WORD }; /* a = the address of a fresh test buffer */
+/* a = the address of a fresh test buffer. The misaligned probes' buffers hold bytes 0x40, 0x41, ... (128 of them):
+ * BUF_S1 is a stack buffer + 1 (SRAM), BUF_P1, BUF_P62, BUF_P63 a 64-byte aligned PSRAM buffer + 1, + 62 and + 63
+ * (the last two cross a 64-byte cache line). */
+enum { BUF_NONE, BUF_LOAD, BUF_WORD, BUF_S1, BUF_P1, BUF_P62, BUF_P63 };
 
 typedef struct {
   const char *ext, *name, *insn;
@@ -140,6 +145,19 @@ static const probe_t probes[] = {
     E("hwloop", lp_csr, "csrw 0x7c6/0x7c7/0x7c8 (count 4)", 0, 0, 4),
     A("hwloop", lp_time_hw, "cycles: 1000 x 2-insn body, esp.lp.setup"),
     A("hwloop", lp_time_br, "cycles: 1000 x same body + addi + bnez"),
+#define M(n, at, insn, b, x, buf) {"misaligned", #n "_" #at, insn, probe_##n, 0, b, x, EXACT, 0, buf}
+    M(mis_lw, s1, "lw at SRAM+1", 0, 0x44434241, BUF_S1),
+    M(mis_lw, p1, "lw at PSRAM+1", 0, 0x44434241, BUF_P1),
+    M(mis_lw, p62, "lw at PSRAM+62 (crosses a 64-byte line)", 0, 0x81807F7E, BUF_P62),
+    M(mis_lh, s1, "lh at SRAM+1", 0, 0x00004241, BUF_S1),
+    M(mis_lh, p63, "lh at PSRAM+63 (crosses a line)", 0, 0xFFFF807F, BUF_P63),
+    M(mis_lhu, p63, "lhu at PSRAM+63 (crosses a line)", 0, 0x0000807F, BUF_P63),
+    M(mis_flw, p1, "flw at PSRAM+1", 0, 0x44434241, BUF_P1),
+    M(mis_flw, p62, "flw at PSRAM+62 (crosses a line)", 0, 0x81807F7E, BUF_P62),
+    M(mis_sw, s1, "sw at SRAM+1", 0xA4A3A2A1, 0xA4A3A2A1, BUF_S1),
+    M(mis_sw, p62, "sw at PSRAM+62 (crosses a line)", 0xA4A3A2A1, 0xA4A3A2A1, BUF_P62),
+    M(mis_sh, p63, "sh at PSRAM+63 (crosses a line)", 0xB2B1, 0xB2B1, BUF_P63),
+    M(mis_fsw, p62, "fsw at PSRAM+62 (crosses a line)", 0xA4A3A2A1, 0xA4A3A2A1, BUF_P62),
 };
 #define NPROBES (sizeof probes / sizeof probes[0])
 #define NO_TRAP 0xFFFFFFFFu
@@ -158,6 +176,14 @@ static outcome_t run1(const probe_t *p) {
     uint32_t five = 5;
     memcpy(buf, &five, 4);
     a = (uint32_t)buf;
+  }
+  static uint8_t *psbuf;
+  uint8_t sbuf[128] __attribute__((aligned(64)));
+  if (p->buf >= BUF_S1) {
+    if (!psbuf) psbuf = heap_caps_aligned_alloc(64, 128, MALLOC_CAP_SPIRAM);
+    uint8_t *b = p->buf == BUF_S1 ? sbuf : psbuf;
+    for (int i = 0; i < 128; i++) b[i] = (uint8_t)(0x40 + i);
+    a = (uint32_t)b + (p->buf == BUF_P62 ? 62 : p->buf == BUF_P63 ? 63 : 1);
   }
   /* enable the FPU for this task through ESP-IDF's lazy handler before interrupts are masked */
   __asm__ volatile("fmv.w.x ft0, zero" ::: "ft0");

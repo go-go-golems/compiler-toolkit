@@ -17,7 +17,7 @@ export interface Rv32EmuOptions {
   verbose?: boolean;
 }
 
-class Unsupported extends Error {}
+export class Unsupported extends Error {}
 
 /** a spec value as the bits the runtime takes (externref: the host value + 1, 0 is null) */
 export function argBits(v: JsonValue): bigint {

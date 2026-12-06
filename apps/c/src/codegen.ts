@@ -1927,6 +1927,34 @@ class FuncGen {
     }
   }
 
+  /**
+   * a dense i32 switch whose targets all lie after its block, as one br_table (the structured switch's rule: at least
+   * 4 cases, a range of at most 4096 values and at most 3 per case value plus 4), or null: then a chain of br_ifs.
+   * A target before the block would need the dispatch, so such a switch keeps the chain. (sqlite3VdbeExec's and
+   * luaV_execute's opcode switches are in functions with goto: one compare per case before.)
+   */
+  switchTable(t: Term & { k: 'switch' }, from: number, index: Map<BB, number>, X: number[]): Node | null {
+    if (t.wide || t.cases.length < 4) return null;
+    const after = (bb: BB) => index.get(bb)! > from;
+    if (!after(t.dflt) || !t.cases.every(c => after(c.to))) return null;
+    let n = 0;
+    let min = t.cases[0].lo,
+      max = t.cases[0].hi;
+    for (const c of t.cases) {
+      n += Number(c.hi - c.lo) + 1;
+      if (c.lo < min) min = c.lo;
+      if (c.hi > max) max = c.hi;
+      if (n > 4096) return null;
+    }
+    const range = Number(max - min) + 1;
+    if (range > 4096 || range > 3 * n + 4) return null;
+    const dflt = X[index.get(t.dflt)!];
+    const labels: number[] = new Array(range).fill(dflt);
+    for (const c of t.cases) for (let v = c.lo; v <= c.hi; v++) labels[Number(v - min)] = X[index.get(c.to)!];
+    const idx = min === 0n ? t.v() : this.op('i32.sub', t.v(), this.i32(Number(BigInt.asIntN(32, min))));
+    return this.b.br_table(idx, { labels, dflt });
+  }
+
   cfgBody(body: TStmt): Node {
     const b = this.b;
     const entry = this.newBB();
@@ -2007,6 +2035,11 @@ class FuncGen {
         } else if (t.k === 'switch') {
           const w = t.wide ? 'i64' : 'i32';
           const k = (v: bigint) => (t.wide ? b['i64.const'](BigInt.asIntN(64, v)) : this.i32(Number(BigInt.asIntN(32, v))));
+          const table = this.switchTable(t, i, index, X);
+          if (table) {
+            out.push(table);
+            return out;
+          }
           for (const c of t.cases) {
             const test = c.lo === c.hi ? this.op(`${w}.eq`, t.v(), k(c.lo)) : this.op(`${w}.le_u`, this.op(`${w}.sub`, t.v(), k(c.lo)), k(c.hi - c.lo));
             out.push(condJump(i, test, c.to));

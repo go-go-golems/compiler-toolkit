@@ -11,8 +11,8 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: "Phase R5 of CTK-007: fewer instructions where the RV32 backend trails native gcc on the ESP32-P4 (binary_trees, fannkuch, quicksort), each change measured with the P4 cycle model and confirmed on the board in groups."
-LastUpdated: 2026-12-06T03:21:05.320686068-05:00
+Summary: "Phase R5 of CTK-007: fewer instructions where the RV32 backend trails native gcc on the ESP32-P4. Eight compiler changes (frameless base cases, shared and hoisted native addresses, implied checks left out, deeper inlining, sinking, native induction values) take ours from 1.07x to 0.993x native on the board (0.927 of R4; WAMR AOT 1.60x), all checksums equal; bench/results/2026-12-06-picocalc-p4-ours-r5.md."
+LastUpdated: 2026-12-06T05:10:00-05:00
 WhatFor: ""
 WhenToUse: ""
 ---
@@ -768,3 +768,79 @@ for a test before the loop to pay.
 ### Technical details
 - tasks.md: the R5 section added; the former "R5 (later)" item (compiling on the P4 under QuickJS; PIE for v128)
   renamed "R6 (later)", since the coordinator named this phase R5.
+
+## Step 15: Native addresses grouped by the root of an addi chain (tried, reverted)
+
+The j side of quicksort's swap stores at x' + 4 where x' = x - 4 and the j scan loaded at x: the same native address.
+I let nataddr.ts key its groups by the root of an `addi` chain (x' at offset off as x at off + c; s11 + x' + off and
+s11 + x + c + off are the same 32-bit sum). The model got worse, so the change was reverted without a commit.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** quicksort (1.16 x native after Step 12): the j side of the swap.
+**Inferred user intent:** As Step 12.
+**Commit (code):** N/A (reverted with `git checkout apps/wasm/src/backend/rv32/nataddr.ts`)
+
+### What I did
+- `root(x, off)` in `shareNativeAddresses`, the offsets of the rewritten accesses adjusted; model run
+  (`81-model-bench.ts --out scratchpad/natroot.json --base r5-model/09-nativ.json`).
+
+### Why
+- N/A
+
+### What worked
+- N/A
+
+### What didn't work
+- quicksort 50.40 -> 53.28 Mcycles (1.057), instructions 1.025; nbody 1.000, chacha20 1.001; the rest unchanged. Not
+  investigated further: the groups then span the scan loops (a nat per iteration that lives out of the loop) and
+  merge accesses whose roots stay live longer.
+
+### What I learned
+- N/A
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- N/A
+
+### What should be done in the future
+- If the j side is taken up again: only when the root's group would not span a loop the access is outside of.
+
+### Code review instructions
+- N/A
+
+### Technical details
+- N/A
+
+## Step 16: Final board session (59a87c4) and the R5 table
+
+Lease `rv32-r5` 05:00:33-05:05:48. Firmware rebuilt (host only) and app-flashed (05:00:38, 811376 bytes at 0x10000,
+"Hash of data verified"); `p4.ts info`: v0.2.0-165-g59a87c4 (compiler code as at 3e6783a; the commits after it are
+docs). `p4.ts ours-suite --out various/r5-board/s3-59a87c4-ours-runs.json` 05:01:09-05:02:59: 13 of 13 checksums =
+host. Spec subset on the board (`npm run spec:rv32-board -- v2 address memory_trap call call_indirect fac i32 i64 f32
+f64 conversions loop br_table memory memory_fill memory_copy left_to_right block if traps endianness int_exprs`,
+05:03:05-05:05:48): "v2: 12754 passed, 0 failed, 80 skipped", no failing scripts. No incident in any of the three
+sessions; the lease was held only for them (03:59-04:03, 04:36-04:41, 05:00-05:06).
+
+### Evidence and commits
+- `scripts/91-r5-table.py various/r5-board/s3-59a87c4-ours-runs.json 3e6783a` wrote
+  `apps/wasm/bench/results/2026-12-06-picocalc-p4-ours-r5.{json,md}`. Geomeans over 13, ratio to native: WAMR AOT
+  1.60x, R3 1.25x, R4 1.07x, R5 0.993x; R5 / R4 0.927; R5 / WAMR 0.62; all checksums agree (native, WAMR AOT, R3, R4,
+  R5).
+- Per benchmark, R5 / R4 on the board (model): binary_trees 0.721 (0.734), fannkuch 0.824 (0.820), crc32 0.827
+  (0.827), fib 0.925 (0.905), quicksort 0.927 (0.957), sha256 0.939 (0.938), chacha20 0.976, sieve 0.988, jacobi2d
+  0.990, nbody 0.992, matmul 0.985, xorshift64 1.000, mandelbrot 1.005 (0.999). Model error within +-3.2 %.
+- Against native now: binary_trees 1.39x, quicksort 1.16x, fannkuch 1.03x, crc32 0.87x, sha256 0.89x, fib 0.78x.
+
+### Noteworthy decisions or failures
+- The model predicted quicksort's gain low in every session (board 0.927 against model 0.957).
+- No shared code changed in R5 (`src/opt/`, `src/backend/common/` untouched; sink.ts imports `splitCriticalEdges`
+  unchanged), so the x86-64 gates were not required and were not run.
+
+### Remaining requirements and next action
+- Ranked: (1) binary_trees 1.39x: a check implied by a dominating fast test in another block needs the code after it
+  versioned (about 3.5 % of its instructions), and inlining's 8 callee-saved registers per framed call (Zcmp
+  push/pop after a board microbenchmark); (2) quicksort 1.16x: short scans, the j side of the swap; (3) fannkuch 1.03x:
+  the flip loop's j side and its counters (comparing addresses instead needs a range guard on the loaded k).

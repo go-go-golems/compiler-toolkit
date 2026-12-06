@@ -28,7 +28,7 @@ Implementation starts after CTK-006 phase 3 reaches its goal. Phases from the de
   - [x] f64 helpers measured on the board (cycles per call); the model with ROM-cost hooks (`backend/rv32/rom-f64.ts`): f64 benchmarks' mean |error| 87.9 % → 5.4 % at the full n, all 13 3.8 % (nbody −13.6 %, sieve −11.4 % the worst)
   - [x] binary_trees (1.93×), fannkuch (1.25×), quicksort (1.25×): continued in R5 below
   - [x] Zcmp push/pop and hardware loops: decided in R5 below
-- [x] R5 (instruction count; diary 08, branch `ctk-007/rv32-r5`): ours 0.99x native on the board (R4 1.07x), WAMR AOT 1.60x; R5/R4 0.93 (geomean of 13, all checksums equal; `bench/results/2026-12-06-picocalc-p4-ours-r5.md`)
+- [x] R5 (instruction count; diary 08, branch `ctk-007/rv32-r5`): ours 0.993× native on the board (R4 1.07×), WAMR AOT 1.60×; R5/R4 0.927 (geomean of 13, all checksums equal; `bench/results/2026-12-06-picocalc-p4-ours-r5.md`); board spec subset 12,754 passed, 0 failed
   - [x] `p4.ts` never overwrites a results file (-2, -3 appended)
   - [x] entry values split at the entry's branch, so that base cases run without a frame (`backend/rv32/wrapsplit.ts`; binary_trees 0.80 in the model)
   - [x] native addresses as machine values: shared by the accesses of a block, then across blocks where no call lies between (`nataddr.ts`; fannkuch 0.93, quicksort 0.97)
@@ -40,6 +40,6 @@ Implementation starts after CTK-006 phase 3 reaches its goal. Phases from the de
   - [x] hardware loops: not used. ESP-IDF v5.4.2 saves and restores the HWLP state across preemption with the firmware's CONFIG_ESP32P4_REV_MIN_FULL=1 (portasm.S, the SOC_CPU_HAS_HWLOOP_STATE_BUG workaround), but a Wasm loop's traps and early exits leave the counter armed, and packages/rv32 (encoder, emulator, model) has no esp.lp; diary 08 Step 14
   - [x] Zcmp push/pop: not tried (no encoder, emulator or model support; a board microbenchmark of cm.push against sw sequences comes first); diary 08 Step 14
   - [ ] binary_trees (1.39×): a check implied by a dominating fast test in another block (needs the region after it versioned: 3.5 % of binary_trees' instructions); 8 callee-saved registers per framed call after inlining
-  - [ ] quicksort (1.19×): its scans run 2.5 iterations per entry, so a check or an inbounds test before them costs more than it saves; the j side of the swap
-  - [ ] fannkuch (1.07×): the flip loop's j side starts from a loaded value (a check before the loop: 2 instructions per entry for 2.4 iterations)
+  - [ ] quicksort (1.16×): its scans run 2.5 iterations per entry, so a check or an inbounds test before them costs more than it saves; the j side of the swap
+  - [ ] fannkuch (1.03×): the flip loop's j side starts from a loaded value (a check before the loop: 2 instructions per entry for 2.4 iterations)
 - [ ] R6 (later): compiling on the P4 under QuickJS; PIE for v128

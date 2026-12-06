@@ -1,10 +1,10 @@
 # apps/wasm: a WebAssembly compiler on the toolkit
 
 The plan (ticket CTK-006) is a compiler from WebAssembly to native code, first x86-64 and later RV32, built on
-`@go-go-golems/compiler-toolkit` and measured against wazero. This is **phase 1, the front end**: binary modules are
-decoded, validated and translated to an SSA IR in which every op has an `eval` with exact Wasm semantics. The toolkit's
-interpreter runs that IR, so the front end is also the reference interpreter that every later stage is checked
-against. Phase 1 passes the spec suite as wazero ships it: all of Wasm 1.0, and Wasm 2.0 without SIMD. **Phase 2**
+`@go-go-golems/compiler-toolkit`. This is **phase 1, the front end**: binary modules are decoded, validated and
+translated to an SSA IR in which every op has an `eval` with exact Wasm semantics. The toolkit's interpreter runs that
+IR, so the front end is also the reference interpreter that every later stage is checked against. Phase 1 passes the
+spec suite: all of Wasm 1.0, and Wasm 2.0 without SIMD. **Phase 2**
 adds the x86-64 backend (below), which passes the same suite natively. **SIMD** (ticket CTK-009, phase S1): the
 interpreter passes all of Wasm 2.0, the 57 `simd_*` scripts included; since phase S2 so does the x86-64 backend, in
 both builds (an SSE4.1 lowering). RV32 legalization still refuses SIMD modules, which its spec run counts as
@@ -15,6 +15,7 @@ both builds (an SSE4.1 lowering). RV32 legalization still refuses SIMD modules, 
 From this directory, or from the repository root (`npm test` there runs every workspace):
 
 ```sh
+npm run spec:fetch          # once: the spec suite's test data (a pinned download, below)
 npm test                    # type-check, unit tests and a representative part of the spec suite, twice (the second time with TK_CHECKS=1)
 npm run spec                # the whole spec suite: v1 and v2, one line per script
 npm run spec -- v2 bulk     # one suite, some scripts; -v prints every failure, --notes the refusals with another message
@@ -24,10 +25,12 @@ npm run wasm -- ir      m.wasm [function]        # the IR of every function or o
 npm run wasm -- run     m.wasm fac-iter 20      # call an export on the interpreter
 ```
 
-The spec scripts are read in place from Go's module cache:
-`$(go env GOMODCACHE)/github.com/tetratelabs/wazero@v1.9.0/internal/integration_test/spectest/{v1,v2}/testdata`
-(`go mod download github.com/tetratelabs/wazero@v1.9.0` puts them there; `GOMODCACHE` in the environment is used
-first). v1 runs with the 1.0 features only, v2 with sign extension, the saturating float-to-int conversions,
+The spec scripts are the official WebAssembly spec tests converted by wabt's `wast2json` (a JSON script and one
+`.wasm` per module): v1 is the spec at its wg-1.0 tag, v2 the 2.0 draft of March 2024 with SIMD. `npm run spec:fetch`
+takes them from wazero's source release v1.9.0, whose repository carries them, as a GitHub archive pinned by sha256,
+and extracts only those two directories into `$CTK_THIRD_PARTY/wasm-spectest-wazero-1.9.0/{v1,v2}` (default third-party
+directory: `_third_party` beside the repository; `CTK_SPEC_DIR` names another directory with `v1/` and `v2/`). Nothing
+else of wazero is used, and nothing needs Go (`src/spec/data.ts`). v1 runs with the 1.0 features only, v2 with sign extension, the saturating float-to-int conversions,
 multi-value, bulk memory, reference types and SIMD. An engine that cannot run a module (`UnsupportedError`: SIMD on
 RV32, until CTK-009's later phases) has it and every command on its instance counted as "unsupported", a
 column of its own; the invalid SIMD modules are still refused by the front end and checked.
@@ -43,7 +46,7 @@ npm run spec:native                    # the whole spec suite natively (v1, v2):
 npm run spec:native -- v1 fac --checked   # some scripts, with explicit bounds checks
 npm run bench:build                    # the benchmarks (bench/out/*.wasm, *.simd.wasm too) into bench/out/ours and bench/out/ours-checked
 (cd ../.. && node apps/wasm/bench/run.ts --extra ours=apps/wasm/bench/out/ours --extra ours-checked=apps/wasm/bench/out/ours-checked)
-# --simd adds the SIMD modules: wazero-compiler+simd, ours+simd, ours-checked+simd (bench/README.md, "SIMD modules")
+# --simd adds the SIMD modules: ours+simd, ours-checked+simd (bench/README.md, "SIMD modules")
 ```
 
 From TypeScript: `compileWasm(bytes, opts)` (`src/backend/compile.ts`) returns the text and uses no node APIs;
@@ -88,7 +91,7 @@ EmuRuntime()` (`instantiate`, `call`). The runtime ABI is CTK-007's `reference/0
 | `src/simd.ts` | the SIMD semantics: v128 values, lanes, one table per IR op family (the float lanes reuse `numeric.ts`) |
 | `src/translate.ts` | structured control flow to blocks with parameters; locals to SSA (Braun et al. 2013) |
 | `src/runtime.ts` | instances: memory, tables, globals, segments, imports and exports, calls, linking |
-| `src/spec/` | the spec runner over wazero's JSON scripts, and the `spectest` host module |
+| `src/spec/` | the spec runner over the spec suite's JSON scripts (`data.ts` fetches them), and the `spectest` host module |
 | `src/backend/legalize.ts` | IR-level legalizations: `mem.check` before every access (the checked build, RV32) |
 | `src/backend/common/` | target-independent backend parts: register allocation (iterated register coalescing over classes and constraints given as data), edges (critical-edge splitting, parallel copies), block and frame layout |
 | `src/backend/abi.ts` | the runtime ABI: context layout, function objects, tables, trap codes |

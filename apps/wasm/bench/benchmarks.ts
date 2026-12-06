@@ -1,6 +1,6 @@
 // The benchmark set: one entry per src/<name>.c. `n` is the argument of bench_run for the native and compiled-Wasm
 // engines, chosen so that one native call takes about 0.5 s on the reference machine (an i7-1165G7; see README.md).
-// `nInterp` is the smaller argument for wazero's interpreter. Every benchmark's work is linear in n.
+// `nInterp` is a smaller argument for interpreters (apps/wasm's IR interpreter). Every benchmark's work is linear in n.
 
 export type ResultType = 'i32' | 'i64';
 

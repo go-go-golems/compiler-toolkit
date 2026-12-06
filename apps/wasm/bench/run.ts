@@ -5,15 +5,12 @@
 //
 //   --runs R             timed calls per engine (default 9)
 //   --warmup W           untimed calls before them (default 1)
-//   --interp-runs R      timed calls for wazero's interpreter, at the smaller n_interp (default 3)
 //   --only a,b           a subset of the benchmarks
-//   --engines a,b        a subset of: native, native-novec, wazero-compiler, wazero-compiler+simd, wazero-interpreter
-//                        (default: all but wazero-compiler+simd; a list without wazero keeps --simd from adding it)
+//   --engines a,b        a subset of: native, native-novec (default: both)
 //   --extra NAME=DIR     also time DIR/<bench>.so with the native driver, as engine NAME (repeatable): this is how a
 //                        compiler's output is measured (see README.md, "Plugging in a compiler")
-//   --simd               also time the SIMD modules (<bench>.simd.wasm, built with -msimd128): wazero's compiler on
-//                        them as engine wazero-compiler+simd, and DIR/<bench>.simd.so of each --extra as NAME+simd.
-//                        Each +simd column then sits right of its scalar one in the tables
+//   --simd               also time the SIMD modules (<bench>.simd.wasm, built with -msimd128): DIR/<bench>.simd.so of
+//                        each --extra as NAME+simd, right of its scalar column in the tables
 //   --out FILE.json      where to write (default results/<date>-<host>.json; never overwrites, adds -2, -3, ...)
 //   --no-write           do not write results
 //   --no-build           use out/ as it is
@@ -42,7 +39,7 @@ import {
   wasmLdflags,
 } from './build.ts';
 
-/** One engine's timing of one benchmark: the JSON line that bench-native and bench-wazero print. */
+/** One engine's timing of one benchmark: the JSON line that bench-native prints. */
 export interface Timing {
   readonly name: string;
   readonly engine: string;
@@ -65,13 +62,10 @@ export interface BenchResult {
   readonly name: string;
   readonly exercises: string;
   readonly n: number;
-  readonly n_interp: number;
   readonly result: string;
   readonly wasm_bytes: number;
-  /** Engine name → timing at n (the interpreter's at n_interp). */
+  /** Engine name → timing at n. */
   readonly engines: Record<string, Timing>;
-  /** Native at n_interp: the interpreter's checksum and ratio are taken against it. */
-  readonly interp_reference?: Timing;
   readonly checksums_agree: boolean;
 }
 
@@ -105,13 +99,11 @@ export interface Results {
     readonly native_novec: readonly string[];
     readonly wasm_cc_simd?: readonly string[];
   };
-  readonly config: { readonly runs: number; readonly warmup: number; readonly interp_runs: number };
+  readonly config: { readonly runs: number; readonly warmup: number };
   readonly benchmarks: BenchResult[];
 }
 
-export const builtinEngines = ['native', 'native-novec', 'wazero-compiler', 'wazero-compiler+simd', 'wazero-interpreter'] as const;
-/** The engines a run times by default; --simd adds wazero-compiler+simd. */
-export const defaultEngines: readonly string[] = builtinEngines.filter((e) => e !== 'wazero-compiler+simd');
+export const builtinEngines = ['native', 'native-novec'] as const;
 /** The suffix of an engine that runs the SIMD module of each benchmark. */
 export const SIMD_SUFFIX = '+simd';
 
@@ -155,13 +147,6 @@ function timeNative(lib: string, n: number, runs: number, warmup: number, b: Ben
   return parseTiming(run(join(outDir, 'bench-native'), args));
 }
 
-function timeWazero(b: Benchmark, kind: 'compiler' | 'interpreter', n: number, runs: number, warmup: number, simd = false): Timing {
-  const args = ['-wasm', join(outDir, `${b.name}${simd ? '.simd' : ''}.wasm`), '-n', String(n), '-runs', String(runs)];
-  args.push('-warmup', String(warmup), '-engine', kind, '-name', b.name);
-  const t = parseTiming(run(join(outDir, 'bench-wazero'), args));
-  return simd ? { ...t, engine: `wazero-${kind}${SIMD_SUFFIX}` } : t;
-}
-
 function localDate(d: Date): string {
   const pad = (x: number) => String(x).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -181,23 +166,11 @@ function enginesOf(results: Results): string[] {
   return [...builtin.filter((e) => seen.has(e)), ...[...seen].filter((e) => !builtin.includes(e)).sort()];
 }
 
-/** The time of `engine` relative to native: the interpreter against native at the same n_interp. */
+/** The time of `engine` relative to native. */
 function ratioToNative(b: BenchResult, engine: string): number | undefined {
   const t = b.engines[engine];
-  if (!t) return undefined;
-  const base = engine === 'wazero-interpreter' ? b.interp_reference : b.engines['native'];
-  return base ? t.median_ns / base.median_ns : undefined;
-}
-
-/**
- * The time of `engine` relative to wazero's compiler on the same modules: a +simd engine against
- * wazero-compiler+simd, the others (and wazero-compiler+simd itself) against wazero-compiler on the scalar modules.
- */
-function ratioToWazero(b: BenchResult, engine: string): number | undefined {
-  const t = b.engines[engine];
-  const simd = engine.endsWith(SIMD_SUFFIX) && engine !== 'wazero-compiler+simd';
-  const base = b.engines[simd ? 'wazero-compiler+simd' : 'wazero-compiler'];
-  return t && base && engine !== 'wazero-interpreter' ? t.median_ns / base.median_ns : undefined;
+  const base = b.engines['native'];
+  return t && base ? t.median_ns / base.median_ns : undefined;
 }
 
 function table(header: readonly string[], align: readonly string[], rows: readonly (readonly string[])[]): string {
@@ -206,7 +179,7 @@ function table(header: readonly string[], align: readonly string[], rows: readon
   return lines.join('\n');
 }
 
-/** The Markdown report: machine and tools, then times, ratios to native and ratios to wazero's compiler. */
+/** The Markdown report: machine and tools, then times and ratios to native. */
 export function renderMarkdown(results: Results): string {
   const m = results.machine;
   const t = results.tools;
@@ -225,42 +198,23 @@ export function renderMarkdown(results: Results): string {
       (m.loadavg_end ? `, at end ${m.loadavg_end.join(' ')}.` : '.'),
   );
   const lld = t.rustLld.replace(/ \([/~].*$/, '');
-  out.push(`- **Tools:** ${t.clang}; ${lld}; ${t.go}; wazero ${t.wazero}; node ${t.node}.`);
+  out.push(`- **Tools:** ${t.clang}; ${lld}; node ${t.node}.`);
   out.push(
     `- **Method:** each time is the median of ${c.runs} timed calls of \`bench_run(n)\` after ${c.warmup} ` +
-      `untimed warm-up call(s), in a fresh process per engine and benchmark; wazero's interpreter makes ` +
-      `${c.interp_runs} timed calls at the smaller n_interp. Compilation and instantiation are not timed in the ` +
-      `call times. Every engine's checksum agrees with native's: ` +
+      `untimed warm-up call(s), in a fresh process per engine and benchmark. Compilation and instantiation are ` +
+      `not timed. Every engine's checksum agrees with native's: ` +
       `${results.benchmarks.every((b) => b.checksums_agree) ? 'yes' : '**NO**'}.`,
   );
   out.push('');
 
-  const timeCols = engines.map((e) => (e === 'wazero-interpreter' ? 'wazero-interpreter*' : e));
-  const hasCompile = engines.includes('wazero-compiler');
   out.push('## Times (median, ms)', '');
   out.push(
     table(
-      ['benchmark', 'n', ...timeCols, ...(hasCompile ? ['wazero compile'] : [])],
-      ['l', 'r', ...engines.map(() => 'r'), ...(hasCompile ? ['r'] : [])],
-      results.benchmarks.map((b) => [
-        b.name,
-        String(b.n),
-        ...engines.map((e) => {
-          const timing = b.engines[e];
-          if (!timing) return '';
-          const scale = e === 'wazero-interpreter' ? b.n / b.n_interp : 1;
-          return (scale !== 1 ? '≈' : '') + fmtMs(timing.median_ns * scale);
-        }),
-        ...(hasCompile ? [fmtMs(b.engines['wazero-compiler']?.compile_ns ?? Number.NaN)] : []),
-      ]),
+      ['benchmark', 'n', ...engines],
+      ['l', 'r', ...engines.map(() => 'r')],
+      results.benchmarks.map((b) => [b.name, String(b.n), ...engines.map((e) => (b.engines[e] ? fmtMs(b.engines[e].median_ns) : ''))]),
     ),
   );
-  if (engines.includes('wazero-interpreter')) {
-    out.push(
-      '',
-      '\\* The interpreter ran `bench_run(n_interp)`; its time is scaled by n / n_interp (work is linear in n).',
-    );
-  }
   out.push('');
 
   const vsNative = engines.filter((e) => e !== 'native');
@@ -272,36 +226,15 @@ export function renderMarkdown(results: Results): string {
     );
     rows.push(['**geometric mean**', ...gm.map((g) => `**${g}**`)]);
     out.push(table(['benchmark', ...vsNative], ['l', ...vsNative.map(() => 'r')], rows));
-    if (engines.includes('wazero-interpreter')) {
-      out.push('', 'The interpreter is compared with native at the same n_interp.');
-    }
     out.push('');
   }
 
-  const vsWazero = engines.filter((e) => e !== 'wazero-compiler' && e !== 'wazero-interpreter');
-  if (engines.includes('wazero-compiler') && vsWazero.length) {
-    out.push("## Time relative to wazero's compiler (lower is faster; 1.00 = wazero)", '');
-    const rows = results.benchmarks.map((b) => [b.name, ...vsWazero.map((e) => fmtRatio(ratioToWazero(b, e)))]);
-    const gm = vsWazero.map((e) =>
-      fmtRatio(geomean(results.benchmarks.map((b) => ratioToWazero(b, e)).filter((x) => x !== undefined))),
-    );
-    rows.push(['**geometric mean**', ...gm.map((g) => `**${g}**`)]);
-    out.push(table(['benchmark', ...vsWazero], ['l', ...vsWazero.map(() => 'r')], rows));
-    if (vsWazero.some((e) => e.endsWith(SIMD_SUFFIX)))
-      out.push(
-        '',
-        'An engine named `+simd` runs the modules built with `-msimd128` and is compared with wazero-compiler+simd, ' +
-          'wazero on the same modules; wazero-compiler+simd is compared with wazero on the scalar modules.',
-      );
-    out.push('');
-  }
   return out.join('\n');
 }
 
 interface Options {
   runs: number;
   warmup: number;
-  interpRuns: number;
   only?: string[];
   engines: string[];
   extras: Array<{ name: string; dir: string }>;
@@ -316,8 +249,7 @@ export function parseArgs(argv: readonly string[]): Options {
   const opts: Options = {
     runs: 9,
     warmup: 1,
-    interpRuns: 3,
-    engines: [...defaultEngines],
+    engines: [...builtinEngines],
     extras: [],
     simd: false,
     write: true,
@@ -334,7 +266,6 @@ export function parseArgs(argv: readonly string[]): Options {
     switch (a) {
       case '--runs': opts.runs = int(v, a); i++; break;
       case '--warmup': opts.warmup = int(v, a); i++; break;
-      case '--interp-runs': opts.interpRuns = int(v, a); i++; break;
       case '--only': opts.only = parseOnly(['--only', v ?? '']); i++; break;
       case '--engines': {
         opts.engines = (v ?? '').split(',').filter(Boolean);
@@ -359,14 +290,7 @@ export function parseArgs(argv: readonly string[]): Options {
       default: throw new Error(`unknown option ${a}`);
     }
   }
-  if (opts.runs < 1 || opts.interpRuns < 1) throw new Error('--runs and --interp-runs must be at least 1');
-  // --simd adds wazero's SIMD column, unless --engines named a list without any wazero engine (timed runs have left out
-  // wazero since 2026-12-06; the +simd modules of native and of every --extra are timed all the same)
-  const noWazero = argv.includes('--engines') && !opts.engines.some((e) => e.startsWith('wazero'));
-  if (opts.simd && !noWazero && !opts.engines.includes('wazero-compiler+simd')) {
-    const i = opts.engines.indexOf('wazero-compiler');
-    opts.engines.splice(i < 0 ? opts.engines.length : i + 1, 0, 'wazero-compiler+simd');
-  }
+  if (opts.runs < 1) throw new Error('--runs must be at least 1');
   if (opts.extras.some((x) => x.name.endsWith(SIMD_SUFFIX))) throw new Error(`--extra: a name may not end with ${SIMD_SUFFIX}`);
   return opts;
 }
@@ -396,30 +320,20 @@ export function runSuite(opts: Options): Results {
       wasm_ld: wasmLdflags,
       native: nativeCflags,
       native_novec: novecCflags,
-      ...(opts.engines.includes('wazero-compiler+simd') || opts.simd ? { wasm_cc_simd: simdCflags } : {}),
+      ...(opts.simd ? { wasm_cc_simd: simdCflags } : {}),
     },
-    config: { runs: opts.runs, warmup: opts.warmup, interp_runs: opts.interpRuns },
+    config: { runs: opts.runs, warmup: opts.warmup },
     benchmarks: [],
   };
   for (const b of selected) {
     const engines: Record<string, Timing> = {};
-    let reference: Timing | undefined;
     const note = (t: Timing) =>
       log(`${b.name.padEnd(13)} ${t.engine.padEnd(22)} n=${String(t.n).padEnd(10)} ` +
         `${fmtMs(t.median_ns).padStart(8)} ms  checksum ${t.checksum}`);
     const so = join(outDir, `${b.name}.so`);
     const novec = join(outDir, `${b.name}.novec.so`);
     for (const e of opts.engines) {
-      let t: Timing;
-      if (e === 'native') t = timeNative(so, b.n, opts.runs, opts.warmup, b, e);
-      else if (e === 'native-novec') t = timeNative(novec, b.n, opts.runs, opts.warmup, b, e);
-      else if (e === 'wazero-compiler') t = timeWazero(b, 'compiler', b.n, opts.runs, opts.warmup);
-      else if (e === 'wazero-compiler+simd') t = timeWazero(b, 'compiler', b.n, opts.runs, opts.warmup, true);
-      else {
-        t = timeWazero(b, 'interpreter', b.nInterp, opts.interpRuns, opts.warmup);
-        reference = timeNative(so, b.nInterp, opts.interpRuns, opts.warmup, b, 'native@n_interp');
-        note(reference);
-      }
+      const t = timeNative(e === 'native' ? so : novec, b.n, opts.runs, opts.warmup, b, e);
       engines[e] = t;
       note(t);
     }
@@ -435,19 +349,16 @@ export function runSuite(opts: Options): Results {
       engines[x.name] = timeNative(x.lib, b.n, opts.runs, opts.warmup, b, x.name);
       note(engines[x.name]!);
     }
-    const atN = Object.entries(engines).filter(([e]) => e !== 'wazero-interpreter').map(([, t]) => t.checksum);
-    const interp = engines['wazero-interpreter'];
-    const agree = atN.every((cs) => cs === atN[0]) && (!interp || interp.checksum === reference?.checksum);
+    const sums = Object.values(engines).map((t) => t.checksum);
+    const agree = sums.every((cs) => cs === sums[0]);
     if (!agree) log(`${b.name}: CHECKSUMS DISAGREE`);
     results.benchmarks.push({
       name: b.name,
       exercises: b.exercises,
       n: b.n,
-      n_interp: b.nInterp,
       result: b.result,
       wasm_bytes: statSync(join(outDir, `${b.name}.wasm`)).size,
       engines,
-      ...(reference ? { interp_reference: reference } : {}),
       checksums_agree: agree,
     });
   }

@@ -89,3 +89,92 @@ origin/main once the three land.
 
 ### Technical details
 Base: origin/main 78550ea (PR #5 and PR #9 merged).
+
+## Step 2: wazero out of the code; the spec suites from a pinned download (Option A)
+
+Every wazero engine and runner left the code: apps/c's third engine (`src/wazero.ts`, the Go command
+`tools/wazero-run`, its test and the wazero cases of two others), the realworld harness's `wazero` engine, apps/wasm's
+Go benchmark harness `bench/wazero/` with run.ts's three wazero engines, `--interp-runs` and the table relative to
+wazero, and CTK-008's corpus engine list. The spec runner, which read wazero's converted test scripts out of Go's
+module cache, now reads the same files from a pinned, sha256-checked download, so nothing needs Go any more.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1. Mid-task the coordinator relayed (verbatim): "we care about end results, not
+correctness or performance at each step. you can even break correctness temporarily if it makes easier for you to
+refactor / cleanup / produce high quality simple composable code." — intermediate commits may fail gates; no
+compatibility shims.
+**Assistant interpretation:** Remove wazero everywhere it is an engine or runner; make the spec data independent of Go,
+keeping exactly today's suites and counts.
+**Inferred user intent:** No Go toolchain, no wazero maintenance, same conformance evidence.
+**Commit (code):** 0634c7e — "Remove wazero from apps/c; the spec suites read a pinned download instead of Go's module
+cache"; then the bench/README/CI commit of this step.
+
+### What I did
+- **The spec data choice: Option A.** wazero's repository carries the official spec tests converted by wast2json
+  (`internal/integration_test/spectest/{v1,v2}/testdata`). Its source release is a GitHub archive:
+  `https://github.com/tetratelabs/wazero/archive/refs/tags/v1.9.0.tar.gz`, 4,122,274 bytes, sha256
+  `b294ef32baf69cb7ef9be85ecdfa13b0e59a4bac2f1ad58ec21231e7e0d592e0`. Downloaded into an empty scratch directory,
+  extracted only the two testdata directories, and `diff -r` against `~/go/pkg/mod/github.com/tetratelabs/wazero@v1.9.0/…`:
+  identical, 3,103 files (v1) and 6,052 (v2). Option B (the WebAssembly/spec testsuite at pinned commits, converted
+  with wabt) would have to reproduce wazero's Makefile (its spec commits, wabt flags and the perl rewrites of v1's
+  .wast files) to keep the counts; Option A keeps them by construction.
+- `apps/wasm/src/spec/data.ts` (new): `SPEC_DATA` (URL, archive name, sha256, the two member directories, the file
+  counts), `specRoot()` (`$CTK_SPEC_DIR`, else `$CTK_THIRD_PARTY/wasm-spectest-wazero-1.9.0`, default
+  `_third_party` beside the repository as realworld's), `specDir(suite)` (throws with the fetch command when missing)
+  and `fetchSpecData()`: curl https-only into `$CTK_THIRD_PARTY/archives` (shared with realworld's fetch), sha256 (a
+  wrong archive is deleted), `tar --no-same-owner --no-same-permissions --strip-components=6 MEMBER` into a new
+  directory, anything not a regular file removed, file counts checked, renamed into place. `npm run spec:fetch`.
+  `runner.ts` re-exports `specDir` from it and no longer imports `execFileSync`.
+- `scripts/01-spec-data-vs-gomodcache.sh` records the comparison; run on the laptop:
+  `v1: 3103 files, identical to …/v1/testdata`, `v2: 6052 files, identical to …/v2/testdata`.
+- `npm run -s spec -- v1` on the laptop with the fetched data: `v1: 18830 passed, 0 failed, 430 skipped (text-format
+  modules and unsupported values), 0 refused with another message`.
+- apps/c: deleted `src/wazero.ts`, `test/wazero.test.ts`, `tools/wazero-run/` (Go), the `build:wazero` script; the
+  wazero tests in `sjlj.test.ts` and `wasi-fs.test.ts`; README rows and paragraphs; comments in `fd.c`, `stdio.c`,
+  `wasi-host.c`, `memdir.ts`. realworld: `ENGINES = ['interp', 'native', 'rv32emu']` (all are the default), run.ts's
+  wazero branch, timeout and error pattern, zlib's roundtrip-full run on `native` only.
+- apps/wasm/bench: deleted `wazero/` (Go); `build.ts` no longer builds `bench-wazero` and its `Tools`/`ToolVersions`
+  lose `go` and `wazero`; `run.ts` keeps native, native-novec, `--extra` and `--simd` (now only the extras' SIMD
+  objects); `test/bench-args.test.ts` (which tested `--simd` adding wazero) deleted. README rewritten without wazero,
+  its baseline section replaced by a short "History" that points at the results files and CTK-006's reference.
+- CI (`.github/workflows/test.yml`): `npm run spec:fetch -w apps/wasm` instead of `go mod download`.
+- CTK-008's `11-corpus.ts`, `12-c-testsuite.ts`, `13-gcc-torture.ts` (still the gate's corpus runners, and imported by
+  CTK-011's scripts 22, 23, 40): wazero engine gone; a `THIRD_PARTY` export (`$CTK_THIRD_PARTY`, else `_third_party`
+  beside the repository) is the default `--dir` of 12 and 13 instead of the laptop's absolute path.
+- Merged ctk-011/realworld again at the coordinator's note (1460c6d: origin/main, sqlite-lua, harness docs): 87aff11,
+  no conflict.
+
+### Why
+The user ended the wazero comparison on 2026-12-06; the code to run it (a Go harness, a Go WASI runner, test
+matrices) and the Go toolchain the spec suites needed were the cost left.
+
+### What worked
+`tsc -p apps/wasm`, `tsc -p apps/c` and `tsc -p apps/wasm/bench` are clean; `node --test test/wasi-fs.test.ts` in
+apps/c: `pass 4, fail 0`.
+
+### What didn't work
+A `sed` to change the pgrep pattern in 11-corpus.ts did not match (backslash escaping); done with a short Python
+replacement instead.
+
+### What I learned
+GitHub's tag archive holds the same testdata bytes as the Go module zip: the module zip is the repository at the tag,
+and that directory has no nested `go.mod` that would drop it.
+
+### What was tricky to build
+N/A
+
+### What warrants a second pair of eyes
+- Whether a GitHub tag archive keeps its sha256: GitHub states that tag archives are stable; if one ever changes,
+  `spec:fetch` deletes it and fails with both hashes, and the pin is updated after checking the files.
+- `translate.ts` still says "blocks with parameters … as in Cranelift and wazero": a design lineage, not an engine,
+  so it stays.
+
+### What should be done in the future
+N/A
+
+### Code review instructions
+Start with `apps/wasm/src/spec/data.ts`; then `git show 0634c7e --stat` and this step's bench commit.
+
+### Technical details
+Removed: `apps/c/src/wazero.ts` 36, `apps/c/test/wazero.test.ts` 37, `apps/c/tools/wazero-run/` 87,
+`apps/wasm/bench/wazero/` 174 lines; plus the cases, branches and docs listed above.

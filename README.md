@@ -10,7 +10,7 @@ A composable compiler toolkit, and compilers built on it.
 | [`apps/query`](apps/query) | Q1, a SQL subset: parsed, optimized (rewrite rules, DPccp join ordering, a cost model), lowered to physical plans and executed. |
 | [`apps/tensor`](apps/tensor) | Tix, tensor index notation (`y[i,j] = sum(k) a[i,k] * b[k,j]`) compiled to CUDA: kernels and their tiled variants, chosen at run time by problem size, that compute the language's meaning bit for bit. |
 | [`apps/typed`](apps/typed) | Typed, a small statically typed language with TypeScript's syntax, compiled to RV32IMF images and run on an emulator. |
-| [`apps/wasm`](apps/wasm) | A WebAssembly compiler: a validating front end that is also the reference interpreter, and an x86-64 backend (register allocation over block parameters, a guard-region runtime) measured against wazero. An RV32 backend for the ESP32-P4 is in progress. |
+| [`apps/wasm`](apps/wasm) | A WebAssembly compiler: a validating front end that is also the reference interpreter, and backends for x86-64 (register allocation over block parameters, a guard-region runtime, SIMD, a loop vectorizer), AArch64 and RV32 (the ESP32-P4). |
 | [`packages/rv32`](packages/rv32) | `@go-go-golems/rv32`: RV32IMFC for the ESP32-P4: an encoder whose bytes equal GNU `as` + `ld`, a disassembler, an emulator, code images and a P4 cycle model. |
 
 The repository is an npm-workspaces monorepo. The applications depend on the toolkit through the workspace link, so

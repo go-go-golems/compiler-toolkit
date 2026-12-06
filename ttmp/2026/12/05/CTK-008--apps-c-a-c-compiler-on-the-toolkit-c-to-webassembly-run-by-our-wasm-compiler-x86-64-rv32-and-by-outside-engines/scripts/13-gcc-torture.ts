@@ -18,12 +18,12 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { compileAll, outcomeOf, runEngine, tally } from './11-corpus.ts';
+import { compileAll, outcomeOf, runEngine, tally, THIRD_PARTY } from './11-corpus.ts';
 import type { Engine, Outcome, Program } from './11-corpus.ts';
 
 const argv = process.argv.slice(2);
 const opt = (f: string, d: string) => (argv.includes(f) ? argv[argv.indexOf(f) + 1] : d);
-const dir = opt('--dir', '/home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party/gcc-torture/gcc/testsuite/gcc.c-torture/execute');
+const dir = opt('--dir', join(THIRD_PARTY, 'gcc-torture/gcc/testsuite/gcc.c-torture/execute'));
 const work = opt('--work', join(tmpdir(), 'ctk-gcc-torture'));
 const out = opt('--out', join(work, 'results.json'));
 const jobs = Math.min(4, Number(opt('--jobs', '4')));
@@ -157,7 +157,7 @@ for (const m of mods) results[m.name] = { compile: m.error === null ? { kind: 'p
 
 for (const engine of engines) {
   console.error(`running on ${engine}`);
-  const runs = await runEngine(engine, mods, name => [name], { jobs, work, timeout: { interp: 60000, native: 20000, wazero: 30000, rv32emu: 60000 } });
+  const runs = await runEngine(engine, mods, name => [name], { jobs, work, timeout: { interp: 60000, native: 20000, rv32emu: 60000 } });
   mods.forEach((m, i) => {
     const r = runs[i];
     let o = m.error !== null ? results[m.name].compile : outcomeOf(m, r);

@@ -6,7 +6,6 @@
 //   out/<name>.novec.so      the same without auto-vectorization (-fno-vectorize -fno-slp-vectorize)
 //   out/<name>.selftest.so   the native build with -DBENCH_SELFTEST, for the known-answer tests
 //   out/bench-native         the native driver (driver/native.c)
-//   out/bench-wazero         the wazero harness (wazero/), built offline from the Go module cache
 //
 // Then it checks each module's imports and exports and runs the self-tests.
 //
@@ -47,14 +46,11 @@ export const warnings = ['-Wall', '-Wextra', '-Werror'];
 export interface Tools {
   readonly clang: string;
   readonly rustLld: string;
-  readonly go: string;
 }
 
 export interface ToolVersions {
   readonly clang: string;
   readonly rustLld: string;
-  readonly go: string;
-  readonly wazero: string;
   readonly node: string;
 }
 
@@ -74,7 +70,7 @@ export function findRustLld(): string {
 }
 
 export function findTools(): Tools {
-  return { clang: process.env['CLANG'] ?? 'clang', rustLld: findRustLld(), go: process.env['GO'] ?? 'go' };
+  return { clang: process.env['CLANG'] ?? 'clang', rustLld: findRustLld() };
 }
 
 /** Runs a command; on failure, throws with its output. */
@@ -94,13 +90,9 @@ export function run(
 }
 
 export function toolVersions(tools: Tools): ToolVersions {
-  const goMod = readFileSync(join(benchDir, 'wazero', 'go.mod'), 'utf8');
-  const wazero = /github\.com\/tetratelabs\/wazero (v\S+)/.exec(goMod)?.[1] ?? 'unknown';
   return {
     clang: run(tools.clang, ['--version']).split('\n')[0]!.trim(),
     rustLld: `${run(tools.rustLld, ['-flavor', 'wasm', '--version']).trim()} (${tools.rustLld})`,
-    go: run(tools.go, ['version']).trim(),
-    wazero,
     node: process.version,
   };
 }
@@ -202,11 +194,7 @@ export function build(opts: BuildOptions = {}): BuildResult {
   log(`build: ${names.length} benchmarks → ${outDir}`);
 
   run(tools.clang, ['-O2', ...warnings, '-o', join(outDir, 'bench-native'), join(benchDir, 'driver', 'native.c')]);
-  run(tools.go, ['build', '-o', join(outDir, 'bench-wazero'), '.'], {
-    cwd: join(benchDir, 'wazero'),
-    env: { ...process.env, GOFLAGS: '-mod=mod', GOPROXY: 'off' },
-  });
-  log('build: bench-native, bench-wazero');
+  log('build: bench-native');
 
   for (const name of names) {
     const out = run(join(outDir, 'bench-native'), [join(outDir, `${name}.selftest.so`), '--selftest']);

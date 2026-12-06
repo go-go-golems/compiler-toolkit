@@ -241,7 +241,7 @@ flash; all thirteen checksums equal the host build's.
 - One session for everything keeps the lease short (under five minutes).
 
 ### What worked
-- **ISA probe** (reference doc `reference/01-esp32-p4-hp-core-instruction-set-probe.md`): 90 probes per core, both
+- **ISA probe** (reference doc `reference/03-esp32-p4-hp-core-instruction-set-probe.md`): 90 probes per core, both
   cores identical. Illegal (`mcause 0x30000002`, `mtval` = the instruction): all of Zba, Zbb, Zbs, Zbc, Zbkb, Zicond,
   Zfa, Zfhmin. Executed with the right result: all of Zcb (11) and Zcmp (4), `amoadd.w`, the four hardware-loop setups
   (10, 7, 5, 4 iterations as asked). `jvt` reads 0. `misa = 0x40901125`. Hardware loop: 2008 cycles for 1000

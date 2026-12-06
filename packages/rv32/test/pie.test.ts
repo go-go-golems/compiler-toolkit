@@ -197,6 +197,28 @@ test('the cycle model charges PIE as measured on the board', () => {
   assert.equal(per(loopCycles(rep(4, () => [{ op: 'sw', rs2: X.a3, rs1: X.a2, imm: 12 }, { op: 'esp.vld.128.ip', args: [2, X.a2, 0] }])), 4), 2);
   assert.equal(per(loopCycles(rep(4, () => [{ op: 'esp.vst.128.ip', args: [1, X.a2, 0] }, { op: 'esp.vld.128.ip', args: [2, X.s8, 0] }])), 4), 0);
   // the registers the model tracks
-  assert.deepEqual(pieRegs('esp.vld.128.ip', [2, X.a2, 16]), { srcs: [X.a2], dsts: [34, X.a2], lat: [2, 1], mem: 1 });
-  assert.deepEqual(pieRegs('esp.vmul.s32.s16xs16', [0, 1, 2, 3]), { srcs: [34, 35], dsts: [32, 33], lat: [2, 2], mem: 0 });
+  assert.deepEqual(pieRegs('esp.vld.128.ip', [2, X.a2, 16]), { srcs: [X.a2], dsts: [34, X.a2], lat: [2, 1], mem: 1, bytes: 16 });
+  assert.deepEqual(pieRegs('esp.vmul.s32.s16xs16', [0, 1, 2, 3]), { srcs: [34, 35], dsts: [32, 33], lat: [2, 2], mem: 0, bytes: 0 });
+});
+
+test('the cycle model: a PIE store across a cache line touches both lines, and a load of its bytes waits', () => {
+  // vst.128 at DATA + 0x3c writes 0x3c..0x4b, the end of one 64-byte line and the start of the next (stores are not
+  // rounded down). Both lines miss and become dirty; the load from the second line right after hits, and waits as a
+  // load of bytes the previous instruction stored does. (PR #9 review: only the first line was modeled.)
+  const m = machine([
+    { op: 'li', rd: X.a4, imm: DATA + 0x3c },
+    { op: 'esp.vst.128.ip', args: [0, X.a4, 0] },
+    { op: 'lw', rd: X.a5, rs1: X.a4, imm: 4 },
+  ]);
+  const cm = new CycleModel(m, P4_V1);
+  const r = cm.call(BASE, [], { sp: 0x4ff01000 });
+  assert.equal(r.reason, 'return');
+  const c = cm.counters();
+  assert.equal(c.mem.l1dAcc, 3);
+  assert.deepEqual(c.l1d, { hits: 1, misses: 2 });
+  assert.equal(c.ev['s.psram'], 2);
+  assert.equal(c.ev['hz.other'], 1);
+  assert.equal(pieRegs('esp.vst.128.ip', [0, X.a4, 0]).bytes, 16);
+  assert.equal(pieRegs('esp.vst.l.64.ip', [0, X.a4, 0]).bytes, 8);
+  assert.equal(pieRegs('esp.vadd.s32', [2, 0, 1]).bytes, 0);
 });

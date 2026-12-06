@@ -1,0 +1,245 @@
+{
+ "name": "quickjs",
+ "rung": 8,
+ "title": "QuickJS",
+ "version": "2026-06-04",
+ "licence": "MIT",
+ "homepage": "https://bellard.org/quickjs/",
+ "archives": [
+  {
+   "url": "https://bellard.org/quickjs/quickjs-2026-06-04.tar.xz",
+   "sha256": "b376e839b322978313d929fd20663b11ba58b75df5a46c126dd19ea2fa70ad2a"
+  }
+ ],
+ "root": "quickjs-2026-06-04",
+ "include": [
+  "."
+ ],
+ "defines": {
+  "_GNU_SOURCE": "1",
+  "CONFIG_VERSION": "\"2026-06-04\""
+ },
+ "refFlags": [
+  "-O2",
+  "-fwrapv",
+  "-Wno-error=implicit-function-declaration"
+ ],
+ "programs": [
+  {
+   "name": "qjs",
+   "sources": [
+    "ours:quickjs-wasm32.c",
+    "libregexp.c",
+    "libunicode.c",
+    "cutils.c",
+    "dtoa.c",
+    "quickjs-libc.c",
+    "qjs.c",
+    "ours:repl-none.c"
+   ],
+   "stackSize": 2097152,
+   "runs": [
+    {
+     "name": "hello",
+     "args": [
+      "hello.js"
+     ],
+     "files": [
+      {
+       "from": "ours:hello.js",
+       "to": "hello.js"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "stdoutContains": [
+       "hello 3 0.30000000000000004 9007199254740992 1e+21 123.46"
+      ],
+      "stderrEmpty": true
+     },
+     "timeout": {
+      "interp": 2400000,
+      "rv32emu": 2400000
+     }
+    },
+    {
+     "name": "test_closure",
+     "args": [
+      "tests/test_closure.js"
+     ],
+     "files": [
+      {
+       "from": "tests",
+       "to": "tests"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "stderrEmpty": true
+     },
+     "timeout": {
+      "interp": 2400000,
+      "rv32emu": 2400000
+     }
+    },
+    {
+     "name": "test_language",
+     "args": [
+      "tests/test_language.js"
+     ],
+     "files": [
+      {
+       "from": "tests",
+       "to": "tests"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "stderrEmpty": true
+     },
+     "timeout": {
+      "interp": 2400000,
+      "rv32emu": 2400000
+     }
+    },
+    {
+     "name": "test_builtin",
+     "args": [
+      "--std",
+      "tests/test_builtin.js"
+     ],
+     "files": [
+      {
+       "from": "tests",
+       "to": "tests"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "stderrEmpty": true
+     },
+     "timeout": {
+      "interp": 2400000,
+      "rv32emu": 2400000
+     }
+    },
+    {
+     "name": "test_loop",
+     "args": [
+      "tests/test_loop.js"
+     ],
+     "files": [
+      {
+       "from": "tests",
+       "to": "tests"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "stderrEmpty": true
+     },
+     "timeout": {
+      "interp": 2400000,
+      "rv32emu": 2400000
+     }
+    },
+    {
+     "name": "test_bigint",
+     "args": [
+      "tests/test_bigint.js"
+     ],
+     "files": [
+      {
+       "from": "tests",
+       "to": "tests"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "stderrEmpty": true
+     },
+     "timeout": {
+      "interp": 2400000,
+      "rv32emu": 2400000
+     }
+    },
+    {
+     "name": "test_cyclic_import",
+     "args": [
+      "tests/test_cyclic_import.js"
+     ],
+     "files": [
+      {
+       "from": "tests",
+       "to": "tests"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "stderrEmpty": true
+     },
+     "timeout": {
+      "interp": 2400000,
+      "rv32emu": 2400000
+     }
+    },
+    {
+     "name": "test_std_wasi",
+     "args": [
+      "tests/test_std_wasi.js"
+     ],
+     "files": [
+      {
+       "from": "tests",
+       "to": "tests"
+      },
+      {
+       "from": "ours:test_std_wasi.js",
+       "to": "tests/test_std_wasi.js"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "stdoutContains": [
+       "test_std_wasi: 8 tests run"
+      ],
+      "stderrEmpty": true
+     },
+     "timeout": {
+      "interp": 2400000,
+      "rv32emu": 2400000
+     }
+    }
+   ]
+  }
+ ],
+ "workarounds": [
+  {
+   "what": "quickjs.c is compiled through ours:quickjs-wasm32.c, which defines __EMSCRIPTEN__ and CONFIG_STACK_CHECK for that translation unit before including it: DIRECT_DISPATCH 0 (the interpreter loop is a switch), no CONFIG_ATOMICS (no Atomics object), the stack check kept",
+   "why": "quickjs.c sets DIRECT_DISPATCH (computed goto, which ctk-c refuses) and CONFIG_ATOMICS (threads) from the platform, not from -D options; __EMSCRIPTEN__ is QuickJS's own wasm32 configuration. The clang reference build uses the same file, so both compilers build the same configuration"
+  },
+  {
+   "what": "ours:repl-none.c gives qjs.c an empty qjsc_repl bytecode",
+   "why": "the REPL's bytecode is made by a native qjsc from repl.js; every run here names a script, so the interactive mode is never entered"
+  },
+  {
+   "what": "test_std.js runs through ours:test_std_wasi.js, which writes test_std.js without the calls of test_popen, test_os and test_os_exec and imports it",
+   "why": "those three need processes (os.exec, popen, pipes) and symbolic links, which a WASI command does not have; the other eight tests of test_std.js run unchanged"
+  }
+ ],
+ "notes": [
+  "qjs as QuickJS's Makefile links it (qjs.c, quickjs.c, libregexp.c, libunicode.c, cutils.c, dtoa.c, quickjs-libc.c), with the Makefile's -D_GNU_SOURCE -DCONFIG_VERSION; the reference build also gets the Makefile's -fwrapv. The Makefile itself is not run for these builds. clang 18 makes an implicit declaration an error; qjs.c calls malloc_usable_size without malloc.h when neither __linux__ nor __GLIBC__ is defined (ctk-c warns and goes on), so the reference build takes -Wno-error=implicit-function-declaration: the implicit int is the size_t of wasm32.",
+  "On wasm32 quickjs.h takes the NaN-boxing representation (JS_NAN_BOXING: JSValue is a uint64_t), which a native 64-bit build does not; where the native qjs and the wasm32 builds differ for that reason, the wasm32 reference build decides.",
+  "Oracles: each test file's own asserts (an exception ends qjs with exit 1 and the message on stderr), the reference build (clang wasm32 + ctk-c's C library) giving the same stdout and exit code, and QuickJS's Makefile `test` target built natively (gcc), whose results are recorded in the diary.",
+  "Not run: test_worker.js (os.Worker needs threads: pthread_create fails with EAGAIN in a WASI module), test_bjson.js (a native module loaded with dlopen), test_rw_handler.js (pipes), microbench.js (a benchmark: timed separately).",
+  "The interpreter and the RV32 emulator get 40 minutes a run: until the basic-block scheme lowers a switch to a br_table, every opcode dispatch of JS_CallInternal (237 cases, compiled in that scheme for its 210 gotos) is a chain of comparisons. Every run must also leave stderr empty: an assertion that fails in a timer's callback is reported there, with exit 0."
+ ]
+}

@@ -396,3 +396,43 @@ The TypeScript conversion is commit 8c43bd7 on `ctk-002/typescript` (the monorep
 
 ### Remaining requirements and next action
 - Push and a PR when the user asks; publishing 0.2.0 is the user's call. Then the first application ticket (query).
+
+## Step 6: The pull request, the vault report, and the three application tickets
+
+The user asked for a report, a PR and the three compilers in one message. The PR came first, then the report, which
+cites it. The compilers are now three tickets, each worked by its own agent in its own worktree.
+
+### Prompt Context
+**User prompt (verbatim):** "ok,  write a detailed project report for the obsidian vault as a deep dive technical
+analysis blog post using a textbook writing style (no analogies, see skill).      
+ Commit and push the bsidian vault when done (go-go-parc vault).   
+
+Then, build all 3 compilers. each with their own ticket. Make a PR before that"
+**Assistant interpretation:** Open a PR for this branch; write a textbook-style deep-dive report on CTK-002 in the
+go-go-parc vault and push it; then port the three workbench languages as `apps/query`, `apps/tensor`, `apps/typed`,
+one ticket each.
+**Inferred user intent:** The TypeScript toolkit reviewed as a PR and documented durably, then the real applications.
+
+### Evidence and commits
+- `git push -u origin ctk-002/typescript`; `gh pr create …` → https://github.com/go-go-golems/compiler-toolkit/pull/1.
+- Vault: `Projects/2026/12/05/PROJECT REPORT - compiler-toolkit - The Toolkit in TypeScript - An IR as a Type, the
+  Same JavaScript Underneath, and a Monorepo for Its Compilers - A Technical Deep Dive.md` (7,563 words), go-go-parc
+  commit `7101321`, pushed. Only that file was staged; other untracked vault files are not mine.
+- Rereading the draft against this diary found two errors before the push: section cross-references off by one, and
+  section 6 attributing the `Val<any>` defect to the types test (it came from the conversion; the types test's third
+  failure, line 83, was the fragment builder member returning `any`). Both corrected.
+- Application tickets, each on its own branch from `3bf3246`, in worktrees under
+  `~/code/wesen/go-go-golems/compiler-toolkit-wt/`: CTK-003 `ctk-003/query`, CTK-004 `ctk-004/tensor`, CTK-005
+  `ctk-005/typed`. `npm ci` in each; the toolkit's `npm test` 32/32 in both modes there.
+- Reference: the workbench at origin/main `49c5da5`, a detached worktree in the session scratch directory, `npm ci` and
+  `npm run build`; `node tools/query.mjs corpus/query/star/main.sql --rows 3` prints the plans.
+
+### Noteworthy decisions or failures
+- No GPU here (`nvcc not found`, `CUDA_REMOTE_HOST` unset). The tensor port's brief asks for a C target of the same
+  schedules, run with gcc against the f32 evaluator, plus a structural comparison of the CUDA source with the
+  workbench's, and an optional syntax check with clang.
+- Each application agent keeps its own diary in its ticket and may change the toolkit only in small separate commits
+  with tests, to be merged afterwards.
+
+### Remaining requirements and next action
+- Review and integrate the three branches as their agents finish.

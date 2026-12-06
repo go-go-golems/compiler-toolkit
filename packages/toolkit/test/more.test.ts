@@ -166,6 +166,81 @@ test('the greedy driver stops rules that never settle', () => {
   });
 });
 
+test('b.origin(...values): a rebuilt value names the values it stands for, and its trace reaches the source', () => {
+  const mod = Mini.module();
+  const f = mod.fn('f', ['a', 'b'], (b, a, x) => {
+    b.loc('f.js:1', 'return a * b + a');
+    b.ret(b.add(b.mul(a, x), a));
+  });
+  // a pass rebuilds a + a*b as a*b + a (operands swapped): the new add stands for the old one
+  const rebuild = tk.pass('swap').run(fn => {
+    const add = fn.values('add')[0];
+    const b = fn.builder(add).origin(add);
+    const swapped = b.add(add.args[1], add.args[0]);
+    b.origin();
+    const fresh = b.const({ value: 0 });
+    add.replaceWith(swapped);
+    void fresh;
+  });
+  mod.apply(rebuild).apply(tk.std.dce);
+  const swapped = f.values('add')[0];
+  assert.equal(swapped.origin().length, 1);
+  assert.equal(swapped.origin()[0].kind, 'add');
+  // the rebuilt add (made by the pass), the add it stands for (built by the frontend), the source position
+  assert.deepEqual(
+    swapped.trace().rows.map(r => [r.ir, r.text, r.how]),
+    [
+      ['mini', '%4 = add %a, %2', 'swap'],
+      ['mini', '%3 = add %2, %a', ''],
+      ['source', 'return a * b + a', 'f.js:1'],
+    ],
+  );
+  assert.equal(mod.run('f', [3, 4]), 15);
+  // origin() forgets: a value built after it has no origin
+  const other = mod.fn('g', ['a'], (b, a) => b.ret(b.origin(a).origin().add(a, a)));
+  assert.equal(other.values('add')[0].origin().length, 0);
+  assert.throws(() => f.builder().origin(1 as never), /origin\(…\) takes values, got number 1/);
+});
+
+test('as-patterns bind the values a pattern matches, inner ones included', () => {
+  const mod = Mini.module();
+  const g = mod.fn('g', ['a', 'b'], (b, a, x) => b.ret(b.add(b.mul(a, x), b.mul(a, x))));
+  const seen: string[][] = [];
+  const factor = tk
+    .rules('factor', Mini)
+    .rule('twice')
+    .match('s@add(m@mul(x, y), n@mul(x, y))')
+    .when(({ s, m, n }) => (seen.push([s.kind, m.kind, n.kind, `${m !== n}`]), m !== n))
+    .to(({ m }, b) => b.shl(m, b.const(1)));
+  g.apply(tk.pass('factor').rules(factor)).apply(tk.std.dce);
+  assert.deepEqual(seen, [['add', 'mul', 'mul', 'true']]);
+  assert.deepEqual([g.values('mul').length, g.values('add').length, g.values('shl').length], [1, 0, 1]);
+  assert.equal(mod.run('g', [3, 5]), 30);
+
+  // the same name twice is the same value
+  const same = tk.rules('same', Mini).rule('r').match('s@add(m@mul, m@mul)').to(({ m }) => m);
+  assert.deepEqual([...same.list[0].vars], ['s', 'm']);
+  const h = mod.fn('h', ['a'], (b, a) => {
+    const m = b.mul(a, a).named('m');
+    b.ret(b.add(m, m));
+  });
+  const k = mod.fn('k', ['a'], (b, a) => b.ret(b.add(b.mul(a, a), b.mul(a, a))));
+  mod.apply(tk.pass('same').rules(same));
+  assert.equal(String(h.entry.terminator), 'ret %m');
+  assert.equal(k.values('add').length, 1); // two muls, two values: no match
+
+  // an as-name is a name, and an op pattern follows its @
+  assert.throws(() => tk.rules('bad', Mini).rule('r').match('add@mul(x, y)'), {
+    message: "pattern 'add@mul(x, y)': 'add@…' binds a name: 'add' is not one",
+  });
+  assert.throws(() => tk.rules('bad', Mini).rule('r').match('add(s@x, y)'), {
+    message: "pattern 'add(s@x, y)': 's@…' needs an op pattern after the @",
+  });
+  assert.throws(() => tk.rules('bad', Mini).rule('r').match('a@b@add(x, y)'), {
+    message: "pattern 'a@b@add(x, y)': 'a@b@…' binds two names to one value",
+  });
+});
+
 test('a lowering refuses to be applied in place', () => {
   const mod = Mini.module();
   sum(mod);
@@ -332,6 +407,43 @@ test('an analysis method taken out of its result checks freshness when called', 
   assert.throws(() => size(), {
     message: 'size of sum is from revision 21, and sum is now at revision 22: call sum.get(size) again',
   });
+});
+
+test('tk.choose per function keeps the cheapest alternative of each function', () => {
+  const mod = Mini.module();
+  mod.fn('p', ['x'], (b, x) => b.ret(b.add(x, b.const(0))));
+  mod.fn('q', ['x'], (b, x) => b.ret(b.mul(x, b.const(1))));
+  mod.fn('r', ['x'], (b, x) => b.ret(b.lt(x, x)));
+  const same = (kind: 'add' | 'mul', unit: number) =>
+    tk.pass(`${kind}-${unit}`).each(v => {
+      if (v.is(kind) && v.arg(1).is('const', { value: unit })) v.replaceWith(v.arg(0));
+    });
+  const A = tk.seq(same('add', 0), tk.std.dce),
+    B = tk.seq(same('mul', 1), tk.std.dce);
+  const before = mod.snapshot();
+  mod.apply(tk.choose([A, B], f => f.size, { per: 'fn' }));
+  assert.deepEqual(
+    mod.fns.map(f => [f.name, String(f.entry.terminator), f.module === mod]),
+    [
+      ['p', 'ret %x', true],
+      ['q', 'ret %x', true],
+      ['r', 'ret %1', true],
+    ],
+  );
+  // each function's record; r costs the same either way, and a tie keeps the first alternative
+  assert.deepEqual(
+    mod.choices.map(c => [c.fn, c.picked === A.name ? 'A' : 'B', c.costs.map(k => k.cost)]),
+    [
+      ['p', 'A', [1, 3]],
+      ['q', 'B', [3, 1]],
+      ['r', 'A', [2, 2]],
+    ],
+  );
+  assert.equal(String(mod.diff(before)), 'p  3 -> 1 values\n  choose: adopt 1\nq  3 -> 1 values\n  choose: adopt 1\nr  2 -> 2 values\n  choose: adopt 1');
+  assert.throws(() => before.apply(tk.choose([A, B], f => f.size, { per: 'fn' })), {
+    message: `snapshot ${before.label} is read-only: .clone() gives an editable copy`,
+  });
+  assert.throws(() => mod.adopt(before, ['s']), { message: "module has no function 's'" });
 });
 
 test('a snapshot cannot adopt: tk.choose on a snapshot throws and changes nothing', () => {

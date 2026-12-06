@@ -1242,6 +1242,15 @@ export class Builder<S extends Shape = any> {
     this._loc = where === null || where === undefined ? null : { where, text: text ?? '' };
     return this.self as unknown as this;
   }
+  /**
+   * the values the next values are made from: their origin(), which a trace follows (a pass that rebuilds values
+   * names what each rebuilt value stands for); origin() forgets them
+   */
+  origin(...values: Value<any>[]): this {
+    for (const v of values) if (!(v instanceof Value)) throw new TypeError(`origin(…) takes values, got ${describe(v)}`);
+    this._origin = values;
+    return this.self as unknown as this;
+  }
   _make(op: Op, a: unknown[], extra: Place = {}): Val<S> {
     let n = 0;
     while (n < a.length && a[n] instanceof Value) n++;

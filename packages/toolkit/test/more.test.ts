@@ -166,6 +166,42 @@ test('the greedy driver stops rules that never settle', () => {
   });
 });
 
+test('b.origin(...values): a rebuilt value names the values it stands for, and its trace reaches the source', () => {
+  const mod = Mini.module();
+  const f = mod.fn('f', ['a', 'b'], (b, a, x) => {
+    b.loc('f.js:1', 'return a * b + a');
+    b.ret(b.add(b.mul(a, x), a));
+  });
+  // a pass rebuilds a + a*b as a*b + a (operands swapped): the new add stands for the old one
+  const rebuild = tk.pass('swap').run(fn => {
+    const add = fn.values('add')[0];
+    const b = fn.builder(add).origin(add);
+    const swapped = b.add(add.args[1], add.args[0]);
+    b.origin();
+    const fresh = b.const({ value: 0 });
+    add.replaceWith(swapped);
+    void fresh;
+  });
+  mod.apply(rebuild).apply(tk.std.dce);
+  const swapped = f.values('add')[0];
+  assert.equal(swapped.origin().length, 1);
+  assert.equal(swapped.origin()[0].kind, 'add');
+  // the rebuilt add (made by the pass), the add it stands for (built by the frontend), the source position
+  assert.deepEqual(
+    swapped.trace().rows.map(r => [r.ir, r.text, r.how]),
+    [
+      ['mini', '%4 = add %a, %2', 'swap'],
+      ['mini', '%3 = add %2, %a', ''],
+      ['source', 'return a * b + a', 'f.js:1'],
+    ],
+  );
+  assert.equal(mod.run('f', [3, 4]), 15);
+  // origin() forgets: a value built after it has no origin
+  const other = mod.fn('g', ['a'], (b, a) => b.ret(b.origin(a).origin().add(a, a)));
+  assert.equal(other.values('add')[0].origin().length, 0);
+  assert.throws(() => f.builder().origin(1 as never), /origin\(…\) takes values, got number 1/);
+});
+
 test('as-patterns bind the values a pattern matches, inner ones included', () => {
   const mod = Mini.module();
   const g = mod.fn('g', ['a', 'b'], (b, a, x) => b.ret(b.add(b.mul(a, x), b.mul(a, x))));

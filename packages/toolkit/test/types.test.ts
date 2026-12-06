@@ -39,6 +39,12 @@ test('a builder has one typed method per op; values of an op have its attributes
   const two = b.const({ value: 2 }); // the attributes as an object
   const s = b.add(one, two);
   expect<Equal<typeof s.kind, 'add'>>();
+  // origin(…) and loc(…) return the builder: op methods chain after them
+  const t = b.origin(s).loc('t.js:1').add(s, one);
+  expect<Equal<typeof t.kind, 'add'>>();
+  // @ts-expect-error: origin takes values
+  assert.throws(() => b.origin(1));
+  b.origin();
   // a variadic op; an optional attribute is optional, and typed where present
   const c = b.call(one, two, s, { callee: 'f' });
   expect<Equal<typeof c.tail, boolean | undefined>>();

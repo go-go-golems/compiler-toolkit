@@ -505,7 +505,9 @@ fn imported(%7) {
 ```
 
 `b.loc(where, text)` sets the source position of the values built next, and `b.loc(null)` forgets it. A position shows
-at the end of a value's trace (section 13).
+at the end of a value's trace (section 13). `b.origin(...values)` sets what the values built next are made from, and
+`b.origin()` forgets it: a pass that rebuilds part of a function with `fn.builder(…)` instead of `replaceWith` names, for
+each new value, the old values it stands for, so their traces still reach the source.
 
 ```js
 const located = mod.fn('located', ['x'], (b, x) => {
@@ -1283,8 +1285,9 @@ Three records follow from that:
 - `v.history()`: what happened to the value, oldest first: `created by build`, `peephole: mul-pow2: replaced by %6`,
   `licm: moved to entry`, `user: arg 1 set to %a`, and so on.
 - `v.origin()`: the values it was made from. A replacement built in `replaceWith` or by a rule has the replaced value;
-  a lowered value has its source value; a cloned value has the value it copies. A value built by a frontend has none,
-  but may have a source position, `v.loc`, from `b.loc(where, text)`.
+  a lowered value has its source value; a cloned value has the value it copies; a value built after
+  `b.origin(...values)` has those values. A value built by a frontend has none, but may have a source position,
+  `v.loc`, from `b.loc(where, text)`.
 - `v.trace()`: the chain of origins, newest first, one row per value: its IR, how it prints, and who made it. A value
   and its clones are one row, and building or being replaced is not shown, as the row above already says it. The chain
   ends with the source position. It returns `{ rows, toString(), print() }`.
@@ -1667,6 +1670,7 @@ An op (`v.op`, `IR.ops.get(name)`) has `name`, `ir`, `spec`, `args` (the count o
 | `before(value)` | insert before a value; returns the builder |
 | `id(n)` | the next value with a result takes the id `n`; returns the builder |
 | `loc(where, text = '')`, `loc(null)` | the source position of the values built next, or none; returns the builder |
+| `origin(...values)`, `origin()` | the values the values built next are made from (their `origin()`, followed by `trace()`), or none; returns the builder |
 | `fn`, `ir` | the function (an expression graph for `IR.builder()`), the IR |
 | `br(block)`, `cbr(cond, then, else)`, `ret(value)` | `tk.frag.cfg`'s terminators; return the builder |
 | `phi()` | `tk.frag.ssa`: a phi at the start of the current block |

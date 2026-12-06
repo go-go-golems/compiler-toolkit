@@ -178,7 +178,8 @@ change values in place, through a few mutations:
 Each mutation records who made it: the running pass (`dce`), the rule inside a pass (`peephole: mul-pow2`), the
 lowering, `build` inside `mod.fn`'s body, or `user` outside any of them. That record is the provenance.
 `v.history()` lists what happened to a value, `v.origin()` gives the values it was made from, and `v.trace()` follows
-the origins back to the source position given with `b.loc(where, text)`.
+the origins back to the source position given with `b.loc(where, text)`. A pass that rebuilds values with a builder
+names what each stands for with `b.origin(...values)`.
 
 ```js
 const f = mod.fn('twice', ['x'], (b, x) => b.ret(b.mul(x, b.const(2))));

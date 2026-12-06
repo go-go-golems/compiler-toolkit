@@ -374,3 +374,136 @@ test:gpu` passed (9/9) on the GB10 before the commit.
 
 ### Remaining requirements and next action
 - Measured autotuning (optional) is not ported. No push, PR or publish, per the brief.
+
+## Step 5: The README as a showcase of the language, the compiler and the toolkit
+
+The coordinator passed on a new request from the user: rewrite `apps/tensor/README.md` as a showcase. The README now
+follows the attention program through every stage. Every output block in it comes from a real run, and every code
+excerpt is quoted from the current source. A new script regenerates both kinds of block, or checks that they are
+current. Writing it turned up one gap in the language's bounds check, which the port inherits from the workbench, and
+one wrong description of `TK_CHECKS` in my own Step 3.
+
+### Prompt Context
+**User prompt (verbatim):** "4for each, also make a really nice ReADME to showcase the framework and the language and the way its compiller works"
+**Assistant interpretation:** The request came through the coordinator. "For each" means each of the three
+compilers, so this one is Tix's. The coordinator's brief fixes:
+- **Audience:** a developer who knows compilers but not the toolkit.
+- **Style:** the textbook-authoring skill.
+- **Structure:** opening, language tour, one program through every stage with real output and code excerpts,
+  toolkit table and misfits, checking, running, layout, relation to the workbench.
+- **Rules:**
+  - every output comes from a real run;
+  - a numbered script regenerates or checks the outputs;
+  - each excerpt is quoted from a named file;
+  - the root README stays untouched.
+
+**Inferred user intent:** Three READMEs that read as a set and show what the toolkit is for, using compilers that
+actually work.
+**Commit (code):** the commit after this entry — "CTK-004: apps/tensor README as a showcase; tix --eval, stdin,
+--print passes/notation, schedule in words; script 03".
+
+### What I did
+- **Rewrote `apps/tensor/README.md` (1,212 lines).**
+  - The opening shows matmul's source and its stage-2 kernel.
+  - The language tour covers shapes and binder extents, the bounds check, explicit indices, reductions and their
+    order, empty extents, binary32 semantics and errors, and ends with the grammar.
+  - Section 2 follows attention. It shows:
+    - the Tix IR after parsing, and a mermaid graph of one statement;
+    - each of `inline`, `split-sum` and `contract`, with the toolkit's diff;
+    - `fma`, on layernorm;
+    - the unfused and fused kernels IR;
+    - the schedule in words (loop nests, launch rules, the gate);
+    - split-k with warp lanes;
+    - the kernel traces;
+    - the CUDA kernel list, the tiled inner loop, and the host's launch rules.
+  - Section 2 also has 16 excerpts of 7 to 25 lines each, covering `tk.ir`, the matched-value rule, the passes, the
+    analysis and the stage graph.
+  - Then the toolkit table and its three misfits, the checks (with the GB10 output), running, the layout, and the
+    relation to the workbench.
+- **Added CLI features the README needed, all real features:**
+  - `-` reads the program from stdin.
+  - `--eval NAME=JSON` evaluates on nested-array inputs, and `--f64` evaluates in binary64.
+  - `--print notation` prints the function after the passes, in Tix notation.
+  - `--print passes` prints, per pass, `mod.diff(snapshot)` and the function after it.
+  - `--print schedule` now prints `scheduleText`, a new function in `src/schedule.ts`: the kernels with their reasons,
+    gates, loop nests and launch rules.
+  - Syntax errors are printed as `file:line:col: message`, followed by the source line and a caret.
+  - Without `--print`, a command with `--check`, `--gpu` or `--eval` no longer prints the CUDA unit.
+  - The GPU verdict now reads `N case-runs, C cases in M modes`.
+- **Tests.** `test/schedule.test.ts` covers stdin, `--eval`, `--print passes`, the caret output and `scheduleText`.
+  `npm test`: 30/30.
+- **Script `scripts/03-readme-outputs.ts`.** It understands three markers, each an HTML comment above a fenced
+  block:
+  - `<!-- output: CMD -->`: the block is `$ CMD` and what CMD printed (bash, in `apps/tensor`);
+  - `<!-- output gpu: CMD -->`: the same, run only with `--gpu`;
+  - `<!-- excerpt: FILE /START/ /END/ -->`: the file's lines from START through END.
+
+  It has two modes, `--write` and check (the default). With `--only TEXT` it runs only the blocks whose command
+  contains TEXT. The last check printed `47 blocks, 0 not current (GPU blocks not run)`. The two GPU blocks were run
+  with `--gpu` on the GB10 (2 min 45 s).
+
+### Why
+- The rule that every output comes from a real run is easiest to keep when a script owns the blocks. Writing output
+  by hand would drift from the compiler on its next change.
+- The new CLI stages exist so that the README can show each stage with a command a reader can type, rather than
+  with a scratch script.
+
+### What worked
+- `CUDA_REMOTE_HOST=manuel@bling.local npx tix corpus/attention.tix --gpu` printed
+  `tix: GPU agrees with the f32 meaning: 160 case-runs, 40 cases in 4 modes [{"gate":"fused","variant":0},...]`.
+- `npm run test:gpu | grep` printed the units per program (attention 10, conv2d 7, layernorm 7, matmul 7, mlp 10,
+  schedule-features 47, softmax 7), then `ℹ tests 9`, `ℹ pass 9`, `ℹ fail 0`.
+
+### What didn't work
+- **The script's first `--write` mangled the README.** Its block pattern, `\n([\s\S]*?)\n````, needs a newline
+  before the closing fence, so an empty block (` ```text ` followed directly by ` ``` `) matched through to the next
+  block's fence and swallowed the prose between them. The script reported `23 blocks, 22 rewritten` where the
+  README had 45 markers. The pattern now stops at the first line that is only ` ``` `. I restored the README by
+  writing the template again.
+- **My first `shift` example, `y[i]: f32[N-1] = x[i+1] - x[i]`, is not a valid program.** The CLI printed
+  `stdin:1:61: Inconsistent extent`. A binder used alone as an index takes that axis's extent, and the annotation
+  says `N-1` while `x[i]` says `N`. The README now shows the valid shift and this error, with the rule.
+- **`--gpu` printed the whole CUDA unit before its verdict,** because `cuda` was the default stage. Fixed as above.
+
+### What I learned
+- **The bounds check has a gap.** `checkBounds` in `src/parser.ts` decides only when the distance between an index's
+  range and its axis is a constant: `(!excess.terms.length && excess.constant >= 0)`. A bound that depends on the
+  symbols is accepted unchecked. The workbench's parser has the same line (its `src/tensor/parser.ts:69`).
+  `fn f(x: f32[N], w: f32[M]): f32[M] { y[i]: f32[M] = x[i+0] + w[i]; return y; }` parses, and
+  `--eval 'x=[1]' --eval 'w=[1, 2, 3]'` gives `y: f32[3] = [2, NaN, NaN]`. The CUDA for it would read past the end
+  of `x`'s buffer. The README states the gap and shows this run. Fixing the parser would mean refusing reads whose
+  bound is undecided, and every corpus program's bounds would need checking against that.
+- **Correction to Step 3** (note by the same agent, Step 5): Step 3 says `npm test` runs "with `TK_CHECKS=1` (the
+  toolkit's invariant checks after each pass)". Guide section 15 says the checks mode is different: proxies that
+  turn a misspelled member into an error, analysis results that throw once their function has changed, and an error
+  for an analysis read a pass did not declare in `.needs`. The README describes it that way.
+- **The fusion rule matters on attention.** Run alone, `decideFusion` gives
+  `block[score,shift,e,z,weight,out]`, and `chooseFusion` gives `thread[score] block[shift,e,z,weight] thread[out]`.
+  The README states that, measured, instead of saying that the tiled kernel is faster.
+
+### What was tricky to build
+- **The README must read well with the outputs in place, while the script owns the blocks.** I wrote the prose
+  against outputs captured beforehand. After each `--write` I reread the blocks the prose describes, and corrected
+  three explanations to match them:
+  - the coordinate decode order in the opening;
+  - the fusion decision;
+  - the way modes pair variants with gate sides.
+
+### What warrants a second pair of eyes
+- **The bounds-check gap.** It is real and inherited. Whether to fix it, which would break byte identity only if a
+  corpus program relies on it, is a decision for the user.
+- **Long command lines.** Some output commands (the `sed` that cuts the tiled inner loop) are long. They are honest,
+  but not pretty.
+
+### What should be done in the future
+- Decide on the bounds-check gap. The fix would be to refuse a read unless its excess is a negative constant.
+
+### Code review instructions
+- Read `apps/tensor/README.md` on GitHub, where the mermaid blocks render.
+- Run `node --conditions=ctk-source ttmp/2026/12/05/CTK-004*/scripts/03-readme-outputs.ts`. It should print
+  `0 not current`.
+- Look at `scheduleText` in `src/schedule.ts` and the new options in `bin/tix.ts`.
+
+### Technical details
+- The README has 47 marked blocks: 31 outputs, of which 2 need the GPU, and 16 excerpts. The counts come from
+  `grep -c` on each marker kind (29, 2 and 16).

@@ -523,3 +523,47 @@ export function warpPass(tix: TixFn, kernels: readonly string[]) {
     }
   });
 }
+
+// ---- reading a schedule ----
+
+const loopText = (l: Loop) => `${l.id} ${l.bind}${l.factor === null ? '' : ` x${l.factor}`}`;
+const armText = (a: VariantArm) =>
+  a.variant === 0 && a.minBlocks === 0
+    ? 'else variant 0'
+    : `variant ${a.variant} if blocks >= ${a.minBlocks} per SM${a.minTerms ? ` and terms >= ${a.minTerms}` : ''}`;
+/**
+ * The schedule in words, kernel by kernel, in launch order: what each kernel computes and reads, why its statements
+ * share it, and for a contraction its loop nests (outermost first) and launch rule; for a gated rows kernel its gate.
+ */
+export function scheduleText(f: KernelsFn): string {
+  const lines: string[] = [];
+  for (const k of kernelValues(f)) {
+    const g = k.attrs.group as FusionGroup;
+    lines.push(
+      `${g.kernel}: ${k.kind}${k.attrs.warp ? ' (one warp per element)' : ''} [${g.statements.join(', ')}] ` +
+        `reads ${k.args.map(a => a.name).join(', ') || 'nothing'}, stores ${g.stored.join(', ')}`,
+    );
+    for (const r of g.reasons) lines.push(`  - ${r}`);
+    if (k.kind === 'rows' && k.attrs.select) {
+      const { guard } = (k.attrs.select as GateSelect)[0];
+      lines.push(
+        `  gate: fused if the longest row >= ${guard.fullRow} or the grid <= ${guard.smallGrid} blocks` +
+          (guard.heavy.length ? `, and ${guard.heavy.join(', ')} fill >= ${guard.heavyLanes[0]}/${guard.heavyLanes[1]} of the SM's threads` : '') +
+          '; else the members one by one',
+      );
+    }
+    if (k.kind === 'contraction') {
+      const d = k.attrs.dims as Record<Dim, string[]>;
+      lines.push(
+        `  contraction ${k.attrs.contraction}: m=(${d.m}) n=(${d.n}) b=(${d.b}) r=(${d.r})` +
+          (k.attrs.split ? `, split: chunk ${k.attrs.split.chunk} folded in order` : ''),
+      );
+      for (const [i, v] of (k.attrs.variants as Variant[]).entries()) {
+        const staged = v.stages.map(s => `${s.operand} tile staged at ${s.at} (fast ${s.fast})`).join(', ');
+        lines.push(`  variant ${i}: ${v.loops.map(loopText).join(', ')}${staged ? `; ${staged}` : ''}`);
+      }
+      lines.push(`  launch: ${(k.attrs.select as VariantArm[]).map(armText).join('; ')}`);
+    }
+  }
+  return lines.join('\n');
+}

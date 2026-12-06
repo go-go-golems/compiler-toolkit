@@ -8,7 +8,7 @@ import test from 'node:test';
 import { compile } from '../src/index.ts';
 import { parse } from '../src/parser.ts';
 import { fusionEligible } from '../src/fusion.ts';
-import { tilePass, unfused, variantViolation, selectionViolation, warpPass, type Variant } from '../src/schedule.ts';
+import { scheduleText, tilePass, unfused, variantViolation, selectionViolation, warpPass, type Variant } from '../src/schedule.ts';
 import { chooseFusion, chooseLoops, schedule, selection } from '../src/strategy.ts';
 
 const corpus = (p: string) => readFileSync(new URL(`../corpus/${p}.tix`, import.meta.url), 'utf8');
@@ -20,6 +20,10 @@ test('attention: fusion groups the row statements, the rule tiles both contracti
   assert.deepEqual(kernels(String(s.unfused)), ['pointwise [score]', 'pointwise [shift]', 'pointwise [e]', 'pointwise [z]', 'pointwise [weight]', 'pointwise [out]']);
   assert.deepEqual(kernels(String(s.fused)), ['pointwise [score]', 'rows [shift,', 'pointwise [out]']);
   assert.deepEqual(kernels(String(s.tiled)), ['contraction [score]', 'rows [shift,', 'contraction [out]']);
+  const text = scheduleText(s.tiled.fn('attention'));
+  assert.match(text, /^k0: contraction \[score\] reads q, k, stores score$/m);
+  assert.match(text, /launch: variant 1 if blocks >= 16 per SM; variant 2 if blocks >= 2 per SM and terms >= 256;/);
+  assert.match(text, /gate: fused if the longest row >= 96 or the grid <= 1024 blocks/);
   // each stage is its own module: the earlier ones are unchanged
   assert.equal(s.unfused.fn('attention').values('pointwise').length, 6);
   // the outs of the old kernels passed their uses on: the function returns the fused kernel's out
@@ -78,10 +82,11 @@ test('the stage graph recomputes only what an option change reaches', () => {
 test('the tix command prints stages, checks passes and writes the unit', () => {
   const bin = new URL('../bin/tix.ts', import.meta.url).pathname;
   const file = new URL('../corpus/layernorm.tix', import.meta.url).pathname;
-  const r = spawnSync(process.execPath, ['--conditions=ctk-source', bin, file, '--pass', 'inline', '--pass', 'split-sum', '--print', 'optimized,fused,manifest', '--check'], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, ['--conditions=ctk-source', bin, file, '--pass', 'inline', '--pass', 'split-sum', '--print', 'optimized,passes,fused,manifest', '--check'], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /;; ---- optimized \(inline, split-sum\) ----/);
   assert.match(r.stdout, /;; ---- fused \(layernorm\) ----/);
+  assert.match(r.stdout, /;; ---- pass split-sum ----\nlayernorm  \d+ -> \d+ values\n  split-sum: split-sum: create \d+, replace 2/);
   assert.match(r.stderr, /inline \(exact\): agrees on \d+ cases/);
   assert.match(r.stderr, /split-sum \(tolerance\): agrees on \d+ cases/);
   const cuda = spawnSync(process.execPath, ['--conditions=ctk-source', bin, file], { encoding: 'utf8' });
@@ -91,5 +96,7 @@ test('the tix command prints stages, checks passes and writes the unit', () => {
   const bad = spawnSync(process.execPath, ['--conditions=ctk-source', bin, join(dir, 'bad.tix')], { encoding: 'utf8' });
   rmSync(dir, { recursive: true });
   assert.equal(bad.status, 1);
-  assert.match(bad.stderr, /^2:\d+ /);
+  assert.match(bad.stderr, /bad\.tix:2:\d+: Unknown index\n {4} y\[i\]=x\[j\]; return y;}\n {4}\s*\^/);
+  const run = spawnSync(process.execPath, ['--conditions=ctk-source', bin, '-', '--eval', 'x=[1, 2]'], { input: 'fn f(x:f32[N]):f32[N]{ y[i]=x[i]*3; return y;}', encoding: 'utf8' });
+  assert.equal(run.stdout, 'y: f32[2] = [3, 6]\n');
 });

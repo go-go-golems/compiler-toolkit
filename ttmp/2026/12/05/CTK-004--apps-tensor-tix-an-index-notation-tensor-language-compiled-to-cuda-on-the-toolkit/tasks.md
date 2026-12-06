@@ -10,6 +10,8 @@
 - [x] Stage graph, CLI (`bin/tix.ts`), README
 - [x] GPU runner (`src/remote.ts`), `npm run test:gpu`: 95 units, 8,900 case-runs bit-exact on the GB10
 - [x] Decide on the C target: not built (diary Step 3)
+- [x] README as a showcase (diary Step 5); script 03 regenerates and checks its outputs and excerpts
 
 ## Open
+- [ ] Decide on the bounds-check gap inherited from the workbench: a read whose bound depends on the shape symbols is not checked (diary Step 5)
 - [ ] Measured autotuning by GPU time (optional): time the `SchedulePlan` alternatives with `runCuda({benchmark, timed})`

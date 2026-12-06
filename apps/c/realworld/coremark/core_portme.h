@@ -5,6 +5,7 @@
 #ifndef CORE_PORTME_H
 #define CORE_PORTME_H
 #include <stddef.h>
+#include <stdint.h>
 #include <time.h>
 
 #define HAS_FLOAT 1
@@ -33,7 +34,7 @@ typedef signed int ee_s32;
 typedef double ee_f32;
 typedef unsigned char ee_u8;
 typedef unsigned int ee_u32;
-typedef ee_u32 ee_ptr_int; /* wasm32: pointers are 32 bits */
+typedef uintptr_t ee_ptr_int; /* 32 bits on wasm32, 64 natively (the time step's gcc and clang builds) */
 typedef size_t ee_size_t;
 
 #define align_mem(x) (void *)(4 + (((ee_ptr_int)(x)-1) & ~3))

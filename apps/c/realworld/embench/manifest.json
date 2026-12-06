@@ -56,7 +56,16 @@
       "reference": true
      }
     }
-   ]
+   ],
+   "workload": {
+    "defines": {
+     "CPU_MHZ": "2000"
+    },
+    "check": {
+     "exit": 0
+    },
+    "repeat": 5
+   }
   }
  ],
  "defines": {
@@ -65,6 +74,7 @@
  },
  "notes": [
   "Each benchmark is built as Embench's build_all.py would (its sources, support/main.c, support/beebsc.c, -DCPU_MHZ=1 -DWARMUP_HEAT=1), with our own board layer (ours:boardsupport.c) in place of config/; build_all.py itself is not run.",
-  "The oracle is Embench's own: main returns !verify_benchmark(result), each benchmark's comparison of its result with the known one, so a run passes when it exits with 0 (and the reference build does too)."
+  "The oracle is Embench's own: main returns !verify_benchmark(result), each benchmark's comparison of its result with the known one, so a run passes when it exits with 0 (and the reference build does too).",
+  "Timed (the time step): each benchmark at CPU_MHZ=2000 (its body runs 2000 times its scale factor), checked by its verify."
  ]
 }

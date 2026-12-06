@@ -8,6 +8,10 @@
 //   run      build, then run every program's runs on the engines and judge them (run.ts); writes results.json
 //   report   the Markdown report of results.json (report.ts), to report.md and stdout
 //   all      run, then report
+//   time     build each program that has a `workload` four ways (gcc, clang, clang-wasm, ctk-c: time.ts) and time it,
+//            one run at a time; timings.json and timings.md. Only through CTK-011 scripts/02-time-on-uu.sh
+//            (uu's reserved timing CPU)
+//   --builds gcc,clang,clang-wasm,ctk-c       the time step's builds (default: those whose compiler is there)
 //
 //   --engines interp,native,rv32emu   the engines (default: these three; wazero only when named)
 //   --jobs N           child processes at a time (default 4, at most 4)
@@ -24,14 +28,16 @@
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { DEFAULT_ENGINES, ENGINES, loadProject, programs as expand, projectNames, REALWORLD, REPO, thirdParty } from './manifest.ts';
 import type { Engine, Project } from './manifest.ts';
 import { fetchProject } from './fetch.ts';
 import { buildCtkc, buildRef, buildRefLibc, haveReference } from './build.ts';
 import { judge, nativeModule, pool, runTask, waitForQuietMachine } from './run.ts';
 import type { Raw, Task } from './run.ts';
-import { report } from './report.ts';
+import { report, timingReport } from './report.ts';
+import { timeProjects } from './time.ts';
+import type { Build } from './time.ts';
 import type { ProgramResult, ProjectResult, Results } from './report.ts';
 
 export interface CampaignOptions {
@@ -52,6 +58,7 @@ export interface CampaignOptions {
 export const DEFAULT_WORK = join(REALWORLD, '..', 'out', 'realworld');
 
 function commit(): string {
+  if (process.env['CTK_COMMIT']) return process.env['CTK_COMMIT']; // a synced copy without .git (uu)
   try {
     return execFileSync('git', ['-C', REPO, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim();
   } catch {
@@ -62,7 +69,7 @@ function commit(): string {
 /** fetch, build, run and judge; the results (also written to <work>/results.json when it ran) */
 export async function campaign(o: CampaignOptions = {}): Promise<Results> {
   const log = o.log ?? ((s: string) => process.stderr.write(s + '\n'));
-  const work = o.work ?? DEFAULT_WORK;
+  const work = resolve(o.work ?? DEFAULT_WORK);
   const engines = o.engines ?? [...DEFAULT_ENGINES];
   const jobs = Math.max(1, Math.min(4, o.jobs ?? 4));
   const tp = o.thirdParty ?? thirdParty();
@@ -163,7 +170,7 @@ export async function campaign(o: CampaignOptions = {}): Promise<Results> {
 // ------------------------------------------------------------------ the command line
 async function main(argv: string[]): Promise<number> {
   const [cmd, ...rest] = argv;
-  const valued = new Set(['--engines', '--jobs', '--work', '--programs', '--manifests', '--third-party']);
+  const valued = new Set(['--engines', '--jobs', '--work', '--programs', '--manifests', '--third-party', '--builds']);
   const opt = (f: string) => (rest.includes(f) ? rest[rest.indexOf(f) + 1] : undefined);
   const names = rest.filter((a, i) => !a.startsWith('--') && !valued.has(rest[i - 1]));
   const o: CampaignOptions = {
@@ -195,6 +202,19 @@ async function main(argv: string[]): Promise<number> {
     case 'all':
       writeReport(await campaign(o));
       return 0;
+    case 'time': {
+      const log = (s: string) => process.stderr.write(s + '\n');
+      const tp = o.thirdParty ?? thirdParty();
+      const ps = (o.projects?.length ? o.projects : projectNames(o.manifests)).map(n => loadProject(n, { dir: o.manifests, thirdParty: tp }));
+      for (const p of ps) for (const l of fetchProject(p, { thirdParty: tp, offline: o.offline }).log) log(`${p.m.name}: ${l}`);
+      mkdirSync(work, { recursive: true });
+      const ts = await timeProjects(ps, { work, thirdParty: tp, builds: opt('--builds')?.split(',') as Build[] | undefined, programs: o.programs, log });
+      const host = (() => { try { return execFileSync('uname', ['-nm'], { encoding: 'utf8' }).trim(); } catch { return 'unknown'; } })();
+      const md = timingReport(ts, `${new Date().toISOString().slice(0, 10)}, commit ${commit()}, on ${host}. Median wall time of each workload's runs (each run a fresh process); ratios against gcc -O2.`);
+      writeFileSync(join(work, 'timings.md'), md);
+      process.stdout.write(md);
+      return ts.some(t => t.error) ? 1 : 0;
+    }
     case 'report': {
       const file = join(work, 'results.json');
       if (!existsSync(file)) throw new Error(`${file}: no results (run first)`);

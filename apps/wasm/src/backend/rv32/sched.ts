@@ -24,13 +24,13 @@ type V = AnyValue;
 
 const MOVABLE: ReadonlySet<string> = new Set([
   'li', 'fli', 'alu', 'alui', 'un', 'rot', 'roti', 'setcc', 'setcci', 'fop', 'fsqrt', 'fcmp', 'fcvtws', 'fcvtsw',
-  'fmvxw', 'fmvwx', 'load', 'ctxaddr',
+  'fmvxw', 'fmvwx', 'load', 'ctxaddr', 'nat', 'loadn',
 ]);
 const MUL: ReadonlySet<string> = new Set(['mul', 'mulh', 'mulhu', 'mulhsu']);
 
 /** cycles from the start of v until its result is ready for the next instruction */
 function latency(v: V): number {
-  if (v.kind === 'load') return 2;
+  if (v.kind === 'load' || v.kind === 'loadn') return 2;
   if (v.kind === 'alu' && MUL.has(v.attrs.o)) return 2;
   return 1;
 }

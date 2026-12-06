@@ -446,6 +446,14 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
         return load(LOAD_OPS[a.ty].op, reg(v), constRef(a.off));
       case 'storek':
         return store(STORE_OPS[a.ty], reg(v.args[0]), constRef(a.off));
+      case 'nat':
+        return I('add', { rd: d(), rs1: N('s11'), rs2: x(0) });
+      case 'loadn':
+        return load(LOAD_OPS[a.ty].op, reg(v), [reg(v.args[0]), a.off]);
+      case 'storen':
+        return store(STORE_OPS[a.ty], reg(v.args[1]), [reg(v.args[0]), a.off]);
+      case 'storezn':
+        return store(STORE_OPS[a.ty], 'zero', [reg(v.args[0]), a.off]);
       case 'storez':
         return store(STORE_OPS[a.ty], 'zero', memRef(reg(v.args[0]), a.off));
       case 'storekz':

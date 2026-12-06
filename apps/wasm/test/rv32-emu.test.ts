@@ -139,9 +139,11 @@ test('stores of the constant 0 store x0, results unchanged', () => {
     ],
   });
   const img = compileRv32Image(bytes).image;
-  const words = new Set(Array.from({ length: img.length >> 2 }, (_, i) => new DataView(img.buffer, img.byteOffset).getUint32(4 * i, true)));
-  // sw zero, 0(t6) (0x000fa023) and sb zero, 5(t6) (0x000f82a3): the value register is x0
-  assert.ok(words.has(0x000fa023) && words.has(0x000f82a3), 'no store of x0 in the image');
+  // the 32-bit words at every halfword (instructions are 2-byte aligned with compressed ones among them)
+  const words = new Set(Array.from({ length: (img.length >> 1) - 1 }, (_, i) => new DataView(img.buffer, img.byteOffset).getUint32(2 * i, true)));
+  // an sw and an sb whose value register (rs2) is x0, through any base register (t6, or a shared native address)
+  const storeOfX0 = (funct3: number) => [...words].some(w => (w & 0x01f0707f) === ((funct3 << 12) | 0x23));
+  assert.ok(storeOfX0(2) && storeOfX0(0), 'no store of x0 in the image');
   const rt = new EmuRuntime();
   const inst = instantiate(rt, bytes);
   for (const a of [4, 8, 12, 64, 68]) rt.call(func(inst, 'put'), [BigInt(a), -1n]);
@@ -181,4 +183,34 @@ test('wrapsplit: entry values split at the branch, so the base case runs without
   // check(leaf): check, add, load, branch, li, ret without the frame; the stack check and the saves with it
   assert.ok(run(true).insts <= 6, `check(leaf) ran ${run(true).insts} instructions`);
   assert.ok(run(false).insts > run(true).insts + 6);
+});
+
+test('nataddr: accesses of one block through one address share s11 + x, but not across a call; results unchanged', () => {
+  // swap(p, q): the words at p and q exchanged (a load and a store through each); twice(p) = mem[p] + id(0) + mem[p]
+  // (a call between the two loads of p)
+  const bytes = wasm({
+    types: [[['i32', 'i32'], []], [['i32'], ['i32']], [['i32', 'i32'], []]],
+    memory: 1,
+    funcs: [
+      { type: 0, locals: ['i32'], export: 'swap', body: [I.get(0), I.load(0), I.set(2), I.get(0), I.get(1), I.load(0), I.store(0), I.get(1), I.get(2), I.store(0)] },
+      { type: 1, export: 'twice', body: [I.get(0), I.load(0), I.i32(0), I.call(2), I['i32.add'], I.get(0), I.load(0), I['i32.add']] },
+      { type: 1, export: 'id', body: [I.get(0)] },
+      { type: 2, export: 'put', body: [I.get(0), I.get(1), I.store(0)] },
+      { type: 1, export: 'get', body: [I.get(0), I.load(0)] },
+    ],
+  });
+  const nats = (nat: boolean, fi: number) =>
+    (compileRv32Image(bytes, { nat, inline: false }).mir.fns[fi]!.values() as { kind: string }[]).filter(v => v.kind === 'nat').length;
+  assert.equal(nats(true, 0), 2);
+  assert.equal(nats(false, 0), 0);
+  assert.equal(nats(true, 1), 0);
+  for (const nat of [true, false]) {
+    const rt = new EmuRuntime();
+    const inst = rt.instantiate(compileRv32Image(bytes, { nat }).image, () => undefined);
+    rt.call(func(inst, 'put'), [8n, 11n]);
+    rt.call(func(inst, 'put'), [20n, 22n]);
+    rt.call(func(inst, 'swap'), [8n, 20n]);
+    assert.deepEqual([rt.call(func(inst, 'get'), [8n]), rt.call(func(inst, 'get'), [20n])], [[22n], [11n]]);
+    assert.deepEqual(rt.call(func(inst, 'twice'), [8n]), [44n]);
+  }
 });

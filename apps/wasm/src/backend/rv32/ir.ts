@@ -93,6 +93,11 @@ export const OPS: Record<string, OpDesc> = {
   // a constant address: s11 + off (off is the address modulo 2^32, as a signed word)
   loadk: { args: 0, attrs: { ty: 'str', off: 'int' }, cls: v => LOAD_OPS[v.attrs.ty].cls },
   storek: { args: 1, attrs: { ty: 'str', off: 'int' }, cls: null, effect: true }, // [value]
+  // a native address n = s11 + x (nataddr.ts: shared by the accesses of one block through x), and accesses through it
+  nat: { args: 1, cls: 'x' },
+  loadn: { args: 1, attrs: { ty: 'str', off: 'int' }, cls: v => LOAD_OPS[v.attrs.ty].cls }, // [n]
+  storen: { args: 2, attrs: { ty: 'str', off: 'int' }, cls: null, effect: true }, // [n, value]
+  storezn: { args: 1, attrs: { ty: 'str', off: 'int' }, cls: null, effect: true }, // [n]
   // a store of zero: x0 as the value ([address] and [])
   storez: { args: 1, attrs: { ty: 'str', off: 'int' }, cls: null, effect: true },
   storekz: { args: 0, attrs: { ty: 'str', off: 'int' }, cls: null, effect: true },

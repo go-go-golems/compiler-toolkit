@@ -1227,3 +1227,54 @@ d71bdf2 changes only RV32.
   - clang 18.1.8;
   - the wasm32 modules: ctk-c's 691,440 B and clang's 1,071,799 B, each compiled to .so by apps/wasm's backend;
   - the runner: ctkc-wasi.
+
+## Step 12: The campaigns on uu — QuickJS passes 8/8 on interp, native and rv32emu
+
+The harness's campaign ran twice on uu, once per compiler state. The final one, on da1372e (the dispatch fix, the
+offset fold, the switch br_table, the RV32 slot coalescing and the RV32 budget), passes every run on every engine.
+On each run, the test file's own asserts and an empty stderr were checked, and stdout and the exit code had to equal
+clang's reference build.
+
+### Evidence and commits
+- On 378e970: interp 8/8, native 8/8, ref 8/8, rv32emu 7/8. test_builtin on rv32emu was the "engine error"
+  `the call stopped (limit) after 2000000000 instructions` (Step 10).
+- On da1372e (`realworld.ts all --engines interp,native,rv32emu --jobs 4 quickjs`, in ~/ctk-uu/quickjs-run):
+
+  | project | version | programs | interp | native | rv32emu | ref |
+  |---|---|--:|---|---|---|---|
+  | QuickJS | 2026-06-04 | 1 | 8/8 | 8/8 | 8/8 | 8/8 |
+
+  | project | programs | lines | ctk-c ms | ms per 1000 lines | wasm bytes ctk-c / clang |
+  |---|--:|--:|--:|--:|--:|
+  | QuickJS | 1/1 | 82113 | 53589 | 653 | 691440 / 1071799 |
+
+- Run times on uu, which was shared and at load about 40, including each child's RV32 compile:
+
+  | run | interp | rv32emu | native | ref |
+  |---|---|---|---|---|
+  | hello | 306 s | 452 s | 103 ms | 235 ms |
+  | test_closure | 35 s | 423 s | 33 ms | 177 ms |
+  | test_language | 49 s | 382 s | 34 ms | 55 ms |
+  | test_builtin | 1,478 s | 629 s | 272 ms | 118 ms |
+  | test_loop | 30 s | 393 s | 23 ms | 22 ms |
+  | test_bigint | 83 s | 433 s | 77 ms | 31 ms |
+  | test_cyclic_import | 25 s | 349 s | 50 ms | 51 ms |
+  | test_std_wasi | 47 s | 324 s | 58 ms | 58 ms |
+
+- Counts, not timings:
+  - ctk-c compiled 82,113 lines in 53.6 s on loaded uu, and in 17.5 s through `cli.ts` on the laptop.
+  - clang -O2 --target=wasm32 compiled the same 8 files in 20.2 s on the laptop, run one after another; clang -O0
+    took 2.7 s.
+  - The modules: ctk-c's is 691,440 B, clang's 1,071,799 B (0.65×).
+- Gates on 378e970 (export, coordinator's 17-uu.sh, 18-uu-gates.sh, then 60):
+  - npm test exit 0: every workspace, 28/36/36/237/237/36/4/31/35/192/192 tests, 0 failed.
+  - spec: v1 18,830 and v2 27,343 passed, 0 failed, on each of interp, native, native --checked, rv32 and rv32-emu.
+  - c-testsuite: interp 216, native 217, rv32emu 217 pass, the baseline.
+  - torture: running.
+- Gates on 73cf2d2 (18-uu-gates.sh as NAME quickjs-head): running.
+
+### Noteworthy decisions or failures
+- test_builtin on the interpreter took 24.6 min of its 40 on a loaded uu. If uu is busier, it may need more.
+
+### Remaining requirements and next action
+- Finish the gates on 73cf2d2, then the final report.

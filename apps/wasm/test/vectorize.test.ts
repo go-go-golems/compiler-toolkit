@@ -86,6 +86,19 @@ const funcs: [name: string, locals: string[], body: number[]][] = [
     ...loop(120, [...ld(2056), ...I.set(3), ...st(8192, [...I.get(2), ...I.get(3), ...I['f64.add']]), ...I.get(3), ...I.set(2)]),
     ...ret0,
   ]],
+  // two recurrences on one value (PR #10 review): x = A[i]; B[i] = p + q + x; p = x; q = x, from p = 1, q = 2. One pack
+  // for both would start both at one parameter's value: refused
+  ['recur2', ['i32', 'f64', 'f64', 'f64'], [
+    ...f64(1), ...I.set(2), ...f64(2), ...I.set(3),
+    ...loop(120, [...ld(2048), ...I.set(4), ...st(8192, [...I.get(2), ...I.get(3), ...I['f64.add'], ...I.get(4), ...I['f64.add']]), ...I.get(4), ...I.set(2), ...I.get(4), ...I.set(3)]),
+    ...ret0,
+  ]],
+  // the same from p = q = 1: one value in every iteration, so one recurrence: vectorized
+  ['recur2s', ['i32', 'f64', 'f64', 'f64'], [
+    ...f64(1), ...I.tee(2), ...I.set(3),
+    ...loop(120, [...ld(2048), ...I.set(4), ...st(8192, [...I.get(2), ...I.get(3), ...I['f64.add'], ...I.get(4), ...I['f64.add']]), ...I.get(4), ...I.set(2), ...I.get(4), ...I.set(3)]),
+    ...ret0,
+  ]],
   // clang's unrolled loop (matmul's): C[i] += k B[i]; C[i + 1] += k B[i + 1], step 16: one vector per iteration
   ['unrolled2', ['i32', 'f64'], [
     ...x, ...I['f64.convert_i32_s'], ...I.set(2),
@@ -145,6 +158,8 @@ const calls: Calls = [
   ['initf', 0], ['i32add', 12345], S(8192),
   ['initf', 0], ['few', 0], S(8192),
   ['initf', 0], ['recur', 0], S(8192),
+  ['initf', 0], ['recur2', 0], S(8192),
+  ['initf', 0], ['recur2s', 0], S(8192),
   ['initf', 0], ['unrolled2', 7], S(16384),
   ['initf', 0], ['liveout', 0], S(8192),
   ['initf', 0], ['inplace', 0], S(2048),
@@ -187,6 +202,8 @@ const EXPECT: [name: string, verdict: VectorizeDecision['verdict'], reason: RegE
   ['i32add', 'vectorized', /4 lanes.*4 vector \+ 3 scalar/],
   ['few', 'refused', /too few iterations \(6\)/],
   ['recur', 'vectorized', /7 vector \+ 1 scalar iterations, 1 carried/],
+  ['recur2', 'refused', /two carried values from one value, with different starts/],
+  ['recur2s', 'vectorized', /7 vector \+ 1 scalar iterations, 1 carried/],
   ['unrolled2', 'vectorized', /2 lanes, 1 iteration\(s\) per vector iteration, 64 vector/],
   ['liveout', 'refused', /a value used after the loop/],
   ['inplace', 'vectorized', /32 vector/],

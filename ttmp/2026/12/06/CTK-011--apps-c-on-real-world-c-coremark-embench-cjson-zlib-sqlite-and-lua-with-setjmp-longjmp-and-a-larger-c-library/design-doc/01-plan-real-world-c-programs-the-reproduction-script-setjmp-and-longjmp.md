@@ -92,14 +92,21 @@ Each project goes further than the one before it, by size or by what it demands 
 
 A local-only rung (L), which is not in the reproduction script: gb-riscv32's generated C for each game. ctk-c → Wasm → our RV32 backend → the P4, against the gcc build. The ROMs cannot be downloaded, so this rung never enters the script or git.
 
-## Oracles without trusting the code
+## Oracles
 
-The downloaded code is untrusted: it is never run natively, its Makefiles, configure scripts and test drivers are never
-run, and nothing is executed from inside its directories. Two kinds of oracle remain:
+The projects on the ladder are vetted releases, pinned by sha256 and downloaded from their official sources. Since
+2026-12-06 (the user: "you can build and run it, it's vetted source. that's ok") they may also be built natively, with
+gcc or clang and with their own Makefiles, configure scripts and test drivers, and the native builds and test suites
+may run. This applies only to the pinned releases of the ladder's projects and test suites. Anything else downloaded
+stays untrusted data. Native builds live in their own directories under `_third_party/` (on uu, `~/ctk-uu/`), never
+in the repository, and nothing is installed system-wide. Three kinds of oracle:
 
 - **The project's own checks**, compiled into the program (CoreMark's CRCs, Embench's verify, Lua's asserts).
+- **A native build** (gcc on uu, or clang): the project's output and test-suite results as its own platform gives them.
+  It is the fastest reference, and it is what the test suites expect. Where native and Wasm builds may differ for good
+  reasons (64-bit `long` and pointers, the C library's formatting and locale), the Wasm reference below decides.
 - **A reference build:** clang `--target=wasm32` with ctk-c's own C library (CTK-008 `scripts/14-libc-clang.ts` already
-  builds the library with clang), linked by rust-lld, run in wazero. Both builds then use the same library and the same
+  builds the library with clang), linked by rust-lld, run on our engines. Both builds then use the same library and the same
   WASI calls, so a difference in output is a difference between the two compilers, not between two libraries.
 
 ctk-c's build runs on all four engines: apps/wasm's interpreter, the x86-64 backend with its WASI host, wazero, and

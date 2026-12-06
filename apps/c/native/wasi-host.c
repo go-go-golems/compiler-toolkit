@@ -333,8 +333,14 @@ static int32_t fd_fdstat_get(uint32_t fd, uint32_t p) {
 }
 
 static int32_t fd_fdstat_set_flags(uint32_t fd, uint32_t flags) {
-  (void)flags;
-  return getfd(fd) ? W_SUCCESS : W_BADF;
+  wfd *d = getfd(fd);
+  if (!d) return W_BADF;
+  if (fd <= 2) return W_SUCCESS; // the standard streams are the host process's own: their flags stay
+  // of the flags, only append is kept (fcntl's F_SETFL with O_APPEND, fdopen(fd, "a"))
+  int fl = fcntl(d->host, F_GETFL);
+  if (fl < 0) return werr(errno);
+  fl = flags & 1 /* WASI's fdflags.append */ ? fl | O_APPEND : fl & ~O_APPEND;
+  return fcntl(d->host, F_SETFL, fl) ? werr(errno) : W_SUCCESS;
 }
 
 static int32_t fd_filestat_get(uint32_t fd, uint32_t p) {

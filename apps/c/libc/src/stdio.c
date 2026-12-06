@@ -315,6 +315,11 @@ FILE *fopen(const char *restrict path, const char *restrict mode) {
 FILE *fdopen(int fd, const char *mode) {
   int sflags;
   if (mode_flags(mode, &sflags) < 0) return 0;
+  /* "a": every write goes to the end, whatever the descriptor was opened with (glibc and musl set O_APPEND too) */
+  if (sflags & __F_APPEND) {
+    int fl = fcntl(fd, F_GETFL);
+    if (fl < 0 || (!(fl & O_APPEND) && fcntl(fd, F_SETFL, fl | O_APPEND) < 0)) return 0;
+  }
   return new_stream(fd, sflags);
 }
 

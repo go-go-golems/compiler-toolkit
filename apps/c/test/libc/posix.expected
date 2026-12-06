@@ -63,4 +63,13 @@ remove("p1.txt")                               = -1 ENOENT
 mkdir("d2", 0755)                              = 0 
 remove("d2")                                   = 0 
 stat("d2", &st)                                = -1 ENOENT
+write(fd, "abc", 3)                            = 3 
+lseek(fd, 0, SEEK_SET)                         = 0 
+!!(fcntl(fd, F_GETFL) & O_APPEND)              = 1 
+fputs("d", f) >= 0                             = 1 
+fclose(f)                                      = 0 
+read(fd, buf, sizeof buf)                      = 4 
+[abcd]
+close(fd)                                      = 0 
+remove("app.txt")                              = 0 
 [exit 0]

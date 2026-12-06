@@ -439,7 +439,16 @@ export function wasiHost(opts: WasiOptions): WasiHost {
         return [ERRNO.success];
       },
     },
-    fd_fdstat_set_flags: { type: t([I, I], [I]), f: ([fd]) => [fds.has(n(fd)) ? ERRNO.success : ERRNO.badf] },
+    // of the flags, only append is kept (fcntl's F_SETFL with O_APPEND, fdopen(fd, "a"))
+    fd_fdstat_set_flags: {
+      type: t([I, I], [I]),
+      f: ([fd, flags]) => {
+        const d = fds.get(n(fd));
+        if (!d) return [ERRNO.badf];
+        d.append = (n(flags) & FDFLAG_APPEND) !== 0;
+        return [ERRNO.success];
+      },
+    },
     fd_filestat_get: {
       type: t([I, I], [I]),
       f: ([fd, p]) => {

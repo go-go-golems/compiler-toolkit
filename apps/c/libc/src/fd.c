@@ -183,8 +183,20 @@ int fcntl(int fd, int cmd, ...) {
   }
   switch (cmd) {
   case F_GETFD:
-  case F_SETFD:
-  case F_SETFL: return 0;
+  case F_SETFD: return 0;
+  case F_SETFL: {
+    /* WASI keeps one of the status flags, O_APPEND; the access mode and the creation flags are ignored, as on Linux */
+    va_list ap;
+    va_start(ap, cmd);
+    int fl = va_arg(ap, int);
+    va_end(ap);
+    e = __wasi_fd_fdstat_set_flags(fd, fl & O_APPEND ? __WASI_FD_APPEND : 0);
+    if (e) {
+      errno = e;
+      return -1;
+    }
+    return 0;
+  }
   case F_GETFL: {
     int r = st.rights_base & __WASI_RIGHT_FD_READ ? (st.rights_base & __WASI_RIGHT_FD_WRITE ? O_RDWR : O_RDONLY) : O_WRONLY;
     return r | (st.flags & __WASI_FD_APPEND ? O_APPEND : 0);

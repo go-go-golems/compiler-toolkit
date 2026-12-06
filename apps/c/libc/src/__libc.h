@@ -35,6 +35,7 @@ typedef struct {
 __WASI(fd_close) int __wasi_fd_close(int fd);
 __WASI(fd_seek) int __wasi_fd_seek(int fd, int64_t off, int whence, uint64_t *pos);
 __WASI(fd_fdstat_get) int __wasi_fd_fdstat_get(int fd, __wasi_fdstat *st);
+__WASI(fd_fdstat_set_flags) int __wasi_fd_fdstat_set_flags(int fd, int fdflags);
 __WASI(fd_filestat_get) int __wasi_fd_filestat_get(int fd, __wasi_filestat *st);
 __WASI(fd_filestat_set_size) int __wasi_fd_filestat_set_size(int fd, uint64_t size);
 __WASI(fd_sync) int __wasi_fd_sync(int fd);

@@ -499,3 +499,118 @@ own agent. The SQLite/Lua agent found that the RV32 backend cannot assemble a fu
 - **Integration:** CTK-013 (ctk-013/vec) is finished, with gates passing. It has no PR yet; that waits on the user.
 - **Agents still running:** the harness agent (rungs 1–4 timing) and the fuzz agent (Csmith batch b1, about 700 of
   1000 when checked).
+
+## Step 10: The rungs merged and PR #11 opened
+
+Short form. Everything the CTK-011 agents built is now on ctk-011/realworld:
+- the fuzzer (09c49b7);
+- the harness (1ebc820, then its docs commit 9618ee1);
+- SQLite and Lua (204f594 and the diary commits through 3291498);
+- origin/main with PRs #5 and #9 (819c112). The one conflict, `apps/wasm/test/asm.ts` (function imports beside
+  imported globals), was resolved by rerere and checked by the 37 tests that use the test assembler.
+
+PR #11 is open against main.
+
+### Evidence and commits
+- Gates `rwint2` at 1ebc820: npm test 0 failures; spec v1 18,830 and v2 27,343 on 5 engines (before SIMD was in);
+  c-testsuite 216/217/217; torture 1,455 ×3.
+- Gates `rwmain` at 1460c6d (main and SQLite/Lua merged): npm test 0 failures in 11 runs; spec v1 18,830 and v2 52,811
+  on 5 engines; c-testsuite 216/217/217; torture 1,455 ×3.
+- PR https://github.com/go-go-golems/compiler-toolkit/pull/11 at 60db6f6.
+
+### Noteworthy decisions or failures
+- `run.ts`'s `exec` had two new parameters from two agents: the harness agent added `cwd`, I added `env`. Merged as one
+  options object.
+- The PR's timing table quotes the agents' uu runs (Steps 8 and 9 and the sqlite-lua diary). Nothing was re-timed for
+  the PR.
+
+### Remaining requirements and next action
+Review comments on #11 (Step 11).
+
+## Step 11: PR #11 review: the directory write-back, compare-exchange's argument, fdopen's append
+
+The automated review on PR #11 raised three findings, all real. Each now has a fix and a test that fails on the old code:
+- **P1, `memdir.ts`:** writing a MemFS back deleted every symbolic link under the directory.
+- **P2, `stdatomic.h`:** `atomic_compare_exchange_*` did not evaluate `desired` when the comparison failed.
+- **P2, `stdio.c`:** `fdopen(fd, "a")` did not append. Our `fcntl(F_SETFL)` and both WASI hosts' `fd_fdstat_set_flags`
+  were silent no-ops.
+
+### Prompt Context
+**User prompt (verbatim):** "Merged #10, address code review comments https://github.com/go-go-golems/compiler-toolkit/pull/11"
+**Assistant interpretation:** Fix the review findings on #11 with tests and push them to the PR branch.
+**Inferred user intent:** Merge #11 with no known bugs from the review.
+**Commit (code):** the commit after this entry, "apps/c: PR #11 review fixes (…)"
+
+### What I did
+- **`apps/c/src/memdir.ts`: `saveDir` syncs instead of rebuilding.** It used to remove the whole directory and write
+  the MemFS out again, which deleted every entry `loadDir` skips: symbolic links, devices, sockets. Now:
+  - it removes only regular files the program removed, and directories the program removed that are then empty;
+  - it makes each directory of the program's, and each directory on the way to it, a real directory;
+  - it writes only files whose contents changed;
+  - a link is removed, never followed, when the program created a file or directory with its name. Writing through
+    such a link would have left the directory: a link `link-dir → ../outside` with a guest file `link-dir/x.txt`.
+- **`apps/c/include/stdatomic.h`:** compare-exchange evaluates `desired` into a temporary before comparing, as a C11
+  generic function's argument is. The weak and `_explicit` forms expand to the strong form, so they are fixed too.
+- **`fdopen(fd, "a")` sets `O_APPEND` on the descriptor,** as glibc and musl do:
+  - `apps/c/libc/src/stdio.c`: `fdopen` reads the flags with `F_GETFL` and sets `O_APPEND` with `F_SETFL`;
+  - `apps/c/libc/src/fd.c`: `fcntl(F_SETFL)` calls `__wasi_fd_fdstat_set_flags`, declared in `__libc.h`. WASI keeps only
+    the append flag;
+  - `apps/c/src/wasi.ts`, used by the interpreter and the RV32 emulator: `fd_fdstat_set_flags` sets the descriptor's
+    `append`;
+  - `apps/c/native/wasi-host.c`: `fd_fdstat_set_flags` sets or clears `O_APPEND` with `fcntl` on the host descriptor.
+    It does not touch fds 0–2, which are the host process's own.
+- **Tests:**
+  - `wasi-fs.test.ts`: "writing a MemFS back keeps the entries it skipped and never follows a link". A round trip keeps
+    four links. Then a program's file and directory replace two links, a link inside a kept directory stays, and
+    nothing outside changes.
+  - `programs/atomics.c` and `.expected`: compare-exchange with `d++` as `desired`, failing then succeeding (strong, then
+    weak_explicit): `0 6 1 7 6`, the same as gcc with glibc's `<stdatomic.h>`.
+  - `libc/posix.c`: the reviewer's case, `abc`, seek to 0, `fdopen(fd, "a")`, write `d`. Its expected output was
+    regenerated from gcc and glibc with CTK-008's `scripts/10-libc-expected.ts apps/c/test/libc/posix.c`: `[abcd]`, and
+    `O_APPEND` set after fdopen. The earlier lines are unchanged.
+
+### Why
+- **saveDir:** sync rather than rebuild, because a run must not change what the program could not see.
+- **Contents compared before writing,** so a file the program did not change is left alone (its mtime, a hard link to
+  it).
+- **fdopen sets the descriptor's flag** rather than seeking on each write, as the reviewer's first option suggests and
+  glibc and musl do. It also makes `fcntl(F_SETFL, O_APPEND)` work, which was a silent no-op.
+
+### What worked
+- The new tests, each run first against the old code:
+  - wasi-fs: the new test fails on the old `memdir.ts`, passes on the new;
+  - `programs.test.ts` atomics: `atomics.c` and `atomics.c (--goto-all)` fail on the old header, pass on the new;
+  - `libc.test.ts` posix: fails on the old `stdio.c`, passes on the new.
+- `libc.test.ts` and `rv32emu.test.ts` for files.c, posix.c and stdio.c: 7 pass. `native.test.ts`, all 19 libc
+  programs: pass.
+- `npx tsc --noEmit` in apps/c: clean.
+
+### What didn't work
+- `scripts/10-libc-expected.ts posix.c` failed with `cc1: fatal error: …/realworld/posix.c: No such file or directory`.
+  The script takes paths; `apps/c/test/libc/posix.c` worked.
+
+### What I learned
+- An empty-looking directory in the MemFS can hold invisible entries on the host. Deciding what to remove has to work
+  on the host's tree, not the MemFS's.
+
+### What was tricky to build
+- Not following links on the way down. Node's `mkdirSync(…, { recursive: true })` follows a symbolic link to a
+  directory, so the write-back builds each path component itself and `lstat`s it first.
+
+### What warrants a second pair of eyes
+- **A file of the program's where the host has a directory** (the program removed the directory, as far as it could
+  see, and made a file): the host directory is removed recursively, skipped entries included.
+- **A hard-linked file the program changed** is written in place, so the other link sees the change. That is what the
+  native host does with openat2.
+
+### What should be done in the future
+- N/A.
+
+### Code review instructions
+- Start with `apps/c/src/memdir.ts` `saveDir` and the new test in `apps/c/test/wasi-fs.test.ts`. Then
+  `apps/c/include/stdatomic.h`, then `fdopen` in `apps/c/libc/src/stdio.c` and `fcntl` in `fd.c`, and the two hosts.
+- Run, in `apps/c`:
+  `node --conditions=ctk-source --test test/wasi-fs.test.ts test/libc.test.ts test/native.test.ts test/programs.test.ts`.
+
+### Technical details
+- Review comments 4819247358 (memdir), 4819247361 (stdatomic) and 4819247368 (stdio), on 60db6f6.

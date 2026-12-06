@@ -1,8 +1,10 @@
-// inputs.ts — the repository's JSON inputs, read and checked: games.json, a gb_t layout (compiler/gb-layout-rv32.json,
-// the lab's build/layout-rv32.json), the golden tables (tests/golden/GAME.json, written by tools/golden-from-lab.ts).
-// Each reader parses to `unknown` and checks the fields the tests and tools read; a file that lacks one is an error
-// that names the file and the field.
-import { readFileSync } from 'node:fs';
+// inputs.ts — the repository's inputs, read and checked: games.json, a gb_t layout (compiler/gb-layout-rv32.json,
+// the lab's build/layout-rv32.json), the golden tables (tests/golden/GAME.json, written by tools/golden-from-lab.ts),
+// and a game's ROM and training profiles (readGame). Each JSON reader parses to `unknown` and checks the fields the
+// tests and tools read; a file that lacks one is an error that names the file and the field.
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import * as D from '../compiler/frontend/discover.ts';
 import { asGbLayout } from '../compiler/frontend/module.ts';
 import type { GbLayout } from '../compiler/frontend/module.ts';
 
@@ -39,6 +41,20 @@ export function readGames(file: string): Record<string, Game> {
 }
 
 export const readGbLayout = (file: string): GbLayout => asGbLayout(readJson(file), file);
+
+/** a game's inputs: its ROM (roms/ + its games.json name, or the file `rom`), its training profiles merged
+ *  (build/games/GAME/prof/*.txt in name order, or those in the directory `profiles`), its title */
+export function readGame(repo: string, game: string, { rom, profiles }: { rom?: string; profiles?: string } = {}) {
+  const games = readGames(join(repo, 'games.json'));
+  if (!games[game] && !rom) throw new Error(`no game '${game}' in games.json (gbrv: or give --rom)`);
+  const bytes = new Uint8Array(readFileSync(rom || join(repo, 'roms', games[game].rom)));
+  const profDir = profiles || join(repo, 'build/games', game, 'prof');
+  const files = existsSync(profDir) ? readdirSync(profDir).filter((f) => f.endsWith('.txt')).sort() : [];
+  if (!files.length) throw new Error(`no profiles in ${profDir}: run tools/train.sh ${game}`);
+  const profile = D.emptyProfile();
+  for (const f of files) D.mergeProfile(profile, D.parseProfile(readFileSync(join(profDir, f), 'utf8')));
+  return { rom: bytes, profile, title: games[game]?.title ?? game, nprof: files.length };
+}
 
 export function readGolden(file: string): GoldenTable {
   const x = readJson(file);

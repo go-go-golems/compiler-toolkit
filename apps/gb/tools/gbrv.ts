@@ -10,13 +10,12 @@
 //                                          repository's runtime's (compiler/gb-layout-rv32.json)
 // GAME is a key of games.json (its ROM in roms/, its profiles in build/games/GAME/prof from tools/train.sh); --rom
 // PATH and --profiles DIR override them.
-import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import * as D from '../compiler/frontend/discover.ts';
 import { recordsOf, crc32 } from '../compiler/frontend/records.ts';
 import { buildImage, readImage, abiString } from '../compiler/image.ts';
-import { readGames, readGbLayout } from './inputs.ts';
+import { readGame, readGbLayout } from './inputs.ts';
 
 /** the options: --norvc (true), --rom, --profiles, --out, --sd (a path each) */
 interface Opts { norvc?: boolean; rom?: string; profiles?: string; out?: string; sd?: string; [k: string]: string | boolean | undefined }
@@ -35,18 +34,7 @@ function parse(argv: string[]) {
   return { pos, opt };
 }
 
-function gameInputs(game: string, opt: Opts) {
-  const games = readGames(join(repo, 'games.json'));
-  if (!games[game] && !opt.rom) throw new Error(`gbrv: no game '${game}' in games.json (or give --rom)`);
-  const rom = new Uint8Array(readFileSync(opt.rom || join(repo, 'roms', games[game].rom)));
-  const profDir = opt.profiles || join(repo, 'build/games', game, 'prof');
-  if (!existsSync(profDir)) throw new Error(`gbrv: no profiles in ${profDir}: run tools/train.sh ${game}`);
-  const profile = D.emptyProfile();
-  const files = readdirSync(profDir).filter((f) => f.endsWith('.txt')).sort();
-  if (!files.length) throw new Error(`gbrv: no profiles in ${profDir}: run tools/train.sh ${game}`);
-  for (const f of files) D.mergeProfile(profile, D.parseProfile(readFileSync(join(profDir, f), 'utf8')));
-  return { rom, profile, title: games[game]?.title ?? game, nprof: files.length };
-}
+const gameInputs = (game: string, opt: Opts) => readGame(repo, game, { rom: opt.rom, profiles: opt.profiles });
 
 const layout = () => readGbLayout(join(repo, 'compiler', 'gb-layout-rv32.json'));
 

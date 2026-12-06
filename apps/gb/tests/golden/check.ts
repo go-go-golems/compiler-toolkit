@@ -4,30 +4,23 @@
 //
 //   node tests/golden/check.ts [GAMES] [SEL]      GAMES: sml,metroid2,sml2 (default all); SEL: all | a-b | k,k,...
 // Exit 1 on any difference; the first differences are printed.
-import { readFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import * as D from '../../compiler/frontend/discover.ts';
 import { recordsOf, crc32 } from '../../compiler/frontend/records.ts';
 import { compileRegion } from '../../compiler/compile.ts';
 import { encode } from '../../compiler/rv32/encode.ts';
-import { readGames, readGolden } from '../../tools/inputs.ts';
+import { readGame, readGolden } from '../../tools/inputs.ts';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const games = readGames(join(repo, 'games.json'));
 const hex = (x: number) => (x >>> 0).toString(16).padStart(8, '0');
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 const [gamesArg = 'sml,metroid2,sml2', sel = 'all'] = process.argv.slice(2);
 let bad = 0;
 for (const game of gamesArg.split(',')) {
   const gold = readGolden(join(repo, 'tests/golden', `${game}.json`));
-  const rom = new Uint8Array(readFileSync(join(repo, 'roms', games[game].rom)));
+  const { rom, profile } = readGame(repo, game);
   if (hex(crc32(rom)) !== gold.rom.crc32) throw new Error(`${game}: ROM CRC ${hex(crc32(rom))}, the table has ${gold.rom.crc32}`);
-  const profDir = join(repo, 'build/games', game, 'prof');
-  const profile = D.emptyProfile();
-  for (const f of readdirSync(profDir).filter((f) => f.endsWith('.txt')).sort())
-    D.mergeProfile(profile, D.parseProfile(readFileSync(join(profDir, f), 'utf8')));
   const { regions } = recordsOf(rom, profile, gold.inputs.cap);
   const recOk = sha(JSON.stringify(regions)) === gold.inputs.regionsSha256;
   let list = [...regions.keys()];

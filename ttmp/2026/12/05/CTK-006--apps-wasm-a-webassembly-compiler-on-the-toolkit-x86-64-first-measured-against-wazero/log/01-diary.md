@@ -373,3 +373,26 @@ d477c00.
 
 ### Technical details
 - N/A
+
+## Step 6: PR #5 opened; its CI needed the spec suite
+
+PR #5 (https://github.com/go-go-golems/compiler-toolkit/pull/5) was opened from `ctk-006/wasm` at 8a2b54c. Its first
+CI run failed, and one workflow step fixed it (e0413be). After that, both jobs pass and GitHub reports `MERGEABLE CLEAN`.
+
+### Evidence and commits
+- Run 47608644736: `test (24)` failed in "Tests of every workspace", `test (22)` cancelled. Every test that reads a
+  spec script failed with `Error: ENOENT: no such file or directory, open
+  '/home/runner/go/pkg/mod/github.com/tetratelabs/wazero@v1.9.0/internal/integration_test/spectest/v1/testdata/address.json'`.
+  `src/spec/runner.ts` finds the suite through `go env GOMODCACHE`. Go is on the runner, but the module had never
+  been downloaded.
+- Fix e0413be: a step `go mod download github.com/tetratelabs/wazero` in `apps/wasm/bench/wazero`, checked against
+  that module's `go.sum`. Tried locally first with `GOMODCACHE` set to an empty directory: 3,103 v1 and 6,052 v2
+  files, 85 MB.
+- Run 47608886630: `test (22) success`, `test (24) success`.
+
+### Noteworthy decisions or failures
+- My first wait for CI exited at once: `gh pr checks` printed "no checks reported" before the run existed, and my
+  loop took that as finished. `gh run watch <id> --exit-status` is the reliable wait.
+
+### Remaining requirements and next action
+- The user reviews and merges PR #5. The CTK-008 C compiler is branched from e0413be.

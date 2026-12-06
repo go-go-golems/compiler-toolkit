@@ -174,3 +174,37 @@ its own test, a types test, a guide update and a separate commit.
 
 ### Technical details
 - N/A
+
+## Step 3: The bounds-check op and its legalization, checked by the interpreter
+
+The coordinator relayed that the RV32 legalization branch will reuse the bounds-check op, so I fixed and committed
+it first: `mem.check(p) {offset, bytes}` in the wasm IR (`src/ir.ts`), no result, `effect: 'trap'`, and its eval is
+the access's own bounds check (`ea`), so it traps with "out of bounds memory access" exactly when the access would.
+`src/backend/legalize.ts` has the pass `boundsChecks` (one `mem.check` before every load and store) and a table
+`LEGALIZATIONS` the spec runner uses: `npm run spec -- --legalize bounds`.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Brief: "Bounds checks as an IR-level option … the op has an eval, so the interpreter runs
+the legalized IR and the spec suite can check the pass". Coordinator: keep the op's name and semantics stable once
+committed.
+**Inferred user intent:** One check op shared by x86-64 (`ours-checked`) and RV32, verified by the oracle.
+
+### Evidence and commits
+- 57167a1 — "CTK-006 apps/wasm: the mem.check op and the bounds-check legalization, checked by the interpreter".
+- `npm run spec -- --legalize bounds`: `v1: 18830 passed, 0 failed, 430 skipped`, `v2: 27343 passed, 0 failed,
+  602 skipped … 1 refused with another message` (the known `select:324`), 5.2 s.
+- Mutation (`bytes: accessBytes(v.kind) + 1`): `address 238 passed 4 failed`, `memory_trap 170 passed 3 failed`;
+  restored.
+- `npm test` in `apps/wasm`: `pass 63`, `fail 0`, both modes (new `test/legalize.test.ts`: four scripts legalized,
+  and the checks' offsets and widths on a hand-written module).
+
+### Noteworthy decisions or failures
+- The op has no result: the access keeps its own operand. Bulk memory ops (`memory.fill/copy/init`) are not
+  legalized; the runtime checks them.
+- The contract, for the RV32 branch: name `mem.check`; one i32 operand (the address as the access gets it);
+  attributes `offset` (the access's u32 offset) and `bytes` (its width); traps iff `u32(p) + offset + bytes >
+  memory size`, computed without wrapping.
+
+### Remaining requirements and next action
+- Next: the common register allocator, the x64 machine IR and selection for i32 and calls, the runtime.

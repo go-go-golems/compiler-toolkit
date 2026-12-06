@@ -166,6 +166,32 @@ test('the greedy driver stops rules that never settle', () => {
   });
 });
 
+test("a rule's condition and replacement receive the matched value, whose attributes the bindings lack", () => {
+  // an op with two attributes: a pattern can bind neither, so the rule reads them from the matched value
+  const R = tk
+    .ir('r')
+    .use(tk.frag.cfg)
+    .op('const', { attrs: { value: 'i32' }, eval: (_, { value }) => value })
+    .op('clamp', { args: 1, attrs: { lo: 'i32', hi: 'i32' }, eval: ([x], { lo, hi }) => Math.max(lo, Math.min(x, hi)) });
+  const seen: string[] = [];
+  const narrow = tk
+    .rules('narrow', R)
+    .rule('clamp-clamp')
+    .match('clamp(clamp(x))')
+    .when((_, v) => (seen.push(v.kind), v.is('clamp')))
+    .to(({ x }, b, v) => {
+      const inner = v.arg(0);
+      if (!v.is('clamp') || !inner.is('clamp')) return null;
+      return b.clamp(x, { lo: Math.max(v.lo, inner.lo), hi: Math.min(v.hi, inner.hi) });
+    });
+  const mod = R.module();
+  mod.fn('f', ['x'], (b, x) => b.ret(b.clamp(b.clamp(x, { lo: 0, hi: 10 }), { lo: 5, hi: 20 })));
+  mod.apply(tk.seq(tk.pass('narrow').rules(narrow), tk.std.dce));
+  assert.deepEqual(seen, ['clamp']);
+  assert.equal(String(mod.fn('f').values('clamp')[0]), '%3 = clamp %x, lo=5, hi=10');
+  assert.deepEqual([0, 7, 30].map(x => mod.run('f', [x])), [5, 7, 10]);
+});
+
 test('b.origin(...values): a rebuilt value names the values it stands for, and its trace reaches the source', () => {
   const mod = Mini.module();
   const f = mod.fn('f', ['a', 'b'], (b, a, x) => {

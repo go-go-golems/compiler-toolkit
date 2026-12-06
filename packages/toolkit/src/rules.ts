@@ -148,8 +148,8 @@ export interface Rule<S extends Shape = any> {
   text: string | null;
   pattern: Pattern | null;
   vars: Set<string>;
-  when: ((b: Bindings) => unknown) | null;
-  to: ((b: Bindings, builder: BuilderOf<S>) => Value<S> | null | undefined | void) | null;
+  when: ((b: Bindings, matched: Val<S>) => unknown) | null;
+  to: ((b: Bindings, builder: BuilderOf<S>, matched: Val<S>) => Value<S> | null | undefined | void) | null;
 }
 
 /** the bindings a rule's lambdas see: a proxy that names the pattern's variables when a lambda asks for another */
@@ -197,13 +197,16 @@ export class RuleSet<S extends Shape = any> {
     r.vars = vars(r.pattern);
     return this;
   }
-  /** a condition on the bindings: the rule fires only where it holds */
-  when(f: (b: Bindings) => unknown): this {
+  /** a condition on the bindings and the matched value: the rule fires only where it holds */
+  when(f: (b: Bindings, matched: Val<S>) => unknown): this {
     this._need('when').when = f;
     return this;
   }
-  /** the replacement: a value (an existing one, or one made with the builder), or nothing to leave the value */
-  to(f: (b: Bindings, builder: BuilderOf<S>) => Value<S> | null | undefined | void): this {
+  /**
+   * the replacement: a value (an existing one, or one made with the builder), or nothing to leave the value; the
+   * third argument is the matched value, whose attributes a pattern binds only for an op with exactly one
+   */
+  to(f: (b: Bindings, builder: BuilderOf<S>, matched: Val<S>) => Value<S> | null | undefined | void): this {
     const r = this._need('to');
     if (typeof f !== 'function')
       throw new TypeError(`rule ${r.name}: .to(…) takes (bindings, builder) => value, got ${describe(f)}`);
@@ -245,8 +248,10 @@ export function fire<S extends Shape>(rule: Rule<S>, v: Value<S>, by: string): V
   const env = match(rule.pattern, v);
   if (!env) return null;
   const b = bindingsOf(rule, env);
-  if (rule.when && !rule.when(b)) return null;
-  const out: unknown = withBy(by, () => rule.to!(b, makeBuilder(v.ir, v.fn, v.block, { before: v, origin: [v], by })));
+  if (rule.when && !rule.when(b, v as Val<S>)) return null;
+  const out: unknown = withBy(by, () =>
+    rule.to!(b, makeBuilder(v.ir, v.fn, v.block, { before: v, origin: [v], by }) as BuilderOf<S>, v as Val<S>),
+  );
   if (out === undefined || out === null || out === v) return null;
   if (!(out instanceof Value)) throw new TypeError(`rule ${rule.name}: .to(…) returned ${describe(out)}, not a value`);
   return out as Val<S>;

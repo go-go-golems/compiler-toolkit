@@ -1,0 +1,22 @@
+{
+  // Type-checks the app, its tests and its scripts against the toolkit's sources (the "ctk-source" condition), as
+  // node runs them with --conditions=ctk-source.
+  "compilerOptions": {
+    "target": "es2022",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "customConditions": ["ctk-source"],
+    "lib": ["es2022"],
+    "types": ["node"],
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "noUnusedLocals": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": ["src", "test", "bin", "scripts"]
+}

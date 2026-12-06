@@ -201,4 +201,16 @@ test('analyses, passes, lowerings and stage graphs carry their types', () => {
   assert.equal(t, 10);
   // @ts-expect-error no node 'size' to depend on
   assert.throws(() => g.node('bad', ['size'], () => 0), /no node 'size'/);
+  // a rule's condition and replacement get the matched value as a value of the rule set's IR
+  tk.rules('typed', Mini)
+    .rule('r')
+    .match('add(x, y)')
+    .when((_, v) => {
+      expect<Equal<typeof v, ValueOf<typeof Mini>>>();
+      return v.is('add');
+    })
+    .to((_, b, v) => {
+      expect<Equal<typeof v, ValueOf<typeof Mini>>>();
+      return v.is('add') ? b.add(v.arg(1), v.arg(0)) : null;
+    });
 });

@@ -490,3 +490,72 @@ reports `MERGEABLE CLEAN`.
 
 ### Remaining requirements and next action
 - The other branches made from `ctk-006/wasm` (`ctk-007/rv32-board`, `ctk-008/c`) get the fix when they are merged.
+
+## Step 9: The x86-64 table rerun on a quiet machine; two runs combined: ours 1.13× native, 1.02× native without vectorization, 0.52× wazero
+
+The R3 agent recorded a slip: it ran work on the machine while phase 3's final table (2026-12-06-f) was being
+timed. So I reran the whole table under the timing marker at the same compiler (the only `src/` change since
+4aef791 is the ETXTBSY fix in `native/build.ts`, which does not change generated code). Each run has rows perturbed
+by other load, in different places. Combining the two by the smallest median per cell gives ours 1.13× native and
+ours-checked 1.18×. Relative to native without vectorization (1.02×) and to wazero (0.52×), all three
+estimates agree.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1 (and the overnight request in Step 7).
+**Assistant interpretation:** Make sure the numbers PR #5 cites survive a clean rerun.
+**Inferred user intent:** Trustworthy results in the PR.
+**Commit (code):** this step's commit (results f-2, scripts/12-combine-runs.ts)
+
+### What I did
+- Waited for the marker and benchmark processes, then `npm run -s bench:build -w apps/wasm` at 7194d73.
+- Took the marker myself, with a trap that removes it, and waited for load < 2.5: it was 0.35 at the start.
+- Ran `node apps/wasm/bench/run.ts --no-build --engines native,native-novec,wazero-compiler --extra
+  ours=apps/wasm/bench/out/ours --extra ours-checked=apps/wasm/bench/out/ours-checked` from 01:34:42 to 01:43:35.
+  The output is `apps/wasm/bench/results/2026-12-06-f-2.{json,md}`; load was 1.50 at the end, because other agents
+  were doing light work.
+- Wrote `scripts/12-combine-runs.ts`. For each cell it takes the smallest median across runs; a slower median
+  means interference, never faster code. Then it takes the geometric means of the ratios to native.
+
+### Why
+- Single rows move by ±15 % on this laptop (powersave governor, turbo), and interference only makes a median
+  larger.
+
+### What worked
+- Geometric means, relative to native clang -O2:
+
+  | run | native-novec | wazero | ours | ours-checked |
+  |---|---:|---:|---:|---:|
+  | 2026-12-06-f (phase 3, PR #5) | 1.09 | 2.12 | 1.11 | 1.17 |
+  | 2026-12-06-f-2 (this rerun) | 1.16 | 2.28 | 1.18 | 1.19 |
+  | smallest median per cell of both | 1.11 | 2.18 | **1.13** | **1.18** |
+
+- In every row, ours / native-novec = 1.02 and ours / wazero = 0.52–0.53.
+
+### What didn't work
+- Each run has perturbed rows:
+  - **f-2, fannkuch:** native-novec, wazero and ours ran about 1.65× slower than in f (825/1407/723 ms against
+    506/790/422), while native and ours-checked did not, so there was a burst of other load.
+  - **f, crc32:** native took 636 ms against 496–578 in other runs, which pushed every crc32 ratio down to about
+    0.8.
+
+### What I learned
+- One run on this machine is not enough to quote a geometric mean to two digits. The ratios to native-novec and to
+  wazero are more stable than the ratio to native, because native's rows (crc32, fannkuch) move the most.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- The per-cell minimum is biased slightly low, because it is a minimum of two medians. It is the right estimator
+  for interference, not for variance.
+
+### What should be done in the future
+- For the PR and the reports, quote the combined numbers with both runs linked. Future final tables: two runs per
+  table, combined by the script.
+
+### Code review instructions
+- `node ttmp/2026/12/05/CTK-006--*/scripts/12-combine-runs.ts apps/wasm/bench/results/2026-12-06-f.json
+  apps/wasm/bench/results/2026-12-06-f-2.json` from the repository root.
+
+### Technical details
+- N/A

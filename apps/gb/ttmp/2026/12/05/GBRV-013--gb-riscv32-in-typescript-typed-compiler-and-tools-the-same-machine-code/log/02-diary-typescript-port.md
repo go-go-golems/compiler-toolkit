@@ -430,3 +430,106 @@ Gates on 9b22e0f (in a copy of the commit):
   them. `noUncheckedIndexedAccess` would add about 500 `!`s on reads whose index the op or the regex fixes (`v.args[0]`,
   `mm[1]`, `R8[i]`), saying nothing the code does not; the residual statements really carry `origin: undefined`
   (exactOptionalPropertyTypes would have to say so); the one implicit return is the book's verify (`return where(…)`).
+
+## Step 6: Layer 3 — the backend (rv32/), compile and image in TypeScript
+
+The third layer: the MIR and everything that turns HIR into machine code (selection, allocation, clean-ups, layout,
+frequencies, liveness), the backend driver, `compileRegion` and the image builder. Eleven files, about 2,900 lines.
+I did it in three steps (3a: the leaves; 3b: mclean, backend, compile, image; 3c: select and regalloc), each a renames
+commit and a types commit, because the 3b files call select and regalloc and those were the largest. Every compiler
+file is TypeScript now; the gates are green on 3a and on the last commit of the layer. The types found one wrong type
+from layer 1 (a jump table's id) and two names nothing read.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Type the backend with real types for RV32 instructions, registers and image layouts,
+using the toolkit's typed IR definition for the MIR; no change in the machine code.
+**Inferred user intent:** see Step 1.
+**Commit (code):** a2f3ea0, 8fa2160 (3a: renames, types); cbe7f74, f0c9b08 (3b); 39cad1b — "GBRV-013: a jump table's id
+is a string (`<fn>$jt<n>`), not a number (types only)"; c352b82, f7b0236 (3c); 3c112df (diary Step 5 and the gate
+script fixes).
+
+### What I did
+- 3a: `machine.ts` (`UseDef`, `MBlock`), `mir.ts` (the ops as a typed fragment `define<MirOps>`, see below; `MValue`,
+  `MFn`, `Field`), `liveness.ts` (`LiveBlock`, `Liveness`), `layout.ts` (`DataLayout`), `freq.ts` (`FBlock`, `FFunc`,
+  `HirProfile`, `Frequencies`).
+- 3b: `mclean.ts`: an instruction's fields read and written through `at`/`set`, typed by the book's `MInst`:
+  `at<K extends Field>(v, k): MInst[K]`; `MView` (a machine function in the book's shape). `backend.ts`: `Clobbers`,
+  `RaOptions`; `compile.ts`: `CompileOptions`; `image.ts`: `RelocKind`, `ImageReloc`, `BuildOptions`, `ImageStats`,
+  the image tables' rows as labelled tuples.
+- 3c: `select.ts`: `SelectOptions`, `SelFn` (what it keeps in `fn.meta.mf`), `SelBlock` (`fn.meta.blocks[label]`),
+  `SymRef`, `Address`; its op tables typed by the ISA's unions (`BIN: Partial<Record<string, RTypeOp>>`, `LOADOP`,
+  `CMP: [BranchOp, swap]`, …). `regalloc.ts`: `Interval`, `Range`, `Span`, `Loc`, `Save`, `AllocOptions`; the book's
+  code otherwise unchanged.
+- The MIR as a typed fragment: `tk.ir('mir').use(tk.fragment('machine-blocks').define<MirOps>((ir) => { ir.hasBlocks =
+  true; for (const op of …) ir.op(op, …) }))`. Before, the ops were added by a loop after `use()`; now inside the
+  fragment's setup, after `hasBlocks` is set, in the same order. `MirOps` gives every `MOp` zero arguments and each
+  instruction field as an attribute of any type.
+- hir/ir.ts `fold`: the third operand is optional (only `select` has one; select.ts calls `fold` with two).
+
+### Why
+- Three sub-steps instead of one: the renames commit of 3b (6f065e0 in the first try) left the typecheck red until
+  every file was typed. I undid it (`git reset --mixed HEAD~1`, the five typed leaves kept aside) and committed the
+  leaves first, so that each commit's typecheck is clean except a renames commit's.
+- The MIR passes on `Fn<any>`/`AnyValue`, as the HIR passes (Step 5): the toolkit hands passes untyped functions.
+
+### What worked
+Gates on 8fa2160 (3a) and on f7b0236 (the end of the layer), each in a copy of the commit:
+
+| gate | 8fa2160 | f7b0236 |
+|---|---|---|
+| typecheck | exit 0 | exit 0 |
+| npm test | 8 pass, 0 fail | 8 pass, 0 fail |
+| gen | `255 + 256 cases`, sha256 `413d4cd2…` (unchanged) | the same |
+| cpu-test | `0 findings`; `0 mismatching vectors in 0 opcodes` twice; `cpu-test: PASS`; vectors `de1f97c7…` | the same |
+| golden | sml 265, metroid2 521, sml2 942 regions; `0 differ` each; records equal | the same |
+| image-check | the same counts as Step 5 (code 553016 / 831932 / 1337424 bytes); `0 problems` ×3 | the same |
+| images vs baseline | `same but the info` ×3 | `same but the info` ×3 |
+
+The 3b commit (f0c9b08) and the table-id commit had only the light gates (typecheck clean, npm test 8/8); the heavy
+gates at f7b0236 cover them.
+
+### What didn't work
+- The first 3b attempt, noted above: `npx tsc` after the renames gave compile.ts 10, image.ts 67, backend.ts 21,
+  freq.ts 33, layout.ts 6, liveness.ts 5, machine.ts 4, mclean.ts 46, mir.ts 2, regalloc.ts 112, select.ts 69 errors.
+- mir.ts, `ir.op(op, { args: 0, attrs, … })` with `attrs = Object.fromEntries(…)`: `error TS2322: Type '{ [k: string]:
+  string; }' is not assignable to type 'AttrDecl & NoReservedAttrs<AttrDecl>'`; cast to `OpSpec<{}>` as in hir.ts.
+- backend.ts against the still-JavaScript select.js and regalloc.js: `error TS2353: Object literal may only specify
+  known properties, and 'layout' does not exist in type '{ fuse?: boolean | undefined; }'` (TypeScript inferred the
+  options from their defaults); two casts marked TEMP in 3b, gone in 3c.
+- A careless edit: I added an edit block whose old text did not exist (`edit 8: old text found 0 times`); the edit
+  script applies all or nothing, so the file was unchanged and I reran it without that block.
+
+### What I learned
+- **A jump table's id is a string** (`${f.name}$jt${n}`, select.ts), but layer 1 typed `Sym.table`, `MFunc.tables[].id`,
+  encode's `Table.id` and `tableAt` as numbers: nothing checked it while select was JavaScript. Fixed in the types only
+  (39cad1b).
+- Two names nothing read, found by `noUnusedLocals`: regalloc's `import { inst as viewOf }` and `spanAt` (a Map built
+  from the spans and never used). Removed; building a Map has no effect, so no output changes.
+- Where this backend and the toolkit's `packages/rv32` would meet (the coordinator asked to note it; the port does not
+  depend on it): `isa.ts` (the RV32 formats, `MOp`, registers, `fits12`/`split`) and `rvc.ts` (compressed forms) are the
+  same ground as `packages/rv32`'s instruction tables and encoder; `encode.ts` adds the `as`/`ld`-exact relaxation and
+  the image relocations, which are this project's. A switch would replace isa/rvc behind `MInst`, gated by golden.
+
+### What was tricky to build
+- Typing calls of builder methods by op name (`bld[m.op](attrs)`) without `any`: the builder is cast to
+  `Record<MOp, (attrs) => unknown>` at the one place each file does this.
+- select's `rd` is `null` for a value without a result, and its emit drops only `undefined`, so a null `rd` would be
+  stored; the emit's type allows `rd: Reg | null` and no emit passes a null one (they are on ops with results).
+
+### What warrants a second pair of eyes
+- The few `!`s on values the code proves elsewhere: `hb.terminator!` (verify), `layout!` in select (a layout is
+  passed whenever a module has globals), `ourEntry`'s and `SPEC.decode`'s results for legal opcodes.
+
+### What should be done in the future
+- N/A for this layer (see Step 5 for callsIn).
+
+### Code review instructions
+- `git log --oneline 9b22e0f..f7b0236`; read `compiler/rv32/mir.ts`, `mclean.ts` (at/set), then `select.ts` and
+  `regalloc.ts` (`git show f7b0236 -- compiler/rv32/regalloc.ts`: types and `!`s only, plus the two names removed).
+  Validate: `npm run typecheck && npm test && npm run golden && npm run image-check`.
+
+### Technical details
+- At f7b0236 the files still in JavaScript are the tests and tools (layer 4): tests/compiler/{compile.test,
+  liveness.test,synthetic}, tests/cpu/{check-meta,gen-vectors}, tests/golden/check, tests/image/{check,image.test,lib},
+  tools/{gb-layout,gbrv,golden-from-lab}.

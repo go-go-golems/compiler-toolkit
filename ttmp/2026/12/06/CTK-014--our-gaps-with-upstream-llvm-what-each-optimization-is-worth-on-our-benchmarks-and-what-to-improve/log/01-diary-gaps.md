@@ -551,3 +551,96 @@ spills.
 ### Technical details
 - `node --conditions=ctk-source --stack-size=4000 --max-old-space-size=12000 41-size-breakdown.ts
   ~/ctk-uu/rw-base/rw/sqlite/speedtest1/ctkc.wasm --names sqlite3VdbeExec --tag-locals --json …` (uu, ≈5 min).
+
+## Step 8: Embench, the copy prototype on real programs, wall times, gap 3 in, and gap 2's clearest case
+
+The harness agent's timings (relayed by the coordinator) put Embench wikisort at 6.17× gcc where clang's Wasm is
+0.64×. Under callgrind, wikisort is 66% `memory.copy`; the inlineCopy prototype takes it from 7.0× to 2.2× the
+reference's instructions. On the real programs it takes Lua down 5–12% and zlib 5.5%, and every output still equals
+gcc's. Wall times on uu put gap 1 at 1.26–1.93× and gap 2 at 0.92–1.31×. The gap-3 agent reported, and I committed
+its work.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1. Coordinator (relayed): "More inventory data for CTK-014: the harness agent's
+timings of rungs 1–4 […] Two ctk-c outliers worth a look: Embench wikisort: 6.17×, where clang-wasm is 0.64×. Embench
+cubic: 5.62×, partly libm and long double. Two Embench references don't link […] `__multi3` (aha-mont64) and
+`__extenddftf2` (cubic)." Then: "Hash correction: the harness timings are at ctk-011/harness 43e9fe5, not 5bb7f1d."
+Then: "trace-repl (TRACE-001) is done and installed […] Captures already made on uu […] Its agent's early
+observations, unchecked: Only x86-64 runs LoopVectorize, SLPVectorizer and LoopLoadElimination on sqlite3VdbeExec.
+JS_CallInternal ends at 9,873 instructions on wasm32 against 6,478 on x86-64."
+**Assistant interpretation:** Add the harness timings to the inventory, explain wikisort, check the trace-repl
+observations, and gate the prototype on real programs.
+**Inferred user intent:** The inventory complete, and the outliers explained by measurement.
+**Commit (code):** 98e38f5 — "CTK-014 gap 3: our RV32 backend against clang -O2 riscv32 on the P4 cycle model";
+9865754 — "CTK-014: size decomposition of the dispatch functions on RV32, Embench, real-world timing and inventory;
+design doc draft"
+
+### What I did
+- `43-embench.sh`: the harness builds all 19 programs as ctk-c, ctk-c with `CTK_C_INLINE_COPY=32`, and the
+  reference; each module goes to x86-64 with named symbols and runs once under callgrind; then 22-prof-compare twice.
+- `20-rw.sh check` and `prof` on `~/ctk-uu/rw-ic` (built with `CTK_C_INLINE_COPY=32`); `20-rw.sh time` on rw-base.
+- `02-inventory.py`: the inventory from the existing runs, plus the harness's JSON (43e9fe5, diary Step 9 of
+  rw-harness) and the gap-3 rows → `various/inventory.{md,json}`.
+- `40-rw-ko.sh`: real-world knockouts (13), three at a time, in their own worktree copy `gaps-ko`.
+- Disassembled zlib's longest_match in our x86-64 output and in clang's native binary.
+- Committed the gap-3 agent's scripts 30–31, `various/rv32-gap3.*` and its diary `02-diary-rv32.md` (98e38f5).
+
+### What worked
+- Embench, ctk-c / reference instructions: wikisort 7.023 (2.240 with inlineCopy), matmult-int 1.593,
+  sglib-combined 1.556, slre 1.495, qrduino 1.360, statemate 1.359, minver 1.292, nsichneu 1.257, nbody 1.247, st
+  1.208, edn 1.169, nettle-sha256 1.105, picojpeg 1.101, crc32 1.061, huffbench 1.051, ud 0.911, nettle-aes 0.901.
+  Every run of every build exits 0 (Embench's verify). wikisort: ctkw_memory_copy 2,470,680 + glibc memcpy 1,796,547
+  of 7,438,269; with inlineCopy InsertionSort (not inlined; clang inlines it) is half of what is left.
+- `20-rw.sh check ~/ctk-uu/rw-ic` → `check-exit 0`, 32 outputs equal gcc's. ctk-c's instructions with inlineCopy:
+  lua-fib −11.5%, lua-spectral −8.6%, lua-strings −5.3%, lua-tables −12.1%, zlib −5.5%, QuickJS −0.6%, speedtest1
+  −0.3%, CoreMark 0.
+- Wall time (uu CPU 15, 3794 MHz, 3 runs, `various/rw/ctk014-rw-base.json`), ctk-c / clang Wasm: CoreMark 1.554,
+  lua-fib 1.684, lua-spectral 1.934, lua-tables 1.459, lua-strings 1.383, speedtest1 1.286, QuickJS 1.730, zlib 1.264;
+  clang Wasm / clang native: 1.042, 1.241, 1.164, 0.924, 1.040, 1.242, 1.308, 1.107. The largest spread is lua-fib's
+  11.9%; the others are ≤ 7.1%.
+- Real-world knockouts so far (instructions / full pipeline; clang's Wasm on ours): inline 1.088 (QuickJS 1.297,
+  CoreMark 1.110, lua-tables 1.103); sroa 0.998; natively inline 1.113, sroa 1.010.
+- longest_match's byte compare: clang `movzbl 0x3(%rdx,%r12,1),%r11d; cmp -0x7(%r9,%r12,1),%r11b; jne`; ours `lea
+  0x3(%r12),%r9d; movzbl (%r15,%r9,1),%r13d; lea 0x3(%rbx),%r14d; movzbl (%r15,%r14,1),%r14d; cmp; jne`. Also `and
+  $0xff` after `movzbl` and invariants reloaded from the stack each iteration.
+- Gap 3 (the agent's report): (b) 0.918 and (c) 0.981 of clang riscv32's cycles; quicksort 1.32 the one loss.
+- 28-cfg-funcs.ts on whole programs: QuickJS has 323 of 1,627 functions in the basic-block scheme (JS_CallInternal
+  among them), SQLite 112 of 2,482 (sqlite3VdbeExec, sqlite3_str_vappendf, sqlite3BtreeIndexMoveto,
+  balance_nonroot).
+
+### What didn't work
+- `43-embench.sh`'s first run counted about 184,000 instructions for every program: ctk-c's WASI host wants an argv0
+  after the module (`usage: …/ctkc-wasi [--dir DIR] [--env NAME=VALUE]... MODULE.so ARGV0 [ARG...]`, exit 2). Fixed.
+- The real-world knockouts first failed at QuickJS's clang build: `qjsc.c:482:14: error: expected expression` —
+  QuickJS's Makefile puts `$(CC)` into `-DCONFIG_CC="…"`, and the wrapper was two words (`python3 -I …/10-ko-cc.py`).
+  The wrapper is now a one-word executable (`#!/usr/bin/env -S python3 -I`). I stopped that run by its process group
+  (`kill -- -1145066`) and restarted it.
+- A shell check `pgrep -f "20-rw.sh build …/rw-ic"` matched its own ssh command line and said "still-building";
+  `ps … | grep "[2]0-rw.sh build"` showed only the knockout builds.
+- The kernel timing's first repetition waited two minutes for reserved CPUs (unattended-upgrades at 99% on cpu 14)
+  and then ran anyway, as 19-uu-timed.sh does; cpu 15 itself was free (state file).
+
+### What I learned
+- The SROA knockout leaves `mem2reg` in the pipeline, so it measures aggregate splitting alone, which these programs
+  hardly use (0.998). ctk-c already keeps scalar locals in Wasm locals; SROA is not a priority for it.
+- The trace-repl observations hold: LoopVectorize (+165), LoopLoadElimination and SLPVectorizer change sqlite3VdbeExec
+  only on x86_64-o2. JS_CallInternal's 9,873 against 6,478 compares different programs (NaN-boxing on 32-bit
+  targets: the first prints are 10,356 and 13,607).
+
+### What was tricky to build
+- Three ctk-c / reference comparisons (base, inlineCopy, Embench) reuse 22-prof-compare.py by laying out a WORK/prof
+  directory per comparison with the reference's profile copied in.
+
+### What warrants a second pair of eyes
+- The harness's wikisort time ratio (9.7×) is larger than the instruction ratio (7.0×): the runtime's copies are
+  calls with bounds checks, which callgrind counts but does not weigh.
+
+### What should be done in the future
+- Turn inlineCopy on by default (with 4-byte pieces on RV32, or a backend-side inline `memory.copy`), after the full
+  gates (spec, c-testsuite, torture) on uu.
+
+### Code review instructions
+- `scripts/43-embench.sh`, `02-inventory.py`, `20-rw.sh`; `various/embench/`, `various/rw/`, `various/inventory.md`.
+
+### Technical details
+- `bash SCRIPTS/43-embench.sh ~/ctk-uu/embench` (uu, `JOBS=6`); `bash SCRIPTS/20-rw.sh check ~/ctk-uu/rw-ic`.

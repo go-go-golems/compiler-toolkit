@@ -37,7 +37,7 @@ The data are in `various/`, and every number comes from a numbered script in `sc
 
 **Gap 1 is the largest, and most of it comes from three things ctk-c does differently from clang.**
 
-On the real programs, ctk-c's code takes 1.26–1.93× the time of clang's Wasm on the same backend (geomean 1.54; uu,
+On the real programs, ctk-c's code takes 1.26–1.93× the time of clang's Wasm on the same backend (geomean 1.52; uu,
 reserved core, wall time). Embench wikisort takes 9.7×. The causes, in order of size:
 
 1. **The goto dispatch.** ctk-c compiles every function that contains a `goto` into one loop around a `br_table`.
@@ -68,7 +68,7 @@ measurable on these programs once mem2reg runs.
 **Gap 2 is smaller.**
 - On the kernels, clang's Wasm on our backend takes 1.21× native time (1.06× with SIMD). Most of the rest is
   vectorization: knocking LLVM's vectorizers out costs native clang 1.116×.
-- On the real programs it is 0.92–1.31× in time (geomean 1.12) and 1.28× in instructions.
+- On the real programs it is 0.92–1.31× in time (geomean 1.13) and 1.28× in instructions.
 - The clearest case is zlib's `longest_match` (1.84× clang's instructions). Our backend cannot fold `i32.add x, k`
   into an addressing mode, because wasm32 arithmetic wraps. It keeps a redundant `and $0xff` after `movzbl`, does not
   fuse a load into `cmp`, and spills loop invariants. Each byte compare takes 6 instructions against clang's 3.
@@ -116,8 +116,8 @@ is better for us:
 | | ctk-c / clang Wasm, both on ours | 1.027 |
 | 13 kernels, P4 cycle model (gap 3) | clang Wasm on ours / clang riscv32 | 0.918 |
 | | ctk-c on ours / clang riscv32 | 0.981 |
-| 8 real workloads, x86-64 time (`20-rw.sh time`) | ctk-c / clang Wasm (gap 1) | ≈1.54 |
-| | clang Wasm / clang native (gap 2) | ≈1.12 |
+| 8 real workloads, x86-64 time (`20-rw.sh time`) | ctk-c / clang Wasm (gap 1) | 1.52 |
+| | clang Wasm / clang native (gap 2) | 1.13 |
 | 19 Embench + CoreMark + zlib (harness 43e9fe5) | ctk-c / gcc | 1.71 (Embench) |
 | | clang Wasm / gcc | 1.02 (Embench) |
 
@@ -254,7 +254,7 @@ takes 1.142×.
 - The best SIMD variants of CTK-013 reach 1.058× native.
 - On aarch64 (CTK-012) ours is 1.149× native.
 
-**Real programs.** In time, 0.92–1.31× (geomean ≈1.12); in instructions, 1.28× (zlib 1.54, speedtest1 1.48). QuickJS
+**Real programs.** In time, 0.92–1.31× (geomean 1.13); in instructions, 1.28× (zlib 1.54, speedtest1 1.48). QuickJS
 compares the switch build (Wasm) with computed goto (native), so part of its 1.31 is the dispatch, not the backend.
 zlib's longest_match is 5.92G instructions against clang's 3.22G (1.84×). Its inner loop compares bytes:
 

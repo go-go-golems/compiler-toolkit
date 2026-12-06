@@ -216,7 +216,8 @@ class FuncTranslator {
   readVar(x: number, blk: Block): Value {
     const v = this.defs.get(blk)?.get(x);
     if (v) return this.resolve(v);
-    return this.readVarRec(x, blk);
+    // resolved: removing a trivial parameter can remove the value it was replaced with too, further up the recursion
+    return this.resolve(this.readVarRec(x, blk));
   }
   readVarRec(x: number, blk: Block): Value {
     let v: Value;

@@ -13,10 +13,10 @@
 //   regionsModuleTk(rom, groups, firstIndex, byKey, L, name)
 //                                       the module of a list of regions: the host functions (module.js HOST), then one
 //                                       function gbrv_<name>_r<i> per group, i = firstIndex..
-import * as TX from '../hir/text.js';
-import * as BIR from '../hir/ir.js';
-import { fromBook } from '../hir/hir.js';
-import { regionFunction, HOST } from './module.js';
+import * as TX from '../hir/text.ts';
+import * as BIR from '../hir/ir.ts';
+import { fromBook } from '../hir/hir.ts';
+import { regionFunction, HOST } from './module.ts';
 
 const PENDING = '\u0000entry'; // the entry's name until the first block is made
 

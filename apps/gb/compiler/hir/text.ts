@@ -26,7 +26,7 @@
 //     jump b3(%1) switch %3 [0x10 -> b4, 0x20 -> b5(%1)] default b6 ret %3 ret
 //     trap
 //   }
-import * as IR from './ir.js';
+import * as IR from './ir.ts';
 
 // global NAME REGION TYPE[N], then `= DATA` and `refs [...]` if it has them
 // a function's first line: name, parameters, results, attributes

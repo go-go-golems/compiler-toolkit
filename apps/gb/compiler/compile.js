@@ -13,11 +13,11 @@
 //       tm: the HIR module after the post passes; mm: the MIR module; fns: its allocated functions in tm's order;
 //       group: the decoded blocks (bank, pc, insns, maxcyc) in record order, which is the order of the region's entry
 //       switch; ms: milliseconds per phase (build, o2, post, backend) by clock() (default Date.now)
-import * as R from './frontend/regions.js';
-import { blocksOf } from './frontend/records.js';
-import { regionsModuleTk } from './frontend/build.js';
-import { PORTED, O2 } from './hir/passes.js';
-import { cleanup } from './hir/cleanup.js';
+import * as R from './frontend/regions.ts';
+import { blocksOf } from './frontend/records.ts';
+import { regionsModuleTk } from './frontend/build.ts';
+import { PORTED, O2 } from './hir/passes.ts';
+import { cleanup } from './hir/cleanup.ts';
 import { allocateModuleTk } from './rv32/backend.js';
 import { layout } from './rv32/layout.js';
 

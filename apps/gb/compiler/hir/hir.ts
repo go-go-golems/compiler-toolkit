@@ -13,7 +13,7 @@
 //
 // The import refuses what it does not know (an op, an attribute, a field), so nothing can be dropped silently.
 import { tk } from '@go-go-golems/compiler-toolkit';
-import * as BIR from './ir.js';
+import * as BIR from './ir.ts';
 
 // the attributes of the ops that have any (text.js prints exactly these)
 const ATTRS = {

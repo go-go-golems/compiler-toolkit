@@ -8,8 +8,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import * as D from '../../compiler/frontend/discover.js';
-import { recordsOf, crc32 } from '../../compiler/frontend/records.js';
+import * as D from '../../compiler/frontend/discover.ts';
+import { recordsOf, crc32 } from '../../compiler/frontend/records.ts';
 import { compileRegion } from '../../compiler/compile.js';
 import { encode } from '../../compiler/rv32/encode.ts';
 

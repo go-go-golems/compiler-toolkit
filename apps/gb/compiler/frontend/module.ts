@@ -24,9 +24,9 @@
 // are written here from ../sm83/sm83.js's snippets; they always end a block.
 import * as S from '../sem/core.ts';
 import * as SPEC from '../sm83/spec.ts';
-import { specializeBlock } from '../sem/specialize.js';
-import * as R from './regions.js';
-import { lowerStmts } from './sem.js';
+import { specializeBlock } from '../sem/specialize.ts';
+import * as R from './regions.ts';
+import { lowerStmts } from './sem.ts';
 
 // Bank-0 code runs under any bank at 0x4000-0x7FFF, so the specializer must not fold its constant reads there: a
 // copy of the machine whose 0x4000-0x7FFF reads are not static. (Code in a switchable bank runs only while its bank is

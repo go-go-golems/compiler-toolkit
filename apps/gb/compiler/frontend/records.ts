@@ -7,8 +7,8 @@
 //   recordsOf(rom, profile, cap = 32) -> { regions, blocks, groups }     regions[k] = [[bank, pc, n], ...]
 //   blocksOf(rom, rec) -> [{ bank, pc, insns, maxcyc }]                    one region's blocks, in record order
 //   crc32(bytes) -> the CRC-32 (IEEE) of a byte array
-import * as D from './discover.js';
-import * as R from './regions.js';
+import * as D from './discover.ts';
+import * as R from './regions.ts';
 import * as S from '../sm83/sm83.ts';
 
 function recordsOf(rom, profile, cap = 32) {

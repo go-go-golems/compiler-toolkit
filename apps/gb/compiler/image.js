@@ -17,7 +17,7 @@ import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compileRegion } from './compile.js';
 import { encode, HOST } from './rv32/encode.ts';
-import { crc32 } from './frontend/records.js';
+import { crc32 } from './frontend/records.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const MAGIC = 'GBRVIMG\0';

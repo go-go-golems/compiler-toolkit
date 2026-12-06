@@ -16,7 +16,7 @@ import { MIR } from './mir.js';
 import { selectFn } from './select.js';
 import { allocateFn } from './regalloc.js';
 import * as MC from './mclean.js';
-import { returnBounds } from '../hir/passes.js';
+import { returnBounds } from '../hir/passes.ts';
 
 const regalloc = (opts) => tk.pass('regalloc').about('linear-scan register allocation (the book\'s)').run((fn) => void allocateFn(fn, opts));
 

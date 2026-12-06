@@ -5,7 +5,7 @@
 //
 //   PORTED      { name: toolkit pass } for the passes ported so far, under the book's names (P.PASSES)
 import { tk } from '@go-go-golems/compiler-toolkit';
-import * as BIR from './ir.js';
+import * as BIR from './ir.ts';
 
 /** every edge into each block, as [terminator, edge index], in block order */
 function edgesInto(fn) {

@@ -5,7 +5,7 @@
 //
 //   layout({ globals }) -> { at: Map(name -> address), sec: Map(name -> 'state' | 'ro'), state, ro, stateBase,
 //                            stateEnd, roBase, roEnd, end }
-import * as IR from '../hir/ir.js';
+import * as IR from '../hir/ir.ts';
 
 const WRITABLE = new Set(['state', 'ram', 'io']);
 const STATE_BASE = 0x100000;

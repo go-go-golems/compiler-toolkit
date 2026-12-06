@@ -5,8 +5,8 @@
 //   node tests/image/check.mjs [GAMES]        default sml,metroid2,sml2; exit 1 on any problem
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import * as D from '../../compiler/frontend/discover.js';
-import { recordsOf } from '../../compiler/frontend/records.js';
+import * as D from '../../compiler/frontend/discover.ts';
+import { recordsOf } from '../../compiler/frontend/records.ts';
 import { buildTool, checkImage, repo, BASES } from './lib.mjs';
 
 const games = JSON.parse(readFileSync(join(repo, 'games.json'), 'utf8'));

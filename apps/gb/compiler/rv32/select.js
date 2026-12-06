@@ -10,10 +10,10 @@
 // variables follow fn.nextId, and fresh registers follow them. Machine blocks are made in select.js's order, so that
 // labels and block order agree; instructions are appended to a block's end, also after later blocks exist (an edge's
 // copies, a switch's search).
-import * as IR from '../hir/ir.js';
+import * as IR from '../hir/ir.ts';
 import { ARGS, fits12, split } from './isa.ts';
 import { V0 } from './machine.js';
-import { bounds } from '../hir/passes.js';
+import { bounds } from '../hir/passes.ts';
 import { attrOf } from './mir.js';
 
 const BIN = { add: 'add', sub: 'sub', mul: 'mul', divu: 'divu', remu: 'remu', and: 'and', or: 'or', xor: 'xor', shl: 'sll', shru: 'srl', shrs: 'sra', ltu: 'sltu', lts: 'slt' };

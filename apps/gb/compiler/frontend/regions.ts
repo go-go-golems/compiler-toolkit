@@ -13,7 +13,7 @@
 //       and the places the training run went from each block, the most travelled first, until it holds `cap`
 //       blocks (the book's game.js groupsOf; heat and flow come from the profiles' H and F lines)
 import * as S from '../sm83/sm83.ts';
-import { keyOf } from './discover.js';
+import { keyOf } from './discover.ts';
 
 // Kinds of last instruction after which a direct jump to a known successor is safe with only the resync flag and
 // the horizon checked. RET, RETI and JP HL have no constant successor (and RETI turns IME on); HALT, STOP and EI

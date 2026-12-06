@@ -8,7 +8,7 @@
 //   cleanup                       the toolkit pass (all four)
 //   cleanupWith({ thread, fold, bits, sink })   the same with some left out
 import { tk } from '@go-go-golems/compiler-toolkit';
-import { edgesInto, substitute, removeUnreachable } from './passes.js';
+import { edgesInto, substitute, removeUnreachable } from './passes.ts';
 
 const ALL = 0xffffffff;
 const smear = (x) => {

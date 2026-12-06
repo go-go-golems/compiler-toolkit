@@ -6,3 +6,4 @@ firmware/dependencies.lock
 firmware/managed_components/
 build/
 firmware/.cache/
+firmware/build-engines/

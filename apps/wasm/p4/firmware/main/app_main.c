@@ -30,6 +30,9 @@
 #include "p4.h"
 #include "sdkconfig.h"
 
+#ifndef P4_ENGINES
+#define P4_ENGINES 0
+#endif
 #ifndef P4_NATIVE_BENCH
 #define P4_NATIVE_BENCH 0
 #endif
@@ -101,8 +104,9 @@ static void info_cmd(void) {
   measure_clock(&hz0);
   p4_on_core1(measure_clock, &hz1);
   printf("#JSON {\"fw\":{\"project\":\"%s\",\"version\":\"%s\",\"date\":\"%s\",\"time\":\"%s\",\"idf\":\"%s\","
-         "\"elf_sha256\":\"%s\",\"native_bench\":%s},",
-         d->project_name, d->version, d->date, d->time, d->idf_ver, sha, P4_NATIVE_BENCH ? "true" : "false");
+         "\"elf_sha256\":\"%s\",\"native_bench\":%s,\"engines\":%s},",
+         d->project_name, d->version, d->date, d->time, d->idf_ver, sha, P4_NATIVE_BENCH ? "true" : "false",
+         P4_ENGINES ? "true" : "false");
   printf("\"chip\":{\"model\":%d,\"revision\":%u,\"cores\":%u},", (int)chip.model, (unsigned)chip.revision,
          (unsigned)chip.cores);
   printf("\"cpu_hz\":%" PRIu32 ",\"measured_hz_core0\":%" PRIu64 ",\"measured_hz_core1\":%" PRIu64 ",",
@@ -148,6 +152,10 @@ static void handle(char *line) {
     exec_cmd(argc, argv);
   else if (!strcmp(c, "mmu"))
     mmu_cmd(argc, argv);
+#if P4_ENGINES
+  else if (!strcmp(c, "engine"))
+    engine_cmd(argc, argv);
+#endif
   else if (!strcmp(c, "reboot")) {
     printf("#OK reboot\n");
     fflush(stdout);
@@ -163,6 +171,9 @@ void app_main(void) {
   bench_init();
   mmu_reserve();
   exec_init();
+#if P4_ENGINES
+  engines_init();
+#endif
   jobs = xQueueCreate(1, sizeof(job_t));
   done = xSemaphoreCreateBinary();
   xTaskCreatePinnedToCore(worker, "worker", 32768, NULL, 5, NULL, 1);

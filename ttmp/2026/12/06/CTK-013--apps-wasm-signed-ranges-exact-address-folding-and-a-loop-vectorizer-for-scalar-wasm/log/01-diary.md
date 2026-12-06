@@ -152,3 +152,21 @@ value. The benchmark census is unchanged.
 
 ### Technical details
 - The review comment's id is 4819226368. The full gates on uu ran after the push; their result is in the next step.
+
+## Step 3: Full gates on the review fix
+
+The fix a46bb6e passed the full gates on uu (`27-pr5-review-gates-uu.sh vecfix`, run from the vec worktree), and
+GitHub's CI on PR #10 is green again.
+
+### Evidence and commits
+- `npm test`: every workspace in both modes, 0 failures (11 runs).
+- Spec suites: v1 18,830 and v2 52,811 passed, 0 failed, on interp, native, native `--checked`, rv32 and rv32-emu.
+- c-testsuite: 216 / 217 / 217 (interp / native / rv32emu).
+- GCC torture: 1,455 on interp, native and rv32emu.
+- CI: test (22) and test (24) pass.
+
+### Noteworthy decisions or failures
+None.
+
+### Remaining requirements and next action
+The user merges PR #10. I have not replied to the review thread (that needs the user's yes).

@@ -58,6 +58,11 @@ const reg = (v: V): string => {
   return r;
 };
 
+/** an index register in an address, scaled */
+const indexed = (r: string, scale: number): string => (scale === 1 ? r : `${r}*${scale}`);
+/** a displacement in an address: ' + n', ' - n' or nothing */
+const plus = (n: number | bigint): string => (n > 0 ? ` + ${n}` : n < 0 ? ` - ${-n}` : '');
+
 export interface FunctionOptions {
   /**
    * memory 0's size lives in r14 in this function (the checked build, for functions with checks in loops): r14 is
@@ -75,8 +80,8 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
   const emit = (s: string) => out.push(`  ${s}`);
   const memsize = fo.pinMemsize ? MEMSIZE_REG : `QWORD PTR [rip + ${m.ctx} + ${CTX.memsize}]`;
   const reloadMemsize = () => fo.pinMemsize && emit(`mov ${MEMSIZE_REG}, QWORD PTR [rip + ${m.ctx} + ${CTX.memsize}]`);
-  /** out-of-line exact checks of mem.checks whose fast test failed: [label, back label, index register, items] */
-  const slowChecks: [string, string, string, [number, number][]][] = [];
+  /** out-of-line exact checks of mem.checks whose fast test failed: label, back label, address, items */
+  const slowChecks: { slow: string; back: string; index: string; scale: number; disp: number; items: [number, number][] }[] = [];
   // a block that only jumps on, with no copies to make (a split edge whose copies were coalesced away), is not
   // emitted: branches to it go to its target
   const forward = new Map<AnyBlock, AnyBlock>();
@@ -213,7 +218,7 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
       case 'brf':
         return floatBranch(v, t![0], t![1], next);
       case 'brinb':
-        endOfAccess(reg(v.args[0]), v.attrs.end);
+        endOfAccess(reg(v.args[0]), v.attrs.scale, BigInt(v.attrs.disp) + BigInt(v.attrs.end));
         emit(`cmp r11, ${memsize}`);
         return branch2('be', 'a', t![0], t![1], next);
       case 'switch': {
@@ -358,31 +363,29 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
       }
       case 'load': {
         const k = LOAD_KINDS[a.ty];
-        const mem = `${k.size} PTR [r15 + ${x(0)}${a.disp ? ` + ${a.disp}` : ''}]`;
-        return emit(`${k.asm} ${k.cls === 'x' ? d() : R(d(), k.w)}, ${mem}`);
+        return emit(`${k.asm} ${k.cls === 'x' ? d() : R(d(), k.w)}, ${k.size} PTR [r15 + ${indexed(x(0), a.scale)}${plus(a.disp)}]`);
       }
       case 'store': {
         const k = STORE_KINDS[a.ty];
-        const mem = `${k.size} PTR [r15 + ${x(0)}${a.disp ? ` + ${a.disp}` : ''}]`;
-        return emit(`${k.asm} ${mem}, ${k.cls === 'x' ? x(1) : R(x(1), k.w)}`);
+        return emit(`${k.asm} ${k.size} PTR [r15 + ${indexed(x(0), a.scale)}${plus(a.disp)}], ${k.cls === 'x' ? x(1) : R(x(1), k.w)}`);
       }
       case 'memcheck':
-        endOfAccess(x(0), a.end);
+        endOfAccess(x(0), a.scale, BigInt(a.disp) + BigInt(a.end));
         emit(`cmp r11, ${memsize}`);
         return emit(`ja ${trapLabel(TRAP.memoryOutOfBounds)}`);
       case 'memchecks': {
-        // fast: index + max(c + end) <= size implies every member; else the members one by one, out of line
+        // fast: address + max(c + end) <= size implies every member; else the members one by one, out of line
         const items = a.items as [number, number][];
-        endOfAccess(x(0), Math.max(...items.map(([c, e]) => c + e)));
+        endOfAccess(x(0), a.scale, BigInt(a.disp) + BigInt(Math.max(...items.map(([c, e]) => c + e))));
         emit(`cmp r11, ${memsize}`);
         const slow = `${m.label()}_cold`,
           back = m.label();
         emit(`ja ${slow}`);
-        slowChecks.push([slow, back, x(0), items]);
+        slowChecks.push({ slow, back, index: x(0), scale: a.scale, disp: a.disp, items });
         return out.push(`${back}:`);
       }
       case 'inbounds':
-        endOfAccess(x(0), a.end);
+        endOfAccess(x(0), a.scale, BigInt(a.disp) + BigInt(a.end));
         emit(`cmp r11, ${memsize}`);
         emit(`setbe ${R(d(), 8)}`);
         return emit(`movzx ${R(d(), 32)}, ${R(d(), 8)}`);
@@ -473,12 +476,11 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
     throw new Error(`emit: no instruction for ${v.kind}`);
   }
 
-  /** r11 = index + end, computed in 64 bits (the index register holds a zero-extended i32) */
-  function endOfAccess(index: string, end: number | bigint) {
-    const e = BigInt(end);
-    if (e < 2n ** 31n) return emit(`lea r11, [${index} + ${e}]`);
-    emit(`mov r11, ${e}`);
-    emit(`add r11, ${index}`);
+  /** r11 = index*scale + end, computed in 64 bits (the index register holds a zero-extended i32) */
+  function endOfAccess(index: string, scale: number, end: bigint) {
+    if (end >= -(2n ** 31n) && end < 2n ** 31n) return emit(`lea r11, [${indexed(index, scale)}${plus(end)}]`);
+    emit(`mov r11, ${end}`);
+    emit(`lea r11, [r11 + ${indexed(index, scale)}]`);
   }
 
   function tiedCheck(v: V) {
@@ -749,13 +751,15 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
   }
 
   // the exact tests of mem.checks members, out of line: each member's address wraps as i32.add does
-  for (const [slow, back, index, items] of slowChecks) {
+  for (const { slow, back, index, scale, disp, items } of slowChecks) {
     out.push(`${slow}:`);
     for (const [c, e] of items) {
-      if (c) {
-        emit(`lea r11d, [${index} + ${c}]`);
+      // the member's address, (index*scale + disp + c) mod 2^32: without a wrap when disp + c is 0 and scale 1
+      if (disp + c === 0 && scale === 1) emit(`lea r11, [${index} + ${e}]`);
+      else {
+        emit(`lea r11d, [${indexed(index, scale)}${plus((disp + c) | 0)}]`);
         emit(`lea r11, [r11 + ${e}]`);
-      } else emit(`lea r11, [${index} + ${e}]`);
+      }
       emit(`cmp r11, ${memsize}`);
       emit(`ja ${trapLabel(TRAP.memoryOutOfBounds)}`);
     }

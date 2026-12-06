@@ -251,7 +251,8 @@ export function analyzeRanges(fn: Fn<any>): Ranges {
 
   const { rpo } = tk.std.depthFirst(fn);
   const changes = new Map<V, number>();
-  for (let round = 0, changed = true; changed && round < 20; round++) {
+  let changed = true;
+  for (let round = 0; changed && round < 20; round++) {
     changed = false;
     for (const blk of rpo) {
       const li = info.get(blk);
@@ -302,6 +303,8 @@ export function analyzeRanges(fn: Fn<any>): Ranges {
       }
     }
   }
+  // not a fixpoint after 20 rounds: the ranges may be too narrow, so none is given
+  if (changed) return { of: v => (constU32(v) !== null ? pt(constU32(v)!) : null), induction: () => undefined, loops };
   return { of, induction: p => ivs.get(p), loops };
 }
 

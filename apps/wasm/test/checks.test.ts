@@ -8,18 +8,14 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { tk } from '@go-go-golems/compiler-toolkit';
-import { compile, instantiate } from '../src/runtime.ts';
-import { Trap } from '../src/numeric.ts';
+import { compile } from '../src/runtime.ts';
 import { boundsChecks } from '../src/backend/legalize.ts';
 import { checkOpt } from '../src/opt/index.ts';
 import { runScript } from '../src/spec/runner.ts';
-import { runScriptNative } from '../src/spec/native.ts';
-import { buildHost } from '../src/native/build.ts';
 import { I, wasm } from './asm.ts';
+import { outcomes, scriptAgrees } from './differential.ts';
+import type { Calls } from './differential.ts';
 
 const PAGE = 65536;
 const loop = (...body: number[][]): number[] => [...I.loop(), ...body.flat(), ...I.end];
@@ -102,7 +98,7 @@ const bytes = wasm({
   memory: 1,
 });
 
-const calls: [string, number][] = [
+const calls: Calls = [
   ['fill', 0], ['load', 252], ['fill', PAGE - 128], ['load', PAGE - 128], ['load', PAGE - 4], ['fill', PAGE - 256],
   ['wrap', -8], ['load', 0], ['load', 8], ['wrap', PAGE - 12], ['load', PAGE - 4], ['wrap', PAGE - 24],
   ['two', 0], ['two', -4],
@@ -115,20 +111,7 @@ const calls: [string, number][] = [
   ['table', 0], ['table', 250], ['table', 1 << 30],
 ];
 
-type Outcome = { value: number } | { trap: string };
-function run(c: ReturnType<typeof compile>): Outcome[] {
-  const inst = instantiate(c);
-  return calls.map(([f, x]) => {
-    try {
-      return { value: inst.invoke(f, [x | 0])[0] as number };
-    } catch (e) {
-      if (e instanceof Trap) return { trap: e.message };
-      throw e;
-    }
-  });
-}
-
-const reference = run(compile(bytes));
+const reference = outcomes(compile(bytes), calls);
 
 test('check optimization: the cases trap where the unchecked module traps', () => {
   assert.ok(reference.some(o => 'trap' in o) && reference.some(o => 'value' in o));
@@ -142,35 +125,11 @@ test('check optimization on the interpreter: same outcomes, strict mode, valid S
   const kinds = c.ir.fns.flatMap(f => f.values().map(v => v.kind));
   assert.ok(kinds.includes('mem.checks'), 'some checks merged');
   assert.ok(kinds.includes('mem.inbounds'), 'some loops versioned');
-  assert.deepEqual(run(c), reference);
+  assert.deepEqual(outcomes(c, calls), reference);
 });
 
-test('check optimization natively (x86-64 checked build): same outcomes', async () => {
-  const dir = join(dirname(fileURLToPath(import.meta.url)), '../out/test-checks');
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, 'checks.wasm'), bytes);
-  const commands: unknown[] = [{ type: 'module', line: 1, filename: 'checks.wasm' }];
-  calls.forEach(([f, x], i) => {
-    const action = { type: 'invoke', field: f, args: [{ type: 'i32', value: String(x >>> 0) }] };
-    const o = reference[i];
-    commands.push(
-      'value' in o
-        ? { type: 'assert_return', line: i + 2, action, expected: [{ type: 'i32', value: String(o.value >>> 0) }] }
-        : { type: 'assert_trap', line: i + 2, action, text: o.trap, expected: [] },
-    );
-  });
-  writeFileSync(join(dir, 'checks.json'), JSON.stringify({ commands }));
-  // the interpreter runs the same script (a check of the script itself)
-  const ri = runScript('checks', { suite: 'v2', dir, legalize: ['bounds', 'checks'] });
-  assert.deepEqual(ri.failures, []);
-  const work = join(dirname(fileURLToPath(import.meta.url)), '../out/native');
-  const host = buildHost(work);
-  for (const checked of [true, false]) {
-    const r = await runScriptNative('checks', { suite: 'v2', dir, checked, work: join(dir, checked ? 'checked' : 'plain'), libDir: work, host, verify: true });
-    assert.deepEqual(r.failures, []);
-    assert.equal(r.passed, calls.length + 1);
-  }
-});
+test('check optimization natively (x86-64, both builds) and as a script on the interpreter: same outcomes', () =>
+  scriptAgrees('checks', bytes, calls, reference));
 
 for (const [suite, name] of [
   ['v1', 'address'],

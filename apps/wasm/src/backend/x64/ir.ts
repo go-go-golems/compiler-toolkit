@@ -125,11 +125,12 @@ export const OPS: Record<string, OpDesc> = {
   cmovci: { args: 3, attrs: { w: 'int', cw: 'int', cc: 'str', imm: 'int' }, cls: 'g', tied: 0 }, // [b, a, x]: cmp x, imm
   fsel: { args: 3, attrs: { w: 'int' }, cls: 'x', tied: 0 }, // [b, a, c]
   // linear memory (base r15)
-  load: { args: 1, attrs: { ty: 'str', disp: 'int' }, cls: v => LOAD_KINDS[v.attrs.ty].cls, effect: true },
-  store: { args: 2, attrs: { ty: 'str', disp: 'int' }, cls: null, effect: true },
-  memcheck: { args: 1, attrs: { end: 'any' }, cls: null, effect: true }, // trap unless index + end <= memory size
-  memchecks: { args: 1, attrs: { items: 'any' }, cls: null, effect: true }, // wasm mem.checks: [[c, end], …], fast test and exact slow path
-  inbounds: { args: 1, attrs: { end: 'any' }, cls: 'g', effect: true }, // 1 if index + end <= memory size (wasm mem.inbounds)
+  // an address: [r15 + index*scale + disp]; a check's (wasm) address is index*scale + disp, exactly
+  load: { args: 1, attrs: { ty: 'str', disp: 'int', scale: 'int' }, cls: v => LOAD_KINDS[v.attrs.ty].cls, effect: true },
+  store: { args: 2, attrs: { ty: 'str', disp: 'int', scale: 'int' }, cls: null, effect: true },
+  memcheck: { args: 1, attrs: { end: 'any', disp: 'int', scale: 'int' }, cls: null, effect: true }, // trap unless address + end <= memory size
+  memchecks: { args: 1, attrs: { items: 'any', disp: 'int', scale: 'int' }, cls: null, effect: true }, // wasm mem.checks: [[c, end], …], fast test and exact slow path
+  inbounds: { args: 1, attrs: { end: 'any', disp: 'int', scale: 'int' }, cls: 'g', effect: true }, // 1 if address + end <= memory size (wasm mem.inbounds)
   // instance data (the module's context, RIP-relative): globals and other fields
   gget: { args: 0, attrs: { off: 'int', ty: 'str', ind: 'bool' }, cls: v => LOAD_KINDS[v.attrs.ty].cls, effect: true },
   gset: { args: 1, attrs: { off: 'int', ty: 'str', ind: 'bool' }, cls: null, effect: true },
@@ -157,7 +158,7 @@ export const OPS: Record<string, OpDesc> = {
   brc: { args: '*', attrs: { w: 'int', cc: 'str' }, cls: null, terminator: true }, // cmp a, b; j<cc> then
   brci: { args: '*', attrs: { w: 'int', cc: 'str', imm: 'int' }, cls: null, terminator: true }, // cmp a, imm
   brf: { args: '*', attrs: { w: 'int', cc: 'str' }, cls: null, terminator: true }, // float compare a, b
-  brinb: { args: '*', attrs: { end: 'any' }, cls: null, terminator: true }, // index + end <= memory size: then
+  brinb: { args: '*', attrs: { end: 'any', disp: 'int', scale: 'int' }, cls: null, terminator: true }, // address + end <= memory size: then
   trapc: { args: 0, attrs: { code: 'int' }, cls: null, terminator: true }, // trap with a code
 };
 

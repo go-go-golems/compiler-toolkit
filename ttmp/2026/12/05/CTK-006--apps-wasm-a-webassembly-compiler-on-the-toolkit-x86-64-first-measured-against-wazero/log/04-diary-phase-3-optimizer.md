@@ -354,3 +354,113 @@ follow (Step 5).
 
 ### Remaining requirements and next action
 - Alternating runs (checked: p2-checked against 566774e) together with the next change (address folding).
+
+## Step 4: Address folding where ranges prove no wrap (x86-64 selection, both builds)
+
+Gap 2's first part. The selector folds an access's index arithmetic into its address, `[r15 + y*s + k + offset]`,
+when the range analysis proves the arithmetic does not wrap: the constant add of `i32.add x, k` (a 32-bit `leai`)
+and then a shift `i32.shl y, 1..3`. Bounds checks fold the same way (`memcheck`, `memchecks`, `inbounds`, `brinb`
+take `disp` and `scale`). jacobi2d's stencil loop goes from 19 to 14 instructions, matmul's inner loops from 17 to 15
+and 14, crc32's byte loop from 21 to 17; the checked build follows (its fast versions are the plain loops).
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Gap 2: fold clang's `i32.add` offsets into the address, only where a range analysis
+proves the add does not wrap; explain the wrapping issue in the diary.
+**Inferred user intent:** Fewer instructions in the hot loops of both builds, without giving up exactness.
+**Commit (code):** see "Evidence" below (the commit that adds this step)
+
+### What I did
+- `x64/select.ts`: the `op()` wrapper records, for each lowered value, the wasm value its case returned (`SRC`, a
+  WeakMap); `rangeOf(x)` runs `analyzeRanges` on that value's wasm function once (cached per function) and returns the
+  wasm value's range. `memOperand(b, p, offset)` returns `{index, scale, disp}`:
+  - p is a 32-bit `leai {disp: k}` (k taken as a signed 32-bit number) whose operand x has a range with
+    `lo + k >= 0` and `hi + k < 2^32`, and `k + offset` fits a displacement → index x, disp k;
+  - then, if the index is a `shifti shl s` (s in 1..3) of y with `hi(y)·2^s < 2^32` and
+    `lo(y)·2^s + disp >= 0`, `hi(y)·2^s + disp < 2^32` → index y, scale 2^s.
+  `load` and `store` take a `scale` attribute; the emitter prints `[r15 + index*scale ± disp]`.
+- Checks: `u32(p) = index*scale + disp` exactly once folded, so `memcheck` computes `lea r11, [index*scale + disp +
+  end]` (`mov`/`lea` for ends of 2^31 or more), and the slow path of `memchecks` computes each member's address with
+  a 32-bit `lea r11d, [index*scale + (disp + c)]` (it wraps as `i32.add` does).
+- `compileWasm({ opt: false })` turns the folding off too (`SelectContext.fold`).
+- `opt/ranges.ts`: when the fixpoint does not converge in 20 rounds, the analysis now gives no ranges at all
+  (they could be too narrow otherwise); the selector depends on them for addresses now.
+- Tests: `test/differential.ts` (the reference interpreter's outcomes of a list of calls, compared with a generated
+  spec script on the interpreter after `bounds,checks` and natively in both builds, every compile verified);
+  `test/checks.test.ts` uses it; `test/fold.test.ts`: an `init` that writes a distinct word everywhere, and functions
+  at the edges: `(x & 0xffff) - 8` (wraps for x < 8: no fold), `(x & 0xfff0) + 8`, `((x & 1023) << 2) + 64`,
+  `((x & 0x3fffffff) << 3) + 16` (the shift wraps: x = 2^29 reads address 16), an offset whose sum with k does not
+  fit a displacement, merged checks with a scaled index, a store through a folded address, and loops: `i - 16` for i
+  from 16 (folds with disp -16), `(i << 3) + 8`, and `i + 512` for i from 2^32 - 256 (wraps to 256..496: no fold).
+  It also asserts that the three expected folds appear in the assembler.
+- `scripts/10-ranges.ts`: per loop, the entering edges and the branch before them, the latch, the header
+  parameters with ranges and inductions, and the ranges of the loop's addresses.
+
+### Why
+- **The wrapping issue (report section 11.2).** Wasm computes an address as `u32(p) + offset` where p is an i32:
+  `i32.add x, k` wraps modulo 2^32 *before* the offset is added, and the sum `u32(p) + offset` does not wrap (it is
+  up to 2^33). x86 computes `r15 + index + disp` in 64 bits. So `[r15 + x + k + offset]` addresses the same byte as
+  `[r15 + u32(x + k) + offset]` only when `x + k` does not wrap: for x = 0xFFFFFFF0 and k = 32, Wasm accesses address
+  16 (in bounds, a legal access), and the folded address is 2^32 + 16 above r15: in the guard region, so the access
+  traps where Wasm returns a value. With a negative k (`i32.add x, -8`, x < 8) the folded address is below r15. A
+  range of x with `lo + k >= 0` and `hi + k < 2^32` excludes both. The same holds for the shift: `y << 3` wraps when
+  y >= 2^29. Without ranges, clang's `i32.add` offsets cannot be folded at all, which is why phase 2 emitted a `lea`
+  for each of them.
+
+### What worked
+- `npm run check`; `node --test test/fold.test.ts test/checks.test.ts`: 12 pass.
+- `npm run spec:native`: v1 18830 passed, 0 failed (1 refused with another message); v2 27343 passed, 0 failed (2).
+  `-- --checked`: the same. `npm test`: 132/132, both modes. `npm run bench:build` and `06-quick-checksums.sh`: all
+  checksums equal native's, both builds.
+- Mutation: without `hi + k < 2^32` the native test fails (`ivwrap` traps natively where Wasm reads 256..496).
+- Hot loops (`07-hot-loops.ts`, Step 2's build → now):
+
+| benchmark | loop | plain before | plain now | checked fast before | checked fast now |
+|---|---|---|---|---|---|
+| jacobi2d | stencil (×2) | 19 (lea 7) | 14 (lea 2) | 19 | 14 |
+| jacobi2d | copy-back | 17 (lea 5) | 14 (lea 2) | 17 | 14 |
+| jacobi2d | first loop | 18 (lea 6) | 16 (lea 4) | 18 | 16 |
+| matmul | inner, unrolled ×2 | 17 (lea 5) | 15 (lea 3) | 17 | 15 |
+| matmul | second inner | 17 (lea 5) | 14 (lea 2) | 17 | 14 |
+| matmul | init loop | 36 | 34 | 36 | 34 |
+| crc32 | byte loop | 21 (lea 5) | 17 (lea 3) | 24 | 20 |
+| sha256 | rounds | 51 | 50 | 51 | 50 |
+| nbody, sieve, fannkuch, quicksort, chacha20 | hot loops | unchanged | | | |
+
+### What didn't work
+- `npm run check` failed once on an unrelated file I had started for later (spill slots):
+  `src/backend/common/slots.ts(12,15): error TS2305: Module '"@go-go-golems/compiler-toolkit"' has no exported member
+  'AnyFn'.` (`regalloc.ts` defines its own `AnyFn`); fixed with `Fn<any>`.
+- The mutation without `lo + k >= 0` is not detected: `neg` with x = 4 folds to `[r15 - 4]`, which is unmapped here,
+  and the runtime classifies any fault in our code as an out-of-bounds trap (`runtime.c`, the handler's last case) —
+  the same outcome as Wasm's for the wrapped address 0xFFFFFFFC. The guard stays: memory below r15 may be mapped.
+
+### What I learned
+- nbody's pair loop is not folded (and keeps checks in the checked build): its counter is clang's down-counter,
+  `next = c - 1`, continue while `next != 0`, started from the outer loop's counter (range [0, 4]). With a start of 0
+  the loop would wrap around; the loop is only entered when the start is nonzero (`br gt_u(%126, %127)` before the
+  preheader), but the analysis has no branch refinement, so the counter has no range and the pointer derived from
+  it none either (`scripts/10-ranges.ts apps/wasm/bench/out/nbody.wasm --fn bench_run`).
+- sieve's marking loop (`j += i`, a variable step) and fannkuch's flip loop (two induction variables meeting) have no
+  ranges either.
+
+### What was tricky to build
+- The lowered operand is not the wasm value: `addConst` merges constant adds into one `leai` whose operand is the
+  lowered value of the innermost non-constant operand. The SRC map ties each lowered value to the wasm value its case
+  returned, so the range is that of exactly the operand the fold keeps.
+
+### What warrants a second pair of eyes
+- `memOperand`'s conditions, and the invariant they rely on: an i32 in a 64-bit register is zero-extended (every
+  32-bit x86 operation writes zeros above; `i32.wrap_i64` emits `mov r32, r32`).
+
+### What should be done in the future
+- Branch refinement in ranges.ts (a guard's condition narrows its operand on the guarded edge): nbody, and any loop
+  whose start is not a constant.
+
+### Code review instructions
+- `memOperand` and `rangeOf` in `src/backend/x64/select.ts`; `endOfAccess`, `indexed`, `plus` and the slow path in
+  `emit.ts`; `test/fold.test.ts`.
+
+### Technical details
+- Interface changes: none in `common/`. The x64 machine ops `load`, `store`, `memcheck`, `memchecks`, `inbounds`,
+  `brinb` have `scale` (and the checks `disp`); `SelectContext.fold`.

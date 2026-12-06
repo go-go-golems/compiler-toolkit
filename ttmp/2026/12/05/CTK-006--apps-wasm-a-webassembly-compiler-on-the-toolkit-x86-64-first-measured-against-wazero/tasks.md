@@ -20,7 +20,8 @@
 - [ ] Phase 3: optimizer and backend quality, measured after each change; at or below wazero's geometric mean
   - [x] bounds checks on the wasm IR (opt/: merge, dominance, loop versioning with ranges), strict interpreter mode,
     `compileWasm({ verify, opt })`, memsize in r14 on x86-64 (diary 04, Step 2)
-  - [ ] range-based address folding in x86-64 selection (no-wrap `i32.add` offsets, scaled indices)
+  - [x] range-based address folding in x86-64 selection (no-wrap `i32.add` offsets, scaled indices) (diary 04, Step 4)
+  - [ ] (open) branch refinement in the range analysis (nbody's pair loop: a counter started from a guarded value)
   - [ ] load folding into arithmetic; loop-invariant code motion
   - [ ] spilling: one slot for a loop parameter and its back-edge argument, spill choice, splitting
   - [ ] (open) versioning of loops whose bound is another loop value (fannkuch, quicksort); nbody's remaining checks

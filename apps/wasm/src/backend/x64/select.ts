@@ -6,7 +6,9 @@
 //   - a compare used only by the branch or the select right after it is fused with it (brc/brci/brt/brf, cmovc);
 //     the compare's own value, unused then, is removed by dce;
 //   - fixed registers as precolored copies: call arguments, the dividend, the shift count, results;
-//   - loads and stores address [r15 + index + offset] (an offset of 2^31 or more is added first, in 64 bits).
+//   - loads, stores and bounds checks address [r15 + index*scale + disp]: the access's offset, and the constant add
+//     (`i32.add x, k`) and the shift by 1..3 that compute the index when the range analysis (opt/ranges.ts) proves
+//     that they do not wrap modulo 2^32 (an offset of 2^31 or more is added first, in 64 bits).
 // After the lowering, `finishFunction` puts the parameters (precolored registers or stack slots, copied at the top of
 // the entry block) and the returns (a precolored copy of the result, or stores through the hidden result pointer).
 
@@ -19,6 +21,8 @@ import { CONVERSIONS, F32_BIN, F32_REL, F32_UN, F64_BIN, F64_REL, F64_UN, I32_BI
 import type { FuncType, ValType } from '../../module.ts';
 import type { ModuleMeta } from '../../translate.ts';
 import { CTX, TRAP } from '../abi.ts';
+import { analyzeRanges } from '../../opt/ranges.ts';
+import type { Range, Ranges } from '../../opt/ranges.ts';
 import type { Layout } from '../abi.ts';
 import { ARG_CLASS, FLOAT_ARGS, INT_ARGS, X64 } from './ir.ts';
 
@@ -76,6 +80,8 @@ export interface SelectContext {
   layout: Layout;
   /** the assembler symbol of function index i (defined functions only) */
   sym(i: number): string;
+  /** fold address arithmetic into addresses where ranges allow it (default true; compileWasm's `opt`) */
+  fold?: boolean;
 }
 
 /** whether a function type returns its results in memory (more than one result) */
@@ -114,10 +120,11 @@ function rtcall(b: B, fn: string, args: V[], res: '' | 'g'): V | undefined {
   return res ? result(b, c, 'g') : undefined;
 }
 
-/** the address operand of an access: [index, disp] */
-function address(b: B, p: V, offset: number): [V, number] {
-  if (offset < 2 ** 31) return [p, offset];
-  return [b.lea(p, b.imm({ w: 64, value: BigInt(offset) }), { w: 64, scale: 1, disp: 0 }), 0];
+/** an address operand: [r15 + index*scale + disp] */
+interface MemOperand {
+  index: V;
+  scale: number;
+  disp: number;
 }
 
 /** edges of a terminator, lowered: its lowered arguments after its own operands */
@@ -144,9 +151,49 @@ function addConst(b: B, wx: V, x: V, k: number, w: number): V {
 export function makeSelect(ctx: SelectContext) {
   const { meta, layout } = ctx;
   const L = tk.lower(Wasm, X64, 'select-x64') as any;
+  /** the wasm value each lowered value stands for (what its op's case returned), for range queries */
+  const SRC = new WeakMap<V, V>();
   const op = (names: readonly string[] | string, f: (v: V, b: B, args: V[], bmap: BMap) => V | void | undefined) => {
-    for (const n of typeof names === 'string' ? [names] : names) L.op(n, f);
+    for (const n of typeof names === 'string' ? [names] : names)
+      L.op(n, (v: V, b: B, args: V[], bmap: BMap) => {
+        const r = f(v, b, args, bmap);
+        if (r) SRC.set(r, v);
+        return r;
+      });
   };
+  const RANGES = new WeakMap<object, Ranges>();
+  /** the unsigned range of a lowered i32 value: the range analysis of its wasm function, made when first needed */
+  const rangeOf = (x: V): Range | null => {
+    const w = SRC.get(x);
+    if (!w?.fn) return null;
+    let R = RANGES.get(w.fn);
+    if (!R) RANGES.set(w.fn, (R = analyzeRanges(w.fn)));
+    return R.of(w);
+  };
+  /**
+   * The address operand of an access at p + offset (p lowered): [r15 + p + offset], with p's constant add (a 32-bit
+   * leai) and then its shift by 1..3 (a shifti) folded in when the ranges prove that they do not wrap. The fold is
+   * exact only then: i32.add and i32.shl wrap modulo 2^32, the address is computed in 64 bits (an i32 in a register
+   * is zero-extended), and a wrapped index addresses low memory where the folded one would address above 4 GiB.
+   */
+  function memOperand(b: B, p: V, offset: number): MemOperand {
+    if (offset >= 2 ** 31) return { index: b.lea(p, b.imm({ w: 64, value: BigInt(offset) }), { w: 64, scale: 1, disp: 0 }), scale: 1, disp: 0 };
+    let index = p,
+      disp = 0,
+      scale = 1;
+    if (ctx.fold === false) return { index, scale, disp: offset };
+    if (p.kind === 'leai' && p.attrs.w === 32) {
+      const k = p.attrs.disp | 0,
+        r = rangeOf(p.args[0]);
+      if (r && r.lo + k >= 0 && r.hi + k < 2 ** 32 && fitsI32(k + offset)) ((index = p.args[0]), (disp = k));
+    }
+    if (index.kind === 'shifti' && index.attrs.w === 32 && index.attrs.o === 'shl' && index.attrs.imm >= 1 && index.attrs.imm <= 3) {
+      const s = 2 ** index.attrs.imm,
+        r = rangeOf(index.args[0]);
+      if (r && r.hi * s < 2 ** 32 && r.lo * s + disp >= 0 && r.hi * s + disp < 2 ** 32) ((index = index.args[0]), (scale = s));
+    }
+    return { index, scale, disp: disp + offset };
+  }
 
   // ------------------------------------------------------------------ control
   op('arg', (v, b) => {
@@ -164,7 +211,7 @@ export function makeSelect(ctx: SelectContext) {
     else if (fuse && lc.kind === 'setcci') b.branch('brci', [...lc.args], [t, e], { w: lc.attrs.w, cc: lc.attrs.cc, imm: lc.attrs.imm });
     else if (fuse && lc.kind === 'settest') b.branch('brt', [...lc.args], [t, e], { w: lc.attrs.w, cc: lc.attrs.cc });
     else if (fuse && lc.kind === 'fsetcc') b.branch('brf', [...lc.args], [t, e], { w: lc.attrs.w, cc: lc.attrs.cc });
-    else if (fuse && lc.kind === 'inbounds') b.branch('brinb', [...lc.args], [t, e], { end: lc.attrs.end });
+    else if (fuse && lc.kind === 'inbounds') b.branch('brinb', [...lc.args], [t, e], { end: lc.attrs.end, disp: lc.attrs.disp, scale: lc.attrs.scale });
     else b.branch('brt', [lc], [t, e], { w: 32, cc: 'ne' });
   });
   op('switch', (v, b, args, bmap) => {
@@ -318,17 +365,27 @@ export function makeSelect(ctx: SelectContext) {
   // ------------------------------------------------------------------ memory
   for (const n of LOADS)
     op(n, (v, b, [p]) => {
-      const [i, disp] = address(b, p, v.attrs.offset);
-      return b.load(i, { ty: LOAD_KIND[n], disp });
+      const m = memOperand(b, p, v.attrs.offset);
+      return b.load(m.index, { ty: LOAD_KIND[n], disp: m.disp, scale: m.scale });
     });
   for (const n of STORES)
     op(n, (v, b, [p, x]) => {
-      const [i, disp] = address(b, p, v.attrs.offset);
-      b.store(i, x, { ty: STORE_KIND[n], disp });
+      const m = memOperand(b, p, v.attrs.offset);
+      b.store(m.index, x, { ty: STORE_KIND[n], disp: m.disp, scale: m.scale });
     });
-  op('mem.check', (v, b, [p]) => void b.memcheck(p, { end: v.attrs.offset + v.attrs.bytes }));
-  op('mem.checks', (v, b, [p]) => void b.memchecks(p, { items: v.attrs.items }));
-  op('mem.inbounds', (v, b, [p]) => b.inbounds(p, { end: v.attrs.end }));
+  // a check's index, like an access's: u32(p) = index*scale + disp exactly
+  op('mem.check', (v, b, [p]) => {
+    const m = memOperand(b, p, 0);
+    b.memcheck(m.index, { end: v.attrs.offset + v.attrs.bytes, disp: m.disp, scale: m.scale });
+  });
+  op('mem.checks', (v, b, [p]) => {
+    const m = memOperand(b, p, 0);
+    b.memchecks(m.index, { items: v.attrs.items, disp: m.disp, scale: m.scale });
+  });
+  op('mem.inbounds', (v, b, [p]) => {
+    const m = memOperand(b, p, 0);
+    return b.inbounds(m.index, { end: v.attrs.end, disp: m.disp, scale: m.scale });
+  });
   op('memory.size', (v, b) => b.shifti(b.gget({ off: CTX.memsize, ty: 'i64', ind: false }), { w: 64, o: 'shr', imm: 16 }));
   op('memory.grow', (v, b, [n]) => rtcall(b, 'ctkw_memory_grow', [n], 'g'));
   op('memory.fill', (v, b, args) => void rtcall(b, 'ctkw_memory_fill', args, ''));

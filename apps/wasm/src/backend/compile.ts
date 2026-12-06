@@ -68,7 +68,7 @@ export function compileWasm(bytes: Uint8Array, opts: CompileOptions = {}): Compi
     lap('checks');
   }
   const lay = layout(m);
-  const sel = makeSelect({ meta: ir.meta as ModuleMeta, layout: lay, sym: funcSymbol });
+  const sel = makeSelect({ meta: ir.meta as ModuleMeta, layout: lay, sym: funcSymbol, fold: opts.opt !== false });
   const x64 = sel.run(ir);
   if (opts.verify) x64.apply(tk.std.verifySSA);
   lap('select');

@@ -32,7 +32,15 @@
 // the code itself, is listed in `relocs`, so a loader can place the code elsewhere (if `baseFree`) and bind externals.
 // Not modelled (an error if met): addresses within 256 KiB of 0 or of 4 GiB, where ld would relax a lui into c.lui or
 // an x0-relative access, or a call into `jalr rd, addr(x0)`; a global pointer (the link defines none).
-import { OPS, BRANCHES, INVERT_BIT, split, encode32, type Inst } from './isa.ts';
+//
+// Beyond gas (opt-in, `farScratch`): gas's longest branch forms end in a jal, which reaches ±1 MiB, so a function
+// larger than that cannot branch across itself (gas and ld stop with "relocation truncated to fit"; here encode32
+// throws). With `farScratch` (an x register the code never keeps live into a label) a branch out of jal's reach gets
+// one more size class: a conditional branch becomes the inverted branch over `auipc s, %hi; jalr zero, %lo(s)` (12
+// bytes, or 10 with an inverted c.beqz/c.bnez first), `j` becomes `auipc s; jalr zero` (8) and `jal rd, label`
+// `auipc rd; jalr rd` (8, no scratch needed). The scratch is written only on the taken path, and the assembler checks
+// that it is not live at any far branch's target (an error otherwise). Code without such branches is unchanged.
+import { OPS, BRANCHES, FREGS, INVERT_BIT, PSEUDO, XNAMES, split, encode32, type Inst } from './isa.ts';
 import { form, branchBase, isC, cj, cjal, cbeqz, cbnez, cjOk, type Piece } from './rvc.ts';
 
 /** A label in a function's code: the address of the next line. */
@@ -76,6 +84,11 @@ export interface AsmOptions {
   rvc?: boolean;
   /** ld's margin for call relaxation: the largest section alignment (default 4). */
   maxAlign?: number;
+  /**
+   * An x register for branches beyond jal's ±1 MiB (see the head of this file); without it such a branch is an error,
+   * as with gas and ld. It must never be live into a label that a far branch targets (checked).
+   */
+  farScratch?: number;
 }
 
 export interface Assembled {
@@ -94,6 +107,8 @@ export interface Assembled {
   /** compressed instructions */
   c16: number;
   calls: { far: number; jal: number; cjal: number };
+  /** branches and jumps in the far form (auipc + jalr; only with farScratch) */
+  branches: { far: number };
   text: number;
   tableBytes: number;
   gas: { rounds: number; sweeps: number };
@@ -210,7 +225,7 @@ function sectionsOf(funcs: readonly Func[], rvc: boolean): { secs: Sec[]; tables
 
 // stage 2: gas's sizes for the section's branches. A frag ends at each branch (its variable part); a label's value is
 // its frag's current address plus its offset in the frag.
-function gasLayout(sec: Sec, rvc: boolean): void {
+function gasLayout(sec: Sec, rvc: boolean, far: boolean): void {
   const items = sec.items;
   const N = items.length;
   const seg = new Int32Array(N + 1); // the frag an item (or a label before it) is in
@@ -243,8 +258,14 @@ function gasLayout(sec: Sec, rvc: boolean): void {
       if (val >= -r && val < r) return 2;
     }
     if (val >= -4096 && val < 4096) return 4;
-    if (!it.jump && it.rvc) return 6;
-    return it.jump ? 4 : 8;
+    if (!far) {
+      if (!it.jump && it.rvc) return 6;
+      return it.jump ? 4 : 8;
+    }
+    // the far class: where the jal of the long form (at +0, +2 after a c.b, +4 after a branch) would not reach
+    if (it.jump) return validJ(val) ? 4 : 8;
+    if (it.rvc) return validJ(val - 2) ? 6 : 10;
+    return validJ(val - 4) ? 8 : 12;
   };
   for (let round = 0; ; round++) {
     if (round > 100) throw new Error(`asm: ${sec.fn}: gas's branch sizes do not settle`);
@@ -290,6 +311,75 @@ function gasLayout(sec: Sec, rvc: boolean): void {
   const size = addr[nb]! + segFix[nb]!;
   if (!rvc && size % 4) throw new Error(`asm: ${sec.fn}: ${size} bytes without rvc`);
   sec.pad = (4 - (size % 4)) % 4; // SUB_SEGMENT_ALIGN: the end of a code section padded to its alignment (zeros)
+}
+
+/** whether `m` reads and whether it writes x register `x` (its operands by format; pseudo instructions by syntax) */
+function xUse(m: Inst, x: number): { r: boolean; w: boolean } {
+  const info = OPS[m.op];
+  if (info) {
+    const [fd, f1, f2] = FREGS[info.fmt];
+    const noRd = info.fmt === 'S' || info.fmt === 'B' || info.fmt === 'FS' || info.fmt === 'FENCE' || info.fmt === 'SYS';
+    return { r: (!f1 && m.rs1 === x) || (!f2 && m.rs2 === x), w: !noRd && !fd && m.rd === x };
+  }
+  if (BRANCHES[m.op]) return { r: m.rs1 === x || m.rs2 === x, w: false };
+  const syn = PSEUDO[m.op];
+  if (syn === undefined) throw new Error(`asm: ${m.op}: no operand model for farScratch`);
+  let r = false, w = false;
+  for (const f of syn.split(',')) {
+    if (f === 'd') w ||= m.rd === x;
+    else if (f === 's') r ||= m.rs1 === x;
+    else if (f === 't') r ||= m.rs2 === x;
+  }
+  if (m.op === 'ret') r ||= x === 1;
+  if (m.op === 'call') w ||= x === 1;
+  if (m.op === 'tail') w ||= x === 6;
+  return { r, w };
+}
+
+/**
+ * farScratch is written by a far branch on its taken path only, so it must not be live at the target of one: a
+ * backward liveness analysis of that one register over the section (successors: the next line, a branch's target, a
+ * jump table's labels after an indirect jump; nothing after ret, tail or an indirect jump), then each far branch's
+ * target must not have it live.
+ */
+function checkFarScratch(sec: Sec, x: number, tableTargets: number[]): void {
+  const items = sec.items;
+  const N = items.length;
+  const farAt: number[] = [];
+  for (let i = 0; i < N; i++) {
+    const it = items[i]!;
+    if (it.k === BR && (it.jump ? it.n === 8 && !it.link : it.n >= 10)) farAt.push(i);
+  }
+  if (!farAt.length) return;
+  const use = items.map((it) => xUse(it.m, x));
+  const live = new Uint8Array(N + 1);
+  const succ = (i: number): number[] => {
+    const it = items[i]!, m = it.m;
+    if (it.k === BR) return it.jump && !it.link ? [it.t!] : [it.t!, i + 1];
+    if (m.op === 'ret' || m.op === 'tail' || m.op === 'unimp' || m.op === 'ebreak') return [];
+    if (m.op === 'jr' || (m.op === 'jalr' && m.rd === 0)) return tableTargets; // `jalr rs` (no rd) is a call
+    return [i + 1];
+  };
+  for (let changed = true, rounds = 0; changed; rounds++) {
+    if (rounds > N + 2) throw new Error(`asm: ${sec.fn}: farScratch liveness does not settle`);
+    changed = false;
+    for (let i = N - 1; i >= 0; i--) {
+      let out = 0;
+      for (const j of succ(i)) out |= live[j]!;
+      const v = use[i]!.r || (out && !use[i]!.w) ? 1 : 0;
+      if (v !== live[i]) {
+        live[i] = v;
+        changed = true;
+      }
+    }
+  }
+  for (const i of farAt) {
+    const t = items[i]!.t!;
+    if (live[t]) {
+      const name = [...sec.labels].find(([, j]) => j === t)?.[0];
+      throw new Error(`asm: ${sec.fn}: a far branch to ${name} would overwrite ${XNAMES[x]}, which is live there`);
+    }
+  }
 }
 
 const place = (sec: Sec) => {
@@ -354,10 +444,16 @@ function ldLayout(secs: Sec[], base: number, relax: boolean, rvc: boolean, targe
 
 /** Assemble and link `funcs` at `opts.base`. */
 export function assemble(funcs: readonly Func[], opts: AsmOptions): Assembled {
-  const { base, syms = {}, rvc = true, maxAlign = 4 } = opts;
+  const { base, syms = {}, rvc = true, maxAlign = 4, farScratch } = opts;
   if (typeof base !== 'number' || base % 4) throw new Error('asm: base must be a 4-byte aligned address');
+  const far = farScratch !== undefined;
+  if (far && (!Number.isInteger(farScratch) || farScratch < 5 || farScratch > 31 || farScratch === 8 || farScratch === 9))
+    throw new Error(`asm: farScratch ${farScratch} is not a usable x register`);
   const { secs, tables } = sectionsOf(funcs, rvc);
-  for (const sec of secs) gasLayout(sec, rvc);
+  for (const sec of secs) {
+    gasLayout(sec, rvc, far);
+    if (far) checkFarScratch(sec, farScratch!, tables.filter((t) => t.sec === sec).flatMap((t) => t.labels));
+  }
   const fnSec = new Map(secs.map((s) => [s.fn, s]));
   const tabByName = new Map(tables.map((t) => [t.name, t]));
   for (const t of tables) if (fnSec.has(t.name)) throw new Error(`asm: jump table ${t.name} has a function's name`);
@@ -403,12 +499,21 @@ export function assemble(funcs: readonly Func[], opts: AsmOptions): Assembled {
   };
   let insts = 0, c16 = 0;
   const calls = { far: 0, jal: 0, cjal: 0 };
+  const branches = { far: 0 };
   const relocs: Reloc[] = [];
   let baseFree = true;
   const emit = (at: number, n: number, w: number) => {
     put(at, n, w);
     insts++;
     if (n === 2) c16++;
+  };
+  /** the far form at `at`, `off` from it: auipc + jalr through `link` (a jal's), or through the scratch for a jump */
+  const farJump = (at: number, off: number, link: number) => {
+    const { hi, lo } = split(off);
+    const r = link || farScratch!;
+    emit(at, 4, encode32('auipc', { rd: r, imm: hi }));
+    emit(at + 4, 4, encode32('jalr', { rd: link, rs1: r, imm: lo }));
+    branches.far++;
   };
   for (const sec of secs)
     for (const it of sec.items) {
@@ -427,7 +532,8 @@ export function assemble(funcs: readonly Func[], opts: AsmOptions): Assembled {
           const off = label(sec, it.t!) - pc;
           if (it.jump) {
             if (it.n === 2) emit(pc, 2, it.link ? cjal(off) : cj(off));
-            else emit(pc, 4, encode32('jal', { rd: it.link, imm: off }));
+            else if (it.n === 4) emit(pc, 4, encode32('jal', { rd: it.link, imm: off }));
+            else farJump(pc, off, it.link!);
             break;
           }
           const bb = branchBase(m);
@@ -435,14 +541,20 @@ export function assemble(funcs: readonly Func[], opts: AsmOptions): Assembled {
             const eq = bb.op === 'beq';
             if (it.n === 2) emit(pc, 2, eq ? cbeqz(bb.rs1, off) : cbnez(bb.rs1, off));
             else if (it.n === 4) emit(pc, 4, encode32(bb.op, { rs1: bb.rs1, rs2: 0, imm: off }));
-            else {
+            else if (it.n === 6) {
               emit(pc, 2, eq ? cbnez(bb.rs1, 6) : cbeqz(bb.rs1, 6));
               emit(pc + 2, 4, encode32('jal', { rd: 0, imm: off - 2 }));
+            } else {
+              emit(pc, 2, eq ? cbnez(bb.rs1, 10) : cbeqz(bb.rs1, 10));
+              farJump(pc + 2, off - 2, 0);
             }
           } else if (it.n === 4) emit(pc, 4, encode32(bb.op, { rs1: bb.rs1, rs2: bb.rs2, imm: off }));
-          else {
+          else if (it.n === 8) {
             emit(pc, 4, (encode32(bb.op, { rs1: bb.rs1, rs2: bb.rs2, imm: 8 }) ^ INVERT_BIT) >>> 0);
             emit(pc + 4, 4, encode32('jal', { rd: 0, imm: off - 4 }));
+          } else {
+            emit(pc, 4, (encode32(bb.op, { rs1: bb.rs1, rs2: bb.rs2, imm: 12 }) ^ INVERT_BIT) >>> 0);
+            farJump(pc + 4, off - 4, 0);
           }
           break;
         }
@@ -503,5 +615,5 @@ export function assemble(funcs: readonly Func[], opts: AsmOptions): Assembled {
   const tableBytes = tables.reduce((a, t) => a + 4 * t.labels.length, 0);
   const gas = { rounds: secs.reduce((a, s) => a + s.rounds, 0), sweeps: secs.reduce((a, s) => a + s.sweeps, 0) };
   relocs.sort((a, b) => a.at - b.at);
-  return { bytes, base, size, symbols, labels, relocs, unresolved: [...unresolved].sort(), insts, c16, calls, text, tableBytes, gas, baseFree };
+  return { bytes, base, size, symbols, labels, relocs, unresolved: [...unresolved].sort(), insts, c16, calls, branches, text, tableBytes, gas, baseFree };
 }

@@ -7,9 +7,15 @@
 - [ ] PR #7's three review fixes gated, pushed, merged into `ctk-011/realworld`
 
 ## P1 harness (agent, `ctk-011/harness`)
-- [ ] `apps/c/realworld/` harness and manifest; `scripts/01-reproduce.sh`
-- [ ] WASI file system in `src/wasi.ts` (in memory) and `native/wasi-host.c` (confined directory); wazero mounts
-- [ ] Rungs 1–4: CoreMark, Embench-IoT, cJSON, zlib; library additions and fixes they need
+- [x] `apps/c/realworld/` harness and manifest; `scripts/01-reproduce.sh` (tested on a tiny project, no network)
+- [x] WASI file system in `src/wasi.ts` (in memory) and `native/wasi-host.c` (confined directory); wazero mounts
+- [x] stdio over WASI fds; `unistd.h`, `fcntl.h`, `sys/stat.h`, `sys/types.h`; glibc's strerror texts
+- [x] rv32emu: host functions with arguments on the stack (path_open)
+- [x] Corpus runs (CTK-008 `11-corpus.ts`) give each run an empty file system (c-testsuite 00187 writes a file)
+- [x] Linker: a program's variable may share its name with a library function (Embench statemate's `time`)
+- [ ] Rungs 1–4 built: CoreMark (5 configurations), Embench (19), cJSON (22), zlib (4) all compile with ctk-c
+- [ ] Rungs 1–4 run on interp, native, wazero, rv32emu against the reference; failures classified and fixed
+- [ ] Board: the P4 firmware's WASI has no file calls; a program that opens files does not link there (coordinator)
 
 ## P2 setjmp (agent, `ctk-011/sjlj`)
 - [ ] setjmp/longjmp on all engines; tests; Emscripten's setjmp/longjmp tests

@@ -113,7 +113,7 @@ distinguish, and found two that they cannot.
 **Assistant interpretation:** S1's deliverables 1 to 5: the v128 type, decoder and validator, IR ops with eval, the
 spec runner, clean refusals in the native and RV32 engines.
 **Inferred user intent:** An exact reference interpreter for SIMD that the backends of S2 to S4 can be checked against.
-**Commit (code):** see Step 3
+**Commit (code):** 2dc76eb — "CTK-009 S1: WebAssembly SIMD in apps/wasm's front end and interpreter"
 
 ### What I did
 - `src/simd.ts` (new): `V128 = readonly number[]` (16 bytes, frozen), `lane`/`lanes`/`fromLanes`, `formatV128`; the
@@ -232,3 +232,38 @@ spec runner, clean refusals in the native and RV32 engines.
   bitselect: 236 instructions, 18 kinds.
 - Slowest SIMD scripts on the interpreter: `simd_const` 148 ms, `simd_f64x2_pmin_pmax` 123 ms, `simd_f32x4_pmin_pmax`
   114 ms; the rest under 100 ms.
+
+## Step 3: The gates, the commit, and where S1 stops
+
+S1 is complete and committed. Every gate of the brief passed on the committed tree; nothing failed. This step is the
+checkpoint for whoever continues: what passes, what does not exist yet, and what S2 must do first.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Validate at the S1 boundary, commit, and hand over.
+**Inferred user intent:** A validated base for S2 to S4.
+
+### Evidence and commits
+- Commit 2dc76eb on `ctk-009/simd` ("CTK-009 S1: WebAssembly SIMD in apps/wasm's front end and interpreter"):
+  code, tests, the reference document `reference/01-simd-in-the-ir.md`, scripts 01-03, tasks, changelog, this diary.
+- Gates on that tree (logs in Step 2): `npm test` at the root, exit 0, apps/wasm 174/174 in both modes and every other
+  workspace's tests passing; interpreter v1 18830 and v2 52811 passed, 0 failed (was 27343 in v2 without SIMD);
+  native, native `--checked` and rv32: v1 18830, v2 28133, 0 failed, non-SIMD scripts identical per script to the
+  baseline, 24678 SIMD commands counted as unsupported; SIMD scripts also pass with `--legalize bounds`,
+  `bounds,checks`, `unroll,bounds,checks` and `TK_CHECKS=1`; bench checksums all `ours ok … ours-checked ok`; alloc
+  fingerprint identical to the baseline (26 builds).
+- No toolkit change was needed.
+
+### Noteworthy decisions or failures
+- The v128 representation (frozen 16-byte arrays) and the 18 op kinds are the contract for S2 to S4: see the reference
+  document. Wasm names come back with `simdName(kind, attrs)`.
+- `test/rv32-legalize.test.ts` exempts the SIMD kinds from "every op of wasm-rv32 is legal or legalized" because the
+  engine refuses SIMD modules; S3 removes the exemption.
+
+### Remaining requirements and next action
+- S2 (x86-64): remove the refusal in `backend/compile.ts`; v128 in xmm registers; v128 globals, arguments and results
+  in the runtime ABI and in the native spec host (`spec/native.ts` `encodeArg`/`resultMatches` throw `Unsupported` for
+  v128 today); lower by `simdName`; test lowering on non-uniform lanes and rounding ties (the suite's two gaps).
+- Optional, S2: `opt/checks.ts` `READS` could include the SIMD loads (barriers now; correct, conservative).
+- S3 (RV32): four i32 words per v128, `rv32/boundary.ts` for the module boundary; remove the refusal in
+  `rv32/engine.ts` and the test exemption.

@@ -319,3 +319,26 @@ board table with R4's, I found a regression caused by C2's register-allocator fi
 ### Technical details
 - The crashing modules (not committed; they are compiled GCC tests):
   `/tmp/claude-1000/s/143966256292/scratchpad/bugs/{20021120-1,pr55875}.wasm`.
+
+## Step 5: The backend fixes merged; this branch now runs on R5's RV32 backend
+
+The branch now has the backend from PR #6: R5's RV32 backend plus the allocator and RV32 fixes for ctk-c's modules. It is
+fast-forwarded to the fixer's scratch branch `ctk-008/c-backend-fixes` (ed453bf), which merged `ctk-007/fix-backend-crashes` into
+4ee1652 and took the fixer's `regalloc.ts` in place of C2's 8f0b862. So the chacha20 regression found in Step 4 is gone, and the
+merge that failed in Step 4 now passes every gate.
+
+### Evidence and commits
+- **The gates, from my own run on ed453bf:**
+  - apps/c `npm test`: 126/126 in both modes, 0 skipped;
+  - `12-c-testsuite.ts --engines native,rv32emu`: 217 on each; 3 compile errors each (00207, 00213, 00219), which ctk-c refuses;
+  - `13-gcc-torture.ts --engines native --jobs 4`: 1460 compiled, 1455 pass; 4 aborts (20021127-1, bitfld-3, pr32244-1, pr34971)
+    and 1 trap (pr67037), the same six programs as before (the README explains them).
+- **The corpus:** all 3,370 ctk-c modules compile on x86-64 (both builds) and RV32. The evidence is in CTK-006 diary Step 11.
+
+### Noteworthy decisions or failures
+- N/A
+
+### Remaining requirements and next action
+- PR #7: update its description and mark it ready for review.
+- Rerun the P4 table of ctk-c's modules against clang's on R5. C3's table was measured on R4 with 8f0b862.
+- C4, native mode, after that.

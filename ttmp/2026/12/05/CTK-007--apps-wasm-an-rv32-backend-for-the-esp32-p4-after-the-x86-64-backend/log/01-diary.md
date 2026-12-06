@@ -454,6 +454,9 @@ board reproduced six benchmarks and ran the whole v2 spec suite (R5 had run only
 - The vault report for R5.
 - R6, if any: binary_trees' pointer chasing (check, add, load per access) and quicksort's short scans. R5's ranking
   is in diary 08, Step 17.
+  > **Correction (coordinator, 06:20):** the ranking is in diary 08, Step 16; Step 17 is the Zcmp measurement. Also, total
+  > code size fell slightly from R4 to R5 (54,408 → 53,960 bytes); binary_trees (×2.08) and fib (×1.42) grew
+  > (phase 6 report agent, CTK-006 `log/09-diary-phase-6-report.md`).
 
 ### Code review instructions
 - `git -C …/compiler-toolkit-wt/rv32-r5 log --oneline 076053c..d987a95`; the table is

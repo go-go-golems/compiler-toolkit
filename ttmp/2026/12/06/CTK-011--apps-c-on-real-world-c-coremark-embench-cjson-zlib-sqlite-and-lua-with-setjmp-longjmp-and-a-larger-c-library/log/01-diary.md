@@ -278,3 +278,30 @@ N/A
 
 ### Technical details
 - Dashboard CSV assets: a64-bench /_blob/96a34fd4…, conformance /_blob/23787571…, findings /_blob/f2bc3bb0….
+
+## Step 5: No more wazero; the pve runs fixed and restarted
+
+The first pve run (Step 4) failed at the build, and while the fixed one ran, the user ended the comparison with
+wazero. I stopped that run, took wazero out of script 15, put every VM command under the VM's one lock, told the
+four running agents, and restarted the runs.
+
+### Evidence and commits
+- User prompt (verbatim): "ok, we can stop with the wazero at this point. tell the subagents too."
+- First attempt: `go build -o …/bench-wazero .` → `main.go:22:2: module lookup disabled by GOPROXY=off` (bench/build.ts
+  builds the harness offline; the new VM's module cache was empty). My background command reported exit 0 because I
+  piped it into `tail`; the rerun redirects to a log and prints the real exit code.
+- Fix: 15 runs `GOFLAGS=-mod=mod GOPROXY=https://proxy.golang.org go mod download` in bench/wazero first (checked
+  against go.sum). The second attempt built and was in run 1 (nbody, native-novec) when I stopped it: TaskStop on the
+  local job, then `pkill -f` with bracketed patterns in the VM; nothing was left (pgrep empty); its partial
+  state file removed.
+- 15 now times `--engines native,native-novec --simd` with ours and ours-checked; 12 wraps every command in
+  `flock ~/ctk/.timing.lock` (13 skips its own flock when CTK_TIMING_LOCK_HELD is set). Commit 2fd049d.
+- Messages to the agents vec, harness, setjmp, fuzz: no wazero engines or new wazero work, existing code may stay,
+  native-only ratios; vec and harness also got the pve scripts.
+
+### Noteworthy decisions or failures
+- "Stop with the wazero" read as: no timing against it and no new work on it; existing code and passing tests stay
+  (not a removal). Said so to the agents and the user.
+
+### Remaining requirements and next action
+- Combine the three pve runs, compare with the laptop's, add to the dashboard.

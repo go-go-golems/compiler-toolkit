@@ -342,3 +342,79 @@ merge that failed in Step 4 now passes every gate.
 - PR #7: update its description and mark it ready for review.
 - Rerun the P4 table of ctk-c's modules against clang's on R5. C3's table was measured on R4 with 8f0b862.
 - C4, native mode, after that.
+
+## Step 6: PR #7's three review comments: if-select, bit-field stores, packed bit-fields across a unit
+
+The review (Codex, on PR #7) found three wrong-code bugs, and each was real: I reproduced all three before fixing them.
+An `if` turned into a `select` evaluated the arms before the condition; a bit-field store read its storage unit before
+evaluating the value; a packed bit-field that crosses a boundary of its type lost its high bits. All three are fixed.
+For the third I first refused such fields, which cost four GCC torture tests that passed before; they are now laid out
+as GCC lays them out, and torture is back at 1455.
+
+### Prompt Context
+**User prompt (verbatim):** "Address code review issues on https://github.com/go-go-golems/compiler-toolkit/pull/7 (if they make sense...)"
+**Assistant interpretation:** check each comment, fix the real ones on ctk-008/c, push, answer the comments.
+**Inferred user intent:** PR #7 ready to merge, without regressions.
+**Commit (code):** this step's commit.
+
+### What I did
+- Comment 4817057327 (opt.ts, if → select): `select(a, b, c)` evaluates a and b before c, C the condition first. The
+  peephole now converts only when the condition writes nothing the arms read (`writes`/`readsAny` over locals, globals
+  and memory; calls count as writing everything).
+- Comment 4817057333 (codegen.ts, bit-field read-modify-write): `storeBits` evaluates a value that is not read-only
+  (calls, stores, local writes) into a temporary before loading the unit; assignment with a wanted value and compound
+  assignment use temporaries the same way.
+- Comment 4817057335 (types.ts, packed bit-fields): a field of a packed struct that crosses a boundary of its type's
+  size keeps its bit offset, as in GCC, and gets an unaligned storage unit of the type's size placed to end at the
+  field's last byte (clamped at the struct's start); when no unit of that size can hold it (a 6-bit `unsigned char`
+  field at bit 4; a 16-bit `unsigned short` at bit 4) the unit is 2, 4 or 8 bytes, as GCC; only a field over more
+  than 8 bytes is refused. `Field.bits.size` carries a unit size that differs from the type's; loadBits/storeBits
+  wrap or extend between i64 units and narrower types; static initializers write the wider unit.
+- Tests: `apps/c/test/programs/order.c` with `order.expected` made by clang (the three bugs' cases, both evaluation
+  orders); compile.test.ts "packed bit-fields across a boundary of their type sit in an unaligned unit, wider than the
+  type where needed (as GCC); only a field over more than 8 bytes is refused", whose values I checked against gcc -O0
+  (`S 5 a=abcdef0 b=9a6 | U 3 x=5 y=bfee z=3`; `10 x=1 y=feed w=15555555 q=ff02 ok=1`).
+- `scripts/27-pr7-review-gates.sh OUT BEFORE`: apps/c npm test, c-testsuite (interp, native, rv32emu), torture
+  (interp, native), benchmark checksums, ctk-c's benchmark modules before and after.
+
+### Why
+- Refusing crossing packed fields (my first fix) turned four passing torture tests into "unsupported": 20040709-2,
+  20040709-3 ("bit-field 'j' crosses a 2-byte storage unit"), pr52979-1 and pr52979-2. A refusal that loses passing
+  tests is worse than the layout GCC uses, and Wasm loads and stores take any address.
+
+### What worked
+- order.c: the fixed compiler matches clang at -O0 and -O1; the unfixed one gives s.b=0, w.b=0, g.lo=0 at both levels
+  and, at -O1, pick(0)=0 and pick2(5)=6.
+- Gates (second run, `pr7-gates2`): apps/c 129/129 in both modes; c-testsuite interp 216, native 217, rv32emu 216;
+  torture 1455 on the interpreter and natively (the 4 aborts 20021127-1, bitfld-3, pr32244-1, pr34971 and pr67037's
+  trap are the known ones in apps/c/README.md; unsupported back at 172); "all checksums equal clang's"; none of the 13
+  benchmark modules changed (cmp, 13 compared), so the timings of ctk-c's modules stay valid.
+- c-testsuite 00040 on rv32emu timed out in the gate run (the machine was busy with agents); alone it passes in 18.6 s.
+
+### What didn't work
+- First gate run: torture 1451 (the four refused tests); stopped after the layout fix.
+- Script 27's comparison looped over `images-after/*.wasm`, but the images are in `images-after/ctkc/`, so it printed
+  the literal `*.wasm`; fixed, and the comparison redone by hand (above).
+
+### What I learned
+- GCC's packed bit-field layout widens the access unit beyond the declared type when the field straddles it
+  (`unsigned char b:6` at bit 4 is read with a 2-byte access).
+
+### What was tricky to build
+- Choosing the unit's start so it stays inside the struct where it can: end it at the field's last byte, but never
+  before byte 0 and never after the field's first byte.
+
+### What warrants a second pair of eyes
+- The i64-unit path for narrower types (`i32.wrap_i64` on load, `i64.extend_i32_u` on store) in loadBits/storeBits.
+
+### What should be done in the future
+- Merge into ctk-011/realworld and the CTK-011 agents' branches; the fuzz agent's rule checker test for if-select can
+  then move into apps/c/test.
+
+### Code review instructions
+- `apps/c/src/opt.ts` (if-select), `apps/c/src/codegen.ts` (storeBits, assign, rmw, unit), `apps/c/src/types.ts`
+  (layout), `apps/c/test/programs/order.c`, `apps/c/test/compile.test.ts`.
+- `bash ttmp/2026/12/05/CTK-008*/scripts/27-pr7-review-gates.sh OUT BEFORE_CHECKOUT`.
+
+### Technical details
+- Outputs of the gate run: the session scratchpad `pr7-gates2/` (test.log, ctsuite.log, torture.log, bench.log).

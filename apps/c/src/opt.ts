@@ -204,10 +204,27 @@ const cheap = (v: Node, budget = 4): boolean => {
   const ok = /^(local\.get|global\.get|[if](32|64)\.const)$/.test(v.kind) || (v.pure && v.args.length > 0);
   return ok && budget > 0 && v.args.every((a: Node) => cheap(a, budget - 1));
 };
+// `select(a, e, c)` evaluates the arms before the condition, C the condition first: the arms must not read what the
+// condition writes. Cheap arms read only locals and globals; a call cannot change the caller's locals, but it can
+// change a global (the stack pointer), as can a global.set.
+const writes = (v: Node, out: { locals: Set<number>; globals: boolean }): typeof out => {
+  if (v.kind === 'local.set' || v.kind === 'local.tee') out.locals.add((v.attrs as { local: number }).local);
+  else if (v.kind === 'global.set' || v.kind === 'call' || v.kind === 'call_indirect') out.globals = true;
+  for (const a of v.args) writes(a, out);
+  return out;
+};
+const readsAny = (v: Node, w: { locals: Set<number>; globals: boolean }): boolean =>
+  (v.kind === 'local.get' && w.locals.has((v.attrs as { local: number }).local)) ||
+  (v.kind === 'global.get' && w.globals) ||
+  v.args.some((a: Node) => readsAny(a, w));
 peepRules
   .rule('if-select')
   .match('if(c, seq(a), seq(e))')
-  .when(({ a, e }: any, m: Node) => (m.attrs as { type: string }).type !== '' && cheap(a) && cheap(e))
+  .when(({ c, a, e }: any, m: Node) => {
+    if ((m.attrs as { type: string }).type === '' || !cheap(a) || !cheap(e)) return false;
+    const w = writes(c, { locals: new Set(), globals: false });
+    return !readsAny(a, w) && !readsAny(e, w);
+  })
   .to(({ c, a, e }: any, b: any) => b.select(a, e, c));
 
 // constants to the right of commutative operators, so that the rules above, written `x op c`, see them

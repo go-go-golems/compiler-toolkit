@@ -126,8 +126,7 @@ receive the matched value". It was recorded in the task brief's list but had no 
 and show that its output is right.
 **Inferred user intent:** A real application of the toolkit. Its output should be solid, and checked against the
 workbench it is ported from.
-**Commit (code):** 08752d5 — "toolkit: a rule's .when and .to receive the matched value"; the app is in the commit
-after this entry.
+**Commit (code):** 08752d5 — "toolkit: a rule's .when and .to receive the matched value"; the app is debf2fe.
 
 ### What I did
 - **Toolkit change (08752d5).** `Rule.when(b, matched)` and `Rule.to(b, builder, matched)` now receive the matched
@@ -257,7 +256,7 @@ also added the network-free tests, the CLI and the README.
 manuel@bling.local, compared with the f32 evaluator, behind `npm run test:gpu`. The C target is optional.
 **Inferred user intent:** Evidence that the emitted CUDA computes the language's meaning, not only that it looks
 like the workbench's.
-**Commit (code):** the commit after this entry — "CTK-004: apps/tensor, Tix compiled to CUDA on the toolkit".
+**Commit (code):** debf2fe — "CTK-004: apps/tensor, Tix compiled to CUDA on the toolkit".
 
 ### What I did
 - **`src/check.ts`.** Plain functions ported from the workbench's `contract.ts` and the compare of
@@ -358,3 +357,20 @@ like the workbench's.
   - `~/irwb-cuda/ctk-tensor/build/<sha256>/prog` for the compile cache;
   - the timed lock, `~/irwb-cuda/.gpu.lock`, is shared with the workbench on purpose.
 - Nothing was installed on the machine, and no process was left running.
+
+## Step 4: Commit hashes recorded
+
+I recorded the hashes of the two code commits in Steps 2 and 3: 08752d5 for the toolkit change and debf2fe for the
+app. `npm test` at the root passed before the commit: the toolkit 33/33, twice, and the app 30/30. `npm run
+test:gpu` passed (9/9) on the GB10 before the commit.
+
+### Evidence and commits
+- 08752d5 — "toolkit: a rule's .when and .to receive the matched value"
+- debf2fe — "CTK-004: apps/tensor, Tix compiled to CUDA on the toolkit"
+
+### Noteworthy decisions or failures
+- The C target was not built; the reasons are in Step 3.
+- In exact pass checks, NaN is compared as a class, which differs from the workbench's pass gate; see Step 3.
+
+### Remaining requirements and next action
+- Measured autotuning (optional) is not ported. No push, PR or publish, per the brief.

@@ -705,3 +705,66 @@ address; candidate 2's converging IVs are the loop's two sides).
 
 ### Technical details
 - N/A
+
+## Step 14: The candidates not taken (hardware loops, Zcmp, converging-IV versioning, sentinel scans)
+
+Four of the brief's candidates are recorded here rather than built. Hardware loops: ESP-IDF saves their state, but
+Wasm loops exit in ways that leave a counter armed, and our tools cannot model them. Zcmp: no tool support and no
+board measurement yet. Versioning of converging IVs and sentinel scans: the loops run too few iterations per entry
+for a test before the loop to pay.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Brief candidates 2, 4, 5 and 6: decide, with evidence, and record why when skipped.
+**Inferred user intent:** No time spent on changes that cannot pay or cannot be checked overnight.
+**Commit (code):** N/A
+
+### What I did
+- Hardware loops: read ESP-IDF v5.4.2's `components/freertos/FreeRTOS-Kernel/portable/riscv/portasm.S` (HWLP
+  registers saved at interrupt entry when the state is dirty, `hwlp_restore_if_used` on a context switch) and
+  `components/soc/esp32p4/include/soc/soc_caps.h` (`SOC_CPU_HAS_HWLOOP 1`, `SOC_CPU_HAS_HWLOOP_STATE_BUG 1`: "HWLOOP
+  state doesn't go to DIRTY after executing the last instruction of a loop", worked around for revisions up to
+  CONFIG_ESP32P4_REV_MIN_FULL 1); our firmware's `build-engines/config/sdkconfig.h` has
+  `#define CONFIG_ESP32P4_REV_MIN_FULL 1`. So the state survives preemption.
+- Profiles (script 90) and loop shapes for the other three (Steps 4, 9, 13).
+
+### Why
+- Hardware loops, not used: a Wasm loop leaves by branches, traps (a bounds check's slow path, a division check) and
+  calls; a `esp.lp` counter left armed by an early exit would then fire at the loop end address later, so every exit
+  would need the counter cleared, and the hot loops here exit early (scans, flips). packages/rv32's encoder, emulator
+  and cycle model have no esp.lp, so neither the spec gates nor the model could check the change.
+- Zcmp `cm.push`/`cm.popret`, not tried: present on the chip (R0's probe), and saves and restores are 21 % of fib's
+  and 11 % of binary_trees' instructions, but the brief asks for a board microbenchmark first, and the encoder,
+  emulator and model would all need the instructions before the gates could run. Not done tonight.
+- Converging IVs (candidate 2) and quicksort's sentinel scans (candidate 4): fannkuch's flip loop runs 2.37 iterations
+  per entry (4.54 M iterations, 1.91 M entries) and quicksort's scans about 2.5 (1.64 M and 1.72 M iterations, 0.65 M
+  entries). Versioning on an inbounds test costs 7-8 instructions per entry (the exact form) or 2-3 with a fast
+  form, against 1-2 address instructions saved per iteration. What paid instead: the native start for a constant
+  (Step 13) and shared native addresses (Steps 4, 12).
+
+### What worked
+- N/A
+
+### What didn't work
+- N/A
+
+### What I learned
+- For this suite, the per-entry cost of a loop transformation matters as much as the per-iteration saving.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- The hardware-loop reading of portasm.S (only the save and restore paths were read, not every exit path of the
+  interrupt handler).
+
+### What should be done in the future
+- Zcmp: a board microbenchmark (cm.push/cm.popret against the sw/lw sequences), then encoder, emulator and model
+  support, if it is not slower.
+
+### Code review instructions
+- N/A
+
+### Technical details
+- tasks.md: the R5 section added; the former "R5 (later)" item (compiling on the P4 under QuickJS; PIE for v128)
+  renamed "R6 (later)", since the coordinator named this phase R5.

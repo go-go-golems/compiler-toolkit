@@ -334,3 +334,81 @@ checks in full. binary_trees' leaf is `bgeu; add; sw zero; sw zero; mv; ret`. Mo
 
 ### Technical details
 - N/A
+
+## Step 6: Three levels of direct recursion inlined
+
+R4's inliner copied a self-recursive function's body into its own calls once. With the base cases frameless (Step 3),
+more levels pay: `inlineCalls(ir, selfLevels)` copies the body into the calls that the previous level's copies make,
+and prepare.ts uses 3. Model: fib 0.905, binary_trees 0.964 (instructions 0.902), the other 11 unchanged; two levels
+gave fib 0.933 and binary_trees 0.987.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** binary_trees' call overhead (brief candidate 3), by a means outside the listed ones.
+**Inferred user intent:** Fewer instructions per node in binary_trees without regressing the others.
+**Commit (code):** ce56f02 — "apps/wasm rv32: three levels of direct recursion inlined, not one (CTK-007 R5)"
+
+### What I did
+- `src/rv32/inline.ts`: a `Copy` records its blocks; after a function's first-level copies, each further level copies
+  the intact body into the calls to the function inside the previous level's copies (MAX_CALLER still bounds the
+  growth). `prepare.ts`: option `selfLevels` (default 3).
+- Test in `test/rv32-legalize.test.ts`: fib (two self-calls) and a one-call recursion that traps for a negative
+  argument; at 2 and 3 levels the counts of inlined calls (8 and 16) and the outcomes (results and traps) match the
+  module without inlining.
+- Model `04-inline3.json` (against 03), `04b-inline2-part.json` (two levels, three benchmarks).
+- Gates 03:57-03:58: rv32-emu and rv32 18830 / 27343, 0 failed; test all pass (wasm 172/172 both modes).
+
+### Why
+- After Step 3 a leaf call costs 11 instructions, the call around it a frame; three levels make an eighth of the
+  frames. Four levels would pass 8 KB of code for binary_trees (BTB misses already grew: +21 M modelled cycles at
+  three levels against -37 M retired).
+
+### What worked
+- Model: binary_trees 553.21 -> 533.02 Mcycles, 383.20 -> 345.80 Minstret; fib 40.96 -> 37.06.
+
+### What didn't work
+- First version: copy the second level from the snapshot after wiring the first. The model run failed in fib:
+  `TkError: select-rv32: %36 (i32.add) in fib.loop3.i' uses %16 before it is lowered` (the first wiring had moved and
+  rewritten values the snapshot still listed). Fixed by making every copy, of every level, before wiring any.
+
+### What I learned
+- The model's branch costs (BTB capacity) now limit inlining more than instruction count does.
+
+### What was tricky to build
+- N/A (see What didn't work).
+
+### What warrants a second pair of eyes
+- Code size: binary_trees 3100 -> 4640 bytes, fib 228 -> 264.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `apps/wasm/src/rv32/inline.ts` (`inlineCalls`, the level loop); `prepare.ts`; the last test of `rv32-legalize.test.ts`.
+
+### Technical details
+- N/A
+
+## Step 7: Board session 1 (ce56f02)
+
+Lease `rv32-r5` 03:59:09-04:02:58. Flashed our engines firmware (`72-r3-firmware.sh engines --flash`, app-flash at
+0x10000, 811376 bytes, "Hash of data verified", 03:59:15-03:59:45); `p4.ts info`: version v0.2.0-155-gce56f02, chip
+revision 103, 360 MHz. `p4.ts ours-build`, then `p4.ts ours-suite --out various/r5-board/s1-ce56f02-ours-runs.json`
+(03:59:52-04:01:45): 13 of 13 checksums = host. Spec subset on the board (`npm run spec:rv32-board -- v2 address
+memory_trap call fac i32 i64 traps linking memory memory_fill left_to_right br_table loop`, 04:01:49-04:02:56):
+"v2: 2023 passed, 0 failed, 26 skipped", no failing scripts. No incident.
+
+### Evidence and commits
+- `various/r5-board/s1-ce56f02-ours-runs.json`, `board-s1.log`, `board-spec1.log`. Against R4's last session
+  (`84-board-vs-model.py ... r4-board/s3-366bce6-ours-runs.json r5-model/00-r4.json`): geomean 0.955 of R4 on the
+  board (model 0.957); against native 1.072 -> 1.024. binary_trees 0.721 of R4 (model 0.734; 1.93 -> 1.39 x native),
+  fib 0.924 (0.84 -> 0.78), fannkuch 0.934 (1.25 -> 1.17), quicksort 0.970 (model 1.000: 1.25 -> 1.21), sha256 0.967,
+  chacha20 0.976; model error within +-3.1 %.
+
+### Noteworthy decisions or failures
+- The first line of `p4.ts info` after the flash read `#ERR unknown command: ÿ` (a byte from the reset), then the
+  command succeeded: the same as in R4's sessions.
+
+### Remaining requirements and next action
+- quicksort (1.21 x) and fannkuch (1.17 x): the address add per access in their scan and flip loops (a native-address
+  induction variable); binary_trees (1.39 x): per node, a check and an add per field access.

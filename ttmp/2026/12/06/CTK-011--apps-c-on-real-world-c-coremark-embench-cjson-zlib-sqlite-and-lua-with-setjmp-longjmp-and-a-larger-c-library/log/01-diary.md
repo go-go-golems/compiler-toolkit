@@ -305,3 +305,36 @@ four running agents, and restarted the runs.
 
 ### Remaining requirements and next action
 - Combine the three pve runs, compare with the laptop's, add to the dashboard.
+
+## Step 6: PRs #6 and #7 merged; SIMD PR #9; uu.local for throughput; PR #5's review to a new agent
+
+The user merged #7 and #6, asked for the SIMD PR, offered a 32-thread machine, and asked to address PR #5's review
+and whether fuzzing would have found its bugs. I cleaned up the merged worktrees, opened PR #9, set up uu in user
+space, started PR #9's gates there, and gave PR #5 to a new agent.
+
+### Evidence and commits
+- User prompts (verbatim): "merged #7", "merged #6 too", "ok, we also have a full 32 core machine on manuel@uu.local
+  which should be running nothing. that should allow us to speed things up considerably", "create SIMD PR",
+  "also address the issues in https://github.com/go-go-golems/compiler-toolkit/pull/5 and see if those could be found
+  by fuzzing or so?", "tell me what to install on uu.local as well, btw".
+- #7 merged into ctk-007/rv32 (302737a), #6 into ctk-006/wasm (2e86dfb). Removed 16 worktrees whose branches are in
+  origin/ctk-006/wasm and had no changes (ignored files: P4 firmware build outputs only); their local branches deleted
+  after `git merge-base --is-ancestor B origin/ctk-006/wasm` per branch (`git branch -d` refused: it compares with main).
+- PR #9 (ctk-009/simd → ctk-006/wasm) after merging origin/ctk-006/wasm into ctk-009/simd (bfe9163, clean). I
+  corrected three claims in its description against the diaries (shuffles: 16 lane patterns, not pshufb; the v128 ABI's
+  argument places; no SIMD spec run on the board). `gh pr edit` failed on a Projects-classic GraphQL deprecation; the
+  REST PATCH worked.
+- uu: Ryzen 9 3950X, 32 threads, 62 GiB, Ubuntu 22.04, no passwordless sudo. 16 installed node v24.18.0 and go1.25.5
+  in ~/ctk-uu/opt. Its first run exited silently: the env file's last line `[ -x …lld ] && export …` returns 1 without
+  lld, and sourcing it under `set -e` ended the script; now `if … fi`. 17 syncs and runs; 18 the gates (commits
+  8c82e5b, 1e9472d). Available from Ubuntu: csmith 2.3.0, cvise 2.4.0, clang-15/lld-15, cmake, ninja, m4 (clang-18
+  needs apt.llvm.org).
+- PR #9's gates on uu started (18, NAME simd). PR #5's five comments went to a new agent in the wasm worktree, with
+  the fuzzing question; the fuzz agent was asked whether Csmith reaches the two ctk-c bugs' constructs.
+- All four running agents told about uu (job budgets 8–12, no timing there).
+
+### Noteworthy decisions or failures
+- uu for throughput only; timing stays on pve's core-pinned VM.
+
+### Remaining requirements and next action
+- PR #9 gate results as a PR comment; PR #5 agent's fixes: verify, push, reply; pve runs to the dashboard.

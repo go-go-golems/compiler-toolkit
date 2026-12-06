@@ -15,3 +15,4 @@ export { compile, compiler, strategy, alternatives, countedWork } from './compil
 export type { CompileOptions } from './compile.ts';
 export { compareResult } from './compare.ts';
 export { printPlan } from './print.ts';
+export { normalForm, skeleton, exprText } from './normal-form.ts';

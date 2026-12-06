@@ -13,3 +13,4 @@
 - [x] Language tests: source errors with positions, evaluator semantics, provenance, the CLI
 - [x] `apps/query/README.md`
 - [x] Toolkit tests under QuickJS
+- [x] SPJ normal form as an analysis; join ordering keeps it (test)

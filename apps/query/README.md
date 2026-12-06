@@ -105,6 +105,11 @@ dependencies once, and again only when one of them changes.
 | physical | `lower.ts`, `physical.ts` | Each logical operator becomes a physical one: `seqscan`, `filter`, `project`, `nljoin`, `hashjoin`, `mergejoin`, `hashagg`, `sortagg`, `hashdistinct`, `sort`, `limit`; enforcer sorts where an operator needs an order its input lacks. | `tk.lower(Logical, Physical)`: one case per op, names and origins carried over |
 | rows | `physical.ts` | The executor: the physical ops' `eval`, counting work in rows touched. | `module.run(query, [], ctx)` |
 
+`normal-form.ts` renders a query in its SPJ normal form: each maximal block of scans, selections and joins as its
+leaves and its set of conjuncts (a block is, as a bag, the product of its leaves filtered by its conjuncts). Join
+ordering rebuilds blocks over the same leaves and conjuncts, so it keeps the normal form; the workbench checked
+every step with it at run time, the port keeps it as an analysis (`normalForm`) and a test oracle.
+
 `cost.ts` is System R's estimator (Selinger et al., 1979) with the independence assumption, and a cost table in rows
 touched: the executor counts exactly the quantities the table estimates, so with the true row counts the estimated
 cost of a plan is its counted work.
@@ -146,6 +151,8 @@ Two toolkit features were added for this application: as-patterns in rules, and 
   plan and of the compiler (ranked both ways) on 100 random databases per schema and on every database with at most
   one row per table (36 of the 40 queries; the other four have too many such databases), against the reference
   evaluator: the same rows, or the same error.
+- `test/normal-form.test.ts`: the join-order pass keeps every query's normal form (it reorders 11 of the 40), and
+  the normal form changes when a conjunct is dropped.
 - `test/language.test.ts`: source errors and their positions, three-valued logic, exact sums and overflow, a
   provenance trace, and the CLI.
 
@@ -158,6 +165,7 @@ Two toolkit features were added for this application: as-patterns in rules, and 
 | `src/expr.ts`, `src/scalar.ts`, `src/values.ts`, `src/numerics.ts` | Expressions: typing, folding, evaluation, three-valued logic, exact sums and bounds |
 | `src/logical.ts` | The logical IR and the reference evaluator |
 | `src/rules.ts` | Rewrite rules and passes |
+| `src/normal-form.ts` | The SPJ normal form |
 | `src/plan.ts`, `src/cost.ts` | Plan walks, operator shapes, estimates, the cost table |
 | `src/planning.ts`, `src/dpccp.ts`, `src/planner.ts` | Blocks, DPccp, join order, operator choice |
 | `src/lower.ts`, `src/physical.ts` | Lowering, the physical IR and the executor |

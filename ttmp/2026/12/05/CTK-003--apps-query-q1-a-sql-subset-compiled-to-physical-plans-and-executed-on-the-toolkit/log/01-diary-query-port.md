@@ -296,7 +296,7 @@ passed under QuickJS, which Step 2 could not run.
 **User prompt (verbatim):** see Step 1.
 **Assistant interpretation:** Finish the deliverables: CLI, README, tests of errors and positions.
 **Inferred user intent:** A usable application with documentation, not only a library.
-**Commit (code):** see the commit after this step — "apps/query: CLI, language tests, README"
+**Commit (code):** 69cbb85 — "apps/query: CLI, language tests, README"
 
 ### What I did
 - `src/cli.ts`: options `--cost`, `--choice`, `--query`, `--rows`, `--stage`, `--trace query/id` (the toolkit's
@@ -340,6 +340,56 @@ passed under QuickJS, which Step 2 could not run.
 
 ### Code review instructions
 - `cd apps/query && npm run q1 -- corpus/shop.sql --query local_orders` and `--trace local_orders/n3`.
+
+### Technical details
+- N/A
+
+## Step 5: The SPJ normal form as an analysis and a test oracle
+
+The brief lists the normal form among the pipeline's stages. In the workbench it is a translation validator, part of
+the checking machinery this port leaves out, but it is also the argument that join ordering is correct. I ported it
+as a toolkit analysis (`normalForm`) and use it in a test: the join-order pass keeps every corpus query's normal form,
+while reordering 11 of the 40 queries.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Keep the normal form, without the certificate machinery around it.
+**Inferred user intent:** The port should carry the workbench's ideas, not only its outputs.
+**Commit (code):** see the commit after this step — "apps/query: the SPJ normal form as an analysis"
+
+### What I did
+- `src/normal-form.ts`: `exprText`, `skeleton`, and `normalForm = tk.analysis('normal-form', skeleton)`; ported from
+  the workbench's `normal-form.ts` without the check wrappers (`spjNormalFormOf`, `spjNormalForm`).
+- `test/normal-form.test.ts`: the join-order pass keeps every query's normal form; pruning keeps it; replacing a
+  join condition with `TRUE` changes it.
+- README: a paragraph in the pipeline section, a testing bullet, a files row.
+
+### Why
+- A test that the reordered plans give the same results (the differential test) samples databases; the normal form
+  states why every database gives the same result.
+
+### What worked
+- `node --conditions=ctk-source --test test/normal-form.test.ts`: 2 pass, diagnostic `11 of 40 queries reordered`.
+- `npm test` in `apps/query`: 30 + 4 pass, 0 fail.
+
+### What didn't work
+- N/A
+
+### What I learned
+- N/A
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- The skeleton renders a non-SPJ operator with `canonical(v.attrs)`; the workbench rendered its node record
+  including `op`. The texts differ from the workbench's, which is why the fixtures do not include them.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `apps/query/src/normal-form.ts`, `apps/query/test/normal-form.test.ts`.
 
 ### Technical details
 - N/A

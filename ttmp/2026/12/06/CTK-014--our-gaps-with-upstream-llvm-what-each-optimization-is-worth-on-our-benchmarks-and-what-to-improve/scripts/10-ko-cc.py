@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S python3 -I
 # 10-ko-cc.py — a clang that runs an edited LLVM middle-end pipeline (CTK-014 knockouts). Stands in for clang in any
 # build (CC=…, CLANG=…): each C source is compiled in three steps,
 #   1. clang ARGS -c -emit-llvm -Xclang -disable-llvm-passes SRC -o pre.bc   (the front end: O2-shaped IR, no passes)

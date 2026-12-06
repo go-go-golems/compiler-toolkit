@@ -1,0 +1,248 @@
+{
+ "module": "ctkc.wasm",
+ "prepare": {},
+ "coalesced": true,
+ "functions": [
+  {
+   "name": "luaV_execute",
+   "index": 1029,
+   "wasm": {
+    "bodyBytes": 15525,
+    "locals": 433,
+    "ops": {
+     "instructions": 8334,
+     "const": 1707,
+     "local.set": 928,
+     "global.get": 1,
+     "local.tee": 109,
+     "arith/other": 1392,
+     "global.set": 3,
+     "loop": 1,
+     "block": 379,
+     "local.get": 1733,
+     "br_table": 2,
+     "br_table labels": 93,
+     "largest br_table": 84,
+     "end": 534,
+     "load": 518,
+     "br_if": 109,
+     "br": 254,
+     "call": 98,
+     "memory.copy": 20,
+     "store": 234,
+     "if": 154,
+     "else": 153,
+     "select": 1,
+     "drop": 3,
+     "return": 1
+    }
+   },
+   "mir": {
+    "blocks": 1896,
+    "params": 1336,
+    "redundantParams": 0,
+    "paramBlocks": [
+     [
+      73,
+      9,
+      "switch",
+      9,
+      59,
+      {
+       "zero": 59,
+       "const": 8,
+       "inreg": 1,
+       "resreg": 1,
+       "loadn": 59,
+       "local6": 1,
+       "load": 5,
+       "local5": 1,
+       "alui": 8,
+       "local4": 1,
+       "local3": 1,
+       "local28": 1,
+       "local29": 1,
+       "local2": 1,
+       "local381": 1,
+       "local383": 1,
+       "local401": 1,
+       "local400": 1,
+       "alu": 1,
+       "local403": 1,
+       "local402": 1
+      }
+     ],
+     [
+      73,
+      9,
+      "switch",
+      9,
+      59,
+      {
+       "zero": 59,
+       "const": 8,
+       "inreg": 1,
+       "loadn": 59,
+       "resreg": 1,
+       "local6": 1,
+       "load": 13,
+       "local5": 1,
+       "alui": 8,
+       "local4": 1,
+       "local3": 1,
+       "local28": 1,
+       "local29": 1,
+       "local2": 1,
+       "local381": 1,
+       "local383": 1,
+       "local401": 1,
+       "local400": 1,
+       "alu": 1,
+       "local403": 1,
+       "local402": 1
+      }
+     ],
+     [
+      69,
+      78,
+      "jump",
+      1,
+      0,
+      {
+       "load": 13,
+       "alui": 9,
+       "alu": 4,
+       "local4": 1,
+       "local3": 1,
+       "local28": 1,
+       "local29": 1,
+       "local2": 1,
+       "loadn": 58,
+       "resreg": 58,
+       "local400": 1,
+       "local403": 1
+      }
+     ],
+     [
+      69,
+      78,
+      "jump",
+      1,
+      0,
+      {
+       "load": 13,
+       "alui": 9,
+       "alu": 4,
+       "local4": 1,
+       "local3": 1,
+       "local28": 1,
+       "local29": 1,
+       "local2": 1,
+       "loadn": 58,
+       "resreg": 58,
+       "local400": 1,
+       "local403": 1
+      }
+     ],
+     [
+      9,
+      2,
+      "brc",
+      2,
+      0,
+      {
+       "alui": 6,
+       "alu": 3,
+       "local400": 1,
+       "load": 3,
+       "local403": 1,
+       "resreg": 2,
+       "local3": 1,
+       "local2": 1
+      }
+     ],
+     [
+      9,
+      2,
+      "brc",
+      2,
+      0,
+      {
+       "alui": 6,
+       "alu": 3,
+       "local400": 1,
+       "load": 3,
+       "local403": 1,
+       "resreg": 2,
+       "local3": 1,
+       "local2": 1
+      }
+     ]
+    ],
+    "values": 16798,
+    "kindsBefore": {
+     "alui": 1669,
+     "copy": 1486,
+     "jump": 1364,
+     "arg": 1336,
+     "loadn": 998,
+     "li": 939,
+     "memcheck": 884,
+     "alu": 683,
+     "storen": 438,
+     "nat": 434,
+     "resreg": 360,
+     "call": 352
+    },
+    "spill": 806,
+    "reload": 4406,
+    "slotsBefore": 908,
+    "slotsAfter": 308,
+    "frame": 1280,
+    "dispatch": {
+     "cases": 83,
+     "blockParams": 2,
+     "preds": 2
+    }
+   },
+   "rv32": {
+    "assembled": 82564,
+    "codeBytes": 81836,
+    "tableBytes": 728,
+    "dispatchTableBytes": 332,
+    "transitions": 1,
+    "bytesPerBranch": 5.64,
+    "count": {
+     "check": 1586,
+     "frame-near": 5220,
+     "constants": 943,
+     "memory": 1901,
+     "compute": 3584,
+     "branches": 531,
+     "jumps": 623,
+     "moves": 167,
+     "switch": 21,
+     "calls": 353,
+     "transitions": 1,
+     "dispatch": 7,
+     "cold": 5316
+    },
+    "bytes": {
+     "check": 7816,
+     "frame-near": 19956,
+     "constants": 2052,
+     "memory": 5600,
+     "compute": 12670,
+     "moves": 334,
+     "switch": 85,
+     "calls": 2818,
+     "dispatch": 30,
+     "cold": 23960,
+     "branches": 2995,
+     "jumps": 3514,
+     "transitions": 6
+    }
+   }
+  }
+ ]
+}

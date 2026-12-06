@@ -1,0 +1,179 @@
+{
+ "module": "/home/manuel/ctk-uu/rw-base/rw/sqlite/speedtest1/ctkc.wasm",
+ "coalesced": false,
+ "functions": [
+  {
+   "name": "sqlite3VdbeExec",
+   "index": 962,
+   "wasm": {
+    "bodyBytes": 34394,
+    "locals": 547,
+    "ops": {
+     "instructions": 16116,
+     "global.get": 1,
+     "local.tee": 310,
+     "const": 1811,
+     "arith/other": 1820,
+     "global.set": 3,
+     "local.set": 624,
+     "loop": 1,
+     "block": 1602,
+     "local.get": 3463,
+     "br_table": 6,
+     "br_table labels": 255,
+     "largest br_table": 187,
+     "end": 1703,
+     "load": 1643,
+     "store": 719,
+     "br_if": 566,
+     "br": 1164,
+     "call": 370,
+     "if": 100,
+     "else": 95,
+     "call_indirect": 22,
+     "select": 27,
+     "memory.copy": 15,
+     "drop": 44,
+     "memory.fill": 5,
+     "return": 2
+    }
+   },
+   "mir": {
+    "blocks": 4894,
+    "values": 145497,
+    "spill": 57090,
+    "reload": 63788,
+    "slotsBefore": 3446,
+    "slotsAfter": 3446,
+    "frame": 13824,
+    "dispatch": {
+     "cases": 186,
+     "blockParams": 0,
+     "preds": 1
+    }
+   },
+   "rv32": {
+    "assembled": null,
+    "codeBytes": null,
+    "tableBytes": 1992,
+    "dispatchTableBytes": 744,
+    "transitions": 0,
+    "bytesPerBranch": 4,
+    "count": {
+     "check": 3759,
+     "constants": 2048,
+     "compute": 6495,
+     "frame-near": 53686,
+     "memory": 5679,
+     "frame-far": 201072,
+     "branches": 1407,
+     "jumps": 1475,
+     "moves": 190,
+     "switch": 77,
+     "calls": 871,
+     "dispatch": 7,
+     "cold": 13183
+    },
+    "bytes": {
+     "check": 15036,
+     "constants": 5660,
+     "compute": 21870,
+     "frame-near": 183680,
+     "memory": 18166,
+     "frame-far": 802704,
+     "moves": 380,
+     "switch": 292,
+     "calls": 6698,
+     "dispatch": 28,
+     "cold": 49716,
+     "branches": 5628,
+     "jumps": 5900
+    }
+   }
+  },
+  {
+   "name": "yy_reduce",
+   "index": 2014,
+   "wasm": {
+    "bodyBytes": 13528,
+    "locals": 202,
+    "ops": {
+     "instructions": 6116,
+     "global.get": 1,
+     "local.tee": 163,
+     "const": 1095,
+     "arith/other": 722,
+     "global.set": 2,
+     "local.get": 1517,
+     "load": 688,
+     "local.set": 50,
+     "block": 351,
+     "br_table": 1,
+     "br_table labels": 349,
+     "largest br_table": 349,
+     "end": 435,
+     "if": 83,
+     "store": 337,
+     "br": 280,
+     "call": 300,
+     "else": 45,
+     "memory.copy": 27,
+     "drop": 10,
+     "memory.fill": 1,
+     "br_if": 2,
+     "loop": 1,
+     "select": 4,
+     "return": 1
+    }
+   },
+   "mir": {
+    "blocks": 669,
+    "values": 5905,
+    "spill": 2,
+    "reload": 2,
+    "slotsBefore": 2,
+    "slotsAfter": 2,
+    "frame": 64,
+    "dispatch": {
+     "cases": 348,
+     "blockParams": 0,
+     "preds": 0
+    }
+   },
+   "rv32": {
+    "assembled": 45560,
+    "codeBytes": 44168,
+    "tableBytes": 1392,
+    "dispatchTableBytes": 1392,
+    "transitions": 0,
+    "bytesPerBranch": 6.12,
+    "count": {
+     "check": 927,
+     "frame-near": 44,
+     "moves": 402,
+     "memory": 1083,
+     "compute": 1311,
+     "dispatch": 7,
+     "constants": 428,
+     "calls": 344,
+     "jumps": 331,
+     "branches": 112,
+     "cold": 4730
+    },
+    "bytes": {
+     "check": 5325,
+     "frame-near": 88,
+     "moves": 804,
+     "memory": 3842,
+     "compute": 5048,
+     "dispatch": 30,
+     "constants": 1132,
+     "calls": 2746,
+     "cold": 22443,
+     "jumps": 2025,
+     "branches": 685
+    }
+   }
+  }
+ ]
+}

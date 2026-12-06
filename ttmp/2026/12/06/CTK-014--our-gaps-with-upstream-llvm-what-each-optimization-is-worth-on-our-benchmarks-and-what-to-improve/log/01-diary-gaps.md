@@ -444,3 +444,110 @@ clang's wasm32 for it, then each through our RV32 backend."
 
 ### Technical details
 - Profiles: `~/ctk-uu/rw-base/prof/<workload>.<build>.{cg,txt}` on uu.
+
+## Step 7: The size of sqlite3VdbeExec on RV32, decomposed — spills come from the goto dispatch
+
+The coordinator corrected the data point: with spill-slot coalescing (949378e) ctk-c's sqlite3VdbeExec is 200 KB on
+RV32, not 1.1 MB, against clang riscv32's 39 KB. They asked to decompose the 5× (ctk-c's Wasm against clang's, then
+each through our RV32 backend), keeping spills and the goto dispatch apart. Measured with a new breakdown script that
+classifies every emitted RV32 line: the backend accounts for 3.4× (half of it bounds-check code), ctk-c for 1.55× on
+top, and 59% of ctk-c's extra bytes are spill traffic. The spills are caused by the goto dispatch. ctk-c's
+basic-block dispatch merges the liveness of every block it enters. 102 values are live at sqlite3VdbeExec's dispatch
+head and 98 around its opcode loop; clang's Wasm has 10 and 8. luaV_execute has 73 and 69 against 4.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1. Coordinator (relayed): "Correction to the size data point […]
+sqlite3VdbeExec — Ours: 1,136,684 bytes before RV32 spill-slot coalescing (949378e, 3,446 slots → 508, frame
+2,080) […] After coalescing: 200,184 bytes. clang riscv32 -O2: 39,006 bytes. So the gap is now 5.1×, not 29× […] The
+1.1 MB was most likely spill accesses beyond 12-bit sp offsets (li+add+load); not measured instruction by
+instruction. Please decompose what remains of the 5× (ctk-c's Wasm vs clang's wasm32, then our backend), and keep
+spills and the goto dispatch apart."
+**Assistant interpretation:** Per function: wasm bytes of both producers, our RV32 bytes of both by class (spills
+near and far, bounds checks, dispatch, the rest), clang rv32; measure the pre-coalescing state; find what causes the
+spills.
+**Inferred user intent:** Know which fix shrinks the function: the backend, ctk-c's dispatch, or the spill code.
+**Commit (code):** see Step 9
+
+### What I did
+- `27-code-size.sh` (whole modules: wasm, our RV32 per function, our x86-64 and clang/gcc x86-64 symbol sizes, clang
+  riscv32 objects) → `various/size/code-size.{md,json}`.
+- `41-size-breakdown.ts`: compileRv32Image's pipeline up to emission for named functions; each RV32 line in one class
+  (frame-near: sp-relative access; frame-far: `li t5; add t5,t5,sp` + access; check: fast bounds tests; cold: the
+  out-of-line code; dispatch/switch/transitions; moves, constants, branches, jumps, calls, memory, compute), bytes
+  from the assembler's own encoding (`form`), branches sharing what is left of `assemble().size`. MIR: blocks, block
+  parameters (phis), spill and reload values, slots before and after coalescing, the blocks with the most parameters
+  and what feeds them. Options `--no-coalesce`, `--prepare JSON` (prepareRv32's options), `--tag-locals` (each
+  declared local starts as a tag constant instead of 0, so parameters fed by a local's initial value name it).
+- `44-size-table.py` → `various/size/size-table.md`; `42-ctkc-pass-size.ts`: one C file through ctk-c with each of
+  its passes off (and inlineCopy), then 41 on the function.
+
+### What worked
+| function | wasm ctk-c / clang | RV32 ctk-c | RV32 clang-wasm | clang rv32 | ctk-c / ref | ref / clang |
+|---|---:|---:|---:|---:|---:|---:|
+| sqlite3VdbeExec | 34,394 / 49,135 | 205,028 | 132,524 | 39,006 | 1.55 | 3.40 |
+| luaV_execute | 15,525 / 20,866 | 82,348 | 45,196 | 18,392 | 1.82 | 2.46 |
+| JS_CallInternal | 24,241 / 44,752 | 66,648 | 113,216 | 33,250 | 0.59 | 3.40 |
+
+- sqlite3VdbeExec, ctk-c's extra 72,504 bytes over the reference: frame traffic +42,930 (near +31,650, far +11,280:
+  the frame is 2,080 bytes, so the top slots need `li; add`), bounds-check code +18,270 (cold +13,124, check +5,146),
+  the rest +11,304. The dispatch's own code is small: jump tables 1,992 bytes against 1,084, the switch sequence 30.
+- The reference's 132,524 bytes against clang's 39,006: 63,198 (48%) are bounds checks (check 14,340, cold 48,858),
+  8,880 frame traffic; without the checks it is 69,326, 1.78× clang. JS_CallInternal's reference: 51% checks.
+- Before coalescing (`--no-coalesce`): 3,446 slots, frame 13,824 bytes, frame-far 802,704 + frame-near 183,680 bytes
+  of frame traffic; the function does not assemble alone (`jal` out of range), as the coordinator saw. So the 1.1 MB
+  was 87% spill traffic, 81% the far kind (li+add+access).
+- Spills and the dispatch, sqlite3VdbeExec: MIR block parameters 3,838 (ctk-c) against 586; the dispatch block (a
+  39-way switch, 92 predecessors) has 102 parameters, the opcode loop's head (156 predecessors) 98; the reference's
+  opcode switch has 10, its loop head 8 (274 predecessors). Spill/reload values after coalescing 2,503/9,201 against
+  110/3,852.
+- luaV_execute: 1,336 parameters against 470; the dispatch block (9-way switch) 73, the opcode loop head 69 (78
+  predecessors) against the reference's 4. Spill/reload 806/4,410 against 116/261; frame-near bytes 19,804 against
+  1,022.
+- The causes ruled out for luaV_execute (42-ctkc-pass-size.ts on lvm.c alone; spill/reload): all passes 806/4,410;
+  without reassoc 806/4,407, TRE 806/4,410, LICM 803/4,324, SR 806/4,410, CSE 804/4,410, load CSE 806/4,410, LICM
+  and CSE 801/4,324; -O0 1,619/2,241; inlineCopy 752/4,284; the backend's inliner off (`--prepare
+  '{"inline":false}'`) 806/4,410. None of ctk-c's passes, the copies, or the backend's inlining makes the spills.
+- The mechanism is the one codegen.ts itself names: "A br_table over every block would make every block a successor of
+  the loop's head for the engines, which then see every local that some block reads before writing it as live around
+  the whole loop". The dispatch now enters only the blocks that need it, but each of those still makes every value
+  live into it live at the head, and so at every jump back to the head: from anywhere in the opcode loop
+  (`goto startfunc`/`goto ret` in Lua, `goto jump_to_p2`/`goto abort_due_to_error` and others in SQLite).
+- trace-repl (TRACE-001, f51aa55) on the coordinator's captures: `compare --left x86_64-o2 --right wasm32-o2 -f
+  sqlite3VdbeExec` shows LoopVectorize (+165 instructions), LoopLoadElimination and SLPVectorizer changing the
+  function only on x86-64 (confirms the trace-repl agent's observation). JS_CallInternal ends at 9,873 instructions on
+  wasm32 against 6,478 on x86-64, but it starts at 10,356 against 13,607: on wasm32 QuickJS NaN-boxes JSValue (a
+  uint64), on x86-64 it is a 16-byte struct, so the two are different programs before any pass runs.
+
+### What didn't work
+- `42-ctkc-pass-size.ts` first produced 56-byte modules: ctk-c drops what no export reaches. `-DLUAI_FUNC=…` did not
+  help (luaconf.h redefines it); the script now appends an exported function that takes the named functions'
+  addresses.
+- Counting "redundant" parameters (Braun et al.'s phi SCCs with one outside value) found none in either build; the
+  parameters are real merges, not an SSA-construction artifact.
+
+### What I learned
+- ctk-c's Wasm is smaller than clang's for all three dispatch functions (clang inlines more), and on x86-64 ctk-c's
+  sqlite3VdbeExec is smaller than the reference's (63,952 against 84,816 bytes). The RV32 blow-up is spills plus
+  bounds-check code, both of which the x86-64 backend mostly does without (guard pages, 16 registers with memory
+  operands).
+- RV32 averages 4.2 bytes per emitted line on these functions: pseudo-instructions (li of large constants, lla, call)
+  and few compressible forms.
+
+### What was tricky to build
+- Classifying after emission: cold code starts at the first label of the out-of-line kinds (`mn`, `mc`, `ce`,
+  `mcopy`, `.pro`, `trap`), which never occur in hot code; branch sizes depend on relaxation, so branches get the
+  remainder of the assembled size.
+
+### What warrants a second pair of eyes
+- The far-frame class assumes every `add t5,t5,sp` is a slot address (emit.ts spRef is its only producer).
+
+### What should be done in the future
+- ctk-c: lower backward gotos whose target dominates them as `loop`s (a stackifier), keeping the dispatch for
+  irreducible flow and setjmp landings only (recommendation 2 of the design doc).
+
+### Code review instructions
+- `scripts/41-size-breakdown.ts`, `42-ctkc-pass-size.ts`, `44-size-table.py`; data in `various/size/`.
+
+### Technical details
+- `node --conditions=ctk-source --stack-size=4000 --max-old-space-size=12000 41-size-breakdown.ts
+  ~/ctk-uu/rw-base/rw/sqlite/speedtest1/ctkc.wasm --names sqlite3VdbeExec --tag-locals --json …` (uu, ≈5 min).

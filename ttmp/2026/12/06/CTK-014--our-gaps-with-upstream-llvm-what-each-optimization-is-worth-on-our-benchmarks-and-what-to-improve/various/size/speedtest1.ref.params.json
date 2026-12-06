@@ -1,0 +1,197 @@
+{
+ "module": "/home/manuel/ctk-uu/rw-base/rw/sqlite/speedtest1/ref.wasm",
+ "prepare": {},
+ "coalesced": true,
+ "functions": [
+  {
+   "name": "sqlite3VdbeExec",
+   "index": 102,
+   "wasm": {
+    "bodyBytes": 49135,
+    "locals": 47,
+    "ops": {
+     "instructions": 22599,
+     "const": 3252,
+     "local.set": 1113,
+     "global.get": 1,
+     "arith/other": 3579,
+     "local.tee": 970,
+     "global.set": 2,
+     "local.get": 5494,
+     "load": 2192,
+     "store": 1201,
+     "block": 1088,
+     "br_if": 1232,
+     "end": 1163,
+     "loop": 75,
+     "br": 620,
+     "br_table": 15,
+     "br_table labels": 286,
+     "largest br_table": 187,
+     "call": 415,
+     "select": 72,
+     "drop": 40,
+     "call_indirect": 55,
+     "memory.copy": 11,
+     "memory.fill": 8,
+     "return": 1
+    }
+   },
+   "mir": {
+    "blocks": 2971,
+    "params": 586,
+    "redundantParams": 1,
+    "paramBlocks": [
+     [
+      10,
+      2,
+      "switch",
+      187,
+      5,
+      {
+       "zero": 8,
+       "alui": 5,
+       "alu": 6,
+       "loadn": 4,
+       "const": 3,
+       "sel": 1
+      }
+     ],
+     [
+      8,
+      274,
+      "jump",
+      1,
+      2,
+      {
+       "alu": 7,
+       "alui": 11,
+       "loadn": 3,
+       "const": 3,
+       "zero": 4,
+       "sel": 1
+      }
+     ],
+     [
+      8,
+      2,
+      "jump",
+      1,
+      5,
+      {
+       "loadn": 4,
+       "alu": 7,
+       "zero": 6,
+       "selcc": 1,
+       "alui": 1,
+       "load": 1
+      }
+     ],
+     [
+      8,
+      2,
+      "jump",
+      1,
+      5,
+      {
+       "const": 5,
+       "zero": 6,
+       "loadn": 3,
+       "alui": 3,
+       "alu": 2
+      }
+     ],
+     [
+      7,
+      36,
+      "brc0",
+      2,
+      3,
+      {
+       "loadn": 3,
+       "alu": 6,
+       "alui": 2,
+       "zero": 4
+      }
+     ],
+     [
+      7,
+      2,
+      "jump",
+      1,
+      3,
+      {
+       "loadn": 3,
+       "alui": 3,
+       "zero": 4,
+       "alu": 5
+      }
+     ]
+    ],
+    "values": 21511,
+    "kindsBefore": {
+     "copy": 1959,
+     "jump": 1697,
+     "li": 1649,
+     "memcheck": 1568,
+     "loadn": 1527,
+     "alu": 1438,
+     "alui": 1262,
+     "brc0": 929,
+     "storen": 869,
+     "load": 745,
+     "nat": 708,
+     "arg": 586
+    },
+    "spill": 110,
+    "reload": 3852,
+    "slotsBefore": 79,
+    "slotsAfter": 79,
+    "frame": 368,
+    "dispatch": {
+     "cases": 186,
+     "blockParams": 10,
+     "preds": 2
+    }
+   },
+   "rv32": {
+    "assembled": 132524,
+    "codeBytes": 131440,
+    "tableBytes": 1084,
+    "dispatchTableBytes": 744,
+    "transitions": 1,
+    "bytesPerBranch": 5.72,
+    "count": {
+     "check": 2835,
+     "frame-near": 3978,
+     "memory": 4422,
+     "compute": 5253,
+     "branches": 1355,
+     "constants": 1857,
+     "jumps": 999,
+     "moves": 809,
+     "dispatch": 7,
+     "calls": 592,
+     "switch": 98,
+     "transitions": 1,
+     "cold": 10748
+    },
+    "bytes": {
+     "check": 14340,
+     "frame-near": 8880,
+     "memory": 15336,
+     "compute": 18436,
+     "constants": 5720,
+     "moves": 1618,
+     "dispatch": 30,
+     "calls": 4370,
+     "switch": 388,
+     "cold": 48858,
+     "branches": 7747,
+     "jumps": 5712,
+     "transitions": 6
+    }
+   }
+  }
+ ]
+}

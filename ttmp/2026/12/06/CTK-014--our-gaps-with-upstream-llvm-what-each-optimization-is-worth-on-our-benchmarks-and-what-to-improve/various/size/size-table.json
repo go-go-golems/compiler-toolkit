@@ -1,0 +1,1220 @@
+[
+ {
+  "program": "JS",
+  "function": "JS_CallInternal",
+  "wasm": {
+   "ctkc": 24241,
+   "ref": 44752
+  },
+  "locals": {
+   "ctkc": 575,
+   "ref": 40
+  },
+  "rv32": {
+   "ctkc": 66648,
+   "ref": 113216,
+   "clang": 33250
+  },
+  "spillReload": {
+   "ctkc": 8337,
+   "ref": 1362
+  },
+  "frame": {
+   "ctkc": 752,
+   "ref": 608
+  },
+  "bytes": {
+   "frame-near": {
+    "ctkc": 19832,
+    "ref": 3910
+   },
+   "frame-far": {
+    "ctkc": 0,
+    "ref": 0
+   },
+   "cold": {
+    "ctkc": 19865,
+    "ref": 46560
+   },
+   "check": {
+    "ctkc": 4983,
+    "ref": 11561
+   },
+   "compute": {
+    "ctkc": 5148,
+    "ref": 16448
+   },
+   "memory": {
+    "ctkc": 5228,
+    "ref": 10956
+   },
+   "constants": {
+    "ctkc": 988,
+    "ref": 3944
+   },
+   "moves": {
+    "ctkc": 646,
+    "ref": 2440
+   },
+   "branches": {
+    "ctkc": 2194,
+    "ref": 7049
+   },
+   "jumps": {
+    "ctkc": 3112,
+    "ref": 4476
+   },
+   "calls": {
+    "ctkc": 3436,
+    "ref": 4122
+   },
+   "switch": {
+    "ctkc": 83,
+    "ref": 420
+   },
+   "dispatch": {
+    "ctkc": 30,
+    "ref": 30
+   },
+   "transitions": {
+    "ctkc": 6,
+    "ref": 8
+   }
+  },
+  "tables": {
+   "ctkc": 1096,
+   "ref": 1292
+  }
+ },
+ {
+  "program": "JS",
+  "function": "next_token",
+  "wasm": {
+   "ctkc": 4141,
+   "ref": 3148
+  },
+  "locals": {
+   "ctkc": 22,
+   "ref": 8
+  },
+  "rv32": {
+   "ctkc": 6588,
+   "ref": 6112,
+   "clang": null
+  },
+  "spillReload": {
+   "ctkc": 0,
+   "ref": 0
+  },
+  "frame": {
+   "ctkc": 32,
+   "ref": 32
+  },
+  "bytes": {
+   "frame-near": {
+    "ctkc": 64,
+    "ref": 28
+   },
+   "frame-far": {
+    "ctkc": 0,
+    "ref": 0
+   },
+   "cold": {
+    "ctkc": 2190,
+    "ref": 1334
+   },
+   "check": {
+    "ctkc": 489,
+    "ref": 276
+   },
+   "compute": {
+    "ctkc": 792,
+    "ref": 1000
+   },
+   "memory": {
+    "ctkc": 870,
+    "ref": 680
+   },
+   "constants": {
+    "ctkc": 588,
+    "ref": 538
+   },
+   "moves": {
+    "ctkc": 104,
+    "ref": 80
+   },
+   "branches": {
+    "ctkc": 374,
+    "ref": 279
+   },
+   "jumps": {
+    "ctkc": 321,
+    "ref": 282
+   },
+   "calls": {
+    "ctkc": 214,
+    "ref": 218
+   },
+   "switch": {
+    "ctkc": 26,
+    "ref": 334
+   },
+   "dispatch": {
+    "ctkc": 28,
+    "ref": 28
+   },
+   "transitions": {
+    "ctkc": 0,
+    "ref": 11
+   }
+  },
+  "tables": {
+   "ctkc": 528,
+   "ref": 1024
+  }
+ },
+ {
+  "program": "JS",
+  "function": "js_parse_unary",
+  "wasm": {
+   "ctkc": 982,
+   "ref": 1629
+  },
+  "locals": {
+   "ctkc": 9,
+   "ref": 7
+  },
+  "rv32": {
+   "ctkc": 3496,
+   "ref": 6168,
+   "clang": null
+  },
+  "spillReload": {
+   "ctkc": 0,
+   "ref": 0
+  },
+  "frame": {
+   "ctkc": 48,
+   "ref": 48
+  },
+  "bytes": {
+   "frame-near": {
+    "ctkc": 400,
+    "ref": 40
+   },
+   "frame-far": {
+    "ctkc": 0,
+    "ref": 0
+   },
+   "cold": {
+    "ctkc": 986,
+    "ref": 1981
+   },
+   "check": {
+    "ctkc": 317,
+    "ref": 555
+   },
+   "compute": {
+    "ctkc": 446,
+    "ref": 842
+   },
+   "memory": {
+    "ctkc": 442,
+    "ref": 942
+   },
+   "constants": {
+    "ctkc": 246,
+    "ref": 294
+   },
+   "moves": {
+    "ctkc": 72,
+    "ref": 126
+   },
+   "branches": {
+    "ctkc": 159,
+    "ref": 270
+   },
+   "jumps": {
+    "ctkc": 44,
+    "ref": 165
+   },
+   "calls": {
+    "ctkc": 384,
+    "ref": 548
+   },
+   "switch": {
+    "ctkc": 0,
+    "ref": 77
+   },
+   "dispatch": {
+    "ctkc": 0,
+    "ref": 28
+   },
+   "transitions": {
+    "ctkc": 0,
+    "ref": 0
+   }
+  },
+  "tables": {
+   "ctkc": 0,
+   "ref": 300
+  }
+ },
+ {
+  "program": "lua",
+  "function": "luaD_pretailcall",
+  "wasm": {
+   "ctkc": 455,
+   "ref": 582
+  },
+  "locals": {
+   "ctkc": 12,
+   "ref": 9
+  },
+  "rv32": {
+   "ctkc": 1116,
+   "ref": 1356,
+   "clang": null
+  },
+  "spillReload": {
+   "ctkc": 8,
+   "ref": 2
+  },
+  "frame": {
+   "ctkc": 48,
+   "ref": 48
+  },
+  "bytes": {
+   "frame-near": {
+    "ctkc": 104,
+    "ref": 92
+   },
+   "frame-far": {
+    "ctkc": 0,
+    "ref": 0
+   },
+   "cold": {
+    "ctkc": 417,
+    "ref": 542
+   },
+   "check": {
+    "ctkc": 134,
+    "ref": 159
+   },
+   "compute": {
+    "ctkc": 162,
+    "ref": 172
+   },
+   "memory": {
+    "ctkc": 86,
+    "ref": 146
+   },
+   "constants": {
+    "ctkc": 44,
+    "ref": 28
+   },
+   "moves": {
+    "ctkc": 34,
+    "ref": 30
+   },
+   "branches": {
+    "ctkc": 25,
+    "ref": 31
+   },
+   "jumps": {
+    "ctkc": 14,
+    "ref": 10
+   },
+   "calls": {
+    "ctkc": 54,
+    "ref": 46
+   },
+   "switch": {
+    "ctkc": 26,
+    "ref": 0
+   },
+   "dispatch": {
+    "ctkc": 0,
+    "ref": 25
+   },
+   "transitions": {
+    "ctkc": 0,
+    "ref": 5
+   }
+  },
+  "tables": {
+   "ctkc": 16,
+   "ref": 68
+  }
+ },
+ {
+  "program": "lua",
+  "function": "luaD_precall",
+  "wasm": {
+   "ctkc": 355,
+   "ref": 521
+  },
+  "locals": {
+   "ctkc": 11,
+   "ref": 5
+  },
+  "rv32": {
+   "ctkc": 1060,
+   "ref": 1296,
+   "clang": null
+  },
+  "spillReload": {
+   "ctkc": 0,
+   "ref": 0
+  },
+  "frame": {
+   "ctkc": 32,
+   "ref": 48
+  },
+  "bytes": {
+   "frame-near": {
+    "ctkc": 72,
+    "ref": 100
+   },
+   "frame-far": {
+    "ctkc": 0,
+    "ref": 0
+   },
+   "cold": {
+    "ctkc": 397,
+    "ref": 477
+   },
+   "check": {
+    "ctkc": 145,
+    "ref": 150
+   },
+   "compute": {
+    "ctkc": 152,
+    "ref": 174
+   },
+   "memory": {
+    "ctkc": 90,
+    "ref": 140
+   },
+   "constants": {
+    "ctkc": 42,
+    "ref": 22
+   },
+   "moves": {
+    "ctkc": 32,
+    "ref": 24
+   },
+   "branches": {
+    "ctkc": 25,
+    "ref": 40
+   },
+   "jumps": {
+    "ctkc": 14,
+    "ref": 13
+   },
+   "calls": {
+    "ctkc": 54,
+    "ref": 56
+   },
+   "switch": {
+    "ctkc": 26,
+    "ref": 0
+   },
+   "dispatch": {
+    "ctkc": 0,
+    "ref": 25
+   },
+   "transitions": {
+    "ctkc": 0,
+    "ref": 5
+   }
+  },
+  "tables": {
+   "ctkc": 12,
+   "ref": 68
+  }
+ },
+ {
+  "program": "lua",
+  "function": "match",
+  "wasm": {
+   "ctkc": 891,
+   "ref": 2062
+  },
+  "locals": {
+   "ctkc": 13,
+   "ref": 14
+  },
+  "rv32": {
+   "ctkc": 1764,
+   "ref": 3088,
+   "clang": null
+  },
+  "spillReload": {
+   "ctkc": 0,
+   "ref": 20
+  },
+  "frame": {
+   "ctkc": 32,
+   "ref": 64
+  },
+  "bytes": {
+   "frame-near": {
+    "ctkc": 28,
+    "ref": 82
+   },
+   "frame-far": {
+    "ctkc": 0,
+    "ref": 0
+   },
+   "cold": {
+    "ctkc": 451,
+    "ref": 869
+   },
+   "check": {
+    "ctkc": 130,
+    "ref": 165
+   },
+   "compute": {
+    "ctkc": 256,
+    "ref": 510
+   },
+   "memory": {
+    "ctkc": 136,
+    "ref": 256
+   },
+   "constants": {
+    "ctkc": 164,
+    "ref": 210
+   },
+   "moves": {
+    "ctkc": 110,
+    "ref": 120
+   },
+   "branches": {
+    "ctkc": 125,
+    "ref": 243
+   },
+   "jumps": {
+    "ctkc": 73,
+    "ref": 134
+   },
+   "calls": {
+    "ctkc": 210,
+    "ref": 178
+   },
+   "switch": {
+    "ctkc": 50,
+    "ref": 50
+   },
+   "dispatch": {
+    "ctkc": 0,
+    "ref": 27
+   },
+   "transitions": {
+    "ctkc": 0,
+    "ref": 0
+   }
+  },
+  "tables": {
+   "ctkc": 32,
+   "ref": 244
+  }
+ },
+ {
+  "program": "lua",
+  "function": "str_format",
+  "wasm": {
+   "ctkc": 1259,
+   "ref": 3285
+  },
+  "locals": {
+   "ctkc": 37,
+   "ref": 15
+  },
+  "rv32": {
+   "ctkc": 3804,
+   "ref": 8152,
+   "clang": null
+  },
+  "spillReload": {
+   "ctkc": 44,
+   "ref": 17
+  },
+  "frame": {
+   "ctkc": 112,
+   "ref": 64
+  },
+  "bytes": {
+   "frame-near": {
+    "ctkc": 196,
+    "ref": 78
+   },
+   "frame-far": {
+    "ctkc": 0,
+    "ref": 0
+   },
+   "cold": {
+    "ctkc": 1048,
+    "ref": 2333
+   },
+   "check": {
+    "ctkc": 259,
+    "ref": 494
+   },
+   "compute": {
+    "ctkc": 560,
+    "ref": 1672
+   },
+   "memory": {
+    "ctkc": 386,
+    "ref": 998
+   },
+   "constants": {
+    "ctkc": 288,
+    "ref": 630
+   },
+   "moves": {
+    "ctkc": 256,
+    "ref": 340
+   },
+   "branches": {
+    "ctkc": 162,
+    "ref": 489
+   },
+   "jumps": {
+    "ctkc": 88,
+    "ref": 138
+   },
+   "calls": {
+    "ctkc": 528,
+    "ref": 682
+   },
+   "switch": {
+    "ctkc": 26,
+    "ref": 26
+   },
+   "dispatch": {
+    "ctkc": 0,
+    "ref": 28
+   },
+   "transitions": {
+    "ctkc": 0,
+    "ref": 0
+   }
+  },
+  "tables": {
+   "ctkc": 8,
+   "ref": 244
+  }
+ },
+ {
+  "program": "lua",
+  "function": "luaV_execute",
+  "wasm": {
+   "ctkc": 15525,
+   "ref": 20866
+  },
+  "locals": {
+   "ctkc": 433,
+   "ref": 19
+  },
+  "rv32": {
+   "ctkc": 82348,
+   "ref": 45196,
+   "clang": 18392
+  },
+  "spillReload": {
+   "ctkc": 5216,
+   "ref": 377
+  },
+  "frame": {
+   "ctkc": 1280,
+   "ref": 400
+  },
+  "bytes": {
+   "frame-near": {
+    "ctkc": 19804,
+    "ref": 1022
+   },
+   "frame-far": {
+    "ctkc": 0,
+    "ref": 0
+   },
+   "cold": {
+    "ctkc": 23960,
+    "ref": 9885
+   },
+   "check": {
+    "ctkc": 7816,
+    "ref": 3145
+   },
+   "compute": {
+    "ctkc": 12670,
+    "ref": 8218
+   },
+   "memory": {
+    "ctkc": 5600,
+    "ref": 3530
+   },
+   "constants": {
+    "ctkc": 1988,
+    "ref": 2726
+   },
+   "moves": {
+    "ctkc": 334,
+    "ref": 3110
+   },
+   "branches": {
+    "ctkc": 2995,
+    "ref": 2002
+   },
+   "jumps": {
+    "ctkc": 3514,
+    "ref": 3632
+   },
+   "calls": {
+    "ctkc": 2818,
+    "ref": 3626
+   },
+   "switch": {
+    "ctkc": 85,
+    "ref": 927
+   },
+   "dispatch": {
+    "ctkc": 30,
+    "ref": 28
+   },
+   "transitions": {
+    "ctkc": 6,
+    "ref": 636
+   }
+  },
+  "tables": {
+   "ctkc": 728,
+   "ref": 2708
+  }
+ },
+ {
+  "program": "speedtest1",
+  "function": "sqlite3_str_vappendf",
+  "wasm": {
+   "ctkc": 8598,
+   "ref": 13949
+  },
+  "locals": {
+   "ctkc": 208,
+   "ref": 36
+  },
+  "rv32": {
+   "ctkc": 22244,
+   "ref": 27856,
+   "clang": null
+  },
+  "spillReload": {
+   "ctkc": 2767,
+   "ref": 1003
+  },
+  "frame": {
+   "ctkc": 1088,
+   "ref": 272
+  },
+  "bytes": {
+   "frame-near": {
+    "ctkc": 7912,
+    "ref": 2206
+   },
+   "frame-far": {
+    "ctkc": 0,
+    "ref": 0
+   },
+   "cold": {
+    "ctkc": 3523,
+    "ref": 6202
+   },
+   "check": {
+    "ctkc": 863,
+    "ref": 1460
+   },
+   "compute": {
+    "ctkc": 3852,
+    "ref": 7194
+   },
+   "memory": {
+    "ctkc": 764,
+    "ref": 1960
+   },
+   "constants": {
+    "ctkc": 1302,
+    "ref": 2084
+   },
+   "moves": {
+    "ctkc": 984,
+    "ref": 1152
+   },
+   "branches": {
+    "ctkc": 1088,
+    "ref": 2129
+   },
+   "jumps": {
+    "ctkc": 768,
+    "ref": 1610
+   },
+   "calls": {
+    "ctkc": 678,
+    "ref": 1096
+   },
+   "switch": {
+    "ctkc": 26,
+    "ref": 158
+   },
+   "dispatch": {
+    "ctkc": 26,
+    "ref": 28
+   },
+   "transitions": {
+    "ctkc": 279,
+    "ref": 4
+   }
+  },
+  "tables": {
+   "ctkc": 180,
+   "ref": 572
+  }
+ },
+ {
+  "program": "speedtest1",
+  "function": "sqlite3VdbeExec",
+  "wasm": {
+   "ctkc": 34394,
+   "ref": 49135
+  },
+  "locals": {
+   "ctkc": 547,
+   "ref": 47
+  },
+  "rv32": {
+   "ctkc": 205028,
+   "ref": 132524,
+   "clang": 39006
+  },
+  "spillReload": {
+   "ctkc": 11708,
+   "ref": 3962
+  },
+  "frame": {
+   "ctkc": 2080,
+   "ref": 368
+  },
+  "bytes": {
+   "frame-near": {
+    "ctkc": 40530,
+    "ref": 8880
+   },
+   "frame-far": {
+    "ctkc": 11280,
+    "ref": 0
+   },
+   "cold": {
+    "ctkc": 61982,
+    "ref": 48858
+   },
+   "check": {
+    "ctkc": 19486,
+    "ref": 14340
+   },
+   "compute": {
+    "ctkc": 21870,
+    "ref": 18436
+   },
+   "memory": {
+    "ctkc": 18166,
+    "ref": 15336
+   },
+   "constants": {
+    "ctkc": 5660,
+    "ref": 5720
+   },
+   "moves": {
+    "ctkc": 380,
+    "ref": 1618
+   },
+   "branches": {
+    "ctkc": 8303,
+    "ref": 7747
+   },
+   "jumps": {
+    "ctkc": 8338,
+    "ref": 5712
+   },
+   "calls": {
+    "ctkc": 6698,
+    "ref": 4370
+   },
+   "switch": {
+    "ctkc": 313,
+    "ref": 388
+   },
+   "dispatch": {
+    "ctkc": 30,
+    "ref": 30
+   },
+   "transitions": {
+    "ctkc": 0,
+    "ref": 6
+   }
+  },
+  "tables": {
+   "ctkc": 1992,
+   "ref": 1084
+  }
+ },
+ {
+  "program": "speedtest1",
+  "function": "sqlite3Pragma",
+  "wasm": {
+   "ctkc": 15230,
+   "ref": 22381
+  },
+  "locals": {
+   "ctkc": 294,
+   "ref": 36
+  },
+  "rv32": {
+   "ctkc": 40164,
+   "ref": 51212,
+   "clang": null
+  },
+  "spillReload": {
+   "ctkc": 3034,
+   "ref": 751
+  },
+  "frame": {
+   "ctkc": 864,
+   "ref": 304
+  },
+  "bytes": {
+   "frame-near": {
+    "ctkc": 10438,
+    "ref": 1612
+   },
+   "frame-far": {
+    "ctkc": 0,
+    "ref": 0
+   },
+   "cold": {
+    "ctkc": 11021,
+    "ref": 17502
+   },
+   "check": {
+    "ctkc": 3328,
+    "ref": 4906
+   },
+   "compute": {
+    "ctkc": 3592,
+    "ref": 7354
+   },
+   "memory": {
+    "ctkc": 2370,
+    "ref": 5518
+   },
+   "constants": {
+    "ctkc": 2078,
+    "ref": 4012
+   },
+   "moves": {
+    "ctkc": 596,
+    "ref": 1038
+   },
+   "branches": {
+    "ctkc": 1753,
+    "ref": 4139
+   },
+   "jumps": {
+    "ctkc": 1338,
+    "ref": 2167
+   },
+   "calls": {
+    "ctkc": 2962,
+    "ref": 2648
+   },
+   "switch": {
+    "ctkc": 29,
+    "ref": 55
+   },
+   "dispatch": {
+    "ctkc": 29,
+    "ref": 29
+   },
+   "transitions": {
+    "ctkc": 257,
+    "ref": 0
+   }
+  },
+  "tables": {
+   "ctkc": 372,
+   "ref": 232
+  }
+ },
+ {
+  "program": "speedtest1",
+  "function": "sqlite3Select",
+  "wasm": {
+   "ctkc": 8327,
+   "ref": 16993
+  },
+  "locals": {
+   "ctkc": 195,
+   "ref": 41
+  },
+  "rv32": {
+   "ctkc": 29804,
+   "ref": 34356,
+   "clang": null
+  },
+  "spillReload": {
+   "ctkc": 1450,
+   "ref": 561
+  },
+  "frame": {
+   "ctkc": 592,
+   "ref": 352
+  },
+  "bytes": {
+   "frame-near": {
+    "ctkc": 4390,
+    "ref": 1272
+   },
+   "frame-far": {
+    "ctkc": 0,
+    "ref": 0
+   },
+   "cold": {
+    "ctkc": 11075,
+    "ref": 13215
+   },
+   "check": {
+    "ctkc": 3144,
+    "ref": 3302
+   },
+   "compute": {
+    "ctkc": 2926,
+    "ref": 4308
+   },
+   "memory": {
+    "ctkc": 2676,
+    "ref": 4246
+   },
+   "constants": {
+    "ctkc": 1178,
+    "ref": 1556
+   },
+   "moves": {
+    "ctkc": 396,
+    "ref": 876
+   },
+   "branches": {
+    "ctkc": 1442,
+    "ref": 2457
+   },
+   "jumps": {
+    "ctkc": 901,
+    "ref": 1075
+   },
+   "calls": {
+    "ctkc": 1486,
+    "ref": 1994
+   },
+   "switch": {
+    "ctkc": 0,
+    "ref": 27
+   },
+   "dispatch": {
+    "ctkc": 27,
+    "ref": 0
+   },
+   "transitions": {
+    "ctkc": 98,
+    "ref": 0
+   }
+  },
+  "tables": {
+   "ctkc": 64,
+   "ref": 28
+  }
+ },
+ {
+  "program": "speedtest1",
+  "function": "sqlite3WhereCodeOneLoopStart",
+  "wasm": {
+   "ctkc": 8194,
+   "ref": 12509
+  },
+  "locals": {
+   "ctkc": 194,
+   "ref": 34
+  },
+  "rv32": {
+   "ctkc": 25952,
+   "ref": 30700,
+   "clang": null
+  },
+  "spillReload": {
+   "ctkc": 1831,
+   "ref": 632
+  },
+  "frame": {
+   "ctkc": 640,
+   "ref": 480
+  },
+  "bytes": {
+   "frame-near": {
+    "ctkc": 5380,
+    "ref": 1770
+   },
+   "frame-far": {
+    "ctkc": 0,
+    "ref": 0
+   },
+   "cold": {
+    "ctkc": 8815,
+    "ref": 12584
+   },
+   "check": {
+    "ctkc": 2375,
+    "ref": 3027
+   },
+   "compute": {
+    "ctkc": 2574,
+    "ref": 3752
+   },
+   "memory": {
+    "ctkc": 2026,
+    "ref": 3768
+   },
+   "constants": {
+    "ctkc": 1060,
+    "ref": 1332
+   },
+   "moves": {
+    "ctkc": 342,
+    "ref": 476
+   },
+   "branches": {
+    "ctkc": 1259,
+    "ref": 2014
+   },
+   "jumps": {
+    "ctkc": 786,
+    "ref": 944
+   },
+   "calls": {
+    "ctkc": 1252,
+    "ref": 994
+   },
+   "switch": {
+    "ctkc": 27,
+    "ref": 27
+   },
+   "dispatch": {
+    "ctkc": 0,
+    "ref": 0
+   },
+   "transitions": {
+    "ctkc": 0,
+    "ref": 0
+   }
+  },
+  "tables": {
+   "ctkc": 56,
+   "ref": 12
+  }
+ },
+ {
+  "program": "speedtest1",
+  "function": "yy_reduce",
+  "wasm": {
+   "ctkc": 13528,
+   "ref": 14355
+  },
+  "locals": {
+   "ctkc": 202,
+   "ref": 9
+  },
+  "rv32": {
+   "ctkc": 45560,
+   "ref": 48844,
+   "clang": null
+  },
+  "spillReload": {
+   "ctkc": 4,
+   "ref": 4
+  },
+  "frame": {
+   "ctkc": 64,
+   "ref": 64
+  },
+  "bytes": {
+   "frame-near": {
+    "ctkc": 88,
+    "ref": 88
+   },
+   "frame-far": {
+    "ctkc": 0,
+    "ref": 0
+   },
+   "cold": {
+    "ctkc": 22443,
+    "ref": 25262
+   },
+   "check": {
+    "ctkc": 5325,
+    "ref": 5684
+   },
+   "compute": {
+    "ctkc": 5048,
+    "ref": 4956
+   },
+   "memory": {
+    "ctkc": 3842,
+    "ref": 4086
+   },
+   "constants": {
+    "ctkc": 1132,
+    "ref": 1072
+   },
+   "moves": {
+    "ctkc": 804,
+    "ref": 832
+   },
+   "branches": {
+    "ctkc": 685,
+    "ref": 949
+   },
+   "jumps": {
+    "ctkc": 2025,
+    "ref": 2020
+   },
+   "calls": {
+    "ctkc": 2746,
+    "ref": 2474
+   },
+   "switch": {
+    "ctkc": 0,
+    "ref": 0
+   },
+   "dispatch": {
+    "ctkc": 30,
+    "ref": 30
+   },
+   "transitions": {
+    "ctkc": 0,
+    "ref": 0
+   }
+  },
+  "tables": {
+   "ctkc": 1392,
+   "ref": 1392
+  }
+ }
+]

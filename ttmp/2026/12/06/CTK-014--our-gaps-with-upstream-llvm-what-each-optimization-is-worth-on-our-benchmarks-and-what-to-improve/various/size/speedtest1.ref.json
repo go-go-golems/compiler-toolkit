@@ -1,0 +1,502 @@
+{
+ "module": "/home/manuel/ctk-uu/rw-base/rw/sqlite/speedtest1/ref.wasm",
+ "functions": [
+  {
+   "name": "sqlite3_str_vappendf",
+   "index": 63,
+   "wasm": {
+    "bodyBytes": 13949,
+    "locals": 36,
+    "ops": {
+     "instructions": 6952,
+     "global.get": 1,
+     "const": 1051,
+     "arith/other": 1328,
+     "local.tee": 313,
+     "global.set": 2,
+     "block": 340,
+     "local.get": 1603,
+     "load": 389,
+     "br_if": 425,
+     "local.set": 572,
+     "br": 189,
+     "end": 383,
+     "loop": 43,
+     "call": 68,
+     "store": 168,
+     "memory.copy": 19,
+     "br_table": 7,
+     "br_table labels": 150,
+     "largest br_table": 78,
+     "select": 39,
+     "drop": 1,
+     "call_indirect": 3,
+     "memory.fill": 8
+    }
+   },
+   "mir": {
+    "blocks": 1083,
+    "values": 6873,
+    "spill": 482,
+    "reload": 521,
+    "slotsBefore": 63,
+    "slotsAfter": 58,
+    "frame": 272,
+    "dispatch": {
+     "cases": 77,
+     "blockParams": 13,
+     "preds": 2
+    }
+   },
+   "rv32": {
+    "assembled": 27856,
+    "codeBytes": 27284,
+    "tableBytes": 572,
+    "dispatchTableBytes": 308,
+    "transitions": 1,
+    "bytesPerBranch": 4.33,
+    "count": {
+     "check": 343,
+     "frame-near": 1020,
+     "moves": 576,
+     "memory": 616,
+     "compute": 2081,
+     "branches": 492,
+     "constants": 720,
+     "jumps": 372,
+     "calls": 140,
+     "transitions": 1,
+     "dispatch": 7,
+     "switch": 42,
+     "cold": 1602
+    },
+    "bytes": {
+     "check": 1460,
+     "frame-near": 2206,
+     "moves": 1152,
+     "memory": 1960,
+     "compute": 7194,
+     "constants": 2084,
+     "calls": 1096,
+     "dispatch": 28,
+     "switch": 158,
+     "cold": 6202,
+     "branches": 2129,
+     "jumps": 1610,
+     "transitions": 4
+    }
+   }
+  },
+  {
+   "name": "sqlite3VdbeExec",
+   "index": 102,
+   "wasm": {
+    "bodyBytes": 49135,
+    "locals": 47,
+    "ops": {
+     "instructions": 22509,
+     "global.get": 1,
+     "const": 3207,
+     "arith/other": 3579,
+     "local.tee": 970,
+     "global.set": 2,
+     "local.get": 5494,
+     "load": 2192,
+     "local.set": 1068,
+     "store": 1201,
+     "block": 1088,
+     "br_if": 1232,
+     "end": 1163,
+     "loop": 75,
+     "br": 620,
+     "br_table": 15,
+     "br_table labels": 286,
+     "largest br_table": 187,
+     "call": 415,
+     "select": 72,
+     "drop": 40,
+     "call_indirect": 55,
+     "memory.copy": 11,
+     "memory.fill": 8,
+     "return": 1
+    }
+   },
+   "mir": {
+    "blocks": 2971,
+    "values": 21511,
+    "spill": 110,
+    "reload": 3852,
+    "slotsBefore": 79,
+    "slotsAfter": 79,
+    "frame": 368,
+    "dispatch": {
+     "cases": 186,
+     "blockParams": 10,
+     "preds": 2
+    }
+   },
+   "rv32": {
+    "assembled": 132524,
+    "codeBytes": 131440,
+    "tableBytes": 1084,
+    "dispatchTableBytes": 744,
+    "transitions": 1,
+    "bytesPerBranch": 5.72,
+    "count": {
+     "check": 2835,
+     "frame-near": 3978,
+     "memory": 4422,
+     "compute": 5253,
+     "branches": 1355,
+     "constants": 1857,
+     "jumps": 999,
+     "moves": 809,
+     "dispatch": 7,
+     "calls": 592,
+     "switch": 98,
+     "transitions": 1,
+     "cold": 10748
+    },
+    "bytes": {
+     "check": 14340,
+     "frame-near": 8880,
+     "memory": 15336,
+     "compute": 18436,
+     "constants": 5720,
+     "moves": 1618,
+     "dispatch": 30,
+     "calls": 4370,
+     "switch": 388,
+     "cold": 48858,
+     "branches": 7747,
+     "jumps": 5712,
+     "transitions": 6
+    }
+   }
+  },
+  {
+   "name": "yy_reduce",
+   "index": 253,
+   "wasm": {
+    "bodyBytes": 14355,
+    "locals": 9,
+    "ops": {
+     "instructions": 6181,
+     "global.get": 1,
+     "const": 1071,
+     "arith/other": 810,
+     "local.tee": 193,
+     "global.set": 2,
+     "local.get": 1577,
+     "load": 620,
+     "local.set": 106,
+     "block": 350,
+     "br_table": 1,
+     "br_table labels": 349,
+     "largest br_table": 349,
+     "end": 353,
+     "br_if": 121,
+     "store": 359,
+     "br": 308,
+     "call": 293,
+     "drop": 8,
+     "loop": 3,
+     "select": 3,
+     "memory.copy": 2
+    }
+   },
+   "mir": {
+    "blocks": 579,
+    "values": 5655,
+    "spill": 2,
+    "reload": 2,
+    "slotsBefore": 2,
+    "slotsAfter": 2,
+    "frame": 64,
+    "dispatch": {
+     "cases": 348,
+     "blockParams": 0,
+     "preds": 0
+    }
+   },
+   "rv32": {
+    "assembled": 48844,
+    "codeBytes": 47452,
+    "tableBytes": 1392,
+    "dispatchTableBytes": 1392,
+    "transitions": 0,
+    "bytesPerBranch": 6.12,
+    "count": {
+     "check": 1000,
+     "frame-near": 44,
+     "moves": 416,
+     "memory": 1149,
+     "compute": 1269,
+     "dispatch": 7,
+     "calls": 310,
+     "jumps": 330,
+     "constants": 397,
+     "branches": 155,
+     "cold": 5353
+    },
+    "bytes": {
+     "check": 5684,
+     "frame-near": 88,
+     "moves": 832,
+     "memory": 4086,
+     "compute": 4956,
+     "dispatch": 30,
+     "calls": 2474,
+     "constants": 1072,
+     "cold": 25262,
+     "jumps": 2020,
+     "branches": 949
+    }
+   }
+  },
+  {
+   "name": "sqlite3Select",
+   "index": 664,
+   "wasm": {
+    "bodyBytes": 16993,
+    "locals": 41,
+    "ops": {
+     "instructions": 7777,
+     "global.get": 1,
+     "const": 1228,
+     "arith/other": 989,
+     "local.tee": 329,
+     "global.set": 2,
+     "local.get": 2126,
+     "store": 443,
+     "load": 663,
+     "local.set": 409,
+     "block": 308,
+     "br_if": 454,
+     "end": 353,
+     "call": 244,
+     "drop": 70,
+     "br": 95,
+     "call_indirect": 4,
+     "memory.fill": 1,
+     "loop": 45,
+     "memory.copy": 1,
+     "select": 11,
+     "br_table": 1,
+     "br_table labels": 8,
+     "largest br_table": 8
+    }
+   },
+   "mir": {
+    "blocks": 1007,
+    "values": 6137,
+    "spill": 101,
+    "reload": 460,
+    "slotsBefore": 74,
+    "slotsAfter": 74,
+    "frame": 352,
+    "dispatch": {
+     "cases": 7,
+     "blockParams": 0,
+     "preds": 1
+    }
+   },
+   "rv32": {
+    "assembled": 34356,
+    "codeBytes": 34328,
+    "tableBytes": 28,
+    "dispatchTableBytes": 28,
+    "transitions": 0,
+    "bytesPerBranch": 5.19,
+    "count": {
+     "check": 701,
+     "frame-near": 562,
+     "moves": 438,
+     "memory": 1257,
+     "compute": 1204,
+     "branches": 473,
+     "calls": 253,
+     "jumps": 207,
+     "constants": 559,
+     "switch": 7,
+     "cold": 3059
+    },
+    "bytes": {
+     "check": 3302,
+     "frame-near": 1272,
+     "moves": 876,
+     "memory": 4246,
+     "compute": 4308,
+     "calls": 1994,
+     "constants": 1556,
+     "switch": 27,
+     "cold": 13215,
+     "branches": 2457,
+     "jumps": 1075
+    }
+   }
+  },
+  {
+   "name": "sqlite3Pragma",
+   "index": 713,
+   "wasm": {
+    "bodyBytes": 22381,
+    "locals": 36,
+    "ops": {
+     "instructions": 10101,
+     "global.get": 1,
+     "const": 1639,
+     "arith/other": 1325,
+     "local.tee": 376,
+     "global.set": 2,
+     "local.get": 2463,
+     "load": 873,
+     "local.set": 602,
+     "block": 495,
+     "br_if": 592,
+     "store": 367,
+     "end": 578,
+     "call": 310,
+     "drop": 108,
+     "br": 238,
+     "memory.copy": 2,
+     "select": 33,
+     "loop": 83,
+     "br_table": 3,
+     "br_table labels": 61,
+     "largest br_table": 44,
+     "call_indirect": 11
+    }
+   },
+   "mir": {
+    "blocks": 1529,
+    "values": 9109,
+    "spill": 102,
+    "reload": 649,
+    "slotsBefore": 65,
+    "slotsAfter": 65,
+    "frame": 304,
+    "dispatch": {
+     "cases": 43,
+     "blockParams": 0,
+     "preds": 3
+    }
+   },
+   "rv32": {
+    "assembled": 51212,
+    "codeBytes": 50980,
+    "tableBytes": 232,
+    "dispatchTableBytes": 172,
+    "transitions": 0,
+    "bytesPerBranch": 5.39,
+    "count": {
+     "check": 999,
+     "frame-near": 764,
+     "moves": 519,
+     "memory": 1575,
+     "compute": 2112,
+     "branches": 768,
+     "calls": 340,
+     "constants": 1249,
+     "jumps": 402,
+     "switch": 14,
+     "dispatch": 7,
+     "cold": 3962
+    },
+    "bytes": {
+     "check": 4906,
+     "frame-near": 1612,
+     "moves": 1038,
+     "memory": 5518,
+     "compute": 7354,
+     "calls": 2648,
+     "constants": 4012,
+     "switch": 55,
+     "dispatch": 29,
+     "cold": 17502,
+     "branches": 4139,
+     "jumps": 2167
+    }
+   }
+  },
+  {
+   "name": "sqlite3WhereCodeOneLoopStart",
+   "index": 1065,
+   "wasm": {
+    "bodyBytes": 12509,
+    "locals": 34,
+    "ops": {
+     "instructions": 6045,
+     "global.get": 1,
+     "const": 913,
+     "arith/other": 856,
+     "local.tee": 228,
+     "global.set": 2,
+     "local.set": 341,
+     "block": 270,
+     "local.get": 1661,
+     "load": 507,
+     "br_if": 310,
+     "loop": 23,
+     "br": 101,
+     "end": 293,
+     "store": 346,
+     "call": 120,
+     "drop": 51,
+     "select": 21,
+     "br_table": 1,
+     "br_table labels": 4,
+     "largest br_table": 4
+    }
+   },
+   "mir": {
+    "blocks": 841,
+    "values": 5313,
+    "spill": 173,
+    "reload": 459,
+    "slotsBefore": 125,
+    "slotsAfter": 109,
+    "frame": 480,
+    "dispatch": {
+     "cases": 3,
+     "blockParams": 0,
+     "preds": 2
+    }
+   },
+   "rv32": {
+    "assembled": 30700,
+    "codeBytes": 30688,
+    "tableBytes": 12,
+    "dispatchTableBytes": 12,
+    "transitions": 0,
+    "bytesPerBranch": 5.22,
+    "count": {
+     "check": 644,
+     "frame-near": 635,
+     "moves": 238,
+     "memory": 1195,
+     "compute": 1068,
+     "constants": 486,
+     "branches": 386,
+     "jumps": 181,
+     "calls": 125,
+     "switch": 7,
+     "cold": 2926
+    },
+    "bytes": {
+     "check": 3027,
+     "frame-near": 1770,
+     "moves": 476,
+     "memory": 3768,
+     "compute": 3752,
+     "constants": 1332,
+     "calls": 994,
+     "switch": 27,
+     "cold": 12584,
+     "branches": 2014,
+     "jumps": 944
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,80 @@
+{
+ "speedtest1": {
+  "sqlite3VdbeExec": {
+   "x64-ours-ctkc": 63952,
+   "x64-ours-ref": 84816,
+   "x64-clang": 49628,
+   "x64-gcc": 47305,
+   "rv32-clang": 39006,
+   "wasm-ctkc": 34394,
+   "rv32-ours-ctkc-insts": 48548,
+   "rv32-ours-ctkc-bytes": 205028,
+   "rv32-ours-ctkc-frame": 2080,
+   "wasm-ref": 49135,
+   "rv32-ours-ref-insts": 32954,
+   "rv32-ours-ref-bytes": 132524,
+   "rv32-ours-ref-frame": 368
+  },
+  "(text)": {
+   "x64-ours-ctkc": 989663,
+   "x64-ours-ref": 1396335,
+   "x64-clang": 1006659,
+   "wasm-ctkc": 651309,
+   "rv32-ours-ctkc-insts": 683345,
+   "wasm-ref": 1093614,
+   "rv32-ours-ref-insts": 765529
+  }
+ },
+ "lua-nothrow": {
+  "luaV_execute": {
+   "x64-ours-ctkc": 26768,
+   "x64-ours-ref": 25024,
+   "x64-clang": 15924,
+   "x64-gcc": 16076,
+   "rv32-clang": 18392,
+   "wasm-ctkc": 15525,
+   "rv32-ours-ctkc-insts": 20257,
+   "rv32-ours-ctkc-bytes": 82348,
+   "rv32-ours-ctkc-frame": 1280,
+   "wasm-ref": 20866,
+   "rv32-ours-ref-insts": 11770,
+   "rv32-ours-ref-bytes": 45196,
+   "rv32-ours-ref-frame": 400
+  },
+  "(text)": {
+   "x64-ours-ctkc": 258671,
+   "x64-ours-ref": 292143,
+   "x64-clang": 191968,
+   "wasm-ctkc": 179475,
+   "rv32-ours-ctkc-insts": 214496,
+   "wasm-ref": 262734,
+   "rv32-ours-ref-insts": 213587
+  }
+ },
+ "qjs": {
+  "JS_CallInternal": {
+   "x64-ours-ctkc": 45024,
+   "x64-ours-ref": 55328,
+   "x64-clang": 52607,
+   "x64-gcc": 46612,
+   "rv32-clang": 33250,
+   "wasm-ctkc": 24241,
+   "rv32-ours-ctkc-insts": 19083,
+   "rv32-ours-ctkc-bytes": 66648,
+   "rv32-ours-ctkc-frame": 752,
+   "wasm-ref": 44752,
+   "rv32-ours-ref-insts": 26445,
+   "rv32-ours-ref-bytes": 113216,
+   "rv32-ours-ref-frame": 608
+  },
+  "(text)": {
+   "x64-ours-ctkc": 785887,
+   "x64-ours-ref": 1101391,
+   "x64-clang": 838418,
+   "wasm-ctkc": 543976,
+   "rv32-ours-ctkc-insts": 527715,
+   "wasm-ref": 946595,
+   "rv32-ours-ref-insts": 632853
+  }
+ }
+}

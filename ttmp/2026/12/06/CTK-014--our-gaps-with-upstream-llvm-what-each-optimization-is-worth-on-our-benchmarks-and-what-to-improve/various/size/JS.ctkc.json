@@ -1,0 +1,247 @@
+{
+ "module": "/home/manuel/ctk-uu/rw-base/rw/quickjs/qjs/ctkc.wasm",
+ "functions": [
+  {
+   "name": "JS_CallInternal",
+   "index": 576,
+   "wasm": {
+    "bodyBytes": 24241,
+    "locals": 575,
+    "ops": {
+     "instructions": 11795,
+     "global.get": 2,
+     "local.tee": 388,
+     "const": 1480,
+     "arith/other": 1809,
+     "global.set": 8,
+     "local.set": 612,
+     "local.get": 2446,
+     "loop": 1,
+     "block": 1145,
+     "br_table": 4,
+     "br_table labels": 278,
+     "largest br_table": 245,
+     "end": 1166,
+     "load": 662,
+     "call": 410,
+     "br_if": 349,
+     "br": 916,
+     "return": 6,
+     "store": 299,
+     "call_indirect": 1,
+     "select": 16,
+     "drop": 35,
+     "if": 20,
+     "else": 20
+    }
+   },
+   "mir": {
+    "blocks": 1544,
+    "values": 17281,
+    "spill": 848,
+    "reload": 7489,
+    "slotsBefore": 762,
+    "slotsAfter": 174,
+    "frame": 752,
+    "dispatch": {
+     "cases": 244,
+     "blockParams": 15,
+     "preds": 2
+    }
+   },
+   "rv32": {
+    "assembled": 66648,
+    "codeBytes": 65552,
+    "tableBytes": 1096,
+    "dispatchTableBytes": 976,
+    "transitions": 1,
+    "bytesPerBranch": 5.7,
+    "count": {
+     "check": 939,
+     "frame-near": 8364,
+     "memory": 1538,
+     "compute": 1748,
+     "constants": 442,
+     "switch": 21,
+     "jumps": 546,
+     "transitions": 1,
+     "calls": 434,
+     "branches": 385,
+     "moves": 323,
+     "dispatch": 7,
+     "cold": 4335
+    },
+    "bytes": {
+     "check": 4983,
+     "frame-near": 19832,
+     "memory": 5228,
+     "compute": 5148,
+     "constants": 988,
+     "switch": 83,
+     "calls": 3436,
+     "moves": 646,
+     "dispatch": 30,
+     "cold": 19865,
+     "jumps": 3112,
+     "transitions": 6,
+     "branches": 2194
+    }
+   }
+  },
+  {
+   "name": "next_token",
+   "index": 633,
+   "wasm": {
+    "bodyBytes": 4141,
+    "locals": 22,
+    "ops": {
+     "instructions": 2004,
+     "global.get": 1,
+     "local.tee": 15,
+     "const": 247,
+     "arith/other": 151,
+     "global.set": 5,
+     "local.set": 26,
+     "loop": 1,
+     "block": 292,
+     "local.get": 323,
+     "br_table": 2,
+     "br_table labels": 134,
+     "largest br_table": 126,
+     "end": 312,
+     "load": 202,
+     "call": 27,
+     "br_if": 69,
+     "br": 170,
+     "return": 4,
+     "store": 111,
+     "if": 19,
+     "else": 19,
+     "drop": 5,
+     "select": 3
+    }
+   },
+   "mir": {
+    "blocks": 454,
+    "values": 1389,
+    "spill": 0,
+    "reload": 0,
+    "slotsBefore": 0,
+    "slotsAfter": 0,
+    "frame": 32,
+    "dispatch": {
+     "cases": 125,
+     "blockParams": 0,
+     "preds": 2
+    }
+   },
+   "rv32": {
+    "assembled": 6588,
+    "codeBytes": 6060,
+    "tableBytes": 528,
+    "dispatchTableBytes": 500,
+    "transitions": 0,
+    "bytesPerBranch": 3.74,
+    "count": {
+     "check": 129,
+     "frame-near": 32,
+     "moves": 52,
+     "memory": 334,
+     "compute": 227,
+     "constants": 175,
+     "switch": 7,
+     "branches": 100,
+     "calls": 29,
+     "dispatch": 7,
+     "jumps": 86,
+     "cold": 610
+    },
+    "bytes": {
+     "check": 489,
+     "frame-near": 64,
+     "moves": 104,
+     "memory": 870,
+     "compute": 792,
+     "constants": 588,
+     "switch": 26,
+     "calls": 214,
+     "dispatch": 28,
+     "cold": 2190,
+     "branches": 374,
+     "jumps": 321
+    }
+   }
+  },
+  {
+   "name": "js_parse_unary",
+   "index": 713,
+   "wasm": {
+    "bodyBytes": 982,
+    "locals": 9,
+    "ops": {
+     "instructions": 489,
+     "global.get": 1,
+     "local.tee": 3,
+     "const": 89,
+     "arith/other": 39,
+     "global.set": 20,
+     "local.get": 118,
+     "load": 29,
+     "local.set": 13,
+     "block": 19,
+     "br_if": 15,
+     "br": 13,
+     "end": 43,
+     "call": 39,
+     "if": 24,
+     "return": 19,
+     "store": 2,
+     "else": 2,
+     "drop": 1
+    }
+   },
+   "mir": {
+    "blocks": 146,
+    "values": 682,
+    "spill": 0,
+    "reload": 0,
+    "slotsBefore": 0,
+    "slotsAfter": 0,
+    "frame": 48,
+    "dispatch": null
+   },
+   "rv32": {
+    "assembled": 3496,
+    "codeBytes": 3496,
+    "tableBytes": 0,
+    "dispatchTableBytes": 0,
+    "transitions": 0,
+    "bytesPerBranch": 3.39,
+    "count": {
+     "check": 86,
+     "frame-near": 200,
+     "moves": 36,
+     "memory": 122,
+     "compute": 113,
+     "constants": 83,
+     "branches": 47,
+     "calls": 63,
+     "jumps": 13,
+     "cold": 272
+    },
+    "bytes": {
+     "check": 317,
+     "frame-near": 400,
+     "moves": 72,
+     "memory": 442,
+     "compute": 446,
+     "constants": 246,
+     "calls": 384,
+     "cold": 986,
+     "branches": 159,
+     "jumps": 44
+    }
+   }
+  }
+ ]
+}

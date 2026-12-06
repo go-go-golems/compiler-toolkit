@@ -38,7 +38,7 @@ qj=$tp/quickjs-2026-06-04/quickjs-2026-06-04
 RW=apps/c/realworld
 cc_for() { # the compiler of a native build: gcc, or clang (through 10-ko-cc.py with KO_PIPELINE_FILE)
   if [ "$1" = gcc ]; then echo gcc
-  elif [ -n "${KO_PIPELINE_FILE:-}" ]; then echo "python3 -I $here/10-ko-cc.py"
+  elif [ -n "${KO_PIPELINE_FILE:-}" ]; then echo "$here/10-ko-cc.py"  # one word: QuickJS puts $(CC) in a string
   else echo "$CLANG"; fi
 }
 

@@ -86,7 +86,9 @@ m.codes.forEach((_: unknown, j: number) => {
   try { b = assemble([out.func], { base: 0x42000000, rvc: true }).size; } catch { b = null; }
   rows.push({ index: i, name: nameOf.get(i) ?? `f${i}`, wasmBytes: bodyBytes[j]!, rv32Insts: insts, rv32Bytes: b, frame: out.frame });
 });
-const total = { functions: rows.length, wasmBytes: rows.reduce((a, r) => a + r.wasmBytes, 0), rv32Insts: rows.reduce((a, r) => a + r.rv32Insts, 0) };
+const total = { functions: rows.length, wasmBytes: rows.reduce((a, r) => a + r.wasmBytes, 0), rv32Insts: rows.reduce((a, r) => a + r.rv32Insts, 0),
+  // the functions assembled one by one (cold code included, RVC on); null when one does not assemble alone
+  rv32Bytes: rows.every(r => r.rv32Bytes !== null) ? rows.reduce((a, r) => a + r.rv32Bytes!, 0) : null };
 const sorted = [...rows].sort((a, b) => b.rv32Insts - a.rv32Insts);
 const result = { module: file, seconds: Math.round((performance.now() - t0) / 1000), total, named: rows.filter(r => names.includes(r.name)), top: sorted.slice(0, top) };
 console.log(JSON.stringify(result, null, 1));

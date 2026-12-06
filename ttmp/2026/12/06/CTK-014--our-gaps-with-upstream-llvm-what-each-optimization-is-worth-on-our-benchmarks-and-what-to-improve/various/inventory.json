@@ -1,0 +1,468 @@
+{
+ "kernels": {
+  "fib": {
+   "x64 native ms": 693.0,
+   "x64 ref/native": 1.185,
+   "x64 ctkc/native": 1.19,
+   "x64 ctkc/ref": 1.004,
+   "x64 novec/native": 1.178,
+   "x64 best-ours/native": 1.16,
+   "arm64 ref/native": 0.909,
+   "p4 ref/native-gcc": 0.839,
+   "p4 ctkc/ref": 0.97,
+   "rv32 ref/clang-rv32 cycles": 0.635,
+   "rv32 ctkc/clang-rv32 cycles": 0.691,
+   "rv32 ref/clang-rv32-tuned cycles": 0.635,
+   "rv32 ref/clang-rv32 instret": 0.64
+  },
+  "sieve": {
+   "x64 native ms": 311.5,
+   "x64 ref/native": 1.656,
+   "x64 ctkc/native": 1.35,
+   "x64 ctkc/ref": 0.816,
+   "x64 novec/native": 1.207,
+   "x64 best-ours/native": 1.244,
+   "arm64 ref/native": 1.29,
+   "p4 ref/native-gcc": 1.018,
+   "p4 ctkc/ref": 1.031,
+   "rv32 ref/clang-rv32 cycles": 1.022,
+   "rv32 ctkc/clang-rv32 cycles": 1.073,
+   "rv32 ref/clang-rv32-tuned cycles": 1.045,
+   "rv32 ref/clang-rv32 instret": 1.197
+  },
+  "matmul": {
+   "x64 native ms": 476.5,
+   "x64 ref/native": 1.932,
+   "x64 ctkc/native": 2.826,
+   "x64 ctkc/ref": 1.463,
+   "x64 novec/native": 1.883,
+   "x64 best-ours/native": 1.001,
+   "arm64 ref/native": 2.175,
+   "p4 ref/native-gcc": 0.993,
+   "p4 ctkc/ref": 1.012,
+   "rv32 ref/clang-rv32 cycles": 0.996,
+   "rv32 ctkc/clang-rv32 cycles": 1.034,
+   "rv32 ref/clang-rv32-tuned cycles": 1.011,
+   "rv32 ref/clang-rv32 instret": 0.959
+  },
+  "nbody": {
+   "x64 native ms": 824.9,
+   "x64 ref/native": 1.297,
+   "x64 ctkc/native": 1.201,
+   "x64 ctkc/ref": 0.926,
+   "x64 novec/native": 1.243,
+   "x64 best-ours/native": 1.035,
+   "arm64 ref/native": 1.287,
+   "p4 ref/native-gcc": 1.029,
+   "p4 ctkc/ref": 0.983,
+   "rv32 ref/clang-rv32 cycles": 1.005,
+   "rv32 ctkc/clang-rv32 cycles": 1.008,
+   "rv32 ref/clang-rv32-tuned cycles": 1.005,
+   "rv32 ref/clang-rv32 instret": 1.112
+  },
+  "mandelbrot": {
+   "x64 native ms": 649.1,
+   "x64 ref/native": 0.994,
+   "x64 ctkc/native": 1.063,
+   "x64 ctkc/ref": 1.069,
+   "x64 novec/native": 0.998,
+   "x64 best-ours/native": 0.994,
+   "arm64 ref/native": 0.985,
+   "p4 ref/native-gcc": 0.955,
+   "p4 ctkc/ref": 1.055,
+   "rv32 ref/clang-rv32 cycles": 1.003,
+   "rv32 ctkc/clang-rv32 cycles": 1.022,
+   "rv32 ref/clang-rv32-tuned cycles": 1.009,
+   "rv32 ref/clang-rv32 instret": 1.039
+  },
+  "fannkuch": {
+   "x64 native ms": 484.6,
+   "x64 ref/native": 0.982,
+   "x64 ctkc/native": 1.086,
+   "x64 ctkc/ref": 1.106,
+   "x64 novec/native": 0.996,
+   "x64 best-ours/native": 0.979,
+   "arm64 ref/native": 0.972,
+   "p4 ref/native-gcc": 1.248,
+   "p4 ctkc/ref": 1.378,
+   "rv32 ref/clang-rv32 cycles": 0.656,
+   "rv32 ctkc/clang-rv32 cycles": 0.971,
+   "rv32 ref/clang-rv32-tuned cycles": 1.152,
+   "rv32 ref/clang-rv32 instret": 0.615
+  },
+  "sha256": {
+   "x64 native ms": 488.3,
+   "x64 ref/native": 1.216,
+   "x64 ctkc/native": 1.131,
+   "x64 ctkc/ref": 0.93,
+   "x64 novec/native": 0.999,
+   "x64 best-ours/native": 1.172,
+   "arm64 ref/native": 1.216,
+   "p4 ref/native-gcc": 0.945,
+   "p4 ctkc/ref": 1.049,
+   "rv32 ref/clang-rv32 cycles": 0.884,
+   "rv32 ctkc/clang-rv32 cycles": 0.911,
+   "rv32 ref/clang-rv32-tuned cycles": 1.011,
+   "rv32 ref/clang-rv32 instret": 0.871
+  },
+  "chacha20": {
+   "x64 native ms": 563.1,
+   "x64 ref/native": 1.309,
+   "x64 ctkc/native": 1.392,
+   "x64 ctkc/ref": 1.063,
+   "x64 novec/native": 1.0,
+   "x64 best-ours/native": 1.274,
+   "arm64 ref/native": 1.044,
+   "p4 ref/native-gcc": 1.236,
+   "p4 ctkc/ref": 0.86,
+   "rv32 ref/clang-rv32 cycles": 0.927,
+   "rv32 ctkc/clang-rv32 cycles": 0.953,
+   "rv32 ref/clang-rv32-tuned cycles": 0.938,
+   "rv32 ref/clang-rv32 instret": 0.911
+  },
+  "crc32": {
+   "x64 native ms": 587.3,
+   "x64 ref/native": 1.0,
+   "x64 ctkc/native": 1.0,
+   "x64 ctkc/ref": 1.0,
+   "x64 novec/native": 1.0,
+   "x64 best-ours/native": 1.0,
+   "arm64 ref/native": 1.0,
+   "p4 ref/native-gcc": 1.051,
+   "p4 ctkc/ref": 0.962,
+   "rv32 ref/clang-rv32 cycles": 0.869,
+   "rv32 ctkc/clang-rv32 cycles": 0.922,
+   "rv32 ref/clang-rv32-tuned cycles": 1.049,
+   "rv32 ref/clang-rv32 instret": 0.956
+  },
+  "quicksort": {
+   "x64 native ms": 557.8,
+   "x64 ref/native": 0.991,
+   "x64 ctkc/native": 0.986,
+   "x64 ctkc/ref": 0.994,
+   "x64 novec/native": 1.002,
+   "x64 best-ours/native": 0.956,
+   "arm64 ref/native": 1.027,
+   "p4 ref/native-gcc": 1.251,
+   "p4 ctkc/ref": 1.072,
+   "rv32 ref/clang-rv32 cycles": 1.321,
+   "rv32 ctkc/clang-rv32 cycles": 1.426,
+   "rv32 ref/clang-rv32-tuned cycles": 1.26,
+   "rv32 ref/clang-rv32 instret": 1.302
+  },
+  "xorshift64": {
+   "x64 native ms": 370.3,
+   "x64 ref/native": 0.963,
+   "x64 ctkc/native": 1.001,
+   "x64 ctkc/ref": 1.039,
+   "x64 novec/native": 1.0,
+   "x64 best-ours/native": 0.963,
+   "arm64 ref/native": 1.0,
+   "p4 ref/native-gcc": 0.972,
+   "p4 ctkc/ref": 1.028,
+   "rv32 ref/clang-rv32 cycles": 0.921,
+   "rv32 ctkc/clang-rv32 cycles": 0.947,
+   "rv32 ref/clang-rv32-tuned cycles": 0.993,
+   "rv32 ref/clang-rv32 instret": 0.972
+  },
+  "jacobi2d": {
+   "x64 native ms": 510.3,
+   "x64 ref/native": 1.686,
+   "x64 ctkc/native": 2.267,
+   "x64 ctkc/ref": 1.345,
+   "x64 novec/native": 1.725,
+   "x64 best-ours/native": 1.299,
+   "arm64 ref/native": 1.749,
+   "p4 ref/native-gcc": 1.009,
+   "p4 ctkc/ref": 1.017,
+   "rv32 ref/clang-rv32 cycles": 1.03,
+   "rv32 ctkc/clang-rv32 cycles": 1.035,
+   "rv32 ref/clang-rv32-tuned cycles": 1.043,
+   "rv32 ref/clang-rv32 instret": 1.505
+  },
+  "binary_trees": {
+   "x64 native ms": 744.3,
+   "x64 ref/native": 0.974,
+   "x64 ctkc/native": 1.004,
+   "x64 ctkc/ref": 1.031,
+   "x64 novec/native": 0.98,
+   "x64 best-ours/native": 0.804,
+   "arm64 ref/native": 0.845,
+   "p4 ref/native-gcc": 1.932,
+   "p4 ctkc/ref": 1.008,
+   "rv32 ref/clang-rv32 cycles": 0.866,
+   "rv32 ctkc/clang-rv32 cycles": 0.905,
+   "rv32 ref/clang-rv32-tuned cycles": 0.813,
+   "rv32 ref/clang-rv32 instret": 0.744
+  }
+ },
+ "realworld": {
+  "coremark": {
+   "x64 clang/gcc": 1.23,
+   "x64 ref/gcc": 1.281,
+   "x64 ctkc/gcc": 1.991,
+   "x64 ctkc/ref": 1.554,
+   "x64 ref/clang": 1.042,
+   "Ir ctkc/ref": 1.42,
+   "Ir ref/clang": 1.107
+  },
+  "lua-fib": {
+   "x64 clang/gcc": 1.053,
+   "x64 ref/gcc": 1.307,
+   "x64 ctkc/gcc": 2.201,
+   "x64 ctkc/ref": 1.684,
+   "x64 ref/clang": 1.241,
+   "x64 ctkc/ref (CTK-011)": 1.741,
+   "x64 ref/clang (CTK-011)": 1.226,
+   "Ir ctkc/ref": 1.896,
+   "Ir ref/clang": 1.194
+  },
+  "lua-spectral": {
+   "x64 clang/gcc": 1.23,
+   "x64 ref/gcc": 1.432,
+   "x64 ctkc/gcc": 2.769,
+   "x64 ctkc/ref": 1.934,
+   "x64 ref/clang": 1.164,
+   "x64 ctkc/ref (CTK-011)": 1.988,
+   "x64 ref/clang (CTK-011)": 1.199,
+   "Ir ctkc/ref": 2.095,
+   "Ir ref/clang": 1.207
+  },
+  "lua-tables": {
+   "x64 clang/gcc": 0.944,
+   "x64 ref/gcc": 0.872,
+   "x64 ctkc/gcc": 1.272,
+   "x64 ctkc/ref": 1.459,
+   "x64 ref/clang": 0.924,
+   "x64 ctkc/ref (CTK-011)": 1.364,
+   "x64 ref/clang (CTK-011)": 0.918,
+   "Ir ctkc/ref": 1.46,
+   "Ir ref/clang": 1.289
+  },
+  "lua-strings": {
+   "x64 clang/gcc": 0.948,
+   "x64 ref/gcc": 0.986,
+   "x64 ctkc/gcc": 1.364,
+   "x64 ctkc/ref": 1.383,
+   "x64 ref/clang": 1.04,
+   "x64 ctkc/ref (CTK-011)": 1.338,
+   "x64 ref/clang (CTK-011)": 1.031,
+   "Ir ctkc/ref": 1.284,
+   "Ir ref/clang": 1.206
+  },
+  "speedtest1": {
+   "x64 clang/gcc": 1.019,
+   "x64 ref/gcc": 1.265,
+   "x64 ctkc/gcc": 1.627,
+   "x64 ctkc/ref": 1.286,
+   "x64 ref/clang": 1.242,
+   "x64 ctkc/ref (CTK-011)": 1.3,
+   "x64 ref/clang (CTK-011)": 1.187,
+   "Ir ctkc/ref": 1.331,
+   "Ir ref/clang": 1.478
+  },
+  "quickjs": {
+   "x64 clang/gcc": 0.979,
+   "x64 ref/gcc": 1.28,
+   "x64 ctkc/gcc": 2.215,
+   "x64 ctkc/ref": 1.73,
+   "x64 ref/clang": 1.308,
+   "Ir ctkc/ref": 1.508,
+   "Ir ref/clang": 1.264
+  },
+  "zlib": {
+   "x64 clang/gcc": 0.994,
+   "x64 ref/gcc": 1.1,
+   "x64 ctkc/gcc": 1.391,
+   "x64 ctkc/ref": 1.264,
+   "x64 ref/clang": 1.107,
+   "Ir ctkc/ref": 1.547,
+   "Ir ref/clang": 1.543
+  },
+  "quickjs-microbench": {
+   "x64 ctkc/ref (CTK-011)": 1.001,
+   "x64 ref/clang (CTK-011)": 1.103
+  },
+  "quickjs-toolkit": {
+   "x64 ctkc/ref (CTK-011)": 1.738,
+   "x64 ref/clang (CTK-011)": 1.307
+  },
+  "harness coremark": {
+   "x64 clang/gcc": 1.227,
+   "x64 ref/gcc": 1.288,
+   "x64 ctkc/gcc": 2.005,
+   "x64 ctkc/ref": 1.556,
+   "x64 ref/clang": 1.049
+  },
+  "harness aha-mont64": {
+   "x64 clang/gcc": 1.73,
+   "x64 ctkc/gcc": 1.268
+  },
+  "harness crc32": {
+   "x64 clang/gcc": 1.001,
+   "x64 ref/gcc": 0.992,
+   "x64 ctkc/gcc": 1.029,
+   "x64 ctkc/ref": 1.037,
+   "x64 ref/clang": 0.991
+  },
+  "harness cubic": {
+   "x64 clang/gcc": 1.052,
+   "x64 ctkc/gcc": 5.618
+  },
+  "harness edn": {
+   "x64 clang/gcc": 0.715,
+   "x64 ref/gcc": 0.852,
+   "x64 ctkc/gcc": 1.225,
+   "x64 ctkc/ref": 1.437,
+   "x64 ref/clang": 1.193
+  },
+  "harness huffbench": {
+   "x64 clang/gcc": 0.795,
+   "x64 ref/gcc": 0.98,
+   "x64 ctkc/gcc": 1.467,
+   "x64 ctkc/ref": 1.497,
+   "x64 ref/clang": 1.233
+  },
+  "harness matmult-int": {
+   "x64 clang/gcc": 0.493,
+   "x64 ref/gcc": 0.678,
+   "x64 ctkc/gcc": 1.436,
+   "x64 ctkc/ref": 2.117,
+   "x64 ref/clang": 1.376
+  },
+  "harness minver": {
+   "x64 clang/gcc": 1.004,
+   "x64 ref/gcc": 0.984,
+   "x64 ctkc/gcc": 1.272,
+   "x64 ctkc/ref": 1.293,
+   "x64 ref/clang": 0.98
+  },
+  "harness nbody": {
+   "x64 clang/gcc": 1.126,
+   "x64 ref/gcc": 1.039,
+   "x64 ctkc/gcc": 1.437,
+   "x64 ctkc/ref": 1.383,
+   "x64 ref/clang": 0.922
+  },
+  "harness nettle-aes": {
+   "x64 clang/gcc": 0.93,
+   "x64 ref/gcc": 1.291,
+   "x64 ctkc/gcc": 1.478,
+   "x64 ctkc/ref": 1.145,
+   "x64 ref/clang": 1.388
+  },
+  "harness nettle-sha256": {
+   "x64 clang/gcc": 1.001,
+   "x64 ref/gcc": 1.185,
+   "x64 ctkc/gcc": 1.325,
+   "x64 ctkc/ref": 1.119,
+   "x64 ref/clang": 1.184
+  },
+  "harness nsichneu": {
+   "x64 clang/gcc": 0.543,
+   "x64 ref/gcc": 1.036,
+   "x64 ctkc/gcc": 2.291,
+   "x64 ctkc/ref": 2.212,
+   "x64 ref/clang": 1.908
+  },
+  "harness picojpeg": {
+   "x64 clang/gcc": 0.641,
+   "x64 ref/gcc": 1.294,
+   "x64 ctkc/gcc": 1.661,
+   "x64 ctkc/ref": 1.284,
+   "x64 ref/clang": 2.02
+  },
+  "harness qrduino": {
+   "x64 clang/gcc": 0.852,
+   "x64 ref/gcc": 1.025,
+   "x64 ctkc/gcc": 1.525,
+   "x64 ctkc/ref": 1.488,
+   "x64 ref/clang": 1.203
+  },
+  "harness sglib-combined": {
+   "x64 clang/gcc": 0.911,
+   "x64 ref/gcc": 1.141,
+   "x64 ctkc/gcc": 1.743,
+   "x64 ctkc/ref": 1.529,
+   "x64 ref/clang": 1.251
+  },
+  "harness slre": {
+   "x64 clang/gcc": 1.123,
+   "x64 ref/gcc": 1.629,
+   "x64 ctkc/gcc": 1.924,
+   "x64 ctkc/ref": 1.181,
+   "x64 ref/clang": 1.45
+  },
+  "harness st": {
+   "x64 clang/gcc": 1.041,
+   "x64 ref/gcc": 1.017,
+   "x64 ctkc/gcc": 1.945,
+   "x64 ctkc/ref": 1.913,
+   "x64 ref/clang": 0.977
+  },
+  "harness statemate": {
+   "x64 clang/gcc": 0.892,
+   "x64 ref/gcc": 0.885,
+   "x64 ctkc/gcc": 1.426,
+   "x64 ctkc/ref": 1.611,
+   "x64 ref/clang": 0.992
+  },
+  "harness ud": {
+   "x64 clang/gcc": 1.071,
+   "x64 ref/gcc": 1.157,
+   "x64 ctkc/gcc": 1.175,
+   "x64 ctkc/ref": 1.015,
+   "x64 ref/clang": 1.08
+  },
+  "harness wikisort": {
+   "x64 clang/gcc": 0.546,
+   "x64 ref/gcc": 0.637,
+   "x64 ctkc/gcc": 6.17,
+   "x64 ctkc/ref": 9.682,
+   "x64 ref/clang": 1.167
+  },
+  "harness zbench": {
+   "x64 clang/gcc": 1.014,
+   "x64 ref/gcc": 1.272,
+   "x64 ctkc/gcc": 1.413,
+   "x64 ctkc/ref": 1.111,
+   "x64 ref/clang": 1.255
+  }
+ },
+ "sources": {
+  "x64": "ctk013-uu-1.json, ctk013-uu-2.json, ctk013-uu-3.json (uu, 19-uu-timed.sh, median of the runs' medians)",
+  "arm64": "s6-run1.json, s6-run2.json (CTK-012, GB10 Cortex-X925)",
+  "p4": "p4-board.md (apps/c/README.md, CTK-008 C3: mcycle on the ESP32-P4, median of 5)",
+  "rv32 model": "rv32-gap3.json (CTK-014 30-rv32-gap3.ts, packages/rv32 P4 cycle model, n = P4 n / 8)",
+  "realworld x64": "ctk014-rw-base.json (uu, 20-rw.sh time, the large commands)",
+  "realworld x64 (CTK-011)": "perf-sqlite-lua-922de64.json (uu, CTK-011)",
+  "quickjs x64 (CTK-011)": "quickjs-wall.tsv (uu, CTK-011 quickjs-timing-20261206-144055)",
+  "realworld Ir": "rw-prof-compare.json (uu, callgrind Ir of the small commands, 22-prof-compare.py)",
+  "harness x64": "harness-timings.json (ctk-011/harness 43e9fe5 diary Step 9, realworld.ts time, uu CPU 15, median of 5, CPU_MHZ=2000)"
+ },
+ "kernelsGeomean": {
+  "x64 ref/native": 1.21,
+  "x64 ctkc/native": 1.27,
+  "x64 ctkc/ref": 1.049,
+  "x64 novec/native": 1.142,
+  "x64 best-ours/native": 1.058,
+  "arm64 ref/native": 1.149,
+  "p4 ref/native-gcc": 1.089,
+  "p4 ctkc/ref": 1.027,
+  "rv32 ref/clang-rv32 cycles": 0.918,
+  "rv32 ctkc/clang-rv32 cycles": 0.981,
+  "rv32 ref/clang-rv32-tuned cycles": 0.986,
+  "rv32 ref/clang-rv32 instret": 0.957
+ },
+ "realworldGeomean": {
+  "x64 clang/gcc": 0.938,
+  "x64 ref/gcc": 1.085,
+  "x64 ctkc/gcc": 1.729,
+  "x64 ctkc/ref": 1.544,
+  "x64 ref/clang": 1.188,
+  "Ir ctkc/ref": 1.547,
+  "Ir ref/clang": 1.279,
+  "x64 ctkc/ref (CTK-011)": 1.462,
+  "x64 ref/clang (CTK-011)": 1.132
+ }
+}

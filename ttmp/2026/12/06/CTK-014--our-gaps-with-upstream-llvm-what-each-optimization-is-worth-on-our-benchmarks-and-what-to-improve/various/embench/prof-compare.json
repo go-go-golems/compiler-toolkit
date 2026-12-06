@@ -1,0 +1,988 @@
+{
+ "crc32": {
+  "totals": {
+   "ref": 2896524,
+   "ctkc": 3073220
+  },
+  "ratios": {},
+  "ctkc_over_ref": 1.061,
+  "hot": [
+   {
+    "ref": null,
+    "ctkc": 2846466,
+    "function": "crc32pseudo",
+    "share_ctkc": 0.9262,
+    "ctkc_over_ref": null,
+    "excess_share": 16.1094
+   },
+   {
+    "ref": 46739,
+    "ctkc": 46739,
+    "function": "[libc] do_lookup_x",
+    "share_ctkc": 0.0152,
+    "ctkc_over_ref": 1.0,
+    "excess_share": 0.0
+   },
+   {
+    "ref": 36781,
+    "ctkc": 36937,
+    "function": "_dl_relocate_object",
+    "share_ctkc": 0.012,
+    "ctkc_over_ref": 1.004,
+    "excess_share": 0.0009
+   },
+   {
+    "ref": 32411,
+    "ctkc": 32411,
+    "function": "[libc] _dl_lookup_symbol_x",
+    "share_ctkc": 0.0105,
+    "ctkc_over_ref": 1.0,
+    "excess_share": 0.0
+   },
+   {
+    "ref": 13784,
+    "ctkc": 13784,
+    "function": "[libc] strcmp",
+    "share_ctkc": 0.0045,
+    "ctkc_over_ref": 1.0,
+    "excess_share": 0.0
+   },
+   {
+    "ref": 12119,
+    "ctkc": 12119,
+    "function": "[libc] __GI___tunables_init",
+    "share_ctkc": 0.0039,
+    "ctkc_over_ref": 1.0,
+    "excess_share": 0.0
+   }
+  ]
+ },
+ "edn": {
+  "totals": {
+   "ref": 4088140,
+   "ctkc": 4777288
+  },
+  "ratios": {},
+  "ctkc_over_ref": 1.169,
+  "hot": [
+   {
+    "ref": null,
+    "ctkc": 2024352,
+    "function": "fir",
+    "share_ctkc": 0.4237,
+    "ctkc_over_ref": null,
+    "excess_share": 2.9375
+   },
+   {
+    "ref": null,
+    "ctkc": 1351856,
+    "function": "fir_no_red_ld",
+    "share_ctkc": 0.283,
+    "ctkc_over_ref": null,
+    "excess_share": 1.9616
+   },
+   {
+    "ref": 236896,
+    "ctkc": 331584,
+    "function": "jpegdct",
+    "share_ctkc": 0.0694,
+    "ctkc_over_ref": 1.4,
+    "excess_share": 0.1374
+   },
+   {
+    "ref": 3602668,
+    "ctkc": 222518,
+    "function": "benchmark_body",
+    "share_ctkc": 0.0466,
+    "ctkc_over_ref": 0.062,
+    "excess_share": -4.9048
+   },
+   {
+    "ref": null,
+    "ctkc": 171952,
+    "function": "vec_mpy1",
+    "share_ctkc": 0.036,
+    "ctkc_over_ref": null,
+    "excess_share": 0.2495
+   },
+   {
+    "ref": null,
+    "ctkc": 167024,
+    "function": "latsynth",
+    "share_ctkc": 0.035,
+    "ctkc_over_ref": null,
+    "excess_share": 0.2424
+   }
+  ]
+ },
+ "huffbench": {
+  "totals": {
+   "ref": 3706276,
+   "ctkc": 3893938
+  },
+  "ratios": {},
+  "ctkc_over_ref": 1.051,
+  "hot": [
+   {
+    "ref": 3464160,
+    "ctkc": 3539088,
+    "function": "compdecomp",
+    "share_ctkc": 0.9089,
+    "ctkc_over_ref": 1.022,
+    "excess_share": 0.3993
+   },
+   {
+    "ref": null,
+    "ctkc": 111264,
+    "function": "heap_adjust",
+    "share_ctkc": 0.0286,
+    "ctkc_over_ref": null,
+    "excess_share": 0.5929
+   },
+   {
+    "ref": 47799,
+    "ctkc": 47799,
+    "function": "[libc] do_lookup_x",
+    "share_ctkc": 0.0123,
+    "ctkc_over_ref": 1.0,
+    "excess_share": 0.0
+   },
+   {
+    "ref": 37046,
+    "ctkc": 36783,
+    "function": "_dl_relocate_object",
+    "share_ctkc": 0.0094,
+    "ctkc_over_ref": 0.993,
+    "excess_share": -0.0014
+   },
+   {
+    "ref": 33181,
+    "ctkc": 33181,
+    "function": "[libc] _dl_lookup_symbol_x",
+    "share_ctkc": 0.0085,
+    "ctkc_over_ref": 1.0,
+    "excess_share": 0.0
+   },
+   {
+    "ref": 13920,
+    "ctkc": 13915,
+    "function": "[libc] strcmp",
+    "share_ctkc": 0.0036,
+    "ctkc_over_ref": 1.0,
+    "excess_share": -0.0
+   }
+  ]
+ },
+ "matmult-int": {
+  "totals": {
+   "ref": 2328239,
+   "ctkc": 3709257
+  },
+  "ratios": {},
+  "ctkc_over_ref": 1.593,
+  "hot": [
+   {
+    "ref": null,
+    "ctkc": 3430624,
+    "function": "Multiply",
+    "share_ctkc": 0.9249,
+    "ctkc_over_ref": null,
+    "excess_share": 2.4841
+   },
+   {
+    "ref": 47249,
+    "ctkc": 47799,
+    "function": "[libc] do_lookup_x",
+    "share_ctkc": 0.0129,
+    "ctkc_over_ref": 1.012,
+    "excess_share": 0.0004
+   },
+   {
+    "ref": 36868,
+    "ctkc": 37176,
+    "function": "_dl_relocate_object",
+    "share_ctkc": 0.01,
+    "ctkc_over_ref": 1.008,
+    "excess_share": 0.0002
+   },
+   {
+    "ref": 32800,
+    "ctkc": 33181,
+    "function": "[libc] _dl_lookup_symbol_x",
+    "share_ctkc": 0.0089,
+    "ctkc_over_ref": 1.012,
+    "excess_share": 0.0003
+   },
+   {
+    "ref": 17610,
+    "ctkc": 17453,
+    "function": "[libc] __memcpy_avx_unaligned_erms",
+    "share_ctkc": 0.0047,
+    "ctkc_over_ref": 0.991,
+    "excess_share": -0.0001
+   },
+   {
+    "ref": null,
+    "ctkc": 14405,
+    "function": "memcmp'2",
+    "share_ctkc": 0.0039,
+    "ctkc_over_ref": null,
+    "excess_share": 0.0104
+   }
+  ]
+ },
+ "minver": {
+  "totals": {
+   "ref": 784052,
+   "ctkc": 1012740
+  },
+  "ratios": {},
+  "ctkc_over_ref": 1.292,
+  "hot": [
+   {
+    "ref": 524308,
+    "ctkc": 468152,
+    "function": "minver",
+    "share_ctkc": 0.4623,
+    "ctkc_over_ref": 0.893,
+    "excess_share": -0.2456
+   },
+   {
+    "ref": null,
+    "ctkc": 245196,
+    "function": "mmul",
+    "share_ctkc": 0.2421,
+    "ctkc_over_ref": null,
+    "excess_share": 1.0722
+   },
+   {
+    "ref": 46739,
+    "ctkc": 47249,
+    "function": "[libc] do_lookup_x",
+    "share_ctkc": 0.0467,
+    "ctkc_over_ref": 1.011,
+    "excess_share": 0.0022
+   },
+   {
+    "ref": 36794,
+    "ctkc": 37115,
+    "function": "_dl_relocate_object",
+    "share_ctkc": 0.0366,
+    "ctkc_over_ref": 1.009,
+    "excess_share": 0.0014
+   },
+   {
+    "ref": 32411,
+    "ctkc": 32800,
+    "function": "[libc] _dl_lookup_symbol_x",
+    "share_ctkc": 0.0324,
+    "ctkc_over_ref": 1.012,
+    "excess_share": 0.0017
+   },
+   {
+    "ref": null,
+    "ctkc": 30024,
+    "function": "[runtime] ctkw_memory_copy",
+    "share_ctkc": 0.0296,
+    "ctkc_over_ref": null,
+    "excess_share": 0.1313
+   }
+  ]
+ },
+ "nbody": {
+  "totals": {
+   "ref": 298335,
+   "ctkc": 372081
+  },
+  "ratios": {},
+  "ctkc_over_ref": 1.247,
+  "hot": [
+   {
+    "ref": null,
+    "ctkc": 142800,
+    "function": "bodies_energy",
+    "share_ctkc": 0.3838,
+    "ctkc_over_ref": null,
+    "excess_share": 1.9364
+   },
+   {
+    "ref": 46739,
+    "ctkc": 46739,
+    "function": "[libc] do_lookup_x",
+    "share_ctkc": 0.1256,
+    "ctkc_over_ref": 1.0,
+    "excess_share": 0.0
+   },
+   {
+    "ref": 36755,
+    "ctkc": 37002,
+    "function": "_dl_relocate_object",
+    "share_ctkc": 0.0994,
+    "ctkc_over_ref": 1.007,
+    "excess_share": 0.0033
+   },
+   {
+    "ref": 32411,
+    "ctkc": 32411,
+    "function": "[libc] _dl_lookup_symbol_x",
+    "share_ctkc": 0.0871,
+    "ctkc_over_ref": 1.0,
+    "excess_share": 0.0
+   },
+   {
+    "ref": 13818,
+    "ctkc": 13818,
+    "function": "[libc] strcmp",
+    "share_ctkc": 0.0371,
+    "ctkc_over_ref": 1.0,
+    "excess_share": 0.0
+   },
+   {
+    "ref": 12119,
+    "ctkc": 12119,
+    "function": "[libc] __GI___tunables_init",
+    "share_ctkc": 0.0326,
+    "ctkc_over_ref": 1.0,
+    "excess_share": 0.0
+   }
+  ]
+ },
+ "nettle-aes": {
+  "totals": {
+   "ref": 4584371,
+   "ctkc": 4132603
+  },
+  "ratios": {},
+  "ctkc_over_ref": 0.901,
+  "hot": [
+   {
+    "ref": 1986534,
+    "ctkc": 1698737,
+    "function": "_nettle_aes_decrypt",
+    "share_ctkc": 0.4111,
+    "ctkc_over_ref": 0.855,
+    "excess_share": 0.637
+   },
+   {
+    "ref": 2004230,
+    "ctkc": 1698737,
+    "function": "_nettle_aes_encrypt",
+    "share_ctkc": 0.4111,
+    "ctkc_over_ref": 0.848,
+    "excess_share": 0.6762
+   },
+   {
+    "ref": 229416,
+    "ctkc": 324690,
+    "function": "_aes_set_key",
+    "share_ctkc": 0.0786,
+    "ctkc_over_ref": 1.415,
+    "excess_share": -0.2109
+   },
+   {
+    "ref": 121818,
+    "ctkc": 159264,
+    "function": "_nettle_aes_invert",
+    "share_ctkc": 0.0385,
+    "ctkc_over_ref": 1.307,
+    "excess_share": -0.0829
+   },
+   {
+    "ref": 46739,
+    "ctkc": 46739,
+    "function": "[libc] do_lookup_x",
+    "share_ctkc": 0.0113,
+    "ctkc_over_ref": 1.0,
+    "excess_share": -0.0
+   },
+   {
+    "ref": 36459,
+    "ctkc": 36706,
+    "function": "_dl_relocate_object",
+    "share_ctkc": 0.0089,
+    "ctkc_over_ref": 1.007,
+    "excess_share": -0.0005
+   }
+  ]
+ },
+ "nettle-sha256": {
+  "totals": {
+   "ref": 4091110,
+   "ctkc": 4520732
+  },
+  "ratios": {},
+  "ctkc_over_ref": 1.105,
+  "hot": [
+   {
+    "ref": 3707088,
+    "ctkc": 4015536,
+    "function": "_nettle_sha256_compress",
+    "share_ctkc": 0.8882,
+    "ctkc_over_ref": 1.083,
+    "excess_share": 0.718
+   },
+   {
+    "ref": null,
+    "ctkc": 80444,
+    "function": "_nettle_write_be32",
+    "share_ctkc": 0.0178,
+    "ctkc_over_ref": null,
+    "excess_share": 0.1872
+   },
+   {
+    "ref": 47289,
+    "ctkc": 47799,
+    "function": "[libc] do_lookup_x",
+    "share_ctkc": 0.0106,
+    "ctkc_over_ref": 1.011,
+    "excess_share": 0.0012
+   },
+   {
+    "ref": null,
+    "ctkc": 47600,
+    "function": "sha256_write_digest",
+    "share_ctkc": 0.0105,
+    "ctkc_over_ref": null,
+    "excess_share": 0.1108
+   },
+   {
+    "ref": 36517,
+    "ctkc": 36861,
+    "function": "_dl_relocate_object",
+    "share_ctkc": 0.0082,
+    "ctkc_over_ref": 1.009,
+    "excess_share": 0.0008
+   },
+   {
+    "ref": 32792,
+    "ctkc": 33181,
+    "function": "[libc] _dl_lookup_symbol_x",
+    "share_ctkc": 0.0073,
+    "ctkc_over_ref": 1.012,
+    "excess_share": 0.0009
+   }
+  ]
+ },
+ "nsichneu": {
+  "totals": {
+   "ref": 4226664,
+   "ctkc": 5314879
+  },
+  "ratios": {},
+  "ctkc_over_ref": 1.257,
+  "hot": [
+   {
+    "ref": 4002774,
+    "ctkc": 5089402,
+    "function": "benchmark_body",
+    "share_ctkc": 0.9576,
+    "ctkc_over_ref": 1.271,
+    "excess_share": 0.9985
+   },
+   {
+    "ref": 46739,
+    "ctkc": 46739,
+    "function": "[libc] do_lookup_x",
+    "share_ctkc": 0.0088,
+    "ctkc_over_ref": 1.0,
+    "excess_share": 0.0
+   },
+   {
+    "ref": 36316,
+    "ctkc": 36498,
+    "function": "_dl_relocate_object",
+    "share_ctkc": 0.0069,
+    "ctkc_over_ref": 1.005,
+    "excess_share": 0.0002
+   },
+   {
+    "ref": 32411,
+    "ctkc": 32411,
+    "function": "[libc] _dl_lookup_symbol_x",
+    "share_ctkc": 0.0061,
+    "ctkc_over_ref": 1.0,
+    "excess_share": 0.0
+   },
+   {
+    "ref": 13700,
+    "ctkc": 13700,
+    "function": "[libc] strcmp",
+    "share_ctkc": 0.0026,
+    "ctkc_over_ref": 1.0,
+    "excess_share": 0.0
+   },
+   {
+    "ref": 12119,
+    "ctkc": 12119,
+    "function": "[libc] __GI___tunables_init",
+    "share_ctkc": 0.0023,
+    "ctkc_over_ref": 1.0,
+    "excess_share": 0.0
+   }
+  ]
+ },
+ "picojpeg": {
+  "totals": {
+   "ref": 5444494,
+   "ctkc": 5993490
+  },
+  "ratios": {},
+  "ctkc_over_ref": 1.101,
+  "hot": [
+   {
+    "ref": null,
+    "ctkc": 853020,
+    "function": "decodeNextMCU",
+    "share_ctkc": 0.1423,
+    "ctkc_over_ref": null,
+    "excess_share": 1.5538
+   },
+   {
+    "ref": null,
+    "ctkc": 723856,
+    "function": "idctCols",
+    "share_ctkc": 0.1208,
+    "ctkc_over_ref": null,
+    "excess_share": 1.3185
+   },
+   {
+    "ref": null,
+    "ctkc": 608776,
+    "function": "convertCb",
+    "share_ctkc": 0.1016,
+    "ctkc_over_ref": null,
+    "excess_share": 1.1089
+   },
+   {
+    "ref": null,
+    "ctkc": 608776,
+    "function": "convertCr",
+    "share_ctkc": 0.1016,
+    "ctkc_over_ref": null,
+    "excess_share": 1.1089
+   },
+   {
+    "ref": null,
+    "ctkc": 428456,
+    "function": "copyY",
+    "share_ctkc": 0.0715,
+    "ctkc_over_ref": null,
+    "excess_share": 0.7804
+   },
+   {
+    "ref": null,
+    "ctkc": 404222,
+    "function": "addAndClamp",
+    "share_ctkc": 0.0674,
+    "ctkc_over_ref": null,
+    "excess_share": 0.7363
+   }
+  ]
+ },
+ "qrduino": {
+  "totals": {
+   "ref": 5219044,
+   "ctkc": 7099157
+  },
+  "ratios": {},
+  "ctkc_over_ref": 1.36,
+  "hot": [
+   {
+    "ref": null,
+    "ctkc": 4644396,
+    "function": "badcheck",
+    "share_ctkc": 0.6542,
+    "ctkc_over_ref": null,
+    "excess_share": 2.4703
+   },
+   {
+    "ref": 1209246,
+    "ctkc": 1177692,
+    "function": "applymask",
+    "share_ctkc": 0.1659,
+    "ctkc_over_ref": 0.974,
+    "excess_share": -0.0168
+   },
+   {
+    "ref": 475746,
+    "ctkc": 712308,
+    "function": "badruns",
+    "share_ctkc": 0.1003,
+    "ctkc_over_ref": 1.497,
+    "excess_share": 0.1258
+   },
+   {
+    "ref": null,
+    "ctkc": 162282,
+    "function": "fillframe",
+    "share_ctkc": 0.0229,
+    "ctkc_over_ref": null,
+    "excess_share": 0.0863
+   },
+   {
+    "ref": 74844,
+    "ctkc": 63444,
+    "function": "initframe",
+    "share_ctkc": 0.0089,
+    "ctkc_over_ref": 0.848,
+    "excess_share": -0.0061
+   },
+   {
+    "ref": 47799,
+    "ctkc": 47799,
+    "function": "[libc] do_lookup_x",
+    "share_ctkc": 0.0067,
+    "ctkc_over_ref": 1.0,
+    "excess_share": 0.0
+   }
+  ]
+ },
+ "sglib-combined": {
+  "totals": {
+   "ref": 3216187,
+   "ctkc": 5005070
+  },
+  "ratios": {},
+  "ctkc_over_ref": 1.556,
+  "hot": [
+   {
+    "ref": 1382270,
+    "ctkc": 2035914,
+    "function": "benchmark_body",
+    "share_ctkc": 0.4068,
+    "ctkc_over_ref": 1.473,
+    "excess_share": 0.3654
+   },
+   {
+    "ref": 427770,
+    "ctkc": 641850,
+    "function": "sglib_dllist_sort",
+    "share_ctkc": 0.1282,
+    "ctkc_over_ref": 1.5,
+    "excess_share": 0.1197
+   },
+   {
+    "ref": 417120,
+    "ctkc": 507300,
+    "function": "sglib__rbtree_it_compute_current_elem",
+    "share_ctkc": 0.1014,
+    "ctkc_over_ref": 1.216,
+    "excess_share": 0.0504
+   },
+   {
+    "ref": 466920,
+    "ctkc": 448260,
+    "function": "sglib___rbtree_add_recursive'2",
+    "share_ctkc": 0.0896,
+    "ctkc_over_ref": 0.96,
+    "excess_share": -0.0104
+   },
+   {
+    "ref": 171000,
+    "ctkc": 225000,
+    "function": "malloc_beebs",
+    "share_ctkc": 0.045,
+    "ctkc_over_ref": 1.316,
+    "excess_share": 0.0302
+   },
+   {
+    "ref": null,
+    "ctkc": 167340,
+    "function": "sglib___rbtree_fix_left_insertion_discrepancy",
+    "share_ctkc": 0.0334,
+    "ctkc_over_ref": null,
+    "excess_share": 0.0935
+   }
+  ]
+ },
+ "slre": {
+  "totals": {
+   "ref": 3709430,
+   "ctkc": 5544780
+  },
+  "ratios": {},
+  "ctkc_over_ref": 1.495,
+  "hot": [
+   {
+    "ref": 2478852,
+    "ctkc": 2097678,
+    "function": "bar'2",
+    "share_ctkc": 0.3783,
+    "ctkc_over_ref": 0.846,
+    "excess_share": -0.2077
+   },
+   {
+    "ref": null,
+    "ctkc": 1168164,
+    "function": "match_set",
+    "share_ctkc": 0.2107,
+    "ctkc_over_ref": null,
+    "excess_share": 0.6365
+   },
+   {
+    "ref": null,
+    "ctkc": 682317,
+    "function": "set_len",
+    "share_ctkc": 0.1231,
+    "ctkc_over_ref": null,
+    "excess_share": 0.3718
+   },
+   {
+    "ref": 567432,
+    "ctkc": 482628,
+    "function": "match_op",
+    "share_ctkc": 0.087,
+    "ctkc_over_ref": 0.851,
+    "excess_share": -0.0462
+   },
+   {
+    "ref": 246864,
+    "ctkc": 309579,
+    "function": "bar",
+    "share_ctkc": 0.0558,
+    "ctkc_over_ref": 1.254,
+    "excess_share": 0.0342
+   },
+   {
+    "ref": null,
+    "ctkc": 218670,
+    "function": "get_op_len",
+    "share_ctkc": 0.0394,
+    "ctkc_over_ref": null,
+    "excess_share": 0.1191
+   }
+  ]
+ },
+ "st": {
+  "totals": {
+   "ref": 293801,
+   "ctkc": 354965
+  },
+  "ratios": {},
+  "ctkc_over_ref": 1.208,
+  "hot": [
+   {
+    "ref": null,
+    "ctkc": 65940,
+    "function": "Initialize",
+    "share_ctkc": 0.1858,
+    "ctkc_over_ref": null,
+    "excess_share": 1.0781
+   },
+   {
+    "ref": 46739,
+    "ctkc": 46739,
+    "function": "[libc] do_lookup_x",
+    "share_ctkc": 0.1317,
+    "ctkc_over_ref": 1.0,
+    "excess_share": 0.0
+   },
+   {
+    "ref": 36742,
+    "ctkc": 37041,
+    "function": "_dl_relocate_object",
+    "share_ctkc": 0.1044,
+    "ctkc_over_ref": 1.008,
+    "excess_share": 0.0049
+   },
+   {
+    "ref": 32411,
+    "ctkc": 32411,
+    "function": "[libc] _dl_lookup_symbol_x",
+    "share_ctkc": 0.0913,
+    "ctkc_over_ref": 1.0,
+    "excess_share": 0.0
+   },
+   {
+    "ref": null,
+    "ctkc": 27496,
+    "function": "Calc_LinCorrCoef",
+    "share_ctkc": 0.0775,
+    "ctkc_over_ref": null,
+    "excess_share": 0.4495
+   },
+   {
+    "ref": null,
+    "ctkc": 18480,
+    "function": "Calc_Var_Stddev",
+    "share_ctkc": 0.0521,
+    "ctkc_over_ref": null,
+    "excess_share": 0.3021
+   }
+  ]
+ },
+ "statemate": {
+  "totals": {
+   "ref": 2059102,
+   "ctkc": 2799056
+  },
+  "ratios": {},
+  "ctkc_over_ref": 1.359,
+  "hot": [
+   {
+    "ref": 1522875,
+    "ctkc": 2086830,
+    "function": "FH_DU",
+    "share_ctkc": 0.7455,
+    "ctkc_over_ref": 1.37,
+    "excess_share": 0.7621
+   },
+   {
+    "ref": 80565,
+    "ctkc": 139515,
+    "function": "interface",
+    "share_ctkc": 0.0498,
+    "ctkc_over_ref": 1.732,
+    "excess_share": 0.0797
+   },
+   {
+    "ref": 115947,
+    "ctkc": 96309,
+    "function": "benchmark_body",
+    "share_ctkc": 0.0344,
+    "ctkc_over_ref": 0.831,
+    "excess_share": -0.0265
+   },
+   {
+    "ref": 47160,
+    "ctkc": 78600,
+    "function": "generic_BLOCK_ERKENNUNG_CTRL",
+    "share_ctkc": 0.0281,
+    "ctkc_over_ref": 1.667,
+    "excess_share": 0.0425
+   },
+   {
+    "ref": 47160,
+    "ctkc": 78600,
+    "function": "generic_FH_TUERMODUL_CTRL",
+    "share_ctkc": 0.0281,
+    "ctkc_over_ref": 1.667,
+    "excess_share": 0.0425
+   },
+   {
+    "ref": 46739,
+    "ctkc": 47289,
+    "function": "[libc] do_lookup_x",
+    "share_ctkc": 0.0169,
+    "ctkc_over_ref": 1.012,
+    "excess_share": 0.0007
+   }
+  ]
+ },
+ "ud": {
+  "totals": {
+   "ref": 3595847,
+   "ctkc": 3274795
+  },
+  "ratios": {},
+  "ctkc_over_ref": 0.911,
+  "hot": [
+   {
+    "ref": 3262674,
+    "ctkc": 2339778,
+    "function": "ludcmp",
+    "share_ctkc": 0.7145,
+    "ctkc_over_ref": 0.717,
+    "excess_share": 2.8746
+   },
+   {
+    "ref": 106504,
+    "ctkc": 708467,
+    "function": "benchmark_body",
+    "share_ctkc": 0.2163,
+    "ctkc_over_ref": 6.652,
+    "excess_share": -1.875
+   },
+   {
+    "ref": 47289,
+    "ctkc": 46739,
+    "function": "[libc] do_lookup_x",
+    "share_ctkc": 0.0143,
+    "ctkc_over_ref": 0.988,
+    "excess_share": 0.0017
+   },
+   {
+    "ref": 36868,
+    "ctkc": 36950,
+    "function": "_dl_relocate_object",
+    "share_ctkc": 0.0113,
+    "ctkc_over_ref": 1.002,
+    "excess_share": -0.0003
+   },
+   {
+    "ref": 32792,
+    "ctkc": 32411,
+    "function": "[libc] _dl_lookup_symbol_x",
+    "share_ctkc": 0.0099,
+    "ctkc_over_ref": 0.988,
+    "excess_share": 0.0012
+   },
+   {
+    "ref": 14155,
+    "ctkc": 13866,
+    "function": "[libc] strcmp",
+    "share_ctkc": 0.0042,
+    "ctkc_over_ref": 0.98,
+    "excess_share": 0.0009
+   }
+  ]
+ },
+ "wikisort": {
+  "totals": {
+   "ref": 1059157,
+   "ctkc": 7438269
+  },
+  "ratios": {},
+  "ctkc_over_ref": 7.023,
+  "hot": [
+   {
+    "ref": 5472,
+    "ctkc": 2470680,
+    "function": "[runtime] ctkw_memory_copy",
+    "share_ctkc": 0.3322,
+    "ctkc_over_ref": 451.513,
+    "excess_share": 0.3865
+   },
+   {
+    "ref": 16282,
+    "ctkc": 1796547,
+    "function": "[libc] __memcpy_avx_unaligned_erms",
+    "share_ctkc": 0.2415,
+    "ctkc_over_ref": 110.339,
+    "excess_share": 0.2791
+   },
+   {
+    "ref": null,
+    "ctkc": 1650432,
+    "function": "InsertionSort",
+    "share_ctkc": 0.2219,
+    "ctkc_over_ref": null,
+    "excess_share": 0.2587
+   },
+   {
+    "ref": null,
+    "ctkc": 310852,
+    "function": "WikiMerge",
+    "share_ctkc": 0.0418,
+    "ctkc_over_ref": null,
+    "excess_share": 0.0487
+   },
+   {
+    "ref": null,
+    "ctkc": 277102,
+    "function": "TestCompare",
+    "share_ctkc": 0.0373,
+    "ctkc_over_ref": null,
+    "excess_share": 0.0434
+   },
+   {
+    "ref": 613,
+    "ctkc": 274525,
+    "function": "[unknown] 0x0000000004845380",
+    "share_ctkc": 0.0369,
+    "ctkc_over_ref": 447.838,
+    "excess_share": 0.0429
+   }
+  ]
+ }
+}

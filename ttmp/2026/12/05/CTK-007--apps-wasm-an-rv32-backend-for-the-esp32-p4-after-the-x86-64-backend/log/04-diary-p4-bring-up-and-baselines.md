@@ -632,3 +632,5 @@ working sets need (promised in Step 2), and corrects two earlier entries.
 
 > **Note on Step 7 (added right after it):** "jacobi2d 128×128 (2 × 128 KiB)" is 256 KiB, the whole L2, so it does not
 > fit; 96×96 (2 × 72 KiB) does. The other sizes stand (matmul N = 96 is 216 KiB, tight).
+
+> **Note (coordinator, 2026-12-06):** on the R3 branch the ISA probe reference was renumbered from `reference/01-esp32-p4-hp-core-instruction-set-probe.md` to `reference/03-…` (01 is the legalization reference, 02 the RV32 runtime ABI); the links in this diary were updated to the new name (1a4fe9b). No other change to this diary.

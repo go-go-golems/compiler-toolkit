@@ -537,3 +537,44 @@ the trap-message fix of Step 7.
 
 ### Technical details
 - `apps/wasm/bench/results/2026-12-06-picocalc-p4-ours-model.{json,md}`.
+
+## Step 9: R3 done — what is where, the board sessions, and the open problems
+
+R3's exit criteria are met: every benchmark runs on the board with the host's checksum, the whole spec suite runs on
+the board (not just a subset) and fails only where 50 MiB are needed, the table native / WAMR AOT / ours is in
+`apps/wasm/bench/results/2026-12-06-picocalc-p4-ours.md`, and the cycle model is compared with the board. The board
+was left running the engines firmware (ELF `c55c37721…`), lease released.
+
+### Evidence and commits
+- `1dfca24` guards (Step 2); `ad52972` runtime, sizes, engines (Steps 3-4); `3e7afb5` table, spec, model, docs (Steps
+  5-8); this step's tasks/diary commit follows.
+- Board sessions (lease `rv32-board`): 1) 00:38:53-00:45:22 engines build, ISA probe, first runs, v2 to `memory`;
+  2) 00:46:59-00:47:52 the memory-move check; 3) 00:50:19-01:12:34 native build: calibration and suite; engines build:
+  WAMR AOT, ours, spec v2 and v1; 4) 01:27:29-01:28:00 trap messages. Every session flashed its firmware with
+  `idf.py app-flash` (never the bootloader or partition table, never `--force`). No wedge, no I2C trouble, no reboot
+  loops; the only resets were the flashes' own.
+- Not run after the last changes: `npm test` in `apps/wasm` (only an `export` in `rv32emu.ts`, `main.ts`'s new flag,
+  and new files changed under `src/`; `tsc -p apps/wasm` and `tsc -p apps/wasm/p4` are clean).
+
+### Noteworthy decisions or failures
+- Relocation and instantiation happen on the firmware, from the image's JSON metadata, so the loader works without a
+  host (R5) and the host only compiles and resolves imports to `instance:export-index`.
+- Memories may move: a fixed base for every memory would need slots as large as each memory may grow, which one 24 MiB
+  window cannot give a spec script with dozens of memories; the ABI already allowed moves.
+- The machine-sharing slip of Step 4 (a spec run and an incremental build during another agent's timing window).
+
+### Remaining requirements and next action
+Open problems, most important first:
+1. **f64 in the cycle model**: the model runs the toolchain's libgcc soft-float, the board the ROM's, which retires
+   about half the instructions (Step 8). Until the model has the board's helper costs, R4's f64 work (nbody, matmul,
+   jacobi2d, mandelbrot) must be measured on the board.
+2. **Where we trail**: xorshift64 is 1.12× WAMR AOT (i64 multiply in 32-bit halves); fannkuch 1.60× and crc32 1.68×
+   native are the largest integer gaps; fib 1.23× and sha256 1.29×. R4's targets.
+3. **Our engine needs the engines firmware**: in the native build the benchmarks' 23.6 MB of arrays leave no virtual
+   space for the memory window (`wasmrt_reserve` then reports `ESP_ERR_NO_MEM`; not checked on the board in R3).
+4. **Per-script resources**: code (1 MiB arena) and window space (24 MiB) are bump-allocated and only freed by
+   `w reset`; moved memories leave their old slots unused. Enough for every spec script; a long-running host would
+   need freeing.
+5. **memory_grow's 50 MiB grow** cannot pass on a 32 MiB board (2 assertions per suite).
+6. Upload is base64 at 115200 baud (0.1-1 s per benchmark image); irrelevant to timing, but the spec suite's 12.5
+   minutes are mostly serial round trips.

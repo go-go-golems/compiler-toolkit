@@ -10,7 +10,7 @@ Implementation starts after CTK-006 phase 3 reaches its goal. Phases from the de
   - [x] R2 backend (`apps/wasm/src/backend/rv32/`): selection, the shared allocator with an RV32 target, frames, layout, emission, code images; emulator runtime (`emu.ts`), helper library (`tools/rv32-helpers.ts`); `npm run spec:rv32-emu`: v1 18,830 and v2 27,343 passed, 0 failed (diary 05)
   - [x] reference `reference/02-the-rv32-runtime-abi.md`
   - [x] the 13 benchmarks on the emulator's cycle model, checksums against native (scripts/61-rv32-bench.ts): all 13 equal native; 1.28x gcc -O2's cycles (geomean of the 8 that fit 400 M instructions)
-- [ ] R3: P4 runtime, loader, firmware app; board engines for spec and benchmark runners; first table on the board
+- [x] R3: P4 runtime, loader, firmware app; board engines for spec and benchmark runners; first table on the board (diary 06)
   - [x] `#ifndef` guards on the benchmark sizes; default builds byte-identical (93 artefacts, scripts/70; diary 06 Step 2)
   - [x] runtime and loader in the firmware (`apps/wasm/p4/firmware/main/wasmrt.c`, `wasmrt_asm.S`): relocation and instantiation on the board, code in an executable PSRAM alias, contexts in SRAM, memories in a fixed MMU window (moved when they outgrow their slot), traps by longjmp, host functions, spectest
   - [x] misaligned loads/stores probed on the board: done in hardware (diary 06 Step 4)

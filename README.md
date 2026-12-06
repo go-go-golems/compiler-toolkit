@@ -6,6 +6,7 @@ A composable compiler toolkit, and compilers built on it.
 |---|---|
 | [`packages/toolkit`](packages/toolkit) | [`@go-go-golems/compiler-toolkit`](https://www.npmjs.com/package/@go-go-golems/compiler-toolkit): IRs, passes, rewrite rules, lowerings, a standard library of compiler algorithms, and provenance from every output back to the source. Start with its [README](packages/toolkit/README.md) and [guide](packages/toolkit/docs/guide.md). |
 | [`apps/`](apps) | Real compilers written with the toolkit, each its own package. |
+| [`apps/query`](apps/query) | Q1, a SQL subset: parsed, optimized (rewrite rules, DPccp join ordering, a cost model), lowered to physical plans and executed. |
 
 The repository is an npm-workspaces monorepo. The applications depend on the toolkit through the workspace link, so
 a change to the toolkit and the application that needs it are built and tested together.

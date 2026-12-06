@@ -312,7 +312,9 @@ indeterminate). Design, costs, limits and the optimizer passes:
   expressions to `select`, constants moved to the right of commutative operators (so `4 * i` meets the rules
   written `x * c`), masks dropped under byte and halfword stores, `p[0] | p[1] << 8 | p[2] << 16 | p[3] << 24` as
   one unaligned `i32.load` (wasm memory is little-endian), and address arithmetic folded into the offset of a load
-  or store (`i32.load(i32.add(p, 8))` is `i32.load offset=8 (p)`);
+  or store (`i32.load(i32.add(p, 8))` is `i32.load offset=8 (p)`) when the sum cannot wrap: wasm adds the offset
+  without wrapping, so a constant of 1024 or more (a global's address) moves only when the rest is known not to be
+  negative (`G[i + 1]` with i = -1 is `i + (G + 1)`; no object lies below address 1024);
 - **`combine-stores`**, a `.each` pass over statement lists: four adjacent byte stores of `v`, `v >> 8`, `v >> 16`,
   `v >> 24` at consecutive offsets are one unaligned `i32.store`, when neither the address nor `v` reads memory (the
   stores could change what they read). Unlike the four stores, the one store writes nothing when the word straddles

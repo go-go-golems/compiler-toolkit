@@ -2,7 +2,9 @@
  * each; the checksum is the total number of iterations. Each image is shifted a little from the previous one. */
 #include "bench.h"
 
+#ifndef W /* -DW=... picks another image size (CTK-007: 64 on the P4, where f64 is soft-float) */
 #define W 256
+#endif
 #define MAX_ITER 64
 
 static uint32_t image(uint32_t r) {

@@ -3,7 +3,9 @@
  * check value of "123456789" is 0xCBF43926. Passes over a 16 KiB buffer, each continuing the previous CRC. */
 #include "bench.h"
 
+#ifndef BUF_SIZE /* -DBUF_SIZE=... picks another buffer size */
 #define BUF_SIZE 16384
+#endif
 
 static uint8_t buf[BUF_SIZE];
 static uint32_t table[256];

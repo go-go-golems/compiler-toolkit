@@ -363,7 +363,7 @@ class ModuleGen {
     if (c.k === 'addr') v = BigInt(this.addrOf(c, it.e.pos));
     else if (c.k === 'float') v = BigInt(Math.trunc(c.v));
     else v = c.v;
-    const size = sizeOf(t);
+    const size = it.bits?.size ?? sizeOf(t);
     if (it.bits) {
       const { width, shift } = it.bits;
       const mask = (1n << BigInt(width)) - 1n;
@@ -433,6 +433,9 @@ type Term =
   | { k: 'ret'; node: Node };
 
 const log2 = (n: number) => (n >= 8 ? 3 : n >= 4 ? 2 : n >= 2 ? 1 : 0);
+/** reads and pure ops only: no call, store or local/global write, so evaluating it later gives the same value */
+const readsOnly = (v: Node): boolean =>
+  (v.pure || v.kind === 'local.get' || v.kind === 'global.get' || /\.load/.test(v.kind)) && v.args.every(readsOnly);
 
 class FuncGen {
   declare m: ModuleGen;
@@ -710,36 +713,47 @@ class FuncGen {
     return this.b[op](base, v, { offset, align: log2(sizeOf(it)) });
   }
 
-  /** the storage unit of a bitfield: its load op and width in bits */
-  unit(t: CType): { ld: string; st: string; w: 32 | 64; size: number } {
-    const size = sizeOf(t);
+  /** the storage unit of a bitfield of type t: its load op and width in bits; `bytes` when it is not the type's size */
+  unit(t: CType, bytes?: number): { ld: string; st: string; w: 32 | 64; size: number } {
+    const size = bytes ?? sizeOf(t);
     if (size === 8) return { ld: 'i64.load', st: 'i64.store', w: 64, size };
     return { ld: size === 1 ? 'i32.load8_u' : size === 2 ? 'i32.load16_u' : 'i32.load', st: size === 1 ? 'i32.store8' : size === 2 ? 'i32.store16' : 'i32.store', w: 32, size };
   }
 
   loadBits(lv: LV & { k: 'mem' }): Node {
-    const { width, shift } = lv.bits!;
-    const u = this.unit(lv.type);
+    const { width, shift, size } = lv.bits!;
+    const u = this.unit(lv.type, size);
     const signed = intOf(lv.type).signed;
     const raw = this.b[u.ld](this.baseOf(lv), { offset: lv.offset, align: log2(u.size) });
     if (u.w === 64) {
       const k = (n: number) => this.b['i64.const'](BigInt(n));
-      return signed
+      const x = signed
         ? this.op('i64.shr_s', this.op('i64.shl', raw, k(64 - shift - width)), k(64 - width))
         : this.op('i64.and', this.op('i64.shr_u', raw, k(shift)), this.b['i64.const'](BigInt.asIntN(64, (1n << BigInt(width)) - 1n)));
+      return sizeOf(lv.type) === 8 ? x : this.op('i32.wrap_i64', x); // a packed field of a narrower type in a wider unit
     }
     if (signed) return this.op('i32.shr_s', this.op('i32.shl', raw, this.i32(32 - shift - width)), this.i32(32 - width));
     const sh = shift ? this.op('i32.shr_u', raw, this.i32(shift)) : raw;
     return width === 32 ? sh : this.op('i32.and', sh, this.i32(width === 32 ? -1 : (1 << width) - 1));
   }
 
-  /** store v into a bitfield (read-modify-write); lv must be stable */
+  /**
+   * store v into a bitfield (read-modify-write); lv must be stable. The storage unit is read after v is evaluated: v
+   * may change another field of the same unit (`s.a = f()` where f sets s.b), and C sequences the store after the
+   * right operand, so a unit read before v would write the other field's old value back. A v that only reads (no
+   * calls, stores or local writes) is used in place; any other v is evaluated into a temporary first.
+   */
   storeBits(lv: LV & { k: 'mem' }, v: Node): Node {
-    const { width, shift } = lv.bits!;
-    const u = this.unit(lv.type);
+    if (!readsOnly(v)) {
+      const t = this.newLocal(sizeOf(lv.type) === 8 ? 'i64' : 'i32');
+      return this.seq(this.set(t, v), this.storeBits(lv, this.get(t)));
+    }
+    const { width, shift, size } = lv.bits!;
+    const u = this.unit(lv.type, size);
     const old = this.b[u.ld](this.baseOf(lv), { offset: lv.offset, align: log2(u.size) });
     let nv: Node;
     if (u.w === 64) {
+      if (sizeOf(lv.type) !== 8) v = this.op('i64.extend_i32_u', v); // a packed field of a narrower type in a wider unit
       const mask = (1n << BigInt(width)) - 1n;
       const k = (n: bigint) => this.b['i64.const'](BigInt.asIntN(64, n));
       nv = this.op('i64.or', this.op('i64.and', old, k(~(mask << BigInt(shift)))), this.op('i64.shl', this.op('i64.and', v, k(mask)), k(BigInt(shift))));
@@ -1003,7 +1017,7 @@ class FuncGen {
       const m = lv as LV & { k: 'mem' };
       if (!want) return this.seq(setup, this.storeBits(m, v));
       const t = this.newLocal(wt(e.type));
-      return this.seq(setup, this.storeBits(m, this.tee(t, v)), this.bitsValue(m, this.get(t)));
+      return this.seq(setup, this.set(t, v), this.storeBits(m, this.get(t)), this.bitsValue(m, this.get(t)));
     }
     if (!want) return this.store(lv0, v);
     const t = this.newLocal(wt(e.type));
@@ -1021,10 +1035,7 @@ class FuncGen {
       const v = this.tee(t, this.load(lv));
       return this.seq(setup, this.store(lv, compute(v)), this.get(t));
     }
-    if (lv.k === 'mem' && lv.bits) {
-      const nv = this.tee(t, compute(this.load(lv)));
-      return this.seq(setup, this.storeBits(lv, nv), this.bitsValue(lv, this.get(t)));
-    }
+    if (lv.k === 'mem' && lv.bits) return this.seq(setup, this.set(t, compute(this.load(lv))), this.storeBits(lv, this.get(t)), this.bitsValue(lv, this.get(t)));
     return this.seq(setup, this.store(lv, this.tee(t, compute(this.load(lv)))), this.get(t));
   }
 

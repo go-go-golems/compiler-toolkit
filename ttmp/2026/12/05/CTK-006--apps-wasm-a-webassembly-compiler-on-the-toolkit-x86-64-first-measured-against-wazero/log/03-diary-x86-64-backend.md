@@ -379,3 +379,66 @@ after the fixes all thirteen benchmarks give native's checksum at `n_interp` in 
   18381138896044025354, jacobi2d 1339933744, binary_trees 1452034711).
 - Commits: 8bb7aad (translator), c55ab27 (allocator, bench build, descriptor label, script 05).
 - Spec suites after both: interpreter and native unchanged (v1 18830/0/430, v2 27343/0/602).
+
+## Step 7: A disturbed probe run, and four code-quality fixes from the benchmarks' loops
+
+I started a probe timing run at 22:02:36 (`node apps/wasm/bench/run.ts --no-build --engines
+native,native-novec,wazero-compiler --extra ours=… --extra ours-checked=… --no-write`, PID 362016; `uptime` at start:
+load average 5.81, 6.93, 7.03). The coordinator reported that the review-fix agent ran `npm ci` and a full root
+`npm test` in a scratch worktree from 22:02:36 to 22:04:08 (worktree removed about 22:05), overlapping fib, sieve,
+matmul and the start of nbody. Another agent's `npm run golden` (gb-riscv32 typescript worktree) was also running at
+22:06. I stopped the probe at 22:06:32 and discard its numbers; nothing from it is reported. The probe used the
+code before this step's fixes anyway.
+
+While it ran I read the hot loops of the emitted code and fixed four things (8091515).
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Benchmarks with `ours` and `ours-checked`; the user cares about the speed of the result.
+**Inferred user intent:** A first table that is not needlessly slow.
+
+### What I did
+- matmul's inner loop ended `jne .L__ctkw_f1_17` and `.L__ctkw_f1_17: jmp .L__ctkw_f1_9`: the split back edge
+  survives as a block with only a jump even when its copies were coalesced away. The emitter now skips such blocks
+  and branches to their target (`emit.ts`, `forward`/`resolve`; the entry and cycles of jumps stay).
+- `movaps xmm1, xmm0; mulsd xmm1, xmm2` (the loop-invariant `a` tied and copied each time): `InstrInfo.commutative`
+  (target-independent data) lets `tieOperands` swap the operands of add/mul/and/or/xor when the tied one is read
+  again and the other is not.
+- `mov rcx, r14; shl ecx, 3; lea ecx, [r13 + rcx]; lea ecx, [rcx + 1049600]` is now `lea ecx, [r13 + r14*8 +
+  1049600]` (a single-use shl by 1–3 becomes the lea's scale; a constant folds into a single-use lea's
+  displacement; 32-bit lea wraps like i32.add).
+- jacobi2d reloaded its 0.25 into a register every iteration (`movsd xmm2, [rip + .LCf3]; mulsd xmm1, xmm2`): a
+  float add/sub/mul/div with a constant operand now reads it from the pool (`mulsd xmm1, QWORD PTR [rip + …]`).
+
+### Why
+- The extra jmp per iteration was on every loop back edge that had been split; the other three remove instructions
+  from the hottest loops.
+
+### What worked
+- matmul's inner loop went from 20 instructions plus a jmp to 17; validation: `npm run spec:native` and `--checked`
+  unchanged (v1 18830/0/430, v2 27343/0/602), `npm test` 73 pass, all checksums equal (`scripts/06-quick-checksums.sh`).
+
+### What didn't work
+- N/A (no failures in this step besides the disturbed run above).
+
+### What I learned
+- clang keeps array offsets as `i32.add` before the load (it cannot put them in the offset field without knowing the
+  add does not wrap), so most accesses cost a lea; folding them into the x86 address would change wrapping
+  semantics.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- The swap heuristic uses use counts (tied operand used more than once, the other exactly once), not liveness.
+
+### What should be done in the future
+- Load folding into arithmetic (`addsd xmm1, [r15 + r8]`), loop-invariant constant hoisting.
+
+### Code review instructions
+- `src/backend/x64/emit.ts` (forwarding), `common/regalloc.ts` `tieOperands`, `x64/select.ts` `scaled`/`addConst`
+  and the float binops; compare `bench/out/ours/matmul.s` before and after.
+
+### Technical details
+- The decisive run (next step) was started at 22:08 after `uptime` showed load average 7.01 from my own spec runs,
+  which had finished; no other heavy process was on `ps`.

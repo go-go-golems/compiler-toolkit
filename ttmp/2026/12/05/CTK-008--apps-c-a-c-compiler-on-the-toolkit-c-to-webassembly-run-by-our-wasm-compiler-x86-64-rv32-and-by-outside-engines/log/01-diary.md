@@ -248,3 +248,74 @@ Its results: c-testsuite 216/217/217 of 220 (interpreter, native, wazero), and 1
 
 ### Technical details
 - Scratch outputs (not committed): `/tmp/claude-1000/s/143966256292/scratchpad/{ct,gt}.json`.
+
+## Step 4: C3 verified; two backend crashes and a chacha20 regression from C2's allocator fix found along the way
+
+The C3 agent finished (diary 04, Steps 1–23, up to 376ac3e). Its work:
+- merged the RV32 backend (`ctk-007/rv32-r4`);
+- added a fourth engine, `rv32emu`, plus WASI host functions in the firmware;
+- added nine optimizations to ctk-c.
+
+On the board, ctk-c's modules went from 1.178× to 1.027× the cycles of clang -O2's, through the same RV32 backend. I
+reran its tests and c-testsuite on `rv32emu`, and reproduced the two backend crashes it reported. While comparing its
+board table with R4's, I found a regression caused by C2's register-allocator fix.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Verify C3 and chase what it found.
+**Inferred user intent:** A correct C compiler and correct backends.
+**Commit (code):** N/A (verification)
+
+### What I did
+- `npm test`: 11 suites, 0 failures.
+- `scripts/12-c-testsuite.ts --engines rv32emu --jobs 4`: "rv32emu: 217 pass {"pass":217,"compile error":3}".
+  The three failures are compile errors: 00207 (VLA), 00213 (label in a statement expression) and 00219, which is
+  now refused instead of giving a wrong answer.
+- `scripts/26-rv32-backend-failures.ts` reproduces both crashes, at every ctk-c configuration:
+  - 20021120-1: "foo: no register left for a value that cannot be spilled";
+  - pr55875: "Cannot read properties of undefined (reading 'erase')".
+- **Which backends crash.** I compiled the two modules with ctk-c and wrote CTK-006 `scripts/22-compile-wasm-files.ts`
+  (x64, x64 checked, RV32):
+
+  | tree | 20021120-1 | pr55875 |
+  |---|---|---|
+  | `ctk-006/wasm` (PR #5) | x64 and x64 checked throw | ok |
+  | `ctk-008/c` (with 8f0b862) | x64 ok; x64 checked and RV32 throw | x64 ok; RV32 throws |
+  | `ctk-007/rv32-r5` | x64, x64 checked and RV32 throw | x64 ok; RV32 throws |
+
+  So the allocator crash is in PR #5 as well. A fixer agent works on `ctk-006/fix-backend-crashes`, then
+  `ctk-007/fix-backend-crashes` (CTK-006 `log/10-diary-backend-crash-fixes.md`).
+- **The regression.** C3's board "clang→ours" column (its diary, about line 851) runs the same clang modules
+  through the same R4 backend as R4's table, plus 8f0b862. 11 of 13 are identical, but chacha20 takes 441.8 Mcycles
+  against R4's 362.7 (+22 %), and nbody 360.3 against 357.4. I told the fixer to restore those baselines on both targets,
+  and told the C3 report writer to state the caveat.
+
+### Why
+- C3's results rest on the RV32 backend, and its two crashes are backend bugs.
+
+### What worked
+- C3's own numbers reproduce. The comparison of the two tables found the regression without a board run.
+
+### What didn't work
+- N/A
+
+### What I learned
+- A fix that changes the allocator's spill decisions needs a performance gate, not only correctness gates. 8f0b862
+  passed every correctness gate.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- C3's ctk-c/clang ratio for chacha20 (0.860) is measured against a regressed clang baseline, and so are the
+  clang→ours ×native figures.
+
+### What should be done in the future
+- After the fixer: rerun C3's board table at the fixed backend.
+
+### Code review instructions
+- `git log --oneline 088134c..376ac3e`; diary 04; `apps/c/README.md` "On RV32, against clang (C3)".
+
+### Technical details
+- The crashing modules (not committed; they are compiled GCC tests):
+  `/tmp/claude-1000/s/143966256292/scratchpad/bugs/{20021120-1,pr55875}.wasm`.

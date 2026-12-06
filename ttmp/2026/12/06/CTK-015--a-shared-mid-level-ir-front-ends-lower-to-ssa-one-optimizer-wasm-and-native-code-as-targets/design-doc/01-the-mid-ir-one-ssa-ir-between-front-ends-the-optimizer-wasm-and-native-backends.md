@@ -648,6 +648,48 @@ Three things to notice:
    inlines `check`, the `longjmp` inside it becomes a jump to `pad` with the globals set. A pass that knows `$jtok`
    was just set non-zero can fold the test.
 
+### 4.9 What each front end can tell mid, and the facts still to add
+
+§4.3's facts are the ones C needs first. This section lists what each front end knows that could help the optimizer
+and the backends, and the facts not decided above. Every new fact follows the rules of §4.3–§4.5:
+
+- it is optional, and dropping it is always correct, only slower;
+- eval checks it: a violated fact gives POISON or throws `UBError`, so a wrong fact is a front-end bug the tests catch;
+- it never removes a sandbox check.
+
+Each is added in phase 4 only when it pays, measured on uu.
+
+**Why the Wasm path cannot have them.** clang knows every fact below while it compiles C, but Wasm has no way to
+write them down. The translator therefore produces mid without facts, and the range analysis has to prove again what
+the source stated. This is part of gap 2 on real code: clang→Wasm→our backend is about 1.13× native clang. zlib's
+longest_match takes 6 instructions per byte compare against clang's 3, because a wrapping `i32.add` cannot be folded
+into the address. C → mid keeps the facts, which is how ctk-c's native path can beat clang's Wasm.
+
+**By front end.**
+
+| Front end | What it knows | What it gives mid |
+|---|---|---|
+| C | signed overflow and out-of-object pointers are undefined; `restrict`; `volatile`; struct sizes and alignment; the standard library's functions; `_Bool`; `noreturn` and `__builtin_expect`; `const` objects; `static` linkage | §4.3's facts and the table below |
+| Wasm binary | only the module (§1.1) | nothing; ranges and checks prove what they can |
+| Typed | frame arrays (distinct `stack.slot`s, so distinct roots in §4.3's alias analysis for free); array lengths; its own value ranges | `range`, and `inbounds` on its array indexing |
+| a Game Boy recompiler (gb-riscv32's ROM translator, should it move onto mid) | ROM is read-only; the I/O registers are memory-mapped; which CPU flags are dead | `readonly` for ROM, `volatile` for I/O. Flags are SSA values, so DCE removes dead ones without a fact |
+| a garbage-collected language (none yet) | which values are pointers | stack maps at safepoints. These are required, not hints, and would be a new concept in mid; out of scope until such a language exists |
+
+**Facts to add.** These are not in §4.3. They are listed in the order expected to pay, following CTK-014's ranking.
+
+| Fact | On | Meaning; when violated | Pays for | From |
+|---|---|---|---|---|
+| `align(n)` | loads, stores, `memory.copy` | the address is a multiple of n (Wasm's own `align` is only a hint); otherwise `UBError` | copy expansion into word-sized pieces on RV32 (§4.5). With byte-safe pieces, CTK-014's `inlineCopy` made luaV_execute 2 % larger on RV32 | C's types; `stack.slot {align}` and `global.addr` already know theirs |
+| `cold`, `noreturn` | functions (`fn.meta`), and the calls to them | rarely called, or never returns; a `noreturn` call that returns throws `UBError` | block layout; slow paths out of line; register priorities. RV32's bounds-check slow paths are 37–41 % of the big functions' bytes (CTK-014 #4) | `_Noreturn`, `abort`, `exit`, `longjmp`; error paths such as Lua's `luaG_runerror` |
+| branch weights | `br` (today only a `hint` for `__builtin_expect`, §4.6), `switch` edges | probabilities; a hint, never violated | which side falls through; layout | `__builtin_expect`; derived from edges into `noreturn` calls |
+| `builtin(name)` | calls | the callee is the standard function `name`, with C's semantics (not under `-fno-builtin`) | §7.2's item 8: simplifying and expanding `strchr`, `strlen`, `memcpy`. speedtest1's `strchr` runs 99.6 M instructions against clang's 5.8 M | the C front end, for declared standard functions |
+| `readonly` | `global.addr` symbols | nothing stores to the object; a store throws `UBError` | loads at constant offsets fold to the initializer's bytes; no store aliases it | C `const` objects and string literals; ROM |
+| `range(lo, hi)` | loads, call results, parameters | the value lies in [lo, hi]; otherwise POISON | the range analysis starts narrower: more bounds checks proved, smaller switch tables | C `_Bool` (0..1); Typed's ranges. Not C's `enum`, which may hold any `int` |
+| `pure`, `readmem` | functions | no effect, or only reads memory; a store inside throws `UBError` | GVN and LICM across calls; removing dead calls | `__attribute__((const))` / `((pure))`, or inferred |
+| internal | functions | no caller outside the module | the inliner may delete a function or change its convention; interprocedural constants | C `static`. ctk-c compiles whole programs, so this is mostly inferred |
+
+**Still not added:** TBAA, fast-math and atomics (§4.3), and facts that remove checks (§4.5).
+
 ## 5. Out of mid: the structurizer and the Wasm emitter (decision 6)
 
 ### 5.1 The pipeline
@@ -1010,9 +1052,9 @@ phase 2 supersedes it. Otherwise phase 1 becomes a long rebase for everyone.
 |---|---|---|---|---|
 | **1** packages/mid | Move ir.ts (as `mid`, its eval tables numeric.ts and simd.ts), the SSA builder out of translate.ts, opt/{ranges, unroll, checks, clone, vectorize}, rv32/{inline, retdup}, backend/legalize.ts's bounds into `packages/mid` (`@go-go-golems/ctk-mid`, private). `MidRuntime` interface; apps/wasm's Instance implements it. apps/wasm imports mid. No new ops yet. | nothing (moves) | apps/wasm `npm test` in both checks modes; spec v1/v2 on the 5 engines; benchmark checksums; ctk-c's tests unchanged | one agent, alone (it touches everything) |
 | **2** structurizer | `ptr` and the mid-only ops of §4.3 (needed by 2 and 3; done first, by agent 2, in a few days); reducibility (§5.3); out of SSA + coalescing; stackify; Ramsey structuring to `wtree`; emit.ts/encode.ts reused | nothing | round trips (§5.4) of the spec suites, clang's modules and ctk-c's modules; random CFGs | agent 2, parallel with 3 |
-| **3** C → mid | A new lowering from the typed AST (`apps/c/src/lower.ts`) with the SSA builder, stack slots, facts, setjmp as §4.6, behind `--mid`; sema keeps `volatile` and `restrict` on types (it drops qualifiers today); `-fwrapv`; native gates via mid → legalize → the backends before phase 2 lands | nothing yet | c-testsuite, torture, Csmith (+ `UBError`), setjmp tests, the ladder, all with `--mid`, on interp (mid's own eval), native, rv32emu | agent 3, parallel with 2 |
+| **3** C → mid | A new lowering from the typed AST (`apps/c/src/lower.ts`) with the SSA builder, stack slots, facts, setjmp as §4.6, **replacing** `codegen.ts` and the tree passes. There is no `--mid` flag: per the user's decision (index.md, 2026-12-06), the old path goes as soon as the new one passes; sema keeps `volatile` and `restrict` on types (it drops qualifiers today); `-fwrapv`; native gates via mid → legalize → the backends before phase 2 lands | codegen.ts and the tree passes (phase 5's list), on the work branch. It lands on main with or after phase 2, because ctk-c's Wasm output needs the structurizer | c-testsuite, torture, Csmith (+ `UBError`), setjmp tests, the ladder, on the mid path, on interp (mid's own eval), native, rv32emu | agent 3, parallel with 2 |
 | **4** native path and passes | C → mid → backends by default (no Wasm binary); backends move to packages/backend; the passes of §7.2 in order, each measured on uu | the C path's dependency on decode/translate | the ladder; timing ≤ today's on uu, per program | one or two agents, pass by pass |
-| **5** retire wtree's optimizer | ctk-c emits Wasm only through mid → structurizer | codegen.ts (2,159 lines, replaced by phase 3's lowering) with the basic-block scheme; the tree passes opt.ts, cse.ts, licm.ts, sr.ts, tre.ts, inline.ts (1,388 lines, replaced by their mid versions) | all C gates on the mid path only, Wasm output checked by outside engines | one agent |
+| **5** retire wtree's optimizer | **folded into phase 3** by the user's decision; this row lists what phase 3 deletes | codegen.ts (2,159 lines, replaced by phase 3's lowering) with the basic-block scheme; the tree passes opt.ts, cse.ts, licm.ts, sr.ts, tre.ts, inline.ts (1,388 lines, replaced by their mid versions) | all C gates on the mid path only, Wasm output checked by outside engines | one agent |
 | **6** Typed onto mid | Typed's tape → mid through the SSA builder (frame arrays as stack slots; `caddr` expanded; f32 min/max and saturating conversions as mid ops with RISC-V's semantics, or entering after legalization); images from the RV32 backend | apps/typed/src/backend except image packaging: select, regalloc, liveness, emit, encode, rv32, rv32-interp, ilp32f (about 2,000 of its 2,244 lines); typed's generic passes | Typed's `programAgrees`/`imageAgrees` on the emulator; its benchmarks | one agent, any time after 4 |
 
 ### 10.3 What runs in parallel

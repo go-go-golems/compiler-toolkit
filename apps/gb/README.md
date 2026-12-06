@@ -11,9 +11,10 @@ code as native RV32 instead of interpreting it, and interprets the rest.
  PicoCalc firmware: interpreter + dispatcher ◄── image engine: check, relocate, code cache ◄────┘
 ```
 
-- **Compiler** (`compiler/`, JavaScript, node ≥ 22): finds the game's code from where training runs went, groups
-  blocks into regions, and compiles each region through an SSA IR with an O2 pass pipeline, instruction selection,
-  linear-scan register allocation and a byte-exact RV32 encoder (with compressed instructions). It is built on
+- **Compiler** (`compiler/`, TypeScript that node ≥ 22.18 runs as it is; `npm run typecheck` checks it): finds the
+  game's code from where training runs went, groups blocks into regions, and compiles each region through an SSA IR
+  with an O2 pass pipeline, instruction selection, linear-scan register allocation and a byte-exact RV32 encoder (with
+  compressed instructions). It is built on
   [`@go-go-golems/compiler-toolkit`](https://github.com/go-go-golems/compiler-toolkit).
 - **Runtime** (`runtime/`, C): the emulator core shared by the host and the board, and the image loader's portable
   half.
@@ -58,7 +59,7 @@ to the lab ticket that made it.
 
 ## Requirements
 
-- node ≥ 22 and npm; a C compiler and make (host emulator, tests)
+- node ≥ 22.18 (it runs the TypeScript sources directly) and npm; a C compiler and make (host emulator, tests)
 - for the firmware: [ESP-IDF v5.4.2](https://docs.espressif.com/projects/esp-idf/en/v5.4.2/esp32p4/) and a PicoCalc
   with the ESP32-P4 core
 - your own ROM files in `roms/` (a directory or a link), named as in `games.json`

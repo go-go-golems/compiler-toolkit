@@ -33,7 +33,7 @@ counts as under the interpreter. Memory accesses that the page tables cannot sat
 The program a dispatcher runs is a `gb_program`: per ROM bank, a table of `gb_block_ent` (pc, maxcyc, entry, fn)
 sorted by pc. On the board it is built from a code image.
 
-## The compiler (`compiler/`, JavaScript)
+## The compiler (`compiler/`, TypeScript)
 
 One region at a time (`compile.ts`):
 

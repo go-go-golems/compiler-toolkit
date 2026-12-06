@@ -357,7 +357,12 @@ benchmarks and a spec subset on the board.
 
 ### What warrants a second pair of eyes
 - fib runs at 0.84× native because R4 inlines one level of direct recursion, which gcc -O2 did not do for this
-  source. The transformation is semantics-preserving, but it is the main reason fib beats native.
+  source.
+  > **Correction (coordinator, 03:55):** wrong. gcc -O2 did inline fib's recursion. The board's `bench_fib.o`
+  > (`rv32-board/apps/wasm/p4/firmware/build/esp-idf/main/`, native ELF `aca8a15fd…`) has a 0x2a2-byte `fib`
+  > (287 instructions) with one `R_RISCV_CALL_PLT fib`, so gcc inlined several levels deep. Ours retires 0.83 of
+  > native's instructions on fib. Why gcc's deeper version executes more is the phase 5 report agent's inference
+  > (CTK-006 `log/07-diary-phase-5-report.md`). The transformation is semantics-preserving, but it is the main reason fib beats native.
 - `ours-suite` writes to today's file name and overwrote R3's committed runs file during R4's sessions. R4 restored it
   each time. The tool should not overwrite.
 

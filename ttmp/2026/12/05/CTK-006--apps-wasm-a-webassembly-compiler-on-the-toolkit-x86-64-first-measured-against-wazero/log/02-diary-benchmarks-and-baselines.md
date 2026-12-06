@@ -9,9 +9,23 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/wasm/bench/README.md
+      Note: The suite's documentation, methodology, plug-in contract and first table
+    - Path: repo://apps/wasm/bench/build.ts
+      Note: Builds wasm and native objects, checks modules, runs self-tests
+    - Path: repo://apps/wasm/bench/driver/native.c
+      Note: The native driver and the shared-object contract
+    - Path: repo://apps/wasm/bench/results/2026-12-05-f.json
+      Note: The first baseline
+    - Path: repo://apps/wasm/bench/run.ts
+      Note: 'The one command: runs every engine, checks checksums, writes results'
+    - Path: repo://apps/wasm/bench/src/bench.h
+      Note: Shared freestanding header of the benchmarks
+    - Path: repo://apps/wasm/bench/wazero/main.go
+      Note: The wazero harness (compiler and interpreter)
 ExternalSources: []
-Summary: "Phase 0 of CTK-006: the benchmark suite (freestanding C), the build script, the native driver, the wazero harness, the first baseline results, and the reading of wazero's amd64 backend."
+Summary: 'Phase 0 of CTK-006: the benchmark suite (freestanding C), the build script, the native driver, the wazero harness, the first baseline results, and the reading of wazero''s amd64 backend.'
 LastUpdated: 2026-12-05T20:27:49.083932494-05:00
 WhatFor: ""
 WhenToUse: ""
@@ -351,3 +365,100 @@ item 6's first table in the README.
   nbody 612/656/1686, mandelbrot 570/556/675, fannkuch 499/565/823, sha256 598/578/1272, chacha20 562/561/1067,
   crc32 535/519/745, quicksort 564/539/867, xorshift64 489/479/485, jacobi2d 616/1164/6500,
   binary_trees 535/542/877.
+
+## Step 5: How wazero's amd64 code differs from native (design section 7)
+
+This step answered the design's open question from wazero v1.9.0's source in the module cache and from the machine
+code it generates, and wrote the answer as a reference document. wazero emits an **explicit bounds check for every
+memory access**. There is no guard region: wazero installs no signal handler, and linear memory is a Go `[]byte`. A
+check is skipped only for a repeated access through the same SSA base value in straight-line code. On top of the
+checks, it reloads the memory base and length at every loop header, passes and spills two context pointers, checks
+the stack in every prologue, and has no LICM, GVN or constant folding. The baseline commit is `ff227e2`.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Item 7: read `internal/engine/wazevo`, decide bounds checks versus guard region, list
+what else the generated code pays for, confirm with a disassembly without changing the module cache, and write a
+reference doc with file paths and functions.
+**Inferred user intent:** Know how much of the expected advantage over wazero is the memory design and how much must
+come from the code generator.
+**Commit (code):** ff227e2 — "CTK-006 phase 0: Wasm benchmark suite, native and wazero harnesses, first baseline";
+this step's commit is recorded in Step 6.
+
+### What I did
+- Read, in `~/go/pkg/mod/github.com/tetratelabs/wazero@v1.9.0/internal/engine/wazevo/`:
+  - the frontend: `frontend/lower.go` (`memOpSetup`, `getMemoryBaseValue`, `getMemoryLenValue`, `reloadAfterCall`,
+    `getWasmGlobalValue`, `ensureTermination`) and `frontend/frontend.go` (known safe bounds);
+  - the SSA layer: `ssa/builder.go` (`FindValueInLinearPath`) and `ssa/pass.go` (`RunPasses`);
+  - the amd64 backend: `backend/isa/amd64/` (`lowerExitIfTrueWithCode`, `lowerExitWithCode`, `lowerCall`,
+    `LowerConditionalBranch`, `setupPrologue`, `insertStackBoundsCheck`, `abi.go`, `lower_mem.go`), plus
+    `backend/compiler.go` (`MatchInstr*`) and `backend/regalloc/regalloc.go`;
+  - the runtime side: `module_engine.go` (`putLocalMemory`) and `config.go` (`WithCloseOnContextDone`).
+- Found that the build tag `perfmap` turns on wazero's own perf map (`wazevoapi/perfmap_enabled.go`) with per-block
+  addresses (amd64 `Encode`). Wrote `scripts/03-wazero-disasm/` (a Go probe that compiles a module, reads
+  `/tmp/perf-<pid>.map`, copies each function's bytes out of its own memory) and `scripts/03-wazero-disasm.sh`
+  (builds it offline with `-tags perfmap`, runs it, disassembles with `objdump -b binary`, and adds clang's wasm and
+  native code). No change to wazero's source or the module cache.
+- Disassembled fib, jacobi2d and matmul; counted jacobi2d's hot-path instructions from the listing (114 instructions
+  in the loop blocks, 45 in the five exit stubs, about 67 executed per point, 7 taken branches).
+- Wrote `reference/01-how-wazero-s-amd64-code-differs-from-native.md` (via `docmgr doc add`), related files with
+  `docmgr doc relate`.
+
+### Why
+- The perf-map route gives exact function and block boundaries without patching wazero; the alternatives were
+  editing a copy of the module (`wazevoapi.PrintMachineCodeHexPerFunction` is a `const`) or scanning
+  `/proc/self/maps` for anonymous executable mappings without boundaries.
+
+### What worked
+- Source and code agree. Per stencil point in jacobi2d, wazero executes about 67 instructions with 7 taken branches;
+  native-novec executes 10 with 1. That is 5.55 ns against 0.99 ns per point in the baseline.
+- matmul: two checks per element (the store to `C[i][j]` reuses the load's check through the known-safe-bound
+  cache); its initialization's `% 17` becomes a `div` with a zero check, and the divisor goes through a stack slot.
+- fib: prologue with frame pointer, stack check (taken `ja`), `push %rdx`, contexts spilled to `0x4(%rsp)` and
+  `0xc(%rsp)`; the loop is 17 instructions per iteration against native's 6.
+
+### What didn't work
+- `ttmp/.../scripts/03-wazero-disasm.sh jacobi2d …/disasm` →
+  `panic: open /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/wasm-bench/ttmp/apps/wasm/bench/out/jacobi2d.wasm: no such file or directory`.
+  The repo root was computed with five `..` instead of six. Fixed with `git -C "$here" rev-parse --show-toplevel`.
+- `llvm-objdump -d out/jacobi2d.wasm` decodes the real `bench_run`, then prints a second `bench_run` whose locals are
+  hundreds of `invalid_type` (246 KB of output). On `out/quicksort.wasm` it ran for more than two minutes at about
+  70 % CPU and was stopped (the Bash call timed out at 120 s and moved to the background; `TaskStop`). I listed
+  function names with a small reader of the `name` section instead (scratchpad `wasm-names.mjs`).
+- Cleaning up that process with `pkill -f "llvm-objdump -d out/quicksort.wasm"` killed my own shell, whose command
+  line contained the pattern: `Exit code 144`. Nothing else was affected; the next command showed no `llvm-objdump`
+  left running.
+- `perf record` is not possible: `/proc/sys/kernel/perf_event_paranoid` is `4`. Instruction counts are static.
+- Not confirmed: why wazero does not fuse the loop compare with its branch (`setne; movzbq; test; jne`). Its
+  `MatchInstrOneOf` refuses the `icmp`, but seeing why needs the SSA printer, a source change.
+
+### What I learned
+- wazevo's SSA optimizer is minimal by design (dead blocks, redundant phis, nops, DCE, layout). It relies on the
+  producer having optimized the Wasm. The gap to native is therefore in the backend and the memory model, not in
+  missing high-level optimizations of the C code, which clang has done.
+- clang 18's wasm puts each address in an `i32.add` and uses `offset=0`, because the offset immediate is unsigned
+  and non-wrapping. Our compiler sees the same input.
+- Every module carried `memcpy`, `memmove` and `memset` even when unused: `bench.h` had marked them `used`, which
+  the wasm linker honours. That is harmless for call times; Step 6 removes it.
+
+### What was tricky to build
+- Telling the producer's choices from wazero's. The wasm listing shows what clang gave wazero (address adds, the
+  value carried in a local); everything beyond that in the x86 listing is wazero's (checks, reloads, spills,
+  rematerialized constants).
+
+### What warrants a second pair of eyes
+- The reference doc's instruction attribution for jacobi2d (25 check, 2 reload, 2 constant, 5 zero-extend, 4 spill
+  reloads, out of about 67) is counted by hand from one listing.
+
+### What should be done in the future
+- Phase 2: an option to emit explicit bounds checks in our x86-64 backend, so that the suite can time ours with and
+  without them (`--extra ours=… --extra ours-checked=…`) and split the gain into memory design and code generation.
+
+### Code review instructions
+- `reference/01-how-wazero-s-amd64-code-differs-from-native.md`.
+- Reproduce: `node apps/wasm/bench/build.ts`, then
+  `ttmp/.../scripts/03-wazero-disasm.sh jacobi2d /tmp/x` and read `/tmp/x/jacobi2d/3_*_bench_run.wazero.s`.
+
+### Technical details
+- The perf map's names are `[i/N]function:::::Lk` per block. The probe groups them by function and takes the lowest
+  address and the highest end.

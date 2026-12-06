@@ -10,7 +10,7 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: ""
+Summary: "The port of gb-riscv32's compiler, tests and tools to erasable TypeScript, layer by layer, each layer gated by npm run golden (1,728 regions), image-check, npm test, the generated files and the type check."
 LastUpdated: 2026-12-05T21:45:47.402320862-05:00
 WhatFor: ""
 WhenToUse: ""
@@ -18,12 +18,305 @@ WhenToUse: ""
 
 # Diary: typescript port
 
-<!-- Log entries in reverse chronological order (newest first) -->
+The port's subagent writes this diary (steps in chronological order). The main agent's diary is `01-diary.md`.
 
-## 2026-12-05 - Entry Title
+## Step 1: The brief, the baselines on unchanged main
 
-<!-- Log entry content -->
+I am the subagent that ports gb-riscv32's compiler, tests and tools (42 files, 8,886 lines of JavaScript) to
+TypeScript in the worktree `~/code/wesen/go-go-golems/gb-riscv32-wt/typescript`, branch `gbrv-013/typescript`. The
+rule that governs everything: the machine code may not change by a byte, and `tests/golden/` is never modified. Before
+touching a file I ran every gate on the unchanged tree (`1a3b4b6`, `main` `1e32fdf` plus the ticket workspace) to have
+the numbers the port must reproduce.
 
-## 2026-12-05 - Entry Title
+### Prompt Context
+**User prompt (verbatim):** "have we published the typsescript version? Can we port gb-riscv32 to typescript to make
+it more readable / robust?"
+**User prompt (verbatim, about the subagents):** "make sure the subagents keep diaries as well."
+**Assistant interpretation:** The main agent's brief to me: port `compiler/` (30 files), `tests/**` and `tools/*.mjs`
+to erasable TypeScript that node runs directly, in layers (leaves first), `git mv` for every file, one commit per
+layer with all gates green; real types for the core data; no behaviour change; readability refactors afterwards, each
+gated by `npm run golden`; the toolkit's ten importers typed against 0.2.0's declarations once it is on npm.
+**Inferred user intent:** A compiler that is easier to read and harder to break, provably the same compiler.
+**Commit (code):** N/A (baselines only)
 
-<!-- Previous log entry -->
+### What I did
+- Read `AGENTS.md`, `README.md`, the ticket's `01-diary.md` Step 1, GBRV-012's diary Step 4 (how the compiler moved
+  onto the toolkit), the toolkit's `tsconfig.json`, `package.json` and README, and `apps/wasm/src/ir.ts` in the
+  `ctk-006/wasm` worktree (how a typed IR is defined: `tk.fragment(…).define<Ops<…>>`, `ValueOf`, `AnyValue`).
+- Import graph of the 42 files (`grep -oE "from '[^']+'"`): `sm83/spec.js` imports `sem/core.js`, and
+  `rv32/encode.js` imports `rv32/mclean.js` (which imports the toolkit), so the first layer is not closed under
+  imports: during the port `tsconfig.json` has `allowJs` (with `checkJs` off), so a TypeScript file may import a file
+  that is still JavaScript; it goes when the last file is ported.
+- `npm install --save-exact -D typescript@7.0.2 @types/node@24.19.4` (the toolkit's versions). Both are older than
+  the `min-release-age = 7` limit (7.0.2: 2026-07-08; 24.19.4: 2026-11-25), so no `--before` override was needed.
+  `npx tsc --version` → `Version 7.0.2`.
+- Benchmark check before the heavy runs: `ps -eo pid,args | grep -E 'bench/run.ts|bench-native|bench-wazero' | grep
+  -v -E 'zsh -c|grep'` (plain `pgrep -f` also matches the shells of other agents whose command line contains the
+  pattern). Nothing was timing.
+
+### Why
+- Baselines first: the brief asks for `make cpu-test` and the regenerated `interp_ops.inc` "the same as before the
+  port", which needs a before.
+
+### What worked
+The baselines (unchanged tree, `1a3b4b6`):
+
+| gate | result |
+|---|---|
+| `npm run golden` | `sml: records equal; 265 regions, 0 differ; 68.1 s`, `metroid2: … 521 regions, 0 differ; 72.8 s`, `sml2: … 942 regions, 0 differ; 77.2 s`; exit 0, 3:39.9 wall (the host was loaded: load average 12.8 on 8 cores; GBRV-012 measured 1:26) |
+| `npm run image-check` | sml 265 regions, 1602 blocks, code 553016, image 806016 bytes, relocations `{"call":2853,"hi20":157,"lo12":157,"abs32":15914}`; metroid2 521, 2897, 831932, 1183772, `{"call":3715,"hi20":263,"lo12":263,"abs32":21440}`; sml2 942, 3888, 1337424, 1828668, `{"call":8588,"hi20":323,"lo12":323,"abs32":26512}`; each "placed at 4a000000, 4a123454, 40800000: 0 problems"; exit 0 |
+| `npm test` | tests 7, pass 7, fail 0 |
+| `node compiler/sm83/gen-interp.js` | `wrote …/runtime/gen/interp_ops.inc: 255 + 256 cases`; `git diff --exit-code runtime/gen` exit 0 |
+| `make cpu-test` | `gen-vectors: 500 opcodes, 1462272 vectors, 61.5 MB …`; `check-meta: 500 opcodes, 397896 vectors: 0 opcodes with metadata mismatches (0 findings)`; both `cpu_vectors` builds `0 mismatching vectors in 0 opcodes`; `cpu-test: PASS` |
+
+Extra fingerprints, to compare after each layer: `sha256sum build/cpu-vectors/vectors.bin` →
+`de1f97c748d01f59f550df607ba68e5b03584e262bffa0622e6015a85915be29`; the three images written by image-check:
+`sml.gbimg 41c6029a…20a4395ad`, `metroid2.gbimg 23567f35…cfb6ef56ed2`, `sml2.gbimg d639e9f6…f14ada08a`.
+
+### What didn't work
+- `find / -path '*/apps/wasm/src/ir.ts' …` to locate the wasm app ran past the 2-minute limit; stopped it.
+  `git worktree list` in compiler-toolkit showed it in `compiler-toolkit-wt/wasm` (branch `ctk-006/wasm`).
+
+### What I learned
+- TypeScript 7.0.2 is the native compiler (`tsc` from the `typescript` package); the toolkit checks with it.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- N/A
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- N/A
+
+### Technical details
+- Baseline outputs were kept in the session's scratchpad (`base/golden.txt`, `image.txt`, `test.txt`, `cpu.txt`).
+
+## Step 2: Toolkit 0.2.0 from npm, gated on its own
+
+While the first layer was half done (renames and types in `sm83/`, `sem/core`, uncommitted), the coordinator reported
+that `@go-go-golems/compiler-toolkit@0.2.0` is on npm and asked for the switch to be gated on its own before any
+typing against it. I set the layer aside (`git stash push -u`), switched the toolkit on the unchanged JavaScript, ran
+the golden check, committed, and restored the layer. The golden check passed; but I ran it while another agent's
+benchmark was timing, which the brief forbids (What didn't work).
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Coordinator's message (summary of its four points):** 0.2.0 is published (dist-tag `latest`, integrity
+`sha512-QFqdWIPnIZzSQjA+qC2++NQ/J7w4qhusWYkLxBkNz88dBfjtlMNb0rbyPqVxNJNmcVQjmB1nu8lebvt535Pq4Q==`, with provenance);
+install it with the one-off `--before` override and never change `min-release-age`; check `npm run golden` on 0.2.0
+before typing anything; and the user's decision on compiler-toolkit's `packages/rv32`, verbatim: "yes, gb-riscv32
+could use that package once it's ready and published" (not part of this port: gb-riscv32 keeps its own encoder; the
+diary is to say where the two would meet).
+**Assistant interpretation:** A commit of its own that changes only the dependency, proven by the golden check.
+**Inferred user intent:** If anything changes the machine code, know whether the toolkit or the port did it.
+**Commit (code):** 3597466 — "GBRV-013: @go-go-golems/compiler-toolkit 0.2.0 (typed, with declarations; the same
+JavaScript as 0.1.0)"
+
+### What I did
+- `git checkout package.json package-lock.json` (they held only the TypeScript devDependencies), then
+  `git stash push -u -m "gbrv-013 layer 1 in progress"`.
+- `npm view @go-go-golems/compiler-toolkit@0.2.0 version dist.integrity dist-tags --json`: version `0.2.0`, the
+  integrity above, `"latest": "0.2.0"`.
+- `npm install --save-exact @go-go-golems/compiler-toolkit@0.2.0` without the override, to see the guard work:
+  `npm error code ETARGET` / `No matching version found for @go-go-golems/compiler-toolkit@0.2.0 with a date before
+  11/28/2026, 10:05:30 PM.` Then `npm install --before="$(date -u +%Y-%m-%dT%H:%M:%SZ)" --save-exact
+  @go-go-golems/compiler-toolkit@0.2.0`: `package-lock.json` has `0.2.0`, the published integrity;
+  `node_modules/@go-go-golems/compiler-toolkit/dist/` has the `.d.ts` files. `npm config get min-release-age` → `7`
+  (unchanged).
+- `npm run golden` on the unchanged JavaScript with 0.2.0: `sml: records equal; 265 regions, 0 differ; 18.0 s`,
+  `metroid2: … 521 regions, 0 differ; 25.5 s`, `sml2: … 942 regions, 0 differ; 56.0 s`; exit 0; 1:40 wall.
+- Committed `package.json` and `package-lock.json` alone (3597466), `git stash pop`, and reinstalled the TypeScript
+  devDependencies (`npm install --save-exact -D typescript@7.0.2 @types/node@24.19.4`).
+
+### Why
+- The stash kept the commit to the dependency alone and the check on code that had no TypeScript in it.
+
+### What worked
+- The golden check: 1,728 regions, 0 differ, on 0.2.0.
+
+### What didn't work
+- **I ran the golden check during another agent's timing run.** The command was `ps -eo … | grep -E
+  'bench/run.ts|bench-native|bench-wazero' | grep -v …; … npm run golden …`: the check printed two timing processes
+  (`node apps/wasm/bench/run.ts --no-build --engines native,native-novec,wazero-compiler …` and `bench-native …
+  matmul.so 140 --runs 9 …`) and the command went on regardless, because the check printed instead of stopping. An
+  earlier wait (`until ! ps … ; do sleep 5; done`) had ended in a gap between two engines of the same run. The golden
+  check ran for 1:40 next to that run; its timings may be disturbed.
+- Correction: `scripts/03-wait-quiet.sh` waits until there has been no timing for a while (20 s by default), and the
+  coordinator's later rule is in it: the marker file `~/.cache/ctk-timing.active` counts as timing too. Every heavy
+  command from here on runs as `scripts/03-wait-quiet.sh && …`, right before the command.
+- `npm test` and `npm run image-check` on 0.2.0 alone never ran: I stopped their waiting job after more than ten
+  minutes of timing, to go on with the layer. The layer-1 gates run them on 0.2.0 (Step 3).
+
+### What I learned
+- npm's `min-release-age` refuses a release younger than its limit with `ETARGET` ("No matching version found … with a
+  date before …"), not with a message about age.
+
+### What was tricky to build
+- `git stash pop` restores staged renames as an added `.ts` plus an unstaged deletion of the `.js`; `git add -A` on
+  the paths at commit time makes git see the rename again.
+
+### What warrants a second pair of eyes
+- Whether the other agent's benchmark numbers from about 22:06-22:08 should be rerun.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `git show 3597466` (two files). Validate with `npm run golden`.
+
+### Technical details
+- Where gb-riscv32 and compiler-toolkit's `packages/rv32` would meet: gb-riscv32's encoder is `compiler/rv32/isa.ts`
+  (RV32IM encodings, register numbers, the calling convention), `rvc.ts` (RV32C and GNU as's choice of a compressed
+  form per printed line) and `encode.ts` (gas's branch relaxation, ld's call relaxation and alignment, relocations for
+  code images). Its input is the machine function in the book's shape (`mclean.view`: blocks of `{ op, rd, rs1, rs2,
+  imm, cc, target, sym, … }`), its output bytes plus relocations that `compiler/image.ts` writes into images. A switch
+  would replace those three files behind `encode(tm, fns, opts)` and would have to reproduce gas's and ld's sizes
+  exactly; `npm run golden` and `npm run image-check` are the gates for it.
+
+## Step 3: Layer 1 — sm83/, sem/core, rv32/{isa,rvc,encode} in TypeScript
+
+The first layer: the SM83 table and its interpreter generator, the SM83 specification and sem's core it is written in,
+and the RV32 encoder (base ISA, RVC, the encoder with relaxation and relocations). Seven files, in two commits: the
+renames alone (so that git follows each file), then the types. All gates are green, and the three code images equal the
+baseline's in every field but the info string (it names the compiler and the toolkit, which changed).
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** The leaves of the import graph first; real types for SM83 instructions, sem's
+expressions and statements, RV32 formats and registers; no change in behaviour.
+**Inferred user intent:** see Step 1.
+**Commit (code):** 231c70a — "GBRV-013 layer 1, renames: sm83/, sem/core, rv32/{isa,rvc,encode} to .ts (content
+unchanged but the imports)"; 8fafe49 — "GBRV-013 layer 1, types: the SM83 table and specification, sem's core, the
+RV32 encoder"
+
+### What I did
+- `git mv` of `compiler/sm83/{sm83,spec,gen-interp}.js`, `compiler/sem/core.js`, `compiler/rv32/{isa,rvc,encode}.js`
+  to `.ts`; `scripts/01-retarget-imports.mjs` pointed every importer at the new names (it rewrites the specifiers that
+  resolve to an old path). `tsconfig.json` (the toolkit's options plus `allowJs: true, checkJs: false` for the port,
+  `include: compiler, tests, tools`), `npm run typecheck` (`tsc -p tsconfig.json`), `engines.node >=22.18` (type
+  stripping without a flag), the Makefile's `interp_ops.inc`, `SPEC` and `$(CPU_VEC)` rules, and CI (node 24, a type
+  check step after `npm ci`, `node compiler/sm83/gen-interp.ts`).
+- Types:
+  - `sm83.ts`: `Entry`, a discriminated union on `kind`: `cond` exactly on `jpcc|jrcc|callcc|retcc`, `target` exactly
+    on `rst`; `Kind`, `Writes`, `Def`, `Reg8`, `Flag`, `Operands`, `Decoded`, `Read`. The tables `R8`, `RP`, `CC`, `ALU`
+    are `as const`.
+  - `sem/core.ts`: `Expr` (on `k`: const, loc, tmp, imm, op) and `Stmt` (on `s`: let, set, ifetch, load, store, tick,
+    if) as discriminated unions; `MachineSpec`, `Machine`, `BusRegion`, `Template`, `Builder` (every method of the
+    builder `b`), `EvalEnv`/`ExecEnv`, `Io`, `TimedPath`.
+  - `isa.ts`: `Reg`, the op names by format (`RTypeOp`, `ITypeOp`, `ShiftIOp`, `LoadOp`, `StoreOp`, `BranchOp`,
+    `PseudoOp`, `MOp`), `MInst` (the machine instruction in the book's shape), `Insn`, and `Fields = Required<Insn>`
+    for code where the op says which fields are there. The format tables are typed by their ops; the lookups by op
+    (`RTYPE[op]`, …) became type guards (`isRType(op)`, …) that make the same test the code made (`!!` where it tested
+    truthiness, `!== undefined` where it tested that).
+  - `rvc.ts`: `Piece = [n: 2 | 4, word]`; `encode.ts`: `Section`, `Item`, `Table`, `Reloc`, `EncodeOptions`, `Encoded`.
+- `encodeModule` (encode.js), not exported and called nowhere, is gone (`noUnusedLocals` found it); the header now
+  describes `encodeModules`.
+- To commit the renames alone after the typing was done: copied the typed files aside, wrote `git show HEAD:<f>.js`
+  under the `.ts` names, retargeted the imports, committed, then put the typed files back and committed again.
+
+### Why
+- Two commits: with the types in the same commit, git's rename detection lost `isa`, which the typing changed by more
+  than half; a rename commit keeps `git log --follow` and blame working.
+
+### What worked
+Gates on 8fafe49 (run in a copy of the commit, `git archive 8fafe49`, so that work on layer 2 could go on;
+`scripts/04-gates.sh`, the heavy gates each behind `scripts/03-wait-quiet.sh`):
+
+| gate | result |
+|---|---|
+| `npm run typecheck` | exit 0 |
+| `npm test` | tests 7, pass 7, fail 0 |
+| `node compiler/sm83/gen-interp.ts` | `wrote …/runtime/gen/interp_ops.inc: 255 + 256 cases`; `git diff --exit-code runtime/gen` exit 0 |
+| `make cpu-test` | `gen-vectors: 500 opcodes, 1462272 vectors, 61.5 MB`; `check-meta: … 0 opcodes with metadata mismatches (0 findings)`; both `cpu_vectors` runs `0 mismatching vectors in 0 opcodes`; `cpu-test: PASS`; `vectors.bin` sha256 `de1f97c7…5915be29` (the baseline's) |
+| `npm run golden` | `sml: records equal; 265 regions, 0 differ`, `metroid2: … 521 regions, 0 differ`, `sml2: … 942 regions, 0 differ`; exit 0 |
+| `npm run image-check` | sml 265 regions, 1602 blocks, code 553016, image 806016 bytes; metroid2 521, 2897, 831932, 1183772; sml2 942, 3888, 1337424, 1828668; 0 problems each; exit 0 |
+| images vs the baseline's (`scripts/05-image-diff.mjs`) | `sml.gbimg: same but the info`, `metroid2.gbimg: same but the info`, `sml2.gbimg: same but the info` |
+
+### What didn't work
+- The first heavy-gate run waited behind `~/.cache/ctk-timing.active` for over ten minutes; I stopped it and ran the
+  gates on a copy of the commit instead, so layer 2 could start meanwhile.
+- I overwrote `04-gates.sh` (to add the image comparison) while a run of the same script was waiting in the copy: `sh`
+  reads a script as it goes, so that run could not be trusted. Stopped it (TaskStop) and ran it again from the start.
+- In zsh, `PAIRS="a b c"; for p in $PAIRS` loops once over the whole string (`cp: cannot stat 'compiler/sm83/sm83
+  compiler/sm83/spec …'`): zsh does not split unquoted parameters. Used an array (`PAIRS=(…)`) instead.
+- TypeScript errors on the way, each fixed: `illegal()` in sm83 (TS2322: the draft object is not an `Entry`; `as
+  Entry`), `type Rd = Reg, Rs = Reg, K = number;` (TS1005; one declaration each), `CA.sub` possibly undefined (`!`),
+  `C.isC(mi.rs1)` with `rs1` optional (`!`: the op says it is there), `encodeModule` unused (TS6133).
+
+### What I learned
+- The images' sha256 cannot be the gate across this port: the image's info string carries `compilerId()`, a hash of
+  the compiler's sources and the toolkit's version, so every commit changes it and with it the image CRC. The
+  comparison that matters is every other field, the code bytes above all: `05-image-diff.mjs`.
+- That hash read only `.js` and `.json` files (Step 4).
+
+### What was tricky to build
+- `Entry`: `cond` and `target` exist on some kinds only, and the table builder fills an entry in steps; a draft type
+  for the steps and one cast where an entry is complete kept the union exact without changing the builder's code.
+- The guards: `RTYPE[op]` was tested by truthiness in some places and against `undefined` in others; each guard keeps
+  the test of the place it replaced (an entry `0` would tell them apart).
+
+### What warrants a second pair of eyes
+- `isa.ts`'s guards, against the lookups they replace (`git show 8fafe49 -- compiler/rv32/isa.ts compiler/rv32/rvc.ts`).
+
+### What should be done in the future
+- `runtime/gen/interp_ops.inc` says it was generated by `compiler/sm83/gen-interp.js from compiler/sm83/sm83.js`: a
+  stale name now, kept because the generated file must stay byte-identical (the gen gate). Change both in one commit
+  after the port, if wanted (the runtime's C comments also name `.js` files).
+
+### Code review instructions
+- `git show 231c70a --stat` (renames), `git show 8fafe49`. Validate: `npm run typecheck && npm test && npm run golden`.
+
+### Technical details
+- `encode.ts` still imports `mclean.js` (layer 3), through `allowJs`.
+- Info strings: baseline `compiler=gb-riscv32 0.1.0 (compiler sha256 53e85d0f2a6a, toolkit 0.1.0)`, layer 1
+  `(compiler sha256 66e648741e56, toolkit 0.2.0)`.
+
+## Step 4: The compiler id ignored the TypeScript sources
+
+`compilerId()` (compiler/image.js) names the compiler in each image's info by a sha256 of `compiler/`'s files, but it
+took only `.js` and `.json`: each file the port renamed dropped out of the hash, and at the end it would have hashed
+the layout JSON alone. A fix that changes no machine code, so it got its own commit with a test.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** The brief's rule for non-output fixes: its own commit, with a test.
+**Inferred user intent:** An image says which compiler made it; that must stay true across the port.
+**Commit (code):** a22e361 — "GBRV-013: the compiler id hashes the TypeScript sources too (it took only .js and .json)"
+
+### What I did
+- New test in `tests/image/image.test.mjs`: the files `compilerSources()` hashes are every file under `compiler/`.
+  With only the export added (`compilerSources`, the same filter), it failed, listing the 19 `.ts` files (`node --test
+  tests/image/image.test.mjs` → the deepEqual diff with `- '…/compiler/frontend/build.ts'`, …). With `.ts` in the
+  filter: `tests 5, pass 5, fail 0`.
+
+### Why
+- Found while checking the images: the hash would have stopped telling compilers apart.
+
+### What worked
+- The test failed before and passes after; `compilerId()` → `gb-riscv32 0.1.0 (compiler sha256 a413c3a7392a, toolkit
+  0.2.0)`.
+
+### What didn't work
+- N/A
+
+### What I learned
+- N/A
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- N/A
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `git show a22e361`; `node --test tests/image/image.test.mjs`.
+
+### Technical details
+- N/A

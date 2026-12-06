@@ -22,7 +22,7 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { cardinality, joinCost, joinEstimate, selectEstimate, sortCost } from './cost.ts';
 import type { Estimates, NodeEstimate } from './cost.ts';
-import { canOverflow, canonical, conjunction } from './expr.ts';
+import { canOverflow, canonical, conjunction, conjuncts } from './expr.ts';
 import { catalogOf } from './logical.ts';
 import type { LogicalFn, LogicalValue } from './logical.ts';
 import { csgCmpPairs, neighbours } from './dpccp.ts';
@@ -82,6 +82,8 @@ export interface BlockPlan {
   readonly rows: number;
   /** `current` when no tree was cheaper than the block's own */
   readonly method: 'dpccp' | 'greedy' | 'current';
+  /** the block's own tree and its cost */
+  readonly current: { readonly tree: JoinTree; readonly cost: number };
 }
 
 const lowest = (mask: number) => 31 - Math.clz32(mask & -mask);
@@ -197,9 +199,10 @@ export function planBlock(block: Block, estimates: Estimates, options: { readonl
     if (!(neighbours(adj, a.mask) & b.mask)) legal = false;
     return { ...join(a, b, false), tree: t };
   })(block.tree);
+  const own = { tree: current.tree, cost: current.cost };
   if (legal && !(best.cost < current.cost * (1 - MARGIN)))
-    return { tree: current.tree, cost: current.cost, rows: current.est.rows, method: 'current' };
-  return { tree: best.tree, cost: best.cost, rows: best.est.rows, method };
+    return { tree: current.tree, cost: current.cost, rows: current.est.rows, method: 'current', current: own };
+  return { tree: best.tree, cost: best.cost, rows: best.est.rows, method, current: own };
 }
 
 /** The planned blocks of a query: each reorderable block with its plan. */
@@ -209,6 +212,35 @@ export function planBlocks(fn: LogicalFn, options: { readonly dpLimit?: number }
     .filter(b => !b.refusal)
     .map(block => ({ block, plan: planBlock(block, estimates, options) }));
 }
+/** A join tree as text, a scan leaf by its alias: `(f ⋈ b) ⋈ (p ⋈ c)`. */
+export function showTree(t: JoinTree, block: Block<LogicalValue>): string {
+  const label = (id: string) => {
+    const leaf = block.leaves.find(l => idOf(l) === id)!;
+    return leaf.is('scan') ? leaf.alias : id;
+  };
+  const show = (t: JoinTree, top: boolean): string =>
+    'leaf' in t ? label(t.leaf) : `${top ? '' : '('}${show(t.join[0], false)} ⋈ ${show(t.join[1], false)}${top ? '' : ')'}`;
+  return show(t, true);
+}
+
+/** The planner's view of a query, as text: every block, its tree and cost, the tree chosen, or why it is refused. */
+export function describeBlocks(fn: LogicalFn, options: { readonly dpLimit?: number } = {}): string[] {
+  const estimates = fn.get(cardinality);
+  return blocksOf<LogicalValue>(fn, catalogOf(fn.module!)).map(block => {
+    const head = `block ${idOf(block.root)}, ${block.leaves.length} tables`;
+    if (block.refusal) return `${head}: not reordered, ${block.refusal}`;
+    const plan = planBlock(block, estimates, options);
+    const lines = [`${head}, planned by ${plan.method === 'current' ? (block.leaves.length <= (options.dpLimit ?? DP_LIMIT) ? 'dpccp' : 'greedy') : plan.method}`];
+    lines.push(`  as bound  ${showTree(plan.current.tree, block)}  [cost ${plan.current.cost}]`);
+    lines.push(
+      plan.method === 'current'
+        ? '  kept: no tree is cheaper'
+        : `  chosen    ${showTree(plan.tree, block)}  [cost ${plan.cost}, rows ${plan.rows}]`,
+    );
+    return lines.join('\n');
+  });
+}
+
 /** The planner's join orders for a query: per block root id, its tree. */
 export const planJoins = (fn: LogicalFn, options: { readonly dpLimit?: number } = {}): JoinOrders =>
   Object.fromEntries(planBlocks(fn, options).map(({ block, plan }) => [idOf(block.root), plan.tree]));
@@ -301,16 +333,28 @@ export function rebuild(fn: LogicalFn, trees: JoinOrders): string[] {
     const nodes = rebuildBlock(block, tree, used);
     if (sameRecords(records(block), nodes)) continue;
     const byId = new Map<string, LogicalValue>(block.leaves.map(l => [idOf(l), l]));
+    const old = new Map(block.interior.map(v => [idOf(v), v]));
     const b = fn.builder(block.root);
-    // records in post-order: inputs are built first
+    // records in post-order: inputs are built first. Each new operator records the old operators whose conjuncts it
+    // applies (a cross product: the old operator of its id, or the block's root), so its trace reaches the SQL text.
+    const from = new Map<string, Set<LogicalValue>>();
+    for (const c of block.conjuncts) {
+      const k = canonical(c.expr);
+      if (!from.has(k)) from.set(k, new Set());
+      from.get(k)!.add(old.get(c.origin)!);
+    }
+    const originsOf = (id: string, e: Expr) => {
+      const vs = new Set(conjuncts(e).flatMap(c => [...(from.get(canonical(c)) ?? [])]));
+      return vs.size ? [...vs] : [old.get(id) ?? block.root];
+    };
     const built = (id: string): LogicalValue => {
       const known = byId.get(id);
       if (known) return known;
       const n = nodes.get(id)!;
-      const v =
-        n.op === 'select'
-          ? b.select(built(n.input), { pred: n.pred })
-          : b.join(built(n.left), built(n.right), { cond: n.cond });
+      const left = n.op === 'select' ? built(n.input) : built(n.left);
+      const right = n.op === 'join' ? built(n.right) : undefined;
+      b.origin(...originsOf(id, n.op === 'select' ? n.pred : n.cond));
+      const v = n.op === 'select' ? b.select(left, { pred: n.pred }) : b.join(left, right!, { cond: n.cond });
       byId.set(id, v.named(id));
       return v;
     };

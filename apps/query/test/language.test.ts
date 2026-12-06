@@ -5,7 +5,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 import { bindQuery, compile, evaluate, execute, parseQuery, QueryError, SourceError } from '../src/index.ts';
+import { readDatabase } from '../src/database.ts';
+import { describeBlocks } from '../src/planner.ts';
 
 const T = 'CREATE TABLE t (a INT, b STRING NULL, f FLOAT, PRIMARY KEY (a));\nCREATE TABLE u (a INT, c BOOL);\n';
 const ERRORS: [string, string][] = [
@@ -78,7 +81,20 @@ test("a compiled operator's history leads back to the SQL text it came from", ()
   const text = String(join.trace());
   assert.match(text, /lower/);
   assert.match(text, /QUERY j AS SELECT t\.a FROM t, u WHERE t\.a = u\.a AND u\.c;\s+j\.sql:3:\d+/);
+  // a join the join-order pass rebuilt leads, through the rule that moved it, to the JOIN … ON it applies
+  const star = corpusSource('star');
+  const reordered = compile(star, { file: 'star.sql' }).physical.fn('member_categories');
+  const rows = reordered.values().find(v => v.name === 'n5')!.trace().rows;
+  assert.deepEqual(
+    rows.map(r => r.how),
+    ['lower', 'join-order; sequence: moved to entry', 'push-selections: push-selection-join-right', '', 'star.sql:37:40'],
+  );
+  assert.match(rows.at(-1)!.text, /JOIN buyers b ON f\.buyer = b\.id/);
 });
+
+function corpusSource(schema: string) {
+  return readFileSync(new URL(`../corpus/${schema}.sql`, import.meta.url), 'utf8');
+}
 
 const cli = fileURLToPath(new URL('../src/cli.ts', import.meta.url));
 const corpusFile = (s: string) => fileURLToPath(new URL(`../corpus/${s}.sql`, import.meta.url));
@@ -88,10 +104,61 @@ test('the CLI prints the stages, the strategy and the results, as the workbench 
   const out = run(corpusFile('shop'), '--query', 'revenue', '--rows', '2');
   assert.match(out, /^Logical \(the binder\)/);
   assert.match(out, /revenue: optimizer · optimizer [\d.]+, syntactic [\d.]+, naive [\d.]+/);
-  // the workbench's CLI prints the same result on the same database (tools/query.mjs, seed 138)
-  assert.match(out, /Result revenue \(\d+ rows, \d+ work\)\n\["city","n","revenue"\]/);
+  // the workbench's CLI prints the same rows and work on the same database (tools/query.mjs, seed 138)
+  assert.match(out, /\nResults\n\nrevenue \(\d+ rows, \d+ work\)\n\["city","n","revenue"\]/);
+  // sections on request, in their fixed order
+  const sections = run(corpusFile('star'), '--query', 'member_categories', '--stage', 'strategy,joins');
+  assert.deepEqual(sections.match(/^(Join order|Strategy)\b/gm), ['Join order', 'Strategy']);
+  assert.match(sections, /block n7, 4 tables, planned by dpccp\n  as bound  \(\(f ⋈ p\) ⋈ c\) ⋈ b/);
   assert.match(run(corpusFile('shop'), '--trace', 'revenue/n3'), /source .* shop\.sql:\d+:\d+/);
   const bad = spawnSync(process.execPath, ['--conditions=ctk-source', cli, corpusFile('shop'), '--query', 'nope'], { encoding: 'utf8' });
   assert.equal(bad.status, 1);
   assert.equal(bad.stderr.trim(), 'unknown query nope');
+});
+
+test('the CLI runs the queries on a database given as JSON, and reports a source error with its file', () => {
+  const tour = fileURLToPath(new URL('../examples/tour.sql', import.meta.url));
+  const data = fileURLToPath(new URL('../examples/tour.json', import.meta.url));
+  const out = run(tour, '--data', data, '--stage', 'results', '--query', 'by_city');
+  assert.equal(out, 'Results\n\nby_city (3 rows, 16 work)\n["city","n","aged","mean_age"]\n[null,1,1,41]\n["Bergen",2,1,52]\n["Oslo",2,2,32.5]\n');
+  const error = fileURLToPath(new URL('../examples/error.sql', import.meta.url));
+  const bad = spawnSync(process.execPath, ['--conditions=ctk-source', cli, '--stage', 'logical', error], { encoding: 'utf8' });
+  assert.equal(bad.status, 1);
+  assert.equal(bad.stderr.trim(), `${error}:4:14: ungrouped column people.name`);
+});
+
+test('a JSON database is checked against the catalog', () => {
+  const source = `${T}QUERY q AS SELECT a FROM t;`;
+  const catalog = bindQuery(parseQuery(source), source).meta.catalog;
+  const cases: [unknown, string][] = [
+    [[], 'data: expected an object of tables'],
+    [{ v: [] }, 'data: unknown table v'],
+    [{ t: {} }, 'data: table t: expected an array of rows'],
+    [{ t: [[1, 'x']] }, 'data: table t, row 1: expected an array of 3 values (a, b, f)'],
+    [{ t: [[1.5, 'x', 0]] }, 'data: table t, row 1: column a is INT NOT NULL, got 1.5'],
+    // a key column is never NULL
+    [{ t: [[1, null, 0], [null, 'x', null]] }, 'data: table t, row 2: column a is INT NOT NULL, got null'],
+    [{ t: [[1, null, 0], [1, 'x', 2]] }, 'data: table t, row 2: duplicate key [1]'],
+  ];
+  for (const [data, message] of cases) assert.throws(() => readDatabase(catalog, data), { message });
+  assert.deepEqual(readDatabase(catalog, { t: [[1, null, 0.5]] }), { t: [[1, null, 0.5]], u: [] });
+});
+
+test('the join planner leaves a block whose conjunct can raise as bound, and plans greedily above its limit', () => {
+  const tables = ['a', 'b', 'c'].map((t, i) => `CREATE TABLE ${t} (id INT NOT NULL, v INT, PRIMARY KEY (id));\nSTATS ${t} ROWS ${10 ** (i + 1)};`);
+  const source = `${tables.join('\n')}
+QUERY shifted AS SELECT a.id, c.v FROM a JOIN b ON a.v + 1 = b.id JOIN c ON b.v = c.id;
+QUERY plain AS SELECT a.id, c.v FROM c JOIN b ON c.v = b.id JOIN a ON b.v = a.id;`;
+  const { rewritten, chosen } = compile(source);
+  assert.deepEqual(describeBlocks(rewritten.fn('shifted')), [
+    'block n5, 3 tables: not reordered, a conjunct can raise (arithmetic): a reordering evaluates it on other rows',
+  ]);
+  const shape = (fn: any) => fn.values('join').map((j: any) => j.args.map((a: any) => a.name).join(' ⋈ '));
+  assert.deepEqual(shape(chosen.fn('shifted')), shape(rewritten.fn('shifted')));
+  const dp = describeBlocks(rewritten.fn('plain'));
+  const greedy = describeBlocks(rewritten.fn('plain'), { dpLimit: 2 });
+  assert.match(dp[0], /^block n5, 3 tables, planned by dpccp\n/);
+  assert.match(greedy[0], /^block n5, 3 tables, planned by greedy\n/);
+  assert.equal(greedy[0].split('\n').slice(1).join('\n'), dp[0].split('\n').slice(1).join('\n'));
+  assert.match(dp[0], /\n  as bound  \(c ⋈ b\) ⋈ a  \[cost 2540\]\n  chosen    c ⋈ \(b ⋈ a\)  \[cost 2270, rows 10\]$/);
 });

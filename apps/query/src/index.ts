@@ -16,3 +16,4 @@ export type { CompileOptions } from './compile.ts';
 export { compareResult } from './compare.ts';
 export { printPlan } from './print.ts';
 export { normalForm, skeleton, exprText } from './normal-form.ts';
+export { readDatabase } from './database.ts';

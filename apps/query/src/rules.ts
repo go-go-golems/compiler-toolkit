@@ -12,7 +12,9 @@
 // `.run` pass that walks the plan from the root.
 //
 // A rule keeps the ids of the operators it moves: the replacement is named after the value it stands for, and an
-// operator a rule creates gets an id minted from the one it came from (`n4` gives `n4.1`, then `n4.2`).
+// operator a rule creates gets an id minted from the one it came from (`n4` gives `n4.1`, then `n4.2`). A rule that
+// rebuilds an inner operator of its pattern (the join below a pushed selection) records it as the new operator's
+// origin (`b.origin(j)`), so a trace of the join leads to its JOIN … ON and the selection's to its WHERE.
 //
 // Side conditions beyond the textbook's: the evaluator's errors are strict (every operator evaluates its expressions
 // on every row it is defined on), so a rule that changes the rows an expression is evaluated on requires that
@@ -106,18 +108,29 @@ export const pushRules = tk
   .rule('push-selection-join-left')
   .match('s@select(j@join(E, F))')
   .when(({ s, j, E }) => subset(reads(s.pred), columnsOf(E)) && safe(s.pred) && safe(j.cond))
-  .to(({ s, j, E, F }, b) => b.join(b.select(E, { pred: s.pred }).named(name(s)), F, { cond: j.cond }).named(name(j)))
+  .to(({ s, j, E, F }, b) => {
+    const pushed = b.origin(s).select(E, { pred: s.pred }).named(name(s));
+    return b.origin(j).join(pushed, F, { cond: j.cond }).named(name(j));
+  })
   // R2, mirrored: σ_p(E ⋈_c F) → E ⋈_c σ_p(F) when p reads only F's columns
   .rule('push-selection-join-right')
   .match('s@select(j@join(E, F))')
   .when(({ s, j, F }) => subset(reads(s.pred), columnsOf(F)) && safe(s.pred) && safe(j.cond))
-  .to(({ s, j, E, F }, b) => b.join(E, b.select(F, { pred: s.pred }).named(name(s)), { cond: j.cond }).named(name(j)))
+  .to(({ s, j, E, F }, b) => {
+    const pushed = b.origin(s).select(F, { pred: s.pred }).named(name(s));
+    return b.origin(j).join(E, pushed, { cond: j.cond }).named(name(j));
+  })
   // R3: σ_p(E ⋈_c F) → E ⋈_{c AND p} F; p safe (it is evaluated on every pair); after R2, it takes the selections
   // that read both sides
   .rule('selection-into-join')
   .match('s@select(j@join(E, F))')
   .when(({ s }) => safe(s.pred))
-  .to(({ s, j, E, F }, b) => b.join(E, F, { cond: conjunction([...conjuncts(j.cond), ...conjuncts(s.pred)]) }).named(name(j)))
+  .to(({ s, j, E, F }, b) =>
+    b
+      .origin(j, s)
+      .join(E, F, { cond: conjunction([...conjuncts(j.cond), ...conjuncts(s.pred)]) })
+      .named(name(j)),
+  )
   // R4: σ_p(γ_{G;A}(E)) → γ_{G;A}(σ_p(E)) when p reads only G, G is not empty, no aggregate can raise, p safe
   .rule('push-selection-aggregate')
   .match('s@select(g@aggregate(E))')
@@ -128,22 +141,27 @@ export const pushRules = tk
       g.aggs.every((a: { fn: string; arg?: Expr }) => a.fn !== 'sum' && a.fn !== 'avg' && (!a.arg || safe(a.arg))) &&
       safe(s.pred),
   )
-  .to(({ s, g, E }, b) =>
-    b.aggregate(b.select(E, { pred: s.pred }).named(name(s)), { group: g.group, aggs: g.aggs }).named(name(g)),
-  )
+  .to(({ s, g, E }, b) => {
+    const pushed = b.origin(s).select(E, { pred: s.pred }).named(name(s));
+    return b.origin(g).aggregate(pushed, { group: g.group, aggs: g.aggs }).named(name(g));
+  })
   // R5: σ_p(π_X(E)) → π_X(σ_{p[X]}(E)); p and X's expressions safe
   .rule('push-selection-project')
   .match('s@select(p@project(E))')
   .when(({ s, p }) => safe(s.pred) && p.exprs.every((x: { expr: Expr }) => safe(x.expr)))
   .to(({ s, p, E }, b) => {
     const pred = substitute(s.pred, new Map(p.exprs.map((x: { id: string; expr: Expr }) => [x.id, x.expr])));
-    return b.project(b.select(E, { pred }).named(name(s)), { exprs: p.exprs }).named(name(p));
+    const pushed = b.origin(s).select(E, { pred }).named(name(s));
+    return b.origin(p).project(pushed, { exprs: p.exprs }).named(name(p));
   })
   // R6: σ_p(τ_K(E)) → τ_K(σ_p(E)); p and the keys safe (a stable sort of a filtered list is the filtered sorted list)
   .rule('push-selection-sort')
   .match('s@select(t@sort(E))')
   .when(({ s, t }) => safe(s.pred) && t.keys.every((k: { expr: Expr }) => safe(k.expr)))
-  .to(({ s, t, E }, b) => b.sort(b.select(E, { pred: s.pred }).named(name(s)), { keys: t.keys }).named(name(t)));
+  .to(({ s, t, E }, b) => {
+    const pushed = b.origin(s).select(E, { pred: s.pred }).named(name(s));
+    return b.origin(t).sort(pushed, { keys: t.keys }).named(name(t));
+  });
 
 /** R9: an aggregate's rows are distinct on its grouping columns, so a DISTINCT over it, or over a projection that keeps
  * every grouping column, is the identity. */

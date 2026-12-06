@@ -303,7 +303,9 @@ only when the address is the same value (plus a constant):
 - **`tre.ts`**, accumulator recursion elimination, as LLVM does it: in a function without a frame whose returns have
   the form `return X + f(args)` (f itself; constants added after the call count too), the call becomes a jump back to
   the start with new parameters, and X goes into an accumulator. `fib(k - 1) + fib(k - 2)` then makes one call per
-  level, not two. Integer addition wraps, so it is associative, and the order of evaluation is kept;
+  level, not two. Integer addition wraps, so it is associative, and the order of evaluation is kept. A small body's
+  first iteration runs as a copy before the loop, where the accumulator is still 0, so the base case is tested before
+  any call and the backend returns from it without saving registers (as clang's fib does);
 - **`licm.ts`**, loop-invariant code motion: in each loop, innermost first, sums are regrouped so that their
   invariant terms form one subtree (an offset too large for an RV32 immediate counts as one), then each maximal
   invariant subtree worth a register (`i * 768`, a table's address `0x4400`) is computed once into a local set just
@@ -438,52 +440,54 @@ producers of wasm, with the engine fixed. On packages/rv32's P4 cycle model, whi
 without timing noise (at an eighth of the board's n, with the ROM's f64 costs; CTK-007 `scripts/81-model-bench.ts`,
 CTK-008 `scripts/20-bench-images.ts` and `25-model-table.py`), ctk-c's code over clang's, as each C3 pass was added:
 
-| benchmark | clang Mcycles | ctk-c before C3 | + CSE | + constants outward | + LICM | + TRE | + load CSE | instructions, before → after |
-|---|--:|--:|--:|--:|--:|--:|--:|--:|
-| fib | 40.96 | 1.491 | 1.491 | 1.491 | 1.491 | 1.210 | 1.210 | 1.488 → 1.170 |
-| sieve | 1375.04 | 1.036 | 1.036 | 1.036 | 1.036 | 1.036 | 1.036 | 1.285 → 1.285 |
-| matmul | 170.86 | 1.094 | 1.088 | 1.109 | 1.037 | 1.037 | 1.037 | 1.890 → 1.345 |
-| nbody | 39.07 | 0.992 | 0.992 | 0.992 | 0.992 | 0.992 | 0.993 | 0.969 → 0.972 |
-| mandelbrot | 94.03 | 1.018 | 1.018 | 1.018 | 1.018 | 1.018 | 1.018 | 0.975 → 0.975 |
-| fannkuch | 121.57 | 1.728 | 1.381 | 1.351 | 1.351 | 1.351 | 1.351 | 1.717 → 1.335 |
-| sha256 | 42.18 | 1.444 | 1.283 | 1.131 | 1.131 | 1.131 | 1.051 | 1.448 → 1.062 |
-| chacha20 | 54.63 | 0.935 | 0.900 | 0.893 | 0.880 | 0.880 | 0.871 | 0.987 → 0.923 |
-| crc32 | 46.40 | 1.137 | 1.137 | 1.137 | 0.964 | 0.964 | 0.964 | 1.136 → 0.964 |
-| quicksort | 52.65 | 1.365 | 1.294 | 1.241 | 1.241 | 1.241 | 1.241 | 1.397 → 1.240 |
-| xorshift64 | 43.75 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 → 1.029 |
-| jacobi2d | 57.19 | 1.067 | 1.042 | 1.033 | 1.012 | 1.012 | 1.012 | 1.669 → 1.105 |
-| binary_trees | 725.96 | 1.279 | 1.262 | 1.269 | 1.269 | 1.178 | 1.095 | 1.400 → 1.168 |
-| **geomean** | | **1.181** | **1.138** | **1.123** | **1.100** | **1.076** | **1.063** | **1.305 → 1.112** |
+| benchmark | clang Mcycles | ctk-c before C3 | + CSE | + constants outward | + LICM | + TRE | + load CSE | + peeling | instructions, before → after |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| fib | 40.96 | 1.491 | 1.491 | 1.491 | 1.491 | 1.210 | 1.210 | 1.066 | 1.488 → 1.051 |
+| sieve | 1375.04 | 1.036 | 1.036 | 1.036 | 1.036 | 1.036 | 1.036 | 1.036 | 1.285 → 1.285 |
+| matmul | 170.86 | 1.094 | 1.088 | 1.109 | 1.037 | 1.037 | 1.037 | 1.037 | 1.890 → 1.345 |
+| nbody | 39.07 | 0.992 | 0.992 | 0.992 | 0.992 | 0.992 | 0.993 | 0.993 | 0.969 → 0.972 |
+| mandelbrot | 94.03 | 1.018 | 1.018 | 1.018 | 1.018 | 1.018 | 1.018 | 1.018 | 0.975 → 0.975 |
+| fannkuch | 121.57 | 1.728 | 1.381 | 1.351 | 1.351 | 1.351 | 1.351 | 1.351 | 1.717 → 1.335 |
+| sha256 | 42.18 | 1.444 | 1.283 | 1.131 | 1.131 | 1.131 | 1.051 | 1.051 | 1.448 → 1.062 |
+| chacha20 | 54.63 | 0.935 | 0.900 | 0.893 | 0.880 | 0.880 | 0.871 | 0.871 | 0.987 → 0.923 |
+| crc32 | 46.40 | 1.137 | 1.137 | 1.137 | 0.964 | 0.964 | 0.964 | 0.964 | 1.136 → 0.964 |
+| quicksort | 52.65 | 1.365 | 1.294 | 1.241 | 1.241 | 1.241 | 1.241 | 1.241 | 1.397 → 1.240 |
+| xorshift64 | 43.75 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 → 1.029 |
+| jacobi2d | 57.19 | 1.067 | 1.042 | 1.033 | 1.012 | 1.012 | 1.012 | 1.012 | 1.669 → 1.105 |
+| binary_trees | 725.96 | 1.279 | 1.262 | 1.269 | 1.269 | 1.178 | 1.095 | 1.087 | 1.400 → 1.143 |
+| **geomean** | | **1.181** | **1.138** | **1.123** | **1.100** | **1.076** | **1.063** | **1.052** | **1.305 → 1.101** |
 
 Every checksum equals clang's. What is left: fannkuch's flip loop is 20 instructions against clang's 14 (clang walks
-two pointers; the rest is the backend's address and check code), quicksort's insertion sort loads `v[j]` twice an
-iteration (clang reuses the load across the loop's back edge), and fib's base case is tested after the prologue
-(clang tests it before). matmul, jacobi2d and sieve execute up to a third more instructions but spend their time in
-f64 arithmetic or in memory, so their cycles are within 4%.
+two pointers; the rest is the backend's address and check code), and quicksort's insertion sort loads `v[j]` twice an
+iteration (clang reuses the load across the loop's back edge). matmul, jacobi2d and sieve execute up to a third more
+instructions but spend their time in f64 arithmetic or in memory, so their cycles are within 4%.
 
 On the board (the PicoCalc's ESP32-P4 at 360 MHz, mcycle, median of 5 calls at the full n, both modules through our
-backend with bounds checks; `scripts/22-board-bench.ts` and `24-board-table.py`; native is gcc -O2 from R3's run),
-before load CSE:
+backend with bounds checks, every C3 pass on; `scripts/22-board-bench.ts` and `24-board-table.py`; native is gcc -O2
+from R3's run):
 
 | benchmark | native Mcycles | clang→ours | ctk-c→ours | ctk-c / clang |
 |---|--:|--:|--:|--:|
-| fib | 365.5 | 306.6 | 372.4 | 1.214 |
+| fib | 365.5 | 306.7 | 347.3 | 1.132 |
 | sieve | 1538.9 | 1566.6 | 1614.5 | 1.031 |
 | matmul | 317.2 | 315.1 | 318.8 | 1.012 |
-| nbody | 350.3 | 360.3 | 354.0 | 0.983 |
+| nbody | 350.3 | 360.3 | 354.2 | 0.983 |
 | mandelbrot | 391.0 | 373.5 | 393.9 | 1.054 |
-| fannkuch | 392.3 | 489.6 | 675.1 | 1.379 |
-| sha256 | 355.0 | 335.6 | 378.7 | 1.128 |
-| chacha20 | 357.3 | 441.8 | 383.9 | 0.869 |
+| fannkuch | 392.3 | 489.6 | 674.9 | 1.379 |
+| sha256 | 355.0 | 335.6 | 352.1 | 1.049 |
+| chacha20 | 357.3 | 441.8 | 380.0 | 0.860 |
 | crc32 | 352.9 | 371.0 | 357.0 | 0.962 |
-| quicksort | 360.0 | 450.4 | 534.8 | 1.187 |
+| quicksort | 360.0 | 450.4 | 534.4 | 1.187 |
 | xorshift64 | 361.3 | 351.3 | 361.3 | 1.029 |
 | jacobi2d | 363.5 | 366.8 | 373.2 | 1.017 |
-| binary_trees | 365.4 | 705.9 | 839.2 | 1.189 |
-| **geomean**, over native | 1.00 | 1.089x | 1.169x | **1.074** (1.178 before C3) |
+| binary_trees | 365.4 | 705.9 | 770.7 | 1.092 |
+| **geomean**, over native | 1.00 | 1.089x | 1.148x | **1.054** |
 
-The model predicted the board's ratio to within 0.3% before and after (1.181 and 1.076). All checksums equal the
-host's. ctk-c's module is the faster one for chacha20, crc32 and nbody.
+The board's ratio was 1.178 before C3 and 1.074 after the first four passes; the model said 1.181, 1.076 and 1.052. All
+checksums equal the host's. ctk-c's module is the faster one for chacha20, crc32 and nbody. Per benchmark the model
+and the board agree within about 5%, except fib after the peeling: 1.066 on the model, 1.132 on the board (both
+compute fib(27) and fib(28), 6 or 48 times). Before the peeling they agreed (1.210 and 1.214); why the board gains less
+from it is not investigated.
 
 **The C library's tests** (`test/libc/*.c`, 14 programs: printf, scanf, strtod, string, stdlib, malloc, stdio,
 files, math, exit status, builtins, regressions): their expected outputs are what the same program prints when gcc
@@ -515,6 +519,7 @@ evaluated for wasm32-unknown-wasi: 57 do not apply (they require trampolines, la
 |---|---:|
 | pass on the interpreter | 1455 |
 | pass natively (x86-64) | 1455 (the same tests) |
+| pass on rv32emu (RV32, C3) | 1453: the same tests but 20021120-1 and pr55875, which make apps/wasm's RV32 backend throw (below) |
 | wrong result (abort) or trap | 5, all explained below |
 | refused, unsupported feature | 172: inline assembly 69, vector types 43, `_Complex` 21, VLAs 17, nested functions 12, `scalar_storage_order` 5, `alias` 3, `__label__` 1, `__builtin_va_arg_pack` 1 |
 | other compile errors | 11: a header or file outside the directory (`signal.h`, `../../gcc.dg/…`) 6, VLA parameters 2, a cast to a union 1, `__alignof__` of a function 1, `__builtin_types_compatible_p` on pointee qualifiers 1 (refused since C3) |
@@ -525,6 +530,11 @@ anyway; bitfld-3, pr32244-1 and pr34971 compute with `unsigned long long : 40` b
 (C leaves bit-field types other than int, unsigned and _Bool to the implementation; ctk-c computes in the declared
 type); pr67037 calls a function through a pointer of another type, which wasm's `call_indirect` refuses (`wasm trap:
 indirect call type mismatch`). The pass count stayed at 1455 with every C3 pass on.
+
+On rv32emu two more tests fail, in the RV32 backend and not in ctk-c (they fail with every pass configuration,
+-O0 included; CTK-008 `scripts/26-rv32-backend-failures.ts` reproduces them): 20021120-1's register pressure ends in
+`no register left for a value that cannot be spilled` (regalloc.ts), and pr55875 makes the bounds-check loop
+versioning throw (`versionOne` in opt/checks.ts: a hoisted check has no copy in the cloned loop).
 
 Wrong code these corpora found in ctk-c, all fixed with a regression test: a register-allocation failure in apps/wasm's
 backend on jumps that pass many spilled values, `va_arg` of structs, unsigned enums, falling off the end of a

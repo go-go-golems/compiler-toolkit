@@ -53,4 +53,7 @@
 - [x] Peel the first iteration of an accumulator loop (tre.ts; fib 1.21 -> 1.07 of clang on the model)
 - [ ] Load reuse across a loop's back edge (quicksort's insertion sort loads v[j] twice an iteration)
 - [ ] Strength reduction of induction variables (fannkuch's flip loop: 20 instructions against clang's 14)
-- [ ] GCC torture on rv32emu
+- [x] GCC torture on rv32emu: 1453 pass (natively 1455); 20021120-1 and pr55875 make apps/wasm's RV32 backend throw at every ctk-c configuration, -O0 included (scripts/26-rv32-backend-failures.ts)
+- [ ] apps/wasm RV32 backend: regalloc "no register left for a value that cannot be spilled" (torture 20021120-1) — for the backend's owner
+- [ ] apps/wasm opt/checks.ts versionOne: a hoisted check missing from the cloned loop (torture pr55875) — for the backend's owner
+- [x] Board session 3: the final modules (every pass) on the board, 1.054 of clang's cycles (geomean of the 13; 1.178 before C3)

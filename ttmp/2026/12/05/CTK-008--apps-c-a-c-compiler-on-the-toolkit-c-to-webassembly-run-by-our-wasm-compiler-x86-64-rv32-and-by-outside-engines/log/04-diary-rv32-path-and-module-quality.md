@@ -960,7 +960,8 @@ the accumulator is 0, so a return returns its value unchanged, and a site leaves
 **User prompt (verbatim):** see Step 1.
 **Assistant interpretation:** As Step 11.
 **Inferred user intent:** As Step 7.
-**Commit (code):** see Step 16.
+**Commit (code):** 8de96e5 — "ctk-c tre.ts: the first iteration of an accumulator loop runs as a copy before the loop
+(fib's base case before any call)"
 
 ### What I did
 - `tre.ts`:
@@ -972,7 +973,9 @@ the accumulator is 0, so a return returns its value unchanged, and a site leaves
 - With no call before it, the backend can return from the base case without saving registers.
 
 ### What worked
-- Model at n/8, over clang: fib 1.066 (1.210), binary_trees 1.087 (1.095).
+- Model at n/8, over clang: fib 1.066 (1.210), binary_trees 1.087 (1.095); the 13: geomean 1.0522 (1.0631), every
+  checksum equal (`various/c3-model/07-ctkc-final-div8.json`).
+- Gates: apps/c 124/124 in both modes; c-testsuite native 217 and rv32emu 217; torture native 1455 (abort 4, trap 1).
 
 ### What didn't work
 - N/A
@@ -992,6 +995,75 @@ the accumulator is 0, so a return returns its value unchanged, and a site leaves
 
 ### Code review instructions
 - `apps/c/src/tre.ts`, the end of `treFunction`.
+
+### Technical details
+- N/A
+
+## Step 16: GCC torture on rv32emu (two backend failures) and board session 3: 1.054 of clang on the board
+
+The torture tests had not run on rv32emu. There, 1453 pass, two fewer than natively. Both extra failures are
+exceptions inside apps/wasm's RV32 backend, and they happen with every ctk-c configuration, -O0 included. They are
+reported, not fixed: the backend is not mine. Board session 3 measured the final modules (all six passes). The
+geomean of ctk-c over clang on the board is 1.054, against 1.074 after the first four passes and 1.178 before C3.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Correctness on the RV32 engine, and the board table for the final state.
+**Inferred user intent:** As Step 7.
+**Commit (code):** see Step 17.
+
+### What I did
+- `13-gcc-torture.ts --engines rv32emu --jobs 4` (05:40:04-05:46:23): "rv32emu: 1453 pass
+  {"pass":1453,"compile error (unsupported)":172,"wrong exit code":2,"abort":4,"compile error (other)":11,…,"trap":1}".
+  The two new failures:
+  - `20021120-1 wrong exit code: exit 1 …/apps/wasm/src/backend/common/regalloc.ts:670`;
+  - `pr55875 wrong exit code: exit 1 …/apps/wasm/src/opt/checks.ts:210`.
+- Reran both through `runRv32Emu` directly to get the messages:
+  - 20021120-1: `Error: foo: no register left for a value that cannot be spilled (%3520)` at
+    `Round.assignColors (regalloc.ts:670)`, from `emitModule (rv32/module.ts:156)`;
+  - pr55875: `TypeError: Cannot read properties of undefined (reading 'erase')` at `versionOne (opt/checks.ts:210)`,
+    `for (const v of hoisted) copy.values.get(v)!.erase();`, from `prepareRv32 (rv32/prepare.ts:69)`.
+- `scripts/26-rv32-backend-failures.ts` compiles both at -O1, at -O1 with every C3 pass off, and at -O0. Each time
+  the interpreter exits 0 and rv32emu throws as above (rc 1 while they do). This is the regression test for whoever
+  fixes the backend.
+- Board session 3:
+  - 05:46:35 `status` "free" (the coordinator had held it from 05:37:15), `acquire c3 1` "acquired by c3";
+  - `72-r3-firmware.sh engines --flash`: rc 0, "Wrote 815456 bytes … at 0x00010000", "Hash of data verified.";
+  - `21-board-wasi.ts --emu`: "14/14 programs as expected on the board", each "emulator same";
+  - `22-board-bench.ts --dir board3 --sets clang,ctkc4 --runs 5 --warmup 1`: rc 0, 26 rows "= host";
+  - 05:53:10 `release c3` "released by c3"; `git status`: only my README and diary changes.
+- Results: `various/c3-board/06-board-bench-clang-ctkc-loads-peel.json`, `07-board-wasi-libc-final.json`. README:
+  the board table, the rv32emu torture row, the two backend failures.
+
+### Why
+- The last two passes were measured only on the model, and the model had matched the board before.
+
+### What worked
+- Board, ctk-c over clang: fib 1.132, sieve 1.031, matmul 1.012, nbody 0.983, mandelbrot 1.054, fannkuch 1.379,
+  sha256 1.049, chacha20 0.860, crc32 0.962, quicksort 1.187, xorshift64 1.029, jacobi2d 1.017, binary_trees 1.092.
+  Geomean 1.054 (model: 1.052). Over native: clang's modules 1.089x, ctk-c's 1.148x.
+
+### What didn't work
+- fib: the model said 1.066, the board says 1.132. Before the peeling they agreed (1.210 and 1.214). Not
+  investigated. Both run the same fib(27|28) calls, 6 against 48 of them, so the size of n is not the reason.
+
+### What I learned
+- The torture run on rv32emu is the first time the RV32 backend sees 1600 small, unusual C programs; natively the
+  same modules compile, so the failures are specific to the RV32 path (its register classes; checks versioning, which
+  prepareRv32 runs).
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- pr55875: `versionOne` takes `L.values()` of the loop and expects `cloneLoop` to have copied each. A check that
+  `cloneLoop` does not copy (a block outside its traversal?) breaks that. A guess, not verified.
+
+### What should be done in the future
+- The two backend fixes (tasks.md), by the RV32 backend's owner, with `scripts/26` as their test.
+
+### Code review instructions
+- `node --conditions=ctk-source --stack-size=4000 ttmp/…CTK-008…/scripts/26-rv32-backend-failures.ts`.
 
 ### Technical details
 - N/A

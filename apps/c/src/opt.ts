@@ -366,7 +366,8 @@ export interface OptOptions {
 }
 
 /**
- * the invariants of a function's tree, which emission relies on: every branch names a label that is open around it,
+ * the invariants of a function's tree, which emission relies on: every branch (and every call's unwinding pad, which
+ * emission turns into a branch) names a label that is open around it,
  * an `if` has a condition and two `seq` arms, and no value is used twice (it is a tree)
  */
 export function checkTree(root: Node, where: string): void {
@@ -384,6 +385,8 @@ export function checkTree(root: Node, where: string): void {
       if (!open.includes(a.label)) bad(v, `label ${a.label} is not open`);
     } else if (v.kind === 'br_table') {
       for (const l of [...a.labels, a.dflt]) if (!open.includes(l)) bad(v, `label ${l} is not open`);
+    } else if ((v.kind === 'call' || v.kind === 'call_indirect') && typeof a.unwind === 'number') {
+      if (!open.includes(a.unwind)) bad(v, `unwinding pad ${a.unwind} is not open`);
     }
     if (v.kind === 'if') {
       if (v.args.length !== 3 || v.args[1].kind !== 'seq' || v.args[2].kind !== 'seq') bad(v, 'an if needs a condition and two seq arms');

@@ -23,6 +23,26 @@ import type { FuncType, ValType } from '@go-go-golems/ctk-wasm';
 
 export const DATA_BASE = 1024;
 
+// setjmp and longjmp (CTK-011 P2; design: the ticket's reference document "setjmp and longjmp in ctk-c"). WebAssembly
+// 1.0/2.0 cannot leave several frames at once, so a longjmp unwinds by returning: `__builtin_longjmp(env, v)` (the
+// library's longjmp) stores the target in globals and sets $jtok, the target activation's token, which is never 0; every
+// call to a function that may unwind is followed by `global.get $jtok; br_if $pad` (emit.ts, the call's `unwind`
+// attribute), and the function's pad returns (giving its frame back), or, in the function whose activation the token
+// names, lands: the setjmp's value is set, the stack pointer is restored and the basic-block dispatch jumps to the
+// block where the setjmp's statement continues. Which functions may unwind is decided over the whole program
+// (ModuleGen.unwindAnalysis), so a program that never calls longjmp compiles as if none of this existed.
+/** the globals of setjmp/longjmp, after __stack_pointer (0) and __heap_base (1), in a module that uses them */
+export const G_JTOK = 2; // the token of the activation a longjmp unwinds to; 0 when no longjmp is unwinding
+export const G_JSITE = 3; // the landing site: the index of the block in the target's dispatch
+export const G_JVAL = 4; // the value setjmp returns there (never 0)
+export const G_JSP = 5; // the stack pointer when the target's setjmp was called
+export const G_JCTR = 6; // the last token given to an activation of a function with setjmp
+export const SJLJ_GLOBALS = 5;
+/** a jmp_buf's words (libc/include/setjmp.h): the activation's token, the site, the stack pointer */
+const JB_TOKEN = 0,
+  JB_SITE = 4,
+  JB_SP = 8;
+
 /**
  * the alignment of a variadic argument's slot: its type's, at least 4 and at most 16 (the buffer's own alignment in the
  * caller's frame, so caller and callee agree on the slot of an over-aligned struct, which va_arg copies from there)
@@ -90,6 +110,8 @@ export interface ModuleOut {
   names: string[];
   /** symbol addresses, for listings */
   addresses: Map<Sym, number>;
+  /** the module uses setjmp or longjmp: it has their globals (G_JTOK…) */
+  sjlj: boolean;
 }
 
 type WT = 'i32' | 'i64' | 'f32' | 'f64';
@@ -165,6 +187,17 @@ class ModuleGen {
   declare reachedVars: SymSet;
   declare reachedStrs: Set<StrLit>;
   declare tabled: SymSet;
+  /** functions that may return while a longjmp unwinds (unwindAnalysis) */
+  declare unwinds: SymSet;
+  /** the wasm types (typeKey) of the address-taken functions that may unwind: a call_indirect of one may unwind */
+  declare unwindTypes: Set<string>;
+  /** functions with a setjmp */
+  declare sjFuncs: SymSet;
+  /** exported functions that nothing in the program calls (the host's entry points, `_start`) */
+  declare entries: SymSet;
+  /** the library's __ctk_longjmp_lost (an unwinding that reaches an entry point), when the program has longjmp */
+  declare lostSym: Sym | null;
+  declare sjlj: boolean;
   constructor(prog: Program, opts: CodegenOptions) {
     this.unit = prog;
     const c = (this.canon = prog.canon);
@@ -181,6 +214,12 @@ class ModuleGen {
     this.reachedVars = new SymSet(c);
     this.reachedStrs = new Set();
     this.tabled = new SymSet(c);
+    this.unwinds = new SymSet(c);
+    this.unwindTypes = new Set();
+    this.sjFuncs = new SymSet(c);
+    this.entries = new SymSet(c);
+    this.lostSym = null;
+    this.sjlj = false;
   }
 
   /** the exported name of a function, or null */
@@ -219,6 +258,12 @@ class ModuleGen {
         walk(e.args, visitNode);
         return false;
       }
+      // a longjmp whose target is not active anywhere unwinds up to an entry point, which reports it with the library's
+      // __ctk_longjmp_lost (libc/src/setjmp.c)
+      if (e.k === 'builtin' && e.name === 'longjmp' && !this.lostSym) {
+        const lost = this.unit.funcSyms.find(s => s.name === '__ctk_longjmp_lost' && s.linkage === 'external' && s.defined);
+        if (lost) reachSym((this.lostSym = this.canon(lost)));
+      }
       return true;
     };
     for (const f of this.unit.funcs) if (this.exportName(f.sym)) reachSym(f.sym);
@@ -232,6 +277,58 @@ class ModuleGen {
         if (init) walk(init, visitNode);
       }
     }
+  }
+
+  /** a call's callee is a function called directly (else the call is a call_indirect); as call() decides */
+  isDirect(e: TExpr & { k: 'call' }): boolean {
+    return !!e.sym && e.f.k === 'decay' && e.f.e.k === 'var' && this.funcIndex.has(e.sym);
+  }
+  /** the wasm signature a call_indirect of this call checks, as a key (as call() computes it) */
+  indirectKey(e: TExpr & { k: 'call' }): string {
+    const s = this.sig(e.ft.proto ? e.ft : { ...e.ft, params: e.args.map(a => a.type), proto: true });
+    return `${s.params.join(',')}>${s.results.join(',')}`;
+  }
+
+  /**
+   * the may-unwind analysis, over the whole program (the C library included: qsort's comparator may longjmp): a
+   * function may unwind when it has a longjmp (`__builtin_longjmp`, which the library's longjmp is), calls one that
+   * may, or makes a call_indirect whose signature is that of an address-taken function that may (a call_indirect of
+   * another signature traps before it gets there). After each such call the caller tests the unwinding flag. Also
+   * which functions have a setjmp, and the entry points: exported, and neither called nor address-taken here.
+   */
+  unwindAnalysis(order: TFunc[]): void {
+    const info = new Map<Sym, { direct: Sym[]; indirect: string[]; longjmp: boolean }>();
+    const called = new SymSet(this.canon);
+    for (const f of order) {
+      const it = { direct: [] as Sym[], indirect: [] as string[], longjmp: false };
+      walk(f.body, e => {
+        if (e.k === 'builtin' && e.name === 'longjmp') it.longjmp = true;
+        if (e.k === 'builtin' && e.name === 'setjmp') this.sjFuncs.add(f.sym);
+        if (e.k === 'call') {
+          if (this.isDirect(e)) {
+            it.direct.push(this.canon(e.sym!));
+            called.add(e.sym!);
+          } else it.indirect.push(this.indirectKey(e));
+        }
+      });
+      info.set(this.canon(f.sym), it);
+    }
+    for (const [s, it] of info) if (it.longjmp) this.unwinds.add(s);
+    for (let changed = this.unwinds.size > 0; changed; ) {
+      changed = false;
+      for (const s of this.unwinds)
+        if (this.tabled.has(s)) {
+          const t = this.sig(s.type as CType & { k: 'func' });
+          this.unwindTypes.add(`${t.params.join(',')}>${t.results.join(',')}`);
+        }
+      for (const [s, it] of info)
+        if (!this.unwinds.has(s) && (it.direct.some(d => this.unwinds.has(d)) || it.indirect.some(k => this.unwindTypes.has(k)))) {
+          this.unwinds.add(s);
+          changed = true;
+        }
+    }
+    for (const f of order) if (this.exportName(f.sym) && !called.has(f.sym) && !this.tabled.has(f.sym)) this.entries.add(f.sym);
+    this.sjlj = this.unwinds.size > 0 || this.sjFuncs.size > 0;
   }
 
   typeIndex(params: ValType[], results: ValType[]): number {
@@ -312,9 +409,11 @@ class ModuleGen {
     const bytes = new Uint8Array(dataEnd - DATA_BASE);
     for (const [s, a] of this.strAddr) writeUnits(bytes, a - DATA_BASE, s.units, s.size, s.units.length);
     for (const g of vars) if (g.init) for (const it of g.init) this.writeInit(bytes, this.addr.get(g)! - DATA_BASE, it);
+    this.unwindAnalysis(order);
     const funcs: FuncOut[] = [];
     for (const f of order) {
-      const g = new FuncGen(this, f, !!this.opts.gotoAll || f.needsCfg);
+      // a function with setjmp uses the basic-block scheme: its setjmp sites are blocks that the dispatch can enter
+      const g = new FuncGen(this, f, !!this.opts.gotoAll || f.needsCfg || this.sjFuncs.has(f.sym));
       funcs.push(g.run());
     }
     const exports: { name: string; func: number }[] = [];
@@ -324,7 +423,7 @@ class ModuleGen {
     }
     return {
       types: this.types, imports, funcs, table: this.table, indirect: this.indirect, data: segments(bytes, DATA_BASE), stackTop, dataEnd,
-      pages: Math.max(1, Math.ceil(stackTop / 65536)), exports, names, addresses: this.addr,
+      pages: Math.max(1, Math.ceil(stackTop / 65536)), exports, names, addresses: this.addr, sjlj: this.sjlj,
     };
   }
 
@@ -460,6 +559,18 @@ class FuncGen {
   declare bbJumps: { brk: BB; cont: BB | null }[];
   declare labelBB: Map<string, BB>;
   declare caseBB: Map<number, BB>;
+  // setjmp and longjmp
+  /** the label of the unwinding pad, where calls that may unwind branch to when they return unwinding; -1: none yet */
+  declare padLabel: number;
+  /** the function has a setjmp: its pad is in the dispatch loop (cfgBody), and lands there */
+  declare sj: boolean;
+  /** the activation's token (setjmp), the setjmp's value at its landing site */
+  declare tokLocal: number;
+  declare sjvLocal: number;
+  /** the setjmp of the statement being lowered: its value is sjvLocal */
+  declare sjSite: TExpr | null;
+  /** each setjmp site: the block where its statement continues, and the constant (in its jmp_buf store) that names it */
+  declare sjSites: { bb: BB; site: Node }[];
 
   constructor(m: ModuleGen, f: TFunc, cfg: boolean) {
     this.m = m;
@@ -485,6 +596,12 @@ class FuncGen {
     this.bbJumps = [];
     this.labelBB = new Map();
     this.caseBB = new Map();
+    this.padLabel = -1;
+    this.sj = m.sjFuncs.has(f.sym);
+    this.tokLocal = -1;
+    this.sjvLocal = -1;
+    this.sjSite = null;
+    this.sjSites = [];
   }
 
   // ------------------------------------------------------------------ helpers
@@ -570,6 +687,16 @@ class FuncGen {
       if (s.addrTaken) s.cg = { k: 'frame', off: this.frameAlloc(sizeOf(s.type, s.pos), Math.max(alignOf(s.type), s.align, 1)) } as SymCg;
       else s.cg = { k: 'local', idx: this.newLocal(wt(s.type)) } as SymCg;
     }
+    if (this.sj) {
+      // the activation's token, a number no other activation has had (so a jmp_buf of a returned activation never
+      // matches a live one): ++$jctr
+      this.tokLocal = this.newLocal('i32');
+      this.sjvLocal = this.newLocal('i32');
+      prologue.push(
+        this.set(this.tokLocal, this.op('i32.add', b['global.get']({ global: G_JCTR }), this.i32(1))),
+        b['global.set'](this.get(this.tokLocal), { global: G_JCTR }),
+      );
+    }
     const body = this.cfg ? this.cfgBody(f.body) : this.stmt(f.body);
     const tail: Node[] = [];
     this.loc(f.body.pos);
@@ -579,7 +706,23 @@ class FuncGen {
     if (this.results.length && !endsInReturn(body)) tail.push(this.ret(this.zero(this.results[0])));
     let root: Node;
     let frameLocal: number | null = null;
-    if (this.frameSize > 0) {
+    if (this.padLabel >= 0 && !this.sj) {
+      // calls that may unwind branch out of the body to the pad after it, which returns (a function with setjmp has its
+      // pad in the dispatch loop, cfgBody). Nothing else leaves the body but by returning.
+      const inner = [body, ...tail];
+      if (!this.results.length && !endsInReturn(body)) inner.push(this.ret(null));
+      const padded = [b.blk(...inner, { label: this.padLabel, type: '' }), this.unwindAction()];
+      if (this.frameSize > 0) {
+        const size = Math.ceil(this.frameSize / 16) * 16;
+        const old = this.newLocal('i32');
+        frameLocal = old;
+        const pro = [
+          this.set(old, b['global.get']({ global: 0 })),
+          b['global.set'](this.tee(this.fpLocal, this.op('i32.sub', this.get(old), this.i32(size))), { global: 0 }),
+        ];
+        root = b.seq(...pro, ...prologue, ...padded);
+      } else root = b.seq(...prologue, ...padded);
+    } else if (this.frameSize > 0) {
       // the prologue takes a frame from the stack; every `return` gives it back (emit.ts), and so does the end
       const size = Math.ceil(this.frameSize / 16) * 16;
       const old = this.newLocal('i32');
@@ -602,6 +745,75 @@ class FuncGen {
     const r = v ? this.b.return(v) : this.b.return();
     this.returns.push(r);
     return r;
+  }
+
+  // ------------------------------------------------------------------ setjmp and longjmp
+  /** the unwinding pad's label (the pad itself is made at the end: run, or cfgBody for a function with setjmp) */
+  pad(): number {
+    if (this.padLabel < 0) this.padLabel = this.label();
+    return this.padLabel;
+  }
+
+  /**
+   * what the pad does when the unwinding is not for this activation: return (any value: the caller does not use it, it
+   * tests the flag and leaves too), giving the frame back. An entry point has no caller to return to: the longjmp's
+   * target is not active (its function has returned, or the jmp_buf was never set), which the library reports.
+   */
+  unwindAction(): Node {
+    const b = this.b;
+    if (!this.m.entries.has(this.f.sym)) return this.ret(this.results.length ? this.zero(this.results[0]) : null);
+    const lost = this.m.lostSym ? this.m.funcIndex.get(this.m.lostSym) : undefined;
+    return b.seq(b['global.set'](this.i32(0), { global: G_JTOK }), ...(lost !== undefined ? [b.call({ func: lost })] : []), b.unreachable());
+  }
+
+  /**
+   * a statement-level expression (or initializer list) about to be lowered: if it has a setjmp, the setjmp's work
+   * (store the activation's token, the site and the stack pointer in the jmp_buf; the value 0) ends the current block,
+   * and the rest of the statement starts a new one, the landing site, where it reads the setjmp's value from a local
+   */
+  sjSplit(x: unknown): void {
+    if (!this.sj || !x) return;
+    const site = findSetjmp(x);
+    if (!site) return;
+    const b = this.b;
+    this.at(site.pos, () => {
+      const env = this.newLocal('i32');
+      const k = this.i32(0); // the landing block's index, known after the layout (cfgBody)
+      const bb = this.newBB();
+      this.sjSites.push({ bb, site: k });
+      this.emit(
+        b.seq(
+          this.set(env, this.gen(site.args[0])),
+          b['i32.store'](this.get(env), this.get(this.tokLocal), { offset: JB_TOKEN, align: 2 }),
+          b['i32.store'](this.get(env), k, { offset: JB_SITE, align: 2 }),
+          b['i32.store'](this.get(env), b['global.get']({ global: 0 }), { offset: JB_SP, align: 2 }),
+          this.set(this.sjvLocal, this.i32(0)),
+        ),
+      );
+      this.startBB(bb);
+    });
+    this.sjSite = site;
+  }
+
+  /** __builtin_longjmp(env, v): the target and the value into the globals, then unwind (to this function's pad) */
+  longjmp(e: TExpr & { k: 'builtin' }): Node {
+    const b = this.b;
+    const env = this.newLocal('i32'),
+      v = this.newLocal('i32'),
+      t = this.newLocal('i32');
+    const word = (off: number) => b['i32.load'](this.get(env), { offset: off, align: 2 });
+    return b.seq(
+      this.set(env, this.gen(e.args[0])),
+      this.set(v, this.gen(e.args[1])),
+      b['global.set'](word(JB_SITE), { global: G_JSITE }),
+      b['global.set'](word(JB_SP), { global: G_JSP }),
+      // longjmp(env, 0) makes setjmp return 1 (C11 7.13.2.1p4)
+      b['global.set'](b.select(this.get(v), this.i32(1), this.get(v)), { global: G_JVAL }),
+      // a jmp_buf no setjmp has filled (token 0) gets a token no activation has: the unwinding reaches the entry point
+      this.set(t, word(JB_TOKEN)),
+      b['global.set'](b.select(this.get(t), this.i32(-1), this.get(t)), { global: G_JTOK }),
+      b.br({ label: this.pad() }),
+    );
   }
 
   // ------------------------------------------------------------------ lvalues
@@ -1175,7 +1387,7 @@ class FuncGen {
         // an unprototyped call whose argument count differs from the definition's
         while (args.length > sig.params.length) args.pop();
       }
-      callNode = b.call(...args, { func: this.m.funcIndex.get(e.sym)! });
+      callNode = b.call(...args, { func: this.m.funcIndex.get(e.sym)!, ...(this.m.unwinds.has(e.sym) ? { unwind: this.pad() } : {}) });
       if (dropped.length) callNode = this.seq(...dropped, callNode)!;
       // a definition in another unit whose result differs from this unit's declaration (`void main()`)
       // (the call site's declared result, not e.type: a struct result used as an address has a pointer type there)
@@ -1187,7 +1399,8 @@ class FuncGen {
       }
     } else {
       const fsig = this.m.sig(e.ft.proto ? e.ft : { ...e.ft, params: e.args.map(a => a.type), proto: true });
-      callNode = b.call_indirect(...args, this.gen(e.f), { type: this.m.typeIndex(fsig.params, fsig.results) });
+      const unwind = this.m.unwindTypes.has(`${fsig.params.join(',')}>${fsig.results.join(',')}`) ? { unwind: this.pad() } : {};
+      callNode = b.call_indirect(...args, this.gen(e.f), { type: this.m.typeIndex(fsig.params, fsig.results), ...unwind });
       this.m.indirect = true;
     }
     if (sret !== null) return this.seq(callNode, this.frameAddr(sret));
@@ -1212,6 +1425,16 @@ class FuncGen {
   }
 
   builtin(e: TExpr & { k: 'builtin' }): Node {
+    if (e.name === 'setjmp') {
+      // its work was done where its statement was split (sjSplit); here is its value
+      if (e !== this.sjSite)
+        return fail(
+          e.pos,
+          'setjmp is supported where it is evaluated first in its statement (C11 7.13.1.1: the whole controlling expression, compared with a constant, negated, or an expression statement; also `x = setjmp(env)`), not inside a statement expression',
+        );
+      return this.get(this.sjvLocal);
+    }
+    if (e.name === 'longjmp') return this.longjmp(e);
     const a = e.args.map(x => this.gen(x));
     switch (e.name) {
       case 'sqrt':
@@ -1600,12 +1823,14 @@ class FuncGen {
       case 'expr':
       case 'decl':
       case 'empty':
+        this.sjSplit(s.k === 'expr' ? s.e : s.k === 'decl' ? s.init : null);
         this.emit(this.stmt(s));
         return;
       case 'if': {
         const then = this.newBB(),
           join = this.newBB();
         const els = s.else ? this.newBB() : join;
+        this.sjSplit(s.cond);
         this.terminate({ k: 'cond', c: this.cond(s.cond), t: then, f: els });
         this.startBB(then);
         this.lower(s.then);
@@ -1629,15 +1854,24 @@ class FuncGen {
         if (s.k === 'do') this.startBB(body);
         else {
           this.startBB(head);
-          if (cond) this.terminate({ k: 'cond', c: this.cond(cond), t: body, f: exit });
+          if (cond) {
+            this.sjSplit(cond);
+            this.terminate({ k: 'cond', c: this.cond(cond), t: body, f: exit });
+          }
           this.startBB(body);
         }
         this.bbJumps.push({ brk: exit, cont: next });
         this.lower(s.body);
         this.bbJumps.pop();
         this.startBB(next);
-        if (s.k === 'for' && s.step) this.emit(this.genVoid(s.step));
-        if (s.k === 'do') this.terminate({ k: 'cond', c: this.cond(s.cond), t: body, f: exit });
+        if (s.k === 'for' && s.step) {
+          this.sjSplit(s.step);
+          this.emit(this.genVoid(s.step));
+        }
+        if (s.k === 'do') {
+          this.sjSplit(s.cond);
+          this.terminate({ k: 'cond', c: this.cond(s.cond), t: body, f: exit });
+        }
         else this.terminate({ k: 'jump', to: head });
         this.startBB(exit);
         return;
@@ -1645,6 +1879,7 @@ class FuncGen {
       case 'switch': {
         const w = wt(s.e.type);
         const t = this.newLocal(w);
+        this.sjSplit(s.e);
         this.emit(this.set(t, this.gen(s.e)));
         const exit = this.newBB();
         let dflt = exit;
@@ -1686,6 +1921,7 @@ class FuncGen {
         return;
       }
       case 'return':
+        this.sjSplit(s.e);
         this.terminate({ k: 'ret', node: this.returnStmt(s.e) });
         return;
     }
@@ -1762,8 +1998,8 @@ class FuncGen {
           const jn = jump(i, t.dflt);
           if (jn) out.push(jn);
         } else out.push(t.node);
-      } else if (i < n - 1) {
-        // falls off the end of the function from the middle of the layout: return
+      } else if (i < n - 1 || (this.sj && this.padLabel >= 0)) {
+        // falls off the end of the function from the middle of the layout (or at the end, before a pad): return
         out.push(this.fallOff());
       }
       return out;
@@ -1771,7 +2007,24 @@ class FuncGen {
     let acc: Node = b.blk(b.br_table(this.get(state), { labels: X, dflt: X[0] }), { label: X[0], type: '' });
     for (let i = 0; i < n; i++) acc = i < n - 1 ? b.blk(acc, ...code[i], { label: X[i + 1], type: '' }) : b.seq(acc, ...code[i]);
     void backward;
-    return b.loop(acc, { label: L, type: '' });
+    // setjmp: each site's jmp_buf names the block where its statement continues
+    for (const { bb, site } of this.sjSites) site.setAttr('value', index.get(bb)!);
+    if (!this.sj || this.padLabel < 0) return b.loop(acc, { label: L, type: '' });
+    // the pad of a function with setjmp, in the dispatch loop: an unwinding to this activation lands at its site (the
+    // setjmp's value, the stack pointer of the setjmp's time, the unwinding over), any other one leaves
+    const land = b.if(
+      this.op('i32.eq', b['global.get']({ global: G_JTOK }), this.get(this.tokLocal)),
+      b.seq(
+        this.set(this.sjvLocal, b['global.get']({ global: G_JVAL })),
+        b['global.set'](b['global.get']({ global: G_JSP }), { global: 0 }),
+        b['global.set'](this.i32(0), { global: G_JTOK }),
+        this.set(state, b['global.get']({ global: G_JSITE })),
+        b.br({ label: L }),
+      ),
+      b.seq(),
+      { label: this.label(), type: '' },
+    );
+    return b.loop(b.blk(acc, { label: this.padLabel, type: '' }), land, this.unwindAction(), { label: L, type: '' });
   }
 
   /** what falling off the end of the function does: return (with 0 when it owes a value; see run()) */
@@ -1782,6 +2035,54 @@ class FuncGen {
 }
 
 const promoteInt = (t: CType): CType => (t.k === 'int' && t.rank < 3 ? T.int : t.k === 'enum' ? t.e.base : t);
+
+/**
+ * the setjmp of a statement-level expression (or an initializer list), or null. It must be where it can be evaluated
+ * before everything else in the statement, since the statement's rest runs again at each return of the setjmp:
+ * not in the right operand of `&&`, `||` or a comma, not in an arm of `?:`, not in a statement expression; one per
+ * statement. (C11 7.13.1.1 allows less: the whole controlling expression, compared with a constant, negated, or a
+ * whole expression statement.)
+ */
+function findSetjmp(x: unknown): (TExpr & { k: 'builtin' }) | null {
+  let found: (TExpr & { k: 'builtin' }) | null = null;
+  const visit = (y: unknown, first: boolean): void => {
+    if (!y || typeof y !== 'object') return;
+    if (Array.isArray(y)) {
+      for (const z of y) visit(z, first);
+      return;
+    }
+    const o = y as Record<string, unknown>;
+    if (typeof o.k === 'string' && 'type' in o && 'pos' in o) {
+      const e = o as unknown as TExpr;
+      if (e.k === 'builtin' && e.name === 'setjmp') {
+        if (found) fail(e.pos, 'two setjmp calls in one statement are not supported');
+        if (!first) fail(e.pos, 'setjmp is not supported here: it must be evaluated before the rest of its statement (C11 7.13.1.1), not after `&&`, `||` or a comma, in an arm of `?:` or in a statement expression');
+        found = e;
+        visit(e.args, false);
+        return;
+      }
+      if (e.k === 'logic' || e.k === 'comma') {
+        visit(e.l, first);
+        visit(e.r, false);
+        return;
+      }
+      if (e.k === 'cond') {
+        visit(e.c, first);
+        visit(e.a, false);
+        visit(e.b, false);
+        return;
+      }
+      if (e.k === 'stmtexpr') {
+        visit(e.body, false);
+        visit(e.last, false);
+        return;
+      }
+    }
+    for (const k of Object.keys(o)) if (!SKIP.has(k)) visit(o[k], first);
+  };
+  visit(x, true);
+  return found;
+}
 
 /** do the items write every byte of the object? (then it needs no zeroing first) */
 function coversAll(t: CType, items: InitItem[]): boolean {

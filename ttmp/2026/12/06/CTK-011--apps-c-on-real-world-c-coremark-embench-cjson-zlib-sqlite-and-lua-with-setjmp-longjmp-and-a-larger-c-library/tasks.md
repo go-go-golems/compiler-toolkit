@@ -19,6 +19,15 @@
 
 ## P2 setjmp (agent, `ctk-011/sjlj`)
 - [ ] setjmp/longjmp on all engines; tests; Emscripten's setjmp/longjmp tests
+  - [x] Mechanism in the compiler: may-unwind analysis, pads, setjmp sites, landing (`codegen.ts`, `emit.ts`, `sema.ts`, `tre.ts`, `opt.ts`)
+  - [x] `setjmp.h` (`jmp_buf`, `_setjmp`/`_longjmp`, `sigsetjmp`/`siglongjmp`) and `libc/src/setjmp.c`
+  - [x] Our programs `apps/c/test/sjlj/` (expectations from clang, `scripts/21-sjlj-expected.ts`) and `test/sjlj.test.ts` on interp, native, wazero, rv32emu
+  - [x] Emscripten 7.0.2's tests (`scripts/22-emscripten-sjlj.ts`): 18/20 everywhere; [ ] later into P1's manifest
+  - [x] GCC torture's setjmp tests by name (`scripts/23-torture-sjlj.ts`): 5/6
+  - [x] Overhead on a call-heavy program (`scripts/24-sjlj-overhead.ts`); [x] modules without longjmp unchanged (`scripts/20-module-hashes.ts`: 4432 of 4442 identical, the 10 others the setjmp torture tests)
+  - [x] Reference `reference/01-setjmp-and-longjmp-in-ctk-c.md`; README
+  - [x] Gates (npm test both modes, check, c-testsuite, torture, checksums); commit
+  - [ ] Merge `ctk-008/c` once PR #7's fixes are there
 
 ## P3 fuzz (agent, `ctk-011/fuzz`)
 - [ ] Csmith differential testing with cvise reduction; YARPGen; the rule checker for the optimizer

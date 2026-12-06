@@ -1578,6 +1578,23 @@ class Sema {
       case '__builtin_trap':
         n(0);
         return mk('trap', [], T.void);
+      case '__builtin_setjmp': {
+        // setjmp.h's setjmp (and GCC's builtin, whose buffer of 5 words holds ctk-c's jmp_buf): codegen makes its
+        // statement's rest a landing site of the basic-block scheme, so the function uses that scheme
+        n(1);
+        if (!this.fn) return fail(pos, 'setjmp outside a function');
+        const env = this.value(args[0]);
+        if (env.type.k !== 'ptr') fail(pos, `the argument of setjmp must be a jmp_buf (a pointer), not '${typeStr(env.type)}'`);
+        this.fn.needsCfg = true;
+        return mk('setjmp', [this.convert(env, VOIDP)], T.int);
+      }
+      case '__builtin_longjmp': {
+        // the library's longjmp, and GCC's builtin (whose value must be 1; any value is taken here)
+        n(2);
+        const env = this.value(args[0]);
+        if (env.type.k !== 'ptr') fail(pos, `the first argument of longjmp must be a jmp_buf (a pointer), not '${typeStr(env.type)}'`);
+        return mk('longjmp', [this.convert(env, VOIDP), val(1, T.int)], T.void);
+      }
       case '__builtin_abort':
         n(0);
         return this.opts.hosted ? this.libCall('abort', [], pos) : mk('trap', [], T.void);

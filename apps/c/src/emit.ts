@@ -6,6 +6,7 @@
 
 import type { Loc } from '@go-go-golems/compiler-toolkit';
 import type { BlockType, Instr, ValType, WasmModule } from '@go-go-golems/ctk-wasm';
+import { G_JTOK, SJLJ_GLOBALS } from './codegen.ts';
 import type { FuncOut, ModuleOut } from './codegen.ts';
 import type { Node } from './wir.ts';
 
@@ -100,8 +101,15 @@ export function emitFunc(f: FuncOut, frameLocal: number | null): EmittedFunc {
     else if (k === 'f32.const' || k === 'f64.const') put({ op: k, value: a.bits }, v);
     else if (k === 'local.get' || k === 'local.set' || k === 'local.tee') put({ op: k, x: a.local }, v);
     else if (k === 'global.get' || k === 'global.set') put({ op: k, x: a.global }, v);
-    else if (k === 'call') put({ op: k, x: a.func }, v);
-    else if (k === 'call_indirect') put({ op: k, x: a.type, y: 0 }, v);
+    else if (k === 'call' || k === 'call_indirect') {
+      put(k === 'call' ? { op: k, x: a.func } : { op: k, x: a.type, y: 0 }, v);
+      // a call that may return while a longjmp unwinds: then the target token is set, and the function leaves for its
+      // unwinding pad (codegen.ts, "setjmp and longjmp")
+      if (typeof a.unwind === 'number') {
+        put({ op: 'global.get', x: G_JTOK }, v);
+        put({ op: 'br_if', x: depth(a.unwind, v) }, v);
+      }
+    }
     else if (MEM.test(k)) put({ op: k, align: a.align, offset: a.offset }, v);
     else put({ op: k }, v);
   };
@@ -137,6 +145,8 @@ export function emitModule(m: ModuleOut): { module: WasmModule; funcs: EmittedFu
     globals: [
       { type: { type: 'i32', mutable: true }, init: [{ op: 'i32.const', value: m.stackTop }] },
       { type: { type: 'i32', mutable: false }, init: [{ op: 'i32.const', value: m.stackTop }] },
+      // setjmp/longjmp's state (codegen.ts), only in a module that uses them: G_JTOK and the four after it
+      ...(m.sjlj ? Array.from({ length: SJLJ_GLOBALS }, () => ({ type: { type: 'i32' as const, mutable: true }, init: [{ op: 'i32.const' as const, value: 0 }] })) : []),
     ],
     exports: [
       { name: 'memory', kind: 'memory', index: 0 },

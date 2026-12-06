@@ -35,8 +35,10 @@ ir = ir
   .op('local.tee', { args: 1, attrs: { local: 'int' }, effect: 'write' })
   .op('global.get', { attrs: { global: 'int' }, effect: 'read' })
   .op('global.set', { args: 1, attrs: { global: 'int' }, effect: 'write' })
-  .op('call', { args: '*', attrs: { func: 'int' }, effect: 'call' })
-  .op('call_indirect', { args: '*', attrs: { type: 'int' }, effect: 'call' })
+  // `unwind`: the call may return while a longjmp unwinds (codegen's may-unwind analysis); emit.ts follows it with
+  // `global.get $jtok; br_if unwind`, a branch to the function's unwinding pad (a label open around the call)
+  .op('call', { args: '*', attrs: { func: 'int', unwind: 'int?' }, effect: 'call' })
+  .op('call_indirect', { args: '*', attrs: { type: 'int', unwind: 'int?' }, effect: 'call' })
   .op('drop', { args: 1, effect: 'write' })
   .op('select', { args: 3 })
   .op('memory.copy', { args: 3, effect: 'write' })

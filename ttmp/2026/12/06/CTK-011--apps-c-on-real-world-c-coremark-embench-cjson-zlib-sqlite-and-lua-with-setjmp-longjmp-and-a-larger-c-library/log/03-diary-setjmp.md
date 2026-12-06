@@ -430,3 +430,95 @@ this step the coordinator relayed that wazero work is over.
 
 ### Technical details
 - Logs: scratchpad `sjlj/hashes-after.log`, `hashes-compare.txt`, `ctest.log`/`ctest.json`, `torture.log`/`torture.json`.
+
+## Step 5: The commit, the merge of ctk-008/c (PR #7's fixes), the gates again, and uu.local
+
+With every gate green I committed the setjmp work, then merged `ctk-008/c` as the coordinator asked (PR #7's review
+fixes), which went in without conflicts, and ran the gates again. Meanwhile the coordinator made uu.local available
+for gate runs; I used it for `npm test` and the WebAssembly spec suites.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Commit at the validated point; merge the base's fixes; validate the merged tree.
+**Inferred user intent:** The setjmp branch sits on the reviewed base, still correct.
+**Commit (code):** 9020325 — "apps/c: setjmp and longjmp on every engine, by unwinding through returns (CTK-011 P2)";
+65d7d9b — "Merge branch 'ctk-008/c' into ctk-011/sjlj: PR #7's review fixes (126a322)"
+
+### What I did
+- Committed 9020325 (45 files: the compiler, the library, the tests, the reference, scripts 20–24, the diary, tasks).
+- **Coordinator's message:** "PR #7's review fixes are committed on ctk-008/c (126a322) and merged into
+  ctk-011/realworld (af9e49f). Run `git merge ctk-008/c` in your worktree when you reach a clean point." — the fixes:
+  if-select keeps C's evaluation order (opt.ts), bit-field stores evaluate the value into a temporary first
+  (codegen.ts), packed bit-fields across a unit laid out as GCC (types.ts). `git merge --no-edit ctk-008/c`: no
+  conflicts; I reworded the merge commit's message (what it brings, the attribution line) with `git commit --amend`
+  before anything else touched it (65d7d9b).
+- Read the incoming changes against the setjmp code: the if-select rule now refuses when the condition writes what the
+  arms read, and treats a call as writing every global, so an `if` whose condition makes a call that may unwind is
+  only turned into a `select` when the arms read no global; the arms are cheap (no effects), so evaluating them before
+  the call is harmless even when the call unwinds. `storeBits` now evaluates a value with a call into a temporary
+  first; a call there that unwinds branches to the pad before the store, which is what C requires anyway.
+- `scratchpad/sjlj/gates2.sh`: `npm run check`; both `npm test` modes (`--test-concurrency=4`); c-testsuite (interp,
+  native, rv32emu); GCC torture (interp, native); the checksums; scripts 22 and 23 (now interp, native, rv32emu).
+- **Coordinator's message:** uu.local (Ryzen 9 3950X, 32 threads) for throughput work: run the gates there with
+  `17-uu.sh WORKTREE NAME CMD…` (CTK-011 `ctk-011/realworld` scripts, 8c82e5b) as NAME `sjlj`, `18-uu-gates.sh NAME`
+  for npm ci, npm test and all spec engines; node 24, Go, gcc 11, no clang; at most 8 parallel jobs; no timing on uu.
+  My local post-merge c-testsuite and torture runs had already finished when it arrived, so on uu I ran what I had not
+  run at all, the spec suites, with `npm test`:
+  `17-uu.sh …/rw-sjlj sjlj bash /home/manuel/ctk-uu/scripts/18-uu-gates.sh sjlj`.
+
+### What worked
+- Local, after the merge: `npm run check` clean; `npm test` mode 1 "tests 245, pass 245, fail 0" (80 s), mode 2
+  (`TK_CHECKS=1`) "tests 245, pass 245, fail 0" (283 s) — three more tests than before, from the merge (`order.c`,
+  compile tests); c-testsuite interp 216 (00040 timeout, as always), native 217, rv32emu 217; GCC torture interp 1455,
+  native 1455 (same failures as before).
+- uu: "npm test exit 0" for every workspace (apps/c: "tests 209, pass 207, skipped 2" in each mode — the two wazero
+  tests skip, `out/wazero-run` is not built there; fewer tests than locally, those that need clang are not registered
+  without it; the setjmp tests ran: `interp: lua.c -O1`, `native: the setjmp programs`, `only calls that may unwind
+  test the flag`); spec on the interpreter, native, native --checked, rv32, rv32-emu: "v1: 18830 passed, 0 failed, 430
+  skipped", "v2: 27343 passed, 0 failed, 602 skipped", "scripts failing: none" on each.
+
+### What didn't work
+- N/A so far (the checksums and scripts 22/23 after the merge are still running; Step 6).
+
+### What I learned
+- `18-uu-gates.sh` covers the whole repository (every workspace's tests and the spec suites) in about the time one
+  local `npm test` mode takes under load.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- N/A
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `git show 9020325`, `git show 65d7d9b`.
+
+### Technical details
+- Logs: scratchpad `sjlj/npmtest-{1,2}-m.log`, `ctest-m.log`, `torture-m.log`, `uu-gates.log`; on uu
+  `~/ctk-uu/gates/sjlj/`.
+
+## Step 6: The rest of the gates after the merge
+
+The checksums and the Emscripten and torture setjmp runs finished after Step 5 was written; all agree with the runs
+before the merge. P2 is complete on `ctk-011/sjlj` at 65d7d9b plus this diary commit.
+
+### Evidence and commits
+- `03-bench-checksums.ts`: "all checksums equal clang's".
+- `22-emscripten-sjlj.ts --jobs 4` (interp, native, rv32emu × -O1, -O0, --goto-all): "Emscripten 7.0.2 (sha256
+  52bd4a733416…), 20 tests × 9 runs", "18/20 pass on every engine and configuration" (the same two failures:
+  test_longjmp_exc needs JavaScript, test_longjmp_stacked uses `intptr_t` without `<stdint.h>`).
+- `23-torture-sjlj.ts --jobs 4`: "5/6 pass everywhere" (pr56982.c: inline assembly).
+- Commits: 9020325 (the work), 65d7d9b (the merge).
+
+### Noteworthy decisions or failures
+- None in this step.
+
+### Remaining requirements and next action
+- Script 22's list goes into P1's manifest when the harness has one (P1, `ctk-011/harness`).
+- For P6 (Lua): `luaD_throw`/`luaD_rawrunprotected` use `setjmp` as `if (setjmp(b) == 0) …` (LUAI_TRY), a supported
+  context; `test/sjlj/lua.c` models it. The library's headers: `intptr_t` in `<stdint.h>` only (test_longjmp_stacked).
+- Future work outside ctk-c: apps/wasm could thread the repeated flag test after inlining (Step 3), and the RV32 and
+  x86-64 backends are slow on `--goto-all` modules (20–40 s per program with the library in the basic-block scheme).

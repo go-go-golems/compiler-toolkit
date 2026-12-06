@@ -114,6 +114,18 @@ the RV32 backend on packages/rv32's emulator. The outputs must agree with each o
 benchmark rungs (CoreMark, Embench) also run on the ESP32-P4 board through R5's board scripts, with the board lease;
 Espressif publishes CoreMark scores for the P4 with gcc, which gives an outside comparison.
 
+### Performance against native
+
+The user wants native performance measurements ("we do want native performance measurements"). Every rung with a
+workload (CoreMark, Embench, zlib, speedtest1, Lua and QuickJS benchmark scripts, later Doom's timedemo) is timed in
+four builds:
+- gcc -O2 and clang -O2, native: the baseline;
+- clang `--target=wasm32` -O2 on our x86-64 backend;
+- ctk-c -O1 on our x86-64 backend.
+The ratios are against native gcc. Timed runs go to the pve bench VM (scripts 12 and 13: one lock, a quiet VM, steal
+time recorded), never to uu or the laptop. The results go to the benchmark dashboard next to the kernel benchmarks, and
+on the board, CoreMark and Embench against Espressif's published gcc scores.
+
 ## The reproduction script
 
 One entry point reproduces everything: `scripts/01-reproduce.sh` in this ticket. It calls a durable harness in

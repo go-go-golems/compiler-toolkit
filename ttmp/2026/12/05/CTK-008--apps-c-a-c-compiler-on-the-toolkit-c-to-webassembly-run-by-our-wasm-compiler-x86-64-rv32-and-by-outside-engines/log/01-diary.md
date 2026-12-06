@@ -161,3 +161,90 @@ with a header shim. I checked it with a program of my own, merged `ctk-006/wasm`
 
 ### Technical details
 - N/A
+
+## Step 3: C2 verified: the libc against glibc with a stress program of my own, both corpora reproduced, the shared regalloc fix checked on x86-64
+
+The C2 agent finished (diary 03, Steps 1–10, 17 commits up to b260a28). ctk-c now has:
+- its own C library, about 3,600 lines of C11 that ctk-c compiles itself;
+- programs made of several files;
+- WASI commands on three engines.
+
+Its results: c-testsuite 216/217/217 of 220 (interpreter, native, wazero), and 1,455 GCC torture tests passing of 1,461 that compile. I verified all of it and wrote a libc stress program of my own.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Verify C2 before building on it.
+**Inferred user intent:** A C compiler with a library that behaves like a real one.
+**Commit (code):** N/A (verification); the stress program is committed as `various/libc-stress.c`.
+
+### What I did
+- **Tests:** `npm ci`, then root `npm test`: every suite 0 failures (apps/c 109 in both modes).
+- **The shared fix** in `apps/wasm/src/backend/common/regalloc.ts` (8f0b862, the register allocator ran out of registers
+  on a jump passing many spilled values):
+  - `spec:native` and `spec:native -- --checked`: v1 18830 and v2 27343 passed, 0 failed;
+  - `node apps/wasm/bench/build.ts`, `npm run bench:build -w apps/wasm`, then CTK-006 `06-quick-checksums.sh`: 13/13
+    ok in both builds.
+- **c-testsuite** (`scripts/12-c-testsuite.ts --engines native,wazero --jobs 4`): native 217, wazero 217. The same
+  three failures as C2 reported: 00207 (VLA, refused), 00213 (label in a statement expression, refused), 00219
+  (`_Generic` and qualifiers, wrong output).
+- **GCC torture** (`scripts/13-gcc-torture.ts --engines native --jobs 4`): 1701 tests, 57 not for this target, 1461
+  compiled, 1455 pass; 172 refused as unsupported, 10 other compile errors, 1 GCC-only. The failures are the same six:
+  20021127-1, bitfld-3, builtin-types-compatible-p, pr32244-1 and pr34971 abort; pr67037 traps with "indirect call type
+  mismatch".
+- **My stress program** `various/libc-stress.c`, compiled with gcc -O1 and glibc, and with ctk-c on its three engines.
+  It covers:
+  - printf: 22 doubles × 12 formats (`%g %e %.17g %f %.3f %10.4e %-12.5g %+.0f %#g %a %.0e %G`), including
+    subnormals, DBL_MAX, 999.5 and 1e21, plus inf and nan; integer flags and length modifiers, `PRId64`, and
+    snprintf truncation;
+  - 20,000 strtod round trips of random bit patterns through `%.17g`, and strtod edge cases (hex, underflow,
+    trailing junk, the 2.2250738585072011e-308 case);
+  - strtol/strtoul/strtoll and sscanf;
+  - qsort and bsearch on 1000 ints;
+  - 200,000 random malloc/calloc/realloc/free operations, up to 70 KB each, checking every byte;
+  - strtok, strstr and ctype;
+  - sqrt, exp, log, pow, `sin(1e6)` and atan2 to 17 digits;
+  - stderr, exit status 7 and atexit.
+  
+  Result: interpreter, native and wazero are byte-identical to each other. Against glibc, stdout differs in one
+  field only, `sizeof(long double)`: 8 on wasm32 against 16 on x86-64, which is the ABI choice. stderr and the exit
+  code are equal.
+
+### Why
+- C2's own tests have their expected outputs from gcc + glibc, but the cases were chosen by the same agent that
+  wrote the library.
+
+### What worked
+- Everything above. 0 strtod round-trip failures, `malloc corrupt=0`.
+
+### What didn't work
+- **My first validation script** (background task b2o4moh8r) set `T=ttmp/…/CTK-008*/scripts` and ran
+  `$(ls $T/12-c-testsuite.ts)`. zsh does not glob inside a parameter expansion, so it failed with "ls: cannot access
+  'ttmp/2026/12/05/CTK-008*/scripts/12-c-testsuite.ts': No such file or directory", then "node: bad option:
+  --engines". I reran with `T=$(echo …)`.
+- **The quick checksums** reported 0/13 at first because this worktree had no `bench/out`
+  (`apps/wasm/bench/out/bench-native: No such file or directory`). `bench:build` needs `bench/build.ts` first, which
+  failed with "ENOENT … scandir …/apps/wasm/bench/out". After `node apps/wasm/bench/build.ts`: 13/13.
+- **wazero** first printed `argc=2` where the others printed 3. That was my mistake: `wazero-run` takes ARGV0
+  explicitly (`wazero-run MODULE.wasm ARGV0 [ARG…]`), and I passed only `a b`. With `libc-stress a b` it is identical.
+
+### What I learned
+- zsh again: globs in parameters do not expand. Use `$(echo glob)` or arrays.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- `sizeof(long double) == 8` is an ABI difference from clang's wasm32 (16). It matters only when linking with
+  clang-compiled objects.
+- 00219 is a wrong output, not a refusal: `_Generic` without qualifiers picks the wrong branch silently. A refusal
+  would be safer until qualifiers are in the types.
+
+### What should be done in the future
+- C3: the RV32 path (R4's backend, on the emulator and the board); module quality against clang through our backends;
+  qualifiers in types; VLAs.
+
+### Code review instructions
+- `git log --oneline e1eb711..b260a28`; the README's C2 section; diary 03.
+
+### Technical details
+- Scratch outputs (not committed): `/tmp/claude-1000/s/143966256292/scratchpad/{ct,gt}.json`.

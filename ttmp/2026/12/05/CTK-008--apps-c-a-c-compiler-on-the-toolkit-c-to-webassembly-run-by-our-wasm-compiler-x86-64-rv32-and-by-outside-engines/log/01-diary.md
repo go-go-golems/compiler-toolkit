@@ -81,3 +81,83 @@ toolkit, on its own branch and ticket, overnight.
 
 ### Technical details
 - N/A
+
+## Step 2: C1 verified, with a differential program of my own; phase 3 merged in; corpora for C2
+
+The C1 agent finished (diary 02, Steps 1–6). ctk-c compiles freestanding C11 to wasm32. All 13 benchmarks compile
+unchanged and give clang's checksums, in the interpreter and natively. 217 of the 220 c-testsuite programs compile
+with a header shim. I checked it with a program of my own, merged `ctk-006/wasm` (phase 3 and the ETXTBSY fix) into
+`ctk-008/c`, and fetched a second corpus for C2.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Verify each phase before starting the next.
+**Inferred user intent:** A C compiler that is correct, not only one that compiles.
+**Commit (code):** merge of `ctk-006/wasm` (this step's commit, after b2c7cb1)
+
+### What I did
+- `ctk-008/c` at b2c7cb1: 6 commits, 81 files. Outside `apps/c` and the ticket: the root README row, the `exports`
+  field in `apps/wasm/package.json`, the new `apps/wasm/src/index.ts`, and the lock.
+- `npm ci`, then root `npm test`: c 52/52 in both modes, and every other workspace green.
+- **Adversarial program.** I wrote my own program
+  (`/tmp/claude-1000/s/143966256292/scratchpad/ctest/adversarial.c`, not committed) and ran it through
+  `01-diff-clang.ts` in its three modes (structured, `--goto-all`, `-O0`): "1/1 programs behave the same" each time,
+  exit 3 and 424 bytes of output. I checked every printed value by hand. It covers:
+  - integer promotions, signed `char`, and the usual arithmetic conversions (`-1 < 0u`, `(long long)-1 < 0u`);
+  - shifts, and division and remainder of negatives;
+  - bitfields (signed overflow to −4, unsigned wrap, `int : 0`, sizeof 8, offsetof 4);
+  - struct return and copy, struct layout (sizeof 32, offset 24);
+  - union punning (−1.5f = 0xBFC00000);
+  - switch with fallthrough and a default in the middle;
+  - `goto` into a loop body;
+  - varargs mixing int, double and long long;
+  - a static function-pointer table, designated array initializers, a static pointer to an element, static locals;
+  - pointer arithmetic, 2-D arrays and pointers to arrays, compound literals, string concatenation;
+  - the comma operator, short circuits, `?:` typing (`1 ? -1 : 0u` = 4294967295);
+  - `_Generic`;
+  - float conversions, NaN comparisons, −0.0;
+  - the preprocessor (`#`, `##`, argument counting with `__VA_ARGS__`).
+  
+  One line, `us * us`, overflows `int`, which is undefined behaviour; both compilers wrap there.
+- Merge of `ctk-006/wasm` at e785189: no conflicts. After it, `npm ci` and `npm test` were green. Then:
+  - `03-bench-checksums.ts --div 10`: "all checksums equal clang's";
+  - `05-bench-native.ts`: "all native checksums equal clang's";
+  - the instruction counts now include phase 3's unrolling (for example sha256 696/1021, chacha20 719/552,
+    jacobi2d 414/321).
+- Corpora for C2, outside the repository:
+  - `_third_party/c-testsuite` (5c72756), from Step 1;
+  - `_third_party/gcc-torture`, a sparse clone of gcc-mirror/gcc (fe2538e) with only
+    `gcc/testsuite/gcc.c-torture/execute`: 1701 `.c` files, 8.0 MB.
+  
+  Both are untrusted input. They are compiled by ctk-c and run in the wasm sandbox, never executed from their
+  directories.
+
+### Why
+- The agent's tests are its own; an independent program checks the claim "the same as clang".
+
+### What worked
+- Everything above.
+
+### What didn't work
+- N/A
+
+### What I learned
+- N/A
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- ABI differences from clang that matter only for linking with clang objects: `long double` is 64 bits, and a struct
+  holding one scalar is passed by pointer.
+- `volatile` is not tracked, and the word-merging peephole could merge byte accesses to a volatile object.
+
+### What should be done in the future
+- C2: libc compiled by ctk-c, multi-file input, WASI, and the c-testsuite and gcc torture runs on the interpreter,
+  natively and on wazero.
+
+### Code review instructions
+- `git -C …/compiler-toolkit-wt/c log --oneline b579168..HEAD`.
+
+### Technical details
+- N/A

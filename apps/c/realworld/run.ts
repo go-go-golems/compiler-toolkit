@@ -60,10 +60,10 @@ export interface Raw {
 }
 
 /** run a command with a timeout; stdout and stderr kept (up to 64 MiB each) */
-function exec(cmd: string, args: string[], timeout: number, stdin: Buffer | null): Promise<Raw> {
+export function exec(cmd: string, args: string[], timeout: number, stdin: Buffer | null, cwd?: string): Promise<Raw> {
   return new Promise(res => {
     const t0 = performance.now();
-    const child = spawn(cmd, args, { stdio: [stdin ? 'pipe' : 'ignore', 'pipe', 'pipe'] });
+    const child = spawn(cmd, args, { stdio: [stdin ? 'pipe' : 'ignore', 'pipe', 'pipe'], cwd });
     const out: Buffer[] = [];
     const err: Buffer[] = [];
     let no = 0,

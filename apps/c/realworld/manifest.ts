@@ -74,6 +74,15 @@ export interface ProgramSpec {
   refFlags?: string[];
   stackSize?: number;
   runs: RunSpec[];
+  /** the program's timed workload (the `time` step): built again with `defines`, run with the run's fields */
+  workload?: Workload;
+}
+
+/** a timed run: a RunSpec (args, stdin, files, its check) plus the defines that size it and how often to run it */
+export interface Workload extends Omit<RunSpec, 'name' | 'engines'> {
+  defines?: Record<string, string>;
+  /** runs per build (default 5); the median counts */
+  repeat?: number;
 }
 
 /** a change we make so that the project builds, and why (a define that avoids a refused feature, say) */

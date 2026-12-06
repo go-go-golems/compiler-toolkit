@@ -59,7 +59,28 @@
       ]
      }
     }
-   ]
+   ],
+   "workload": {
+    "defines": {
+     "ITERATIONS": "100000"
+    },
+    "check": {
+     "stdoutContains": [
+      "2K performance run parameters for coremark.",
+      "[0]crclist       : 0xe714",
+      "[0]crcmatrix     : 0x1fd7",
+      "[0]crcstate      : 0x8e3a"
+     ],
+     "stdoutNotContains": [
+      "ERROR! list crc",
+      "ERROR! matrix crc",
+      "ERROR! state crc",
+      "ERROR! Please define",
+      "Cannot validate"
+     ]
+    },
+    "repeat": 5
+   }
   },
   {
    "name": "coremark-2k-validation",
@@ -257,6 +278,7 @@
  "notes": [
   "Our own port layer (ours:core_portme.c, core_portme.h): clock() for the timer, the data block on the stack, the seeds in volatile variables. CoreMark's Makefiles and its own ports are not used.",
   "The oracle is CoreMark's own: its known CRCs of the list, matrix and state results for each of the five known seed/size configurations (core_main.c's tables), so a wrong result prints `[0]ERROR! list crc \u2026`. The lines with times are left out of the comparison with the reference build.",
-  "CoreMark counts a run shorter than 10 s as an error and then prints `Errors detected` instead of `Correct operation validated`: that is its rule for reporting a score, not a check of the computation, so these short runs (ITERATIONS 10 or 20, for the interpreter) are judged by the CRCs. The score is measured later, by the coordinator, on a quiet machine and on the board. The lines that depend on the run time (the 10 s error, `Errors detected` or `Correct operation validated`) are left out of the comparison with the reference too."
+  "CoreMark counts a run shorter than 10 s as an error and then prints `Errors detected` instead of `Correct operation validated`: that is its rule for reporting a score, not a check of the computation, so these short runs (ITERATIONS 10 or 20, for the interpreter) are judged by the CRCs. The score is measured later, by the coordinator, on a quiet machine and on the board. The lines that depend on the run time (the 10 s error, `Errors detected` or `Correct operation validated`) are left out of the comparison with the reference too.",
+  "Timed (the time step): coremark-2k-performance with ITERATIONS=100000, checked by its CRCs; CoreMark's own score is iterations/s, so the time ratios are the inverse of the score ratios."
  ]
 }

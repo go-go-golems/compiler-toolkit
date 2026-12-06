@@ -35,7 +35,7 @@ export interface BuildOut {
 }
 
 /** -I directories and -D definitions of a program: its own first, then the manifest's */
-function flags(p: Project, prog: ProgramSpec): { include: string[]; defines: Record<string, string> } {
+export function flags(p: Project, prog: ProgramSpec): { include: string[]; defines: Record<string, string> } {
   return {
     include: [...(prog.include ?? []), ...(p.m.include ?? [])].map(i => pathOf(p, i)),
     defines: { ...(p.m.defines ?? {}), ...(prog.defines ?? {}) },

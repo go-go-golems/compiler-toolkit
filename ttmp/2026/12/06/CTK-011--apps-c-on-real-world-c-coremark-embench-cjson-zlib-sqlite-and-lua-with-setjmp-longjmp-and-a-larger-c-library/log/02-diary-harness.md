@@ -438,3 +438,157 @@ gates after the merge"; "Run the real-world builds, test suites and gates there 
 
 ### Technical details
 - Torture abort/trap failures in both runs are the baseline's (20021127-1, bitfld-3, pr32244-1, pr34971, pr67037).
+
+## Step 6: Committed for the other agents; merged PR #7's fixes; the user's two decisions; a `time` step
+
+The coordinator asked for the work to be committed in pieces so that the project agents (SQLite, Lua, QuickJS) can
+branch from it, after merging `ctk-008/c`. Done: a0f7eb4 (linker), 474539c (WASI hosts' file system), fc87c11 (C
+library), 247d8cf (harness and rungs 1–4), merge 79d8506 (`ctk-008/c`, PR #7's review fixes: if-select keeps C's
+evaluation order, bit-field stores evaluate the value first, packed bit-fields laid out as GCC). Before the commits,
+apps/c's tests on uu (the worktree synced by `17-uu.sh … harness`, `--test-concurrency=12`): 125 tests, 123 pass,
+0 fail, 2 skipped (wazero-run is not built on uu), in both modes. The hash went to the coordinator.
+
+### Prompt Context
+**User prompt (verbatim):** relayed by the coordinator, two decisions: "you can build and run it, it's vetted source.
+that's ok" and "we do want native performance measurements".
+**Assistant interpretation:** The ladder's pinned, sha256-checked releases may now be built and run natively (gcc or
+clang, even their own Makefiles), in their own directories under `_third_party/` (or `~/ctk-uu/`), never in the
+repository, nothing installed system-wide; anything else downloaded stays untrusted. A native build is a third
+oracle; where native and wasm32 differ for good reasons, the wasm32 reference decides. And a `time` step for rungs
+with a workload: gcc -O2 native, clang -O2 native, clang --target=wasm32 -O2 on our x86-64 backend, ctk-c -O1 on our
+x86-64 backend, ratios against gcc, timed only on the pve bench VM; generic (a manifest field), so the other rungs'
+agents can add workloads.
+**Inferred user intent:** Know how fast ctk-c's code is on real programs compared with the native compilers.
+**Commit (code):** pending (the time step)
+
+### What I did
+- `manifest.ts`: `ProgramSpec.workload` (a RunSpec's args/stdin/files/env/check, plus `defines` that size the build
+  and `repeat`, default 5).
+- `realworld/time.ts`: for each program with a workload, the four builds (gcc and clang natively in
+  `$CTK_THIRD_PARTY/native/<project>/<program>/`; the reference and ctk-c's module compiled by apps/wasm's x86-64
+  backend and run by `ctkc-wasi`), each run `repeat` times in a fresh directory, checked by the workload's check, the
+  median wall time kept; `timings.json`. `report.ts` `timingReport`: per program the medians and ratios against gcc,
+  geometric means per project. `realworld.ts time [--builds …] [--programs …] [projects]`.
+- Workloads: CoreMark `coremark-2k-performance` with ITERATIONS=100000 (its CRCs checked); every Embench benchmark at
+  CPU_MHZ=500 (verify); zlib: our new `zbench.c` (8 MiB of generated text, deflate level 6 and inflate, 5 rounds),
+  which also runs small (1 MiB once) on every engine against the reference.
+- CoreMark's `ee_ptr_int` is now `uintptr_t` (it was `unsigned int`, right for wasm32 only): the native builds need
+  a pointer-sized type for `align_mem`.
+- `scripts/02-time-on-pve.sh`: copies the archives to the VM, then through `12-pve-bench.sh … harness` (the VM's lock)
+  waits for load < 0.2, records load and steal time before and after (13-pve-bench-timed.sh's protocol), runs
+  `realworld.ts time`, and copies `timings.json`, `timings.md` and `state.txt` back.
+
+### Why
+- The workload's defines make the timed builds separate from the correctness builds, so the correctness runs stay
+  short enough for the interpreter and the emulator.
+
+### What worked
+- `npx tsc -p tsconfig.json` clean.
+
+### What didn't work
+- N/A yet (zlib's correctness first: see the next step).
+
+### What I learned
+- uu now has clang (the zlib run there built references).
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- The timed runs include process start-up and, for the two wasm builds, loading the shared object: the workloads are
+  sized to run for seconds so that this stays small.
+
+### What should be done in the future
+- Board timings (CoreMark, Embench against Espressif's gcc scores) are the coordinator's P7.
+
+### Code review instructions
+- `apps/c/realworld/time.ts`, `report.ts` `timingReport`, the `workload` fields in the four manifests.
+
+### Technical details
+- N/A
+
+## Step 7: Timed runs move from pve to uu
+
+A correction from the coordinator: the user moved timed runs to uu ("move all tests from pve to uu which is beefy
+beefy"). uu's last L3 group (CPUs 12–15, 28–31) is reserved for timing; `~/ctk-uu/env` pins everything started through
+`17-uu.sh` to the other 24 CPUs; `19-uu-timed.sh OUT_STEM CMD…` holds one lock, pins the command to CPU 15, moves
+stray processes away and records interference and the core's effective clock in `OUT_STEM.state.txt`. uu now has
+clang-18, lld-18 (RUST_LLD), csmith, cvise, cmake and ninja.
+
+### Evidence and commits
+- `scripts/02-time-on-pve.sh` (Step 6, never run, never committed) is replaced by `scripts/02-time-on-uu.sh`:
+  `SYNC_THIRD_PARTY=1 17-uu.sh WT harness …` then, on uu, `19-uu-timed.sh $PWD/out/realworld-time/time node …
+  realworld.ts time --work out/realworld-time …`; `timings.json`, `timings.md`, `time.state.txt` copied back.
+  Native builds land in `~/ctk-uu/_third_party/native/` there.
+
+### Noteworthy decisions or failures
+- Builds happen inside the timed command (pinned to CPU 15 too); only the runs are measured.
+
+### Remaining requirements and next action
+- zlib's correctness first (its run on uu with the merged compiler is in progress), then the gates on uu, then the
+  timed runs.
+
+## Step 8: The first campaign (laptop), and zlib fixed by PR #7's evaluation-order fix
+
+The first full campaign ran on the laptop before the move to uu (`realworld.ts all --jobs 4`, commit b0465be plus
+the uncommitted work, reference on the native engine): CoreMark 5/5 natively and on rv32emu, Embench 19/19 and cJSON
+22/22 on interp, native and rv32emu; zlib failed everywhere. After merging `ctk-008/c`, zlib passes on uu.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Rungs 1–4 on all engines against the oracles; classify, reduce and fix failures.
+**Inferred user intent:** ctk-c compiles real multi-file C correctly.
+**Commit (code):** 79d8506 (merge of `ctk-008/c`, 126a322); 25514e8 (cherry-pick of 302ef96, CTK_NO_TIMING_WAIT)
+
+### What I did
+- Laptop campaign report (scratch copy, not kept): CoreMark interp 1/5 (4 wrong output), native 5/5, rv32emu 5/5,
+  ref 5/5; Embench 19/19 on the three engines, ref 17/19; cJSON 22/22 everywhere; zlib interp 2/5, native 2/6,
+  rv32emu 1/5, ref 6/6.
+- CoreMark's interp "failures": `stdout differs from the reference's, line 3: got "Iterations       : 20", expected
+  "ERROR! Must execute for at least 10 secs for a valid result!"` — the reference ran in under 10 s, the interpreter
+  in more. Those lines (and `Errors detected` / `Correct operation validated`) now count as timing lines
+  (`ignoreLines`); the CRCs are what is checked.
+- Embench's two reference failures are clang's runtime calls that ctk-c's library does not have:
+  `undefined symbol: __multi3` (aha-mont64, 128-bit multiply) and `undefined symbol: __extenddftf2` (cubic: clang's
+  wasm32 `long double` is 128-bit, ctk-c's is `double`). ctk-c's builds pass their own verify; these two have no
+  reference comparison.
+- zlib: `example`: `large inflate error: -3` on all three engines (the reference: `large_inflate(): OK`);
+  `minigzip -9 zlib.h`: `zlib.h.gz differs from the reference's`; `roundtrip`: 109 failed checks, every one on the
+  `runs` input (long runs of one byte), the compressed stream one byte shorter than clang's (`74:15ed` against
+  `75:3777` at level 1) and not inflating back. deflate's match loops are chains of `prev == *++scan && …`
+  (`deflate_rle`, `longest_match`): side effects in the operands of `&&`, the shape of PR #7's first review fix
+  ("if-select keeps C's evaluation order"), which was not in my base. Merged `ctk-008/c` (79d8506) before reducing.
+- On uu after the merge (`realworld.ts all --jobs 12 zlib`): native 7/7, rv32emu 6/6, ref 7/7, interp 4/6, the two
+  others `timeout after 600 s` (roundtrip small and zbench small: interpreter speed). The small runs are now smaller
+  (`roundtrip -n 1000`, `zbench 64 1`, zbench's sizes in KiB).
+- The first uu zlib run sat at `waiting: a timed benchmark is running (~/.cache/ctk-timing.active)`: the laptop's
+  quiet-machine rule applied on uu, where other agents' timed runs use reserved CPUs. Stopped it, cherry-picked the
+  coordinator's fix (`git cherry-pick -x 302ef96` → 25514e8: CTK_NO_TIMING_WAIT=1, exported by ~/ctk-uu/env).
+
+### Why
+- Merging the reviewed fix first avoided reducing a bug that was already fixed.
+
+### What worked
+- Same sources, same manifests: zlib wrong before the merge, right after it on every engine.
+
+### What didn't work
+- The commands and errors above.
+
+### What I learned
+- zlib's deflate is a good detector for evaluation-order bugs in `&&` chains with side effects.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- No reduced test of my own for the zlib bug: PR #7 added `test/programs/order.c` for that class.
+
+### What should be done in the future
+- The reference could get `__multi3` (a few lines of C, for the reference only); `long double` has no cheap answer.
+
+### Code review instructions
+- `apps/c/realworld/coremark/manifest.json` (`ignoreLines`), `zlib/manifest.json`, `zlib/zbench.c`.
+
+### Technical details
+- The uu run's command: `17-uu.sh WT harness bash -c '… realworld.ts all --jobs 12 zlib'` from the coordinator's
+  worktree (17-uu.sh always syncs the shared scripts from there).

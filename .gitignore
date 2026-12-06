@@ -8,3 +8,6 @@ apps/wasm/bench/out/
 
 # apps/wasm: native builds of the spec suite (assembler text, shared objects, the host and runtime)
 apps/wasm/out/
+
+# apps/c: native builds (the runtime, the WASI host, compiled programs)
+apps/c/out/

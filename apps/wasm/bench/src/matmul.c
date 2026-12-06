@@ -3,7 +3,9 @@
  * vectorized or not, computes the same bits. */
 #include "bench.h"
 
+#ifndef N /* -DN=... picks another size (CTK-007: the P4's L2-sized N = 96); r & (N - 1) below stays in range for any N */
 #define N 256
+#endif
 
 static double A[N][N], B[N][N], C[N][N];
 

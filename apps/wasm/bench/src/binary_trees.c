@@ -7,9 +7,13 @@
  * A node is two pointers: 8 bytes on wasm32, 16 bytes on x86-64, so the native build touches twice the memory. */
 #include "bench.h"
 
+#ifndef MAX_DEPTH /* -DMAX_DEPTH=... (and -DARENA_SIZE=...) pick another schedule */
 #define MAX_DEPTH 16
+#endif
 #define MIN_DEPTH 4
+#ifndef ARENA_SIZE
 #define ARENA_SIZE (8u << 20)
+#endif
 
 typedef struct Node {
   struct Node *left, *right;

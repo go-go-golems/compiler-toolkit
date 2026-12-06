@@ -2,7 +2,9 @@
  * Strided byte stores in the inner loop, then a sequential count. */
 #include "bench.h"
 
+#ifndef SIEVE_SIZE /* -DSIEVE_SIZE=... picks another size */
 #define SIEVE_SIZE (1u << 23)
+#endif
 
 static uint8_t flags[SIEVE_SIZE];
 

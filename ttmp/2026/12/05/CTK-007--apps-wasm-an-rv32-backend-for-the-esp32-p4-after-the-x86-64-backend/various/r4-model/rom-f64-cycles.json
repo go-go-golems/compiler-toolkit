@@ -1,0 +1,28 @@
+{
+ "about": "cycles per call of the P4 ROM f64 helpers (board, CTK-007 R4 session 1), less the call around them on the model; for backend/rv32/rom-f64.ts",
+ "n": 20000,
+ "around": {
+  "add": 9.687367400007856,
+  "sub": 9.687367400007856,
+  "mul": 8.687367400007572,
+  "div": 8.687367400007572,
+  "sqrt": 5.687367400006356,
+  "lt": 11.68776740001163,
+  "from-i32": 7.687467400007244
+ },
+ "cycles": {
+  "__adddf3": 74,
+  "__subdf3": 78.6,
+  "__muldf3": 82.6,
+  "__divdf3": 275.8,
+  "sqrt": 720.3,
+  "__ltdf2": 22.4,
+  "__ledf2": 22.4,
+  "__gtdf2": 22.4,
+  "__gedf2": 22.4,
+  "__eqdf2": 22.4,
+  "__nedf2": 22.4,
+  "__floatsidf": 64.1,
+  "__floatunsidf": 64.1
+ }
+}

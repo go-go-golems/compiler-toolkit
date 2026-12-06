@@ -85,3 +85,16 @@ See [changelog.md](./changelog.md) for recent changes and decisions.
 - scripts/ - Temporary code and tooling
 - various/ - Working notes and research
 - archive/ - Deprecated or reference-only artifacts
+
+## Decisions from the user
+
+- 2026-12-06, on design §13 question 2 (must ctk-c's output stay as good at every step?): "ctk-c doesn't have to be as
+  good at every step, we care about end results, not correctness or performance at each step. you can even break
+  correctness temporarily if it makes easier for you to refactor / cleanup / produce high quality simple composable
+  code."
+
+  Consequences for the plan:
+  - No `--mid` flag keeping the `wtree` path alive beside the new one. ctk-c switches to mid when the C → mid lowering
+    exists, and the tree path and its passes are deleted then (phase 5 folds into phase 3).
+  - Phases and commits on the work branch may fail gates or run slower.
+  - What lands on main passes the full gates and is timed against today's numbers.

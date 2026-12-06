@@ -11,6 +11,7 @@ import { optimize, PIPELINES } from '../src/passes/pipelines.ts';
 import { checkTrees } from '../src/passes/pass.ts';
 import { liveness, ranges, ssa, type LiveView, type RangeView, type SsaView } from '../src/passes/analyses.ts';
 import { stmtsOf, type TypedModule } from '../src/ir.ts';
+import { evaluate, Memory } from '../src/eval.ts';
 
 const corpus = fileURLToPath(new URL('../corpus/', import.meta.url));
 const PROJECTS = ['algebra', 'bounds-lab', 'branches', 'constants', 'dead-code', 'f32-dsp', 'licm-nested', 'strength', 'value-numbering'];
@@ -96,4 +97,17 @@ test('analyses: liveness, ranges with branch refinement, single assignment', () 
   const first = stmtsOf(body)[0];
   assert.deepEqual(R.at(first, f.meta.locals.findIndex((l: any) => l.name === 'i')), [0, 9]);
   assert.equal(S.phis.get(head)!.length, 2);
+});
+
+test('lvn: a cached tree is forgotten when a local its first occurrence read is set, also after it was rewritten', () => {
+  // PR #4 review: lvn caches (c + b) + (c + b), then puts its two c + b into a local; the cached tree then reads
+  // that local, not c, and `c = c + 1` did not forget it, so the return reused the sum from before the increment
+  const r0 = compileSource(
+    'function f(a: i32, b: i32): i32 { let c = a; let x = (c + b) + (c + b); c = c + 1; return (c + b) + (c + b) + x; }',
+  );
+  for (const p of [['lvn'], 'O2', 'loops']) {
+    const { module } = optimize(r0, p);
+    assert.equal(evaluate(module, 'f', [1, 2], new Memory().bytes).result, 14, String(p));
+    keeps('lvn-reads', r0, module, String(p));
+  }
 });

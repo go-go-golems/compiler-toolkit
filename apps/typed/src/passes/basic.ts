@@ -457,12 +457,15 @@ export const lvn = fnPass(
     const size = (v: TypedValue): number => 1 + (v.args as TypedValue[]).reduce((n, a) => n + size(a), 0);
     let changed = false;
     for (const b of f.blocks as TypedBlock[]) {
-      const seen = new Map<string, TypedValue>();
+      // each tree seen, by its key, with the locals it read when it was seen: a later repeat inside it becomes a
+      // `get` of a new local, and the tree then reads that local instead, but its value still depends on the
+      // locals its key names, so a set of one of those must forget it
+      const seen = new Map<string, { tree: TypedValue; reads: ReadonlySet<number> }>();
       for (const s of stmtsOf(b)) {
         const visit = (v: TypedValue): boolean => {
           if (v.kind !== 'tuple' && v.args.length && size(v) >= 3 && isPure(v)) {
             const k = key(v),
-              first = seen.get(k);
+              first = seen.get(k)?.tree;
             if (first && first !== v) {
               // the first occurrence goes into a new local just before its statement; both read the local
               const t = newLocal(f, 'vn', typeOf(first), 'lvn');
@@ -478,12 +481,12 @@ export const lvn = fnPass(
               changed = true;
               return true;
             }
-            if (!first) seen.set(k, v);
+            if (!first) seen.set(k, { tree: v, reads: readsOf(v) });
           }
           return (v.args as TypedValue[]).some(visit);
         };
         for (const a of s.args as TypedValue[]) if (visit(a)) break;
-        if (s.kind === 'set') for (const [k, e] of [...seen]) if (readsOf(e).has(s.attrs.local)) seen.delete(k);
+        if (s.kind === 'set') for (const [k, e] of [...seen]) if (e.reads.has(s.attrs.local)) seen.delete(k);
       }
     }
     return changed;

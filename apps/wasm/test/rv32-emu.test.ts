@@ -214,3 +214,33 @@ test('nataddr: accesses of one block through one address share s11 + x, but not 
     assert.deepEqual(rt.call(func(inst, 'twice'), [8n]), [44n]);
   }
 });
+
+test('shared fast tests: a check implied by an earlier fast test of the same register is left out, traps unchanged', () => {
+  // put2(p, a, b): mem[p] = a; mem[p + 4] = b. The store between keeps the checks of [p, p + 4) and [p + 4, p + 8)
+  // apart; the first one's fast test (p < memsize - 7) proves both
+  const bytes = wasm({
+    types: [[['i32', 'i32', 'i32'], []], [['i32'], ['i32']]],
+    memory: 1,
+    funcs: [
+      { type: 0, export: 'put2', body: [I.get(0), I.get(1), I.store(0), I.get(0), I.get(2), I.store(4)] },
+      { type: 1, export: 'get', body: [I.get(0), I.load(0)] },
+    ],
+  });
+  const insts: number[] = [];
+  for (const shareChecks of [true, false]) {
+    const rt = new EmuRuntime();
+    const inst = rt.instantiate(compileRv32Image(bytes, { shareChecks }).image, () => undefined);
+    const get = (a: number) => rt.call(func(inst, 'get'), [BigInt(a)])[0];
+    const i0 = rt.m.counters.insts;
+    rt.call(func(inst, 'put2'), [8n, 3n, 4n]);
+    insts.push(rt.m.counters.insts - i0);
+    rt.call(func(inst, 'put2'), [65528n, 1n, 2n]); // the last 8 bytes: in bounds
+    assert.deepEqual([get(65528), get(65532)], [1n, 2n]);
+    // [65532, 65536) is in bounds, [65536, 65540) is not: the first store happens, then the trap (the slow path's copy)
+    assert.throws(() => rt.call(func(inst, 'put2'), [65532n, 7n, 8n]), (e: unknown) => e instanceof Trap32 && e.message === 'out of bounds memory access');
+    assert.equal(get(65532), 7n);
+    assert.throws(() => rt.call(func(inst, 'put2'), [65536n, 9n, 9n]), (e: unknown) => e instanceof Trap32);
+  }
+  // in bounds, the second check's bgeu is not executed
+  assert.equal(insts[0], insts[1]! - 1);
+});

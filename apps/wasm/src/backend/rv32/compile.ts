@@ -34,6 +34,8 @@ export interface CompileRv32Options extends PrepareOptions {
   fold?: boolean;
   /** schedule loads and multiplies apart from their uses (sched.ts; default: opt) */
   sched?: boolean;
+  /** leave out a check that an earlier fast test of the same register implies (emit.ts, regions; default: opt) */
+  shareChecks?: boolean;
   /** accesses of one block through one address register share s11 + x (nataddr.ts; default: opt) */
   nat?: boolean;
   /** split entry values at the entry's branch so that a call-free path needs no frame (wrapsplit.ts; default: opt) */
@@ -84,7 +86,7 @@ export function compileRv32Image(bytes: Uint8Array, opts: CompileRv32Options = {
   if (opts.wrapSplit ?? opts.opt !== false) mir.apply(wrapSplit);
   if (opts.verify) mir.apply(tk.std.verifySSA);
   lap('select');
-  const out = emitModule(m, mir, layout, features, { rvc: opts.rvc });
+  const out = emitModule(m, mir, layout, features, { rvc: opts.rvc, shareChecks: opts.shareChecks ?? opts.opt !== false });
   lap('allocate+emit');
   return { ...out, module: m, mir, times };
 }

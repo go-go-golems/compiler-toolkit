@@ -1759,8 +1759,12 @@ class FuncGen {
     });
     let acc: Node = b.blk(b.br_table(this.get(state), { labels: X, dflt: X[0] }), { label: X[0], type: '' });
     for (let i = 0; i < n; i++) acc = i < n - 1 ? b.blk(acc, ...code[i], { label: X[i + 1], type: '' }) : b.seq(acc, ...code[i]);
-    void backward;
-    return b.loop(acc, { label: L, type: '' });
+    const loop = b.loop(acc, { label: L, type: '' });
+    // the state is 0 on entry: set it, rather than rely on wasm's zeroed locals, so that the function never reads a
+    // local before writing it, which the passes may assume (tre.ts jumps back to the start of the body instead of
+    // calling, with the locals as the last iteration left them: a stale state dispatched to the block of the last
+    // backward jump). Without a backward jump nothing writes the state, and it stays 0.
+    return backward ? b.seq(this.set(state, this.i32(0)), loop) : loop;
   }
 
   /** what falling off the end of the function does: return (with 0 when it owes a value; see run()) */

@@ -188,3 +188,68 @@ relaxation, byte-identical to GNU as + ld".
 ### Technical details
 - Units are linked at 0x48000000 with `.text : { *(.text .text.*) . = ALIGN(4); *(.rodata .rodata.*) }`; each
   function is `.section .text.<name>` opened by `.balign 4`; externals are absolute symbols in the linker script.
+
+## Step 3: The decoder and disassembler, identical to objdump on 706,324 lines
+
+I wrote `src/decode.ts`: 32-bit decoding from the op table, the RVC decoder that names a compressed instruction and
+expands it to the 32-bit instruction it stands for (what the emulator will execute), and a disassembler whose text
+follows `objdump -d -M no-aliases`. `tools/gas-check.ts` now also disassembles GNU's bytes of every corpus unit with
+both and compares the text: after three naming fixes, every code line is identical.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Milestone 3: a decoder and disassembler, RVC included, for listings and the emulator.
+**Inferred user intent:** Readable listings of compiled Wasm code, and one RVC expansion shared by the emulator.
+**Commit (code):** see the commit after this entry — "CTK-007 rv32: decoder, RVC expansion and disassembler,
+identical to objdump -M no-aliases".
+
+### What I did
+- `decode32`, `decodeC` (name + expansion), `expandC`, `decodeAt`, `format`, `disasm`.
+- gas-check: `objdump -d -M no-aliases t.elf` per unit, our `disasm` of the same bytes, compared after stripping
+  objdump's `<symbol>` and `#` comments; stops at the first jump table (data).
+- `test/decode.test.ts`: every sweep line (rvc and norvc) decodes to its base instruction (up to the equivalences RVC
+  uses: c.mv is `add rd, zero, rs`, commutative sources); all 65,536 halfwords: 37,015 legal ones expand to decodable
+  32-bit instructions; a disassembly listing.
+
+### Why
+- Expanding RVC to 32-bit words lets the emulator keep a single execution path (Typed's), and the objdump comparison
+  checks the expansion's fields for every compressed form the encoder produces.
+
+### What worked
+- `node --conditions=ctk-source tools/gas-check.ts --no-write`: `disassembler: 706324 lines against objdump -M
+  no-aliases, 0 differ`; encoder still `256 units ... 0 differ`.
+- `node --conditions=ctk-source --test test/decode.test.ts`: pass 3, fail 0.
+
+### What didn't work
+- First objdump comparison (sweep): 13 lines, e.g. `objdump "c.addi	zero,0", ours "c.nop"` and `objdump "unimp", ours
+  "csrrw	zero,cycle,zero"`: objdump's no-aliases mode prints c.nop as `c.addi zero,0` (c.nop is an alias entry) and
+  0xc0001073 as `unimp` (not an alias). Renamed.
+- Whole corpus: 13,494 lines like `objdump "c.beqz	s0,480000f4", ours "c.beqz	s0,0x480000f4"`: with an ELF's symbols
+  objdump prints targets as bare hex. Normalized in the tool (our `disasm` keeps `0x`, as objdump does on raw binaries).
+- Then 626 lines in jump tables, e.g. `objdump "c.slli	sp,0x3c", ours ".insn 2, 0x1172"`: data decoded as code, and
+  objdump decodes RV64's c.slli with shamt >= 32 even for rv32. The comparison stops at the first table; our decoder
+  keeps those reserved on RV32. `.insn` now uses a tab, as objdump.
+- My first guess for the number of legal halfwords (> 40,000) was wrong: `AssertionError [ERR_ASSERTION]: 37015
+  legal`. 37,015 is right for RV32C + RV32FC without Zcb; the test asserts it exactly.
+
+### What I learned
+- objdump's register and immediate conventions: shift amounts and lui/auipc values in hex, other immediates decimal,
+  `rm` printed only when not dyn.
+
+### What was tricky to build
+- The RVC immediate scrambles (c.j/c.jal, c.beqz, c.addi16sp, c.addi4spn, the sp-relative forms); the objdump
+  comparison covers every one the encoder emits.
+
+### What warrants a second pair of eyes
+- HINT encodings (c.addi with imm 0, c.li/c.lui/c.mv/c.slli with rd = 0) decode as their plain expansions: they
+  execute as no-ops on writes to x0, which matches the spec's HINT semantics.
+
+### What should be done in the future
+- N/A.
+
+### Code review instructions
+- `src/decode.ts` `decodeC`; `node --conditions=ctk-source tools/gas-check.ts` (21 s with objdump).
+
+### Technical details
+- `decodeAt` returns the expansion's fields with `size: 2` and `name: 'c.…'`; `c.unimp` (0x0000) decodes with op
+  `unimp` and expands to 0 (illegal), which the emulator faults on.

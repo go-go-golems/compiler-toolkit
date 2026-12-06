@@ -5,3 +5,4 @@ export { form, expand, branchBase, cj, cjal, cbeqz, cbnez, cjOk, cbOk, isC, type
 export { assemble, type Func, type Line, type Label, type Table, type Reloc, type RelocKind, type AsmOptions, type Assembled } from './asm.ts';
 export { printAs, printInst, linkerScript } from './print.ts';
 export { crc32 } from './crc32.ts';
+export { decode32, decodeC, expandC, decodeAt, disasm, format, branchOffset, jalOffset, type Decoded } from './decode.ts';

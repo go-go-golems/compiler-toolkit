@@ -12,7 +12,7 @@ import { mkdtempSync, writeFileSync, readFileSync, rmSync, existsSync } from 'no
 import { tmpdir, homedir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { assemble, printAs, linkerScript, crc32 } from '@go-go-golems/rv32';
+import { assemble, printAs, linkerScript, crc32, disasm } from '@go-go-golems/rv32';
 import { corpus } from '../test/corpus.ts';
 
 const argv = process.argv.slice(2);
@@ -39,6 +39,29 @@ const here = dirname(fileURLToPath(import.meta.url));
 const fixture = join(here, '../test/fixtures/gas-corpus.json');
 
 const units = corpus().filter((u) => !only || only.test(u.name));
+// the disassembler against objdump -d -M no-aliases on GNU's bytes: the text after the hex column, without objdump's
+// `<symbol>` annotations and `#` comments
+let disLines = 0, disBad = 0;
+function checkDisasm(name: string, base: number, gas: Uint8Array, end: number) {
+  const want = new Map<number, string>();
+  for (const l of execFileSync(tool('objdump'), ['-d', '-M', 'no-aliases', f('t.elf')], { encoding: 'utf8', maxBuffer: 1 << 28 }).split('\n')) {
+    const m = /^\s*([0-9a-f]+):\t[0-9a-f ]+\t(.*)$/.exec(l);
+    if (m) want.set(parseInt(m[1]!, 16), m[2]!.replace(/\s*<[^>]*>/g, '').replace(/\s*#.*$/, '').trim());
+  }
+  for (const l of disasm(gas, base, { to: end - base })) {
+    const [a, , text] = l.split('\t');
+    const at = parseInt(a!, 16);
+    // objdump prints a branch or jump target of an ELF with symbols as bare hex (then `<symbol>`)
+    const ours = l.slice(l.indexOf('\t', l.indexOf('\t') + 1) + 1).trim().replace(/^((?:c\.)?(?:b\w+|j|jal)\t(?:[^,]*,)*)0x/, '$1');
+    const theirs = want.get(at);
+    if (theirs === undefined) continue;
+    disLines++;
+    if (theirs !== ours) {
+      if (++disBad <= 12) console.log(`${name} ${a}: objdump "${theirs}", ours "${ours}"`);
+    }
+    void text;
+  }
+}
 const record: Record<string, { size: number; crc: number }> = {};
 let bad = 0, insts = 0, bytes = 0, c16 = 0;
 const calls = { far: 0, jal: 0, cjal: 0 };
@@ -50,6 +73,12 @@ for (const u of units) {
   execFileSync(tool('ld'), [...(u.rvc ? [] : ['--no-relax']), '-T', f('link.ld'), '-o', f('t.elf'), f('t.o')]);
   execFileSync(tool('objcopy'), ['-O', 'binary', '-j', '.text', f('t.elf'), f('t.bin')]);
   const gas = new Uint8Array(readFileSync(f('t.bin')));
+  if (!argv.includes('--no-objdump')) {
+    // code only: the jump tables (data) follow it
+    const tabs = u.funcs.flatMap((fn) => (fn.tables ?? []).map((t) => t.name));
+    const e0 = assemble(u.funcs, { base: u.base, syms: u.syms, rvc: u.rvc });
+    checkDisasm(u.name, u.base, gas, Math.min(u.base + gas.length, ...tabs.map((t) => e0.symbols.get(t)!)));
+  }
   record[u.name] = { size: gas.length, crc: crc32(gas) };
   const e = assemble(u.funcs, { base: u.base, syms: u.syms, rvc: u.rvc });
   insts += e.insts;
@@ -77,6 +106,7 @@ for (const u of units) {
   }
 }
 const secs = ((Date.now() - t0) / 1000).toFixed(1);
+if (disLines) console.log(`disassembler: ${disLines} lines against objdump -M no-aliases, ${disBad} differ`);
 console.log(`${version}`);
 console.log(`${units.length} units, ${insts} instructions (${c16} compressed), ${bytes} bytes, calls far/jal/c.jal ${calls.far}/${calls.jal}/${calls.cjal}: ${bad} differ (${secs} s)`);
 if (write && !bad) {
@@ -85,4 +115,4 @@ if (write && !bad) {
 }
 if (!keep && !bad) rmSync(dir, { recursive: true });
 else console.log(`files in ${dir}`);
-process.exit(bad ? 1 : 0);
+process.exit(bad || disBad ? 1 : 0);

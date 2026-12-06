@@ -120,3 +120,57 @@ The design, as fixed before coding:
   its `eval` traps as the access would, so the interpreter runs the legalized IR and the spec suite checks the pass.
 - **Why no `eval` on the x64 ops:** the native spec runner is the oracle for selection, allocation and emission
   together; evals for ops with fixed registers and flags would double the selection work for little extra coverage.
+
+## Step 2: A toolkit gap: terminators of the IR's own with edges (`b.branch`)
+
+The x86-64 machine IR needs compare-and-branch terminators (`cmp a, b` + `jcc`) whose two operands and two edges
+`tk.frag.edges` cannot build: its `br` has one condition. The IR side already handles any terminator with edges
+(`edgeArgc`, `own`, `edges`, `setEdge`, the interpreter), so only a public builder was missing. I added
+`b.branch(kind, own, edges, attrs?)` to `tk.frag.edges`, with tests and the guide, as its own commit.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** The brief: a toolkit gap is either worked around in the app or added to the toolkit with
+its own test, a types test, a guide update and a separate commit.
+**Inferred user intent:** The toolkit grows by what its real users need.
+**Commit (code):** 11f48e3 — "toolkit: b.branch(kind, own, edges, attrs?) in tk.frag.edges, a terminator of the IR's own with edges"
+
+### What I did
+- `packages/toolkit/src/frag.ts`: `EdgesBuilder.branch` and its implementation (checks that `kind` is a terminator,
+  that every edge's block is the function's, then `_make` with `targets` and `edgeArgc`).
+- `test/more.test.ts`: a `blt` terminator (own operands, edges, `setEdge`, `module.run`, an attribute, two
+  refusals); `test/types.test.ts`: `branch` returns the builder type.
+- `docs/guide.md`: a paragraph and example in section 3 (`tk.frag.edges`), and the Builder reference row.
+
+### Why
+- Without it the app would call the internal `_make`; RV32's `blt`/`bne` need the same thing.
+
+### What worked
+- `cd packages/toolkit && npm test`: `pass 32`, `fail 0` in both modes. The guide's example run under node prints
+  `5 "blt %4, %n, head(%4), exit()"`, which is what the guide now shows.
+
+### What didn't work
+- My first test expected `%3` for the add; the value ids are `%1` (arg), `%2`, `%3` (consts), `%4` (add):
+  `actual: [ '%4', '%n' ], expected: [ '%3', '%n' ]`. Fixed the expectation. I also first wrote a wrong expected
+  value for the `neg` case in my head and changed the block to return 100 so the two edges are told apart.
+
+### What I learned
+- A terminator prints all its arguments, then its edges (`blt %4, %n, head(%4), exit()`): the default format does
+  not separate own operands from edge arguments.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- `branch` takes `kind: string`, not the IR's op names, because a fragment's builder type is not parametrized by
+  the IR.
+
+### What should be done in the future
+- `QJS=… npm run test:quickjs` was not run: no QuickJS runner on this machine (the change uses only `map`,
+  `flatMap` and spread).
+
+### Code review instructions
+- `packages/toolkit/src/frag.ts` (`branch`), the two tests; `cd packages/toolkit && npm test`.
+
+### Technical details
+- N/A

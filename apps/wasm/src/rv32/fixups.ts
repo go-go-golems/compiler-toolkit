@@ -1,5 +1,5 @@
 // fixups.ts — the in-place passes of RV32 legalization: f32 operations in terms of the F extension's instructions
-// (design doc section 4.4), and the traps of i32 division (section 4.6). Each replaces a value by a short sequence
+// (design doc section 4.4), the traps of i32 division (section 4.6), and bit counts without Zbb. Each replaces a value by a short sequence
 // built just before it (`replaceWith`); the types do not change, so no function is rebuilt.
 
 import { tk } from '@go-go-golems/compiler-toolkit';
@@ -108,6 +108,22 @@ export const DIV_FIXES: Record<string, Fix> = {
   },
 };
 
+/**
+ * clz, ctz, popcnt without Zbb: libgcc's __clzsi2, __ctzsi2, __popcountsi2; clz and ctz of 0 are undefined there, so
+ * 0 gives 32 by a select. (i64's bit counts are made of these by the i64 pass, so this runs after it.)
+ */
+const count =
+  (helper: string, zeroCheck: boolean): Fix =>
+  (b, [x]) => {
+    const r = b.helper(x, { sym: helper, ty: 'i32' });
+    return zeroCheck ? b.select(k32(b, 32), r, I(b, 'eqz', x)) : r;
+  };
+export const BIT_FIXES: Record<string, Fix> = {
+  'i32.clz': count('__clzsi2', true),
+  'i32.ctz': count('__ctzsi2', true),
+  'i32.popcnt': count('__popcountsi2', false),
+};
+
 const fixPass = (name: string, fixes: Record<string, Fix>) =>
   tk.pass(name).each(v => {
     const f = fixes[v.kind];
@@ -118,3 +134,5 @@ const fixPass = (name: string, fixes: Record<string, Fix>) =>
 export const f32Pass = fixPass('rv32-f32', F32_FIXES);
 /** i32 division and remainder: trap checks, then RISC-V's div, divu, rem, remu */
 export const divPass = fixPass('rv32-div', DIV_FIXES);
+/** clz, ctz and popcnt as libgcc calls, for a core without Zbb */
+export const bitsPass = fixPass('rv32-bits', BIT_FIXES);

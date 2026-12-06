@@ -20,7 +20,7 @@ import { LEGAL_OPS, legalize } from '../src/rv32/legalize.ts';
 import { WasmRv32 } from '../src/rv32/ir.ts';
 import { I64_CASES } from '../src/rv32/i64.ts';
 import { F64_CASES } from '../src/rv32/f64.ts';
-import { DIV_FIXES, F32_FIXES } from '../src/rv32/fixups.ts';
+import { BIT_FIXES, DIV_FIXES, F32_FIXES } from '../src/rv32/fixups.ts';
 import { HELPERS } from '../src/rv32/helpers.ts';
 
 // a deterministic generator (xorshift32), so a failure is reproducible
@@ -109,9 +109,9 @@ function allowedNaN(t: string, actual: unknown, args: unknown[], argTypes: strin
   const a = actual as bigint;
   return canonicalInputs ? (a & 0x7fffffffffffffffn) === 0x7ff8000000000000n : isNaN64(a) && (a & 0x0008000000000000n) !== 0n;
 }
-function check(op: string, inputs: unknown[][], constArg?: unknown): number {
+function check(op: string, inputs: unknown[][], constArg?: unknown, zbb = false): number {
   const { mod, type } = single(op, constArg);
-  const legal = new LegalModule(legalize(mod));
+  const legal = new LegalModule(legalize(mod, { zbb }));
   const t = type.results[0];
   let n = 0;
   for (const args of inputs) {
@@ -148,6 +148,13 @@ test('every numeric op of the wasm IR gives the same results after legalization'
   assert.ok(count > 50000, `${count} cases`);
 });
 
+test('with Zbb, bit counts stay instructions and give the same results', () => {
+  for (const op of ['i32.clz', 'i32.ctz', 'i32.popcnt', 'i64.clz', 'i64.ctz', 'i64.popcnt']) {
+    check(op, inputsFor(SIGS.get(op)!.params, 100), undefined, true);
+    assert.deepEqual(legalize(single(op).mod, { zbb: true }).fn('f').values('helper'), [], op);
+  }
+});
+
 test('i64 shifts and rotations by every constant count', () => {
   for (const op of ['i64.shl', 'i64.shr_s', 'i64.shr_u', 'i64.rotl', 'i64.rotr'])
     for (let k = 0n; k < 70n; k++) check(op, inputsFor(['i64'], 30), k === 69n ? -1n : k);
@@ -169,6 +176,7 @@ test('every op of wasm-rv32 is legal, or legalized by a pass', () => {
     ...Object.keys(F64_CASES),
     ...Object.keys(F32_FIXES),
     ...Object.keys(DIV_FIXES),
+    ...Object.keys(BIT_FIXES),
     // done by the engine of the split passes (split.ts) for i64 and f64
     'i64.const', 'f64.const', 'i64.load', 'f64.load', 'i64.store', 'f64.store',
   ]);

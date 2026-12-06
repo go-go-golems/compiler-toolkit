@@ -6,6 +6,7 @@
 //   rv32-f64   (split.ts + f64.ts)   f64 values become pairs; f64 arithmetic calls helpers
 //   rv32-f32   (fixups.ts)           f32 min/max/rounding/conversions/comparisons in terms of the F instructions
 //   rv32-div   (fixups.ts)           i32 division traps, then RISC-V's div/rem
+//   rv32-bits  (fixups.ts)           clz/ctz/popcnt as libgcc calls (not with `zbb`: then they are instructions)
 //   dce, verifySSA, rv32-legal
 //
 // Bounds checks are not here: they are a pass of their own on the wasm IR (CTK-006's), which runs before this one.
@@ -15,29 +16,39 @@ import type { AnyValue, Module } from '@go-go-golems/compiler-toolkit';
 import { LOADS, STORES } from '../opcodes.ts';
 import { i64Pass } from './i64.ts';
 import { f64Pass } from './f64.ts';
-import { divPass, f32Pass } from './fixups.ts';
+import { bitsPass, divPass, f32Pass } from './fixups.ts';
 import { splitPass } from './split.ts';
 
 type AnyModule = Module<any>;
 
 /** how far to go: each stage includes the ones before it ('copy' only copies the module into the legalized IR) */
-export const STAGES = ['copy', 'i64', 'f64', 'f32', 'div'] as const;
+export const STAGES = ['copy', 'i64', 'f64', 'f32', 'div', 'bits'] as const;
 export type Stage = (typeof STAGES)[number];
 
 const copyPass = splitPass({ name: 'rv32-copy', type: null, cases: {} });
 
+export interface LegalizeOptions {
+  /** the last stage to run (default: all) */
+  upTo?: Stage;
+  /** check SSA, and after the last stage legality (default: true) */
+  verify?: boolean;
+  /** the core has Zbb: clz, ctz and popcnt are instructions (default: false, as ESP-IDF's -march for the P4) */
+  zbb?: boolean;
+}
+
 /** Legalize a translated module (a new module of the IR wasm-rv32; the original is not changed). */
-export function legalize(mod: AnyModule, opts: { upTo?: Stage; verify?: boolean } = {}): AnyModule {
-  const upTo = STAGES.indexOf(opts.upTo ?? 'div');
+export function legalize(mod: AnyModule, opts: LegalizeOptions = {}): AnyModule {
+  const upTo = STAGES.indexOf(opts.upTo ?? 'bits');
   if (upTo < 0) throw new Error(`no stage ${opts.upTo} (stages: ${STAGES.join(', ')})`);
   let m = upTo >= 1 ? i64Pass(mod) : copyPass(mod);
   if (upTo >= 2) m = f64Pass(m);
   if (upTo >= 3) m.apply(f32Pass);
   if (upTo >= 4) m.apply(divPass);
+  if (upTo >= 5 && !opts.zbb) m.apply(bitsPass);
   m.apply(tk.std.dce);
   if (opts.verify !== false) {
     m.apply(tk.std.verifySSA);
-    if (upTo === STAGES.length - 1) m.apply(verifyLegal);
+    if (upTo === STAGES.length - 1) m.apply(opts.zbb ? verifyLegalZbb : verifyLegal);
   }
   return m;
 }
@@ -45,7 +56,7 @@ export function legalize(mod: AnyModule, opts: { upTo?: Stage; verify?: boolean 
 // ------------------------------------------------------------------ what is legal
 const I32_LEGAL = [
   'i32.const', 'i32.add', 'i32.sub', 'i32.mul', 'i32.and', 'i32.or', 'i32.xor', 'i32.shl', 'i32.shr_s', 'i32.shr_u',
-  'i32.rotl', 'i32.rotr', 'i32.clz', 'i32.ctz', 'i32.popcnt', 'i32.eqz', 'i32.eq', 'i32.ne', 'i32.lt_s', 'i32.lt_u',
+  'i32.rotl', 'i32.rotr', 'i32.eqz', 'i32.eq', 'i32.ne', 'i32.lt_s', 'i32.lt_u',
   'i32.gt_s', 'i32.gt_u', 'i32.le_s', 'i32.le_u', 'i32.ge_s', 'i32.ge_u', 'i32.extend8_s', 'i32.extend16_s',
   'i32.reinterpret_f32',
 ];
@@ -66,14 +77,19 @@ const REST = [
 ];
 const MEMORY = [...LOADS, ...STORES].filter(n => n.startsWith('i32.') || n.startsWith('f32.'));
 
-/** the ops a legalized module may contain */
+/** the ops a legalized module may contain (RV32IMAFC, the default) */
 export const LEGAL_OPS: ReadonlySet<string> = new Set([...I32_LEGAL, ...F32_LEGAL, ...MEMORY, ...TARGET, ...REST]);
+/** with Zbb: clz, ctz and popcnt too */
+export const LEGAL_OPS_ZBB: ReadonlySet<string> = new Set([...LEGAL_OPS, 'i32.clz', 'i32.ctz', 'i32.popcnt']);
 
-/** throws unless every value of the module has a legal op and no value has type i64 or f64 */
-export const verifyLegal = tk.pass('rv32-legal').run(f => {
-  for (const v of f.values() as AnyValue[]) {
-    if (!LEGAL_OPS.has(v.kind)) throw new Error(`rv32-legal: ${f.name}: ${v.ref} (${v.kind}) is not legal on RV32`);
-    const t = v.type;
-    if (t === 'i64' || t === 'f64') throw new Error(`rv32-legal: ${f.name}: ${v.ref} (${v.kind}) has type ${t}`);
-  }
-});
+/** a pass that throws unless every value of the module has an op of `ops` and no value has type i64 or f64 */
+const legalCheck = (ops: ReadonlySet<string>) =>
+  tk.pass('rv32-legal').run(f => {
+    for (const v of f.values() as AnyValue[]) {
+      if (!ops.has(v.kind)) throw new Error(`rv32-legal: ${f.name}: ${v.ref} (${v.kind}) is not legal on RV32`);
+      const t = v.type;
+      if (t === 'i64' || t === 'f64') throw new Error(`rv32-legal: ${f.name}: ${v.ref} (${v.kind}) has type ${t}`);
+    }
+  });
+export const verifyLegal = legalCheck(LEGAL_OPS);
+export const verifyLegalZbb = legalCheck(LEGAL_OPS_ZBB);

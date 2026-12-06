@@ -1,6 +1,6 @@
 // 20-count-legalized-values.ts — legalize every spec module that compiles (v1 and v2 without SIMD) up to a stage and
 // count what is left: values before and after, value types, any i64./f64. op, and the target ops.
-//   node --conditions=ctk-source ttmp/2026/12/05/CTK-007--…/scripts/20-count-legalized-values.ts [copy|i64|f64|f32|div]
+//   node --conditions=ctk-source ttmp/2026/12/05/CTK-007--…/scripts/20-count-legalized-values.ts [copy|i64|f64|f32|div|bits]
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { specDir } from '../../../../../../apps/wasm/src/spec/runner.ts';
@@ -9,7 +9,7 @@ import { WASM1, WASM2 } from '../../../../../../apps/wasm/src/module.ts';
 import { legalize } from '../../../../../../apps/wasm/src/rv32/legalize.ts';
 import type { Stage } from '../../../../../../apps/wasm/src/rv32/legalize.ts';
 
-const stage = (process.argv[2] ?? 'div') as Stage;
+const stage = process.argv[2] as Stage | undefined; // default: every stage
 const kinds = new Map<string, number>(),
   types = new Map<string, number>();
 let before = 0,

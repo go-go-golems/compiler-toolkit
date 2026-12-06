@@ -1,5 +1,6 @@
 // helpers.ts — the routines a legalized function calls for what RV32IMAFC has no instruction for: f64 arithmetic,
-// comparisons and conversions (libgcc's soft-float), 64-bit division (libgcc), and f64 sqrt and rounding (libm). The
+// comparisons and conversions (libgcc's soft-float), 64-bit division and bit counts (libgcc), and f64 sqrt and
+// rounding (libm). The
 // legalized IR calls one with the `helper` op (`helper(args…) {sym, ty}`); the firmware links the real routines, and
 // the RV32 backend calls them with ilp32f's convention.
 //
@@ -59,6 +60,12 @@ export const HELPERS: Record<string, Helper> = {
   __udivdi3: gcc(['i64', 'i64'], 'i64', (a: bigint, b: bigint) => (b === 0n ? -1n : i64(u64(a) / u64(b)))),
   __moddi3: gcc(['i64', 'i64'], 'i64', (a: bigint, b: bigint) => (b === 0n ? a : a % b)),
   __umoddi3: gcc(['i64', 'i64'], 'i64', (a: bigint, b: bigint) => (b === 0n ? a : i64(u64(a) % u64(b)))),
+
+  // bit counts: RV32IMAFC has no Zbb (ESP-IDF's -march for the P4). libgcc leaves clz and ctz of 0 undefined; the
+  // expansions test for 0 first, and the evals give 32 so that they never fail
+  __clzsi2: gcc(['i32'], 'i32', U['i32.clz']),
+  __ctzsi2: gcc(['i32'], 'i32', U['i32.ctz']),
+  __popcountsi2: gcc(['i32'], 'i32', U['i32.popcnt']),
 
   // f64 arithmetic
   __adddf3: gcc(['f64', 'f64'], 'f64', B['f64.add']),

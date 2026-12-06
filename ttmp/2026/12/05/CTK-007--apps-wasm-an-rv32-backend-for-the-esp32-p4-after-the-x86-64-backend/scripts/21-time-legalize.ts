@@ -22,7 +22,7 @@ for (const f of files) {
     continue;
   }
   const t1 = performance.now();
-  legalize(c.ir, { upTo: (process.argv[3] ?? 'div') as Stage });
+  legalize(c.ir, { upTo: process.argv[3] as Stage | undefined });
   const t2 = performance.now();
   tc += t1 - t0;
   tl += t2 - t1;

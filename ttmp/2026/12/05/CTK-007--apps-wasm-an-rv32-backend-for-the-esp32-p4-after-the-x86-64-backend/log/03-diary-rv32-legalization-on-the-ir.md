@@ -247,3 +247,77 @@ exit criterion (v1 and v2 without SIMD pass on the legalized IR as on the origin
 - Scripts (ticket `scripts/`): `20-count-legalized-values.ts [stage]` counts types and ops after a stage over every
   spec module; `21-time-legalize.ts <script> [stage]` times compile and legalize per module (now `br_table`: compile
   29 ms, legalize 43 ms).
+
+## Step 3: The target ops against RISC-V's tables; bit counts as libgcc calls without Zbb
+
+Two gaps after Step 2. The target ops' evals were only checked through the passes that use them, so a wrong entry in
+a corner the passes never reach (fcvt with RUP or RMM, `mulh` of two negatives) would go unnoticed until the emulator;
+`test/rv32-riscv.test.ts` now checks `riscv.ts` against the results the RISC-V unprivileged spec tabulates. And the
+legal-op list still had `i32.clz`, `i32.ctz` and `i32.popcnt`, which RV32IMAFC cannot execute: the design doc records
+ESP-IDF's `-march` for the P4 as `rv32imafc_zicsr_zifencei_xesppie`, "no Zcb, Zcmp, Zba or Zbb". A new stage,
+`rv32-bits`, turns them into libgcc calls (`__clzsi2`, `__ctzsi2`, `__popcountsi2`), with a select for 0, since libgcc
+leaves clz and ctz of 0 undefined. A `zbb` option keeps them as instructions, for when phase R0's probe finds Zbb.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** The brief's "every op is executable on RV32 directly or through a named helper", checked
+against the P4's actual ISA, and the target ops' RISC-V meaning tested on their own.
+**Inferred user intent:** A legalized IR the selector can lower without surprises.
+**Commit (code):** see the commit after this entry ("CTK-007 rv32 legalization: bit counts …")
+
+### What I did
+- `test/rv32-riscv.test.ts` (6 tests): M's division table (x/0 = -1, x%0 = x, INT_MIN/-1 = INT_MIN, INT_MIN%-1 = 0),
+  `mulh`/`mulhu`; `fcvt.w.s` under all five rounding modes on ±2.5, 3.5, -0.5, 0.4 and a subnormal, the saturation
+  table (NaN and +inf → 2^31-1, -inf → -2^31; unsigned: NaN, +inf → 2^32-1, -inf and negatives → 0), the largest f32
+  below 2^31; `fcvt.s.w[u]` ties to even; `fmin.s`/`fmax.s` with one NaN, two NaNs (canonical), ±0; comparisons with
+  NaN and ±0; sign injection keeping a NaN payload.
+- `src/rv32/fixups.ts`: `BIT_FIXES` and `bitsPass` (`rv32-bits`): `i32.clz x` → `select(32, helper __clzsi2(x),
+  eqz x)`, the same for ctz; `i32.popcnt x` → `helper __popcountsi2(x)`.
+- `src/rv32/helpers.ts`: the three helpers (evals give 32 for 0, so they never fail).
+- `src/rv32/legalize.ts`: stage `bits` (after `div`; the i64 pass makes i64's counts out of i32's, so it must come
+  after); `LegalizeOptions.zbb`; `LEGAL_OPS` without the three ops and `LEGAL_OPS_ZBB` with them; the legality check
+  takes the set that matches. `engine.ts`'s `compileRv32` takes the same options.
+- `test/rv32-legalize.test.ts`: `BIT_FIXES` in the coverage test; a test that with `zbb` the six bit-count ops
+  (i32 and i64) give the same results and call no helper.
+- Ticket scripts 20 and 21 default to every stage instead of `div`.
+
+### Why
+- A helper call rather than an inline sequence for clz/ctz: the branch-free binary search is about 15-20 instructions
+  and the design doc's table already names libgcc for these. Counting bits is rare in the benchmark set; if R0 finds
+  Zbb, `zbb: true` makes them one instruction each.
+- `extend8_s`, `extend16_s`, `rotl` and `rotr` stay legal: without Zbb they are fixed two- and four-instruction
+  sequences (`slli`/`srai`; `sll`, `srl`, `neg`, `or`), which selection emits directly; they need no call.
+
+### What worked
+- `node --conditions=ctk-source --test test/rv32-*.test.ts`: 44 pass, 0 fail (rv32-riscv's 6 passed on the first run).
+- `npm run spec:rv32` (now through `bits`): `v1: 18830 passed, 0 failed, 430 skipped (…), 0 refused with another
+  message`, `v2: 27343 passed, 0 failed, 602 skipped (…), 1 refused with another message`, 9.2 s.
+- `scripts/20-count-legalized-values.ts`: 2,163 modules, 47,453 values after legalization, 1,060 helper calls (40
+  more than through `div`: the bit counts), no i64 or f64 value or op.
+- `npm test` in `apps/wasm`: 102 tests, 0 fail, plain and `TK_CHECKS=1`.
+
+### What didn't work
+- The first run of script 20 after adding the stage printed the same counts as before (`helper 1020`): its default
+  stage was hard-wired to `div`. Changed both scripts to default to every stage; the rerun shows `helper 1060`.
+
+### What I learned
+- ESP-IDF's `-march` for the P4 (design doc §2 table) has no Zbb; whether the silicon has it is phase R0's question.
+
+### What was tricky to build
+- N/A (a small pass on the existing pattern).
+
+### What warrants a second pair of eyes
+- Whether libgcc as linked by ESP-IDF provides `__clzsi2`/`__ctzsi2`/`__popcountsi2` for rv32 (libgcc builds them from
+  `libgcc2.c` on every target; check the firmware's link map when R2 links a module).
+
+### What should be done in the future
+- The reference doc of every expansion (next step).
+
+### Code review instructions
+- `apps/wasm/src/rv32/fixups.ts` (`count`, `BIT_FIXES`), `legalize.ts` (`LegalizeOptions`, `legalCheck`),
+  `test/rv32-riscv.test.ts`.
+- `cd apps/wasm && node --conditions=ctk-source --test test/rv32-*.test.ts`.
+
+### Technical details
+- Pipeline now: `rv32-i64`, `rv32-f64`, `rv32-f32`, `rv32-div`, `rv32-bits` (skipped with `zbb`), `dce`,
+  `verifySSA`, `rv32-legal`. `RV32_STAGE` accepts `copy`, `i64`, `f64`, `f32`, `div`, `bits`.

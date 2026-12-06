@@ -15,7 +15,7 @@ import type { Compiled } from '../runtime.ts';
 import { fromLegal, toLegal } from './boundary.ts';
 import type { Split } from './boundary.ts';
 import { STAGES, legalize } from './legalize.ts';
-import type { Stage } from './legalize.ts';
+import type { LegalizeOptions, Stage } from './legalize.ts';
 
 /** what an instance runs: a legalized module behind Wasm's types */
 export class LegalModule {
@@ -47,7 +47,7 @@ export class LegalModule {
 }
 
 /** compile for the RV32-legalization engine: the `compile` of runtime.ts, then legalize */
-export function compileRv32(bytes: Uint8Array, features: Features = WASM2, opts: { upTo?: Stage } = {}): Compiled {
+export function compileRv32(bytes: Uint8Array, features: Features = WASM2, opts: LegalizeOptions = {}): Compiled {
   const c = compile(bytes, features);
   const legal = legalize(c.ir, opts);
   return { module: c.module, ir: new LegalModule(legal) as unknown as ModuleOf<WasmIR>, features };

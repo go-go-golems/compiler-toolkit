@@ -1,0 +1,127 @@
+// asm.ts — a few helpers that write Wasm binaries by hand for the tests: LEB128, sections, and a module from types,
+// functions (raw code bytes) and exports. Enough for small, exact test cases without a text-format assembler.
+
+export const T = { i32: 0x7f, i64: 0x7e, f32: 0x7d, f64: 0x7c, funcref: 0x70, externref: 0x6f } as const;
+export type TypeName = keyof typeof T;
+
+export function uleb(n: number | bigint): number[] {
+  let x = BigInt(n);
+  const out: number[] = [];
+  do {
+    let b = Number(x & 0x7fn);
+    x >>= 7n;
+    if (x !== 0n) b |= 0x80;
+    out.push(b);
+  } while (x !== 0n);
+  return out;
+}
+export function sleb(n: number | bigint): number[] {
+  let x = BigInt(n);
+  const out: number[] = [];
+  for (;;) {
+    const b = Number(x & 0x7fn);
+    x >>= 7n;
+    if ((x === 0n && !(b & 0x40)) || (x === -1n && b & 0x40)) {
+      out.push(b);
+      return out;
+    }
+    out.push(b | 0x80);
+  }
+}
+const vec = (items: number[][]): number[] => [...uleb(items.length), ...items.flat()];
+const section = (id: number, body: number[]): number[] => [id, ...uleb(body.length), ...body];
+const name = (s: string): number[] => {
+  const b = [...new TextEncoder().encode(s)];
+  return [...uleb(b.length), ...b];
+};
+
+/** instruction helpers: each returns its bytes */
+export const I = {
+  i32: (n: number) => [0x41, ...sleb(n)],
+  i64: (n: bigint) => [0x42, ...sleb(n)],
+  f32bits: (bits: number) => [0x43, bits & 255, (bits >>> 8) & 255, (bits >>> 16) & 255, (bits >>> 24) & 255],
+  /** f64.const of a number */
+  f64bits: (x: number) => [0x44, ...new Uint8Array(new Float64Array([x]).buffer)],
+  get: (x: number) => [0x20, ...uleb(x)],
+  set: (x: number) => [0x21, ...uleb(x)],
+  tee: (x: number) => [0x22, ...uleb(x)],
+  call: (x: number) => [0x10, ...uleb(x)],
+  br: (l: number) => [0x0c, ...uleb(l)],
+  br_if: (l: number) => [0x0d, ...uleb(l)],
+  br_table: (ls: number[], d: number) => [0x0e, ...uleb(ls.length), ...ls.flatMap(l => uleb(l)), ...uleb(d)],
+  block: (bt: number | TypeName | null = null) => [0x02, ...blockType(bt)],
+  loop: (bt: number | TypeName | null = null) => [0x03, ...blockType(bt)],
+  if: (bt: number | TypeName | null = null) => [0x04, ...blockType(bt)],
+  else: [0x05],
+  end: [0x0b],
+  drop: [0x1a],
+  select: [0x1b],
+  unreachable: [0x00],
+  return: [0x0f],
+  load: (offset = 0) => [0x28, 0x02, ...uleb(offset)],
+  store: (offset = 0) => [0x36, 0x02, ...uleb(offset)],
+  store8: (offset = 0) => [0x3a, 0x00, ...uleb(offset)],
+  store16: (offset = 0) => [0x3b, 0x01, ...uleb(offset)],
+  i64store: (offset = 0) => [0x37, 0x03, ...uleb(offset)],
+  i64store32: (offset = 0) => [0x3e, 0x02, ...uleb(offset)],
+  'i32.add': [0x6a],
+  f64load: (offset = 0) => [0x2b, 0x03, ...uleb(offset)],
+  f64store: (offset = 0) => [0x39, 0x03, ...uleb(offset)],
+  'f64.add': [0xa0],
+  'f64.sub': [0xa1],
+  'f64.mul': [0xa2],
+  'f64.div': [0xa3],
+  'f64.convert_i32_s': [0xb7],
+  'i64.reinterpret_f64': [0xbd],
+  'i32.wrap_i64': [0xa7],
+  'i64.shr_u': [0x88],
+  'i64.xor': [0x85],
+  'i32.div_s': [0x6d],
+  'i32.ne': [0x47],
+  'i32.lt_u': [0x49],
+  'i32.gt_u': [0x4b],
+  'i32.and': [0x71],
+  'i32.rotl': [0x77],
+  'i32.xor': [0x73],
+  'i32.shl': [0x74],
+  'i32.sub': [0x6b],
+  'i32.mul': [0x6c],
+  'i32.lt_s': [0x48],
+  'i32.eqz': [0x45],
+  'f32.neg': [0x8c],
+  'i32.reinterpret_f32': [0xbc],
+};
+function blockType(bt: number | TypeName | null): number[] {
+  if (bt === null) return [0x40];
+  if (typeof bt === 'string') return [T[bt]];
+  return sleb(bt);
+}
+
+export interface FuncDef {
+  type: number;
+  locals?: TypeName[];
+  body: number[][];
+  export?: string;
+}
+export interface ModuleDef {
+  types: [TypeName[], TypeName[]][];
+  funcs: FuncDef[];
+  memory?: number;
+}
+
+/** a module: its types, its functions (each with code bytes, ending with `end` added here), exports */
+export function wasm(m: ModuleDef): Uint8Array {
+  const bytes = [0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00];
+  bytes.push(...section(1, vec(m.types.map(([p, r]) => [0x60, ...vec(p.map(t => [T[t]])), ...vec(r.map(t => [T[t]]))]))));
+  bytes.push(...section(3, vec(m.funcs.map(f => uleb(f.type)))));
+  if (m.memory !== undefined) bytes.push(...section(5, vec([[0x00, ...uleb(m.memory)]])));
+  const exports = m.funcs.flatMap((f, i) => (f.export ? [[...name(f.export), 0x00, ...uleb(i)]] : []));
+  bytes.push(...section(7, vec(exports)));
+  const codes = m.funcs.map(f => {
+    const locals = vec((f.locals ?? []).map(t => [1, T[t]]));
+    const body = [...locals, ...f.body.flat(), 0x0b];
+    return [...uleb(body.length), ...body];
+  });
+  bytes.push(...section(10, vec(codes)));
+  return new Uint8Array(bytes);
+}

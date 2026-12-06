@@ -1,0 +1,78 @@
+# apps/wasm: a WebAssembly compiler on the toolkit
+
+The plan (ticket CTK-006) is a compiler from WebAssembly to native code, first x86-64 and later RV32, built on
+`@go-go-golems/compiler-toolkit` and measured against wazero. This is **phase 1, the front end**: binary modules are
+decoded, validated and translated to an SSA IR in which every op has an `eval` with exact Wasm semantics. The toolkit's
+interpreter runs that IR, so the front end is also the reference interpreter that every later stage is checked
+against. Phase 1 passes the spec suite as wazero ships it: all of Wasm 1.0, and Wasm 2.0 without SIMD. **Phase 2**
+adds the x86-64 backend (below), which passes the same suite natively.
+
+## Running it
+
+From this directory, or from the repository root (`npm test` there runs every workspace):
+
+```sh
+npm test                    # type-check, unit tests and a representative part of the spec suite, twice (the second time with TK_CHECKS=1)
+npm run spec                # the whole spec suite: v1 and v2, one line per script
+npm run spec -- v2 bulk     # one suite, some scripts; -v prints every failure, --notes the refusals with another message
+npm run wasm -- decode  m.wasm
+npm run wasm -- validate m.wasm [--v1]
+npm run wasm -- ir      m.wasm [function]        # the IR of every function or of one (index, export or IR name)
+npm run wasm -- run     m.wasm fac-iter 20      # call an export on the interpreter
+```
+
+The spec scripts are read in place from Go's module cache:
+`$(go env GOMODCACHE)/github.com/tetratelabs/wazero@v1.9.0/internal/integration_test/spectest/{v1,v2}/testdata`
+(`go mod download github.com/tetratelabs/wazero@v1.9.0` puts them there; `GOMODCACHE` in the environment is used
+first). v1 runs with the 1.0 features only, v2 with sign extension, the saturating float-to-int conversions,
+multi-value, bulk memory and reference types. The 57 `simd_*` scripts of v2 are reported as out of scope by name.
+
+## Compiling to x86-64 and running natively
+
+The backend turns a module into GNU assembler text (Intel syntax) for x86-64 Linux; `cc` links it against the
+runtime library `libctkwasm.so` into a shared object. Needs a C compiler (`cc`, gcc or clang) and nothing else.
+
+```sh
+npm run wasm -- asm m.wasm -o m.s [--checked] [--stats]   # the assembler text; --checked adds a bounds check per access
+npm run spec:native                    # the whole spec suite natively (v1, v2): every module compiled, linked, run
+npm run spec:native -- v1 fac --checked   # some scripts, with explicit bounds checks
+npm run bench:build                    # the benchmarks (bench/out/*.wasm) into bench/out/ours and bench/out/ours-checked
+(cd ../.. && node apps/wasm/bench/run.ts --extra ours=apps/wasm/bench/out/ours --extra ours-checked=apps/wasm/bench/out/ours-checked)
+```
+
+From TypeScript: `compileWasm(bytes, opts)` (`src/backend/compile.ts`) returns the text and uses no node APIs;
+`compileToSo(bytes, so, libDir, opts)` and `buildRuntime(dir)` (`src/native/build.ts`) run `cc`. A host loads the
+`.so` with `dlopen`, finds `ctkw_module_desc`, and instantiates and calls it through the runtime's API
+(`src/native/runtime.h`; `src/native/host.c` is the spec host). With `cExports` and `initSymbol` the object also
+has SysV symbols for its exports and an `int init(void)`, which is how the benchmark driver calls `bench_run`. Native
+outputs go to `out/` (ignored). The runtime ABI (context layout, function objects, traps, calling conventions, the
+module descriptor) is the ticket's reference document `reference/02-the-native-runtime-abi.md`.
+
+Linear memory is an 8 GiB reservation: the default build has no bounds checks and relies on faults, which the
+runtime's signal handler turns into traps. The checked build inserts `mem.check` before every access (an op of the
+wasm IR with an `eval`, so `npm run spec -- --legalize bounds` checks the pass on the interpreter); the RV32 backend
+will rely on it.
+
+## The pieces
+
+| file | what it does |
+|------|--------------|
+| `src/binary.ts` | the decoder: every section, with the reference interpreter's checks and messages (`assert_malformed`) |
+| `src/validate.ts` | the validator: the spec's algorithm with an operand-type stack and a control stack (`assert_invalid`) |
+| `src/ir.ts` | the `wasm` IR: `tk.frag.edges` (blocks with parameters) and one op per computing instruction, each with `eval` |
+| `src/numeric.ts` | the numeric semantics: i64 as BigInt, floats as bit patterns, traps |
+| `src/translate.ts` | structured control flow to blocks with parameters; locals to SSA (Braun et al. 2013) |
+| `src/runtime.ts` | instances: memory, tables, globals, segments, imports and exports, calls, linking |
+| `src/spec/` | the spec runner over wazero's JSON scripts, and the `spectest` host module |
+| `src/backend/legalize.ts` | IR-level legalizations: `mem.check` before every access (the checked build, RV32) |
+| `src/backend/common/` | target-independent backend parts: register allocation (iterated register coalescing over classes and constraints given as data), edges (critical-edge splitting, parallel copies), block and frame layout |
+| `src/backend/abi.ts` | the runtime ABI: context layout, function objects, tables, trap codes |
+| `src/backend/x64/` | x86-64: machine ops (`ir.ts`), selection with `tk.lower` (`select.ts`), emission (`emit.ts`), module entries and descriptor (`module.ts`) |
+| `src/backend/compile.ts` | the pipeline: bytes to assembler text |
+| `src/native/` | the runtime library (`runtime.c`), the spec host (`host.c`), `cc` invocations (`build.ts`), the benchmark build (`bench.ts`) |
+| `src/spec/native.ts` | the spec scripts on native code, one host process per script |
+| `src/cli.ts` | the command line above |
+
+Values in the IR: i32 is a signed JS number, i64 a signed BigInt, f32 and f64 their bit patterns (a u32 number, a
+u64 BigInt), so neg, abs, copysign, reinterpret, loads, stores and moves keep NaN payloads bit for bit; arithmetic
+that makes a NaN makes the canonical one. Traps are thrown `Trap` errors with the spec's messages.

@@ -1,0 +1,27 @@
+{
+  "name": "@go-go-golems/ctk-wasm",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A WebAssembly compiler on the compiler toolkit: decoder, validator, SSA translation to the wasm IR (every op with an eval), spec suite runner; x86-64 backend to come",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "check": "tsc -p tsconfig.json",
+    "test": "npm run check && node --conditions=ctk-source --test test/*.test.ts && TK_CHECKS=1 node --conditions=ctk-source --test test/*.test.ts",
+    "spec": "node --conditions=ctk-source --stack-size=4000 src/spec/main.ts",
+    "spec:native": "node --conditions=ctk-source --stack-size=4000 src/spec/main.ts --native",
+    "spec:rv32": "node --conditions=ctk-source --stack-size=4000 src/spec/main.ts --rv32",
+    "wasm": "node --conditions=ctk-source src/cli.ts",
+    "bench:build": "node --conditions=ctk-source --stack-size=4000 src/native/bench.ts"
+  },
+  "dependencies": {
+    "@go-go-golems/compiler-toolkit": "0.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "typescript": "7.0.2"
+  }
+}

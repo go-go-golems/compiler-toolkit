@@ -1,0 +1,191 @@
+// module.ts — a decoded WebAssembly module, as the decoder (binary.ts) produces it and the validator
+// (validate.ts), the translator (translate.ts) and the runtime (runtime.ts) read it. It follows the spec's abstract
+// syntax: indices are numbers, function bodies are flat instruction lists with their `else` and `end` markers kept,
+// and constant expressions are instruction lists too.
+
+export type NumType = 'i32' | 'i64' | 'f32' | 'f64';
+export type RefType = 'funcref' | 'externref';
+export type ValType = NumType | 'v128' | RefType;
+
+export interface FuncType {
+  params: ValType[];
+  results: ValType[];
+}
+export interface Limits {
+  min: number;
+  max?: number;
+}
+export interface TableType {
+  elem: RefType;
+  limits: Limits;
+}
+export interface MemType {
+  limits: Limits;
+}
+export interface GlobalType {
+  type: ValType;
+  mutable: boolean;
+}
+
+export type ImportDesc =
+  | { kind: 'func'; type: number }
+  | { kind: 'table'; table: TableType }
+  | { kind: 'memory'; mem: MemType }
+  | { kind: 'global'; global: GlobalType };
+export interface Import {
+  module: string;
+  name: string;
+  desc: ImportDesc;
+}
+export type ExternKind = 'func' | 'table' | 'memory' | 'global';
+export interface Export {
+  name: string;
+  kind: ExternKind;
+  index: number;
+}
+
+/** a block type: none, one value type, or a type index (multi-value) */
+export type BlockType = null | ValType | number;
+
+/**
+ * One instruction. `op` is the mnemonic as the spec writes it (`i32.add`, `br_table`, `memory.init`); the immediates
+ * are in the fields below, named for what they hold. Structured instructions are flat: `block`, `loop` and `if` are
+ * followed by their body, then `else` (for an `if`) and `end`.
+ */
+export interface Instr {
+  op: string;
+  /** block, loop, if */
+  bt?: BlockType;
+  /** the first index immediate: a local, global, function, label, type, table, element or data segment */
+  x?: number;
+  /** a second index: call_indirect's table, table.copy's source, table.init's table */
+  y?: number;
+  /** br_table's labels, without the default (which is `x`) */
+  labels?: number[];
+  /** memarg: log2 of the alignment, and the offset */
+  align?: number;
+  offset?: number;
+  /** i32.const: a signed 32-bit number; i64.const: a signed 64-bit BigInt; f32.const: bits (u32); f64.const: bits (u64 BigInt) */
+  value?: number | bigint;
+  /** select's explicit result types; ref.null's type */
+  types?: ValType[];
+  ref?: RefType;
+  /** the byte offset in the module, for messages */
+  at?: number;
+}
+
+export interface Func {
+  /** its type index */
+  type: number;
+  /** the declared locals, after the parameters */
+  locals: ValType[];
+  body: Instr[];
+}
+export interface Global {
+  type: GlobalType;
+  init: Instr[];
+}
+export type SegmentMode = 'passive' | 'active' | 'declarative';
+export interface Elem {
+  type: RefType;
+  mode: SegmentMode;
+  table: number;
+  offset?: Instr[];
+  /** one constant expression per element */
+  init: Instr[][];
+}
+export interface Data {
+  mode: 'passive' | 'active';
+  memory: number;
+  offset?: Instr[];
+  bytes: Uint8Array;
+}
+
+export interface WasmModule {
+  types: FuncType[];
+  imports: Import[];
+  /** the type index of each function the module defines (the function section) */
+  funcs: number[];
+  tables: TableType[];
+  mems: MemType[];
+  globals: Global[];
+  exports: Export[];
+  start: number | null;
+  elems: Elem[];
+  dataCount: number | null;
+  /** the bodies of the functions the module defines, in the order of `funcs` */
+  codes: Func[];
+  datas: Data[];
+  /** from the custom "name" section, if it parses: function index to name */
+  names: Map<number, string>;
+  customs: { name: string; bytes: Uint8Array }[];
+}
+
+/** The proposals a module may use beyond Wasm 1.0. The v1 spec suite runs with none of them, the v2 suite with all. */
+export interface Features {
+  signExtension: boolean;
+  saturatingFloatToInt: boolean;
+  multiValue: boolean;
+  bulkMemory: boolean;
+  referenceTypes: boolean;
+}
+export const WASM1: Features = {
+  signExtension: false,
+  saturatingFloatToInt: false,
+  multiValue: false,
+  bulkMemory: false,
+  referenceTypes: false,
+};
+export const WASM2: Features = {
+  signExtension: true,
+  saturatingFloatToInt: true,
+  multiValue: true,
+  bulkMemory: true,
+  referenceTypes: true,
+};
+
+/** A malformed binary (assert_malformed), an invalid module (assert_invalid), or a failed link (assert_unlinkable). */
+export class CompileError extends Error {
+  declare kind: 'malformed' | 'invalid';
+  constructor(kind: 'malformed' | 'invalid', message: string) {
+    super(message);
+    this.kind = kind;
+    this.name = kind === 'malformed' ? 'MalformedError' : 'ValidationError';
+  }
+}
+export const malformed = (msg: string): CompileError => new CompileError('malformed', msg);
+export const invalid = (msg: string): CompileError => new CompileError('invalid', msg);
+
+/** the types of the module's function index space: imported functions first */
+export function funcTypes(m: WasmModule): FuncType[] {
+  const out: FuncType[] = [];
+  for (const im of m.imports) if (im.desc.kind === 'func') out.push(m.types[im.desc.type]);
+  for (const t of m.funcs) out.push(m.types[t]);
+  return out;
+}
+export function importCount(m: WasmModule, kind: ExternKind): number {
+  return m.imports.filter(i => i.desc.kind === kind).length;
+}
+export function tableTypes(m: WasmModule): TableType[] {
+  const out: TableType[] = [];
+  for (const im of m.imports) if (im.desc.kind === 'table') out.push(im.desc.table);
+  return out.concat(m.tables);
+}
+export function memTypes(m: WasmModule): MemType[] {
+  const out: MemType[] = [];
+  for (const im of m.imports) if (im.desc.kind === 'memory') out.push(im.desc.mem);
+  return out.concat(m.mems);
+}
+export function globalTypes(m: WasmModule): GlobalType[] {
+  const out: GlobalType[] = [];
+  for (const im of m.imports) if (im.desc.kind === 'global') out.push(im.desc.global);
+  return out.concat(m.globals.map(g => g.type));
+}
+export const isNum = (t: ValType): t is NumType => t === 'i32' || t === 'i64' || t === 'f32' || t === 'f64';
+export const isRef = (t: ValType): t is RefType => t === 'funcref' || t === 'externref';
+export const sameFuncType = (a: FuncType, b: FuncType): boolean =>
+  a.params.length === b.params.length &&
+  a.results.length === b.results.length &&
+  a.params.every((t, i) => t === b.params[i]) &&
+  a.results.every((t, i) => t === b.results[i]);
+export const funcTypeText = (t: FuncType): string => `[${t.params.join(' ')}] -> [${t.results.join(' ')}]`;

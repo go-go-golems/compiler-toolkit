@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
+import type { Fn, Module } from '@go-go-golems/compiler-toolkit';
 import type {
   AnyBuilder,
   AnyValue,
@@ -38,6 +39,12 @@ test('a builder has one typed method per op; values of an op have its attributes
   const two = b.const({ value: 2 }); // the attributes as an object
   const s = b.add(one, two);
   expect<Equal<typeof s.kind, 'add'>>();
+  // origin(…) and loc(…) return the builder: op methods chain after them
+  const t = b.origin(s).loc('t.js:1').add(s, one);
+  expect<Equal<typeof t.kind, 'add'>>();
+  // @ts-expect-error: origin takes values
+  assert.throws(() => b.origin(1));
+  b.origin();
   // a variadic op; an optional attribute is optional, and typed where present
   const c = b.call(one, two, s, { callee: 'f' });
   expect<Equal<typeof c.tail, boolean | undefined>>();
@@ -158,6 +165,16 @@ test('analyses, passes, lowerings and stage graphs carry their types', () => {
     expect<Equal<typeof v, AnyValue>>();
   });
   f.apply(any);
+
+  // tk.choose costs a module, or with { per: 'fn' } each function
+  const m2 = Mini.module();
+  m2.fn('f', ['x'], (b, x) => b.ret(b.add(x, b.const(1))));
+  m2.apply(tk.choose([q, any], m => (expect<Equal<typeof m, Module<any>>>(), m.size)));
+  m2.apply(tk.choose([q, any], fn => (expect<Equal<typeof fn, Fn<any>>>(), fn.size), { per: 'fn' }));
+  assert.deepEqual(m2.choices[1], { fn: 'f', picked: 'q', costs: [{ name: 'q', cost: 3 }, { name: 'any', cost: 3 }] });
+  assert.equal(m2.run('f', [1]), 4); // q ran twice
+  // @ts-expect-error per is 'module' or 'fn'
+  assert.throws(() => tk.choose([q], fn => fn.size, { per: 'block' }), /per is 'module' or 'fn'/);
 
   const RV = tk
     .ir('rv')

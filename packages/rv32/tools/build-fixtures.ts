@@ -4,7 +4,7 @@
 // <name>.json (link address, end of .bss, symbols) and <name>.out (the host run's emit() values, u32 little-endian),
 // which test/emu.test.ts and test/softfloat.test.ts use without the toolchain.
 //
-//   node --conditions=ctk-source tools/build-fixtures.ts
+//   node --conditions=ctk-source tools/build-fixtures.ts [name...]     (no names: every program)
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, rmSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -32,7 +32,8 @@ writeFileSync(
 );
 const gccVersion = execFileSync(tool('gcc'), ['--version'], { encoding: 'utf8' }).split('\n')[0];
 const hostVersion = execFileSync('cc', ['--version'], { encoding: 'utf8' }).split('\n')[0];
-for (const file of readdirSync(src).filter((n) => n.endsWith('.c'))) {
+const only = process.argv.slice(2);
+for (const file of readdirSync(src).filter((n) => n.endsWith('.c') && (!only.length || only.includes(n.slice(0, -2))))) {
   const name = file.slice(0, -2);
   const elf = f(`${name}.elf`);
   execFileSync(tool('gcc'), [...FLAGS, '-T', f('link.ld'), '-o', elf, join(src, file), '-lgcc']);

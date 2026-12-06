@@ -107,6 +107,8 @@ export class Machine {
   declare onCsr: ((m: Machine, csr: number, value: number | null) => number) | null;
   /** ilp32f checks at every call and return: sp 16-byte aligned, ra the one pushed, callee-saved preserved. */
   declare checks: boolean;
+  /** what reads of cycle/mcycle return (a timing layer sets it); the instruction count if null */
+  declare cycleSource: (() => number) | null;
   declare stopped: string | null;
   declare lastPc: number;
   declare lastSize: number;
@@ -129,6 +131,7 @@ export class Machine {
     this.onEbreak = null;
     this.onCsr = null;
     this.checks = checks;
+    this.cycleSource = null;
     this.stopped = null;
     this.lastPc = 0;
     this.lastSize = 0;
@@ -277,8 +280,10 @@ export class Machine {
         if (value !== null) this.fcsr = csr === 1 ? (this.fcsr & 0xe0) | (value & 31) : csr === 2 ? (this.fcsr & 31) | ((value & 7) << 5) : value & 0xff;
         return old;
       }
-      case 0xc00: case 0xc01: case 0xc02: case 0xb00: case 0xb02: return c.insts | 0;
-      case 0xc80: case 0xc81: case 0xc82: case 0xb80: case 0xb82: return Math.floor(c.insts / 4294967296) | 0;
+      case 0xc00: case 0xb00: return (this.cycleSource ? this.cycleSource() : c.insts) | 0;
+      case 0xc80: case 0xb80: return Math.floor((this.cycleSource ? this.cycleSource() : c.insts) / 4294967296) | 0;
+      case 0xc01: case 0xc02: case 0xb02: return c.insts | 0;
+      case 0xc81: case 0xc82: case 0xb82: return Math.floor(c.insts / 4294967296) | 0;
     }
     if (this.onCsr) return this.onCsr(this, csr, value) | 0;
     throw new Rv32Fault(`CSR 0x${csr.toString(16)} not modelled`, this.pc);

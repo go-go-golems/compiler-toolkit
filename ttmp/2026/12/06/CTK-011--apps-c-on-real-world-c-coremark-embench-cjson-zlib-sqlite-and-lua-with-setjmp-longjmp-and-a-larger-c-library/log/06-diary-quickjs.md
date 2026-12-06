@@ -1281,3 +1281,42 @@ clang's reference build.
 
 ### Remaining requirements and next action
 - Finish the gates on 73cf2d2, then the final report.
+
+## Step 13: Final gates on 73cf2d2; the hand-off
+
+The last code commits are d53b329 (the harness's rv32Steps, with its test) and the cherry-pick d71bdf2 (the RV32
+slot coalescing). I gated the tree that contains both, 73cf2d2, with `18-uu-gates.sh` under NAME quickjs-head.
+Everything after it is the diary or the manifest's data (063919f: a timeout).
+
+### Evidence and commits
+- npm test exit 0 in every workspace:
+
+  | workspace's tests | pass | fail |
+  |---|---|---|
+  | each, in order | 28, 36, 36, 238, 238, 36, 4, 31, 35, 194, 194 | 0 |
+
+  apps/c has 238, including the rv32Steps test; apps/wasm has 194, including slots.test.ts.
+- spec: v1 18,830 and v2 27,343 passed, 0 failed, on each of interp, native, native --checked, rv32 and rv32-emu.
+- The corpus gates on 378e970 passed (Step 12). Between the two trees the compiler differs only by d71bdf2, which
+  touches only the RV32 backend; the coordinator gates d71bdf2 on its own branch.
+- The branch, `ctk-011/quickjs`, from base 5968912:
+  - mine: e8e99bc, cdb0b4e, 26be527, 50d64e8, 302ef96, 7e11264, b8cc0d0, 8ebbdf0, 1b3a3d7, da1372e, d53b329,
+    4ca6213, 73cf2d2, 063919f, 29ae003, bcaaa62, and this step;
+  - cherry-picks: 65d80f5 (05c4489), 5c01e60 (8b7d3e7), 378e970 (8f13515), d71bdf2 (949378e).
+
+  Nothing was pushed.
+
+### Noteworthy decisions or failures
+- What blocks the board, in order:
+  1. The P4 firmware's WASI lacks the 12 file calls qjs imports. A script given without imports would still need
+     `path_open` for the script file itself, unless the firmware passes the source in another way.
+  2. The machine stack. After d71bdf2, recursion reaches about 335 levels on the P4's 256 KiB. QuickJS throws first
+     only with a JavaScript stack limit of about 64 KB or less; the P4 QuickJS's 56 KB qualifies. The general fix is
+     the frame-address idea of Step 9.
+  3. Memory: 34 pages initially (2 MiB of shadow stack and the data), plus the heap. The shadow stack could shrink
+     to match the JavaScript limit.
+
+### Remaining requirements and next action
+- Rung 15: bundle apps/c's compiler for QuickJS, as Step 8 describes.
+- The backend items the coordinator assigns: general slot coloring, against the two frame JSON files.
+- A timing rerun after that work.

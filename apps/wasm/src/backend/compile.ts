@@ -7,7 +7,7 @@ import { decode } from '../binary.ts';
 import { validate } from '../validate.ts';
 import { translate } from '../translate.ts';
 import type { ModuleMeta } from '../translate.ts';
-import { UnsupportedError, WASM2, usesSimd } from '../module.ts';
+import { WASM2 } from '../module.ts';
 import type { Features, WasmModule } from '../module.ts';
 import { layout } from './abi.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
@@ -53,8 +53,6 @@ export function compileWasm(bytes: Uint8Array, opts: CompileOptions = {}): Compi
   };
   const m = decode(bytes, { features });
   validate(m, features);
-  // SIMD (CTK-009) is in the front end and the interpreter; the x86-64 backend refuses it until phase S2
-  if (usesSimd(m)) throw new UnsupportedError('SIMD (v128) is not supported by the x86-64 backend yet');
   lap('decode');
   const ir = translate(m, features);
   const verify = () => void (opts.verify && ir.apply(tk.std.verifySSA));

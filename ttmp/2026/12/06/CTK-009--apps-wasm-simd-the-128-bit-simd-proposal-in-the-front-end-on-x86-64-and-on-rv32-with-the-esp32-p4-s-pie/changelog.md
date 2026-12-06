@@ -10,3 +10,13 @@
   spec runner with v128 values; all 57 `simd_*` scripts pass on the interpreter (v2 52811 passed, 0 failed).
 - The x86-64 backend and RV32 legalization refuse SIMD modules (`UnsupportedError`), counted as "unsupported".
 - Reference document `reference/01-simd-in-the-ir.md`; scripts 01-03.
+
+## 2026-12-06 (S2, x86-64)
+
+- WebAssembly SIMD on apps/wasm's x86-64 backend: v128 in xmm registers, an SSE4.1 lowering of all 236 instructions
+  (`backend/x64/simd.ts`), v128 in the runtime ABI (globals, stack arguments, results, array entries) and in the
+  native spec host. The spec suite passes natively in both builds: v1 18830, v2 52811 passed, 0 failed, 0 unsupported.
+  Code for modules without SIMD is unchanged byte for byte.
+- Benchmarks also built with `-msimd128` (`<name>.simd.wasm`), compiled in both builds, checksums equal to native and
+  wazero; `bench/run.ts --simd`.
+- `test/simd-x64.test.ts`; scripts 20-23; reference section "x86-64 (S2)"; CTK-006 ABI document section "v128 values".

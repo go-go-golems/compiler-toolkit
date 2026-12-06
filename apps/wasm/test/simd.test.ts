@@ -1,7 +1,8 @@
 // SIMD (CTK-009 S1): the v128 representation, the lane semantics at their edges (saturation, shifts with large counts,
 // NaNs, min/max with -0, conversions out of range, shuffles), two cases the spec suite cannot tell apart (nearest vs
 // trunc on f64x2, extmul's low vs high half), and the path of a module through the decoder, the validator, the
-// translator, the interpreter and the bounds legalization; the x86-64 and RV32 engines refuse SIMD modules.
+// translator, the interpreter and the bounds legalization; RV32 legalization refuses SIMD modules (the x86-64 backend
+// compiles them since S2: test/simd-x64.test.ts).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -273,10 +274,10 @@ test('the validator checks lane indices, alignment and types; the decoder refuse
   refuses(wasm({ types: [[[], ['i32']]], funcs: [{ type: 0, body: [v128const(new Array(16).fill(0)), simd('v128.any_true')] }] }), 'malformed', 'illegal opcode', true);
 });
 
-test('the x86-64 backend and RV32 legalization refuse SIMD modules as unsupported', () => {
+test('RV32 legalization refuses SIMD modules as unsupported (the x86-64 backend compiles them)', () => {
   const bytes = simdModule();
   const unsupported = (e: unknown) => e instanceof UnsupportedError && /SIMD/.test(e.message);
-  assert.throws(() => compileWasm(bytes), unsupported);
+  assert.match(compileWasm(bytes).asm, /movdqu XMMWORD PTR \[r15/);
   assert.throws(() => compileRv32(bytes), unsupported);
   assert.ok(usesSimd(decode(bytes)));
   // a v128 local alone, or a SIMD instruction alone, makes a module SIMD

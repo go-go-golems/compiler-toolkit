@@ -18,7 +18,7 @@ import type { Target } from '../common/target.ts';
 import type { ModuleEmitContext } from './emit.ts';
 import { GPRS, x64Target } from './target.ts';
 import { FLOAT_ARGS, INT_ARGS } from './ir.ts';
-import { clsOfType, resultsInMemory } from './select.ts';
+import { clsOfType, resultsInMemory, wordsOf } from './select.ts';
 
 export const CTX_SYMBOL = '__ctkw_ctx';
 export const DESC_SYMBOL = 'ctkw_module_desc';
@@ -48,6 +48,8 @@ const CONST_OP: Record<string, number> = {
   'i32.const': 0x41, 'i64.const': 0x42, 'f32.const': 0x43, 'f64.const': 0x44, 'ref.null': 0xd0, 'ref.func': 0xd2, 'global.get': 0x23,
 };
 const U64_MAX = 0xffffffffffffffffn;
+/** the op of a v128.const constant expression in the descriptor (runtime.h CTKW_C_V128) */
+const V128_CONST_OP = 0xfd;
 
 /** a constant expression as (op, value) */
 function constExpr(e: Instr[]): [number, bigint] {
@@ -76,6 +78,14 @@ const pinnedTarget: Target = {
   ...x64Target,
   classes: [{ name: 'g', regs: GPRS.filter(r => r !== MEMSIZE_REG), scratch: 'r11' }, x64Target.classes[1]],
 };
+/** a function with v128 values keeps xmm14 as a second scratch register for SIMD sequences (x64/simd.ts) */
+const withoutXmm14 = (t: Target): Target => ({
+  ...t,
+  classes: [t.classes[0], { ...t.classes[1], regs: t.classes[1].regs.filter(r => r !== 'xmm14') }],
+});
+const simdTarget = withoutXmm14(x64Target),
+  simdPinnedTarget = withoutXmm14(pinnedTarget);
+const targetOf = (pinned: boolean, simd: boolean): Target => (simd ? (pinned ? simdPinnedTarget : simdTarget) : pinned ? pinnedTarget : x64Target);
 const CHECKS: ReadonlySet<string> = new Set(['memcheck', 'memchecks', 'inbounds', 'brinb']);
 /** whether a function has bounds checks in a loop: then it keeps the memory size in a register */
 function checksInLoops(f: Fn<any>): boolean {
@@ -113,8 +123,8 @@ function pinPays(f: Fn<any>): boolean {
   for (const v of f.values() as AnyValue[]) if (CHECKS.has(v.kind)) checks += weight(lp, v);
   const pinned = cloneFn(f),
     free = cloneFn(f);
-  allocate(pinned, pinnedTarget);
-  allocate(free, x64Target);
+  allocate(pinned, targetOf(true, !!f.meta.v128));
+  allocate(free, targetOf(false, !!f.meta.v128));
   return spillCost(pinned) - spillCost(free) <= checks / 2;
 }
 
@@ -126,6 +136,7 @@ export function emitModule(m: WasmModule, x64: Module<any>, layout: Layout, opts
   let labels = 0;
   const fpool = new Map<string, string>();
   const masks = new Map<string, string>();
+  const vpool = new Map<string, string>();
   const ctx: ModuleEmitContext = {
     ctx: CTX_SYMBOL,
     layout,
@@ -155,6 +166,16 @@ export function emitModule(m: WasmModule, x64: Module<any>, layout: Layout, opts
       }
       return l;
     },
+    vconst(bytes) {
+      const key = bytes.join(',');
+      let l = vpool.get(key);
+      if (!l) {
+        l = `.LCv${vpool.size}`;
+        vpool.set(key, l);
+        rodata.push('  .p2align 4', `${l}:`, `  .byte ${bytes.join(', ')}`);
+      }
+      return l;
+    },
     rodata: relro,
     label: () => `.Lx${labels++}`,
   };
@@ -170,10 +191,11 @@ export function emitModule(m: WasmModule, x64: Module<any>, layout: Layout, opts
     splitCriticalEdges(f);
     const n = f.size;
     const pinMemsize = checksInLoops(f) && pinPays(f);
-    const alloc = allocate(f, pinMemsize ? pinnedTarget : x64Target);
+    const wide = !!f.meta.v128;
+    const alloc = allocate(f, targetOf(pinMemsize, wide));
     const { slots } = coalesceSlots(f, alloc.slots);
     stats.push({ name: f.name, values: n, alloc, slots });
-    text.push(...emitFunction(f, funcSymbol(i), slots, ctx, { pinMemsize }).lines);
+    text.push(...emitFunction(f, funcSymbol(i), slots, ctx, wide ? { pinMemsize, wide } : { pinMemsize }).lines);
   });
 
   // array entries of exported functions, and the C symbols
@@ -209,7 +231,7 @@ function entryFunctions(m: WasmModule, nIF: number): Set<number> {
   return s;
 }
 
-/** void entry(uint64_t *slots): arguments from the slots, results back into them */
+/** void entry(uint64_t *slots): arguments from the slots, results back into them (a v128 takes two slots, low first) */
 function arrayEntry(i: number, t: FuncType): string[] {
   const o: string[] = ['  .p2align 4', `${arraySymbol(i)}:`];
   const e = (s: string) => o.push(`  ${s}`);
@@ -221,15 +243,19 @@ function arrayEntry(i: number, t: FuncType): string[] {
   e(`mov r15, QWORD PTR [rip + ${CTX_SYMBOL} + ${CTX.membase}]`);
   let gi = 0,
     xi = 0;
+  // the slot words to copy to the stack, in order (a stack v128 is two words, as its slots are)
   const stack: number[] = [];
   const loads: string[] = [];
   if (resultsInMemory(t)) loads.push(`mov ${INT_ARGS[gi++]}, rbx`);
-  t.params.forEach((ty, k) => {
+  let k = 0;
+  for (const ty of t.params) {
     const cls = clsOfType(ty);
     if (cls === 'g' && gi < INT_ARGS.length) loads.push(`mov ${INT_ARGS[gi++]}, QWORD PTR [rbx + ${8 * k}]`);
+    else if (ty === 'v128' && xi < FLOAT_ARGS.length) loads.push(`movdqu ${FLOAT_ARGS[xi++]}, XMMWORD PTR [rbx + ${8 * k}]`);
     else if (cls === 'x' && xi < FLOAT_ARGS.length) loads.push(`movsd ${FLOAT_ARGS[xi++]}, QWORD PTR [rbx + ${8 * k}]`);
-    else stack.push(k);
-  });
+    else for (let w = 0; w < wordsOf(ty); w++) stack.push(k + w);
+    k += wordsOf(ty);
+  }
   const n = Math.ceil((8 * stack.length) / 16) * 16;
   if (n) e(`sub rsp, ${n}`);
   stack.forEach((k, j) => {
@@ -238,7 +264,8 @@ function arrayEntry(i: number, t: FuncType): string[] {
   });
   for (const l of loads.reverse()) e(l);
   e(`call ${funcSymbol(i)}`);
-  if (t.results.length === 1) e(clsOfType(t.results[0]) === 'x' ? 'movsd QWORD PTR [rbx], xmm0' : 'mov QWORD PTR [rbx], rax');
+  if (t.results.length === 1)
+    e(t.results[0] === 'v128' ? 'movdqu XMMWORD PTR [rbx], xmm0' : clsOfType(t.results[0]) === 'x' ? 'movsd QWORD PTR [rbx], xmm0' : 'mov QWORD PTR [rbx], rax');
   e('lea rsp, [rbp - 16]');
   e('pop r15');
   e('pop rbx');
@@ -342,7 +369,16 @@ function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF: numbe
   data.push(`${tables}:`, ...m.tables.flatMap(t => [q(TYPE_CODE[t.elem]), q(t.limits.min), q(t.limits.max === undefined ? U64_MAX : t.limits.max)]));
   const globals = lbl('globals');
   data.push(`${globals}:`);
+  const v128s: string[] = [];
   for (const g of m.globals) {
+    // a v128.const initializer is (0xfd, the address of its 16 bytes)
+    const init = g.init.length === 1 && g.init[0].op === 'v128.const' ? g.init[0] : null;
+    if (init) {
+      const l = lbl('v128');
+      v128s.push(`${l}:`, `  .byte ${[...(init.value as readonly number[])].join(', ')}`);
+      data.push(q(TYPE_CODE[g.type.type]), q(g.type.mutable ? 1 : 0), q(V128_CONST_OP), q(l));
+      continue;
+    }
     const [op, v] = constExpr(g.init);
     data.push(q(TYPE_CODE[g.type.type]), q(g.type.mutable ? 1 : 0), q(op), q(v));
   }
@@ -423,7 +459,7 @@ function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF: numbe
     q(importCount(m, 'global')),
     q(name),
   );
-  return [...o, ...typeData, ...importData, ...exportData, ...elemData, ...dataData, ...data];
+  return [...o, ...typeData, ...importData, ...exportData, ...elemData, ...dataData, ...data, ...v128s];
 }
 
 export type { ValType };

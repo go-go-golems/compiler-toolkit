@@ -39,8 +39,15 @@ for (const [suite, name, checked] of cases)
     assert.deepEqual(unexplained, []);
   });
 
-test('native v2 simd_lane: SIMD modules are counted as unsupported, the invalid ones still refused', async () => {
-  const r = await runScriptNative('simd_lane', { suite: 'v2', work: join(work, 'plain'), libDir: work, host, verify: true });
-  assert.deepEqual(r.failures, []);
-  assert.ok(r.passed > 0 && r.unsupported > 0, `passed ${r.passed}, unsupported ${r.unsupported}`);
-});
+// SIMD (CTK-009 S2): lanes, loads and stores with their traps, in both builds; test/simd-x64.test.ts has the rest
+for (const [name, checked] of [
+  ['simd_lane', false],
+  ['simd_load', true],
+  ['simd_store', true],
+  ['simd_f32x4_pmin_pmax', false],
+] as const)
+  test(`native v2 ${name}${checked ? ' (checked)' : ''}: SIMD modules compiled and run, the invalid ones still refused`, async () => {
+    const r = await runScriptNative(name, { suite: 'v2', checked, work: join(work, checked ? 'checked' : 'plain'), libDir: work, host, verify: true });
+    assert.deepEqual(r.failures, []);
+    assert.ok(r.passed > 0 && r.unsupported === 0, `passed ${r.passed}, unsupported ${r.unsupported}`);
+  });

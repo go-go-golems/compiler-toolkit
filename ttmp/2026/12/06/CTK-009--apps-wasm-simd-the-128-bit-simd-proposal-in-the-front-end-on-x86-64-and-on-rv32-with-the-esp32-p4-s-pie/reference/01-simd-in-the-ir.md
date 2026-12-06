@@ -12,6 +12,10 @@ DocType: reference
 Intent: long-term
 Owners: []
 RelatedFiles:
+    - Path: repo://apps/wasm/src/backend/x64/simd.ts
+      Note: the x86-64 SIMD lowering table (S2)
+    - Path: repo://apps/wasm/test/simd-x64.test.ts
+      Note: the x86-64 SIMD tests against the interpreter (S2)
     - Path: repo://apps/wasm/src/ir.ts
       Note: the wasm-simd fragment, accessWidth
     - Path: repo://apps/wasm/src/opcodes.ts
@@ -188,8 +192,8 @@ Running SIMD on the interpreter from the command line: `npm run wasm -- run m.wa
 
 ### What S2 to S4 need to add
 
-- **Engines refuse SIMD today.** `compileWasm` (`backend/compile.ts`) and `compileRv32` (`rv32/engine.ts`) throw
-  `UnsupportedError` when `usesSimd(module)`; `test/rv32-legalize.test.ts` exempts the SIMD kinds from "every op is
+- **Engines refuse SIMD today** (S1; since S2 only RV32). `compileWasm` (`backend/compile.ts`) and `compileRv32`
+  (`rv32/engine.ts`) throw `UnsupportedError` when `usesSimd(module)`; `test/rv32-legalize.test.ts` exempts the SIMD kinds from "every op is
   legal or legalized" for that reason. A phase that supports SIMD removes its refusal and that exemption.
 - **x86-64 (S2):** v128 values in xmm registers (the allocator's float class); `select`, block parameters, calls,
   returns and globals of type v128 (16 bytes in the context's global area; the runtime ABI document
@@ -210,9 +214,159 @@ Two wrong implementations pass every `simd_*` script (found with `scripts/03-sim
 as `extmul_low` (every extmul test has uniform lanes). `test/simd.test.ts` covers both; a backend should be tested
 on non-uniform lanes and on ties (1.5, 2.5, −2.5) too.
 
+## x86-64 (S2)
+
+The x86-64 backend compiles every SIMD instruction; the refusal in `backend/compile.ts` is gone. The lowering is one
+table, `SIMD_X64` in `apps/wasm/src/backend/x64/simd.ts`, keyed by `simdName(v.kind, v.attrs)`: each rule gives the
+result's register class, its constraints for the allocator and the instructions. The baseline is **SSE4.1** (with
+SSSE3's `pshufb`, `pabs*`, `pmaddubsw`, `pmulhrsw`, `palignr` and SSE3's `movddup`); nothing needs SSE4.2 or AVX.
+
+### Registers, constraints, frames
+
+- **Class:** v128 values are in the allocator's class `x` (xmm0–15) beside f32 and f64. A second class over the same
+  registers is impossible (`common/regalloc.ts` makes one node per physical register), and nothing is gained: any
+  xmm register holds any of the three types.
+- **Scratch:** every function has xmm15 (and r11) as scratch; a function with a v128 value anywhere (`f.meta.v128`,
+  set in `select.ts finishFunction`) also keeps **xmm14** out of allocation, for the sequences that need two
+  (`i64x2.mul`, `i64x2` compares, `popcnt`, `trunc_sat_f32x4_u`, variable `i8x16`/`i64x2.shr_s` shifts). Functions
+  without v128 keep xmm14 allocatable, so their code is unchanged.
+- **Constraints** (the machine op `vop`, `x64/ir.ts`): `tied: k` — the result starts as a copy of operand k (two-address
+  SSE) and differs from the other operands; `early` — the result differs from every operand (`neg`,
+  `extadd_pairwise_i8x16_s`, which write the result before reading); `commutative` — the allocator may swap the tied
+  operand with the next to avoid a copy (`add`, `mul`, `and`, `eq`, `min`, …). Rules without `tied` read every operand
+  before writing the result, or write it only from the operand it may share.
+- **Frames:** a function with a v128 value has 16-byte spill slots (`movups`; other functions keep 8-byte slots and
+  `movsd`). Constants live in `.rodata`, 16-byte aligned and deduplicated (`.LCvN`), so SSE may use them as memory
+  operands.
+- **ABI:** v128 arguments in xmm0–7 like floats, the result in xmm0; two 8-byte words (low first) on the stack, in a
+  results area and in array-entry slots; every v128 global's context slot holds a pointer to 16 aligned bytes. The
+  whole contract is in CTK-006 `reference/02-the-native-runtime-abi.md`, "v128 values".
+
+### Selection (`x64/select.ts`)
+
+- The 18 IR kinds become four machine ops: `vop` (everything in registers, attribute `simd` = the Wasm name, plus
+  `lane`, `imm`, `lanes`, `bytes`), `vload` and `vstore` (with the address operand folded as for scalar accesses:
+  `[r15 + index*scale + disp]`), and the ABI ops `vldarg`, `voutarg`, `vresload`, `vretstore`.
+- **Shuffles** are canonicalized first: both operands the same value → one operand, indices mod 16; every index
+  below 16 → only the first operand; every index ≥ 16 → only the second, indices − 16.
+- **Shifts by a constant** carry the count as `imm` (masked to the lane width at emission) and drop the count operand.
+- **`f32x4/f64x2.extract_lane 0`** is a copy (a scalar float is the low lane of its register).
+
+### The lowering table
+
+One instruction (two-address unless marked):
+
+| Wasm | x86-64 |
+|---|---|
+| `v128.and/or/xor`, `.andnot` | `pand`/`por`/`pxor`; `pandn` with the operands swapped |
+| `iNxM.add/sub`, `.eq`, `.min_s/u`, `.max_s/u`, sat arith, `avgr_u` | `padd*`, `psub*`, `pcmpeq*`, `pmins*/pminu*`, `pmaxs*/pmaxu*`, `padds*/paddus*/psubs*/psubus*`, `pavg*` |
+| `iNxM.gt_s`, `.lt_s` (not i64x2) | `pcmpgt*`, operands swapped for lt |
+| `iNxM.abs` (not i64x2) | `pabs*` (three-address) |
+| `i16x8.mul`, `i32x4.mul`, `i32x4.dot_i16x8_s` | `pmullw`, `pmulld`, `pmaddwd` |
+| `narrow_*` | `packsswb`, `packuswb`, `packssdw`, `packusdw` |
+| `extend_low_*` | `pmovsx*`/`pmovzx*` (three-address) |
+| `i8x16.bitmask`, `i32x4.bitmask`, `i64x2.bitmask` | `pmovmskb`, `movmskps`, `movmskpd` |
+| `fNxM.add/sub/mul/div/sqrt` | `addps/pd` … `sqrtps/pd` |
+| `fNxM.abs`, `.neg` | `andps/pd` with 0x7fff…, `xorps/pd` with 0x8000… (constants) |
+| `fNxM.ceil/floor/trunc/nearest` | `roundps/pd` with 2, 1, 3, 0 (\| 8: no precision exception) |
+| `fNxM.pmin`, `.pmax` | `minps/pd`, `maxps/pd` with the **operands swapped** (pmin(a, b) = b < a ? b : a; minps returns its second operand unless the first is less) |
+| `fNxM.eq/ne/lt/le`, `.gt/ge` | `cmpeqp*`, `cmpneqp*`, `cmpltp*`, `cmplep*`; gt/ge as lt/le swapped |
+| `f32x4.convert_i32x4_s`, `f64x2.convert_low_i32x4_s`, `demote`, `promote` | `cvtdq2ps`, `cvtdq2pd`, `cvtpd2ps`, `cvtps2pd` |
+| `i32x4.extract_lane`, `i64x2.extract_lane`, `*_u` lanes | `pextrd/q/b/w` (lane 0: `movd`/`movq`) |
+| `*.replace_lane` | `pinsrb/w/d/q`; f32: `insertps lane<<4`; f64: `movsd` (lane 0) or `movlhps` (lane 1) |
+| `f32x4.splat`, `f64x2.splat` | `pshufd 0`, `movddup` |
+| `v128.const` | `pxor d,d` (zero), `pcmpeqd d,d` (all ones), else `movdqa` from the pool |
+| shifts by a constant, i16/i32/i64 (not i64 shr_s) | `psll*/psrl*/psra*` imm (count 0: nothing) |
+
+Sequences (the number of instructions; xmm15/xmm14 are the scratches):
+
+| Wasm | sequence |
+|---|---|
+| `i8x16.splat` / `i16x8.splat` / `i32x4.splat` / `i64x2.splat` | `movd`+`pxor xmm15`+`pshufb` (3) / `movd`+`pshuflw 0`+`pshufd 0` (3) / `movd`+`pshufd 0` (2) / `movq`+`punpcklqdq` (2) |
+| `i8x16/i16x8.extract_lane_s`, `f32x4/f64x2.extract_lane` (lane ≠ 0) | `pextrb/w` + `movsx` (2); `pshufd lane` / `pshufd 0xee` (1) |
+| `i8x16.shuffle` | by pattern (`shufflePlan`): identity (0); one operand, dword groups → `pshufd` (1); one operand → `pshufb` with a constant (1); interleavings → `punpck{l,h}{bw,wd,dq,qdq}` (1); a byte rotation of a:b → `palignr` (1, tied to b); low dwords from a, high from b → `shufps` (1); words in place from either → `pblendw` (1); else two `pshufb` with 0x80 for the other side's lanes, `por` (4) |
+| `i8x16.swizzle` | `movdqa xmm15, idx; paddusb xmm15, 0x70…; pshufb d, xmm15` (3): indices ≥ 16 get bit 7 set, so `pshufb` writes 0 |
+| `v128.bitselect` | `((a ^ b) & c) ^ b` (3) |
+| `v128.not`, `iNxM.ne` | `pcmpeqd xmm15,xmm15; pxor` (2); `pcmpeq*` + not (3) |
+| `v128.any_true`, `iNxM.all_true` | `xor; ptest; setne` (3); `pxor xmm15; pcmpeq* xmm15, a; xor; ptest; sete` (5) |
+| `iNxM.neg` | `pxor d,d; psub* d, a` (2, early) |
+| `iNxM.ge/le_s/u` | `pmin*`/`pmax*` + `pcmpeq*` (2): a ≥ b iff min(a, b) = b |
+| `iNxM.gt_u/lt_u` | `pmaxu*`/`pminu*` + `pcmpeq*` + not (4) |
+| `i64x2.mul` | three `pmuludq` of the dword halves, shifts and adds (10) |
+| `i64x2.abs` | `psrad 31; pshufd 0xf5; pxor; psubq` with a copy (5) |
+| `i64x2.gt_s/lt_s/le_s/ge_s` | no `pcmpgtq` before SSE4.2: high dwords compared with `pcmpgtd`, ties decided by the sign of the 64-bit difference (9; +2 for le/ge) |
+| `i16x8.q15mulr_sat_s` | `pmulhrsw` then the one overflow (−32768·−32768 gives 0x8000) flipped to 0x7fff: `pcmpeqw` with 0x8000, `pxor` (4) |
+| `i8x16.popcnt` | nibble table with `pshufb`: low and high nibbles looked up, `paddb` (9) |
+| `i16x8.bitmask` | `packsswb` to bytes, `pmovmskb`, `movzx` (4) |
+| `extend_high_*` | `pshufd 0xee` + `pmovsx/zx` (2) |
+| `extadd_pairwise` | i8 s: `movdqa d, 1s; pmaddubsw d, a` (2); i8 u: `pmaddubsw a, 1s` (1); i16 s: `pmaddwd 1s` (1); i16 u: `pxor 0x8000; pmaddwd 1s; paddd 0x10000` (3) |
+| `extmul` | i16x8: `pmovsx/zx` both + `pmullw` (3; high: +2 `pshufd 0xee`); i32x4: `pmulhw/pmulhuw` + `pmullw` + `punpcklwd/punpckhwd` (4); i64x2: `pshufd 0x50/0xfa` both + `pmuldq/pmuludq` (3) |
+| shifts by a register | `mov r11d, n; and r11d, lane-1; movd xmm15, r11d; psll/psrl/psra* d, xmm15` (4) |
+| i8x16 shifts | constant: `psllw/psrlw` + `pand` byte mask (2); shr_s: bytes doubled into words (`punpck{l,h}bw`), `psraw n+8`, `packsswb` (6); by a register: shl/shr_u with the byte mask built by `pcmpeqd`/`psrlw`/`packuswb` (11), shr_s as above (10) |
+| `i64x2.shr_s` | `psrlq n; pxor m; psubq m` with m = 2^63 >> n (3 with a constant count, 8 with a register) |
+| `fNxM.min` / `.max` | both operand orders of `minp*`/`maxp*`, merged with `or`/`xor`/`sub`, NaN lanes found with `cmpunordp*` and made canonical with a shift and `andnp*` (8 / 9) |
+| `f32x4.convert_i32x4_u` | low 16 bits and the rest (halved) converted separately, doubled and added: one rounding (8) |
+| `f64x2.convert_low_i32x4_u` | `unpcklps` with 0x43300000 (2^52 + u as bits), `subpd 2^52` (2) |
+| `i32x4.trunc_sat_f32x4_s` | NaN lanes zeroed, `cvttps2dq`, positive overflows (0x80000000 from a lane ≥ 0) flipped to 0x7fffffff (8) |
+| `i32x4.trunc_sat_f32x4_u` | negatives and NaN to 0 with `maxps`, lanes ≥ 2^31 converted after subtracting 2^31, ≥ 2^32 saturated, added (14) |
+| `i32x4.trunc_sat_f64x2_s_zero` | `cmpeqpd` (NaN mask), `andpd` 2147483647, `minpd`, `cvttpd2dq` (5) |
+| `i32x4.trunc_sat_f64x2_u_zero` | `maxpd 0; minpd 4294967295; roundpd trunc; addpd 2^52; shufps 0x88` with zero (6) |
+
+Memory (`simdMemory`; `m` = `[r15 + index*scale + disp]`, the guard region catches every out-of-bounds access in the
+default build, `mem.check` with the full width precedes it in the checked build):
+
+| Wasm | x86-64 |
+|---|---|
+| `v128.load`, `v128.store` | `movdqu` (unaligned: Wasm's alignment is a hint) |
+| `load8x8/16x4/32x2_s/u` | `pmovsx/zx{bw,wd,dq} d, QWORD PTR m` |
+| `load8_splat` / `load16_splat` / `load32_splat` / `load64_splat` | `movzx r11d` + `movd` + `pxor`+`pshufb` (4) / `movzx`+`movd`+`pshuflw`+`pshufd` (4) / `movd`+`pshufd` (2) / `movddup m` (1) |
+| `load32_zero`, `load64_zero` | `movd`, `movq` |
+| `load8/16/32/64_lane` | `pinsrb/w/d/q d, m, lane` (tied to the vector operand) |
+| `store8/16/32/64_lane` | `pextrb/w/d/q m, v, lane` (lane 0 of 32/64: `movd`/`movq`) |
+
+### What AVX would buy (not implemented)
+
+The table targets SSE4.1, which every x86-64 machine since about 2008 has. AVX and later are not used; an option for
+them (off by default) would buy, in order of value:
+
+- **Three-operand VEX forms** (AVX): no `tied` constraints, so none of the `movdqa`/`movaps` copies the allocator now
+  inserts before two-address instructions (`movaps xmm2, xmm0; palignr xmm2, xmm1, 8` in jacobi2d's loop).
+- **Unaligned memory operands** (AVX): VEX instructions accept any address, so `v128.load` could fold into the
+  arithmetic (`vaddpd xmm2, xmm2, [r15 + r8]`); with SSE only 16-byte-aligned memory operands are legal, which Wasm's
+  addresses cannot promise, so each load is its own `movdqu`.
+- **Broadcasts** (AVX2): `vpbroadcastb/w/d/q` make splats and `load*_splat` one instruction (now 2–4).
+- **AVX-512VL/BW/DQ** on xmm registers: `vpcmp*`/`vpcmpu*` into a mask register plus `vpmovm2*` (unsigned and i64
+  compares in two instead of 4–11), `vpmullq` (i64x2.mul: 1 instead of 10), `vpsraq` (i64x2.shr_s: 1 instead of
+  3–8), `vpabsq`, `vpternlogd` (bitselect and `not` in one), `vcvtudq2ps`/`vcvtudq2pd` (unsigned conversions in one), `vpopcntb` (BITALG), and
+  `vpermi2b` (VBMI: any two-operand shuffle in one).
+- Wider vectors do not apply: Wasm SIMD is 128 bits.
+
+The cost is a second table (or rules keyed by the option), a CPU-feature decision at compile time (the compiled
+`.so` would fault on a machine without the feature), and testing on a machine that has it (the reference machine,
+an i7-1165G7, has AVX-512F/VL/BW/DQ/BITALG).
+
+### Testing
+
+- `apps/wasm/test/simd-x64.test.ts` turns the interpreter's results into spec scripts and runs them natively in
+  both builds (with `verifySSA` on every compile): every lane-wise instruction on 36 v128 operands (lanes that differ,
+  NaNs with and without payloads, ±0, ties 0.5/1.5/2.5/−2.5, ±inf, edges of every lane range), each paired with
+  five others; every
+  shift with constant and variable counts (0, ≥ the width, negative); every lane of extract/replace; every shuffle
+  plan (also with both operands one value, and with only the second read); every load and store kind at offsets 0,
+  5 and 65530, unaligned, at and past the end of memory; and the ABI (13 parameters with v128 on the stack, three
+  results with v128 among them, `call` and `call_indirect`, `select`, a loop-carried v128, 24 live v128 values with
+  spills across a call, v128 globals defined, exported, imported and initialized by `global.get`). NaN results of
+  float arithmetic are compared as `nan:canonical` (or `nan:arithmetic` when an operand had a payload), everything
+  else bit for bit.
+- `scripts/20-x64-simd-mutations.ts` swaps rules for plausible wrong ones (nearest as trunc, extmul high as low,
+  minps for min, unswapped pmin, swizzle without the saturation, pmulhrsw for q15mulr, signed for unsigned compares,
+  shift counts unmasked, wrong lanes, wrong shuffle immediates, …): all 34 are caught by the test's scripts.
+
 ## Related
 
 - `apps/wasm/src/simd.ts`, `opcodes.ts` (the SIMD section), `ir.ts` (`wasm-simd`), `translate.ts`, `validate.ts`
 - `apps/wasm/test/simd.test.ts`; the spec runner `apps/wasm/src/spec/runner.ts`
 - CTK-009 diary `log/02-diary-front-end.md`; plan in `log/01-diary.md` Step 1
-- CTK-006 `reference/02-the-native-runtime-abi.md` (to be extended for v128 in S2)
+- CTK-006 `reference/02-the-native-runtime-abi.md` ("v128 values": the native ABI of v128)
+- `apps/wasm/src/backend/x64/simd.ts` (the x86-64 lowering), `apps/wasm/test/simd-x64.test.ts`; CTK-009 diary
+  `log/04-diary-x86-64.md`

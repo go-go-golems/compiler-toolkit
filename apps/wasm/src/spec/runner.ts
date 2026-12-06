@@ -135,7 +135,7 @@ function laneShape(v: JsonValue): Shape {
 }
 
 /** a script's value in the IR's representation */
-function parseValue(v: JsonValue): unknown {
+export function parseValue(v: JsonValue): unknown {
   const s = v.value as string;
   if (v.type === 'v128') {
     const shape = laneShape(v);
@@ -173,7 +173,7 @@ const show = (x: unknown, like?: JsonValue): string =>
 const showExpected = (e: JsonValue): string => (e.type === 'v128' ? `v128:${e.lane_type}[${(e.value as string[]).join(' ')}]` : String(e.value));
 
 /** whether a v128 result matches, lane by lane: exact unsigned lanes, or a NaN class for a float lane */
-function v128Matches(actual: unknown, e: JsonValue): boolean {
+export function v128Matches(actual: unknown, e: JsonValue): boolean {
   if (!isV128(actual)) return false;
   const shape = laneShape(e);
   const got = lanes(actual as V128, shape, false);

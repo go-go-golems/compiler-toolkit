@@ -6,8 +6,9 @@ decoded, validated and translated to an SSA IR in which every op has an `eval` w
 interpreter runs that IR, so the front end is also the reference interpreter that every later stage is checked
 against. Phase 1 passes the spec suite as wazero ships it: all of Wasm 1.0, and Wasm 2.0 without SIMD. **Phase 2**
 adds the x86-64 backend (below), which passes the same suite natively. **SIMD** (ticket CTK-009, phase S1): the
-interpreter passes all of Wasm 2.0, the 57 `simd_*` scripts included; the x86-64 backend and RV32 legalization refuse
-SIMD modules for now, which their spec runs count as "unsupported".
+interpreter passes all of Wasm 2.0, the 57 `simd_*` scripts included; since phase S2 so does the x86-64 backend, in
+both builds (an SSE4.1 lowering). RV32 legalization still refuses SIMD modules, which its spec run counts as
+"unsupported".
 
 ## Running it
 
@@ -28,7 +29,7 @@ The spec scripts are read in place from Go's module cache:
 (`go mod download github.com/tetratelabs/wazero@v1.9.0` puts them there; `GOMODCACHE` in the environment is used
 first). v1 runs with the 1.0 features only, v2 with sign extension, the saturating float-to-int conversions,
 multi-value, bulk memory, reference types and SIMD. An engine that cannot run a module (`UnsupportedError`: SIMD on
-x86-64 and RV32, until CTK-009's later phases) has it and every command on its instance counted as "unsupported", a
+RV32, until CTK-009's later phases) has it and every command on its instance counted as "unsupported", a
 column of its own; the invalid SIMD modules are still refused by the front end and checked.
 
 ## Compiling to x86-64 and running natively
@@ -40,8 +41,9 @@ runtime library `libctkwasm.so` into a shared object. Needs a C compiler (`cc`, 
 npm run wasm -- asm m.wasm -o m.s [--checked] [--stats]   # the assembler text; --checked adds a bounds check per access
 npm run spec:native                    # the whole spec suite natively (v1, v2): every module compiled, linked, run
 npm run spec:native -- v1 fac --checked   # some scripts, with explicit bounds checks
-npm run bench:build                    # the benchmarks (bench/out/*.wasm) into bench/out/ours and bench/out/ours-checked
+npm run bench:build                    # the benchmarks (bench/out/*.wasm, *.simd.wasm too) into bench/out/ours and bench/out/ours-checked
 (cd ../.. && node apps/wasm/bench/run.ts --extra ours=apps/wasm/bench/out/ours --extra ours-checked=apps/wasm/bench/out/ours-checked)
+# --simd adds the SIMD modules: wazero-compiler+simd, ours+simd, ours-checked+simd (bench/README.md, "SIMD modules")
 ```
 
 From TypeScript: `compileWasm(bytes, opts)` (`src/backend/compile.ts`) returns the text and uses no node APIs;
@@ -50,7 +52,9 @@ From TypeScript: `compileWasm(bytes, opts)` (`src/backend/compile.ts`) returns t
 (`src/native/runtime.h`; `src/native/host.c` is the spec host). With `cExports` and `initSymbol` the object also
 has SysV symbols for its exports and an `int init(void)`, which is how the benchmark driver calls `bench_run`. Native
 outputs go to `out/` (ignored). The runtime ABI (context layout, function objects, traps, calling conventions, the
-module descriptor) is the ticket's reference document `reference/02-the-native-runtime-abi.md`.
+module descriptor, v128 values) is the ticket's reference document `reference/02-the-native-runtime-abi.md`. SIMD on
+x86-64 (registers, the lowering of each instruction, what AVX would add) is CTK-009's `reference/01-simd-in-the-ir.md`,
+section "x86-64 (S2)".
 
 Linear memory is an 8 GiB reservation: the default build has no bounds checks and relies on faults, which the
 runtime's signal handler turns into traps. The checked build inserts `mem.check` before every access (an op of the
@@ -72,7 +76,7 @@ will rely on it.
 | `src/backend/legalize.ts` | IR-level legalizations: `mem.check` before every access (the checked build, RV32) |
 | `src/backend/common/` | target-independent backend parts: register allocation (iterated register coalescing over classes and constraints given as data), edges (critical-edge splitting, parallel copies), block and frame layout |
 | `src/backend/abi.ts` | the runtime ABI: context layout, function objects, tables, trap codes |
-| `src/backend/x64/` | x86-64: machine ops (`ir.ts`), selection with `tk.lower` (`select.ts`), emission (`emit.ts`), module entries and descriptor (`module.ts`) |
+| `src/backend/x64/` | x86-64: machine ops (`ir.ts`), selection with `tk.lower` (`select.ts`), emission (`emit.ts`), module entries and descriptor (`module.ts`), the SIMD lowering table (`simd.ts`) |
 | `src/backend/compile.ts` | the pipeline: bytes to assembler text |
 | `src/native/` | the runtime library (`runtime.c`), the spec host (`host.c`), `cc` invocations (`build.ts`), the benchmark build (`bench.ts`) |
 | `src/spec/native.ts` | the spec scripts on native code, one host process per script |

@@ -1,8 +1,8 @@
 // spec/native.ts — the spec scripts on native code: every module of a script compiled to x86-64 (backend/compile.ts),
 // linked into a shared object against the runtime, and the script's commands run by the native host (native/host.c),
-// one host process per script. Results are compared bit for bit, as the interpreter runner does; malformed and
-// invalid modules are refused by the front end, as there. A module the backend does not support (SIMD, for now) is
-// counted as unsupported, with every command on its instance.
+// one host process per script. Results are compared bit for bit, as the interpreter runner does (a v128 lane by lane,
+// with the NaN classes per float lane); malformed and invalid modules are refused by the front end, as there. A module
+// the backend does not support (an UnsupportedError) is counted as unsupported, with every command on its instance.
 
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -10,7 +10,9 @@ import { join } from 'node:path';
 import { compileWasm } from '../backend/compile.ts';
 import { CompileError, UnsupportedError } from '../module.ts';
 import { linkAll } from '../native/build.ts';
-import { FEATURES, messageMatches, specDir } from './runner.ts';
+import { FEATURES, messageMatches, parseValue, specDir, v128Matches } from './runner.ts';
+import { v128 } from '../simd.ts';
+import type { V128 } from '../simd.ts';
 import type { Command, JsonValue, ScriptResult } from './runner.ts';
 
 export interface NativeOptions {
@@ -38,9 +40,16 @@ class Unsupported extends Error {}
 
 const hexName = (s: string): string => 'x' + Buffer.from(s, 'utf8').toString('hex');
 
+/** a v128 as the host writes it: 32 hex digits, byte 15 first */
+const hex128 = (x: V128): string => [...x].reverse().map(b => b.toString(16).padStart(2, '0')).join('');
+/** the host's v128 token, read back as bytes */
+const fromBits128 = (bits: bigint): V128 => v128(Array.from({ length: 16 }, (_, i) => Number((bits >> BigInt(8 * i)) & 0xffn)));
+
 function encodeArg(v: JsonValue): string {
   const s = v.value as string;
   switch (v.type) {
+    case 'v128':
+      return hex128(parseValue(v) as V128);
     case 'i32':
     case 'f32':
       return (Number(s) >>> 0).toString(16);
@@ -59,6 +68,8 @@ function resultMatches(bits: bigint, e: JsonValue): boolean {
   const s = e.value as string;
   const lo = Number(bits & 0xffffffffn);
   switch (e.type) {
+    case 'v128':
+      return v128Matches(fromBits128(bits), e);
     case 'i32':
       return lo === Number(s) >>> 0;
     case 'i64':
@@ -193,7 +204,7 @@ export async function runScriptNative(name: string, opts: NativeOptions): Promis
         case 'assert_return': {
           if (onUnsupported(c)) break;
           const exp = c.expected ?? [];
-          for (const e of exp) if (!['i32', 'i64', 'f32', 'f64', 'externref', 'funcref'].includes(e.type)) throw new Unsupported(`values of type ${e.type}`);
+          for (const e of exp) if (!['i32', 'i64', 'f32', 'f64', 'v128', 'externref', 'funcref'].includes(e.type)) throw new Unsupported(`values of type ${e.type}`);
           action(c, reply => {
             const [k, ...vals] = reply.split(' ');
             const got = vals.map(v => BigInt('0x' + v));

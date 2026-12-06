@@ -1,6 +1,7 @@
 // host.c — the native spec-test host: loads compiled modules (.so files), links their imports against the spectest
 // module and against registered instances, and runs the commands of one spec script, read from stdin, one per line.
-// Names are 'x' and their bytes in hex (they may hold any bytes, or none); values are u64 bit patterns in hex.
+// Names are 'x' and their bytes in hex (they may hold any bytes, or none); values are u64 bit patterns in hex, a v128
+// one token of 32 hex digits (byte 15 first: the 128-bit little-endian number).
 //
 //   instantiate <id> <path.so>          → ok | link <msg> | trap <code> <msg> | error <msg>
 //   register <id> <hexname>             → ok
@@ -140,6 +141,15 @@ static void instantiate(int id, const char *path) {
     printf("error %s\n", err);
 }
 
+/** a v128 token (up to 32 hex digits) into two slots, the low 8 bytes first */
+static void parse128(const char *tok, uint64_t *out) {
+  size_t len = strlen(tok), split = len > 16 ? len - 16 : 0;
+  char hi[17] = {0};
+  memcpy(hi, tok, split < 16 ? split : 16);
+  out[0] = strtoull(tok + split, 0, 16);
+  out[1] = split ? strtoull(hi, 0, 16) : 0;
+}
+
 static void invoke(int id, const char *hexfield, char *rest) {
   ctkw_instance *in = instances[id];
   char field[4096];
@@ -150,9 +160,17 @@ static void invoke(int id, const char *hexfield, char *rest) {
     return;
   }
   ctkw_func *f = ex.ptr;
-  uint64_t slots[256] = {0};
-  size_t n = 0;
-  for (char *tok = strtok(rest, " \n"); tok && n < 256; tok = strtok(0, " \n")) slots[n++] = strtoull(tok, 0, 16);
+  // the array entry's slots: one per value, two per v128 (abi: the array entry)
+  uint64_t slots[512] = {0};
+  size_t n = 0, k = 0;
+  for (char *tok = strtok(rest, " \n"); tok && k < 510; tok = strtok(0, " \n")) {
+    if (n < f->type->nparams && f->type->params[n] == CTKW_V128) {
+      parse128(tok, &slots[k]);
+      k += 2;
+    } else
+      slots[k++] = strtoull(tok, 0, 16);
+    n++;
+  }
   if (n != f->type->nparams) {
     printf("error %zu arguments for %llu parameters\n", n, (unsigned long long)f->type->nparams);
     return;
@@ -163,7 +181,13 @@ static void invoke(int id, const char *hexfield, char *rest) {
     return;
   }
   printf("ok");
-  for (uint64_t i = 0; i < f->type->nresults; i++) printf(" %llx", (unsigned long long)slots[i]);
+  k = 0;
+  for (uint64_t i = 0; i < f->type->nresults; i++)
+    if (f->type->results[i] == CTKW_V128) {
+      printf(" %016llx%016llx", (unsigned long long)slots[k + 1], (unsigned long long)slots[k]);
+      k += 2;
+    } else
+      printf(" %llx", (unsigned long long)slots[k++]);
   printf("\n");
 }
 
@@ -176,7 +200,11 @@ static void get(int id, const char *hexfield) {
     printf("error no exported global\n");
     return;
   }
-  printf("ok %llx\n", (unsigned long long)*((ctkw_global *)ex.ptr)->ptr);
+  ctkw_global *g = ex.ptr;
+  if (g->type == CTKW_V128)
+    printf("ok %016llx%016llx\n", (unsigned long long)g->ptr[1], (unsigned long long)g->ptr[0]);
+  else
+    printf("ok %llx\n", (unsigned long long)*g->ptr);
 }
 
 int main(void) {

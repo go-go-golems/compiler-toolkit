@@ -159,12 +159,14 @@ function reloadUses(fn: AnyFn, t: Target, w: AnyValue, slot: number, cls: string
  * each use. A block parameter lives in its slot instead: every edge into its block stores the argument there, before
  * the predecessor's terminator, and the parameter is left unread. (Reloading the arguments of many spilled parameters
  * before one jump would need them all in registers at once.) `params` holds the parameters spilled in this round
- * already (by `relieve`), which are skipped.
+ * already (by `relieve`), which are skipped, as are the parameters it removed.
  */
 function spillNode(fn: AnyFn, t: Target, members: AnyValue[], slot: number, params: Set<AnyValue>): void {
   const set = new Set(members);
   const cls = t.classOf(members[0])!;
   for (const w of members) {
+    // a parameter `relieve` removed in this round (pruneParams) has nothing left to spill
+    if (w.erased) continue;
     if (w.kind === 'arg') {
       if (params.has(w)) continue;
       params.add(w);

@@ -1,0 +1,317 @@
+// ir.ts — the wasm IR: SSA on blocks with parameters (tk.frag.edges), one op per Wasm instruction that computes,
+// named as Wasm names it (`i32.add`, `f64.convert_i64_u`, `i64.load32_u`). Every op has an eval with exact Wasm
+// semantics (numeric.ts for the numbers, runtime.ts for memory, tables, globals and calls), so the toolkit's
+// interpreter, `module.run`, runs a translated module: that is the reference interpreter, and every later stage
+// (passes, selection) is checked against it.
+//
+// What the backend sees:
+//   - the op's name says the operation and the operand type (i32.add vs i64.add) at the cost of a string compare;
+//   - every value has `v.type`: its Wasm type ('i32', 'i64', 'f32', 'f64', 'funcref', 'externref'; 'tuple' for a call
+//     with several results, whose `proj` values give the parts; undefined for values without a result);
+//   - ops that may trap (division, remainder, trapping truncation, loads, stores, calls, table accesses) have an
+//     `effect`, so dce keeps them and code motion leaves them where they are; `v.spec.effect === 'trap'` marks the
+//     numeric ones;
+//   - constants: i32.const and i64.const carry `value` (a number, a BigInt), f32.const and f64.const carry `bits`
+//     (a u32 number, a u64 BigInt).
+
+import { tk } from '@go-go-golems/compiler-toolkit';
+import type { AnyBuilder, AnyValue, ValueOf } from '@go-go-golems/compiler-toolkit';
+import { LOADS, STORES, SIGS, accessBytes, typeOf } from './opcodes.ts';
+import { BINARY, TRAPPING, UNARY, formatF32, formatF64, trap } from './numeric.ts';
+import type { ValType } from './module.ts';
+import type { Instance } from './runtime.ts';
+
+/** the type of a value: a Wasm value type, 'tuple' (a call with several results), or undefined (no result) */
+export type IrType = ValType | 'tuple' | undefined;
+
+/** the types of block parameters (`arg` values), which the toolkit's `arg` op has no attribute for */
+export const ARG_TYPE = tk.attr('wasm.arg-type', { follows: 'replace' });
+
+/** new parameters of a block, with their types: what a pass that adds block parameters should call */
+export function typedParams(b: AnyBuilder, block: unknown, types: readonly ValType[]): AnyValue[] {
+  const ps = b.params(block, types.length) as AnyValue[];
+  ps.forEach((p, i) => ARG_TYPE.set(p, types[i]));
+  return ps;
+}
+
+const typeMember = tk.fragment('wasm-type').op({
+  /** the Wasm type of this value's result */
+  get type(): IrType {
+    const t = this.spec.type;
+    return (typeof t === 'function' ? t(this) : t) as IrType;
+  },
+});
+
+type Ops<N extends string, C extends number | '*', A extends Record<string, string> = {}> = {
+  [K in N]: { args: C; attrs: A };
+};
+type Unary = keyof typeof UNARY & string;
+type Binary = keyof typeof BINARY & string;
+
+/** the numeric instructions: one op each, from the tables of numeric.ts */
+const numeric = tk.fragment('wasm-numeric').define<Ops<Unary, 1> & Ops<Binary, 2>>(ir => {
+  for (const [name, fn] of Object.entries(UNARY)) {
+    const f = fn as (a: unknown) => unknown;
+    ir.op(name, {
+      args: 1,
+      eval: ([a]) => f(a),
+      type: SIGS.get(name)!.results[0],
+      ...(TRAPPING.has(name) ? { effect: 'trap' } : {}),
+    });
+  }
+  for (const [name, fn] of Object.entries(BINARY)) {
+    const f = fn as (a: unknown, b: unknown) => unknown;
+    ir.op(name, {
+      args: 2,
+      eval: ([a, b]) => f(a, b),
+      type: SIGS.get(name)!.results[0],
+      ...(TRAPPING.has(name) ? { effect: 'trap' } : {}),
+    });
+  }
+});
+
+/** the effective address of an access of n bytes, or a trap */
+function ea(ctx: Instance, p: number, offset: number, n: number): number {
+  const a = (p >>> 0) + offset;
+  if (a + n > ctx.mem0().size) trap('out of bounds memory access');
+  return a;
+}
+const LOAD: Record<string, (dv: DataView, a: number) => unknown> = {
+  'i32.load': (dv, a) => dv.getInt32(a, true),
+  'i64.load': (dv, a) => dv.getBigInt64(a, true),
+  'f32.load': (dv, a) => dv.getUint32(a, true),
+  'f64.load': (dv, a) => dv.getBigUint64(a, true),
+  'i32.load8_s': (dv, a) => dv.getInt8(a),
+  'i32.load8_u': (dv, a) => dv.getUint8(a),
+  'i32.load16_s': (dv, a) => dv.getInt16(a, true),
+  'i32.load16_u': (dv, a) => dv.getUint16(a, true),
+  'i64.load8_s': (dv, a) => BigInt(dv.getInt8(a)),
+  'i64.load8_u': (dv, a) => BigInt(dv.getUint8(a)),
+  'i64.load16_s': (dv, a) => BigInt(dv.getInt16(a, true)),
+  'i64.load16_u': (dv, a) => BigInt(dv.getUint16(a, true)),
+  'i64.load32_s': (dv, a) => BigInt(dv.getInt32(a, true)),
+  'i64.load32_u': (dv, a) => BigInt(dv.getUint32(a, true)),
+};
+const STORE: Record<string, (dv: DataView, a: number, x: any) => void> = {
+  'i32.store': (dv, a, x) => dv.setInt32(a, x, true),
+  'i64.store': (dv, a, x) => dv.setBigInt64(a, x, true),
+  'f32.store': (dv, a, x) => dv.setUint32(a, x, true),
+  'f64.store': (dv, a, x) => dv.setBigUint64(a, x, true),
+  'i32.store8': (dv, a, x) => dv.setInt8(a, x),
+  'i32.store16': (dv, a, x) => dv.setInt16(a, x, true),
+  'i64.store8': (dv, a, x) => dv.setInt8(a, Number(BigInt.asIntN(8, x))),
+  'i64.store16': (dv, a, x) => dv.setInt16(a, Number(BigInt.asIntN(16, x)), true),
+  'i64.store32': (dv, a, x) => dv.setInt32(a, Number(BigInt.asIntN(32, x)), true),
+};
+const memarg = (v: AnyValue) => `${v.attrs.offset ? ` offset=${v.attrs.offset}` : ''}${v.attrs.align !== undefined ? ` align=${2 ** v.attrs.align}` : ''}`;
+
+type MemArg = { offset: 'int'; align: 'int' };
+/** linear memory: loads, stores, size, grow, and the bulk memory instructions */
+const memory = tk
+  .fragment('wasm-memory')
+  .define<
+    Ops<(typeof LOADS)[number], 1, MemArg> &
+      Ops<(typeof STORES)[number], 2, MemArg> & {
+        'memory.size': { args: 0; attrs: {} };
+        'memory.grow': { args: 1; attrs: {} };
+        'memory.fill': { args: 3; attrs: {} };
+        'memory.copy': { args: 3; attrs: {} };
+        'memory.init': { args: 3; attrs: { data: 'int' } };
+        'data.drop': { args: 0; attrs: { data: 'int' } };
+      }
+  >(ir => {
+    for (const name of LOADS) {
+      const n = accessBytes(name),
+        load = LOAD[name];
+      ir.op(name, {
+        args: 1,
+        attrs: { offset: 'int', align: 'int' },
+        effect: 'read',
+        type: typeOf(name),
+        eval: ([p], { offset }, ctx: Instance) => load(ctx.mem0().dv, ea(ctx, p, offset, n)),
+        format: (v: AnyValue) => `${name} ${v.args[0].ref}${memarg(v)}`,
+      });
+    }
+    for (const name of STORES) {
+      const n = accessBytes(name),
+        store = STORE[name];
+      ir.op(name, {
+        args: 2,
+        attrs: { offset: 'int', align: 'int' },
+        effect: 'write',
+        result: false,
+        eval: ([p, x], { offset }, ctx: Instance) => store(ctx.mem0().dv, ea(ctx, p, offset, n), x),
+        format: (v: AnyValue) => `${name} ${v.args[0].ref}, ${v.args[1].ref}${memarg(v)}`,
+      });
+    }
+    ir.op('memory.size', { effect: 'read', type: 'i32', eval: (_, __, ctx: Instance) => ctx.mem0().pages });
+    ir.op('memory.grow', { args: 1, effect: 'write', type: 'i32', eval: ([n], _, ctx: Instance) => ctx.mem0().grow(n >>> 0) });
+    ir.op('memory.fill', {
+      args: 3,
+      effect: 'write',
+      result: false,
+      eval: ([d, x, n], _, ctx: Instance) => ctx.mem0().fill(d >>> 0, x, n >>> 0),
+    });
+    ir.op('memory.copy', {
+      args: 3,
+      effect: 'write',
+      result: false,
+      eval: ([d, s, n], _, ctx: Instance) => ctx.mem0().copyWithin(d >>> 0, s >>> 0, n >>> 0),
+    });
+    ir.op('memory.init', {
+      args: 3,
+      attrs: { data: 'int' },
+      effect: 'write',
+      result: false,
+      eval: ([d, s, n], { data }, ctx: Instance) => ctx.memoryInit(data, d >>> 0, s >>> 0, n >>> 0),
+    });
+    ir.op('data.drop', { attrs: { data: 'int' }, effect: 'write', result: false, eval: (_, { data }, ctx: Instance) => ctx.dataDrop(data) });
+  });
+
+/** tables and references */
+const tables = tk
+  .fragment('wasm-tables')
+  .define<{
+    'table.get': { args: 1; attrs: { table: 'int'; ty: 'str' } };
+    'table.set': { args: 2; attrs: { table: 'int' } };
+    'table.size': { args: 0; attrs: { table: 'int' } };
+    'table.grow': { args: 2; attrs: { table: 'int' } };
+    'table.fill': { args: 3; attrs: { table: 'int' } };
+    'table.copy': { args: 3; attrs: { dst: 'int'; src: 'int' } };
+    'table.init': { args: 3; attrs: { table: 'int'; elem: 'int' } };
+    'elem.drop': { args: 0; attrs: { elem: 'int' } };
+    'ref.null': { args: 0; attrs: { ty: 'str' } };
+    'ref.is_null': { args: 1; attrs: {} };
+    'ref.func': { args: 0; attrs: { func: 'int' } };
+  }>(ir => {
+    ir.op('table.get', {
+      args: 1,
+      attrs: { table: 'int', ty: 'str' },
+      effect: 'read',
+      type: (v: AnyValue) => v.attrs.ty,
+      eval: ([i], { table }, ctx: Instance) => ctx.tables[table].get(i >>> 0),
+    });
+    ir.op('table.set', {
+      args: 2,
+      attrs: { table: 'int' },
+      effect: 'write',
+      result: false,
+      eval: ([i, r], { table }, ctx: Instance) => ctx.tables[table].set(i >>> 0, r),
+    });
+    ir.op('table.size', { attrs: { table: 'int' }, effect: 'read', type: 'i32', eval: (_, { table }, ctx: Instance) => ctx.tables[table].size });
+    ir.op('table.grow', {
+      args: 2,
+      attrs: { table: 'int' },
+      effect: 'write',
+      type: 'i32',
+      eval: ([r, n], { table }, ctx: Instance) => ctx.tables[table].grow(n >>> 0, r),
+    });
+    ir.op('table.fill', {
+      args: 3,
+      attrs: { table: 'int' },
+      effect: 'write',
+      result: false,
+      eval: ([i, r, n], { table }, ctx: Instance) => ctx.tables[table].fill(i >>> 0, r, n >>> 0),
+    });
+    ir.op('table.copy', {
+      args: 3,
+      attrs: { dst: 'int', src: 'int' },
+      effect: 'write',
+      result: false,
+      eval: ([d, s, n], { dst, src }, ctx: Instance) => ctx.tableCopy(dst, src, d >>> 0, s >>> 0, n >>> 0),
+    });
+    ir.op('table.init', {
+      args: 3,
+      attrs: { table: 'int', elem: 'int' },
+      effect: 'write',
+      result: false,
+      eval: ([d, s, n], { table, elem }, ctx: Instance) => ctx.tableInit(table, elem, d >>> 0, s >>> 0, n >>> 0),
+    });
+    ir.op('elem.drop', { attrs: { elem: 'int' }, effect: 'write', result: false, eval: (_, { elem }, ctx: Instance) => ctx.elemDrop(elem) });
+    ir.op('ref.null', { attrs: { ty: 'str' }, type: (v: AnyValue) => v.attrs.ty, eval: () => null });
+    ir.op('ref.is_null', { args: 1, type: 'i32', eval: ([r]) => (r === null ? 1 : 0) });
+    ir.op('ref.func', { attrs: { func: 'int' }, type: 'funcref', eval: (_, { func }, ctx: Instance) => ctx.funcs[func] });
+  });
+
+/** a call's results: one value, or an array that `proj` takes apart */
+const callResult = (r: unknown[]) => (r.length === 1 ? r[0] : r);
+const resultType = (v: AnyValue): IrType => {
+  const ty: string = v.attrs.ty;
+  return ty === '' ? undefined : ty.includes(',') ? 'tuple' : (ty as ValType);
+};
+
+/** The wasm IR. */
+export const Wasm = tk
+  .ir('wasm')
+  .use(tk.frag.edges, typeMember, numeric, memory, tables)
+  .op('i32.const', { attrs: { value: 'i32' }, type: 'i32', eval: (_, { value }) => value })
+  .op('i64.const', { attrs: { value: 'any' }, type: 'i64', eval: (_, { value }) => value })
+  .op('f32.const', {
+    attrs: { bits: 'i32' },
+    type: 'f32',
+    eval: (_, { bits }) => bits,
+    format: (v: AnyValue) => `f32.const ${formatF32(v.attrs.bits)}`,
+  })
+  .op('f64.const', {
+    attrs: { bits: 'any' },
+    type: 'f64',
+    eval: (_, { bits }) => bits,
+    format: (v: AnyValue) => `f64.const ${formatF64(v.attrs.bits)}`,
+  })
+  // select(a, b, c): a if c is not zero, else b (Wasm's operand order)
+  .op('select', { args: 3, type: (v: AnyValue) => v.args[0].type, eval: ([a, b, c]) => (c !== 0 ? a : b) })
+  .op('global.get', {
+    attrs: { global: 'int', ty: 'str' },
+    effect: 'read',
+    type: (v: AnyValue) => v.attrs.ty,
+    eval: (_, { global }, ctx: Instance) => ctx.globals[global].value,
+  })
+  .op('global.set', {
+    args: 1,
+    attrs: { global: 'int' },
+    effect: 'write',
+    result: false,
+    eval: ([x], { global }, ctx: Instance) => {
+      ctx.globals[global].value = x;
+    },
+  })
+  // call: `ty` lists the result types, comma separated ('' for none); several results make a tuple for `proj`
+  .op('call', {
+    args: '*',
+    attrs: { func: 'int', ty: 'str' },
+    effect: 'call',
+    result: a => a.ty !== '',
+    type: resultType,
+    eval: (args, { func }, ctx: Instance) => callResult(ctx.call(func, args)),
+    format: (v: AnyValue) => `call ${funcName(v, v.attrs.func)}(${v.args.map((a: AnyValue) => a.ref).join(', ')})`,
+  })
+  // call_indirect(args…, i): the function at index i of the table, which must have type `sig`
+  .op('call_indirect', {
+    args: '*',
+    attrs: { sig: 'int', table: 'int', ty: 'str' },
+    effect: 'call',
+    result: a => a.ty !== '',
+    type: resultType,
+    eval: (args, { sig, table }, ctx: Instance) =>
+      callResult(ctx.callIndirect(table, sig, args[args.length - 1], args.slice(0, -1))),
+  })
+  .op('proj', { args: 1, attrs: { index: 'int', ty: 'str' }, type: (v: AnyValue) => v.attrs.ty, eval: ([t], { index }) => t[index] })
+  .op('unreachable', {
+    terminator: true,
+    control: () => {
+      throw trap('unreachable');
+    },
+  })
+  // every result of a function, as an array (tk.frag.edges' ret returns the first only)
+  .extend('ret', { control: (a: unknown[]) => ({ ret: a }) })
+  .extend('param', { type: (v: AnyValue) => v.fn.meta.params[v.attrs.index] })
+  .extend('arg', { type: (v: AnyValue) => ARG_TYPE.get(v) });
+
+export type WasmIR = typeof Wasm;
+export type WasmValue = ValueOf<WasmIR>;
+
+/** a function's name in the IR module, for printing a call */
+function funcName(v: AnyValue, func: number): string {
+  const names: string[] | undefined = v.fn.module?.meta.fnNames;
+  return names?.[func] ?? `f${func}`;
+}

@@ -272,3 +272,512 @@ address folding (CTK-007 R4)"; 5549b85 — "apps/wasm opt: ranges and loop versi
 - The rule: for ranges x, y of u32 values, if x.lo + y.lo >= 2^32 then every sum wraps and the sum's range is
   [x.lo + y.lo - 2^32, x.hi + y.hi - 2^32]; if x.hi + y.hi < 2^32 none wraps; otherwise some do and the range is
   unknown.
+
+## Step 4: Constants out of loops (and the coordinator's xorshift64 finding)
+
+Large constants were materialized inside loops on every iteration (`lui; addi` per use). A pass on the legalized IR
+now moves them to the preheader of the outermost loop without calls. The coordinator relayed, mid-step, the phase 4
+writer's finding that xorshift64's loss to WAMR is not the i64 multiply (six instructions in both) but the 64-bit
+multiplier rebuilt every step plus two mul-use stalls; my own listing of the current image agrees (two `lui; addi`
+pairs per half step in the loop body, `mul a6, ...; add t2, a7, a6` back to back). This step fixes the first part;
+Step 6 the stalls. Model: crc32 0.751, xorshift64 0.902, geomean 0.968.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1. Coordinator, mid-task (relayed, summarized): xorshift64's step is 38
+instructions against gcc's 34 because the multiplier constant is rebuilt with lui/addi every step, plus two
+back-to-back mul-use stalls (their inference: 3 instructions + 2 stalls = the measured 5.02 cycles a step); tick R0 and
+R1 in tasks.md; "within 2.8 %" is a mean error, not a bound (sieve is 11 % off).
+**Assistant interpretation:** Brief items 3 and 4 (xorshift64; hot loops); the coordinator's corrections to tasks.md.
+**Inferred user intent:** Close the xorshift64 gap to WAMR, and keep the ticket's wording honest.
+**Commit (code):** 437cb38 — "apps/wasm rv32: constants that need lui out of call-free loops (CTK-007 R4)"
+
+### What I did
+- `src/rv32/hoist.ts`: for each loop without calls (call, call_indirect, helpers, the memory and table runtime
+  calls), i32 constants outside [-2048, 2047] and nonzero f32 constants move to the preheader of the outermost such
+  loop (`ensurePreheader` from `opt/clone.ts`), one value per distinct constant.
+- `prepare.ts`: `afterLegalize(legal, opts)` runs it (`hoist`, default: opt); called by `compileRv32Image` and by the
+  legalization engine (`engine.ts`), so `spec:rv32` runs the hoisted IR on the interpreter.
+- Test in `rv32-legalize.test.ts`: the multiplier leaves the loop, the 7 stays.
+- tasks.md: R0 and R1 ticked; the model's accuracy line now says "a mean |error| of 2.8 % (geomean 0.999; sieve 11 %
+  low)".
+- Read the phase 4 writer's `12-rv32-image-disasm.py` (CTK-006, on `ctk-006/wasm`, read only) and used it with
+  objdump on my own images (`out/img-05-nounroll/xorshift64.img`, then later ones).
+
+### Why
+- A constant has no operands and no effect: moving it is always exact. Only loops without calls, because across a
+  call the hoisted value needs a callee-saved register or a spill slot.
+
+### What worked
+- Model (`various/r4-model/06-hoist.json` against `05-wrap2.json`): crc32 0.751, xorshift64 0.902, quicksort 0.983,
+  sha256 0.987, chacha20 0.994, others 1.000; geomean 0.9678. Checksums equal.
+- Gates: `rv32`, `rv32-emu` (v1 18830 / v2 27343, 0 failed), `test` (all pass).
+
+### What didn't work
+- The first gates run waited for the coordinator's x86-64 timing session (`~/.cache/ctk-timing.active`: "coordinator:
+  x86-64 table, third run", from 02:10); I stopped it (task b6eusb1ol) and snapshotted the images with
+  `81-model-bench.ts --emit-img out/img-06-hoist` once the machine was quiet (02:20), so the source tree was free again.
+- First version of the test called `compileRv32(...).ir.fns[0]`: `TypeError: Cannot read properties of undefined
+  (reading '0')` (the engine's `ir` is a `LegalModule` wrapper without `fns`); the test now runs prepare, legalize and
+  afterLegalize itself.
+
+### What I learned
+- The writer's diagnosis matched: in the listing, the loop body (2 steps after clang's unrolling) had 8 constant
+  instructions and the products' `add` right after the `mul` that feeds it.
+
+### What was tricky to build
+- Nothing beyond `ensurePreheader`'s use on the legalized IR (wasm-rv32): it works because split sets the typed params.
+
+### What warrants a second pair of eyes
+- The list of call-like ops in `hoist.ts` (`CALLS`): a missing one only costs a spill, never correctness.
+
+### What should be done in the future
+- Hoisting out of loops with calls when a callee-saved register is free anyway.
+
+### Code review instructions
+- `apps/wasm/src/rv32/hoist.ts`, `prepare.ts` (`afterLegalize`), `engine.ts`, `backend/rv32/compile.ts`.
+
+### Technical details
+- N/A
+
+## Step 5: Accesses at constant addresses
+
+clang addresses globals in linear memory with a constant address (`i32.load offset=1024 (i32.const 0)`): binary_trees'
+arena pointer on every node, fannkuch's arrays. Selection made `li a1, 0; add t6, s11, a1; lw a2, 1024(t6)`; now
+`lw a2, 1024(s11)`. Model: fannkuch 0.847, binary_trees 0.930, geomean 0.982.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Part of brief item 2 (constant offsets into the immediate) for the no-base case.
+**Inferred user intent:** Fewer instructions per access.
+**Commit (code):** 9127789 — "apps/wasm rv32: accesses at constant addresses as off(s11) (CTK-007 R4)"
+
+### What I did
+- `ir.ts`: `loadk {ty, off}` and `storek(value) {ty, off}`; `emit.ts`: `constRef(off)` (off(s11), or lui + add + the
+  low 12 bits); `select.ts`: `accessAddr` returns no register for a constant address; loads, stores and the pair
+  forms take it.
+
+### Why
+- The same modulo-2^32 argument as the fold of x + c (Step 3): `s11 + c + offset` is the address.
+
+### What worked
+- Model (`07-loadk.json` against `06-hoist.json`): fannkuch 0.847 (instret 0.835), binary_trees 0.930, nbody 0.998;
+  geomean 0.9818. Gates `rv32-emu`, `test`: pass.
+
+### What didn't work
+- N/A
+
+### What I learned
+- fannkuch's permutation arrays are globals at fixed addresses: its inner loops were a constant-address access each.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- `constRef` for an address that does not fit 12 bits: `lo = (off << 20) >> 20`, `hi = off - lo`, `li t6, hi` (a
+  single lui since the low 12 bits are 0).
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `apps/wasm/src/backend/rv32/select.ts` (`accessAddr`, `load`, `store`), `emit.ts` (`constRef`, `loadk`, `storek`).
+
+### Technical details
+- N/A
+
+## Step 6: A local list scheduler before allocation
+
+The P4 stalls a cycle when an instruction uses the result of the load or multiply right before it (the model's
+`cpu.loadUse = cpu.mulUse = 1`, from the board calibration). `backend/rv32/sched.ts` reorders, inside each block, runs
+of effect-free values without fixed registers, so that an independent instruction fills the slot. Model: xorshift64
+0.946, sha256 0.956, crc32 0.959; instret unchanged; geomean 0.988.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1 (and the coordinator's note in Step 4).
+**Assistant interpretation:** The second half of the xorshift64 finding; brief item 4 (hot loops).
+**Inferred user intent:** Fewer stall cycles without more instructions.
+**Commit (code):** 968d28e — "apps/wasm rv32: a local list scheduler before allocation (loads and multiplies apart
+from their uses) (CTK-007 R4)"
+
+### What I did
+- `sched.ts`: runs of movable values (li, fli, alu, alui, un, rot, roti, setcc, setcci, float ops, conversions,
+  fmv, load, loadk, ctxaddr; no fixed register); any other value ends a run. Greedy list scheduling over a simulated
+  clock (load and mul latency 2, sizes from the emitted sequences), ties in program order.
+- `compile.ts`: `mir.apply(schedule)` after selection (`sched`, default: opt).
+- Test in `rv32-emu.test.ts`: the load's use moves away from it; results equal with and without.
+- `81-model-bench.ts` now records the model's cycles per event kind (`cyc`) in each row.
+
+### Why
+- Inside a run nothing writes memory or traps, so every order that respects operands is exact; the barriers keep
+  loads after their checks and before stores.
+
+### What worked
+- Model (`08-sched.json` against `07-loadk.json`): xorshift64 0.946, sha256 0.956, crc32 0.959, sieve 0.996,
+  quicksort 0.997, others 1.000; instret 1.000 everywhere; geomean 0.9884. Gates `rv32-emu`, `test`: pass.
+- xorshift64's step after Steps 4 and 6 (listing of `out/img-08-sched/xorshift64.img`): no constant in the loop, the
+  multiplies interleaved (`mul; mul; mul; add; mulhu; mul; add; ...`), 0 hz.mul cycles in the model (CPI 1.00).
+
+### What didn't work
+- N/A
+
+### What I learned
+- After this step the model's stall cycles are small almost everywhere (`cyc`): crc32 and xorshift64 are at CPI
+  1.00; what remains is branches (quicksort br.mis 12 %, matmul/mandelbrot br.nobtb 10-11 %), PSRAM (sieve 84 % store
+  misses, binary_trees 12 %) and loads in pointer chasing (binary_trees and quicksort hz.load 4.7 %).
+
+### What was tricky to build
+- A multi-instruction value's result comes from its last instruction: the clock counts sizes, so a `li` of a large
+  constant before a load is not taken as filling the load's slot.
+
+### What warrants a second pair of eyes
+- `movable`: no value with a fixed register (`tk.regs` set by selection) is moved. The scheduler raised register
+  pressure slightly in xorshift64 (s0 is used now, saved once outside the loop).
+
+### What should be done in the future
+- A barrier's use of the last value of a run (e.g. a branch on a just-loaded value) is not modelled.
+
+### Code review instructions
+- `apps/wasm/src/backend/rv32/sched.ts`; `compile.ts`.
+
+### Technical details
+- Model breakdown after this step (fraction of cycles, >= 0.5 %), from `08-sched.json`:
+  fib retire 0.92, ret.miss 0.024, br.mis 0.023; sieve s.psram 0.84; matmul br.nobtb 0.111; nbody br.nobtb 0.072;
+  mandelbrot br.nobtb 0.099; fannkuch br.mis 0.080; quicksort br.mis 0.121, hz.load 0.047; jacobi2d br.nobtb 0.055;
+  binary_trees s.psram 0.063, d.psram 0.060, hz.load 0.047, br.mis 0.044.
+
+## Step 7: Board session 1 — Steps 3-6 on the board, and the f64 helpers measured
+
+First board session of R4: the engines firmware built from 968d28e and app-flashed, our 13 images built by
+`p4.ts ours-build` from the same tree, `ours-suite` (5 runs, 1 warm-up each), then the f64 microbenchmarks of
+script 83. Board against R3's board run: geomean 0.887 (the model predicted 0.890); against native 1.113x (R3:
+1.254x). Every checksum agrees with the host and with R3.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** "Confirm every kept change on the board"; brief item 6 (measure the ROM's f64 helpers).
+**Inferred user intent:** Board numbers, not only the model's.
+**Commit (code):** N/A (results and scripts are committed with this diary step)
+
+### What I did
+- 02:29 `72-r3-firmware.sh engines` (build only; it waits for quiet and runs `p4.ts wasm-build`): rc 0,
+  `p4wasm.bin binary size 0xc6170 bytes`.
+- 02:31:15 `board-lock.sh acquire rv32-r4` ("acquired by rv32-r4"); app-flash with the script's idf.py arguments
+  (`... -p /dev/serial/by-id/usb-1a86_USB_Single_Serial_5B61091051-if00 app-flash`, no --force): "Wrote 811376 bytes
+  ... Hash of data verified."; `p4.ts info`: firmware `v0.2.0-141-g968d28e-dirty`, chip revision 103, 360 MHz.
+- `p4.ts ours-build`, then `p4.ts ours-suite` (02:31:44-02:33:46, rc 0).
+- `83-f64-microbench.ts build`, then `p4.ts ours f64-K 200000 1 5` for the nine kernels.
+- 02:34:14 `board-lock.sh release rv32-r4` ("released by rv32-r4"). About 3 minutes on the board.
+- `84-board-vs-model.py` (new): the session's rows against R3's board rows, native and the model.
+
+### Why
+- One session confirms four commits at once; each commit's own effect is the model's (which agreed per benchmark).
+
+### What worked
+- `various/r4-board/s1-968d28e-ours-runs.json`, through script 84:
+
+  | benchmark | R3 Mcyc | now Mcyc | now / R3 (board) | now / R3 (model) | R3 / native | now / native |
+  |---|--:|--:|--:|--:|--:|--:|
+  | fib | 451.4 | 451.3 | 1.000 | 1.000 | 1.23 | 1.23 |
+  | sieve | 1592.8 | 1573.2 | 0.988 | 0.984 | 1.03 | 1.02 |
+  | matmul | 351.8 | 315.1 | 0.896 | 0.984 | 1.11 | 0.99 |
+  | nbody | 365.8 | 357.7 | 0.978 | 0.995 | 1.04 | 1.02 |
+  | mandelbrot | 373.1 | 375.2 | 1.006 | 0.999 | 0.95 | 0.96 |
+  | fannkuch | 629.4 | 489.5 | 0.778 | 0.761 | 1.60 | 1.25 |
+  | sha256 | 458.5 | 335.6 | 0.732 | 0.726 | 1.29 | 0.95 |
+  | chacha20 | 384.4 | 362.7 | 0.943 | 0.941 | 1.08 | 1.01 |
+  | crc32 | 593.4 | 371.0 | 0.625 | 0.625 | 1.68 | 1.05 |
+  | quicksort | 464.7 | 450.3 | 0.969 | 0.927 | 1.29 | 1.25 |
+  | xorshift64 | 411.5 | 351.3 | 0.854 | 0.854 | 1.14 | 0.97 |
+  | jacobi2d | 380.0 | 366.8 | 0.965 | 0.983 | 1.05 | 1.01 |
+  | binary_trees | 853.4 | 771.5 | 0.904 | 0.907 | 2.34 | 2.11 |
+  | **geomean** | | | **0.887** | 0.890 | 1.254 | **1.113** |
+
+- xorshift64 is now faster than native (0.97x) and than WAMR AOT (1.01x): the coordinator's finding, fixed.
+- f64 helpers, cycles per call on the board (kernel minus the base loop, n = 200000) against the model's emulated
+  libgcc (n = 20000): add 83.7 vs 119.2 (model/board 1.42), sub 88.3 vs 123.6 (1.40), mul 91.3 vs 228.7 (2.50),
+  div 284.5 vs 237.2 (0.83), sqrt 726.0 vs 752.2 (1.04), lt 34.1 vs 44.6 (1.31), from-i32 71.8 vs 60.2 (0.84),
+  to-i32 113.1 vs 166.1 (1.47). The ROM's multiply is the big difference (73 instructions against libgcc's 217).
+
+### What didn't work
+- `ours-suite` writes `apps/wasm/bench/results/<today>-picocalc-p4-ours-runs.json`, and today is R3's date
+  (2026-12-06): it overwrote R3's committed file. Copied the new one to `various/r4-board/s1-968d28e-ours-runs.json`
+  and restored R3's with `git checkout`. Later sessions do the same (or pass --no-write and keep the log).
+- `83-f64-microbench.ts board` first failed with `TypeError: xs is not iterable`: each block has two `#JSON` lines
+  (`w info`'s and `w bench`'s); it now takes the one with `"bench"`.
+
+### What I learned
+- The model's ratios matched the board per integer benchmark within a few percent (quicksort -4.3 %); the f64
+  benchmarks gained more on the board than on the model (matmul 0.896 vs 0.984) because the model's emulated
+  `__muldf3` is 2.5x the ROM's and dilutes the integer savings.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- The board session used idf.py's app-flash directly with the arguments of `72-r3-firmware.sh engines --flash`
+  after the script's build (the build had to wait for the coordinator's timing run and finished before I took the
+  lease): same firmware, same command, partition table untouched.
+
+### What should be done in the future
+- `ours-suite --out FILE` instead of the fixed results name.
+
+### Code review instructions
+- `scripts/83-f64-microbench.ts`, `scripts/84-board-vs-model.py`; `various/r4-board/`.
+
+### Technical details
+- Board f64 log: kept as `various/r4-board/s1-f64.log`.
+
+## Step 8: The cycle model's f64 costs, calibrated on the board
+
+The model ran the toolchain's libgcc for f64 (helpers-lib.ts), the board the ROM's: the f64 benchmarks were 1.7-2.1x
+high. `backend/rv32/rom-f64.ts` replaces the helpers in the model with host functions (JavaScript doubles: the same
+IEEE results) that cost the cycles measured on the board in Step 7, less the call around them. At the full P4 n, the
+f64 benchmarks' mean |error| against board session 1 goes from 87.9 % to 5.4 %; over all 13, 3.8 %.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Brief item 6: calibrate the model's f64 costs with the ROM's helpers measured on the
+board, cycles per call.
+**Inferred user intent:** A model that predicts the board for f64 code too, so later work can be measured off-board.
+**Commit (code):** see the commit of this diary step (`rom-f64.ts`, scripts 81 and 83).
+
+### What I did
+- `rom-f64.ts`: hooks for __adddf3, __subdf3, __muldf3, __divdf3, sqrt, __floatsidf, __floatunsidf and the
+  comparisons (libgcc's results for unordered operands); `stubF64Helpers(cm, cycles)` installs them with
+  `CycleModel.stub`. Not used by any spec engine.
+- `83-f64-microbench.ts calibrate`: the model with zero-cost hooks gives the cycles around each call (5.7-11.7); the
+  hook costs are board minus those: __adddf3 74.0, __subdf3 78.6, __muldf3 82.6, __divdf3 275.8, sqrt 720.3,
+  __floatsidf 64.1, comparisons 22.4 (lt's, for all six) → `various/r4-model/rom-f64-cycles.json`. By construction the
+  kernels then match the board.
+- `81-model-bench.ts --rom-f64 FILE`; runs at `--div 1` (the board's n) of session 1's images with and without hooks:
+  `08-sched-div1-romf64.json`, `08-sched-div1-f64-libgcc.json`; comparison in `calibration-s1.json`.
+
+### Why
+- A per-call constant is the simplest model that the board can calibrate; the helpers' costs vary with operands
+  (normalisation, cancellation), which a constant cannot follow.
+
+### What worked
+- Model against board session 1 at the board's n (Mcycles; error in parentheses):
+
+  | benchmark | board | model, libgcc | model, ROM hooks |
+  |---|--:|--:|--:|
+  | matmul | 315.1 | 645.9 (+105.0 %) | 334.9 (+6.3 %) |
+  | nbody | 357.7 | 641.9 (+79.5 %) | 308.9 (-13.6 %) |
+  | mandelbrot | 375.2 | 753.1 (+100.7 %) | 376.4 (+0.3 %) |
+  | jacobi2d | 366.8 | 610.7 (+66.5 %) | 362.2 (-1.3 %) |
+  | fib | 451.3 | 477.1 (+5.7 %) | same |
+  | sieve | 1573.2 | 1394.1 (-11.4 %) | same |
+  | fannkuch, sha256, chacha20, crc32, xorshift64 | | within 0.7 % | same |
+  | quicksort | 450.3 | 434.2 (-3.6 %) | same |
+  | binary_trees | 771.5 | 804.3 (+4.2 %) | same |
+
+  f64 mean |error| 87.9 % → 5.4 %; integer mean |error| 3.0 % (a mean, not a bound: sieve -11.4 %); all 13 3.8 %.
+
+### What didn't work
+- nbody stays 13.6 % low: its operands make the ROM's add/sub/mul slower than the microbenchmarks' (1.25 + 1e-7 and
+  the like); a per-call constant does not capture that.
+
+### What I learned
+- The ROM's __muldf3 is 73 instructions and 91 cycles a call with the call; libgcc's 217 instructions. __divdf3 goes
+  the other way (ROM 284 cycles, model 237).
+
+### What was tricky to build
+- Charging the hook its own cycles only: the calibration measures the call sequence with zero-cost hooks on the same
+  model and subtracts it, so the model's call/return costs (ret.hit, moves) are not counted twice.
+
+### What warrants a second pair of eyes
+- The comparison helpers all take __ltdf2's measured cost; the conversions to integers (to-i32: 113 cycles on the
+  board, compares plus __fixdfsi) are not hooked.
+
+### What should be done in the future
+- Operand-dependent costs (a few classes per helper) if f64 code becomes a target; for now 5 % is enough to rank changes.
+
+### Code review instructions
+- `apps/wasm/src/backend/rv32/rom-f64.ts`; `scripts/83-f64-microbench.ts` (calibrate), `scripts/81-model-bench.ts`
+  (--rom-f64); `various/r4-model/rom-f64-cycles.json`, `calibration-s1.json`.
+
+### Technical details
+- N/A
+
+## Step 9: Inlining small calls and one level of direct recursion
+
+gcc -O2 inlines fib and binary_trees' recursions into themselves; we paid a full call per node. `rv32/inline.ts`
+(first among prepareRv32's passes): small non-recursive callees (<= 30 values) are inlined at every call site, and a
+self-recursive function (<= 80 values) gets a copy of its translated body at each call to itself. Model: fib 0.758,
+binary_trees 0.921, the other images byte-identical; geomean 0.973.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Brief item 4: the largest gaps to native (binary_trees 2.34x, fib 1.23x), compared with
+gcc -O2's code.
+**Inferred user intent:** Close the call-heavy gaps.
+**Commit (code):** d6e5397 — "apps/wasm rv32: inlining of small calls and of one level of direct recursion (CTK-007 R4)"
+
+### What I did
+- Read gcc's `bench_binary_trees.o` and `bench_fib.o` (objdump of the R3 firmware build, read only): check() is
+  inlined nine levels deep, fib's recursion several levels with 13 callee-saved registers in play.
+- `inline.ts`: phase 1 makes every copy from intact bodies (a function copied into itself must be copied before its
+  own calls are rewritten); phase 2 splits each call's block (the values after the call move to a block whose
+  parameters are the results; `ret` in the copy jumps there), maps the callee's `param` values to the arguments.
+- Test in `rv32-legalize.test.ts`: a two-result callee, a trapping callee inlined twice, two-way recursion; same
+  outcomes on the interpreter, `{ calls: 3, self: 2 }`.
+
+### Why
+- On the wasm IR, before unrolling and the bounds checks: the copies then get checks, merging and versioning like
+  any code. In `rv32/`, not `opt/`: x86-64 untouched.
+
+### What worked
+- Model (`09-inline-part.json`, `09-inline.json`): fib 0.758, binary_trees 0.921. Gates: `rv32` (strict
+  interpreter), `rv32-emu`, `test` pass.
+
+### What didn't work
+- First version mapped `param` values only when it met them in the entry block's values; they are not there
+  (`f.params`), so the copy of fib compared the outer `n` (`%25 = i32.lt_u %0, %24`); found by printing the IR
+  (`out/scratch/inl.ts`) before any test ran. Fixed by mapping `callee.params`.
+- quicksort's recursion (144 values) inlined with MAX_SELF 160: 0.999 on the model for +1.1 KB; left at 80.
+
+### What I learned
+- After inlining, the remaining cost in fib was the frame of its base case (Step 10).
+
+### What was tricky to build
+- Self-inlining while the function is being changed: the snapshot holds the original values, and an erased call in
+  it would be copied as garbage, hence the two phases.
+
+### What warrants a second pair of eyes
+- Stack exhaustion now happens later (fewer frames); spec's runaway recursions still trap (spec:rv32, rv32-emu).
+
+### What should be done in the future
+- Inlining bigger callees called once (sha256's compress, memset/memcpy) showed no profile reason here.
+
+### Code review instructions
+- `apps/wasm/src/rv32/inline.ts`, `prepare.ts`.
+
+### Technical details
+- N/A
+
+## Step 10: Shrink-wrapping base cases
+
+fib(1) paid the stack check and five saves and restores to return its argument. Return blocks small enough are now
+copied per incoming edge (so a call-free path has its own parameters), entry-block constants used in one other block
+move there, and the emitter leaves the frame out of blocks reached from the entry without passing a block that
+needs it. fib's base case is 5 instructions. Model: fib 0.870 (on top of Step 9).
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Brief item 4 (fib, binary_trees: call overhead).
+**Inferred user intent:** Cheaper calls where the callee returns at once.
+**Commit (code):** 9223b7d — "apps/wasm rv32: shrink-wrapping, with return blocks copied per path (CTK-007 R4)"
+
+### What I did
+- `rv32/retdup.ts` (prepare, after inline): copies of return blocks of at most 6 pure values; constant sinking out
+  of the entry block.
+- `emit.ts`: `needsFrame` per block (calls, stack words, spills, callee-saved registers read or written, edges into
+  callee-saved parameters), `framed` = their closure over successors; when the entry is frameless and some
+  frameless block returns: no prologue at the start, `ret` without epilogue in frameless blocks, edges into framed
+  blocks through the prologue (in line before a framed block whose predecessors are all frameless, else a cold copy
+  that jumps on); never through a jump table.
+- Test in `rv32-emu.test.ts`: clang's fib shape; f(20) = 6765 both ways; f(1) under 8 instructions with retdup and
+  more without.
+
+### Why
+- The allocator (shared `backend/common/regalloc.ts`) is untouched: the IR is shaped so that it gives the base case
+  no callee-saved register.
+
+### What worked
+- Model (`10-wrap.json` against `09-inline.json`): fib 0.870, others 1.000; geomean 0.989. Gates: `rv32`,
+  `rv32-emu`, `test` pass.
+
+### What didn't work
+- The first test used `n < 2 ? n : f(n-1) + f(n-2)`: f(1) still ran 17, then 18 instructions. Listings showed why:
+  the entry block copied n into s0 (live across both calls) and, in the second shape, Wasm's zero-initialised local
+  sat in the entry block in s0 (`c.li s0,0`). The constant sinking fixes the second; the first needs live-range
+  splitting at the entry's branch (not done). binary_trees' base case writes the new node through a callee-saved
+  register, so it keeps its frame (1.000 on the model).
+
+### What I learned
+- The shape clang gives fib (the accumulator loop) is the one that benefits; whether a function gets a frameless path
+  depends on where the allocator puts values defined in the entry block.
+
+### What was tricky to build
+- Fall-through: a frameless block whose layout successor is framed must jump to the prologue (or fall into the
+  in-line one): `startLab(next)` compares against the prologue's label.
+
+### What warrants a second pair of eyes
+- `needsFrame`'s list of frame-using ops (`call`, `calli`, `callr`, `outarg`, `resload`, `resreg`, `retstore`,
+  `spill`, `reload`, `ldarg`), and the rule that an `inreg` of an argument register is frameless.
+
+### What should be done in the future
+- Split live ranges of entry-block values at the entry's branch (binary_trees, the general recursion shape).
+
+### Code review instructions
+- `apps/wasm/src/backend/rv32/emit.ts` (shrink-wrapping block, `dest`, `startLab`, the prologue copies),
+  `apps/wasm/src/rv32/retdup.ts`.
+
+### Technical details
+- N/A
+
+## Step 11: Board session 2 — the R4 build; the final table
+
+The final build (9223b7d) on the board: geomean 0.856 of R3's cycles, 1.07x native (R3 1.25x, WAMR AOT 1.60x), every
+checksum equal to native's, WAMR's and R3's. The model predicted 0.857. A spec subset on the board passes (v2: 9077
+passed, 0 failed).
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** The final table `apps/wasm/bench/results/<date>-picocalc-p4-ours-r4.{json,md}` and a
+spec subset on the board for the final build.
+**Inferred user intent:** Board-confirmed R4 numbers.
+**Commit (code):** see the commit of this diary step.
+
+### What I did
+- 02:51 `72-r3-firmware.sh engines` (rc 0, `p4wasm.bin binary size 0xc6170 bytes`).
+- 02:53:34 `board-lock.sh acquire rv32-r4`; app-flash (same arguments as Step 7, no --force): "Hash of data
+  verified."; `p4.ts info`: `v0.2.0-143-g9223b7d-dirty`; `p4.ts ours-build`; `p4.ts ours-suite` (to 02:55:58);
+  `npm run spec:rv32-board -- v2 address memory_trap call fac loop br_table i64 f64 conversions memory memory_copy
+  memory_fill float_memory left_to_right` (to 02:58:04): "v2: 9077 passed, 0 failed, 26 skipped ... scripts failing:
+  none"; 02:58:08 `board-lock.sh release rv32-r4`. About 5 minutes on the board. No incident.
+- Results copied to `various/r4-board/s2-9223b7d-ours-runs.json` and R3's file restored (as in Step 7); logs
+  `board-s2.log`, `board-spec2.log`.
+- `85-r4-table.py`: the table (native, WAMR AOT, R3 ours, R4 ours) → `apps/wasm/bench/results/2026-12-06-picocalc-p4-ours-r4.{json,md}`.
+
+### Why
+- One table with the four columns the brief asks for, from the measured files only.
+
+### What worked
+- R4 / R3 per benchmark on the board (script 84 against the model's 10-wrap): fib 0.680 (model 0.660), sieve 0.987,
+  matmul 0.896, nbody 0.976, mandelbrot 1.001, fannkuch 0.785, sha256 0.732, chacha20 0.943, crc32 0.625, quicksort
+  0.969, xorshift64 0.854, jacobi2d 0.965, binary_trees 0.839; geomean 0.856 (model 0.857).
+- Against native: fib 0.84x, sieve 1.02x, matmul 0.99x, nbody 1.02x, mandelbrot 0.96x, fannkuch 1.26x, sha256 0.95x,
+  chacha20 1.01x, crc32 1.05x, quicksort 1.25x, xorshift64 0.97x, jacobi2d 1.01x, binary_trees 1.96x; geomean 1.07x.
+  Against WAMR AOT 0.67 (every benchmark at or below WAMR; sieve 1.00).
+
+### What didn't work
+- N/A
+
+### What I learned
+- The model tracks the board's ratios within 4.3 % per benchmark for integer code (quicksort -4.3 %, fannkuch -3.1 %,
+  fib -2.9 %); f64 benchmarks gain more on the board than on the uncalibrated model (Step 8).
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- The R3 columns are R3's measurements (same date, same firmware sources, not re-measured in this session).
+
+### What should be done in the future
+Ranked by expected gain on the board:
+1. binary_trees (1.96x): split entry-block live ranges so the base cases go frameless; store x0 for zero stores
+   (two `li a0, 0` per leaf); the two checks of a new node's stores (a call between them, so not merged).
+2. quicksort (1.25x): branch mispredictions (12 % of the model's cycles) and load-use stalls (4.7 %) in the
+   partition loop; compare with gcc's listing.
+3. fannkuch (1.26x): branch mispredictions (8 %); its permutation loops after the constant-address change.
+4. Zcmp push/pop (fewer prologue instructions) and hardware loops, once the ESP-IDF HWLOOP state across preemption is
+   checked (brief item 5; not tried).
+5. f64: the helpers dominate (matmul, nbody, mandelbrot, jacobi2d at 0.96-1.02x native); inline fast paths would be
+   the next step.
+
+### Code review instructions
+- `scripts/85-r4-table.py`; `apps/wasm/bench/results/2026-12-06-picocalc-p4-ours-r4.md`.
+
+### Technical details
+- N/A

@@ -219,3 +219,19 @@ examples, README blocks and tests true, or change them deliberately.
   (positive coefficient `p`, negative `q`) becomes `(-k_q) * p + k_p * q`; after the last variable, a negative
   constant is the contradiction.
 - Example: `x[i+0]` with `x: f32[2*N]`, `i < N`: `excess = -N - 1`, goal `N >= 0`, a fact. Proven.
+
+## Step 3: Push and reply
+
+The branch was pushed as a plain fast-forward, and the review thread was answered with what was wrong, what changed,
+the commit and the test.
+
+### Evidence and commits
+- `git push`: `acfaae3..dbd16b5  ctk-004/tensor -> ctk-004/tensor` (f2b4d7d the fix, dbd16b5 this diary's Steps 1-2).
+- Reply to comment 4814342132: https://github.com/go-go-golems/compiler-toolkit/pull/2#discussion_r4814708404
+
+### Noteworthy decisions or failures
+- The GPU suite was not run (Step 2): the generated CUDA of every accepted program is unchanged.
+
+### Remaining requirements and next action
+- The trial merge of #2 → #3 → #4 on `origin/main` happens after the other two PRs are fixed; its result is recorded
+  in the Typed ticket's review-fixes diary (CTK-005), with a pointer here if it touches this branch.

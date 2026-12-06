@@ -4,7 +4,7 @@
 // exports, segments, the start function and the context layout.
 
 import type { Fn, Module } from '@go-go-golems/compiler-toolkit';
-import { abiHash, assemble, imageOf, utf8 } from '@go-go-golems/rv32';
+import { X, abiHash, assemble, imageOf, utf8 } from '@go-go-golems/rv32';
 import type { Assembled, Func } from '@go-go-golems/rv32';
 import type { Features, Instr, Limits, ValType, WasmModule } from '../../module.ts';
 import { funcTypes, importCount } from '../../module.ts';
@@ -170,7 +170,9 @@ export function emitModule(m: WasmModule, mir: Module<any>, layout: Layout32, fe
     funcs.push(out.func);
     stats.push({ name: f.name, values: n, alloc, slots, frame: out.frame });
   });
-  const assembled = assemble(funcs, { base: LINK_BASE, rvc: opts.rvc ?? true });
+  // far branches (over jal's ±1 MiB, in functions larger than that: SQLite's sqlite3VdbeExec) go through t5, which
+  // the allocator never assigns (target.ts) and which no emitted code keeps live into a label (the assembler checks)
+  const assembled = assemble(funcs, { base: LINK_BASE, rvc: opts.rvc ?? true, farScratch: X.t5 });
   const meta = moduleMeta(m, layout, features);
   const image = imageOf(assembled, { abiHash: RV32_ABI_HASH, meta: utf8(JSON.stringify(meta)) });
   return { funcs, assembled, image, meta, stats };

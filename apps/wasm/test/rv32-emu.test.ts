@@ -271,6 +271,45 @@ test('sink: a loop increment moves into the back edge and coalesces with its par
   assert.ok(insts[1]! - insts[0]! >= 100, `${insts}`);
 });
 
+test('sink: an induction value passed on the back edge and on an exit edge gets a copy on each; results unchanged', () => {
+  // down(n, lim): j = n; loop { s += j; if (s > lim) exit with j; t = j; j -= 1; } while (t > 0); exit with j;
+  // the result is j + 1000 * s. The new j goes both to the header and to the exit block, and the latch reads the old j
+  // after making it (0x4a: i32.gt_s)
+  const gt = [0x4a];
+  const bytes = wasm({
+    types: [[['i32', 'i32'], ['i32']]],
+    funcs: [
+      {
+        type: 0, locals: ['i32', 'i32', 'i32'], export: 'down',
+        body: [I.get(0), I.set(2), I.block('i32'), I.loop(),
+          I.get(3), I.get(2), I['i32.add'], I.set(3), I.get(2), I.get(3), I.get(1), gt, I.br_if(1), I.drop,
+          I.get(2), I.set(4), I.get(2), I.i32(1), I['i32.sub'], I.set(2),
+          I.get(4), I.i32(0), gt, I.br_if(0), I.end, I.get(2), I.end, I.get(3), I.i32(1000), I['i32.mul'], I['i32.add']],
+      },
+    ],
+  });
+  const ref = (n: number, lim: number) => {
+    let j = n, s = 0, t: number;
+    do {
+      s = (s + j) | 0;
+      if (s > lim) break;
+      t = j;
+      j = (j - 1) | 0;
+    } while (t > 0);
+    return BigInt((j + Math.imul(1000, s)) | 0);
+  };
+  const insts: number[] = [];
+  for (const sink of [true, false]) {
+    const rt = new EmuRuntime();
+    const inst = rt.instantiate(compileRv32Image(bytes, { sink }).image, () => undefined);
+    for (const [n, lim] of [[0, 5], [3, 100], [10, 20], [-4, 0]]) assert.deepEqual(rt.call(func(inst, 'down'), [BigInt(n!), BigInt(lim!)]).map(x => BigInt.asIntN(32, x)), [ref(n!, lim!)]);
+    const i0 = rt.m.counters.insts;
+    rt.call(func(inst, 'down'), [100n, 1000000n]);
+    insts.push(rt.m.counters.insts - i0);
+  }
+  assert.ok(insts[1]! - insts[0]! >= 100, `${insts}`);
+});
+
 test('natbase: a call-free loop reads table[i] through s11 + table made before the loop; results unchanged', () => {
   // walk(n): s = 0; for i in 0..n: s = s + mem[4096 + ((s ^ i) & 255) * 4] (the check is proved: 4096 + 1020 + 4 is
   // within the minimum), and walkc(n), the same with a call in the loop (left alone); fill(k): mem[4096 + 4j] = j * k

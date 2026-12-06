@@ -14,6 +14,7 @@ import { runScriptNative } from './native.ts';
 import { buildHost } from '../native/build.ts';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { rv32Engine } from '../rv32/engine.ts';
 
 const argv = process.argv.slice(2);
 const verbose = argv.includes('-v');
@@ -26,6 +27,7 @@ const jobs = argv.includes('--jobs') ? Number(argv[argv.indexOf('--jobs') + 1]) 
 const words = argv.filter((a, i) => !a.startsWith('-') && argv[i - 1] !== '--legalize' && argv[i - 1] !== '--jobs');
 const work = join(dirname(fileURLToPath(import.meta.url)), '../../out/native');
 const host = native ? buildHost(work) : '';
+const engine = argv.includes('--rv32') ? rv32Engine : {}; // --rv32: through RV32 legalization (RV32_STAGE=i64 … stops early)
 const suites = (words.filter(w => w === 'v1' || w === 'v2') as ('v1' | 'v2')[]).concat();
 const only = words.filter(w => w !== 'v1' && w !== 'v2');
 if (!suites.length) suites.push('v1', 'v2');
@@ -49,7 +51,7 @@ for (const suite of suites) {
     try {
       r = native
         ? await runScriptNative(name, { suite, verbose, checked, work: join(work, checked ? 'checked' : 'plain'), libDir: work, host, jobs })
-        : runScript(name, { suite, verbose, legalize });
+        : runScript(name, { suite, verbose, legalize, ...engine });
     } catch (e) {
       r = { name, passed: 0, failed: 1, skipped: 0, mismatches: 0, failures: [`${name}: ${(e as Error).stack}`], notes: [] };
     }

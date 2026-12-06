@@ -254,3 +254,114 @@ implement only if the gain is real.
 
 ### Technical details
 - Raw data: scratchpad `s4/opmix/{a,b}.json`, `split-costs.txt`.
+
+## Step 4: packages/rv32 learns the measured PIE subset
+
+Part B: the 124 PIE instructions whose behaviour the board showed (everything `pie.ts` executes) are now encoded,
+decoded, disassembled, emulated and costed by `packages/rv32`. The instruction table is not written by hand: a tool
+derives every operand field from GNU as itself and checks 24 random operand sets per instruction against `as` and
+`objdump`. Committed as 2b65b24's successor (Step 5 lists the gates and the commit).
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Part B: encoder byte-identical to IDF `as` with xesppie, disassembler matching objdump,
+emulator with the measured semantics, cycle model with the measured costs; existing encodings and costs unchanged.
+**Inferred user intent:** a machine layer that can carry PIE code once a lowering wants it, checked like the rest.
+**Commit (code):** see Step 5
+
+### What I did
+- Which subset and why: the instructions a compiler of integer SIMD would emit and whose semantics the probe
+  verified (moves and memory, lane arithmetic on six types, compares, multiplies incl. widening, saturating scalar
+  ops, clamps, abs, bitwise, shifts, permutes; list in the README). Not the FFT, QACC/XACC accumulators or fused
+  load-compute forms: unmeasured and not needed for Wasm semantics.
+- `tools/pie-table.ts` (new): for each mnemonic and its operand kinds (q, x, i) it scans the immediates `as` accepts
+  (-4096..4095), assembles one variant per operand bit to find where each bit lands, takes match = the all-zero form
+  and mask = the non-operand bits, then checks 24 random samples per instruction (2976) against `as` and records
+  word and objdump text in `test/fixtures/pie-gas.json`; writes `src/pie-ops.ts`. `--check` regenerates in memory and
+  compares.
+- `src/pie.ts`: `encodePie` (with as's operand checks: PIE registers, ranges, steps), `decodePie`, `formatPie`
+  (objdump's text: negative immediates modulo the range, `q0,a2,4080`), `printPie`, `pieRegs` (sources and
+  destinations for interlocks: x 0-31, q 32-39, latencies 2 for vmul*/loads/movi.*.a), `PIE_NAMES`, `PIE_OPCODES`.
+- Wiring: `Inst.args` and `Fmt 'PIE'` (isa.ts); `form()` encodes PIE (rvc.ts); `decode32`/`format` (decode.ts);
+  `printInst` (print.ts); `Machine({ pie: true })` executes PIE through `pieExec`, `lastAddr` = the access's start,
+  loads/stores counted (emu.ts; without the option a PIE word stays an illegal instruction); `CycleModel`: K_PIE with
+  all sources' interlocks, per-destination latencies, PIE loads/stores through the data cache, and a 16-byte
+  store-to-load check that only applies when a PIE access is involved (cycles/model.ts).
+- `test/pie.test.ts` (7 tests) and `test/fixtures/pie-board.json` (`scripts/45-pie-board-fixture.ts`: the first case
+  of each of the 288 sem records and all 146 mem records). README: PIE section, checks table, limitations.
+
+### Why
+- Deriving the table from `as` makes a transcription error impossible to miss: the 2976 samples are checked against
+  the toolchain and replayed in `npm test` without it.
+
+### What worked
+- `node --conditions=ctk-source tools/pie-table.ts`: `124 instructions, 2976 samples, 0 differ`; `--check`:
+  `table and fixture up to date`.
+- `node --conditions=ctk-source --test test/pie.test.ts`: `tests 7, pass 7`.
+- `npm test` (root): apps/wasm `tests 232, pass 232, fail 0` in both modes; packages/rv32 `tests 35, pass 35`;
+  `npm run test:dist -w packages/rv32`: `tests 35, pass 35`, rc 0.
+- `tools/gas-check.ts --no-write`: `706324 lines against objdump -M no-aliases, 0 differ`; `256 units, 705948
+  instructions ... 0 differ`.
+- `05-rv32-images.ts images .../s3/bench/scalar`: identical to S3's `images-merge.txt` (`diff` empty).
+
+### What didn't work
+- `tools/pie-table.ts` first run: `Error: esp.vsadds.s32: the all-zero form does not assemble: esp.vsadds.s32 q0, q0, s0`:
+  vsadds/vssubs exist for s8, u8, s16, u16 only; the list now has those four.
+- First test run: `actual: 1604, expected: 1600` (the assembler pads the function) and `actual: 0.8749999999999997,
+  expected: 1` for a dependent vmul chain: the loop's addi/bnez hide one of the eight stalls per iteration (7, not 8);
+  then `actual: 6.999999999999997` (the model's cycles are float sums): the assertions round.
+
+### What I learned
+- objdump prints a negative PIE immediate as its value modulo the immediate's range (vld.128.ip -16 → 4080,
+  vldbc.8.ip -4 → 1020, vld.l.64.ip -8 → 2040, vldext.s8.ip -16 → 240).
+- `vldext.T.ip`'s immediate is only 4 bits (-128..112 step 16); `vldbc.N.ip`'s is 8 bits of 4 (-512..508).
+
+### What was tricky to build
+- Keeping scalar cycle counts bit-identical while adding a 16-byte store-to-load rule: the scalar path still compares
+  words, and only a PIE store (`lastStoreWide`) or a PIE load uses 16-byte blocks; `test/cycles.test.ts`'s exact
+  counters on every C fixture still pass.
+
+### What warrants a second pair of eyes
+- `CycleModel` charges a 16-byte access that crosses a 64-byte line as one cache access (rare; unmeasured).
+
+### What should be done in the future
+- If a PIE lowering comes: `Inst.args` is the emitter's interface; the register allocator must keep PIE address and
+  scalar operands in x8-x15/x24-x31.
+
+### Code review instructions
+- `packages/rv32/src/pie.ts` (encoding section and `pieRegs`), `src/cycles/model.ts` (K_PIE), `tools/pie-table.ts`.
+- `cd packages/rv32 && node --conditions=ctk-source --test test/pie.test.ts`; with the toolchain also
+  `node --conditions=ctk-source tools/pie-table.ts --check`.
+
+### Technical details
+- Gate logs: scratchpad `s4/gates/{npm-test,rv32-dist,gas-check}.log`, `images-after.txt`.
+
+## Step 5: Gates for the packages/rv32 commit, and where S4 stands
+
+Every gate of the brief passed on the working tree with Step 4's changes, so the PIE support was committed. S4 ends
+here: PIE is measured and documented, `packages/rv32` supports the measured subset, and the PIE lowering was decided
+against with numbers (Step 3). The board lease was released at 09:30:01 and not taken again.
+
+### Evidence and commits
+- `npm test` (root): apps/wasm `tests 232, pass 232, fail 0` in both modes; packages/rv32 `tests 35, pass 35`;
+  `npm run test:dist -w packages/rv32`: `tests 35, pass 35`.
+- `scripts/04-spec-engines.sh .../s4/gates/spec`: interp, rv32, emu `v1: 18830 passed, 0 failed`, `v2: 52811 passed,
+  0 failed`; native and checked `v1: 18830 passed`, `v2: 28133 passed, 0 failed` + `24678 unsupported` (as before).
+- Scalar images (`05-rv32-images.ts images .../s3/bench/scalar`): `diff` with S3's `images-merge.txt` empty.
+- `scripts/02-bench-checksums-fingerprint.sh .../s4/gates/bench-gate`: all 13 `ours ok … ours-checked ok`,
+  `fingerprinted builds: 26`, `builds that throw: 0`; fingerprint `diff` with `s3/final/bench-gate`: empty.
+- `scripts/07-simd-bench.ts .../s3/bench --div 8 --jobs 3`: `0 checksums differ`, geomean 1.020; every cycles,
+  instret, checksum and code-bytes field equal to S3's `div8.json` (13 benchmarks).
+- `scripts/06-v128-mutations.ts`: `0 mutations not caught by the unit tests (of 15)`.
+- CTK-006 `scripts/26-compile-wasm-batch.ts --jobs 4 --backends rv32` over the corpus: `231 files`,
+  `rv32: 231 ok, 0 throw`.
+- `tools/gas-check.ts --no-write`: 0 differ (bytes and objdump text); `tools/pie-table.ts --check`: up to date.
+- Commits: 2b65b24 (probe firmware, scripts 40/42-44, reference, decision); the packages/rv32 commit after this entry.
+
+### Noteworthy decisions or failures
+- The lowering is not built (Step 3); the follow-up line of S3's tasks is closed with that reference.
+
+### Remaining requirements and next action
+- Measured: PIE semantics (177 probes, 0 differences), costs (1 cycle/instr, latency 2 for vmul/loads/movi.a, store-
+  to-load 2). Decided: no PIE lowering (estimate 0.990 vs split 1.020 of scalar, bound 0.938). Next, if wanted: a
+  benchmark of 8/16-bit integer kernels to re-run `42-44` on before reconsidering; open questions in reference 02 §9.

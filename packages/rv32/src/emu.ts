@@ -13,6 +13,7 @@
 // and reads them. A fault (an illegal instruction, an access outside the regions or against their permissions)
 // throws Rv32Fault with the pc.
 import { expandC } from './decode.ts';
+import { PIE_OPCODES, decodePie, pieExec, pieState, type PieMem, type PieState } from './pie.ts';
 import { CALLEE_SAVED_X, CALLEE_SAVED_F, CALLER_SAVED_X } from './isa.ts';
 import { fadd, fsub, fmul, fdiv, fsqrt, fma, fminmax, fcompare, fclass, toInt, fromInt, takeFlags } from './f32.ts';
 
@@ -112,6 +113,9 @@ export class Machine {
   /** what reads of cycle/mcycle return (a timing layer sets it); the instruction count if null */
   declare cycleSource: (() => number) | null;
   declare stopped: string | null;
+  /** PIE's state (the ESP32-P4's vector extension, pie.ts) when the machine was made with `pie: true`, else null:
+   *  then a PIE instruction is an illegal instruction */
+  declare pie: PieState | null;
   declare lastPc: number;
   declare lastSize: number;
   declare lastWord: number;
@@ -121,7 +125,7 @@ export class Machine {
   declare private off: number;
   declare private frames: { ret: number; x: number[]; f: number[] }[];
 
-  constructor({ checks = false, pinned = [] }: { checks?: boolean; pinned?: readonly number[] } = {}) {
+  constructor({ checks = false, pinned = [], pie = false }: { checks?: boolean; pinned?: readonly number[]; pie?: boolean } = {}) {
     this.x = new Int32Array(32);
     this.f = new Uint32Array(32);
     this.fcsr = 0;
@@ -136,6 +140,7 @@ export class Machine {
     this.pinned = new Set(pinned);
     this.cycleSource = null;
     this.stopped = null;
+    this.pie = pie ? pieState() : null;
     this.lastPc = 0;
     this.lastSize = 0;
     this.lastWord = 0;
@@ -539,6 +544,23 @@ export class Machine {
         else if (f7 === 0x78 && rs2 === 0 && f3 === 0) f[rd] = a;
         else throw new Rv32Fault('illegal F instruction', pc);
         this.fcsr |= takeFlags();
+        break;
+      }
+      case 0x3b: case 0x5b: case 0x5f: { // PIE (custom opcodes): with `pie: true` only
+        const p = this.pie && PIE_OPCODES.has(op) ? decodePie(w) : null;
+        if (!p) throw new Rv32Fault(`illegal instruction 0x${(w >>> 0).toString(16)}`, pc);
+        let at = -1;
+        const mem: PieMem = {
+          load8: (addr) => this.load8(addr),
+          store8: (addr, v) => this.store8(addr, v),
+          access: (addr, store) => {
+            at = addr;
+            if (store) c.stores++;
+            else c.loads++;
+          },
+        };
+        pieExec(this.pie!, x, p.name, p.args, mem);
+        this.lastAddr = at; // the access's (aligned) start, for the timing layer
         break;
       }
       default:

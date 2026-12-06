@@ -1,0 +1,415 @@
+// 40-csmith.ts — Csmith differential testing of ctk-c (CTK-011 P3). For each seed: Csmith writes a random C program
+// without undefined behaviour that prints a checksum of its globals; gcc builds it natively at -O0 and at -O2 and,
+// separately, at -O0 with -fsanitize=undefined,address. The two plain builds must print the same, and the sanitized
+// one must run clean, else the program is discarded as suspect. That output is the reference. ctk-c then compiles it at
+// -O0 and -O1 and runs both modules on apps/wasm's interpreter and natively (the x86-64 backend with apps/c's WASI
+// host), and every K-th seed also on the RV32 emulator; each run must print the reference.
+//
+// The generated programs are ours, not downloads, so they may be compiled and run natively. Csmith's runtime headers
+// come from Ubuntu's libcsmith-dev package (41-csmith-runtime.sh fetches them into $CTK_THIRD_PARTY). Each program
+// runs with the argument "1", which makes Csmith's main print the checksum after each global, so the first line that
+// differs names a variable.
+//
+//   batch:      node --conditions=ctk-source --stack-size=4000 40-csmith.ts [--count N] [--start SEED] [--jobs J≤4]
+//                  [--work DIR] [--rv32-every K] [--engines interp,native] [--opts 0,1] [--slow MS] [--native-timeout MS]
+//                  [--csmith-opts "…"] [--keep]
+//   one seed:   … 40-csmith.ts --seed S [--csmith-opts "…"]       (reproduces a finding; prints every run's verdict)
+//   one file:   … 40-csmith.ts --one FILE.c --opt 0|1 --engine interp|native|rv32emu
+//                  (compiles and runs FILE.c with ctk-c, prints its stdout; for the reduction's interestingness test)
+//
+// The summary (WORK/summary.json, and printed): generated, discarded (why), agreed, differed, ctk-c crashed, ctk-c
+// refused (by reason), ctk-c timed out. A program's directory (WORK/seed-S/) is kept when it is a finding (differed or
+// crashed) or with --keep; it holds prog.c, the outputs, result.json and repro.sh, the one command that reproduces it.
+
+import { execFile, execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, writeSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { compileProgram, CError, decodeSource } from '../../../../../../apps/c/src/index.ts';
+import { fileResolver, libcSources } from '../../../../../../apps/c/src/resolve.ts';
+import { buildWasiHost, compileNative, NATIVE_OUT } from '../../../../../../apps/c/src/native.ts';
+import { runWasi } from '../../../../../../apps/c/src/wasi.ts';
+import { runRv32Emu } from '../../../../../../apps/c/src/rv32emu.ts';
+import { pool, waitForQuietMachine } from '../../../05/CTK-008--apps-c-a-c-compiler-on-the-toolkit-c-to-webassembly-run-by-our-wasm-compiler-x86-64-rv32-and-by-outside-engines/scripts/11-corpus.ts';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const self = fileURLToPath(import.meta.url);
+export const repo = resolve(here, '../../../../../..');
+export const thirdParty = process.env['CTK_THIRD_PARTY'] ?? resolve(repo, '..', '_third_party');
+export const runtimeDir = join(thirdParty, 'csmith-runtime', 'x', 'usr', 'include', 'csmith');
+const NODE = [process.execPath, '--conditions=ctk-source', '--stack-size=4000'];
+
+/**
+ * Csmith's options for every program, beyond its defaults. Each option ctk-c cannot take is listed here with the
+ * reason (none at the moment: see the diary, 04-diary-fuzz.md, for what each default generates and how ctk-c fares).
+ */
+export const CSMITH_OPTS: string[] = [];
+
+const argv = process.argv.slice(2);
+const has = (f: string) => argv.includes(f);
+const opt = (f: string, d: string) => (has(f) ? argv[argv.indexOf(f) + 1] : d);
+
+// ------------------------------------------------------------------ child processes
+/** run a command with a timeout; output capped at 16 MiB */
+interface Run {
+  code: number | null;
+  signal: string | null;
+  stdout: string;
+  stderr: string;
+  timedOut: boolean;
+  ms: number;
+}
+function run(cmd: string, args: string[], timeout: number, cwd?: string): Promise<Run> {
+  return new Promise(res => {
+    const t0 = Date.now();
+    const child = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], cwd });
+    const out: Buffer[] = [];
+    const err: Buffer[] = [];
+    let size = 0;
+    let timedOut = false;
+    const cap = (list: Buffer[]) => (b: Buffer) => {
+      size += b.length;
+      if (size < 1 << 24) list.push(b);
+    };
+    child.stdout.on('data', cap(out));
+    child.stderr.on('data', cap(err));
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill('SIGKILL');
+    }, timeout);
+    child.on('error', e => err.push(Buffer.from(String(e))));
+    child.on('close', (code, signal) => {
+      clearTimeout(timer);
+      res({ code, signal, timedOut, ms: Date.now() - t0, stdout: Buffer.concat(out).toString('latin1'), stderr: Buffer.concat(err).toString('latin1') });
+    });
+  });
+}
+
+// ------------------------------------------------------------------ child modes
+/** --prepare DIR LEVELS: compile DIR/prog.c with ctk-c at each level, to DIR/O<n>.wasm */
+function prepare(dir: string, levels: number[]): void {
+  const file = join(dir, 'prog.c');
+  const resolveInc = fileResolver([runtimeDir], { hosted: true });
+  const libc = libcSources();
+  const out: Record<string, unknown> = {};
+  for (const o of levels) {
+    const t0 = Date.now();
+    try {
+      const r = compileProgram([{ path: file, text: decodeSource(readFileSync(file)) }], { resolve: resolveInc, libc, opt: o as 0 | 1 });
+      writeFileSync(join(dir, `O${o}.wasm`), r.bytes);
+      out[`O${o}`] = { ok: true, ms: Date.now() - t0, bytes: r.bytes.length };
+    } catch (e) {
+      out[`O${o}`] = e instanceof CError ? { ok: false, refused: e.message.split('\n')[0] } : { ok: false, crashed: String((e as Error).stack ?? e).split('\n').slice(0, 6).join('\n') };
+    }
+  }
+  writeFileSync(join(dir, 'prepare.json'), JSON.stringify(out, null, 1));
+}
+
+/**
+ * --native WASM: apps/wasm's x86-64 backend on WASM, linked to WASM's name with .so. A child of its own with its own
+ * timeout: the backend's register allocator takes minutes on some of Csmith's large functions (04-diary-fuzz.md).
+ */
+function native(wasm: string): void {
+  try {
+    compileNative(new Uint8Array(readFileSync(wasm)), wasm.replace(/\.wasm$/, '.so'), NATIVE_OUT);
+  } catch (e) {
+    process.stderr.write(`x86-64 backend: ${String((e as Error).message ?? e).split('\n')[0]}\n`);
+    process.exitCode = 2;
+  }
+}
+
+// ------------------------------------------------------------------ one program
+export interface Verdict {
+  seed: number;
+  csmith: string[];
+  status: 'discarded' | 'agreed' | 'differed' | 'crashed' | 'refused' | 'timeout';
+  reason: string;
+  /** per run (gcc-O0, gcc-O2, ubsan, ctk-O0-interp, …): a short outcome */
+  runs: Record<string, string>;
+  ms: Record<string, number>;
+  repro: string;
+}
+
+const TIMEOUT = { gcc: 120000, native: 20000, interp: 120000, rv32emu: 240000, prepare: 120000 };
+
+/** the reference and ctk-c's runs of one seed, in `dir` */
+async function check(seed: number, dir: string, o: { csmith: string[]; engines: string[]; levels: number[]; rv32: boolean; slow: number; host: string; nativeTimeout: number }): Promise<Verdict> {
+  mkdirSync(dir, { recursive: true });
+  const csmithArgs = ['--seed', String(seed), ...o.csmith, '-o', join(dir, 'prog.c')];
+  const v: Verdict = {
+    seed,
+    csmith: [...o.csmith],
+    status: 'agreed',
+    reason: '',
+    runs: {},
+    ms: {},
+    repro: `node --conditions=ctk-source --stack-size=4000 ${self} --seed ${seed}${o.csmith.length ? ` --csmith-opts '${o.csmith.join(' ')}'` : ''}`,
+  };
+  const done = (status: Verdict['status'], reason: string) => ((v.status = status), (v.reason = reason), v);
+  const gen = await run('csmith', csmithArgs, 60000, dir); // in dir: csmith writes platform.info into its working directory
+  if (gen.code !== 0) return done('discarded', `csmith failed: ${gen.stderr.split('\n')[0]}`);
+  const inc = `-I${runtimeDir}`;
+  // the reference: gcc -O0 and -O2 must agree, and -O0 with the sanitizers must run clean
+  const builds: [string, string[]][] = [
+    ['gcc-O0', ['-O0']],
+    ['gcc-O2', ['-O2']],
+    ['ubsan', ['-O0', '-fsanitize=undefined,address', '-fno-sanitize-recover=all']],
+  ];
+  const outs: Record<string, Run> = {};
+  for (const [name, flags] of builds) {
+    const exe = join(dir, name);
+    const cc = await run('gcc', [...flags, '-w', inc, join(dir, 'prog.c'), '-o', exe], TIMEOUT.gcc);
+    if (cc.code !== 0) return done('discarded', `${name} does not compile: ${cc.stderr.split('\n').find(l => /error/.test(l)) ?? cc.stderr.split('\n')[0]}`);
+    const r = await run(exe, ['1'], name === 'ubsan' ? 4 * o.slow : o.slow);
+    outs[name] = r;
+    v.ms[name] = r.ms;
+    v.runs[name] = r.timedOut ? 'timeout' : r.code === 0 ? 'ok' : `exit ${r.code ?? r.signal}`;
+    if (r.timedOut) return done('discarded', `slow (${name} over ${name === 'ubsan' ? 4 * o.slow : o.slow} ms)`);
+    if (name === 'ubsan' && (r.code !== 0 || /runtime error|AddressSanitizer/.test(r.stderr)))
+      return done('discarded', `sanitizer: ${(r.stderr.match(/runtime error: [^\n]*|AddressSanitizer: [\w-]+/) ?? ['exit ' + r.code])[0].replace(/\/[^ :]*\//g, '')}`);
+    if (r.code !== 0) return done('discarded', `${name} exits with ${r.code ?? r.signal}`);
+  }
+  const ref = outs['gcc-O0'].stdout;
+  if (outs['gcc-O2'].stdout !== ref) return done('discarded', 'gcc -O0 and -O2 disagree');
+  if (outs['ubsan'].stdout !== ref) return done('discarded', 'the sanitized build prints something else');
+  writeFileSync(join(dir, 'expected.txt'), ref);
+  for (const name of ['gcc-O0', 'gcc-O2', 'ubsan']) rmSync(join(dir, name), { force: true });
+
+  // ctk-c
+  const prep = await run(NODE[0], [...NODE.slice(1), self, '--prepare', dir, o.levels.join(',')], TIMEOUT.prepare);
+  if (prep.timedOut) return done('crashed', `ctk-c: compile over ${TIMEOUT.prepare} ms`);
+  if (!existsSync(join(dir, 'prepare.json'))) return done('crashed', `ctk-c: ${prep.stderr.split('\n').slice(0, 3).join(' | ')}`);
+  const pj = JSON.parse(readFileSync(join(dir, 'prepare.json'), 'utf8')) as Record<string, { ok: boolean; refused?: string; crashed?: string; native?: string; ms?: number }>;
+  for (const l of o.levels) {
+    const p = pj[`O${l}`];
+    if (p.ms) v.ms[`ctk-O${l}-compile`] = p.ms;
+    if (p.crashed) return done('crashed', `ctk-c -O${l}: ${p.crashed.split('\n')[0]}`);
+    if (p.refused) return done('refused', p.refused);
+  }
+  // the native modules, each in a child with a timeout (a backend that takes too long skips the engine, and is noted)
+  if (o.engines.includes('native'))
+    for (const l of o.levels) {
+      const r = await run(NODE[0], [...NODE.slice(1), self, '--native', join(dir, `O${l}.wasm`)], o.nativeTimeout);
+      v.ms[`ctk-O${l}-native-compile`] = r.ms;
+      if (r.timedOut) pj[`O${l}`].native = `skipped: x86-64 backend over ${o.nativeTimeout} ms`;
+      else if (r.code !== 0) pj[`O${l}`].native = (r.stderr.split('\n').find(x => /x86-64 backend/.test(x)) ?? `x86-64 backend: ${r.stderr.split('\n')[0]}`).slice(0, 200);
+    }
+  const differ: string[] = [];
+  const crash: string[] = [];
+  const slow: string[] = [];
+  const engines = [...o.engines, ...(o.rv32 ? ['rv32emu'] : [])];
+  for (const l of o.levels)
+    for (const e of engines) {
+      const name = `ctk-O${l}-${e}`;
+      const wasm = join(dir, `O${l}.wasm`);
+      let r: Run;
+      if (e === 'native') {
+        const ne = pj[`O${l}`].native;
+        if (ne) {
+          if (!ne.startsWith('skipped')) crash.push(`${name}: ${ne}`);
+          v.runs[name] = ne;
+          continue;
+        }
+        r = await run(o.host, [join(dir, `O${l}.so`), 'prog', '1'], TIMEOUT.native);
+      } else r = await run(NODE[0], [...NODE.slice(1), self, `--run-${e}`, wasm, 'prog', '1'], e === 'interp' ? TIMEOUT.interp : TIMEOUT.rv32emu);
+      v.ms[name] = r.ms;
+      if (r.timedOut) {
+        slow.push(name);
+        v.runs[name] = 'timeout';
+      } else if (r.code === null) {
+        crash.push(`${name}: signal ${r.signal}`);
+        v.runs[name] = `signal ${r.signal}`;
+      } else if (r.stdout === ref && r.code === 0) v.runs[name] = 'ok';
+      else if (r.code !== 0 && r.code !== 134 && !r.stdout && /Error|error/.test(r.stderr)) {
+        crash.push(`${name}: ${e === 'rv32emu' ? 'rv32 backend/emulator' : e === 'interp' ? 'interpreter' : 'native host'}: ${r.stderr.split('\n').find(x => /rror/.test(x))}`);
+        v.runs[name] = `engine error`;
+      } else {
+        writeFileSync(join(dir, `${name}.txt`), r.stdout + (r.stderr ? `\n--- stderr\n${r.stderr}` : ''));
+        const a = r.stdout.split('\n'),
+          b = ref.split('\n');
+        let k = 0;
+        while (k < a.length && k < b.length && a[k] === b[k]) k++;
+        v.runs[name] = `line ${k + 1}: ${JSON.stringify((a[k] ?? '<end>').slice(0, 80))}${r.code ? ` exit ${r.code}${/wasm trap: [^\n]*/.exec(r.stderr)?.[0] ? ` (${/wasm trap: [^\n]*/.exec(r.stderr)![0]})` : ''}` : ''}`;
+        differ.push(name);
+      }
+    }
+  for (const l of o.levels) {
+    rmSync(join(dir, `O${l}.s`), { force: true });
+  }
+  if (differ.length) return done('differed', differ.join(' '));
+  if (crash.length) return done('crashed', crash.join('; '));
+  if (slow.length) return done('timeout', slow.join(' '));
+  return done('agreed', '');
+}
+
+function writeRepro(dir: string, v: Verdict): void {
+  writeFileSync(join(dir, 'result.json'), JSON.stringify(v, null, 1));
+  writeFileSync(join(dir, 'repro.sh'), `#!/bin/sh\n# seed ${v.seed}: ${v.status} ${v.reason}\n${v.repro}\n`);
+}
+
+/** the short form of a refusal, for counting: positions, names and numbers dropped */
+const refusalKey = (msg: string) =>
+  msg
+    .replace(/^[^:]*:\d+:\d+: /, '')
+    .replace(/'[^']*'/g, "'…'")
+    .replace(/\b\d+\b/g, 'N')
+    .slice(0, 120);
+
+// ------------------------------------------------------------------ batch
+async function batch(): Promise<void> {
+  const count = Number(opt('--count', '100'));
+  const start = Number(opt('--start', '1'));
+  const jobs = Math.min(4, Number(opt('--jobs', '4')));
+  const work = resolve(opt('--work', join(repo, '..', '_fuzz', 'csmith')));
+  const rv32Every = Number(opt('--rv32-every', '10'));
+  const engines = opt('--engines', 'interp,native').split(',');
+  const levels = opt('--opts', '0,1').split(',').map(Number);
+  const slow = Number(opt('--slow', '2000'));
+  const nativeTimeout = Number(opt('--native-timeout', '60000'));
+  const csmith = has('--csmith-opts') ? opt('--csmith-opts', '').split(/\s+/).filter(Boolean) : CSMITH_OPTS;
+  const keep = has('--keep');
+  ensureRuntime();
+  const host = buildWasiHost(NATIVE_OUT);
+  mkdirSync(work, { recursive: true });
+  await waitForQuietMachine();
+  const seeds = Array.from({ length: count }, (_, i) => start + i);
+  const t0 = Date.now();
+  console.error(`csmith batch: seeds ${start}..${start + count - 1}, ${jobs} jobs, engines ${engines.join(',')} at -O${levels.join(',-O')}, rv32emu every ${rv32Every}, work ${work}`);
+  const verdicts = await pool(
+    seeds,
+    jobs,
+    async seed => {
+      const dir = join(work, `seed-${seed}`);
+      rmSync(dir, { recursive: true, force: true });
+      let v: Verdict;
+      try {
+        v = await check(seed, dir, { csmith, engines, levels, rv32: rv32Every > 0 && seed % rv32Every === 0, slow, host, nativeTimeout });
+      } catch (e) {
+        v = { seed, csmith, status: 'crashed', reason: `harness: ${(e as Error).message}`, runs: {}, ms: {}, repro: '' };
+      }
+      if (v.status === 'differed' || v.status === 'crashed' || v.status === 'timeout' || keep) writeRepro(dir, v);
+      else rmSync(dir, { recursive: true, force: true });
+      writeFileSync(join(work, 'verdicts.jsonl'), JSON.stringify(v) + '\n', { flag: 'a' });
+      if (v.status === 'differed' || v.status === 'crashed') console.error(`  seed ${seed}: ${v.status} ${v.reason}`);
+      return v;
+    },
+    n => {
+      if (n % 25 === 0 || n === seeds.length) console.error(`  ${n}/${seeds.length} (${Math.round((Date.now() - t0) / 1000)} s)`);
+    },
+  );
+  const summary = summarize(verdicts, { start, count, csmith, engines, levels, rv32Every, nativeTimeout, seconds: Math.round((Date.now() - t0) / 1000) });
+  writeFileSync(join(work, `summary-${start}-${start + count - 1}.json`), JSON.stringify(summary, null, 1));
+  printSummary(summary, work);
+}
+
+export function summarize(vs: Verdict[], meta: Record<string, unknown>) {
+  const by = (st: Verdict['status']) => vs.filter(v => v.status === st);
+  const count = (xs: string[]) => {
+    const t: Record<string, number> = {};
+    for (const x of xs) t[x] = (t[x] ?? 0) + 1;
+    return Object.fromEntries(Object.entries(t).sort((a, b) => b[1] - a[1]));
+  };
+  return {
+    ...meta,
+    generated: vs.length,
+    discarded: by('discarded').length,
+    discardedWhy: count(by('discarded').map(v => v.reason.replace(/\(.*\)/, '').replace(/: .*/, '').trim())),
+    agreed: by('agreed').length,
+    differed: by('differed').map(v => ({ seed: v.seed, runs: v.reason })),
+    crashed: by('crashed').map(v => ({ seed: v.seed, reason: v.reason.slice(0, 200) })),
+    crashedWhere: count(by('crashed').flatMap(v => v.reason.split('; ').map(x => (/x86-64 backend/.test(x) ? 'x86-64 backend' : /rv32/.test(x) ? 'rv32 backend/emulator' : /interpreter/.test(x) ? 'interpreter' : /native host/.test(x) ? 'native host' : 'ctk-c')))),
+    nativeSkipped: vs.filter(v => Object.values(v.runs).some(r => r.startsWith('skipped'))).map(v => v.seed),
+    refused: by('refused').length,
+    refusedWhy: count(by('refused').map(v => refusalKey(v.reason))),
+    timedOut: by('timeout').map(v => ({ seed: v.seed, runs: v.reason })),
+  };
+}
+
+function printSummary(s: ReturnType<typeof summarize>, work: string): void {
+  console.log(`\ncsmith: ${s.generated} generated, ${s.discarded} discarded, ${s.agreed} agreed, ${s.differed.length} differed, ${s.crashed.length} crashed, ${s.refused} refused, ${s.timedOut.length} timed out (${work})`);
+  console.log(`  discarded: ${JSON.stringify(s.discardedWhy)}`);
+  if (s.refused) console.log(`  refused: ${JSON.stringify(s.refusedWhy)}`);
+  if (s.crashed.length) console.log(`  crashed in: ${JSON.stringify(s.crashedWhere)}`);
+  if (s.nativeSkipped.length) console.log(`  native skipped (x86-64 backend over the timeout) for ${s.nativeSkipped.length}: ${s.nativeSkipped.join(' ')}`);
+  for (const d of s.differed) console.log(`  differed: seed ${d.seed}: ${d.runs}`);
+  for (const d of s.crashed) console.log(`  crashed: seed ${d.seed}: ${d.reason}`);
+  for (const d of s.timedOut) console.log(`  timed out: seed ${d.seed}: ${d.runs}`);
+}
+
+/** fetch Csmith's runtime headers (41-csmith-runtime.sh) if they are not there */
+export function ensureRuntime(): void {
+  if (existsSync(join(runtimeDir, 'csmith.h'))) return;
+  execFileSync('sh', [join(here, '41-csmith-runtime.sh')], { stdio: 'inherit', env: { ...process.env, CTK_THIRD_PARTY: thirdParty } });
+}
+
+// ------------------------------------------------------------------ reproduce one seed
+async function reproduce(seed: number): Promise<void> {
+  const csmith = has('--csmith-opts') ? opt('--csmith-opts', '').split(/\s+/).filter(Boolean) : CSMITH_OPTS;
+  const work = resolve(opt('--work', join(repo, '..', '_fuzz', 'csmith')));
+  ensureRuntime();
+  const host = buildWasiHost(NATIVE_OUT);
+  const dir = join(work, `seed-${seed}`);
+  rmSync(dir, { recursive: true, force: true });
+  const v = await check(seed, dir, { csmith, engines: ['interp', 'native'], levels: [0, 1], rv32: true, slow: Number(opt('--slow', '10000')), host, nativeTimeout: Number(opt('--native-timeout', '600000')) });
+  writeRepro(dir, v);
+  console.log(`seed ${seed}: ${v.status}${v.reason ? `: ${v.reason}` : ''}`);
+  for (const [k, r] of Object.entries(v.runs)) console.log(`  ${k.padEnd(18)} ${r}${v.ms[k] !== undefined ? `  (${v.ms[k]} ms)` : ''}`);
+  console.log(`  files: ${dir}`);
+}
+
+// ------------------------------------------------------------------ one file (the interestingness test)
+async function one(file: string, level: number, engine: string): Promise<void> {
+  const resolveInc = fileResolver([runtimeDir], { hosted: true });
+  let bytes: Uint8Array;
+  try {
+    bytes = compileProgram([{ path: file, text: decodeSource(readFileSync(file)) }], { resolve: resolveInc, libc: libcSources(), opt: level as 0 | 1 }).bytes;
+  } catch (e) {
+    process.stderr.write(`${e instanceof CError ? 'refused' : 'crashed'}: ${String((e as Error).message).split('\n')[0]}\n`);
+    process.exitCode = 3;
+    return;
+  }
+  if (engine === 'native') {
+    const host = buildWasiHost(NATIVE_OUT);
+    const tmp = join(dirname(resolve(file)), `ctkc-one-${process.pid}`);
+    mkdirSync(tmp, { recursive: true });
+    try {
+      compileNative(bytes, join(tmp, 'p.so'), NATIVE_OUT);
+      const r = await run(host, [join(tmp, 'p.so'), 'prog', '1'], TIMEOUT.native);
+      process.stdout.write(r.stdout);
+      process.stderr.write(r.stderr);
+      process.exitCode = r.code ?? 4;
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+    return;
+  }
+  const res = (engine === 'rv32emu' ? runRv32Emu : runWasi)(bytes, { args: ['prog', '1'], write: (fd, b) => writeSync(fd, b) });
+  process.exitCode = res.code;
+}
+
+// a few helpers other scripts use
+export { run as runCommand };
+export const execFileP = (cmd: string, args: string[]) =>
+  new Promise<string | null>(res => execFile(cmd, args, (e, _o, stderr) => res(e ? String(stderr || e.message).trim() : null)));
+
+// ------------------------------------------------------------------ the command line (last: the module's constants are initialized)
+const isMain = resolve(process.argv[1] ?? '') === self;
+if (!isMain) {
+  // imported by another script: nothing to run
+} else if (argv[0] === '--prepare') {
+  prepare(argv[1], argv[2].split(',').map(Number));
+} else if (argv[0] === '--native') {
+  native(argv[1]);
+} else if (argv[0] === '--run-interp' || argv[0] === '--run-rv32emu') {
+  const [wasm, ...args] = argv.slice(1);
+  const bytes = new Uint8Array(readFileSync(wasm));
+  const res = (argv[0] === '--run-interp' ? runWasi : runRv32Emu)(bytes, { args, write: (fd, b) => writeSync(fd, b) });
+  process.exitCode = res.code;
+} else if (argv[0] === '--one') {
+  await one(argv[1], Number(opt('--opt', '1')), opt('--engine', 'interp'));
+} else if (has('--seed')) {
+  await reproduce(Number(opt('--seed', '0')));
+} else {
+  await batch();
+}
+

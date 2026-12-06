@@ -11,6 +11,7 @@
 //   - no Zcb (-march=rv32imafc_zicsr_zifencei): lbu, lhu, sb, sh, mul, not, zext.b have no compressed form.
 // Branches, jumps and calls depend on addresses: asm.ts decides those, with cj/cjal/cbeqz/cbnez below.
 import { OPS, BRANCHES, fits12, split, encode32, type Fields, type Inst } from './isa.ts';
+import { isPie, encodePie } from './pie.ts';
 
 export const isC = (r: number): boolean => r >= 8 && r <= 15;
 const b = (x: number, n: number) => (x >> n) & 1;
@@ -187,6 +188,7 @@ function rtype(op: string, rd: number, rs1: number, rs2: number): Piece {
  * compressed entries accept it; without, `expand`'s base instructions. Each piece is [2 | 4, word].
  */
 export function form(m: Inst, rvc = true): Piece[] {
+  if (isPie(m.op)) return [[4, encodePie(m.op, m.args ?? [])]];
   if (!rvc) return expand(m).map(([op, fl]) => W(op, fl));
   const rd = m.rd ?? 0, rs1 = m.rs1 ?? 0, rs2 = m.rs2 ?? 0, k = (m.imm ?? 0) | 0;
   switch (m.op) {

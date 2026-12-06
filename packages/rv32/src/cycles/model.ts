@@ -24,6 +24,7 @@ import { RETURN_ADDRESS } from '../emu.ts';
 import { BranchPredictor, type PredictorParams } from './bpred.ts';
 import { MemSys, M_FLASH, P_HIT, P_L2, P_EXT, P_XL2, P_XEXT, type Geometry, type MemCounts } from './memsys.ts';
 import { P4_V1 } from './p4-v1.ts';
+import { PIE_OPCODES, decodePie, pieRegs, type PieRegs } from '../pie.ts';
 
 export interface P4Params {
   geometry: Geometry;
@@ -59,7 +60,7 @@ export interface CycleCounters {
 // timing kinds of producers (hazard attribution)
 const P_ALU = 0, P_LOAD = 1, P_MUL = 2, P_DIV = 3;
 // what the model needs of an instruction (the original's decode, without the semantics)
-const K_ALU = 0, K_LOAD = 1, K_STORE = 2, K_BRANCH = 3, K_JAL = 4, K_JALR = 5, K_MUL = 6, K_DIV = 7, K_FLW = 8, K_FSW = 9;
+const K_ALU = 0, K_LOAD = 1, K_STORE = 2, K_BRANCH = 3, K_JAL = 4, K_JALR = 5, K_MUL = 6, K_DIV = 7, K_FLW = 8, K_FSW = 9, K_PIE = 10;
 interface TInsn {
   kind: number;
   src1: number;
@@ -70,6 +71,8 @@ interface TInsn {
   rd: number;
   rs1: number;
   imm: number;
+  /** a PIE instruction's registers (x 0-31, q 32-39) and memory access */
+  pie?: PieRegs;
 }
 function timingOf(w: number): TInsn {
   const op = w & 0x7f, rd = (w >>> 7) & 31, f3 = (w >>> 12) & 7, rs1 = (w >>> 15) & 31, rs2 = (w >>> 20) & 31, f7 = w >>> 25;
@@ -89,6 +92,14 @@ function timingOf(w: number): TInsn {
     case 0x73: if (f3 & 3) { d.src1 = f3 & 4 ? 0 : rs1; d.dst = rd; } break; // CSR
     case 0x07: d.kind = K_FLW; d.src1 = rs1; break;
     case 0x27: d.kind = K_FSW; d.src1 = rs1; break;
+    case 0x3b: case 0x5b: case 0x5f: { // PIE
+      const p = PIE_OPCODES.has(op) ? decodePie(w) : null;
+      if (p) {
+        d.kind = K_PIE;
+        d.pie = pieRegs(p.name, p.args);
+      }
+      break;
+    }
     case 0x53:
       if (f7 === 0x68 || f7 === 0x78) d.src1 = rs1; // int -> float
       if (f7 === 0x60 || f7 === 0x70 || f7 === 0x50) d.dst = rd; // float -> int
@@ -114,6 +125,9 @@ export class CycleModel {
   declare private rkind: Uint8Array;
   declare private lastStoreWord: number;
   declare private lastStoreIns: number;
+  /** the 16-byte block of the last store, and whether it was a PIE store (a load of the block right after stalls) */
+  declare private lastStoreBlock: number;
+  declare private lastStoreWide: boolean;
   declare private lastTaken: number;
   declare private curLine: number;
   declare private dec: Map<number, TInsn>;
@@ -135,11 +149,13 @@ export class CycleModel {
       if (!(k in EVI)) throw new Error(`cycles: unknown cost class ${k}`);
       this.cost[EVI[k]!] = v;
     }
-    this.ready = new Float64Array(32);
-    this.readyMd = new Float64Array(32);
-    this.rkind = new Uint8Array(32);
+    this.ready = new Float64Array(40); // x0-x31, then q0-q7 (PIE)
+    this.readyMd = new Float64Array(40);
+    this.rkind = new Uint8Array(40);
     this.lastStoreWord = -1;
     this.lastStoreIns = -10;
+    this.lastStoreBlock = -1;
+    this.lastStoreWide = false;
     this.lastTaken = -10;
     this.curLine = -1;
     this.dec = new Map();
@@ -200,7 +216,14 @@ export class CycleModel {
     }
     // ---- operand interlocks
     let r1: number, r2: number;
-    if (d.md) {
+    if (d.pie) {
+      // the latest of all sources; reported through src1
+      let best = 0;
+      for (const s of d.pie.srcs) if (ready[s]! > ready[best]!) best = s;
+      d.src1 = best;
+      r1 = ready[best]!;
+      r2 = 0;
+    } else if (d.md) {
       r1 = readyMd[d.src1]!;
       r2 = readyMd[d.src2]!;
     } else {
@@ -223,7 +246,7 @@ export class CycleModel {
       case K_LOAD: {
         const a = m.lastAddr;
         const sls = cpu.storeLoadSame ?? 0;
-        if (sls && this.lastStoreIns === ins - 1 && a >>> 2 === this.lastStoreWord) {
+        if (sls && this.lastStoreIns === ins - 1 && (a >>> 2 === this.lastStoreWord || (this.lastStoreWide && a >>> 4 === this.lastStoreBlock))) {
           ev[EVI['hz.other']!]!++;
           evCyc[EVI['hz.other']!]! += sls;
           t += sls;
@@ -238,7 +261,37 @@ export class CycleModel {
         t += this.mem(a, true);
         this.stores++;
         this.lastStoreWord = a >>> 2;
+        this.lastStoreBlock = a >>> 4;
+        this.lastStoreWide = false;
         this.lastStoreIns = ins;
+        break;
+      }
+      case K_PIE: {
+        // measured (CTK-009 S4): one issue slot each; loads go through the data cache like lw, and a load of the
+        // 16 bytes the previous instruction stored waits storeLoadSame cycles, whichever of the two is PIE
+        const p = d.pie!, a = m.lastAddr;
+        if (p.mem === 1) {
+          const sls = cpu.storeLoadSame ?? 0;
+          if (sls && this.lastStoreIns === ins - 1 && a >>> 4 === this.lastStoreBlock) {
+            ev[EVI['hz.other']!]!++;
+            evCyc[EVI['hz.other']!]! += sls;
+            t += sls;
+          }
+          t += this.mem(a, false);
+        } else if (p.mem === 2) {
+          t += this.mem(a, true);
+          this.stores++;
+          this.lastStoreWord = a >>> 2;
+          this.lastStoreBlock = a >>> 4;
+          this.lastStoreWide = true;
+          this.lastStoreIns = ins;
+        }
+        for (let i = 0; i < p.dsts.length; i++) {
+          const r = p.dsts[i]!, l = p.lat[i]!;
+          ready[r] = t + l;
+          readyMd[r] = t + l;
+          rkind[r] = l === 1 ? P_ALU : p.mem === 1 && r >= 32 ? P_LOAD : r >= 32 ? P_MUL : P_ALU;
+        }
         break;
       }
       case K_FLW: t += this.mem(m.lastAddr, false); break;

@@ -1023,3 +1023,207 @@ On the P4, gb-riscv32's 56 KB JavaScript stack would now throw first, at about 2
 ### Technical details
 - The RV32 emulator runs about 11 M instructions/s on uu. The test_builtin run stopped at 2e9 instructions after
   475 s, of which about 300 s was the RV32 compile.
+
+## Step 11: The timing — four QuickJS builds on uu's timing CPU
+
+`61-quickjs-timing.sh` ran in full from a clean sync of 378e970. It built four builds of the same pinned release
+and timed them on uu's CPU 15 through `19-uu-timed.sh`. Runs that do the same amount of work, the toolkit's four test
+bundles, take:
+
+| build | median | ratio to gcc |
+|---|---|---|
+| gcc -O2 (native) | 1,928 ms | 1 |
+| clang-18 -O2 (native) | 1,885 ms | 0.98 |
+| clang wasm32 -O2, on apps/wasm's x86-64 backend | 2,463 ms | 1.28 |
+| ctk-c -O1, on apps/wasm's x86-64 backend | 4,281 ms | 2.22 |
+
+Over microbench.js's 67 tests, the geometric means of the per-test ratios to gcc are 1.01 (clang), 1.70 (clang
+wasm32) and 2.96 (ctk-c). Against clang's wasm32 build, ctk-c's code is 1.74× slower.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1. The user, through the coordinator: "we do want native performance
+measurements". Four builds were wanted, with ratios against gcc and a numbered script that builds and times all four
+from a clean checkout; the results JSON goes in the diary.
+**Assistant interpretation:** Run 61 on uu once QuickJS passes, and record the JSON.
+**Inferred user intent:** Know where ctk-c's code stands against the native compilers and against clang's wasm32 on
+the same backend.
+**Commit (code):** b8cc0d0 (the scripts); the measured tree is 378e970. Its x86-64 code is the same as HEAD's, since
+d71bdf2 changes only RV32.
+
+### What I did
+- `OUT=$scratch/timing bash ttmp/…/scripts/61-quickjs-timing.sh $PWD 3`.
+  - The build step ran on uu's throughput CPUs.
+  - The timed step waited for the lock behind two other agents' timed runs (ctk013 and simd-3). It then ran
+    15:22:43–15:31:49, 546 s in all.
+  - CPU 15 ran at 3,796 MHz before and 3,794 MHz after. The other reserved CPUs were 0.1–1.0 % busy, with uu's load
+    near 40 on the throughput CPUs.
+- Every run exited 0, and every toolkit bundle printed `failed 0` (failedRuns 0 for each build).
+- The JSON is in `various/06-quickjs-timing-20261206-144055.json`, including microbench's medians per test. Its
+  summary, without the per-test table:
+
+```json
+{
+ "what": "QuickJS 2026-06-04 on uu (Ryzen 9 3950X), CPU 15 (19-uu-timed.sh): `qjs --std tests/microbench.js` (per-test ns) and the toolkit's four test bundles (wall ms)",
+ "versions": [
+  "gcc (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0",
+  "Ubuntu clang version 18.1.8 (++20240731024944+3b5b5c1ec4a3-1~exp1~20240731145000.144)",
+  "commit: n/a (rsync copy)"
+ ],
+ "state": [
+  "before: load 40.55 39.68 34.14; cpu 15 at 3796 MHz; 2026-12-06T15:22:43-05:00",
+  "after: load 33.15 36.88 35.35; 2026-12-06T15:31:49-05:00; 546 s; exit 0",
+  "other reserved CPUs during the run: cpu12 1.0% cpu13 0.4% cpu14 0.2% cpu28 0.2% cpu29 0.2% cpu30 0.2% cpu31 0.1% ",
+  "cpu 15 clock: 3796 MHz before, 3794 MHz after"
+ ],
+ "testsCompared": 67,
+ "ratiosToGcc": {
+  "gcc": {
+   "toolkitWall": 1,
+   "microbenchGeomean": 1
+  },
+  "clang": {
+   "toolkitWall": 0.978,
+   "microbenchGeomean": 1.01
+  },
+  "ref": {
+   "toolkitWall": 1.277,
+   "microbenchGeomean": 1.698
+  },
+  "ctkc": {
+   "toolkitWall": 2.22,
+   "microbenchGeomean": 2.961
+  }
+ },
+ "builds": {
+  "gcc": {
+   "toolkitMs": [
+    1928,
+    1926,
+    1941
+   ],
+   "toolkitMsMedian": 1928,
+   "microbenchWallMs": [
+    40243,
+    39455,
+    39787
+   ],
+   "failedRuns": 0,
+   "microbenchTotalNs": 6420.38
+  },
+  "clang": {
+   "toolkitMs": [
+    1885,
+    1885,
+    1882
+   ],
+   "toolkitMsMedian": 1885,
+   "microbenchWallMs": [
+    41002,
+    41207,
+    40763
+   ],
+   "failedRuns": 0,
+   "microbenchTotalNs": 6394.92
+  },
+  "ref": {
+   "toolkitMs": [
+    2463,
+    2466,
+    2457
+   ],
+   "toolkitMsMedian": 2463,
+   "microbenchWallMs": [
+    45764,
+    44543,
+    45217
+   ],
+   "failedRuns": 0,
+   "microbenchTotalNs": 9031.02
+  },
+  "ctkc": {
+   "toolkitMs": [
+    4289,
+    4281,
+    4249
+   ],
+   "toolkitMsMedian": 4281,
+   "microbenchWallMs": [
+    44886,
+    45265,
+    45400
+   ],
+   "failedRuns": 0,
+   "microbenchTotalNs": 16180.54
+  }
+ }
+}
+```
+
+- Where ctk-c is furthest behind clang's wasm32 build (ctk-c time / reference time, microbench's per-test medians):
+
+  | test | ratio |
+  |---|---|
+  | array_slice | 2.83 |
+  | array_pop | 2.19 |
+  | math_min | 2.12 |
+  | array_length_decr | 2.05 |
+  | regexp_replace | 2.05 |
+  | weak_map_set | 2.01 |
+  | weak_map_delete | 2.00 |
+  | empty_loop | 1.99 |
+
+- Where it is closest:
+
+  | test | ratio |
+  |---|---|
+  | sort_bench | 1.29 |
+  | string_build2 | 1.42 |
+  | string_build_large2 | 1.43 |
+  | typed_array_write | 1.45 |
+  | string_build2c | 1.47 |
+
+  The geometric mean over all 67 tests is 1.74.
+
+### Why
+- The user asked for native performance measurements.
+
+### What worked
+- Everything ran from a clean sync with one command.
+- The timing protocol held: the clock was stable and the reserved CPUs were quiet.
+
+### What didn't work
+- microbench.js's own wall time does not distinguish the builds, because it calibrates itself: 39–46 s for every
+  build. The toolkit bundles are the fixed-work comparison (Step 6).
+
+### What I learned
+- The native builds differ from the wasm32 builds in more than the compiler:
+  - they use computed-goto dispatch (DIRECT_DISPATCH 1), while wasm32 uses a switch;
+  - their JSValue is a 16-byte struct, while wasm32 uses a NaN-boxed uint64_t;
+  - their pointers are 64-bit.
+- Clang's own wasm32 build already costs 1.28× (toolkit) and 1.70× (microbench) against gcc. ctk-c's gap to
+  clang on the same backend is 1.74× on microbench and 1.74× on the toolkit (4,281 / 2,463).
+- The gap is widest on the opcode-heavy tests: empty_loop, array_pop and math_min. That points at
+  JS_CallInternal's code: the basic-block scheme with its br_table dispatch, against clang's structured switch.
+
+### What was tricky to build
+- The toolkit bundles had to be made once in the build step (`QJS=true` makes quickjs-check.mjs only bundle) and
+  then copied into a fresh directory for each run.
+
+### What warrants a second pair of eyes
+- That the per-test medians come from 3 runs of a self-calibrating benchmark. The toolkit's three wall times are
+  within 0.8 % of each other for every build.
+
+### What should be done in the future
+- A rerun after the general slot coloring and any work on the basic-block scheme's code, with
+  `61-quickjs-timing.sh $WT 3`.
+
+### Code review instructions
+- `ttmp/…/scripts/61-quickjs-timing.sh`, `62-quickjs-timing.sh` and `63-quickjs-timing.ts`. The JSON is in
+  various/.
+
+### Technical details
+- The builds:
+  - gcc 11.4.0;
+  - clang 18.1.8;
+  - the wasm32 modules: ctk-c's 691,440 B and clang's 1,071,799 B, each compiled to .so by apps/wasm's backend;
+  - the runner: ctkc-wasi.

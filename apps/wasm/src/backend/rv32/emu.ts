@@ -16,7 +16,8 @@
 //               (compiled code reloads s10/s11 after every memory.grow and every call through a function object)
 //
 // Values cross the boundary as bits: a bigint of 32 or 64 bits per Wasm value (an f32/f64 its IEEE bits, an
-// externref the host's value + 1, a funcref a function object's address; 0 is null).
+// externref the host's value + 1, a funcref a function object's address; 0 is null); a v128 is a bigint of 128 bits,
+// byte 0 of the value the lowest (so word k is bits 32k … 32k+31), passed and stored as its four words.
 
 import { Machine, RETURN_ADDRESS, Rv32Fault, fromUtf8, loadImage, readImage } from '@go-go-golems/rv32';
 import type { Region } from '@go-go-golems/rv32';
@@ -133,7 +134,13 @@ export interface Instance32 {
   image: { base: number; symbols: Map<string, number> };
 }
 
-const is64 = (t: string) => t === 'i64' || t === 'f64';
+/** the i32 words of a Wasm value of type t: 2 for i64 and f64, 4 for v128, else 1 */
+const wordsOfType = (t: string): number => (t === 'i64' || t === 'f64' ? 2 : t === 'v128' ? 4 : 1);
+/** a value's words, low word first, as signed i32 numbers */
+const toWords = (t: string, v: bigint): number[] =>
+  Array.from({ length: wordsOfType(t) }, (_, k) => Number((v >> BigInt(32 * k)) & 0xffffffffn) | 0);
+/** the value of words (each read as an unsigned 32-bit number) */
+const fromWords = (ws: readonly number[]): bigint => ws.reduceRight((acc, w) => (acc << 32n) | BigInt(w >>> 0), 0n);
 const typeKey = (t: FuncType) => `${t.params.join(',')}->${t.results.join(',')}`;
 const sameType = (a: FuncType, b: FuncType) => typeKey(a) === typeKey(b);
 const typeText = (t: FuncType) => `[${t.params.join(' ')}] -> [${t.results.join(' ')}]`;
@@ -141,8 +148,9 @@ const limitsMatch = (actual: Limits, expected: Limits): boolean =>
   actual.min >= expected.min && (expected.max === undefined || (actual.max !== undefined && actual.max <= expected.max));
 const align = (n: number, a: number) => Math.ceil(n / a) * a;
 
-/** a type's legal values, flattened: their classes (i64 and f64 are two words) */
-const flatClasses = (types: readonly ValType[]): Cls[] => types.flatMap(t => (is64(t) ? ['x', 'x'] : [t === 'f32' ? 'f' : 'x']) as Cls[]);
+/** a type's legal values, flattened: their classes (i64 and f64 are two words, v128 four) */
+const flatClasses = (types: readonly ValType[]): Cls[] =>
+  types.flatMap(t => (t === 'f32' ? ['f'] : new Array<Cls>(wordsOfType(t)).fill('x')) as Cls[]);
 
 export class EmuRuntime {
   declare m: Machine;
@@ -443,22 +451,14 @@ export class EmuRuntime {
     });
     let k = 0;
     return types.map(t => {
-      if (is64(t)) {
-        const v = (BigInt(words[k + 1] >>> 0) << 32n) | BigInt(words[k] >>> 0);
-        k += 2;
-        return v;
-      }
-      return BigInt(words[k++] >>> 0);
+      const n = wordsOfType(t);
+      k += n;
+      return fromWords(words.slice(k - n, k));
     });
   }
   /** Wasm values (bits) to the internal convention's places: registers, and stack words at `stack` */
   writeValues(types: readonly ValType[], vals: readonly bigint[], stack: number | 'reg'): void {
-    const words: number[] = [];
-    types.forEach((t, i) => {
-      const v = vals[i];
-      if (is64(t)) words.push(Number(v & 0xffffffffn) | 0, Number((v >> 32n) & 0xffffffffn) | 0);
-      else words.push(Number(v & 0xffffffffn) | 0);
-    });
+    const words: number[] = types.flatMap((t, i) => toWords(t, vals[i]));
     const cls = flatClasses(types);
     const locs = assign(cls);
     words.forEach((w, i) => {
@@ -529,19 +529,19 @@ export class EmuRuntime {
         const g = inst.globals[Number(s)];
         return this.readGlobal(g);
       }
+      case 0xfd0c:
+        return BigInt(s);
     }
     throw new Error(`emu runtime: constant op 0x${op.toString(16)}`);
   }
   readGlobal(g: Global32): bigint {
-    const lo = BigInt(this.load32(g.addr));
-    return is64(g.type) ? (BigInt(this.load32(g.addr + 4)) << 32n) | lo : lo;
+    return fromWords(Array.from({ length: wordsOfType(g.type) }, (_, k) => this.load32(g.addr + 4 * k)));
   }
   writeGlobal(g: Global32, v: bigint): void {
-    this.store32(g.addr, Number(v & 0xffffffffn));
-    if (is64(g.type)) this.store32(g.addr + 4, Number((v >> 32n) & 0xffffffffn));
+    toWords(g.type, v).forEach((w, k) => this.store32(g.addr + 4 * k, w));
   }
   newGlobal(type: ValType, mutable: boolean, v: bigint): Global32 {
-    const g = { addr: this.alloc(8), type, mutable };
+    const g = { addr: this.alloc(type === 'v128' ? 16 : 8), type, mutable };
     this.writeGlobal(g, v);
     return g;
   }

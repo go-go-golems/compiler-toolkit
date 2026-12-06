@@ -1,6 +1,7 @@
 // Builds the benchmark suite into out/ (ignored by git):
 //
 //   out/<name>.wasm          clang --target=wasm32 -O2 -nostdlib -c, linked by rust-lld -flavor wasm
+//   out/<name>.simd.wasm     the same with -msimd128: clang's auto-vectorizer may then use 128-bit SIMD
 //   out/<name>.so            the native shared object: clang -O2 -fPIC -shared (plus the flags below)
 //   out/<name>.novec.so      the same without auto-vectorization (-fno-vectorize -fno-slp-vectorize)
 //   out/<name>.selftest.so   the native build with -DBENCH_SELFTEST, for the known-answer tests
@@ -23,6 +24,8 @@ export const outDir = join(benchDir, 'out');
 
 /** Compiles to a wasm32 object. clang 18's default wasm CPU ("generic") enables sign-ext and mutable-globals only. */
 export const wasmCflags = ['--target=wasm32', '-O2', '-nostdlib'];
+/** The SIMD modules: clang may vectorize with the 128-bit SIMD proposal (the instructions only, no intrinsics). */
+export const simdCflags = [...wasmCflags, '-msimd128'];
 /** Links a module that exports bench_run and (by default) its memory, with no imports and no entry point. */
 export const wasmLdflags = ['-flavor', 'wasm', '--no-entry', '--export=bench_run'];
 /**
@@ -180,6 +183,11 @@ export function build(opts: BuildOptions = {}): BuildResult {
     run(tools.clang, [...wasmCflags, ...warnings, '-c', src, '-o', obj]);
     run(tools.rustLld, [...wasmLdflags, '-o', wasm, obj]);
     checkModule(wasm);
+    const simdObj = join(objDir, `${name}.simd.wasm.o`);
+    const simdWasm = join(outDir, `${name}.simd.wasm`);
+    run(tools.clang, [...simdCflags, ...warnings, '-c', src, '-o', simdObj]);
+    run(tools.rustLld, [...wasmLdflags, '-o', simdWasm, simdObj]);
+    checkModule(simdWasm);
     run(tools.clang, [...nativeCflags, ...warnings, '-o', join(outDir, `${name}.so`), src]);
     run(tools.clang, [...novecCflags, ...warnings, '-o', join(outDir, `${name}.novec.so`), src]);
     const selftest = join(outDir, `${name}.selftest.so`);

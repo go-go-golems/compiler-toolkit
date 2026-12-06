@@ -6,6 +6,7 @@
 //   linkerScript(base, syms) -> `.text` at base: `*(.text .text.*)`, `. = ALIGN(4)`, `*(.rodata .rodata.*)`; the
 //                              externals as absolute symbols
 import { XNAMES, FNAMES, OPS, PSEUDO, RM_NAMES, type Inst } from './isa.ts';
+import { isPie, printPie } from './pie.ts';
 import type { Func, Label, Line } from './asm.ts';
 
 const hex = (n: number) => '0x' + (n >>> 0).toString(16);
@@ -14,6 +15,7 @@ const fenceSet = (b: number) => [...FENCE_BITS].filter((_, i) => b & (8 >> i)).j
 
 /** One `as` line for `m`; `lbl` names a label of the current function. */
 export function printInst(m: Inst, lbl: (l: string) => string = (l) => l): string {
+  if (isPie(m.op)) return `${m.op} ${printPie(m.op, m.args ?? [])}`;
   const o = OPS[m.op];
   let syntax = PSEUDO[m.op] ?? o?.syntax;
   if (syntax === undefined) throw new Error(`print: unknown op ${m.op}`);

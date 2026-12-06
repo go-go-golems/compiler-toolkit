@@ -383,7 +383,17 @@ int ctkw_instantiate(const ctkw_module *m, const ctkw_extern *imports, ctkw_inst
   for (uint64_t i = 0; i < m->nglobals; i++) {
     const ctkw_globaldecl *d = &m->globals[i];
     uint64_t *p = slot(ctx, m->off_globals + 8 * gi);
-    *p = eval_const(in, d->init);
+    if (d->type == CTKW_V128) {
+      // a v128 global's slot holds a pointer to its 16 bytes, as an imported global's does
+      uint64_t *v = aligned_alloc(16, 16);
+      if (!v) FAIL(CTKW_ERROR, "out of memory");
+      if (d->init.op == CTKW_C_V128) memcpy(v, (const void *)(uintptr_t)d->init.value, 16);
+      else if (d->init.op == CTKW_C_GLOBAL_GET) memcpy(v, in->globals[d->init.value].ptr, 16);
+      else memset(v, 0, 16);
+      *p = (uint64_t)(uintptr_t)v;
+      p = v;
+    } else
+      *p = eval_const(in, d->init);
     in->globals[gi].ptr = p;
     in->globals[gi].type = d->type;
     in->globals[gi].mutable_ = d->mutable_;

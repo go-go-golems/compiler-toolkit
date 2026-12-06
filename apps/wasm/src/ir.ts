@@ -12,11 +12,21 @@
 //     `effect`, so dce keeps them and code motion leaves them where they are; `v.spec.effect === 'trap'` marks the
 //     numeric ones;
 //   - constants: i32.const and i64.const carry `value` (a number, a BigInt), f32.const and f64.const carry `bits`
-//     (a u32 number, a u64 BigInt).
+//     (a u32 number, a u64 BigInt), v128.const carries `value` (a V128, simd.ts).
+//
+// SIMD. A v128 value is a frozen array of 16 bytes (simd.ts). The 236 SIMD instructions are 18 op kinds whose
+// attributes say the rest (the reference document "SIMD in the IR", CTK-009, has the table): the memory accesses
+// (v128.load, v128.load_extend, v128.load_splat, v128.load_zero, v128.load_lane, v128.store, v128.store_lane), the
+// lane ops (v128.const, v128.splat, v128.extract_lane, v128.replace_lane, v128.shuffle, v128.bitselect), and five
+// families by signature, each with `shape` (the name's prefix: a lane shape, or v128) and `operation` (the rest of
+// the name): v128.unop (v128 -> v128), v128.binop (v128 v128 -> v128), v128.compare (v128 v128 -> v128 of masks),
+// v128.shift (v128 i32 -> v128), v128.test (v128 -> i32). `simdName` (opcodes.ts) gives back the Wasm name.
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, ValueOf } from '@go-go-golems/compiler-toolkit';
-import { LOADS, STORES, SIGS, accessBytes, typeOf } from './opcodes.ts';
+import { LOADS, STORES, SIGS, SIMD, accessBytes, simdName, typeOf } from './opcodes.ts';
+import * as S from './simd.ts';
+import type { Shape } from './simd.ts';
 import { BINARY, TRAPPING, UNARY, formatF32, formatF64, trap } from './numeric.ts';
 import type { ValType } from './module.ts';
 import type { Instance } from './runtime.ts';
@@ -181,6 +191,157 @@ const memory = tk
     ir.op('data.drop', { attrs: { data: 'int' }, effect: 'write', result: false, eval: (_, { data }, ctx: Instance) => ctx.dataDrop(data) });
   });
 
+/** the access width in bytes of a load or store of the wasm IR (scalar or SIMD); undefined for any other value */
+export function accessWidth(v: AnyValue): number | undefined {
+  if (ACCESS_KINDS.has(v.kind)) return accessBytes(v.kind);
+  if (V128_ACCESS_KINDS.has(v.kind)) return SIMD.get(simdName(v.kind, v.attrs))!.bytes;
+  return undefined;
+}
+const ACCESS_KINDS: ReadonlySet<string> = new Set<string>([...LOADS, ...STORES]);
+/** the SIMD loads and stores: their address is the first operand, with `offset` and `align` as for scalar accesses */
+export const V128_ACCESS_KINDS: ReadonlySet<string> = new Set([
+  'v128.load', 'v128.load_extend', 'v128.load_splat', 'v128.load_zero', 'v128.load_lane', 'v128.store', 'v128.store_lane',
+]);
+
+type Sh = { shape: 'str' };
+type Fam = { shape: 'str'; operation: 'str' };
+type LaneAttr = { lane: 'int' };
+/** the evaluation of a lane-wise family: its table's function for `${shape}.${operation}` */
+function family<F>(kind: string, table: Record<string, F>): (attrs: { shape: string; operation: string }) => F {
+  return ({ shape, operation }) => {
+    const f = table[`${shape}.${operation}`];
+    if (!f) throw new Error(`${kind}: no instruction ${shape}.${operation}`);
+    return f;
+  };
+}
+const unop = family('v128.unop', S.SIMD_UNARY),
+  binop = family('v128.binop', S.SIMD_BINARY),
+  compare = family('v128.compare', S.SIMD_COMPARE),
+  shift = family('v128.shift', S.SIMD_SHIFT),
+  test = family('v128.test', S.SIMD_TEST);
+/** a SIMD value as Wasm writes it: its name, its operands, its immediates */
+const simdFormat = (v: AnyValue): string => {
+  const a = v.attrs;
+  const imm = [
+    V128_ACCESS_KINDS.has(v.kind) ? memarg(v).trim() : '',
+    a.lane !== undefined ? String(a.lane) : '',
+    a.lanes ? (a.lanes as number[]).join(' ') : '',
+    v.kind === 'v128.const' ? S.formatV128(a.value) : '',
+  ].filter(x => x);
+  return `${simdName(v.kind, a)} ${[...v.args.map((x: AnyValue) => x.ref), ...imm].join(', ')}`.trimEnd();
+};
+
+/** 128-bit SIMD: v128 values, frozen arrays of 16 bytes (simd.ts); loads and stores check bounds as scalar ones do */
+const simd = tk
+  .fragment('wasm-simd')
+  .define<{
+    'v128.const': { args: 0; attrs: { value: 'any' } };
+    'v128.load': { args: 1; attrs: MemArg };
+    'v128.load_extend': { args: 1; attrs: MemArg & Sh & { signed: 'bool' } };
+    'v128.load_splat': { args: 1; attrs: MemArg & Sh };
+    'v128.load_zero': { args: 1; attrs: MemArg & Sh };
+    'v128.load_lane': { args: 2; attrs: MemArg & Sh & LaneAttr };
+    'v128.store': { args: 2; attrs: MemArg };
+    'v128.store_lane': { args: 2; attrs: MemArg & Sh & LaneAttr };
+    'v128.splat': { args: 1; attrs: Sh };
+    'v128.extract_lane': { args: 1; attrs: Sh & LaneAttr & { signed: 'bool?' } };
+    'v128.replace_lane': { args: 2; attrs: Sh & LaneAttr };
+    'v128.shuffle': { args: 2; attrs: { lanes: 'any' } };
+    'v128.bitselect': { args: 3; attrs: {} };
+    'v128.unop': { args: 1; attrs: Fam };
+    'v128.binop': { args: 2; attrs: Fam };
+    'v128.compare': { args: 2; attrs: Fam };
+    'v128.shift': { args: 2; attrs: Fam };
+    'v128.test': { args: 1; attrs: Fam };
+  }>(ir => {
+    const mem = { offset: 'int', align: 'int' } as const;
+    const u8 = (ctx: Instance) => ctx.mem0().u8;
+    const width = (shape: string) => S.laneBytes(shape as Shape);
+    const sh = (shape: string) => shape as Shape;
+    const f = simdFormat;
+    ir.op('v128.const', { attrs: { value: 'any' }, type: 'v128', eval: (_, { value }) => value, format: f });
+    ir.op('v128.load', {
+      args: 1,
+      attrs: mem,
+      effect: 'read',
+      type: 'v128',
+      eval: ([p], { offset }, ctx: Instance) => S.load(u8(ctx), accessEa(ctx, p, offset, 16)),
+      format: f,
+    });
+    ir.op('v128.load_extend', {
+      args: 1,
+      attrs: { ...mem, shape: 'str', signed: 'bool' },
+      effect: 'read',
+      type: 'v128',
+      eval: ([p], { offset, shape, signed }, ctx: Instance) => S.loadExtend(u8(ctx), accessEa(ctx, p, offset, 8), shape as 'i16x8' | 'i32x4' | 'i64x2', signed),
+      format: f,
+    });
+    ir.op('v128.load_splat', {
+      args: 1,
+      attrs: { ...mem, shape: 'str' },
+      effect: 'read',
+      type: 'v128',
+      eval: ([p], { offset, shape }, ctx: Instance) => S.loadSplat(u8(ctx), accessEa(ctx, p, offset, width(shape)), sh(shape)),
+      format: f,
+    });
+    ir.op('v128.load_zero', {
+      args: 1,
+      attrs: { ...mem, shape: 'str' },
+      effect: 'read',
+      type: 'v128',
+      eval: ([p], { offset, shape }, ctx: Instance) => S.loadZero(u8(ctx), accessEa(ctx, p, offset, width(shape)), sh(shape)),
+      format: f,
+    });
+    ir.op('v128.load_lane', {
+      args: 2,
+      attrs: { ...mem, shape: 'str', lane: 'int' },
+      effect: 'read',
+      type: 'v128',
+      eval: ([p, v], { offset, shape, lane }, ctx: Instance) =>
+        S.loadLane(u8(ctx), accessEa(ctx, p, offset, width(shape)), v, sh(shape), lane),
+      format: f,
+    });
+    ir.op('v128.store', {
+      args: 2,
+      attrs: mem,
+      effect: 'write',
+      result: false,
+      eval: ([p, v], { offset }, ctx: Instance) => S.store(u8(ctx), accessEa(ctx, p, offset, 16), v),
+      format: f,
+    });
+    ir.op('v128.store_lane', {
+      args: 2,
+      attrs: { ...mem, shape: 'str', lane: 'int' },
+      effect: 'write',
+      result: false,
+      eval: ([p, v], { offset, shape, lane }, ctx: Instance) => S.storeLane(u8(ctx), accessEa(ctx, p, offset, width(shape)), v, sh(shape), lane),
+      format: f,
+    });
+    ir.op('v128.splat', { args: 1, attrs: { shape: 'str' }, type: 'v128', eval: ([x], { shape }) => S.splat(sh(shape), x), format: f });
+    ir.op('v128.extract_lane', {
+      args: 1,
+      attrs: { shape: 'str', lane: 'int', signed: 'bool?' },
+      type: (v: AnyValue) => S.LANE_TYPE[v.attrs.shape as Shape],
+      eval: ([v], { shape, lane, signed }) => S.extractLane(v, sh(shape), lane, signed ?? true),
+      format: f,
+    });
+    ir.op('v128.replace_lane', {
+      args: 2,
+      attrs: { shape: 'str', lane: 'int' },
+      type: 'v128',
+      eval: ([v, x], { shape, lane }) => S.replaceLane(v, sh(shape), lane, x),
+      format: f,
+    });
+    ir.op('v128.shuffle', { args: 2, attrs: { lanes: 'any' }, type: 'v128', eval: ([a, b], { lanes }) => S.shuffle(a, b, lanes), format: f });
+    ir.op('v128.bitselect', { args: 3, type: 'v128', eval: ([a, b, c]) => S.bitselect(a, b, c), format: f });
+    const fam = { shape: 'str', operation: 'str' } as const;
+    ir.op('v128.unop', { args: 1, attrs: fam, type: 'v128', eval: ([a], at) => unop(at)(a), format: f });
+    ir.op('v128.binop', { args: 2, attrs: fam, type: 'v128', eval: ([a, b], at) => binop(at)(a, b), format: f });
+    ir.op('v128.compare', { args: 2, attrs: fam, type: 'v128', eval: ([a, b], at) => compare(at)(a, b), format: f });
+    ir.op('v128.shift', { args: 2, attrs: fam, type: 'v128', eval: ([a, n], at) => shift(at)(a, n), format: f });
+    ir.op('v128.test', { args: 1, attrs: fam, type: 'i32', eval: ([a], at) => test(at)(a), format: f });
+  });
+
 /** tables and references */
 const tables = tk
   .fragment('wasm-tables')
@@ -256,7 +417,7 @@ const resultType = (v: AnyValue): IrType => {
 /** The wasm IR. */
 export const Wasm = tk
   .ir('wasm')
-  .use(tk.frag.edges, typeMember, numeric, memory, tables)
+  .use(tk.frag.edges, typeMember, numeric, memory, tables, simd)
   .op('i32.const', { attrs: { value: 'i32' }, type: 'i32', eval: (_, { value }) => value })
   .op('i64.const', { attrs: { value: 'any' }, type: 'i64', eval: (_, { value }) => value })
   .op('f32.const', {

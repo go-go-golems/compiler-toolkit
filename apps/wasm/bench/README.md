@@ -10,7 +10,8 @@ each compiled to a `.wasm` module and to native shared objects. The suite then t
 - **wazero-interpreter**: wazero's interpreter, a sanity reference.
 
 Every engine must return the same checksum. Later phases add our compiler as a fifth engine (see
-[Plugging in a compiler](#plugging-in-a-compiler)).
+[Plugging in a compiler](#plugging-in-a-compiler)). Each benchmark is also built as a SIMD module (`-msimd128`, see
+[SIMD modules](#simd-modules)); `--simd` times those beside the scalar ones.
 
 ## Running it
 
@@ -22,7 +23,8 @@ node apps/wasm/bench/run.ts --render results/2026-12-05-f.json     # re-print th
 ```
 
 A full run takes seven to eight minutes. The options are documented at the top of `run.ts`: `--runs`, `--warmup`,
-`--interp-runs`, `--only`, `--engines`, `--extra NAME=DIR`, `--out`, `--no-write`, `--no-build` and `--render`. The
+`--interp-runs`, `--only`, `--engines`, `--extra NAME=DIR`, `--simd`, `--out`, `--no-write`, `--no-build` and
+`--render`. The
 command exits nonzero if any checksum disagrees.
 
 It needs, all present on the reference machine and none downloaded:
@@ -95,6 +97,7 @@ Sources and conventions:
 | output | command |
 |---|---|
 | `<name>.wasm` | `clang --target=wasm32 -O2 -nostdlib -c`, then `rust-lld -flavor wasm --no-entry --export=bench_run` |
+| `<name>.simd.wasm` | the same plus `-msimd128` (see [SIMD modules](#simd-modules)) |
 | `<name>.so` | `clang -O2 -fPIC -shared -nostdlib -fno-math-errno -Wl,-z,defs` |
 | `<name>.novec.so` | the same plus `-fno-vectorize -fno-slp-vectorize` |
 | `<name>.selftest.so` | the native build with `-DBENCH_SELFTEST` |
@@ -113,6 +116,25 @@ The native flags beyond `-O2 -fPIC -shared` are there to make native run the sam
 - No `-march`: the native code is baseline x86-64 (SSE2), as is clang's wasm.
 - `static` helpers make native calls direct (no PLT), as calls inside a module are. `objdump -T` shows `bench_run` as
   the only dynamic symbol.
+
+### SIMD modules
+
+`<name>.simd.wasm` is the same source compiled with `-msimd128`, so that clang's auto-vectorizer may use the 128-bit
+SIMD proposal (no intrinsics: the C is unchanged). The scalar `.wasm` stays as it is. The SIMD module computes the
+same checksum: clang does not reassociate float arithmetic without `-ffast-math`, so a vectorized loop keeps each
+element's order of operations. Of the 13 benchmarks, 9 contain SIMD instructions; fib, mandelbrot, xorshift64 and
+binary_trees do not vectorize (their SIMD module has no SIMD instruction).
+
+With `--simd`, `run.ts` adds the engine **wazero-compiler+simd** (wazero's compiler on `<name>.simd.wasm`) and, for
+every `--extra NAME=DIR`, an engine **NAME+simd** that times `DIR/<name>.simd.so`. The `+simd` column sits right of
+its scalar one in every table. In the table relative to wazero, a `+simd` engine is compared with
+wazero-compiler+simd (wazero on the same modules), and wazero-compiler+simd with wazero on the scalar modules. Native
+is the same reference for both: clang's native build vectorizes with SSE2.
+
+```sh
+node apps/wasm/bench/build.ts && npm run bench:build -w apps/wasm      # also builds ours*/<name>.simd.so
+node apps/wasm/bench/run.ts --simd --extra ours=apps/wasm/bench/out/ours --extra ours-checked=apps/wasm/bench/out/ours-checked
+```
 
 One difference remains by design: wasm32 is ILP32. A `binary_trees` node is two pointers, 8 bytes in wasm and 16
 natively, so the native build touches twice the memory there.
@@ -153,7 +175,8 @@ driver's JSON line (checksum, every time, median, min, max, and for wazero the c
 The native driver times any shared object that keeps this contract, so phase 2's compiler output is measured exactly
 as native is:
 
-1. For benchmark `<name>`, the compiler produces `<DIR>/<name>.so` from `out/<name>.wasm`.
+1. For benchmark `<name>`, the compiler produces `<DIR>/<name>.so` from `out/<name>.wasm` (and, for `--simd`,
+   `<DIR>/<name>.simd.so` from `out/<name>.simd.wasm`).
 2. The object exports **`bench_run`**, callable with the **SysV x86-64 ABI** as `uint32_t bench_run(uint32_t n)`.
    For `xorshift64`, the result is `uint64_t`. That is the wasm export's signature, `(i32) -> i32` or `(i32) -> i64`,
    mapped to C.

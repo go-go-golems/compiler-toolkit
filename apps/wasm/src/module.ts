@@ -3,6 +3,8 @@
 // syntax: indices are numbers, function bodies are flat instruction lists with their `else` and `end` markers kept,
 // and constant expressions are instruction lists too.
 
+import type { V128 } from './simd.ts';
+
 export type NumType = 'i32' | 'i64' | 'f32' | 'f64';
 export type RefType = 'funcref' | 'externref';
 export type ValType = NumType | 'v128' | RefType;
@@ -65,8 +67,13 @@ export interface Instr {
   /** memarg: log2 of the alignment, and the offset */
   align?: number;
   offset?: number;
-  /** i32.const: a signed 32-bit number; i64.const: a signed 64-bit BigInt; f32.const: bits (u32); f64.const: bits (u64 BigInt) */
-  value?: number | bigint;
+  /** i32.const: a signed 32-bit number; i64.const: a signed 64-bit BigInt; f32.const: bits (u32); f64.const: bits (u64
+   * BigInt); v128.const: a V128 (simd.ts) */
+  value?: number | bigint | V128;
+  /** a SIMD lane index: extract_lane, replace_lane, load_lane, store_lane */
+  lane?: number;
+  /** i8x16.shuffle's 16 lane indices */
+  lanes?: number[];
   /** select's explicit result types; ref.null's type */
   types?: ValType[];
   ref?: RefType;
@@ -128,6 +135,8 @@ export interface Features {
   multiValue: boolean;
   bulkMemory: boolean;
   referenceTypes: boolean;
+  /** 128-bit SIMD: the v128 type and the 0xFD instructions */
+  simd: boolean;
 }
 export const WASM1: Features = {
   signExtension: false,
@@ -135,6 +144,7 @@ export const WASM1: Features = {
   multiValue: false,
   bulkMemory: false,
   referenceTypes: false,
+  simd: false,
 };
 export const WASM2: Features = {
   signExtension: true,
@@ -142,6 +152,7 @@ export const WASM2: Features = {
   multiValue: true,
   bulkMemory: true,
   referenceTypes: true,
+  simd: true,
 };
 
 /** A malformed binary (assert_malformed), an invalid module (assert_invalid), or a failed link (assert_unlinkable). */
@@ -154,6 +165,16 @@ export class CompileError extends Error {
   }
 }
 export const malformed = (msg: string): CompileError => new CompileError('malformed', msg);
+/**
+ * A valid module that an engine cannot run (a backend without SIMD): not a failure of the module, and not a test
+ * failure either; the spec runners count it as "unsupported".
+ */
+export class UnsupportedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'UnsupportedError';
+  }
+}
 export const invalid = (msg: string): CompileError => new CompileError('invalid', msg);
 
 /** the types of the module's function index space: imported functions first */
@@ -189,3 +210,17 @@ export const sameFuncType = (a: FuncType, b: FuncType): boolean =>
   a.params.every((t, i) => t === b.params[i]) &&
   a.results.every((t, i) => t === b.results[i]);
 export const funcTypeText = (t: FuncType): string => `[${t.params.join(' ')}] -> [${t.results.join(' ')}]`;
+
+/** whether a module uses SIMD: a v128 anywhere in its types, imports, globals or locals, or a 0xFD instruction */
+export function usesSimd(m: WasmModule): boolean {
+  const v = (ts: readonly ValType[]) => ts.includes('v128');
+  const code = (body: readonly Instr[] | undefined) => !!body?.some(i => i.op.startsWith('v128.') || /^[if](8|16|32|64)x\d+\./.test(i.op));
+  return (
+    m.types.some(t => v(t.params) || v(t.results)) ||
+    m.imports.some(i => i.desc.kind === 'global' && i.desc.global.type === 'v128') ||
+    m.globals.some(g => g.type.type === 'v128' || code(g.init)) ||
+    m.codes.some(c => v(c.locals) || code(c.body) || c.body.some(i => i.bt === 'v128' || i.types?.includes('v128'))) ||
+    m.elems.some(e => code(e.offset) || e.init.some(code)) ||
+    m.datas.some(d => code(d.offset))
+  );
+}

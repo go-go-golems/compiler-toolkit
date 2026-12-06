@@ -6,7 +6,8 @@
 // The runtime (runtime.ts: instantiation, linking, tables, globals, traps, the start function) is reused unchanged. It
 // uses a compiled module's `ir` only through `ir.run(name, args, instance)` and `ir.meta`, so the engine gives it a
 // LegalModule: its `run` takes and returns Wasm values and converts them to and from pairs at the boundary
-// (boundary.ts). Inside the legalized code, calls between functions of the same instance pass pairs directly.
+// (boundary.ts). Inside the legalized code, calls between functions of the same instance pass pairs (and a v128's four
+// words) directly.
 
 import type { Module, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import type { WasmIR } from '../ir.ts';

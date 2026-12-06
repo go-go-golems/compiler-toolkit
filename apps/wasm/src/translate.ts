@@ -24,7 +24,8 @@ import type { AnyBuilder, AnyValue, Block as TkBlock, ModuleOf } from '@go-go-go
 import { Wasm, typedParams } from './ir.ts';
 import type { WasmIR } from './ir.ts';
 import { blockSig } from './validate.ts';
-import { SIGS } from './opcodes.ts';
+import { SIGS, SIMD } from './opcodes.ts';
+import { V128_ZERO } from './simd.ts';
 import { WASM2, funcTypes, globalTypes, importCount, tableTypes } from './module.ts';
 import type { Features, Func, FuncType, GlobalType, Instr, TableType, ValType, WasmModule } from './module.ts';
 
@@ -556,10 +557,22 @@ class FuncTranslator {
         this.push(b['ref.is_null'](this.pop()));
         return;
     }
-    // loads, stores and everything else whose signature is fixed: one op of the same name
+    // loads, stores and everything else whose signature is fixed: one op of the same name; a SIMD instruction is an
+    // op of its family (opcodes.ts SIMD) with the instruction's attributes and immediates
     const sig = SIGS.get(op);
     if (!sig) throw new Error(`translate: no translation for ${op}`);
     const args = this.popN(sig.params.length);
+    const simd = SIMD.get(op);
+    if (simd) {
+      const attrs: Record<string, unknown> = { ...simd.attrs };
+      if (ins.align !== undefined) Object.assign(attrs, { offset: ins.offset!, align: ins.align });
+      if (ins.lane !== undefined) attrs.lane = ins.lane;
+      if (ins.lanes) attrs.lanes = Object.freeze(ins.lanes.slice());
+      if (op === 'v128.const') attrs.value = ins.value;
+      const v = Object.keys(attrs).length ? b[simd.kind](...args, attrs) : b[simd.kind](...args);
+      if (sig.results.length) this.push(v);
+      return;
+    }
     const v = ins.align !== undefined ? b[op](...args, { offset: ins.offset!, align: ins.align }) : b[op](...args);
     if (sig.results.length) this.push(v);
   }
@@ -582,6 +595,8 @@ export function constOf(b: AnyBuilder, t: ValType): Value {
       return b['f32.const'](0);
     case 'f64':
       return b['f64.const'](0n);
+    case 'v128':
+      return b['v128.const'](V128_ZERO);
     case 'funcref':
     case 'externref':
       return b['ref.null'](t);

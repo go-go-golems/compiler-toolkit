@@ -20,7 +20,7 @@ RelatedFiles:
       Note: emits the descriptor, the array entries and the SysV entries
 ExternalSources: []
 Summary: "How compiled Wasm code, the runtime library and hosts meet: context layout, function objects, tables, memory, traps, calling conventions, entries and the module descriptor."
-LastUpdated: 2026-12-05T22:03:23.164605946-05:00
+LastUpdated: 2026-12-06T12:00:00-05:00
 WhatFor: "Writing a backend (x86-64 now, RV32 next), a host, or changing the runtime."
 WhenToUse: "Before changing abi.ts, runtime.h or module.ts; when porting the runtime to another target."
 ---
@@ -55,7 +55,7 @@ table of canonical signature ids serve every module in the process.
 | 24 | `instance` | `ctkw_instance*` (0 until instantiated; set means "already instantiated") |
 | 64 | import funcs | one `ctkw_func*` per imported function |
 | … | tables | one `ctkw_table*` per table (imported first) |
-| … | globals | per global: the value (defined; 8 bytes, i32/f32 in the low half) or a pointer to it (imported) |
+| … | globals | per global: the value (defined; 8 bytes, i32/f32 in the low half) or a pointer to it (imported, and every v128 global) |
 | … | type ids | per type of the module: its canonical id (process-wide, from `ctkw_type_id`) |
 | … | function objects | one 48-byte `ctkw_func` per defined function |
 
@@ -124,6 +124,32 @@ no active call, a trap prints and aborts.
   one result gets a global symbol of its name callable from C (it zero-extends i32 arguments and sets r15).
 - **Init entry** (option `initSymbol`, e.g. `bench_init`): `int name(void)` instantiates the module with no imports.
 
+### v128 values (CTK-009 S2)
+
+A module without v128 values is compiled exactly as before (the benchmarks' assembler is unchanged byte for byte);
+these rules apply only where a v128 appears.
+
+- **Registers:** a v128 lives in an xmm register, in the same allocator class as f32 and f64 (the allocator cannot
+  give two classes one register). It is passed like a float: in the next free one of xmm0–7, as SysV passes an
+  `__m128i`, and returned in xmm0. A function that has a v128 value anywhere keeps xmm14 out of allocation as a
+  second scratch register for the longer SIMD sequences (xmm15 is the scratch of every function).
+- **Memory words:** where values are passed in memory, a v128 takes **two 8-byte words, the low 8 bytes first**: stack
+  arguments (beyond xmm7, at the next word offset, so not necessarily 16-byte aligned: read and written with
+  `movdqu`), the results area of a multi-result function (a v128 result at the word after those of the results before
+  it), and the array entry's slots (`slots[k]` the low half, `slots[k+1]` the high half).
+- **Spill slots:** a function with a v128 value has 16-byte spill slots (`movups`), for every class; other functions
+  keep their 8-byte slots (`movsd`). The frame keeps rsp 16-byte aligned, but the slots are read with unaligned
+  moves, so nothing depends on it.
+- **Globals:** a v128 global's context slot always holds a pointer, whether the global is defined or imported. For a
+  defined one, the runtime allocates 16 bytes (16-byte aligned), initializes them from the descriptor (op 0xfd: copy
+  the 16 bytes at the address; 0x23 global.get: copy the imported global's 16 bytes) and stores the pointer in the
+  slot and in `ctkw_global.ptr`. Compiled code loads the pointer, then the value with `movdqu`.
+- **C entries:** `cExports` gives a function with v128 parameters or result a SysV symbol as for floats; from C it
+  is `__m128i name(__m128i, …)` (the same registers). Host functions imported by a module are called with the
+  internal convention, which for register arguments is SysV, so a C host function with `__m128i` parameters works.
+- **Host token:** the spec host (`native/host.c`) reads and prints a v128 as one token of 32 hex digits, byte 15
+  first (the value as a 128-bit little-endian integer); `get` of a v128 global prints the same.
+
 ### The module descriptor `ctkw_module_desc`
 
 A global data symbol in the module, every field 8 bytes (see `runtime.h` `ctkw_module` for the exact order):
@@ -136,7 +162,8 @@ in order with traps; else Wasm 1.0, every segment checked before any is written)
 range of the module (for the signal handler); import counts per kind; the module's name.
 
 A constant expression is a pair (op, value): op 0x41 i32.const, 0x42 i64.const, 0x43 f32.const (bits), 0x44
-f64.const (bits), 0xd0 ref.null, 0xd2 ref.func (function index), 0x23 global.get (global index).
+f64.const (bits), 0xd0 ref.null, 0xd2 ref.func (function index), 0x23 global.get (global index), 0xfd v128.const
+(the address of its 16 bytes, which follow the descriptor's other data).
 
 ### Runtime calls from compiled code (SysV; first argument the context's address)
 

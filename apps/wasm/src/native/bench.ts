@@ -1,13 +1,15 @@
-// native/bench.ts — `npm run bench:build`: compile the benchmark modules (bench/out/<name>.wasm, built by
-// bench/build.ts) with our compiler into shared objects that keep the benchmark driver's contract (bench/README.md,
-// "Plugging in a compiler"): a SysV `bench_run` and a `bench_init` that instantiates the module.
+// native/bench.ts — `npm run bench:build`: compile the benchmark modules (bench/out/<name>.wasm and the SIMD
+// modules <name>.simd.wasm, built by bench/build.ts) with our compiler into shared objects that keep the benchmark
+// driver's contract (bench/README.md, "Plugging in a compiler"): a SysV `bench_run` and a `bench_init` that
+// instantiates the module.
 //
 //   bench/out/ours/<name>.so            the default build (guard-region bounds checks)
 //   bench/out/ours-checked/<name>.so    with an explicit bounds check before every access
+//   bench/out/ours*/<name>.simd.so      the same two builds of the SIMD module
 //
-// Then: node apps/wasm/bench/run.ts --extra ours=apps/wasm/bench/out/ours --extra ours-checked=apps/wasm/bench/out/ours-checked
+// Then: node apps/wasm/bench/run.ts --simd --extra ours=apps/wasm/bench/out/ours --extra ours-checked=apps/wasm/bench/out/ours-checked
 //
-//   options: --only a,b   some benchmarks;  --stats   per-function allocation statistics
+//   options: --only a,b   some benchmarks (each with its SIMD module);  --stats   per-function allocation statistics
 
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -21,7 +23,7 @@ const out = join(dirname(fileURLToPath(import.meta.url)), '../../bench/out');
 const names = readdirSync(out)
   .filter(f => f.endsWith('.wasm'))
   .map(f => f.slice(0, -5))
-  .filter(n => !only || only.includes(n))
+  .filter(n => !only || only.includes(n.replace(/\.simd$/, '')))
   .sort();
 if (!names.length) {
   console.error(`no modules in ${out}: run node apps/wasm/bench/build.ts first`);

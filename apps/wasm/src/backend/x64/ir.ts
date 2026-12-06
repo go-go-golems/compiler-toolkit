@@ -17,6 +17,8 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
+import { simdInfo } from './simd.ts';
+import type { SimdAttrs } from './simd.ts';
 
 /** the caller-saved registers of the internal calling convention (SysV): what a call clobbers */
 export const CALLER_SAVED: readonly string[] = [
@@ -43,6 +45,8 @@ export const LOAD_KINDS: Record<string, { cls: 'g' | 'x'; asm: string; size: str
   u16_64: { cls: 'g', asm: 'movzx', size: 'WORD', w: 32 },
   s32_64: { cls: 'g', asm: 'movsxd', size: 'DWORD', w: 64 },
   u32_64: { cls: 'g', asm: 'mov', size: 'DWORD', w: 32 },
+  // a v128 global (gget/gset; always through its pointer, see abi.ts)
+  v128: { cls: 'x', asm: 'movdqu', size: 'XMMWORD', w: 128 },
 };
 /** store kinds: the instruction, the memory size and the register width */
 export const STORE_KINDS: Record<string, { asm: string; size: string; w: number; cls: 'g' | 'x' }> = {
@@ -157,6 +161,32 @@ export const OPS: Record<string, OpDesc> = {
   // spill code
   spill: { args: 1, attrs: { slot: 'int' }, cls: null, effect: true },
   reload: { args: 0, attrs: { slot: 'int', cls: 'str' }, cls: v => v.attrs.cls, effect: true },
+  // SIMD (x64/simd.ts, CTK-009): one op per Wasm SIMD instruction, `simd` its Wasm name; the table there gives each
+  // its result class, its constraints and its code. Optional attributes: `lane`, `imm` (a constant shift count),
+  // `lanes` (a shuffle's 16 indices), `bytes` (v128.const's 16 bytes).
+  vop: {
+    args: '*',
+    attrs: { simd: 'str', lane: 'int?', imm: 'int?', lanes: 'any?', bytes: 'any?' },
+    cls: v => simdInfo(v.attrs.simd, v.attrs as SimdAttrs).cls,
+    tied: a => simdInfo(a.simd, a).tied,
+    early: a => !!simdInfo(a.simd, a).early,
+    commutative: a => !!simdInfo(a.simd, a).commutative,
+  },
+  // v128 memory accesses at [r15 + index*scale + disp]: loads [index] (v128.load*_lane: [index, v], tied to v), stores [index, v]
+  vload: {
+    args: '*',
+    attrs: { simd: 'str', disp: 'int', scale: 'int', lane: 'int?' },
+    cls: 'x',
+    tied: a => (/_lane$/.test(a.simd) ? 1 : undefined),
+    effect: true,
+  },
+  vstore: { args: 2, attrs: { simd: 'str', disp: 'int', scale: 'int', lane: 'int?' }, cls: null, effect: true },
+  // v128 values where the scalar ops move 8 bytes: incoming and outgoing stack arguments and the results area, at
+  // 8-byte word k (a v128 takes two words)
+  vldarg: { args: 0, attrs: { k: 'int' }, cls: 'x' },
+  voutarg: { args: 1, attrs: { k: 'int' }, cls: null, effect: true },
+  vresload: { args: 0, attrs: { i: 'int' }, cls: 'x', effect: true },
+  vretstore: { args: 2, attrs: { i: 'int' }, cls: null, effect: true },
   // terminators (jump, switch, ret come from tk.frag.edges)
   brt: { args: '*', attrs: { w: 'int', cc: 'str' }, cls: null, terminator: true }, // test a, a; j<cc> then
   brc: { args: '*', attrs: { w: 'int', cc: 'str' }, cls: null, terminator: true }, // cmp a, b; j<cc> then

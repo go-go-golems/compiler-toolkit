@@ -279,6 +279,7 @@ export class Instance {
         case 'i64.const':
         case 'f32.const':
         case 'f64.const':
+        case 'v128.const':
           stack.push(ins.value);
           break;
         case 'ref.null':

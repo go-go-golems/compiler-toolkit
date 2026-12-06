@@ -5,6 +5,12 @@
 // assert_uninstantiable. Modules given in the text format (assert_malformed/assert_invalid with module_type "text")
 // test a text parser, which we do not have: they are skipped.
 //
+// v128 values are given per lane (`lane_type` i8 … f64, one unsigned decimal string per lane, floats as bits) and
+// compared lane by lane, with the NaN classes per float lane.
+//
+// An engine may refuse a valid module it cannot run (a backend without SIMD): its `compile` throws an UnsupportedError.
+// That module, and every command on its instance, counts as "unsupported", not as passed or failed.
+//
 // A refusal (malformed, invalid, unlinkable, a trap) must match the expected message: the message we give must start
 // with the script's text, after mapping Wasm 1.0's older names to 2.0's, and the three messages for a module that
 // ends too early are one class. A refusal with another message still passes (the module was refused, which is what
@@ -14,9 +20,11 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { CompileError, WASM1, WASM2 } from '../module.ts';
+import { CompileError, UnsupportedError, WASM1, WASM2 } from '../module.ts';
 import type { Features } from '../module.ts';
 import { Trap, isNaN32, isNaN64 } from '../numeric.ts';
+import { fromLanes, isV128, lanes } from '../simd.ts';
+import type { Lane, Shape, V128 } from '../simd.ts';
 import { ExternRef, Global, LinkError, Memory, Table, compile, hostFunc, instantiate } from '../runtime.ts';
 import type { Compiled, Extern, Instance } from '../runtime.ts';
 import { LEGALIZATIONS } from '../backend/legalize.ts';
@@ -29,9 +37,8 @@ export function specDir(suite: 'v1' | 'v2'): string {
 export const FEATURES: Record<'v1' | 'v2', Features> = { v1: WASM1, v2: WASM2 };
 
 /** the scripts of a suite that are outside the design's scope, with the reason */
-export function outOfScope(suite: 'v1' | 'v2', file: string): string | null {
-  if (suite === 'v2' && file.startsWith('simd_')) return 'SIMD (v128) is not in phase 1';
-  return null;
+export function outOfScope(_suite: 'v1' | 'v2', _file: string): string | null {
+  return null; // none since SIMD (CTK-009 S1)
 }
 
 export function listScripts(suite: 'v1' | 'v2'): string[] {
@@ -46,6 +53,8 @@ export interface ScriptResult {
   passed: number;
   failed: number;
   skipped: number;
+  /** modules the engine refused as unsupported, and the commands on their instances */
+  unsupported: number;
   mismatches: number;
   failures: string[];
   notes: string[];
@@ -91,6 +100,8 @@ export function spectest(): Map<string, Extern> {
 
 export interface JsonValue {
   type: string;
+  /** v128: the type of the lanes in `value` (i8, i16, i32, i64, f32, f64) */
+  lane_type?: string;
   value?: string | string[];
 }
 export interface Action {
@@ -112,10 +123,25 @@ export interface Command {
 }
 
 class Unsupported extends Error {}
+/** the instance of a module the engine refused (UnsupportedError): commands on it count as unsupported */
+const UNSUPPORTED = Symbol('unsupported');
+
+/** the shape of a v128 value's lanes as the scripts give them */
+const LANE_SHAPE: Record<string, Shape> = { i8: 'i8x16', i16: 'i16x8', i32: 'i32x4', i64: 'i64x2', f32: 'f32x4', f64: 'f64x2' };
+function laneShape(v: JsonValue): Shape {
+  const shape = LANE_SHAPE[v.lane_type ?? ''];
+  if (!shape || !Array.isArray(v.value)) throw new Unsupported(`v128 values with lane type ${v.lane_type}`);
+  return shape;
+}
 
 /** a script's value in the IR's representation */
-function parseValue(v: JsonValue): unknown {
+export function parseValue(v: JsonValue): unknown {
   const s = v.value as string;
+  if (v.type === 'v128') {
+    const shape = laneShape(v);
+    const big = shape === 'i64x2' || shape === 'f64x2';
+    return fromLanes(shape, (v.value as string[]).map((x): Lane => (big ? BigInt(x) : Number(x))));
+  }
   switch (v.type) {
     case 'i32':
       return Number(s) | 0;
@@ -133,13 +159,36 @@ function parseValue(v: JsonValue): unknown {
   throw new Unsupported(`values of type ${v.type}`);
 }
 
-const show = (x: unknown): string =>
-  x === null ? 'null' : x instanceof ExternRef ? `ref.extern ${String(x.value)}` : typeof x === 'object' ? 'ref.func' : String(x);
+/** a result as the failure messages show it; a v128 in the lane type the script expected (`like`), unsigned */
+const show = (x: unknown, like?: JsonValue): string =>
+  x === null
+    ? 'null'
+    : x instanceof ExternRef
+      ? `ref.extern ${String(x.value)}`
+      : isV128(x)
+        ? `v128:${like?.lane_type ?? 'i8'}[${lanes(x, LANE_SHAPE[like?.lane_type ?? ''] ?? 'i8x16', false).join(' ')}]`
+        : typeof x === 'object'
+          ? 'ref.func'
+          : String(x);
+const showExpected = (e: JsonValue): string => (e.type === 'v128' ? `v128:${e.lane_type}[${(e.value as string[]).join(' ')}]` : String(e.value));
+
+/** whether a v128 result matches, lane by lane: exact unsigned lanes, or a NaN class for a float lane */
+export function v128Matches(actual: unknown, e: JsonValue): boolean {
+  if (!isV128(actual)) return false;
+  const shape = laneShape(e);
+  const got = lanes(actual as V128, shape, false);
+  return (e.value as string[]).every((s, i) => {
+    if (s.startsWith('nan:')) return valueMatches(got[i], { type: e.lane_type!, value: s });
+    return typeof got[i] === 'bigint' ? got[i] === BigInt(s) : got[i] === Number(s);
+  });
+}
 
 /** whether a result matches an expected value; NaN classes and exact bits for floats */
 function valueMatches(actual: unknown, e: JsonValue): boolean {
   const s = e.value as string;
   switch (e.type) {
+    case 'v128':
+      return v128Matches(actual, e);
     case 'f32': {
       const a = actual as number;
       if (s === 'nan:canonical') return (a & 0x7fffffff) === 0x7fc00000;
@@ -179,11 +228,15 @@ export function runScript(name: string, opts: RunOptions): ScriptResult {
   const dir = opts.dir ?? specDir(opts.suite);
   const features = FEATURES[opts.suite];
   const script = JSON.parse(readFileSync(join(dir, `${name}.json`), 'utf8')) as { commands: Command[] };
-  const r: ScriptResult = { name, passed: 0, failed: 0, skipped: 0, mismatches: 0, failures: [], notes: [] };
-  const registered = new Map<string, Map<string, Extern>>([['spectest', spectest()]]);
-  const named = new Map<string, Instance>();
-  let current: Instance | null = null;
-  const resolve = (module: string, field: string) => registered.get(module)?.get(field);
+  const r: ScriptResult = { name, passed: 0, failed: 0, skipped: 0, unsupported: 0, mismatches: 0, failures: [], notes: [] };
+  const registered = new Map<string, Map<string, Extern> | typeof UNSUPPORTED>([['spectest', spectest()]]);
+  const named = new Map<string, Instance | typeof UNSUPPORTED>();
+  let current: Instance | typeof UNSUPPORTED | null = null;
+  const resolve = (module: string, field: string) => {
+    const m = registered.get(module);
+    if (m === UNSUPPORTED) throw new UnsupportedError(`imports from ${module}, a module the engine does not support`);
+    return m?.get(field);
+  };
   const load = (file: string) => {
     const c = (opts.compile ?? compile)(new Uint8Array(readFileSync(join(dir, file))), features);
     for (const l of opts.legalize ?? []) {
@@ -210,6 +263,7 @@ export function runScript(name: string, opts: RunOptions): ScriptResult {
   };
   const act = (a: Action): unknown[] => {
     const inst = a.module ? named.get(a.module) : current;
+    if (inst === UNSUPPORTED) throw new UnsupportedError('a module the engine does not support');
     if (!inst) throw new Error(`no module ${a.module ?? '(current)'}`);
     if (a.type === 'get') {
       const g = inst.export(a.field);
@@ -229,13 +283,18 @@ export function runScript(name: string, opts: RunOptions): ScriptResult {
             if (c.name) named.set(c.name, current);
             r.passed++;
           } catch (e) {
-            fail(c, `${c.filename}: ${(e as Error).message}`);
+            if (!(e instanceof UnsupportedError)) fail(c, `${c.filename}: ${(e as Error).message}`);
+            else {
+              current = UNSUPPORTED;
+              if (c.name) named.set(c.name, UNSUPPORTED);
+              throw e;
+            }
           }
           break;
         }
         case 'register': {
           const inst = c.name ? named.get(c.name) : current;
-          if (inst) registered.set(c.as!, inst.exports);
+          if (inst) registered.set(c.as!, inst === UNSUPPORTED ? UNSUPPORTED : inst.exports);
           break;
         }
         case 'action':
@@ -249,7 +308,7 @@ export function runScript(name: string, opts: RunOptions): ScriptResult {
           else
             fail(
               c,
-              `${c.action!.field}(${(c.action!.args ?? []).map(a => a.value).join(', ')}) = [${got.map(show).join(', ')}], expected [${exp.map(e => e.value).join(', ')}]`,
+              `${c.action!.field}(${(c.action!.args ?? []).map(showExpected).join(', ')}) = [${got.map((g, i) => show(g, exp[i])).join(', ')}], expected [${exp.map(showExpected).join(', ')}]`,
             );
           break;
         }
@@ -257,10 +316,10 @@ export function runScript(name: string, opts: RunOptions): ScriptResult {
         case 'assert_exhaustion':
           try {
             const got = act(c.action!);
-            fail(c, `${c.action!.field} returned [${got.map(show).join(', ')}], expected a trap "${c.text}"`);
+            fail(c, `${c.action!.field} returned [${got.map(g => show(g)).join(', ')}], expected a trap "${c.text}"`);
           } catch (e) {
             if (e instanceof Trap) refused(c, e.message);
-            else if (e instanceof Unsupported) throw e;
+            else if (e instanceof Unsupported || e instanceof UnsupportedError) throw e;
             else fail(c, `${c.action!.field} threw ${(e as Error).stack}, expected a trap "${c.text}"`);
           }
           break;
@@ -285,6 +344,7 @@ export function runScript(name: string, opts: RunOptions): ScriptResult {
             instantiate(compiled, resolve);
             fail(c, `${c.filename} was instantiated, expected "${c.text}"`);
           } catch (e) {
+            if (e instanceof UnsupportedError) throw e;
             const ok = c.type === 'assert_unlinkable' ? e instanceof LinkError : e instanceof Trap;
             if (ok) refused(c, (e as Error).message);
             else fail(c, `${c.filename} threw ${(e as Error).stack}`);
@@ -298,6 +358,9 @@ export function runScript(name: string, opts: RunOptions): ScriptResult {
       if (e instanceof Unsupported) {
         r.skipped++;
         r.notes.push(`${name}:${c.line} ${c.type}: skipped: ${e.message}`);
+      } else if (e instanceof UnsupportedError) {
+        r.unsupported++;
+        if (c.type === 'module') r.notes.push(`${name}:${c.line} module: unsupported: ${e.message}`);
       } else fail(c, (e as Error).stack ?? String(e));
     }
   }

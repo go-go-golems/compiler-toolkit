@@ -25,9 +25,9 @@ enum {
   CTKW_TRAP_TABLE_OOB = 10,
 };
 /** value type codes, as in the binary format */
-enum { CTKW_I32 = 0x7f, CTKW_I64 = 0x7e, CTKW_F32 = 0x7d, CTKW_F64 = 0x7c, CTKW_FUNCREF = 0x70, CTKW_EXTERNREF = 0x6f };
-/** constant expression opcodes */
-enum { CTKW_C_I32 = 0x41, CTKW_C_I64 = 0x42, CTKW_C_F32 = 0x43, CTKW_C_F64 = 0x44, CTKW_C_REF_NULL = 0xd0, CTKW_C_REF_FUNC = 0xd2, CTKW_C_GLOBAL_GET = 0x23 };
+enum { CTKW_I32 = 0x7f, CTKW_I64 = 0x7e, CTKW_F32 = 0x7d, CTKW_F64 = 0x7c, CTKW_V128 = 0x7b, CTKW_FUNCREF = 0x70, CTKW_EXTERNREF = 0x6f };
+/** constant expression opcodes; CTKW_C_V128's value is the address of the constant's 16 bytes */
+enum { CTKW_C_I32 = 0x41, CTKW_C_I64 = 0x42, CTKW_C_F32 = 0x43, CTKW_C_F64 = 0x44, CTKW_C_REF_NULL = 0xd0, CTKW_C_REF_FUNC = 0xd2, CTKW_C_GLOBAL_GET = 0x23, CTKW_C_V128 = 0xfd };
 
 // ------------------------------------------------------------------ the descriptor (static data of a compiled module)
 typedef struct { uint64_t op, value; } ctkw_const;
@@ -106,6 +106,7 @@ typedef struct ctkw_memory {
   size_t nmirrors;
 } ctkw_memory;
 
+/** a global: ptr points to its value, 8 bytes (i32 and f32 in the low half), or 16 for a v128 (16-byte aligned) */
 typedef struct ctkw_global {
   uint64_t *ptr;
   uint64_t type, mutable_;

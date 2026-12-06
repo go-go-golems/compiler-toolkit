@@ -89,7 +89,8 @@ export interface Layout32 {
   importFunc(i: number): number;
   /** slot of table i (a table's address) */
   table(i: number): number;
-  /** slot of global i: its value (defined; 8 bytes for i64 and f64, low word first) or its address (imported) */
+  /** slot of global i: its value (defined; 8 bytes for i64 and f64, low word first; 16 for v128, word 0 first) or its
+   * address (imported) */
   global(i: number): number;
   globalImported(i: number): boolean;
   /** slot of type i's canonical id */
@@ -112,7 +113,7 @@ export function layout32(m: WasmModule): Layout32 {
   let at = tables + 4 * nTables;
   const globals: number[] = gts.map((g, i) => {
     const o = at;
-    at += i < nIG ? 4 : g.type === 'i64' || g.type === 'f64' ? 8 : 4;
+    at += i < nIG ? 4 : g.type === 'i64' || g.type === 'f64' ? 8 : g.type === 'v128' ? 16 : 4;
     return o;
   });
   const types = at;

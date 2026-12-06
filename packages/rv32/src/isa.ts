@@ -59,6 +59,8 @@ export interface Inst {
   target?: string;
   sym?: string;
   reloc?: 'hi' | 'lo';
+  /** a PIE instruction's operands in the assembler's order (q and x registers by number, immediates as written) */
+  args?: number[];
 }
 
 // Formats of the base instructions. The letters in `syntax` follow riscv-opc.c: d rd, s rs1, t rs2 (x registers);
@@ -66,7 +68,9 @@ export interface Inst {
 // amount; u a 20-bit immediate; p a branch target; a a jump target; m a rounding mode; E a CSR; Z a 5-bit immediate.
 export type Fmt =
   | 'R' | 'I' | 'SH' | 'L' | 'S' | 'B' | 'U' | 'J' | 'JALR' | 'SYS' | 'FENCE' | 'CSR' | 'CSRI'
-  | 'FR' | 'FRM' | 'FR1M' | 'FR4' | 'FCMP' | 'FX' | 'FXM' | 'XF' | 'XFM' | 'FL' | 'FS';
+  | 'FR' | 'FRM' | 'FR1M' | 'FR4' | 'FCMP' | 'FX' | 'FXM' | 'XF' | 'XFM' | 'FL' | 'FS'
+  // a PIE instruction (pie.ts): its operands are in `args`
+  | 'PIE';
 
 export interface OpInfo {
   name: string;
@@ -80,13 +84,13 @@ const MASK: Record<Fmt, number> = {
   R: 0xfe00707f, I: 0x707f, SH: 0xfe00707f, L: 0x707f, S: 0x707f, B: 0x707f, U: 0x7f, J: 0x7f, JALR: 0x707f,
   SYS: 0xffffffff, FENCE: 0x707f, CSR: 0x707f, CSRI: 0x707f,
   FR: 0xfe00707f, FRM: 0xfe00007f, FR1M: 0xfff0007f, FR4: 0x0600007f, FCMP: 0xfe00707f, FX: 0xfff0707f,
-  FXM: 0xfff0007f, XF: 0xfff0707f, XFM: 0xfff0007f, FL: 0x707f, FS: 0x707f,
+  FXM: 0xfff0007f, XF: 0xfff0707f, XFM: 0xfff0007f, FL: 0x707f, FS: 0x707f, PIE: 0,
 };
 const SYNTAX: Record<Fmt, string> = {
   R: 'd,s,t', I: 'd,s,j', SH: 'd,s,>', L: 'd,o(s)', S: 't,q(s)', B: 's,t,p', U: 'd,u', J: 'd,a', JALR: 'd,o(s)',
   SYS: '', FENCE: 'P,Q', CSR: 'd,E,s', CSRI: 'd,E,Z',
   FR: 'D,S,T', FRM: 'D,S,T,m', FR1M: 'D,S,m', FR4: 'D,S,T,R,m', FCMP: 'd,S,T', FX: 'd,S', FXM: 'd,S,m', XF: 'D,s',
-  XFM: 'D,s,m', FL: 'D,o(s)', FS: 'T,q(s)',
+  XFM: 'D,s,m', FL: 'D,o(s)', FS: 'T,q(s)', PIE: '',
 };
 
 const BASE: [string, Fmt, number][] = [
@@ -243,7 +247,7 @@ export const FREGS: Record<Fmt, [boolean, boolean, boolean, boolean]> = {
   FR: [true, true, true, false], FRM: [true, true, true, false], FR1M: [true, true, false, false],
   FR4: [true, true, true, true], FCMP: [false, true, true, false], FX: [false, true, false, false],
   FXM: [false, true, false, false], XF: [true, false, false, false], XFM: [true, false, false, false],
-  FL: [true, false, false, false], FS: [false, false, true, false],
+  FL: [true, false, false, false], FS: [false, false, true, false], PIE: [false, false, false, false],
 };
 
 /** XOR with a branch's encoding to invert its condition (beq/bne, blt/bge, bltu/bgeu differ in funct3 bit 0). */

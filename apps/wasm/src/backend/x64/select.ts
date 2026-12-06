@@ -19,7 +19,7 @@ import type { AnyBuilder, AnyValue, Block, Fn, Module, ModuleOf } from '@go-go-g
 import { Wasm } from '../../ir.ts';
 import type { WasmIR } from '../../ir.ts';
 import { ARG_TYPE } from '../../ir.ts';
-import { CONVERSIONS, F32_BIN, F32_REL, F32_UN, F64_BIN, F64_REL, F64_UN, I32_BIN, I32_REL, I32_UN, I64_BIN, I64_REL, I64_UN, LOADS, SAT_TRUNC, SIGN_EXT, STORES } from '../../opcodes.ts';
+import { CONVERSIONS, F32_BIN, F32_REL, F32_UN, F64_BIN, F64_REL, F64_UN, I32_BIN, I32_REL, I32_UN, I64_BIN, I64_REL, I64_UN, LOADS, SAT_TRUNC, SIGN_EXT, STORES, simdName } from '../../opcodes.ts';
 import type { FuncType, ValType } from '../../module.ts';
 import type { ModuleMeta } from '../../translate.ts';
 import { CTX, TRAP } from '../abi.ts';
@@ -34,7 +34,9 @@ type B = AnyBuilder;
 type BMap = Map<Block<any>, Block<any>>;
 
 export const clsOfType = (t: ValType | string | undefined): 'g' | 'x' =>
-  t === 'f32' || t === 'f64' ? 'x' : 'g';
+  t === 'f32' || t === 'f64' || t === 'v128' ? 'x' : 'g';
+/** 8-byte words a value of type t takes where values are passed in memory (stack arguments, results, array slots) */
+export const wordsOf = (t: ValType | string): number => (t === 'v128' ? 2 : 1);
 const widthOf = (t: string | undefined): number => (t === 'i32' || t === 'f32' ? 32 : 64);
 
 const fitsI32 = (x: number | bigint): boolean => {
@@ -64,7 +66,7 @@ const STORE_KIND: Record<string, string> = {
   'i32.store': '32', 'i64.store': '64', 'f32.store': 'f32', 'f64.store': 'f64',
   'i32.store8': '8', 'i32.store16': '16', 'i64.store8': '8', 'i64.store16': '16', 'i64.store32': '32',
 };
-const GLOBAL_KIND: Record<string, string> = { i32: 'i32', i64: 'i64', f32: 'f32', f64: 'f64', funcref: 'i64', externref: 'i64' };
+const GLOBAL_KIND: Record<string, string> = { i32: 'i32', i64: 'i64', f32: 'f32', f64: 'f64', funcref: 'i64', externref: 'i64', v128: 'v128' };
 
 /** a precolored copy of x in register r */
 export function fixed(b: B, x: V, r: string): V {
@@ -89,6 +91,8 @@ export interface SelectContext {
 
 /** whether a function type returns its results in memory (more than one result) */
 export const resultsInMemory = (t: FuncType): boolean => t.results.length > 1;
+/** the 8-byte words of a results area */
+export const resultWords = (ts: readonly string[]): number => ts.reduce((n, t) => n + wordsOf(t), 0);
 const resKind = (t: FuncType): string => (t.results.length === 0 ? '' : t.results.length > 1 ? 'm' : clsOfType(t.results[0]));
 
 /** the argument copies of a call (stack arguments stored first, then the registers); `index`: call_indirect's */
@@ -97,11 +101,12 @@ function callArgs(b: B, args: V[], t: FuncType, index?: V): V[] {
   let gi = 0,
     xi = 0,
     k = 0;
-  if (resultsInMemory(t)) regs.push([b.resaddr({ n: t.results.length }), INT_ARGS[gi++]]);
+  if (resultsInMemory(t)) regs.push([b.resaddr({ n: resultWords(t.results) }), INT_ARGS[gi++]]);
   t.params.forEach((ty, i) => {
     const cls = clsOfType(ty);
     if (cls === 'g' && gi < INT_ARGS.length) regs.push([args[i], INT_ARGS[gi++]]);
     else if (cls === 'x' && xi < FLOAT_ARGS.length) regs.push([args[i], FLOAT_ARGS[xi++]]);
+    else if (ty === 'v128') b.voutarg(args[i], { k: (k += 2) - 2 });
     else b.outarg(args[i], { k: k++ });
   });
   const out: V[] = [];
@@ -402,13 +407,15 @@ export function makeSelect(ctx: SelectContext) {
   op('data.drop', (v, b) => void rtcall(b, 'ctkw_data_drop', [b.imm({ w: 32, value: v.attrs.data })], ''));
 
   // ------------------------------------------------------------------ globals
+  // a v128 global's slot always holds a pointer to its value, defined or imported (runtime.c instantiate)
   op('global.get', (v, b) => {
     const g = v.attrs.global;
-    return b.gget({ off: layout.global(g), ty: GLOBAL_KIND[v.attrs.ty], ind: layout.globalImported(g) });
+    return b.gget({ off: layout.global(g), ty: GLOBAL_KIND[v.attrs.ty], ind: layout.globalImported(g) || v.attrs.ty === 'v128' });
   });
   op('global.set', (v, b, [x]) => {
     const g = v.attrs.global;
-    b.gset(x, { off: layout.global(g), ty: GLOBAL_KIND[meta.globals[g].type], ind: layout.globalImported(g) });
+    const ty = meta.globals[g].type;
+    b.gset(x, { off: layout.global(g), ty: GLOBAL_KIND[ty], ind: layout.globalImported(g) || ty === 'v128' });
   });
 
   // ------------------------------------------------------------------ calls
@@ -426,7 +433,12 @@ export function makeSelect(ctx: SelectContext) {
     const c = b.callr(...regs, { table: v.attrs.table, sig: v.attrs.sig, res: resKind(t) });
     return callResult(b, c, t);
   });
-  op('proj', (v, b) => b.resload({ i: v.attrs.index, cls: clsOfType(v.attrs.ty) }));
+  op('proj', (v, b) => {
+    // result i of a call is at the word after those of the results before it
+    const tys = (v.arg(0).attrs.ty as string).split(',');
+    const at = resultWords(tys.slice(0, v.attrs.index));
+    return v.attrs.ty === 'v128' ? b.vresload({ i: at }) : b.resload({ i: at, cls: clsOfType(v.attrs.ty) });
+  });
 
   // ------------------------------------------------------------------ tables and references
   const imm32 = (b: B, x: number) => b.imm({ w: 32, value: x });
@@ -446,6 +458,48 @@ export function makeSelect(ctx: SelectContext) {
     return b.ctxaddr({ off: layout.funcObj(f) });
   });
 
+  // ------------------------------------------------------------------ SIMD (x64/simd.ts has the code of each instruction)
+  const vop = (b: B, simd: string, args: V[], at: Record<string, unknown> = {}): V => b.vop(...args, { simd, ...at });
+  op('v128.const', (v, b) => vop(b, 'v128.const', [], { bytes: [...v.attrs.value] }));
+  for (const k of ['v128.load', 'v128.load_extend', 'v128.load_splat', 'v128.load_zero'])
+    op(k, (v, b, [p]) => {
+      const m = memOperand(b, p, v.attrs.offset);
+      return b.vload(m.index, { simd: simdName(v.kind, v.attrs), disp: m.disp, scale: m.scale });
+    });
+  op('v128.load_lane', (v, b, [p, x]) => {
+    const m = memOperand(b, p, v.attrs.offset);
+    return b.vload(m.index, x, { simd: simdName(v.kind, v.attrs), disp: m.disp, scale: m.scale, lane: v.attrs.lane });
+  });
+  op('v128.store', (v, b, [p, x]) => {
+    const m = memOperand(b, p, v.attrs.offset);
+    b.vstore(m.index, x, { simd: 'v128.store', disp: m.disp, scale: m.scale });
+  });
+  op('v128.store_lane', (v, b, [p, x]) => {
+    const m = memOperand(b, p, v.attrs.offset);
+    b.vstore(m.index, x, { simd: simdName(v.kind, v.attrs), disp: m.disp, scale: m.scale, lane: v.attrs.lane });
+  });
+  op('v128.splat', (v, b, [x]) => vop(b, simdName(v.kind, v.attrs), [x]));
+  op('v128.extract_lane', (v, b, [x]) => {
+    // a float's lane 0 is the scalar as it is (what lies above it does not matter): a copy the allocator may remove
+    if ((v.attrs.shape === 'f32x4' || v.attrs.shape === 'f64x2') && v.attrs.lane === 0) return b.copy(x);
+    return vop(b, simdName(v.kind, v.attrs), [x], { lane: v.attrs.lane });
+  });
+  op('v128.replace_lane', (v, b, [x, y]) => vop(b, simdName(v.kind, v.attrs), [x, y], { lane: v.attrs.lane }));
+  op('v128.shuffle', (v, b, [x, y]) => {
+    // one operand when only one is read (both the same value, or every index on one side): its indices below 16
+    const lanes: number[] = [...v.attrs.lanes];
+    if (v.arg(0) === v.arg(1)) return vop(b, 'i8x16.shuffle', [x], { lanes: lanes.map(l => l % 16) });
+    if (lanes.every(l => l < 16)) return vop(b, 'i8x16.shuffle', [x], { lanes });
+    if (lanes.every(l => l >= 16)) return vop(b, 'i8x16.shuffle', [y], { lanes: lanes.map(l => l - 16) });
+    return vop(b, 'i8x16.shuffle', [x, y], { lanes });
+  });
+  op('v128.bitselect', (v, b, args) => vop(b, 'v128.bitselect', args));
+  for (const k of ['v128.unop', 'v128.binop', 'v128.compare', 'v128.test']) op(k, (v, b, args) => vop(b, simdName(v.kind, v.attrs), args));
+  op('v128.shift', (v, b, [x, n]) => {
+    const k = immOf(v.arg(1));
+    return k !== null ? vop(b, simdName(v.kind, v.attrs), [x], { imm: k }) : vop(b, simdName(v.kind, v.attrs), [x, n]);
+  });
+
   return {
     run(mod: ModuleOf<WasmIR>): Module<any> {
       const out = L.run(mod) as Module<any>;
@@ -462,6 +516,8 @@ function finishFunction(f: Fn<any>, src: Fn<any>): void {
   const t: FuncType = { params: src.meta.params, results: src.meta.results };
   f.meta.index = src.meta.index;
   f.meta.type = t;
+  // a function with v128 values spills xmm registers whole and keeps xmm14 as a second scratch (x64/module.ts)
+  f.meta.v128 = [...t.params, ...t.results].includes('v128') || (src.values() as V[]).some(v => v.type === 'v128' || v.kind.startsWith('v128.'));
   const entry = f.entry;
   const first = entry.values()[0] as V;
   const b = f.builder(first) as unknown as B;
@@ -475,7 +531,7 @@ function finishFunction(f: Fn<any>, src: Fn<any>): void {
     const cls = clsOfType(ty);
     if (cls === 'g' && gi < INT_ARGS.length) return INT_ARGS[gi++];
     if (cls === 'x' && xi < FLOAT_ARGS.length) return FLOAT_ARGS[xi++];
-    return k++;
+    return (k += wordsOf(ty)) - wordsOf(ty);
   });
   // the registers first (all precolored at the entry), then their copies
   const entries = locs.map((l, i) => {
@@ -489,7 +545,8 @@ function finishFunction(f: Fn<any>, src: Fn<any>): void {
   if (sretEntry) sret = b.copy(sretEntry);
   f.params.forEach((p: V, i: number) => {
     const l = locs[i];
-    const c = typeof l === 'string' ? b.copy(entries[i]) : b.ldarg({ k: l, cls: clsOfType(t.params[i]) });
+    const c =
+      typeof l === 'string' ? b.copy(entries[i]) : t.params[i] === 'v128' ? b.vldarg({ k: l }) : b.ldarg({ k: l, cls: clsOfType(t.params[i]) });
     p.replaceUses(c);
   });
   for (const blk of f.blocks) {
@@ -500,7 +557,12 @@ function finishFunction(f: Fn<any>, src: Fn<any>): void {
       r.setArg(0, fixed(rb, r.args[0], clsOfType(t.results[0]) === 'g' ? 'rax' : 'xmm0'));
     } else if (r.args.length > 1) {
       const rb = f.builder(r) as unknown as B;
-      r.args.forEach((x: V, i: number) => rb.retstore(sret!, x, { i }));
+      let at = 0;
+      r.args.forEach((x: V, i: number) => {
+        if (t.results[i] === 'v128') rb.vretstore(sret!, x, { i: at });
+        else rb.retstore(sret!, x, { i: at });
+        at += wordsOf(t.results[i]);
+      });
       r.erase();
       (f.builder(blk) as unknown as B).ret();
     }

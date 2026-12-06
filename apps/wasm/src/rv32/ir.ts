@@ -20,6 +20,9 @@
 //   global.get_pair {global}               an i64 or f64 global as (lo, hi), a tuple
 //   global.set_pair(lo, hi) {global}       its value from two words
 //   f64.split(x), f64.join(lo, hi)         bridges between the i64 pass and the f64 pass (reinterpret); none remain
+//   i64.split(x), i64.join(lo, hi)         bridges between the v128 pass and the i64 pass (i64x2 lanes); none remain
+//   global.get_v128 {global}               a v128 global as its four words, a tuple
+//   global.set_v128(w0, w1, w2, w3) {global}  its value from four words
 //
 // `call` and `call_indirect` keep their attributes but use the legalized convention: their arguments and results are
 // the flattened legal values (an i64 or f64 argument is two i32 arguments, low word first), and `ty` lists the legal
@@ -33,7 +36,8 @@ import { trap } from '../numeric.ts';
 import { sameFuncType } from '../module.ts';
 import { FuncInst, invoke } from '../runtime.ts';
 import type { Instance } from '../runtime.ts';
-import { fromLegal, hi32, join, lo32, toLegal } from './boundary.ts';
+import { fromLegal, hi32, join, lo32, toLegal, v128Words, wordsV128 } from './boundary.ts';
+import type { V128 } from '../simd.ts';
 import type { Split } from './boundary.ts';
 import { callHelper } from './helpers.ts';
 import { div, divu, fcmp, fcvtSW, fcvtWS, fminmax, fsgnj, fsgnjn, fsgnjx, mulh, mulhu, rem, remu, RM } from './riscv.ts';
@@ -185,6 +189,23 @@ R.op('global.set_pair', {
 });
 R.op('f64.split', { args: 1, type: 'tuple', eval: ([x]) => [lo32(x), hi32(x)] });
 R.op('f64.join', { args: 2, type: 'f64', eval: ([lo, hi]) => join('f64', lo, hi) });
+R.op('i64.split', { args: 1, type: 'tuple', eval: ([x]) => [lo32(x), hi32(x)] });
+R.op('i64.join', { args: 2, type: 'i64', eval: ([lo, hi]) => join('i64', lo, hi) });
+R.op('global.get_v128', {
+  attrs: { global: 'int' },
+  effect: 'read',
+  type: 'tuple',
+  eval: (_, { global }, ctx: Instance) => v128Words(ctx.globals[global].value as V128),
+});
+R.op('global.set_v128', {
+  args: 4,
+  attrs: { global: 'int' },
+  effect: 'write',
+  result: false,
+  eval: (ws, { global }, ctx: Instance) => {
+    ctx.globals[global].value = wordsV128(ws as number[]);
+  },
+});
 
 // ------------------------------------------------------------------ calls, with the legalized convention
 R.op('call', {

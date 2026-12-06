@@ -1,15 +1,18 @@
 // spec/native.ts — the spec scripts on native code: every module of a script compiled to x86-64 (backend/compile.ts),
 // linked into a shared object against the runtime, and the script's commands run by the native host (native/host.c),
-// one host process per script. Results are compared bit for bit, as the interpreter runner does; malformed and
-// invalid modules are refused by the front end, as there.
+// one host process per script. Results are compared bit for bit, as the interpreter runner does (a v128 lane by lane,
+// with the NaN classes per float lane); malformed and invalid modules are refused by the front end, as there. A module
+// the backend does not support (an UnsupportedError) is counted as unsupported, with every command on its instance.
 
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { compileWasm } from '../backend/compile.ts';
-import { CompileError } from '../module.ts';
+import { CompileError, UnsupportedError } from '../module.ts';
 import { linkAll } from '../native/build.ts';
-import { FEATURES, messageMatches, specDir } from './runner.ts';
+import { FEATURES, messageMatches, parseValue, specDir, v128Matches } from './runner.ts';
+import { v128 } from '../simd.ts';
+import type { V128 } from '../simd.ts';
 import type { Command, JsonValue, ScriptResult } from './runner.ts';
 
 export interface NativeOptions {
@@ -37,9 +40,16 @@ class Unsupported extends Error {}
 
 const hexName = (s: string): string => 'x' + Buffer.from(s, 'utf8').toString('hex');
 
+/** a v128 as the host writes it: 32 hex digits, byte 15 first */
+const hex128 = (x: V128): string => [...x].reverse().map(b => b.toString(16).padStart(2, '0')).join('');
+/** the host's v128 token, read back as bytes */
+const fromBits128 = (bits: bigint): V128 => v128(Array.from({ length: 16 }, (_, i) => Number((bits >> BigInt(8 * i)) & 0xffn)));
+
 function encodeArg(v: JsonValue): string {
   const s = v.value as string;
   switch (v.type) {
+    case 'v128':
+      return hex128(parseValue(v) as V128);
     case 'i32':
     case 'f32':
       return (Number(s) >>> 0).toString(16);
@@ -58,6 +68,8 @@ function resultMatches(bits: bigint, e: JsonValue): boolean {
   const s = e.value as string;
   const lo = Number(bits & 0xffffffffn);
   switch (e.type) {
+    case 'v128':
+      return v128Matches(fromBits128(bits), e);
     case 'i32':
       return lo === Number(s) >>> 0;
     case 'i64':
@@ -83,7 +95,7 @@ export async function runScriptNative(name: string, opts: NativeOptions): Promis
   const dir = opts.dir ?? specDir(opts.suite);
   const features = FEATURES[opts.suite];
   const script = JSON.parse(readFileSync(join(dir, `${name}.json`), 'utf8')) as { commands: Command[] };
-  const r: ScriptResult = { name, passed: 0, failed: 0, skipped: 0, mismatches: 0, failures: [], notes: [] };
+  const r: ScriptResult = { name, passed: 0, failed: 0, skipped: 0, unsupported: 0, mismatches: 0, failures: [], notes: [] };
   const work = join(opts.work, opts.suite, name);
   mkdirSync(work, { recursive: true });
 
@@ -102,7 +114,7 @@ export async function runScriptNative(name: string, opts: NativeOptions): Promis
   };
 
   // compile every module the script instantiates, then link them all
-  type Built = { so: string } | { error: Error };
+  type Built = { so: string; imports: string[] } | { error: Error } | { unsupported: string };
   const built = new Map<string, Built>();
   const toLink: { asm: string; so: string; file: string }[] = [];
   for (const c of script.commands) {
@@ -113,9 +125,9 @@ export async function runScriptNative(name: string, opts: NativeOptions): Promis
       const base = join(work, file.replace(/\.wasm$/, ''));
       writeFileSync(`${base}.s`, out.asm);
       toLink.push({ asm: `${base}.s`, so: `${base}.so`, file });
-      built.set(file, { so: `${base}.so` });
+      built.set(file, { so: `${base}.so`, imports: out.module.imports.map(i => i.module) });
     } catch (e) {
-      built.set(file, { error: e as Error });
+      built.set(file, e instanceof UnsupportedError ? { unsupported: e.message } : { error: e as Error });
     }
   }
   const linked = await linkAll(toLink, opts.libDir, opts.jobs ?? 4);
@@ -133,6 +145,18 @@ export async function runScriptNative(name: string, opts: NativeOptions): Promis
   const named = new Map<string, number>();
   let current: number | null = null;
   let nextId = 0;
+  /** the id of an instance the backend could not make (an unsupported module), and the names it was registered as */
+  const UNSUPPORTED = -1;
+  const unsupportedNames = new Set<string>();
+  /** a command on an unsupported instance counts as unsupported */
+  const onUnsupported = (c: Command): boolean => {
+    if (instanceOf(c) !== UNSUPPORTED) return false;
+    r.unsupported++;
+    return true;
+  };
+  /** a built module, or why it is unsupported: its own content, or an import from an unsupported module */
+  const unsupportedWhy = (b: Built): string | null =>
+    'unsupported' in b ? b.unsupported : 'imports' in b && b.imports.some(m => unsupportedNames.has(m)) ? 'imports from an unsupported module' : null;
   const instanceOf = (c: Command): number | null => (c.action!.module ? (named.get(c.action!.module) ?? null) : current);
   const action = (c: Command, on: (reply: string) => void) => {
     const a = c.action!;
@@ -149,6 +173,14 @@ export async function runScriptNative(name: string, opts: NativeOptions): Promis
         case 'module': {
           current = null;
           const b = built.get(c.filename!)!;
+          const why = unsupportedWhy(b);
+          if (why !== null) {
+            r.unsupported++;
+            r.notes.push(`${name}:${c.line} module: unsupported: ${why}`);
+            current = UNSUPPORTED;
+            if (c.name) named.set(c.name, UNSUPPORTED);
+            break;
+          }
           if ('error' in b) {
             fail(c, `${c.filename}: ${b.error.message}`);
             break;
@@ -156,20 +188,23 @@ export async function runScriptNative(name: string, opts: NativeOptions): Promis
           const id = nextId++;
           current = id;
           if (c.name) named.set(c.name, id);
-          send(c, `instantiate ${id} ${b.so}`, reply => (reply === 'ok' ? r.passed++ : fail(c, `${c.filename}: ${reply}`)));
+          send(c, `instantiate ${id} ${(b as { so: string }).so}`, reply => (reply === 'ok' ? r.passed++ : fail(c, `${c.filename}: ${reply}`)));
           break;
         }
         case 'register': {
           const id = c.name ? named.get(c.name) : current;
-          if (id !== undefined && id !== null) send(c, `register ${id} ${hexName(c.as!)}`, () => {});
+          if (id === UNSUPPORTED) unsupportedNames.add(c.as!);
+          else if (id !== undefined && id !== null) send(c, `register ${id} ${hexName(c.as!)}`, () => {});
           break;
         }
         case 'action':
+          if (onUnsupported(c)) break;
           action(c, reply => (reply.startsWith('ok') ? r.passed++ : fail(c, `${call(c)}: ${reply}`)));
           break;
         case 'assert_return': {
+          if (onUnsupported(c)) break;
           const exp = c.expected ?? [];
-          for (const e of exp) if (!['i32', 'i64', 'f32', 'f64', 'externref', 'funcref'].includes(e.type)) throw new Unsupported(`values of type ${e.type}`);
+          for (const e of exp) if (!['i32', 'i64', 'f32', 'f64', 'v128', 'externref', 'funcref'].includes(e.type)) throw new Unsupported(`values of type ${e.type}`);
           action(c, reply => {
             const [k, ...vals] = reply.split(' ');
             const expected = `expected [${exp.map(e => `${e.type}:${e.value}`).join(', ')}]`;
@@ -183,6 +218,7 @@ export async function runScriptNative(name: string, opts: NativeOptions): Promis
         }
         case 'assert_trap':
         case 'assert_exhaustion':
+          if (onUnsupported(c)) break;
           action(c, reply => {
             const m = /^trap (\d+) (.*)$/.exec(reply);
             if (m) refused(c, m[2]);
@@ -200,18 +236,23 @@ export async function runScriptNative(name: string, opts: NativeOptions): Promis
             fail(c, `${c.filename} was accepted, expected "${c.text}"`);
           } catch (e) {
             if (e instanceof CompileError) refused(c, e.message);
+            else if (e instanceof UnsupportedError) fail(c, `${c.filename} was accepted (then not supported by the backend), expected "${c.text}"`);
             else fail(c, `${c.filename} threw ${(e as Error).stack}`);
           }
           break;
         case 'assert_unlinkable':
         case 'assert_uninstantiable': {
           const b = built.get(c.filename!)!;
+          if (unsupportedWhy(b) !== null) {
+            r.unsupported++;
+            break;
+          }
           if ('error' in b) {
             fail(c, `${c.filename}: ${b.error.message}`);
             break;
           }
           const want = c.type === 'assert_unlinkable' ? 'link' : 'trap';
-          send(c, `instantiate ${nextId++} ${b.so}`, reply => {
+          send(c, `instantiate ${nextId++} ${(b as { so: string }).so}`, reply => {
             const m = /^(link|trap \d+) (.*)$/.exec(reply);
             if (m && m[1].startsWith(want)) refused(c, m[2]);
             else fail(c, `${c.filename}: ${reply}, expected ${want} "${c.text}"`);

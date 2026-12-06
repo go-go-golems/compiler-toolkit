@@ -47,11 +47,14 @@ if (!suites.length) suites.push('v1', 'v2');
 let failedAny = false;
 for (const suite of suites) {
   const scripts = listScripts(suite).filter(s => !only.length || only.includes(s));
-  const total = { passed: 0, failed: 0, skipped: 0, mismatches: 0 };
+  const total = { passed: 0, failed: 0, skipped: 0, unsupported: 0, mismatches: 0 };
+  const unsupported: string[] = [];
   const outside: string[] = [];
   const failing: string[] = [];
   console.log(`== ${suite}${native ? ` (native${checked ? ', checked' : ''})` : rv32emu ? ' (rv32 emulator)' : rv32board ? ' (rv32 on the ESP32-P4)' : ''}`);
-  console.log(`${'script'.padEnd(34)} ${'passed'.padStart(7)} ${'failed'.padStart(7)} ${'skipped'.padStart(7)} ${'msg≠'.padStart(5)} ${'ms'.padStart(7)}`);
+  console.log(
+    `${'script'.padEnd(34)} ${'passed'.padStart(7)} ${'failed'.padStart(7)} ${'skipped'.padStart(7)} ${'unsup'.padStart(7)} ${'msg≠'.padStart(5)} ${'ms'.padStart(7)}`,
+  );
   for (const name of scripts) {
     const why = outOfScope(suite, name);
     if (why) {
@@ -69,11 +72,11 @@ for (const suite of suites) {
             ? runScriptRv32Board(name, { suite, verbose, port, opt })
             : runScript(name, { suite, verbose, legalize, ...engine });
     } catch (e) {
-      r = { name, passed: 0, failed: 1, skipped: 0, mismatches: 0, failures: [`${name}: ${(e as Error).stack}`], notes: [] };
+      r = { name, passed: 0, failed: 1, skipped: 0, unsupported: 0, mismatches: 0, failures: [`${name}: ${(e as Error).stack}`], notes: [] };
     }
     const ms = Math.round(performance.now() - t0);
     console.log(
-      `${name.padEnd(34)} ${String(r.passed).padStart(7)} ${String(r.failed).padStart(7)} ${String(r.skipped).padStart(7)} ${String(r.mismatches).padStart(5)} ${String(ms).padStart(7)}`,
+      `${name.padEnd(34)} ${String(r.passed).padStart(7)} ${String(r.failed).padStart(7)} ${String(r.skipped).padStart(7)} ${String(r.unsupported).padStart(7)} ${String(r.mismatches).padStart(5)} ${String(ms).padStart(7)}`,
     );
     if (!verbose) for (const f of r.failures.slice(0, 5)) console.log(`    ${f.split('\n')[0]}`);
     if (!verbose && r.failures.length > 5) console.log(`    … ${r.failures.length - 5} more`);
@@ -81,12 +84,16 @@ for (const suite of suites) {
     total.passed += r.passed;
     total.failed += r.failed;
     total.skipped += r.skipped;
+    total.unsupported += r.unsupported;
+    if (r.unsupported) unsupported.push(name);
     total.mismatches += r.mismatches;
     if (r.failed) failing.push(name);
   }
   console.log(
     `${suite}: ${total.passed} passed, ${total.failed} failed, ${total.skipped} skipped (text-format modules and unsupported values), ${total.mismatches} refused with another message`,
   );
+  if (total.unsupported)
+    console.log(`${suite}: ${total.unsupported} unsupported by this engine (modules it refuses and the commands on them), in ${unsupported.length} scripts`);
   console.log(`${suite}: scripts failing: ${failing.length ? failing.join(' ') : 'none'}`);
   if (outside.length) console.log(`${suite}: scripts out of scope (${outside.length}): ${outside.join(' ')}`);
   if (total.failed) failedAny = true;

@@ -7,6 +7,7 @@
 //   decodeC(half) -> { name, word } | null    decodeAt(bytes, off) -> Decoded | null (2 or 4 bytes)
 //   disasm(bytes, base, { from, to }) -> lines "addr:  hex  text"
 import { OPS, XNAMES, FNAMES, RM_NAMES, CSR, encode32, type OpInfo, type Fmt } from './isa.ts';
+import { PIE_OPCODES, decodePie, formatPie } from './pie.ts';
 
 export interface Decoded {
   /** base mnemonic (the expansion's, for a compressed instruction) */
@@ -24,6 +25,8 @@ export interface Decoded {
   rm: number;
   csr: number;
   fmt: Fmt;
+  /** a PIE instruction's operands (fmt 'PIE'), in the assembler's order */
+  args?: number[];
 }
 
 // ------------------------------------------------------------------ 32-bit
@@ -48,6 +51,10 @@ export const jalOffset = (w: number): number => ((w >> 31) << 20) | (w & 0xff000
 export function decode32(w: number): Decoded | null {
   w >>>= 0;
   if ((w & 3) !== 3) return null;
+  if (PIE_OPCODES.has(w & 0x7f)) {
+    const p = decodePie(w);
+    return p && { op: p.name, name: p.name, size: 4, word: w, rd: 0, rs1: 0, rs2: 0, rs3: 0, imm: 0, rm: 0, csr: 0, fmt: 'PIE', args: p.args };
+  }
   const list = byOpcode.get(w & 0x7f);
   if (!list) return null;
   const o = list.find((c) => ((w & c.mask) >>> 0) === c.match);
@@ -185,6 +192,7 @@ const fence = (b: number) => [...'iorw'].filter((_, i) => b & (8 >> i)).join('')
 export function format(d: Decoded, pc: number): string {
   const n = d.name;
   if (d.size === 2) return n + formatC(d, pc);
+  if (d.fmt === 'PIE') return `${n}\t${formatPie(d.op, d.args!)}`;
   const o = OPS[d.op]!;
   if (d.word === 0xc0001073) return 'unimp'; // csrrw zero, cycle, zero: riscv-opc.c's unimp, not an alias
   const rm = RM_NAMES[d.rm] || hex(d.rm);

@@ -122,8 +122,9 @@ four builds:
 - gcc -O2 and clang -O2, native: the baseline;
 - clang `--target=wasm32` -O2 on our x86-64 backend;
 - ctk-c -O1 on our x86-64 backend.
-The ratios are against native gcc. Timed runs go to the pve bench VM (scripts 12 and 13: one lock, a quiet VM, steal
-time recorded), never to uu or the laptop. The results go to the benchmark dashboard next to the kernel benchmarks, and
+The ratios are against native gcc. Timed runs go to uu (since 2026-12-06: "move all tests from pve to uu which is
+beefy beefy"), on its reserved L3 group through `19-uu-timed.sh` (one lock, pinned to CPU 15, stray processes moved
+to the throughput CPUs, interference and the effective clock recorded), never to the laptop. The results go to the benchmark dashboard next to the kernel benchmarks, and
 on the board, CoreMark and Embench against Espressif's published gcc scores.
 
 ## The reproduction script

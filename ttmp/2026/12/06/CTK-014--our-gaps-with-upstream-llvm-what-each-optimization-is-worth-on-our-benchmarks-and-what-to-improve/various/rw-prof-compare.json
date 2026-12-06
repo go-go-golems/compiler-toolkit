@@ -1,0 +1,978 @@
+{
+ "coremark": {
+  "totals": {
+   "gcc": 6915906373,
+   "clang": 7831674238,
+   "ref": 8666799033,
+   "ctkc": 12304324430
+  },
+  "ratios": {
+   "gcc": 1.0,
+   "clang": 1.132,
+   "ref": 1.253,
+   "ctkc": 1.779
+  },
+  "ctkc_over_ref": 1.42,
+  "hot": [
+   {
+    "gcc": 1493600000,
+    "clang": 2642080000,
+    "ref": 2825920000,
+    "ctkc": 3745120000,
+    "function": "core_state_transition",
+    "share_ctkc": 0.3044,
+    "ctkc_over_ref": 1.325,
+    "excess_share": 0.2527
+   },
+   {
+    "gcc": null,
+    "clang": null,
+    "ref": null,
+    "ctkc": 2300961576,
+    "function": "crcu8",
+    "share_ctkc": 0.187,
+    "ctkc_over_ref": null,
+    "excess_share": 0.6326
+   },
+   {
+    "gcc": null,
+    "clang": null,
+    "ref": null,
+    "ctkc": 1362460000,
+    "function": "core_list_find",
+    "share_ctkc": 0.1107,
+    "ctkc_over_ref": null,
+    "excess_share": 0.3746
+   },
+   {
+    "gcc": 1017520000,
+    "clang": null,
+    "ref": null,
+    "ctkc": 1244240000,
+    "function": "matrix_mul_matrix_bitextract",
+    "share_ctkc": 0.1011,
+    "ctkc_over_ref": null,
+    "excess_share": 0.3421
+   },
+   {
+    "gcc": 667600000,
+    "clang": null,
+    "ref": null,
+    "ctkc": 894320000,
+    "function": "matrix_mul_matrix",
+    "share_ctkc": 0.0727,
+    "ctkc_over_ref": null,
+    "excess_share": 0.2459
+   },
+   {
+    "gcc": null,
+    "clang": null,
+    "ref": null,
+    "ctkc": 750720000,
+    "function": "core_list_reverse",
+    "share_ctkc": 0.061,
+    "ctkc_over_ref": null,
+    "excess_share": 0.2064
+   },
+   {
+    "gcc": 218641168,
+    "clang": null,
+    "ref": null,
+    "ctkc": 512685339,
+    "function": "core_list_mergesort",
+    "share_ctkc": 0.0417,
+    "ctkc_over_ref": null,
+    "excess_share": 0.1409
+   },
+   {
+    "gcc": null,
+    "clang": null,
+    "ref": null,
+    "ctkc": 418240000,
+    "function": "matrix_sum",
+    "share_ctkc": 0.034,
+    "ctkc_over_ref": null,
+    "excess_share": 0.115
+   },
+   {
+    "gcc": 192480000,
+    "clang": 188960000,
+    "ref": 271840000,
+    "ctkc": 270960000,
+    "function": "core_bench_state",
+    "share_ctkc": 0.022,
+    "ctkc_over_ref": 0.997,
+    "excess_share": -0.0002
+   },
+   {
+    "gcc": 1588980000,
+    "clang": 1934907752,
+    "ref": 2141762052,
+    "ctkc": 168120000,
+    "function": "core_bench_list",
+    "share_ctkc": 0.0137,
+    "ctkc_over_ref": 0.078,
+    "excess_share": -0.5426
+   },
+   {
+    "gcc": null,
+    "clang": null,
+    "ref": null,
+    "ctkc": 128800000,
+    "function": "matrix_add_const",
+    "share_ctkc": 0.0105,
+    "ctkc_over_ref": null,
+    "excess_share": 0.0354
+   },
+   {
+    "gcc": 90880122,
+    "clang": 93082483,
+    "ref": 100767203,
+    "ctkc": 114011923,
+    "function": "calc_func",
+    "share_ctkc": 0.0093,
+    "ctkc_over_ref": 1.131,
+    "excess_share": 0.0036
+   }
+  ]
+ },
+ "lua-fib": {
+  "totals": {
+   "gcc": 685863380,
+   "clang": 669647771,
+   "ref": 799502366,
+   "ctkc": 1515930386
+  },
+  "ratios": {
+   "gcc": 1.0,
+   "clang": 0.976,
+   "ref": 1.166,
+   "ctkc": 2.21
+  },
+  "ctkc_over_ref": 1.896,
+  "hot": [
+   {
+    "gcc": 526391722,
+    "clang": 534469323,
+    "ref": 647555995,
+    "ctkc": 1056822332,
+    "function": "luaV_execute",
+    "share_ctkc": 0.6971,
+    "ctkc_over_ref": 1.632,
+    "excess_share": 0.5713
+   },
+   {
+    "gcc": 158860629,
+    "clang": 134627434,
+    "ref": 150782591,
+    "ctkc": 204633339,
+    "function": "luaD_precall'2",
+    "share_ctkc": 0.135,
+    "ctkc_over_ref": 1.357,
+    "excess_share": 0.0752
+   },
+   {
+    "gcc": null,
+    "clang": null,
+    "ref": null,
+    "ctkc": 96954552,
+    "function": "[runtime] ctkw_memory_copy",
+    "share_ctkc": 0.064,
+    "ctkc_over_ref": null,
+    "excess_share": 0.1353
+   },
+   {
+    "gcc": null,
+    "clang": null,
+    "ref": null,
+    "ctkc": 75391632,
+    "function": "prepCallInfo",
+    "share_ctkc": 0.0497,
+    "ctkc_over_ref": null,
+    "excess_share": 0.1052
+   },
+   {
+    "gcc": null,
+    "clang": null,
+    "ref": null,
+    "ctkc": 70025421,
+    "function": "[libc] __memcpy_avx_unaligned_erms",
+    "share_ctkc": 0.0462,
+    "ctkc_over_ref": null,
+    "excess_share": 0.0977
+   },
+   {
+    "gcc": null,
+    "clang": null,
+    "ref": null,
+    "ctkc": 10772733,
+    "function": "[unknown] 0x0000000004845380",
+    "share_ctkc": 0.0071,
+    "ctkc_over_ref": null,
+    "excess_share": 0.015
+   }
+  ]
+ },
+ "lua-spectral": {
+  "totals": {
+   "gcc": 1065473270,
+   "clang": 1055759392,
+   "ref": 1274828658,
+   "ctkc": 2670568658
+  },
+  "ratios": {
+   "gcc": 1.0,
+   "clang": 0.991,
+   "ref": 1.196,
+   "ctkc": 2.506
+  },
+  "ctkc_over_ref": 2.095,
+  "hot": [
+   {
+    "gcc": 969912039,
+    "clang": 974974188,
+    "ref": 1183469283,
+    "ctkc": 2236638195,
+    "function": "luaV_execute",
+    "share_ctkc": 0.8375,
+    "ctkc_over_ref": 1.89,
+    "excess_share": 0.7546
+   },
+   {
+    "gcc": null,
+    "clang": null,
+    "ref": null,
+    "ctkc": 144335682,
+    "function": "[runtime] ctkw_memory_copy",
+    "share_ctkc": 0.054,
+    "ctkc_over_ref": null,
+    "excess_share": 0.1034
+   },
+   {
+    "gcc": 94404354,
+    "clang": 80003480,
+    "ref": 89603828,
+    "ctkc": 121605123,
+    "function": "luaD_precall'2",
+    "share_ctkc": 0.0455,
+    "ctkc_over_ref": 1.357,
+    "excess_share": 0.0229
+   },
+   {
+    "gcc": null,
+    "clang": null,
+    "ref": null,
+    "ctkc": 104247228,
+    "function": "[libc] __memcpy_avx_unaligned_erms",
+    "share_ctkc": 0.039,
+    "ctkc_over_ref": null,
+    "excess_share": 0.0747
+   },
+   {
+    "gcc": null,
+    "clang": null,
+    "ref": null,
+    "ctkc": 44802250,
+    "function": "prepCallInfo",
+    "share_ctkc": 0.0168,
+    "ctkc_over_ref": null,
+    "excess_share": 0.0321
+   },
+   {
+    "gcc": null,
+    "clang": null,
+    "ref": null,
+    "ctkc": 16037303,
+    "function": "[unknown] 0x0000000004845380",
+    "share_ctkc": 0.006,
+    "ctkc_over_ref": null,
+    "excess_share": 0.0115
+   }
+  ]
+ },
+ "lua-strings": {
+  "totals": {
+   "gcc": 709718310,
+   "clang": 698979754,
+   "ref": 842856614,
+   "ctkc": 1082340525
+  },
+  "ratios": {
+   "gcc": 1.0,
+   "clang": 0.985,
+   "ref": 1.188,
+   "ctkc": 1.525
+  },
+  "ctkc_over_ref": 1.284,
+  "hot": [
+   {
+    "gcc": 59145732,
+    "clang": 62110303,
+    "ref": 73566087,
+    "ctkc": 138508486,
+    "function": "luaV_execute",
+    "share_ctkc": 0.128,
+    "ctkc_over_ref": 1.883,
+    "excess_share": 0.2712
+   },
+   {
+    "gcc": 56669921,
+    "clang": 69996288,
+    "ref": 86543751,
+    "ctkc": 61469165,
+    "function": "match",
+    "share_ctkc": 0.0568,
+    "ctkc_over_ref": 0.71,
+    "excess_share": -0.1047
+   },
+   {
+    "gcc": null,
+    "clang": null,
+    "ref": 56955194,
+    "ctkc": 55627998,
+    "function": "malloc",
+    "share_ctkc": 0.0514,
+    "ctkc_over_ref": 0.977,
+    "excess_share": -0.0055
+   },
+   {
+    "gcc": 44360078,
+    "clang": 45053182,
+    "ref": 52734558,
+    "ctkc": 51694721,
+    "function": "match'2",
+    "share_ctkc": 0.0478,
+    "ctkc_over_ref": 0.98,
+    "excess_share": -0.0043
+   },
+   {
+    "gcc": 50425648,
+    "clang": 70235728,
+    "ref": 51893451,
+    "ctkc": 49845618,
+    "function": "match_class",
+    "share_ctkc": 0.0461,
+    "ctkc_over_ref": 0.961,
+    "excess_share": -0.0086
+   },
+   {
+    "gcc": null,
+    "clang": null,
+    "ref": 11727414,
+    "ctkc": 40631076,
+    "function": "[runtime] ctkw_memory_copy",
+    "share_ctkc": 0.0375,
+    "ctkc_over_ref": 3.465,
+    "excess_share": 0.1207
+   },
+   {
+    "gcc": null,
+    "clang": 64042845,
+    "ref": 72347812,
+    "ctkc": 32580691,
+    "function": "singlematch",
+    "share_ctkc": 0.0301,
+    "ctkc_over_ref": 0.45,
+    "excess_share": -0.1661
+   },
+   {
+    "gcc": 30253418,
+    "clang": null,
+    "ref": null,
+    "ctkc": 32472029,
+    "function": "matchbracketclass",
+    "share_ctkc": 0.03,
+    "ctkc_over_ref": null,
+    "excess_share": 0.1356
+   },
+   {
+    "gcc": 8355504,
+    "clang": 8955573,
+    "ref": 11454830,
+    "ctkc": 32223448,
+    "function": "[libc] __memcpy_avx_unaligned_erms",
+    "share_ctkc": 0.0298,
+    "ctkc_over_ref": 2.813,
+    "excess_share": 0.0867
+   },
+   {
+    "gcc": 28345713,
+    "clang": null,
+    "ref": null,
+    "ctkc": 31137227,
+    "function": "classend",
+    "share_ctkc": 0.0288,
+    "ctkc_over_ref": null,
+    "excess_share": 0.13
+   },
+   {
+    "gcc": null,
+    "clang": null,
+    "ref": 18108346,
+    "ctkc": 20737322,
+    "function": "fmt_int",
+    "share_ctkc": 0.0192,
+    "ctkc_over_ref": 1.145,
+    "excess_share": 0.011
+   },
+   {
+    "gcc": 13901108,
+    "clang": 15151290,
+    "ref": 18001380,
+    "ctkc": 20551896,
+    "function": "str_format",
+    "share_ctkc": 0.019,
+    "ctkc_over_ref": 1.142,
+    "excess_share": 0.0107
+   }
+  ]
+ },
+ "lua-tables": {
+  "totals": {
+   "gcc": 997778669,
+   "clang": 912085816,
+   "ref": 1175334978,
+   "ctkc": 1716067604
+  },
+  "ratios": {
+   "gcc": 1.0,
+   "clang": 0.914,
+   "ref": 1.178,
+   "ctkc": 1.72
+  },
+  "ctkc_over_ref": 1.46,
+  "hot": [
+   {
+    "gcc": 97717291,
+    "clang": 101504179,
+    "ref": 121366845,
+    "ctkc": 212582546,
+    "function": "luaV_execute",
+    "share_ctkc": 0.1239,
+    "ctkc_over_ref": 1.752,
+    "excess_share": 0.1687
+   },
+   {
+    "gcc": null,
+    "clang": null,
+    "ref": 180567198,
+    "ctkc": 173663636,
+    "function": "malloc",
+    "share_ctkc": 0.1012,
+    "ctkc_over_ref": 0.962,
+    "excess_share": -0.0128
+   },
+   {
+    "gcc": 83912393,
+    "clang": 78058040,
+    "ref": 109281256,
+    "ctkc": 120989962,
+    "function": "lua_geti",
+    "share_ctkc": 0.0705,
+    "ctkc_over_ref": 1.107,
+    "excess_share": 0.0217
+   },
+   {
+    "gcc": null,
+    "clang": null,
+    "ref": 14144904,
+    "ctkc": 107357400,
+    "function": "[runtime] ctkw_memory_copy",
+    "share_ctkc": 0.0626,
+    "ctkc_over_ref": 7.59,
+    "excess_share": 0.1724
+   },
+   {
+    "gcc": 57641329,
+    "clang": null,
+    "ref": null,
+    "ctkc": 92324917,
+    "function": "index2value",
+    "share_ctkc": 0.0538,
+    "ctkc_over_ref": null,
+    "excess_share": 0.1707
+   },
+   {
+    "gcc": 32092488,
+    "clang": 41007068,
+    "ref": 57053312,
+    "ctkc": 82014136,
+    "function": "lua_compare",
+    "share_ctkc": 0.0478,
+    "ctkc_over_ref": 1.438,
+    "excess_share": 0.0462
+   },
+   {
+    "gcc": 8177703,
+    "clang": 8177707,
+    "ref": 12046200,
+    "ctkc": 79204826,
+    "function": "[libc] __memcpy_avx_unaligned_erms",
+    "share_ctkc": 0.0462,
+    "ctkc_over_ref": 6.575,
+    "excess_share": 0.1242
+   },
+   {
+    "gcc": 38151148,
+    "clang": 33714968,
+    "ref": 55008632,
+    "ctkc": 57670340,
+    "function": "lua_seti",
+    "share_ctkc": 0.0336,
+    "ctkc_over_ref": 1.048,
+    "excess_share": 0.0049
+   },
+   {
+    "gcc": 49426152,
+    "clang": 34469552,
+    "ref": 36747708,
+    "ctkc": 43086930,
+    "function": "lua_type",
+    "share_ctkc": 0.0251,
+    "ctkc_over_ref": 1.173,
+    "excess_share": 0.0117
+   },
+   {
+    "gcc": null,
+    "clang": null,
+    "ref": 40500046,
+    "ctkc": 42666722,
+    "function": "fmt_int",
+    "share_ctkc": 0.0249,
+    "ctkc_over_ref": 1.053,
+    "excess_share": 0.004
+   },
+   {
+    "gcc": 32092488,
+    "clang": 32092488,
+    "ref": 35658320,
+    "ctkc": 35658320,
+    "function": "sort_comp",
+    "share_ctkc": 0.0208,
+    "ctkc_over_ref": 1.0,
+    "excess_share": 0.0
+   },
+   {
+    "gcc": 39224152,
+    "clang": 42789984,
+    "ref": 44572900,
+    "ctkc": 30309572,
+    "function": "luaV_lessthan",
+    "share_ctkc": 0.0177,
+    "ctkc_over_ref": 0.68,
+    "excess_share": -0.0264
+   }
+  ]
+ },
+ "quickjs": {
+  "totals": {
+   "gcc": 127995258,
+   "clang": 122692737,
+   "ref": 155047939,
+   "ctkc": 233865292
+  },
+  "ratios": {
+   "gcc": 1.0,
+   "clang": 0.959,
+   "ref": 1.211,
+   "ctkc": 1.827
+  },
+  "ctkc_over_ref": 1.508,
+  "hot": [
+   {
+    "gcc": 20894761,
+    "clang": 22152335,
+    "ref": 31375308,
+    "ctkc": 41162605,
+    "function": "JS_CallInternal'2",
+    "share_ctkc": 0.176,
+    "ctkc_over_ref": 1.312,
+    "excess_share": 0.1242
+   },
+   {
+    "gcc": null,
+    "clang": null,
+    "ref": null,
+    "ctkc": 16021015,
+    "function": "get_line_col",
+    "share_ctkc": 0.0685,
+    "ctkc_over_ref": null,
+    "excess_share": 0.2033
+   },
+   {
+    "gcc": 6056750,
+    "clang": 5697816,
+    "ref": 5556303,
+    "ctkc": 9135430,
+    "function": "next_token",
+    "share_ctkc": 0.0391,
+    "ctkc_over_ref": 1.644,
+    "excess_share": 0.0454
+   },
+   {
+    "gcc": 5173295,
+    "clang": 3791912,
+    "ref": 3717859,
+    "ctkc": 5709655,
+    "function": "__js_malloc",
+    "share_ctkc": 0.0244,
+    "ctkc_over_ref": 1.536,
+    "excess_share": 0.0253
+   },
+   {
+    "gcc": null,
+    "clang": null,
+    "ref": 151868,
+    "ctkc": 5616803,
+    "function": "JS_FreeValue",
+    "share_ctkc": 0.024,
+    "ctkc_over_ref": 36.985,
+    "excess_share": 0.0693
+   },
+   {
+    "gcc": 3609311,
+    "clang": 3679433,
+    "ref": 4347507,
+    "ctkc": 4940134,
+    "function": "parse_ident",
+    "share_ctkc": 0.0211,
+    "ctkc_over_ref": 1.136,
+    "excess_share": 0.0075
+   },
+   {
+    "gcc": null,
+    "clang": null,
+    "ref": null,
+    "ctkc": 4545299,
+    "function": "find_own_property",
+    "share_ctkc": 0.0194,
+    "ctkc_over_ref": null,
+    "excess_share": 0.0577
+   },
+   {
+    "gcc": null,
+    "clang": null,
+    "ref": null,
+    "ctkc": 4399311,
+    "function": "JS_DupValue",
+    "share_ctkc": 0.0188,
+    "ctkc_over_ref": null,
+    "excess_share": 0.0558
+   },
+   {
+    "gcc": 3412656,
+    "clang": null,
+    "ref": null,
+    "ctkc": 4393350,
+    "function": "__js_free",
+    "share_ctkc": 0.0188,
+    "ctkc_over_ref": null,
+    "excess_share": 0.0557
+   },
+   {
+    "gcc": 2161624,
+    "clang": 2278982,
+    "ref": 2598937,
+    "ctkc": 4295145,
+    "function": "resolve_labels",
+    "share_ctkc": 0.0184,
+    "ctkc_over_ref": 1.653,
+    "excess_share": 0.0215
+   },
+   {
+    "gcc": null,
+    "clang": null,
+    "ref": null,
+    "ctkc": 3826564,
+    "function": "resolve_variables",
+    "share_ctkc": 0.0164,
+    "ctkc_over_ref": null,
+    "excess_share": 0.0485
+   },
+   {
+    "gcc": 3561647,
+    "clang": 3320371,
+    "ref": 4522032,
+    "ctkc": 3775694,
+    "function": "JS_GetPropertyInternal",
+    "share_ctkc": 0.0161,
+    "ctkc_over_ref": 0.835,
+    "excess_share": -0.0095
+   }
+  ]
+ },
+ "speedtest1": {
+  "totals": {
+   "gcc": 2106187806,
+   "clang": 2190411089,
+   "ref": 3236654692,
+   "ctkc": 4307021200
+  },
+  "ratios": {
+   "gcc": 1.0,
+   "clang": 1.04,
+   "ref": 1.537,
+   "ctkc": 2.045
+  },
+  "ctkc_over_ref": 1.331,
+  "hot": [
+   {
+    "gcc": 556890443,
+    "clang": 614636660,
+    "ref": 851940121,
+    "ctkc": 1055616240,
+    "function": "sqlite3VdbeExec",
+    "share_ctkc": 0.2451,
+    "ctkc_over_ref": 1.239,
+    "excess_share": 0.1903
+   },
+   {
+    "gcc": 113512964,
+    "clang": 108609789,
+    "ref": 116044843,
+    "ctkc": 217462165,
+    "function": "jsonTranslateTextToBlob'2",
+    "share_ctkc": 0.0505,
+    "ctkc_over_ref": 1.874,
+    "excess_share": 0.0948
+   },
+   {
+    "gcc": null,
+    "clang": null,
+    "ref": 204040651,
+    "ctkc": 206955087,
+    "function": "memcmp",
+    "share_ctkc": 0.0481,
+    "ctkc_over_ref": 1.014,
+    "excess_share": 0.0027
+   },
+   {
+    "gcc": 84683581,
+    "clang": 107210608,
+    "ref": 137219028,
+    "ctkc": 180221839,
+    "function": "sqlite3BtreeIndexMoveto",
+    "share_ctkc": 0.0418,
+    "ctkc_over_ref": 1.313,
+    "excess_share": 0.0402
+   },
+   {
+    "gcc": 131835324,
+    "clang": 132252216,
+    "ref": 130827158,
+    "ctkc": 154212397,
+    "function": "[libc] __memcpy_avx_unaligned_erms",
+    "share_ctkc": 0.0358,
+    "ctkc_over_ref": 1.179,
+    "excess_share": 0.0218
+   },
+   {
+    "gcc": 40255544,
+    "clang": null,
+    "ref": null,
+    "ctkc": 140557533,
+    "function": "balance_nonroot",
+    "share_ctkc": 0.0326,
+    "ctkc_over_ref": null,
+    "excess_share": 0.1313
+   },
+   {
+    "gcc": null,
+    "clang": null,
+    "ref": 79169220,
+    "ctkc": 112267656,
+    "function": "[runtime] ctkw_memory_copy",
+    "share_ctkc": 0.0261,
+    "ctkc_over_ref": 1.418,
+    "excess_share": 0.0309
+   },
+   {
+    "gcc": 50457355,
+    "clang": 60694752,
+    "ref": 62924315,
+    "ctkc": 106028810,
+    "function": "sqlite3_str_vappendf",
+    "share_ctkc": 0.0246,
+    "ctkc_over_ref": 1.685,
+    "excess_share": 0.0403
+   },
+   {
+    "gcc": null,
+    "clang": null,
+    "ref": 5843667,
+    "ctkc": 99640970,
+    "function": "strchr",
+    "share_ctkc": 0.0231,
+    "ctkc_over_ref": 17.051,
+    "excess_share": 0.0876
+   },
+   {
+    "gcc": 53375071,
+    "clang": 51961648,
+    "ref": 64382688,
+    "ctkc": 82869810,
+    "function": "jsonTranslateBlobToText'2",
+    "share_ctkc": 0.0192,
+    "ctkc_over_ref": 1.287,
+    "excess_share": 0.0173
+   },
+   {
+    "gcc": 212353,
+    "clang": 212353,
+    "ref": 74682928,
+    "ctkc": 69759982,
+    "function": "malloc",
+    "share_ctkc": 0.0162,
+    "ctkc_over_ref": 0.934,
+    "excess_share": -0.0046
+   },
+   {
+    "gcc": null,
+    "clang": null,
+    "ref": 117587031,
+    "ctkc": 62420472,
+    "function": "strcspn",
+    "share_ctkc": 0.0145,
+    "ctkc_over_ref": 0.531,
+    "excess_share": -0.0515
+   }
+  ]
+ },
+ "zlib": {
+  "totals": {
+   "gcc": 8718436658,
+   "clang": 8182072338,
+   "ref": 12628082245,
+   "ctkc": 19541390500
+  },
+  "ratios": {
+   "gcc": 1.0,
+   "clang": 0.938,
+   "ref": 1.448,
+   "ctkc": 2.241
+  },
+  "ctkc_over_ref": 1.547,
+  "hot": [
+   {
+    "gcc": 3201117319,
+    "clang": 3219363270,
+    "ref": 5916408228,
+    "ctkc": 8123348806,
+    "function": "longest_match",
+    "share_ctkc": 0.4157,
+    "ctkc_over_ref": 1.373,
+    "excess_share": 0.3192
+   },
+   {
+    "gcc": 971566091,
+    "clang": 1249539536,
+    "ref": 1500438328,
+    "ctkc": 3218393106,
+    "function": "inflate",
+    "share_ctkc": 0.1647,
+    "ctkc_over_ref": 2.145,
+    "excess_share": 0.2485
+   },
+   {
+    "gcc": 789722315,
+    "clang": 757222130,
+    "ref": 769284739,
+    "ctkc": 1152152691,
+    "function": "compress_block",
+    "share_ctkc": 0.059,
+    "ctkc_over_ref": 1.498,
+    "excess_share": 0.0554
+   },
+   {
+    "gcc": 377359639,
+    "clang": 365409994,
+    "ref": 414285913,
+    "ctkc": 1091892646,
+    "function": "inflate_fast",
+    "share_ctkc": 0.0559,
+    "ctkc_over_ref": 2.636,
+    "excess_share": 0.098
+   },
+   {
+    "gcc": 747927054,
+    "clang": 708427700,
+    "ref": 786047062,
+    "ctkc": 1014084604,
+    "function": "deflate_slow",
+    "share_ctkc": 0.0519,
+    "ctkc_over_ref": 1.29,
+    "excess_share": 0.033
+   },
+   {
+    "gcc": 562710222,
+    "clang": null,
+    "ref": null,
+    "ctkc": 687742416,
+    "function": "slide_hash",
+    "share_ctkc": 0.0352,
+    "ctkc_over_ref": null,
+    "excess_share": 0.0995
+   },
+   {
+    "gcc": null,
+    "clang": 320839144,
+    "ref": 382872861,
+    "ctkc": 615433656,
+    "function": "deflate_rle",
+    "share_ctkc": 0.0315,
+    "ctkc_over_ref": 1.607,
+    "excess_share": 0.0336
+   },
+   {
+    "gcc": null,
+    "clang": null,
+    "ref": 554083479,
+    "ctkc": 554083979,
+    "function": "memcmp",
+    "share_ctkc": 0.0284,
+    "ctkc_over_ref": 1.0,
+    "excess_share": 0.0
+   },
+   {
+    "gcc": 436878530,
+    "clang": 286733176,
+    "ref": 316325786,
+    "ctkc": 502871221,
+    "function": "crc32_z",
+    "share_ctkc": 0.0257,
+    "ctkc_over_ref": 1.59,
+    "excess_share": 0.027
+   },
+   {
+    "gcc": null,
+    "clang": 319764041,
+    "ref": 396638380,
+    "ctkc": 462655351,
+    "function": "deflate_huff",
+    "share_ctkc": 0.0237,
+    "ctkc_over_ref": 1.166,
+    "excess_share": 0.0095
+   },
+   {
+    "gcc": null,
+    "clang": null,
+    "ref": 42451648,
+    "ctkc": 417288582,
+    "function": "[runtime] ctkw_memory_copy",
+    "share_ctkc": 0.0214,
+    "ctkc_over_ref": 9.83,
+    "excess_share": 0.0542
+   },
+   {
+    "gcc": 98571373,
+    "clang": 98571373,
+    "ref": 98576203,
+    "ctkc": 406533485,
+    "function": "[libc] __memcpy_avx_unaligned_erms",
+    "share_ctkc": 0.0208,
+    "ctkc_over_ref": 4.124,
+    "excess_share": 0.0445
+   }
+  ]
+ }
+}

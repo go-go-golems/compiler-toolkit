@@ -54,9 +54,10 @@ def build_one(work, v, b):
     src = os.path.join(BENCH, 'src', b + '.c')
     d = os.path.join(work, v)
     os.makedirs(os.path.join(d, 'wasm'), exist_ok=True); os.makedirs(os.path.join(d, 'native'), exist_ok=True)
-    if v == 'ctkc':
+    if v.startswith('ctkc'):  # ctkc, ctkc-gotoall (every function in ctk-c's basic-block scheme), ctkc-ic (inlineCopy)
         wasm = os.path.join(d, 'wasm', b + '.wasm')
-        sh(NODE + [os.path.join(HERE, '14-wasm-so.ts'), 'ctkc', src, wasm])
+        env = dict(os.environ, CTK_C_INLINE_COPY='32') if v == 'ctkc-ic' else None
+        sh(NODE + [os.path.join(HERE, '14-wasm-so.ts'), 'ctkc', src, wasm] + (['--goto-all'] if v == 'ctkc-gotoall' else []), env)
         return
     env = dict(os.environ)
     if v == 'clang':
@@ -110,7 +111,7 @@ def count(work, variants, only):
     variants = variants or (['clang', 'ctkc'] + all_variants(work))
     path = os.path.join(work, 'counts.json')
     counts = json.load(open(path)) if os.path.exists(path) else {}
-    jobs = [(v, e, b) for v in variants for e in ('ours', 'native') for b in only if not (v == 'ctkc' and e == 'native')]
+    jobs = [(v, e, b) for v in variants for e in ('ours', 'native') for b in only if not (v.startswith('ctkc') and e == 'native')]
     with cf.ThreadPoolExecutor(JOBS) as ex:
         for (v, e, b), r in zip(jobs, ex.map(lambda j: count_one(work, *j), jobs)):
             if r is None: continue
@@ -122,7 +123,7 @@ def count(work, variants, only):
 def report(work):
     counts = json.load(open(os.path.join(work, 'counts.json')))
     benches = [b for b in KERNELS if b in counts]
-    variants = sorted({v for b in benches for v in counts[b]} - {'clang', 'base', 'ctkc'})
+    variants = sorted({v for b in benches for v in counts[b]} - {'clang', 'base', 'ctkc', 'ctkc-gotoall', 'ctkc-ic'})
     bad = []
     for b in benches:
         ref = counts[b].get('clang', {}).get('native', {}).get('checksum')
@@ -135,7 +136,7 @@ def report(work):
     for e in ('ours', 'native'):
         lines += [f'## engine {e}', '', '| knockout | ' + ' | '.join(benches) + ' | geomean |', '|---|' + '---:|' * (len(benches) + 1)]
         rows = []
-        for v in ['clang'] + (['ctkc'] if e == 'ours' else []) + variants:
+        for v in ['clang'] + (['ctkc', 'ctkc-ic', 'ctkc-gotoall'] if e == 'ours' else []) + variants:
             rs = []
             for b in benches:
                 base = counts[b].get('base', {}).get(e, {}).get('ir'); x = counts[b].get(v, {}).get(e, {}).get('ir')

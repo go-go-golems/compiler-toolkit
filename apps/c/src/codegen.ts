@@ -67,6 +67,10 @@ export interface CodegenOptions {
   exportMain?: boolean;
   /** an undefined function becomes an import from `env` (as wasm-ld --allow-undefined); else it is an error */
   allowUndefined?: boolean;
+  /** CTK-014 prototype: a copy of a constant size up to this many bytes (struct and union assignment, struct
+   * arguments and results, memcpy/memmove with a constant size) is loads into locals then stores, instead of
+   * `memory.copy` (which apps/wasm's backends lower to a runtime call); 0 (the default) keeps memory.copy */
+  inlineCopy?: number;
 }
 
 export interface FuncOut {
@@ -993,12 +997,35 @@ class FuncGen {
   store(lv: LV, v: Node): Node {
     if (lv.k === 'local') return this.set(lv.idx, v);
     if (lv.bits) return this.storeBits(lv, v);
-    if (lv.type.k === 'struct' || lv.type.k === 'array') return this.copy(this.addrNode(lv), v, sizeOf(lv.type));
+    if (lv.type.k === 'struct' || lv.type.k === 'array') return this.copy(this.addrNode(lv), v, sizeOf(lv.type), alignOf(lv.type));
     return this.storeNode(lv.type, this.baseOf(lv), lv.offset, v);
   }
 
-  copy(dst: Node, src: Node, size: number): Node {
+  copy(dst: Node, src: Node, size: number, align = 1): Node {
+    if (size > 0 && size <= (this.m.opts.inlineCopy ?? 0)) return this.inlineCopy(dst, src, size, align);
     return this.b['memory.copy'](dst, src, this.i32(size));
+  }
+
+  /** CTK-014 prototype (CodegenOptions.inlineCopy): a constant-size copy as loads of 8, 4, 2 and 1 bytes into locals,
+   * all before the stores, so an overlap reads what memmove reads; the alignment hints are the type's */
+  inlineCopy(dst: Node, src: Node, size: number, align: number): Node {
+    const d = this.newLocal('i32'),
+      s = this.newLocal('i32');
+    const out: Node[] = [this.set(d, dst), this.set(s, src)];
+    const parts: { off: number; n: number; t: number }[] = [];
+    for (let off = 0; off < size; ) {
+      const n = size - off >= 8 ? 8 : size - off >= 4 ? 4 : size - off >= 2 ? 2 : 1;
+      const t = this.newLocal(n === 8 ? 'i64' : 'i32');
+      const ld = n === 8 ? 'i64.load' : n === 4 ? 'i32.load' : n === 2 ? 'i32.load16_u' : 'i32.load8_u';
+      out.push(this.set(t, this.b[ld](this.get(s), { offset: off, align: log2(Math.min(n, align)) })));
+      parts.push({ off, n, t });
+      off += n;
+    }
+    for (const p of parts) {
+      const st = p.n === 8 ? 'i64.store' : p.n === 4 ? 'i32.store' : p.n === 2 ? 'i32.store16' : 'i32.store8';
+      out.push(this.b[st](this.get(d), this.get(p.t), { offset: p.off, align: log2(Math.min(p.n, align)) }));
+    }
+    return this.b.seq(...out);
   }
 
   // ------------------------------------------------------------------ conversions
@@ -1218,9 +1245,9 @@ class FuncGen {
     if (e.l.type.k === 'struct') {
       const size = sizeOf(e.l.type);
       if (lv0.k !== 'mem') return fail(e.pos, 'internal: struct in a register');
-      if (!want) return this.copy(this.addrNode(lv0), this.gen(e.r), size);
+      if (!want) return this.copy(this.addrNode(lv0), this.gen(e.r), size, alignOf(e.l.type));
       const { setup, lv } = this.stabilize(lv0);
-      return this.seq(setup, this.copy(this.addrNode(lv as LV & { k: 'mem' }), this.gen(e.r), size), this.addrNode(lv as LV & { k: 'mem' }));
+      return this.seq(setup, this.copy(this.addrNode(lv as LV & { k: 'mem' }), this.gen(e.r), size, alignOf(e.l.type)), this.addrNode(lv as LV & { k: 'mem' }));
     }
     const v = this.gen(e.r);
     if (lv0.k === 'local') return want ? this.tee(lv0.idx, v) : this.set(lv0.idx, v);
@@ -1343,7 +1370,7 @@ class FuncGen {
         if (a.type.k === 'struct') {
           const size = sizeOf(a.type);
           const off = this.frameAlloc(size, alignOf(a.type));
-          n = this.seq(this.copy(this.frameAddr(off), n, size), this.frameAddr(off));
+          n = this.seq(this.copy(this.frameAddr(off), n, size, alignOf(a.type)), this.frameAddr(off));
         } else if (ft.proto && wt(pt) !== wt(a.type)) n = this.convert(n, a.type, pt);
         args.push(n);
       } else if (ft.variadic || !ft.proto) extra.push(this.gen(a));
@@ -1371,7 +1398,7 @@ class FuncGen {
         const buf = this.frameAlloc(size, 16);
         const stores = va.map((a, k) =>
           a.type.k === 'struct'
-            ? this.copy(this.frameAddr(buf + offs[k]), extra[k], sizeOf(a.type))
+            ? this.copy(this.frameAddr(buf + offs[k]), extra[k], sizeOf(a.type), alignOf(a.type))
             : this.storeNode(a.type, this.fp(), buf + offs[k], extra[k]),
         );
         args.push(this.seq(...stores, this.frameAddr(buf)));
@@ -1540,6 +1567,8 @@ class FuncGen {
       case 'memcpy':
       case 'memmove': {
         const t = this.newLocal('i32');
+        const n = a[2]!.kind === 'i32.const' ? (a[2]!.attrs as { value: number }).value : -1;
+        if (n > 0 && n <= (this.m.opts.inlineCopy ?? 0)) return this.seq(this.inlineCopy(this.tee(t, a[0]!), a[1]!, n, 1), this.get(t));
         return this.seq(this.b['memory.copy'](this.tee(t, a[0]), a[1], a[2]), this.get(t));
       }
       case 'memset': {
@@ -1621,7 +1650,7 @@ class FuncGen {
         const n = Math.min(it.type.n ?? lit.units.length, lit.units.length) * lit.size;
         return this.copy(addr(), this.i32(this.m.strAddr.get(lit)!), n);
       }
-      if (it.type.k === 'struct') return this.copy(addr(), this.gen(it.e), sizeOf(it.type));
+      if (it.type.k === 'struct') return this.copy(addr(), this.gen(it.e), sizeOf(it.type), alignOf(it.type));
       const lv: LV = { k: 'mem', base: null, stable: base, offset: o, type: it.type, bits: it.bits };
       return this.store(lv, this.gen(it.e));
     });
@@ -1684,7 +1713,7 @@ class FuncGen {
   returnStmt(e: TExpr | null): Node {
     if (!e) return this.ret(null);
     const ft = this.f.sym.type as CType & { k: 'func' };
-    if (ft.ret.k === 'struct') return this.seq(this.copy(this.get(this.sretIdx), this.gen(e), sizeOf(ft.ret)), this.ret(null));
+    if (ft.ret.k === 'struct') return this.seq(this.copy(this.get(this.sretIdx), this.gen(e), sizeOf(ft.ret), alignOf(ft.ret)), this.ret(null));
     if (e.type.k === 'void') return this.seq(this.genVoid(e), this.ret(null));
     return this.ret(this.gen(e));
   }

@@ -48,6 +48,9 @@ export interface CompileOptions {
   passes?: PassOptions;
   /** compile every function with the basic-block (goto) scheme */
   gotoAll?: boolean;
+  /** CTK-014 prototype (codegen.ts CodegenOptions.inlineCopy): constant-size copies up to this many bytes as loads and
+   * stores instead of memory.copy; default 0 (off), or the environment's CTK_C_INLINE_COPY, for experiments */
+  inlineCopy?: number;
   /** check the trees' invariants after codegen and after each pass, and validate the module (apps/wasm's validator) */
   check?: boolean;
   stackSize?: number;
@@ -129,7 +132,8 @@ export function compileProgram(inputs: SourceFile[], opts: CompileOptions = {}):
   const prog = link(parts);
   const sources = new Map<string, string[]>();
   for (const [p, text] of files) sources.set(p, text.split('\n'));
-  const out = codegen(prog, { gotoAll: opts.gotoAll, stackSize: opts.stackSize, sources, exportMain: !hosted, allowUndefined: !hosted });
+  const inlineCopy = opts.inlineCopy ?? Number((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.['CTK_C_INLINE_COPY'] ?? 0);
+  const out = codegen(prog, { gotoAll: opts.gotoAll, stackSize: opts.stackSize, sources, exportMain: !hosted, allowUndefined: !hosted, inlineCopy });
   if (opts.check) for (const f of out.funcs) checkTree(f.root, `${f.name} after codegen`);
   if ((opts.opt ?? 1) > 0) optimize(out, { check: opts.check, passes: opts.passes });
   const { module, funcs } = emitModule(out);

@@ -1,0 +1,690 @@
+{
+ "sqlite:sqlite3VdbeExec": {
+  "size": {
+   "instructions": [
+    "13591",
+    "11825"
+   ],
+   "blocks": [
+    "1799",
+    "2050"
+   ],
+   "calls": [
+    "416",
+    "471"
+   ]
+  },
+  "passes": [
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "InlinerPass",
+    "runs": "2",
+    "changed": "2",
+    "dInstructions": "4967",
+    "dBlocks": "1016",
+    "dCalls": "62",
+    "delta": "op:br +1014, op:load +911, op:getelementptr +856, op:icmp +594, op:store +397, op:phi +260, op:and +201, op:call +144, op:add +120, op:zext +120, intrinsics +82, op:or +55, op:select +39, op:shl +37, op:sub +37, op:trunc +28, op:fcmp +24, op:alloca +21, op:lshr +20, op:ptrtoint +18, op:sext +17, op:udiv +11, op:fptosi +9, op:i32 +6, op:urem +6, op:mul +5, op:bitcast +3, op:sitofp +3, op:srem +3, op:] +2, op:sdiv +2, op:switch +2, op:xor +2",
+    "ordinals": "[10 99]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "LCSSAPass",
+    "runs": "8",
+    "changed": "8",
+    "dInstructions": "5807",
+    "dBlocks": "0",
+    "dCalls": "0",
+    "delta": "op:phi +5807",
+    "ordinals": "[22 76 93 108 116 125 134 141]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "SROAPass",
+    "runs": "3",
+    "changed": "3",
+    "dInstructions": "-4307",
+    "dBlocks": "0",
+    "dCalls": "0",
+    "delta": "op:load -2810, op:store -901, intrinsics -591, op:call -591, op:alloca -309, op:phi +304",
+    "ordinals": "[2 11 100]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "InstCombinePass",
+    "runs": "12",
+    "changed": "12",
+    "dInstructions": "-4168",
+    "dBlocks": "0",
+    "dCalls": "0",
+    "delta": "op:phi -3704, op:i8 +198, op:i32 -196, op:zext -188, op:getelementptr -65, op:trunc -54, op:add -39, op:sub -39, op:icmp -36, op:or +34, op:load -26, op:select -24, op:mul -15, op:sext -10, op:store -7, op:shl +6, op:and +4, op:udiv -4, intrinsics +2, op:call +2, op:freeze -2, op:i16 -2, op:ashr +1, op:lshr -1, op:xor -1",
+    "ordinals": "[7 16 74 87 98 105 114 121 130 136 138 140]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "SimplifyCFGPass",
+    "runs": "11",
+    "changed": "11",
+    "dInstructions": "-2184",
+    "dBlocks": "-1437",
+    "dCalls": "-4",
+    "delta": "op:br -1421, op:phi -779, op:select +93, op:i32 -32, op:load -15, op:] -14, op:switch -14, op:add +8, op:call -8, op:i8 +6, op:icmp +5, intrinsics -4, op:getelementptr -4, op:i16 +4, op:zext -4, op:store -3, op:or -2, op:unreachable -2, op:mul -1, op:sext -1",
+    "ordinals": "[1 8 15 18 73 97 104 113 129 137 145]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "GVNPass",
+    "runs": "2",
+    "changed": "2",
+    "dInstructions": "-1582",
+    "dBlocks": "21",
+    "dCalls": "0",
+    "delta": "op:phi -1333, op:getelementptr -230, op:load -26, op:br +21, op:icmp -8, op:and -3, op:add -1, op:mul -1, op:trunc -1",
+    "ordinals": "[84 119]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "LoopSimplifyPass",
+    "runs": "7",
+    "changed": "7",
+    "dInstructions": "755",
+    "dBlocks": "740",
+    "dCalls": "0",
+    "delta": "op:br +740, op:phi +15",
+    "ordinals": "[21 75 92 107 115 124 133]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "LoopUnrollPass",
+    "runs": "1",
+    "changed": "1",
+    "dInstructions": "1209",
+    "dBlocks": "174",
+    "dCalls": "0",
+    "delta": "op:phi +775, op:br +174, op:getelementptr +78, op:add +60, op:store +40, op:icmp +38, op:load +12, op:and +11, op:shl +10, op:sub +6, intrinsics +4, op:call +4, op:udiv +1",
+    "ordinals": "[139]"
+   }
+  ]
+ },
+ "zlib-inflate:inflate_fast": {
+  "size": {
+   "instructions": [
+    "815",
+    "720"
+   ],
+   "blocks": [
+    "66",
+    "66"
+   ],
+   "calls": [
+    "0",
+    "0"
+   ]
+  },
+  "passes": [
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "LoopUnrollPass",
+    "runs": "1",
+    "changed": "1",
+    "dInstructions": "391",
+    "dBlocks": "43",
+    "dCalls": "0",
+    "delta": "op:phi +113, op:getelementptr +88, op:load +44, op:store +44, op:br +43, op:add +25, op:icmp +20, op:sub +7, op:and +5, op:ptrtoint +1, op:udiv +1",
+    "ordinals": "[36]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "SROAPass",
+    "runs": "1",
+    "changed": "1",
+    "dInstructions": "-367",
+    "dBlocks": "0",
+    "dCalls": "0",
+    "delta": "op:load -240, op:store -117, op:phi +55, intrinsics -42, op:call -42, op:alloca -23",
+    "ordinals": "[1]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "LCSSAPass",
+    "runs": "5",
+    "changed": "5",
+    "dInstructions": "219",
+    "dBlocks": "0",
+    "dCalls": "0",
+    "delta": "op:phi +219",
+    "ordinals": "[12 20 28 33 38]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "InstCombinePass",
+    "runs": "6",
+    "changed": "6",
+    "dInstructions": "-171",
+    "dBlocks": "0",
+    "dCalls": "0",
+    "delta": "op:phi -152, op:sub -19, op:icmp -7, op:xor +7, op:add -3, op:getelementptr +2, op:or +2, op:and +1, op:shl -1, op:zext -1",
+    "ordinals": "[5 9 18 30 34 37]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "SimplifyCFGPass",
+    "runs": "6",
+    "changed": "5",
+    "dInstructions": "-73",
+    "dBlocks": "-64",
+    "dCalls": "0",
+    "delta": "op:br -64, op:phi -19, op:store -5, op:load +4, op:zext +4, op:getelementptr -3, op:icmp +3, op:lshr +2, op:select +2, op:sub +2, op:and +1",
+    "ordinals": "[6 17 29 35 41]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "InstSimplifyPass",
+    "runs": "1",
+    "changed": "1",
+    "dInstructions": "-57",
+    "dBlocks": "0",
+    "dCalls": "0",
+    "delta": "op:phi -57",
+    "ordinals": "[40]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "LoopSimplifyPass",
+    "runs": "4",
+    "changed": "4",
+    "dInstructions": "25",
+    "dBlocks": "25",
+    "dCalls": "0",
+    "delta": "op:br +25",
+    "ordinals": "[11 19 27 32]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "GVNPass",
+    "runs": "1",
+    "changed": "1",
+    "dInstructions": "-40",
+    "dBlocks": "0",
+    "dCalls": "0",
+    "delta": "op:phi -40",
+    "ordinals": "[25]"
+   }
+  ]
+ },
+ "zlib-inflate:inflate": {
+  "size": {},
+  "passes": []
+ },
+ "zlib-deflate:longest_match": {
+  "size": {
+   "instructions": [
+    "355",
+    "159"
+   ],
+   "blocks": [
+    "30",
+    "26"
+   ],
+   "calls": [
+    "0",
+    "0"
+   ]
+  },
+  "passes": [
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "SROAPass",
+    "runs": "1",
+    "changed": "1",
+    "dInstructions": "-147",
+    "dBlocks": "0",
+    "dCalls": "0",
+    "delta": "op:load -79, op:store -45, intrinsics -24, op:call -24, op:phi +17, op:alloca -16",
+    "ordinals": "[7]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "InstCombinePass",
+    "runs": "6",
+    "changed": "6",
+    "dInstructions": "-60",
+    "dBlocks": "0",
+    "dCalls": "0",
+    "delta": "op:phi -32, op:zext -24, op:sub -6, op:select -4, intrinsics +3, op:add +3, op:call +3, op:icmp -3, op:getelementptr +2, op:and +1",
+    "ordinals": "[15 39 47 54 98 101]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "SimplifyCFGPass",
+    "runs": "6",
+    "changed": "5",
+    "dInstructions": "31",
+    "dBlocks": "1",
+    "dCalls": "0",
+    "delta": "op:getelementptr +14, op:phi +10, op:select +6, op:br +1",
+    "ordinals": "[16 46 53 99 104]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "EarlyCSEPass",
+    "runs": "2",
+    "changed": "2",
+    "dInstructions": "-24",
+    "dBlocks": "0",
+    "dCalls": "0",
+    "delta": "op:getelementptr -13, op:load -10, op:sub -1",
+    "ordinals": "[8 38]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "LCSSAPass",
+    "runs": "3",
+    "changed": "3",
+    "dInstructions": "24",
+    "dBlocks": "0",
+    "dCalls": "0",
+    "delta": "op:phi +24",
+    "ordinals": "[49 97 102]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "JumpThreadingPass",
+    "runs": "1",
+    "changed": "1",
+    "dInstructions": "-8",
+    "dBlocks": "-8",
+    "dCalls": "0",
+    "delta": "op:br -8",
+    "ordinals": "[51]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "GVNPass",
+    "runs": "1",
+    "changed": "1",
+    "dInstructions": "-15",
+    "dBlocks": "0",
+    "dCalls": "0",
+    "delta": "op:phi -8, op:getelementptr -7",
+    "ordinals": "[50]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "LoopUnrollPass",
+    "runs": "1",
+    "changed": "1",
+    "dInstructions": "9",
+    "dBlocks": "1",
+    "dCalls": "0",
+    "delta": "op:phi +8, op:br +1",
+    "ordinals": "[100]"
+   }
+  ]
+ },
+ "coremark-core_state:core_state_transition": {
+  "size": {
+   "instructions": [
+    "219",
+    "89"
+   ],
+   "blocks": [
+    "36",
+    "22"
+   ],
+   "calls": [
+    "6",
+    "0"
+   ]
+  },
+  "passes": [
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "SimplifyCFGPass",
+    "runs": "6",
+    "changed": "5",
+    "dInstructions": "-57",
+    "dBlocks": "-19",
+    "dCalls": "0",
+    "delta": "op:br -21, op:add -11, op:store -11, op:load -10, op:phi -7, op:i8 +5, op:icmp -4, op:] +2, op:or -2, op:switch +2",
+    "ordinals": "[11 20 28 66 71]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "SROAPass",
+    "runs": "1",
+    "changed": "1",
+    "dInstructions": "-69",
+    "dBlocks": "0",
+    "dCalls": "0",
+    "delta": "op:load -40, op:store -23, intrinsics -6, op:call -6, op:alloca -5, op:phi +5",
+    "ordinals": "[4]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "InlinerPass",
+    "runs": "1",
+    "changed": "1",
+    "dInstructions": "12",
+    "dBlocks": "0",
+    "dCalls": "-6",
+    "delta": "op:add +6, op:call -6, op:icmp +6, op:zext +6",
+    "ordinals": "[12]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "LCSSAPass",
+    "runs": "5",
+    "changed": "5",
+    "dInstructions": "30",
+    "dBlocks": "0",
+    "dCalls": "0",
+    "delta": "op:phi +30",
+    "ordinals": "[17 23 27 64 69]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "InstCombinePass",
+    "runs": "6",
+    "changed": "6",
+    "dInstructions": "-29",
+    "dBlocks": "0",
+    "dCalls": "0",
+    "delta": "op:phi -15, op:icmp -7, op:zext -7, op:select -3, op:or +2, op:and +1",
+    "ordinals": "[10 15 21 29 65 68]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "EarlyCSEPass",
+    "runs": "1",
+    "changed": "1",
+    "dInstructions": "-12",
+    "dBlocks": "0",
+    "dCalls": "0",
+    "delta": "op:zext -10, op:getelementptr -1, op:load -1",
+    "ordinals": "[5]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "GVNPass",
+    "runs": "1",
+    "changed": "1",
+    "dInstructions": "-11",
+    "dBlocks": "0",
+    "dCalls": "0",
+    "delta": "op:getelementptr -7, op:phi -4",
+    "ordinals": "[24]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "LoopSimplifyPass",
+    "runs": "4",
+    "changed": "4",
+    "dInstructions": "4",
+    "dBlocks": "4",
+    "dCalls": "0",
+    "delta": "op:br +4",
+    "ordinals": "[16 22 26 63]"
+   }
+  ]
+ },
+ "coremark-core_util:crcu8": {
+  "size": {
+   "instructions": [
+    "76",
+    "63"
+   ],
+   "blocks": [
+    "10",
+    "1"
+   ],
+   "calls": [
+    "0",
+    "0"
+   ]
+  },
+  "passes": [
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "GVNPass",
+    "runs": "1",
+    "changed": "1",
+    "dInstructions": "47",
+    "dBlocks": "-2",
+    "dCalls": "0",
+    "delta": "op:xor +14, op:lshr +13, op:and +7, op:select +7, op:trunc +7, op:icmp +6, op:phi -4, op:br -2, op:add -1",
+    "ordinals": "[17]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "SROAPass",
+    "runs": "1",
+    "changed": "1",
+    "dInstructions": "-32",
+    "dBlocks": "0",
+    "dCalls": "0",
+    "delta": "op:store -15, op:load -12, intrinsics -6, op:call -6, op:phi +6, op:alloca -5",
+    "ordinals": "[1]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "InstCombinePass",
+    "runs": "4",
+    "changed": "4",
+    "dInstructions": "-23",
+    "dBlocks": "-1",
+    "dCalls": "0",
+    "delta": "op:zext -8, op:trunc -6, op:and -2, op:phi -2, op:br -1, op:icmp -1, op:or -1, op:select -1, op:xor -1",
+    "ordinals": "[8 11 15 18]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "SimplifyCFGPass",
+    "runs": "2",
+    "changed": "1",
+    "dInstructions": "-6",
+    "dBlocks": "-6",
+    "dCalls": "0",
+    "delta": "op:br -6, op:phi -2, op:select +2",
+    "ordinals": "[9]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "LCSSAPass",
+    "runs": "2",
+    "changed": "2",
+    "dInstructions": "2",
+    "dBlocks": "0",
+    "dCalls": "0",
+    "delta": "op:phi +2",
+    "ordinals": "[13 16]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "EarlyCSEPass",
+    "runs": "1",
+    "changed": "1",
+    "dInstructions": "-1",
+    "dBlocks": "0",
+    "dCalls": "0",
+    "delta": "op:zext -1",
+    "ordinals": "[2]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "IPSCCPPass",
+    "runs": "1",
+    "changed": "1",
+    "dInstructions": "0",
+    "dBlocks": "0",
+    "dCalls": "0",
+    "delta": "op:ashr -2, op:lshr +2",
+    "ordinals": "[6]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "GlobalOptPass",
+    "runs": "1",
+    "changed": "1",
+    "dInstructions": "0",
+    "dBlocks": "0",
+    "dCalls": "0",
+    "delta": "",
+    "ordinals": "[7]"
+   }
+  ]
+ },
+ "coremark-core_list_join:core_list_find": {
+  "size": {
+   "instructions": [
+    "60",
+    "31"
+   ],
+   "blocks": [
+    "10",
+    "9"
+   ],
+   "calls": [
+    "0",
+    "0"
+   ]
+  },
+  "passes": [
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "SimplifyCFGPass",
+    "runs": "6",
+    "changed": "5",
+    "dInstructions": "-21",
+    "dBlocks": "-14",
+    "dCalls": "0",
+    "delta": "op:br -14, op:phi -8, op:icmp +1",
+    "ordinals": "[21 39 43 118 120]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "LoopSimplifyPass",
+    "runs": "4",
+    "changed": "4",
+    "dInstructions": "20",
+    "dBlocks": "12",
+    "dCalls": "0",
+    "delta": "op:br +12, op:phi +8",
+    "ordinals": "[35 40 42 117]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "SROAPass",
+    "runs": "1",
+    "changed": "1",
+    "dInstructions": "-18",
+    "dBlocks": "0",
+    "dCalls": "0",
+    "delta": "op:load -12, op:store -6, op:alloca -3, op:phi +3",
+    "ordinals": "[8]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "LoopUnrollPass",
+    "runs": "1",
+    "changed": "1",
+    "dInstructions": "5",
+    "dBlocks": "3",
+    "dCalls": "0",
+    "delta": "op:br +3, op:phi +2",
+    "ordinals": "[119]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "EarlyCSEPass",
+    "runs": "2",
+    "changed": "2",
+    "dInstructions": "-6",
+    "dBlocks": "0",
+    "dCalls": "0",
+    "delta": "op:getelementptr -5, op:load -1",
+    "ordinals": "[9 33]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "JumpThreadingPass",
+    "runs": "1",
+    "changed": "1",
+    "dInstructions": "-4",
+    "dBlocks": "-2",
+    "dCalls": "0",
+    "delta": "op:br -2, op:phi -2",
+    "ordinals": "[41]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "InstCombinePass",
+    "runs": "1",
+    "changed": "1",
+    "dInstructions": "-5",
+    "dBlocks": "0",
+    "dCalls": "0",
+    "delta": "op:sext -5",
+    "ordinals": "[20]"
+   },
+   {
+    "variant": "wasm32-o2",
+    "phase": "middle",
+    "pass": "IPSCCPPass",
+    "runs": "1",
+    "changed": "1",
+    "dInstructions": "0",
+    "dBlocks": "0",
+    "dCalls": "0",
+    "delta": "",
+    "ordinals": "[15]"
+   }
+  ]
+ }
+}

@@ -11,6 +11,7 @@
 #   KO_OPT_ARGS='…'            extra opt arguments (e.g. -print-after-all -filter-print-funcs=f), stderr to
 #   KO_OPT_LOG=FILE            (appended), for trace-repl captures
 #   KO_KEEP=DIR                keep pre.bc/post.bc of each source in DIR (named after the output)
+#   KO_SKIP_SRC=TEXT           plain clang for sources whose path contains TEXT (e.g. apps/c/libc)
 import os, shlex, subprocess, sys, tempfile
 
 clang = os.environ.get('KO_CLANG', 'clang-18')
@@ -51,7 +52,8 @@ while i < len(args):
     else:
         rest.append(a)
     i += 1
-if not sources:
+skip = os.environ.get('KO_SKIP_SRC')
+if not sources or (skip and any(skip in os.path.abspath(s) for s in sources)):
     os.execvp(clang, [clang] + args)
 if compile_only and len(sources) > 1 and out:
     sys.stderr.write('ko-cc: -c with several sources and -o\n'); sys.exit(2)

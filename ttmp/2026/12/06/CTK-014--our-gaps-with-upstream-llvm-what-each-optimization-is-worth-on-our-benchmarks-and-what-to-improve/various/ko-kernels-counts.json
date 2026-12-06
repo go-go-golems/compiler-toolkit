@@ -1,0 +1,7074 @@
+{
+ "binary_trees": {
+  "aggressive-instcombine": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469117829,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450308965,
+    "n": 1
+   }
+  },
+  "base": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469117829,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450308965,
+    "n": 1
+   }
+  },
+  "clang": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469117829,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450308965,
+    "n": 1
+   }
+  },
+  "constraint-elimination": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469117829,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450308965,
+    "n": 1
+   }
+  },
+  "correlated-propagation": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469117829,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450308965,
+    "n": 1
+   }
+  },
+  "cse-all": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 457812869,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450308965,
+    "n": 1
+   }
+  },
+  "ctkc": {
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 465436934,
+    "n": 1
+   }
+  },
+  "ctkc-gotoall": {
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 743768515,
+    "n": 1
+   }
+  },
+  "dce": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469117829,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450308965,
+    "n": 1
+   }
+  },
+  "div-rem-pairs": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469117829,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450308965,
+    "n": 1
+   }
+  },
+  "dse": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469117829,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450308965,
+    "n": 1
+   }
+  },
+  "early-cse": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469117829,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450308965,
+    "n": 1
+   }
+  },
+  "float2int": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469117829,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450308965,
+    "n": 1
+   }
+  },
+  "globalopt": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469117829,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450308965,
+    "n": 1
+   }
+  },
+  "gvn": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469117829,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450308965,
+    "n": 1
+   }
+  },
+  "indvars": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469205189,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450614894,
+    "n": 1
+   }
+  },
+  "inline": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 529149288,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 510566497,
+    "n": 1
+   }
+  },
+  "instcombine": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469117766,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 457834683,
+    "n": 1
+   }
+  },
+  "instsimplify": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469117829,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450308965,
+    "n": 1
+   }
+  },
+  "ipo-attrs": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469117829,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450308965,
+    "n": 1
+   }
+  },
+  "jt-cvp": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469117829,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450308965,
+    "n": 1
+   }
+  },
+  "jump-threading": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469117829,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450308965,
+    "n": 1
+   }
+  },
+  "libcalls-shrinkwrap": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469117829,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450308965,
+    "n": 1
+   }
+  },
+  "licm": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469117829,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450308965,
+    "n": 1
+   }
+  },
+  "loop-all": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 480772322,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 458337196,
+    "n": 1
+   }
+  },
+  "loop-deletion": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469117829,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450308965,
+    "n": 1
+   }
+  },
+  "loop-idiom": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469117829,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450308965,
+    "n": 1
+   }
+  },
+  "loop-load-elim": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469117829,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450308965,
+    "n": 1
+   }
+  },
+  "loop-rotate": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 480772322,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 458337196,
+    "n": 1
+   }
+  },
+  "loop-sink": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469117829,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450308965,
+    "n": 1
+   }
+  },
+  "loop-unroll": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469117829,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450308965,
+    "n": 1
+   }
+  },
+  "loop-unroll-full": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469205160,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450450941,
+    "n": 1
+   }
+  },
+  "loop-vectorize": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469117829,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450308965,
+    "n": 1
+   }
+  },
+  "lower-expect": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469117829,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450308965,
+    "n": 1
+   }
+  },
+  "memcpyopt": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469117829,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450308965,
+    "n": 1
+   }
+  },
+  "mldst-motion": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 461581189,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 442772325,
+    "n": 1
+   }
+  },
+  "reassociate": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469117829,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450308954,
+    "n": 1
+   }
+  },
+  "sccp": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469117829,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450308965,
+    "n": 1
+   }
+  },
+  "simple-loop-unswitch": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469117829,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450308965,
+    "n": 1
+   }
+  },
+  "simplifycfg": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 461581189,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 442772325,
+    "n": 1
+   }
+  },
+  "slp-vectorizer": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469117829,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450308965,
+    "n": 1
+   }
+  },
+  "speculative-execution": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469117829,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450308965,
+    "n": 1
+   }
+  },
+  "sroa": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469117829,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450308965,
+    "n": 1
+   }
+  },
+  "tailcallelim": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 532218111,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 517352323,
+    "n": 1
+   }
+  },
+  "unroll-all": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469467335,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450713126,
+    "n": 1
+   }
+  },
+  "vectorize": {
+   "native": {
+    "checksum": "1452034711",
+    "ir": 469117829,
+    "n": 1
+   },
+   "ours": {
+    "checksum": "1452034711",
+    "ir": 450308965,
+    "n": 1
+   }
+  }
+ },
+ "chacha20": {
+  "aggressive-instcombine": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 677797018,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 1043889769,
+    "n": 2200
+   }
+  },
+  "base": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 664268804,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 979675754,
+    "n": 2200
+   }
+  },
+  "clang": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 664268804,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 979675754,
+    "n": 2200
+   }
+  },
+  "constraint-elimination": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 664268804,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 979675754,
+    "n": 2200
+   }
+  },
+  "correlated-propagation": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 664268804,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 979675754,
+    "n": 2200
+   }
+  },
+  "cse-all": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 677785604,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 1043880553,
+    "n": 2200
+   }
+  },
+  "ctkc": {
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 1019415974,
+    "n": 2200
+   }
+  },
+  "ctkc-gotoall": {
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 3641502146,
+    "n": 2200
+   }
+  },
+  "dce": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 664268804,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 979675754,
+    "n": 2200
+   }
+  },
+  "div-rem-pairs": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 664268804,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 979675754,
+    "n": 2200
+   }
+  },
+  "dse": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 664268804,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 979675754,
+    "n": 2200
+   }
+  },
+  "early-cse": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 664268804,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 979675754,
+    "n": 2200
+   }
+  },
+  "float2int": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 664268804,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 979675754,
+    "n": 2200
+   }
+  },
+  "globalopt": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 664268804,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 979675754,
+    "n": 2200
+   }
+  },
+  "gvn": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 664268804,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 979675754,
+    "n": 2200
+   }
+  },
+  "indvars": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 674417820,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 980246689,
+    "n": 2200
+   }
+  },
+  "inline": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 2207217288,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 2311401708,
+    "n": 2200
+   }
+  },
+  "instcombine": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 664268803,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 975164525,
+    "n": 2200
+   }
+  },
+  "instsimplify": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 664268804,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 979675754,
+    "n": 2200
+   }
+  },
+  "ipo-attrs": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 664268804,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 979675754,
+    "n": 2200
+   }
+  },
+  "jt-cvp": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 664268804,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 979675754,
+    "n": 2200
+   }
+  },
+  "jump-threading": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 664268804,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 979675754,
+    "n": 2200
+   }
+  },
+  "libcalls-shrinkwrap": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 664268804,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 979675754,
+    "n": 2200
+   }
+  },
+  "licm": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 664268804,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 1043880553,
+    "n": 2200
+   }
+  },
+  "loop-all": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 693761223,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 1070733895,
+    "n": 2200
+   }
+  },
+  "loop-deletion": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 664268804,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 979675754,
+    "n": 2200
+   }
+  },
+  "loop-idiom": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 664268804,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 979675754,
+    "n": 2200
+   }
+  },
+  "loop-load-elim": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 664268804,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 979675754,
+    "n": 2200
+   }
+  },
+  "loop-rotate": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 680613179,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 1018006173,
+    "n": 2200
+   }
+  },
+  "loop-sink": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 664268804,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 979675754,
+    "n": 2200
+   }
+  },
+  "loop-unroll": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 677819396,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 1043900009,
+    "n": 2200
+   }
+  },
+  "loop-unroll-full": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 664268804,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 979675754,
+    "n": 2200
+   }
+  },
+  "loop-vectorize": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 664268804,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 979675754,
+    "n": 2200
+   }
+  },
+  "lower-expect": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 664268804,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 979675754,
+    "n": 2200
+   }
+  },
+  "memcpyopt": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 664268804,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 979675754,
+    "n": 2200
+   }
+  },
+  "mldst-motion": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 664268804,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 979675754,
+    "n": 2200
+   }
+  },
+  "reassociate": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 366890397,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 979112554,
+    "n": 2200
+   }
+  },
+  "sccp": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 664268804,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 979675754,
+    "n": 2200
+   }
+  },
+  "simple-loop-unswitch": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 664268804,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 979675754,
+    "n": 2200
+   }
+  },
+  "simplifycfg": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 664268804,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 979675754,
+    "n": 2200
+   }
+  },
+  "slp-vectorizer": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 664268804,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 979675754,
+    "n": 2200
+   }
+  },
+  "speculative-execution": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 664268804,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 979675754,
+    "n": 2200
+   }
+  },
+  "sroa": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 666587613,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 994459781,
+    "n": 2200
+   }
+  },
+  "tailcallelim": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 664268804,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 979675754,
+    "n": 2200
+   }
+  },
+  "unroll-all": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 672191991,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 1055164325,
+    "n": 2200
+   }
+  },
+  "vectorize": {
+   "native": {
+    "checksum": "1660282246",
+    "ir": 664268804,
+    "n": 2200
+   },
+   "ours": {
+    "checksum": "1660282246",
+    "ir": 979675754,
+    "n": 2200
+   }
+  }
+ },
+ "crc32": {
+  "aggressive-instcombine": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181245134,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184737961,
+    "n": 1700
+   }
+  },
+  "base": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181245134,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184737961,
+    "n": 1700
+   }
+  },
+  "clang": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181245134,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184737961,
+    "n": 1700
+   }
+  },
+  "constraint-elimination": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181245134,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184737961,
+    "n": 1700
+   }
+  },
+  "correlated-propagation": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181245134,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184737961,
+    "n": 1700
+   }
+  },
+  "cse-all": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181245588,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184737961,
+    "n": 1700
+   }
+  },
+  "ctkc": {
+   "ours": {
+    "checksum": "797313632",
+    "ir": 250940966,
+    "n": 1700
+   }
+  },
+  "ctkc-gotoall": {
+   "ours": {
+    "checksum": "797313632",
+    "ir": 390522750,
+    "n": 1700
+   }
+  },
+  "dce": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181245134,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184737961,
+    "n": 1700
+   }
+  },
+  "div-rem-pairs": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181245134,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184737961,
+    "n": 1700
+   }
+  },
+  "dse": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181245134,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184737961,
+    "n": 1700
+   }
+  },
+  "early-cse": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181245134,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184737961,
+    "n": 1700
+   }
+  },
+  "float2int": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181245134,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184737961,
+    "n": 1700
+   }
+  },
+  "globalopt": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181245134,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184737961,
+    "n": 1700
+   }
+  },
+  "gvn": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181245459,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184737961,
+    "n": 1700
+   }
+  },
+  "indvars": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 195181427,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 209123497,
+    "n": 1700
+   }
+  },
+  "inline": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181363542,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184840337,
+    "n": 1700
+   }
+  },
+  "instcombine": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181248534,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184741361,
+    "n": 1700
+   }
+  },
+  "instsimplify": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181245134,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184737961,
+    "n": 1700
+   }
+  },
+  "ipo-attrs": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181245134,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184737961,
+    "n": 1700
+   }
+  },
+  "jt-cvp": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181245134,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184737961,
+    "n": 1700
+   }
+  },
+  "jump-threading": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181245134,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184737961,
+    "n": 1700
+   }
+  },
+  "libcalls-shrinkwrap": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181245134,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184737961,
+    "n": 1700
+   }
+  },
+  "licm": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181245134,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184737961,
+    "n": 1700
+   }
+  },
+  "loop-all": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 223075714,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 278800610,
+    "n": 1700
+   }
+  },
+  "loop-deletion": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181245134,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184737961,
+    "n": 1700
+   }
+  },
+  "loop-idiom": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181245134,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184737961,
+    "n": 1700
+   }
+  },
+  "loop-load-elim": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181245134,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184737961,
+    "n": 1700
+   }
+  },
+  "loop-rotate": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181253635,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 223058403,
+    "n": 1700
+   }
+  },
+  "loop-sink": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181245134,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184737961,
+    "n": 1700
+   }
+  },
+  "loop-unroll": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 223048910,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 202156201,
+    "n": 1700
+   }
+  },
+  "loop-unroll-full": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181253707,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184737961,
+    "n": 1700
+   }
+  },
+  "loop-vectorize": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181253707,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184737961,
+    "n": 1700
+   }
+  },
+  "lower-expect": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181245134,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184737961,
+    "n": 1700
+   }
+  },
+  "memcpyopt": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181245134,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184737961,
+    "n": 1700
+   }
+  },
+  "mldst-motion": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181245134,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184737961,
+    "n": 1700
+   }
+  },
+  "reassociate": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181245134,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184737961,
+    "n": 1700
+   }
+  },
+  "sccp": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181245134,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184737961,
+    "n": 1700
+   }
+  },
+  "simple-loop-unswitch": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181245134,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184737961,
+    "n": 1700
+   }
+  },
+  "simplifycfg": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181245134,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184735913,
+    "n": 1700
+   }
+  },
+  "slp-vectorizer": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181245134,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184737961,
+    "n": 1700
+   }
+  },
+  "speculative-execution": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181245134,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184737961,
+    "n": 1700
+   }
+  },
+  "sroa": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181245134,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184737961,
+    "n": 1700
+   }
+  },
+  "tailcallelim": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181245134,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184737961,
+    "n": 1700
+   }
+  },
+  "unroll-all": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 223064139,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 202164392,
+    "n": 1700
+   }
+  },
+  "vectorize": {
+   "native": {
+    "checksum": "797313632",
+    "ir": 181253707,
+    "n": 1700
+   },
+   "ours": {
+    "checksum": "797313632",
+    "ir": 184737961,
+    "n": 1700
+   }
+  }
+ },
+ "fannkuch": {
+  "aggressive-instcombine": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 297054267,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 294171528,
+    "n": 3
+   }
+  },
+  "base": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 297054267,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 294171528,
+    "n": 3
+   }
+  },
+  "clang": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 297054267,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 294171528,
+    "n": 3
+   }
+  },
+  "constraint-elimination": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 297054267,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 294171528,
+    "n": 3
+   }
+  },
+  "correlated-propagation": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 276162355,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 304820268,
+    "n": 3
+   }
+  },
+  "cse-all": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 296691387,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 292357128,
+    "n": 3
+   }
+  },
+  "ctkc": {
+   "ours": {
+    "checksum": "178056633",
+    "ir": 400475154,
+    "n": 3
+   }
+  },
+  "ctkc-gotoall": {
+   "ours": {
+    "checksum": "178056633",
+    "ir": 718440527,
+    "n": 3
+   }
+  },
+  "dce": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 297054267,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 294171528,
+    "n": 3
+   }
+  },
+  "div-rem-pairs": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 297054267,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 294171528,
+    "n": 3
+   }
+  },
+  "dse": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 297054267,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 294171528,
+    "n": 3
+   }
+  },
+  "early-cse": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 297054267,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 294171528,
+    "n": 3
+   }
+  },
+  "float2int": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 297054267,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 294171528,
+    "n": 3
+   }
+  },
+  "globalopt": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 297054267,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 294171528,
+    "n": 3
+   }
+  },
+  "gvn": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 297235707,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 294534408,
+    "n": 3
+   }
+  },
+  "indvars": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 279248427,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 294171528,
+    "n": 3
+   }
+  },
+  "inline": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 296691470,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 292357188,
+    "n": 3
+   }
+  },
+  "instcombine": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 289138454,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 291812819,
+    "n": 3
+   }
+  },
+  "instsimplify": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 297054267,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 294171528,
+    "n": 3
+   }
+  },
+  "ipo-attrs": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 297054267,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 294171528,
+    "n": 3
+   }
+  },
+  "jt-cvp": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 279972611,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 306997567,
+    "n": 3
+   }
+  },
+  "jump-threading": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 300320226,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 296348839,
+    "n": 3
+   }
+  },
+  "libcalls-shrinkwrap": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 297054267,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 294171528,
+    "n": 3
+   }
+  },
+  "licm": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 297054267,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 294171528,
+    "n": 3
+   }
+  },
+  "loop-all": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 334360003,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 391329295,
+    "n": 3
+   }
+  },
+  "loop-deletion": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 297054267,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 294171528,
+    "n": 3
+   }
+  },
+  "loop-idiom": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 339333364,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 342558125,
+    "n": 3
+   }
+  },
+  "loop-load-elim": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 297054267,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 294171528,
+    "n": 3
+   }
+  },
+  "loop-rotate": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 276478011,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 328188067,
+    "n": 3
+   }
+  },
+  "loop-sink": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 297054267,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 294171528,
+    "n": 3
+   }
+  },
+  "loop-unroll": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 297054267,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 295873566,
+    "n": 3
+   }
+  },
+  "loop-unroll-full": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 294514107,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 292357128,
+    "n": 3
+   }
+  },
+  "loop-vectorize": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 269155312,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 294171528,
+    "n": 3
+   }
+  },
+  "lower-expect": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 297054267,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 294171528,
+    "n": 3
+   }
+  },
+  "memcpyopt": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 297054267,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 294171528,
+    "n": 3
+   }
+  },
+  "mldst-motion": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 297054267,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 294171528,
+    "n": 3
+   }
+  },
+  "reassociate": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 297054267,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 294171528,
+    "n": 3
+   }
+  },
+  "sccp": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 271989298,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 292357128,
+    "n": 3
+   }
+  },
+  "simple-loop-unswitch": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 297054267,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 294171528,
+    "n": 3
+   }
+  },
+  "simplifycfg": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 295421373,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 292538634,
+    "n": 3
+   }
+  },
+  "slp-vectorizer": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 297054267,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 294171528,
+    "n": 3
+   }
+  },
+  "speculative-execution": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 297054267,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 294171528,
+    "n": 3
+   }
+  },
+  "sroa": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 271989298,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 292357128,
+    "n": 3
+   }
+  },
+  "tailcallelim": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 297054267,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 294171528,
+    "n": 3
+   }
+  },
+  "unroll-all": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 376980571,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 400377872,
+    "n": 3
+   }
+  },
+  "vectorize": {
+   "native": {
+    "checksum": "178056633",
+    "ir": 269155312,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "178056633",
+    "ir": 294171528,
+    "n": 3
+   }
+  }
+ },
+ "fib": {
+  "aggressive-instcombine": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "base": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "clang": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "constraint-elimination": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "correlated-propagation": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "cse-all": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "ctkc": {
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 677182574,
+    "n": 100
+   }
+  },
+  "ctkc-gotoall": {
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 1195028776,
+    "n": 100
+   }
+  },
+  "dce": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "div-rem-pairs": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "dse": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "early-cse": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "float2int": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "globalopt": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "gvn": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "indvars": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088972,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039413,
+    "n": 100
+   }
+  },
+  "inline": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806089371,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039911,
+    "n": 100
+   }
+  },
+  "instcombine": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039413,
+    "n": 100
+   }
+  },
+  "instsimplify": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "ipo-attrs": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "jt-cvp": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "jump-threading": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "libcalls-shrinkwrap": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "licm": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "loop-all": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 781470057,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 756851151,
+    "n": 100
+   }
+  },
+  "loop-deletion": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "loop-idiom": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "loop-load-elim": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "loop-rotate": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 781469957,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 756851150,
+    "n": 100
+   }
+  },
+  "loop-sink": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "loop-unroll": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "loop-unroll-full": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "loop-vectorize": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "lower-expect": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "memcpyopt": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "mldst-motion": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "reassociate": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "sccp": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "simple-loop-unswitch": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "simplifycfg": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "slp-vectorizer": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "speculative-execution": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "sroa": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "tailcallelim": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 1195026363,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 1115358191,
+    "n": 100
+   }
+  },
+  "unroll-all": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  },
+  "vectorize": {
+   "native": {
+    "checksum": "2255430355",
+    "ir": 806088871,
+    "n": 100
+   },
+   "ours": {
+    "checksum": "2255430355",
+    "ir": 751039412,
+    "n": 100
+   }
+  }
+ },
+ "jacobi2d": {
+  "aggressive-instcombine": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 709295250,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176440164,
+    "n": 225
+   }
+  },
+  "base": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 709295250,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176440164,
+    "n": 225
+   }
+  },
+  "clang": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 709295250,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176440164,
+    "n": 225
+   }
+  },
+  "constraint-elimination": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 709295250,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176440164,
+    "n": 225
+   }
+  },
+  "correlated-propagation": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 709295250,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176440164,
+    "n": 225
+   }
+  },
+  "cse-all": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 651002250,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1175751664,
+    "n": 225
+   }
+  },
+  "ctkc": {
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 2116520938,
+    "n": 225
+   }
+  },
+  "ctkc-gotoall": {
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 2823128640,
+    "n": 225
+   }
+  },
+  "dce": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 709295250,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176440164,
+    "n": 225
+   }
+  },
+  "div-rem-pairs": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 709295250,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176440164,
+    "n": 225
+   }
+  },
+  "dse": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 709295250,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176440164,
+    "n": 225
+   }
+  },
+  "early-cse": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 709295250,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176669664,
+    "n": 225
+   }
+  },
+  "float2int": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 709295250,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176440164,
+    "n": 225
+   }
+  },
+  "globalopt": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 709295250,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176440164,
+    "n": 225
+   }
+  },
+  "gvn": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 651002250,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1175751664,
+    "n": 225
+   }
+  },
+  "indvars": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 710608274,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1178195550,
+    "n": 225
+   }
+  },
+  "inline": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 709295396,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176440306,
+    "n": 225
+   }
+  },
+  "instcombine": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 709885443,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1761665166,
+    "n": 225
+   }
+  },
+  "instsimplify": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 709295250,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176440164,
+    "n": 225
+   }
+  },
+  "ipo-attrs": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 709295250,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176440164,
+    "n": 225
+   }
+  },
+  "jt-cvp": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 709295250,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176440164,
+    "n": 225
+   }
+  },
+  "jump-threading": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 709295250,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176440164,
+    "n": 225
+   }
+  },
+  "libcalls-shrinkwrap": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 709295250,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176440164,
+    "n": 225
+   }
+  },
+  "licm": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 766440751,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176440164,
+    "n": 225
+   }
+  },
+  "loop-all": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 1412240685,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1998104825,
+    "n": 225
+   }
+  },
+  "loop-deletion": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 709295250,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176440164,
+    "n": 225
+   }
+  },
+  "loop-idiom": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 709295250,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176440164,
+    "n": 225
+   }
+  },
+  "loop-load-elim": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 709295250,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176440164,
+    "n": 225
+   }
+  },
+  "loop-rotate": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 650697491,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 2114164470,
+    "n": 225
+   }
+  },
+  "loop-sink": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 709295250,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176440164,
+    "n": 225
+   }
+  },
+  "loop-unroll": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 711721554,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176882551,
+    "n": 225
+   }
+  },
+  "loop-unroll-full": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 709295250,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176440164,
+    "n": 225
+   }
+  },
+  "loop-vectorize": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 1177933031,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176440164,
+    "n": 225
+   }
+  },
+  "lower-expect": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 709295250,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176440164,
+    "n": 225
+   }
+  },
+  "memcpyopt": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 709295250,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176440164,
+    "n": 225
+   }
+  },
+  "mldst-motion": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 709295250,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176440164,
+    "n": 225
+   }
+  },
+  "reassociate": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 709295250,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176440164,
+    "n": 225
+   }
+  },
+  "sccp": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 709295250,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176440164,
+    "n": 225
+   }
+  },
+  "simple-loop-unswitch": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 709295250,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176440164,
+    "n": 225
+   }
+  },
+  "simplifycfg": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 709295250,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176440164,
+    "n": 225
+   }
+  },
+  "slp-vectorizer": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 709295250,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176440164,
+    "n": 225
+   }
+  },
+  "speculative-execution": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 709295250,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176440164,
+    "n": 225
+   }
+  },
+  "sroa": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 709295250,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176440164,
+    "n": 225
+   }
+  },
+  "tailcallelim": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 709295250,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176440164,
+    "n": 225
+   }
+  },
+  "unroll-all": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 711721554,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176882551,
+    "n": 225
+   }
+  },
+  "vectorize": {
+   "native": {
+    "checksum": "1001682510",
+    "ir": 1177933031,
+    "n": 225
+   },
+   "ours": {
+    "checksum": "1001682510",
+    "ir": 1176440164,
+    "n": 225
+   }
+  }
+ },
+ "mandelbrot": {
+  "aggressive-instcombine": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316515921,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958171,
+    "n": 10
+   }
+  },
+  "base": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316515921,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958171,
+    "n": 10
+   }
+  },
+  "clang": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316515921,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958171,
+    "n": 10
+   }
+  },
+  "constraint-elimination": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316515921,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958171,
+    "n": 10
+   }
+  },
+  "correlated-propagation": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316515921,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958171,
+    "n": 10
+   }
+  },
+  "cse-all": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316515921,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958171,
+    "n": 10
+   }
+  },
+  "ctkc": {
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 386179707,
+    "n": 10
+   }
+  },
+  "ctkc-gotoall": {
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 507647905,
+    "n": 10
+   }
+  },
+  "dce": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316515921,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958171,
+    "n": 10
+   }
+  },
+  "div-rem-pairs": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316515921,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958171,
+    "n": 10
+   }
+  },
+  "dse": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316515921,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958171,
+    "n": 10
+   }
+  },
+  "early-cse": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316515921,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958171,
+    "n": 10
+   }
+  },
+  "float2int": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316515921,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958171,
+    "n": 10
+   }
+  },
+  "globalopt": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316515921,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958171,
+    "n": 10
+   }
+  },
+  "gvn": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316515921,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958171,
+    "n": 10
+   }
+  },
+  "indvars": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 317571987,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 337063351,
+    "n": 10
+   }
+  },
+  "inline": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316516034,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958248,
+    "n": 10
+   }
+  },
+  "instcombine": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316515922,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958172,
+    "n": 10
+   }
+  },
+  "instsimplify": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316515921,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958171,
+    "n": 10
+   }
+  },
+  "ipo-attrs": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316515921,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958171,
+    "n": 10
+   }
+  },
+  "jt-cvp": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 406702471,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 486077992,
+    "n": 10
+   }
+  },
+  "jump-threading": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 406702471,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 486077992,
+    "n": 10
+   }
+  },
+  "libcalls-shrinkwrap": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316515921,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958171,
+    "n": 10
+   }
+  },
+  "licm": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316515921,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958171,
+    "n": 10
+   }
+  },
+  "loop-all": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 346682522,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 387352048,
+    "n": 10
+   }
+  },
+  "loop-deletion": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316515921,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958171,
+    "n": 10
+   }
+  },
+  "loop-idiom": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316515921,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958171,
+    "n": 10
+   }
+  },
+  "loop-load-elim": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316515921,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958171,
+    "n": 10
+   }
+  },
+  "loop-rotate": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 317574567,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 337978516,
+    "n": 10
+   }
+  },
+  "loop-sink": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316515921,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958171,
+    "n": 10
+   }
+  },
+  "loop-unroll": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 346536450,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 503722129,
+    "n": 10
+   }
+  },
+  "loop-unroll-full": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316515921,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958171,
+    "n": 10
+   }
+  },
+  "loop-vectorize": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316515921,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958171,
+    "n": 10
+   }
+  },
+  "lower-expect": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316515921,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958171,
+    "n": 10
+   }
+  },
+  "memcpyopt": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316515921,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958171,
+    "n": 10
+   }
+  },
+  "mldst-motion": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316515921,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958171,
+    "n": 10
+   }
+  },
+  "reassociate": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316515921,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958171,
+    "n": 10
+   }
+  },
+  "sccp": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316515921,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958171,
+    "n": 10
+   }
+  },
+  "simple-loop-unswitch": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316515921,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958171,
+    "n": 10
+   }
+  },
+  "simplifycfg": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316515921,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958171,
+    "n": 10
+   }
+  },
+  "slp-vectorizer": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316515921,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958171,
+    "n": 10
+   }
+  },
+  "speculative-execution": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316515921,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958171,
+    "n": 10
+   }
+  },
+  "sroa": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316515921,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958171,
+    "n": 10
+   }
+  },
+  "tailcallelim": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316515921,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958171,
+    "n": 10
+   }
+  },
+  "unroll-all": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 346536450,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 503722129,
+    "n": 10
+   }
+  },
+  "vectorize": {
+   "native": {
+    "checksum": "2558552962",
+    "ir": 316515921,
+    "n": 10
+   },
+   "ours": {
+    "checksum": "2558552962",
+    "ir": 375958171,
+    "n": 10
+   }
+  }
+ },
+ "matmul": {
+  "aggressive-instcombine": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656056529,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370230,
+    "n": 14
+   }
+  },
+  "base": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656056529,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370230,
+    "n": 14
+   }
+  },
+  "clang": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656056529,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370230,
+    "n": 14
+   }
+  },
+  "constraint-elimination": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656056529,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370230,
+    "n": 14
+   }
+  },
+  "correlated-propagation": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656056529,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370230,
+    "n": 14
+   }
+  },
+  "cse-all": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656056529,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370230,
+    "n": 14
+   }
+  },
+  "ctkc": {
+   "ours": {
+    "checksum": "98620880",
+    "ir": 2190796365,
+    "n": 14
+   }
+  },
+  "ctkc-gotoall": {
+   "ours": {
+    "checksum": "98620880",
+    "ir": 4963561776,
+    "n": 14
+   }
+  },
+  "dce": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656056529,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370230,
+    "n": 14
+   }
+  },
+  "div-rem-pairs": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656056529,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370230,
+    "n": 14
+   }
+  },
+  "dse": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656056529,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370230,
+    "n": 14
+   }
+  },
+  "early-cse": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656056529,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370230,
+    "n": 14
+   }
+  },
+  "float2int": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656056529,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370230,
+    "n": 14
+   }
+  },
+  "globalopt": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656056529,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370230,
+    "n": 14
+   }
+  },
+  "gvn": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656056529,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370230,
+    "n": 14
+   }
+  },
+  "indvars": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 657923550,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1790918390,
+    "n": 14
+   }
+  },
+  "inline": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656056902,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370468,
+    "n": 14
+   }
+  },
+  "instcombine": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 567962320,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347377398,
+    "n": 14
+   }
+  },
+  "instsimplify": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656056529,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370230,
+    "n": 14
+   }
+  },
+  "ipo-attrs": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656056529,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370230,
+    "n": 14
+   }
+  },
+  "jt-cvp": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656056529,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370230,
+    "n": 14
+   }
+  },
+  "jump-threading": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656056529,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370230,
+    "n": 14
+   }
+  },
+  "libcalls-shrinkwrap": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656056529,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370230,
+    "n": 14
+   }
+  },
+  "licm": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656056529,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370230,
+    "n": 14
+   }
+  },
+  "loop-all": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 1660352445,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 2367227379,
+    "n": 14
+   }
+  },
+  "loop-deletion": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656056529,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370230,
+    "n": 14
+   }
+  },
+  "loop-idiom": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 655468726,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1331973315,
+    "n": 14
+   }
+  },
+  "loop-load-elim": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656056529,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370230,
+    "n": 14
+   }
+  },
+  "loop-rotate": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 658745302,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1778719219,
+    "n": 14
+   }
+  },
+  "loop-sink": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656056529,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370230,
+    "n": 14
+   }
+  },
+  "loop-unroll": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656203985,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1748401398,
+    "n": 14
+   }
+  },
+  "loop-unroll-full": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656056529,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370230,
+    "n": 14
+   }
+  },
+  "loop-vectorize": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 1310611660,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370230,
+    "n": 14
+   }
+  },
+  "lower-expect": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656056529,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370230,
+    "n": 14
+   }
+  },
+  "memcpyopt": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656056529,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370230,
+    "n": 14
+   }
+  },
+  "mldst-motion": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656056529,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370230,
+    "n": 14
+   }
+  },
+  "reassociate": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656056529,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370230,
+    "n": 14
+   }
+  },
+  "sccp": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656056529,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370230,
+    "n": 14
+   }
+  },
+  "simple-loop-unswitch": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656056529,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370230,
+    "n": 14
+   }
+  },
+  "simplifycfg": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656056529,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370230,
+    "n": 14
+   }
+  },
+  "slp-vectorizer": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656056529,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370230,
+    "n": 14
+   }
+  },
+  "speculative-execution": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656056529,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370230,
+    "n": 14
+   }
+  },
+  "sroa": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656056529,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370230,
+    "n": 14
+   }
+  },
+  "tailcallelim": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656056529,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370230,
+    "n": 14
+   }
+  },
+  "unroll-all": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 656203985,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1748401398,
+    "n": 14
+   }
+  },
+  "vectorize": {
+   "native": {
+    "checksum": "98620880",
+    "ir": 1310611660,
+    "n": 14
+   },
+   "ours": {
+    "checksum": "98620880",
+    "ir": 1347370230,
+    "n": 14
+   }
+  }
+ },
+ "nbody": {
+  "aggressive-instcombine": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 649000847,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888802164,
+    "n": 1100000
+   }
+  },
+  "base": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 649000847,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888802164,
+    "n": 1100000
+   }
+  },
+  "clang": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 649000847,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888802164,
+    "n": 1100000
+   }
+  },
+  "constraint-elimination": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 649000847,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888802164,
+    "n": 1100000
+   }
+  },
+  "correlated-propagation": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 649000847,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888802164,
+    "n": 1100000
+   }
+  },
+  "cse-all": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 649000885,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888802261,
+    "n": 1100000
+   }
+  },
+  "ctkc": {
+   "ours": {
+    "checksum": "279574785",
+    "ir": 710601001,
+    "n": 1100000
+   }
+  },
+  "ctkc-gotoall": {
+   "ours": {
+    "checksum": "279574785",
+    "ir": 1094501610,
+    "n": 1100000
+   }
+  },
+  "dce": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 649000847,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888802164,
+    "n": 1100000
+   }
+  },
+  "div-rem-pairs": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 649000847,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888802164,
+    "n": 1100000
+   }
+  },
+  "dse": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 649000847,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888802164,
+    "n": 1100000
+   }
+  },
+  "early-cse": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 649000847,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888802164,
+    "n": 1100000
+   }
+  },
+  "float2int": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 649000847,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888802164,
+    "n": 1100000
+   }
+  },
+  "globalopt": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 649000847,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888802164,
+    "n": 1100000
+   }
+  },
+  "gvn": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 649000885,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888802262,
+    "n": 1100000
+   }
+  },
+  "indvars": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 649000728,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 815102045,
+    "n": 1100000
+   }
+  },
+  "inline": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 836001080,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 1171502418,
+    "n": 1100000
+   }
+  },
+  "instcombine": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 646800860,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 905302164,
+    "n": 1100000
+   }
+  },
+  "instsimplify": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 649000847,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888802164,
+    "n": 1100000
+   }
+  },
+  "ipo-attrs": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 649000847,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888802164,
+    "n": 1100000
+   }
+  },
+  "jt-cvp": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 649000847,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888802164,
+    "n": 1100000
+   }
+  },
+  "jump-threading": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 649000847,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888802164,
+    "n": 1100000
+   }
+  },
+  "libcalls-shrinkwrap": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 649000847,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888802164,
+    "n": 1100000
+   }
+  },
+  "licm": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 639100846,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888802164,
+    "n": 1100000
+   }
+  },
+  "loop-all": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 673200866,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 932801148,
+    "n": 1100000
+   }
+  },
+  "loop-deletion": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 649000847,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888802164,
+    "n": 1100000
+   }
+  },
+  "loop-idiom": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 649000780,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888800950,
+    "n": 1100000
+   }
+  },
+  "loop-load-elim": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 649000847,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888802164,
+    "n": 1100000
+   }
+  },
+  "loop-rotate": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 643500787,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 922901053,
+    "n": 1100000
+   }
+  },
+  "loop-sink": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 649000847,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888802164,
+    "n": 1100000
+   }
+  },
+  "loop-unroll": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 649000847,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888802784,
+    "n": 1100000
+   }
+  },
+  "loop-unroll-full": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 656700885,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888802262,
+    "n": 1100000
+   }
+  },
+  "loop-vectorize": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 649001532,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888802164,
+    "n": 1100000
+   }
+  },
+  "lower-expect": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 649000847,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888802164,
+    "n": 1100000
+   }
+  },
+  "memcpyopt": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 649000847,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888802164,
+    "n": 1100000
+   }
+  },
+  "mldst-motion": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 649000847,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888802164,
+    "n": 1100000
+   }
+  },
+  "reassociate": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 649000847,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 855802163,
+    "n": 1100000
+   }
+  },
+  "sccp": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 649000847,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888802164,
+    "n": 1100000
+   }
+  },
+  "simple-loop-unswitch": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 649000847,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888802164,
+    "n": 1100000
+   }
+  },
+  "simplifycfg": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 649000846,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888802164,
+    "n": 1100000
+   }
+  },
+  "slp-vectorizer": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 760100858,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888802164,
+    "n": 1100000
+   }
+  },
+  "speculative-execution": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 649000847,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888802164,
+    "n": 1100000
+   }
+  },
+  "sroa": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 649000847,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888802164,
+    "n": 1100000
+   }
+  },
+  "tailcallelim": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 649000847,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888802164,
+    "n": 1100000
+   }
+  },
+  "unroll-all": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 662200896,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 841502852,
+    "n": 1100000
+   }
+  },
+  "vectorize": {
+   "native": {
+    "checksum": "279574785",
+    "ir": 760101543,
+    "n": 1100000
+   },
+   "ours": {
+    "checksum": "279574785",
+    "ir": 888802164,
+    "n": 1100000
+   }
+  }
+ },
+ "quicksort": {
+  "aggressive-instcombine": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 155052145,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 154989153,
+    "n": 3
+   }
+  },
+  "base": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 155052145,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 154989153,
+    "n": 3
+   }
+  },
+  "clang": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 163223590,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 154989153,
+    "n": 3
+   }
+  },
+  "constraint-elimination": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 155052145,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 154989153,
+    "n": 3
+   }
+  },
+  "correlated-propagation": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 155052145,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 154989153,
+    "n": 3
+   }
+  },
+  "cse-all": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 180763526,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 163611004,
+    "n": 3
+   }
+  },
+  "ctkc": {
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 148957624,
+    "n": 3
+   }
+  },
+  "ctkc-gotoall": {
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 291009215,
+    "n": 3
+   }
+  },
+  "dce": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 155052145,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 154989153,
+    "n": 3
+   }
+  },
+  "div-rem-pairs": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 155052145,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 154989153,
+    "n": 3
+   }
+  },
+  "dse": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 155052145,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 154989153,
+    "n": 3
+   }
+  },
+  "early-cse": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 186343882,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 155563370,
+    "n": 3
+   }
+  },
+  "float2int": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 155052145,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 154989153,
+    "n": 3
+   }
+  },
+  "globalopt": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 155052145,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 154989153,
+    "n": 3
+   }
+  },
+  "gvn": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 146808041,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 155593947,
+    "n": 3
+   }
+  },
+  "indvars": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 161309689,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 155677287,
+    "n": 3
+   }
+  },
+  "inline": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 160567005,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 159916100,
+    "n": 3
+   }
+  },
+  "instcombine": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 160778238,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 152607944,
+    "n": 3
+   }
+  },
+  "instsimplify": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 130919898,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 161840018,
+    "n": 3
+   }
+  },
+  "ipo-attrs": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 152328381,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 155071187,
+    "n": 3
+   }
+  },
+  "jt-cvp": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 155052145,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 154989153,
+    "n": 3
+   }
+  },
+  "jump-threading": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 155052145,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 154989153,
+    "n": 3
+   }
+  },
+  "libcalls-shrinkwrap": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 155052145,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 154989153,
+    "n": 3
+   }
+  },
+  "licm": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 163141415,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 154989153,
+    "n": 3
+   }
+  },
+  "loop-all": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 158299546,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 156829290,
+    "n": 3
+   }
+  },
+  "loop-deletion": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 155052145,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 154989153,
+    "n": 3
+   }
+  },
+  "loop-idiom": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 155052145,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 154989153,
+    "n": 3
+   }
+  },
+  "loop-load-elim": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 155052145,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 154989153,
+    "n": 3
+   }
+  },
+  "loop-rotate": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 150277116,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 155924807,
+    "n": 3
+   }
+  },
+  "loop-sink": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 155052145,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 154989153,
+    "n": 3
+   }
+  },
+  "loop-unroll": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 156232504,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 157053963,
+    "n": 3
+   }
+  },
+  "loop-unroll-full": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 155052145,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 154989153,
+    "n": 3
+   }
+  },
+  "loop-vectorize": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 156854326,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 154989153,
+    "n": 3
+   }
+  },
+  "lower-expect": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 155052145,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 154989153,
+    "n": 3
+   }
+  },
+  "memcpyopt": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 155052145,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 154989153,
+    "n": 3
+   }
+  },
+  "mldst-motion": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 155052145,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 154989153,
+    "n": 3
+   }
+  },
+  "reassociate": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 155052145,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 154989153,
+    "n": 3
+   }
+  },
+  "sccp": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 152323695,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 141802634,
+    "n": 3
+   }
+  },
+  "simple-loop-unswitch": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 155052145,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 154989153,
+    "n": 3
+   }
+  },
+  "simplifycfg": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 154647269,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 154697439,
+    "n": 3
+   }
+  },
+  "slp-vectorizer": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 155052145,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 154989153,
+    "n": 3
+   }
+  },
+  "speculative-execution": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 155052145,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 154989153,
+    "n": 3
+   }
+  },
+  "sroa": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 152323695,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 141802634,
+    "n": 3
+   }
+  },
+  "tailcallelim": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 155052145,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 154989153,
+    "n": 3
+   }
+  },
+  "unroll-all": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 156232504,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 157053963,
+    "n": 3
+   }
+  },
+  "vectorize": {
+   "native": {
+    "checksum": "2542266407",
+    "ir": 156854326,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542266407",
+    "ir": 154989153,
+    "n": 3
+   }
+  }
+ },
+ "sha256": {
+  "aggressive-instcombine": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 891150954,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798132019,
+    "n": 750
+   }
+  },
+  "base": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 891150954,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798132019,
+    "n": 750
+   }
+  },
+  "clang": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 891150954,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798132019,
+    "n": 750
+   }
+  },
+  "constraint-elimination": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 891150954,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798132019,
+    "n": 750
+   }
+  },
+  "correlated-propagation": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 891150954,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798132019,
+    "n": 750
+   }
+  },
+  "cse-all": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 884211204,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 785966282,
+    "n": 750
+   }
+  },
+  "ctkc": {
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 824471633,
+    "n": 750
+   }
+  },
+  "ctkc-gotoall": {
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 3073772346,
+    "n": 750
+   }
+  },
+  "dce": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 891150954,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798132019,
+    "n": 750
+   }
+  },
+  "div-rem-pairs": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 891150954,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798132019,
+    "n": 750
+   }
+  },
+  "dse": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 891151704,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798132769,
+    "n": 750
+   }
+  },
+  "early-cse": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 892884954,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798465031,
+    "n": 750
+   }
+  },
+  "float2int": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 891150954,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798132019,
+    "n": 750
+   }
+  },
+  "globalopt": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 891150954,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798132019,
+    "n": 750
+   }
+  },
+  "gvn": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 872454204,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 788687269,
+    "n": 750
+   }
+  },
+  "indvars": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 886052396,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 938967097,
+    "n": 750
+   }
+  },
+  "inline": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 1601751198,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 1637111162,
+    "n": 750
+   }
+  },
+  "instcombine": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 857228453,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798466523,
+    "n": 750
+   }
+  },
+  "instsimplify": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 891150954,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798132019,
+    "n": 750
+   }
+  },
+  "ipo-attrs": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 891150954,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798132019,
+    "n": 750
+   }
+  },
+  "jt-cvp": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 891150954,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798132019,
+    "n": 750
+   }
+  },
+  "jump-threading": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 891150954,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798132019,
+    "n": 750
+   }
+  },
+  "libcalls-shrinkwrap": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 891150954,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798132019,
+    "n": 750
+   }
+  },
+  "licm": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 891150953,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798132019,
+    "n": 750
+   }
+  },
+  "loop-all": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 851218530,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 959342185,
+    "n": 750
+   }
+  },
+  "loop-deletion": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 891150954,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798132019,
+    "n": 750
+   }
+  },
+  "loop-idiom": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 891151704,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798153014,
+    "n": 750
+   }
+  },
+  "loop-load-elim": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 891150954,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798132019,
+    "n": 750
+   }
+  },
+  "loop-rotate": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 837622705,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 929621354,
+    "n": 750
+   }
+  },
+  "loop-sink": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 891150954,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798132019,
+    "n": 750
+   }
+  },
+  "loop-unroll": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 891175530,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798142259,
+    "n": 750
+   }
+  },
+  "loop-unroll-full": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 891150203,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798129018,
+    "n": 750
+   }
+  },
+  "loop-vectorize": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 891150954,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798132019,
+    "n": 750
+   }
+  },
+  "lower-expect": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 891150954,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798132019,
+    "n": 750
+   }
+  },
+  "memcpyopt": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 891150953,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798130518,
+    "n": 750
+   }
+  },
+  "mldst-motion": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 891150954,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798132019,
+    "n": 750
+   }
+  },
+  "reassociate": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 868020954,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798132019,
+    "n": 750
+   }
+  },
+  "sccp": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 891151704,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798153014,
+    "n": 750
+   }
+  },
+  "simple-loop-unswitch": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 891150954,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798132019,
+    "n": 750
+   }
+  },
+  "simplifycfg": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 878814954,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798132019,
+    "n": 750
+   }
+  },
+  "slp-vectorizer": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 891150954,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798132019,
+    "n": 750
+   }
+  },
+  "speculative-execution": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 891150954,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798132019,
+    "n": 750
+   }
+  },
+  "sroa": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 853953204,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 823003518,
+    "n": 750
+   }
+  },
+  "tailcallelim": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 891150954,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798132019,
+    "n": 750
+   }
+  },
+  "unroll-all": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 891206280,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798242010,
+    "n": 750
+   }
+  },
+  "vectorize": {
+   "native": {
+    "checksum": "2196618508",
+    "ir": 891150954,
+    "n": 750
+   },
+   "ours": {
+    "checksum": "2196618508",
+    "ir": 798132019,
+    "n": 750
+   }
+  }
+ },
+ "sieve": {
+  "aggressive-instcombine": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674246,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285807,
+    "n": 3
+   }
+  },
+  "base": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674246,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285807,
+    "n": 3
+   }
+  },
+  "clang": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674246,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285807,
+    "n": 3
+   }
+  },
+  "constraint-elimination": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674246,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285807,
+    "n": 3
+   }
+  },
+  "correlated-propagation": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674246,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285807,
+    "n": 3
+   }
+  },
+  "cse-all": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674243,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285807,
+    "n": 3
+   }
+  },
+  "ctkc": {
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 455416400,
+    "n": 3
+   }
+  },
+  "ctkc-gotoall": {
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 1100732533,
+    "n": 3
+   }
+  },
+  "dce": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674246,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285807,
+    "n": 3
+   }
+  },
+  "div-rem-pairs": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674246,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285807,
+    "n": 3
+   }
+  },
+  "dse": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674246,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285807,
+    "n": 3
+   }
+  },
+  "early-cse": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674243,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285807,
+    "n": 3
+   }
+  },
+  "float2int": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674246,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285807,
+    "n": 3
+   }
+  },
+  "globalopt": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674246,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285807,
+    "n": 3
+   }
+  },
+  "gvn": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674246,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285807,
+    "n": 3
+   }
+  },
+  "indvars": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674240,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285807,
+    "n": 3
+   }
+  },
+  "inline": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674304,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285828,
+    "n": 3
+   }
+  },
+  "instcombine": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674300,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285827,
+    "n": 3
+   }
+  },
+  "instsimplify": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674246,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285807,
+    "n": 3
+   }
+  },
+  "ipo-attrs": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674246,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285807,
+    "n": 3
+   }
+  },
+  "jt-cvp": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674246,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285807,
+    "n": 3
+   }
+  },
+  "jump-threading": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674246,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285807,
+    "n": 3
+   }
+  },
+  "libcalls-shrinkwrap": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674246,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285807,
+    "n": 3
+   }
+  },
+  "licm": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674244,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285807,
+    "n": 3
+   }
+  },
+  "loop-all": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 512631239,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 588144817,
+    "n": 3
+   }
+  },
+  "loop-deletion": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674246,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285807,
+    "n": 3
+   }
+  },
+  "loop-idiom": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674171,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 399391350,
+    "n": 3
+   }
+  },
+  "loop-load-elim": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674246,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285807,
+    "n": 3
+   }
+  },
+  "loop-rotate": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 512631245,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 588144835,
+    "n": 3
+   }
+  },
+  "loop-sink": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674246,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285807,
+    "n": 3
+   }
+  },
+  "loop-unroll": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674246,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 562969078,
+    "n": 3
+   }
+  },
+  "loop-unroll-full": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674246,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285807,
+    "n": 3
+   }
+  },
+  "loop-vectorize": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 380510841,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285807,
+    "n": 3
+   }
+  },
+  "lower-expect": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674246,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285807,
+    "n": 3
+   }
+  },
+  "memcpyopt": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674246,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285807,
+    "n": 3
+   }
+  },
+  "mldst-motion": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674246,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285807,
+    "n": 3
+   }
+  },
+  "reassociate": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674246,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285807,
+    "n": 3
+   }
+  },
+  "sccp": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674246,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285807,
+    "n": 3
+   }
+  },
+  "simple-loop-unswitch": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674246,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285807,
+    "n": 3
+   }
+  },
+  "simplifycfg": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674246,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285802,
+    "n": 3
+   }
+  },
+  "slp-vectorizer": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674246,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285807,
+    "n": 3
+   }
+  },
+  "speculative-execution": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674246,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285807,
+    "n": 3
+   }
+  },
+  "sroa": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674246,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285807,
+    "n": 3
+   }
+  },
+  "tailcallelim": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674246,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285807,
+    "n": 3
+   }
+  },
+  "unroll-all": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 324674246,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 562969078,
+    "n": 3
+   }
+  },
+  "vectorize": {
+   "native": {
+    "checksum": "2542996983",
+    "ir": 380510841,
+    "n": 3
+   },
+   "ours": {
+    "checksum": "2542996983",
+    "ir": 440285807,
+    "n": 3
+   }
+  }
+ },
+ "xorshift64": {
+  "aggressive-instcombine": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "base": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "clang": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "constraint-elimination": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "correlated-propagation": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "cse-all": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "ctkc": {
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 360000023,
+    "n": 20000000
+   }
+  },
+  "ctkc-gotoall": {
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 460000033,
+    "n": 20000000
+   }
+  },
+  "dce": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "div-rem-pairs": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "dse": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "early-cse": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "float2int": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "globalopt": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "gvn": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "indvars": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "inline": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "instcombine": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000025,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000030,
+    "n": 20000000
+   }
+  },
+  "instsimplify": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "ipo-attrs": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "jt-cvp": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "jump-threading": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "libcalls-shrinkwrap": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "licm": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "loop-all": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 360000019,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 360000024,
+    "n": 20000000
+   }
+  },
+  "loop-deletion": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "loop-idiom": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "loop-load-elim": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "loop-rotate": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 340000017,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 360000023,
+    "n": 20000000
+   }
+  },
+  "loop-sink": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "loop-unroll": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 340000018,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 360000022,
+    "n": 20000000
+   }
+  },
+  "loop-unroll-full": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "loop-vectorize": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "lower-expect": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "memcpyopt": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "mldst-motion": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "reassociate": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "sccp": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "simple-loop-unswitch": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "simplifycfg": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "slp-vectorizer": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "speculative-execution": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "sroa": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "tailcallelim": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  },
+  "unroll-all": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 340000018,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 360000022,
+    "n": 20000000
+   }
+  },
+  "vectorize": {
+   "native": {
+    "checksum": "183228567133988815",
+    "ir": 310000023,
+    "n": 20000000
+   },
+   "ours": {
+    "checksum": "183228567133988815",
+    "ir": 330000029,
+    "n": 20000000
+   }
+  }
+ }
+}

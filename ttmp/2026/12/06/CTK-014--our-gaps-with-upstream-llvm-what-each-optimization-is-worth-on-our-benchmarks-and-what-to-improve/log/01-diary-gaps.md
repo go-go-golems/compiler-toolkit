@@ -79,3 +79,368 @@ N/A
 
 ### Technical details
 Dashboard dataset ids: a64_bench, c3_passes, conformance, findings, p4_c, p4_wasm, x64_simd, x64_wasm.
+
+## Step 2: Instruments — valgrind on uu, a knockout compiler, and a check that it reproduces clang -O2
+
+Before any number, I needed a deterministic instruction counter and a way to run LLVM's -O2 pipeline with passes
+removed. uu has no `perf`, and `kernel.perf_event_paranoid` is 4 on uu and on the laptop (no unprivileged hardware
+counters), so I built valgrind 3.22.0 from its release tarball into `~/ctk-uu/opt` and count with callgrind. The
+knockout compiler is a clang wrapper; with the unedited pipeline it reproduces clang -O2's objects byte for byte on
+wasm32.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Method items 2 and 3: hot functions and knockouts need counters and an editable pipeline.
+**Inferred user intent:** Numbers that do not depend on uu's load, so that many knockouts can run in parallel.
+**Commit (code):** a32532a — "CTK-014: knockout harness (ko-cc wrapper, O2 pipeline editor, kernel driver, counting
+driver), valgrind on uu; diary Step 1"
+
+### What I did
+- `ssh uu 'which perf …; cat /proc/sys/kernel/perf_event_paranoid'` → `bash: line 1: perf: command not found`, `4`.
+  No valgrind or qemu on uu either. The laptop has perf and valgrind 3.22.0, but paranoid is 4 there too, and the
+  laptop is for builds and tests only.
+- `scripts/01-uu-valgrind.sh`: valgrind 3.22.0 from sourceware, sha256 c811db5a… checked against Ubuntu noble's
+  source package (`valgrind_3.22.0-0ubuntu3.dsc`, an independent record of the same tarball), built in user space
+  into `~/ctk-uu/opt/valgrind-3.22.0`, linked from `~/ctk-uu/bin`. Output: `valgrind-3.22.0`.
+- `scripts/12-o2-pipeline.txt`: `opt-18 -passes='default<O2>' -print-pipeline-passes` on uu (LLVM 18.1.8).
+- `scripts/11-ko-pipeline.py`: parses that text into a tree (it round-trips exactly), removes every occurrence of
+  the named passes and every adaptor left empty; 42 knockouts (single passes and families such as `cse-all` =
+  early-cse + gvn, `jt-cvp`, `unroll-all`, `loop-all`, `vectorize`).
+- `scripts/10-ko-cc.py`: stands in for clang. Per C source: `clang ARGS -c -emit-llvm -Xclang -disable-llvm-passes`,
+  `opt-18 -passes=PIPELINE`, `clang -c -Xclang -disable-llvm-passes post.bc` (the back end with the same options),
+  then links like clang. `KO_SKIP_SRC` leaves some sources to plain clang (ctk-c's libc in the reference build).
+- `scripts/13-ko-kernels.py` + `14-wasm-so.ts` + `15-count-driver.c`: every kernel per knockout, wasm32 through
+  apps/wasm's x86-64 backend ("ours") and native, each counted once under callgrind at n/10.
+
+### What worked
+- `base` (the unedited pipeline through 10-ko-cc.py) against plain `clang-18 -O2`: `llvm-objdump -d` identical for
+  fib, sieve, xorshift64, quicksort on wasm32, and for fib, sieve, xorshift64 natively.
+- First counts (Ir in one bench_run call, n/10): fib ours 751.0M, native 806.1M, ctk-c 677.2M; sieve 440.3M, 325.7M,
+  455.4M; xorshift64 330.0M, 310.0M, 360.0M; quicksort 155.0M, 155.1M, 149.0M. Checksums all equal clang's.
+
+### What didn't work
+- First counting run: every "ours" count was 0. Our compiled `.so` declares the module's functions as NOTYPE labels
+  of size 0 (`readelf -s`: `__ctkw_f0 … NOTYPE LOCAL`), and `bench_run` is `FUNC` of size 0, so
+  `--toggle-collect=bench_run` never matched an instruction. Fix: 15-count-driver.c calls bench_run inside its own
+  `ctk014_region` (noinline, no tail call) and callgrind toggles on that.
+- `10-ko-cc.py` on the native build: `clang-18: error: -Wl,-z,defs: 'linker' input unused
+  [-Werror,-Wunused-command-line-argument]` (the bench builds with -Werror and links in the same command). Fix:
+  `-Wno-unused-command-line-argument` on the front-end and back-end steps.
+- quicksort native is not identical: `base` unrolls the checksum loop in bench_run by 4 where clang -O2 unrolls by 2
+  (`llvm-objdump` diff: strides 0x400c against 0x2006); 155.05M against 163.22M Ir, all of it in that loop. So opt's
+  default<O2> is not exactly clang's on x86-64 for this loop; wasm32 is identical. Knockouts are compared with
+  `base`, never with plain clang, so they are consistent with each other.
+
+### What I learned
+- Our backend gives no profiler a function symbol. For per-function profiles of our code I wrote
+  `scripts/21-prof-so.py`: it renames `__ctkw_fN` in the `.s` that compileToSo leaves beside the `.so` to the C name
+  from the module's name section, adds `.type`/`.size`, and relinks (same instructions, symbols only).
+
+### What was tricky to build
+- Keeping the wrapper transparent: preprocessor and dependency options must reach the front end only, linker options
+  must not break -Werror builds, and `-S`/`-E`/`-emit-llvm` invocations must pass straight to clang.
+
+### What warrants a second pair of eyes
+- The quicksort-native difference between opt's default<O2> and clang -O2 (an unroll factor). It does not affect the
+  wasm32 numbers, which are the ones gap 1 is about.
+
+### What should be done in the future
+- The backend could emit `.type`/`.size` for every function: free for performance, and every profiler would work.
+
+### Code review instructions
+- `scripts/11-ko-pipeline.py count` and `write DIR`; `scripts/10-ko-cc.py` with `KO_PIPELINE_FILE=DIR/base.txt`
+  against plain clang, compared with `llvm-objdump -d`.
+
+### Technical details
+- uu: Ryzen 9 3950X, Ubuntu 22.04, clang/opt 18.1.8 (`/usr/bin/opt-18`, `llc-18`, `wasm-ld-18`).
+- Counting size: n/10 of the timing n (`max(1, round(n/10))`); one call; Ir inside `ctk014_region`.
+
+## Step 3: The kernel knockout matrix — what each -O2 pass is worth on our Wasm backend, and what ctk-c's goto scheme costs
+
+The full matrix ran on uu: 13 kernels × 42 knockouts + base + plain clang, each built for wasm32 (then our x86-64
+backend) and natively, each counted once under callgrind; plus ctk-c and ctk-c with every function in its
+basic-block (goto) scheme. 1,170 counted runs, every checksum equal to clang's. The passes that matter on our backend
+are few and loop-shaped: inlining, loop rotation, partial/runtime unrolling, tail-call elimination, indvars, jump
+threading. ctk-c's goto scheme by itself costs 1.9× in instructions on code that has no goto.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Method item 3 (knockouts), first on the kernel suite, deterministic counts first.
+**Inferred user intent:** Know which LLVM optimizations our compilers would gain most from.
+**Commit (code):** N/A (scripts committed in a32532a; data in `various/ko-kernels-*`, committed with Step 4)
+
+### What I did
+- `17-uu.sh … gaps … 13-ko-kernels.py build ~/ctk-uu/ko-k && … count … && … report …` (JOBS=8, in the background
+  on uu: 585 builds, 1,157 callgrind runs).
+- Added `ctkc-gotoall` (14-wasm-so.ts `ctkc … --goto-all`, ctk-c's `gotoAll` option) and rebuilt `ctkc` with the
+  merged ctk-c (apps/wasm did not change in the merge of ctk-011/realworld: `git diff --stat a3094b4 8e11816 --
+  apps/wasm` is empty).
+- Fetched `various/ko-kernels-counts.md` (the tables), `ko-kernels-counts.json` (every count and checksum),
+  `ko-kernels.json` (ratios).
+- Looked at jacobi2d's inner loop in both modules (`ctk-c -nostdlib … --wat`; `llvm-objdump -d` of clang's wasm32
+  object).
+
+### What worked
+- Instructions relative to the full pipeline, wasm32 through our backend (geomean over 13 kernels; worst kernels):
+  inline 1.167 (chacha20 2.36, sha256 2.05, nbody 1.32), loop-rotate 1.139 (jacobi2d 1.80, sieve 1.34, matmul 1.32),
+  unroll-all 1.107 (fannkuch 1.36, mandelbrot 1.34, matmul 1.30, sieve 1.28), tailcallelim 1.042 (fib 1.49,
+  binary_trees 1.15), instcombine 1.032 (jacobi2d 1.50), indvars 1.030 (matmul 1.33, sha256 1.18, crc32 1.13),
+  jump-threading 1.021 (mandelbrot 1.29), loop-idiom (fannkuch 1.16); the family loop-all 1.217. Single passes with
+  overlapping work show nothing alone: gvn 0.999, early-cse 1.000, cse-all 1.007, sroa 0.996 (mem2reg remains).
+- Natively the vectorizers lead (vectorize 1.116: matmul 2.00, jacobi2d 1.66, sieve 1.17, nbody 1.17), then the same
+  inline/unroll/tailcallelim; reassociate knocked out *lowers* native counts (0.953: chacha20 0.552).
+- ctk-c: 1.129× clang's instructions on the kernels (matmul 1.63, jacobi2d 1.80, fannkuch 1.36, crc32 1.36; ahead on
+  nbody 0.80, fib 0.90). ctk-c with `gotoAll`: 2.131× (sha256 3.85, chacha20 3.72, matmul 3.68, sieve 2.50,
+  fannkuch 2.44, jacobi2d 2.40): the basic-block scheme alone multiplies the instructions by 1.89 (2.131/1.129) on
+  code without goto, because every loop becomes a backward jump through the dispatch br_table and ctk-c's loop passes
+  (LICM, SR) see no loop.
+
+### What didn't work
+- N/A
+
+### What I learned
+- jacobi2d, ctk-c against clang (wasm, inner loop of the stencil): ctk-c recomputes `i << 12` (invariant) and
+  `j << 3` each iteration, keeps `j` for the exit test (`j + 1 < 511`), and loads five values; clang's loop has one
+  base add, compares a byte offset with `!=` (indvars' LFTR), and carries one of the five loads from the previous
+  iteration. ctk-c's sr.ts declines loops whose condition reads the index ("apps/wasm's check passes bound such an
+  index", true only for the checked build), so the default (guard-region) build pays for the checked build's sake.
+- The merged ctk-c is 11% worse than before the merge on fannkuch (1.225 → 1.361) and 3% on jacobi2d (1.749 →
+  1.799); the merge brought the fix for "constants folded into a load's offset when the address wraps" (sqlite-lua
+  Step 5), a likely cause. To be confirmed.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- Instruction counts are not time: memory-bound kernels (sieve, matmul, jacobi2d) move less in time than in Ir. The
+  knockouts that matter get timed on the reserved core later.
+
+### What should be done in the future
+- See the ranked list in the design doc.
+
+### Code review instructions
+- `various/ko-kernels-counts.md`; rerun with `13-ko-kernels.py build|count|report WORK [--variants …] [--only …]`.
+
+### Technical details
+- Counting at n/10, one call, Ir inside `ctk014_region`; ratios are knockout / base for the same engine.
+
+## Step 4: Real-world builds, the coordinator's code-size question, and trace-repl's capture
+
+The coordinator integrated the QuickJS and sqlite-lua branches into ctk-011/realworld (8e11816) while I worked, and
+I merged it into my branch (ad83a51) to measure the current ctk-c. The real-world builds (CoreMark, Lua, SQLite,
+QuickJS, zlib in four builds each) and their profiles run on uu through a new script, 20-rw.sh. trace-repl now has a
+`capture` command, which replaces the old capture scripts for this ticket.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1. The coordinator, relayed mid-task: "A data point for CTK-014, the gaps
+ticket: ctk-c's SQLite produces a single RV32 function, f962 (probably sqlite3VdbeExec), of more than 1.1 MB of
+code. […] the size itself is a code-size gap worth measuring against clang (riscv32 -O2, and wasm32 → our backend).
+It's probably the goto/state-machine compilation of big dispatch functions again, the same suspect as QuickJS's
+1.74×. […] You may merge ctk-011/realworld into your branch once I tell you they've passed."
+**Assistant interpretation:** Add a per-function code-size comparison of the big dispatch functions (ctk-c vs clang,
+wasm32 → our backends, and clang's native riscv32/x86-64). Merging waits for the gates' result.
+**Inferred user intent:** Know whether the code-size blow-up is ctk-c's scheme, and how big the gap is.
+**Commit (code):** ad83a51 — "Merge branch 'ctk-011/realworld' into ctk-014/gaps"
+
+### What I did
+- Merged ctk-011/realworld (8e11816) into ctk-014/gaps (ad83a51) **before** the coordinator's message that the gates
+  are still running; my brief said to pull it "when it lands", and I took the merge commit as landed. Nothing is
+  pushed. If the gates fail, I rebase onto the fixed branch.
+- `scripts/20-rw.sh` (build / check / prof / time): the harness's ctk-c and reference builds of
+  coremark-2k-performance (ITERATIONS from CM_ITER, default 20000, through a copy of the manifests), lua-nothrow,
+  speedtest1, qjs and zlib's roundtrip; `.so` and profiling `.prof.so` (21-prof-so.py) of each; gcc and clang-18
+  native builds of the same sources; small (callgrind) and large (timed) command lines.
+- `scripts/24-code-size.ts`: per-function wasm body bytes and RV32 instruction counts, repeating compileRv32Image's
+  pipeline up to emission so that a function too large to assemble is still measured.
+- `scripts/25-captures.sh`: `trace-repl capture SRC -f FUNC -t wasm32 --print changed` of luaV_execute,
+  sqlite3VdbeExec, JS_CallInternal, CoreMark's and zlib's hot functions, with the reference build's headers and
+  defines. trace-repl built from go-go-golems/trace-repl at 4fea228 (`go build ./cmd/trace-repl`), copied to
+  `~/ctk-uu/bin/trace-repl`.
+
+### What worked
+- A first capture on the laptop (jacobi2d, wasm32 and x86_64) and `trace-repl passes --by-pass` give per-pass
+  instruction/block/call deltas for bench_run.
+
+### What didn't work
+- `trace-repl capture … -o cap-j` (a relative path): `error: unable to open output file
+  'cap-j/work/wasm32-o2/input-0.ll': 'No such file or directory'`. An absolute `-o` works.
+- The first background start of 20-rw.sh died silently after the Lua `.so` files (empty log, no process). I
+  restarted it with `setsid nohup … < /dev/null`; it has run since.
+- `14-wasm-so.ts native` first failed with `/usr/bin/ld: cannot find -lctkwasm`: compileNative does not build the
+  runtime; buildWasiHost does, so it now runs first.
+- 25-captures.sh's Lua capture: `#define LUA_USER_H nothrow.h … 1 error generated`: `--cflags` is split like a
+  shell, so `\"nothrow.h\"` lost its quotes. luaV_execute does not need nothrow.h (it changes ldo.c only); dropped.
+
+### What I learned
+- **trace-repl gap (for the user):** `trace-repl passes` (and `compare`) do not attribute loop passes' prints to
+  their function. LLVM prints only the loop for LICM, LoopRotate, IndVarSimplify, LoopIdiomRecognize, LoopDeletion
+  and LoopFullUnroll (`IR Dump After LoopRotatePass on for.cond`), and those rows are missing from
+  `passes --by-pass --all` for bench_run, although the capture's index has them (`LICMPass on for.cond1`,
+  `LoopRotatePass on for.cond1`, …). On jacobi2d, loop-rotate is worth 1.80× in our backend's instructions, and
+  the tool shows nothing for it. Wanted: loop-scoped prints attributed to the enclosing function (the loop header's
+  block names are in the function), or a capture mode with `-print-module-scope` for small inputs.
+
+### What was tricky to build
+- 20-rw.sh's knockout mode: the harness's reference build takes clang from `$CLANG`, so `CLANG=10-ko-cc.py` puts
+  the reference through a knockout pipeline; `KO_SKIP_SRC=apps/c/libc` keeps ctk-c's C library at -O2, as glibc is
+  at -O2 in the native builds.
+
+### What warrants a second pair of eyes
+- The merge before the gates' result (above).
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `scripts/20-rw.sh`, `21-prof-so.py`, `24-code-size.ts`, `25-captures.sh`.
+
+### Technical details
+- Workload sizes: small (callgrind) fib 30, spectral 200, tables 100000, strings 50000, speedtest1 --size 10,
+  QuickJS examples.qjs.js; large (timed) fib 35, spectral 600, tables 400000, strings 200000, speedtest1 --size 50,
+  QuickJS all four bundles, as CTK-011's 55-native-perf.sh and 62-quickjs-timing.sh.
+
+## Step 5: One goto, and a struct copy — a microbenchmark that splits the interpreter gap
+
+To test the coordinator's suspect (the goto scheme) apart from everything else, I wrote a small register-bytecode
+interpreter in the shape of Lua's and QuickJS's loops, in two variants that differ only by one never-taken forward
+goto. The goto costs ctk-c 8.6%; ctk-c is 3.4× clang's instructions *without* it. The reason is a struct copy:
+`ins i = *pc++` becomes a `memory.copy` into the frame, which our backend lowers to a runtime call, once per bytecode.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Method items 4 and 5: what the valuable LLVM passes do where ctk-c loses.
+**Inferred user intent:** Find the causes, not only the sizes, of ctk-c's gap.
+**Commit (code):** N/A (committed with the next data commit)
+
+### What I did
+- `scripts/26-vm.inc` (the interpreter: 12 opcodes, a dense switch in `for (;;)`, registers in `uint32_t r[8]`,
+  `ins i = *pc++` with `ins` a 4-byte struct), `26-vm-nogoto.c`, `26-vm-goto.c` (`default: goto bad;`), and
+  `26-goto-micro.sh` (clang wasm32 and ctk-c, both through our x86-64 backend, and clang native; callgrind, N=10).
+- `17-uu.sh … gaps-m bash … 26-goto-micro.sh ~/ctk-uu/goto-micro 10`.
+
+### What worked
+- Ir in one bench_run(10), all checksums 3094672421:
+  | build | no goto | one goto |
+  |---|---:|---:|
+  | clang native | 127,006,650 | 127,006,650 |
+  | clang wasm32 → ours | 138,007,148 | 138,007,148 |
+  | ctk-c → ours | 466,024,308 | 506,026,398 |
+
+### What didn't work
+- N/A
+
+### What I learned
+- ctk-c (`--wat`): `ins i = *pc++` is `memory.copy` of 4 bytes into the frame (frame + 32), then each field is an
+  `i32.load8_u` from the frame. apps/wasm's x86-64 selector lowers `memory.copy` to a runtime call
+  (`select.ts:400`: `rtcall(b, 'ctkw_memory_copy', …)`). clang's SROA turns the copy into four `i32.load8_u` from
+  `pc` with no copy and no frame traffic. So ctk-c has no scalar replacement of aggregates, and a small constant-size
+  copy costs a call.
+- In this shape the goto scheme costs 8.6%; the 1.9× of `gotoAll` on the kernels (Step 3) comes from loops (inner
+  loops become dispatch loops), which this interpreter does not have inside its switch.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- The microbenchmark is my own code, built to look like the real interpreters; the profiles of Lua, SQLite and
+  QuickJS (20-rw.sh prof) are the evidence that counts.
+
+### What should be done in the future
+- Check how often real workloads hit `ctkw_memory_copy` (it shows in the ctk-c profiles as a runtime function).
+
+### Code review instructions
+- `scripts/26-vm.inc`; `ctk-c -nostdlib 26-vm-nogoto.c --wat` (function `$run`).
+
+### Technical details
+- N/A
+
+## Step 6: Where ctk-c's real-world programs lose — profiles, the basic-block functions, and a copy-inlining prototype
+
+Callgrind profiles of eight workloads in four builds (gcc, clang, the reference = clang wasm32 on our backend, ctk-c
+on our backend), compared function by function. ctk-c executes 1.28–2.10× the reference's instructions. Most of the
+excess sits in four places: functions in ctk-c's basic-block scheme (luaV_execute, luaD_precall, inflate,
+inflate_fast, sqlite3VdbeExec, JS_CallInternal), `memory.copy` runtime calls, functions clang inlines and ctk-c does
+not, and loop code. A prototype that inlines small constant-size copies passes ctk-c's test suite.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1. Coordinator (relayed): "ctk-011/realworld at 8e11816 (SQLite/Lua + QuickJS
+merged) passed the full gates on uu […] You can merge it into ctk-014/gaps now." and "clang-18 `--target=riscv32
+-march=rv32imafc -O2` makes sqlite3VdbeExec 38,998 bytes; all of sqlite3.c's .text is 835,930 bytes. Ours (ctk-c →
+wasm32 → our RV32 backend) is a single function of more than 1.1 MB, and the whole SQLite image is 3,931,200 bytes.
+That's about 30× on the function. Please decompose it as part of CTK-014: ctk-c's Wasm size of the function against
+clang's wasm32 for it, then each through our RV32 backend."
+**Assistant interpretation:** Method items 2, 5 and 6; the size decomposition runs as 27-code-size.sh.
+**Inferred user intent:** Find what to fix first in ctk-c, with evidence from the real programs.
+**Commit (code):** see Step 7 (one commit for the scripts, the data and the prototype)
+
+### What I did
+- The merge: ad83a51 already merged 8e11816, the commit the gates passed on; nothing to redo.
+- `20-rw.sh check` (outputs equal gcc's) and `prof` (callgrind of the small commands) on `~/ctk-uu/rw-base`;
+  `22-prof-compare.py` → `various/rw-prof-compare.{md,json}`.
+- `28-cfg-funcs.ts`: the functions ctk-c puts in its basic-block scheme (sema's `needsCfg`), per source file.
+- The prototype: `CodegenOptions.inlineCopy` / `CompileOptions.inlineCopy` (env `CTK_C_INLINE_COPY` for
+  experiments; default 0 = off): a copy of constant size ≤ N bytes (struct and union assignment, struct arguments
+  and results, `memcpy`/`memmove` with a constant size) becomes loads of 8/4/2/1 bytes into locals, then the stores
+  (overlap-safe), alignment hints from the type. apps/c/src/codegen.ts `copy()`/`inlineCopy()`, index.ts.
+- `trace-repl passes --by-pass` on the captures (29-pass-summary.py) → `various/pass-summary.{md,json}`.
+
+### What worked
+- ctk-c / reference, whole-run instructions: CoreMark 1.42, lua-fib 1.90, lua-spectral 2.10, lua-tables 1.46,
+  lua-strings 1.28, speedtest1 1.33, QuickJS (examples bundle) 1.51, zlib 1.55.
+- The hottest functions, ctk-c / reference: luaV_execute 1.63–1.89 (57–76% of the excess on fib/spectral),
+  luaD_precall 1.36, sqlite3VdbeExec 1.24, JS_CallInternal 1.31, zlib's inflate 2.15 and inflate_fast 2.64,
+  longest_match 1.37, crc32_z 1.59, compress_block 1.50, core_state_transition 1.32, jsonTranslateTextToBlob 1.87,
+  sqlite3_str_vappendf 1.69.
+- In the basic-block scheme (28-cfg-funcs.ts): lvm.c luaV_execute; ldo.c luaD_rawrunprotected, luaD_pretailcall,
+  luaD_precall; lgc.c correctgraylist; lstrlib.c match, str_format; zlib inflate, inflate_fast; none in deflate.c,
+  trees.c or CoreMark.
+- `memory.copy`: on lua-fib, ctkw_memory_copy 97.0M + glibc memcpy 70.0M + a PLT stub 10.8M = 178M Ir, 11.7% of
+  ctk-c's run and 25% of its excess over the reference; lua-tables ctkw_memory_copy 107M (reference 14M); zlib 417M
+  (reference 42M).
+- Inlining: the reference inlines CoreMark's crcu8, core_list_find, core_list_reverse, matrix_* (they have no
+  reference rows), QuickJS's JS_FreeValue/JS_DupValue (reference 0.15M, ctk-c 5.6M and 4.4M), Lua's prepCallInfo
+  and index2value.
+- Library calls: speedtest1's strchr is 99.6M in ctk-c, 5.8M in the reference: clang's InstCombine simplifies
+  `strchr` on a constant string at the call site.
+- inlineCopy=32: the interpreter microbenchmark goes from 466.0M to 170.0M Ir (no goto) and from 506.0M to 210.0M
+  (one goto); clang is 138.0M. ctk-c's test suite with it forced on: `CTK_C_INLINE_COPY=32 node --conditions=ctk-source
+  --stack-size=4000 --test --test-concurrency=4 test/*.test.ts` → `ℹ pass 241 ℹ fail 0 ℹ skipped 3` (the three
+  wazero tests, not built here).
+
+### What didn't work
+- `20-rw.sh check` first stopped with exit 139: CoreMark's native build segfaulted. The port's header is wasm32's
+  (`typedef ee_u32 ee_ptr_int; /* wasm32: pointers are 32 bits */`), so align_mem truncates x86-64 pointers. The
+  native builds now use `scripts/20-coremark-native/core_portme.h`, the same header with `unsigned long`; the CRCs
+  (crclist 0xe714, crcmatrix 0x1fd7, crcstate 0x8e3a, crcfinal 0x382f) agree across gcc, clang and the reference.
+- zlib's first line differs between native and wasm: `zlib 1.3.1, compile flags a9` against `95` (zlibCompileFlags
+  encodes type sizes); filtered. The check also aborted at the first difference (`diff | head` under `set -e`);
+  fixed.
+- The lua-strings clang profile came out empty once (no `.cg`); rerun by hand it gives 698,979,754 Ir.
+- 22-prof-compare.py first parsed callgrind_annotate's annotated-source lines (the runtime has debug info) as
+  functions; it now reads only the list under the `file:function` header.
+
+### What I learned
+- **trace-repl, a second effect of the loop-pass gap:** the change a loop pass makes is credited to the next
+  function-level pass that prints. crcu8's "GVNPass +47 instructions, −2 blocks" is loop-unroll-full's full unroll of
+  its 8-iteration loop (GVN does not unroll). So `passes --by-pass` numbers are wrong for the pass after a loop pass.
+- In ctk-c, every struct/union assignment and every memcpy/memmove call, whatever the size, is `memory.copy`
+  (codegen.ts `copy()`, `case 'memcpy'`), and apps/wasm lowers it to a call into the runtime, which bounds-checks and
+  calls glibc's memmove.
+
+### What was tricky to build
+- The prototype's evaluation order: `memory.copy(dst, src, n)` evaluates dst then src; the inlined form sets two
+  locals in that order before any load, and loads everything before storing anything (memmove semantics).
+
+### What warrants a second pair of eyes
+- `inlineCopy` uses i64 loads for 8-byte chunks; the RV32 backend legalizes i64, which costs more there than two
+  i32 loads. A target-aware chunk size (or the backend inlining small constant copies itself) would be better.
+
+### What should be done in the future
+- See the ranked list (design doc).
+
+### Code review instructions
+- `apps/c/src/codegen.ts` `copy`/`inlineCopy`, `case 'memcpy'`; `apps/c/src/index.ts` `inlineCopy`;
+  `scripts/22-prof-compare.py`, `28-cfg-funcs.ts`, `29-pass-summary.py`.
+
+### Technical details
+- Profiles: `~/ctk-uu/rw-base/prof/<workload>.<build>.{cg,txt}` on uu.

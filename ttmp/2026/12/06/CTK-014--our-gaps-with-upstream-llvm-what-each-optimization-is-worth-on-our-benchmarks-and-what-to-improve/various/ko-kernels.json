@@ -1,0 +1,5778 @@
+{
+ "what": "Ir inside bench_run (callgrind) at n/10; ratio = knockout / base",
+ "checksumMismatches": [],
+ "kernels": {
+  "fib": {
+   "clang": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "ctkc": {
+    "ours": {
+     "ir": 677182574,
+     "ratio": 0.901660503004335
+    }
+   },
+   "ctkc-gotoall": {
+    "ours": {
+     "ir": 1195028776,
+     "ratio": 1.5911665312179382
+    }
+   },
+   "aggressive-instcombine": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "constraint-elimination": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "correlated-propagation": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "cse-all": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "dce": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "div-rem-pairs": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "dse": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "early-cse": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "float2int": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "globalopt": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "gvn": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "indvars": {
+    "ours": {
+     "ir": 751039413,
+     "ratio": 1.000000001331488
+    },
+    "native": {
+     "ir": 806088972,
+     "ratio": 1.0000001252963584
+    }
+   },
+   "inline": {
+    "ours": {
+     "ir": 751039911,
+     "ratio": 1.0000006644125354
+    },
+    "native": {
+     "ir": 806089371,
+     "ratio": 1.0000006202790015
+    }
+   },
+   "instcombine": {
+    "ours": {
+     "ir": 751039413,
+     "ratio": 1.000000001331488
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "instsimplify": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "ipo-attrs": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "jt-cvp": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "jump-threading": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "libcalls-shrinkwrap": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "licm": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "loop-all": {
+    "ours": {
+     "ir": 756851151,
+     "ratio": 1.0077382610115273
+    },
+    "native": {
+     "ir": 781470057,
+     "ratio": 0.9694589332694062
+    }
+   },
+   "loop-deletion": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "loop-idiom": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "loop-load-elim": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "loop-rotate": {
+    "ours": {
+     "ir": 756851150,
+     "ratio": 1.0077382596800393
+    },
+    "native": {
+     "ir": 781469957,
+     "ratio": 0.9694588092136059
+    }
+   },
+   "loop-sink": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "loop-unroll": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "loop-unroll-full": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "loop-vectorize": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "lower-expect": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "memcpyopt": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "mldst-motion": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "reassociate": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "sccp": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "simple-loop-unswitch": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "simplifycfg": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "slp-vectorizer": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "speculative-execution": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "sroa": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "tailcallelim": {
+    "ours": {
+     "ir": 1115358191,
+     "ratio": 1.4850860995827473
+    },
+    "native": {
+     "ir": 1195026363,
+     "ratio": 1.4824995183440512
+    }
+   },
+   "unroll-all": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   },
+   "vectorize": {
+    "ours": {
+     "ir": 751039412,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 806088871,
+     "ratio": 1.0
+    }
+   }
+  },
+  "sieve": {
+   "clang": {
+    "ours": {
+     "ir": 440285807,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 324674246,
+     "ratio": 1.0
+    }
+   },
+   "ctkc": {
+    "ours": {
+     "ir": 455416400,
+     "ratio": 1.034365388934738
+    }
+   },
+   "ctkc-gotoall": {
+    "ours": {
+     "ir": 1100732533,
+     "ratio": 2.5000409177395992
+    }
+   },
+   "aggressive-instcombine": {
+    "ours": {
+     "ir": 440285807,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 324674246,
+     "ratio": 1.0
+    }
+   },
+   "constraint-elimination": {
+    "ours": {
+     "ir": 440285807,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 324674246,
+     "ratio": 1.0
+    }
+   },
+   "correlated-propagation": {
+    "ours": {
+     "ir": 440285807,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 324674246,
+     "ratio": 1.0
+    }
+   },
+   "cse-all": {
+    "ours": {
+     "ir": 440285807,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 324674243,
+     "ratio": 0.9999999907599693
+    }
+   },
+   "dce": {
+    "ours": {
+     "ir": 440285807,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 324674246,
+     "ratio": 1.0
+    }
+   },
+   "div-rem-pairs": {
+    "ours": {
+     "ir": 440285807,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 324674246,
+     "ratio": 1.0
+    }
+   },
+   "dse": {
+    "ours": {
+     "ir": 440285807,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 324674246,
+     "ratio": 1.0
+    }
+   },
+   "early-cse": {
+    "ours": {
+     "ir": 440285807,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 324674243,
+     "ratio": 0.9999999907599693
+    }
+   },
+   "float2int": {
+    "ours": {
+     "ir": 440285807,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 324674246,
+     "ratio": 1.0
+    }
+   },
+   "globalopt": {
+    "ours": {
+     "ir": 440285807,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 324674246,
+     "ratio": 1.0
+    }
+   },
+   "gvn": {
+    "ours": {
+     "ir": 440285807,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 324674246,
+     "ratio": 1.0
+    }
+   },
+   "indvars": {
+    "ours": {
+     "ir": 440285807,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 324674240,
+     "ratio": 0.9999999815199386
+    }
+   },
+   "inline": {
+    "ours": {
+     "ir": 440285828,
+     "ratio": 1.0000000476962911
+    },
+    "native": {
+     "ir": 324674304,
+     "ratio": 1.0000001786405934
+    }
+   },
+   "instcombine": {
+    "ours": {
+     "ir": 440285827,
+     "ratio": 1.000000045425039
+    },
+    "native": {
+     "ir": 324674300,
+     "ratio": 1.0000001663205527
+    }
+   },
+   "instsimplify": {
+    "ours": {
+     "ir": 440285807,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 324674246,
+     "ratio": 1.0
+    }
+   },
+   "ipo-attrs": {
+    "ours": {
+     "ir": 440285807,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 324674246,
+     "ratio": 1.0
+    }
+   },
+   "jt-cvp": {
+    "ours": {
+     "ir": 440285807,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 324674246,
+     "ratio": 1.0
+    }
+   },
+   "jump-threading": {
+    "ours": {
+     "ir": 440285807,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 324674246,
+     "ratio": 1.0
+    }
+   },
+   "libcalls-shrinkwrap": {
+    "ours": {
+     "ir": 440285807,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 324674246,
+     "ratio": 1.0
+    }
+   },
+   "licm": {
+    "ours": {
+     "ir": 440285807,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 324674244,
+     "ratio": 0.9999999938399795
+    }
+   },
+   "loop-all": {
+    "ours": {
+     "ir": 588144817,
+     "ratio": 1.3358250655579276
+    },
+    "native": {
+     "ir": 512631239,
+     "ratio": 1.578909461762483
+    }
+   },
+   "loop-deletion": {
+    "ours": {
+     "ir": 440285807,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 324674246,
+     "ratio": 1.0
+    }
+   },
+   "loop-idiom": {
+    "ours": {
+     "ir": 399391350,
+     "ratio": 0.9071183845814953
+    },
+    "native": {
+     "ir": 324674171,
+     "ratio": 0.9999997689992326
+    }
+   },
+   "loop-load-elim": {
+    "ours": {
+     "ir": 440285807,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 324674246,
+     "ratio": 1.0
+    }
+   },
+   "loop-rotate": {
+    "ours": {
+     "ir": 588144835,
+     "ratio": 1.3358251064404627
+    },
+    "native": {
+     "ir": 512631245,
+     "ratio": 1.5789094802425443
+    }
+   },
+   "loop-sink": {
+    "ours": {
+     "ir": 440285807,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 324674246,
+     "ratio": 1.0
+    }
+   },
+   "loop-unroll": {
+    "ours": {
+     "ir": 562969078,
+     "ratio": 1.2786446191303187
+    },
+    "native": {
+     "ir": 324674246,
+     "ratio": 1.0
+    }
+   },
+   "loop-unroll-full": {
+    "ours": {
+     "ir": 440285807,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 324674246,
+     "ratio": 1.0
+    }
+   },
+   "loop-vectorize": {
+    "ours": {
+     "ir": 440285807,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 380510841,
+     "ratio": 1.17197728396357
+    }
+   },
+   "lower-expect": {
+    "ours": {
+     "ir": 440285807,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 324674246,
+     "ratio": 1.0
+    }
+   },
+   "memcpyopt": {
+    "ours": {
+     "ir": 440285807,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 324674246,
+     "ratio": 1.0
+    }
+   },
+   "mldst-motion": {
+    "ours": {
+     "ir": 440285807,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 324674246,
+     "ratio": 1.0
+    }
+   },
+   "reassociate": {
+    "ours": {
+     "ir": 440285807,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 324674246,
+     "ratio": 1.0
+    }
+   },
+   "sccp": {
+    "ours": {
+     "ir": 440285807,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 324674246,
+     "ratio": 1.0
+    }
+   },
+   "simple-loop-unswitch": {
+    "ours": {
+     "ir": 440285807,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 324674246,
+     "ratio": 1.0
+    }
+   },
+   "simplifycfg": {
+    "ours": {
+     "ir": 440285802,
+     "ratio": 0.9999999886437402
+    },
+    "native": {
+     "ir": 324674246,
+     "ratio": 1.0
+    }
+   },
+   "slp-vectorizer": {
+    "ours": {
+     "ir": 440285807,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 324674246,
+     "ratio": 1.0
+    }
+   },
+   "speculative-execution": {
+    "ours": {
+     "ir": 440285807,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 324674246,
+     "ratio": 1.0
+    }
+   },
+   "sroa": {
+    "ours": {
+     "ir": 440285807,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 324674246,
+     "ratio": 1.0
+    }
+   },
+   "tailcallelim": {
+    "ours": {
+     "ir": 440285807,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 324674246,
+     "ratio": 1.0
+    }
+   },
+   "unroll-all": {
+    "ours": {
+     "ir": 562969078,
+     "ratio": 1.2786446191303187
+    },
+    "native": {
+     "ir": 324674246,
+     "ratio": 1.0
+    }
+   },
+   "vectorize": {
+    "ours": {
+     "ir": 440285807,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 380510841,
+     "ratio": 1.17197728396357
+    }
+   }
+  },
+  "matmul": {
+   "clang": {
+    "ours": {
+     "ir": 1347370230,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 656056529,
+     "ratio": 1.0
+    }
+   },
+   "ctkc": {
+    "ours": {
+     "ir": 2190796365,
+     "ratio": 1.625979494143937
+    }
+   },
+   "ctkc-gotoall": {
+    "ours": {
+     "ir": 4963561776,
+     "ratio": 3.683888559716805
+    }
+   },
+   "aggressive-instcombine": {
+    "ours": {
+     "ir": 1347370230,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 656056529,
+     "ratio": 1.0
+    }
+   },
+   "constraint-elimination": {
+    "ours": {
+     "ir": 1347370230,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 656056529,
+     "ratio": 1.0
+    }
+   },
+   "correlated-propagation": {
+    "ours": {
+     "ir": 1347370230,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 656056529,
+     "ratio": 1.0
+    }
+   },
+   "cse-all": {
+    "ours": {
+     "ir": 1347370230,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 656056529,
+     "ratio": 1.0
+    }
+   },
+   "dce": {
+    "ours": {
+     "ir": 1347370230,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 656056529,
+     "ratio": 1.0
+    }
+   },
+   "div-rem-pairs": {
+    "ours": {
+     "ir": 1347370230,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 656056529,
+     "ratio": 1.0
+    }
+   },
+   "dse": {
+    "ours": {
+     "ir": 1347370230,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 656056529,
+     "ratio": 1.0
+    }
+   },
+   "early-cse": {
+    "ours": {
+     "ir": 1347370230,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 656056529,
+     "ratio": 1.0
+    }
+   },
+   "float2int": {
+    "ours": {
+     "ir": 1347370230,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 656056529,
+     "ratio": 1.0
+    }
+   },
+   "globalopt": {
+    "ours": {
+     "ir": 1347370230,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 656056529,
+     "ratio": 1.0
+    }
+   },
+   "gvn": {
+    "ours": {
+     "ir": 1347370230,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 656056529,
+     "ratio": 1.0
+    }
+   },
+   "indvars": {
+    "ours": {
+     "ir": 1790918390,
+     "ratio": 1.3291954580293792
+    },
+    "native": {
+     "ir": 657923550,
+     "ratio": 1.002845823366541
+    }
+   },
+   "inline": {
+    "ours": {
+     "ir": 1347370468,
+     "ratio": 1.0000001766403879
+    },
+    "native": {
+     "ir": 656056902,
+     "ratio": 1.0000005685485678
+    }
+   },
+   "instcombine": {
+    "ours": {
+     "ir": 1347377398,
+     "ratio": 1.0000053199928576
+    },
+    "native": {
+     "ir": 567962320,
+     "ratio": 0.8657216183271914
+    }
+   },
+   "instsimplify": {
+    "ours": {
+     "ir": 1347370230,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 656056529,
+     "ratio": 1.0
+    }
+   },
+   "ipo-attrs": {
+    "ours": {
+     "ir": 1347370230,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 656056529,
+     "ratio": 1.0
+    }
+   },
+   "jt-cvp": {
+    "ours": {
+     "ir": 1347370230,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 656056529,
+     "ratio": 1.0
+    }
+   },
+   "jump-threading": {
+    "ours": {
+     "ir": 1347370230,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 656056529,
+     "ratio": 1.0
+    }
+   },
+   "libcalls-shrinkwrap": {
+    "ours": {
+     "ir": 1347370230,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 656056529,
+     "ratio": 1.0
+    }
+   },
+   "licm": {
+    "ours": {
+     "ir": 1347370230,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 656056529,
+     "ratio": 1.0
+    }
+   },
+   "loop-all": {
+    "ours": {
+     "ir": 2367227379,
+     "ratio": 1.7569242115435488
+    },
+    "native": {
+     "ir": 1660352445,
+     "ratio": 2.530806983250067
+    }
+   },
+   "loop-deletion": {
+    "ours": {
+     "ir": 1347370230,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 656056529,
+     "ratio": 1.0
+    }
+   },
+   "loop-idiom": {
+    "ours": {
+     "ir": 1331973315,
+     "ratio": 0.9885726174905913
+    },
+    "native": {
+     "ir": 655468726,
+     "ratio": 0.9991040360486985
+    }
+   },
+   "loop-load-elim": {
+    "ours": {
+     "ir": 1347370230,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 656056529,
+     "ratio": 1.0
+    }
+   },
+   "loop-rotate": {
+    "ours": {
+     "ir": 1778719219,
+     "ratio": 1.3201413979585996
+    },
+    "native": {
+     "ir": 658745302,
+     "ratio": 1.0040983861620862
+    }
+   },
+   "loop-sink": {
+    "ours": {
+     "ir": 1347370230,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 656056529,
+     "ratio": 1.0
+    }
+   },
+   "loop-unroll": {
+    "ours": {
+     "ir": 1748401398,
+     "ratio": 1.2976399203951539
+    },
+    "native": {
+     "ir": 656203985,
+     "ratio": 1.0002247611196322
+    }
+   },
+   "loop-unroll-full": {
+    "ours": {
+     "ir": 1347370230,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 656056529,
+     "ratio": 1.0
+    }
+   },
+   "loop-vectorize": {
+    "ours": {
+     "ir": 1347370230,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 1310611660,
+     "ratio": 1.9977114807434528
+    }
+   },
+   "lower-expect": {
+    "ours": {
+     "ir": 1347370230,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 656056529,
+     "ratio": 1.0
+    }
+   },
+   "memcpyopt": {
+    "ours": {
+     "ir": 1347370230,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 656056529,
+     "ratio": 1.0
+    }
+   },
+   "mldst-motion": {
+    "ours": {
+     "ir": 1347370230,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 656056529,
+     "ratio": 1.0
+    }
+   },
+   "reassociate": {
+    "ours": {
+     "ir": 1347370230,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 656056529,
+     "ratio": 1.0
+    }
+   },
+   "sccp": {
+    "ours": {
+     "ir": 1347370230,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 656056529,
+     "ratio": 1.0
+    }
+   },
+   "simple-loop-unswitch": {
+    "ours": {
+     "ir": 1347370230,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 656056529,
+     "ratio": 1.0
+    }
+   },
+   "simplifycfg": {
+    "ours": {
+     "ir": 1347370230,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 656056529,
+     "ratio": 1.0
+    }
+   },
+   "slp-vectorizer": {
+    "ours": {
+     "ir": 1347370230,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 656056529,
+     "ratio": 1.0
+    }
+   },
+   "speculative-execution": {
+    "ours": {
+     "ir": 1347370230,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 656056529,
+     "ratio": 1.0
+    }
+   },
+   "sroa": {
+    "ours": {
+     "ir": 1347370230,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 656056529,
+     "ratio": 1.0
+    }
+   },
+   "tailcallelim": {
+    "ours": {
+     "ir": 1347370230,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 656056529,
+     "ratio": 1.0
+    }
+   },
+   "unroll-all": {
+    "ours": {
+     "ir": 1748401398,
+     "ratio": 1.2976399203951539
+    },
+    "native": {
+     "ir": 656203985,
+     "ratio": 1.0002247611196322
+    }
+   },
+   "vectorize": {
+    "ours": {
+     "ir": 1347370230,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 1310611660,
+     "ratio": 1.9977114807434528
+    }
+   }
+  },
+  "nbody": {
+   "clang": {
+    "ours": {
+     "ir": 888802164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 649000847,
+     "ratio": 1.0
+    }
+   },
+   "ctkc": {
+    "ours": {
+     "ir": 710601001,
+     "ratio": 0.7995041301452097
+    }
+   },
+   "ctkc-gotoall": {
+    "ours": {
+     "ir": 1094501610,
+     "ratio": 1.2314344567684918
+    }
+   },
+   "aggressive-instcombine": {
+    "ours": {
+     "ir": 888802164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 649000847,
+     "ratio": 1.0
+    }
+   },
+   "constraint-elimination": {
+    "ours": {
+     "ir": 888802164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 649000847,
+     "ratio": 1.0
+    }
+   },
+   "correlated-propagation": {
+    "ours": {
+     "ir": 888802164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 649000847,
+     "ratio": 1.0
+    }
+   },
+   "cse-all": {
+    "ours": {
+     "ir": 888802261,
+     "ratio": 1.0000001091356479
+    },
+    "native": {
+     "ir": 649000885,
+     "ratio": 1.0000000585515414
+    }
+   },
+   "dce": {
+    "ours": {
+     "ir": 888802164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 649000847,
+     "ratio": 1.0
+    }
+   },
+   "div-rem-pairs": {
+    "ours": {
+     "ir": 888802164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 649000847,
+     "ratio": 1.0
+    }
+   },
+   "dse": {
+    "ours": {
+     "ir": 888802164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 649000847,
+     "ratio": 1.0
+    }
+   },
+   "early-cse": {
+    "ours": {
+     "ir": 888802164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 649000847,
+     "ratio": 1.0
+    }
+   },
+   "float2int": {
+    "ours": {
+     "ir": 888802164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 649000847,
+     "ratio": 1.0
+    }
+   },
+   "globalopt": {
+    "ours": {
+     "ir": 888802164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 649000847,
+     "ratio": 1.0
+    }
+   },
+   "gvn": {
+    "ours": {
+     "ir": 888802262,
+     "ratio": 1.0000001102607576
+    },
+    "native": {
+     "ir": 649000885,
+     "ratio": 1.0000000585515414
+    }
+   },
+   "indvars": {
+    "ours": {
+     "ir": 815102045,
+     "ratio": 0.9170792759230951
+    },
+    "native": {
+     "ir": 649000728,
+     "ratio": 0.9999998166412254
+    }
+   },
+   "inline": {
+    "ours": {
+     "ir": 1171502418,
+     "ratio": 1.3180688182932911
+    },
+    "native": {
+     "ir": 836001080,
+     "ratio": 1.2881355761928612
+    }
+   },
+   "instcombine": {
+    "ours": {
+     "ir": 905302164,
+     "ratio": 1.0185643112363079
+    },
+    "native": {
+     "ir": 646800860,
+     "ratio": 0.9966101939463262
+    }
+   },
+   "instsimplify": {
+    "ours": {
+     "ir": 888802164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 649000847,
+     "ratio": 1.0
+    }
+   },
+   "ipo-attrs": {
+    "ours": {
+     "ir": 888802164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 649000847,
+     "ratio": 1.0
+    }
+   },
+   "jt-cvp": {
+    "ours": {
+     "ir": 888802164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 649000847,
+     "ratio": 1.0
+    }
+   },
+   "jump-threading": {
+    "ours": {
+     "ir": 888802164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 649000847,
+     "ratio": 1.0
+    }
+   },
+   "libcalls-shrinkwrap": {
+    "ours": {
+     "ir": 888802164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 649000847,
+     "ratio": 1.0
+    }
+   },
+   "licm": {
+    "ours": {
+     "ir": 888802164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 639100846,
+     "ratio": 0.9847457810790807
+    }
+   },
+   "loop-all": {
+    "ours": {
+     "ir": 932801148,
+     "ratio": 1.0495036868519596
+    },
+    "native": {
+     "ir": 673200866,
+     "ratio": 1.0372881162048777
+    }
+   },
+   "loop-deletion": {
+    "ours": {
+     "ir": 888802164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 649000847,
+     "ratio": 1.0
+    }
+   },
+   "loop-idiom": {
+    "ours": {
+     "ir": 888800950,
+     "ratio": 0.999998634116737
+    },
+    "native": {
+     "ir": 649000780,
+     "ratio": 0.9999998967643874
+    }
+   },
+   "loop-load-elim": {
+    "ours": {
+     "ir": 888802164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 649000847,
+     "ratio": 1.0
+    }
+   },
+   "loop-rotate": {
+    "ours": {
+     "ir": 922901053,
+     "ratio": 1.0383649932247465
+    },
+    "native": {
+     "ir": 643500787,
+     "ratio": 0.991525342339037
+    }
+   },
+   "loop-sink": {
+    "ours": {
+     "ir": 888802164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 649000847,
+     "ratio": 1.0
+    }
+   },
+   "loop-unroll": {
+    "ours": {
+     "ir": 888802784,
+     "ratio": 1.0000006975680586
+    },
+    "native": {
+     "ir": 649000847,
+     "ratio": 1.0
+    }
+   },
+   "loop-unroll-full": {
+    "ours": {
+     "ir": 888802262,
+     "ratio": 1.0000001102607576
+    },
+    "native": {
+     "ir": 656700885,
+     "ratio": 1.0118644498471663
+    }
+   },
+   "loop-vectorize": {
+    "ours": {
+     "ir": 888802164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 649001532,
+     "ratio": 1.0000010554685763
+    }
+   },
+   "lower-expect": {
+    "ours": {
+     "ir": 888802164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 649000847,
+     "ratio": 1.0
+    }
+   },
+   "memcpyopt": {
+    "ours": {
+     "ir": 888802164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 649000847,
+     "ratio": 1.0
+    }
+   },
+   "mldst-motion": {
+    "ours": {
+     "ir": 888802164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 649000847,
+     "ratio": 1.0
+    }
+   },
+   "reassociate": {
+    "ours": {
+     "ir": 855802163,
+     "ratio": 0.9628713764022744
+    },
+    "native": {
+     "ir": 649000847,
+     "ratio": 1.0
+    }
+   },
+   "sccp": {
+    "ours": {
+     "ir": 888802164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 649000847,
+     "ratio": 1.0
+    }
+   },
+   "simple-loop-unswitch": {
+    "ours": {
+     "ir": 888802164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 649000847,
+     "ratio": 1.0
+    }
+   },
+   "simplifycfg": {
+    "ours": {
+     "ir": 888802164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 649000846,
+     "ratio": 0.99999999845917
+    }
+   },
+   "slp-vectorizer": {
+    "ours": {
+     "ir": 888802164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 760100858,
+     "ratio": 1.1711862342145758
+    }
+   },
+   "speculative-execution": {
+    "ours": {
+     "ir": 888802164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 649000847,
+     "ratio": 1.0
+    }
+   },
+   "sroa": {
+    "ours": {
+     "ir": 888802164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 649000847,
+     "ratio": 1.0
+    }
+   },
+   "tailcallelim": {
+    "ours": {
+     "ir": 888802164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 649000847,
+     "ratio": 1.0
+    }
+   },
+   "unroll-all": {
+    "ours": {
+     "ir": 841502852,
+     "ratio": 0.9467830818647737
+    },
+    "native": {
+     "ir": 662200896,
+     "ratio": 1.0203390320074575
+    }
+   },
+   "vectorize": {
+    "ours": {
+     "ir": 888802164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 760101543,
+     "ratio": 1.1711872896831519
+    }
+   }
+  },
+  "mandelbrot": {
+   "clang": {
+    "ours": {
+     "ir": 375958171,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 316515921,
+     "ratio": 1.0
+    }
+   },
+   "ctkc": {
+    "ours": {
+     "ir": 386179707,
+     "ratio": 1.0271879607585388
+    }
+   },
+   "ctkc-gotoall": {
+    "ours": {
+     "ir": 507647905,
+     "ratio": 1.3502776217091448
+    }
+   },
+   "aggressive-instcombine": {
+    "ours": {
+     "ir": 375958171,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 316515921,
+     "ratio": 1.0
+    }
+   },
+   "constraint-elimination": {
+    "ours": {
+     "ir": 375958171,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 316515921,
+     "ratio": 1.0
+    }
+   },
+   "correlated-propagation": {
+    "ours": {
+     "ir": 375958171,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 316515921,
+     "ratio": 1.0
+    }
+   },
+   "cse-all": {
+    "ours": {
+     "ir": 375958171,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 316515921,
+     "ratio": 1.0
+    }
+   },
+   "dce": {
+    "ours": {
+     "ir": 375958171,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 316515921,
+     "ratio": 1.0
+    }
+   },
+   "div-rem-pairs": {
+    "ours": {
+     "ir": 375958171,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 316515921,
+     "ratio": 1.0
+    }
+   },
+   "dse": {
+    "ours": {
+     "ir": 375958171,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 316515921,
+     "ratio": 1.0
+    }
+   },
+   "early-cse": {
+    "ours": {
+     "ir": 375958171,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 316515921,
+     "ratio": 1.0
+    }
+   },
+   "float2int": {
+    "ours": {
+     "ir": 375958171,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 316515921,
+     "ratio": 1.0
+    }
+   },
+   "globalopt": {
+    "ours": {
+     "ir": 375958171,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 316515921,
+     "ratio": 1.0
+    }
+   },
+   "gvn": {
+    "ours": {
+     "ir": 375958171,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 316515921,
+     "ratio": 1.0
+    }
+   },
+   "indvars": {
+    "ours": {
+     "ir": 337063351,
+     "ratio": 0.8965448206736808
+    },
+    "native": {
+     "ir": 317571987,
+     "ratio": 1.0033365335830926
+    }
+   },
+   "inline": {
+    "ours": {
+     "ir": 375958248,
+     "ratio": 1.0000002048100187
+    },
+    "native": {
+     "ir": 316516034,
+     "ratio": 1.0000003570120568
+    }
+   },
+   "instcombine": {
+    "ours": {
+     "ir": 375958172,
+     "ratio": 1.0000000026598703
+    },
+    "native": {
+     "ir": 316515922,
+     "ratio": 1.0000000031593987
+    }
+   },
+   "instsimplify": {
+    "ours": {
+     "ir": 375958171,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 316515921,
+     "ratio": 1.0
+    }
+   },
+   "ipo-attrs": {
+    "ours": {
+     "ir": 375958171,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 316515921,
+     "ratio": 1.0
+    }
+   },
+   "jt-cvp": {
+    "ours": {
+     "ir": 486077992,
+     "ratio": 1.2929044492026747
+    },
+    "native": {
+     "ir": 406702471,
+     "ratio": 1.2849352718658344
+    }
+   },
+   "jump-threading": {
+    "ours": {
+     "ir": 486077992,
+     "ratio": 1.2929044492026747
+    },
+    "native": {
+     "ir": 406702471,
+     "ratio": 1.2849352718658344
+    }
+   },
+   "libcalls-shrinkwrap": {
+    "ours": {
+     "ir": 375958171,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 316515921,
+     "ratio": 1.0
+    }
+   },
+   "licm": {
+    "ours": {
+     "ir": 375958171,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 316515921,
+     "ratio": 1.0
+    }
+   },
+   "loop-all": {
+    "ours": {
+     "ir": 387352048,
+     "ratio": 1.0303062358498387
+    },
+    "native": {
+     "ir": 346682522,
+     "ratio": 1.0953083209991197
+    }
+   },
+   "loop-deletion": {
+    "ours": {
+     "ir": 375958171,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 316515921,
+     "ratio": 1.0
+    }
+   },
+   "loop-idiom": {
+    "ours": {
+     "ir": 375958171,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 316515921,
+     "ratio": 1.0
+    }
+   },
+   "loop-load-elim": {
+    "ours": {
+     "ir": 375958171,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 316515921,
+     "ratio": 1.0
+    }
+   },
+   "loop-rotate": {
+    "ours": {
+     "ir": 337978516,
+     "ratio": 0.8989790409422967
+    },
+    "native": {
+     "ir": 317574567,
+     "ratio": 1.0033446848318255
+    }
+   },
+   "loop-sink": {
+    "ours": {
+     "ir": 375958171,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 316515921,
+     "ratio": 1.0
+    }
+   },
+   "loop-unroll": {
+    "ours": {
+     "ir": 503722129,
+     "ratio": 1.3398355664412465
+    },
+    "native": {
+     "ir": 346536450,
+     "ratio": 1.0948468213072922
+    }
+   },
+   "loop-unroll-full": {
+    "ours": {
+     "ir": 375958171,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 316515921,
+     "ratio": 1.0
+    }
+   },
+   "loop-vectorize": {
+    "ours": {
+     "ir": 375958171,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 316515921,
+     "ratio": 1.0
+    }
+   },
+   "lower-expect": {
+    "ours": {
+     "ir": 375958171,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 316515921,
+     "ratio": 1.0
+    }
+   },
+   "memcpyopt": {
+    "ours": {
+     "ir": 375958171,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 316515921,
+     "ratio": 1.0
+    }
+   },
+   "mldst-motion": {
+    "ours": {
+     "ir": 375958171,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 316515921,
+     "ratio": 1.0
+    }
+   },
+   "reassociate": {
+    "ours": {
+     "ir": 375958171,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 316515921,
+     "ratio": 1.0
+    }
+   },
+   "sccp": {
+    "ours": {
+     "ir": 375958171,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 316515921,
+     "ratio": 1.0
+    }
+   },
+   "simple-loop-unswitch": {
+    "ours": {
+     "ir": 375958171,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 316515921,
+     "ratio": 1.0
+    }
+   },
+   "simplifycfg": {
+    "ours": {
+     "ir": 375958171,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 316515921,
+     "ratio": 1.0
+    }
+   },
+   "slp-vectorizer": {
+    "ours": {
+     "ir": 375958171,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 316515921,
+     "ratio": 1.0
+    }
+   },
+   "speculative-execution": {
+    "ours": {
+     "ir": 375958171,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 316515921,
+     "ratio": 1.0
+    }
+   },
+   "sroa": {
+    "ours": {
+     "ir": 375958171,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 316515921,
+     "ratio": 1.0
+    }
+   },
+   "tailcallelim": {
+    "ours": {
+     "ir": 375958171,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 316515921,
+     "ratio": 1.0
+    }
+   },
+   "unroll-all": {
+    "ours": {
+     "ir": 503722129,
+     "ratio": 1.3398355664412465
+    },
+    "native": {
+     "ir": 346536450,
+     "ratio": 1.0948468213072922
+    }
+   },
+   "vectorize": {
+    "ours": {
+     "ir": 375958171,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 316515921,
+     "ratio": 1.0
+    }
+   }
+  },
+  "fannkuch": {
+   "clang": {
+    "ours": {
+     "ir": 294171528,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 297054267,
+     "ratio": 1.0
+    }
+   },
+   "ctkc": {
+    "ours": {
+     "ir": 400475154,
+     "ratio": 1.3613661278599334
+    }
+   },
+   "ctkc-gotoall": {
+    "ours": {
+     "ir": 718440527,
+     "ratio": 2.44225038325259
+    }
+   },
+   "aggressive-instcombine": {
+    "ours": {
+     "ir": 294171528,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 297054267,
+     "ratio": 1.0
+    }
+   },
+   "constraint-elimination": {
+    "ours": {
+     "ir": 294171528,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 297054267,
+     "ratio": 1.0
+    }
+   },
+   "correlated-propagation": {
+    "ours": {
+     "ir": 304820268,
+     "ratio": 1.036199084501475
+    },
+    "native": {
+     "ir": 276162355,
+     "ratio": 0.9296697125040793
+    }
+   },
+   "cse-all": {
+    "ours": {
+     "ir": 292357128,
+     "ratio": 0.9938321699168656
+    },
+    "native": {
+     "ir": 296691387,
+     "ratio": 0.9987784050245607
+    }
+   },
+   "dce": {
+    "ours": {
+     "ir": 294171528,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 297054267,
+     "ratio": 1.0
+    }
+   },
+   "div-rem-pairs": {
+    "ours": {
+     "ir": 294171528,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 297054267,
+     "ratio": 1.0
+    }
+   },
+   "dse": {
+    "ours": {
+     "ir": 294171528,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 297054267,
+     "ratio": 1.0
+    }
+   },
+   "early-cse": {
+    "ours": {
+     "ir": 294171528,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 297054267,
+     "ratio": 1.0
+    }
+   },
+   "float2int": {
+    "ours": {
+     "ir": 294171528,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 297054267,
+     "ratio": 1.0
+    }
+   },
+   "globalopt": {
+    "ours": {
+     "ir": 294171528,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 297054267,
+     "ratio": 1.0
+    }
+   },
+   "gvn": {
+    "ours": {
+     "ir": 294534408,
+     "ratio": 1.001233566016627
+    },
+    "native": {
+     "ir": 297235707,
+     "ratio": 1.0006107974877196
+    }
+   },
+   "indvars": {
+    "ours": {
+     "ir": 294171528,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 279248427,
+     "ratio": 0.9400586290854391
+    }
+   },
+   "inline": {
+    "ours": {
+     "ir": 292357188,
+     "ratio": 0.9938323738795006
+    },
+    "native": {
+     "ir": 296691470,
+     "ratio": 0.9987786844347871
+    }
+   },
+   "instcombine": {
+    "ours": {
+     "ir": 291812819,
+     "ratio": 0.9919818582850751
+    },
+    "native": {
+     "ir": 289138454,
+     "ratio": 0.9733522999688135
+    }
+   },
+   "instsimplify": {
+    "ours": {
+     "ir": 294171528,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 297054267,
+     "ratio": 1.0
+    }
+   },
+   "ipo-attrs": {
+    "ours": {
+     "ir": 294171528,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 297054267,
+     "ratio": 1.0
+    }
+   },
+   "jt-cvp": {
+    "ours": {
+     "ir": 306997567,
+     "ratio": 1.043600545189404
+    },
+    "native": {
+     "ir": 279972611,
+     "ratio": 0.942496513608404
+    }
+   },
+   "jump-threading": {
+    "ours": {
+     "ir": 296348839,
+     "ratio": 1.007401501480456
+    },
+    "native": {
+     "ir": 300320226,
+     "ratio": 1.0109944860680962
+    }
+   },
+   "libcalls-shrinkwrap": {
+    "ours": {
+     "ir": 294171528,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 297054267,
+     "ratio": 1.0
+    }
+   },
+   "licm": {
+    "ours": {
+     "ir": 294171528,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 297054267,
+     "ratio": 1.0
+    }
+   },
+   "loop-all": {
+    "ours": {
+     "ir": 391329295,
+     "ratio": 1.330275902839924
+    },
+    "native": {
+     "ir": 334360003,
+     "ratio": 1.125585592076346
+    }
+   },
+   "loop-deletion": {
+    "ours": {
+     "ir": 294171528,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 297054267,
+     "ratio": 1.0
+    }
+   },
+   "loop-idiom": {
+    "ours": {
+     "ir": 342558125,
+     "ratio": 1.164484297066302
+    },
+    "native": {
+     "ir": 339333364,
+     "ratio": 1.1423278562095187
+    }
+   },
+   "loop-load-elim": {
+    "ours": {
+     "ir": 294171528,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 297054267,
+     "ratio": 1.0
+    }
+   },
+   "loop-rotate": {
+    "ours": {
+     "ir": 328188067,
+     "ratio": 1.1156350488141056
+    },
+    "native": {
+     "ir": 276478011,
+     "ratio": 0.9307323331598533
+    }
+   },
+   "loop-sink": {
+    "ours": {
+     "ir": 294171528,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 297054267,
+     "ratio": 1.0
+    }
+   },
+   "loop-unroll": {
+    "ours": {
+     "ir": 295873566,
+     "ratio": 1.0057858692565245
+    },
+    "native": {
+     "ir": 297054267,
+     "ratio": 1.0
+    }
+   },
+   "loop-unroll-full": {
+    "ours": {
+     "ir": 292357128,
+     "ratio": 0.9938321699168656
+    },
+    "native": {
+     "ir": 294514107,
+     "ratio": 0.991448835171925
+    }
+   },
+   "loop-vectorize": {
+    "ours": {
+     "ir": 294171528,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 269155312,
+     "ratio": 0.9060812851410749
+    }
+   },
+   "lower-expect": {
+    "ours": {
+     "ir": 294171528,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 297054267,
+     "ratio": 1.0
+    }
+   },
+   "memcpyopt": {
+    "ours": {
+     "ir": 294171528,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 297054267,
+     "ratio": 1.0
+    }
+   },
+   "mldst-motion": {
+    "ours": {
+     "ir": 294171528,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 297054267,
+     "ratio": 1.0
+    }
+   },
+   "reassociate": {
+    "ours": {
+     "ir": 294171528,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 297054267,
+     "ratio": 1.0
+    }
+   },
+   "sccp": {
+    "ours": {
+     "ir": 292357128,
+     "ratio": 0.9938321699168656
+    },
+    "native": {
+     "ir": 271989298,
+     "ratio": 0.9156215823689885
+    }
+   },
+   "simple-loop-unswitch": {
+    "ours": {
+     "ir": 294171528,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 297054267,
+     "ratio": 1.0
+    }
+   },
+   "simplifycfg": {
+    "ours": {
+     "ir": 292538634,
+     "ratio": 0.9944491772840776
+    },
+    "native": {
+     "ir": 295421373,
+     "ratio": 0.994503044792149
+    }
+   },
+   "slp-vectorizer": {
+    "ours": {
+     "ir": 294171528,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 297054267,
+     "ratio": 1.0
+    }
+   },
+   "speculative-execution": {
+    "ours": {
+     "ir": 294171528,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 297054267,
+     "ratio": 1.0
+    }
+   },
+   "sroa": {
+    "ours": {
+     "ir": 292357128,
+     "ratio": 0.9938321699168656
+    },
+    "native": {
+     "ir": 271989298,
+     "ratio": 0.9156215823689885
+    }
+   },
+   "tailcallelim": {
+    "ours": {
+     "ir": 294171528,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 297054267,
+     "ratio": 1.0
+    }
+   },
+   "unroll-all": {
+    "ours": {
+     "ir": 400377872,
+     "ratio": 1.3610354296422595
+    },
+    "native": {
+     "ir": 376980571,
+     "ratio": 1.2690629722548306
+    }
+   },
+   "vectorize": {
+    "ours": {
+     "ir": 294171528,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 269155312,
+     "ratio": 0.9060812851410749
+    }
+   }
+  },
+  "sha256": {
+   "clang": {
+    "ours": {
+     "ir": 798132019,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 891150954,
+     "ratio": 1.0
+    }
+   },
+   "ctkc": {
+    "ours": {
+     "ir": 824471633,
+     "ratio": 1.0330015753947595
+    }
+   },
+   "ctkc-gotoall": {
+    "ours": {
+     "ir": 3073772346,
+     "ratio": 3.8512079115071813
+    }
+   },
+   "aggressive-instcombine": {
+    "ours": {
+     "ir": 798132019,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 891150954,
+     "ratio": 1.0
+    }
+   },
+   "constraint-elimination": {
+    "ours": {
+     "ir": 798132019,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 891150954,
+     "ratio": 1.0
+    }
+   },
+   "correlated-propagation": {
+    "ours": {
+     "ir": 798132019,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 891150954,
+     "ratio": 1.0
+    }
+   },
+   "cse-all": {
+    "ours": {
+     "ir": 785966282,
+     "ratio": 0.98475723726102
+    },
+    "native": {
+     "ir": 884211204,
+     "ratio": 0.9922125988096064
+    }
+   },
+   "dce": {
+    "ours": {
+     "ir": 798132019,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 891150954,
+     "ratio": 1.0
+    }
+   },
+   "div-rem-pairs": {
+    "ours": {
+     "ir": 798132019,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 891150954,
+     "ratio": 1.0
+    }
+   },
+   "dse": {
+    "ours": {
+     "ir": 798132769,
+     "ratio": 1.0000009396941636
+    },
+    "native": {
+     "ir": 891151704,
+     "ratio": 1.0000008416082558
+    }
+   },
+   "early-cse": {
+    "ours": {
+     "ir": 798465031,
+     "ratio": 1.0004172392437247
+    },
+    "native": {
+     "ir": 892884954,
+     "ratio": 1.0019457982872788
+    }
+   },
+   "float2int": {
+    "ours": {
+     "ir": 798132019,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 891150954,
+     "ratio": 1.0
+    }
+   },
+   "globalopt": {
+    "ours": {
+     "ir": 798132019,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 891150954,
+     "ratio": 1.0
+    }
+   },
+   "gvn": {
+    "ours": {
+     "ir": 788687269,
+     "ratio": 0.9881664313983625
+    },
+    "native": {
+     "ir": 872454204,
+     "ratio": 0.9790195477925729
+    }
+   },
+   "indvars": {
+    "ours": {
+     "ir": 938967097,
+     "ratio": 1.1764558677603936
+    },
+    "native": {
+     "ir": 886052396,
+     "ratio": 0.9942786819930847
+    }
+   },
+   "inline": {
+    "ours": {
+     "ir": 1637111162,
+     "ratio": 2.0511784053610307
+    },
+    "native": {
+     "ir": 1601751198,
+     "ratio": 1.7973960425115585
+    }
+   },
+   "instcombine": {
+    "ours": {
+     "ir": 798466523,
+     "ratio": 1.0004191086086474
+    },
+    "native": {
+     "ir": 857228453,
+     "ratio": 0.961934057470582
+    }
+   },
+   "instsimplify": {
+    "ours": {
+     "ir": 798132019,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 891150954,
+     "ratio": 1.0
+    }
+   },
+   "ipo-attrs": {
+    "ours": {
+     "ir": 798132019,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 891150954,
+     "ratio": 1.0
+    }
+   },
+   "jt-cvp": {
+    "ours": {
+     "ir": 798132019,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 891150954,
+     "ratio": 1.0
+    }
+   },
+   "jump-threading": {
+    "ours": {
+     "ir": 798132019,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 891150954,
+     "ratio": 1.0
+    }
+   },
+   "libcalls-shrinkwrap": {
+    "ours": {
+     "ir": 798132019,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 891150954,
+     "ratio": 1.0
+    }
+   },
+   "licm": {
+    "ours": {
+     "ir": 798132019,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 891150953,
+     "ratio": 0.9999999988778556
+    }
+   },
+   "loop-all": {
+    "ours": {
+     "ir": 959342185,
+     "ratio": 1.2019843361277303
+    },
+    "native": {
+     "ir": 851218530,
+     "ratio": 0.9551900563863392
+    }
+   },
+   "loop-deletion": {
+    "ours": {
+     "ir": 798132019,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 891150954,
+     "ratio": 1.0
+    }
+   },
+   "loop-idiom": {
+    "ours": {
+     "ir": 798153014,
+     "ratio": 1.0000263051719518
+    },
+    "native": {
+     "ir": 891151704,
+     "ratio": 1.0000008416082558
+    }
+   },
+   "loop-load-elim": {
+    "ours": {
+     "ir": 798132019,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 891150954,
+     "ratio": 1.0
+    }
+   },
+   "loop-rotate": {
+    "ours": {
+     "ir": 929621354,
+     "ratio": 1.164746347558824
+    },
+    "native": {
+     "ir": 837622705,
+     "ratio": 0.9399335783014827
+    }
+   },
+   "loop-sink": {
+    "ours": {
+     "ir": 798132019,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 891150954,
+     "ratio": 1.0
+    }
+   },
+   "loop-unroll": {
+    "ours": {
+     "ir": 798142259,
+     "ratio": 1.0000128299576463
+    },
+    "native": {
+     "ir": 891175530,
+     "ratio": 1.0000275778193242
+    }
+   },
+   "loop-unroll-full": {
+    "ours": {
+     "ir": 798129018,
+     "ratio": 0.9999962399704202
+    },
+    "native": {
+     "ir": 891150203,
+     "ratio": 0.9999991572695999
+    }
+   },
+   "loop-vectorize": {
+    "ours": {
+     "ir": 798132019,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 891150954,
+     "ratio": 1.0
+    }
+   },
+   "lower-expect": {
+    "ours": {
+     "ir": 798132019,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 891150954,
+     "ratio": 1.0
+    }
+   },
+   "memcpyopt": {
+    "ours": {
+     "ir": 798130518,
+     "ratio": 0.9999981193587474
+    },
+    "native": {
+     "ir": 891150953,
+     "ratio": 0.9999999988778556
+    }
+   },
+   "mldst-motion": {
+    "ours": {
+     "ir": 798132019,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 891150954,
+     "ratio": 1.0
+    }
+   },
+   "reassociate": {
+    "ours": {
+     "ir": 798132019,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 868020954,
+     "ratio": 0.9740448013928737
+    }
+   },
+   "sccp": {
+    "ours": {
+     "ir": 798153014,
+     "ratio": 1.0000263051719518
+    },
+    "native": {
+     "ir": 891151704,
+     "ratio": 1.0000008416082558
+    }
+   },
+   "simple-loop-unswitch": {
+    "ours": {
+     "ir": 798132019,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 891150954,
+     "ratio": 1.0
+    }
+   },
+   "simplifycfg": {
+    "ours": {
+     "ir": 798132019,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 878814954,
+     "ratio": 0.9861572274095327
+    }
+   },
+   "slp-vectorizer": {
+    "ours": {
+     "ir": 798132019,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 891150954,
+     "ratio": 1.0
+    }
+   },
+   "speculative-execution": {
+    "ours": {
+     "ir": 798132019,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 891150954,
+     "ratio": 1.0
+    }
+   },
+   "sroa": {
+    "ours": {
+     "ir": 823003518,
+     "ratio": 1.0311621365988577
+    },
+    "native": {
+     "ir": 853953204,
+     "ratio": 0.958258755339895
+    }
+   },
+   "tailcallelim": {
+    "ours": {
+     "ir": 798132019,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 891150954,
+     "ratio": 1.0
+    }
+   },
+   "unroll-all": {
+    "ours": {
+     "ir": 798242010,
+     "ratio": 1.0001378105343246
+    },
+    "native": {
+     "ir": 891206280,
+     "ratio": 1.0000620837578096
+    }
+   },
+   "vectorize": {
+    "ours": {
+     "ir": 798132019,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 891150954,
+     "ratio": 1.0
+    }
+   }
+  },
+  "chacha20": {
+   "clang": {
+    "ours": {
+     "ir": 979675754,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 664268804,
+     "ratio": 1.0
+    }
+   },
+   "ctkc": {
+    "ours": {
+     "ir": 1019415974,
+     "ratio": 1.0405646662558927
+    }
+   },
+   "ctkc-gotoall": {
+    "ours": {
+     "ir": 3641502146,
+     "ratio": 3.71704835108127
+    }
+   },
+   "aggressive-instcombine": {
+    "ours": {
+     "ir": 1043889769,
+     "ratio": 1.065546191929131
+    },
+    "native": {
+     "ir": 677797018,
+     "ratio": 1.0203655717663358
+    }
+   },
+   "constraint-elimination": {
+    "ours": {
+     "ir": 979675754,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 664268804,
+     "ratio": 1.0
+    }
+   },
+   "correlated-propagation": {
+    "ours": {
+     "ir": 979675754,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 664268804,
+     "ratio": 1.0
+    }
+   },
+   "cse-all": {
+    "ours": {
+     "ir": 1043880553,
+     "ratio": 1.0655367847350032
+    },
+    "native": {
+     "ir": 677785604,
+     "ratio": 1.020348388963333
+    }
+   },
+   "dce": {
+    "ours": {
+     "ir": 979675754,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 664268804,
+     "ratio": 1.0
+    }
+   },
+   "div-rem-pairs": {
+    "ours": {
+     "ir": 979675754,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 664268804,
+     "ratio": 1.0
+    }
+   },
+   "dse": {
+    "ours": {
+     "ir": 979675754,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 664268804,
+     "ratio": 1.0
+    }
+   },
+   "early-cse": {
+    "ours": {
+     "ir": 979675754,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 664268804,
+     "ratio": 1.0
+    }
+   },
+   "float2int": {
+    "ours": {
+     "ir": 979675754,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 664268804,
+     "ratio": 1.0
+    }
+   },
+   "globalopt": {
+    "ours": {
+     "ir": 979675754,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 664268804,
+     "ratio": 1.0
+    }
+   },
+   "gvn": {
+    "ours": {
+     "ir": 979675754,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 664268804,
+     "ratio": 1.0
+    }
+   },
+   "indvars": {
+    "ours": {
+     "ir": 980246689,
+     "ratio": 1.0005827795550404
+    },
+    "native": {
+     "ir": 674417820,
+     "ratio": 1.0152784775363317
+    }
+   },
+   "inline": {
+    "ours": {
+     "ir": 2311401708,
+     "ratio": 2.359353794929174
+    },
+    "native": {
+     "ir": 2207217288,
+     "ratio": 3.3227772773745974
+    }
+   },
+   "instcombine": {
+    "ours": {
+     "ir": 975164525,
+     "ratio": 0.995395181536768
+    },
+    "native": {
+     "ir": 664268803,
+     "ratio": 0.9999999984945853
+    }
+   },
+   "instsimplify": {
+    "ours": {
+     "ir": 979675754,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 664268804,
+     "ratio": 1.0
+    }
+   },
+   "ipo-attrs": {
+    "ours": {
+     "ir": 979675754,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 664268804,
+     "ratio": 1.0
+    }
+   },
+   "jt-cvp": {
+    "ours": {
+     "ir": 979675754,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 664268804,
+     "ratio": 1.0
+    }
+   },
+   "jump-threading": {
+    "ours": {
+     "ir": 979675754,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 664268804,
+     "ratio": 1.0
+    }
+   },
+   "libcalls-shrinkwrap": {
+    "ours": {
+     "ir": 979675754,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 664268804,
+     "ratio": 1.0
+    }
+   },
+   "licm": {
+    "ours": {
+     "ir": 1043880553,
+     "ratio": 1.0655367847350032
+    },
+    "native": {
+     "ir": 664268804,
+     "ratio": 1.0
+    }
+   },
+   "loop-all": {
+    "ours": {
+     "ir": 1070733895,
+     "ratio": 1.0929472232299422
+    },
+    "native": {
+     "ir": 693761223,
+     "ratio": 1.0443983201113867
+    }
+   },
+   "loop-deletion": {
+    "ours": {
+     "ir": 979675754,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 664268804,
+     "ratio": 1.0
+    }
+   },
+   "loop-idiom": {
+    "ours": {
+     "ir": 979675754,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 664268804,
+     "ratio": 1.0
+    }
+   },
+   "loop-load-elim": {
+    "ours": {
+     "ir": 979675754,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 664268804,
+     "ratio": 1.0
+    }
+   },
+   "loop-rotate": {
+    "ours": {
+     "ir": 1018006173,
+     "ratio": 1.039125617678602
+    },
+    "native": {
+     "ir": 680613179,
+     "ratio": 1.0246050618387914
+    }
+   },
+   "loop-sink": {
+    "ours": {
+     "ir": 979675754,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 664268804,
+     "ratio": 1.0
+    }
+   },
+   "loop-unroll": {
+    "ours": {
+     "ir": 1043900009,
+     "ratio": 1.0655566443670506
+    },
+    "native": {
+     "ir": 677819396,
+     "ratio": 1.0203992599357412
+    }
+   },
+   "loop-unroll-full": {
+    "ours": {
+     "ir": 979675754,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 664268804,
+     "ratio": 1.0
+    }
+   },
+   "loop-vectorize": {
+    "ours": {
+     "ir": 979675754,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 664268804,
+     "ratio": 1.0
+    }
+   },
+   "lower-expect": {
+    "ours": {
+     "ir": 979675754,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 664268804,
+     "ratio": 1.0
+    }
+   },
+   "memcpyopt": {
+    "ours": {
+     "ir": 979675754,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 664268804,
+     "ratio": 1.0
+    }
+   },
+   "mldst-motion": {
+    "ours": {
+     "ir": 979675754,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 664268804,
+     "ratio": 1.0
+    }
+   },
+   "reassociate": {
+    "ours": {
+     "ir": 979112554,
+     "ratio": 0.9994251159144233
+    },
+    "native": {
+     "ir": 366890397,
+     "ratio": 0.5523221846197071
+    }
+   },
+   "sccp": {
+    "ours": {
+     "ir": 979675754,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 664268804,
+     "ratio": 1.0
+    }
+   },
+   "simple-loop-unswitch": {
+    "ours": {
+     "ir": 979675754,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 664268804,
+     "ratio": 1.0
+    }
+   },
+   "simplifycfg": {
+    "ours": {
+     "ir": 979675754,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 664268804,
+     "ratio": 1.0
+    }
+   },
+   "slp-vectorizer": {
+    "ours": {
+     "ir": 979675754,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 664268804,
+     "ratio": 1.0
+    }
+   },
+   "speculative-execution": {
+    "ours": {
+     "ir": 979675754,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 664268804,
+     "ratio": 1.0
+    }
+   },
+   "sroa": {
+    "ours": {
+     "ir": 994459781,
+     "ratio": 1.0150907348065286
+    },
+    "native": {
+     "ir": 666587613,
+     "ratio": 1.0034907690772725
+    }
+   },
+   "tailcallelim": {
+    "ours": {
+     "ir": 979675754,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 664268804,
+     "ratio": 1.0
+    }
+   },
+   "unroll-all": {
+    "ours": {
+     "ir": 1055164325,
+     "ratio": 1.077054648634287
+    },
+    "native": {
+     "ir": 672191991,
+     "ratio": 1.011927681914745
+    }
+   },
+   "vectorize": {
+    "ours": {
+     "ir": 979675754,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 664268804,
+     "ratio": 1.0
+    }
+   }
+  },
+  "crc32": {
+   "clang": {
+    "ours": {
+     "ir": 184737961,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 181245134,
+     "ratio": 1.0
+    }
+   },
+   "ctkc": {
+    "ours": {
+     "ir": 250940966,
+     "ratio": 1.358361674241928
+    }
+   },
+   "ctkc-gotoall": {
+    "ours": {
+     "ir": 390522750,
+     "ratio": 2.113928008548281
+    }
+   },
+   "aggressive-instcombine": {
+    "ours": {
+     "ir": 184737961,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 181245134,
+     "ratio": 1.0
+    }
+   },
+   "constraint-elimination": {
+    "ours": {
+     "ir": 184737961,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 181245134,
+     "ratio": 1.0
+    }
+   },
+   "correlated-propagation": {
+    "ours": {
+     "ir": 184737961,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 181245134,
+     "ratio": 1.0
+    }
+   },
+   "cse-all": {
+    "ours": {
+     "ir": 184737961,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 181245588,
+     "ratio": 1.0000025048948349
+    }
+   },
+   "dce": {
+    "ours": {
+     "ir": 184737961,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 181245134,
+     "ratio": 1.0
+    }
+   },
+   "div-rem-pairs": {
+    "ours": {
+     "ir": 184737961,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 181245134,
+     "ratio": 1.0
+    }
+   },
+   "dse": {
+    "ours": {
+     "ir": 184737961,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 181245134,
+     "ratio": 1.0
+    }
+   },
+   "early-cse": {
+    "ours": {
+     "ir": 184737961,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 181245134,
+     "ratio": 1.0
+    }
+   },
+   "float2int": {
+    "ours": {
+     "ir": 184737961,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 181245134,
+     "ratio": 1.0
+    }
+   },
+   "globalopt": {
+    "ours": {
+     "ir": 184737961,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 181245134,
+     "ratio": 1.0
+    }
+   },
+   "gvn": {
+    "ours": {
+     "ir": 184737961,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 181245459,
+     "ratio": 1.0000017931515888
+    }
+   },
+   "indvars": {
+    "ours": {
+     "ir": 209123497,
+     "ratio": 1.1320006774352132
+    },
+    "native": {
+     "ir": 195181427,
+     "ratio": 1.076891956724201
+    }
+   },
+   "inline": {
+    "ours": {
+     "ir": 184840337,
+     "ratio": 1.000554168723341
+    },
+    "native": {
+     "ir": 181363542,
+     "ratio": 1.0006533030564009
+    }
+   },
+   "instcombine": {
+    "ours": {
+     "ir": 184741361,
+     "ratio": 1.0000184044469345
+    },
+    "native": {
+     "ir": 181248534,
+     "ratio": 1.000018759124314
+    }
+   },
+   "instsimplify": {
+    "ours": {
+     "ir": 184737961,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 181245134,
+     "ratio": 1.0
+    }
+   },
+   "ipo-attrs": {
+    "ours": {
+     "ir": 184737961,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 181245134,
+     "ratio": 1.0
+    }
+   },
+   "jt-cvp": {
+    "ours": {
+     "ir": 184737961,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 181245134,
+     "ratio": 1.0
+    }
+   },
+   "jump-threading": {
+    "ours": {
+     "ir": 184737961,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 181245134,
+     "ratio": 1.0
+    }
+   },
+   "libcalls-shrinkwrap": {
+    "ours": {
+     "ir": 184737961,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 181245134,
+     "ratio": 1.0
+    }
+   },
+   "licm": {
+    "ours": {
+     "ir": 184737961,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 181245134,
+     "ratio": 1.0
+    }
+   },
+   "loop-all": {
+    "ours": {
+     "ir": 278800610,
+     "ratio": 1.5091679505978741
+    },
+    "native": {
+     "ir": 223075714,
+     "ratio": 1.2307956030422311
+    }
+   },
+   "loop-deletion": {
+    "ours": {
+     "ir": 184737961,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 181245134,
+     "ratio": 1.0
+    }
+   },
+   "loop-idiom": {
+    "ours": {
+     "ir": 184737961,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 181245134,
+     "ratio": 1.0
+    }
+   },
+   "loop-load-elim": {
+    "ours": {
+     "ir": 184737961,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 181245134,
+     "ratio": 1.0
+    }
+   },
+   "loop-rotate": {
+    "ours": {
+     "ir": 223058403,
+     "ratio": 1.207431335674426
+    },
+    "native": {
+     "ir": 181253635,
+     "ratio": 1.0000469033281743
+    }
+   },
+   "loop-sink": {
+    "ours": {
+     "ir": 184737961,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 181245134,
+     "ratio": 1.0
+    }
+   },
+   "loop-unroll": {
+    "ours": {
+     "ir": 202156201,
+     "ratio": 1.0942861981680094
+    },
+    "native": {
+     "ir": 223048910,
+     "ratio": 1.2306477149339634
+    }
+   },
+   "loop-unroll-full": {
+    "ours": {
+     "ir": 184737961,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 181253707,
+     "ratio": 1.0000473005802186
+    }
+   },
+   "loop-vectorize": {
+    "ours": {
+     "ir": 184737961,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 181253707,
+     "ratio": 1.0000473005802186
+    }
+   },
+   "lower-expect": {
+    "ours": {
+     "ir": 184737961,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 181245134,
+     "ratio": 1.0
+    }
+   },
+   "memcpyopt": {
+    "ours": {
+     "ir": 184737961,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 181245134,
+     "ratio": 1.0
+    }
+   },
+   "mldst-motion": {
+    "ours": {
+     "ir": 184737961,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 181245134,
+     "ratio": 1.0
+    }
+   },
+   "reassociate": {
+    "ours": {
+     "ir": 184737961,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 181245134,
+     "ratio": 1.0
+    }
+   },
+   "sccp": {
+    "ours": {
+     "ir": 184737961,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 181245134,
+     "ratio": 1.0
+    }
+   },
+   "simple-loop-unswitch": {
+    "ours": {
+     "ir": 184737961,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 181245134,
+     "ratio": 1.0
+    }
+   },
+   "simplifycfg": {
+    "ours": {
+     "ir": 184735913,
+     "ratio": 0.9999889140272583
+    },
+    "native": {
+     "ir": 181245134,
+     "ratio": 1.0
+    }
+   },
+   "slp-vectorizer": {
+    "ours": {
+     "ir": 184737961,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 181245134,
+     "ratio": 1.0
+    }
+   },
+   "speculative-execution": {
+    "ours": {
+     "ir": 184737961,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 181245134,
+     "ratio": 1.0
+    }
+   },
+   "sroa": {
+    "ours": {
+     "ir": 184737961,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 181245134,
+     "ratio": 1.0
+    }
+   },
+   "tailcallelim": {
+    "ours": {
+     "ir": 184737961,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 181245134,
+     "ratio": 1.0
+    }
+   },
+   "unroll-all": {
+    "ours": {
+     "ir": 202164392,
+     "ratio": 1.0943305366459035
+    },
+    "native": {
+     "ir": 223064139,
+     "ratio": 1.2307317392587214
+    }
+   },
+   "vectorize": {
+    "ours": {
+     "ir": 184737961,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 181253707,
+     "ratio": 1.0000473005802186
+    }
+   }
+  },
+  "quicksort": {
+   "clang": {
+    "ours": {
+     "ir": 154989153,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 163223590,
+     "ratio": 1.0527012702726557
+    }
+   },
+   "ctkc": {
+    "ours": {
+     "ir": 148957624,
+     "ratio": 0.9610841863236713
+    }
+   },
+   "ctkc-gotoall": {
+    "ours": {
+     "ir": 291009215,
+     "ratio": 1.877610202824968
+    }
+   },
+   "aggressive-instcombine": {
+    "ours": {
+     "ir": 154989153,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 155052145,
+     "ratio": 1.0
+    }
+   },
+   "constraint-elimination": {
+    "ours": {
+     "ir": 154989153,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 155052145,
+     "ratio": 1.0
+    }
+   },
+   "correlated-propagation": {
+    "ours": {
+     "ir": 154989153,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 155052145,
+     "ratio": 1.0
+    }
+   },
+   "cse-all": {
+    "ours": {
+     "ir": 163611004,
+     "ratio": 1.055628738096272
+    },
+    "native": {
+     "ir": 180763526,
+     "ratio": 1.1658240909856488
+    }
+   },
+   "dce": {
+    "ours": {
+     "ir": 154989153,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 155052145,
+     "ratio": 1.0
+    }
+   },
+   "div-rem-pairs": {
+    "ours": {
+     "ir": 154989153,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 155052145,
+     "ratio": 1.0
+    }
+   },
+   "dse": {
+    "ours": {
+     "ir": 154989153,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 155052145,
+     "ratio": 1.0
+    }
+   },
+   "early-cse": {
+    "ours": {
+     "ir": 155563370,
+     "ratio": 1.0037048850766996
+    },
+    "native": {
+     "ir": 186343882,
+     "ratio": 1.2018142799636857
+    }
+   },
+   "float2int": {
+    "ours": {
+     "ir": 154989153,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 155052145,
+     "ratio": 1.0
+    }
+   },
+   "globalopt": {
+    "ours": {
+     "ir": 154989153,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 155052145,
+     "ratio": 1.0
+    }
+   },
+   "gvn": {
+    "ours": {
+     "ir": 155593947,
+     "ratio": 1.0039021698505572
+    },
+    "native": {
+     "ir": 146808041,
+     "ratio": 0.9468301196349138
+    }
+   },
+   "indvars": {
+    "ours": {
+     "ir": 155677287,
+     "ratio": 1.0044398848995582
+    },
+    "native": {
+     "ir": 161309689,
+     "ratio": 1.0403576745100818
+    }
+   },
+   "inline": {
+    "ours": {
+     "ir": 159916100,
+     "ratio": 1.0317889794520008
+    },
+    "native": {
+     "ir": 160567005,
+     "ratio": 1.0355677762471458
+    }
+   },
+   "instcombine": {
+    "ours": {
+     "ir": 152607944,
+     "ratio": 0.9846362861277137
+    },
+    "native": {
+     "ir": 160778238,
+     "ratio": 1.0369301114795928
+    }
+   },
+   "instsimplify": {
+    "ours": {
+     "ir": 161840018,
+     "ratio": 1.0442022223322944
+    },
+    "native": {
+     "ir": 130919898,
+     "ratio": 0.8443604440299746
+    }
+   },
+   "ipo-attrs": {
+    "ours": {
+     "ir": 155071187,
+     "ratio": 1.0005292886528647
+    },
+    "native": {
+     "ir": 152328381,
+     "ratio": 0.9824332388307172
+    }
+   },
+   "jt-cvp": {
+    "ours": {
+     "ir": 154989153,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 155052145,
+     "ratio": 1.0
+    }
+   },
+   "jump-threading": {
+    "ours": {
+     "ir": 154989153,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 155052145,
+     "ratio": 1.0
+    }
+   },
+   "libcalls-shrinkwrap": {
+    "ours": {
+     "ir": 154989153,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 155052145,
+     "ratio": 1.0
+    }
+   },
+   "licm": {
+    "ours": {
+     "ir": 154989153,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 163141415,
+     "ratio": 1.05217128727887
+    }
+   },
+   "loop-all": {
+    "ours": {
+     "ir": 156829290,
+     "ratio": 1.0118726824708824
+    },
+    "native": {
+     "ir": 158299546,
+     "ratio": 1.0209439282507184
+    }
+   },
+   "loop-deletion": {
+    "ours": {
+     "ir": 154989153,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 155052145,
+     "ratio": 1.0
+    }
+   },
+   "loop-idiom": {
+    "ours": {
+     "ir": 154989153,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 155052145,
+     "ratio": 1.0
+    }
+   },
+   "loop-load-elim": {
+    "ours": {
+     "ir": 154989153,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 155052145,
+     "ratio": 1.0
+    }
+   },
+   "loop-rotate": {
+    "ours": {
+     "ir": 155924807,
+     "ratio": 1.0060368998855036
+    },
+    "native": {
+     "ir": 150277116,
+     "ratio": 0.9692037217543814
+    }
+   },
+   "loop-sink": {
+    "ours": {
+     "ir": 154989153,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 155052145,
+     "ratio": 1.0
+    }
+   },
+   "loop-unroll": {
+    "ours": {
+     "ir": 157053963,
+     "ratio": 1.0133222871409588
+    },
+    "native": {
+     "ir": 156232504,
+     "ratio": 1.0076126583092417
+    }
+   },
+   "loop-unroll-full": {
+    "ours": {
+     "ir": 154989153,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 155052145,
+     "ratio": 1.0
+    }
+   },
+   "loop-vectorize": {
+    "ours": {
+     "ir": 154989153,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 156854326,
+     "ratio": 1.0116230639698665
+    }
+   },
+   "lower-expect": {
+    "ours": {
+     "ir": 154989153,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 155052145,
+     "ratio": 1.0
+    }
+   },
+   "memcpyopt": {
+    "ours": {
+     "ir": 154989153,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 155052145,
+     "ratio": 1.0
+    }
+   },
+   "mldst-motion": {
+    "ours": {
+     "ir": 154989153,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 155052145,
+     "ratio": 1.0
+    }
+   },
+   "reassociate": {
+    "ours": {
+     "ir": 154989153,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 155052145,
+     "ratio": 1.0
+    }
+   },
+   "sccp": {
+    "ours": {
+     "ir": 141802634,
+     "ratio": 0.9149197298987756
+    },
+    "native": {
+     "ir": 152323695,
+     "ratio": 0.982403016739949
+    }
+   },
+   "simple-loop-unswitch": {
+    "ours": {
+     "ir": 154989153,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 155052145,
+     "ratio": 1.0
+    }
+   },
+   "simplifycfg": {
+    "ours": {
+     "ir": 154697439,
+     "ratio": 0.9981178424789507
+    },
+    "native": {
+     "ir": 154647269,
+     "ratio": 0.9973887752407424
+    }
+   },
+   "slp-vectorizer": {
+    "ours": {
+     "ir": 154989153,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 155052145,
+     "ratio": 1.0
+    }
+   },
+   "speculative-execution": {
+    "ours": {
+     "ir": 154989153,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 155052145,
+     "ratio": 1.0
+    }
+   },
+   "sroa": {
+    "ours": {
+     "ir": 141802634,
+     "ratio": 0.9149197298987756
+    },
+    "native": {
+     "ir": 152323695,
+     "ratio": 0.982403016739949
+    }
+   },
+   "tailcallelim": {
+    "ours": {
+     "ir": 154989153,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 155052145,
+     "ratio": 1.0
+    }
+   },
+   "unroll-all": {
+    "ours": {
+     "ir": 157053963,
+     "ratio": 1.0133222871409588
+    },
+    "native": {
+     "ir": 156232504,
+     "ratio": 1.0076126583092417
+    }
+   },
+   "vectorize": {
+    "ours": {
+     "ir": 154989153,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 156854326,
+     "ratio": 1.0116230639698665
+    }
+   }
+  },
+  "xorshift64": {
+   "clang": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "ctkc": {
+    "ours": {
+     "ir": 360000023,
+     "ratio": 1.0909090647382944
+    }
+   },
+   "ctkc-gotoall": {
+    "ours": {
+     "ir": 460000033,
+     "ratio": 1.3939393714416917
+    }
+   },
+   "aggressive-instcombine": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "constraint-elimination": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "correlated-propagation": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "cse-all": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "dce": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "div-rem-pairs": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "dse": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "early-cse": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "float2int": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "globalopt": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "gvn": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "indvars": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "inline": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "instcombine": {
+    "ours": {
+     "ir": 330000030,
+     "ratio": 1.0000000030303027
+    },
+    "native": {
+     "ir": 310000025,
+     "ratio": 1.0000000064516124
+    }
+   },
+   "instsimplify": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "ipo-attrs": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "jt-cvp": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "jump-threading": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "libcalls-shrinkwrap": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "licm": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "loop-all": {
+    "ours": {
+     "ir": 360000024,
+     "ratio": 1.090909067768597
+    },
+    "native": {
+     "ir": 360000019,
+     "ratio": 1.1612902977107198
+    }
+   },
+   "loop-deletion": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "loop-idiom": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "loop-load-elim": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "loop-rotate": {
+    "ours": {
+     "ir": 360000023,
+     "ratio": 1.0909090647382944
+    },
+    "native": {
+     "ir": 340000017,
+     "ratio": 1.0967741670135296
+    }
+   },
+   "loop-sink": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "loop-unroll": {
+    "ours": {
+     "ir": 360000022,
+     "ratio": 1.0909090617079915
+    },
+    "native": {
+     "ir": 340000018,
+     "ratio": 1.0967741702393357
+    }
+   },
+   "loop-unroll-full": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "loop-vectorize": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "lower-expect": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "memcpyopt": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "mldst-motion": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "reassociate": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "sccp": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "simple-loop-unswitch": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "simplifycfg": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "slp-vectorizer": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "speculative-execution": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "sroa": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "tailcallelim": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   },
+   "unroll-all": {
+    "ours": {
+     "ir": 360000022,
+     "ratio": 1.0909090617079915
+    },
+    "native": {
+     "ir": 340000018,
+     "ratio": 1.0967741702393357
+    }
+   },
+   "vectorize": {
+    "ours": {
+     "ir": 330000029,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 310000023,
+     "ratio": 1.0
+    }
+   }
+  },
+  "jacobi2d": {
+   "clang": {
+    "ours": {
+     "ir": 1176440164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 709295250,
+     "ratio": 1.0
+    }
+   },
+   "ctkc": {
+    "ours": {
+     "ir": 2116520938,
+     "ratio": 1.7990893228293419
+    }
+   },
+   "ctkc-gotoall": {
+    "ours": {
+     "ir": 2823128640,
+     "ratio": 2.399721402235295
+    }
+   },
+   "aggressive-instcombine": {
+    "ours": {
+     "ir": 1176440164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 709295250,
+     "ratio": 1.0
+    }
+   },
+   "constraint-elimination": {
+    "ours": {
+     "ir": 1176440164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 709295250,
+     "ratio": 1.0
+    }
+   },
+   "correlated-propagation": {
+    "ours": {
+     "ir": 1176440164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 709295250,
+     "ratio": 1.0
+    }
+   },
+   "cse-all": {
+    "ours": {
+     "ir": 1175751664,
+     "ratio": 0.999414759865339
+    },
+    "native": {
+     "ir": 651002250,
+     "ratio": 0.9178156064065
+    }
+   },
+   "dce": {
+    "ours": {
+     "ir": 1176440164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 709295250,
+     "ratio": 1.0
+    }
+   },
+   "div-rem-pairs": {
+    "ours": {
+     "ir": 1176440164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 709295250,
+     "ratio": 1.0
+    }
+   },
+   "dse": {
+    "ours": {
+     "ir": 1176440164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 709295250,
+     "ratio": 1.0
+    }
+   },
+   "early-cse": {
+    "ours": {
+     "ir": 1176669664,
+     "ratio": 1.000195080044887
+    },
+    "native": {
+     "ir": 709295250,
+     "ratio": 1.0
+    }
+   },
+   "float2int": {
+    "ours": {
+     "ir": 1176440164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 709295250,
+     "ratio": 1.0
+    }
+   },
+   "globalopt": {
+    "ours": {
+     "ir": 1176440164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 709295250,
+     "ratio": 1.0
+    }
+   },
+   "gvn": {
+    "ours": {
+     "ir": 1175751664,
+     "ratio": 0.999414759865339
+    },
+    "native": {
+     "ir": 651002250,
+     "ratio": 0.9178156064065
+    }
+   },
+   "indvars": {
+    "ours": {
+     "ir": 1178195550,
+     "ratio": 1.0014921166870328
+    },
+    "native": {
+     "ir": 710608274,
+     "ratio": 1.001851167056314
+    }
+   },
+   "inline": {
+    "ours": {
+     "ir": 1176440306,
+     "ratio": 1.0000001207031215
+    },
+    "native": {
+     "ir": 709295396,
+     "ratio": 1.000000205838119
+    }
+   },
+   "instcombine": {
+    "ours": {
+     "ir": 1761665166,
+     "ratio": 1.4974541161619164
+    },
+    "native": {
+     "ir": 709885443,
+     "ratio": 1.000832083677425
+    }
+   },
+   "instsimplify": {
+    "ours": {
+     "ir": 1176440164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 709295250,
+     "ratio": 1.0
+    }
+   },
+   "ipo-attrs": {
+    "ours": {
+     "ir": 1176440164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 709295250,
+     "ratio": 1.0
+    }
+   },
+   "jt-cvp": {
+    "ours": {
+     "ir": 1176440164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 709295250,
+     "ratio": 1.0
+    }
+   },
+   "jump-threading": {
+    "ours": {
+     "ir": 1176440164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 709295250,
+     "ratio": 1.0
+    }
+   },
+   "libcalls-shrinkwrap": {
+    "ours": {
+     "ir": 1176440164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 709295250,
+     "ratio": 1.0
+    }
+   },
+   "licm": {
+    "ours": {
+     "ir": 1176440164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 766440751,
+     "ratio": 1.0805665919798562
+    }
+   },
+   "loop-all": {
+    "ours": {
+     "ir": 1998104825,
+     "ratio": 1.698433023747054
+    },
+    "native": {
+     "ir": 1412240685,
+     "ratio": 1.991047712500542
+    }
+   },
+   "loop-deletion": {
+    "ours": {
+     "ir": 1176440164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 709295250,
+     "ratio": 1.0
+    }
+   },
+   "loop-idiom": {
+    "ours": {
+     "ir": 1176440164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 709295250,
+     "ratio": 1.0
+    }
+   },
+   "loop-load-elim": {
+    "ours": {
+     "ir": 1176440164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 709295250,
+     "ratio": 1.0
+    }
+   },
+   "loop-rotate": {
+    "ours": {
+     "ir": 2114164470,
+     "ratio": 1.7970862732292774
+    },
+    "native": {
+     "ir": 650697491,
+     "ratio": 0.9173859418909122
+    }
+   },
+   "loop-sink": {
+    "ours": {
+     "ir": 1176440164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 709295250,
+     "ratio": 1.0
+    }
+   },
+   "loop-unroll": {
+    "ours": {
+     "ir": 1176882551,
+     "ratio": 1.0003760386745857
+    },
+    "native": {
+     "ir": 711721554,
+     "ratio": 1.0034207250083798
+    }
+   },
+   "loop-unroll-full": {
+    "ours": {
+     "ir": 1176440164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 709295250,
+     "ratio": 1.0
+    }
+   },
+   "loop-vectorize": {
+    "ours": {
+     "ir": 1176440164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 1177933031,
+     "ratio": 1.6607090361876806
+    }
+   },
+   "lower-expect": {
+    "ours": {
+     "ir": 1176440164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 709295250,
+     "ratio": 1.0
+    }
+   },
+   "memcpyopt": {
+    "ours": {
+     "ir": 1176440164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 709295250,
+     "ratio": 1.0
+    }
+   },
+   "mldst-motion": {
+    "ours": {
+     "ir": 1176440164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 709295250,
+     "ratio": 1.0
+    }
+   },
+   "reassociate": {
+    "ours": {
+     "ir": 1176440164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 709295250,
+     "ratio": 1.0
+    }
+   },
+   "sccp": {
+    "ours": {
+     "ir": 1176440164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 709295250,
+     "ratio": 1.0
+    }
+   },
+   "simple-loop-unswitch": {
+    "ours": {
+     "ir": 1176440164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 709295250,
+     "ratio": 1.0
+    }
+   },
+   "simplifycfg": {
+    "ours": {
+     "ir": 1176440164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 709295250,
+     "ratio": 1.0
+    }
+   },
+   "slp-vectorizer": {
+    "ours": {
+     "ir": 1176440164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 709295250,
+     "ratio": 1.0
+    }
+   },
+   "speculative-execution": {
+    "ours": {
+     "ir": 1176440164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 709295250,
+     "ratio": 1.0
+    }
+   },
+   "sroa": {
+    "ours": {
+     "ir": 1176440164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 709295250,
+     "ratio": 1.0
+    }
+   },
+   "tailcallelim": {
+    "ours": {
+     "ir": 1176440164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 709295250,
+     "ratio": 1.0
+    }
+   },
+   "unroll-all": {
+    "ours": {
+     "ir": 1176882551,
+     "ratio": 1.0003760386745857
+    },
+    "native": {
+     "ir": 711721554,
+     "ratio": 1.0034207250083798
+    }
+   },
+   "vectorize": {
+    "ours": {
+     "ir": 1176440164,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 1177933031,
+     "ratio": 1.6607090361876806
+    }
+   }
+  },
+  "binary_trees": {
+   "clang": {
+    "ours": {
+     "ir": 450308965,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 469117829,
+     "ratio": 1.0
+    }
+   },
+   "ctkc": {
+    "ours": {
+     "ir": 465436934,
+     "ratio": 1.0335946431801553
+    }
+   },
+   "ctkc-gotoall": {
+    "ours": {
+     "ir": 743768515,
+     "ratio": 1.651684893726244
+    }
+   },
+   "aggressive-instcombine": {
+    "ours": {
+     "ir": 450308965,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 469117829,
+     "ratio": 1.0
+    }
+   },
+   "constraint-elimination": {
+    "ours": {
+     "ir": 450308965,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 469117829,
+     "ratio": 1.0
+    }
+   },
+   "correlated-propagation": {
+    "ours": {
+     "ir": 450308965,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 469117829,
+     "ratio": 1.0
+    }
+   },
+   "cse-all": {
+    "ours": {
+     "ir": 450308965,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 457812869,
+     "ratio": 0.9759016620108036
+    }
+   },
+   "dce": {
+    "ours": {
+     "ir": 450308965,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 469117829,
+     "ratio": 1.0
+    }
+   },
+   "div-rem-pairs": {
+    "ours": {
+     "ir": 450308965,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 469117829,
+     "ratio": 1.0
+    }
+   },
+   "dse": {
+    "ours": {
+     "ir": 450308965,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 469117829,
+     "ratio": 1.0
+    }
+   },
+   "early-cse": {
+    "ours": {
+     "ir": 450308965,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 469117829,
+     "ratio": 1.0
+    }
+   },
+   "float2int": {
+    "ours": {
+     "ir": 450308965,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 469117829,
+     "ratio": 1.0
+    }
+   },
+   "globalopt": {
+    "ours": {
+     "ir": 450308965,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 469117829,
+     "ratio": 1.0
+    }
+   },
+   "gvn": {
+    "ours": {
+     "ir": 450308965,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 469117829,
+     "ratio": 1.0
+    }
+   },
+   "indvars": {
+    "ours": {
+     "ir": 450614894,
+     "ratio": 1.000679375770367
+    },
+    "native": {
+     "ir": 469205189,
+     "ratio": 1.00018622187135
+    }
+   },
+   "inline": {
+    "ours": {
+     "ir": 510566497,
+     "ratio": 1.1338137516316158
+    },
+    "native": {
+     "ir": 529149288,
+     "ratio": 1.1279666968274618
+    }
+   },
+   "instcombine": {
+    "ours": {
+     "ir": 457834683,
+     "ratio": 1.0167123432685823
+    },
+    "native": {
+     "ir": 469117766,
+     "ratio": 0.9999998657053812
+    }
+   },
+   "instsimplify": {
+    "ours": {
+     "ir": 450308965,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 469117829,
+     "ratio": 1.0
+    }
+   },
+   "ipo-attrs": {
+    "ours": {
+     "ir": 450308965,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 469117829,
+     "ratio": 1.0
+    }
+   },
+   "jt-cvp": {
+    "ours": {
+     "ir": 450308965,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 469117829,
+     "ratio": 1.0
+    }
+   },
+   "jump-threading": {
+    "ours": {
+     "ir": 450308965,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 469117829,
+     "ratio": 1.0
+    }
+   },
+   "libcalls-shrinkwrap": {
+    "ours": {
+     "ir": 450308965,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 469117829,
+     "ratio": 1.0
+    }
+   },
+   "licm": {
+    "ours": {
+     "ir": 450308965,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 469117829,
+     "ratio": 1.0
+    }
+   },
+   "loop-all": {
+    "ours": {
+     "ir": 458337196,
+     "ratio": 1.017828272639431
+    },
+    "native": {
+     "ir": 480772322,
+     "ratio": 1.0248434237190334
+    }
+   },
+   "loop-deletion": {
+    "ours": {
+     "ir": 450308965,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 469117829,
+     "ratio": 1.0
+    }
+   },
+   "loop-idiom": {
+    "ours": {
+     "ir": 450308965,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 469117829,
+     "ratio": 1.0
+    }
+   },
+   "loop-load-elim": {
+    "ours": {
+     "ir": 450308965,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 469117829,
+     "ratio": 1.0
+    }
+   },
+   "loop-rotate": {
+    "ours": {
+     "ir": 458337196,
+     "ratio": 1.017828272639431
+    },
+    "native": {
+     "ir": 480772322,
+     "ratio": 1.0248434237190334
+    }
+   },
+   "loop-sink": {
+    "ours": {
+     "ir": 450308965,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 469117829,
+     "ratio": 1.0
+    }
+   },
+   "loop-unroll": {
+    "ours": {
+     "ir": 450308965,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 469117829,
+     "ratio": 1.0
+    }
+   },
+   "loop-unroll-full": {
+    "ours": {
+     "ir": 450450941,
+     "ratio": 1.000315285750529
+    },
+    "native": {
+     "ir": 469205160,
+     "ratio": 1.000186160053192
+    }
+   },
+   "loop-vectorize": {
+    "ours": {
+     "ir": 450308965,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 469117829,
+     "ratio": 1.0
+    }
+   },
+   "lower-expect": {
+    "ours": {
+     "ir": 450308965,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 469117829,
+     "ratio": 1.0
+    }
+   },
+   "memcpyopt": {
+    "ours": {
+     "ir": 450308965,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 469117829,
+     "ratio": 1.0
+    }
+   },
+   "mldst-motion": {
+    "ours": {
+     "ir": 442772325,
+     "ratio": 0.9832634022731481
+    },
+    "native": {
+     "ir": 461581189,
+     "ratio": 0.9839344413405358
+    }
+   },
+   "reassociate": {
+    "ours": {
+     "ir": 450308954,
+     "ratio": 0.9999999755723273
+    },
+    "native": {
+     "ir": 469117829,
+     "ratio": 1.0
+    }
+   },
+   "sccp": {
+    "ours": {
+     "ir": 450308965,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 469117829,
+     "ratio": 1.0
+    }
+   },
+   "simple-loop-unswitch": {
+    "ours": {
+     "ir": 450308965,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 469117829,
+     "ratio": 1.0
+    }
+   },
+   "simplifycfg": {
+    "ours": {
+     "ir": 442772325,
+     "ratio": 0.9832634022731481
+    },
+    "native": {
+     "ir": 461581189,
+     "ratio": 0.9839344413405358
+    }
+   },
+   "slp-vectorizer": {
+    "ours": {
+     "ir": 450308965,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 469117829,
+     "ratio": 1.0
+    }
+   },
+   "speculative-execution": {
+    "ours": {
+     "ir": 450308965,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 469117829,
+     "ratio": 1.0
+    }
+   },
+   "sroa": {
+    "ours": {
+     "ir": 450308965,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 469117829,
+     "ratio": 1.0
+    }
+   },
+   "tailcallelim": {
+    "ours": {
+     "ir": 517352323,
+     "ratio": 1.1488830185737031
+    },
+    "native": {
+     "ir": 532218111,
+     "ratio": 1.1345083859517946
+    }
+   },
+   "unroll-all": {
+    "ours": {
+     "ir": 450713126,
+     "ratio": 1.0008975193287568
+    },
+    "native": {
+     "ir": 469467335,
+     "ratio": 1.0007450281750003
+    }
+   },
+   "vectorize": {
+    "ours": {
+     "ir": 450308965,
+     "ratio": 1.0
+    },
+    "native": {
+     "ir": 469117829,
+     "ratio": 1.0
+    }
+   }
+  }
+ }
+}

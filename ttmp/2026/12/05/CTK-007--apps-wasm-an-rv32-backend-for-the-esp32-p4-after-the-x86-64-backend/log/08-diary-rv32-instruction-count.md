@@ -412,3 +412,162 @@ memory_trap call fac i32 i64 traps linking memory memory_fill left_to_right br_t
 ### Remaining requirements and next action
 - quicksort (1.21 x) and fannkuch (1.17 x): the address add per access in their scan and flip loops (a native-address
   induction variable); binary_trees (1.39 x): per node, a check and an add per field access.
+
+## Step 8: Loop increments sunk into the back edge
+
+fannkuch's flip loop ended in `addi t1, t2, 1; blt t2, a3, L` and a back-edge block `mv t2, t1`: the latch compares the
+old i after making the new one, so the two interfere and the allocator cannot coalesce them. `backend/rv32/sink.ts`
+moves a pure value whose uses are all in one single-predecessor successor into it; after critical edges are split
+(the shared splitter, which module.ts runs before allocation anyway), the increment lands in the back edge's block and
+coalesces: `addi t2, t2, 1`. Model: fannkuch 0.926 (instructions 0.917), quicksort and mandelbrot 0.999.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** fannkuch (brief: 1.25 x native): fewer instructions in the flip loop.
+**Inferred user intent:** Close the gap where we trail native most.
+**Commit (code):** 287a89f — "apps/wasm rv32: pure values sunk into the edge block that uses them, so a loop increment coalesces (CTK-007 R5)"
+
+### What I did
+- Read the flip loop's machine IR (a scratch dump of `compileRv32Image(...).mir`): `%148 = alui %136, addi 1` used
+  only by the back edge's jump, `brc %136, %145, "lt"`.
+- `sink.ts` (machine IR, after nataddr, before scheduling): arithmetic only (li, fli, alu, alui, un, rot, roti, setcc,
+  setcci, fop, fsqrt, fcmp, fcvtsw, fmvxw, fmvwx); not loads, nat, tied or effectful ops. `sink` option (default: opt).
+- Test in `rv32-emu.test.ts`: a loop that compares the old counter after incrementing; with the pass at least 100
+  instructions fewer over 101 iterations, results equal.
+- Model `05-sink.json` against `04-inline3.json`; gates 04:17-04:18 (rv32-emu, rv32 18830 / 27343, 0 failed; test
+  all pass, wasm 173/173 both modes).
+
+### Why
+- On the machine IR: the move is a register allocation artefact; the IR passes do not see it.
+
+### What worked
+- fannkuch 112.50 -> 104.18 Mcycles, 101.27 -> 92.83 Minstret.
+
+### What didn't work
+- First version: no effect. At sink time the back edge was still a `brc` edge straight to the header (the edge block is
+  made by `splitCriticalEdges` in module.ts, after the machine passes); the pass now splits them first.
+
+### What I learned
+- After the change the flip loop is 10 instructions plus 3 in the back edge's block (2.63 M of its 4.54 M iterations
+  take the back edge; the entry jumps past it).
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- Splitting critical edges earlier: wrapsplit.ts runs after and now sees edge blocks as the entry's targets (single
+  predecessor, so it takes them as heads directly); its test and the model show no change.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `apps/wasm/src/backend/rv32/sink.ts`; `compile.ts`.
+
+### Technical details
+- N/A
+
+## Step 9: Native bases for call-free loops
+
+crc32's inner loop computed `add x, i, table; add t6, s11, x; lw` per table lookup and `add x, i, p; add t6, s11, x; lbu`
+per byte: the checks were gone (versioned loop), but every access paid two adds. `backend/rv32/natbase.ts` makes
+s11 + base once in the loop's preheader when the base is defined outside the loop and the loop has no call, calli,
+callr or reloadmem; the address becomes `add x', nbase, i` and the access goes through it. Model: crc32 0.827,
+sha256 0.971, quicksort 0.992.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Brief candidate 1 (native address as an IR value: hoisting).
+**Inferred user intent:** Fewer instructions per access in hot loops.
+**Commit (code):** 5a6a168 — "apps/wasm rv32: a call-free loop's accesses at invariant base + index go through s11 + base (CTK-007 R5)"
+
+### What I did
+- Per-benchmark classification of executed instructions (script 90's profiles): native-address adds were 10-15 % of
+  quicksort, fannkuch, binary_trees and sieve, 20 % (with the base add) of crc32's.
+- `natbase.ts` (machine IR, before nataddr): loops outermost first; an `alu add` whose every use is a load, store
+  (as the address) or storez in the loop, with a 12-bit offset, and one operand defined outside the loop; the
+  preheader from `tk.std.loops`, or one made on the single entry edge. `natBase` option (default: opt).
+- Test in `rv32-emu.test.ts`: a table walk (check proved) gets one `nat`, none without the pass, none with a call in
+  the loop; results equal; at least 999 instructions fewer over 1000 iterations.
+- Model `06-natbase.json` against 05; gates 04:22-04:23 (as before; wasm 174/174 both modes).
+
+### Why
+- In a loop without calls s11 cannot change, so the native base made before the loop stays valid; the address
+  arithmetic is the same modulo 2^32.
+
+### What worked
+- crc32 46.40 -> 38.39 Mcycles; sha256 40.80 -> 39.61; quicksort 52.60 -> 52.19.
+
+### What didn't work
+- N/A
+
+### What I learned
+- matmul, nbody, jacobi2d and mandelbrot are f64 programs whose loops call the soft-float helpers: the pass leaves
+  them (a helper call is a `call`); their time is in the helpers, as native's is.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- Helper calls end the loop's eligibility although they preserve s11; a finer rule (only calls that can reach
+  memory.grow) would also cover f64 loops, for little gain.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `apps/wasm/src/backend/rv32/natbase.ts`; `compile.ts`.
+
+### Technical details
+- N/A
+
+## Step 10: Induction values copied onto exit edges
+
+quicksort's insertion sort kept its `mv a3, a2`: the new j goes to the header and to the exit block, so Step 8's
+single-successor rule did not apply. sink.ts now also moves such a value to the back edge's block with a copy in each
+other edge block; every path runs one. Model: quicksort 0.989 (instructions 0.986), the others 1.000.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** quicksort (brief: 1.25 x native): the insertion sort's inner loop.
+**Inferred user intent:** As Step 8.
+**Commit (code):** cbfd166 — "apps/wasm rv32: an induction value passed on the back edge and on exit edges is sunk with a copy per edge (CTK-007 R5)"
+
+### What I did
+- `sink.ts`: copies only for an `alu`/`alui` used only as edge arguments, one edge a back edge whose header parameter
+  the value is made from and the latch reads again after it.
+- Test: `down(n, lim)`, a loop that passes the new j on the back edge and on an exit edge; at least 100 instructions
+  fewer, results equal (including an early exit and a negative n).
+- Model `07-sink-copies.json` against 06; gates 04:33-04:34 (as before; wasm 175/175 both modes).
+
+### Why
+- The narrow rule: see What didn't work.
+
+### What worked
+- quicksort 52.19 -> 51.61 Mcycles.
+
+### What didn't work
+- Copying any value used on several out-edges: fib 1.045 and fannkuch 1.023 in cycles. fib's accumulator went into
+  edge blocks that had been empty after coalescing; they then needed a jump each (`c.j` on loop entry).
+- My test first ran into an unknown op: `I['i32.gt_s']` is not in test/asm.ts, and the undefined entry dropped out of
+  the body, which compiled to `trapc` ("Error: unreachable"); the test uses the opcode 0x4a. Its first shape (the
+  decrement before the early exit) did not exercise the rule (611 instructions both ways).
+
+### What I learned
+- An edge block that stays empty is free; one that gets an instruction costs a jump when it is not placed before its
+  target.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- N/A
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `apps/wasm/src/backend/rv32/sink.ts` (the `Us.length > 1` rule); the second sink test.
+
+### Technical details
+- N/A

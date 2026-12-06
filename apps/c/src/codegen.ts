@@ -937,6 +937,7 @@ class FuncGen {
         return this.op(`${w}.xor`, x, w === 'i64' ? b['i64.const'](-1n) : this.i32(-1));
       }
       case 'cond': {
+        if (e.omitted) return this.omittedCond(e, true);
         const c = this.cond(e.c);
         if (e.type.k === 'void') return b.if(c, b.seq(this.genVoid(e.a)), b.seq(this.genVoid(e.b)), { label: this.label(), type: '' });
         return b.if(c, b.seq(this.gen(e.a)), b.seq(this.gen(e.b)), { label: this.label(), type: wt(e.type) });
@@ -964,6 +965,20 @@ class FuncGen {
       case 'stmtexpr':
         return this.seq(...e.body.map(s => this.stmt(s)), e.last ? this.gen(e.last) : null);
     }
+  }
+
+  /**
+   * GNU `c ?: b`: c evaluated once, into a temporary that is the condition and, converted to the result type, the
+   * value when it is nonzero (e.a, c converted, is for constant expressions only); without a value, just c then b
+   */
+  omittedCond(e: TExpr & { k: 'cond' }, want: boolean): Node {
+    const b = this.b;
+    const ct = e.c.type;
+    const t = this.newLocal(wt(ct));
+    const first = this.set(t, this.gen(e.c));
+    const test = wt(ct) === 'i32' ? this.get(t) : this.toBool(this.get(t), ct);
+    if (!want || e.type.k === 'void') return this.seq(first, b.if(test, b.seq(), b.seq(this.genVoid(e.b)), { label: this.label(), type: '' }));
+    return this.seq(first, b.if(test, b.seq(this.convert(this.get(t), ct, e.type)), b.seq(this.gen(e.b)), { label: this.label(), type: wt(e.type) }));
   }
 
   floatConst(v: number, w: string): Node {
@@ -1032,8 +1047,9 @@ class FuncGen {
     if (!want) return this.seq(setup, this.store(lv, compute(this.load(lv))));
     const t = this.newLocal(wt(lt));
     if (post) {
-      const v = this.tee(t, this.load(lv));
-      return this.seq(setup, this.store(lv, compute(v)), this.get(t));
+      // the old value is kept first: compute need not use its argument (++ on a _Bool stores 1, and a tee inside
+      // its argument was dropped with it, leaving the result an unset local)
+      return this.seq(setup, this.set(t, this.load(lv)), this.store(lv, compute(this.get(t))), this.get(t));
     }
     if (lv.k === 'mem' && lv.bits) return this.seq(setup, this.set(t, compute(this.load(lv))), this.storeBits(lv, this.get(t)), this.bitsValue(lv, this.get(t)));
     return this.seq(setup, this.store(lv, this.tee(t, compute(this.load(lv)))), this.get(t));
@@ -1341,6 +1357,7 @@ class FuncGen {
           if (e.type.k === 'void' || isInteger(e.type) || e.type.k === 'ptr' || isFloat(e.type)) return this.genVoid(e.e);
           break;
         case 'cond':
+          if (e.omitted) return this.omittedCond(e, false);
           return this.b.if(this.cond(e.c), this.b.seq(this.genVoid(e.a)), this.b.seq(this.genVoid(e.b)), { label: this.label(), type: '' });
         case 'logic': {
           const c = this.cond(e.l);

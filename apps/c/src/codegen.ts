@@ -280,7 +280,10 @@ class ModuleGen {
       this.tableSlot.set(s, this.table.length + 1);
       this.table.push(this.funcIndex.get(s)!);
     }
-    // static data: strings, then initialized globals, then zero-initialized ones
+    // static data, smallest objects first (equal sizes keep the order strings, initialized globals, zero-initialized
+    // ones): addresses below 2048 fit a 12-bit immediate, so on RV32 a scalar there is one `lw` from the memory's base,
+    // where after a large array (binary_trees' `arena_top` after its 8 MB `arena`) it is a `lui`, an `add` and the
+    // `lw`. C gives distinct objects no order.
     let at = DATA_BASE;
     const place = (size: number, align: number) => {
       at = Math.ceil(at / align) * align;
@@ -288,9 +291,10 @@ class ModuleGen {
       at += size;
       return a;
     };
-    for (const s of this.unit.strings) if (this.reachedStrs.has(s)) this.strAddr.set(s, place(s.units.length * s.size, s.size));
     const vars = this.unit.globals.filter(g => this.reachedVars.has(g));
     const hasData = (g: Sym) => !!g.init && g.init.some(it => !isZeroInit(it));
+    const items: { size: number; align: number; set: (a: number) => void }[] = [];
+    for (const s of this.unit.strings) if (this.reachedStrs.has(s)) items.push({ size: s.units.length * s.size, align: s.size, set: a => this.strAddr.set(s, a) });
     for (const pass of [true, false])
       for (const g of vars) {
         if (hasData(g) !== pass) continue;
@@ -299,8 +303,9 @@ class ModuleGen {
         // the object's size, or more when its initializer fills a flexible array member
         let size = sizeOf(g.type, g.pos);
         for (const it of g.init ?? []) size = Math.max(size, it.offset + (it.e.k === 'str' && it.type.k === 'array' && it.type.n === null ? it.e.lit.units.length * it.e.lit.size : sizeOf(it.type)));
-        this.addr.set(g, place(size, Math.max(alignOf(g.type), g.align, 1)));
+        items.push({ size, align: Math.max(alignOf(g.type), g.align, 1), set: a => this.addr.set(g, a) });
       }
+    for (const it of items.sort((x, y) => x.size - y.size)) it.set(place(it.size, it.align));
     const dataEnd = at;
     const stackTop = Math.ceil(dataEnd / 16) * 16 + (this.opts.stackSize ?? STACK_SIZE);
     for (const g of vars) if (!g.defined) this.addr.set(g, g.name === '__heap_base' ? stackTop : dataEnd);

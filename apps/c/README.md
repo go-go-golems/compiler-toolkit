@@ -214,7 +214,7 @@ what both the data segments and the code for local initializers are made from. F
 
 The layout and the calling convention follow clang's wasm32 ABI where that costs nothing:
 
-- linear memory: data from address 1024 (strings, then initialized globals, then zero-initialized ones), then a
+- linear memory: data from address 1024 (strings and globals, the smallest first: C3), then a
   64 KiB stack growing down from `__stack_pointer` (global 0), whose initial value is also where a heap would start;
 - a scalar local whose address is never taken is a wasm local; everything else (arrays, structs, locals whose address
   is taken, compound literals, the buffers below) lives in the function's frame, which the prologue cuts from the
@@ -446,24 +446,26 @@ producers of wasm, with the engine fixed. On packages/rv32's P4 cycle model, whi
 without timing noise (at an eighth of the board's n, with the ROM's f64 costs; CTK-007 `scripts/81-model-bench.ts`,
 CTK-008 `scripts/20-bench-images.ts` and `25-model-table.py`), ctk-c's code over clang's, as each C3 pass was added:
 
-| benchmark | clang Mcycles | ctk-c before C3 | + CSE | + constants outward | + LICM | + TRE | + load CSE | + peeling | + SR | instructions, before → after |
-|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
-| fib | 40.96 | 1.491 | 1.491 | 1.491 | 1.491 | 1.210 | 1.210 | 1.066 | 1.066 | 1.488 → 1.051 |
-| sieve | 1375.04 | 1.036 | 1.036 | 1.036 | 1.036 | 1.036 | 1.036 | 1.036 | 1.036 | 1.285 → 1.285 |
-| matmul | 170.86 | 1.094 | 1.088 | 1.109 | 1.037 | 1.037 | 1.037 | 1.037 | 1.037 | 1.890 → 1.345 |
-| nbody | 39.07 | 0.992 | 0.992 | 0.992 | 0.992 | 0.992 | 0.993 | 0.993 | 0.993 | 0.969 → 0.972 |
-| mandelbrot | 94.03 | 1.018 | 1.018 | 1.018 | 1.018 | 1.018 | 1.018 | 1.018 | 1.018 | 0.975 → 0.975 |
-| fannkuch | 121.57 | 1.728 | 1.381 | 1.351 | 1.351 | 1.351 | 1.351 | 1.351 | 1.351 | 1.717 → 1.335 |
-| sha256 | 42.18 | 1.444 | 1.283 | 1.131 | 1.131 | 1.131 | 1.051 | 1.051 | 1.051 | 1.448 → 1.062 |
-| chacha20 | 54.63 | 0.935 | 0.900 | 0.893 | 0.880 | 0.880 | 0.871 | 0.871 | 0.871 | 0.987 → 0.923 |
-| crc32 | 46.40 | 1.137 | 1.137 | 1.137 | 0.964 | 0.964 | 0.964 | 0.964 | 0.964 | 1.136 → 0.964 |
-| quicksort | 52.65 | 1.365 | 1.294 | 1.241 | 1.241 | 1.241 | 1.241 | 1.241 | 1.106 | 1.397 → 1.077 |
-| xorshift64 | 43.75 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 → 1.029 |
-| jacobi2d | 57.19 | 1.067 | 1.042 | 1.033 | 1.012 | 1.012 | 1.012 | 1.012 | 1.012 | 1.669 → 1.105 |
-| binary_trees | 725.96 | 1.279 | 1.262 | 1.269 | 1.269 | 1.178 | 1.095 | 1.087 | 1.087 | 1.400 → 1.143 |
-| **geomean** | | **1.181** | **1.138** | **1.123** | **1.100** | **1.076** | **1.063** | **1.052** | **1.043** | **1.305 → 1.089** |
+| benchmark | clang Mcycles | ctk-c before C3 | + CSE | + constants outward | + LICM | + TRE | + load CSE | + peeling | + SR | + small data first | instructions, before → after |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| fib | 40.96 | 1.491 | 1.491 | 1.491 | 1.491 | 1.210 | 1.210 | 1.066 | 1.066 | 1.066 | 1.488 → 1.051 |
+| sieve | 1375.04 | 1.036 | 1.036 | 1.036 | 1.036 | 1.036 | 1.036 | 1.036 | 1.036 | 1.036 | 1.285 → 1.285 |
+| matmul | 170.86 | 1.094 | 1.088 | 1.109 | 1.037 | 1.037 | 1.037 | 1.037 | 1.037 | 1.037 | 1.890 → 1.345 |
+| nbody | 39.07 | 0.992 | 0.992 | 0.992 | 0.992 | 0.992 | 0.993 | 0.993 | 0.993 | 0.993 | 0.969 → 0.972 |
+| mandelbrot | 94.03 | 1.018 | 1.018 | 1.018 | 1.018 | 1.018 | 1.018 | 1.018 | 1.018 | 1.018 | 0.975 → 0.975 |
+| fannkuch | 121.57 | 1.728 | 1.381 | 1.351 | 1.351 | 1.351 | 1.351 | 1.351 | 1.351 | 1.351 | 1.717 → 1.335 |
+| sha256 | 42.18 | 1.444 | 1.283 | 1.131 | 1.131 | 1.131 | 1.051 | 1.051 | 1.051 | 1.051 | 1.448 → 1.062 |
+| chacha20 | 54.63 | 0.935 | 0.900 | 0.893 | 0.880 | 0.880 | 0.871 | 0.871 | 0.871 | 0.871 | 0.987 → 0.923 |
+| crc32 | 46.40 | 1.137 | 1.137 | 1.137 | 0.964 | 0.964 | 0.964 | 0.964 | 0.964 | 0.965 | 1.136 → 0.964 |
+| quicksort | 52.65 | 1.365 | 1.294 | 1.241 | 1.241 | 1.241 | 1.241 | 1.241 | 1.106 | 1.106 | 1.397 → 1.077 |
+| xorshift64 | 43.75 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 → 1.029 |
+| jacobi2d | 57.19 | 1.067 | 1.042 | 1.033 | 1.012 | 1.012 | 1.012 | 1.012 | 1.012 | 1.012 | 1.669 → 1.105 |
+| binary_trees | 725.96 | 1.279 | 1.262 | 1.269 | 1.269 | 1.178 | 1.095 | 1.087 | 1.087 | 1.004 | 1.400 → 1.030 |
+| **geomean** | | **1.181** | **1.138** | **1.123** | **1.100** | **1.076** | **1.063** | **1.052** | **1.043** | **1.037** | **1.305 → 1.081** |
 
-Every checksum equals clang's. What is left: fannkuch's flip loop is 20 instructions against clang's 14 (the backend
+The last column is not a pass: static data is laid out smallest first (`codegen.ts`), so that binary_trees'
+`arena_top`, which came after its 8 MB `arena`, has an address that fits an RV32 immediate (one `lw` instead of
+`lui; add; lw`, twice per node allocated). Every checksum equals clang's. What is left: fannkuch's flip loop is 20 instructions against clang's 14 (the backend
 computes the check's bound, `memory size - 1060`, again for each check and the host address again for the store after
 the load; SR does not apply, as the loop's condition `i < j` reads both indexes), and quicksort's insertion sort loads
 `v[j]` twice an iteration (clang reuses the load across the loop's back edge). matmul, jacobi2d and sieve execute up to a third more
@@ -471,7 +473,8 @@ instructions but spend their time in f64 arithmetic or in memory, so their cycle
 
 On the board (the PicoCalc's ESP32-P4 at 360 MHz, mcycle, median of 5 calls at the full n, both modules through our
 backend with bounds checks, every C3 pass on; `scripts/22-board-bench.ts` and `24-board-table.py`; native is gcc -O2
-from R3's run; SR changes only quicksort's module, measured in a fourth session, 450.4 Mcycles for clang's again):
+from R3's run; SR changed only quicksort's module and the data layout only binary_trees' and crc32's, measured in a
+fourth and a fifth session next to clang's modules, which gave the same cycles as before):
 
 | benchmark | native Mcycles | clang→ours | ctk-c→ours | ctk-c / clang |
 |---|--:|--:|--:|--:|
@@ -487,11 +490,11 @@ from R3's run; SR changes only quicksort's module, measured in a fourth session,
 | quicksort | 360.0 | 450.4 | 482.7 | 1.072 |
 | xorshift64 | 361.3 | 351.3 | 361.3 | 1.029 |
 | jacobi2d | 363.5 | 366.8 | 373.2 | 1.017 |
-| binary_trees | 365.4 | 705.9 | 770.7 | 1.092 |
-| **geomean**, over native | 1.00 | 1.089x | 1.139x | **1.046** |
+| binary_trees | 365.4 | 705.9 | 711.2 | 1.007 |
+| **geomean**, over native | 1.00 | 1.089x | 1.132x | **1.040** |
 
 The board's ratio was 1.178 before C3, 1.074 after the first four passes and 1.054 before SR; the model said 1.181,
-1.076, 1.052 and, with SR, 1.043. All checksums equal the host's. ctk-c's module is the faster one for chacha20, crc32
+1.076 and 1.052, and with SR and the data layout 1.043 and 1.037 (the board 1.040). All checksums equal the host's. ctk-c's module is the faster one for chacha20, crc32
 and nbody. Per benchmark the model and the board agree within about 5%, except fib after the peeling: 1.066 on the model, 1.132 on the board (both
 compute fib(27) and fib(28), 6 or 48 times). Before the peeling they agreed (1.210 and 1.214); why the board gains less
 from it is not investigated.

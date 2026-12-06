@@ -144,6 +144,8 @@ Following clang's wasm32 ABI where it is cheap (probed with clang 18 + rust-lld,
 - **Memory:** one memory, exported as `memory`. Addresses 0..1023 are unused (so that a null pointer access reads
   zeros, as with clang); static data starts at 1024 (read-only and writable data together: the string literals
   the program reaches first, then the initialized globals, then the zero-initialized ones, each aligned to its type;
+  since C3 the smallest objects first, in that order among equal sizes, so that scalars get addresses below 2048, one
+  RV32 immediate;
   `codegen.ts`, "static data"); zero-initialized data is not written into data segments (memory starts zeroed). After
   the data, aligned to 16, comes the stack, 64 KiB, growing down; its top is the initial value of `__stack_pointer`
   and is `__heap_base` (exported as a global, as wasm-ld does). The memory's minimum size covers all of this.

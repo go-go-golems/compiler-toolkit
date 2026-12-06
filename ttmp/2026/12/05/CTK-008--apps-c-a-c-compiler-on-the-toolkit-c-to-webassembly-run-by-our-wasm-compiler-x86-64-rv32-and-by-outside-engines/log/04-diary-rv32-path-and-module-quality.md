@@ -1245,3 +1245,92 @@ checksum is right on every engine and on the board. The remaining gaps are mostl
 
 ### Technical details
 - N/A
+
+## Step 20: Static data smallest first: binary_trees 1.087 → 1.004 of clang (model), 1.092 → 1.007 (board)
+
+With time left after Step 19, I compared the profiles of binary_trees. The largest gap was in `bottom_up`, not in
+`check`. ctk-c laid out `static size_t arena_top` after `static uint8_t arena[8 MB]` (declaration order), at
+0x800000 + 1024. So each allocation's load and store of `arena_top` was `lui t6,0x800; add t6,s11; lw/sw`; clang's
+module has it at 1024, `lw a2,1024(s11)`. That is 4 instructions per node, 9.9 million nodes at n/8. Static data is
+now placed smallest first.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** As Step 17.
+**Inferred user intent:** As Step 7.
+**Commit (code):** see Step 21.
+
+### What I did
+- `scripts/23-pc-profile.ts` on both images of binary_trees:
+  - clang's f1 (bottom_up) 355.8 M instructions, ctk-c's f0 418.4 M;
+  - check 172.5 M against 185.5 M.
+  The hot code is above (`lui t6,0x800` twice per call in ctk-c's).
+- `codegen.ts`: strings and globals go into one list, stably sorted by size, then placed. Among equal sizes the old
+  order stays: strings, initialized globals, zero-initialized ones. The undefined-reference errors come in the old
+  order. No test depends on an address (`grep` of the tests for 1024, DATA_BASE, dataEnd: nothing).
+- README (memory layout, the model table's last column) and the design doc's memory paragraph updated.
+- Gates (06:20:39-06:30:33):
+  - apps/c `npm test`: 126/126 in both modes;
+  - c-testsuite: native 217, rv32emu 217;
+  - torture: native 1455, rv32emu 1453 (the same two backend failures).
+- Model, the 13 (`various/c3-model/09-ctkc-final-layout-div8.json`): binary_trees 1.004 (1.087), crc32 0.965
+  (0.964), the others byte-identical images; geomean 1.0365.
+
+### Why
+- On RV32 an absolute address below 2048 is one immediate. The window from 1024 to 2047 is best spent on scalars.
+
+### What worked
+- See the numbers above, and the board in Step 21.
+
+### What didn't work
+- N/A
+
+### What I learned
+- The producer's data layout matters to this backend as much as a pass: one global in the wrong place cost
+  binary_trees 8%.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- Programs that compare the addresses of distinct objects (undefined in C) can now behave differently than before.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `apps/c/src/codegen.ts`, "static data".
+
+### Technical details
+- N/A
+
+## Step 21: Board session 5, and where C3 stands now (supersedes Step 19's figures)
+
+### Evidence and commits
+- Board session 5:
+  - 06:31:47 `status` "free", `acquire c3 1` "acquired by c3";
+  - `72-r3-firmware.sh engines --flash`: rc 0, "Hash of data verified.";
+  - `21-board-wasi.ts --emu`: "14/14 programs as expected on the board";
+  - `22-board-bench.ts --dir board5 --sets clang,ctkc6 --only binary_trees,crc32 --runs 5 --warmup 1`: rc 0.
+    binary_trees: clang 705.92, ctk-c 711.15 Mcycles (1.007). crc32: 370.96 against 357.04 (0.962). Every row
+    "= host";
+  - 06:34:45 `release c3` "released by c3".
+- `various/c3-board/10-board-bench-binary-trees-crc32-layout.json`, `11-board-wasi-libc-layout.json`.
+- Final figures, ctk-c over clang -O2, both through our RV32 backend:
+  - board: 1.040 (sessions 3-5; 1.178 before C3), 1.132x of native against clang's 1.089x;
+  - model: 1.037 (1.181).
+  - Per benchmark on the board: fib 1.132, sieve 1.031, matmul 1.012, nbody 0.983, mandelbrot 1.054, fannkuch
+    1.379, sha256 1.049, chacha20 0.860, crc32 0.962, quicksort 1.072, xorshift64 1.029, jacobi2d 1.017,
+    binary_trees 1.007.
+- Commit: the one that adds this step ("ctk-c: static data smallest first …").
+
+### Noteworthy decisions or failures
+- Step 19's list of what remains still holds, except binary_trees, which is now at parity.
+
+### Remaining requirements and next action
+- Done for C3. Remaining work, by expected gain:
+  - fannkuch: backend;
+  - fib on the board;
+  - quicksort's insertion sort;
+  - the two RV32 backend failures;
+  - qualifiers in CType.

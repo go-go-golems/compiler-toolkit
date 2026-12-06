@@ -323,7 +323,11 @@ export function makeSelect(ctx: SelectContext) {
     return [p, offset];
   };
   const load = (b: B, x: V | null, ty: string, off: number): V => (x ? b.load(x, { ty, off }) : b.loadk({ ty, off }));
-  const store = (b: B, x: V | null, y: V, ty: string, off: number): void => void (x ? b.store(x, y, { ty, off }) : b.storek(y, { ty, off }));
+  const store = (b: B, x: V | null, y: V, ty: string, off: number): void => {
+    // an integer store of the constant 0 stores x0 (the li is removed by dce when nothing else uses it)
+    if (y.kind === 'li' && y.attrs.value === 0 && ty !== 'fw' && ctx.fold !== false) return void (x ? b.storez(x, { ty, off }) : b.storekz({ ty, off }));
+    return void (x ? b.store(x, y, { ty, off }) : b.storek(y, { ty, off }));
+  };
   type Item = [number, number];
   /** whether memcheck's fast test of these items is one or two instructions (emit.ts) */
   const quick = (items: Item[]): boolean => {

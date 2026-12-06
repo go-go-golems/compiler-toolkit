@@ -126,3 +126,26 @@ test('shrink-wrapping: the base case of a recursion returns without the frame, r
   assert.ok(run(true, 1).insts < 8, `f(1) ran ${run(true, 1).insts} instructions`);
   assert.ok(run(false, 1).insts > run(true, 1).insts);
 });
+
+test('stores of the constant 0 store x0, results unchanged', () => {
+  // clear(p): 32-, 8- and 16-bit stores of 0 at p, p + 5, p + 6 (and one at the constant address 64); get(a) loads
+  const bytes = wasm({
+    types: [[['i32'], []], [['i32'], ['i32']], [['i32', 'i32'], []]],
+    memory: 1,
+    funcs: [
+      { type: 0, export: 'clear', body: [I.get(0), I.i32(0), I.store(0), I.get(0), I.i32(0), I.store8(5), I.get(0), I.i32(0), I.store16(6), I.i32(0), I.i32(0), I.store(64)] },
+      { type: 1, export: 'get', body: [I.get(0), I.load(0)] },
+      { type: 2, export: 'put', body: [I.get(0), I.get(1), I.store(0)] },
+    ],
+  });
+  const img = compileRv32Image(bytes).image;
+  const words = new Set(Array.from({ length: img.length >> 2 }, (_, i) => new DataView(img.buffer, img.byteOffset).getUint32(4 * i, true)));
+  // sw zero, 0(t6) (0x000fa023) and sb zero, 5(t6) (0x000f82a3): the value register is x0
+  assert.ok(words.has(0x000fa023) && words.has(0x000f82a3), 'no store of x0 in the image');
+  const rt = new EmuRuntime();
+  const inst = instantiate(rt, bytes);
+  for (const a of [4, 8, 12, 64, 68]) rt.call(func(inst, 'put'), [BigInt(a), -1n]);
+  rt.call(func(inst, 'clear'), [8n]);
+  const get = (a: number) => Number(rt.call(func(inst, 'get'), [BigInt(a)])[0]) >>> 0;
+  assert.deepEqual([get(4), get(8), get(12), get(64), get(68)], [0xffffffff, 0, 0xff, 0, 0xffffffff]);
+});

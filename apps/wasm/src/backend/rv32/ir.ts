@@ -92,6 +92,9 @@ export const OPS: Record<string, OpDesc> = {
   // a constant address: s11 + off (off is the address modulo 2^32, as a signed word)
   loadk: { args: 0, attrs: { ty: 'str', off: 'int' }, cls: v => LOAD_OPS[v.attrs.ty].cls },
   storek: { args: 1, attrs: { ty: 'str', off: 'int' }, cls: null, effect: true }, // [value]
+  // a store of zero: x0 as the value ([address] and [])
+  storez: { args: 1, attrs: { ty: 'str', off: 'int' }, cls: null, effect: true },
+  storekz: { args: 0, attrs: { ty: 'str', off: 'int' }, cls: null, effect: true },
   // memcheck(x) {items: [[c, end], …], min}: trap unless u32(x + c) + end <= memsize for every item (c + end < 2^31 when
   // c > 0); min is memory 0's declared minimum in bytes. inbounds(x) {end}: 1 if u32(x) + end <= memsize, else 0
   memcheck: { args: 1, attrs: { items: 'any', min: 'int' }, cls: null, effect: true },

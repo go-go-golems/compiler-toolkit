@@ -445,6 +445,10 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
         return load(LOAD_OPS[a.ty].op, reg(v), constRef(a.off));
       case 'storek':
         return store(STORE_OPS[a.ty], reg(v.args[0]), constRef(a.off));
+      case 'storez':
+        return store(STORE_OPS[a.ty], 'zero', memRef(reg(v.args[0]), a.off));
+      case 'storekz':
+        return store(STORE_OPS[a.ty], 'zero', constRef(a.off));
       case 'memcheck': {
         // items (c, end): u32(i + c) + end <= memsize each; the fast test u32(i) + K <= memsize with K = max(c + end)
         // implies them all (no sum wraps then); `bgeu i, s10` tests u32(i) + 8 <= memsize, and with s10 - (K - 8) it is

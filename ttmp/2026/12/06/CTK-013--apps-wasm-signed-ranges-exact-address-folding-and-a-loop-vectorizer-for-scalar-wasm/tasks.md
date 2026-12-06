@@ -12,7 +12,7 @@
 - [x] Tests: wrap to low memory, negative final address, sign-extended value into i64.extend_i32_u, loops through zero
 - [x] Gates: npm test, check, spec (native, checked, legalize bounds,checks, rv32-emu), checksums, P4 model of the changed RV32 images
 - [x] Measure V1: inner loop instruction counts, changed x86-64 output per benchmark
-- [ ] Time V1 (in the session that times V2: V1 = the V2 build with --no-vectorize)
+- [x] Time V1 (in the session that times V2: V1 = the V2 build with --no-vectorize; diary Step 12)
 - [x] Commit V1
 
 ### V2: the loop vectorizer
@@ -22,8 +22,8 @@
 - [x] Targets: jacobi2d, matmul (clang scalar), ctk-c modules; census over the 13 benchmarks
 - [x] Off on RV32 (rv32/prepare.ts does not run it; RV32 images unchanged by V2)
 - [x] Gates (diary Step 7)
-- [ ] Timing session: base, V1, V2 (scripts/09-timing.sh)
+- [x] Timing: base, V1, V2 on uu (scripts/13-uu-vec-runs.sh; diary Step 12)
 - [x] Commit V2
 
 ### Wrap-up
-- [ ] Reference document "Signed ranges and loop vectorization in apps/wasm" (written; timing section pending)
+- [x] Reference document "Signed ranges and loop vectorization in apps/wasm"

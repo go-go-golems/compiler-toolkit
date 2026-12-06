@@ -7,6 +7,8 @@
 #   ttmp/.../scripts/09-timing.sh SO_DIR      (from the repository root)
 # SO_DIR holds so-{base,v1,v2}/{ours,ours-checked}/<bench>{,.simd}.so and so-ctkc-{base,v1,v2}/<bench>.so.
 # Writes apps/wasm/bench/results/<date>-ctk013.json/.md, -2, -3; combine with CTK-009's scripts/51-combine-simd.ts.
+# Not used for the ticket's numbers: stopped while it waited for a quiet laptop when timing moved to the bench VM and
+# then to uu (diary Steps 8 and 10); 13-uu-vec-runs.sh made them.
 set -euo pipefail
 D=${1:?usage: 09-timing.sh SO_DIR}
 FLAG=~/.cache/ctk-timing.active

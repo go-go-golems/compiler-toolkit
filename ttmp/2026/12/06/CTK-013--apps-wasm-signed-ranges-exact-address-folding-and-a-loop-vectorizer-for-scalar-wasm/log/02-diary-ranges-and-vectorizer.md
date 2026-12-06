@@ -577,3 +577,315 @@ are built: base (aa55305), V1, V2, plain and checked, and ctk-c's modules throug
 
 ### Remaining requirements and next action
 - Commit V2; then the timing session (09-timing.sh) and its results in the reference document and here.
+
+## Step 8: Timing moves to the bench VM; no wazero engines
+
+V2 is committed (d3641e4). I had started the laptop timing session (`scripts/09-timing.sh`, 12:35, load 7.03 and
+waiting for < 2; no run had started and the flag was never taken) when the coordinator moved timed x86-64 runs to a
+quiet VM and ended the wazero comparison. I stopped the laptop session and prepared the VM runs.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1. The coordinator's message (verbatim, in part): "the user has ended the
+comparison with wazero ("we can stop with the wazero at this point"). From now on: Time no wazero engines. Pass
+`--engines native,native-novec` (plus `--simd` and your `--extra` dirs) to bench/run.ts. The build still makes the
+wazero harness; leave that alone. Don't build, fix or document anything wazero-specific. Leave existing wazero code and
+tests in place; this is not a removal. Report ratios against native (clang -O2) and native-novec only. Also, timed
+x86-64 runs now go to a quiet machine instead of the laptop. It is the bench VM on pve: 1 vCPU pinned to host core 3 of
+a Xeon E-2224, and the other VMs are kept off that core. Use the scripts in …/compiler-toolkit-wt/realworld/ttmp/
+2026/12/06/CTK-011--*/scripts/ (branch ctk-011/realworld, commit 2fd049d): `12-pve-bench.sh WORKTREE NAME CMD…` syncs
+your worktree to the VM as ~/ctk/NAME and runs CMD there. Use NAME=vec. Every command runs under the VM's single
+lock, so builds never overlap another timed run. `13-pve-bench-timed.sh OUT.json [run.ts options]` is the timed-run
+protocol: it waits for a quiet VM and records steal time. `15-pve-bench-simd-runs.sh` is a full example … Put results
+under ~/ctk/results/ in the VM, not in the synced tree (the sync deletes them there), and copy them back with scp
+through `-o ProxyJump=root@pve bench@<ip>`. … Right now I'm running three SIMD runs of ctk-009/simd there, so expect to
+wait on the lock. The laptop timing protocol (~/.cache/ctk-timing.active) still applies to anything you time locally,
+but prefer the VM. Record this in your diary."
+**Assistant interpretation:** time base/V1/V2 on the VM with native and native-novec as the only reference engines.
+**Inferred user intent:** numbers that are not disturbed by the laptop's load, against clang only.
+**Commit (code):** d3641e4 — "apps/wasm: a loop vectorizer for scalar Wasm, opt/vectorize.ts (CTK-013 V2)".
+
+### What I did
+- Stopped the laptop session (TaskStop on 09-timing.sh); `~/.cache/ctk-timing.active` absent before and after; no
+  `09-timing`/`bench/run.ts` process left.
+- V1 on the VM = this branch built with `--no-vectorize`: checked locally, `src/native/bench.ts --no-vectorize` gives
+  all 52 .s files of bench/out/ours and ours-checked byte-equal to Step 4's V1 build (`52 files, 0 differ`).
+- Base on the VM = the coordinator's runs of ctk-009/simd: `git diff --stat aa55305 ctk-009/simd -- apps/wasm/src
+  packages` is empty (ctk-009/simd is 6e2c1e7, aa55305's parent), so it is the base compiler; its engines `ours…`
+  become `base…` in `10-compare.ts base:FILE`, which also prints native's times from both sessions as a drift check.
+- `scripts/08-ctkc-modules.ts`: `CTK_REPO=DIR` chooses the compiler's repository (imports are dynamic now), so the
+  script can run from outside the synced tree; rechecked locally: the .s files equal so-ctkc-v2's.
+- `scripts/11-pve-vec-runs.sh LABEL [N]` (inside the VM via 12-pve-bench.sh): npm ci, the harness's `go mod
+  download`, bench/build.ts, V1 and V2 builds and ctk-c's modules with and without the vectorizer into
+  ~/ctk/vec-build, then N runs of CTK-011's 13-pve-bench-timed.sh with `--engines native,native-novec --simd` and
+  the extras v1, v1-checked, v2, v2-checked, ctkc-v1, ctkc-v2. No ctk-c base column (the base compiler is not on the
+  VM; V2 against V1 is what the brief asks of ctk-c's modules).
+
+### Why
+- One build of everything on the VM keeps native and ours from the same clang there.
+
+### What worked
+- See above.
+
+### What didn't work
+- N/A
+
+### What I learned
+- The laptop runs of CTK-009 differ by 1.15× in native's own times between two files (geometric mean of the smallest
+  medians; mandelbrot 1.351): the reason for the VM.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- Base and V1/V2 come from different sessions on the VM; native's drift between them is printed with the results.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `scripts/11-pve-vec-runs.sh`, `scripts/10-compare.ts` (base: files), `scripts/08-ctkc-modules.ts` (CTK_REPO).
+
+### Technical details
+- N/A
+
+## Step 9: A machine for gates (uu.local); the VM runs; `--simd` adds wazero by itself
+
+The coordinator added a machine for test gates; timed runs stay on the pve bench VM. My V1 and V2 gates had already run
+on the laptop (Steps 4 and 7) and no compiler code has changed since the V2 commit, so nothing needs rerunning there;
+if code changes again, its gates go to uu.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1. The coordinator's message (verbatim): "there is now a 32-thread machine for
+throughput work, uu.local (Ryzen 9 3950X, 16 cores / 32 threads, idle). Run your test gates there (npm test, spec on
+every engine, the corpus compiles). Timed runs stay on the pve bench VM. - `17-uu.sh WORKTREE NAME CMD…` in
+/home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/realworld/ttmp/2026/12/06/CTK-011--*/scripts/ (8c82e5b or
+later) syncs your worktree to ~/ctk-uu/NAME and runs CMD there. Use NAME `vec`. `18-uu-gates.sh NAME` runs npm ci, npm
+test and the spec suites on interp, native, native --checked, rv32 and rv32-emu at once. - uu has node 24, Go and gcc
+11, but no clang yet. - Budget: at most 8 parallel jobs. Record it in your diary."
+**Assistant interpretation:** future gates on uu.local (NAME vec, at most 8 parallel jobs), timing on the VM.
+**Inferred user intent:** keep the laptop free and the gates fast.
+**Commit (code):** N/A
+
+### What I did
+- The VM job (`12-pve-bench.sh <worktree> vec bash ~/ctk/vec-scripts/11-pve-vec-runs.sh ctk013-vm 3`, started
+  17:4x UTC after the coordinator's lock): npm ci, build ("Ubuntu clang version 18.1.3"), self-tests ok, our builds;
+  the VM's `v2/ours/jacobi2d.s` and `matmul.s` have the same md5 as the laptop's (26e591c8…, f35b98b1…); run 1 from
+  17:54:25 (load 0.12), "steal during the run: 0.83 s of 1147 s (0.07 %)"; run 2 from 18:13:32.
+- Run 1's log shows an engine `wazero-compiler+simd`: bench/run.ts adds it whenever `--simd` is given (lines 363–366:
+  `if (opts.simd && !opts.engines.includes('wazero-compiler+simd')) … splice(…, 'wazero-compiler+simd')`), so
+  `--engines native,native-novec --simd`, the coordinator's recipe and CTK-011's 15-pve-bench-simd-runs.sh alike, still
+  times wazero on the SIMD modules (about 2.5 s per call on jacobi2d). I leave run.ts alone (nothing wazero-specific
+  to fix, per the instruction) and leave that engine out of every table; reported to the coordinator.
+- In run 1, V2's jacobi2d took 810 ms and V2's checked build 681 ms (V1: 1131 / 1181). Same vector loop in both, so I
+  looked at where it sits: in the plain build the second sweep's vector loop ends with `cmp esi,0xff0` at 0x1678 and
+  `jne 161f` at 0x167e–0x167f, its last byte on a 32-byte boundary — the condition of Intel's JCC erratum (Skylake to
+  Coffee Lake; the VM's Xeon E-2224 is Coffee Lake): with the microcode fix, such a loop cannot run from the decoded-uop
+  cache. The checked build's copies do not end there. Relinking the same .s with `-Wa,-mbranches-within-32B-boundaries`
+  moves it (`cmp 16a5 jne 16ab end 16ac ok`). Scratch `bin/jcc.py` lists the backward branches that cross or end on
+  a boundary: V2 jacobi2d.so 4 of 12 (one hot: 1678-167f), checked 9 of 18, V1 jacobi2d.so 3 of 10, the relinked one
+  0 of 12.
+- `scripts/12-pve-jcc-runs.sh LABEL [N]`: relinks V2's .s files on the VM with that option and times v2 against
+  v2-jcc (native as the reference), to run after 11's job.
+
+### Why
+- A 17-instruction loop of 97 bytes fed by the legacy decoders (16 bytes per cycle) cannot run at the uop cache's
+  rate, which would explain 810 against 681 ms for one vector loop of two sweeps.
+
+### What worked
+- See above.
+
+### What didn't work
+- My first scp to the VM: `scp … bench@$VM_IP:ctk/vec-scripts/` gave `bench@192.168.0.228tk/vec-scripts/: No such file
+  or directory`: in zsh `$VM_IP:c` applies the `:c` modifier. With `${VM_IP}:ctk/…` it worked.
+
+### What I learned
+- Code placement can move a loop by 20 % on this CPU; a single build's time against another's is only meaningful
+  with the branches checked.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- Whether the backend should pad branches itself (or assemble with the option) — a change to every binary, outside
+  this ticket's scope; the experiment measures what it would give.
+
+### What should be done in the future
+- See the reference document's timing section once 12's runs are in.
+
+### Code review instructions
+- `scripts/12-pve-jcc-runs.sh`.
+
+### Technical details
+- `objdump -d --no-show-raw-insn -M intel so-v2/ours/jacobi2d.so`, the loop at 0x161f–0x167f.
+
+## Step 10: pve's run 3 lost; all timing moves to uu
+
+The pve job's run 3 died at jacobi2d ("Terminated" in my log at 18:54 UTC, no ctk013-vm-3.json). The coordinator
+explained it: their `pkill -f "[b]ench/run.ts"`, meant for their own runs, matched mine. I restarted run 3 on pve with
+the base compiler added, and then the coordinator moved every timed run to uu. I stopped the pve rerun, cleaned up the
+VM, and set up the whole comparison again on uu. pve's runs 1 and 2 are kept as a record, not mixed into uu's numbers.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1. The coordinator's message (verbatim): "1. **Your pve run 3 is gone, and that
+was my fault.** I stopped my own SIMD runs on the pve bench VM at about 18:54 UTC with `pkill -f "[b]ench/run.ts"`.
+That pattern also matched your ctk013-vm-3 run, which had started at 18:36:39 (its state file has only the "before"
+line). Runs 1 and 2 (ctk013-vm-1/2.json) are intact in ~/ctk/results/ on the VM. 2. **Timing moves off pve.** The user
+moved all timed runs to uu: "move all tests from pve to uu which is beefy beefy". So don't redo run 3 on pve. - On uu,
+the last L3 group is reserved for timing: CPUs 12-15 and 28-31. `~/ctk-uu/env` pins everything started through
+17-uu.sh to the other 24 CPUs. - Timed runs go through `19-uu-timed.sh OUT_STEM CMD…`. It takes a single lock, pins to
+CPU 15, and records interference and the CPU clock in OUT_STEM.state.txt. - `30-uu-simd-runs.sh LABEL [N]` is the uu
+version of script 15: build, then N runs of `bench/run.ts` with `--engines native,native-novec --simd --extra ours=…
+--extra ours-checked=…`. Adapt it to your columns. - All of these are in ctk-011/realworld's scripts/, synced to
+~/ctk-uu/scripts/. - uu has clang-18, lld-18, node and Go. Please redo your timed comparison there: all runs on uu, not
+mixed with pve's numbers. Results go to ~/ctk-uu/results/. I'm about to run the SIMD branch's 3 runs there myself, and
+the shared lock serializes them with yours. Record all of this in your diary."
+**Assistant interpretation:** stop on pve; three runs of base, V1 and V2 (and ctk-c's modules) on uu through 19.
+**Inferred user intent:** one consistent set of numbers from the machine set aside for timing.
+**Commit (code):** N/A
+
+### What I did
+- Copied pve's results back (scratch `ctk013/vm-results/`: ctk013-vm-1/2 .json/.md/.state.txt, and the coordinator's
+  2026-12-06-pve-simd-1 — the only base run there; "steal during the run" 0.07 % and 0.08 %).
+- Before the coordinator's message I had relaunched pve's run 3 (`NO_SYNC=1 12-pve-bench.sh … env NOBUILD=1 RUNS=3
+  BASE=/home/bench/ctk/simd/apps/wasm/bench/out bash …/11-pve-vec-runs.sh ctk013-vm 3`, then 12-pve-jcc-runs.sh):
+  BASE was the coordinator's ~/ctk/simd tree, whose `apps/wasm/src` and `packages/toolkit/src` hash
+  (`find … | sort | xargs sha256sum | sha256sum`) equal aa55305's (1da25d2e…, fc343f7d…). After the message: TaskStop
+  on the local job; the remote processes survived the dropped ssh (`ps` showed 11-pve-vec-runs.sh, 13, run.ts and a
+  bench-native of v2+simd), so I killed them by PID; no node/bench-native/flock process left; the partial
+  ctk013-vm-3.state.txt removed.
+- `scripts/13-uu-vec-runs.sh LABEL [N]` (uu version of 11): builds native and the modules (clang-18 there), the base
+  compiler from ~/ctk-uu/vec-base (`git archive aa55305 | tar -x` synced with 17-uu.sh as vec-base; `git diff aa55305
+  HEAD -- apps/wasm/bench package.json package-lock.json packages` is empty, so the same modules suit it), V1
+  (`--no-vectorize`), V2, ctk-c's modules through all three; then 3 runs through 19-uu-timed.sh with
+  `--engines native,native-novec` and 15 extras. The SIMD modules are extras of their own (`NAME-simd`, a directory of
+  links `<bench>.so -> <bench>.simd.so`) instead of `--simd`, so no wazero engine runs at all; 10-compare.ts reads
+  NAME-simd as NAME+simd and leaves wazero engines out of its tables.
+- Launched: `17-uu.sh <worktree> vec bash ~/ctk-uu/vec-scripts/13-uu-vec-runs.sh ctk013-uu 3` (19:1x UTC).
+- pve's two runs (Coffee Lake, kept for the record; base from the coordinator's one run): V2/V1 geometric mean 0.944
+  (checked 0.930), matmul 0.692, jacobi2d 0.735 (checked 0.615); ctk-c V2/V1 0.912 (matmul 0.529, jacobi2d 0.599);
+  V1/base 0.991 (+simd 0.971, checked+simd 0.938; jacobi2d+simd 0.700, checked+simd 0.491); native between the
+  sessions 0.999. sieve V1/base 0.896 with byte-equal .s files and branch addresses: a session effect of ±10 % on one
+  benchmark, which three runs in one session on uu should show or rule out.
+
+### Why
+- uu is a Zen 2: the JCC erratum is Intel's, so 12-pve-jcc-runs.sh has nothing to measure there; it stays in the
+  ticket as what was prepared for pve.
+
+### What worked
+- See above.
+
+### What didn't work
+- pve run 3: `Terminated` (the coordinator's pkill), see above.
+
+### What I learned
+- Killing the local ssh of 12-pve-bench.sh does not stop the remote command (no tty, no SIGHUP): stop remote work by
+  PID.
+- `17-uu.sh` also rsyncs CTK-011's scripts to ~/ctk-uu/scripts/ from my copy of ctk-011/realworld: it was at the tip
+  (6c2d2aa) and 19-uu-timed.sh's md5 was the same on both sides, so nothing older replaced anything.
+
+### What was tricky to build
+- Timing the SIMD modules without `--simd` (which brings wazero in) and without changing run.ts.
+
+### What warrants a second pair of eyes
+- The rpaths: v1's objects were linked in bench/out/ours and copied, so they load the libctkwasm.so that V2's build
+  left there (the same runtime source); base's load vec-base's.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `scripts/13-uu-vec-runs.sh`, `scripts/10-compare.ts`.
+
+### Technical details
+- Results: uu ~/ctk-uu/results/ctk013-uu-{1,2,3}.json and .state.txt.
+
+## Step 11: 17-uu.sh only from the coordinator's worktree
+
+A short checkpoint: the coordinator's rule for running things on uu, and a check that I already follow it.
+
+### Evidence and commits
+- The coordinator's message (verbatim): "Run 17-uu.sh only from the coordinator's worktree, not from a copy in your
+  branch: /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/realworld/ttmp/2026/12/06/CTK-011--apps-c-on-real-
+  world-c-coremark-embench-cjson-zlib-sqlite-and-lua-with-setjmp-longjmp-and-a-larger-c-library/scripts/17-uu.sh Why:
+  as of 8c3341b, it always syncs the shared ~/ctk-uu/scripts/ (16-19, 30) from that worktree. A worktree on an older
+  base had overwritten them with older copies. Your worktree's ticket scripts now travel with the sync (only
+  `ttmp/**/sources` stays out)."
+- Every 17-uu.sh call of mine (the vec-base sync, the 13-uu-vec-runs.sh job) used that path
+  (`R=…/compiler-toolkit-wt/realworld/ttmp/2026/12/06/CTK-011*/scripts`); my branch has no copy of 17-uu.sh.
+- uu job: built 123 objects (base, V1, V2 × plain and checked, scalar and SIMD; ctk-c's through the three); the uu
+  builds' v2 jacobi2d.s and matmul.s and base's jacobi2d.simd.s have the laptop's md5 sums; run 1 began 14:10:52
+  local ("before: load 5.93 7.36 9.00; cpu 15 at 3795 MHz").
+
+### Noteworthy decisions or failures
+- My scripts reach uu by scp into ~/ctk-uu/vec-scripts/ (outside the synced tree), which the new sync does not touch.
+
+### Remaining requirements and next action
+- Runs 2 and 3, then the comparison, the reference document's timing section, the commit, the report.
+
+## Step 12: The uu timing — V1 and V2 measured
+
+Three runs on uu of base, V1 and V2 (plain and checked, scalar and SIMD modules) and ctk-c's modules through the
+three. V2 makes clang's scalar modules 5.7 % faster on average (matmul −29 %, jacobi2d −25 %) and ctk-c's 9 %
+(matmul −48 %, jacobi2d −32 %); V1 changes the SIMD modules (jacobi2d.simd −10 %, its checked build −26 %) and
+little else. uu's throughput load makes memory-bound benchmarks noisy; binary_trees, whose identical builds differ by
+up to 37 %, is left out of the means.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1 (timing as in the brief; machine and engines per Steps 8, 10, 11).
+**Assistant interpretation:** the brief's timing of V1 and V2, on uu, against native and native-novec.
+**Inferred user intent:** know what the two changes buy, in time.
+**Commit (code):** see Step 13.
+
+### What I did
+- `17-uu.sh <worktree> vec bash ~/ctk-uu/vec-scripts/13-uu-vec-runs.sh ctk013-uu 3`: "built: 123 objects"; run 1
+  14:10:52–14:35:23 (1471 s), run 2 14:46:45–15:11:24 (1479 s), run 3 15:31:53–15:56:16 (1463 s), local time; other
+  reserved CPUs 0.2–2.0 % busy; CPU 15 at 3793–3795 MHz before and after each; load 5.9 → 42.9 (run 1), 32 → 34,
+  33 → 23. Checksums agree in all three runs.
+- uu's builds: v2 jacobi2d.s and matmul.s and base's jacobi2d.simd.s have the laptop's md5 sums; 13 links in each
+  `*-simd` directory.
+- `10-compare.ts` gains `--stat min` (each run's fastest call) and `--exclude a,b`; the tables are in
+  `various/timing/` (median; median and fastest call without binary_trees), the runs in
+  `apps/wasm/bench/results/2026-12-06-ctk013-uu-{1,2,3}.{json,md,state.txt}`, pve's two runs and their comparison in
+  `various/timing/pve-record/`. Scratch `bin/jcc.py` became `scripts/14-jcc-branches.py`; 09, 11 and 12 say in their
+  headers that they did not make the numbers.
+- Reference document section 9 written from these tables.
+
+### Why
+- The fastest call is the right statistic under interference that only adds time; it gives the same means as the
+  median within 0.004 here, so the document quotes the medians.
+
+### What worked
+- Smallest medians, geometric means over 12 benchmarks (with binary_trees in parentheses):
+  V1/base 0.998 (1.000) plain, 0.999 (1.005) checked, 0.986 (0.976) +SIMD, 0.975 (0.975) checked +SIMD;
+  jacobi2d+SIMD 0.896, checked+SIMD 0.742; quicksort 0.968 / 0.972.
+  V2/V1 0.943 (0.957) plain, 0.939 (0.940) checked, 1.006 / 0.999 on the SIMD modules; matmul 0.706 / 0.688,
+  jacobi2d 0.751 / 0.724, sha256 0.964, chacha20 0.972.
+  Against native: base 1.221, V1 1.218, V2 1.150, native-novec 1.169 (V2/native-novec 0.983); +SIMD V1 1.156, V2
+  1.163; V2 on scalar against V1 on clang's SIMD modules 0.994 (jacobi2d 0.966; matmul 1.362).
+  ctk-c: V2/V1 0.909 (matmul 0.517, jacobi2d 0.676, chacha20 0.955), V1/base 1.001; against native 1.317 → 1.198.
+
+### What didn't work
+- Run-to-run noise on uu: identical builds of binary_trees 618–739 ms, of sieve 378–669 ms; jacobi2d's V2 SIMD build
+  706–1483 ms per call within run 1 (load rising to 43). Compute-bound benchmarks agree within 0.5 %.
+- At the very end of the job my log shows `…/CTK-011…/scripts/17-uu.sh: line 22: --exclude: command not found`,
+  after `== done 15:56:16`: 17-uu.sh was rewritten (the coordinator's 8c3341b) while the bash running it was still
+  reading it, and it resumed at an old offset inside the new text. The timed work had finished; the exit code was 0.
+
+### What I learned
+- The reserved L3 group protects the core, not memory bandwidth or the package's power: a benchmark that streams
+  memory is only as quiet as the rest of the machine.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- Leaving binary_trees out of the means: the reason is in the document (identical builds 37 % apart).
+
+### What should be done in the future
+- Timing memory-bound benchmarks on uu while the throughput CPUs are idle, or accepting the fastest call.
+
+### Code review instructions
+- `scripts/10-compare.ts` (`--stat`, `--exclude`), reference section 9.
+
+### Technical details
+- `node ttmp/…/scripts/10-compare.ts [--stat min] [--exclude binary_trees] apps/wasm/bench/results/2026-12-06-ctk013-uu-{1,2,3}.json`

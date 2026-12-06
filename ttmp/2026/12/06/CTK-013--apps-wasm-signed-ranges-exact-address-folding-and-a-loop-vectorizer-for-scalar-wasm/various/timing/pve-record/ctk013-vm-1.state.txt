@@ -1,0 +1,3 @@
+before: load 0.12 0.64 0.66; steal_jiffies 442; 2026-12-06T17:54:25+00:00
+after: load 1.00 1.00 0.93; steal_jiffies 525; 2026-12-06T18:13:32+00:00
+steal during the run: 0.83 s of 1147 s (0.07 %)

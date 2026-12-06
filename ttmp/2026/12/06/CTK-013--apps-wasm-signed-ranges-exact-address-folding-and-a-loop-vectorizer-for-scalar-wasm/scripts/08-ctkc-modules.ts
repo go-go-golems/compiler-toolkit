@@ -7,14 +7,16 @@
 //         its packages): OUT/NAME.wasm from apps/wasm/bench/src/NAME.c of this branch
 //   so:   node --conditions=ctk-source 08-ctkc-modules.ts so OUT DIR [--checked] [--no-vectorize]
 //         DIR/NAME.so from OUT/NAME.wasm (the benchmark driver's contract: bench_run, bench_init)
+//   CTK_REPO=DIR: the repository whose compiler (and benchmarks) to use, when the script is not inside it (in the
+//   bench VM, 11-pve-vec-runs.sh); default: the repository this script is in.
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { buildRuntime, compileToSo } from '../../../../../../apps/wasm/src/native/build.ts';
-import { benchmarks } from '../../../../../../apps/wasm/bench/benchmarks.ts';
 
 const [mode, a, b, ...rest] = process.argv.slice(2);
-const repo = resolve(import.meta.dirname, '../../../../../..');
+const repo = resolve(process.env.CTK_REPO ?? join(import.meta.dirname, '../../../../../..'));
+const { buildRuntime, compileToSo } = await import(pathToFileURL(join(repo, 'apps/wasm/src/native/build.ts')).href);
+const { benchmarks } = await import(pathToFileURL(join(repo, 'apps/wasm/bench/benchmarks.ts')).href);
 if (mode === 'wasm') {
   const tree = resolve(a);
   const { compile } = await import(pathToFileURL(join(tree, 'apps/c/src/index.ts')).href);

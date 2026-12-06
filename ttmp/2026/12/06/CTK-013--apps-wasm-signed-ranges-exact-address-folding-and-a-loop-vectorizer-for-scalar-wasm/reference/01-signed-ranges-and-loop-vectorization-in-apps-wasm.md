@@ -10,19 +10,21 @@ DocType: reference
 Intent: long-term
 Owners: []
 RelatedFiles:
-    - apps/wasm/src/opt/ranges.ts
-    - apps/wasm/src/backend/x64/forms.ts
-    - apps/wasm/src/backend/x64/select.ts
-    - apps/wasm/src/backend/x64/hoist.ts
-    - apps/wasm/src/opt/checks.ts
-    - apps/wasm/src/opt/vectorize.ts
-    - apps/wasm/test/signed.test.ts
-    - apps/wasm/test/vectorize.test.ts
+    - Path: apps/wasm/src/backend/x64/forms.ts
+    - Path: apps/wasm/src/backend/x64/hoist.ts
+    - Path: apps/wasm/src/backend/x64/select.ts
+    - Path: apps/wasm/src/opt/checks.ts
+    - Path: apps/wasm/src/opt/ranges.ts
+    - Path: apps/wasm/src/opt/vectorize.ts
+    - Path: apps/wasm/test/signed.test.ts
+    - Path: apps/wasm/test/vectorize.test.ts
+    - Path: repo://apps/wasm/bench/results/2026-12-06-ctk013-uu-1.json
+      Note: uu timing run 1 of 3
 ExternalSources: []
-Summary: "The signed range analysis and the sign-extended i32 form of x86-64 (V1), and the loop vectorizer for scalar Wasm (V2): what each computes, every rule, examples on jacobi2d and matmul, costs and measurements, and what is refused and why."
+Summary: 'The signed range analysis and the sign-extended i32 form of x86-64 (V1), and the loop vectorizer for scalar Wasm (V2): what each computes, every rule, examples on jacobi2d and matmul, costs and measurements, and what is refused and why.'
 LastUpdated: 2026-12-06T12:23:38.36262107-05:00
-WhatFor: "Understanding and changing opt/ranges.ts's signed analysis, x64/forms.ts, and opt/vectorize.ts"
-WhenToUse: "Before touching address folding on x86-64, the checked build's loop versioning, or the vectorizer"
+WhatFor: Understanding and changing opt/ranges.ts's signed analysis, x64/forms.ts, and opt/vectorize.ts
+WhenToUse: Before touching address folding on x86-64, the checked build's loop versioning, or the vectorizer
 ---
 
 # Signed ranges and loop vectorization in apps/wasm
@@ -168,7 +170,7 @@ or shorter). fib, sieve, mandelbrot, xorshift64 and binary_trees did not change.
 RV32: the shared checks.ts changes alter three SIMD images (jacobi2d, nbody, quicksort); the P4 cycle model gives
 0.992, 0.998, 0.998 of their base cycles with equal checksums. The sign-extended form is x86-64's alone.
 
-Timing: section 9.
+Timing: section 9 (V1 against the base: 0.998 plain, 0.975 checked +SIMD; jacobi2d.simd 0.896, checked 0.742).
 
 ## 6. The loop vectorizer (opt/vectorize.ts)
 
@@ -418,4 +420,62 @@ those of V1: `rv32/prepare.ts` does not run the pass.
 
 ## 9. Timing
 
-(Filled in by the timing session: base = aa55305, V1, V2; see the diary.)
+**Method.** uu (Ryzen 9 3950X), three runs of `bench/run.ts` through CTK-011's `19-uu-timed.sh` (one lock, pinned to
+CPU 15 of the L3 group reserved for timing; the other reserved CPUs 0.2–2 % busy; CPU 15's clock 3793–3795 MHz before
+and after each run), driven by `scripts/13-uu-vec-runs.sh`: everything built on uu from the same clang-18 modules —
+native clang -O2 with and without its vectorizer, the base compiler (aa55305), V1 (this branch with `--no-vectorize`,
+whose assembly equals V1's), V2, each plain and checked, on clang's scalar and SIMD modules, and ctk-c's modules
+through the three compilers. Each cell: the smallest median of the three runs (`scripts/10-compare.ts`); checksums
+agree everywhere. No wazero engines.
+
+**Noise.** The rest of uu carried throughput work (load 6 → 43 during run 1, about 30 during runs 2 and 3). The
+reserved core is protected, memory and the chip's power are not: memory-bound benchmarks vary between runs and between
+calls (binary_trees 618–739 ms for identical builds, sieve 378–669 ms, jacobi2d's V2 build of the SIMD module 706–1483 ms per call
+in run 1), compute-bound ones agree within 0.5 %. Pairs of identical code (V1 and V2 on the SIMD modules, where only chacha20's changed; the base and V1 on
+sieve) show the floor: 0.993–1.031 on jacobi2d, 0.945–1.027 on sieve. binary_trees, whose identical builds differ by
+up to 37 %, is left out of the geometric means below (with it: in parentheses); `--stat min` (each run's fastest call)
+gives the same means within 0.01.
+
+**V1 against the base** (time ratio, below 1 is faster):
+
+| | plain | checked | +SIMD | checked +SIMD |
+|---|--:|--:|--:|--:|
+| jacobi2d | 1.006 | 0.994 | **0.896** | **0.742** |
+| quicksort | 0.968 | 0.972 | 1.000 | 0.991 |
+| others | 0.998–1.003 | 0.995–1.012 | 0.999–1.001 (sieve 0.945, noise) | 0.989–1.009 |
+| geometric mean | 0.998 (1.000) | 0.999 (1.005) | 0.986 (0.976) | 0.975 (0.975) |
+
+jacobi2d.simd goes from 1.48 to 1.33 of native, and its checked build from 1.77 to 1.31 (the first sweep versioned,
+the 0.2 constant out of the loop). The scalar modules do not change but for quicksort's initialization loops.
+
+**V2 against V1**:
+
+| | plain | checked | +SIMD | checked +SIMD |
+|---|--:|--:|--:|--:|
+| matmul | **0.706** | **0.688** | 1.020 | 0.992 |
+| jacobi2d | **0.751** | **0.724** | 1.031 | 0.997 |
+| sha256 | 0.964 | 0.964 | 1.000 | 1.000 |
+| chacha20 | 0.972 | 0.972 | 0.994 | 0.983 |
+| others | 0.999–1.001 | 0.997–1.012 | | |
+| geometric mean | **0.943** (0.957) | **0.939** (0.940) | 1.006 (1.015) | 0.999 (1.013) |
+
+Against native clang -O2 (geometric means without binary_trees): base 1.221, V1 1.218, **V2 1.150**; clang without its
+vectorizer 1.169, so V2 on scalar modules runs at 0.983 of native-novec. On the SIMD modules V1 1.156 and V2 1.163
+(the same code but chacha20.simd: noise). V2 on the scalar modules against V1 on clang's SIMD modules: 0.994 — our
+vectorizer gets the scalar modules as far as clang's own vectorized modules on average; per benchmark jacobi2d 0.966
+(1.28 of native against 1.33), matmul 1.362 (1.38 against 1.01: clang's SIMD matmul is unrolled and interchanged
+further than one inner loop), chacha20 0.659 and sha256 0.908 the other way (clang's SIMD modules of those are slower
+than its scalar ones through our backend).
+
+**ctk-c's modules**: V2 against V1 0.909 (matmul **0.517**, jacobi2d **0.676**, chacha20 0.955; sieve 0.959 is
+noise, nothing in it vectorizes); V1 against the base 1.001. Against native: 1.317 → 1.198.
+
+The three runs, their state files and the comparisons are in `apps/wasm/bench/results/2026-12-06-ctk013-uu-*`.
+
+**A placement effect seen on Intel.** Earlier runs on pve's bench VM (Xeon E-2224, Coffee Lake; two runs, not mixed
+into the numbers above) gave V2 against V1 0.944 and the same picture, with one oddity: V2's jacobi2d plain build was
+slower than its checked build (810 against 681 ms in one run). Its second sweep's vector loop ends with a `jne` whose
+last byte sits at a 32-byte boundary (0x167f), which Intel's JCC-erratum microcode keeps out of the uop cache; the
+checked build's copies sit elsewhere. Assembling with `-Wa,-mbranches-within-32B-boundaries` moves it (scratch tool in
+the diary, Step 9). uu's Zen 2 has no such erratum; on Intel hosts, branch padding in the backend would remove a ±20 %
+placement lottery from hot loops.

@@ -48,6 +48,8 @@ export const INVERT: Record<string, string> = {
 
 export interface EmitContext {
   layout: Layout32;
+  /** drop a check that an earlier check's fast test of the same register implies (default true; see `regions`) */
+  shareChecks?: boolean;
 }
 
 export interface FunctionCode {
@@ -194,9 +196,47 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
     for (const mv of sequentialize(byCls.f, 'ft11')) I('fmv.s', { rd: N(mv.dst), rs1: N(mv.src) });
   };
 
+  // Checks whose fast test proves a later one. memcheck's fast test `bgeu x, s10` proves u32(x) + 8 <= memsize, more
+  // than an item of 4 bytes needs, and memory never shrinks; so a later check of the same register x in the block
+  // whose items lie in [x, x + K) (K the bytes the first fast test proves) passes whenever that fast test did. It is
+  // left out of the straight-line code. The first check's slow path (its fast test failed, its exact test passed)
+  // continues in a cold copy of the values up to the last check left out, with those checks in full, and jumps back
+  // after it: the copy traps exactly where the original would.
+  const regions = new Map<V, { vals: V[]; back: string }>();
+  const dropped = new Set<V>();
+  const backAt = new Map<V, string>();
+  const itemsK = (c: V): number => Math.max(...(c.attrs.items as [number, number][]).map(([d, e]) => d + e));
+  /** the bytes a memcheck's fast test proves at its register, or null when it has no fast test with a slow path */
+  const fastK = (c: V): number | null => {
+    const K = itemsK(c);
+    if (K <= 8) return 8;
+    if (K <= c.attrs.min && K < 2 ** 31) return K;
+    return null;
+  };
+  /** the regions of one block's values (not overlapping; a check inside one starts none) */
+  const findRegions = (vals: V[]) => {
+    for (let i = 0; i < vals.length; i++) {
+      const c1 = vals[i];
+      if (c1.kind !== 'memcheck') continue;
+      const kf = fastK(c1);
+      if (kf === null) continue;
+      const implied = (c2: V) =>
+        c2.kind === 'memcheck' && c2.args[0] === c1.args[0] && (c2.attrs.items as [number, number][]).every(([d, e]) => d < 2 ** 31 && d + e <= kf);
+      let last = -1;
+      for (let j = i + 1; j < vals.length && !vals[j].op.terminator; j++) if (implied(vals[j])) last = j;
+      if (last < 0) continue;
+      for (let j = i + 1; j <= last; j++) if (implied(vals[j])) dropped.add(vals[j]);
+      const back = fresh('mr');
+      regions.set(c1, { vals: vals.slice(i + 1, last + 1), back });
+      backAt.set(vals[last], back);
+      i = last;
+    }
+  };
+
   order.forEach((blk, bi) => {
     const next = order[bi + 1];
     frameless = wrap && !framed.has(blk);
+    if (m.shareChecks !== false) findRegions((blk.values() as V[]).filter(v => v.kind !== 'arg'));
     if (inlinePro.has(blk)) {
       label(`${labels.get(blk)!}.pro`);
       prologue();
@@ -212,11 +252,15 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
     for (const v of blk.values() as V[]) {
       if (v.kind === 'arg') continue;
       if (v.op.terminator) terminator(v, next);
-      else if (v.kind === 'reload' && prev?.kind === 'spill' && prev.attrs.slot === v.attrs.slot) {
+      else if (dropped.has(v)) {
+        // implied by an earlier check's fast test (regions, above)
+      } else if (v.kind === 'reload' && prev?.kind === 'spill' && prev.attrs.slot === v.attrs.slot) {
         // a reload right after the store of its slot: the value is still in the stored register
         const r = reg(prev.args[0]);
         if (r !== reg(v)) I(v.attrs.cls === 'f' ? 'fmv.s' : 'mv', { rd: N(reg(v)), rs1: N(r) });
       } else instr(v);
+      const back = backAt.get(v);
+      if (back) label(back);
       prev = v;
     }
   });
@@ -353,7 +397,8 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
       case 'inreg':
       case 'resreg':
         return;
-      case 'copy': {
+      case 'copy':
+      case 'split': {
         const s = reg(v.args[0]),
           t = reg(v);
         if (s === t) return;
@@ -445,6 +490,39 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
         return load(LOAD_OPS[a.ty].op, reg(v), constRef(a.off));
       case 'storek':
         return store(STORE_OPS[a.ty], reg(v.args[0]), constRef(a.off));
+      case 'nat':
+        return I('add', { rd: d(), rs1: N('s11'), rs2: x(0) });
+      case 'natk':
+        if (fits12(a.k)) return I('addi', { rd: d(), rs1: N('s11'), imm: a.k });
+        I('li', { rd: N('t6'), imm: a.k | 0 });
+        return I('add', { rd: d(), rs1: N('s11'), rs2: N('t6') });
+      case 'natlim':
+        return I('add', { rd: d(), rs1: N('s11'), rs2: N('s10') });
+      case 'memcheckn': {
+        // the fast test on the native address (nativ.ts: exact while the value cannot wrap around s11); out of line,
+        // the Wasm address y = q - s11 and the exact test y + K <= memsize (every item's c is 0)
+        const q = reg(v.args[0]);
+        const K = Math.max(...(a.items as [number, number][]).map(([, e]) => e));
+        const back = fresh('m');
+        const slow = coldCode('mn', () => {
+          I('sub', { rd: N('t5'), rs1: N(q), rs2: N('s11') });
+          I('lw', { rd: N('t6'), rs1: N('s9'), imm: CTX32.memsize });
+          I('bltu', { rs1: N('t6'), rs2: N('t5'), target: trapLabel(TRAP.memoryOutOfBounds) });
+          I('sub', { rd: N('t6'), rs1: N('t6'), rs2: N('t5') });
+          I('li', { rd: N('t5'), imm: K });
+          I('bltu', { rs1: N('t6'), rs2: N('t5'), target: trapLabel(TRAP.memoryOutOfBounds) });
+          I('j', { target: back });
+        });
+        if (a.up) I('bgeu', { rs1: N(q), rs2: N(reg(v.args[1])), target: slow });
+        else I('bltu', { rs1: N(q), rs2: N('s11'), target: slow });
+        return label(back);
+      }
+      case 'loadn':
+        return load(LOAD_OPS[a.ty].op, reg(v), [reg(v.args[0]), a.off]);
+      case 'storen':
+        return store(STORE_OPS[a.ty], reg(v.args[1]), [reg(v.args[0]), a.off]);
+      case 'storezn':
+        return store(STORE_OPS[a.ty], 'zero', [reg(v.args[0]), a.off]);
       case 'storez':
         return store(STORE_OPS[a.ty], 'zero', memRef(reg(v.args[0]), a.off));
       case 'storekz':
@@ -457,30 +535,46 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
         const items: [number, number][] = a.items;
         const K = Math.max(...items.map(([c, e]) => c + e));
         const single = items.length === 1 && items[0][0] === 0;
+        // a region (above): the slow path goes on in a copy of the values up to the last check its fast test implies
+        const region = regions.get(v);
+        const copy = region ? fresh('mcopy') : null;
+        const emitCopy = () => {
+          if (!region) return;
+          const save = out;
+          const buf: Line[] = [];
+          out = buf;
+          label(copy!);
+          for (const w of region.vals) instr(w);
+          I('j', { target: region.back });
+          out = save;
+          cold.push(...buf);
+        };
         if (K <= 8 || (K - 8 <= 2048 && K <= a.min)) {
           const back = fresh('m');
           const slow = coldCode('mc', () => {
             for (const [c, e] of items) exactItem(i, c, e);
-            I('j', { target: back });
+            I('j', { target: copy ?? back });
           });
           if (K <= 8) I('bgeu', { rs1: N(i), rs2: N('s10'), target: slow });
           else {
             I('addi', { rd: N('t6'), rs1: N('s10'), imm: -(K - 8) });
             I('bgeu', { rs1: N(i), rs2: N('t6'), target: slow });
           }
-          return label(back);
+          label(back);
+          return emitCopy();
         }
         if (K <= a.min && K < 2 ** 31) {
           // s10 - (K - 8) with K - 8 from li (lui, addi): no wrap, as above; the items out of line when it fails
           const back = fresh('m');
           const slow = coldCode('mc', () => {
             for (const [c, e] of items) exactItem(i, c, e);
-            I('j', { target: back });
+            I('j', { target: copy ?? back });
           });
           I('li', { rd: N('t6'), imm: K - 8 });
           I('sub', { rd: N('t6'), rs1: N('s10'), rs2: N('t6') });
           I('bgeu', { rs1: N(i), rs2: N('t6'), target: slow });
-          return label(back);
+          label(back);
+          return emitCopy();
         }
         if (single) return exactCheck(i, K);
         // the exact test of u32(i) + K <= memsize inline, the items one by one out of line when it fails

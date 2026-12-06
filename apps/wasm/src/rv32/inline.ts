@@ -7,8 +7,9 @@
 //
 //   - a call to a small function (at most MAX_CALLEE values) that is not recursive is replaced by a copy of the callee;
 //   - a function's calls to itself (direct recursion, at most MAX_SELF values) are replaced by a copy of its body as it
-//     was before the pass, so that the copies still call the function: half the frames, one level of the recursion
-//     handled inline. The copies' own calls are not inlined again.
+//     was before the pass, so that the copies still call the function: one level of the recursion handled inline per
+//     copy. With selfLevels > 1 (R5; prepare.ts uses 3) the copies' own calls to the function get copies too, level
+//     by level (a binary recursion then makes about an eighth of its calls).
 //
 // The copy is exact: it runs the callee's values in the callee's order on the caller's values, traps where the callee
 // traps, and the results reach the caller through the parameters of the block that continues after the call. Only
@@ -18,6 +19,7 @@
 // call's results; the call becomes a jump to the copy of the callee's entry block, and each `ret` of the copy a jump
 // to the new block. The callee's parameters (`param` values) map to the call's arguments.
 
+import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block, Fn, Module } from '@go-go-golems/compiler-toolkit';
 import { typedParams, ARG_TYPE } from '../ir.ts';
 import type { ValType } from '../module.ts';
@@ -55,6 +57,8 @@ function copyValue(b: AnyBuilder, v: V, map: (x: V) => V): V {
 interface Copy {
   c: V;
   entry: AnyBlock;
+  /** the copy's blocks */
+  blocks: AnyBlock[];
   /** the block that continues after the call, and its parameters (the results) */
   K: AnyBlock;
   rs: V[];
@@ -126,7 +130,7 @@ function copyCallee(fn: Fn<any>, c: V, callee: Fn<any>, body: Body): Copy {
         throw new Error(`inline: no copy for terminator ${t.kind}`);
     }
   }
-  return { c, entry: blocks.get(callee.entry)!, K, rs };
+  return { c, entry: blocks.get(callee.entry)!, blocks: [...blocks.values()], K, rs };
 }
 
 /** phase 2: split the call's block: the values after the call (and the terminator) move to K, the call jumps to the copy */
@@ -152,8 +156,12 @@ export interface InlineStats {
   self: number;
 }
 
-/** Inline the module's small direct calls and one level of direct recursion (see the file's header). */
-export function inlineCalls(ir: Module<any>): InlineStats {
+/**
+ * Inline the module's small direct calls and `selfLevels` levels of direct recursion (see the file's header). A level
+ * after the first copies the function's body into the calls to itself that the copies of the level before make; every
+ * copy is made from the intact bodies before any call is wired.
+ */
+export function inlineCalls(ir: Module<any>, selfLevels = 1): InlineStats {
   const fns = ir.fns as Fn<any>[];
   const byIndex = new Map<number, Fn<any>>(fns.map(f => [f.meta.index as number, f]));
   const sizes = new Map(fns.map(f => [f, size(f)]));
@@ -177,8 +185,32 @@ export function inlineCalls(ir: Module<any>): InlineStats {
       if (self) stats.self++;
       else stats.calls++;
     }
+    // further levels: the copies' own calls to f
+    let level = copies.filter(k => k.c.fn === f && byIndex.get(k.c.attrs.func) === f);
+    for (let l = 2; l <= selfLevels && level.length; l++) {
+      const next: Copy[] = [];
+      for (const k of level)
+        for (const b of k.blocks)
+          for (const c of (b.values() as V[]).filter(v => v.kind === 'call' && byIndex.get(v.attrs.func) === f)) {
+            const n = sizes.get(f)!;
+            if (grown + n > MAX_CALLER) continue;
+            next.push(copyCallee(f, c, f, bodies.get(f)!));
+            grown += n;
+            stats.self++;
+          }
+      copies.push(...next);
+      level = next;
+    }
   }
+  // a copy of a callee that never returns (it loops forever, or traps) leaves the block after its call unreached:
+  // remove the blocks the entry no longer reaches, whose values need not be dominated by their definitions any more
+  // (verifySSA rejects such uses; later passes take every block for reached)
+  const touched = new Set(copies.map(k => k.c.fn as Fn<any>));
   for (const k of copies) wire(k);
+  for (const f of touched) {
+    const reached = new Set(tk.std.depthFirst(f).rpo);
+    f.removeBlocks(f.blocks.filter(b => !reached.has(b)));
+  }
   return stats;
 }
 

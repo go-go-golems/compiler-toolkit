@@ -176,16 +176,21 @@ function decompose(a: V, L: Loop<AnyBlock>, R: Ranges): { base: Base; lo: number
 
 const innermost = (L: Loop<AnyBlock>, all: Loop<AnyBlock>[]): boolean => !all.some(o => o !== L && L.body.includes(o.header));
 
-/** version one loop of fn if one qualifies; whether it did */
+/**
+ * version one loop of fn if one qualifies; whether it did. Only checks in blocks the entry reaches are hoisted: the
+ * copy has only those (cloneLoop copies the loop's blocks in reverse postorder), while the loops can have others (an
+ * unreached block that branches to itself is a loop; one that jumps into a loop is in its body).
+ */
 function versionOne(fn: Fn<any>): boolean {
   const R = analyzeRanges(fn);
   const { rpo } = tk.std.depthFirst(fn);
+  const reached = new Set(rpo);
   for (const L of R.loops.all as Loop<AnyBlock>[]) {
     if (VERSIONED.has(L.header) || !innermost(L, R.loops.all as Loop<AnyBlock>[])) continue;
     const need = new Map<Base, number>();
     const hoisted: V[] = [];
     for (const v of L.values() as V[]) {
-      if (!isCheck(v)) continue;
+      if (!isCheck(v) || !reached.has(v.block!)) continue;
       const d = decompose(v.arg(0), L, R);
       if (!d) continue;
       // per item, the addresses u32(base + part + c): the part's range moved by c, which must not wrap for some values

@@ -142,7 +142,7 @@ export interface EmittedModule {
 }
 
 /** Allocate, emit and assemble every function of the selected module `mir`; the image carries `meta`. */
-export function emitModule(m: WasmModule, mir: Module<any>, layout: Layout32, features: Features, opts: { rvc?: boolean } = {}): EmittedModule {
+export function emitModule(m: WasmModule, mir: Module<any>, layout: Layout32, features: Features, opts: { rvc?: boolean; shareChecks?: boolean } = {}): EmittedModule {
   const nIF = importCount(m, 'func');
   const byIndex = new Map<number, Fn<any>>(mir.fns.map((g: Fn<any>) => [g.meta.index as number, g]));
   const funcs: Func[] = [];
@@ -154,7 +154,7 @@ export function emitModule(m: WasmModule, mir: Module<any>, layout: Layout32, fe
     splitCriticalEdges(f);
     const n = f.size;
     const alloc = allocate(f, rv32Target);
-    const out = emitFunction(f, funcSymbol(i), alloc.slots, { layout });
+    const out = emitFunction(f, funcSymbol(i), alloc.slots, { layout, shareChecks: opts.shareChecks });
     funcs.push(out.func);
     stats.push({ name: f.name, values: n, alloc, frame: out.frame });
   });

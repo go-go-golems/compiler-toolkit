@@ -1,6 +1,6 @@
 // prepare.ts — the passes on the wasm IR that run before RV32 legalization, in order:
 //
-//   inline     small direct calls, and one level of direct recursion (inline.ts)
+//   inline     small direct calls, and three levels of direct recursion (inline.ts)
 //   retdup     small return blocks copied per incoming edge, so a path without calls needs no frame (retdup.ts)
 //   unroll     counted loops of one block unrolled (opt/unroll.ts), as the x86-64 pipeline does
 //   bounds     a mem.check before every load and store (backend/legalize.ts): RV32 has no guard region
@@ -28,6 +28,8 @@ export interface PrepareOptions {
   opt?: boolean;
   /** inlining of small calls and of one level of direct recursion (default: opt) */
   inline?: boolean;
+  /** levels of direct recursion inlined into a self-recursive function (default 3 with opt) */
+  selfLevels?: number;
   /** copies of small return blocks per incoming edge (default: opt) */
   retdup?: boolean;
   /** unrolling of counted loops (default: opt) */
@@ -52,7 +54,7 @@ export function prepareRv32(ir: Module<any>, opts: PrepareOptions = {}): Prepare
   const checks = opts.checkOpt ?? opt;
   const verify = () => void (opts.verify && ir.apply(tk.std.verifySSA));
   if (opts.inline ?? opt) {
-    inlineCalls(ir);
+    inlineCalls(ir, opts.selfLevels ?? 3);
     verify();
   }
   if (opts.retdup ?? opt) {

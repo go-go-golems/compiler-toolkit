@@ -293,3 +293,174 @@ faster than WAMR on 11 of 13. The whole spec suite ran on the board, with 2 fail
 
 ### Technical details
 - N/A
+
+## Step 5: R4 verified: ours 1.07× native on the board, at or below WAMR AOT on every benchmark
+
+The R4 agent finished (diary 07, Steps 1–12, branch `ctk-007/rv32-r4` at 076053c). It took our code from 1.25× native
+to 1.07× native on the board. That is 0.855 of R3's cycles and 0.67 of WAMR AOT's, and ours is now at or below WAMR on
+all 13 benchmarks. I reviewed its change to the shared optimizer, ran every gate on the host, and reproduced six
+benchmarks and a spec subset on the board.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1 and Step 3.
+**Assistant interpretation:** Verify R4 before reporting it.
+**Inferred user intent:** A competitive RV32 compiler, with numbers that hold up.
+**Commit (code):** N/A (verification)
+
+### What I did
+- **Review of the shared optimizer change** (`opt/ranges.ts`, `opt/checks.ts`, 5549b85).
+  - In `ranges.ts`, an `i32.add` whose smallest sum is already above `2^32 − 1` gives the interval of the sums minus
+    `2^32`. Every sum is below `2^33 − 1`, so it wraps exactly once.
+  - In `checks.ts`, `decompose` and `versionOne` accept a part, or a part plus an item's constant, when all its sums
+    wrap; when only some wrap, `n` is set to `Infinity`. The runtime test `base + n ≤ memsize < 2^32` then forces
+    `u32(base + p + c) = base + p + c − wraps` exactly, and the lower bound is `≥ 0`, because a wrap is subtracted
+    only when the smallest sum reaches `2^32`.
+  
+  I found nothing wrong.
+- **Host gates,** at 076053c after `npm ci`:
+  - `npm test`: 9 suites, 0 failures;
+  - `spec`, `spec:native`, `spec:native -- --checked`, `spec:rv32` and `spec:rv32-emu`: each v1 18830 and v2 27343
+    passed, 0 failed;
+  - `bench:build` and CTK-006 `scripts/06-quick-checksums.sh`: all 13 ok, in both builds.
+- **Board,** lease `coordinator` 03:17:59–03:20:28:
+  - `72-r3-firmware.sh engines --flash` gave "Hash of data verified". I rebuilt the images with `p4.ts ours-build`.
+  - `p4.ts ours NAME N 1 5`, median Mcycles, mine (R4's table):
+
+    | | mine | R4's table |
+    |---|---:|---:|
+    | fib | 306.66 | 306.7 |
+    | crc32 | 370.96 | 371.0 |
+    | sha256 | 335.62 | 335.6 |
+    | xorshift64 | 351.26 | 351.3 |
+    | binary_trees | 705.87 | 705.9 |
+    | fannkuch | 489.45 | 489.5 |
+    
+    Checksums agree in every run.
+  - `npm run spec:rv32-board -- v2 i32 i64 f32 f64 memory traps linking call_indirect`: "v2: 6287 passed, 0 failed
+    … scripts failing: none".
+
+### Why
+- R4 changed a pass shared with x86-64, and its result is the project's headline number.
+
+### What worked
+- Everything above.
+
+### What didn't work
+- N/A
+
+### What I learned
+- The board gives the same cycle count to 0.05 % across sessions and reflashes. One board session is enough to check a
+  table.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- fib runs at 0.84× native because R4 inlines one level of direct recursion, which gcc -O2 did not do for this
+  source.
+  > **Correction (coordinator, 03:55):** wrong. gcc -O2 did inline fib's recursion. The board's `bench_fib.o`
+  > (`rv32-board/apps/wasm/p4/firmware/build/esp-idf/main/`, native ELF `aca8a15fd…`) has a 0x2a2-byte `fib`
+  > (287 instructions) with one `R_RISCV_CALL_PLT fib`, so gcc inlined several levels deep. Ours retires 0.83 of
+  > native's instructions on fib. Why gcc's deeper version executes more is the phase 5 report agent's inference
+  > (CTK-006 `log/07-diary-phase-5-report.md`). The transformation is semantics-preserving, but it is the main reason fib beats native.
+- `ours-suite` writes to today's file name and overwrote R3's committed runs file during R4's sessions. R4 restored it
+  each time. The tool should not overwrite.
+
+### What should be done in the future
+- The vault report for R4.
+- R5 candidates, from R4's list: the native address as an IR value (shared by a load and a store to the same address);
+  versioning loops whose two induction variables converge (fannkuch); binary_trees' frames; quicksort.
+
+### Code review instructions
+- `git -C …/compiler-toolkit-wt/rv32-r4 log --oneline b7e566e..076053c`; the table is
+  `apps/wasm/bench/results/2026-12-06-picocalc-p4-ours-r4.md`.
+
+### Technical details
+- N/A
+
+## Step 6: R5 verified: ours 0.993× native on the board, the full v2 suite on the board
+
+The R5 agent finished (diary 08, Steps 1–17, branch `ctk-007/rv32-r5` at d987a95). It took our RV32 code from 1.07×
+native to 0.993× native on the board, the geometric mean over 13 benchmarks. That is 0.927 of R4's cycles and 0.62 of
+WAMR AOT's. The largest changes:
+- binary_trees: 1.93× → 1.39× native;
+- fannkuch: 1.25× → 1.03×;
+- crc32: 1.05× → 0.87×.
+
+R5 changed no shared file. I ran every host gate, tested the benchmarks at two other sizes on the emulator, and on the
+board reproduced six benchmarks and ran the whole v2 spec suite (R5 had run only subsets there).
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1 and Step 3.
+**Assistant interpretation:** Verify R5 before reporting it.
+**Inferred user intent:** A competitive RV32 compiler, with numbers that hold up.
+**Commit (code):** N/A (verification)
+
+### What I did
+- **Shared files:** `git diff --stat 076053c HEAD -- apps/wasm/src/opt apps/wasm/src/backend/common
+  apps/wasm/src/backend/x64 packages/toolkit` is empty.
+- **Host gates,** after `npm ci`:
+  - `npm test`: 9 suites, 0 failures;
+  - `spec`, `spec:native`, `spec:rv32` and `spec:rv32-emu`: each v1 18830 and v2 27343 passed, 0 failed.
+- **Other sizes on the emulator.** R5's passes, such as cold copies after a failed fast test and native address
+  induction values, depend on sizes and trip counts. So I ran CTK-007 `scripts/61-rv32-bench.ts` (desktop-sized
+  modules, not the P4 sizes) at `--div 997` and `--div 131` against native x86-64 at the same n.
+  - Every benchmark the emulator finishes agrees: fib, sieve, nbody (n 100 and 763), fannkuch, sha256, chacha20,
+    crc32 (n 1 and 3), quicksort, xorshift64 (n 4012 and 30534) and binary_trees.
+  - matmul, mandelbrot and jacobi2d exceed the 400 M-instruction limit even at n = 1, at desktop size. This is the
+    emulator's limit, not a failure.
+- **Board,** lease `coordinator` 05:37:15–05:45:44:
+  - `72-r3-firmware.sh engines --flash` gave "Hash of data verified", then `p4.ts ours-build` (binary_trees: 4640
+    bytes of code).
+  - `p4.ts ours NAME N 1 5`, median Mcycles, mine (R5's table):
+
+    | | mine | R5's table |
+    |---|---:|---:|
+    | fib | 283.71 | 283.7 |
+    | fannkuch | 403.18 | 403.2 |
+    | crc32 | 306.81 | 306.8 |
+    | quicksort | 417.49 | 417.5 |
+    | binary_trees | 509.14 | 509.0 |
+    | sha256 | 315.03 | 315.0 |
+    
+    Checksums agree in every run.
+  - `npm run spec:rv32-board -- v2` (the whole suite) from 05:38:48 to 05:45:44 gave "v2: 27341 passed, 2 failed,
+    602 skipped … scripts failing: memory_grow". These are the same 2 failures as R3: the 50 MiB grow on a 32 MiB board.
+
+### Why
+- R5's passes are its most aggressive (cold copies, carried native addresses), and the result is at parity with
+  gcc -O2.
+
+### What worked
+- Everything above.
+
+### What didn't work
+- N/A
+
+### What I learned
+- Each phase got cheaper to check: the model predicted the board within 0.3 % on the geometric mean in each of R5's
+  three sessions.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- **Code size:** R5's binary_trees is 4640 bytes of code, against R4's 2228. Inlining three levels of recursion plus
+  cold copies trade size for speed; the P4 has room, but smaller targets would not.
+- **Inlined recursion:** the result counts fib's inlining of three recursion levels; gcc also inlines its recursion
+  (Step 5's correction).
+
+### What should be done in the future
+- The vault report for R5.
+- R6, if any: binary_trees' pointer chasing (check, add, load per access) and quicksort's short scans. R5's ranking
+  is in diary 08, Step 17.
+  > **Correction (coordinator, 06:20):** the ranking is in diary 08, Step 16; Step 17 is the Zcmp measurement. Also, total
+  > code size fell slightly from R4 to R5 (54,408 → 53,960 bytes); binary_trees (×2.08) and fib (×1.42) grew
+  > (phase 6 report agent, CTK-006 `log/09-diary-phase-6-report.md`).
+
+### Code review instructions
+- `git -C …/compiler-toolkit-wt/rv32-r5 log --oneline 076053c..d987a95`; the table is
+  `apps/wasm/bench/results/2026-12-06-picocalc-p4-ours-r5.md`.
+
+### Technical details
+- N/A

@@ -159,3 +159,29 @@ for (const [suite, name] of [
     assert.deepEqual(r.failures, []);
     assert.ok(r.passed > 0);
   });
+
+test('version-loops leaves alone a loop that the entry does not reach', () => {
+  // f(p): 0 when p = 0, else a loop adding 1 to mem[p] 8 times (its check's address is invariant, so it qualifies).
+  // The entry's branch is then made a jump to the return, so the loop is reached from nowhere: the loops still list it
+  // (an unreached block that branches to itself), cloneLoop copies only reached blocks, and versionOne used to hoist
+  // the loop's check anyway ("Cannot read properties of undefined (reading 'erase')"; RV32's inlining made such
+  // loops, ctk-c's pr55875). Nothing is versioned now, and the check stays.
+  const loop = [I.loop(), I.get(0), I.get(0), I.load(0), I.i32(1), I['i32.add'], I.store(0),
+    I.get(1), I.i32(1), I['i32.add'], I.tee(1), I.i32(8), I['i32.ne'], I.br_if(0), I.end];
+  const m = wasm({
+    types: [[['i32'], ['i32']]],
+    memory: 1,
+    funcs: [{ type: 0, locals: ['i32'], export: 'f', body: [I.get(0), I['i32.eqz'], I.if(), I.i32(0), I.return, I.end, ...loop, I.get(1)] }],
+  });
+  const c = compile(m);
+  const f = c.ir.fns[0];
+  const br = f.entry.terminator!;
+  const [ret] = br.edges as { block: (typeof f.blocks)[number]; args: never[] }[];
+  f.builder(br).jump(ret.block.to(...ret.args));
+  br.erase();
+  c.ir.apply(boundsChecks);
+  c.ir.apply(checkOpt);
+  const kinds = f.values().map(v => v.kind);
+  assert.ok(!kinds.includes('mem.inbounds'), 'nothing versioned');
+  assert.ok(kinds.includes('mem.check') || kinds.includes('mem.checks'), 'the check stays');
+});

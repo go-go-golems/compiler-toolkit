@@ -1,0 +1,492 @@
+---
+Title: 'Diary: backend crash fixes'
+Ticket: CTK-006
+Status: active
+Topics:
+    - compiler
+    - typescript
+    - wasm
+DocType: log
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: ""
+LastUpdated: 2026-12-06T06:51:06.037217374-05:00
+WhatFor: ""
+WhenToUse: ""
+---
+
+# Diary: backend crash fixes
+
+Two crashes in apps/wasm's backends that ctk-c's GCC torture tests found (the compiler throws instead of compiling):
+the register allocator on `20021120-1` (x86-64 default and checked, RV32) and loop versioning on `pr55875` (RV32
+only). Step A fixes the allocator on `ctk-006/fix-backend-crashes` (from `ctk-006/wasm`, PR #5's head); Step B merges
+that into `ctk-007/fix-backend-crashes` (from `ctk-007/rv32-r5`) and fixes the rest there. Entries are in
+chronological order.
+
+## Step 1: The brief, the reproduction and the baselines
+
+I set up the worktree, cherry-picked C2's partial fix, reproduced both crashes with the coordinator's script 22, and
+took baselines before changing anything: on x86-64 a per-function fingerprint of the allocation and a hash of the
+assembler for the 13 benchmark modules (new script 23), on RV32 the images and the P4 cycle model (CTK-007's script
+81) on unmodified `ctk-007/rv32-r5`. While I was reading the allocator, the coordinator reported that C2's fix itself
+costs chacha20 22 % on the board; the baselines show where it changes the x86-64 code too.
+
+### Prompt Context
+**User prompt (verbatim):** (the coordinator's brief, as given)
+
+"Fix two crashes in our WebAssembly compiler's backends (apps/wasm in the compiler-toolkit repository). Our C compiler's tests found them: on two GCC torture programs, the compiler throws instead of compiling. Neither is a wrong-code bug, but one affects the x86-64 compiler in an open PR. Work carefully, test thoroughly, keep a diary, and use absolute paths (your shell starts in an unrelated repository).
+
+## The two crashes
+Reproduce them with the coordinator's script `/home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/wasm/ttmp/2026/12/05/CTK-006--apps-wasm-a-webassembly-compiler-on-the-toolkit-x86-64-first-measured-against-wazero/scripts/22-compile-wasm-files.ts`.
+- Run it from a worktree's root: `node --conditions=ctk-source --stack-size=4000 <script> FILE.wasm …`.
+- It compiles each file with the x86-64 backend (default and checked) and, if the tree has it, the RV32 backend, and prints ok or THROWS.
+- The modules, produced by our C compiler ctk-c: `/tmp/claude-1000/s/143966256292/scratchpad/bugs/20021120-1.wasm` and `.../bugs/pr55875.wasm`. They are compiled GCC test programs, so use them only to reproduce, never as committed fixtures.
+
+1. **20021120-1: the register allocator crashes** with "foo: no register left for a value that cannot be spilled" (`apps/wasm/src/backend/common/regalloc.ts`, `assignColors`).
+   - On `ctk-006/wasm` (the open PR #5) it throws for x64 and for x64 checked.
+   - The C compiler's branch `ctk-008/c` has a partial fix by another agent: commit 8f0b862 "apps/wasm regalloc: a jump passing many spilled values no longer runs out of registers", with `apps/wasm/test/regalloc-edges.test.ts`. With it, x64 compiles, but x64 checked and RV32 still throw.
+   - Find the remaining cause and fix it generally.
+2. **pr55875: loop versioning crashes,** RV32 only: "Cannot read properties of undefined (reading 'erase')" in `apps/wasm/src/opt/checks.ts`, `versionOne` (`copy.values.get(v)` is undefined, so a hoisted check seems to be missing from the cloned loop).
+   - It throws in the RV32 pipeline on `ctk-007/rv32-r4` and `ctk-007/rv32-r5`; x64 checked compiles it.
+   - R4 changed `versionOne` (commit 5549b85: items, and sums that all wrap) and added check passes in the RV32 pipeline (17c7381). Find which assumption fails.
+
+## Branches and order
+- **Step A,** in worktree `/home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/fix`, branch `ctk-006/fix-backend-crashes` (from `ctk-006/wasm`, PR #5's head). Run `npm ci` first.
+  1. `git cherry-pick 8f0b862` (C2's partial fix with its test).
+  2. Fix crash 1 for x64 default and x64 checked.
+  3. Add a test of your own that reproduces the remaining case without GCC's code: a hand-written module, wasm text or built with the IR builders the tests use, like `regalloc-edges.test.ts`.
+  4. Validate, then commit.
+- **Step B:**
+  1. Create a second worktree: `git -C /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/fix worktree add ../fix-rv32 -b ctk-007/fix-backend-crashes ctk-007/rv32-r5`.
+  2. In it, `git merge --no-ff ctk-006/fix-backend-crashes`. Resolve conflicts keeping both sides; `rv32-r5` contains an older `ctk-006/wasm`.
+  3. Make crash 1 compile on RV32 too, if it still throws.
+  4. Fix crash 2 in `versionOne`. Where the RV32-specific part of the fix belongs is your call, but if it is in the shared `opt/checks.ts`, it must stay exact for x86-64.
+  5. Add tests of your own for both.
+
+## Validation (every gate, before each commit)
+- **Step A:**
+  - root `npm test`, which runs both modes;
+  - in `apps/wasm`: `npm run spec`, `spec:native`, `spec:native -- --checked` (each v1 18830 and v2 27343 passed, 0 failed);
+  - `node apps/wasm/bench/build.ts && npm run bench:build -w apps/wasm`, then `bash ttmp/2026/12/05/CTK-006*/scripts/06-quick-checksums.sh` from the repository root: all 13 "ours ok … ours-checked ok";
+  - script 22 on both modules.
+- **Step B:**
+  - the same, plus `spec:rv32` and `spec:rv32-emu` (v1 18830 and v2 27343, 0 failed);
+  - CTK-007's `scripts/61-rv32-bench.ts --div 997`: every benchmark the emulator finishes agrees with native;
+  - script 22: all ok, RV32 included.
+  
+  Also make sure RV32 code quality does not regress: run CTK-007's `scripts/81-model-bench.ts` before and after your RV32-side change, and compare with `82-model-compare.ts`. Every benchmark's model cycles should stay within 0.5 %; explain any change.
+- **zsh caveats:**
+  - a parameter holding several words or a glob is not split or expanded; use `$(echo …)` or arrays, or write paths out;
+  - don't run a command stored in a parameter; use a function.
+
+## Diary (mandatory)
+- **Step A's diary:** `ttmp/2026/12/05/CTK-006--…/log/10-diary-backend-crash-fixes.md` in the `fix` worktree. It exists and is committed.
+- **Step B:** continue in the same file name on `ctk-007/fix-backend-crashes`; it arrives through the merge. Write Step B's entries there.
+- **What to record:**
+  - follow `/home/manuel/.claude/skills/diary/SKILL.md` (investigation format);
+  - root causes, explained precisely;
+  - every failure, with the exact command and error text; never invent output.
+
+## Rules
+- **Commits:** commit on your two branches only, one fix per commit, with a message that says what and why. End each with the line `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Do not push, merge into other branches, open PRs or publish.
+- **Do not touch:** other worktrees. Never use the serial port or the board.
+- **Machine sharing:** before spec suites and bench builds, wait for `until [ ! -e ~/.cache/ctk-timing.active ] && ! pgrep -f '^(node [^ ]*bench/run\.ts|[^ ]*/bench-(native|wazero)( |$))' >/dev/null; do sleep 15; done`. Never run `find /` or `find ~`. Do no timing.
+- **Downloads:** download nothing.
+- **Time box:** about 2 hours. If a fix needs a larger redesign, stop with a clear diary entry explaining the root cause and a proposal, and with the work you have committed.
+
+## Final report (short)
+- Each root cause, in two or three sentences.
+- The fix and its tests.
+- Validation results for both branches.
+- The model comparison.
+- Commits per branch; the diary path and last step."
+
+**Coordinator's message during the work (verbatim):** "C2's regalloc fix 8f0b862, the one you are cherry-picking, probably costs chacha20 22 % on RV32. Treat code quality as part of the fix.
+
+**Evidence.** C3's board table (`compiler-toolkit-wt/c/ttmp/2026/12/05/CTK-008*/log/04-diary-rv32-path-and-module-quality.md`, about line 851) has a "clang→ours" column: clang's module, compiled by our RV32 backend on `ctk-008/c`, which is `rv32-r4` plus 8f0b862. Against R4's own table (`rv32-r4`, `apps/wasm/bench/results/2026-12-06-picocalc-p4-ours-r4.md`), in Mcycles:
+- 11 of 13 benchmarks are identical.
+- chacha20: 441.8 against 362.7, +22 %.
+- nbody: 360.3 against 357.4.
+
+The likely cause is that 8f0b862 always spills the parameter that a spilled value is passed to on a jump. chacha20 is spill-heavy.
+
+**What I ask:**
+1. Before cherry-picking, take baselines on `ctk-007/rv32-r5` with CTK-007 `scripts/81-model-bench.ts`. On x86-64, compare `ours` and `ours-checked` spill counts per function: `bench:build` prints "N spilled values".
+2. After your fixes, chacha20 and nbody must be back to their baselines on both targets.
+3. Design the fix so that it spills a parameter only when the edge's reloads cannot all be colored, not for every spilled value passed on an edge. Or find another formulation that keeps the old allocation whenever the old allocation succeeded.
+4. Record the before and after numbers in your diary."
+
+**Assistant interpretation:** Make both crashing modules compile on every backend, generally rather than for these two
+programs, with tests of my own; and, after the coordinator's message, make the allocator fix change nothing where the
+old allocator succeeded, so the benchmarks' code is what it was.
+**Inferred user intent:** ctk-c's test suite should not be blocked by backend crashes, and the fixes must not cost the
+RV32 or x86-64 code quality that R4/R5 measured on the board.
+**Commit (code):** N/A (setup and measurements)
+
+### What I did
+- `npm ci` in `/home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/fix` (branch `ctk-006/fix-backend-crashes` at
+  2c6ff56); `git cherry-pick 8f0b862` (clean).
+- Script 22 before and after the cherry-pick (output below).
+- New `scripts/23-alloc-fingerprint.ts`: for every `apps/wasm/bench/out/*.wasm` (and files given), x86-64 default and
+  checked, a sha256 of the assembler and each function's values, rounds, spilled values, slots and coalesced moves.
+  Ran it with `regalloc.ts` checked out from 2c6ff56 (the baseline) and from the cherry-pick, and also
+  `npm run bench:build -w apps/wasm` on the baseline for its "N spilled values" lines.
+- Created the Step B worktree early (`git -C …/fix worktree add ../fix-rv32 -b ctk-007/fix-backend-crashes
+  ctk-007/rv32-r5`, `npm ci`), copied the P4-sized benchmark modules (`apps/wasm/p4/build/wasm/*.wasm` and
+  `manifest.json`, build outputs that git ignores; `p4.ts wasm-build` needs wamrc) from the `rv32-r5` worktree, and
+  ran CTK-007's script 81 there unmodified: `--emit-img` (the 13 images, for byte comparisons later) and the model run
+  `--out model-base.json`.
+
+### Why
+- The coordinator asked for baselines before the cherry-pick; I had cherry-picked already, so the x86-64 baseline uses
+  2c6ff56's `regalloc.ts` in the same tree (the only file C2's commit changes besides its test), and the RV32 baseline
+  is the untouched `rv32-r5`.
+- An assembler hash per module is a stronger check than spill counts: if the hash is the same, the allocation is.
+
+### What worked
+Script 22 on `ctk-006/wasm` (2c6ff56), then with 8f0b862:
+```
+20021120-1.wasm  x64: THROWS foo: no register left for a value that cannot be spilled (%980)
+20021120-1.wasm  x64 checked: THROWS foo: no register left for a value that cannot be spilled (%1799)
+pr55875.wasm  x64: ok
+pr55875.wasm  x64 checked: ok
+---
+20021120-1.wasm  x64: ok
+20021120-1.wasm  x64 checked: THROWS foo: no register left for a value that cannot be spilled (%1801)
+```
+On `rv32-r5` (d987a95):
+```
+20021120-1.wasm  rv32: THROWS foo: no register left for a value that cannot be spilled (%4448)
+pr55875.wasm  rv32: THROWS Cannot read properties of undefined (reading 'erase')
+```
+x86-64 baseline (`bench:build`, 2c6ff56's allocator), spilled values per module, ours / ours-checked: binary_trees
+22/22, chacha20 30/30, fannkuch 0/1, matmul 3/4, nbody 17/17, quicksort 0/1, sha256 17/26, sieve 1/2, the others 0/0.
+
+Script 23, baseline against 8f0b862: C2's fix changes the code of chacha20 (both builds: 30 → 27 spilled values, 26 →
+25 slots, 147/233 → 133/225 coalesced moves), matmul (both: 192/248 → 190/246, 341/446 → 339/444 moves),
+quicksort checked (38/62 → 37/60) and sha256 (both: `compress` 9 → 17 slots and 17 → 29 slots, 188/318 → 190/302 and
+356/626 → 368/598 moves). Every other module's assembler is byte-identical.
+
+RV32 model baseline (`rv32-r5`, n = P4 n / 8), Mcycles: fib 37.07, sieve 1356.17, matmul 325.51, nbody 80.07,
+mandelbrot 186.54, fannkuch 99.64, sha256 39.58, chacha20 44.20, crc32 38.39, quicksort 50.40, xorshift64 43.75,
+jacobi2d 90.60, binary_trees 533.02 (`/tmp/claude-1000/s/143966256292/scratchpad/rv32/model-base.json`; 67 s).
+
+### What didn't work
+- My first debug script imported `@go-go-golems/compiler-toolkit` from the scratchpad and failed with
+  `ERR_MODULE_NOT_FOUND` (a bare specifier resolves from the script's directory); importing
+  `packages/toolkit/src/index.ts` by path from the worktree gives the same module instance the app uses.
+
+### What I learned
+- `pinPays` allocates every checked function with bounds checks in loops twice, on clones (r14 pinned and free): the
+  checked build's throw comes from the free allocation in `pinPays`, before the real one.
+- A throw in `assignColors` leaves the function in the state of the failing round, which makes the dump useful.
+
+### What was tricky to build
+N/A
+
+### What warrants a second pair of eyes
+N/A
+
+### What should be done in the future
+N/A
+
+### Code review instructions
+- `scripts/23-alloc-fingerprint.ts`: run from the repository root, diff two outputs.
+
+### Technical details
+- Baseline files (scratch, not committed): `/tmp/claude-1000/s/143966256292/scratchpad/dbg/fp-x64-base.txt`,
+  `…/dbg/fp-x64-c2.txt`, `…/dbg/x64-base.txt`, `/tmp/claude-1000/s/143966256292/scratchpad/rv32/img-base/`,
+  `…/rv32/model-base.json`.
+
+## Step 2: Crash 1 on x86-64 — the jump's reloads, and a relief that only runs where the allocator used to throw
+
+The allocator spills a block parameter by storing each edge's argument into the parameter's slot, and reloads a
+spilled value before every instruction that reads it from a register, a jump included. A jump that passes many
+spilled values to parameters that are not spilled therefore has all their reloads live at once, and reloads may not
+be spilled again: with more of them than registers, `assignColors` throws. C2's 8f0b862 always spilled the parameter
+that a spilled *ordinary* value goes to, which both missed this program's case and changed the code of functions that
+never failed. I reverted that part and made the fix a relief path that runs only in a round that used to throw.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1 (the brief, and the coordinator's message about chacha20).
+**Assistant interpretation:** Fix crash 1 for x64 default and checked, generally, with a test of my own, and keep the
+old allocation wherever the old allocator succeeded.
+**Inferred user intent:** ctk-c's tests compile, and the benchmarks' code stays exactly what R4/R5 measured.
+**Commit (code):** 35c5d6f — "apps/wasm regalloc: relieve a jump whose spilled arguments cannot all get registers,
+instead of always spilling target parameters" (on top of the cherry-pick, c80f3c9)
+
+### What I did
+- Dumped `foo` of 20021120-1 at the failing round (a scratch script that runs selection and `allocate` on a clone and
+  prints the function when it throws). With 8f0b862, block `next4` (the join of the unrolled loop's two exits, 32 f64
+  parameters) ended with 17 reloads of its own spilled parameters, then 17 stores of those reloads into the slots of
+  `end2`'s parameters (spilled a round later), then the jump: 17 reloads live at once, 16 XMM registers.
+- Root cause, precisely: (1) `spillParam` reloads a spilled parameter before a jump that passes it on, like any use;
+  8f0b862's propagation (spill the target parameter first, so the reload goes right before its store) applied only
+  to ordinary values (`w.kind !== 'arg'`), not to parameters, and not to the parameters it spilled itself. (2) When
+  the target parameter is spilled in a later round, its edge stores go before the terminator, after all the reloads
+  already there, so the reloads still overlap. (3) A spilled parameter is left in place with no uses; a parameter
+  passed only to such dead parameters still counts as live (`deadParam` is "no uses"), so its argument is still read
+  at the jump.
+- `regalloc.ts` (commit 35c5d6f):
+  - reverted 8f0b862's propagation in `spillNode` and its unconditional removal of self-only parameters;
+  - `assignColors` puts a node that cannot be spilled and got no color into `stuck` instead of throwing;
+  - `allocate` calls `relieve` when `stuck` is not empty, and throws the old message only when relief changes
+    nothing;
+  - `relieve`: for every stuck value that is a reload (recorded in a new side table `SLOT`, slot and direction, set
+    by new helpers `store`/`reload` around `t.spill`/`t.reload`), spill the live parameters its block's terminator
+    passes it to (`paramSpillable` kept from 8f0b862), then `pruneParams`, then move each store of the reload up to
+    just after it, unless a value in between reads or writes that slot;
+  - `pruneParams`: a least fixpoint of the parameters a register read depends on (an ordinary instruction or a
+    terminator's own operand reads it, or an edge passes it to such a parameter); every other parameter of a
+    non-entry block is removed with its arguments on every edge.
+- Test (`test/regalloc-edges.test.ts`, kept C2's case): `chain(ty)` for i32 and f64, 24 values leaving a loop by two
+  exits into one join, which jumps on to a second join that the entry also reaches; both builds compile with
+  `verify`, and agree natively with the interpreter (`scriptAgrees`).
+- New `scripts/24-regalloc-edge-stress.ts`: three shapes (back edge, the chain, an if-join passed on by br_if) ×
+  i32/f64 × with/without a call × N in 8…40, 84 functions; each compiled in both builds with `verify` and run
+  natively against the interpreter.
+- Ran the GCC programs themselves natively: a scratch script compiles them with this tree's backend (both builds)
+  and runs them under ctk-c's WASI host (`compiler-toolkit-wt/c/apps/c/native/wasi-host.c`, compiled into the
+  scratchpad; nothing written in that worktree).
+
+### Why
+- The coordinator asked for a fix that spills a parameter only when the edge's reloads cannot all be colored, or one
+  that keeps the old allocation whenever it succeeded. Relief in a round that would have thrown gives both: nothing
+  changes on any path the old allocator completed, so the property holds by construction, and script 23 checks it.
+- Spilling the target parameter alone is not enough: the store must sit next to its reload (2), and the parameter
+  must stop being "live" (3); otherwise the next round sees the same overlap (my first version did exactly that, see
+  below).
+
+### What worked
+- Script 22 on both modules: x64 ok, x64 checked ok (pr55875 ok in both, as before).
+- Script 23 (13 benchmarks, both builds): identical to the baseline of Step 1 (`diff` empty); `bench:build`'s "N
+  spilled values" lines identical to the baseline's. So chacha20 and nbody are at their x86-64 baselines exactly.
+- New tests: on 2c6ff56's allocator the i32 chain throws (`f0: no register left for a value that cannot be spilled
+  (%390)` with 8f0b862; on 2c6ff56 the i32 chain and C2's case throw, the f64 chain passes); on 8f0b862 both chains
+  throw; with the fix all 6 tests pass.
+- Script 24, `--compile-only`: 36 of 84 throw on 2c6ff56, 20 of 84 on 8f0b862, 0 now; the full run (native against
+  the interpreter, both builds): 84 ok. Every function converges in at most 5 rounds.
+- The GCC programs natively (ctk-c's WASI host): `20021120-1` and `pr55875` exit 0 in both builds (they abort on a
+  wrong result).
+- Gates (logs in `/tmp/claude-1000/s/143966256292/scratchpad/gates-A1/`):
+  ```
+  07:09:42 test rc=0 42s: ℹ pass 27 ℹ fail 0 ℹ pass 36 ℹ fail 0 ℹ pass 36 ℹ fail 0 ℹ pass 36 ℹ fail 0 ℹ pass 4 ℹ fail 0 ℹ pass 31 ℹ fail 0 ℹ pass 35 ℹ fail 0 ℹ pass 144 ℹ fail 0 ℹ pass 144 ℹ fail 0
+  07:09:47 spec rc=0 5s: v1: 18830 passed, 0 failed, 430 skipped;v2: 27343 passed, 0 failed, 602 skipped
+  07:10:07 native rc=0 20s: v1: 18830 passed, 0 failed, 430 skipped;v2: 27343 passed, 0 failed, 602 skipped
+  07:10:27 native-checked rc=0 20s: v1: 18830 passed, 0 failed, 430 skipped;v2: 27343 passed, 0 failed, 602 skipped
+  07:10:34 bench rc=0 7s: 13 of 13 ok; 0 mismatches
+  ```
+  (06-quick-checksums: all 13 "ours ok … ours-checked ok".)
+
+### What didn't work
+- My first relief only spilled the target parameters (with the store moved up, and 8f0b862's "drop a parameter whose
+  only uses pass it to itself"). Script 22 then passed, but my chain modules with N = 32, and N = 24 without the call,
+  failed with `f0: register allocation did not converge`: the trace showed the same stuck reload `%384` and the
+  same parameter `%165` spilled again in rounds 4 to 50. `%165` was passed on to a parameter of the next join that an
+  earlier round had spilled (so it had no uses), which made `%165` look live and kept `%384` read at the jump. That
+  is cause (3) above; `pruneParams` fixed it.
+- zsh: `git show $rev:apps/…` failed with `fatal: ambiguous argument '…/fix/2c6ff56pps/wasm/src/…'` — `$rev:a` is
+  zsh's absolute-path modifier. I moved the loop into a bash script with `"${rev}:$F"`.
+- My first candidate test (an if's join passed on by a `br_if`) threw on 2c6ff56 but compiled with 8f0b862, so it was
+  not the remaining case; the two-exit chain is.
+
+### What I learned
+- The checked build's free-register allocation in `pinPays` is where 20021120-1 threw; after relief `foo` takes 4
+  rounds (spilled 251, then 53 plus 9 stuck, then 2 stuck).
+- `tk.std.loops`/`dominators` and the allocator's `deadParam` are both purely local notions; a dead chain of
+  parameters needs the fixpoint.
+
+### What was tricky to build
+- Moving a store up is only exact if nothing between the reload and the store touches the store's slot: the edge's
+  reloads and stores form a parallel copy, and a swap (`B(q1, q2) ← (q2, q1)`, both spilled) reloads `q1`'s slot
+  before the store into it. The check compares slots, which is why spill code now records its slot (`SLOT`).
+- `pruneParams` must rewrite all edges before erasing any parameter (positions shift), and leaves the entry block
+  alone.
+
+### What warrants a second pair of eyes
+- `pruneParams` removes every dead parameter of the function once a relief happens, not only the ones relief made.
+  They are unread by definition (allocator and emitter skip dead parameters already), but it is a wider rewrite than
+  strictly needed.
+- `relieve` takes the stuck node's values from `stuckValues()` (the node and those coalesced into it); a stuck node
+  whose values are not reloads at a terminator gets no relief and the old error is thrown.
+
+### What should be done in the future
+- 8f0b862's removal of parameters whose only uses pass them to themselves could also help functions that compile
+  today, but it changes their code; if wanted, measure it on its own (script 23 for x86-64, script 81 for RV32).
+
+### Code review instructions
+- `apps/wasm/src/backend/common/regalloc.ts`: `allocate`, `relieve`, `pruneParams`, `Round.assignColors`,
+  `Round.stuckValues`; `git diff 2c6ff56 -- apps/wasm/src/backend/common/regalloc.ts` shows the change against the
+  allocator before 8f0b862.
+- `apps/wasm/test/regalloc-edges.test.ts` (`chain`).
+- Validate: `npm test`; `node --conditions=ctk-source --stack-size=4000 ttmp/…CTK-006…/scripts/24-regalloc-edge-stress.ts`;
+  script 23 before/after and `diff`.
+
+### Technical details
+- Stuck values in `foo` (checked, x64Target), per round: round 2 `%1799@6 %1791@0 %1798@6 %1790@0 %1801@7 %1793@1
+  %1800@7 %1792@1 %1963@137` (value@slot), round 3 `%1807@12 %1809@13`; then allocated (4 rounds, 523 values
+  spilled, 304 slots before slot coalescing).
+- Script 24 against the three allocators, `--compile-only`: 36/84 (2c6ff56), 20/84 (8f0b862), 0/84 (35c5d6f).
+
+## Step 3: Step B — the merge, crash 1 on RV32, and crash 2's root cause (inlining leaves unreached code)
+
+I merged the Step A branch into `ctk-007/fix-backend-crashes` (from `rv32-r5`), checked that it makes crash 1
+compile on RV32 too without changing any of the 13 RV32 images, then traced crash 2. Its cause is not in R4's
+change to `versionOne` itself: RV32's inliner (R4, d6e5397) leaves blocks that the entry no longer reaches, and loop
+versioning, selection and `verifySSA` all take every block for reached. I fixed it at both ends: the inliner removes
+what it leaves unreached (the RV32 part), and `versionOne` hoists only checks of reached blocks (the shared part,
+exact for x86-64 because it only changes inputs that used to throw).
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Step B: merge, make crash 1 compile on RV32, fix crash 2 in `versionOne` (shared part
+exact for x86-64), tests for both, RV32 model unchanged within 0.5 %.
+**Inferred user intent:** ctk-c's GCC tests compile for the board as well, without costing R5's code quality.
+**Commit (code):** see the commits listed under "Technical details".
+
+### What I did
+- `git merge --no-ff ctk-006/fix-backend-crashes` in `/home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/fix-rv32`
+  (f3250be): no conflicts. `regalloc.ts` is identical on 2c6ff56 and d987a95, so the merge brings exactly Step A's
+  allocator. Script 22 after the merge: `20021120-1.wasm  rv32: ok`; pr55875 still threw.
+- Crash 1 on RV32 needed nothing more. Test (regalloc-edges.test.ts, RV32 branch only): `chain('i32', 40)` compiled
+  by `compileRv32Image` with `verify`, run on the emulator against the interpreter (the chain at N = 24 and 32 fits
+  RV32's registers; N = 40 threw on d987a95's allocator: `f0: no register left for a value that cannot be spilled
+  (%507)` for the variant with a call).
+- Crash 2: instrumented `versionOne` (not committed) at the failing `erase`:
+  `DEBUG _start header exit.loop3.i body exit.loop3.i check mem.checks … in exit.loop3.i … inRpo false`. The loop is
+  a single block that the entry does not reach. `compileRv32Image` with `{inline: false}` compiles it; with
+  `{checkOpt: false}` selection fails instead (`select-rv32: call (call) in exit.end2.i uses %1 before it is
+  lowered`); with `{verify: true}` the IR is already invalid after inlining (`verify-ssa: _start: 2 problems`,
+  `call (call) in exit.end2.i uses %5, which does not dominate it`, `global.set (global.set) in entry.r' uses %0,
+  which does not dominate it`).
+- Root cause, precisely: in pr55875, `main` (16 values) never returns (GCC's test loops until `t` calls `exit(0)`; no
+  reached block of `main` ends in `ret`), and `_start` is `args(); exit(main())`. The inliner copies `main` (≤ 30
+  values) into `_start` and splits `_start` at the call: the values after it move to a continuation block that only
+  the copy's `ret`s jump to. `main`'s copy has none, so the continuation — with the call to `exit`, whose copy (22
+  values) is inlined there too, including its loop `loop3` over an invariant address — is unreached. Then:
+  `tk.std.loops` reports an unreached block that branches to itself as a loop (`dominates(b, b)` is true for any
+  block), `versionOne` hoists its check (an invariant address needs no ranges), and `cloneLoop` copies only the loop's
+  blocks in reverse postorder, i.e. none: `copy.values.get(v)` is undefined. R4's 5549b85 (items, sums that all wrap)
+  is not involved; the assumption that fails is "every block of a loop is reached", which the x86-64 pipeline (no
+  inlining; translation emits no unreached blocks) always met.
+- Fix, RV32 part (`apps/wasm/src/rv32/inline.ts`, `inlineCalls`): after wiring the copies, each function that got one
+  removes the blocks the entry no longer reaches (`fn.removeBlocks`, with `tk.std.depthFirst`'s `rpo` as the reached
+  set). Test (rv32-emu.test.ts): a callee that always traps, called before a loop that adds 1 to `mem[p]`; compiles
+  with `verify`, the loop's stores and checks are gone from the machine IR, `f(0)` returns 0 and `f(5)` traps on
+  the emulator.
+- Fix, shared part (`apps/wasm/src/opt/checks.ts`, `versionOne`): only checks in reached blocks are hoisted. Test
+  (checks.test.ts): the same loop in a function whose entry branch is rewritten into a jump to the return, so the
+  loop is unreached; `boundsChecks` and `checkOpt` run, nothing is versioned, the check stays.
+
+### Why
+- Removing unreached blocks at the inliner is where they are made; it also fixes the two failures the option
+  variants showed (selection with `checkOpt: false`, `verify: true`), which the `versionOne` change alone does not.
+- The `versionOne` change keeps the pass consistent with `cloneLoop` for any input. It is exact for x86-64: a hoisted
+  check in an unreached block always made `erase` throw, so every input it changes used to crash.
+
+### What worked
+- Script 22 after both fixes: every line ok, rv32 included (see Technical details).
+- `compileRv32Image` option variants on pr55875 and 20021120-1 (`{}`, `inline: false`, `retdup: false`, both,
+  `unroll: false`, `checkOpt: false`, `verify: true`): all ok.
+- The new RV32 inlining test, per fix: neither fix — `Cannot read properties of undefined (reading 'erase')`
+  (verify off) and `verify-ssa: f1: 2 problems` / `jump (jump) in end2.r uses %10, which does not dominate it`
+  (verify on); only the `versionOne` fix — compiles without verify, `verify-ssa` still fails; only the inliner fix,
+  or both — ok.
+- The new `versionOne` test fails without the shared fix with `TypeError: Cannot read properties of undefined
+  (reading 'erase')`, passes with it.
+
+### What didn't work
+- With only the `versionOne` change, pr55875 failed one pass later: `select-rv32: call (call) in exit.end2.i uses %1
+  before it is lowered` (selection meets the unreached block). That is what showed the root cause is the inliner.
+- My first inlining test used a loop over `mem[p + i]`; without either fix it still compiled with verify off (the
+  ranges of an unreached loop are unknown, so nothing was hoisted), so it did not reproduce the `versionOne` crash.
+  A loop over the invariant address `mem[p]` does.
+- My first `versionOne` test asserted `kinds.includes('mem.check')` and failed with `AssertionError [ERR_ASSERTION]:
+  the check stays`: the load's and the store's checks of `p` are merged into one `mem.checks`. It now accepts either.
+- zsh again: `S23=ttmp/…CTK-006*/…; node … $(echo $S23)` did not expand the glob (`Cannot find module
+  '…/ttmp/2026/12/05/CTK-006*/scripts/23-alloc-fingerprint.ts'`); I wrote the path out.
+
+### What I learned
+- `tk.std.dominators(...).dominates(b, b)` is true for an unreached block, so `tk.std.loops` reports an unreached
+  self-loop; an unreached block that jumps into a loop is in the loop's body. Passes that clone or walk loops must not
+  assume their blocks are in `rpo`.
+- `compileRv32Image(bytes, { verify: true })` is the quickest way to see whether an RV32 pass left invalid IR; the
+  default pipeline does not verify.
+
+### What was tricky to build
+- Writing a module that reproduces the exact `versionOne` crash: the unreached loop must be a single block (only then
+  does `loops` list it) and its check's address must be loop-invariant (ranges are not known in unreached code).
+- The shared test needs an unreached loop on the x86-64 pipeline, which never makes one; it rewrites the entry's
+  `br` into a `jump` to the return (`f.builder(br).jump(...)`, then `br.erase()`, as `versionOne` itself replaces a
+  preheader's jump).
+
+### What warrants a second pair of eyes
+- `inlineCalls` removes every unreached block of a function that got a copy, not only those the copy made. Before
+  inlining, translation leaves none (the 13 images are byte-identical), but a function with an unreached block of its
+  own would lose it too; that is harmless (it cannot run) but wider than strictly needed.
+- The RV32 code of the two GCC programs is compiled but not run (they are WASI commands; the emulator runtime has no
+  WASI host here). The new tests run the shapes on the emulator.
+
+### What should be done in the future
+- `tk.std.loops` could skip unreached blocks (a toolkit change with its own test and guide entry); then no pass would
+  meet these loops at all.
+- Consider `verify: true` for the RV32 spec gates in CI, so a pass that leaves invalid IR shows at once.
+
+### Code review instructions
+- `apps/wasm/src/rv32/inline.ts` (`inlineCalls`, the end), `apps/wasm/src/opt/checks.ts` (`versionOne`),
+  `apps/wasm/test/rv32-emu.test.ts` (last test), `apps/wasm/test/checks.test.ts` (last test),
+  `apps/wasm/test/regalloc-edges.test.ts` (`chain(ty, n)`, the RV32 test).
+- Validate: `scripts/80-gates.sh` (CTK-007), script 22 on both modules, CTK-007 script 81 `--emit-img` against
+  rv32-r5's images.
+
+### Technical details
+- Commits on `ctk-007/fix-backend-crashes`: f3250be (merge), 586670a (inliner), 42cb528 (`versionOne`), 56cc7c9
+  (RV32 test of crash 1).
+- Script 22 after all of them:
+  ```
+  20021120-1.wasm  x64: ok
+  20021120-1.wasm  x64 checked: ok
+  20021120-1.wasm  rv32: ok
+  pr55875.wasm  x64: ok
+  pr55875.wasm  x64 checked: ok
+  pr55875.wasm  rv32: ok
+  ```
+
+## Step 4: Step B validated — gates, the emulator benchmarks, and the model (unchanged)
+
+All of Step B's gates pass on the final tree (56cc7c9's content), and the RV32 code of the 13 benchmarks did not
+change at all: the images are byte-identical to `rv32-r5`'s and the model's cycles are equal to the last digit. On
+x86-64 the assembler of the 13 benchmarks is identical in both builds to the baseline on both branches.
+
+### Evidence and commits
+- Gates (`/tmp/claude-1000/s/143966256292/scratchpad/gates-B1/`):
+  ```
+  07:18:00 test rc=0 48s: ℹ pass 28 ℹ fail 0 ℹ pass 36 ℹ fail 0 ℹ pass 36 ℹ fail 0 ℹ pass 36 ℹ fail 0 ℹ pass 4 ℹ fail 0 ℹ pass 31 ℹ fail 0 ℹ pass 35 ℹ fail 0 ℹ pass 186 ℹ fail 0 ℹ pass 186 ℹ fail 0
+  07:18:07 spec rc=0 7s: v1: 18830 passed, 0 failed, 430 skipped;v2: 27343 passed, 0 failed, 602 skipped
+  07:18:30 native rc=0 23s: v1: 18830 passed, 0 failed, 430 skipped;v2: 27343 passed, 0 failed, 602 skipped
+  07:18:54 native-checked rc=0 24s: v1: 18830 passed, 0 failed, 430 skipped;v2: 27343 passed, 0 failed, 602 skipped
+  07:19:03 rv32 rc=0 9s: v1: 18830 passed, 0 failed, 430 skipped;v2: 27343 passed, 0 failed, 602 skipped
+  07:19:17 rv32-emu rc=0 14s: v1: 18830 passed, 0 failed, 430 skipped;v2: 27343 passed, 0 failed, 602 skipped
+  07:19:26 bench rc=0 9s: 13 of 13 ok; 0 mismatches
+  ```
+- CTK-007 `scripts/61-rv32-bench.ts --div 997`: the 10 benchmarks the emulator finishes agree with native (fib,
+  sieve, nbody, fannkuch, sha256, chacha20, crc32, quicksort, xorshift64, binary_trees); matmul, mandelbrot and
+  jacobi2d stop at the 4e8-instruction limit (gcc's builds too), no checksum differs.
+- CTK-007 `scripts/81-model-bench.ts` (n = P4 n / 8), before (`rv32-r5`, d987a95, Step 1) and after (56cc7c9), compared
+  with `82-model-compare.ts`: every benchmark 1.000, geomean 1.0000; instret equal too, checksums equal. Mcycles:
+  fib 37.07, sieve 1356.17, matmul 325.51, nbody 80.07, mandelbrot 186.54, fannkuch 99.64, sha256 39.58, chacha20
+  44.20, crc32 38.39, quicksort 50.40, xorshift64 43.75, jacobi2d 90.60, binary_trees 533.02 — both runs. The
+  images (`--emit-img`) are byte-identical after the merge alone and after all fixes.
+- x86-64, script 23 on the RV32 branch: d987a95's `regalloc.ts` and `checks.ts` against the final ones, identical
+  (chacha20 30 spilled values in both builds, as on rv32-r5; nbody 17).
+- The GCC programs natively with ctk-c's WASI host, both builds: exit 0.
+
+### Noteworthy decisions or failures
+- The coordinator's numbers to restore: chacha20 and nbody are at their baselines on both targets because nothing
+  changed for them at all (8f0b862's always-spill is gone; relief runs only where the allocator used to throw).
+
+### Remaining requirements and next action
+- None for the brief. Possible follow-ups are listed in Steps 2 and 3 (8f0b862's self-only parameter removal measured
+  on its own; `tk.std.loops` skipping unreached blocks; verify in the RV32 gates).

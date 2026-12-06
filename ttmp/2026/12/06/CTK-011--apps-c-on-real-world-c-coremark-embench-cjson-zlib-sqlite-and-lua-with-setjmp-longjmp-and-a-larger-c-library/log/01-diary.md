@@ -121,3 +121,69 @@ the result checkable by anyone who reruns one script.
 ## 2026-12-06 - Entry Title
 
 <!-- Previous log entry -->
+
+## Step 2: Where SQLite stands, and rungs 7–9 plus a proposed next series
+
+The user asked where the work towards SQLite stands, then said not to drop other work for it, then asked where the
+list of projects lives and for three more projects in it. The answer to the first question came from a probe:
+SQLite's amalgamation, downloaded and checked, fed to ctk-c with no changes. The list lives in the plan's section
+"The project ladder"; I added chibicc, QuickJS and MicroPython as rungs 7–9 and a proposed, unscheduled series beyond them.
+
+### Prompt Context
+**User prompt (verbatim):** "where are we on our journey working towards sqlite ?", then "is sqlite queued up though?
+like we don't need to jump on it if you were doing something else.", then "where do you keep the list of benchmarks to
+compile (sqlite, lua, etc...) ? can you add chibicc, quickjs, micropython to the list? what would be the next set of
+increasingly ambitious projects?"
+**Assistant interpretation:** report SQLite's state without starting P5; add three rungs to the ladder; propose what
+comes after them.
+**Inferred user intent:** keep one list of target projects that grows in ambition, and know how far SQLite is.
+**Commit (code):** b398034 — "CTK-011 plan: rungs 7-9 (chibicc, QuickJS, MicroPython) and a proposed next series …";
+this step's commit holds two corrections to it and this entry.
+
+### What I did
+- Downloaded SQLite 3.54.1's amalgamation into a new, empty scratch directory (the probe only; P5 will fetch it
+  through the manifest). 2,990,966 bytes; SHA3-256 `92281c86e2957f9b9305890f9ac04204caa7b677cc868dc326d942689df28e30`
+  equals the value on sqlite.org's download page; its sha256 for the manifest is
+  `0a9c8e34352dad46006aa82836d5383bff9dc6bc9ce5a60553c05aa30e6ad1f9`. `sqlite3.c` has 271,131 lines.
+- Compiled it with ctk-c at ctk-008/c plus the uncommitted PR #7 fixes (compile only, nothing run):
+  - `-nostdlib -DSQLITE_OS_OTHER=1 -DSQLITE_THREADSAFE=0 -DSQLITE_OMIT_LOAD_EXTENSION`:
+    `sqlite3.c:15832:2: error: 'stdio.h' file not found` (11.9 s, 789 MB max RSS). -nostdlib has no headers.
+  - With the C library and a three-line `main` that opens `:memory:`:
+    `sqlite3.c:40744:2: error: 'sys/types.h' file not found` (10.3 s, 760 MB max RSS).
+- Plan: rungs 7 (chibicc), 8 (QuickJS), 9 (MicroPython), each with what it brings and its oracle; then
+  "Beyond rung 9: a proposed next series (not scheduled)": zstd/xz, Tcl (which opens SQLite's own Tcl tests),
+  doomgeneric, TinyCC, CPython's wasm32-wasi configuration, and the QuickJS fixpoint. tasks.md got matching entries.
+- Corrected two of my own statements in b398034: QuickJS frees memory by reference counting with a cycle collector,
+  not a tracing GC; and chibicc assumes a 64-bit host in places, so its differences need tracing before ctk-c is blamed.
+
+### Why
+- The probe answers "where are we" with a fact rather than an estimate: the first thing SQLite needs is the C
+  library's POSIX headers, which the harness agent is adding for its file system (P1), not a compiler change.
+- chibicc gives an exact oracle (assembler text); QuickJS closes the loop with the toolkit itself; MicroPython's
+  conservative GC needs a ctk-c mode no other rung needs.
+
+### What worked
+- ctk-c read the first 40,744 lines of the amalgamation in about 10 s without a parse or type error.
+
+### What didn't work
+- See the two compile errors above; both are missing headers.
+
+### What I learned
+- The checksum sqlite.org publishes is SHA3-256, not sha256; the manifest records the sha256 we compute.
+
+### What was tricky to build
+N/A
+
+### What warrants a second pair of eyes
+- Rung 9's claim that MicroPython's GC misses pointers held only in Wasm locals: MicroPython's own Emscripten port
+  works around the same problem by scanning Emscripten's stack; check the approach before building the ctk-c mode.
+
+### What should be done in the future
+- P5: choose between SQLite's Unix VFS over the WASI file system (needs `fcntl` locks, `getpid` and more) and
+  `SQLITE_OS_OTHER` with a small VFS of our own.
+
+### Code review instructions
+- Plan, section "The project ladder" and "Beyond rung 9"; tasks.md, "Later rungs".
+
+### Technical details
+- The probe lives in `/tmp/claude-1000/s/143966256292/scratchpad/sqlite-probe/` (dl/, src/, mine/main.c, out/).

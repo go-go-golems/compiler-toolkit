@@ -1270,7 +1270,9 @@ clang's reference build.
   - npm test exit 0: every workspace, 28/36/36/237/237/36/4/31/35/192/192 tests, 0 failed.
   - spec: v1 18,830 and v2 27,343 passed, 0 failed, on each of interp, native, native --checked, rv32 and rv32-emu.
   - c-testsuite: interp 216, native 217, rv32emu 217 pass, the baseline.
-  - torture: running.
+  - torture: interp 1,455 and native 1,455 pass (1,461 compiled), the baseline.
+  - checksums: "all checksums equal clang's".
+  - `== 60 exit 0`.
 - Gates on 73cf2d2 (18-uu-gates.sh as NAME quickjs-head): running.
 
 ### Noteworthy decisions or failures

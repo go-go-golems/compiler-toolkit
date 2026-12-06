@@ -442,3 +442,48 @@ While it ran I read the hot loops of the emitted code and fixed four things (809
 ### Technical details
 - The decisive run (next step) was started at 22:08 after `uptime` showed load average 7.01 from my own spec runs,
   which had finished; no other heavy process was on `ps`.
+
+## Step 8: The first table: ours 1.28× native, 0.61× wazero; overlaps and a noisy mandelbrot
+
+The decisive run of the code at 8091515: `node apps/wasm/bench/run.ts --no-build --engines
+native,native-novec,wazero-compiler --extra ours=apps/wasm/bench/out/ours --extra
+ours-checked=apps/wasm/bench/out/ours-checked`, 22:08:28–22:18:18, written to `bench/results/2026-12-05-f-3.{json,md}`
+(fd4c749). `uptime` at start: load average 6.45, 5.81, 6.34 (the tail of my own spec runs, finished before the start;
+`ps` showed no other heavy process); at end 1.36, 2.11, 4.09. All checksums agree.
+
+| geomean vs native | native-novec | wazero-compiler | ours | ours-checked |
+|---|---:|---:|---:|---:|
+| | 1.13 | 2.10 | 1.28 | 1.49 |
+
+ours is 0.61 of wazero's time (ours-checked 0.71). Worst: jacobi2d 2.86, matmul 1.99, chacha20 1.70; ours-checked
+matmul 4.17 and jacobi2d 4.67 (a bounds check per access in the hottest loops). Better than native: binary_trees
+0.83 (wasm32's 8-byte nodes against native's 16), sha256 0.89, fannkuch 0.96, xorshift64 0.96.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** The `ours` and `ours-checked` columns, run through `bench/run.ts`.
+**Inferred user intent:** Know where the compiler stands against native and wazero.
+
+### Evidence and commits
+- fd4c749 — results file at 8091515 and tasks.md.
+- mandelbrot: ours 1.39, ours-checked 1.02 in the table, yet the two objects are the same code (`diff
+  out/ours/mandelbrot.s out/ours-checked/mandelbrot.s` is empty: no memory accesses). By hand at 22:18:34–22:19:05:
+  ours 578, checked 725, ours 598, checked 557 ms (times within one process from 528 to 770). The coordinator then
+  reported that its `packages/rv32` verification (`npm run gas-check`, ~10 s at 125% CPU, and a 2 s script) ran
+  22:18:31–22:18:50, overlapping the first of those calls; the table itself had ended at 22:18:18 and is not
+  affected. Repeated 22:19:17–22:19:38 (load average 1.20): ours 530, checked 531, ours 526, checked 540 ms;
+  native 521 earlier. So mandelbrot is ≈1.01× native and the table's 726 ms was noise.
+- The coordinator asked for a marker file during every timing session (`~/.cache/ctk-timing.active`, removed at the
+  end): their checks look for timing processes and miss the gaps between separate `bench-native` calls, which is how
+  both of today's overlaps happened. I wrote it for the rest of the mandelbrot recheck (from 22:19:25) and for every
+  timing since.
+- 4ea0d1f — two more fixes after the table (validated: spec suites unchanged, npm test 73, checksums equal): a reload
+  right after the store of its slot is dropped (chacha20's `mov [rsp+112], rcx; mov rcx, [rsp+112]`), and a
+  commutative op prefers to tie a dying non-parameter operand, so jacobi2d's back edge no longer needs
+  `movaps xmm1, xmm0; jmp`. chacha20 486 lines instead of 498.
+
+### Noteworthy decisions or failures
+- The table is committed as measured; a second table for 4ea0d1f follows under the marker file.
+
+### Remaining requirements and next action
+- Final table at 4ea0d1f; report.

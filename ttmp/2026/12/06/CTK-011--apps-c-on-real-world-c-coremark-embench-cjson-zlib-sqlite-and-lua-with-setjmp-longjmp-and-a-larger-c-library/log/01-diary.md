@@ -447,3 +447,55 @@ fb30759, d611b01, a3d91af, 8c12719 pushed, plus e07f4b5 and 277faf6 cherry-picke
 ### Technical details
 - uu SIMD runs, median of 3, time relative to native: native-novec 1.131, ours 1.185, ours+simd 1.140, ours-checked
   1.252, ours-checked+simd 1.146 (pve run 1: 1.123, 1.150, 1.077, 1.205, 1.194).
+
+## Step 9: QuickJS and SQLite/Lua merged; new tickets TRACE-001 and CTK-014; RV32 far branches; PR #5 and #9 pushed
+
+QuickJS (ctk-011/quickjs) and SQLite + Lua (ctk-011/sqlite-lua) are merged into this branch (2e33e06, 8e11816), and the
+full gates pass. Each merged cleanly on its own, but the two conflict with each other in the C library: both added
+`signal.h`, `signal.c` and `time.h`. The user asked for two new tickets: TRACE-001 in the new repository
+go-go-golems/trace-repl, and CTK-014 (gaps with upstream LLVM) on ctk-014/gaps, made from this branch. Each went to its
+own agent. The SQLite/Lua agent found that the RV32 backend cannot assemble a function over 1 MiB and is fixing it.
+
+### Evidence and commits
+- **Conflict resolution (8e11816):**
+  - `signal.h` and `signal.c` are QuickJS's: a superset with kill, sigset and sigprocmask, and a handler that stays
+    installed, as on Linux. Added SQLite/Lua's fix `SIG_IGN = -2`, because 1 is the table index of the first function.
+  - `time.h` keeps both halves: the POSIX clocks and `_r` functions, and mktime/strftime/asctime/ctime.
+  - `realworld.test.ts` keeps QuickJS's imports, which include `judge`.
+  - No C library function is defined twice: fmin/fmax are in the two branches of an `#ifdef`, and `__ctk_environ` is
+    only declared in stdlib.c.
+- **Local tests:** `test/libc.test.ts` and `test/realworld.test.ts` pass 23/23.
+- **Gates on uu** (CTK-006 script `27-pr5-review-gates-uu.sh rwint`):
+  - npm test: every workspace, 0 failed.
+  - Spec: v1 18830 and v2 27343 passed on interp, native, native --checked, rv32 and rv32-emu.
+  - c-testsuite: interp 216 (00040 times out, as before), native 217, rv32emu 217.
+  - Torture: 1455 on all three. 20101011-1 moved from "compile error" to "trap": it compiles now that `signal.h`
+    exists and expects SIGFPE on 0/0.
+- **PR #5:** e07f4b5 and 277faf6 pushed to ctk-006/wasm, with a summary comment. strncmp-1 timed out on the interpreter
+  under load in the first run, and passed alone in a rerun.
+- **PR #9:** ctk-006/wasm merged into ctk-009/simd (c583084). The conflicts were the test assembler's `table` option,
+  where both forms are kept, and two native tests, where both are kept. Gates on uu at baseline; pushed; mergeable.
+- **TRACE-001:** go-go-golems/trace-repl created from go-template and forked to wesen (1f69da4, 322972f).
+- **CTK-014:** commit 5151f91 on ctk-014/gaps.
+- **Dashboard artifact 17c01e0e…:** two new sections, "Real-world C" (QuickJS, SQLite, Lua against gcc, clang and
+  clang→wasm32) and "Loop vectorizer (CTK-013)". A helper agent wrote them; `check` passed.
+
+### Noteworthy decisions or failures
+- **The 1 MiB failure.** ctk-c's SQLite has one RV32 function, probably sqlite3VdbeExec, of more than 1.1 MB. clang's
+  riscv32 -O2 build of that function is 38,998 bytes. Its stack-check branch cannot reach the function's own trap stub.
+  - The fix (SQLite/Lua agent, being gated): an opt-in far form in packages/rv32's assembler, using t5, which is never
+    allocated. A liveness check throws if t5 is live into a far target.
+  - The size gap goes to CTK-014.
+- **Likely cause of ctk-c's slowness on interpreters.** Functions with goto are lowered to a dispatch loop in which
+  backward jumps go through a state variable and a br_table. The planned remedy is structured control-flow recovery in
+  ctk-c (dominators and loops, then block/loop/br, with a dispatch only for irreducible loops and setjmp sites). It is
+  proposed to the user and not started.
+- **Step budget.** The emulator's default 2e9-instruction budget stops Lua's file-math on rv32emu. QuickJS's
+  `rv32Steps` (d53b329), now on this branch, is the knob; I told the SQLite/Lua agent to use it rather than add another.
+
+### Remaining requirements and next action
+- **SQLite/Lua agent:** gate and commit the far-branch fix, run the rv32emu campaign, report per-function sizes; then
+  merge into this branch.
+- **Integration:** CTK-013 (ctk-013/vec) is finished, with gates passing. It has no PR yet; that waits on the user.
+- **Agents still running:** the harness agent (rungs 1–4 timing) and the fuzz agent (Csmith batch b1, about 700 of
+  1000 when checked).

@@ -1,0 +1,36 @@
+// A few spec scripts compiled to x86-64 and run natively (`npm run spec:native` runs the whole suite): integers,
+// floats and conversions, calls and call_indirect, memory traps, linking across modules, and the checked build (with
+// explicit bounds checks) on the memory traps. Needs the system C compiler.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildHost } from '../src/native/build.ts';
+import { runScriptNative } from '../src/spec/native.ts';
+
+const work = join(dirname(fileURLToPath(import.meta.url)), '../out/native');
+const host = buildHost(work);
+
+/** refusals whose message differs: the index is not part of a native trap's message */
+const KNOWN_MISMATCHES = new Set(['elem:353', 'bulk:221', 'select:324']);
+
+const cases: [suite: 'v1' | 'v2', name: string, checked: boolean][] = [
+  ['v1', 'i64', false],
+  ['v1', 'conversions', false],
+  ['v1', 'f64', false],
+  ['v1', 'call_indirect', false],
+  ['v1', 'memory_trap', false],
+  ['v1', 'memory_trap', true],
+  ['v1', 'linking', false],
+  ['v2', 'bulk', false],
+  ['v2', 'table_copy', false],
+];
+for (const [suite, name, checked] of cases)
+  test(`native ${suite} ${name}${checked ? ' (checked)' : ''}`, async () => {
+    const r = await runScriptNative(name, { suite, checked, work: join(work, checked ? 'checked' : 'plain'), libDir: work, host });
+    assert.deepEqual(r.failures, []);
+    assert.ok(r.passed > 0);
+    const unexplained = r.notes.filter(n => n.includes(': expected') && !KNOWN_MISMATCHES.has(n.split(' ')[0]));
+    assert.deepEqual(unexplained, []);
+  });

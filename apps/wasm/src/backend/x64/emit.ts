@@ -143,12 +143,14 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
 
   function terminator(v: V, blk: AnyBlock, next: AnyBlock | undefined) {
     const t = v.targets as AnyBlock[] | null;
+    // a terminator with one successor (a jump, a switch with only a default) does its edge's copies first
+    if (t && t.length === 1) {
+      const e = (v.edges as { block: AnyBlock; args: V[] }[])[0];
+      edgeCopies(e.block, e.args);
+    }
     switch (v.kind) {
-      case 'jump': {
-        const e = (v.edges as { block: AnyBlock; args: V[] }[])[0];
-        edgeCopies(e.block, e.args);
-        return jumpTo(e.block, next);
-      }
+      case 'jump':
+        return jumpTo(t![0], next);
       case 'ret':
         return epilogue();
       case 'trapc':

@@ -8,8 +8,8 @@ import { fileURLToPath } from 'node:url';
 import * as D from '../../compiler/frontend/discover.ts';
 import { recordsOf, crc32 } from '../../compiler/frontend/records.ts';
 import { abiString, compilerSources } from '../../compiler/image.ts';
-import { syntheticRom } from '../compiler/synthetic.mjs';
-import { buildTool, checkImage, tool, OUT } from './lib.mjs';
+import { syntheticRom } from '../compiler/synthetic.ts';
+import { buildTool, checkImage, tool, OUT } from './lib.ts';
 
 const L = JSON.parse(readFileSync(new URL('../../compiler/gb-layout-rv32.json', import.meta.url), 'utf8'));
 const rom = syntheticRom();

@@ -11,7 +11,7 @@
 // Exits 1 on any mismatch. The C harness (cpu_vectors.c) checks the semantics themselves.
 
 import path from 'node:path';
-import * as G from './gen-vectors.js';
+import * as G from './gen-vectors.ts';
 const { SEM, SPEC, OURS } = G;
 
 const opts = G.parseArgs(['--n', '100', '--seed', '2', '--sample-alu', ...process.argv.slice(2)]);

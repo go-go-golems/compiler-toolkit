@@ -9,12 +9,12 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "test": "node --test tests/compiler/*.test.mjs tests/image/*.test.mjs",
+    "test": "node --test tests/compiler/*.test.ts tests/image/*.test.ts",
     "typecheck": "tsc -p tsconfig.json",
-    "golden": "node tests/golden/check.mjs",
+    "golden": "node tests/golden/check.ts",
     "cpu-test": "make cpu-test",
-    "image-check": "node tests/image/check.mjs",
-    "gbrv": "node tools/gbrv.mjs"
+    "image-check": "node tests/image/check.ts",
+    "gbrv": "node tools/gbrv.ts"
   },
   "dependencies": {
     "@go-go-golems/compiler-toolkit": "0.2.0"

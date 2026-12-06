@@ -1,6 +1,6 @@
 # Code images
 
-A code image (`.gbimg`) is one game's compiled regions, made on the host (`node tools/gbrv.mjs image GAME`) and loaded
+A code image (`.gbimg`) is one game's compiled regions, made on the host (`node tools/gbrv.ts image GAME`) and loaded
 by the firmware from the SD card. The normative description of the format is the comment at the top of
 `runtime/gb_image.h`; this page explains it.
 
@@ -8,7 +8,7 @@ by the firmware from the SD card. The normative description of the format is the
 
 `<card>/gbrv/<rom crc32, 8 hex digits>/images/<name>.gbimg`. When a game loads, the firmware takes the image named
 after the game (`sml.gbimg` for `sml`), or the only image in the directory; `image use NAME` loads another one,
-`image use none` runs the interpreter alone. `node tools/gbrv.mjs image GAME --sd MOUNT` writes there, and
+`image use none` runs the interpreter alone. `node tools/gbrv.ts image GAME --sd MOUNT` writes there, and
 `tools/gbrv.py put FILE <crc>/images/NAME.gbimg` uploads over USB.
 
 ## Layout

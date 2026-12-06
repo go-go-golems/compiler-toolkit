@@ -9,7 +9,7 @@ compiled code where the image has it and interprets everything else. Both halves
 
 `gb_t` (`gb.h`) is the whole machine: CPU registers, memory map (256-byte pages, NULL where an access needs the slow
 path), PPU, sound unit, timers, statistics. The CPU interpreter (`gb_interp.c`) runs one SM83 instruction at a time;
-its cases are generated from the instruction table (`compiler/sm83/sm83.js` → `runtime/gen/interp_ops.inc`,
+its cases are generated from the instruction table (`compiler/sm83/sm83.ts` → `runtime/gen/interp_ops.inc`,
 `make gen`). The PPU (`gb_ppu.c`, renderers in `ppu_span*.c`, the PIE SIMD one on the P4) and the sound unit
 (`gb_apu.c`) are caught up lazily, at events.
 
@@ -35,22 +35,22 @@ sorted by pc. On the board it is built from a code image.
 
 ## The compiler (`compiler/`, JavaScript)
 
-One region at a time (`compile.js`):
+One region at a time (`compile.ts`):
 
 | stage | modules | what happens |
 |---|---|---|
-| records | `frontend/discover.js`, `regions.js`, `records.js` | from the ROM and the training profiles: the code that ran, cut into blocks (at most 48 instructions), grouped into regions (at most 32 blocks) by heat and flow; a region is a list `[bank, pc, instructions]` |
-| build | `frontend/module.js`, `sem.js`, `build.js` | the region as HIR: an entry switch, each block's instructions from the SM83 specification (`sm83/spec.js`) through the specializer (`sem/specialize.js`), horizon checks before direct jumps, the exit storing the registers |
-| optimise | `hir/passes.js`, `hir/cleanup.js` | the O2 list (SSA, inlining, folding, GVN, DCE, CFG simplification, promotion of `gb_t` fields to values, dead stores, LICM, …), then our clean-ups (jump threading, flag bit tricks, sinking) |
-| backend | `rv32/select.js`, `regalloc.js`, `mclean.js`, `backend.js` | instruction selection into a machine IR over virtual registers, linear-scan allocation with liveness (`rv32/liveness.js`) and estimated block frequencies (`rv32/freq.js`), machine clean-ups and block layout |
-| encode | `rv32/encode.js`, `rv32/rvc.js` | RV32IMC bytes exactly as GNU `as` and `ld` would make them from the same assembly (branch relaxation, call relaxation, compressed forms), plus the relocations a code image needs |
+| records | `frontend/discover.ts`, `regions.ts`, `records.ts` | from the ROM and the training profiles: the code that ran, cut into blocks (at most 48 instructions), grouped into regions (at most 32 blocks) by heat and flow; a region is a list `[bank, pc, instructions]` |
+| build | `frontend/module.ts`, `sem.ts`, `build.ts` | the region as HIR: an entry switch, each block's instructions from the SM83 specification (`sm83/spec.ts`) through the specializer (`sem/specialize.ts`), horizon checks before direct jumps, the exit storing the registers |
+| optimise | `hir/passes.ts`, `hir/cleanup.ts` | the O2 list (SSA, inlining, folding, GVN, DCE, CFG simplification, promotion of `gb_t` fields to values, dead stores, LICM, …), then our clean-ups (jump threading, flag bit tricks, sinking) |
+| backend | `rv32/select.ts`, `regalloc.ts`, `mclean.ts`, `backend.ts` | instruction selection into a machine IR over virtual registers, linear-scan allocation with liveness (`rv32/liveness.ts`) and estimated block frequencies (`rv32/freq.ts`), machine clean-ups and block layout |
+| encode | `rv32/encode.ts`, `rv32/rvc.ts` | RV32IMC bytes exactly as GNU `as` and `ld` would make them from the same assembly (branch relaxation, call relaxation, compressed forms), plus the relocations a code image needs |
 
 The IRs, passes and graph algorithms run on `@go-go-golems/compiler-toolkit` (`tk.ir`, `tk.pass`, `tk.std`). The
 IR's operations, the SM83 specification and the specializer come from the book workspace "One Machine, Many
 Targets" (`NOTICE`). The compiler is deterministic: `tests/golden/` holds every region's size and CRC for three games,
 and any change to the machine code is a deliberate, recorded change.
 
-`image.js` compiles every region of a game and writes the code image (`docs/image-format.md`). `tools/gbrv.mjs` is
+`image.ts` compiles every region of a game and writes the code image (`docs/image-format.md`). `tools/gbrv.ts` is
 the command line around it.
 
 ## Code images

@@ -7,7 +7,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import * as D from '../../compiler/frontend/discover.ts';
 import { recordsOf } from '../../compiler/frontend/records.ts';
-import { buildTool, checkImage, repo, BASES } from './lib.mjs';
+import { buildTool, checkImage, repo, BASES } from './lib.ts';
 
 const games = JSON.parse(readFileSync(join(repo, 'games.json'), 'utf8'));
 const L = JSON.parse(readFileSync(join(repo, 'compiler', 'gb-layout-rv32.json'), 'utf8'));

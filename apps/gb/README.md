@@ -69,15 +69,15 @@ to the lab ticket that made it.
 npm ci
 make host                          # build/host/gbrv-host and gbrv-host-profile
 tools/train.sh sml                 # six seeded training runs: build/games/sml/prof/*.txt
-node tools/gbrv.mjs image sml      # compile every region: build/games/sml/sml.gbimg
-node tools/gbrv.mjs inspect build/games/sml/sml.gbimg
+node tools/gbrv.ts image sml      # compile every region: build/games/sml/sml.gbimg
+node tools/gbrv.ts inspect build/games/sml/sml.gbimg
 
 tools/fw-build.sh                  # the firmware with the ROMs of games.json embedded: build/fw/gbrv-p4.bin
 tools/gbrv.py flash                # writes only the app partition
 tools/gbrv.py put build/games/sml/sml.gbimg 2c27ec70/images/sml.gbimg   # over USB to /sd/gbrv/<rom crc32>/images/
 ```
 
-Or write the image to a mounted card: `node tools/gbrv.mjs image sml --sd /media/$USER/CARD`. On the board, loading
+Or write the image to a mounted card: `node tools/gbrv.ts image sml --sd /media/$USER/CARD`. On the board, loading
 a game loads its image; the console (`tools/gbrv.py cmd LINE`) has `images`, `image`, `image use NAME|none` and
 `mode compiled|interp`. `tools/gbrv.py compare sml 3000 compiled` runs the same scripted input on the board and on
 the host's interpreter and compares every frame hash.
@@ -93,7 +93,7 @@ Games are listed in `games.json` (key, title, ROM file name, start keys for trai
 | `make pie-test` | cc | the P4's PIE renderer, its SIMD operations emulated, against the reference renderer on random spans |
 | `npm run golden` | ROMs, profiles | every region of every game against `tests/golden/` (size and CRC, with and without RVC) |
 | `npm run image-check` | ROMs, profiles | each game's image, placed by the C loader at three bases, equals direct encoding |
-| `node tools/gb-layout.mjs` | ESP-IDF toolchain | `compiler/gb-layout-rv32.json` is the firmware's `gb_t` layout |
+| `node tools/gb-layout.ts` | ESP-IDF toolchain | `compiler/gb-layout-rv32.json` is the firmware's `gb_t` layout |
 
 ## Documentation
 

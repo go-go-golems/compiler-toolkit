@@ -26,16 +26,16 @@ $(B)/host/gbrv-host-profile: $(RT_SRC) $(RT_HDR) host/main.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -DGB_PROFILE -Iruntime $(RT_SRC) host/main.c -o $@
 
-# The SM83 instruction semantics against the specification (compiler/sm83/spec.ts): tests/cpu/gen-vectors.js makes
-# single-instruction vectors with the spec, tests/cpu/check-meta.js checks the table's metadata (len, maxcyc, writes,
+# The SM83 instruction semantics against the specification (compiler/sm83/spec.ts): tests/cpu/gen-vectors.ts makes
+# single-instruction vectors with the spec, tests/cpu/check-meta.ts checks the table's metadata (len, maxcyc, writes,
 # kind, targets, conditions, defs), and tests/cpu/cpu_vectors.c replays the vectors through the interpreter, built
 # twice: with logged bus accesses (-DGB_TEST_BUS: access times) and with the production ones.
 SPEC := compiler/sm83/spec.ts compiler/sem/core.ts
 CPU_VEC := $(B)/cpu-vectors/vectors.bin
 CPU_BINS := $(B)/cpu-test/cpu_vectors_bus $(B)/cpu-test/cpu_vectors_flat
 
-$(CPU_VEC): tests/cpu/gen-vectors.js compiler/sm83/sm83.ts $(SPEC)
-	node tests/cpu/gen-vectors.js $@
+$(CPU_VEC): tests/cpu/gen-vectors.ts compiler/sm83/sm83.ts $(SPEC)
+	node tests/cpu/gen-vectors.ts $@
 
 $(B)/cpu-test/cpu_vectors_bus: $(RT_SRC) $(RT_HDR) tests/cpu/cpu_vectors.c
 	@mkdir -p $(dir $@)
@@ -47,7 +47,7 @@ $(B)/cpu-test/cpu_vectors_flat: $(RT_SRC) $(RT_HDR) tests/cpu/cpu_vectors.c
 
 cpu-test: $(CPU_VEC) $(CPU_BINS)
 	@st=0; \
-	node tests/cpu/check-meta.js || st=1; \
+	node tests/cpu/check-meta.ts || st=1; \
 	$(B)/cpu-test/cpu_vectors_bus $(CPU_VEC) || st=1; \
 	$(B)/cpu-test/cpu_vectors_flat $(CPU_VEC) --show 0 || st=1; \
 	if [ $$st -eq 0 ]; then echo "cpu-test: PASS"; else echo "cpu-test: FAIL"; fi; exit $$st

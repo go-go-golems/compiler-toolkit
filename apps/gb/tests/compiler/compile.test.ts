@@ -3,7 +3,7 @@
 // rows and the golden tables in the same commit (AGENTS.md).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { syntheticRows } from './synthetic.mjs';
+import { syntheticRows } from './synthetic.ts';
 
 test('the synthetic program compiles to the pinned machine code', () => {
   const { regions, rows } = syntheticRows();

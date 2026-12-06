@@ -51,7 +51,8 @@ reserved core, wall time). Embench wikisort takes 9.7×. The causes, in order of
 2. **Struct and union copies.** Every struct or union copy, and every `memcpy`, becomes `memory.copy`. Our backends
    turn that into a call into the runtime, which then calls glibc.
    - These calls are 66% of ctk-c's instructions on wikisort and 12% on lua-fib.
-   - The prototype (below) cuts wikisort from 7.0× to 2.2× the reference's instructions, and Lua by 5–12%.
+   - The prototype (below) cuts wikisort from 7.0× to 2.2× the reference's instructions and Lua's time by 6–25%;
+     gap 1 on the 8 real programs falls from 1.52× to 1.39×. It passes every gate.
 3. **Inlining.** clang inlines functions that ctk-c calls:
    - CoreMark's crcu8, core_list_find and matrix functions;
    - QuickJS's JS_FreeValue and JS_DupValue;
@@ -61,9 +62,16 @@ reserved core, wall time). Embench wikisort takes 9.7×. The causes, in order of
    Knocking LLVM's inliner out costs clang's own Wasm 1.088× on the real programs (QuickJS 1.30) and 1.167× on the
    kernels.
 
-Loop optimizations matter on the kernels: rotation, unrolling, and induction variables with LFTR. LLVM's loop passes
-together are worth 1.217× there, and ctk-c is 1.80× on jacobi2d and 1.63× on matmul. SROA is worth nothing
-measurable on these programs once mem2reg runs.
+On the interpreters, jump threading with correlated-value propagation is worth the most after inlining:
+knocked out, clang's Wasm runs 1.046× the instructions (lua-fib 1.162, lua-spectral 1.093, QuickJS 1.083). ctk-c has
+no such pass.
+
+Loop optimizations matter on the kernels and hardly at all on the real programs:
+- kernels: LLVM's loop passes together are worth 1.217× in instructions and 1.089× in time; ctk-c is 1.80× on
+  jacobi2d and 1.63× on matmul;
+- real programs: all loop passes 1.009×, unrolling 1.011× (CoreMark 1.07–1.09).
+
+SROA is worth nothing measurable on these programs once mem2reg runs.
 
 **Gap 2 is smaller.**
 - On the kernels, clang's Wasm on our backend takes 1.21× native time (1.06× with SIMD). Most of the rest is
@@ -111,6 +119,8 @@ is better for us:
 | | ctk-c on ours / clang Wasm on ours (gap 1) | 1.049 |
 | | native without vectorizers / native | 1.142 |
 | | the best of our variants (SIMD) / native | 1.058 |
+| 13 kernels, x86-64 (uu, CTK-014 run, `16-ko-time.sh`) | clang Wasm on ours / native | 1.164 |
+| | ctk-c on ours / clang Wasm on ours | 1.093 (1.075 without the memory-bound sieve and binary_trees) |
 | 13 kernels, aarch64 (GB10, CTK-012) | ours / native | 1.149 |
 | 13 kernels, ESP32-P4 board (CTK-008) | clang Wasm on ours / gcc native | 1.089 |
 | | ctk-c / clang Wasm, both on ours | 1.027 |
@@ -219,6 +229,25 @@ slre's match_set are inlined by clang and called by ctk-c.
 | clang native, real programs | 1.113 |
 | clang's Wasm, kernels | 1.167 (chacha20 2.36, sha256 2.05, nbody 1.32) |
 
+**Jump threading.** LLVM's knockouts on the real programs, clang's Wasm on our backend (`40-rw-ko.sh`,
+`various/rw/rw-ko.md`, instructions / full pipeline, geomean of 8):
+
+| knockout | geomean | largest effects |
+|---|---|---|
+| inline | 1.088 | QuickJS 1.297, CoreMark 1.110 |
+| jump threading + CVP | 1.046 | lua-fib 1.162, lua-spectral 1.093, QuickJS 1.083, speedtest1 1.049 |
+| instcombine | 1.017 | CoreMark 1.070, lua-fib 1.057 |
+| unroll | 1.011 | |
+| all loop passes | 1.009 | |
+| CSE (early-cse, GVN) | 1.002 | |
+| tailcallelim, SCCP | 1.000 | |
+| loop-rotate, SROA | 0.998 | |
+| LICM | 0.994 | |
+| SimplifyCFG | 0.974 | fewer instructions without it: its selects and speculation execute more instructions |
+
+Jump threading pays on the interpreters: their dispatch `switch` is reached through chains of tests whose outcomes
+are known on some incoming edges. ctk-c has no such pass.
+
 **Loops.** These are the knockouts on the kernels, measured on our backend (`various/ko-kernels-counts.md`):
 
 | knockout | instructions / full pipeline | largest effects |
@@ -228,6 +257,24 @@ slre's match_set are inlined by clang and called by ctk-c.
 | unroll | 1.107 | fannkuch 1.36, mandelbrot 1.34, matmul 1.30 |
 | indvars | 1.030 | matmul 1.33 |
 | jump threading | 1.021 | mandelbrot 1.29 |
+
+The timed kernel knockouts (`16-ko-time.sh`, `various/kernels/ctk014-kernels.json`) measure the time each pass is
+worth on our backend. They are uu CPU 15, median of 3 repetitions of the driver's median of 5. sieve and binary_trees
+are memory-bound, and their spreads reach 97% and 38%, so the geomeans below leave them out (11 kernels):
+
+| knockout | time / full pipeline (ours) | the same on native |
+|---|---:|---:|
+| inline | 1.224 (chacha20 3.36, sha256 2.49) | 1.050 |
+| all loop passes | 1.089 (matmul 1.42, jacobi2d 1.44) | 0.927 |
+| unroll | 1.068 | 0.847 (unrolling costs native time here) |
+| loop-rotate | 1.057 | |
+| tailcallelim | 1.054 (fib 1.82) | |
+| instcombine | 1.013 | |
+| indvars | 1.012 | |
+| jump threading | 0.995 | |
+
+ctk-c on our backend takes 1.075× the time of clang's Wasm on these 11 kernels, and 1.074× with inlineCopy (no
+struct copies here).
 
 On the same kernels, ctk-c is 1.80× on jacobi2d, 1.63× on matmul, 1.36× on fannkuch and crc32. In jacobi2d's inner
 loop:
@@ -342,19 +389,20 @@ roughly as the inventory shows.
 
 | # | optimization | compiler | evidence | expected gain | cost | risk |
 |---|---|---|---|---|---|---|
-| 1 | **Inline constant-size copies** (struct/union assignment, arguments, results, `memcpy`/`memmove` with a constant size ≤ 32 bytes) as loads and stores | ctk-c (prototype done) | `memory.copy` is 66% of wikisort, 12% of lua-fib, 5–6% of lua-tables and zlib; prototype results in section 9 | wikisort 3.1× fewer instructions; Lua −5 to −12%; zlib −5.5% | done: 60 lines | low; gates pass (section 9) |
+| 1 | **Inline constant-size copies** (struct/union assignment, arguments, results, `memcpy`/`memmove` with a constant size ≤ 32 bytes) as loads and stores | ctk-c (prototype done) | `memory.copy` is 66% of wikisort, 12% of lua-fib, 5–6% of lua-tables and zlib; prototype results in section 9 | measured: ctk-c / clang Wasm time 1.521 → 1.388 (8 programs); Lua −6 to −25% time; zlib −4.8%; wikisort 3.1× fewer instructions | done: 60 lines | low; gates pass (section 9) |
 | 2 | **Structured lowering of reducible backward gotos**: a `loop` per back-edge target that dominates its gotos (a stackifier), the dispatch only for irreducible flow and setjmp landings | ctk-c | dispatch heads carry 73–102 live values against 4–10 (section 4.2); luaV_execute 1.63–1.89×, inflate 2.15×, inflate_fast 2.64× the reference's instructions; RV32 spill traffic 59% of sqlite3VdbeExec's extra bytes; `gotoAll` 1.89× | Lua 1.7–1.9× toward ≈1.2×; zlib inflate halved; sqlite3VdbeExec on RV32 −40 KB | medium–high (codegen.ts cfgBody, ≈500 lines) | medium: c-testsuite, torture, real programs, sjlj tests |
-| 3 | **A real inliner**: `static inline` always, small non-leaf functions by size, single-call-site statics; then the C passes again | ctk-c | LLVM's inliner is worth 1.088 (real) and 1.167 (kernels) on our backend; crcu8 + core_list_find are 30% of ctk-c's CoreMark; JS_FreeValue/DupValue 37× | CoreMark 1.42 → ≈1.15; QuickJS −10%; wikisort 2.24 → ≈1.3 (with #1) | medium | code growth; needs a size budget |
+| 3 | **A real inliner**: `static inline` always, small non-leaf functions by size, single-call-site statics; then the C passes again | ctk-c | LLVM's inliner is worth 1.088 (real, instructions), 1.167 (kernels, instructions) and 1.224 (kernels, time) on our backend; crcu8 + core_list_find are 30% of ctk-c's CoreMark; JS_FreeValue/DupValue 37× | CoreMark 1.42 → ≈1.15; QuickJS −10%; wikisort 2.24 → ≈1.3 (with #1) | medium | code growth; needs a size budget |
 | 4 | **Bounds-check code size on RV32**: one shared slow path per (register, K) or a per-function exact-check helper instead of per-site out-of-line copies | apps/wasm RV32 | cold slow paths are 37–41% of the bytes of clang's sqlite3VdbeExec and JS_CallInternal on our RV32; checks plus slow paths 48–51% | −25–35% of RV32 code size for big functions | medium | the trap must stay precise |
-| 5 | **Loop rotation, unrolling, LFTR and SR where the condition reads the IV** | ctk-c | LLVM knockouts: rotate 1.139, unroll 1.107, indvars 1.030; ctk-c jacobi2d 1.80, matmul 1.63, fannkuch 1.36 | kernels 1.129 → ≈1.03 (ctk-c / clang) | medium | low |
-| 6 | **Address folding and peepholes in the x86-64 backend**: `i32.add x, k` + load as `[base + x + k]` when no wrap is possible (range facts, or the 4 GiB + guard layout), drop `and $0xff` after `movzbl`, `cmp` with a memory operand | apps/wasm x86-64 | longest_match 1.84× clang (6 instructions per byte against 3) | zlib −20 to −30% of its gap 2; broadly 3–8% | small–medium | wrap semantics must hold |
-| 7 | **`nativ.ts`: non-constant starts** (check once on the loop's entry edge), and scheduling across bounds-check branches | apps/wasm RV32 | quicksort 1.32× clang riscv32: 5.29M checks and 5.28M base adds | quicksort −7 to −11% | small | low |
-| 8 | **Library-call simplification**: strchr/strlen/memcmp/memcpy on constants | ctk-c | speedtest1's strchr 99.6M against 5.8M instructions | speedtest1 −2% | small | low |
-| 9 | **Fewer frame slots near sp**: hot spill slots first, so that more of them are within sp + 2047 | apps/wasm RV32 | 11,280 far-frame bytes in sqlite3VdbeExec after coalescing | −5% of that function's bytes | small | none |
-| 10 | **Vectorization** (CTK-013 continues) | apps/wasm | LLVM's vectorizers are worth 1.116 natively (matmul 2.00, jacobi2d 1.66) | kernels gap 2: 1.21 → ≈1.08 | in progress | — |
+| 5 | **Jump threading with correlated-value propagation** (thread a branch whose condition is known on an incoming edge; at least for `switch` and the tests in front of it) | ctk-c | LLVM's JT+CVP knocked out: real programs 1.046 (lua-fib 1.162, lua-spectral 1.093, QuickJS 1.083) | interpreters −5 to −14% | medium | low–medium (code growth) |
+| 6 | **Loop rotation, unrolling, LFTR and SR where the condition reads the IV** | ctk-c | LLVM knockouts on the kernels: all loop passes 1.089 in time (1.217 instructions), rotate 1.057, unroll 1.068; ctk-c jacobi2d 1.80, matmul 1.63, fannkuch 1.36; real programs only 1.009 | kernels 1.075 → ≈1.0 in time (ctk-c / clang Wasm) | medium | low |
+| 7 | **Address folding and peepholes in the x86-64 backend**: `i32.add x, k` + load as `[base + x + k]` when no wrap is possible (range facts, or the 4 GiB + guard layout), drop `and $0xff` after `movzbl`, `cmp` with a memory operand | apps/wasm x86-64 | longest_match 1.84× clang (6 instructions per byte against 3) | zlib −20 to −30% of its gap 2; broadly 3–8% | small–medium | wrap semantics must hold |
+| 8 | **`nativ.ts`: non-constant starts** (check once on the loop's entry edge), and scheduling across bounds-check branches | apps/wasm RV32 | quicksort 1.32× clang riscv32: 5.29M checks and 5.28M base adds | quicksort −7 to −11% | small | low |
+| 9 | **Library-call simplification**: strchr/strlen/memcmp/memcpy on constants | ctk-c | speedtest1's strchr 99.6M against 5.8M instructions | speedtest1 −2% | small | low |
+| 10 | **Vectorization** (CTK-013 continues) | apps/wasm | LLVM's vectorizers are worth 1.116 natively in instructions (matmul 2.00, jacobi2d 1.66); native-novec / native 1.151 in time (11 kernels) | kernels gap 2: 1.20 → ≈1.06 | in progress | — |
 
-Second-tier (measured, small): jump threading (mandelbrot 1.29), tail-call elimination (fib 1.49; ctk-c has TRE),
-loop idiom (fannkuch 1.16). SROA of local aggregates is worth less than 1% on these programs.
+Second-tier (measured, small): hot spill slots first so that fewer need `li; add` (11,280 far-frame bytes in
+sqlite3VdbeExec on RV32); tail-call elimination (fib 1.82 in time; ctk-c has TRE); loop idiom (fannkuch 1.16). SROA
+of local aggregates is worth less than 1% on these programs.
 
 ## 9. Prototype: inlineCopy
 
@@ -365,7 +413,9 @@ arguments and results, and `memcpy`/`memmove` with a constant size. Commits 4917
 
 | gate | result |
 |---|---|
-| ctk-c's test suite with `CTK_C_INLINE_COPY=32` | 241 pass, 0 fail, 3 skipped (wazero not built) |
+| ctk-c's test suite with `CTK_C_INLINE_COPY=32` | 241 pass, 0 fail, 3 skipped (wazero not built); with `TK_CHECKS=1` too, after a fix to the new test's baseline (91a09be) |
+| c-testsuite, interp / native / rv32emu (uu, CTK-008's 12) | 216 / 217 / 217, the baseline's numbers |
+| GCC torture, interp / native (uu, CTK-008's 13) | 1455 / 1455, the baseline's numbers |
 | new test (compile.test.ts) | same results with and without; no `memory.copy` left |
 | real programs (`20-rw.sh check ~/ctk-uu/rw-ic`) | all 32 outputs equal gcc's |
 | Embench (19 programs, verify) | all exit 0 |
@@ -382,6 +432,23 @@ Instructions, ctk-c / reference, whole run (`various/rw/prof-compare-inlinecopy.
 | zlib | 1.547 | 1.463 | −5.5% |
 | QuickJS, speedtest1, CoreMark | 1.508, 1.331, 1.42 | 1.499, 1.327, 1.42 | −0.6%, −0.3%, 0 |
 | Embench wikisort | 7.023 | 2.240 | −68% |
+
+Wall time on uu (CPU 15, median of 3, the large inputs; `various/rw/ctk014-rw-ic.json` against `ctk014-rw-base.json`),
+ctk-c / clang's Wasm on the same backend:
+
+| workload | without | with inlineCopy | ctk-c's time |
+|---|---:|---:|---:|
+| Lua fib | 1.684 | 1.386 | −17.4% |
+| Lua spectral | 1.934 | 1.425 | −24.6% |
+| Lua tables | 1.459 | 1.261 | −18.0% |
+| Lua strings | 1.383 | 1.352 | −5.8% |
+| zlib | 1.264 | 1.207 | −4.8% |
+| QuickJS, speedtest1, CoreMark | 1.730, 1.286, 1.554 | 1.692, 1.291, 1.552 | −2.1%, −1.0%, −0.2% |
+| **geomean (8)** | **1.521** | **1.388** | |
+
+Time falls more than instruction counts do (Lua −17 to −25% against −5 to −12%): each runtime call also costs a
+bounds check, a call into glibc and memmove's size dispatch, which callgrind counts but does not weigh. Spreads are
+under 4% except lua-strings (6.7% / 4.0%).
 
 On RV32, luaV_execute's code grows (85,532 → 87,308 bytes, standalone lvm.c), because every inlined access is
 bounds-checked. On RV32 the chunks should be 4 bytes (i64 is legalized into pairs), or the backend should inline small

@@ -1,0 +1,246 @@
+{
+ "protocol": "19-uu-timed.sh, one reserved CPU; wall time of each process; median and minimum in seconds; ratio = median / gcc median",
+ "state": "before: load 18.20 17.98 20.32; cpu 15 at 3794 MHz; 2026-12-06T17:07:06-05:00\nafter: load 19.08 18.56 20.24; 2026-12-06T17:09:16-05:00; 130 s; exit 0\nother reserved CPUs during the run: cpu12 3.5% cpu13 0.5% cpu14 0.3% cpu28 0.3% cpu29 0.5% cpu30 0.4% cpu31 0.3% \ncpu 15 clock: 3794 MHz before, 3794 MHz after\n",
+ "workloads": {
+  "coremark": {
+   "gcc": {
+    "median": 0.6894,
+    "min": 0.6828,
+    "max": 0.6907,
+    "runs": 3,
+    "ratio": 1.0
+   },
+   "clang": {
+    "median": 0.8456,
+    "min": 0.8453,
+    "max": 0.8476,
+    "runs": 3,
+    "ratio": 1.227
+   },
+   "ref": {
+    "median": 0.8817,
+    "min": 0.8816,
+    "max": 0.8902,
+    "runs": 3,
+    "ratio": 1.279
+   },
+   "ctkc": {
+    "median": 1.3687,
+    "min": 1.3602,
+    "max": 1.3884,
+    "runs": 3,
+    "ratio": 1.986
+   }
+  },
+  "lua-fib": {
+   "gcc": {
+    "median": 0.7054,
+    "min": 0.6967,
+    "max": 0.7067,
+    "runs": 3,
+    "ratio": 1.0
+   },
+   "clang": {
+    "median": 0.7353,
+    "min": 0.7349,
+    "max": 0.7451,
+    "runs": 3,
+    "ratio": 1.042
+   },
+   "ref": {
+    "median": 0.9227,
+    "min": 0.9,
+    "max": 0.9319,
+    "runs": 3,
+    "ratio": 1.308
+   },
+   "ctkc": {
+    "median": 1.2785,
+    "min": 1.278,
+    "max": 1.3123,
+    "runs": 3,
+    "ratio": 1.812
+   }
+  },
+  "lua-spectral": {
+   "gcc": {
+    "median": 0.7187,
+    "min": 0.718,
+    "max": 0.7235,
+    "runs": 3,
+    "ratio": 1.0
+   },
+   "clang": {
+    "median": 0.8638,
+    "min": 0.8605,
+    "max": 0.8787,
+    "runs": 3,
+    "ratio": 1.202
+   },
+   "ref": {
+    "median": 1.0571,
+    "min": 1.0558,
+    "max": 1.0614,
+    "runs": 3,
+    "ratio": 1.471
+   },
+   "ctkc": {
+    "median": 1.5059,
+    "min": 1.5044,
+    "max": 1.5348,
+    "runs": 3,
+    "ratio": 2.095
+   }
+  },
+  "lua-tables": {
+   "gcc": {
+    "median": 0.986,
+    "min": 0.9705,
+    "max": 1.018,
+    "runs": 3,
+    "ratio": 1.0
+   },
+   "clang": {
+    "median": 1.0298,
+    "min": 1.0032,
+    "max": 1.0455,
+    "runs": 3,
+    "ratio": 1.044
+   },
+   "ref": {
+    "median": 0.9106,
+    "min": 0.9104,
+    "max": 0.9174,
+    "runs": 3,
+    "ratio": 0.923
+   },
+   "ctkc": {
+    "median": 1.1485,
+    "min": 1.1318,
+    "max": 1.1704,
+    "runs": 3,
+    "ratio": 1.165
+   }
+  },
+  "lua-strings": {
+   "gcc": {
+    "median": 0.391,
+    "min": 0.3801,
+    "max": 0.3969,
+    "runs": 3,
+    "ratio": 1.0
+   },
+   "clang": {
+    "median": 0.3715,
+    "min": 0.3693,
+    "max": 0.3836,
+    "runs": 3,
+    "ratio": 0.95
+   },
+   "ref": {
+    "median": 0.3919,
+    "min": 0.3913,
+    "max": 0.3934,
+    "runs": 3,
+    "ratio": 1.002
+   },
+   "ctkc": {
+    "median": 0.5298,
+    "min": 0.5123,
+    "max": 0.5333,
+    "runs": 3,
+    "ratio": 1.355
+   }
+  },
+  "speedtest1": {
+   "gcc": {
+    "median": 1.7384,
+    "min": 1.7195,
+    "max": 1.9453,
+    "runs": 3,
+    "ratio": 1.0
+   },
+   "clang": {
+    "median": 2.0253,
+    "min": 1.7085,
+    "max": 2.1257,
+    "runs": 3,
+    "ratio": 1.165
+   },
+   "ref": {
+    "median": 2.4053,
+    "min": 2.3431,
+    "max": 2.4089,
+    "runs": 3,
+    "ratio": 1.384
+   },
+   "ctkc": {
+    "median": 3.1064,
+    "min": 3.0735,
+    "max": 3.1076,
+    "runs": 3,
+    "ratio": 1.787
+   }
+  },
+  "quickjs": {
+   "gcc": {
+    "median": 1.899,
+    "min": 1.8974,
+    "max": 1.9112,
+    "runs": 3,
+    "ratio": 1.0
+   },
+   "clang": {
+    "median": 1.831,
+    "min": 1.8245,
+    "max": 1.8534,
+    "runs": 3,
+    "ratio": 0.964
+   },
+   "ref": {
+    "median": 2.4453,
+    "min": 2.4337,
+    "max": 2.452,
+    "runs": 3,
+    "ratio": 1.288
+   },
+   "ctkc": {
+    "median": 4.1369,
+    "min": 4.0942,
+    "max": 4.1738,
+    "runs": 3,
+    "ratio": 2.178
+   }
+  },
+  "zlib": {
+   "gcc": {
+    "median": 1.4364,
+    "min": 1.4345,
+    "max": 1.4373,
+    "runs": 3,
+    "ratio": 1.0
+   },
+   "clang": {
+    "median": 1.4277,
+    "min": 1.4269,
+    "max": 1.4292,
+    "runs": 3,
+    "ratio": 0.994
+   },
+   "ref": {
+    "median": 1.5787,
+    "min": 1.5779,
+    "max": 1.5797,
+    "runs": 3,
+    "ratio": 1.099
+   },
+   "ctkc": {
+    "median": 1.9054,
+    "min": 1.9045,
+    "max": 1.9062,
+    "runs": 3,
+    "ratio": 1.327
+   }
+  }
+ }
+}

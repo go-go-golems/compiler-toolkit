@@ -644,3 +644,75 @@ design doc draft"
 
 ### Technical details
 - `bash SCRIPTS/43-embench.sh ~/ctk-uu/embench` (uu, `JOBS=6`); `bash SCRIPTS/20-rw.sh check ~/ctk-uu/rw-ic`.
+
+## Step 9: The timed knockouts, the last gates for the copy prototype, and the ranked list
+
+The last runs finished: the kernel knockouts timed on the reserved core, all 13 real-world knockouts counted,
+inlineCopy's wall time, and the c-testsuite and torture gates with inlineCopy forced on. Two results changed the
+ranked list. Jump threading with CVP is the second most valuable LLVM pass on the interpreters (1.046× overall,
+lua-fib 1.162), and loop passes hardly matter on the real programs (1.009×). The copy prototype passes every gate and
+takes gap 1 on the eight real programs from 1.52× to 1.39× in wall time.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Method items 3 (time the knockouts that matter) and 6–7 (ranked list, design doc).
+**Inferred user intent:** A ranked, evidenced list of what to build next, with one cheap fix already proven.
+**Commit (code):** 91a09be — "apps/c test: the inlineCopy test's baseline turns the prototype off explicitly
+(CTK_C_INLINE_COPY in the environment turned it on)"; this step's data and doc in the next commit
+
+### What I did
+- `16-ko-time.sh ~/ctk-uu/ko-k ~/ctk-uu/results/ctk014-kernels 3 5`: 16 engines × 13 kernels, 3 repetitions of the
+  driver's median of 5, each repetition under 19-uu-timed.sh → `various/kernels/`.
+- `40-rw-ko.sh` → `various/rw/rw-ko.{md,json}` (13 knockouts × 8 workloads, both the Wasm reference and native clang).
+- `20-rw.sh time ~/ctk-uu/rw-ic` → `various/rw/ctk014-rw-ic.json`.
+- c-testsuite and GCC torture with `CTK_C_INLINE_COPY=32` on uu (CTK-008's scripts 12 and 13, as CTK-011's
+  60-uu-corpus-gates.sh runs them) → `~/ctk-uu/gates/ctk014-ic/`.
+- ctk-c's tests with `CTK_C_INLINE_COPY=32 TK_CHECKS=1` on the laptop.
+- The design doc: knockout timings, jump threading, inlineCopy's wall times, the final ranking; `02-inventory.py`
+  rerun with the new kernel timing.
+
+### What worked
+- Kernel timing: `checksum mismatches: []`. On 11 kernels (sieve and binary_trees left out: spreads up to 0.968 and
+  0.381), time / full pipeline on our backend: inline 1.224, all loop passes 1.089, unroll 1.068, loop-rotate 1.057,
+  tailcallelim 1.054, instcombine 1.013, indvars 1.012, jump threading 0.995. ctk-c / clang's Wasm 1.075, with
+  inlineCopy 1.074. Native: novec 1.151, ours 1.201.
+- Real-world knockouts (clang's Wasm on ours, instructions): inline 1.088, jt-cvp 1.046 (lua-fib 1.162, lua-spectral
+  1.093, QuickJS 1.083), instcombine 1.017, unroll-all 1.011, loop-all 1.009, cse-all 1.002, tailcallelim and sccp
+  1.000, loop-rotate and sroa 0.998, licm 0.994, simplifycfg 0.974.
+- inlineCopy wall time, ctk-c / clang's Wasm: lua-fib 1.684 → 1.386, lua-spectral 1.934 → 1.425, lua-tables 1.459 →
+  1.261, lua-strings 1.383 → 1.352, zlib 1.264 → 1.207, QuickJS 1.730 → 1.692, speedtest1 1.286 → 1.291, CoreMark
+  1.554 → 1.552; geomean 1.521 → 1.388. The two timed runs did not overlap (the timing lock): rw-ic 17:07:06–17:09:16,
+  the kernels' repetitions 16:52–17:06:57 and from 17:09:21.
+- Gates with inlineCopy: c-testsuite interp 216, native 217, rv32emu 217; torture interp 1455, native 1455 (the
+  baseline's numbers: `interp: 216 pass {"pass":216,"timeout":1,"compile error":3}`, `native: 1455 pass …`).
+
+### What didn't work
+- ctk-c's tests with `CTK_C_INLINE_COPY=32 TK_CHECKS=1`: `ℹ tests 245 ℹ pass 241 ℹ fail 1 ℹ skipped 3`; the failure
+  was my own new test (`✖ inlineCopy (CTK-014 prototype): …`): its baseline compile read the environment and inlined
+  too, so "without inlineCopy the copies are memory.copy" failed. The baseline now passes `inlineCopy: 0`; the test
+  passes with the variable unset and set to 32 (91a09be).
+- Two of my wait commands moved to the background after 180 s (the tool's limit) and fired duplicate notifications;
+  harmless.
+
+### What I learned
+- Natively, knocking unrolling out makes the kernels faster (0.847 of the time on 11 kernels): LLVM's unrolling pays
+  for our backend (the Wasm arrives unrolled) more than for clang's own x86-64 code.
+- Without SimplifyCFG, both builds execute 2.6% fewer instructions. Its if-conversion trades branches for executed
+  instructions; instruction counts do not show what that is worth in time.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- The ranking weighs real programs over kernels. Loops rank 6th because the real programs barely use them (1.009);
+  on the kernels alone they would rank 3rd.
+
+### What should be done in the future
+- The follow-ups in tasks.md, in the design doc's order.
+
+### Code review instructions
+- `design-doc/01-our-gaps-with-upstream-llvm-decomposition-evidence-and-ranked-recommendations.md`;
+  `various/kernels/`, `various/rw/rw-ko.md`, `various/rw/ctk014-rw-ic.json`, `various/inventory.md`.
+
+### Technical details
+- Kernel timing summary as printed: `various/kernels/ctk014-kernels.md`.

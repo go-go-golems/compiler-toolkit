@@ -220,3 +220,42 @@ S3's `ctk-009/simd-rv32` into this branch. The merged branch passes the whole sp
 ### Remaining requirements and next action
 - Run the timed table on a quiet machine. S4 (PIE, on `ctk-009/pie`, made from S3's branch) is running.
 - A PR for CTK-009 once S4 has decided, stacked on #6 since it carries the RV32 backend.
+
+## Step 5: S4 verified (PIE measured, no lowering) and merged; CTK-009 complete on one branch
+
+S4 (diary `05-diary-pie.md`) probed PIE on the board, added 124 PIE instructions to `packages/rv32` (encoder,
+disassembler, emulator and cycle model), and decided against a PIE lowering, with the numbers in `reference/02-pie-on-the-esp32-p4-semantics-and-costs-measured.md`
+§8. I reran its gates and its board replay, read the decision, and merged `ctk-009/pie` into this branch (dbc8c86, no conflicts).
+
+### Evidence and commits
+- **S4's commits:** 2b65b24 (firmware `pie` command, scripts 40 and 42–44, reference, decision) and 9b2fbdd (packages/rv32 PIE, scripts 41 and
+  45, fixtures, README).
+- **My run on 9b2fbdd** (scratchpad `s4-verify/`):
+  - `npm test` all workspaces with fail 0: apps/wasm 232/232 in both modes, rv32 35/35, and rv32 `test:dist` 35/35;
+  - interpreter, rv32 and rv32-emu: v1 18830 and v2 52811 passed, 0 failed;
+  - `41-pie-check.ts scratchpad/s4/board1/{mem,mem2,sem}.jsonl`: "177 probes, 0 with differences".
+  - A first call without the record files printed "0 probes, 0 with differences". The script needs its inputs as arguments.
+- **The decision**, from the dynamic op mix of the 9 `-msimd128` benchmarks times the measured costs:
+
+  | | geomean over scalar |
+  |---|---|
+  | S3's split | 1.020 |
+  | PIE for every integer v128, stalls not counted | 0.990 |
+  | Unreachable bound, with the cheaper form per op and free moves | 0.938 |
+
+  - Almost all of the gain is chacha20 (11.7%, about 5% once `movi.32.a` stalls are counted) and sha256 (8.8%).
+  - Wasm's wrapping i32 add costs 7 PIE instructions, because PIE's add saturates. Lane moves and splats are free in the split.
+- **The merge** (scratchpad `merge2-verify/`): `npm test` fail 0 everywhere, with apps/wasm at 242/242 in both modes; rv32 `test:dist`
+  ok; native v2 52811 passed, 0 failed, nothing unsupported; rv32-emu v2 52811 passed, 0 failed.
+
+### Noteworthy decisions or failures
+- **I agree with stopping at the decision.** A lowering needs a q-register class in the shared allocator and 16-byte spills. It must keep
+  SAR as global state and avoid q3 (ESP-IDF's context switch skips it, per GBRV-001's reading of the sources). All that for 3% on the
+  geomean. It is worth reopening for 8/16-bit kernels (image and audio processing, quantized inference), measured with such a
+  benchmark first.
+- **The board's raw records live only in the scratchpad** (`s4/board1/*.jsonl`, 2.2 MB). The committed fixture
+  `packages/rv32/test/fixtures/pie-board.json` holds the replayed subset that the tests use.
+
+### Remaining requirements and next action
+- **Timed table:** time the SIMD modules on x86-64 on a quiet machine (`bench/run.ts --simd`, three runs, combined by the minimum median).
+- **Then** open a PR for CTK-009, stacked on #6.

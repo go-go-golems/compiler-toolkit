@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
-import { bindQuery, compile, evaluate, execute, parseQuery, QueryError, SourceError } from '../src/index.ts';
+import { bindQuery, compile, evaluate, execute, metaOf, parseQuery, QueryError, SourceError } from '../src/index.ts';
 import { readDatabase } from '../src/database.ts';
 import { describeBlocks } from '../src/planner.ts';
 
@@ -72,6 +72,30 @@ QUERY big AS SELECT a * 9007199254740991 AS m FROM t;`;
   const reference = evaluate(m, 'total', db);
   const s = execute(physical, 'total', db).rows[0]['n2.s'] as number;
   assert.ok(Math.abs(s - 1) <= reference.bound(reference.rows[0])!['n2.s'], `${s} within the bound of 1`);
+});
+
+// A hash aggregate adds FLOATs in arrival order (PR #3 review); the statistics make it the cheaper aggregate.
+const FLOATS = 'CREATE TABLE t (id INT, g INT, v FLOAT, PRIMARY KEY (id));\nSTATS t ROWS 1000 NDV (g 10);\n';
+const aggregates = (physical: ReturnType<typeof compile>['physical'], query: string) =>
+  physical
+    .fn(query)
+    .values()
+    .map(v => v.kind)
+    .filter(kind => kind.endsWith('agg'));
+const outputs = (m: ReturnType<typeof bindQuery>, query: string, rows: readonly Record<string, unknown>[]) =>
+  rows.map(r => metaOf(m.fn(query)).output.map(c => r[c.id]));
+
+test("a hash aggregate's running sum that overflows falls back to the exact sum", () => {
+  const source = `${FLOATS}QUERY total AS SELECT g, SUM(v) AS s, AVG(v) AS a FROM t GROUP BY g;`;
+  const m = bindQuery(parseQuery(source), source);
+  const { physical } = compile(source);
+  assert.deepEqual(aggregates(physical, 'total'), ['hashagg']);
+  // the magnitudes sum to Number.MAX_VALUE, but in arrival order the running sum passes it
+  const u = 2 ** 971;
+  const db = { t: [Number.MAX_VALUE - 3 * u, 0.75 * u, 0.75 * u, 0.75 * u, 0.75 * u].map((v, i) => [i + 1, 1, v]) };
+  const expected = outputs(m, 'total', evaluate(m, 'total', db).rows);
+  assert.deepEqual(expected, [[1, Number.MAX_VALUE, Number.MAX_VALUE / 5]]);
+  assert.deepEqual(outputs(m, 'total', execute(physical, 'total', db).rows), expected);
 });
 
 test("a compiled operator's history leads back to the SQL text it came from", () => {

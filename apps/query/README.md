@@ -130,7 +130,8 @@ The meaning of these queries is SQL's, with every corner case decided:
   operator evaluates its expressions on every row it is defined on, so whether a query raises does not depend on the
   plan.
 - **`SUM` and `AVG` are exact.** The reference evaluator rounds them exactly (Shewchuk's summation). A hash aggregate
-  adds `FLOAT`s in the order the rows arrive, and its result stays within a proven error bound of the exact one.
+  adds `FLOAT`s in the order the rows arrive, and its result stays within a proven error bound of the exact one. When
+  that running sum overflows although the exact one does not, the hash aggregate adds the group again exactly.
 
 Running the tour on its data:
 

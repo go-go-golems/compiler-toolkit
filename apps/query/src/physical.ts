@@ -12,7 +12,8 @@
 //     and its consumer establishes it (`force`); a merge join forces both sides only when neither is empty.
 //   - A residual that can raise is evaluated on every pair first (SQL's AND is strict: a false key does not excuse
 //     it).
-//   - `hashagg` adds FLOATs in arrival order (a running sum, what a hash table does); `sortagg` adds them exactly.
+//   - `hashagg` adds FLOATs in arrival order (a running sum, what a hash table does), and a group again exactly when
+//     that sum overflows; `sortagg` adds them exactly.
 //     Every other aggregate is exact, as in the reference evaluator.
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { FnOf, ModuleOf, ValueOf } from '@go-go-golems/compiler-toolkit';
@@ -73,7 +74,11 @@ function aggregateValue(a: Agg, rows: readonly Row[], types: ReadonlyMap<ColumnI
     floating = exprType(arg, types, typeError) === 'float';
   if (floating && !Number.isFinite(exactSum(numbers.map(Math.abs))))
     throw new QueryError('overflow', 'sum of magnitudes overflows');
-  const sum = floating && running ? numbers.reduce((s, x) => s + x) : exactSum(numbers);
+  // A running sum can round past Number.MAX_VALUE although the magnitudes' exact sum does not: then the hash
+  // aggregate adds the group again exactly, which is finite (|exact sum| <= the magnitudes' sum), rather than
+  // return a non-finite SUM or AVG that only this plan would give.
+  const inOrder = floating && running ? numbers.reduce((s, x) => s + x) : undefined;
+  const sum = inOrder !== undefined && Number.isFinite(inOrder) ? inOrder : exactSum(numbers);
   if (!floating && !Number.isSafeInteger(sum)) throw new QueryError('overflow', 'integer aggregate overflows');
   return a.fn === 'avg' ? sum / numbers.length : sum;
 }

@@ -15,7 +15,7 @@
 - [ ] setjmp/longjmp on all engines; tests; Emscripten's setjmp/longjmp tests
 
 ## P3 fuzz (agent, `ctk-011/fuzz`)
-- [ ] Csmith differential testing with cvise reduction; YARPGen; the rule checker for the optimizer
+- [ ] Csmith differential testing with cvise reduction; YARPGen; the rule checker for the optimizer (most done; see below)
   - [x] Csmith's runtime headers, pinned (`scripts/41-csmith-runtime.sh`)
   - [x] Differential driver (`scripts/40-csmith.ts`): batch, `--seed` repro, native compile in its own child with a
         timeout, the clang-wasm32 ILP32 arbiter
@@ -30,7 +30,12 @@
   - [x] `scripts/46-narrow-ops.ts`: compound assignment / `?:` on narrow lvalues; finds PR #5's bugs (a) and (b), not
         fixed here (another agent's)
   - [x] uu.local set up (`~/ctk-uu/fuzz`)
-  - [ ] Csmith batches; triage; reduce; fix (batch 1: seeds 100–1099 on uu)
+  - [x] Csmith batch b1 on uu: seeds 100–1099: 803 agreed, 0 differed, 174 discarded, 8 crashed (apps/wasm backends),
+        15 timed out (rv32emu 13, slow interp 2)
+  - [x] `scripts/47-neg-index.ts`: negative index parts into global arrays; finds the offset-fold bug on 05c4489, none
+        on 8b7d3e7 (the fix, ctk-011/sqlite-lua)
+  - [ ] After the ?:, bit-field and offset-fold fixes are merged: 46 and 47 at 0; narrow the checker's 'addr-wrap'
+  - [ ] YARPGen from source on uu (allowed); more Csmith batches with other options
   - [x] YARPGen: what it would take and add (diary Step 7; not built)
 
 ## Later

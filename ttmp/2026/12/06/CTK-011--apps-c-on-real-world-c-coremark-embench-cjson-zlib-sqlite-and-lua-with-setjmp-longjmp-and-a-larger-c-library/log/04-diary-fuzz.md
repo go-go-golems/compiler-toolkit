@@ -1138,3 +1138,109 @@ with `passes: { reassoc: false }`), and `--repo CHECKOUT` to run ctk-c from anot
 
 ### Remaining requirements and next action
 - Batch b1's triage.
+
+## Step 19: Batch b1 on uu — 1,000 Csmith programs, no wrong code; the backends' register allocators; the long rule-checker run
+
+The first full batch (seeds 100–1099, 12 jobs on uu, RV32 emulator on every tenth seed, native compile capped at
+60 s) found no program on which ctk-c's output differs from gcc's. Its failures are apps/wasm's: the x86-64 and RV32
+register allocators fail to converge on some Csmith functions, the x86-64 backend needs over 60 s for 95 of the
+programs, and the RV32 emulator is too slow for 13. The long rule-checker run (5,000 cases per rule) found nothing
+either.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Run the campaign; triage; report what it finds.
+**Inferred user intent:** Know whether ctk-c miscompiles real-looking C, and what else breaks.
+**Commit (code):** N/A (a run; the diary is committed with the next step)
+
+### What I did
+- `17-uu.sh <worktree> fuzz node … 40-csmith.ts --count 1000 --start 100 --jobs 12 --rv32-every 10 --work
+  ~/ctk-uu/fuzz-work/b1`, about 3 hours (the tree of fd2c1b1 + the scripts). The summary:
+  ```
+  csmith: 1000 generated, 174 discarded, 803 agreed, 0 differed, 8 crashed, 0 refused, 15 timed out
+    discarded: {"slow":138,"sanitizer":32,"ILP32":4}
+    crashed in: {"x86-64 backend":11,"rv32 backend/emulator":4}
+    native skipped (x86-64 backend over the timeout) for 95: …
+  ```
+- The 8 crashes: seeds 106, 200, 322, 350, 369, 381, 392, 404; every one is "register allocation did not converge"
+  (x86-64: `func_2`, `func_8`, `func_64`, `func_39`, `func_46`, `func_1`, `func_11`, `func_16`; RV32 at -O0 in
+  200 and 350, through rv32emu). In each, ctk-c's module runs correctly on the interpreter at -O0 and -O1. Some fail at
+  -O0, where no ctk-c optimization runs: apps/wasm's backends, not ctk-c. The modules stay in
+  `uu:~/ctk-uu/fuzz-work/b1/seed-N/` (O0.wasm, O1.wasm, repro.sh).
+- The 15 timeouts: 13 are the RV32 emulator (240 s); seed 922 at -O0 on the interpreter (over 120 s; -O1 77 s: a
+  heavy program); seed 446 at -O1 on the interpreter (over 120 s, -O0 73 s; -O1's compile 55 s): being looked at (Step 20).
+- The ILP32 arbiter discarded 4 programs whose ctk-c output differs from gcc's (LP64) exactly as clang
+  --target=wasm32's does.
+- Discards "slow": gcc -O0's binary runs over 2 s (the interpreter would need minutes). "sanitizer": UBSan/ASan
+  reports, among them misaligned loads through Csmith's packed structs.
+- `45-rule-check.ts --cases 5000 --probe-seeds 10 --seed 7` (laptop, one process): "67 rules and passes, 5000 random
+  cases each (seed 7), 10 seeds per probe, 168.6 s"; 316,276 firings, 313,733 same, 0 differ, 2,543 excused by
+  preconditions (addr-wrap: the 23 offset rules and licm; uninit-read: tre 39, inline 6); every rule fired at least
+  895 times (store16-mask). "no rule or pass changed what a tree does".
+- The batch's processes were pinned to CPUs 0–13, 16–29 from Step 16 on.
+- The last line of the batch's log, after the summary: `17-uu.sh: line 22: --exclude: command not found`, `batch
+  exit 127`: the coordinator's 17-uu.sh changed on disk while bash still read it, after my command had returned. The
+  batch's results are complete.
+
+### Why
+- Csmith at its defaults over a thousand seeds is the broad net; the targeted generators (46, 47) are the narrow ones.
+
+### What worked
+- The native child with its own timeout (Step 6): 95 slow backend compiles cost 60 s each instead of blocking a job.
+
+### What didn't work
+- Nothing of mine; see the 17-uu.sh line above.
+
+### What I learned
+- After f3c73b5 and fd2c1b1, and with PR #7's fixes merged, a thousand Csmith programs at default options find no
+  wrong code in ctk-c. The bugs found since came from the rule checker (tre, combine-stores) and from targeted
+  generators (46: PR #5's two bugs; 47: the offset fold), not from Csmith. Csmith's language subset (no compound
+  `/=`, no GNU extensions, indices from 0) explains part of it.
+
+### What was tricky to build
+- N/A.
+
+### What warrants a second pair of eyes
+- apps/wasm's register allocators: 8 of 1,000 programs, at -O0 too.
+
+### What should be done in the future
+- Hand the backend crashes to whoever owns apps/wasm's backends (seed directories above).
+
+### Code review instructions
+- N/A.
+
+### Technical details
+- Batch output: `uu:~/ctk-uu/fuzz-work/b1/summary-100-1099.json`, `verdicts.jsonl`.
+
+## Step 20: Seed 446 is slow, not wrong; where P3 stands
+
+Seed 446 (batch b1's interpreter timeout at -O1) runs to the end at -O1 with gcc's output in 127 s, against 73 s at
+-O0: slower, not wrong. With each pass after the fixpoint switched off in turn the times are all alike (seven runs at
+once on uu, each including a 55 s compile): no single one of them is the cause, unlike seed 2 (Step 8). What remains
+is inlining or the fixpoint's rules, which `CompileOptions.passes` cannot switch off; a 1.7× slowdown is a performance
+note, not a finding, and I leave it there.
+
+### Evidence and commits
+- On uu: `O1 full: exit 0 same 127 s`; `no-sr: exit 0 same 178 s`, `no-cse … 182 s`, `no-licm … 185 s`,
+  `no-loads … 191 s`, `no-reassoc … 193 s`, `no-tre … 195 s`.
+
+### Noteworthy decisions or failures
+- None.
+
+### Remaining requirements and next action
+- **Run so far:** Csmith 1,003 programs through the driver (3 on the laptop, 1,000 on uu) plus seed reproductions;
+  the rule checker at 5,000 cases per rule (316,276 firings) and in `npm test`; 46-narrow-ops 8,520 cases; 47-neg-index
+  768 cases, also on 05c4489 and 8b7d3e7.
+- **Found and fixed here (each with a test):** tre on the basic-block scheme (f3c73b5, `test/programs/tre-goto.c`);
+  combine-stores crashing under TK_CHECKS=1 (865d019); licm hoisting without bound (fd2c1b1). The checker joined
+  `npm test` (f232007).
+- **Found, fixed elsewhere:** PR #7's if-select (the checker's counterexample, Step 3); PR #5's ?: and bit-field
+  `/=` `%=` (46, being fixed by another agent); the offset fold with negative index parts (47; 8b7d3e7 on
+  ctk-011/sqlite-lua; my 'addr-wrap' excuse in the checker was wrong, Step 17).
+- **Found, not ctk-c's:** apps/wasm's x86-64 and RV32 register allocators do not converge on 8 of 1,000 Csmith
+  programs; the x86-64 backend needs over 60 s for 95 (seed 2's -O0 module: 94 s); the RV32 emulator is too slow for
+  13. Seed directories on uu: `~/ctk-uu/fuzz-work/b1/seed-{106,200,322,350,369,381,392,404}`.
+- **Next:** merge the fixes for ?:, the bit-field `/=` `%=` and the offset fold when they reach a branch I merge, then
+  run 46 and 47 (expect 0) and narrow the checker's 'addr-wrap' excuse; YARPGen built from source on uu (allowed since
+  Step 16; Step 7 says what it takes) as a second generator; more Csmith batches with non-default options
+  (`--no-packed-struct`, so the sanitizer discards drop; larger `--max-funcs`).

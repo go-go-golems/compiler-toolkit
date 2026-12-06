@@ -5,10 +5,12 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildHost } from '../src/native/build.ts';
 import { runScriptNative } from '../src/spec/native.ts';
+import { wasm, I } from './asm.ts';
 
 const work = join(dirname(fileURLToPath(import.meta.url)), '../out/native');
 const host = buildHost(work);
@@ -51,3 +53,27 @@ for (const [name, checked] of [
     assert.deepEqual(r.failures, []);
     assert.ok(r.passed > 0 && r.unsupported === 0, `passed ${r.passed}, unsupported ${r.unsupported}`);
   });
+
+test('an assert_return whose call traps is a failure of that assertion; the script goes on (PR #5 review)', async () => {
+  // the host replies `trap 1 unreachable` to f(); decoding that as result words threw and lost the whole script
+  const dir = join(work, '../test-native-replies');
+  mkdirSync(dir, { recursive: true });
+  const mod = wasm({
+    types: [[[], ['i32']]],
+    funcs: [
+      { type: 0, body: [I.unreachable], export: 'f' },
+      { type: 0, body: [I.i32(42)], export: 'g' },
+    ],
+  });
+  writeFileSync(join(dir, 'replies.wasm'), mod);
+  const ret = (line: number, field: string, value: number) => ({ type: 'assert_return', line, action: { type: 'invoke', field, args: [] }, expected: [{ type: 'i32', value: String(value) }] });
+  const commands = [{ type: 'module', line: 1, filename: 'replies.wasm' }, ret(2, 'f', 1), ret(3, 'g', 42), ret(4, 'g', 43), ret(5, 'nope', 0)];
+  writeFileSync(join(dir, 'replies.json'), JSON.stringify({ commands }));
+  const r = await runScriptNative('replies', { suite: 'v2', dir, work: join(dir, 'plain'), libDir: work, host });
+  assert.equal(r.passed, 2); // the module and g() = 42
+  assert.deepEqual(r.failures, [
+    'replies:2 assert_return: f() = trap 1 unreachable, expected [i32:1]',
+    'replies:4 assert_return: g() = [2a], expected [i32:43]',
+    'replies:5 assert_return: nope() = error no exported function, expected [i32:0]',
+  ]);
+});

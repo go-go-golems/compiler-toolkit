@@ -1,0 +1,34 @@
+// The fourth engine (src/rv32emu.ts): the C library's tests (test/libc/*.c, as libc.test.ts) compiled by ctk-c, then by
+// apps/wasm's RV32 backend, and run on packages/rv32's emulator with the interpreter's WASI host; the same expected
+// output (gcc + glibc's) as on the interpreter. Also a trap and an exit code through the emulator.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { compileProgram } from '../src/index.ts';
+import { fileResolver, libcSources } from '../src/resolve.ts';
+import { runRv32Emu } from '../src/rv32emu.ts';
+import { TRAP_EXIT } from '../src/wasi.ts';
+import { formatRun, testArgs, testStdin } from './libc-format.ts';
+
+const dir = join(dirname(fileURLToPath(import.meta.url)), 'libc');
+const hosted = (path: string, text: string) => compileProgram([{ path, text }], { resolve: fileResolver([], { hosted: true }), libc: libcSources() }).bytes;
+
+for (const p of readdirSync(dir).filter(f => f.endsWith('.c')).sort()) {
+  const file = join(dir, p);
+  test(`rv32emu: ${p}`, () => {
+    const res = runRv32Emu(hosted(file, readFileSync(file, 'utf8')), { args: testArgs(file), stdin: testStdin(file) });
+    assert.equal(formatRun(res.stdout, res.stderr, res.code), readFileSync(file.replace(/\.c$/, '.expected'), 'latin1'));
+  });
+}
+
+test('rv32emu: a trap is exit 134 with the message on stderr; the cycle model counts', () => {
+  const src = '#include <stdio.h>\nint z;\nint main(void) { printf("before\\n"); fflush(stdout); return 1 / z; }\n';
+  const res = runRv32Emu(hosted('/trap.c', src), { model: true });
+  assert.equal(res.code, TRAP_EXIT);
+  assert.equal(res.stdout, 'before\n');
+  assert.equal(res.stderr, 'wasm trap: integer divide by zero\n');
+  assert.ok(res.instret! > 0 && res.cycles! >= res.instret!);
+});

@@ -8,7 +8,7 @@
 //   --interp-runs R      timed calls for wazero's interpreter, at the smaller n_interp (default 3)
 //   --only a,b           a subset of the benchmarks
 //   --engines a,b        a subset of: native, native-novec, wazero-compiler, wazero-compiler+simd, wazero-interpreter
-//                        (default: all but wazero-compiler+simd)
+//                        (default: all but wazero-compiler+simd; a list without wazero keeps --simd from adding it)
 //   --extra NAME=DIR     also time DIR/<bench>.so with the native driver, as engine NAME (repeatable): this is how a
 //                        compiler's output is measured (see README.md, "Plugging in a compiler")
 //   --simd               also time the SIMD modules (<bench>.simd.wasm, built with -msimd128): wazero's compiler on
@@ -312,7 +312,7 @@ interface Options {
   render?: string;
 }
 
-function parseArgs(argv: readonly string[]): Options {
+export function parseArgs(argv: readonly string[]): Options {
   const opts: Options = {
     runs: 9,
     warmup: 1,
@@ -360,7 +360,10 @@ function parseArgs(argv: readonly string[]): Options {
     }
   }
   if (opts.runs < 1 || opts.interpRuns < 1) throw new Error('--runs and --interp-runs must be at least 1');
-  if (opts.simd && !opts.engines.includes('wazero-compiler+simd')) {
+  // --simd adds wazero's SIMD column, unless --engines named a list without any wazero engine (timed runs have left out
+  // wazero since 2026-12-06; the +simd modules of native and of every --extra are timed all the same)
+  const noWazero = argv.includes('--engines') && !opts.engines.some((e) => e.startsWith('wazero'));
+  if (opts.simd && !noWazero && !opts.engines.includes('wazero-compiler+simd')) {
     const i = opts.engines.indexOf('wazero-compiler');
     opts.engines.splice(i < 0 ? opts.engines.length : i + 1, 0, 'wazero-compiler+simd');
   }

@@ -1360,7 +1360,7 @@ class Sema {
       case '__builtin_fmin':
       case '__builtin_fmax':
         n(2);
-        return mk(name.slice(11), [val(0, T.double), val(1, T.double)], T.double);
+        return mk(name.slice(10), [val(0, T.double), val(1, T.double)], T.double);
       case '__builtin_clz':
       case '__builtin_ctz':
       case '__builtin_popcount':

@@ -65,6 +65,8 @@ export interface ModuleOut {
   funcs: FuncOut[];
   /** function indices in table slots 1… (slot 0 is null) */
   table: number[];
+  /** some function calls through a pointer: the module needs a table even when nothing is in it */
+  indirect: boolean;
   /** active data segments */
   data: { offset: number; bytes: Uint8Array }[];
   stackTop: number;
@@ -143,6 +145,7 @@ class ModuleGen {
   declare funcIndex: SymMap<number>;
   declare tableSlot: SymMap<number>;
   declare table: number[];
+  declare indirect: boolean;
   declare addr: SymMap<number>;
   declare strAddr: Map<StrLit, number>;
   declare reachedFuncs: SymSet;
@@ -158,6 +161,7 @@ class ModuleGen {
     this.funcIndex = new SymMap(c);
     this.tableSlot = new SymMap(c);
     this.table = [];
+    this.indirect = false;
     this.addr = new SymMap(c);
     this.strAddr = new Map();
     this.reachedFuncs = new SymSet(c);
@@ -301,7 +305,7 @@ class ModuleGen {
       if (n) exports.push({ name: n, func: this.funcIndex.get(f.sym)! });
     }
     return {
-      types: this.types, imports, funcs, table: this.table, data: segments(bytes, DATA_BASE), stackTop, dataEnd,
+      types: this.types, imports, funcs, table: this.table, indirect: this.indirect, data: segments(bytes, DATA_BASE), stackTop, dataEnd,
       pages: Math.max(1, Math.ceil(stackTop / 65536)), exports, names, addresses: this.addr,
     };
   }
@@ -1147,6 +1151,7 @@ class FuncGen {
     } else {
       const fsig = this.m.sig(e.ft.proto ? e.ft : { ...e.ft, params: e.args.map(a => a.type), proto: true });
       callNode = b.call_indirect(...args, this.gen(e.f), { type: this.m.typeIndex(fsig.params, fsig.results) });
+      this.m.indirect = true;
     }
     if (sret !== null) return this.seq(callNode, this.frameAddr(sret));
     return callNode;

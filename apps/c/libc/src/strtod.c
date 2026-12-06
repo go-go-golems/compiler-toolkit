@@ -131,6 +131,7 @@ typedef struct {
   uint64_t m;
   int e;
   int inf;
+  int inexact; /* set when the result is subnormal or zero: whether it differs from the input (errno ERANGE) */
 } fval;
 
 static void next_up(fval *v, const format *f) {
@@ -160,7 +161,7 @@ static int cmp_x(const big *L, const big *R, uint64_t h, int he) {
 }
 
 /* the value of the format nearest to L / R (L > 0) */
-static fval nearest(const big *L, const big *R, const format *f) {
+static fval nearest_(const big *L, const big *R, const format *f) {
   /* the first candidate: X ≈ (top64(L) / top64(R)) * 2^(bits(L) - bits(R)) */
   double q = (double)big_top64(L) / (double)big_top64(R); /* in (0.5, 2) */
   int k = big_bits(L) - big_bits(R);
@@ -168,7 +169,7 @@ static fval nearest(const big *L, const big *R, const format *f) {
     q /= 2;
     k++;
   } /* q in [0.5, 1): X ≈ q * 2^k */
-  fval v = {0, 0, 0};
+  fval v = {0, 0, 0, 0};
   int e = k - f->mant; /* the unit's exponent when the leading bit is 2^(k-1) */
   uint64_t m = (uint64_t)(q * (double)(1ull << f->mant) + 0.5);
   if (m >= 1ull << f->mant) {
@@ -211,9 +212,15 @@ static fval nearest(const big *L, const big *R, const format *f) {
   return v;
 }
 
+static fval nearest(const big *L, const big *R, const format *f) {
+  fval v = nearest_(L, R, f);
+  if (!v.inf && v.m < 1ull << (f->mant - 1)) v.inexact = cmp_x(L, R, v.m, v.e) != 0;
+  return v;
+}
+
 /* m * 2^e2 (m != 0), and `sticky` when non-zero bits were dropped below m: rounded to the format */
 static fval round_bin(uint64_t m, int e2, int sticky, const format *f) {
-  fval v = {0, 0, 0};
+  fval v = {0, 0, 0, 0};
   while (!(m >> 63)) {
     m <<= 1;
     e2--;
@@ -232,6 +239,7 @@ static fval round_bin(uint64_t m, int e2, int sticky, const format *f) {
       /* far below half of the smallest unit */
       v.m = 0;
       v.e = f->emin;
+      v.inexact = 1;
       return v;
     }
   } else {
@@ -239,6 +247,7 @@ static fval round_bin(uint64_t m, int e2, int sticky, const format *f) {
     rem = m & ((1ull << drop) - 1);
     half = drop ? 1ull << (drop - 1) : 0;
   }
+  v.inexact = (drop && rem) || sticky;
   if (drop && (rem > half || (rem == half && (sticky || (q & 1))))) q++;
   v.m = q;
   v.e = ue;
@@ -268,7 +277,7 @@ static int hexval(int c) {
 /* parse s; *neg, the kind of value (0 zero, 1 finite, 2 inf, 3 nan), and the rounded value in the format */
 static fval parse(const char *s, char **end, const format *f, int *neg, int *kind) {
   const char *p = s;
-  fval v = {0, f->emin, 0};
+  fval v = {0, f->emin, 0, 0};
   *neg = 0;
   *kind = 0;
   if (end) *end = (char *)s;
@@ -370,7 +379,10 @@ static fval parse(const char *s, char **end, const format *f, int *neg, int *kin
     v.inf = 1;
     return v;
   }
-  if (pointpos < -330) return v;
+  if (pointpos < -330) {
+    v.inexact = 1;
+    return v;
+  }
   int E = pointpos - nd;
   big L, R;
   big_set(&L, 0);
@@ -393,7 +405,7 @@ double strtod(const char *restrict s, char **restrict end) {
     if (kind == 1) errno = ERANGE;
     bits = 0x7ff0000000000000ull;
   } else if (v.m < 1ull << 52) {
-    if (kind == 1 && v.m == 0) errno = ERANGE;
+    if (kind == 1 && v.inexact) errno = ERANGE;
     bits = v.m;
   } else
     bits = ((uint64_t)(v.e + 1075) << 52) | (v.m & ((1ull << 52) - 1));
@@ -412,7 +424,7 @@ float strtof(const char *restrict s, char **restrict end) {
     if (kind == 1) errno = ERANGE;
     bits = 0x7f800000u;
   } else if (v.m < 1u << 23) {
-    if (kind == 1 && v.m == 0) errno = ERANGE;
+    if (kind == 1 && v.inexact) errno = ERANGE;
     bits = (uint32_t)v.m;
   } else
     bits = ((uint32_t)(v.e + 150) << 23) | (uint32_t)(v.m & ((1u << 23) - 1));

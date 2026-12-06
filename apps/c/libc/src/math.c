@@ -5,8 +5,8 @@
  *
  *   exp, exp2, log, log2, log10, pow   under 1 ulp (double-double cores, one final rounding; pow is exact when
  *                                      the result is representable, e.g. pow(10, 2) == 100)
- *   sin, cos                           under 1 ulp for |x| < 1.6e6 (Cody-Waite reduction with a 4-part pi/2);
- *                                      larger arguments lose accuracy progressively
+ *   sin, cos                           under 1 ulp: Cody-Waite reduction with a 4-part pi/2 below 2^20, Payne-Hanek
+ *                                      with 1280 bits of 2/pi above (any finite argument)
  *   tan, atan, atan2, asin, acos       within 2 ulps
  *   expm1, log1p, sinh, cosh, tanh,    within 2 ulps
  *   asinh, acosh, atanh, cbrt, hypot
@@ -558,12 +558,100 @@ double hypot(double x, double y) {
 static const double PIO2_1 = 0x1.921fb54400000p+0, PIO2_2 = 0x1.0b4611a600000p-34, PIO2_3 = 0x1.3198a2e000000p-69,
                     PIO2_4 = 0x1.b839a252049c1p-104;
 
+/* the bits of 2/pi after the binary point, 32 to a word: word k holds bits 32k+1 … 32k+32. Computed exactly with
+   integer arithmetic (pi by Machin's formula to 1700 bits, checked against the Gauss-Legendre iteration). */
+static const uint32_t TWO_OVER_PI[40] = {
+    0xa2f9836e, 0x4e441529, 0xfc2757d1, 0xf534ddc0, 0xdb629599, 0x3c439041,
+    0xfe5163ab, 0xdebbc561, 0xb7246e3a, 0x424dd2e0, 0x06492eea, 0x09d1921c,
+    0xfe1deb1c, 0xb129a73e, 0xe88235f5, 0x2ebb4484, 0xe99c7026, 0xb45f7e41,
+    0x3991d639, 0x835339f4, 0x9c845f8b, 0xbdf9283b, 0x1ff897ff, 0xde05980f,
+    0xef2f118b, 0x5a0a6d1f, 0x6d367ecf, 0x27cb09b7, 0x4f463f66, 0x9e5fea2d,
+    0x7527bac7, 0xebe5f17b, 0x3d0739f7, 0x8a5292ea, 0x6bfb5fb1, 0x1f8d5d08,
+    0x56033046, 0xfc7b6bab, 0xf0cfbc20, 0x9af4361d,
+};
+
+/* 32 bits of 2/pi from bit i (i >= 1) on */
+static uint32_t two_over_pi32(int i) {
+  int w = (i - 1) / 32, b = (i - 1) % 32;
+  uint64_t two = (uint64_t)TWO_OVER_PI[w] << 32 | TWO_OVER_PI[w + 1];
+  return (uint32_t)(two >> (32 - b));
+}
+
+/* 64 bits of the 256-bit integer P (8 words, least significant first) from bit pos on (bits below 0 are 0) */
+static uint64_t pbits(const uint32_t *P, int pos) {
+  uint64_t r = 0;
+  for (int k = 63; k >= 0; k--) {
+    int b = pos + k;
+    r = r << 1 | (b >= 0 && b < 256 ? (P[b / 32] >> (b % 32)) & 1 : 0);
+  }
+  return r;
+}
+
+/* Payne-Hanek: |x| = m * 2^e (m < 2^53), and x * 2/pi = m * sum(b_i 2^(e-i)) over the bits b_i of 2/pi. The terms
+   with e - i >= 2 are multiples of 4 and do not change the quadrant or the remainder, so only the bits from
+   s = max(1, e - 1) on are needed: 192 of them, times m, give the quadrant and at least 128 significant bits of the
+   fraction (the closest a double comes to a multiple of pi/2 is about 2^-61 times its size) */
+static int reduce_big(double x, dd *r) {
+  uint64_t u = B(x);
+  uint64_t m = (u & ((1ull << 52) - 1)) | 1ull << 52;
+  int e = (int)((u >> 52) & 0x7ff) - 1075;
+  int s = e - 1 > 1 ? e - 1 : 1;
+  uint32_t W[6], P[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+  for (int k = 0; k < 6; k++) W[5 - k] = two_over_pi32(s + 32 * k); /* least significant first */
+  uint32_t mw[2] = {(uint32_t)m, (uint32_t)(m >> 32)};
+  for (int i = 0; i < 6; i++) {
+    uint64_t c = 0;
+    for (int j = 0; j < 2; j++) {
+      uint64_t t = (uint64_t)W[i] * mw[j] + P[i + j] + c;
+      P[i + j] = (uint32_t)t;
+      c = t >> 32;
+    }
+    P[i + 2] = (uint32_t)c;
+  }
+  /* x * 2/pi = P * 2^(e - s - 191) mod 4: F fraction bits */
+  int F = s + 191 - e;
+  int n = (int)((pbits(P, F) & 3));
+  int neg = 0;
+  if ((P[(F - 1) / 32] >> ((F - 1) % 32)) & 1) {
+    /* the fraction is 1/2 or more: take 1 - fraction, in the next quadrant, negated */
+    uint64_t borrow = 0;
+    for (int k = 0; k < 8; k++) {
+      uint64_t t = (uint64_t)0 - P[k] - borrow;
+      P[k] = (uint32_t)t;
+      borrow = (t >> 32) & 1;
+    }
+    n++;
+    neg = 1;
+  }
+  /* clear the integer bits, find the fraction's top bit */
+  for (int b = F; b < 256; b++) P[b / 32] &= ~(1u << (b % 32));
+  int t = F - 1;
+  while (t >= 0 && !((P[t / 32] >> (t % 32)) & 1)) t--;
+  if (t < 0) {
+    *r = (dd){0, 0};
+    return n & 3;
+  }
+  uint64_t a = pbits(P, t - 63), c = pbits(P, t - 127);
+  double hi = (double)(a >> 11) * scalbn(1.0, t - 52 - F);
+  double lo = (double)(a & 0x7ff) * scalbn(1.0, t - 63 - F) + (double)c * scalbn(1.0, t - 127 - F);
+  dd f = fast_sum(hi, lo);
+  dd y = dd_mul(f, PIO2);
+  if (neg) y = (dd){-y.hi, -y.lo};
+  if (x < 0) {
+    y = (dd){-y.hi, -y.lo};
+    n = -n;
+  }
+  *r = y;
+  return n & 3;
+}
+
 /* x = n * pi/2 + (r.hi + r.lo), |r| <= pi/4 (about) */
 static int reduce(double x, dd *r) {
   if (__builtin_fabs(x) <= PIO4.hi) {
     *r = (dd){x, 0};
     return 0;
   }
+  if (__builtin_fabs(x) >= 0x1p20) return reduce_big(x, r);
   double n = __builtin_rint(x * 0x1.45f306dc9c883p-1); /* 2/pi */
   double a = x - n * PIO2_1;                          /* exact while |n| < 2^20 */
   double b = n * PIO2_2;

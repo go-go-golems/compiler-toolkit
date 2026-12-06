@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { compile, CError } from '../src/index.ts';
+import { compile, CError, decodeSource } from '../src/index.ts';
 import { fileResolver } from '../src/resolve.ts';
 import { run } from '../src/host.ts';
 import { decode, validate } from '@go-go-golems/ctk-wasm';
@@ -62,8 +62,19 @@ test("old-style definitions (C11 6.9.1) and C89's implicit int", () => {
       'static int g(c, x, p) char c; float x; char *p; { return c + (int)(x * 10) + p[0]; }\n' +
       'main() { static n; register i; for (i = 0; i < 3; i++) n += f(i, 10); return n + g(300, 2.5, "A"); }',
   );
-  assert.equal(run(r.bytes).code, (33 + 44 + 25 + 65) & 255);
+  assert.equal(run(r.bytes).code, 33 + 44 + 25 + 65);
   assert.ok(r.warnings.some(w => /t\.c:1:1: warning: type specifier missing, defaults to 'int'/.test(w)), r.warnings.join('\n'));
+});
+
+test("'return;' in a non-void function returns 0 (C89), and the module is valid", () => {
+  const r = c('int f(int x) { if (x) return; return 5; }\nint main(void) { return f(1) * 10 + f(0); }');
+  assert.equal(run(r.bytes).code, 5);
+});
+
+test('source bytes that are not UTF-8 stand for themselves in string literals (as in GCC)', () => {
+  // "\\0\xff" written with a raw 0xff byte, and a valid UTF-8 "é" (two bytes)
+  const src = new Uint8Array([...new TextEncoder().encode('const char s[] = "a'), 0xff, ...new TextEncoder().encode('b\u00e9";\nint main(void) { return sizeof s * 1000 + (unsigned char)s[1]; }')]);
+  assert.equal(run(compile(decodeSource(src), 't.c', { resolve: fileResolver([]) }).bytes).code, 6 * 1000 + 0xff);
 });
 
 test('const objects: pointers to const may change, the objects themselves may not', () => {

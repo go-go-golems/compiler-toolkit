@@ -41,6 +41,36 @@ static void designated_elision(void) {
   printf("\n");
 }
 
+/* bit-fields whose values fit an int promote to int, whatever their declared type (gcc torture bf-sign-2) */
+struct BF { unsigned u3 : 3; unsigned long long ull3 : 3; unsigned u32 : 32; unsigned long long ull35 : 35; };
+static void bitfield_promotion(void) {
+  struct BF x = {0, 0, 0, 0};
+  printf("%d %d %d %d\n", (x.u3 - 2) < 0, (x.ull3 - 2) < 0, (x.u32 - 2) < 0, (x.ull35 - 2) < 0);
+}
+
+/* over-aligned structs through `...` (gcc torture pr92904) */
+struct __attribute__((aligned(32))) V32 { double a, b, c, d; };
+static double over_aligned(int n, ...) {
+  va_list ap;
+  va_start(ap, n);
+  int k = va_arg(ap, int);
+  struct V32 v = va_arg(ap, struct V32);
+  va_end(ap);
+  return k + v.a + v.b * 10 + v.c * 100 + v.d * 1000;
+}
+
+/* __builtin_constant_p of an object's address is 0, of a string literal 1 (gcc torture bcp-1) */
+int some_global;
+static int cp_addr(void) { return __builtin_constant_p(&some_global); }
+static int cp_str(void) { return __builtin_constant_p("hi"); }
+
+/* the right operand of a compound assignment, a call that changes the left one, goes first (gcc torture pr58943) */
+static unsigned cx[1] = {2};
+static unsigned bump(void) {
+  cx[0] |= 128;
+  return 1;
+}
+
 static int no_return(int x) {
   if (x) return 1;
 }
@@ -61,6 +91,12 @@ int main(void) {
   no_return(0);
   printf("survived\n");
   designated_elision();
+  bitfield_promotion();
+  struct V32 v = {1, 2, 3, 4};
+  printf("%g\n", over_aligned(2, 5, v));
+  printf("%d %d\n", cp_addr(), cp_str());
+  cx[0] |= bump();
+  printf("%u\n", cx[0]);
 #define abort "111"
 #pragma push_macro("abort")
 #undef abort

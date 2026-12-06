@@ -658,3 +658,98 @@ before the reference's .so"); 5f285c1 — scripts 50–55 and this diary.
 
 ### Technical details
 - N/A
+
+## Step 9: Native performance — speedtest1 and four Lua scripts in four (five) builds on uu
+
+The timing the user asked for ("we do want native performance measurements") is done. Correctness came first:
+every build gives the same output for every workload, including speedtest1's verification hash at `--size 50`.
+Then all workloads ran under one `19-uu-timed.sh` lock on CPU 15. ctk-c is 1.58× native gcc on speedtest1, and
+1.2–2.6× on the Lua scripts. clang's wasm32 build on the same backend is 1.22× and 0.9–1.4×.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 2 ("we do want native performance measurements") and Step 3 ("move all tests
+from pve to uu which is beefy beefy").
+**Assistant interpretation:** Four builds (gcc -O2, clang -O2, clang --target=wasm32 -O2 and ctk-c -O1 on our x86-64
+backend), fixed workloads, ratios against native gcc, timed only on uu's reserved cores, results JSON in the diary.
+**Inferred user intent:** Know where ctk-c's code stands against native compilers on real programs.
+**Commit (code):** 922de64 — "CTK-011 sqlite-lua: 55-native-perf.sh uses lua-nothrow for wasm-clang and says so in
+its JSON; diary Step 8" (the script); the run used the tree at 922de64.
+
+### What I did
+- `17-uu.sh <worktree> sqlite2 bash ttmp/…/scripts/55-native-perf.sh ~/ctk-uu/results/perf-sqlite-lua-922de64
+  922de64` (the coordinator's 17-uu.sh). The script: the harness's native run of speedtest1, lua and lua-nothrow
+  (wasm builds, checked); gcc 11.4.0 and clang 18.1.8 builds of the same sources (our VFS, SQLITE_OS_OTHER, Lua
+  without LUA_USE_LINUX) in `~/ctk-uu/_third_party/perf-sqlite-lua/`; one untimed run of each command, outputs
+  compared with gcc's; then 3 timed runs each under one lock.
+- Checks (all equal): `Verification Hash: 16501741 bd1c69f4051de5efb1c7cb4647924fee13680e627846fb0d` (speedtest1
+  `--size 50 --memdb`, all four builds); `fib(35) = 9227465`; `spectral(600) = 1.274224131`; `tables(400000): first 6
+  last 999999 sampled-sum 2062708099 keys 329721 found 65848`; `strings(200000): length 3529114 subs 200000 letters
+  1154824 hash 1997748311 found 160000` (all five builds).
+- The timed run: `before: load 23.10 …; cpu 15 at 3796 MHz`, 89 s, `other reserved CPUs during the run: cpu12 2.7%
+  cpu13 0.8% …`, `cpu 15 clock: 3796 MHz before, 3789 MHz after`.
+
+| workload | gcc s | clang | wasm-clang | ctk-c | ctk-c-nothrow |
+|---|--:|--:|--:|--:|--:|
+| speedtest1 --size 50 --memdb | 2.025 | 1.02 | 1.22 | **1.58** | – |
+| lua fib(35) | 0.703 | 1.05 | 1.29* | **2.36** | 2.24 |
+| lua spectral(600) | 0.717 | 1.19 | 1.43* | **2.63** | 2.85 |
+| lua tables(400000) | 1.044 | 0.95 | 0.88* | **1.22** | 1.19 |
+| lua strings(200000) | 0.386 | 0.99 | 1.02* | **1.36** | 1.37 |
+
+Ratios are medians over gcc's median (3 runs each). \* wasm-clang for Lua is **lua-nothrow, a different build of
+Lua** (nothrow.h: a Lua error aborts; no setjmp, which clang cannot compile for wasm32 here): compare it with
+ctk-c-nothrow, the same source through ctk-c. ctk-c is Lua with its setjmp, as the test suite runs it.
+
+The JSON (`~/ctk-uu/results/perf-sqlite-lua-922de64.json` on uu):
+
+```json
+{
+ "label": "922de64", "date": "2026-12-06T15:57:49-05:00", "host": "uu", "gcc": "gcc (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0", "clang": "Ubuntu clang version 18.1.8 (++20240731024944+3b5b5c1ec4a3-1~exp1~20240731145000.144)",
+ "protocol": "19-uu-timed.sh, one reserved CPU; wall time of each process, 3 runs each; median and minimum in seconds; ratio = median / gcc median",
+ "state": "before: load 23.10 18.85 22.39; cpu 15 at 3796 MHz; 2026-12-06T15:56:20-05:00 after: load 19.14 18.74 22.05; 2026-12-06T15:57:49-05:00; 89 s; exit 0 other reserved CPUs during the run: cpu12 2.7% cpu13 0.8% cpu14 0.4% cpu28 0.2% cpu29 0.1% cpu30 0.3% cpu31 0.1%  cpu 15 clock: 3796 MHz before, 3789 MHz after ",
+ "notes": "Lua: wasm-clang is lua-nothrow, a different build of Lua (nothrow.h: a Lua error aborts, no setjmp), because clang has no setjmp for wasm32 without exception handling; ctk-c-nothrow is the ctk-c build of the same source and is the one to compare with wasm-clang; ctk-c is Lua with its setjmp, as the test suite runs it. SQLite: the same source in all four builds (our VFS, SQLITE_OS_OTHER).",
+ "workloads": {
+  "speedtest1": {"gcc": {"median": 2.0249, "min": 2.0090, "ratio": 1.00}, "clang": {"median": 2.0735, "min": 2.0650, "ratio": 1.02}, "wasm-clang": {"median": 2.4607, "min": 2.3715, "ratio": 1.22}, "ctk-c": {"median": 3.1985, "min": 3.1603, "ratio": 1.58}},
+  "lua-fib": {"gcc": {"median": 0.7025, "min": 0.7021, "ratio": 1.00}, "clang": {"median": 0.7365, "min": 0.7343, "ratio": 1.05}, "wasm-clang": {"median": 0.9031, "min": 0.9027, "ratio": 1.29}, "ctk-c": {"median": 1.6560, "min": 1.6518, "ratio": 2.36}, "ctk-c-nothrow": {"median": 1.5727, "min": 1.5726, "ratio": 2.24}},
+  "lua-spectral": {"gcc": {"median": 0.7170, "min": 0.7166, "ratio": 1.00}, "clang": {"median": 0.8552, "min": 0.8492, "ratio": 1.19}, "wasm-clang": {"median": 1.0258, "min": 1.0182, "ratio": 1.43}, "ctk-c": {"median": 1.8830, "min": 1.8742, "ratio": 2.63}, "ctk-c-nothrow": {"median": 2.0398, "min": 2.0379, "ratio": 2.85}},
+  "lua-tables": {"gcc": {"median": 1.0435, "min": 0.9907, "ratio": 1.00}, "clang": {"median": 0.9961, "min": 0.9854, "ratio": 0.95}, "wasm-clang": {"median": 0.9140, "min": 0.9107, "ratio": 0.88}, "ctk-c": {"median": 1.2697, "min": 1.2583, "ratio": 1.22}, "ctk-c-nothrow": {"median": 1.2466, "min": 1.2370, "ratio": 1.19}},
+  "lua-strings": {"gcc": {"median": 0.3857, "min": 0.3772, "ratio": 1.00}, "clang": {"median": 0.3834, "min": 0.3806, "ratio": 0.99}, "wasm-clang": {"median": 0.3952, "min": 0.3930, "ratio": 1.02}, "ctk-c": {"median": 0.5244, "min": 0.5243, "ratio": 1.36}, "ctk-c-nothrow": {"median": 0.5287, "min": 0.5263, "ratio": 1.37}}
+ }
+}
+```
+
+### Why
+- The plan's "Performance against native": every rung with a workload timed in four builds, ratios against gcc.
+
+### What worked
+- The protocol: the reserved CPUs stayed idle (under 3 %), the clock steady, minimum and median within 1–5 %.
+
+### What didn't work
+- N/A (the run passed its checks the first time).
+
+### What I learned
+- On speedtest1 ctk-c is 1.30× clang's wasm32 build (3.199 / 2.461 s): the gap of the compiler alone, since both run
+  through the same backend and WASI host.
+- On Lua's fib and spectral (call- and VM-dispatch-heavy) ctk-c is 1.7–2.0× wasm-clang (ctk-c-nothrow against
+  wasm-clang: 1.57/0.90, 2.04/1.03), on tables and strings 1.35× (library and allocator work, where ctk-c's and
+  clang's modules share ctk-c's C library). The unwind checks cost little: ctk-c against ctk-c-nothrow is within
+  ±8 % (fib 5 % slower, spectral 8 % faster — layout noise as much as checks).
+- wasm-clang beats native gcc on tables (0.88): ctk-c's malloc against glibc's on a GC-heavy table workload, not
+  the code.
+
+### What was tricky to build
+- Keeping the five builds on one source: the native builds use our VFS too, so speedtest1 is the same program in
+  each.
+
+### What warrants a second pair of eyes
+- Three runs per command is enough for these spreads (min vs median ≤ 5 %) but not for differences under ~5 %.
+
+### What should be done in the future
+- The dashboard (coordinator): these numbers next to the kernels'. Where ctk-c loses on Lua: luaV_execute's code
+  (Step 6's br_table helps; the locals of the basic-block scheme are the next suspect).
+
+### Code review instructions
+- `ttmp/…/scripts/55-native-perf.sh`; rerun with the command above (REPS, SQ_SIZE, CLANG override).
+
+### Technical details
+- See the JSON.

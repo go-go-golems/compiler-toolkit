@@ -1,0 +1,1260 @@
+{
+ "schema": "uni",
+ "workbench": "49c5da5",
+ "queries": [
+  {
+   "name": "active_students",
+   "origin": "query active_students (bag)  output: id ← students.id, name ← students.name\nn2   σ students.active = TRUE  [rows 1900]\nn1   └ scan students AS students (id, name, active)  [rows 4000]",
+   "rewritten": "query active_students (bag)  output: id ← students.id, name ← students.name\nn2   σ students.active = TRUE  [rows 1900]\nn1   └ scan students AS students (id, name, active)  [rows 4000]",
+   "joins": {},
+   "physical": "query active_students (bag)  output: id ← students.id, name ← students.name\nn2   filter students.active = TRUE  [rows 1900, cost 4000]\nn1   └ seqscan students AS students (id, name, active)  [rows 4000, cost 4000]\nestimated work 8000",
+   "strategy": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 8000,
+     "syntactic": 8000,
+     "naive": 8000
+    }
+   },
+   "work": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 40,
+     "syntactic": 40,
+     "naive": 40
+    }
+   },
+   "results": [
+    [],
+    [
+     "[5,\"a\"]"
+    ],
+    [
+     "[7,\"a\"]"
+    ],
+    [
+     "[11,\"a\"]",
+     "[3,\"a\"]",
+     "[4,\"b\"]"
+    ],
+    [],
+    [
+     "[1,\"b\"]"
+    ],
+    [
+     "[1,\"b\"]"
+    ],
+    [],
+    [],
+    [],
+    [],
+    [
+     "[3,\"a\"]"
+    ],
+    [],
+    [
+     "[1,\"b\"]",
+     "[10,\"a\"]"
+    ],
+    [],
+    [
+     "[1,\"a\"]",
+     "[7,\"a\"]"
+    ],
+    [
+     "[11,\"b\"]"
+    ],
+    [
+     "[11,\"b\"]",
+     "[3,\"b\"]",
+     "[4,\"a\"]"
+    ],
+    [
+     "[3,\"a\"]",
+     "[6,\"a\"]"
+    ],
+    [],
+    [],
+    [
+     "[1,\"b\"]",
+     "[10,\"b\"]",
+     "[2,\"a\"]",
+     "[9,\"b\"]"
+    ],
+    [],
+    [
+     "[10,\"b\"]"
+    ],
+    [],
+    [],
+    [],
+    [
+     "[11,\"b\"]"
+    ],
+    [],
+    [],
+    [
+     "[10,\"b\"]",
+     "[4,\"a\"]",
+     "[9,\"a\"]"
+    ],
+    [
+     "[10,\"b\"]"
+    ],
+    [
+     "[1,\"b\"]"
+    ],
+    [],
+    [
+     "[0,\"a\"]",
+     "[6,\"a\"]"
+    ],
+    [
+     "[4,\"a\"]"
+    ],
+    [
+     "[11,\"a\"]",
+     "[5,\"b\"]",
+     "[9,\"a\"]"
+    ],
+    [
+     "[6,\"b\"]"
+    ],
+    [
+     "[1,\"b\"]",
+     "[10,\"b\"]",
+     "[6,\"b\"]",
+     "[9,\"a\"]"
+    ],
+    []
+   ]
+  },
+  {
+   "name": "unknown_status",
+   "origin": "query unknown_status (bag)  output: id ← students.id, inactive ← n3.inactive\nn3   π students.id ← students.id, n3.inactive ← NOT students.active  [rows 200]\nn2   └ σ students.active IS NULL  [rows 200]\nn1     └ scan students AS students (id, name, active)  [rows 4000]",
+   "rewritten": "query unknown_status (bag)  output: id ← students.id, inactive ← n3.inactive\nn3   π students.id ← students.id, n3.inactive ← NOT students.active  [rows 200]\nn2   └ σ students.active IS NULL  [rows 200]\nn1     └ scan students AS students (id, active)  [rows 4000]",
+   "joins": {},
+   "physical": "query unknown_status (bag)  output: id ← students.id, inactive ← n3.inactive\nn3   project students.id ← students.id, n3.inactive ← NOT students.active  [rows 200, cost 200]\nn2   └ filter students.active IS NULL  [rows 200, cost 4000]\nn1     └ seqscan students AS students (id, active)  [rows 4000, cost 4000]\nestimated work 8200",
+   "strategy": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 8200,
+     "syntactic": 8200,
+     "naive": 8200
+    }
+   },
+   "work": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 43,
+     "syntactic": 43,
+     "naive": 43
+    }
+   },
+   "results": [
+    [],
+    [],
+    [
+     "[1,null]",
+     "[4,null]",
+     "[9,null]"
+    ],
+    [
+     "[9,null]"
+    ],
+    [],
+    [],
+    [],
+    [
+     "[0,null]"
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     "[2,null]",
+     "[9,null]"
+    ],
+    [],
+    [
+     "[10,null]"
+    ],
+    [
+     "[2,null]"
+    ],
+    [],
+    [
+     "[8,null]"
+    ],
+    [],
+    [
+     "[11,null]",
+     "[3,null]",
+     "[7,null]"
+    ],
+    [
+     "[7,null]"
+    ],
+    [],
+    [
+     "[1,null]"
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     "[0,null]",
+     "[1,null]",
+     "[2,null]"
+    ],
+    [],
+    [],
+    [
+     "[2,null]"
+    ],
+    [],
+    [],
+    [],
+    [],
+    [
+     "[11,null]"
+    ],
+    [
+     "[8,null]"
+    ],
+    [
+     "[6,null]"
+    ]
+   ]
+  },
+  {
+   "name": "graded",
+   "origin": "query graded (bag)  output: student ← enrollment.student, course ← enrollment.course, grade ← enrollment.grade\nn2   σ enrollment.grade IS NOT NULL  [rows 10800]\nn1   └ scan enrollment AS enrollment (student, course, grade)  [rows 12000]",
+   "rewritten": "query graded (bag)  output: student ← enrollment.student, course ← enrollment.course, grade ← enrollment.grade\nn2   σ enrollment.grade IS NOT NULL  [rows 10800]\nn1   └ scan enrollment AS enrollment (student, course, grade)  [rows 12000]",
+   "joins": {},
+   "physical": "query graded (bag)  output: student ← enrollment.student, course ← enrollment.course, grade ← enrollment.grade\nn2   filter enrollment.grade IS NOT NULL  [rows 10800, cost 12000]\nn1   └ seqscan enrollment AS enrollment (student, course, grade)  [rows 12000, cost 12000]\nestimated work 24000",
+   "strategy": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 24000,
+     "syntactic": 24000,
+     "naive": 24000
+    }
+   },
+   "work": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 120,
+     "syntactic": 120,
+     "naive": 120
+    }
+   },
+   "results": [
+    [],
+    [
+     "[4,1,4]"
+    ],
+    [
+     "[1,10,-10000000000000000]",
+     "[10,4,0.1]",
+     "[11,7,3]",
+     "[5,6,-10000000000000000]",
+     "[8,11,1]"
+    ],
+    [
+     "[4,5,0]",
+     "[6,5,4]"
+    ],
+    [
+     "[5,4,0]",
+     "[6,9,-10000000000000000]"
+    ],
+    [
+     "[0,1,0]",
+     "[1,0,5]"
+    ],
+    [
+     "[1,6,0]",
+     "[6,6,5]"
+    ],
+    [
+     "[5,5,0.1]",
+     "[9,3,0]"
+    ],
+    [
+     "[1,9,3]",
+     "[3,3,3]",
+     "[5,7,-10000000000000000]"
+    ],
+    [
+     "[10,5,1]",
+     "[11,1,-10000000000000000]"
+    ],
+    [],
+    [
+     "[2,2,3]",
+     "[4,4,2]"
+    ],
+    [
+     "[1,6,3]",
+     "[3,5,3]",
+     "[3,7,0]",
+     "[3,9,4]",
+     "[4,6,0]"
+    ],
+    [
+     "[1,2,4]"
+    ],
+    [
+     "[11,0,-10000000000000000]"
+    ],
+    [
+     "[0,5,4]",
+     "[7,11,3]",
+     "[8,0,0]"
+    ],
+    [
+     "[7,11,4]",
+     "[9,10,0.1]"
+    ],
+    [
+     "[11,10,0]",
+     "[5,9,3]"
+    ],
+    [
+     "[3,1,0]",
+     "[6,6,10000000000000000]",
+     "[6,8,10000000000000000]"
+    ],
+    [
+     "[0,5,10000000000000000]",
+     "[0,8,0]",
+     "[11,2,0]",
+     "[11,3,5]",
+     "[2,2,3]",
+     "[3,10,0.1]"
+    ],
+    [
+     "[2,10,1]",
+     "[2,2,5]",
+     "[4,11,1]",
+     "[6,4,0]",
+     "[9,7,1]"
+    ],
+    [
+     "[10,0,-10000000000000000]",
+     "[5,1,2]",
+     "[6,5,3]",
+     "[7,8,0]"
+    ],
+    [
+     "[3,10,0]",
+     "[4,10,4]",
+     "[7,9,1]"
+    ],
+    [
+     "[0,0,5]",
+     "[4,7,4]",
+     "[8,9,0]",
+     "[9,7,0]"
+    ],
+    [],
+    [
+     "[2,6,0.1]",
+     "[4,10,2]"
+    ],
+    [
+     "[0,0,4]",
+     "[5,7,1]",
+     "[7,6,0]"
+    ],
+    [
+     "[1,4,-10000000000000000]",
+     "[3,8,10000000000000000]",
+     "[4,10,10000000000000000]",
+     "[9,7,0]"
+    ],
+    [
+     "[11,8,0]",
+     "[6,6,10000000000000000]",
+     "[6,7,0]",
+     "[8,1,3]"
+    ],
+    [
+     "[9,8,10000000000000000]"
+    ],
+    [
+     "[0,5,3]",
+     "[7,1,5]"
+    ],
+    [
+     "[9,2,-10000000000000000]"
+    ],
+    [
+     "[10,7,0.1]",
+     "[6,2,2]"
+    ],
+    [
+     "[1,4,5]",
+     "[8,9,4]"
+    ],
+    [],
+    [
+     "[8,11,10000000000000000]"
+    ],
+    [
+     "[0,3,4]"
+    ],
+    [
+     "[3,11,0.1]",
+     "[3,9,-10000000000000000]"
+    ],
+    [
+     "[1,8,5]",
+     "[7,8,-10000000000000000]",
+     "[8,11,5]"
+    ],
+    [
+     "[3,5,3]"
+    ]
+   ]
+  },
+  {
+   "name": "names_by_course",
+   "origin": "query names_by_course (ordered)  output: name ← s.name, title ← c.title\nn6   τ title ASC, name DESC, name ASC, title ASC  [rows 12000]\nn5   └ ⋈ e.course = c.id  [rows 12000]\nn3     ├ ⋈ s.id = e.student  [rows 12000]\nn1     │ ├ scan students AS s (id, name, active)  [rows 4000]\nn2     │ └ scan enrollment AS e (student, course, grade)  [rows 12000]\nn4     └ scan courses AS c (id, title, credits)  [rows 60]",
+   "rewritten": "query names_by_course (ordered)  output: name ← s.name, title ← c.title\nn6   τ title ASC, name DESC, name ASC, title ASC  [rows 12000]\nn5   └ ⋈ e.course = c.id  [rows 12000]\nn3     ├ ⋈ s.id = e.student  [rows 12000]\nn1     │ ├ scan students AS s (id, name)  [rows 4000]\nn2     │ └ scan enrollment AS e (student, course)  [rows 12000]\nn4     └ scan courses AS c (id, title)  [rows 60]",
+   "joins": {
+    "n5": {
+     "join": [
+      {
+       "join": [
+        {
+         "leaf": "n1"
+        },
+        {
+         "leaf": "n2"
+        }
+       ]
+      },
+      {
+       "leaf": "n4"
+      }
+     ]
+    }
+   },
+   "physical": "query names_by_course (ordered)  output: name ← s.name, title ← c.title\nn6   sort title ASC, name DESC, name ASC, title ASC  [rows 12000, cost 168000]\nn5   └ hashjoin build right; keys e.course = c.id  [rows 12000, cost 24120]\nn3     ├ hashjoin build left; keys s.id = e.student  [rows 12000, cost 32000]\nn1     │ ├ seqscan students AS s (id, name)  [rows 4000, cost 4000]\nn2     │ └ seqscan enrollment AS e (student, course)  [rows 12000, cost 12000]\nn4     └ seqscan courses AS c (id, title)  [rows 60, cost 60]\nestimated work 240180",
+   "strategy": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 240180,
+     "syntactic": 240180,
+     "naive": 48904060
+    }
+   },
+   "work": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 161,
+     "syntactic": 183,
+     "naive": 1282
+    }
+   },
+   "results": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     "[\"b\",\"a\"]"
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     "[\"b\",\"a\"]",
+     "[\"b\",\"a\"]"
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     "[\"b\",\"a\"]"
+    ],
+    []
+   ]
+  },
+  {
+   "name": "course_stats",
+   "origin": "query course_stats (ordered)  output: course ← enrollment.course, enrolled ← n2.enrolled, graded ← n2.graded, score ← n2.score, low ← n2.low, high ← n2.high\nn5   λ 5  [rows 5]\nn4   └ τ score DESC, course ASC, enrolled ASC, graded ASC, score ASC, low ASC, high ASC  [rows 20]\nn3     └ σ n2.score >= 3  [rows 20]\nn2       └ γ group enrollment.course; enrolled = count(*), graded = count(enrollment.grade), score = avg(enrollment.grade), low = min(enrollment.grade), high = max(enrollment.grade)  [rows 60]\nn1         └ scan enrollment AS enrollment (student, course, grade)  [rows 12000]",
+   "rewritten": "query course_stats (ordered)  output: course ← enrollment.course, enrolled ← n2.enrolled, graded ← n2.graded, score ← n2.score, low ← n2.low, high ← n2.high\nn5   λ 5  [rows 5]\nn4   └ τ score DESC, course ASC, enrolled ASC, graded ASC, score ASC, low ASC, high ASC  [rows 20]\nn3     └ σ n2.score >= 3  [rows 20]\nn2       └ γ group enrollment.course; enrolled = count(*), graded = count(enrollment.grade), score = avg(enrollment.grade), low = min(enrollment.grade), high = max(enrollment.grade)  [rows 60]\nn1         └ scan enrollment AS enrollment (course, grade)  [rows 12000]",
+   "joins": {},
+   "physical": "query course_stats (ordered)  output: course ← enrollment.course, enrolled ← n2.enrolled, graded ← n2.graded, score ← n2.score, low ← n2.low, high ← n2.high\nn5   limit 5  [rows 5, cost 5]\nn4   └ sort score DESC, course ASC, enrolled ASC, graded ASC, score ASC, low ASC, high ASC  [rows 20, cost 100]\nn3     └ filter n2.score >= 3  [rows 20, cost 60]\nn2       └ sortagg group enrollment.course; enrolled = count(*), graded = count(enrollment.grade), score = avg(enrollment.grade), low = min(enrollment.grade), high = max(enrollment.grade)  [rows 60, cost 12000]\nn2.sort.n1       └ sort (enforcer) course ASC  [rows 12000, cost 168000]\nn1           └ seqscan enrollment AS enrollment (course, grade)  [rows 12000, cost 12000]\nestimated work 192165",
+   "strategy": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 192165,
+     "syntactic": 192165,
+     "naive": 192165
+    }
+   },
+   "work": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 605,
+     "syntactic": 605,
+     "naive": 605
+    }
+   },
+   "results": [
+    [],
+    [
+     "[1,1,1,4,4,4]"
+    ],
+    [
+     "[7,1,1,3,3,3]"
+    ],
+    [],
+    [],
+    [
+     "[0,1,1,5,5,5]"
+    ],
+    [],
+    [],
+    [
+     "[3,1,1,3,3,3]",
+     "[9,1,1,3,3,3]"
+    ],
+    [],
+    [],
+    [
+     "[2,1,1,3,3,3]"
+    ],
+    [
+     "[9,1,1,4,4,4]",
+     "[5,1,1,3,3,3]"
+    ],
+    [
+     "[2,1,1,4,4,4]"
+    ],
+    [],
+    [
+     "[5,1,1,4,4,4]",
+     "[11,1,1,3,3,3]"
+    ],
+    [
+     "[11,1,1,4,4,4]"
+    ],
+    [
+     "[9,1,1,3,3,3]"
+    ],
+    [
+     "[6,1,1,10000000000000000,10000000000000000,10000000000000000]",
+     "[8,1,1,10000000000000000,10000000000000000,10000000000000000]"
+    ],
+    [
+     "[5,1,1,10000000000000000,10000000000000000,10000000000000000]",
+     "[3,1,1,5,5,5]"
+    ],
+    [
+     "[2,1,1,5,5,5]"
+    ],
+    [
+     "[5,2,1,3,3,3]"
+    ],
+    [],
+    [
+     "[0,2,1,5,5,5]"
+    ],
+    [],
+    [],
+    [
+     "[0,1,1,4,4,4]"
+    ],
+    [
+     "[8,1,1,10000000000000000,10000000000000000,10000000000000000]",
+     "[10,1,1,10000000000000000,10000000000000000,10000000000000000]"
+    ],
+    [
+     "[6,1,1,10000000000000000,10000000000000000,10000000000000000]",
+     "[1,1,1,3,3,3]"
+    ],
+    [
+     "[8,1,1,10000000000000000,10000000000000000,10000000000000000]"
+    ],
+    [
+     "[1,1,1,5,5,5]",
+     "[5,1,1,3,3,3]"
+    ],
+    [],
+    [],
+    [
+     "[4,1,1,5,5,5]",
+     "[9,1,1,4,4,4]"
+    ],
+    [],
+    [
+     "[11,1,1,10000000000000000,10000000000000000,10000000000000000]"
+    ],
+    [
+     "[3,1,1,4,4,4]"
+    ],
+    [],
+    [
+     "[11,1,1,5,5,5]"
+    ],
+    [
+     "[5,1,1,3,3,3]"
+    ]
+   ]
+  },
+  {
+   "name": "distinct_credits",
+   "origin": "query distinct_credits (ordered)  output: doubled ← n2.doubled\nn4   τ doubled + 1 ASC, doubled ASC  [rows 60]\nn3   └ δ  [rows 60]\nn2     └ π n2.doubled ← courses.credits * 2  [rows 60]\nn1       └ scan courses AS courses (id, title, credits)  [rows 60]",
+   "rewritten": "query distinct_credits (ordered)  output: doubled ← n2.doubled\nn4   τ doubled + 1 ASC, doubled ASC  [rows 60]\nn3   └ δ  [rows 60]\nn2     └ π n2.doubled ← courses.credits * 2  [rows 60]\nn1       └ scan courses AS courses (credits)  [rows 60]",
+   "joins": {},
+   "physical": "query distinct_credits (ordered)  output: doubled ← n2.doubled\nn4   sort doubled + 1 ASC, doubled ASC  [rows 60, cost 360]\nn3   └ hashdistinct  [rows 60, cost 60]\nn2     └ project n2.doubled ← courses.credits * 2  [rows 60, cost 60]\nn1       └ seqscan courses AS courses (credits)  [rows 60, cost 60]\nestimated work 540",
+   "strategy": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 540,
+     "syntactic": 540,
+     "naive": 540
+    }
+   },
+   "work": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 3,
+     "syntactic": 3,
+     "naive": 3
+    }
+   },
+   "results": [
+    [],
+    [
+     "[4]"
+    ],
+    [],
+    [
+     "[0]",
+     "[2]",
+     "[4]"
+    ],
+    [
+     "[0]",
+     "[2]"
+    ],
+    [
+     "[0]"
+    ],
+    [],
+    [
+     "[2]"
+    ],
+    [
+     "[2]",
+     "[4]"
+    ],
+    [
+     "[4]"
+    ],
+    [
+     "[0]",
+     "[4]"
+    ],
+    [
+     "[2]"
+    ],
+    [],
+    [
+     "[0]",
+     "[2]",
+     "[4]"
+    ],
+    [
+     "[0]",
+     "[2]"
+    ],
+    [
+     "[0]",
+     "[2]"
+    ],
+    [],
+    [
+     "[2]"
+    ],
+    [
+     "[2]"
+    ],
+    [
+     "[2]",
+     "[4]"
+    ],
+    [
+     "[0]",
+     "[2]"
+    ],
+    [
+     "[0]",
+     "[4]"
+    ],
+    [
+     "[0]",
+     "[2]"
+    ],
+    [
+     "[0]",
+     "[2]",
+     "[4]"
+    ],
+    [
+     "[4]"
+    ],
+    [
+     "[0]",
+     "[4]"
+    ],
+    [
+     "[0]",
+     "[4]"
+    ],
+    [],
+    [
+     "[0]",
+     "[2]",
+     "[4]"
+    ],
+    [
+     "[0]",
+     "[2]",
+     "[4]"
+    ],
+    [
+     "[2]",
+     "[4]"
+    ],
+    [
+     "[0]"
+    ],
+    [
+     "[0]",
+     "[2]",
+     "[4]"
+    ],
+    [
+     "[0]",
+     "[2]",
+     "[4]"
+    ],
+    [
+     "[4]"
+    ],
+    [
+     "[4]"
+    ],
+    [
+     "[0]",
+     "[4]"
+    ],
+    [
+     "[0]",
+     "[2]",
+     "[4]"
+    ],
+    [
+     "[0]",
+     "[2]"
+    ],
+    [
+     "[0]",
+     "[2]",
+     "[4]"
+    ]
+   ]
+  },
+  {
+   "name": "credits_by_student",
+   "origin": "query credits_by_student (ordered)  output: student ← e.student, credits ← n4.credits\nn6   τ credits DESC, student ASC, credits ASC  [rows 1333.3333333333333]\nn5   └ σ n4.credits >= 9  [rows 1333.3333333333333]\nn4     └ γ group e.student; credits = sum(c.credits)  [rows 4000]\nn3       └ ⋈ e.course = c.id  [rows 12000]\nn1         ├ scan enrollment AS e (student, course, grade)  [rows 12000]\nn2         └ scan courses AS c (id, title, credits)  [rows 60]",
+   "rewritten": "query credits_by_student (ordered)  output: student ← e.student, credits ← n4.credits\nn6   τ credits DESC, student ASC, credits ASC  [rows 1333.3333333333333]\nn5   └ σ n4.credits >= 9  [rows 1333.3333333333333]\nn4     └ γ group e.student; credits = sum(c.credits)  [rows 4000]\nn3       └ ⋈ e.course = c.id  [rows 12000]\nn1         ├ scan enrollment AS e (student, course)  [rows 12000]\nn2         └ scan courses AS c (id, credits)  [rows 60]",
+   "joins": {
+    "n3": {
+     "join": [
+      {
+       "leaf": "n1"
+      },
+      {
+       "leaf": "n2"
+      }
+     ]
+    }
+   },
+   "physical": "query credits_by_student (ordered)  output: student ← e.student, credits ← n4.credits\nn6   sort credits DESC, student ASC, credits ASC  [rows 1333.3333333333333, cost 14666.666666666666]\nn5   └ filter n4.credits >= 9  [rows 1333.3333333333333, cost 4000]\nn4     └ hashagg group e.student; credits = sum(c.credits)  [rows 4000, cost 12000]\nn3       └ hashjoin build right; keys e.course = c.id  [rows 12000, cost 24120]\nn1         ├ seqscan enrollment AS e (student, course)  [rows 12000, cost 12000]\nn2         └ seqscan courses AS c (id, credits)  [rows 60, cost 60]\nestimated work 66846.66666666667",
+   "strategy": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 66846.66666666667,
+     "syntactic": 66846.66666666667,
+     "naive": 930726.6666666666
+    }
+   },
+   "work": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 123,
+     "syntactic": 123,
+     "naive": 123
+    }
+   },
+   "results": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+   ]
+  },
+  {
+   "name": "grade_report",
+   "origin": "query grade_report (ordered)  output: student ← e.student, grade ← e.grade, masked ← n2.masked, note ← n2.note\nn3   τ grade DESC, student ASC, student ASC, grade ASC, masked ASC, note ASC  [rows 12000]\nn2   └ π e.student ← e.student, e.grade ← e.grade, n2.masked ← FALSE AND e.grade > 3, n2.note ← NULL  [rows 12000]\nn1     └ scan enrollment AS e (student, course, grade)  [rows 12000]",
+   "rewritten": "query grade_report (ordered)  output: student ← e.student, grade ← e.grade, masked ← n2.masked, note ← n2.note\nn3   τ grade DESC, student ASC, student ASC, grade ASC, masked ASC, note ASC  [rows 12000]\nn2   └ π e.student ← e.student, e.grade ← e.grade, n2.masked ← FALSE AND e.grade > 3, n2.note ← NULL  [rows 12000]\nn1     └ scan enrollment AS e (student, grade)  [rows 12000]",
+   "joins": {},
+   "physical": "query grade_report (ordered)  output: student ← e.student, grade ← e.grade, masked ← n2.masked, note ← n2.note\nn3   sort grade DESC, student ASC, student ASC, grade ASC, masked ASC, note ASC  [rows 12000, cost 168000]\nn2   └ project e.student ← e.student, e.grade ← e.grade, n2.masked ← FALSE AND e.grade > 3, n2.note ← NULL  [rows 12000, cost 12000]\nn1     └ seqscan enrollment AS e (student, grade)  [rows 12000, cost 12000]\nestimated work 192000",
+   "strategy": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 192000,
+     "syntactic": 192000,
+     "naive": 192000
+    }
+   },
+   "work": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 480,
+     "syntactic": 480,
+     "naive": 480
+    }
+   },
+   "results": [
+    [],
+    [
+     "[4,4,false,null]"
+    ],
+    [
+     "[11,3,false,null]",
+     "[8,1,false,null]",
+     "[10,0.1,false,null]",
+     "[1,-10000000000000000,false,null]",
+     "[5,-10000000000000000,false,null]",
+     "[10,null,false,null]"
+    ],
+    [
+     "[6,4,false,null]",
+     "[4,0,false,null]"
+    ],
+    [
+     "[5,0,false,null]",
+     "[6,-10000000000000000,false,null]"
+    ],
+    [
+     "[1,5,false,null]",
+     "[0,0,false,null]"
+    ],
+    [
+     "[6,5,false,null]",
+     "[1,0,false,null]"
+    ],
+    [
+     "[5,0.1,false,null]",
+     "[9,0,false,null]"
+    ],
+    [
+     "[1,3,false,null]",
+     "[3,3,false,null]",
+     "[5,-10000000000000000,false,null]",
+     "[11,null,false,null]"
+    ],
+    [
+     "[10,1,false,null]",
+     "[11,-10000000000000000,false,null]",
+     "[9,null,false,null]"
+    ],
+    [],
+    [
+     "[2,3,false,null]",
+     "[4,2,false,null]",
+     "[0,null,false,null]",
+     "[9,null,false,null]"
+    ],
+    [
+     "[3,4,false,null]",
+     "[1,3,false,null]",
+     "[3,3,false,null]",
+     "[3,0,false,null]",
+     "[4,0,false,null]"
+    ],
+    [
+     "[1,4,false,null]",
+     "[8,null,false,null]"
+    ],
+    [
+     "[11,-10000000000000000,false,null]"
+    ],
+    [
+     "[0,4,false,null]",
+     "[7,3,false,null]",
+     "[8,0,false,null]",
+     "[5,null,false,null]"
+    ],
+    [
+     "[7,4,false,null]",
+     "[9,0.1,false,null]"
+    ],
+    [
+     "[5,3,false,null]",
+     "[11,0,false,null]",
+     "[2,null,false,null]",
+     "[3,null,false,null]",
+     "[4,null,false,null]"
+    ],
+    [
+     "[6,10000000000000000,false,null]",
+     "[6,10000000000000000,false,null]",
+     "[3,0,false,null]"
+    ],
+    [
+     "[0,10000000000000000,false,null]",
+     "[11,5,false,null]",
+     "[2,3,false,null]",
+     "[3,0.1,false,null]",
+     "[0,0,false,null]",
+     "[11,0,false,null]"
+    ],
+    [
+     "[2,5,false,null]",
+     "[2,1,false,null]",
+     "[4,1,false,null]",
+     "[9,1,false,null]",
+     "[6,0,false,null]",
+     "[6,null,false,null]"
+    ],
+    [
+     "[6,3,false,null]",
+     "[5,2,false,null]",
+     "[7,0,false,null]",
+     "[10,-10000000000000000,false,null]",
+     "[8,null,false,null]",
+     "[10,null,false,null]"
+    ],
+    [
+     "[4,4,false,null]",
+     "[7,1,false,null]",
+     "[3,0,false,null]"
+    ],
+    [
+     "[0,5,false,null]",
+     "[4,4,false,null]",
+     "[8,0,false,null]",
+     "[9,0,false,null]",
+     "[0,null,false,null]",
+     "[3,null,false,null]"
+    ],
+    [],
+    [
+     "[4,2,false,null]",
+     "[2,0.1,false,null]"
+    ],
+    [
+     "[0,4,false,null]",
+     "[5,1,false,null]",
+     "[7,0,false,null]",
+     "[0,null,false,null]",
+     "[11,null,false,null]"
+    ],
+    [
+     "[3,10000000000000000,false,null]",
+     "[4,10000000000000000,false,null]",
+     "[9,0,false,null]",
+     "[1,-10000000000000000,false,null]",
+     "[1,null,false,null]",
+     "[2,null,false,null]"
+    ],
+    [
+     "[6,10000000000000000,false,null]",
+     "[8,3,false,null]",
+     "[6,0,false,null]",
+     "[11,0,false,null]",
+     "[7,null,false,null]",
+     "[7,null,false,null]"
+    ],
+    [
+     "[9,10000000000000000,false,null]"
+    ],
+    [
+     "[7,5,false,null]",
+     "[0,3,false,null]"
+    ],
+    [
+     "[9,-10000000000000000,false,null]"
+    ],
+    [
+     "[6,2,false,null]",
+     "[10,0.1,false,null]",
+     "[7,null,false,null]"
+    ],
+    [
+     "[1,5,false,null]",
+     "[8,4,false,null]"
+    ],
+    [],
+    [
+     "[8,10000000000000000,false,null]",
+     "[10,null,false,null]"
+    ],
+    [
+     "[0,4,false,null]"
+    ],
+    [
+     "[3,0.1,false,null]",
+     "[3,-10000000000000000,false,null]"
+    ],
+    [
+     "[1,5,false,null]",
+     "[8,5,false,null]",
+     "[7,-10000000000000000,false,null]",
+     "[8,null,false,null]"
+    ],
+    [
+     "[3,3,false,null]"
+    ]
+   ]
+  },
+  {
+   "name": "department_load",
+   "origin": "query department_load (ordered)  output: label ← d.label, n ← n11.n\nn12  τ n DESC, label ASC, n ASC  [rows 12]\nn11  └ γ group d.label; n = count(*)  [rows 12]\nn10    └ σ o.year >= 2025 AND s.active  [rows 7600]\nn9       └ ⋈ s.id = e.student  [rows 48000]\nn7         ├ ⋈ e.course = c.id  [rows 48000]\nn5         │ ├ ⋈ c.id = o.course  [rows 240]\nn3         │ │ ├ ⋈ o.department = d.id  [rows 240]\nn1         │ │ │ ├ scan departments AS d (id, label)  [rows 12]\nn2         │ │ │ └ scan offerings AS o (course, department, year)  [rows 240]\nn4         │ │ └ scan courses AS c (id, title, credits)  [rows 60]\nn6         │ └ scan enrollment AS e (student, course, grade)  [rows 12000]\nn8         └ scan students AS s (id, name, active)  [rows 4000]",
+   "rewritten": "query department_load (ordered)  output: label ← d.label, n ← n11.n\nn12  τ n DESC, label ASC, n ASC  [rows 12]\nn11  └ γ group d.label; n = count(*)  [rows 12]\nn9     └ ⋈ s.id = e.student  [rows 7600]\nn7       ├ ⋈ e.course = c.id  [rows 16000]\nn5       │ ├ ⋈ c.id = o.course  [rows 80]\nn3       │ │ ├ ⋈ o.department = d.id  [rows 80]\nn1       │ │ │ ├ scan departments AS d (id, label)  [rows 12]\nn10      │ │ │ └ σ o.year >= 2025  [rows 80]\nn2       │ │ │   └ scan offerings AS o (course, department, year)  [rows 240]\nn4       │ │ └ scan courses AS c (id)  [rows 60]\nn6       │ └ scan enrollment AS e (student, course)  [rows 12000]\nn10.1     └ σ s.active  [rows 1900]\nn8         └ scan students AS s (id, active)  [rows 4000]",
+   "joins": {
+    "n9": {
+     "join": [
+      {
+       "join": [
+        {
+         "leaf": "n6"
+        },
+        {
+         "leaf": "n8"
+        }
+       ]
+      },
+      {
+       "join": [
+        {
+         "join": [
+          {
+           "leaf": "n2"
+          },
+          {
+           "leaf": "n4"
+          }
+         ]
+        },
+        {
+         "leaf": "n1"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "physical": "query department_load (ordered)  output: label ← d.label, n ← n11.n\nn12  sort n DESC, label ASC, n ASC  [rows 12, cost 48]\nn11  └ hashagg group d.label; n = count(*)  [rows 12, cost 7600]\nn9     └ hashjoin build right; keys e.course = c.id  [rows 7600, cost 13460]\nn7       ├ hashjoin build right; keys e.student = s.id  [rows 5700, cost 21500]\nn6       │ ├ seqscan enrollment AS e (student, course)  [rows 12000, cost 12000]\nn10.1     │ └ filter s.active  [rows 1900, cost 4000]\nn8       │   └ seqscan students AS s (id, active)  [rows 4000, cost 4000]\nn5       └ hashjoin build right; keys o.department = d.id  [rows 80, cost 184]\nn3         ├ hashjoin build right; keys o.course = c.id  [rows 80, cost 280]\nn10        │ ├ filter o.year >= 2025  [rows 80, cost 240]\nn2         │ │ └ seqscan offerings AS o (course, department, year)  [rows 240, cost 240]\nn4         │ └ seqscan courses AS c (id)  [rows 60, cost 60]\nn1         └ seqscan departments AS d (id, label)  [rows 12, cost 12]\nestimated work 63624",
+   "strategy": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 63624,
+     "syntactic": 84224,
+     "naive": 31492760
+    }
+   },
+   "work": {
+    "chosen": "syntactic",
+    "costs": {
+     "optimizer": 177,
+     "syntactic": 107,
+     "naive": 107
+    }
+   },
+   "results": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+   ]
+  },
+  {
+   "name": "threshold",
+   "origin": "query threshold (ordered)  output: course ← enrollment.course, adjusted ← n3.adjusted\nn5   λ 0  [rows 0]\nn4   └ τ adjusted ASC, enrollment.student ASC, course ASC, adjusted ASC  [rows 0]\nn3     └ π enrollment.course ← enrollment.course, n3.adjusted ← enrollment.grade + 0.25, enrollment.student ← enrollment.student  [rows 0]\nn2       └ σ enrollment.grade >= 2 AND NOT (enrollment.grade > 4 OR enrollment.grade = NULL)  [rows 0]\nn1         └ scan enrollment AS enrollment (student, course, grade)  [rows 12000]",
+   "rewritten": "query threshold (ordered)  output: course ← enrollment.course, adjusted ← n3.adjusted\nn5   λ 0  [rows 0]\nn4   └ τ adjusted ASC, enrollment.student ASC, course ASC, adjusted ASC  [rows 0]\nn3     └ π enrollment.course ← enrollment.course, n3.adjusted ← enrollment.grade + 0.25, enrollment.student ← enrollment.student  [rows 0]\nn2       └ σ enrollment.grade >= 2  [rows 0]\nn2.1       └ σ NOT (enrollment.grade > 4 OR NULL)  [rows 0]\nn1           └ scan enrollment AS enrollment (student, course, grade)  [rows 12000]",
+   "joins": {},
+   "physical": "query threshold (ordered)  output: course ← enrollment.course, adjusted ← n3.adjusted\nn5   limit 0  [rows 0, cost 0]\nn4   └ sort adjusted ASC, enrollment.student ASC, course ASC, adjusted ASC  [rows 0, cost 0]\nn3     └ project enrollment.course ← enrollment.course, n3.adjusted ← enrollment.grade + 0.25, enrollment.student ← enrollment.student  [rows 0, cost 0]\nn2       └ filter enrollment.grade >= 2  [rows 0, cost 0]\nn2.1       └ filter NOT (enrollment.grade > 4 OR NULL)  [rows 0, cost 12000]\nn1           └ seqscan enrollment AS enrollment (student, course, grade)  [rows 12000, cost 12000]\nestimated work 24000",
+   "strategy": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 24000,
+     "syntactic": 24000,
+     "naive": 24000
+    }
+   },
+   "work": {
+    "chosen": "optimizer",
+    "costs": {
+     "optimizer": 120,
+     "syntactic": 120,
+     "naive": 120
+    }
+   },
+   "results": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+   ]
+  }
+ ]
+}

@@ -1,0 +1,13 @@
+# Tasks
+
+## TODO
+
+- [x] Survey the workbench's Q1 and the toolkit (diary Step 1)
+- [x] Toolkit: as-patterns in rules, `tk.choose` per function (48c9bc0)
+- [x] Parser, binder, logical IR with the reference evaluator
+- [x] Rewrite passes R1–R9 on `tk.rules`; plans equal to the workbench's for all 40 queries
+- [x] Cost model, join order (DPccp, greedy), operator choice, lowering with enforcers, executor
+- [x] Strategy per query with `tk.choose` (estimate or counted work); choices equal to the workbench's
+- [x] Differential tests: 100 random databases per schema, exhaustive small databases
+- [ ] CLI (`npm run q1`)
+- [ ] `apps/query/README.md`

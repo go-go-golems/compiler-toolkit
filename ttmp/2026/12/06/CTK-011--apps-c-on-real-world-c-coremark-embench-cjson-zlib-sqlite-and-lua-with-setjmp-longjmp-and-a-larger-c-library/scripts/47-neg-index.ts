@@ -9,17 +9,18 @@
 // the interpreter; one program per element type, index shape and kind of array (a trap ends a program); prints the cases that differ
 // (a trap shows as a missing line and the exit code).
 //
-//   node --conditions=ctk-source --stack-size=4000 47-neg-index.ts [--work DIR]
+//   node --conditions=ctk-source --stack-size=4000 47-neg-index.ts [--work DIR] [--repo CHECKOUT]
 
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { compileProgram, decodeSource } from '../../../../../../apps/c/src/index.ts';
-import { fileResolver, libcSources } from '../../../../../../apps/c/src/resolve.ts';
-import { runWasi } from '../../../../../../apps/c/src/wasi.ts';
-
-const repo = resolve(import.meta.dirname, '../../../../../..');
 const argv = process.argv.slice(2);
+const repo = resolve(import.meta.dirname, '../../../../../..');
+// --repo DIR: ctk-c from another checkout (to test this generator on a commit with the bug and one without)
+const R = resolve(argv.includes('--repo') ? argv[argv.indexOf('--repo') + 1] : repo, 'apps/c/src');
+const { compileProgram, decodeSource } = await import(join(R, 'index.ts'));
+const { fileResolver, libcSources } = await import(join(R, 'resolve.ts'));
+const { runWasi } = await import(join(R, 'wasi.ts'));
 const work = resolve(argv.includes('--work') ? argv[argv.indexOf('--work') + 1] : join(repo, '..', '_fuzz', 'neg-index'));
 mkdirSync(work, { recursive: true });
 
@@ -29,7 +30,10 @@ const types = [
   ['int', 'i', '%d', ''],
   ['long long', 'll', '%lld', ''],
   ['double', 'd', '%g', ''],
+  ['struct E', 'e', '%d', ''],
 ] as const;
+// an array of structs: the element is `struct E { short a; int b; long long c; }` (16 bytes), accessed through .b
+const field = (nm: string) => (nm === 'e' ? '.b' : '');
 // index shapes: [C index with i (negative) and j (positive), the value of i, of j] — the index stays in 0..N-1
 const shapes: [string, number, number][] = [
   ['i + 1', -1, 0],
@@ -46,6 +50,7 @@ const N = 10;
 const WHERE = ['g', 'st', 'gs.f', 'm[1]'];
 function program(t: (typeof types)[number], shape: [string, number, number], wh: string): { src: string; n: number } {
   const [ty, nm, fmt, cast] = t;
+  const f = field(nm);
   const lines: string[] = [];
   let n = 0;
   for (const [idx, iv, jv] of [shape])
@@ -53,14 +58,15 @@ function program(t: (typeof types)[number], shape: [string, number, number], wh:
       const arr = where === 'g' ? `g_${nm}` : where === 'st' ? `st_${nm}` : where === 'gs.f' ? `gs_${nm}.f` : `m_${nm}[1]`;
       const set = `i = ${iv}; j = ${jv};`;
       const lab = (what: string) => JSON.stringify(`${arr}[${idx}] ${what} (i=${iv}, j=${jv})`);
-      lines.push(`  ${set} P(${lab('load')}, "${fmt}", ${cast}${arr}[${idx}]);`);
-      lines.push(`  ${set} ${arr}[${idx}] = 7; P(${lab('store')}, "${fmt}", ${cast}${arr}[(${idx})]);`);
-      lines.push(`  ${set} ${arr}[${idx}] += 3; P(${lab('+=')}, "${fmt}", ${cast}${arr}[(${idx})]);`);
+      lines.push(`  ${set} P(${lab('load')}, "${fmt}", ${cast}${arr}[${idx}]${f});`);
+      lines.push(`  ${set} ${arr}[${idx}]${f} = 7; P(${lab('store')}, "${fmt}", ${cast}${arr}[(${idx})]${f});`);
+      lines.push(`  ${set} ${arr}[${idx}]${f} += 3; P(${lab('+=')}, "${fmt}", ${cast}${arr}[(${idx})]${f});`);
       lines.push(`  ${set} p = (void *)&${arr}[${idx}]; P(${lab('&')}, "%d", (int)((char *)p - (char *)&${arr}[0]));`);
       n += 4;
     }
-  const init = Array.from({ length: N }, (_, k) => String(k * 3 + 1)).join(', ');
+  const init = Array.from({ length: N }, (_, k) => (nm === 'e' ? `{${k}, ${k * 3 + 1}, ${k}}` : String(k * 3 + 1))).join(', ');
   const src = `#include <stdio.h>
+struct E { short a; int b; long long c; };
 ${ty} g_${nm}[${N}] = {${init}};
 static ${ty} st_${nm}[${N}] = {${init}};
 struct { int pad; ${ty} f[${N}]; } gs_${nm} = {0, {${init}}};
@@ -100,27 +106,27 @@ for (const t of types)
     continue;
   }
   const want = ref.split('\n');
-  for (const opt of [0, 1] as const) {
+  for (const [opt, passes, lvl] of [[0, {}, '-O0'], [1, {}, '-O1'], [1, { reassoc: false }, '-O1 no-reassoc']] as const) {
     let out = '',
       code = 0,
       err = '';
     try {
-      const bytes = compileProgram([{ path: file, text: decodeSource(readFileSync(file)) }], { resolve: resolveInc, libc, opt }).bytes;
-      code = runWasi(bytes, { args: ['neg'], write: (fd, b) => void (fd === 1 ? (out += Buffer.from(b).toString('latin1')) : (err += Buffer.from(b).toString('latin1'))) }).code;
+      const bytes = compileProgram([{ path: file, text: decodeSource(readFileSync(file)) }], { resolve: resolveInc, libc, opt, passes }).bytes;
+      code = runWasi(bytes, { args: ['neg'], write: (fd: number, b: Uint8Array) => void (fd === 1 ? (out += Buffer.from(b).toString('latin1')) : (err += Buffer.from(b).toString('latin1'))) }).code;
     } catch (e) {
-      findings.push(`${t[0]} -O${opt}: ctk-c: ${String((e as Error).message).split('\n')[0]}`);
+      findings.push(`${t[0]} ${lvl}: ctk-c: ${String((e as Error).message).split('\n')[0]}`);
       continue;
     }
     const got = out.split('\n');
     for (let k = 0; k < want.length - 1; k++)
       if (want[k] !== got[k]) {
         bad++;
-        findings.push(`-O${opt} ${t[0]} ${want[k].replace(/: [^:]*$/, '')}: gcc ${want[k].replace(/.*: /, '')}, ctk-c ${got[k] === undefined ? `<nothing: exit ${code}${/trap[^\n]*/.exec(err)?.[0] ? `, ${/trap[^\n]*/.exec(err)![0]}` : ''}>` : got[k].replace(/.*: /, '')}`);
+        findings.push(`${lvl} ${t[0]} ${want[k].replace(/: [^:]*$/, '')}: gcc ${want[k].replace(/.*: /, '')}, ctk-c ${got[k] === undefined ? `<nothing: exit ${code}${/trap[^\n]*/.exec(err)?.[0] ? `, ${/trap[^\n]*/.exec(err)![0]}` : ''}>` : got[k].replace(/.*: /, '')}`);
         if (got[k] === undefined) break; // the run stopped here
       }
   }
   total += n;
   }
-console.log(`47-neg-index: ${types.length} element types, ${total} cases, each at -O0 and -O1: ${bad} differ from gcc and clang (${work})`);
+console.log(`47-neg-index: ctk-c from ${R}: ${types.length} element types, ${total} cases, each at -O0, -O1 and -O1 without reassoc: ${bad} differ from gcc and clang (${work})`);
 for (const f of findings) console.log(`  ${f}`);
 process.exitCode = bad ? 1 : 0;

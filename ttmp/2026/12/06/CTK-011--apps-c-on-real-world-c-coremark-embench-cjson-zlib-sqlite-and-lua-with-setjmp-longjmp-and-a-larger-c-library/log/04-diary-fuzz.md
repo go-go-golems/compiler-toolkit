@@ -1113,3 +1113,28 @@ reporting new problems rather than this known one.
 
 ### Technical details
 - N/A.
+
+## Step 18: 47 tested against the offset-fold fix: it finds the bug before 8b7d3e7 and nothing after
+
+The coordinator reported the offset-fold miscompile fixed in 8b7d3e7 on ctk-011/sqlite-lua (regression tests
+`test/programs/neg-index.c`, `test/negindex.test.ts`), and asked for a generator test: `G[e + k]` with G a global
+array, e < 0 and e + k ≥ 0 at run time, loads and stores, element sizes 1/2/4/8, structs too, at -O1 with and without
+reassoc; it must find the bug on 05c4489 (the commit before the fix). 47 already had most of this shape; I added an
+array of structs (`struct E { short a; int b; long long c; }`, accessed through `.b`), a third configuration (-O1
+with `passes: { reassoc: false }`), and `--repo CHECKOUT` to run ctk-c from another checkout.
+
+### Evidence and commits
+- Detached worktrees at 05c4489 and 8b7d3e7 in my scratch directory (`npm ci` in each), removed afterwards.
+- 05c4489: "6 element types, 768 cases, each at -O0, -O1 and -O1 without reassoc: 384 differ from gcc and clang";
+  traps at -O1: 28 programs for each of char, short, int, long long, double and the struct (7 shapes × 4 array
+  kinds); at -O1 without reassoc: 24 programs, all char (with element size 1 the index is not scaled, so the
+  negative part reaches the fold without reassoc); nothing at -O0.
+- 8b7d3e7: "768 cases … 0 differ from gcc and clang".
+- Commit: the next one (47's extension and this step).
+
+### Noteworthy decisions or failures
+- I did not fix anything here: the fix is the other agent's (8b7d3e7). My branch does not have it; 47 on my branch
+  still reports the bug (Step 17).
+
+### Remaining requirements and next action
+- Batch b1's triage.

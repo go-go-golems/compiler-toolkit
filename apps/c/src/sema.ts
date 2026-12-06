@@ -24,7 +24,7 @@ const noAttrs = (): FnAttrs => ({ exportName: null, importModule: null, importNa
 function newSym(name: string, kind: Sym['kind'], type: CType, pos: Pos, storage: Sym['storage'], linkage: Sym['linkage']): Sym {
   return {
     id: symIds++, name, kind, type, pos, storage, linkage, defined: false, init: null, addrTaken: false, align: 0,
-    value: 0n, attrs: noAttrs(), tableRef: false, cg: null,
+    value: 0n, attrs: noAttrs(), tableRef: false, readonly: false, cg: null,
   };
 }
 
@@ -260,6 +260,17 @@ class Sema {
     return a;
   }
 
+  /** whether a declarator declares a const object: its outermost derivation that is not an array decides */
+  topConst(spec: DeclSpec, d: Declarator): boolean {
+    for (const p of d.parts) {
+      if (p.k === 'ptr') return p.quals.const;
+      if (p.k === 'func') return false;
+    }
+    if (spec.quals.const) return true;
+    if (spec.type.k === 'typedef') return this.lookup(spec.type.name)?.readonly ?? false;
+    return false;
+  }
+
   /** apply a declarator's derivations to a base type */
   declType(base: CType, d: Declarator): CType {
     let t = base;
@@ -316,6 +327,7 @@ class Sema {
       const attrs = [...d.spec.attrs, ...id.decl.attrs];
       if (d.spec.storage === 'typedef') {
         const s = newSym(name, 'typedef', type, pos, 'global', 'none');
+        s.readonly = this.topConst(d.spec, id.decl);
         this.declareLocal(s);
         continue;
       }
@@ -327,6 +339,7 @@ class Sema {
       }
       const sym = this.declareVar(name, type, pos, d.spec, fileScope, id.init !== null);
       sym.align = Math.max(sym.align, align, this.attrAlign(attrs));
+      if (this.topConst(d.spec, id.decl)) sym.readonly = true;
       if (id.init) {
         if (sym.storage === 'global' && sym.defined && sym.init) fail(pos, `redefinition of '${name}'`);
         const items: InitItem[] = [];
@@ -433,6 +446,7 @@ class Sema {
     fpart.params.forEach((p, i) => {
       const pt = ft.params[i];
       const ps = newSym(p.decl.name ?? `__param${i}`, 'var', pt, p.decl.pos ?? p.pos, 'param', 'none');
+      ps.readonly = this.topConst(p.spec, p.decl) && !p.decl.parts.some(q => q.k === 'array');
       if (pt.k === 'struct') ps.addrTaken = true;
       if (!isComplete(pt)) fail(p.pos, `variable has incomplete type '${typeStr(pt)}'`);
       if (p.decl.name) this.declareLocal(ps);
@@ -1160,6 +1174,11 @@ class Sema {
     if (!isLvalue(l)) fail(pos, 'expression is not assignable');
     if (l.type.k === 'array') fail(pos, `array type '${typeStr(l.type)}' is not assignable`);
     if (l.type.k === 'func') fail(pos, 'function is not assignable');
+    // a const object named directly, or a member of one reached with `.`
+    let base = l;
+    while (base.k === 'member') base = base.e;
+    if (base.k === 'var' && base.sym.readonly)
+      fail(pos, `cannot assign to variable '${base.sym.name}' with const-qualified type`);
   }
 
   assign(op: string, le: Expr, re: Expr, pos: Pos): TExpr {

@@ -57,7 +57,7 @@ export function moduleText(m: WasmModule, funcs: EmittedFunc[], trace = false): 
   m.imports.forEach(im => out.push(`  (import "${im.module}" "${im.name}" (func (type ${(im.desc as { type: number }).type})))`));
   for (const t of m.tables) out.push(`  (table ${t.limits.min} ${t.limits.max ?? ''} funcref)`);
   for (const mm of m.mems) out.push(`  (memory ${mm.limits.min})`);
-  m.globals.forEach((g, i) => out.push(`  (global (;${i};) (mut ${g.type.type}) (${g.init.map(instrText).join(' ')}))`));
+  m.globals.forEach((g, i) => out.push(`  (global (;${i};) ${g.type.mutable ? `(mut ${g.type.type})` : g.type.type} (${g.init.map(instrText).join(' ')}))`));
   for (const e of m.exports) out.push(`  (export "${e.name}" (${e.kind} ${e.index}))`);
   for (const e of m.elems) out.push(`  (elem (${e.offset!.map(instrText).join(' ')}) func ${e.init.map(x => x[0].x).join(' ')})`);
   for (const d of m.datas) out.push(`  (data (${d.offset!.map(instrText).join(' ')}) "${[...d.bytes].map(b => (b >= 32 && b < 127 && b !== 34 && b !== 92 ? String.fromCharCode(b) : '\\' + b.toString(16).padStart(2, '0'))).join('')}")`);

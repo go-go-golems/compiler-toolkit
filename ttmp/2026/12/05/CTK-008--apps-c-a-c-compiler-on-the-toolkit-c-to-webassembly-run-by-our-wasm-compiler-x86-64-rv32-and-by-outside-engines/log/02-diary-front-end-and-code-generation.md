@@ -249,3 +249,90 @@ timing), the differential script on the test programs, c-testsuite counts.
 - Static counts, ctk-c / clang (.s instructions): fib 83/68, sieve 105/161, matmul 210/242, nbody 293/498,
   mandelbrot 109/110, fannkuch 193/359, sha256 443/471, chacha20 627/405, crc32 127/146, quicksort 276/262,
   xorshift64 47/88, jacobi2d 229/197, binary_trees 210/405.
+
+## Step 4: More tests (ABI, a printf in C, diagnostics), const objects, a wider inliner, word loads and stores
+
+With the benchmarks agreeing, I spent this step on coverage and on the code the benchmarks showed was weak. Two new
+test programs (the struct/union/varargs ABI and a small printf written in C on putchar) agree with clang at once.
+A probe of 50 erroneous snippets found one real hole: assigning a `const` object was accepted. The inliner now takes
+straight-line leaf functions (statements, then `return E`), which inlines the benchmarks' `mix32` and chacha20's
+`load32_le`/`store32_le`; three peephole groups then turn the byte-by-byte little-endian accesses into word accesses.
+Tests: 52 pass; the differential: 12/12 programs the same as clang in structured, `--goto-all` and `-O0` modes.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Keep improving correctness and code quality within C1, with evidence.
+**Inferred user intent:** A compiler that is as good as it can be by morning, not just one that passes the minimum.
+**Commit (code):** (this step's commit) — "ctk-c: const objects, straight-line inlining, word loads and stores, …"
+
+### What I did
+- `test/programs/abi.c` (structs returned and passed by value, a struct through varargs, unions, a 10-argument call,
+  function pointers returning structs) and `test/programs/printf.c` (a printf on putchar with widths, padding,
+  `%lld`/`%llu`/`%x`/`%s`/`%c`); expected outputs from clang via `scripts/02-expected-from-clang.ts`.
+- A scratch probe (`/tmp/.../neg/run.ts`, not committed) compiled 50 erroneous snippets and printed the diagnostic or
+  "ACCEPTED". Everything was rejected with a position except `const int c = 1; c = 2;` (and three that clang also
+  only warns about: excess initializer elements, `return 1` in a void function, an undeclared `__builtin_*`).
+- `Sym.readonly` (tast.ts) and `Sema.topConst` (sema.ts): qualifiers are not in CType, so the declared object's own
+  constness (the outermost non-array derivation decides; typedefs carry it) is kept on the symbol, and
+  `checkModifiable` rejects assigning it or a `.` member of it. Tests in compile.test.ts, positive and negative.
+- (`--check` and the `__heap_base` export landed in Step 3's commit 062860a.) wat.ts now prints the immutable
+  `__heap_base` global without `mut`.
+- inline.ts: candidates are straight-line (no `br*`, `blk`, `loop`, `return` inside, no calls, no `global.set`), at
+  most 60 nodes; arguments to fresh caller locals, constants substituted for parameters the body never assigns; the
+  callee's locals renumbered to fresh caller locals.
+- opt.ts: constants to the right of commutative ops (`4 * i` was not becoming a shift: `mul-pow2` matches `x * c`),
+  `store8`/`store16` masks dropped, `i32-load-le` (four byte loads at consecutive offsets of one quiet address, ors
+  in any grouping, shifts 0/8/16/24 → one `i32.load align=0`), and a `combine-stores` `.each` pass over `seq`s (four
+  adjacent byte stores of `v`, `v>>8`, `v>>16`, `v>>24` → one `i32.store align=0`; address and value must read no
+  memory). Test: compile.test.ts checks both rewrites, and that `p[0] = w; p[1] = w >> 8; …` with `p` aliasing `w`
+  stays four byte stores (and still returns the right answer).
+
+### Why
+- chacha20 was the benchmark furthest from clang (627 vs 405 instructions natively); its `load32_le`/`store32_le`
+  were 4 byte accesses each where clang emits one word access.
+
+### What worked
+- Both new programs agreed with clang the first time (`same abi.c (exit 100, 179 bytes of output)`; printf.c the
+  same in both modes).
+- chacha20's module went from 2270 bytes (after the wider inliner) to 2074 bytes with the load/store rewrites; its
+  WIR has no `load8_u`/`store8` left in the hot loops.
+
+### What didn't work
+- printf.c, first version: my printf has no `-` flag, so `[%-3d]` printed `[?3d]`, in ctk-c and clang alike (the
+  test was wrong, not the compiler). Removed the `-` case before writing the expected output.
+- `.match('x')` for a rule on any node: `TkError: rule const-right: the pattern 'x' must start with an op`. Wrote one
+  rule per op (`i32.add(k, x)`, …) instead.
+- My Monitor command used `pgrep -f "a\|b"` (`\|` is not alternation in pgrep's ERE), so it ended at once; I read
+  the background task's output after its own completion notice instead.
+
+### What I learned
+- In `05-bench-native.ts`, "innermost loops" are a label and a later backward branch to it. clang's chacha20 round
+  loop is closed by a forward jump to a trampoline block that jumps back, so the script misses it: reading
+  `chacha20.clang.s`, its round loop is 145 instructions between the label and `jne .L__ctkw_f0_17`, plus the
+  trampoline; ctk-c's is 177. The script's lists are a lower bound for clang's loops.
+- The old inliner inlined `fib` one level into `bench_run` (calls were allowed in E); the new one does not inline
+  functions that call, so fib's module shrinks back.
+
+### What was tricky to build
+- Store combining has to know the stores cannot change what the address or value read: `noMemory` (only locals,
+  globals, constants and pure ops) rather than `quiet` (which allows loads).
+
+### What warrants a second pair of eyes
+- `combine-stores` changes behaviour only for a word that straddles the end of memory (partial write before the
+  trap vs none). That is undefined behaviour in C; clang does the same.
+- `readonly` covers the object itself and `.` members; `const int a[3]; a[0] = 1;` (through an index) and pointer
+  qualifier conversions are not checked.
+
+### What should be done in the future
+- Re-run benchmarks (native and interpreter) with these changes, fill the README tables.
+
+### Code review instructions
+- `src/opt.ts` (the new rules and `combineStores`, `checkTree`), `src/inline.ts`, `src/sema.ts` `topConst`,
+  `checkModifiable`; tests in `test/compile.test.ts`; `test/programs/abi.c`, `printf.c`.
+- `cd apps/c && npm test`; `node --conditions=ctk-source --stack-size=4000 ttmp/…/scripts/01-diff-clang.ts`
+  (also `--goto-all`, `-O0`).
+
+### Technical details
+- Diagnostics checked by the new test lines: `t.c:1:37: error: cannot assign to variable 'c' with const-qualified
+  type`, `duplicate case value '1'`, `'break' statement not in loop or switch statement`, `macro 'F' requires 1
+  argument, but 2 given`, negative array size, `use of undeclared label 'nowhere'`.

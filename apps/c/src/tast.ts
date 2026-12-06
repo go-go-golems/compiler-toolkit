@@ -35,6 +35,11 @@ export interface Sym {
   attrs: FnAttrs;
   /** a function referenced other than by a direct call: it needs a table slot */
   tableRef: boolean;
+  /**
+   * the object itself is const-qualified (`const int c`, `int *const p`, a const typedef): qualifiers are not part of
+   * CType, so this is the one place constness is kept, for the check that such an object is not assigned
+   */
+  readonly: boolean;
   /** codegen's per-symbol data (an address, a wasm local index, a frame offset, a function index) */
   cg: unknown;
 }

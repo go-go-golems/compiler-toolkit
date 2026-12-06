@@ -111,8 +111,11 @@ syntactic (specifiers plus declarator chains). Sema turns them into semantic typ
 | pointers, function pointers | 4, 4 | i32 (function pointers are table indices) |
 | arrays, structs, unions | by layout | none: they live in memory and are handled by address |
 
-A semantic type is an object (`{ kind: 'int' | 'float' | 'ptr' | 'array' | 'func' | 'struct' | 'void' | …, … }`)
-with qualifiers on the side. Struct and union layout follows the SysV/Itanium rules that clang uses on wasm32,
+A semantic type is an object (`{ kind: 'int' | 'float' | 'ptr' | 'array' | 'func' | 'struct' | 'void' | …, … }`).
+Qualifiers are not part of it (implementation note: the parser records them, sema drops them); the one place
+constness survives is a symbol's `readonly` flag (the declared object itself is const: `const int c`, `int *const
+p`, a const typedef, a const parameter), which makes assigning to it, or to a member of it reached with `.`, an
+error. Conversions between pointers to differently qualified types are not checked. Struct and union layout follows the SysV/Itanium rules that clang uses on wasm32,
 including bitfields (a bitfield is placed at the current bit offset unless it would straddle a boundary of its
 declared type's size; a zero-width bitfield aligns to its type; unnamed bitfields do not affect the alignment of the
 struct) and flexible array members.
@@ -190,10 +193,17 @@ Every value is built after `b.loc('file.c:12:5', '<source line>')` for the state
 - `peep`: a `tk.rules` set: `x + 0`, `x * 1`, `x | 0`, reassociation of constant additions, multiplication and
   unsigned division/remainder by powers of two, `eqz` of a comparison inverted, `eqz(eqz(c))` and `c != 0` of a
   comparison, `x != 0` in a branch condition, rotates (`x << k | x >> (32 - k)` → `rotl`), cheap `?:` → `select`,
-  `drop` of a pure value, and address arithmetic folded into the offset of loads and stores.
-- `inline` (`src/inline.ts`, plain code across the trees): a function whose body is `return E` (E small, no
-  branches or writes, reading only parameters) is inlined into its callers; the passes run again on the callers;
-  functions nothing reaches any more are dropped and the rest renumbered.
+  `drop` of a pure value, constants to the right of commutative operators, masks under byte/halfword stores,
+  little-endian byte assembly (`p[0] | p[1] << 8 | …`) as one unaligned `i32.load`, and address arithmetic folded
+  into the offset of loads and stores.
+- `combine-stores`: a `.each` pass over `seq`s: four adjacent byte stores of a little-endian word are one unaligned
+  `i32.store` (address and value must read no memory; the single store writes nothing when it straddles the end of
+  memory, where the four would write the bytes before the trap).
+- `inline` (`src/inline.ts`, plain code across the trees): a straight-line leaf function (no frame, no calls, no
+  loops or branches but `if`, no global writes; a few statements then `return E`, at most 60 nodes) is inlined into
+  its callers: arguments go to fresh caller locals (constants are substituted for parameters the body never
+  assigns), the callee's locals become fresh caller locals; the passes run again on the callers; functions nothing
+  reaches any more are dropped and the rest renumbered.
 - All run with `-O1` (the default); `-O0` skips them. With `--check`, each function's tree is checked after codegen
   and after each pass (every branch names an open label, an `if` has two `seq` arms, no value is used twice), and
   the module is validated with apps/wasm's validator.

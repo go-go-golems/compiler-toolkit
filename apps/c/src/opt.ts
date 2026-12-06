@@ -74,11 +74,11 @@ peepRules
   .rule('eqz-eqz-cmp')
   // !!(a < b) is (a < b): a comparison is already 0 or 1
   .match('i32.eqz(i32.eqz(c))')
-  .when(({ c }: any) => c.kind in INVERT || c.kind.startsWith('f'))
+  .when(({ c }: any) => /^[if](32|64)\.(eqz?|ne|[lg][te](_[su])?)$/.test(c.kind))
   .to(({ c }: any) => c)
   .rule('ne-zero-cmp')
   .match('i32.ne(c, i32.const 0)')
-  .when(({ c }: any) => c.kind in INVERT || /^[if](32|64)\.(eq|ne|lt|gt|le|ge)/.test(c.kind) || c.kind === 'i32.eqz' || c.kind === 'i64.eqz')
+  .when(({ c }: any) => /^[if](32|64)\.(eqz?|ne|[lg][te](_[su])?)$/.test(c.kind))
   .to(({ c }: any) => c)
   .rule('br_if-ne-zero')
   .match('br_if(i32.ne(x, i32.const 0))')
@@ -179,7 +179,121 @@ peepRules
   .when(({ a, e }: any, m: Node) => (m.attrs as { type: string }).type !== '' && cheap(a) && cheap(e))
   .to(({ c, a, e }: any, b: any) => b.select(a, e, c));
 
+// constants to the right of commutative operators, so that the rules above, written `x op c`, see them
+for (const w of ['i32', 'i64'])
+  for (const o of ['add', 'mul', 'and', 'or', 'xor'])
+    peepRules
+      .rule(`${w}.${o}-const-right`)
+      .match(`${w}.${o}(k, x)`)
+      .when(({ k, x }: any) => isConst(k) && !isConst(x))
+      .to(({ k, x }: any, b: any) => b[`${w}.${o}`](x, k));
+
+// a byte or halfword store keeps only the low bits: masking them first is redundant
+peepRules
+  .rule('store8-mask')
+  .match('i32.store8(p, i32.and(v, i32.const c))')
+  .when(({ c }: any) => (c & 0xff) === 0xff)
+  .to(({ p, v }: any, b: any, m: Node) => b['i32.store8'](p, v, { ...(m.attrs as object) }))
+  .rule('store16-mask')
+  .match('i32.store16(p, i32.and(v, i32.const c))')
+  .when(({ c }: any) => (c & 0xffff) === 0xffff)
+  .to(({ p, v }: any, b: any, m: Node) => b['i32.store16'](p, v, { ...(m.attrs as object) }));
+
+// little-endian byte assembly, `p[0] | p[1] << 8 | p[2] << 16 | p[3] << 24` (four byte loads at consecutive offsets
+// from one address, the ors grouped in any way), is one unaligned i32.load: wasm memory is little-endian, and the one
+// load traps exactly when one of the four would (byte loads have no other effect). The address is evaluated once
+// instead of four times, so it must be quiet (reads, no writes or calls).
+const orTerms = (v: Node, out: Node[]): Node[] => {
+  if (v.kind === 'i32.or') {
+    orTerms(v.args[0], out);
+    orTerms(v.args[1], out);
+  } else out.push(v);
+  return out;
+};
+const byteLoad = (t: Node): { p: Node; off: number; shift: number } | null => {
+  let shift = 0;
+  if (t.kind === 'i32.shl' && t.args[1].kind === 'i32.const') {
+    shift = Number((t.args[1].attrs as { value: number }).value);
+    t = t.args[0];
+  }
+  if (t.kind !== 'i32.load8_u') return null;
+  return { p: t.args[0], off: (t.attrs as { offset: number }).offset, shift };
+};
+const leWord = (v: Node): { p: Node; off: number } | null => {
+  const terms = orTerms(v, []);
+  if (terms.length !== 4) return null;
+  const bytes = terms.map(byteLoad);
+  if (bytes.some(x => !x)) return null;
+  const lo = bytes.find(x => x!.shift === 0);
+  if (!lo || !quiet(lo.p)) return null;
+  const shifts = new Set(bytes.map(x => x!.shift));
+  if (![0, 8, 16, 24].every(k => shifts.has(k))) return null;
+  return bytes.every(x => same(x!.p, lo.p) && x!.off === lo.off + x!.shift / 8) ? lo : null;
+};
+peepRules
+  .rule('i32-load-le')
+  .match('i32.or(l, r)')
+  .when((_: any, m: Node) => !!leWord(m))
+  .to((_: any, b: any, m: Node) => {
+    const w = leWord(m)!;
+    return b['i32.load'](w.p, { offset: w.off, align: 0 });
+  });
+
 export const peep = tk.pass('peep').about('peepholes on wasm trees').rules(peepRules);
+
+/**
+ * the stores of a little-endian word, `p[0] = v; p[1] = v >> 8; p[2] = v >> 16; p[3] = v >> 24` (four adjacent
+ * statements: byte stores at consecutive offsets from one address), are one unaligned i32.store. The address and v
+ * are evaluated once instead of four times, so they must read no memory (the stores could change what they read)
+ * and have no effects. One difference: when the word straddles the end of memory, the four stores write the bytes
+ * that fit before the one that traps, the single store writes none (clang makes the same rewrite).
+ */
+const noMemory = (v: Node): boolean =>
+  (v.pure || v.kind === 'local.get' || v.kind === 'global.get') && v.args.every(noMemory);
+const unmask = (v: Node): Node =>
+  v.kind === 'i32.and' && v.args[1].kind === 'i32.const' && ((v.args[1].attrs as { value: number }).value & 0xff) === 0xff ? v.args[0] : v;
+const byteStore = (s: Node): { p: Node; off: number; v: Node; shift: number } | null => {
+  if (s.kind !== 'i32.store8') return null;
+  let v = unmask(s.args[1]);
+  let shift = 0;
+  if (v.kind === 'i32.shr_u' && v.args[1].kind === 'i32.const') {
+    shift = Number((v.args[1].attrs as { value: number }).value);
+    v = v.args[0];
+  }
+  return { p: s.args[0], off: (s.attrs as { offset: number }).offset, v, shift };
+};
+const leStore = (run: Node[]): { p: Node; off: number; v: Node } | null => {
+  const st = run.map(byteStore);
+  if (st.some(x => !x)) return null;
+  const lo = st[0]!;
+  if (!noMemory(lo.p) || !noMemory(lo.v)) return null;
+  return st.every((x, k) => x!.shift === 8 * k && x!.off === lo.off + k && same(x!.p, lo.p) && same(x!.v, lo.v)) ? lo : null;
+};
+export const combineStores = tk
+  .pass('combine-stores')
+  .about('four byte stores of a little-endian word become one i32.store')
+  .each((v: Node) => {
+    if (v.kind !== 'seq' || v.args.length < 4) return;
+    const out: Node[] = [];
+    let changed = false;
+    for (let i = 0; i < v.args.length; i++) {
+      const w = i + 4 <= v.args.length ? leStore(v.args.slice(i, i + 4)) : null;
+      if (w) {
+        out.push({ ...w, store: true } as unknown as Node);
+        i += 3;
+        changed = true;
+      } else out.push(v.args[i]);
+    }
+    if (!changed) return;
+    v.replaceWith((b: any) =>
+      b.seq(
+        ...out.map(x => {
+          const w = x as unknown as { store?: boolean; p: Node; off: number; v: Node };
+          return w.store ? b['i32.store'](w.p, w.v, { offset: w.off, align: 0 }) : x;
+        }),
+      ),
+    );
+  });
 
 export interface OptOptions {
   /** check the trees' invariants after each pass (checkTree) */
@@ -233,7 +347,9 @@ const checked = (after: string) =>
  * functions into their callers (inline.ts) and run the passes again on the callers
  */
 export function optimize(m: ModuleOut, opts: OptOptions = {}): void {
-  const passes = opts.check ? tk.seq(fold, checked('fold'), peep, checked('peep')) : tk.seq(fold, peep);
+  const passes = opts.check
+    ? tk.seq(fold, checked('fold'), peep, checked('peep'), combineStores, checked('combine-stores'))
+    : tk.seq(fold, peep, combineStores);
   const pipeline = tk.fixpoint(passes, { max: 20 });
   for (const f of m.funcs) f.root = f.root.apply(pipeline);
   if (inlineCalls(m)) {

@@ -37,6 +37,14 @@ test('errors have file:line:col', () => {
     ['int f(a) int a; { return a; }', /^t\.c:1:\d+: error: old-style \(K&R\) function definitions are not supported/],
     ['_Complex double z;', /^t\.c:1:1: error: .*_Complex/],
     ['struct s; int main(void) { struct s v; return 0; }', /^t\.c:1:\d+: error: .*incomplete/],
+    ['int main(void) { const int c = 1; c = 2; return c; }', /^t\.c:1:37: error: cannot assign to variable 'c' with const-qualified type/],
+    ['typedef const int CI; int f(CI x) { x++; return x; }', /^t\.c:1:\d+: error: cannot assign to variable 'x'/],
+    ['int main(void) { int *const p = 0; p = 0; return 0; }', /^t\.c:1:\d+: error: cannot assign to variable 'p'/],
+    ['int main(void) { switch (1) { case 1: case 1: break; } return 0; }', /^t\.c:1:39: error: duplicate case value '1'/],
+    ['int main(void) { break; }', /^t\.c:1:18: error: 'break' statement not in loop or switch statement/],
+    ['#define F(x) x\nint main(void) { return F(1, 2); }', /^t\.c:2:25: error: macro 'F' requires 1 argument, but 2 given/],
+    ['int main(void) { return sizeof(int[-1]); }', /^t\.c:1:\d+: error: .*negative size/],
+    ['int main(void) { goto nowhere; }', /^t\.c:1:18: error: use of undeclared label 'nowhere'/],
   ];
   for (const [src, re] of bad)
     assert.throws(
@@ -44,6 +52,16 @@ test('errors have file:line:col', () => {
       (e: unknown) => e instanceof CError && re.test(e.message),
       src,
     );
+});
+
+test('const objects: pointers to const may change, the objects themselves may not', () => {
+  for (const src of [
+    'int main(void) { const int *p = 0; p = 0; return 0; }',
+    'int main(void) { const char *s = "a"; s++; return *s; }',
+    'int f(const int a[]) { a++; return 0; }',
+    'typedef const int CI; int main(void) { CI *p = 0; p = 0; return 0; }',
+  ])
+    c(src);
 });
 
 test('provenance: instructions trace back to their C line', () => {
@@ -64,4 +82,24 @@ test('folding uses wasm semantics (wrapping, i64, floats) and leaves traps alone
   assert.equal(run(r.bytes).code, 3);
   const trap = c('int z(void) { return 0; } int main(void) { return 1 / z(); }');
   assert.throws(() => run(trap.bytes));
+});
+
+test('little-endian byte loads and stores become word accesses, unless the stored value reads memory', () => {
+  const ops = (src: string) => c(src).module.codes.flatMap(f => f.body.map(i => i.op));
+  const le = `#include <stdint.h>
+    static inline uint32_t ld(const uint8_t *p) { return p[0] | p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
+    static inline void st(uint8_t *p, uint32_t v) { p[0] = v; p[1] = v >> 8; p[2] = v >> 16; p[3] = v >> 24; }
+    uint8_t buf[8];
+    int main(void) { st(buf + 1, 0x11223344u); return ld(buf + 1) == 0x11223344u && buf[1] == 0x44 && buf[4] == 0x11; }`;
+  const o = ops(le);
+  assert.equal(o.filter(x => x === 'i32.load8_u').length, 2, 'the word load is combined (two byte loads remain: buf[1], buf[4])');
+  assert.ok(!o.includes('i32.store8'), 'the word store is combined');
+  assert.ok(o.includes('i32.store') && o.includes('i32.load'));
+  assert.equal(run(c(le).bytes).code, 1);
+  // the value is re-read after each byte store: combining would change the result
+  const alias = `#include <stdint.h>
+    uint32_t w = 0x01020304u;
+    int main(void) { uint8_t *p = (uint8_t *)&w; p[0] = w; p[1] = w >> 8; p[2] = w >> 16; p[3] = w >> 24; return w == 0x01020304u; }`;
+  assert.ok(ops(alias).includes('i32.store8'));
+  assert.equal(run(c(alias).bytes).code, 1);
 });

@@ -33,7 +33,7 @@ export const DATA_BASE = 1024;
 // (ModuleGen.unwindAnalysis), so a program that never calls longjmp compiles as if none of this existed.
 /** the globals of setjmp/longjmp, after __stack_pointer (0) and __heap_base (1), in a module that uses them */
 export const G_JTOK = 2; // the token of the activation a longjmp unwinds to; 0 when no longjmp is unwinding
-export const G_JSITE = 3; // the landing site: the index of the block in the target's dispatch
+export const G_JSITE = 3; // the landing site: the block's entry in the target's dispatch
 export const G_JVAL = 4; // the value setjmp returns there (never 0)
 export const G_JSP = 5; // the stack pointer when the target's setjmp was called
 export const G_JCTR = 6; // the last token given to an activation of a function with setjmp
@@ -1958,12 +1958,28 @@ class FuncGen {
     const L = this.label();
     const X = all.map(() => this.label());
     let backward = false;
+    // The dispatch enters only the blocks that need it: the entry (state 0), the targets of backward jumps and the
+    // landing blocks of setjmp sites, numbered in the order they are found. A br_table over every block would make
+    // every block a successor of the loop's head for the engines, which then see every local that some block reads
+    // before writing it as live around the whole loop: sqlite3VdbeExec (1600 blocks, 547 locals) made apps/wasm's
+    // register allocator exceed the size of a JavaScript Set with its interference graph.
+    const entries = [0];
+    const entryOf = new Map<number, number>([[0, 0]]);
+    const enter = (j: number): number => {
+      let k = entryOf.get(j);
+      if (k === undefined) {
+        entryOf.set(j, (k = entries.length));
+        entries.push(j);
+      }
+      return k;
+    };
+    for (const { bb } of this.sjSites) enter(index.get(bb)!);
     const jump = (from: number, to: BB): Node | null => {
       const j = index.get(to)!;
       if (j === from + 1) return null;
       if (j > from) return b.br({ label: X[j] });
       backward = true;
-      return b.seq(this.set(state, this.i32(j)), b.br({ label: L }));
+      return b.seq(this.set(state, this.i32(enter(j))), b.br({ label: L }));
     };
     const condJump = (from: number, c: Node, to: BB): Node => {
       const j = index.get(to)!;
@@ -2004,10 +2020,10 @@ class FuncGen {
       }
       return out;
     });
-    let acc: Node = b.blk(b.br_table(this.get(state), { labels: X, dflt: X[0] }), { label: X[0], type: '' });
+    let acc: Node = b.blk(b.br_table(this.get(state), { labels: entries.map(j => X[j]), dflt: X[0] }), { label: X[0], type: '' });
     for (let i = 0; i < n; i++) acc = i < n - 1 ? b.blk(acc, ...code[i], { label: X[i + 1], type: '' }) : b.seq(acc, ...code[i]);
-    // setjmp: each site's jmp_buf names the block where its statement continues
-    for (const { bb, site } of this.sjSites) site.setAttr('value', index.get(bb)!);
+    // setjmp: each site's jmp_buf names the dispatch entry of the block where its statement continues
+    for (const { bb, site } of this.sjSites) site.setAttr('value', entryOf.get(index.get(bb)!)!);
     const loop = !this.sj || this.padLabel < 0 ? b.loop(acc, { label: L, type: '' }) : this.padLoop(acc, L, state);
     // the state is 0 on entry: set it, rather than rely on wasm's zeroed locals, so that the function never reads a
     // local before writing it, which the passes may assume (tre.ts jumps back to the start of the body instead of

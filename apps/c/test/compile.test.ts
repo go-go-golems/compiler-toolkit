@@ -179,3 +179,36 @@ test('little-endian byte loads and stores become word accesses, unless the store
   assert.ok(ops(alias).includes('i32.store8'));
   assert.equal(run(c(alias).bytes).code, 1);
 });
+
+test("the basic-block scheme's dispatch enters only the entry and the targets of backward jumps", () => {
+  // `again` is the only target of a backward jump; `big`, `done` and the blocks of the ifs are reached by falling
+  // through or by forward branches. A br_table over every block made every block a successor of the loop's head for
+  // the engines (SQLite's sqlite3VdbeExec: 1602 entries, an interference graph too large for apps/wasm's allocator).
+  const src = `int f(int n) {
+      int s = 0, i = 0;
+    again:
+      if (i >= n) goto done;
+      s += i;
+      if (s > 100) goto big;
+      i++;
+      goto again;
+    big:
+      s = -s;
+    done:
+      return s;
+    }
+    int main(void) { return f(10) == 45 && f(20) == -105 && f(0) == 0; }`;
+  for (const opt of [0, 1]) {
+    const r = c(src, { opt });
+    const f = r.funcs.find(f => f.name === 'f')!;
+    const tables = f.body.filter(i => i.op === 'br_table');
+    assert.equal(tables.length, 1, `-O${opt}: one dispatch`);
+    assert.equal(tables[0].labels!.length, 2, `-O${opt}: the dispatch lists block 0 and \`again\`, not every block`);
+    assert.equal(run(r.bytes).code, 1, `-O${opt}`);
+  }
+  // with --goto-all, a function without any goto has a dispatch of one entry
+  const plain = c('int g(int x) { if (x > 2) x = x * 3; else x = -x; return x; } int main(void) { return g(3) + g(-4); }', { gotoAll: true });
+  const g = plain.funcs.find(f => f.name === 'g')!;
+  assert.ok(g.body.filter(i => i.op === 'br_table').every(t => t.labels!.length === 1));
+  assert.equal(run(plain.bytes).code, 13);
+});

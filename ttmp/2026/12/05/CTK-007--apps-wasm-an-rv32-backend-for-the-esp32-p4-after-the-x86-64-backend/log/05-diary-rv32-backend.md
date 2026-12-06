@@ -149,7 +149,7 @@ arithmetic scripts, the second by the emulator itself, whose memory regions are 
 **Assistant interpretation:** Build order items 1-5 of the brief: the pipeline, the register convention and frames,
 selection, the emulator runtime, the third spec engine with the interpreter's counts as the exit criterion.
 **Inferred user intent:** A verified RV32 code generator to build R3 (the board) and R4 (quality) on.
-**Commit (code):** see Step 3.
+**Commit (code):** e82d43b — "packages/rv32: pinned registers, unwind, unmap and resize for the Wasm runtime"; b887cde — "apps/wasm: an RV32 backend, an emulator runtime and the spec suite on it (spec:rv32-emu)"
 
 ### What I did
 - `backend/rv32/emit.ts`: the frame (outgoing words | saved ra, s0-s8, fs0-fs11 that are used | spill slots, padded
@@ -273,7 +273,7 @@ that you received this."
 **Assistant interpretation:** Check that the backend already fits these facts, state the memory-growth choice in the
 ABI document, and record the message.
 **Inferred user intent:** R3 can build the firmware runtime on the R2 images without an ABI change.
-**Commit (code):** see Step 4.
+**Commit (code):** e45eeba — "CTK-007 R2: the RV32 runtime ABI reference, diary steps 2-3, README section, tasks"
 
 ### What I did
 - `docmgr doc add --ticket CTK-007 --doc-type reference --title "The RV32 runtime ABI"` →
@@ -329,7 +329,7 @@ compiled by ESP-IDF's gcc -O2 for the P4 on the same model and the same map.
 **User prompt (verbatim):** see Step 1.
 **Assistant interpretation:** Build order item 6: benchmarks on the emulator with the cycle model, no host timing.
 **Inferred user intent:** A first estimate of where the backend stands before the board (R3) and tuning (R4).
-**Commit (code):** see the commit after this step.
+**Commit (code):** 5ce6c11 — "apps/wasm rv32: a P4 address map for the cycle model, the benchmarks against gcc -O2, x+0 as a copy"
 
 ### What I did
 - `emu.ts`: `EmuLayout`, `HOST_LAYOUT` (unchanged addresses), `P4_LAYOUT`; `exec` and `stepLimit` fields.

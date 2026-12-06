@@ -173,7 +173,8 @@ A toolkit IR without blocks ("free expressions"): one op per wasm instruction, n
 Numeric ops have `eval` lambdas taken from apps/wasm's `numeric.ts` (the same tables the reference interpreter uses),
 so folding is exact. Ops that are not pure (memory, locals, globals, calls, control) carry an `effect`.
 
-Structured control is part of the tree: `seq(...)` is a statement list; `block(label, ...)`, `loop(label, ...)`,
+Structured control is part of the tree: `seq(...)` is a statement list; `blk(label, ...)` (wasm's `block`: the
+toolkit's builders already have a `block` method, for CFG blocks), `loop(label, ...)`,
 `if(cond, then, else)` with an optional result type; `br`, `br_if(cond)`, `br_table(index)` and `return(value?)` name
 their target by a label id, not a depth (emission computes depths). A function is one tree: its root is a `seq`.
 
@@ -186,10 +187,16 @@ Every value is built after `b.loc('file.c:12:5', '<source line>')` for the state
   constants with the op's `eval`, and replaces it with the constant of the result type (the toolkit's `tk.std.fold`
   assumes a single constant op with one attribute; wasm has four typed constants, so this is our own pass, a few
   lines). Trapping ops (division by zero) are left alone.
-- `peephole`: a `tk.rules` set: `x + 0`, `x * 1`, `x | 0`, `x ^ 0`, shifts by 0, `eqz(eqz(c))` in a branch
-  condition, `x != 0` in a branch condition, and so on.
-- Both run with `-O1` (the default); `-O0` skips them. With `--check`, the trees are checked for well-formedness
-  after each pass (each control op's labels resolve, each op's operand types match), and the module is validated.
+- `peep`: a `tk.rules` set: `x + 0`, `x * 1`, `x | 0`, reassociation of constant additions, multiplication and
+  unsigned division/remainder by powers of two, `eqz` of a comparison inverted, `eqz(eqz(c))` and `c != 0` of a
+  comparison, `x != 0` in a branch condition, rotates (`x << k | x >> (32 - k)` → `rotl`), cheap `?:` → `select`,
+  `drop` of a pure value, and address arithmetic folded into the offset of loads and stores.
+- `inline` (`src/inline.ts`, plain code across the trees): a function whose body is `return E` (E small, no
+  branches or writes, reading only parameters) is inlined into its callers; the passes run again on the callers;
+  functions nothing reaches any more are dropped and the rest renumbered.
+- All run with `-O1` (the default); `-O0` skips them. With `--check`, each function's tree is checked after codegen
+  and after each pass (every branch names an open label, an `if` has two `seq` arms, no value is used twice), and
+  the module is validated with apps/wasm's validator.
 
 ### Storage of variables
 
@@ -224,14 +231,16 @@ Every value is built after `b.loc('file.c:12:5', '<source line>')` for the state
 
 ### Statements (structured functions)
 
-- `if` → `if`; `while` → `block $brk (loop $top (br_if $brk (eqz c)) body (br $top))`; `for` and `do` alike, with
-  an inner `block $cont` around the body so that `continue` reaches the step or the test.
+- `if` → `if`; loops are rotated: `while (c) body` → `block $brk (br_if $brk (eqz c)) (loop $top body (br_if $top
+  c))`; `for` alike with the step before the test; `do` without the entry test. An inner `block $cont` around the
+  body exists only when the body uses `continue`, and the outer block only when something branches to it.
 - `switch` whose `case` labels are all at the top level of its compound body: the controlling value goes into a
   local; then one block per case label, nested, with a dispatch at the innermost: a `br_table` when the cases are
   dense (range ≤ 3 × count and ≤ 4096 entries), else a chain of `br_if (i32.eq …)`. Each case's code follows the
   end of its block, so fallthrough is free; `break` leaves the outer block.
-- `return` stores the result into a local and branches to the outermost block, after which the epilogue restores
-  `__stack_pointer` and returns the local (functions without a frame return directly).
+- `return` is wasm's `return`; in a function with a frame, emission puts the epilogue (restore `__stack_pointer`
+  from the local that saved it) before each `return`, after the result is computed; a void function also restores
+  it at its end. (Implemented this way rather than as a branch to an outer block: no extra local, no extra block.)
 
 ### The goto scheme (functions that contain `goto`)
 

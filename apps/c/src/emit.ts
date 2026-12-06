@@ -118,9 +118,14 @@ export function emitModule(m: ModuleOut): { module: WasmModule; funcs: EmittedFu
     funcs: m.funcs.map(f => f.type),
     tables: m.table.length ? [{ elem: 'funcref', limits: { min: m.table.length + 1, max: m.table.length + 1 } }] : [],
     mems: [{ limits: { min: m.pages } }],
-    globals: [{ type: { type: 'i32', mutable: true }, init: [{ op: 'i32.const', value: m.stackTop }] }],
+    // global 0 is __stack_pointer; global 1, __heap_base, is where a heap may start (the top of the stack), as wasm-ld
+    globals: [
+      { type: { type: 'i32', mutable: true }, init: [{ op: 'i32.const', value: m.stackTop }] },
+      { type: { type: 'i32', mutable: false }, init: [{ op: 'i32.const', value: m.stackTop }] },
+    ],
     exports: [
       { name: 'memory', kind: 'memory', index: 0 },
+      { name: '__heap_base', kind: 'global', index: 1 },
       ...m.exports.map(e => ({ name: e.name, kind: 'func' as const, index: e.func })),
     ],
     start: null,

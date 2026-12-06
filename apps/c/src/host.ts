@@ -42,6 +42,10 @@ export function run(bytes: Uint8Array, opts: { entry?: string; args?: unknown[] 
     print_u64: { type: t(['i64'], []), f: ([v]) => ((out += String(BigInt.asUintN(64, v as bigint))), []) },
     print_double: { type: t(['f64'], []), f: ([v]) => ((out += formatDouble(f64(v))), []) },
     print_str: { type: t(['i32'], []), f: ([p]) => ((out += cstr(p as number)), []) },
+    // what clang calls for large copies and fills even with -fno-builtin (the differential tests run its modules too)
+    memset: { type: t(['i32', 'i32', 'i32'], ['i32']), f: ([d, c, n]) => (mem().fill((c as number) & 0xff, d as number, (d as number) + (n as number)), [d]) },
+    memcpy: { type: t(['i32', 'i32', 'i32'], ['i32']), f: ([d, s, n]) => (mem().copyWithin(d as number, s as number, (s as number) + (n as number)), [d]) },
+    memmove: { type: t(['i32', 'i32', 'i32'], ['i32']), f: ([d, s, n]) => (mem().copyWithin(d as number, s as number, (s as number) + (n as number)), [d]) },
     exit: {
       type: t(['i32'], []),
       f: ([v]) => {

@@ -163,3 +163,89 @@ pointers and varargs, initializers and the preprocessor, floats) agree with clan
 
 ### Technical details
 - `ctk-c --trace file.c` prints the module with `;; file:line:col  source line` beside each instruction.
+
+## Step 3: The 13 benchmarks agree with clang (interpreter and native), c-testsuite, inlining and peepholes
+
+All 13 benchmarks of apps/wasm/bench compiled on the first try. On apps/wasm's interpreter (n = nInterp / 10) every
+checksum equals clang's; through apps/wasm's x86-64 backend at the full n, every checksum equals clang's too. Then
+c-testsuite: with a corpus-only shim of hosted headers (prototypes), 220/220 preprocess and parse, 219 type-check,
+217 compile to a valid module. Along the way: an inliner for small leaf functions, pruning of functions nothing
+reaches, rotate/select/power-of-two peepholes, `--check`, `__heap_base`, static initialization of flexible array
+members, and fixes found by c-testsuite.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Exit criteria 3–5: benchmarks (interpreter and native, sizes and hot loops, no
+timing), the differential script on the test programs, c-testsuite counts.
+**Inferred user intent:** Evidence that the compiler is right on real code, and a fair picture of its code quality.
+**Commit (code):** (this step's commit) — "ctk-c: benchmarks agree with clang natively; inlining, peepholes, …"
+
+### What I did
+- `scripts/03-bench-checksums.ts` (interpreter, `--div K`), `scripts/05-bench-native.ts` + `05-native-driver.c`
+  (compileToSo for ctk-c's and clang's modules, a dlopen driver that prints `bench_run(n)` once; static instruction
+  counts of the module and of innermost loops from the .s), `scripts/06-bench-expected.ts` (clang's checksums for six
+  cheap benchmarks at small n → `apps/c/test/bench.expected.json`, checked by `test/bench.test.ts`).
+- `scripts/04-c-testsuite.ts` with `scripts/04-shim/` (stdio.h, stdlib.h, string.h, wchar.h, math.h: prototypes
+  only). The corpus is read in place; nothing from it is executed or copied.
+- `src/inline.ts`: inline `return E` leaf functions (snapshots of E, so inlining into one candidate cannot change
+  another), then `pruneFunctions` (renumbers calls, table, exports, names). opt.ts: rotates, select, div/rem by
+  powers of two; `checkTree` (labels open, `if` arms, no DAG sharing) after codegen and each pass with `--check`.
+- Test programs `algo.c`, `edge.c`, `gnu.c` (10 programs now); host.ts gained `memset`/`memcpy`/`memmove` because
+  clang's modules call them.
+
+### Why
+- Inlining is what `static inline` helpers (chacha20's `rotl`, `load32_le`) need before any peephole can see the
+  idiom.
+
+### What worked
+- Interpreter checksums (`03-bench-checksums.ts --div 10`), all equal clang's:
+  fib -1683132, sieve -394840924, matmul 415240712, nbody -303195390, mandelbrot -279844440, fannkuch -1848756947,
+  sha256 -2133467754, chacha20 -358120679, crc32 1986810826, quicksort -2044088641, xorshift64
+  -4816292966412671411, jacobi2d -283490003, binary_trees 1452034711.
+- Native checksums at full n (`05-bench-native.ts`), all equal clang's: fib 1642422317, sieve -1497151962, matmul
+  1578386146, nbody -2062284931, mandelbrot -794660384, fannkuch -56875715, sha256 1366162767, chacha20 215418840,
+  crc32 2088482682, quicksort 215715050, xorshift64 -8960482794687498568, jacobi2d -1001537197, binary_trees
+  1133944041.
+
+### What didn't work
+- c-testsuite, first run with the shim: `00152.c:6:3: error: #error "  # line line" not work as expected`.
+  `__LINE__` inside `#if` (and inside macro arguments) ignored `#line`: `expandList` sets `this.files = []` while it
+  expands a list in isolation, and `presumed()` then fell back to the physical line. Fixed with `this.outer`.
+- `00210.c:31:20: error: expected ')' before 'int'`: `((__attribute__((noinline)) int(*)(void)) fp)()`.
+  `startsType` returned false for `__attribute__` (an `id` token, not a keyword). Then `00210.c:36:20: error:
+  expected ')' before '('` for `(int(ATTR *)(void))`: the nested-declarator test and the pointer loop did not skip
+  attributes. Both fixed; statement attributes (`__attribute__((fallthrough));`) are now empty statements.
+- `00216.c:8:39: error: initializer element is not a compile-time constant` for `(empty_s){}` inside a file-scope
+  initializer: compound literals in static initializers are now inlined (`flattenStatic`). Then `00216.c:68:27:
+  error: initialization of flexible array member is not supported`: now allowed for static objects, which grow.
+- `00213.c: error: internal: goto in a structured function`: a `goto` inside a statement expression. Now a clear
+  error ("a label inside a statement expression is not supported").
+- Inlining, first try: `TypeError: subst[v.attrs.local] is not a function` on funcs.c — `is_even` was inlined into
+  `is_odd` while `is_odd`'s own body was still the live tree another call site would copy. Fixed by snapshotting.
+- clang's module for algo.c: `FAILED: unknown import env.memset` (clang calls memset for `int tri[6][6] = {0}` even
+  with -fno-builtin): the test host now provides memset/memcpy/memmove.
+- edge.c: `ctk-c: d2uc = 44`, `clang: d2uc = 3` for `(unsigned char)300.7` — undefined behaviour; the test now
+  converts 200.7.
+
+### What I learned
+- The interpreter run of binary_trees at n=1 takes minutes; the test suite only runs cheap benchmarks.
+- Another agent's timing runs (`~/.cache/ctk-timing.active`) can last tens of minutes; queue heavy runs behind the
+  guard in the background and do host-only work meanwhile.
+
+### What was tricky to build
+- Renumbering after pruning: calls are attributes inside trees (`setAttr('func', …)`), plus table, exports, names.
+
+### What warrants a second pair of eyes
+- `if-select` turns `c ? a : b` into `select` when both arms are "cheap" (consts, local/global reads, pure non-trapping
+  arithmetic, depth ≤ 4); loads are excluded on purpose (they can trap).
+
+### What should be done in the future
+- README numbers, root README row; then more coverage.
+
+### Code review instructions
+- `src/inline.ts`, `src/opt.ts` (rules and checkTree); `scripts/03`–`06`.
+
+### Technical details
+- Static counts, ctk-c / clang (.s instructions): fib 83/68, sieve 105/161, matmul 210/242, nbody 293/498,
+  mandelbrot 109/110, fannkuch 193/359, sha256 443/471, chacha20 627/405, crc32 127/146, quicksort 276/262,
+  xorshift64 47/88, jacobi2d 229/197, binary_trees 210/405.

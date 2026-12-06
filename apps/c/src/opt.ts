@@ -8,6 +8,7 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 import { LOADS, STORES } from '@go-go-golems/ctk-wasm';
 import type { ModuleOut } from './codegen.ts';
 import { W, constOf, isConst, resultType } from './wir.ts';
+import { inlineCalls, pruneFunctions, quiet } from './inline.ts';
 import type { Node } from './wir.ts';
 
 const constVal = (v: Node): unknown => {
@@ -37,7 +38,6 @@ export const fold = tk
   });
 
 const pure = (v: Node): boolean => v.pure && v.args.every(pure);
-const i32c = (v: Node, c?: number): boolean => v.kind === 'i32.const' && (c === undefined || (v.attrs as { value: number }).value === c);
 const INVERT: Record<string, string> = {
   'i32.eq': 'i32.ne', 'i32.ne': 'i32.eq', 'i32.lt_s': 'i32.ge_s', 'i32.ge_s': 'i32.lt_s', 'i32.gt_s': 'i32.le_s', 'i32.le_s': 'i32.gt_s',
   'i32.lt_u': 'i32.ge_u', 'i32.ge_u': 'i32.lt_u', 'i32.gt_u': 'i32.le_u', 'i32.le_u': 'i32.gt_u',
@@ -112,16 +112,132 @@ for (const name of STORES)
       return b[name](x, v, { offset: a.offset + c, align: a.align });
     });
 
+// rotates: (x << k) | (x >> (32 - k)) is rotl(x, k) under wasm's shift semantics (counts taken modulo the width), for
+// every k, so the rewrite is exact; the two copies of x (and of k) must be the same side-effect-free tree
+const same = (a: Node, b: Node): boolean =>
+  a.kind === b.kind &&
+  JSON.stringify(a.attrs, (_, v) => (typeof v === 'bigint' ? `${v}n` : v)) === JSON.stringify(b.attrs, (_, v) => (typeof v === 'bigint' ? `${v}n` : v)) &&
+  a.args.length === b.args.length &&
+  a.args.every((x: Node, i: number) => same(x, b.args[i]));
+for (const w of ['i32', 'i64'] as const) {
+  const bits = w === 'i32' ? 32 : 64;
+  const cv = (v: Node) => (v.kind === `${w}.const` ? Number((v.attrs as { value: number | bigint }).value) : null);
+  const rot = (l: Node, r: Node): { x: Node; k: Node } | null => {
+    // l = x << k, r = x >>> (bits - k) (or constants a + b = bits)
+    if (l.kind !== `${w}.shl` || r.kind !== `${w}.shr_u`) return null;
+    const [x, k] = l.args,
+      [x2, k2] = r.args;
+    if (!same(x, x2) || !quiet(x)) return null;
+    const a = cv(k),
+      c = cv(k2);
+    if (a !== null && c !== null) return (a + c) % bits === 0 ? { x, k } : null;
+    if (k2.kind === `${w}.sub` && cv(k2.args[0]) === bits && same(k2.args[1], k) && quiet(k)) return { x, k };
+    return null;
+  };
+  peepRules
+    .rule(`${w}-rotl`)
+    .match(`${w}.or(l, r)`)
+    .when(({ l, r }: any) => !!(rot(l, r) ?? rot(r, l)))
+    .to(({ l, r }: any, b: any) => {
+      const { x, k } = (rot(l, r) ?? rot(r, l))!;
+      return b[`${w}.rotl`](x, k);
+    });
+}
+
+// unsigned division and remainder by a power of two are a shift and a mask
+peepRules
+  .rule('i32.div_u-pow2')
+  .match('i32.div_u(x, i32.const c)')
+  .when(({ c }: any) => c !== 0 && ((c >>> 0) & ((c >>> 0) - 1)) === 0)
+  .to(({ x, c }: any, b: any) => b['i32.shr_u'](x, b['i32.const'](31 - Math.clz32(c >>> 0))))
+  .rule('i32.rem_u-pow2')
+  .match('i32.rem_u(x, i32.const c)')
+  .when(({ c }: any) => c !== 0 && ((c >>> 0) & ((c >>> 0) - 1)) === 0)
+  .to(({ x, c }: any, b: any) => b['i32.and'](x, b['i32.const'](((c >>> 0) - 1) | 0)));
+const pow2_64 = (c: bigint) => {
+  const u = BigInt.asUintN(64, c);
+  return u !== 0n && (u & (u - 1n)) === 0n;
+};
+peepRules
+  .rule('i64.div_u-pow2')
+  .match('i64.div_u(x, i64.const c)')
+  .when(({ c }: any) => pow2_64(c))
+  .to(({ x, c }: any, b: any) => b['i64.shr_u'](x, b['i64.const'](BigInt(BigInt.asUintN(64, c).toString(2).length - 1))))
+  .rule('i64.rem_u-pow2')
+  .match('i64.rem_u(x, i64.const c)')
+  .when(({ c }: any) => pow2_64(c))
+  .to(({ x, c }: any, b: any) => b['i64.and'](x, b['i64.const'](BigInt.asIntN(64, BigInt.asUintN(64, c) - 1n))));
+
+// c ? a : b with two cheap arms that cannot trap or write is a select (both arms are evaluated)
+const cheap = (v: Node, budget = 4): boolean => {
+  const ok = /^(local\.get|global\.get|[if](32|64)\.const)$/.test(v.kind) || (v.pure && v.args.length > 0);
+  return ok && budget > 0 && v.args.every((a: Node) => cheap(a, budget - 1));
+};
+peepRules
+  .rule('if-select')
+  .match('if(c, seq(a), seq(e))')
+  .when(({ a, e }: any, m: Node) => (m.attrs as { type: string }).type !== '' && cheap(a) && cheap(e))
+  .to(({ c, a, e }: any, b: any) => b.select(a, e, c));
+
 export const peep = tk.pass('peep').about('peepholes on wasm trees').rules(peepRules);
 
 export interface OptOptions {
+  /** check the trees' invariants after each pass (checkTree) */
   check?: boolean;
 }
 
-/** optimize every function's tree in place: fold, then the peepholes and folding again until nothing changes */
+/**
+ * the invariants of a function's tree, which emission relies on: every branch names a label that is open around it,
+ * an `if` has a condition and two `seq` arms, and no value is used twice (it is a tree)
+ */
+export function checkTree(root: Node, where: string): void {
+  const open: number[] = [];
+  const seen = new Set<Node>();
+  const bad = (v: Node, msg: string): never => {
+    throw new Error(`${where}: ${v.kind}: ${msg}`);
+  };
+  const walk = (v: Node): void => {
+    if (seen.has(v)) bad(v, 'used twice (the tree is a DAG)');
+    seen.add(v);
+    if (v.erased) bad(v, 'erased value in the tree');
+    const a = v.attrs as Record<string, any>;
+    if (v.kind === 'br' || v.kind === 'br_if') {
+      if (!open.includes(a.label)) bad(v, `label ${a.label} is not open`);
+    } else if (v.kind === 'br_table') {
+      for (const l of [...a.labels, a.dflt]) if (!open.includes(l)) bad(v, `label ${l} is not open`);
+    }
+    if (v.kind === 'if') {
+      if (v.args.length !== 3 || v.args[1].kind !== 'seq' || v.args[2].kind !== 'seq') bad(v, 'an if needs a condition and two seq arms');
+      walk(v.args[0]);
+      open.push(a.label);
+      walk(v.args[1]);
+      walk(v.args[2]);
+      open.pop();
+      return;
+    }
+    if (v.kind === 'blk' || v.kind === 'loop') open.push(a.label);
+    for (const c of v.args) walk(c);
+    if (v.kind === 'blk' || v.kind === 'loop') open.pop();
+  };
+  walk(root);
+}
+
+/** a pass that checks the tree it is applied to (for --check) */
+const checked = (after: string) =>
+  tk.pass(`check(${after})`).run((fn: any) => {
+    if (fn.root) checkTree(fn.root, `after ${after}`);
+  });
+
+/**
+ * optimize every function's tree in place: fold and the peepholes until nothing changes, then inline small leaf
+ * functions into their callers (inline.ts) and run the passes again on the callers
+ */
 export function optimize(m: ModuleOut, opts: OptOptions = {}): void {
-  void opts;
-  const pipeline = tk.fixpoint(tk.seq(fold, peep), { max: 20 });
+  const passes = opts.check ? tk.seq(fold, checked('fold'), peep, checked('peep')) : tk.seq(fold, peep);
+  const pipeline = tk.fixpoint(passes, { max: 20 });
   for (const f of m.funcs) f.root = f.root.apply(pipeline);
-  void i32c;
+  if (inlineCalls(m)) {
+    for (const f of m.funcs) f.root = f.root.apply(pipeline);
+    pruneFunctions(m);
+  }
 }

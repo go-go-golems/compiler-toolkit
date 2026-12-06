@@ -73,6 +73,8 @@ class Sema {
   declare unit: TUnit;
   declare strings: Map<string, StrLit>;
   declare caseIds: number;
+  /** initializing a static object (a flexible array member may be initialized) */
+  declare staticInit: boolean;
   constructor() {
     this.scopes = [new Map()];
     this.tags = [new Map()];
@@ -80,6 +82,7 @@ class Sema {
     this.unit = { globals: [], funcSyms: [], funcs: [], strings: [], warnings: [] };
     this.strings = new Map();
     this.caseIds = 0;
+    this.staticInit = false;
     const va = newSym('__builtin_va_list', 'typedef', ptr(T.char), { file: '<built-in>', line: 0, col: 0 }, 'global', 'none');
     this.scopes[0].set(va.name, va);
   }
@@ -327,11 +330,15 @@ class Sema {
       if (id.init) {
         if (sym.storage === 'global' && sym.defined && sym.init) fail(pos, `redefinition of '${name}'`);
         const items: InitItem[] = [];
+        // a static object may initialize a flexible array member (GNU; the object grows to hold it)
+        this.staticInit = sym.storage === 'global';
         const t2 = this.initializer(sym.type, id.init, 0, items);
+        this.staticInit = false;
         if (t2 !== sym.type) sym.type = t2;
         if (sym.storage === 'global') {
-          for (const it of items) this.checkStaticInit(it);
-          sym.init = items;
+          const flat = flattenStatic(items);
+          for (const it of flat) this.checkStaticInit(it);
+          sym.init = flat;
           sym.defined = true;
         } else out.push({ k: 'decl', sym, init: items, pos });
       } else if (sym.storage === 'local') {
@@ -600,7 +607,7 @@ class Sema {
     }
     if (item.init.k === 'list') {
       const ct = this.initializer(t, item.init, off, out);
-      if (t.k === 'array' && t.n === null && ct !== t) fail(item.init.pos, 'initialization of flexible array member is not supported');
+      if (t.k === 'array' && t.n === null && ct !== t && !this.staticInit) fail(item.init.pos, 'initialization of flexible array member is not supported');
       return i + 1;
     }
     if (t.k === 'array' || t.k === 'struct') {
@@ -618,7 +625,7 @@ class Sema {
         }
         // not the struct itself: brace elision into its first member (the value is evaluated again there)
       }
-      if (t.k === 'array' && t.n === null) fail(item.init.pos, 'initialization of flexible array member is not supported');
+      if (t.k === 'array' && t.n === null && !this.staticInit) fail(item.init.pos, 'initialization of flexible array member is not supported');
       return this.fillAggregate(t, off, items, i, false, null, out).i;
     }
     out.push({ offset: off, type: t, e: this.assignConv(this.value(item.init.e), t, item.init.pos, 'initializing'), bits: null });
@@ -1067,8 +1074,9 @@ class Sema {
     if (!this.fn) {
       const s = newSym(`__compound${symIds}`, 'var', t, pos, 'global', 'none');
       s.defined = true;
-      for (const it of items) this.checkStaticInit(it);
-      s.init = items;
+      const flat = flattenStatic(items);
+      for (const it of flat) this.checkStaticInit(it);
+      s.init = flat;
       this.unit.globals.push(s);
       return { k: 'var', sym: s, type: t, pos };
     }
@@ -1396,6 +1404,29 @@ class Sema {
     return null;
   }
 
+}
+
+/**
+ * a static initializer with the compound literals that initialize aggregates inlined: `{ (struct s){1, 2} }` at file
+ * scope is the items of the compound literal at the member's offset (GNU and clang accept it; it is a constant)
+ */
+function flattenStatic(items: InitItem[]): InitItem[] {
+  const out: InitItem[] = [];
+  for (const it of items) {
+    let e = it.e;
+    while (e.k === 'rval' || (e.k === 'cast' && (e.type.k === 'struct' || e.type.k === 'array'))) e = e.e;
+    const inner =
+      it.type.k === 'struct' || it.type.k === 'array'
+        ? e.k === 'compound'
+          ? e.init
+          : e.k === 'var' && e.sym.name.startsWith('__compound') && e.sym.init
+            ? e.sym.init
+            : null
+        : null;
+    if (inner) for (const x of flattenStatic(inner)) out.push({ ...x, offset: x.offset + it.offset });
+    else out.push(it);
+  }
+  return out;
 }
 
 // ------------------------------------------------------------------ constant evaluation

@@ -10,11 +10,12 @@ import { analyze } from './sema.ts';
 import type { TUnit } from './tast.ts';
 import { codegen } from './codegen.ts';
 import type { ModuleOut } from './codegen.ts';
-import { optimize } from './opt.ts';
+import { checkTree, optimize } from './opt.ts';
 import { emitModule } from './emit.ts';
 import type { EmittedFunc } from './emit.ts';
 import { encode } from './encode.ts';
 import type { Token } from './lex.ts';
+import { validate } from '@go-go-golems/ctk-wasm';
 import type { WasmModule } from '@go-go-golems/ctk-wasm';
 
 export { CError } from './diag.ts';
@@ -38,7 +39,7 @@ export interface CompileOptions {
   opt?: 0 | 1;
   /** compile every function with the basic-block (goto) scheme */
   gotoAll?: boolean;
-  /** run the toolkit's checks on each optimization pass */
+  /** check the trees' invariants after codegen and after each pass, and validate the module (apps/wasm's validator) */
   check?: boolean;
   stackSize?: number;
 }
@@ -64,8 +65,10 @@ export function compile(source: string, path: string, opts: CompileOptions = {})
   const sources = new Map<string, string[]>();
   for (const [p, text] of files) sources.set(p, text.split('\n'));
   const out = codegen(unit, { gotoAll: opts.gotoAll, stackSize: opts.stackSize, sources });
+  if (opts.check) for (const f of out.funcs) checkTree(f.root, `${f.name} after codegen`);
   if ((opts.opt ?? 1) > 0) optimize(out, { check: opts.check });
   const { module, funcs } = emitModule(out);
+  if (opts.check) validate(module);
   const bytes = encode(module);
   return { tokens, files, ast, unit, out, module, funcs, bytes, warnings: unit.warnings };
 }

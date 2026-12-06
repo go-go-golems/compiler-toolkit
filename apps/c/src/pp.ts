@@ -247,6 +247,8 @@ class Preprocessor {
   declare pending: Token[];
   declare once: Set<string>;
   declare seen: Map<string, string>;
+  /** the file layers put aside while a list is expanded in isolation */
+  declare outer: FileLayer[];
   declare resolve: IncludeResolver;
   declare counter: number;
   declare depth: number;
@@ -256,6 +258,7 @@ class Preprocessor {
     this.pending = [];
     this.once = new Set();
     this.seen = new Map();
+    this.outer = [];
     this.resolve = opts.resolve ?? (() => null);
     this.counter = 0;
     this.depth = 0;
@@ -275,7 +278,9 @@ class Preprocessor {
 
   /** the presumed position of a token (after #line) */
   presumed(t: Token): { file: string; line: number } {
-    const f = this.files[this.files.length - 1];
+    // while a list is expanded in isolation (#if, macro arguments) the file layers are put aside: use those
+    const files = this.files.length ? this.files : this.outer;
+    const f = files[files.length - 1];
     if (f && f.path === t.file) return { file: f.name, line: t.line + f.delta };
     return { file: t.file, line: t.line };
   }
@@ -406,7 +411,9 @@ class Preprocessor {
   /** fully macro-expand a token list on its own (an argument before substitution, a #if or #include line) */
   expandList(toks: Token[]): Token[] {
     const savedPending = this.pending,
-      savedFiles = this.files;
+      savedFiles = this.files,
+      savedOuter = this.outer;
+    if (savedFiles.length) this.outer = savedFiles;
     this.pending = [];
     this.files = [];
     this.pushFront(toks);
@@ -420,6 +427,7 @@ class Preprocessor {
     } finally {
       this.pending = savedPending;
       this.files = savedFiles;
+      this.outer = savedOuter;
     }
     return out;
   }

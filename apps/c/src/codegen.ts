@@ -228,7 +228,10 @@ class ModuleGen {
       for (const g of vars) {
         if (hasData(g) !== pass) continue;
         if (!g.defined) fail(g.pos, `undefined reference to '${g.name}' (extern variables need a definition in this translation unit)`);
-        this.addr.set(g, place(sizeOf(g.type, g.pos), Math.max(alignOf(g.type), g.align, 1)));
+        // the object's size, or more when its initializer fills a flexible array member
+        let size = sizeOf(g.type, g.pos);
+        for (const it of g.init ?? []) size = Math.max(size, it.offset + (it.e.k === 'str' && it.type.k === 'array' && it.type.n === null ? it.e.lit.units.length * it.e.lit.size : sizeOf(it.type)));
+        this.addr.set(g, place(size, Math.max(alignOf(g.type), g.align, 1)));
       }
     const dataEnd = at;
     const bytes = new Uint8Array(dataEnd - DATA_BASE);
@@ -489,7 +492,9 @@ class FuncGen {
     const body = this.cfg ? this.cfgBody(f.body) : this.stmt(f.body);
     const tail: Node[] = [];
     this.loc(f.body.pos);
-    if (this.results.length) {
+    // what falling off the end does (nothing to add when the body already ends in a return)
+    const endsInReturn = (n: Node): boolean => n.kind === 'return' || (n.kind === 'seq' && n.args.length > 0 && endsInReturn(n.args[n.args.length - 1]));
+    if (this.results.length && !endsInReturn(body)) {
       if (f.sym.name === 'main') tail.push(this.ret(this.i32(0)));
       else tail.push(b.unreachable());
     }
@@ -1263,9 +1268,11 @@ class FuncGen {
       case 'case':
         return this.stmt(s.body);
       case 'label':
+        // in the basic-block scheme labels are lowered by lower(); one that gets here is inside an expression
+        if (this.cfg) return fail(s.pos, 'a label inside a statement expression is not supported');
         return this.stmt(s.body);
       case 'goto':
-        return fail(s.pos, 'internal: goto in a structured function');
+        return fail(s.pos, this.cfg ? "'goto' inside a statement expression is not supported" : 'internal: goto in a structured function');
       case 'break': {
         const j = this.jumps[this.jumps.length - 1];
         j.brkUsed = true;

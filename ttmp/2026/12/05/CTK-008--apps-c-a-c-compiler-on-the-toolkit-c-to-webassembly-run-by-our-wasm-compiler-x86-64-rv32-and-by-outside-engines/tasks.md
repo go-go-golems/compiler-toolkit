@@ -11,10 +11,10 @@
 - [x] Static data, string literals, table, exports and imports
 - [x] Encoder (round trip through apps/wasm's decoder)
 - [x] Freestanding headers in apps/c/include
-- [ ] Test programs in apps/c/test/programs with expected outputs (structured and --goto-all)
-- [ ] The 13 benchmarks: interpreter checksums equal clang's
-- [ ] The 13 benchmarks natively (x86-64 backend), same checksums
-- [ ] Module size and hot-loop instruction counts vs clang
+- [x] Test programs in apps/c/test/programs with expected outputs (structured and --goto-all)
+- [x] The 13 benchmarks: interpreter checksums equal clang's
+- [x] The 13 benchmarks natively (x86-64 backend), same checksums
+- [x] Module size and hot-loop instruction counts vs clang
 - [x] Differential test script (scripts/) against clang
-- [ ] c-testsuite: parse and type-check counts
+- [x] c-testsuite: parse and type-check counts
 - [ ] README for apps/c, root README row, root npm test wiring

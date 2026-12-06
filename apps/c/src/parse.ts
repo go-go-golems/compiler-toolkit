@@ -119,13 +119,9 @@ class Parser {
   /** does a type name (or declaration specifiers) start at token n? */
   startsType(n = 0): boolean {
     const t = this.peek(n);
-    if (t.kind === 'id') return this.isTypedef(t.text);
+    if (t.kind === 'id') return this.isTypedef(t.text) || t.text === '__attribute__' || t.text === '__attribute' || (t.text === '__extension__' && this.startsType(n + 1));
     if (t.kind !== 'punct') return false;
-    return (
-      TYPE_WORDS.has(t.text) ||
-      QUAL_WORDS.has(t.text) ||
-      ['struct', 'union', 'enum', 'typeof', '_Alignas', '__attribute__', '__attribute', '__extension__'].includes(t.text)
-    );
+    return TYPE_WORDS.has(t.text) || QUAL_WORDS.has(t.text) || ['struct', 'union', 'enum', 'typeof', '_Alignas'].includes(t.text);
   }
   startsDecl(): boolean {
     const t = this.peek();
@@ -447,8 +443,12 @@ class Parser {
   /** a declarator; abstract (no name) when `abstract` is true and none is given */
   declarator(abstract: boolean): Declarator {
     const ptrs: DeclPart[] = [];
-    while (this.accept('*')) ptrs.push({ k: 'ptr', quals: this.quals() });
-    const attrs = this.attributes();
+    const attrs: Attr[] = [];
+    for (;;) {
+      attrs.push(...this.attributes());
+      if (!this.accept('*')) break;
+      ptrs.push({ k: 'ptr', quals: this.quals() });
+    }
     let name: string | null = null;
     let pos = this.at();
     let inner: DeclPart[] = [];
@@ -474,12 +474,22 @@ class Parser {
   /** after a `(` in a declarator: a nested declarator (not a parameter list)? */
   nestedDeclarator(abstract: boolean): boolean {
     if (!abstract) return true;
-    const t = this.peek(1);
-    if (t.kind === 'punct' && (t.text === ')' || t.text === '...')) return false;
-    if (this.startsType(1)) {
-      // `(T)` in an abstract declarator is a parameter list; `(__attribute__(…) *p)` is not, but is rare
-      return false;
+    // skip attributes: `(__attribute__((x)) *)` is a nested declarator, `(__attribute__((x)) int)` parameters
+    let n = 1;
+    while (this.peek(n).kind === 'id' && /^__attribute(__)?$/.test(this.peek(n).text) && this.peek(n + 1).text === '(') {
+      let d = 0;
+      n++;
+      do {
+        const x = this.peek(n++);
+        if (x.kind === 'eof') return false;
+        if (x.text === '(') d++;
+        else if (x.text === ')') d--;
+      } while (d > 0);
     }
+    const t = this.peek(n);
+    if (t.kind === 'punct' && (t.text === ')' || t.text === '...')) return false;
+    // `(T)` in an abstract declarator is a parameter list
+    if (this.startsType(n)) return false;
     return t.kind === 'punct' && (t.text === '*' || t.text === '(' || t.text === '[' || t.text === '^');
   }
 
@@ -601,6 +611,14 @@ class Parser {
 
   blockItem(): Stmt | Decl {
     if (this.peek().kind === 'id' && this.is(':', 1)) return this.stmt();
+    if (this.peek().kind === 'id' && /^__attribute(__)?$/.test(this.peek().text)) {
+      // a statement attribute (`__attribute__((fallthrough));`) is an empty statement
+      const save = this.i;
+      const pos = this.at();
+      this.attributes();
+      if (this.accept(';')) return { k: 'empty', pos };
+      this.i = save;
+    }
     if (this.startsDecl()) {
       if (this.peek().kind === 'id' && this.peek().text === '__extension__') this.i++;
       return this.declaration();

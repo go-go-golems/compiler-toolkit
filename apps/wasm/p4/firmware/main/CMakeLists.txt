@@ -1,5 +1,5 @@
 # The p4wasm firmware component: a console (console.c) with the ISA probe (isa_probe.c/.S), the native benchmarks
-# (bench.c), run-time code execution (exec.c), memory growth through the PSRAM MMU (mmu_grow.c) and, in every build,
+# (bench.c), run-time code execution (exec.c) and the PIE probe on it (pie_probe.c/.S), memory growth through the PSRAM MMU (mmu_grow.c) and, in every build,
 # the runtime and loader of the RV32 backend's code images (wasmrt.c, wasmrt_asm.S; CTK-007 R3).
 #
 # The benchmarks are phase 0's C sources (../../../bench/src) at the P4 sizes of p4_sizes.cmake (generated from
@@ -29,7 +29,8 @@ if(NOT DEFINED P4_NATIVE_BENCH)
   set(P4_NATIVE_BENCH ON)
 endif()
 
-set(P4_SRCS app_main.c console.c isa_probe.c isa_probe.S bench.c exec.c mmu_grow.c wasmrt.c wasmrt_asm.S)
+set(P4_SRCS app_main.c console.c isa_probe.c isa_probe.S bench.c exec.c pie_probe.c pie_probe.S mmu_grow.c wasmrt.c
+    wasmrt_asm.S)
 if(P4_ENGINES)
   list(APPEND P4_SRCS engines.c)
 endif()

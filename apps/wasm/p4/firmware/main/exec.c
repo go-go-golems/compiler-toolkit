@@ -55,6 +55,11 @@ void exec_init(void) {
 
 uint32_t exec_host(uint32_t x) { return 3 * x + 1; }
 
+uint8_t *exec_page(uint32_t *bytes) {
+  if (bytes) *bytes = CP_BYTES;
+  return cp_err == ESP_OK ? cp_base : NULL;
+}
+
 typedef uint32_t (*loaded_fn)(uint32_t, uint32_t, uint32_t (*)(uint32_t));
 
 void exec_cmd(int argc, char **argv) {

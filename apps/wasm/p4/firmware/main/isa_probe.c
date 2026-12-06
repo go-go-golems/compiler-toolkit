@@ -16,12 +16,9 @@
 #include "esp_heap_caps.h"
 #include "p4.h"
 
-typedef struct {
-  volatile uint32_t cause, tval, epc, resume;
-} isa_trap_t;
-isa_trap_t isa_trap; /* used by isa_trap_entry */
+isa_trap_t isa_trap; /* used by isa_trap_entry (the type is in p4.h, which pie_probe.c shares) */
 
-extern char isa_trap_entry[], isa_pad_ret[], isa_pad_sp[];
+extern char isa_pad_ret[], isa_pad_sp[];
 typedef uint32_t (*probe_fn)(uint32_t a, uint32_t b);
 
 #define P(n) extern uint32_t probe_##n(uint32_t, uint32_t);

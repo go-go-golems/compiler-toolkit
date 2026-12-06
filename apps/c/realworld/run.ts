@@ -102,6 +102,9 @@ export async function pool<T, R>(items: T[], jobs: number, fn: (t: T) => Promise
 
 /** wait until no timed benchmark runs on the machine */
 export async function waitForQuietMachine(say: (s: string) => void = () => {}): Promise<void> {
+  // on uu, timed runs have CPUs of their own (19-uu-timed.sh pins them; ~/ctk-uu/env keeps everything else away), so
+  // throughput work need not wait for them: CTK_NO_TIMING_WAIT=1
+  if (process.env['CTK_NO_TIMING_WAIT']) return;
   const marker = join(homedir(), '.cache', 'ctk-timing.active');
   const busy = () => {
     if (existsSync(marker)) return true;

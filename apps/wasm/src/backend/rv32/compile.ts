@@ -1,6 +1,6 @@
 // rv32/compile.ts — a Wasm binary to an RV32 code image: decode, validate, translate to the wasm IR, the IR passes
 // (rv32/prepare.ts: unrolling, bounds checks — always, RV32 has no guard region — and the bounds-check optimization of
-// opt/), RV32 legalization (../../rv32: i64 pairs, f64 helpers, float fixups, division traps, bit counts) and constant
+// opt/), RV32 legalization (../../rv32: v128 words, i64 pairs, f64 helpers, float fixups, division traps, bit counts) and constant
 // hoisting, selection, native bases for loops (natbase.ts), native induction values (nativ.ts), shared native addresses (nataddr.ts), sinking (sink.ts), scheduling (sched.ts), live-range splitting for
 // shrink-wrapping (wrapsplit.ts), allocation, emission, assembly. The result is bytes; loading and running an image is
 // a runtime's job (emu.ts on the host emulator). No node APIs.
@@ -9,7 +9,7 @@ import { decode } from '../../binary.ts';
 import { validate } from '../../validate.ts';
 import { translate } from '../../translate.ts';
 import type { ModuleMeta } from '../../translate.ts';
-import { UnsupportedError, WASM2, usesSimd } from '../../module.ts';
+import { WASM2 } from '../../module.ts';
 import type { Features, WasmModule } from '../../module.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { Module } from '@go-go-golems/compiler-toolkit';
@@ -79,8 +79,6 @@ export function compileRv32Image(bytes: Uint8Array, opts: CompileRv32Options = {
   };
   const m = decode(bytes, { features });
   validate(m, features);
-  // SIMD (CTK-009) is in the front end and the interpreter; the RV32 backend refuses it until phase S3
-  if (usesSimd(m)) throw new UnsupportedError('SIMD (v128) is not supported by the RV32 backend yet');
   lap('decode');
   const ir = translate(m, features);
   lap('translate');

@@ -1,7 +1,9 @@
 // spec/rv32emu.ts — the spec scripts on RV32 code: every module of a script compiled to an RV32 code image
 // (backend/rv32/compile.ts), instantiated by the emulator runtime (backend/rv32/emu.ts) on packages/rv32's emulator,
-// one machine per script. Values are compared bit for bit, as the native engine does; malformed and invalid modules
-// are refused by the front end, as everywhere.
+// one machine per script. Values are compared bit for bit, as the native engine does, except v128 results: those lane
+// by lane, with the NaN classes of the expectation (`v128Matches`, as the interpreter's runner does). A v128 crosses the
+// host boundary as one 128-bit integer, byte 0 the lowest (the emulator runtime splits it into the four words of the
+// RV32 ABI). Malformed and invalid modules are refused by the front end, as everywhere.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -9,7 +11,9 @@ import { compileRv32Image } from '../backend/rv32/compile.ts';
 import { EmuRuntime, LinkError32, Trap32 } from '../backend/rv32/emu.ts';
 import type { Extern32, Instance32 } from '../backend/rv32/emu.ts';
 import { CompileError, UnsupportedError } from '../module.ts';
-import { FEATURES, messageMatches, specDir } from './runner.ts';
+import { FEATURES, messageMatches, parseValue, specDir, v128Matches } from './runner.ts';
+import { v128 } from '../simd.ts';
+import type { V128 } from '../simd.ts';
 import type { Command, JsonValue, ScriptResult } from './runner.ts';
 
 export interface Rv32EmuOptions {
@@ -22,10 +26,17 @@ export interface Rv32EmuOptions {
 export class Unsupported extends Error {}
 const UNSUPPORTED = Symbol('unsupported');
 
+/** a v128's 16 bytes as one unsigned integer, byte 0 the lowest (the runtime's bits of a v128) */
+export const v128Bits = (v: V128): bigint => v.reduceRight((acc, x) => (acc << 8n) | BigInt(x), 0n);
+/** the v128 of the runtime's bits */
+export const bitsV128 = (bits: bigint): V128 => v128(Array.from({ length: 16 }, (_, i) => Number((bits >> BigInt(8 * i)) & 0xffn)));
+
 /** a spec value as the bits the runtime takes (externref: the host value + 1, 0 is null) */
 export function argBits(v: JsonValue): bigint {
   const s = v.value as string;
   switch (v.type) {
+    case 'v128':
+      return v128Bits(parseValue(v) as V128);
     case 'i32':
     case 'f32':
       return BigInt(Number(s) >>> 0);
@@ -44,6 +55,9 @@ export function resultMatches(bits: bigint, e: JsonValue): boolean {
   const s = e.value as string;
   const lo = Number(bits & 0xffffffffn);
   switch (e.type) {
+    case 'v128':
+      // lane by lane, with the NaN classes per float lane, as the interpreter's runner compares
+      return v128Matches(bitsV128(bits), e);
     case 'i32':
       return lo === Number(s) >>> 0;
     case 'i64':
@@ -146,7 +160,7 @@ export function runScriptRv32Emu(name: string, opts: Rv32EmuOptions): ScriptResu
           break;
         case 'assert_return': {
           const exp = c.expected ?? [];
-          for (const e of exp) if (!['i32', 'i64', 'f32', 'f64', 'externref', 'funcref'].includes(e.type)) throw new Unsupported(`values of type ${e.type}`);
+          for (const e of exp) if (!['i32', 'i64', 'f32', 'f64', 'v128', 'externref', 'funcref'].includes(e.type)) throw new Unsupported(`values of type ${e.type}`);
           let got: bigint[];
           try {
             got = act(c);

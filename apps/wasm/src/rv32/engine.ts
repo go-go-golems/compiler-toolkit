@@ -6,12 +6,13 @@
 // The runtime (runtime.ts: instantiation, linking, tables, globals, traps, the start function) is reused unchanged. It
 // uses a compiled module's `ir` only through `ir.run(name, args, instance)` and `ir.meta`, so the engine gives it a
 // LegalModule: its `run` takes and returns Wasm values and converts them to and from pairs at the boundary
-// (boundary.ts). Inside the legalized code, calls between functions of the same instance pass pairs directly.
+// (boundary.ts). Inside the legalized code, calls between functions of the same instance pass pairs (and a v128's four
+// words) directly.
 
 import type { Module, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import type { WasmIR } from '../ir.ts';
 import type { Features, FuncType } from '../module.ts';
-import { UnsupportedError, WASM2, usesSimd } from '../module.ts';
+import { WASM2 } from '../module.ts';
 import { compile } from '../runtime.ts';
 import type { Compiled } from '../runtime.ts';
 import { fromLegal, toLegal } from './boundary.ts';
@@ -53,8 +54,6 @@ export class LegalModule {
 /** compile for the RV32-legalization engine: the `compile` of runtime.ts, the IR passes, then legalize */
 export function compileRv32(bytes: Uint8Array, features: Features = WASM2, opts: LegalizeOptions & { prepare?: PrepareOptions } = {}): Compiled {
   const c = compile(bytes, features);
-  // SIMD (CTK-009) is in the front end and the interpreter; RV32 legalization refuses it until phase S3
-  if (usesSimd(c.module)) throw new UnsupportedError('SIMD (v128) is not supported by RV32 legalization yet');
   prepareRv32(c.ir, opts.prepare);
   const legal = legalize(c.ir, opts);
   if (!opts.upTo) afterLegalize(legal, opts.prepare);

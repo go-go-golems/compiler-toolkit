@@ -10,6 +10,7 @@ import type { Shape, V128 } from '../src/simd.ts';
 import { Trap, f32bits, f64bits, isNaN64 } from '../src/numeric.ts';
 import { SIMD, simdName } from '../src/opcodes.ts';
 import { CompileError, UnsupportedError, WASM1, usesSimd } from '../src/module.ts';
+import type { Features } from '../src/module.ts';
 import { decode } from '../src/binary.ts';
 import { compile, instantiate } from '../src/runtime.ts';
 import { boundsChecks } from '../src/backend/legalize.ts';
@@ -273,19 +274,28 @@ test('the validator checks lane indices, alignment and types; the decoder refuse
   refuses(wasm({ types: [[[], ['i32']]], funcs: [{ type: 0, body: [v128const(new Array(16).fill(0)), simd('v128.any_true')] }] }), 'malformed', 'illegal opcode', true);
 });
 
-test('the x86-64 backend and RV32 legalization refuse SIMD modules as unsupported', () => {
+test('the x86-64 backend refuses SIMD modules as unsupported; RV32 legalization runs them (CTK-009 S3)', () => {
   const bytes = simdModule();
   const unsupported = (e: unknown) => e instanceof UnsupportedError && /SIMD/.test(e.message);
   assert.throws(() => compileWasm(bytes), unsupported);
-  assert.throws(() => compileRv32(bytes), unsupported);
+  compileRv32(bytes);
   assert.ok(usesSimd(decode(bytes)));
   // a v128 local alone, or a SIMD instruction alone, makes a module SIMD
   const local = wasm({ types: [[[], []]], funcs: [{ type: 0, locals: ['v128'], body: [] }] });
   const instr = wasm({ types: [[[], ['i32']]], funcs: [{ type: 0, body: [v128const(new Array(16).fill(0)), simd('v128.any_true')] }] });
   const scalar = wasm({ types: [[['i32'], ['i32']]], funcs: [{ type: 0, body: [I.get(0)] }] });
   assert.deepEqual([local, instr, scalar].map(b => usesSimd(decode(b))), [true, true, false]);
-  // in the spec runner: the invalid modules are still refused by the front end, the rest is counted as unsupported
-  const r = runScript('simd_lane', { suite: 'v2', compile: compileRv32 });
+  // in the spec runner, with an engine that refuses SIMD: the invalid modules are still refused by the front end, the
+  // rest is counted as unsupported; RV32 legalization runs the whole script (test/rv32-simd.test.ts tests it further)
+  const refusing = (b: Uint8Array, f?: Features) => {
+    const c = compile(b, f); // decodes and validates: an invalid module is refused as such first
+    if (usesSimd(c.module)) throw new UnsupportedError('SIMD (v128) is not supported by this engine');
+    return c;
+  };
+  const r = runScript('simd_lane', { suite: 'v2', compile: refusing });
   assert.deepEqual(r.failures, []);
   assert.ok(r.passed > 0 && r.unsupported > 0, `passed ${r.passed}, unsupported ${r.unsupported}`);
+  const rv = runScript('simd_lane', { suite: 'v2', compile: compileRv32 });
+  assert.deepEqual(rv.failures, []);
+  assert.ok(rv.passed > r.passed && rv.unsupported === 0, `passed ${rv.passed}, unsupported ${rv.unsupported}`);
 });

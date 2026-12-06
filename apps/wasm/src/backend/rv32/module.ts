@@ -22,11 +22,17 @@ export const LINK_BASE = 0x42000000;
 /** the ABI hash of this backend's images: what a runtime checks before loading one */
 export const RV32_ABI_HASH = abiHash(['ctk-wasm-rv32', `abi ${RV32_ABI_VERSION}`, 'ilp32f', 's9 ctx, s10 memlimit, s11 membase']);
 
-/** a constant expression as [op, value]: op is the Wasm opcode, value a decimal string (i64 and f64 bits too) */
+/**
+ * a constant expression as [op, value]: op is the Wasm opcode, value a decimal string (i64 and f64 bits too; a v128's
+ * 128 bits as an unsigned integer, byte 0 the lowest; its op is 0xfd0c, v128.const's prefix and sub-opcode)
+ */
 export type ConstExpr = [number, string];
 const CONST_OP: Record<string, number> = {
   'i32.const': 0x41, 'i64.const': 0x42, 'f32.const': 0x43, 'f64.const': 0x44, 'ref.null': 0xd0, 'ref.func': 0xd2, 'global.get': 0x23,
+  'v128.const': 0xfd0c,
 };
+/** a v128 (16 bytes, byte 0 first) as one unsigned integer, byte 0 the lowest */
+const v128Bits = (v: readonly number[]): bigint => v.reduceRight((acc, x) => (acc << 8n) | BigInt(x), 0n);
 function constExpr(e: Instr[]): ConstExpr {
   if (e.length !== 1) throw new Error(`constant expressions of ${e.length} instructions are not supported`);
   const i = e[0];
@@ -34,6 +40,7 @@ function constExpr(e: Instr[]): ConstExpr {
   if (op === undefined) throw new Error(`not a constant instruction: ${i.op}`);
   if (i.op === 'ref.null') return [op, '0'];
   if (i.op === 'ref.func' || i.op === 'global.get') return [op, String(i.x!)];
+  if (i.op === 'v128.const') return [op, v128Bits(i.value as readonly number[]).toString()];
   return [op, String(i.value)];
 }
 

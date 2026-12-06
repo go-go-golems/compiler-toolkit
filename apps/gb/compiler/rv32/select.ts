@@ -10,41 +10,65 @@
 // variables follow fn.nextId, and fresh registers follow them. Machine blocks are made in select.js's order, so that
 // labels and block order agree; instructions are appended to a block's end, also after later blocks exist (an edge's
 // copies, a switch's search).
+import type { AnyBuilder, AnyValue, Block, Edge, Fn, Module } from '@go-go-golems/compiler-toolkit';
 import * as IR from '../hir/ir.ts';
 import { ARGS, fits12, split } from './isa.ts';
+import type { BranchOp, ITypeOp, LoadOp, MInst, MOp, Reg, RTypeOp, ShiftIOp, StoreOp, Sym } from './isa.ts';
 import { V0 } from './machine.ts';
 import { bounds } from '../hir/passes.ts';
 import { attrOf } from './mir.ts';
+import type { Field } from './mir.ts';
+import type { DataLayout } from './layout.ts';
 
-const BIN = { add: 'add', sub: 'sub', mul: 'mul', divu: 'divu', remu: 'remu', and: 'and', or: 'or', xor: 'xor', shl: 'sll', shru: 'srl', shrs: 'sra', ltu: 'sltu', lts: 'slt' };
-const IMM = { add: 'addi', and: 'andi', or: 'ori', xor: 'xori', ltu: 'sltiu', lts: 'slti', shl: 'slli', shru: 'srli', shrs: 'srai' };
-const LOADOP = { 8: ['lbu', 'lb'], 16: ['lhu', 'lh'], 32: ['lw', 'lw'] };
-const STOREOP = { 8: 'sb', 16: 'sh', 32: 'sw' };
-const CMP = { eq: ['beq', false], ne: ['bne', false], ltu: ['bltu', false], lts: ['blt', false], leu: ['bgeu', true], les: ['bge', true] };
+// HIR values, functions and the MIR module as the toolkit's passes hand them over: of any IR (see hir/passes.ts)
+type HValue = AnyValue;
+type HFn = Fn<any>;
+type MBlk = Block<any>;
+
+const BIN: Readonly<Partial<Record<string, RTypeOp>>> = { add: 'add', sub: 'sub', mul: 'mul', divu: 'divu', remu: 'remu', and: 'and', or: 'or', xor: 'xor', shl: 'sll', shru: 'srl', shrs: 'sra', ltu: 'sltu', lts: 'slt' };
+const IMM: Readonly<Partial<Record<string, ITypeOp | ShiftIOp>>> = { add: 'addi', and: 'andi', or: 'ori', xor: 'xori', ltu: 'sltiu', lts: 'slti', shl: 'slli', shru: 'srli', shrs: 'srai' };
+const LOADOP: Readonly<Record<number, [unsigned: LoadOp, signed: LoadOp]>> = { 8: ['lbu', 'lb'], 16: ['lhu', 'lh'], 32: ['lw', 'lw'] };
+const STOREOP: Readonly<Record<number, StoreOp>> = { 8: 'sb', 16: 'sh', 32: 'sw' };
+/** a comparison's branch, and whether its operands swap */
+const CMP: Readonly<Partial<Record<string, [BranchOp, boolean]>>> = { eq: ['beq', false], ne: ['bne', false], ltu: ['bltu', false], lts: ['blt', false], leu: ['bgeu', true], les: ['bge', true] };
+
+/** a global's address plus a constant, as a symbol (null: a plain number; undefined: not known) */
+type SymRef = { g: string; add: number };
+/** an instruction to emit: MInst, except that rd is null where the HIR value has no result (no such emit passes it) */
+type Out = Omit<MInst, 'rd'> & { rd?: Reg | null };
+/** an address as select makes it: a base register, an offset, and the global the offset is relative to, if any */
+type Address = [base: Reg, off: number, symlo?: Sym | null];
+/** what select keeps for a machine block (fn.meta.blocks[label]): its Host IR block, the Host IR block an edge's own
+ *  block goes to, the registers holding the shared upper parts of addresses */
+export interface SelBlock { src?: string; edgeTo?: string; bases?: Map<string, Reg> }
+/** what select keeps for a machine function (fn.meta.mf) */
+export interface SelFn { params: number; ret: unknown; tables: { id: string; labels: string[] }[]; calls: boolean; nv?: number }
+export interface SelectOptions { layout?: DataLayout; fuse?: boolean; returns?: Map<string, number> }
 
 // the instruction that defines a value (select.js `defs`: instructions only, not parameters)
-const defOf = (v) => (v.kind === 'arg' || v.kind === 'param' ? undefined : v);
+const defOf = (v: HValue) => (v.kind === 'arg' || v.kind === 'param' ? undefined : v);
 
-function selectFn(f, into, { layout, fuse = true, returns } = {}) {
-  const locals = f.meta.locals;
+function selectFn(f: HFn, into: Module<any>, { layout, fuse = true, returns }: SelectOptions = {}): Fn<any> {
+  const locals: string[] = f.meta.locals;
   const lreg = new Map(locals.map((l, k) => [l, V0 + f.nextId + k]));
   let nv = V0 + f.nextId + locals.length;
   const fresh = () => nv++;
-  const reg = (v) => V0 + v.id;
-  const constOf = (v) => (v.kind === 'const' ? v.attrs.k | 0 : null);
-  const known = (v, depth = 0) => {
+  const reg = (v: HValue): Reg => V0 + v.id!;
+  const constOf = (v: HValue): number | null => (v.kind === 'const' ? v.attrs.k | 0 : null);
+  // a global's address; an unknown global's is 0 (undefined | 0), as before
+  const known = (v: HValue, depth = 0): number | null => {
     const d = defOf(v);
     if (!d) return null;
     if (d.kind === 'const') return d.attrs.k | 0;
-    if (d.kind === 'gaddr') return layout.at.get(d.attrs.g) | 0;
+    if (d.kind === 'gaddr') return (layout!.at.get(d.attrs.g) as number) | 0;
     if (d.kind === 'add' && depth < 3) {
       const x = known(d.args[0], depth + 1);
       const y = x === null ? null : known(d.args[1], depth + 1);
-      return y === null ? null : (x + y) | 0;
+      return y === null ? null : (x! + y) | 0;
     }
     return null;
   };
-  const knownSym = (v, depth = 0) => {
+  const knownSym = (v: HValue, depth = 0): SymRef | null | undefined => {
     const d = defOf(v);
     if (!d) return undefined;
     if (d.kind === 'const') return null;
@@ -55,25 +79,25 @@ function selectFn(f, into, { layout, fuse = true, returns } = {}) {
       if (x === undefined || y === undefined) return undefined;
       if (x && y) return undefined;
       if (!x && !y) return null;
-      const s = x || y;
+      const s = (x || y)!;
       const k = known(x ? d.args[1] : d.args[0]);
-      return { g: s.g, add: (s.add + k) | 0 };
+      return { g: s.g, add: (s.add + k!) | 0 };
     }
     return undefined;
   };
   const boundOf = bounds(f, { returns });
-  const bound = (v) => boundOf(v.id);
+  const bound = (v: HValue) => boundOf(v.id);
 
   // the machine function; its fields other than blocks are fn.meta.mf, a block's are fn.meta.blocks[label]
   const out = into.fn(f.name, [], undefined, { entry: f.blocks[0].name });
-  const mf = { params: f.params.length, ret: f.meta.ret, tables: [], calls: false };
+  const mf: SelFn = { params: f.params.length, ret: f.meta.ret, tables: [], calls: false };
   out.meta.mf = mf;
   out.meta.blocks = {};
 
   // the number of uses of each value (select.js counts instruction and terminator operands, edge arguments included)
-  const uses = new Map();
+  const uses = new Map<HValue, number>();
   for (const b of f.blocks) for (const v of b.values()) for (const a of v.args) uses.set(a, (uses.get(a) || 0) + 1);
-  const fused = new Set();
+  const fused = new Set<HValue>();
   for (const b of f.blocks) {
     const t = b.terminator;
     if (!t || t.kind !== 'br') continue;
@@ -82,22 +106,23 @@ function selectFn(f, into, { layout, fuse = true, returns } = {}) {
     if (fuse && d && CMP[d.kind] && uses.get(c) === 1) fused.add(c);
   }
 
-  const builders = new Map();
-  let cur;
-  let src;
+  const builders = new Map<MBlk, AnyBuilder>();
+  let cur: MBlk;
+  let src: string | undefined;
   let made = 0;
-  const block = (label) => {
+  const block = (label: string): MBlk => {
     const b = made++ === 0 ? out.entry : out.addBlock(label);
     if (b.name !== label) throw new Error(`select: ${f.name}: two machine blocks named ${label}`);
     out.meta.blocks[label] = { src };
     builders.set(b, out.builder(b));
     return b;
   };
-  const info = (b) => out.meta.blocks[b.name];
-  const emit = (m) => {
-    const a = {};
-    for (const [k, x] of Object.entries(m)) if (k !== 'op' && x !== undefined) a[attrOf(k)] = x;
-    builders.get(cur)[m.op](a);
+  const info = (b: MBlk): SelBlock => out.meta.blocks[b.name];
+  const emit = (m: Out) => {
+    const a: Record<string, unknown> = {};
+    for (const [k, x] of Object.entries(m)) if (k !== 'op' && x !== undefined) a[attrOf(k as Field)] = x;
+    // (the builder's methods are the MIR's ops, by name)
+    (builders.get(cur)! as unknown as Record<MOp, (attrs: Record<string, unknown>) => unknown>)[m.op](a);
   };
   let edgeN = 0;
 
@@ -109,12 +134,12 @@ function selectFn(f, into, { layout, fuse = true, returns } = {}) {
       for (const r of lreg.values()) emit({ op: 'li', rd: r, imm: 0 });
     }
     for (const v of hb.values()) if (v.kind !== 'arg' && !v.op.terminator) inst(v);
-    term(hb.terminator);
+    term(hb.terminator!); // (every HIR block ends in one; verify checks it)
   }
   mf.nv = nv;
   return out;
 
-  function inst(i) {
+  function inst(i: HValue) {
     const a = i.args;
     const rd = i.hasResult ? reg(i) : null;
     if (fused.has(i)) return;
@@ -123,7 +148,7 @@ function selectFn(f, into, { layout, fuse = true, returns } = {}) {
         emit({ op: 'li', rd, imm: i.attrs.k | 0 });
         return;
       case 'gaddr':
-        emit({ op: 'li', rd, imm: layout.at.get(i.attrs.g), sym: { g: i.attrs.g, add: 0 } });
+        emit({ op: 'li', rd, imm: layout!.at.get(i.attrs.g), sym: { g: i.attrs.g, add: 0 } });
         return;
       case 'faddr':
         emit({ op: 'la', rd, sym: { fn: i.attrs.f } });
@@ -208,38 +233,39 @@ function selectFn(f, into, { layout, fuse = true, returns } = {}) {
       const plain = sx === null && sy === null;
       const symbolic = sx !== undefined && sy !== undefined && ((i.kind === 'add' && !!sx !== !!sy) || (i.kind === 'sub' && sx && sy === null));
       if (ky !== null && (plain || symbolic)) {
-        const imm = IR.fold(i.kind, kx >>> 0, ky >>> 0) | 0;
+        const imm = IR.fold(i.kind, kx! >>> 0, ky >>> 0) | 0;
         if (plain) emit({ op: 'li', rd, imm });
         else {
-          const s = sx || sy;
-          emit({ op: 'li', rd, imm, sym: { g: s.g, add: (imm - (layout.at.get(s.g) | 0)) | 0 } });
+          const s = (sx || sy)!;
+          emit({ op: 'li', rd, imm, sym: { g: s.g, add: (imm - ((layout!.at.get(s.g) as number) | 0)) | 0 } });
         }
         return;
       }
+      // (the shifts are in IMM, so IMM[i.kind] is there where the tests below take it)
       let k = constOf(a[1]);
       if (i.kind === 'sub' && k !== null && fits12(-k)) {
         emit({ op: 'addi', rd, rs1: reg(a[0]), imm: -k });
         return;
       }
       if (['shl', 'shru', 'shrs'].includes(i.kind) && k !== null) {
-        emit({ op: IMM[i.kind], rd, rs1: reg(a[0]), imm: k & 31 });
+        emit({ op: IMM[i.kind]!, rd, rs1: reg(a[0]), imm: k & 31 });
         return;
       }
       if (IMM[i.kind] && k !== null && fits12(k) && !['shl', 'shru', 'shrs'].includes(i.kind)) {
-        emit({ op: IMM[i.kind], rd, rs1: reg(a[0]), imm: k });
+        emit({ op: IMM[i.kind]!, rd, rs1: reg(a[0]), imm: k });
         return;
       }
       k = constOf(a[0]);
-      if (IR.OPS[i.kind].comm && IMM[i.kind] && k !== null && fits12(k)) {
-        emit({ op: IMM[i.kind], rd, rs1: reg(a[1]), imm: k });
+      if (IR.OPS[i.kind as IR.Op].comm && IMM[i.kind] && k !== null && fits12(k)) {
+        emit({ op: IMM[i.kind]!, rd, rs1: reg(a[1]), imm: k });
         return;
       }
-      emit({ op: BIN[i.kind], rd, rs1: reg(a[0]), rs2: reg(a[1]) });
+      emit({ op: BIN[i.kind]!, rd, rs1: reg(a[0]), rs2: reg(a[1]) });
       return;
     }
     throw new Error(`select: ${i.kind}`);
   }
-  function address(v, off) {
+  function address(v: HValue, off: number): Address {
     if (fits12(off)) return [reg(v), off];
     const at = known(v);
     const s = at === null ? undefined : knownSym(v);
@@ -251,7 +277,7 @@ function selectFn(f, into, { layout, fuse = true, returns } = {}) {
       const symlo = s ? { g: s.g, add: (s.add + off) | 0 } : null;
       // select.js keeps a block's shared upper parts on the block (`bases`), so they are one of its fields
       const bases = info(cur).bases;
-      if (bases && bases.has(key)) return [bases.get(key), lo, symlo];
+      if (bases && bases.has(key)) return [bases.get(key)!, lo, symlo];
       const t = fresh();
       emit({ op: 'li', rd: t, imm: (full - lo) | 0, ...(s ? { sym: { g: s.g, add: (s.add + off - lo) | 0 } } : {}) });
       (info(cur).bases ??= new Map()).set(key, t);
@@ -269,9 +295,9 @@ function selectFn(f, into, { layout, fuse = true, returns } = {}) {
     return [t, 0];
   }
   // an edge: { block, args } (the toolkit's)
-  function edge(e, splitEdge) {
+  function edge(e: Edge, splitEdge: boolean): string {
     if (!e.args.length) return e.block.name;
-    const moves = e.block.params.map((p, n) => [reg(p), reg(e.args[n])]);
+    const moves = e.block.params.map((p: HValue, n: number): [Reg, Reg] => [reg(p), reg(e.args[n])]);
     if (!splitEdge) {
       emit({ op: 'pcopy', moves });
       return e.block.name;
@@ -285,7 +311,7 @@ function selectFn(f, into, { layout, fuse = true, returns } = {}) {
     cur = save;
     return label;
   }
-  function term(t) {
+  function term(t: HValue): void {
     switch (t.kind) {
       case 'jump': {
         const l = edge(t.edges[0], false);
@@ -299,8 +325,8 @@ function selectFn(f, into, { layout, fuse = true, returns } = {}) {
         const hint = t.attrs.hint;
         const c = t.own[0];
         if (fused.has(c)) {
-          const [cc, swap] = CMP[c.kind];
-          const opnd = (v) => (constOf(v) === 0 ? 0 : reg(v));
+          const [cc, swap] = CMP[c.kind]!;
+          const opnd = (v: HValue) => (constOf(v) === 0 ? 0 : reg(v));
           const x = opnd(c.args[0]);
           const y = opnd(c.args[1]);
           emit({ op: 'bcc', cc, rs1: swap ? y : x, rs2: swap ? x : y, target: th, ...(hint ? { hint } : {}) });
@@ -320,12 +346,12 @@ function selectFn(f, into, { layout, fuse = true, returns } = {}) {
     }
     throw new Error(`term ${t.kind}`);
   }
-  function lowerSwitch(t) {
+  function lowerSwitch(t: HValue) {
     const xv = t.own[0];
     const x = reg(xv);
     const es = t.edges;
     // the cases' edges in order, then the default's (the last edge): select.js makes their blocks in this order
-    const cases = t.attrs.cases.map((k, n) => [k >>> 0, edge(es[n], true)]).sort((p, q) => p[0] - q[0]);
+    const cases = (t.attrs.cases as number[]).map((k, n): [number, string] => [k >>> 0, edge(es[n], true)]).sort((p, q) => p[0] - q[0]);
     const dflt = edge(es[es.length - 1], true);
     if (!cases.length) {
       emit({ op: 'j', target: dflt });
@@ -371,7 +397,7 @@ function selectFn(f, into, { layout, fuse = true, returns } = {}) {
       emit({ op: 'jr', rs1: target, targets: [...new Set(labels)] });
       return;
     }
-    const search = (cs) => {
+    const search = (cs: [number, string][]) => {
       if (cs.length <= 3) {
         for (const [k, l] of cs) {
           const kv = fresh();

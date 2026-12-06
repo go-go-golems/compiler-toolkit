@@ -18,6 +18,7 @@ import type { DataLayout } from './layout.ts';
 import { MIR } from './mir.ts';
 import { selectFn } from './select.ts';
 import { allocateFn } from './regalloc.ts';
+import type { AllocOptions } from './regalloc.ts';
 import * as MC from './mclean.ts';
 import { returnBounds } from '../hir/passes.ts';
 
@@ -26,10 +27,10 @@ type AnyFn = Fn<any>;
 type AnyModule = Module<any>;
 /** the registers each function may write (a callee's, for its callers' allocation) */
 type Clobbers = Map<string, Set<Reg>>;
-/** the allocator's options (regalloc.js allocateFn) */
-type RaOptions = Record<string, unknown> & { clobbers?: Clobbers };
+/** the allocator's options (regalloc.ts allocateFn) */
+type RaOptions = AllocOptions;
 
-const regalloc = (opts: RaOptions) => tk.pass('regalloc').about('linear-scan register allocation (the book\'s)').run((fn: AnyFn) => void allocateFn(fn, opts as Parameters<typeof allocateFn>[1])); // (TEMP: regalloc.js is JavaScript; TypeScript infers its options from their defaults)
+const regalloc = (opts: RaOptions) => tk.pass('regalloc').about('linear-scan register allocation (the book\'s)').run((fn: AnyFn) => void allocateFn(fn, opts));
 
 // each function after the functions it calls directly, where the calls allow (cycles: in module order)
 function calleesFirstTk(tm: AnyModule): AnyFn[] {
@@ -70,7 +71,7 @@ function allocateModuleTk(tm: AnyModule, { layout, ra = {} }: { layout?: DataLay
     tk.pass('select')
       .about('instruction selection: a HIR function to machine instructions over virtual registers')
       .module((into: AnyModule) => {
-        fn = selectFn(f, into, { layout, fuse: true, returns } as Parameters<typeof selectFn>[2]); // (TEMP: as above, select.js)
+        fn = selectFn(f, into, { layout, fuse: true, returns });
       })
       .applyTo(mm);
     MC.dead.applyTo(fn);

@@ -176,7 +176,7 @@ const BINARY: readonly BinaryOp[] = [
 // the value of a pure operation on 32-bit operands, as the evaluator, the
 // folding pass and the checks compute it
 const u = (x: number) => x >>> 0;
-function fold(op: string, a: number, b: number, c: number): number {
+function fold(op: string, a: number, b: number, c?: number): number { // (c: select's third operand only)
   switch (op) {
     case 'add':
       return u(a + b);
@@ -218,7 +218,7 @@ function fold(op: string, a: number, b: number, c: number): number {
     case 'sext16':
       return u((a << 16) >> 16);
     case 'select':
-      return a ? b : c;
+      return a ? b : c!;
   }
   throw new Error(`fold: ${op}`);
 }

@@ -33,18 +33,65 @@
 //      parallel copy into moves, breaking cycles through t6; add the prologue
 //      and epilogue, or, where calls are rare, a frame around each call.
 import { tk } from '@go-go-golems/compiler-toolkit';
+import type { AnyBuilder, Fn } from '@go-go-golems/compiler-toolkit';
 import * as flow from './liveness.ts';
 import { CALLER, CALLEE, ARGS, fits12, split } from './isa.ts';
+import type { MInst, MOp, Reg } from './isa.ts';
 import { useDef, succOf, V0 } from './machine.ts';
 import * as FREQ from './freq.ts';
-import { inst as viewOf, view } from './mclean.ts';
+import { view } from './mclean.ts'; // (GBRV-013: `inst as viewOf` went: nothing read it)
 import { attrOf } from './mir.ts';
+import type { Field } from './mir.ts';
 
-// a book-shaped instruction appended by a builder
-const emitWith = (bld, m) => {
-  const a = {};
-  for (const [k, x] of Object.entries(m)) if (k !== 'op' && x !== undefined) a[attrOf(k)] = x;
-  bld[m.op](a);
+/** a range of positions [from, to) */
+type Range = [from: number, to: number];
+/** a virtual register's interval: its ranges, start and end, and what step 4 works out about it (the fields after
+ *  ranges are set in steps 3 and 4 before they are read) */
+interface Interval {
+  r: Reg;
+  ranges: Range[];
+  s: number;
+  e: number;
+  /** the scan's cursor: the first range that has not ended before the scan's position */
+  k: number;
+  /** the calls (indices into spans) it crosses */
+  crossed: number[];
+  call: boolean;
+  /** live inside a call's span without crossing it */
+  near: boolean;
+  callCost: number;
+  useCost: number;
+  density: number;
+}
+/** a call's span, from its argument copy (a) to the jump (c); the registers the call may change (null: every
+ *  caller-saved one) */
+interface Span { a: number; c: number; label: string; clob: Set<Reg> | null }
+/** where a value is during a parallel copy: a register, a stack slot's offset, or made again (rematerialized) */
+interface Loc { reg?: Reg; slot?: number; remat?: MInst }
+/** a register saved in a slot around a call */
+type Save = [Reg, number];
+/** appends a book-shaped instruction (where the builder is) */
+type Emit = (m: MInst) => void;
+type Mem = (op: 'lw' | 'sw', reg: Reg, off: number, via: Reg) => void;
+/** the allocator's options: each turns off one feature (see allocateFn); clobbers: what each compiled callee writes */
+export interface AllocOptions {
+  holes?: boolean;
+  coalesce?: boolean;
+  callSaves?: boolean;
+  remat?: boolean;
+  frequencies?: boolean;
+  shrinkWrap?: boolean;
+  floor?: number;
+  share?: boolean;
+  calleeSteal?: boolean;
+  clobbers?: Map<string, Set<Reg>> | null;
+}
+
+// a book-shaped instruction appended by a builder (whose methods are the MIR's ops, by name)
+const emitWith = (bld: AnyBuilder, m: MInst) => {
+  const a: Record<string, unknown> = {};
+  for (const [k, x] of Object.entries(m)) if (k !== 'op' && x !== undefined) a[attrOf(k as Field)] = x;
+  (bld as unknown as Record<MOp, (attrs: Record<string, unknown>) => unknown>)[m.op](a);
 };
 
 const T4 = 29,
@@ -58,7 +105,7 @@ const T4 = 29,
 // rare calls still tries callee-saved registers first, and every frame is made
 // at the entry)
 function allocateFn(
-  fn,
+  fn: Fn<any>,
   {
     holes = true,
     coalesce = true,
@@ -70,8 +117,8 @@ function allocateFn(
     share = true,
     calleeSteal = true,
     clobbers = null,
-  } = {},
-) {
+  }: AllocOptions = {},
+): Fn<any> {
   // the book's view of the function: blocks of book-shaped instructions, and the values behind them
   const mf = view(fn);
   const tblocks = fn.blocks;
@@ -79,36 +126,36 @@ function allocateFn(
   const blocks = mf.blocks,
     index = new Map(blocks.map((b, k) => [b.label, k]));
   // 1, 2: positions and liveness
-  const start = [],
-    end = [];
+  const start: number[] = [],
+    end: number[] = [];
   let n = 0;
   for (const b of blocks) {
     start.push(2 * n);
     n += b.insts.length;
     end.push(2 * Math.max(n, 1) - 1);
   }
-  const isV = (r) => r !== undefined && r >= V0;
+  const isV = (r: Reg | undefined): r is Reg => r !== undefined && r >= V0;
   const live = flow.liveness({
     blocks: blocks.map((b) => {
-      const uses = new Set(),
-        defs = new Set();
+      const uses = new Set<Reg>(),
+        defs = new Set<Reg>();
       for (const m of b.insts) {
         const ud = useDef(m);
         for (const r of ud.uses) if (isV(r) && !defs.has(r)) uses.add(r);
         for (const r of ud.defs) if (isV(r)) defs.add(r);
       }
-      return { uses, defs, succ: succOf(b).map((l) => index.get(l)) };
+      return { uses, defs, succ: succOf(b).map((l) => index.get(l)!) };
     }),
   });
   // 3: intervals, each a list of ranges [from, to) where the value is live,
   // with holes where it is not (Wimmer and Mossenbock): built backwards over
   // each block from what is live out of it
-  const iv = new Map();
-  const get = (r) => {
-    if (!iv.has(r)) iv.set(r, { r, ranges: [] });
-    return iv.get(r);
+  const iv = new Map<Reg, Interval>();
+  const get = (r: Reg) => {
+    if (!iv.has(r)) iv.set(r, { r, ranges: [] } as unknown as Interval); // (its other fields come later)
+    return iv.get(r)!;
   };
-  const addRange = (r, a, b) => {
+  const addRange = (r: Reg, a: number, b: number) => {
     const x = get(r);
     // ranges arrive from later blocks to earlier ones, and within a block from
     // later to earlier: merge at the front
@@ -117,7 +164,7 @@ function allocateFn(
       x.ranges[0][1] = Math.max(x.ranges[0][1], b);
     } else x.ranges.unshift([a, b]);
   };
-  const posOf = [];
+  const posOf: number[] = [];
   {
     let q = 0;
     for (const b of blocks) {
@@ -150,11 +197,11 @@ function allocateFn(
   }
   for (const x of iv.values()) {
     x.ranges.sort((a, b) => a[0] - b[0]);
-    const merged = [];
+    const merged: Range[] = [];
     for (const rg of x.ranges) {
       const last = merged[merged.length - 1];
       if (last && rg[0] <= last[1]) last[1] = Math.max(last[1], rg[1]);
-      else merged.push(rg.slice());
+      else merged.push(rg.slice() as Range);
     }
     x.ranges = holes ? merged : [[merged[0][0], merged[merged.length - 1][1]]];
     x.s = x.ranges[0][0];
@@ -163,7 +210,7 @@ function allocateFn(
   // the first position at or after `from` where two intervals are both live, or
   // Infinity; each interval keeps a cursor (x.k) at its first range that has
   // not ended before the scan's position, which only moves forward
-  const meet = (x, y) => {
+  const meet = (x: Interval, y: Interval) => {
     let i = x.k,
       j = y.k;
     while (i < x.ranges.length && j < y.ranges.length) {
@@ -176,7 +223,7 @@ function allocateFn(
     return Infinity;
   };
   // the first index in a sorted array whose element is at least p
-  const lowerBound = (xs, p, key = (v) => v) => {
+  const lowerBound = <T>(xs: T[], p: number, key: (v: T) => number = (v) => v as unknown as number) => {
     let lo = 0,
       hi = xs.length;
     while (lo < hi) {
@@ -190,7 +237,7 @@ function allocateFn(
   // across the call (live before the span and after the call) crosses it; a
   // value live inside the span without crossing it (the target of an indirect
   // call) must not be in a0-a7, which the argument copy writes.
-  const spans = [];
+  const spans: Span[] = [];
   {
     let q = 0;
     for (const b of blocks)
@@ -203,20 +250,19 @@ function allocateFn(
         // the registers the call may change: what its callee writes (when the
         // callee was compiled first: clobbers) and the argument registers the
         // copy before it fills; else every caller-saved one
-        const known = m.op === 'call' && clobbers && clobbers.get(m.sym.fn);
+        const known = m.op === 'call' && clobbers && clobbers.get(m.sym!.fn!);
         const clob = known
           ? new Set([...known, ...ARGS.slice(0, m.nargs)])
           : null;
         spans.push({ a: argsAt, c: 2 * q, label: b.label, clob });
       }
   }
-  const spanAt = new Map(spans.map((sp, k) => [sp.c, k]));
-  const changes = (k, r) =>
+  const changes = (k: number, r: Reg) =>
     spans[k].clob ? spans[k].clob.has(r) : !CALLEE.includes(r);
   // the calls an interval crosses, and whether it is near one it does not cross
-  const callsOf = (x) => {
-    const crossed = [],
-      near = new Set();
+  const callsOf = (x: Interval) => {
+    const crossed: number[] = [],
+      near = new Set<number>();
     for (const [s0, e0] of x.ranges) {
       for (
         let k = lowerBound(spans, s0, (sp) => sp.c);
@@ -233,12 +279,12 @@ function allocateFn(
   };
   // how much each register is used: each use or definition weighs as much as
   // its block (below)
-  const depth = new Map();
+  const depth = new Map<string, number>();
   {
     const g = {
       nodes: blocks.map((b) => b.label),
       entry: blocks[0].label,
-      succ: (l) => succOf(blocks[index.get(l)]),
+      succ: (l: string) => succOf(blocks[index.get(l)!]),
     };
     for (const lp of tk.std.loops(g).all)
       for (const l of lp.body) depth.set(l, (depth.get(l) || 0) + 1);
@@ -249,7 +295,7 @@ function allocateFn(
   // between paths of one loop, and its guesses are not trusted further. (The
   // estimate alone, or loop depth alone, both measured worse on the fifteen
   // runs.)
-  const wOf = (label) => {
+  const wOf = (label: string) => {
     const d = 10 ** Math.min(depth.get(label) || 0, 4);
     if (!F) return d;
     // a profile's counts are trusted as they are
@@ -257,14 +303,14 @@ function allocateFn(
     const least = share ? (floor * Math.min(d, F.share(label))) / d : floor;
     return d * Math.min(1, Math.max(least, F.of(label) / d));
   };
-  const weight = new Map();
+  const weight = new Map<Reg, number>();
   // hints: the registers a value would like to share, so that the copy between
   // them disappears
-  const hints = new Map();
-  const hint = (a, b) => {
+  const hints = new Map<Reg, Reg[]>();
+  const hint = (a: Reg, b: Reg) => {
     if (a === b) return;
     if (!hints.has(a)) hints.set(a, []);
-    hints.get(a).push(b);
+    hints.get(a)!.push(b);
   };
   for (const b of blocks) {
     const w = wOf(b.label);
@@ -273,13 +319,13 @@ function allocateFn(
       for (const r of [...ud.uses, ...ud.defs])
         if (isV(r)) weight.set(r, (weight.get(r) || 0) + w);
       if (m.op === 'pcopy')
-        for (const [d, s0] of m.moves) {
+        for (const [d, s0] of m.moves!) {
           hint(d, s0);
           hint(s0, d);
         }
       if (m.op === 'mv') {
-        hint(m.rd, m.rs1);
-        hint(m.rs1, m.rd);
+        hint(m.rd!, m.rs1!);
+        hint(m.rs1!, m.rd!);
       }
     }
   }
@@ -288,12 +334,12 @@ function allocateFn(
   // register (or one slot) and the copy disappears. Copies in heavier blocks go
   // first. This matters most for block parameters: an edge's arguments and the
   // parameters of the block it goes to.
-  const rep = new Map();
-  const find = (r) => {
-    while (rep.has(r)) r = rep.get(r);
+  const rep = new Map<Reg, Reg>();
+  const find = (r: Reg) => {
+    while (rep.has(r)) r = rep.get(r)!;
     return r;
   };
-  const disjoint = (x, y) => {
+  const disjoint = (x: Interval, y: Interval) => {
     let i = 0,
       j = 0;
     while (i < x.ranges.length && j < y.ranges.length) {
@@ -305,24 +351,24 @@ function allocateFn(
     }
     return true;
   };
-  const union = (x, y) => {
+  const union = (x: Interval, y: Interval) => {
     const all = [...x.ranges, ...y.ranges].sort((p, q) => p[0] - q[0]),
-      merged = [];
+      merged: Range[] = [];
     for (const rg of all) {
       const last = merged[merged.length - 1];
       if (last && rg[0] <= last[1]) last[1] = Math.max(last[1], rg[1]);
-      else merged.push(rg.slice());
+      else merged.push(rg.slice() as Range);
     }
     return merged;
   };
   let coalesced = 0;
   if (coalesce) {
-    const copies = [];
+    const copies: [w: number, d: Reg, s: Reg][] = [];
     for (const b of blocks) {
       const w = wOf(b.label);
       for (const m of b.insts)
         if (m.op === 'pcopy' && !m.args)
-          for (const [d, s0] of m.moves)
+          for (const [d, s0] of m.moves!)
             if (isV(d) && isV(s0)) copies.push([w, d, s0]);
     }
     copies.sort((p, q) => q[0] - p[0]);
@@ -330,8 +376,8 @@ function allocateFn(
       const a = find(d),
         b = find(s0);
       if (a === b || !iv.has(a) || !iv.has(b)) continue;
-      const x = iv.get(a),
-        y = iv.get(b);
+      const x = iv.get(a)!,
+        y = iv.get(b)!;
       if (!disjoint(x, y)) continue;
       x.ranges = union(x, y);
       x.s = x.ranges[0][0];
@@ -353,9 +399,9 @@ function allocateFn(
   // A value made by one li of a single instruction, and joined to no other by
   // coalescing, is never stored: when it has no register, each use makes it
   // again (rematerialization).
-  const remat = new Map();
+  const remat = new Map<Reg, MInst>();
   {
-    const defs = new Map(),
+    const defs = new Map<Reg, MInst | null>(),
       grouped = new Set([...rep.keys(), ...[...rep.keys()].map(find)]);
     for (const b of blocks)
       for (const m of b.insts)
@@ -367,18 +413,18 @@ function allocateFn(
         rematerialize &&
         m &&
         (m.op === 'lahi' ||
-          (m.op === 'li' && (fits12(m.imm) || !split(m.imm).lo))) &&
+          (m.op === 'li' && (fits12(m.imm!) || !split(m.imm!).lo))) &&
         !grouped.has(r)
       )
         remat.set(r, m);
   }
   const ivs = [...iv.values()].sort((a, b) => a.s - b.s || a.r - b.r);
-  const where = new Map(),
-    slots = new Map();
+  const where = new Map<Reg, Reg>(),
+    slots = new Map<Reg, number>(); // a spilled value's slot; -1: rematerialized
   // A value that crosses calls may still take a caller-saved register if
   // storing it before each call it crosses and loading it after costs less than
   // keeping it on the stack: each call costs 2, times its block's weight.
-  const suits = (x, r) => {
+  const suits = (x: Interval, r: Reg) => {
     if (x.near && ARGS.includes(r)) return false;
     if (!x.call || CALLEE.includes(r)) return true;
     const c = costIn(x, r);
@@ -386,14 +432,14 @@ function allocateFn(
   };
   // what keeping x in r costs in saves: 2 for each call it crosses that may
   // change r, times the call's block's weight
-  const costIn = (x, r) => {
+  const costIn = (x: Interval, r: Reg) => {
     let c = 0;
     for (const k of x.crossed) if (changes(k, r)) c += 2 * wOf(spans[k].label);
     return c;
   };
   // a register a call x crosses leaves alone: callee-saved, or one no callee of
   // x's calls writes
-  const safe = (x, r) => CALLEE.includes(r) || costIn(x, r) === 0;
+  const safe = (x: Interval, r: Reg) => CALLEE.includes(r) || costIn(x, r) === 0;
   const order = [...CALLER, ...ARGS, ...CALLEE],
     orderCall = [...CALLEE, ...CALLER, ...ARGS];
   for (const x of ivs) {
@@ -406,17 +452,17 @@ function allocateFn(
     x.useCost = weight.get(x.r) || 1;
     x.density = x.useCost / x.ranges.reduce((a, [p, q]) => a + q - p, 0);
   }
-  const holders = new Map(order.map((r) => [r, []]));
+  const holders = new Map(order.map((r): [Reg, Interval[]] => [r, []]));
   let nspilled = 0;
-  const spill = (x) => {
+  const spill = (x: Interval) => {
     slots.set(x.r, remat.has(x.r) ? -1 : nspilled++);
     where.delete(x.r);
   };
   // the holders of r that meet x, dropping those that have ended and moving the
   // cursors of the rest up to x's start
-  const rivals = (r, x, all) => {
-    const hs = holders.get(r),
-      found = [];
+  const rivals = (r: Reg, x: Interval, all: boolean) => {
+    const hs = holders.get(r)!,
+      found: Interval[] = [];
     let n = 0,
       i = 0;
     for (; i < hs.length; i++) {
@@ -436,10 +482,10 @@ function allocateFn(
     hs.length = n;
     return found;
   };
-  const free = (x, r) => suits(x, r) && !rivals(r, x, false).length;
+  const free = (x: Interval, r: Reg) => suits(x, r) && !rivals(r, x, false).length;
   for (const x of ivs) {
-    let pick;
-    const hinted = (pred) => {
+    let pick: Reg | undefined;
+    const hinted = (pred: (r: Reg) => boolean) => {
       for (const h of hints.get(x.r) || []) {
         const r = isV(h) ? where.get(find(h)) : h;
         if (r !== undefined && holders.has(r) && pred(r) && free(x, r))
@@ -476,7 +522,7 @@ function allocateFn(
       !rare &&
       (pick === undefined || !safe(x, pick))
     ) {
-      let best = null;
+      let best: { r: Reg; hs: Interval[]; w: number } | null = null;
       for (const r of CALLEE) {
         const hs = rivals(r, x, true);
         if (!hs.length) continue;
@@ -488,20 +534,20 @@ function allocateFn(
         for (const a of best.hs) spill(a);
         holders.set(
           best.r,
-          holders.get(best.r).filter((y) => !out.has(y)),
+          holders.get(best.r)!.filter((y) => !out.has(y)),
         );
         pick = best.r;
       }
     }
     if (pick !== undefined) {
       where.set(x.r, pick);
-      holders.get(pick).push(x);
+      holders.get(pick)!.push(x);
       continue;
     }
     // no register is free for the whole interval: the register whose holders
     // that meet this interval are worth least is taken from them, if they are
     // worth less than this interval; otherwise this interval goes to the stack
-    let best = null;
+    let best: { r: Reg; hs: Interval[]; w: number } | null = null;
     for (const r of order) {
       if (!suits(x, r)) continue;
       const hs = rivals(r, x, true);
@@ -514,33 +560,33 @@ function allocateFn(
       for (const a of best.hs) spill(a);
       holders.set(
         best.r,
-        holders.get(best.r).filter((y) => !out.has(y)),
+        holders.get(best.r)!.filter((y) => !out.has(y)),
       );
       where.set(x.r, best.r);
-      holders.get(best.r).push(x);
+      holders.get(best.r)!.push(x);
     } else spill(x);
   }
   // a slot for each value kept in a caller-saved register across calls, and the
   // stores and loads around each call
   const spilled = nspilled;
   let nslots = spilled;
-  const saves = new Map(); // call position -> [[register, slot]]
+  const saves = new Map<number, Save[]>(); // call position -> [[register, slot]]
   for (const x of ivs) {
-    if (!x.call || !where.has(x.r) || CALLEE.includes(where.get(x.r))) continue;
-    if (!x.crossed.some((k) => changes(k, where.get(x.r)))) continue;
+    if (!x.call || !where.has(x.r) || CALLEE.includes(where.get(x.r)!)) continue;
+    if (!x.crossed.some((k) => changes(k, where.get(x.r)!))) continue;
     const slot = nslots++;
     for (const k of x.crossed) {
-      if (!changes(k, where.get(x.r))) continue;
+      if (!changes(k, where.get(x.r)!)) continue;
       const c = spans[k].c;
       if (!saves.has(c)) saves.set(c, []);
-      saves.get(c).push([where.get(x.r), slot]);
+      saves.get(c)!.push([where.get(x.r)!, slot]);
     }
   }
   // every register coalesced into another takes its place
   for (const r of rep.keys()) {
     const t = find(r);
-    if (where.has(t)) where.set(r, where.get(t));
-    else if (slots.has(t)) slots.set(r, slots.get(t));
+    if (where.has(t)) where.set(r, where.get(t)!);
+    else if (slots.has(t)) slots.set(r, slots.get(t)!);
   }
   // 5: the frame: ra and the callee-saved registers used, then the spill
   // slots. A function that spills nothing and uses no callee-saved register,
@@ -556,20 +602,20 @@ function allocateFn(
     spilled === 0 &&
     !usedCallee.length &&
     callW < wOf(blocks[0].label);
-  const saved = shrink ? [] : (mf.calls ? [1] : []).concat(usedCallee);
+  const saved: Reg[] = shrink ? [] : (mf.calls ? [1] : []).concat(usedCallee);
   const frame = shrink ? 0 : (4 * (saved.length + nslots) + 15) & ~15;
   const callFrame = shrink ? (4 * (1 + nslots) + 15) & ~15 : 0;
-  const saveOff = (slot) => 4 * ((shrink ? 1 : saved.length) + slot);
-  const slotOff = (r) => 4 * (saved.length + slots.get(r));
+  const saveOff = (slot: number) => 4 * ((shrink ? 1 : saved.length) + slot);
+  const slotOff = (r: Reg) => 4 * (saved.length + slots.get(r)!);
   for (let bk = 0; bk < blocks.length; bk++) {
     const b = blocks[bk],
       vs = vals[bk];
     // where the next instruction goes: before an original instruction, or at the block's end
     let bld = fn.builder(vs[0] ?? tblocks[bk]);
-    const E = (m) => emitWith(bld, m);
+    const E: Emit = (m) => emitWith(bld, m);
     // a load or store of a stack slot at any offset, with `via` as the address
     // register past 2047
-    const mem = (op, reg, off, via) => {
+    const mem: Mem = (op, reg, off, via) => {
       if (fits12(off))
         E({ op, [op[0] === 'l' ? 'rd' : 'rs2']: reg, rs1: 2, imm: off });
       else {
@@ -588,10 +634,10 @@ function allocateFn(
       }
       saved.forEach((r, k) => mem('sw', r, 4 * k, T4));
     }
-    let restore = null;
+    let restore: Save[] | null = null;
     // after a call: the saved values back, and, in a shrink-wrapped function,
     // ra and the stack pointer
-    const unsave = (list) => {
+    const unsave = (list: Save[]) => {
       for (const [r, slot] of list) mem('lw', r, saveOff(slot), T4);
       if (shrink) {
         mem('lw', 1, 0, T4);
@@ -633,7 +679,7 @@ function allocateFn(
       if ((m.op === 'call' || m.op === 'callr') && (shrink || saves.has(2 * q)))
         restore = saves.get(2 * q) || [];
       if (m.op === 'pcopy') {
-        pcopy(m.moves, E, mem);
+        pcopy(m.moves!, E, mem);
         v.erase();
         continue;
       }
@@ -651,10 +697,10 @@ function allocateFn(
         continue;
       }
       // the instruction's registers as the book's copy `x` of it has them; v takes them below
-      const x = { rd: m.rd, rs1: m.rs1, rs2: m.rs2 },
+      const x: Pick<MInst, 'rd' | 'rs1' | 'rs2'> = { rd: m.rd, rs1: m.rs1, rs2: m.rs2 },
         scratch = [T5, T6];
       // the registers it reads
-      for (const k of ['rs1', 'rs2']) {
+      for (const k of ['rs1', 'rs2'] as const) {
         const r = m[k];
         if (!isV(r)) continue;
         if (where.has(r)) {
@@ -666,8 +712,8 @@ function allocateFn(
             ? x.rs1
             : scratch.shift();
         if (t !== x.rs1 || k === 'rs1') {
-          if (remat.has(r)) E({ ...remat.get(r), rd: t });
-          else mem('lw', t, slotOff(r), T4);
+          if (remat.has(r)) E({ ...remat.get(r)!, rd: t });
+          else mem('lw', t!, slotOff(r), T4);
         }
         x[k] = t;
       }
@@ -678,7 +724,7 @@ function allocateFn(
         after();
         continue;
       }
-      let store = null;
+      let store: number | null = null;
       if (isV(m.rd)) {
         if (where.has(m.rd)) x.rd = where.get(m.rd);
         else {
@@ -689,7 +735,7 @@ function allocateFn(
       after();
       if (!(m.op === 'mv' && x.rd === x.rs1)) {
         // a move with both sides in one register is nothing
-        for (const k of ['rd', 'rs1', 'rs2']) if (x[k] !== m[k]) v.setAttr(k, x[k]);
+        for (const k of ['rd', 'rs1', 'rs2'] as const) if (x[k] !== m[k]) v.setAttr(k, x[k]);
         if (store !== null) mem('sw', T4, store, T5);
       } else v.erase();
       if (restore && m.op === 'mv' && m.rs1 === ARGS[0]) {
@@ -714,8 +760,8 @@ function allocateFn(
   // destination no other move still reads goes first; when every remaining
   // destination is still read (a cycle), one is copied to t6 and read from
   // there
-  function pcopy(moves, E, mem) {
-    const loc = (r) =>
+  function pcopy(moves: [Reg, Reg][], E: Emit, mem: Mem) {
+    const loc = (r: Reg): Loc =>
       !isV(r)
         ? { reg: r }
         : where.has(r)
@@ -723,7 +769,7 @@ function allocateFn(
           : remat.has(r)
             ? { remat: remat.get(r) }
             : { slot: slotOff(r) };
-    const same = (a, b) =>
+    const same = (a: Loc, b: Loc) =>
       a.remat || b.remat
         ? false
         : a.reg !== undefined
@@ -732,22 +778,23 @@ function allocateFn(
     let todo = moves
       .map(([d, s]) => ({ d: loc(d), s: loc(s) }))
       .filter((m) => !same(m.d, m.s));
-    const move = (d, s) => {
+    // (a Loc without reg or remat has a slot)
+    const move = (d: Loc, s: Loc) => {
       if (s.remat) {
         if (d.reg !== undefined) E({ ...s.remat, rd: d.reg });
         else {
           E({ ...s.remat, rd: T5 });
-          mem('sw', T5, d.slot, T4);
+          mem('sw', T5, d.slot!, T4);
         }
         return;
       }
       if (d.reg !== undefined && s.reg !== undefined)
         E({ op: 'addi', rd: d.reg, rs1: s.reg, imm: 0 });
-      else if (d.reg !== undefined) mem('lw', d.reg, s.slot, T4);
-      else if (s.reg !== undefined) mem('sw', s.reg, d.slot, T4);
+      else if (d.reg !== undefined) mem('lw', d.reg, s.slot!, T4);
+      else if (s.reg !== undefined) mem('sw', s.reg, d.slot!, T4);
       else {
-        mem('lw', T5, s.slot, T4);
-        mem('sw', T5, d.slot, T4);
+        mem('lw', T5, s.slot!, T4);
+        mem('sw', T5, d.slot!, T4);
       }
     };
     while (todo.length) {

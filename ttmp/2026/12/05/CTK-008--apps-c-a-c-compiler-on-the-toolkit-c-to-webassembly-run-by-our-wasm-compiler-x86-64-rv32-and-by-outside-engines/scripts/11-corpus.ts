@@ -16,7 +16,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { compileProgram, CError } from '../../../../../../apps/c/src/index.ts';
+import { compileProgram, CError, decodeSource } from '../../../../../../apps/c/src/index.ts';
 import { fileResolver, libcSources } from '../../../../../../apps/c/src/resolve.ts';
 import { buildWasiHost, NATIVE_OUT } from '../../../../../../apps/c/src/native.ts';
 import { WAZERO_RUN } from '../../../../../../apps/c/src/wazero.ts';
@@ -40,6 +40,8 @@ export interface RunResult {
 export interface Program {
   name: string;
   file: string;
+  /** -D definitions for this program (merged over compileAll's) */
+  defines?: Record<string, string>;
 }
 
 export interface Compiled {
@@ -78,13 +80,15 @@ export async function waitForQuietMachine(): Promise<void> {
 }
 
 // ------------------------------------------------------------------ compiling
-export function compileAll(progs: Program[], work: string, opts: { defines?: Record<string, string> } = {}): Compiled[] {
+export function compileAll(progs: Program[], work: string, opts: { defines?: Record<string, string>; stackSize?: number; progress?: (n: number) => void } = {}): Compiled[] {
   mkdirSync(work, { recursive: true });
   const resolveInc = fileResolver([], { hosted: true });
   const libc = libcSources();
-  return progs.map(p => {
+  return progs.map((p, i) => {
+    opts.progress?.(i);
     try {
-      const r = compileProgram([{ path: p.file, text: readFileSync(p.file, 'utf8') }], { resolve: resolveInc, libc, defines: opts.defines });
+      const defines = p.defines ? { ...opts.defines, ...p.defines } : opts.defines;
+      const r = compileProgram([{ path: p.file, text: decodeSource(readFileSync(p.file)) }], { resolve: resolveInc, libc, defines, stackSize: opts.stackSize });
       const wasm = join(work, `${p.name}.wasm`);
       writeFileSync(wasm, r.bytes);
       return { name: p.name, wasm, error: null };
@@ -183,7 +187,7 @@ export async function runEngine(engine: Engine, mods: Compiled[], argv0: (name: 
 }
 
 // ------------------------------------------------------------------ outcomes
-export type Kind = 'pass' | 'compile error' | 'wrong output' | 'wrong exit code' | 'trap' | 'timeout' | 'crash' | 'engine error';
+export type Kind = 'pass' | 'compile error' | 'wrong output' | 'wrong exit code' | 'abort' | 'trap' | 'timeout' | 'crash' | 'engine error';
 
 export interface Outcome {
   kind: Kind;

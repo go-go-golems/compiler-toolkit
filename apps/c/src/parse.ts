@@ -19,12 +19,15 @@ const KEYWORDS = new Set([
   'switch', 'typedef', 'union', 'unsigned', 'void', 'volatile', 'while', '_Alignas', '_Alignof', '_Atomic', '_Bool',
   '_Complex', '_Generic', '_Imaginary', '_Noreturn', '_Static_assert', '_Thread_local',
 ]);
-/** GNU spellings, mapped to the keyword they stand for */
+/**
+ * GNU spellings, mapped to the keyword they stand for. (C23's bool, alignof, alignas, static_assert, thread_local are
+ * not keywords in C11, where a program may use them as names: the headers define them as macros.)
+ */
 const ALIASES: Record<string, string> = {
   __const: 'const', __const__: 'const', __volatile: 'volatile', __volatile__: 'volatile', __restrict: 'restrict',
   __restrict__: 'restrict', __inline: 'inline', __inline__: 'inline', __signed: 'signed', __signed__: 'signed',
-  __alignof: '_Alignof', __alignof__: '_Alignof', alignof: '_Alignof', alignas: '_Alignas', static_assert: '_Static_assert',
-  __typeof: 'typeof', __typeof__: 'typeof', thread_local: '_Thread_local', noreturn: '_Noreturn', bool: '_Bool',
+  __alignof: '_Alignof', __alignof__: '_Alignof', __typeof: 'typeof', __typeof__: 'typeof', __complex__: '_Complex',
+  __complex: '_Complex', __thread: '_Thread_local',
 };
 const TYPE_WORDS = new Set(['void', 'char', 'short', 'int', 'long', 'float', 'double', 'signed', 'unsigned', '_Bool', '_Complex']);
 const QUAL_WORDS = new Set(['const', 'volatile', 'restrict', '_Atomic']);
@@ -154,15 +157,59 @@ class Parser {
     const pos = this.at();
     if (this.is('_Static_assert')) return this.staticAssert();
     if (this.peek().kind === 'id' && this.peek().text === '__asm__') fail(pos, 'file-scope asm is not supported');
-    const spec = this.declSpec(true);
+    // C89's implicit int: at file scope an identifier that is not a type name can only start a declarator
+    const spec = this.peek().kind === 'id' && !this.startsDecl() ? this.implicitInt(pos) : this.declSpec(true);
     if (this.accept(';')) return { k: 'decl', spec, decls: [], pos };
     const d = this.declarator(false);
-    if (d.parts.length && d.parts[0].k === 'func' && (this.is('{') || this.startsType())) {
-      if (!this.is('{')) fail(this.at(), 'old-style (K&R) function definitions are not supported');
+    const fpart = d.parts.length && d.parts[0].k === 'func' ? d.parts[0] : null;
+    if (fpart && fpart.names && fpart.names.length && (this.startsDecl() || this.is('{'))) return this.krDef(spec, d, pos);
+    if (fpart && (this.is('{') || this.startsType())) {
+      if (!this.is('{')) fail(this.at(), 'expected a function body');
       this.declare_(d.name!, false);
       return this.funcDef(spec, d, pos);
     }
     return this.declRest(spec, d, pos);
+  }
+
+  /** declaration specifiers that are not written: int */
+  implicitInt(pos: Pos): DeclSpec {
+    return {
+      storage: null, threadLocal: false, inline: false, noreturn: false, quals: noQuals(), type: { k: 'base', name: 'int', pos },
+      align: [], attrs: [], pos, implicitInt: true,
+    };
+  }
+
+  /**
+   * an old-style (K&R) definition (C11 6.9.1): `f(a, b) int a; char *b; { … }`. The declarations between the
+   * declarator and the body give the parameters' types; a parameter not declared there is int.
+   */
+  krDef(spec: DeclSpec, d: Declarator, pos: Pos): FuncDef {
+    const fpart = d.parts[0] as DeclPart & { k: 'func' };
+    const names = fpart.names!;
+    this.declare_(d.name!, false);
+    this.push();
+    const decls: Decl[] = [];
+    while (!this.is('{')) decls.push(this.declaration());
+    const declared = new Map<string, ParamDecl>();
+    for (const dd of decls) {
+      if (dd.k !== 'decl') fail(dd.pos, 'only declarations of parameters may come before the function body');
+      for (const x of dd.decls) {
+        const n = x.decl.name;
+        if (!n) continue;
+        if (!names.some(m => m.name === n)) fail(x.decl.pos, `parameter named '${n}' is missing`);
+        if (declared.has(n)) fail(x.decl.pos, `redefinition of parameter '${n}'`);
+        if (x.init) fail(x.decl.pos, `parameter '${n}' cannot have an initializer`);
+        declared.set(n, { spec: dd.spec, decl: x.decl, pos: x.decl.pos });
+      }
+    }
+    const params = names.map(
+      n => declared.get(n.name) ?? { spec: this.implicitInt(n.pos), decl: { name: n.name, pos: n.pos, parts: [], attrs: [] }, pos: n.pos },
+    );
+    for (const p of params) this.declare_(p.decl.name!, false);
+    const body = this.block(false);
+    this.pop();
+    const decl: Declarator = { ...d, parts: [{ ...fpart, params, kr: true }, ...d.parts.slice(1)] };
+    return { k: 'funcdef', spec, decl, body, pos };
   }
 
   funcDef(spec: DeclSpec, decl: Declarator, pos: Pos): FuncDef {
@@ -214,6 +261,7 @@ class Parser {
         d.attrs.push(...this.attributes());
       }
       if (d.name) this.declare_(d.name, spec.storage === 'typedef');
+      if (d.parts.length && d.parts[0].k === 'func' && this.is('{')) fail(this.at(), 'nested functions are not supported');
       let init: Init | null = null;
       if (this.accept('=')) init = this.initializer();
       decls.push({ decl: d, init, asm });
@@ -236,6 +284,12 @@ class Parser {
         const nt = this.next();
         const pos = posOf(nt);
         const name = nt.text.replace(/^__(.*)__$/, '$1');
+        // attributes that change what the program means are refused, not ignored: vector types (every operator),
+        // mode (an integer's width), scalar_storage_order (byte order), cleanup, constructor and destructor (calls the
+        // program does not write), transparent_union (how arguments are passed)
+        if (name === 'vector_size') fail(posOf(nt), 'vector types (__attribute__((vector_size))) are not supported');
+        if (['mode', 'scalar_storage_order', 'cleanup', 'constructor', 'destructor', 'transparent_union'].includes(name))
+          fail(posOf(nt), `__attribute__((${name})) is not supported`);
         const args: (string | Expr)[] = [];
         if (this.accept('(')) {
           while (!this.is(')')) {
@@ -524,15 +578,17 @@ class Parser {
       return { k: 'func', params, variadic, proto: true, pos };
     }
     if (this.peek().kind === 'id' && !this.isTypedef(this.peek().text)) {
-      // an identifier list: an old-style declarator, only allowed as a declaration (no definition)
+      // an identifier list: an old-style declarator (its types come from a K&R definition's declarations)
+      const names: { name: string; pos: Pos }[] = [];
       while (!this.accept(')')) {
-        this.ident('a parameter name');
+        const at = this.at();
+        names.push({ name: this.ident('a parameter name').text, pos: at });
         if (!this.accept(',')) {
           this.expect(')');
           break;
         }
       }
-      return { k: 'func', params, variadic, proto: false, pos };
+      return { k: 'func', params, variadic, proto: false, pos, names };
     }
     this.push();
     for (;;) {
@@ -611,6 +667,7 @@ class Parser {
 
   blockItem(): Stmt | Decl {
     if (this.peek().kind === 'id' && this.is(':', 1)) return this.stmt();
+    if (this.peek().kind === 'id' && this.peek().text === '__label__') fail(this.at(), 'local labels (__label__) are not supported');
     if (this.peek().kind === 'id' && /^__attribute(__)?$/.test(this.peek().text)) {
       // a statement attribute (`__attribute__((fallthrough));`) is an empty statement
       const save = this.i;
@@ -932,6 +989,14 @@ class Parser {
           const type = this.typeName();
           this.expect(')');
           return { k: 'va_arg', ap, type, pos };
+        }
+        if (t.text === '__builtin_types_compatible_p') {
+          this.expect('(');
+          const a = this.typeName();
+          this.expect(',');
+          const b = this.typeName();
+          this.expect(')');
+          return { k: 'typescompat', a, b, pos };
         }
         if (t.text === '__builtin_offsetof') {
           this.expect('(');

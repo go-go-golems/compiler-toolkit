@@ -62,9 +62,52 @@ interface FnCtx {
   flatCases: Set<Stmt>;
 }
 
-export function analyze(units: External[]): TUnit {
-  return new Sema().run(units);
+export interface SemaOptions {
+  /** a hosted program (the C library is linked): __builtin_abort calls abort, library builtins call the library */
+  hosted?: boolean;
 }
+
+export function analyze(units: External[], opts: SemaOptions = {}): TUnit {
+  return new Sema(opts).run(units);
+}
+
+const fnType = (ret: CType, params: CType[], variadic = false): CType & { k: 'func' } => ({ k: 'func', ret, params, variadic, proto: true });
+const CHARP = ptr(T.char),
+  VOIDP = ptr(T.void);
+/**
+ * library functions GCC also knows as __builtin_NAME: a call of the builtin calls the library's function, declared
+ * with this type when the program has not declared it
+ */
+const LIB_BUILTINS: Record<string, CType & { k: 'func' }> = {
+  abort: fnType(T.void, []),
+  exit: fnType(T.void, [T.int]),
+  abs: fnType(T.int, [T.int]),
+  labs: fnType(T.long, [T.long]),
+  llabs: fnType(T.llong, [T.llong]),
+  malloc: fnType(VOIDP, [SIZE_T]),
+  calloc: fnType(VOIDP, [SIZE_T, SIZE_T]),
+  realloc: fnType(VOIDP, [VOIDP, SIZE_T]),
+  free: fnType(T.void, [VOIDP]),
+  memcmp: fnType(T.int, [VOIDP, VOIDP, SIZE_T]),
+  memchr: fnType(VOIDP, [VOIDP, T.int, SIZE_T]),
+  strlen: fnType(SIZE_T, [CHARP]),
+  strcmp: fnType(T.int, [CHARP, CHARP]),
+  strncmp: fnType(T.int, [CHARP, CHARP, SIZE_T]),
+  strcpy: fnType(CHARP, [CHARP, CHARP]),
+  strncpy: fnType(CHARP, [CHARP, CHARP, SIZE_T]),
+  strcat: fnType(CHARP, [CHARP, CHARP]),
+  strncat: fnType(CHARP, [CHARP, CHARP, SIZE_T]),
+  strchr: fnType(CHARP, [CHARP, T.int]),
+  strrchr: fnType(CHARP, [CHARP, T.int]),
+  strstr: fnType(CHARP, [CHARP, CHARP]),
+  printf: fnType(T.int, [CHARP], true),
+  sprintf: fnType(T.int, [CHARP, CHARP], true),
+  snprintf: fnType(T.int, [CHARP, SIZE_T, CHARP], true),
+  puts: fnType(T.int, [CHARP]),
+  putchar: fnType(T.int, [T.int]),
+};
+/** the C library's helper behind __builtin_{add,sub,mul}_overflow (libc/src/builtins.c) */
+const OVERFLOW_FN = fnType(T.int, [T.int, T.ullong, T.int, T.ullong, T.int, VOIDP, T.int, T.int]);
 
 class Sema {
   declare scopes: Map<string, Sym>[];
@@ -75,7 +118,9 @@ class Sema {
   declare caseIds: number;
   /** initializing a static object (a flexible array member may be initialized) */
   declare staticInit: boolean;
-  constructor() {
+  declare opts: SemaOptions;
+  constructor(opts: SemaOptions = {}) {
+    this.opts = opts;
     this.scopes = [new Map()];
     this.tags = [new Map()];
     this.fn = null;
@@ -428,11 +473,19 @@ class Sema {
 
   funcDef(f: FuncDef): void {
     const base = this.baseType(f.spec);
+    if (f.spec.implicitInt) this.warn(f.pos, `type specifier missing, defaults to 'int'`);
     const type = this.declType(base, f.decl);
     if (!isFunc(type)) fail(f.decl.pos, 'expected a function declarator');
     const ft = type as CType & { k: 'func' };
     const name = f.decl.name!;
-    const sym = this.declareFunc(name, { ...ft, proto: true }, f.decl.pos, f.spec.storage === 'static', [...f.spec.attrs, ...f.decl.attrs]);
+    const fpart0 = f.decl.parts[0] as DeclPart & { k: 'func' };
+    // an old-style definition: callers pass the parameters' promoted types (float as double, char as int), which is
+    // the function's type; the body sees the declared types (converted on entry, below)
+    // (so is a definition with an empty parameter list, `int f() { … }`: it has no prototype, calls are not checked)
+    const kr = !!fpart0.kr || (!fpart0.proto && !fpart0.params.length);
+    const abi = kr ? ft.params.map(t => (t.k === 'float' && t.kind === 'float' ? T.double : isInteger(t) ? promote(t) : t)) : ft.params;
+    const sym = this.declareFunc(name, { ...ft, params: abi, proto: true }, f.decl.pos, f.spec.storage === 'static', [...f.spec.attrs, ...f.decl.attrs]);
+    if (kr) sym.oldStyle = true;
     if (sym.defined) fail(f.decl.pos, `redefinition of '${name}'`);
     sym.defined = true;
     sym.pos = f.decl.pos;
@@ -444,12 +497,27 @@ class Sema {
     };
     this.push();
     const params: Sym[] = [];
+    const entry: TStmt[] = [];
     fpart.params.forEach((p, i) => {
       const pt = ft.params[i];
-      const ps = newSym(p.decl.name ?? `__param${i}`, 'var', pt, p.decl.pos ?? p.pos, 'param', 'none');
+      const ppos = p.decl.pos ?? p.pos;
+      if (!isComplete(pt)) fail(p.pos, `variable has incomplete type '${typeStr(pt)}'`);
+      if (kr && abi[i] !== pt) {
+        // an old-style parameter whose declared type is not its promoted type: the promoted value arrives in a
+        // parameter of its own, and a local of the declared type, with the parameter's name, holds it converted
+        const raw = newSym(`__param${i}`, 'var', abi[i], ppos, 'param', 'none');
+        params.push(raw);
+        const local = newSym(p.decl.name!, 'var', pt, ppos, 'local', 'none');
+        local.readonly = this.topConst(p.spec, p.decl);
+        this.declareLocal(local);
+        this.fn!.locals.push(local);
+        const v: TExpr = { k: 'rval', e: { k: 'var', sym: raw, type: raw.type, pos: ppos }, type: raw.type, pos: ppos };
+        entry.push({ k: 'decl', sym: local, init: [{ offset: 0, type: pt, e: this.convert(v, pt), bits: null }], pos: ppos });
+        return;
+      }
+      const ps = newSym(p.decl.name ?? `__param${i}`, 'var', pt, ppos, 'param', 'none');
       ps.readonly = this.topConst(p.spec, p.decl) && !p.decl.parts.some(q => q.k === 'array');
       if (pt.k === 'struct') ps.addrTaken = true;
-      if (!isComplete(pt)) fail(p.pos, `variable has incomplete type '${typeStr(pt)}'`);
       if (p.decl.name) this.declareLocal(ps);
       params.push(ps);
     });
@@ -461,6 +529,7 @@ class Sema {
     this.scopes[this.scopes.length - 1].set('__func__', fnName);
     this.unit.globals.push(fnName);
     const body = this.block(f.body, false);
+    if (entry.length) (body as TStmt & { k: 'block' }).items.unshift(...entry);
     this.pop();
     for (const g of this.fn.gotos) if (!this.fn.labels.has(g.name)) fail(g.pos, `use of undeclared label '${g.name}'`);
     this.unit.funcs.push({ sym, params, body: body as TStmt & { k: 'block' }, locals: this.fn.locals, needsCfg: this.fn.needsCfg });
@@ -540,9 +609,9 @@ class Sema {
           if (idx < 0 || (t.n !== null && last >= t.n)) fail(d.pos, `array index ${last} is past the end of the array`);
           ds = ds.slice(1);
           // a GNU range [a ... b] = v: the same initializer for each element
-          for (let k = idx; k < last; k++) this.fillOne(t.of, off + k * esz, [{ desig: ds, init: item.init }], 0, ds.length ? ds : null, out);
+          for (let k = idx; k < last; k++) this.fillOne(t.of, off + k * esz, [{ desig: ds, init: item.init }], 0, ds, out);
           idx = last;
-          i = this.fillOne(t.of, off + idx * esz, items, i, ds.length ? ds : null, out);
+          i = this.fillOne(t.of, off + idx * esz, items, i, ds, out);
         } else {
           if (t.n !== null && idx >= t.n) {
             if (braced) {
@@ -580,7 +649,7 @@ class Sema {
         fi = fields.indexOf(top);
         let rest = ds.slice(1);
         if (path.length > 1) rest = [...path.slice(1).map(f => ({ k: 'field' as const, name: f.name!, pos: d.pos })), ...rest];
-        i = this.fillMember(top, off, items, i, rest.length ? rest : null, out);
+        i = this.fillMember(top, off, items, i, rest, out);
         fi++;
       } else {
         if (fi >= fields.length || (s.union && !first)) {
@@ -602,7 +671,7 @@ class Sema {
   fillMember(f: StructInfo['fields'][0], off: number, items: { desig: Designator[]; init: Init }[], i: number, desig: Designator[] | null, out: InitItem[]): number {
     if (f.bits) {
       const item = items[i];
-      if (desig) fail(posOfInit(item.init), 'designator into a bit-field');
+      if (desig?.length) fail(posOfInit(item.init), 'designator into a bit-field');
       if (item.init.k === 'list') {
         const tmp: InitItem[] = [];
         this.initializer(f.type, item.init, 0, tmp);
@@ -613,10 +682,14 @@ class Sema {
     return this.fillOne(f.type, off + f.offset, items, i, desig, out);
   }
 
-  /** initialize one subobject of type t from items[i] (with brace elision); returns the next item index */
+  /**
+   * initialize one subobject of type t from items[i] (with brace elision); returns the next item index. desig: the
+   * rest of items[i]'s designation, [] when its designation has been used up (it chose this subobject), null when the
+   * item is not designated
+   */
   fillOne(t: CType, off: number, items: { desig: Designator[]; init: Init }[], i: number, desig: Designator[] | null, out: InitItem[]): number {
     const item = items[i];
-    if (desig) {
+    if (desig?.length) {
       if (t.k !== 'array' && t.k !== 'struct') fail(desig[0].pos, `designator into non-aggregate type '${typeStr(t)}'`);
       return this.fillAggregate(t, off, items, i, false, desig, out).i;
     }
@@ -641,7 +714,8 @@ class Sema {
         // not the struct itself: brace elision into its first member (the value is evaluated again there)
       }
       if (t.k === 'array' && t.n === null && !this.staticInit) fail(item.init.pos, 'initialization of flexible array member is not supported');
-      return this.fillAggregate(t, off, items, i, false, null, out).i;
+      // (a used-up designation, [], keeps the elided aggregate from reading items[i]'s designators as its own)
+      return this.fillAggregate(t, off, items, i, false, desig, out).i;
     }
     out.push({ offset: off, type: t, e: this.assignConv(this.value(item.init.e), t, item.init.pos, 'initializing'), bits: null });
     return i + 1;
@@ -810,6 +884,8 @@ class Sema {
       case 'return': {
         if (!s.e) {
           if (fn.ret.k !== 'void') this.warn(pos, `non-void function '${fn.sym.name}' should return a value`);
+          // (C89 allows it, the value is then indeterminate: 0 here, as for falling off the end)
+          if (isScalar(fn.ret)) return { k: 'return', e: this.zero(fn.ret, pos), pos };
           return { k: 'return', e: null, pos };
         }
         const e = this.value(s.e);
@@ -855,7 +931,14 @@ class Sema {
       if (t.k === 'var') t.sym.tableRef = true;
       return { k: 'decay', e: t, type: ptr(t.type), pos: t.pos };
     }
-    return { k: 'rval', e: t, type: t.type, pos: t.pos };
+    const r: TExpr = { k: 'rval', e: t, type: t.type, pos: t.pos };
+    // a bit-field whose values all fit an int is read as an int, whatever its declared type (C11 6.3.1.1p2 for int
+    // and unsigned bit-fields, GCC's rule for the others): `unsigned u:3` and `unsigned long long v:3` promote to int
+    if (t.k === 'member' && t.field.bits && isInteger(t.type) && t.type !== T.int && t.type !== T.bool) {
+      const w = t.field.bits.width;
+      if (w < 32 || (w === 32 && intOf(t.type).signed)) return this.convert(r, T.int);
+    }
+    return r;
   }
 
   /** convert a value to type `to` (a no-op when the types agree) */
@@ -1047,6 +1130,9 @@ class Sema {
         const t = this.typeName(e.type);
         return { k: 'va_arg', ap, of: t, type: t, pos };
       }
+      case 'typescompat':
+        // (types carry no qualifiers, so `const int` and `int` compare equal, as GCC's builtin wants)
+        return { k: 'int', value: compatible(this.typeName(e.a), this.typeName(e.b)) ? 1n : 0n, type: T.int, pos };
       case 'offsetof': {
         let t = this.typeName(e.type);
         let off = 0;
@@ -1301,13 +1387,18 @@ class Sema {
     if (f.k !== 'decay') sym = null;
     const ft = f.type.to as CType & { k: 'func' };
     const args: TExpr[] = [];
-    if (ft.proto) {
+    // a call of a function defined old-style is not checked against its parameters (C11 6.5.2.2p6): the arguments
+    // are promoted, then made the promoted parameter's type when both are scalars (codegen pads missing arguments
+    // with zeros and evaluates extra ones for their effects)
+    const old = !!sym?.oldStyle;
+    if (ft.proto && !old) {
       if (e.args.length < ft.params.length) fail(pos, `too few arguments to function call, expected ${ft.params.length}, have ${e.args.length}`);
       if (e.args.length > ft.params.length && !ft.variadic) fail(pos, `too many arguments to function call, expected ${ft.params.length}, have ${e.args.length}`);
     }
     e.args.forEach((a, i) => {
       const v = this.value(a);
-      if (ft.proto && i < ft.params.length) args.push(this.assignConv(v, ft.params[i], a.pos, 'passing to parameter of type'));
+      if (ft.proto && i < ft.params.length && !old) args.push(this.assignConv(v, ft.params[i], a.pos, 'passing to parameter of type'));
+      else if (old && i < ft.params.length && isScalar(v.type) && isScalar(ft.params[i])) args.push(this.convert(this.defaultPromote(v), ft.params[i]));
       else args.push(this.defaultPromote(v));
     });
     if (ft.ret.k !== 'void' && !isComplete(ft.ret)) fail(pos, `calling function with incomplete return type '${typeStr(ft.ret)}'`);
@@ -1397,7 +1488,93 @@ class Sema {
         n(0);
         return mk('trap', [], T.void);
       case '__builtin_abort':
-        return mk('trap', [], T.void);
+        n(0);
+        return this.opts.hosted ? this.libCall('abort', [], pos) : mk('trap', [], T.void);
+      case '__builtin_prefetch':
+        // (address, rw, locality): the address is evaluated, nothing is fetched
+        if (args.length < 1 || args.length > 3) fail(pos, `__builtin_prefetch takes 1 to 3 arguments, have ${args.length}`);
+        for (const a of args.slice(1)) if (!constValue(this.value(a))) fail(a.pos ?? pos, 'the arguments of __builtin_prefetch after the first must be constants');
+        return { k: 'cast', e: this.value(args[0]), type: T.void, pos };
+      case '__builtin_ffs':
+      case '__builtin_ffsl':
+        n(1);
+        return mk('ffs', [val(0, T.int)], T.int);
+      case '__builtin_ffsll':
+        n(1);
+        return mk('ffs64', [val(0, T.llong)], T.int);
+      case '__builtin_parity':
+      case '__builtin_parityl':
+        n(1);
+        return mk('parity', [val(0, T.uint)], T.int);
+      case '__builtin_parityll':
+        n(1);
+        return mk('parity64', [val(0, T.ullong)], T.int);
+      case '__builtin_clrsb':
+      case '__builtin_clrsbl':
+        n(1);
+        return mk('clrsb', [val(0, T.int)], T.int);
+      case '__builtin_clrsbll':
+        n(1);
+        return mk('clrsb64', [val(0, T.llong)], T.int);
+      case '__builtin_signbit':
+      case '__builtin_signbitf':
+      case '__builtin_signbitl':
+      case '__builtin_isinf':
+      case '__builtin_isinff':
+      case '__builtin_isinfl':
+      case '__builtin_isnan':
+      case '__builtin_isnanf':
+      case '__builtin_isnanl': {
+        // type-generic (as GCC's): a float argument is not converted to double
+        n(1);
+        const v = this.value(args[0]);
+        if (!isArith(v.type)) fail(pos, `argument of ${name} must be a floating type`);
+        const f = v.type.k === 'float' && v.type.kind === 'float';
+        const op = /^(signbit|isinf|isnan)/.exec(name.slice(10))![1];
+        return mk(f ? `${op}f` : op, [this.convert(v, f ? T.float : T.double)], T.int);
+      }
+      case '__builtin_alloca':
+        n(1);
+        return mk('alloca', [val(0, SIZE_T)], VOIDP);
+      case '__builtin_choose_expr': {
+        n(3);
+        const c = constValue(this.value(args[0]));
+        if (!c || c.k !== 'int') return fail(pos, '__builtin_choose_expr needs an integer constant expression as its first argument');
+        return this.expr(args[c.v !== 0n ? 1 : 2]);
+      }
+      case '__builtin_add_overflow':
+      case '__builtin_sub_overflow':
+      case '__builtin_mul_overflow':
+      case '__builtin_add_overflow_p':
+      case '__builtin_sub_overflow_p':
+      case '__builtin_mul_overflow_p': {
+        // the exact result of a op b, stored (converted) through the third argument; 1 when it did not fit. The _p
+        // forms only test, with the third argument's type. A library helper does the arithmetic (128-bit for mul).
+        n(3);
+        const a = this.value(args[0]),
+          b = this.value(args[1]);
+        if (!isInteger(a.type) || !isInteger(b.type)) fail(pos, `operands of ${name} must be integers`);
+        const testOnly = name.endsWith('_p');
+        let res: TExpr, rt: CType;
+        if (testOnly) {
+          rt = this.value(args[2]).type;
+          res = { k: 'cast', e: { k: 'int', value: 0n, type: T.int, pos }, type: VOIDP, pos };
+        } else {
+          res = this.value(args[2]);
+          if (res.type.k !== 'ptr') return fail(pos, `the third argument of ${name} must be a pointer to an integer`);
+          rt = res.type.to;
+        }
+        if (!isInteger(rt) || (rt.k === 'int' && rt.kind === 'bool') || rt.k === 'enum') fail(pos, `the result of ${name} must be a (non-bool, non-enum) integer`);
+        const op = name.includes('add') ? 0 : name.includes('sub') ? 1 : 2;
+        const int = (v: number): TExpr => ({ k: 'int', value: BigInt(v), type: T.int, pos });
+        const signed = (t: CType) => (intOf(t).signed ? 1 : 0);
+        return this.libCall(
+          '__ctk_overflow',
+          [int(op), this.convert(a, T.ullong), int(signed(a.type)), this.convert(b, T.ullong), int(signed(b.type)), res, int(sizeOf(rt)), int(signed(rt))],
+          pos,
+          OVERFLOW_FN,
+        );
+      }
       case '__builtin_inf':
       case '__builtin_huge_val':
         return { k: 'float', value: Infinity, type: T.double, pos };
@@ -1428,13 +1605,34 @@ class Sema {
         if (!c || c.k !== 'int' || c.v !== 0n) fail(pos, 'the memory index of __builtin_wasm_memory_grow must be 0');
         return mk('memory.grow', [val(1, SIZE_T)], SIZE_T);
       }
-      case '__builtin_constant_p':
+      case '__builtin_constant_p': {
+        // a constant value, or a string literal's address; not the address of an object (GCC: known at link time)
         n(1);
-        return { k: 'int', value: constValue(this.value(args[0])) ? 1n : 0n, type: T.int, pos };
+        const c = constValue(this.value(args[0]));
+        return { k: 'int', value: c && (c.k !== 'addr' || (c.str && !c.sym)) ? 1n : 0n, type: T.int, pos };
+      }
       case '__builtin_types_compatible_p':
         return null;
     }
+    const lib = name.startsWith('__builtin_') ? name.slice(10) : '';
+    if (lib in LIB_BUILTINS) {
+      const s = this.lookup(lib);
+      if (s && s.kind !== 'func') fail(pos, `${name} calls the library function '${lib}', which is declared here as something else`);
+      if (!s) this.declareFunc(lib, LIB_BUILTINS[lib], pos, false, []);
+      return this.call({ k: 'call', f: { k: 'ident', name: lib, pos }, args, pos }, pos);
+    }
     return null;
+  }
+
+  /** a call of a library function with typed arguments (declared with `type` when the program has not declared it) */
+  libCall(name: string, args: TExpr[], pos: Pos, type: CType & { k: 'func' } = LIB_BUILTINS[name]): TExpr {
+    let s = this.lookup(name);
+    if (s && s.kind !== 'func') fail(pos, `'${name}' is needed as a library function but is declared as something else`);
+    if (!s) s = this.declareFunc(name, type, pos, false, []);
+    const ft = s.type as CType & { k: 'func' };
+    const f: TExpr = { k: 'decay', e: { k: 'var', sym: s, type: s.type, pos }, type: ptr(s.type), pos };
+    const as = args.map((a, i) => (ft.proto && i < ft.params.length ? this.convert(a, ft.params[i]) : this.defaultPromote(a)));
+    return { k: 'call', f, args: as, ft, sym: s, type: ft.ret, pos };
   }
 
 }

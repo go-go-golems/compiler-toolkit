@@ -71,5 +71,18 @@ int main(void) {
   printf("sum %ld\n", sum);
   fclose(f);
   remove("ctk-test-c.txt");
+
+  /* stdout reopened on a file and closed (gcc torture printf-2: fclose freed the static stdout object); the rest of
+     the output goes to stderr */
+  fflush(stdout);
+  if (!freopen("ctk-test-d.txt", "w", stdout)) return 1;
+  printf("1%c%s%i", '2', "34", 5);
+  fclose(stdout);
+  f = fopen("ctk-test-d.txt", "r");
+  char word[16] = "";
+  int got = fscanf(f, "%15s", word);
+  fclose(f);
+  remove("ctk-test-d.txt");
+  fprintf(stderr, "reopened stdout: %d %s\n", got, word);
   return 0;
 }

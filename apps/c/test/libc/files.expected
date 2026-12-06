@@ -15,4 +15,6 @@ ctk-test-b.txt: cannot open (ENOENT)
 tmpfile [temporary]
 ftell 3890
 sum 499500
+[stderr]
+reopened stdout: 1 12345
 [exit 0]

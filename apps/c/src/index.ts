@@ -23,7 +23,7 @@ import type { WasmModule } from '@go-go-golems/ctk-wasm';
 import { CError } from './diag.ts';
 export { CError } from './diag.ts';
 export type { IncludeResolver } from './pp.ts';
-export { preprocess, preprocessedText } from './pp.ts';
+export { decodeSource, preprocess, preprocessedText } from './pp.ts';
 export { parse } from './parse.ts';
 export { analyze } from './sema.ts';
 export { codegen } from './codegen.ts';
@@ -90,7 +90,7 @@ interface FrontEnd {
 function frontEnd(f: SourceFile, opts: CompileOptions, defines: Record<string, string>): FrontEnd {
   const { tokens, files } = preprocess(f.text, f.path, { resolve: opts.resolve, defines, undefs: opts.undefs });
   const ast = parse(tokens);
-  return { tokens, files, ast, unit: analyze(ast) };
+  return { tokens, files, ast, unit: analyze(ast, { hosted: !!opts.libc }) };
 }
 
 /**

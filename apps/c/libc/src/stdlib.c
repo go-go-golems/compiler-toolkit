@@ -258,7 +258,9 @@ _Noreturn void exit(int code) {
 
 _Noreturn void _Exit(int code) { __wasi_proc_exit(code); }
 
-_Noreturn void abort(void) { __builtin_trap(); }
+/* abort ends the program with status 134 (128 + SIGABRT, what a shell reports for glibc's abort), without flushing
+   the streams; a trap would end it the same way on our hosts, but the status tells a caller that abort was called */
+_Noreturn void abort(void) { __wasi_proc_exit(134); }
 
 _Noreturn void __assert_fail(const char *expr, const char *file, int line, const char *func) {
   fprintf(stderr, "%s:%d: %s: Assertion `%s' failed.\n", file, line, func, expr);

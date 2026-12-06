@@ -27,6 +27,20 @@ enum code { SMALL = 1, BIG = 200 };
 struct node { enum code c : 8; unsigned flag : 1; };
 
 /* reaching the end of a non-void function is fine when the caller ignores the value (c-testsuite 00218) */
+/* designators that choose an aggregate whose initializer then elides its braces (gcc torture pr33631 hung ctk-c) */
+typedef union { int l; char c[4]; } U;
+struct S2 { int a, b; };
+struct T2 { int c; U m; struct S2 s; };
+static void designated_elision(void) {
+  struct { int c; U m; } r = { .m = 7 };
+  struct S2 arr[3] = { [1] = 5, 6, [2].b = 9 };
+  struct T2 t = { .s = 1, 2, .m = 3 };
+  struct S2 arr2[4] = { [0 ... 1] = 4, [3] = { 8 } };
+  printf("%d %d | %d %d %d %d %d %d | %d %d %d %d |", r.c, r.m.l, arr[0].a, arr[0].b, arr[1].a, arr[1].b, arr[2].a, arr[2].b, t.c, t.m.l, t.s.a, t.s.b);
+  for (int i = 0; i < 4; i++) printf(" %d %d", arr2[i].a, arr2[i].b);
+  printf("\n");
+}
+
 static int no_return(int x) {
   if (x) return 1;
 }
@@ -46,6 +60,7 @@ int main(void) {
   printf("%d\n", e - 201 > 0); /* unsigned arithmetic, as GCC's unsigned underlying type */
   no_return(0);
   printf("survived\n");
+  designated_elision();
 #define abort "111"
 #pragma push_macro("abort")
 #undef abort

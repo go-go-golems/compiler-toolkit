@@ -756,7 +756,10 @@ class Preprocessor {
 const HAS_BUILTIN = new Set([
   '__builtin_va_start', '__builtin_va_end', '__builtin_va_arg', '__builtin_va_copy', '__builtin_offsetof', '__builtin_sqrt',
   '__builtin_sqrtf', '__builtin_fabs', '__builtin_fabsf', '__builtin_expect', '__builtin_unreachable', '__builtin_trap',
-  '__builtin_clz', '__builtin_ctz', '__builtin_popcount', '__builtin_memcpy', '__builtin_memset',
+  '__builtin_clz', '__builtin_ctz', '__builtin_popcount', '__builtin_memcpy', '__builtin_memset', '__builtin_abort',
+  '__builtin_prefetch', '__builtin_ffs', '__builtin_parity', '__builtin_clrsb', '__builtin_signbit', '__builtin_isinf',
+  '__builtin_isnan', '__builtin_alloca', '__builtin_choose_expr', '__builtin_add_overflow', '__builtin_sub_overflow',
+  '__builtin_mul_overflow', '__builtin_memcmp', '__builtin_strlen', '__builtin_strcmp', '__builtin_printf',
 ]);
 const HAS_ATTRIBUTE = new Set(['visibility', 'export_name', 'import_module', 'import_name', 'aligned', 'packed', 'noreturn', 'unused', 'used', 'always_inline', 'noinline', 'const', 'pure']);
 
@@ -809,11 +812,49 @@ export function charValue(text: string, pos: Pos): number {
 }
 
 /** decode the escapes of a literal's body into code units of `bits` bits (UTF-8 for 8, UTF-16 for 16, UTF-32 for 32) */
+/**
+ * a source file's bytes as text: UTF-8, except that a byte which is not part of a valid UTF-8 sequence becomes the
+ * lone surrogate U+DC00 + byte (Python's "surrogateescape"), which a string literal turns back into that byte, as
+ * GCC passes such bytes through (gcc torture 20000227-1: "\0\377" written with a raw 0xff byte)
+ */
+export function decodeSource(b: Uint8Array): string {
+  const strict = new TextDecoder('utf-8', { fatal: true });
+  try {
+    return strict.decode(b);
+  } catch {
+    // decoded piece by piece below
+  }
+  let s = '';
+  for (let i = 0; i < b.length; ) {
+    const c = b[i];
+    const n = c < 0x80 ? 0 : c >= 0xc2 && c < 0xe0 ? 1 : c >= 0xe0 && c < 0xf0 ? 2 : c >= 0xf0 && c < 0xf5 ? 3 : -1;
+    if (n === 0) {
+      s += String.fromCharCode(c);
+      i++;
+      continue;
+    }
+    if (n > 0 && i + n < b.length) {
+      try {
+        s += strict.decode(b.subarray(i, i + n + 1));
+        i += n + 1;
+        continue;
+      } catch {
+        // not a valid sequence: the byte alone
+      }
+    }
+    s += String.fromCharCode(0xdc00 + c);
+    i++;
+  }
+  return s;
+}
+
 export function decodeEscapes(body: string, pos: Pos, bits: 8 | 16 | 32): number[] {
   const out: number[] = [];
   const mask = bits === 32 ? 0xffffffff : (1 << bits) - 1;
   const pushCode = (cp: number) => {
-    if (bits === 8) {
+    // a raw byte of the source that was not UTF-8 (decodeSource) stands for itself
+    if (cp >= 0xdc80 && cp <= 0xdcff) out.push(cp - 0xdc00);
+    else if (bits === 8) {
       if (cp < 0x80) out.push(cp);
       else if (cp < 0x800) out.push(0xc0 | (cp >> 6), 0x80 | (cp & 63));
       else if (cp < 0x10000) out.push(0xe0 | (cp >> 12), 0x80 | ((cp >> 6) & 63), 0x80 | (cp & 63));

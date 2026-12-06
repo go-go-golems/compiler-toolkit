@@ -40,6 +40,11 @@ export interface Sym {
    * CType, so this is the one place constness is kept, for the check that such an object is not assigned
    */
   readonly: boolean;
+  /**
+   * a function defined old-style (K&R): its type lists the parameters' promoted types, as callers pass them, but calls
+   * are not checked against it (C11 6.5.2.2p6: the arguments are promoted, not converted as for a prototype)
+   */
+  oldStyle?: boolean;
   /** codegen's per-symbol data (an address, a wasm local index, a frame offset, a function index) */
   cg: unknown;
 }

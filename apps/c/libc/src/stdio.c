@@ -317,7 +317,12 @@ int fclose(FILE *f) {
       free(f->ram->data);
       free(f->ram);
     }
-    free(f);
+    /* a standard stream reopened on a file (freopen) is a static object: it is closed, not freed */
+    if (f >= files && f < files + 3) {
+      f->ram = 0;
+      f->flags = 0;
+    } else
+      free(f);
   }
   return r;
 }

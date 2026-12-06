@@ -37,6 +37,8 @@ export interface Quals {
 
 export interface DeclSpec {
   storage: 'typedef' | 'extern' | 'static' | 'auto' | 'register' | null;
+  /** no type specifier was written (C89's implicit int) */
+  implicitInt?: boolean;
   threadLocal: boolean;
   inline: boolean;
   noreturn: boolean;
@@ -51,7 +53,17 @@ export interface DeclSpec {
 export type DeclPart =
   | { k: 'ptr'; quals: Quals }
   | { k: 'array'; size: Expr | null; star: boolean; pos: Pos }
-  | { k: 'func'; params: ParamDecl[]; variadic: boolean; proto: boolean; pos: Pos };
+  | {
+      k: 'func';
+      params: ParamDecl[];
+      variadic: boolean;
+      proto: boolean;
+      pos: Pos;
+      /** an identifier list (an old-style declarator): the parameters' names */
+      names?: { name: string; pos: Pos }[];
+      /** an old-style (K&R) definition: params come from the declaration list (int when not declared there) */
+      kr?: boolean;
+    };
 
 /** a declarator: the name (null when abstract) and its derivations, from the name outward */
 export interface Declarator {
@@ -143,6 +155,8 @@ export type Expr =
   | { k: 'generic'; e: Expr; assocs: { type: TypeName | null; e: Expr }[]; pos: Pos }
   | { k: 'va_arg'; ap: Expr; type: TypeName; pos: Pos }
   | { k: 'offsetof'; type: TypeName; path: Designator[]; pos: Pos }
+  /** GCC's __builtin_types_compatible_p(type, type): 1 when the types (qualifiers aside) are compatible */
+  | { k: 'typescompat'; a: TypeName; b: TypeName; pos: Pos }
   | { k: 'stmtexpr'; body: Stmt & { k: 'block' }; pos: Pos };
 
 export const noQuals = (): Quals => ({ const: false, volatile: false, restrict: false, atomic: false });

@@ -34,7 +34,7 @@ test('errors have file:line:col', () => {
   const bad: [string, RegExp][] = [
     ['int main(void) {\n  return x;\n}', /^t\.c:2:10: error: use of undeclared identifier 'x'/],
     ['int main(void) {\n  int a[n];\n}', /^t\.c:2:9: error: /],
-    ['int f(a) int a; { return a; }', /^t\.c:1:\d+: error: old-style \(K&R\) function definitions are not supported/],
+    ['int f(a) int b; { return a; }', /^t\.c:1:\d+: error: parameter named 'b' is missing/],
     ['_Complex double z;', /^t\.c:1:1: error: .*_Complex/],
     ['struct s; int main(void) { struct s v; return 0; }', /^t\.c:1:\d+: error: .*incomplete/],
     ['int main(void) { const int c = 1; c = 2; return c; }', /^t\.c:1:37: error: cannot assign to variable 'c' with const-qualified type/],
@@ -53,6 +53,17 @@ test('errors have file:line:col', () => {
       (e: unknown) => e instanceof CError && re.test(e.message),
       src,
     );
+});
+
+test("old-style definitions (C11 6.9.1) and C89's implicit int", () => {
+  // undeclared parameters are int; a float parameter arrives as a double and a char one as an int
+  const r = c(
+    'f(a, b) { return a + b; }\n' +
+      'static int g(c, x, p) char c; float x; char *p; { return c + (int)(x * 10) + p[0]; }\n' +
+      'main() { static n; register i; for (i = 0; i < 3; i++) n += f(i, 10); return n + g(300, 2.5, "A"); }',
+  );
+  assert.equal(run(r.bytes).code, (33 + 44 + 25 + 65) & 255);
+  assert.ok(r.warnings.some(w => /t\.c:1:1: warning: type specifier missing, defaults to 'int'/.test(w)), r.warnings.join('\n'));
 });
 
 test('const objects: pointers to const may change, the objects themselves may not', () => {

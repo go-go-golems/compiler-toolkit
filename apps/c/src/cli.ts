@@ -23,7 +23,7 @@ import { runWasi } from './wasi.ts';
 import { buildWasiHost, compileNative } from './native.ts';
 import { compileProgram, preprocessOnly, CError, printTree } from './index.ts';
 import type { CompileOptions } from './index.ts';
-import { preprocess } from './pp.ts';
+import { decodeSource, preprocess } from './pp.ts';
 import { moduleText } from './wat.ts';
 import { run } from './host.ts';
 import { typeStr } from './types.ts';
@@ -78,7 +78,7 @@ function main(argv0: string[]): number {
   opts.undefs = undefs;
   opts.libc = nostdlib ? null : libcSources();
   const path = resolvePath(files[0]);
-  const text = readFileSync(path, 'utf8');
+  const text = decodeSource(readFileSync(path));
   if (mode === 'E') {
     process.stdout.write(preprocessOnly(text, files[0], opts));
     return 0;
@@ -87,7 +87,7 @@ function main(argv0: string[]): number {
     for (const t of preprocess(text, files[0], opts).tokens) console.log(`${t.file}:${t.line}:${t.col}\t${t.kind}\t${t.text}`);
     return 0;
   }
-  const r = compileProgram(files.map((f, i) => ({ path: f, text: i ? readFileSync(resolvePath(f), 'utf8') : text })), opts);
+  const r = compileProgram(files.map((f, i) => ({ path: f, text: i ? decodeSource(readFileSync(resolvePath(f))) : text })), opts);
   for (const w of r.warnings) console.error(w);
   const json = (x: unknown) =>
     JSON.stringify(

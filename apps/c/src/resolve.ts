@@ -5,6 +5,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { decodeSource } from './pp.ts';
 import type { IncludeResolver } from './pp.ts';
 import type { SourceFile } from './index.ts';
 
@@ -22,7 +23,7 @@ export function fileResolver(dirs: string[], opts: { hosted?: boolean } = {}): I
     const cands = [...(angled ? [] : [dirname(from)]), ...dirs, ...sys];
     for (const d of cands) {
       const p = join(d, name);
-      if (existsSync(p)) return { path: p, text: readFileSync(p, 'utf8') };
+      if (existsSync(p)) return { path: p, text: decodeSource(readFileSync(p)) };
     }
     return null;
   };

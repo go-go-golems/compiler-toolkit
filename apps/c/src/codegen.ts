@@ -22,6 +22,19 @@ import type { Node } from './wir.ts';
 import type { FuncType, ValType } from '@go-go-golems/ctk-wasm';
 
 export const DATA_BASE = 1024;
+
+/**
+ * the alignment of a variadic argument's slot: its type's, at least 4 and at most 16 (the buffer's own alignment in the
+ * caller's frame, so caller and callee agree on the slot of an over-aligned struct, which va_arg copies from there)
+ */
+const vaAlign = (t: CType): number => Math.min(Math.max(alignOf(t), 4), 16);
+
+/** whether evaluating e may change memory or call something (conservative) */
+function mayHaveEffects(e: TExpr): boolean {
+  if (['call', 'assign', 'opassign', 'incdec', 'va_arg', 'va_start', 'va_copy', 'stmtexpr', 'builtin', 'compound'].includes(e.k)) return true;
+  for (const v of Object.values(e)) if (v !== e.type && v && typeof v === 'object' && 'k' in v && 'type' in v && 'pos' in v && mayHaveEffects(v as TExpr)) return true;
+  return false;
+}
 export const STACK_SIZE = 65536;
 
 export interface CodegenOptions {
@@ -1013,22 +1026,32 @@ class FuncGen {
   opassign(e: TExpr & { k: 'opassign' }, want: boolean): Node {
     const lv = this.lvalue(e.l);
     const lt = e.l.type;
-    if (lt.k === 'ptr') {
-      const r = this.gen(e.r);
-      const scaled = e.size === 1 ? r : this.op('i32.mul', r, this.i32(e.size));
-      return this.rmw(lv, old => this.op(e.op === '+' ? 'i32.add' : 'i32.sub', old, scaled), want, false, e.pos);
+    // a right operand with effects is evaluated before the left operand is read, as GCC and clang order it (C leaves
+    // the order unspecified; gcc torture pr58943: `x[0] |= f()` where f changes x[0])
+    let r = this.gen(e.r);
+    let first: Node | null = null;
+    if (mayHaveEffects(e.r)) {
+      const t = this.newLocal(wt(e.r.type));
+      first = this.set(t, r);
+      r = this.get(t);
     }
-    const r = this.gen(e.r);
-    return this.rmw(
-      lv,
-      old => {
-        const a = this.convert(old, lt, e.ct);
-        const res = this.binopNodes(e.op, a, r, e.ct, e.r.type);
-        return this.convert(res, e.ct, lt);
-      },
-      want,
-      false,
-      e.pos,
+    const then = (n: Node) => (first ? this.seq(first, n) : n);
+    if (lt.k === 'ptr') {
+      const scaled = e.size === 1 ? r : this.op('i32.mul', r, this.i32(e.size));
+      return then(this.rmw(lv, old => this.op(e.op === '+' ? 'i32.add' : 'i32.sub', old, scaled), want, false, e.pos));
+    }
+    return then(
+      this.rmw(
+        lv,
+        old => {
+          const a = this.convert(old, lt, e.ct);
+          const res = this.binopNodes(e.op, a, r, e.ct, e.r.type);
+          return this.convert(res, e.ct, lt);
+        },
+        want,
+        false,
+        e.pos,
+      ),
     );
   }
 
@@ -1112,7 +1135,7 @@ class FuncGen {
         const offs: number[] = [];
         let size = 0;
         for (const a of va) {
-          const al = Math.max(alignOf(a.type), 4);
+          const al = vaAlign(a.type);
           size = Math.ceil(size / al) * al;
           offs.push(size);
           size += a.type.k === 'struct' ? sizeOf(a.type) : Math.max(sizeOf(a.type), 4);
@@ -1163,7 +1186,7 @@ class FuncGen {
   vaArg(ap: TExpr, t: CType): Node {
     const { setup, lv } = this.stabilize(this.lvalue(ap));
     const p = this.newLocal('i32');
-    const al = Math.max(alignOf(t), 4);
+    const al = vaAlign(t);
     let cur = this.load(lv);
     if (al > 4) cur = this.op('i32.and', this.op('i32.add', cur, this.i32(al - 1)), this.i32(-al));
     // the caller puts each argument at an offset aligned to 4 at least, so a struct's slot is its size rounded up to 4
@@ -1219,6 +1242,53 @@ class FuncGen {
           acc = acc ? this.op('i64.or', acc, y) : y;
         }
         return this.seq(this.set(t, a[0]), acc);
+      }
+      case 'ffs': {
+        // ffs(x) = 32 - clz(x & -x): the lowest set bit isolated; 0 when x is 0
+        const t = this.newLocal('i32');
+        const low = this.op('i32.and', this.tee(t, a[0]), this.op('i32.sub', this.i32(0), this.get(t)));
+        return this.op('i32.sub', this.i32(32), this.op('i32.clz', low));
+      }
+      case 'ffs64': {
+        const t = this.newLocal('i64');
+        const low = this.op('i64.and', this.tee(t, a[0]), this.op('i64.sub', this.b['i64.const'](0n), this.get(t)));
+        return this.op('i32.sub', this.i32(64), this.op('i32.wrap_i64', this.op('i64.clz', low)));
+      }
+      case 'parity':
+        return this.op('i32.and', this.op('i32.popcnt', a[0]), this.i32(1));
+      case 'parity64':
+        return this.op('i32.and', this.op('i32.wrap_i64', this.op('i64.popcnt', a[0])), this.i32(1));
+      case 'clrsb': {
+        // the redundant sign bits: clz(x ^ (x >> 31)) - 1
+        const t = this.newLocal('i32');
+        return this.op('i32.sub', this.op('i32.clz', this.op('i32.xor', this.tee(t, a[0]), this.op('i32.shr_s', this.get(t), this.i32(31)))), this.i32(1));
+      }
+      case 'clrsb64': {
+        const t = this.newLocal('i64');
+        const x = this.op('i64.xor', this.tee(t, a[0]), this.op('i64.shr_s', this.get(t), this.b['i64.const'](63n)));
+        return this.op('i32.sub', this.op('i32.wrap_i64', this.op('i64.clz', x)), this.i32(1));
+      }
+      case 'signbit':
+        return this.op('i32.wrap_i64', this.op('i64.shr_u', this.op('i64.reinterpret_f64', a[0]), this.b['i64.const'](63n)));
+      case 'signbitf':
+        return this.op('i32.shr_u', this.op('i32.reinterpret_f32', a[0]), this.i32(31));
+      case 'isinf':
+        return this.op('f64.eq', this.op('f64.abs', a[0]), this.b['f64.const'](0x7ff0000000000000n));
+      case 'isinff':
+        return this.op('f32.eq', this.op('f32.abs', a[0]), this.b['f32.const'](0x7f800000));
+      case 'isnan':
+      case 'isnanf': {
+        const w = e.name === 'isnan' ? 'f64' : 'f32';
+        const t = this.newLocal(w);
+        return this.op(`${w}.ne`, this.tee(t, a[0]), this.get(t));
+      }
+      case 'alloca': {
+        // below the stack pointer, 16-aligned; the function's frame (forced here) restores the stack pointer when it
+        // returns, which frees the block
+        if (this.frameSize === 0) this.frameAlloc(16, 16);
+        const sp = this.op('i32.and', this.op('i32.sub', this.b['global.get']({ global: 0 }), this.op('i32.add', a[0], this.i32(15))), this.i32(-16));
+        const t = this.newLocal('i32');
+        return this.seq(this.b['global.set'](this.tee(t, sp), { global: 0 }), this.get(t));
       }
       case 'trap':
         return this.b.unreachable();

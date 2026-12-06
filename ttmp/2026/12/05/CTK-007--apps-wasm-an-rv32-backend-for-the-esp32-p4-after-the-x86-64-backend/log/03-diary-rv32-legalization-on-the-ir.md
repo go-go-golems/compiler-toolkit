@@ -321,3 +321,66 @@ against the P4's actual ISA, and the target ops' RISC-V meaning tested on their 
 ### Technical details
 - Pipeline now: `rv32-i64`, `rv32-f64`, `rv32-f32`, `rv32-div`, `rv32-bits` (skipped with `zbb`), `dce`,
   `verifySSA`, `rv32-legal`. `RV32_STAGE` accepts `copy`, `i64`, `f64`, `f32`, `div`, `bits`.
+
+## Step 4: The reference doc of every expansion
+
+I made the reference doc that the brief asks for with
+`docmgr doc add --ticket CTK-007 --doc-type reference --title "RV32 legalization: every expansion"`, which created
+`reference/01-rv32-legalization-every-expansion.md`. It lists the pipeline, the pair and calling convention, the module
+boundary, and one table per domain (i64, f64, f32, i32). Each row has the Wasm op, its legalized sequence and an
+estimated RV32IMAFC instruction count, with a Zbb column where that extension changes the count. It also has the helper
+table with libgcc's comparison contract, the target ops, the counts over the spec modules, and the known slow spots.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Item 4 of the brief: a reference doc listing each changed Wasm op, its expansion and its
+estimated RV32 instruction count.
+**Inferred user intent:** The selector's author (and the R4 tuning) can see each expansion's cost without reading the
+passes.
+**Commit (code):** see the commit after this entry ("CTK-007 rv32 legalization: the reference doc …")
+
+### What I did
+- Wrote the doc from the code of `i64.ts`, `f64.ts`, `fixups.ts`, `split.ts`, `helpers.ts`, `ir.ts` and `boundary.ts`,
+  counting each expansion's instructions under a stated cost model. The model: an i32 op is 1 instruction; a
+  constant is free in a 12-bit immediate, else +c; **sel** is a select (branch plus move, or branch-free with a mask,
+  since there is no Zicond); **call** excludes the helper's body; `trap_if` is one branch to the stub.
+- `docmgr doc relate` with the seven files of `src/rv32/` that the doc describes.
+
+### Why
+- The counts are estimates, labeled as such. Nothing runs on the P4 yet, and the selection choices (branch or
+  branch-free select, branch fusion) are R2's to make.
+
+### What worked
+- `docmgr doc relate --doc … --file-note …` (7 files): `related 7 file(s) … (added 7, updated 0, removed 0)`.
+
+### What didn't work
+- My first count for `i64.clz`/`ctz` without Zbb was "4 + 5 sel + 2 calls". Recounting the code gives 3 + 3 sel + 2
+  calls: the outer select tests `hi` directly, and each i32 count adds `eqz` and one select. Corrected before the
+  commit.
+- `docmgr doctor --ticket CTK-007` reports `unknown_topics — unknown topics value(s): compiler (7 docs), riscv (7 docs),
+  wasm (7 docs)`. That warning predates this doc; the topics come from the ticket. I left the vocabulary alone, since
+  it is shared.
+
+### What I learned
+- Writing the table exposed costs that the spec counts hide. f64 comparisons are a call each, so `f64.min`/`max` make
+  two calls and the f64 → integer conversions make three or four. `i64.trunc_f64_*` tests for NaN with a `__nedf2`
+  call because it runs before the f64 split. These are listed under "Known slow spots" as R4 candidates.
+
+### What was tricky to build
+- Keeping the counts honest about what selection decides (branch fusion of comparisons, the form of a select). The
+  doc counts the value form and names the cheaper branch form where it exists.
+
+### What warrants a second pair of eyes
+- The convention claim: under `ilp32f`, a 2×XLEN argument takes two consecutive registers, low word first, without
+  even alignment, and an f64 travels in GPRs because FLEN is 32. That is my reading of the RISC-V psABI and should be
+  checked against the ESP-IDF toolchain when R2 calls the first helper.
+
+### What should be done in the future
+- Replace the estimates with measured cycles from the cycle model and the board (R2/R4).
+
+### Code review instructions
+- Read `reference/01-rv32-legalization-every-expansion.md` next to `apps/wasm/src/rv32/i64.ts`, `f64.ts` and
+  `fixups.ts`.
+
+### Technical details
+- N/A

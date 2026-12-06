@@ -264,7 +264,11 @@ export class Instance {
     const td = this.tables[dst],
       ts = this.tables[src];
     if (s + n > ts.size || d + n > td.size) trap('out of bounds table access');
-    td.elems.splice(d, n, ...ts.elems.slice(s, s + n));
+    // one entry at a time: spreading the entries into a call's arguments overflows the stack on a large table. Within
+    // one table, a copy to higher indices goes from the end, so an overlapping source is read before it is written.
+    const to = td.elems, from = ts.elems;
+    if (to === from && d > s) for (let i = n - 1; i >= 0; i--) to[d + i] = from[s + i];
+    else for (let i = 0; i < n; i++) to[d + i] = from[s + i];
   }
   /** evaluate a constant expression */
   evalConst(expr: Instr[]): unknown {

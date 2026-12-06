@@ -17,6 +17,8 @@ export interface Rv32EmuOptions {
   verbose?: boolean;
   /** the IR optimizations of compileRv32Image (default true; `--no-opt`) */
   opt?: boolean;
+  /** the directory of the script and its modules (default: the suite's, specDir) */
+  dir?: string;
 }
 
 export class Unsupported extends Error {}
@@ -65,7 +67,7 @@ export function resultMatches(bits: bigint, e: JsonValue): boolean {
 
 /** Run one script on the emulator; never throws for a failing assertion. */
 export function runScriptRv32Emu(name: string, opts: Rv32EmuOptions): ScriptResult {
-  const dir = specDir(opts.suite);
+  const dir = opts.dir ?? specDir(opts.suite);
   const features = FEATURES[opts.suite];
   const script = JSON.parse(readFileSync(join(dir, `${name}.json`), 'utf8')) as { commands: Command[] };
   const r: ScriptResult = { name, passed: 0, failed: 0, skipped: 0, mismatches: 0, failures: [], notes: [] };

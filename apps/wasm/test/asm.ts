@@ -57,6 +57,10 @@ export const I = {
   drop: [0x1a],
   select: [0x1b],
   unreachable: [0x00],
+  /** call_indirect through table 0 */
+  call_indirect: (type: number) => [0x11, ...uleb(type), 0x00],
+  /** table.copy of table 0 to itself */
+  'table.copy': [0xfc, 14, 0x00, 0x00],
   return: [0x0f],
   load: (offset = 0) => [0x28, 0x02, ...uleb(offset)],
   store: (offset = 0) => [0x36, 0x02, ...uleb(offset)],
@@ -107,16 +111,22 @@ export interface ModuleDef {
   types: [TypeName[], TypeName[]][];
   funcs: FuncDef[];
   memory?: number;
+  /** table 0: a funcref table of this many entries */
+  table?: number;
+  /** active element segments of table 0: [offset, function indices] */
+  elems?: [offset: number, funcs: number[]][];
 }
 
-/** a module: its types, its functions (each with code bytes, ending with `end` added here), exports */
+/** a module: its types, its functions (each with code bytes, ending with `end` added here), exports, a table and its elements */
 export function wasm(m: ModuleDef): Uint8Array {
   const bytes = [0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00];
   bytes.push(...section(1, vec(m.types.map(([p, r]) => [0x60, ...vec(p.map(t => [T[t]])), ...vec(r.map(t => [T[t]]))]))));
   bytes.push(...section(3, vec(m.funcs.map(f => uleb(f.type)))));
+  if (m.table !== undefined) bytes.push(...section(4, vec([[T.funcref, 0x00, ...uleb(m.table)]])));
   if (m.memory !== undefined) bytes.push(...section(5, vec([[0x00, ...uleb(m.memory)]])));
   const exports = m.funcs.flatMap((f, i) => (f.export ? [[...name(f.export), 0x00, ...uleb(i)]] : []));
   bytes.push(...section(7, vec(exports)));
+  if (m.elems) bytes.push(...section(9, vec(m.elems.map(([off, fs]) => [0x00, 0x41, ...sleb(off), 0x0b, ...vec(fs.map(f => uleb(f)))]))));
   const codes = m.funcs.map(f => {
     const locals = vec((f.locals ?? []).map(t => [1, T[t]]));
     const body = [...locals, ...f.body.flat(), 0x0b];

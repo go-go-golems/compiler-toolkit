@@ -1,0 +1,263 @@
+# apps/wasm/bench: the benchmark suite and its baselines
+
+This directory measures how fast compiled WebAssembly runs. It is phase 0 of ticket CTK-006 (a Wasm compiler on the
+toolkit, x86-64 first): before our compiler exists, it fixes the numbers to beat. Thirteen freestanding C programs are
+each compiled to a `.wasm` module and to native shared objects. The suite then times them under four engines:
+
+- **native**: clang `-O2`, the upper bound;
+- **native-novec**: the same without auto-vectorization, the fairer upper bound, since the wasm modules use no SIMD;
+- **wazero-compiler**: wazero v1.9.0's optimizing compiler (wazevo), the competitor;
+- **wazero-interpreter**: wazero's interpreter, a sanity reference.
+
+Every engine must return the same checksum. Later phases add our compiler as a fifth engine (see
+[Plugging in a compiler](#plugging-in-a-compiler)).
+
+## Running it
+
+```sh
+node apps/wasm/bench/run.ts                      # build, run everything, write results/<date>-<host>.{json,md}
+node apps/wasm/bench/run.ts --only fib,sieve --runs 3 --no-write   # a quick look
+node apps/wasm/bench/build.ts                    # only build into out/ and run the self-tests
+node apps/wasm/bench/run.ts --render results/2026-12-05-f.json     # re-print the tables of a results file
+```
+
+A full run takes seven to eight minutes. The options are documented at the top of `run.ts`: `--runs`, `--warmup`,
+`--interp-runs`, `--only`, `--engines`, `--extra NAME=DIR`, `--out`, `--no-write`, `--no-build` and `--render`. The
+command exits nonzero if any checksum disagrees.
+
+It needs, all present on the reference machine and none downloaded:
+
+- clang 18 with the `wasm32` target (Ubuntu's `clang` package has it);
+- `rust-lld` from a rustup toolchain, found under `~/.rustup/toolchains/*/lib/rustlib/x86_64-unknown-linux-gnu/bin/`
+  (`stable` first; `$RUST_LLD` overrides). No system `wasm-ld` is installed; `rust-lld -flavor wasm` is the same
+  linker;
+- Go with `github.com/tetratelabs/wazero@v1.9.0` in the module cache. The harness builds offline
+  (`GOFLAGS=-mod=mod GOPROXY=off`), from `wazero/go.mod` and `go.sum`;
+- Node 22.18 or later, which runs the TypeScript directly. Type-check the scripts with
+  `node_modules/.bin/tsc -p apps/wasm/bench`.
+
+Build outputs go to `out/`, which git ignores. Nothing built is committed.
+
+## The benchmarks
+
+The set exercises what decides a Wasm compiler's speed: calls, integer loops, memory access patterns, 64-bit
+integers, floating point and branches (design section 5).
+
+| benchmark | n | what it exercises | why it is in the set |
+|---|--:|---|---|
+| `fib` | 1000 | calls and returns | Doubly recursive Fibonacci (fib(27) or fib(28) per unit). The cost of a call: prologue, epilogue, argument registers, and any per-call check a runtime adds. |
+| `sieve` | 32 | byte stores, 8 MiB of memory traffic | The sieve of Eratosthenes over 8 Mi byte flags: larger than L2, within L3. Strided stores, then a sequential count. |
+| `matmul` | 140 | f64 multiply-add, row streaming | 256×256 doubles, i-k-j order: the inner loop streams a row of B and a row of C, with two loads, a multiply, an add and a store per element. |
+| `nbody` | 11,000,000 | f64 with sqrt and division | The Benchmarks Game's five-body simulation: register-heavy straight-line f64 code with `sqrt` and division. |
+| `mandelbrot` | 96 | f64 loop with a data-dependent exit | 256×256 points, up to 64 iterations each. Latency-bound f64 multiply-add chains and an unpredictable exit. |
+| `fannkuch` | 30 | small-array permutations, branches | fannkuch-redux of size 9: short loops over 9-element arrays, loads and stores at variable indices, many branches. |
+| `sha256` | 7500 | i32 rotates, shifts, big-endian loads | SHA-256 (FIPS 180-4) of a 16 KiB buffer: long unrolled rounds of 32-bit rotates, shifts, `and`/`xor`/`add`; byte loads assembled into words. |
+| `chacha20` | 22,000 | i32 add-rotate-xor in registers | ChaCha20 (RFC 8439): sixteen words in registers, add-rotate-xor rounds, then little-endian loads and stores. Tests register allocation under pressure. |
+| `crc32` | 17,000 | table lookups in a serial chain | CRC-32 (IEEE, reflected) a byte at a time with a 256-entry table: a load-xor-shift dependency chain through memory. |
+| `quicksort` | 34 | unpredictable branches, swaps | Quicksort of 256 Ki random u32 (median of three, Hoare partition, insertion sort below 16), with recursion. |
+| `xorshift64` | 200,000,000 | i64 multiply, shift, xor | Vigna's xorshift64*: a serial chain of 64-bit shifts and xors, a 64-bit multiply and add. Returns an i64. |
+| `jacobi2d` | 2250 | a 5-point f64 stencil | Jacobi relaxation on 512×512 doubles (two grids, 4 MiB): five loads, four adds and a multiply per point. The loop shape that vectorizes best natively. |
+| `binary_trees` | 10 | bump allocation, pointer chasing | The Benchmarks Game's binary-trees schedule (depth 16) on a bump allocator in a static arena: recursive allocation, then recursive traversal through pointers. |
+
+Sources and conventions:
+
+- `src/<name>.c` with `src/bench.h`. No libc, no system headers: `bench.h` defines the integer types, `memcpy`,
+  `memmove` and `memset` (which clang may call for loops and copies), `bench_sqrt` (`__builtin_sqrt`), and the checksum
+  helpers `fold_f64` and `mix32`.
+- Each benchmark exports one function, `bench_run(n)`, and everything else is `static`. `xorshift64` returns 64 bits;
+  the others return 32. Its work is linear in `n` (repetitions, steps or calls), so a time can be scaled by `n`. Every
+  call re-initializes the benchmark's state, so repeated calls return the same checksum.
+- Floating-point results are exact and reproducible: no fast-math, and no FMA contraction on either target. A
+  vectorized native loop keeps each element's order of operations. So the checksums of f64 benchmarks agree bit for
+  bit across engines.
+- `n` was chosen so one native call takes about 0.5 s on the reference machine. `n_interp`, in `benchmarks.ts`, is
+  the smaller argument for the interpreter (about 0.5–2 s per call there).
+- Known-answer self-tests, compiled only with `-DBENCH_SELFTEST`, check that the algorithms are the ones named:
+  - SHA-256: `"abc"`, the empty string and a two-block message;
+  - ChaCha20: the block function vector of RFC 8439 §2.3.2;
+  - CRC-32: `"123456789"` gives 0xCBF43926;
+  - fannkuch: sizes 7, 9 and 10 give 228/16, 8629/30 and 73196/38;
+  - nbody: energy −0.169075164, then −0.169087605 after 1000 steps;
+  - also fib values, π(100) and π(10⁶) for sieve, a matmul element, sortedness for quicksort, and node counts for
+    binary_trees.
+
+  `build.ts` runs them every time.
+- Credits are in each file's header: nbody, fannkuch and binary_trees follow programs of the Computer Language
+  Benchmarks Game (revised BSD license) and are independent C versions; xorshift64* is Vigna's (public domain);
+  jacobi2d has the shape of PolyBench/C's jacobi-2d; SHA-256, ChaCha20 and CRC-32 are written from their
+  specifications.
+
+## The builds
+
+`build.ts` builds four things from each `src/<name>.c` into `out/`:
+
+| output | command |
+|---|---|
+| `<name>.wasm` | `clang --target=wasm32 -O2 -nostdlib -c`, then `rust-lld -flavor wasm --no-entry --export=bench_run` |
+| `<name>.so` | `clang -O2 -fPIC -shared -nostdlib -fno-math-errno -Wl,-z,defs` |
+| `<name>.novec.so` | the same plus `-fno-vectorize -fno-slp-vectorize` |
+| `<name>.selftest.so` | the native build with `-DBENCH_SELFTEST` |
+
+All are compiled with `-Wall -Wextra -Werror`. Each module is checked to import nothing and to export `bench_run` and
+`memory`. clang 18's default wasm CPU ("generic") enables only sign-extension and mutable globals: the modules
+use no SIMD, no bulk memory and no multi-value.
+
+The native flags beyond `-O2 -fPIC -shared` are there to make native run the same program as wasm:
+
+- `-nostdlib -Wl,-z,defs`: the shared object has no libc, like the module. Any call the compiler invents (`memcpy`,
+  `memset`, `__stack_chk_fail`) must bind to the benchmark's own definitions, or the link fails. `bench.h` gives those
+  definitions hidden visibility, so they are not glibc's vectorized routines.
+- `-fno-math-errno`, which is wasm32's default in clang: x86-64 `sqrt` is then one `sqrtsd`, without a branch to libm
+  for negative inputs. Wasm's `f64.sqrt` sets no errno either.
+- No `-march`: the native code is baseline x86-64 (SSE2), as is clang's wasm.
+- `static` helpers make native calls direct (no PLT), as calls inside a module are. `objdump -T` shows `bench_run` as
+  the only dynamic symbol.
+
+One difference remains by design: wasm32 is ILP32. A `binary_trees` node is two pointers, 8 bytes in wasm and 16
+natively, so the native build touches twice the memory there.
+
+## Methodology
+
+- **What is timed:** one call of `bench_run(n)`, timed on its own. The native driver (`driver/native.c`) uses
+  `clock_gettime(CLOCK_MONOTONIC)`; the wazero harness (`wazero/main.go`) uses Go's monotonic clock around
+  `CallWithStack`. Each engine first makes W untimed warm-up calls (default 1), then R timed calls (default 9). The
+  reported time is the **median** of the R calls; all R times are in the JSON. The interpreter makes 3 timed calls
+  at `n_interp`.
+- **What is excluded:** process start, `dlopen`, and wazero's compilation and instantiation. Those last two are
+  recorded separately (`compile_ns`, `instantiate_ns`; the tables show the compile time), as a runtime's user pays
+  them once per module. Every engine and benchmark runs in a fresh process, one after another, never in parallel.
+- **Ratios** are time ratios: below 1.00 is faster. The interpreter's ratio is taken against native at the same
+  `n_interp`, so it does not rely on linearity. Its time in the times table is scaled by `n / n_interp` and marked
+  `≈`. Geometric means are over the thirteen benchmarks.
+- **Checksums:** every engine at `n` must return native's checksum; the interpreter must return native's checksum at
+  `n_interp`. Each harness also fails if the checksum changes between calls.
+- **The machine:** each results file records the CPU, kernel, CPU-frequency driver, governor, energy-performance
+  preference, turbo state, load average at start and end, and the tool versions. The suite changes no system
+  setting. On the reference machine the governor is `powersave` (intel_pstate with HWP, which still boosts under
+  load) with turbo enabled; the warm-up call absorbs the ramp-up. Processes are not pinned to a CPU.
+- **Noise:** other work on the machine shows up in the times. Several agents may compile or run tests on this machine
+  at the same time, and the recorded load average shows it. Medians over several runs reduce that noise. A quiet
+  machine gives better numbers; compare runs from similar conditions, and rerun a surprising result before believing
+  it.
+
+## Results files
+
+`results/<date>-<host>.json` holds everything: machine, tools, flags, configuration, and per benchmark and engine the
+driver's JSON line (checksum, every time, median, min, max, and for wazero the compile and instantiation times).
+`results/<date>-<host>.md` holds the tables. A run never overwrites a results file; a second run on the same day gets
+`-2`. The first results file is committed as the baseline for later phases.
+
+## Plugging in a compiler
+
+The native driver times any shared object that keeps this contract, so phase 2's compiler output is measured exactly
+as native is:
+
+1. For benchmark `<name>`, the compiler produces `<DIR>/<name>.so` from `out/<name>.wasm`.
+2. The object exports **`bench_run`**, callable with the **SysV x86-64 ABI** as `uint32_t bench_run(uint32_t n)`.
+   For `xorshift64`, the result is `uint64_t`. That is the wasm export's signature, `(i32) -> i32` or `(i32) -> i64`,
+   mapped to C.
+3. It may export **`int bench_init(void)`**. The driver calls it once after `dlopen` and before any timed call;
+   nonzero means failure. This is where a compiled module instantiates itself: it reserves and maps linear memory,
+   copies the data segments, and initializes globals. Its time is reported as `init_ns` and is not part of the call
+   times, as wazero's instantiation is not. Without `bench_init`, the object must initialize itself (an ELF
+   constructor, or lazily on the first call, which would then be the warm-up).
+4. Every call with the same `n` returns the same checksum, and calls do not leak (the driver makes R + W of them). The
+   benchmarks re-initialize their own state in linear memory, so a module instance can be called repeatedly.
+5. It is loaded with `dlopen(RTLD_NOW | RTLD_LOCAL)` into a process that has libc, so the runtime may use libc.
+
+Then:
+
+```sh
+node apps/wasm/bench/run.ts --extra ours=/path/to/DIR
+```
+
+The engine `ours` becomes a column in every table, with its ratio to native and to wazero's compiler. Its checksum
+must match the other engines'. A benchmark whose `<name>.so` is missing is skipped for that engine. To time one
+object by hand:
+`out/bench-native DIR/fib.so 1000 --runs 9 --warmup 1 --name fib --engine ours` (add `--result i64` for
+`xorshift64`).
+
+## First results
+
+The baseline, `results/2026-12-05-f.json` (and `.md`), from the reference machine with other work running (load
+average about 1.5–2). Across the 9 timed calls of an engine, the spread (max − min) was 2–40 % of the median. The
+spread comes from one-sided outliers, so the medians are stable, but differences under about 5 % between two engines
+are within noise: on benchmarks that do not vectorize, native and native-novec differ by that much in both directions.
+
+- **Machine:** 11th Gen Intel(R) Core(TM) i7-1165G7 @ 2.80GHz, 8 threads, 63 GiB; Ubuntu 24.04.2 LTS, kernel 6.8.0-151-generic.
+- **CPU frequency:** driver intel_pstate, governor powersave, EPP balance_performance, turbo enabled. Load average at start 1.96 1.21 1.36, at end 1.61 1.48 1.42.
+- **Tools:** Ubuntu clang version 18.1.3 (1ubuntu1); LLD 20.1.5; go version go1.25.5 linux/amd64; wazero v1.9.0; node v24.18.0.
+- **Method:** each time is the median of 9 timed calls of `bench_run(n)` after 1 untimed warm-up call(s), in a fresh process per engine and benchmark; wazero's interpreter makes 3 timed calls at the smaller n_interp. Compilation and instantiation are not timed in the call times. Every engine's checksum agrees with native's: yes.
+
+### Times (median, ms)
+
+| benchmark | n | native | native-novec | wazero-compiler | wazero-interpreter* | wazero compile |
+|---|---:|---:|---:|---:|---:|---:|
+| fib | 1000 | 554 | 583 | 1292 | ≈86211 | 0.9 |
+| sieve | 32 | 642 | 669 | 1269 | ≈61922 | 0.8 |
+| matmul | 140 | 631 | 1038 | 3741 | ≈286260 | 0.9 |
+| nbody | 11000000 | 612 | 656 | 1686 | ≈106962 | 1.3 |
+| mandelbrot | 96 | 570 | 556 | 675 | ≈34714 | 0.7 |
+| fannkuch | 30 | 499 | 565 | 823 | ≈37373 | 1.4 |
+| sha256 | 7500 | 598 | 578 | 1272 | ≈97529 | 1.1 |
+| chacha20 | 22000 | 562 | 561 | 1067 | ≈112719 | 1.0 |
+| crc32 | 17000 | 535 | 519 | 745 | ≈33532 | 0.7 |
+| quicksort | 34 | 564 | 539 | 867 | ≈25335 | 1.2 |
+| xorshift64 | 200000000 | 489 | 479 | 485 | ≈34143 | 0.6 |
+| jacobi2d | 2250 | 616 | 1164 | 6500 | ≈266954 | 1.0 |
+| binary_trees | 10 | 535 | 542 | 877 | ≈44614 | 1.2 |
+
+\* The interpreter ran `bench_run(n_interp)`; its time is scaled by n / n_interp (work is linear in n).
+
+### Time relative to native (lower is faster; 1.00 = native clang -O2)
+
+| benchmark | native-novec | wazero-compiler | wazero-interpreter |
+|---|---:|---:|---:|
+| fib | 1.05 | 2.33 | 139.32 |
+| sieve | 1.04 | 1.98 | 95.73 |
+| matmul | 1.65 | 5.93 | 374.13 |
+| nbody | 1.07 | 2.75 | 166.96 |
+| mandelbrot | 0.98 | 1.18 | 55.34 |
+| fannkuch | 1.13 | 1.65 | 74.86 |
+| sha256 | 0.97 | 2.13 | 139.51 |
+| chacha20 | 1.00 | 1.90 | 190.94 |
+| crc32 | 0.97 | 1.39 | 54.83 |
+| quicksort | 0.96 | 1.54 | 43.56 |
+| xorshift64 | 0.98 | 0.99 | 56.72 |
+| jacobi2d | 1.89 | 10.56 | 379.92 |
+| binary_trees | 1.01 | 1.64 | 81.78 |
+| **geometric mean** | **1.10** | **2.16** | **110.97** |
+
+The interpreter is compared with native at the same n_interp.
+
+### Time relative to wazero's compiler (lower is faster; 1.00 = wazero)
+
+| benchmark | native | native-novec |
+|---|---:|---:|
+| fib | 0.43 | 0.45 |
+| sieve | 0.51 | 0.53 |
+| matmul | 0.17 | 0.28 |
+| nbody | 0.36 | 0.39 |
+| mandelbrot | 0.84 | 0.82 |
+| fannkuch | 0.61 | 0.69 |
+| sha256 | 0.47 | 0.45 |
+| chacha20 | 0.53 | 0.53 |
+| crc32 | 0.72 | 0.70 |
+| quicksort | 0.65 | 0.62 |
+| xorshift64 | 1.01 | 0.99 |
+| jacobi2d | 0.09 | 0.18 |
+| binary_trees | 0.61 | 0.62 |
+| **geometric mean** | **0.46** | **0.51** |
+
+What the baseline says:
+
+- **wazero's compiler takes 2.16× native's time** (geometric mean), and about 1.96× native-novec's. That is the bar
+  for phase 3: at or below wazero means a geometric mean at or below 1.00 in the last table's terms.
+- It is close to native where a loop lives in registers: xorshift64 (0.99×), mandelbrot (1.18×), crc32 (1.39×).
+- It is furthest where every iteration loads and stores through linear memory: jacobi2d (10.6× native, 5.6×
+  native-novec) and matmul (5.9×, 3.6×). Vectorization explains at most the native/novec part of that gap.
+- Calls cost it about 2.3× (fib).
+- The interpreter is about 110× native: a sanity reference only.
+
+Why wazero pays what it pays is read from its source and its generated code in the ticket's reference document,
+[How wazero's amd64 code differs from native](../../../ttmp/2026/12/05/CTK-006--apps-wasm-a-webassembly-compiler-on-the-toolkit-x86-64-first-measured-against-wazero/reference/01-how-wazero-s-amd64-code-differs-from-native.md).

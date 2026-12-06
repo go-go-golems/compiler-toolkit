@@ -2,3 +2,6 @@ node_modules/
 *.tgz
 .DS_Store
 dist/
+
+# apps/wasm/bench: build outputs (wasm modules, shared objects, the drivers)
+apps/wasm/bench/out/

@@ -122,6 +122,8 @@ export function treFunction(f: FuncOut): boolean {
     if (typeof o.label === 'number' && labels.has(o.label)) o.label = labels.get(o.label);
     if (Array.isArray(o.labels)) o.labels = o.labels.map((l: number) => labels.get(l) ?? l);
     if (typeof o.dflt === 'number' && labels.has(o.dflt)) o.dflt = labels.get(o.dflt);
+    // a call's unwinding pad (codegen.ts, setjmp and longjmp) is a label too: the copy's calls branch to the copy's pad
+    if (typeof o.unwind === 'number' && labels.has(o.unwind)) o.unwind = labels.get(o.unwind);
     return o;
   };
   const isAcc = (v: Node) => v.kind === 'local.get' && (v.attrs as { local: number }).local === acc;

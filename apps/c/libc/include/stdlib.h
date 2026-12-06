@@ -50,4 +50,12 @@ _Noreturn void abort(void);
 int atexit(void (*f)(void));
 char *getenv(const char *name);
 int system(const char *cmd);
+/* POSIX (libc/src/env.c, realpath.c) */
+int setenv(const char *name, const char *value, int overwrite);
+int unsetenv(const char *name);
+char *realpath(const char *restrict path, char *restrict resolved);
+/* glibc declares alloca in stdlib.h for GNU and default-source programs (QuickJS calls it without alloca.h) */
+#if defined(_GNU_SOURCE) || defined(_DEFAULT_SOURCE) || defined(_BSD_SOURCE)
+#include <alloca.h>
+#endif
 #endif

@@ -47,9 +47,22 @@ export interface NativeRun {
   signal: string | null;
 }
 
+/** how a command runs: its stdin, a time limit in ms, a directory it sees as its "/" (none by default), its environment */
+export interface RunOptions {
+  stdin?: Uint8Array;
+  timeout?: number;
+  dir?: string;
+  env?: string[];
+}
+
+/** the host's options before the module: --dir DIR and --env NAME=VALUE… */
+export function hostFlags(opts: RunOptions, dash: '--' | '-'): string[] {
+  return [...(opts.dir ? [`${dash}dir`, opts.dir] : []), ...(opts.env ?? []).flatMap(e => [`${dash}env`, e])];
+}
+
 /** run a compiled command with the host: argv is `args` (the program's name first), stdin the given bytes */
-export function runNative(host: string, so: string, args: string[], opts: { stdin?: Uint8Array; timeout?: number } = {}): NativeRun {
-  const r = spawnSync(host, [so, ...args], { input: opts.stdin ?? new Uint8Array(0), encoding: 'latin1', timeout: opts.timeout ?? 60000, maxBuffer: 1 << 28 });
+export function runNative(host: string, so: string, args: string[], opts: RunOptions = {}): NativeRun {
+  const r = spawnSync(host, [...hostFlags(opts, '--'), so, ...args], { input: opts.stdin ?? new Uint8Array(0), encoding: 'latin1', timeout: opts.timeout ?? 60000, maxBuffer: 1 << 28 });
   if (r.error && !r.signal) throw r.error;
   return { code: r.status ?? -1, stdout: r.stdout, stderr: r.stderr, signal: r.signal };
 }

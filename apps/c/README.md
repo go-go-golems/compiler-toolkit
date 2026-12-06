@@ -69,7 +69,9 @@ C11, hosted (with the C library) or freestanding (`-nostdlib`), with the GNU ext
   to functions and to arrays, `static`/`extern`/`inline`, `const` (assigning a const object is an error;
   qualifiers of pointed-to types are not checked), `volatile` (accepted, not tracked: no pass removes a memory
   access, but four byte accesses of a little-endian word may become one), `_Alignas`, `_Alignof`, `_Static_assert`, `typeof`, `__attribute__((…))` (`aligned`, `packed`,
-  `visibility`, `export_name`, `import_module`, `import_name`; the rest is parsed and ignored).
+  `visibility`, `export_name`, `import_module`, `import_name`; the rest is parsed and ignored). `_Atomic`, as a
+  qualifier or as the `_Atomic(T)` specifier, is dropped: a module has one thread, so every access is atomic, and
+  `<stdatomic.h>`'s operations are the plain ones.
 - **Initializers**: designated (`.x =`, `[3] =`, GNU ranges `[1 ... 4] =`), brace elision, string literals for char
   arrays, compound literals (static at file scope, in the frame inside functions), static initializers with address
   constants (`&a[2]`, `"abc" + 1`, function addresses) that become data segments and table entries.
@@ -84,7 +86,7 @@ C11, hosted (with the C library) or freestanding (`-nostdlib`), with the GNU ext
   `trunc`, `nearbyint`, `copysign`, `fmin`, `fmax`, `clz`, `ctz`, `popcount`), `bswap16/32/64`, `memcpy`/`memmove`/
   `memset` (to `memory.copy` and `memory.fill`), `expect`, `unreachable`, `trap`, `offsetof`, `va_*`, `constant_p`,
   `types_compatible_p`, `choose_expr`, `prefetch`, `ffs`, `parity`, `clrsb`, `signbit`, `isinf`, `isnan`,
-  `alloca`, `{add,sub,mul}_overflow(_p)`, and the library builtins (`__builtin_memcmp`, `strlen`, `printf`, `abort`,
+  `alloca`, `{add,sub,mul}_overflow(_p)`, `frame_address(0)` (the shadow stack pointer), and the library builtins (`__builtin_memcmp`, `strlen`, `printf`, `abort`,
   …), which call the library.
 - **The preprocessor**: all of C11 6.10 (Prosser's algorithm with hide sets, placemarkers for empty arguments, `#`,
   `##`, variadic macros, `#if` in 64-bit arithmetic, `#include` with `"…"` and `<…>`, `#line`, `_Pragma`), GNU's
@@ -92,12 +94,13 @@ C11, hosted (with the C library) or freestanding (`-nostdlib`), with the GNU ext
   (`__SIZE_TYPE__`, `__INT64_TYPE__`, `__FLT_MAX__`, …) so that headers written for clang work.
 
 Out of scope, each with an error at its line and column: variable-length arrays (ctk-c defines
-`__STDC_NO_VLA__`), `_Complex`, the `_Atomic(T)` type specifier (`_Atomic` as a qualifier is accepted and
-dropped), `_Thread_local`, inline assembly, computed `goto`, `goto` or labels
+`__STDC_NO_VLA__`), `_Complex`, `_Thread_local`, inline assembly, computed `goto`, `goto` or labels
 inside a statement expression, nested functions, local labels, and the GCC attributes that change what a program
 means (`vector_size`, `mode` other than the integer modes QI/HI/SI/DI/byte/word/pointer on an integer type,
 `scalar_storage_order`, `cleanup`, `constructor`, `destructor`, `transparent_union`).
-`setjmp.h` is an `#error`: wasm has no way to unwind its own stack.
+`setjmp` is accepted where it is evaluated before the rest of its statement (C11 7.13.1.1's places, and
+`x = setjmp(b)`, `f(setjmp(b))`, …), not after `&&`, `||`, a comma or in an arm of `?:`; see
+[setjmp and longjmp](#setjmp-and-longjmp).
 
 ## The C library, linking, WASI
 
@@ -108,15 +111,18 @@ lines, nothing copied from another libc:
 |---|---|
 | `string.h`, `strings.h` | the mem\*/str\* functions, `strerror`, `strtok`, `strdup`, `strndup` |
 | `stdlib.h` | `malloc`/`free`/`calloc`/`realloc`/`aligned_alloc` (a boundary-tag allocator with segregated free lists that grows memory), `strtol` and family, `strtod`/`strtof` (correctly rounded, decimal and hex), `atoi`…, `qsort` (a merge sort; heapsort when there is no memory for it), `bsearch`, `rand`, `abs`/`div`…, `atexit`, `exit`, `_Exit`, `abort` (status 134), `getenv` |
-| `stdio.h` | `printf` and every variant (all conversions, flags, `*` widths; floats exact, as glibc prints them), the `scanf` family, buffered streams on WASI's fd_read/fd_write, `fopen`/`freopen`/`fseek`/`ftell`/`remove`/`rename`/`tmpfile` on an in-memory file system (WASI gets no directories from these hosts), `perror` |
+| `stdio.h` | `printf` and every variant (all conversions, flags, `*` widths; floats exact, as glibc prints them), the `scanf` family, buffered streams on WASI's file descriptors: `fopen`/`fdopen`/`freopen`/`fseek(o)`/`ftell(o)`/`getline`/`remove`/`rename`/`tmpfile`/`tmpnam` through `path_open` and the fd calls, `perror` |
+| `unistd.h`, `fcntl.h`, `sys/stat.h`, `sys/types.h` | `open`/`creat`/`read`/`write`/`pread`/`pwrite`/`lseek`/`close`, `unlink`/`rmdir`/`mkdir`/`rename`, `stat`/`fstat`/`lstat`/`access`, `ftruncate`/`truncate`/`fsync`, `fcntl` (F_GETFL…), `isatty`, `getcwd`/`chdir` (the root only), `getpid` and the ids, `sleep`/`usleep`, `sysconf`; paths resolve against WASI's preopened directories (Linux's flag values) |
+| POSIX beyond files (for QuickJS's `std` and `os`) | `setenv`/`unsetenv`/`environ` (read from WASI at the first use), `realpath` (by names: the current directory is "/" and there are no symbolic links), `dirent.h` (`opendir`/`readdir` over `fd_readdir`), `sys/time.h` and `time.h`'s `clock_gettime`/`nanosleep`/`gmtime_r`/`localtime_r` (local time is UTC), `signal.h` (handlers within the program: `signal`, `raise`, `kill` of its own pid), `poll.h` (open descriptors are ready; a timeout is waited on the clock), `pthread.h` (one thread: no `pthread_create`; mutexes, once, keys), `fenv.h` (round to nearest only), `malloc.h`'s `malloc_usable_size`. What WASI cannot do fails as POSIX allows: `fork`/`exec*`/`pipe`/`dup`/`popen` with ENOSYS, `waitpid` with ECHILD, `dlopen` with a `dlerror`, `tcgetattr`/`ioctl` with ENOTTY |
 | `math.h` | all of C11's double functions and their float forms; accuracy measured below |
-| `ctype.h`, `errno.h`, `assert.h`, `time.h` (`time`, `clock`, `gmtime`…), `inttypes.h`, `wchar.h` (types and a few functions), `alloca.h` | |
-| `setjmp.h` | an `#error`: wasm cannot unwind its own stack |
+| `ctype.h`, `errno.h` (WASI's 77 codes, glibc's messages), `assert.h`, `time.h` (`time`, `clock`, `gmtime`…), `inttypes.h`, `wchar.h` (types and a few functions), `alloca.h` | |
+| `setjmp.h` | `setjmp`/`longjmp`, `_setjmp`/`_longjmp`, `sigsetjmp`/`siglongjmp` (the mask is ignored); `jmp_buf` is 16 bytes, aligned 4; see [setjmp and longjmp](#setjmp-and-longjmp) |
 
 **Linking.** `ctk-c a.c b.c -o prog.wasm` compiles each file on its own (statics, tags and typedefs stay per file)
 and links them as a static linker would ([`src/link.ts`](src/link.ts)): external names unify, two definitions are
-an error, tentative definitions merge, a function and a variable of one name conflict, and a definition in the
-program overrides the library's (an archive member is only used when needed). The library's analyzed units are
+an error, tentative definitions merge, a function and a variable of one name conflict (unless one is the program's
+and the other the library's: Embench's statemate has a variable `time`), and a definition in the program overrides
+the library's (an archive member is only used when needed). The library's analyzed units are
 cached, so a process that compiles many programs analyzes it once. `-nostdlib` makes a freestanding module:
 undefined functions become imports from `env` and `main` is exported.
 
@@ -132,9 +138,17 @@ functions the program reaches. Four engines run it, with the same stdout, stderr
 | `wazero` | wazero v1.9.0's compiler | wazero's own; [`tools/wazero-run`](tools/wazero-run) (`npm run build:wazero`, offline) |
 | `rv32emu` | apps/wasm's RV32 backend on packages/rv32's emulator ([`src/rv32emu.ts`](src/rv32emu.ts)) | `src/wasi.ts`, on the emulated memory |
 
+**Files.** Each host preopens one directory as fd 3, named `/`, and the library resolves absolute and relative paths
+(the working directory is `/`) against it: the interpreter and rv32emu an in-memory file system (`memFS` in
+`src/wasi.ts`, loaded from and saved to a directory by `src/memdir.ts`), the native host a directory given with
+`--dir`, confined by the kernel (`openat2` with `RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS`: absolute paths, `..`
+escapes and symbolic links are refused with ENOTCAPABLE), wazero its own `-dir` mount. `ctk-c --run --dir DIR`
+runs a program on DIR (without it: an empty file system); `test/wasi-fs.test.ts` checks the refusals.
+
 On the ESP32-P4 itself, the firmware's runtime has WASI host functions too (`apps/wasm/p4/firmware/main/wasmrt.c`,
 `w wasi`; `apps/wasm/p4/host/wasi.ts`): the 14 library test programs, compiled by ctk-c and the RV32 backend, give
-the expected output and exit code on the board (CTK-008 scripts/21-board-wasi.ts).
+the expected output and exit code on the board (CTK-008 scripts/21-board-wasi.ts). The firmware has no file
+calls yet: a program that reaches `fopen` imports `path_open` and does not link there.
 
 ### Math accuracy
 
@@ -255,7 +269,7 @@ lowered to basic blocks (`lower` in `codegen.ts`), laid out in source order insi
 ```text
 loop $L
   block $B[n-1] … block $B[1] block $B[0]
-    br_table $B[0] $B[1] … ($state)      ;; dispatch: only reached on entry (state 0) and by backward jumps
+    br_table $B[0] $B[j1] $B[j2] … ($state)   ;; dispatch: only reached on entry (state 0) and by backward jumps
   end  code of block 0
   end  code of block 1
   …
@@ -265,8 +279,31 @@ end
 
 A jump to the next block in the layout is free; a forward jump is a `br` out of the enclosing blocks to the start of
 its target; a backward jump sets `$state` and branches to `$L`, where the `br_table` dispatches. So only backward
-jumps pay for the dispatch. `--goto-all` compiles every function this way, and the test suite runs every program
-both ways, so the scheme is checked by all of it, not only by the programs that use `goto`.
+jumps pay for the dispatch. The dispatch lists only the blocks it can reach — block 0, the targets of backward jumps
+and the blocks where a `setjmp` returns the second time — and `$state` is a block's position in that list: listing
+every block made every block a successor of the loop's head, every local read before it is written live around the
+whole loop, and the native backend's interference graph too large for SQLite's `sqlite3VdbeExec` (CTK-011). A dense
+`switch` in such a function is one `br_table` to its case blocks when they all come after it (the structured switch's
+density rule); otherwise a chain of `br_if`s. `--goto-all` compiles every function this way, and the test suite runs
+every program both ways, so the scheme is checked by all of it, not only by the programs that use `goto`.
+
+### setjmp and longjmp
+
+WebAssembly 2.0 cannot save or restore its call stack, so a `longjmp` returns instead of jumping: it sets five
+globals (the target activation's token, the setjmp site, the value, the stack pointer to restore; a counter hands out
+tokens) and branches to its function's *pad*, which returns. Each call to a function that may unwind is followed by
+`global.get $jtok; br_if $pad` (two RV32 instructions, `lw; bnez`), so every frame in between returns too. A function
+containing `setjmp` takes a token in its prologue and is compiled in the basic-block scheme; its `setjmp` stores the
+token, the site number and the stack pointer into the `jmp_buf` and ends a basic block, and its pad, when the token is
+its own, restores the stack pointer, sets the value setjmp returns and the state to the site's entry in the dispatch, and
+branches to the dispatch. In `_start` the pad reports a longjmp whose setjmp is no longer active (stderr, exit 134).
+
+Which functions may unwind is decided on the whole program: those that call `longjmp`, call a function that may
+unwind, or make an indirect call whose signature some address-taken function that may unwind has. Only their calls
+are tested; a program that never reaches a `longjmp` gets no globals and no tests, and compiles to the module it
+compiled to before. Non-volatile locals of the setjmp's function keep their latest values (C leaves them
+indeterminate). Design, costs, limits and the optimizer passes:
+[CTK-011's reference](../../ttmp/2026/12/06/CTK-011--apps-c-on-real-world-c-coremark-embench-cjson-zlib-sqlite-and-lua-with-setjmp-longjmp-and-a-larger-c-library/reference/01-setjmp-and-longjmp-in-ctk-c.md).
 
 ### Passes
 
@@ -588,12 +625,24 @@ ctk-c a.c b.c … -o prog.wasm   compile and link with the C library: a WASI com
 --engine E  what --run runs a WASI command on: interp (default), native (apps/wasm's x86-64 backend and the
             WASI host in native/, built with cc into out/native), or rv32emu (apps/wasm's RV32 backend on
             packages/rv32's emulator, with the interpreter's WASI host)
+--dir DIR   the directory the program sees as / (native: confined to it; interp, rv32emu: loaded into memory and
+            written back after the run)
 
 -o FILE  -I DIR  -D NAME[=VALUE]  -U NAME  -O0 | -O1 (default)  --goto-all  --check  --stack-size N
 ```
 
-wazero runs the same modules with `out/wazero-run prog.wasm args…`, built from `tools/wazero-run/` by
-`npm run build:wazero` from the Go module cache, offline.
+wazero runs the same modules with `out/wazero-run [-dir DIR] [-env N=V] prog.wasm args…`, built from
+`tools/wazero-run/` by `npm run build:wazero` from the Go module cache, offline.
+
+**Real-world C** ([`realworld/`](realworld), CTK-011): `node --conditions=ctk-source --stack-size=4000
+realworld/realworld.ts all` downloads the projects of `realworld/*/manifest.json` (pinned URLs and sha256) into
+`$CTK_THIRD_PARTY` (default `_third_party` beside the repository), builds them with ctk-c and with clang (the
+reference, run by the native engine), runs them on interp, native and rv32emu (wazero only with `--engines`), each
+run in a fresh directory, and writes `out/realworld/report.md`.
+`realworld.ts time` builds every program with a `workload` (CoreMark, Embench, zlib's zbench) with gcc -O2 and
+clang -O2 natively, clang --target=wasm32 and ctk-c on the x86-64 backend, and reports median times against gcc; timed
+runs only on uu's reserved CPU (CTK-011 `scripts/02-time-on-uu.sh`). Only the ladder's pinned releases are built
+natively (the user's decision of 2026-12-06), in `$CTK_THIRD_PARTY/native/`.
 
 ## Source layout
 
@@ -613,13 +662,14 @@ wazero runs the same modules with `out/wazero-run prog.wasm args…`, built from
 | `src/link.ts` | several translation units as one program: the static linker's rules |
 | `src/index.ts` | the API: `compile(source, path, options)` and `compileProgram(files, options)` (node-free) |
 | `src/host.ts`, `src/resolve.ts`, `src/cli.ts` | the test host, `#include` from files and the library's sources, the command line |
-| `src/wasi.ts` | WASI preview1 for apps/wasm's interpreter: `runWasi` |
+| `src/wasi.ts`, `src/memdir.ts` | WASI preview1 for apps/wasm's interpreter (`runWasi`), its in-memory file system (`memFS`), and loading/saving it from a directory |
+| `realworld/` | the real-world harness: manifests and our port layers per project, fetch, build, run, report |
 | `src/native.ts`, `native/wasi-host.c` | the native engine: apps/wasm's x86-64 backend, and the WASI host it links with |
 | `src/wazero.ts`, `tools/wazero-run/` | the third engine: wazero v1.9.0 behind a small Go command |
 | `src/rv32emu.ts` | the fourth engine: apps/wasm's RV32 backend on packages/rv32's emulator (optionally the P4 cycle model) |
 | `include/` | the freestanding headers: `stddef.h`, `stdint.h`, `stdbool.h`, `stdarg.h`, `limits.h`, `float.h`, `stdalign.h`, `stdnoreturn.h`, `iso646.h` |
 | `libc/include/`, `libc/src/` | the C library: its headers and its sources, compiled by ctk-c with every hosted program (and cached) |
-| `test/` | the tests; `test/programs/` the C1 programs and their expected outputs (clang's); `test/libc/` the library's test programs and their expected outputs (gcc + glibc's) |
+| `test/` | the tests; `test/programs/` the C1 programs and their expected outputs (clang's); `test/libc/` the library's test programs and their expected outputs (gcc + glibc's); `test/sjlj/` the setjmp/longjmp programs (clang's outputs, or hand-checked where C leaves the result undefined) |
 
 ## Known gaps
 
@@ -627,8 +677,8 @@ Roughly in order of how much they limit what compiles:
 
 1. Variable-length arrays are refused (c-testsuite's 00207, 17 torture tests); so are `_Complex` (21 torture
    tests), GCC's vector types (43) and nested functions (12), and inline assembly (69).
-2. No `setjmp`/`longjmp` (wasm cannot unwind its own stack without the exception-handling proposal), no signals,
-   no threads; files live in memory only (the WASI hosts here give a program no directories).
+2. No signals, no threads; `longjmp` cannot unwind through a host function (none calls back); one preopened
+   directory, no `dirent.h` yet (the hosts have `fd_readdir`), no `poll_oneoff`.
 3. Qualifiers are not part of types: assigning a const object is an error, but converting `const T *` to `T *`
    passes silently. `_Generic` skips associations qualified at the top level (they never match), and refuses to
    select between pointer types when qualifiers below the top level could decide it (c-testsuite's 00219);

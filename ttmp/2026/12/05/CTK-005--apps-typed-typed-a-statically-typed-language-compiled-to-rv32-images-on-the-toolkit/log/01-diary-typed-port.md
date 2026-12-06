@@ -206,3 +206,86 @@ the workbench's evaluator, digest for digest.
 
 ### Technical details
 - Reference fixture: `node ttmp/…/scripts/04-reference-results.mjs <wb-main> apps/typed/corpus apps/typed/test/fixtures/reference-r0.json`.
+
+## Step 3: The backend at r0: selection with tk.lower, linear scan, emission, the image and its interpreter
+
+The `typed` program now becomes an RV32 image: `tk.lower` selects `rv32` instructions (a toolkit IR with
+`tk.frag.edges` and `tk.frag.machine`, every op with `eval` and `asm`), a linear-scan allocator gives locals and
+temporaries registers or stack slots, the emitter writes frames, spill code, the ilp32f parallel moves and the
+pseudo-instructions, and the assembler relaxes branches and encodes. The reference RV32IMF interpreter is ported. At
+r0, all 51 projects (Candela too) agree with the evaluator: 18575 cases, 105 inconclusive (a limit), none wrong.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Step 3 of the plan: the backend at r0 end to end, emulator results equal to the evaluator's.
+**Inferred user intent:** A real compiler on the toolkit, whose images are checked against the meaning.
+**Commit (code):** (this step's commit) — "CTK-005: apps/typed backend at r0: tk.lower selection, linear scan, emission, image, interpreter"
+
+### What I did
+- `src/backend/rv32.ts`: the `rv32` IR: RV32IMF instructions plus pseudo-instructions (`cmp`, checked `div`/`rem`,
+  `caddr`, `aaddr`, `zero`, `fround`, `call`/`callr`/`leaf`, `lget`/`lset`, `tuple`), eval lambdas (the selected
+  program runs on `module.run`) and asm templates (`tk.std.asm` prints it); the edges terminators extended with
+  templates (`Rv32.extend('jump', { asm })`).
+- `src/backend/select.ts`: `tk.lower(Typed, Rv32, 'select')`, a case per typed op; tiles chosen from the lowered
+  arguments (an `li` that fits is an immediate, an unused `addi` under a load or store is its offset, `mul` by 2^k a
+  shift, `eqz` of a comparison its inverse); `tk.std.dce` after; `zeroLocals` (locals live on entry get `lset L, li 0`).
+- `src/backend/liveness.ts`: local liveness as a `tk.analysis` over `tk.std.dataflow` (backward, `tk.lattice.sets`).
+- `src/backend/regalloc.ts`: linear scan over hull intervals; calls force callee-saved registers; hints for
+  parameters, call results, leaves, call arguments and returned values.
+- `src/backend/emit.ts`: frame, prologue/epilogue, spills through t5/t6 and ft10/ft11, parallel moves with cycle
+  breaking, pseudo-instruction expansion, branch layout, target-directed assignment (a value whose only use is the
+  next `lset` is computed into the local).
+- `src/backend/encode.ts` (port of the workbench's), `ilp32f.ts` (port), `image.ts` (relaxation, assembly,
+  listing, `runImage`), `rv32-interp.ts` (the reference interpreter, by `scripts/05-port-interp.mjs` + script 02).
+- `src/check.ts` (`imageAgrees`, `programAgrees`), `src/compiler.ts` (a `tk.graph` stage graph: project, pipeline,
+  r0, optimized, rv32, machine, image, listing), `src/cli.ts`, `scripts/corpus.ts` (`npm run test:corpus`).
+- `test/backend.test.ts`: 5 tests (stack arguments and f32 past fa7, spills and callee-saved registers, value-record
+  results, traps, every non-Candela project at r0).
+
+### Why
+- Locals keep one location (not SSA), as in the workbench: no phi resolution, and the evaluator's notion of a local
+  maps one to one. Temporaries are toolkit values with arguments, so `tk.lower`, `tk.std.dce` and the interpreter
+  work on them unchanged.
+- The toolkit has no way to define a terminator with targets outside a fragment, so a compare-and-branch is the
+  edges `br` on a `cmp` value whose only use is that branch (the emitter fuses them).
+- A `tk.lower` case cannot see the lowered value of a grandchild; it can see its lowered arguments, so tiles look
+  at those (and the absorbed values die in `dce`).
+
+### What worked
+- First run of the scratch check (`scratchpad/img.ts`): `good 5396 bad 0 inconclusive 4` over the 50 projects;
+  Candela `good 13179 bad 0 inconclusive 101` (lowering 0.54 s, 203592 bytes of code).
+- `npm test`: 13 tests, 13 pass (4.9 s). `npm run test:corpus -- --pipelines r0`: 51 projects ok, 37.7 s.
+- The CLI: `npm run typed -- corpus/gcd -p r0 --check --run gcd 48 18` prints `40 agree` and `6` from both engines;
+  a program with an unknown name prints `bad.typed:2:15: unknown local y` and exits 1.
+
+### What didn't work
+- `tk.std.asm(rv)`: `TkError: rv32 op 'jump' has no asm template: give it { asm: '…' }` — `tk.frag.machine` gives
+  templates only for the cfg terminators; I extended `jump`, `br`, `ret`, `trap` in `rv32.ts`.
+- `test/backend.test.ts`: `main.typed:9:59: expected f32, got i32` (Typed has no int-to-f32 literal promotion:
+  `2.0`), and `main.typed:2:18: expected ;` (record fields end with `;`, value records are built as `V(a, b, c)`).
+- tsc on the generated interpreter: 75 errors; script 02 fixed 65; the rest by hand (`(...ops: any[])`, a tuple
+  return type on `shiftRound`, `any` on `isqrt`, `Map<number, number>`, two `!`).
+
+### What I learned
+- With strict expiry (an interval ending at p does not share with one starting at p), an instruction's result never
+  shares a register with its operands, so every multi-instruction expansion is safe without special cases.
+- Target-directed assignment is safe in the emitter: between a value and the `lset` right after it, only the value's
+  own operands end.
+
+### What was tricky to build
+- The parallel moves of the convention (entry, call arguments, record leaves, returns): sources and destinations
+  are registers of both classes and stack words at two different bases (sp for outgoing words, sp + frame for the
+  caller's); only register cycles need the scratch register.
+
+### What warrants a second pair of eyes
+- `regalloc.ts` uses one hull interval per local; it is conservative (no holes), so a local used at the start and
+  end of a long function holds its register throughout.
+
+### What should be done in the future
+- Move coalescing (a copy `lset L2, lget L1` where L1 ends) and division by constants (`divmagic`) are not done.
+
+### Code review instructions
+- `src/backend/select.ts`, then `regalloc.ts`, `emit.ts`; `npm test`; `npm run typed -- corpus/gcd --listing`.
+
+### Technical details
+- Scratch registers never allocated: t3-t6, ft8-ft11. Pools: t0-t2, a0-a7 / s0-s11; ft0-ft7, fa0-fa7 / fs0-fs11.

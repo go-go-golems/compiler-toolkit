@@ -260,9 +260,10 @@ export function evaluate(
   fname: string,
   args: readonly number[],
   memBytes: Uint8Array,
-  opts: { limit?: number } = {},
+  opts: { limit?: number; fuel?: number; engine?: string } = {},
 ): RunResult {
-  const limit = opts.limit ?? 2e5;
+  const limit = opts.limit ?? 2e5,
+    engine = opts.engine ?? 'evaluator';
   const frames = hasFrames(mod);
   const size = frames ? (memBytes.length + STACK_BYTES + 15) & -16 : memBytes.length;
   const bytes = new Uint8Array(size);
@@ -277,7 +278,7 @@ export function evaluate(
     results: [],
     steps: 0,
     limit,
-    fuel: Infinity,
+    fuel: opts.fuel ?? Infinity,
     call(callee: string, argv: readonly number[]) {
       if (depth >= 64) throw new Trap('call depth');
       const f = mod.fn(callee);
@@ -307,10 +308,13 @@ export function evaluate(
   const image = () => (size === memBytes.length ? bytes : bytes.slice(0, memBytes.length));
   try {
     const result = ctx.call(fname, args);
-    return { engine: 'evaluator', trap: false, result, limit: false, steps: ctx.steps, unit: 'statements', bytes: image() };
+    return { engine, trap: false, result, limit: false, steps: ctx.steps, unit: 'statements', bytes: image() };
   } catch (e) {
     if (e instanceof Trap)
-      return { engine: 'evaluator', trap: e.trap, limit: e.limit, steps: ctx.steps, unit: 'statements', bytes: image() };
+      return { engine, trap: e.trap, limit: e.limit, steps: ctx.steps, unit: 'statements', bytes: image() };
+    // a machine IR counts no statements: the toolkit's fuel (values per call) is its limit
+    if (e instanceof Error && /out of fuel/.test(e.message))
+      return { engine, trap: 'fuel', limit: true, steps: ctx.steps, unit: 'statements', bytes: image() };
     throw e;
   }
 }

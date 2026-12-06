@@ -1,7 +1,7 @@
 // rv32/compile.ts — a Wasm binary to an RV32 code image: decode, validate, translate to the wasm IR, the IR passes
 // (rv32/prepare.ts: unrolling, bounds checks — always, RV32 has no guard region — and the bounds-check optimization of
 // opt/), RV32 legalization (../../rv32: i64 pairs, f64 helpers, float fixups, division traps, bit counts) and constant
-// hoisting, selection, shared native addresses (nataddr.ts), scheduling (sched.ts), live-range splitting for
+// hoisting, selection, shared native addresses (nataddr.ts), sinking (sink.ts), scheduling (sched.ts), live-range splitting for
 // shrink-wrapping (wrapsplit.ts), allocation, emission, assembly. The result is bytes; loading and running an image is
 // a runtime's job (emu.ts on the host emulator). No node APIs.
 
@@ -19,6 +19,7 @@ import type { PrepareOptions } from '../../rv32/prepare.ts';
 import { funcSymbol, layout32 } from './abi.ts';
 import { makeSelect } from './select.ts';
 import { nativeAddresses } from './nataddr.ts';
+import { sink } from './sink.ts';
 import { schedule } from './sched.ts';
 import { wrapSplit } from './wrapsplit.ts';
 import { emitModule } from './module.ts';
@@ -38,6 +39,8 @@ export interface CompileRv32Options extends PrepareOptions {
   shareChecks?: boolean;
   /** accesses of one block through one address register share s11 + x (nataddr.ts; default: opt) */
   nat?: boolean;
+  /** pure values moved into the single-predecessor successor that holds their uses (sink.ts; default: opt) */
+  sink?: boolean;
   /** split entry values at the entry's branch so that a call-free path needs no frame (wrapsplit.ts; default: opt) */
   wrapSplit?: boolean;
 }
@@ -82,6 +85,7 @@ export function compileRv32Image(bytes: Uint8Array, opts: CompileRv32Options = {
   const sel = makeSelect({ meta: ir.meta as ModuleMeta, layout, sym: funcSymbol, minBytes: minBytes(m), checkOpt: prep.checkOpt, fold: opts.fold ?? opts.opt !== false });
   const mir = sel.run(legal);
   if (opts.nat ?? opts.opt !== false) mir.apply(nativeAddresses);
+  if (opts.sink ?? opts.opt !== false) mir.apply(sink);
   if (opts.sched ?? opts.opt !== false) mir.apply(schedule);
   if (opts.wrapSplit ?? opts.opt !== false) mir.apply(wrapSplit);
   if (opts.verify) mir.apply(tk.std.verifySSA);

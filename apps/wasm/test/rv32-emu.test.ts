@@ -244,3 +244,29 @@ test('shared fast tests: a check implied by an earlier fast test of the same reg
   // in bounds, the second check's bgeu is not executed
   assert.equal(insts[0], insts[1]! - 1);
 });
+
+test('sink: a loop increment moves into the back edge and coalesces with its parameter; results unchanged', () => {
+  // tri(n): s += i; t = i; i += 1; while (t < n) — the branch reads the old i after the new one is made, so without
+  // sinking the back edge copies the new i into the parameter's register on every iteration
+  const bytes = wasm({
+    types: [[['i32'], ['i32']]],
+    funcs: [
+      {
+        type: 0, locals: ['i32', 'i32', 'i32'], export: 'tri',
+        body: [I.loop(), I.get(2), I.get(1), I['i32.add'], I.set(2), I.get(1), I.set(3), I.get(1), I.i32(1), I['i32.add'], I.set(1),
+          I.get(3), I.get(0), I['i32.lt_s'], I.br_if(0), I.end, I.get(2)],
+      },
+    ],
+  });
+  const insts: number[] = [];
+  for (const sink of [true, false]) {
+    const rt = new EmuRuntime();
+    const inst = rt.instantiate(compileRv32Image(bytes, { sink }).image, () => undefined);
+    for (const n of [0, 1, 7]) assert.deepEqual(rt.call(func(inst, 'tri'), [BigInt(n)]), [BigInt((n * (n + 1)) / 2)]);
+    const i0 = rt.m.counters.insts;
+    rt.call(func(inst, 'tri'), [100n]);
+    insts.push(rt.m.counters.insts - i0);
+  }
+  // one instruction fewer per iteration (101 iterations)
+  assert.ok(insts[1]! - insts[0]! >= 100, `${insts}`);
+});

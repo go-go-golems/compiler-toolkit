@@ -96,6 +96,11 @@ export function allocate(fn: AnyFn, t: Target): Allocation {
   let spilled = 0;
   for (let round = 1; ; round++) {
     if (round > 50) throw new Error(`${fn.name}: register allocation did not converge`);
+    // Parameters read only as arguments of parameters nobody reads (themselves included: a chain or a cycle of them
+    // that ends dead, as translation or spilling leaves) are removed. A round sees them as never live: it may give two
+    // of one block one register, which the emitters, copying into every parameter that has a use, write twice; and a
+    // spilled loop parameter that its back edge passes on unchanged would be spilled again every round.
+    pruneParams(fn);
     const r = new Round(fn, t);
     r.run();
     if (!r.spilledNodes.size && !r.stuck.size) {

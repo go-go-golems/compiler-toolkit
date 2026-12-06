@@ -124,8 +124,9 @@
      },
      "timeout": {
       "interp": 2400000,
-      "rv32emu": 2400000
-     }
+      "rv32emu": 3600000
+     },
+     "rv32Steps": 100000000000
     },
     {
      "name": "test_loop",
@@ -240,6 +241,6 @@
   "On wasm32 quickjs.h takes the NaN-boxing representation (JS_NAN_BOXING: JSValue is a uint64_t), which a native 64-bit build does not; where the native qjs and the wasm32 builds differ for that reason, the wasm32 reference build decides.",
   "Oracles: each test file's own asserts (an exception ends qjs with exit 1 and the message on stderr), the reference build (clang wasm32 + ctk-c's C library) giving the same stdout and exit code, and QuickJS's Makefile `test` target built natively (gcc), whose results are recorded in the diary.",
   "Not run: test_worker.js (os.Worker needs threads: pthread_create fails with EAGAIN in a WASI module), test_bjson.js (a native module loaded with dlopen), test_rw_handler.js (pipes), microbench.js (a benchmark: timed separately).",
-  "The interpreter and the RV32 emulator get 40 minutes a run: until the basic-block scheme lowers a switch to a br_table, every opcode dispatch of JS_CallInternal (237 cases, compiled in that scheme for its 210 gotos) is a chain of comparisons. Every run must also leave stderr empty: an assertion that fails in a timer's callback is reported there, with exit 0."
+  "The interpreter and the RV32 emulator get 40 minutes a run (test_builtin on rv32emu an hour, with an instruction budget of 1e11 instead of the emulator's default 2e9): qjs is 82,000 lines, the RV32 compile of its module alone takes minutes, and JS_CallInternal runs every JavaScript call through a 237-case switch. Every run must also leave stderr empty: an assertion that fails in a timer's callback is reported there, with exit 0."
  ]
 }

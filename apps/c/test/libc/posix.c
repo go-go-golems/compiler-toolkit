@@ -128,5 +128,20 @@ int main(void) {
   SHOW(mkdir("d2", 0755));
   SHOW(remove("d2"));
   SHOW(stat("d2", &st));
+
+  /* fdopen(fd, "a") on a descriptor opened without O_APPEND, at offset 0: the stream still appends (PR #11 review) */
+  fd = open("app.txt", O_RDWR | O_CREAT | O_TRUNC, 0644);
+  SHOW(write(fd, "abc", 3));
+  SHOW(lseek(fd, 0, SEEK_SET));
+  f = fdopen(fd, "a");
+  SHOW(!!(fcntl(fd, F_GETFL) & O_APPEND));
+  SHOW(fputs("d", f) >= 0);
+  SHOW(fclose(f));
+  memset(buf, 0, sizeof buf);
+  fd = open("app.txt", O_RDONLY);
+  SHOW(read(fd, buf, sizeof buf));
+  printf("[%s]\n", buf);
+  SHOW(close(fd));
+  SHOW(remove("app.txt"));
   return 0;
 }

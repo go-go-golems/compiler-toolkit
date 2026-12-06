@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -82,6 +82,45 @@ int main(void) {
     assert.deepEqual([...loadDir(dir).files().keys()], ['d/out.txt', 'z.txt']);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('writing a MemFS back keeps the entries it skipped and never follows a link (PR #11 review)', () => {
+  const work = mkdtempSync(join(tmpdir(), 'ctk-c-memdir-links-'));
+  const root = join(work, 'root');
+  const outside = join(work, 'outside');
+  try {
+    mkdirSync(join(root, 'd'), { recursive: true });
+    mkdirSync(outside);
+    writeFileSync(join(work, 'outside.txt'), 'secret');
+    writeFileSync(join(root, 'keep.txt'), 'k');
+    writeFileSync(join(root, 'gone.txt'), 'g');
+    symlinkSync('../outside.txt', join(root, 'link-file'));
+    symlinkSync('../../outside.txt', join(root, 'd', 'link-in-d'));
+    symlinkSync('../outside', join(root, 'link-dir'));
+    symlinkSync('../outside.txt', join(root, 'over'));
+    // a round trip with no change keeps every link
+    saveDir(loadDir(root), root);
+    for (const l of ['link-file', 'd/link-in-d', 'link-dir', 'over']) assert.ok(lstatSync(join(root, l)).isSymbolicLink(), l);
+    // the program's changes: a file removed, a file and a directory where links are (it cannot see them), a new file
+    const fs = loadDir(root);
+    assert.deepEqual([...fs.files().keys()].sort(), ['gone.txt', 'keep.txt']);
+    const kept = memFS({ 'keep.txt': 'k', 'over': 'mine', 'link-dir/x.txt': 'x', 'new/n.txt': 'n' });
+    kept.mkdir('d');
+    saveDir(kept, root);
+    assert.equal(existsSync(join(root, 'gone.txt')), false);
+    assert.equal(readFileSync(join(root, 'keep.txt'), 'utf8'), 'k');
+    assert.ok(lstatSync(join(root, 'link-file')).isSymbolicLink(), 'an untouched link stays');
+    assert.ok(lstatSync(join(root, 'd', 'link-in-d')).isSymbolicLink(), 'a link in a kept directory stays');
+    assert.ok(lstatSync(join(root, 'over')).isFile(), 'a file of the program replaces the link');
+    assert.equal(readFileSync(join(root, 'over'), 'utf8'), 'mine');
+    assert.ok(lstatSync(join(root, 'link-dir')).isDirectory(), 'a directory of the program replaces the link');
+    assert.equal(readFileSync(join(root, 'new', 'n.txt'), 'utf8'), 'n');
+    // nothing outside the directory changed
+    assert.equal(readFileSync(join(work, 'outside.txt'), 'utf8'), 'secret');
+    assert.deepEqual(readdirSync(outside), []);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
   }
 });
 

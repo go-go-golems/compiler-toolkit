@@ -121,8 +121,9 @@ typedef struct {
   ({                                                                                                                   \
     __typeof__(obj) __ctk_p = (obj);                                                                                   \
     __typeof__(expected) __ctk_e = (expected);                                                                         \
+    __typeof__(*__ctk_p) __ctk_d = (desired); /* evaluated either way, as a function's argument is */                \
     _Bool __ctk_ok = *__ctk_p == *__ctk_e;                                                                             \
-    if (__ctk_ok) *__ctk_p = (desired);                                                                                \
+    if (__ctk_ok) *__ctk_p = __ctk_d;                                                                                  \
     else *__ctk_e = *__ctk_p;                                                                                          \
     __ctk_ok;                                                                                                          \
   })

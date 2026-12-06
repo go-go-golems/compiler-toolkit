@@ -42,6 +42,14 @@ int main(void) {
   expected = 42;
   print_int(atomic_compare_exchange_strong(&r, &expected, 100)); NL();
   print_int(r); NL();
+  /* the desired value is evaluated when the comparison fails too, as a C11 generic function's argument is (PR #11) */
+  int d = 5;
+  expected = 0;
+  print_int(atomic_compare_exchange_strong(&r, &expected, d++)); NL();
+  print_int(d); NL();
+  print_int(atomic_compare_exchange_weak_explicit(&r, &expected, d++, memory_order_seq_cst, memory_order_relaxed)); NL();
+  print_int(d); NL();
+  print_int(r); NL();
   print_int(atomic_fetch_sub_explicit(&ai, 4, memory_order_relaxed)); NL();
   print_int(atomic_fetch_or(&ai, 0x30)); NL();
   print_int(atomic_fetch_and(&ai, 0x3c)); NL();

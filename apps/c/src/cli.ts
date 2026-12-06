@@ -1,0 +1,167 @@
+// cli.ts — `ctk-c a.c b.c … -o prog.wasm`: the files are compiled and linked with the C library (libc/) into one
+// module, a WASI command when one of them defines `main`; -nostdlib makes a freestanding module instead (undefined
+// functions are imports from `env`, `main` is exported). A flag for each stage prints it instead (of the first file):
+//
+//   -E          the preprocessed text            --tokens   the tokens after preprocessing
+//   --ast       the syntax tree (JSON)           --typed    the typed tree (JSON, abridged)
+//   --wir       the wasm trees, after the passes --wat      the module as text
+//   --trace     the module as text, each instruction with the C line it came from
+//   --run       run the program on apps/wasm's interpreter (WASI, or with -nostdlib the test host: putchar, puts,
+//               print_*), print its output and exit with its exit code; arguments after `--` go to the program
+//   --engine E  what --run runs a WASI command on: interp (default), native (apps/wasm's x86-64 backend and
+//               the WASI host in native/, built with cc into apps/c/out/native), or rv32emu (apps/wasm's RV32
+//               backend on packages/rv32's emulator)
+//
+//   -o FILE  -I DIR  -D NAME[=VALUE]  -U NAME  -O0 | -O1 (default)  --goto-all  --check  --stack-size N  -nostdlib
+
+import { spawnSync } from 'node:child_process';
+import { fstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve as resolvePath } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { fileResolver, libcSources } from './resolve.ts';
+import { runWasi } from './wasi.ts';
+import type { WasiOptions } from './wasi.ts';
+import { runRv32Emu } from './rv32emu.ts';
+import { buildWasiHost, compileNative } from './native.ts';
+import { compileProgram, preprocessOnly, CError, printTree } from './index.ts';
+import type { CompileOptions } from './index.ts';
+import { decodeSource, preprocess } from './pp.ts';
+import { moduleText } from './wat.ts';
+import { run } from './host.ts';
+import { typeStr } from './types.ts';
+
+function main(argv0: string[]): number {
+  let argv = argv0;
+  const opts: CompileOptions = {};
+  const dirs: string[] = [];
+  const defines: Record<string, string> = {};
+  const undefs: string[] = [];
+  let out: string | null = null;
+  let mode = 'compile';
+  let nostdlib = false;
+  let engine = 'interp';
+  const files: string[] = [];
+  const dash = argv.indexOf('--');
+  const progArgs = dash >= 0 ? argv.slice(dash + 1) : [];
+  if (dash >= 0) argv = argv.slice(0, dash);
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    const val = (flag: string) => (a.length > flag.length ? a.slice(flag.length) : argv[++i]);
+    if (a === '-o') out = argv[++i];
+    else if (a.startsWith('-I')) dirs.push(val('-I'));
+    else if (a.startsWith('-D')) {
+      const d = val('-D');
+      const eq = d.indexOf('=');
+      if (eq < 0) defines[d] = '1';
+      else defines[d.slice(0, eq)] = d.slice(eq + 1);
+    } else if (a.startsWith('-U')) undefs.push(val('-U'));
+    else if (a === '-O0') opts.opt = 0;
+    else if (a === '-O1' || a === '-O2') opts.opt = 1;
+    else if (a === '--goto-all') opts.gotoAll = true;
+    else if (a === '--check') opts.check = true;
+    else if (a === '--stack-size') opts.stackSize = Number(argv[++i]);
+    else if (a === '-nostdlib') nostdlib = true;
+    else if (a === '--engine') engine = argv[++i];
+    else if (['-E', '--tokens', '--ast', '--typed', '--wir', '--wat', '--trace', '--run'].includes(a)) mode = a.replace(/^-+/, '');
+    else if (a === '-h' || a === '--help') {
+      console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').filter(l => l.startsWith('//')).map(l => l.slice(3)).join('\n'));
+      return 0;
+    } else if (a.startsWith('-')) {
+      console.error(`ctk-c: unknown option ${a}`);
+      return 2;
+    } else files.push(a);
+  }
+  if (!files.length) {
+    console.error('usage: ctk-c file.c… [-o file.wasm] [-nostdlib] [-E|--tokens|--ast|--typed|--wir|--wat|--trace|--run] (ctk-c --help)');
+    return 2;
+  }
+  opts.resolve = fileResolver(dirs, { hosted: !nostdlib });
+  opts.defines = { ...(nostdlib ? {} : { __STDC_HOSTED__: '1' }), ...defines };
+  opts.undefs = undefs;
+  opts.libc = nostdlib ? null : libcSources();
+  const path = resolvePath(files[0]);
+  const text = decodeSource(readFileSync(path));
+  if (mode === 'E') {
+    process.stdout.write(preprocessOnly(text, files[0], opts));
+    return 0;
+  }
+  if (mode === 'tokens') {
+    for (const t of preprocess(text, files[0], opts).tokens) console.log(`${t.file}:${t.line}:${t.col}\t${t.kind}\t${t.text}`);
+    return 0;
+  }
+  const r = compileProgram(files.map((f, i) => ({ path: f, text: i ? decodeSource(readFileSync(resolvePath(f))) : text })), opts);
+  for (const w of r.warnings) console.error(w);
+  const json = (x: unknown) =>
+    JSON.stringify(
+      x,
+      (k, v) => {
+        if (typeof v === 'bigint') return v.toString();
+        if (v instanceof Set) return [...v];
+        if (k === 'cg' || k === 'hide') return undefined;
+        if ((k === 'sym' || k === 'lit') && v && typeof v === 'object') return v.name ?? `str#${v.id}`;
+        if (k === 'type' && v && typeof v === 'object' && 'k' in v) return typeStr(v);
+        return v;
+      },
+      2,
+    );
+  switch (mode) {
+    case 'ast':
+      console.log(json(r.ast));
+      return 0;
+    case 'typed':
+      console.log(json({ globals: r.unit.globals.map(g => ({ name: g.name, init: g.init })), funcs: r.unit.funcs }));
+      return 0;
+    case 'wir':
+      for (const f of r.out.funcs) console.log(`;; ${f.name}${f.cfg ? ' (basic blocks)' : ''}\n${printTree(f.root)}\n`);
+      return 0;
+    case 'wat':
+    case 'trace':
+      console.log(moduleText(r.module, r.funcs, mode === 'trace'));
+      return 0;
+    case 'run': {
+      if (nostdlib) {
+        const res = run(r.bytes);
+        process.stdout.write(res.out);
+        return res.code & 0xff;
+      }
+      const args = [files[0].replace(/\.c$/, ''), ...progArgs];
+      if (engine === 'native') {
+        const host = buildWasiHost();
+        const so = join(mkdtempSync(join(tmpdir(), 'ctk-c-run-')), 'prog.so');
+        compileNative(r.bytes, so);
+        const res = spawnSync(host, [so, ...args], { stdio: 'inherit' });
+        rmSync(dirname(so), { recursive: true, force: true });
+        return res.status ?? 134;
+      }
+      if (engine !== 'interp' && engine !== 'rv32emu') {
+        console.error(`ctk-c: unknown engine ${engine} (interp, native, rv32emu)`);
+        return 2;
+      }
+      const wasi: WasiOptions = {
+        args,
+        env: [],
+        write: (fd, b) => (fd === 1 ? process.stdout : process.stderr).write(b),
+        // stdin when it is a pipe or a file (not a terminal, not /dev/null)
+        stdin: (() => {
+          const st = fstatSync(0);
+          return st.isFIFO() || st.isFile() ? new Uint8Array(readFileSync(0)) : new Uint8Array(0);
+        })(),
+      };
+      const res = engine === 'rv32emu' ? runRv32Emu(r.bytes, wasi) : runWasi(r.bytes, wasi);
+      return res.code & 0xff;
+    }
+  }
+  writeFileSync(out ?? path.replace(/\.c$/, '') + '.wasm', r.bytes);
+  return 0;
+}
+
+
+try {
+  process.exitCode = main(process.argv.slice(2));
+} catch (e) {
+  if (e instanceof CError) {
+    console.error(e.message);
+    process.exitCode = 1;
+  } else throw e;
+}

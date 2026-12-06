@@ -1,0 +1,128 @@
+ll [0] base 0: 0 0 end+1 end+1
+ll [0] base 10: 0 0 end+1 end+1
+ll [42] base 0: 42 42 end+2 end+2
+ll [42] base 10: 42 42 end+2 end+2
+ll [-42] base 0: -42 18446744073709551574 end+3 end+3
+ll [-42] base 10: -42 18446744073709551574 end+3 end+3
+ll [+17] base 0: 17 17 end+3 end+3
+ll [+17] base 10: 17 17 end+3 end+3
+ll [  	 99xyz] base 0: 99 99 end+6 end+6
+ll [  	 99xyz] base 10: 99 99 end+6 end+6
+ll [0x1F] base 0: 31 31 end+4 end+4
+ll [0x1F] base 10: 0 0 end+1 end+1
+ll [0X1f] base 0: 31 31 end+4 end+4
+ll [0X1f] base 10: 0 0 end+1 end+1
+ll [017] base 0: 15 15 end+3 end+3
+ll [017] base 10: 17 17 end+3 end+3
+ll [0] base 0: 0 0 end+1 end+1
+ll [0] base 10: 0 0 end+1 end+1
+ll [-0] base 0: 0 0 end+2 end+2
+ll [-0] base 10: 0 0 end+2 end+2
+ll [z] base 0: 0 0 end+0 end+0
+ll [z] base 10: 0 0 end+0 end+0
+ll [] base 0: 0 0 end+0 end+0
+ll [] base 10: 0 0 end+0 end+0
+ll [2147483647] base 0: 2147483647 2147483647 end+10 end+10
+ll [2147483647] base 10: 2147483647 2147483647 end+10 end+10
+ll [2147483648] base 0: 2147483648 2147483648 end+10 end+10
+ll [2147483648] base 10: 2147483648 2147483648 end+10 end+10
+ll [-2147483649] base 0: -2147483649 18446744071562067967 end+11 end+11
+ll [-2147483649] base 10: -2147483649 18446744071562067967 end+11 end+11
+ll [9223372036854775807] base 0: 9223372036854775807 9223372036854775807 end+19 end+19
+ll [9223372036854775807] base 10: 9223372036854775807 9223372036854775807 end+19 end+19
+ll [9223372036854775808] base 0: 9223372036854775807(R) 9223372036854775808 end+19 end+19
+ll [9223372036854775808] base 10: 9223372036854775807(R) 9223372036854775808 end+19 end+19
+ll [-9223372036854775808] base 0: -9223372036854775808 9223372036854775808 end+20 end+20
+ll [-9223372036854775808] base 10: -9223372036854775808 9223372036854775808 end+20 end+20
+ll [-9223372036854775809] base 0: -9223372036854775808(R) 9223372036854775807 end+20 end+20
+ll [-9223372036854775809] base 10: -9223372036854775808(R) 9223372036854775807 end+20 end+20
+ll [18446744073709551615] base 0: 9223372036854775807(R) 18446744073709551615 end+20 end+20
+ll [18446744073709551615] base 10: 9223372036854775807(R) 18446744073709551615 end+20 end+20
+ll [18446744073709551616] base 0: 9223372036854775807(R) 18446744073709551615(R) end+20 end+20
+ll [18446744073709551616] base 10: 9223372036854775807(R) 18446744073709551615(R) end+20 end+20
+ll [-1] base 0: -1 18446744073709551615 end+2 end+2
+ll [-1] base 10: -1 18446744073709551615 end+2 end+2
+ll [0x] base 0: 0 0 end+1 end+1
+ll [0x] base 10: 0 0 end+1 end+1
+ll [0xg] base 0: 0 0 end+1 end+1
+ll [0xg] base 10: 0 0 end+1 end+1
+ll [  -0x10] base 0: -16 18446744073709551600 end+7 end+7
+ll [  -0x10] base 10: 0 0 end+4 end+4
+ll [1010] base 0: 1010 1010 end+4 end+4
+ll [1010] base 10: 1010 1010 end+4 end+4
+l [0] base 0: 0 0 end end
+l [0] base 10: 0 0 end end
+l [42] base 0: 42 42 end end
+l [42] base 10: 42 42 end end
+l [-42] base 0: -42 -42 end end
+l [-42] base 10: -42 -42 end end
+l [+17] base 0: 17 17 end end
+l [+17] base 10: 17 17 end end
+l [  	 99xyz] base 0: 99 99 end< end<
+l [  	 99xyz] base 10: 99 99 end< end<
+l [0x1F] base 0: 31 31 end end
+l [0x1F] base 10: 0 0 end< end<
+l [0X1f] base 0: 31 31 end end
+l [0X1f] base 10: 0 0 end< end<
+l [017] base 0: 15 15 end end
+l [017] base 10: 17 17 end end
+l [-0] base 0: 0 0 end end
+l [-0] base 10: 0 0 end end
+l [z] base 0: 0 0 end=s end=s
+l [z] base 10: 0 0 end=s end=s
+l [] base 0: 0 0 end end
+l [] base 10: 0 0 end end
+l [-1] base 0: -1 UMAX end end
+l [-1] base 10: -1 UMAX end end
+l [0x] base 0: 0 0 end< end<
+l [0x] base 10: 0 0 end< end<
+l [0xg] base 0: 0 0 end< end<
+l [0xg] base 10: 0 0 end< end<
+l [  -0x10] base 0: -16 -16 end end
+l [  -0x10] base 10: 0 0 end< end<
+l [1010] base 0: 1010 1010 end end
+l [1010] base 10: 1010 1010 end end
+l [S_LMAX] base 0: LMAX LMAX end end
+l [S_LMAX] base 10: LMAX LMAX end end
+l [S_LMAX1] base 0: LMAX(R) -LMIN end end
+l [S_LMAX1] base 10: LMAX(R) -LMIN end end
+l [S_LMIN] base 0: LMIN -LMIN end end
+l [S_LMIN] base 10: LMIN -LMIN end end
+l [S_LMIN1] base 0: LMIN(R) LMAX end end
+l [S_LMIN1] base 10: LMIN(R) LMAX end end
+l [S_UMAX] base 0: LMAX(R) UMAX end end
+l [S_UMAX] base 10: LMAX(R) UMAX end end
+l [S_UMAX1] base 0: LMAX(R) UMAX(R) end end
+l [S_UMAX1] base 10: LMAX(R) UMAX(R) end end
+l [-S_UMAX] base 0: LMIN(R) 1 end end
+l [-S_UMAX] base 10: LMIN(R) 1 end end
+l [-S_UMAX1] base 0: LMIN(R) UMAX(R) end end
+l [-S_UMAX1] base 10: LMIN(R) UMAX(R) end end
+l [99999999999999999999999] base 0: LMAX(R) UMAX(R) end end
+l [99999999999999999999999] base 10: LMAX(R) UMAX(R) end end
+l [zz] base 36: 1295 1295 end end
+l [ZZ] base 36: 1295 1295 end end
+l [1010] base 2: 10 10 end end
+l [777] base 8: 511 511 end end
+l [7fff] base 16: 32767 32767 end end
+l [12] base 3: 5 5 end end
+ll [ffffffff] base 16: 4294967295 4294967295 end+8 end+8
+ll [0x7fffffffffffffff] base 16: 9223372036854775807 9223372036854775807 end+18 end+18
+ll [-0x8000000000000000] base 16: -9223372036854775808 9223372036854775808 end+19 end+19
+123 -7 2000000000 -9000000000 0
+5 50000 5000000000
+-3 -1 -3 1 -2333333333 -1
+-1 4000000000 ff 3
+-447 -436 -435 -432 -379 -372 -368 -363 -327 -259
+-257 -249 -223 -214 -177 -162 -158 -145 -96 -89
+-83 -49 28 79 95 135 150 153 167 212
+212 221 261 273 278 304 306 321 327 327
+357 383 397 402 404 421 432 438 438 499
+bsearch 1 1
+sorted 1
+apple banana cherry date fig pear 
+1804289383 846930886 1681692777 1714636915 1957747793 424238335 719885386 1649760492 
+71876166 708592740 1483128881 907283241 442951012 537146758 1366999021 1854614940 
+RAND_MAX 2147483647
+getenv unset
+[exit 0]

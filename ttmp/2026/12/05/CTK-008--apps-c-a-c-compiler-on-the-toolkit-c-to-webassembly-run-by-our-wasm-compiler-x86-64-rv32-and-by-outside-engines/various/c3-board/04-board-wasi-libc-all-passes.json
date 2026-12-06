@@ -1,0 +1,173 @@
+{
+ "rows": [
+  {
+   "name": "bare.c",
+   "ok": true,
+   "emu_same": true,
+   "code": 7,
+   "image_bytes": 8756,
+   "code_bytes": 5552,
+   "upload_ms": 1037,
+   "run_ms": 7,
+   "instantiate_us": 5182,
+   "stdout_bytes": 0
+  },
+  {
+   "name": "builtins.c",
+   "ok": true,
+   "emu_same": true,
+   "code": 0,
+   "image_bytes": 38332,
+   "code_bytes": 31044,
+   "upload_ms": 4492,
+   "run_ms": 47,
+   "instantiate_us": 9329,
+   "stdout_bytes": 287
+  },
+  {
+   "name": "exit.c",
+   "ok": true,
+   "emu_same": true,
+   "code": 45,
+   "image_bytes": 33072,
+   "code_bytes": 26412,
+   "upload_ms": 3904,
+   "run_ms": 30,
+   "instantiate_us": 8611,
+   "stdout_bytes": 145
+  },
+  {
+   "name": "files.c",
+   "ok": true,
+   "emu_same": true,
+   "code": 0,
+   "image_bytes": 75800,
+   "code_bytes": 61736,
+   "upload_ms": 8921,
+   "run_ms": 72,
+   "instantiate_us": 14611,
+   "stdout_bytes": 539
+  },
+  {
+   "name": "malloc.c",
+   "ok": true,
+   "emu_same": true,
+   "code": 0,
+   "image_bytes": 38772,
+   "code_bytes": 32012,
+   "upload_ms": 4568,
+   "run_ms": 71,
+   "instantiate_us": 8356,
+   "stdout_bytes": 140
+  },
+  {
+   "name": "math.c",
+   "ok": true,
+   "emu_same": true,
+   "code": 0,
+   "image_bytes": 129324,
+   "code_bytes": 100420,
+   "upload_ms": 15181,
+   "run_ms": 1424,
+   "instantiate_us": 18601,
+   "stdout_bytes": 12040
+  },
+  {
+   "name": "printf.c",
+   "ok": true,
+   "emu_same": true,
+   "code": 0,
+   "image_bytes": 49364,
+   "code_bytes": 40832,
+   "upload_ms": 5804,
+   "run_ms": 4844,
+   "instantiate_us": 9489,
+   "stdout_bytes": 51065
+  },
+  {
+   "name": "regress.c",
+   "ok": true,
+   "emu_same": true,
+   "code": 0,
+   "image_bytes": 36760,
+   "code_bytes": 29600,
+   "upload_ms": 4329,
+   "run_ms": 31,
+   "instantiate_us": 8328,
+   "stdout_bytes": 174
+  },
+  {
+   "name": "retmain.c",
+   "ok": true,
+   "emu_same": true,
+   "code": 200,
+   "image_bytes": 31568,
+   "code_bytes": 25524,
+   "upload_ms": 3714,
+   "run_ms": 10,
+   "instantiate_us": 7652,
+   "stdout_bytes": 6
+  },
+  {
+   "name": "scanf.c",
+   "ok": true,
+   "emu_same": true,
+   "code": 0,
+   "image_bytes": 74272,
+   "code_bytes": 61352,
+   "upload_ms": 8717,
+   "run_ms": 57,
+   "instantiate_us": 13595,
+   "stdout_bytes": 292
+  },
+  {
+   "name": "stdio.c",
+   "ok": true,
+   "emu_same": true,
+   "code": 0,
+   "image_bytes": 40808,
+   "code_bytes": 32796,
+   "upload_ms": 4808,
+   "run_ms": 66,
+   "instantiate_us": 9733,
+   "stdout_bytes": 353
+  },
+  {
+   "name": "stdlib.c",
+   "ok": true,
+   "emu_same": true,
+   "code": 0,
+   "image_bytes": 55492,
+   "code_bytes": 44316,
+   "upload_ms": 6544,
+   "run_ms": 600,
+   "instantiate_us": 12360,
+   "stdout_bytes": 5528
+  },
+  {
+   "name": "string.c",
+   "ok": true,
+   "emu_same": true,
+   "code": 0,
+   "image_bytes": 43672,
+   "code_bytes": 35388,
+   "upload_ms": 5149,
+   "run_ms": 108,
+   "instantiate_us": 10002,
+   "stdout_bytes": 879
+  },
+  {
+   "name": "strtod.c",
+   "ok": true,
+   "emu_same": true,
+   "code": 0,
+   "image_bytes": 57744,
+   "code_bytes": 46664,
+   "upload_ms": 6822,
+   "run_ms": 1258,
+   "instantiate_us": 12050,
+   "stdout_bytes": 10585
+  }
+ ],
+ "transcript_lines": 1859
+}

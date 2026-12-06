@@ -1,0 +1,21 @@
+12346789
+sum2d = 188
+strlen = 11
+global string
+g[3] = 42
+g[5] = 7
+q-p = 5
+*q = 7
+p[q-p] = 7
+q>p = 1
+*p = 3
+*--q = 6
+x = 11
+c[0] = 11
+iv[7] = 9
+null = 1
+diff = 9
+sizeof m = 48
+sizeof m[0] = 16
+idx = 3
+[exit 0]

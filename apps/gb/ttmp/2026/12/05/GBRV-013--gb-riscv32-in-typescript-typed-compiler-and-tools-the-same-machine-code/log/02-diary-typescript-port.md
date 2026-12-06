@@ -629,3 +629,95 @@ Gates on 2c43797, in a copy of the commit:
 ### Technical details
 - No file in compiler/, tests/ or tools/ is JavaScript now: `git ls-files compiler tests tools | grep -E
   '\.(js|mjs|cjs)$'` prints nothing.
+
+## Step 8: Two readability refactors, the docs, the final gates; what fixing callsIn would change
+
+With the typed version golden-clean (Step 7), the brief allows readability refactors as separate, golden-gated
+commits, few and clearly better. I made two: one reader of a game's inputs instead of three copies, and one way to
+append an instruction to the MIR instead of two. The README and docs/architecture.md now say TypeScript. Then I
+measured, in a scratch copy, what fixing the callsIn quirk of Step 5 would change.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Few readability refactors, each its own commit and golden-gated; then finish.
+**Inferred user intent:** see Step 1.
+**Commit (code):** 3989dab — "GBRV-013 refactor: one reader of a game's ROM and profiles (tools/inputs.ts readGame),
+not three"; f95282e — "GBRV-013 refactor: one way to append a book-shaped instruction to the MIR (mir.ts emitInst)";
+58aa819 — "GBRV-013: README and docs/architecture.md say TypeScript (node >= 22.18 runs it as it is)"
+
+### What I did
+- 3989dab: tests/golden/check.ts, tests/image/check.ts and tools/gbrv.ts each read games.json, the ROM and the merged
+  training profiles in the same six lines; gbrv's copy, with its errors for an unknown game and for missing profiles,
+  is now tools/inputs.ts `readGame(repo, game, { rom, profiles })`, used by all three.
+- f95282e: select.ts `emit` and regalloc.ts `emitWith` both turned an instruction's fields into attributes and called
+  the builder's method for its op, each with its own cast of the builder; mir.ts (which owns `FIELDS` and `attrOf`)
+  has `emitInst(bld, m)` and both call it.
+- 58aa819: README.md (the compiler is TypeScript that node ≥ 22.18 runs as it is; the requirements line) and
+  docs/architecture.md's heading.
+
+### Why
+- Both refactors remove a copy of code that must stay the same in each place (the game inputs the checks compile; the
+  field-to-attribute mapping), and with it a cast. I stopped at two: the other repetition left is the six-line block of
+  toolkit aliases (`type HValue = AnyValue; type HFn = Fn<any>; …`) at the top of the pass files, which reads fine
+  where it is.
+- callsIn (Step 5): measuring before deciding. The brief says a bug that would change the output is recorded, not
+  fixed; whether this one changes the output was not known.
+
+### What worked
+Gates on 58aa819 (both refactors and the docs; in a copy of the commit):
+
+| gate | result |
+|---|---|
+| typecheck | exit 0 |
+| npm test | tests 11, pass 11, fail 0 |
+| gen | `255 + 256 cases`; sha256 `413d4cd2…` (unchanged) |
+| cpu-test | `0 opcodes with metadata mismatches (0 findings)`; `0 mismatching vectors in 0 opcodes` twice; `cpu-test: PASS`; vectors `de1f97c7…5915be29` |
+| golden | sml 265, metroid2 521, sml2 942 regions, `0 differ` each, records equal |
+| image-check | the same counts as every layer; `0 problems` ×3 |
+| images vs baseline | `same but the info` ×3 |
+
+The refactor commits between 2c43797 and 58aa819 are covered by this run: at 3989dab the compiler differs from 2c43797
+in comments only (c254dbd), and its tests/golden/check.ts is the one this run used.
+
+callsIn fixed (`b.values().filter((v) => v.kind === 'call')`), in a scratch copy of 58aa819, `node
+tests/golden/check.ts`: `sml: records equal; 265 regions, 0 differ`, `metroid2: … 521 regions, 0 differ`, `sml2: …
+942 regions, 0 differ`; the synthetic program's test passes too. On these programs the quirk changes nothing.
+
+### What didn't work
+- My first wait for the final golden gate was `until [ -s …/golden.txt ] && ! pgrep -f 'tests/golden/check.ts'; do
+  sleep 5; done`: `pgrep -f` matched the shell running the loop (its command line holds the pattern), so it never
+  ended; stopped it (TaskStop) and read the gate run's own output instead.
+
+### What I learned
+- The callsIn quirk is latent: no region of the three games has a function whose address is taken by a function the
+  inliner considers (a `faddr` of a function in a region is what the quirk would count). A program where `f` takes its
+  own address (`%1 = faddr f`) and `main` calls `f` shows it: with the quirk `f` counts as recursive and is not
+  inlined; fixed, it is.
+
+### What was tricky to build
+- N/A.
+
+### What warrants a second pair of eyes
+- Whether to fix callsIn now: it would not change the machine code of the games or of the synthetic program, it would
+  make the pass agree with the book's (which lists calls only), and it would no longer agree with the lab's compiler
+  that made the golden tables (the lab's hir/tk/passes.js has the same `b.values('call')`). I left it, with the NOTE in
+  passes.ts.
+
+### What should be done in the future
+- Decide callsIn (above); if fixed: its own commit, with a test on the `faddr f` program, golden-gated.
+- runtime/gen/interp_ops.inc's header names gen-interp.js and sm83.js, and comments in runtime/ C name .js files; the
+  port kept them because the generated file must stay byte-identical and the runtime is out of scope.
+- Comments that name files without a directory (`select.js useDef`) still say .js: many of them name the lab's or the
+  book's file, so they need a reader, not a script.
+- The switch to the toolkit's `packages/rv32` once it is published (the user's decision, Step 2): see Step 6 for
+  where the two meet.
+
+### Code review instructions
+- `git show 3989dab`, `git show f95282e`; `npm run golden && npm run image-check`.
+
+### Technical details
+- Files still in JavaScript: none in compiler/, tests/ or tools/. The ticket's own scripts (scripts/*.mjs) stay
+  JavaScript, as ticket scripts.
+- In the end: 44 TypeScript files (the 42 ported, tools/inputs.ts, tests/compiler/inputs.test.ts), 9926 lines;
+  380 non-null assertions (108 in passes.ts, mostly `map.get(k)!` on maps filled just before), 7 `as unknown as`
+  casts.

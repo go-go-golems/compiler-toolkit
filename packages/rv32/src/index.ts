@@ -6,3 +6,5 @@ export { assemble, type Func, type Line, type Label, type Table, type Reloc, typ
 export { printAs, printInst, linkerScript } from './print.ts';
 export { crc32 } from './crc32.ts';
 export { decode32, decodeC, expandC, decodeAt, disasm, format, branchOffset, jalOffset, type Decoded } from './decode.ts';
+export { Machine, Rv32Fault, RETURN_ADDRESS, type Region, type Hook, type Counters, type CallResult } from './emu.ts';
+export * as f32 from './f32.ts';

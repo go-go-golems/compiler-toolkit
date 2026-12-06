@@ -253,3 +253,107 @@ identical to objdump -M no-aliases".
 ### Technical details
 - `decodeAt` returns the expansion's fields with `size: 2` and `name: 'c.…'`; `c.unimp` (0x0000) decodes with op
   `unimp` and expands to 0 (illegal), which the emulator faults on.
+
+## Step 4: The emulator, checked against gcc-compiled C and libgcc's soft-float: libgcc's f64 NaNs satisfy Wasm
+
+I ported Typed's interpreter into `src/f32.ts` (exact binary32 through BigInt, every rounding mode, flags) and
+`src/emu.ts` (a `Machine` with memory regions and permissions, hooks at addresses, ecall/ebreak handlers, CSRs,
+counters, optional ilp32f checks, and a per-step record for a timing layer). RVC executes through the decoder's
+expansion, cached in a shared 64 K table. Four C programs compiled by ESP-IDF's gcc -O2 and linked with libgcc run in
+the emulator with the same results as on the host, and libgcc's soft-float routines, called directly, give JavaScript's
+doubles bit for bit. Every NaN they make from arithmetic is the positive canonical NaN, which satisfies Wasm.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Milestone 4: the RV32IMFC emulator with exact F, RVC, regions, hooks and counters,
+tested with gcc-compiled C against the host, and libgcc's soft-float double routines against JavaScript doubles,
+NaN behaviour recorded (design §10's open question).
+**Inferred user intent:** An emulator that the spec suite can trust as the third engine, and an early answer on
+whether f64 can be libgcc calls without wrappers.
+**Commit (code):** see the commit after this entry — "CTK-007 rv32: emulator (RV32IMFC, exact binary32, hooks,
+regions, counters), tested on gcc-compiled C and libgcc soft-float".
+
+### What I did
+- `src/f32.ts`: Typed's binary32 functions with types; `takeFlags()` instead of a shared variable.
+- `src/emu.ts`: `Machine` (`map`, `hook`, `ret`, `onEcall`, `onEbreak`, `onCsr`, `step`, `run`, `call`, host
+  `read`/`write`); `mulh*` without BigInt; cycle/instret CSRs read the instruction count; `checks` verifies sp
+  alignment, ra and callee-saved x and f registers at every return.
+- `test/c/`: `rt.h` (emit() is `ecall` with a7 = 1 on RV32, printf on the host; memcpy/memset), `int.c`, `float.c`,
+  `double.c`, `softfloat.c` (references 26 libgcc routines). `tools/build-fixtures.ts` builds each with
+  `riscv32-esp-elf-gcc -O2 -march=rv32imafc_zicsr_zifencei -mabi=ilp32f -ffp-contract=off -fno-math-errno -nostdlib
+  -ffreestanding -fno-pic ... -lgcc` linked at 0x48000000, and with host `cc -O2 -ffp-contract=off -fno-math-errno`;
+  writes `test/fixtures/c/<name>.{bin,json,out}`.
+- Tests: `test/emu.test.ts` (the three programs against the host, with checks on; hooks, ecall, ebreak, faults),
+  `test/softfloat.test.ts`, `test/f32.test.ts`.
+
+### Why
+- Fixtures instead of compiling during `npm test`: the tests run without the toolchain; the tool rebuilds them.
+- `-ffp-contract=off` on both sides: otherwise gcc contracts `a*b+c` into fmadd.s on RV32 and not on x86-64 (and Wasm
+  forbids the contraction anyway). `fmaf` is still tested, through `__builtin_fmaf` (fmadd.s against glibc's fmaf).
+- NaNs are canonicalized in the C programs' output because x86 makes the negative default NaN (0xffc00000) where
+  RISC-V makes the positive one; NaNs are tested directly in `f32.test.ts` and `softfloat.test.ts`.
+
+### What worked
+- `int.c` (361,534 instructions, 245,167 compressed, 2,524 values incl. 64-bit `/` and `%` through `__udivdi3` etc.),
+  `float.c` (102,041 instructions, 11,367 values: +, -, *, /, fmin, fmax, copysign, compares, fmadd, sqrt, conversions
+  on 25 edge values and random ones) and `double.c` (8,599,611 instructions, 944 values: n-body, Mandelbrot,
+  conversions, all through libgcc): every value equals the host's, with the ilp32f checks on.
+- `softfloat.test.ts`: `__adddf3`/`__subdf3`/`__muldf3`/`__divdf3` on 2,147 operand pairs each (43 edge values
+  squared plus random) equal JavaScript's results bit for bit; the 7 comparisons order as JavaScript on 60×60 pairs;
+  conversions (`__fixdfsi`, `__fixunsdfsi`, `__fixdfdi`, `__fixunsdfdi`, `__floatsidf`, `__floatunsidf`,
+  `__floatdidf`, `__floatundidf`, `__truncdfsf2`, `__extendsfdf2`, `__negdf2`) exact in range; 64-bit division equals
+  BigInt.
+- `npm test` in `packages/rv32`: 18 tests, pass 18, fail 0 (2.7 s).
+
+### What didn't work
+- `node --conditions=ctk-source tools/build-fixtures.ts`: `float.c:(.text.startup+0x2d8): undefined reference to
+  'sqrtf'` — gcc keeps a call to `sqrtf` for errno on negative operands; fixed with `-fno-math-errno` (both builds).
+  `double.c` used `__builtin_sqrt`, which needs libm's `sqrt` without D: replaced by a Newton iteration in the C.
+- First emulator run: all three programs' values matched, but my counter assertion failed
+  (`{"insts":361534,...,"calls":2284,"returns":2285,...}`): the final return to the host has no matching call.
+- Soft-float test, test bugs: `__fixunsdfsi(0)` `actual: 0, expected: -0` (`Math.trunc(-0.5)` is -0 under strict
+  equality; now `>>> 0`); call-count thresholds guessed too high (`8588 calls`); and `Wasm NaN rule violations: 3`
+  from `__extendsfdf2` because I passed no operand to the classifier, so non-canonical NaN inputs were judged by the
+  canonical rule. With the operand's class passed, 0 violations.
+
+### What I learned
+- **libgcc's NaNs (design §10):** every NaN that `__adddf3`, `__subdf3`, `__muldf3`, `__divdf3` return is
+  `0x7ff8000000000000`, whatever the operands' payloads and signs (inputs included 0x7ff8000000000001,
+  0x7ffc000000000123, sNaN 0x7ff0000000000001 and 0xfff4000000000000, -canonical). The design doc's assumption that
+  libgcc "propagates a NaN operand's payload" is wrong for RISC-V (`_FP_CHOOSENAN` gives the canonical NaN), and the
+  result is better for Wasm: the positive canonical NaN satisfies both of Wasm's rules (canonical when the operands
+  are canonical or not NaN, arithmetic otherwise). `__truncdfsf2` (f32.demote) returns `0x7fc00000` for every NaN,
+  also conforming. `__extendsfdf2` (f64.promote) keeps the payload and the sign and quiets it (0x7f800001 →
+  0x7ff8000020000000, 0xffc00000 → 0xfff8000000000000): conforming too (canonical in → canonical out, else quiet).
+  So no wrappers are needed for f64 arithmetic NaNs; `neg`, `abs`, `copysign` stay inline bit operations.
+- **Out-of-range conversions saturate, and NaN follows its sign:** `__fixdfsi` gives 2147483647 for +big and for a
+  positive NaN, -2147483648 for -big and a negative NaN; `__fixunsdfsi` gives 0 for negative values and negative NaNs,
+  4294967295 for +big and positive NaNs (same pattern for the 64-bit ones). Wasm's trapping conversions check the range
+  before calling; `trunc_sat` needs an explicit NaN → 0 (legalization must not rely on libgcc for NaN).
+- The routines read `frm` and set `fflags` through CSR instructions (soft-fp's `FP_INIT_ROUNDMODE`,
+  `FP_HANDLE_EXCEPTIONS`): the emulator's CSR support is exercised by every call.
+
+### What was tricky to build
+- Calling C from the host: `call` sets ra to 0xfffffffc, an address no region contains, and `run` stops when the pc
+  reaches it; with checks on, `call` pushes the frame the final `ret` pops.
+- Binding an external in the hook test: the `call` relocation's auipc/jalr pair is patched as a loader would (the image
+  loader in the next step does it generally).
+
+### What warrants a second pair of eyes
+- `Machine.step` charges `misaligned` but executes misaligned accesses (DataView). Whether the P4 traps or handles them
+  is a board question; the counter makes them visible.
+- The F arithmetic is BigInt-exact and slow (double.c's 8.6 M instructions take ~0.9 s, but f32-heavy code will be
+  slower); a fast path for RNE with normal results is possible (`f32.test.ts`'s Math.fround reference would check it).
+
+### What should be done in the future
+- An RNE fast path in `f32.ts` if f32 benchmarks are slow in the emulator.
+- `sqrt` for f64 needs libm (or a runtime routine) on the P4: libgcc has none.
+
+### Code review instructions
+- `src/emu.ts` `step` and `call`; `test/softfloat.test.ts`.
+- `cd packages/rv32 && npm test`; rebuild the fixtures with `node --conditions=ctk-source tools/build-fixtures.ts`.
+
+### Technical details
+- ilp32f: a double argument takes a GPR pair (a0 low, a1 high), a float `fa0`; `__extendsfdf2` takes fa0 and returns
+  a0/a1, `__truncdfsf2` the reverse.
+- Fixture sizes: int 5,732 bytes, float 880, double 12,740, softfloat 14,600 (images); outputs 10 KB, 45 KB, 4 KB.

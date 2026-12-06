@@ -8,8 +8,9 @@
 // The toolchain: riscv32-esp-elf-* on PATH (source ~/esp/esp-idf-5.4.2/export.sh), else $RV32_TOOLCHAIN_BIN, else
 // ~/.espressif/tools/riscv32-esp-elf/esp-14.2.0_20241119/riscv32-esp-elf/bin.
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs';
-import { tmpdir, homedir } from 'node:os';
+import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { toolchainBinDir } from './toolchain.ts';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assemble, printAs, linkerScript, crc32, disasm } from '@go-go-golems/rv32';
@@ -20,17 +21,8 @@ const only = argv.includes('--only') ? new RegExp(argv[argv.indexOf('--only') + 
 const keep = argv.includes('--keep');
 const write = !argv.includes('--no-write') && !only;
 
-export function toolchainBin(): string {
-  try {
-    const p = execFileSync('sh', ['-c', 'command -v riscv32-esp-elf-as'], { encoding: 'utf8' }).trim();
-    if (p) return dirname(p);
-  } catch {}
-  if (process.env.RV32_TOOLCHAIN_BIN) return process.env.RV32_TOOLCHAIN_BIN;
-  return join(homedir(), '.espressif/tools/riscv32-esp-elf/esp-14.2.0_20241119/riscv32-esp-elf/bin');
-}
-const BIN = toolchainBin();
+const BIN = toolchainBinDir();
 const tool = (t: string) => join(BIN, `riscv32-esp-elf-${t}`);
-if (!existsSync(tool('as'))) throw new Error(`no toolchain at ${BIN}`);
 const version = execFileSync(tool('as'), ['--version'], { encoding: 'utf8' }).split('\n')[0];
 
 const dir = mkdtempSync(join(tmpdir(), 'rv32-gas-'));

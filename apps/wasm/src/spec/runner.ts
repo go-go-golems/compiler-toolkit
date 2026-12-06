@@ -19,6 +19,7 @@ import type { Features } from '../module.ts';
 import { Trap, isNaN32, isNaN64 } from '../numeric.ts';
 import { ExternRef, Global, LinkError, Memory, Table, compile, hostFunc, instantiate } from '../runtime.ts';
 import type { Extern, Instance } from '../runtime.ts';
+import { LEGALIZATIONS } from '../backend/legalize.ts';
 
 /** where wazero's converted spec suite is: $(go env GOMODCACHE)/github.com/tetratelabs/wazero@v1.9.0/… */
 export function specDir(suite: 'v1' | 'v2'): string {
@@ -165,6 +166,8 @@ export interface RunOptions {
   verbose?: boolean;
   /** check every translated module with tk.std.verifySSA (default on) */
   verify?: boolean;
+  /** legalizations (backend/legalize.ts) to apply to every module before it runs, so the interpreter checks them */
+  legalize?: readonly string[];
 }
 
 /** Run one script; never throws for a failing assertion. */
@@ -179,6 +182,11 @@ export function runScript(name: string, opts: RunOptions): ScriptResult {
   const resolve = (module: string, field: string) => registered.get(module)?.get(field);
   const load = (file: string) => {
     const c = compile(new Uint8Array(readFileSync(join(dir, file))), features);
+    for (const l of opts.legalize ?? []) {
+      const f = LEGALIZATIONS[l];
+      if (!f) throw new Error(`no legalization '${l}' (there are: ${Object.keys(LEGALIZATIONS).join(', ')})`);
+      f(c.ir);
+    }
     if (opts.verify !== false) c.ir.apply(tk.std.verifySSA);
     return c;
   };

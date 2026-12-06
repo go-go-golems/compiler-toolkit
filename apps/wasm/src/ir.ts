@@ -296,6 +296,18 @@ export const Wasm = tk
       callResult(ctx.callIndirect(table, sig, args[args.length - 1], args.slice(0, -1))),
   })
   .op('proj', { args: 1, attrs: { index: 'int', ty: 'str' }, type: (v: AnyValue) => v.attrs.ty, eval: ([t], { index }) => t[index] })
+  // mem.check(p): traps with "out of bounds memory access" unless the `bytes` bytes at the effective address
+  // u32(p) + offset (computed in 64 bits, as an access computes it) are inside linear memory 0; else does nothing.
+  // Translation never makes it: the bounds-check legalization (backend/legalize.ts) puts one before each load and
+  // store, for targets without a guard region. Its name, operand and attributes are a contract with the backends.
+  .op('mem.check', {
+    args: 1,
+    attrs: { offset: 'int', bytes: 'int' },
+    effect: 'trap',
+    result: false,
+    eval: ([p], { offset, bytes }, ctx: Instance) => void ea(ctx, p, offset, bytes),
+    format: (v: AnyValue) => `mem.check ${v.args[0].ref}, offset=${v.attrs.offset}, bytes=${v.attrs.bytes}`,
+  })
   .op('unreachable', {
     terminator: true,
     control: () => {

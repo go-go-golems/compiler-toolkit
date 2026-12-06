@@ -904,3 +904,122 @@ returned a *virtual* stack pointer, the check would cover both stacks without an
 
 ### Technical details
 - The probe of the board's risk: `function r(n){return n?1+r(n-1):0}`.
+
+## Step 10: RV32 slot coalescing (949378e): JS_CallInternal 3,104 → 752 B, recursion 330 → 1,380 levels; the RV32 budget
+
+The coordinator connected the x86-64 backend's slot coalescing to the RV32 backend (949378e), and I cherry-picked it.
+I then reran the frame comparison and the depth probe on the same two modules. JS_CallInternal's RV32 frame shrank
+from 3,104 B to 752 B, against clang's 608 B. ctk-c's qjs now recurses 1,380 levels deep on the emulator before the
+machine stack traps, up from 330; clang's reaches 1,700. The 378e970 campaign had also turned up a budget limit:
+test_builtin on rv32emu stopped at the emulator's 2e9 instructions. A run can now raise its budget.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1. The coordinator: "I wired coalesceSlots into the RV32 backend: 949378e …
+Please cherry-pick it (-x) and rerun 65-frames.ts on JS_CallInternal. Report RV32 frame bytes before and after, and
+the new recursion depth on the emulator. … the next lever is general slot coloring in common/slots.ts … don't start
+it yourself."
+**Assistant interpretation:** Pick it, measure before and after, and report the numbers.
+**Inferred user intent:** Confirm the fix with numbers, and keep the remaining gap as a measured target.
+**Commit (code):** d71bdf2 — cherry-pick of 949378e "apps/wasm RV32: coalesce spill slots after allocation, as x86-64
+does"; d53b329 — "realworld: a run's rv32Steps raises the RV32 emulator's instruction budget"; 4ca6213 —
+"realworld/quickjs: test_builtin gets an RV32 instruction budget of 1e11 and an hour on rv32emu"
+
+### What I did
+- Ran `65-frames.ts` again on qjs3.wasm (ctk-c 378e970) and ref.wasm (clang). The JSON is in
+  `various/06-quickjs-frames-d71bdf2.json`, next to the earlier run's `06-quickjs-frames-378e970.json`.
+- Ran `66-qjs-depth.sh rv32emu` on both builds with the default stacks.
+- Checked the RV32 limits predicted in Step 9 against the old backend:
+  - ctk-c with `--stack-size 57344`: `ok 290`, then `caught 300 InternalError stack overflow` (predicted ≈ 295);
+  - clang with 360448: `ok 1490`, then `caught 1500` (predicted ≈ 1,500).
+- The 378e970 campaign on uu: test_builtin on rv32emu ended with exit 1 after 475 s. Its stderr:
+  `Error: emu runtime: the call stopped (limit) after 2000000000 instructions`.
+  - This is EmuRuntime's default STEP_LIMIT, so it is a budget limit, not a miscompile.
+  - The harness gained a per-run `rv32Steps`. The parent passes it as `CTK_RV32_STEPS` to the `--child` process,
+    which gives it to `runRv32Emu` as `stepLimit`.
+  - Test: a 100,000-iteration loop stops after 1,000 instructions with `rv32Steps: 1000`, and exits 0 without it.
+  - QuickJS's test_builtin now has 1e11 instructions and an hour on rv32emu.
+
+### RV32 after coalescing (top 20; bytes)
+
+| # | ctkc | bytes | clang | bytes |
+|---|---|---:|---|---:|
+| 1 | lre_exec_backtrack | 912 | JS_CallInternal | 608 |
+| 2 | JS_CallInternal | 752 | JS_ComputeMemoryUsage | 592 |
+| 3 | resolve_labels | 576 | log_dd | 352 |
+| 4 | resolve_variables | 416 | js_regexp_Symbol_replace | 304 |
+| 5 | js_regexp_Symbol_replace | 400 | reduce | 272 |
+| 6 | js_print_object | 288 | expm1 | 224 |
+| 7 | js_regexp_Symbol_split | 272 | js_printf_internal | 208 |
+| 8 | js_atod | 272 | js_json_to_str | 192 |
+| 9 | js_os_exec | 272 | main | 192 |
+| 10 | js_dtoa | 256 | js_regexp_Symbol_split | 176 |
+| 11 | js_regexp_exec | 240 | js_array_from | 176 |
+| 12 | JS_CopySubArray | 224 | js_array_slice | 176 |
+| 13 | js_promise_all | 224 | lre_exec | 160 |
+| 14 | main | 224 | js_promise_all | 144 |
+| 15 | js_parse_destructuring_element | 208 | rqsort | 144 |
+| 16 | js_typed_array_indexOf | 208 | js_dtoa | 144 |
+| 17 | js_array_from | 192 | exp_core | 144 |
+| 18 | js_array_slice | 192 | JS_GetOwnPropertyNamesInternal | 128 |
+| 19 | js_iterator_proto_func | 192 | JS_JSONStringify | 128 |
+| 20 | to_nfd_rec | 192 | js_regexp_exec | 128 |
+
+ctkc: 2026 functions, mean frame 33 B; clang: 1423 functions, mean frame 35 B
+JS_CallInternal: ctkc 752 B, clang 608 B
+lre_exec_backtrack: ctkc 912 B, clang - B
+js_call_c_function: ctkc 80 B, clang 48 B
+JS_CallFree: ctkc 32 B, clang 32 B
+js_call_bound_function: ctkc 48 B, clang 64 B
+
+
+| | before (378e970) | after (d71bdf2) |
+|---|---|---|
+| JS_CallInternal, ctk-c | 3,104 B | 752 B |
+| JS_CallInternal, clang | 624 B | 608 B |
+| lre_exec_backtrack, ctk-c | 2,416 B | 912 B (clang inlines it into lre_exec) |
+| mean frame, ctk-c | 36 B | 33 B |
+| mean frame, clang | 36 B | 35 B |
+| x86-64 | – | unchanged: JS_CallInternal 1,584 B (ctk-c), 1,456 B (clang) |
+| rv32emu depth, default stacks, ctk-c | ok 330, trap | ok 1,380, trap |
+| rv32emu depth, default stacks, clang | ok 1,660, trap | ok 1,700, trap |
+| P4 (256 KiB), estimated, ctk-c | about 78 levels | about 335 levels |
+| P4 (256 KiB), estimated, clang | about 400 levels | about 410 levels |
+| `--stack-size` for InternalError first, rv32emu, ctk-c | < 63 KB | < 265 KB |
+| `--stack-size` for InternalError first, rv32emu, clang | < 398 KB | < 408 KB |
+| `--stack-size` for InternalError first, P4, ctk-c | about 12 KiB | about 64 KB |
+
+On the P4, gb-riscv32's 56 KB JavaScript stack would now throw first, at about 290 levels.
+
+### Why
+- This is the coordinator's measurement request, plus the campaign failure.
+
+### What worked
+- The coalescing, by about 4×, and the predictions of Step 9.
+
+### What didn't work
+- test_builtin on rv32emu under the default instruction budget (above).
+
+### What I learned
+- Merging the slots of copies through memory (spilled loop parameters on back edges) accounted for almost all of
+  JS_CallInternal's excess. The basic-block scheme's dispatch carries every value across the dispatch loop's back
+  edge, and those copies are exactly what the coalescer merges.
+- The remaining 752 against 608 B (about 1.2×) is what the general slot coloring that the coordinator assigns
+  separately would target.
+
+### What was tricky to build
+- `exec()` in run.ts had no way to pass an environment. It now takes an optional `env`, which is added to the
+  parent's environment.
+
+### What warrants a second pair of eyes
+- Whether an instruction budget belongs in the manifest or the harness should drop the step limit and rely on the
+  timeout alone.
+
+### What should be done in the future
+- After the general slot coloring lands, rerun `65-frames.ts` and `66-qjs-depth.sh` against the two JSON files here.
+
+### Code review instructions
+- `git show d53b329` (manifest.ts, run.ts, test/realworld.test.ts); `git show 4ca6213`.
+
+### Technical details
+- The RV32 emulator runs about 11 M instructions/s on uu. The test_builtin run stopped at 2e9 instructions after
+  475 s, of which about 300 s was the RV32 compile.

@@ -1,6 +1,6 @@
 // The WASI hosts' file system (CTK-011): the in-memory one (src/wasi.ts, for the interpreter and the RV32 emulator),
-// the native host's confined directory (native/wasi-host.c, openat2 with RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS) and
-// wazero's mount. test/fs/escape.c calls the WASI file calls directly with paths that try to leave the directory:
+// and the native host's confined directory (native/wasi-host.c, openat2 with RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS).
+// test/fs/escape.c calls the WASI file calls directly with paths that try to leave the directory:
 // every engine must refuse them (ENOTCAPABLE, 76, where the host decides the errno) and leave what is outside alone.
 // The C library's use of the calls is tested by test/libc/files.c and posix.c on every engine.
 
@@ -17,7 +17,6 @@ import { fileResolver, libcSources } from '../src/resolve.ts';
 import { memFS, runWasi } from '../src/wasi.ts';
 import { runRv32Emu } from '../src/rv32emu.ts';
 import { buildWasiHost, compileNative, runNative } from '../src/native.ts';
-import { runWazero, wazeroRun } from '../src/wazero.ts';
 import { loadDir, saveDir } from '../src/memdir.ts';
 
 const file = join(dirname(fileURLToPath(import.meta.url)), 'fs', 'escape.c');
@@ -85,7 +84,7 @@ int main(void) {
   }
 });
 
-/** a directory for a native or wazero run: root/ (what the program sees) beside outside.txt, with a symlink out */
+/** a directory for a native run: root/ (what the program sees) beside outside.txt, with a symlink out */
 function sandbox(): { work: string; root: string } {
   const work = mkdtempSync(join(tmpdir(), 'ctk-c-escape-'));
   const root = join(work, 'root');
@@ -123,32 +122,6 @@ test('the native host refuses paths that leave its directory, symbolic links inc
     const r = runNative(host, so, ['escape', 'link'], { dir: root });
     assert.equal(r.stderr, '');
     assert.equal(r.stdout, expected(true));
-    untouched(work, root);
-  } finally {
-    rmSync(work, { recursive: true, force: true });
-  }
-});
-
-test('wazero refuses paths that leave its mount', { skip: wazeroRun() ? false : 'out/wazero-run is not built (npm run build:wazero)' }, () => {
-  const { work, root } = sandbox();
-  try {
-    // wazero follows symbolic links inside its mount, so the harness never puts one in a run's directory; here they
-    // are removed, and the rest must be refused (wazero chooses its own errno: any failure counts)
-    rmSync(join(root, 'link-out'));
-    rmSync(join(root, 'sub', 'link-dir'));
-    const wasm = join(work, 'escape.wasm');
-    writeFileSync(wasm, bytes);
-    const r = runWazero(wazeroRun()!, wasm, ['escape'], { dir: root });
-    assert.equal(r.code, 0, r.stderr);
-    const got = r.stdout.split('\n');
-    const want = expected(false).split('\n');
-    assert.equal(got.length, want.length);
-    got.forEach((line, i) => {
-      const [name, code] = [line.replace(/: \d+$/, ''), line.match(/: (\d+)$/)?.[1]];
-      assert.equal(name, want[i].replace(/: \d+$/, ''));
-      if (want[i].endsWith(': 0')) assert.equal(code, '0', line);
-      else if (want[i]) assert.notEqual(code, '0', line);
-    });
     untouched(work, root);
   } finally {
     rmSync(work, { recursive: true, force: true });

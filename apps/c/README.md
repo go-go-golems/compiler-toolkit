@@ -3,8 +3,8 @@
 ctk-c compiles C11 to **wasm32 modules**: a preprocessor, a parser, a type checker, a linker and a code generator,
 written in TypeScript on [`@go-go-golems/compiler-toolkit`](../../packages/toolkit), and a C library written in C that
 ctk-c compiles itself. Its output is an ordinary WebAssembly binary: a WASI command (`_start` calls `main`) that runs
-on four engines here: [`apps/wasm`](../wasm)'s reference interpreter, apps/wasm's x86-64 backend (with a WASI host in
-C), [wazero](https://wazero.io), and apps/wasm's RV32 backend, on an emulator and on an ESP32-P4. Code generation
+on three engines here: [`apps/wasm`](../wasm)'s reference interpreter, apps/wasm's x86-64 backend (with a WASI host
+in C), and apps/wasm's RV32 backend, on an emulator and on an ESP32-P4. Code generation
 builds a tree of wasm instructions per C function with the toolkit's builders, so every instruction knows the C line
 it came from, and the optimizations are toolkit passes and rewrite rules.
 
@@ -128,21 +128,20 @@ undefined functions become imports from `env` and `main` is exported.
 
 **WASI.** A program with `main` is a WASI preview1 command: `crt1.c`'s `_start` gets the arguments, calls `main`
 and passes its result to `exit` (atexit handlers, flushing, `proc_exit`). The module imports only the WASI
-functions the program reaches. Four engines run it, with the same stdout, stderr and exit code (a trap prints
-`wasm trap: …` and exits with 134 on all four):
+functions the program reaches. Three engines run it, with the same stdout, stderr and exit code (a trap prints
+`wasm trap: …` and exits with 134 on all three):
 
 | Engine | What runs the module | WASI host |
 |---|---|---|
 | `interp` | apps/wasm's reference interpreter | [`src/wasi.ts`](src/wasi.ts) |
 | `native` | apps/wasm's x86-64 backend, linked with its runtime into a shared object | [`native/wasi-host.c`](native/wasi-host.c), built with cc |
-| `wazero` | wazero v1.9.0's compiler | wazero's own; [`tools/wazero-run`](tools/wazero-run) (`npm run build:wazero`, offline) |
 | `rv32emu` | apps/wasm's RV32 backend on packages/rv32's emulator ([`src/rv32emu.ts`](src/rv32emu.ts)) | `src/wasi.ts`, on the emulated memory |
 
 **Files.** Each host preopens one directory as fd 3, named `/`, and the library resolves absolute and relative paths
 (the working directory is `/`) against it: the interpreter and rv32emu an in-memory file system (`memFS` in
 `src/wasi.ts`, loaded from and saved to a directory by `src/memdir.ts`), the native host a directory given with
 `--dir`, confined by the kernel (`openat2` with `RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS`: absolute paths, `..`
-escapes and symbolic links are refused with ENOTCAPABLE), wazero its own `-dir` mount. `ctk-c --run --dir DIR`
+escapes and symbolic links are refused with ENOTCAPABLE). `ctk-c --run --dir DIR`
 runs a program on DIR (without it: an empty file system); `test/wasi-fs.test.ts` checks the refusals.
 
 On the ESP32-P4 itself, the firmware's runtime has WASI host functions too (`apps/wasm/p4/firmware/main/wasmrt.c`,
@@ -561,7 +560,6 @@ program passes when it exits with 0 and prints `N.c.expected`):
 |---|---:|---|
 | interpreter | 216 | 00040 (an 8-queens search: over the 120 s limit on the interpreter), and the three below |
 | native (x86-64) | 217 | 00207 declares a variable-length array; 00213 puts a label inside a statement expression; 00219 asks `_Generic` to tell `const int *` from `int *` (qualifiers are not part of ctk-c's types). All three are refused with an error. |
-| wazero | 217 | the same three |
 | rv32emu (RV32) | 217 | the same three |
 
 **GCC's torture tests** (`scripts/13-gcc-torture.ts`; `gcc.c-torture/execute`, 1701 programs, read in place; a test
@@ -631,13 +629,10 @@ ctk-c a.c b.c … -o prog.wasm   compile and link with the C library: a WASI com
 -o FILE  -I DIR  -D NAME[=VALUE]  -U NAME  -O0 | -O1 (default)  --goto-all  --check  --stack-size N
 ```
 
-wazero runs the same modules with `out/wazero-run [-dir DIR] [-env N=V] prog.wasm args…`, built from
-`tools/wazero-run/` by `npm run build:wazero` from the Go module cache, offline.
-
 **Real-world C** ([`realworld/`](realworld), CTK-011): `node --conditions=ctk-source --stack-size=4000
 realworld/realworld.ts all` downloads the projects of `realworld/*/manifest.json` (pinned URLs and sha256) into
 `$CTK_THIRD_PARTY` (default `_third_party` beside the repository), builds them with ctk-c and with clang (the
-reference, run by the native engine), runs them on interp, native and rv32emu (wazero only with `--engines`), each
+reference, run by the native engine), runs them on interp, native and rv32emu, each
 run in a fresh directory, and writes `out/realworld/report.md`.
 Downloaded code is never built by its own scripts and never run natively.
 
@@ -662,8 +657,7 @@ Downloaded code is never built by its own scripts and never run natively.
 | `src/wasi.ts`, `src/memdir.ts` | WASI preview1 for apps/wasm's interpreter (`runWasi`), its in-memory file system (`memFS`), and loading/saving it from a directory |
 | `realworld/` | the real-world harness: manifests and our port layers per project, fetch, build, run, report |
 | `src/native.ts`, `native/wasi-host.c` | the native engine: apps/wasm's x86-64 backend, and the WASI host it links with |
-| `src/wazero.ts`, `tools/wazero-run/` | the third engine: wazero v1.9.0 behind a small Go command |
-| `src/rv32emu.ts` | the fourth engine: apps/wasm's RV32 backend on packages/rv32's emulator (optionally the P4 cycle model) |
+| `src/rv32emu.ts` | the third engine: apps/wasm's RV32 backend on packages/rv32's emulator (optionally the P4 cycle model) |
 | `include/` | the freestanding headers: `stddef.h`, `stdint.h`, `stdbool.h`, `stdarg.h`, `limits.h`, `float.h`, `stdalign.h`, `stdnoreturn.h`, `iso646.h` |
 | `libc/include/`, `libc/src/` | the C library: its headers and its sources, compiled by ctk-c with every hosted program (and cached) |
 | `test/` | the tests; `test/programs/` the C1 programs and their expected outputs (clang's); `test/libc/` the library's test programs and their expected outputs (gcc + glibc's); `test/sjlj/` the setjmp/longjmp programs (clang's outputs, or hand-checked where C leaves the result undefined) |

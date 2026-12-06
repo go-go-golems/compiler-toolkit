@@ -13,7 +13,7 @@
 //            (uu's reserved timing CPU)
 //   --builds gcc,clang,clang-wasm,ctk-c       the time step's builds (default: those whose compiler is there)
 //
-//   --engines interp,native,rv32emu   the engines (default: these three; wazero only when named)
+//   --engines interp,native,rv32emu   the engines (default: all three)
 //   --jobs N           child processes at a time (default 4, at most 4)
 //   --work DIR         builds, run directories, results.json and report.md (default apps/c/out/realworld)
 //   --no-reference     no reference build (no clang or rust-lld needed; checks that need it are skipped)

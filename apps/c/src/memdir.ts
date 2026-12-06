@@ -1,7 +1,7 @@
 // memdir.ts — a host directory as a MemFS and back (node): the interpreter's and the RV32 emulator's WASI host keep
 // files in memory (wasi.ts), so a directory a program should see is loaded into a MemFS before the run and the MemFS
 // written back after it. Only regular files and directories are loaded; a symbolic link is skipped, so a program sees
-// nothing outside the directory, as with the native host's openat2 and wazero's mount.
+// nothing outside the directory, as with the native host's openat2.
 
 import { lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

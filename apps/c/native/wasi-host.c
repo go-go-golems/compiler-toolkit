@@ -12,7 +12,7 @@
 // plain name. Without --dir there is no preopened directory.
 //
 // stdin, stdout and stderr are the process's. proc_exit ends the process with the program's code; a trap prints
-// `wasm trap: MESSAGE` on stderr and exits with 134 (as the interpreter's and wazero's runners do), so that every
+// `wasm trap: MESSAGE` on stderr and exits with 134 (as the interpreter's and the RV32 emulator's runners do), so that every
 // engine reports the same outcome. Host functions check every pointer the module passes against its memory's size.
 //
 // Modelled on apps/wasm/src/native/host.c (the spec-test host): the same dlopen, descriptor and ctkw_* calls.
@@ -668,5 +668,5 @@ int main(int argc, char **argv) {
     fprintf(stderr, "wasm trap: %s\n", ctkw_trap_message(code));
     return 134;
   }
-  return 0; // _start returned without proc_exit: as wasmtime and wazero, exit 0
+  return 0; // _start returned without proc_exit: as wasmtime does, exit 0
 }

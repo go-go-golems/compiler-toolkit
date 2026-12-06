@@ -1,6 +1,6 @@
-// setjmp and longjmp (test/sjlj/*.c): each program compiled by ctk-c with the C library and run on the four engines:
+// setjmp and longjmp (test/sjlj/*.c): each program compiled by ctk-c with the C library and run on the three engines:
 // the interpreter at -O1, at -O0, with every function in the basic-block scheme (--goto-all) and at -O0 with
-// --goto-all; the RV32 emulator, x86-64 and wazero at -O1 and -O0, and with CTK_SJLJ_FULL=1 also with --goto-all (the
+// --goto-all; the RV32 emulator and x86-64 at -O1 and -O0, and with CTK_SJLJ_FULL=1 also with --goto-all (the
 // whole C library in the basic-block scheme takes the RV32 and x86-64 backends 20-40 s per program); stdout, stderr and the exit code against NAME.expected, which is what clang makes of the program natively
 // with glibc (the ticket CTK-011's scripts/21-sjlj-expected.ts; -O0 and -O1 agree), or, for the programs whose first
 // line says `ctk-only`, ctk-c's own behaviour where C leaves it undefined, checked by hand. Then what ctk-c refuses,
@@ -19,7 +19,6 @@ import { fileResolver, libcSources } from '../src/resolve.ts';
 import { runWasi } from '../src/wasi.ts';
 import { runRv32Emu } from '../src/rv32emu.ts';
 import { buildWasiHost, compileNative, runNative } from '../src/native.ts';
-import { runWazero, wazeroRun } from '../src/wazero.ts';
 import { formatRun, testArgs, testStdin } from './libc-format.ts';
 import { decode } from '@go-go-golems/ctk-wasm';
 
@@ -34,7 +33,7 @@ const configs: { tag: string; o: CompileOptions }[] = [
   { tag: '--goto-all', o: { gotoAll: true } },
   { tag: '-O0 --goto-all', o: { opt: 0, gotoAll: true } },
 ];
-/** the configurations the RV32 emulator, x86-64 and wazero run */
+/** the configurations the RV32 emulator and x86-64 run */
 const backendConfigs = configs.slice(0, process.env['CTK_SJLJ_FULL'] ? 3 : 2);
 const expected = (file: string) => readFileSync(file.replace(/\.c$/, '.expected'), 'latin1');
 // each program is compiled once per configuration (with the trees' and the module's checks) and run on every engine
@@ -84,24 +83,6 @@ test('native: the setjmp programs', { skip: nativeSkip }, async t => {
           compileNative(compiled(p, c), so);
           const res = runNative(host, so, testArgs(file), { stdin: testStdin(file) });
           assert.equal(res.signal, null);
-          assert.equal(formatRun(res.stdout, res.stderr, res.code), expected(file));
-        });
-  } finally {
-    rmSync(work, { recursive: true, force: true });
-  }
-});
-
-const wz = wazeroRun();
-test('wazero: the setjmp programs', { skip: wz ? false : 'tools/wazero-run is not built (npm run build:wazero)' }, async t => {
-  const work = mkdtempSync(join(tmpdir(), 'ctk-c-sjlj-wazero-'));
-  try {
-    for (const p of programs)
-      for (const c of backendConfigs)
-        await t.test(`${p} ${c.tag}`, () => {
-          const file = join(dir, p);
-          const wasm = join(work, p.replace(/\.c$/, '.wasm'));
-          writeFileSync(wasm, compiled(p, c));
-          const res = runWazero(wz!, wasm, testArgs(file), { stdin: testStdin(file) });
           assert.equal(formatRun(res.stdout, res.stderr, res.code), expected(file));
         });
   } finally {

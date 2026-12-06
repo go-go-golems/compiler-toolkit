@@ -10,7 +10,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as D from '../../compiler/frontend/discover.ts';
 import { recordsOf, crc32 } from '../../compiler/frontend/records.ts';
-import { compileRegion } from '../../compiler/compile.js';
+import { compileRegion } from '../../compiler/compile.ts';
 import { encode } from '../../compiler/rv32/encode.ts';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..');

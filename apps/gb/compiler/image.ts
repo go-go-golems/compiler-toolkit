@@ -15,7 +15,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { compileRegion } from './compile.js';
+import { compileRegion } from './compile.ts';
 import { encode, HOST } from './rv32/encode.ts';
 import { crc32 } from './frontend/records.ts';
 

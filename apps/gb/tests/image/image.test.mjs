@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as D from '../../compiler/frontend/discover.ts';
 import { recordsOf, crc32 } from '../../compiler/frontend/records.ts';
-import { abiString, compilerSources } from '../../compiler/image.js';
+import { abiString, compilerSources } from '../../compiler/image.ts';
 import { syntheticRom } from '../compiler/synthetic.mjs';
 import { buildTool, checkImage, tool, OUT } from './lib.mjs';
 

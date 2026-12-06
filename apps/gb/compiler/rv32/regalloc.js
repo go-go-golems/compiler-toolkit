@@ -37,7 +37,7 @@ import * as flow from './liveness.ts';
 import { CALLER, CALLEE, ARGS, fits12, split } from './isa.ts';
 import { useDef, succOf, V0 } from './machine.ts';
 import * as FREQ from './freq.ts';
-import { inst as viewOf, view } from './mclean.js';
+import { inst as viewOf, view } from './mclean.ts';
 import { attrOf } from './mir.ts';
 
 // a book-shaped instruction appended by a builder

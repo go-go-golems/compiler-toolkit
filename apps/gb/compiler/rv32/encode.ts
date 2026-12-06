@@ -51,7 +51,7 @@ import * as ISA from './isa.ts';
 import * as C from './rvc.ts';
 import type { MInst, Reg } from './isa.ts';
 import type { Piece } from './rvc.ts';
-import { view } from './mclean.js';
+import { view } from './mclean.ts';
 
 /** the module's host functions -> the runtime functions they are */
 const HOST: Readonly<Record<string, string>> = { rd_slow: 'gb_read_slow', wr_slow: 'gb_write_slow' };

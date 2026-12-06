@@ -15,7 +15,7 @@ import { CALLEE, CLOBBERED } from './isa.ts';
 import { MIR } from './mir.ts';
 import { selectFn } from './select.js';
 import { allocateFn } from './regalloc.js';
-import * as MC from './mclean.js';
+import * as MC from './mclean.ts';
 import { returnBounds } from '../hir/passes.ts';
 
 const regalloc = (opts) => tk.pass('regalloc').about('linear-scan register allocation (the book\'s)').run((fn) => void allocateFn(fn, opts));

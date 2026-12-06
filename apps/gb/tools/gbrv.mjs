@@ -15,7 +15,7 @@ import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as D from '../compiler/frontend/discover.ts';
 import { recordsOf, crc32 } from '../compiler/frontend/records.ts';
-import { buildImage, readImage, abiString } from '../compiler/image.js';
+import { buildImage, readImage, abiString } from '../compiler/image.ts';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..');
 const hex8 = (x) => (x >>> 0).toString(16).padStart(8, '0');

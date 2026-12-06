@@ -30,8 +30,10 @@
 //   node apps/wasm/p4/host/p4.ts ours-build [--only a,b]
 //        compileRv32Image of build/wasm/NAME.wasm (wasm-build's modules, the ones WAMR runs) into build/ours/NAME.img
 //   node apps/wasm/p4/host/p4.ts ours NAME N [W R]                one benchmark: upload, instantiate, w bench
-//   node apps/wasm/p4/host/p4.ts ours-suite [--runs R] [--warmup W] [--only a,b] [--no-write]
-//        every benchmark at its P4 n; checksums against the host build; apps/wasm/bench/results/<date>-picocalc-p4-ours-runs.json
+//   node apps/wasm/p4/host/p4.ts ours-suite [--runs R] [--warmup W] [--only a,b] [--no-write] [--out FILE]
+//        every benchmark at its P4 n; checksums against the host build; FILE, else apps/wasm/bench/results/<date>-picocalc-p4-ours-runs.json
+//
+// No command overwrites a results file: when <name>.json (or .md) exists it writes <name>-2.json, -3, … instead.
 //   node apps/wasm/p4/host/p4.ts ours-report [--date D] [--native FILE] [--wamr FILE] [--ours FILE]
 //        native, WAMR AOT and ours in one table: apps/wasm/bench/results/<date>-picocalc-p4-ours.{json,md}
 //
@@ -214,10 +216,18 @@ export const sumLoop = {
 
 // ------------------------------------------------------------------ the results files
 function resultPath(date: string): string {
-  const dir = join(benchDir, 'results');
-  let p = join(dir, `${date}-picocalc-p4.json`);
-  for (let k = 2; existsSync(p); k++) p = join(dir, `${date}-picocalc-p4-${k}.json`);
-  return p;
+  return freshPath(join(benchDir, 'results', `${date}-picocalc-p4.json`));
+}
+
+/** A results path that does not exist yet (nor its .md): base.json, else base-2.json, base-3.json, … (as bench/run.ts).
+ *  Every results file this tool writes goes through it, so a run never overwrites a committed results file. */
+function freshPath(base: string): string {
+  const taken = (p: string) => existsSync(p) || existsSync(p.replace(/\.json$/, '.md'));
+  if (!taken(base)) return base;
+  for (let k = 2; ; k++) {
+    const p = base.replace(/\.json$/, `-${k}.json`);
+    if (!taken(p)) return p;
+  }
 }
 
 interface P4Row {
@@ -483,7 +493,7 @@ const commands: Record<string, (pos: string[], opt: Record<string, string | true
       rows, raw,
     };
     if (!opt['no-write']) {
-      const jp = join(resultsDir, `${date}-picocalc-p4-${engine}.json`);
+      const jp = freshPath(typeof opt['out'] === 'string' ? opt['out'] : join(resultsDir, `${date}-picocalc-p4-${engine}.json`));
       writeFileSync(jp, `${JSON.stringify(res, null, 1)}\n`);
       process.stderr.write(`wrote ${relative(repoRoot, jp)}\n`);
     }
@@ -552,7 +562,7 @@ const commands: Record<string, (pos: string[], opt: Record<string, string | true
     L.push('');
     const md = L.join('\n');
     console.log(md);
-    const out = join(resultsDir, `${date}-picocalc-p4-engines.json`);
+    const out = freshPath(join(resultsDir, `${date}-picocalc-p4-engines.json`));
     writeFileSync(out, `${JSON.stringify({ date, native: relative(repoRoot, nativeFile), engines: es, table, geomean: geo }, null, 1)}\n`);
     writeFileSync(out.replace(/\.json$/, '.md'), md);
     process.stderr.write(`wrote ${relative(repoRoot, out)} and .md\n`);
@@ -679,7 +689,7 @@ const commands: Record<string, (pos: string[], opt: Record<string, string | true
       rows, raw,
     };
     if (!opt['no-write']) {
-      const jp = join(resultsDir, `${date}-picocalc-p4-ours-runs.json`);
+      const jp = freshPath(typeof opt['out'] === 'string' ? opt['out'] : join(resultsDir, `${date}-picocalc-p4-ours-runs.json`));
       writeFileSync(jp, `${JSON.stringify(res, null, 1)}\n`);
       process.stderr.write(`wrote ${relative(repoRoot, jp)}\n`);
     }
@@ -751,7 +761,7 @@ const commands: Record<string, (pos: string[], opt: Record<string, string | true
     L.push('');
     const md = L.join('\n');
     console.log(md);
-    const out = join(resultsDir, `${date}-picocalc-p4-ours.json`);
+    const out = freshPath(join(resultsDir, `${date}-picocalc-p4-ours.json`));
     writeFileSync(
       out,
       `${JSON.stringify({ date, native: relative(repoRoot, nativeFile), wamr_aot: relative(repoRoot, wamrFile), ours: relative(repoRoot, oursFile), table, geomean: { wamr_aot: gw, ours: go, ours_over_wamr: { geomean: oursVsWamr, benchmarks: both.length } } }, null, 1)}\n`,

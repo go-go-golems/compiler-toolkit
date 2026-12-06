@@ -22,3 +22,9 @@
 - [ ] P5 SQLite + speedtest1; LLVM MultiSource/Applications
 - [ ] P6 Lua and its test suite
 - [ ] P7 board and x86-64 numbers, the dashboard, the vault report
+
+## Later rungs (added on request, 2026-12-06)
+- [ ] Rung 7: chibicc: its output against gcc's build, then the self-compile fixpoint
+- [ ] Rung 8: QuickJS: tests/test_*.js; then the toolkit running on it
+- [ ] Rung 9: MicroPython: the .exp tests; ctk-c mode that keeps pointers visible to a conservative GC
+- [ ] Proposed next series (plan, "Beyond rung 9"): zstd/xz, Tcl (→ SQLite's Tcl tests), doomgeneric, TinyCC, CPython, the QuickJS fixpoint

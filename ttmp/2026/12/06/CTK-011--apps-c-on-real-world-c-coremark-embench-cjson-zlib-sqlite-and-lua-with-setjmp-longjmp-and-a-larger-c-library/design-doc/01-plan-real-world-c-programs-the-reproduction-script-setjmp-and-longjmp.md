@@ -61,8 +61,31 @@ Each rung adds something the previous ones did not need. The versions are pinned
 | 4 | zlib | ~15 files, a real configuration header, `example.c` | round trips, adler32/crc32 known values, the reference build's output |
 | 5 | SQLite + `speedtest1.c` | ~250,000 lines in one file, a VFS, 64-bit arithmetic everywhere | speedtest1's output against the reference build; SQLite's own `PRAGMA integrity_check` |
 | 6 | Lua 5.4 (interpreter and `lua-5.4.x-tests`) | ~30 files, setjmp/longjmp, files, `os` and `io`, locale, time | the test suite's own asserts, `final OK` |
+| 7 | chibicc (a C11 compiler, ~9,000 lines) | a compiler as input: deep recursion, many small allocations, `open_memstream`, its own headers; run as `chibicc -cc1` (its driver forks `as` and `ld`) | chibicc built by ctk-c and chibicc built by gcc emit the same assembler text for chibicc's own sources and its `test/*.c`; then the self-compile fixpoint (chibicc compiled by the ctk-c-built chibicc) |
+| 8 | QuickJS (~75,000 lines) | a JavaScript engine: NaN boxing on 32-bit, a full `libm`, its own dtoa, a tracing GC, computed goto (`&&label`, or `DIRECT_DISPATCH 0` until ctk-c has it) | `tests/test_*.js` (test_language, test_builtin, test_bigint …) with their asserts; later a test262 subset. Then the toolkit itself (node's type stripping turns it into JavaScript) running on this QuickJS |
+| 9 | MicroPython (a port over WASI stdio) | `nlr` via setjmp, a conservative GC that scans the stack for roots, a large `py/` core, a port layer of our own | the `tests/` scripts that ship a `.exp` file (scripts without one need CPython to make the expected output from untrusted test code, which we don't run natively) |
 
 SQLite comes before Lua because it needs no setjmp; setjmp is built in parallel with rungs 1–5.
+
+Rungs 7–9 each test something the earlier rungs don't:
+- **chibicc** has an exact oracle. A compiler's output is text, and the same source must give the same assembler text from both builds.
+- **QuickJS** opens the self-hosting loop: ctk-c (TypeScript, run as JavaScript) compiling the JavaScript engine that runs ctk-c, on x86-64 and on the P4.
+- **MicroPython's** conservative GC finds live objects by scanning memory. On Wasm, a pointer held only in a Wasm local is invisible to that scan, so ctk-c needs a mode that keeps pointers in the shadow stack at calls into the GC. Without it, objects that are still referenced get freed.
+
+### Beyond rung 9: a proposed next series (not scheduled)
+
+Each project goes further than the one before it, by size or by what it demands of the compiler and the C library:
+
+| # | project | what it brings | oracle |
+|---|---|---|---|
+| 10 | zstd and xz (liblzma) | two more data libraries: wide integer code, tables, unaligned access, some intrinsics | round trips; the reference build's compressed bytes; their own test vectors |
+| 11 | Tcl 8.6 (or Jim Tcl first) | a third interpreter, and the key to SQLite's own test suite: SQLite's `testfixture` is a Tcl shell | Tcl's test suite; then SQLite's Tcl tests (`veryquick`) instead of speedtest1 alone |
+| 12 | doomgeneric (Doom with a minimal platform layer) and the shareware or Freedoom WAD | a real-time program, fixed point, a framebuffer, and something to see: the same build drawn on the PicoCalc's screen through the RV32 backend | a timedemo's frame checksums against the reference build's |
+| 13 | TinyCC | a second compiler that emits machine code; ctk-c builds tcc, and tcc then builds the earlier rungs | tcc's test suite; the earlier rungs built by the ctk-c-built tcc pass their own oracles |
+| 14 | CPython (its `wasm32-wasi` configuration) | ~500,000 lines, a large C library (wide characters, locale, time, signal stubs), the most demanding interpreter | a subset of `Lib/test` run by the ctk-c-built Python |
+| 15 | The fixpoint | ctk-c, running on the QuickJS of rung 8 (as Wasm, natively and on the P4), compiles QuickJS again | the module it produces equals the one ctk-c produces on node, byte for byte. Here identical output is the oracle: the compiler is a deterministic program, and its output is what is checked |
+
+A local-only rung that is not in the reproduction script: gb-riscv32's generated C for each game. ctk-c → Wasm → our RV32 backend → the P4, against the gcc build. The ROMs cannot be downloaded, so this rung never enters the script or git.
 
 ## Oracles without trusting the code
 

@@ -1,0 +1,83 @@
+// prepare.ts — the passes on the wasm IR that run before RV32 legalization, in order:
+//
+//   inline     small direct calls, and three levels of direct recursion (inline.ts)
+//   retdup     small return blocks copied per incoming edge, so a path without calls needs no frame (retdup.ts)
+//   unroll     counted loops of one block unrolled (opt/unroll.ts), as the x86-64 pipeline does
+//   bounds     a mem.check before every load and store (backend/legalize.ts): RV32 has no guard region
+//   checks     the bounds-check optimization (opt/checks.ts): merging, dominated checks, loop versioning
+//
+// and, after legalization (`afterLegalize`), on the legalized IR:
+//
+//   hoist      constants that need lui (or an f32 constant's li + fmv) out of loops without calls (hoist.ts)
+//
+// Each keeps the IR executable, so the legalized module runs on the interpreter (`npm run spec:rv32`, in strict mode:
+// an access out of bounds that no check covered is an error) as well as on the emulator (`npm run spec:rv32-emu`).
+// The backend (backend/rv32/compile.ts) and the legalization engine (engine.ts) share this function, so the
+// interpreter checks the very IR that selection starts from. No node APIs.
+
+import { tk } from '@go-go-golems/compiler-toolkit';
+import type { Module } from '@go-go-golems/compiler-toolkit';
+import { boundsChecks } from '../backend/legalize.ts';
+import { checkOpt, unrollLoops } from '../opt/index.ts';
+import { hoistConstants } from './hoist.ts';
+import { inlineCalls } from './inline.ts';
+import { duplicateReturns } from './retdup.ts';
+
+export interface PrepareOptions {
+  /** the IR optimizations (default true); false: bounds checks only, as R2/R3 compiled */
+  opt?: boolean;
+  /** inlining of small calls and of one level of direct recursion (default: opt) */
+  inline?: boolean;
+  /** levels of direct recursion inlined into a self-recursive function (default 3 with opt) */
+  selfLevels?: number;
+  /** copies of small return blocks per incoming edge (default: opt) */
+  retdup?: boolean;
+  /** unrolling of counted loops (default: opt) */
+  unroll?: boolean;
+  /** the bounds-check optimization (default: opt) */
+  checkOpt?: boolean;
+  /** constants out of loops, after legalization (default: opt) */
+  hoist?: boolean;
+  /** tk.std.verifySSA after each pass (default false) */
+  verify?: boolean;
+}
+
+export interface Prepared {
+  /** whether the bounds-check optimization ran (selection then accepts accesses whose check is elsewhere) */
+  checkOpt: boolean;
+}
+
+/** Run the passes on a translated module in place. */
+export function prepareRv32(ir: Module<any>, opts: PrepareOptions = {}): Prepared {
+  const opt = opts.opt !== false;
+  const unroll = opts.unroll ?? opt;
+  const checks = opts.checkOpt ?? opt;
+  const verify = () => void (opts.verify && ir.apply(tk.std.verifySSA));
+  if (opts.inline ?? opt) {
+    inlineCalls(ir, opts.selfLevels ?? 3);
+    verify();
+  }
+  if (opts.retdup ?? opt) {
+    duplicateReturns(ir);
+    verify();
+  }
+  if (unroll) {
+    ir.apply(unrollLoops);
+    verify();
+  }
+  ir.apply(boundsChecks);
+  verify();
+  if (checks) {
+    ir.apply(checkOpt);
+    verify();
+  }
+  return { checkOpt: checks };
+}
+
+/** The passes on the legalized module (in place), before selection. */
+export function afterLegalize(legal: Module<any>, opts: PrepareOptions = {}): void {
+  if (opts.hoist ?? opts.opt !== false) {
+    legal.apply(hoistConstants);
+    if (opts.verify) legal.apply(tk.std.verifySSA);
+  }
+}

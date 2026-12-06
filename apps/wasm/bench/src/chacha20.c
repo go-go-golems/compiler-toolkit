@@ -3,7 +3,9 @@
  * encrypts a 16 KiB buffer in place with a block counter that keeps increasing. */
 #include "bench.h"
 
+#ifndef BUF_SIZE /* -DBUF_SIZE=... picks another buffer size */
 #define BUF_SIZE 16384
+#endif
 
 static uint8_t buf[BUF_SIZE];
 

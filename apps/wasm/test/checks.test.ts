@@ -75,6 +75,17 @@ const table = [
   I.get(2),
 ].flat();
 const add = (k: number) => [...I.i32(k), ...I['i32.add']];
+// neg(x): for (i = -64; i != 0; i += 4) mem[i + 1024] = mem[i + 1028] + x; return i  (clang's loops count a negative
+// index up to 0 and add the array's end: every i + 1024 wraps modulo 2^32, uniformly, so the range is exact; the two
+// checks merge into one of base i with items 1024 and 1028, and the loop is versioned)
+const neg = [
+  [...I.i32(-64), ...I.set(1)],
+  loop(
+    [...I.get(1), ...add(1024), ...I.get(1), ...add(1028), ...I.load(), ...I.get(0), ...I['i32.add'], ...I.store()],
+    [...I.get(1), ...I.i32(4), ...I['i32.add'], ...I.tee(1), ...I.i32(0), ...I['i32.ne'], ...I.br_if(0)],
+  ),
+  I.get(1),
+].flat();
 const funcs: [name: string, locals: number, body: number[]][] = [
   ['fill', 1, fill],
   ['load', 0, [...I.get(0), ...I.load()]],
@@ -91,6 +102,7 @@ const funcs: [name: string, locals: number, body: number[]][] = [
   ['down', 1, down],
   ['ltu', 1, ltu],
   ['table', 2, table],
+  ['neg', 1, neg],
 ];
 const bytes = wasm({
   types: [[['i32'], ['i32']]],
@@ -109,6 +121,7 @@ const calls: Calls = [
   ['down', 3000], ['load', 3060], ['down', PAGE - 32], ['load', PAGE - 4], ['load', PAGE - 32],
   ['ltu', 4000], ['load', 4104], ['ltu', PAGE - 100], ['load', PAGE - 92], ['load', PAGE - 4],
   ['table', 0], ['table', 250], ['table', 1 << 30],
+  ['fill', 960], ['neg', 5], ['load', 960], ['load', 1020], ['load', 1024],
 ];
 
 const reference = outcomes(compile(bytes), calls);
@@ -125,6 +138,8 @@ test('check optimization on the interpreter: same outcomes, strict mode, valid S
   const kinds = c.ir.fns.flatMap(f => f.values().map(v => v.kind));
   assert.ok(kinds.includes('mem.checks'), 'some checks merged');
   assert.ok(kinds.includes('mem.inbounds'), 'some loops versioned');
+  const negFn = c.ir.fns.find(f => f.values().some(v => v.kind === 'i32.const' && v.attrs.value === 1024))!;
+  assert.ok(negFn.values().some(v => v.kind === 'mem.inbounds'), 'the negative-index loop versioned (a uniformly wrapping range)');
   assert.deepEqual(outcomes(c, calls), reference);
 });
 
@@ -144,3 +159,29 @@ for (const [suite, name] of [
     assert.deepEqual(r.failures, []);
     assert.ok(r.passed > 0);
   });
+
+test('version-loops leaves alone a loop that the entry does not reach', () => {
+  // f(p): 0 when p = 0, else a loop adding 1 to mem[p] 8 times (its check's address is invariant, so it qualifies).
+  // The entry's branch is then made a jump to the return, so the loop is reached from nowhere: the loops still list it
+  // (an unreached block that branches to itself), cloneLoop copies only reached blocks, and versionOne used to hoist
+  // the loop's check anyway ("Cannot read properties of undefined (reading 'erase')"; RV32's inlining made such
+  // loops, ctk-c's pr55875). Nothing is versioned now, and the check stays.
+  const loop = [I.loop(), I.get(0), I.get(0), I.load(0), I.i32(1), I['i32.add'], I.store(0),
+    I.get(1), I.i32(1), I['i32.add'], I.tee(1), I.i32(8), I['i32.ne'], I.br_if(0), I.end];
+  const m = wasm({
+    types: [[['i32'], ['i32']]],
+    memory: 1,
+    funcs: [{ type: 0, locals: ['i32'], export: 'f', body: [I.get(0), I['i32.eqz'], I.if(), I.i32(0), I.return, I.end, ...loop, I.get(1)] }],
+  });
+  const c = compile(m);
+  const f = c.ir.fns[0];
+  const br = f.entry.terminator!;
+  const [ret] = br.edges as { block: (typeof f.blocks)[number]; args: never[] }[];
+  f.builder(br).jump(ret.block.to(...ret.args));
+  br.erase();
+  c.ir.apply(boundsChecks);
+  c.ir.apply(checkOpt);
+  const kinds = f.values().map(v => v.kind);
+  assert.ok(!kinds.includes('mem.inbounds'), 'nothing versioned');
+  assert.ok(kinds.includes('mem.check') || kinds.includes('mem.checks'), 'the check stays');
+});

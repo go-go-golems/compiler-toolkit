@@ -20,3 +20,12 @@
 - Benchmarks also built with `-msimd128` (`<name>.simd.wasm`), compiled in both builds, checksums equal to native and
   wazero; `bench/run.ts --simd`.
 - `test/simd-x64.test.ts`; scripts 20-23; reference section "x86-64 (S2)"; CTK-006 ABI document section "v128 values".
+
+## 2026-12-06 (S3, RV32)
+
+- SIMD on the RV32 backend by splitting every v128 into four i32 words (`apps/wasm/src/rv32/v128.ts`, the first stage
+  of RV32 legalization, only on modules with a v128); lanes become scalar i32/i64/f32/f64 ops for the existing passes.
+- The v128 ABI (four consecutive i32 places, 16-byte globals, 0xfd0c initializers) in `boundary.ts`, the selector,
+  `abi.ts`, `module.ts` and the emulator runtime; the RV32 emulator spec host compares v128 results lane by lane.
+- Both RV32 engines pass v2 52811, 0 failed, nothing unsupported; non-SIMD images byte-identical.
+- Tests `test/rv32-simd.test.ts`, `test/simd-harness.ts`; scripts 04-07.

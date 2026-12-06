@@ -159,3 +159,64 @@ not touch the register allocator, which the crash fixer is still changing. S2 (x
 
 ### Technical details
 - N/A
+
+## Step 3: S3 verified; S2 started; S4 (PIE) set up
+
+S3 (SIMD on RV32, diary `03-diary-rv32.md`) splits every v128 into four i32 words, in a new first stage of the RV32 legalization. All
+of v2, SIMD included, passes on the RV32 legalization and on the RV32 emulator. I reran its gates on 8a27d47 and got its numbers. S2
+(x86-64) started on `ctk-009/simd` after PR #5's crash fixes were merged into it (c7c751e). S4 (PIE) starts on `ctk-009/pie`, made
+from this branch.
+
+### Evidence and commits
+- **S3's commits:** d5a2b35 (merge of `ctk-007/fix-backend-crashes`), df2b5f2 (the split, tests), 8a27d47 (docs, scripts 04–07,
+  diary).
+- **My run** (scratchpad `s3-verify/`):
+  - `npm test`: apps/wasm 232/232 in both modes;
+  - interpreter: v1 18830 and v2 52811 passed, 0 failed;
+  - native: v1 18830 and v2 28133 passed, 0 failed; 24678 unsupported (SIMD, S2's part);
+  - `spec:rv32` and `spec:rv32-emu`: v1 18830 and v2 52811 passed, 0 failed, nothing unsupported.
+- **S3's other evidence:**
+  - the 13 RV32 images are byte-identical to `ctk-007/fix-backend-crashes`;
+  - the x86-64 fingerprint is unchanged;
+  - 231/231 ctk-c library and c-testsuite modules compile on rv32;
+  - its mutation script catches 15 of 15 wrong lowerings; the spec suite alone catches 10.
+
+### Noteworthy decisions or failures
+- **No speedup from the split:** clang's `-msimd128` benchmarks run correctly on the RV32 emulator, but the P4 model gives the 9
+  modules with SIMD a geomean of 1.020× the scalar build's cycles. sha256 is at 1.161×, from lane moves. Speed has to come from PIE.
+- **Diary numbering:** S2's diary on `ctk-009/simd` is numbered 04, because S3's on this branch is 03. S4's will be 05.
+
+### Remaining requirements and next action
+- **S4:** probe PIE on the board, add it to `packages/rv32`, then decide on the lowering from measured costs.
+- **Later:** merge `ctk-009/simd-rv32` into `ctk-009/simd` once S2 is done.
+
+## Step 4: S2 verified; x86-64 and RV32 SIMD merged; v2 52811 on all five engines
+
+S2 (x86-64, diary `04-diary-x86-64.md`) lowers all 236 SIMD instructions to SSE4.1, with v128 in the float register class. A
+function that holds a v128 gets 16-byte spill slots and gives up xmm14, so scalar code is unchanged. I reran its gates, then merged
+S3's `ctk-009/simd-rv32` into this branch. The merged branch passes the whole spec suite, SIMD included, on every engine.
+
+### Evidence and commits
+- **S2's commits:** e02a2c6 (code, tests, docs, scripts 20–23), 81e3c23 (diary).
+- **My run on 81e3c23** (scratchpad `s2-verify/`):
+  - `npm test`: apps/wasm 187/187 in both modes;
+  - interpreter, native and native `--checked`: v1 18830 and v2 52811 passed, 0 failed, nothing unsupported;
+  - bench build with 13 `.simd.so` files per build; scalar quick checksums 13/13;
+  - `scripts/22-simd-checksums.sh`: all 13 SIMD modules agree with native for ours+simd, ours-checked+simd and wazero-compiler+simd.
+- **The merge of `ctk-009/simd-rv32`:**
+  - **Conflicts:** `test/simd.test.ts`, where S2 tested "RV32 refuses, x86-64 compiles" and S3 tested "x86-64 refuses, RV32 runs"; now
+    the test checks that both backends compile a SIMD module. Also `changelog.md`, `tasks.md` and `reference/01-simd-in-the-ir.md`,
+    where I kept both sides: the "x86-64 (S2)" and "RV32 (S3)" sections and both RelatedFiles lists.
+  - **Gates on the merge** (scratchpad `merge-verify/`): `npm test` 242/242 in both modes; interpreter, native, native
+    `--checked`, rv32 and rv32-emu all at v1 18830 and v2 52811 passed, 0 failed.
+
+### Noteworthy decisions or failures
+- **Not timed yet:** S2 did not time anything, because three agents share the machine. The timed table (`bench/run.ts --simd`) waits for a quiet machine.
+- **Cheap wins S2 found:**
+  - keep loop-invariant `v128.const` values in registers; jacobi2d reloads its 0.2 splat every iteration;
+  - fold loads into SSE operands;
+  - let `opt/checks.ts` merge checks across SIMD loads.
+
+### Remaining requirements and next action
+- Run the timed table on a quiet machine. S4 (PIE, on `ctk-009/pie`, made from S3's branch) is running.
+- A PR for CTK-009 once S4 has decided, stacked on #6 since it carries the RV32 backend.

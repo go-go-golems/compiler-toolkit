@@ -293,3 +293,82 @@ faster than WAMR on 11 of 13. The whole spec suite ran on the board, with 2 fail
 
 ### Technical details
 - N/A
+
+## Step 5: R4 verified: ours 1.07× native on the board, at or below WAMR AOT on every benchmark
+
+The R4 agent finished (diary 07, Steps 1–12, branch `ctk-007/rv32-r4` at 076053c). It took our code from 1.25× native
+to 1.07× native on the board. That is 0.855 of R3's cycles and 0.67 of WAMR AOT's, and ours is now at or below WAMR on
+all 13 benchmarks. I reviewed its change to the shared optimizer, ran every gate on the host, and reproduced six
+benchmarks and a spec subset on the board.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1 and Step 3.
+**Assistant interpretation:** Verify R4 before reporting it.
+**Inferred user intent:** A competitive RV32 compiler, with numbers that hold up.
+**Commit (code):** N/A (verification)
+
+### What I did
+- **Review of the shared optimizer change** (`opt/ranges.ts`, `opt/checks.ts`, 5549b85).
+  - In `ranges.ts`, an `i32.add` whose smallest sum is already above `2^32 − 1` gives the interval of the sums minus
+    `2^32`. Every sum is below `2^33 − 1`, so it wraps exactly once.
+  - In `checks.ts`, `decompose` and `versionOne` accept a part, or a part plus an item's constant, when all its sums
+    wrap; when only some wrap, `n` is set to `Infinity`. The runtime test `base + n ≤ memsize < 2^32` then forces
+    `u32(base + p + c) = base + p + c − wraps` exactly, and the lower bound is `≥ 0`, because a wrap is subtracted
+    only when the smallest sum reaches `2^32`.
+  
+  I found nothing wrong.
+- **Host gates,** at 076053c after `npm ci`:
+  - `npm test`: 9 suites, 0 failures;
+  - `spec`, `spec:native`, `spec:native -- --checked`, `spec:rv32` and `spec:rv32-emu`: each v1 18830 and v2 27343
+    passed, 0 failed;
+  - `bench:build` and CTK-006 `scripts/06-quick-checksums.sh`: all 13 ok, in both builds.
+- **Board,** lease `coordinator` 03:17:59–03:20:28:
+  - `72-r3-firmware.sh engines --flash` gave "Hash of data verified". I rebuilt the images with `p4.ts ours-build`.
+  - `p4.ts ours NAME N 1 5`, median Mcycles, mine (R4's table):
+
+    | | mine | R4's table |
+    |---|---:|---:|
+    | fib | 306.66 | 306.7 |
+    | crc32 | 370.96 | 371.0 |
+    | sha256 | 335.62 | 335.6 |
+    | xorshift64 | 351.26 | 351.3 |
+    | binary_trees | 705.87 | 705.9 |
+    | fannkuch | 489.45 | 489.5 |
+    
+    Checksums agree in every run.
+  - `npm run spec:rv32-board -- v2 i32 i64 f32 f64 memory traps linking call_indirect`: "v2: 6287 passed, 0 failed
+    … scripts failing: none".
+
+### Why
+- R4 changed a pass shared with x86-64, and its result is the project's headline number.
+
+### What worked
+- Everything above.
+
+### What didn't work
+- N/A
+
+### What I learned
+- The board gives the same cycle count to 0.05 % across sessions and reflashes. One board session is enough to check a
+  table.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- fib runs at 0.84× native because R4 inlines one level of direct recursion, which gcc -O2 did not do for this
+  source. The transformation is semantics-preserving, but it is the main reason fib beats native.
+- `ours-suite` writes to today's file name and overwrote R3's committed runs file during R4's sessions. R4 restored it
+  each time. The tool should not overwrite.
+
+### What should be done in the future
+- The vault report for R4.
+- R5 candidates, from R4's list: the native address as an IR value (shared by a load and a store to the same address);
+  versioning loops whose two induction variables converge (fannkuch); binary_trees' frames; quicksort.
+
+### Code review instructions
+- `git -C …/compiler-toolkit-wt/rv32-r4 log --oneline b7e566e..076053c`; the table is
+  `apps/wasm/bench/results/2026-12-06-picocalc-p4-ours-r4.md`.
+
+### Technical details
+- N/A

@@ -904,3 +904,39 @@ should be done in the future"). Target-independent, so the RV32 backend can use 
 ### Technical details
 - Interface: `Induction` gains `exact: boolean` (opt/ranges.ts, my file in this phase); no change in `common/` or
   `Target`. The RV32 pipeline does not run `unrollLoops`; it can, before its legalizations.
+
+## Step 11: Alternating runs of Steps 9 and 10 against native
+
+Unrolling shows in time: plain 1.175 → 1.126 × native (geometric mean of minimums), checked 1.205 → 1.188; by
+medians 1.143 → 1.118 and 1.178 → 1.134.
+
+### Evidence and commits
+- `09-ab.ts --rounds 3 --runs 3 native=apps/wasm/bench/out s9=… s10=… s9c=… s10c=…` (s9: commit 278b121's build,
+  s10: fa698a0's), under the marker (`… A/B native vs steps 9 and 10`), 00:26:54–00:36:35. Load 3.75, 3.95, 3.34 at
+  the start (`ps`: a CTK-008 `node` test at 99 %, another agent's `node` at 82 %), 4.08, 3.89, 3.58 at the end.
+  Minimum over 3 rounds, ratio to native:
+
+| benchmark | s9 | s10 | s9c | s10c |
+|---|---:|---:|---:|---:|
+| fib | 1.00 | 0.98 | 1.02 | 1.01 |
+| sieve | 1.14 | 1.12 | 1.34 | 1.35 |
+| matmul | 2.10 | 1.70 | 1.86 | 1.71 |
+| nbody | 1.19 | 1.16 | 1.30 | 1.26 |
+| mandelbrot | 1.03 | 1.00 | 1.00 | 1.03 |
+| fannkuch | 0.99 | 0.96 | 0.98 | 1.00 |
+| sha256 | 1.24 | 1.13 | 1.20 | 1.21 |
+| chacha20 | 1.32 | 1.30 | 1.34 | 1.39 |
+| crc32 | 1.01 | 1.00 | 1.02 | 1.01 |
+| quicksort | 1.15 | 1.09 | 1.19 | 1.18 |
+| xorshift64 | 0.94 | 0.93 | 0.96 | 0.95 |
+| jacobi2d | 2.09 | 1.85 | 1.90 | 1.85 |
+| binary_trees | 0.76 | 0.80 | 0.98 | 0.90 |
+| **geomean (min)** | 1.175 | 1.126 | 1.205 | 1.188 |
+| geomean (med) | 1.143 | 1.118 | 1.178 | 1.134 |
+
+### Noteworthy decisions or failures
+- s9's matmul (2.10) is s5's code for that loop (1.68 in Step 9's session): the noise of a row is still ±20 %; the
+  geomeans move by about 4 % (plain) and 2–4 % (checked), larger than the s5/s8 difference of Step 9.
+
+### Remaining requirements and next action
+- The final table (run.ts, native, native-novec, wazero-compiler, ours, ours-checked).

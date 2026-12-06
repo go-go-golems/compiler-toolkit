@@ -57,9 +57,10 @@
   - [x] libc: the POSIX layer of quickjs-libc.c (26be527); harness: stderrEmpty, runtime before the reference .so (50d64e8); CTK_NO_TIMING_WAIT (302ef96)
   - [x] Native gcc qjs as the third oracle: the Makefile's tests all pass
   - [x] The dispatch fix cherry-picked (65d80f5, from 05c4489); native: all 8 runs pass, hello.js on rv32emu equals the reference
-  - [ ] The full campaign on interp, native, rv32emu on uu (40-minute timeouts until the switch br_table lowering)
-  - [ ] Deep recursion on the native engine traps (machine stack) where clang's build throws InternalError: report
-  - [ ] Timing: scripts 61-63 (gcc, clang, clang wasm32, ctk-c on uu's timing CPU)
+  - [x] The full campaign on interp, native, rv32emu on uu: 8/8 on each, and 8/8 reference (diary 06 Step 12)
+  - [x] Deep recursion: frames on both backends (script 65), depth per engine (66); RV32 slot coalescing (949378e) took JS_CallInternal 3,104 -> 752 B
+  - [ ] Frame address that sees the machine stack (diary 06 Step 9 idea; not built)
+  - [x] Timing: scripts 61-63 on uu CPU 15; toolkit bundles gcc 1.00, clang 0.98, clang wasm32 1.28, ctk-c 2.22 (diary 06 Step 11)
   - [x] The toolkit's tests (quickjs-check.mjs bundles) on ctk-c's qjs (script 64): 36 tests, both modes, native engine
   - [ ] Board: the P4 firmware's WASI lacks the 12 file calls qjs imports
 - [ ] Rung 9: MicroPython: the .exp tests; ctk-c mode that keeps pointers visible to a conservative GC

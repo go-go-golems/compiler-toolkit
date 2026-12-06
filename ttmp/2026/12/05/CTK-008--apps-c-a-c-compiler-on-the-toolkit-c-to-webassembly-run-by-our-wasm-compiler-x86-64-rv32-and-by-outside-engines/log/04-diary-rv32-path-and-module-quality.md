@@ -887,3 +887,111 @@ recursion); _Generic refuses what it cannot tell apart"
 
 ### Technical details
 - N/A
+
+## Step 14: Pass 5, CSE of loads, with CSE walked in evaluation order (8725591): sha256 1.13 → 1.05
+
+The rule "an occurrence in a statement that writes one of its locals is not used" was too coarse for loads. In
+`v[j + 1] = v[j]` the store comes after the load, but it is in the same statement. CSE now walks each region in
+evaluation order (operands first, left to right) and ends reuses exactly where something changes: a
+`local.set`/`tee` ends those of expressions reading that local, and a store, call or `memory.copy/fill/grow` ends
+those of every load. A load from a pure address is a candidate like arithmetic is.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** A further pass by expected gain.
+**Inferred user intent:** As Step 7.
+**Commit (code):** 8725591 — "ctk-c: CSE of loads (between stores and calls), with CSE walked in evaluation order;
+README and tasks for C3"
+
+### What I did
+- `cse.ts`:
+  - `cseRound` walks each region in evaluation order and kills as described;
+  - a nested `blk`/`loop`/`if` arm is queued as a region of its own, and once passed it kills what it writes
+    (`writesOf`, `killsMem`);
+  - the memory writers are exactly wir.ts's STORES, `call`, `call_indirect` and `memory.copy/fill/grow`;
+  - `PassOptions.loads`.
+- Written in a scratch copy while the previous gate run was going (the gates compile from the live sources), and
+  installed after it finished.
+- Gates: apps/c 124/124 in both modes; c-testsuite native 217 and rv32emu 217; torture native 1455 (abort 4,
+  trap 1, as before).
+- README: four engines, the passes, the RV32 tables, the corpus counts, the known gaps. tasks.md: a C3 section.
+
+### Why
+- Exact: a reused load reads the same address as the first evaluation, which did not trap, with no write to memory
+  in between. No alias analysis: every store kills every load.
+
+### What worked
+- Model at n/8, over clang: sha256 1.051 (1.131), binary_trees 1.095 (1.178), chacha20 0.871 (0.880); geomean
+  1.0631.
+
+### What didn't work
+- quicksort's insertion sort was the reason I tried this, and it is unchanged. The second load of `v[j]` is in
+  another region: the loop condition's `j >= lo && v[j] > x` puts it in an `if` arm, and the reuse would cross the
+  back edge (clang gets it from loop rotation).
+
+### What I learned
+- Five images changed (binary_trees, chacha20, crc32, nbody, sha256); comparing the images with `cmp` against the
+  previous set shows where a pass did anything before running the model.
+
+### What was tricky to build
+- A nested region inside an expression (a statement expression's `blk`) is walked later, but its effects must end
+  reuses at the point where it runs; the walk kills at that point.
+
+### What warrants a second pair of eyes
+- `volatile` is not in CType, so two reads of a volatile object can become one. In wasm nothing outside the program
+  can change memory between them (no devices, signals or shared memory here). The README says so under known gaps.
+
+### What should be done in the future
+- Reuse across a back edge (quicksort).
+
+### Code review instructions
+- `apps/c/src/cse.ts` `cseRound`.
+
+### Technical details
+- N/A
+
+## Step 15: Peeling the first iteration of an accumulator loop: fib 1.21 → 1.07
+
+From Step 11: clang tests fib's base case before its prologue, and ours tests it at the loop header after the
+prologue. tre.ts now runs the first iteration as a copy before the loop, for bodies of up to 80 nodes. In the copy
+the accumulator is 0, so a return returns its value unchanged, and a site leaves the copy's block into the loop.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** As Step 11.
+**Inferred user intent:** As Step 7.
+**Commit (code):** see Step 16.
+
+### What I did
+- `tre.ts`:
+  - the copy's labels are renumbered, and the loop's label maps to the new block's;
+  - `return acc + v` becomes `return v`, and `acc = acc + x` becomes `acc = x`.
+- The test program (Step 11): the same output at -O0 and -O1 on interp, native and rv32emu.
+
+### Why
+- With no call before it, the backend can return from the base case without saving registers.
+
+### What worked
+- Model at n/8, over clang: fib 1.066 (1.210), binary_trees 1.087 (1.095).
+
+### What didn't work
+- N/A
+
+### What I learned
+- N/A
+
+### What was tricky to build
+- Labels: the copy and the original are disjoint subtrees, so equal label ids would probably be fine, but
+  renumbering removes the question.
+
+### What warrants a second pair of eyes
+- Code size: the copied body (fib's image 976 → 1056 bytes of code). Hence the 80-node limit.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `apps/c/src/tre.ts`, the end of `treFunction`.
+
+### Technical details
+- N/A

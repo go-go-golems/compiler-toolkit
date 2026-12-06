@@ -50,7 +50,7 @@
 - [x] Pass: CSE of loads between stores and calls (cse.ts)
 - [x] c-testsuite 00219 refused instead of a wrong answer (_Generic and __builtin_types_compatible_p with qualifiers below the top level)
 - [ ] Qualifiers in CType (would make _Generic exact)
-- [ ] Peel the first iteration of an accumulator loop (fib: clang tests the base case before the prologue)
+- [x] Peel the first iteration of an accumulator loop (tre.ts; fib 1.21 -> 1.07 of clang on the model)
 - [ ] Load reuse across a loop's back edge (quicksort's insertion sort loads v[j] twice an iteration)
 - [ ] Strength reduction of induction variables (fannkuch's flip loop: 20 instructions against clang's 14)
 - [ ] GCC torture on rv32emu

@@ -102,11 +102,50 @@ export function treFunction(f: FuncOut): boolean {
   const root = f.root;
   const stmts = [...root.args];
   const zero = rt === 'i32' ? 0 : 0n;
+  // a small body runs its first iteration as a copy before the loop (peeled): there the accumulator is 0, so a return
+  // returns its value as it is, and a site leaves the copy's block for the loop. The base case of a recursion is then
+  // tested before the first call, where the backend has not saved any register yet (clang's fib has that shape).
+  const B = L + 1;
+  const peel = stmts.reduce((n, v) => n + size(v), 0) <= PEEL_NODES;
+  const labels = new Map<number, number>([[L, B]]);
+  if (peel) {
+    let next = B + 1;
+    for (const v of stmts) for (const l of defined(v)) labels.set(l, next++);
+  }
+  const relabel = (a: Record<string, any>): Record<string, any> => {
+    const o = { ...a };
+    if (typeof o.label === 'number' && labels.has(o.label)) o.label = labels.get(o.label);
+    if (Array.isArray(o.labels)) o.labels = o.labels.map((l: number) => labels.get(l) ?? l);
+    if (typeof o.dflt === 'number' && labels.has(o.dflt)) o.dflt = labels.get(o.dflt);
+    return o;
+  };
+  const isAcc = (v: Node) => v.kind === 'local.get' && (v.attrs as { local: number }).local === acc;
+  const copy = (b: any, v: Node): Node => {
+    // acc + v → v, and acc = acc + x → acc = x (the accumulator is 0 in the first iteration)
+    if ((v.kind === 'return' || (v.kind === 'local.set' && (v.attrs as { local: number }).local === acc)) && v.args[0]?.kind === add && isAcc(v.args[0].args[0])) {
+      const inner = copy(b, v.args[0].args[1]);
+      at(b, v);
+      return v.kind === 'return' ? b.return(inner) : b['local.set'](inner, { local: acc });
+    }
+    const kids = v.args.map((a: Node) => copy(b, a));
+    at(b, v);
+    return b[v.kind](...kids, relabel(v.attrs as Record<string, any>));
+  };
   f.root = root.replaceWith((b: any) => {
     at(b, root);
-    return b.seq(b['local.set'](b[`${rt}.const`]({ value: zero }), { local: acc }), b.loop(b.seq(...stmts), { label: L, type: '' }), b.unreachable());
+    const first = peel ? [b.blk(...stmts.map(v => copy(b, v)), { label: B, type: '' })] : [];
+    return b.seq(b['local.set'](b[`${rt}.const`]({ value: zero }), { local: acc }), ...first, b.loop(b.seq(...stmts), { label: L, type: '' }), b.unreachable());
   });
   return true;
+}
+
+const PEEL_NODES = 80;
+const size = (v: Node): number => 1 + v.args.reduce((n: number, a: Node) => n + size(a), 0);
+/** the labels the blk, loop and if nodes of a tree define */
+function defined(v: Node, out: number[] = []): number[] {
+  if (v.kind === 'blk' || v.kind === 'loop' || v.kind === 'if') out.push((v.attrs as { label: number }).label);
+  for (const a of v.args) defined(a, out);
+  return out;
 }
 
 export function tre(m: ModuleOut): number {

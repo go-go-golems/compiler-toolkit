@@ -891,8 +891,31 @@ opcode's.
 
 ### 7.2 The first new passes, by expected value
 
-The order follows CTK-014's knockouts and decomposition. CTK-014 has no ranked list yet, so the order should be checked
-against it when it lands.
+The order follows CTK-014's knockouts and decomposition.
+
+> **Update 2026-12-06, CTK-014's final ranking.** Source: `ctk-014/gaps`,
+> `design-doc/01-our-gaps-with-upstream-llvm-…md`. It confirms the order below, with three changes.
+>
+> - **In step 2, the copy expansion is the valuable half; SROA is not.** Expanding constant-size `memory.copy` and
+>   `memory.fill` into loads and stores is CTK-014's top item. Its `inlineCopy` prototype, off by default in ctk-c,
+>   takes gap 1 from 1.52 to 1.39, makes Lua 6–25 % faster, and cuts wikisort's Ir ratio from 7.0 to 2.2. SROA after
+>   mem2reg knocks out at 0.998, so it comes later, if at all.
+>   - On RV32, expand into 4-byte pieces, or let the backend inline small copies: each inlined access has its own bounds
+>     check, and luaV_execute grew 85,532 → 87,308 bytes with 8-byte pieces.
+> - **Jump threading with CVP** moves up to right after the inliner. In LLVM it is worth 1.046 overall, lua-fib 1.162
+>   and QuickJS 1.083.
+> - **LICM** knocks out at 0.994 on the real programs; it stays only as part of loop rotation for the kernels. Loop
+>   rotation, unrolling, LFTR and strength reduction are worth 1.089 on the kernels but 1.009 on the real programs.
+>
+> **The dispatch is confirmed as the main cause.** luaV_execute keeps 73 values live at the dispatch head and
+> sqlite3VdbeExec 102, against clang's 4 and 10. That gives 806 spills and 4,410 reloads on RV32 against 116 and 261.
+> Turning off ctk-c's passes or the backend's inliner changes the spill counts by less than 2 %. Step 1 therefore stays
+> first.
+>
+> **Backend items outside mid,** to schedule after phase 1:
+> - RV32's out-of-line bounds-check slow paths, shared (37–41 % of big functions' bytes);
+> - x86-64 address folding and peepholes (zlib's longest_match: 6 instructions per byte compare against clang's 3);
+> - RV32 nativ.ts accepting non-constant loop starts (quicksort −7 to −11 %).
 
 1. **The C → mid lowering itself.** It removes the basic-block scheme: 1.89× on goto-all kernels, and 57–76 % of Lua's
    excess. Not a pass, but first.

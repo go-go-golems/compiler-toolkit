@@ -552,3 +552,355 @@ second timed workload"
 ### Technical details
 - The probe:
   `printf 'function r(n){return n?1+r(n-1):0}\ntry{print(r(%d))}catch(e){print("caught", e.message)}\n'`.
+
+## Step 7: The offset-fold fix and the switch br_table, cherry-picked; everything restarted on them
+
+The coordinator sent two more ctk-c commits from ctk-011/sqlite-lua, and I cherry-picked both:
+- 8b7d3e7: an `x + c` is folded into a load's offset only where the address cannot wrap.
+- 8f13515: a dense switch in a basic-block-scheme function becomes one br_table.
+
+With them, qjs is 691,660 bytes. All seven tests and hello.js still pass on the native engine, and the toolkit's
+bundles still pass. The jobs started on the older compiler were stopped and started again on the new HEAD: the
+uu campaign, the gates and the timing.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** The coordinator: "two more ctk-c commits on ctk-011/sqlite-lua to cherry-pick (-x),
+in this order: 8b7d3e7 … 8f13515 … gate after picking these".
+**Inferred user intent:** Every agent's QuickJS runs on the same, fixed compiler. The interpreter's dispatch should
+stop being a compare chain.
+**Commit (code):** 5c01e60 — cherry-pick of 8b7d3e7 "ctk-c: fold a constant into a load's or store's offset only
+when the address cannot wrap"; 378e970 — cherry-pick of 8f13515 "ctk-c: a dense switch in the basic-block scheme is
+one br_table when its targets follow it"
+
+### What I did
+- `git cherry-pick -x 8b7d3e7 8f13515`: both applied cleanly (auto-merged apps/c/README.md and codegen.ts).
+- Rebuilt qjs with `cli.ts`: 691,660 bytes, against 697,187 before the switch lowering. The native compile took
+  25.3 s.
+- Native engine:
+  - hello.js is identical to the reference.
+  - All seven tests exit 0 with an empty stderr. test_builtin takes 213 ms, against 360 ms before.
+  - The depth probe gives the same result as before: 5,000 levels return, and 5,500 traps.
+- The toolkit's bundles on ctk-c's qjs (native engine): 36 tests, `failed 0` in both modes, 16.1 s on the laptop
+  (27.1 s before). These are laptop wall times, an observation and not a timing.
+- RV32 emulator, the depth probe, before the cherry-picks: `ok 250`, then `wasm trap: call stack exhausted`.
+  - The emulator's machine stack is 1 MiB: `apps/wasm/src/backend/rv32/emu.ts`, `stack: [0x30000000, 1 << 20]`.
+  - So ctk-c's QuickJS takes about 2–4 KB of RV32 stack for each JavaScript call level.
+  - The P4's map gives the stack 256 KiB (`stack: [0x4ff40000, 0x40000]`). That is roughly 60–120 levels, while
+    QuickJS's own check watches only the shadow stack.
+- Stopped the jobs that ran the old compiler:
+  - the uu campaign on all three engines (10 runs had finished, all exit 0; test_closure on rv32emu took 351 s,
+    test_language on interp 25 s);
+  - the timing run, which was still in its build step;
+  - the gate on 7e11264, which was in apps/c's tests and had passed 28/36/36/230 so far.
+- Killed their remote processes by pid.
+- Started the jobs again on 378e970:
+  - the gates: an export, the coordinator's 17-uu.sh and 18-uu-gates.sh, then my 60;
+  - the campaign: `realworld.ts all --engines interp,native,rv32emu --jobs 4 quickjs` in ~/ctk-uu/quickjs-run;
+  - the timing: `61-quickjs-timing.sh $PWD 3`.
+
+### Why
+- Gates and timings must describe the compiler on this branch's HEAD.
+
+### What worked
+- The cherry-picks and the native results above.
+
+### What didn't work
+- I tried to kill the gate processes on uu by matching `*"18-uu-gates.sh quickjs"*` in their command lines. The
+  match included my own ssh shell, so it killed it: `Exit code 255`, after it had killed the gate's processes. This
+  is the self-matching hazard again. Next time I list the processes first and kill them by pid.
+- `rm -rf out/realworld/quickjs` inside an ssh `bash -c` script was refused by the safety check, which could not
+  read the script. I dropped it: run.ts clears each run's directory when the run starts (`rmSync(t.dir, …)`,
+  run.ts line 143).
+
+### What I learned
+- On the board, deep recursion is the first wall after the WASI calls. JS_CallInternal is a large function, and
+  each nested JavaScript call costs kilobytes of machine stack. A recursion of 100 or more levels, which is plain
+  JavaScript, would trap on the P4's 256 KiB stack.
+
+### What was tricky to build
+- N/A.
+
+### What warrants a second pair of eyes
+- Whether the rv32 backend's frame for JS_CallInternal is reasonable. It has hundreds of wasm locals. The register
+  allocator's spill area sets the per-call cost.
+
+### What should be done in the future
+- Measure the RV32 frame size of JS_CallInternal from the backend's output (the prologue's `addi sp, sp, -N`).
+
+### Code review instructions
+- `git show 5c01e60 378e970` (the coordinator's commits, reviewed there).
+
+### Technical details
+- The RV32 depth probe:
+  `for(const n of [250,500,1000,…]){try{r(n);print("ok",n)}catch(e){print("caught",n,e.message);break}}`.
+
+## Step 8: Toward rung 15 — the toolkit's own tests on ctk-c's QuickJS
+
+The toolkit's own tests now run on a JavaScript engine that ctk-c built, with the type annotations stripped. This is
+the first step toward rung 15, where ctk-c runs on ctk-c's QuickJS. The coordinator asked for this step to be
+recorded on its own.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1. The coordinator: "very good, especially the toolkit's own tests on ctk-c's
+qjs. Put that in your diary as the first step toward rung 15."
+**Assistant interpretation:** Record what ran and how to repeat it, as the starting point of rung 15.
+**Inferred user intent:** The compiler-toolkit compiles itself, through C and through QuickJS.
+**Commit (code):** 7e11264 (64-qjs-runner.sh); the compiler as of 378e970
+
+### What I did
+- Ran the toolkit's test files (`packages/toolkit/test/{blocks,examples,more,types}.test.ts`) through
+  `packages/toolkit/scripts/quickjs-check.mjs`.
+  - That script takes the TypeScript from `node:module`'s `stripTypeScriptTypes`.
+  - It bundles each test file with the toolkit sources it imports into one plain script.
+  - It runs that script under `$QJS` with checks off, then on.
+- `QJS=scripts/64-qjs-runner.sh` with `QJS_ENGINE=native QJS_MODULE=qjs3.so`: ctk-c's QuickJS 2026-06-04,
+  compiled by apps/wasm's x86-64 backend and run by ctkc-wasi.
+- Result: blocks 4, examples 13, more 14 and types 5 tests, each `passed N, failed 0`, in both modes.
+- The same with `QJS_STACK=57344`, the 56 KB JavaScript stack of gb-riscv32's P4 QuickJS: all passed.
+- On the laptop (an observation, not a timing):
+
+  | build | before the switch br_table | after it |
+  |---|---|---|
+  | ctk-c's qjs on the native engine | 27.1 s | 16.1 s |
+  | clang's reference | 5.9 s | – |
+  | native gcc qjs | 6.9 s | – |
+
+### Why
+- Rung 15 needs the toolkit and apps/c's compiler to run on QuickJS. The toolkit's tests are the smallest part of
+  that, and they already pass.
+
+### What worked
+- Everything above, with no change to the toolkit.
+
+### What didn't work
+- N/A.
+
+### What I learned
+- The toolkit's bundles exercise closures, classes, Maps, generators and BigInt. ctk-c's QuickJS runs all of them
+  correctly.
+
+### What was tricky to build
+- N/A.
+
+### What warrants a second pair of eyes
+- N/A.
+
+### What should be done in the future
+- The next steps toward rung 15:
+  - Bundle apps/c's compiler the same way, with its imports of apps/wasm's decoder and validator.
+  - Compile a C file with it on ctk-c's QuickJS.
+  - Compare the module with the one node produces.
+- The 2 MiB shadow stack and the native stack are the limits to watch, because the compiler's recursive descent
+  goes deep (Step 9).
+
+### Code review instructions
+- `OUT=$scratch QJS_ENGINE=native QJS_MODULE=$qjs.so QJS=$PWD/ttmp/…/scripts/64-qjs-runner.sh node
+  packages/toolkit/scripts/quickjs-check.mjs`. Build the .so with
+  `63-quickjs-timing.ts so qjs.wasm qjs.so`.
+
+### Technical details
+- N/A.
+
+## Step 9: Stack frames on both backends, recursion depth per engine, and the stack limit QuickJS would need
+
+QuickJS checks for stack overflow by comparing `__builtin_frame_address(0)` with a limit. Under ctk-c that address
+is the shadow stack in linear memory. Every JavaScript call also nests JS_CallInternal once on the engine's machine
+stack, so the machine stack can run out first. I compared both builds' machine frames on apps/wasm's RV32 and
+x86-64 backends with a new script, 65-frames.ts, and measured how deep JavaScript recursion goes on each engine with
+the default stacks, using script 66.
+
+JS_CallInternal's frame:
+
+| backend | ctk-c | clang |
+|---|---|---|
+| RV32 | 3,104 B | 624 B |
+| x86-64 | 1,584 B | 1,456 B |
+
+The x86-64 backend coalesces spill slots (`coalesceSlots`, common/slots.ts); the RV32 backend does not call it. With
+QuickJS's default limit of 1 MiB, the emulator traps after 330 levels of recursion with ctk-c's build and after 1,660
+with clang's. Both trap before QuickJS throws. The coordinator logged stack-slot sharing as a backend item for
+another agent; I did not change it.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1. The coordinator: "please finish the comparison script with clang's numbers.
+Record the top 20 functions by frame size for both builds, on RV32 and x86-64, so the backend work has a measured
+target. Do not start on stack-slot sharing in apps/wasm's allocators yourself. … For the board, note the recursion
+depth each engine reaches with the default stacks, and what JS_SetMaxStackSize would need to be for QuickJS to throw
+InternalError before the native stack traps. That may need ctk-c's `__builtin_frame_address` to reflect more than the
+shadow stack. Write the idea down; don't build it yet."
+**Assistant interpretation:** Measure, record and propose. Make no backend changes.
+**Inferred user intent:** A measured target for the backend agent, and a known recursion limit for the board.
+**Commit (code):** pending (scripts 65 and 66, `various/06-quickjs-frames-378e970.json`)
+
+### What I did
+- `65-frames.ts` compiles each module with both backends, as the engines do:
+  - RV32: `compileRv32Image`; the frame size is the one its emitter reports.
+  - x86-64: `compileWasm`; the frame is read from the prologue it emits, as the return address plus the pushed
+    registers plus `sub rsp, N`.
+  - Names come from the name section.
+  - The modules were ctk-c's qjs (378e970, 691,660 B) and clang's reference qjs (1,071,960 B).
+  - The JSON output is `various/06-quickjs-frames-378e970.json`.
+- `66-qjs-depth.sh ENGINE MODULE LO HI STEP [LIMIT]` runs `66-qjs-depth.js`. It recurses LO, LO+STEP, and so on
+  levels deep, prints each depth it reaches, and stops at the first caught error. When the engine traps instead, the
+  last `ok` line is the deepest level reached.
+- Checked the predicted limits against the engines (the tables below).
+
+### The frames (top 20 of each build; bytes)
+
+### rv32: the 20 largest frames (bytes)
+
+| # | ctkc | bytes | clang | bytes |
+|---|---|---:|---|---:|
+| 1 | JS_CallInternal | 3104 | JS_ComputeMemoryUsage | 928 |
+| 2 | lre_exec_backtrack | 2416 | JS_CallInternal | 624 |
+| 3 | js_regexp_Symbol_replace | 800 | log_dd | 352 |
+| 4 | resolve_labels | 784 | js_regexp_Symbol_replace | 336 |
+| 5 | resolve_variables | 688 | reduce | 272 |
+| 6 | js_atod | 464 | main | 224 |
+| 7 | js_os_exec | 416 | expm1 | 224 |
+| 8 | js_regexp_Symbol_split | 400 | js_json_to_str | 208 |
+| 9 | main | 400 | js_printf_internal | 208 |
+| 10 | js_print_object | 384 | js_regexp_Symbol_split | 176 |
+| 11 | js_regexp_exec | 352 | js_array_from | 176 |
+| 12 | js_dtoa | 352 | js_array_slice | 176 |
+| 13 | js_array_from | 272 | js_promise_all | 160 |
+| 14 | js_promise_all | 272 | lre_exec | 160 |
+| 15 | JS_CopySubArray | 256 | rqsort | 160 |
+| 16 | js_json_to_str | 256 | js_regexp_exec | 144 |
+| 17 | JS_GetOwnPropertyNamesInternal | 224 | js_dtoa | 144 |
+| 18 | js_parse_function_decl2 | 224 | js_atod | 144 |
+| 19 | js_parse_destructuring_element | 208 | exp_core | 144 |
+| 20 | js_parse_statement_or_decl | 208 | JS_GetOwnPropertyNamesInternal | 128 |
+
+ctkc: 2026 functions, mean frame 36 B; clang: 1423 functions, mean frame 36 B
+JS_CallInternal: ctkc 3104 B, clang 624 B
+lre_exec_backtrack: ctkc 2416 B, clang - B
+js_call_c_function: ctkc 80 B, clang 48 B
+JS_CallFree: ctkc 32 B, clang 32 B
+js_call_bound_function: ctkc 48 B, clang 64 B
+
+### x86-64: the 20 largest frames (bytes)
+
+| # | ctkc | bytes | clang | bytes |
+|---|---|---:|---|---:|
+| 1 | JS_CallInternal | 1584 | JS_CallInternal | 1456 |
+| 2 | lre_exec_backtrack | 992 | lre_exec | 528 |
+| 3 | resolve_labels | 768 | js_create_function | 480 |
+| 4 | main | 576 | js_regexp_Symbol_replace | 448 |
+| 5 | JS_GetOwnPropertyNamesInternal | 480 | JS_ComputeMemoryUsage | 416 |
+| 6 | resolve_variables | 480 | js_printf_internal | 368 |
+| 7 | js_atod | 464 | main | 368 |
+| 8 | js_dtoa | 448 | JS_GetOwnPropertyNamesInternal | 320 |
+| 9 | js_print_object | 416 | js_parse_function_decl2 | 320 |
+| 10 | js_regexp_Symbol_replace | 416 | __ctk_format | 320 |
+| 11 | js_os_exec | 416 | rqsort | 288 |
+| 12 | js_parse_statement_or_decl | 400 | js_dtoa | 288 |
+| 13 | re_parse_term | 368 | resolve_labels | 272 |
+| 14 | js_parse_class | 336 | JS_DefineProperty | 256 |
+| 15 | js_parse_postfix_expr | 320 | js_bigint_divrem | 256 |
+| 16 | js_typed_array_indexOf | 320 | js_parse_class | 256 |
+| 17 | js_atof | 304 | unicode_sequence_prop1 | 256 |
+| 18 | js_parse_function_decl2 | 304 | js_atod | 256 |
+| 19 | JS_DefineProperty | 288 | js_json_to_str | 240 |
+| 20 | resolve_scope_var | 288 | js_parse_for_in_of | 240 |
+
+ctkc: 2026 functions, mean frame 49 B; clang: 1423 functions, mean frame 55 B
+JS_CallInternal: ctkc 1584 B, clang 1456 B
+lre_exec_backtrack: ctkc 992 B, clang - B
+js_call_c_function: ctkc 160 B, clang 96 B
+JS_CallFree: ctkc 48 B, clang 48 B
+js_call_bound_function: ctkc 96 B, clang 112 B
+
+### Recursion with the default stacks
+Measured with `66-qjs-depth.js`. QuickJS's limit is the default (JS_DEFAULT_STACK_SIZE, 1 MiB of shadow stack), and
+both modules have a 2 MiB shadow stack.
+
+| engine | machine stack | ctk-c's qjs | clang's qjs |
+|---|---|---|---|
+| native x86-64 | 8 MiB, the main thread (`ulimit -s 8192`) | ok 5,250, then **trap** "call stack exhausted" | ok 4,350, then **InternalError** at 4,400 |
+| interpreter | node's (`--stack-size=4000`), maxDepth 100,000 calls | ok 5,400, then **InternalError** at 5,500 | ok 4,300, then **InternalError** at 4,400 |
+| RV32 emulator | 1 MiB (emu.ts), minus 8 KiB of slack | ok 330, then **trap** | ok 1,660, then **trap** |
+| P4, estimated | 256 KiB (P4 layout `stack: [0x4ff40000, 0x40000]`) | about 78 levels | about 400 levels |
+
+Per level of `r(n)` recursion:
+
+| stack | ctk-c | clang | how it was measured |
+|---|---|---|---|
+| shadow | 192 B | 240 B | limit 512 KiB: ctk-c ok 2,720, clang ok 2,180; 256 KiB: ok 1,360 and 1,080 |
+| machine, x86-64 | 1.59 KB | 1.46 KB | 8 MiB / 5,275 and 8 MiB / 5,775 |
+| machine, RV32 | 3.17 KB | 0.63 KB | 1 MiB / 335 and 1 MiB / 1,665 |
+
+These match the frames of JS_CallInternal above, plus a few small helpers per level.
+
+### What JS_SetMaxStackSize (qjs `--stack-size`) would need to be
+QuickJS throws first only if its limit is below the machine trap depth times the shadow bytes per level, minus
+whatever the script itself uses.
+
+| engine | ctk-c | clang |
+|---|---|---|
+| native x86-64 | < 5,250 × 192 ≈ 1.0 MB, so the default 1 MiB traps. Checked: 917,504 throws at 4,800 and 983,040 at 5,150 | the default 1 MiB already throws (4,400 levels, below the trap at 5,775) |
+| RV32 emulator | < 330 × 192 ≈ 63 KB. To check: 57,344 should throw at about 295 levels | < 1,660 × 240 ≈ 398 KB. To check: 360,448 should throw at about 1,500 |
+| P4 (256 KiB) | about 12 KiB, which leaves about 60 levels | about 80 KiB, which leaves about 330 levels |
+
+- These numbers hold for this one shape of recursion. Other paths have other ratios of machine to shadow bytes:
+  regexp backtracking (lre_exec_backtrack: 2,416 B on RV32 under ctk-c), the parser's recursive descent,
+  JSON.stringify, and getters calling into JS. A limit derived from `r(n)` is not safe for all of them. That is the
+  reason for the idea below.
+- The RV32 numbers should improve about 5× for ctk-c's build once the RV32 backend coalesces slots as x86-64 does.
+
+### The idea (not built): a frame address that sees the machine stack too
+QuickJS's whole check is `js_get_stack_pointer() < rt->stack_limit`, with `js_get_stack_pointer()` being
+`__builtin_frame_address(0)` and `stack_limit = stack_top - stack_size`. If ctk-c's `__builtin_frame_address(0)`
+returned a *virtual* stack pointer, the check would cover both stacks without any change to QuickJS:
+- vsp = `__stack_pointer - k * machine_bytes_used`, or more conservatively the shadow top minus
+  `max(shadow_used, machine_used * shadow_size / machine_size)`. That is, whichever stack is proportionally fuller,
+  measured in shadow-stack bytes.
+- Then one `--stack-size`, given in shadow units, works on every engine.
+- `machine_used` has to come from the engine. One way is a host import (`ctk.machine_stack_used() -> i32`):
+  - native: the stack top minus `rsp`;
+  - RV32: the stack top minus `sp`, with the context's stackLimit giving the size;
+  - interpreter: `depth` against `limits.maxDepth`, or a constant 0.
+- The other way is a new intrinsic that each backend lowers to a read of its stack pointer. That is not standard
+  wasm, so the import is the portable choice. QuickJS calls the check once per JS call and per parser level, so one
+  host call each time is affordable.
+- The semantic cost: `__builtin_frame_address(0)` would no longer be an address. QuickJS uses it only as a number to
+  compare, but other programs may dereference it. So this should be opt-in: a ctk-c flag, or a distinct builtin
+  that quickjs-wasm32.c maps `__builtin_frame_address` to with a `#define`, leaving every other program alone.
+- A simpler alternative for the board: a per-engine `--stack-size` default chosen from the table above, set in the
+  wrapper via `JS_SetMaxStackSize`. It is not safe for every path, as noted above.
+
+### Why
+- The coordinator wants a measured target for the backend work and a known limit for the board.
+
+### What worked
+- The prediction for the native engine (917,504 and 983,040 both throw InternalError).
+
+### What didn't work
+- N/A.
+
+### What I learned
+- On x86-64, ctk-c's frames are close to clang's: the mean is 49 B against 55 B, and JS_CallInternal is 1,584 B
+  against 1,456 B.
+- On RV32, the missing slot coalescing costs 5× in JS_CallInternal. That one function's frame decides the board's
+  recursion depth.
+
+### What was tricky to build
+- Reading the x86-64 frame needs the emitted text. FunctionStats on x86-64 has slot counts but no frame size, so
+  the script parses the prologue of each `__ctkw_fN:`.
+
+### What warrants a second pair of eyes
+- Whether `coalesceSlots` applies to RV32 as it is. The slot model is the same shared common/ code, but the RV32
+  emitter lays out slots itself (`slotBase + 4 * slots`).
+
+### What should be done in the future
+- The backend item: coalesce slots on RV32, then rerun `65-frames.ts`. The JSON of this run is the baseline.
+- After that: the opt-in frame-address idea, or a per-engine default in the wrapper.
+
+### Code review instructions
+- `node --conditions=ctk-source --stack-size=4000 ttmp/…/scripts/65-frames.ts --top 20 --name JS_CallInternal
+  ctkc=qjs.wasm clang=ref.wasm`, run from apps/c.
+- `bash ttmp/…/scripts/66-qjs-depth.sh rv32emu qjs.wasm 100 2000 10`.
+
+### Technical details
+- The probe of the board's risk: `function r(n){return n?1+r(n-1):0}`.

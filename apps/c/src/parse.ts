@@ -56,7 +56,8 @@ class Parser {
     // keywords and their GNU spellings; identifiers stay identifiers
     this.toks = tokens.map(t => {
       if (t.kind === 'id') {
-        const a = ALIASES[t.text];
+        // own properties only: an identifier such as `constructor` or `toString` is not a GNU spelling
+        const a = Object.hasOwn(ALIASES, t.text) ? ALIASES[t.text] : undefined;
         if (a) return { ...t, text: a, kind: 'punct' as const };
         if (KEYWORDS.has(t.text) || t.text === 'typeof') return { ...t, kind: 'punct' as const };
       }

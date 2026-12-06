@@ -34,16 +34,30 @@ import { fileURLToPath } from 'node:url';
 import * as SEM from '../../compiler/sem/core.ts';
 import * as SPEC from '../../compiler/sm83/spec.ts';
 import * as OURS from '../../compiler/sm83/sm83.ts';
+import type { CompiledStmts as CompiledFn, Io, Template } from '../../compiler/sem/core.ts';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 
+/** the CPU state a vector starts from and ends in (randomState) */
+export type CpuState = ReturnType<typeof randomState>;
+/** a memory access: kind ('r' load, 'w' store), address, value, M-cycle */
+export type Access = [kind: 'r' | 'w', addr: number, val: number, cycle: number];
+/** what the spec did with one instruction: its template, the M-cycles, the initial memory it read, its accesses */
+export interface SpecResult { tpl: Template; cycles: number; init: [addr: number, val: number][]; acc: Access[] }
+/** one vector's start: the state and the memory bytes set so far (the opcode's) */
+export interface Setup { st: CpuState; mem: Map<number, number> }
+export interface Options { out: string; n: number; seed: number; sampleAlu: boolean; evaluator: boolean }
+export type Rng = ReturnType<typeof rng>;
+/** called for each vector: the opcode, the initial state, the final state, what the spec did */
+export type Visit = (cb: number, op: number, init: CpuState, final: CpuState, r: SpecResult) => void;
+
 const ILLEGAL = new Set([0xd3, 0xdb, 0xdd, 0xe3, 0xe4, 0xeb, 0xec, 0xed, 0xf4, 0xfc, 0xfd]);
 const DEFBITS = ['A', 'B', 'C', 'D', 'E', 'H', 'L', 'SP', 'FZ', 'FN', 'FH', 'FC'];
-const hex2 = (v) => v.toString(16).padStart(2, '0');
-const opName = (cb, op) => (cb ? `cb ${hex2(op)}` : hex2(op));
+const hex2 = (v: number) => v.toString(16).padStart(2, '0');
+const opName = (cb: number, op: number) => (cb ? `cb ${hex2(op)}` : hex2(op));
 
 // ------------------------------------------------------------------ PRNG (mulberry32), seeded
-function rng(seed) {
+function rng(seed: number) {
   let a = seed >>> 0;
   const next = () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -52,7 +66,7 @@ function rng(seed) {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  const int = (n) => Math.floor(next() * n);
+  const int = (n: number) => Math.floor(next() * n);
   const EDGE8 = [0x00, 0x01, 0x0f, 0x10, 0x7f, 0x80, 0x81, 0xfe, 0xff, 0x09, 0x0a, 0x99, 0x9a, 0x90, 0xa0, 0xf0];
   const EDGE16 = [0x0000, 0x0001, 0x00ff, 0x0100, 0x0fff, 0x1000, 0x7fff, 0x8000, 0xfffe, 0xffff, 0xff00, 0xf000];
   return {
@@ -64,41 +78,41 @@ function rng(seed) {
 }
 
 // ------------------------------------------------------------------ running the spec
-const compiled = new Map();
+const compiled = new Map<string, CompiledFn>();
 for (const [id, t] of SPEC.templates) compiled.set(id, SEM.compileStmts(t.body).fn);
 
 // One instruction, as the book's checks/sst-sm83.js runs it: fetch the opcode byte(s) (M-cycle 0, and 1 after the
 // CB prefix), move PC past the instruction, run the body. Memory is lazy: a byte read for the first time gets a
 // random value and is recorded as part of the initial memory.
-function specRun(st, mem, R, evaluator) {
-  const init = [], acc = [];
+function specRun(st: CpuState, mem: Map<number, number>, R: Rng, evaluator: boolean): SpecResult {
+  const init: SpecResult['init'] = [], acc: Access[] = [];
   for (const [a, v] of mem) init.push([a, v]);
-  const io = {
+  const io: Io = {
     read(a, cyc, kind) {
       if (!mem.has(a)) { const v = R.u8(); mem.set(a, v); init.push([a, v]); }
-      const v = mem.get(a);
+      const v = mem.get(a)!;
       if (kind !== 'fetch') acc.push(['r', a, v, cyc]);
       return v;
     },
     write(a, v, cyc) { mem.set(a, v); acc.push(['w', a, v, cyc]); },
   };
-  const pc0 = st.PC, imm = [];
+  const pc0 = st.PC, imm: number[] = [];
   let cyc = 0;
   imm[0] = io.read(pc0, cyc++, 'fetch');
   if (imm[0] === 0xcb) imm[1] = io.read((pc0 + 1) & 0xffff, cyc++, 'fetch');
-  const tpl = SPEC.decode(imm[0], imm[1]);
+  const tpl = SPEC.decode(imm[0], imm[1])!; // (the illegal opcodes, which have none, are skipped)
   st.PC = (pc0 + tpl.length) & 0xffff;
   if (evaluator) {
     const env = { st, tmp: {}, imm, pc0, cyc };
     SEM.execStmts(tpl.body, env, io);
     cyc = env.cyc;
   } else {
-    cyc = compiled.get(tpl.id)(st, io, pc0, imm, cyc);
+    cyc = compiled.get(tpl.id)!(st, io, pc0, imm, cyc);
   }
   return { tpl, cycles: cyc, init, acc };
 }
 
-function randomState(R) {
+function randomState(R: Rng) {
   return {
     A: R.u8(), B: R.u8(), C: R.u8(), D: R.u8(), E: R.u8(), H: R.u8(), L: R.u8(),
     SP: R.u16(), PC: R.u16(),
@@ -106,11 +120,11 @@ function randomState(R) {
     IME: R.bit(), EIP: R.bit(), MODE: 0, HBUG: 0, IE: R.u8(), IF: R.u8(),
   };
 }
-const fOf = (st) => (st.FZ << 7) | (st.FN << 6) | (st.FH << 5) | (st.FC << 4);
+const fOf = (st: CpuState) => (st.FZ << 7) | (st.FN << 6) | (st.FH << 5) | (st.FC << 4);
 
 // ------------------------------------------------------------------ which opcodes, how many vectors
 const ALU_N8 = new Set([0xc6, 0xce, 0xd6, 0xde, 0xe6, 0xee, 0xf6, 0xfe]);
-function heavy(cb, op) {
+function heavy(cb: number, op: number) {
   if (cb) return (op >> 6) === 0; // CB rotates and shifts
   if (op >= 0x80 && op <= 0xbf) return true; // ALU A, r
   if (ALU_N8.has(op)) return true;
@@ -124,8 +138,8 @@ function heavy(cb, op) {
 }
 
 // A list of initial setups for one opcode: each sets the state and the bytes at PC, and may pin operands.
-function* setups(cb, op, R, opts) {
-  const base = () => { const st = randomState(R); const mem = new Map(); placeOpcode(st, mem, cb, op); return { st, mem }; };
+function* setups(cb: number, op: number, R: Rng, opts: Options): Generator<Setup> {
+  const base = (): Setup => { const st = randomState(R); const mem = new Map<number, number>(); placeOpcode(st, mem, cb, op); return { st, mem }; };
   if (!cb && op === 0x27) { // DAA: every A with every flag combination
     for (let a = 0; a < 256; a++) for (let f = 0; f < 16; f++) {
       const s = base(); s.st.A = a; s.st.FZ = (f >> 3) & 1; s.st.FN = (f >> 2) & 1; s.st.FH = (f >> 1) & 1; s.st.FC = f & 1; yield s;
@@ -145,33 +159,39 @@ function* setups(cb, op, R, opts) {
     yield s;
   }
 }
-function placeOpcode(st, mem, cb, op) {
+function placeOpcode(st: CpuState, mem: Map<number, number>, cb: number, op: number) {
   if (cb) { mem.set(st.PC, 0xcb); mem.set((st.PC + 1) & 0xffff, op); } else mem.set(st.PC, op);
 }
 
 // ------------------------------------------------------------------ writing
 class Writer {
+  // (declared, not defined: the constructor sets them, as before)
+  declare bufs: Buffer[];
+  declare cur: Buffer;
+  declare pos: number;
+  declare total: number;
   constructor() { this.bufs = []; this.cur = Buffer.alloc(1 << 20); this.pos = 0; this.total = 0; }
-  room(n) { if (this.pos + n > this.cur.length) { this.bufs.push(this.cur.subarray(0, this.pos)); this.cur = Buffer.alloc(1 << 20); this.pos = 0; } }
-  u8(v) { this.room(1); this.cur[this.pos++] = v & 0xff; this.total++; }
-  u16(v) { this.room(2); this.cur.writeUInt16LE(v & 0xffff, this.pos); this.pos += 2; this.total += 2; }
-  u32(v) { this.room(4); this.cur.writeUInt32LE(v >>> 0, this.pos); this.pos += 4; this.total += 4; }
-  bytes(b) { for (const x of b) this.u8(x); }
+  room(n: number) { if (this.pos + n > this.cur.length) { this.bufs.push(this.cur.subarray(0, this.pos)); this.cur = Buffer.alloc(1 << 20); this.pos = 0; } }
+  u8(v: number) { this.room(1); this.cur[this.pos++] = v & 0xff; this.total++; }
+  u16(v: number) { this.room(2); this.cur.writeUInt16LE(v & 0xffff, this.pos); this.pos += 2; this.total += 2; }
+  u32(v: number) { this.room(4); this.cur.writeUInt32LE(v >>> 0, this.pos); this.pos += 4; this.total += 4; }
+  bytes(b: Iterable<number>) { for (const x of b) this.u8(x); }
   done() { this.bufs.push(this.cur.subarray(0, this.pos)); return Buffer.concat(this.bufs); }
 }
 
-function ourEntry(cb, op) { return cb ? OURS.CB[op] : OURS.BASE[op]; }
-function defsMask(e) { let m = 0; for (const d of e.defs || []) { const i = DEFBITS.indexOf(d); if (i < 0) throw new Error(`defs ${d}`); m |= 1 << i; } return m; }
+// (every opcode opcodes() lists has an entry)
+function ourEntry(cb: number, op: number): OURS.Entry { return (cb ? OURS.CB[op] : OURS.BASE[op])!; }
+function defsMask(e: OURS.Entry) { let m = 0; for (const d of e.defs || []) { const i = DEFBITS.indexOf(d); if (i < 0) throw new Error(`defs ${d}`); m |= 1 << i; } return m; }
 
 function opcodes() {
-  const out = [];
+  const out: [cb: number, op: number][] = [];
   for (let op = 0; op < 256; op++) if (op !== 0xcb && !ILLEGAL.has(op)) out.push([0, op]);
   for (let op = 0; op < 256; op++) out.push([1, op]);
   return out;
 }
 
 // Runs every setup of every opcode through the spec; calls visit(cb, op, s, result) for each vector.
-function forEachVector(opts, visit) {
+function forEachVector(opts: Options, visit: Visit) {
   const R = rng(opts.seed);
   for (const [cb, op] of opcodes()) {
     for (const s of setups(cb, op, R, opts)) {
@@ -182,8 +202,8 @@ function forEachVector(opts, visit) {
   }
 }
 
-function parseArgs(argv) {
-  const opts = { out: path.join(HERE, '..', '..', 'build', 'cpu-vectors', 'vectors.bin'), n: 200, seed: 1, sampleAlu: false, evaluator: false };
+function parseArgs(argv: string[]): Options {
+  const opts: Options = { out: path.join(HERE, '..', '..', 'build', 'cpu-vectors', 'vectors.bin'), n: 200, seed: 1, sampleAlu: false, evaluator: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--n') opts.n = parseInt(argv[++i], 10);

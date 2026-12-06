@@ -16,13 +16,17 @@ import { fileURLToPath } from 'node:url';
 import * as D from '../compiler/frontend/discover.ts';
 import { recordsOf, crc32 } from '../compiler/frontend/records.ts';
 import { buildImage, readImage, abiString } from '../compiler/image.ts';
+import { readGames, readGbLayout } from './inputs.ts';
+
+/** the options: --norvc (true), --rom, --profiles, --out, --sd (a path each) */
+interface Opts { norvc?: boolean; rom?: string; profiles?: string; out?: string; sd?: string; [k: string]: string | boolean | undefined }
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..');
-const hex8 = (x) => (x >>> 0).toString(16).padStart(8, '0');
+const hex8 = (x: number) => (x >>> 0).toString(16).padStart(8, '0');
 
-function parse(argv) {
-  const pos = [];
-  const opt = {};
+function parse(argv: string[]) {
+  const pos: string[] = [];
+  const opt: Opts = {};
   for (let i = 0; i < argv.length; i++)
     if (argv[i].startsWith('--')) {
       const k = argv[i].slice(2);
@@ -31,8 +35,8 @@ function parse(argv) {
   return { pos, opt };
 }
 
-function gameInputs(game, opt) {
-  const games = JSON.parse(readFileSync(join(repo, 'games.json'), 'utf8'));
+function gameInputs(game: string, opt: Opts) {
+  const games = readGames(join(repo, 'games.json'));
   if (!games[game] && !opt.rom) throw new Error(`gbrv: no game '${game}' in games.json (or give --rom)`);
   const rom = new Uint8Array(readFileSync(opt.rom || join(repo, 'roms', games[game].rom)));
   const profDir = opt.profiles || join(repo, 'build/games', game, 'prof');
@@ -44,9 +48,9 @@ function gameInputs(game, opt) {
   return { rom, profile, title: games[game]?.title ?? game, nprof: files.length };
 }
 
-const layout = () => JSON.parse(readFileSync(join(repo, 'compiler', 'gb-layout-rv32.json'), 'utf8'));
+const layout = () => readGbLayout(join(repo, 'compiler', 'gb-layout-rv32.json'));
 
-const commands = {
+const commands: Record<string, (args: string[], opt: Opts) => void> = {
   records([game], opt) {
     const { rom, profile, nprof } = gameInputs(game, opt);
     const { regions, blocks } = recordsOf(rom, profile, 32);
@@ -99,10 +103,10 @@ const commands = {
     console.log(`  ROM crc32 ${hex8(im.romCrc32)}, ${im.nbanks} banks; ${im.rvc ? 'with RVC' : 'RV32IM'}`);
     console.log(`  info: ${im.info}`);
     console.log(`  ABI: ${im.abi === abi ? "this repository's runtime" : 'NOT this repository\'s runtime'} (crc32 ${hex8(crc32(new TextEncoder().encode(im.abi)))})`);
-    const kinds = {};
-    for (const r of im.relocs) kinds[r.kind] = (kinds[r.kind] || 0) + 1;
+    const kinds: Record<string, number> = {};
+    for (const r of im.relocs) kinds[r.kind!] = (kinds[r.kind!] || 0) + 1; // (an unknown kind number: 'undefined', as before)
     console.log(`  code ${im.code.length} bytes in ${im.regions.length} regions; ${im.blocks.length} blocks; relocations ${JSON.stringify(kinds)}`);
-    const perBank = {};
+    const perBank: Record<number, number> = {};
     for (const b of im.blocks) perBank[b.bank] = (perBank[b.bank] || 0) + 1;
     console.log(`  blocks per bank: ${Object.entries(perBank).map(([b, n]) => `${b}:${n}`).join(' ')}`);
   },

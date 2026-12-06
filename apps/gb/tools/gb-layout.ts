@@ -12,6 +12,7 @@ import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
+import { asGbLayout } from '../compiler/frontend/module.ts';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(repo, 'build', 'layout');
@@ -31,7 +32,7 @@ int main(void) {
 #endif
 `;
 
-function host(cc = 'cc') {
+function host(cc = 'cc'): [name: string, value: number][] {
   mkdirSync(out, { recursive: true });
   const src = join(out, 'layout.c');
   const bin = join(out, 'layout-host');
@@ -40,7 +41,8 @@ function host(cc = 'cc') {
   return execFileSync(bin, { encoding: 'utf8' }).trim().split('\n').map((l) => l.split(' ')).map(([n, v]) => [n, +v]);
 }
 
-export function layoutFor(target = 'rv32', { cc } = {}) {
+/** a target's layout, every field's value by name (the list's order; GB_ABI_FIELDS may name more than GbLayout) */
+export function layoutFor(target = 'rv32', { cc }: { cc?: string } = {}): Record<string, number> {
   const names = host().map(([n]) => n);
   if (target === 'host') return Object.fromEntries(host(cc));
   const gcc = cc || join(homedir(), '.espressif/tools/riscv32-esp-elf/esp-14.2.0_20241119/riscv32-esp-elf/bin/riscv32-esp-elf-gcc');
@@ -53,7 +55,7 @@ export function layoutFor(target = 'rv32', { cc } = {}) {
 }
 
 export function readLayout() {
-  return JSON.parse(readFileSync(JSON_PATH, 'utf8'));
+  return asGbLayout(JSON.parse(readFileSync(JSON_PATH, 'utf8')), JSON_PATH);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

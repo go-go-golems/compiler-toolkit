@@ -1,13 +1,13 @@
 // synthetic.mjs — a small Game Boy program, written for these tests (no commercial ROM), and what the compiler makes of
 // it: a 32 KB ROM whose entry at 0x100 jumps to a loop at 0x150 that counts B down, stores A, calls an increment of
 // (0xC100) and starts again. Discovery with an empty profile finds it, and the zero-filled restart vectors (NOPs).
-import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as D from '../../compiler/frontend/discover.ts';
 import { recordsOf, crc32 } from '../../compiler/frontend/records.ts';
 import { compileRegion } from '../../compiler/compile.ts';
 import { encode } from '../../compiler/rv32/encode.ts';
+import { readGolden } from '../../tools/inputs.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -22,13 +22,13 @@ export function syntheticRom() {
 
 // the gb_t layout and the encoding base and symbols of the golden tables (tests/golden/sml.json; no ROM data in it)
 export function goldenSetup() {
-  const gold = JSON.parse(readFileSync(join(here, '..', 'golden', 'sml.json'), 'utf8'));
+  const gold = readGolden(join(here, '..', 'golden', 'sml.json'));
   const base = parseInt(gold.encode.base, 16);
   const syms = Object.fromEntries(Object.entries(gold.encode.syms).map(([k, v]) => [k, parseInt(v, 16)]));
   return { L: gold.inputs.layout, base, syms };
 }
 
-const hex = (x) => (x >>> 0).toString(16).padStart(8, '0');
+const hex = (x: number) => (x >>> 0).toString(16).padStart(8, '0');
 
 // one row per region: [blocks, instructions, norvc bytes, norvc CRC, rvc bytes, rvc CRC]
 export function syntheticRows() {

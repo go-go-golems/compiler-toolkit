@@ -33,18 +33,24 @@ import type { HBlock, HValue } from '../hir/hir.ts';
 import type { FuncBuilder, ModuleBuilder } from './build.ts';
 import type { Block, Insn, Key } from './discover.ts';
 
+/** the fields of gb_t's layout the compiler reads (runtime/gb_abi.h GB_ABI_FIELDS lists them, and may list more) */
+export const GB_LAYOUT_FIELDS = [
+  'a', 'b', 'c', 'd', 'e', 'h', 'l', 'fz', 'fn', 'fh', 'fc', 'sp', 'pc', 'ime', 'ei_pending', 'halted', 'stopped', 'cyc',
+  'horizon', 'resync', 'if_', 'hram', 'wram', 'rom_bank', 'rmap', 'wmap', 'region_blocks', 'lcache', 'rom0_bank', 'ptr',
+  'resync_all', 'lcache_n', 'lcache_size', 'lcache_e', 'ent_maxcyc', 'ent_entry', 'ent_fn',
+] as const;
 /** gb_t on the target: each field's byte offset, and the sizes the code needs (compiler/gb-layout-rv32.json, which
  *  runtime/gb_abi.h describes) */
-export interface GbLayout {
-  readonly a: number; readonly b: number; readonly c: number; readonly d: number; readonly e: number;
-  readonly h: number; readonly l: number; readonly fz: number; readonly fn: number; readonly fh: number;
-  readonly fc: number; readonly sp: number; readonly pc: number; readonly ime: number; readonly ei_pending: number;
-  readonly halted: number; readonly stopped: number; readonly cyc: number; readonly horizon: number;
-  readonly resync: number; readonly if_: number; readonly hram: number; readonly wram: number; readonly rom_bank: number;
-  readonly rmap: number; readonly wmap: number; readonly region_blocks: number; readonly lcache: number;
-  readonly rom0_bank: number; readonly ptr: number; readonly resync_all: number; readonly lcache_n: number;
-  readonly lcache_size: number; readonly lcache_e: number; readonly ent_maxcyc: number; readonly ent_entry: number;
-  readonly ent_fn: number;
+export type GbLayout = { readonly [K in (typeof GB_LAYOUT_FIELDS)[number]]: number };
+
+/** x (parsed JSON) as a layout: every field of GB_LAYOUT_FIELDS a non-negative integer, others allowed (the ABI string
+ *  names them all); the same object, so its fields keep their order */
+export function asGbLayout(x: unknown, what: string): GbLayout {
+  if (typeof x !== 'object' || x === null || Array.isArray(x)) throw new Error(`${what}: not a layout object`);
+  const o = x as Record<string, unknown>;
+  for (const k of GB_LAYOUT_FIELDS)
+    if (!Number.isInteger(o[k]) || (o[k] as number) < 0) throw new Error(`${what}: layout field ${k} is ${JSON.stringify(o[k])}, not an offset`);
+  return x as GbLayout;
 }
 /** the layout as the frontend takes it; split12: offsets beyond 12 bits as %g + upper (machineOf) */
 export interface Layout extends GbLayout { readonly split12?: boolean }

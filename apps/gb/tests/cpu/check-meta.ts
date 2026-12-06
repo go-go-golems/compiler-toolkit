@@ -10,16 +10,17 @@
 //   node tests/cpu/check-meta.js [--n N] [--seed S]
 // Exits 1 on any mismatch. The C harness (cpu_vectors.c) checks the semantics themselves.
 
-import path from 'node:path';
+// (GBRV-013: `import path from 'node:path'` went: nothing read it)
 import * as G from './gen-vectors.ts';
+import type { Def } from '../../compiler/sm83/sm83.ts';
 const { SEM, SPEC, OURS } = G;
 
 const opts = G.parseArgs(['--n', '100', '--seed', '2', '--sample-alu', ...process.argv.slice(2)]);
-const bad = new Map(); // opcode name -> [messages]
-const note = (cb, op, msg) => {
+const bad = new Map<string, Map<string, number>>(); // opcode name -> message -> how often
+const note = (cb: number, op: number, msg: string) => {
   const k = `${G.opName(cb, op)} ${G.ourEntry(cb, op).mn}`;
   if (!bad.has(k)) bad.set(k, new Map());
-  const m = bad.get(k);
+  const m = bad.get(k)!;
   m.set(msg, (m.get(msg) || 0) + 1);
 };
 
@@ -27,7 +28,7 @@ const note = (cb, op, msg) => {
 let nops = 0;
 for (const [cb, op] of G.opcodes()) {
   nops++;
-  const e = G.ourEntry(cb, op), tpl = cb ? SPEC.decode(0xcb, op) : SPEC.decode(op);
+  const e = G.ourEntry(cb, op), tpl = (cb ? SPEC.decode(0xcb, op) : SPEC.decode(op))!;
   if (e.len !== tpl.length) note(cb, op, `len ${e.len}, spec ${tpl.length}`);
   const longest = Math.max(...SEM.timing(tpl).map((p) => p.cycles));
   if (e.maxcyc !== 4 * longest) note(cb, op, `maxcyc ${e.maxcyc}, spec ${4 * longest}`);
@@ -36,13 +37,14 @@ for (const [cb, op] of G.opcodes()) {
 }
 
 // ------------------------------------------------------------------ per vector
-const longestOf = new Map();
-const condFn = new Map();
-const evalCond = (c, st) => {
-  if (!condFn.has(c)) condFn.set(c, new Function('FZ', 'FC', `return (${c}) ? 1 : 0;`));
-  return condFn.get(c)(st.FZ, st.FC);
+const longestOf = new Map<string, number>();
+type CondFn = (FZ: number, FC: number) => number;
+const condFn = new Map<string, CondFn>();
+const evalCond = (c: string, st: G.CpuState) => {
+  if (!condFn.has(c)) condFn.set(c, new Function('FZ', 'FC', `return (${c}) ? 1 : 0;`) as CondFn);
+  return condFn.get(c)!(st.FZ, st.FC);
 };
-const REGS = ['A', 'B', 'C', 'D', 'E', 'H', 'L', 'SP', 'FZ', 'FN', 'FH', 'FC'];
+const REGS: Def[] = ['A', 'B', 'C', 'D', 'E', 'H', 'L', 'SP', 'FZ', 'FN', 'FH', 'FC'];
 let nvec = 0;
 const storesSeen = new Set();
 
@@ -50,7 +52,7 @@ G.forEachVector(opts, (cb, op, i, f, r) => {
   nvec++;
   const e = G.ourEntry(cb, op);
   const mem = new Map(r.init);
-  const read = (a) => (mem.has(a) ? mem.get(a) : 0);
+  const read = (a: number) => (mem.has(a) ? mem.get(a)! : 0);
   const d = OURS.decode(read, i.PC);
   if (d.e !== e) { note(cb, op, 'decode() picks another entry'); return; }
 
@@ -60,13 +62,14 @@ G.forEachVector(opts, (cb, op, i, f, r) => {
 
   // writes
   const HL = (i.H << 8) | i.L, BC = (i.B << 8) | i.C, DE = (i.D << 8) | i.E;
-  const covers = {
+  // (n8 and n16 are there for the instructions that write through them)
+  const covers = ({
     none: () => false,
     stack: (a) => a === ((i.SP - 1) & 0xffff) || a === ((i.SP - 2) & 0xffff),
     hl: (a) => a === HL, bc: (a) => a === BC, de: (a) => a === DE,
-    c: (a) => a === (0xff00 | i.C), n8: (a) => a === (0xff00 | d.n8),
-    n16: (a) => a === d.n16 || a === ((d.n16 + 1) & 0xffff),
-  }[e.writes];
+    c: (a) => a === (0xff00 | i.C), n8: (a) => a === (0xff00 | d.n8!),
+    n16: (a) => a === d.n16 || a === ((d.n16! + 1) & 0xffff),
+  } as Partial<Record<string, (a: number) => boolean>>)[e.writes]; // (Partial: an unknown class is reported below)
   if (!covers) note(cb, op, `unknown writes class ${e.writes}`);
   else for (const [k, a] of r.acc) if (k === 'w') {
     storesSeen.add(`${cb}:${op}`);
@@ -78,7 +81,7 @@ G.forEachVector(opts, (cb, op, i, f, r) => {
   if (!longestOf.has(id)) longestOf.set(id, Math.max(...SEM.timing(r.tpl).map((p) => p.cycles)));
   const c = e.cond ? evalCond(e.cond, i) : undefined;
   const popped = read(i.SP) | (read((i.SP + 1) & 0xffff) << 8);
-  let want;
+  let want: number | undefined;
   switch (e.kind) {
     case 'seq': case 'halt': case 'stop': case 'ei': case 'illegal': want = d.next; break;
     case 'jp': case 'jr': case 'call': case 'rst': want = d.target; break;
@@ -86,7 +89,7 @@ G.forEachVector(opts, (cb, op, i, f, r) => {
     case 'ret': case 'reti': want = popped; break;
     case 'retcc': want = c ? popped : d.next; break;
     case 'jphl': want = HL; break;
-    default: note(cb, op, `unknown kind ${e.kind}`);
+    default: note(cb, op, `unknown kind ${(e as { kind: string }).kind}`); // (none while the cases name every kind)
   }
   if (want !== undefined && want !== f.PC) note(cb, op, `kind ${e.kind} predicts PC ${want.toString(16)}, spec ${f.PC.toString(16)}`);
   if (e.cond !== undefined && (r.cycles === longestOf.get(id)) !== !!c) note(cb, op, `cond ${e.cond} = ${c}, but the spec ${c ? 'did not take' : 'took'} the branch`);

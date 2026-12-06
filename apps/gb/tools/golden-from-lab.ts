@@ -16,6 +16,17 @@ import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import type * as Records from '../compiler/frontend/records.ts';
+import type * as Discover from '../compiler/frontend/discover.ts';
+import type { GbLayout } from '../compiler/frontend/module.ts';
+import { readGbLayout } from './inputs.ts';
+
+// The lab's modules are CommonJS JavaScript (require gives `any`): the functions this tool calls, typed as ours that
+// they match (records, discover) or by what the tool reads of them (the toolkit compiler and encoder).
+interface LabCompile { compileRegionTk(rom: Uint8Array, rec: Records.RegionRecord, k: number, o: { L: GbLayout; tag: string }): { tm: unknown; fns: unknown } }
+interface LabEncode { encodeModuleTk(tm: unknown, fns: unknown, o: { base: number; syms: Record<string, number>; rvc: boolean }): { size: number; bytes: Uint8Array } }
+type LabRecords = Pick<typeof Records, 'recordsOf' | 'crc32'>;
+type LabDiscover = Pick<typeof Discover, 'emptyProfile' | 'mergeProfile' | 'parseProfile'>;
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, '..');
@@ -25,23 +36,23 @@ if (!lab) {
   process.exit(2);
 }
 const req = createRequire(join(lab, 'package.json'));
-const { compileRegionTk } = req('./hir/tk/compile.js');
-const { encodeModuleTk } = req('./hir/tk/encode.js');
-const { recordsOf, crc32 } = req('./hir/p4/records.js');
-const D = req('./recomp/discover.js');
+const { compileRegionTk }: LabCompile = req('./hir/tk/compile.js');
+const { encodeModuleTk }: LabEncode = req('./hir/tk/encode.js');
+const { recordsOf, crc32 }: LabRecords = req('./hir/p4/records.js');
+const D: LabDiscover = req('./recomp/discover.js');
 
-export const ROMS = {
+export const ROMS: Readonly<Record<string, string>> = {
   sml: 'Super Mario Land (World) (Rev 1).gb',
   metroid2: 'Metroid II - Return of Samus (World).gb',
   sml2: 'Super Mario Land 2 - 6 Golden Coins (USA, Europe) (Rev 2).gb',
 };
 export const BASE = 0x4a000000;
 export const SYMS = { gb_read_slow: 0x480946fa, gb_write_slow: 0x48094a00 };
-const hex = (x) => (x >>> 0).toString(16).padStart(8, '0');
-const sha = (s) => createHash('sha256').update(s).digest('hex');
+const hex = (x: number) => (x >>> 0).toString(16).padStart(8, '0');
+const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 
 const games = (process.argv[2] ?? 'sml,metroid2,sml2').split(',');
-const L = JSON.parse(readFileSync(join(lab, 'build/layout-rv32.json'), 'utf8'));
+const L = readGbLayout(join(lab, 'build/layout-rv32.json'));
 const labRev = execFileSync('git', ['-C', lab, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 mkdirSync(join(repo, 'tests/golden'), { recursive: true });
 for (const game of games) {
@@ -58,7 +69,9 @@ for (const game of games) {
   }
   const { regions, blocks } = recordsOf(rom, profile, 32);
   const tag = `${game}_p4`;
-  const rows = regions.map((rec, k) => {
+  /** [blocks, instructions, records CRC, norvc bytes, norvc CRC, rvc bytes, rvc CRC] */
+  type Row = [number, number, string, number, string, number, string];
+  const rows = regions.map((rec, k): Row => {
     const r = compileRegionTk(rom, rec, k, { L, tag });
     const a = encodeModuleTk(r.tm, r.fns, { base: BASE, syms: SYMS, rvc: false });
     const b = encodeModuleTk(r.tm, r.fns, { base: BASE, syms: SYMS, rvc: true });
@@ -68,7 +81,7 @@ for (const game of games) {
   const out = {
     game,
     rom: { file: ROMS[game], crc32: hex(crc32(rom)), size: rom.length },
-    made: { by: 'tools/golden-from-lab.mjs', lab: labRev, compiler: 'lab hir/tk (GBRV-011)' },
+    made: { by: 'tools/golden-from-lab.ts', lab: labRev, compiler: 'lab hir/tk (GBRV-011)' }, // (the tables in git name the .mjs, which made them)
     inputs: {
       profiles: profFiles,
       profilesSha256: profHash.digest('hex'),

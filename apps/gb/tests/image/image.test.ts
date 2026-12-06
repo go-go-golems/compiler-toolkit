@@ -10,10 +10,11 @@ import { recordsOf, crc32 } from '../../compiler/frontend/records.ts';
 import { abiString, compilerSources } from '../../compiler/image.ts';
 import { syntheticRom } from '../compiler/synthetic.ts';
 import { buildTool, checkImage, tool, OUT } from './lib.ts';
+import { readGbLayout } from '../../tools/inputs.ts';
 
-const L = JSON.parse(readFileSync(new URL('../../compiler/gb-layout-rv32.json', import.meta.url), 'utf8'));
+const L = readGbLayout(fileURLToPath(new URL('../../compiler/gb-layout-rv32.json', import.meta.url)));
 const rom = syntheticRom();
-let built;
+let built: ReturnType<typeof checkImage>;
 
 before(() => {
   buildTool();
@@ -24,7 +25,7 @@ before(() => {
 // (it once took only .js and .json files, and the TypeScript port dropped files from it one by one)
 test('the compiler id hashes every file of the compiler', () => {
   const dir = fileURLToPath(new URL('../../compiler/', import.meta.url));
-  const files = readdirSync(dir, { recursive: true }).map((f) => join(dir, f)).filter((f) => statSync(f).isFile());
+  const files = readdirSync(dir, { recursive: true, encoding: 'utf8' }).map((f) => join(dir, f)).filter((f) => statSync(f).isFile());
   assert.deepEqual([...compilerSources()].sort(), files.sort());
 });
 
@@ -42,7 +43,8 @@ test('without compressed instructions too', () => {
 });
 
 // a copy of the image with `edit` applied and the CRC made right again (unless crc: false)
-function variant(name, edit, { crc = true } = {}) {
+type Edit = (b: Uint8Array, dv: DataView) => void;
+function variant(name: string, edit: Edit, { crc = true }: { crc?: boolean } = {}) {
   const b = new Uint8Array(readFileSync(built.file));
   const dv = new DataView(b.buffer);
   edit(b, dv);
@@ -51,7 +53,7 @@ function variant(name, edit, { crc = true } = {}) {
   writeFileSync(f, b);
   return f;
 }
-const refusal = (f, ...args) => {
+const refusal = (f: string, ...args: (string | number)[]) => {
   const r = tool('check', f, ...args);
   assert.equal(r.ok, false, `accepted: ${f}`);
   return r.out;
@@ -65,7 +67,7 @@ test('the loader accepts the image for its ABI and ROM', () => {
 });
 
 test('the loader refuses damaged, foreign and malformed images', () => {
-  const v = (n, e, o) => variant(n, e, o);
+  const v = (n: string, e: Edit, o?: { crc?: boolean }) => variant(n, e, o);
   const dv0 = new DataView(new Uint8Array(readFileSync(built.file)).buffer); // a copy: readFileSync may share a pool
   const code = dv0.getUint32(52, true);
   const relocs = dv0.getUint32(76, true);

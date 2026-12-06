@@ -12,15 +12,16 @@ import * as D from '../../compiler/frontend/discover.ts';
 import { recordsOf, crc32 } from '../../compiler/frontend/records.ts';
 import { compileRegion } from '../../compiler/compile.ts';
 import { encode } from '../../compiler/rv32/encode.ts';
+import { readGames, readGolden } from '../../tools/inputs.ts';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const games = JSON.parse(readFileSync(join(repo, 'games.json'), 'utf8'));
-const hex = (x) => (x >>> 0).toString(16).padStart(8, '0');
-const sha = (s) => createHash('sha256').update(s).digest('hex');
+const games = readGames(join(repo, 'games.json'));
+const hex = (x: number) => (x >>> 0).toString(16).padStart(8, '0');
+const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 const [gamesArg = 'sml,metroid2,sml2', sel = 'all'] = process.argv.slice(2);
 let bad = 0;
 for (const game of gamesArg.split(',')) {
-  const gold = JSON.parse(readFileSync(join(repo, 'tests/golden', `${game}.json`), 'utf8'));
+  const gold = readGolden(join(repo, 'tests/golden', `${game}.json`));
   const rom = new Uint8Array(readFileSync(join(repo, 'roms', games[game].rom)));
   if (hex(crc32(rom)) !== gold.rom.crc32) throw new Error(`${game}: ROM CRC ${hex(crc32(rom))}, the table has ${gold.rom.crc32}`);
   const profDir = join(repo, 'build/games', game, 'prof');

@@ -67,8 +67,9 @@ export function compilerId() {
     h.update(relative(HERE, f));
     h.update(readFileSync(f));
   }
-  const pkg = JSON.parse(readFileSync(join(HERE, '..', 'package.json'), 'utf8'));
-  const tk = JSON.parse(readFileSync(join(HERE, '..', 'node_modules', '@go-go-golems', 'compiler-toolkit', 'package.json'), 'utf8'));
+  // (two package.json files, ours and the installed toolkit's: their version is a string)
+  const pkg = JSON.parse(readFileSync(join(HERE, '..', 'package.json'), 'utf8')) as { version: string };
+  const tk = JSON.parse(readFileSync(join(HERE, '..', 'node_modules', '@go-go-golems', 'compiler-toolkit', 'package.json'), 'utf8')) as { version: string };
   return (ID = `gb-riscv32 ${pkg.version} (compiler sha256 ${h.digest('hex').slice(0, 12)}, toolkit ${tk.version})`);
 }
 

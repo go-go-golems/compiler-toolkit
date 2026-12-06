@@ -6,7 +6,14 @@ import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildImage, readImage } from '../../compiler/image.ts';
+import type { BuildOptions } from '../../compiler/image.ts';
+import type { compileRegion } from '../../compiler/compile.ts';
 import { encode } from '../../compiler/rv32/encode.ts';
+
+/** what checkImage builds: the image's options without onRegion, and the bases to place it at */
+export type CheckOptions = Omit<BuildOptions, 'onRegion'> & { bases?: number[] };
+/** the image tool's answer: whether it exited 0, its output, its exit status when not */
+export interface ToolResult { ok: boolean; out: string; status?: number | null }
 
 export const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const TOOL = join(repo, 'build', 'tests', 'image_tool');
@@ -14,29 +21,30 @@ export const OUT = join(repo, 'build', 'tests', 'image');
 // runtime functions where the lab's firmware had them, and bases on both sides of them and off any round number
 export const SYMS = { gb_read_slow: 0x480946fa, gb_write_slow: 0x48094a00 };
 export const BASES = [0x4a000000, 0x4a123454, 0x40800000];
-const hex = (x) => (x >>> 0).toString(16);
+const hex = (x: number) => (x >>> 0).toString(16);
 
 export function buildTool() {
   execFileSync('make', ['-s', '-C', repo, 'image-tool'], { stdio: 'inherit' });
 }
 
-export const tool = (...args) => {
+export const tool = (...args: (string | number)[]): ToolResult => {
   try {
     return { ok: true, out: execFileSync(TOOL, args.map(String), { encoding: 'utf8' }).trim() };
   } catch (e) {
-    return { ok: false, out: `${e.stdout ?? ''}`.trim(), status: e.status };
+    const x = e as { stdout?: unknown; status?: number | null }; // (execFileSync's error: the child's output and status)
+    return { ok: false, out: `${x.stdout ?? ''}`.trim(), status: x.status };
   }
 };
 
 // build the image and check the loader at every base; returns { image, stats, file, problems: [string] }
-export function checkImage({ rom, regions, L, game, rvc = true, bases = BASES }) {
+export function checkImage({ rom, regions, L, game, rvc = true, bases = BASES }: CheckOptions) {
   mkdirSync(OUT, { recursive: true });
-  const kept = [];
+  const kept: { r: ReturnType<typeof compileRegion>; off: number }[] = [];
   const { bytes, stats } = buildImage({ rom, regions, L, game, rvc, onRegion: (k, { r, off }) => kept.push({ r, off }) });
   const file = join(OUT, `${game}${rvc ? '' : '-norvc'}.gbimg`);
   writeFileSync(file, bytes);
   const image = readImage(bytes);
-  const problems = [];
+  const problems: string[] = [];
   const opened = tool('check', file);
   if (!opened.ok) problems.push(`loader refuses the image: ${opened.out}`);
   for (const base of bases) {

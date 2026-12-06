@@ -8,9 +8,10 @@ import { join } from 'node:path';
 import * as D from '../../compiler/frontend/discover.ts';
 import { recordsOf } from '../../compiler/frontend/records.ts';
 import { buildTool, checkImage, repo, BASES } from './lib.ts';
+import { readGames, readGbLayout } from '../../tools/inputs.ts';
 
-const games = JSON.parse(readFileSync(join(repo, 'games.json'), 'utf8'));
-const L = JSON.parse(readFileSync(join(repo, 'compiler', 'gb-layout-rv32.json'), 'utf8'));
+const games = readGames(join(repo, 'games.json'));
+const L = readGbLayout(join(repo, 'compiler', 'gb-layout-rv32.json'));
 buildTool();
 let bad = 0;
 for (const game of (process.argv[2] || 'sml,metroid2,sml2').split(',')) {

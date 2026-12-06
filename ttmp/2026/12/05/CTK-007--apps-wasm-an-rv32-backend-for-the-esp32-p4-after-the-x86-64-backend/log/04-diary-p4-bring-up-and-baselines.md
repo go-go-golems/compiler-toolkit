@@ -573,3 +573,59 @@ as native), so the whole session took 12 minutes.
 - Engine configurations are in the report's "Configurations" section and in each JSON's `config` and `modules` fields
   (clang 18.1.3, rust-lld 20.1.5, `wamrc 2.4.6 --target=riscv32 --target-abi=ilp32f --cpu=generic-rv32
   --cpu-features=+m,+a,+f,+c`, opt level 3, size level 3, bounds checks and stack bounds checks on).
+
+## Step 7: Where WAMR AOT loses on calls, the source change the P4 sizes need, and corrections
+
+A host-only look at WAMR's AOT code for fib explains most of its 2.9×: every Wasm call goes through a stack-checking
+wrapper and is followed by an exception-flag test. This step also writes down the benchmark-source change that P4-sized
+working sets need (promised in Step 2), and corrects two earlier entries.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1 and Step 4.
+**Assistant interpretation:** Close R0's open items in the diary.
+**Inferred user intent:** A complete hand-off.
+**Commit (code):** N/A (diary only; committed with this entry).
+
+### What I did
+- `wamrc --target=riscv32 --target-abi=ilp32f --cpu=generic-rv32 --cpu-features=+m,+a,+f,+c --format=object -o
+  fib-aot.o apps/wasm/p4/build/wasm/fib.wasm` (scratch directory), then `riscv32-esp-elf-objdump -d -M no-aliases` and
+  `objdump -r`.
+
+### What I learned
+- **WAMR AOT's per-call cost** (fib, `aot_func#1` / `aot_func_internal#1`): each function has a wrapper `aot_func#N`
+  that saves `ra`, loads the callee's frame size from `aot_stack_sizes` (`lui`+`lw`), compares `sp` minus it against
+  `exec_env->native_stack_boundary` (`lw a4,16(a0)`, two `bltu`), and tail-jumps (`auipc`+`jalr`) to
+  `aot_func_internal#N`; recursive calls target the wrapper (`R_RISCV_CALL_PLT aot_func#1`). After every call the
+  caller reloads the module instance's exception flag (`lbu a1,104(s3)`) and branches. The exec env travels in `a0`
+  through every call. That is about 10 extra instructions and two extra branches per call, which matches fib (2.92×)
+  and binary_trees (5.63×, the most call-heavy) being the worst ratios. Our backend can avoid most of it: a stack check
+  in the prologue only where the frame is large or the function recursive, no exception flag (traps unwind), and the
+  instance in a reserved register.
+- **The working-set limitation** (Step 2's "see Step 4" meant this step): the benchmark sources fix their sizes
+  (`#define N 256` in matmul.c, the 8 Mi flags of sieve.c, jacobi2d's 512×512 grid, quicksort's 256 Ki elements,
+  binary_trees' 8 MiB arena), without `#ifndef`. On the P4 only sieve should be PSRAM-bound; matmul (1.5 MiB),
+  jacobi2d (4 MiB), quicksort (1 MiB) and binary_trees (~2 MiB touched) also exceed the 256 KB L2, and matmul (8.8 s)
+  and mandelbrot (4.4 s, no memory at all: soft-float) cannot get near 1 s at n = 1. The change (not made: the sources
+  are not mine to edit) is `#ifndef N` / `#define N 256` / `#endif` guards (and the same for sieve's, jacobi2d's,
+  quicksort's and binary_trees' size macros, and mandelbrot's image size), then P4 builds with `-D` overrides for both
+  the native objects (firmware CMake) and the `.wasm` modules (`p4.ts wasm-build`), recorded in `apps/wasm/bench/p4.ts`.
+  Sizes that fit L2: matmul N = 96 (3 × 72 KiB), jacobi2d 128×128 (2 × 128 KiB), quicksort 32 Ki elements (128 KiB),
+  binary_trees depth ≤ 12; mandelbrot 64×64 for about 0.27 s per call.
+
+### Corrections
+> **Note on Step 1 (added in Step 7):** Step 1 planned the benchmarks' static arrays in `.ext_ram.bss` through
+> `CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY`. That plan was replaced in Step 2 by the fixed-address section
+> `p4bench` mapped by bench.c; sdkconfig.defaults stayed identical to gb-riscv32's. Whether `.ext_ram.bss` works with
+> XIP from PSRAM was not tested (the link error then blamed on it had another cause, Step 2).
+>
+> **Note on Step 2 (added in Step 7):** "A source change for P4-sized working sets (see Step 4)" — it is described in
+> Step 7, not Step 4.
+
+### What should be done in the future
+- The `#ifndef` guards in the benchmark sources (owner of `apps/wasm/bench/src`), then P4-sized runs of native and
+  engines.
+- Interpreters with warm-up and 3 runs.
+
+### Remaining requirements and next action
+- R0 as briefed is complete: ISA probe + reference doc, native baselines, run-time code, memory growth, WAMR AOT/interp
+  and wasm3 columns. No board incident needing a power cycle; the one crash (Step 5) reset itself.

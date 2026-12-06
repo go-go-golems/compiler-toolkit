@@ -78,7 +78,7 @@ export interface ProgramSpec {
   refFlags?: string[];
   stackSize?: number;
   runs: RunSpec[];
-  /** the program's timed workload (the `time` step): built again with `defines`, run with the run's fields */
+  /** the program's timed workload (tools/bench, programs.ts): built again with `defines`, run with the run's fields */
   workload?: Workload;
 }
 

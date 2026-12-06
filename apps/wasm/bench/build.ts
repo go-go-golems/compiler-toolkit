@@ -19,7 +19,9 @@ import { fileURLToPath } from 'node:url';
 import { benchmarks } from './benchmarks.ts';
 
 export const benchDir = dirname(fileURLToPath(import.meta.url));
-export const outDir = join(benchDir, 'out');
+/** where build() writes unless told otherwise (tools/bench gives its own directory) */
+export const defaultOut = join(benchDir, 'out');
+export const outDir = defaultOut;
 
 /** Compiles to a wasm32 object. clang 18's default wasm CPU ("generic") enables sign-ext and mutable-globals only. */
 export const wasmCflags = ['--target=wasm32', '-O2', '-nostdlib'];
@@ -156,6 +158,8 @@ function checkModule(path: string): void {
 
 export interface BuildOptions {
   readonly only?: readonly string[];
+  /** the output directory (default: out/ here) */
+  readonly out?: string;
   readonly log?: (line: string) => void;
 }
 
@@ -167,6 +171,8 @@ export interface BuildResult {
 
 export function build(opts: BuildOptions = {}): BuildResult {
   const log = opts.log ?? ((line: string) => process.stderr.write(`${line}\n`));
+  const outDir = opts.out ?? defaultOut;
+  mkdirSync(outDir, { recursive: true });
   const tools = findTools();
   const versions = toolVersions(tools);
   const names = benchmarks.map((b) => b.name).filter((n) => !opts.only || opts.only.includes(n));

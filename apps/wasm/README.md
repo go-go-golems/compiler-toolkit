@@ -44,9 +44,8 @@ runtime library `libctkwasm.so` into a shared object. Needs a C compiler (`cc`, 
 npm run wasm -- asm m.wasm -o m.s [--checked] [--stats]   # the assembler text; --checked adds a bounds check per access
 npm run spec:native                    # the whole spec suite natively (v1, v2): every module compiled, linked, run
 npm run spec:native -- v1 fac --checked   # some scripts, with explicit bounds checks
-npm run bench:build                    # the benchmarks (bench/out/*.wasm, *.simd.wasm too) into bench/out/ours and bench/out/ours-checked
-(cd ../.. && node apps/wasm/bench/run.ts --extra ours=apps/wasm/bench/out/ours --extra ours-checked=apps/wasm/bench/out/ours-checked)
-# --simd adds the SIMD modules: ours+simd, ours-checked+simd (bench/README.md, "SIMD modules")
+(cd ../.. && node --conditions=ctk-source tools/bench/bench.ts check)   # every build of the benchmarks against clang's checksums
+# timed: tools/bench/uu.sh NAME LABEL (on uu's reserved CPU; tools/bench/README.md)
 ```
 
 From TypeScript: `compileWasm(bytes, opts)` (`src/backend/compile.ts`) returns the text and uses no node APIs;
@@ -98,7 +97,7 @@ EmuRuntime()` (`instantiate`, `call`). The runtime ABI is CTK-007's `reference/0
 | `src/backend/x64/` | x86-64: machine ops (`ir.ts`), selection with `tk.lower` (`select.ts`), emission (`emit.ts`), module entries and descriptor (`module.ts`), the SIMD lowering table (`simd.ts`) |
 | `src/backend/compile.ts` | the pipeline: bytes to assembler text |
 | `src/backend/rv32/` | RV32: machine ops (`ir.ts`), target (`target.ts`), selection (`select.ts`), emission (`emit.ts`), images (`module.ts`), the pipeline (`compile.ts`), the ABI (`abi.ts`), the emulator runtime (`emu.ts`), the helper library (`helpers-lib.ts`, generated) |
-| `src/native/` | the runtime library (`runtime.c`), the spec host (`host.c`), `cc` invocations (`build.ts`), the benchmark build (`bench.ts`) |
+| `src/native/` | the runtime library (`runtime.c`), the spec host (`host.c`), `cc` invocations (`build.ts`) |
 | `src/spec/native.ts` | the spec scripts on native code, one host process per script |
 | `src/cli.ts` | the command line above |
 

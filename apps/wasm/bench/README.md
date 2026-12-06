@@ -1,31 +1,22 @@
-# apps/wasm/bench: the benchmark suite and its baselines
+# apps/wasm/bench: the benchmark kernels
 
-This directory measures how fast compiled WebAssembly runs. It began as phase 0 of ticket CTK-006 (a Wasm compiler on
-the toolkit, x86-64 first). Thirteen freestanding C programs are each compiled to a `.wasm` module and to native shared
-objects. The suite times them under two engines of its own:
-
-- **native**: clang `-O2`, the upper bound;
-- **native-novec**: the same without auto-vectorization, the fairer upper bound, since the scalar wasm modules use no
-  SIMD;
-
-and under any compiler's output, given as `--extra NAME=DIR` (see [Plugging in a compiler](#plugging-in-a-compiler)):
-our backend's two builds are `ours` and `ours-checked`. Every engine must return the same checksum. Each benchmark is
-also built as a SIMD module (`-msimd128`, see [SIMD modules](#simd-modules)); `--simd` times those beside the scalar
-ones.
+Thirteen freestanding C programs, the kernels, measure how fast compiled WebAssembly runs. They began as phase 0 of
+ticket CTK-006 (a Wasm compiler on the toolkit, x86-64 first). This directory holds the kernels (`src/`), their sizes
+(`benchmarks.ts` for the desktop, `p4.ts` for the ESP32-P4), their builds with clang (`build.ts`: the wasm32 modules,
+the SIMD modules and the native shared objects, with their flags) and the driver that times one shared object
+(`driver/native.c`). The runner that builds them every way (clang and gcc natively, clang's modules and ctk-c's through
+our backend, plain, checked and SIMD), times them in rounds and writes the results is the repository's
+[`tools/bench`](../../../tools/bench): every build must return clang's checksum.
 
 ## Running it
 
 ```sh
-node apps/wasm/bench/run.ts                      # build, run everything, write results/<date>-<host>.{json,md}
-node apps/wasm/bench/run.ts --only fib,sieve --runs 3 --no-write   # a quick look
-node apps/wasm/bench/build.ts                    # only build into out/ and run the self-tests
-node apps/wasm/bench/run.ts --render results/2026-12-05-f.json     # re-print the tables of a results file
+node --conditions=ctk-source tools/bench/bench.ts check     # every build of every kernel, one call: checksums against clang's
+tools/bench/uu.sh NAME LABEL                                # timed, on uu's reserved CPU (tools/bench/README.md)
+node apps/wasm/bench/build.ts [--only fib,sieve]            # only clang's builds into out/, and the self-tests
 ```
 
-The options are documented at the top of `run.ts`: `--runs`, `--warmup`, `--only`, `--engines`, `--extra NAME=DIR`,
-`--simd`, `--out`, `--no-write`, `--no-build` and `--render`. The command exits nonzero if any checksum disagrees.
-
-It needs, all present on the reference machine and none downloaded:
+The kernels' builds need, none downloaded:
 
 - clang 18 with the `wasm32` target (Ubuntu's `clang` package has it);
 - `rust-lld` from a rustup toolchain, found under `~/.rustup/toolchains/*/lib/rustlib/x86_64-unknown-linux-gnu/bin/`
@@ -34,7 +25,7 @@ It needs, all present on the reference machine and none downloaded:
 - Node 22.18 or later, which runs the TypeScript directly. Type-check the scripts with
   `node_modules/.bin/tsc -p apps/wasm/bench`.
 
-Build outputs go to `out/`, which git ignores. Nothing built is committed.
+Build outputs go to `out/` (or tools/bench's work directory), which git ignores. Nothing built is committed.
 
 ## The benchmarks
 
@@ -120,14 +111,8 @@ same checksum: clang does not reassociate float arithmetic without `-ffast-math`
 element's order of operations. Of the 13 benchmarks, 9 contain SIMD instructions; fib, mandelbrot, xorshift64 and
 binary_trees do not vectorize (their SIMD module has no SIMD instruction).
 
-With `--simd`, `run.ts` adds, for every `--extra NAME=DIR`, an engine **NAME+simd** that times `DIR/<name>.simd.so`.
-The `+simd` column sits right of its scalar one in every table. Native is the same reference for both: clang's native
-build vectorizes with SSE2.
-
-```sh
-node apps/wasm/bench/build.ts && npm run bench:build -w apps/wasm      # also builds ours*/<name>.simd.so
-node apps/wasm/bench/run.ts --simd --extra ours=apps/wasm/bench/out/ours --extra ours-checked=apps/wasm/bench/out/ours-checked
-```
+tools/bench's builds `ours+simd` and `ours-checked+simd` are our backend on these modules. Native is the same
+reference for both kinds: clang's native build vectorizes with SSE2.
 
 One difference remains by design: wasm32 is ILP32. A `binary_trees` node is two pointers, 8 bytes in wasm and 16
 natively, so the native build touches twice the memory there.
@@ -135,36 +120,27 @@ natively, so the native build touches twice the memory there.
 ## Methodology
 
 - **What is timed:** one call of `bench_run(n)`, timed on its own. The native driver (`driver/native.c`) uses
-  `clock_gettime(CLOCK_MONOTONIC)`. Each engine first makes W untimed warm-up calls (default 1), then R timed calls
-  (default 9). The reported time is the **median** of the R calls; all R times are in the JSON.
+  `clock_gettime(CLOCK_MONOTONIC)`. It first makes W untimed warm-up calls (default 1), then C timed calls (default
+  9), and prints their median; that is one round's sample of a build (tools/bench, which runs several rounds).
 - **What is excluded:** process start, `dlopen` and a module's instantiation (`bench_init`, recorded as `init_ns`).
-  Every engine and benchmark runs in a fresh process, one after another, never in parallel.
-- **Ratios** are time ratios: below 1.00 is faster. Geometric means are over the thirteen benchmarks.
-- **Checksums:** every engine must return native's checksum. The driver also fails if the checksum changes between
+  Every build and kernel runs in a fresh process, one after another, never in parallel.
+- **Checksums:** every build must return clang's checksum. The driver also fails if the checksum changes between
   calls.
-- **The machine:** each results file records the CPU, kernel, CPU-frequency driver, governor, energy-performance
-  preference, turbo state, load average at start and end, and the tool versions. The suite changes no system
-  setting. On the reference machine the governor is `powersave` (intel_pstate with HWP, which still boosts under
-  load) with turbo enabled; the warm-up call absorbs the ramp-up. Processes are not pinned to a CPU.
-- **Noise:** other work on the machine shows up in the times. Several agents may compile or run tests on this machine
-  at the same time, and the recorded load average shows it. Medians over several runs reduce that noise. A quiet
-  machine gives better numbers; compare runs from similar conditions, and rerun a surprising result before believing
-  it.
+- **Where:** timed runs happen on uu's reserved CPU only (tools/uu/README.md, "Timed runs"), never on the laptop.
 
 ## Results files
 
-`results/<date>-<host>.json` holds everything: machine, tools, flags, configuration, and per benchmark and engine the
-driver's JSON line (checksum, every time, median, min, max, the instantiation time).
-`results/<date>-<host>.md` holds the tables. A run never overwrites a results file; a second run on the same day gets
-`-2`. The baseline results are committed for later phases (see [Baseline results](#baseline-results)).
+`results/` holds the results of the earlier runner (`run.ts`, removed by CTK-016), from 2026-12-05 and 2026-12-06,
+as history: per benchmark and engine the driver's JSON line, and the tables. tools/bench writes the format that
+replaces it (tools/bench/README.md, "Results").
 
 ## Plugging in a compiler
 
 The native driver times any shared object that keeps this contract, so phase 2's compiler output is measured exactly
 as native is:
 
-1. For benchmark `<name>`, the compiler produces `<DIR>/<name>.so` from `out/<name>.wasm` (and, for `--simd`,
-   `<DIR>/<name>.simd.so` from `out/<name>.simd.wasm`).
+1. For benchmark `<name>`, the compiler produces `<DIR>/<name>.so` from `<name>.wasm` (or from `<name>.simd.wasm`,
+   the SIMD module).
 2. The object exports **`bench_run`**, callable with the **SysV x86-64 ABI** as `uint32_t bench_run(uint32_t n)`.
    For `xorshift64`, the result is `uint64_t`. That is the wasm export's signature, `(i32) -> i32` or `(i32) -> i64`,
    mapped to C.
@@ -180,14 +156,13 @@ as native is:
 Then:
 
 ```sh
-node apps/wasm/bench/run.ts --extra ours=/path/to/DIR
+node --conditions=ctk-source tools/bench/bench.ts run --extra mine=/path/to/DIR
 ```
 
-The engine `ours` becomes a column in every table, with its ratio to native. Its checksum
-must match the other engines'. A benchmark whose `<name>.so` is missing is skipped for that engine. To time one
-object by hand:
-`out/bench-native DIR/fib.so 1000 --runs 9 --warmup 1 --name fib --engine ours` (add `--result i64` for
-`xorshift64`).
+The build `mine` becomes a column in every table, with its ratio to clang. Its checksum must match clang's. Our own
+backend is built in (`ours`, `ours-checked`, …); another tree's compiler is measured the same way, from the objects
+`tools/bench/bench.ts build --work DIR` made there. To time one object by hand:
+`out/bench-native DIR/fib.so 1000 --runs 9 --warmup 1 --name fib` (add `--result i64` for `xorshift64`).
 
 ## History
 

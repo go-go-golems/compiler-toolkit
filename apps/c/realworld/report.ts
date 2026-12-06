@@ -6,8 +6,6 @@
 import type { Engine, Manifest } from './manifest.ts';
 import type { BuildOut } from './build.ts';
 import type { Verdict } from './run.ts';
-import { BUILDS } from './time.ts';
-import type { Timing } from './time.ts';
 
 export interface RunResult {
   name: string;
@@ -133,39 +131,6 @@ export function report(res: Results): string {
     L.push(`- **${m.title} ${m.version}** (${m.licence}): ${m.homepage}; ${m.archives.map(a => `\`${a.url}\` sha256 \`${a.sha256}\``).join(', ')}`);
     for (const n of m.notes ?? []) L.push(`  - ${n}`);
   }
-  L.push('');
-  return L.join('\n');
-}
-
-/** the `time` step's results as Markdown: median ms per build, the ratio to gcc, geometric means per project */
-export function timingReport(ts: Timing[], header: string): string {
-  const builds = BUILDS.filter(b => ts.some(t => t.build === b));
-  const L = ['# ctk-c on real-world C: timed workloads', '', header, ''];
-  L.push(`| project | program | ${builds.map(b => (b === 'gcc' ? 'gcc ms' : `${b} ms (× gcc)`)).join(' | ')} |`);
-  L.push(`|---|---|${builds.map(() => '--:').join('|')}|`);
-  const key = (t: Timing) => `${t.project}/${t.program}`;
-  const progs = [...new Set(ts.map(key))];
-  const logs: Record<string, Record<string, number[]>> = {};
-  for (const k of progs) {
-    const row = ts.filter(t => key(t) === k);
-    const gcc = row.find(t => t.build === 'gcc')?.median ?? null;
-    const project = row[0].project;
-    const cells = builds.map(b => {
-      const t = row.find(x => x.build === b);
-      if (!t || t.median === null) return t?.error ? 'failed' : '–';
-      if (b === 'gcc' || gcc === null) return `${t.median}`;
-      const r = t.median / gcc;
-      ((logs[project] ??= {})[b] ??= []).push(Math.log(r));
-      return `${t.median} (${r.toFixed(2)})`;
-    });
-    L.push(`| ${project} | ${row[0].program} | ${cells.join(' | ')} |`);
-  }
-  L.push('', '| project | ' + builds.filter(b => b !== 'gcc').map(b => `${b} × gcc (geometric mean)`).join(' | ') + ' |');
-  L.push(`|---|${builds.filter(b => b !== 'gcc').map(() => '--:').join('|')}|`);
-  for (const [project, by] of Object.entries(logs))
-    L.push(`| ${project} | ${builds.filter(b => b !== 'gcc').map(b => (by[b]?.length ? Math.exp(by[b].reduce((a, x) => a + x, 0) / by[b].length).toFixed(2) : '–')).join(' | ')} |`);
-  const errs = ts.filter(t => t.error);
-  if (errs.length) L.push('', '## Failed builds or runs', '', ...errs.map(t => `- ${t.project}/${t.program} ${t.build}: ${t.error}`));
   L.push('');
   return L.join('\n');
 }

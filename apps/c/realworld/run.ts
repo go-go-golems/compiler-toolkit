@@ -10,10 +10,9 @@
 //
 // A run's directory is <work>/<project>/<program>/<run>/<engine>/root, emptied and filled from the run's `files` before
 // the run; stdout and stderr are kept beside it. Only modules run, only in these engines; nothing runs from the
-// project's tree. At most `jobs` child processes at a time; before the runs, the harness waits until no timed
-// benchmark runs on the machine (~/.cache/ctk-timing.active, CTK-008's rule).
+// project's tree. At most `jobs` child processes at a time.
 
-import { execFileSync, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import {
   cpSync,
   existsSync,
@@ -23,7 +22,6 @@ import {
   writeFileSync,
   writeSync,
 } from "node:fs";
-import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
@@ -145,36 +143,6 @@ export async function pool<T, R>(
     Array.from({ length: Math.max(1, Math.min(jobs, items.length)) }, worker),
   );
   return results;
-}
-
-/** wait until no timed benchmark runs on the machine */
-export async function waitForQuietMachine(
-  say: (s: string) => void = () => {},
-): Promise<void> {
-  // on uu, timed runs have CPUs of their own (19-uu-timed.sh pins them; ~/ctk-uu/env keeps everything else away), so
-  // throughput work need not wait for them: CTK_NO_TIMING_WAIT=1
-  if (process.env["CTK_NO_TIMING_WAIT"]) return;
-  const marker = join(homedir(), ".cache", "ctk-timing.active");
-  const busy = () => {
-    if (existsSync(marker)) return true;
-    try {
-      execFileSync(
-        "pgrep",
-        ["-f", "^(node [^ ]*bench/run\\.ts|[^ ]*/bench-native( |$))"],
-        { stdio: "ignore" },
-      );
-      return true;
-    } catch {
-      return false;
-    }
-  };
-  let said = false;
-  while (busy()) {
-    if (!said)
-      say("waiting: a timed benchmark is running (~/.cache/ctk-timing.active)");
-    said = true;
-    await new Promise((r) => setTimeout(r, 15000));
-  }
 }
 
 export const DEFAULT_TIMEOUT: Record<Engine | "ref", number> = {

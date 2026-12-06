@@ -33,8 +33,7 @@
     "spec:rv32": "node --conditions=ctk-source --stack-size=4000 src/spec/main.ts --rv32",
     "spec:rv32-emu": "node --conditions=ctk-source --stack-size=4000 src/spec/main.ts --rv32-emu",
     "spec:rv32-board": "node --conditions=ctk-source --stack-size=4000 src/spec/main.ts --rv32-board",
-    "wasm": "node --conditions=ctk-source src/cli.ts",
-    "bench:build": "node --conditions=ctk-source --stack-size=4000 src/native/bench.ts"
+    "wasm": "node --conditions=ctk-source src/cli.ts"
   },
   "dependencies": {
     "@go-go-golems/compiler-toolkit": "0.2.0",

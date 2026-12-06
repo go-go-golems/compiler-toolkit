@@ -1,4 +1,4 @@
-// compile.ts — a Wasm binary to x86-64 assembler text: decode, validate, translate to the wasm IR, legalize (bounds
+// compile.ts — a Wasm binary to x86-64 (or, with `target: 'a64'`, AArch64) assembler text: decode, validate, translate to the wasm IR, legalize (bounds
 // checks, for the checked build) and optimize them (opt/), select, allocate, emit. With `verify`, tk.std.verifySSA
 // checks the wasm IR after translation and after each IR pass, and the machine IR after selection. The result is a string; assembling and linking it with the
 // runtime is native/build.ts's job (the compiler core uses no node APIs, so it can run elsewhere).
@@ -16,6 +16,11 @@ import { checkOpt, unrollLoops } from '../opt/index.ts';
 import { makeSelect } from './x64/select.ts';
 import { emitModule, funcSymbol } from './x64/module.ts';
 import type { FunctionStats } from './x64/module.ts';
+import { makeSelect as makeSelectA64 } from './a64/select.ts';
+import { emitModule as emitModuleA64 } from './a64/module.ts';
+
+/** the native targets: x86-64 (System V) and AArch64 (AAPCS64), both Linux */
+export type NativeTarget = 'x64' | 'a64';
 
 export interface CompileOptions {
   features?: Features;
@@ -30,6 +35,8 @@ export interface CompileOptions {
   opt?: boolean;
   /** tk.std.verifySSA after translation, after every IR pass and after selection (the tests turn it on) */
   verify?: boolean;
+  /** the target (default x64) */
+  target?: NativeTarget;
 }
 
 export interface Compiled {
@@ -73,11 +80,12 @@ export function compileWasm(bytes: Uint8Array, opts: CompileOptions = {}): Compi
     lap('checks');
   }
   const lay = layout(m);
-  const sel = makeSelect({ meta: ir.meta as ModuleMeta, layout: lay, sym: funcSymbol, fold: opts.opt !== false });
-  const x64 = sel.run(ir);
-  if (opts.verify) x64.apply(tk.std.verifySSA);
+  const a64 = opts.target === 'a64';
+  const sel = (a64 ? makeSelectA64 : makeSelect)({ meta: ir.meta as ModuleMeta, layout: lay, sym: funcSymbol, fold: opts.opt !== false });
+  const mir = sel.run(ir);
+  if (opts.verify) mir.apply(tk.std.verifySSA);
   lap('select');
-  const { asm, stats } = emitModule(m, x64, lay, { features, cExports: opts.cExports, initSymbol: opts.initSymbol, name: opts.name });
+  const { asm, stats } = (a64 ? emitModuleA64 : emitModule)(m, mir, lay, { features, cExports: opts.cExports, initSymbol: opts.initSymbol, name: opts.name });
   lap('allocate+emit');
   return { asm, module: m, stats, times };
 }

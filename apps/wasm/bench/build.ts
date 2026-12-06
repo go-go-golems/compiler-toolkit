@@ -33,7 +33,13 @@ export const wasmLdflags = ['-flavor', 'wasm', '--no-entry', '--export=bench_run
  * call the compiler invents (memcpy, memset) must bind to the benchmark's own definitions, as in the wasm module;
  * `-fno-math-errno`, which is wasm32's default, so that sqrt is one instruction with no errno branch.
  */
-export const nativeCflags = ['-O2', '-fPIC', '-shared', '-nostdlib', '-fno-math-errno', '-Wl,-z,defs'];
+export const nativeCflags = [
+  '-O2', '-fPIC', '-shared', '-nostdlib', '-fno-math-errno', '-Wl,-z,defs',
+  // AArch64 has fused multiply-add in its base set, and clang contracts a*b+c into it by default (gcc across statements
+  // too): the f64 checksums would then differ from wasm's, which has no fused multiply-add. x86-64's baseline has no
+  // FMA, so the flag would change nothing there and is left out.
+  ...(process.arch === 'arm64' ? ['-ffp-contract=off'] : []),
+];
 /** The scalar native build: the wasm modules use no SIMD, so this is the fairer upper bound. */
 export const novecCflags = [...nativeCflags, '-fno-vectorize', '-fno-slp-vectorize'];
 export const warnings = ['-Wall', '-Wextra', '-Werror'];
@@ -57,7 +63,7 @@ export function findRustLld(): string {
   const fromEnv = process.env['RUST_LLD'];
   if (fromEnv) return fromEnv;
   const root = join(homedir(), '.rustup', 'toolchains');
-  const rel = join('lib', 'rustlib', 'x86_64-unknown-linux-gnu', 'bin', 'rust-lld');
+  const rel = join('lib', 'rustlib', `${process.arch === 'arm64' ? 'aarch64' : 'x86_64'}-unknown-linux-gnu`, 'bin', 'rust-lld');
   const toolchains = existsSync(root) ? readdirSync(root).sort() : [];
   const ordered = [...toolchains.filter((t) => t.startsWith('stable-')), ...toolchains];
   for (const t of ordered) {

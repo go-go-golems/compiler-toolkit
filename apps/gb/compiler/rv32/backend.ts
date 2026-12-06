@@ -16,8 +16,8 @@ import { CALLEE, CLOBBERED } from './isa.ts';
 import type { Reg } from './isa.ts';
 import type { DataLayout } from './layout.ts';
 import { MIR } from './mir.ts';
-import { selectFn } from './select.js';
-import { allocateFn } from './regalloc.js';
+import { selectFn } from './select.ts';
+import { allocateFn } from './regalloc.ts';
 import * as MC from './mclean.ts';
 import { returnBounds } from '../hir/passes.ts';
 

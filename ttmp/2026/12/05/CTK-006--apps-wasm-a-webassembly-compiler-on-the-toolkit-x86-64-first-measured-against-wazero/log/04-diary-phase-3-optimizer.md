@@ -464,3 +464,83 @@ proves the add does not wrap; explain the wrapping issue in the diary.
 ### Technical details
 - Interface changes: none in `common/`. The x64 machine ops `load`, `store`, `memcheck`, `memchecks`, `inbounds`,
   `brinb` have `scale` (and the checks `disp`); `SelectContext.fold`.
+
+## Step 5: Loads folded into the arithmetic that uses them (x86-64)
+
+Gap 2's second part. A pass on the machine IR after selection (`x64/fold.ts`) turns a load whose only use is the
+next float or integer operation on it into that operation's memory operand: `movsd xmm1, [m]; addsd xmm0, xmm1`
+becomes `addsd xmm0, [m]` (`fopm`: add, sub, mul, div), and likewise `add`/`sub`/`and`/`or`/`xor`/`imul r, [m]`
+(`alum`), including a two-register add that selection made a `lea`. matmul's dot loop goes from 14 to 8
+instructions, jacobi2d's copy-back loop from 14 to 8, nbody's pair loop from 69 to 63.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Gap 2: fold a load into the arithmetic that uses it (`addsd xmm, [mem]`).
+**Inferred user intent:** Fewer instructions and registers in the hot loops.
+**Commit (code):** see "Evidence" below (the commit that adds this step)
+
+### What I did
+- `x64/fold.ts` (`foldLoads`, applied in `select.run` before dce when `fold` is on): for each `fop` (add sub mul div),
+  `alu` (add sub and or xor imul) or `lea` with scale 1 and no displacement (an add), an operand that is a `load` of
+  the matching type (f64/f32, i32/i64 at the op's width), used only there, in the same block, with nothing between
+  the two but pure ops, memory reads (`load`, `fopm`, `alum`, `gget`), bounds checks and conversions that cannot trap.
+  The right operand only for sub and div; either for the others. The new op takes the other operand (tied) and the
+  load's index, scale and displacement; the load and the old op are erased.
+- Machine ops `fopm` and `alum` (`x64/ir.ts`, effect: they read memory), and their emission.
+- `test/fold.test.ts`: a load before a store to the same address and its use after (`xor` and `add`: no fold), `x -
+  [m]` (folds) and `[m] - x` (no swap), a load before a division with the load trapping for x = 0 (the trap must stay
+  the out-of-bounds one), every f64 op with a load on either side, on doubles written by `finit`; the assembler must
+  contain `sub r, [m]`, `add r, [m]` and `addsd`/`subsd`/`mulsd`/`divsd x, [m]`.
+
+### Why
+- One instruction and one register fewer per folded load; the loads of the hot float loops (matmul, jacobi2d,
+  nbody) are almost all used once, by the next add or multiply.
+
+### What worked
+- `node --test test/fold.test.ts`: pass. Mutation: every op passable (loads moved past stores and divisions) → the
+  native test fails (`AssertionError [ERR_ASSERTION]: plain build`).
+- `npm run spec:native` and `-- --checked`: v1 18830 / v2 27343 passed, 0 failed (1 and 2 refused with another
+  message, as before). `npm test` 132/132 in both modes. `06-quick-checksums.sh`: all equal native's.
+- Hot loops (Step 4's build → now):
+
+| benchmark | loop | plain | checked |
+|---|---|---|---|
+| matmul | dot (×4 unrolled) | 14 → 8 | fast 14 → 8, slow 17 → 11 |
+| matmul | inner (×2) | 15 → 13 | fast 15 → 13, slow 27 → 25 |
+| jacobi2d | copy-back / sum | 14 → 8 | fast 14 → 8, slow 17 → 11 |
+| jacobi2d | stencil (×2) | 14 → 13 | 14 → 13, slow 17 → 16 |
+| nbody | pair loop | 69 → 63 | 81 → 75, 90 → 84 |
+| nbody | position update (×2) | 26 → 23 | 38 → 35 |
+| chacha20 | input loops | 19 → 17, 31 → 27 | 31 → 29, 34 → 30 |
+| crc32 | byte loop | 17 → 15 | 20 → 18, 26 → 24 |
+| quicksort | partition | 31 → 27 | 34 → 30 |
+| sha256 | schedule / rounds | 32 → 31, 50 → 48 | 32 → 31, 50 → 48 |
+
+### What didn't work
+- The first barrier mutation (every op passable) was not detected: `ldst` and `lddiv` used `i32.add`, which
+  selection makes a `lea`, which the pass did not fold at all, so the mutation had nothing to move. The tests now use
+  `xor`, and the pass folds `lea` adds too (`ldsta`, `ldadd`); then the mutation fails the native test.
+- `mulsd` did not fold at first: `f64.convert_i32_s` between the load and the multiply is a `cvt`, an effect for
+  every conversion (the truncations to integers trap). Conversions other than `i32/i64.trunc_f*` are passable now.
+
+### What I learned
+- jacobi2d's stencil gains only one instruction: its loop has a carried value (the right neighbour becomes the next
+  iteration's left one), so the back edge needs `movaps xmm1, xmm0` in a split-edge block with its own `jmp`: two
+  taken branches per iteration. A layout that puts that block before the header (falling into it) would save one.
+
+### What was tricky to build
+- Which ops a load may move past: an out-of-bounds load traps (by the guard region in the plain build), so moving it
+  past anything that traps differently or has a side effect changes the outcome; moving it past other reads and
+  checks does not.
+
+### What warrants a second pair of eyes
+- `passable` in `x64/fold.ts`, and that the moved load's index is still the same value at the user (SSA: it is).
+
+### What should be done in the future
+- Compare-with-memory (`cmp r, [m]`), and loads used by a store's value (`add [m], r`) are not folded.
+
+### Code review instructions
+- `src/backend/x64/fold.ts`, the `fopm`/`alum` cases in `emit.ts`, `test/fold.test.ts`.
+
+### Technical details
+- Interface changes: none in `common/`; new x64 machine ops `fopm`, `alum`.

@@ -411,6 +411,12 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
         return emit(`lea ${d()}, [rip + ${m.ctx} + ${a.off}]`);
       case 'fop':
         return emitFop(v);
+      case 'fopm':
+        tiedCheck(v);
+        return emit(`${a.o}s${a.w === 32 ? 's' : 'd'} ${d()}, ${PTR[a.w]} [r15 + ${indexed(x(1), a.scale)}${plus(a.disp)}]`);
+      case 'alum':
+        tiedCheck(v);
+        return emit(`${a.o} ${R(d(), a.w)}, ${PTR[a.w]} [r15 + ${indexed(x(1), a.scale)}${plus(a.disp)}]`);
       case 'fopc':
         tiedCheck(v);
         return emit(`${a.o}s${a.w === 32 ? 's' : 'd'} ${d()}, ${PTR[a.w]} [rip + ${m.fconst(a.bits, a.w)}]`);

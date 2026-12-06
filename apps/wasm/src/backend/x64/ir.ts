@@ -128,6 +128,9 @@ export const OPS: Record<string, OpDesc> = {
   // an address: [r15 + index*scale + disp]; a check's (wasm) address is index*scale + disp, exactly
   load: { args: 1, attrs: { ty: 'str', disp: 'int', scale: 'int' }, cls: v => LOAD_KINDS[v.attrs.ty].cls, effect: true },
   store: { args: 2, attrs: { ty: 'str', disp: 'int', scale: 'int' }, cls: null, effect: true },
+  // arithmetic with a memory operand (x64/fold.ts): [a, index] → a op [r15 + index*scale + disp], tied to a
+  fopm: { args: 2, attrs: { w: 'int', o: 'str', disp: 'int', scale: 'int' }, cls: 'x', tied: 0, effect: true }, // add sub mul div
+  alum: { args: 2, attrs: { w: 'int', o: 'str', disp: 'int', scale: 'int' }, cls: 'g', tied: 0, effect: true }, // add sub and or xor imul
   memcheck: { args: 1, attrs: { end: 'any', disp: 'int', scale: 'int' }, cls: null, effect: true }, // trap unless address + end <= memory size
   memchecks: { args: 1, attrs: { items: 'any', disp: 'int', scale: 'int' }, cls: null, effect: true }, // wasm mem.checks: [[c, end], …], fast test and exact slow path
   inbounds: { args: 1, attrs: { end: 'any', disp: 'int', scale: 'int' }, cls: 'g', effect: true }, // 1 if address + end <= memory size (wasm mem.inbounds)

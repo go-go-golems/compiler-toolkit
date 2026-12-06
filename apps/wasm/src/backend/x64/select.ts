@@ -6,6 +6,7 @@
 //   - a compare used only by the branch or the select right after it is fused with it (brc/brci/brt/brf, cmovc);
 //     the compare's own value, unused then, is removed by dce;
 //   - fixed registers as precolored copies: call arguments, the dividend, the shift count, results;
+//   - a load used only by the arithmetic after it becomes its memory operand (x64/fold.ts, after the lowering);
 //   - loads, stores and bounds checks address [r15 + index*scale + disp]: the access's offset, and the constant add
 //     (`i32.add x, k`) and the shift by 1..3 that compute the index when the range analysis (opt/ranges.ts) proves
 //     that they do not wrap modulo 2^32 (an offset of 2^31 or more is added first, in 64 bits).
@@ -25,6 +26,7 @@ import { analyzeRanges } from '../../opt/ranges.ts';
 import type { Range, Ranges } from '../../opt/ranges.ts';
 import type { Layout } from '../abi.ts';
 import { ARG_CLASS, FLOAT_ARGS, INT_ARGS, X64 } from './ir.ts';
+import { foldLoads } from './fold.ts';
 
 type V = AnyValue;
 type B = AnyBuilder;
@@ -442,6 +444,7 @@ export function makeSelect(ctx: SelectContext) {
     run(mod: ModuleOf<WasmIR>): Module<any> {
       const out = L.run(mod) as Module<any>;
       for (const f of out.fns) finishFunction(f, mod.fn(f.name));
+      if (ctx.fold !== false) out.apply(foldLoads);
       out.apply(tk.std.dce);
       return out;
     },

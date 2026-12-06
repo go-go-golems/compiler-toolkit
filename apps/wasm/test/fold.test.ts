@@ -1,9 +1,12 @@
-// Address folding (x64/select.ts, memOperand): `i32.add x, k` and `i32.shl y, 1..3` fold into [r15 + y*s + k + offset]
-// only where the range analysis proves that they do not wrap modulo 2^32. Each function below is at an edge: a
-// negative constant that wraps for small x, a shift that wraps, an offset that does not fit a displacement, an
-// induction variable whose sum with a constant wraps, merged checks with a scaled index. Memory holds distinct words
-// (`init`), so an access to the wrong address gives a wrong value, and the outcomes are compared with the reference
-// interpreter's, natively in both builds (test/differential.ts).
+// Folding in x86-64 selection, at its edges.
+// - Addresses (x64/select.ts, memOperand): `i32.add x, k` and `i32.shl y, 1..3` fold into [r15 + y*s + k + offset]
+//   only where the range analysis proves that they do not wrap modulo 2^32: a negative constant that wraps for small
+//   x, a shift that wraps, an offset that does not fit a displacement, an induction variable whose sum with a
+//   constant wraps, merged checks with a scaled index.
+// - Loads into arithmetic (x64/fold.ts): not past a store (the value read changes) nor past a division (the trap
+//   changes); only the right operand of a subtraction or division; f64 add, sub, mul, div with either operand order.
+// Memory holds distinct words (`init`, `finit`), so an access to the wrong address or at the wrong time gives a wrong
+// value, and the outcomes are compared with the reference interpreter's, natively in both builds (differential.ts).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,6 +32,12 @@ const sumLoop = (init: number, step: number, stop: number, address: number[]) =>
 ];
 const x = I.get(0),
   i = I.get(1);
+const slot = [...x, ...and(1023), ...shl(2)];
+/** an f64 at 4096 + 8 * (x & 511) */
+const fslot = (k: number) => [...x, ...add(k), ...and(511), ...shl(3), ...I.f64load(4096)];
+/** an f64's bits, folded to an i32 */
+const bits = [...I['i64.reinterpret_f64'], ...I.i64(32n), ...I['i64.shr_u'], ...I['i32.wrap_i64']];
+const lowbits = [...I['i64.reinterpret_f64'], ...I['i32.wrap_i64']];
 
 const funcs: [name: string, locals: number, body: number[]][] = [
   // mem[a] = a * 0x9e3779b1 for every word
@@ -53,6 +62,21 @@ const funcs: [name: string, locals: number, body: number[]][] = [
   ['ivscaled', 2, sumLoop(0, 1, 64, [...i, ...shl(3), ...add(8)])],
   // i from 2^32 - 256 to 2^32 - 16: i + 512 wraps to 256..496, so no fold (and no hoisted check)
   ['ivwrap', 2, sumLoop(-256, 16, 0, [...i, ...add(512)])],
+  // f64 at 4096 + 8 * i, i < 512: i / 4 - 3
+  ['finit', 1, [...I.i32(0), ...I.set(1), ...loop([...i, ...shl(3), ...i, ...I['f64.convert_i32_s'], ...I.f64bits(0.25), ...I['f64.mul'], ...I.f64bits(-3), ...I['f64.add'], ...I.f64store(4096), ...i, ...add(1), ...I.tee(1), ...I.i32(512), ...I['i32.ne'], ...I.br_if(0)]), ...I.i32(0)]],
+  // a = load(slot); store(slot, 5); a ^ x and a + x: the load must not move past the store
+  ['ldst', 1, [...slot, ...I.load(), ...I.set(1), ...slot, ...I.i32(5), ...I.store(), ...I.get(1), ...x, ...I['i32.xor']]],
+  ['ldsta', 1, [...slot, ...I.load(), ...I.set(1), ...slot, ...I.i32(5), ...I.store(), ...I.get(1), ...x, ...I['i32.add']]],
+  // load(slot) + x: folds into add r, [m]
+  ['ldadd', 0, [...slot, ...I.load(), ...x, ...I['i32.add']]],
+  // x - load(slot) folds (sub r, [m]); load(slot) - x must not swap the operands
+  ['subr', 0, [...x, ...slot, ...I.load(), ...I['i32.sub']]],
+  ['subl', 0, [...slot, ...I.load(), ...x, ...I['i32.sub']]],
+  // a = load(x - 1); q = 100 / x; a + q: for x = 0 the load traps (out of bounds) before the division would
+  ['lddiv', 2, [...x, ...add(-1), ...I.load(), ...I.set(1), ...I.i32(100), ...x, ...I['i32.div_s'], ...I.set(2), ...I.get(1), ...I.get(2), ...I['i32.xor']]],
+  // (m1 * f + m2) - m3 / f - (m4 - f), f = x: every f64 op with a load on either side
+  ['fops', 0, [...fslot(0), ...x, ...I['f64.convert_i32_s'], ...I['f64.mul'], ...fslot(1), ...I['f64.add'], ...fslot(2), ...x, ...I['f64.convert_i32_s'], ...I['f64.div'], ...I['f64.sub'], ...fslot(3), ...x, ...I['f64.convert_i32_s'], ...I['f64.sub'], ...I['f64.sub'], ...bits]],
+  ['fopsl', 0, [...x, ...I['f64.convert_i32_s'], ...fslot(5), ...I['f64.div'], ...x, ...I['f64.convert_i32_s'], ...fslot(6), ...I['f64.sub'], ...I['f64.add'], ...lowbits]],
 ];
 const bytes = wasm({
   types: [[['i32'], ['i32']]],
@@ -70,6 +94,9 @@ const calls: Calls = [
   ['pair', 0], ['pair', 1], ['pair', 2], ['pair', 1023],
   ['st', 7], ['st', 1023], ['st', -1], ['scaled', 0x3fd],
   ['ivneg', 0], ['ivscaled', 0], ['ivwrap', 0],
+  ['finit', 0], ['ldst', 9], ['scaled', 0x3fd], ['ldst', 9], ['ldsta', 21], ['ldsta', 21], ['ldadd', 33], ['subr', 77], ['subl', 77], ['subr', 3], ['subl', -1],
+  ['lddiv', 5], ['lddiv', 0], ['lddiv', 65536], ['lddiv', 65533],
+  ['fops', 3], ['fops', 7], ['fops', -5], ['fops', 600], ['fopsl', 3], ['fopsl', 12], ['fopsl', -2],
 ];
 
 const reference = outcomes(compile(bytes), calls);
@@ -80,11 +107,14 @@ test('address folding: the cases trap where expected and read distinct words', (
   assert.ok(new Set(values).size > 15);
 });
 
-test('address folding happens where the ranges allow it', () => {
+test('folding happens where it may', () => {
   const asm = compileWasm(bytes, { checked: false, verify: true }).asm;
   assert.match(asm, /PTR \[r15 \+ \w+\*4 \+ 64\]/, 'scaled: [r15 + y*4 + 64]');
   assert.match(asm, /PTR \[r15 \+ \w+\*8 \+ 8\]/, 'ivscaled: [r15 + i*8 + 8]');
   assert.match(asm, /PTR \[r15 \+ \w+ - 16\]/, 'ivneg: [r15 + i - 16]');
+  assert.match(asm, /\n  sub e\w+, DWORD PTR \[r15 /, 'subr: sub r, [m]');
+  assert.match(asm, /\n  add e\w+, DWORD PTR \[r15 /, 'ldadd: add r, [m]');
+  for (const o of ['add', 'sub', 'mul', 'div']) assert.match(asm, new RegExp(`\\n  ${o}sd xmm\\d+, QWORD PTR \\[r15 `), `fops: ${o}sd x, [m]`);
 });
 
 test('address folding: same outcomes natively, both builds', () => scriptAgrees('fold', bytes, calls, reference));

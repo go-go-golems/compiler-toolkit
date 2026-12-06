@@ -130,3 +130,54 @@ test('RV32: 40 i32 values passed from one join to another allocate; same outcome
     assert.equal(Number(rt.call(e.value as number, [BigInt(x >>> 0)])[0]) | 0, o.value | 0);
   });
 });
+
+// The third: blocks nested at random, with branches out of them to random enclosing blocks, so that the values of
+// 30 locals pass from join to join, inside a loop with calls. A spilled node can hold two parameters that one edge
+// connects (coalesced); spilling it makes the argument's only use the edge to the other, which nobody reads any more:
+// a chain of parameters that is passed on but ends unread. A round sees such parameters as never live and may give
+// two of one block the same register, which the emitter, copying into every parameter that has a use, wrote twice
+// ("parallel copy writes a register twice", as in ctk-c's compiles of the GCC tests arith-rand and arith-rand-ll).
+// Now every round starts by removing them (regalloc.ts, `pruneParams`). Seeds 40, 48 and 56 of this generator hit it.
+function nested(seed: number, N = 30, K = 24, calls = 10): Uint8Array {
+  let s = seed;
+  const rnd = (n: number) => ((s = (s * 1103515245 + 12345) & 0x7fffffff), s % n);
+  const v = (i: number) => 1 + i;
+  const counter = N + 1;
+  const body: number[] = [];
+  for (let i = 0; i < N; i++) body.push(...I.get(0), ...I.i32(i * 7 + 1), ...I['i32.add'], ...I.set(v(i)));
+  body.push(...I.i32(3), ...I.set(counter), ...I.loop());
+  let depth = 0;
+  for (let k = 0; k < K; k++) {
+    for (let o = rnd(3); o > 0 && depth < 6; o--) (body.push(...I.block()), depth++);
+    const a = rnd(N), b = rnd(N), c = rnd(N);
+    body.push(...I.get(v(a)), ...I.get(v(b)), ...I['i32.xor'], ...I.set(v(a)));
+    if (depth) body.push(...I.get(v(a)), ...I.i32(1 + rnd(7)), ...I['i32.and'], ...I.br_if(rnd(depth)));
+    body.push(...I.get(v(c)), ...I.get(v(a)), ...I.i32(1 + rnd(30)), ...I['i32.rotl'], ...I['i32.add'], ...I.set(v(c)));
+    if (rnd(K) < calls) body.push(...I.get(v(c)), ...I.call(1), ...I.set(v(rnd(N))));
+    for (let o = rnd(3); o > 0 && depth > 0; o--) (body.push(...I.end), depth--);
+  }
+  for (; depth > 0; depth--) body.push(...I.end);
+  body.push(...I.get(counter), ...I.i32(1), ...I['i32.sub'], ...I.tee(counter), ...I.br_if(0), ...I.end);
+  // some locals are not read after the loop
+  body.push(...I.get(v(0)));
+  for (let i = 1; i < N; i++) if (rnd(3)) body.push(...I.get(v(i)), ...I['i32.xor']);
+  return wasm({
+    types: [[['i32'], ['i32']]],
+    funcs: [
+      { type: 0, locals: Array(N + 1).fill('i32'), export: 'f', body: [body] },
+      { type: 0, body: [[...I.get(0), ...I.i32(0x9e3779b9 | 0), ...I['i32.mul']]] },
+    ],
+  });
+}
+const nestedCalls: Calls = [['f', 0], ['f', 1], ['f', 12345], ['f', -1]];
+
+for (const seed of [40, 48, 56]) {
+  const m = nested(seed);
+  test(`values passed on through nested joins and spilled, seed ${seed}: allocates, and the same outcomes natively`, () => {
+    for (const checked of [false, true]) {
+      const { stats } = compileWasm(m, { checked, verify: true });
+      assert.ok(stats[0].alloc.spilled > 0, 'the function spills');
+    }
+    scriptAgrees(`regalloc-nested-${seed}`, m, nestedCalls, outcomes(compile(m), nestedCalls));
+  });
+}

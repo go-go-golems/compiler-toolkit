@@ -33,7 +33,7 @@ export interface StructInfo {
 export interface EnumInfo {
   tag: string | null;
   complete: boolean;
-  /** the compatible integer type: int, or unsigned int when a value needs it */
+  /** the compatible integer type: unsigned int when no value is negative (as GCC and clang), else int */
   base: CType;
   id: number;
 }

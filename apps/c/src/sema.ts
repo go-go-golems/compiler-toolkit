@@ -229,7 +229,8 @@ class Sema {
         if (next > max) max = next;
         next++;
       }
-      e.base = min < 0n || max <= 0x7fffffffn ? T.int : T.uint;
+      // as GCC and clang: unsigned int when no value is negative (so a bit-field of the type zero-extends), else int
+      e.base = min < 0n ? T.int : T.uint;
       e.complete = true;
     }
     return t;
@@ -1044,7 +1045,7 @@ class Sema {
       case 'va_arg': {
         const ap = this.expr(e.ap);
         const t = this.typeName(e.type);
-        return { k: 'va_arg', ap, type: t, pos };
+        return { k: 'va_arg', ap, of: t, type: t, pos };
       }
       case 'offsetof': {
         let t = this.typeName(e.type);

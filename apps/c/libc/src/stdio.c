@@ -1,10 +1,51 @@
 /* stdio.c — the three standard streams on WASI file descriptors and the unformatted I/O functions. stdout is
-   line-buffered, stderr unbuffered, stdin buffered (reading it flushes stdout first). There is no file system:
-   fopen fails with ENOENT, and so do remove, rename and tmpfile. */
+   line-buffered, stderr unbuffered, stdin buffered (reading it flushes stdout first).
+   Files: ctk-c's WASI hosts give a program no directories, so fopen opens files of an in-memory file system that
+   lasts as long as the program runs. A program can write a file and read it back, seek in it, remove and rename
+   it; nothing reaches the host's disk. */
 #include <errno.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "__libc.h"
+
+struct __ctk_ramfile {
+  char *name; /* null for tmpfile's */
+  unsigned char *data;
+  size_t len, cap;
+  struct __ctk_ramfile *next;
+};
+static struct __ctk_ramfile *ramfiles;
+
+static struct __ctk_ramfile *ram_find(const char *name, struct __ctk_ramfile ***link) {
+  struct __ctk_ramfile **l = &ramfiles;
+  for (; *l; l = &(*l)->next)
+    if (!strcmp((*l)->name, name)) break;
+  if (link) *link = l;
+  return *l;
+}
+
+static size_t ram_write(FILE *f, const unsigned char *s, size_t n) {
+  struct __ctk_ramfile *r = f->ram;
+  size_t at = f->append ? r->len : f->rpos;
+  if (at + n > r->cap) {
+    size_t cap = r->cap ? r->cap : 256;
+    while (cap < at + n) cap *= 2;
+    unsigned char *d = realloc(r->data, cap);
+    if (!d) {
+      f->flags |= __F_ERR;
+      errno = ENOMEM;
+      return 0;
+    }
+    r->data = d;
+    r->cap = cap;
+  }
+  if (at > r->len) memset(r->data + r->len, 0, at - r->len);
+  memcpy(r->data + at, s, n);
+  f->rpos = at + n;
+  if (f->rpos > r->len) r->len = f->rpos;
+  return n;
+}
 
 static unsigned char inbuf[BUFSIZ], outbuf[BUFSIZ];
 static struct __ctk_file files[3] = {
@@ -51,6 +92,7 @@ static size_t put(FILE *f, const unsigned char *s, size_t n) {
     errno = EBADF;
     return 0;
   }
+  if (f->ram) return ram_write(f, s, n);
   if (f->mode == _IONBF || !f->buf || n >= f->size) {
     if (__ctk_flush(f) || write_all(f->fd, s, n)) {
       f->flags |= __F_ERR;
@@ -116,6 +158,11 @@ int fgetc(FILE *f) {
     errno = EBADF;
     return EOF;
   }
+  if (f->ram) {
+    if (f->rpos < f->ram->len) return f->ram->data[f->rpos++];
+    f->flags |= __F_EOF;
+    return EOF;
+  }
   if (f->pos >= f->len && fill(f)) return EOF;
   return f->buf[f->pos++];
 }
@@ -176,45 +223,153 @@ int setvbuf(FILE *restrict f, char *restrict buf, int mode, size_t size) {
 }
 void setbuf(FILE *restrict f, char *restrict buf) { setvbuf(f, buf, buf ? _IOFBF : _IONBF, BUFSIZ); }
 
+/* "r", "w", "a", each with an optional "+" and "b"; "x" after "w" fails when the file exists */
+static FILE *ram_open(struct __ctk_ramfile *r, const char *mode) {
+  FILE *f = calloc(1, sizeof *f);
+  if (!f) {
+    errno = ENOMEM;
+    return 0;
+  }
+  int plus = strchr(mode, '+') != 0;
+  f->fd = -1;
+  f->mode = _IONBF;
+  f->unget = -1;
+  f->ram = r;
+  f->flags = mode[0] == 'r' ? __F_READ | (plus ? __F_WRITE : 0) : __F_WRITE | (plus ? __F_READ : 0);
+  f->append = mode[0] == 'a';
+  if (mode[0] == 'w') r->len = 0;
+  if (f->append) f->rpos = r->len;
+  return f;
+}
+
 FILE *fopen(const char *restrict path, const char *restrict mode) {
-  (void)path;
-  (void)mode;
-  errno = ENOENT;
+  if (mode[0] != 'r' && mode[0] != 'w' && mode[0] != 'a') {
+    errno = EINVAL;
+    return 0;
+  }
+  struct __ctk_ramfile *r = ram_find(path, 0);
+  if (r && mode[0] == 'w' && strchr(mode, 'x')) {
+    errno = EEXIST;
+    return 0;
+  }
+  if (!r) {
+    if (mode[0] == 'r') {
+      errno = ENOENT;
+      return 0;
+    }
+    r = calloc(1, sizeof *r);
+    char *name = r ? malloc(strlen(path) + 1) : 0;
+    if (!name) {
+      free(r);
+      errno = ENOMEM;
+      return 0;
+    }
+    r->name = strcpy(name, path);
+    r->next = ramfiles;
+    ramfiles = r;
+  }
+  return ram_open(r, mode);
+}
+
+FILE *freopen(const char *restrict path, const char *restrict mode, FILE *restrict f) {
+  FILE *n = path ? fopen(path, mode) : 0;
+  if (!n) return 0;
+  __ctk_flush(f);
+  if (f->ram && !f->ram->name) { /* a tmpfile: gone when its stream is */
+    free(f->ram->data);
+    free(f->ram);
+  }
+  *f = *n;
+  free(n);
+  return f;
+}
+
+FILE *tmpfile(void) {
+  struct __ctk_ramfile *r = calloc(1, sizeof *r);
+  if (!r) {
+    errno = ENOMEM;
+    return 0;
+  }
+  return ram_open(r, "w+");
+}
+
+char *tmpnam(char *s) {
+  static char name[L_tmpnam];
+  static unsigned counter;
+  char *d = s ? s : name;
+  do {
+    unsigned n = counter++, k = 0;
+    char digits[12];
+    do digits[k++] = (char)('0' + n % 10);
+    while ((n /= 10) && k < 10);
+    strcpy(d, "/tmp/ctk");
+    size_t at = strlen(d);
+    while (k) d[at++] = digits[--k];
+    d[at] = 0;
+  } while (ram_find(d, 0));
+  return d;
+}
+
+int fclose(FILE *f) {
+  int r = __ctk_flush(f);
+  if (f->ram) {
+    if (!f->ram->name) {
+      free(f->ram->data);
+      free(f->ram);
+    }
+    free(f);
+  }
+  return r;
+}
+
+int remove(const char *path) {
+  struct __ctk_ramfile **link, *r = ram_find(path, &link);
+  if (!r) {
+    errno = ENOENT;
+    return -1;
+  }
+  *link = r->next; /* streams still open on it keep its data (it is not freed) */
   return 0;
 }
-FILE *freopen(const char *restrict path, const char *restrict mode, FILE *restrict f) {
-  (void)f;
-  return fopen(path, mode);
-}
-FILE *tmpfile(void) { return fopen("", "w+"); }
-char *tmpnam(char *s) {
-  static char name[L_tmpnam] = "/tmp/ctk-c-tmp";
-  return s ? strcpy(s, name) : name;
-}
-int fclose(FILE *f) { return __ctk_flush(f); }
-int remove(const char *path) {
-  (void)path;
-  errno = ENOENT;
-  return -1;
-}
+
 int rename(const char *from, const char *to) {
-  (void)from;
-  (void)to;
-  errno = ENOENT;
-  return -1;
+  struct __ctk_ramfile *r = ram_find(from, 0);
+  if (!r) {
+    errno = ENOENT;
+    return -1;
+  }
+  if (!strcmp(from, to)) return 0;
+  char *name = malloc(strlen(to) + 1);
+  if (!name) {
+    errno = ENOMEM;
+    return -1;
+  }
+  if (ram_find(to, 0)) remove(to);
+  r->name = strcpy(name, to);
+  return 0;
 }
 
 int fseek(FILE *f, long off, int whence) {
-  (void)f;
-  (void)off;
-  (void)whence;
-  errno = ESPIPE;
-  return -1;
+  if (!f->ram) {
+    errno = ESPIPE;
+    return -1;
+  }
+  long base = whence == SEEK_SET ? 0 : whence == SEEK_CUR ? (long)f->rpos : whence == SEEK_END ? (long)f->ram->len : -1;
+  if (base < 0 || base + off < 0) {
+    errno = EINVAL;
+    return -1;
+  }
+  f->rpos = (size_t)(base + off);
+  f->unget = -1;
+  f->flags &= ~__F_EOF;
+  return 0;
 }
 long ftell(FILE *f) {
-  (void)f;
-  errno = ESPIPE;
-  return -1;
+  if (!f->ram) {
+    errno = ESPIPE;
+    return -1;
+  }
+  return (long)f->rpos - (f->unget >= 0);
 }
 void rewind(FILE *f) {
   fseek(f, 0, SEEK_SET);

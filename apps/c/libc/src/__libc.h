@@ -27,6 +27,9 @@ struct __ctk_file {
   size_t size;         /* the buffer's size */
   size_t pos;          /* writing: bytes in the buffer; reading: the next byte */
   size_t len;          /* reading: bytes in the buffer */
+  struct __ctk_ramfile *ram; /* a file of the in-memory file system (stdio.c), or null */
+  size_t rpos;         /* the position in it */
+  int append;          /* opened with "a": every write goes to the end */
 };
 #define __F_EOF 1
 #define __F_ERR 2

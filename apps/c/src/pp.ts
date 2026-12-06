@@ -242,6 +242,8 @@ const intersect = (a: Set<string> | null, b: Set<string> | null): Set<string> | 
 
 class Preprocessor {
   declare macros: Map<string, Macro>;
+  /** the definitions saved by #pragma push_macro, by name (undefined: the name was not defined) */
+  declare pushed: Map<string, (Macro | undefined)[]>;
   declare files: FileLayer[];
   /** tokens to read before the files: the reversed front of the input (macro expansions, peeked tokens) */
   declare pending: Token[];
@@ -254,6 +256,7 @@ class Preprocessor {
   declare depth: number;
   constructor(opts: PPOptions) {
     this.macros = new Map();
+    this.pushed = new Map();
     this.files = [];
     this.pending = [];
     this.once = new Set();
@@ -599,6 +602,19 @@ class Preprocessor {
       case 'pragma': {
         const l = this.line(f);
         if (l.length && l[0].text === 'once') this.once.add(f.path);
+        // #pragma push_macro("NAME") / pop_macro("NAME") (GCC, clang, MSVC): save a macro's definition (or that it
+        // has none), and restore the last one saved; the operands are not macro-expanded
+        if (l.length >= 4 && (l[0].text === 'push_macro' || l[0].text === 'pop_macro') && l[1].text === '(' && l[2].kind === 'str') {
+          const name = l[2].text.slice(1, -1);
+          let stack = this.pushed.get(name);
+          if (!stack) this.pushed.set(name, (stack = []));
+          if (l[0].text === 'push_macro') stack.push(this.macros.get(name));
+          else if (stack.length) {
+            const m = stack.pop();
+            if (m) this.macros.set(name, m);
+            else this.macros.delete(name);
+          }
+        }
         return;
       }
       case 'ident':

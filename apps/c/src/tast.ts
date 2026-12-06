@@ -84,7 +84,8 @@ export type TExpr = { type: CType; pos: Pos } & (
   | { k: 'comma'; l: TExpr; r: TExpr }
   | { k: 'compound'; sym: Sym; init: InitItem[] }
   | { k: 'va_start'; ap: TExpr }
-  | { k: 'va_arg'; ap: TExpr }
+  /** `of` is the type named in va_arg: `type` too, except where sema made the node a struct's address (a member of it) */
+  | { k: 'va_arg'; ap: TExpr; of: CType }
   | { k: 'va_copy'; d: TExpr; s: TExpr }
   | { k: 'builtin'; name: string; args: TExpr[] }
   | { k: 'stmtexpr'; body: TStmt[]; last: TExpr | null }

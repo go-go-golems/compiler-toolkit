@@ -22,7 +22,7 @@ try {
     const exe = join(work, 'prog');
     execFileSync(process.env['CC'] ?? 'gcc', ['-std=c11', '-O1', '-w', '-o', exe, file, '-lm'], { stdio: 'pipe' });
     const [, ...args] = testArgs(file);
-    const r = spawnSync(exe, args, { argv0: 'prog', input: testStdin(file), encoding: 'latin1', timeout: 60000 });
+    const r = spawnSync(exe, args, { argv0: 'prog', cwd: work, input: testStdin(file), encoding: 'latin1', timeout: 60000 }); // files it makes go to work
     if (r.status === null) throw new Error(`${basename(file)}: ${r.signal ?? r.error}`);
     writeFileSync(file.replace(/\.c$/, '.expected'), formatRun(r.stdout, r.stderr, r.status), 'latin1');
     console.log(`${basename(file)}: exit ${r.status}, ${r.stdout.length} bytes of output`);

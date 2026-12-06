@@ -1,0 +1,18 @@
+fwrite 12
+ctk-test-a.txt: [hello|world|42 formatted|] 25 bytes, eof 1
+ctk-test-a.txt: [hello|world|42 formatted|appended|] 34 bytes, eof 1
+ftell 11
+fgets [appended
+]ungetc h ftell 1
+ctk-test-a.txt: [hello|WORLD|42 formatted|appended|] 34 bytes, eof 1
+ctk-test-missing.txt: cannot open (ENOENT)
+wx on an existing file: NULL, EEXIST 1
+rename 0
+ctk-test-a.txt: cannot open (ENOENT)
+ctk-test-b.txt: [hello|WORLD|42 formatted|appended|] 34 bytes, eof 1
+remove 0 -1
+ctk-test-b.txt: cannot open (ENOENT)
+tmpfile [temporary]
+ftell 3890
+sum 499500
+[exit 0]

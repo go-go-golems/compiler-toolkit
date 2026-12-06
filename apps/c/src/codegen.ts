@@ -554,10 +554,8 @@ class FuncGen {
     this.loc(f.body.pos);
     // what falling off the end does (nothing to add when the body already ends in a return)
     const endsInReturn = (n: Node): boolean => n.kind === 'return' || (n.kind === 'seq' && n.args.length > 0 && endsInReturn(n.args[n.args.length - 1]));
-    if (this.results.length && !endsInReturn(body)) {
-      if (f.sym.name === 'main') tail.push(this.ret(this.i32(0)));
-      else tail.push(b.unreachable());
-    }
+    // (C11 6.9.1p12: reaching the closing brace is undefined only when the caller uses the value, so it returns 0)
+    if (this.results.length && !endsInReturn(body)) tail.push(this.ret(this.zero(this.results[0])));
     let root: Node;
     let frameLocal: number | null = null;
     if (this.frameSize > 0) {
@@ -924,7 +922,7 @@ class FuncGen {
       case 'va_start':
         return this.vaStart(e.ap);
       case 'va_arg':
-        return this.vaArg(e.ap, e.type);
+        return this.vaArg(e.ap, e.of);
       case 'va_copy': {
         const lv = this.lvalue(e.d);
         return this.store(lv, this.gen(e.s));
@@ -1168,7 +1166,8 @@ class FuncGen {
     const al = Math.max(alignOf(t), 4);
     let cur = this.load(lv);
     if (al > 4) cur = this.op('i32.and', this.op('i32.add', cur, this.i32(al - 1)), this.i32(-al));
-    const size = t.k === 'struct' ? sizeOf(t) : Math.max(sizeOf(t), 4);
+    // the caller puts each argument at an offset aligned to 4 at least, so a struct's slot is its size rounded up to 4
+    const size = t.k === 'struct' ? Math.ceil(sizeOf(t) / 4) * 4 : Math.max(sizeOf(t), 4);
     const val = t.k === 'struct' ? this.get(p) : this.loadNode(t, this.get(p), 0);
     return this.seq(setup, this.set(p, cur), this.store(lv, this.op('i32.add', this.get(p), this.i32(size))), val);
   }
@@ -1689,11 +1688,10 @@ class FuncGen {
     return b.loop(acc, { label: L, type: '' });
   }
 
-  /** what falling off the end of the function does: return (main returns 0; others trap if they owe a value) */
+  /** what falling off the end of the function does: return (with 0 when it owes a value; see run()) */
   fallOff(): Node {
     if (!this.results.length) return this.ret(null);
-    if (this.f.sym.name === 'main') return this.ret(this.i32(0));
-    return this.b.unreachable();
+    return this.ret(this.zero(this.results[0]));
   }
 }
 

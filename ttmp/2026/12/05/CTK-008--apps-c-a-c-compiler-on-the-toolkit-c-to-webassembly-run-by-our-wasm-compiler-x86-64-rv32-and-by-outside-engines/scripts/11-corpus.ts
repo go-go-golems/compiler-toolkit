@@ -1,0 +1,210 @@
+// 11-corpus.ts — the harness of the corpus runs (12-c-testsuite.ts, 13-gcc-torture.ts): compile each program with
+// ctk-c (hosted, the C library linked; in this process, so the library is analyzed once), then run every module on
+// the engines asked for, each run a child process with a timeout, at most `jobs` at a time:
+//
+//   interp   apps/wasm's interpreter: this file run as `11-corpus.ts --interp MODULE.wasm ARGV0` (runWasi)
+//   native   apps/wasm's x86-64 backend (assembler text here, cc links it with the runtime), apps/c's native WASI host
+//   wazero   apps/c/out/wazero-run (built by `npm run build:wazero` in apps/c)
+//
+// Corpus files are untrusted input: they are read as text and compiled; only the modules ctk-c makes from them run,
+// and nothing is executed from their directories or written into them. Before each engine's phase the harness waits
+// until no timed benchmark runs on the machine (the machine-sharing rule of the ticket).
+
+import { spawn, execFile } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync, writeSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
+import { compileProgram, CError } from '../../../../../../apps/c/src/index.ts';
+import { fileResolver, libcSources } from '../../../../../../apps/c/src/resolve.ts';
+import { buildWasiHost, NATIVE_OUT } from '../../../../../../apps/c/src/native.ts';
+import { WAZERO_RUN } from '../../../../../../apps/c/src/wazero.ts';
+import { runWasi } from '../../../../../../apps/c/src/wasi.ts';
+import { compileWasm } from '../../../../../../apps/wasm/src/backend/compile.ts';
+import { linkArgs } from '../../../../../../apps/wasm/src/native/build.ts';
+
+const here = dirname(fileURLToPath(import.meta.url));
+export const ENGINES = ['interp', 'native', 'wazero'] as const;
+export type Engine = (typeof ENGINES)[number];
+
+/** one engine's run of one program */
+export interface RunResult {
+  code: number | null;
+  stdout: string;
+  stderr: string;
+  timedOut: boolean;
+  signal: string | null;
+}
+
+export interface Program {
+  name: string;
+  file: string;
+}
+
+export interface Compiled {
+  name: string;
+  wasm: string | null;
+  /** the compile error's first line, when ctk-c rejected the program */
+  error: string | null;
+}
+
+// ------------------------------------------------------------------ the interpreter's child process
+if (process.argv[2] === '--interp') {
+  const [wasm, ...args] = process.argv.slice(3);
+  const res = runWasi(new Uint8Array(readFileSync(wasm)), { args, write: (fd, b) => writeSync(fd, b) });
+  process.exitCode = res.code;
+}
+
+// ------------------------------------------------------------------ machine sharing
+/** wait until no timed benchmark runs (the ticket's rule: before every heavy run) */
+export async function waitForQuietMachine(): Promise<void> {
+  const marker = join(homedir(), '.cache', 'ctk-timing.active');
+  const busy = () => {
+    if (existsSync(marker)) return true;
+    try {
+      execFileSync('pgrep', ['-f', '^(node [^ ]*bench/run\\.ts|[^ ]*/bench-(native|wazero)( |$))'], { stdio: 'ignore' });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  let said = false;
+  while (busy()) {
+    if (!said) console.error('waiting: a timed benchmark is running');
+    said = true;
+    await new Promise(r => setTimeout(r, 15000));
+  }
+}
+
+// ------------------------------------------------------------------ compiling
+export function compileAll(progs: Program[], work: string, opts: { defines?: Record<string, string> } = {}): Compiled[] {
+  mkdirSync(work, { recursive: true });
+  const resolveInc = fileResolver([], { hosted: true });
+  const libc = libcSources();
+  return progs.map(p => {
+    try {
+      const r = compileProgram([{ path: p.file, text: readFileSync(p.file, 'utf8') }], { resolve: resolveInc, libc, defines: opts.defines });
+      const wasm = join(work, `${p.name}.wasm`);
+      writeFileSync(wasm, r.bytes);
+      return { name: p.name, wasm, error: null };
+    } catch (e) {
+      const msg = e instanceof CError ? e.message : `internal: ${(e as Error).stack ?? e}`;
+      return { name: p.name, wasm: null, error: msg.split('\n')[0] };
+    }
+  });
+}
+
+// ------------------------------------------------------------------ running
+function run(cmd: string, args: string[], timeout: number): Promise<RunResult> {
+  return new Promise(res => {
+    const child = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    const out: Buffer[] = [];
+    const err: Buffer[] = [];
+    let size = 0;
+    let timedOut = false;
+    const cap = (list: Buffer[]) => (b: Buffer) => {
+      size += b.length;
+      if (size < 1 << 24) list.push(b);
+    };
+    child.stdout.on('data', cap(out));
+    child.stderr.on('data', cap(err));
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill('SIGKILL');
+    }, timeout);
+    child.on('close', (code, signal) => {
+      clearTimeout(timer);
+      res({ code, signal, timedOut, stdout: Buffer.concat(out).toString('latin1'), stderr: Buffer.concat(err).toString('latin1') });
+    });
+  });
+}
+
+const execFileP = (cmd: string, args: string[]) =>
+  new Promise<string | null>(res => execFile(cmd, args, (e, _o, stderr) => res(e ? String(stderr || e.message).trim() : null)));
+
+/** `fn` over `items`, `jobs` at a time */
+export async function pool<T, R>(items: T[], jobs: number, fn: (t: T, i: number) => Promise<R>, progress?: (done: number) => void): Promise<R[]> {
+  const results: R[] = new Array(items.length);
+  let next = 0,
+    done = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      results[i] = await fn(items[i], i);
+      progress?.(++done);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(jobs, items.length) }, worker));
+  return results;
+}
+
+export interface EngineOptions {
+  jobs: number;
+  timeout: Record<Engine, number>;
+  work: string;
+}
+
+/** run every compiled module on `engine` (programs that did not compile get null) */
+export async function runEngine(engine: Engine, mods: Compiled[], argv0: (name: string) => string[], o: EngineOptions): Promise<(RunResult | null)[]> {
+  await waitForQuietMachine();
+  const t = o.timeout[engine];
+  const progress = (n: number) => {
+    if (n % 50 === 0 || n === mods.length) process.stderr.write(`  ${engine}: ${n}/${mods.length}\n`);
+  };
+  if (engine === 'interp') {
+    const self = fileURLToPath(import.meta.url);
+    return pool(mods, o.jobs, m => (m.wasm ? run(process.execPath, ['--conditions=ctk-source', '--stack-size=4000', self, '--interp', m.wasm, ...argv0(m.name)], t) : Promise.resolve(null)), progress);
+  }
+  if (engine === 'wazero') {
+    if (!existsSync(WAZERO_RUN)) throw new Error(`${WAZERO_RUN} is not built (npm run build:wazero in apps/c)`);
+    return pool(mods, o.jobs, m => (m.wasm ? run(WAZERO_RUN, [m.wasm, ...argv0(m.name)], t) : Promise.resolve(null)), progress);
+  }
+  // native: assembler text here (one at a time: it is this process's work), links and runs in the pool
+  const host = buildWasiHost(NATIVE_OUT);
+  return pool(
+    mods,
+    o.jobs,
+    async m => {
+      if (!m.wasm) return null;
+      const asm = m.wasm.replace(/\.wasm$/, '.s');
+      const so = m.wasm.replace(/\.wasm$/, '.so');
+      try {
+        writeFileSync(asm, compileWasm(new Uint8Array(readFileSync(m.wasm)), {}).asm);
+      } catch (e) {
+        return { code: null, signal: null, timedOut: false, stdout: '', stderr: `native compile: ${(e as Error).message.split('\n')[0]}` };
+      }
+      const err = await execFileP(process.env['CC'] || 'cc', linkArgs(asm, so, NATIVE_OUT));
+      if (err) return { code: null, signal: null, timedOut: false, stdout: '', stderr: `native link: ${err.split('\n')[0]}` };
+      return run(host, [so, ...argv0(m.name)], t);
+    },
+    progress,
+  );
+}
+
+// ------------------------------------------------------------------ outcomes
+export type Kind = 'pass' | 'compile error' | 'wrong output' | 'wrong exit code' | 'trap' | 'timeout' | 'crash' | 'engine error';
+
+export interface Outcome {
+  kind: Kind;
+  detail: string;
+}
+
+/** the common part of judging a run: no module, a timeout, a crash of the host, an engine that could not run it */
+export function outcomeOf(m: Compiled, r: RunResult | null): Outcome | null {
+  if (m.error !== null) return { kind: 'compile error', detail: m.error };
+  if (!r) return { kind: 'engine error', detail: 'not run' };
+  if (r.timedOut) return { kind: 'timeout', detail: '' };
+  if (r.code === null) return r.signal ? { kind: 'crash', detail: `signal ${r.signal}` } : { kind: 'engine error', detail: r.stderr };
+  if (r.code === 134 && /wasm trap/.test(r.stderr)) return { kind: 'trap', detail: r.stderr.split('\n')[0] };
+  return null;
+}
+
+/** counts of outcome kinds */
+export function tally(outcomes: Outcome[]): Record<string, number> {
+  const t: Record<string, number> = {};
+  for (const o of outcomes) t[o.kind] = (t[o.kind] ?? 0) + 1;
+  return t;
+}
+
+export const repoRoot = resolve(here, '../../../../../..');

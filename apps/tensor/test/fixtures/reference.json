@@ -1,0 +1,4396 @@
+{
+ "attention": {
+  "stage2": {
+   "module": "d7e2b611d9a6d1c4eee556a68fa5843c5fa80847598c78fe1adc774f6b2a3228",
+   "fns": {
+    "attention": {
+     "sha256": "4ccc5799d20ba87b4b51d3030bac422e9300f7f411c6e109cbec9f65ff51de25",
+     "bytes": 9465,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "score"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k1",
+       "statements": [
+        "shift"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k2",
+       "statements": [
+        "e"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k3",
+       "statements": [
+        "z"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k4",
+       "statements": [
+        "weight"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k5",
+       "statements": [
+        "out"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "fused": {
+   "module": "d7e2b611d9a6d1c4eee556a68fa5843c5fa80847598c78fe1adc774f6b2a3228",
+   "fns": {
+    "attention": {
+     "sha256": "8e7b5c44ad856e42c473b0ebd9f30edd18a9d4b67db6cc01e5ac069dc21c8694",
+     "bytes": 35161,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "score"
+       ],
+       "variants": 4
+      },
+      {
+       "gated": true,
+       "mapping": "block",
+       "name": "k1",
+       "select": [
+        {
+         "gate": "fused",
+         "guard": {
+          "fullRow": 96,
+          "heavy": [],
+          "heavyLanes": [
+           19,
+           24
+          ],
+          "smallGrid": 1024
+         }
+        },
+        {
+         "gate": "unfused"
+        }
+       ],
+       "statements": [
+        "shift",
+        "e",
+        "z",
+        "weight"
+       ]
+      },
+      {
+       "mapping": "tiled",
+       "name": "k2",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "out"
+       ],
+       "variants": 4
+      }
+     ]
+    }
+   }
+  },
+  "unfused-tiled": {
+   "module": "d7e2b611d9a6d1c4eee556a68fa5843c5fa80847598c78fe1adc774f6b2a3228",
+   "fns": {
+    "attention": {
+     "sha256": "e929b2fb10a2c4fce2e381ca77f5fb2b275e9e30adeedcddd1a2dafdafdf7587",
+     "bytes": 31057,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "score"
+       ],
+       "variants": 4
+      },
+      {
+       "mapping": "thread",
+       "name": "k1",
+       "statements": [
+        "shift"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k2",
+       "statements": [
+        "e"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k3",
+       "statements": [
+        "z"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k4",
+       "statements": [
+        "weight"
+       ]
+      },
+      {
+       "mapping": "tiled",
+       "name": "k5",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "out"
+       ],
+       "variants": 4
+      }
+     ]
+    }
+   }
+  },
+  "fused-untiled": {
+   "module": "d7e2b611d9a6d1c4eee556a68fa5843c5fa80847598c78fe1adc774f6b2a3228",
+   "fns": {
+    "attention": {
+     "sha256": "990af24b2340b9574a8bd39253ccfd5c164f5caf790ac7b622694e8c3232e778",
+     "bytes": 13838,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "score"
+       ]
+      },
+      {
+       "gated": true,
+       "mapping": "block",
+       "name": "k1",
+       "select": [
+        {
+         "gate": "fused",
+         "guard": {
+          "fullRow": 96,
+          "heavy": [],
+          "heavyLanes": [
+           19,
+           24
+          ],
+          "smallGrid": 1024
+         }
+        },
+        {
+         "gate": "unfused"
+        }
+       ],
+       "statements": [
+        "shift",
+        "e",
+        "z",
+        "weight"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k2",
+       "statements": [
+        "out"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "inline-split-sum": {
+   "module": "5e81ecc6fd752d8266f14e9c737328287b8a421cc0b0602eb4c9ee86f2a9c257",
+   "fns": {
+    "attention": {
+     "sha256": "a11c4a9e5e2429b75fce062de6ead7652fe2bd53c74d6bf9ce4547764ec69f07",
+     "bytes": 16223,
+     "kernels": [
+      {
+       "gated": true,
+       "mapping": "block",
+       "name": "k0",
+       "select": [
+        {
+         "gate": "fused",
+         "guard": {
+          "fullRow": 96,
+          "heavy": [
+           "score",
+           "out"
+          ],
+          "heavyLanes": [
+           19,
+           24
+          ],
+          "smallGrid": 1024
+         }
+        },
+        {
+         "gate": "unfused"
+        }
+       ],
+       "statements": [
+        "score",
+        "shift",
+        "e",
+        "z",
+        "out"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "inline-split-sum-stage2": {
+   "module": "5e81ecc6fd752d8266f14e9c737328287b8a421cc0b0602eb4c9ee86f2a9c257",
+   "fns": {
+    "attention": {
+     "sha256": "f73363e7055b79384dd64568cb563a61c0637d94bc7953d323ed0269a94f2b40",
+     "bytes": 9451,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "score"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k1",
+       "statements": [
+        "shift"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k2",
+       "statements": [
+        "e"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k3",
+       "statements": [
+        "z"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k4",
+       "statements": [
+        "out"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "contract": {
+   "module": "29ad20e2a04eaa588f7c97ceae849895845b600d193326e8a2ae76a855f7dec9",
+   "fns": {
+    "attention": {
+     "sha256": "fd960ffc44204d67e2520ee863dbe1da64f033aa17e7e460dbe24b0f7dc1e80c",
+     "bytes": 35033,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "score"
+       ],
+       "variants": 4
+      },
+      {
+       "gated": true,
+       "mapping": "block",
+       "name": "k1",
+       "select": [
+        {
+         "gate": "fused",
+         "guard": {
+          "fullRow": 96,
+          "heavy": [],
+          "heavyLanes": [
+           19,
+           24
+          ],
+          "smallGrid": 1024
+         }
+        },
+        {
+         "gate": "unfused"
+        }
+       ],
+       "statements": [
+        "shift",
+        "e",
+        "z",
+        "weight"
+       ]
+      },
+      {
+       "mapping": "tiled",
+       "name": "k2",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "out"
+       ],
+       "variants": 4
+      }
+     ]
+    }
+   }
+  },
+  "split-k4": {
+   "module": "361930e656d3e03734da6a139c4ee2807bdbfcf60bfd5ed0ddc61e371b2d38b9",
+   "fns": {
+    "attention": {
+     "sha256": "f4e646fa70d0744dba774699d8bf3987f611dc7eff264dcdb94759b7fe8a5c33",
+     "bytes": 41949,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 64,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "score"
+       ],
+       "variants": 4
+      },
+      {
+       "gated": true,
+       "mapping": "block",
+       "name": "k1",
+       "select": [
+        {
+         "gate": "fused",
+         "guard": {
+          "fullRow": 96,
+          "heavy": [],
+          "heavyLanes": [
+           19,
+           24
+          ],
+          "smallGrid": 1024
+         }
+        },
+        {
+         "gate": "unfused"
+        }
+       ],
+       "statements": [
+        "shift",
+        "e",
+        "z",
+        "weight"
+       ]
+      },
+      {
+       "mapping": "tiled",
+       "name": "k2",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 64,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "out"
+       ],
+       "variants": 4
+      }
+     ]
+    }
+   }
+  },
+  "split-k4-unsplit-schedule": {
+   "module": "361930e656d3e03734da6a139c4ee2807bdbfcf60bfd5ed0ddc61e371b2d38b9",
+   "fns": {
+    "attention": {
+     "sha256": "178bc1c16734f864006ae798c4049ba2112490c1b4b5892c274b574ea8c50e68",
+     "bytes": 18283,
+     "kernels": [
+      {
+       "gated": true,
+       "mapping": "block",
+       "name": "k0",
+       "select": [
+        {
+         "gate": "fused",
+         "guard": {
+          "fullRow": 96,
+          "heavy": [
+           "score",
+           "out"
+          ],
+          "heavyLanes": [
+           19,
+           24
+          ],
+          "smallGrid": 1024
+         }
+        },
+        {
+         "gate": "unfused"
+        }
+       ],
+       "statements": [
+        "score",
+        "shift",
+        "e",
+        "z",
+        "weight",
+        "out"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "contract-split-k4": {
+   "module": "e2803a79afbc44d228eed28d26005c0939c4c98ac372c20b4850c0edb7ab111d",
+   "fns": {
+    "attention": {
+     "sha256": "f415f900e268da9c4ef3957950ba33b38f8a8bee2e1f64ec4a2b1b0bbaabe7d8",
+     "bytes": 35980,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "score"
+       ],
+       "variants": 4
+      },
+      {
+       "gated": true,
+       "mapping": "block",
+       "name": "k1",
+       "select": [
+        {
+         "gate": "fused",
+         "guard": {
+          "fullRow": 96,
+          "heavy": [],
+          "heavyLanes": [
+           19,
+           24
+          ],
+          "smallGrid": 1024
+         }
+        },
+        {
+         "gate": "unfused"
+        }
+       ],
+       "statements": [
+        "shift",
+        "e",
+        "z",
+        "weight"
+       ]
+      },
+      {
+       "mapping": "tiled",
+       "name": "k2",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "out"
+       ],
+       "variants": 4
+      }
+     ]
+    }
+   }
+  }
+ },
+ "conv2d": {
+  "stage2": {
+   "module": "fbc284810cdf1392d035061fd0bcad09fca129b5cda6d933a7482b342b3768d1",
+   "fns": {
+    "conv2d": {
+     "sha256": "4f9e943af078cf3804ff33b402b4514473b55273f636c36c4f23f493dc558cd3",
+     "bytes": 5817,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "out"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "fused": {
+   "module": "fbc284810cdf1392d035061fd0bcad09fca129b5cda6d933a7482b342b3768d1",
+   "fns": {
+    "conv2d": {
+     "sha256": "c0a243b94c4998d60909a7d35e549995b1b47df50924b79bc4f123ecc7441805",
+     "bytes": 21221,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "out"
+       ],
+       "variants": 4
+      }
+     ]
+    }
+   }
+  },
+  "unfused-tiled": {
+   "module": "fbc284810cdf1392d035061fd0bcad09fca129b5cda6d933a7482b342b3768d1",
+   "fns": {
+    "conv2d": {
+     "sha256": "c0a243b94c4998d60909a7d35e549995b1b47df50924b79bc4f123ecc7441805",
+     "bytes": 21221,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "out"
+       ],
+       "variants": 4
+      }
+     ]
+    }
+   }
+  },
+  "fused-untiled": {
+   "module": "fbc284810cdf1392d035061fd0bcad09fca129b5cda6d933a7482b342b3768d1",
+   "fns": {
+    "conv2d": {
+     "sha256": "4f9e943af078cf3804ff33b402b4514473b55273f636c36c4f23f493dc558cd3",
+     "bytes": 5817,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "out"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "inline-split-sum": {
+   "module": "fbc284810cdf1392d035061fd0bcad09fca129b5cda6d933a7482b342b3768d1",
+   "fns": {
+    "conv2d": {
+     "sha256": "c0a243b94c4998d60909a7d35e549995b1b47df50924b79bc4f123ecc7441805",
+     "bytes": 21221,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "out"
+       ],
+       "variants": 4
+      }
+     ]
+    }
+   }
+  },
+  "inline-split-sum-stage2": {
+   "module": "fbc284810cdf1392d035061fd0bcad09fca129b5cda6d933a7482b342b3768d1",
+   "fns": {
+    "conv2d": {
+     "sha256": "4f9e943af078cf3804ff33b402b4514473b55273f636c36c4f23f493dc558cd3",
+     "bytes": 5817,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "out"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "contract": {
+   "module": "a3801bc3f6972d14e6b169ba901470d5f47c9b8268b34bde87e4dfffa6e41c4d",
+   "fns": {
+    "conv2d": {
+     "sha256": "bb2eae8e46598a303dd9967d8311e1baedd1cc9f8ddad98a6c8e736216b7e473",
+     "bytes": 21153,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "out"
+       ],
+       "variants": 4
+      }
+     ]
+    }
+   }
+  },
+  "split-k4": {
+   "module": "fbc284810cdf1392d035061fd0bcad09fca129b5cda6d933a7482b342b3768d1",
+   "fns": {
+    "conv2d": {
+     "sha256": "c0a243b94c4998d60909a7d35e549995b1b47df50924b79bc4f123ecc7441805",
+     "bytes": 21221,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "out"
+       ],
+       "variants": 4
+      }
+     ]
+    }
+   }
+  },
+  "split-k4-unsplit-schedule": {
+   "module": "fbc284810cdf1392d035061fd0bcad09fca129b5cda6d933a7482b342b3768d1",
+   "fns": {
+    "conv2d": {
+     "sha256": "c0a243b94c4998d60909a7d35e549995b1b47df50924b79bc4f123ecc7441805",
+     "bytes": 21221,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "out"
+       ],
+       "variants": 4
+      }
+     ]
+    }
+   }
+  },
+  "contract-split-k4": {
+   "module": "a3801bc3f6972d14e6b169ba901470d5f47c9b8268b34bde87e4dfffa6e41c4d",
+   "fns": {
+    "conv2d": {
+     "sha256": "bb2eae8e46598a303dd9967d8311e1baedd1cc9f8ddad98a6c8e736216b7e473",
+     "bytes": 21153,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "out"
+       ],
+       "variants": 4
+      }
+     ]
+    }
+   }
+  }
+ },
+ "layernorm": {
+  "stage2": {
+   "module": "ef466f10210bedd5c497e6b9286532955d5596e57e27de001f56a26885bc2b88",
+   "fns": {
+    "layernorm": {
+     "sha256": "5ffd80fbe9bd74751bfa729a074134e7ca9b70589845bc5dfe98dcef67d9d49d",
+     "bytes": 8089,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "mean"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k1",
+       "statements": [
+        "centered"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k2",
+       "statements": [
+        "variance"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k3",
+       "statements": [
+        "y"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "fused": {
+   "module": "ef466f10210bedd5c497e6b9286532955d5596e57e27de001f56a26885bc2b88",
+   "fns": {
+    "layernorm": {
+     "sha256": "fd1421270de15c710ee0858200393904ec0a3d4e4c310359ff6612a724838686",
+     "bytes": 12866,
+     "kernels": [
+      {
+       "gated": true,
+       "mapping": "block",
+       "name": "k0",
+       "select": [
+        {
+         "gate": "fused",
+         "guard": {
+          "fullRow": 96,
+          "heavy": [],
+          "heavyLanes": [
+           19,
+           24
+          ],
+          "smallGrid": 1024
+         }
+        },
+        {
+         "gate": "unfused"
+        }
+       ],
+       "statements": [
+        "mean",
+        "centered",
+        "variance",
+        "y"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "unfused-tiled": {
+   "module": "ef466f10210bedd5c497e6b9286532955d5596e57e27de001f56a26885bc2b88",
+   "fns": {
+    "layernorm": {
+     "sha256": "5ffd80fbe9bd74751bfa729a074134e7ca9b70589845bc5dfe98dcef67d9d49d",
+     "bytes": 8089,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "mean"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k1",
+       "statements": [
+        "centered"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k2",
+       "statements": [
+        "variance"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k3",
+       "statements": [
+        "y"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "fused-untiled": {
+   "module": "ef466f10210bedd5c497e6b9286532955d5596e57e27de001f56a26885bc2b88",
+   "fns": {
+    "layernorm": {
+     "sha256": "fd1421270de15c710ee0858200393904ec0a3d4e4c310359ff6612a724838686",
+     "bytes": 12866,
+     "kernels": [
+      {
+       "gated": true,
+       "mapping": "block",
+       "name": "k0",
+       "select": [
+        {
+         "gate": "fused",
+         "guard": {
+          "fullRow": 96,
+          "heavy": [],
+          "heavyLanes": [
+           19,
+           24
+          ],
+          "smallGrid": 1024
+         }
+        },
+        {
+         "gate": "unfused"
+        }
+       ],
+       "statements": [
+        "mean",
+        "centered",
+        "variance",
+        "y"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "inline-split-sum": {
+   "module": "9409f6a6acb96911ed473dde6b42c9600e5956953263b06cb6e986b7057c76d0",
+   "fns": {
+    "layernorm": {
+     "sha256": "ff6017cfeff55541bd80c2be22579b4c83f227dfd05e430b6c8a6ea26000104c",
+     "bytes": 14972,
+     "kernels": [
+      {
+       "gated": true,
+       "mapping": "block",
+       "name": "k0",
+       "select": [
+        {
+         "gate": "fused",
+         "guard": {
+          "fullRow": 96,
+          "heavy": [],
+          "heavyLanes": [
+           19,
+           24
+          ],
+          "smallGrid": 1024
+         }
+        },
+        {
+         "gate": "unfused"
+        }
+       ],
+       "statements": [
+        "mean",
+        "centered",
+        "variance",
+        "y"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "inline-split-sum-stage2": {
+   "module": "9409f6a6acb96911ed473dde6b42c9600e5956953263b06cb6e986b7057c76d0",
+   "fns": {
+    "layernorm": {
+     "sha256": "c8be7e19c8cf03e240a3857e02c95ec1b7e99a4593815c1fdded87e1d1252d29",
+     "bytes": 8510,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "mean"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k1",
+       "statements": [
+        "centered"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k2",
+       "statements": [
+        "variance"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k3",
+       "statements": [
+        "y"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "contract": {
+   "module": "9f4540a4c6ef951efd7e166f438aec12077e848b6999022ae98c6964dae00cbb",
+   "fns": {
+    "layernorm": {
+     "sha256": "8ef4fd16a70913d8153b50325d8e241edbbe0e72cf06bfc09ab0307608994bec",
+     "bytes": 12736,
+     "kernels": [
+      {
+       "gated": true,
+       "mapping": "block",
+       "name": "k0",
+       "select": [
+        {
+         "gate": "fused",
+         "guard": {
+          "fullRow": 96,
+          "heavy": [],
+          "heavyLanes": [
+           19,
+           24
+          ],
+          "smallGrid": 1024
+         }
+        },
+        {
+         "gate": "unfused"
+        }
+       ],
+       "statements": [
+        "mean",
+        "centered",
+        "variance",
+        "y"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "split-k4": {
+   "module": "5d5e07c191ea318351ddaf25fc3e891e82395d9e073f23a8035b7e184d5eedc7",
+   "fns": {
+    "layernorm": {
+     "sha256": "ff6017cfeff55541bd80c2be22579b4c83f227dfd05e430b6c8a6ea26000104c",
+     "bytes": 14972,
+     "kernels": [
+      {
+       "gated": true,
+       "mapping": "block",
+       "name": "k0",
+       "select": [
+        {
+         "gate": "fused",
+         "guard": {
+          "fullRow": 96,
+          "heavy": [],
+          "heavyLanes": [
+           19,
+           24
+          ],
+          "smallGrid": 1024
+         }
+        },
+        {
+         "gate": "unfused"
+        }
+       ],
+       "statements": [
+        "mean",
+        "centered",
+        "variance",
+        "y"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "split-k4-unsplit-schedule": {
+   "module": "5d5e07c191ea318351ddaf25fc3e891e82395d9e073f23a8035b7e184d5eedc7",
+   "fns": {
+    "layernorm": {
+     "sha256": "ff6017cfeff55541bd80c2be22579b4c83f227dfd05e430b6c8a6ea26000104c",
+     "bytes": 14972,
+     "kernels": [
+      {
+       "gated": true,
+       "mapping": "block",
+       "name": "k0",
+       "select": [
+        {
+         "gate": "fused",
+         "guard": {
+          "fullRow": 96,
+          "heavy": [],
+          "heavyLanes": [
+           19,
+           24
+          ],
+          "smallGrid": 1024
+         }
+        },
+        {
+         "gate": "unfused"
+        }
+       ],
+       "statements": [
+        "mean",
+        "centered",
+        "variance",
+        "y"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "contract-split-k4": {
+   "module": "2fc15669ab5dbe6e62936edaeca8fed3f546c9173cd7cb74bb310d6239037bbe",
+   "fns": {
+    "layernorm": {
+     "sha256": "c47bb2a9bae54824e3b0b2755aed5fc01672000824c6fa481298d5021ce02de0",
+     "bytes": 13686,
+     "kernels": [
+      {
+       "gated": true,
+       "mapping": "block",
+       "name": "k0",
+       "select": [
+        {
+         "gate": "fused",
+         "guard": {
+          "fullRow": 96,
+          "heavy": [],
+          "heavyLanes": [
+           19,
+           24
+          ],
+          "smallGrid": 1024
+         }
+        },
+        {
+         "gate": "unfused"
+        }
+       ],
+       "statements": [
+        "mean",
+        "centered",
+        "variance",
+        "y"
+       ]
+      }
+     ]
+    }
+   }
+  }
+ },
+ "matmul": {
+  "stage2": {
+   "module": "e422ac1804f70cf520473cf058c86b135782a2bfbeec33cf2a610ce466973785",
+   "fns": {
+    "matmul": {
+     "sha256": "552001b91a3986e02756d9476ae6ecb7005948da8f702268ec87d6431de71bb0",
+     "bytes": 5337,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "y"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "fused": {
+   "module": "e422ac1804f70cf520473cf058c86b135782a2bfbeec33cf2a610ce466973785",
+   "fns": {
+    "matmul": {
+     "sha256": "94ad97d1b87fe4838427b1af0a2157ceaa260b2fa926c861ddf4b01aa10a3cf1",
+     "bytes": 16215,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "y"
+       ],
+       "variants": 4
+      }
+     ]
+    }
+   }
+  },
+  "unfused-tiled": {
+   "module": "e422ac1804f70cf520473cf058c86b135782a2bfbeec33cf2a610ce466973785",
+   "fns": {
+    "matmul": {
+     "sha256": "94ad97d1b87fe4838427b1af0a2157ceaa260b2fa926c861ddf4b01aa10a3cf1",
+     "bytes": 16215,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "y"
+       ],
+       "variants": 4
+      }
+     ]
+    }
+   }
+  },
+  "fused-untiled": {
+   "module": "e422ac1804f70cf520473cf058c86b135782a2bfbeec33cf2a610ce466973785",
+   "fns": {
+    "matmul": {
+     "sha256": "552001b91a3986e02756d9476ae6ecb7005948da8f702268ec87d6431de71bb0",
+     "bytes": 5337,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "y"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "inline-split-sum": {
+   "module": "2f3e1f46ca8c1e8fad756a3bfe5fae0eba261cf5dbcce906b69ba8bd05d4e7fd",
+   "fns": {
+    "matmul": {
+     "sha256": "603f9a0f9d27bc3fe16e289973f814f0c244d16ade17bc8cf2e58483e2299501",
+     "bytes": 5554,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "y"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "inline-split-sum-stage2": {
+   "module": "2f3e1f46ca8c1e8fad756a3bfe5fae0eba261cf5dbcce906b69ba8bd05d4e7fd",
+   "fns": {
+    "matmul": {
+     "sha256": "603f9a0f9d27bc3fe16e289973f814f0c244d16ade17bc8cf2e58483e2299501",
+     "bytes": 5554,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "y"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "contract": {
+   "module": "ff713e4b7da06af9323c06c9b7b1cb7f0c69fc870a4f11b7864ceea301dd5d16",
+   "fns": {
+    "matmul": {
+     "sha256": "a48382b51e0068950673fba76ea8a93db2a2e38a57def0951b8bc7c3942e62ef",
+     "bytes": 16151,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "y"
+       ],
+       "variants": 4
+      }
+     ]
+    }
+   }
+  },
+  "split-k4": {
+   "module": "3c6f5e7127c0e67fe2eb884d152995dcfe904da8f8d2859ca9e59ed8a5249ef2",
+   "fns": {
+    "matmul": {
+     "sha256": "018c7c6e6860c42b639f5a9c12f0b754d06af84d0b976292c314f5e86a30c2ba",
+     "bytes": 18644,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 64,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "y"
+       ],
+       "variants": 4
+      }
+     ]
+    }
+   }
+  },
+  "split-k4-unsplit-schedule": {
+   "module": "3c6f5e7127c0e67fe2eb884d152995dcfe904da8f8d2859ca9e59ed8a5249ef2",
+   "fns": {
+    "matmul": {
+     "sha256": "603f9a0f9d27bc3fe16e289973f814f0c244d16ade17bc8cf2e58483e2299501",
+     "bytes": 5554,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "y"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "contract-split-k4": {
+   "module": "ff713e4b7da06af9323c06c9b7b1cb7f0c69fc870a4f11b7864ceea301dd5d16",
+   "fns": {
+    "matmul": {
+     "sha256": "a48382b51e0068950673fba76ea8a93db2a2e38a57def0951b8bc7c3942e62ef",
+     "bytes": 16151,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "y"
+       ],
+       "variants": 4
+      }
+     ]
+    }
+   }
+  }
+ },
+ "mlp": {
+  "stage2": {
+   "module": "28cee3be03eaf9dff34ae1fb033fd7f38a5c7b8bbffc7c2b35741eec1d4d7010",
+   "fns": {
+    "mlp": {
+     "sha256": "48a27e1a42ae7196e17e5af80f4995c942357daf7fbe247306eea5d98a79aff3",
+     "bytes": 8236,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "h"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k1",
+       "statements": [
+        "g"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k2",
+       "statements": [
+        "y"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "fused": {
+   "module": "28cee3be03eaf9dff34ae1fb033fd7f38a5c7b8bbffc7c2b35741eec1d4d7010",
+   "fns": {
+    "mlp": {
+     "sha256": "87423fddc03faf189162b58274be9ce9db949633384125d3a3ec3d566c523dfe",
+     "bytes": 30832,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "h",
+        "g"
+       ],
+       "variants": 4
+      },
+      {
+       "mapping": "tiled",
+       "name": "k1",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "y"
+       ],
+       "variants": 4
+      }
+     ]
+    }
+   }
+  },
+  "unfused-tiled": {
+   "module": "28cee3be03eaf9dff34ae1fb033fd7f38a5c7b8bbffc7c2b35741eec1d4d7010",
+   "fns": {
+    "mlp": {
+     "sha256": "58f552fd69ceee207b40ee7663087d74238e8ecc62d3f0a19e7f713df3353805",
+     "bytes": 29861,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "h"
+       ],
+       "variants": 4
+      },
+      {
+       "mapping": "thread",
+       "name": "k1",
+       "statements": [
+        "g"
+       ]
+      },
+      {
+       "mapping": "tiled",
+       "name": "k2",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "y"
+       ],
+       "variants": 4
+      }
+     ]
+    }
+   }
+  },
+  "fused-untiled": {
+   "module": "28cee3be03eaf9dff34ae1fb033fd7f38a5c7b8bbffc7c2b35741eec1d4d7010",
+   "fns": {
+    "mlp": {
+     "sha256": "dc748f41c0a70d0f8a9a6a1c8d72f9876a2016fba51d1d738e77b301809b01df",
+     "bytes": 7794,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "h",
+        "g"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k1",
+       "statements": [
+        "y"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "inline-split-sum": {
+   "module": "a76cc78d9d96c282157595511b846774bab792c28a4ec778958254e0929ec70c",
+   "fns": {
+    "mlp": {
+     "sha256": "b58e4972cc23801bf20780ff176ab383096e0713924ed5ea88c0ecdffe4a94a1",
+     "bytes": 13681,
+     "kernels": [
+      {
+       "gated": true,
+       "mapping": "block",
+       "name": "k0",
+       "select": [
+        {
+         "gate": "fused",
+         "guard": {
+          "fullRow": 96,
+          "heavy": [
+           "h",
+           "y"
+          ],
+          "heavyLanes": [
+           19,
+           24
+          ],
+          "smallGrid": 1024
+         }
+        },
+        {
+         "gate": "unfused"
+        }
+       ],
+       "statements": [
+        "h",
+        "y"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "inline-split-sum-stage2": {
+   "module": "a76cc78d9d96c282157595511b846774bab792c28a4ec778958254e0929ec70c",
+   "fns": {
+    "mlp": {
+     "sha256": "aac417256b739bd313bf044c530568551eabc5ca10e988df8fd61da1e0186069",
+     "bytes": 8100,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "h"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k1",
+       "statements": [
+        "y"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "contract": {
+   "module": "043308691be1ac6daad48e8e642d2f4182c98891c7fdee79c74c9f13540d5e38",
+   "fns": {
+    "mlp": {
+     "sha256": "e630ee0be679f2a3083367fca9b9f9f2c29f8ab2831064570da89166a02b9fa7",
+     "bytes": 30560,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "h",
+        "g"
+       ],
+       "variants": 4
+      },
+      {
+       "mapping": "tiled",
+       "name": "k1",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "y"
+       ],
+       "variants": 4
+      }
+     ]
+    }
+   }
+  },
+  "split-k4": {
+   "module": "35cc6931372cdd2132eddec264df111f12bef894cf1a9ad6318445d8d5f8eb73",
+   "fns": {
+    "mlp": {
+     "sha256": "7cf936fab3f990903d3a579aea1db0b26855c673ec060ad85a3eea0ea0a30cf8",
+     "bytes": 34570,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 64,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "h",
+        "g"
+       ],
+       "variants": 4
+      },
+      {
+       "mapping": "tiled",
+       "name": "k1",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 64,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "y"
+       ],
+       "variants": 4
+      }
+     ]
+    }
+   }
+  },
+  "split-k4-unsplit-schedule": {
+   "module": "35cc6931372cdd2132eddec264df111f12bef894cf1a9ad6318445d8d5f8eb73",
+   "fns": {
+    "mlp": {
+     "sha256": "b56396e6eff8f980832b9c6ccc3137900a758517e74d72ec276c7e5caad3260e",
+     "bytes": 14395,
+     "kernels": [
+      {
+       "gated": true,
+       "mapping": "block",
+       "name": "k0",
+       "select": [
+        {
+         "gate": "fused",
+         "guard": {
+          "fullRow": 96,
+          "heavy": [
+           "h",
+           "y"
+          ],
+          "heavyLanes": [
+           19,
+           24
+          ],
+          "smallGrid": 1024
+         }
+        },
+        {
+         "gate": "unfused"
+        }
+       ],
+       "statements": [
+        "h",
+        "g",
+        "y"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "contract-split-k4": {
+   "module": "043308691be1ac6daad48e8e642d2f4182c98891c7fdee79c74c9f13540d5e38",
+   "fns": {
+    "mlp": {
+     "sha256": "e630ee0be679f2a3083367fca9b9f9f2c29f8ab2831064570da89166a02b9fa7",
+     "bytes": 30560,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "h",
+        "g"
+       ],
+       "variants": 4
+      },
+      {
+       "mapping": "tiled",
+       "name": "k1",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "y"
+       ],
+       "variants": 4
+      }
+     ]
+    }
+   }
+  }
+ },
+ "schedule-features": {
+  "stage2": {
+   "module": "1490d3ec365e1d5266ca9951c9a9ac3d6632bf97c3cfd81fb76c76eaa375c8b6",
+   "fns": {
+    "batched": {
+     "sha256": "ae9013362368fc5d9eabda51b60943f2cb5919fecbd887b15a949d1654006323",
+     "bytes": 5469,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "y"
+       ]
+      }
+     ]
+    },
+    "transposed": {
+     "sha256": "9873e9ce70f2014d58ad35d58a051103409de66e89fe8afbb346b1549fbc5c28",
+     "bytes": 5413,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "s"
+       ]
+      }
+     ]
+    },
+    "epilogue": {
+     "sha256": "0347ab42eca0f7d56ac4a22aba849d5c8f9978b138d64719c3768fcb7bf1e809",
+     "bytes": 6402,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "h"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k1",
+       "statements": [
+        "g"
+       ]
+      }
+     ]
+    },
+    "shifted": {
+     "sha256": "ee9772d584886da3f2380217ab765ac2c2c5093dd1e677a2846401b8283c1755",
+     "bytes": 5574,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "y"
+       ]
+      }
+     ]
+    },
+    "after": {
+     "sha256": "7cab396bf1f6c4992389edb6a084188d4c66e8b82ff003164b27b96a19eb3dd6",
+     "bytes": 6106,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "m"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k1",
+       "statements": [
+        "y"
+       ]
+      }
+     ]
+    },
+    "chain": {
+     "sha256": "a7f618b04d25b241cfcc2e59a14714dac860c31bfd9782d5ecdf0b1f3ba9e599",
+     "bytes": 6465,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "t"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k1",
+       "statements": [
+        "y"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "fused": {
+   "module": "1490d3ec365e1d5266ca9951c9a9ac3d6632bf97c3cfd81fb76c76eaa375c8b6",
+   "fns": {
+    "batched": {
+     "sha256": "b63e4ae5ec0d541929570111e85a0e6e7bc9dd02f019ccad19dbf652629e31d9",
+     "bytes": 16846,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "y"
+       ],
+       "variants": 4
+      }
+     ]
+    },
+    "transposed": {
+     "sha256": "e5959b6d660b20a389cc8cfdf0aa56e17eb17579921527a6abee33af2ae60786",
+     "bytes": 16575,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "s"
+       ],
+       "variants": 4
+      }
+     ]
+    },
+    "epilogue": {
+     "sha256": "333acec7a9d3bbc3f0691baafa33a7e8c9b3916eadf20778a685a56429836afa",
+     "bytes": 17309,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "h",
+        "g"
+       ],
+       "variants": 4
+      }
+     ]
+    },
+    "shifted": {
+     "sha256": "09be0304b1b9ac50fe23291a327b77543466b177c419450aafbf35f89aa6bbf8",
+     "bytes": 18896,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "y"
+       ],
+       "variants": 4
+      }
+     ]
+    },
+    "after": {
+     "sha256": "c0177184d17eaacf06b47064cd3d2740d0a050c45db6866c1b839be055f16969",
+     "bytes": 17150,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "m"
+       ]
+      },
+      {
+       "mapping": "tiled",
+       "name": "k1",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "y"
+       ],
+       "variants": 4
+      }
+     ]
+    },
+    "chain": {
+     "sha256": "268a4fe07f5b32bcfa69cfc4cf905657f7593867c73cc1ae0ced3d72d9e1c611",
+     "bytes": 27758,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "t"
+       ],
+       "variants": 4
+      },
+      {
+       "mapping": "tiled",
+       "name": "k1",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "y"
+       ],
+       "variants": 4
+      }
+     ]
+    }
+   }
+  },
+  "unfused-tiled": {
+   "module": "1490d3ec365e1d5266ca9951c9a9ac3d6632bf97c3cfd81fb76c76eaa375c8b6",
+   "fns": {
+    "batched": {
+     "sha256": "b63e4ae5ec0d541929570111e85a0e6e7bc9dd02f019ccad19dbf652629e31d9",
+     "bytes": 16846,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "y"
+       ],
+       "variants": 4
+      }
+     ]
+    },
+    "transposed": {
+     "sha256": "e5959b6d660b20a389cc8cfdf0aa56e17eb17579921527a6abee33af2ae60786",
+     "bytes": 16575,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "s"
+       ],
+       "variants": 4
+      }
+     ]
+    },
+    "epilogue": {
+     "sha256": "3b6d0c1e6a4330bfcd28fe90d5ed5e5cf3bd779fd71c09228cd8e59098e6129c",
+     "bytes": 17446,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "h"
+       ],
+       "variants": 4
+      },
+      {
+       "mapping": "thread",
+       "name": "k1",
+       "statements": [
+        "g"
+       ]
+      }
+     ]
+    },
+    "shifted": {
+     "sha256": "09be0304b1b9ac50fe23291a327b77543466b177c419450aafbf35f89aa6bbf8",
+     "bytes": 18896,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "y"
+       ],
+       "variants": 4
+      }
+     ]
+    },
+    "after": {
+     "sha256": "c0177184d17eaacf06b47064cd3d2740d0a050c45db6866c1b839be055f16969",
+     "bytes": 17150,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "m"
+       ]
+      },
+      {
+       "mapping": "tiled",
+       "name": "k1",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "y"
+       ],
+       "variants": 4
+      }
+     ]
+    },
+    "chain": {
+     "sha256": "268a4fe07f5b32bcfa69cfc4cf905657f7593867c73cc1ae0ced3d72d9e1c611",
+     "bytes": 27758,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "t"
+       ],
+       "variants": 4
+      },
+      {
+       "mapping": "tiled",
+       "name": "k1",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "y"
+       ],
+       "variants": 4
+      }
+     ]
+    }
+   }
+  },
+  "fused-untiled": {
+   "module": "1490d3ec365e1d5266ca9951c9a9ac3d6632bf97c3cfd81fb76c76eaa375c8b6",
+   "fns": {
+    "batched": {
+     "sha256": "ae9013362368fc5d9eabda51b60943f2cb5919fecbd887b15a949d1654006323",
+     "bytes": 5469,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "y"
+       ]
+      }
+     ]
+    },
+    "transposed": {
+     "sha256": "9873e9ce70f2014d58ad35d58a051103409de66e89fe8afbb346b1549fbc5c28",
+     "bytes": 5413,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "s"
+       ]
+      }
+     ]
+    },
+    "epilogue": {
+     "sha256": "69db3e36bf23af51dfbb580ed28102329b64bcaab8a82798f5df82465be06cbe",
+     "bytes": 6032,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "h",
+        "g"
+       ]
+      }
+     ]
+    },
+    "shifted": {
+     "sha256": "ee9772d584886da3f2380217ab765ac2c2c5093dd1e677a2846401b8283c1755",
+     "bytes": 5574,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "y"
+       ]
+      }
+     ]
+    },
+    "after": {
+     "sha256": "7cab396bf1f6c4992389edb6a084188d4c66e8b82ff003164b27b96a19eb3dd6",
+     "bytes": 6106,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "m"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k1",
+       "statements": [
+        "y"
+       ]
+      }
+     ]
+    },
+    "chain": {
+     "sha256": "a7f618b04d25b241cfcc2e59a14714dac860c31bfd9782d5ecdf0b1f3ba9e599",
+     "bytes": 6465,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "t"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k1",
+       "statements": [
+        "y"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "inline-split-sum": {
+   "module": "6b070dfc3e1e00e95492173fb7c4070c5b687498f9b346b5e1ded0c41c282116",
+   "fns": {
+    "batched": {
+     "sha256": "010dcba449c8960f902e83cea8268eae4b671c4e7fe8a554936bf153aca897c1",
+     "bytes": 5686,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "y"
+       ]
+      }
+     ]
+    },
+    "transposed": {
+     "sha256": "5bf937d2e8422b91ab9381764d94791f1dab3a60a4abbcbc83af08230a7ca1de",
+     "bytes": 5630,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "s"
+       ]
+      }
+     ]
+    },
+    "epilogue": {
+     "sha256": "a6e27956e0f5bf52c695f9a6d2ddc44c17c6fa4e962408276b1319ddd62e0c3e",
+     "bytes": 6249,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "h",
+        "g"
+       ]
+      }
+     ]
+    },
+    "shifted": {
+     "sha256": "09be0304b1b9ac50fe23291a327b77543466b177c419450aafbf35f89aa6bbf8",
+     "bytes": 18896,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "y"
+       ],
+       "variants": 4
+      }
+     ]
+    },
+    "after": {
+     "sha256": "3bd357ac8b7019bd440603bbb7a4971d4fe24c14f93a3176feb6a301673af6ac",
+     "bytes": 10662,
+     "kernels": [
+      {
+       "gated": true,
+       "mapping": "block",
+       "name": "k0",
+       "select": [
+        {
+         "gate": "fused",
+         "guard": {
+          "fullRow": 96,
+          "heavy": [
+           "y"
+          ],
+          "heavyLanes": [
+           19,
+           24
+          ],
+          "smallGrid": 1024
+         }
+        },
+        {
+         "gate": "unfused"
+        }
+       ],
+       "statements": [
+        "m",
+        "y"
+       ]
+      }
+     ]
+    },
+    "chain": {
+     "sha256": "d2564132f12c05dc6ed6027c49c1e113aacee07232c69669b82c9da62bf050ce",
+     "bytes": 11749,
+     "kernels": [
+      {
+       "gated": true,
+       "mapping": "block",
+       "name": "k0",
+       "select": [
+        {
+         "gate": "fused",
+         "guard": {
+          "fullRow": 96,
+          "heavy": [
+           "t",
+           "y"
+          ],
+          "heavyLanes": [
+           19,
+           24
+          ],
+          "smallGrid": 1024
+         }
+        },
+        {
+         "gate": "unfused"
+        }
+       ],
+       "statements": [
+        "t",
+        "y"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "inline-split-sum-stage2": {
+   "module": "6b070dfc3e1e00e95492173fb7c4070c5b687498f9b346b5e1ded0c41c282116",
+   "fns": {
+    "batched": {
+     "sha256": "010dcba449c8960f902e83cea8268eae4b671c4e7fe8a554936bf153aca897c1",
+     "bytes": 5686,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "y"
+       ]
+      }
+     ]
+    },
+    "transposed": {
+     "sha256": "5bf937d2e8422b91ab9381764d94791f1dab3a60a4abbcbc83af08230a7ca1de",
+     "bytes": 5630,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "s"
+       ]
+      }
+     ]
+    },
+    "epilogue": {
+     "sha256": "63ae4aa1787be07049a3c12397301d40484f45d60c7e0a29235ee3c0a980b227",
+     "bytes": 6619,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "h"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k1",
+       "statements": [
+        "g"
+       ]
+      }
+     ]
+    },
+    "shifted": {
+     "sha256": "ee9772d584886da3f2380217ab765ac2c2c5093dd1e677a2846401b8283c1755",
+     "bytes": 5574,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "y"
+       ]
+      }
+     ]
+    },
+    "after": {
+     "sha256": "b21cf6adb9629b16a05bba5807ad1f4b36a8ab1921f40b82c86d30537e92efee",
+     "bytes": 6323,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "m"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k1",
+       "statements": [
+        "y"
+       ]
+      }
+     ]
+    },
+    "chain": {
+     "sha256": "e150805ba48de781c89ce53b08e27f850a1d4af3cee8507d961c7fc308d86a5a",
+     "bytes": 6899,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "t"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k1",
+       "statements": [
+        "y"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "contract": {
+   "module": "86ad930f143cf1a8ffe50d03ce40912941b91be064d2412aa83c346d9903c79e",
+   "fns": {
+    "batched": {
+     "sha256": "6d027c640fe3b921580fc692e8747f586ee9dd33199c1c736bfdea9e67571e94",
+     "bytes": 16782,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "y"
+       ],
+       "variants": 4
+      }
+     ]
+    },
+    "transposed": {
+     "sha256": "2c0b71a1322f2bec7f817d9b3347ce2adb482cd3e94ee83ad8eb8e5b33aefd92",
+     "bytes": 16511,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "s"
+       ],
+       "variants": 4
+      }
+     ]
+    },
+    "epilogue": {
+     "sha256": "99307cf646323312a53352d618efe8a2145b66f723ea535686b6029dd413d64c",
+     "bytes": 17245,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "h",
+        "g"
+       ],
+       "variants": 4
+      }
+     ]
+    },
+    "shifted": {
+     "sha256": "91a27bc7d7edd1d5ba9df0859b40559f084299383b02c0929e282f72ea7c4113",
+     "bytes": 18830,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "y"
+       ],
+       "variants": 4
+      }
+     ]
+    },
+    "after": {
+     "sha256": "1f266b979eb02627aae509a37d86c9b176c7a4eeafe36949841b8cb773ee19a5",
+     "bytes": 17086,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "m"
+       ]
+      },
+      {
+       "mapping": "tiled",
+       "name": "k1",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "y"
+       ],
+       "variants": 4
+      }
+     ]
+    },
+    "chain": {
+     "sha256": "77e660def87a8ad7b5d641a4620573bb2df14ffed822203b38fa50a61145c0cb",
+     "bytes": 27630,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "t"
+       ],
+       "variants": 4
+      },
+      {
+       "mapping": "tiled",
+       "name": "k1",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "y"
+       ],
+       "variants": 4
+      }
+     ]
+    }
+   }
+  },
+  "split-k4": {
+   "module": "743098c751935c43d5e2e04e3c8e85ae78ccd8d768f84f236d3f8b2ebd6781c1",
+   "fns": {
+    "batched": {
+     "sha256": "9f5e90a1e51e697b92bafa832a4414aeb91fcb3c0bcb3638831c1c5d13e827b2",
+     "bytes": 19690,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 64,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "y"
+       ],
+       "variants": 4
+      }
+     ]
+    },
+    "transposed": {
+     "sha256": "319091bf28f5d09b8e1ce9536e5244303befb8abfa3edb7c952f02c561caf4ff",
+     "bytes": 18808,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 64,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "s"
+       ],
+       "variants": 4
+      }
+     ]
+    },
+    "epilogue": {
+     "sha256": "2e21aae52acae2bc3fe03d4611bf7a9ce71bf347e22e1c247155b9c03c74a06d",
+     "bytes": 19447,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 64,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "h",
+        "g"
+       ],
+       "variants": 4
+      }
+     ]
+    },
+    "shifted": {
+     "sha256": "09be0304b1b9ac50fe23291a327b77543466b177c419450aafbf35f89aa6bbf8",
+     "bytes": 18896,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "y"
+       ],
+       "variants": 4
+      }
+     ]
+    },
+    "after": {
+     "sha256": "754c2630816783aefb38e6a1a77c78e91895fdbcc82d875de2aae77fead7010f",
+     "bytes": 20090,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "m"
+       ]
+      },
+      {
+       "mapping": "tiled",
+       "name": "k1",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 64,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "y"
+       ],
+       "variants": 4
+      }
+     ]
+    },
+    "chain": {
+     "sha256": "f7c6a840de7cdeebaacddce8964f987293c50bea57c241059bd1941da1b65562",
+     "bytes": 32652,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 64,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "t"
+       ],
+       "variants": 4
+      },
+      {
+       "mapping": "tiled",
+       "name": "k1",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 64,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "y"
+       ],
+       "variants": 4
+      }
+     ]
+    }
+   }
+  },
+  "split-k4-unsplit-schedule": {
+   "module": "743098c751935c43d5e2e04e3c8e85ae78ccd8d768f84f236d3f8b2ebd6781c1",
+   "fns": {
+    "batched": {
+     "sha256": "010dcba449c8960f902e83cea8268eae4b671c4e7fe8a554936bf153aca897c1",
+     "bytes": 5686,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "y"
+       ]
+      }
+     ]
+    },
+    "transposed": {
+     "sha256": "5bf937d2e8422b91ab9381764d94791f1dab3a60a4abbcbc83af08230a7ca1de",
+     "bytes": 5630,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "s"
+       ]
+      }
+     ]
+    },
+    "epilogue": {
+     "sha256": "a6e27956e0f5bf52c695f9a6d2ddc44c17c6fa4e962408276b1319ddd62e0c3e",
+     "bytes": 6249,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "h",
+        "g"
+       ]
+      }
+     ]
+    },
+    "shifted": {
+     "sha256": "09be0304b1b9ac50fe23291a327b77543466b177c419450aafbf35f89aa6bbf8",
+     "bytes": 18896,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "y"
+       ],
+       "variants": 4
+      }
+     ]
+    },
+    "after": {
+     "sha256": "695452bc9cecc86f7890aefc0b1dd1e19c81a30a6755852319a49e2eabd2304c",
+     "bytes": 11620,
+     "kernels": [
+      {
+       "gated": true,
+       "mapping": "block",
+       "name": "k0",
+       "select": [
+        {
+         "gate": "fused",
+         "guard": {
+          "fullRow": 96,
+          "heavy": [
+           "y"
+          ],
+          "heavyLanes": [
+           19,
+           24
+          ],
+          "smallGrid": 1024
+         }
+        },
+        {
+         "gate": "unfused"
+        }
+       ],
+       "statements": [
+        "m",
+        "y"
+       ]
+      }
+     ]
+    },
+    "chain": {
+     "sha256": "d2564132f12c05dc6ed6027c49c1e113aacee07232c69669b82c9da62bf050ce",
+     "bytes": 11749,
+     "kernels": [
+      {
+       "gated": true,
+       "mapping": "block",
+       "name": "k0",
+       "select": [
+        {
+         "gate": "fused",
+         "guard": {
+          "fullRow": 96,
+          "heavy": [
+           "t",
+           "y"
+          ],
+          "heavyLanes": [
+           19,
+           24
+          ],
+          "smallGrid": 1024
+         }
+        },
+        {
+         "gate": "unfused"
+        }
+       ],
+       "statements": [
+        "t",
+        "y"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "contract-split-k4": {
+   "module": "86ad930f143cf1a8ffe50d03ce40912941b91be064d2412aa83c346d9903c79e",
+   "fns": {
+    "batched": {
+     "sha256": "6d027c640fe3b921580fc692e8747f586ee9dd33199c1c736bfdea9e67571e94",
+     "bytes": 16782,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "y"
+       ],
+       "variants": 4
+      }
+     ]
+    },
+    "transposed": {
+     "sha256": "2c0b71a1322f2bec7f817d9b3347ce2adb482cd3e94ee83ad8eb8e5b33aefd92",
+     "bytes": 16511,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "s"
+       ],
+       "variants": 4
+      }
+     ]
+    },
+    "epilogue": {
+     "sha256": "99307cf646323312a53352d618efe8a2145b66f723ea535686b6029dd413d64c",
+     "bytes": 17245,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "h",
+        "g"
+       ],
+       "variants": 4
+      }
+     ]
+    },
+    "shifted": {
+     "sha256": "91a27bc7d7edd1d5ba9df0859b40559f084299383b02c0929e282f72ea7c4113",
+     "bytes": 18830,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "y"
+       ],
+       "variants": 4
+      }
+     ]
+    },
+    "after": {
+     "sha256": "1f266b979eb02627aae509a37d86c9b176c7a4eeafe36949841b8cb773ee19a5",
+     "bytes": 17086,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "m"
+       ]
+      },
+      {
+       "mapping": "tiled",
+       "name": "k1",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "y"
+       ],
+       "variants": 4
+      }
+     ]
+    },
+    "chain": {
+     "sha256": "77e660def87a8ad7b5d641a4620573bb2df14ffed822203b38fa50a61145c0cb",
+     "bytes": 27630,
+     "kernels": [
+      {
+       "mapping": "tiled",
+       "name": "k0",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "t"
+       ],
+       "variants": 4
+      },
+      {
+       "mapping": "tiled",
+       "name": "k1",
+       "select": [
+        {
+         "minBlocks": 16,
+         "variant": 1
+        },
+        {
+         "minBlocks": 2,
+         "minTerms": 256,
+         "variant": 2
+        },
+        {
+         "minBlocks": 1,
+         "variant": 3
+        },
+        {
+         "minBlocks": 0,
+         "variant": 0
+        }
+       ],
+       "statements": [
+        "y"
+       ],
+       "variants": 4
+      }
+     ]
+    }
+   }
+  }
+ },
+ "softmax": {
+  "stage2": {
+   "module": "f102b8bc1ac1467bffb728f7fe2f85c26dee3bc9b8c66028af3389e75628dc54",
+   "fns": {
+    "softmax": {
+     "sha256": "852a2b98180d1c2b08757770577ec44b6fec6ee51c2981b92c6306ac5f524544",
+     "bytes": 7073,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "m"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k1",
+       "statements": [
+        "e"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k2",
+       "statements": [
+        "s"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k3",
+       "statements": [
+        "y"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "fused": {
+   "module": "f102b8bc1ac1467bffb728f7fe2f85c26dee3bc9b8c66028af3389e75628dc54",
+   "fns": {
+    "softmax": {
+     "sha256": "6966f44a416e39cb3e176989a4ba172baf4d155820bbdc11238545d6bd0c5fd4",
+     "bytes": 11445,
+     "kernels": [
+      {
+       "gated": true,
+       "mapping": "block",
+       "name": "k0",
+       "select": [
+        {
+         "gate": "fused",
+         "guard": {
+          "fullRow": 96,
+          "heavy": [],
+          "heavyLanes": [
+           19,
+           24
+          ],
+          "smallGrid": 1024
+         }
+        },
+        {
+         "gate": "unfused"
+        }
+       ],
+       "statements": [
+        "m",
+        "e",
+        "s",
+        "y"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "unfused-tiled": {
+   "module": "f102b8bc1ac1467bffb728f7fe2f85c26dee3bc9b8c66028af3389e75628dc54",
+   "fns": {
+    "softmax": {
+     "sha256": "852a2b98180d1c2b08757770577ec44b6fec6ee51c2981b92c6306ac5f524544",
+     "bytes": 7073,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "m"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k1",
+       "statements": [
+        "e"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k2",
+       "statements": [
+        "s"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k3",
+       "statements": [
+        "y"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "fused-untiled": {
+   "module": "f102b8bc1ac1467bffb728f7fe2f85c26dee3bc9b8c66028af3389e75628dc54",
+   "fns": {
+    "softmax": {
+     "sha256": "6966f44a416e39cb3e176989a4ba172baf4d155820bbdc11238545d6bd0c5fd4",
+     "bytes": 11445,
+     "kernels": [
+      {
+       "gated": true,
+       "mapping": "block",
+       "name": "k0",
+       "select": [
+        {
+         "gate": "fused",
+         "guard": {
+          "fullRow": 96,
+          "heavy": [],
+          "heavyLanes": [
+           19,
+           24
+          ],
+          "smallGrid": 1024
+         }
+        },
+        {
+         "gate": "unfused"
+        }
+       ],
+       "statements": [
+        "m",
+        "e",
+        "s",
+        "y"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "inline-split-sum": {
+   "module": "a3d12f3e502f53517b08e8137763b9b8ec36593208e670f61f019cd23e9b8f37",
+   "fns": {
+    "softmax": {
+     "sha256": "12883f000b81800660de0b2057a14bc0632e86489a6952817a6b9f480efb7f01",
+     "bytes": 12392,
+     "kernels": [
+      {
+       "gated": true,
+       "mapping": "block",
+       "name": "k0",
+       "select": [
+        {
+         "gate": "fused",
+         "guard": {
+          "fullRow": 96,
+          "heavy": [],
+          "heavyLanes": [
+           19,
+           24
+          ],
+          "smallGrid": 1024
+         }
+        },
+        {
+         "gate": "unfused"
+        }
+       ],
+       "statements": [
+        "m",
+        "e",
+        "s",
+        "y"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "inline-split-sum-stage2": {
+   "module": "a3d12f3e502f53517b08e8137763b9b8ec36593208e670f61f019cd23e9b8f37",
+   "fns": {
+    "softmax": {
+     "sha256": "004f93ca77e79c1b1e977fc7742da1517d893da4df8dc590ce1c7668dc08d044",
+     "bytes": 7277,
+     "kernels": [
+      {
+       "mapping": "thread",
+       "name": "k0",
+       "statements": [
+        "m"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k1",
+       "statements": [
+        "e"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k2",
+       "statements": [
+        "s"
+       ]
+      },
+      {
+       "mapping": "thread",
+       "name": "k3",
+       "statements": [
+        "y"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "contract": {
+   "module": "f102b8bc1ac1467bffb728f7fe2f85c26dee3bc9b8c66028af3389e75628dc54",
+   "fns": {
+    "softmax": {
+     "sha256": "6966f44a416e39cb3e176989a4ba172baf4d155820bbdc11238545d6bd0c5fd4",
+     "bytes": 11445,
+     "kernels": [
+      {
+       "gated": true,
+       "mapping": "block",
+       "name": "k0",
+       "select": [
+        {
+         "gate": "fused",
+         "guard": {
+          "fullRow": 96,
+          "heavy": [],
+          "heavyLanes": [
+           19,
+           24
+          ],
+          "smallGrid": 1024
+         }
+        },
+        {
+         "gate": "unfused"
+        }
+       ],
+       "statements": [
+        "m",
+        "e",
+        "s",
+        "y"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "split-k4": {
+   "module": "07a64a7fb7a235fe9f34ceccf99020684d0b649f463a762a1caba48c3231e554",
+   "fns": {
+    "softmax": {
+     "sha256": "cd9a38cdfedad59f999cf948239bc7cd6a80b153ab607d9d9765a0cb048ab03f",
+     "bytes": 13524,
+     "kernels": [
+      {
+       "gated": true,
+       "mapping": "block",
+       "name": "k0",
+       "select": [
+        {
+         "gate": "fused",
+         "guard": {
+          "fullRow": 96,
+          "heavy": [],
+          "heavyLanes": [
+           19,
+           24
+          ],
+          "smallGrid": 1024
+         }
+        },
+        {
+         "gate": "unfused"
+        }
+       ],
+       "statements": [
+        "m",
+        "e",
+        "s",
+        "y"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "split-k4-unsplit-schedule": {
+   "module": "07a64a7fb7a235fe9f34ceccf99020684d0b649f463a762a1caba48c3231e554",
+   "fns": {
+    "softmax": {
+     "sha256": "cd9a38cdfedad59f999cf948239bc7cd6a80b153ab607d9d9765a0cb048ab03f",
+     "bytes": 13524,
+     "kernels": [
+      {
+       "gated": true,
+       "mapping": "block",
+       "name": "k0",
+       "select": [
+        {
+         "gate": "fused",
+         "guard": {
+          "fullRow": 96,
+          "heavy": [],
+          "heavyLanes": [
+           19,
+           24
+          ],
+          "smallGrid": 1024
+         }
+        },
+        {
+         "gate": "unfused"
+        }
+       ],
+       "statements": [
+        "m",
+        "e",
+        "s",
+        "y"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "contract-split-k4": {
+   "module": "e2b9d0de96641163c1b8ab73999b1b114522a3bd08eba55ef6c928bc8da098ca",
+   "fns": {
+    "softmax": {
+     "sha256": "12883f000b81800660de0b2057a14bc0632e86489a6952817a6b9f480efb7f01",
+     "bytes": 12392,
+     "kernels": [
+      {
+       "gated": true,
+       "mapping": "block",
+       "name": "k0",
+       "select": [
+        {
+         "gate": "fused",
+         "guard": {
+          "fullRow": 96,
+          "heavy": [],
+          "heavyLanes": [
+           19,
+           24
+          ],
+          "smallGrid": 1024
+         }
+        },
+        {
+         "gate": "unfused"
+        }
+       ],
+       "statements": [
+        "m",
+        "e",
+        "s",
+        "y"
+       ]
+      }
+     ]
+    }
+   }
+  }
+ }
+}

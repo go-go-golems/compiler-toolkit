@@ -765,8 +765,10 @@ The pattern language:
 
 The pattern is parsed against the IR when the rule is defined, so a misspelled op fails there. The condition and the
 replacement receive the bindings, an object whose properties are the pattern's names; reading another name throws,
-in both check modes. `.to((bindings, b) => value)` returns the replacement: a bound value, or a value built with `b`,
-a builder placed before the matched value. Returning nothing, `null` or the matched value itself means no change.
+in both check modes. `.to((bindings, b, matched) => value)` returns the replacement: a bound value, or a value built
+with `b`, a builder placed before the matched value. Returning nothing, `null` or the matched value itself means no
+change. Both lambdas also receive the matched value itself, `.when((bindings, matched) => …)` as well: a pattern binds
+an attribute only for an op with exactly one, so a rule over an op with several attributes reads them there.
 
 The peephole rules used in the rest of this guide:
 
@@ -781,6 +783,20 @@ const peep = tk.rules('peephole', Mini)
   .rule('const-right').match('add(const c, x)').when(({ x }) => !x.is('const'))
     .to(({ c, x }, b) => b.add(x, b.const(c)));
 const peephole = tk.pass('peephole').rules(peep);
+```
+
+A rule over an op with two attributes reads them from the matched value:
+
+```js
+const R = tk.ir('r').use(tk.frag.cfg)
+  .op('clamp', { args: 1, attrs: { lo: 'i32', hi: 'i32' }, eval: ([x], { lo, hi }) => Math.max(lo, Math.min(x, hi)) });
+const narrow = tk.rules('narrow', R)
+  .rule('clamp-clamp').match('clamp(clamp(x))')
+  .to(({ x }, b, v) => b.clamp(x, { lo: Math.max(v.lo, v.arg(0).lo), hi: Math.min(v.hi, v.arg(0).hi) }));
+const rm = R.module();
+rm.fn('f', ['x'], (b, x) => b.ret(b.clamp(b.clamp(x, { lo: 0, hi: 10 }), { lo: 5, hi: 20 })));
+rm.apply(tk.seq(tk.pass('narrow').rules(narrow), tk.std.dce));
+String(rm.fn('f').values('clamp')[0]); // '%3 = clamp %x, lo=5, hi=10'
 ```
 
 A rule set is a value: `names` lists its rules, `without(...names)` and `with(...sets)` make new sets.
@@ -1576,7 +1592,7 @@ record of `any`: `v.arg(1).attrs.value`.
   for is a type error (with checks on, a run-time error as well).
 - `fn.get(analysis)` has the analysis's result type: `fn.get(tk.analysis('size', fn => fn.size))` is a number.
 - Rule bindings are not typed: a pattern is a string, so `({ x, c }) => …` sees `any`. The builder `.to` passes is
-  typed.
+  typed, and so is the matched value, a value of the rule set's IR (narrow it with `is` to read its attributes).
 - A lowering case `.op('const', (v, b, args) => …)` gets `v` as a value of that op of the source IR and `b` as a
   builder of the target IR. A case for an op the source IR does not have is a type error.
 - A stage graph's `get(name)` has the type of that node's value, and each node's function receives its dependencies'
@@ -1763,8 +1779,8 @@ Reading: `kind`, `op`, `spec`, `ir`, `args`, `arg(i)`, `attrs` and one getter pe
 |---|---|
 | `rule(name)` | starts a rule; throws if the set has one of that name |
 | `match(pattern)` | the current rule's pattern (section 7), as-patterns `x@op(…)` included; throws for a pattern that does not parse or does not fit the IR |
-| `when(bindings => bool)` | the current rule's condition |
-| `to((bindings, b) => value)` | the current rule's replacement |
+| `when((bindings, matched) => bool)` | the current rule's condition |
+| `to((bindings, b, matched) => value)` | the current rule's replacement; `matched` is the value the pattern matched |
 | `names` | the rule names, in order |
 | `without(...names)` | a new set without those rules; throws for an unknown name |
 | `with(...sets)` | a new set with the other sets' rules after its own |

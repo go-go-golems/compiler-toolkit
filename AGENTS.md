@@ -42,6 +42,22 @@ root runs every workspace's tests. Node 22.18 or later: the code is TypeScript, 
   together.
 - An application's own tests run with `npm test` in its directory and from the root.
 
+## Changing a compiler: correctness is the gate, not identical output
+
+A change to a compiler (an optimization, a new pass, a backend change, a fix) must keep every program's behaviour
+correct. It may change the generated code (assembler text, Wasm modules, object files, binaries) in any way. Never make
+"the output stays byte-identical" a requirement, for your own work or in instructions to another agent: shared code
+serves several targets, and freezing one target's output blocks improvements that would help it too.
+
+- **What gates a change** is correctness, on every target or engine the change touches: the application's tests in
+  both modes; its conformance and spec suites at their current counts (no new failures); differential tests against a
+  reference; and the checksums or expected outputs of its benchmarks and example programs.
+- **What is reported, not gated,** is speed and size. A change that plausibly moves them says so with measurements,
+  taken with the application's documented protocol (timed runs on a quiet machine, a cycle model, a board), and the
+  diary records them. A slower result is a finding to explain, not a failed gate.
+- **Which outputs changed** is a useful diagnostic (a script that lists the modules whose code differs before and
+  after, with the reason for each), never a requirement.
+
 ## The diary
 
 Work happens in docmgr tickets under `ttmp/` (`docmgr ticket create`, `docmgr doc add --doc-type log`). Each ticket

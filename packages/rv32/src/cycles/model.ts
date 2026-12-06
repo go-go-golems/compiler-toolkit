@@ -127,6 +127,8 @@ export class CycleModel {
   declare private lastStoreIns: number;
   /** the 16-byte block of the last store, and whether it was a PIE store (a load of the block right after stalls) */
   declare private lastStoreBlock: number;
+  /** the last 16-byte block the last store wrote (a PIE store at an unaligned address writes into two) */
+  declare private lastStoreBlockEnd: number;
   declare private lastStoreWide: boolean;
   declare private lastTaken: number;
   declare private curLine: number;
@@ -155,6 +157,7 @@ export class CycleModel {
     this.lastStoreWord = -1;
     this.lastStoreIns = -10;
     this.lastStoreBlock = -1;
+    this.lastStoreBlockEnd = -1;
     this.lastStoreWide = false;
     this.lastTaken = -10;
     this.curLine = -1;
@@ -246,7 +249,7 @@ export class CycleModel {
       case K_LOAD: {
         const a = m.lastAddr;
         const sls = cpu.storeLoadSame ?? 0;
-        if (sls && this.lastStoreIns === ins - 1 && (a >>> 2 === this.lastStoreWord || (this.lastStoreWide && a >>> 4 === this.lastStoreBlock))) {
+        if (sls && this.lastStoreIns === ins - 1 && (a >>> 2 === this.lastStoreWord || (this.lastStoreWide && a >>> 4 >= this.lastStoreBlock && a >>> 4 <= this.lastStoreBlockEnd))) {
           ev[EVI['hz.other']!]!++;
           evCyc[EVI['hz.other']!]! += sls;
           t += sls;
@@ -261,28 +264,31 @@ export class CycleModel {
         t += this.mem(a, true);
         this.stores++;
         this.lastStoreWord = a >>> 2;
-        this.lastStoreBlock = a >>> 4;
+        this.lastStoreBlock = this.lastStoreBlockEnd = a >>> 4;
         this.lastStoreWide = false;
         this.lastStoreIns = ins;
         break;
       }
       case K_PIE: {
         // measured (CTK-009 S4): one issue slot each; loads go through the data cache like lw, and a load of the
-        // 16 bytes the previous instruction stored waits storeLoadSame cycles, whichever of the two is PIE
-        const p = d.pie!, a = m.lastAddr;
+        // 16 bytes the previous instruction stored waits storeLoadSame cycles, whichever of the two is PIE. Loads are
+        // rounded down to their width, stores are not: a store at an unaligned address writes into two cache lines,
+        // and every line an access touches goes through the cache (the cost of the split itself is not measured).
+        const p = d.pie!, a = m.lastAddr, end = (a + p.bytes - 1) >>> 0;
         if (p.mem === 1) {
           const sls = cpu.storeLoadSame ?? 0;
-          if (sls && this.lastStoreIns === ins - 1 && a >>> 4 === this.lastStoreBlock) {
+          if (sls && this.lastStoreIns === ins - 1 && end >>> 4 >= this.lastStoreBlock && a >>> 4 <= this.lastStoreBlockEnd) {
             ev[EVI['hz.other']!]!++;
             evCyc[EVI['hz.other']!]! += sls;
             t += sls;
           }
-          t += this.mem(a, false);
+          t += this.lines(a, end, false);
         } else if (p.mem === 2) {
-          t += this.mem(a, true);
+          t += this.lines(a, end, true);
           this.stores++;
           this.lastStoreWord = a >>> 2;
           this.lastStoreBlock = a >>> 4;
+          this.lastStoreBlockEnd = end >>> 4;
           this.lastStoreWide = true;
           this.lastStoreIns = ins;
         }
@@ -351,6 +357,14 @@ export class CycleModel {
     // a RAS-predicted transfer is redirected at pre-decode, not through the BTB: it does not count as the previous
     // taken transfer for the distance classes
     if (tk && !ras) this.lastTaken = ins;
+  }
+
+  // a data access of the bytes [a, end] through the memory system: one access per data-cache line they touch
+  private lines(a: number, end: number, store: boolean): number {
+    const s = this.ms.shift;
+    let c = this.mem(a, store);
+    for (let l = (a >>> s) + 1; l <= end >>> s; l++) c += this.mem((l << s) >>> 0, store);
+    return c;
   }
 
   // a data access through the memory system; charges the cost of the path the access took

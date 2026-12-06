@@ -259,3 +259,78 @@ disassembler, emulator and cycle model), and decided against a PIE lowering, wit
 ### Remaining requirements and next action
 - **Timed table:** time the SIMD modules on x86-64 on a quiet machine (`bench/run.ts --simd`, three runs, combined by the minimum median).
 - **Then** open a PR for CTK-009, stacked on #6.
+
+## Step 6: x86-64 timing with the SIMD modules and ctk-c's modules: three runs combined
+
+The ticket's x86-64 numbers so far came from single runs during development. This step timed all engines three times
+on identical code: the scalar and `-msimd128` modules on our backend (normal and checked) and on wazero, and ctk-c's
+modules of the same 13 benchmarks compiled by our backend. The runs were combined by the smallest median per cell.
+SIMD makes our code 6.3% faster in the geometric mean (1.149 → 1.077 of native clang -O2). On the SIMD modules we
+take 0.58 of wazero's time. ctk-c as the front end costs 11.6% against clang on x86-64; on the P4 it was 2.7%.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1; the dashboard request is quoted in CTK-011's diary ("extend the benchmark
+artifact btw as you go (not the live demo one, the previous one)").
+**Assistant interpretation:** Measure the merged SIMD work on x86-64 the way CTK-006 measured the scalar backend.
+**Inferred user intent:** Durable numbers for the SIMD backends and for ctk-c on x86-64, for the dashboard and the report.
+**Commit (code):** see the commit that adds this step.
+
+### What I did
+- `scripts/50-simd-timing.sh CTKC_DIR`: waits for a quiet machine, holds `~/.cache/ctk-timing.active`, builds, then
+  three times `node apps/wasm/bench/run.ts --simd --no-build --extra ours=… --extra ours-checked=… --extra ctkc=…`.
+  `CTKC_DIR` held ctk-c's modules (ctk-008/c at a5a90b5, before PR #7's review fixes) compiled by this branch's
+  x86-64 backend. Runs started 10:08:32, 10:24:20 and 10:42:25; done 11:02:39; exit 0; every checksum agreed.
+- `scripts/51-combine-simd.ts`: CTK-006's `12-combine-runs.ts` covers four fixed engines; this one combines every
+  engine in the files and prints the pairwise ratios. Results in `apps/wasm/bench/results/2026-12-06-simd{,-2,-3}.{json,md}`.
+
+### Why
+- Three runs and the smallest median: an interfering process only ever makes a median slower.
+
+### What worked
+Geometric means relative to native clang -O2 (13 benchmarks):
+
+| engine | gm |
+|---|---:|
+| native-novec | 1.136 |
+| ours | 1.149 |
+| ours+simd | 1.077 |
+| ours-checked | 1.213 |
+| ours-checked+simd | 1.139 |
+| wazero-compiler | 2.187 |
+| wazero-compiler+simd | 1.849 |
+| ctkc (ctk-c → our backend) | 1.283 |
+
+Pairwise: ours/native-novec 1.011; ours/wazero 0.525; ours-checked/ours 1.055; ours+simd/ours 0.937;
+ours+simd/wazero+simd 0.583; ours-checked+simd/ours-checked 0.940; wazero+simd/wazero 0.845; ctkc/ours 1.116.
+
+### What didn't work
+- My mistake: run 3 overlapped my PR #7 gate run (CTK-008 `scripts/27-pr7-review-gates.sh`, started about 10:50
+  without waiting for the timing flag). The load average at the end of run 3 was "3.76 5.38 3.89". Runs 1 and 2
+  started at load 1.72 and 1.74 (other agents' work). The minimum-median combination keeps the faster runs. Cells
+  where all three runs were disturbed would read slow, never fast.
+
+### What I learned
+- SIMD helps where clang vectorizes loops over arrays: matmul 1.64 → 0.92 (faster than native clang -O2, which also
+  vectorizes, with SSE2 only), jacobi2d 2.10 → 1.70, nbody 1.17 → 1.01, sieve 1.16 → 1.06.
+- It hurts on chacha20 (1.30 → 1.48) and sha256 (1.17 → 1.22). There clang's `-msimd128` output is mostly shuffles
+  and lane moves around scalar rotates; wazero shows the same on chacha20 (1.97 → 2.15).
+- ctk-c's large x86-64 losses are matmul (2.64 against ours 1.64) and jacobi2d (3.11 against 2.10): loop
+  nests where clang's wasm arrives with strength-reduced, unrolled inner loops that our backend does not recreate.
+  On the P4 those two cost far less.
+
+### What was tricky to build
+N/A
+
+### What warrants a second pair of eyes
+- The ctkc column is ctk-c before PR #7's review fixes. The fixes' gate compares ctk-c's 13 modules before and after.
+  If they changed, the ctkc column needs a rerun.
+
+### What should be done in the future
+- chacha20 and sha256 with SIMD: look at our lowering of the shuffles and lane moves clang emits there.
+- The dashboard (Data artifact 17c01e0e…): an x86-64 SIMD dataset and section (CSV from `51-combine-simd.ts --csv`).
+
+### Code review instructions
+- `node ttmp/2026/12/06/CTK-009--*/scripts/51-combine-simd.ts apps/wasm/bench/results/2026-12-06-simd.json apps/wasm/bench/results/2026-12-06-simd-2.json apps/wasm/bench/results/2026-12-06-simd-3.json`
+
+### Technical details
+- Machine: i7-1165G7, intel_pstate powersave/balance_performance, turbo on; clang 18.1.3, wazero v1.9.0, node v24.18.0.

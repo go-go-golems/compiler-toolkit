@@ -62,7 +62,8 @@ const funcs: [name: string, locals: number, body: number[]][] = [
   ['ivneg', 2, sumLoop(16, 4, 256, [...i, ...add(-16)])],
   // i from 0 to 63: (i << 3) + 8 folds as [r15 + i*8 + 8]
   ['ivscaled', 2, sumLoop(0, 1, 64, [...i, ...shl(3), ...add(8)])],
-  // i from 2^32 - 256 to 2^32 - 16: i + 512 wraps to 256..496, so no fold (and no hoisted check)
+  // i from 2^32 - 256 to 2^32 - 16: i + 512 wraps to 256..496, so no fold with i zero-extended; i is kept
+  // sign-extended instead (CTK-013, x64/forms.ts), -256 … -16, and the fold is exact
   ['ivwrap', 2, sumLoop(-256, 16, 0, [...i, ...add(512)])],
   // f64 at 4096 + 8 * i, i < 512: i / 4 - 3
   ['finit', 1, [...I.i32(0), ...I.set(1), ...loop([...i, ...shl(3), ...i, ...I['f64.convert_i32_s'], ...I.f64bits(0.25), ...I['f64.mul'], ...I.f64bits(-3), ...I['f64.add'], ...I.f64store(4096), ...i, ...add(1), ...I.tee(1), ...I.i32(512), ...I['i32.ne'], ...I.br_if(0)]), ...I.i32(0)]],
@@ -121,6 +122,7 @@ test('folding happens where it may', () => {
   assert.match(asm, /PTR \[r15 \+ \w+\*4 \+ 64\]/, 'scaled: [r15 + y*4 + 64]');
   assert.match(asm, /PTR \[r15 \+ \w+\*8 \+ 8\]/, 'ivscaled: [r15 + i*8 + 8]');
   assert.match(asm, /PTR \[r15 \+ \w+ - 16\]/, 'ivneg: [r15 + i - 16]');
+  assert.match(asm, /\n  mov r\w+, -256\n(.*\n){1,3}.*PTR \[r15 \+ r\w+ \+ 512\]/, 'ivwrap: i sign-extended, [r15 + i + 512]');
   assert.match(asm, /\n  sub e\w+, DWORD PTR \[r15 /, 'subr: sub r, [m]');
   assert.match(asm, /\n  add e\w+, DWORD PTR \[r15 /, 'ldadd: add r, [m]');
   for (const o of ['add', 'sub', 'mul', 'div']) assert.match(asm, new RegExp(`\\n  ${o}sd xmm\\d+, QWORD PTR \\[r15 `), `fops: ${o}sd x, [m]`);

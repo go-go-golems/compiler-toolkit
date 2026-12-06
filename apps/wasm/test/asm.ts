@@ -59,6 +59,10 @@ export const I = {
   drop: [0x1a],
   select: [0x1b],
   unreachable: [0x00],
+  /** call_indirect through table 0 */
+  call_indirect: (type: number) => [0x11, ...uleb(type), 0x00],
+  /** table.copy of table 0 to itself */
+  'table.copy': [0xfc, 14, 0x00, 0x00],
   return: [0x0f],
   load: (offset = 0) => [0x28, 0x02, ...uleb(offset)],
   store: (offset = 0) => [0x36, 0x02, ...uleb(offset)],
@@ -128,18 +132,21 @@ export interface ModuleDef {
   /** imported globals (they come first in the global index space) */
   importGlobals?: { module: string; name: string; type: TypeName; mutable?: boolean }[];
   globals?: GlobalDef[];
-  /** a funcref table holding these functions from index 0 */
-  table?: number[];
+  /** table 0, a funcref table: these functions from index 0 (an array), or this many empty entries (a number) */
+  table?: number[] | number;
+  /** active element segments of table 0 when `table` is a number: [offset, function indices] */
+  elems?: [offset: number, funcs: number[]][];
 }
 
-/** a module: its types, its functions (each with code bytes, ending with `end` added here), exports */
+/** a module: its types, its functions (each with code bytes, ending with `end` added here), exports, a table and its elements */
 export function wasm(m: ModuleDef): Uint8Array {
   const bytes = [0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00];
   bytes.push(...section(1, vec(m.types.map(([p, r]) => [0x60, ...vec(p.map(t => [T[t]])), ...vec(r.map(t => [T[t]]))]))));
   if (m.importGlobals?.length)
     bytes.push(...section(2, vec(m.importGlobals.map(g => [...name(g.module), ...name(g.name), 0x03, T[g.type], g.mutable ? 1 : 0]))));
   bytes.push(...section(3, vec(m.funcs.map(f => uleb(f.type)))));
-  if (m.table) bytes.push(...section(4, vec([[0x70, 0x01, ...uleb(m.table.length), ...uleb(m.table.length)]])));
+  if (Array.isArray(m.table)) bytes.push(...section(4, vec([[0x70, 0x01, ...uleb(m.table.length), ...uleb(m.table.length)]])));
+  else if (m.table !== undefined) bytes.push(...section(4, vec([[T.funcref, 0x00, ...uleb(m.table)]])));
   if (m.memory !== undefined) bytes.push(...section(5, vec([[0x00, ...uleb(m.memory)]])));
   if (m.globals?.length) bytes.push(...section(6, vec(m.globals.map(g => [T[g.type], g.mutable ? 1 : 0, ...g.init, 0x0b]))));
   const nIG = m.importGlobals?.length ?? 0;
@@ -148,7 +155,8 @@ export function wasm(m: ModuleDef): Uint8Array {
     ...(m.globals ?? []).flatMap((g, i) => (g.export ? [[...name(g.export), 0x03, ...uleb(nIG + i)]] : [])),
   ];
   bytes.push(...section(7, vec(exports)));
-  if (m.table) bytes.push(...section(9, vec([[0x00, 0x41, 0x00, 0x0b, ...vec(m.table.map(f => uleb(f)))]])));
+  if (Array.isArray(m.table)) bytes.push(...section(9, vec([[0x00, 0x41, 0x00, 0x0b, ...vec(m.table.map(f => uleb(f)))]])));
+  else if (m.elems) bytes.push(...section(9, vec(m.elems.map(([off, fs]) => [0x00, 0x41, ...sleb(off), 0x0b, ...vec(fs.map(f => uleb(f)))]))));
   const codes = m.funcs.map(f => {
     const locals = vec((f.locals ?? []).map(t => [1, T[t]]));
     const body = [...locals, ...f.body.flat(), 0x0b];

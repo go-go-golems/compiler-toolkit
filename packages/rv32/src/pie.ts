@@ -386,12 +386,14 @@ export function printPie(name: string, args: readonly number[]): string {
 // ------------------------------------------------------------------ registers, for the timing layer
 /** What an instruction reads and writes, for interlocks: x registers 0-31, q registers 32-39. `lat` is the cycles from
  *  issue until each destination can be used (measured: 2 for vmul*, PIE loads and movi.*.a, else 1); `mem` 1 for a
- *  load, 2 for a store. SAR, SAR_BYTES and CFG are not tracked (measured: movx.w.* then a use does not stall). */
+ *  load, 2 for a store; `bytes` the access's width (16, 8, or the vldbc element; 0 without one). SAR, SAR_BYTES and
+ *  CFG are not tracked (measured: movx.w.* then a use does not stall). */
 export interface PieRegs {
   srcs: number[];
   dsts: number[];
   lat: number[];
   mem: 0 | 1 | 2;
+  bytes: number;
 }
 export function pieRegs(name: string, a: readonly number[]): PieRegs {
   const o = BY_NAME.get(name);
@@ -399,7 +401,7 @@ export function pieRegs(name: string, a: readonly number[]): PieRegs {
   const op = name.slice(4), base = op.split('.')[0]!, ks = o[3].map((d) => d.k);
   const reg = (j: number) => (ks[j] === 'q' ? 32 + a[j]! : a[j]!);
   const all = (k: string) => ks.flatMap((x, j) => (x === k ? [reg(j)] : []));
-  const r: PieRegs = { srcs: [], dsts: [], lat: [], mem: 0 };
+  const r: PieRegs = { srcs: [], dsts: [], lat: [], mem: 0, bytes: 0 };
   const dst = (v: number, lat = 1) => {
     r.dsts.push(v);
     r.lat.push(lat);
@@ -407,6 +409,7 @@ export function pieRegs(name: string, a: readonly number[]): PieRegs {
   if (base === 'vld' || base === 'vst' || base === 'ld' || base === 'vldbc' || base === 'vldext') {
     const xs = all('x'), qs = all('q');
     r.srcs.push(...xs);
+    r.bytes = /\.64/.test(op) ? 8 : base === 'vldbc' ? Number(op.split('.')[1]) / 8 : 16;
     if (base === 'vst') {
       r.mem = 2;
       r.srcs.push(...qs);

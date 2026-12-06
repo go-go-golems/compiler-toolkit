@@ -1,0 +1,221 @@
+{
+ "ctkc_opt": null,
+ "rows": [
+  {
+   "name": "fib",
+   "defines": {},
+   "ctkc": {
+    "bytes": 227,
+    "funcs": 2,
+    "instrs": 59,
+    "code": 228
+   },
+   "clang": {
+    "bytes": 357,
+    "funcs": 2,
+    "instrs": 64,
+    "code": 192
+   }
+  },
+  {
+   "name": "sieve",
+   "defines": {},
+   "ctkc": {
+    "bytes": 405,
+    "funcs": 2,
+    "instrs": 148,
+    "code": 436
+   },
+   "clang": {
+    "bytes": 793,
+    "funcs": 2,
+    "instrs": 277,
+    "code": 900
+   }
+  },
+  {
+   "name": "matmul",
+   "defines": {
+    "N": "96"
+   },
+   "ctkc": {
+    "bytes": 886,
+    "funcs": 4,
+    "instrs": 355,
+    "code": 7292
+   },
+   "clang": {
+    "bytes": 1136,
+    "funcs": 2,
+    "instrs": 433,
+    "code": 13248
+   }
+  },
+  {
+   "name": "nbody",
+   "defines": {},
+   "ctkc": {
+    "bytes": 1492,
+    "funcs": 5,
+    "instrs": 512,
+    "code": 5348
+   },
+   "clang": {
+    "bytes": 2564,
+    "funcs": 2,
+    "instrs": 792,
+    "code": 6652
+   }
+  },
+  {
+   "name": "mandelbrot",
+   "defines": {
+    "W": "64"
+   },
+   "ctkc": {
+    "bytes": 499,
+    "funcs": 2,
+    "instrs": 160,
+    "code": 632
+   },
+   "clang": {
+    "bytes": 660,
+    "funcs": 1,
+    "instrs": 183,
+    "code": 768
+   }
+  },
+  {
+   "name": "fannkuch",
+   "defines": {},
+   "ctkc": {
+    "bytes": 702,
+    "funcs": 2,
+    "instrs": 303,
+    "code": 1020
+   },
+   "clang": {
+    "bytes": 1708,
+    "funcs": 1,
+    "instrs": 526,
+    "code": 1300
+   }
+  },
+  {
+   "name": "sha256",
+   "defines": {},
+   "ctkc": {
+    "bytes": 1856,
+    "funcs": 3,
+    "instrs": 759,
+    "code": 6912
+   },
+   "clang": {
+    "bytes": 2128,
+    "funcs": 2,
+    "instrs": 712,
+    "code": 9724
+   }
+  },
+  {
+   "name": "chacha20",
+   "defines": {},
+   "ctkc": {
+    "bytes": 1830,
+    "funcs": 3,
+    "instrs": 881,
+    "code": 6904
+   },
+   "clang": {
+    "bytes": 1465,
+    "funcs": 1,
+    "instrs": 602,
+    "code": 3292
+   }
+  },
+  {
+   "name": "crc32",
+   "defines": {},
+   "ctkc": {
+    "bytes": 489,
+    "funcs": 3,
+    "instrs": 174,
+    "code": 2748
+   },
+   "clang": {
+    "bytes": 679,
+    "funcs": 1,
+    "instrs": 224,
+    "code": 4164
+   }
+  },
+  {
+   "name": "quicksort",
+   "defines": {
+    "LEN": "32768"
+   },
+   "ctkc": {
+    "bytes": 976,
+    "funcs": 3,
+    "instrs": 444,
+    "code": 2516
+   },
+   "clang": {
+    "bytes": 1250,
+    "funcs": 2,
+    "instrs": 485,
+    "code": 2732
+   }
+  },
+  {
+   "name": "xorshift64",
+   "defines": {},
+   "ctkc": {
+    "bytes": 216,
+    "funcs": 1,
+    "instrs": 53,
+    "code": 184
+   },
+   "clang": {
+    "bytes": 464,
+    "funcs": 1,
+    "instrs": 120,
+    "code": 488
+   }
+  },
+  {
+   "name": "jacobi2d",
+   "defines": {
+    "N": "96"
+   },
+   "ctkc": {
+    "bytes": 974,
+    "funcs": 2,
+    "instrs": 429,
+    "code": 6516
+   },
+   "clang": {
+    "bytes": 988,
+    "funcs": 1,
+    "instrs": 342,
+    "code": 8844
+   }
+  },
+  {
+   "name": "binary_trees",
+   "defines": {},
+   "ctkc": {
+    "bytes": 593,
+    "funcs": 4,
+    "instrs": 210,
+    "code": 1204
+   },
+   "clang": {
+    "bytes": 1487,
+    "funcs": 3,
+    "instrs": 456,
+    "code": 2228
+   }
+  }
+ ]
+}

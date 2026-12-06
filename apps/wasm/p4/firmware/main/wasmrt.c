@@ -35,6 +35,10 @@
  *   w get ID EXP               an exported global's bits: "#R hex"
  *   w bench ID EXP N [W [R]]   W untimed calls of EXP(N), then R timed ones (mcycle); one "#JSON" line as bench.c's
  *   w mem ID OFF LEN           LEN bytes of the instance's memory at OFF, as hex
+ *   w wasi [xHEX...]           a WASI instance for a ctk-c command, its arguments hex-encoded: "#WASI id" (CTK-008 C3,
+ *                              see the WASI section); `w call` then prints the program's output as "#O FD TEXT" lines
+ *                              and "#EXIT CODE" when it calls proc_exit
+ *   w wasi-in HEX...           bytes for the command's fd 0
  */
 #include <inttypes.h>
 #include <math.h>
@@ -1238,6 +1242,206 @@ out:
   return rc;
 }
 
+/* ------------------------------------------------------------------ WASI preview1 for ctk-c's commands (CTK-008 C3)
+ * `w wasi [xHEX...]` creates an instance (it takes the next id) whose exports are the WASI functions that ctk-c's C
+ * library imports, in WASI_FUNCS' order, and sets the program's arguments (each one hex-encoded after an "x", so empty
+ * arguments and spaces survive the console's tokenizer); `w wasi-in HEX` appends bytes to what fd 0 reads. The
+ * functions use the memory of the instance that `w call` is running (calls from the host never nest), so a command
+ * runs as `w wasi ...`, then `w inst` with its wasi_snapshot_preview1 imports resolved to that instance, then
+ * `w call ID _start`. fd_write sends fd 1 and 2 to the console as "#O FD TEXT" lines (bytes outside printable ASCII,
+ * and the backslash, as \xHH; at most WASI_LINE bytes a line); proc_exit unwinds like a trap with code WASI_EXIT,
+ * which `w call` prints as "#EXIT CODE". environ is empty; clock_time_get is esp_timer's microseconds. */
+#define WASI_EXIT 100
+#define WASI_LINE 192
+static wr_inst_t *wasi_cur; /* the instance `w call` runs */
+static char **wasi_argv;    /* ralloc'd: freed by w reset */
+static uint32_t wasi_argc, wasi_argbytes;
+static uint8_t *wasi_in; /* not ralloc'd: kept across w reset, emptied by w wasi */
+static uint32_t wasi_in_len, wasi_in_cap, wasi_in_pos;
+static uint32_t wasi_out_bytes;
+
+static uint8_t *wasi_mem(uint32_t p, uint32_t n) {
+  wr_inst_t *in = wasi_cur;
+  if (!in || !in->mem || (uint64_t)p + n > msize(in)) ctkw_trap_c(T_MEM_OOB, 0);
+  return (uint8_t *)in->mem->base + p;
+}
+static uint32_t wasi_rd32(uint32_t p) {
+  uint32_t v;
+  memcpy(&v, wasi_mem(p, 4), 4);
+  return v;
+}
+static void wasi_wr32(uint32_t p, uint32_t v) { memcpy(wasi_mem(p, 4), &v, 4); }
+
+static void wasi_out(uint32_t fd, const uint8_t *b, uint32_t n) {
+  static char line[16 + 4 * WASI_LINE];
+  while (n) {
+    int k = snprintf(line, sizeof line, "#O %" PRIu32 " ", fd);
+    uint32_t i = 0;
+    for (; i < n && i < WASI_LINE; i++) {
+      uint8_t c = b[i];
+      if (c >= 0x20 && c < 0x7f && c != '\\')
+        line[k++] = (char)c;
+      else
+        k += snprintf(line + k, sizeof line - k, "\\x%02x", c);
+    }
+    line[k] = 0;
+    puts(line);
+    b += i;
+    n -= i;
+    wasi_out_bytes += i;
+  }
+}
+
+static void wasi_fd_write(const char *sig, const uint64_t *a, uint64_t *r) {
+  uint32_t fd = a[0], iovs = a[1], n = a[2], pn = a[3], total = 0;
+  if (fd != 1 && fd != 2) {
+    r[0] = 8; /* badf */
+    return;
+  }
+  for (uint32_t i = 0; i < n; i++) {
+    uint32_t p = wasi_rd32(iovs + 8 * i), l = wasi_rd32(iovs + 8 * i + 4);
+    if (l) wasi_out(fd, wasi_mem(p, l), l);
+    total += l;
+  }
+  wasi_wr32(pn, total);
+  r[0] = 0;
+}
+static void wasi_fd_read(const char *sig, const uint64_t *a, uint64_t *r) {
+  uint32_t fd = a[0], iovs = a[1], n = a[2], pn = a[3], total = 0;
+  if (fd != 0) {
+    r[0] = 8;
+    return;
+  }
+  for (uint32_t i = 0; i < n && wasi_in_pos < wasi_in_len; i++) {
+    uint32_t p = wasi_rd32(iovs + 8 * i), l = wasi_rd32(iovs + 8 * i + 4);
+    if (l > wasi_in_len - wasi_in_pos) l = wasi_in_len - wasi_in_pos;
+    memcpy(wasi_mem(p, l), wasi_in + wasi_in_pos, l);
+    wasi_in_pos += l;
+    total += l;
+  }
+  wasi_wr32(pn, total);
+  r[0] = 0;
+}
+static void wasi_proc_exit(const char *sig, const uint64_t *a, uint64_t *r) { ctkw_trap_c(WASI_EXIT, (uint32_t)a[0]); }
+static void wasi_args_sizes_get(const char *sig, const uint64_t *a, uint64_t *r) {
+  wasi_wr32(a[0], wasi_argc);
+  wasi_wr32(a[1], wasi_argbytes);
+  r[0] = 0;
+}
+static void wasi_args_get(const char *sig, const uint64_t *a, uint64_t *r) {
+  uint32_t at = a[1];
+  for (uint32_t i = 0; i < wasi_argc; i++) {
+    uint32_t l = strlen(wasi_argv[i]) + 1;
+    wasi_wr32(a[0] + 4 * i, at);
+    memcpy(wasi_mem(at, l), wasi_argv[i], l);
+    at += l;
+  }
+  r[0] = 0;
+}
+static void wasi_environ_sizes_get(const char *sig, const uint64_t *a, uint64_t *r) {
+  wasi_wr32(a[0], 0);
+  wasi_wr32(a[1], 0);
+  r[0] = 0;
+}
+static void wasi_environ_get(const char *sig, const uint64_t *a, uint64_t *r) { r[0] = 0; }
+static void wasi_clock_time_get(const char *sig, const uint64_t *a, uint64_t *r) {
+  uint64_t ns = (uint64_t)esp_timer_get_time() * 1000;
+  memcpy(wasi_mem(a[2], 8), &ns, 8);
+  r[0] = 0;
+}
+static const struct {
+  const char *name, *sig;
+  wr_hostfn fn;
+} WASI_FUNCS[] = {
+    {"fd_write", "iiii:i", wasi_fd_write},
+    {"fd_read", "iiii:i", wasi_fd_read},
+    {"proc_exit", "i:", wasi_proc_exit},
+    {"args_sizes_get", "ii:i", wasi_args_sizes_get},
+    {"args_get", "ii:i", wasi_args_get},
+    {"environ_sizes_get", "ii:i", wasi_environ_sizes_get},
+    {"environ_get", "ii:i", wasi_environ_get},
+    {"clock_time_get", "iIi:i", wasi_clock_time_get},
+};
+#define WASI_NFUNCS (sizeof WASI_FUNCS / sizeof WASI_FUNCS[0])
+
+static int hexval(char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1; }
+/* decode HEX into out (room for strlen(hex) / 2 bytes); the length, or -1 */
+static int hexdec(const char *hex, uint8_t *out) {
+  size_t n = strlen(hex);
+  if (n % 2) return -1;
+  for (size_t i = 0; i < n; i += 2) {
+    int h = hexval(hex[i]), l = hexval(hex[i + 1]);
+    if (h < 0 || l < 0) return -1;
+    out[i / 2] = (uint8_t)(h << 4 | l);
+  }
+  return (int)(n / 2);
+}
+
+static void cmd_wasi(int argc, char **argv) {
+  wr_inst_t *in = ralloc(sizeof *in, PS);
+  uint32_t id = ninsts;
+  if (!in || !(in->exports = ralloc(sizeof(wr_export_t) * WASI_NFUNCS, PS)) ||
+      !(in->funcs = ralloc(sizeof(uint32_t *) * WASI_NFUNCS, PS)) || !(wasi_argv = ralloc(sizeof(char *) * argc, PS))) {
+    printf("#ERR out of memory\n");
+    return;
+  }
+  for (uint32_t i = 0; i < WASI_NFUNCS; i++) {
+    in->exports[i].name = (char *)WASI_FUNCS[i].name;
+    in->exports[i].kind = 'f';
+    in->exports[i].index = i;
+    if (!(in->funcs[i] = host_func(WASI_FUNCS[i].sig, WASI_FUNCS[i].fn))) {
+      printf("#ERR out of memory\n");
+      return;
+    }
+  }
+  in->nexports = in->nfuncs = WASI_NFUNCS;
+  wasi_argc = wasi_argbytes = 0;
+  for (int k = 2; k < argc; k++) {
+    const char *h = argv[k];
+    char *a = h[0] == 'x' ? ralloc(strlen(h) / 2 + 1, PS) : NULL;
+    int n = a ? hexdec(h + 1, (uint8_t *)a) : -1;
+    if (n < 0) {
+      printf("#ERR w wasi: an argument is x followed by its bytes in hex\n");
+      wasi_argc = 0;
+      return;
+    }
+    a[n] = 0;
+    wasi_argv[wasi_argc++] = a;
+    wasi_argbytes += n + 1;
+  }
+  wasi_in_len = wasi_in_pos = 0;
+  wasi_out_bytes = 0;
+  in->id = (int)id;
+  in->ok = 1;
+  if (push_ptr((void ***)&insts, &ninsts, &capinsts, in)) {
+    printf("#ERR out of memory\n");
+    return;
+  }
+  printf("#WASI %" PRIu32 "\n", id);
+}
+
+static void cmd_wasi_in(int argc, char **argv) {
+  for (int k = 2; k < argc; k++) {
+    uint32_t n = strlen(argv[k]) / 2;
+    if (wasi_in_len + n > wasi_in_cap) {
+      uint32_t cap = wasi_in_len + n + 4096;
+      uint8_t *b = heap_caps_realloc(wasi_in, cap, PS);
+      if (!b) {
+        printf("#ERR no room for stdin\n");
+        return;
+      }
+      wasi_in = b;
+      wasi_in_cap = cap;
+    }
+    int got = hexdec(argv[k], wasi_in + wasi_in_len);
+    if (got < 0) {
+      printf("#ERR w wasi-in HEX\n");
+      return;
+    }
+    wasi_in_len += got;
+  }
+}
+
 /* ------------------------------------------------------------------ the spectest instance (id 0), reset */
 static uint32_t *global_cell(char type, uint64_t v) {
   uint32_t *c = ralloc(8, IN);
@@ -1317,6 +1521,9 @@ static void reset_all(void) {
   arena_next = 0;
   host_calls = 0;
   moves = 0;
+  wasi_cur = NULL; /* the WASI state that lives in ralloc'd memory */
+  wasi_argv = NULL;
+  wasi_argc = wasi_argbytes = 0;
   host_ctx = ralloc(CTX_HEADER_BYTES, IN);
   if (host_ctx) host_ctx[CTX_STACKLIMIT] = wr_stack_limit;
   if (!host_ctx || spectest_new()) printf("#ERR wasmrt: the spectest instance could not be created\n");
@@ -1389,9 +1596,12 @@ static void cmd_call(int argc, char **argv) {
   uint64_t args[MAX_VALUES], res[MAX_VALUES];
   for (int i = 0; i < np; i++) args[i] = strtoull(argv[4 + i], NULL, 16);
   const char *err = NULL;
+  wasi_cur = in;
   uint32_t t = wr_call(obj, args, res, &err);
   if (err)
     printf("#ERR %s\n", err);
+  else if (t == WASI_EXIT)
+    printf("#EXIT %" PRIu32 "\n", ctkw_trap_info[1]);
   else if (t)
     printf("#TRAP %" PRIu32 " %" PRIu32 "\n", t, ctkw_trap_info[1]);
   else
@@ -1545,8 +1755,12 @@ static void dispatch(int argc, char **argv) {
     cmd_bench(argc, argv);
   } else if (!strcmp(c, "mem")) {
     cmd_mem(argc, argv);
+  } else if (!strcmp(c, "wasi")) {
+    cmd_wasi(argc, argv);
+  } else if (!strcmp(c, "wasi-in")) {
+    cmd_wasi_in(argc, argv);
   } else {
-    printf("#ERR w: info|reset|up N|put OFF B64|inst REF...|call ID EXP HEX...|get ID EXP|bench ID EXP N W R|mem ID OFF LEN\n");
+    printf("#ERR w: info|reset|up N|put OFF B64|inst REF...|call ID EXP HEX...|get ID EXP|bench ID EXP N W R|mem ID OFF LEN|wasi xHEX...|wasi-in HEX\n");
   }
 }
 

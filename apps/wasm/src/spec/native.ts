@@ -218,9 +218,12 @@ export async function runScriptNative(name: string, opts: NativeOptions): Promis
           for (const e of exp) if (!['i32', 'i64', 'f32', 'f64', 'v128', 'externref', 'funcref'].includes(e.type)) throw new Unsupported(`values of type ${e.type}`);
           action(c, reply => {
             const [k, ...vals] = reply.split(' ');
+            const expected = `expected [${exp.map(e => `${e.type}:${e.value}`).join(', ')}]`;
+            // a trap or a host error: its words are a message, not results
+            if (k !== 'ok') return fail(c, `${call(c)} = ${reply}, ${expected}`);
             const got = vals.map(v => BigInt('0x' + v));
-            if (k === 'ok' && got.length === exp.length && exp.every((e, i) => resultMatches(got[i], e))) r.passed++;
-            else fail(c, `${call(c)} = ${k === 'ok' ? `[${vals.join(', ')}]` : reply}, expected [${exp.map(e => `${e.type}:${e.value}`).join(', ')}]`);
+            if (got.length === exp.length && exp.every((e, i) => resultMatches(got[i], e))) r.passed++;
+            else fail(c, `${call(c)} = [${vals.join(', ')}], ${expected}`);
           });
           break;
         }
@@ -288,7 +291,14 @@ export async function runScriptNative(name: string, opts: NativeOptions): Promis
     handlers.forEach((h, i) => {
       const reply = replies[i];
       if (reply === undefined || (i === replies.length - 1 && reply === '')) fail(h.c, `no reply: ${end}${stderr ? ` (${stderr})` : ''}`);
-      else h.on(reply);
+      else {
+        // a reply a handler cannot read fails its command, not the replies after it
+        try {
+          h.on(reply);
+        } catch (e) {
+          fail(h.c, `reply "${reply}": ${(e as Error).message}`);
+        }
+      }
     });
   }
   return r;

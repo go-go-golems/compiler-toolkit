@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 16-uu-setup.sh — user-space toolchain on uu.local (Ryzen 9 3950X, 16 cores / 32 threads, Ubuntu 22.04), the machine
-# for throughput work: test suites, spec runs, GCC torture, Csmith campaigns, real-world builds. Not for timing (pve's
-# bench VM is). Installs pinned tarballs of node and Go into ~/ctk-uu/opt (sha256 checked; no sudo, nothing
+# for throughput work (test suites, spec runs, GCC torture, Csmith campaigns, real-world builds) and, on its reserved
+# L3 group, for timed runs (19-uu-timed.sh; since 2026-12-06, instead of pve's bench VM). Installs pinned tarballs of node and Go into ~/ctk-uu/opt (sha256 checked; no sudo, nothing
 # system-wide) and writes ~/ctk-uu/env. System packages that need sudo (clang/lld, csmith, cvise) are the owner's to
 # install; this script reports which are present. Idempotent.
 #   16-uu-setup.sh
@@ -37,7 +37,14 @@ export GOMODCACHE=$HOME/ctk-uu/gomod GOCACHE=$HOME/ctk-uu/gocache GOPATH=$HOME/c
 export CTK_THIRD_PARTY=$HOME/ctk-uu/_third_party
 if command -v clang-18 >/dev/null; then export CLANG=clang-18; fi
 if [ -x /usr/lib/llvm-18/bin/lld ]; then export RUST_LLD=/usr/lib/llvm-18/bin/lld; fi
+# The last L3 group (cores 12-15: CPUs 12-15 and 28-31) is reserved for timed runs (19-uu-timed.sh); everything else
+# started through this file runs on the other 24 CPUs. A timed run sets CTK_UU_TIMING and pins itself.
+if [ -z "${CTK_UU_TIMING:-}" ]; then taskset -cp 0-11,16-27 $$ >/dev/null 2>&1 || true; fi
+# the laptop's rule (corpus and real-world runners wait while a bench/run.ts runs) does not apply here: timed runs
+# have their own cores. Honoured by apps/c/realworld/run.ts and CTK-008's 11-corpus.ts (CTK-011's QuickJS agent).
+export CTK_NO_TIMING_WAIT=1
 ENV
+if command -v clang-18 >/dev/null; then ln -sf "$(command -v clang-18)" ~/ctk-uu/bin/clang; fi
 . ~/ctk-uu/env
 echo "node $(node --version); npm $(npm --version); $(go version); gcc $(gcc -dumpversion)"
 for t in clang-18 clang csmith cvise cmake; do printf '%s: %s\n' $t "$(command -v $t >/dev/null && echo present || echo missing)"; done

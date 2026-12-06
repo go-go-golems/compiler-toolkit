@@ -1,7 +1,9 @@
 // asm.ts — a few helpers that write Wasm binaries by hand for the tests: LEB128, sections, and a module from types,
 // functions (raw code bytes) and exports. Enough for small, exact test cases without a text-format assembler.
 
-export const T = { i32: 0x7f, i64: 0x7e, f32: 0x7d, f64: 0x7c, funcref: 0x70, externref: 0x6f } as const;
+import { FD_OPS } from '../src/opcodes.ts';
+
+export const T = { i32: 0x7f, i64: 0x7e, f32: 0x7d, f64: 0x7c, v128: 0x7b, funcref: 0x70, externref: 0x6f } as const;
 export type TypeName = keyof typeof T;
 
 export function uleb(n: number | bigint): number[] {
@@ -91,6 +93,15 @@ export const I = {
   'f32.neg': [0x8c],
   'i32.reinterpret_f32': [0xbc],
 };
+/** a SIMD instruction by its name (the 0xFD prefix, its sub-opcode), followed by immediate bytes */
+export function simd(name: string, ...imm: number[]): number[] {
+  const code = FD_OPS.findIndex(o => o?.name === name);
+  if (code < 0) throw new Error(`no SIMD instruction ${name}`);
+  return [0xfd, ...uleb(code), ...imm];
+}
+/** v128.const of 16 bytes */
+export const v128const = (bytes: readonly number[]): number[] => simd('v128.const', ...bytes);
+
 function blockType(bt: number | TypeName | null): number[] {
   if (bt === null) return [0x40];
   if (typeof bt === 'string') return [T[bt]];

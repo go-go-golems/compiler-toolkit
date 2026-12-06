@@ -13,22 +13,21 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { LOADS, STORES, accessBytes } from '../opcodes.ts';
+import { accessWidth } from '../ir.ts';
 import type { WasmIR } from '../ir.ts';
 import { checkOpt, unrollLoops } from '../opt/index.ts';
 
-const ACCESSES: ReadonlySet<string> = new Set<string>([...LOADS, ...STORES]);
-
-/** a `mem.check` before every load and store, with the access's offset and width */
+/** a `mem.check` before every load and store (scalar or SIMD), with the access's offset and width */
 export const boundsChecks = tk
   .pass('bounds-checks')
   .about('an explicit mem.check before every load and store (no guard region)')
   .run(fn => {
     if (fn.module) fn.module.meta.boundsChecked = true;
     for (const v of fn.values() as AnyValue[]) {
-      if (!ACCESSES.has(v.kind)) continue;
+      const bytes = accessWidth(v);
+      if (bytes === undefined) continue;
       const b = fn.builder(v) as unknown as AnyBuilder;
-      b['mem.check'](v.args[0], { offset: v.attrs.offset, bytes: accessBytes(v.kind) });
+      b['mem.check'](v.args[0], { offset: v.attrs.offset, bytes });
     }
   });
 

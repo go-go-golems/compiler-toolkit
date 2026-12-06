@@ -4,7 +4,8 @@
 //   validate <file.wasm> [--v1]            decode and validate (Wasm 2.0 features unless --v1)
 //   ir       <file.wasm> [function]        the wasm IR of every function, or of one (index, export or IR name)
 //   run      <file.wasm> <export> [args…]  call an export on the interpreter; arguments are read by the parameter
-//                                          types (i64 as integers, f32/f64 as decimals); results printed by type
+//                                          types (i64 as integers, f32/f64 as decimals, a v128 as shape:lanes,
+//                                          i32x4:1,2,3,-4); results printed by type
 //   asm      <file.wasm> [-o out.s] [--checked] [--c-exports] [--init name]
 //                                          x86-64 assembler text (stdout without -o); --stats per function
 //
@@ -18,6 +19,8 @@ import type { ValType, WasmModule } from './module.ts';
 import { compile, instantiate } from './runtime.ts';
 import { spectest } from './spec/runner.ts';
 import { f32bits, f64bits, formatF32, formatF64 } from './numeric.ts';
+import { formatV128, fromLanes, isShape } from './simd.ts';
+import type { V128 } from './simd.ts';
 import { compileWasm } from './backend/compile.ts';
 import { writeFileSync } from 'node:fs';
 
@@ -68,6 +71,15 @@ function parseArg(s: string, t: ValType): unknown {
       return f32bits(Math.fround(Number(s)));
     case 'f64':
       return f64bits(Number(s));
+    case 'v128': {
+      // shape:lanes, every lane given: i32x4:1,2,3,-4 or f32x4:1.5,0,0,-1 (floats as numbers)
+      const m = s.match(/^(\w+):(.*)$/);
+      if (!m || !isShape(m[1])) throw new Error(`a v128 argument is shape:lanes, as i32x4:1,2,3,4 (got ${s})`);
+      const shape = m[1];
+      const lane = (x: string) =>
+        shape === 'f32x4' ? f32bits(Math.fround(Number(x))) : shape === 'f64x2' ? f64bits(Number(x)) : shape === 'i64x2' ? BigInt(x) : Number(x);
+      return fromLanes(shape, m[2].split(',').map(lane));
+    }
   }
   throw new Error(`cannot pass a ${t} from the command line`);
 }
@@ -81,6 +93,8 @@ function showResult(x: unknown, t: ValType): string {
       return `${formatF32(x as number)} (f32)`;
     case 'f64':
       return `${formatF64(x as bigint)} (f64)`;
+    case 'v128':
+      return `${formatV128(x as V128)} (v128)`;
   }
   return `${x === null ? 'null' : 'ref'} (${t})`;
 }

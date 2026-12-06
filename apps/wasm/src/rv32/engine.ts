@@ -9,7 +9,7 @@
 import type { Module, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import type { WasmIR } from '../ir.ts';
 import type { Features, FuncType } from '../module.ts';
-import { WASM2 } from '../module.ts';
+import { UnsupportedError, WASM2, usesSimd } from '../module.ts';
 import { compile } from '../runtime.ts';
 import type { Compiled } from '../runtime.ts';
 import { fromLegal, toLegal } from './boundary.ts';
@@ -49,6 +49,8 @@ export class LegalModule {
 /** compile for the RV32-legalization engine: the `compile` of runtime.ts, then legalize */
 export function compileRv32(bytes: Uint8Array, features: Features = WASM2, opts: LegalizeOptions = {}): Compiled {
   const c = compile(bytes, features);
+  // SIMD (CTK-009) is in the front end and the interpreter; RV32 legalization refuses it until phase S3
+  if (usesSimd(c.module)) throw new UnsupportedError('SIMD (v128) is not supported by RV32 legalization yet');
   const legal = legalize(c.ir, opts);
   return { module: c.module, ir: new LegalModule(legal) as unknown as ModuleOf<WasmIR>, features };
 }

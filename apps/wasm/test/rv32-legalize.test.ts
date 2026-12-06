@@ -13,7 +13,7 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
 import { Wasm } from '../src/ir.ts';
 import { BINARY, Trap, UNARY, f32bits, f64bits, isNaN32, isNaN64 } from '../src/numeric.ts';
-import { SIGS } from '../src/opcodes.ts';
+import { SIGS, SIMD } from '../src/opcodes.ts';
 import type { FuncType, ValType } from '../src/module.ts';
 import { LegalModule } from '../src/rv32/engine.ts';
 import { LEGAL_OPS, legalize } from '../src/rv32/legalize.ts';
@@ -182,6 +182,8 @@ test('every op of wasm-rv32 is legal, or legalized by a pass', () => {
     'i64.const', 'f64.const', 'i64.load', 'f64.load', 'i64.store', 'f64.store',
     // made only by the bounds-check optimization (opt/checks.ts), which the RV32 pipeline does not run yet
     ...CHECK_OPT_OPS,
+    // SIMD: the engine refuses a SIMD module before legalization (rv32/engine.ts, UnsupportedError) until CTK-009 S3
+    ...[...SIMD.values()].map(s => s.kind),
   ]);
   const forgotten = WasmRv32.opNames.filter(n => !LEGAL_OPS.has(n) && !replaced.has(n));
   assert.deepEqual(forgotten, []);

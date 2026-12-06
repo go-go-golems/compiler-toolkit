@@ -38,3 +38,9 @@ for (const [suite, name, checked] of cases)
     const unexplained = r.notes.filter(n => n.includes(': expected') && !KNOWN_MISMATCHES.has(n.split(' ')[0]));
     assert.deepEqual(unexplained, []);
   });
+
+test('native v2 simd_lane: SIMD modules are counted as unsupported, the invalid ones still refused', async () => {
+  const r = await runScriptNative('simd_lane', { suite: 'v2', work: join(work, 'plain'), libDir: work, host, verify: true });
+  assert.deepEqual(r.failures, []);
+  assert.ok(r.passed > 0 && r.unsupported > 0, `passed ${r.passed}, unsupported ${r.unsupported}`);
+});

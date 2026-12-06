@@ -3,7 +3,8 @@
 // for assert_malformed ("unexpected end", "integer too large", "section size mismatch", …). Validity (types,
 // indices) is the validator's job, except where the binary format itself decides it.
 
-import { FC_OPS, OPS } from './opcodes.ts';
+import { FC_OPS, FD_OPS, OPS } from './opcodes.ts';
+import { v128 } from './simd.ts';
 import { WASM2, malformed } from './module.ts';
 import type {
   BlockType,
@@ -278,6 +279,9 @@ class Decoder {
         return 'f32';
       case 0x7c:
         return 'f64';
+      case 0x7b:
+        if (this.f.simd) return 'v128';
+        break;
       case 0x70:
         if (this.f.referenceTypes) return 'funcref';
         break;
@@ -453,6 +457,9 @@ class Decoder {
       if (b === 0xfc) {
         const sub = r.u32();
         info = FC_OPS[sub];
+      } else if (b === 0xfd) {
+        const sub = r.u32();
+        info = FD_OPS[sub];
       }
       if (!info || (info.proposal && !this.f[info.proposal])) throw malformed('illegal opcode');
       const ins: Instr = { op: info.name, at };
@@ -551,6 +558,22 @@ class Decoder {
           ins.x = r.u32();
           ins.y = r.u32();
           break;
+        case 'v128':
+          ins.value = v128(r.take(16));
+          break;
+        case 'shuffle':
+          ins.lanes = [...r.take(16)];
+          break;
+        case 'lane':
+          ins.lane = r.u8();
+          break;
+        case 'memarg_lane': {
+          const { align, offset } = this.memarg();
+          ins.align = align;
+          ins.offset = offset;
+          ins.lane = r.u8();
+          break;
+        }
       }
       out.push(ins);
     }

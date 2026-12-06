@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { compile, CError, decodeSource } from '../src/index.ts';
 import { fileResolver } from '../src/resolve.ts';
 import { run } from '../src/host.ts';
+import { moduleText } from '../src/wat.ts';
 import { decode, validate } from '@go-go-golems/ctk-wasm';
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), 'programs');
@@ -246,4 +247,30 @@ test('a dense switch in the basic-block scheme is one br_table when its targets 
     assert.ok(!f.body.some(i => i.op === 'i32.eq'), `-O${opt}: no compare per case`);
     assert.equal(run(r.bytes).code, 0, `-O${opt}`);
   }
+});
+
+test('inlineCopy (CTK-014 prototype): small constant-size copies become loads and stores, with memmove semantics', () => {
+  const src = `
+    typedef struct { unsigned char a, b, c, d; } ins;
+    typedef struct { int x; short y; char z; } odd;            /* 8 bytes with padding */
+    typedef union { double d; long long i; } val;
+    void *memmove(void *, const void *, unsigned long);
+    void *memcpy(void *, const void *, unsigned long);
+    static ins prog[3] = {{1, 2, 3, 4}, {5, 6, 7, 8}, {9, 10, 11, 12}};
+    static odd pick(odd o) { o.y += 1; return o; }
+    int main(void) {
+      int s = 0;
+      for (int k = 0; k < 3; k++) { ins i = prog[k]; s = s * 7 + i.a + i.b * 2 + i.c * 3 + i.d * 4; }
+      odd o = {100000, -3, 'q'}, p = pick(o);
+      val v = {.i = 0x0102030405060708LL}, w; w = v;
+      char buf[16] = "abcdefghijklmno";
+      memmove(buf + 1, buf, 13);                               /* overlapping, constant size */
+      memcpy(buf + 14, "Z", 1);
+      return (s + p.x + p.y + p.z + (int)(w.i >> 32) + buf[1] + buf[13] + buf[14]) & 0xff;
+    }`;
+  const want = run(c(src).bytes).code;
+  const r = compile(src, 'copy.c', { inlineCopy: 32 });
+  assert.equal(run(r.bytes).code, want);
+  assert.ok(moduleText(c(src).module, c(src).funcs).includes('memory.copy'), 'without inlineCopy the copies are memory.copy');
+  assert.ok(!moduleText(r.module, r.funcs).includes('memory.copy'), 'with inlineCopy no memory.copy is left');
 });

@@ -1,0 +1,28 @@
+{
+  "name": "@go-go-golems/rv32",
+  "version": "0.1.0",
+  "private": true,
+  "description": "RV32IMFC for the ESP32-P4: ISA tables, an encoder with RVC and relaxation byte-identical to GNU as + ld, a decoder and disassembler, an emulator with exact binary32, code images",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "ctk-source": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "check": "tsc -p tsconfig.json && tsc -p tsconfig.src.json",
+    "test": "npm run check && node --conditions=ctk-source --test test/*.test.ts",
+    "gas-check": "node --conditions=ctk-source tools/gas-check.ts",
+    "fixtures": "node --conditions=ctk-source tools/build-fixtures.ts"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "typescript": "7.0.2"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  // src/ alone against plain ES2022 with no host types: a node-only API in src/ is a type error (it must run under
+  // QuickJS on the P4 later).
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": []
+  },
+  "include": ["src"]
+}

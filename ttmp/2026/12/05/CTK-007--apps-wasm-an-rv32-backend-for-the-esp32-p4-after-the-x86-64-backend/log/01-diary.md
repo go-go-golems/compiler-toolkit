@@ -377,3 +377,87 @@ benchmarks and a spec subset on the board.
 
 ### Technical details
 - N/A
+
+## Step 6: R5 verified: ours 0.993× native on the board, the full v2 suite on the board
+
+The R5 agent finished (diary 08, Steps 1–17, branch `ctk-007/rv32-r5` at d987a95). It took our RV32 code from 1.07×
+native to 0.993× native on the board, the geometric mean over 13 benchmarks. That is 0.927 of R4's cycles and 0.62 of
+WAMR AOT's. The largest changes:
+- binary_trees: 1.93× → 1.39× native;
+- fannkuch: 1.25× → 1.03×;
+- crc32: 1.05× → 0.87×.
+
+R5 changed no shared file. I ran every host gate, tested the benchmarks at two other sizes on the emulator, and on the
+board reproduced six benchmarks and ran the whole v2 spec suite (R5 had run only subsets there).
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1 and Step 3.
+**Assistant interpretation:** Verify R5 before reporting it.
+**Inferred user intent:** A competitive RV32 compiler, with numbers that hold up.
+**Commit (code):** N/A (verification)
+
+### What I did
+- **Shared files:** `git diff --stat 076053c HEAD -- apps/wasm/src/opt apps/wasm/src/backend/common
+  apps/wasm/src/backend/x64 packages/toolkit` is empty.
+- **Host gates,** after `npm ci`:
+  - `npm test`: 9 suites, 0 failures;
+  - `spec`, `spec:native`, `spec:rv32` and `spec:rv32-emu`: each v1 18830 and v2 27343 passed, 0 failed.
+- **Other sizes on the emulator.** R5's passes, such as cold copies after a failed fast test and native address
+  induction values, depend on sizes and trip counts. So I ran CTK-007 `scripts/61-rv32-bench.ts` (desktop-sized
+  modules, not the P4 sizes) at `--div 997` and `--div 131` against native x86-64 at the same n.
+  - Every benchmark the emulator finishes agrees: fib, sieve, nbody (n 100 and 763), fannkuch, sha256, chacha20,
+    crc32 (n 1 and 3), quicksort, xorshift64 (n 4012 and 30534) and binary_trees.
+  - matmul, mandelbrot and jacobi2d exceed the 400 M-instruction limit even at n = 1, at desktop size. This is the
+    emulator's limit, not a failure.
+- **Board,** lease `coordinator` 05:37:15–05:45:44:
+  - `72-r3-firmware.sh engines --flash` gave "Hash of data verified", then `p4.ts ours-build` (binary_trees: 4640
+    bytes of code).
+  - `p4.ts ours NAME N 1 5`, median Mcycles, mine (R5's table):
+
+    | | mine | R5's table |
+    |---|---:|---:|
+    | fib | 283.71 | 283.7 |
+    | fannkuch | 403.18 | 403.2 |
+    | crc32 | 306.81 | 306.8 |
+    | quicksort | 417.49 | 417.5 |
+    | binary_trees | 509.14 | 509.0 |
+    | sha256 | 315.03 | 315.0 |
+    
+    Checksums agree in every run.
+  - `npm run spec:rv32-board -- v2` (the whole suite) from 05:38:48 to 05:45:44 gave "v2: 27341 passed, 2 failed,
+    602 skipped … scripts failing: memory_grow". These are the same 2 failures as R3: the 50 MiB grow on a 32 MiB board.
+
+### Why
+- R5's passes are its most aggressive (cold copies, carried native addresses), and the result is at parity with
+  gcc -O2.
+
+### What worked
+- Everything above.
+
+### What didn't work
+- N/A
+
+### What I learned
+- Each phase got cheaper to check: the model predicted the board within 0.3 % on the geometric mean in each of R5's
+  three sessions.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- **Code size:** R5's binary_trees is 4640 bytes of code, against R4's 2228. Inlining three levels of recursion plus
+  cold copies trade size for speed; the P4 has room, but smaller targets would not.
+- **Inlined recursion:** the result counts fib's inlining of three recursion levels; gcc also inlines its recursion
+  (Step 5's correction).
+
+### What should be done in the future
+- The vault report for R5.
+- R6, if any: binary_trees' pointer chasing (check, add, load per access) and quicksort's short scans. R5's ranking
+  is in diary 08, Step 17.
+
+### Code review instructions
+- `git -C …/compiler-toolkit-wt/rv32-r5 log --oneline 076053c..d987a95`; the table is
+  `apps/wasm/bench/results/2026-12-06-picocalc-p4-ours-r5.md`.
+
+### Technical details
+- N/A

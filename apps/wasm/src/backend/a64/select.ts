@@ -620,8 +620,10 @@ export const shareAddresses = tk
         g.push(v);
         byScale.set(scale, g);
       }
-      for (const [ix, byScale] of groups)
+      for (const byScale of groups.values())
         for (const [scale, members] of byScale) {
+          // the index as it is now: rewriting an earlier group may have replaced it (a load used as an index)
+          const ix = members[0].args[0] as V;
           if (members.length >= 2) {
             const lo = Math.min(...members.map(u => u.attrs.disp as number));
             const fits = (off: (u: V) => number) => members.every(u => memImm(off(u), accessSize(u)) !== null);

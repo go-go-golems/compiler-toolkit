@@ -12,6 +12,10 @@ import { fileURLToPath } from 'node:url';
 import { addImm, fmovImm, logicalImm, movImm } from '../src/backend/a64/imm.ts';
 import { compileWasm } from '../src/backend/compile.ts';
 import { UnsupportedError } from '../src/module.ts';
+import { compile } from '../src/runtime.ts';
+import { I, wasm } from './asm.ts';
+import { outcomes, scriptAgrees } from './differential.ts';
+import type { Calls } from './differential.ts';
 import { FEATURES, specDir } from '../src/spec/runner.ts';
 
 test('a64 add/sub immediates: 12 bits, or 12 bits shifted by 12', () => {
@@ -100,4 +104,52 @@ test('a64: spec modules compile to text that assembles, both builds', { skip: as
       }
   }
   assert.ok(n > 100, `${n} modules assembled`);
+});
+
+// Addressing (select.ts shareAddresses, hoistInvariants): a load whose index is another load of the same block, both
+// with displacements (the inner one's rewrite once left the outer group with an erased index: ctk-c's libc modules
+// found it); a loop over an array at 0x10000 (a kbase out of the loop) beside a store at another displacement; a
+// loop with a call, whose kbase must stay in it (the callee grows memory).
+const at = (k: number) => [...I.i32(k), ...I['i32.add']];
+const addrBytes = wasm({
+  types: [[['i32'], ['i32']]],
+  memory: 2,
+  funcs: [
+    {
+      type: 0, // init: mem[a] = a, mem[0x10000 + a] = 3a for a < 4096
+      locals: ['i32'],
+      export: 'init',
+      body: [
+        I.loop(),
+        [...I.get(1), ...I.get(1), ...I.store()],
+        [...I.get(1), ...I.get(1), ...I.i32(3), ...I['i32.mul'], ...I.store(0x10000)],
+        [...I.get(1), ...at(4), ...I.tee(1), ...I.i32(4096), ...I['i32.lt_u'], ...I.br_if(0)],
+        I.end,
+        I.i32(0),
+      ],
+    },
+    // q = mem[p+4]; mem[q+8] + mem[q+12]: two accesses with index q share an ea, and q is itself rewritten first
+    { type: 0, locals: ['i32'], export: 'chain', body: [[...I.get(0), ...I.load(4), ...I.tee(1), ...I.load(8), ...I.get(1), ...I.load(12), ...I['i32.add']]] },
+    {
+      type: 0, // sum of mem[0x10000 + 4i] for i < n, each also stored at 0x8000 + 4i
+      locals: ['i32', 'i32'],
+      export: 'sum',
+      body: [
+        I.loop(),
+        [...I.get(1), ...I.i32(2), ...I['i32.shl'], ...I.get(1), ...I.i32(2), ...I['i32.shl'], ...I.load(0x10000), ...I.tee(2), ...I.store(0x8000)],
+        [...I.get(2), ...I.get(1), ...I['i32.add'], ...I.set(2)],
+        [...I.get(1), ...at(1), ...I.tee(1), ...I.get(0), ...I['i32.lt_u'], ...I.br_if(0)],
+        I.end,
+        [...I.i32(0x8000), ...I.load(4)],
+      ],
+    },
+  ],
+});
+const addrCalls: Calls = [['init', 0], ['chain', 0], ['chain', 400], ['chain', 4080], ['chain', 65530], ['sum', 1], ['sum', 1000], ['sum', 1024]];
+
+test('a64 addressing: loads as indices, displacements in registers, out of loops; natively on this machine', () => {
+  for (const checked of [false, true]) compileWasm(addrBytes, { target: 'a64', checked, verify: true });
+  const asm = compileWasm(addrBytes, { target: 'a64' }).asm;
+  assert.match(asm, /add (x\d+), x28, #16, lsl #12\n(?:.*\n)*?\.L__ctkw_f2_1:\n(?:.*\n)*?  ldr w\d+, \[\1, x\d+\]/, 'sum: [kbase, 4i], the kbase made before the loop');
+  return scriptAgrees('a64-addressing', addrBytes, addrCalls, outcomes(compile(addrBytes), addrCalls));
 });

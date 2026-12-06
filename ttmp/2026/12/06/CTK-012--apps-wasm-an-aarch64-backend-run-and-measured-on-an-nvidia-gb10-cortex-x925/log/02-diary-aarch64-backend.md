@@ -305,3 +305,259 @@ modes. The SIMD benchmark modules compile and agree with native's checksums in b
 
 ### Technical details
 - The 05-suite run took about 9 minutes on 4 A725 cores.
+
+## Step 5: A3, the first measurement — 1.27× native, wazero 2.10×; where the time goes
+
+Two timed runs of the same code on bling's Cortex-X925 core 7, combined by the smallest median per cell: ours
+**1.27×** native (clang -O2), ours-checked 1.28×, native without vectorization 1.20×, gcc -O2 1.00×, wazero's
+compiler 2.10×. x86-64 for context (CTK-006 diary, two runs on the i7-1165G7): ours 1.13×, ours-checked 1.18×,
+native-novec 1.11×, wazero 2.18×. The AArch64 losses concentrate in four benchmarks, and the generated code shows
+why: AArch64 has no 32-bit displacement and no 32-bit immediate, so every global-array access and every large
+constant costs extra instructions on every iteration, where x86-64 folds them into the instruction.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Phase A3: the 13 benchmarks against gcc and clang -O2 and wazero on bling, the ratios and
+geomean, then the backend weaknesses behind the largest losses.
+**Inferred user intent:** Know how good the AArch64 code is, and make it better where it is worst.
+**Commit (code):** N/A (measurement; the fixes follow in Step 6)
+
+### What I did
+- `scripts/04-bench-timed.sh` (run on bling through 01-bling.sh): flock `~/ctk-arm64/.timing.lock`; wait for a load
+  average below 1.5 and a free `~/irwb-cuda/.gpu.lock`; `taskset -c 7 node bench/run.ts --no-build` with the engines
+  native, native-novec, wazero-compiler and the extra directories gcc, ours, ours-checked; load, governor and cpu7's
+  frequency recorded before and after (`*.state.txt`). Each cell: median of 9 timed calls after 1 warm-up, a fresh
+  process per engine and benchmark (run.ts's method).
+- `scripts/06-combine-runs.ts`: CTK-006's 12-combine-runs.ts for every engine the files have (gcc and +simd
+  included), against native and against wazero.
+- The two runs, `various/results/a1-run1.*` and `base-run1.*`: machine state `before: load 0.48 0.60 0.35; governor
+  performance; cpu7 3900000 kHz; gpu lock free` and `before: load 0.95 1.42 0.93; governor performance; cpu7 3900000
+  kHz; gpu lock free`.
+
+### Why
+- Core 7 is a Cortex-X925, the fast kind (cpu7 reported 3900000 kHz under the performance governor); one pinned core
+  and a lock keep my builds and tests (cores 0-3, A725) and other users' work out of the timing.
+
+### What worked
+Combined (2 runs), time relative to native:
+
+| benchmark | native-novec | wazero | gcc | ours | ours-checked |
+|---|---:|---:|---:|---:|---:|
+| fib | 1.03 | 2.09 | 0.71 | 0.91 | 0.93 |
+| sieve | 1.39 | 1.93 | 1.40 | 1.28 | 1.29 |
+| matmul | 3.02 | 7.25 | 1.42 | 2.75 | 2.76 |
+| nbody | 1.18 | 1.90 | 1.04 | 1.29 | 1.30 |
+| mandelbrot | 1.00 | 1.24 | 0.98 | 1.03 | 1.03 |
+| fannkuch | 1.01 | 1.44 | 0.98 | 1.00 | 1.02 |
+| sha256 | 1.00 | 1.64 | 1.74 | 1.28 | 1.28 |
+| chacha20 | 1.00 | 1.43 | 1.12 | 1.04 | 1.05 |
+| crc32 | 1.00 | 1.46 | 1.00 | 1.29 | 1.29 |
+| quicksort | 1.01 | 1.71 | 1.03 | 1.04 | 1.07 |
+| xorshift64 | 1.00 | 2.17 | 1.00 | 1.00 | 1.00 |
+| jacobi2d | 2.09 | 8.48 | 0.97 | 3.29 | 3.30 |
+| binary_trees | 1.00 | 1.44 | 0.38 | 0.86 | 0.91 |
+| **geometric mean** | **1.20** | **2.10** | **1.00** | **1.27** | **1.28** |
+
+### What didn't work
+- The first try of the timed script stopped at once: `tee: /home/manuel/ctk-arm64/results/a1-run1.state.txt: No such
+  file or directory` (I had not made the directory).
+- `SIMD=1 scripts/01-bling.sh bash …/04-bench-timed.sh` did not time the SIMD modules: ssh does not pass the
+  environment, so `base-run1` became a second scalar run (useful: it is the second run of the same code). For SIMD:
+  `scripts/01-bling.sh env SIMD=1 bash …`.
+
+### What I learned
+- Where the time goes, from the generated code:
+  - jacobi2d (3.29×; novec 2.09×): each of the five loads of the stencil was `movz`+`movk` of the array's address
+    (0x201400 …), a 32-bit `add` and the load; `0.2` came from the literal pool (`adrp`+`ldr`) in every iteration.
+    26 instructions per point where clang has 12.
+  - crc32 (1.29×; novec 1.00×): the table lookup was `and`, `lsl #2`, `movz #0x4400`, `add`, `ldr`; the buffer's
+    loads `movz`, `add`, `ldrb`.
+  - sha256 (1.28×): Σ0/Σ1 as `ror`, `ror`, `eor`, `ror`, `eor` (AArch64's logical instructions take a rotated
+    operand), `~e & g` as `mvn`+`and` (one `bic`).
+  - matmul (2.75×) is vectorization: against native-novec we are at 0.91; the same for most of jacobi2d's 3.29.
+- gcc -O2 is 1.74× clang on sha256 and 0.38× on binary_trees (gcc's malloc-free build inlines differently); it is a
+  second native reference, not a better one.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- The X925 is very wide: an extra independent instruction per iteration often costs nothing (xorshift64, fannkuch at
+  1.00), so instruction counts overstate some losses; only timings decide.
+
+### What should be done in the future
+- Step 6: displacements and constants in registers, out of loops; bic/orn/eon; rotated operands.
+
+### Code review instructions
+- `scripts/04-bench-timed.sh`, `scripts/06-combine-runs.ts`, `various/results/`.
+
+### Technical details
+- `node scripts/06-combine-runs.ts various/results/a1-run1.json various/results/base-run1.json` prints the table.
+
+## Step 6: Displacements in registers, constants out of loops — 1.27× → 1.15× native; ctk-c's corpus compiles
+
+The fixes Step 5 pointed at, all inside `a64/`: an access whose displacement no instruction takes gets it in a
+register (`kbase` = x28 + disp, addressed `[kbase, index, lsl #s]`), groups of accesses on one index share an `ea`
+built on a kbase, and a new machine-IR pass moves kbases and costly constants out of call-free loops. Logical ops
+gained `bic/orn/eon` and rotated operands. Combined over two runs the geomean went from 1.27× to 1.15× (ours-checked 1.28× → 1.17×; wazero 2.10×); jacobi2d
+from 3.29× to below native-novec, crc32 to 1.00×. ctk-c's corpus (3370 modules) then found a crash in the new
+`shareAddresses`, fixed, with a regression test; after the fix all 3370 compile and assemble in both builds.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** A3's second half (fix the weaknesses behind the largest losses), and A2's "GCC torture if
+cheap".
+**Commit (code):** 7240ab4 — "apps/wasm a64: displacements in registers, constants out of loops, bic/orn/eon and
+rotated operands"; the crash fix and its test: the commit "apps/wasm a64: shareAddresses takes a group's index
+when it rewrites it" (Step 7).
+
+### What I did
+- `a64/ir.ts`: ops `kbase` {disp} (x28 + disp) and `eab` [kbase, index] {scale}; accesses take `base: 'kb'` with the
+  kbase as their last operand (load/store/storez/vstore became variadic).
+- `a64/emit.ts`: `kbase` by `addConst`; `eab` one `add … lsl`; `address()` and `vmem` use the kbase register.
+- `a64/select.ts`:
+  - `memOperand` also folds `i32.add x k` when k is no add immediate (selection made it `alu add x, imm`), under the
+    same range condition as the immediate case;
+  - `shareAddresses`: a lone access with a displacement → kbase; a group whose displacements do not fit an offset →
+    `eab` on a kbase at the lowest, members at the differences; otherwise the old `ea`;
+  - `hoistInvariants` (new, after `shareAddresses` and a dce): kbases, `imm` ≠ 0 and `fimm` ≠ +0 in loops without
+    calls go to the preheader of the outermost such loop that has one (a block ending in a jump), one per key; a
+    loop takes at most 8 per class and no more than `24 - pressure` (g) or `30 - pressure` (v), where pressure is the
+    most values live at once in any of its blocks (a liveness by fixpoint, then a backward scan per block) plus what
+    loops around it took; what a loop does not take goes to the next loop inside;
+  - and/or/xor with a single-use `not` operand → bic/orn/eon; a single-use `ror` by a constant becomes a shifted
+    operand of a logical op (`eor w0, w1, w2, ror #13`).
+- `scripts/07-compile-corpus-a64.ts`: CTK-006's script 26 for a64: every module compiled (default and checked) and
+  assembled with `aarch64-linux-gnu-as`; failures and counts per backend.
+- `test/a64.test.ts`: a module with a load used as the index of two accesses that share an `ea` (the crash), a loop
+  over an array at 0x10000 (checks the kbase is made before the loop), run differentially against the interpreter on
+  the machine's own target (x86-64 here, AArch64 on bling).
+
+### Why
+- x86-64 folds a 32-bit displacement and a 32-bit immediate into the instruction; AArch64 cannot, so the cost has to
+  move out of the loop instead. Hoisting on the machine IR (not the Wasm IR as RV32's `rv32/hoist.ts` does) because
+  kbases exist only there and because there the cost of a constant is known (an `imm` survives selection only when no
+  instruction could take it).
+- The first budget (header parameters plus values from outside, against 22/28) raised chacha20's spills from 2 to 18
+  and fannkuch's from 0 to 4; the liveness-based budget brings both back (2 and 0) and still hoists jacobi2d's and
+  crc32's constants.
+
+### What worked
+- jacobi2d's stencil: 26 → 12 instructions per point (`add w13, w2, w4; ldr d2, [x5, x13]; fadd …; str d2, [x8,
+  x13]`); crc32: 20 → 12 per two bytes (`ldr w8, [x7, x8, lsl #2]` for the table); a sha256 round: 28 → 23.
+- `scripts/05-suite.sh` (suite3, the committed code): npm test 247/247 both modes, spec v1 18830 and v2 52811 passed
+  plain and checked, bench-build, checksums all ok. Locally `npm test -w apps/wasm` 247/247 both modes.
+- Spill counts over the 26 benchmark modules (both builds) unchanged or lower (a one-off script, compileWasm's stats).
+- Corpus after the fix: `3370 files`, `a64: 3370 ok, 0 throw`, `a64-checked: 3370 ok, 0 throw` (compiled and
+  assembled).
+
+### What didn't work
+- The corpus run on 7240ab4: 464 failures, all of one kind: `/…/corpus/libc-c3/bare.wasm  a64: THROWS %28 (load) was
+  erased`. `shareAddresses` grouped accesses by their index value and rewrote groups in order; when the index of a
+  group was itself a load that an earlier group rewrote (erased, uses replaced), the later group still held the old
+  value as its Map key and built its `ea` from it. The fix takes the index from the group's first member at rewrite
+  time. The regression test fails without the fix (`Error [TkError]: %1 (load) was erased`) and passes with it; my
+  first version of the test (a single load as an index) did not reproduce it, because lone accesses already read
+  their index from their own (updated) operand.
+- My first corpus attempt ran the script from `apps/wasm`, not the repository root, and its workers could not find
+  `apps/wasm/src/backend/compile.ts` (the script resolves it from the working directory).
+
+### What I learned
+- The X925 hides some of the extra instructions (crc32 went from 20 to 12 instructions per two bytes and from 1.29× to
+  1.00×, but jacobi2d's halving gave 3.29× → about 1.75×: it is bound by loads and the fadd chain, not by the count).
+- GCC torture: running ctk-c's corpus needs ctk-c's harness and libc host on bling — not cheap; compiling and
+  assembling all of it is (about 10 minutes, 4 workers), and it found a real bug.
+
+### What was tricky to build
+- Keeping x28-relative values valid: a kbase is x28 + disp, and x28 changes when a callee grows memory. Kbases are
+  made right before their access (no call between) and hoisted only out of loops without calls, to a preheader whose
+  last instruction is the jump into the loop.
+
+### What warrants a second pair of eyes
+- `hoistInvariants`'s pressure count treats the original constants as live only where they were; after hoisting they
+  are live across the loop. The budget margin (24/30 against 25/30 allocatable) absorbs one or two; the spill counts
+  say it holds for the benchmarks, not in general.
+
+### What should be done in the future
+- nbody (1.29×): `add w2, w3, #104; ldr d10, [x28, x2]` per field — the 32-bit adds cannot fold without a no-wrap
+  proof; the signed ranges CTK-013 adds would allow `[xbase, wM, sxtw]`.
+- sha256: byte swaps written as shifts and masks could be one `rev`.
+
+### Code review instructions
+- `apps/wasm/src/backend/a64/select.ts`: `memOperand`, `shareAddresses`, `pressure`, `hoistInvariants`.
+- Run `scripts/05-suite.sh` and, from the repository root, `node --conditions=ctk-source --stack-size=4000
+  ttmp/…/scripts/07-compile-corpus-a64.ts --jobs 4 CORPUS_DIRS…`.
+
+### Technical details
+- Runs `various/results/s6-run1.*`, `s6-run2.*` (the code of 7240ab4; the crash fix changes no benchmark's code, which
+  compiled before it): `before: load 1.04 1.55 1.26; governor performance; cpu7 3900000 kHz; gpu lock free` and
+  `before: load 1.08 1.12 1.15; …`. Both with `--simd` (`scripts/01-bling.sh env SIMD=1 bash …/04-bench-timed.sh`).
+- `node scripts/06-combine-runs.ts various/results/s6-run1.json various/results/s6-run2.json`:
+
+Time relative to native (clang -O2), 2 run(s), smallest median per cell; lower is faster
+
+| benchmark | native-novec | wazero-compiler | wazero-compiler+simd | gcc | ours | ours+simd | ours-checked | ours-checked+simd |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| fib | 1.04 | 2.09 | 2.09 | 0.71 | 0.91 | 0.91 | 0.93 | 0.93 |
+| sieve | 1.41 | 1.95 | 1.58 | 1.41 | 1.29 | 1.08 | 1.31 | 1.08 |
+| matmul | 3.02 | 7.25 | 4.05 | 1.42 | 2.18 | 1.09 | 2.19 | 1.10 |
+| nbody | 1.18 | 1.91 | 1.47 | 1.05 | 1.29 | 1.11 | 1.30 | 1.15 |
+| mandelbrot | 1.00 | 1.24 | 1.24 | 0.98 | 0.99 | 0.99 | 0.99 | 0.99 |
+| fannkuch | 1.01 | 1.44 | 1.45 | 0.98 | 0.97 | 1.03 | 1.00 | 1.05 |
+| sha256 | 1.00 | 1.64 | 1.76 | 1.74 | 1.22 | 1.28 | 1.22 | 1.30 |
+| chacha20 | 1.00 | 1.43 | 3.68 | 1.12 | 1.04 | 3.03 | 1.05 | 3.02 |
+| crc32 | 1.00 | 1.46 | 1.46 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+| quicksort | 1.01 | 1.71 | 1.73 | 1.03 | 1.03 | 1.04 | 1.06 | 1.06 |
+| xorshift64 | 1.00 | 2.16 | 2.17 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+| jacobi2d | 2.09 | 8.49 | 4.29 | 0.98 | 1.75 | 1.40 | 1.75 | 1.79 |
+| binary_trees | 1.00 | 1.44 | 1.44 | 0.38 | 0.85 | 0.85 | 0.91 | 0.91 |
+| **geometric mean** | **1.20** | **2.10** | **1.99** | **1.00** | **1.15** | **1.15** | **1.17** | **1.18** |
+
+Time relative to wazero's compiler (a +simd engine: wazero-compiler+simd), 2 run(s), smallest median per cell; lower is faster
+
+| benchmark | native-novec | gcc | ours | ours+simd | ours-checked | ours-checked+simd |
+|---|---:|---:|---:|---:|---:|---:|
+| fib | 0.49 | 0.34 | 0.43 | 0.44 | 0.45 | 0.45 |
+| sieve | 0.72 | 0.72 | 0.66 | 0.69 | 0.67 | 0.69 |
+| matmul | 0.42 | 0.20 | 0.30 | 0.27 | 0.30 | 0.27 |
+| nbody | 0.62 | 0.55 | 0.67 | 0.76 | 0.68 | 0.78 |
+| mandelbrot | 0.80 | 0.79 | 0.79 | 0.79 | 0.79 | 0.79 |
+| fannkuch | 0.70 | 0.68 | 0.68 | 0.71 | 0.70 | 0.73 |
+| sha256 | 0.61 | 1.06 | 0.74 | 0.73 | 0.74 | 0.74 |
+| chacha20 | 0.70 | 0.78 | 0.73 | 0.82 | 0.73 | 0.82 |
+| crc32 | 0.68 | 0.69 | 0.68 | 0.68 | 0.68 | 0.68 |
+| quicksort | 0.59 | 0.60 | 0.60 | 0.60 | 0.62 | 0.61 |
+| xorshift64 | 0.46 | 0.46 | 0.46 | 0.46 | 0.46 | 0.46 |
+| jacobi2d | 0.25 | 0.12 | 0.21 | 0.33 | 0.21 | 0.42 |
+| binary_trees | 0.69 | 0.26 | 0.59 | 0.59 | 0.63 | 0.63 |
+| **geometric mean** | **0.57** | **0.48** | **0.55** | **0.58** | **0.56** | **0.59** |
+
+- chacha20's SIMD module is about 3× native on both engines (ours+simd 3.03×, wazero+simd 3.68×): LLVM's
+  `-msimd128` code for it moves single lanes between vector and general registers in the rounds (`mov w12, v4.s[2]`,
+  `mov v0.s[1], w9`), which no backend can undo; the scalar module is 1.04×.
+- jacobi2d's checked SIMD build (1.79×) is slower than the plain one (1.40×): its v128 accesses keep explicit checks in
+  the loop.
+
+## Step 7: The crash fix validated and committed; the reference document
+
+The `shareAddresses` fix and its regression test passed every gate, and I wrote the reference document "The AArch64
+backend" (`reference/01-the-aarch64-backend.md`: target and ABI, selection with examples, immediates and addressing,
+bounds checks, the SIMD mapping, the measurements and their protocol, the differences from x86-64 and RV32).
+
+### Evidence and commits
+- `scripts/05-suite.sh` (suite4): `ok npm-test: ℹ pass 248 ℹ fail 0 ℹ pass 248 ℹ fail 0`; spec-plain and
+  spec-checked `v1: 18830 passed, 0 failed`, `v2: 52811 passed, 0 failed`; bench-build ok; checksums ok.
+- Locally `npm test -w apps/wasm`: 248/248 in both modes (the new a64 addressing test included).
+- Corpus: 3370/3370 compile and assemble, both builds (Step 6).
+- Commit: "apps/wasm a64: shareAddresses takes a group's index when it rewrites it" (this step's commit, with the
+  diary, tasks, scripts 06 and 07, the result files and the reference document).
+
+### Noteworthy decisions or failures
+- Shared files: none changed in Steps 4-7; everything is in `src/backend/a64/`, `test/a64.test.ts` and the ticket.
+  `src/opt/` and `src/backend/common/` are untouched in the whole branch (ranges.ts used only through
+  `analyzeRanges`/`Ranges.of`, clone.ts not used by the backend).
+
+### Remaining requirements and next action
+- A5 (ctk-c's output run on AArch64) is not done: it compiles and assembles; running it needs ctk-c's harness.
+- Later: nbody's field adds (signed ranges, `sxtw` addressing, after CTK-013's merge), `rev` for byte swaps,
+  chacha20's SIMD module.

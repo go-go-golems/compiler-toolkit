@@ -26,7 +26,7 @@ export type MOp = BaseOp | PseudoOp;
  *  (li, and a load's or store's symlo, for modules with globals) */
 export interface Sym {
   fn?: string;
-  table?: number;
+  table?: string;
   g?: string;
   add?: number;
 }

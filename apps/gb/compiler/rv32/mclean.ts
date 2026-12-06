@@ -29,7 +29,7 @@ type MV = AnyValue;
 type MBlk = Block<any>;
 type MF = Fn<any>;
 /** a machine function in the book's shape (view): its name, selection's fields (fn.meta.mf), its blocks */
-export type MView = FFunc & { name: string; blocks: (FBlock & { insts: MInst[] })[]; tables: { id: number; labels: string[] }[] } & Record<string, unknown>;
+export type MView = FFunc & { name: string; blocks: (FBlock & { insts: MInst[] })[]; tables: { id: string; labels: string[] }[] } & Record<string, unknown>;
 
 /** a machine instruction in the book's shape (a view: its objects are the value's own; do not change them) */
 function inst(v: MV): MInst {

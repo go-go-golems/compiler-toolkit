@@ -69,7 +69,7 @@ interface ModInfo { globals: unknown[]; funcs: FuncInfo[] }
 export interface MFunc {
   name: string;
   blocks: { label: string; insts: MInst[] }[];
-  tables: { id: number; labels: string[] }[];
+  tables: { id: string; labels: string[] }[];
 }
 /** one instruction of a section, with its size (n) and offset (off) */
 interface Item {
@@ -104,7 +104,7 @@ interface Section {
   sweeps: number;
 }
 /** a jump table: its id, its section, and the item index of each entry's label */
-interface Table { id: number; sec: Section; labels: number[] }
+interface Table { id: string; sec: Section; labels: number[] }
 /** a place whose bytes depend on the base address (see the header) */
 export type Reloc =
   | { at: number; kind: 'call'; sym: string }
@@ -384,7 +384,7 @@ function layoutOf(mods: { m: ModInfo; mfs: MFunc[] }[], { base = 0, syms = {}, r
   ldLayout(secs, base, rvc, rvc, relaxCalls ? target : () => 0x80000000, maxAlign);
   let dot = secs.length ? secs[secs.length - 1].addr + secs[secs.length - 1].size : base;
   dot = (dot + 3) & ~3; // `. = ALIGN(4)`, then the jump tables
-  const tableAt = new Map<number, number>();
+  const tableAt = new Map<string, number>();
   for (const t of tables) {
     tableAt.set(t.id, dot);
     dot += 4 * t.labels.length;
@@ -414,7 +414,7 @@ function encodeModules(mods: { m: ModInfo; mfs: MFunc[] }[], { base, syms = {}, 
     if (!t) throw new Error(`p4/encode: no function ${name}`);
     return t.addr;
   };
-  const table = (id: number) => {
+  const table = (id: string) => {
     const a = tableAt.get(id);
     if (a === undefined) throw new Error(`p4/encode: no jump table ${id}`);
     return a;

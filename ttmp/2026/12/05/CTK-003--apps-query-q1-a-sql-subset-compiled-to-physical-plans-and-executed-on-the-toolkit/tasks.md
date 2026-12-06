@@ -9,5 +9,7 @@
 - [x] Cost model, join order (DPccp, greedy), operator choice, lowering with enforcers, executor
 - [x] Strategy per query with `tk.choose` (estimate or counted work); choices equal to the workbench's
 - [x] Differential tests: 100 random databases per schema, exhaustive small databases
-- [ ] CLI (`npm run q1`)
-- [ ] `apps/query/README.md`
+- [x] CLI (`npm run q1`); its results equal the workbench CLI's for every schema
+- [x] Language tests: source errors with positions, evaluator semantics, provenance, the CLI
+- [x] `apps/query/README.md`
+- [x] Toolkit tests under QuickJS

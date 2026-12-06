@@ -206,7 +206,7 @@ databases.
 **Assistant interpretation:** Build the compiler on the toolkit with the workbench's semantics, and prove it on the
   corpus.
 **Inferred user intent:** A real application of the toolkit whose output can be trusted.
-**Commit (code):** see the commit after this step — "apps/query: Q1 on the toolkit …"
+**Commit (code):** 7db8d07 — "apps/query: Q1 on the toolkit, every stage, all 40 corpus queries equal to the workbench"
 
 ### What I did
 - `apps/query/src`: `parser.ts`, `bind.ts` (logical functions, value names = the workbench's node ids, `b.loc`
@@ -284,3 +284,62 @@ databases.
 
 ### Technical details
 - The work-cost database: `sampleDatabase(origin, seededRandom(1))`, as in the workbench.
+
+## Step 4: The CLI, language tests, the README, and the toolkit under QuickJS
+
+The application now has its command line (`npm run q1`), tests for the input language and the CLI, and a README that
+covers the language, how to run it, the pipeline and the toolkit feature behind each stage. The CLI's results on the
+workbench's CLI database equal the workbench CLI's output for all four schemas. The toolkit change of Step 2 also
+passed under QuickJS, which Step 2 could not run.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Finish the deliverables: CLI, README, tests of errors and positions.
+**Inferred user intent:** A usable application with documentation, not only a library.
+**Commit (code):** see the commit after this step — "apps/query: CLI, language tests, README"
+
+### What I did
+- `src/cli.ts`: options `--cost`, `--choice`, `--query`, `--rows`, `--stage`, `--trace query/id` (the toolkit's
+  `v.trace()`: lowering, rules, binder, SQL line), `--listing` (`module.print()`). Source errors print as
+  `file:line:column: message` and exit 1.
+- `src/index.ts` exports the whole pipeline.
+- `test/language.test.ts`: 15 source errors with positions, three-valued logic, NULL ordering, exact sums, overflow
+  in the evaluator and the executor, a provenance trace, the CLI.
+- `apps/query/README.md`; a row for `apps/query` in the root README.
+- Ran the toolkit's QuickJS check with a QuickJS found on this machine.
+
+### Why
+- The error messages and positions were compared with the workbench before writing the test: the same 15 inputs
+  give the same messages and positions in both (only the error class differs: `Error` there, `SourceError` here).
+
+### What worked
+- For each schema, the `Result …` sections of `npm run q1 -- corpus/<schema>.sql` and of the workbench's
+  `node tools/query.mjs corpus/query/<schema>/main.sql` are identical (`diff` empty; 40, 45, 53, 29 lines).
+- `npm test` at the root: toolkit 34 + 34 (checks off, on), app 28 + 4, fail 0.
+- `QJS=/home/manuel/code/wesen/2026-12-05--software-flexibility-quickjs/flexjs/engine/build/qjs/qjs
+  OUT=<scratchpad> npm run test:quickjs` in `packages/toolkit`: 8 runs (4 test files, checks off and on), each
+  `failed 0`, including "as-patterns bind the values a pattern matches, inner ones included" and "tk.choose per
+  function keeps the cheapest alternative of each function".
+
+### What didn't work
+- N/A
+
+### What I learned
+- The toolkit's trace already links a lowered operator to the SQL text through every rule that touched it, with no
+  extra code in the application beyond `b.loc` in the binder.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- The QuickJS used is QuickJS 2026-06-04 from the flexjs repository, not the gb-riscv32 runner the script names
+  (`build/qjs/qjs-run`). The script runs bundled global scripts, which a plain `qjs` also runs.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `cd apps/query && npm run q1 -- corpus/shop.sql --query local_orders` and `--trace local_orders/n3`.
+
+### Technical details
+- N/A

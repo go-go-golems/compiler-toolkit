@@ -89,3 +89,72 @@ optimized, and avoid x86-64 decisions that RV32 would have to undo.
 
 ### Technical details
 - Branch `ctk-007/rv32-plan` from `daac4b5` (CTK-006 with phases 0 and 1 merged).
+
+## Step 2: Three RV32 streams in parallel; WAMR and wasm3 downloaded
+
+The user asked to start the RV32 work now, in parallel with CTK-006's x86-64 backend, and asked that every subagent
+keep a diary. Three streams started from `9862ad3`, each in its own worktree, each with a diary created in advance
+so that parallel agents could not pick the same number. Then the user approved the downloads for the P4 baselines;
+I fetched WAMR and wasm3 at pinned revisions and passed their integration to the P4 stream.
+
+### Prompt Context
+**User prompts (verbatim):** "can we start work in parallel?"; "make sure the subagents keep diaries as well.";
+"go ahead and download WAMR / wasm3"
+**Assistant interpretation:** Start the parts of the RV32 plan that do not depend on the x86-64 backend; mandatory
+diaries for every agent; fetch WAMR and wasm3 and add them to phase R0.
+**Inferred user intent:** Shorten the path to a P4 result without waiting for x86-64 phase 3.
+**Commit (code):** `9862ad3` (the three diary files)
+
+### What I did
+- Created `log/02-diary-packages-rv32-encoder-emulator-images.md`, `log/03-diary-rv32-legalization-on-the-ir.md`,
+  `log/04-diary-p4-bring-up-and-baselines.md` with `docmgr doc add`, committed (`9862ad3`), then worktrees
+  `compiler-toolkit-wt/rv32-pkg`, `rv32-legalize`, `rv32-p4` on branches `ctk-007/rv32-pkg`, `ctk-007/rv32-legalize`,
+  `ctk-007/rv32-p4`.
+- Started three agents:
+  - **A, packages/rv32:** the encoder ported from gb-riscv32, byte-equal to GNU `as`; the RV32IMFC emulator; images;
+    libgcc soft-float NaN findings; the cycle model if context allows. Scripts 01–19.
+  - **B, legalization:** i64 to pairs, f64 to soft-float helpers, f32 fixups, division traps; the spec suite on the
+    legalized IR. Bounds checks are left to CTK-006 phase 2's pass. Scripts 20–39.
+  - **C, P4 bring-up (R0):** the ISA probe, native benchmarks at P4 sizes, code loaded at run time, memory growth with
+    a fixed base. Scripts 40–59.
+- Checked before starting C: `tools/board-lock.sh status` → `free`; the factory backup exists in the lab repo
+  (`backups/picocalc-os-factory-0x10000.bin`, 8 MiB; `p4-bootloader-ptable-0x0-0x10000.bin`); the console's by-id path
+  is present.
+- Told the x86-64 agent about the other agents (machine sharing, its diary, keeping the check op stable for B).
+- Downloads, into `~/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party/`, outside every repository:
+  `git clone --depth 1 --branch WAMR-2.4.6 https://github.com/bytecodealliance/wasm-micro-runtime wamr-2.4.6`
+  (commit `0fa4211`) and `https://github.com/wasm3/wasm3` at `28ecb9a` (main, 2026-09-29; the last tag, v0.5.0, is
+  older). WAMR's `build-scripts/esp-idf/wamr/CMakeLists.txt` sets `RISCV32_ILP32F` for `CONFIG_IDF_TARGET_ESP32P4`.
+  `build_llvm.py` pins LLVM `release/18.x`; `llvm-18-dev` 18.1.3 is installed, so `wamrc` can be built without
+  downloading LLVM.
+- Passed the WAMR and wasm3 integration to agent C (build `wamrc`, the AOT/interpreter/wasm3 engines on the board).
+
+### Why
+- `wamrc` was not built by me: `pgrep -f 'bench/run.ts|bench-native|bench-wazero'` showed a timing run (pid 4051806)
+  when I was about to build. Agent C builds it when the machine is free.
+
+### What worked
+- All three repositories cloned; the ESP-IDF integration of WAMR names the P4 explicitly.
+
+### What didn't work
+- N/A
+
+### What I learned
+- WAMR's ESP-IDF component already chooses `RISCV32_ILP32F` for the P4, so WAMR AOT and our compiler will use the same
+  float ABI.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- That the three streams' edits to shared files stay minimal (B's spec-runner registration, A's root `package.json`).
+
+### What should be done in the future
+- Merge the streams after their reports. B's branch goes after CTK-006 phase 2, so it can use phase 2's check op.
+
+### Code review instructions
+- N/A
+
+### Technical details
+- Diaries: A `log/02-…`, B `log/03-…`, C `log/04-…`. The review-fix agent for PRs #2–#4 keeps its diaries in CTK-003,
+  CTK-004 and CTK-005.

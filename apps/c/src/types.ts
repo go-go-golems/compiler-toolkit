@@ -13,8 +13,11 @@ export interface Field {
   name: string | null;
   type: CType;
   offset: number;
-  /** a bitfield: its width, and its first bit within the storage unit at `offset` (whose size is the type's) */
-  bits: { width: number; shift: number } | null;
+  /**
+   * a bitfield: its width, and its first bit within the storage unit at `offset`, whose size is the type's, or `size`
+   * bytes where a packed field spans more bytes than its type has
+   */
+  bits: { width: number; shift: number; size?: number } | null;
   pos: Pos;
 }
 
@@ -294,7 +297,8 @@ export interface MemberIn {
  * Lay out a struct or union (SysV i386/Itanium rules, which clang uses on wasm32): members in order, each at the next
  * offset aligned to its alignment; a bitfield goes at the current bit offset unless it would cross a boundary of its
  * declared type's size, in which case it starts at the next such boundary; a zero-width bitfield moves to the next
- * boundary of its type; unnamed bitfields do not raise the struct's alignment. `packed` makes every alignment 1.
+ * boundary of its type; unnamed bitfields do not raise the struct's alignment. `packed` makes every alignment 1, and
+ * a bitfield of a packed struct stays at the current bit offset even across a boundary, in an unaligned storage unit.
  */
 export function layout(s: StructInfo, members: MemberIn[], opts: { packed: boolean; align: number }): void {
   let bit = 0; // the current offset, in bits
@@ -317,8 +321,32 @@ export function layout(s: StructInfo, members: MemberIn[], opts: { packed: boole
         return;
       }
       let start = s.union ? 0 : bit;
-      if (!opts.packed && Math.floor(start / unit) !== Math.floor((start + m.width - 1) / unit)) start = Math.ceil(start / unit) * unit;
-      const unitStart = Math.floor(start / unit) * unit; // the storage unit holding it, aligned to the type's size
+      let unitStart = Math.floor(start / unit) * unit; // the storage unit holding it, aligned to the type's size
+      if (Math.floor(start / unit) !== Math.floor((start + m.width - 1) / unit)) {
+        if (opts.packed) {
+          // packed: the field stays where it is, across a boundary of its type's size, as in GCC. Its storage unit is
+          // then a unit of the type's size at a byte offset that holds the whole field (Wasm's loads and stores take
+          // any address), placed to end at the field's last byte, so that it stays inside the struct where it can.
+          // A field that spans more bytes than its type has gets a wider unit (2, 4 or 8 bytes), as GCC does.
+          const last = Math.floor((start + m.width - 1) / 8);
+          let size = unit;
+          for (;;) {
+            unitStart = Math.max(0, Math.min(Math.floor(start / 8), last + 1 - size / 8)) * 8;
+            if (start - unitStart + m.width <= size) break;
+            if (size === 64) fail(m.pos, `bit-field '${m.name ?? ''}' spans more than 8 bytes in a packed struct: not supported`);
+            size *= 2;
+          }
+          if (size !== unit) {
+            fields.push({ name: m.name, type: t, offset: unitStart / 8, bits: { width: m.width, shift: start - unitStart, size: size / 8 }, pos: m.pos });
+            if (m.name) align = Math.max(align, a);
+            bit = start + m.width;
+            return;
+          }
+        } else {
+          start = Math.ceil(start / unit) * unit;
+          unitStart = start;
+        }
+      }
       fields.push({ name: m.name, type: t, offset: unitStart / 8, bits: { width: m.width, shift: start - unitStart }, pos: m.pos });
       if (m.name) align = Math.max(align, a);
       if (s.union) size = Math.max(size, Math.ceil(m.width / 8));

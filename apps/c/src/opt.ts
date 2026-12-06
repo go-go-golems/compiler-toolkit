@@ -122,13 +122,91 @@ reassocRules
   .to(({ x, y, c }: any, b: any) => b['i32.add'](b['i32.add'](x, y), b['i32.const'](c)));
 export const reassoc = tk.pass('reassoc').about('constants outward in i32 address arithmetic').rules(reassocRules);
 
-// address arithmetic into the offset: load(x + c) offset o is load(x) offset o + c, for c ≥ 0 (wasm's effective
-// address is computed without wrapping, so a negative c cannot move)
+/**
+ * an upper bound of an i32 expression that is known to be non-negative (as a signed number), or null: constants,
+ * zero-extending narrow loads, masks, unsigned shifts right, comparisons, and sums, products and shifts of such values
+ * while the bound stays below 2^31
+ */
+export function nonNegBound(x: Node): number | null {
+  const LIM = 0x7fffffff;
+  const k = (v: Node): number | null => (v.kind === 'i32.const' ? (v.attrs as { value: number }).value : null);
+  const ok = (n: number | null): number | null => (n !== null && n >= 0 && n <= LIM ? n : null);
+  switch (x.kind) {
+    case 'i32.const':
+      return ok(k(x));
+    case 'i32.load8_u':
+      return 0xff;
+    case 'i32.load16_u':
+      return 0xffff;
+    case 'i32.and': {
+      const m = k(x.args[1]) ?? k(x.args[0]);
+      if (m !== null && m >= 0) return m;
+      const a = nonNegBound(x.args[0]),
+        b = nonNegBound(x.args[1]);
+      return a !== null ? (b !== null ? Math.min(a, b) : a) : b;
+    }
+    case 'i32.shr_u': {
+      const s = k(x.args[1]);
+      if (s === null || (s & 31) === 0) return null;
+      return Math.floor(0xffffffff / 2 ** (s & 31));
+    }
+    case 'i32.rem_u': {
+      const d = k(x.args[1]);
+      return d !== null && d > 0 ? d - 1 : null;
+    }
+    case 'i32.shl': {
+      const a = nonNegBound(x.args[0]),
+        s = k(x.args[1]);
+      return a === null || s === null ? null : ok(a * 2 ** (s & 31));
+    }
+    case 'i32.mul': {
+      const a = nonNegBound(x.args[0]),
+        b = nonNegBound(x.args[1]);
+      return a === null || b === null ? null : ok(a * b);
+    }
+    case 'i32.add': {
+      const a = nonNegBound(x.args[0]),
+        b = nonNegBound(x.args[1]);
+      return a === null || b === null ? null : ok(a + b);
+    }
+    case 'select': {
+      const a = nonNegBound(x.args[0]),
+        b = nonNegBound(x.args[1]);
+      return a === null || b === null ? null : Math.max(a, b);
+    }
+    default:
+      return /^[if](32|64)\.(eqz?|ne|[lg][te](_[su])?)$/.test(x.kind) ? 1 : null;
+  }
+}
+
+/**
+ * Below this address no object lives, so no valid access reaches it. codegen.ts lays out linear memory as: static data
+ * from DATA_BASE (1024) up to dataEnd; the shadow stack above it, growing down from stackTop = dataEnd rounded up to 16
+ * plus the stack size, to dataEnd; the heap from __heap_base = stackTop upwards (malloc.c starts at __heap_base and
+ * grows memory at the end). Addresses 0–1023 hold nothing: a load there is a null pointer's (undefined in C).
+ */
+const LOWEST_OBJECT = 1024;
+
+/**
+ * whether load(x + c) offset o may become load(x) offset o + c (c ≥ 0). The program accesses A = r + o with
+ * r = (x + c) mod 2^32; with c in the offset, wasm accesses x + c + o computed without wrapping (x taken as unsigned),
+ * which is A unless x + c ≥ 2^32, and that happens exactly when r < c. An access the program may make is to an
+ * object, so A ≥ LOWEST_OBJECT and r ≥ LOWEST_OBJECT - o: when o + c ≤ LOWEST_OBJECT, r ≥ c and the fold is exact.
+ * Otherwise c is (or holds) a global's address, or o is a large field's offset, and the rest of the sum may be
+ * negative: `G[i + 1]` with i = -1 is `i + (G + 1)` once peep gathers the constants (`add-add`), and SQLite's
+ * `aScale[g + 13]` with g < 0 is `(g << 3) + (aScale + 104)` after reassoc's `shl-add-const`; the fold then accesses
+ * 2^32 + A. So then x must be known to lie in [0, 2^31) (nonNegBound): with c < 2^31 (a non-negative i32 constant),
+ * x + c < 2^32 and nothing wraps. (CTK-011 rung 5; test/programs/neg-index.c.)
+ */
+const foldable = (x: Node, c: number, offset: number): boolean =>
+  c >= 0 && offset + c <= 0xffffffff && (offset + c <= LOWEST_OBJECT || nonNegBound(x) !== null);
+
+// address arithmetic into the offset: load(x + c) offset o is load(x) offset o + c, when x + c cannot wrap (above)
 for (const name of LOADS)
   peepRules
     .rule(`${name}-offset`)
     .match(`${name}(i32.add(x, i32.const c))`)
-    .when(({ c }: any, m: Node) => c >= 0 && (m.attrs as { offset: number }).offset + c <= 0xffffffff)
+    .when(({ x, c }: any, m: Node) => foldable(x, c, (m.attrs as { offset: number }).offset))
     .to(({ x, c }: any, b: any, m: Node) => {
       const a = m.attrs as { offset: number; align: number };
       return b[name](x, { offset: a.offset + c, align: a.align });
@@ -137,7 +215,7 @@ for (const name of STORES)
   peepRules
     .rule(`${name}-offset`)
     .match(`${name}(i32.add(x, i32.const c), v)`)
-    .when(({ c }: any, m: Node) => c >= 0 && (m.attrs as { offset: number }).offset + c <= 0xffffffff)
+    .when(({ x, c }: any, m: Node) => foldable(x, c, (m.attrs as { offset: number }).offset))
     .to(({ x, c, v }: any, b: any, m: Node) => {
       const a = m.attrs as { offset: number; align: number };
       return b[name](x, v, { offset: a.offset + c, align: a.align });

@@ -1645,6 +1645,14 @@ class Sema {
       case '__builtin_alloca':
         n(1);
         return mk('alloca', [val(0, SIZE_T)], VOIDP);
+      case '__builtin_frame_address': {
+        // level 0 only: the function's place on the shadow stack (the stack pointer, which its frame and its allocas
+        // are below). QuickJS compares it with a limit to stop deep recursion (CONFIG_STACK_CHECK)
+        n(1);
+        const c = constValue(this.value(args[0]));
+        if (!c || c.k !== 'int' || c.v !== 0n) fail(args[0].pos ?? pos, '__builtin_frame_address supports only level 0');
+        return mk('frame_address', [], VOIDP);
+      }
       case '__builtin_classify_type': {
         // GCC's type classes (typeclass.h) of the argument's type, after array and function decay; not evaluated
         n(1);

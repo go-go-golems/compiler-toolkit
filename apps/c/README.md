@@ -69,7 +69,9 @@ C11, hosted (with the C library) or freestanding (`-nostdlib`), with the GNU ext
   to functions and to arrays, `static`/`extern`/`inline`, `const` (assigning a const object is an error;
   qualifiers of pointed-to types are not checked), `volatile` (accepted, not tracked: no pass removes a memory
   access, but four byte accesses of a little-endian word may become one), `_Alignas`, `_Alignof`, `_Static_assert`, `typeof`, `__attribute__((…))` (`aligned`, `packed`,
-  `visibility`, `export_name`, `import_module`, `import_name`; the rest is parsed and ignored).
+  `visibility`, `export_name`, `import_module`, `import_name`; the rest is parsed and ignored). `_Atomic`, as a
+  qualifier or as the `_Atomic(T)` specifier, is dropped: a module has one thread, so every access is atomic, and
+  `<stdatomic.h>`'s operations are the plain ones.
 - **Initializers**: designated (`.x =`, `[3] =`, GNU ranges `[1 ... 4] =`), brace elision, string literals for char
   arrays, compound literals (static at file scope, in the frame inside functions), static initializers with address
   constants (`&a[2]`, `"abc" + 1`, function addresses) that become data segments and table entries.
@@ -84,7 +86,7 @@ C11, hosted (with the C library) or freestanding (`-nostdlib`), with the GNU ext
   `trunc`, `nearbyint`, `copysign`, `fmin`, `fmax`, `clz`, `ctz`, `popcount`), `bswap16/32/64`, `memcpy`/`memmove`/
   `memset` (to `memory.copy` and `memory.fill`), `expect`, `unreachable`, `trap`, `offsetof`, `va_*`, `constant_p`,
   `types_compatible_p`, `choose_expr`, `prefetch`, `ffs`, `parity`, `clrsb`, `signbit`, `isinf`, `isnan`,
-  `alloca`, `{add,sub,mul}_overflow(_p)`, and the library builtins (`__builtin_memcmp`, `strlen`, `printf`, `abort`,
+  `alloca`, `{add,sub,mul}_overflow(_p)`, `frame_address(0)` (the shadow stack pointer), and the library builtins (`__builtin_memcmp`, `strlen`, `printf`, `abort`,
   …), which call the library.
 - **The preprocessor**: all of C11 6.10 (Prosser's algorithm with hide sets, placemarkers for empty arguments, `#`,
   `##`, variadic macros, `#if` in 64-bit arithmetic, `#include` with `"…"` and `<…>`, `#line`, `_Pragma`), GNU's
@@ -92,8 +94,7 @@ C11, hosted (with the C library) or freestanding (`-nostdlib`), with the GNU ext
   (`__SIZE_TYPE__`, `__INT64_TYPE__`, `__FLT_MAX__`, …) so that headers written for clang work.
 
 Out of scope, each with an error at its line and column: variable-length arrays (ctk-c defines
-`__STDC_NO_VLA__`), `_Complex`, the `_Atomic(T)` type specifier (`_Atomic` as a qualifier is accepted and
-dropped), `_Thread_local`, inline assembly, computed `goto`, `goto` or labels
+`__STDC_NO_VLA__`), `_Complex`, `_Thread_local`, inline assembly, computed `goto`, `goto` or labels
 inside a statement expression, nested functions, local labels, and the GCC attributes that change what a program
 means (`vector_size`, `mode` other than the integer modes QI/HI/SI/DI/byte/word/pointer on an integer type,
 `scalar_storage_order`, `cleanup`, `constructor`, `destructor`, `transparent_union`).

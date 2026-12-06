@@ -1529,6 +1529,8 @@ class FuncGen {
         const t = this.newLocal('i32');
         return this.seq(this.b['global.set'](this.tee(t, sp), { global: 0 }), this.get(t));
       }
+      case 'frame_address':
+        return this.b['global.get']({ global: 0 });
       case 'trap':
         return this.b.unreachable();
       case 'memory.size':

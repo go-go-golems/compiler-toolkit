@@ -54,8 +54,16 @@ double ceil(double x) { return __builtin_ceil(x); }
 double trunc(double x) { return __builtin_trunc(x); }
 double rint(double x) { return __builtin_rint(x); }
 double nearbyint(double x) { return __builtin_nearbyint(x); }
+#ifdef __ctk_c__
+/* wasm's min and max, once NaNs are out of the way (they return NaN, fmin and fmax the other operand) */
 double fmin(double a, double b) { return a != a ? b : b != b ? a : __builtin_fmin(a, b); }
 double fmax(double a, double b) { return a != a ? b : b != b ? a : __builtin_fmax(a, b); }
+#else
+/* other compilers (clang, when it compiles the library) may turn __builtin_fmax back into a call of fmax; -0 is
+   below +0, as with wasm's instructions and in glibc */
+double fmin(double a, double b) { return a != a ? b : b != b ? a : a == b ? (__builtin_signbit(a) ? a : b) : a < b ? a : b; }
+double fmax(double a, double b) { return a != a ? b : b != b ? a : a == b ? (__builtin_signbit(a) ? b : a) : a > b ? a : b; }
+#endif
 double copysign(double a, double b) { return __builtin_copysign(a, b); }
 float sqrtf(float x) { return __builtin_sqrtf(x); }
 float fabsf(float x) { return __builtin_fabsf(x); }

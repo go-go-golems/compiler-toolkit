@@ -4,6 +4,11 @@
 #include <alloca.h>
 #include <limits.h>
 #include <stdint.h>
+#if defined(__clang__)
+/* clang has no _p forms (ticket script 14 compiles this file with clang too) */
+#define __builtin_add_overflow_p(a, b, c) ({ __typeof__(c) t_; __builtin_add_overflow(a, b, &t_); })
+#define __builtin_mul_overflow_p(a, b, c) ({ __typeof__(c) t_; __builtin_mul_overflow(a, b, &t_); })
+#endif
 static int depth(int n) {
   char *p = __builtin_alloca(n + 1);
   for (int i = 0; i < n; i++) p[i] = 'a' + i % 26;

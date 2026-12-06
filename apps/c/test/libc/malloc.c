@@ -101,9 +101,11 @@ int main(void) {
   strcpy(s, "realloc");
   printf("%s\n", s);
   free(s);
-  void *huge = malloc((size_t)-1 - 64); /* (SIZE_MAX / 2 fits a 4 GiB wasm memory on some engines) */
+  /* (SIZE_MAX / 2 fits a 4 GiB wasm memory on some engines; volatile, or clang drops the unused allocation and
+     takes it to have succeeded) */
+  void *volatile huge = malloc((size_t)-1 - 64);
   printf("huge %s\n", huge ? "allocated" : "NULL");
-  void *ov = calloc((size_t)-1 / 4, 8);
+  void *volatile ov = calloc((size_t)-1 / 4, 8);
   printf("calloc overflow %s\n", ov ? "allocated" : "NULL");
   /* one large block, freed, then many small ones that should reuse it */
   char *large = malloc(1 << 20);

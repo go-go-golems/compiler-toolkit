@@ -207,3 +207,74 @@ became rung L, local only. tasks.md has one entry per rung.
 
 ### Remaining requirements and next action
 - None for the list; the rungs are taken in order once P1–P6 land.
+
+## Step 4: The dashboard across the board; a benchmark VM on pve
+
+The user asked to update the benchmark dashboard "across the board", then suggested a calm machine for timing: a user
+account on the Proxmox host pve, or a VM there. I added AArch64's timing, the test-suite counts and the bugs found to
+the dashboard, and made a benchmark VM on pve with its one vCPU pinned to host core 3.
+
+### Prompt Context
+**User prompt (verbatim):** "can we already update the benchmark artifact https://claude.ai/artifact/3w6y1haEEqt6n8ExiByQwa
+with some results?", "like across the board", then "you can maybe create a user account and then use that to test in a
+calm CPU environment `ssh root@pve`", "or setup a proxmox VM or so maybe? you decide what's best. That way we won't
+have cross influencing benchmark results." "(see proxmox work we've done in the past in ~/code/wesen/go-go-golems/go-go-parc)"
+**Assistant interpretation:** put every result so far on the dashboard; give timed runs a machine of their own.
+**Inferred user intent:** one place with all numbers; timings that the agents' builds and tests do not disturb.
+**Commit (code):** this step's commit (scripts 10–14 and this entry).
+
+### What I did
+- Dashboard (Data artifact 17c01e0e…, page document version 12 → 22): datasets `a64_bench` (CTK-012's runs s6-run1/2
+  and the first runs a1-run1/base-run1, smallest median per cell), `conformance` (22 rows: spec v1/v2 on every target,
+  apps/wasm and apps/c unit tests, c-testsuite, GCC torture, setjmp's tests), `findings` (7 bugs and their status);
+  calcs `a64_ratio`, `a64_geo`; a lede sentence, two tiles, an AArch64 section (dot plot, bar chart of the averages), a
+  test-suite table, a findings table, an AArch64 data table and two method paragraphs. Checked offline: the new calcs on
+  the CSVs give ours 1.150, checked 1.167, SIMD 1.146, first version 1.266, wazero 2.102, ours/wazero 0.547 (CTK-012's
+  diary: 1.15, 1.17, 1.15, 1.27, 2.10, 0.55); the table and count functions on a stub DOM.
+- pve, read-only first: Xeon E-2224 (4 cores, no SMT, 3.4 GHz, turbo 4.6), PVE 8.4.20, 62 GiB; production VMs 105
+  (Home Assistant), 106 (TrueNAS), 301 (k3s) running, unpinned; each core 12–14 % busy over 10 s (k3s ~40 % of a core,
+  TrueNAS and HA ~7 % each); governor performance, turbo on.
+- Scripts: 10 creates VM 9420 "ctk-bench" (noble cloud image, q35/OVMF, 1 vCPU, cpu host, affinity 3, 8 GiB, 40 GiB,
+  vmbr0 DHCP, user bench with my key, qemu-guest-agent by a vendor snippet); 11 installs clang-18/lld-18/gcc and pinned
+  node v24.18.0 and go1.25.5 (sha256 checked); 12 syncs a worktree and runs a command there through pve as jump host;
+  13 is the timed-run protocol (flock, quiet VM, steal time recorded); 14 keeps the other VMs on cores 0-2
+  (status/apply/undo); 15 builds and times the SIMD suite N times inside the VM.
+- Asked the user before 14 (it changes the production VMs): "Yes, pin them (Recommended)". Applied: 105, 106 and 301
+  have process and config affinity 0-2, all three still running; the bench VM's is 3.
+- Steal time in the VM under 30 s of full load: 0.07 % before 14, 0.10 % after (the host already moved other VMs'
+  threads off a busy core). Per-core load on the host over 10 s after 14: cpu0-2 22–24 %, cpu3 1.7 % with the VM idle.
+- Provisioned (11): node v24.18.0, npm 11.16.0, go1.25.5, Ubuntu clang 18.1.3, Ubuntu LLD 18.1.3; 1 vCPU, 7 GiB.
+- Started the first runs: the SIMD worktree (ctk-009/simd at 6e2c1e7, the code of the laptop's x64_simd dataset)
+  through 12 and 15, three runs, results in the VM's ~/ctk/results/2026-12-06-pve-simd-{1,2,3}.json.
+
+### Why
+- A VM rather than a user on the host (no compilers on the hypervisor) or a container (containers on vmbr0 get no
+  DHCP from the modem and vmbr1 has no NAT now; both would need host changes). The VM's overhead (EPT, ~1–2 %) applies
+  to native and Wasm code alike, so ratios stay comparable.
+
+### What worked
+- `14-pve-bench-isolate.sh status`: the bench VM's process affinity is 3; the production VMs' 0-3.
+
+### What didn't work
+- 11's last line printed `lld: command not found` (Ubuntu's lld-18 is `/usr/lib/llvm-18/bin/lld`, not on PATH; the
+  build uses it through RUST_LLD); the line now prints `$RUST_LLD -flavor wasm --version`, rerun: "Ubuntu LLD 18.1.3".
+- Checking the dashboard in a browser: Playwright's browser is not signed in to claude.ai ("Sign in to view this
+  page"), and Claude in Chrome did not respond ("The "tabs_context_mcp" tool did not respond in time"). Checked offline.
+
+### What I learned
+- Without pinning, the production VMs' vCPUs run on every core, so the bench core is busy about 12 % of the time.
+
+### What was tricky to build
+N/A
+
+### What warrants a second pair of eyes
+- Script 14 changes production VMs' affinity (live and in their configs).
+
+### What should be done in the future
+- Combine the three pve runs, compare with the laptop's, add them to the dashboard; point agents' timed runs here.
+
+### Code review instructions
+- `scripts/10-pve-bench-vm.sh` … `14-pve-bench-isolate.sh`.
+
+### Technical details
+- Dashboard CSV assets: a64-bench /_blob/96a34fd4…, conformance /_blob/23787571…, findings /_blob/f2bc3bb0….

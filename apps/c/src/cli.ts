@@ -8,14 +8,19 @@
 //   --trace     the module as text, each instruction with the C line it came from
 //   --run       run the program on apps/wasm's interpreter (WASI, or with -nostdlib the test host: putchar, puts,
 //               print_*), print its output and exit with its exit code; arguments after `--` go to the program
+//   --engine E  what --run runs a WASI command on: interp (default), or native (apps/wasm's x86-64 backend and
+//               the WASI host in native/, built with cc into apps/c/out/native)
 //
 //   -o FILE  -I DIR  -D NAME[=VALUE]  -U NAME  -O0 | -O1 (default)  --goto-all  --check  --stack-size N  -nostdlib
 
-import { fstatSync, readFileSync, writeFileSync } from 'node:fs';
-import { resolve as resolvePath } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fileResolver, libcSources } from './resolve.ts';
 import { runWasi } from './wasi.ts';
+import { buildWasiHost, compileNative } from './native.ts';
 import { compileProgram, preprocessOnly, CError, printTree } from './index.ts';
 import type { CompileOptions } from './index.ts';
 import { preprocess } from './pp.ts';
@@ -32,6 +37,7 @@ function main(argv0: string[]): number {
   let out: string | null = null;
   let mode = 'compile';
   let nostdlib = false;
+  let engine = 'interp';
   const files: string[] = [];
   const dash = argv.indexOf('--');
   const progArgs = dash >= 0 ? argv.slice(dash + 1) : [];
@@ -53,6 +59,7 @@ function main(argv0: string[]): number {
     else if (a === '--check') opts.check = true;
     else if (a === '--stack-size') opts.stackSize = Number(argv[++i]);
     else if (a === '-nostdlib') nostdlib = true;
+    else if (a === '--engine') engine = argv[++i];
     else if (['-E', '--tokens', '--ast', '--typed', '--wir', '--wat', '--trace', '--run'].includes(a)) mode = a.replace(/^-+/, '');
     else if (a === '-h' || a === '--help') {
       console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').filter(l => l.startsWith('//')).map(l => l.slice(3)).join('\n'));
@@ -115,8 +122,21 @@ function main(argv0: string[]): number {
         process.stdout.write(res.out);
         return res.code & 0xff;
       }
+      const args = [files[0].replace(/\.c$/, ''), ...progArgs];
+      if (engine === 'native') {
+        const host = buildWasiHost();
+        const so = join(mkdtempSync(join(tmpdir(), 'ctk-c-run-')), 'prog.so');
+        compileNative(r.bytes, so);
+        const res = spawnSync(host, [so, ...args], { stdio: 'inherit' });
+        rmSync(dirname(so), { recursive: true, force: true });
+        return res.status ?? 134;
+      }
+      if (engine !== 'interp') {
+        console.error(`ctk-c: unknown engine ${engine} (interp, native)`);
+        return 2;
+      }
       const res = runWasi(r.bytes, {
-        args: [files[0].replace(/\.c$/, ''), ...progArgs],
+        args,
         env: [],
         write: (fd, b) => (fd === 1 ? process.stdout : process.stderr).write(b),
         // stdin when it is a pipe or a file (not a terminal, not /dev/null)

@@ -101,7 +101,7 @@ int main(void) {
   strcpy(s, "realloc");
   printf("%s\n", s);
   free(s);
-  void *huge = malloc((size_t)-1 / 2);
+  void *huge = malloc((size_t)-1 - 64); /* (SIZE_MAX / 2 fits a 4 GiB wasm memory on some engines) */
   printf("huge %s\n", huge ? "allocated" : "NULL");
   void *ov = calloc((size_t)-1 / 4, 8);
   printf("calloc overflow %s\n", ov ? "allocated" : "NULL");

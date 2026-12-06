@@ -3,7 +3,7 @@
 // command module and calls its `_start`. Node-free: output goes to a callback (or is collected), input comes from a
 // byte array, the clock from a callback.
 
-import { compile as compileWasm, hostFunc, instantiate } from '@go-go-golems/ctk-wasm';
+import { Trap, compile as compileWasm, hostFunc, instantiate } from '@go-go-golems/ctk-wasm';
 import type { Extern, FuncType, Instance, ValType } from '@go-go-golems/ctk-wasm';
 
 /** WASI errno values (preview1) */
@@ -153,8 +153,14 @@ export function wasiHost(opts: WasiOptions): WasiHost {
   return { funcs, bind: i => void (inst = i) };
 }
 
+/** the exit code of a program that trapped (as for SIGABRT), on every engine */
+export const TRAP_EXIT = 134;
+
 export interface WasiResult {
+  /** the exit code: proc_exit's, 0 when _start returns, TRAP_EXIT on a trap */
   code: number;
+  /** the trap's message, when the program trapped (also written to stderr as `wasm trap: MESSAGE`) */
+  trap?: string;
   /** what the program wrote to fd 1 and fd 2, as bytes decoded as Latin-1 (one char per byte), when collected */
   stdout: string;
   stderr: string;
@@ -189,7 +195,12 @@ export function runWasi(bytes: Uint8Array, opts: WasiOptions = {}): WasiResult {
     inst.invoke('_start', []);
   } catch (x) {
     if (x instanceof WasiExit) code = x.code;
-    else throw x;
+    else if (x instanceof Trap) {
+      const msg = `wasm trap: ${x.message}\n`;
+      if (opts.write) opts.write(2, new TextEncoder().encode(msg));
+      else stderr += msg;
+      return { code: TRAP_EXIT, trap: x.message, stdout, stderr };
+    } else throw x;
   }
   return { code, stdout, stderr };
 }

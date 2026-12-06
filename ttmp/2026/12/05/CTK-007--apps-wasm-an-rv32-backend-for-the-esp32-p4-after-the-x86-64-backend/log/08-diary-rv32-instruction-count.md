@@ -139,3 +139,198 @@ were rebuilt and R4's last build re-run on the model as R5's baseline.
 ### Technical details
 - Model baseline (n = P4 n / 8), Mcycles / Minstret: fannkuch 121.57 / 110.35, quicksort 52.65 / 43.24,
   binary_trees 725.96 / 528.84 (`various/r5-model/00-r4.json`).
+
+## Step 3: binary_trees' base cases without a frame (entry values split at the branch)
+
+R4 left binary_trees' base cases framed: bottom_up allocates the node in its entry block and both paths store
+through it; check() loads node->left in its entry and branches on it. On the recursive path those values live across
+calls, so the allocator gave them callee-saved registers, and the base case, reading them too, needed the stack
+check, five saves and five restores to return. `backend/rv32/wrapsplit.ts` copies such a value at the top of each
+call-reaching successor of the entry (a `split`, which the allocator does not coalesce) and renames the uses there;
+the original then gets a caller-saved register, and R4's shrink-wrapping leaves the frame out of the base case.
+bottom_up(0) is 13 instructions instead of 27, check(leaf) 6 instead of 20. Model: binary_trees 0.800 in cycles,
+0.762 in instructions; the other 12 benchmarks 1.000.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Brief candidate 3a: split the entry block's live ranges so that binary_trees' base
+cases run without a frame.
+**Inferred user intent:** Fewer instructions per call where we trail native most (binary_trees 2.23x native's).
+**Commit (code):** c4d940e — "apps/wasm rv32: entry values split at the entry's branch, so base cases run without a frame (CTK-007 R5)"
+
+### What I did
+- Listings (`scripts/60-rv32-disasm.ts` on `p4/build/wasm/binary_trees.wasm`): bottom_up's leaf path ran
+  `lw t6,20(s9); addi sp; bltu; 5 x sw; ...; 5 x lw; addi sp; ret` around 6 instructions of work.
+- `wrapsplit.ts` (machine IR, after scheduling, before allocation): only when the entry needs no frame and a
+  successor of it reaches a `ret` without a call. For each call-reaching successor S (an edge of its own when S has
+  other predecessors, e.g. a loop header), each entry value that is used on S's side across a call (a use in
+  another block, after a call in S, or as an edge argument, which becomes a parameter the allocator would coalesce
+  with it) gets `split` (or a new `li`/`ctxaddr`) at S's top; uses in blocks S dominates read it. Values with uses
+  in a join of both sides are left alone.
+- `ir.ts`: op `split` (a copy without the allocator's `copy` flag); `emit.ts`: emitted as `mv`/`fmv.s`.
+- `compile.ts`: `wrapSplit` option (default: opt), after `schedule`.
+- Test in `rv32-emu.test.ts`: binary_trees' check() shape; check(leaf) at most 6 instructions with the pass and
+  more than 12 without; results equal both ways.
+- Model `various/r5-model/01-wrapsplit.json` against `00-r4.json`.
+- Gates (`80-gates.sh rv32 rv32-emu test`, 03:32-03:35): rv32 and rv32-emu "v1: 18830 passed, 0 failed; v2: 27343
+  passed, 0 failed"; test, after the fix below, all pass (wasm 169/169 in both modes).
+
+### Why
+- On the machine IR rather than in the shared allocator: the allocator stays target-independent, and the split is
+  only worth its move where the emitter can then drop a frame.
+
+### What worked
+- Model (n = P4 n / 8): binary_trees 725.96 -> 581.05 Mcycles (0.800), 528.84 -> 403.19 Minstret (0.762);
+  quicksort 52.65 -> 52.66 (a split that buys nothing there); the others identical in cycles.
+
+### What didn't work
+- First version: check() unchanged. Its recursive side is a loop whose header takes node->left as a parameter; the
+  use was the jump's edge argument in S, which my "lives across a call" test did not count, and the allocator then
+  coalesced the value with the header's callee-saved parameter. Edge arguments now count as living across.
+- `npm test` failed at the type check: `src/backend/rv32/wrapsplit.ts(88,97): error TS2345: Argument of type
+  'Block<any> | null' is not assignable to parameter of type 'Block<any>'.` (`u.block` is nullable); fixed with
+  `u.block!` and the test gate rerun.
+
+### What I learned
+- After this change bottom_up's leaf is `lw; addi; sw; addi; beqz` (the allocation) and `bgeu; add; sw zero; bgeu;
+  add; sw zero; mv; ret`: the remaining waste there is the second check and add (Steps 4 and 5).
+
+### What was tricky to build
+- Uses through block parameters: what matters is the coalescing, not the liveness of the value itself.
+
+### What warrants a second pair of eyes
+- `wrapsplit.ts`'s conditions for splitting: a missed case costs only the frame on a base case, a needless split
+  one move on the recursive path; correctness does not depend on them (the copy holds the same value).
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `apps/wasm/src/backend/rv32/wrapsplit.ts`; `compile.ts`; the last tests of `test/rv32-emu.test.ts`.
+
+### Technical details
+- Profile after Steps 3-4 (`scripts/90-pc-profile.ts binary_trees`): 395.7 M instructions at n = 1; bottom_up 62.5 %
+  (the frameless leaf 7.4 M times, 12 instructions), check 37.4 %.
+
+## Step 4: Native addresses shared by the accesses of a block
+
+Every access computed its native address in t6 (`add t6, s11, x; lw rd, off(t6)`), so a load and a store of one
+address, or the accesses of one base at several folded offsets, each paid the add. `backend/rv32/nataddr.ts` makes one
+`nat` value (`add rN, s11, x`) per address register and block when two or more accesses use it, and the accesses go
+through it (`loadn`, `storen`, `storezn`). A group ends at every call and `reloadmem`, where s11 may change. fannkuch's
+swap loop is 14 instructions instead of 16. Model: fannkuch 0.925, sha256 0.967, chacha20 0.976, binary_trees 0.987,
+sieve 0.992, matmul 0.992; geomean 0.987.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Brief candidate 1 (the native address as an IR value), the part within a block.
+**Inferred user intent:** Fewer address instructions in the hot loops.
+**Commit (code):** 7e694fe — "apps/wasm rv32: accesses of one block through one address register share s11 + x (CTK-007 R5)"
+
+### What I did
+- `nataddr.ts` (after selection, before scheduling), ops `nat`, `loadn`, `storen`, `storezn` (`ir.ts`, `emit.ts`);
+  the scheduler moves `nat` and `loadn` like `load` (`sched.ts`); `nat` option in `compile.ts`.
+- Test in `rv32-emu.test.ts`: a swap makes two `nat` values, none without the pass, none when a call separates
+  two loads of one address; results equal.
+- `scripts/90-pc-profile.ts` (new): the instructions executed per pc of a benchmark on the emulator, as a listing of
+  the hot functions (2.5 s for quicksort at n / 8).
+- Model `02-nat.json` against `01-wrapsplit.json`; gates 03:45-03:48.
+
+### Why
+- As a machine value after selection: the allocator then gives the address a register for as long as the block needs
+  it, and only where it is shared (a single access keeps the t6 form, which needs no register).
+- Not across calls: a direct call can reach memory.grow, which moves s11 (the ABI's reload rule).
+
+### What worked
+- Model: fannkuch 121.57 -> 112.50 Mcycles; sha256, chacha20, matmul, jacobi2d, nbody, sieve and binary_trees
+  0.967-0.997; quicksort, crc32, fib, mandelbrot, xorshift64 1.000. Checksums equal.
+- Gates: rv32-emu and rv32 "v1: 18830 passed, 0 failed; v2: 27343 passed, 0 failed"; test all pass (wasm 170/170
+  both modes) after the fix below.
+
+### What didn't work
+- R4's test "stores of the constant 0 store x0" failed: `AssertionError [ERR_ASSERTION]: no store of x0 in the
+  image`. It looked for the exact words `sw zero, 0(t6)` and `sb zero, 5(t6)`; the stores now go through a shared
+  native address register. The test now looks for an sw and an sb with rs2 = x0 through any base, at every halfword
+  of the image.
+
+### What I learned
+- quicksort gains nothing: its swap's loads happen in the scan loops, the stores in another block.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- The group boundary (`MOVES_BASE`: call, calli, callr, reloadmem). Helpers and runtime calls also end a group
+  (they are `call`s), which is conservative.
+
+### What should be done in the future
+- Across blocks and calls where no call can grow memory (a module without memory.grow): binary_trees' node stores
+  around the recursive calls, quicksort's swap after the scans.
+
+### Code review instructions
+- `apps/wasm/src/backend/rv32/nataddr.ts`; `ir.ts`, `emit.ts` (nat, loadn, storen, storezn), `sched.ts`.
+
+### Technical details
+- fannkuch's flip loop now: `bgeu t4,s10; add s2,s11,t4; lw s1,0(s2); bgeu t3,s10; add s0,s11,t3; lw t1,0(s0);
+  sw t1,0(s2); sw s1,0(s0); addi t4,4; addi t3,-4; addi a3,-1; addi t1,t2,1; blt t2,a3; mv t2,t1` (4.54 M of its
+  101.3 M instructions are this loop's iterations: 63 %).
+
+## Step 5: A check implied by an earlier fast test of the same register
+
+memcheck's fast test `bgeu x, s10` proves u32(x) + 8 <= memsize, more than a 4-byte access needs, and memory never
+shrinks: a later check of the same register whose items lie in those 8 bytes passes whenever the first fast test did.
+The bounds-check passes cannot merge such checks when a store or a call sits between them (a trap must come after the
+store). The emitter now leaves the later check out of the straight-line code and lets the first check's slow path (its
+fast test failed, its exact test passed) go on in a cold copy of the code up to the last check left out, with those
+checks in full. binary_trees' leaf is `bgeu; add; sw zero; sw zero; mv; ret`. Model: binary_trees 0.965, sieve 0.995.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Brief candidate 3b: drop the second bounds check on a node whose first check covers it.
+**Inferred user intent:** Fewer instructions per node in binary_trees.
+**Commit (code):** d7486a4 — "apps/wasm rv32: a check that an earlier fast test of the same register implies is left out (CTK-007 R5)"
+
+### What I did
+- `emit.ts`: per block, `findRegions` pairs a fast-form memcheck (K <= 8, or K up to the declared minimum: the fast
+  test proves max(K, 8) bytes) with the later checks of the same value whose items lie within; regions do not
+  overlap. The dropped checks emit nothing; the first one's slow path jumps to a cold copy (`mcopy`) of the values
+  up to the last dropped check (with them, in full), which jumps back to a label after it (`mr`). The copy is
+  emitted into its own buffer, so that the slow paths of checks inside it go to the cold section first.
+- `shareChecks` option (compile.ts -> module.ts -> EmitContext; default: opt).
+- Test in `rv32-emu.test.ts`: `put2(p, a, b)` (two stores, so two checks the passes cannot merge): one bgeu fewer
+  executed in bounds; at p = 65532 the first store is done and then the trap comes (the copy's path); at 65536 the
+  trap; the same with and without.
+- Model `03-sharecheck.json` against `02-nat.json`; gates 03:49-03:50 (rv32-emu, rv32: 18830 / 27343, 0 failed;
+  test: all pass, wasm 171/171 both modes).
+
+### Why
+- A machine-level copy is simple after allocation: straight-line values, each re-emitted by `instr`. The IR-level
+  alternative (versioning a region on `inbounds`) costs a 7-instruction test.
+
+### What worked
+- binary_trees 573.52 -> 553.21 Mcycles (0.965); sieve 0.995; the others 1.000.
+
+### What didn't work
+- My first test counted `bgeu`s in the function's code: 2 both ways, because the copy (cold) holds the second check
+  in full. The test now counts executed instructions.
+
+### What I learned
+- A first naive copy that wrote to `cold` directly would have fallen into the slow path of a check inside the copy
+  (memcheck emits its slow path before its fast test); hence the separate buffer.
+
+### What was tricky to build
+- Ordering of cold code: the slow path of check 1 is emitted before its fast test, the copy after it.
+
+### What warrants a second pair of eyes
+- `fastK`: it must match memcheck's fast forms exactly (8 for K <= 8; K for K <= the declared minimum, K < 2^31).
+- That s10 only grows between the two checks (calls may reload it, memory.grow raises it).
+
+### What should be done in the future
+- Across blocks (quicksort's insertion sort checks v[j] and then v[j + 1] in the next block).
+
+### Code review instructions
+- `apps/wasm/src/backend/rv32/emit.ts`: `findRegions`, `fastK`, the `memcheck` case (`region`, `emitCopy`), the block
+  loop (`dropped`, `backAt`).
+
+### Technical details
+- N/A

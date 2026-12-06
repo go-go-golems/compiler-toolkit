@@ -2006,10 +2006,19 @@ class FuncGen {
     });
     let acc: Node = b.blk(b.br_table(this.get(state), { labels: X, dflt: X[0] }), { label: X[0], type: '' });
     for (let i = 0; i < n; i++) acc = i < n - 1 ? b.blk(acc, ...code[i], { label: X[i + 1], type: '' }) : b.seq(acc, ...code[i]);
-    void backward;
     // setjmp: each site's jmp_buf names the block where its statement continues
     for (const { bb, site } of this.sjSites) site.setAttr('value', index.get(bb)!);
-    if (!this.sj || this.padLabel < 0) return b.loop(acc, { label: L, type: '' });
+    const loop = !this.sj || this.padLabel < 0 ? b.loop(acc, { label: L, type: '' }) : this.padLoop(acc, L, state);
+    // the state is 0 on entry: set it, rather than rely on wasm's zeroed locals, so that the function never reads a
+    // local before writing it, which the passes may assume (tre.ts jumps back to the start of the body instead of
+    // calling, with the locals as the last iteration left them: a stale state dispatched to the block of the last
+    // backward jump; a setjmp's landing pad writes it too). Otherwise nothing writes the state, and it stays 0.
+    return backward || this.sj ? b.seq(this.set(state, this.i32(0)), loop) : loop;
+  }
+
+  /** the dispatch loop of a function with setjmp, with its pad */
+  padLoop(acc: Node, L: number, state: number): Node {
+    const b = this.b;
     // the pad of a function with setjmp, in the dispatch loop: an unwinding to this activation lands at its site (the
     // setjmp's value, the stack pointer of the setjmp's time, the unwinding over), any other one leaves
     const land = b.if(

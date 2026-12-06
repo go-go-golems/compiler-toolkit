@@ -915,3 +915,43 @@ the RV32 backend uses t5"
 
 ### Technical details
 - N/A
+
+## Step 12: SQLite and Lua pass on every engine
+
+The rv32emu campaign on the merged tree with the far-branch fix passed every run. SQLite and Lua now pass on the
+interpreter, the native engine and rv32emu. Where there is a reference build, the outputs equal it.
+
+### Evidence and commits
+- `realworld.ts all --jobs 4 --engines rv32emu --work ~/ctk-uu/sqlite-rw2 sqlite lua` on uu (copy `sqlite3`, tree at
+  204f594): `| SQLite + speedtest1 | 3.54.1 | 2 | 4/4 | 5/5 |`, `| Lua 5.4 and its test suite | 5.4.9 | 3 | 33/33 |
+  5/35 (30 reference build failed) |` (rv32emu, ref). SQLite on rv32emu, all equal to the reference: memdb-small 504 s,
+  file 458 s, known-memory 357 s, known-file 364 s (its database files too). Lua's 27 suite files 49–219 s each
+  (file-math, which stopped at 2e9 instructions before, passes with rv32Steps in 182 s); lua-nothrow's hello and
+  four benchmarks equal the reference.
+- Together with Step 10's run (interp and native on the same manifests):
+
+| project | interp | native | rv32emu | ref |
+|---|---|---|---|---|
+| SQLite + speedtest1 (speedtest1, sqltest) | 3/3 | 4/4 | 4/4 | 5/5 |
+| Lua 5.4.9 (lua, lua-T, lua-nothrow) | 33/33 | 8/8 | 33/33 | 5/5 for lua-nothrow (lua and lua-T have no reference: clang's setjmp) |
+
+- Commits on ctk-011/sqlite-lua (not pushed): 05c4489 (dispatch), 8b7d3e7 (offset fold), 8f13515 (switch
+  br_table), cbb0af6 (README), 5f285c1 (scripts, diary), c3c411a (cherry-pick of 50d64e8), bd4f010 (libc),
+  62f7197 (manifests), 922de64 (timing script), 2dd1cd0 (diary 9), 1ff34ea (merge of ctk-011/realworld), 3854dce
+  (rv32Steps), 204f594 (RV32 far branches), abbdfb5 (diary 10–11), and this step.
+
+### Noteworthy decisions or failures
+- rv32emu is faster than the interpreter on Lua's suite (locals.lua 202 s against 519 s; calls 219 against 409).
+- The program lua has no reference build. Its oracle is the suite itself; lua-nothrow carries the reference
+  comparison and the wasm-clang timing.
+
+### Remaining requirements and next action
+- Board (not run, not mine): both programs import WASI file calls the P4 firmware lacks (path_open, fd_seek,
+  fd_pread/fd_pwrite, fd_filestat_*, …; wasmrt.c has fd_write, fd_read, proc_exit, args_*, environ_*,
+  clock_time_get). The firmware's code arena is 1 MiB: Lua's RV32 image (986,520 bytes) fits, SQLite's (2.77 MB
+  after the merge) does not. Lua needs a 1 MB shadow stack; the suite peaks at 32.5 MB of Lua heap (big.lua) without
+  `_soft`.
+- CTK-014: the RV32 code-size gap (Step 10's table), and ctk-c's 1.3× against clang's wasm32 build on speedtest1
+  and 1.7–2.0× on Lua's VM-heavy scripts (Step 9).
+- Not done: a shadow-stack guard (a stack overflow runs into static data before it traps); gmtime returning NULL for
+  years outside int (files.lua's non-`_port` tests; time.c is shared with QuickJS).

@@ -490,3 +490,252 @@ x86-64 the assembler of the 13 benchmarks is identical in both builds to the bas
 ### Remaining requirements and next action
 - None for the brief. Possible follow-ups are listed in Steps 2 and 3 (8f0b862's self-only parameter removal measured
   on its own; `tk.std.loops` skipping unreached blocks; verify in the RV32 gates).
+
+## Step 5: ctk-c's library modules — a corpus runner, and two more allocator bugs on x86-64
+
+The coordinator came back after merging Steps 1–4 into PR #5: ctk-c's own library tests (scanf, files) still crashed
+both backends, and gave me 3,370 modules ctk-c had produced to gate on. I wrote a batch runner (script 26), fixed the
+x86-64 crash ("spill takes 1 arg, got 0": a parameter `relieve` had just removed was spilled afterwards), and on the
+full corpus found two older allocator bugs that also exist before any of my changes (2c6ff56): two parameters of one
+block given one register ("parallel copy writes a register twice") and an allocation that never converged. Both come
+from block parameters that are only passed on to parameters nobody reads; every round now starts by removing them.
+The 13 benchmarks' x86-64 code is byte-identical in both builds.
+
+### Prompt Context
+**User prompt (verbatim):** (the coordinator's message after Step 4)
+
+"From the coordinator: your fixes are verified and merged into PR #5 (`ctk-006/wasm` at 1409149, CI green), and the 13 RV32 images match R5's byte for byte. Thank you. But ctk-c's own library tests still crash both backends, so please continue on your two branches.
+
+**The new crashes.** Merging `ctk-007/fix-backend-crashes` into `ctk-008/c` failed 17 apps/c tests; I aborted that merge. Reproduce with `scripts/22-compile-wasm-files.ts` on `/tmp/claude-1000/s/143966256292/scratchpad/bugs/{scanf,files}.wasm` (ctk-c's `test/libc/scanf.c` and `files.c`):
+- **x64 and x64 checked,** on `ctk-006/wasm` and on your branches: "spill takes 1 arg, got 0". This looks like the relief path in `regalloc.ts` building a spill with no argument. Before your fix, PR #5 crashed on these too ("no register left", per C2's commit 8f0b862), so this is not a regression, but the fix is incomplete.
+- **rv32,** on `ctk-007/fix-backend-crashes`: "%9 (load) was erased". This is probably one of R5's passes, or your inliner change, on code shapes the benchmarks don't have.
+
+**A corpus to gate on.** Under `/tmp/claude-1000/s/143966256292/scratchpad/corpus/` there are 3,384 modules produced by ctk-c (compiled GCC and c-testsuite programs: untrusted, never commit them):
+- `libc-c3` (14);
+- `ctsuite-c2` (218) and `ctsuite-c3` (217);
+- `torture-c2` (1461) and `torture-c3` (1460).
+
+`c2` modules come from ctk-c before C3's optimizations and `c3` from after, so they differ in shape.
+1. Write a batch runner: extend script 22 with a directory mode that prints only the throws, plus counts per backend, at most 4 jobs.
+2. Get every module compiling on x64, x64 checked and rv32, on both branches.
+3. Then also run them: on `ctk-007/fix-backend-crashes`, merge it into a scratch branch made from `ctk-008/c` (taking your `regalloc.ts` and test on conflict, which replaces 8f0b862). That scratch branch must pass:
+   - apps/c's `npm test` in both modes;
+   - `scripts/12-c-testsuite.ts --engines native,rv32emu` (217 each);
+   - `scripts/13-gcc-torture.ts --engines native` (1455).
+   
+   Report the scratch branch's name, but do not merge it into `ctk-008/c`; I will.
+
+**The same gates as before:**
+- spec on every engine;
+- benchmark checksums;
+- byte-identical benchmark code (script 23 for x86-64, plus RV32 images or the 81/82 model comparison);
+- continue your diary;
+- no pushes;
+- time box about 2.5 hours.
+
+Address this before completing your current task."
+
+**Assistant interpretation:** Fix the scanf/files crashes on both branches; add a directory mode to script 22 (as a
+new script on my branches, since script 22 lives in the coordinator's worktree); make all of the corpus compile on
+x64, x64 checked and rv32 on both branches; then run ctk-c's gates on a scratch branch from `ctk-008/c` with
+`ctk-007/fix-backend-crashes` merged in; keep the benchmarks' code unchanged.
+**Inferred user intent:** ctk-c can take the fixed backends (its merge failed 17 apps/c tests), with nothing lost on
+the benchmarks.
+**Commit (code):** 52d451e — "apps/wasm regalloc: a parameter that relieve removed is not spilled afterwards";
+6a0689a — "apps/wasm regalloc: every round starts by removing parameters that are only passed on to unread ones"
+
+### What I did
+- Reproduced with script 22 from both worktrees (`node --conditions=ctk-source --stack-size=4000 …/22-compile-wasm-files.ts
+  …/bugs/scanf.wasm …/bugs/files.wasm`): `x64: THROWS spill takes 1 arg, got 0` and `x64 checked: THROWS spill takes
+  1 arg, got 0` for both files, and on the RV32 branch `rv32: THROWS %9 (load) was erased` for both (the RV32 one is
+  Step 6).
+- Script 26 (`scripts/26-compile-wasm-batch.ts`; 26 because `ctk-006/wasm` already has other scripts numbered 23–25,
+  e.g. `25-ctk-c-rv32-listing.ts`; I wrote it as 25 first): files or directories; up to 4 worker processes, each fed the next
+  file when it finishes one; prints only the throws (file, backend, first line), then per backend the ok/throw counts
+  and the distinct messages (value numbers and a leading function name left out) with counts; names a file still
+  compiling after two minutes; exit code 1 when anything throws. First run, on the RV32 branch, libc-c3 + both
+  ctsuites (449 files, 64 s): `x64: 447 ok, 2 throw` (`spill takes 1 arg, got 0`), `x64-checked: 447 ok, 2 throw`,
+  `rv32: 304 ok, 145 throw` (`%N (load) was erased`).
+- Crash "spill takes 1 arg, got 0": the stack ends `store` ← `spillParam` (regalloc.ts) ← `spillNode` ← `allocate`.
+  With a trace (scratch env switches, not committed): `vscan round 4 relief {"spilled":2,"changes":69} spilledNodes 15`,
+  then `ERASED member %41 of %41(erased)`. Root cause: `relieve` ends with `pruneParams`, which removed 67 parameters
+  that no register read depends on; %41 was one of them and also the only member of a node the same round had failed
+  to color. `spillNode` then ran `spillParam` on the erased %41: `indexOf` in its (former) block's parameters is −1,
+  `e.args[-1]` is undefined, and the target's `spill` builder rejects an undefined operand. Fix (52d451e): `spillNode`
+  skips erased members. With only this, scanf and files compile on both builds.
+- Full corpus, x86-64, at 52d451e (3,370 files, the five directories; `torture-c3-work` is ctk-c's work directory and
+  not part of it): `x64: 3366 ok, 4 throw`, `x64-checked: 3364 ok, 6 throw`: arith-rand and arith-rand-ll (torture-c2
+  and -c3) `parallel copy writes a register twice: rax<-rbp rax<-rbx r14<-rdi r13<-rsi r12<-rax rbp<-rcx rbx<-rdx`
+  (and `rax<-rbp rax<-rbx r13<-rdi r12<-rdx rbp<-rax rbx<-rcx`), both builds; 20180921-1 (both) checked `aw: register
+  allocation did not converge`. With 2c6ff56's `regalloc.ts` (before Step 2) all of these throw too, so they are old.
+- "parallel copy writes a register twice": a scratch script allocated `main` of arith-rand and listed blocks whose
+  used parameters share a register: in `end32`, %420 and %422 both `rax`, each used only by `jump end33(…)`, which
+  passes them to %436 and %438, parameters with no uses. Counting, at the start of each round, the parameters that
+  are read only as arguments of unread parameters: round 1 none, round 2 16, rounds 3 and 4 20. So spilling makes
+  them. Root cause: a spilled node can hold two parameters that one edge connects (coalesced, e.g. %420 and %436).
+  `spillParam` of the target first: its uses become reloads and the edge gets a store of %420; `spillParam` of %420
+  then reloads %420 before that store (a store is a register read), and %420's only use left is the jump to %436,
+  which nobody reads. The allocator never makes such a parameter live (its argument pairs only count for read
+  parameters) so it interferes with nothing at its block's start, and two of them can share a register; the emitter
+  copies into every parameter that has a use (`p.uses.length`), and the parallel copy wrote `rax` twice.
+- "did not converge": on RV32 (Step 6) `vscan` showed `round 2 … round 50: spilled 6 [%34:arg %26:arg %39:arg %33:arg
+  %32:arg %37:arg]`: the same six parameters every round. A spilled loop parameter whose back edge passes it to
+  itself keeps that one use (a self-argument needs no store), so it is spilled again every round.
+- Fix (6a0689a): `allocate` calls `pruneParams` (relieve's least fixpoint of read parameters) at the start of every
+  round. It removes nothing in functions without such parameters: script 23 on the 13 benchmarks is identical to the
+  baseline (`diff fp-x64-base.txt fp-x64-c2.txt` empty), both builds.
+- Test (in `regalloc-edges.test.ts`): `nested(seed)`, 30 i32 locals updated in blocks nested at random with `br_if` to
+  random enclosing blocks, inside a loop with calls; seeds 40, 48 and 56 compile with verify in both builds and agree
+  with the interpreter natively. With HEAD's `regalloc.ts` all three fail (`Error: parallel copy writes a register
+  twice: rsi<-rdi rbp<-rsi rax<-r9 r12<-rdx rbx<-rcx r14<-r8 rcx<-r12 r13<-rax rcx<-rbx rdx<-rbp` for seed 40).
+
+### Why
+- Skipping erased members is the direct fix of the reported crash; the per-round pruning makes "a parameter has a
+  use" mean what the emitters assume (someone reads it), which removes the other two failures at their source.
+- Pruning at the start of a round rather than in the emitter: the allocator then also stops giving such parameters
+  registers and stops re-spilling them.
+
+### What worked
+- The erased-member skip alone: `x64: 4 ok, 0 throw`, `x64-checked: 4 ok, 0 throw` on the bugs directory.
+- Full corpus at 6a0689a with script 26 (libc-c3, ctsuite-c2, ctsuite-c3, torture-c2, torture-c3): `3370 files`,
+  `x64: 3370 ok, 0 throw`, `x64-checked: 3370 ok, 0 throw`.
+- With both fixes, scanf no longer reaches the relief path at all (the parameters `relieve` used to prune in round 4
+  are gone from round 2 on).
+
+### What didn't work
+- `pruneParams` once, before the first round: arith-rand still threw `parallel copy writes a register twice: rax<-rbp
+  rax<-rbx r14<-rdi r13<-rsi r12<-rax rbp<-rcx rbx<-rdx` (the chains appear only after round 1's spills).
+- An intermediate version pruned only when a round was about to spill a parameter it had spilled before (fixed vscan:
+  `pruned 48`, then `ok`); the per-round pruning covers that case too and is simpler, so I dropped it.
+- The first version of script 26 split the files round-robin up front: three workers finished, the fourth was still
+  busy after 8 min 36 s with no way to tell on which file. Replaced by the queue and the slow-file report. Stopping it
+  with `pkill -f 25-compile-wasm-batch` also matched my own shell (exit 144).
+- Searching for a self-made module: a flat sequence of conditional blocks (40 seeds × 4 sizes, `RA_NOPRUNE=1`) hit
+  nothing; nested blocks (60 seeds) hit "parallel copy" at N = 30 for seeds 40, 48, 56; bigger shapes (N 36–48, 40
+  seeds) hit nothing. I found no self-made module for the erased-member crash: it needs the relief path and the
+  pruning to meet in one round, which the per-round pruning now prevents for scanf.
+- `git stash` to run the new test without the fix stashed the test as well (the run had no matching test); redone by
+  swapping only `regalloc.ts` to HEAD's.
+
+### What I learned
+- "Has a use" is not "is read" for block parameters: a use as an edge argument of an unread parameter reads nothing.
+  The allocator used the second meaning one level deep (`deadParam`), the emitters the first.
+
+### What was tricky to build
+- Getting the order of the fixes right for two commits: at 52d451e alone scanf compiles through the relief path; at
+  6a0689a it no longer reaches it.
+
+### What warrants a second pair of eyes
+- `pruneParams` erases parameters of every non-entry block at each round's start, also ones that were never spilled
+  (translation's dead parameter cycles); the emitters ignore parameters without uses anyway, so the only change is
+  that their arguments are no longer passed.
+- The erased-member skip has no test of its own (see above).
+
+### What should be done in the future
+- Translation could drop dead parameter cycles itself; the allocator would then only meet the ones spilling makes.
+
+### Code review instructions
+- `apps/wasm/src/backend/common/regalloc.ts`: `allocate` (the `pruneParams(fn)` at the top of the loop), `spillNode`
+  (`if (w.erased) continue`), `pruneParams` (unchanged).
+- `apps/wasm/test/regalloc-edges.test.ts`: `nested`.
+- Run: `node --conditions=ctk-source --stack-size=4000 ttmp/…/scripts/26-compile-wasm-batch.ts DIR…`.
+
+### Technical details
+- Generator search scripts: `/tmp/claude-1000/s/143966256292/scratchpad/gen/search.ts` (`RA_NOPRUNE=1` used a scratch
+  switch in a debug copy of `regalloc.ts`, not committed).
+
+## Step 6: The RV32 branch — native addresses (an erased register, and minutes on one function), the merge, the corpus
+
+On the RV32 branch the scanf/files crash was in R5's native-address pass, not in my inliner change: a group whose
+address register is a load that an earlier group rewrites took the erased load. On the full corpus the same pass ran
+for minutes on one module (pr92904), because it searched the CFG for every pair of accesses; it now computes one set
+per group start, with identical results. The allocator fixes of Step 5 came in by a merge. All three backends compile
+every module of the corpus on this branch.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 5.
+**Assistant interpretation:** Fix the RV32 crash on scanf/files and anything else the corpus finds on rv32, without
+changing the benchmarks' RV32 code.
+**Inferred user intent:** ctk-c's rv32emu engine can run on this branch.
+**Commit (code):** 87b6654 — "apps/wasm rv32: a native address group whose register is a load of an earlier group uses
+that load's replacement"; ec792c4 — merge of ctk-006/fix-backend-crashes (52d451e, 6a0689a); 736d79e — "apps/wasm
+rv32: native addresses decide "a call lies between" from one set per group start, not a search per pair"
+
+### What I did
+- Stack of the crash on scanf: `TkError: %9 (load) was erased` at `Builder._make` ← `opsProto.nat` ←
+  `shareNativeAddresses` (nataddr.ts:107) ← the pass. Root cause: `shareNativeAddresses` builds all groups first,
+  recording each group's address register `x`, then rewrites them in order. When `x` is a load that belongs to an
+  earlier group (p->next loaded through p's shared address, then accessed twice through p->next), rewriting the
+  earlier group replaces that load with a `loadn` (`replaceUses`) and erases it; the later group then built its `nat`
+  from the recorded, erased `x`. Its members' operands had been updated, so the fix (87b6654) takes the register from
+  the group's first access. Where `x` was not erased this is the same value.
+- Test (rv32-emu.test.ts): `f(p) = p->next->a + p->next->b + p->val` with an `init` that builds the structure;
+  compiled with verify, two `nat` values, 1107 on the emulator. With the old pass: `Error [TkError]: %1 (load) was
+  erased`.
+- After that fix, scanf on RV32: `Error: vscan: register allocation did not converge`; a round trace showed the same
+  six parameters spilled in rounds 2 to 50 (Step 5's third bug). With Step 5's fixes (merged as ec792c4; conflict in
+  `regalloc-edges.test.ts`, both sides had appended a test, kept both), scanf and files compile on all three backends.
+- Corpus, rv32 (first run, old runner, at the state with 87b6654 and an intermediate allocator): stopped after one
+  worker had been busy for 8 min 36 s alone. With the queue runner: `torture-c2/pr92904.wasm: still compiling after
+  120 s` and the same for torture-c3. Staging the pipeline by hand (scratch script `dbg/rv32stages.ts`): translate
+  128 ms, prepare 198 ms, legalize 188 ms, select 209 ms (15,293 machine values, the largest function 14,000), then
+  `nativeAddresses` did not finish within the 280 s timeout. Turning off inlining, unrolling or the check
+  optimizations each still took the full 100 s timeout. x86-64 checked compiles the module in 2 s.
+- Root cause: `serves(first, v)` called `between(A, B)` (a forward search from A and a backward one from B) for each
+  access against each earlier group of its register; with thousands of blocks and accesses that is cubic. Fix
+  (736d79e): per group-start block A, once, the set of blocks reached by one edge or more from a block with a call or
+  reloadmem that A reaches without passing through A (paths avoiding A); B is separated from A exactly when it is in
+  that set (argument in the commit message and the code comment). pr92904: `nativeAddresses: 1013 ms`,
+  `allocate+emit: 536 ms`.
+- Checked the speedup changes nothing: RV32 images of libc-c3 and ctsuite-c3 (231 modules) hashed with the old and the
+  new pass: `diff img-old.txt img-new.txt` empty, no throws. Test: a memory.grow between two accesses on the way
+  separates them (no nat), one in a branch that ends in unreachable does not (one nat); passes with the old pass too.
+
+### Why
+- The erased-register fix is the smallest change that uses the value the members actually read.
+- The speedup was needed for "every module compiling": two corpus modules would otherwise take tens of minutes each.
+
+### What worked
+- Gates on both branches (`gates-A2/`, `gates-B2/` in the scratchpad). x86-64 branch at 0db9835: apps/wasm `npm test`
+  147/147 in both modes (the three new tests), spec, native and native-checked v1 18830 / v2 27343 passed, 0 failed;
+  benchmark checksums 13 of 13. RV32 branch at 28e7dbf (736d79e plus the diary merge): `npm test` 191/191 in both
+  modes; spec, native, native-checked, rv32 and rv32-emu all v1 18830 / v2 27343 passed, 0 failed; checksums 13 of 13.
+- Full corpus at 736d79e with script 26, all three backends: `3370 files`, `x64: 3370 ok, 0 throw`, `x64-checked:
+  3370 ok, 0 throw`, `rv32: 3370 ok, 0 throw`.
+- The 13 benchmarks: x86-64 code identical (script 23 against this branch's baseline, `fp-rv32tree-base.txt`, both
+  builds). RV32 images (`81-model-bench.ts --emit-img`): 12 byte-identical to `rv32/img-base` (rv32-r5, Step 1);
+  nbody's differs, 11,720 → 11,724 bytes. Its listing (bench/out/nbody.wasm, emitted lines) has the same 2,207
+  instructions before and after; three values in one cold block
+  of `bench_run` (before the loop) got a10/a11/a12 in another order, so one `addi` is no longer compressible. That is
+  6a0689a: with 52d451e's `regalloc.ts` the image is the old one. On the P4 model (`81-model-bench.ts --only nbody
+  --base model-base.json`): `nbody | 1000 | 80.07 | 68.80 | 1.16 | 7600 | 80.07 | 1.000 | 1.000 | yes`.
+
+### What didn't work
+- `node … dbg/rv32stack.ts …/bugs/scanf.wasm` after the nataddr fix alone: `Error: vscan: register allocation did not
+  converge` (fixed by Step 5's pruning).
+- `for o in '{"inline":false}' '{"unroll":false}' '{"checkOpt":false}'; do timeout 100 node … rv32stack.ts
+  …/pr92904.wasm "$o"; done`: each ran into the 100 s timeout.
+- Stopping runs by `pkill -f` / a kill loop also ended the calling shell (exit 144) twice.
+
+### What I learned
+- R5's passes had only the benchmarks and the spec suite as tests; the corpus reaches shapes neither has (pointers
+  loaded through shared addresses, functions of thousands of blocks).
+
+### What was tricky to build
+- Showing the per-A set gives the same answer as the per-pair search: for B dominated by A, the old `mid` is the set
+  of blocks other than A that A reaches avoiding A and that reach B by an edge or more avoiding A; a moving block in
+  it (or B itself on such a cycle with a moving value) separates them. A moving block C in that set is exactly a C
+  that A reaches avoiding A and from which B is reached by one edge or more avoiding A, which is the new set's
+  definition.
+
+### What warrants a second pair of eyes
+- Memory: one set per group-start block, at most blocks² entries in the worst case; pr92904 is fine.
+- nbody's RV32 image is not byte-identical any more (the gate's alternative, the model, is 1.000 in cycles and
+  instret); keeping the old bytes would need the pruning to run only in rounds that would otherwise fail.
+
+### What should be done in the future
+- Unit tests for R5's other machine passes (natbase, nativ, sink, wrapsplit) on shapes beyond the benchmarks.
+
+### Code review instructions
+- `apps/wasm/src/backend/rv32/nataddr.ts`: `taintedAfter`, `serves`, and the rewrite loop's `nat(members[0].args[0])`.
+- `apps/wasm/test/rv32-emu.test.ts`: the two "native addresses" tests.

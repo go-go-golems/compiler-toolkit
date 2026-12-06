@@ -31,7 +31,7 @@
 - [x] c-testsuite on three engines (scripts/11-corpus.ts, 12-c-testsuite.ts): interp 216, native 217, wazero 217 of 220; the rest explained (VLA, label in a statement expression, _Generic on pointee qualifiers; 00040 too slow for the interpreter)
 - [x] Wrong code from c-testsuite fixed: va_arg struct slots, va_arg of a struct rvalue's member, unsigned enums, falling off a non-void function; push/pop_macro; fopen (in-memory files); scanf
 - [x] apps/wasm register allocator: a jump passing many spilled values (found by scanf natively; fixed with a test)
-- [ ] gcc torture on the interpreter (and native), by category; cheap builtins
-- [ ] Differential testing of programs with our libc against clang (wasm32) + our libc
-- [ ] math accuracy measured against glibc; table in math.c and README
-- [ ] README and design doc updated with results
+- [x] gcc torture on the interpreter and natively (scripts/13-gcc-torture.ts): 1455 of 1644 pass on both; 6 failures explained (not ctk-c bugs), 172 unsupported, 10 other compile errors, 1 GCC-only; builtins, K&R definitions, implicit int, mode, C23 attributes added; 9 wrong-code bugs fixed
+- [x] Differential testing (scripts/14-libc-clang.ts): libc compiled by clang 18 for wasm32 too; test/libc programs agree on ctk-c + libc, clang + libc, gcc + glibc (13/14; 14/14 with -fno-builtin; the one difference is clang folding fmax(-0.0, 0.0)); fixed crt1 and fmin/fmax for clang
+- [x] math accuracy measured (scripts/15-math-accuracy.ts) against long double references, with glibc beside; figures in math.c and README; expm1 (3.7 ulp) and sinh (3.2 ulp) improved
+- [x] README and design doc updated with results (apps/c/README.md: library, WASI, engines, conformance, math table, known gaps; design doc: section "Phase C2")

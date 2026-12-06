@@ -1,15 +1,15 @@
 # ctk-c: a C compiler to WebAssembly on the compiler toolkit
 
-ctk-c compiles C11 to **wasm32 modules**: a preprocessor, a parser, a type checker and a code generator, written in
-TypeScript on [`@go-go-golems/compiler-toolkit`](../../packages/toolkit). Its output is an ordinary WebAssembly
-binary. This repository's own WebAssembly compiler, [`apps/wasm`](../wasm), decodes and validates it, runs it on its
-reference interpreter, and compiles it to x86-64 (other engines were not tried in this phase). Code generation
-builds a tree of wasm instructions per C function with the toolkit's builders, so every instruction knows the C line
-it came from, and the optimizations are toolkit passes and rewrite rules.
+ctk-c compiles C11 to **wasm32 modules**: a preprocessor, a parser, a type checker, a linker and a code generator,
+written in TypeScript on [`@go-go-golems/compiler-toolkit`](../../packages/toolkit), and a C library written in C
+that ctk-c compiles itself. Its output is an ordinary WebAssembly binary: a WASI command (`_start` calls `main`)
+that runs on three engines here: [`apps/wasm`](../wasm)'s reference interpreter, apps/wasm's x86-64 backend (with
+a WASI host in C), and [wazero](https://wazero.io). Code generation builds a tree of wasm instructions per C
+function with the toolkit's builders, so every instruction knows the C line it came from, and the optimizations are
+toolkit passes and rewrite rules.
 
-This is phase C1 of ticket CTK-008: the language and the compiler. The C library (`printf`, `malloc`, WASI) is
-phase C2; until then a program gets the freestanding headers in [`include/`](include) and imports whatever else it
-calls from the host.
+Ticket CTK-008 built it in two phases: C1, the language and the compiler; C2, the C library, linking several files,
+WASI on three engines, and conformance runs (c-testsuite and GCC's torture tests; results below).
 
 Here is Euclid's algorithm and what it becomes:
 
@@ -58,7 +58,7 @@ instruction carries the position of the C expression or statement that produced 
 
 ## What it compiles
 
-C11 as a compiler for a freestanding target sees it, with the GNU extensions that real code leans on:
+C11, hosted (with the C library) or freestanding (`-nostdlib`), with the GNU extensions that real code leans on:
 
 - **Types**: `_Bool`, `char` (signed), `short`, `int`, `long` (32 bits), `long long`, their unsigned forms, `float`,
   `double`; `long double` is `double` (a documented deviation). Pointers are 32 bits (ILP32), as in clang's wasm32.
@@ -76,18 +76,91 @@ C11 as a compiler for a freestanding target sees it, with the GNU extensions tha
 - **Statements**: everything, including `goto` (any jump, into or out of loops) and `switch` with case labels
   anywhere in its body (Duff's device).
 - **Functions**: recursion, function pointers (`call_indirect`), structs passed and returned by value, variadic
-  functions with `<stdarg.h>`, unprototyped calls with the default promotions.
+  functions with `<stdarg.h>`, unprototyped calls with the default promotions, old-style (K&R) definitions (the
+  promoted parameter types at the call, the declared ones in the body), C89's implicit `int`.
 - **Builtins**: `__builtin_sqrt` and the other operations wasm has an instruction for (`fabs`, `floor`, `ceil`,
   `trunc`, `nearbyint`, `copysign`, `fmin`, `fmax`, `clz`, `ctz`, `popcount`), `bswap16/32/64`, `memcpy`/`memmove`/
-  `memset` (to `memory.copy` and `memory.fill`), `expect`, `unreachable`, `trap`, `offsetof`, `va_*`, `constant_p`.
+  `memset` (to `memory.copy` and `memory.fill`), `expect`, `unreachable`, `trap`, `offsetof`, `va_*`, `constant_p`,
+  `types_compatible_p`, `choose_expr`, `prefetch`, `ffs`, `parity`, `clrsb`, `signbit`, `isinf`, `isnan`,
+  `alloca`, `{add,sub,mul}_overflow(_p)`, and the library builtins (`__builtin_memcmp`, `strlen`, `printf`, `abort`,
+  …), which call the library.
 - **The preprocessor**: all of C11 6.10 (Prosser's algorithm with hide sets, placemarkers for empty arguments, `#`,
   `##`, variadic macros, `#if` in 64-bit arithmetic, `#include` with `"…"` and `<…>`, `#line`, `_Pragma`), GNU's
   `, ## __VA_ARGS__`, `__COUNTER__`, `__has_include` and friends, and clang's predefined macros for wasm32
   (`__SIZE_TYPE__`, `__INT64_TYPE__`, `__FLT_MAX__`, …) so that headers written for clang work.
 
-Out of scope, each with an error at its line and column: variable-length arrays, `_Complex`, `_Atomic`,
-`_Thread_local`, K&R function definitions, inline assembly, computed `goto`, and `goto` or labels inside a statement
-expression.
+Out of scope, each with an error at its line and column: variable-length arrays (ctk-c defines
+`__STDC_NO_VLA__`), `_Complex`, `_Atomic`, `_Thread_local`, inline assembly, computed `goto`, `goto` or labels
+inside a statement expression, nested functions, local labels, and the GCC attributes that change what a program
+means (`vector_size`, `mode`, `scalar_storage_order`, `cleanup`, `constructor`, `destructor`, `transparent_union`).
+`setjmp.h` is an `#error`: wasm has no way to unwind its own stack.
+
+## The C library, linking, WASI
+
+**The library** ([`libc/`](libc)) is C11 that ctk-c compiles itself (clang compiles it too, see below), about 3,600
+lines, nothing copied from another libc:
+
+| Header | What is in it |
+|---|---|
+| `string.h`, `strings.h` | the mem\*/str\* functions, `strerror`, `strtok`, `strdup`, `strndup` |
+| `stdlib.h` | `malloc`/`free`/`calloc`/`realloc`/`aligned_alloc` (a boundary-tag allocator with segregated free lists that grows memory), `strtol` and family, `strtod`/`strtof` (correctly rounded, decimal and hex), `atoi`…, `qsort` (a merge sort; heapsort when there is no memory for it), `bsearch`, `rand`, `abs`/`div`…, `atexit`, `exit`, `_Exit`, `abort` (status 134), `getenv` |
+| `stdio.h` | `printf` and every variant (all conversions, flags, `*` widths; floats exact, as glibc prints them), the `scanf` family, buffered streams on WASI's fd_read/fd_write, `fopen`/`freopen`/`fseek`/`ftell`/`remove`/`rename`/`tmpfile` on an in-memory file system (WASI gets no directories from these hosts), `perror` |
+| `math.h` | all of C11's double functions and their float forms; accuracy measured below |
+| `ctype.h`, `errno.h`, `assert.h`, `time.h` (`time`, `clock`, `gmtime`…), `inttypes.h`, `wchar.h` (types and a few functions), `alloca.h` | |
+| `setjmp.h` | an `#error`: wasm cannot unwind its own stack |
+
+**Linking.** `ctk-c a.c b.c -o prog.wasm` compiles each file on its own (statics, tags and typedefs stay per file)
+and links them as a static linker would ([`src/link.ts`](src/link.ts)): external names unify, two definitions are
+an error, tentative definitions merge, a function and a variable of one name conflict, and a definition in the
+program overrides the library's (an archive member is only used when needed). The library's analyzed units are
+cached, so a process that compiles many programs analyzes it once. `-nostdlib` makes a freestanding module:
+undefined functions become imports from `env` and `main` is exported.
+
+**WASI.** A program with `main` is a WASI preview1 command: `crt1.c`'s `_start` gets the arguments, calls `main`
+and passes its result to `exit` (atexit handlers, flushing, `proc_exit`). The module imports only the WASI
+functions the program reaches. Three engines run it, with the same stdout, stderr and exit code (a trap prints
+`wasm trap: …` and exits with 134 on all three):
+
+| Engine | What runs the module | WASI host |
+|---|---|---|
+| `interp` | apps/wasm's reference interpreter | [`src/wasi.ts`](src/wasi.ts) |
+| `native` | apps/wasm's x86-64 backend, linked with its runtime into a shared object | [`native/wasi-host.c`](native/wasi-host.c), built with cc |
+| `wazero` | wazero v1.9.0's compiler | wazero's own; [`tools/wazero-run`](tools/wazero-run) (`npm run build:wazero`, offline) |
+
+### Math accuracy
+
+The operations wasm has an instruction for (sqrt, fabs, floor, ceil, trunc, rint, nearbyint, fmin, fmax, copysign)
+are exact or correctly rounded; fmod, remainder, frexp, ldexp, modf, scalbn and nextafter are exact. The rest was
+measured by the ticket's `scripts/15-math-accuracy.ts`: 4000 arguments per function, spread over its domain, computed
+by ctk-c's library (natively) and by glibc, both compared with x87 long double references. Errors are in units in
+the last place of the double result; "correctly rounded" is the share of ctk-c's results equal to the reference
+rounded to double.
+
+| function | cases | ctk-c max ulp | ctk-c mean ulp | correctly rounded | glibc max ulp | glibc mean ulp |
+|---|---|---|---|---|---|---|
+| exp | 4000 | 0.534 | 0.2470 | 99.8% | 0.501 | 0.2469 |
+| exp2 | 4000 | 0.510 | 0.2509 | 99.7% | 0.503 | 0.2509 |
+| expm1 | 4000 | 0.565 | 0.2476 | 99.5% | 0.743 | 0.2589 |
+| log | 4000 | 0.500 | 0.2515 | 100.0% | 0.503 | 0.2515 |
+| log2 | 4000 | 0.500 | 0.1273 | 100.0% | 0.519 | 0.1274 |
+| log10 | 4000 | 0.500 | 0.2495 | 100.0% | 1.501 | 0.3079 |
+| log1p | 4000 | 1.497 | 0.3312 | 85.6% | 0.734 | 0.2575 |
+| pow | 4000 | 0.518 | 0.2524 | 99.8% | 0.502 | 0.2524 |
+| cbrt | 4000 | 0.500 | 0.2505 | 100.0% | 2.449 | 0.6392 |
+| hypot | 4000 | 0.825 | 0.2480 | 89.0% | 0.512 | 0.2282 |
+| sin | 4000 | 0.679 | 0.2486 | 98.7% | 0.504 | 0.2479 |
+| cos | 4000 | 0.624 | 0.2516 | 98.1% | 0.508 | 0.2506 |
+| tan | 4000 | 1.933 | 0.4021 | 68.1% | 0.515 | 0.2535 |
+| asin | 4000 | 2.772 | 0.4849 | 62.1% | 0.501 | 0.2527 |
+| acos | 4000 | 2.052 | 0.3287 | 81.2% | 0.505 | 0.2489 |
+| atan | 4000 | 1.090 | 0.1825 | 99.2% | 0.500 | 0.1799 |
+| atan2 | 4000 | 1.104 | 0.3216 | 83.0% | 0.503 | 0.2518 |
+| sinh | 4000 | 1.317 | 0.2753 | 92.7% | 1.507 | 0.3050 |
+| cosh | 4000 | 0.976 | 0.2757 | 92.0% | 0.976 | 0.2784 |
+| tanh | 4000 | 1.359 | 0.2728 | 96.5% | 1.728 | 0.2660 |
+| asinh | 4000 | 1.431 | 0.3127 | 81.9% | 0.983 | 0.3070 |
+| acosh | 4000 | 2.124 | 0.3797 | 73.6% | 1.343 | 0.3283 |
+| atanh | 4000 | 2.163 | 0.4011 | 72.3% | 1.375 | 0.3050 |
 
 ## How the compiler works
 
@@ -257,8 +330,10 @@ a `seq` of any length are not such a pattern, so combining byte stores is an `.e
 
 ## Checking the output
 
-clang is the oracle. Everything below compares ctk-c's modules with clang's (`--target=wasm32 -nostdlib`, linked by
-rust-lld), both run on apps/wasm's interpreter or both compiled by apps/wasm's x86-64 backend.
+Two oracles: clang for the compiler, gcc + glibc for the library. The programs and benchmarks below compare
+ctk-c's modules with clang's (`--target=wasm32 -nostdlib`, linked by rust-lld), both run on apps/wasm's interpreter
+or both compiled by apps/wasm's x86-64 backend; the library's tests compare with what gcc and glibc print; and two
+outside corpora, c-testsuite and GCC's torture tests, check both.
 
 **Test programs** (`test/programs/*.c`): 12 programs that print through a small host (`putchar`, `print_int`,
 `print_double`, …, in `src/host.ts`), covering arithmetic and conversions, control flow (with goto and Duff's
@@ -321,13 +396,54 @@ hand in the kept `.s`).
 Where the lists differ in length, the two compilers shaped the loops differently (fannkuch: six small innermost
 loops in ctk-c's code, one in clang's).
 
-**c-testsuite** (`scripts/04-c-testsuite.ts`, read in place, never run, never copied): 220 programs. With ctk-c's
-freestanding headers alone, 158 preprocess and parse, 158 type-check, and 157 compile to a module that apps/wasm's validator
-accepts; the others include `stdio.h`, `stdlib.h` or `string.h`, which belong to the C library (phase C2). With a
-shim of hosted-header prototypes (the ticket's `scripts/04-shim/`), 220 parse, 219 type-check and 217 compile. The
-three that fail: 00207 declares a variable-length array (not supported); 00189 uses `stdout`, which the shim declares
-`extern` and nothing defines; 00213 puts a label inside a statement expression (not supported: such a label would
-need the function's goto lowering inside an expression).
+**The C library's tests** (`test/libc/*.c`, 14 programs: printf, scanf, strtod, string, stdlib, malloc, stdio,
+files, math, exit status, builtins, regressions): their expected outputs are what the same program prints when gcc
+compiles it against glibc (`scripts/10-libc-expected.ts`), committed, so the tests need neither gcc nor clang. Each
+runs on all three engines; all agree with glibc byte for byte, including every `printf` of a double (one case is
+skipped: glibc 2.39 prints `%#.3g` of 999.5 as `1.e+03`, where C11 asks for `1.00e+03`, which ctk-c prints).
+
+**clang + our library** (`scripts/14-libc-clang.ts`): clang 18 compiles the library's sources and the same 14
+programs for wasm32, rust-lld links them, and apps/wasm's interpreter runs them. 13 of the 14 give exactly what
+ctk-c's build and glibc give; the 14th differs in one line, `fmax(-0.0, 0.0)`, which clang folds at compile time to
+-0 (C allows either sign); with `-fno-builtin` (clang calls the library) all 14 agree.
+
+**c-testsuite** (`scripts/12-c-testsuite.ts`; 220 programs, read in place and compiled by ctk-c, never copied; a
+program passes when it exits with 0 and prints `N.c.expected`):
+
+| engine | pass | the others |
+|---|---:|---|
+| interpreter | 216 | 00040 (an 8-queens search: over the 120 s limit on the interpreter), and the three below |
+| native (x86-64) | 217 | 00207 declares a variable-length array; 00213 puts a label inside a statement expression (both refused); 00219 asks `_Generic` to tell `const int *` from `int *` (qualifiers are not part of ctk-c's types) |
+| wazero | 217 | the same three |
+
+**GCC's torture tests** (`scripts/13-gcc-torture.ts`; `gcc.c-torture/execute`, 1701 programs, read in place; a test
+passes when it exits with 0, and reports a wrong value by calling `abort`). Each test's DejaGnu directives are
+evaluated for wasm32-unknown-wasi: 57 do not apply (they require trampolines, label values, indirect jumps,
+`__builtin_return_address`, untyped assembly, `__int128`, mmap or decimal floats).
+
+| of the 1644 that apply | count |
+|---|---:|
+| pass on the interpreter | 1455 |
+| pass natively (x86-64) | 1455 (the same tests) |
+| wrong result (abort) or trap | 6, all explained below |
+| refused, unsupported feature | 172: inline assembly 69, vector types 43, `_Complex` 21, VLAs 17, nested functions 12, `scalar_storage_order` 5, `alias` 3, `__label__` 1, `__builtin_va_arg_pack` 1 |
+| other compile errors | 10: a header or file outside the directory (`signal.h`, `../../gcc.dg/…`) 6, VLA parameters 2, a cast to a union 1, `__alignof__` of a function 1 |
+| needs GCC's optimizer | 1 (medce-1 calls an undefined `link_error` that only dead code elimination removes) |
+
+The six failures: 20021127-1 defines its own `llabs` that aborts and relies on GCC computing `llabs` as a builtin
+anyway; bitfld-3, pr32244-1 and pr34971 compute with `unsigned long long : 40` bit-fields in 40 bits, as GCC does
+(C leaves bit-field types other than int, unsigned and _Bool to the implementation; ctk-c computes in the declared
+type); builtin-types-compatible-p needs qualifiers in types; pr67037 calls a function through a pointer of another
+type, which wasm's `call_indirect` refuses (`wasm trap: indirect call type mismatch`).
+
+Wrong code these corpora found in ctk-c, all fixed with a regression test: a register-allocation failure in apps/wasm's
+backend on jumps that pass many spilled values, `va_arg` of structs, unsigned enums, falling off the end of a
+non-void function, bit-field promotion, over-aligned structs through `...`, the order of `x |= f()` when f changes
+x, `__builtin_constant_p` of an address, `return;` in a non-void function, `fclose` of a reopened `stdout`, raw
+non-UTF-8 bytes in string literals, and a loop in the initializer code on `{ .m = 0 }` with a union member.
+
+The C1 figures for c-testsuite (before the library: 158 of 220 compiled with the freestanding headers, 217 with a
+shim of prototypes) are kept in the ticket's diary.
 
 `test/bench.test.ts` compiles all 13 benchmarks and checks six of them against clang's checksum at a small n.
 
@@ -342,15 +458,24 @@ npm test                                     # type check, the tests, and again 
 ```
 
 ```text
+ctk-c a.c b.c … -o prog.wasm   compile and link with the C library: a WASI command when one file defines main
+-nostdlib                      a freestanding module instead: undefined functions are imports from env, main is
+                               exported
+
 -E          the preprocessed text            --tokens   the tokens after preprocessing
 --ast       the syntax tree (JSON)           --typed    the typed tree (JSON, abridged)
 --wir       the wasm trees, after the passes --wat      the module as text
 --trace     the module as text, each instruction with the C line it came from
---run       run main on apps/wasm's interpreter (the test host: putchar, puts, print_*), print its output and
-            exit with its return value
+--run       run the program on apps/wasm's interpreter (WASI, or with -nostdlib the test host: putchar, puts,
+            print_*), print its output and exit with its exit code; arguments after -- go to the program
+--engine E  what --run runs a WASI command on: interp (default), or native (apps/wasm's x86-64 backend and the
+            WASI host in native/, built with cc into out/native)
 
 -o FILE  -I DIR  -D NAME[=VALUE]  -U NAME  -O0 | -O1 (default)  --goto-all  --check  --stack-size N
 ```
+
+wazero runs the same modules with `out/wazero-run prog.wasm args…`, built from `tools/wazero-run/` by
+`npm run build:wazero` from the Go module cache, offline.
 
 ## Source layout
 
@@ -366,26 +491,37 @@ npm test                                     # type check, the tests, and again 
 | `src/codegen.ts` | code generation: storage, expressions, statements, switch, goto, calls, data, table |
 | `src/opt.ts`, `src/inline.ts` | folding, peepholes, inlining, pruning |
 | `src/emit.ts`, `src/encode.ts`, `src/wat.ts` | linearization with provenance, the binary, the text listing |
-| `src/index.ts` | the API: `compile(source, path, options)` (node-free) |
-| `src/host.ts`, `src/resolve.ts`, `src/cli.ts` | the test host, `#include` from files, the command line |
+| `src/link.ts` | several translation units as one program: the static linker's rules |
+| `src/index.ts` | the API: `compile(source, path, options)` and `compileProgram(files, options)` (node-free) |
+| `src/host.ts`, `src/resolve.ts`, `src/cli.ts` | the test host, `#include` from files and the library's sources, the command line |
+| `src/wasi.ts` | WASI preview1 for apps/wasm's interpreter: `runWasi` |
+| `src/native.ts`, `native/wasi-host.c` | the native engine: apps/wasm's x86-64 backend, and the WASI host it links with |
+| `src/wazero.ts`, `tools/wazero-run/` | the third engine: wazero v1.9.0 behind a small Go command |
 | `include/` | the freestanding headers: `stddef.h`, `stdint.h`, `stdbool.h`, `stdarg.h`, `limits.h`, `float.h`, `stdalign.h`, `stdnoreturn.h`, `iso646.h` |
-| `test/` | the tests; `test/programs/` the C programs and their expected outputs |
+| `libc/include/`, `libc/src/` | the C library: its headers and its sources, compiled by ctk-c with every hosted program (and cached) |
+| `test/` | the tests; `test/programs/` the C1 programs and their expected outputs (clang's); `test/libc/` the library's test programs and their expected outputs (gcc + glibc's) |
 
 ## Known gaps
 
 Roughly in order of how much they limit what compiles:
 
-1. No C library yet (phase C2): `printf`, `malloc`, strings, files. Programs import such functions from the host
-   (undefined functions become `env` imports).
-2. Variable-length arrays are refused (c-testsuite's one type-check failure).
-3. Extern variables must be defined in the translation unit: there is no linker.
-4. Qualifiers are not part of types: assigning a const object is an error, but converting `const T *` to `T *`
-   passes silently, and `const int a[3]; a[0] = 1;` is accepted. `volatile` is not tracked, so the word load/store
-   rewrites can merge byte accesses to a volatile object (wasm has no memory-mapped devices, so this matters only
-   for code that relies on the access width).
-5. `goto` and labels inside a statement expression are refused.
-6. `long double` is `double`; a struct of one scalar is passed by pointer, not as the scalar (not clang's ABI, so
-   ctk-c and clang objects cannot be linked together; nothing links them today).
-7. The optimizer is small: folding, peepholes, inlining of straight-line leaf functions. No common subexpressions,
+1. Variable-length arrays are refused (c-testsuite's 00207, 17 torture tests); so are `_Complex` (21 torture
+   tests), GCC's vector types (43) and nested functions (12), and inline assembly (69).
+2. No `setjmp`/`longjmp` (wasm cannot unwind its own stack without the exception-handling proposal), no signals,
+   no threads; files live in memory only (the WASI hosts here give a program no directories).
+3. Qualifiers are not part of types: assigning a const object is an error, but converting `const T *` to `T *`
+   passes silently, `_Generic` cannot tell `const int *` from `int *` (c-testsuite's 00219), and
+   `__builtin_types_compatible_p` ignores qualifiers. `volatile` is not tracked, so the word load/store rewrites
+   can merge byte accesses to a volatile object (wasm has no memory-mapped devices, so this matters only for code
+   that relies on the access width).
+4. `goto` and labels inside a statement expression are refused (c-testsuite's 00213).
+5. `long double` is `double`; a struct of one scalar is passed by pointer, not as the scalar, and a struct passed
+   through `...` is copied by value: not clang's ABI, so ctk-c and clang objects cannot be linked together.
+6. Bit-fields of types wider than int compute in their declared type (`unsigned long long : 40` arithmetic is
+   64-bit); GCC computes in the bit-field's width (three torture tests).
+7. A call through a function pointer of another type traps (`call_indirect` checks the signature), where native
+   code would often get away with it (torture's pr67037).
+8. The optimizer is small: folding, peepholes, inlining of straight-line leaf functions. No common subexpressions,
    no loop-invariant code motion, no unrolling, no promotion of address-taken scalars to locals; the rest is left to
    the engine (apps/wasm's backend allocates registers).
+9. Some math functions are 2-3 ulps off at worst (asin, acos, acosh, atanh; see the table above).

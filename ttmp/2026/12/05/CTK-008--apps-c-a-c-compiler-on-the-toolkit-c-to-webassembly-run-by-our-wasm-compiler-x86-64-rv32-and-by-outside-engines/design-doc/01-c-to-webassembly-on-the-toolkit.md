@@ -11,8 +11,8 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: "ctk-c (apps/c): C11 to wasm32 modules on the compiler toolkit. The pipeline, the AST and types, the ABI and memory layout, code generation per construct, the goto scheme, and testing."
-LastUpdated: 2026-12-05T23:45:00-05:00
+Summary: "ctk-c (apps/c): C11 to wasm32 modules on the compiler toolkit. The pipeline, the AST and types, the ABI and memory layout, code generation per construct, the goto scheme, and testing (C1); the C library, linking, WASI on three engines, and the conformance runs (C2)."
+LastUpdated: 2026-12-06T12:00:00-05:00
 WhatFor: "The reference for how ctk-c is built and why; kept current as the code changes."
 WhenToUse: "Before changing any stage of apps/c, or when planning C2 (libc, WASI) and C3 (optimization, RV32)."
 ---
@@ -21,7 +21,9 @@ WhenToUse: "Before changing any stage of apps/c, or when planning C2 (libc, WASI
 
 ## Executive summary
 
-`ctk-c` compiles one C translation unit (C99/C11, freestanding) to a WebAssembly module. Everything downstream of a
+`ctk-c` compiles C11 programs to WebAssembly modules: in phase C1 one freestanding translation unit, and since phase
+C2 several translation units linked with a C library written in C (`apps/c/libc/`) into a WASI command, which three
+engines run (section "Phase C2" below). Everything downstream of a
 module already exists in this repository: apps/wasm decodes and validates it, interprets it (the reference
 interpreter), and compiles it to x86-64 (and, later, RV32). So the C compiler stops at a well-defined, checkable
 interface, and every module it produces can be checked by three independent things: apps/wasm's validator, apps/wasm's
@@ -317,17 +319,113 @@ checksums on the interpreter and natively; c-testsuite: 220 parse, 219 type-chec
 
 ## Seams for C2 and C3
 
-- **libc** goes in `apps/c/libc/` as C sources compiled by ctk-c (and headers in `apps/c/include/`), linked by
-  compiling them into the same module (ctk-c takes several input files and merges them as one program; static
-  symbols stay per file). Until then, an undefined function is an `env` import.
-- **WASI** functions are declared in libc's headers with `import_module("wasi_snapshot_preview1")` and
-  `import_name(…)`; the test host or an outside engine provides them.
-- **`main`** is driven by a `_start` in libc (C2); in C1 the host calls `main` directly.
+As planned at the end of C1, and what C2 made of them (details in the next section):
+
+- **libc** in `apps/c/libc/` as C sources compiled by ctk-c, linked into the same module. Done; its headers are in
+  `apps/c/libc/include/` (the freestanding ones stay in `apps/c/include/`), and a linker (`src/link.ts`) merges the
+  units after type checking, statics per file.
+- **WASI** functions declared with `import_module("wasi_snapshot_preview1")` and `import_name(…)`. Done, in
+  `libc/src/__libc.h`; the module imports only what the program reaches.
+- **`main`** driven by a `_start` in libc. Done: `libc/src/crt1.c`.
 - **Optimization (C3)** belongs in `src/opt.ts` as passes on the trees, or on apps/wasm's SSA IR after translation.
+
+## Phase C2: the C library, linking, WASI, conformance
+
+### The C library
+
+About 3,600 lines of C11 in `apps/c/libc/src/`, written for this compiler and nothing copied: the string and memory
+functions, ctype, errno and strerror, stdlib (conversions, qsort, bsearch, rand, div, atexit, exit, getenv), malloc,
+stdio (streams, printf, scanf, files), strtod, math, time, and the overflow helper behind GCC's
+`__builtin_*_overflow`. setjmp.h is an `#error`: wasm cannot save or unwind its own call stack without the exception
+handling proposal, which neither ctk-c nor apps/wasm implements.
+
+Four parts carry most of the weight:
+
+- **printf** (`printf.c`): one formatter writes through a callback for every member of the family. Floating-point
+  conversions are exact: a double is m * 2^e, so its decimal expansion is m * 2^e or m * 5^-e followed by -e
+  places, computed with multi-word integers in base 10^9 and rounded to the precision with ties to even. No
+  floating-point arithmetic is involved, so `%f`, `%e`, `%g` and `%a` print what glibc prints for every double
+  (tested on boundary cases, subnormals and 10^±308 in `test/libc/printf.c`).
+- **strtod** (`strtod.c`): correctly rounded decimal and hexadecimal input; a 64-bit first guess, then an exact
+  comparison with the halfway points in multi-word integers.
+- **malloc** (`malloc.c`): boundary tags, 160 segregated free lists, coalescing on free, and a top chunk that grows
+  with `memory.grow`. The heap starts at `__heap_base`, after the data and the stack.
+- **math** (`math.c`): the operations wasm has (sqrt, floor, …) are its instructions; the rest uses double-double
+  arithmetic where the last bits matter (exp and log cores, pow, Payne-Hanek reduction with 1280 bits of 2/pi).
+  Measured against x87 long double references on 4000 arguments per function (the ticket's
+  `scripts/15-math-accuracy.ts`): exp, exp2, expm1, log, log2, log10, pow, cbrt, sin and cos under 0.7 ulp and
+  98-100% correctly rounded; tan 1.9, atan and atan2 1.1, sinh 1.3, tanh 1.4, asinh 1.4, log1p 1.5, acos 2.1, acosh
+  2.1, atanh 2.2, asin 2.8 ulps. The full table, with glibc's figures, is in apps/c/README.md.
+
+Files: the WASI hosts here give a program no preopened directories, so `fopen` works on an in-memory file system
+that lives as long as the program (write a file, read it back, seek, rename, remove); the standard streams are WASI
+descriptors 0-2.
+
+The library is plain C11. Clang 18 compiles it for wasm32 too (`scripts/14-libc-clang.ts`, with rust-lld), which
+found two things only another compiler could: clang renames `main` on wasm (`__main_argc_argv`, `__main_void`), and
+it turns `__builtin_fmax` back into a call of `fmax` (infinite recursion inside fmax). Both are handled in the
+library under `#ifdef __clang__` / `#ifndef __ctk_c__`.
+
+### Linking
+
+`compileProgram(files)` analyzes each unit on its own, then `link()` unifies the external symbols by name with a
+static linker's rules: one definition per name, tentative definitions merged (as `-fcommon`), a function and a
+variable of one name are an error, conflicting wasm signatures are an error, and a definition in the program
+replaces the library's (whatever its type: the library's declarations of that name no longer count, as an archive
+member that is never pulled in). Codegen then generates the whole program at once, with each unit's string literals
+and statics, and only the functions reachable from `_start` (or from the exports). The library's analyzed units are
+cached between compilations in one process, which makes a corpus run of 1,700 programs affordable.
+
+### WASI and the three engines
+
+A program with `main` becomes a WASI preview1 command: `crt1.c`'s `_start` fetches the arguments, calls `main`, and
+passes its result to `exit` (atexit handlers, stream flushing, `proc_exit`). It runs on
+
+| Engine | Runs the module with | WASI from |
+|---|---|---|
+| interp | apps/wasm's reference interpreter | `src/wasi.ts` (node-free; output to callbacks) |
+| native | apps/wasm's x86-64 backend, as a shared object | `native/wasi-host.c`, built with `cc` |
+| wazero | wazero v1.9.0 (its compiler) | wazero's own, through `tools/wazero-run` |
+
+The three agree on stdout, stderr and exit code for every libc test program and every c-testsuite program they all
+run. A trap prints `wasm trap: <message>` and exits with 134 on all three; `abort()` exits with 134 without a message
+(`__wasi_proc_exit(134)`), so a harness can tell a failed assertion from a trap.
+
+### Conformance runs
+
+Both corpora are read in place and compiled by ctk-c; only the modules ctk-c produces are executed, and no test is
+copied into the repository.
+
+- **c-testsuite** (`scripts/12-c-testsuite.ts`, 220 programs; a program passes when it exits with 0 and its output
+  equals `N.c.expected`): 216 pass on the interpreter, 217 natively and 217 under wazero. The three
+  that fail everywhere: 00207 (a VLA) and 00213 (a label inside a statement expression) are refused; 00219 asks
+  `_Generic` to tell `const int *` from `int *`, and qualifiers are not part of ctk-c's types. 00040 (an 8-queens
+  search) exceeds the interpreter's 120-second limit.
+- **GCC's torture execution tests** (`scripts/13-gcc-torture.ts`, `gcc.c-torture/execute`, 1701 programs; pass =
+  exit 0, `abort()` = a wrong value): each test's DejaGnu directives are evaluated for wasm32-unknown-wasi; 57 do not apply. Of the 1644 that do,
+  1461 compile and 1455 pass, on the interpreter and natively alike. Refused as unsupported: 172 (inline assembly 69,
+  vector types 43, `_Complex` 21, VLAs 17, nested functions 12, others 10); other compile errors 10 (files outside
+  the directory 6, VLA parameters 2, a cast to a union, `__alignof__` of a function); one needs GCC's dead code
+  elimination (medce-1). The six that fail are not ctk-c bugs: three compute with `unsigned long long : 40`
+  bit-fields in 40 bits as GCC does (implementation-defined), one relies on GCC treating `llabs` as a builtin despite
+  the test's own definition, one needs qualifiers in types (`__builtin_types_compatible_p`), and one calls a function
+  through a pointer of another type, which `call_indirect` refuses with a trap.
+
+Wrong code found by the two corpora and fixed (each with a regression test): a register-allocation failure in
+apps/wasm's backend on edge arguments (a real bug outside apps/c, fixed with its own test), bit-field promotion,
+over-aligned variadic structs, the evaluation order of `x op= f()` where f changes x, `__builtin_constant_p` of an
+address, `return;` in a non-void function, `fclose` of a reopened standard stream, raw non-UTF-8 bytes in string
+literals, and a sema loop on `{ .m = 0 }` with a union member. GCC attributes that change a program's meaning and
+that ctk-c had been ignoring (`vector_size`, `scalar_storage_order`, `cleanup`, `constructor`, `destructor`,
+`transparent_union`, `alias`) are now errors, so such tests count as unsupported instead of passing or failing by
+accident.
 
 ## Deviations from clang (documented)
 
-- `long double` is `double`.
+- `long double` is `double` (`__LDBL_*__` say so).
+- A struct passed through `...` is copied into the variadic buffer by value (clang's wasm32 ABI passes a pointer
+  to a copy). Within ctk-c, caller and callee agree; objects of the two compilers cannot be mixed.
+- `main` keeps its name (clang renames it to `__main_argc_argv` or defines `__main_void`).
 - Single-scalar structs are passed and returned in memory (clang: as the scalar).
 - Float-to-integer conversion saturates (clang guards the conversion and produces `INT_MIN` for out-of-range values).
 - Struct copies use `memory.copy`/`memory.fill` (bulk memory), where clang (generic CPU) calls `memcpy`/`memset`.

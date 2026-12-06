@@ -11,12 +11,20 @@ Topics:
 DocType: reference
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/wasm/src/ir.ts
+      Note: the wasm-simd fragment, accessWidth
+    - Path: repo://apps/wasm/src/opcodes.ts
+      Note: 0xFD table, SIMD map to IR kinds, simdName
+    - Path: repo://apps/wasm/src/simd.ts
+      Note: v128 representation and the semantics tables
+    - Path: repo://apps/wasm/test/simd.test.ts
+      Note: unit tests of the SIMD semantics and pipeline
 ExternalSources: []
-Summary: "How apps/wasm's IR represents WebAssembly SIMD: the v128 value, the 18 op kinds and their attributes, memory accesses and bounds checks, NaN rules, and what the backends (S2 x86-64, S3 RV32, S4 PIE) must lower."
+Summary: 'How apps/wasm''s IR represents WebAssembly SIMD: the v128 value, the 18 op kinds and their attributes, memory accesses and bounds checks, NaN rules, and what the backends (S2 x86-64, S3 RV32, S4 PIE) must lower.'
 LastUpdated: 2026-12-06T08:23:53.326339502-05:00
-WhatFor: "The contract between the front end (S1) and the backends that lower SIMD."
-WhenToUse: "Before writing a SIMD lowering, a pass that meets SIMD ops, or a runtime/ABI change for v128."
+WhatFor: The contract between the front end (S1) and the backends that lower SIMD.
+WhenToUse: Before writing a SIMD lowering, a pass that meets SIMD ops, or a runtime/ABI change for v128.
 ---
 
 # SIMD in the IR

@@ -1,0 +1,122 @@
+---
+Title: 'Diary: x86-64 backend'
+Ticket: CTK-006
+Status: active
+Topics:
+    - compiler
+    - typescript
+    - wasm
+DocType: log
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: "Phase 2 of CTK-006: the x86-64 backend (machine IR, selection, register allocation, emission), the native runtime, the native spec runner, the benchmarks with ours and ours-checked"
+LastUpdated: 2026-12-05T21:25:48.304802118-05:00
+WhatFor: ""
+WhenToUse: ""
+---
+
+# Diary: x86-64 backend
+
+The diary of phase 2 of CTK-006 (the x86-64 backend of `apps/wasm`), kept by the backend agent. Steps are in
+chronological order. The main agent's diary is `01-diary.md`; phases 0 and 1 have their own.
+
+## Step 1: The task, what exists, and the design of the backend
+
+I read the design doc (sections 3.3, 3.4, 4, 6), the reference on wazero's amd64 code, the app README and the
+header of `src/ir.ts`, the bench README (the plug-in contract), the front-end diary (its toolkit findings), the root
+`AGENTS.md`, the toolkit README and the guide sections on `tk.frag.edges`, `tk.frag.machine` and `tk.lower`, and the
+toolkit's `lower.ts`, `frag.ts` and the block/function parts of `ir.ts`. From those I fixed the backend's design
+before writing code; it is recorded below so the later steps can refer to it.
+
+### Prompt Context
+**User prompts (verbatim), as relayed by the main agent:**
+1. "I want to build a competitive with wazero WASM to riscv32 compiler, using our toolkit. How?"
+2. "can we add a x86-64 backend then first, maybe for the wasm compiler. i don't care about compile time so much at
+   first but about the speed of the result"
+3. "let's plan out a riscv32 backend too, which we can then implement once we are satisfied with our performance"
+
+**Assistant interpretation:** I am the backend agent for phase 2: a machine IR (`tk.ir` with `tk.frag.machine`,
+GPR and XMM virtual registers), selection with `tk.lower`, a register allocator that handles tied operands, fixed
+registers and call clobbers, edges as parallel copies with critical edges split, block layout, GNU `as` output linked
+by `cc`; a C runtime (8 GiB guard region, signal-based traps, globals, tables, segments, imports); the spec suite run
+natively; every benchmark under `--extra ours=DIR` and a checked build `ours-checked`; and the RV32-driven
+requirements: target-independent machinery apart from x86-64, bounds checks as an IR legalization with `eval`, the
+runtime ABI written down, the compiler core free of node-only APIs.
+**Inferred user intent:** A first native code generator that is correct by the whole spec suite and measured on the
+benchmarks, shaped so that phase 3 (performance) and phase 4 (RV32) build on it rather than around it.
+**Commit (code):** N/A (no code yet)
+
+### What I did
+- Read the documents listed above; checked the tools: `cc` (gcc 13.3), GNU as 2.42, node v24.18.0, the spec data in
+  `$(go env GOMODCACHE)`, and the CPU flags (`sse4_1`, `popcnt`, `abm` for `lzcnt`, `bmi1` for `tzcnt`).
+- Created this diary with `docmgr doc add --ticket CTK-006 --doc-type log --title "Diary: x86-64 backend"`.
+
+### Why
+- The toolkit is thin where a backend needs most (no register allocator, no liveness, `tk.lower` carries over only
+  the `cfg` terminators): the design has to say what lives in the app, and where.
+
+### What worked
+- N/A (reading only).
+
+### What didn't work
+- N/A
+
+### What I learned
+- `tk.lower` lowers blocks in reverse postorder and carries over only `br`/`cbr`/`ret` of `tk.frag.cfg`; an IR on
+  `tk.frag.edges` needs cases for `arg`, `jump`, `br`, `switch`, `ret`. A block's parameters are its leading `arg`
+  values, so lowering each `arg` with `b.params(b.current, 1)` keeps their order.
+- `module.run` interprets `arg` values from the edge, so a machine IR on `edges` could be run too if its ops had
+  `eval`; I do not give the x64 ops `eval` in this phase (see Technical details).
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- The design decisions below, before they are built on.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- N/A
+
+### Technical details
+The design, as fixed before coding:
+
+- **Layout of the code.** `src/backend/common/`: liveness on register nodes, the register allocator (iterated
+  register coalescing, George and Appel 1996, parametric over register classes, precoloured nodes, tied operands and
+  clobbers given as data), critical-edge splitting, parallel-copy sequentialization, block layout, the frame
+  skeleton. `src/backend/x64/`: the machine IR, selection (`tk.lower`), the target description for the allocator,
+  emission of GNU `as` text. `src/backend/legalize.ts`: IR-to-IR passes on the wasm IR (the bounds-check op).
+  `src/native/`: everything that runs `cc` or processes (node-only). The compiler core returns strings.
+- **Machine IR.** SSA with block parameters (`tk.frag.edges` + `tk.frag.machine`): one value is one virtual register
+  of class `g` (GPR) or `x` (XMM). Fixed registers are values *precoloured* in `tk.regs` (a copy into `rdi` before a
+  call, the call's result in `rax`); selection copies them into fresh values right away, so precoloured values live
+  for one instruction. A two-address op gets a copy of its first operand, unioned with its result into one node.
+  Flags never live across machine ops: compare-and-branch, compare-and-set and compare-and-move are single ops.
+- **Register allocation.** Iterated register coalescing on nodes (precoloured registers, and unions of values),
+  with the block parameters' edge copies as coalescing candidates; spilling rewrites the machine IR with reload and
+  store values and starts again. After allocation every edge's copies are a parallel copy, sequentialized at
+  emission (at the end of a single-successor predecessor, else at the start of a single-predecessor successor;
+  critical edges with arguments are split before allocation).
+- **Registers.** `r15` holds the linear memory's base (pinned); `r11` and `xmm15` are scratch for emitted sequences;
+  `rsp` is the stack pointer. 12 GPRs and 15 XMMs are allocatable.
+- **Calling convention inside the module:** SysV x86-64 (arguments in `rdi, rsi, rdx, rcx, r8, r9` and `xmm0–7`,
+  then the stack; `rbx, rbp, r12–r15` callee-saved), plus: `r15` must hold the callee's memory base, and a function
+  with more than one result takes a hidden first argument, a pointer to 8-byte result slots. Calls to imports and
+  indirect calls go through a function object `{code, membase, type id}`: the caller loads `r15` from it, calls, and
+  reloads its own `r15`. A host function is a plain SysV C function in such an object.
+- **Instance data** is static data of the module's shared object, addressed RIP-relative: one shared object is one
+  instance (the spec runner copies a `.so` to load a module twice). Defined globals live there; imported globals,
+  memories, tables and functions are pointers there. A descriptor symbol tells the runtime all of it.
+- **Runtime.** `runtime.c`, built as a shared library that module objects link against (one signal handler and one
+  table of canonical signature ids per process): 8 GiB `PROT_NONE` reservations, `mprotect` on grow, a
+  `SIGSEGV`/`SIGFPE`/`SIGBUS` handler on an alternate stack that turns a fault in compiled code into a trap
+  (`siglongjmp`), explicit traps through `ctkw_trap(code)`; instantiation from the descriptor; exports as entries that
+  take an array of 8-byte slots, so a host can call any signature.
+- **Bounds checks:** a legalization pass on the wasm IR inserts `mem.check(addr) {offset, bytes}` before each access;
+  its `eval` traps as the access would, so the interpreter runs the legalized IR and the spec suite checks the pass.
+- **Why no `eval` on the x64 ops:** the native spec runner is the oracle for selection, allocation and emission
+  together; evals for ops with fixed registers and flags would double the selection work for little extra coverage.

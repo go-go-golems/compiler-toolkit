@@ -55,6 +55,9 @@ serves several targets, and freezing one target's output blocks improvements tha
 - **What is reported, not gated,** is speed and size. A change that plausibly moves them says so with measurements,
   taken with the application's documented protocol (timed runs on a quiet machine, a cycle model, a board), and the
   diary records them. A slower result is a finding to explain, not a failed gate.
+- **Where:** the gates run on uu with `tools/uu/gates.sh` (counts in `tools/uu/gates.expected`); timed runs go
+  through `tools/bench` on uu's reserved CPU (`tools/bench/uu.sh`), never on the laptop. `tools/uu/README.md` is the
+  machine's protocol.
 - **Which outputs changed** is a useful diagnostic (a script that lists the modules whose code differs before and
   after, with the reason for each), never a requirement.
 

@@ -1,7 +1,7 @@
 ---
 Title: 'apps/wasm: signed ranges, exact address folding, and a loop vectorizer for scalar Wasm'
 Ticket: CTK-013
-Status: active
+Status: complete
 Topics:
     - compiler
     - webassembly
@@ -12,7 +12,7 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: ""
-LastUpdated: 2026-12-06T11:17:51.27512342-05:00
+LastUpdated: 2026-12-06T17:38:58.293355079-05:00
 WhatFor: ""
 WhenToUse: ""
 ---

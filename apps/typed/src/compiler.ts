@@ -12,13 +12,14 @@ import { compile, type Project } from './project.ts';
 import { optimize, type PassStep } from './passes/pipelines.ts';
 import { emit, image, listing, select } from './backend/index.ts';
 
-export function compiler(project: Project, pipeline = 'r0') {
+/** `pipeline`: a pipeline's name or a list of pass names; `trace` keeps the program after each pass that changed it */
+export function compiler(project: Project, pipeline: string | readonly string[] = 'r0', opts: { trace?: boolean } = {}) {
   return tk
     .graph('typed -> rv32')
     .node('project', () => project)
     .node('pipeline', () => pipeline)
     .node('r0', ['project'], (p: Project) => compile(p))
-    .node('optimized', ['r0', 'pipeline'], (m: TypedModule, name: string) => optimize(m, name))
+    .node('optimized', ['r0', 'pipeline'], (m: TypedModule, p: string | readonly string[]) => optimize(m, p, opts))
     .node('rv32', ['optimized'], (o: { module: TypedModule }) => select(o.module))
     .node('machine', ['rv32'], (rv: any) => emit(rv))
     .node('image', ['rv32', 'machine'], (rv: any, m: any) => image(rv, m))

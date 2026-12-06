@@ -289,3 +289,120 @@ r0, all 51 projects (Candela too) agree with the evaluator: 18575 cases, 105 inc
 
 ### Technical details
 - Scratch registers never allocated: t3-t6, ft8-ft11. Pools: t0-t2, a0-a7 / s0-s11; ft0-ft7, fa0-fa7 / fs0-fs11.
+
+## Step 4: The passes, the analyses and the pipelines (O1, O2, O2+, speed, loops, checks, broken) and the by-name passes
+
+The `typed` IR now has the workbench's optimizer: four analyses as `tk.analysis` values, the ten passes of O1 and O2
+(two of them `tk.rules` sets), the seven passes only `speed` uses, the seven passes that run by name, and the pipelines.
+I wrote the analyses, the pass wrapper and the O1/O2 passes; two forks of me ported the speed passes (diary
+`log/02-diary-speed-passes.md`) and the by-name passes (`log/03-diary-named-passes.md`) in parallel, each in its own
+files. Every pipeline keeps the meaning on every corpus project, Candela and chess-search included, and every image
+agrees with the evaluator (numbers below).
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Step 4 of the plan: the O2 and speed pipelines (and the passes they use), with tests
+that each keeps the meaning and that the images agree.
+**Inferred user intent:** The optimizer is the bulk of a real compiler; it must be on the toolkit, not beside it.
+**Commit (code):** (this step's commit) — "CTK-005: apps/typed passes and pipelines: analyses, O1/O2, speed, by-name passes"
+
+### What I did
+- `src/passes/analyses.ts`: `liveness` and `reaching` (each a `tk.analysis` over `tk.std.dataflow` with
+  `tk.lattice.sets`), `ranges` (intervals of i32 locals; `tk.std.dataflow` over a `tk.view.graph` whose nodes are the
+  blocks plus one node per arm of a two-way branch, whose transfer narrows the condition's locals; widening at loop
+  heads), `ssa` (a single-assignment view: phis at the iterated dominance frontier, renaming over the dominator tree
+  of `tk.std.dominators`, a virtual entry definition per local), and `evalRange`/`refine`.
+- `src/passes/pass.ts`: `fnPass` (`tk.pass(…).run`), `modulePass` (`.module`), `rulesPass` (`.rules(…)` then a sweep of
+  the replaced trees), and `checkTrees`, the tree invariants as a list of problems.
+- `src/passes/basic.ts`: cfg, fold and simplify (`tk.rules`: a rule per operator, generated in loops), constprop, dce,
+  licm, lvn, strength, bce, subst (`substBody(f, loads)`), div-to-shift; helpers `stmtOf`, `hasEffect`, `newLocal`,
+  `jumpInstead`.
+- `src/passes/pipelines.ts`: `PASSES` (from `O2_PASSES`, `SPEED_PASSES`, `NAMED_PASSES`), `PIPELINES` (r0, O0, O1, O2,
+  O2+, speed, loops, checks, broken), `optimize(mod, pipelineOrPasses, { trace })` on a clone.
+- Forks: `speed.ts`, `speed-inline.ts`, `speed-guards.ts` (inline, thread, copies, guards, subst-mem, identities,
+  rotate); `named.ts`, `named-*.ts` (sccp, pe, specialize, promote, webs, bcm, dfe).
+- CLI: `-p` takes a pipeline or a comma list of passes (an unknown name exits 2 with the lists), `--passes`,
+  `--stages` traces through `compiler(project, pipeline, { trace })`; `--ssa` prints the SSA view, `--regs` the
+  allocation (`allocationText` in `backend/index.ts`), `--fn NAME` limits any printout to one function. `scripts/corpus.ts`: `--skip`, pass lists joined
+  by `:`, `checkTrees` after each pipeline, image bytes and instructions run per pipeline (`imageAgrees` now counts
+  `instructions`).
+- Tests: `test/passes.test.ts` (6), the forks' `test/speed.test.ts` (5) and `test/named.test.ts` (9).
+- Ticket scripts: `06-pass-effects.ts` (which projects each pass changes; sizes per pipeline),
+  `07-workbench-pass-effects.mjs` (the same on the workbench, read-only), the forks' `08-named-passes-sweep.ts`,
+  `09-speed-passes-sweep.ts`, `10-speed-pipeline-steps.ts`.
+
+### Why
+- One wrapper per body kind keeps each pass a real `tk.pass` (named, described, recorded in the change log by name)
+  while still answering "did it change anything", which `--stages` and the pipelines report.
+- fold and simplify are rule sets because they are exactly what `tk.rules` is: local patterns over op trees. The
+  replacement is built before the matched value, so the trees stay contiguous; what a rewrite leaves unused is swept.
+- `ranges` needs a value per *edge* (a branch narrows `i` on one arm only); `tk.std.dataflow` has no edge transfer,
+  so the graph it solves has a node per branch arm. That is a view, not a toolkit change.
+
+### What worked
+- Each O1/O2 pass alone on 49 projects (all but Candela and chess-search): 3396 cases agree, 4 inconclusive, none
+  wrong; O1 and O2 the same (`node --conditions=ctk-source scripts/corpus.ts --pipelines cfg,…,subst,O1,O2 --skip
+  candela,chess-search`).
+- Which projects each pass changes, against the workbench (`06-pass-effects.ts`, `07-workbench-pass-effects.mjs`):
+  fold 15/15, simplify 37/37, constprop 8/8, dce 3/3, licm 11/11, strength 2/2, div-to-shift 12/12 (the workbench
+  rejects 6 of its 12 with its meaning contract), lvn 9/7, bce 11/10, cfg 14/29, subst 35/16. The cfg and subst
+  differences come from the front ends: the workbench lifts the corpus through its Wasm front end, which expands a
+  checked address into a capacity load, a branch over `unreachable`, a shift and an add (more blocks for cfg to
+  merge, temporaries read twice that subst leaves); this port lifts the tape, which keeps `caddr`.
+- Sizes over the 49 projects: r0 5671 IR values and 16176 image bytes; O1 5239 / 15688; O2 5077 / 15076; O2+
+  5051 / 15044; speed 5186 / 14180.
+- pe's follow-up chain on bytecode-vm (pe cfg promote webs, speed, webs, subst ×4, dce cfg): `runVm__entry_0` and
+  `runVm__entry_34` end with 3 blocks each, as the workbench's notes expect; trees, meaning and image all hold.
+- `npm test`: 33 tests pass in 7.1 s; the root `npm test` runs the toolkit's and this app's.
+- `npm run test:corpus` (r0, O2, speed on all 51 projects): every project ok in 2 min 20 s; Candela 124.5 s,
+  chess-search 7.1 s. r0: 18575 cases agree, 105 inconclusive, of 18680; O2: 18576 / 104; speed: 18576 / 104;
+  none wrong. Each pipeline's program also agrees with r0 by the evaluator (programAgrees) and keeps the trees.
+
+### What didn't work
+- `scripts/corpus.ts --pipelines cfg,…`: `cfg: Cannot read properties of null (reading 'forEach')` on most projects —
+  `ret` and `trap` have `targets === null`, not `[]`. Fixed with `t.targets ?? []` (cfg and licm).
+- The same run: `strength: dataflow: no fixpoint after 100000 visits (is transfer monotone? does the lattice need
+  widen?)` on lz-roundtrip, regex-nfa, sha-chacha, sort. My widen widened the *new* join from the predecessors
+  against the old value, so a head's interval could shrink and grow again. Fixed: widen `join(old, new)`.
+- `npm run test:corpus`: `FAIL candela … speed: dataflow: no fixpoint after 100000 visits`. After two levels of
+  inlining, `tracePath` has 797 nodes and 1324 locals; threshold widening (31 steps per bound) multiplies across
+  nested loops. Fixed: after twelve visits of a head, a growing bound goes straight to the limit; `tracePath` then
+  settles in 17779 visits.
+- On the same function constprop took 14.7 s: `reaching` kept a copy of the whole reaching set (one entry per local
+  and more) per statement. Queries now walk back in the block to the last `set` of the local, else read the block's
+  entry definitions grouped by local; `ranges` computes the per-statement environments of a block only when a query
+  needs them, and its transfer copies the map once per visit. constprop 5.96 s, strength 4.55 s, bce 3.99 s on the
+  inlined Candela.
+- `test/passes.test.ts`: `Error: no pipeline "broken"; pipelines: r0, O0, O1, O2, O2+, speed, loops, checks` (added
+  `broken`), and `actual: [ 0, 0 ], expected: [ 0, 9 ]` (the test picked the entry block, which also sets `i`; it now
+  takes the loop test's arm).
+
+### What I learned
+- `replaceWith` erases the value but not its operands; a rewrite that drops an operand tree leaves it dangling until a
+  sweep. A tree that may trap or call must never be dropped that way (the `pure` conditions of `mul-0`, `and-0`).
+- `moveTo(block)` puts a value before the block's terminator, or last when there is none: merging a block is erasing
+  the jump and moving every value of the successor in order.
+
+### What was tricky to build
+- lvn: after `first` and `v` are replaced by reads of the new local, the statement holding `first` no longer contains
+  its tree, so the tree moves in front of that statement's (new) first value and the `set` goes between.
+- licm in nested loops: loops run outermost first, so a preheader made for an inner loop never lies inside a loop
+  still to be processed (whose stale body list would miss its new `set`), and `assigned` is recomputed per loop.
+
+### What warrants a second pair of eyes
+- bce has two additions of this port: a checked address `caddr buf, i` under a proving branch becomes
+  `buf + (i << 1)`, and a check against a constant (a frame array's) goes when ranges alone prove `0 <= i < N`.
+- The by-name `specialize` and `pe` take their bindings from the project's inputs for functions no other function
+  calls (see log/03): sound only for a host that calls those entries with the project's inputs.
+
+### What should be done in the future
+- `reaching` still solves over sets holding a definition per local; a bit-vector lattice would make constprop on very
+  large functions cheap.
+
+### Code review instructions
+- `src/passes/analyses.ts`, `pass.ts`, `basic.ts`, `pipelines.ts`; `npm test`; `npm run typed -- corpus/strength -p O2
+  --stages`; `npm run test:corpus`.
+
+### Technical details
+- Widening: thresholds 0, ±2^k (k < 31), the limits; from the 4th visit of a head (workbench: widenAfter 3) through
+  the thresholds, from the 13th straight to the limits.

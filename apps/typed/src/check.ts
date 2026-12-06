@@ -11,6 +11,8 @@ export interface CheckReport {
   agree: number;
   inconclusive: number;
   failures: string[];
+  /** imageAgrees: the image's instructions over the cases that agree (what a pipeline saves at run time) */
+  instructions?: number;
 }
 
 const describe = (r: RunResult) => (r.trap ? `trap (${r.trap})` : JSON.stringify(r.result));
@@ -22,15 +24,17 @@ export function imageAgrees(
 ): CheckReport {
   const count = opts.count ?? 40,
     seed = opts.seed ?? 7;
-  const report: CheckReport = { cases: 0, agree: 0, inconclusive: 0, failures: [] };
+  const report: CheckReport = { cases: 0, agree: 0, inconclusive: 0, failures: [], instructions: 0 };
   for (const name of opts.fns ?? mod.fns.map(f => f.name))
     for (const c of casesFrom(mod, name, { count, seed })) {
       report.cases++;
       const e = evaluate(mod, name, c.args, c.memory, { limit: opts.limit ?? 2e4 });
       const g = runImage(image, name, c.args, c.memory, { limit: opts.imageLimit ?? 2e5 });
       if (e.limit || g.limit) report.inconclusive++;
-      else if (agrees(e, g)) report.agree++;
-      else if (report.failures.length < 5)
+      else if (agrees(e, g)) {
+        report.agree++;
+        report.instructions! += g.steps;
+      } else if (report.failures.length < 5)
         report.failures.push(`${name}#${c.n} (${c.args.join(', ')}): expected ${describe(e)}, got ${describe(g)}`);
     }
   return report;

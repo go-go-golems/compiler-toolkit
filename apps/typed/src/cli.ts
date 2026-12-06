@@ -2,10 +2,14 @@
 //
 //   npm run typed -- <project dir | file.typed> [options]
 //
-//   -p, --pipeline NAME   r0 (default: the project's pipeline), O1, O2, speed, …; --pipelines lists them
+//   -p, --pipeline NAME   r0 (default: the project's pipeline), O1, O2, speed, …, or passes: cfg,fold,dce
+//   --pipelines           list the pipelines; --passes lists the passes
 //   --ir                  print the program after the front end (r0) and after the pipeline
 //   --stages              print the program after each pass that changed it
+//   --ssa                 print the single-assignment view of the optimized program (phis, definitions, reads)
 //   --rv32                print the selected machine IR (virtual registers)
+//   --regs                print the register allocation (each local's and temporary's location and interval)
+//   --fn NAME             print only function NAME (with --ir, --stages, --ssa, --rv32, --regs, --listing)
 //   --listing             print the image's assembly
 //   -o, --out FILE        write the image: FILE (the code) and FILE.json (entries and signatures)
 //   --run FN ARGS…        run FN on the image and in the evaluator (i32 arguments; f32 as 1.5f)
@@ -16,13 +20,14 @@
 import { writeFileSync } from 'node:fs';
 import { readProject, CompileError } from './project.ts';
 import { compiler } from './compiler.ts';
-import { PIPELINES } from './passes/pipelines.ts';
+import { PASSES, PIPELINES } from './passes/pipelines.ts';
 import { evaluate } from './eval.ts';
-import { runImage, type Rv32Image } from './backend/index.ts';
+import { allocationText, runImage, type Rv32Image } from './backend/index.ts';
+import { ssa, type SsaView } from './passes/analyses.ts';
 import { imageAgrees } from './check.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { formatF32, toBits } from './f32.ts';
-import { metaOf, type TypedModule } from './ir.ts';
+import { localName, metaOf, stmtsOf, treeOf, type TypedModule } from './ir.ts';
 
 function main(argv: string[]): number {
   const opts: Record<string, string | boolean> = {};
@@ -31,6 +36,7 @@ function main(argv: string[]): number {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '-p' || a === '--pipeline') opts.pipeline = argv[++i];
+    else if (a === '--fn') opts.fn = argv[++i];
     else if (a === '-o' || a === '--out') opts.out = argv[++i];
     else if (a === '--run') {
       run = argv.slice(i + 1);
@@ -42,13 +48,23 @@ function main(argv: string[]): number {
     for (const [k, v] of Object.entries(PIPELINES)) console.log(`${k.padEnd(10)} ${v.join(' ') || '(no passes)'}`);
     return 0;
   }
+  if (opts.passes) {
+    for (const [k, p] of Object.entries(PASSES)) console.log(`${k.padEnd(12)} ${p.about}`);
+    return 0;
+  }
   if (!path) {
     console.error('usage: typed <project dir | file.typed> [-p pipeline] [--ir] [--stages] [--rv32] [--listing] [-o file] [--check] [--run fn args…]');
     return 2;
   }
   const project = readProject(path);
   const pipeline = String(opts.pipeline ?? project.meta.pipeline ?? 'r0');
-  const build = compiler(project, PIPELINES[pipeline] ? pipeline : 'r0');
+  const passes = PIPELINES[pipeline] ? pipeline : pipeline.split(',');
+  for (const p of typeof passes === 'string' ? [] : passes)
+    if (!PASSES[p]) {
+      console.error(`no pipeline or pass "${p}"; pipelines: ${Object.keys(PIPELINES).join(', ')}; passes: ${Object.keys(PASSES).join(', ')}`);
+      return 2;
+    }
+  const build = compiler(project, passes, { trace: !!opts.stages });
   try {
     build.get('r0');
   } catch (e) {
@@ -58,14 +74,17 @@ function main(argv: string[]): number {
     }
     throw e;
   }
+  const show = (text: string) => console.log(typeof opts.fn === 'string' ? onlyFn(text, opts.fn) : text);
   const opt = build.get('optimized') as { module: TypedModule; steps: { pass: string; changed: boolean; text?: string }[] };
-  if (opts.ir) console.log(`;; ${project.id} at r0\n${build.get('r0')}\n`);
+  if (opts.ir) show(`;; ${project.id} at r0\n${build.get('r0')}\n`);
   if (opts.stages)
-    for (const s of opt.steps) console.log(`;; after ${s.pass}${s.changed ? '' : ' (no change)'}\n${s.text ?? ''}`);
-  if (opts.ir) console.log(`;; ${project.id} after ${pipeline}\n${opt.module}\n`);
-  if (opts.rv32) console.log(String(tk.std.asm(build.get('rv32') as any)));
+    for (const s of opt.steps) show(`;; after ${s.pass}${s.changed ? '' : ' (no change)'}\n${s.text ?? ''}`);
+  if (opts.ir) show(`;; ${project.id} after ${pipeline}\n${opt.module}\n`);
+  if (opts.ssa) show(ssaText(opt.module));
+  if (opts.rv32) show(String(tk.std.asm(build.get('rv32') as any)));
+  if (opts.regs) show(allocationText(build.get('rv32') as any, build.get('machine') as any));
   const img = build.get('image') as Rv32Image;
-  if (opts.listing) console.log(build.get('listing'));
+  if (opts.listing) show(build.get('listing') as string);
   if (typeof opts.out === 'string') {
     writeFileSync(opts.out, img.code);
     writeFileSync(opts.out + '.json', JSON.stringify({ program: img.program, entries: img.entries, fns: img.fns }, null, 2) + '\n');
@@ -96,11 +115,55 @@ function main(argv: string[]): number {
     console.log(`evaluator: ${show(e)}  (${e.steps} statements)`);
     console.log(`image:     ${show(g)}  (${g.steps} instructions)`);
   }
-  if (!opts.ir && !opts.stages && !opts.rv32 && !opts.listing && !opts.out && !opts.check && !run)
+  if (!opts.ir && !opts.stages && !opts.ssa && !opts.rv32 && !opts.regs && !opts.listing && !opts.out && !opts.check && !run)
     console.log(
       `${project.id}: ${opt.module.fns.length} functions, pipeline ${pipeline}, image ${img.code.length} bytes`,
     );
   return 0;
+}
+
+/**
+ * one function's part of a printed program: from the line that starts it (`fn NAME(`, `fn NAME`, `NAME:`) to the next
+ * line that starts another; `;;` headings stay
+ */
+function onlyFn(text: string, name: string): string {
+  const starts = (l: string) => /^(fn [\w$]+|[\w$]+:)/.test(l);
+  const mine = (l: string) => l.startsWith(`fn ${name}(`) || l === `fn ${name}` || l.startsWith(`${name}:`);
+  const out: string[] = [];
+  let on = false;
+  for (const l of text.split('\n')) {
+    if (l.startsWith(';;')) out.push(l);
+    else if (starts(l)) {
+      on = mine(l);
+      if (on) out.push(l);
+    } else if (on) out.push(l);
+  }
+  return out.join('\n');
+}
+
+/** the single-assignment view of each function: per block its phis, then what each statement defines and reads */
+function ssaText(mod: TypedModule): string {
+  const out: string[] = [];
+  for (const f of mod.fns) {
+    const S = f.get(ssa as any) as SsaView;
+    const nm = (n: string) => {
+      const [l, k] = n.split('.');
+      return `${localName(f, +l)}.${k}`;
+    };
+    out.push(`fn ${f.name}`);
+    for (const b of f.blocks) {
+      const lines: string[] = [];
+      for (const p of S.phis.get(b) ?? [])
+        lines.push(`${nm(p.name)} = phi(${[...p.args].map(([from, n]) => `${from ? from.name : 'entry'}: ${nm(n)}`).join(', ')})`);
+      for (const s of stmtsOf(b)) {
+        const reads = s.args.flatMap(t => treeOf(t as any)).filter(x => x.kind === 'get').map(x => nm(S.uses.get(x as any)!));
+        const def = S.defs.get(s);
+        lines.push(`${s.kind}${def ? ` ${nm(def)}` : ''}${reads.length ? ` <- ${reads.join(' ')}` : ''}`);
+      }
+      out.push(`  ${b.name}:`, ...lines.map(l => `    ${l}`));
+    }
+  }
+  return out.join('\n');
 }
 
 process.exitCode = main(process.argv.slice(2));

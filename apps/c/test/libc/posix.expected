@@ -1,0 +1,66 @@
+open for writing: ok
+write(fd, "0123456789", 10)                    = 10 
+lseek(fd, 0, SEEK_CUR)                         = 10 
+lseek(fd, 2, SEEK_SET)                         = 2 
+write(fd, "XY", 2)                             = 2 
+read(fd, buf, 4)                               = -1 EBADF
+close(fd)                                      = 0 
+close(fd)                                      = -1 EBADF
+read(fd, buf, sizeof buf - 1)                  = 10 
+contents [01XY456789]
+read(fd, buf, sizeof buf - 1)                  = 0 
+write(fd, "z", 1)                              = -1 EBADF
+pread(fd, buf, 3, 4)                           = 3 
+pread [456]
+lseek(fd, -3, SEEK_END)                        = 7 
+lseek(fd, -30, SEEK_SET)                       = -1 EINVAL
+fstat(fd, &st)                                 = 0 
+fstat: regular 1, directory 0, size 10
+lseek(fd, 0, SEEK_SET)                         = 0 
+write(fd, "AB", 2)                             = 2 
+ftruncate(fd, 5)                               = 0 
+fstat(fd, &st)                                 = 0 
+size after ftruncate 5
+pwrite(fd, "pq", 2, 3)                         = 2 
+pread(fd, buf, 8, 0)                           = 5 
+after pwrite [01Xpq]
+open("p1.txt", O_WRONLY | O_CREAT | O_EXCL, 0644) = -1 EEXIST
+open("missing.txt", O_RDONLY)                  = -1 ENOENT
+stat("p1.txt", &st)                            = 0 
+stat: regular 1, size 5
+stat("missing.txt", &st)                       = -1 ENOENT
+access("p1.txt", R_OK)                         = 0 
+access("missing.txt", F_OK)                    = -1 ENOENT
+mkdir("pdir", 0755)                            = 0 
+mkdir("pdir", 0755)                            = -1 EEXIST
+stat("pdir", &st)                              = 0 
+stat pdir: directory 1
+write(fd, "inner", 5)                          = 5 
+open("p1.txt/x", O_RDONLY)                     = -1 ENOTDIR
+rmdir("pdir")                                  = -1 ENOTEMPTY
+unlink("pdir")                                 = -1 EISDIR
+open a directory: ok
+read(fd, buf, 4)                               = -1 EISDIR
+rename("pdir/inner.txt", "moved.txt")          = 0 
+rmdir("pdir")                                  = 0 
+rmdir("pdir")                                  = -1 ENOENT
+rename("moved.txt", "p1.txt")                  = 0 
+read(fd, buf, sizeof buf - 1)                  = 5 
+after rename [inner]
+lseek(fd, 6, SEEK_SET)                         = 6 
+write(fd, "!", 1)                              = 1 
+lseek(fd, 0, SEEK_SET)                         = 0 
+read(fd, buf, sizeof buf)                      = 7 
+0 0 0 0 0 0 33 
+fseek(f, 0, SEEK_END)                          = 0 
+getline 8 []
+getline 9 [line two]
+getline 5 [three]
+fclose(f)                                      = 0 
+remove("hole.bin")                             = 0 
+remove("p1.txt")                               = 0 
+remove("p1.txt")                               = -1 ENOENT
+mkdir("d2", 0755)                              = 0 
+remove("d2")                                   = 0 
+stat("d2", &st)                                = -1 ENOENT
+[exit 0]

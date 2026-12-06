@@ -1,5 +1,5 @@
 /* stdio.h — ctk-c's C library. Three streams on WASI file descriptors 0, 1 and 2 (stdout is line-buffered, stderr
-   unbuffered); fopen opens files of an in-memory file system that lasts as long as the program (libc/src/stdio.c). */
+   unbuffered); fopen opens files through the directories the WASI host preopens (libc/src/stdio.c, fd.c). */
 #ifndef __CTK_STDIO_H
 #define __CTK_STDIO_H
 #include <stddef.h>
@@ -76,4 +76,10 @@ int remove(const char *path);
 int rename(const char *from, const char *to);
 FILE *tmpfile(void);
 char *tmpnam(char *s);
+/* POSIX */
+FILE *fdopen(int fd, const char *mode);
+int fseeko(FILE *f, long long off, int whence);
+long long ftello(FILE *f);
+long getdelim(char **restrict line, size_t *restrict cap, int delim, FILE *restrict f);
+long getline(char **restrict line, size_t *restrict cap, FILE *restrict f);
 #endif

@@ -2,7 +2,10 @@
 #ifndef __CTK_TIME_H
 #define __CTK_TIME_H
 #include <stddef.h>
+#ifndef __CTK_TIME_T
+#define __CTK_TIME_T
 typedef long long time_t;
+#endif
 typedef long long clock_t;
 #define CLOCKS_PER_SEC 1000000LL
 struct timespec { time_t tv_sec; long tv_nsec; };

@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { decode } from '@go-go-golems/ctk-wasm';
 import { compileProgram } from '../src/index.ts';
 import { fileResolver, libcSources } from '../src/resolve.ts';
 import { memFS, runWasi } from '../src/wasi.ts';
@@ -154,3 +155,17 @@ test('wazero refuses paths that leave its mount', { skip: wazeroRun() ? false : 
   }
 });
 
+test("a program that only prints, or reads stdin, imports none of the file calls (the board's WASI has none)", () => {
+  // the ESP32-P4 firmware's WASI (apps/wasm/p4/firmware/main/wasmrt.c) has fd_write, fd_read, proc_exit, args_*,
+  // environ_* and clock_time_get: stdio must not reach fd_seek, fd_close or path_open unless the program opens a file
+  const imports = (src: string) =>
+    decode(compileProgram([{ path: 'p.c', text: src }], { resolve: fileResolver([], { hosted: true }), libc: libcSources() }).bytes).imports.map(i => i.name);
+  const board = new Set(['fd_write', 'fd_read', 'proc_exit', 'args_sizes_get', 'args_get', 'environ_sizes_get', 'environ_get', 'clock_time_get']);
+  for (const src of [
+    '#include <stdio.h>\nint main(void) { printf("%d\\n", 42); fflush(stdout); fputs("x", stderr); return 0; }',
+    '#include <stdio.h>\nint main(void) { int x; char b[9]; if (scanf("%d", &x) == 1) ungetc(getchar(), stdin); fgets(b, 9, stdin); fflush(stdin); puts(b); return x; }',
+    '#include <stdlib.h>\n#include <stdio.h>\nint main(void) { printf("%s", getenv("X")); exit(3); }',
+  ])
+    assert.deepEqual(imports(src).filter(n => !board.has(n)), [], src);
+  assert.ok(imports('#include <stdio.h>\nint main(void) { return !fopen("x", "r"); }').includes('path_open'));
+});

@@ -1,6 +1,7 @@
 // reference.test.ts — the port against the workbench: for every corpus query, the binder's plan prints as the
 // workbench's does (with the same estimates), and the reference evaluator gives the workbench's results on the same
-// 40 generated databases.
+// 40 generated databases. The physical plans, strategies and work are the workbench's except where `DIVERGENCES`
+// lists the port's own, on purpose.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bindQuery, parseQuery, evaluate, databases, seededRandom, metaOf, QueryError } from '../src/index.ts';
@@ -10,6 +11,7 @@ import { compile } from '../src/compile.ts';
 import { planJoins } from '../src/planner.ts';
 import { rewrites } from '../src/rules.ts';
 import { SCHEMAS, corpus, reference, rowTexts } from './helpers.ts';
+import type { ReferenceQuery } from './helpers.ts';
 
 for (const schema of SCHEMAS) {
   const source = corpus(schema);
@@ -70,6 +72,39 @@ function assertCosts(actual: readonly { name: string; cost: number }[], expected
     assert.ok(Math.abs(cost - expected[name]) <= 1e-12 * Math.abs(expected[name]), `${message}: ${name} ${cost}, expected ${expected[name]}`);
 }
 
+/**
+ * Where the port decides differently from the workbench, on purpose: its own strategy, plan and work for the query.
+ * The workbench's outputs in `reference/` stay as it wrote them. `shop/paid_summary` orders by a FLOAT sum (`ORDER BY
+ * SUM(p.fee) DESC`), and a hash aggregate's running sum can order two customers the other way (and, under a LIMIT,
+ * keep another one): the port keeps that sum exact with a sort aggregate and its enforcer, where the workbench uses a
+ * hash aggregate (PR #3 review; `observesRunning` in src/planning.ts).
+ */
+const DIVERGENCES: Record<string, Pick<ReferenceQuery, 'strategy' | 'physical' | 'work'>> = {
+  'shop/paid_summary': {
+    strategy: { chosen: 'optimizer', costs: { optimizer: 2797400, syntactic: 2797400, naive: 19002312400 } },
+    physical: [
+      'query paid_summary (ordered)  output: customer ← o.customer, fees ← n5.fees, total ← n5.total, average ← n5.average',
+      'n7   sort total DESC, customer ASC, customer ASC, fees ASC, total ASC, average ASC  [rows 1600, cost 17600]',
+      'n6   └ filter n5.fees > 1  [rows 1600, cost 4800]',
+      'n5     └ sortagg group o.customer; fees = count(p.fee), total = sum(p.fee), average = avg(p.fee)  [rows 4800, cost 95000.00000000001]',
+      'n5.sort.n3     └ sort (enforcer) customer ASC  [rows 95000.00000000001, cost 1615000.0000000002]',
+      'n3         └ hashjoin build right; keys o.id = p.order_id  [rows 95000.00000000001, cost 485000]',
+      'n1           ├ seqscan orders AS o (id, customer)  [rows 200000, cost 200000]',
+      'n4           └ filter p.settled  [rows 95000, cost 190000]',
+      'n2             └ seqscan payments AS p (order_id, fee, settled)  [rows 190000, cost 190000]',
+      'estimated work 2797400',
+    ].join('\n'),
+    work: { chosen: 'optimizer', costs: { optimizer: 11151, syntactic: 11151, naive: 479738 } },
+  },
+};
+/** The workbench's outputs for a query, with the port's own where it diverges on purpose. */
+function expectedOf(schema: string, query: ReferenceQuery): ReferenceQuery {
+  const diverges = DIVERGENCES[`${schema}/${query.name}`];
+  if (!diverges) return query;
+  assert.notEqual(query.physical, diverges.physical, `${schema}/${query.name}: the divergence is the workbench's plan`);
+  return { ...query, ...diverges };
+}
+
 for (const schema of SCHEMAS) {
   const source = corpus(schema);
   const ref = reference(schema);
@@ -79,7 +114,7 @@ for (const schema of SCHEMAS) {
       assert.deepEqual(planJoins(fn), ref.queries[i].joins, `${fn.name}: join orders`);
     const { chosen, physical } = compile(source);
     for (const [i, fn] of physical.fns.entries()) {
-      const expected = ref.queries[i];
+      const expected = expectedOf(schema, ref.queries[i]);
       const c = chosen.choices.find(c => c.fn === fn.name)!;
       assert.equal(c.picked, expected.strategy.chosen, `${fn.name}: strategy`);
       assertCosts(c.costs, expected.strategy.costs, `${fn.name}: strategy costs`);
@@ -90,7 +125,7 @@ for (const schema of SCHEMAS) {
     }
     const scaled = source.replace(/\bROWS (\d+)/g, (_, rows) => `ROWS ${Math.ceil(Number(rows) / 200)}`);
     const byWork = compile(scaled, { cost: 'work' }).chosen;
-    for (const expected of ref.queries) {
+    for (const expected of ref.queries.map(q => expectedOf(schema, q))) {
       const c = byWork.choices.find(c => c.fn === expected.name)!;
       assert.equal(c.picked, expected.work.chosen, `${expected.name}: strategy by work`);
       assertCosts(c.costs, expected.work.costs, `${expected.name}: counted work`);

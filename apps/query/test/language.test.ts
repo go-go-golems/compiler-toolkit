@@ -85,6 +85,21 @@ const aggregates = (physical: ReturnType<typeof compile>['physical'], query: str
 const outputs = (m: ReturnType<typeof bindQuery>, query: string, rows: readonly Record<string, unknown>[]) =>
   rows.map(r => metaOf(m.fn(query)).output.map(c => r[c.id]));
 
+test('a sort that reads a FLOAT sum before the group columns decide the order keeps the sum exact', () => {
+  const source = `${FLOATS}QUERY top AS SELECT g, SUM(v) AS s FROM t GROUP BY g ORDER BY s DESC LIMIT 1;
+QUERY last AS SELECT g, SUM(v) AS s FROM t GROUP BY g ORDER BY g DESC LIMIT 1;`;
+  const m = bindQuery(parseQuery(source), source);
+  const { physical } = compile(source);
+  // group 1 sums to 1 exactly, and to 0 in arrival order: below group 2's 0.5
+  const db = { t: [[1, 1, 1e16], [2, 1, 1], [3, 1, -1e16], [4, 2, 0.5]] };
+  for (const query of ['top', 'last'])
+    assert.deepEqual(outputs(m, query, execute(physical, query, db).rows), outputs(m, query, evaluate(m, query, db).rows), query);
+  assert.deepEqual(outputs(m, 'top', execute(physical, 'top', db).rows), [[1, 1]]);
+  assert.deepEqual(aggregates(physical, 'top'), ['sortagg']);
+  // ordered by the group column first, the rows never tie on it: the sum's own sort key (a tie-breaker) decides nothing
+  assert.deepEqual(aggregates(physical, 'last'), ['hashagg']);
+});
+
 test("a hash aggregate's running sum that overflows falls back to the exact sum", () => {
   const source = `${FLOATS}QUERY total AS SELECT g, SUM(v) AS s, AVG(v) AS a FROM t GROUP BY g;`;
   const m = bindQuery(parseQuery(source), source);

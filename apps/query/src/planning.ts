@@ -1,7 +1,7 @@
 // planning.ts — plan properties the join-order planner and the operator choice share: a join's equality keys, the
 // FLOAT sums an aggregate adds in arrival order, and the blocks of select and join operators a reordering may change.
 import type { Catalog, ColumnId, Expr, QueryMeta } from './model.ts';
-import { conjuncts, inScope, reads, safe } from './expr.ts';
+import { conjuncts, inScope, reads, readsAny, safe } from './expr.ts';
 import { floatAggregate, idOf, postorder, root, shapes } from './plan.ts';
 import type { PlanNode, Shape } from './plan.ts';
 
@@ -46,16 +46,66 @@ export const floatSum = (v: PlanNode, s: ReadonlyMap<PlanNode, Shape>) =>
   v.attrs.aggs.some((g: Parameters<typeof floatAggregate>[0]) => floatAggregate(g, s.get(v.args[0])!.types));
 
 /**
- * Whether a FLOAT sum added in arrival order is only observed: no operator above an aggregate reads it except to pass
- * it up (a sort or a limit, a selection or a projection reading other columns). Then a hash aggregate's running sum
- * is within the reference evaluator's bound of the result; otherwise the exact `sortagg` keeps every decision exact.
+ * The columns an operator's rows are unique on, when it is known: an aggregate's group columns (two groups differ on
+ * one of them under ORDER BY's comparison too, since GROUP BY's equality is NULL = NULL and -0 = 0, as the sort's
+ * is), kept by the operators that only remove or pass rows and by a projection that passes each of them up.
+ */
+function uniqueOn(v: PlanNode, input: ReadonlySet<ColumnId> | undefined): ReadonlySet<ColumnId> | undefined {
+  switch (v.kind) {
+    case 'aggregate':
+    case 'hashagg':
+    case 'sortagg':
+      return new Set(v.attrs.group);
+    case 'select':
+    case 'filter':
+    case 'sort':
+    case 'limit':
+    case 'distinct':
+    case 'hashdistinct':
+      return input;
+    case 'project': {
+      if (!input) return undefined;
+      const passed = [...input].map(
+        id => v.attrs.exprs.find((x: { id: string; expr: Expr }) => x.expr.kind === 'col' && x.expr.id === id)?.id,
+      );
+      return passed.every(id => id !== undefined) ? new Set(passed) : undefined;
+    }
+    default:
+      return undefined;
+  }
+}
+/**
+ * Whether a sort never compares on its keys that read the bounded columns: the keys before the first of them include
+ * every column its rows are unique on, so no two rows tie on those keys. The binder appends every output column to an
+ * ORDER BY as tie-breakers; `ORDER BY g` over `GROUP BY g` orders the rows before a tie-breaker that reads a sum.
+ */
+function sortedBefore(keys: readonly { expr: Expr }[], bounded: ReadonlySet<ColumnId>, unique: ReadonlySet<ColumnId> | undefined) {
+  const covered = new Set<ColumnId>();
+  for (const { expr } of keys) {
+    if (unique && [...unique].every(id => covered.has(id))) return true;
+    if (readsAny(expr, bounded)) return false;
+    if (expr.kind === 'col') covered.add(expr.id);
+  }
+  return true;
+}
+
+/**
+ * Whether a FLOAT sum added in arrival order is only observed: no operator above an aggregate decides anything with
+ * it. A limit passes rows up; a selection or a projection may pass the sum up while it reads other columns; a sort may
+ * while its keys order the rows before any key that reads the sum (`sortedBefore`). A sort that compares on the sum
+ * decides with it: a running sum can order two groups the other way, and a LIMIT above then keeps another group.
+ * Then a hash aggregate's running sum is within the reference evaluator's bound of the result; otherwise the exact
+ * `sortagg` keeps every decision exact.
  */
 export function observesRunning(top: PlanNode, s: ReadonlyMap<PlanNode, Shape>): boolean {
+  const unique = new Map<PlanNode, ReadonlySet<ColumnId> | undefined>();
   for (const v of postorder(top)) {
-    if (v.args.length !== 1 || v.kind === 'sort' || v.kind === 'limit') continue;
+    unique.set(v, uniqueOn(v, v.args.length === 1 ? unique.get(v.args[0]) : undefined));
+    if (v.args.length !== 1 || v.kind === 'limit') continue;
     const input = s.get(v.args[0])!;
     if (!input.bounded.size) continue;
     const unbounded = new Map([...input.types].filter(([id]) => !input.bounded.has(id)));
+    if (v.kind === 'sort' && sortedBefore(v.attrs.keys, input.bounded, unique.get(v.args[0]))) continue;
     if (v.kind === 'select' && inScope(v.attrs.pred, unbounded)) continue;
     if (v.kind === 'project' && v.attrs.exprs.every((x: { expr: Expr }) => x.expr.kind === 'col' || inScope(x.expr, unbounded)))
       continue;

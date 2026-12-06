@@ -131,7 +131,9 @@ The meaning of these queries is SQL's, with every corner case decided:
   plan.
 - **`SUM` and `AVG` are exact.** The reference evaluator rounds them exactly (Shewchuk's summation). A hash aggregate
   adds `FLOAT`s in the order the rows arrive, and its result stays within a proven error bound of the exact one. When
-  that running sum overflows although the exact one does not, the hash aggregate adds the group again exactly.
+  that running sum overflows although the exact one does not, the hash aggregate adds the group again exactly. When
+  an operator above decides something with the sum (a `HAVING` that reads it, or an `ORDER BY` that compares on it),
+  the planner uses the exact sort aggregate instead.
 
 Running the tour on its data:
 
@@ -159,7 +161,7 @@ by_city (3 rows, 16 work)
 ["Bergen",2,1,52]
 ["Oslo",2,2,32.5]
 
-top_spenders (2 rows, 47 work)
+top_spenders (2 rows, 65 work)
 ["name","total"]
 ["Chen",30]
 ["Ada",16.5]
@@ -608,6 +610,14 @@ n1           └ seqscan edges AS edges (src, weight)  [rows 100000, cost 100000
 estimated work 2633333.333333333
 ```
 
+A sort decides with a sum in the same way when it compares on it. `top_spenders` in the tour orders by
+`SUM(v.spent)` and keeps two rows; a running sum could rank another person second. So it, too, gets the sort
+aggregate. The binder appends every output column to an `ORDER BY` as a tie-breaker, so most sorts over a sum have
+a key that reads it. Such a key only matters when the rows tie on the keys before it. Rows above an aggregate are
+unique on its grouping columns, so a sort that orders by all of them first (`ORDER BY g` over `GROUP BY g`) never
+compares the sum, and keeps the hash aggregate. The workbench never counts a sort as a decision; the one plan of the
+corpus where the port differs from it is `shop/paid_summary`.
+
 ### Executing: counted work
 
 The physical ops' `eval` lambdas are the executor. As it runs, the executor counts its work in the same units as the
@@ -771,7 +781,8 @@ The tests:
 - `test/reference.test.ts` checks every stage against the compiler-workbench, for all 40 corpus queries. It compares
   the binder's plans and estimates, the rewritten plans, the join orders, the strategy's choice and costs (by
   estimate and by work), the physical plans with their costs, and the reference evaluator's results on 40
-  generated databases.
+  generated databases. For `shop/paid_summary` it expects the port's own plan, strategy and work, which it lists as a
+  deliberate divergence.
 - `test/differential.test.ts` checks every physical plan against the reference evaluator. This includes each
   alternative, the rule planner, the unoptimized plan, and the compiler's choice under both costs. They run on 100
   random databases per schema and, for each query with at most 20 000 of them, on every database with at most one
@@ -821,10 +832,12 @@ Everything else is ported: the language, the binder with its node ids, the rewri
 the estimator and the cost table, DPccp with its tie-breaking, the operator planners, the strategy, the reference
 evaluator, the executor and its work counts, and the database generator. The SPJ normal form remains as an analysis
 and a test oracle. The fixtures in `test/reference/` come from the workbench (commit 49c5da5) through the ticket
-script `scripts/02-reference-outputs.mjs`, and `test/reference.test.ts` requires the port to reproduce them. Two
+script `scripts/02-reference-outputs.mjs`, and `test/reference.test.ts` requires the port to reproduce them. Three
 differences remain:
 
 - Strategy costs agree to a relative 1e-12 rather than bit for bit. The workbench adds a plan's operator costs in
   the order of their ids, and the port in post-order.
 - The ids of minted operators match, but the port's traces go further. The workbench recorded which rule produced a
   node; here every operator's history leads back to its SQL text.
+- The port keeps a `FLOAT` sum exact when a sort compares on it, because the order of a running sum can differ from
+  the exact order. The workbench uses a hash aggregate there. In the corpus this changes one plan, `shop/paid_summary`.

@@ -125,7 +125,8 @@
      },
      "check": {
       "exit": 0
-     }
+     },
+     "rv32Steps": 100000000000
     },
     {
      "name": "file-db",
@@ -153,7 +154,8 @@
      },
      "check": {
       "exit": 0
-     }
+     },
+     "rv32Steps": 100000000000
     },
     {
      "name": "file-calls",
@@ -181,7 +183,8 @@
      },
      "check": {
       "exit": 0
-     }
+     },
+     "rv32Steps": 100000000000
     },
     {
      "name": "file-strings",
@@ -209,7 +212,8 @@
      },
      "check": {
       "exit": 0
-     }
+     },
+     "rv32Steps": 100000000000
     },
     {
      "name": "file-literals",
@@ -237,7 +241,8 @@
      },
      "check": {
       "exit": 0
-     }
+     },
+     "rv32Steps": 100000000000
     },
     {
      "name": "file-tpack",
@@ -265,7 +270,8 @@
      },
      "check": {
       "exit": 0
-     }
+     },
+     "rv32Steps": 100000000000
     },
     {
      "name": "file-attrib",
@@ -293,7 +299,8 @@
      },
      "check": {
       "exit": 0
-     }
+     },
+     "rv32Steps": 100000000000
     },
     {
      "name": "file-gengc",
@@ -321,7 +328,8 @@
      },
      "check": {
       "exit": 0
-     }
+     },
+     "rv32Steps": 100000000000
     },
     {
      "name": "file-locals",
@@ -349,7 +357,8 @@
      },
      "check": {
       "exit": 0
-     }
+     },
+     "rv32Steps": 100000000000
     },
     {
      "name": "file-constructs",
@@ -377,7 +386,8 @@
      },
      "check": {
       "exit": 0
-     }
+     },
+     "rv32Steps": 100000000000
     },
     {
      "name": "file-code",
@@ -405,7 +415,8 @@
      },
      "check": {
       "exit": 0
-     }
+     },
+     "rv32Steps": 100000000000
     },
     {
      "name": "file-cstack",
@@ -433,7 +444,8 @@
      },
      "check": {
       "exit": 0
-     }
+     },
+     "rv32Steps": 100000000000
     },
     {
      "name": "file-nextvar",
@@ -461,7 +473,8 @@
      },
      "check": {
       "exit": 0
-     }
+     },
+     "rv32Steps": 100000000000
     },
     {
      "name": "file-pm",
@@ -489,7 +502,8 @@
      },
      "check": {
       "exit": 0
-     }
+     },
+     "rv32Steps": 100000000000
     },
     {
      "name": "file-utf8",
@@ -517,7 +531,8 @@
      },
      "check": {
       "exit": 0
-     }
+     },
+     "rv32Steps": 100000000000
     },
     {
      "name": "file-api",
@@ -545,7 +560,8 @@
      },
      "check": {
       "exit": 0
-     }
+     },
+     "rv32Steps": 100000000000
     },
     {
      "name": "file-events",
@@ -573,7 +589,8 @@
      },
      "check": {
       "exit": 0
-     }
+     },
+     "rv32Steps": 100000000000
     },
     {
      "name": "file-vararg",
@@ -601,7 +618,8 @@
      },
      "check": {
       "exit": 0
-     }
+     },
+     "rv32Steps": 100000000000
     },
     {
      "name": "file-closure",
@@ -629,7 +647,8 @@
      },
      "check": {
       "exit": 0
-     }
+     },
+     "rv32Steps": 100000000000
     },
     {
      "name": "file-coroutine",
@@ -657,7 +676,8 @@
      },
      "check": {
       "exit": 0
-     }
+     },
+     "rv32Steps": 100000000000
     },
     {
      "name": "file-goto",
@@ -685,7 +705,8 @@
      },
      "check": {
       "exit": 0
-     }
+     },
+     "rv32Steps": 100000000000
     },
     {
      "name": "file-errors",
@@ -713,7 +734,8 @@
      },
      "check": {
       "exit": 0
-     }
+     },
+     "rv32Steps": 100000000000
     },
     {
      "name": "file-math",
@@ -741,7 +763,8 @@
      },
      "check": {
       "exit": 0
-     }
+     },
+     "rv32Steps": 100000000000
     },
     {
      "name": "file-sort",
@@ -769,7 +792,8 @@
      },
      "check": {
       "exit": 0
-     }
+     },
+     "rv32Steps": 100000000000
     },
     {
      "name": "file-bitwise",
@@ -797,7 +821,8 @@
      },
      "check": {
       "exit": 0
-     }
+     },
+     "rv32Steps": 100000000000
     },
     {
      "name": "file-verybig",
@@ -825,7 +850,8 @@
      },
      "check": {
       "exit": 0
-     }
+     },
+     "rv32Steps": 100000000000
     },
     {
      "name": "file-files",
@@ -853,7 +879,8 @@
      },
      "check": {
       "exit": 0
-     }
+     },
+     "rv32Steps": 100000000000
     }
    ],
    "stackSize": 1048576

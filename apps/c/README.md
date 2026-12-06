@@ -634,7 +634,10 @@ realworld/realworld.ts all` downloads the projects of `realworld/*/manifest.json
 `$CTK_THIRD_PARTY` (default `_third_party` beside the repository), builds them with ctk-c and with clang (the
 reference, run by the native engine), runs them on interp, native and rv32emu, each
 run in a fresh directory, and writes `out/realworld/report.md`.
-Downloaded code is never built by its own scripts and never run natively.
+`realworld.ts time` builds every program with a `workload` (CoreMark, Embench, zlib's zbench) with gcc -O2 and
+clang -O2 natively, clang --target=wasm32 and ctk-c on the x86-64 backend, and reports median times against gcc; timed
+runs only on uu's reserved CPU (CTK-011 `scripts/02-time-on-uu.sh`). Only the ladder's pinned releases are built
+natively (the user's decision of 2026-12-06), in `$CTK_THIRD_PARTY/native/`.
 
 ## Source layout
 

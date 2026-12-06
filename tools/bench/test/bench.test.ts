@@ -32,7 +32,7 @@ test('options: workloads, builds, the baseline first, check is one call', () => 
   assert.equal(c.programs, null);
   assert.deepEqual([c.rounds, c.calls, c.warmup], [1, 1, 0]);
   assert.ok(kernelBuilds(c).includes('ctkc-checked'));
-  assert.throws(() => parseArgs(['run', '--builds', 'wazero']), /unknown build wazero/);
+  assert.throws(() => parseArgs(['run', '--builds', 'nonesuch']), /unknown build nonesuch/);
   assert.throws(() => parseArgs(['run', '--engines', 'qemu']), /unknown engine/);
 });
 

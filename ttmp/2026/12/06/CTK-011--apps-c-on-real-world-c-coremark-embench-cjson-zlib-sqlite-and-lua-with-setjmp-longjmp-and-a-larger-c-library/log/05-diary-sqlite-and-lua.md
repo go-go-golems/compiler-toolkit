@@ -1,0 +1,583 @@
+---
+Title: 'Diary: SQLite and Lua'
+Ticket: CTK-011
+Status: active
+Topics:
+    - compiler
+    - c
+    - webassembly
+    - rv32
+    - esp32-p4
+DocType: log
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: "Phases P5 and P6 of CTK-011: SQLite 3.54.1 with speedtest1 (rung 5) and Lua 5.4 with its official test suite (rung 6) on ctk-c, on interp, native and rv32emu."
+LastUpdated: 2026-12-06T13:49:44.865947424-05:00
+WhatFor: "What the sqlite-lua agent was asked, did, found and committed, in order, with the exact failures."
+WhenToUse: "To resume P5/P6, to review their commits, or to rerun the SQLite and Lua campaigns."
+---
+
+# Diary: SQLite and Lua
+
+The diary of the agent "sqlite-lua" (phases P5 and P6 of CTK-011), on branch `ctk-011/sqlite-lua` in the worktree
+`compiler-toolkit-wt/rw-sqlite-lua`. Entries are in chronological order. My scripts take the block 50–59 in the
+ticket's `scripts/` folder.
+
+## Step 1: The brief, the reading, and the pinned downloads
+
+The coordinator gave me rungs 5 and 6 of the ladder: SQLite with speedtest1, then Lua 5.4 with its official test
+suite, on ctk-c, passing on interp, native and rv32emu. This step is the reading (plan, the harness diary, the
+setjmp reference, apps/c's README, the harness code) and finding the exact archives with their published hashes. No
+code changed.
+
+### Prompt Context
+**User prompt (verbatim):** the user's requests, as the coordinator quoted them in the brief:
+- "can we start more projects now? or do we need to wait on something"
+- then the user chose "SQLite + Lua" for one agent (QuickJS has its own agent).
+
+**Assistant interpretation:** P5 and P6 of the plan: a manifest and a configuration for SQLite 3.54.1 (amalgamation +
+speedtest1, `SQLITE_THREADSAFE=0`, no extension loading, a VFS over WASI), oracles (speedtest1 against the reference
+build, `PRAGMA integrity_check`, SQL scripts with known results); then Lua 5.4's interpreter and `lua-5.4.x-tests`
+(oracle: its asserts and `final OK`); fix what ctk-c refuses or gets wrong, with regression tests; library additions in
+new files under `apps/c/libc/src/` (stdio.c and fd.c belong to the harness agent); results in the harness report;
+counts (lines, compile time, module size against clang's), no timing; report what blocks the board.
+**Inferred user intent:** Real-world C running correctly on every engine, the two largest programs of the first
+ladder, while other agents work on QuickJS and the harness.
+**Commit (code):** N/A (reading)
+
+### What I did
+- Worktree `rw-sqlite-lua`, branch `ctk-011/sqlite-lua` at 5968912, clean (untracked: none).
+- Read: the plan (`design-doc/01-plan-…`), `tasks.md`, the coordinator's diary (Step 2: the SQLite probe), the harness
+  diary 02, `reference/01-setjmp-and-longjmp-in-ctk-c.md`, `apps/c/README.md`, both AGENTS.md files,
+  `apps/c/realworld/{realworld,manifest,build,fetch,run}.ts` and `zlib/manifest.json`.
+- `docmgr doc add --ticket CTK-011 --doc-type log --title "Diary: SQLite and Lua"` → `log/05-diary-sqlite-and-lua.md`.
+  Told the coordinator (05 and scripts 50–59), since the QuickJS agent's branch may pick 05 too.
+- SQLite: `https://sqlite.org/download.html` lists
+  `PRODUCT,3.54.1,2026/sqlite-src-3540100.zip,14899528,877c6f49…22ad` and
+  `PRODUCT,3.54.1,2026/sqlite-amalgamation-3540100.zip,2990966,92281c86…8e30` (SHA3-256). Downloaded the source zip into
+  a new scratch directory: `openssl dgst -sha3-256` gives `877c6f4996ce7adb368686bce21638de9e3d91534832ad3d9d119037d1bc22ad`
+  (equal), sha256 `387e7f6cad4797b17848c07d453dc6606917bb356a6cfe5a3abafd38c240c71b`. The coordinator's amalgamation
+  zip: SHA3-256 `92281c86…8e30` (equal), sha256 `0a9c8e34…ad1f9`. The amalgamation has `sqlite3.c`; `speedtest1.c` is
+  only in the source zip (`test/speedtest1.c`, 116,821 bytes), so the manifest pins both archives.
+- Lua: `https://www.lua.org/ftp/` lists `lua-5.4.9.tar.gz` (2026-08-10, 373429 bytes, sum
+  `2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6`), and `https://www.lua.org/tests/` lists
+  `lua-5.4.9-tests.tar.gz` (137260 bytes, `7d971845f545ffc09fbb3128a86b2c6524161c70d0fdf0154a16e8c00c343fca`); lua.org's
+  sums are sha256, so they go into the manifest as they are.
+
+### Why
+- speedtest1 has `--verify`, which hashes every result row (RC4-like, `Verification Hash: N hex`): an oracle that
+  covers everything the queries returned, compared with the reference build's, without trusting SQLite's code.
+
+### What worked
+- Both published hashes match the downloads.
+
+### What didn't work
+- N/A
+
+### What I learned
+- The harness extracts a manifest with several archives into `0/`, `1/`, … under the extraction (`root` is then `""`).
+- speedtest1 includes `<unistd.h>` only under `__linux__` (ctk-c does not define it) and times through the VFS's
+  `xCurrentTimeInt64`; its timings must be dropped before comparing output (`ignoreLines`).
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- N/A
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- N/A
+
+### Technical details
+- Scratch: `/tmp/claude-1000/s/143966256292/scratchpad/sqlite-dl/` (source zip), `…/lua-dl/` (the two index pages).
+
+## Step 2: Course change from the coordinator — native builds allowed; native performance wanted
+
+While I was designing the SQLite configuration, the coordinator relayed two decisions of the user. They change the
+oracles and add a timing task, so they are recorded here as they came (plan updated on `ctk-011/realworld` in 1ef3f17
+and 558de8a, sections "Oracles" and "Performance against native").
+
+### Prompt Context
+**User prompt (verbatim):** relayed by the coordinator:
+1. "you can build and run it, it's vetted source. that's ok"
+2. "we do want native performance measurements"
+
+**Assistant interpretation:** (1) The pinned, sha256-checked official releases of SQLite and Lua and their test suites
+may now be built and run natively (gcc or clang, their own Makefiles and test drivers), in their own directories under
+`_third_party/` (on uu, `~/ctk-uu/`), never in the repository, nothing installed system-wide; anything else downloaded
+stays untrusted. The native build is a third oracle beside the project's own checks and the clang→wasm32 reference;
+where native and Wasm differ for good reasons (64-bit long and pointers, libc formatting), the wasm32 reference
+decides. gcc on uu can serve as a reference there. (2) Time speedtest1 at a fixed size and a few fixed Lua benchmark
+scripts in four builds — gcc -O2 native, clang -O2 native, clang --target=wasm32 -O2 on our x86-64 backend, ctk-c -O1
+on our x86-64 backend — ratios against native gcc, on the pve bench VM only (scripts 12 and 13: one lock, quiet VM,
+steal time recorded), never on uu or the laptop; a numbered script in my 50–59 block that builds and times all four
+from a clean checkout; the results JSON in this diary. Correctness on every engine first; time once a project passes.
+**Inferred user intent:** Know how fast real programs run through our toolchain compared with native compilers, and
+use the native builds to check correctness faster.
+**Commit (code):** N/A
+
+### What I did
+- Read the plan's diff (`git diff 5968912 ctk-011/realworld -- 'ttmp/**/design-doc/*'`).
+
+### Why
+- N/A
+
+### What worked
+- N/A
+
+### What didn't work
+- N/A
+
+### What I learned
+- N/A
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- N/A
+
+### What should be done in the future
+- The timing script (block 50–59) once SQLite and Lua pass on every engine.
+
+### Code review instructions
+- N/A
+
+### Technical details
+- N/A
+
+## Step 3: Second course change — timing on uu, a parser bug coming, the time.h split
+
+A second message from the coordinator, recorded as it came; it changes where timed runs go and divides the C
+library work with the QuickJS agent.
+
+### Prompt Context
+**User prompt (verbatim):** relayed by the coordinator: "move all tests from pve to uu which is beefy beefy".
+**Assistant interpretation:**
+1. Timed runs go to uu, not pve. On uu the last L3 group (CPUs 12–15, 28–31) is reserved for timing;
+   `~/ctk-uu/env` pins everything started through `17-uu.sh` to the other 24 CPUs (`nproc` says 24). Timed runs go
+   through `19-uu-timed.sh OUT_STEM CMD…` (on `ctk-011/realworld`, synced to `~/ctk-uu/scripts/`): one lock, pinned to
+   CPU 15, interference and CPU clock recorded in `OUT_STEM.state.txt`. uu now has clang-18, lld-18, csmith, cvise,
+   cmake and ninja, so native gcc/clang builds and the clang→wasm32 reference all work there.
+2. The QuickJS agent found that identifiers named like `Object.prototype` members (`constructor`, `toString`,
+   `valueOf`, `__proto__`, …) break ctk-c's parser (plain-object alias tables); the fix (`Object.hasOwn` in parse.ts
+   and sema.ts) will be cherry-picked into my branch. If SQLite or Lua hits it first: the same small fix locally, not
+   committed as my own version.
+3. time.h is split: QuickJS adds gettimeofday, clock_gettime, localtime_r/gmtime_r and `tm_gmtoff`; I add
+   strftime/mktime and whatever else Lua's `os.date`/`os.time` need, in new .c files, header edits limited to added
+   lines.
+**Inferred user intent:** Use the big machine for everything, timing included, with a reserved, pinned CPU set; avoid
+two agents fixing the same bug or editing the same header lines.
+**Commit (code):** N/A
+
+### What I did
+- Noted; nothing to change yet (no timing done, no header edited).
+
+### Why
+- N/A
+
+### What worked
+- N/A
+
+### What didn't work
+- N/A
+
+### What I learned
+- N/A
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- N/A
+
+### What should be done in the future
+- The timing script (block 50–59) uses `19-uu-timed.sh`, not pve's 12/13.
+
+### Code review instructions
+- N/A
+
+### Technical details
+- N/A
+
+## Step 4: SQLite compiles; the native backend crashes on sqlite3VdbeExec; the dispatch of the basic-block scheme
+
+With the manifest, a VFS of our own and the pinned archives in place, ctk-c compiled SQLite's amalgamation and
+speedtest1 at the first try. The native engine then crashed in apps/wasm's register allocator on sqlite3VdbeExec.
+The cause was on ctk-c's side: the basic-block scheme's dispatch listed every block. I changed the dispatch to enter
+only the blocks that need it, after which the native engine compiles the module in 52 s and runs it — up to a wasm
+trap in speedtest1's test 140, which also happens on the interpreter (Step 5).
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Get SQLite through ctk-c and onto the three engines.
+**Inferred user intent:** Real-world C running correctly on every engine.
+**Commit (code):** pending (the dispatch change gets its own commit with a test, at the coordinator's request)
+(Note added in Step 5 by sqlite-lua: committed as 05c4489 — "ctk-c: the basic-block scheme's dispatch enters only
+the entry, backward-jump targets and setjmp landings".)
+
+### What I did
+- `apps/c/realworld/sqlite/`: `manifest.json` (two archives: the amalgamation and the source zip, for
+  `test/speedtest1.c`; defines `SQLITE_OS_OTHER=1 SQLITE_THREADSAFE=0 SQLITE_OMIT_LOAD_EXTENSION=1`), `vfs.c` (our
+  VFS "ctk" over open/pread/pwrite/ftruncate/fsync/fstat/unlink/access: locks always granted, iVersion 2 without
+  xShm, temporary files `/.sqlite-tmp-N` deleted on close, a fixed xorshift random sequence so that every build makes
+  the same choices), `sqltest.c` (runs SQL scripts, prints every row, checks `-- expect:` / `-- error:` comments,
+  ends with `PRAGMA integrity_check`), `known.sql` (71 statements whose results I worked out by hand: sums,
+  primes below 1000, F(90), 64-bit edges, joins, windows, transactions and savepoints, constraint errors, text and
+  printf, reals that print exactly, blobs, SQLite's own calendar, JSON, a 1000-row table with an index, deletes and
+  VACUUM, a second database file attached, detached and attached again).
+- `realworld.ts fetch sqlite` downloaded both archives into `_third_party/archives`, checked their sha256 and
+  extracted them (`sqlite-3.54.1/0/…amalgamation…`, `…/1/sqlite-src-3540100`).
+- The native gcc build (allowed since Step 2), in `_third_party/native-sqlite-3.54.1/`:
+  `gcc -O2 -DSQLITE_THREADSAFE=0 -DSQLITE_OMIT_LOAD_EXTENSION=1 … sqlite3.c` + `sqltest.c` (SQLite's unix VFS):
+  `sqltest: 71 statements, 71 checked, 0 failed, 0 unexpected errors` — my expectations hold (after three
+  corrections before the run: `eng;ops` not `eng|ops`, `unhex()` prints as a blob, no `sign()`).
+- ctk-c: `ctk-c speedtest1.c sqlite3.c vfs.c -I … -D…` → 821,005 bytes in 31.7 s, 1.25 GB max RSS (first try, no
+  source change). In the harness (`realworld.ts build sqlite`): `ctk-c 821052 bytes, 289297 lines, 20548 ms`,
+  `reference 1224839 bytes` (clang -O2 + ctk-c's library).
+- Scripts 50 (`50-run-module.ts ENGINE MODULE DIR ARG…`: one module on one engine) and 51 (`51-fn-stats.ts`: the
+  largest functions of a module).
+
+### Why
+- Our own VFS rather than SQLite's unix VFS: SQLite's os_unix.c needs fcntl locks, mmap, pthreads and more POSIX than
+  WASI has; a VFS of ~230 lines over the calls the library has is easier to trust, and the same file goes into the
+  ctk-c build and the clang reference.
+
+### What worked
+- clang's module compiles on the native engine in 37.5 s and runs `speedtest1 --verify --size 5 --memdb`:
+  `Verification Hash: 1235255 446bc256109febab75a5efc5558b33506464d18cabd8d34d`.
+
+### What didn't work
+- Native engine on ctk-c's module (`50-run-module.ts native st1.wasm … --verify --size 5 --memdb`), after
+  445.51 s and 3,960,288 KB:
+  ```
+  RangeError: Set maximum size exceeded
+      at Set.add (<anonymous>)
+      at Round.addEdge (apps/wasm/src/backend/common/regalloc.ts:528:17)
+      …
+      at emitModule (apps/wasm/src/backend/x64/module.ts:166:11)
+  ```
+  `51-fn-stats.ts` on both modules:
+  ```
+  ctk-c: instrs 16945  locals 547  blocks 1702  loops 1   br_table-targets 1602  calls 392  sqlite3VdbeExec
+  clang: instrs 22509  locals  47  blocks 1088  loops 75  br_table-targets  271  calls 470  sqlite3VdbeExec
+  ```
+  For whoever takes apps/wasm's side (a huge function should degrade, not crash): that function — 16,945
+  instructions, 547 locals, 1,702 blocks, one loop around a 1,602-entry br_table — is the test case; the module is
+  `speedtest1.c + sqlite3.c + vfs.c` at 5968912 + the parser fix.
+- On the interpreter, size 1 is very slow: `500 INSERTs … 15.851s`, `25 SELECTS, numeric BETWEEN, unindexed …
+  111.884s`, then `140 - 10 SELECTS, LIKE, unindexed … wasm trap: out of bounds memory access` (exit 134, 479.7 s).
+
+### What I learned
+- ctk-c's basic-block scheme (functions with goto, setjmp, or a switch with case labels below its top level) put
+  every block into the dispatch `br_table`. For the engines that made every block a successor of the loop's head, so
+  every local that some block reads before writing it was live around the whole loop: an interference graph of more
+  than 2^24/2 edges in sqlite3VdbeExec.
+
+### What was tricky to build
+- The fix keeps the meaning of the state: 0 is still the entry. The dispatch numbers its entries as they are needed:
+  block 0, then each target of a backward jump and each setjmp landing block, in the order found; the setjmp sites
+  store the entry number (G_JSITE), not the block index.
+
+### What warrants a second pair of eyes
+- `codegen.ts` `cfgBody`: `enter(j)` is called while the blocks' code is generated (inside `jump`), and the
+  `br_table` is built after it; the setjmp landing blocks are entered before any jump.
+
+### What should be done in the future
+- apps/wasm's allocator: degrade on huge graphs (coordinator's note: not mine unless the dispatch change leaves one).
+
+### Code review instructions
+- `apps/c/src/codegen.ts` `cfgBody`; test `the basic-block scheme's dispatch enters only the entry and the targets of
+  backward jumps` in `apps/c/test/compile.test.ts`.
+
+### Technical details
+- After the change: `[50] native: compiled …/st2.so in 52080 ms` (2,264,024 KB max RSS), then the same trap at test
+  140 as on the interpreter.
+
+## Step 5: A miscompile — constants folded into a load's offset when the address wraps
+
+speedtest1's test 140 trapped ("out of bounds memory access") on the interpreter and on native, and so did
+`SELECT printf('%.1f', 3.14159);` in sqltest. It was not SQLite: ctk-c's peephole rule that moves `c` from
+`load(x + c)` into the load's offset assumed that the sum cannot wrap. Wasm adds the offset to the address without
+wrapping, so when `c` contains a global's address and `x` is negative the access goes to 2^32 + A. I bisected it to
+the `reassoc` pass, then to one function (SQLite's `powerOfTen`, `aScale[g + 13]` with g < 0), reduced it to
+`buf[i + 1]` with i = -1 (which traps even without reassoc), fixed the rule and committed it alone with regression
+tests, as the coordinator asked.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1. Coordinator (relayed, after I reported the bug): "The offset-fold miscompile
+is important; it goes into ctk-006/wasm too … Commit it on its own … At least `buf[i + 1]` with i = -1, and the
+powerOfTen shape (`a[g + 13]` with g < 0 after reassoc), at -O0 and -O1 on every engine. Soundness: … check that and
+write the argument into the code comment. Benchmarks: count, don't time … Fuzzing gap: note in the diary why Csmith
+did not find this."
+**Assistant interpretation:** Find the cause of the trap, fix it in ctk-c with a sound condition, prove it on every
+engine, count its cost, and say why the fuzzers missed it.
+**Inferred user intent:** A correct compiler first; a bug class closed with an argument, not a patch.
+**Commit (code):** 8b7d3e7 — "ctk-c: fold a constant into a load's or store's offset only when the address cannot
+wrap"
+
+### What I did
+- Bisected the passes with the new script `52-pass-bisect.ts` (O0, O1, O1 without each pass; interp), on sqltest
+  with a one-line script `q.sql` = `SELECT printf('%.1f', 3.14159);`:
+  ```
+  node --conditions=ctk-source --stack-size=4000 $SC/52-pass-bisect.ts --want "3.1" --dir $Q/k2 \
+    --only O1,reassoc,tre,licm,sr,cse,loads -I $S -DSQLITE_OS_OTHER=1 -DSQLITE_THREADSAFE=0 \
+    -DSQLITE_OMIT_LOAD_EXTENSION=1 apps/c/realworld/sqlite/sqltest.c $S/sqlite3.c apps/c/realworld/sqlite/vfs.c \
+    -- :memory: q.sql
+  O1: BAD (exit 134, trap out of bounds memory access) (19 s)
+  O1 without reassoc: good (19 s)
+  O1 without tre: BAD (exit 134, trap out of bounds memory access) (20 s)
+  …  (licm, sr, cse, loads: BAD)
+  ```
+- Bisected the functions: a temporary hook in opt.ts (`CTK_REASSOC_ONLY=FILE`: reassoc only in the listed
+  functions; reverted with `git checkout`) and a halving loop (`bis.sh`/`bisect.sh` in the scratchpad):
+  `115 first half: BAD … 1 second half: O1: BAD … culprit: powerOfTen`. The interpreter's trap trace had named
+  `sqlite3ExprCodeExprList` as the innermost frame, which was misleading; bisection was the reliable route.
+- powerOfTen reads `aScale[g + 13]` (u64) with g in [-13, 12]. reassoc's `shl-add-const` turns the address into
+  `(g << 3) + (aScale + 104)`, and peep then moves `aScale + 104` into the offset: for g < 0 the access is
+  2^32 + aScale + 104 + 8g.
+- Reduced it: `neg.c` (`buf[i + 1]`, `tab[g + 13]`, `words[i + 3]`, a store `words[i + 2] = v`) traps at -O1 even
+  with reassoc off — peep's `add-add` already gathers `i + (buf + 1)`. gcc -O2 prints `1 a 10 99`.
+- The fix (`apps/c/src/opt.ts`): `foldable(x, c, o)` = c ≥ 0, o + c ≤ 2^32 - 1, and either o + c ≤ 1024
+  (`LOWEST_OBJECT`) or `nonNegBound(x)` proves x in [0, 2^31) (narrow unsigned loads, masks, shr_u, rem_u,
+  comparisons, sums/shifts/products of such values while they stay ≤ 2^31 - 1, select). The rules
+  `${load}-offset` and `${store}-offset` use it.
+- The soundness argument, now in the comment: the program accesses A = r + o with r = (x + c) mod 2^32; folding
+  makes wasm access x + c + o unwrapped, which differs exactly when r < c. Any access the program may make is to an
+  object, and codegen.ts places nothing below DATA_BASE = 1024: static data from 1024 to dataEnd, the shadow stack
+  between dataEnd and stackTop (= dataEnd rounded up to 16 + the stack size; it grows down towards the data, never
+  below it), the heap from `__heap_base` = stackTop (malloc.c starts at `(__heap_base + 15) & ~15` and grows memory
+  at the end). So A ≥ 1024, r ≥ 1024 - o, and o + c ≤ 1024 gives r ≥ c: exact. Larger constants are globals'
+  addresses (or big field offsets), where the rest of the sum may be negative; then x must be provably
+  non-negative (x < 2^31 and c < 2^31, so x + c < 2^32).
+- Tests: `apps/c/test/programs/neg-index.c` with clang's output as `neg-index.expected` (via CTK-008's
+  `02-expected-from-clang.ts`; programs.test.ts runs it structured and `--goto-all`), and
+  `apps/c/test/negindex.test.ts` (with the C library: -O0, -O1, -O1 without reassoc on interp, rv32emu and native).
+  With the fix stashed: `ℹ pass 1 / ℹ fail 3`; with it: `ℹ pass 4 / ℹ fail 0`.
+- Benchmarks, counted (`54-bench-counts.ts`, new; the gate worktree at 05c4489 as "before"):
+  ```
+  benchmark       bytes            instrs           loads+stores   offset>=1024
+  nbody           1476→1476        499→501 (+2)     55→55          8→4 (-4)
+  fannkuch        691→702 (+11)    296→305 (+9)     19→19          15→8 (-7)
+  sha256          1732→1747 (+15)  673→683 (+10)    64→64          6→1 (-5)
+  jacobi2d        965→981 (+16)    412→419 (+7)     18→18          8→9 (+1)
+  ```
+  the other nine (fib, sieve, matmul, mandelbrot, chacha20, crc32, quicksort, xorshift64, binary_trees) are
+  unchanged.
+- README (apps/c): the sentence on offset folding now says when it happens.
+
+### Why
+- A wrong-code bug at -O1 in the default pipeline; every program indexing a global array with a negative partial
+  index is affected (SQLite's float printing on the first `%f`).
+
+### What worked
+- Pass bisection, then function bisection with a temporary hook; 20 s per probe on sqltest.
+
+### What didn't work
+- The first run of the halving helper failed silently: it resolved the list's path after `cd`. Fixed with
+  `L=$(realpath "$1")` before the `cd`.
+- `54-bench-counts.ts ../rw-sqlite-lua-gate` first failed with `Cannot find package
+  '@go-go-golems/compiler-toolkit' imported from …/rw-sqlite-lua-gate/apps/c/src/wir.ts` (no node_modules in the
+  gate worktree); `npm ci` there fixed it.
+
+### What I learned
+- Why Csmith did not find it (the coordinator's question): Csmith generates only programs without undefined
+  behaviour, and it keeps array indices in range by construction — it never forms `a[e + k]` where `e` alone is
+  negative and only the sum is a valid index. `buf[i + 1]` with i = -1 is valid C only through the expression as a
+  whole; as far as I know Csmith's index expressions are constants or loop variables over the array's bounds, all
+  non-negative. The rule is wrong only for a negative partial sum plus a global's address, so Csmith's
+  programs never reach the failing case. A targeted generator would emit `G[e + k]` with e < 0 ≤ e + k on globals
+  (address ≥ 1024), as loads and stores, at -O1 (the fuzz agent may want one).
+- GCC torture and c-testsuite did not catch it either: their baselines (216/217/217, 1455) were measured with the bug
+  in place, so none of their programs reaches the failing case at run time.
+
+### What was tricky to build
+- The condition had to account for an offset the access already has (o): the first version checked only c.
+
+### What warrants a second pair of eyes
+- `LOWEST_OBJECT = 1024` depends on the layout in codegen.ts (`DATA_BASE`, stack above data, heap above stack). A
+  layout change (e.g. a stack below the data, as some toolchains place it) would break the argument; the comment
+  says so.
+
+### What should be done in the future
+- Merge into ctk-006/wasm (coordinator). A targeted fuzz generator (above).
+
+### Code review instructions
+- `apps/c/src/opt.ts`: `nonNegBound`, `LOWEST_OBJECT`, `foldable`, the `-offset` rules. Run
+  `cd apps/c && node --conditions=ctk-source --stack-size=4000 --test test/negindex.test.ts`.
+
+### Technical details
+- Gates for this commit: run together with Step 6's on uu (Step 7).
+
+## Step 6: A dense switch in the basic-block scheme becomes one br_table
+
+sqlite3VdbeExec and luaV_execute contain `goto`, so ctk-c lowers them to basic blocks; there a `switch` was a chain
+of a compare and a `br_if` per case (about 190 cases in the VDBE, 83 in Lua's VM), paid before every VM instruction.
+The coordinator had assigned this to me as a separate commit. A dense switch whose targets all follow its block is
+now one `br_table`.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1. Coordinator (relayed): the switch lowering (br_table for `switch` in the bb
+scheme) is mine, as a separate commit.
+**Assistant interpretation:** Use br_table for dense switches in goto functions, as the structured lowering does.
+**Inferred user intent:** VM-style C (SQLite, Lua) at a reasonable speed on every engine.
+**Commit (code):** 8f13515 — "ctk-c: a dense switch in the basic-block scheme is one br_table when its targets
+follow it"
+
+### What I did
+- `codegen.ts`: `switchTable(t, from, index, X)` returns a `br_table` (index = value − min, default = the default
+  block's label) when the switch is i32, has ≥ 4 cases, a range ≤ 4096 and ≤ 3·values + 4 (the structured switch's
+  rule), and the default and all case blocks come after the switch's block (forward targets are labels `X[j]`; a
+  backward one would need the dispatch). Otherwise the chain stays.
+- Test in compile.test.ts: a small VM with `goto next`, a case range `6 ... 8`, `case 10` and a default; at -O0 and
+  -O1 it must have a br_table of 11 labels, no `i32.eq`, and gcc's results (`-4 -1 1007`). Without the change it
+  fails.
+- `node --test test/programs.test.ts test/sjlj.test.ts test/compile.test.ts test/negindex.test.ts`: `ℹ pass 145 /
+  ℹ fail 0`.
+
+### Why
+- The interpreter is slow enough that the Lua suite and speedtest1 need every factor; native and rv32emu benefit
+  as well.
+
+### What worked
+- Lua 5.4.9 built with ctk-c, `for i=1,100000 do s = s + i % 7 end` on interp: 28.2 s before (Step 4's build),
+  13.2 s after (wall, with startup; laptop, not a timing run). rv32emu: 33.2 s.
+
+### What didn't work
+- My first expected value in the test was wrong (`vm(p) == -12`); gcc on the same program printed `-4 -1 1007`, and
+  the test uses those.
+
+### What I learned
+- N/A
+
+### What was tricky to build
+- Nothing beyond the forward-target condition.
+
+### What warrants a second pair of eyes
+- Switches whose default is before the block (a loop back to the switch) keep the chain; a later change could
+  route the default through the dispatch.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `apps/c/src/codegen.ts` `switchTable` and its call in `cfgBody`; the test "a dense switch in the basic-block
+  scheme is one br_table when its targets follow it".
+
+### Technical details
+- N/A
+
+## Step 7: speedtest1 matches the reference; Lua's official suite says "final OK"; libc gaps found by a test
+
+With Steps 4–6 in, ctk-c's speedtest1 gives the reference build's output line for line on native (`--size 5`) and on
+the interpreter (`--size 1`, 486 s). Lua 5.4.9's official test suite passes natively in ctk-c's build, with and
+without the suite's internal test library (`ltests`), once the shadow stack is 1 MB. A libc test for my new files
+found that `SIG_IGN` equalled the first function pointer. The coordinator changed how agents use uu in the middle of
+this step.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1. Coordinator (relayed, during this step): "Run 17-uu.sh from the coordinator's
+worktree only … Don't use the copy in your branch. Why: a worktree on an older base had synced older copies of the
+shared scripts (16-19, 30) over ~/ctk-uu/scripts/."
+**Assistant interpretation:** Make the two projects pass on every engine, with the oracles from the brief; use the
+coordinator's 17-uu.sh from now on.
+**Inferred user intent:** Real programs, checked, on every engine.
+**Commit (code):** cbb0af6 — "apps/c README: the basic-block scheme's dispatch lists only reachable entries; dense
+switches there are br_tables"; the libc and manifest commits follow in Step 8.
+
+### What I did
+- uu: my gate chain's `17-uu.sh` in the scratchpad is now a symlink to the coordinator's
+  (`compiler-toolkit-wt/realworld/ttmp/…/scripts/17-uu.sh`). The first 18-uu-gates run (05c4489) had used my
+  branch's older copy, which may have synced older 16–19/30 into ~/ctk-uu/scripts/; the coordinator's 17 re-syncs
+  them on every call (told the coordinator).
+- Gates for 05c4489 on uu: `npm test exit 0` (every workspace's pass/fail lines 0 fail), spec v1 18830 / v2 27343
+  passed, 0 failed on interp, native, native --checked, rv32, rv32-emu; c-testsuite interp 216, native 217,
+  rv32emu 217 (the baseline; 3 compile errors as before).
+- speedtest1 (ctk-c, HEAD 8f13515) against the clang reference, both on the native engine:
+  `--verify --size 5 --memdb` → identical apart from timings, `Verification Hash: 1235255
+  446bc256109febab75a5efc5558b33506464d18cabd8d34d`; ctk-c's module compiles natively in 39 s, 1.5 GB.
+- The same at `--size 1` on the interpreter: `TOTAL… 476.108s`, `Verification Hash: 519829
+  defa1b12567c85697a6d65b6877c82c932e9ee2cdb8cdea3`, the reference's output at `--size 1` identical (486 s wall,
+  1.5 GB). By test set (s): cte 216, fp 105, main 84, json 28, orm 19, app 12, star 8, parsenumber 4.
+- gcc -O2 natively with our VFS (`SQLITE_OS_OTHER`, vfs.c) at `--size 5 --memdb`: the same hash 1235255 446bc256…
+  — the third oracle agrees.
+- Lua, ctk-c build with `--stack-size 1048576`, native engine, the official suite (`lua-5.4.9-tests`, a fresh copy):
+  `lua -e _port=true all.lua` → `final OK !!!` (`total time: 6.60s`). Without `_port`, main.lua fails at once
+  (`main.lua:14: assertion failed!`: it runs the stand-alone interpreter through `os.execute`/`io.popen`, which
+  WASI does not have) — `_port=true` is the suite's documented switch for that.
+- With `ltests` (the suite's internal test library: `-I tests/ltests -I src '-DLUA_USER_H="ltests.h"'` + ltests.c;
+  404,365 bytes, 12.4 s to compile): `final OK !!!`, 10.76 s, the API/opcode/GC tests that print "testC not active"
+  in the plain build now run. Skipped there: `%a` with modifiers (ltests.h undefines `lua_number2strx`, so Lua's own
+  formatter, which refuses modifiers, is used — the same in any build with ltests) and the pt_BR locale.
+- Per-file times on the native engine with `_soft=true` (os.clock): calls 0.41 s, locals 0.20, cstack 0.15, db 0.08,
+  constructs 0.07, math 0.07, sort 0.04, nextvar 0.025, the rest under 0.015.
+- A libc test for my files, `test/libc/timefmt.c` (strftime over 12 instants incl. ISO weeks at year ends, 1900,
+  2100, 9999; mktime normalisation; asctime/ctime; setlocale/localeconv; signal/raise), expected output from glibc with
+  `TZ=UTC` (`TZ=UTC node … CTK-008/scripts/10-libc-expected.ts apps/c/test/libc/timefmt.c`).
+- Four Lua benchmark scripts for the timing (`apps/c/realworld/lua/bench/`: fib, spectral, tables, strings), each
+  printing a checksum; gcc's native Lua and ctk-c's Lua print the same.
+- `55-native-perf.sh`: the four builds and the timed runs (Step 8).
+
+### Why
+- The brief's oracles: speedtest1's output and hash against the reference and against the native build; the suite's
+  own asserts and "final OK".
+
+### What worked
+- Every oracle agreed once the miscompile was fixed; no source change to SQLite or Lua.
+
+### What didn't work
+- `cstack.lua` with the default 64 KB shadow stack: `testing stack-overflow in recursive 'gsub'` → `wasm trap: out
+  of bounds memory access`. The shadow stack only holds address-taken locals, but Lua's C recursion (gsub's
+  matcher, the parser) keeps buffers there; with `--stack-size 1048576` it passes. (A shadow-stack overflow runs into
+  the static data below it and then traps; a guard would make it a clean error — not done.)
+- `files.lua:8: assertion failed!` — `os.getenv"PATH"` must be a string; the runs need `PATH` in the environment
+  (`ENVS="PATH=/usr/bin:/bin"` for 50-run-module.ts, `"env"` in the manifest).
+- The first expected output of timefmt.c: gcc evaluated `printf("…", signal(SIGINT, SIG_IGN) == SIG_DFL,
+  raise(SIGINT))` right to left, so glibc's run died of SIGINT (`Error: timefmt.c: SIGINT`); one call per statement.
+- `diff` with ctk-c's output then showed `raise 0 got 0` (glibc: `got 10`): our `SIG_IGN` was `(__sighandler_t)1`,
+  and the first address-taken function's table index is 1 (`(elem (i32.const 1) func 4 32)`), so the handler
+  `on` *was* SIG_IGN and raise() ignored the signal. Now `SIG_IGN` is `(__sighandler_t)-2`, which no table index can
+  be.
+- glibc prints `%C` of year 1 as `0`, C11 says 00–99 (musl and ours: `00`); the test prints year 1 without `%C`.
+- A native file database first failed (`Cannot open database file: speed.db`, then `SQL error: unable to open
+  database file` in a temporary file): the VFS made relative names absolute by prefixing "/" and named temporary
+  files `/.sqlite-tmp-N` — right under WASI (the preopened directory is "/"), wrong natively. Now
+  xFullPathname prefixes `getcwd()` (ctk-c's returns "/") and temporary files are relative: native
+  `--verify --size 2 --testset main,orm,json speed.db` → `Verification Hash: 1078264
+  8a291a42d950ad6d78715d10c753e2acc312f7dfdbce893f`; `sqltest-gcc-vfs known.db known.sql` → 71/71.
+- zsh does not split `$D` (`gcc $D …` with `D="-DA=1 -DB=0"` defined `SQLITE_OS_OTHER` as `1 -DSQLITE_THREADSAFE=0
+  …`: `error: token "=" is not valid in preprocessor expressions`); flags written out.
+
+### What I learned
+- Interp costs: Lua's suite file by file with `_soft=true` takes from 2 s (gengc) to 409 s (calls) on the
+  interpreter, db.lua 135 s; the whole suite in one process is hours there, so the interpreter and rv32emu get
+  per-file runs (Step 8).
+- A function pointer in ctk-c is a table index starting at 1: any C API with small integer sentinels for function
+  pointers collides (SIG_IGN was one). SQLite's `SQLITE_STATIC` (0) and `SQLITE_TRANSIENT` (-1) are safe.
+
+### What was tricky to build
+- Keeping the VFS identical in all builds (wasm and native) so that the native build is an oracle for the same code.
+
+### What warrants a second pair of eyes
+- `SIG_IGN = -2`: correct for ctk-c (table indices are small); in the reference build (clang + ctk-c's library +
+  lld) the same holds.
+
+### What should be done in the future
+- The CTK-011 setjmp reference (`reference/01-…`, the `$jsite` row) still says "a block index in the target's
+  dispatch"; since 05c4489 it is the block's position in the dispatch's list (told the coordinator, not my file).
+
+### Code review instructions
+- `apps/c/libc/include/signal.h` (`SIG_IGN`), `apps/c/test/libc/timefmt.c`, `apps/c/realworld/sqlite/vfs.c`
+  (`ctkFullPathname`, temporary names).
+
+### Technical details
+- WASI imports: speedtest1 `fd_write proc_exit args_sizes_get args_get clock_time_get fd_close fd_seek
+  fd_filestat_get fd_filestat_set_size fd_sync fd_prestat_get fd_prestat_dir_name path_open path_filestat_get
+  path_unlink_file fd_pread fd_pwrite`; Lua `fd_write fd_read proc_exit args_sizes_get args_get environ_sizes_get
+  environ_get clock_time_get fd_close fd_seek fd_prestat_get fd_prestat_dir_name path_open path_filestat_get
+  path_unlink_file path_remove_directory path_rename`.

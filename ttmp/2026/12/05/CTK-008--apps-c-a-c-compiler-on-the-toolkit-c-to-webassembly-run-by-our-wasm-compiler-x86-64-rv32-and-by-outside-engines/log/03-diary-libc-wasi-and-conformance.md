@@ -189,3 +189,96 @@ try; a math sample printed the same as glibc.
 ### Technical details
 - Split constants: LN2_HI = 0x1.62e42fee00000p-1, LN2_LO = 0x1.a39ef35793c76p-33; π/2 in four 33-bit parts
   0x1.921fb54400000p+0, 0x1.0b4611a600000p-34, 0x1.3198a2e000000p-69, 0x1.b839a252049c1p-104.
+
+## Step 3: libc tests against glibc, and four bugs they found
+
+Ten hosted test programs in `apps/c/test/libc/` now run as WASI commands on the interpreter, and their stdout,
+stderr and exit code are compared with what gcc + glibc make of the same programs (the expectations are generated
+by `scripts/10-libc-expected.ts` and committed, so the suite needs no compiler but ctk-c). The printf table (900
+lines of flags, widths, precisions, lengths and doubles in every conversion) matched glibc on the first run except
+for one case where glibc departs from C11. Getting the rest to match found four bugs in ctk-c and its library.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Exit criteria 1 and 2: libc tests in apps/c/test with no clang in CI; printf matching
+glibc on a table including floats.
+**Inferred user intent:** Evidence that the library is right, kept as regression tests.
+**Commit (code):** f690534 — "ctk-c: libc tests against glibc; fixes found by them (fmin/fmax, empty table, strtod
+ERANGE, large sin/cos)"
+
+### What I did
+- Test programs: printf, string (+ctype), stdlib, strtod, malloc, math, stdio (with `stdio.stdin`), exit (with
+  `exit.args`: argv, atexit order, exit code 45, stderr), retmain (exit code from main's return, unflushed output),
+  bare (`int main(void) { return 7; }`).
+- `test/libc-format.ts`: the expected-file format (stdout, `[stderr]` + stderr, `[exit N]`), args and stdin files.
+- `test/libc.test.ts`: compileProgram with the library, runWasi.
+- `scripts/10-libc-expected.ts`: `gcc -std=c11 -O1 -w … -lm`, run with argv[0] = `prog`, the args and stdin.
+
+### Why
+- glibc is the reference the brief names; generating from it once keeps CI free of gcc and clang.
+
+### What worked
+- printf: 899 of 900 lines identical to glibc on the first comparison, including `%a`, `%.400f` of the smallest
+  denormal, `%.60e` of 0.1, `%f` of DBL_MAX, and ties-to-even at every precision.
+- After the fixes below: all 10 libc tests pass, and `npm test` in apps/c passes 62/62 in both modes.
+
+### What didn't work
+- `%#.3g` of 999.5: glibc 2.39 prints `1.e+03`, ctk-c `1.00e+03`. C11 7.21.6.1: with `#`, trailing zeros are kept
+  and the e-style precision is P − 1 = 2, so `1.00e+03` is right. glibc drops the zeros only when rounding carries
+  into a new digit and switches to e-style (`%#.2g` of 99.5 gives `1.e+02`; `%#.3g` of 99.95 gives `100.`,
+  correctly). The test skips that one combination, with a comment.
+- `string.c` under gcc: `Error: string.c: SIGSEGV`. With `-std=c11`, glibc's headers hide strdup, strtok_r, …; gcc
+  then declares them implicitly as returning int, and the pointer is truncated. The test now defines
+  `_POSIX_C_SOURCE 200809L`.
+- `math.c` under ctk-c: `math.c:57:82: error: unsupported builtin 'min'`. sema turned `__builtin_fmin` into
+  `name.slice(11)` = `'min'`; codegen knows `'fmin'`. Fixed (`slice(10)`).
+- A program that takes no function's address: `CompileError [ValidationError]: unknown table 0 (in function 19)`.
+  `exit` calls the atexit handlers through a pointer, so the module has a `call_indirect` but codegen made a table
+  only for functions whose address is taken. `ModuleOut.indirect` now makes emit add an (empty) table. Test:
+  `bare.c`.
+- First full libc run: the test process ran for minutes. Each program alone (`timeout 100`): malloc
+  `exit 124 100.03 s`, printf 26.8 s. A 20M-iteration loop with `-nostdlib` took 54 s: the interpreter runs about
+  2M wasm instructions a second, and its i64 values are BigInts (`apps/wasm/src/ir.ts`: `'i64.load': (dv, a) =>
+  dv.getBigInt64(a, true)`), so the 64-bit big-number code of printf and strtod is especially slow there. I kept
+  the algorithms (they are fine natively) and sized the tests: 80 random bit patterns in printf, 300 strtod round
+  trips, 4000 malloc operations with a pattern on every 29th byte. Whole libc suite: about 13 s.
+- stdlib against glibc: 23 lines differed: `long` is 64 bits on x86-64 and 32 on wasm32, so strtol's overflow
+  points differ. No 32-bit glibc here (`gcc -m32`: `cannot find Scrt1.o`). The test now takes its boundary inputs
+  from `LONG_MAX` (S_LMAX, S_LMIN1, …) and prints limit values as names (LMAX, UMAX, -LMIN), so ILP32 and LP64
+  print the same.
+- strtod: 156 lines differed. (1) The test called `next()` three times in one `sprintf` argument list; the order
+  is unspecified (gcc evaluates right to left, ctk-c left to right) — a test bug, fixed. (2) glibc sets ERANGE
+  when the result is subnormal (or zero) and inexact, not when it is an exact subnormal (`0x1p-1074`: no ERANGE);
+  ctk-c set it only for zero. `nearest()` and `round_bin()` now report inexactness for such results.
+- math: sin/cos/tan of 1e10 and sin(1e15) differed from the 5th digit: the Cody–Waite reduction is exact only for
+  n < 2^20. Added Payne–Hanek: 1280 bits of 2/π (computed with integer arithmetic: π by Machin's formula to 1700
+  bits, agreeing with a Gauss–Legendre computation to 510 decimal places), a 192-bit window times the 53-bit
+  significand, quadrant and fraction from the product. sin and cos now match glibc to 17 significant digits for
+  1e6 … 1.8e308.
+- `pow(-8, 1/3)`: glibc prints `-nan`, ctk-c `nan`; the sign of a NaN is unspecified, so the test prints isnan.
+
+### What I learned
+- glibc 2.39's cos(5.319372648326541e+255) is -4.68716592425462e-19; the exact value (Python fractions with π to
+  1700 bits) is -4.687165924254627611e-19, which is what ctk-c's libc gives. This argument is the classic hardest
+  case for reduction (x mod π/2 ≈ 2^-61 x). It is not in the test.
+- `pkill -f "test/libc.test.ts"` killed my own shell (the pattern matched the command line running it): exit 144.
+
+### What was tricky to build
+- Making a test print the same on ILP32 and LP64 without losing what it tests: the overflow behaviour at
+  LONG_MAX/ULONG_MAX is the interesting part, so the inputs move with the data model and the outputs are named.
+
+### What warrants a second pair of eyes
+- `reduce_big` in math.c: the window start `s = max(1, e - 1)` and the fraction bit count `F = s + 191 - e`.
+- The `%#g` deviation: my reading of C11 is that glibc is wrong; musl prints `1.00e+03` too, to my knowledge, but I
+  did not check musl here.
+
+### What should be done in the future
+- Multi-file tests; the native and wazero engines; the corpora.
+
+### Code review instructions
+- `apps/c/test/libc/*.c` and `.expected`; regenerate with
+  `node --conditions=ctk-source ttmp/…/scripts/10-libc-expected.ts` (needs gcc), check with
+  `cd apps/c && node --conditions=ctk-source --stack-size=4000 --test test/libc.test.ts`.
+
+### Technical details
+- Interpreter speed, measured once: `loop.c` (20M iterations of `s += i ^ (s >> 3)`) 54.2 s with -nostdlib.

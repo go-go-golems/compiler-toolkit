@@ -52,7 +52,8 @@
 - [ ] Qualifiers in CType (would make _Generic exact)
 - [x] Peel the first iteration of an accumulator loop (tre.ts; fib 1.21 -> 1.07 of clang on the model)
 - [ ] Load reuse across a loop's back edge (quicksort's insertion sort loads v[j] twice an iteration)
-- [ ] Strength reduction of induction variables (fannkuch's flip loop: 20 instructions against clang's 14)
+- [x] Pass: strength reduction of addresses (sr.ts) in loops whose condition does not read the index; quicksort 1.241 -> 1.106 of clang on the model
+- [ ] fannkuch's flip loop (20 instructions against clang's 14): the condition reads both indexes, so SR leaves it; the rest is the backend's (the check bound and the host address computed again per access)
 - [x] GCC torture on rv32emu: 1453 pass (natively 1455); 20021120-1 and pr55875 make apps/wasm's RV32 backend throw at every ctk-c configuration, -O0 included (scripts/26-rv32-backend-failures.ts)
 - [ ] apps/wasm RV32 backend: regalloc "no register left for a value that cannot be spilled" (torture 20021120-1) — for the backend's owner
 - [ ] apps/wasm opt/checks.ts versionOne: a hoisted check missing from the cloned loop (torture pr55875) — for the backend's owner

@@ -34,7 +34,7 @@ const LOAD = new Set<string>(LOADS as readonly string[]);
 const STORE = new Set<string>(STORES as readonly string[]);
 
 /** a tree of OPS over constants and locals not in `written` */
-function invariant(v: Node, written: Set<number>): boolean {
+export function invariant(v: Node, written: Set<number>): boolean {
   if (v.kind === 'local.get') return !written.has((v.attrs as { local: number }).local);
   if (v.kind === 'i32.const' || v.kind === 'i64.const') return true;
   return OPS.has(v.kind) && v.args.every((a: Node) => invariant(a, written));
@@ -54,15 +54,15 @@ function worth(v: Node): boolean {
 
 const terms = (v: Node): Node[] => (v.kind === 'i32.add' ? [...terms(v.args[0]), ...terms(v.args[1])] : [v]);
 
-function copy(b: any, v: Node): Node {
-  const kids = v.args.map((a: Node) => copy(b, a));
+export function copyTree(b: any, v: Node): Node {
+  const kids = v.args.map((a: Node) => copyTree(b, a));
   const loc = locOf(v);
   b.loc(loc?.where ?? null, loc?.text);
   return b[v.kind](...kids, { ...(v.attrs as object) });
 }
 
 /** the post-order list of a tree's loops (inner loops before the loops around them) */
-function loopsOf(v: Node, out: Node[] = []): Node[] {
+export function loopsOf(v: Node, out: Node[] = []): Node[] {
   for (const a of v.args) loopsOf(a, out);
   if (v.kind === 'loop') out.push(v);
   return out;
@@ -95,7 +95,7 @@ function regroup(loop: Node, written: Set<number>): number {
     v.replaceWith((b: any) => {
       b.loc(loc?.where ?? null, loc?.text);
       const sum = (xs: Node[]): Node | null => xs.reduce<Node | null>((a, x) => (a ? b['i32.add'](a, x) : x), null);
-      const invParts = inv.map(t => copy(b, t));
+      const invParts = inv.map(t => copyTree(b, t));
       if (access && offset) invParts.push(b['i32.const'](offset | 0));
       const I = sum(invParts);
       let e = sum([...rest, ...(I ? [I] : [])])!;
@@ -138,7 +138,7 @@ function hoist(f: FuncOut, loop: Node, written: Set<number>): number {
   const body = [...loop.args];
   loop.replaceWith((b: any) => {
     b.loc(loc?.where ?? null, loc?.text);
-    const sets = hoisted.map(h => b['local.set'](copy(b, h.occs[0]), { local: h.local }));
+    const sets = hoisted.map(h => b['local.set'](copyTree(b, h.occs[0]), { local: h.local }));
     b.loc(loc?.where ?? null, loc?.text);
     return b.seq(...sets, b.loop(...body, { ...(loop.attrs as object) }));
   });

@@ -1067,3 +1067,87 @@ geomean of ctk-c over clang on the board is 1.054, against 1.074 after the first
 
 ### Technical details
 - N/A
+
+## Step 17: Pass 6, strength reduction of addresses (sr.ts): quicksort 1.241 → 1.106, geomean 1.052 → 1.043
+
+Quicksort spends 64% of its instructions in the partition. Its scans, `do i++; while (v[i] < pivot);`, are 7
+instructions an iteration in ctk-c's code, against clang's pointer walk. sr.ts gives each address `X + (i << k)` of a
+loop's induction variable a pointer that moves with i. The pointer starts before the outermost loop in which i has no
+other write, so the swap reads the pointers too. The first version made sha256 12% slower. Restricting the pass to
+loops whose condition does not read i fixed that, and only quicksort changes.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** One more pass by expected gain (quicksort was the second largest gap after fannkuch).
+**Inferred user intent:** As Step 7.
+**Commit (code):** see Step 18.
+
+### What I did
+- `sr.ts`, after licm.ts and before cse.ts (`PassOptions.sr`):
+  - an induction variable is an i32 local written once in the loop, not in an inner loop, by `i = i + c`;
+  - an address is `X + (i << k)`, with X invariant and k in 1..3;
+  - the write becomes `i = i + c; p = p + (c << k)`;
+  - each address becomes `local.get p`;
+  - `p = X + (i << k)` is set before the scope, the outermost enclosing loop where that write is still the only one
+    and X is still invariant. `srOnce` does one variable at a time and starts again on the new tree.
+- Version 1 (scope = the loop) applied to 7 benchmarks. The model, against the previous images: quicksort 0.969,
+  jacobi2d 0.983, matmul 0.994, fannkuch 1.002, chacha20 1.013, **sha256 1.116**. In sha256, `grep -c bgeu` on the
+  profile (`scripts/23-pc-profile.ts`) of the hot function went from 0 to 14. apps/wasm's check passes had dropped
+  every bounds check of `w[i - 2]` and the others by bounding i with `i < 64`; the pointers have no such range.
+- Version 2: only induction variables the loop reads nowhere but in their write and in the addresses. Only quicksort
+  changed: 0.989. The scans went from 7 to 6 instructions, but the pointers' setup ran once per partition round
+  (652454 times, 4 instructions).
+- Version 3, the scope: the setup moves out of the partition's loop, and the swap reads the pointers in place of
+  `slli; add` twice. Model, quicksort: 0.891 of version 0, ctk-c over clang 1.106 (1.241).
+- A version that also took the variable's writes in inner loops was wrong for speed, not for correctness:
+  quicksort's outer loop got a second pointer equal to the first (both moved in the scan). The final rule (writes
+  not in an inner loop, a scope for the setup) gives the intended tree: dbg print of `quicksort` above.
+- Test: `apps/c/test/programs/passes.c` covers:
+  - TRE with peeling: fib, tri, and tri64 with `+ n + 1` after the call;
+  - SR: Hoare partition and sort, a scan read after its loop, a negative step over shorts, a step of 3 over doubles
+    (k = 3, `p += 24`);
+  - LICM and CSE: a stencil over a 2D array;
+  - load CSE: a store between two loads of one address.
+  Expected output from clang (`scripts/02-expected-from-clang.ts`). The dbg print shows SR applied in partition,
+  find_last_below and skip.
+- Gates (06:01:43-06:11:36):
+  - apps/c `npm test`: 126/126 in both modes (124 plus passes.c);
+  - c-testsuite: native 217, rv32emu 217;
+  - torture: native 1455, rv32emu 1453 (the same two backend failures as Step 16).
+- Model, all 13 (`various/c3-model/08-ctkc-final-sr-div8.json`): geomean 1.0428 (1.0522), every checksum equal.
+
+### Why
+- One add instead of a shift and an add per address per iteration, and in quicksort the swap's two address
+  computations disappear.
+
+### What worked
+- The scope rule, and with it quicksort at 1.106.
+
+### What didn't work
+- SR in loops whose condition bounds the index (sha256, see above). Not in the final pass.
+- fannkuch: its addresses are `i << 2` with the array's address in the offset (1064, an immediate), so there is no
+  `X +` to match, and its condition `i < j` reads both indexes anyway.
+
+### What I learned
+- A wasm producer has to keep the backend's analyses in mind: a rewrite that is cheaper in isolation can cost the
+  bounds-check elimination more than it saves.
+
+### What was tricky to build
+- The order of rewrites. The occurrences are replaced first, then the write, then the scope loop is rebuilt around
+  its old body, all inside one `srOnce`, which then returns. Every loop node the next round sees comes from a fresh
+  `loopsOf`.
+
+### What warrants a second pair of eyes
+- The invariant argument for the scope: every write of i in the scope is the one rewritten write, and p's update
+  follows it at once. Within the scope, then, p = X + (i << k) except between those two statements, where nothing
+  can run.
+
+### What should be done in the future
+- In the backend: the check bound of a fixed offset (`s10 - 1060`) is loop-invariant, and the host address of a load
+  could be reused by the store that follows. That is the rest of fannkuch.
+
+### Code review instructions
+- `apps/c/src/sr.ts`; `apps/c/test/programs/passes.c`.
+
+### Technical details
+- N/A

@@ -295,7 +295,7 @@ E`) into their callers, the passes run again on the callers, and functions nothi
 This is for `static inline` helpers such as chacha20's `rotl` and `load32_le`, or the benchmarks' `mix32`: once
 inlined, the rotate peephole sees `x << 16 | x >> 16` with a constant shift and makes it an `i32.rotl`.
 
-Last come three passes written for what the engines do with the module (C3; each can be turned off with
+Last come four passes written for what the engines do with the module (C3; each can be turned off with
 `CompileOptions.passes`, for A/B measurements). apps/wasm turns locals into SSA values but has no common
 subexpressions or loop-invariant code motion of its own, and its bounds-check passes recognize a check as redundant
 only when the address is the same value (plus a constant):
@@ -311,6 +311,12 @@ only when the address is the same value (plus a constant):
   invariant subtree worth a register (`i * 768`, a table's address `0x4400`) is computed once into a local set just
   before the loop. Invariant means that it reads only locals the loop does not write and cannot trap, so computing it
   early changes nothing;
+- **`sr.ts`**, strength reduction: in a loop that writes a local i only by `i = i + c` and reads it only there and in
+  addresses `X + (i << k)` (X invariant), each such address becomes a pointer p, set before the loop and moved by
+  `p = p + (c << k)` right after i's write: `do i++; while (v[i] < pivot);` walks a pointer, one add instead of a shift
+  and an add. The pointer starts before the outermost loop around it where i has no other write, so quicksort's swap,
+  in the loop around the scans, reads the pointers too. A loop whose condition reads i is left alone: apps/wasm's check
+  passes bound such an index and drop its bounds checks, and would keep them for a pointer;
 - **`cse.ts`**, common subexpressions: within a region (a function, block or loop body, or an `if` arm, walked in
   evaluation order), an integer expression of locals and constants, or a load from such an address, that occurs more
   than once with nothing it depends on changed in between (a local it reads written; for a load, any store, call or
@@ -440,30 +446,31 @@ producers of wasm, with the engine fixed. On packages/rv32's P4 cycle model, whi
 without timing noise (at an eighth of the board's n, with the ROM's f64 costs; CTK-007 `scripts/81-model-bench.ts`,
 CTK-008 `scripts/20-bench-images.ts` and `25-model-table.py`), ctk-c's code over clang's, as each C3 pass was added:
 
-| benchmark | clang Mcycles | ctk-c before C3 | + CSE | + constants outward | + LICM | + TRE | + load CSE | + peeling | instructions, before → after |
-|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|
-| fib | 40.96 | 1.491 | 1.491 | 1.491 | 1.491 | 1.210 | 1.210 | 1.066 | 1.488 → 1.051 |
-| sieve | 1375.04 | 1.036 | 1.036 | 1.036 | 1.036 | 1.036 | 1.036 | 1.036 | 1.285 → 1.285 |
-| matmul | 170.86 | 1.094 | 1.088 | 1.109 | 1.037 | 1.037 | 1.037 | 1.037 | 1.890 → 1.345 |
-| nbody | 39.07 | 0.992 | 0.992 | 0.992 | 0.992 | 0.992 | 0.993 | 0.993 | 0.969 → 0.972 |
-| mandelbrot | 94.03 | 1.018 | 1.018 | 1.018 | 1.018 | 1.018 | 1.018 | 1.018 | 0.975 → 0.975 |
-| fannkuch | 121.57 | 1.728 | 1.381 | 1.351 | 1.351 | 1.351 | 1.351 | 1.351 | 1.717 → 1.335 |
-| sha256 | 42.18 | 1.444 | 1.283 | 1.131 | 1.131 | 1.131 | 1.051 | 1.051 | 1.448 → 1.062 |
-| chacha20 | 54.63 | 0.935 | 0.900 | 0.893 | 0.880 | 0.880 | 0.871 | 0.871 | 0.987 → 0.923 |
-| crc32 | 46.40 | 1.137 | 1.137 | 1.137 | 0.964 | 0.964 | 0.964 | 0.964 | 1.136 → 0.964 |
-| quicksort | 52.65 | 1.365 | 1.294 | 1.241 | 1.241 | 1.241 | 1.241 | 1.241 | 1.397 → 1.240 |
-| xorshift64 | 43.75 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 → 1.029 |
-| jacobi2d | 57.19 | 1.067 | 1.042 | 1.033 | 1.012 | 1.012 | 1.012 | 1.012 | 1.669 → 1.105 |
-| binary_trees | 725.96 | 1.279 | 1.262 | 1.269 | 1.269 | 1.178 | 1.095 | 1.087 | 1.400 → 1.143 |
-| **geomean** | | **1.181** | **1.138** | **1.123** | **1.100** | **1.076** | **1.063** | **1.052** | **1.305 → 1.101** |
+| benchmark | clang Mcycles | ctk-c before C3 | + CSE | + constants outward | + LICM | + TRE | + load CSE | + peeling | + SR | instructions, before → after |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| fib | 40.96 | 1.491 | 1.491 | 1.491 | 1.491 | 1.210 | 1.210 | 1.066 | 1.066 | 1.488 → 1.051 |
+| sieve | 1375.04 | 1.036 | 1.036 | 1.036 | 1.036 | 1.036 | 1.036 | 1.036 | 1.036 | 1.285 → 1.285 |
+| matmul | 170.86 | 1.094 | 1.088 | 1.109 | 1.037 | 1.037 | 1.037 | 1.037 | 1.037 | 1.890 → 1.345 |
+| nbody | 39.07 | 0.992 | 0.992 | 0.992 | 0.992 | 0.992 | 0.993 | 0.993 | 0.993 | 0.969 → 0.972 |
+| mandelbrot | 94.03 | 1.018 | 1.018 | 1.018 | 1.018 | 1.018 | 1.018 | 1.018 | 1.018 | 0.975 → 0.975 |
+| fannkuch | 121.57 | 1.728 | 1.381 | 1.351 | 1.351 | 1.351 | 1.351 | 1.351 | 1.351 | 1.717 → 1.335 |
+| sha256 | 42.18 | 1.444 | 1.283 | 1.131 | 1.131 | 1.131 | 1.051 | 1.051 | 1.051 | 1.448 → 1.062 |
+| chacha20 | 54.63 | 0.935 | 0.900 | 0.893 | 0.880 | 0.880 | 0.871 | 0.871 | 0.871 | 0.987 → 0.923 |
+| crc32 | 46.40 | 1.137 | 1.137 | 1.137 | 0.964 | 0.964 | 0.964 | 0.964 | 0.964 | 1.136 → 0.964 |
+| quicksort | 52.65 | 1.365 | 1.294 | 1.241 | 1.241 | 1.241 | 1.241 | 1.241 | 1.106 | 1.397 → 1.077 |
+| xorshift64 | 43.75 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 → 1.029 |
+| jacobi2d | 57.19 | 1.067 | 1.042 | 1.033 | 1.012 | 1.012 | 1.012 | 1.012 | 1.012 | 1.669 → 1.105 |
+| binary_trees | 725.96 | 1.279 | 1.262 | 1.269 | 1.269 | 1.178 | 1.095 | 1.087 | 1.087 | 1.400 → 1.143 |
+| **geomean** | | **1.181** | **1.138** | **1.123** | **1.100** | **1.076** | **1.063** | **1.052** | **1.043** | **1.305 → 1.089** |
 
-Every checksum equals clang's. What is left: fannkuch's flip loop is 20 instructions against clang's 14 (clang walks
-two pointers; the rest is the backend's address and check code), and quicksort's insertion sort loads `v[j]` twice an
-iteration (clang reuses the load across the loop's back edge). matmul, jacobi2d and sieve execute up to a third more
+Every checksum equals clang's. What is left: fannkuch's flip loop is 20 instructions against clang's 14 (the backend
+computes the check's bound, `memory size - 1060`, again for each check and the host address again for the store after
+the load; SR does not apply, as the loop's condition `i < j` reads both indexes), and quicksort's insertion sort loads
+`v[j]` twice an iteration (clang reuses the load across the loop's back edge). matmul, jacobi2d and sieve execute up to a third more
 instructions but spend their time in f64 arithmetic or in memory, so their cycles are within 4%.
 
 On the board (the PicoCalc's ESP32-P4 at 360 MHz, mcycle, median of 5 calls at the full n, both modules through our
-backend with bounds checks, every C3 pass on; `scripts/22-board-bench.ts` and `24-board-table.py`; native is gcc -O2
+backend with bounds checks, every C3 pass but SR on; `scripts/22-board-bench.ts` and `24-board-table.py`; native is gcc -O2
 from R3's run):
 
 | benchmark | native Mcycles | clang→ours | ctk-c→ours | ctk-c / clang |
@@ -591,7 +598,7 @@ wazero runs the same modules with `out/wazero-run prog.wasm args…`, built from
 | `src/wir.ts` | the wasm tree IR on the toolkit |
 | `src/codegen.ts` | code generation: storage, expressions, statements, switch, goto, calls, data, table |
 | `src/opt.ts`, `src/inline.ts` | folding, peepholes, inlining, pruning |
-| `src/tre.ts`, `src/licm.ts`, `src/cse.ts` | accumulator recursion elimination, loop-invariant code motion, common subexpressions (C3) |
+| `src/tre.ts`, `src/licm.ts`, `src/sr.ts`, `src/cse.ts` | accumulator recursion elimination, loop-invariant code motion, strength reduction of addresses, common subexpressions (C3) |
 | `src/emit.ts`, `src/encode.ts`, `src/wat.ts` | linearization with provenance, the binary, the text listing |
 | `src/link.ts` | several translation units as one program: the static linker's rules |
 | `src/index.ts` | the API: `compile(source, path, options)` and `compileProgram(files, options)` (node-free) |
@@ -627,7 +634,8 @@ Roughly in order of how much they limit what compiles:
 7. A call through a function pointer of another type traps (`call_indirect` checks the signature), where native
    code would often get away with it (torture's pr67037).
 8. The optimizer is small: folding, peepholes, inlining of straight-line leaf functions, and (C3) common
-   subexpressions, loop-invariant code motion and accumulator recursion elimination. No strength reduction of
-   induction variables, no loop rotation, no unrolling, no promotion of address-taken scalars to locals; the rest
-   is left to the engine (apps/wasm's backend allocates registers).
+   subexpressions, loop-invariant code motion, accumulator recursion elimination and strength reduction of addresses
+   in loops whose condition does not read the index. No general induction-variable rewriting (fannkuch's flip loop),
+   no loop rotation, no unrolling, no promotion of address-taken scalars to locals; the rest is left to the engine
+   (apps/wasm's backend allocates registers).
 9. Some math functions are 2-3 ulps off at worst (asin, acos, acosh, atanh; see the table above).

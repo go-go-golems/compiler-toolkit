@@ -11,6 +11,7 @@ import { W, constOf, isConst, resultType } from './wir.ts';
 import { inlineCalls, pruneFunctions, quiet } from './inline.ts';
 import { cse } from './cse.ts';
 import { licm } from './licm.ts';
+import { sr } from './sr.ts';
 import { tre } from './tre.ts';
 import type { Node } from './wir.ts';
 
@@ -333,6 +334,8 @@ export interface PassOptions {
   tre?: boolean;
   /** loop-invariant code motion (licm.ts) */
   licm?: boolean;
+  /** strength reduction of induction-variable addresses (sr.ts) */
+  sr?: boolean;
   /** common subexpressions of local arithmetic (cse.ts) */
   cse?: boolean;
   /** CSE of loads too (between stores and calls) */
@@ -410,6 +413,10 @@ export function optimize(m: ModuleOut, opts: OptOptions = {}): void {
   if (on('licm')) {
     licm(m);
     if (opts.check) for (const f of m.funcs) checkTree(f.root, `${f.name} after licm`);
+  }
+  if (on('sr')) {
+    sr(m);
+    if (opts.check) for (const f of m.funcs) checkTree(f.root, `${f.name} after sr`);
   }
   if (on('cse')) {
     cse(m, { loads: on('loads') });

@@ -5,4 +5,6 @@
 export { mergeChecks, dominatedChecks, versionLoops, checkOpt, CHECK_OPT_OPS, splitAddress } from './checks.ts';
 export { analyzeRanges } from './ranges.ts';
 export { unrollLoops, unrollFactor } from './unroll.ts';
+export { vectorizeLoops, vectorizeFn } from './vectorize.ts';
+export type { VectorizeDecision } from './vectorize.ts';
 export type { Range, Ranges } from './ranges.ts';

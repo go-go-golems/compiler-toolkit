@@ -16,12 +16,14 @@
 - [x] Commit V1
 
 ### V2: the loop vectorizer
-- [ ] `opt/vectorize.ts` with legality rules in its header, each tested
-- [ ] Runtime overlap and bounds versioning; remainder loop
-- [ ] Cost model
-- [ ] Targets: jacobi2d, matmul (clang scalar), ctk-c modules; census over the 13 benchmarks
-- [ ] Off on RV32
-- [ ] Gates, timing, commit V2
+- [x] `opt/vectorize.ts` with legality rules in its header, each tested (test/vectorize.test.ts)
+- [x] Runtime overlap and bounds versioning; remainder loop
+- [x] Cost model (values per vector iteration, at least 4 vector iterations)
+- [x] Targets: jacobi2d, matmul (clang scalar), ctk-c modules; census over the 13 benchmarks
+- [x] Off on RV32 (rv32/prepare.ts does not run it; RV32 images unchanged by V2)
+- [x] Gates (diary Step 7)
+- [ ] Timing session: base, V1, V2 (scripts/09-timing.sh)
+- [x] Commit V2
 
 ### Wrap-up
-- [ ] Reference document "Signed ranges and loop vectorization in apps/wasm"
+- [ ] Reference document "Signed ranges and loop vectorization in apps/wasm" (written; timing section pending)

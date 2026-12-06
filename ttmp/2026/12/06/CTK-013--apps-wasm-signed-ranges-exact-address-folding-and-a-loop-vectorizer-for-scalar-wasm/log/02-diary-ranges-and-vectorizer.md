@@ -381,3 +381,199 @@ N/A (the first gate run passed).
 
 ### Technical details
 - Gate logs: scratchpad `ctk013/gates-v1/` (gates.txt with the summary lines). Model: `ctk013/model-simd-v1.log`.
+
+## Step 5: V2 — the loop vectorizer (opt/vectorize.ts), its tests, the census
+
+`opt/vectorize.ts` takes counted one-block loops whose accesses are full-width and affine in the counter, builds
+packs of VF lanes from the stores backwards (an SLP over the F iterations of a vector iteration, or over clang's own
+unrolled copies), checks the legality rules of its header, and adds a vector loop before the scalar one: a test in
+the preheader (every stream in bounds for the whole vector part; streams that may meet apart), a vector preheader
+(splats, carried packs), the vector loop, and a block that enters the scalar loop for the remainder. It vectorizes
+jacobi2d's two sweeps (17 instructions per 2 points, as clang's own SIMD loop, `palignr` and all) and matmul's inner
+loop in clang's scalar modules, and the same loops in ctk-c's modules once addresses may scale the counter.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** V2 of the brief: a target-independent IR pass in src/opt producing v128 IR, scoped to
+counted innermost one-block loops, with written and tested legality rules, a cost model, a scalar remainder, off on
+RV32; targets jacobi2d and matmul (clang's scalar modules) and ctk-c's modules; a census of the 13 benchmarks.
+**Inferred user intent:** the answer to "could our wasm backend do the vectorization?" with numbers.
+**Commit (code):** N/A yet.
+
+### What I did
+- `src/opt/vectorize.ts`: `vectorizeFn(fn, log?)` and the pass `vectorizeLoops`; header with the shape, the packs,
+  7 legality rules and the cost rule. Exported from `opt/index.ts`; `vectorize` added to `LEGALIZATIONS`
+  (`npm run spec -- --legalize vectorize,…`); a step `vectorize` in `backend/compile.ts` after `hoist`, before
+  `unroll` (option `vectorize: false` turns it off); `native/bench.ts --no-vectorize`. RV32 does not run it
+  (`rv32/prepare.ts` lists its own passes).
+- `test/vectorize.test.ts`: 24 functions, one per rule and shape (axpy with constant bases; with a base parameter and
+  an overlap test, called overlapping; a true dependence one element away; an anti-dependence; a dependence one
+  vector away; stride 2; an address from a load; a float prefix sum; division; i64 multiply; 13 iterations; i32
+  lanes with 19 iterations; 6 iterations; jacobi2d's recurrence with 15 iterations; clang's unrolled matmul body; a
+  live-out; in place; stores past the end of the memory; mixed widths; an invariant shift count; ctk-c's `i << 3`;
+  two strides). Verdicts checked on the IR; x86-64 code checked for mulpd/palignr/addpd/paddd; outcomes checked on
+  the interpreter after `vectorize` and after `vectorize,unroll,bounds,checks`, and natively in both builds.
+- `scripts/07-vectorize-census.ts FILE.wasm …`: every loop's verdict and reason; `scripts/08-ctkc-modules.ts`:
+  ctk-c's 13 modules at the benchmarks' sizes from a `git archive ctk-008/c` tree (wasm), and their shared objects
+  compiled by this branch (so).
+
+### Why
+- SLP over the window's iterations treats clang's unrolled bodies (matmul: U = 2 copies, F = 1) and plain loops
+  (jacobi2d: U = 1, F = 2) the same way, and needs no unrolling before it: lane (v, c) is value v at iteration c.
+- The first-order recurrence is what clang's scalar jacobi2d has (`%68`, the previous iteration's A[i][j+1]); without
+  it the sweeps could not vectorize at all.
+
+### What worked
+- jacobi2d's vector loop on x86-64: `movdqu; movaps; palignr; movdqu; addpd ×4; mulpd; movdqu (store); lea; cmp;
+  jne` — 17 instructions per 2 points (scalar: 20 per 2 points, unrolled ×2).
+- matmul's inner loop: 66 instructions per 16 elements (unrolled ×8 by unroll.ts) against 90.
+- `node --conditions=ctk-source --test test/vectorize.test.ts`: 4 tests pass (the differential one in 22 s).
+- Census, clang's scalar modules (81 loops): 5 vectorized (jacobi2d loop9, loop13; matmul loop10; sha256 compress
+  loop1, the message schedule's byte swaps, i32 ×4; chacha20 loop10, i32 ×4); SIMD modules (83 loops): 1 (chacha20's
+  loop10 again, which clang left scalar); ctk-c's modules (88 loops): 5 (jacobi2d's two sweeps, matmul's inner loop
+  and its row clearing, chacha20_xor's word loop).
+
+### What didn't work
+1. First census run: `TkError: jump is not in block loop8` (at `copyValue` ← `hoist` ← `transform`): the builder was
+   anchored at the preheader's jump, which I had already replaced with the branch; the splats' scalars were hoisted
+   after that. Fixed: everything the vector loop needs from the preheader is computed before the branch.
+2. `TypeError: pass verify-ssa: .run(…) takes a function, got a Fn` in my census script (`tk.std.verifySSA.run?.(fn)`
+   sets a pass's function); it applies the pass to the module now.
+3. Test expectations I got wrong: `sum` is refused as `a value used after the loop (%7)` (checked before "no
+   stores"), `axpy` runs 2 iterations per vector iteration (F = 2), `mixed` was refused for its conversion before
+   the widths (rewritten with f64 and i32 accesses), `oob` has 3 tests. And a test function of mine did not validate:
+   `CompileError [ValidationError]: type mismatch (in function 22)` (I had left out an `f64.mul`).
+4. ctk-c's modules: every candidate refused with `step 1 is not a multiple of the element size 8`: ctk-c counts
+   elements and scales (`%83 = i32.shl %81, 3`). Addresses are now `invariants + m·iv + k` (shl and mul by constants
+   of a counter expression without invariant terms), one m for all accesses ("accesses with different strides"
+   otherwise), stride B = m·S.
+
+### What I learned
+- The refusals in the 13 benchmarks are mostly about shape, not legality: byte stores (`i32.store8`), rotates,
+  selects, loops counting down, live-outs (reductions). Only jacobi2d and matmul have the loops the brief targets.
+
+### What was tricky to build
+- The order of the vector body against memory dependences: packs are emitted operands-first from the stores in body
+  order; rule 2 then checks every overlapping pair of the window against that order, rather than assuming one.
+- The precise-trap test must cover dead loads too (a scalar loop traps on a load whose value nobody uses).
+
+### What warrants a second pair of eyes
+- `transform`'s remainder entry: the scalar loop gets the counter's next value and each carried pack's last lane; a
+  carried value that no pack reads gets its entering value (it is dead in the loop).
+- The cost rule is crude (values counted, not cycles); its numbers are in the census lines.
+
+### What should be done in the future
+- The vector loop of jacobi2d runs 255 times (odd), so unroll.ts does not unroll it; peeling one iteration would let it.
+- In the checked build, versionLoops copies the vector loop again (its checks are redundant after the vectorizer's
+  test); a mark on the vector loop could skip that.
+
+### Code review instructions
+- `apps/wasm/src/opt/vectorize.ts` top to bottom: header, `plan` (rules in order), `transform`.
+- `node --conditions=ctk-source ttmp/.../scripts/07-vectorize-census.ts apps/wasm/bench/out/jacobi2d.wasm --ir bench_run`
+
+### Technical details
+- Census files: scratchpad `ctk013/census-{scalar,simd,ctkc}.txt`.
+
+## Step 6: V2 — outer-loop values as splats, the reference document, the gates
+
+A value from an outer loop's header (an `arg` of a block that is not the vectorized loop) used as data in every lane
+must be a splat. The pack builder took a lane-uniform value as a splat only when it was not an `arg` or was one of the
+loop's own invariant parameters, so `for r { k = …; for i { Y[r][i] = k·X[i] } }` was refused. A test (`outerk`) pins
+it. The reference document is written; the V2 gates are running.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** V2 continued: tests for the shapes ctk-c produces; reference document; gates.
+**Inferred user intent:** see Step 5.
+**Commit (code):** N/A yet.
+
+### What I did
+- `plan` in `opt/vectorize.ts`: a pack whose lanes are all one value that `variant()` says is not computed in the loop
+  is a splat, whatever its kind. Test functions `scaled` (ctk-c's `i << 3` addressing: vectorized), `strides`
+  (`i << 3` and `i << 4` in one loop: refused) and `outerk` (an outer loop's carried f64 as the factor: inner loop
+  vectorized, "2 lanes … 16 vector").
+- `scripts/05-gates.sh` gains `legalize-vec` (`npm run spec -- --legalize vectorize,unroll,bounds,checks`).
+- `scripts/09-timing.sh`: the timing session (base aa55305, V1, V2; plain and checked; scalar and SIMD; ctk-c's
+  modules through the three), with the brief's wait rule.
+- Base tree for timing: `git archive aa55305 apps/wasm/src apps/wasm/package.json apps/wasm/bench/benchmarks.ts
+  apps/wasm/bench/build.ts` into scratch `ctk013/base-tree`, toolkit and rv32 linked (`git diff aa55305 HEAD --
+  packages` is empty), bench/out's .wasm linked; `src/native/bench.ts` there built `so-base/{ours,ours-checked}`, and
+  `08-ctkc-modules.ts so` copied into that tree built `so-ctkc-base` (both exit 0).
+- Reference document `reference/01-signed-ranges-and-loop-vectorization-in-apps-wasm.md` (docmgr), timing section
+  pending.
+
+### Why
+- ctk-c's matmul and nbody pass loop-carried scalars of the outer loop into the inner one; the old rule was a guard
+  against treating the loop's own carried values as invariant, which `variant()` already covers.
+
+### What worked
+- `node --conditions=ctk-source --test test/vectorize.test.ts`: `ℹ pass 4 ℹ fail 0` with the three new functions.
+- Without the fix (old condition put back for one run): `vectorize f23 loop2: refused — lanes not alike (arg)`;
+  with it: `vectorize f23 loop2: vectorized — 2 lanes, 2 iteration(s) per vector iteration, 16 vector + 0 scalar
+  iterations, 0 carried, 2 test(s) before the loop (0 for overlap); 9 values per vector iteration against 20`.
+- The three censuses after the fix: same verdicts as before (clang scalar and SIMD identical; ctk-c identical but for
+  the order of the modules).
+- Gates so far (V2 code before the outer-loop fix for `tests`; after it for the rest): tests 251/251 in both modes;
+  spec v1 18830 / v2 52811 passed, 0 failed; `--legalize bounds,checks` the same; `--legalize
+  vectorize,unroll,bounds,checks` the same; `--native` exit 0.
+
+### What didn't work
+- My first census rerun used `for m in $L` with `L="fib sieve …"`: zsh does not split it, so the script got
+  `apps/wasm/bench/out/fib sieve … binary_trees.wasm` split by the command substitution and failed with
+  `Error: ENOENT: no such file or directory, open 'binary_trees.wasm'`. Rerun with an array `L=(fib sieve …)`.
+- `strides`/`scaled` first had no `f64.mul` between the constant and the load: `CompileError [ValidationError]: type
+  mismatch (in function 22)` (noted in Step 5).
+
+### What I learned
+- N/A
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- `variant(v)` is the one definition of "computed in the loop" the splat rule now relies on.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `apps/wasm/src/opt/vectorize.ts`, the splat case in `build`; `apps/wasm/test/vectorize.test.ts`, `outerk`, `INNER`.
+
+### Technical details
+- Gate logs: scratch `ctk013/gates-v2/*.log`.
+
+## Step 7: V2 gates, checksums, the .so files for timing
+
+Every gate passes at V1's counts, the benchmark checksums agree in all builds, and the x86-64 output changes only in the
+four modules with a vectorized loop; the RV32 images are V1's byte for byte. The shared objects for the timing session
+are built: base (aa55305), V1, V2, plain and checked, and ctk-c's modules through the three.
+
+### Evidence and commits
+- `scripts/05-gates.sh …/gates-v2 tests spec legalize legalize-vec native checked rv32` (exit 0 each): tests 251/251
+  in both modes (rerun after Step 6's fix: `ℹ pass 251 ℹ fail 0` twice, exit 0); `npm run check` exit 0; spec v1 18830
+  / v2 52811 passed, 0 failed (1 refused with another message, as before); `--legalize bounds,checks`,
+  `--legalize vectorize,unroll,bounds,checks`: the same; `--native` and `--native --checked`: v1 18830 / v2 52811
+  passed, 0 failed (1 / 2 refused with another message, as V1); `spec:rv32-emu`: v1 18830 / v2 52811 passed, 0 failed.
+- Checksums: CTK-006 `06-quick-checksums.sh` over bench/out/ours, ours-checked, so-ctkc-base, so-ctkc-v1, so-ctkc-v2:
+  every engine `ok` against native for the 13 benchmarks; CTK-009 `22-simd-checksums.sh`: "all SIMD checksums agree
+  with native".
+- Fingerprints V1 → V2 (`02-fingerprints.ts`, `03-asm-delta.sh`): 10 of 104 sums differ, all x86-64: jacobi2d 321 →
+  374 (checked 858 → 998), matmul 566 → 652 (1413 → 1650), sha256 1005 → 1054 (2177 → 2263), chacha20 536 → 573
+  (843 → 917), chacha20.simd 406 → 445 (720 → 786). The bench build after Step 6's fix gives the same .s for these.
+- Loop sizes (`06-loop-sizes.ts`): matmul's inner loop 90 instructions per 16 elements (V1) → 66 (V2, `mulpd addpd`);
+  jacobi2d's sweeps 20 → 17 per 2 points; ctk-c's jacobi2d 34 → 23 per 2 points, ctk-c's matmul 74 per 8 → 82 per 16.
+- `--no-vectorize` works: `grep -c "mulpd\|addpd"` in ctk-c's jacobi2d.s gives 0 (base), 0 (V1 = V2 tree with
+  `--no-vectorize`), 10 (V2).
+- Timing inputs in scratch `ctk013/`: `so-base/{ours,ours-checked}` (from `base-tree`), `so-v1/` (Step 4's V1 build),
+  `so-v2/` (copied from bench/out after `npm run -s bench:build`), `so-ctkc-{base,v1,v2}/`.
+- New `scripts/10-compare.ts`: the per-benchmark ratios of the pairs this ticket asks about, from 09-timing.sh's runs
+  (smallest median per cell), plus the checksum agreement; checked on CTK-009's three files ("every engine agrees").
+
+### Noteworthy decisions or failures
+- `npm run check` from the repository root: `npm error Missing script: "check"` — it is apps/wasm's script; run there.
+- The reference document's jacobi2d IR and assembly are now the real dumps (`01-ir-after-passes.ts … bench_run
+  vectorize`, `so-v2/ours/jacobi2d.s`), not my paraphrase; comparing the vector loop with our compilation of
+  jacobi2d.simd showed the same 17 instructions with different displacements and the SX form's 64-bit `lea`s there.
+
+### Remaining requirements and next action
+- Commit V2; then the timing session (09-timing.sh) and its results in the reference document and here.

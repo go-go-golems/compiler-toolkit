@@ -12,7 +12,7 @@ import type { Features, WasmModule } from '../module.ts';
 import { layout } from './abi.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { boundsChecks } from './legalize.ts';
-import { checkOpt, unrollLoops } from '../opt/index.ts';
+import { checkOpt, unrollLoops, vectorizeLoops } from '../opt/index.ts';
 import { makeSelect } from './x64/select.ts';
 import { hoistConstants } from './x64/hoist.ts';
 import { emitModule, funcSymbol } from './x64/module.ts';
@@ -29,6 +29,8 @@ export interface CompileOptions {
   name?: string;
   /** the IR optimizations (opt/): default on; false compiles phase 2's way, for comparisons */
   opt?: boolean;
+  /** the loop vectorizer (opt/vectorize.ts), one of the IR optimizations: default on; false for comparisons */
+  vectorize?: boolean;
   /** tk.std.verifySSA after translation, after every IR pass and after selection (the tests turn it on) */
   verify?: boolean;
 }
@@ -63,6 +65,11 @@ export function compileWasm(bytes: Uint8Array, opts: CompileOptions = {}): Compi
     ir.apply(hoistConstants);
     verify();
     lap('hoist');
+    if (opts.vectorize !== false) {
+      ir.apply(vectorizeLoops);
+      verify();
+      lap('vectorize');
+    }
     ir.apply(unrollLoops);
     verify();
     lap('unroll');

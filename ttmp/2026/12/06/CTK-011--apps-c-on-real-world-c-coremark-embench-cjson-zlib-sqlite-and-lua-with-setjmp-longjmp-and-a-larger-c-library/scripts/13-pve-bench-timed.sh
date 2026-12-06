@@ -14,8 +14,7 @@ out=${1:?usage: $0 OUT.json [run.ts options…]}; shift
 case $out in /*) ;; *) out=$PWD/$out ;; esac   # relative to where it was started
 [ -e bench/run.ts ] || cd apps/wasm        # from the worktree's root or from apps/wasm
 mkdir -p "$(dirname "$out")"
-exec 9>"$HOME/ctk/.timing.lock"
-flock 9
+if [ -z "${CTK_TIMING_LOCK_HELD:-}" ]; then exec 9>"$HOME/ctk/.timing.lock"; flock 9; fi   # 12-pve-bench.sh holds it already
 steal() { awk '/^cpu /{print $9}' /proc/stat; }   # jiffies stolen by the hypervisor, all time
 state() { echo "load $(cut -d' ' -f1-3 /proc/loadavg); steal_jiffies $(steal); $(date -Is)"; }
 until awk '{exit !($1 < 0.2)}' /proc/loadavg; do echo "waiting: $(state)"; sleep 30; done

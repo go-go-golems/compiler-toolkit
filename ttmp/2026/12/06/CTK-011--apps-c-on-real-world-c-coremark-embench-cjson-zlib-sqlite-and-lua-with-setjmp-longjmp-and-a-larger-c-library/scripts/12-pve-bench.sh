@@ -7,6 +7,8 @@
 #   NO_SYNC=1 …                                    skip the rsync
 #   sourced with --lib: defines vm_ip and vm_ssh only
 # Timed runs go through 13-pve-bench-timed.sh (lock, quiet check, state recorded); never time anything by hand here.
+# The VM has one vCPU, so every command runs under the VM's one lock (~/ctk/.timing.lock): a build or a test never
+# overlaps someone's timed run. Use a NAME of your own (your worktree's), since the sync deletes what is not in it.
 set -euo pipefail
 PVE=${PVE:-root@pve}
 VMID=${VMID:-9420}
@@ -29,4 +31,4 @@ if [ -z "${NO_SYNC:-}" ]; then
   rsync -a -e "ssh ${SSH_OPTS[*]}" "$(cd "$(dirname "$0")" && pwd)/" "bench@$VM_IP:ctk/scripts/"
 fi
 cmd=$(printf '%q ' "$@")
-vm_ssh ". ~/.ctk-env; cd ~/ctk/$name && $cmd"
+vm_ssh ". ~/.ctk-env; cd ~/ctk/$name && flock ~/ctk/.timing.lock env CTK_TIMING_LOCK_HELD=1 $cmd"

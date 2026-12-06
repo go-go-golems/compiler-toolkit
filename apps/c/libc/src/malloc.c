@@ -32,7 +32,7 @@ typedef struct chunk {
 #define FLAGS 3u
 #define MIN_CHUNK 16u
 #define PAGE 65536u
-#define NBINS 160
+#define NBINS 152 /* bin_of: 64 exact bins below 1024 bytes, then 4 per power of two from 2^10 to 2^31 (64 + 22 * 4) */
 #define SIZE(c) ((c)->head & ~(size_t)FLAGS)
 #define AT(c, off) ((chunk *)((char *)(c) + (off)))
 #define MEM(c) ((void *)((char *)(c) + 8))

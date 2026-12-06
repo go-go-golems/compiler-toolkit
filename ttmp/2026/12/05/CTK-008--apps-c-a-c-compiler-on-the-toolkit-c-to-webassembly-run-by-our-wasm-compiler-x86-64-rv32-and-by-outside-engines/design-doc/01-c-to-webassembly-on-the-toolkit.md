@@ -142,8 +142,9 @@ Sema walks the AST once, in order, with a scope stack (ordinary identifiers; tag
 
 Following clang's wasm32 ABI where it is cheap (probed with clang 18 + rust-lld, see the diary):
 - **Memory:** one memory, exported as `memory`. Addresses 0..1023 are unused (so that a null pointer access reads
-  zeros, as with clang); static data starts at 1024 (read-only and writable data together, in definition order,
-  each aligned to its type); zero-initialized data is not written into data segments (memory starts zeroed). After
+  zeros, as with clang); static data starts at 1024 (read-only and writable data together: the string literals
+  the program reaches first, then the initialized globals, then the zero-initialized ones, each aligned to its type;
+  `codegen.ts`, "static data"); zero-initialized data is not written into data segments (memory starts zeroed). After
   the data, aligned to 16, comes the stack, 64 KiB, growing down; its top is the initial value of `__stack_pointer`
   and is `__heap_base` (exported as a global, as wasm-ld does). The memory's minimum size covers all of this.
 - **`__stack_pointer`:** a mutable i32 global (global 0). A function with a frame subtracts its frame size (rounded
@@ -248,8 +249,10 @@ Every value is built after `b.loc('file.c:12:5', '<source line>')` for the state
   c))`; `for` alike with the step before the test; `do` without the entry test. An inner `block $cont` around the
   body exists only when the body uses `continue`, and the outer block only when something branches to it.
 - `switch` whose `case` labels are all at the top level of its compound body: the controlling value goes into a
-  local; then one block per case label, nested, with a dispatch at the innermost: a `br_table` when the cases are
-  dense (range ≤ 3 × count and ≤ 4096 entries), else a chain of `br_if (i32.eq …)`. Each case's code follows the
+  local; then one block per case label, nested, with a dispatch at the innermost: a `br_table` when the controlling
+  value is an i32, there are at least 4 cases, and they are dense (the range of case values is at most 4096 and at
+  most 3 × the number of case values + 4; a GNU case range counts each of its values), else a chain of
+  `br_if (i32.eq …)`. Each case's code follows the
   end of its block, so fallthrough is free; `break` leaves the outer block.
 - `return` is wasm's `return`; in a function with a frame, emission puts the epilogue (restore `__stack_pointer`
   from the local that saved it) before each `return`, after the result is computed; a void function also restores
@@ -333,7 +336,7 @@ As planned at the end of C1, and what C2 made of them (details in the next secti
 
 ### The C library
 
-About 3,600 lines of C11 in `apps/c/libc/src/`, written for this compiler and nothing copied: the string and memory
+About 3,700 lines of C11 in `apps/c/libc/src/` (and 500 lines of headers in `apps/c/libc/include/`), written for this compiler and nothing copied: the string and memory
 functions, ctype, errno and strerror, stdlib (conversions, qsort, bsearch, rand, div, atexit, exit, getenv), malloc,
 stdio (streams, printf, scanf, files), strtod, math, time, and the overflow helper behind GCC's
 `__builtin_*_overflow`. setjmp.h is an `#error`: wasm cannot save or unwind its own call stack without the exception

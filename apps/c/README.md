@@ -90,14 +90,16 @@ C11, hosted (with the C library) or freestanding (`-nostdlib`), with the GNU ext
   (`__SIZE_TYPE__`, `__INT64_TYPE__`, `__FLT_MAX__`, …) so that headers written for clang work.
 
 Out of scope, each with an error at its line and column: variable-length arrays (ctk-c defines
-`__STDC_NO_VLA__`), `_Complex`, `_Atomic`, `_Thread_local`, inline assembly, computed `goto`, `goto` or labels
+`__STDC_NO_VLA__`), `_Complex`, the `_Atomic(T)` type specifier (`_Atomic` as a qualifier is accepted and
+dropped), `_Thread_local`, inline assembly, computed `goto`, `goto` or labels
 inside a statement expression, nested functions, local labels, and the GCC attributes that change what a program
-means (`vector_size`, `mode`, `scalar_storage_order`, `cleanup`, `constructor`, `destructor`, `transparent_union`).
+means (`vector_size`, `mode` other than the integer modes QI/HI/SI/DI/byte/word/pointer on an integer type,
+`scalar_storage_order`, `cleanup`, `constructor`, `destructor`, `transparent_union`).
 `setjmp.h` is an `#error`: wasm has no way to unwind its own stack.
 
 ## The C library, linking, WASI
 
-**The library** ([`libc/`](libc)) is C11 that ctk-c compiles itself (clang compiles it too, see below), about 3,600
+**The library** ([`libc/`](libc)) is C11 that ctk-c compiles itself (clang compiles it too, see below), about 3,700
 lines, nothing copied from another libc:
 
 | Header | What is in it |
@@ -369,7 +371,9 @@ chacha20 and jacobi2d.
 
 Compiled to x86-64 by apps/wasm's backend and run at the benchmark's full n, every checksum equals clang's
 (`scripts/05-bench-native.ts`). The instruction counts are static, from the assembler text: the whole module, and
-each innermost loop. Nothing is timed.
+each innermost loop. Nothing is timed. **Measured at d32383a (phase C1), before CTK-006 phase 3's IR optimizer was
+merged into this branch and before C3's passes:** the counts of both columns differ today; the C3 section below
+measures ctk-c against clang through the RV32 backend instead.
 
 | benchmark | n | checksum (ctk-c = clang) | .s instructions, ctk-c / clang | innermost loops, ctk-c | innermost loops, clang |
 |---|---:|---:|---:|---|---|

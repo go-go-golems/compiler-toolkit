@@ -268,9 +268,10 @@ test('inlineCopy (CTK-014 prototype): small constant-size copies become loads an
       memcpy(buf + 14, "Z", 1);
       return (s + p.x + p.y + p.z + (int)(w.i >> 32) + buf[1] + buf[13] + buf[14]) & 0xff;
     }`;
-  const want = run(c(src).bytes).code;
+  const off = c(src, { inlineCopy: 0 }); // explicit: CTK_C_INLINE_COPY in the environment would turn it on
+  const want = run(off.bytes).code;
   const r = compile(src, 'copy.c', { inlineCopy: 32 });
   assert.equal(run(r.bytes).code, want);
-  assert.ok(moduleText(c(src).module, c(src).funcs).includes('memory.copy'), 'without inlineCopy the copies are memory.copy');
+  assert.ok(moduleText(off.module, off.funcs).includes('memory.copy'), 'without inlineCopy the copies are memory.copy');
   assert.ok(!moduleText(r.module, r.funcs).includes('memory.copy'), 'with inlineCopy no memory.copy is left');
 });

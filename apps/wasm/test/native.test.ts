@@ -1,6 +1,7 @@
 // A few spec scripts compiled to x86-64 and run natively (`npm run spec:native` runs the whole suite): integers,
 // floats and conversions, calls and call_indirect, memory traps, linking across modules, and the checked build (with
-// explicit bounds checks) on the memory traps. Needs the system C compiler.
+// explicit bounds checks, optimized by opt/checks.ts) on the memory scripts. Every compile runs tk.std.verifySSA on the
+// wasm IR after each pass and on the machine IR (compileWasm's `verify`). Needs the system C compiler.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,13 +23,16 @@ const cases: [suite: 'v1' | 'v2', name: string, checked: boolean][] = [
   ['v1', 'call_indirect', false],
   ['v1', 'memory_trap', false],
   ['v1', 'memory_trap', true],
+  ['v1', 'address', true],
+  ['v2', 'memory_copy', true],
+  ['v2', 'memory_fill', true],
   ['v1', 'linking', false],
   ['v2', 'bulk', false],
   ['v2', 'table_copy', false],
 ];
 for (const [suite, name, checked] of cases)
   test(`native ${suite} ${name}${checked ? ' (checked)' : ''}`, async () => {
-    const r = await runScriptNative(name, { suite, checked, work: join(work, checked ? 'checked' : 'plain'), libDir: work, host });
+    const r = await runScriptNative(name, { suite, checked, work: join(work, checked ? 'checked' : 'plain'), libDir: work, host, verify: true });
     assert.deepEqual(r.failures, []);
     assert.ok(r.passed > 0);
     const unexplained = r.notes.filter(n => n.includes(': expected') && !KNOWN_MISMATCHES.has(n.split(' ')[0]));

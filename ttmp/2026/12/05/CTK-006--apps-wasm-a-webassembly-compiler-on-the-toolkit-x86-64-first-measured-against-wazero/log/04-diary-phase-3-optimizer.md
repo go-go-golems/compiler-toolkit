@@ -11,7 +11,7 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: ""
+Summary: "Phase 3 of CTK-006: making the generated code faster: bounds-check optimization on the IR (merge, dominance, loop versioning), address folding with ranges, load folding, LICM, spilling; measured on the full table"
 LastUpdated: 2026-12-05T22:49:20.791226332-05:00
 WhatFor: ""
 WhenToUse: ""
@@ -19,12 +19,295 @@ WhenToUse: ""
 
 # Diary: phase 3 optimizer
 
-<!-- Log entries in reverse chronological order (newest first) -->
+The diary of phase 3 of CTK-006 (making `apps/wasm`'s generated code faster), kept by the phase 3 agent in the
+worktree `compiler-toolkit-wt/phase3`, branch `ctk-006/phase3` (from `ctk-006/wasm` at `d477c00`). Steps are in
+chronological order. The main agent's diary is `01-diary.md`; phase 2's backend diary is `03-diary-x86-64-backend.md`.
 
-## 2026-12-05 - Entry Title
+## Step 1: The task, the baseline listings, and the plan
 
-<!-- Log entry content -->
+I read the design doc, the ABI reference, the backend diary (Steps 1 and 7–9), the main diary's Step 4, the app and
+bench READMEs, `AGENTS.md`, sections 3–6, 8, 10 and 11 of the phase 2 report, CTK-007's design §4.2 (the merge rule),
+and the code of `src/backend/` (legalize, compile, common/, x64/) and of the toolkit's `std/` (graph, passes) and IR
+mutations. I built the benchmarks (`node apps/wasm/bench/build.ts`, `npm run bench:build`), kept the phase 2 `.s`
+files as the baseline, and wrote a script that counts the instructions of every innermost loop of a `.s` file.
 
-## 2026-12-05 - Entry Title
+### Prompt Context
+**User prompts (verbatim), as relayed by the coordinator:**
+1. "can we add a x86-64 backend then first, maybe for the wasm compiler. i don't care about compile time so much at
+   first but about the speed of the result"
+2. "let's plan out a riscv32 backend too, which we can then implement once we are satisfied with our performance"
+3. "make sure the subagents keep diaries as well."
+4. Asked whether to do phase 3 first, RV32 first or both: "Both in parallel (Recommended)".
 
-<!-- Previous log entry -->
+**Assistant interpretation:** I am the phase 3 agent. Bring `ours` and `ours-checked` as close to native as possible,
+measured on the full table. Required: bounds-check optimization as passes on the wasm IR around the `mem.check`
+legalization (merge checks of one base with constant offsets, remove dominated checks, hoist checks out of loops with
+versioning), so that the RV32 backend gets them too; `memsize` in a register in x86-64's checked build. Then, by
+expected gain: loop-invariant code motion, load folding into arithmetic, folding clang's `i32.add` offsets into
+addresses where a range analysis proves no wrap; spilling (shared slots for loop parameters, splitting, spill
+choice). Every IR pass must keep the spec suite passing on the interpreter (through the runner's `--legalize`
+mechanism); `tk.std.verifySSA` behind a `compileWasm` option, on in tests; after each change the native spec suite in
+both modes, `npm test` and the benchmark checksums.
+**Inferred user intent:** The speed of the result, on both targets, without giving up exactness.
+**Commit (code):** N/A (reading and planning)
+
+### What I did
+- `node apps/wasm/bench/build.ts` (5 s, all self-tests ok), `npm run bench:build` (1.2 s); copied
+  `bench/out/ours{,-checked}/*.s` to my scratch directory as the baseline.
+- `scripts/07-hot-loops.ts`: cuts each function of a `.s` file into blocks (labels, branches), finds natural loops
+  with `tk.std.loops` on that graph, and prints every innermost loop with its instruction count, linear-memory
+  accesses (`[r15 …]`), stack accesses, bounds checks (`ja …trap5`), register moves and `lea`s; given two
+  directories it prints them side by side. (A first version matched labels with backward branches and missed
+  chacha20's double round, whose back-edge block is laid out after the loop's exit.)
+
+### Why
+- The instruction counts of the hot loops do not depend on the machine's noise; every change below records them.
+
+### What worked
+- The baseline (phase 2's code at `d477c00`), plain | checked, the loops that matter:
+
+| benchmark | loop | plain | checked |
+|---|---|---|---|
+| jacobi2d | stencil (5 accesses) | 19 (mem 5, lea 7) | 34 (5 checks) |
+| matmul | i-k-j inner, unrolled ×2 | 17 (mem 6, lea 5) | 35 (6 checks) |
+| nbody | advance, pair loop | 69 (mem 16, moves 12) | 117 (16 checks) |
+| sieve | marking / counting | 15 (mem 4) | 27 (4 checks) |
+| fannkuch | flip loop | 12 (mem 4) | 24 (4 checks) |
+| chacha20 | double round | 157 (stack 39, moves 18) | 157 |
+| sha256 | rounds | 51 (moves 18), 32 (mem 4) | 58, 44 |
+| crc32 | byte loop | 21 (mem 4, lea 5) | 33 (4 checks) |
+| mandelbrot | iteration | 38 (moves 8) | 38 |
+| xorshift64 | step | 33 (moves 8) | 33 |
+
+### What didn't work
+- My first loop finder (a label and a later branch back to it) reported a 225-instruction "loop" in binary_trees
+  and missed chacha20's 157-instruction double round: layout puts that loop's back-edge block (a split edge with
+  copies) after the function's exit blocks, so the loop is not one textual range. Replaced by natural loops.
+
+### What I learned
+- The trap-ordering and wrapping rules decide the bounds-check design (details below). A check of the wrapped sum
+  `x + c` proves nothing about `x`, and a check of `x` against `memsize - max(c)` is stronger than the checks it
+  replaces: when `x + c` wraps to a small address, Wasm accesses it legally, and the merged check would trap. So a
+  merged check needs an exact slow path, as CTK-007's design says ("two conditions").
+- In the checked build every access is still followed by the guard region on x86-64, but the interpreter's load and
+  store evals check bounds themselves, so the spec suite on the interpreter cannot see a wrongly removed check. A
+  "strict" mode is needed in which an access that no check covered fails differently from a trap.
+- jacobi2d's stencil loop shows clang's address shape: `%65 = i32.add %91, %64` (outer-loop base plus inner
+  induction variable), then five `i32.add %65, K` with K from 1032 to 2102280. crc32's loop counts a negative index
+  up to 0 (`i + 17409` wraps as u32), so a fold there needs signed ranges and sign-extended registers; skipped.
+
+### What was tricky to build
+- N/A (reading).
+
+### What warrants a second pair of eyes
+- The plan's semantics below, before code depends on it.
+
+### What should be done in the future
+- See the plan.
+
+### Code review instructions
+- `node --conditions=ctk-source ttmp/.../scripts/07-hot-loops.ts DIR_A DIR_B`.
+
+### Technical details
+The plan, in the order I expect gains:
+
+1. **Infrastructure.** `compileWasm({ verify })` runs `tk.std.verifySSA` after translation, after every IR pass and
+   on the selected machine IR; the tests turn it on. A strict interpreter mode for bounds-legalized modules. IR
+   passes in `src/opt/`, registered by name so that `npm run spec -- --legalize bounds,checks` runs them.
+2. **Bounds checks (both targets).** Two new ops of the wasm IR, each with an `eval`:
+   - `mem.checks(p) {items: [[c, end], …]}`: exactly the checks `mem.check(i32.add(p, c))` with `offset + bytes =
+     end`, all at once. Fast path: `u32(p) + max(c + end) <= memsize` implies all of them (no wrap, as memsize <=
+     2^32); else an out-of-line exact test of each member.
+   - `mem.inbounds(p) {end}`: 1 if `u32(p) + end <= memsize`, else 0 (the test of a versioned loop).
+   - **Merge** within a block: the checks of one base `p` with constant offsets `c` in [0, 2^31), between which no
+     side effect or other trap can happen (stores, calls, global.set, memory and table ops, trapping arithmetic),
+     become one `mem.checks` at the first one's place. Trapping earlier is not observable then.
+   - **Dominance:** a check is removed when a dominating check covers it: facts are (base, c, end) per member, and
+     (p, c, E) covers (p, c', e') if c <= c' and (c' - c) + e' <= E (exact, also under wrapping). Valid across
+     stores and calls because memory never shrinks.
+   - **Loop versioning** of innermost loops: each check's address is decomposed into a loop-invariant base and a part
+     with a constant unsigned range (induction variables with a known trip count, constants, `and`, shifts); the
+     preheader tests `mem.inbounds` per base and branches to a copy of the loop without those checks or to the
+     original.
+   - x86-64: `memsize` in r14 in functions with checks in loops (r14 removed from the allocatable set there, reloaded
+     after calls).
+3. **Ranges and address folding (both builds, x86-64).** An unsigned interval analysis with induction variables;
+   the selector folds `i32.add(x, c)` and `i32.shl(y, 1..3)` into `[r15 + y*s + c + off]` where the range proves no
+   wrap.
+4. **Load folding** into `addsd`/`mulsd`/integer ALU ops with a single-use load in the same block.
+5. **LICM** of pure ops; **spilling** (a shared slot for a loop parameter and its back-edge argument, better spill
+   choice, splitting).
+
+## Step 2: Bounds checks on the IR: merge, dominance, loop versioning; memsize in r14
+
+The required change (gap 1), as passes on the wasm IR that both targets can run. Two new ops of the wasm IR, each
+with an `eval`: `mem.checks(p) {items: [[c, end], …]}` (exactly the checks of `p + c` for `end` bytes, at once) and
+`mem.inbounds(p) {end}` (1 if `u32(p) + end <= memsize`). Three passes in `src/opt/checks.ts`, run after the
+`boundsChecks` legalization in the checked build: merge-checks, dominated-checks, version-loops, then
+dominated-checks again. A range analysis (`src/opt/ranges.ts`, unsigned intervals with induction variables) and loop
+copying (`src/opt/clone.ts`) serve version-loops. On x86-64 the new ops are selected and emitted, and functions with
+checks in loops keep `memsize` in r14 when that does not cost more spill code than it saves. In the checked build the
+fast versions of the hot loops now have no checks: jacobi2d's stencil 34 → 19 instructions and matmul's inner loop
+35 → 17, the plain build's counts. The plain build's `.s` files are byte-identical to phase 2's.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Gap 1: merge checks of one base, remove dominated checks, hoist checks out of loops
+with versioning, memsize in a register on x86-64; every IR pass kept executable and checked on the interpreter.
+**Inferred user intent:** The checked build close to the plain one, on both targets, exactly as safe.
+**Commit (code):** see "Evidence" below (the commit that adds this step)
+
+### What I did
+- **Strict interpreter mode.** `boundsChecks` sets `module.meta.boundsChecked`; `Instance.strictBounds` follows it,
+  and loads and stores (`accessEa` in `ir.ts`) then throw a plain `Error` ("out-of-bounds access at A (N bytes)
+  that no mem.check covered") instead of a Wasm trap when they find an access out of bounds. A check that a pass
+  removed wrongly fails the spec suite instead of trapping at the access as if nothing happened.
+- **Ops.** `mem.checks` items are `[c, end]` with `c < 2^31` and `c + end < 2^31` (merge-checks keeps to that);
+  its eval checks each member as `mem.check` does (address `(p + c) | 0`, wrapped as `i32.add` wraps).
+  `mem.inbounds` has effect `read` (it reads the memory size, which grows).
+- **merge-checks:** per block, checks are grouped by base (`splitAddress` peels `i32.add`/`i32.const` chains, the
+  constant modulo 2^32) until a barrier: anything that is not pure, not a check and not a read (loads, `global.get`,
+  `memory.size`, `mem.inbounds`). A group of two or more becomes one `mem.checks` at the place of the first,
+  with the minimal set of items.
+- **dominated-checks:** a walk of the dominator tree with scoped facts per base; a check whose items are all covered
+  is erased, a `mem.checks` with some covered items is trimmed.
+- **version-loops:** for each innermost loop (each at most once), every check whose address decomposes into a
+  loop-invariant base plus a part with a known range `[lo, hi]` is hoisted: the preheader (made when missing) tests
+  `mem.inbounds(base, hi + end)` per base, and-ed, and branches to a copy of the loop without those checks or to the
+  original loop. Values of the loop used after it become parameters of its single exit block (`cloneLoop`); loops
+  with several exits and such values are not versioned.
+- **ranges.ts:** induction variables from the latch test (`ne`, `lt_u`/`le_u` up, `gt_u`/`ge_u` down, signed tests
+  while the values stay below 2^31, the count-down `gt_s -1`), trip counts, derived induction variables, transfer
+  functions for i32 arithmetic, masks, shifts, small loads, comparisons; widening after 3 changes; at most 20 rounds.
+- **Pipeline.** `compileWasm(bytes, { checked, opt, verify })`: `opt` (default on) runs `checkOpt` after
+  `boundsChecks`; `verify` runs `tk.std.verifySSA` after translation, after each IR pass and on the selected machine
+  IR. The native spec runner verifies by default (`--no-verify`, `--no-opt` turn them off); `test/native.test.ts`
+  and `test/checks.test.ts` pass `verify: true`. `LEGALIZATIONS.checks` in `backend/legalize.ts` lets the
+  interpreter run them: `npm run spec -- --legalize bounds,checks`.
+- **x86-64.** Machine ops `memchecks`, `inbounds`, `brinb` (a branch on `mem.inbounds`, fused by the selector):
+  - `memchecks`: `lea r11, [p + max(c + end)]; cmp r11, MEMSIZE; ja <slow>_cold` and a label after it; the slow
+    path, after the function's blocks, tests each member exactly (`lea r11d, [p + c]` wraps as `i32.add` does,
+    then `lea r11, [r11 + end]`), jumps to the trap, else back.
+  - `inbounds`: `lea; cmp; setbe; movzx`; `brinb`: `lea; cmp; jbe`.
+  - `emitFunction(…, { pinMemsize })` (x64 only, a new optional parameter): r14 holds `memsize`, is saved, loaded
+    after the prologue and after every call (`call`, `calli`, `callr`, `rtcall`: the callee may grow memory), and
+    is not allocatable (`pinnedTarget` in `module.ts`). `module.ts` pins it when the function has checks in loops
+    and `pinPays(f)`: both allocations are tried on copies of the function, and the extra spill code (weighted 10
+    per loop level) must be at most half the checks' weight.
+- **Tests.** `test/checks.test.ts`: 11 functions (loops counting up to a bound, down, with `lt_u`, nested loops, a
+  value used after a versioned loop, a masked table index, stores before an access out of bounds, checks of one
+  base whose sums wrap) and 45 calls, run on the reference interpreter, on the interpreter after `bounds,checks`
+  (strict, `verifySSA`), and natively in both builds through a generated spec script (`runScript` and
+  `runScriptNative` take a `dir` now); plus six memory spec scripts on the interpreter with `bounds,checks`.
+  `test/native.test.ts` adds `address`, `memory_copy`, `memory_fill` in the checked build.
+- `scripts/08-check-counts.ts` (static counts of checks before and after `checkOpt` per benchmark);
+  `scripts/07-hot-loops.ts` skips `_cold` slow paths and counts a merged check's `ja …_cold` as a check.
+
+### Why
+- Merging needs a span without barriers: a merged check traps at the first member's place, which is observable only
+  if something between it and the member that fails could be seen (a store, a call, another kind of trap).
+- Removing dominated checks is valid across stores and calls: memory never shrinks.
+- Hoisting a check out of a loop without a copy would trap before the earlier iterations' stores; the copy keeps the
+  original loop for the case the test fails, so the trap happens where it did.
+- r14: a check with a register operand saves a load per check, but r14 is one of five callee-saved registers. Pinned
+  unconditionally, chacha20's double round (no checks in it, but checks in other loops of the function) went from 157
+  to 171 instructions (stack accesses 39 → 46) and nbody's pair loop from 117 to 137; with the cost test those
+  functions keep r14 allocatable and the double round is 157 again.
+
+### What worked
+- `npm run check` clean. Interpreter, strict: `npm run spec -- --legalize bounds,checks`: v1 18830 passed, 0 failed;
+  v2 27343 passed, 0 failed (also `--legalize bounds` alone, the same counts).
+- `npm run spec:native`: v1 18830 passed, 0 failed, 1 refused with another message; v2 27343 passed, 0 failed, 2
+  refused with another message (the known ones, as at the end of phase 2), 25.3 s. `npm run spec:native --
+  --checked`: the same counts, 24.6 s. Both with `verifySSA` on every compile.
+- `npm test`: 129 tests, 129 pass, in both modes (`TK_CHECKS=1`).
+- `npm run bench:build`, then `scripts/06-quick-checksums.sh`: every benchmark's checksum equals native's in both
+  builds.
+- Mutation checks of the tests (each restored afterwards; `diff -q` against a copy): `mem.inbounds`'s eval always 1
+  → the interpreter test fails with `Error: out-of-bounds access at 65536 (4 bytes) that no mem.check covered`;
+  `barrier` always false (merging across stores) → the interpreter and native tests fail; `covers` loosened to
+  `Math.abs(c - c0) + e <= E0 + 8` → both fail.
+- Static checks per benchmark (`scripts/08-check-counts.ts`, before → after `checkOpt`): jacobi2d 20 → 6 check + 3
+  checks + 4 inbounds; matmul 25 → 15 + 4 + 4; nbody 85 → 20 + 28 + 1; fannkuch 98 → 10 + 2; sha256 87 → 43 + 3 + 5;
+  sieve 17 → 14 + 1; crc32 7 → 5 + 2 + 2; chacha20 29 → 6 + 3; quicksort 21 → 12 + 2; binary_trees 34 → 8 + 1.
+- Hot loops of the checked build (`07-hot-loops.ts`; "checks" = check branches; versioned loops have a fast
+  version and a slow one with merged checks; plain build for comparison):
+
+| benchmark | loop | phase 2 checked | now: fast version | now: slow version | plain |
+|---|---|---|---|---|---|
+| jacobi2d | stencil (×2 sweeps) | 34 (5 checks) | 19 (0) | 22 (1) | 19 |
+| jacobi2d | copy-back | 29 (4) | 17 (0) | 20 (1) | |
+| matmul | inner, unrolled ×2 | 35 (6) | 17 (0) | 29 (4) | 17 |
+| matmul | second inner | 29 (4) | 17 (0) | 20 (1) | |
+| sha256 | message schedule | 44 (4) | 32 (0) | 35 (1) | 32 |
+| sha256 | rounds | 58 (2) | 51 (0) | 57 (2) | 51 |
+| crc32 | byte loop | 33 (4) | 24 (1) | 30 (3) | 21 |
+| nbody | pair loop | 117 (16) | 81 (4) | 90 (7) | 69 |
+| quicksort | partition loops | 30 (3), 43 (4) | 24 (1), 34 (1) (not versioned) | | |
+| chacha20 | load / store loops | 37 (6), 43 (4) | 31 (4), 34 (1) (not versioned) | | |
+| sieve | marking | 27 (4) | 21 (2) (not versioned) | | 15 |
+| fannkuch | flip | 24 (4) | 18 (2) (not versioned) | | 12 |
+| binary_trees | tree walks | 13–16 (1) | 10–13 (0) | | |
+
+### What didn't work
+- A scratch script outside the repository could not import the toolkit: `Error [ERR_MODULE_NOT_FOUND]: Cannot find
+  package '@go-go-golems/compiler-toolkit' imported from
+  /tmp/claude-1000/s/143966256292/scratchpad/t/checks.ts`. Moved it into the ticket's `scripts/08-check-counts.ts`
+  with relative imports into `apps/wasm/src`.
+- The first run of `test/checks.test.ts` failed at module load: `CompileError [MalformedError]: section size
+  mismatch` (`binary.ts:420`, from `compile` at `checks.test.ts:131`). My `loop()` helper returned nested arrays
+  (`[I.loop(), ...body, I.end]` with `I.loop()` itself an array), so the builder counted elements, not bytes. Fixed
+  by flattening.
+- `npm test` then failed one RV32 test: `✖ every op of wasm-rv32 is legal, or legalized by a pass` with `actual: [
+  'mem.checks', 'mem.inbounds' ], expected: []` (`test/rv32-legalize.test.ts:184`). wasm-rv32 extends the wasm IR,
+  so it inherits the new ops, and `LEGAL_OPS` (`src/rv32/legalize.ts`, not mine to change) does not list them. The
+  RV32 pipeline does not run `checkOpt`, so they never reach it; `opt/checks.ts` exports `CHECK_OPT_OPS` and the
+  test excludes them, with a comment. The RV32 merge lists them in `LEGAL_OPS` when it runs the passes (both are
+  i32-only).
+- The first r14 pinning (unconditional) made chacha20's double round and nbody's pair loop worse (see "Why").
+- While writing the count-down case I found two holes in the range code, fixed before the first run: `i32.add x, -4`
+  (a constant ≥ 2^31) gave no range, so loops counting down by adding a negative constant were never versioned;
+  and `decompose` added the two parts' upper bounds without checking that the sum stays below 2^32.
+
+### What I learned
+- `Module.clone()` copies values with their attributes and side tables (`ALL_ATTRS`) but not `tk.regs`, the
+  precolored registers of the machine IR: a copied machine function loses them. `pinPays` copies them by position
+  (`cloneFn` in `x64/module.ts`). A toolkit need, not changed here.
+- Why some loops are not versioned: sieve's marking loop steps by `i` (not a constant), fannkuch's flip loop has two
+  induction variables meeting each other (the latch test compares two loop values), quicksort's partition loops
+  likewise; nbody's pair loop keeps 4 and 7 checks (to be looked at: the accesses of `bodies[i]` and `bodies[j]` in
+  a loop whose bound is the invariant `n`).
+
+### What was tricky to build
+- The wrapping rules. A merged check's fast test adds the largest `c + end` to the 64-bit zero-extended base, which
+  implies every member only when no member's `p + c` wraps; when it does wrap, Wasm accesses a low, legal address,
+  so the slow path must recompute each member's address with a 32-bit `lea r11d` exactly as `i32.add` wraps.
+- Loop copying with values used after the loop: they become parameters of the exit block, and every edge into it
+  (from either version) passes its own copy; uses inside the copy must not be redirected.
+
+### What warrants a second pair of eyes
+- `barrier` in `opt/checks.ts`: everything that is not pure, not a check and not a read. Anything that can trap
+  differently (division, conversions, `unreachable`, calls) must be a barrier; pure ops that trap must not be marked
+  pure in the IR.
+- `inductionRange` in `opt/ranges.ts` for signed latch tests and the `ne` case (the step must divide the distance,
+  else the loop wraps around).
+
+### What should be done in the future
+- Versioning for loops whose bound is another loop value (fannkuch, quicksort) with a test of both ends; nbody's
+  remaining checks.
+- Timing of this change: next step.
+
+### Code review instructions
+- Start with `src/opt/checks.ts` (the three passes and their header), then `src/opt/ranges.ts`, `src/opt/clone.ts`,
+  the two ops in `src/ir.ts`, the `memchecks`/`inbounds`/`brinb` cases and the r14 pinning in `src/backend/x64/emit.ts`
+  and `module.ts`.
+- Validate: `npm run spec -- --legalize bounds,checks`, `npm run spec:native -- --checked`, `npm test`,
+  `node --conditions=ctk-source --test test/checks.test.ts`.
+
+### Technical details
+- Interface additions, for the RV32 merge: wasm IR ops `mem.checks {items}` and `mem.inbounds {end}`;
+  `module.meta.boundsChecked` and `Instance.strictBounds`; `LEGALIZATIONS.checks`; `opt/index.ts` exports
+  `checkOpt`, `CHECK_OPT_OPS`, the passes, `analyzeRanges`, `splitAddress`; `compileWasm` options `opt`, `verify`;
+  `RunOptions.dir`, `NativeOptions.dir/verify/opt`. No change to `common/` or to the `Target` interface.
+- The interpreter's evals: `mem.checks` checks each member at `(p + c) | 0` with `ea` (offset 0, `end` bytes);
+  `mem.inbounds` returns `(p >>> 0) + end <= size`.

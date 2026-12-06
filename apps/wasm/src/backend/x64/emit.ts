@@ -58,10 +58,25 @@ const reg = (v: V): string => {
   return r;
 };
 
+export interface FunctionOptions {
+  /**
+   * memory 0's size lives in r14 in this function (the checked build, for functions with checks in loops): r14 is
+   * saved, loaded after the prologue and after every call (a callee may have grown the memory), and not allocated
+   */
+  pinMemsize?: boolean;
+}
+
+/** the register that holds memory 0's size when the function pins it */
+export const MEMSIZE_REG = 'r14';
+
 /** Emit one allocated function under the symbol `sym`. */
-export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEmitContext): FunctionCode {
+export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEmitContext, fo: FunctionOptions = {}): FunctionCode {
   const out: string[] = [];
   const emit = (s: string) => out.push(`  ${s}`);
+  const memsize = fo.pinMemsize ? MEMSIZE_REG : `QWORD PTR [rip + ${m.ctx} + ${CTX.memsize}]`;
+  const reloadMemsize = () => fo.pinMemsize && emit(`mov ${MEMSIZE_REG}, QWORD PTR [rip + ${m.ctx} + ${CTX.memsize}]`);
+  /** out-of-line exact checks of mem.checks whose fast test failed: [label, back label, index register, items] */
+  const slowChecks: [string, string, string, [number, number][]][] = [];
   // a block that only jumps on, with no copies to make (a split edge whose copies were coalesced away), is not
   // emitted: branches to it go to its target
   const forward = new Map<AnyBlock, AnyBlock>();
@@ -95,6 +110,10 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
     const r = tk.regs.get(v);
     if (r) used.add(r);
   }
+  if (fo.pinMemsize) {
+    if (used.has(MEMSIZE_REG)) throw new Error(`${sym}: ${MEMSIZE_REG} holds the memory size but was allocated`);
+    used.add(MEMSIZE_REG);
+  }
   const saved = CALLEE_SAVED.filter(r => used.has(r));
   let outgoing = 0,
     locals = 0,
@@ -110,6 +129,7 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
   out.push('  .p2align 4', `${sym}:`);
   for (const r of saved) emit(`push ${r}`);
   if (frame.size) emit(`sub rsp, ${frame.size}`);
+  reloadMemsize();
 
   const epilogue = () => {
     if (frame.size) emit(`add rsp, ${frame.size}`);
@@ -192,6 +212,10 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
         return branch2(v.attrs.cc, INVERT[v.attrs.cc], t![0], t![1], next);
       case 'brf':
         return floatBranch(v, t![0], t![1], next);
+      case 'brinb':
+        endOfAccess(reg(v.args[0]), v.attrs.end);
+        emit(`cmp r11, ${memsize}`);
+        return branch2('be', 'a', t![0], t![1], next);
       case 'switch': {
         const idx = reg(v.args[0]);
         const n = v.attrs.cases.length;
@@ -342,16 +366,26 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
         const mem = `${k.size} PTR [r15 + ${x(0)}${a.disp ? ` + ${a.disp}` : ''}]`;
         return emit(`${k.asm} ${mem}, ${k.cls === 'x' ? x(1) : R(x(1), k.w)}`);
       }
-      case 'memcheck': {
-        const end = BigInt(a.end);
-        if (end < 2n ** 31n) emit(`lea r11, [${x(0)} + ${end}]`);
-        else {
-          emit(`mov r11, ${end}`);
-          emit(`add r11, ${x(0)}`);
-        }
-        emit(`cmp r11, QWORD PTR [rip + ${m.ctx} + ${CTX.memsize}]`);
+      case 'memcheck':
+        endOfAccess(x(0), a.end);
+        emit(`cmp r11, ${memsize}`);
         return emit(`ja ${trapLabel(TRAP.memoryOutOfBounds)}`);
+      case 'memchecks': {
+        // fast: index + max(c + end) <= size implies every member; else the members one by one, out of line
+        const items = a.items as [number, number][];
+        endOfAccess(x(0), Math.max(...items.map(([c, e]) => c + e)));
+        emit(`cmp r11, ${memsize}`);
+        const slow = `${m.label()}_cold`,
+          back = m.label();
+        emit(`ja ${slow}`);
+        slowChecks.push([slow, back, x(0), items]);
+        return out.push(`${back}:`);
       }
+      case 'inbounds':
+        endOfAccess(x(0), a.end);
+        emit(`cmp r11, ${memsize}`);
+        emit(`setbe ${R(d(), 8)}`);
+        return emit(`movzx ${R(d(), 32)}, ${R(d(), 8)}`);
       case 'gget': {
         const k = LOAD_KINDS[a.ty];
         let mem = `${k.size} PTR [rip + ${m.ctx} + ${a.off}]`;
@@ -390,12 +424,14 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
       case 'cvt':
         return emitCvt(v);
       case 'call':
-        return emit(`call ${a.sym}`);
+        emit(`call ${a.sym}`);
+        return reloadMemsize();
       case 'calli':
         emit(`mov rax, QWORD PTR [rip + ${m.ctx} + ${m.layout.importFunc(a.k)}]`);
         emit(`mov r15, QWORD PTR [rax + ${FUNC.membase}]`);
         emit(`call QWORD PTR [rax + ${FUNC.code}]`);
-        return emit(`mov r15, QWORD PTR [rip + ${m.ctx} + ${CTX.membase}]`);
+        emit(`mov r15, QWORD PTR [rip + ${m.ctx} + ${CTX.membase}]`);
+        return reloadMemsize();
       case 'callr':
         if (x(0) !== 'rax') throw new Error(`${v.ref}: call_indirect index not in rax`);
         emit(`mov r11, QWORD PTR [rip + ${m.ctx} + ${m.layout.table(a.table)}]`);
@@ -410,9 +446,11 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
         emit(`jne ${trapLabel(TRAP.indirectCallTypeMismatch)}`);
         emit(`mov r15, QWORD PTR [rax + ${FUNC.membase}]`);
         emit(`call QWORD PTR [rax + ${FUNC.code}]`);
-        return emit(`mov r15, QWORD PTR [rip + ${m.ctx} + ${CTX.membase}]`);
+        emit(`mov r15, QWORD PTR [rip + ${m.ctx} + ${CTX.membase}]`);
+        return reloadMemsize();
       case 'rtcall':
-        return emit(`call ${a.func}@PLT`);
+        emit(`call ${a.func}@PLT`);
+        return reloadMemsize();
       case 'outarg': {
         const at = `[rsp + ${8 * a.k}]`;
         return emit(clsOf(v.args[0]) === 'x' ? `movsd QWORD PTR ${at}, ${x(0)}` : `mov QWORD PTR ${at}, ${x(0)}`);
@@ -433,6 +471,14 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
         return emit(a.cls === 'x' ? `movsd ${d()}, ${slot(a.slot)}` : `mov ${d()}, ${slot(a.slot)}`);
     }
     throw new Error(`emit: no instruction for ${v.kind}`);
+  }
+
+  /** r11 = index + end, computed in 64 bits (the index register holds a zero-extended i32) */
+  function endOfAccess(index: string, end: number | bigint) {
+    const e = BigInt(end);
+    if (e < 2n ** 31n) return emit(`lea r11, [${index} + ${e}]`);
+    emit(`mov r11, ${e}`);
+    emit(`add r11, ${index}`);
   }
 
   function tiedCheck(v: V) {
@@ -700,6 +746,20 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
     out.push(`${high}:`);
     emitImm(d, w, unsigned ? (w === 32 ? 0xffffffff : 0xffffffffffffffffn) : w === 32 ? 0x7fffffff : 0x7fffffffffffffffn);
     out.push(`${done}:`);
+  }
+
+  // the exact tests of mem.checks members, out of line: each member's address wraps as i32.add does
+  for (const [slow, back, index, items] of slowChecks) {
+    out.push(`${slow}:`);
+    for (const [c, e] of items) {
+      if (c) {
+        emit(`lea r11d, [${index} + ${c}]`);
+        emit(`lea r11, [r11 + ${e}]`);
+      } else emit(`lea r11, [${index} + ${e}]`);
+      emit(`cmp r11, ${memsize}`);
+      emit(`ja ${trapLabel(TRAP.memoryOutOfBounds)}`);
+    }
+    emit(`jmp ${back}`);
   }
 
   // trap stubs: the stack aligned for the call

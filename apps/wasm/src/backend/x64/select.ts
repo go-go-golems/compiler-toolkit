@@ -164,6 +164,7 @@ export function makeSelect(ctx: SelectContext) {
     else if (fuse && lc.kind === 'setcci') b.branch('brci', [...lc.args], [t, e], { w: lc.attrs.w, cc: lc.attrs.cc, imm: lc.attrs.imm });
     else if (fuse && lc.kind === 'settest') b.branch('brt', [...lc.args], [t, e], { w: lc.attrs.w, cc: lc.attrs.cc });
     else if (fuse && lc.kind === 'fsetcc') b.branch('brf', [...lc.args], [t, e], { w: lc.attrs.w, cc: lc.attrs.cc });
+    else if (fuse && lc.kind === 'inbounds') b.branch('brinb', [...lc.args], [t, e], { end: lc.attrs.end });
     else b.branch('brt', [lc], [t, e], { w: 32, cc: 'ne' });
   });
   op('switch', (v, b, args, bmap) => {
@@ -326,6 +327,8 @@ export function makeSelect(ctx: SelectContext) {
       b.store(i, x, { ty: STORE_KIND[n], disp });
     });
   op('mem.check', (v, b, [p]) => void b.memcheck(p, { end: v.attrs.offset + v.attrs.bytes }));
+  op('mem.checks', (v, b, [p]) => void b.memchecks(p, { items: v.attrs.items }));
+  op('mem.inbounds', (v, b, [p]) => b.inbounds(p, { end: v.attrs.end }));
   op('memory.size', (v, b) => b.shifti(b.gget({ off: CTX.memsize, ty: 'i64', ind: false }), { w: 64, o: 'shr', imm: 16 }));
   op('memory.grow', (v, b, [n]) => rtcall(b, 'ctkw_memory_grow', [n], 'g'));
   op('memory.fill', (v, b, args) => void rtcall(b, 'ctkw_memory_fill', args, ''));

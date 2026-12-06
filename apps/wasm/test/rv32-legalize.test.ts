@@ -22,6 +22,7 @@ import { I64_CASES } from '../src/rv32/i64.ts';
 import { F64_CASES } from '../src/rv32/f64.ts';
 import { BIT_FIXES, DIV_FIXES, F32_FIXES } from '../src/rv32/fixups.ts';
 import { HELPERS } from '../src/rv32/helpers.ts';
+import { CHECK_OPT_OPS } from '../src/opt/index.ts';
 
 // a deterministic generator (xorshift32), so a failure is reproducible
 let seed = 0x9e3779b9;
@@ -179,6 +180,8 @@ test('every op of wasm-rv32 is legal, or legalized by a pass', () => {
     ...Object.keys(BIT_FIXES),
     // done by the engine of the split passes (split.ts) for i64 and f64
     'i64.const', 'f64.const', 'i64.load', 'f64.load', 'i64.store', 'f64.store',
+    // made only by the bounds-check optimization (opt/checks.ts), which the RV32 pipeline does not run yet
+    ...CHECK_OPT_OPS,
   ]);
   const forgotten = WasmRv32.opNames.filter(n => !LEGAL_OPS.has(n) && !replaced.has(n));
   assert.deepEqual(forgotten, []);

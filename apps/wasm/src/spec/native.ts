@@ -25,6 +25,12 @@ export interface NativeOptions {
   host: string;
   /** links at a time */
   jobs?: number;
+  /** tk.std.verifySSA in compileWasm (backend/compile.ts) */
+  verify?: boolean;
+  /** the IR optimizations (default on) */
+  opt?: boolean;
+  /** the directory of the script and its modules (default: the suite's, specDir) */
+  dir?: string;
 }
 
 class Unsupported extends Error {}
@@ -74,7 +80,7 @@ function resultMatches(bits: bigint, e: JsonValue): boolean {
 
 /** Run one script natively; never throws for a failing assertion. */
 export async function runScriptNative(name: string, opts: NativeOptions): Promise<ScriptResult> {
-  const dir = specDir(opts.suite);
+  const dir = opts.dir ?? specDir(opts.suite);
   const features = FEATURES[opts.suite];
   const script = JSON.parse(readFileSync(join(dir, `${name}.json`), 'utf8')) as { commands: Command[] };
   const r: ScriptResult = { name, passed: 0, failed: 0, skipped: 0, mismatches: 0, failures: [], notes: [] };
@@ -103,7 +109,7 @@ export async function runScriptNative(name: string, opts: NativeOptions): Promis
     if (!['module', 'assert_unlinkable', 'assert_uninstantiable'].includes(c.type) || built.has(c.filename!)) continue;
     const file = c.filename!;
     try {
-      const out = compileWasm(new Uint8Array(readFileSync(join(dir, file))), { features, checked: opts.checked, name: file });
+      const out = compileWasm(new Uint8Array(readFileSync(join(dir, file))), { features, checked: opts.checked, name: file, verify: opts.verify, opt: opts.opt });
       const base = join(work, file.replace(/\.wasm$/, ''));
       writeFileSync(`${base}.s`, out.asm);
       toLink.push({ asm: `${base}.s`, so: `${base}.so`, file });

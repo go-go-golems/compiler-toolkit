@@ -6,7 +6,9 @@
 //   npm run spec -- -v …              print each failure; --notes prints message mismatches and skipped commands
 //   npm run spec -- --legalize bounds  run every module after a legalization (backend/legalize.ts)
 //   npm run spec -- --native …        compile every module to x86-64 and run the scripts natively (out/native/);
-//                                     --checked with explicit bounds checks, --jobs N links at a time (default 4)
+//                                     --checked with explicit bounds checks, --jobs N links at a time (default 4),
+//                                     --no-opt without the IR optimizations; every compile runs tk.std.verifySSA
+//                                     (--no-verify skips it)
 
 import { listScripts, outOfScope, runScript } from './runner.ts';
 import type { ScriptResult } from './runner.ts';
@@ -23,6 +25,8 @@ const legalize: string[] = [];
 for (let i = argv.indexOf('--legalize'); i >= 0; i = argv.indexOf('--legalize', i + 1)) legalize.push(...argv[i + 1].split(','));
 const native = argv.includes('--native');
 const checked = argv.includes('--checked');
+const verify = !argv.includes('--no-verify');
+const opt = !argv.includes('--no-opt');
 const jobs = argv.includes('--jobs') ? Number(argv[argv.indexOf('--jobs') + 1]) : 4;
 const words = argv.filter((a, i) => !a.startsWith('-') && argv[i - 1] !== '--legalize' && argv[i - 1] !== '--jobs');
 const work = join(dirname(fileURLToPath(import.meta.url)), '../../out/native');
@@ -50,7 +54,7 @@ for (const suite of suites) {
     let r: ScriptResult;
     try {
       r = native
-        ? await runScriptNative(name, { suite, verbose, checked, work: join(work, checked ? 'checked' : 'plain'), libDir: work, host, jobs })
+        ? await runScriptNative(name, { suite, verbose, checked, work: join(work, checked ? 'checked' : 'plain'), libDir: work, host, jobs, verify, opt })
         : runScript(name, { suite, verbose, legalize, ...engine });
     } catch (e) {
       r = { name, passed: 0, failed: 1, skipped: 0, mismatches: 0, failures: [`${name}: ${(e as Error).stack}`], notes: [] };

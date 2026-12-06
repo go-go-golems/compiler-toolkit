@@ -581,3 +581,80 @@ switches there are br_tables"; the libc and manifest commits follow in Step 8.
   path_unlink_file fd_pread fd_pwrite`; Lua `fd_write fd_read proc_exit args_sizes_get args_get environ_sizes_get
   environ_get clock_time_get fd_close fd_seek fd_prestat_get fd_prestat_dir_name path_open path_filestat_get
   path_unlink_file path_remove_directory path_rename`.
+
+## Step 8: The manifests on every engine, a harness bug, lua-nothrow, and the gates of the working tree
+
+The manifests now hold the runs for all three engines, sized per engine. The first harness run on uu failed
+everywhere natively because a fresh copy had no native runtime. The coordinator had already fixed that (50d64e8),
+and I cherry-picked it. Lua has no clang reference: clang's setjmp needs wasm exception handling. A third program,
+lua-nothrow, gives the reference and the timing a Lua that both compilers can build. The working tree (the three
+compiler commits, the libc additions, the manifests) passed npm test, the spec suites, c-testsuite and the
+benchmark checksums; torture and the full harness run were still going at the end of this step.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1. Coordinator (relayed): "-lctkwasm: this is already fixed in 50d64e8 on
+ctk-011/quickjs … `git cherry-pick -x 50d64e8` and drop your pre-build workaround." and "lua-nothrow as the
+reference and wasm-clang timing column is a good call. Say in the timing table that it is a different build of Lua
+(errors abort), so nobody compares it to the setjmp build without knowing."
+**Assistant interpretation:** Complete the manifests, get the harness running on uu, gate everything not yet gated.
+**Inferred user intent:** The harness report as the record of what passes where.
+**Commit (code):** c3c411a — the cherry-pick of 50d64e8 ("realworld: a stderrEmpty check; the native runtime is built
+before the reference's .so"); 5f285c1 — scripts 50–55 and this diary.
+
+### What I did
+- SQLite manifest: speedtest1 `memdb` (`--verify --size 5 --memdb`, native), `memdb-small` (`--size 1`, interp and
+  rv32emu, 1 h timeouts), `file` (`--verify --size 2 --testset main,orm,json speed.db`, native and rv32emu);
+  program `sqltest` with `known-memory` and `known-file` (71 checked statements; `known-file` also compares
+  `known.db` and `aux1.db` with the reference's).
+- Lua manifest: `lua` (1 MB stack) with `hello`, `suite` (native: `-e _port=true all.lua`, PATH set, "final OK
+  !!!") and 27 `file-*` runs for interp and rv32emu (`-e "_port=true _soft=true" X.lua`, exit 0; timeouts 6× the
+  laptop's interpreter time, at least 900 s, rv32emu 3× that); `lua-T` (ltests) with `suite` on native;
+  `lua-nothrow` (`LUA_USER_H="nothrow.h"`, `include: ["ours:"]`) with `hello` and four benchmark scripts at small
+  sizes (fib 20, spectral 50, tables 5000, strings 2000), each checked against gcc's native output and the
+  reference's.
+- First harness run on uu (`realworld.ts all --engines native … sqlite lua`, fresh copy `~/ctk-uu/sqlite-w`):
+  `running 0 runs`; every program `engine error: Command failed: cc -shared -o …/ctkc.so … -lctkwasm …` with
+  `/usr/bin/ld: cannot find -lctkwasm`. Reported to the coordinator, who pointed to 50d64e8; cherry-picked as
+  c3c411a (`git cherry-pick -x 50d64e8`), and 55-native-perf.sh no longer builds the host itself.
+- The same run showed the Lua reference failing: `ldo.c:141:3: error: __builtin_setjmp is not supported for the
+  current target` → `nothrow.h` (LUAI_THROW = abort(), LUAI_TRY runs the body, no jmp_buf) for the program
+  lua-nothrow, documented as a workaround in the manifest. ctk-c builds it too: 216,101 bytes against 232,343 for
+  Lua with its setjmp (−16,242 bytes, 7 %: the unwind checks after calls).
+- On the interpreter, laptop: known.sql on a file database `sqltest: 71 statements, 71 checked, 0 failed, 0
+  unexpected errors` (109 s), and `known.db`/`aux1.db` have the same sha256 as gcc's native build with the same VFS
+  (3936287c… and ca7fa46e…). All 27 suite files exit 0 (from `gengc.lua 2.3 s` to `locals.lua 519.3 s`; db 135,
+  sort 150, constructs 179, math 255, cstack 369, calls 409, gc 452).
+- Gates for the working tree (8f13515 + cbb0af6 + c3c411a + the uncommitted libc and manifests), on uu as
+  `sqlite2`: `npm test exit 0` (every workspace 0 failures; apps/c 235 tests per mode), spec v1 18830 / v2 27343
+  passed, 0 failed on all five engines; c-testsuite interp 216, native 217, rv32emu 217 (baseline). Checksums on the
+  laptop (`03-bench-checksums.ts`): `all checksums equal clang's`, module sizes as counted in Step 5.
+- The checksums of the 05c4489 gate on uu were stopped after 3 of 13 (≈5 min per benchmark on a uu at load 25–34);
+  the working tree's checksums replace them.
+
+### Why
+- The harness report is the deliverable; every engine needs a workload it can finish.
+
+### What worked
+- The byte-identical database files: the strongest oracle so far for the VFS and the B-tree code under ctk-c.
+
+### What didn't work
+- See above: `-lctkwasm` on a fresh copy; Lua's reference build.
+
+### What I learned
+- The interpreter is about 1,000–2,600× slower than the native engine on Lua's suite files.
+
+### What was tricky to build
+- Keeping the reference meaningful for Lua without changing the program that runs the suite.
+
+### What warrants a second pair of eyes
+- `apps/c/realworld/lua/nothrow.h`: used only by lua-nothrow; the suite never runs on it.
+
+### What should be done in the future
+- A reference for setjmp programs would need wasm exception handling in apps/wasm, or Emscripten-style SjLj
+  with host-side invoke_* functions.
+
+### Code review instructions
+- `apps/c/realworld/sqlite/manifest.json`, `apps/c/realworld/lua/manifest.json`, `nothrow.h`.
+
+### Technical details
+- N/A

@@ -6,9 +6,10 @@
 #   wasm-clang  clang --target=wasm32 -O2 with ctk-c's C library (the harness's reference build), compiled to x86-64 by
 #            apps/wasm's backend and run by ctk-c's native WASI host
 #   ctk-c    ctk-c -O1, the same backend and host
-# For Lua, wasm-clang is the program lua-nothrow (apps/c/realworld/lua/nothrow.h: a Lua error aborts), because clang has
-# no setjmp for wasm32 without exception handling; a fifth column, ctk-c-nothrow, is ctk-c's build of that same source,
-# so ctk-c against wasm-clang is measured both with Lua's setjmp (ctk-c) and without (ctk-c-nothrow).
+# For Lua, wasm-clang is a different build of Lua: the program lua-nothrow (apps/c/realworld/lua/nothrow.h: a Lua error
+# aborts instead of unwinding), because clang has no setjmp for wasm32 without exception handling. A fifth column,
+# ctk-c-nothrow, is ctk-c's build of that same source: compare wasm-clang with ctk-c-nothrow; ctk-c (Lua's setjmp) is
+# the build that runs the test suite. The JSON says so in "notes".
 # The same sources in all four otherwise: SQLite's amalgamation + test/speedtest1.c + our VFS (apps/c/realworld/sqlite/vfs.c,
 # SQLITE_OS_OTHER, no threads, no extension loading), Lua 5.4.9's interpreter without luac.c and without
 # LUA_USE_LINUX. Only the pinned official releases are built natively (allowed since the user's "you can build and run
@@ -52,6 +53,7 @@ mkdir -p "$W/run" "$(dirname "$out")"
 cd "$repo"
 
 # 1. the archives (sha256 from the manifests) and the two wasm builds, checked by the harness on the native engine
+# (it builds the native runtime and the WASI host too, since 50d64e8)
 $n apps/c/realworld/realworld.ts run --engines native --programs speedtest1,lua,lua-nothrow --work "$W/rw" sqlite lua
 host=$repo/apps/c/out/native/ctkc-wasi
 for so in "$W/rw/sqlite/speedtest1/ctkc.so" "$W/rw/sqlite/speedtest1/ref.so" "$W/rw/lua/lua/ctkc.so" \
@@ -111,7 +113,7 @@ awk -F'\t' -v date="$(date -Is)" -v host="$(hostname)" -v label="${2:-}" \
     return m % 2 ? a[(m + 1) / 2] : (a[m / 2] + a[m / 2 + 1]) / 2 }
   function mn(k,   i, m) { m = t[k, 1]; for (i = 2; i <= n[k]; i++) if (t[k, i] < m) m = t[k, i]; return m }
   END {
-    printf "{\n \"label\": \"%s\", \"date\": \"%s\", \"host\": \"%s\", \"gcc\": \"%s\", \"clang\": \"%s\",\n \"protocol\": \"19-uu-timed.sh, one reserved CPU; wall time of each process, %d runs each; median and minimum in seconds; ratio = median / gcc median\",\n \"state\": \"%s\",\n \"workloads\": {\n", label, date, host, gccv, clangv, n[ws[1] SUBSEP bs[1]], state
+    printf "{\n \"label\": \"%s\", \"date\": \"%s\", \"host\": \"%s\", \"gcc\": \"%s\", \"clang\": \"%s\",\n \"protocol\": \"19-uu-timed.sh, one reserved CPU; wall time of each process, %d runs each; median and minimum in seconds; ratio = median / gcc median\",\n \"state\": \"%s\",\n \"notes\": \"Lua: wasm-clang is lua-nothrow, a different build of Lua (nothrow.h: a Lua error aborts, no setjmp), because clang has no setjmp for wasm32 without exception handling; ctk-c-nothrow is the ctk-c build of the same source and is the one to compare with wasm-clang; ctk-c is Lua with its setjmp, as the test suite runs it. SQLite: the same source in all four builds (our VFS, SQLITE_OS_OTHER).\",\n \"workloads\": {\n", label, date, host, gccv, clangv, n[ws[1] SUBSEP bs[1]], state
     for (i = 1; i <= nw; i++) {
       g = med(ws[i] SUBSEP "gcc")
       printf "  \"%s\": {", ws[i]

@@ -35,3 +35,22 @@
 - [x] Differential testing (scripts/14-libc-clang.ts): libc compiled by clang 18 for wasm32 too; test/libc programs agree on ctk-c + libc, clang + libc, gcc + glibc (13/14; 14/14 with -fno-builtin; the one difference is clang folding fmax(-0.0, 0.0)); fixed crt1 and fmin/fmax for clang
 - [x] math accuracy measured (scripts/15-math-accuracy.ts) against long double references, with glibc beside; figures in math.c and README; expm1 (3.7 ulp) and sinh (3.2 ulp) improved
 - [x] README and design doc updated with results (apps/c/README.md: library, WASI, engines, conformance, math table, known gaps; design doc: section "Phase C2")
+
+## C3: the RV32 path and module quality
+
+- [x] Merge ctk-007/rv32-r4 (the RV32 backend R2-R4 with phase 3) into ctk-008/c; all gates green (c6cac21); C2's regalloc fix kept
+- [x] rv32emu: a fourth engine (apps/c/src/rv32emu.ts): WASI commands on apps/wasm's RV32 backend and packages/rv32's emulator, optionally on the P4 cycle model; libc tests 14/14 on it; c-testsuite 217/220 on it
+- [x] Firmware WASI host functions (wasmrt.c `w wasi`, `w wasi-in`; p4/host/wasi.ts); the 14 libc test programs on the ESP32-P4: 14/14, the same as the emulator (board sessions 1 and 2)
+- [x] The 13 benchmarks compiled by ctk-c, through our RV32 backend, on the board: every checksum equals clang's and the host's
+- [x] Model table (scripts/25-model-table.py, various/c3-model) and board table (scripts/24-board-table.py, various/c3-board): ctk-c against clang -O2, both through our backend
+- [x] Pass: CSE of local arithmetic, in rounds (cse.ts)
+- [x] Pass: constants outward in address arithmetic (opt.ts `reassoc`)
+- [x] Pass: loop-invariant code motion (licm.ts)
+- [x] Pass: accumulator recursion elimination (tre.ts)
+- [x] Pass: CSE of loads between stores and calls (cse.ts)
+- [x] c-testsuite 00219 refused instead of a wrong answer (_Generic and __builtin_types_compatible_p with qualifiers below the top level)
+- [ ] Qualifiers in CType (would make _Generic exact)
+- [ ] Peel the first iteration of an accumulator loop (fib: clang tests the base case before the prologue)
+- [ ] Load reuse across a loop's back edge (quicksort's insertion sort loads v[j] twice an iteration)
+- [ ] Strength reduction of induction variables (fannkuch's flip loop: 20 instructions against clang's 14)
+- [ ] GCC torture on rv32emu

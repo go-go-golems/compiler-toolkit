@@ -807,3 +807,83 @@ real fix; there was no time for it. Instead `_Generic` became exact where it can
 
 ### Technical details
 - N/A
+
+## Step 13: Board session 2, the gates with every pass, and the commit (84320e9)
+
+All four passes and the 00219 refusal went through the gates in one run. The gate run had first started at about
+05:27 and was stopped: tre.ts changed while it ran, and its children compile from the live sources. It was restarted
+on the final code. While it ran, I flashed the firmware again and measured the final modules on the board. On the
+board, ctk-c's modules now take 1.074 times clang's cycles (geomean over the 13; 1.178 before the passes). The model
+says 1.076 (1.181 before).
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Correctness of each pass (apps/c's tests in both modes, c-testsuite, the checksums,
+torture natively with at least 1455), and the board table.
+**Inferred user intent:** Better modules, measured, without wrong code.
+**Commit (code):** 84320e9 — "ctk-c: four passes for the engines (CSE, constants outward, LICM, accumulator
+recursion); _Generic refuses what it cannot tell apart"
+
+### What I did
+- Gates (all passes, 00219 refusal):
+  - apps/c `npm test`: 124/124 in both modes, rc 0;
+  - `12-c-testsuite.ts --engines native,rv32emu --jobs 4`: native 217 and rv32emu 217, `{"pass":217,"compile
+    error":3}` each (00207, 00213, 00219, all refusals);
+  - `13-gcc-torture.ts --engines native --jobs 4`: "native: 1455 pass {"pass":1455,"compile error
+    (unsupported)":172,"abort":4,"compile error (other)":11,…,"trap":1}". builtin-types-compatible-p moved from
+    abort to a compile error.
+- Board session 2:
+  - 05:15:52 `status` "free", `acquire c3 1` "acquired by c3";
+  - `72-r3-firmware.sh engines --flash`: rc 0, "Hash of data verified." (v0.2.0-180-gb97a8a5-dirty; the dirt is
+    apps/c, the firmware sources are b97a8a5's);
+  - `21-board-wasi.ts --emu`: 14/14, emulator same (the library compiled with all the passes);
+  - `22-board-bench.ts --sets clang,ctkc3 --runs 5 --warmup 1`: rc 0, every row "= host";
+  - 05:23:43 `release c3`. `git status`: nothing of apps/wasm's results touched.
+- Results: `various/c3-board/04-board-wasi-libc-all-passes.json`, `05-board-bench-clang-ctkc-final.json`;
+  `various/c3-model/04-ctkc-all-passes-div8.json`, `05-ctkc-cse-only-div8.json`.
+
+### Why
+- Measuring in one session on one firmware (clang's modules again next to ctk-c's) keeps the comparison clean.
+
+### What worked
+- Model at n/8 (`scripts/25-model-table.py`), cycles over clang, by configuration: base 1.1807, CSE alone 1.1384,
+  +reassoc 1.1225, +LICM 1.0996, +TRE 1.0759.
+- Board (`scripts/24-board-table.py`), Mcycles at the P4 n, median of 5:
+
+| benchmark | native | clang→ours | ctk-c→ours | ctk-c / clang |
+|---|--:|--:|--:|--:|
+| fib | 365.5 | 306.6 | 372.4 | 1.214 |
+| sieve | 1538.9 | 1566.6 | 1614.5 | 1.031 |
+| matmul | 317.2 | 315.1 | 318.8 | 1.012 |
+| nbody | 350.3 | 360.3 | 354.0 | 0.983 |
+| mandelbrot | 391.0 | 373.5 | 393.9 | 1.054 |
+| fannkuch | 392.3 | 489.6 | 675.1 | 1.379 |
+| sha256 | 355.0 | 335.6 | 378.7 | 1.128 |
+| chacha20 | 357.3 | 441.8 | 383.9 | 0.869 |
+| crc32 | 352.9 | 371.0 | 357.0 | 0.962 |
+| quicksort | 360.0 | 450.4 | 534.8 | 1.187 |
+| xorshift64 | 361.3 | 351.3 | 361.3 | 1.029 |
+| jacobi2d | 363.5 | 366.8 | 373.2 | 1.017 |
+| binary_trees | 365.4 | 705.9 | 839.2 | 1.189 |
+| geomean over native | 1.00 | 1.089x | 1.169x | **1.074** |
+
+### What didn't work
+- The first gate run (see above) had to be stopped: `TaskStop`, then `pgrep -af` showed nothing left over.
+
+### What I learned
+- ctk-c's modules beat clang's on chacha20, crc32 and nbody on the board.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- N/A
+
+### What should be done in the future
+- See Step 14.
+
+### Code review instructions
+- `git show 84320e9 --stat`.
+
+### Technical details
+- N/A

@@ -3,13 +3,15 @@
 ctk-c compiles C11 to **wasm32 modules**: a preprocessor, a parser, a type checker, a linker and a code generator,
 written in TypeScript on [`@go-go-golems/compiler-toolkit`](../../packages/toolkit), and a C library written in C
 that ctk-c compiles itself. Its output is an ordinary WebAssembly binary: a WASI command (`_start` calls `main`)
-that runs on three engines here: [`apps/wasm`](../wasm)'s reference interpreter, apps/wasm's x86-64 backend (with
-a WASI host in C), and [wazero](https://wazero.io). Code generation builds a tree of wasm instructions per C
+that runs on four engines here: [`apps/wasm`](../wasm)'s reference interpreter, apps/wasm's x86-64 backend (with
+a WASI host in C), [wazero](https://wazero.io), and apps/wasm's RV32 backend, on an emulator and on an ESP32-P4. Code generation builds a tree of wasm instructions per C
 function with the toolkit's builders, so every instruction knows the C line it came from, and the optimizations are
 toolkit passes and rewrite rules.
 
-Ticket CTK-008 built it in two phases: C1, the language and the compiler; C2, the C library, linking several files,
-WASI on three engines, and conformance runs (c-testsuite and GCC's torture tests; results below).
+Ticket CTK-008 built it in three phases: C1, the language and the compiler; C2, the C library, linking several
+files, WASI on three engines, and conformance runs (c-testsuite and GCC's torture tests; results below); C3, the RV32
+path (an emulator engine, C programs on the board) and the quality of the modules against clang's, measured on the
+P4's cycle model and on the board, with the passes that closed most of the gap.
 
 Here is Euclid's algorithm and what it becomes:
 
@@ -120,14 +122,19 @@ undefined functions become imports from `env` and `main` is exported.
 
 **WASI.** A program with `main` is a WASI preview1 command: `crt1.c`'s `_start` gets the arguments, calls `main`
 and passes its result to `exit` (atexit handlers, flushing, `proc_exit`). The module imports only the WASI
-functions the program reaches. Three engines run it, with the same stdout, stderr and exit code (a trap prints
-`wasm trap: …` and exits with 134 on all three):
+functions the program reaches. Four engines run it, with the same stdout, stderr and exit code (a trap prints
+`wasm trap: …` and exits with 134 on all four):
 
 | Engine | What runs the module | WASI host |
 |---|---|---|
 | `interp` | apps/wasm's reference interpreter | [`src/wasi.ts`](src/wasi.ts) |
 | `native` | apps/wasm's x86-64 backend, linked with its runtime into a shared object | [`native/wasi-host.c`](native/wasi-host.c), built with cc |
 | `wazero` | wazero v1.9.0's compiler | wazero's own; [`tools/wazero-run`](tools/wazero-run) (`npm run build:wazero`, offline) |
+| `rv32emu` | apps/wasm's RV32 backend on packages/rv32's emulator ([`src/rv32emu.ts`](src/rv32emu.ts)) | `src/wasi.ts`, on the emulated memory |
+
+On the ESP32-P4 itself, the firmware's runtime has WASI host functions too (`apps/wasm/p4/firmware/main/wasmrt.c`,
+`w wasi`; `apps/wasm/p4/host/wasi.ts`): the 14 library test programs, compiled by ctk-c and the RV32 backend, give
+the expected output and exit code on the board (CTK-008 scripts/21-board-wasi.ts).
 
 ### Math accuracy
 
@@ -263,7 +270,7 @@ both ways, so the scheme is checked by all of it, not only by the programs that 
 
 ### Passes
 
-`opt.ts` runs three toolkit passes to a fixpoint on each function's tree:
+`opt.ts` runs four toolkit passes to a fixpoint on each function's tree:
 
 - **`fold`**, a `.each` pass: an op whose operands are all constants becomes the constant its `eval` computes
   (wrapping, i64, float bit patterns exactly as the engine would), unless the evaluation traps;
@@ -279,10 +286,35 @@ both ways, so the scheme is checked by all of it, not only by the programs that 
   stores could change what they read). Unlike the four stores, the one store writes nothing when the word straddles
   the end of memory; clang makes the same rewrite.
 
+- **`reassoc`**, a `tk.rules` set (C3): constants move outward in i32 address arithmetic (`x - c` is `x + -c`,
+  `(x + a) << k` is `(x << k) + (a << k)`, `(x + a) * c` is `x * c + a * c`, `x + (y + c)` is `(x + y) + c`), so
+  `a[j + 1]` is `(a + (j << 2)) + 4`: it shares its base with `a[j]`, and the 4 moves into the offset.
+
 Then `inline.ts` inlines small straight-line leaf functions (no calls, loops or frame; a few statements and `return
 E`) into their callers, the passes run again on the callers, and functions nothing reaches any more are dropped.
 This is for `static inline` helpers such as chacha20's `rotl` and `load32_le`, or the benchmarks' `mix32`: once
 inlined, the rotate peephole sees `x << 16 | x >> 16` with a constant shift and makes it an `i32.rotl`.
+
+Last come three passes written for what the engines do with the module (C3; each can be turned off with
+`CompileOptions.passes`, for A/B measurements). apps/wasm turns locals into SSA values but has no common
+subexpressions or loop-invariant code motion of its own, and its bounds-check passes recognize a check as redundant
+only when the address is the same value (plus a constant):
+
+- **`tre.ts`**, accumulator recursion elimination, as LLVM does it: in a function without a frame whose returns have
+  the form `return X + f(args)` (f itself; constants added after the call count too), the call becomes a jump back to
+  the start with new parameters, and X goes into an accumulator. `fib(k - 1) + fib(k - 2)` then makes one call per
+  level, not two. Integer addition wraps, so it is associative, and the order of evaluation is kept;
+- **`licm.ts`**, loop-invariant code motion: in each loop, innermost first, sums are regrouped so that their
+  invariant terms form one subtree (an offset too large for an RV32 immediate counts as one), then each maximal
+  invariant subtree worth a register (`i * 768`, a table's address `0x4400`) is computed once into a local set just
+  before the loop. Invariant means that it reads only locals the loop does not write and cannot trap, so computing it
+  early changes nothing;
+- **`cse.ts`**, common subexpressions: within a region (a function, block or loop body, or an `if` arm, walked in
+  evaluation order), an integer expression of locals and constants, or a load from such an address, that occurs more
+  than once with nothing it depends on changed in between (a local it reads written; for a load, any store, call or
+  `memory.*` op) is computed once into a `local.tee` and read back afterwards. In rounds, so that `w + (i << 2)`
+  inside `w + (i << 2) - 60` is shared too. The load and the store of `t = a[i]; a[i] = a[j]; a[j] = t` then use one
+  address value, and apps/wasm drops the store's check.
 
 ### Emission and the binary
 
@@ -400,6 +432,59 @@ hand in the kept `.s`).
 Where the lists differ in length, the two compilers shaped the loops differently (fannkuch: six small innermost
 loops in ctk-c's code, one in clang's).
 
+**On RV32, against clang (C3).** The same 13 benchmarks, at the ESP32-P4's sizes (`apps/wasm/bench/p4.ts`), compiled
+by ctk-c and by clang -O2, and both modules compiled to RV32 by apps/wasm's backend: the comparison is of the two
+producers of wasm, with the engine fixed. On packages/rv32's P4 cycle model, which counts instructions and cycles
+without timing noise (at an eighth of the board's n, with the ROM's f64 costs; CTK-007 `scripts/81-model-bench.ts`,
+CTK-008 `scripts/20-bench-images.ts` and `25-model-table.py`), ctk-c's code over clang's, as each C3 pass was added:
+
+| benchmark | clang Mcycles | ctk-c before C3 | + CSE | + constants outward | + LICM | + TRE | + load CSE | instructions, before → after |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|
+| fib | 40.96 | 1.491 | 1.491 | 1.491 | 1.491 | 1.210 | 1.210 | 1.488 → 1.170 |
+| sieve | 1375.04 | 1.036 | 1.036 | 1.036 | 1.036 | 1.036 | 1.036 | 1.285 → 1.285 |
+| matmul | 170.86 | 1.094 | 1.088 | 1.109 | 1.037 | 1.037 | 1.037 | 1.890 → 1.345 |
+| nbody | 39.07 | 0.992 | 0.992 | 0.992 | 0.992 | 0.992 | 0.993 | 0.969 → 0.972 |
+| mandelbrot | 94.03 | 1.018 | 1.018 | 1.018 | 1.018 | 1.018 | 1.018 | 0.975 → 0.975 |
+| fannkuch | 121.57 | 1.728 | 1.381 | 1.351 | 1.351 | 1.351 | 1.351 | 1.717 → 1.335 |
+| sha256 | 42.18 | 1.444 | 1.283 | 1.131 | 1.131 | 1.131 | 1.051 | 1.448 → 1.062 |
+| chacha20 | 54.63 | 0.935 | 0.900 | 0.893 | 0.880 | 0.880 | 0.871 | 0.987 → 0.923 |
+| crc32 | 46.40 | 1.137 | 1.137 | 1.137 | 0.964 | 0.964 | 0.964 | 1.136 → 0.964 |
+| quicksort | 52.65 | 1.365 | 1.294 | 1.241 | 1.241 | 1.241 | 1.241 | 1.397 → 1.240 |
+| xorshift64 | 43.75 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 → 1.029 |
+| jacobi2d | 57.19 | 1.067 | 1.042 | 1.033 | 1.012 | 1.012 | 1.012 | 1.669 → 1.105 |
+| binary_trees | 725.96 | 1.279 | 1.262 | 1.269 | 1.269 | 1.178 | 1.095 | 1.400 → 1.168 |
+| **geomean** | | **1.181** | **1.138** | **1.123** | **1.100** | **1.076** | **1.063** | **1.305 → 1.112** |
+
+Every checksum equals clang's. What is left: fannkuch's flip loop is 20 instructions against clang's 14 (clang walks
+two pointers; the rest is the backend's address and check code), quicksort's insertion sort loads `v[j]` twice an
+iteration (clang reuses the load across the loop's back edge), and fib's base case is tested after the prologue
+(clang tests it before). matmul, jacobi2d and sieve execute up to a third more instructions but spend their time in
+f64 arithmetic or in memory, so their cycles are within 4%.
+
+On the board (the PicoCalc's ESP32-P4 at 360 MHz, mcycle, median of 5 calls at the full n, both modules through our
+backend with bounds checks; `scripts/22-board-bench.ts` and `24-board-table.py`; native is gcc -O2 from R3's run),
+before load CSE:
+
+| benchmark | native Mcycles | clang→ours | ctk-c→ours | ctk-c / clang |
+|---|--:|--:|--:|--:|
+| fib | 365.5 | 306.6 | 372.4 | 1.214 |
+| sieve | 1538.9 | 1566.6 | 1614.5 | 1.031 |
+| matmul | 317.2 | 315.1 | 318.8 | 1.012 |
+| nbody | 350.3 | 360.3 | 354.0 | 0.983 |
+| mandelbrot | 391.0 | 373.5 | 393.9 | 1.054 |
+| fannkuch | 392.3 | 489.6 | 675.1 | 1.379 |
+| sha256 | 355.0 | 335.6 | 378.7 | 1.128 |
+| chacha20 | 357.3 | 441.8 | 383.9 | 0.869 |
+| crc32 | 352.9 | 371.0 | 357.0 | 0.962 |
+| quicksort | 360.0 | 450.4 | 534.8 | 1.187 |
+| xorshift64 | 361.3 | 351.3 | 361.3 | 1.029 |
+| jacobi2d | 363.5 | 366.8 | 373.2 | 1.017 |
+| binary_trees | 365.4 | 705.9 | 839.2 | 1.189 |
+| **geomean**, over native | 1.00 | 1.089x | 1.169x | **1.074** (1.178 before C3) |
+
+The model predicted the board's ratio to within 0.3% before and after (1.181 and 1.076). All checksums equal the
+host's. ctk-c's module is the faster one for chacha20, crc32 and nbody.
+
 **The C library's tests** (`test/libc/*.c`, 14 programs: printf, scanf, strtod, string, stdlib, malloc, stdio,
 files, math, exit status, builtins, regressions): their expected outputs are what the same program prints when gcc
 compiles it against glibc (`scripts/10-libc-expected.ts`), committed, so the tests need neither gcc nor clang. Each
@@ -417,8 +502,9 @@ program passes when it exits with 0 and prints `N.c.expected`):
 | engine | pass | the others |
 |---|---:|---|
 | interpreter | 216 | 00040 (an 8-queens search: over the 120 s limit on the interpreter), and the three below |
-| native (x86-64) | 217 | 00207 declares a variable-length array; 00213 puts a label inside a statement expression (both refused); 00219 asks `_Generic` to tell `const int *` from `int *` (qualifiers are not part of ctk-c's types) |
+| native (x86-64) | 217 | 00207 declares a variable-length array; 00213 puts a label inside a statement expression; 00219 asks `_Generic` to tell `const int *` from `int *` (qualifiers are not part of ctk-c's types). All three are refused with an error. |
 | wazero | 217 | the same three |
+| rv32emu (RV32) | 217 | the same three |
 
 **GCC's torture tests** (`scripts/13-gcc-torture.ts`; `gcc.c-torture/execute`, 1701 programs, read in place; a test
 passes when it exits with 0, and reports a wrong value by calling `abort`). Each test's DejaGnu directives are
@@ -429,16 +515,16 @@ evaluated for wasm32-unknown-wasi: 57 do not apply (they require trampolines, la
 |---|---:|
 | pass on the interpreter | 1455 |
 | pass natively (x86-64) | 1455 (the same tests) |
-| wrong result (abort) or trap | 6, all explained below |
+| wrong result (abort) or trap | 5, all explained below |
 | refused, unsupported feature | 172: inline assembly 69, vector types 43, `_Complex` 21, VLAs 17, nested functions 12, `scalar_storage_order` 5, `alias` 3, `__label__` 1, `__builtin_va_arg_pack` 1 |
-| other compile errors | 10: a header or file outside the directory (`signal.h`, `../../gcc.dg/…`) 6, VLA parameters 2, a cast to a union 1, `__alignof__` of a function 1 |
+| other compile errors | 11: a header or file outside the directory (`signal.h`, `../../gcc.dg/…`) 6, VLA parameters 2, a cast to a union 1, `__alignof__` of a function 1, `__builtin_types_compatible_p` on pointee qualifiers 1 (refused since C3) |
 | needs GCC's optimizer | 1 (medce-1 calls an undefined `link_error` that only dead code elimination removes) |
 
-The six failures: 20021127-1 defines its own `llabs` that aborts and relies on GCC computing `llabs` as a builtin
+The five failures: 20021127-1 defines its own `llabs` that aborts and relies on GCC computing `llabs` as a builtin
 anyway; bitfld-3, pr32244-1 and pr34971 compute with `unsigned long long : 40` bit-fields in 40 bits, as GCC does
 (C leaves bit-field types other than int, unsigned and _Bool to the implementation; ctk-c computes in the declared
-type); builtin-types-compatible-p needs qualifiers in types; pr67037 calls a function through a pointer of another
-type, which wasm's `call_indirect` refuses (`wasm trap: indirect call type mismatch`).
+type); pr67037 calls a function through a pointer of another type, which wasm's `call_indirect` refuses (`wasm trap:
+indirect call type mismatch`). The pass count stayed at 1455 with every C3 pass on.
 
 Wrong code these corpora found in ctk-c, all fixed with a regression test: a register-allocation failure in apps/wasm's
 backend on jumps that pass many spilled values, `va_arg` of structs, unsigned enums, falling off the end of a
@@ -472,8 +558,9 @@ ctk-c a.c b.c … -o prog.wasm   compile and link with the C library: a WASI com
 --trace     the module as text, each instruction with the C line it came from
 --run       run the program on apps/wasm's interpreter (WASI, or with -nostdlib the test host: putchar, puts,
             print_*), print its output and exit with its exit code; arguments after -- go to the program
---engine E  what --run runs a WASI command on: interp (default), or native (apps/wasm's x86-64 backend and the
-            WASI host in native/, built with cc into out/native)
+--engine E  what --run runs a WASI command on: interp (default), native (apps/wasm's x86-64 backend and the
+            WASI host in native/, built with cc into out/native), or rv32emu (apps/wasm's RV32 backend on
+            packages/rv32's emulator, with the interpreter's WASI host)
 
 -o FILE  -I DIR  -D NAME[=VALUE]  -U NAME  -O0 | -O1 (default)  --goto-all  --check  --stack-size N
 ```
@@ -494,6 +581,7 @@ wazero runs the same modules with `out/wazero-run prog.wasm args…`, built from
 | `src/wir.ts` | the wasm tree IR on the toolkit |
 | `src/codegen.ts` | code generation: storage, expressions, statements, switch, goto, calls, data, table |
 | `src/opt.ts`, `src/inline.ts` | folding, peepholes, inlining, pruning |
+| `src/tre.ts`, `src/licm.ts`, `src/cse.ts` | accumulator recursion elimination, loop-invariant code motion, common subexpressions (C3) |
 | `src/emit.ts`, `src/encode.ts`, `src/wat.ts` | linearization with provenance, the binary, the text listing |
 | `src/link.ts` | several translation units as one program: the static linker's rules |
 | `src/index.ts` | the API: `compile(source, path, options)` and `compileProgram(files, options)` (node-free) |
@@ -501,6 +589,7 @@ wazero runs the same modules with `out/wazero-run prog.wasm args…`, built from
 | `src/wasi.ts` | WASI preview1 for apps/wasm's interpreter: `runWasi` |
 | `src/native.ts`, `native/wasi-host.c` | the native engine: apps/wasm's x86-64 backend, and the WASI host it links with |
 | `src/wazero.ts`, `tools/wazero-run/` | the third engine: wazero v1.9.0 behind a small Go command |
+| `src/rv32emu.ts` | the fourth engine: apps/wasm's RV32 backend on packages/rv32's emulator (optionally the P4 cycle model) |
 | `include/` | the freestanding headers: `stddef.h`, `stdint.h`, `stdbool.h`, `stdarg.h`, `limits.h`, `float.h`, `stdalign.h`, `stdnoreturn.h`, `iso646.h` |
 | `libc/include/`, `libc/src/` | the C library: its headers and its sources, compiled by ctk-c with every hosted program (and cached) |
 | `test/` | the tests; `test/programs/` the C1 programs and their expected outputs (clang's); `test/libc/` the library's test programs and their expected outputs (gcc + glibc's) |
@@ -514,10 +603,12 @@ Roughly in order of how much they limit what compiles:
 2. No `setjmp`/`longjmp` (wasm cannot unwind its own stack without the exception-handling proposal), no signals,
    no threads; files live in memory only (the WASI hosts here give a program no directories).
 3. Qualifiers are not part of types: assigning a const object is an error, but converting `const T *` to `T *`
-   passes silently, `_Generic` cannot tell `const int *` from `int *` (c-testsuite's 00219), and
-   `__builtin_types_compatible_p` ignores qualifiers. `volatile` is not tracked, so the word load/store rewrites
-   can merge byte accesses to a volatile object (wasm has no memory-mapped devices, so this matters only for code
-   that relies on the access width).
+   passes silently. `_Generic` skips associations qualified at the top level (they never match), and refuses to
+   select between pointer types when qualifiers below the top level could decide it (c-testsuite's 00219);
+   `__builtin_types_compatible_p` refuses such types. `volatile` is not tracked, so the word load/store rewrites can
+   merge byte accesses to a volatile object, and CSE can read a volatile object once where the program reads it
+   twice (wasm has no memory-mapped devices or signals, so this matters only for code that relies on the access
+   width).
 4. `goto` and labels inside a statement expression are refused (c-testsuite's 00213).
 5. `long double` is `double`; a struct of one scalar is passed by pointer, not as the scalar, and a struct passed
    through `...` is copied by value: not clang's ABI, so ctk-c and clang objects cannot be linked together.
@@ -525,7 +616,8 @@ Roughly in order of how much they limit what compiles:
    64-bit); GCC computes in the bit-field's width (three torture tests).
 7. A call through a function pointer of another type traps (`call_indirect` checks the signature), where native
    code would often get away with it (torture's pr67037).
-8. The optimizer is small: folding, peepholes, inlining of straight-line leaf functions. No common subexpressions,
-   no loop-invariant code motion, no unrolling, no promotion of address-taken scalars to locals; the rest is left to
-   the engine (apps/wasm's backend allocates registers).
+8. The optimizer is small: folding, peepholes, inlining of straight-line leaf functions, and (C3) common
+   subexpressions, loop-invariant code motion and accumulator recursion elimination. No strength reduction of
+   induction variables, no loop rotation, no unrolling, no promotion of address-taken scalars to locals; the rest
+   is left to the engine (apps/wasm's backend allocates registers).
 9. Some math functions are 2-3 ulps off at worst (asin, acos, acosh, atanh; see the table above).

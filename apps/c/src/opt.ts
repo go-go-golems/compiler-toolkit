@@ -335,6 +335,8 @@ export interface PassOptions {
   licm?: boolean;
   /** common subexpressions of local arithmetic (cse.ts) */
   cse?: boolean;
+  /** CSE of loads too (between stores and calls) */
+  loads?: boolean;
 }
 
 export interface OptOptions {
@@ -410,7 +412,7 @@ export function optimize(m: ModuleOut, opts: OptOptions = {}): void {
     if (opts.check) for (const f of m.funcs) checkTree(f.root, `${f.name} after licm`);
   }
   if (on('cse')) {
-    cse(m);
+    cse(m, { loads: on('loads') });
     if (opts.check) for (const f of m.funcs) checkTree(f.root, `${f.name} after cse`);
   }
 }

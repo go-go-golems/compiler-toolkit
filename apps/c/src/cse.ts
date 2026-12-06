@@ -1,24 +1,27 @@
-// cse.ts — common subexpressions of local arithmetic (C3): an integer expression of locals and constants, such as the
-// address `i << 2` of `a[i]`, computed more than once in one region (below) with none of its locals written in
-// between, is computed once into a fresh local (`local.tee` at its first evaluation) and read from it afterwards. The
-// point is less the arithmetic saved than what the engines see: apps/wasm turns locals into SSA values, so the load
-// and the store of `t = a[i]; a[i] = a[j]; a[j] = t` then use one address value, and its bounds-check passes
+// cse.ts — common subexpressions (C3): an integer expression of locals and constants, such as the address `i << 2` of
+// `a[i]`, or a load from such an address, computed more than once in one region (below) with nothing it depends on
+// changed in between, is computed once into a fresh local (`local.tee` at its first evaluation) and read from it
+// afterwards. The point is less the work saved than what the engines see: apps/wasm turns locals into SSA values, so
+// the load and the store of `t = a[i]; a[i] = a[j]; a[j] = t` then use one address value, and its bounds-check passes
 // (opt/checks.ts: merged and dominated checks) see that the store's check is the load's.
 //
-// Exact by construction: the expressions read only locals and constants (no memory, globals or calls) and cannot trap,
-// so evaluating one once instead of several times changes nothing but the count, as long as no local it reads is
-// written between its first evaluation and a reuse. A region is the body of a function, `blk` or `loop` or an arm of
-// an `if`, with the statements of the label-less `seq`s in it: each statement dominates the next within one execution
-// of the region (structured control: a branch leaves the region or restarts a loop's, and nothing is carried from one
-// execution to the next). Only the unconditionally evaluated part of a statement is looked at (an `if`'s condition,
-// not its arms; nested lists are regions of their own), nested candidates included (rounds, below). A statement that
-// writes a local an expression reads ends that expression's reuse, and an occurrence in such a statement is left alone
-// (the write could come before it).
+// Exact by construction. The arithmetic reads only locals and constants and cannot trap, so evaluating it once instead
+// of several times changes nothing but the count, as long as no local it reads is written between its first
+// evaluation and a reuse. A load is reused only while no store, call or memory.* op has run since it was evaluated
+// (any of them may change memory: no alias analysis), and the reused load would have read the same address as the
+// first, which did not trap. A region is the body of a function, `blk` or `loop` or an arm of an `if`; each is walked
+// in evaluation order (operands before their op, left to right; label-less `seq`s are part of it), so within one
+// execution of the region an occurrence is evaluated only after every earlier one (a branch leaves the region or
+// restarts a loop's, and nothing is carried from one execution to the next). A nested region is walked on its own,
+// and once passed it ends the reuse of what it may change. `volatile` is not tracked (CType keeps no qualifiers): two
+// reads of a volatile object can become one, which in wasm, without memory-mapped devices or signals, nothing can
+// observe.
 
 import type { FuncOut, ModuleOut } from './codegen.ts';
 import { locOf } from './emit.ts';
 import { resultType } from './wir.ts';
 import type { Node } from './wir.ts';
+import { LOADS, STORES } from '@go-go-golems/ctk-wasm';
 
 export const OPS = new Set<string>();
 for (const w of ['i32', 'i64']) for (const o of ['add', 'sub', 'mul', 'and', 'or', 'xor', 'shl', 'shr_s', 'shr_u', 'rotl', 'rotr']) OPS.add(`${w}.${o}`);
@@ -63,25 +66,6 @@ const meets = (a: Set<number>, b: Set<number>): boolean => {
   return false;
 };
 
-/**
- * the candidates a statement evaluates unconditionally, nested ones included, in evaluation order (operands first). A
- * `seq` inside it is part of it (no label: its children run in order, as an inlined call's statements do); a `blk` or
- * `loop` and the arms of an `if` are regions of their own (a branch can skip the rest of them), queued in `regions`
- */
-function occurrences(s: Node, out: Node[], regions: Node[][]): Node[] {
-  if (s.kind === 'blk' || s.kind === 'loop') {
-    regions.push([...s.args]);
-    return out;
-  }
-  if (s.kind === 'if') {
-    regions.push([s.args[1]], [s.args[2]]);
-    return occurrences(s.args[0], out, regions);
-  }
-  for (const a of s.args) occurrences(a, out, regions);
-  if (candidate(s)) out.push(s);
-  return out;
-}
-
 const sizeOf = (v: Node): number => 1 + v.args.reduce((a: number, x: Node) => a + sizeOf(x), 0);
 function nodesOf(v: Node, out: Set<Node>): void {
   out.add(v);
@@ -90,8 +74,24 @@ function nodesOf(v: Node, out: Set<Node>): void {
 
 interface Window {
   reads: Set<number>;
+  /** a load: a store or a call ends its reuse */
+  mem: boolean;
   occs: Node[];
 }
+
+const LOAD = new Set<string>(LOADS as readonly string[]);
+/** ops after which memory may hold other values: stores, calls (the callee may store), memory.* (grow, copy, fill) */
+const STORE = new Set<string>(STORES as readonly string[]);
+const memKill = (k: string) => STORE.has(k) || k === 'call' || k === 'call_indirect' || k === 'memory.copy' || k === 'memory.fill' || k === 'memory.grow';
+function killsMem(v: Node): boolean {
+  return memKill(v.kind) || v.args.some(killsMem);
+}
+/** a load from a pure address (a local, a constant or a candidate): its value can be reused until memory changes */
+const loadCandidate = (v: Node): boolean => {
+  if (!LOAD.has(v.kind)) return false;
+  const a = v.args[0];
+  return a.kind === 'local.get' || a.kind === 'i32.const' || candidate(a);
+};
 
 /**
  * the CSE of one function, in rounds: a round shares the expressions that occur more than once, the largest first and
@@ -99,39 +99,53 @@ interface Window {
  * `w + (i << 2) - 60`, is shared by the next round, where it occurs in the first copy and elsewhere). Returns the
  * number of expressions shared.
  */
-export function cseFunction(f: FuncOut): number {
+export function cseFunction(f: FuncOut, opts: { loads?: boolean } = {}): number {
   let total = 0;
   for (let round = 0; round < 8; round++) {
-    const n = cseRound(f);
+    const n = cseRound(f, opts.loads ?? true);
     if (!n) break;
     total += n;
   }
   return total;
 }
 
-function cseRound(f: FuncOut): number {
+function cseRound(f: FuncOut, loads: boolean): number {
   const windows: Window[] = [];
   const regions: Node[][] = [[f.root]];
   while (regions.length) {
     const avail = new Map<string, Window>();
-    // a region's statements in order; a statement that is a `seq` is its statements (no label, so in order)
-    const visit = (s: Node): void => {
-      if (s.kind === 'seq') return s.args.forEach(visit);
-      const w = writesOf(s);
-      for (const v of occurrences(s, [], regions)) {
-        const r = readsOf(v);
-        if (meets(r, w)) continue;
+    const kill = (locals: Set<number> | null, mem: boolean) => {
+      for (const [k, w] of avail) if ((locals && meets(w.reads, locals)) || (mem && w.mem)) avail.delete(k);
+    };
+    // the region in evaluation order (operands before the op, left to right); a nested `blk`, `loop` or `if` arm is a
+    // region of its own (queued), and once passed it ends the reuse of what it may change
+    const walk = (v: Node): void => {
+      if (v.kind === 'blk' || v.kind === 'loop') {
+        regions.push([...v.args]);
+        kill(writesOf(v), killsMem(v));
+        return;
+      }
+      if (v.kind === 'if') {
+        walk(v.args[0]);
+        regions.push([v.args[1]], [v.args[2]]);
+        kill(writesOf(v), killsMem(v));
+        return;
+      }
+      v.args.forEach(walk);
+      const load = loads && loadCandidate(v);
+      if (load || candidate(v)) {
         const k = keyOf(v);
         let win = avail.get(k);
         if (!win) {
-          avail.set(k, (win = { reads: r, occs: [] }));
+          avail.set(k, (win = { reads: readsOf(v), mem: load, occs: [] }));
           windows.push(win);
         }
         win.occs.push(v);
       }
-      for (const [k, win] of avail) if (meets(win.reads, w)) avail.delete(k);
+      if (v.kind === 'local.set' || v.kind === 'local.tee') kill(new Set([(v.attrs as { local: number }).local]), false);
+      if (memKill(v.kind)) kill(null, true);
     };
-    regions.pop()!.forEach(visit);
+    regions.pop()!.forEach(walk);
   }
   let n = 0;
   const claimed = new Set<Node>();
@@ -169,8 +183,8 @@ function cseRound(f: FuncOut): number {
   return n;
 }
 
-export function cse(m: ModuleOut): number {
+export function cse(m: ModuleOut, opts: { loads?: boolean } = {}): number {
   let n = 0;
-  for (const f of m.funcs) n += cseFunction(f);
+  for (const f of m.funcs) n += cseFunction(f, opts);
   return n;
 }

@@ -396,3 +396,73 @@ CI run failed, and one workflow step fixed it (e0413be). After that, both jobs p
 
 ### Remaining requirements and next action
 - The user reviews and merges PR #5. The CTK-008 C compiler is branched from e0413be.
+
+## Step 7: Phase 3 verified and merged into PR #5's branch
+
+The phase 3 agent finished (diary `04-diary-phase-3-optimizer.md`, Steps 1–12): ours went from 1.25× to 1.11× native
+and the checked build from 1.52× to 1.17×; against wazero's compiler, ours is now 0.53×. I reran its gates and
+timed five benchmarks myself, then merged `ctk-006/phase3` into `ctk-006/wasm`, so PR #5 now holds phases 0–3.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 5 ("PR wasm compiler x86-64"); overnight, see CTK-008's diary Step 1.
+**Assistant interpretation:** Verify phase 3; since PR #5 is the x86-64 compiler, its optimizer belongs in it.
+**Inferred user intent:** One reviewable PR with the x86-64 compiler as it stands.
+**Commit (code):** 341cf43 — "Merge ctk-006/phase3: the optimizer …"; 34d6479 (tasks)
+
+### What I did
+- On `ctk-006/phase3` at 4aef791, clean (40 files; outside `opt/`, `x64/`, `common/` and the ticket: `compile.ts`,
+  `legalize.ts`, `ir.ts`, `runtime.ts`, `spec/{main,native,runner}.ts`, tests, results):
+  - root `npm test`: rv32 27/27, toolkit 32/32 twice, wasm 138/138 twice;
+  - `npm run spec:native` and `-- --checked`: v1 18830 / 0 / 430, 1 refused; v2 27343 / 0 / 602, 2 refused;
+    `npm run spec`: v1 0 refused, v2 1 refused;
+  - after `npm run bench:build`, `06-quick-checksums.sh` from the repository root: all 13 benchmarks `ok` in both
+    builds.
+- Spot check under `~/.cache/ctk-timing.active` (00:52:47–00:55:59, load 2.88 at the start and 2.39 at the end; a
+  process named `MainThread` was at 100 % at the start): `run.ts --no-build --only
+  matmul,jacobi2d,sha256,nbody,chacha20 --engines native,native-novec --extra ours=… --extra ours-checked=…
+  --no-write`. Ratios to native, mine (agent's table):
+
+  | | ours | ours-checked |
+  |---|---:|---:|
+  | matmul | 1.76 (1.60) | 1.62 (1.63) |
+  | nbody | 1.18 (1.17) | 1.23 (1.36) |
+  | sha256 | 1.14 (1.15) | 1.15 (1.20) |
+  | chacha20 | 1.34 (1.36) | 1.38 (1.42) |
+  | jacobi2d | 2.03 (1.93) | 1.96 (1.88) |
+  | geometric mean | 1.45 (1.41) | 1.44 (1.48) |
+
+  Rows agree within 10 %, and the geometric means within 3 %.
+- Merge into `ctk-006/wasm` without conflicts. Afterwards: `npm ci`; root `npm test` (toolkit 36/36 twice, query,
+  tensor, typed, wasm 138/138 twice, rv32 27/27); `spec:native`, `-- --checked` and `spec:rv32` with the same counts.
+- `tasks.md`: phases 0 and 3 ticked. Phase 0 had been done since Step 3 but its box was never ticked.
+
+### Why
+- PR #5 is "the wasm compiler x86-64"; the optimizer is part of it, and one PR is simpler to merge than a stack.
+
+### What worked
+- Every gate reproduced.
+
+### What didn't work
+- `bash …/06-quick-checksums.sh` run from `apps/wasm`: `line 11: apps/wasm/bench/out/bench-native: No such file or
+  directory`. The script expects the repository root, as its header says; I reran it from there.
+
+### What I learned
+- N/A
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- The correctness of check elimination and address folding rests on the range analysis. `checks.test.ts` and
+  `fold.test.ts` include addresses that wrap modulo 2^32, and the spec suite passes in both builds.
+
+### What should be done in the future
+- Phase 3's remaining items, as ranked in diary 04, Step 12: chacha20's spill choice and live-range splitting, branch
+  refinement in ranges, versioning against variable bounds, LICM, BMI as an option.
+- The phase 3 vault report.
+
+### Code review instructions
+- `git diff 99a87c6..341cf43 --stat`.
+
+### Technical details
+- N/A

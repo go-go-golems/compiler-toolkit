@@ -8,6 +8,14 @@
   - [x] the `wasm` IR with eval, translation to SSA (Braun et al.), runtime (6cafcc1)
   - [x] spec runner: all of v1, v2 without SIMD pass on the IR interpreter; `npm test` subset; CLI; README (3941a30)
   - [ ] (open) a text-format parser, for the text-format commands the runner skips (430 in v1, 602 in v2)
-- [ ] Phase 2: x86-64 backend without optimization, runtime.c (guard region, traps), native spec runner, first table
+- [x] Phase 2: x86-64 backend without optimization, runtime.c (guard region, traps), native spec runner, first table
+  - [x] toolkit: `b.branch(kind, own, edges, attrs?)` for compare-and-branch terminators with edges (11f48e3)
+  - [x] `mem.check` op and the bounds-check legalization, verified on the interpreter (57167a1)
+  - [x] backend: common/ (allocator, edges, layout), x64/ (machine IR, selection, emission, module), runtime, host,
+    native spec engine (123a158); the whole suite natively, plain and checked (a01080d)
+  - [x] translator fix (removed trivial parameter's replacement removed too) found by the benchmarks (8bb7aad)
+  - [x] spilled block parameters in their slots; `npm run bench:build` (c55ab27); first code-quality fixes (8091515)
+  - [x] ABI reference doc (reference/02), README section, results file with `ours` and `ours-checked` (see diary 03)
+  - [ ] (open) "uninitialized element N": native traps carry no index (elem:353, bulk:221 pass with another message)
 - [ ] Phase 3: optimizer and backend quality, measured after each change; at or below wazero's geometric mean
 - [ ] Phase 4: RV32 (i64 pairs, soft f64, bounds checks, C extension, P4 runtime)

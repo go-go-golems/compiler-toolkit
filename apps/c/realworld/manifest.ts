@@ -35,6 +35,8 @@ export interface Check {
   /** strings stdout must contain, and must not */
   stdoutContains?: string[];
   stdoutNotContains?: string[];
+  /** nothing on stderr (QuickJS reports an exception thrown by a timer's callback there, and still exits with 0) */
+  stderrEmpty?: boolean;
   /** stdout, the exit code and the `outputs` equal the reference build's (clang + ctk-c's library, run natively) */
   reference?: boolean;
   /** regular expressions: lines of stdout dropped before the comparison with the reference (timings) */

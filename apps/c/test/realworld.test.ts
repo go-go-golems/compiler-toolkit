@@ -18,6 +18,7 @@ import type { Engine, Manifest } from '../realworld/manifest.ts';
 import { haveReference } from '../realworld/build.ts';
 import { report } from '../realworld/report.ts';
 import { classifyCompileError } from '../realworld/classify.ts';
+import { judge } from '../realworld/run.ts';
 
 const here = join(dirname(fileURLToPath(import.meta.url)), 'realworld');
 
@@ -104,6 +105,16 @@ test('failure classes of compile errors', () => {
   assert.equal(classifyCompileError("a.c:9:2: error: duplicate definition of 'f' (first defined at b.c:1:5)"), 'link error');
   assert.equal(classifyCompileError('a.c:1:1: error: internal: no table slot'), 'compiler crash');
   assert.equal(classifyCompileError("a.c:1:1: error: expected ';'"), 'compile error');
+});
+
+test('judge: stderrEmpty fails a run that wrote to stderr, whatever its exit code', () => {
+  const raw = (stderr: string) => ({ code: 0, signal: null, timedOut: false, stdout: Buffer.from('ok\n'), stderr: Buffer.from(stderr), ms: 1 });
+  const run = { name: 'r', check: { exit: 0, stderrEmpty: true } };
+  assert.equal(judge(run, raw(''), '/nonexistent', null).status, 'pass');
+  const v = judge(run, raw('Error: assertion failed\n    at f\n'), '/nonexistent', null);
+  assert.equal(v.status, 'fail');
+  assert.equal(v.detail, 'stderr: Error: assertion failed');
+  assert.equal(judge({ name: 'r', check: { exit: 0 } }, raw('noise\n'), '/nonexistent', null).status, 'pass');
 });
 
 test('the campaign on the tiny project: fetch, build, runs on the engines, judgement, report', async () => {

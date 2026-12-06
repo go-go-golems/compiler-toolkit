@@ -174,6 +174,8 @@ export async function runTask(t: Task): Promise<Raw> {
 /** the native engine's shared object for a module (compiled in this process); null and the error when it fails */
 export function nativeModule(wasm: string, so: string): string | null {
   try {
+    // the runtime the shared object links with (libctkwasm.so) is built with the host: a fresh tree has neither
+    buildWasiHost(NATIVE_OUT);
     compileNative(new Uint8Array(readFileSync(wasm)), so, NATIVE_OUT);
     return null;
   } catch (e) {
@@ -230,6 +232,7 @@ function ownCheck(run: RunSpec, r: Raw): Verdict | null {
   const want = run.check.exit ?? 0;
   for (const s of run.check.stdoutContains ?? []) if (!out.includes(s)) return { status: 'fail', class: 'wrong output', detail: `stdout lacks ${JSON.stringify(s)}${r.code !== want ? ` (exit ${r.code})` : ''}`, reference: 'none' };
   for (const s of run.check.stdoutNotContains ?? []) if (out.includes(s)) return { status: 'fail', class: 'wrong output', detail: `stdout has ${JSON.stringify(s)}`, reference: 'none' };
+  if (run.check.stderrEmpty && r.stderr.length) return { status: 'fail', class: 'wrong output', detail: `stderr: ${latin1(r.stderr).split('\n')[0].slice(0, 120)}`, reference: 'none' };
   if (r.code !== want) return { status: 'fail', class: 'wrong output', detail: `exit ${r.code}, expected ${want}: ${latin1(r.stderr).split('\n')[0].slice(0, 120)}`, reference: 'none' };
   return null;
 }

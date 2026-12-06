@@ -11,6 +11,8 @@
 //   RV32_OPT='{"opt":false}' passes options to compileRv32Image (JSON), for A/B runs of one switch
 //   --img-dir DIR runs the images DIR/NAME.img (e.g. R3's, as `p4.ts ours-build` wrote them) instead of compiling
 //   --emit-img DIR only compiles: writes DIR/NAME.img for every benchmark, runs nothing (a snapshot of a compiler version)
+//   --rom-f64 FILE replaces the f64 helpers by hooks at the board's measured costs (backend/rv32/rom-f64.ts; FILE from
+//     scripts/83-f64-microbench.ts calibrate, e.g. various/r4-model/rom-f64-cycles.json)
 //
 // Output: a table (cycles, instret, CPI, code bytes; with --base, the ratios and their geomean) on stdout, the rows as
 // JSON in --out. No host timing: the numbers are the model's.
@@ -23,6 +25,7 @@ import { p4Benchmarks } from '../../../../../../apps/wasm/bench/p4.ts';
 import { compileRv32Image } from '../../../../../../apps/wasm/src/backend/rv32/compile.ts';
 import { EmuRuntime, P4_LAYOUT } from '../../../../../../apps/wasm/src/backend/rv32/emu.ts';
 import type { EmuLayout } from '../../../../../../apps/wasm/src/backend/rv32/emu.ts';
+import { stubF64Helpers } from '../../../../../../apps/wasm/src/backend/rv32/rom-f64.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const root = resolve(here, '../../../../../..');
@@ -36,6 +39,7 @@ const baseFile = opt('--base', '');
 const worker = opt('--worker', '');
 const imgDir = opt('--img-dir', '');
 const emitDir = opt('--emit-img', '');
+const romF64 = opt('--rom-f64', '');
 const compileOpts = process.env['RV32_OPT'] ? JSON.parse(process.env['RV32_OPT']) : {};
 
 /** code in PSRAM above the memories, as the board's code arena (script 71) */
@@ -51,6 +55,8 @@ interface Row {
   l1d_misses: number;
   l2_misses: number;
   mispredicts: number;
+  /** cycles per model event kind (hz.load, hz.mul, br.mis, …), the nonzero ones */
+  cyc?: Record<string, number>;
   host_s: number;
 }
 
@@ -69,6 +75,7 @@ function runOne(name: string): Row {
   const rt = new EmuRuntime({ checks: false, layout: BOARD_LAYOUT });
   rt.stepLimit = 6e9;
   const cm = new CycleModel(rt.m, P4_V1);
+  if (romF64) stubF64Helpers(cm, (JSON.parse(readFileSync(resolve(romF64), 'utf8')) as { cycles: Record<string, number> }).cycles);
   rt.exec = l => cm.run(l);
   const inst = rt.instantiate(image, () => undefined);
   const run = inst.exports.get('bench_run');
@@ -82,6 +89,7 @@ function runOne(name: string): Row {
   return {
     name, n, checksum, cycles: c1.cycles - c0.cycles, instret: c1.instret - c0.instret, code_bytes: codeBytes,
     l1d_misses: c1.l1d.misses - c0.l1d.misses, l2_misses: c1.l2.misses - c0.l2.misses, mispredicts: c1.mispredicts - c0.mispredicts,
+    cyc: Object.fromEntries(Object.keys(c1.cyc).map(k => [k, Math.round(c1.cyc[k]! - c0.cyc[k]!)]).filter(([, v]) => v)),
     host_s: (Date.now() - t0) / 1e3,
   };
 }
@@ -107,7 +115,7 @@ if (emitDir) {
     const name = queue.shift();
     if (!name) return Promise.resolve();
     return new Promise<void>((res, rej) => {
-      const p = spawn(process.execPath, ['--conditions=ctk-source', '--stack-size=4000', fileURLToPath(import.meta.url), '--worker', name, '--div', String(div), ...(imgDir ? ['--img-dir', imgDir] : [])], {
+      const p = spawn(process.execPath, ['--conditions=ctk-source', '--stack-size=4000', fileURLToPath(import.meta.url), '--worker', name, '--div', String(div), ...(imgDir ? ['--img-dir', imgDir] : []), ...(romF64 ? ['--rom-f64', romF64] : [])], {
         stdio: ['ignore', 'pipe', 'inherit'],
       });
       let s = '';

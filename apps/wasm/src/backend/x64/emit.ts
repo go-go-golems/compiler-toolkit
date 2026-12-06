@@ -371,6 +371,8 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
         const k = STORE_KINDS[a.ty];
         return emit(`${k.asm} ${k.size} PTR [r15 + ${indexed(x(0), a.scale)}${plus(a.disp)}], ${k.cls === 'x' ? x(1) : R(x(1), k.w)}`);
       }
+      case 'storei':
+        return emit(`mov ${STORE_KINDS[a.ty].size} PTR [r15 + ${indexed(x(0), a.scale)}${plus(a.disp)}], ${a.imm}`);
       case 'memcheck':
         endOfAccess(x(0), a.scale, BigInt(a.disp) + BigInt(a.end));
         emit(`cmp r11, ${memsize}`);

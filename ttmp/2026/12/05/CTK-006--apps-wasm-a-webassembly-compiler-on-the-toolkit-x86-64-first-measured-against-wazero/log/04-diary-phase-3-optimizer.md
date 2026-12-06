@@ -728,3 +728,89 @@ into the header, and the block before the loop jumps over it once per entry. Twe
 
 ### Technical details
 - Interface: `layoutBlocks(fn, cold)` keeps its signature; only the order it returns changes.
+
+## Step 9: Timing of Steps 5 and 8 against native; stored constants as immediates
+
+Two things. First, an alternating session with native in it, to see which benchmarks are furthest from native now.
+Second, a small selection change the sieve listing asked for: its marking loop materialized the constant 0 on every
+iteration (`xor r8d, r8d; mov BYTE PTR [r15 + r9], r8b`); a stored integer constant is now the store's immediate
+(`mov BYTE PTR [r15 + r9], 0`).
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Measure, then take the next change the listings justify.
+**Inferred user intent:** Close the remaining gap to native where it is largest.
+**Commit (code):** see "Evidence" below (the commit that adds this step)
+
+### What I did
+- Timing (no code change): `09-ab.ts --rounds 3 --runs 3 native=apps/wasm/bench/out s5=… s8=… s5c=… s8c=…` (all 13
+  benchmarks; `native` is clang -O2's `.so`).
+- `x64/select.ts`: a store whose value is an i32 constant, or an i64 constant that fits 32 bits, becomes the new
+  machine op `storei` (`x64/ir.ts`) with the constant cut to the store's width (8, 16 bits; 32 bits as a signed
+  value; a 64-bit store's immediate is sign-extended by the instruction, which is why only constants that fit 32
+  bits qualify). Float constants are not affected (`immOf` gives integers only).
+- `test/fold.test.ts`: `sti8` (0x1ff → 0xff), `sti16` (-2 → 0xfffe), `sti32`, `sti64` (-3, read back from the high
+  word), `sti6432` (`i64.store32` of 0x123456789, not an immediate, and of -5); the assembler must contain the
+  immediates 255, 65534, -2147483647, -3, -5 and no immediate beyond 32 bits. `test/asm.ts` gained `store8`,
+  `store16`, `i64store`, `i64store32`.
+
+### Why
+- One instruction per stored constant; sieve's marking loop is its hottest loop.
+
+### What worked
+- Session under the marker (`… A/B native vs steps 5 and 8 (scripts/09-ab.ts)`), 00:02:31–00:11:00. Load 4.45,
+  3.79, 3.33 just before (`ps`: nothing else busy but firefox), 2.01, 2.01, 2.55 at the end (`ps` at the end: a
+  `chrome-headless-shell` at 108 %, another agent's, for an unknown part of the session). Minimum over 3 rounds,
+  ratio to native:
+
+| benchmark | s5 | s8 | s5c | s8c |
+|---|---:|---:|---:|---:|
+| fib | 1.05 | 1.05 | 1.05 | 1.07 |
+| sieve | 1.25 | 1.42 | 1.48 | 1.59 |
+| matmul | 1.68 | 1.70 | 1.73 | 1.75 |
+| nbody | 1.20 | 1.21 | 1.28 | 1.27 |
+| mandelbrot | 1.01 | 1.00 | 1.00 | 0.99 |
+| fannkuch | 0.95 | 0.94 | 1.01 | 0.98 |
+| sha256 | 1.25 | 1.26 | 1.25 | 1.22 |
+| chacha20 | 1.32 | 1.37 | 1.41 | 1.42 |
+| crc32 | 1.01 | 1.00 | 1.00 | 1.00 |
+| quicksort | 1.02 | 1.07 | 1.13 | 1.15 |
+| xorshift64 | 0.95 | 0.94 | 0.95 | 0.96 |
+| jacobi2d | 1.94 | 1.99 | 2.03 | 2.05 |
+| binary_trees | 0.83 | 0.77 | 0.93 | 0.85 |
+| **geomean (min)** | 1.156 | 1.169 | 1.213 | 1.210 |
+| geomean (med) | 1.147 | 1.140 | 1.177 | 1.188 |
+
+- Store immediates: sieve's marking loop 6 → 5 instructions (checked 9 → 8); stored immediates now in binary_trees
+  (4), fannkuch (1), sha256 (12, outside the hot loops), sieve (2). Mutation: the 16-bit cut made 8 bits → `✖ folding
+  happens where it may` and `✖ … same outcomes natively, both builds`. Gates: checksums equal native's;
+  `npm run spec:native` and `-- --checked` v1 18830 / v2 27343 passed, 0 failed; `npm test` 136/136 in both modes.
+
+### What didn't work
+- A second mutation (immediates for every store kind) changed nothing: `immOf` never gives a float constant, so the
+  float kinds cannot reach `storei`. Not a gap in the tests, a vacuous mutation.
+
+### What I learned
+- Steps 7 and 8 do not show in time: s5 → s8 is within the noise (sieve's `.s` is byte-identical in s5 and s8 and
+  its minimums are 644 and 729 ms). Single rows still vary by ±15 % between identical builds.
+- What is left against native: jacobi2d (1.94) and matmul (1.68) are where clang vectorizes; clang's non-vectorized
+  code is as slow as ours there (f-5: native-novec 2.04 and 1.68). Then chacha20 (1.32–1.37; clang -O2 -S of
+  chacha20.c: its double round has 28 stack accesses in about 140 instructions, ours 35 in 152), sieve, sha256
+  (1.25: the rotation of a…h costs 8 register moves per round, which Tiger Lake executes), nbody (1.20).
+
+### What was tricky to build
+- The widths: GAS takes a byte immediate in -128..255 and a word in -32768..65535, so cutting with a mask gives a
+  valid operand; a QWORD store takes a sign-extended 32-bit immediate only.
+
+### What warrants a second pair of eyes
+- `IMM_STORE['32']` uses `k | 0`, so an i64.store32 of an i64 constant in [2^31, 2^32) is not an immediate (`immOf`
+  gives null for it: it does not fit a signed 32-bit value). Correct, just conservative.
+
+### What should be done in the future
+- Float constants (`f64.const 0`) stored as integer immediates.
+
+### Code review instructions
+- `storei` in `x64/ir.ts`, `x64/select.ts` (the STORES loop), `x64/emit.ts`; `test/fold.test.ts`.
+
+### Technical details
+- New x64 machine op `storei`; no change in `common/`.

@@ -1,7 +1,8 @@
 // x64/select.ts — instruction selection: the wasm IR to the x64 machine IR, with tk.lower, one case per wasm op.
 //
 // What it does beyond one op for one op:
-//   - immediates: an i32 constant operand, or an i64 one that fits in 32 bits, goes into the instruction;
+//   - immediates: an i32 constant operand, or an i64 one that fits in 32 bits, goes into the instruction (a stored
+//     constant too: `mov BYTE PTR [m], 0`);
 //   - `lea` for adds (three operands, no tied register), and for subtracting a constant;
 //   - a compare used only by the branch or the select right after it is fused with it (brc/brci/brt/brf, cmovc);
 //     the compare's own value, unused then, is removed by dce;
@@ -370,10 +371,15 @@ export function makeSelect(ctx: SelectContext) {
       const m = memOperand(b, p, v.attrs.offset);
       return b.load(m.index, { ty: LOAD_KIND[n], disp: m.disp, scale: m.scale });
     });
+  // an integer constant that fits an immediate is stored as one (mov BYTE PTR [m], 0), cut to the store's width
+  const IMM_STORE: Record<string, (k: number) => number> = { '8': k => k & 0xff, '16': k => k & 0xffff, '32': k => k | 0, '64': k => k };
   for (const n of STORES)
     op(n, (v, b, [p, x]) => {
       const m = memOperand(b, p, v.attrs.offset);
-      b.store(m.index, x, { ty: STORE_KIND[n], disp: m.disp, scale: m.scale });
+      const k = immOf(v.arg(1)),
+        cut = IMM_STORE[STORE_KIND[n]];
+      if (k !== null && cut) b.storei(m.index, { ty: STORE_KIND[n], disp: m.disp, scale: m.scale, imm: cut(k) });
+      else b.store(m.index, x, { ty: STORE_KIND[n], disp: m.disp, scale: m.scale });
     });
   // a check's index, like an access's: u32(p) = index*scale + disp exactly
   op('mem.check', (v, b, [p]) => {

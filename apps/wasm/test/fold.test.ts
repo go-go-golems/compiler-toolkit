@@ -5,6 +5,8 @@
 //   constant wraps, merged checks with a scaled index.
 // - Loads into arithmetic (x64/fold.ts): not past a store (the value read changes) nor past a division (the trap
 //   changes); only the right operand of a subtraction or division; f64 add, sub, mul, div with either operand order.
+// - Stored constants as immediates (x64/select.ts): cut to the store's width (8, 16, 32 bits), sign-extended for a
+//   64-bit store; an i64 constant that does not fit 32 bits is not an immediate.
 // Memory holds distinct words (`init`, `finit`), so an access to the wrong address or at the wrong time gives a wrong
 // value, and the outcomes are compared with the reference interpreter's, natively in both builds (differential.ts).
 
@@ -76,6 +78,12 @@ const funcs: [name: string, locals: number, body: number[]][] = [
   ['lddiv', 2, [...x, ...add(-1), ...I.load(), ...I.set(1), ...I.i32(100), ...x, ...I['i32.div_s'], ...I.set(2), ...I.get(1), ...I.get(2), ...I['i32.xor']]],
   // (m1 * f + m2) - m3 / f - (m4 - f), f = x: every f64 op with a load on either side
   ['fops', 0, [...fslot(0), ...x, ...I['f64.convert_i32_s'], ...I['f64.mul'], ...fslot(1), ...I['f64.add'], ...fslot(2), ...x, ...I['f64.convert_i32_s'], ...I['f64.div'], ...I['f64.sub'], ...fslot(3), ...x, ...I['f64.convert_i32_s'], ...I['f64.sub'], ...I['f64.sub'], ...bits]],
+  // constants stored at slot, read back as the word there
+  ['sti8', 0, [...slot, ...I.i32(0x1ff), ...I.store8(), ...slot, ...I.load()]],
+  ['sti16', 0, [...slot, ...I.i32(-2), ...I.store16(), ...slot, ...I.load()]],
+  ['sti32', 0, [...slot, ...I.i32(-2147483647), ...I.store(), ...slot, ...I.load()]],
+  ['sti64', 0, [...slot, ...I.i64(-3n), ...I.i64store(), ...slot, ...I.load(4)]],
+  ['sti6432', 0, [...slot, ...I.i64(0x123456789n), ...I.i64store32(), ...slot, ...I.load(), ...slot, ...I.i64(-5n), ...I.i64store32(4), ...slot, ...I.load(4), ...I['i32.xor']]],
   ['fopsl', 0, [...x, ...I['f64.convert_i32_s'], ...fslot(5), ...I['f64.div'], ...x, ...I['f64.convert_i32_s'], ...fslot(6), ...I['f64.sub'], ...I['f64.add'], ...lowbits]],
 ];
 const bytes = wasm({
@@ -97,6 +105,7 @@ const calls: Calls = [
   ['finit', 0], ['ldst', 9], ['scaled', 0x3fd], ['ldst', 9], ['ldsta', 21], ['ldsta', 21], ['ldadd', 33], ['subr', 77], ['subl', 77], ['subr', 3], ['subl', -1],
   ['lddiv', 5], ['lddiv', 0], ['lddiv', 65536], ['lddiv', 65533],
   ['fops', 3], ['fops', 7], ['fops', -5], ['fops', 600], ['fopsl', 3], ['fopsl', 12], ['fopsl', -2],
+  ['sti8', 5], ['sti16', 6], ['sti32', 7], ['sti64', 8], ['sti6432', 9], ['sti64', 1023], ['sti8', 1023],
 ];
 
 const reference = outcomes(compile(bytes), calls);
@@ -115,6 +124,9 @@ test('folding happens where it may', () => {
   assert.match(asm, /\n  sub e\w+, DWORD PTR \[r15 /, 'subr: sub r, [m]');
   assert.match(asm, /\n  add e\w+, DWORD PTR \[r15 /, 'ldadd: add r, [m]');
   for (const o of ['add', 'sub', 'mul', 'div']) assert.match(asm, new RegExp(`\\n  ${o}sd xmm\\d+, QWORD PTR \\[r15 `), `fops: ${o}sd x, [m]`);
+  for (const [w, k] of [['BYTE', 255], ['WORD', 65534], ['DWORD', -2147483647], ['QWORD', -3], ['DWORD', -5]] as const)
+    assert.match(asm, new RegExp(`\\n  mov ${w} PTR \\[r15 [^\\]]*\\], ${k}\\n`), `sti: mov ${w} PTR [m], ${k}`);
+  assert.doesNotMatch(asm, /PTR \[r15 [^\]]*\], (4886718345|591751049)\n/, 'sti6432: no immediate beyond 32 bits');
 });
 
 test('address folding: same outcomes natively, both builds', () => scriptAgrees('fold', bytes, calls, reference));

@@ -268,3 +268,35 @@ test('inlining (rv32/inline.ts): small calls and one level of recursion, same re
   assert.deepEqual(outcomes(c, calls), reference);
   assert.equal(c.ir.fns.find(f => f.name.includes('use') || f.meta.index === 2)!.values().filter(v => v.kind === 'call').length, 0);
 });
+
+test('inlining (rv32/inline.ts): further levels of direct recursion, same results and traps', async () => {
+  const { compile } = await import('../src/runtime.ts');
+  const { inlineCalls } = await import('../src/rv32/inline.ts');
+  const { outcomes } = await import('./differential.ts');
+  const { I, wasm } = await import('./asm.ts');
+  // fib(n) = n < 2 ? n : fib(n - 1) + fib(n - 2) (two calls to itself), and f(n) = n == 0 ? 0 : 100 / n + f(n - 1)
+  // (one; for a negative n it recurses until the stack is exhausted, a trap)
+  const bytes = wasm({
+    types: [[['i32'], ['i32']]],
+    funcs: [
+      {
+        type: 0, export: 'fib',
+        body: [I.get(0), I.i32(2), I['i32.lt_s'], I.if('i32'), I.get(0), I.else,
+          I.get(0), I.i32(1), I['i32.sub'], I.call(0), I.get(0), I.i32(2), I['i32.sub'], I.call(0), I['i32.add'], I.end],
+      },
+      {
+        type: 0, export: 'f',
+        body: [I.get(0), I['i32.eqz'], I.if('i32'), I.i32(0), I.else, I.i32(100), I.get(0), I['i32.div_s'],
+          I.get(0), I.i32(1), I['i32.sub'], I.call(1), I['i32.add'], I.end],
+      },
+    ],
+  });
+  const calls: [string, number][] = [['fib', 0], ['fib', 1], ['fib', 2], ['fib', 3], ['fib', 15], ['f', 0], ['f', 1], ['f', 7], ['f', 30], ['f', -1]];
+  const reference = outcomes(compile(bytes), calls);
+  for (const [levels, self] of [[2, 2 + 4 + 1 + 1], [3, 2 + 4 + 8 + 1 + 1 + 1]] as const) {
+    const c = compile(bytes);
+    assert.deepEqual(inlineCalls(c.ir, levels), { calls: 0, self });
+    c.ir.apply(tk.std.verifySSA);
+    assert.deepEqual(outcomes(c, calls), reference);
+  }
+});

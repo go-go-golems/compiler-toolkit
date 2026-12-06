@@ -260,6 +260,47 @@ test('blocks with parameters (tk.frag.edges); values without a result take no id
   assert.deepEqual([mod.run('pick', [0]), mod.run('pick', [1])], [7, 1]);
   assert.throws(() => mod.run('pick', [5]), { message: 'trap' });
 
+  // a terminator of the IR's own, with two operands of its own and an edge per target: b.branch(kind, own, edges, attrs)
+  const C = tk
+    .ir('c')
+    .use(tk.frag.edges)
+    .op('const', { attrs: { value: 'i32' }, eval: (_, { value }) => value })
+    .op('add', { args: 2, eval: ([a, b]) => (a + b) | 0 })
+    .op('blt', { args: '*', attrs: { neg: 'bool?' }, terminator: true, control: ([a, b], _, __, v) => (a < b !== !!v.attrs.neg ? 0 : 1) });
+  const cm = C.module();
+  const loop = cm.fn('count', ['n'], (b, n) => {
+    const head = b.block('head'),
+      exit = b.block('exit');
+    const [i] = b.params(head, 1);
+    b.jump(head.to(b.const(0))).at(head);
+    const i1 = b.add(i, b.const(1));
+    b.branch('blt', [i1, n], [head.to(i1), exit.to()]).at(exit);
+    b.ret(i1);
+  });
+  const blt = loop.block('head').terminator!;
+  assert.deepEqual(blt.own.map(v => v.ref), ['%4', '%n']);
+  assert.deepEqual(blt.edges.map(e => `${e.block.name}(${e.args.map(a => a.ref).join(', ')})`), ['head(%4)', 'exit()']);
+  assert.equal(cm.run('count', [5]), 5);
+  blt.setEdge(1, loop.block('exit').to());
+  assert.deepEqual(blt.own.map(v => v.ref), ['%4', '%n']);
+  cm.fn('neg', ['n'], (b, n) => {
+    const t = b.block('t'),
+      e = b.block('e');
+    b.branch('blt', [n, b.const(3)], [t.to(), e.to(n)], { neg: true }).at(t);
+    b.ret(b.const(100)).at(e);
+    const [x] = b.params(e, 1);
+    b.ret(x);
+  });
+  assert.deepEqual([cm.run('neg', [1]), cm.run('neg', [2]), cm.run('neg', [3]), cm.run('neg', [7])], [1, 2, 100, 100]);
+  assert.throws(
+    () => cm.fn('bad', ['n'], (b, n) => void b.branch('add', [n, n], [])),
+    { message: 'branch: add is not a terminator of c' },
+  );
+  assert.throws(
+    () => cm.fn('bad2', ['n'], (b, n) => void b.branch('blt', [n, n], [cm.fn('count').entry.to()])),
+    /branch target entry is not a block of bad2/,
+  );
+
   const t = f.entry.terminator!;
   t.setEdge(0, f.block('exit').to(f.params[0]));
   assert.equal(String(t), 'jump exit(%n)');

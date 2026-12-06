@@ -128,6 +128,19 @@ test('blocks with parameters: edges and params are typed', () => {
   expect<Equal<typeof j.edges, Edge[]>>();
   assert.equal(j.edges[0].block.name, 'out');
   assert.equal(mod.run('f', [1]), 2);
+
+  // b.branch returns the builder, as the other terminators do
+  const C = H.op('beq', { args: '*', terminator: true, control: ([a, b]) => (a === b ? 0 : 1) });
+  const cm = C.module();
+  cm.fn('g', ['x', 'y'], (b, x, y) => {
+    const t = b.block('t'),
+      e = b.block('e');
+    const same = b.branch('beq', [x, y], [t.to(), e.to()]);
+    expect<Equal<typeof same, BuilderOfIR<typeof C>>>();
+    same.at(t).ret(x).at(e).ret(y);
+  });
+  assert.equal(cm.run('g', [3, 3]), 3);
+  assert.equal(cm.run('g', [3, 4]), 4);
 });
 
 test('analyses, passes, lowerings and stage graphs carry their types', () => {

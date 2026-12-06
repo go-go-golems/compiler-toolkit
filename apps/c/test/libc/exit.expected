@@ -1,0 +1,11 @@
+argc 5
+argv[1] = [one]
+argv[2] = [two words]
+argv[3] = []
+argv[4] = [-x]
+argv[argc] NULL
+no newline at the end, flushed by exitatexit 2
+atexit 1
+[stderr]
+atexit 3 to stderr
+[exit 45]

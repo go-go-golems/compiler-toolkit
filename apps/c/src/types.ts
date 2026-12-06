@@ -1,0 +1,353 @@
+// types.ts — C's semantic types on wasm32 (ILP32): sizes, alignments, the wasm value type of each scalar, integer
+// ranks and conversions (C11 6.3.1), compatibility, and struct and union layout with bitfields (the SysV/Itanium rules
+// clang uses for wasm32). Basic types are singletons, compared by identity; a struct type is identified by its
+// StructInfo.
+
+import { fail } from './diag.ts';
+import type { Pos } from './diag.ts';
+
+export type IntKind = 'bool' | 'char' | 'schar' | 'uchar' | 'short' | 'ushort' | 'int' | 'uint' | 'long' | 'ulong' | 'llong' | 'ullong';
+export type FloatKind = 'float' | 'double' | 'ldouble';
+
+export interface Field {
+  name: string | null;
+  type: CType;
+  offset: number;
+  /** a bitfield: its width, and its first bit within the storage unit at `offset` (whose size is the type's) */
+  bits: { width: number; shift: number } | null;
+  pos: Pos;
+}
+
+export interface StructInfo {
+  tag: string | null;
+  union: boolean;
+  complete: boolean;
+  fields: Field[];
+  size: number;
+  align: number;
+  /** a flexible array member ends the struct */
+  flexible: boolean;
+  id: number;
+}
+
+export interface EnumInfo {
+  tag: string | null;
+  complete: boolean;
+  /** the compatible integer type: unsigned int when no value is negative (as GCC and clang), else int */
+  base: CType;
+  id: number;
+}
+
+export type CType =
+  | { k: 'void' }
+  | { k: 'int'; kind: IntKind; size: number; signed: boolean; rank: number }
+  | { k: 'float'; kind: FloatKind; size: number }
+  | { k: 'ptr'; to: CType }
+  | { k: 'array'; of: CType; n: number | null }
+  | { k: 'func'; ret: CType; params: CType[]; variadic: boolean; proto: boolean }
+  | { k: 'struct'; s: StructInfo }
+  | { k: 'enum'; e: EnumInfo };
+
+const int = (kind: IntKind, size: number, signed: boolean, rank: number): CType => ({ k: 'int', kind, size, signed, rank });
+export const T = {
+  void: { k: 'void' } as CType,
+  bool: int('bool', 1, false, 0),
+  char: int('char', 1, true, 1),
+  schar: int('schar', 1, true, 1),
+  uchar: int('uchar', 1, false, 1),
+  short: int('short', 2, true, 2),
+  ushort: int('ushort', 2, false, 2),
+  int: int('int', 4, true, 3),
+  uint: int('uint', 4, false, 3),
+  long: int('long', 4, true, 4),
+  ulong: int('ulong', 4, false, 4),
+  llong: int('llong', 8, true, 5),
+  ullong: int('ullong', 8, false, 5),
+  float: { k: 'float', kind: 'float', size: 4 } as CType,
+  double: { k: 'float', kind: 'double', size: 8 } as CType,
+  ldouble: { k: 'float', kind: 'ldouble', size: 8 } as CType,
+};
+/** size_t, ptrdiff_t, wchar_t on wasm32 */
+export const SIZE_T = T.ulong;
+export const PTRDIFF_T = T.long;
+export const WCHAR_T = T.int;
+
+export const ptr = (to: CType): CType => ({ k: 'ptr', to });
+export const arrayOf = (of: CType, n: number | null): CType => ({ k: 'array', of, n });
+
+export const isInt = (t: CType): t is CType & { k: 'int' } => t.k === 'int';
+export const isEnum = (t: CType): t is CType & { k: 'enum' } => t.k === 'enum';
+/** an integer type, enums included */
+export const isInteger = (t: CType): boolean => t.k === 'int' || t.k === 'enum';
+export const isFloat = (t: CType): t is CType & { k: 'float' } => t.k === 'float';
+export const isArith = (t: CType): boolean => isInteger(t) || isFloat(t);
+export const isPtr = (t: CType): t is CType & { k: 'ptr' } => t.k === 'ptr';
+export const isScalar = (t: CType): boolean => isArith(t) || isPtr(t);
+export const isAggregate = (t: CType): boolean => t.k === 'struct' || t.k === 'array';
+export const isFunc = (t: CType): t is CType & { k: 'func' } => t.k === 'func';
+export const isVoid = (t: CType): boolean => t.k === 'void';
+
+/** an enum as its compatible integer type; other types unchanged */
+export const intOf = (t: CType): CType & { k: 'int' } => (t.k === 'enum' ? (t.e.base as CType & { k: 'int' }) : (t as CType & { k: 'int' }));
+
+export function isComplete(t: CType): boolean {
+  switch (t.k) {
+    case 'void':
+      return false;
+    case 'array':
+      return t.n !== null && isComplete(t.of);
+    case 'struct':
+      return t.s.complete;
+    case 'enum':
+      return t.e.complete;
+    case 'func':
+      return false;
+    default:
+      return true;
+  }
+}
+
+export function sizeOf(t: CType, pos: Pos | null = null): number {
+  switch (t.k) {
+    case 'int':
+    case 'float':
+      return t.size;
+    case 'ptr':
+      return 4;
+    case 'enum':
+      return 4;
+    case 'array':
+      if (t.n === null) return fail(pos, 'invalid application of sizeof to an incomplete array type');
+      return t.n * sizeOf(t.of, pos);
+    case 'struct':
+      if (!t.s.complete) return fail(pos, `invalid application of sizeof to an incomplete type '${typeStr(t)}'`);
+      return t.s.size;
+    case 'void':
+      return 1; // GNU: arithmetic on void* steps by 1
+    case 'func':
+      return 1;
+  }
+}
+
+export function alignOf(t: CType, pos: Pos | null = null): number {
+  switch (t.k) {
+    case 'int':
+    case 'float':
+      return t.size;
+    case 'ptr':
+    case 'enum':
+      return 4;
+    case 'array':
+      return alignOf(t.of, pos);
+    case 'struct':
+      if (!t.s.complete) return fail(pos, `invalid application of alignof to an incomplete type '${typeStr(t)}'`);
+      return t.s.align;
+    default:
+      return 1;
+  }
+}
+
+/** the wasm value type that holds a scalar of type t; null for aggregates and void */
+export function wasmType(t: CType): 'i32' | 'i64' | 'f32' | 'f64' | null {
+  switch (t.k) {
+    case 'int':
+      return t.size === 8 ? 'i64' : 'i32';
+    case 'enum':
+    case 'ptr':
+      return 'i32';
+    case 'float':
+      return t.size === 4 ? 'f32' : 'f64';
+    default:
+      return null;
+  }
+}
+
+/** the integer promotions (6.3.1.1): types of lower rank than int become int (all their values fit) */
+export function promote(t: CType): CType {
+  if (t.k === 'enum') return t.e.base;
+  if (t.k === 'int' && t.rank < 3) return T.int;
+  return t;
+}
+
+/** the usual arithmetic conversions (6.3.1.8): the common type of two arithmetic operands */
+export function commonType(a: CType, b: CType): CType {
+  if (isFloat(a) || isFloat(b)) {
+    const fa = isFloat(a) ? a.size : 0,
+      fb = isFloat(b) ? b.size : 0;
+    if (a.k === 'float' && a.kind === 'ldouble') return a;
+    if (b.k === 'float' && b.kind === 'ldouble') return b;
+    return fa >= fb ? (isFloat(a) ? a : b) : b;
+  }
+  const x = promote(a) as CType & { k: 'int' },
+    y = promote(b) as CType & { k: 'int' };
+  if (x === y) return x;
+  if (x.signed === y.signed) return x.rank >= y.rank ? x : y;
+  const [u, s] = x.signed ? [y, x] : [x, y];
+  if (u.rank >= s.rank) return u;
+  if (s.size > u.size) return s;
+  return unsignedOf(s);
+}
+
+export function unsignedOf(t: CType & { k: 'int' }): CType {
+  switch (t.kind) {
+    case 'char':
+    case 'schar':
+      return T.uchar;
+    case 'short':
+      return T.ushort;
+    case 'int':
+      return T.uint;
+    case 'long':
+      return T.ulong;
+    case 'llong':
+      return T.ullong;
+    default:
+      return t;
+  }
+}
+
+/** type compatibility (6.2.7), ignoring qualifiers (which this compiler does not track) */
+export function compatible(a: CType, b: CType): boolean {
+  if (a === b) return true;
+  if (a.k === 'enum' && b.k === 'int') return a.e.base === b;
+  if (b.k === 'enum' && a.k === 'int') return b.e.base === a;
+  if (a.k !== b.k) return false;
+  switch (a.k) {
+    case 'ptr':
+      return compatible(a.to, (b as typeof a).to);
+    case 'array': {
+      const bb = b as typeof a;
+      return compatible(a.of, bb.of) && (a.n === null || bb.n === null || a.n === bb.n);
+    }
+    case 'func': {
+      const bb = b as typeof a;
+      if (!compatible(a.ret, bb.ret)) return false;
+      if (!a.proto || !bb.proto) return true;
+      return a.variadic === bb.variadic && a.params.length === bb.params.length && a.params.every((p, i) => compatible(p, bb.params[i]));
+    }
+    case 'struct':
+      return a.s === (b as typeof a).s;
+    case 'enum':
+      return a.e === (b as typeof a).e;
+    case 'float':
+      return a.kind === (b as typeof a).kind;
+    default:
+      return a === b;
+  }
+}
+
+/** the composite of two compatible types (6.2.7): array sizes and prototypes are merged */
+export function composite(a: CType, b: CType): CType {
+  if (a.k === 'array' && b.k === 'array') return arrayOf(composite(a.of, b.of), a.n ?? b.n);
+  if (a.k === 'func' && b.k === 'func') {
+    if (!a.proto) return b;
+    if (!b.proto) return a;
+  }
+  return a;
+}
+
+export function typeStr(t: CType): string {
+  switch (t.k) {
+    case 'void':
+      return 'void';
+    case 'int':
+      return {
+        bool: '_Bool', char: 'char', schar: 'signed char', uchar: 'unsigned char', short: 'short', ushort: 'unsigned short',
+        int: 'int', uint: 'unsigned int', long: 'long', ulong: 'unsigned long', llong: 'long long', ullong: 'unsigned long long',
+      }[t.kind];
+    case 'float':
+      return t.kind === 'ldouble' ? 'long double' : t.kind;
+    case 'ptr':
+      return t.to.k === 'func' ? `${typeStr(t.to.ret)} (*)(${paramsStr(t.to)})` : `${typeStr(t.to)} *`;
+    case 'array':
+      return `${typeStr(t.of)}[${t.n ?? ''}]`;
+    case 'func':
+      return `${typeStr(t.ret)} (${paramsStr(t)})`;
+    case 'struct':
+      return `${t.s.union ? 'union' : 'struct'} ${t.s.tag ?? '(anonymous)'}`;
+    case 'enum':
+      return `enum ${t.e.tag ?? '(anonymous)'}`;
+  }
+}
+const paramsStr = (f: CType & { k: 'func' }) =>
+  f.params.map(typeStr).join(', ') + (f.variadic ? (f.params.length ? ', ...' : '...') : !f.params.length && f.proto ? 'void' : '');
+
+let structIds = 0;
+export function newStruct(tag: string | null, union: boolean): StructInfo {
+  return { tag, union, complete: false, fields: [], size: 0, align: 1, flexible: false, id: structIds++ };
+}
+export function newEnum(tag: string | null): EnumInfo {
+  return { tag, complete: false, base: T.uint, id: structIds++ };
+}
+
+export interface MemberIn {
+  name: string | null;
+  type: CType;
+  /** bitfield width, or null */
+  width: number | null;
+  /** _Alignas or __attribute__((aligned)) on the member */
+  align: number;
+  pos: Pos;
+}
+
+/**
+ * Lay out a struct or union (SysV i386/Itanium rules, which clang uses on wasm32): members in order, each at the next
+ * offset aligned to its alignment; a bitfield goes at the current bit offset unless it would cross a boundary of its
+ * declared type's size, in which case it starts at the next such boundary; a zero-width bitfield moves to the next
+ * boundary of its type; unnamed bitfields do not raise the struct's alignment. `packed` makes every alignment 1.
+ */
+export function layout(s: StructInfo, members: MemberIn[], opts: { packed: boolean; align: number }): void {
+  let bit = 0; // the current offset, in bits
+  let align = 1;
+  let size = 0;
+  const fields: Field[] = [];
+  members.forEach((m, idx) => {
+    const t = m.type;
+    if (t.k === 'array' && t.n === null) {
+      if (idx !== members.length - 1 || s.union) fail(m.pos, 'flexible array member must be the last member of a struct');
+      s.flexible = true;
+    } else if (!isComplete(t)) fail(m.pos, `field '${m.name ?? ''}' has incomplete type '${typeStr(t)}'`);
+    const a = opts.packed ? 1 : Math.max(alignOf(t, m.pos), m.align);
+    if (m.width !== null) {
+      const unit = sizeOf(t) * 8;
+      if (m.width > unit) fail(m.pos, `width of bit-field '${m.name ?? ''}' (${m.width} bits) exceeds the width of its type (${unit} bits)`);
+      if (m.width === 0) {
+        if (m.name) fail(m.pos, `named bit-field '${m.name}' has zero width`);
+        if (!s.union) bit = Math.ceil(bit / unit) * unit;
+        return;
+      }
+      let start = s.union ? 0 : bit;
+      if (!opts.packed && Math.floor(start / unit) !== Math.floor((start + m.width - 1) / unit)) start = Math.ceil(start / unit) * unit;
+      const unitStart = Math.floor(start / unit) * unit; // the storage unit holding it, aligned to the type's size
+      fields.push({ name: m.name, type: t, offset: unitStart / 8, bits: { width: m.width, shift: start - unitStart }, pos: m.pos });
+      if (m.name) align = Math.max(align, a);
+      if (s.union) size = Math.max(size, Math.ceil(m.width / 8));
+      else bit = start + m.width;
+      return;
+    }
+    const off = s.union ? 0 : Math.ceil(Math.ceil(bit / 8) / a) * a;
+    fields.push({ name: m.name, type: t, offset: off, bits: null, pos: m.pos });
+    align = Math.max(align, a);
+    const sz = t.k === 'array' && t.n === null ? 0 : sizeOf(t);
+    if (s.union) size = Math.max(size, sz);
+    else bit = (off + sz) * 8;
+  });
+  if (!s.union) size = Math.ceil(bit / 8);
+  align = Math.max(align, opts.align);
+  s.fields = fields;
+  s.align = align;
+  s.size = Math.ceil(size / align) * align;
+  s.complete = true;
+}
+
+/** find a member by name, looking into anonymous struct and union members; the offsets add up */
+export function findField(s: StructInfo, name: string): { field: Field; offset: number } | null {
+  for (const f of s.fields) {
+    if (f.name === name) return { field: f, offset: f.offset };
+    if (f.name === null && f.type.k === 'struct' && !f.bits) {
+      const r = findField(f.type.s, name);
+      if (r) return { field: r.field, offset: f.offset + r.offset };
+    }
+  }
+  return null;
+}

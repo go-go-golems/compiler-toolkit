@@ -1,0 +1,8 @@
+hello world, 2 + 3 = 5
+[   42] [00-42] [ff] [BEEF] [0000cafe]
+-1234567890123 18446744073709551615 deadbeef
+abc % (null)|   one|
+pt 0: (1, 2)
+pt 1: (-3, 4)
+0:zero 1:one 2:two 
+[exit 23]

@@ -781,3 +781,80 @@ Ranked by expected gain on the board:
 
 ### Technical details
 - N/A
+
+## Step 12: Stores of 0 from x0; board session 3; what remains
+
+The remaining gaps are instruction counts: on the board our instret over native's is 2.23 for binary_trees, 1.24 for
+fannkuch and quicksort, and IPC matches native's (0.76/0.67, 0.89/0.91, 0.79/0.80). binary_trees' leaves stored two
+nulls as `c.li a0, 0; ...; sw a0`; an integer store of the constant 0 now stores x0. Model: binary_trees 0.980, sieve
+0.986. Board session 3 (366bce6): binary_trees 0.986, sieve 0.997, fannkuch 0.991 of session 2; geomean 0.998. The
+final table is now this build's: 1.07x native, R4/R3 0.855, R4/WAMR 0.67, every checksum equal.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Brief item 4 (the largest gaps to native), the item ranked first in Step 11.
+**Inferred user intent:** Fewer instructions where we trail native.
+**Commit (code):** 366bce6 — "apps/wasm rv32: stores of the constant 0 store x0 (CTK-007 R4)"
+
+### What I did
+- Board instret against native per benchmark (from session 2's and R3's native results files) to see where the gap
+  is: instructions, not stalls.
+- MIR ops `storez` and `storekz` (ir.ts); select.ts's `store` picks them for an integer store of `li 0`; emit.ts
+  stores `zero`. Test in rv32-emu.test.ts: the image holds `sw zero, 0(t6)` and `sb zero, 5(t6)`, and the memory
+  afterwards is right.
+- Gates `rv32`, `rv32-emu`, `test` (03:03-03:05) pass; model `11-x0-part.json` (the 4 changed images), `11-x0.json`.
+- Board session 3: 03:08:08 `board-lock.sh acquire rv32-r4` (after `72-r3-firmware.sh engines`, rc 0); app-flash
+  "Hash of data verified."; `p4.ts info` `v0.2.0-146-g366bce6`; `ours-build`; `ours-suite` (to 03:10:26);
+  `npm run spec:rv32-board -- v2 address memory_trap call fac i32 i64 traps linking memory memory_fill left_to_right`:
+  "v2: 1744 passed, 0 failed, 11 skipped ... scripts failing: none"; 03:10:53 release. No incident. Results in
+  `various/r4-board/s3-366bce6-ours-runs.json` (R3's file restored), logs `board-s3.log`, `board-spec3.log`.
+- `85-r4-table.py` rerun on session 3: `apps/wasm/bench/results/2026-12-06-picocalc-p4-ours-r4.{json,md}` now at 366bce6.
+
+### Why
+- The cheapest instruction saving left in binary_trees' leaves (two per leaf).
+
+### What worked
+- Board, session 3 over session 2: binary_trees 0.986 (716.0 → 705.9 Mcycles, 1.93x native), sieve 0.997, fannkuch
+  0.991, others within ±0.1 %; all checksums equal.
+
+### What didn't work
+- N/A
+
+### What I learned
+- Read from the listings (`out/img-11-x0`), what the remaining instructions are:
+  - quicksort's partition scans are 6 instructions per element against gcc's 3: `addi i; addi addr; bgeu addr, s10;
+    add t6, s11, addr; lw; bltu`. The check needs no versioning trip count we have (a sentinel loop), and comparing
+    addresses instead of i and j (dropping i) is not exact for i32 indices without ranges for them.
+  - fannkuch's flip loop is 16 instructions per swap against gcc's 7: two checks, four `add t6, s11, r` (the load
+    and the store to the same address each add), three counter updates and a copy. Its i and j converge, which
+    loop versioning (opt/checks.ts) does not handle; the swap's addresses could be shared between the load and the
+    store if the native address were an IR value instead of the emitter's t6.
+  - binary_trees: per node a check and an add before each access, plus the call; the second store to the same node
+    (`sw ..., 4`) re-checks what the first check's fast test already proved, but the first check's cold path is exact
+    for 4 bytes, so dropping the second needs the cold path to continue in a copy of the code in between.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- `storez` is under `fold` (as the other address foldings), so `fold: false` keeps the old code.
+
+### What should be done in the future
+This replaces Step 11's list (its first item's x0 part is done). Ranked by expected gain on the board:
+1. The native address as an IR value (`add s11, r` selected, not emitted): a load and a store to one address share
+   it (fannkuch's swap, read-modify-writes), and in modules without memory.grow s11 never changes, so it could also
+   be shared across calls and hoisted. Expected: fannkuch's flip loop 16 → 14, more with the counters.
+2. Loop versioning for converging induction variables (`for (i = 0, j = k; i < j; i++, j--)`): one check of
+   [base, base + 4k] before the loop (shared opt/checks.ts; x86-64 gains too).
+3. binary_trees (1.93x): the entry-block live ranges split so base cases go frameless; the second check of a node
+   dropped with a cold-path continuation.
+4. quicksort (1.25x): nothing exact at hand for the sentinel scans; mispredicted branches are as native's.
+5. Zcmp push/pop and hardware loops (brief item 5; not tried, the ESP-IDF HWLOOP state across preemption unchecked).
+6. f64 inline fast paths (the helpers dominate matmul, nbody, mandelbrot, jacobi2d, already 0.96-1.02x native).
+
+### Code review instructions
+- `apps/wasm/src/backend/rv32/{ir,select,emit}.ts` (storez, storekz); the test at the end of `test/rv32-emu.test.ts`.
+
+### Technical details
+- Board instret ours/native (session 2): fib 0.83, sieve 1.47, matmul 0.99, nbody 1.02, mandelbrot 0.97, fannkuch
+  1.24, sha256 0.93, chacha20 1.00, crc32 1.16, quicksort 1.24, xorshift64 0.97, jacobi2d 1.01, binary_trees 2.23.

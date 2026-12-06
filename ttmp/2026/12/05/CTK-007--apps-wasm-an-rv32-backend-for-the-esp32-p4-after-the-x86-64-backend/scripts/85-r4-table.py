@@ -45,8 +45,8 @@ json.dump(out, open(base + '.json', 'w'), indent=1)
 L = [f'# Our RV32 backend after CTK-007 R4 on the PicoCalc\'s ESP32-P4, against native gcc, WAMR AOT and R3 ({date})', '',
      'Medians of 5 timed calls of bench_run(n) at the P4 n (Mcycles of mcycle at 360 MHz; in parentheses the ratio to native, '
      'lower is better). WAMR AOT, R3 and R4 run the same `.wasm` modules, all with bounds checks. Native, WAMR AOT and R3 are '
-     'R3\'s measurements (`2026-12-06-picocalc-p4{,-wamr-aot,-ours-runs}.json`); R4 is board session 2 of the R4 diary '
-     f'(compiler at {commit}, `{os.path.relpath(r4_file, root)}`).', '',
+     'R3\'s measurements (`2026-12-06-picocalc-p4{,-wamr-aot,-ours-runs}.json`); R4 is the last board session of the R4 '
+     f'diary (compiler at {commit}, `{os.path.relpath(r4_file, root)}`).', '',
      '| benchmark | n | native Mcyc | WAMR AOT Mcyc | R3 ours Mcyc | R4 ours Mcyc | R4 / R3 | R4 / WAMR | checksum | all agree |',
      '|---|--:|--:|--:|--:|--:|--:|--:|---|:-:|']
 for r in rows:
@@ -57,6 +57,6 @@ L.append(f"| **geomean** (13) | | 1.00 | **{geo['wamr']:.2f}x** | **{geo['r3']:.
 L += ['', 'R4\'s changes (CTK-007 diary 07): phase 3\'s IR passes in the RV32 pipeline (unrolling, check merging, loop versioning) '
       'with clang\'s negative-index loops versioned; constant offsets and constant addresses folded into immediates; large '
       'constants hoisted out of loops; a local scheduler for load- and mul-use stalls; inlining of small calls and of one '
-      'level of direct recursion; shrink-wrapped base cases.', '']
+      'level of direct recursion; shrink-wrapped base cases; stores of 0 from x0.', '']
 open(base + '.md', 'w').write('\n'.join(L))
 print('\n'.join(L))

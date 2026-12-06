@@ -390,3 +390,50 @@ test('natbase: a call-free loop reads table[i] through s11 + table made before t
   assert.deepEqual(results[0], results[1]);
   assert.ok(insts[1]! - insts[0]! >= 999, `${insts}`);
 });
+
+test('nativ: an address induction value from a constant carried natively; traps and memory unchanged at the bounds', () => {
+  // up(n): p = 65520; do { s += mem[p]; mem[p] = s; p += 4 } while (--n); down(n): the same from p = 8 with p -= 4;
+  // grown(n): memory.grow(1) first, then up's loop; upc(n): up with a call in the loop (left alone). One page: up(4)
+  // ends at 65532 (the last word, past the fast test's bound: the exact test out of line), up(5) traps at 65536 after
+  // four stores; down(3) ends at 0, down(4) traps at -4 (the address wraps) after three stores
+  const loop = (start: number, step: number, call: boolean) => [
+    I.i32(start), I.set(1), I.loop(),
+    I.get(2), I.get(1), I.load(0), I['i32.add'], I.set(2), I.get(1), I.get(2), I.store(0), ...(call ? [I.get(2), I.call(4), I.drop] : []),
+    I.get(1), I.i32(step), I['i32.add'], I.set(1), I.get(0), I.i32(1), I['i32.sub'], I.tee(0), I.br_if(0), I.end, I.get(2),
+  ];
+  const grow = [[0x41, 1], [0x40, 0x00], I.drop]; // i32.const 1; memory.grow; drop
+  const bytes = wasm({
+    types: [[['i32'], ['i32']]],
+    memory: 1,
+    funcs: [
+      { type: 0, locals: ['i32', 'i32'], export: 'up', body: loop(65520, 4, false) },
+      { type: 0, locals: ['i32', 'i32'], export: 'down', body: loop(8, -4, false) },
+      { type: 0, locals: ['i32', 'i32'], export: 'grown', body: [...grow, ...loop(65520, 4, false)] },
+      { type: 0, locals: ['i32', 'i32'], export: 'upc', body: loop(65520, 4, true) },
+      { type: 0, export: 'id', body: [I.get(0)] },
+      { type: 0, export: 'get', body: [I.get(0), I.load(0)] },
+    ],
+  });
+  const count = (nativ: boolean, fi: number) =>
+    (compileRv32Image(bytes, { nativ, inline: false }).mir.fns[fi]!.values() as { kind: string }[]).filter(v => v.kind === 'memcheckn').length;
+  assert.deepEqual([0, 1, 2, 3].map(fi => count(true, fi)), [1, 1, 1, 0]);
+  assert.deepEqual([0, 1, 2].map(fi => count(false, fi)), [0, 0, 0]);
+  const oob = (e: unknown) => e instanceof Trap32 && e.message === 'out of bounds memory access';
+  const outcomes: unknown[][] = [];
+  for (const nativ of [true, false]) {
+    const rt = new EmuRuntime();
+    const inst = rt.instantiate(compileRv32Image(bytes, { nativ, inline: false }).image, () => undefined);
+    const get = (a: number) => rt.call(func(inst, 'get'), [BigInt(a)])[0];
+    const o: unknown[] = [];
+    o.push(rt.call(func(inst, 'up'), [4n]), get(65532));
+    assert.throws(() => rt.call(func(inst, 'up'), [5n]), oob);
+    o.push(get(65520), get(65532));
+    o.push(rt.call(func(inst, 'down'), [3n]), get(0));
+    assert.throws(() => rt.call(func(inst, 'down'), [4n]), oob);
+    o.push(get(0), get(8));
+    o.push(rt.call(func(inst, 'grown'), [8n]), get(65548));
+    o.push(rt.call(func(inst, 'upc'), [3n]));
+    outcomes.push(o);
+  }
+  assert.deepEqual(outcomes[0], outcomes[1]);
+});

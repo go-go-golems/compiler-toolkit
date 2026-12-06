@@ -492,6 +492,31 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
         return store(STORE_OPS[a.ty], reg(v.args[0]), constRef(a.off));
       case 'nat':
         return I('add', { rd: d(), rs1: N('s11'), rs2: x(0) });
+      case 'natk':
+        if (fits12(a.k)) return I('addi', { rd: d(), rs1: N('s11'), imm: a.k });
+        I('li', { rd: N('t6'), imm: a.k | 0 });
+        return I('add', { rd: d(), rs1: N('s11'), rs2: N('t6') });
+      case 'natlim':
+        return I('add', { rd: d(), rs1: N('s11'), rs2: N('s10') });
+      case 'memcheckn': {
+        // the fast test on the native address (nativ.ts: exact while the value cannot wrap around s11); out of line,
+        // the Wasm address y = q - s11 and the exact test y + K <= memsize (every item's c is 0)
+        const q = reg(v.args[0]);
+        const K = Math.max(...(a.items as [number, number][]).map(([, e]) => e));
+        const back = fresh('m');
+        const slow = coldCode('mn', () => {
+          I('sub', { rd: N('t5'), rs1: N(q), rs2: N('s11') });
+          I('lw', { rd: N('t6'), rs1: N('s9'), imm: CTX32.memsize });
+          I('bltu', { rs1: N('t6'), rs2: N('t5'), target: trapLabel(TRAP.memoryOutOfBounds) });
+          I('sub', { rd: N('t6'), rs1: N('t6'), rs2: N('t5') });
+          I('li', { rd: N('t5'), imm: K });
+          I('bltu', { rs1: N('t6'), rs2: N('t5'), target: trapLabel(TRAP.memoryOutOfBounds) });
+          I('j', { target: back });
+        });
+        if (a.up) I('bgeu', { rs1: N(q), rs2: N(reg(v.args[1])), target: slow });
+        else I('bltu', { rs1: N(q), rs2: N('s11'), target: slow });
+        return label(back);
+      }
       case 'loadn':
         return load(LOAD_OPS[a.ty].op, reg(v), [reg(v.args[0]), a.off]);
       case 'storen':

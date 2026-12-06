@@ -95,6 +95,12 @@ export const OPS: Record<string, OpDesc> = {
   storek: { args: 1, attrs: { ty: 'str', off: 'int' }, cls: null, effect: true }, // [value]
   // a native address n = s11 + x (nataddr.ts: shared by the accesses of one block through x), and accesses through it
   nat: { args: 1, cls: 'x' },
+  natk: { args: 0, attrs: { k: 'int' }, cls: 'x' }, // s11 + k (nativ.ts: a native induction value's start)
+  natlim: { args: 0, cls: 'x' }, // s11 + s10 (nativ.ts: the fast test's bound for a native address)
+  // memcheckn(q, lim) {items, up}: memcheck's test of the Wasm address q - s11 for a native induction value q (nativ.ts);
+  // up: `bgeu q, lim` (an increasing value, lim = natlim), else `bltu q, s11` (a decreasing one); the exact test out
+  // of line
+  memcheckn: { args: '*', attrs: { items: 'any', up: 'int' }, cls: null, effect: true },
   loadn: { args: 1, attrs: { ty: 'str', off: 'int' }, cls: v => LOAD_OPS[v.attrs.ty].cls }, // [n]
   storen: { args: 2, attrs: { ty: 'str', off: 'int' }, cls: null, effect: true }, // [n, value]
   storezn: { args: 1, attrs: { ty: 'str', off: 'int' }, cls: null, effect: true }, // [n]

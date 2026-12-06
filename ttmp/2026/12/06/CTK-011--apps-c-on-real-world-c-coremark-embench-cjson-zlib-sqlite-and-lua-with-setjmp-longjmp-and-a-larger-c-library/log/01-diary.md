@@ -372,3 +372,78 @@ releases and asked for native performance measurements; the plan, the agents and
 
 ### Remaining requirements and next action
 - PR #5 agent; harness zlib; pve SIMD runs to the dashboard; native timings as they land.
+
+## Step 8: Timed runs move from pve to uu; fixes found by the new agents spread; RV32 slot coalescing; PR #5 pushed
+
+The user moved all timed runs to uu and allowed building well-known tools from source there. I reserved the 3950X's
+last L3 group for timing, wrote the timing protocol, ran the SIMD branch's three timed runs, and found where uu's
+timing is and is not stable. Meanwhile the SQLite/Lua and QuickJS agents found four ctk-c bugs and an RV32 frame-size
+gap; I spread their fixes, wired slot coalescing into the RV32 backend, and pushed PR #5's review fixes.
+
+### Prompt Context
+**User prompt (verbatim):** "move all tests from pve to uu which is beefy beefy"; "i installed csmith and stuff? but
+you can also build the tools from source on uu, like. as long as its well known software"
+**Assistant interpretation:** timed runs (pve's only job) move to uu; agents may build well-known tools from source in
+user space there.
+**Inferred user intent:** use the fast machine for everything, without cross-influence ruining the timings.
+**Commit (code):** 6c2d2aa, 750729f, 8c3341b, 949378e, cad1fd5 (ctk-011/realworld); 0dd65c0 (ctk-009/simd); PR #5's
+fb30759, d611b01, a3d91af, 8c12719 pushed, plus e07f4b5 and 277faf6 cherry-picked (not yet pushed)
+
+### What I did
+- Stopped the pve runs (run 1 kept). My `pkill -f "[b]ench/run.ts"` in the VM also killed the vec agent's
+  ctk013-vm-3 (started 18:36:39 UTC); I told it.
+- uu: the last L3 group (CPUs 12-15, 28-31) reserved for timing; ~/ctk-uu/env pins everything to 0-11,16-27 and
+  exports CTK_NO_TIMING_WAIT=1; 19-uu-timed.sh (lock, CPU 15, re-pins stray processes before and every 5 s during a
+  run, records interference and the effective clock via 19-uu-calib.c); 30-uu-simd-runs.sh; 31-combine-runs.ts.
+  17-uu.sh now syncs the shared scripts only from this worktree (an older branch had reverted 16) and carries the
+  tickets' scripts with each worktree.
+- Spread between agents: e8e99bc (Object.prototype names), 302ef96 (CTK_NO_TIMING_WAIT), 05c4489 (bb dispatch enters
+  only entry/back-edge/setjmp blocks), 8b7d3e7 (offset fold only when the address cannot wrap), 8f13515 (dense switch
+  → br_table), 50d64e8 (libctkwasm built first).
+- 949378e: RV32 runs common/slots.ts's coalesceSlots as x86-64 does. QuickJS's JS_CallInternal on RV32: 3,104 → 752 B
+  (clang 608); JS recursion on the emulator 330 → 1,380 levels (clang 1,700); P4 estimate ~78 → ~335.
+- PR #5: verified the agent's four commits (assembler align4; spec replies; table.copy; `?:`, bit-field promotion,
+  `_Bool b++`), spot-checked the C cases against gcc at -O0/-O1, pushed 8c12719, replied to all five comments.
+- PR #9: 0dd65c0, `--simd` no longer adds wazero-compiler+simd when `--engines` names a wazero-free list.
+
+### Why
+- One L3 group per timed run keeps the timed core's caches private; the lock serializes timed runs.
+
+### What worked
+- Interference on the reserved CPUs during timed runs: at most 2.5 %; the clock steady at 3,795 MHz.
+- Compute-bound benchmarks repeat to within ±0.02 across uu runs (native times often identical to the millisecond).
+- RV32 coalescing gates (uu): npm test all workspaces, spec v1 18830 / v2 27343 on all five engines, c-testsuite 217
+  and torture 1455 on rv32emu.
+
+### What didn't work
+- acpi-cpufreq's scaling_cur_freq reads a flat 3800 MHz (P-states only); replaced by the calibration loop.
+- My first re-pin (`pgrep -f "ctk-uu|csmith|clang|gcc|cc1"`) missed jobs named `MainThread`; the timing script waited
+  2 minutes. Fixed by re-pinning every process of the user except timed ones.
+- Two attempts at an RV32 coalescing test were wrong: ChaCha's 16 words do not spill on RV32's 31 registers; two
+  phases of 40 values had no copies to coalesce (the coalescer merges only copies through memory, it does not share
+  slots in general). A loop carrying 40 words is the test (85 slots before).
+- My first RV32 corpus run used the laptop's corpus path on uu (no `--dir`): both runners exited on a missing path.
+- Editing 17-uu.sh while a job's bash was still reading it gave "line 22: --exclude: command not found", exit 127,
+  after the job's work had finished.
+
+### What I learned
+- uu timing is stable for compute-bound code and noisy for memory-bound code under load (sieve native 264/585/289 ms
+  across runs at load 14–42): DRAM bandwidth is shared by the whole chip.
+
+### What was tricky to build
+- Keeping throughput work off the timing cores without root: affinity in the env file plus re-pinning in the timer.
+
+### What warrants a second pair of eyes
+- The offset-fold argument (nothing below 1024) in 8b7d3e7's comment.
+
+### What should be done in the future
+- Memory-bound timings: median of ≥ 3 runs and a spread flag, or a quiet window; decide with the user.
+- General stack-slot sharing (not only copies) in common/slots.ts, both backends.
+- Merge ctk-006/wasm forward into ctk-009/simd and the CTK-011 branches after PR #5's gates.
+
+### Code review instructions
+- 19-uu-timed.sh (repin, the wait, the state file); rv32/module.ts + slots.test.ts; bench/run.ts parseArgs.
+
+### Technical details
+- uu SIMD runs, median of 3, time relative to native: native-novec 1.131, ours 1.185, ours+simd 1.140, ours-checked
+  1.252, ours-checked+simd 1.146 (pve run 1: 1.123, 1.150, 1.077, 1.205, 1.194).

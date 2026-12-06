@@ -7,8 +7,8 @@
 //   npm run spec -- --legalize bounds  run every module after a legalization (backend/legalize.ts)
 //   npm run spec -- --native …        compile every module to x86-64 and run the scripts natively (out/native/);
 //                                     --checked with explicit bounds checks, --jobs N links at a time (default 4),
-//                                     --no-opt without the IR optimizations; every compile runs tk.std.verifySSA
-//                                     (--no-verify skips it)
+//                                     --no-opt without the IR optimizations (also for the RV32 engines); every compile
+//                                     runs tk.std.verifySSA (--no-verify skips it)
 //   npm run spec -- --rv32-emu …      compile every module to RV32 and run the scripts on packages/rv32's emulator
 //   npm run spec -- --rv32-board …    compile every module to RV32 and run the scripts on the ESP32-P4 over its serial
 //                                     console (apps/wasm/p4: the p4wasm firmware's runtime; take the board lease first)
@@ -39,7 +39,7 @@ const jobs = argv.includes('--jobs') ? Number(argv[argv.indexOf('--jobs') + 1]) 
 const words = argv.filter((a, i) => !a.startsWith('-') && argv[i - 1] !== '--legalize' && argv[i - 1] !== '--jobs');
 const work = join(dirname(fileURLToPath(import.meta.url)), '../../out/native');
 const host = native ? buildHost(work) : '';
-const engine = argv.includes('--rv32') ? rv32Engine : {}; // --rv32: through RV32 legalization (RV32_STAGE=i64 … stops early)
+const engine = argv.includes('--rv32') ? rv32Engine({ opt }) : {}; // --rv32: through RV32 legalization (RV32_STAGE=i64 … stops early)
 const suites = (words.filter(w => w === 'v1' || w === 'v2') as ('v1' | 'v2')[]).concat();
 const only = words.filter(w => w !== 'v1' && w !== 'v2');
 if (!suites.length) suites.push('v1', 'v2');
@@ -64,9 +64,9 @@ for (const suite of suites) {
       r = native
         ? await runScriptNative(name, { suite, verbose, checked, work: join(work, checked ? 'checked' : 'plain'), libDir: work, host, jobs, verify, opt })
         : rv32emu
-          ? runScriptRv32Emu(name, { suite, verbose })
+          ? runScriptRv32Emu(name, { suite, verbose, opt })
           : port
-            ? runScriptRv32Board(name, { suite, verbose, port })
+            ? runScriptRv32Board(name, { suite, verbose, port, opt })
             : runScript(name, { suite, verbose, legalize, ...engine });
     } catch (e) {
       r = { name, passed: 0, failed: 1, skipped: 0, mismatches: 0, failures: [`${name}: ${(e as Error).stack}`], notes: [] };

@@ -1,7 +1,8 @@
-// rv32/compile.ts — a Wasm binary to an RV32 code image: decode, validate, translate to the wasm IR, bounds checks
-// (always: RV32 has no guard region), RV32 legalization (../../rv32: i64 pairs, f64 helpers, float fixups, division
-// traps, bit counts), selection, allocation, emission, assembly. The result is bytes; loading and running an image is
-// a runtime's job (emu.ts on the host emulator). No node APIs.
+// rv32/compile.ts — a Wasm binary to an RV32 code image: decode, validate, translate to the wasm IR, the IR passes
+// (rv32/prepare.ts: unrolling, bounds checks — always, RV32 has no guard region — and the bounds-check optimization of
+// opt/), RV32 legalization (../../rv32: i64 pairs, f64 helpers, float fixups, division traps, bit counts), selection,
+// allocation, emission, assembly. The result is bytes; loading and running an image is a runtime's job (emu.ts on the
+// host emulator). No node APIs.
 
 import { decode } from '../../binary.ts';
 import { validate } from '../../validate.ts';
@@ -11,19 +12,22 @@ import { WASM2 } from '../../module.ts';
 import type { Features, WasmModule } from '../../module.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { Module } from '@go-go-golems/compiler-toolkit';
-import { boundsChecks } from '../legalize.ts';
 import { legalize } from '../../rv32/legalize.ts';
+import { prepareRv32 } from '../../rv32/prepare.ts';
+import type { PrepareOptions } from '../../rv32/prepare.ts';
 import { funcSymbol, layout32 } from './abi.ts';
 import { makeSelect } from './select.ts';
 import { emitModule } from './module.ts';
 import type { EmittedModule } from './module.ts';
 
-export interface CompileRv32Options {
+export interface CompileRv32Options extends PrepareOptions {
   features?: Features;
   /** compressed instructions and relaxation (default true) */
   rvc?: boolean;
   /** check SSA after each stage (default false: the spec engine checks the result by running it) */
   verify?: boolean;
+  /** fold constant address offsets into the loads' and stores' immediates (default: opt) */
+  fold?: boolean;
 }
 
 export interface CompiledRv32 extends EmittedModule {
@@ -57,11 +61,12 @@ export function compileRv32Image(bytes: Uint8Array, opts: CompileRv32Options = {
   lap('decode');
   const ir = translate(m, features);
   lap('translate');
-  ir.apply(boundsChecks);
+  const prep = prepareRv32(ir, opts);
+  lap('ir-passes');
   const legal = legalize(ir, { verify: opts.verify ?? false });
   lap('legalize');
   const layout = layout32(m);
-  const sel = makeSelect({ meta: ir.meta as ModuleMeta, layout, sym: funcSymbol, minBytes: minBytes(m) });
+  const sel = makeSelect({ meta: ir.meta as ModuleMeta, layout, sym: funcSymbol, minBytes: minBytes(m), checkOpt: prep.checkOpt, fold: opts.fold ?? opts.opt !== false });
   const mir = sel.run(legal);
   if (opts.verify) mir.apply(tk.std.verifySSA);
   lap('select');

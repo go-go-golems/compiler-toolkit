@@ -255,6 +255,20 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
     I('sub', { rd: N('t6'), rs1: N('t6'), rs2: N('t5') });
     I('bltu', { rs1: N('t6'), rs2: N(i), target: trapLabel(TRAP.memoryOutOfBounds) });
   }
+  /** the exact test of one item of a memcheck: u32(i + c) + e <= memsize, else trap */
+  function exactItem(i: string, c: number, e: number) {
+    if (c === 0) return exactCheck(i, e);
+    I('lw', { rd: N('t6'), rs1: N('s9'), imm: CTX32.memsize });
+    I('li', { rd: N('t5'), imm: e | 0 });
+    I('bltu', { rs1: N('t6'), rs2: N('t5'), target: trapLabel(TRAP.memoryOutOfBounds) });
+    I('sub', { rd: N('t6'), rs1: N('t6'), rs2: N('t5') });
+    if (fits12(c)) I('addi', { rd: N('t5'), rs1: N(i), imm: c });
+    else {
+      I('li', { rd: N('t5'), imm: c | 0 });
+      I('add', { rd: N('t5'), rs1: N('t5'), rs2: N(i) });
+    }
+    I('bltu', { rs1: N('t6'), rs2: N('t5'), target: trapLabel(TRAP.memoryOutOfBounds) });
+  }
   /** out-of-line code: `body` emitted in the cold part under a fresh label, which is returned */
   function coldCode(prefix: string, body: () => void): string {
     const l = fresh(prefix);
@@ -380,23 +394,66 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
       case 'store':
         return store(STORE_OPS[a.ty], reg(v.args[1]), memRef(reg(v.args[0]), a.off));
       case 'memcheck': {
+        // items (c, end): u32(i + c) + end <= memsize each; the fast test u32(i) + K <= memsize with K = max(c + end)
+        // implies them all (no sum wraps then); `bgeu i, s10` tests u32(i) + 8 <= memsize, and with s10 - (K - 8) it is
+        // exactly u32(i) + K <= memsize (s10 - (K - 8) cannot wrap when K <= the declared minimum <= memsize)
         const i = reg(v.args[0]);
-        const k: number = a.off,
-          K = a.off + a.bytes;
-        if (k === 0 || (k <= 2047 && k <= a.min - 8)) {
+        const items: [number, number][] = a.items;
+        const K = Math.max(...items.map(([c, e]) => c + e));
+        const single = items.length === 1 && items[0][0] === 0;
+        if (K <= 8 || (K - 8 <= 2048 && K <= a.min)) {
           const back = fresh('m');
           const slow = coldCode('mc', () => {
-            exactCheck(i, K);
+            for (const [c, e] of items) exactItem(i, c, e);
             I('j', { target: back });
           });
-          if (k === 0) I('bgeu', { rs1: N(i), rs2: N('s10'), target: slow });
+          if (K <= 8) I('bgeu', { rs1: N(i), rs2: N('s10'), target: slow });
           else {
-            I('addi', { rd: N('t6'), rs1: N('s10'), imm: -k });
+            I('addi', { rd: N('t6'), rs1: N('s10'), imm: -(K - 8) });
             I('bgeu', { rs1: N(i), rs2: N('t6'), target: slow });
           }
           return label(back);
         }
-        return exactCheck(i, K);
+        if (K <= a.min && K < 2 ** 31) {
+          // s10 - (K - 8) with K - 8 from li (lui, addi): no wrap, as above; the items out of line when it fails
+          const back = fresh('m');
+          const slow = coldCode('mc', () => {
+            for (const [c, e] of items) exactItem(i, c, e);
+            I('j', { target: back });
+          });
+          I('li', { rd: N('t6'), imm: K - 8 });
+          I('sub', { rd: N('t6'), rs1: N('s10'), rs2: N('t6') });
+          I('bgeu', { rs1: N(i), rs2: N('t6'), target: slow });
+          return label(back);
+        }
+        if (single) return exactCheck(i, K);
+        // the exact test of u32(i) + K <= memsize inline, the items one by one out of line when it fails
+        const back = fresh('m');
+        const slow = coldCode('mc', () => {
+          for (const [c, e] of items) exactItem(i, c, e);
+          I('j', { target: back });
+        });
+        I('lw', { rd: N('t6'), rs1: N('s9'), imm: CTX32.memsize });
+        I('li', { rd: N('t5'), imm: K | 0 });
+        I('bltu', { rs1: N('t6'), rs2: N('t5'), target: slow });
+        I('sub', { rd: N('t6'), rs1: N('t6'), rs2: N('t5') });
+        I('bltu', { rs1: N('t6'), rs2: N(i), target: slow });
+        return label(back);
+      }
+      case 'inbounds': {
+        // d = u32(i) + end <= memsize, without wrapping: memsize >= end and i <= memsize - end (d may be i's register)
+        const zero = fresh('ib'),
+          done = fresh('ib');
+        I('lw', { rd: N('t6'), rs1: N('s9'), imm: CTX32.memsize });
+        I('li', { rd: N('t5'), imm: a.end | 0 });
+        I('bltu', { rs1: N('t6'), rs2: N('t5'), target: zero });
+        I('sub', { rd: N('t6'), rs1: N('t6'), rs2: N('t5') });
+        I('sltu', { rd: N('t6'), rs1: N('t6'), rs2: x(0) });
+        I('xori', { rd: d(), rs1: N('t6'), imm: 1 });
+        I('j', { target: done });
+        label(zero);
+        I('li', { rd: d(), imm: 0 });
+        return label(done);
       }
       case 'gload':
         return load(LOAD_OPS[a.ty].op, reg(v), globalRef(a));

@@ -15,6 +15,8 @@ import type { Command, JsonValue, ScriptResult } from './runner.ts';
 export interface Rv32EmuOptions {
   suite: 'v1' | 'v2';
   verbose?: boolean;
+  /** the IR optimizations of compileRv32Image (default true; `--no-opt`) */
+  opt?: boolean;
 }
 
 export class Unsupported extends Error {}
@@ -75,7 +77,7 @@ export function runScriptRv32Emu(name: string, opts: Rv32EmuOptions): ScriptResu
   const images = new Map<string, Uint8Array>();
   const load = (file: string): Uint8Array => {
     let img = images.get(file);
-    if (!img) images.set(file, (img = compileRv32Image(new Uint8Array(readFileSync(join(dir, file))), { features }).image));
+    if (!img) images.set(file, (img = compileRv32Image(new Uint8Array(readFileSync(join(dir, file))), { features, opt: opts.opt }).image));
     return img;
   };
 

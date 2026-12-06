@@ -7,10 +7,17 @@
 //     trapcc/trapcc0); `i32.eqz` feeding a branch is `beqz`; the compare's own value, unused then, is removed by dce;
 //   - fixed registers as precolored copies: call arguments and results (the internal convention, below);
 //   - loads and stores address [s11 + index + offset]; the bounds check is `memcheck`, selected from the IR's
-//     `mem.check`. Every access must follow a mem.check that covers it in the same block (the bounds legalization
-//     always puts one right before): an access without one is a compile error, so a missing check cannot go unnoticed.
-//     A check of a constant address whose access ends inside the memory's declared minimum is dropped (memory only
-//     grows);
+//     `mem.check` and `mem.checks` (opt/checks.ts), and `mem.inbounds` (a versioned loop's test) is `inbounds`.
+//     Without the bounds-check optimization every access must follow a mem.check that covers it in the same block
+//     (the bounds legalization always puts one right before): an access without one is a compile error, so a missing
+//     check cannot go unnoticed. With it, accesses rely on checks elsewhere (dominating, merged, or a versioned loop's
+//     test), and the interpreter's strict mode checks the passes instead (`npm run spec:rv32`). A check of a constant
+//     address whose access ends inside the memory's declared minimum is dropped (memory only grows);
+//   - an address x + c (an add of a constant) folds into the access: the access addresses [s11 + x + (c + offset)]
+//     when c + offset fits the 12-bit immediate. That is exact on RV32, whose address arithmetic wraps modulo 2^32
+//     as i32.add does: s11 + u32(x + c) + offset and s11 + x + c + offset are the same 32-bit address. A check of
+//     x + c becomes a check of x with the item (c, offset + bytes) (`memcheck`'s items: u32(x + c) + end <= memsize,
+//     tested fast as u32(x) + max(c + end) <= memsize), so the add itself is left without uses;
 //   - values with several results (pair.load, global.get_pair, calls and helpers with several results) lower to one
 //     carrier value; their parts are recorded and `proj` picks them.
 // The internal calling convention (abi.ts header): ilp32f's assignment over the legalized values — i32 and references
@@ -89,6 +96,10 @@ export interface SelectContext {
   sym(i: number): string;
   /** memory 0's declared minimum in bytes (0 without a memory) */
   minBytes: number;
+  /** the bounds-check optimization ran (opt/checks.ts): an access need not have its check in its block */
+  checkOpt?: boolean;
+  /** fold x + c into accesses and checks (default true) */
+  fold?: boolean;
 }
 
 /** the selection, for one module */
@@ -280,8 +291,50 @@ export function makeSelect(ctx: SelectContext) {
 
   // ------------------------------------------------------------------ memory
   const access = (v: V, p: V, offset: number, bytes: number) => {
-    if (!covered(v, p, offset, bytes))
+    if (!ctx.checkOpt && !covered(v, p, offset, bytes))
       throw new Error(`select-rv32: ${v.fn.name}: ${v.ref} (${v.kind}) at offset ${offset} has no bounds check before it`);
+  };
+  /** a lowered address as base + constant (one level: x + c, c + x, or a lone constant on no base) */
+  const splitLowered = (p: V): { base: V | null; c: number } => {
+    if (p.kind === 'li') return { base: null, c: p.attrs.value };
+    if (ctx.fold === false) return { base: p, c: 0 };
+    if (p.kind === 'alui' && p.attrs.o === 'addi') return { base: p.args[0], c: p.attrs.imm };
+    if (p.kind === 'alu' && p.attrs.o === 'add') {
+      if (p.args[1].kind === 'li') return { base: p.args[0], c: p.args[1].attrs.value };
+      if (p.args[0].kind === 'li') return { base: p.args[1], c: p.args[0].attrs.value };
+    }
+    return { base: p, c: 0 };
+  };
+  const ADDRESS_USES: ReadonlySet<string> = new Set([...Object.keys(LOAD_TY), ...Object.keys(STORE_TY), 'pair.load', 'pair.store', 'mem.check', 'mem.checks']);
+  /**
+   * whether folding the address value a (an add of a constant) into the accesses and checks that use it leaves the add
+   * without uses: every use takes a as its address (not as a stored value); else folding saves nothing
+   */
+  const foldable = (a: V): boolean => a.uses.every((u: V) => ADDRESS_USES.has(u.kind) && u.arg(0) === a && !u.args.slice(1).includes(a));
+  /** an access's address register and immediate: x + c folded when c + offset fits 12 bits (exact modulo 2^32) */
+  const accessAddr = (src: V, p: V, offset: number): [V, number] => {
+    const { base, c } = splitLowered(p);
+    const k = (c + offset) | 0;
+    if (base && c !== 0 && fits12(k) && foldable(src)) return [base, k];
+    return [p, offset];
+  };
+  type Item = [number, number];
+  /** whether memcheck's fast test of these items is one or two instructions (emit.ts) */
+  const quick = (items: Item[]): boolean => {
+    const K = Math.max(...items.map(([c, e]) => c + e));
+    return K <= 8 || (K - 8 <= 2048 && K <= ctx.minBytes);
+  };
+  /** a check of the items (c, end) on the lowered address p (source src); folds a constant of p into the items */
+  const memcheck = (b: B, src: V, p: V, items: Item[]) => {
+    const { base, c } = splitLowered(p);
+    const at = items.map(([d, e]): Item => [(c + d) >>> 0, e]);
+    if (!base) {
+      // a constant address: no check where every item ends inside the declared minimum (memory only grows)
+      if (at.every(([d, e]) => d + e <= ctx.minBytes)) return;
+    } else if (c !== 0 && at.every(([d, e]) => d < 2 ** 31 && d + e < 2 ** 31) && foldable(src) && (quick(at) || !quick(items))) {
+      return void b.memcheck(base, { items: at, min: ctx.minBytes });
+    }
+    b.memcheck(p, { items, min: ctx.minBytes });
   };
   op('mem.check', (v, b, [p]) => {
     if (v.block !== checkBlock) {
@@ -294,31 +347,37 @@ export function makeSelect(ctx: SelectContext) {
     const list = checks.get(src) ?? [];
     list.push([offset, bytes]);
     checks.set(src, list);
-    const k = imm(src);
-    if (k !== null && (k >>> 0) + offset + bytes <= ctx.minBytes) return; // inside the declared minimum: always in bounds
-    b.memcheck(p, { off: offset, bytes, min: ctx.minBytes });
+    memcheck(b, src, p, [[0, offset + bytes]]);
   });
+  op('mem.checks', (v, b, [p]) => memcheck(b, v.arg(0), p, v.attrs.items as Item[]));
+  op('mem.inbounds', (v, b, [p]) => b.inbounds(p, { end: v.attrs.end }));
   for (const [n, ty] of Object.entries(LOAD_TY))
     op(n, (v, b, [p]) => {
       access(v, v.arg(0), v.attrs.offset, ACCESS_BYTES[ty]);
-      return b.load(p, { ty, off: v.attrs.offset });
+      const [x, off] = accessAddr(v.arg(0), p, v.attrs.offset);
+      return b.load(x, { ty, off });
     });
   for (const [n, ty] of Object.entries(STORE_TY))
-    op(n, (v, b, [p, x]) => {
+    op(n, (v, b, [p, y]) => {
       access(v, v.arg(0), v.attrs.offset, ACCESS_BYTES[ty]);
-      b.store(p, x, { ty, off: v.attrs.offset });
+      const [x, off] = accessAddr(v.arg(0), p, v.attrs.offset);
+      b.store(x, y, { ty, off });
     });
   op('pair.load', (v, b, [p]) => {
     access(v, v.arg(0), v.attrs.offset, 8);
-    const lo = b.load(p, { ty: 'w', off: v.attrs.offset });
-    const hi = b.load(p, { ty: 'w', off: v.attrs.offset + 4 });
+    const [x, off] = accessAddr(v.arg(0), p, v.attrs.offset);
+    const [x4, off4] = accessAddr(v.arg(0), p, v.attrs.offset + 4);
+    const lo = b.load(x, { ty: 'w', off });
+    const hi = b.load(x4, { ty: 'w', off: off4 });
     parts.set(lo, [lo, hi]);
     return lo;
   });
   op('pair.store', (v, b, [p, lo, hi]) => {
     access(v, v.arg(0), v.attrs.offset, 8);
-    b.store(p, lo, { ty: 'w', off: v.attrs.offset });
-    b.store(p, hi, { ty: 'w', off: v.attrs.offset + 4 });
+    const [x, off] = accessAddr(v.arg(0), p, v.attrs.offset);
+    const [x4, off4] = accessAddr(v.arg(0), p, v.attrs.offset + 4);
+    b.store(x, lo, { ty: 'w', off });
+    b.store(x4, hi, { ty: 'w', off: off4 });
   });
   op('memory.size', (v, b) => b.alui(b.gload({ off: CTX32.memsize, ty: 'w', ind: false, add: 0 }), { o: 'srli', imm: 16 }));
   op('memory.grow', (v, b, [n]) => {

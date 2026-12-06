@@ -89,7 +89,10 @@ export const OPS: Record<string, OpDesc> = {
   // linear memory: address s11 + index + off (the check is memcheck's)
   load: { args: 1, attrs: { ty: 'str', off: 'int' }, cls: v => LOAD_OPS[v.attrs.ty].cls },
   store: { args: 2, attrs: { ty: 'str', off: 'int' }, cls: null, effect: true },
-  memcheck: { args: 1, attrs: { off: 'int', bytes: 'int', min: 'int' }, cls: null, effect: true },
+  // memcheck(x) {items: [[c, end], …], min}: trap unless u32(x + c) + end <= memsize for every item (c + end < 2^31 when
+  // c > 0); min is memory 0's declared minimum in bytes. inbounds(x) {end}: 1 if u32(x) + end <= memsize, else 0
+  memcheck: { args: 1, attrs: { items: 'any', min: 'int' }, cls: null, effect: true },
+  inbounds: { args: 1, attrs: { end: 'int' }, cls: 'x', effect: true },
   // the context (s9): globals and other fields; ind: the slot holds the address of the value, add: offset from it
   gload: { args: 0, attrs: { off: 'int', ty: 'str', ind: 'bool', add: 'int' }, cls: v => LOAD_OPS[v.attrs.ty].cls, effect: true },
   gstore: { args: 1, attrs: { off: 'int', ty: 'str', ind: 'bool', add: 'int' }, cls: null, effect: true },

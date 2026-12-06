@@ -31,6 +31,8 @@ export interface Rv32BoardOptions {
   suite: 'v1' | 'v2';
   verbose?: boolean;
   port: Port;
+  /** the IR optimizations of compileRv32Image (default true; `--no-opt`) */
+  opt?: boolean;
 }
 
 /** the firmware's spectest instance (id 0): its exports in wasmrt.c's order */
@@ -79,7 +81,7 @@ export function runScriptRv32Board(name: string, opts: Rv32BoardOptions): Script
   const load = (file: string) => {
     let img = images.get(file);
     if (!img) {
-      const out = compileRv32Image(new Uint8Array(readFileSync(join(dir, file))), { features });
+      const out = compileRv32Image(new Uint8Array(readFileSync(join(dir, file))), { features, opt: opts.opt });
       images.set(file, (img = { image: out.image, meta: out.meta }));
     }
     return img;

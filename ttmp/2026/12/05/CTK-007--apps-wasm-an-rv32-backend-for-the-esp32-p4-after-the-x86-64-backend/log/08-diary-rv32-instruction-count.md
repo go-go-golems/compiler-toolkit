@@ -571,3 +571,26 @@ other edge block; every path runs one. Model: quicksort 0.989 (instructions 0.98
 
 ### Technical details
 - N/A
+
+## Step 11: Board session 2 (9bd617e)
+
+Lease `rv32-r5` 04:36:40-04:40:39. Firmware rebuilt (`72-r3-firmware.sh engines`, host only) and app-flashed
+(04:36:45, 811376 bytes at 0x10000, "Hash of data verified"); `p4.ts info`: version v0.2.0-160-g9bd617e. `p4.ts
+ours-suite --out various/r5-board/s2-9bd617e-ours-runs.json` 04:37:13-04:39:05: 13 of 13 checksums = host. Spec subset
+on the board (`npm run spec:rv32-board -- v2 address memory_trap call fac i32 loop br_table memory memory_fill
+memory_copy left_to_right block if`, 04:39:09-04:40:39): "v2: 6325 passed, 0 failed, 63 skipped", no failing scripts.
+No incident.
+
+### Evidence and commits
+- `various/r5-board/s2-9bd617e-ours-runs.json`, `board-s2.log`, `board-spec2.log`. Against R4's runs (script 84 with
+  `r4-board/s3-366bce6-ours-runs.json` and `r5-model/00-r4.json`): geomean 0.932 of R4 on the board, 0.934 in the model;
+  against native 1.072 -> 0.999. crc32 0.827 (1.05 -> 0.87 x native), fannkuch 0.861 (1.25 -> 1.07), sha256 0.939,
+  quicksort 0.951 (model 0.980; 1.25 -> 1.19), binary_trees 0.721 (1.93 -> 1.39), fib 0.925; model error within
+  +-3.0 %.
+- `scripts/91-r5-table.py` (new): the R5 table from the results files (never overwrites; -2, -3 appended).
+
+### Noteworthy decisions or failures
+- N/A
+
+### Remaining requirements and next action
+- The final table from this session unless the compiler changes again; the R5 section of tasks.md.

@@ -211,6 +211,8 @@ export class Instance {
   declare exports: Map<string, Extern>;
   /** module.run's step limit, per call: none */
   declare fuel: number;
+  /** every load and store is covered by an explicit check (ir.ts accessEa): an access out of bounds is a bug */
+  declare strictBounds: boolean;
   constructor(c: Compiled) {
     this.module = c.module;
     this.ir = c.ir;
@@ -223,6 +225,7 @@ export class Instance {
     this.datas = [];
     this.exports = new Map();
     this.fuel = Infinity;
+    this.strictBounds = !!c.ir.meta.boundsChecked;
   }
   mem0(): Memory {
     return this.mems[0];

@@ -3,6 +3,10 @@
 // Block order: reverse postorder (a block after its dominating predecessors, a loop body after its header), with cold
 // blocks (those that only trap) moved to the end, so the likely successor of a conditional branch is usually the
 // next block. The emitter then inverts a branch whose taken target is the next block and drops a jump to it.
+// A loop whose back edge leaves a conditional branch through a block of its own (a split edge with the copies of the
+// loop's parameters) gets that block just before the header: the loop then takes one branch per iteration (to that
+// block, which falls into the header) instead of two (to it, and its jump back); the block before the header jumps
+// over it once per entry into the loop.
 //
 // The frame: saved registers, spill slots and the outgoing argument area, with the stack pointer aligned at calls.
 
@@ -18,7 +22,18 @@ export function layoutBlocks(fn: AnyFn, cold: (b: AnyBlock) => boolean): AnyBloc
   const reached = new Set(rpo);
   const order = [...rpo, ...fn.blocks.filter(b => !reached.has(b))];
   const hot = order.filter(b => b === fn.entry || !cold(b));
-  return [...hot, ...order.filter(b => b !== fn.entry && cold(b))];
+  const out = [...hot, ...order.filter(b => b !== fn.entry && cold(b))];
+  for (const L of tk.std.loops(fn).all) {
+    if (L.header === fn.entry || L.latches.length !== 1) continue;
+    const B = L.latches[0] as AnyBlock;
+    const t = B.terminator as { targets: AnyBlock[] | null } | null;
+    if (B === L.header || t?.targets?.length !== 1 || B.preds.length !== 1) continue;
+    const pt = (B.preds[0] as AnyBlock).terminator as { targets: AnyBlock[] | null } | null;
+    if ((pt?.targets?.length ?? 0) < 2) continue;
+    out.splice(out.indexOf(B), 1);
+    out.splice(out.indexOf(L.header as AnyBlock), 0, B);
+  }
+  return out;
 }
 
 export interface FrameSpec {

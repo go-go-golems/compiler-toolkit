@@ -18,4 +18,16 @@
   - [x] ABI reference doc (reference/02), README section, results file with `ours` and `ours-checked` (see diary 03)
   - [ ] (open) "uninitialized element N": native traps carry no index (elem:353, bulk:221 pass with another message)
 - [ ] Phase 3: optimizer and backend quality, measured after each change; at or below wazero's geometric mean
+  - [x] bounds checks on the wasm IR (opt/: merge, dominance, loop versioning with ranges), strict interpreter mode,
+    `compileWasm({ verify, opt })`, memsize in r14 on x86-64 (diary 04, Step 2)
+  - [x] range-based address folding in x86-64 selection (no-wrap `i32.add` offsets, scaled indices) (diary 04, Step 4)
+  - [ ] (open) branch refinement in the range analysis (nbody's pair loop: a counter started from a guarded value)
+  - [x] load folding into arithmetic (diary 04, Step 5)
+  - [ ] loop-invariant code motion
+  - [x] spilling: one slot for a loop parameter and its back-edge argument (diary 04, Step 7)
+  - [ ] spilling: spill choice, live-range splitting
+  - [x] back-edge copy blocks before the header; stored constants as immediates; unrolling of counted loops (diary 04, Steps 8-10)
+  - [ ] (open) versioning of loops whose bound is another loop value (fannkuch, quicksort); nbody's remaining checks
+  - [x] final table: ours 1.11x native (1.02x native-novec, 0.53x wazero), ours-checked 1.17x native
+    (bench/results/2026-12-06-f; diary 04, Step 12)
 - [ ] Phase 4: RV32 (i64 pairs, soft f64, bounds checks, C extension, P4 runtime)

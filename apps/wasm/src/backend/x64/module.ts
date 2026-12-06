@@ -134,7 +134,7 @@ export function emitModule(m: WasmModule, x64: Module<any>, layout: Layout, opts
       `  .globl ${opts.initSymbol}`,
       `  .type ${opts.initSymbol}, @function`,
       `${opts.initSymbol}:`,
-      `  lea rdi, [rip + ${DESC_SYMBOL}]`,
+      `  lea rdi, [rip + .Ldesc]`, // a local label: the global symbol could be interposed
       `  jmp ctkw_init_standalone@PLT`,
     );
   text.push(`__ctkw_text_end:`);
@@ -329,6 +329,7 @@ function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF: numbe
     `  .type ${DESC_SYMBOL}, @object`,
     '  .p2align 3',
     `${DESC_SYMBOL}:`,
+    `.Ldesc:`,
     q(ABI_VERSION),
     q(layout.size),
     q(CTX_SYMBOL),

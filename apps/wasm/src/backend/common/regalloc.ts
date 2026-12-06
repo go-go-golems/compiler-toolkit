@@ -72,25 +72,83 @@ export function allocate(fn: AnyFn, t: Target): Allocation {
   }
 }
 
-/** rewrite a spilled node's values: a store after each definition used elsewhere, a reload before each use */
+/** a block parameter nobody reads: the allocator and the emitter ignore it and the arguments edges pass it */
+export const deadParam = (p: AnyValue): boolean => p.uses.length === 0;
+
+/**
+ * The positions in u's arguments where u reads w from a register: every operand of an ordinary instruction; of a
+ * terminator, its own operands and the edge arguments of parameters that are read (`dead` says which are not).
+ */
+function registerReads(u: AnyValue, w: AnyValue, dead: (p: AnyValue) => boolean): number[] {
+  const at: number[] = [];
+  if (!u.op.terminator) {
+    u.args.forEach((a: AnyValue, i: number) => a === w && at.push(i));
+    return at;
+  }
+  const own = (u.own as AnyValue[]).length;
+  for (let i = 0; i < own; i++) if (u.args[i] === w) at.push(i);
+  let i = own;
+  for (const e of u.edges as { block: AnyBlock; args: AnyValue[] }[]) {
+    const ps = e.block.params as AnyValue[];
+    e.args.forEach((a, j) => a === w && !dead(ps[j]) && at.push(i + j));
+    i += e.args.length;
+  }
+  return at;
+}
+
+/** reload w from its slot before each instruction that reads it from a register (other than those in `skip`) */
+function reloadUses(fn: AnyFn, t: Target, w: AnyValue, slot: number, cls: string, skip: Set<AnyValue>, dead: (p: AnyValue) => boolean): void {
+  for (const u of [...new Set(w.uses as AnyValue[])]) {
+    if (skip.has(u)) continue;
+    const at = registerReads(u, w, dead);
+    if (!at.length) continue;
+    const r = t.reload(fn.builder(u) as unknown as AnyBuilder, slot, cls);
+    NO_SPILL.set(r, true);
+    for (const i of at) u.setArg(i, r);
+  }
+}
+
+/**
+ * Rewrite a spilled node's values. An ordinary value is stored to its slot after its definition and reloaded before
+ * each use. A block parameter lives in its slot instead: every edge into its block stores the argument there, before
+ * the predecessor's terminator, and the parameter is left unread. (Reloading the arguments of many spilled parameters
+ * before one jump would need them all in registers at once.)
+ */
 function spillNode(fn: AnyFn, t: Target, members: AnyValue[], slot: number): void {
   const set = new Set(members);
   const cls = t.classOf(members[0])!;
   for (const w of members) {
-    const outside = w.uses.filter(u => !set.has(u));
-    if (!outside.length) continue;
-    // the store: after the definition (after all of a block's parameters, for a parameter)
+    if (w.kind === 'arg') {
+      spillParam(fn, t, w, slot, cls);
+      continue;
+    }
+    if (!w.uses.some((u: AnyValue) => !set.has(u) && registerReads(u, w, deadParam).length)) continue;
     const blk = w.block!;
     const vals = blk.values() as AnyValue[];
-    const at = w.kind === 'arg' ? vals[blk.params.length] : vals[vals.indexOf(w) + 1];
-    const st = t.spill(fn.builder(at) as unknown as AnyBuilder, w, slot);
+    const st = t.spill(fn.builder(vals[vals.indexOf(w) + 1]) as unknown as AnyBuilder, w, slot);
     NO_SPILL.set(st, true);
     NO_SPILL.set(w, true);
-    for (const u of outside) {
-      if (u === st) continue;
-      const r = t.reload(fn.builder(u) as unknown as AnyBuilder, slot, cls);
-      NO_SPILL.set(r, true);
-      for (let i = 0; i < u.args.length; i++) if (u.args[i] === w) u.setArg(i, r);
+    reloadUses(fn, t, w, slot, cls, new Set([...set, st]), deadParam);
+  }
+}
+
+function spillParam(fn: AnyFn, t: Target, p: AnyValue, slot: number, cls: string): void {
+  const B = p.block!;
+  const i = (B.params as AnyValue[]).indexOf(p);
+  const dead = (q: AnyValue) => q === p || deadParam(q);
+  reloadUses(fn, t, p, slot, cls, new Set(), dead);
+  for (const b of fn.blocks) {
+    const term = b.terminator as AnyValue | null;
+    if (!term || !term.targets) continue;
+    const stored = new Set<AnyValue>();
+    for (const e of term.edges as { block: AnyBlock; args: AnyValue[] }[]) {
+      if (e.block !== B) continue;
+      const x = e.args[i];
+      if (x === p || stored.has(x)) continue;
+      stored.add(x);
+      if ((term.targets as AnyBlock[]).length > 1 && stored.size > 1)
+        throw new Error(`${fn.name}: edges from one terminator pass different arguments to ${p.ref}`);
+      NO_SPILL.set(t.spill(fn.builder(term) as unknown as AnyBuilder, x, slot), true);
     }
   }
 }
@@ -240,7 +298,7 @@ class Round {
     const lp = tk.std.loops(this.fn);
     const index = new Map(this.fn.blocks.map((b, i) => [b, i]));
     this.blocks = this.fn.blocks.map(blk => {
-      const params = blk.params.map(p => this.node(p as AnyValue));
+      const params = (blk.params as AnyValue[]).filter(p => !deadParam(p)).map(p => this.node(p));
       const instrs: Instr[] = [];
       const edges: BlockInfo['edges'] = [];
       for (const v of blk.values() as AnyValue[]) {
@@ -258,7 +316,9 @@ class Round {
           for (const e of v.edges as { block: AnyBlock; args: AnyValue[] }[]) {
             const to = index.get(e.block)!;
             const ps = e.block.params as AnyValue[];
-            edges.push({ to, pairs: e.args.map((a, i) => [this.node(ps[i]), this.node(a)] as [number, number]) });
+            const pairs: [number, number][] = [];
+            e.args.forEach((a, i) => deadParam(ps[i]) || pairs.push([this.node(ps[i]), this.node(a)]));
+            edges.push({ to, pairs });
           }
       }
       return { blk, params, instrs, edges, depth: lp.depthOf(blk) };

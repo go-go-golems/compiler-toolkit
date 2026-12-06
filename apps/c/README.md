@@ -571,22 +571,23 @@ evaluated for wasm32-unknown-wasi: 57 do not apply (they require trampolines, la
 |---|---:|
 | pass on the interpreter | 1455 |
 | pass natively (x86-64) | 1455 (the same tests) |
-| pass on rv32emu (RV32, C3) | 1453: the same tests but 20021120-1 and pr55875, which make apps/wasm's RV32 backend throw (below) |
-| wrong result (abort) or trap | 5, all explained below |
+| pass on rv32emu (RV32, C3) | 1455 (the same tests) |
+| wrong result (abort) or trap | 6, all explained below |
 | refused, unsupported feature | 172: inline assembly 69, vector types 43, `_Complex` 21, VLAs 17, nested functions 12, `scalar_storage_order` 5, `alias` 3, `__label__` 1, `__builtin_va_arg_pack` 1 |
-| other compile errors | 11: a header or file outside the directory (`signal.h`, `../../gcc.dg/…`) 6, VLA parameters 2, a cast to a union 1, `__alignof__` of a function 1, `__builtin_types_compatible_p` on pointee qualifiers 1 (refused since C3) |
+| other compile errors | 10: a file outside the directory (`../../gcc.dg/…`) 5, VLA parameters 2, a cast to a union 1, `__alignof__` of a function 1, `__builtin_types_compatible_p` on pointee qualifiers 1 (refused since C3) |
 | needs GCC's optimizer | 1 (medce-1 calls an undefined `link_error` that only dead code elimination removes) |
 
-The five failures: 20021127-1 defines its own `llabs` that aborts and relies on GCC computing `llabs` as a builtin
-anyway; bitfld-3, pr32244-1 and pr34971 compute with `unsigned long long : 40` bit-fields in 40 bits, as GCC does
+The six failures: 20021127-1 defines its own `llabs` that aborts and relies on GCC computing `llabs` as a builtin
+anyway; 20101011-1 divides by zero and expects the `SIGFPE` handler it installs to run, where wasm traps (`wasm trap:
+integer divide by zero`; C leaves the division undefined): it compiles since ctk-c's library has `signal.h` (CTK-011); bitfld-3, pr32244-1 and pr34971 compute with `unsigned long long : 40` bit-fields in 40 bits, as GCC does
 (C leaves bit-field types other than int, unsigned and _Bool to the implementation; ctk-c computes in the declared
 type); pr67037 calls a function through a pointer of another type, which wasm's `call_indirect` refuses (`wasm trap:
 indirect call type mismatch`). The pass count stayed at 1455 with every C3 pass on.
 
-On rv32emu two more tests fail, in the RV32 backend and not in ctk-c (they fail with every pass configuration,
--O0 included; CTK-008 `scripts/26-rv32-backend-failures.ts` reproduces them): 20021120-1's register pressure ends in
-`no register left for a value that cannot be spilled` (regalloc.ts), and pr55875 makes the bounds-check loop
-versioning throw (`versionOne` in opt/checks.ts: a hoisted check has no copy in the cloned loop).
+rv32emu passes the same tests. The two that C3 found failing there, in the RV32 backend and not in ctk-c (20021120-1's
+register pressure ended in `no register left for a value that cannot be spilled`; pr55875 made the bounds-check loop
+versioning throw; CTK-008 `scripts/26-rv32-backend-failures.ts` reproduces them on the old code), pass since. The
+counts here are the gates' (`tools/uu/gates.sh`, `tools/uu/gates.expected`).
 
 Wrong code these corpora found in ctk-c, all fixed with a regression test: a register-allocation failure in apps/wasm's
 backend on jumps that pass many spilled values, `va_arg` of structs, unsigned enums, falling off the end of a

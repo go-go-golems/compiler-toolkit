@@ -282,3 +282,69 @@ ERANGE, large sin/cos)"
 
 ### Technical details
 - Interpreter speed, measured once: `loop.c` (20M iterations of `s += i ^ (s >> 3)`) 54.2 s with -nostdlib.
+
+## Step 4: Multi-file tests, and three engines that agree
+
+Multi-file linking got its own tests, and a WASI command from ctk-c now runs on three engines: apps/wasm's
+interpreter (src/wasi.ts), apps/wasm's x86-64 backend with a WASI host in C (native/wasi-host.c), and wazero with
+its own WASI (tools/wazero-run). All ten libc test programs give glibc's stdout, stderr and exit code on each of
+them. A trap is reported the same way everywhere: `wasm trap: MESSAGE` on stderr, exit code 134.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Goals 2 and 4: multi-file programs; stdout, stderr, exit code and args on the
+interpreter, natively and under wazero.
+**Inferred user intent:** Programs compiled by ctk-c behave identically wherever they run.
+**Commit (code):** 4e3311d — "ctk-c: multi-file tests …"; b327fd4 — "ctk-c: the native engine …"; 5d7aaa8 —
+"ctk-c: the wazero engine …"
+
+### What I did
+- `test/link.test.ts`: three units with externs, a static of the same name in two units, an initialized extern
+  pointer; tentative definitions merging (and with an initialized one); a user `rand` overriding the library's;
+  `main(void)` and `main(int, char **)`; a freestanding two-unit program; six linker errors with their positions.
+- `native/wasi-host.c`: dlopen the module's .so, a `ctkw_func` per WASI function (SysV, the runtime calls it
+  directly; the memory base is fixed, so the host reads `inst->memory->base`/`size` and bounds-checks every
+  pointer), `ctkw_instantiate`, `ctkw_call(_start)`; proc_exit is `_exit`. `src/native.ts` builds it next to the
+  runtime in `apps/c/out/native` (rebuilt when sources change) and runs it. CLI: `--run --engine native`.
+- `tools/wazero-run`: go.mod requiring wazero v1.9.0 (go.sum copied from apps/wasm/bench/wazero, the same
+  module), `wasi_snapshot_preview1.MustInstantiate`, args/stdio/system clocks, `sys.ExitError` → exit code.
+  `npm run build:wazero` builds it offline; `src/wazero.ts` runs it.
+- `test/native.test.ts` and `test/wazero.test.ts`: the libc programs on those engines (skipped without x86-64 +
+  cc, or without the built runner).
+
+### Why
+- Three engines with independent WASI implementations (mine twice, wazero's once) check the library's use of
+  WASI as much as the compiler.
+
+### What worked
+- The native host ran hello.c correctly on its first build; wazero's build (`GOFLAGS=-mod=mod GOPROXY=off go
+  build`) needed nothing from the network.
+- `node --test test/native.test.ts test/libc.test.ts`: 22 pass; `test/wazero.test.ts`: 11 pass.
+
+### What didn't work
+- Native, malloc.c: `+ 'huge allocated\n'`, `- 'huge NULL\n'`. `malloc(SIZE_MAX / 2)` asks for 2 GiB, which fits
+  a wasm32 memory on the native runtime (the interpreter stops at 16384 pages). The test now asks for
+  `SIZE_MAX - 64`, which fails on every engine and on glibc.
+
+### What I learned
+- The runtime calls host functions with the plain SysV convention, so a WASI function in C is just a C function
+  with `uint32_t`/`uint64_t` parameters.
+
+### What was tricky to build
+- Nothing much; deciding a common trap outcome (134, like SIGABRT) so the corpus runners compare engines on one
+  scale.
+
+### What warrants a second pair of eyes
+- `fd_read` in the native host stops at the first short read (a pipe returns what it has); the library's `fill`
+  treats 0 bytes as end of file, which is right for read(2).
+
+### What should be done in the future
+- The c-testsuite runner on all three engines.
+
+### Code review instructions
+- `apps/c/native/wasi-host.c`, `apps/c/src/native.ts`, `apps/c/tools/wazero-run/main.go`, `apps/c/src/wazero.ts`.
+- `cd apps/c && npm run build:wazero && node --conditions=ctk-source --stack-size=4000 --test test/*.test.ts`.
+
+### Technical details
+- Trap messages differ in wording between engines (wazero adds a stack trace); the runners compare stdout and exit
+  codes only.

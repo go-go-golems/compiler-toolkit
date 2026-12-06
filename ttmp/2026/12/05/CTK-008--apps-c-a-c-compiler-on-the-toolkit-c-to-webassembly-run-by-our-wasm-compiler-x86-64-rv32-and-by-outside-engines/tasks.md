@@ -25,9 +25,9 @@
 - [x] libc in C (apps/c/libc): string, ctype, stdlib, malloc, stdio, printf (exact floats), strtod (correctly rounded), math, time, errno
 - [x] WASI command modules (crt1.c `_start` → main → exit) and the interpreter's WASI host (src/wasi.ts)
 - [x] libc tests in apps/c/test (expected outputs from gcc+glibc, committed; no clang in CI)
-- [ ] Multi-file tests (linking rules, errors)
-- [ ] Native engine: WASI host in C (apps/c/native) on apps/wasm's x86-64 backend
-- [ ] wazero engine (apps/c/tools/wazero-run), offline build
+- [x] Multi-file tests (linking rules, errors)
+- [x] Native engine: WASI host in C (apps/c/native) on apps/wasm's x86-64 backend
+- [x] wazero engine (apps/c/tools/wazero-run), offline build
 - [ ] c-testsuite on three engines (scripts/10-…), failures explained
 - [ ] gcc torture on the interpreter (and native), by category; cheap builtins
 - [ ] Differential testing of programs with our libc against clang (wasm32) + our libc

@@ -62,7 +62,7 @@ export function canClone(L: Loop<AnyBlock>): boolean {
   const outside = usedOutside(L);
   if (!outside.length) return true;
   if (L.exits.length !== 1) return false;
-  if (outside.some(v => !['i32', 'i64', 'f32', 'f64', 'funcref', 'externref'].includes(v.type))) return false;
+  if (outside.some(v => !['i32', 'i64', 'f32', 'f64', 'v128', 'funcref', 'externref'].includes(v.type))) return false;
   return L.exits[0].preds.every((p: AnyBlock) => L.body.includes(p));
 }
 

@@ -17,4 +17,9 @@ struct tm *gmtime(const time_t *t);
 struct tm *localtime(const time_t *t);
 #define TIME_UTC 1
 int timespec_get(struct timespec *ts, int base);
+/* strftime.c: the calendar in the "C" locale; local time is UTC */
+time_t mktime(struct tm *tm);
+size_t strftime(char *restrict s, size_t max, const char *restrict fmt, const struct tm *restrict tm);
+char *asctime(const struct tm *tm);
+char *ctime(const time_t *t);
 #endif

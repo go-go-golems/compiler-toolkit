@@ -15,10 +15,129 @@
 //
 // Values are unsigned integers below 2^w, w at most 32. Nothing here knows the SM83.
 
-const MAXW = 32;
-const mask = (w) => (w >= 32 ? 0xffffffff : (1 << w) - 1) >>> 0;
+/** the operations of an `op` expression */
+export type OpKind = 'add' | 'sub' | 'and' | 'or' | 'xor' | 'not' | 'eq' | 'ult' | 'ite' | 'slice' | 'concat' | 'zext' | 'sext';
 
-const OPS = {
+/** an expression: a constant, a location of the machine's state, a temporary, an operand byte, or an operation.
+ *  Every expression has its width `w` in bits. Expressions are frozen value trees. */
+export type Expr = ConstExpr | LocExpr | TmpExpr | ImmExpr | OpExpr;
+export interface ConstExpr { readonly k: 'const'; readonly w: number; readonly v: number }
+export interface LocExpr { readonly k: 'loc'; readonly name: string; readonly w: number }
+export interface TmpExpr { readonly k: 'tmp'; readonly name: string; readonly w: number }
+/** operand byte i of the instruction (ifetch i reads it) */
+export interface ImmExpr { readonly k: 'imm'; readonly i: number; readonly w: number }
+/** an operation; `slice` has `lo` and `n` (n bits from bit lo), `zext` and `sext` have `n` (the new width) */
+export interface OpExpr {
+  readonly k: 'op';
+  readonly op: OpKind;
+  readonly a: readonly Expr[];
+  readonly w: number;
+  readonly lo?: number;
+  readonly n?: number;
+}
+
+/** a statement; the order of a body's statements is the instruction's effect chain */
+export type Stmt = LetStmt | SetStmt | IfetchStmt | LoadStmt | StoreStmt | TickStmt | IfStmt;
+export interface LetStmt { readonly s: 'let'; readonly t: string; readonly e: Expr }
+export interface SetStmt { readonly s: 'set'; readonly name: string; readonly e: Expr }
+export interface IfetchStmt { readonly s: 'ifetch'; readonly i: number }
+export interface LoadStmt { readonly s: 'load'; readonly t: string; readonly a: Expr }
+export interface StoreStmt { readonly s: 'store'; readonly a: Expr; readonly v: Expr }
+export interface TickStmt { readonly s: 'tick'; readonly n: number }
+export interface IfStmt { readonly s: 'if'; readonly c: Expr; readonly then: readonly Stmt[]; readonly else: readonly Stmt[] }
+
+/** the effect class of a bus access (see CLASSES) */
+export type EffectClass = 'static' | 'private' | 'shared' | 'device' | 'remap' | 'none';
+export interface BusRegion {
+  readonly lo: number;
+  readonly hi: number;
+  readonly name: string;
+  readonly read: EffectClass;
+  readonly write: EffectClass;
+}
+export interface MachineSpec {
+  name: string;
+  /** state location name -> width in bits */
+  locations: Record<string, number>;
+  /** the bus map: regions in address order, covering 0x0000-0xFFFF */
+  bus: BusRegion[];
+}
+export interface Machine {
+  readonly name: string;
+  readonly locations: Readonly<Record<string, number>>;
+  readonly bus: readonly BusRegion[];
+  regionAt(a: number): BusRegion | undefined;
+}
+
+/** an instruction (or a machine step, with no fetch): the opcode fetches the decoder reads, then the body */
+export interface Template {
+  readonly id: string;
+  readonly mnemonic: string;
+  readonly length: number;
+  readonly fetch: readonly IfetchStmt[];
+  readonly body: readonly Stmt[];
+}
+
+/** what expressions read: the state, the temporaries and the operand bytes */
+export interface EvalEnv {
+  st: Record<string, number>;
+  tmp: Record<string, number>;
+  imm: number[];
+}
+/** what statements run in: an EvalEnv, the instruction's first address and the cycle counter */
+export interface ExecEnv extends EvalEnv {
+  pc0: number;
+  cyc: number;
+}
+/** the bus as statements see it */
+export interface Io {
+  read(addr: number, cycle: number, kind: 'fetch' | 'load'): number;
+  write(addr: number, value: number, cycle: number): void;
+}
+/** a compiled body: (st, io, pc0, imm, cyc) -> the cycle counter after it */
+export type CompiledStmts = (st: Record<string, number>, io: Io, pc0: number, imm: number[], cyc: number) => number;
+
+/** one timed statement on a path: its id (`body/2/then/0`), its kind, the M-cycle it starts at, its length */
+export interface TimedEvent { id: string; kind: string; cycle: number; n: number }
+/** one path through a body: the branches taken (T or F per if), its timed statements, its length in M-cycles */
+export interface TimedPath { choice: string; events: TimedEvent[]; cycles: number }
+
+/** the statement and expression builder of a machine (`builder(machine)`) */
+export interface Builder {
+  c(w: number, v: number): ConstExpr;
+  loc(name: string): LocExpr;
+  tmp(name: string, w: number): TmpExpr;
+  imm(i: number): ImmExpr;
+  add(x: Expr, y: Expr): OpExpr;
+  sub(x: Expr, y: Expr): OpExpr;
+  and(x: Expr, y: Expr): OpExpr;
+  or(x: Expr, y: Expr): OpExpr;
+  xor(x: Expr, y: Expr): OpExpr;
+  not(x: Expr): OpExpr;
+  eq(x: Expr, y: Expr): OpExpr;
+  ult(x: Expr, y: Expr): OpExpr;
+  ite(c: Expr, x: Expr, y: Expr): OpExpr;
+  slice(x: Expr, lo: number, n: number): Expr;
+  concat(hi: Expr, lo: Expr): OpExpr;
+  zext(x: Expr, n: number): Expr;
+  sext(x: Expr, n: number): Expr;
+  let(t: string, e: Expr): LetStmt;
+  /** reads temporary t, with the width its let or load gave it */
+  t(t: string): TmpExpr;
+  set(name: string, e: Expr): SetStmt;
+  ifetch(i: number): IfetchStmt;
+  load(t: string, addr: Expr): LoadStmt;
+  store(addr: Expr, v: Expr): StoreStmt;
+  tick(n?: number): TickStmt;
+  if(cond: Expr, then: readonly Stmt[], els?: readonly Stmt[]): IfStmt;
+  /** forgets the temporaries (between templates) */
+  reset(): void;
+}
+
+const MAXW = 32;
+const mask = (w: number) => (w >= 32 ? 0xffffffff : (1 << w) - 1) >>> 0;
+
+const OPS: Record<OpKind, { arity: number; same?: boolean; w?: number }> = {
   add: { arity: 2, same: true }, sub: { arity: 2, same: true },
   and: { arity: 2, same: true }, or: { arity: 2, same: true }, xor: { arity: 2, same: true },
   not: { arity: 1 }, eq: { arity: 2, same: true, w: 1 }, ult: { arity: 2, same: true, w: 1 },
@@ -32,9 +151,9 @@ const OPS = {
 //   device   a hardware register: reading or writing it may act, and the time is observable
 //   remap    a write that changes the memory map itself (a bank switch): static reads may change after it
 //   none     nothing is there
-const CLASSES = ['static', 'private', 'shared', 'device', 'remap', 'none'];
+const CLASSES: readonly EffectClass[] = ['static', 'private', 'shared', 'device', 'remap', 'none'];
 
-function defineMachine({ name, locations, bus }) {
+function defineMachine({ name, locations, bus }: MachineSpec): Machine {
   for (const [loc, w] of Object.entries(locations)) {
     if (!(w >= 1 && w <= MAXW)) throw new Error(`location ${loc}: width ${w}`);
   }
@@ -45,47 +164,49 @@ function defineMachine({ name, locations, bus }) {
     next = r.hi + 1;
   }
   if (next !== 0x10000) throw new Error('bus map must cover 16 address bits');
-  const regionAt = (a) => bus.find((r) => a >= r.lo && a <= r.hi);
+  const regionAt = (a: number) => bus.find((r) => a >= r.lo && a <= r.hi);
   return Object.freeze({ name, locations: Object.freeze({ ...locations }), bus: Object.freeze(bus.map((r) => Object.freeze({ ...r }))), regionAt });
 }
 
 // ------------------------------------------------------------------ building expressions and statements
-function builder(machine) {
+function builder(machine: Machine): Builder {
   const freeze = Object.freeze;
-  const width = (e) => e.w;
-  const need = (cond, msg) => { if (!cond) throw new Error(msg); };
-  const op = (kind, args, extra = {}) => {
+  const width = (e: Expr) => e.w;
+  const need = (cond: unknown, msg: string) => { if (!cond) throw new Error(msg); };
+  const op = (kind: OpKind, args: Expr[], extra: { lo?: number; n?: number } = {}): OpExpr => {
     const d = OPS[kind];
     need(args.length === d.arity, `${kind}: ${args.length} operands`);
-    let w;
+    let w: number;
+    // the checks below run before w is used, so lo and n are numbers wherever they matter
     if (kind === 'ite') { need(args[0].w === 1 && args[1].w === args[2].w, 'ite: (1, w, w)'); w = args[1].w; }
-    else if (kind === 'slice') { need(extra.lo >= 0 && extra.lo + extra.n <= args[0].w, `slice ${extra.lo}+${extra.n} of ${args[0].w}`); w = extra.n; }
+    else if (kind === 'slice') { need(extra.lo! >= 0 && extra.lo! + extra.n! <= args[0].w, `slice ${extra.lo}+${extra.n} of ${args[0].w}`); w = extra.n!; }
     else if (kind === 'concat') { w = args[0].w + args[1].w; need(w <= MAXW, 'concat too wide'); }
-    else if (kind === 'zext' || kind === 'sext') { need(extra.n >= args[0].w && extra.n <= MAXW, `${kind} to ${extra.n}`); w = extra.n; }
+    else if (kind === 'zext' || kind === 'sext') { need(extra.n! >= args[0].w && extra.n! <= MAXW, `${kind} to ${extra.n}`); w = extra.n!; }
     else { if (d.same) need(args.every((a) => a.w === args[0].w), `${kind}: widths ${args.map(width)}`); w = d.w || args[0].w; }
     return freeze({ k: 'op', op: kind, a: freeze(args.slice()), w, ...extra });
   };
+  // the statement members are added below, after `temps`
   const b = {
-    c: (w, v) => { need(w >= 1 && w <= MAXW, `const width ${w}`); return freeze({ k: 'const', w, v: (v & mask(w)) >>> 0 }); },
-    loc: (name) => { const w = machine.locations[name]; need(w, `no location ${name}`); return freeze({ k: 'loc', name, w }); },
-    tmp: (name, w) => freeze({ k: 'tmp', name, w }),
-    imm: (i) => freeze({ k: 'imm', i, w: 8 }),
-    add: (x, y) => op('add', [x, y]), sub: (x, y) => op('sub', [x, y]),
-    and: (x, y) => op('and', [x, y]), or: (x, y) => op('or', [x, y]), xor: (x, y) => op('xor', [x, y]),
-    not: (x) => op('not', [x]), eq: (x, y) => op('eq', [x, y]), ult: (x, y) => op('ult', [x, y]),
-    ite: (c, x, y) => op('ite', [c, x, y]),
+    c: (w: number, v: number): ConstExpr => { need(w >= 1 && w <= MAXW, `const width ${w}`); return freeze({ k: 'const', w, v: (v & mask(w)) >>> 0 }); },
+    loc: (name: string): LocExpr => { const w = machine.locations[name]; need(w, `no location ${name}`); return freeze({ k: 'loc', name, w }); },
+    tmp: (name: string, w: number): TmpExpr => freeze({ k: 'tmp', name, w }),
+    imm: (i: number): ImmExpr => freeze({ k: 'imm', i, w: 8 }),
+    add: (x: Expr, y: Expr) => op('add', [x, y]), sub: (x: Expr, y: Expr) => op('sub', [x, y]),
+    and: (x: Expr, y: Expr) => op('and', [x, y]), or: (x: Expr, y: Expr) => op('or', [x, y]), xor: (x: Expr, y: Expr) => op('xor', [x, y]),
+    not: (x: Expr) => op('not', [x]), eq: (x: Expr, y: Expr) => op('eq', [x, y]), ult: (x: Expr, y: Expr) => op('ult', [x, y]),
+    ite: (c: Expr, x: Expr, y: Expr) => op('ite', [c, x, y]),
     // The builder folds two shapes as it builds them, so listings stay readable: a slice of a slice is one slice,
     // and a slice of a constant is a constant. Neither changes a value.
-    slice: (x, lo, n) => (x.k === 'op' && x.op === 'slice' ? op('slice', [x.a[0]], { lo: x.lo + lo, n })
+    slice: (x: Expr, lo: number, n: number): Expr => (x.k === 'op' && x.op === 'slice' ? op('slice', [x.a[0]], { lo: x.lo! + lo, n })
       : x.k === 'const' ? b.c(n, x.v >>> lo) : op('slice', [x], { lo, n })),
-    concat: (hi, lo) => op('concat', [hi, lo]),
-    zext: (x, n) => (x.w === n ? x : op('zext', [x], { n })),
-    sext: (x, n) => (x.w === n ? x : op('sext', [x], { n })),
-  };
+    concat: (hi: Expr, lo: Expr) => op('concat', [hi, lo]),
+    zext: (x: Expr, n: number): Expr => (x.w === n ? x : op('zext', [x], { n })),
+    sext: (x: Expr, n: number): Expr => (x.w === n ? x : op('sext', [x], { n })),
+  } as Builder;
   // statements; `let` records the temporary's width so later reads can be typed
-  const temps = new Map();
+  const temps = new Map<string, number>();
   b.let = (t, e) => { temps.set(t, e.w); return freeze({ s: 'let', t, e }); };
-  b.t = (t) => { need(temps.has(t), `temporary ${t} read before its let`); return b.tmp(t, temps.get(t)); };
+  b.t = (t) => { need(temps.has(t), `temporary ${t} read before its let`); return b.tmp(t, temps.get(t)!); };
   b.set = (name, e) => { const w = machine.locations[name]; need(w === e.w, `set ${name}: width ${e.w}, location ${w}`); return freeze({ s: 'set', name, e }); };
   b.ifetch = (i) => freeze({ s: 'ifetch', i });
   b.load = (t, addr) => { need(addr.w === 16, 'load address must be 16 bits'); temps.set(t, 8); return freeze({ s: 'load', t, a: addr }); };
@@ -98,12 +219,14 @@ function builder(machine) {
 
 // A template: an id, a mnemonic, its length in bytes, the opcode bytes the decoder reads (their ifetches form
 // `fetch`), and the body. Statement ids are paths into the template: `body/3`, `body/2/then/0`.
-function template({ id, mnemonic, length, fetch, body }) {
+function template({ id, mnemonic, length, fetch, body }: {
+  id: string; mnemonic: string; length: number; fetch: readonly IfetchStmt[]; body: readonly Stmt[];
+}): Template {
   return Object.freeze({ id, mnemonic, length, fetch: Object.freeze(fetch.slice()), body: Object.freeze(body.slice()) });
 }
 
 // ------------------------------------------------------------------ evaluating
-function evalExpr(e, env) {
+function evalExpr(e: Expr, env: EvalEnv): number {
   switch (e.k) {
     case 'const': return e.v;
     case 'loc': return env.st[e.name];
@@ -121,7 +244,7 @@ function evalExpr(e, env) {
     case 'eq': return evalExpr(a[0], env) === evalExpr(a[1], env) ? 1 : 0;
     case 'ult': return evalExpr(a[0], env) < evalExpr(a[1], env) ? 1 : 0;
     case 'ite': return evalExpr(a[0], env) ? evalExpr(a[1], env) : evalExpr(a[2], env);
-    case 'slice': return (evalExpr(a[0], env) >>> e.lo) & m;
+    case 'slice': return (evalExpr(a[0], env) >>> e.lo!) & m;
     case 'concat': return ((evalExpr(a[0], env) << a[1].w) | evalExpr(a[1], env)) >>> 0;
     case 'zext': return evalExpr(a[0], env);
     case 'sext': { const x = evalExpr(a[0], env), w = a[0].w; return ((x & (1 << (w - 1))) ? (x | (~mask(w) & m)) : x) >>> 0; }
@@ -131,7 +254,7 @@ function evalExpr(e, env) {
 
 // Runs statements. `io` supplies the bus: read(addr, cycle, kind) -> byte and write(addr, value, cycle).
 // `env.pc0` is the instruction's first address; ifetch(i) reads pc0 + i. Returns nothing; env.cyc advances.
-function execStmts(stmts, env, io) {
+function execStmts(stmts: readonly Stmt[], env: ExecEnv, io: Io): void {
   for (const s of stmts) {
     switch (s.s) {
       case 'let': env.tmp[s.t] = evalExpr(s.e, env); break;
@@ -141,7 +264,7 @@ function execStmts(stmts, env, io) {
       case 'store': io.write(evalExpr(s.a, env), evalExpr(s.v, env), env.cyc++); break;
       case 'tick': env.cyc += s.n; break;
       case 'if': execStmts(evalExpr(s.c, env) ? s.then : s.else, env, io); break;
-      default: throw new Error(`exec: ${s.s}`);
+      default: throw new Error(`exec: ${(s as Stmt).s}`);
     }
   }
 }
@@ -149,9 +272,9 @@ function execStmts(stmts, env, io) {
 // ------------------------------------------------------------------ compiling to JavaScript
 // The same meaning, as a JavaScript function (st, io, pc0, imm) -> cycles. The evaluator above is the
 // definition; this is its predecoded twin, and checks hold the two to the same results.
-function compileStmts(stmts) {
+function compileStmts(stmts: readonly Stmt[]): { src: string; fn: CompiledStmts } {
   let src = '', n = 0;
-  const ex = (e) => {
+  const ex = (e: Expr): string => {
     switch (e.k) {
       case 'const': return String(e.v);
       case 'loc': return `st.${e.name}`;
@@ -176,8 +299,8 @@ function compileStmts(stmts) {
     }
     throw new Error(`compile: ${e.op}`);
   };
-  const temps = new Set();
-  const walk = (ss, ind) => {
+  const temps = new Set<string>();
+  const walk = (ss: readonly Stmt[], ind: string) => {
     for (const s of ss) {
       switch (s.s) {
         case 'let': temps.add(s.t); src += `${ind}t_${s.t} = ${ex(s.e)};\n`; break;
@@ -193,19 +316,21 @@ function compileStmts(stmts) {
   walk(stmts, '  ');
   const decl = [...temps].map((t) => `t_${t} = 0`).concat(Array.from({ length: n }, (_, i) => `x${i} = 0`));
   const body = `${decl.length ? `  let ${decl.join(', ')};\n` : ''}${src}  return cyc;\n`;
-  return { src: body, fn: new Function('st', 'io', 'pc0', 'imm', 'cyc', body) };
+  return { src: body, fn: new Function('st', 'io', 'pc0', 'imm', 'cyc', body) as CompiledStmts };
 }
 
 // ------------------------------------------------------------------ analyses
 // Every location read, every operand byte read, and the most loads on any path. A location counts as read
 // if any expression on any path reads it (a read after a write on every path would also count: conservative).
-function readSet(tpl) {
-  const locs = new Set(), imms = new Set();
-  const ex = (e) => { if (e.k === 'loc') locs.add(e.name); else if (e.k === 'imm') imms.add(e.i); else if (e.k === 'op') e.a.forEach(ex); };
-  const loads = (ss) => {
+function readSet(tpl: Template): { locs: string[]; imms: number[]; maxLoads: number } {
+  const locs = new Set<string>(), imms = new Set<number>();
+  const ex = (e: Expr) => { if (e.k === 'loc') locs.add(e.name); else if (e.k === 'imm') imms.add(e.i); else if (e.k === 'op') e.a.forEach(ex); };
+  const loads = (ss: readonly Stmt[]) => {
     let n = 0;
     for (const s of ss) {
-      if (s.e) ex(s.e); if (s.a) ex(s.a); if (s.v) ex(s.v); if (s.c) ex(s.c);
+      // every expression a statement holds, whatever its kind (e, a, v, c)
+      const x = s as { e?: Expr; a?: Expr; v?: Expr; c?: Expr };
+      if (x.e) ex(x.e); if (x.a) ex(x.a); if (x.v) ex(x.v); if (x.c) ex(x.c);
       if (s.s === 'load') n++;
       if (s.s === 'if') n += Math.max(loads(s.then), loads(s.else));
     }
@@ -216,23 +341,23 @@ function readSet(tpl) {
 }
 
 // Every location written on any path.
-function writeSet(tpl) {
-  const out = new Set();
-  const walk = (ss) => { for (const s of ss) { if (s.s === 'set') out.add(s.name); if (s.s === 'if') { walk(s.then); walk(s.else); } } };
+function writeSet(tpl: Template): string[] {
+  const out = new Set<string>();
+  const walk = (ss: readonly Stmt[]) => { for (const s of ss) { if (s.s === 'set') out.add(s.name); if (s.s === 'if') { walk(s.then); walk(s.else); } } };
   walk(tpl.body);
   return [...out].sort();
 }
 
 // The M-cycle at which each timed statement runs, on every path through the body: [{choice, events, cycles}].
 // `choice` spells the branch taken at each if, in order (T or F); an event is {id, kind, cycle, n}.
-function timing(tpl) {
-  const join = (a, x, tag) => ({ choice: a.choice + tag + x.choice, events: a.events.concat(x.events.map((ev) => ({ ...ev, cycle: ev.cycle + a.cycles }))), cycles: a.cycles + x.cycles });
-  const seq = (ss, prefix) => {
-    let alts = [{ choice: '', events: [], cycles: 0 }];
+function timing(tpl: Template): TimedPath[] {
+  const join = (a: TimedPath, x: TimedPath, tag: string): TimedPath => ({ choice: a.choice + tag + x.choice, events: a.events.concat(x.events.map((ev) => ({ ...ev, cycle: ev.cycle + a.cycles }))), cycles: a.cycles + x.cycles });
+  const seq = (ss: readonly Stmt[], prefix: string): TimedPath[] => {
+    let alts: TimedPath[] = [{ choice: '', events: [], cycles: 0 }];
     ss.forEach((s, i) => {
       const id = `${prefix}/${i}`;
       if (s.s === 'if') {
-        const t = seq(s.then, `${id}/then`), e = seq(s.else, `${id}/else`), next = [];
+        const t = seq(s.then, `${id}/then`), e = seq(s.else, `${id}/else`), next: TimedPath[] = [];
         for (const a of alts) { for (const x of t) next.push(join(a, x, 'T')); for (const x of e) next.push(join(a, x, 'F')); }
         alts = next;
         return;
@@ -242,19 +367,19 @@ function timing(tpl) {
     });
     return alts;
   };
-  const head = { choice: '', events: tpl.fetch.map((s, i) => ({ id: `fetch/${i}`, kind: 'ifetch', cycle: i, n: 1 })), cycles: tpl.fetch.length };
+  const head: TimedPath = { choice: '', events: tpl.fetch.map((s, i) => ({ id: `fetch/${i}`, kind: 'ifetch', cycle: i, n: 1 })), cycles: tpl.fetch.length };
   return seq(tpl.body, 'body').map((x) => join(head, x, ''));
 }
 
 // The effect class of each bus access whose address is a constant, given constant operand bytes.
-function effectOf(machine, addr, dir) {
-  const r = machine.regionAt(addr & 0xffff);
+function effectOf(machine: Machine, addr: number, dir: 'read' | 'write'): { region: string; cls: EffectClass } {
+  const r = machine.regionAt(addr & 0xffff)!; // the bus map covers every 16-bit address (defineMachine checks)
   return { region: r.name, cls: dir === 'read' ? r.read : r.write };
 }
 
 // ------------------------------------------------------------------ printing
-const INFIX = { add: '+', sub: '-', and: '&', or: '|', xor: '^', eq: '==', ult: '<u' };
-function show(e) {
+const INFIX: Partial<Record<OpKind, string>> = { add: '+', sub: '-', and: '&', or: '|', xor: '^', eq: '==', ult: '<u' };
+function show(e: Expr): string {
   switch (e.k) {
     case 'const': return e.w === 1 ? String(e.v) : e.v > 9 ? `0x${e.v.toString(16).toUpperCase()}` : String(e.v);
     case 'loc': return e.name;
@@ -265,15 +390,15 @@ function show(e) {
   switch (e.op) {
     case 'not': return `~${show(e.a[0])}`;
     case 'ite': return `(${show(e.a[0])} ? ${show(e.a[1])} : ${show(e.a[2])})`;
-    case 'slice': return e.n === 1 ? `${show(e.a[0])}[${e.lo}]` : `${show(e.a[0])}[${e.lo + e.n - 1}:${e.lo}]`;
+    case 'slice': return e.n === 1 ? `${show(e.a[0])}[${e.lo}]` : `${show(e.a[0])}[${e.lo! + e.n! - 1}:${e.lo}]`;
     case 'concat': return `{${show(e.a[0])}, ${show(e.a[1])}}`;
     case 'zext': return `zext${e.n}(${show(e.a[0])})`;
     case 'sext': return `sext${e.n}(${show(e.a[0])})`;
   }
   return e.op;
 }
-function showStmts(ss, ind = '  ') {
-  const out = [];
+function showStmts(ss: readonly Stmt[], ind = '  '): string[] {
+  const out: string[] = [];
   for (const s of ss) {
     switch (s.s) {
       case 'let': out.push(`${ind}let ${s.t} = ${show(s.e)}`); break;
@@ -290,7 +415,7 @@ function showStmts(ss, ind = '  ') {
   }
   return out;
 }
-function showTemplate(tpl) {
+function showTemplate(tpl: Template): string {
   // a machine-step template has no bytes and no decode
   if (!tpl.fetch.length) return [`${tpl.id}  ${tpl.mnemonic}`, ...showStmts(tpl.body)].join('\n');
   const lines = [`${tpl.id}  ${tpl.mnemonic}  (${tpl.length} byte${tpl.length > 1 ? 's' : ''})`];

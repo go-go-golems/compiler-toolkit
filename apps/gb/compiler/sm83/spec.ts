@@ -7,6 +7,7 @@
 // pointing past the instruction, so `PC` in a body is the address of the next instruction.
 
 import * as S from '../sem/core.ts';
+import type { Expr, Stmt, Template } from '../sem/core.ts';
 
 const machine = S.defineMachine({
   name: 'sm83-dmg-mbc1',
@@ -38,26 +39,30 @@ const { set, ifetch, load, store, tick } = b;
 const t = b.t, let_ = b.let, if_ = b.if;
 
 // ------------------------------------------------------------------ vocabulary
-const c1 = (v) => c(1, v), c8 = (v) => c(8, v), c16 = (v) => c(16, v);
+const c1 = (v: number) => c(1, v), c8 = (v: number) => c(8, v), c16 = (v: number) => c(16, v);
 const R8 = ['B', 'C', 'D', 'E', 'H', 'L', '[HL]', 'A']; // operand field r, three bits
-const pair = (hi, lo) => concat(loc(hi), loc(lo));
-const setPair = (hi, lo, e) => [set(hi, slice(e, 8, 8)), set(lo, slice(e, 0, 8))];
-const R16 = [['B', 'C'], ['D', 'E'], ['H', 'L'], 'SP']; // BC DE HL SP
-const R16STK = [['B', 'C'], ['D', 'E'], ['H', 'L'], ['A', 'F']]; // PUSH and POP: AF in place of SP
-const r16 = (i) => (R16[i] === 'SP' ? loc('SP') : pair(...R16[i]));
-const setR16 = (i, e) => (R16[i] === 'SP' ? [set('SP', e)] : setPair(...R16[i], e));
-const name16 = (i) => (R16[i] === 'SP' ? 'SP' : R16[i].join(''));
+const pair = (hi: string, lo: string) => concat(loc(hi), loc(lo));
+const setPair = (hi: string, lo: string, e: Expr) => [set(hi, slice(e, 8, 8)), set(lo, slice(e, 0, 8))];
+type RegPair = readonly [string, string];
+const R16: readonly (RegPair | 'SP')[] = [['B', 'C'], ['D', 'E'], ['H', 'L'], 'SP']; // BC DE HL SP
+const R16STK: readonly RegPair[] = [['B', 'C'], ['D', 'E'], ['H', 'L'], ['A', 'F']]; // PUSH and POP: AF in place of SP
+// (R16[i] is a pair wherever it is not 'SP'; TypeScript does not narrow R16[i] through the comparison)
+const r16 = (i: number) => (R16[i] === 'SP' ? loc('SP') : pair(...(R16[i] as RegPair)));
+const setR16 = (i: number, e: Expr) => (R16[i] === 'SP' ? [set('SP', e)] : setPair(...(R16[i] as RegPair), e));
+const name16 = (i: number) => (R16[i] === 'SP' ? 'SP' : (R16[i] as RegPair).join(''));
 const HL = () => pair('H', 'L');
 const PC = () => loc('PC'), SP = () => loc('SP');
 const imm16 = () => concat(imm(2), imm(1)); // little-endian: the second operand byte is the high one
 const F = () => concat(concat(concat(concat(loc('FZ'), loc('FN')), loc('FH')), loc('FC')), c(4, 0));
 const COND = ['NZ', 'Z', 'NC', 'C'];
-const cond = (cc) => [eq(loc('FZ'), c1(0)), loc('FZ'), eq(loc('FC'), c1(0)), loc('FC')][cc];
-const hex2 = (n) => n.toString(16).toUpperCase().padStart(2, '0');
-const isZero = (e) => eq(e, c(e.w, 0));
+const cond = (cc: number) => [eq(loc('FZ'), c1(0)), loc('FZ'), eq(loc('FC'), c1(0)), loc('FC')][cc];
+const hex2 = (n: number) => n.toString(16).toUpperCase().padStart(2, '0');
+const isZero = (e: Expr) => eq(e, c(e.w, 0));
 
+/** a flag's new value: a constant bit, or an expression */
+type FlagValue = number | Expr;
 // The flags an instruction sets. A flag left undefined is unaffected; it is neither read nor written.
-const flags = ({ z, n, h, cy }) => [
+const flags = ({ z, n, h, cy }: { z?: FlagValue; n?: FlagValue; h?: FlagValue; cy?: FlagValue }) => [
   ...(z !== undefined ? [set('FZ', typeof z === 'number' ? c1(z) : z)] : []),
   ...(n !== undefined ? [set('FN', typeof n === 'number' ? c1(n) : n)] : []),
   ...(h !== undefined ? [set('FH', typeof h === 'number' ? c1(h) : h)] : []),
@@ -65,17 +70,17 @@ const flags = ({ z, n, h, cy }) => [
 ];
 
 // Reading and writing an 8-bit operand. (HL) is a bus access, so reading it is a statement that takes a cycle.
-const readR8 = (r, tname) => (r === 6 ? [load(tname, HL())] : [let_(tname, loc(R8[r]))]);
-const writeR8 = (r, e) => (r === 6 ? [store(HL(), e)] : [set(R8[r], e)]);
+const readR8 = (r: number, tname: string): Stmt[] => (r === 6 ? [load(tname, HL())] : [let_(tname, loc(R8[r]))]);
+const writeR8 = (r: number, e: Expr): Stmt[] => (r === 6 ? [store(HL(), e)] : [set(R8[r], e)]);
 
 // ------------------------------------------------------------------ arithmetic and logic on A
 // Each returns the statements that compute A op v and its flags; v is an 8-bit expression.
-const carry4 = (x, y, cin) => {
+const carry4 = (x: Expr, y: Expr, cin: Expr) => {
   const sum = add(zext(slice(x, 0, 4), 5), zext(slice(y, 0, 4), 5));
   return slice(cin.k === 'const' && cin.v === 0 ? sum : add(sum, zext(cin, 5)), 4, 1);
 };
-const ALU = ['ADD', 'ADC', 'SUB', 'SBC', 'AND', 'XOR', 'OR', 'CP'];
-function alu(k, v) {
+const ALU = ['ADD', 'ADC', 'SUB', 'SBC', 'AND', 'XOR', 'OR', 'CP'] as const;
+function alu(k: number, v: Expr): Stmt[] {
   const A = loc('A');
   switch (ALU[k]) {
     case 'ADD': case 'ADC': {
@@ -86,7 +91,7 @@ function alu(k, v) {
     }
     case 'SUB': case 'SBC': case 'CP': {
       const cin = ALU[k] === 'SBC' ? loc('FC') : c1(0);
-      const withC = ALU[k] === 'SBC', plusC = (e, w) => (withC ? add(e, zext(cin, w)) : e);
+      const withC = ALU[k] === 'SBC', plusC = (e: Expr, w: number) => (withC ? add(e, zext(cin, w)) : e);
       const borrow4 = ult(zext(slice(A, 0, 4), 5), plusC(zext(slice(v, 0, 4), 5), 5));
       const borrow8 = ult(zext(A, 9), plusC(zext(v, 9), 9));
       return [let_('r', withC ? sub(sub(A, v), zext(cin, 8)) : sub(A, v)), let_('h', borrow4), let_('cy', borrow8),
@@ -100,8 +105,8 @@ function alu(k, v) {
 
 // ------------------------------------------------------------------ rotates and shifts
 // `rot(k, v)` gives the result and the bit shifted out, for the eight CB operations (k = 0..7).
-const ROT = ['RLC', 'RRC', 'RL', 'RR', 'SLA', 'SRA', 'SWAP', 'SRL'];
-function rot(k, v) {
+const ROT = ['RLC', 'RRC', 'RL', 'RR', 'SLA', 'SRA', 'SWAP', 'SRL'] as const;
+function rot(k: number, v: Expr): { r: Expr; out: Expr } {
   const b7 = slice(v, 7, 1), b0 = slice(v, 0, 1), lo7 = slice(v, 0, 7), hi7 = slice(v, 1, 7), fc = loc('FC');
   switch (ROT[k]) {
     case 'RLC': return { r: concat(lo7, b7), out: b7 };
@@ -116,7 +121,7 @@ function rot(k, v) {
 }
 
 // ------------------------------------------------------------------ the stack
-const push16 = (e) => [store(sub(SP(), c16(1)), slice(e, 8, 8)), store(sub(SP(), c16(2)), slice(e, 0, 8)), set('SP', sub(SP(), c16(2)))];
+const push16 = (e: Expr) => [store(sub(SP(), c16(1)), slice(e, 8, 8)), store(sub(SP(), c16(2)), slice(e, 0, 8)), set('SP', sub(SP(), c16(2)))];
 const pop16 = () => [load('lo', SP()), load('hi', add(SP(), c16(1))), set('SP', add(SP(), c16(2)))];
 const popped = () => concat(t('hi'), t('lo'));
 
@@ -125,10 +130,10 @@ const spPlus = () => [let_('e', imm(1)), let_('r', add(SP(), sext(t('e'), 16)))]
 const spFlags = () => flags({ z: 0, n: 0, h: carry4(slice(SP(), 0, 8), t('e'), c1(0)), cy: slice(add(zext(slice(SP(), 0, 8), 9), zext(t('e'), 9)), 8, 1) });
 
 // ------------------------------------------------------------------ one-byte opcodes
-function base(op) {
+function base(op: number): Template {
   b.reset();
   const x = op >> 6, y = (op >> 3) & 7, z = op & 7, p = y >> 1, q = y & 1;
-  const T = (mnemonic, length, body) => S.template({ id: `op:${hex2(op)}`, mnemonic, length, fetch: [ifetch(0)], body });
+  const T = (mnemonic: string, length: number, body: Stmt[]) => S.template({ id: `op:${hex2(op)}`, mnemonic, length, fetch: [ifetch(0)], body });
   const ILLEGAL = [0xd3, 0xdb, 0xdd, 0xe3, 0xe4, 0xeb, 0xec, 0xed, 0xf4, 0xfc, 0xfd];
   if (ILLEGAL.includes(op)) return T(`illegal ${hex2(op)}`, 1, [set('MODE', c(2, 3))]);
 
@@ -237,10 +242,10 @@ function base(op) {
 }
 
 // ------------------------------------------------------------------ CB-prefixed opcodes
-function prefixed(op) {
+function prefixed(op: number): Template {
   b.reset();
   const x = op >> 6, y = (op >> 3) & 7, z = op & 7;
-  const T = (mnemonic, body) => S.template({ id: `cb:${hex2(op)}`, mnemonic, length: 2, fetch: [ifetch(0), ifetch(1)], body });
+  const T = (mnemonic: string, body: Stmt[]) => S.template({ id: `cb:${hex2(op)}`, mnemonic, length: 2, fetch: [ifetch(0), ifetch(1)], body });
   if (x === 0) {
     const read = readR8(z, 'v');
     const { r, out } = rot(y, t('v'));
@@ -252,11 +257,13 @@ function prefixed(op) {
 }
 
 // ------------------------------------------------------------------ the table and the decoder
-const templates = new Map();
+/** all 511 templates by id: `op:XX` for the one-byte opcodes, `cb:XX` for the CB-prefixed ones */
+const templates = new Map<string, Template>();
 for (let op = 0; op < 256; op++) if (op !== 0xcb) templates.set(`op:${hex2(op)}`, base(op));
 for (let op = 0; op < 256; op++) templates.set(`cb:${hex2(op)}`, prefixed(op));
 
 // The decoder reads opcode bytes only: one, or two after the prefix. Operand bytes belong to the body.
-const decode = (b0, b1) => (b0 === 0xcb ? templates.get(`cb:${hex2(b1)}`) : templates.get(`op:${hex2(b0)}`));
+// b1 is read only after the prefix; the result is undefined for b0 = 0xCB alone.
+const decode = (b0: number, b1?: number) => (b0 === 0xcb ? templates.get(`cb:${hex2(b1!)}`) : templates.get(`op:${hex2(b0)}`));
 
 export { machine, templates, decode, R8, ALU, ROT, COND, hex2 };

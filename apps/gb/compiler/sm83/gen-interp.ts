@@ -1,14 +1,15 @@
-// gen-interp.js — writes runtime/gen/interp_ops.inc, the interpreter's cases, from the table in sm83.js.
+// gen-interp.ts — writes runtime/gen/interp_ops.inc, the interpreter's cases, from the table in sm83.ts.
 // From: lab recomp/gen-interp.js (GBRV-001).
-//   node compiler/sm83/gen-interp.js [out]
+//   node compiler/sm83/gen-interp.ts [out]
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as S from './sm83.ts';
+import type { Entry } from './sm83.ts';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 
-function caseOf(e, indent) {
+function caseOf(e: Entry, indent: string) {
   let code = S.interpSnippet(e).replace(/\bNEXT\b/g, `(uint16_t)(pc + ${e.len})`);
   const pre = [];
   const operandAt = e.cb ? null : 1;

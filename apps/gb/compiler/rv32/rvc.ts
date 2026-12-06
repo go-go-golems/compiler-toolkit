@@ -1,4 +1,4 @@
-// rvc.js — compressed instructions (RV32C) for encode.js, and the choice GNU as makes between a compressed and a full
+// rvc.ts — compressed instructions (RV32C) for encode.ts, and the choice GNU as makes between a compressed and a full
 // encoding for each line of the lab's assembler text (hir/ours/asm.js; GBRV-006 phase 1).
 // From: lab hir/p4/rvc.js (GBRV-006 phase 1).
 //
@@ -10,7 +10,7 @@
 //   - `addi sp, sp, -16` is c.addi (its entry precedes c.addi16sp); `addi rd, rs, 0` is c.mv when rd, rs != zero;
 //   - `li` beyond 12 bits is gas's load_const, which assembles `lui` and `addi` as text, each compressed if it can be;
 //   - no Zcb (-march=rv32imafc_zicsr_zifencei): lbu, lhu, sb, sh, mul, zext.b have no compressed form.
-// Branches and jumps (c.beqz, c.bnez, c.j) and calls (c.jal) depend on addresses: encode.js decides those.
+// Branches and jumps (c.beqz, c.bnez, c.j) and calls (c.jal) depend on addresses: encode.ts decides those.
 //
 //   form(mi) -> [[bytes, word], ...]     the encoding of one address-independent machine instruction as `as` makes it
 //                                        from asm.js's text with `.option rvc` (bytes 2 or 4 per instruction)
@@ -18,62 +18,70 @@
 //   cj(imm), cbeqz(rs1, imm), cbnez(rs1, imm), cjal(imm)  the address-dependent compressed encodings
 //   isC(r): r is one of x8-x15 (the registers of the 3-bit fields)
 import * as ISA from './isa.ts';
+import type { Fields, Insn, MInst, Reg } from './isa.ts';
 
-const isC = (r) => r >= 8 && r <= 15;
-const b = (x, n) => (x >> n) & 1;
-const f = (x, lo, n) => (x >> lo) & ((1 << n) - 1);
-const s6 = (k) => k >= -32 && k <= 31;
+/** one encoded instruction: its size in bytes (2 compressed, 4 full) and its bits */
+export type Piece = [n: 2 | 4, word: number];
 
+const isC = (r: Reg) => r >= 8 && r <= 15;
+const b = (x: number, n: number) => (x >> n) & 1;
+const f = (x: number, lo: number, n: number) => (x >> lo) & ((1 << n) - 1);
+const s6 = (k: number) => k >= -32 && k <= 31;
+
+type Rd = Reg;
+type Rs = Reg;
+type K = number;
 // ------------------------------------------------------------------ RV32C encodings (operands already checked)
 const E = {
-  addi4spn: (rd, k) => (f(k, 4, 2) << 11) | (f(k, 6, 4) << 7) | (b(k, 2) << 6) | (b(k, 3) << 5) | ((rd - 8) << 2),
-  lw: (rd, rs1, k) => (2 << 13) | (f(k, 3, 3) << 10) | ((rs1 - 8) << 7) | (b(k, 2) << 6) | (b(k, 6) << 5) | ((rd - 8) << 2),
-  sw: (rs2, rs1, k) => (6 << 13) | (f(k, 3, 3) << 10) | ((rs1 - 8) << 7) | (b(k, 2) << 6) | (b(k, 6) << 5) | ((rs2 - 8) << 2),
+  addi4spn: (rd: Rd, k: K) => (f(k, 4, 2) << 11) | (f(k, 6, 4) << 7) | (b(k, 2) << 6) | (b(k, 3) << 5) | ((rd - 8) << 2),
+  lw: (rd: Rd, rs1: Rs, k: K) => (2 << 13) | (f(k, 3, 3) << 10) | ((rs1 - 8) << 7) | (b(k, 2) << 6) | (b(k, 6) << 5) | ((rd - 8) << 2),
+  sw: (rs2: Rs, rs1: Rs, k: K) => (6 << 13) | (f(k, 3, 3) << 10) | ((rs1 - 8) << 7) | (b(k, 2) << 6) | (b(k, 6) << 5) | ((rs2 - 8) << 2),
   nop: () => 0x0001,
-  addi: (rd, k) => (b(k, 5) << 12) | (rd << 7) | (f(k, 0, 5) << 2) | 1,
-  li: (rd, k) => (2 << 13) | (b(k, 5) << 12) | (rd << 7) | (f(k, 0, 5) << 2) | 1,
-  addi16sp: (k) => (3 << 13) | (b(k, 9) << 12) | (2 << 7) | (b(k, 4) << 6) | (b(k, 6) << 5) | (f(k, 7, 2) << 3) | (b(k, 5) << 2) | 1,
-  lui: (rd, v) => (3 << 13) | (b(v, 5) << 12) | (rd << 7) | (f(v, 0, 5) << 2) | 1,
-  srli: (rd, sh) => (4 << 13) | (b(sh, 5) << 12) | ((rd - 8) << 7) | (f(sh, 0, 5) << 2) | 1,
-  srai: (rd, sh) => (4 << 13) | (b(sh, 5) << 12) | (1 << 10) | ((rd - 8) << 7) | (f(sh, 0, 5) << 2) | 1,
-  andi: (rd, k) => (4 << 13) | (b(k, 5) << 12) | (2 << 10) | ((rd - 8) << 7) | (f(k, 0, 5) << 2) | 1,
-  ca: (op2, rd, rs2) => (0x23 << 10) | ((rd - 8) << 7) | (op2 << 5) | ((rs2 - 8) << 2) | 1, // sub 0, xor 1, or 2, and 3
-  slli: (rd, sh) => (b(sh, 5) << 12) | (rd << 7) | (f(sh, 0, 5) << 2) | 2,
-  lwsp: (rd, k) => (2 << 13) | (b(k, 5) << 12) | (rd << 7) | (f(k, 2, 3) << 4) | (f(k, 6, 2) << 2) | 2,
-  jr: (rs1) => (8 << 12) | (rs1 << 7) | 2,
-  mv: (rd, rs2) => (8 << 12) | (rd << 7) | (rs2 << 2) | 2,
+  addi: (rd: Rd, k: K) => (b(k, 5) << 12) | (rd << 7) | (f(k, 0, 5) << 2) | 1,
+  li: (rd: Rd, k: K) => (2 << 13) | (b(k, 5) << 12) | (rd << 7) | (f(k, 0, 5) << 2) | 1,
+  addi16sp: (k: K) => (3 << 13) | (b(k, 9) << 12) | (2 << 7) | (b(k, 4) << 6) | (b(k, 6) << 5) | (f(k, 7, 2) << 3) | (b(k, 5) << 2) | 1,
+  lui: (rd: Rd, v: number) => (3 << 13) | (b(v, 5) << 12) | (rd << 7) | (f(v, 0, 5) << 2) | 1,
+  srli: (rd: Rd, sh: number) => (4 << 13) | (b(sh, 5) << 12) | ((rd - 8) << 7) | (f(sh, 0, 5) << 2) | 1,
+  srai: (rd: Rd, sh: number) => (4 << 13) | (b(sh, 5) << 12) | (1 << 10) | ((rd - 8) << 7) | (f(sh, 0, 5) << 2) | 1,
+  andi: (rd: Rd, k: K) => (4 << 13) | (b(k, 5) << 12) | (2 << 10) | ((rd - 8) << 7) | (f(k, 0, 5) << 2) | 1,
+  ca: (op2: number, rd: Rd, rs2: Rs) => (0x23 << 10) | ((rd - 8) << 7) | (op2 << 5) | ((rs2 - 8) << 2) | 1, // sub 0, xor 1, or 2, and 3
+  slli: (rd: Rd, sh: number) => (b(sh, 5) << 12) | (rd << 7) | (f(sh, 0, 5) << 2) | 2,
+  lwsp: (rd: Rd, k: K) => (2 << 13) | (b(k, 5) << 12) | (rd << 7) | (f(k, 2, 3) << 4) | (f(k, 6, 2) << 2) | 2,
+  jr: (rs1: Rs) => (8 << 12) | (rs1 << 7) | 2,
+  mv: (rd: Rd, rs2: Rs) => (8 << 12) | (rd << 7) | (rs2 << 2) | 2,
   ebreak: () => 0x9002,
-  add: (rd, rs2) => (9 << 12) | (rd << 7) | (rs2 << 2) | 2,
-  swsp: (rs2, k) => (6 << 13) | (f(k, 2, 4) << 9) | (f(k, 6, 2) << 7) | (rs2 << 2) | 2,
+  add: (rd: Rd, rs2: Rs) => (9 << 12) | (rd << 7) | (rs2 << 2) | 2,
+  swsp: (rs2: Rs, k: K) => (6 << 13) | (f(k, 2, 4) << 9) | (f(k, 6, 2) << 7) | (rs2 << 2) | 2,
 };
-const CA = { sub: 0, xor: 1, or: 2, and: 3 };
+/** the CA format's operations: op2 */
+const CA: Readonly<Partial<Record<string, number>>> = { sub: 0, xor: 1, or: 2, and: 3 };
 
 // the reaches of the compressed jumps and branches (riscv.h VALID_CJTYPE_IMM, VALID_CBTYPE_IMM)
-const cjOk = (k) => (k & 1) === 0 && k >= -2048 && k <= 2046;
-const cbOk = (k) => (k & 1) === 0 && k >= -256 && k <= 254;
-function cjImm(k) {
+const cjOk = (k: number) => (k & 1) === 0 && k >= -2048 && k <= 2046;
+const cbOk = (k: number) => (k & 1) === 0 && k >= -256 && k <= 254;
+function cjImm(k: number) {
   if (!cjOk(k)) throw new Error(`rvc: compressed jump to ${k} bytes away is out of range`);
   return (b(k, 11) << 12) | (b(k, 4) << 11) | (f(k, 8, 2) << 9) | (b(k, 10) << 8) | (b(k, 6) << 7) | (b(k, 7) << 6) | (f(k, 1, 3) << 3) | (b(k, 5) << 2);
 }
-function cbImm(k) {
+function cbImm(k: number) {
   if (!cbOk(k)) throw new Error(`rvc: compressed branch to ${k} bytes away is out of range`);
   return (b(k, 8) << 12) | (f(k, 3, 2) << 10) | (f(k, 6, 2) << 5) | (f(k, 1, 2) << 3) | (b(k, 5) << 2);
 }
-const cj = (k) => (5 << 13) | cjImm(k) | 1;
-const cjal = (k) => (1 << 13) | cjImm(k) | 1;
-const cbeqz = (rs1, k) => (6 << 13) | cbImm(k) | ((rs1 - 8) << 7) | 1;
-const cbnez = (rs1, k) => (7 << 13) | cbImm(k) | ((rs1 - 8) << 7) | 1;
+const cj = (k: number) => (5 << 13) | cjImm(k) | 1;
+const cjal = (k: number) => (1 << 13) | cjImm(k) | 1;
+const cbeqz = (rs1: Reg, k: number) => (6 << 13) | cbImm(k) | ((rs1 - 8) << 7) | 1;
+const cbnez = (rs1: Reg, k: number) => (7 << 13) | cbImm(k) | ((rs1 - 8) << 7) | 1;
 
 // ------------------------------------------------------------------ GNU as's choice, entry by entry
-const W = (mi) => [4, ISA.encode(mi)];
-const H = (h) => [2, h];
+const W = (mi: Insn): Piece => [4, ISA.encode(mi)];
+const H = (h: number): Piece => [2, h];
 
 // `lui rd, V` (V the 20-bit field): c.lui when rd is not zero or sp and V is a nonzero 6-bit signed value
-const cluiOk = (rd, v) => rd !== 0 && rd !== 2 && ((v > 0 && v < 32) || (v >= 0xfffe0 && v <= 0xfffff));
-const lui = (rd, v) => (cluiOk(rd, v) ? H(E.lui(rd, v)) : W({ op: 'lui', rd, imm: v }));
+const cluiOk = (rd: Reg, v: number) => rd !== 0 && rd !== 2 && ((v > 0 && v < 32) || (v >= 0xfffe0 && v <= 0xfffff));
+const lui = (rd: Reg, v: number) => (cluiOk(rd, v) ? H(E.lui(rd, v)) : W({ op: 'lui', rd, imm: v }));
 
 // `addi rd, rs, k`: the table's entries in order
-function addi(rd, rs, k) {
+function addi(rd: Reg, rs: Reg, k: number): Piece {
   if (isC(rd) && rs === 2 && k > 0 && k < 1024 && (k & 3) === 0) return H(E.addi4spn(rd, k)); // Ct,Cc,CK
   if (rd !== 0 && rs === rd && k !== 0 && s6(k)) return H(E.addi(rd, k)); // d,CU,Cj
   if (rd === 0 && rs === 0 && k === 0) return H(E.nop()); // d,CU,z (match_c_nop)
@@ -84,26 +92,26 @@ function addi(rd, rs, k) {
 }
 
 // `li rd, k`: c.lui (d,Cv), c.li (d,Co), addi (d,j), else load_const: lui and/or addi, each assembled as text
-function li(rd, k) {
+function li(rd: Reg, k: number): Piece[] {
   k |= 0;
   if ((k & 0xfff) === 0 && cluiOk(rd, k >>> 12)) return [H(E.lui(rd, k >>> 12))];
   if (rd !== 0 && s6(k)) return [H(E.li(rd, k))];
   if (ISA.fits12(k)) return [W({ op: 'addi', rd, rs1: 0, imm: k })];
   const { hi, lo } = ISA.split(k);
-  const out = [];
+  const out: Piece[] = [];
   if (hi !== 0) out.push(lui(rd, hi));
   if (lo !== 0 || hi === 0) out.push(addi(rd, hi !== 0 ? rd : 0, lo));
   return out;
 }
 
-function rtype(mi) {
+function rtype(mi: Fields): Piece {
   const { op, rd, rs1, rs2 } = mi;
   if (op === 'add') {
     if (rd !== 0 && rs1 === rd && rs2 !== 0) return H(E.add(rd, rs2)); // d,CU,CV
     if (rd !== 0 && rs2 === rd && rs1 !== 0) return H(E.add(rd, rs1)); // d,CV,CU
     if (rd !== 0 && rs1 === 0 && rs2 !== 0) return H(E.mv(rd, rs2)); // d,Cz,CV
   } else if (op === 'sub') {
-    if (isC(rd) && rs1 === rd && isC(rs2)) return H(E.ca(CA.sub, rd, rs2)); // Cs,Cw,Ct
+    if (isC(rd) && rs1 === rd && isC(rs2)) return H(E.ca(CA.sub!, rd, rs2)); // Cs,Cw,Ct
   } else if (CA[op] !== undefined) {
     if (isC(rd) && rs1 === rd && isC(rs2)) return H(E.ca(CA[op], rd, rs2)); // Cs,Cw,Ct
     if (isC(rd) && rs2 === rd && isC(rs1)) return H(E.ca(CA[op], rd, rs1)); // Cs,Ct,Cw
@@ -111,7 +119,8 @@ function rtype(mi) {
   return W(mi);
 }
 
-function form(mi) {
+function form(inst: MInst): Piece[] {
+  const mi = inst as Fields; // the op says which fields are there (isa.ts Fields)
   switch (mi.op) {
     case 'li':
       return li(mi.rd, mi.imm);
@@ -128,14 +137,14 @@ function form(mi) {
     case 'ebreak':
       return [H(E.ebreak())];
   }
-  if (ISA.RTYPE[mi.op]) return [rtype(mi)];
-  if (ISA.ITYPE[mi.op] !== undefined) {
+  if (ISA.isRType(mi.op)) return [rtype(mi)];
+  if (ISA.isIType(mi.op)) {
     const k = mi.imm | 0;
     if (mi.op === 'addi') return [addi(mi.rd, mi.rs1, k)];
     if (mi.op === 'andi' && isC(mi.rd) && mi.rs1 === mi.rd && s6(k)) return [H(E.andi(mi.rd, k))]; // Cs,Cw,Co
     return [W(mi)];
   }
-  if (ISA.SHIFTI[mi.op]) {
+  if (ISA.isShiftI(mi.op)) {
     const sh = mi.imm & 31;
     if (sh !== 0 && mi.rs1 === mi.rd) {
       if (mi.op === 'slli' && mi.rd !== 0) return [H(E.slli(mi.rd, sh))]; // d,CU,C> (match_slli_as_c_slli)
@@ -144,7 +153,7 @@ function form(mi) {
     }
     return [W({ ...mi, imm: sh })];
   }
-  if (ISA.LOAD[mi.op] !== undefined) {
+  if (ISA.isLoad(mi.op)) {
     const k = mi.imm | 0;
     if (mi.op === 'lw' && (k & 3) === 0 && k >= 0) {
       if (mi.rd !== 0 && mi.rs1 === 2 && k <= 252) return [H(E.lwsp(mi.rd, k))]; // d,Cm(Cc)
@@ -152,7 +161,7 @@ function form(mi) {
     }
     return [W(mi)];
   }
-  if (ISA.STORE[mi.op] !== undefined) {
+  if (ISA.isStore(mi.op)) {
     const k = mi.imm | 0;
     if (mi.op === 'sw' && (k & 3) === 0 && k >= 0) {
       if (mi.rs1 === 2 && k <= 252) return [H(E.swsp(mi.rs2, k))]; // CV,CM(Cc)
@@ -164,7 +173,8 @@ function form(mi) {
 }
 
 // the same with `.option norvc` (GBRV-004 Stage 3's encoding)
-function formNorvc(mi) {
+function formNorvc(inst: MInst): Piece[] {
+  const mi = inst as Fields; // the op says which fields are there (isa.ts Fields)
   switch (mi.op) {
     case 'li': {
       const k = mi.imm | 0;
@@ -185,8 +195,8 @@ function formNorvc(mi) {
     case 'ebreak':
       return [W({ op: 'ebreak' })];
   }
-  if (ISA.RTYPE[mi.op] || ISA.ITYPE[mi.op] !== undefined || ISA.LOAD[mi.op] !== undefined || ISA.STORE[mi.op] !== undefined) return [W(mi)];
-  if (ISA.SHIFTI[mi.op]) return [W({ ...mi, imm: mi.imm & 31 })];
+  if (ISA.isRType(mi.op) || ISA.isIType(mi.op) || ISA.isLoad(mi.op) || ISA.isStore(mi.op)) return [W(mi)];
+  if (ISA.isShiftI(mi.op)) return [W({ ...mi, imm: mi.imm & 31 })];
   throw new Error(`rvc: ${mi.op}`);
 }
 

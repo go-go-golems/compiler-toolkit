@@ -1,0 +1,554 @@
+---
+Title: 'Diary: QuickJS'
+Ticket: CTK-011
+Status: active
+Topics:
+    - compiler
+    - c
+    - webassembly
+    - rv32
+    - esp32-p4
+DocType: log
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: "Phase P8, rung 8 of CTK-011: QuickJS (Bellard, 2026-06-04) built by ctk-c and run on interp, native x86-64 and the RV32 emulator against its own tests/test_*.js; compiler and C library fixes it needed; toward rung 15 (the toolkit running on this QuickJS)."
+LastUpdated: 2026-12-06T13:49:51.707947305-05:00
+WhatFor: "What the QuickJS agent was asked, did, found and committed, in order, with the exact failures."
+WhenToUse: "To resume rung 8, to review its commits, or to rerun its campaign."
+---
+
+# Diary: QuickJS
+
+The diary of the agent "quickjs" (phase P8, rung 8 of CTK-011), on branch `ctk-011/quickjs` in the worktree
+`compiler-toolkit-wt/rw-quickjs`. Entries are in chronological order. Scripts of this agent are numbered 60–69 in
+the ticket's `scripts/` (the SQLite+Lua agent has 50–59). This file is `06-…` although docmgr offered 05 in this
+worktree: the SQLite+Lua agent took 05 on its branch (the coordinator's instruction).
+
+## Step 1: The brief, the source, and two decisions from the user
+
+I was given rung 8 of the ladder: QuickJS built by ctk-c, run on the interpreter, the x86-64 backend and the RV32
+emulator against QuickJS's own `tests/test_*.js`, the compiler and library fixes it needs, then (stretch) a toolkit
+module running on it, toward rung 15. This step is the reading, the choice of source, and the download. No code
+changed yet.
+
+### Prompt Context
+**User prompt (verbatim):** "can we start more projects now? or do we need to wait on something" — then the user
+chose QuickJS for its own agent (relayed by the coordinator). Two decisions arrived from the coordinator while I was
+reading, quoted verbatim:
+- "you can build and run it, it's vetted source. that's ok" — the pinned, sha256-checked official QuickJS release
+  and its tests may be built and run natively (gcc or clang, its own Makefile, a native qjs running
+  `tests/test_*.js`), in its own directory under `_third_party/` (or `~/ctk-uu/` on uu), never in the repository,
+  nothing installed system-wide. Anything else downloaded stays untrusted. The native qjs is a third oracle beside
+  the tests' asserts and the clang→wasm32 reference; where native and Wasm builds differ for good reasons (64-bit
+  pointers: no NaN boxing natively), the wasm32 reference decides.
+- "we do want native performance measurements" — once QuickJS passes, time a fixed workload (`tests/microbench.js` or
+  a few fixed JS scripts) in four builds, as ratios against native gcc: gcc -O2 native, clang -O2 native, clang
+  `--target=wasm32 -O2` on our x86-64 backend, ctk-c -O1 on our x86-64 backend. Timed runs only on the pve bench VM
+  through scripts 12/13; a numbered script in 60–69 builds and times all four from a clean checkout; the results
+  JSON goes in this diary.
+
+**Assistant interpretation:** Pin Bellard's latest QuickJS, add a `quickjs` manifest to `apps/c/realworld/`, make it
+compile with ctk-c (computed goto, workers, `os.exec` and the like configured away), run its tests on interp, native
+and rv32emu, fix compiler and library bugs with regression tests, report what blocks the board; then the timing
+script and the toolkit-on-QuickJS stretch.
+**Inferred user intent:** A JavaScript engine is the first program on the ladder that can run the toolkit itself; it
+opens the self-hosting loop (rung 15) and is a hard, realistic test of ctk-c's code generation and C library.
+**Commit (code):** N/A (reading)
+
+### What I did
+- Worktree `rw-quickjs`, branch `ctk-011/quickjs` at 5968912; `npm ci` (the first `realworld.ts` call failed with
+  `ERR_MODULE_NOT_FOUND`: no `node_modules` in a fresh worktree).
+- Read the plan (rungs 8 and 15, oracles, the C library), the harness diary (02), `apps/c/README.md` (what ctk-c
+  refuses: VLAs, `_Complex`, inline asm, **computed goto**, `_Thread_local`, labels in statement expressions),
+  `apps/c/realworld/manifest.ts`, `fetch.ts`, `realworld.ts`, the zlib and cJSON manifests.
+- **The source:** bellard.org lists 2026-06-04 as the latest release ("42% faster than the previous release" on
+  bench-v8; custom small-block malloc, resizable ArrayBuffers, Iterator helpers, set methods, `Math.sumPrecise`).
+  `quickjs-2026-06-04.tar.xz`, sha256 `b376e839b322978313d929fd20663b11ba58b75df5a46c126dd19ea2fa70ad2a`
+  (621,500 bytes). Stored in `_third_party/archives/`; `realworld.ts fetch --offline quickjs` checked the hash and
+  extracted it to `_third_party/quickjs-2026-06-04/`.
+- Sizes (`wc -l`): quickjs.c 61,197, quickjs-libc.c 4,403, libregexp.c 3,448, libunicode.c 2,124 (+ the 5,206-line
+  table header), dtoa.c 1,620, cutils.c 641, qjs.c 568; 89,582 lines of .c/.h in all.
+
+### Why
+- **Bellard's QuickJS over quickjs-ng:** the brief prefers it, it is the original the plan names, and nothing
+  concrete argues for quickjs-ng: both need the same things from ctk-c (computed goto off, no threads). Bellard's
+  2025-04-26 release dropped the bignum extensions (BigInt is now built in, no libbf), so there is no "no bignum"
+  configuration to choose.
+
+### What worked
+- The download, the hash pin and the harness's extraction.
+
+### What didn't work
+- `node … realworld.ts fetch --offline quickjs` before `npm ci`: `code: 'ERR_MODULE_NOT_FOUND'`.
+
+### What I learned
+- **Configuration is in the source, not in `-D`s.** quickjs.c line 52: `#if defined(__EMSCRIPTEN__) #define
+  DIRECT_DISPATCH 0 #else #define DIRECT_DISPATCH 1`; lines 71–77 turn on `CONFIG_ATOMICS` (pthread.h,
+  stdatomic.h) and `CONFIG_STACK_CHECK` (`__builtin_frame_address(0)`) unless `__EMSCRIPTEN__`. quickjs-libc.c defines
+  `USE_WORKER` (pthreads) unconditionally and includes dlfcn.h, termios.h, sys/ioctl.h, sys/wait.h, poll.h, signal.h,
+  dirent.h outside `_WIN32`. So neither computed goto nor threads can be configured away with a `-D` alone.
+- **NaN boxing:** quickjs.h defines `JS_NAN_BOXING` whenever `INTPTR_MAX < INT64_MAX` (no `JS_PTR64`): wasm32 takes
+  it; JSValue is then a `uint64_t`.
+- **The tests:** test_closure, test_language, test_loop, test_bigint need only `print`/`console.log`;
+  `test_builtin.js` runs with `--std` (`std.gc()`, `os.setTimeout`, `os.platform` as globals); test_std.js imports
+  `std` and `os` and uses `os.exec`, pipes and the like; test_worker needs workers; test_bjson needs a shared library.
+  The newer tests import `./assert.js` as a module, so the module loader (files) must work.
+- qjs.c needs `qjsc_repl[]`, bytecode that the Makefile makes with a native qjsc from repl.js; only the interactive
+  mode uses it.
+
+### What was tricky to build
+- N/A (reading).
+
+### What warrants a second pair of eyes
+- N/A yet.
+
+### What should be done in the future
+- N/A yet.
+
+### Code review instructions
+- `apps/c/realworld/quickjs/manifest.json` (from Step 2 on).
+
+### Technical details
+- Archive: `https://bellard.org/quickjs/quickjs-2026-06-04.tar.xz`, sha256
+  `b376e839b322978313d929fd20663b11ba58b75df5a46c126dd19ea2fa70ad2a`, top directory `quickjs-2026-06-04/`.
+
+## Step 2: The first compiler bug — `constructor` is not a keyword
+
+The first compile of quickjs.c stopped in quickjs.h at a union member named `constructor`, with an error message that
+gave the cause away: the parser had looked the identifier up in a plain JavaScript object of GNU keyword spellings and
+found `Object.prototype.constructor`. The fix asks for own properties; it went in as its own commit so the coordinator
+can cherry-pick it to the other branches (Lua's lparser.c has a function named `constructor` too).
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** "Compiler bugs: fix in apps/c, each with a regression test"; the coordinator then asked
+for the fix as a commit of its own, without QuickJS changes, and for its hash once the gates pass.
+**Inferred user intent:** Fix the bug once, where every branch can take it.
+**Commit (code):** e8e99bc — "ctk-c: identifiers named like Object.prototype members (constructor, toString,
+__proto__) are ordinary names"
+
+### What I did
+- `node … src/cli.ts -I $S/inc -D__EMSCRIPTEN__ -DCONFIG_STACK_CHECK quickjs.c dummy.c` (scratch headers for
+  sys/time.h and fenv.h) → `quickjs.h:1030:18: error: expected an identifier or '(' before 'function Object() {
+  [native code] }'`. Line 1030 is `JSCFunction *constructor;`.
+- Reduced to a 5-line program (`union U { F *constructor; int toString; … }`): same error.
+- `src/parse.ts`: `ALIASES[t.text]` → `Object.hasOwn(ALIASES, t.text) ? … : undefined`. Looked for the same pattern
+  elsewhere: `sema.ts` `lib in LIB_BUILTINS` (`__builtin_toString(1)` crashed with "called object type 'undefined'")
+  and the `mode` attribute's table; both now use `Object.hasOwn`. The other `Record<string, …>` lookups in src/ are
+  keyed by operators, wasm op names or fixed sets, not by identifiers.
+- Tests: `test/programs/js-names.c` (+ `.expected` from clang, CTK-008 `02-expected-from-clang.ts`) uses
+  `constructor`, `toString`, `__proto__`, `valueOf`, `hasOwnProperty`, `__lookupGetter__`, `isPrototypeOf`,
+  `propertyIsEnumerable`, `__defineGetter__`, `toLocaleString` as members, variables, functions, typedefs, tags,
+  labels, enum constants, macros and parameters; `compile.test.ts` refuses `__builtin_toString` and
+  `mode(constructor)` as unknown. Before the fix: js-names.c fails with the same message (at `typedef int
+  toLocaleString`), the compile test with "called object type 'undefined' is not a function".
+- Gates on uu from an export of e8e99bc (`git archive e8e99bc | tar -x` into the scratchpad, so later edits in the
+  worktree cannot leak into the gated tree): `17-uu.sh … 18-uu-gates.sh quickjs`, then the new
+  `scripts/60-uu-corpus-gates.sh` (c-testsuite, torture, checksums). Results in Step 4.
+- Sent the coordinator an interim note (the bug affects every agent).
+
+### Why
+- A plain object as a map answers every name of `Object.prototype`; C programs use such names freely.
+
+### What worked
+- `node --test test/programs.test.ts`: 32 pass (js-names.c structured and `--goto-all`).
+
+### What didn't work
+- My first gate run synced the live worktree; I stopped it (`TaskStop`; rsync reported `rsync error: unexplained
+  error (code 255)`) because 60's second sync would have picked up the library work done meanwhile, and gated the
+  exported tree instead.
+
+### What I learned
+- ctk-c compiles QuickJS's 61,000-line quickjs.c through sema in about 3 s; the bug was found in the first second.
+
+### What was tricky to build
+- N/A.
+
+### What warrants a second pair of eyes
+- Any other `obj[name]` with `name` from the program: I checked `src/*.ts`; the toolkit packages were not checked.
+
+### What should be done in the future
+- N/A.
+
+### Code review instructions
+- `git show e8e99bc`; `node --conditions=ctk-source --stack-size=4000 --test test/programs.test.ts test/compile.test.ts`.
+
+### Technical details
+- Scripts block: this agent numbers its scripts 60–69. `60-uu-corpus-gates.sh WORKTREE NAME`: syncs the tree with
+  17-uu.sh, copies CTK-008's `scripts/` into the copy (17-uu.sh leaves `ttmp/` out, and those scripts import `apps/`
+  by relative paths), runs c-testsuite (interp, native, rv32emu) and torture (interp, native) at 4 jobs each, then
+  the checksums; logs in `~/ctk-uu/gates/NAME/`.
+- The coordinator relayed (verbatim) that timed runs moved from pve to uu: "move all tests from pve to uu which is
+  beefy beefy". On uu the last L3 group (CPUs 12–15 and 28–31) is reserved for timing; `~/ctk-uu/env` pins everything
+  started through 17-uu.sh to the other 24 CPUs; timed runs go through `19-uu-timed.sh OUT_STEM CMD…` (one lock,
+  pinned to CPU 15, interference and clock recorded). uu now has clang-18, lld-18, csmith, cvise, cmake, ninja.
+- Also relayed: the SQLite/Lua agent fixed the basic-block dispatch in `codegen.ts` `cfgBody` (it listed every block;
+  sqlite3VdbeExec's 1602 targets crashed the x86-64 register allocator after 445 s at 3.9 GB) and will add a
+  `br_table` lowering for `switch` in the basic-block scheme; I take their commits by cherry-pick, not my own version.
+
+## Step 3: What QuickJS needs from ctk-c and its C library
+
+With the parser fixed, the rest of QuickJS needed two small compiler features and a layer of POSIX that a WASI
+command can partly answer. I chose to compile quickjs-libc.c (QuickJS's `std` and `os` modules, which the tests use)
+rather than write a replacement, so the C library grew the headers it includes, each function either working (time,
+environment, realpath, directories, signals within the program, poll for timeouts, one-thread pthreads, fenv) or
+failing the way POSIX allows when WASI cannot do it (processes, pipes, dlopen, terminals: ENOSYS, ECHILD, ENOTTY).
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** "Missing libc functions … add them in new files under apps/c/libc/src/"; the coordinator:
+time.h gets gettimeofday, clock_gettime, localtime_r/gmtime_r and tm_gmtoff from me, strftime/mktime from the
+SQLite/Lua agent, each in new .c files, header edits as added lines.
+**Inferred user intent:** Build the real qjs, not a cut-down one, and grow the library in a way other ports reuse.
+**Commit (code):** pending (gates)
+
+### What I did
+- **Configuration without editing QuickJS:** `realworld/quickjs/quickjs-wasm32.c` defines `__EMSCRIPTEN__` and
+  `CONFIG_STACK_CHECK` and includes quickjs.c, so QuickJS's own wasm32 configuration (DIRECT_DISPATCH 0, no
+  CONFIG_ATOMICS) applies to that translation unit only, with the JS stack limit kept. quickjs-libc.c and qjs.c see
+  no `__EMSCRIPTEN__` (os.platform stays "linux", as the native build's). The clang reference build uses the same file.
+- **Compiler:** `_Atomic(T)` as a type specifier is T (parse.ts; the `_Atomic` qualifier was already dropped):
+  quickjs-libc.c's `atomic_fetch_add((_Atomic(uint32_t) *)ptr, v)` was refused. `__builtin_frame_address(0)` (sema.ts,
+  codegen.ts): the shadow stack pointer, `global.get 0`; other levels are refused. Test: `test/programs/atomics.c`
+  (+ clang's `.expected`), passes structured and `--goto-all`.
+- **Freestanding header:** `include/stdatomic.h`: with clang its `__c11_atomic_*` builtins (as clang's own header),
+  with ctk-c plain operations in statement expressions; the `atomic_*` typedefs are `_Atomic`-qualified.
+- **C library headers (new):** `sys/time.h`, `signal.h`, `sys/wait.h`, `poll.h`, `dirent.h`, `dlfcn.h`,
+  `termios.h`, `sys/ioctl.h`, `pthread.h`, `fenv.h`, `malloc.h`. **Added lines** to `time.h` (clockid_t, CLOCK_*,
+  clock_gettime/getres, nanosleep, gmtime_r, localtime_r; `struct tm` gains `tm_gmtoff`, `tm_zone` on its one line),
+  `unistd.h` (fork, exec*, pipe, dup, dup2, setuid, setgid, readlink, symlink, link, `_SC_OPEN_MAX`, `environ`),
+  `stdlib.h` (setenv, unsetenv, realpath; `<alloca.h>` under `_GNU_SOURCE`/`_DEFAULT_SOURCE` as glibc), `stdio.h`
+  (popen, pclose), `include/limits.h` (PATH_MAX 4096, NAME_MAX 255, as wasi-libc).
+- **C library sources (new):** `posixtime.c`, `signal.c`, `process.c`, `env.c`, `realpath.c`, `poll.c`, `dirent.c`,
+  `dlfcn.c`, `termios.c`, `pthread.c`, `fenv.c`. **Changed:** `stdlib.c` `getenv` reads env.c's list (setenv must
+  be visible to getenv); `malloc.c` gains `malloc_usable_size` (qjs.c calls it in its trace mode).
+- **`environ` is a macro**, `(*__ctk_environ())`, as on macOS: the list is read from WASI at its first use, so a
+  program that reads `environ` before any getenv sees it filled, and `_start` does not import `environ_*` for every
+  program. `extern char **environ;` in a program becomes a compatible redeclaration of the function (tested).
+- **Test:** `test/libc/unix.c` + `unix.expected` (gcc + glibc, CTK-008 `10-libc-expected.ts`): 57 lines, equal on
+  interp, native and rv32emu (`node --test test/libc.test.ts test/native.test.ts test/rv32emu.test.ts`: 51 pass).
+- **Harness:** `Check.stderrEmpty` (manifest.ts, run.ts `ownCheck`; test in `realworld.test.ts`): QuickJS reports an
+  exception in a timer's callback on stderr and still exits 0. `nativeModule` builds the native runtime first: in a
+  fresh tree the reference's `.so` failed with `/usr/bin/ld: cannot find -lctkwasm` (the campaign test failed the
+  same way when run alone).
+- **The build:** `ctk-c -I $Q -D_GNU_SOURCE -DCONFIG_VERSION='"2026-06-04"' --stack-size 2097152
+  quickjs-wasm32.c libregexp.c libunicode.c cutils.c dtoa.c quickjs-libc.c qjs.c repl-none.c` → 715,833 bytes in 13 s.
+  The first run, `hello.js` on the interpreter: correct output (`hello 3 0.30000000000000004 9007199254740992 1e+21
+  123.46 0.8414709848078965 bigint 100000000000000000000n`), 78 s.
+- **The manifest** `realworld/quickjs/manifest.json`: program qjs, runs hello (ours), test_closure, test_language,
+  test_builtin (`--std`), test_loop, test_bigint, test_cyclic_import, test_std_wasi (ours: test_std.js without
+  test_popen, test_os, test_os_exec); the workarounds and notes say why.
+- **Native oracle** (allowed since Step 1): `cp -r` of the extracted tree to `_third_party/quickjs-native-gcc`,
+  `make -j4 qjs` (48 s). `./qjs` on the Makefile's test list: all pass (test_closure, test_language, `--std`
+  test_builtin, test_loop, test_bigint, test_cyclic_import, test_worker, test_std, test_rw_handler: exit 0, no
+  output). Our hello.js and test_std_wasi.js also run there (`test_std_wasi: 8 tests run, 3 skipped`).
+  `--std tests/microbench.js` natively: 55.7 s.
+
+### Why
+- **`__EMSCRIPTEN__` in a wrapper rather than a patch:** QuickJS's sources stay byte-for-byte the release's, and
+  `__EMSCRIPTEN__` is QuickJS's own name for "wasm32 without threads"; scoping it to one translation unit keeps
+  quickjs-libc.c's platform code as on Linux.
+- **Computed goto not built:** on WebAssembly a computed goto is a `br_table` too, so DIRECT_DISPATCH 0 loses nothing
+  there. Estimate for `&&label`/`goto *p` in ctk-c: labels' addresses as small integers per function, `goto *e` as a
+  dispatch through the basic-block scheme, and label addresses in static initializers (QuickJS's `dispatch_table` is
+  a `static const void *const[]`), which need a relocation resolved after the function is lowered: 1–2 days with
+  tests. Reported, not built.
+- **Stack:** ctk-c puts the shadow stack after the data, growing down toward it (64 KiB by default); QuickJS limits
+  recursion at 1 MiB below its starting frame, so the program gets 2 MiB (`stackSize`).
+
+### What worked
+- clang's `-fsyntax-only` with ctk-c's headers (`--target=wasm32 -nostdinc -isystem libc/include -isystem
+  include`) listed every missing declaration at once; ctk-c stops at the first.
+
+### What didn't work
+- `node … 02-expected-from-clang.ts test/programs/atomics.c`: `passing 'typeof (*__ctk_p)' (aka '_Atomic(uint32_t)')
+  to parameter of incompatible type 'unsigned int'` — clang keeps `_Atomic` in a statement expression's value; the
+  header now uses clang's builtins under `__clang__`. Then `address argument to atomic operation must be a pointer
+  to _Atomic type ('atomic_int *' (aka 'int *') invalid)`: the typedefs must be `_Atomic`-qualified.
+- `10-libc-expected.ts test/libc/unix.c`: `Error: unix.c: SIGTERM` — gcc evaluated `printf`'s arguments right to
+  left, so `pthread_mutex_unlock`, `trylock`, `lock` ran in that order and the last deadlocked. Every call whose order
+  matters is now its own statement.
+- unix.c on ctk-c: `realpath dir/sub/../a.txt = .dir/a.txt` against glibc's `./dir/a.txt` — the test stripped
+  `realpath(".")` as a prefix, which is "/" under WASI; the test strips nothing when it is "/".
+- `node … src/cli.ts --run qjs.wasm` compiles its inputs as C (`qjs.wasm:7:2: error: missing terminating "
+  character`); a module runs through `realworld/run.ts --child interp MODULE ROOT - '[]' ARGV0 ARGS`.
+
+### What I learned
+- **QuickJS 2026-06-04, native gcc:** `BigInt.asUintN(64, -1n)` prints `-1n` (node: 18446744073709551615n), and
+  `Math.cbrt(27)` is 3.0000000000000004 with glibc's cbrt. hello.js prints both; the reference decides for wasm32.
+- QuickJS's Makefile compiles with `-fwrapv`; the reference build gets it too (`refFlags`).
+- An exception in a timer callback (`os.setTimeout`) is printed by `js_std_dump_error` and the exit code stays 0,
+  hence `stderrEmpty`.
+
+### What was tricky to build
+- `environ`: glibc fills it before `main`; ctk-c's `_start` must not read the environment for every program (new WASI
+  imports everywhere, the board's lists), and the linker has no weak symbols to make it conditional. The macro gives
+  a lazily filled list that direct readers see too.
+- readdir: WASI's `fd_readdir` fills a buffer and may cut the last entry; the cookie of the last returned entry is
+  where the next fill starts.
+
+### What warrants a second pair of eyes
+- `libc/src/env.c` and the `environ` macro (a program with `char **environ = …;` as a definition would not compile).
+- `poll.c`: every open descriptor is "ready"; a read of stdin may then block, as with a terminal.
+- `pthread_mutex_lock` on a locked normal mutex returns EDEADLK instead of hanging.
+
+### What should be done in the future
+- `path_symlink`, `path_filestat_set_times` and `poll_oneoff` in the hosts would let symlink, utimes and a real
+  poll work.
+
+### Code review instructions
+- `apps/c/libc/src/{posixtime,signal,process,env,realpath,poll,dirent,dlfcn,termios,pthread,fenv}.c`, the headers,
+  `apps/c/include/stdatomic.h`, `apps/c/src/parse.ts` (`_Atomic(`), `sema.ts`/`codegen.ts` (`frame_address`),
+  `apps/c/realworld/quickjs/`.
+- `node --conditions=ctk-source --stack-size=4000 --test test/libc.test.ts test/native.test.ts test/rv32emu.test.ts
+  test/programs.test.ts test/realworld.test.ts` in apps/c.
+
+### Technical details
+- Files the tests read are copied into each run's directory (`files: tests → tests`); the module loader reads
+  `./assert.js` through quickjs-libc's `js_load_file` (fopen) on WASI's file system.
+
+## Step 4: The first campaign — the reference passes, the native engine chokes on JS_CallInternal
+
+The harness built both modules and ran them: clang's reference passed every run it reached in milliseconds on the
+native engine, ctk-c's build ran on the interpreter, but apps/wasm's x86-64 backend never finished compiling ctk-c's
+module. That was the basic-block dispatch blow-up the SQLite/Lua agent had just found on sqlite3VdbeExec; QuickJS's
+JS_CallInternal is 2,822 lines with 237 opcode cases and 210 `goto`s, so it is compiled in the basic-block scheme.
+I took their fix by cherry-pick, as the coordinator asked, and committed the harness's uu opt-out on its own.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** "Pass on interp, native and rv32emu"; the coordinator: commit CTK_NO_TIMING_WAIT alone,
+cherry-pick 05c4489 (the dispatch fix) rather than writing one.
+**Inferred user intent:** Get every engine through the same QuickJS build, sharing fixes between agents.
+**Commit (code):** 302ef96 — "realworld, corpora: CTK_NO_TIMING_WAIT=1 skips the wait for timed benchmarks";
+65d80f5 — cherry-pick of 05c4489 "ctk-c: the basic-block scheme's dispatch enters only the entry, backward-jump
+targets and setjmp landings"
+
+### What I did
+- `realworld.ts all --engines native --jobs 4 --work $scratch/rw quickjs` (laptop): ctk-c's build `715833 bytes,
+  82113 lines, 12783 ms`; the reference failed first: `qjs.c:148:12: error: call to undeclared function
+  'malloc_usable_size'` (clang 18 makes it an error; qjs.c includes malloc.h only under `__linux__`/`__GLIBC__`).
+  The manifest's `refFlags` gained `-Wno-error=implicit-function-declaration` (the implicit int is wasm32's size_t).
+- The native compile of ctk-c's module was at 3.1 GB RSS after 7 min 39 s (`ps`): stopped.
+- Interp only, on uu (`17-uu.sh … quickjs-run …`): it waited — `waiting: a timed benchmark is running
+  (~/.cache/ctk-timing.active)` — because other agents' pinned `19-uu-timed.sh` runs of `bench/run.ts` match the
+  harness's `pgrep`. Added `CTK_NO_TIMING_WAIT` to `realworld/run.ts` and CTK-008's `11-corpus.ts`, set it in my
+  60-uu-corpus-gates.sh; committed alone (302ef96); the coordinator exports it in `~/ctk-uu/env` for everyone.
+- On uu: ctk-c `715613 bytes, 82113 lines, 16882 ms`, reference `1071799 bytes`; the reference (clang's module on
+  the native engine) passed hello (48 ms), test_builtin (85 ms), test_closure (20 ms), test_language (19 ms).
+- Cherry-picked 05c4489 (65d80f5); qjs rebuilt: 697,187 bytes (from 715,833: fewer dispatch targets).
+- Board check by listing imports (`decode` of qjs.wasm): 20 WASI imports; the firmware's `wasmrt.c` has 8 of them
+  (fd_write, fd_read, proc_exit, args_sizes_get, args_get, environ_sizes_get, environ_get, clock_time_get), so the 12
+  file calls (path_open, fd_seek, fd_close, fd_fdstat_get, fd_prestat_get, fd_prestat_dir_name, fd_readdir,
+  path_filestat_get, path_unlink_file, path_create_directory, path_remove_directory, path_rename) block it. Initial
+  memory 34 pages (2.1 MiB: data and the 2 MiB stack) plus the heap.
+- The toolkit's own QuickJS check (`packages/toolkit/scripts/quickjs-check.mjs`, which strips the TypeScript with
+  `node:module`'s `stripTypeScriptTypes` and bundles each test file into one plain script) with QJS = the native gcc
+  qjs: blocks 4, examples 13, more 14, types 5 tests, `failed 0` in both modes (6.9 s). Script
+  `64-qjs-runner.sh` makes ctk-c's qjs the QJS of that script (QJS_ENGINE native/interp/rv32emu, QJS_MODULE).
+
+### Why
+- The reference must run where ctk-c's build runs; the harness compiles clang's module with the same native backend,
+  and that backend had no trouble with clang's structured code.
+
+### What worked
+- The reference build and its runs; the native oracle; the toolkit's bundles on QuickJS 2026-06-04.
+
+### What didn't work
+- See above: the reference's implicit declaration, the native compile (3.1 GB, stopped), the harness's wait on uu.
+- `64-qjs-runner.sh` first run: `line 12: CTK_REPO: set CTK_REPO to the repository` — five `..` instead of six from
+  `scripts/` to the repository; fixed.
+- `pkill -f "run.ts --child rv32emu …"` from my shell matched the shell's own command line and killed it (exit 144):
+  the memory note about self-matching patterns applies to pkill as well as pgrep.
+
+### What I learned
+- ctk-c's module is a third smaller than clang -O2's (697–716 KB against 1,072 KB): clang inlines more.
+- QuickJS's switch in JS_CallInternal, compiled in the basic-block scheme, is a chain of 237 `br_if`s until the
+  SQLite/Lua agent's `br_table` lowering for switches lands: every opcode dispatch compares up to 237 times. That
+  is why the interpreter needs 78 s for hello.js.
+
+### What was tricky to build
+- N/A.
+
+### What warrants a second pair of eyes
+- N/A.
+
+### What should be done in the future
+- The board: the firmware's WASI needs the 12 file calls (stubs returning ENOSYS would let qjs start; the tests need
+  real files for `assert.js`, or a script passed without imports).
+
+### Code review instructions
+- `git show 302ef96`; `git show 65d80f5`.
+
+### Technical details
+- The reference's runs on the native engine take 19–85 ms against the native gcc qjs's 4–80 ms for the same tests.
+
+## Step 5: QuickJS passes on the native engine; the toolkit's tests run on it
+
+With the dispatch fix, apps/wasm's x86-64 backend compiles ctk-c's QuickJS in 25 s and every test run passes,
+matching the reference build; the RV32 emulator gives the reference's output for hello.js. The stretch goal of the
+brief also works: the toolkit's own tests, type-stripped and bundled by its `quickjs-check.mjs`, pass on ctk-c's
+QuickJS in both check modes.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** "Pass on interp, native and rv32emu"; stretch: "run a small TypeScript-free JavaScript
+program from the toolkit on the ctk-c-built QuickJS".
+**Inferred user intent:** QuickJS built by ctk-c is a working JavaScript engine, and the toolkit runs on it.
+**Commit (code):** pending (the manifest, scripts 60–64)
+
+### What I did
+- `63-quickjs-timing.ts so qjs2.wasm qjs2.so` (the harness's native compile): 24.6 s. `ctkc-wasi --dir ROOT qjs2.so qjs
+  hello.js`: 72 ms, output identical to the reference's (`diff` against the reference's stdout from uu).
+- Native engine, each in the copied `tests/` directory: test_closure (2 ms), test_language (4 ms), `--std`
+  test_builtin (360 ms), test_loop (3 ms), test_bigint (7 ms), test_cyclic_import (2 ms), test_std_wasi (14 ms,
+  `test_std_wasi: 8 tests run, 3 skipped`): all exit 0 with empty stderr. Sanity checks: a failing `assert` from
+  `./assert.js` and a thrown Error give exit 1 with the message and stack; the end of test_closure is reached.
+- RV32 emulator, hello.js: identical to the reference (2 min 39 s including the RV32 compile of the module).
+- **The toolkit on ctk-c's QuickJS:** `OUT=… QJS_ENGINE=native QJS_MODULE=qjs2.so QJS=scripts/64-qjs-runner.sh node
+  packages/toolkit/scripts/quickjs-check.mjs`: blocks 4, examples 13, more 14, types 5 tests, `passed N, failed 0`
+  in both modes (27.1 s; the native gcc qjs takes 6.9 s for the same bundles). With `QJS_STACK=57344` (the P4's
+  56 KB JavaScript stack): the same, 26.7 s.
+- **The stack check:** `depth.js` (recursion of 500 … 32,000 levels, caught): ctk-c's qjs on the native engine with
+  `--stack-size 57344` fails at 500 levels (InternalError: stack overflow, caught), with 262,144 at 2,000 (1,000
+  pass), with the default 1 MiB: `wasm trap: call stack exhausted`, exit 134. The native gcc qjs: 56 KB fails at
+  500, 256 KB at 500, 1 MiB at 2,000.
+- uu: killing the campaign's parent left its four `run.ts --child interp` children running (parent pid 1, 1–1.5 GB
+  each); I killed them by pid.
+
+### Why
+- The toolkit's quickjs-check.mjs already bundles the type-stripped sources into plain scripts for gb-riscv32's P4
+  QuickJS; making ctk-c's qjs its runner is the smallest step toward rung 15 (ctk-c itself on this QuickJS).
+
+### What worked
+- Everything above.
+
+### What didn't work
+- The 1 MiB default JavaScript stack on the native engine: QuickJS checks only the shadow stack (where ctk-c keeps
+  its frames' memory, 2 MiB here); each JavaScript call also nests JS_CallInternal on the engine's machine stack,
+  which runs out first and traps (exit 134, "call stack exhausted") instead of throwing InternalError. A program that
+  recurses without bound ends with a trap rather than a catchable exception; with `--stack-size` 256 KiB it throws.
+
+### What I learned
+- ctk-c's QuickJS uses less shadow stack per JavaScript call than the native gcc build uses C stack: at 256 KiB it
+  reaches 1,000 levels, the native build 500.
+
+### What was tricky to build
+- N/A.
+
+### What warrants a second pair of eyes
+- Whether the manifest should give qjs a smaller default `--stack-size` (or `JS_DEFAULT_STACK_SIZE` through the
+  wrapper) so that deep recursion throws on every engine; QuickJS's own tests do not recurse that deep.
+
+### What should be done in the future
+- Rung 15 proper: ctk-c (apps/c/src, with the toolkit and apps/wasm's decoder) bundled the same way and compiling a C
+  file on this QuickJS.
+
+### Code review instructions
+- `scripts/64-qjs-runner.sh`; the commands above.
+
+### Technical details
+- The native backend's trap on stack overflow: `apps/wasm/src/native/runtime.c` line 77, a fault within 1 MiB of
+  the stack pointer is "call stack exhausted".
+
+## Step 6: Deep recursion traps on the native engine; scripts on the coordinator's 17-uu.sh; timing starts
+
+Deep recursion behaves differently on the two wasm32 builds. With QuickJS's default 1 MiB JavaScript stack limit,
+clang's build throws a catchable InternalError on the native engine. ctk-c's build instead ends in a trap: the
+x86-64 machine stack runs out before QuickJS's check on the shadow stack fires. Both builds pass every test; only
+recursion without a bound shows the difference. Separately, the coordinator made 17-uu.sh keep the shared uu
+scripts current (8c3341b), after my sync had put an older 16-uu-setup.sh back. My scripts now use that 17-uu.sh
+and run my own scripts from the synced worktree. I also gave the timing a second workload with a fixed amount of
+work: microbench.js calibrates its own loop counts, so its wall time does not compare builds.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Pass the tests and write down where the builds differ. The coordinator: use
+17-uu.sh from ctk-011/realworld, and call my own scripts as `bash ttmp/…/scripts/6x-….sh` inside ~/ctk-uu/NAME.
+"we do want native performance measurements".
+**Inferred user intent:** Timing numbers that mean something, and shared machinery that agents do not break for
+each other.
+**Commit (code):** 7e11264 — "realworld: QuickJS 2026-06-04 (rung 8), and scripts 60-64 (uu corpus gates, timing,
+the toolkit on qjs)"; b8cc0d0 — "CTK-011 scripts 60-63: the coordinator's 17-uu.sh; the toolkit's test bundles as a
+second timed workload"
+
+### What I did
+- Measured depth, then compared it with the reference build. The probe is `r(n){return n?1+r(n-1):0}`, called at a
+  given depth in a fresh process; the engine is native and the JS stack limit is the default `--stack-size` of 1 MiB.
+
+  | depth | ctk-c's qjs | clang's reference |
+  |---|---|---|
+  | 4,000 and 4,250 | 4000, 4250 | 4000, 4250 |
+  | 4,500 to 5,000 | returns the depth | `caught stack overflow` |
+  | 5,500 and 6,000 | `wasm trap: call stack exhausted` | `caught stack overflow` |
+
+  Under `ulimit -s 16384` (the shell's default was 8192 KiB), ctk-c's build returns at 5,000 and gives
+  `caught stack overflow` at 6,000 and 7,000.
+- `depth.js` stepped the depth: 500, 1,000, 2,000 and so on, then 2,000 to 40,000 by 500. The first failure, per
+  JS stack limit:
+
+  | JS stack limit | ctk-c | reference | native gcc qjs |
+  |---|---|---|---|
+  | 56 KiB | 500 | 500 | 500 |
+  | 256 KiB | 2,000 | 2,000 | 500 |
+  | 512 KiB | 4,000 | 4,000 | – |
+  | 768 KiB | 4,500 | 3,500 | – |
+  | 1 MiB | trap | 4,500 | 2,000 |
+
+  With 4 MiB, larger than the module's 2 MiB shadow stack, both builds fail at once with `SyntaxError: stack
+  overflow at depth2.js:1:1`: the limit lies below the bottom of the stack, so that is a usage error.
+- Restored the coordinator's shared scripts on uu with `rsync -a $canon/ uu:ctk-uu/scripts/`, then checked that
+  16-uu-setup.sh exports CTK_NO_TIMING_WAIT again.
+- Scripts 60 and 61 changed:
+  - They call `u17`, which is the 17-uu.sh in the realworld worktree (U17 overrides it).
+  - They call 62 and 63 as `ttmp/…/scripts/6x` inside the synced copy.
+  - 60 no longer rsyncs CTK-008's scripts, because ttmp now travels with the worktree.
+  - The running gate job's export got the new 60 by `mv`, so the job's later 60 stage uses the coordinator's 17.
+- Scripts 62 and 63 changed:
+  - The `build` step also bundles the toolkit's four test files: `quickjs-check.mjs` with `QJS=true`, whose failures
+    are ignored.
+  - Each round, `run` runs the four bundles one after another in a fresh directory and records one wall time per
+    build.
+  - The JSON compares the medians of the toolkit wall times. It also compares the geometric mean of microbench's
+    per-test ratios. microbench's own wall time is recorded but not compared.
+  - I smoke-tested `63 json` on a fake result directory.
+- Started `61-quickjs-timing.sh $PWD 3` (REPS 3) at about 14:45.
+
+### Why
+- microbench.js picks its loop counts by time. A functional run of ctk-c's qjs on the native engine took 56.3 s,
+  and the native gcc qjs took 55.7 s, so microbench's wall time hardly depends on the build.
+
+### What worked
+- Everything above.
+
+### What didn't work
+- The trap described above.
+
+### What I learned
+- The trap comes from the x86-64 stack, not the wasm one:
+  - On the native backend, ctk-c's code uses about 1.6 KB of machine stack for each JavaScript call level: an 8 MiB
+    stack is exhausted between 5,000 and 5,500 levels.
+  - JS_CallInternal is a basic-block-scheme function with many locals. QuickJS's check sees only the shadow stack.
+  - ctk-c uses less shadow stack than clang does, about 180 B for each level against about 230 B.
+- The native engine runs the module on the host's main thread. The fault handler in
+  `apps/wasm/src/native/runtime.c` turns a fault within 1 MiB of the stack pointer into "call stack exhausted".
+
+### What was tricky to build
+- N/A.
+
+### What warrants a second pair of eyes
+- One fix: ctkc-wasi could run the module on a thread with a larger stack, for example 64 MiB. Another: the manifest
+  could note it. None of QuickJS's tests reaches that depth.
+
+### What should be done in the future
+- The native backend's frame size for basic-block-scheme functions. This is worth checking when the br_table
+  lowering for switches lands, because it changes JS_CallInternal's shape.
+
+### Code review instructions
+- `git show b8cc0d0`.
+
+### Technical details
+- The probe:
+  `printf 'function r(n){return n?1+r(n-1):0}\ntry{print(r(%d))}catch(e){print("caught", e.message)}\n'`.

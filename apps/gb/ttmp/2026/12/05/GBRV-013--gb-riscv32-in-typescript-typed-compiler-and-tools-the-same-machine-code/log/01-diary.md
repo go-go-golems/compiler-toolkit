@@ -88,3 +88,71 @@ TypeScript with types that make the code easier to read and catch errors, withou
 
 ### Technical details
 - The port's subagent writes `log/02-diary-typescript-port.md`.
+
+## Step 2: Toolkit 0.2.0 published; gb-riscv32 will use packages/rv32 once it is published
+
+The publish of toolkit 0.2.0 failed twice more before it succeeded. Each time the cause was on npm's side, in the
+trusted-publisher entry, and the user fixed it there. The third run from the tag `v0.2.0` published the package with
+provenance. The user also decided that gb-riscv32 will use compiler-toolkit's `packages/rv32` once that package is
+ready and published.
+
+### Prompt Context
+**User prompts (verbatim):** "it's setup, status: pending validation"; "yes, gb-riscv32 could use that package once
+it's ready and published"; then npm's status page, pasted: "Permissions: npm stage publish … Status: Pending
+validation … Publish once before Dec 8, 2026, 3:00 AM UTC to validate this configuration." with "is what it says";
+then "i allowed npm publish"
+**Assistant interpretation:** Rerun the publish after each change to the npm configuration; record the decision about
+`packages/rv32`.
+**Inferred user intent:** 0.2.0 on npm for the port, and one RV32 encoder for both projects later.
+**Commit (code):** N/A
+
+### What I did
+- Run 47601028757 (`gh workflow run publish-npm.yml --ref v0.2.0 -f npm_tag=latest -f dry_run=false`), after the
+  trusted publisher was set: failure.
+  ```
+  npm notice publish Signed provenance statement with source and build information from GitHub Actions
+  npm error code E403
+  npm error 403 403 Forbidden - PUT https://registry.npmjs.org/@go-go-golems%2fcompiler-toolkit - OIDC permission denied for this action
+  ```
+  The OIDC identity was now accepted (the provenance was signed), but the entry allowed only "npm stage publish".
+  npm's documentation (https://docs.npmjs.com/trusted-publishers) says that stage publish is always allowed and that
+  direct `npm publish` must be enabled per configuration.
+- The user enabled `npm publish`. Run 47601227107: success; `+ @go-go-golems/compiler-toolkit@0.2.0`, "Provenance
+  statement published to transparency log: https://search.sigstore.dev/?logIndex=4274871231".
+- The registry showed the version after about 70 s: `npm view … dist-tags` → `{"latest":"0.2.0"}`; integrity
+  `sha512-QFqdWIPnIZzSQjA+qC2++NQ/J7w4qhusWYkLxBkNz88dBfjtlMNb0rbyPqVxNJNmcVQjmB1nu8lebvt535Pq4Q==`. That is the same
+  integrity the failed run's tarball reported, so the published tarball is the one the workflow tested.
+- Told the port agent, which installs 0.2.0 with a one-off `--before` and gates the switch with `npm run golden`.
+- Told the agent building `packages/rv32` (CTK-007) to lay the package out for publishing like `packages/toolkit`:
+  exports, `dist/` with declarations, `files`, a README and a LICENSE. It stays `private` until the user decides to
+  publish it, and keeps an encoding entry point that gb-riscv32 can adopt without changing its output.
+
+### Why
+- Dispatching on the tag kept the published contents fixed across the three attempts.
+
+### What worked
+- Trusted publishing with provenance, from the tag.
+
+### What didn't work
+- The two publish failures above (E404, then E403). Both were npm configuration, not the workflow.
+
+### What I learned
+- npm trusted-publisher entries can allow only `npm stage publish`; direct `npm publish` has to be enabled per
+  entry, or OIDC publishes fail with E403 "OIDC permission denied for this action".
+- A new entry is "Pending validation" until its first successful publish, within two days of its creation.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- N/A
+
+### What should be done in the future
+- When `packages/rv32` is published, switch gb-riscv32's `compiler/rv32/{isa,rvc,encode}` to it, gated by
+  `npm run golden`.
+
+### Code review instructions
+- N/A
+
+### Technical details
+- Tag `v0.2.0` → `77ed3c7` (compiler-toolkit `main`, "Merge pull request #1 from go-go-golems/ctk-002/typescript").

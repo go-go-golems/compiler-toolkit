@@ -544,3 +544,50 @@ instructions, jacobi2d's copy-back loop from 14 to 8, nbody's pair loop from 69 
 
 ### Technical details
 - Interface changes: none in `common/`; new x64 machine ops `fopm`, `alum`.
+
+## Step 6: Alternating runs of Steps 2, 4 and 5: checked 0.76× phase 2's checked code, plain 0.90×
+
+Seven builds timed in alternation with `scripts/09-ab.ts` (3 rounds, `--runs 3`, order reversed every other round) on
+the ten benchmarks whose loops access memory: phase 2's objects (`p2`, `p2c`), Step 2 (`s2c`; its plain code is
+`p2`'s), Step 4 (`s4`, `s4c`) and Step 5 (`s5`, `s5c`). The machine was busy: one build's three rounds differ by
+up to 2.4× (jacobi2d `s5`: 1357/1080/2610 ms), and binary_trees, whose plain code is byte-identical in `p2`, `s4`
+and `s5`, has minimums 383, 399 and 485 ms. Other processes only add time, so I take each build's minimum over the
+rounds (the script now prints that, and the medians' geometric mean as well).
+
+### Evidence and commits
+- Command, under the timing marker (`… A/B of steps 2,4,5 (scripts/09-ab.ts)`), 23:39:37–23:52:31:
+  `node --conditions=ctk-source ttmp/.../scripts/09-ab.ts --rounds 3 --runs 3 --only
+  sieve,matmul,nbody,fannkuch,sha256,chacha20,crc32,quicksort,jacobi2d,binary_trees p2=… s4=… s5=… p2c=… s2c=…
+  s4c=… s5c=…` (directories of `.so` files kept in my scratch directory). Load: 3.43, 4.30, 3.82 at the start
+  (`ps`: a CTK-007 `node` script at 99 %, for the whole session), 3.35, 2.89, 3.15 at the end. Exit status 0.
+- Minimum over rounds, ratio to `p2` (plain phase 2):
+
+| benchmark | p2 | s4 | s5 | p2c | s2c | s4c | s5c |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| sieve | 1.00 | 1.03 | 1.03 | 1.23 | 1.09 | 1.23 | 1.13 |
+| matmul | 1.00 | 0.95 | 0.85 | 2.09 | 1.04 | 0.94 | 0.88 |
+| nbody | 1.00 | 0.93 | 0.90 | 1.48 | 1.06 | 1.02 | 1.01 |
+| fannkuch | 1.00 | 1.02 | 1.07 | 1.30 | 1.16 | 1.17 | 1.08 |
+| sha256 | 1.00 | 0.96 | 0.93 | 1.07 | 1.01 | 0.97 | 0.94 |
+| chacha20 | 1.00 | 1.01 | 1.00 | 1.14 | 1.07 | 1.07 | 1.08 |
+| crc32 | 1.00 | 0.81 | 0.80 | 1.00 | 1.00 | 0.82 | 0.88 |
+| quicksort | 1.00 | 0.92 | 0.91 | 1.06 | 0.91 | 0.91 | 0.91 |
+| jacobi2d | 1.00 | 0.72 | 0.71 | 1.68 | 1.01 | 0.71 | 0.73 |
+| binary_trees | 1.00 | 1.04 | 1.27 | 1.13 | 1.20 | 1.37 | 1.18 |
+| **geomean** | 1.000 | 0.931 | 0.935 | 1.285 | 1.051 | 1.003 | 0.974 |
+
+- The checked build against phase 2's checked build (geometric mean of the minimums): Step 2 0.818, Step 4 0.781,
+  Step 5 0.758. The plain build against phase 2's, without binary_trees (identical code, the noise of the session):
+  Step 4 0.920, Step 5 0.904. By medians (`ab-1.log`): checked 1.478 → 1.111 → 1.022 → 0.988 relative to `p2`.
+
+### Noteworthy decisions or failures
+- Bounds checks: the large gains are where loops were versioned (matmul 2.09 → 1.04, jacobi2d 1.68 → 1.01, nbody
+  1.48 → 1.06); the checked build of jacobi2d and matmul is now within the noise of the plain one.
+- Address folding: jacobi2d 0.72, crc32 0.81, nbody 0.93 (plain and checked alike).
+- Load folding: matmul 0.95 → 0.85 (its dot loop 14 → 8 instructions); elsewhere within the noise.
+- binary_trees' row is noise for the plain builds (same bytes); its checked rows (1.13 → 1.18) do not show a cost of
+  the versioning that is larger than that noise.
+
+### Remaining requirements and next action
+- Spilling (gap 3): spill slots shared by a loop parameter and its back-edge argument (chacha20's back edge copies
+  two spilled values between slots), then the back-edge block layout.

@@ -3,7 +3,7 @@
 // (backend/compile.ts) only produces text; this module is what runs `cc`.
 
 import { execFile, execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compileWasm } from '../backend/compile.ts';
@@ -14,13 +14,22 @@ const CC = process.env.CC || 'cc';
 
 const newer = (out: string, ...ins: string[]) => existsSync(out) && ins.every(i => statSync(i).mtimeMs <= statSync(out).mtimeMs);
 
+/** run `cc` with `-o` a temporary name, then rename it to `out`. node's test runner runs test files in parallel
+ *  processes; built in place, one process can execute (or link against) a file another is still writing, which
+ *  fails with ETXTBSY. A rename is atomic: the path always names a complete file. */
+function ccTo(out: string, args: (o: string) => string[]): void {
+  const tmp = `${out}.${process.pid}.tmp`;
+  execFileSync(CC, args(tmp), { stdio: 'inherit' });
+  renameSync(tmp, out);
+}
+
 /** libctkwasm.so in `dir` (rebuilt when runtime.c or runtime.h is newer); returns dir */
 export function buildRuntime(dir: string): string {
   mkdirSync(dir, { recursive: true });
   const src = join(NATIVE_SRC, 'runtime.c'),
     hdr = join(NATIVE_SRC, 'runtime.h'),
     out = join(dir, 'libctkwasm.so');
-  if (!newer(out, src, hdr)) execFileSync(CC, ['-O2', '-g', '-Wall', '-fPIC', '-shared', '-o', out, src], { stdio: 'inherit' });
+  if (!newer(out, src, hdr)) ccTo(out, o => ['-O2', '-g', '-Wall', '-fPIC', '-shared', '-o', o, src]);
   return dir;
 }
 
@@ -31,7 +40,7 @@ export function buildHost(dir: string): string {
     hdr = join(NATIVE_SRC, 'runtime.h'),
     out = join(dir, 'ctkw-host');
   if (!newer(out, src, hdr, join(dir, 'libctkwasm.so')))
-    execFileSync(CC, ['-O2', '-g', '-Wall', '-o', out, src, `-L${dir}`, '-lctkwasm', '-ldl', `-Wl,-rpath,${dir}`], { stdio: 'inherit' });
+    ccTo(out, o => ['-O2', '-g', '-Wall', '-o', o, src, `-L${dir}`, '-lctkwasm', '-ldl', `-Wl,-rpath,${dir}`]);
   return out;
 }
 

@@ -1,5 +1,6 @@
 // compile.ts — a Wasm binary to x86-64 assembler text: decode, validate, translate to the wasm IR, legalize (bounds
-// checks, for the checked build), select, allocate, emit. The result is a string; assembling and linking it with the
+// checks, for the checked build) and optimize them (opt/), select, allocate, emit. With `verify`, tk.std.verifySSA
+// checks the wasm IR after translation and after each IR pass, and the machine IR after selection. The result is a string; assembling and linking it with the
 // runtime is native/build.ts's job (the compiler core uses no node APIs, so it can run elsewhere).
 
 import { decode } from '../binary.ts';
@@ -9,7 +10,9 @@ import type { ModuleMeta } from '../translate.ts';
 import { WASM2 } from '../module.ts';
 import type { Features, WasmModule } from '../module.ts';
 import { layout } from './abi.ts';
+import { tk } from '@go-go-golems/compiler-toolkit';
 import { boundsChecks } from './legalize.ts';
+import { checkOpt, unrollLoops } from '../opt/index.ts';
 import { makeSelect } from './x64/select.ts';
 import { emitModule, funcSymbol } from './x64/module.ts';
 import type { FunctionStats } from './x64/module.ts';
@@ -23,6 +26,10 @@ export interface CompileOptions {
   /** a symbol `int name(void)` that instantiates the module (the benchmark driver's bench_init) */
   initSymbol?: string;
   name?: string;
+  /** the IR optimizations (opt/): default on; false compiles phase 2's way, for comparisons */
+  opt?: boolean;
+  /** tk.std.verifySSA after translation, after every IR pass and after selection (the tests turn it on) */
+  verify?: boolean;
 }
 
 export interface Compiled {
@@ -48,11 +55,27 @@ export function compileWasm(bytes: Uint8Array, opts: CompileOptions = {}): Compi
   validate(m, features);
   lap('decode');
   const ir = translate(m, features);
+  const verify = () => void (opts.verify && ir.apply(tk.std.verifySSA));
+  verify();
   lap('translate');
-  if (opts.checked) ir.apply(boundsChecks);
+  if (opts.opt !== false) {
+    ir.apply(unrollLoops);
+    verify();
+    lap('unroll');
+  }
+  if (opts.checked) {
+    ir.apply(boundsChecks);
+    verify();
+    if (opts.opt !== false) {
+      ir.apply(checkOpt);
+      verify();
+    }
+    lap('checks');
+  }
   const lay = layout(m);
-  const sel = makeSelect({ meta: ir.meta as ModuleMeta, layout: lay, sym: funcSymbol });
+  const sel = makeSelect({ meta: ir.meta as ModuleMeta, layout: lay, sym: funcSymbol, fold: opts.opt !== false });
   const x64 = sel.run(ir);
+  if (opts.verify) x64.apply(tk.std.verifySSA);
   lap('select');
   const { asm, stats } = emitModule(m, x64, lay, { features, cExports: opts.cExports, initSymbol: opts.initSymbol, name: opts.name });
   lap('allocate+emit');

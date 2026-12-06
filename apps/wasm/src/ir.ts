@@ -76,6 +76,19 @@ function ea(ctx: Instance, p: number, offset: number, n: number): number {
   if (a + n > ctx.mem0().size) trap('out of bounds memory access');
   return a;
 }
+/**
+ * The effective address of a load or store. In a module whose accesses are covered by explicit checks (the bounds
+ * legalization sets `meta.boundsChecked`; `Instance.strictBounds`), an access out of bounds means a check was wrongly
+ * removed: it fails with an error that is not a trap, so the spec suite on the interpreter sees it.
+ */
+function accessEa(ctx: Instance, p: number, offset: number, n: number): number {
+  const a = (p >>> 0) + offset;
+  if (a + n > ctx.mem0().size) {
+    if (ctx.strictBounds) throw new Error(`out-of-bounds access at ${a} (${n} bytes) that no mem.check covered`);
+    trap('out of bounds memory access');
+  }
+  return a;
+}
 const LOAD: Record<string, (dv: DataView, a: number) => unknown> = {
   'i32.load': (dv, a) => dv.getInt32(a, true),
   'i64.load': (dv, a) => dv.getBigInt64(a, true),
@@ -128,7 +141,7 @@ const memory = tk
         attrs: { offset: 'int', align: 'int' },
         effect: 'read',
         type: typeOf(name),
-        eval: ([p], { offset }, ctx: Instance) => load(ctx.mem0().dv, ea(ctx, p, offset, n)),
+        eval: ([p], { offset }, ctx: Instance) => load(ctx.mem0().dv, accessEa(ctx, p, offset, n)),
         format: (v: AnyValue) => `${name} ${v.args[0].ref}${memarg(v)}`,
       });
     }
@@ -140,7 +153,7 @@ const memory = tk
         attrs: { offset: 'int', align: 'int' },
         effect: 'write',
         result: false,
-        eval: ([p, x], { offset }, ctx: Instance) => store(ctx.mem0().dv, ea(ctx, p, offset, n), x),
+        eval: ([p, x], { offset }, ctx: Instance) => store(ctx.mem0().dv, accessEa(ctx, p, offset, n), x),
         format: (v: AnyValue) => `${name} ${v.args[0].ref}, ${v.args[1].ref}${memarg(v)}`,
       });
     }
@@ -307,6 +320,31 @@ export const Wasm = tk
     result: false,
     eval: ([p], { offset, bytes }, ctx: Instance) => void ea(ctx, p, offset, bytes),
     format: (v: AnyValue) => `mem.check ${v.args[0].ref}, offset=${v.attrs.offset}, bytes=${v.attrs.bytes}`,
+  })
+  // mem.checks(p) {items: [[c, end], …]}: exactly the checks mem.check(i32.add(p, c)) with offset + bytes = end, one
+  // after the other (the sum i32.add(p, c) wraps modulo 2^32, as Wasm's does); every c is below 2^31, every c + end
+  // below 2^31. The check optimization (opt/checks.ts) makes it from checks of one base with constant offsets. A
+  // backend tests u32(p) + max(c + end) <= memsize first, which implies every member (no sum can wrap then, as
+  // memsize <= 2^32), and tests the members one by one only when that fails (out of line).
+  .op('mem.checks', {
+    args: 1,
+    attrs: { items: 'any' },
+    effect: 'trap',
+    result: false,
+    eval: ([p], { items }, ctx: Instance) => {
+      for (const [c, end] of items as [number, number][]) ea(ctx, (p + c) | 0, 0, end);
+    },
+    format: (v: AnyValue) => `mem.checks ${v.args[0].ref}, [${(v.attrs.items as number[][]).map(([c, e]) => `${c}+${e}`).join(' ')}]`,
+  })
+  // mem.inbounds(p) {end}: 1 if u32(p) + end <= memory 0's size (computed without wrapping), else 0. The test of a
+  // versioned loop's preheader (opt/checks.ts): a loop whose checks it implies runs without them. end < 2^32.
+  .op('mem.inbounds', {
+    args: 1,
+    attrs: { end: 'int' },
+    effect: 'read',
+    type: 'i32',
+    eval: ([p], { end }, ctx: Instance) => ((p >>> 0) + end <= ctx.mem0().size ? 1 : 0),
+    format: (v: AnyValue) => `mem.inbounds ${v.args[0].ref}, end=${v.attrs.end}`,
   })
   .op('unreachable', {
     terminator: true,

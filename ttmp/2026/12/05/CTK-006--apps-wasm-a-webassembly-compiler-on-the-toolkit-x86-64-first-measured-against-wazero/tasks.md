@@ -24,6 +24,7 @@
   - [ ] (open) branch refinement in the range analysis (nbody's pair loop: a counter started from a guarded value)
   - [x] load folding into arithmetic (diary 04, Step 5)
   - [ ] loop-invariant code motion
-  - [ ] spilling: one slot for a loop parameter and its back-edge argument, spill choice, splitting
+  - [x] spilling: one slot for a loop parameter and its back-edge argument (diary 04, Step 7)
+  - [ ] spilling: spill choice, live-range splitting
   - [ ] (open) versioning of loops whose bound is another loop value (fannkuch, quicksort); nbody's remaining checks
 - [ ] Phase 4: RV32 (i64 pairs, soft f64, bounds checks, C extension, P4 runtime)

@@ -77,6 +77,7 @@ export const I = {
   'i32.lt_u': [0x49],
   'i32.gt_u': [0x4b],
   'i32.and': [0x71],
+  'i32.rotl': [0x77],
   'i32.xor': [0x73],
   'i32.shl': [0x74],
   'i32.sub': [0x6b],

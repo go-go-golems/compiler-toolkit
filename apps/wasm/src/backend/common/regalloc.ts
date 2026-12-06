@@ -95,7 +95,7 @@ export const deadParam = (p: AnyValue): boolean => p.uses.length === 0;
  * The positions in u's arguments where u reads w from a register: every operand of an ordinary instruction; of a
  * terminator, its own operands and the edge arguments of parameters that are read (`dead` says which are not).
  */
-function registerReads(u: AnyValue, w: AnyValue, dead: (p: AnyValue) => boolean): number[] {
+export function registerReads(u: AnyValue, w: AnyValue, dead: (p: AnyValue) => boolean = deadParam): number[] {
   const at: number[] = [];
   if (!u.op.terminator) {
     u.args.forEach((a: AnyValue, i: number) => a === w && at.push(i));

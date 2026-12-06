@@ -591,3 +591,82 @@ rounds (the script now prints that, and the medians' geometric mean as well).
 ### Remaining requirements and next action
 - Spilling (gap 3): spill slots shared by a loop parameter and its back-edge argument (chacha20's back edge copies
   two spilled values between slots), then the back-edge block layout.
+
+## Step 7: Spill slots coalesced after allocation (gap 3, first part)
+
+The allocator spills everywhere: a spilled value lives in its own slot, and a spilled block parameter too, so a loop's
+back edge that passes a value spilled in the body to a spilled parameter copies slot to slot (`mov r13, [rsp+72];
+mov [rsp+104], r13`). `common/slots.ts` (`coalesceSlots`) gives such a pair one slot when their contents are never
+live at once, like a register coalescer, and the copy then stores what it just read and goes. chacha20's double round:
+157 → 153 instructions (stack accesses 39 → 35), its frame 240 → 208 bytes; elsewhere one copy in nbody's outer loop.
+Small, as expected: phase 2 had already removed the reload/store pairs of one slot.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Gap 3: one stack slot shared by a loop parameter and its back-edge argument.
+**Inferred user intent:** Fewer memory accesses in loops whose state does not fit the registers (chacha20, sha256).
+**Commit (code):** see "Evidence" below (the commit that adds this step)
+
+### What I did
+- `src/backend/common/slots.ts` (new, target-independent; the caller names its spill and reload ops):
+  - liveness of slots, backward over the blocks (a reload reads its slot, a spill writes it);
+  - interference: a slot stored while another is live, except the source of a copy at that copy (Chaitin's rule);
+  - copies through memory (`r = reload a; spill r → b` in one block, nothing storing `a` between), weighted 10 per
+    loop level, merged heaviest first when the two classes do not interfere; slots renumbered;
+  - a store of what was just read from the same slot is removed, with its reload when nothing else uses it.
+- `x64/module.ts`: `coalesceSlots(f, alloc.slots)` after `allocate`; its slot count goes to `emitFunction` and to the
+  new `FunctionStats.slots` (the count after coalescing; `alloc.slots` stays the count before).
+- `x64/emit.ts`: a reload that no use reads from a register is not emitted. After coalescing, such a reload can be
+  left as a back edge's argument for a spilled parameter, which lives in its slot (its register is never read:
+  `edgeCopies` skips parameters without uses). `common/regalloc.ts` exports `registerReads` for that (its `dead`
+  argument now defaults to `deadParam`).
+- `test/slots.test.ts`: ChaCha's double round on sixteen words in a loop (the case above), plus two words that are
+  swapped on every iteration and otherwise unchanged (a copy between two spilled parameters whose slots interfere).
+  Asserts that the function has fewer slots after coalescing, and the outcomes of seven calls natively in both
+  builds against the interpreter. `test/asm.ts` gained `i32.rotl`.
+
+### Why
+- Gap 3's first item; chacha20 and sha256 are the benchmarks whose loop state does not fit the registers.
+
+### What worked
+- Mutations, each restored afterwards (`diff -q` against the copy in my scratch directory):
+  - interference ignored (`if (ra === rb) continue;`): first not detected — the double round alone has no copy
+    between interfering slots. With the swapped pair: `✖ slot coalescing: same outcomes natively, both builds`.
+  - no copies found (`copySource` returns -1): `✖ … the loop shares slots`.
+  - every reload used only by terminators skipped (instead of those no use reads): `✖ … same outcomes natively`.
+- `06-quick-checksums.sh`: all equal native's. `npm run spec:native` and `-- --checked`: v1 18830 / v2 27343 passed,
+  0 failed. `npm test` 134/134 in both modes.
+- Changed code (Step 5's build → now): chacha20 frame 240 → 208, `rsp` accesses in the file 97 → 91 (checked 98 →
+  92), double round 157 → 153 in both builds; nbody frame 136 → 120 (plain), `rsp` accesses 48 → 46, outside the
+  hot loops. Nothing else changes.
+
+### What didn't work
+- My first way of dropping the reload left as an edge argument: replace it, on edges to a dominating block, by the
+  parameter itself, then erase the reload (in `slots.ts`). The chacha20 checksum broke:
+  `chacha20      native 2808205119 | ours MISMATCH(2304057977 …) 6ms | ours-checked MISMATCH(2304057977 …) 7ms`.
+  I did not find out why (my guess, unverified: the flat argument position I computed for `setArg` was wrong for
+  some edge); the emitter-side skip is simpler and needs no rewriting of terminators, so I removed that code.
+
+### What I learned
+- The remaining back-edge traffic in chacha20's double round is register → slot (values computed in the body go to
+  the slots of spilled parameters) and slot → register; only live-range splitting (keeping a parameter in a register
+  through the hot part of the loop) removes those.
+
+### What was tricky to build
+- Liveness at the copy: the source slot is live up to the reload, the destination is written by the spill; the
+  copy must not make them interfere, but any other slot live there must.
+
+### What warrants a second pair of eyes
+- That an unread reload has no other effect (it is a plain load from the frame; nothing traps).
+
+### What should be done in the future
+- Live-range splitting and spill choice (gap 3's other items).
+
+### Code review instructions
+- `src/backend/common/slots.ts`, the hook in `x64/module.ts`, the reload skip in `x64/emit.ts`, `test/slots.test.ts`.
+
+### Technical details
+- Interface changes in `common/`: new module `slots.ts` (`coalesceSlots`, `SlotOps`, `SlotCoalescing`);
+  `regalloc.ts` exports `registerReads` (default `dead = deadParam`, same behaviour for its existing callers). No
+  change to `Target`. The RV32 backend does not call `coalesceSlots`; it can, after its `allocate`, with its own op
+  names.

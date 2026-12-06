@@ -9,6 +9,7 @@ import type { Layout } from '../abi.ts';
 import { edgeCopyPlace, incomingEdges, sequentialize } from '../common/edges.ts';
 import type { Move } from '../common/edges.ts';
 import { layoutBlocks, layoutFrame } from '../common/layout.ts';
+import { registerReads } from '../common/regalloc.ts';
 import { CALLEE_SAVED, LOAD_KINDS, STORE_KINDS, clsOf } from './ir.ts';
 
 type V = AnyValue;
@@ -168,6 +169,7 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
     for (const v of blk.values() as V[]) {
       if (v.kind === 'arg') continue;
       if (v.op.terminator) terminator(v, blk, next);
+      else if (v.kind === 'reload' && !v.uses.some((u: V) => registerReads(u, v).length)) continue; // nobody reads it
       else if (v.kind === 'reload' && prev?.kind === 'spill' && prev.attrs.slot === v.attrs.slot) {
         // a reload right after the store of its slot: the value is still in the stored register
         const r = reg(prev.args[0]);

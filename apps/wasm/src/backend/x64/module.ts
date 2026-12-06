@@ -12,6 +12,7 @@ import type { Layout } from '../abi.ts';
 import { allocate } from '../common/regalloc.ts';
 import type { Allocation } from '../common/regalloc.ts';
 import { splitCriticalEdges } from '../common/edges.ts';
+import { coalesceSlots } from '../common/slots.ts';
 import { MEMSIZE_REG, emitFunction, R } from './emit.ts';
 import type { Target } from '../common/target.ts';
 import type { ModuleEmitContext } from './emit.ts';
@@ -38,6 +39,8 @@ export interface FunctionStats {
   name: string;
   values: number;
   alloc: Allocation;
+  /** spill slots after coalescing (common/slots.ts; `alloc.slots` is the count before) */
+  slots: number;
 }
 
 const TYPE_CODE: Record<string, number> = { i32: 0x7f, i64: 0x7e, f32: 0x7d, f64: 0x7c, v128: 0x7b, funcref: 0x70, externref: 0x6f };
@@ -168,8 +171,9 @@ export function emitModule(m: WasmModule, x64: Module<any>, layout: Layout, opts
     const n = f.size;
     const pinMemsize = checksInLoops(f) && pinPays(f);
     const alloc = allocate(f, pinMemsize ? pinnedTarget : x64Target);
-    stats.push({ name: f.name, values: n, alloc });
-    text.push(...emitFunction(f, funcSymbol(i), alloc.slots, ctx, { pinMemsize }).lines);
+    const { slots } = coalesceSlots(f, alloc.slots);
+    stats.push({ name: f.name, values: n, alloc, slots });
+    text.push(...emitFunction(f, funcSymbol(i), slots, ctx, { pinMemsize }).lines);
   });
 
   // array entries of exported functions, and the C symbols

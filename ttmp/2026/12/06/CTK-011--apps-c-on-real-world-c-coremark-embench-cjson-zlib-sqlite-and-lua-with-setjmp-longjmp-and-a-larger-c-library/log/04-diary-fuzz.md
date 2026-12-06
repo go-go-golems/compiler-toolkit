@@ -1026,3 +1026,90 @@ RV32 emulator on every tenth seed.
 
 ### Remaining requirements and next action
 - Triage the batch; reduce real findings on uu with 43-reduce.sh; commit 46 and the $CLANG changes.
+
+## Step 16: uu has csmith and clang-18; building well-known tools from source there is allowed; CPUs 14/15 for timing
+
+The coordinator relayed (2026-12-06): the user installed csmith, clang-18 and the other packages on uu, so full Csmith
+campaigns can run there; and the user said, verbatim: "you can also build the tools from source on uu, like. as long
+as its well known software". That covers a pinned YARPGen, creduce/cvise or similar, built in `~/ctk-uu/` (nothing
+installed system-wide). Also: timed runs move to uu, on physical cores 14 and 15 (CPUs 14, 15, 30, 31); throughput
+work runs on CPUs 0–13 and 16–29, and `~/ctk-uu/env` pins every command started through 17-uu.sh there; at most 12
+jobs.
+
+### Evidence and commits
+- My batch b1 (Step 15) had started before the pinning: `taskset -cp` showed `0-31` on its processes. I pinned its
+  whole process tree (the ssh shell 63136, node 63137 and every live descendant) with `taskset -a -cp 0-13,16-29`:
+  "pinned 7 processes"; afterwards node 63137 and a child: "current affinity list: 0-13,16-29". New children inherit it.
+
+### Noteworthy decisions or failures
+- YARPGen (Step 7) may now be built from source on uu. Not started in this session: the Csmith batch and its triage
+  come first; it is the next step of this phase if the coordinator wants it.
+
+### Remaining requirements and next action
+- Batch b1's triage.
+
+## Step 17: A bug the campaign missed — and the rule checker had shown, under a wrong excuse; 47-neg-index
+
+The coordinator relayed that the SQLite/Lua agent found a ctk-c wrong-code bug that Csmith missed: the peephole that
+folds `x + c` into a load's offset is unsafe when c contains a global's address and x is negative; `buf[i + 1]` with
+i = -1 traps out of bounds. Another agent is fixing it; I do not. The coordinator also changed how scripts reach uu:
+only the coordinator's 17-uu.sh, which now syncs ttmp too (except `ttmp/**/sources`), so my rsync of the script
+directories (Step 14) is no longer needed; I already called the coordinator's copy.
+
+**Correction to Steps 3, 6 and 15 (mine):** the rule checker did show this class. Every `*-offset` rule had differences
+that I excused as the precondition 'addr-wrap', justified as "C's pointer arithmetic stays inside an object". That
+justification is wrong. C keeps the whole address `buf + 4*i + 4` inside `buf`, but after the reassoc rules move the
+constants out, `x` in `x + c` is `4*i` alone, which is negative for i = -1, and wasm adds the offset without wrapping.
+The checker's interpreter showed exactly the trap; I filed it under a precondition that C does not provide. The
+precondition's text in rulecheck.ts now says so. The excuse stays until the fix lands, so that `npm test` keeps
+reporting new problems rather than this known one.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Record the gap; extend the campaign towards bugs of this kind; do not fix this one.
+**Inferred user intent:** Know why the tools missed it, and have one that catches it.
+**Commit (code):** see the next commit (47, the rulecheck.ts text, this step)
+
+### What I did
+- 47-neg-index.ts: element types char, short, int, long long, double; arrays global, static, a global struct's member,
+  a row of a global 2-D array; index shapes `i + 1`, `i + 5`, `1 + i`, `i + 9`, `i - 2 + 7`, `2 * i + 9`,
+  `(i + 6) + j`, `j + i` with i negative (from a volatile) and the index in range; load, store, `+=`, `&a[…]`; gcc -O0
+  with UBSan and ASan, gcc -O2 and clang -O1 as references; ctk-c at -O0 and -O1 on the interpreter; one program per
+  type, shape and array kind (a trap ends a program).
+- Result: "5 element types, 640 cases, each at -O0 and -O1: 280 differ from gcc and clang". By level and array kind:
+  `35 -O1 g`, `35 -O1 gs`, `35 -O1 m`, `35 -O1 st` — every element type, every array kind, every shape with a
+  constant part (7 of 8; `j + i` has none) traps at -O1, e.g.
+  `-O1 char g_c[i + 1] store (i=-1, j=0): gcc 7, ctk-c <nothing: exit 134, trap: out of bounds memory access>`.
+  Nothing differs at -O0.
+
+### Why
+- Csmith's array indices are loop counters from 0 and constants; it never writes `a[i + k]` with i < 0.
+
+### What worked
+- A two-minute generator that names the whole extent of the bug for the agent fixing it.
+
+### What didn't work
+- My first version used one program per element type: the first trap ended it, and the output showed only the plain
+  global array. Split by shape and array kind.
+
+### What I learned
+- An excused precondition must be one that the source language guarantees for the exact subtree the rule matches, not
+  for the expression it came from. The checker cannot know which subtree was a C pointer; for the offset rules the
+  answer is "only if nothing reassociated it", which is not something to assume.
+
+### What was tricky to build
+- Keeping the stdout of a trapping program: it is lost when the trap ends the program, so a trap shows as an empty
+  first line and a missing second.
+
+### What warrants a second pair of eyes
+- Whether other rules in the checker are excused by 'addr-wrap' for the same wrong reason: licm's offset unfolding is
+  the other user, and it undoes the fold rather than making it, so it should be safe; worth re-checking after the fix.
+
+### What should be done in the future
+- After the fix: run 47 (expect 0) and narrow the 'addr-wrap' excuse in rulecheck.ts to what the fix makes true.
+
+### Code review instructions
+- `scripts/47-neg-index.ts`; `apps/c/test/rulecheck.ts` PRECONDITIONS.
+
+### Technical details
+- N/A.

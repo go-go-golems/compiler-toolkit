@@ -280,3 +280,29 @@ runtime, and the native spec runner on the simplest scripts (i32, br, loop, call
 
 ### Technical details
 - Allocatable: 13 GPRs, xmm0–14; r11 and xmm15 are scratch for emission sequences; r15 holds the memory base.
+
+## Step 5: The whole spec suite passes natively, plain and checked
+
+With the slice working I ran the full suites natively. v1 had one failure, `br_if:477
+nested-br_table-value-index(0) = [2], expected [i32:5]`: the function's inner block ends in `switch %6 [],
+end2(%3)` — a `br_table` with no labels, which the translator keeps as a switch with only a default — and the edge
+copies of a one-successor terminator were only emitted for `jump`. The emitted block was `mov ecx, 1; jmp …` with no
+`mov ecx, eax`. Fix: every terminator with one successor does its edge's copies first. After that everything passes.
+
+### Evidence and commits
+- `npm run spec:native -- v1` before the fix: `v1: 18829 passed, 1 failed, 430 skipped … 1 refused with another
+  message`, `scripts failing: br_if` (28.9 s wall, 8 cores, 4 links at a time).
+- After: `npm run spec:native` → `v1: 18830 passed, 0 failed, 430 skipped`, `v2: 27343 passed, 0 failed, 602
+  skipped … 2 refused with another message` (43 s); `npm run spec:native -- --checked` the same counts. These are
+  the interpreter's counts exactly; the skips are text-format modules.
+- Message mismatches (passes with a different text): `elem:353` and `bulk:221` expect "uninitialized element N" (the
+  interpreter includes the index; a native trap carries only its code) and the known `select:324`.
+- `test/native.test.ts` (nine scripts, ~1.5 s) in `npm test`: `pass 72`, `fail 0`, both modes.
+- a01080d — "CTK-006 apps/wasm: native edge copies for one-successor switches; a native subset in npm test".
+
+### Noteworthy decisions or failures
+- The brief's order had memory, i64 and floats as a separate step; they were written with the slice and the whole
+  suite passed in one go, so steps 2 and 3 collapse into this one.
+
+### Remaining requirements and next action
+- Benchmarks: `ours` and `ours-checked` through `bench/run.ts`; the ABI reference doc; README section.

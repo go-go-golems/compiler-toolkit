@@ -49,6 +49,11 @@ Phases:
 
 Implementation starts once the open branches have converged on main (PR #5, #9, then vec, arm64, realworld).
 
+**Phase D is done:** the design document is
+[design-doc/01-the-mid-ir-one-ssa-ir-between-front-ends-the-optimizer-wasm-and-native-backends.md](./design-doc/01-the-mid-ir-one-ssa-ir-between-front-ends-the-optimizer-wasm-and-native-backends.md)
+(decisions, the running example, spikes, the six phases with their gates). The design agent's diary is
+[log/01-diary-mid-level-ir-design.md](./log/01-diary-mid-level-ir-design.md); the spikes are scripts/01–04.
+
 ## Key Links
 
 - **Related Files**: See frontmatter RelatedFiles field

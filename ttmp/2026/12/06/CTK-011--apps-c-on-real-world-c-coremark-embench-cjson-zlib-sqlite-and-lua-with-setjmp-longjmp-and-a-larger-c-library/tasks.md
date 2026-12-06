@@ -21,7 +21,7 @@
   - [x] Overhead on a call-heavy program (`scripts/24-sjlj-overhead.ts`); [x] modules without longjmp unchanged (`scripts/20-module-hashes.ts`: 4432 of 4442 identical, the 10 others the setjmp torture tests)
   - [x] Reference `reference/01-setjmp-and-longjmp-in-ctk-c.md`; README
   - [x] Gates (npm test both modes, check, c-testsuite, torture, checksums); commit
-  - [ ] Merge `ctk-008/c` once PR #7's fixes are there
+  - [x] Merge `ctk-008/c` once PR #7's fixes are there (65d7d9b; gates rerun, diary 03 Steps 5-6)
 
 ## P3 fuzz (agent, `ctk-011/fuzz`)
 - [ ] Csmith differential testing with cvise reduction; YARPGen; the rule checker for the optimizer

@@ -18,6 +18,23 @@ import { fileURLToPath } from 'node:url';
 import { compileRegion } from './compile.ts';
 import { encode, HOST } from './rv32/encode.ts';
 import { crc32 } from './frontend/records.ts';
+import type { RegionRecord } from './frontend/records.ts';
+import type { GbLayout } from './frontend/module.ts';
+import type { Encoded } from './rv32/encode.ts';
+
+/** a relocation's kind */
+export type RelocKind = 'call' | 'hi20' | 'lo12' | 'abs32';
+/** a relocation of the image: where, what kind, which runtime symbol (call), the code offset it means (the others) */
+export interface ImageReloc { at: number; kind: RelocKind; sym: number; value: number }
+export interface BuildOptions {
+  rom: Uint8Array;
+  regions: RegionRecord[];
+  L: GbLayout;
+  game: string;
+  rvc?: boolean;
+  onRegion?: (k: number, x: { r: ReturnType<typeof compileRegion>; enc: Encoded; off: number }) => void;
+}
+export interface ImageStats { regions: number; blocks: number; code: number; relocs: Record<RelocKind, number>; size: number }
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const MAGIC = 'GBRVIMG\0';
@@ -25,15 +42,15 @@ export const VERSION = 1;
 const HEADER = 96;
 // runtime/gb_abi.h GB_ABI_SYMS, in order
 export const ABI_SYMS = ['gb_read_slow', 'gb_write_slow'];
-const KIND = { call: 1, hi20: 2, lo12: 3, abs32: 4 };
-const KIND_NAME = Object.fromEntries(Object.entries(KIND).map(([k, v]) => [v, k]));
+const KIND: Readonly<Record<RelocKind, number>> = { call: 1, hi20: 2, lo12: 3, abs32: 4 };
+const KIND_NAME = Object.fromEntries(Object.entries(KIND).map(([k, v]) => [v, k])) as Readonly<Partial<Record<number, RelocKind>>>;
 // where the regions are encoded: far (> 1 MiB) from the runtime functions' stand-ins, so no runtime call is relaxed
 const NOMINAL = 0x4a000000;
 const NOMINAL_SYMS = { gb_read_slow: 0x40000000, gb_write_slow: 0x40000010 };
 
-export const abiString = (L) => `${Object.entries(L).map(([k, v]) => `${k}=${v}`).join(';')};syms=${ABI_SYMS.join(',')}`;
+export const abiString = (L: GbLayout) => `${Object.entries(L).map(([k, v]) => `${k}=${v}`).join(';')};syms=${ABI_SYMS.join(',')}`;
 
-function filesUnder(dir) {
+function filesUnder(dir: string): string[] {
   return readdirSync(dir)
     .sort()
     .flatMap((f) => (statSync(join(dir, f)).isDirectory() ? filesUnder(join(dir, f)) : [join(dir, f)]));
@@ -42,7 +59,7 @@ function filesUnder(dir) {
 // the files whose path and bytes make compilerId's hash, in order: every source of the compiler
 export const compilerSources = () => filesUnder(HERE).filter((f) => f.endsWith('.ts') || f.endsWith('.js') || f.endsWith('.json'));
 
-let ID;
+let ID: string | undefined;
 export function compilerId() {
   if (ID) return ID;
   const h = createHash('sha256');
@@ -56,7 +73,7 @@ export function compilerId() {
 }
 
 // the bits a relocation fills in, cleared (gb_image.c checks they are zero)
-function clear(dv, at, kind) {
+function clear(dv: DataView, at: number, kind: RelocKind) {
   if (kind === 'call') {
     dv.setUint32(at, dv.getUint32(at, true) & 0xfff, true);
     dv.setUint32(at + 4, dv.getUint32(at + 4, true) & 0xfffff, true);
@@ -65,12 +82,12 @@ function clear(dv, at, kind) {
   else dv.setUint32(at, 0, true);
 }
 
-export function buildImage({ rom, regions, L, game, rvc = true, onRegion }) {
+export function buildImage({ rom, regions, L, game, rvc = true, onRegion }: BuildOptions): { bytes: Uint8Array; stats: ImageStats } {
   const tag = game.replace(/\W/g, '_');
-  const chunks = [];
-  const regionRows = [];
-  const blocks = [];
-  const relocs = [];
+  const chunks: Uint8Array[] = [];
+  const regionRows: [off: number, len: number, fn: number, blocks: number][] = [];
+  const blocks: [bank: number, pc: number, maxcyc: number, entry: number, region: number][] = [];
+  const relocs: ImageReloc[] = [];
   let off = 0;
   regions.forEach((rec, k) => {
     const r = compileRegion(rom, rec, k, { L, tag });
@@ -102,7 +119,7 @@ export function buildImage({ rom, regions, L, game, rvc = true, onRegion }) {
   const enc = new TextEncoder();
   const abi = enc.encode(abiString(L));
   const info = enc.encode(`game=${game};regions=${regions.length};rvc=${rvc ? 1 : 0};compiler=${compilerId()}`);
-  const layout = [
+  const layout: [name: string, n: number, size: number][] = [
     ['abi', abi.length, 1],
     ['info', info.length, 1],
     ['code', off, 1],
@@ -110,7 +127,7 @@ export function buildImage({ rom, regions, L, game, rvc = true, onRegion }) {
     ['blocks', blocks.length, 12],
     ['relocs', relocs.length, 12],
   ];
-  const at = {};
+  const at: Record<string, number> = {};
   let p = HEADER;
   for (const [name, n, size] of layout) {
     p = (p + 3) & ~3;
@@ -120,7 +137,7 @@ export function buildImage({ rom, regions, L, game, rvc = true, onRegion }) {
   const out = new Uint8Array(p);
   const dv = new DataView(out.buffer);
   out.set(enc.encode(MAGIC), 0);
-  const u32 = (o, v) => dv.setUint32(o, v >>> 0, true);
+  const u32 = (o: number, v: number) => dv.setUint32(o, v >>> 0, true);
   u32(8, VERSION);
   u32(12, HEADER);
   u32(16, out.length);
@@ -157,20 +174,20 @@ export function buildImage({ rom, regions, L, game, rvc = true, onRegion }) {
     u32(o + 8, x.value);
   });
   u32(20, crc32(out.subarray(24)));
-  const count = (kind) => relocs.filter((x) => x.kind === kind).length;
+  const count = (kind: string) => relocs.filter((x) => x.kind === kind).length;
   return {
     bytes: out,
-    stats: { regions: regionRows.length, blocks: blocks.length, code: off, relocs: Object.fromEntries(Object.keys(KIND).map((k) => [k, count(k)])), size: out.length },
+    stats: { regions: regionRows.length, blocks: blocks.length, code: off, relocs: Object.fromEntries(Object.keys(KIND).map((k) => [k, count(k)])) as Record<RelocKind, number>, size: out.length },
   };
 }
 
-export function readImage(bytes) {
+export function readImage(bytes: Uint8Array) {
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const u32 = (o) => dv.getUint32(o, true);
+  const u32 = (o: number) => dv.getUint32(o, true);
   const dec = new TextDecoder();
   const magic = dec.decode(bytes.subarray(0, 8));
   const code = bytes.subarray(u32(52), u32(52) + u32(56));
-  const table = (off, n, size, row) => Array.from({ length: n }, (_, i) => row(off + size * i));
+  const table = <T>(off: number, n: number, size: number, row: (o: number) => T) => Array.from({ length: n }, (_, i) => row(off + size * i));
   return {
     magic,
     version: u32(8),

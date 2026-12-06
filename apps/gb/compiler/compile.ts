@@ -20,26 +20,30 @@ import { PORTED, O2 } from './hir/passes.ts';
 import { cleanup } from './hir/cleanup.ts';
 import { allocateModuleTk } from './rv32/backend.ts';
 import { layout } from './rv32/layout.ts';
+import type { RegionRecord } from './frontend/records.ts';
+import type { Layout, GbLayout } from './frontend/module.ts';
 
 const POST = ['cfg', 'gvn', 'dce'];
 
-export function compileRegion(rom, rec, k, { L, tag, clock = Date.now } = {}) {
+export interface CompileOptions { L?: GbLayout; tag?: string; clock?: () => number }
+
+export function compileRegion(rom: Uint8Array, rec: RegionRecord, k: number, { L, tag, clock = Date.now }: CompileOptions = {}) {
   if (!L || !tag) throw new Error('compileRegion: L and tag are required');
-  const ms = {};
+  const ms: Record<string, number> = {};
   let t = clock();
-  const lap = (name) => {
+  const lap = (name: string) => {
     const n = clock();
     ms[name] = n - t;
     t = n;
   };
   const group = blocksOf(rom, rec);
   const byKey = new Map(group.map((b) => [R.blockKey(b), b]));
-  const tm = regionsModuleTk(rom, [group], k, byKey, { ...L, split12: true }, tag);
+  const tm = regionsModuleTk(rom, [group], k, byKey, { ...L, split12: true } satisfies Layout, tag);
   lap('build');
-  for (const name of O2) tm.apply(PORTED[name]);
+  for (const name of O2) tm.apply(PORTED[name as keyof typeof PORTED]);
   lap('o2');
   tm.apply(cleanup);
-  for (const name of POST) tm.apply(PORTED[name]);
+  for (const name of POST) tm.apply(PORTED[name as keyof typeof PORTED]);
   lap('post');
   const { mm, fns } = allocateModuleTk(tm, { layout: layout({ globals: tm.meta.globals ?? [] }) });
   lap('backend');

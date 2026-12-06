@@ -320,3 +320,113 @@ the layout JSON alone. A fix that changes no machine code, so it got its own com
 
 ### Technical details
 - N/A
+
+## Step 5: Layer 2 — hir/, sem/specialize, frontend/ in TypeScript; what the types found
+
+The second layer: the book's Host IR and its text form, the HIR as a toolkit IR, the twelve HIR passes and our
+clean-ups, the specializer, and the frontend (discovery, regions, records, lowering, the region module, the builder).
+Twelve files, 4,264 lines, about 870 type errors when renamed. Renames in one commit, types in the next; every gate
+is green. The types found one place where the code does not do what it says (callsIn, below), kept as it is because
+the golden tables were made with it.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Coordinator's message (toolkit 0.2.0, summary):** type the ten files that import the toolkit against its
+declarations, and use the typed IR definitions where the HIR and MIR are defined (`tk.fragment(…).define<…>`).
+**Assistant interpretation:** Real types for the HIR (both shapes), its ops and the frontend's data; no change in
+behaviour; what the types expose is recorded, not fixed.
+**Inferred user intent:** see Step 1.
+**Commit (code):** b9c8919 — "GBRV-013 layer 2, renames: hir/, sem/specialize, frontend/ to .ts (content unchanged but
+the imports)"; 9b22e0f — "GBRV-013 layer 2, types: the HIR (book and toolkit), its passes, the specializer, the
+frontend"
+
+### What I did
+- `hir/ir.ts` (the book's IR): `Module`, `Func`, `Block`, `Inst` (a union on `op`: `const` has `k`, `load` has `w r s?
+  off?`, …), `Term` (`jump`, `br`, `switch`, `ret`, `trap`), `Edge`, `Global`, `Op`, `BinaryOp`, `PureOp`, `Region`,
+  `Width`, `OpInfo`; the FuncBuilder's prototype methods (`add`, …, `select`) typed through `PureMethods<V>` and
+  interface merging; fields as `declare` (a plain field declaration would define the property at construction: node
+  keeps `f;` when it strips types, which changes the object).
+- `hir/hir.ts`: the ops as a typed fragment, `tk.fragment('hir-ops').define<HirOps>(ir => { …the loop… })`, and
+  `HIR = tk.ir('hir').use(tk.frag.edges, hirOps)`: `use` installs the fragments in order, so edges' ops come first and
+  then the book's, as when the loop ran after `use(tk.frag.edges)`. `HValue`, `HFn`, `HBlock`, `HModule`, `HBuilder`
+  = `ValueOf<typeof HIR>`, …; `fromBook`/`toBook` typed between `BIR.Module` and `HModule`.
+- `hir/passes.ts`, `cleanup.ts`: typed on values of any IR (`AnyValue`, `Block<any>`, `Fn<any>`, `Module<any>`, the
+  toolkit's `Edge`), with `Summary`, `MemCtx`, `Into`, the dataflow states (`LoadState`, `StoreState`), `Field`,
+  `Target`, `CleanupStats`, `CleanupOptions`. A `globalMap(m)` helper replaced four copies of `new
+  Map(m.meta.globals.map((g) => [g.name, g]))`.
+- `sem/specialize.ts`: `Residual` (a sem statement with its `origin`; an `if` may carry `check`), `RExpr` (with a
+  `label`), `Specialized`, `Instr`, `Code`, `SpecializeOptions`; a statement list's outcome as a union (`cond`
+  undefined on the plain one, so `if (last.cond)` narrows).
+- frontend: `Key`, `Profile`, `Insn` (a decoded instruction with `bank` and `key`), `Block`, `Found` (discover);
+  `BlockRecord`, `RegionRecord` (records); `GbLayout` (every field of `gb-layout-rv32.json`) and `Layout` (plus
+  `split12`), `Residuals` (module); `Addr`, `LowerCtx` (sem); build.ts's `FuncBuilder` over the HIR's types,
+  `ModuleBuilder`.
+
+### Why
+- The passes on `AnyValue`: the toolkit hands a pass its function as `Fn<any>`, and `tk.frag.edges` types `own` and
+  `edges` as `Value<any>`, which is not assignable to the HIR's own value type (`AnyValue` lacks `own`, `edges`,
+  `setEdge` as named members: TS2345 at every edge access). The toolkit's wasm app types its translator the same way
+  (`type Value = AnyValue`). The HIR's own types are used where code builds HIR (build.ts, hir.ts).
+
+### What worked
+Gates on 9b22e0f (in a copy of the commit):
+
+| gate | result |
+|---|---|
+| typecheck | exit 0 |
+| npm test | tests 8, pass 8, fail 0 |
+| gen | `wrote …/interp_ops.inc: 255 + 256 cases`; sha256 `413d4cd2…` in the copy and in the worktree, where `git diff --exit-code runtime/gen` is clean |
+| cpu-test | `0 opcodes with metadata mismatches (0 findings)`; both runs `0 mismatching vectors in 0 opcodes`; `cpu-test: PASS`; vectors sha256 `de1f97c7…5915be29` |
+| golden | `sml: records equal; 265 regions, 0 differ`, `metroid2: … 521 regions, 0 differ`, `sml2: … 942 regions, 0 differ`; exit 0 |
+| image-check | sml 265 regions, 1602 blocks, code 553016, image 806016; metroid2 521, 2897, 831932, 1183772; sml2 942, 3888, 1337424, 1828668; 0 problems; exit 0 |
+| images vs baseline | `sml.gbimg: same but the info`, `metroid2.gbimg: same but the info`, `sml2.gbimg: same but the info` |
+
+### What didn't work
+- The gate script's gate 3 ran `git diff` in the copy of the commit, which has no `.git`: `gen: exit 129`, `warning:
+  Not a git repository. Use --no-index to compare two paths outside a working tree`, so the run ended `all: FAIL`
+  with every other gate passing. Gate 3 now compares the file's sha256 before and after regeneration (it works in a
+  copy too), and the image comparison's exit status is no longer lost in a pipe (`| head -1 || st=1` tested `head`).
+- First attempt at the passes: typed with the HIR's `HValue`; 2345 errors at each `t.own`/`t.edges` (`Type 'AnyValue'
+  is not assignable to type 'EdgesValue' … missing the following properties: own, edges, setEdge`). Switched to
+  `AnyValue` (Why).
+- `ir.op(name, spec)` with `spec: OpSpec`: TS2345 (`NoReservedAttrs<AttrDecl>`: an attribute map typed by string
+  index cannot prove it avoids the reserved names). The spec is cast to `OpSpec<{}>` there (hir.ts, mir.ts).
+
+### What I learned
+- **A block's `values()` takes no kind; a function's does** (`Fn.values(kind)` filters, `Block.values()` returns all).
+  `hir/passes.ts` callsIn read `b.values('call').map((v) => v.attrs.f)`: it lists the `f` attribute of every value of
+  the function, so a `faddr`'s function counts as a call site (and as a call for inlining's recursion test), and
+  `undefined` is counted for every other value. The book's callsIn lists calls only. Not fixed: fixing it may change
+  inlining decisions, and the golden tables (the lab's output) were made with this behaviour. The code now reads
+  `b.values()` (the same call at run time) under a NOTE that says this.
+- A global's `keep` (devirt leaves such a table alone) is read but nothing sets it (nor does the text form carry it);
+  typed as optional with a comment.
+- promote assumes every call's callee is in the module (`S.get(f)!`): true here (the host functions are declared), a
+  TypeError otherwise, as before.
+
+### What was tricky to build
+- Keeping run-time behaviour while typing the dynamic calls: `b.loc(…).id(x.v)[x.op](…)` calls a builder method by
+  name on the object `id()` returns (`this.self`, possibly a proxy); the typed version indexes that same object, not
+  `b`.
+- The parser holds placeholders (`?name`, strings) where value numbers go until a function's end; typed as `ValueId`
+  with one cast where a placeholder is made.
+
+### What warrants a second pair of eyes
+- `hir.ts` and `mir.ts` now define their ops inside a fragment's setup (layer 3a for mir); golden and image-check
+  are equal, but a reader should confirm nothing else reads `ir.fragments`.
+- The callsIn finding: whether to fix it after the port, with new golden tables (a change of the machine code).
+
+### What should be done in the future
+- Measure what fixing callsIn would change (a branch with the fix, `npm run golden`), and decide with the user.
+
+### Code review instructions
+- `git show b9c8919 --stat`, `git show 9b22e0f`. Start with `compiler/hir/ir.ts` (the types), then `hir.ts` (the
+  fragment), then `passes.ts` (search `NOTE (GBRV-013`). Validate: `npm run typecheck && npm test && npm run golden`.
+
+### Technical details
+- Strictness, measured on the typed code at this point (`npx tsc -p tsconfig.json --<option>`):
+  `noUncheckedIndexedAccess` 510 errors (130 in passes.ts, 78 in sem/core.ts, 63 in specialize.ts, 50 in text.ts);
+  `noPropertyAccessFromIndexSignature` 233; `exactOptionalPropertyTypes` 7; `noImplicitReturns` 1. Decision: none of
+  them. `noUncheckedIndexedAccess` would add about 500 `!`s on reads whose index the op or the regex fixes (`v.args[0]`,
+  `mm[1]`, `R8[i]`), saying nothing the code does not; the residual statements really carry `origin: undefined`
+  (exactOptionalPropertyTypes would have to say so); the one implicit return is the book's verify (`return where(…)`).

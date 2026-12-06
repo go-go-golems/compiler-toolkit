@@ -14,11 +14,13 @@
     "spec": "node --conditions=ctk-source --stack-size=4000 src/spec/main.ts",
     "spec:native": "node --conditions=ctk-source --stack-size=4000 src/spec/main.ts --native",
     "spec:rv32": "node --conditions=ctk-source --stack-size=4000 src/spec/main.ts --rv32",
+    "spec:rv32-emu": "node --conditions=ctk-source --stack-size=4000 src/spec/main.ts --rv32-emu",
     "wasm": "node --conditions=ctk-source src/cli.ts",
     "bench:build": "node --conditions=ctk-source --stack-size=4000 src/native/bench.ts"
   },
   "dependencies": {
-    "@go-go-golems/compiler-toolkit": "0.2.0"
+    "@go-go-golems/compiler-toolkit": "0.2.0",
+    "@go-go-golems/rv32": "0.1.0"
   },
   "devDependencies": {
     "@types/node": "24.19.4",

@@ -1,0 +1,491 @@
+// rv32/emit.ts — one allocated function of the RV32 machine IR as `as` lines for packages/rv32's assembler: the frame
+// (prologue with the stack check, epilogue), each op as an instruction or a short fixed sequence, the parallel copies
+// of the edges, branches laid out with inversion, jump tables, and the out-of-line code at the end of the function
+// (slow paths of bounds checks, call_indirect's element traps, the trap stubs).
+//
+// The frame, from sp up: the outgoing area (stack arguments and stack results of calls), the saved registers (ra if
+// the function calls, then the callee-saved registers it uses), the spill slots, padding to 16 bytes. Incoming stack
+// words are above it, at sp + F + 4k. Every function that calls, or whose frame is larger than STACK_RESERVE, checks
+// the new sp against the context's stack limit; a leaf with a smaller frame relies on the reserve below the limit.
+
+import { tk } from '@go-go-golems/compiler-toolkit';
+import type { AnyValue, Block, Fn } from '@go-go-golems/compiler-toolkit';
+import { F, X } from '@go-go-golems/rv32';
+import type { Func, Inst, Line, Table } from '@go-go-golems/rv32';
+import { CTX32, CTX_SYMBOL, FUNC32, TABLE32, TRAP, TRAP_SYMBOL } from './abi.ts';
+import type { Layout32 } from './abi.ts';
+import { edgeCopyPlace, incomingEdges, sequentialize } from '../common/edges.ts';
+import type { Move } from '../common/edges.ts';
+import { layoutBlocks } from '../common/layout.ts';
+import { CALLEE_SAVED_F, CALLEE_SAVED_X, LOAD_OPS, STORE_OPS, clsOf } from './ir.ts';
+
+type V = AnyValue;
+type AnyBlock = Block<any>;
+
+/** bytes below the stack limit that a leaf function may use without checking */
+export const STACK_RESERVE = 1024;
+
+const fits12 = (k: number): boolean => k >= -2048 && k <= 2047;
+/** a register's number from its ABI name */
+const N = (r: string): number => {
+  const n = r.startsWith('f') ? (F as Record<string, number>)[r] : (X as Record<string, number>)[r];
+  if (n === undefined) throw new Error(`rv32: no register ${r}`);
+  return n;
+};
+const reg = (v: V): string => {
+  const r = tk.regs.get(v);
+  if (r === undefined) throw new Error(`${v.ref} (${v.kind}) has no register`);
+  return r;
+};
+
+const BR: Record<string, string> = {
+  eq: 'beq', ne: 'bne', lt: 'blt', ge: 'bge', ltu: 'bltu', geu: 'bgeu', gt: 'bgt', le: 'ble', gtu: 'bgtu', leu: 'bleu',
+};
+const BR0: Record<string, string> = { eq: 'beqz', ne: 'bnez', lt: 'bltz', ge: 'bgez', gt: 'bgtz', le: 'blez' };
+export const INVERT: Record<string, string> = {
+  eq: 'ne', ne: 'eq', lt: 'ge', ge: 'lt', ltu: 'geu', geu: 'ltu', gt: 'le', le: 'gt', gtu: 'leu', leu: 'gtu',
+};
+
+export interface EmitContext {
+  layout: Layout32;
+}
+
+export interface FunctionCode {
+  func: Func;
+  /** the frame's size in bytes */
+  frame: number;
+}
+
+/** Emit one allocated function under the symbol `sym`. */
+export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitContext): FunctionCode {
+  const code: Line[] = [];
+  const cold: Line[] = [];
+  let out = code;
+  const I = (op: string, fields: Omit<Inst, 'op'> = {}) => void out.push({ op, ...fields });
+  const label = (name: string) => void out.push({ label: name });
+  const tables: Table[] = [];
+  let nlabels = 0;
+  const fresh = (p: string) => `${p}${nlabels++}`;
+
+  // a block that only jumps on, with no copies to make, is not emitted: branches to it go to its target
+  const forward = new Map<AnyBlock, AnyBlock>();
+  for (const b of f.blocks) {
+    if (b === f.entry || b.params.length) continue;
+    const vs = b.values() as V[];
+    if (vs.length !== 1 || vs[0].kind !== 'jump') continue;
+    const e = (vs[0].edges as { block: AnyBlock; args: V[] }[])[0];
+    const ps = e.block.params as V[];
+    if (ps.every((p, i) => !p.uses.length || reg(p) === reg(e.args[i]))) forward.set(b, e.block);
+  }
+  const resolve = (b: AnyBlock): AnyBlock => {
+    for (let n = 0; forward.has(b) && n <= forward.size; n++) b = forward.get(b)!;
+    return b;
+  };
+  for (const b of [...forward.keys()]) if (forward.has(resolve(b))) forward.delete(resolve(b)); // a cycle of jumps stays
+  const order = layoutBlocks(f, b => (b.terminator as V | null)?.kind === 'trapc').filter(b => !forward.has(b));
+  const labels = new Map<AnyBlock, string>(order.map((b, i) => [b, `b${i}`]));
+  const lab = (b: AnyBlock): string => labels.get(resolve(b))!;
+  const incoming = incomingEdges(f);
+  const traps = new Set<number>();
+  const trapLabel = (code: number) => {
+    traps.add(code);
+    return `trap${code}`;
+  };
+
+  // the frame
+  const values = f.values() as V[];
+  const used = new Set<string>();
+  let outWords = 0,
+    calls = false;
+  for (const v of values) {
+    const r = tk.regs.get(v);
+    if (r) used.add(r);
+    if (v.kind === 'outarg' || v.kind === 'resload') outWords = Math.max(outWords, v.attrs.k + 1);
+    if (v.kind === 'call' || v.kind === 'calli' || v.kind === 'callr') calls = true;
+  }
+  const saved: string[] = [...(calls ? ['ra'] : []), ...CALLEE_SAVED_X.filter(r => used.has(r)), ...CALLEE_SAVED_F.filter(r => used.has(r))];
+  const savedBase = 4 * outWords;
+  const slotBase = savedBase + 4 * saved.length;
+  const frame = (slotBase + 4 * slots + 15) & ~15;
+  const checkStack = calls || frame > STACK_RESERVE;
+
+  /** an sp-relative place: [base register, offset], with t5 as the base when the offset needs more than 12 bits */
+  const spRef = (off: number): [string, number] => {
+    if (fits12(off)) return ['sp', off];
+    I('li', { rd: N('t5'), imm: off | 0 });
+    I('add', { rd: N('t5'), rs1: N('t5'), rs2: N('sp') });
+    return ['t5', 0];
+  };
+  /** an s9-relative place (the context), with `tmp` as the base when the offset needs more than 12 bits */
+  const ctxRef = (off: number, tmp: string): [string, number] => {
+    if (fits12(off)) return ['s9', off];
+    I('li', { rd: N(tmp), imm: off | 0 });
+    I('add', { rd: N(tmp), rs1: N(tmp), rs2: N('s9') });
+    return [tmp, 0];
+  };
+  const ldr = (r: string) => (r.startsWith('f') ? 'flw' : 'lw');
+  const str = (r: string) => (r.startsWith('f') ? 'fsw' : 'sw');
+  const load = (op: string, rd: string, at: [string, number]) => I(op, { rd: N(rd), rs1: N(at[0]), imm: at[1] });
+  const store = (op: string, rs: string, at: [string, number]) => I(op, { rs1: N(at[0]), rs2: N(rs), imm: at[1] });
+  const addSp = (k: number) => {
+    if (fits12(k)) I('addi', { rd: N('sp'), rs1: N('sp'), imm: k });
+    else {
+      I('li', { rd: N('t5'), imm: k | 0 });
+      I('add', { rd: N('sp'), rs1: N('sp'), rs2: N('t5') });
+    }
+  };
+
+  // the prologue
+  if (frame) {
+    if (checkStack) load('lw', 't6', ['s9', CTX32.stackLimit]);
+    addSp(-frame);
+    if (checkStack) I('bltu', { rs1: N('sp'), rs2: N('t6'), target: trapLabel(TRAP.stackExhausted) });
+    saved.forEach((r, i) => store(str(r), r, spRef(savedBase + 4 * i)));
+  }
+  const epilogue = () => {
+    saved.forEach((r, i) => load(ldr(r), r, spRef(savedBase + 4 * i)));
+    if (frame) addSp(frame);
+    I('ret');
+  };
+
+  /** the copies of an edge: parameters that are used get their argument's register */
+  const edgeCopies = (target: AnyBlock, args: V[]) => {
+    const params = target.params as V[];
+    const byCls: Record<string, Move[]> = { x: [], f: [] };
+    params.forEach((p, i) => {
+      if (!p.uses.length) return;
+      byCls[clsOf(p)!].push({ dst: reg(p), src: reg(args[i]) });
+    });
+    for (const mv of sequentialize(byCls.x, 't6')) I('mv', { rd: N(mv.dst), rs1: N(mv.src) });
+    for (const mv of sequentialize(byCls.f, 'ft11')) I('fmv.s', { rd: N(mv.dst), rs1: N(mv.src) });
+  };
+
+  order.forEach((blk, bi) => {
+    const next = order[bi + 1];
+    label(labels.get(blk)!);
+    const ins = incoming.get(blk)!;
+    if (ins.length && blk.params.length) {
+      const { t, k } = ins[0];
+      if ((t.targets as AnyBlock[]).length > 1 && edgeCopyPlace(t.block!, incoming, k) === 'start')
+        edgeCopies(blk, (t.edges as { args: V[] }[])[k].args);
+    }
+    let prev: V | null = null;
+    for (const v of blk.values() as V[]) {
+      if (v.kind === 'arg') continue;
+      if (v.op.terminator) terminator(v, next);
+      else if (v.kind === 'reload' && prev?.kind === 'spill' && prev.attrs.slot === v.attrs.slot) {
+        // a reload right after the store of its slot: the value is still in the stored register
+        const r = reg(prev.args[0]);
+        if (r !== reg(v)) I(v.attrs.cls === 'f' ? 'fmv.s' : 'mv', { rd: N(reg(v)), rs1: N(r) });
+      } else instr(v);
+      prev = v;
+    }
+  });
+
+  function jumpTo(target: AnyBlock, next: AnyBlock | undefined) {
+    if (resolve(target) !== next) I('j', { target: lab(target) });
+  }
+  /** a two-way branch on `cc` (taken to `then`) with operands `ops` (one: against zero) */
+  function branch2(cc: string, ops: string[], then: AnyBlock, els: AnyBlock, next: AnyBlock | undefined) {
+    const br = (c: string, target: string) =>
+      ops.length === 2 ? I(BR[c], { rs1: N(ops[0]), rs2: N(ops[1]), target }) : I(BR0[c], { rs1: N(ops[0]), target });
+    if (resolve(then) === next) br(INVERT[cc], lab(els));
+    else {
+      br(cc, lab(then));
+      jumpTo(els, next);
+    }
+  }
+
+  function terminator(v: V, next: AnyBlock | undefined) {
+    const t = v.targets as AnyBlock[] | null;
+    // a terminator with one successor (a jump, a switch with only a default) does its edge's copies first
+    if (t && t.length === 1) {
+      const e = (v.edges as { block: AnyBlock; args: V[] }[])[0];
+      edgeCopies(e.block, e.args);
+    }
+    switch (v.kind) {
+      case 'jump':
+        return jumpTo(t![0], next);
+      case 'ret':
+        return epilogue();
+      case 'trapc':
+        return I('j', { target: trapLabel(v.attrs.code) });
+      case 'brc':
+        return branch2(v.attrs.cc, [reg(v.args[0]), reg(v.args[1])], t![0], t![1], next);
+      case 'brc0':
+        return branch2(v.attrs.cc, [reg(v.args[0])], t![0], t![1], next);
+      case 'switch': {
+        const n = v.attrs.cases.length;
+        if (!n) return jumpTo(t![0], next);
+        const idx = reg(v.args[0]);
+        const jt = `${sym}.jt${tables.length}`;
+        tables.push({ name: jt, labels: t!.slice(0, n).map(lab) });
+        I('li', { rd: N('t6'), imm: n });
+        I('bgeu', { rs1: N(idx), rs2: N('t6'), target: lab(t![n]) });
+        I('lla', { rd: N('t6'), sym: jt });
+        I('slli', { rd: N('t5'), rs1: N(idx), imm: 2 });
+        I('add', { rd: N('t6'), rs1: N('t6'), rs2: N('t5') });
+        I('lw', { rd: N('t6'), rs1: N('t6'), imm: 0 });
+        return I('jr', { rs1: N('t6') });
+      }
+    }
+    throw new Error(`emit-rv32: no terminator ${v.kind}`);
+  }
+
+  /** s9 = the function object's (in t6) context, s11 and s10 from it; call its code; restore this instance's */
+  function callThrough() {
+    I('lw', { rd: N('t5'), rs1: N('t6'), imm: FUNC32.code });
+    I('lw', { rd: N('s9'), rs1: N('t6'), imm: FUNC32.ctx });
+    reloadMem();
+    I('jalr', { rs1: N('t5') });
+    I('lui', { rd: N('s9'), sym: CTX_SYMBOL, reloc: 'hi' });
+    I('addi', { rd: N('s9'), rs1: N('s9'), sym: CTX_SYMBOL, reloc: 'lo' });
+    reloadMem();
+  }
+  function reloadMem() {
+    I('lw', { rd: N('s11'), rs1: N('s9'), imm: CTX32.membase });
+    I('lw', { rd: N('s10'), rs1: N('s9'), imm: CTX32.memlimit });
+  }
+  /** the exact bounds test: index + K <= memsize (K = offset + bytes), else trap; t5 and t6 are scratch */
+  function exactCheck(i: string, K: number) {
+    if (K > 0xffffffff) return I('j', { target: trapLabel(TRAP.memoryOutOfBounds) });
+    I('lw', { rd: N('t6'), rs1: N('s9'), imm: CTX32.memsize });
+    I('li', { rd: N('t5'), imm: K | 0 });
+    I('bltu', { rs1: N('t6'), rs2: N('t5'), target: trapLabel(TRAP.memoryOutOfBounds) });
+    I('sub', { rd: N('t6'), rs1: N('t6'), rs2: N('t5') });
+    I('bltu', { rs1: N('t6'), rs2: N(i), target: trapLabel(TRAP.memoryOutOfBounds) });
+  }
+  /** out-of-line code: `body` emitted in the cold part under a fresh label, which is returned */
+  function coldCode(prefix: string, body: () => void): string {
+    const l = fresh(prefix);
+    const save = out;
+    out = cold;
+    label(l);
+    body();
+    out = save;
+    return l;
+  }
+  /** the address s11 + i + off in t6, as [t6, imm] */
+  function memRef(i: string, off: number): [string, number] {
+    if (fits12(off)) {
+      I('add', { rd: N('t6'), rs1: N('s11'), rs2: N(i) });
+      return ['t6', off];
+    }
+    I('li', { rd: N('t6'), imm: off | 0 });
+    I('add', { rd: N('t6'), rs1: N('t6'), rs2: N(i) });
+    I('add', { rd: N('t6'), rs1: N('t6'), rs2: N('s11') });
+    return ['t6', 0];
+  }
+  /** the address of global storage: the slot itself, or (ind) the value its slot points to, plus add */
+  function globalRef(a: Record<string, any>): [string, number] {
+    if (!a.ind) return ctxRef(a.off, 't6');
+    load('lw', 't6', ctxRef(a.off, 't6'));
+    return ['t6', a.add];
+  }
+
+  function instr(v: V) {
+    const a = v.attrs;
+    const d = () => N(reg(v));
+    const x = (i: number) => N(reg(v.args[i]));
+    switch (v.kind) {
+      case 'inreg':
+      case 'resreg':
+        return;
+      case 'copy': {
+        const s = reg(v.args[0]),
+          t = reg(v);
+        if (s === t) return;
+        return I(t.startsWith('f') ? 'fmv.s' : 'mv', { rd: N(t), rs1: N(s) });
+      }
+      case 'ldarg':
+        return load(a.cls === 'f' ? 'flw' : 'lw', reg(v), spRef(frame + 4 * a.k));
+      case 'li':
+        return I('li', { rd: d(), imm: a.value | 0 });
+      case 'fli':
+        if ((a.bits | 0) === 0) return I('fmv.w.x', { rd: d(), rs1: 0 });
+        I('li', { rd: N('t6'), imm: a.bits | 0 });
+        return I('fmv.w.x', { rd: d(), rs1: N('t6') });
+      case 'alu':
+        return I(a.o, { rd: d(), rs1: x(0), rs2: x(1) });
+      case 'alui':
+        return I(a.o, { rd: d(), rs1: x(0), imm: a.imm });
+      case 'un':
+        if (a.o === 'sext8' || a.o === 'sext16') {
+          const k = a.o === 'sext8' ? 24 : 16;
+          I('slli', { rd: d(), rs1: x(0), imm: k });
+          return I('srai', { rd: d(), rs1: d(), imm: k });
+        }
+        return I(a.o, { rd: d(), rs1: x(0) });
+      case 'rot': {
+        const [toward, back] = a.o === 'rotl' ? ['sll', 'srl'] : ['srl', 'sll'];
+        I('neg', { rd: N('t6'), rs1: x(1) });
+        I(back, { rd: N('t6'), rs1: x(0), rs2: N('t6') });
+        I(toward, { rd: d(), rs1: x(0), rs2: x(1) });
+        return I('or', { rd: d(), rs1: d(), rs2: N('t6') });
+      }
+      case 'roti': {
+        const [toward, back] = a.o === 'rotl' ? ['slli', 'srli'] : ['srli', 'slli'];
+        I(back, { rd: N('t6'), rs1: x(0), imm: 32 - a.imm });
+        I(toward, { rd: d(), rs1: x(0), imm: a.imm });
+        return I('or', { rd: d(), rs1: d(), rs2: N('t6') });
+      }
+      case 'setcc':
+        return setcc(a.cc, d(), x(0), x(1));
+      case 'setcci':
+        switch (a.cc) {
+          case 'eq':
+          case 'ne':
+            I('xori', { rd: d(), rs1: x(0), imm: a.imm });
+            return I(a.cc === 'eq' ? 'seqz' : 'snez', { rd: d(), rs1: d() });
+          case 'lt':
+          case 'ltu':
+            return I(a.cc === 'lt' ? 'slti' : 'sltiu', { rd: d(), rs1: x(0), imm: a.imm });
+          case 'ge':
+          case 'geu':
+            I(a.cc === 'ge' ? 'slti' : 'sltiu', { rd: d(), rs1: x(0), imm: a.imm });
+            return I('xori', { rd: d(), rs1: d(), imm: 1 });
+        }
+        throw new Error(`emit-rv32: setcci ${a.cc}`);
+      case 'sel':
+      case 'fsel': {
+        const skip = fresh('s');
+        I('beqz', { rs1: x(2), target: skip });
+        I(v.kind === 'fsel' ? 'fmv.s' : 'mv', { rd: d(), rs1: x(1) });
+        return label(skip);
+      }
+      case 'selcc':
+      case 'fselcc': {
+        const skip = fresh('s');
+        I(BR[INVERT[a.cc]], { rs1: x(2), rs2: x(3), target: skip });
+        I(v.kind === 'fselcc' ? 'fmv.s' : 'mv', { rd: d(), rs1: x(1) });
+        return label(skip);
+      }
+      case 'fop':
+        if (['fadd', 'fsub', 'fmul', 'fdiv'].includes(a.o)) return I(`${a.o}.s`, { rd: d(), rs1: x(0), rs2: x(1), rm: 0 });
+        return I(`${a.o}.s`, { rd: d(), rs1: x(0), rs2: x(1) });
+      case 'fsqrt':
+        return I('fsqrt.s', { rd: d(), rs1: x(0), rm: 0 });
+      case 'fcmp':
+        return I(`${a.o}.s`, { rd: d(), rs1: x(0), rs2: x(1) });
+      case 'fcvtws':
+        return I(a.o, { rd: d(), rs1: x(0), rm: a.rm });
+      case 'fcvtsw':
+        return I(a.o, { rd: d(), rs1: x(0), rm: 0 });
+      case 'fmvxw':
+        return I('fmv.x.w', { rd: d(), rs1: x(0) });
+      case 'fmvwx':
+        return I('fmv.w.x', { rd: d(), rs1: x(0) });
+      case 'load':
+        return load(LOAD_OPS[a.ty].op, reg(v), memRef(reg(v.args[0]), a.off));
+      case 'store':
+        return store(STORE_OPS[a.ty], reg(v.args[1]), memRef(reg(v.args[0]), a.off));
+      case 'memcheck': {
+        const i = reg(v.args[0]);
+        const k: number = a.off,
+          K = a.off + a.bytes;
+        if (k === 0 || (k <= 2047 && k <= a.min - 8)) {
+          const back = fresh('m');
+          const slow = coldCode('mc', () => {
+            exactCheck(i, K);
+            I('j', { target: back });
+          });
+          if (k === 0) I('bgeu', { rs1: N(i), rs2: N('s10'), target: slow });
+          else {
+            I('addi', { rd: N('t6'), rs1: N('s10'), imm: -k });
+            I('bgeu', { rs1: N(i), rs2: N('t6'), target: slow });
+          }
+          return label(back);
+        }
+        return exactCheck(i, K);
+      }
+      case 'gload':
+        return load(LOAD_OPS[a.ty].op, reg(v), globalRef(a));
+      case 'gstore':
+        return store(STORE_OPS[a.ty], reg(v.args[0]), globalRef(a));
+      case 'ctxaddr':
+        if (fits12(a.off)) return I('addi', { rd: d(), rs1: N('s9'), imm: a.off });
+        I('li', { rd: d(), imm: a.off });
+        return I('add', { rd: d(), rs1: d(), rs2: N('s9') });
+      case 'call':
+        return I('call', { sym: a.sym });
+      case 'calli':
+        load('lw', 't6', ctxRef(m.layout.importFunc(a.k), 't6'));
+        return callThrough();
+      case 'callr': {
+        const idx = reg(v.args[0]);
+        const elemTrap = (code: number) =>
+          coldCode('ce', () => {
+            I('mv', { rd: N('t5'), rs1: N(idx) });
+            I('li', { rd: N('t6'), imm: code });
+            I('tail', { sym: TRAP_SYMBOL });
+          });
+        load('lw', 't6', ctxRef(m.layout.table(a.table), 't6'));
+        I('lw', { rd: N('t5'), rs1: N('t6'), imm: TABLE32.size });
+        I('bgeu', { rs1: N(idx), rs2: N('t5'), target: elemTrap(TRAP.undefinedElement) });
+        I('lw', { rd: N('t6'), rs1: N('t6'), imm: TABLE32.elems });
+        I('slli', { rd: N('t5'), rs1: N(idx), imm: 2 });
+        I('add', { rd: N('t6'), rs1: N('t6'), rs2: N('t5') });
+        I('lw', { rd: N('t6'), rs1: N('t6'), imm: 0 });
+        I('beqz', { rs1: N('t6'), target: elemTrap(TRAP.uninitializedElement) });
+        I('lw', { rd: N('t5'), rs1: N('t6'), imm: FUNC32.typeid });
+        load('lw', 'ra', ctxRef(m.layout.typeid(a.sig), 'ra'));
+        I('bne', { rs1: N('t5'), rs2: N('ra'), target: trapLabel(TRAP.indirectCallTypeMismatch) });
+        return callThrough();
+      }
+      case 'outarg':
+        return store(str(reg(v.args[0])), reg(v.args[0]), ['sp', 4 * a.k]);
+      case 'resload':
+        return load(a.cls === 'f' ? 'flw' : 'lw', reg(v), ['sp', 4 * a.k]);
+      case 'retstore':
+        return store(str(reg(v.args[0])), reg(v.args[0]), spRef(frame + 4 * a.k));
+      case 'reloadmem':
+        return reloadMem();
+      case 'trapif':
+        return I('bnez', { rs1: x(0), target: trapLabel(a.code) });
+      case 'trapcc':
+        return I(BR[a.cc], { rs1: x(0), rs2: x(1), target: trapLabel(a.code) });
+      case 'trapcc0':
+        return I(BR0[a.cc], { rs1: x(0), target: trapLabel(a.code) });
+      case 'spill':
+        return store(str(reg(v.args[0])), reg(v.args[0]), spRef(slotBase + 4 * a.slot));
+      case 'reload':
+        return load(a.cls === 'f' ? 'flw' : 'lw', reg(v), spRef(slotBase + 4 * a.slot));
+    }
+    throw new Error(`emit-rv32: no instruction for ${v.kind}`);
+  }
+
+  function setcc(cc: string, d: number, a: number, b: number) {
+    switch (cc) {
+      case 'eq':
+      case 'ne':
+        I('xor', { rd: d, rs1: a, rs2: b });
+        return I(cc === 'eq' ? 'seqz' : 'snez', { rd: d, rs1: d });
+      case 'lt':
+        return I('slt', { rd: d, rs1: a, rs2: b });
+      case 'ltu':
+        return I('sltu', { rd: d, rs1: a, rs2: b });
+      case 'gt':
+        return I('slt', { rd: d, rs1: b, rs2: a });
+      case 'gtu':
+        return I('sltu', { rd: d, rs1: b, rs2: a });
+      case 'le':
+      case 'leu':
+        I(cc === 'le' ? 'slt' : 'sltu', { rd: d, rs1: b, rs2: a });
+        return I('xori', { rd: d, rs1: d, imm: 1 });
+      case 'ge':
+      case 'geu':
+        I(cc === 'ge' ? 'slt' : 'sltu', { rd: d, rs1: a, rs2: b });
+        return I('xori', { rd: d, rs1: d, imm: 1 });
+    }
+    throw new Error(`emit-rv32: setcc ${cc}`);
+  }
+
+  // the trap stubs: the code in t6, then the runtime's trap entry
+  out = cold;
+  for (const code of [...traps].sort((p, q) => p - q)) {
+    label(`trap${code}`);
+    I('li', { rd: N('t6'), imm: code });
+    I('tail', { sym: TRAP_SYMBOL });
+  }
+  return { func: { name: sym, code: [...code, ...cold], tables }, frame };
+}

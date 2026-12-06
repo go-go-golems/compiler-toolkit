@@ -7,6 +7,7 @@
 //   npm run spec -- --legalize bounds  run every module after a legalization (backend/legalize.ts)
 //   npm run spec -- --native …        compile every module to x86-64 and run the scripts natively (out/native/);
 //                                     --checked with explicit bounds checks, --jobs N links at a time (default 4)
+//   npm run spec -- --rv32-emu …      compile every module to RV32 and run the scripts on packages/rv32's emulator
 
 import { listScripts, outOfScope, runScript } from './runner.ts';
 import type { ScriptResult } from './runner.ts';
@@ -15,6 +16,7 @@ import { buildHost } from '../native/build.ts';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { rv32Engine } from '../rv32/engine.ts';
+import { runScriptRv32Emu } from './rv32emu.ts';
 
 const argv = process.argv.slice(2);
 const verbose = argv.includes('-v');
@@ -23,6 +25,7 @@ const legalize: string[] = [];
 for (let i = argv.indexOf('--legalize'); i >= 0; i = argv.indexOf('--legalize', i + 1)) legalize.push(...argv[i + 1].split(','));
 const native = argv.includes('--native');
 const checked = argv.includes('--checked');
+const rv32emu = argv.includes('--rv32-emu');
 const jobs = argv.includes('--jobs') ? Number(argv[argv.indexOf('--jobs') + 1]) : 4;
 const words = argv.filter((a, i) => !a.startsWith('-') && argv[i - 1] !== '--legalize' && argv[i - 1] !== '--jobs');
 const work = join(dirname(fileURLToPath(import.meta.url)), '../../out/native');
@@ -38,7 +41,7 @@ for (const suite of suites) {
   const total = { passed: 0, failed: 0, skipped: 0, mismatches: 0 };
   const outside: string[] = [];
   const failing: string[] = [];
-  console.log(`== ${suite}${native ? ` (native${checked ? ', checked' : ''})` : ''}`);
+  console.log(`== ${suite}${native ? ` (native${checked ? ', checked' : ''})` : rv32emu ? ' (rv32 emulator)' : ''}`);
   console.log(`${'script'.padEnd(34)} ${'passed'.padStart(7)} ${'failed'.padStart(7)} ${'skipped'.padStart(7)} ${'msg≠'.padStart(5)} ${'ms'.padStart(7)}`);
   for (const name of scripts) {
     const why = outOfScope(suite, name);
@@ -51,7 +54,9 @@ for (const suite of suites) {
     try {
       r = native
         ? await runScriptNative(name, { suite, verbose, checked, work: join(work, checked ? 'checked' : 'plain'), libDir: work, host, jobs })
-        : runScript(name, { suite, verbose, legalize, ...engine });
+        : rv32emu
+          ? runScriptRv32Emu(name, { suite, verbose })
+          : runScript(name, { suite, verbose, legalize, ...engine });
     } catch (e) {
       r = { name, passed: 0, failed: 1, skipped: 0, mismatches: 0, failures: [`${name}: ${(e as Error).stack}`], notes: [] };
     }

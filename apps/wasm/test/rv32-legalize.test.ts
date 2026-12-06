@@ -207,3 +207,98 @@ test('a legalized function is well-formed SSA, and its values record the pass th
   n.apply(tk.std.verifySSA);
   assert.deepEqual((n.fn('f').values('rv.fmin.s')[0] as AnyValue).history(), ['created by rv32-f32']);
 });
+
+test('constants that need lui leave call-free loops for the preheader; small ones stay', async () => {
+  const { compile } = await import('../src/runtime.ts');
+  const { prepareRv32, afterLegalize } = await import('../src/rv32/prepare.ts');
+  const { I, wasm } = await import('./asm.ts');
+  // f(n): s = 0; i = 0; do { s = s * 0x9e3779b9 + 7 + i; i++ } while (i != n); return s
+  const body = [
+    ...I.loop(),
+    ...I.get(2), ...I.i32(0x9e3779b9 | 0), ...I['i32.mul'], ...I.i32(7), ...I['i32.add'], ...I.get(1), ...I['i32.add'], ...I.set(2),
+    ...I.get(1), ...I.i32(1), ...I['i32.add'], ...I.tee(1), ...I.get(0), ...I['i32.ne'], ...I.br_if(0),
+    ...I.end, ...I.get(2),
+  ];
+  const bytes = wasm({ types: [[['i32'], ['i32']]], funcs: [{ type: 0, locals: ['i32', 'i32'], export: 'f', body: [body] }] });
+  const where = (prepare: { hoist: boolean }) => {
+    const c = compile(bytes);
+    prepareRv32(c.ir, prepare);
+    const legal = legalize(c.ir);
+    afterLegalize(legal, prepare);
+    legal.apply(tk.std.verifySSA);
+    const f = legal.fns[0]!;
+    const loops = tk.std.loops(f as any).all;
+    const inLoop = (v: AnyValue) => loops.some(L => L.body.includes(v.block!));
+    const big = f.values().filter(v => v.kind === 'i32.const' && v.attrs.value === (0x9e3779b9 | 0)) as AnyValue[];
+    const small = f.values().filter(v => v.kind === 'i32.const' && v.attrs.value === 7) as AnyValue[];
+    return { big: big.map(inLoop), small: small.map(inLoop) };
+  };
+  assert.deepEqual(where({ hoist: false }), { big: [true], small: [true] });
+  assert.deepEqual(where({ hoist: true }), { big: [false], small: [true] });
+});
+
+test('inlining (rv32/inline.ts): small calls and one level of recursion, same results and traps', async () => {
+  const { compile } = await import('../src/runtime.ts');
+  const { inlineCalls } = await import('../src/rv32/inline.ts');
+  const { outcomes } = await import('./differential.ts');
+  const { I, wasm } = await import('./asm.ts');
+  const bytes = wasm({
+    types: [[['i32'], ['i32', 'i32']], [['i32'], ['i32']]],
+    funcs: [
+      // 0 pair(x) = (x + 1, x * 2): two results
+      { type: 0, body: [I.get(0), I.i32(1), I['i32.add'], I.get(0), I.i32(2), I['i32.mul']] },
+      // 1 fib(n) = n < 2 ? n : fib(n - 1) + fib(n - 2): two calls to itself
+      {
+        type: 1, export: 'fib',
+        body: [I.get(0), I.i32(2), I['i32.lt_s'], I.if('i32'), I.get(0), I.else,
+          I.get(0), I.i32(1), I['i32.sub'], I.call(1), I.get(0), I.i32(2), I['i32.sub'], I.call(1), I['i32.add'], I.end],
+      },
+      // 2 use(x) = let (a, b) = pair(x) in a - b
+      { type: 1, export: 'use', body: [I.get(0), I.call(0), I['i32.sub']] },
+      // 3 dv(x) = 100 / x (traps for 0): inlined into 4
+      { type: 1, body: [I.i32(100), I.get(0), I['i32.div_s']] },
+      // 4 twice(x) = dv(x) + dv(x - 1)
+      { type: 1, export: 'twice', body: [I.get(0), I.call(3), I.get(0), I.i32(1), I['i32.sub'], I.call(3), I['i32.add']] },
+    ],
+  });
+  const calls: [string, number][] = [['fib', 0], ['fib', 1], ['fib', 2], ['fib', 15], ['use', 7], ['use', -3], ['twice', 5], ['twice', 1], ['twice', 0]];
+  const reference = outcomes(compile(bytes), calls);
+  assert.ok(reference.some(o => 'trap' in o));
+  const c = compile(bytes);
+  assert.deepEqual(inlineCalls(c.ir), { calls: 3, self: 2 });
+  c.ir.apply(tk.std.verifySSA);
+  assert.deepEqual(outcomes(c, calls), reference);
+  assert.equal(c.ir.fns.find(f => f.name.includes('use') || f.meta.index === 2)!.values().filter(v => v.kind === 'call').length, 0);
+});
+
+test('inlining (rv32/inline.ts): further levels of direct recursion, same results and traps', async () => {
+  const { compile } = await import('../src/runtime.ts');
+  const { inlineCalls } = await import('../src/rv32/inline.ts');
+  const { outcomes } = await import('./differential.ts');
+  const { I, wasm } = await import('./asm.ts');
+  // fib(n) = n < 2 ? n : fib(n - 1) + fib(n - 2) (two calls to itself), and f(n) = n == 0 ? 0 : 100 / n + f(n - 1)
+  // (one; for a negative n it recurses until the stack is exhausted, a trap)
+  const bytes = wasm({
+    types: [[['i32'], ['i32']]],
+    funcs: [
+      {
+        type: 0, export: 'fib',
+        body: [I.get(0), I.i32(2), I['i32.lt_s'], I.if('i32'), I.get(0), I.else,
+          I.get(0), I.i32(1), I['i32.sub'], I.call(0), I.get(0), I.i32(2), I['i32.sub'], I.call(0), I['i32.add'], I.end],
+      },
+      {
+        type: 0, export: 'f',
+        body: [I.get(0), I['i32.eqz'], I.if('i32'), I.i32(0), I.else, I.i32(100), I.get(0), I['i32.div_s'],
+          I.get(0), I.i32(1), I['i32.sub'], I.call(1), I['i32.add'], I.end],
+      },
+    ],
+  });
+  const calls: [string, number][] = [['fib', 0], ['fib', 1], ['fib', 2], ['fib', 3], ['fib', 15], ['f', 0], ['f', 1], ['f', 7], ['f', 30], ['f', -1]];
+  const reference = outcomes(compile(bytes), calls);
+  for (const [levels, self] of [[2, 2 + 4 + 1 + 1], [3, 2 + 4 + 8 + 1 + 1 + 1]] as const) {
+    const c = compile(bytes);
+    assert.deepEqual(inlineCalls(c.ir, levels), { calls: 0, self });
+    c.ir.apply(tk.std.verifySSA);
+    assert.deepEqual(outcomes(c, calls), reference);
+  }
+});

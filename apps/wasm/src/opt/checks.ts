@@ -154,7 +154,10 @@ export const dominatedChecks = tk
 /** the blocks that are the headers of versioned loops (both versions), so a pass does not version them again */
 const VERSIONED = new WeakSet<AnyBlock>();
 
-/** an address in loop L as an invariant base plus a part in [lo, hi] (exact when the sum stays below 2^32), or null */
+/**
+ * an address in loop L as an invariant base plus a part in [lo, hi] (exact when the sum stays below 2^32), or null. Two
+ * parts add when their sums all stay below 2^32 or all wrap: the address is base + part modulo 2^32 either way.
+ */
 function decompose(a: V, L: Loop<AnyBlock>, R: Ranges): { base: Base; lo: number; hi: number } | null {
   const k = constU32(a);
   if (k !== null) return { base: CONST, lo: k, hi: k };
@@ -162,8 +165,10 @@ function decompose(a: V, L: Loop<AnyBlock>, R: Ranges): { base: Base; lo: number
   if (a.kind === 'i32.add') {
     const x = decompose(a.arg(0), L, R),
       y = decompose(a.arg(1), L, R);
-    if (x && y && (x.base === CONST || y.base === CONST) && x.hi + y.hi < 2 ** 32)
-      return { base: x.base === CONST ? y.base : x.base, lo: x.lo + y.lo, hi: x.hi + y.hi };
+    // the parts' sums either all stay below 2^32 or all wrap (then each is the sum minus 2^32, as i32.add computes it)
+    const wraps = x && y && x.lo + y.lo >= 2 ** 32 ? 2 ** 32 : 0;
+    if (x && y && (x.base === CONST || y.base === CONST) && x.hi + y.hi - wraps < 2 ** 32)
+      return { base: x.base === CONST ? y.base : x.base, lo: x.lo + y.lo - wraps, hi: x.hi + y.hi - wraps };
   }
   const r = R.of(a);
   return r ? { base: CONST, lo: r.lo, hi: r.hi } : null;
@@ -171,20 +176,32 @@ function decompose(a: V, L: Loop<AnyBlock>, R: Ranges): { base: Base; lo: number
 
 const innermost = (L: Loop<AnyBlock>, all: Loop<AnyBlock>[]): boolean => !all.some(o => o !== L && L.body.includes(o.header));
 
-/** version one loop of fn if one qualifies; whether it did */
+/**
+ * version one loop of fn if one qualifies; whether it did. Only checks in blocks the entry reaches are hoisted: the
+ * copy has only those (cloneLoop copies the loop's blocks in reverse postorder), while the loops can have others (an
+ * unreached block that branches to itself is a loop; one that jumps into a loop is in its body).
+ */
 function versionOne(fn: Fn<any>): boolean {
   const R = analyzeRanges(fn);
   const { rpo } = tk.std.depthFirst(fn);
+  const reached = new Set(rpo);
   for (const L of R.loops.all as Loop<AnyBlock>[]) {
     if (VERSIONED.has(L.header) || !innermost(L, R.loops.all as Loop<AnyBlock>[])) continue;
     const need = new Map<Base, number>();
     const hoisted: V[] = [];
     for (const v of L.values() as V[]) {
-      if (!isCheck(v)) continue;
+      if (!isCheck(v) || !reached.has(v.block!)) continue;
       const d = decompose(v.arg(0), L, R);
       if (!d) continue;
-      const end = v.kind === 'mem.check' ? v.attrs.offset + v.attrs.bytes : Math.max(...(v.attrs.items as Item[]).map(([c, e]) => c + e));
-      const n = d.hi + end;
+      // per item, the addresses u32(base + part + c): the part's range moved by c, which must not wrap for some values
+      // and not for others (all wrapping is exact: clang's merged checks of a negative index plus an array's end)
+      const items: Item[] = v.kind === 'mem.check' ? [[0, v.attrs.offset + v.attrs.bytes]] : v.attrs.items;
+      let n = 0;
+      for (const [c, e] of items) {
+        const wraps = d.lo + c >= 2 ** 32 ? 2 ** 32 : 0;
+        if (!wraps && d.hi + c >= 2 ** 32) n = Infinity;
+        n = Math.max(n, d.hi + c - wraps + e);
+      }
       if (n >= 2 ** 32) continue;
       need.set(d.base, Math.max(need.get(d.base) ?? 0, n));
       hoisted.push(v);

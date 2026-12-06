@@ -96,6 +96,11 @@ export function allocate(fn: AnyFn, t: Target): Allocation {
   let spilled = 0;
   for (let round = 1; ; round++) {
     if (round > 50) throw new Error(`${fn.name}: register allocation did not converge`);
+    // Parameters read only as arguments of parameters nobody reads (themselves included: a chain or a cycle of them
+    // that ends dead, as translation or spilling leaves) are removed. A round sees them as never live: it may give two
+    // of one block one register, which the emitters, copying into every parameter that has a use, write twice; and a
+    // spilled loop parameter that its back edge passes on unchanged would be spilled again every round.
+    pruneParams(fn);
     const r = new Round(fn, t);
     r.run();
     if (!r.spilledNodes.size && !r.stuck.size) {
@@ -159,12 +164,14 @@ function reloadUses(fn: AnyFn, t: Target, w: AnyValue, slot: number, cls: string
  * each use. A block parameter lives in its slot instead: every edge into its block stores the argument there, before
  * the predecessor's terminator, and the parameter is left unread. (Reloading the arguments of many spilled parameters
  * before one jump would need them all in registers at once.) `params` holds the parameters spilled in this round
- * already (by `relieve`), which are skipped.
+ * already (by `relieve`), which are skipped, as are the parameters it removed.
  */
 function spillNode(fn: AnyFn, t: Target, members: AnyValue[], slot: number, params: Set<AnyValue>): void {
   const set = new Set(members);
   const cls = t.classOf(members[0])!;
   for (const w of members) {
+    // a parameter `relieve` removed in this round (pruneParams) has nothing left to spill
+    if (w.erased) continue;
     if (w.kind === 'arg') {
       if (params.has(w)) continue;
       params.add(w);

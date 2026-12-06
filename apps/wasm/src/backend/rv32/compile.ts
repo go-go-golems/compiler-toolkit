@@ -13,7 +13,7 @@ import type { Features, WasmModule } from '../../module.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { Module } from '@go-go-golems/compiler-toolkit';
 import { legalize } from '../../rv32/legalize.ts';
-import { prepareRv32 } from '../../rv32/prepare.ts';
+import { afterLegalize, prepareRv32 } from '../../rv32/prepare.ts';
 import type { PrepareOptions } from '../../rv32/prepare.ts';
 import { funcSymbol, layout32 } from './abi.ts';
 import { makeSelect } from './select.ts';
@@ -64,6 +64,7 @@ export function compileRv32Image(bytes: Uint8Array, opts: CompileRv32Options = {
   const prep = prepareRv32(ir, opts);
   lap('ir-passes');
   const legal = legalize(ir, { verify: opts.verify ?? false });
+  afterLegalize(legal, opts);
   lap('legalize');
   const layout = layout32(m);
   const sel = makeSelect({ meta: ir.meta as ModuleMeta, layout, sym: funcSymbol, minBytes: minBytes(m), checkOpt: prep.checkOpt, fold: opts.fold ?? opts.opt !== false });

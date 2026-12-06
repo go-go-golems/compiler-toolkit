@@ -4,6 +4,10 @@
 //   bounds     a mem.check before every load and store (backend/legalize.ts): RV32 has no guard region
 //   checks     the bounds-check optimization (opt/checks.ts): merging, dominated checks, loop versioning
 //
+// and, after legalization (`afterLegalize`), on the legalized IR:
+//
+//   hoist      constants that need lui (or an f32 constant's li + fmv) out of loops without calls (hoist.ts)
+//
 // Each keeps the IR executable, so the legalized module runs on the interpreter (`npm run spec:rv32`, in strict mode:
 // an access out of bounds that no check covered is an error) as well as on the emulator (`npm run spec:rv32-emu`).
 // The backend (backend/rv32/compile.ts) and the legalization engine (engine.ts) share this function, so the
@@ -13,6 +17,7 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 import type { Module } from '@go-go-golems/compiler-toolkit';
 import { boundsChecks } from '../backend/legalize.ts';
 import { checkOpt, unrollLoops } from '../opt/index.ts';
+import { hoistConstants } from './hoist.ts';
 
 export interface PrepareOptions {
   /** the IR optimizations (default true); false: bounds checks only, as R2/R3 compiled */
@@ -21,6 +26,8 @@ export interface PrepareOptions {
   unroll?: boolean;
   /** the bounds-check optimization (default: opt) */
   checkOpt?: boolean;
+  /** constants out of loops, after legalization (default: opt) */
+  hoist?: boolean;
   /** tk.std.verifySSA after each pass (default false) */
   verify?: boolean;
 }
@@ -47,4 +54,12 @@ export function prepareRv32(ir: Module<any>, opts: PrepareOptions = {}): Prepare
     verify();
   }
   return { checkOpt: checks };
+}
+
+/** The passes on the legalized module (in place), before selection. */
+export function afterLegalize(legal: Module<any>, opts: PrepareOptions = {}): void {
+  if (opts.hoist ?? opts.opt !== false) {
+    legal.apply(hoistConstants);
+    if (opts.verify) legal.apply(tk.std.verifySSA);
+  }
 }

@@ -205,3 +205,32 @@ test('a legalized function is well-formed SSA, and its values record the pass th
   n.apply(tk.std.verifySSA);
   assert.deepEqual((n.fn('f').values('rv.fmin.s')[0] as AnyValue).history(), ['created by rv32-f32']);
 });
+
+test('constants that need lui leave call-free loops for the preheader; small ones stay', async () => {
+  const { compile } = await import('../src/runtime.ts');
+  const { prepareRv32, afterLegalize } = await import('../src/rv32/prepare.ts');
+  const { I, wasm } = await import('./asm.ts');
+  // f(n): s = 0; i = 0; do { s = s * 0x9e3779b9 + 7 + i; i++ } while (i != n); return s
+  const body = [
+    ...I.loop(),
+    ...I.get(2), ...I.i32(0x9e3779b9 | 0), ...I['i32.mul'], ...I.i32(7), ...I['i32.add'], ...I.get(1), ...I['i32.add'], ...I.set(2),
+    ...I.get(1), ...I.i32(1), ...I['i32.add'], ...I.tee(1), ...I.get(0), ...I['i32.ne'], ...I.br_if(0),
+    ...I.end, ...I.get(2),
+  ];
+  const bytes = wasm({ types: [[['i32'], ['i32']]], funcs: [{ type: 0, locals: ['i32', 'i32'], export: 'f', body: [body] }] });
+  const where = (prepare: { hoist: boolean }) => {
+    const c = compile(bytes);
+    prepareRv32(c.ir, prepare);
+    const legal = legalize(c.ir);
+    afterLegalize(legal, prepare);
+    legal.apply(tk.std.verifySSA);
+    const f = legal.fns[0]!;
+    const loops = tk.std.loops(f as any).all;
+    const inLoop = (v: AnyValue) => loops.some(L => L.body.includes(v.block!));
+    const big = f.values().filter(v => v.kind === 'i32.const' && v.attrs.value === (0x9e3779b9 | 0)) as AnyValue[];
+    const small = f.values().filter(v => v.kind === 'i32.const' && v.attrs.value === 7) as AnyValue[];
+    return { big: big.map(inLoop), small: small.map(inLoop) };
+  };
+  assert.deepEqual(where({ hoist: false }), { big: [true], small: [true] });
+  assert.deepEqual(where({ hoist: true }), { big: [false], small: [true] });
+});

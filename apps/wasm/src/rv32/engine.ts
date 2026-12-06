@@ -18,7 +18,7 @@ import { fromLegal, toLegal } from './boundary.ts';
 import type { Split } from './boundary.ts';
 import { STAGES, legalize } from './legalize.ts';
 import type { LegalizeOptions, Stage } from './legalize.ts';
-import { prepareRv32 } from './prepare.ts';
+import { afterLegalize, prepareRv32 } from './prepare.ts';
 import type { PrepareOptions } from './prepare.ts';
 
 /** what an instance runs: a legalized module behind Wasm's types */
@@ -55,6 +55,7 @@ export function compileRv32(bytes: Uint8Array, features: Features = WASM2, opts:
   const c = compile(bytes, features);
   prepareRv32(c.ir, opts.prepare);
   const legal = legalize(c.ir, opts);
+  if (!opts.upTo) afterLegalize(legal, opts.prepare);
   return { module: c.module, ir: new LegalModule(legal) as unknown as ModuleOf<WasmIR>, features };
 }
 

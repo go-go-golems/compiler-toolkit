@@ -348,3 +348,21 @@ Read the design's §12 (decisions table) first, then §4 and §10. Re-run the sp
 ### Technical details
 Module paths: rw-sqlite-lua `apps/c/out/realworld/sqlite/speedtest1/{ctkc,ref}.wasm` (ctkc 14:03, pre-05c4489);
 the rebuilt module is in the scratch directory and not committed (a build output).
+
+## Step 5: Commit
+
+The design document, this diary, the spike scripts and the ticket's index/tasks/changelog are committed on
+`ctk-015/mid` as 7bf1676; not pushed, as the brief asks.
+
+### Evidence and commits
+- 7bf1676 — "CTK-015: design of the mid IR (one SSA IR between front ends, the optimizer, Wasm and native backends),
+  with spikes".
+- `docmgr doctor --ticket CTK-015`: only the pre-existing unknown-topic warnings.
+
+### Noteworthy decisions or failures
+No compiler code changed. The spikes read other worktrees' outputs and sources and wrote only to the scratch directory.
+The mid worktree got `npm install` (workspace links; node_modules is ignored).
+
+### Remaining requirements and next action
+The user's answers to the design's §13 (phase order with one agent, Wasm output quality during the migration, `-fwrapv`
+default, an unsandboxed native mode, packages/mid's publication, computed goto); then the merges of §10.1 and phase 1.

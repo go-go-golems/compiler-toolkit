@@ -156,3 +156,33 @@ then "i allowed npm publish"
 
 ### Technical details
 - Tag `v0.2.0` → `77ed3c7` (compiler-toolkit `main`, "Merge pull request #1 from go-go-golems/ctk-002/typescript").
+
+## Step 3: The port verified independently
+
+The port agent reported the port finished at 8c7aa0b (its diary `02-diary-typescript-port.md`, Steps 1–8). I checked
+the evidence it rests on, then reran every gate myself.
+
+### Evidence and commits
+- `git diff --name-status main..HEAD -- tests/golden/`: only `R063 check.mjs → check.ts`. The three golden tables
+  (`sml.json`, `metroid2.json`, `sml2.json`) are unchanged. The checker's comparison is unchanged too: ROM CRC,
+  `regionsSha256` of the inputs, size and CRC per region, with and without RVC. Only the ROM and profile reading moved
+  into `tools/inputs.ts` `readGame`, which reads `build/games/GAME/prof/*.txt` in name order as before and fails
+  when there are none.
+- No `.js`/`.mjs`/`.cjs` remain in `compiler/`, `tests/` or `tools/` (44 `.ts` files); `roms/` is ignored and no
+  ROM is tracked.
+- Gates on 8c7aa0b, each after the timing-marker wait (23:32–23:36):
+  - `npm run typecheck`: exit 0;
+  - `npm test`: 11/11;
+  - `npm run golden`: sml 265, metroid2 521, sml2 942 regions, 0 differ, records equal;
+  - `npm run image-check`: 0 problems for all three;
+  - `npm run cpu-test`: PASS, 0 metadata findings, 0 mismatching vectors of 1,462,272 in both bus modes.
+- The `callsIn` finding checked: in toolkit 0.2.0, `Block.values()` takes no argument, while `Fn.values(kind?)`
+  filters. So `b.values('call')` in the lab's code returned every value, as the agent says, and
+  `f.values('faddr')` (passes.ts:139) is correct.
+
+### Noteworthy decisions or failures
+- The `callsIn` fix is left to the user; it changes nothing on the three games.
+
+### Remaining requirements and next action
+- The user decides on `callsIn` and on a PR for `gbrv-013/typescript`. Switching to `@go-go-golems/rv32` waits for
+  its publication.

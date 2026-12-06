@@ -5,16 +5,27 @@
 //   npm run spec -- v2 table_copy     some scripts of a suite
 //   npm run spec -- -v …              print each failure; --notes prints message mismatches and skipped commands
 //   npm run spec -- --legalize bounds  run every module after a legalization (backend/legalize.ts)
+//   npm run spec -- --native …        compile every module to x86-64 and run the scripts natively (out/native/);
+//                                     --checked with explicit bounds checks, --jobs N links at a time (default 4)
 
 import { listScripts, outOfScope, runScript } from './runner.ts';
 import type { ScriptResult } from './runner.ts';
+import { runScriptNative } from './native.ts';
+import { buildHost } from '../native/build.ts';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const argv = process.argv.slice(2);
 const verbose = argv.includes('-v');
 const notes = argv.includes('--notes');
 const legalize: string[] = [];
 for (let i = argv.indexOf('--legalize'); i >= 0; i = argv.indexOf('--legalize', i + 1)) legalize.push(...argv[i + 1].split(','));
-const words = argv.filter((a, i) => !a.startsWith('-') && argv[i - 1] !== '--legalize');
+const native = argv.includes('--native');
+const checked = argv.includes('--checked');
+const jobs = argv.includes('--jobs') ? Number(argv[argv.indexOf('--jobs') + 1]) : 4;
+const words = argv.filter((a, i) => !a.startsWith('-') && argv[i - 1] !== '--legalize' && argv[i - 1] !== '--jobs');
+const work = join(dirname(fileURLToPath(import.meta.url)), '../../out/native');
+const host = native ? buildHost(work) : '';
 const suites = (words.filter(w => w === 'v1' || w === 'v2') as ('v1' | 'v2')[]).concat();
 const only = words.filter(w => w !== 'v1' && w !== 'v2');
 if (!suites.length) suites.push('v1', 'v2');
@@ -25,7 +36,7 @@ for (const suite of suites) {
   const total = { passed: 0, failed: 0, skipped: 0, mismatches: 0 };
   const outside: string[] = [];
   const failing: string[] = [];
-  console.log(`== ${suite}`);
+  console.log(`== ${suite}${native ? ` (native${checked ? ', checked' : ''})` : ''}`);
   console.log(`${'script'.padEnd(34)} ${'passed'.padStart(7)} ${'failed'.padStart(7)} ${'skipped'.padStart(7)} ${'msg≠'.padStart(5)} ${'ms'.padStart(7)}`);
   for (const name of scripts) {
     const why = outOfScope(suite, name);
@@ -36,7 +47,9 @@ for (const suite of suites) {
     const t0 = performance.now();
     let r: ScriptResult;
     try {
-      r = runScript(name, { suite, verbose, legalize });
+      r = native
+        ? await runScriptNative(name, { suite, verbose, checked, work: join(work, checked ? 'checked' : 'plain'), libDir: work, host, jobs })
+        : runScript(name, { suite, verbose, legalize });
     } catch (e) {
       r = { name, passed: 0, failed: 1, skipped: 0, mismatches: 0, failures: [`${name}: ${(e as Error).stack}`], notes: [] };
     }

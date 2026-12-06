@@ -12,6 +12,7 @@
     "check": "tsc -p tsconfig.json",
     "test": "npm run check && node --conditions=ctk-source --test test/*.test.ts && TK_CHECKS=1 node --conditions=ctk-source --test test/*.test.ts",
     "spec": "node --conditions=ctk-source --stack-size=4000 src/spec/main.ts",
+    "spec:native": "node --conditions=ctk-source --stack-size=4000 src/spec/main.ts --native",
     "wasm": "node --conditions=ctk-source src/cli.ts"
   },
   "dependencies": {

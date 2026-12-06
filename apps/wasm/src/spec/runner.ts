@@ -89,17 +89,17 @@ export function spectest(): Map<string, Extern> {
   return exports;
 }
 
-interface JsonValue {
+export interface JsonValue {
   type: string;
   value?: string | string[];
 }
-interface Action {
+export interface Action {
   type: 'invoke' | 'get';
   module?: string;
   field: string;
   args?: JsonValue[];
 }
-interface Command {
+export interface Command {
   type: string;
   line: number;
   filename?: string;

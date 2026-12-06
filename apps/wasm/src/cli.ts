@@ -5,6 +5,8 @@
 //   ir       <file.wasm> [function]        the wasm IR of every function, or of one (index, export or IR name)
 //   run      <file.wasm> <export> [args…]  call an export on the interpreter; arguments are read by the parameter
 //                                          types (i64 as integers, f32/f64 as decimals); results printed by type
+//   asm      <file.wasm> [-o out.s] [--checked] [--c-exports] [--init name]
+//                                          x86-64 assembler text (stdout without -o); --stats per function
 //
 // Imports from the module "spectest" are the spec tests' host module; any other import is an error.
 
@@ -16,6 +18,8 @@ import type { ValType, WasmModule } from './module.ts';
 import { compile, instantiate } from './runtime.ts';
 import { spectest } from './spec/runner.ts';
 import { f32bits, f64bits, formatF32, formatF64 } from './numeric.ts';
+import { compileWasm } from './backend/compile.ts';
+import { writeFileSync } from 'node:fs';
 
 function usage(): never {
   console.error(`usage: wasm decode|validate|ir|run <file.wasm> …  (see src/cli.ts)`);
@@ -24,7 +28,9 @@ function usage(): never {
 
 const argv = process.argv.slice(2);
 const features = argv.includes('--v1') ? WASM1 : WASM2;
-const [cmd, file, ...rest] = argv.filter(a => a !== '--v1');
+const flag = (f: string) => argv.includes(f);
+const option = (f: string) => (argv.includes(f) ? argv[argv.indexOf(f) + 1] : undefined);
+const [cmd, file, ...rest] = argv.filter((a, i) => !a.startsWith('-') && !['-o', '--init'].includes(argv[i - 1]));
 if (!cmd || !file) usage();
 const bytes = new Uint8Array(readFileSync(file));
 
@@ -117,6 +123,16 @@ try {
       const ms = (performance.now() - t0).toFixed(1);
       results.forEach((r, i) => console.log(showResult(r, t.results[i])));
       console.error(`(${ms} ms on the IR interpreter)`);
+      break;
+    }
+    case 'asm': {
+      const c = compileWasm(bytes, { features, checked: flag('--checked'), cExports: flag('--c-exports'), initSymbol: option('--init') });
+      const out = option('-o');
+      if (out) writeFileSync(out, c.asm);
+      else console.log(c.asm);
+      if (flag('--stats'))
+        for (const s of c.stats)
+          console.error(`${s.name}: ${s.values} values, ${s.alloc.rounds} rounds, ${s.alloc.spilled} spilled, ${s.alloc.slots} slots, ${s.alloc.coalesced}/${s.alloc.moves} moves coalesced`);
       break;
     }
     default:

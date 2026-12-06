@@ -1,0 +1,581 @@
+// regalloc.ts — register allocation for a machine IR on tk.frag.edges: iterated register coalescing (George and
+// Appel, "Iterated Register Coalescing", TOPLAS 1996; the algorithm as Appel's "Modern Compiler Implementation"
+// gives it), target-independent: the target (target.ts) gives the register classes, each value's class, and each
+// instruction's constraints as data.
+//
+// The input is SSA with block parameters. What the allocator colors are *nodes*:
+//   - one node per physical register: a value precolored in tk.regs before allocation (a copy into an argument
+//     register, a call's result) is that register's node, as are the registers an instruction clobbers;
+//   - one node per set of values that must share a register: a value and its tied operand (two-address
+//     instructions; tieOperands gives each tied operand a copy of its own first, so the set is that copy and the
+//     result), otherwise one value.
+// Edges pass arguments to block parameters: each (parameter, argument) pair is a coalescing candidate, and the copies
+// that remain are made by the emitter as a parallel copy (edges.ts). Liveness treats an edge's arguments as read at
+// the end of the predecessor and the parameters as written together at the start of the successor, which is where
+// the emitter puts the copies once critical edges with arguments are split (splitCriticalEdges).
+//
+// Spilling rewrites the machine IR: a spilled value is stored to its slot after its definition and reloaded before
+// each use, by new values that cannot be spilled again; then allocation starts over. The result is tk.regs set for
+// every value with a class, and the number of spill slots.
+
+import { tk } from '@go-go-golems/compiler-toolkit';
+import type { AnyBuilder, AnyValue, Block, Fn } from '@go-go-golems/compiler-toolkit';
+import type { Target } from './target.ts';
+
+type AnyFn = Fn<any>;
+type AnyBlock = Block<any>;
+
+/** values made by spill code: their ranges are short and they are never spilled again */
+const NO_SPILL = tk.attr('ra.no-spill');
+
+/** Give every tied operand a copy of its own, so that the result and the copy can share one register. */
+export function tieOperands(fn: AnyFn, t: Target): void {
+  for (const v of fn.values() as AnyValue[]) {
+    const k = t.info(v).tied;
+    if (k === undefined) continue;
+    const x = v.args[k];
+    const c = t.copy(fn.builder(v) as unknown as AnyBuilder, x);
+    if (tk.regs.has(x) && !tk.regs.has(v)) throw new Error(`tied operand ${x.ref} of ${v.ref} is precolored but the result is not`);
+    v.setArg(k, c);
+  }
+}
+
+export interface Allocation {
+  /** spill slots used (each one register wide) */
+  slots: number;
+  /** allocation rounds (1 when nothing spilled) */
+  rounds: number;
+  /** values spilled over all rounds */
+  spilled: number;
+  /** moves coalesced in the last round, and moves left */
+  coalesced: number;
+  moves: number;
+}
+
+/** Allocate registers for one function of a machine IR; sets tk.regs for every value with a register class. */
+export function allocate(fn: AnyFn, t: Target): Allocation {
+  tieOperands(fn, t);
+  let slots = 0;
+  let spilled = 0;
+  for (let round = 1; ; round++) {
+    if (round > 50) throw new Error(`${fn.name}: register allocation did not converge`);
+    const r = new Round(fn, t);
+    r.run();
+    if (!r.spilledNodes.size) {
+      r.commit();
+      return { slots, rounds: round, spilled, coalesced: r.coalescedMoves.size, moves: r.moves.length };
+    }
+    for (const n of r.spilledNodes) {
+      spillNode(fn, t, r.nodeValues[n], slots++);
+      spilled += r.nodeValues[n].length;
+    }
+  }
+}
+
+/** rewrite a spilled node's values: a store after each definition used elsewhere, a reload before each use */
+function spillNode(fn: AnyFn, t: Target, members: AnyValue[], slot: number): void {
+  const set = new Set(members);
+  const cls = t.classOf(members[0])!;
+  for (const w of members) {
+    const outside = w.uses.filter(u => !set.has(u));
+    if (!outside.length) continue;
+    // the store: after the definition (after all of a block's parameters, for a parameter)
+    const blk = w.block!;
+    const vals = blk.values() as AnyValue[];
+    const at = w.kind === 'arg' ? vals[blk.params.length] : vals[vals.indexOf(w) + 1];
+    const st = t.spill(fn.builder(at) as unknown as AnyBuilder, w, slot);
+    NO_SPILL.set(st, true);
+    NO_SPILL.set(w, true);
+    for (const u of outside) {
+      if (u === st) continue;
+      const r = t.reload(fn.builder(u) as unknown as AnyBuilder, slot, cls);
+      NO_SPILL.set(r, true);
+      for (let i = 0; i < u.args.length; i++) if (u.args[i] === w) u.setArg(i, r);
+    }
+  }
+}
+
+interface Instr {
+  v: AnyValue;
+  defs: number[];
+  uses: number[];
+  clobbers: number[];
+  early: boolean;
+  copy: boolean;
+}
+interface BlockInfo {
+  blk: AnyBlock;
+  params: number[];
+  instrs: Instr[];
+  /** per successor edge: the target's index and the (parameter, argument) node pairs */
+  edges: { to: number; pairs: [number, number][] }[];
+  depth: number;
+}
+
+const KEY = 2 ** 21;
+
+/** One round of iterated register coalescing over a function. */
+class Round {
+  declare fn: AnyFn;
+  declare t: Target;
+  // nodes
+  declare regs: string[];
+  declare regIndex: Map<string, number>;
+  declare P: number;
+  declare nodeClass: string[];
+  declare nodeValues: AnyValue[][];
+  declare nodeOfValue: Map<AnyValue, number>;
+  declare K: Map<string, number>;
+  declare blocks: BlockInfo[];
+  // the interference graph
+  declare adjSet: Set<number>;
+  declare adjList: Set<number>[];
+  declare degree: number[];
+  declare cost: number[];
+  declare noSpill: boolean[];
+  // moves
+  declare moves: [number, number][];
+  declare moveList: Set<number>[];
+  declare worklistMoves: Set<number>;
+  declare activeMoves: Set<number>;
+  declare coalescedMoves: Set<number>;
+  declare constrainedMoves: Set<number>;
+  declare frozenMoves: Set<number>;
+  // node sets
+  declare simplifyWorklist: Set<number>;
+  declare freezeWorklist: Set<number>;
+  declare spillWorklist: Set<number>;
+  declare spilledNodes: Set<number>;
+  declare coalescedNodes: Set<number>;
+  declare coloredNodes: Set<number>;
+  declare selectStack: number[];
+  declare onStack: Set<number>;
+  declare alias: number[];
+  declare color: (string | null)[];
+
+  constructor(fn: AnyFn, t: Target) {
+    this.fn = fn;
+    this.t = t;
+    this.regs = t.classes.flatMap(c => [...c.regs]);
+    this.regIndex = new Map(this.regs.map((r, i) => [r, i]));
+    this.P = this.regs.length;
+    this.K = new Map(t.classes.map(c => [c.name, c.regs.length]));
+    this.nodeClass = this.regs.map(r => t.classOfReg(r));
+    this.nodeValues = this.regs.map(() => []);
+    this.nodeOfValue = new Map();
+    this.color = this.regs.map(r => r);
+    this.buildNodes();
+    this.buildInstrs();
+  }
+
+  isPre(n: number): boolean {
+    return n < this.P;
+  }
+  k(n: number): number {
+    return this.K.get(this.nodeClass[n])!;
+  }
+
+  /** nodes: physical registers, then one per set of values tied together */
+  buildNodes(): void {
+    const parent = new Map<AnyValue, AnyValue>();
+    const find = (v: AnyValue): AnyValue => {
+      let r = v;
+      while (parent.has(r)) r = parent.get(r)!;
+      return r;
+    };
+    const all = this.fn.values() as AnyValue[];
+    for (const v of all) {
+      const k = this.t.info(v).tied;
+      if (k === undefined) continue;
+      const a = find(v),
+        b = find(v.args[k]);
+      if (a !== b) parent.set(b, a);
+    }
+    const setNode = new Map<AnyValue, number>();
+    // a set is precolored if a member is
+    const pre = new Map<AnyValue, string>();
+    for (const v of all) {
+      const r = tk.regs.get(v);
+      if (r === undefined || this.t.classOf(v) === null) continue;
+      const root = find(v);
+      const old = pre.get(root);
+      if (old !== undefined && old !== r) throw new Error(`${this.fn.name}: ${v.ref} is tied to ${old} and ${r}`);
+      pre.set(root, r);
+    }
+    this.noSpill = this.regs.map(() => true);
+    for (const v of all) {
+      const cls = this.t.classOf(v);
+      if (cls === null) continue;
+      const root = find(v);
+      let n = setNode.get(root);
+      if (n === undefined) {
+        const r = pre.get(root);
+        if (r !== undefined) {
+          n = this.regIndex.get(r);
+          if (n === undefined) throw new Error(`${this.fn.name}: ${v.ref} is precolored to ${r}, not an allocatable register`);
+        } else {
+          n = this.nodeClass.length;
+          this.nodeClass.push(cls);
+          this.nodeValues.push([]);
+          this.color.push(null);
+          this.noSpill.push(false);
+        }
+        setNode.set(root, n);
+      }
+      this.nodeOfValue.set(v, n);
+      if (!this.isPre(n)) {
+        this.nodeValues[n].push(v);
+        if (NO_SPILL.has(v)) this.noSpill[n] = true;
+      }
+    }
+  }
+
+  node(v: AnyValue): number {
+    const n = this.nodeOfValue.get(v);
+    if (n === undefined) throw new Error(`${this.fn.name}: ${v.ref} (${v.kind}) has no register class but is used as a register`);
+    return n;
+  }
+
+  buildInstrs(): void {
+    const lp = tk.std.loops(this.fn);
+    const index = new Map(this.fn.blocks.map((b, i) => [b, i]));
+    this.blocks = this.fn.blocks.map(blk => {
+      const params = blk.params.map(p => this.node(p as AnyValue));
+      const instrs: Instr[] = [];
+      const edges: BlockInfo['edges'] = [];
+      for (const v of blk.values() as AnyValue[]) {
+        if (v.kind === 'arg') continue;
+        const info = this.t.info(v);
+        const cls = this.t.classOf(v);
+        const uses = this.t.regArgs(v).map(a => this.node(a));
+        const clobbers: number[] = [];
+        for (const r of info.clobbers ?? []) {
+          const n = this.regIndex.get(r);
+          if (n !== undefined) clobbers.push(n);
+        }
+        instrs.push({ v, defs: cls === null ? [] : [this.node(v)], uses, clobbers, early: !!info.early, copy: !!info.copy });
+        if (v.op.terminator)
+          for (const e of v.edges as { block: AnyBlock; args: AnyValue[] }[]) {
+            const to = index.get(e.block)!;
+            const ps = e.block.params as AnyValue[];
+            edges.push({ to, pairs: e.args.map((a, i) => [this.node(ps[i]), this.node(a)] as [number, number]) });
+          }
+      }
+      return { blk, params, instrs, edges, depth: lp.depthOf(blk) };
+    });
+  }
+
+  /** live-out sets of the blocks, by iteration to a fixpoint */
+  liveness(): Set<number>[] {
+    const nb = this.blocks.length;
+    const use: Set<number>[] = [];
+    const def: Set<number>[] = [];
+    for (const b of this.blocks) {
+      const u = new Set<number>(),
+        d = new Set<number>();
+      for (let i = b.instrs.length - 1; i >= 0; i--) {
+        const ins = b.instrs[i];
+        for (const x of ins.defs) (u.delete(x), d.add(x));
+        for (const x of ins.clobbers) (u.delete(x), d.add(x));
+        for (const x of ins.uses) u.add(x);
+      }
+      for (const p of b.params) (u.delete(p), d.add(p));
+      use.push(u);
+      def.push(d);
+    }
+    const liveIn: Set<number>[] = this.blocks.map(() => new Set());
+    const liveOut: Set<number>[] = this.blocks.map(() => new Set());
+    const { postorder } = tk.std.depthFirst(this.fn);
+    const order = postorder.map(b => this.fn.blocks.indexOf(b));
+    for (let i = 0; i < nb; i++) if (!order.includes(i)) order.push(i);
+    for (let changed = true; changed; ) {
+      changed = false;
+      for (const i of order) {
+        const out = liveOut[i];
+        const before = out.size;
+        for (const e of this.blocks[i].edges) {
+          for (const x of liveIn[e.to]) out.add(x);
+          for (const [, a] of e.pairs) out.add(a);
+        }
+        const inn = liveIn[i];
+        const sizeIn = inn.size;
+        for (const x of use[i]) inn.add(x);
+        for (const x of out) if (!def[i].has(x)) inn.add(x);
+        if (out.size !== before || inn.size !== sizeIn) changed = true;
+      }
+    }
+    return liveOut;
+  }
+
+  addEdge(u: number, v: number): void {
+    if (u === v || this.nodeClass[u] !== this.nodeClass[v]) return;
+    const key = u * KEY + v;
+    if (this.adjSet.has(key)) return;
+    this.adjSet.add(key);
+    this.adjSet.add(v * KEY + u);
+    if (!this.isPre(u)) {
+      this.adjList[u].add(v);
+      this.degree[u]++;
+    }
+    if (!this.isPre(v)) {
+      this.adjList[v].add(u);
+      this.degree[v]++;
+    }
+  }
+
+  build(): void {
+    const N = this.nodeClass.length;
+    if (N >= KEY) throw new Error(`${this.fn.name}: too many register nodes (${N})`);
+    this.adjSet = new Set();
+    this.adjList = Array.from({ length: N }, () => new Set());
+    this.degree = Array.from({ length: N }, (_, i) => (i < this.P ? Infinity : 0));
+    this.cost = new Array(N).fill(0);
+    this.moves = [];
+    this.moveList = Array.from({ length: N }, () => new Set());
+    const addMove = (d: number, s: number) => {
+      if (d === s || this.nodeClass[d] !== this.nodeClass[s]) return;
+      const m = this.moves.length;
+      this.moves.push([d, s]);
+      this.moveList[d].add(m);
+      this.moveList[s].add(m);
+    };
+    const liveOut = this.liveness();
+    this.blocks.forEach((b, bi) => {
+      const w = 10 ** Math.min(b.depth, 6);
+      const live = new Set(liveOut[bi]);
+      for (const e of b.edges)
+        for (const [p, a] of e.pairs) {
+          addMove(p, a);
+          this.cost[a] += w;
+        }
+      for (let i = b.instrs.length - 1; i >= 0; i--) {
+        const ins = b.instrs[i];
+        if (ins.copy && ins.defs.length && ins.uses.length) {
+          live.delete(ins.uses[0]);
+          addMove(ins.defs[0], ins.uses[0]);
+        }
+        const D = ins.defs.concat(ins.clobbers);
+        for (const d of D) for (const l of live) this.addEdge(d, l);
+        if (ins.early) for (const d of D) for (const u of ins.uses) if (!this.isPre(u) || !this.isPre(d)) this.addEdge(d, u);
+        // the results of one instruction are written together
+        for (const d of ins.defs) for (const c of ins.clobbers) this.addEdge(d, c);
+        for (const d of D) live.delete(d);
+        for (const u of ins.uses) live.add(u);
+        for (const x of ins.defs) this.cost[x] += w;
+        for (const x of ins.uses) this.cost[x] += w;
+      }
+      for (const p of b.params) {
+        for (const l of live) this.addEdge(p, l);
+        this.cost[p] += w;
+      }
+      for (const p of b.params) live.delete(p);
+    });
+  }
+
+  run(): void {
+    this.build();
+    const N = this.nodeClass.length;
+    this.worklistMoves = new Set(this.moves.map((_, i) => i));
+    this.activeMoves = new Set();
+    this.coalescedMoves = new Set();
+    this.constrainedMoves = new Set();
+    this.frozenMoves = new Set();
+    this.simplifyWorklist = new Set();
+    this.freezeWorklist = new Set();
+    this.spillWorklist = new Set();
+    this.spilledNodes = new Set();
+    this.coalescedNodes = new Set();
+    this.coloredNodes = new Set();
+    this.selectStack = [];
+    this.onStack = new Set();
+    this.alias = Array.from({ length: N }, (_, i) => i);
+    // makeWorklist
+    for (let n = this.P; n < N; n++) {
+      if (!this.nodeValues[n].length) continue;
+      if (this.degree[n] >= this.k(n)) this.spillWorklist.add(n);
+      else if (this.moveRelated(n)) this.freezeWorklist.add(n);
+      else this.simplifyWorklist.add(n);
+    }
+    for (;;) {
+      if (this.simplifyWorklist.size) this.simplify();
+      else if (this.worklistMoves.size) this.coalesce();
+      else if (this.freezeWorklist.size) this.freeze();
+      else if (this.spillWorklist.size) this.selectSpill();
+      else break;
+    }
+    this.assignColors();
+  }
+
+  adjacent(n: number): number[] {
+    const out: number[] = [];
+    for (const m of this.adjList[n]) if (!this.onStack.has(m) && !this.coalescedNodes.has(m)) out.push(m);
+    return out;
+  }
+  nodeMoves(n: number): number[] {
+    const out: number[] = [];
+    for (const m of this.moveList[n]) if (this.activeMoves.has(m) || this.worklistMoves.has(m)) out.push(m);
+    return out;
+  }
+  moveRelated(n: number): boolean {
+    for (const m of this.moveList[n]) if (this.activeMoves.has(m) || this.worklistMoves.has(m)) return true;
+    return false;
+  }
+
+  simplify(): void {
+    const n = first(this.simplifyWorklist);
+    this.simplifyWorklist.delete(n);
+    this.selectStack.push(n);
+    this.onStack.add(n);
+    for (const m of this.adjacent(n)) this.decrementDegree(m);
+  }
+  decrementDegree(m: number): void {
+    if (this.isPre(m)) return;
+    const d = this.degree[m]--;
+    if (d === this.k(m)) {
+      this.enableMoves([m, ...this.adjacent(m)]);
+      this.spillWorklist.delete(m);
+      if (this.moveRelated(m)) this.freezeWorklist.add(m);
+      else this.simplifyWorklist.add(m);
+    }
+  }
+  enableMoves(nodes: number[]): void {
+    for (const n of nodes)
+      for (const m of this.nodeMoves(n))
+        if (this.activeMoves.has(m)) {
+          this.activeMoves.delete(m);
+          this.worklistMoves.add(m);
+        }
+  }
+  getAlias(n: number): number {
+    while (this.coalescedNodes.has(n)) n = this.alias[n];
+    return n;
+  }
+  addWorkList(u: number): void {
+    if (!this.isPre(u) && !this.moveRelated(u) && this.degree[u] < this.k(u)) {
+      this.freezeWorklist.delete(u);
+      this.simplifyWorklist.add(u);
+    }
+  }
+  ok(t: number, r: number): boolean {
+    return this.degree[t] < this.k(t) || this.isPre(t) || this.adjSet.has(t * KEY + r);
+  }
+  conservative(nodes: Set<number>, kk: number): boolean {
+    let k = 0;
+    for (const n of nodes) if (this.degree[n] >= this.k(n)) k++;
+    return k < kk;
+  }
+  coalesce(): void {
+    const m = first(this.worklistMoves);
+    this.worklistMoves.delete(m);
+    const x = this.getAlias(this.moves[m][0]),
+      y = this.getAlias(this.moves[m][1]);
+    const [u, v] = this.isPre(y) ? [y, x] : [x, y];
+    if (u === v) {
+      this.coalescedMoves.add(m);
+      this.addWorkList(u);
+    } else if (this.isPre(v) || this.adjSet.has(u * KEY + v)) {
+      this.constrainedMoves.add(m);
+      this.addWorkList(u);
+      this.addWorkList(v);
+    } else if (
+      (this.isPre(u) && this.adjacent(v).every(t => this.ok(t, u))) ||
+      (!this.isPre(u) && this.conservative(new Set([...this.adjacent(u), ...this.adjacent(v)]), this.k(u)))
+    ) {
+      this.coalescedMoves.add(m);
+      this.combine(u, v);
+      this.addWorkList(u);
+    } else this.activeMoves.add(m);
+  }
+  combine(u: number, v: number): void {
+    if (this.freezeWorklist.has(v)) this.freezeWorklist.delete(v);
+    else this.spillWorklist.delete(v);
+    this.coalescedNodes.add(v);
+    this.alias[v] = u;
+    for (const m of this.moveList[v]) this.moveList[u].add(m);
+    this.noSpill[u] = this.noSpill[u] && this.noSpill[v];
+    this.cost[u] += this.cost[v];
+    this.enableMoves([v]);
+    for (const t of this.adjacent(v)) {
+      this.addEdge(t, u);
+      this.decrementDegree(t);
+    }
+    if (!this.isPre(u) && this.degree[u] >= this.k(u) && this.freezeWorklist.has(u)) {
+      this.freezeWorklist.delete(u);
+      this.spillWorklist.add(u);
+    }
+  }
+  freeze(): void {
+    const u = first(this.freezeWorklist);
+    this.freezeWorklist.delete(u);
+    this.simplifyWorklist.add(u);
+    this.freezeMoves(u);
+  }
+  freezeMoves(u: number): void {
+    for (const m of this.nodeMoves(u)) {
+      const [x, y] = this.moves[m];
+      const v = this.getAlias(y) === this.getAlias(u) ? this.getAlias(x) : this.getAlias(y);
+      this.activeMoves.delete(m);
+      this.frozenMoves.add(m);
+      if (!this.isPre(v) && !this.moveRelated(v) && this.degree[v] < this.k(v)) {
+        this.freezeWorklist.delete(v);
+        this.simplifyWorklist.add(v);
+      }
+    }
+  }
+  selectSpill(): void {
+    let best = -1,
+      bestScore = Infinity;
+    for (const n of this.spillWorklist) {
+      const score = this.noSpill[n] ? Infinity : this.cost[n] / Math.max(1, this.degree[n]);
+      if (best < 0 || score < bestScore) (best = n), (bestScore = score);
+    }
+    this.spillWorklist.delete(best);
+    this.simplifyWorklist.add(best);
+    this.freezeMoves(best);
+  }
+  assignColors(): void {
+    while (this.selectStack.length) {
+      const n = this.selectStack.pop()!;
+      this.onStack.delete(n);
+      const cls = this.t.classes.find(c => c.name === this.nodeClass[n])!;
+      const okColors = new Set(cls.regs);
+      for (const w of this.adjList[n]) {
+        const a = this.getAlias(w);
+        if (this.isPre(a) || this.coloredNodes.has(a)) okColors.delete(this.color[a]!);
+      }
+      if (!okColors.size) {
+        if (this.noSpill[n]) throw new Error(`${this.fn.name}: no register left for a value that cannot be spilled (${this.nodeValues[n].map(v => v.ref).join(', ')})`);
+        this.spilledNodes.add(n);
+        continue;
+      }
+      // biased: a color a move partner already has, else the class's first
+      let pick: string | null = null;
+      for (const m of this.moveList[n]) {
+        const [x, y] = this.moves[m];
+        const o = this.getAlias(this.getAlias(x) === n ? y : x);
+        const c = this.isPre(o) || this.coloredNodes.has(o) ? this.color[o] : null;
+        if (c !== null && okColors.has(c)) {
+          pick = c;
+          break;
+        }
+      }
+      this.coloredNodes.add(n);
+      this.color[n] = pick ?? first(okColors);
+    }
+    for (const n of this.coalescedNodes) this.color[n] = this.color[this.getAlias(n)];
+  }
+
+  /** write the colors to tk.regs */
+  commit(): void {
+    for (const [v, n] of this.nodeOfValue) {
+      const c = this.color[n];
+      if (c === null) throw new Error(`${this.fn.name}: ${v.ref} got no register`);
+      tk.regs.set(v, c);
+    }
+  }
+}
+
+function first<T>(s: Set<T>): T {
+  for (const x of s) return x;
+  throw new Error('empty set');
+}

@@ -1,0 +1,374 @@
+// x64/module.ts — a whole module as GNU assembler text: its functions, the entries the runtime and hosts call (array
+// entries for exported functions; optionally SysV symbols for exports with C names, and an init symbol), the constant
+// pool, and the module descriptor the runtime instantiates from (native/runtime.h: ctkw_module). The descriptor and
+// the context layout are the runtime ABI (../abi.ts).
+
+import type { Fn, Module } from '@go-go-golems/compiler-toolkit';
+import type { Features, FuncType, Instr, ValType, WasmModule } from '../../module.ts';
+import { funcTypes, importCount } from '../../module.ts';
+import { ABI_VERSION, CTX } from '../abi.ts';
+import type { Layout } from '../abi.ts';
+import { allocate } from '../common/regalloc.ts';
+import type { Allocation } from '../common/regalloc.ts';
+import { splitCriticalEdges } from '../common/edges.ts';
+import { emitFunction, R } from './emit.ts';
+import type { ModuleEmitContext } from './emit.ts';
+import { x64Target } from './target.ts';
+import { FLOAT_ARGS, INT_ARGS } from './ir.ts';
+import { clsOfType, resultsInMemory } from './select.ts';
+
+export const CTX_SYMBOL = '__ctkw_ctx';
+export const DESC_SYMBOL = 'ctkw_module_desc';
+export const funcSymbol = (i: number): string => `__ctkw_f${i}`;
+const arraySymbol = (i: number): string => `__ctkw_a${i}`;
+
+export interface EmitOptions {
+  features: Features;
+  /** SysV symbols for exported functions whose names are C identifiers (register arguments, at most one result) */
+  cExports?: boolean;
+  /** a symbol `int name(void)` that instantiates the module with no imports (the benchmark driver's bench_init) */
+  initSymbol?: string;
+  /** a name for messages */
+  name?: string;
+}
+
+export interface FunctionStats {
+  name: string;
+  values: number;
+  alloc: Allocation;
+}
+
+const TYPE_CODE: Record<string, number> = { i32: 0x7f, i64: 0x7e, f32: 0x7d, f64: 0x7c, v128: 0x7b, funcref: 0x70, externref: 0x6f };
+const CONST_OP: Record<string, number> = {
+  'i32.const': 0x41, 'i64.const': 0x42, 'f32.const': 0x43, 'f64.const': 0x44, 'ref.null': 0xd0, 'ref.func': 0xd2, 'global.get': 0x23,
+};
+const U64_MAX = 0xffffffffffffffffn;
+
+/** a constant expression as (op, value) */
+function constExpr(e: Instr[]): [number, bigint] {
+  if (e.length !== 1) throw new Error(`constant expressions of ${e.length} instructions are not supported`);
+  const i = e[0];
+  const op = CONST_OP[i.op];
+  if (op === undefined) throw new Error(`not a constant instruction: ${i.op}`);
+  switch (i.op) {
+    case 'i32.const':
+      return [op, BigInt((i.value as number) >>> 0)];
+    case 'i64.const':
+      return [op, BigInt.asUintN(64, i.value as bigint)];
+    case 'f32.const':
+      return [op, BigInt(i.value as number)];
+    case 'f64.const':
+      return [op, BigInt(i.value as bigint)];
+    case 'ref.null':
+      return [op, 0n];
+    default:
+      return [op, BigInt(i.x!)];
+  }
+}
+
+/** Emit the module: `x64` is the selected machine IR, `m` the decoded module. */
+export function emitModule(m: WasmModule, x64: Module<any>, layout: Layout, opts: EmitOptions): { asm: string; stats: FunctionStats[] } {
+  const text: string[] = [];
+  const rodata: string[] = [];
+  const relro: string[] = [];
+  let labels = 0;
+  const fpool = new Map<string, string>();
+  const masks = new Map<string, string>();
+  const ctx: ModuleEmitContext = {
+    ctx: CTX_SYMBOL,
+    layout,
+    fconst(bits, w) {
+      const key = `${w}:${BigInt(bits)}`;
+      let l = fpool.get(key);
+      if (!l) {
+        l = `.LCf${fpool.size}`;
+        fpool.set(key, l);
+        rodata.push(`  .p2align ${w === 32 ? 2 : 3}`, `${l}:`, `  ${w === 32 ? '.long' : '.quad'} ${BigInt(bits)}`);
+      }
+      return l;
+    },
+    mask(name) {
+      let l = masks.get(name);
+      if (!l) {
+        l = `.LCm_${name}`;
+        masks.set(name, l);
+        const v = {
+          sign32: ['0x80000000', '0', '0', '0'],
+          abs32: ['0x7fffffff', '0xffffffff', '0xffffffff', '0xffffffff'],
+          sign64: ['0', '0x80000000', '0', '0'],
+          abs64: ['0xffffffff', '0x7fffffff', '0xffffffff', '0xffffffff'],
+        }[name];
+        if (!v) throw new Error(`no mask ${name}`);
+        rodata.push('  .p2align 4', `${l}:`, `  .long ${v.join(', ')}`);
+      }
+      return l;
+    },
+    rodata: relro,
+    label: () => `.Lx${labels++}`,
+  };
+
+  const nIF = importCount(m, 'func');
+  const fts = funcTypes(m);
+  const stats: FunctionStats[] = [];
+  text.push('  .intel_syntax noprefix', '  .text', `__ctkw_text_start:`);
+  m.codes.forEach((_, j) => {
+    const i = nIF + j;
+    const f = x64.fns.find((g: Fn<any>) => g.meta.index === i);
+    if (!f) throw new Error(`no machine function for function ${i}`);
+    splitCriticalEdges(f);
+    const n = f.size;
+    const alloc = allocate(f, x64Target);
+    stats.push({ name: f.name, values: n, alloc });
+    text.push(...emitFunction(f, funcSymbol(i), alloc.slots, ctx).lines);
+  });
+
+  // array entries of exported functions, and the C symbols
+  const exported = entryFunctions(m, nIF);
+  for (const i of [...exported].sort((a, b) => a - b)) text.push(...arrayEntry(i, fts[i]));
+  if (opts.cExports)
+    for (const e of m.exports)
+      if (e.kind === 'func' && e.index >= nIF && /^[A-Za-z_][A-Za-z0-9_]*$/.test(e.name) && !e.name.startsWith('__ctkw'))
+        text.push(...cEntry(e.name, e.index, fts[e.index]));
+  if (opts.initSymbol)
+    text.push(
+      `  .globl ${opts.initSymbol}`,
+      `  .type ${opts.initSymbol}, @function`,
+      `${opts.initSymbol}:`,
+      `  lea rdi, [rip + ${DESC_SYMBOL}]`,
+      `  jmp ctkw_init_standalone@PLT`,
+    );
+  text.push(`__ctkw_text_end:`);
+
+  const out = [...text];
+  out.push('  .section .rodata', ...rodata);
+  out.push('  .section .data.rel.ro,"aw"', '  .p2align 3', ...relro, ...descriptor(m, layout, opts, nIF));
+  out.push('  .bss', '  .p2align 6', `${CTX_SYMBOL}:`, `  .zero ${layout.size}`);
+  out.push('  .section .note.GNU-stack,"",@progbits', '');
+  return { asm: out.join('\n'), stats };
+}
+
+/** the defined functions that get an array entry: the exported ones and the start function */
+function entryFunctions(m: WasmModule, nIF: number): Set<number> {
+  const s = new Set<number>();
+  for (const e of m.exports) if (e.kind === 'func' && e.index >= nIF) s.add(e.index);
+  if (m.start !== null && m.start >= nIF) s.add(m.start);
+  return s;
+}
+
+/** void entry(uint64_t *slots): arguments from the slots, results back into them */
+function arrayEntry(i: number, t: FuncType): string[] {
+  const o: string[] = ['  .p2align 4', `${arraySymbol(i)}:`];
+  const e = (s: string) => o.push(`  ${s}`);
+  e('push rbp');
+  e('mov rbp, rsp');
+  e('push rbx');
+  e('push r15');
+  e('mov rbx, rdi');
+  e(`mov r15, QWORD PTR [rip + ${CTX_SYMBOL} + ${CTX.membase}]`);
+  let gi = 0,
+    xi = 0;
+  const stack: number[] = [];
+  const loads: string[] = [];
+  if (resultsInMemory(t)) loads.push(`mov ${INT_ARGS[gi++]}, rbx`);
+  t.params.forEach((ty, k) => {
+    const cls = clsOfType(ty);
+    if (cls === 'g' && gi < INT_ARGS.length) loads.push(`mov ${INT_ARGS[gi++]}, QWORD PTR [rbx + ${8 * k}]`);
+    else if (cls === 'x' && xi < FLOAT_ARGS.length) loads.push(`movsd ${FLOAT_ARGS[xi++]}, QWORD PTR [rbx + ${8 * k}]`);
+    else stack.push(k);
+  });
+  const n = Math.ceil((8 * stack.length) / 16) * 16;
+  if (n) e(`sub rsp, ${n}`);
+  stack.forEach((k, j) => {
+    e(`mov rax, QWORD PTR [rbx + ${8 * k}]`);
+    e(`mov QWORD PTR [rsp + ${8 * j}], rax`);
+  });
+  for (const l of loads.reverse()) e(l);
+  e(`call ${funcSymbol(i)}`);
+  if (t.results.length === 1) e(clsOfType(t.results[0]) === 'x' ? 'movsd QWORD PTR [rbx], xmm0' : 'mov QWORD PTR [rbx], rax');
+  e('lea rsp, [rbp - 16]');
+  e('pop r15');
+  e('pop rbx');
+  e('pop rbp');
+  e('ret');
+  return o;
+}
+
+/** a SysV entry `name` for an export with register arguments and at most one result; null when it has neither */
+function cEntry(name: string, i: number, t: FuncType): string[] {
+  const g = t.params.filter(p => clsOfType(p) === 'g').length;
+  const x = t.params.length - g;
+  if (g > INT_ARGS.length || x > FLOAT_ARGS.length || t.results.length > 1) return [];
+  const o: string[] = [`  .globl ${name}`, `  .type ${name}, @function`, '  .p2align 4', `${name}:`];
+  const e = (s: string) => o.push(`  ${s}`);
+  // an i32 from C may have garbage above bit 31; compiled code keeps i32s zero-extended
+  let gi = 0;
+  for (const p of t.params)
+    if (clsOfType(p) === 'g') {
+      const r = INT_ARGS[gi++];
+      if (p === 'i32') e(`mov ${R(r, 32)}, ${R(r, 32)}`);
+    }
+  e('push r15');
+  e(`mov r15, QWORD PTR [rip + ${CTX_SYMBOL} + ${CTX.membase}]`);
+  e(`call ${funcSymbol(i)}`);
+  e('pop r15');
+  e('ret');
+  return o;
+}
+
+// ------------------------------------------------------------------ the descriptor
+
+function bytesData(label: string, bytes: Uint8Array | number[]): string[] {
+  const o = [`${label}:`];
+  const arr = Array.from(bytes);
+  for (let i = 0; i < arr.length; i += 32) o.push(`  .byte ${arr.slice(i, i + 32).join(', ')}`);
+  return o;
+}
+
+function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF: number): string[] {
+  const o: string[] = [];
+  const data: string[] = [];
+  let n = 0;
+  const lbl = (p: string) => `.Ld_${p}${n++}`;
+  const enc = new TextEncoder();
+  const str = (s: string): [number, string] => {
+    const b = enc.encode(s);
+    const l = lbl('s');
+    data.push(...bytesData(l, [...b, 0]));
+    return [b.length, l];
+  };
+  const q = (x: number | bigint | string) => `  .quad ${typeof x === 'bigint' ? BigInt.asUintN(64, x) : x}`;
+
+  // types
+  const types = lbl('types');
+  const typeData: string[] = [`${types}:`];
+  for (const t of m.types) {
+    const p = lbl('tp'),
+      r = lbl('tr');
+    data.push(...bytesData(p, t.params.map(x => TYPE_CODE[x]).concat([0])), ...bytesData(r, t.results.map(x => TYPE_CODE[x]).concat([0])));
+    typeData.push(q(t.params.length), q(t.results.length), q(p), q(r));
+  }
+  // imports
+  const imports = lbl('imports');
+  const importData: string[] = [`${imports}:`];
+  for (const im of m.imports) {
+    const [ml, mp] = str(im.module);
+    const [nl, np] = str(im.name);
+    const d = im.desc;
+    let kind = 0,
+      a = 0n,
+      b = 0n,
+      c = 0n;
+    if (d.kind === 'func') a = BigInt(d.type);
+    else if (d.kind === 'table') {
+      kind = 1;
+      a = BigInt(TYPE_CODE[d.table.elem]);
+      b = BigInt(d.table.limits.min);
+      c = d.table.limits.max === undefined ? U64_MAX : BigInt(d.table.limits.max);
+    } else if (d.kind === 'memory') {
+      kind = 2;
+      b = BigInt(d.mem.limits.min);
+      c = d.mem.limits.max === undefined ? U64_MAX : BigInt(d.mem.limits.max);
+    } else {
+      kind = 3;
+      a = BigInt(TYPE_CODE[d.global.type]);
+      b = d.global.mutable ? 1n : 0n;
+    }
+    importData.push(q(ml), q(mp), q(nl), q(np), q(kind), q(a), q(b), q(c));
+  }
+  // defined functions
+  const code = lbl('code'),
+    ftype = lbl('ftype'),
+    arrays = lbl('arrays');
+  const exported = entryFunctions(m, nIF);
+  data.push(`${code}:`, ...m.funcs.map((_, j) => q(funcSymbol(nIF + j))));
+  data.push(`${ftype}:`, ...m.funcs.map(t => q(t)));
+  data.push(`${arrays}:`, ...m.funcs.map((_, j) => q(exported.has(nIF + j) ? arraySymbol(nIF + j) : 0)));
+  // tables, memory, globals
+  const tables = lbl('tables');
+  data.push(`${tables}:`, ...m.tables.flatMap(t => [q(TYPE_CODE[t.elem]), q(t.limits.min), q(t.limits.max === undefined ? U64_MAX : t.limits.max)]));
+  const globals = lbl('globals');
+  data.push(`${globals}:`);
+  for (const g of m.globals) {
+    const [op, v] = constExpr(g.init);
+    data.push(q(TYPE_CODE[g.type.type]), q(g.type.mutable ? 1 : 0), q(op), q(v));
+  }
+  // exports
+  const exports = lbl('exports');
+  const exportData: string[] = [`${exports}:`];
+  for (const e of m.exports) {
+    const [l, p] = str(e.name);
+    exportData.push(q(l), q(p), q({ func: 0, table: 1, memory: 2, global: 3 }[e.kind]), q(e.index));
+  }
+  // element segments
+  const elems = lbl('elems');
+  const elemData: string[] = [`${elems}:`];
+  for (const e of m.elems) {
+    const items = lbl('items');
+    data.push(`${items}:`);
+    for (const x of e.init) {
+      const [op, v] = constExpr(x);
+      data.push(q(op), q(v));
+    }
+    const [op, v] = e.offset ? constExpr(e.offset) : [0, 0n];
+    elemData.push(q({ active: 0, passive: 1, declarative: 2 }[e.mode]), q(e.table), q(op), q(v), q(e.init.length), q(items), q(TYPE_CODE[e.type]));
+  }
+  // data segments
+  const datas = lbl('datas');
+  const dataData: string[] = [`${datas}:`];
+  for (const d of m.datas) {
+    const bytes = lbl('bytes');
+    data.push(...bytesData(bytes, d.bytes));
+    const [op, v] = d.offset ? constExpr(d.offset) : [0, 0n];
+    dataData.push(q(d.mode === 'active' ? 0 : 1), q(d.memory), q(op), q(v), q(d.bytes.length), q(bytes));
+  }
+  const mem = m.mems[0];
+  const [nameLen, name] = str(opts.name ?? 'module');
+  void nameLen;
+  o.push(
+    `  .globl ${DESC_SYMBOL}`,
+    `  .type ${DESC_SYMBOL}, @object`,
+    '  .p2align 3',
+    `${DESC_SYMBOL}:`,
+    q(ABI_VERSION),
+    q(layout.size),
+    q(CTX_SYMBOL),
+    q(m.types.length),
+    q(types),
+    q(m.imports.length),
+    q(imports),
+    q(m.funcs.length),
+    q(code),
+    q(ftype),
+    q(arrays),
+    q(m.tables.length),
+    q(tables),
+    q(m.mems.length),
+    q(mem ? mem.limits.min : 0),
+    q(mem && mem.limits.max !== undefined ? BigInt(mem.limits.max) : U64_MAX),
+    q(m.globals.length),
+    q(globals),
+    q(m.exports.length),
+    q(exports),
+    q(m.elems.length),
+    q(elems),
+    q(m.datas.length),
+    q(datas),
+    q(m.start === null ? -1n : BigInt(m.start)),
+    q(opts.features.bulkMemory ? 1 : 0),
+    q(layout.importFunc(0)),
+    q(layout.table(0)),
+    q(layout.global(0)),
+    q(layout.typeid(0)),
+    q(layout.funcObj(nIF)),
+    q('__ctkw_text_start'),
+    q('__ctkw_text_end'),
+    q(nIF),
+    q(importCount(m, 'table')),
+    q(importCount(m, 'memory')),
+    q(importCount(m, 'global')),
+    q(name),
+  );
+  return [...o, ...typeData, ...importData, ...exportData, ...elemData, ...dataData, ...data];
+}
+
+export type { ValType };

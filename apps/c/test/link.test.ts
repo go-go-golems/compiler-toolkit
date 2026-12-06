@@ -92,3 +92,26 @@ test('the linker reports duplicate definitions, kind and type conflicts, and und
   }
 });
 
+
+test("a program's own definition of a library function replaces it, even with another type", () => {
+  // gcc torture 20090711-1: `long long div(long long)`, while the library's div is `div_t div(int, int)`
+  const r = runHosted({ 'main.c': 'long long div(long long v) { return v / 32768; }\nint main(void) { return div(-990000000) == -30212 ? 7 : 1; }' });
+  assert.equal(r.code, 7);
+});
+
+test('GNU features of hosted programs: alloca without a declaration, mempcpy, va_start with one argument (C23)', () => {
+  const r = runHosted({
+    'main.c': `#define _GNU_SOURCE
+      #include <stdarg.h>
+      #include <stdio.h>
+      #include <string.h>
+      static int sum(int n, ...) { va_list ap; va_start(ap); int s = 0; while (n--) s += va_arg(ap, int); va_end(ap); return s; }
+      int main(void) {
+        char *p = alloca(16), *q = mempcpy(p, "abc", 3);
+        *q = 0;
+        printf("%s %d %d\\n", p, (int)(q - p), sum(3, 1, 2, 3));
+        return 0;
+      }`,
+  });
+  assert.equal(r.stdout, 'abc 3 6\n');
+});

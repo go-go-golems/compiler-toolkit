@@ -7,6 +7,8 @@
 
 void *memcpy(void *restrict d, const void *restrict s, size_t n) { return __builtin_memcpy(d, s, n); }
 void *memmove(void *d, const void *s, size_t n) { return __builtin_memmove(d, s, n); }
+/* GNU: memcpy that returns the end of the copy */
+void *mempcpy(void *restrict d, const void *restrict s, size_t n) { return (char *)__builtin_memcpy(d, s, n) + n; }
 void *memset(void *d, int c, size_t n) { return __builtin_memset(d, c, n); }
 
 int memcmp(const void *a, const void *b, size_t n) {

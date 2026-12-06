@@ -179,7 +179,25 @@ class Sema {
   }
 
   // ------------------------------------------------------------------ types from syntax
+  /** GCC's mode attribute on an integer or enum type: the integer type of that width and the same signedness (QI 8
+   *  bits, HI 16, SI 32, DI 64, byte, word and pointer as on wasm32); other modes, and other types, are refused */
+  withMode(t: CType, attrs: Attr[]): CType {
+    const m = attrs.find(a => a.name === 'mode');
+    if (!m) return t;
+    const name = String(m.args[0] ?? '').replace(/^__(.*)__$/, '$1');
+    const size = ({ QI: 1, HI: 2, SI: 4, DI: 8, byte: 1, word: 4, pointer: 4 } as Record<string, number>)[name];
+    // (an enum becomes the integer type of that width, with the signedness of the enum's compatible type)
+    const it = t.k === 'enum' ? t.e.base : t;
+    if (!size || it.k !== 'int' || it.kind === 'bool') fail(m.pos, `__attribute__((mode(${name}))) is not supported`);
+    const s = it.signed;
+    return size === 1 ? (s ? T.schar : T.uchar) : size === 2 ? (s ? T.short : T.ushort) : size === 4 ? (s ? T.int : T.uint) : s ? T.llong : T.ullong;
+  }
+
   baseType(spec: DeclSpec): CType {
+    return this.withMode(this.baseType0(spec), spec.attrs);
+  }
+
+  baseType0(spec: DeclSpec): CType {
     const ts = spec.type;
     switch (ts.k) {
       case 'base':
@@ -319,7 +337,7 @@ class Sema {
 
   /** apply a declarator's derivations to a base type */
   declType(base: CType, d: Declarator): CType {
-    let t = base;
+    let t = this.withMode(base, d.attrs ?? []);
     for (let k = d.parts.length - 1; k >= 0; k--) t = this.derive(d.parts[k], t, d);
     return t;
   }
@@ -1374,6 +1392,8 @@ class Sema {
       const b = this.builtin(e.f.name, e.args, pos);
       if (b) return b;
       if (e.f.name.startsWith('__builtin_')) fail(e.f.pos ?? pos, `use of unknown builtin '${e.f.name}'`);
+      // an undeclared alloca is GCC's builtin (glibc declares it in stdlib.h; ctk-c's headers keep to C11)
+      if (e.f.name === 'alloca') return this.builtin('__builtin_alloca', e.args, pos)!;
       // C89 implicit declaration: int name()
       this.warn(pos, `call to undeclared function '${e.f.name}'; ISO C99 and later do not support implicit function declarations`);
       this.declareFunc(e.f.name, { k: 'func', ret: T.int, params: [], variadic: false, proto: false }, pos, false, []);
@@ -1536,6 +1556,15 @@ class Sema {
       case '__builtin_alloca':
         n(1);
         return mk('alloca', [val(0, SIZE_T)], VOIDP);
+      case '__builtin_classify_type': {
+        // GCC's type classes (typeclass.h) of the argument's type, after array and function decay; not evaluated
+        n(1);
+        const t = this.value(args[0]).type;
+        const cls =
+          t.k === 'void' ? 0 : t.k === 'enum' ? 3 : t.k === 'int' ? (t.kind === 'bool' ? 4 : 1) : t.k === 'ptr' ? 5 : t.k === 'float' ? 8
+          : t.k === 'struct' ? (t.s.union ? 13 : 12) : -1;
+        return { k: 'int', value: BigInt(cls), type: T.int, pos };
+      }
       case '__builtin_choose_expr': {
         n(3);
         const c = constValue(this.value(args[0]));

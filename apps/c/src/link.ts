@@ -102,6 +102,9 @@ export function link(inputs: LinkInput[]): Program {
     if (isFunc && g.name !== 'main') {
       const want = sigText(c.type);
       for (const d of g.decls) {
+        // a program's own definition of a library name replaces the library's, whose declarations then do not
+        // count (an archive member that is not pulled in; gcc torture 20090711-1 defines `long long div(long long)`)
+        if (def && !def.lib && d.lib) continue;
         const got = sigText(d.s.type);
         if (want && got && got !== want)
           fail(d.s.pos, `conflicting types for '${g.name}': '${typeStr(d.s.type)}' here, '${typeStr(c.type)}' at ${where(c.pos)}`);

@@ -157,8 +157,11 @@ class Parser {
     const pos = this.at();
     if (this.is('_Static_assert')) return this.staticAssert();
     if (this.peek().kind === 'id' && this.peek().text === '__asm__') fail(pos, 'file-scope asm is not supported');
-    // C89's implicit int: at file scope an identifier that is not a type name can only start a declarator
+    // C89's implicit int: at file scope an identifier that is not a type name can only start a declarator (also
+    // after attributes: `__attribute__((noinline)) f(int i) { … }`)
+    const lead = this.attributes();
     const spec = this.peek().kind === 'id' && !this.startsDecl() ? this.implicitInt(pos) : this.declSpec(true);
+    spec.attrs.unshift(...lead);
     if (this.accept(';')) return { k: 'decl', spec, decls: [], pos };
     const d = this.declarator(false);
     const fpart = d.parts.length && d.parts[0].k === 'func' ? d.parts[0] : null;
@@ -273,42 +276,60 @@ class Parser {
   }
 
   // ------------------------------------------------------------------ declaration specifiers
+  /** GNU `__attribute__((…))` and C23 `[[…]]` attribute lists (`[[gnu::noipa]]` is `noipa`) */
   attributes(): Attr[] {
     const out: Attr[] = [];
-    while (this.peek().kind === 'id' && (this.peek().text === '__attribute__' || this.peek().text === '__attribute')) {
-      this.i++;
-      this.expect('(');
-      this.expect('(');
-      while (!this.is(')')) {
-        if (this.accept(',')) continue;
-        const nt = this.next();
-        const pos = posOf(nt);
-        const name = nt.text.replace(/^__(.*)__$/, '$1');
-        // attributes that change what the program means are refused, not ignored: vector types (every operator),
-        // mode (an integer's width), scalar_storage_order (byte order), cleanup, constructor and destructor (calls the
-        // program does not write), transparent_union (how arguments are passed)
-        if (name === 'vector_size') fail(posOf(nt), 'vector types (__attribute__((vector_size))) are not supported');
-        if (['mode', 'scalar_storage_order', 'cleanup', 'constructor', 'destructor', 'transparent_union'].includes(name))
-          fail(posOf(nt), `__attribute__((${name})) is not supported`);
-        const args: (string | Expr)[] = [];
-        if (this.accept('(')) {
-          while (!this.is(')')) {
-            if (this.peek().kind === 'str') {
-              const s = this.primary() as Expr & { k: 'str' };
-              args.push(String.fromCharCode(...s.units.slice(0, -1)));
-            } else if (this.peek().kind === 'id' && !this.isTypedef(this.peek().text) && (this.is(',', 1) || this.is(')', 1)))
-              args.push(this.next().text);
-            else args.push(this.assignExpr());
-            if (!this.accept(',')) break;
-          }
-          this.expect(')');
+    for (;;) {
+      if (this.peek().kind === 'id' && (this.peek().text === '__attribute__' || this.peek().text === '__attribute')) {
+        this.i++;
+        this.expect('(');
+        this.expect('(');
+        while (!this.is(')')) {
+          if (this.accept(',')) continue;
+          this.attribute(out);
         }
-        out.push({ name, args, pos });
+        this.expect(')');
+        this.expect(')');
+      } else if (this.is('[') && this.is('[', 1)) {
+        this.i += 2;
+        while (!(this.is(']') && this.is(']', 1))) {
+          if (this.accept(',')) continue;
+          this.attribute(out);
+        }
+        this.i += 2;
+      } else return out;
+    }
+  }
+
+  /** one attribute: a name (after an optional `namespace::`) and its arguments */
+  attribute(out: Attr[]): void {
+    let nt = this.next();
+    if (this.is(':') && this.is(':', 1)) {
+      this.i += 2;
+      nt = this.next();
+    }
+    const pos = posOf(nt);
+    const name = nt.text.replace(/^__(.*)__$/, '$1');
+    // attributes that change what the program means are refused, not ignored: vector types (every operator),
+    // scalar_storage_order (byte order), cleanup, constructor and destructor (calls the program does not write),
+    // transparent_union (how arguments are passed), alias (two names for one object)
+    if (name === 'vector_size') fail(posOf(nt), 'vector types (__attribute__((vector_size))) are not supported');
+    if (['scalar_storage_order', 'cleanup', 'constructor', 'destructor', 'transparent_union', 'alias'].includes(name))
+      fail(posOf(nt), `__attribute__((${name})) is not supported`);
+    const args: (string | Expr)[] = [];
+    if (this.accept('(')) {
+      while (!this.is(')')) {
+        if (this.peek().kind === 'str') {
+          const s = this.primary() as Expr & { k: 'str' };
+          args.push(String.fromCharCode(...s.units.slice(0, -1)));
+        } else if (this.peek().kind === 'id' && !this.isTypedef(this.peek().text) && (this.is(',', 1) || this.is(')', 1)))
+          args.push(this.next().text);
+        else args.push(this.assignExpr());
+        if (!this.accept(',')) break;
       }
       this.expect(')');
-      this.expect(')');
     }
-    return out;
+    out.push({ name, args, pos });
   }
 
   declSpec(allowStorage: boolean): DeclSpec {
@@ -668,7 +689,7 @@ class Parser {
   blockItem(): Stmt | Decl {
     if (this.peek().kind === 'id' && this.is(':', 1)) return this.stmt();
     if (this.peek().kind === 'id' && this.peek().text === '__label__') fail(this.at(), 'local labels (__label__) are not supported');
-    if (this.peek().kind === 'id' && /^__attribute(__)?$/.test(this.peek().text)) {
+    if ((this.peek().kind === 'id' && /^__attribute(__)?$/.test(this.peek().text)) || (this.is('[') && this.is('[', 1))) {
       // a statement attribute (`__attribute__((fallthrough));`) is an empty statement
       const save = this.i;
       const pos = this.at();

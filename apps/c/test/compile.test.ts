@@ -66,13 +66,35 @@ test("old-style definitions (C11 6.9.1) and C89's implicit int", () => {
   assert.ok(r.warnings.some(w => /t\.c:1:1: warning: type specifier missing, defaults to 'int'/.test(w)), r.warnings.join('\n'));
 });
 
+test('GCC extensions: [[…]] attributes, implicit int after attributes, mode, __builtin_classify_type', () => {
+  const r = c(`
+    typedef int HI __attribute__((mode(HI)));
+    typedef unsigned UQI __attribute__((__mode__(__QI__)));
+    typedef enum { A, B } E;
+    struct S { E __attribute__((mode(byte))) a, b; };
+    [[gnu::noipa]] static int twice(int x) { return 2 * x; }
+    __attribute__((noinline)) three(void) { return 3; }
+    int main(void) {
+      UQI u = 255; u++;
+      HI h = 32767; h++;
+      struct S s; double d; int *p;
+      return sizeof(HI) == 2 && sizeof(UQI) == 1 && u == 0 && h == -32768 && sizeof(struct S) == 2
+        && __builtin_classify_type(1) == 1 && __builtin_classify_type(d) == 8 && __builtin_classify_type(p) == 5
+        && __builtin_classify_type(s) == 12 && __builtin_classify_type(A) == 1 + 0 * twice(1)
+        ? twice(three()) : 99;
+    }`);
+  assert.equal(run(r.bytes).code, 6);
+  assert.throws(() => c('typedef float F __attribute__((mode(SF)));'), /mode\(SF\)\)\) is not supported/);
+  assert.throws(() => c('int a; extern int b __attribute__((alias("a")));'), /__attribute__\(\(alias\)\) is not supported/);
+});
+
 test("'return;' in a non-void function returns 0 (C89), and the module is valid", () => {
   const r = c('int f(int x) { if (x) return; return 5; }\nint main(void) { return f(1) * 10 + f(0); }');
   assert.equal(run(r.bytes).code, 5);
 });
 
 test('source bytes that are not UTF-8 stand for themselves in string literals (as in GCC)', () => {
-  // "\\0\xff" written with a raw 0xff byte, and a valid UTF-8 "é" (two bytes)
+  // "a", a raw 0xff byte, "b" and a valid UTF-8 "é" (two bytes): six bytes with the terminating null
   const src = new Uint8Array([...new TextEncoder().encode('const char s[] = "a'), 0xff, ...new TextEncoder().encode('b\u00e9";\nint main(void) { return sizeof s * 1000 + (unsigned char)s[1]; }')]);
   assert.equal(run(compile(decodeSource(src), 't.c', { resolve: fileResolver([]) }).bytes).code, 6 * 1000 + 0xff);
 });

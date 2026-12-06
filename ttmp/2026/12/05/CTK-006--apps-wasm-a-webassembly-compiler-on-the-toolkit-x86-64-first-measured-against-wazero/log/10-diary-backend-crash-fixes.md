@@ -643,3 +643,99 @@ the benchmarks.
 ### Technical details
 - Generator search scripts: `/tmp/claude-1000/s/143966256292/scratchpad/gen/search.ts` (`RA_NOPRUNE=1` used a scratch
   switch in a debug copy of `regalloc.ts`, not committed).
+
+## Step 6: The RV32 branch — native addresses (an erased register, and minutes on one function), the merge, the corpus
+
+On the RV32 branch the scanf/files crash was in R5's native-address pass, not in my inliner change: a group whose
+address register is a load that an earlier group rewrites took the erased load. On the full corpus the same pass ran
+for minutes on one module (pr92904), because it searched the CFG for every pair of accesses; it now computes one set
+per group start, with identical results. The allocator fixes of Step 5 came in by a merge. All three backends compile
+every module of the corpus on this branch.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 5.
+**Assistant interpretation:** Fix the RV32 crash on scanf/files and anything else the corpus finds on rv32, without
+changing the benchmarks' RV32 code.
+**Inferred user intent:** ctk-c's rv32emu engine can run on this branch.
+**Commit (code):** 87b6654 — "apps/wasm rv32: a native address group whose register is a load of an earlier group uses
+that load's replacement"; ec792c4 — merge of ctk-006/fix-backend-crashes (52d451e, 6a0689a); 736d79e — "apps/wasm
+rv32: native addresses decide "a call lies between" from one set per group start, not a search per pair"
+
+### What I did
+- Stack of the crash on scanf: `TkError: %9 (load) was erased` at `Builder._make` ← `opsProto.nat` ←
+  `shareNativeAddresses` (nataddr.ts:107) ← the pass. Root cause: `shareNativeAddresses` builds all groups first,
+  recording each group's address register `x`, then rewrites them in order. When `x` is a load that belongs to an
+  earlier group (p->next loaded through p's shared address, then accessed twice through p->next), rewriting the
+  earlier group replaces that load with a `loadn` (`replaceUses`) and erases it; the later group then built its `nat`
+  from the recorded, erased `x`. Its members' operands had been updated, so the fix (87b6654) takes the register from
+  the group's first access. Where `x` was not erased this is the same value.
+- Test (rv32-emu.test.ts): `f(p) = p->next->a + p->next->b + p->val` with an `init` that builds the structure;
+  compiled with verify, two `nat` values, 1107 on the emulator. With the old pass: `Error [TkError]: %1 (load) was
+  erased`.
+- After that fix, scanf on RV32: `Error: vscan: register allocation did not converge`; a round trace showed the same
+  six parameters spilled in rounds 2 to 50 (Step 5's third bug). With Step 5's fixes (merged as ec792c4; conflict in
+  `regalloc-edges.test.ts`, both sides had appended a test, kept both), scanf and files compile on all three backends.
+- Corpus, rv32 (first run, old runner, at the state with 87b6654 and an intermediate allocator): stopped after one
+  worker had been busy for 8 min 36 s alone. With the queue runner: `torture-c2/pr92904.wasm: still compiling after
+  120 s` and the same for torture-c3. Staging the pipeline by hand (scratch script `dbg/rv32stages.ts`): translate
+  128 ms, prepare 198 ms, legalize 188 ms, select 209 ms (15,293 machine values, the largest function 14,000), then
+  `nativeAddresses` did not finish within the 280 s timeout. Turning off inlining, unrolling or the check
+  optimizations each still took the full 100 s timeout. x86-64 checked compiles the module in 2 s.
+- Root cause: `serves(first, v)` called `between(A, B)` (a forward search from A and a backward one from B) for each
+  access against each earlier group of its register; with thousands of blocks and accesses that is cubic. Fix
+  (736d79e): per group-start block A, once, the set of blocks reached by one edge or more from a block with a call or
+  reloadmem that A reaches without passing through A (paths avoiding A); B is separated from A exactly when it is in
+  that set (argument in the commit message and the code comment). pr92904: `nativeAddresses: 1013 ms`,
+  `allocate+emit: 536 ms`.
+- Checked the speedup changes nothing: RV32 images of libc-c3 and ctsuite-c3 (231 modules) hashed with the old and the
+  new pass: `diff img-old.txt img-new.txt` empty, no throws. Test: a memory.grow between two accesses on the way
+  separates them (no nat), one in a branch that ends in unreachable does not (one nat); passes with the old pass too.
+
+### Why
+- The erased-register fix is the smallest change that uses the value the members actually read.
+- The speedup was needed for "every module compiling": two corpus modules would otherwise take tens of minutes each.
+
+### What worked
+- Gates on both branches (`gates-A2/`, `gates-B2/` in the scratchpad). x86-64 branch at 0db9835: apps/wasm `npm test`
+  147/147 in both modes (the three new tests), spec, native and native-checked v1 18830 / v2 27343 passed, 0 failed;
+  benchmark checksums 13 of 13. RV32 branch at 28e7dbf (736d79e plus the diary merge): `npm test` 191/191 in both
+  modes; spec, native, native-checked, rv32 and rv32-emu all v1 18830 / v2 27343 passed, 0 failed; checksums 13 of 13.
+- Full corpus at 736d79e with script 26, all three backends: `3370 files`, `x64: 3370 ok, 0 throw`, `x64-checked:
+  3370 ok, 0 throw`, `rv32: 3370 ok, 0 throw`.
+- The 13 benchmarks: x86-64 code identical (script 23 against this branch's baseline, `fp-rv32tree-base.txt`, both
+  builds). RV32 images (`81-model-bench.ts --emit-img`): 12 byte-identical to `rv32/img-base` (rv32-r5, Step 1);
+  nbody's differs, 11,720 → 11,724 bytes. Its listing (bench/out/nbody.wasm, emitted lines) has the same 2,207
+  instructions before and after; three values in one cold block
+  of `bench_run` (before the loop) got a10/a11/a12 in another order, so one `addi` is no longer compressible. That is
+  6a0689a: with 52d451e's `regalloc.ts` the image is the old one. On the P4 model (`81-model-bench.ts --only nbody
+  --base model-base.json`): `nbody | 1000 | 80.07 | 68.80 | 1.16 | 7600 | 80.07 | 1.000 | 1.000 | yes`.
+
+### What didn't work
+- `node … dbg/rv32stack.ts …/bugs/scanf.wasm` after the nataddr fix alone: `Error: vscan: register allocation did not
+  converge` (fixed by Step 5's pruning).
+- `for o in '{"inline":false}' '{"unroll":false}' '{"checkOpt":false}'; do timeout 100 node … rv32stack.ts
+  …/pr92904.wasm "$o"; done`: each ran into the 100 s timeout.
+- Stopping runs by `pkill -f` / a kill loop also ended the calling shell (exit 144) twice.
+
+### What I learned
+- R5's passes had only the benchmarks and the spec suite as tests; the corpus reaches shapes neither has (pointers
+  loaded through shared addresses, functions of thousands of blocks).
+
+### What was tricky to build
+- Showing the per-A set gives the same answer as the per-pair search: for B dominated by A, the old `mid` is the set
+  of blocks other than A that A reaches avoiding A and that reach B by an edge or more avoiding A; a moving block in
+  it (or B itself on such a cycle with a moving value) separates them. A moving block C in that set is exactly a C
+  that A reaches avoiding A and from which B is reached by one edge or more avoiding A, which is the new set's
+  definition.
+
+### What warrants a second pair of eyes
+- Memory: one set per group-start block, at most blocks² entries in the worst case; pr92904 is fine.
+- nbody's RV32 image is not byte-identical any more (the gate's alternative, the model, is 1.000 in cycles and
+  instret); keeping the old bytes would need the pruning to run only in rounds that would otherwise fail.
+
+### What should be done in the future
+- Unit tests for R5's other machine passes (natbase, nativ, sink, wrapsplit) on shapes beyond the benchmarks.
+
+### Code review instructions
+- `apps/wasm/src/backend/rv32/nataddr.ts`: `taintedAfter`, `serves`, and the rewrite loop's `nat(members[0].args[0])`.
+- `apps/wasm/test/rv32-emu.test.ts`: the two "native addresses" tests.

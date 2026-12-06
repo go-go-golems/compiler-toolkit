@@ -59,6 +59,8 @@ export interface RunSpec {
   check: Check;
   /** milliseconds per engine (defaults in run.ts) */
   timeout?: Partial<Record<Engine | 'ref', number>>;
+  /** the RV32 emulator's instruction budget for this run (default: EmuRuntime's, 2e9); the timeout still applies */
+  rv32Steps?: number;
   /** the engines this run is for (default: all) */
   engines?: Engine[];
 }

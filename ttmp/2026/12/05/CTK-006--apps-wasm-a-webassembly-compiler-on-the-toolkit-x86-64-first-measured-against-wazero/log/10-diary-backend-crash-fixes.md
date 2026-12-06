@@ -329,3 +329,164 @@ instead of always spilling target parameters" (on top of the cherry-pick, c80f3c
   %1800@7 %1792@1 %1963@137` (value@slot), round 3 `%1807@12 %1809@13`; then allocated (4 rounds, 523 values
   spilled, 304 slots before slot coalescing).
 - Script 24 against the three allocators, `--compile-only`: 36/84 (2c6ff56), 20/84 (8f0b862), 0/84 (35c5d6f).
+
+## Step 3: Step B — the merge, crash 1 on RV32, and crash 2's root cause (inlining leaves unreached code)
+
+I merged the Step A branch into `ctk-007/fix-backend-crashes` (from `rv32-r5`), checked that it makes crash 1
+compile on RV32 too without changing any of the 13 RV32 images, then traced crash 2. Its cause is not in R4's
+change to `versionOne` itself: RV32's inliner (R4, d6e5397) leaves blocks that the entry no longer reaches, and loop
+versioning, selection and `verifySSA` all take every block for reached. I fixed it at both ends: the inliner removes
+what it leaves unreached (the RV32 part), and `versionOne` hoists only checks of reached blocks (the shared part,
+exact for x86-64 because it only changes inputs that used to throw).
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Step B: merge, make crash 1 compile on RV32, fix crash 2 in `versionOne` (shared part
+exact for x86-64), tests for both, RV32 model unchanged within 0.5 %.
+**Inferred user intent:** ctk-c's GCC tests compile for the board as well, without costing R5's code quality.
+**Commit (code):** see the commits listed under "Technical details".
+
+### What I did
+- `git merge --no-ff ctk-006/fix-backend-crashes` in `/home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/fix-rv32`
+  (f3250be): no conflicts. `regalloc.ts` is identical on 2c6ff56 and d987a95, so the merge brings exactly Step A's
+  allocator. Script 22 after the merge: `20021120-1.wasm  rv32: ok`; pr55875 still threw.
+- Crash 1 on RV32 needed nothing more. Test (regalloc-edges.test.ts, RV32 branch only): `chain('i32', 40)` compiled
+  by `compileRv32Image` with `verify`, run on the emulator against the interpreter (the chain at N = 24 and 32 fits
+  RV32's registers; N = 40 threw on d987a95's allocator: `f0: no register left for a value that cannot be spilled
+  (%507)` for the variant with a call).
+- Crash 2: instrumented `versionOne` (not committed) at the failing `erase`:
+  `DEBUG _start header exit.loop3.i body exit.loop3.i check mem.checks … in exit.loop3.i … inRpo false`. The loop is
+  a single block that the entry does not reach. `compileRv32Image` with `{inline: false}` compiles it; with
+  `{checkOpt: false}` selection fails instead (`select-rv32: call (call) in exit.end2.i uses %1 before it is
+  lowered`); with `{verify: true}` the IR is already invalid after inlining (`verify-ssa: _start: 2 problems`,
+  `call (call) in exit.end2.i uses %5, which does not dominate it`, `global.set (global.set) in entry.r' uses %0,
+  which does not dominate it`).
+- Root cause, precisely: in pr55875, `main` (16 values) never returns (GCC's test loops until `t` calls `exit(0)`; no
+  reached block of `main` ends in `ret`), and `_start` is `args(); exit(main())`. The inliner copies `main` (≤ 30
+  values) into `_start` and splits `_start` at the call: the values after it move to a continuation block that only
+  the copy's `ret`s jump to. `main`'s copy has none, so the continuation — with the call to `exit`, whose copy (22
+  values) is inlined there too, including its loop `loop3` over an invariant address — is unreached. Then:
+  `tk.std.loops` reports an unreached block that branches to itself as a loop (`dominates(b, b)` is true for any
+  block), `versionOne` hoists its check (an invariant address needs no ranges), and `cloneLoop` copies only the loop's
+  blocks in reverse postorder, i.e. none: `copy.values.get(v)` is undefined. R4's 5549b85 (items, sums that all wrap)
+  is not involved; the assumption that fails is "every block of a loop is reached", which the x86-64 pipeline (no
+  inlining; translation emits no unreached blocks) always met.
+- Fix, RV32 part (`apps/wasm/src/rv32/inline.ts`, `inlineCalls`): after wiring the copies, each function that got one
+  removes the blocks the entry no longer reaches (`fn.removeBlocks`, with `tk.std.depthFirst`'s `rpo` as the reached
+  set). Test (rv32-emu.test.ts): a callee that always traps, called before a loop that adds 1 to `mem[p]`; compiles
+  with `verify`, the loop's stores and checks are gone from the machine IR, `f(0)` returns 0 and `f(5)` traps on
+  the emulator.
+- Fix, shared part (`apps/wasm/src/opt/checks.ts`, `versionOne`): only checks in reached blocks are hoisted. Test
+  (checks.test.ts): the same loop in a function whose entry branch is rewritten into a jump to the return, so the
+  loop is unreached; `boundsChecks` and `checkOpt` run, nothing is versioned, the check stays.
+
+### Why
+- Removing unreached blocks at the inliner is where they are made; it also fixes the two failures the option
+  variants showed (selection with `checkOpt: false`, `verify: true`), which the `versionOne` change alone does not.
+- The `versionOne` change keeps the pass consistent with `cloneLoop` for any input. It is exact for x86-64: a hoisted
+  check in an unreached block always made `erase` throw, so every input it changes used to crash.
+
+### What worked
+- Script 22 after both fixes: every line ok, rv32 included (see Technical details).
+- `compileRv32Image` option variants on pr55875 and 20021120-1 (`{}`, `inline: false`, `retdup: false`, both,
+  `unroll: false`, `checkOpt: false`, `verify: true`): all ok.
+- The new RV32 inlining test, per fix: neither fix — `Cannot read properties of undefined (reading 'erase')`
+  (verify off) and `verify-ssa: f1: 2 problems` / `jump (jump) in end2.r uses %10, which does not dominate it`
+  (verify on); only the `versionOne` fix — compiles without verify, `verify-ssa` still fails; only the inliner fix,
+  or both — ok.
+- The new `versionOne` test fails without the shared fix with `TypeError: Cannot read properties of undefined
+  (reading 'erase')`, passes with it.
+
+### What didn't work
+- With only the `versionOne` change, pr55875 failed one pass later: `select-rv32: call (call) in exit.end2.i uses %1
+  before it is lowered` (selection meets the unreached block). That is what showed the root cause is the inliner.
+- My first inlining test used a loop over `mem[p + i]`; without either fix it still compiled with verify off (the
+  ranges of an unreached loop are unknown, so nothing was hoisted), so it did not reproduce the `versionOne` crash.
+  A loop over the invariant address `mem[p]` does.
+- My first `versionOne` test asserted `kinds.includes('mem.check')` and failed with `AssertionError [ERR_ASSERTION]:
+  the check stays`: the load's and the store's checks of `p` are merged into one `mem.checks`. It now accepts either.
+- zsh again: `S23=ttmp/…CTK-006*/…; node … $(echo $S23)` did not expand the glob (`Cannot find module
+  '…/ttmp/2026/12/05/CTK-006*/scripts/23-alloc-fingerprint.ts'`); I wrote the path out.
+
+### What I learned
+- `tk.std.dominators(...).dominates(b, b)` is true for an unreached block, so `tk.std.loops` reports an unreached
+  self-loop; an unreached block that jumps into a loop is in the loop's body. Passes that clone or walk loops must not
+  assume their blocks are in `rpo`.
+- `compileRv32Image(bytes, { verify: true })` is the quickest way to see whether an RV32 pass left invalid IR; the
+  default pipeline does not verify.
+
+### What was tricky to build
+- Writing a module that reproduces the exact `versionOne` crash: the unreached loop must be a single block (only then
+  does `loops` list it) and its check's address must be loop-invariant (ranges are not known in unreached code).
+- The shared test needs an unreached loop on the x86-64 pipeline, which never makes one; it rewrites the entry's
+  `br` into a `jump` to the return (`f.builder(br).jump(...)`, then `br.erase()`, as `versionOne` itself replaces a
+  preheader's jump).
+
+### What warrants a second pair of eyes
+- `inlineCalls` removes every unreached block of a function that got a copy, not only those the copy made. Before
+  inlining, translation leaves none (the 13 images are byte-identical), but a function with an unreached block of its
+  own would lose it too; that is harmless (it cannot run) but wider than strictly needed.
+- The RV32 code of the two GCC programs is compiled but not run (they are WASI commands; the emulator runtime has no
+  WASI host here). The new tests run the shapes on the emulator.
+
+### What should be done in the future
+- `tk.std.loops` could skip unreached blocks (a toolkit change with its own test and guide entry); then no pass would
+  meet these loops at all.
+- Consider `verify: true` for the RV32 spec gates in CI, so a pass that leaves invalid IR shows at once.
+
+### Code review instructions
+- `apps/wasm/src/rv32/inline.ts` (`inlineCalls`, the end), `apps/wasm/src/opt/checks.ts` (`versionOne`),
+  `apps/wasm/test/rv32-emu.test.ts` (last test), `apps/wasm/test/checks.test.ts` (last test),
+  `apps/wasm/test/regalloc-edges.test.ts` (`chain(ty, n)`, the RV32 test).
+- Validate: `scripts/80-gates.sh` (CTK-007), script 22 on both modules, CTK-007 script 81 `--emit-img` against
+  rv32-r5's images.
+
+### Technical details
+- Commits on `ctk-007/fix-backend-crashes`: f3250be (merge), 586670a (inliner), 42cb528 (`versionOne`), 56cc7c9
+  (RV32 test of crash 1).
+- Script 22 after all of them:
+  ```
+  20021120-1.wasm  x64: ok
+  20021120-1.wasm  x64 checked: ok
+  20021120-1.wasm  rv32: ok
+  pr55875.wasm  x64: ok
+  pr55875.wasm  x64 checked: ok
+  pr55875.wasm  rv32: ok
+  ```
+
+## Step 4: Step B validated — gates, the emulator benchmarks, and the model (unchanged)
+
+All of Step B's gates pass on the final tree (56cc7c9's content), and the RV32 code of the 13 benchmarks did not
+change at all: the images are byte-identical to `rv32-r5`'s and the model's cycles are equal to the last digit. On
+x86-64 the assembler of the 13 benchmarks is identical in both builds to the baseline on both branches.
+
+### Evidence and commits
+- Gates (`/tmp/claude-1000/s/143966256292/scratchpad/gates-B1/`):
+  ```
+  07:18:00 test rc=0 48s: ℹ pass 28 ℹ fail 0 ℹ pass 36 ℹ fail 0 ℹ pass 36 ℹ fail 0 ℹ pass 36 ℹ fail 0 ℹ pass 4 ℹ fail 0 ℹ pass 31 ℹ fail 0 ℹ pass 35 ℹ fail 0 ℹ pass 186 ℹ fail 0 ℹ pass 186 ℹ fail 0
+  07:18:07 spec rc=0 7s: v1: 18830 passed, 0 failed, 430 skipped;v2: 27343 passed, 0 failed, 602 skipped
+  07:18:30 native rc=0 23s: v1: 18830 passed, 0 failed, 430 skipped;v2: 27343 passed, 0 failed, 602 skipped
+  07:18:54 native-checked rc=0 24s: v1: 18830 passed, 0 failed, 430 skipped;v2: 27343 passed, 0 failed, 602 skipped
+  07:19:03 rv32 rc=0 9s: v1: 18830 passed, 0 failed, 430 skipped;v2: 27343 passed, 0 failed, 602 skipped
+  07:19:17 rv32-emu rc=0 14s: v1: 18830 passed, 0 failed, 430 skipped;v2: 27343 passed, 0 failed, 602 skipped
+  07:19:26 bench rc=0 9s: 13 of 13 ok; 0 mismatches
+  ```
+- CTK-007 `scripts/61-rv32-bench.ts --div 997`: the 10 benchmarks the emulator finishes agree with native (fib,
+  sieve, nbody, fannkuch, sha256, chacha20, crc32, quicksort, xorshift64, binary_trees); matmul, mandelbrot and
+  jacobi2d stop at the 4e8-instruction limit (gcc's builds too), no checksum differs.
+- CTK-007 `scripts/81-model-bench.ts` (n = P4 n / 8), before (`rv32-r5`, d987a95, Step 1) and after (56cc7c9), compared
+  with `82-model-compare.ts`: every benchmark 1.000, geomean 1.0000; instret equal too, checksums equal. Mcycles:
+  fib 37.07, sieve 1356.17, matmul 325.51, nbody 80.07, mandelbrot 186.54, fannkuch 99.64, sha256 39.58, chacha20
+  44.20, crc32 38.39, quicksort 50.40, xorshift64 43.75, jacobi2d 90.60, binary_trees 533.02 — both runs. The
+  images (`--emit-img`) are byte-identical after the merge alone and after all fixes.
+- x86-64, script 23 on the RV32 branch: d987a95's `regalloc.ts` and `checks.ts` against the final ones, identical
+  (chacha20 30 spilled values in both builds, as on rv32-r5; nbody 17).
+- The GCC programs natively with ctk-c's WASI host, both builds: exit 0.
+
+### Noteworthy decisions or failures
+- The coordinator's numbers to restore: chacha20 and nbody are at their baselines on both targets because nothing
+  changed for them at all (8f0b862's always-spill is gone; relief runs only where the allocator used to throw).
+
+### Remaining requirements and next action
+- None for the brief. Possible follow-ups are listed in Steps 2 and 3 (8f0b862's self-only parameter removal measured
+  on its own; `tk.std.loops` skipping unreached blocks; verify in the RV32 gates).

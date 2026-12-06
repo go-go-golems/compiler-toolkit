@@ -16,7 +16,7 @@
 //
 // Keys are `bank:pc` with bank 0 for 0x0000-0x3FFF, the dispatcher's own key.
 
-import * as S from '../sm83/sm83.js';
+import * as S from '../sm83/sm83.ts';
 
 const keyOf = (bank, pc) => `${pc < 0x4000 ? 0 : bank}:${pc}`;
 const parseKey = (k) => { const [b, p] = k.split(':').map(Number); return { bank: b, pc: p }; };

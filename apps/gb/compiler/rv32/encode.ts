@@ -47,8 +47,8 @@
 //       size = text + tableBytes + alignment padding; c16: compressed instructions; gas: relax_segment calls and
 //       relaxation sweeps, summed over functions; slack: bytes the tools leave by being conservative (see below)
 //   encodeModules([{ m, mfs }, ...], opts) -> the same for several modules linked in order (functions, then tables)
-import * as ISA from './isa.js';
-import * as C from './rvc.js';
+import * as ISA from './isa.ts';
+import * as C from './rvc.ts';
 import { view } from './mclean.js';
 
 const HOST = { rd_slow: 'gb_read_slow', wr_slow: 'gb_write_slow' };

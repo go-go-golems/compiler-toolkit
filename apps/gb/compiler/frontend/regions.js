@@ -12,7 +12,7 @@
 //       each group starts at the hottest block not yet in one and takes in, breadth first, the known successors
 //       and the places the training run went from each block, the most travelled first, until it holds `cap`
 //       blocks (the book's game.js groupsOf; heat and flow come from the profiles' H and F lines)
-import * as S from '../sm83/sm83.js';
+import * as S from '../sm83/sm83.ts';
 import { keyOf } from './discover.js';
 
 // Kinds of last instruction after which a direct jump to a known successor is safe with only the resync flag and

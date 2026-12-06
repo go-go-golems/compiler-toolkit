@@ -17,7 +17,7 @@
 //   formNorvc(mi) -> same, with `.option norvc` (every instruction 4 bytes)
 //   cj(imm), cbeqz(rs1, imm), cbnez(rs1, imm), cjal(imm)  the address-dependent compressed encodings
 //   isC(r): r is one of x8-x15 (the registers of the 3-bit fields)
-import * as ISA from './isa.js';
+import * as ISA from './isa.ts';
 
 const isC = (r) => r >= 8 && r <= 15;
 const b = (x, n) => (x >> n) & 1;

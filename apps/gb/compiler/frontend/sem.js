@@ -13,7 +13,7 @@
 //   lowerStmts(fb, stmts, ctx)      ctx: { readLoc(name), writeLoc(name, v), read(addr, t), write(addr, v, t) },
 //                                   addr = { c: constant address } or { v: value }
 //   lowerExpr(fb, expr, ctx)
-import * as S from '../sem/core.js';
+import * as S from '../sem/core.ts';
 
 function lowerExpr(fb, e, ctx) {
   switch (e.k) {

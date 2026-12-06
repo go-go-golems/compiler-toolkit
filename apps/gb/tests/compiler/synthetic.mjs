@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import * as D from '../../compiler/frontend/discover.js';
 import { recordsOf, crc32 } from '../../compiler/frontend/records.js';
 import { compileRegion } from '../../compiler/compile.js';
-import { encode } from '../../compiler/rv32/encode.js';
+import { encode } from '../../compiler/rv32/encode.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 

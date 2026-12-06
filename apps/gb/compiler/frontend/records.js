@@ -9,7 +9,7 @@
 //   crc32(bytes) -> the CRC-32 (IEEE) of a byte array
 import * as D from './discover.js';
 import * as R from './regions.js';
-import * as S from '../sm83/sm83.js';
+import * as S from '../sm83/sm83.ts';
 
 function recordsOf(rom, profile, cap = 32) {
   const found = D.discover(rom, profile);

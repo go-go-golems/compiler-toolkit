@@ -13,12 +13,14 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - run: npm ci
+      - name: the type check (node runs the TypeScript sources directly; tsc checks them)
+        run: npm run typecheck
       - name: the interpreter's cases are generated from the instruction table
         run: |
-          node compiler/sm83/gen-interp.js
+          node compiler/sm83/gen-interp.ts
           git diff --exit-code runtime/gen
       - run: make host
       - name: compiler (synthetic program, liveness) and code images (writer, C loader, refusals)

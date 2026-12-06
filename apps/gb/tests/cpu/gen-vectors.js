@@ -31,9 +31,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import * as SEM from '../../compiler/sem/core.js';
-import * as SPEC from '../../compiler/sm83/spec.js';
-import * as OURS from '../../compiler/sm83/sm83.js';
+import * as SEM from '../../compiler/sem/core.ts';
+import * as SPEC from '../../compiler/sm83/spec.ts';
+import * as OURS from '../../compiler/sm83/sm83.ts';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 

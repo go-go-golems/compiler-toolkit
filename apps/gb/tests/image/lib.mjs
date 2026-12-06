@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildImage, readImage } from '../../compiler/image.js';
-import { encode } from '../../compiler/rv32/encode.js';
+import { encode } from '../../compiler/rv32/encode.ts';
 
 export const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const TOOL = join(repo, 'build', 'tests', 'image_tool');

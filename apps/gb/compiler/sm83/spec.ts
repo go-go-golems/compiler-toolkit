@@ -6,7 +6,7 @@
 // (0xCB is the prefix, not an instruction) and the 256 CB-prefixed ones. Each body starts with PC already
 // pointing past the instruction, so `PC` in a body is the address of the next instruction.
 
-import * as S from '../sem/core.js';
+import * as S from '../sem/core.ts';
 
 const machine = S.defineMachine({
   name: 'sm83-dmg-mbc1',

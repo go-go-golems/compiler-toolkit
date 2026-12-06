@@ -14,7 +14,7 @@
 //   MIR             the toolkit IR
 //   OPS, FIELDS     its ops and the instruction fields its attributes hold; attrOf(field) -> the attribute's name
 import { tk } from '@go-go-golems/compiler-toolkit';
-import * as ISA from './isa.js';
+import * as ISA from './isa.ts';
 
 // every op the ISA encodes, and selection's pseudo-instructions (select.js's header) and what the allocator and the
 // encoder add (jal, jalr, lui, auipc, ebreak)

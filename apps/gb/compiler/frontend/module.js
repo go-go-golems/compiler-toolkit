@@ -22,8 +22,8 @@
 //
 // Instructions our runtime gives other semantics than the specification (HALT, STOP, illegal opcodes: no halt bug)
 // are written here from ../sm83/sm83.js's snippets; they always end a block.
-import * as S from '../sem/core.js';
-import * as SPEC from '../sm83/spec.js';
+import * as S from '../sem/core.ts';
+import * as SPEC from '../sm83/spec.ts';
 import { specializeBlock } from '../sem/specialize.js';
 import * as R from './regions.js';
 import { lowerStmts } from './sem.js';

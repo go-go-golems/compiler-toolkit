@@ -22,8 +22,8 @@
 // not known to be private, or writes IME, EIP, MODE, IE or IF; or before an instruction whose bytes are not in
 // static memory. A block that read any byte from 0x4000-0x7FFF depends on the bank mapped there: its `promise`.
 
-import * as SM83 from '../sm83/spec.js';
-import * as S from './core.js';
+import * as SM83 from '../sm83/spec.ts';
+import * as S from './core.ts';
 
 const CONTROL = new Set(['IME', 'EIP', 'MODE', 'HBUG', 'IE', 'IF']);
 const leaf = (e) => e.k === 'const' || e.k === 'loc' || e.k === 'tmp';

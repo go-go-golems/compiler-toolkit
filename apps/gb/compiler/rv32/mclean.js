@@ -13,7 +13,7 @@
 // succOf) and its frequency estimate (freq.js) are used as they are, on a read-only view of the toolkit's
 // instructions in the book's shape (inst, view).
 import { tk } from '@go-go-golems/compiler-toolkit';
-import { INVERT } from './isa.js';
+import { INVERT } from './isa.ts';
 import { useDef as bookUseDef, V0 } from './machine.js';
 import { frequencies } from './freq.js';
 import { FIELDS, attrOf } from './mir.js';

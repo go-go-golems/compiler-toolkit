@@ -16,7 +16,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compileRegion } from './compile.js';
-import { encode, HOST } from './rv32/encode.js';
+import { encode, HOST } from './rv32/encode.ts';
 import { crc32 } from './frontend/records.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));

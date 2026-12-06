@@ -34,7 +34,7 @@
 //      and epilogue, or, where calls are rare, a frame around each call.
 import { tk } from '@go-go-golems/compiler-toolkit';
 import * as flow from './liveness.js';
-import { CALLER, CALLEE, ARGS, fits12, split } from './isa.js';
+import { CALLER, CALLEE, ARGS, fits12, split } from './isa.ts';
 import { useDef, succOf, V0 } from './machine.js';
 import * as FREQ from './freq.js';
 import { inst as viewOf, view } from './mclean.js';

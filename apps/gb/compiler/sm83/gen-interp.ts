@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import * as S from './sm83.js';
+import * as S from './sm83.ts';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 

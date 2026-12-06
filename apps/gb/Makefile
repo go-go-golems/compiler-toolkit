@@ -1,5 +1,5 @@
 # gb-riscv32 — host builds: the emulator, its profiling build, and the CPU test. The firmware is an ESP-IDF project in
-# firmware/; the compiler is node (compiler/, `npm run`).
+# firmware/; the compiler is TypeScript that node runs directly (compiler/, `npm run`).
 CC ?= cc
 CFLAGS ?= -std=gnu11 -O2 -g -Wall -Wextra -Wno-unused-parameter
 RT_SRC := runtime/gb_core.c runtime/gb_ppu.c runtime/gb_interp.c runtime/gb_run.c runtime/ppu_span.c runtime/gb_script.c \
@@ -12,8 +12,8 @@ all: host
 
 # the interpreter's cases, generated from the instruction table
 gen: runtime/gen/interp_ops.inc
-runtime/gen/interp_ops.inc: compiler/sm83/sm83.js compiler/sm83/gen-interp.js
-	node compiler/sm83/gen-interp.js
+runtime/gen/interp_ops.inc: compiler/sm83/sm83.ts compiler/sm83/gen-interp.ts
+	node compiler/sm83/gen-interp.ts
 
 host: $(B)/host/gbrv-host $(B)/host/gbrv-host-profile
 
@@ -26,15 +26,15 @@ $(B)/host/gbrv-host-profile: $(RT_SRC) $(RT_HDR) host/main.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -DGB_PROFILE -Iruntime $(RT_SRC) host/main.c -o $@
 
-# The SM83 instruction semantics against the specification (compiler/sm83/spec.js): tests/cpu/gen-vectors.js makes
+# The SM83 instruction semantics against the specification (compiler/sm83/spec.ts): tests/cpu/gen-vectors.js makes
 # single-instruction vectors with the spec, tests/cpu/check-meta.js checks the table's metadata (len, maxcyc, writes,
 # kind, targets, conditions, defs), and tests/cpu/cpu_vectors.c replays the vectors through the interpreter, built
 # twice: with logged bus accesses (-DGB_TEST_BUS: access times) and with the production ones.
-SPEC := compiler/sm83/spec.js compiler/sem/core.js
+SPEC := compiler/sm83/spec.ts compiler/sem/core.ts
 CPU_VEC := $(B)/cpu-vectors/vectors.bin
 CPU_BINS := $(B)/cpu-test/cpu_vectors_bus $(B)/cpu-test/cpu_vectors_flat
 
-$(CPU_VEC): tests/cpu/gen-vectors.js compiler/sm83/sm83.js $(SPEC)
+$(CPU_VEC): tests/cpu/gen-vectors.js compiler/sm83/sm83.ts $(SPEC)
 	node tests/cpu/gen-vectors.js $@
 
 $(B)/cpu-test/cpu_vectors_bus: $(RT_SRC) $(RT_HDR) tests/cpu/cpu_vectors.c

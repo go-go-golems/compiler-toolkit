@@ -11,7 +11,7 @@
 // labels and block order agree; instructions are appended to a block's end, also after later blocks exist (an edge's
 // copies, a switch's search).
 import * as IR from '../hir/ir.js';
-import { ARGS, fits12, split } from './isa.js';
+import { ARGS, fits12, split } from './isa.ts';
 import { V0 } from './machine.js';
 import { bounds } from '../hir/passes.js';
 import { attrOf } from './mir.js';

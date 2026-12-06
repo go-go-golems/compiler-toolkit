@@ -739,3 +739,35 @@ rv32: native addresses decide "a call lies between" from one set per group start
 ### Code review instructions
 - `apps/wasm/src/backend/rv32/nataddr.ts`: `taintedAfter`, `serves`, and the rewrite loop's `nat(members[0].args[0])`.
 - `apps/wasm/test/rv32-emu.test.ts`: the two "native addresses" tests.
+
+## Step 7: The scratch branch from ctk-008/c — ctk-c's gates pass
+
+`ctk-008/c-backend-fixes` (worktree `/home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/fix-c`) is `ctk-008/c`
+(4ee1652) with `ctk-007/fix-backend-crashes` merged in. ctk-c's three gates pass on it: apps/c `npm test` 126/126 in
+both modes, c-testsuite 217 on native and 217 on rv32emu, GCC torture 1455 on native. It is not merged into
+`ctk-008/c`; the coordinator does that.
+
+### Evidence and commits
+- 541d8b1: the merge. Conflicts in `apps/wasm/src/backend/common/regalloc.ts` and
+  `apps/wasm/test/regalloc-edges.test.ts` (8f0b862 on ctk-008/c's side); took the fix branch's versions, as asked
+  (they replace 8f0b862; its test is kept in the file). `npm ci --offline` (11 packages, from the cache).
+- apps/c `npm test` at 541d8b1: `ℹ tests 112 ℹ pass 111 ℹ fail 0`, both modes, one test skipped ("the libc programs
+  under wazero … tools/wazero-run is not built"). Built it offline (`npm run build:wazero`: `GOPROXY=off go build`).
+- 9e23c16: merged 736d79e (the native-address speedup). 13-gcc-torture `--engines native --work <scratchpad>`:
+  `1701 tests, 57 not for this target, 1644 compiled`; `native: 1455 pass {"pass":1455,"compile error
+  (unsupported)":172,"abort":4,"compile error (other)":11,"compile error (GCC-only …)":1,"trap":1}` (abort:
+  20021127-1, bitfld-3, pr32244-1, pr34971; trap: pr67037 `wasm trap: indirect call type mismatch`).
+- 12-c-testsuite `--engines native,rv32emu` at 9e23c16: `native: 217 pass {"pass":217,"compile error":3}`, `rv32emu:
+  217 pass {"pass":217,"compile error":3}` (00207 variable length arrays, 00213 a label inside a statement expression,
+  00219 _Generic on pointer types: ctk-c's front end).
+- da46dd8: merged the diary and script 26 (no code). apps/c `npm test` there, with wazero-run built: `ℹ tests 126 ℹ pass
+  126 ℹ fail 0 ℹ skipped 0`, both modes.
+
+### Noteworthy decisions or failures
+- The work directories of scripts 12 and 13 were put in my scratchpad (`--work`), not the default `/tmp/ctk-…`, which
+  other agents' runs may use.
+- My first attempt to start `npm test` failed before running anything: the log directory did not exist yet
+  (`no such file or directory: …/c-gates/apps-c-test.log`).
+
+### Remaining requirements and next action
+- The coordinator merges `ctk-008/c-backend-fixes` into `ctk-008/c` and the two fix branches into their targets.

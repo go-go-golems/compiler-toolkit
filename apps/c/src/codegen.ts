@@ -33,7 +33,7 @@ export const DATA_BASE = 1024;
 // (ModuleGen.unwindAnalysis), so a program that never calls longjmp compiles as if none of this existed.
 /** the globals of setjmp/longjmp, after __stack_pointer (0) and __heap_base (1), in a module that uses them */
 export const G_JTOK = 2; // the token of the activation a longjmp unwinds to; 0 when no longjmp is unwinding
-export const G_JSITE = 3; // the landing site: the index of the block in the target's dispatch
+export const G_JSITE = 3; // the landing site: the block's entry in the target's dispatch
 export const G_JVAL = 4; // the value setjmp returns there (never 0)
 export const G_JSP = 5; // the stack pointer when the target's setjmp was called
 export const G_JCTR = 6; // the last token given to an activation of a function with setjmp
@@ -1529,6 +1529,8 @@ class FuncGen {
         const t = this.newLocal('i32');
         return this.seq(this.b['global.set'](this.tee(t, sp), { global: 0 }), this.get(t));
       }
+      case 'frame_address':
+        return this.b['global.get']({ global: 0 });
       case 'trap':
         return this.b.unreachable();
       case 'memory.size':
@@ -1927,6 +1929,34 @@ class FuncGen {
     }
   }
 
+  /**
+   * a dense i32 switch whose targets all lie after its block, as one br_table (the structured switch's rule: at least
+   * 4 cases, a range of at most 4096 values and at most 3 per case value plus 4), or null: then a chain of br_ifs.
+   * A target before the block would need the dispatch, so such a switch keeps the chain. (sqlite3VdbeExec's and
+   * luaV_execute's opcode switches are in functions with goto: one compare per case before.)
+   */
+  switchTable(t: Term & { k: 'switch' }, from: number, index: Map<BB, number>, X: number[]): Node | null {
+    if (t.wide || t.cases.length < 4) return null;
+    const after = (bb: BB) => index.get(bb)! > from;
+    if (!after(t.dflt) || !t.cases.every(c => after(c.to))) return null;
+    let n = 0;
+    let min = t.cases[0].lo,
+      max = t.cases[0].hi;
+    for (const c of t.cases) {
+      n += Number(c.hi - c.lo) + 1;
+      if (c.lo < min) min = c.lo;
+      if (c.hi > max) max = c.hi;
+      if (n > 4096) return null;
+    }
+    const range = Number(max - min) + 1;
+    if (range > 4096 || range > 3 * n + 4) return null;
+    const dflt = X[index.get(t.dflt)!];
+    const labels: number[] = new Array(range).fill(dflt);
+    for (const c of t.cases) for (let v = c.lo; v <= c.hi; v++) labels[Number(v - min)] = X[index.get(c.to)!];
+    const idx = min === 0n ? t.v() : this.op('i32.sub', t.v(), this.i32(Number(BigInt.asIntN(32, min))));
+    return this.b.br_table(idx, { labels, dflt });
+  }
+
   cfgBody(body: TStmt): Node {
     const b = this.b;
     const entry = this.newBB();
@@ -1958,12 +1988,28 @@ class FuncGen {
     const L = this.label();
     const X = all.map(() => this.label());
     let backward = false;
+    // The dispatch enters only the blocks that need it: the entry (state 0), the targets of backward jumps and the
+    // landing blocks of setjmp sites, numbered in the order they are found. A br_table over every block would make
+    // every block a successor of the loop's head for the engines, which then see every local that some block reads
+    // before writing it as live around the whole loop: sqlite3VdbeExec (1600 blocks, 547 locals) made apps/wasm's
+    // register allocator exceed the size of a JavaScript Set with its interference graph.
+    const entries = [0];
+    const entryOf = new Map<number, number>([[0, 0]]);
+    const enter = (j: number): number => {
+      let k = entryOf.get(j);
+      if (k === undefined) {
+        entryOf.set(j, (k = entries.length));
+        entries.push(j);
+      }
+      return k;
+    };
+    for (const { bb } of this.sjSites) enter(index.get(bb)!);
     const jump = (from: number, to: BB): Node | null => {
       const j = index.get(to)!;
       if (j === from + 1) return null;
       if (j > from) return b.br({ label: X[j] });
       backward = true;
-      return b.seq(this.set(state, this.i32(j)), b.br({ label: L }));
+      return b.seq(this.set(state, this.i32(enter(j))), b.br({ label: L }));
     };
     const condJump = (from: number, c: Node, to: BB): Node => {
       const j = index.get(to)!;
@@ -1991,6 +2037,11 @@ class FuncGen {
         } else if (t.k === 'switch') {
           const w = t.wide ? 'i64' : 'i32';
           const k = (v: bigint) => (t.wide ? b['i64.const'](BigInt.asIntN(64, v)) : this.i32(Number(BigInt.asIntN(32, v))));
+          const table = this.switchTable(t, i, index, X);
+          if (table) {
+            out.push(table);
+            return out;
+          }
           for (const c of t.cases) {
             const test = c.lo === c.hi ? this.op(`${w}.eq`, t.v(), k(c.lo)) : this.op(`${w}.le_u`, this.op(`${w}.sub`, t.v(), k(c.lo)), k(c.hi - c.lo));
             out.push(condJump(i, test, c.to));
@@ -2004,10 +2055,10 @@ class FuncGen {
       }
       return out;
     });
-    let acc: Node = b.blk(b.br_table(this.get(state), { labels: X, dflt: X[0] }), { label: X[0], type: '' });
+    let acc: Node = b.blk(b.br_table(this.get(state), { labels: entries.map(j => X[j]), dflt: X[0] }), { label: X[0], type: '' });
     for (let i = 0; i < n; i++) acc = i < n - 1 ? b.blk(acc, ...code[i], { label: X[i + 1], type: '' }) : b.seq(acc, ...code[i]);
-    // setjmp: each site's jmp_buf names the block where its statement continues
-    for (const { bb, site } of this.sjSites) site.setAttr('value', index.get(bb)!);
+    // setjmp: each site's jmp_buf names the dispatch entry of the block where its statement continues
+    for (const { bb, site } of this.sjSites) site.setAttr('value', entryOf.get(index.get(bb)!)!);
     const loop = !this.sj || this.padLabel < 0 ? b.loop(acc, { label: L, type: '' }) : this.padLoop(acc, L, state);
     // the state is 0 on entry: set it, rather than rely on wasm's zeroed locals, so that the function never reads a
     // local before writing it, which the passes may assume (tre.ts jumps back to the start of the body instead of

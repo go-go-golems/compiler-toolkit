@@ -56,7 +56,8 @@ class Parser {
     // keywords and their GNU spellings; identifiers stay identifiers
     this.toks = tokens.map(t => {
       if (t.kind === 'id') {
-        const a = ALIASES[t.text];
+        // own properties only: an identifier such as `constructor` or `toString` is not a GNU spelling
+        const a = Object.hasOwn(ALIASES, t.text) ? ALIASES[t.text] : undefined;
         if (a) return { ...t, text: a, kind: 'punct' as const };
         if (KEYWORDS.has(t.text) || t.text === 'typeof') return { ...t, kind: 'punct' as const };
       }
@@ -371,9 +372,18 @@ class Parser {
         any = true;
         continue;
       }
+      if (w === '_Atomic' && this.is('(', 1)) {
+        // the _Atomic(T) type specifier is T, as the _Atomic qualifier is dropped: a wasm32 module has one thread, so
+        // every access is atomic (C11 6.7.2.4; clang's single-threaded wasm32 lowers atomics to plain accesses too)
+        if (other || Object.keys(counts).length) fail(posOf(t), `cannot combine '_Atomic(...)' with the previous type specifier`);
+        this.i += 2;
+        other = { k: 'typeof', expr: null, type: this.typeName(), pos: posOf(t) };
+        this.expect(')');
+        any = true;
+        continue;
+      }
       if (QUAL_WORDS.has(w)) {
         this.i++;
-        if (w === '_Atomic' && this.is('(')) fail(posOf(t), '_Atomic types are not supported');
         if (w === 'const') quals.const = true;
         else if (w === 'volatile') quals.volatile = true;
         else if (w === 'restrict') quals.restrict = true;

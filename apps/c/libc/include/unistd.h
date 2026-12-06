@@ -47,4 +47,23 @@ long sysconf(int name);
 #define _SC_PAGESIZE 30
 #define _SC_PAGE_SIZE _SC_PAGESIZE
 #define _SC_CLK_TCK 2
+#define _SC_OPEN_MAX 4
+/* no processes, pipes or links under WASI: these fail with ENOSYS (libc/src/process.c); readlink fails with EINVAL
+   on a path that exists, since no path is a symbolic link */
+pid_t fork(void);
+int execv(const char *path, char *const argv[]);
+int execve(const char *path, char *const argv[], char *const envp[]);
+int execvp(const char *file, char *const argv[]);
+int pipe(int fds[2]);
+int dup(int fd);
+int dup2(int fd, int fd2);
+int setuid(uid_t uid);
+int setgid(gid_t gid);
+ssize_t readlink(const char *restrict path, char *restrict buf, size_t size);
+int symlink(const char *target, const char *path);
+int link(const char *target, const char *path);
+/* the environment (libc/src/env.c), read from WASI at the first use: a macro, as on macOS, so that it is filled
+   before a program reads it; `extern char **environ;` in a program still declares the same thing */
+char ***__ctk_environ(void);
+#define environ (*__ctk_environ())
 #endif

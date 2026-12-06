@@ -18,6 +18,10 @@ import type { Engine, Manifest } from '../realworld/manifest.ts';
 import { haveReference } from '../realworld/build.ts';
 import { report } from '../realworld/report.ts';
 import { classifyCompileError } from '../realworld/classify.ts';
+import { judge, runTask } from '../realworld/run.ts';
+import type { Project } from '../realworld/manifest.ts';
+import { compileProgram } from '../src/index.ts';
+import { fileResolver, libcSources } from '../src/resolve.ts';
 
 const here = join(dirname(fileURLToPath(import.meta.url)), 'realworld');
 
@@ -106,6 +110,16 @@ test('failure classes of compile errors', () => {
   assert.equal(classifyCompileError("a.c:1:1: error: expected ';'"), 'compile error');
 });
 
+test('judge: stderrEmpty fails a run that wrote to stderr, whatever its exit code', () => {
+  const raw = (stderr: string) => ({ code: 0, signal: null, timedOut: false, stdout: Buffer.from('ok\n'), stderr: Buffer.from(stderr), ms: 1 });
+  const run = { name: 'r', check: { exit: 0, stderrEmpty: true } };
+  assert.equal(judge(run, raw(''), '/nonexistent', null).status, 'pass');
+  const v = judge(run, raw('Error: assertion failed\n    at f\n'), '/nonexistent', null);
+  assert.equal(v.status, 'fail');
+  assert.equal(v.detail, 'stderr: Error: assertion failed');
+  assert.equal(judge({ name: 'r', check: { exit: 0 } }, raw('noise\n'), '/nonexistent', null).status, 'pass');
+});
+
 test('the campaign on the tiny project: fetch, build, runs on the engines, judgement, report', async () => {
   const s = setup();
   try {
@@ -143,5 +157,24 @@ test('the campaign on the tiny project: fetch, build, runs on the engines, judge
     assert.ok(again.log.some(l => l.startsWith('extracted already')));
   } finally {
     rmSync(s.tmp, { recursive: true, force: true });
+  }
+});
+
+test('rv32Steps: the RV32 emulator stops a run after the given number of instructions', async () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'ctk-c-realworld-steps-'));
+  try {
+    // 100,000 iterations of a loop: far more than 1,000 instructions, far fewer than the default 2e9
+    const src = 'int main(void) { volatile unsigned s = 0; for (unsigned i = 0; i < 100000; i++) s += i; return s == 704982704u ? 0 : 1; }\n';
+    const module = join(tmp, 'steps.wasm');
+    writeFileSync(module, compileProgram([{ path: join(tmp, 'steps.c'), text: src }], { resolve: fileResolver([tmp], { hosted: true }), libc: libcSources() }).bytes);
+    const p = { m: {}, ours: tmp, extract: tmp, src: tmp } as unknown as Project;
+    const task = (rv32Steps?: number) => ({ p, program: 'steps', run: { name: 'steps', check: { exit: 0 }, rv32Steps }, engine: 'rv32emu' as const, module, dir: join(tmp, `run-${rv32Steps ?? 'default'}`) });
+    const limited = await runTask(task(1000));
+    assert.notEqual(limited.code, 0);
+    assert.match(limited.stderr.toString(), /the call stopped \(limit\) after 1000 instructions/);
+    const free = await runTask(task());
+    assert.equal(free.code, 0, free.stderr.toString());
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
   }
 });

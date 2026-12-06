@@ -187,7 +187,8 @@ class Sema {
     const m = attrs.find(a => a.name === 'mode');
     if (!m) return t;
     const name = String(m.args[0] ?? '').replace(/^__(.*)__$/, '$1');
-    const size = ({ QI: 1, HI: 2, SI: 4, DI: 8, byte: 1, word: 4, pointer: 4 } as Record<string, number>)[name];
+    const modes: Record<string, number> = { QI: 1, HI: 2, SI: 4, DI: 8, byte: 1, word: 4, pointer: 4 };
+    const size = Object.hasOwn(modes, name) ? modes[name] : undefined;
     // (an enum becomes the integer type of that width, with the signedness of the enum's compatible type)
     const it = t.k === 'enum' ? t.e.base : t;
     if (!size || it.k !== 'int' || it.kind === 'bool') fail(m.pos, `__attribute__((mode(${name}))) is not supported`);
@@ -1644,6 +1645,14 @@ class Sema {
       case '__builtin_alloca':
         n(1);
         return mk('alloca', [val(0, SIZE_T)], VOIDP);
+      case '__builtin_frame_address': {
+        // level 0 only: the function's place on the shadow stack (the stack pointer, which its frame and its allocas
+        // are below). QuickJS compares it with a limit to stop deep recursion (CONFIG_STACK_CHECK)
+        n(1);
+        const c = constValue(this.value(args[0]));
+        if (!c || c.k !== 'int' || c.v !== 0n) fail(args[0].pos ?? pos, '__builtin_frame_address supports only level 0');
+        return mk('frame_address', [], VOIDP);
+      }
       case '__builtin_classify_type': {
         // GCC's type classes (typeclass.h) of the argument's type, after array and function decay; not evaluated
         n(1);
@@ -1732,7 +1741,7 @@ class Sema {
         return null;
     }
     const lib = name.startsWith('__builtin_') ? name.slice(10) : '';
-    if (lib in LIB_BUILTINS) {
+    if (Object.hasOwn(LIB_BUILTINS, lib)) {
       const s = this.lookup(lib);
       if (s && s.kind !== 'func') fail(pos, `${name} calls the library function '${lib}', which is declared here as something else`);
       if (!s) this.declareFunc(lib, LIB_BUILTINS[lib], pos, false, []);

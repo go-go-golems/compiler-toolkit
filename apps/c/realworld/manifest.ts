@@ -35,6 +35,8 @@ export interface Check {
   /** strings stdout must contain, and must not */
   stdoutContains?: string[];
   stdoutNotContains?: string[];
+  /** nothing on stderr (QuickJS reports an exception thrown by a timer's callback there, and still exits with 0) */
+  stderrEmpty?: boolean;
   /** stdout, the exit code and the `outputs` equal the reference build's (clang + ctk-c's library, run natively) */
   reference?: boolean;
   /** regular expressions: lines of stdout dropped before the comparison with the reference (timings) */
@@ -57,6 +59,8 @@ export interface RunSpec {
   check: Check;
   /** milliseconds per engine (defaults in run.ts) */
   timeout?: Partial<Record<Engine | 'ref', number>>;
+  /** the RV32 emulator's instruction budget for this run (default: EmuRuntime's, 2e9); the timeout still applies */
+  rv32Steps?: number;
   /** the engines this run is for (default: all) */
   engines?: Engine[];
 }

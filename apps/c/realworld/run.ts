@@ -33,6 +33,7 @@ const self = fileURLToPath(import.meta.url);
 
 // ------------------------------------------------------------------ the child process of interp and rv32emu
 //   run.ts --child interp|rv32emu MODULE.wasm ROOT STDIN|- ENV.json ARGV0 [ARG…]
+// CTK_RV32_STEPS in the child's environment: the RV32 emulator's instruction budget (a run's `rv32Steps`)
 if (process.argv[2] === '--child' && resolve(process.argv[1] ?? '') === self) {
   const [engine, wasm, root, stdin, env, ...args] = process.argv.slice(3);
   const fs = loadDir(root);
@@ -44,7 +45,8 @@ if (process.argv[2] === '--child' && resolve(process.argv[1] ?? '') === self) {
     write: (fd: number, b: Uint8Array) => void writeSync(fd, b),
   };
   const bytes = new Uint8Array(readFileSync(wasm));
-  const r = engine === 'rv32emu' ? runRv32Emu(bytes, opts) : runWasi(bytes, opts);
+  const stepLimit = Number(process.env['CTK_RV32_STEPS'] ?? '') || undefined;
+  const r = engine === 'rv32emu' ? runRv32Emu(bytes, { ...opts, stepLimit }) : runWasi(bytes, opts);
   saveDir(fs, root);
   process.exitCode = r.code;
 }
@@ -59,11 +61,11 @@ export interface Raw {
   ms: number;
 }
 
-/** run a command with a timeout; stdout and stderr kept (up to 64 MiB each) */
-function exec(cmd: string, args: string[], timeout: number, stdin: Buffer | null): Promise<Raw> {
+/** run a command with a timeout; stdout and stderr kept (up to 64 MiB each); `env` is added to this process's */
+function exec(cmd: string, args: string[], timeout: number, stdin: Buffer | null, env?: Record<string, string>): Promise<Raw> {
   return new Promise(res => {
     const t0 = performance.now();
-    const child = spawn(cmd, args, { stdio: [stdin ? 'pipe' : 'ignore', 'pipe', 'pipe'] });
+    const child = spawn(cmd, args, { stdio: [stdin ? 'pipe' : 'ignore', 'pipe', 'pipe'], env: env ? { ...process.env, ...env } : undefined });
     const out: Buffer[] = [];
     const err: Buffer[] = [];
     let no = 0,
@@ -161,8 +163,10 @@ export async function runTask(t: Task): Promise<Raw> {
   const stdinFile = t.run.stdin ? pathOf(t.p, t.run.stdin) : null;
   const stdin = stdinFile ? readFileSync(stdinFile) : null;
   let r: Raw;
-  if (t.engine === 'interp' || t.engine === 'rv32emu')
-    r = await exec(process.execPath, ['--conditions=ctk-source', '--stack-size=4000', self, '--child', t.engine, t.module, root, stdinFile ?? '-', JSON.stringify(env), ...argv], timeout, null);
+  if (t.engine === 'interp' || t.engine === 'rv32emu') {
+    const steps = t.engine === 'rv32emu' && t.run.rv32Steps ? { CTK_RV32_STEPS: String(t.run.rv32Steps) } : undefined;
+    r = await exec(process.execPath, ['--conditions=ctk-source', '--stack-size=4000', self, '--child', t.engine, t.module, root, stdinFile ?? '-', JSON.stringify(env), ...argv], timeout, null, steps);
+  }
   else if (t.engine === 'native' || t.engine === 'ref') r = await exec(buildWasiHost(NATIVE_OUT), [...hostFlags({ dir: root, env }, '--'), t.module, ...argv], timeout, stdin ?? Buffer.alloc(0));
   else r = await exec(WAZERO_RUN, [...hostFlags({ dir: root, env }, '-'), t.module, ...argv], timeout, stdin ?? Buffer.alloc(0));
   writeFileSync(join(t.dir, 'stdout'), r.stdout);
@@ -174,6 +178,8 @@ export async function runTask(t: Task): Promise<Raw> {
 /** the native engine's shared object for a module (compiled in this process); null and the error when it fails */
 export function nativeModule(wasm: string, so: string): string | null {
   try {
+    // the runtime the shared object links with (libctkwasm.so) is built with the host: a fresh tree has neither
+    buildWasiHost(NATIVE_OUT);
     compileNative(new Uint8Array(readFileSync(wasm)), so, NATIVE_OUT);
     return null;
   } catch (e) {
@@ -230,6 +236,7 @@ function ownCheck(run: RunSpec, r: Raw): Verdict | null {
   const want = run.check.exit ?? 0;
   for (const s of run.check.stdoutContains ?? []) if (!out.includes(s)) return { status: 'fail', class: 'wrong output', detail: `stdout lacks ${JSON.stringify(s)}${r.code !== want ? ` (exit ${r.code})` : ''}`, reference: 'none' };
   for (const s of run.check.stdoutNotContains ?? []) if (out.includes(s)) return { status: 'fail', class: 'wrong output', detail: `stdout has ${JSON.stringify(s)}`, reference: 'none' };
+  if (run.check.stderrEmpty && r.stderr.length) return { status: 'fail', class: 'wrong output', detail: `stderr: ${latin1(r.stderr).split('\n')[0].slice(0, 120)}`, reference: 'none' };
   if (r.code !== want) return { status: 'fail', class: 'wrong output', detail: `exit ${r.code}, expected ${want}: ${latin1(r.stderr).split('\n')[0].slice(0, 120)}`, reference: 'none' };
   return null;
 }

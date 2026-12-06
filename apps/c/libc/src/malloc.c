@@ -253,6 +253,10 @@ int posix_memalign(void **out, size_t align, size_t n) {
   return 0;
 }
 
+/* glibc's malloc_usable_size (malloc.h; CTK-011, QuickJS's qjs counts memory with it): the bytes from p to the end of
+   its chunk, at least what was asked for; 0 for a null pointer */
+size_t malloc_usable_size(void *p) { return p ? SIZE(CHUNK(p)) - 8 : 0; }
+
 /* a consistency check of the whole heap, for tests: 0 when every invariant holds, else the number of the first one
    broken. Walks the chunks from the first to the top and checks every list. */
 int __ctk_heap_check(void) {

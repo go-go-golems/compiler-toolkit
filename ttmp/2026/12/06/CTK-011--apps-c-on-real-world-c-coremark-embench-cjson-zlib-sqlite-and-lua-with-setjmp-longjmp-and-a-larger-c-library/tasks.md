@@ -51,7 +51,18 @@
 
 ## Later rungs (added on request, 2026-12-06; all on the ladder)
 - [ ] Rung 7: chibicc: its output against gcc's build, then the self-compile fixpoint
-- [ ] Rung 8: QuickJS: tests/test_*.js; then the toolkit running on it
+- [ ] Rung 8: QuickJS: tests/test_*.js; then the toolkit running on it (agent "quickjs", `ctk-011/quickjs`, diary 06)
+  - [x] Bellard's 2026-06-04 release pinned; `realworld/quickjs/` manifest (qjs, 8 runs), quickjs-wasm32.c configuration
+  - [x] ctk-c: Object.prototype names as identifiers (e8e99bc); `_Atomic(T)`, `__builtin_frame_address(0)`, stdatomic.h (cdb0b4e)
+  - [x] libc: the POSIX layer of quickjs-libc.c (26be527); harness: stderrEmpty, runtime before the reference .so (50d64e8); CTK_NO_TIMING_WAIT (302ef96)
+  - [x] Native gcc qjs as the third oracle: the Makefile's tests all pass
+  - [x] The dispatch fix cherry-picked (65d80f5, from 05c4489); native: all 8 runs pass, hello.js on rv32emu equals the reference
+  - [x] The full campaign on interp, native, rv32emu on uu: 8/8 on each, and 8/8 reference (diary 06 Step 12)
+  - [x] Deep recursion: frames on both backends (script 65), depth per engine (66); RV32 slot coalescing (949378e) took JS_CallInternal 3,104 -> 752 B
+  - [ ] Frame address that sees the machine stack (diary 06 Step 9 idea; not built)
+  - [x] Timing: scripts 61-63 on uu CPU 15; toolkit bundles gcc 1.00, clang 0.98, clang wasm32 1.28, ctk-c 2.22 (diary 06 Step 11)
+  - [x] The toolkit's tests (quickjs-check.mjs bundles) on ctk-c's qjs (script 64): 36 tests, both modes, native engine
+  - [ ] Board: the P4 firmware's WASI lacks the 12 file calls qjs imports
 - [ ] Rung 9: MicroPython: the .exp tests; ctk-c mode that keeps pointers visible to a conservative GC
 - [ ] Rung 10: zstd and xz: round trips, the reference build's compressed bytes, their test vectors
 - [ ] Rung 11: Tcl (Jim Tcl first if Tcl 8.6 is too far): Tcl's tests; then SQLite's testfixture and its Tcl tests (veryquick)

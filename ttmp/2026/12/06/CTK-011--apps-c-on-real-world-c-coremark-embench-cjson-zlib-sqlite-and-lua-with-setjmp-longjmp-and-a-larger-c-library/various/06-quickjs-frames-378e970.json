@@ -1,0 +1,528 @@
+{
+ "ctkc": {
+  "rv32": {
+   "functions": 2026,
+   "meanBytes": 36,
+   "top": [
+    {
+     "index": 576,
+     "name": "JS_CallInternal",
+     "bytes": 3104
+    },
+    {
+     "index": 1531,
+     "name": "lre_exec_backtrack",
+     "bytes": 2416
+    },
+    {
+     "index": 1141,
+     "name": "js_regexp_Symbol_replace",
+     "bytes": 800
+    },
+    {
+     "index": 825,
+     "name": "resolve_labels",
+     "bytes": 784
+    },
+    {
+     "index": 817,
+     "name": "resolve_variables",
+     "bytes": 688
+    },
+    {
+     "index": 1650,
+     "name": "js_atod",
+     "bytes": 464
+    },
+    {
+     "index": 1772,
+     "name": "js_os_exec",
+     "bytes": 416
+    },
+    {
+     "index": 1143,
+     "name": "js_regexp_Symbol_split",
+     "bytes": 400
+    },
+    {
+     "index": 1822,
+     "name": "main",
+     "bytes": 400
+    },
+    {
+     "index": 494,
+     "name": "js_print_object",
+     "bytes": 384
+    },
+    {
+     "index": 1127,
+     "name": "js_regexp_exec",
+     "bytes": 352
+    },
+    {
+     "index": 1647,
+     "name": "js_dtoa",
+     "bytes": 352
+    },
+    {
+     "index": 973,
+     "name": "js_array_from",
+     "bytes": 272
+    },
+    {
+     "index": 1273,
+     "name": "js_promise_all",
+     "bytes": 272
+    },
+    {
+     "index": 971,
+     "name": "JS_CopySubArray",
+     "bytes": 256
+    },
+    {
+     "index": 1163,
+     "name": "js_json_to_str",
+     "bytes": 256
+    },
+    {
+     "index": 329,
+     "name": "JS_GetOwnPropertyNamesInternal",
+     "bytes": 224
+    },
+    {
+     "index": 834,
+     "name": "js_parse_function_decl2",
+     "bytes": 224
+    },
+    {
+     "index": 709,
+     "name": "js_parse_destructuring_element",
+     "bytes": 208
+    },
+    {
+     "index": 731,
+     "name": "js_parse_statement_or_decl",
+     "bytes": 208
+    }
+   ],
+   "named": [
+    {
+     "index": 574,
+     "name": "js_call_c_function",
+     "bytes": 80
+    },
+    {
+     "index": 575,
+     "name": "js_call_bound_function",
+     "bytes": 48
+    },
+    {
+     "index": 576,
+     "name": "JS_CallInternal",
+     "bytes": 3104
+    },
+    {
+     "index": 578,
+     "name": "JS_CallFree",
+     "bytes": 32
+    },
+    {
+     "index": 1531,
+     "name": "lre_exec_backtrack",
+     "bytes": 2416
+    }
+   ]
+  },
+  "x86-64": {
+   "functions": 2026,
+   "meanBytes": 49,
+   "top": [
+    {
+     "index": 576,
+     "name": "JS_CallInternal",
+     "bytes": 1584
+    },
+    {
+     "index": 1531,
+     "name": "lre_exec_backtrack",
+     "bytes": 992
+    },
+    {
+     "index": 825,
+     "name": "resolve_labels",
+     "bytes": 768
+    },
+    {
+     "index": 1822,
+     "name": "main",
+     "bytes": 576
+    },
+    {
+     "index": 329,
+     "name": "JS_GetOwnPropertyNamesInternal",
+     "bytes": 480
+    },
+    {
+     "index": 817,
+     "name": "resolve_variables",
+     "bytes": 480
+    },
+    {
+     "index": 1650,
+     "name": "js_atod",
+     "bytes": 464
+    },
+    {
+     "index": 1647,
+     "name": "js_dtoa",
+     "bytes": 448
+    },
+    {
+     "index": 494,
+     "name": "js_print_object",
+     "bytes": 416
+    },
+    {
+     "index": 1141,
+     "name": "js_regexp_Symbol_replace",
+     "bytes": 416
+    },
+    {
+     "index": 1772,
+     "name": "js_os_exec",
+     "bytes": 416
+    },
+    {
+     "index": 731,
+     "name": "js_parse_statement_or_decl",
+     "bytes": 400
+    },
+    {
+     "index": 1523,
+     "name": "re_parse_term",
+     "bytes": 368
+    },
+    {
+     "index": 697,
+     "name": "js_parse_class",
+     "bytes": 336
+    },
+    {
+     "index": 711,
+     "name": "js_parse_postfix_expr",
+     "bytes": 320
+    },
+    {
+     "index": 1391,
+     "name": "js_typed_array_indexOf",
+     "bytes": 320
+    },
+    {
+     "index": 441,
+     "name": "js_atof",
+     "bytes": 304
+    },
+    {
+     "index": 834,
+     "name": "js_parse_function_decl2",
+     "bytes": 304
+    },
+    {
+     "index": 365,
+     "name": "JS_DefineProperty",
+     "bytes": 288
+    },
+    {
+     "index": 804,
+     "name": "resolve_scope_var",
+     "bytes": 288
+    }
+   ],
+   "named": [
+    {
+     "index": 574,
+     "name": "js_call_c_function",
+     "bytes": 160
+    },
+    {
+     "index": 575,
+     "name": "js_call_bound_function",
+     "bytes": 96
+    },
+    {
+     "index": 576,
+     "name": "JS_CallInternal",
+     "bytes": 1584
+    },
+    {
+     "index": 578,
+     "name": "JS_CallFree",
+     "bytes": 48
+    },
+    {
+     "index": 1531,
+     "name": "lre_exec_backtrack",
+     "bytes": 992
+    }
+   ]
+  }
+ },
+ "clang": {
+  "rv32": {
+   "functions": 1423,
+   "meanBytes": 36,
+   "top": [
+    {
+     "index": 174,
+     "name": "JS_ComputeMemoryUsage",
+     "bytes": 928
+    },
+    {
+     "index": 46,
+     "name": "JS_CallInternal",
+     "bytes": 624
+    },
+    {
+     "index": 1317,
+     "name": "log_dd",
+     "bytes": 352
+    },
+    {
+     "index": 599,
+     "name": "js_regexp_Symbol_replace",
+     "bytes": 336
+    },
+    {
+     "index": 1325,
+     "name": "reduce",
+     "bytes": 272
+    },
+    {
+     "index": 1250,
+     "name": "main",
+     "bytes": 224
+    },
+    {
+     "index": 1315,
+     "name": "expm1",
+     "bytes": 224
+    },
+    {
+     "index": 408,
+     "name": "js_json_to_str",
+     "bytes": 208
+    },
+    {
+     "index": 1173,
+     "name": "js_printf_internal",
+     "bytes": 208
+    },
+    {
+     "index": 608,
+     "name": "js_regexp_Symbol_split",
+     "bytes": 176
+    },
+    {
+     "index": 794,
+     "name": "js_array_from",
+     "bytes": 176
+    },
+    {
+     "index": 816,
+     "name": "js_array_slice",
+     "bytes": 176
+    },
+    {
+     "index": 667,
+     "name": "js_promise_all",
+     "bytes": 160
+    },
+    {
+     "index": 1031,
+     "name": "lre_exec",
+     "bytes": 160
+    },
+    {
+     "index": 1111,
+     "name": "rqsort",
+     "bytes": 160
+    },
+    {
+     "index": 594,
+     "name": "js_regexp_exec",
+     "bytes": 144
+    },
+    {
+     "index": 1128,
+     "name": "js_dtoa",
+     "bytes": 144
+    },
+    {
+     "index": 1134,
+     "name": "js_atod",
+     "bytes": 144
+    },
+    {
+     "index": 1313,
+     "name": "exp_core",
+     "bytes": 144
+    },
+    {
+     "index": 206,
+     "name": "JS_GetOwnPropertyNamesInternal",
+     "bytes": 128
+    }
+   ],
+   "named": [
+    {
+     "index": 37,
+     "name": "js_call_c_function",
+     "bytes": 48
+    },
+    {
+     "index": 39,
+     "name": "js_call_bound_function",
+     "bytes": 64
+    },
+    {
+     "index": 46,
+     "name": "JS_CallInternal",
+     "bytes": 624
+    },
+    {
+     "index": 189,
+     "name": "JS_CallFree",
+     "bytes": 32
+    }
+   ]
+  },
+  "x86-64": {
+   "functions": 1423,
+   "meanBytes": 55,
+   "top": [
+    {
+     "index": 46,
+     "name": "JS_CallInternal",
+     "bytes": 1456
+    },
+    {
+     "index": 1031,
+     "name": "lre_exec",
+     "bytes": 528
+    },
+    {
+     "index": 439,
+     "name": "js_create_function",
+     "bytes": 480
+    },
+    {
+     "index": 599,
+     "name": "js_regexp_Symbol_replace",
+     "bytes": 448
+    },
+    {
+     "index": 174,
+     "name": "JS_ComputeMemoryUsage",
+     "bytes": 416
+    },
+    {
+     "index": 1173,
+     "name": "js_printf_internal",
+     "bytes": 368
+    },
+    {
+     "index": 1250,
+     "name": "main",
+     "bytes": 368
+    },
+    {
+     "index": 206,
+     "name": "JS_GetOwnPropertyNamesInternal",
+     "bytes": 320
+    },
+    {
+     "index": 726,
+     "name": "js_parse_function_decl2",
+     "bytes": 320
+    },
+    {
+     "index": 1344,
+     "name": "__ctk_format",
+     "bytes": 320
+    },
+    {
+     "index": 1111,
+     "name": "rqsort",
+     "bytes": 288
+    },
+    {
+     "index": 1128,
+     "name": "js_dtoa",
+     "bytes": 288
+    },
+    {
+     "index": 714,
+     "name": "resolve_labels",
+     "bytes": 272
+    },
+    {
+     "index": 94,
+     "name": "JS_DefineProperty",
+     "bytes": 256
+    },
+    {
+     "index": 546,
+     "name": "js_bigint_divrem",
+     "bytes": 256
+    },
+    {
+     "index": 721,
+     "name": "js_parse_class",
+     "bytes": 256
+    },
+    {
+     "index": 1094,
+     "name": "unicode_sequence_prop1",
+     "bytes": 256
+    },
+    {
+     "index": 1134,
+     "name": "js_atod",
+     "bytes": 256
+    },
+    {
+     "index": 408,
+     "name": "js_json_to_str",
+     "bytes": 240
+    },
+    {
+     "index": 744,
+     "name": "js_parse_for_in_of",
+     "bytes": 240
+    }
+   ],
+   "named": [
+    {
+     "index": 37,
+     "name": "js_call_c_function",
+     "bytes": 96
+    },
+    {
+     "index": 39,
+     "name": "js_call_bound_function",
+     "bytes": 112
+    },
+    {
+     "index": 46,
+     "name": "JS_CallInternal",
+     "bytes": 1456
+    },
+    {
+     "index": 189,
+     "name": "JS_CallFree",
+     "bytes": 48
+    }
+   ]
+  }
+ }
+}

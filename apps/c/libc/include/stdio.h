@@ -58,6 +58,9 @@ size_t fread(void *restrict p, size_t size, size_t n, FILE *restrict f);
 
 FILE *fopen(const char *restrict path, const char *restrict mode);
 FILE *freopen(const char *restrict path, const char *restrict mode, FILE *restrict f);
+/* no processes under WASI: popen fails with ENOSYS (libc/src/process.c) */
+FILE *popen(const char *cmd, const char *mode);
+int pclose(FILE *f);
 int fclose(FILE *f);
 int fflush(FILE *f);
 int setvbuf(FILE *restrict f, char *restrict buf, int mode, size_t size);

@@ -1,0 +1,1095 @@
+{
+ "name": "lua",
+ "rung": 6,
+ "title": "Lua 5.4 and its test suite",
+ "version": "5.4.9",
+ "licence": "MIT",
+ "homepage": "https://www.lua.org",
+ "archives": [
+  {
+   "url": "https://www.lua.org/ftp/lua-5.4.9.tar.gz",
+   "sha256": "2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6"
+  },
+  {
+   "url": "https://www.lua.org/tests/lua-5.4.9-tests.tar.gz",
+   "sha256": "7d971845f545ffc09fbb3128a86b2c6524161c70d0fdf0154a16e8c00c343fca"
+  }
+ ],
+ "root": "",
+ "programs": [
+  {
+   "name": "lua",
+   "sources": [
+    "0/lua-5.4.9/src/lapi.c",
+    "0/lua-5.4.9/src/lauxlib.c",
+    "0/lua-5.4.9/src/lbaselib.c",
+    "0/lua-5.4.9/src/lcode.c",
+    "0/lua-5.4.9/src/lcorolib.c",
+    "0/lua-5.4.9/src/lctype.c",
+    "0/lua-5.4.9/src/ldblib.c",
+    "0/lua-5.4.9/src/ldebug.c",
+    "0/lua-5.4.9/src/ldo.c",
+    "0/lua-5.4.9/src/ldump.c",
+    "0/lua-5.4.9/src/lfunc.c",
+    "0/lua-5.4.9/src/lgc.c",
+    "0/lua-5.4.9/src/linit.c",
+    "0/lua-5.4.9/src/liolib.c",
+    "0/lua-5.4.9/src/llex.c",
+    "0/lua-5.4.9/src/lmathlib.c",
+    "0/lua-5.4.9/src/lmem.c",
+    "0/lua-5.4.9/src/loadlib.c",
+    "0/lua-5.4.9/src/lobject.c",
+    "0/lua-5.4.9/src/lopcodes.c",
+    "0/lua-5.4.9/src/loslib.c",
+    "0/lua-5.4.9/src/lparser.c",
+    "0/lua-5.4.9/src/lstate.c",
+    "0/lua-5.4.9/src/lstring.c",
+    "0/lua-5.4.9/src/lstrlib.c",
+    "0/lua-5.4.9/src/ltable.c",
+    "0/lua-5.4.9/src/ltablib.c",
+    "0/lua-5.4.9/src/ltm.c",
+    "0/lua-5.4.9/src/lua.c",
+    "0/lua-5.4.9/src/lundump.c",
+    "0/lua-5.4.9/src/lutf8lib.c",
+    "0/lua-5.4.9/src/lvm.c",
+    "0/lua-5.4.9/src/lzio.c"
+   ],
+   "runs": [
+    {
+     "name": "hello",
+     "args": [
+      "-e",
+      "print(string.format('%d %.3f %s', 1 << 40, math.pi, _VERSION))"
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "stdoutContains": [
+       "1099511627776 3.142 Lua 5.4"
+      ]
+     }
+    },
+    {
+     "name": "suite",
+     "args": [
+      "-e",
+      "_port=true",
+      "all.lua"
+     ],
+     "files": [
+      {
+       "from": "1/lua-5.4.9-tests",
+       "to": "."
+      }
+     ],
+     "env": [
+      "PATH=/usr/bin:/bin"
+     ],
+     "engines": [
+      "native"
+     ],
+     "timeout": {
+      "native": 600000,
+      "ref": 600000
+     },
+     "check": {
+      "exit": 0,
+      "stdoutContains": [
+       "final OK !!!"
+      ]
+     }
+    },
+    {
+     "name": "file-gc",
+     "args": [
+      "-e",
+      "_port=true _soft=true",
+      "gc.lua"
+     ],
+     "files": [
+      {
+       "from": "1/lua-5.4.9-tests",
+       "to": "."
+      }
+     ],
+     "env": [
+      "PATH=/usr/bin:/bin"
+     ],
+     "engines": [
+      "interp",
+      "rv32emu"
+     ],
+     "timeout": {
+      "interp": 2712000,
+      "rv32emu": 7200000
+     },
+     "check": {
+      "exit": 0
+     }
+    },
+    {
+     "name": "file-db",
+     "args": [
+      "-e",
+      "_port=true _soft=true",
+      "db.lua"
+     ],
+     "files": [
+      {
+       "from": "1/lua-5.4.9-tests",
+       "to": "."
+      }
+     ],
+     "env": [
+      "PATH=/usr/bin:/bin"
+     ],
+     "engines": [
+      "interp",
+      "rv32emu"
+     ],
+     "timeout": {
+      "interp": 900000,
+      "rv32emu": 2700000
+     },
+     "check": {
+      "exit": 0
+     }
+    },
+    {
+     "name": "file-calls",
+     "args": [
+      "-e",
+      "_port=true _soft=true",
+      "calls.lua"
+     ],
+     "files": [
+      {
+       "from": "1/lua-5.4.9-tests",
+       "to": "."
+      }
+     ],
+     "env": [
+      "PATH=/usr/bin:/bin"
+     ],
+     "engines": [
+      "interp",
+      "rv32emu"
+     ],
+     "timeout": {
+      "interp": 2454000,
+      "rv32emu": 7200000
+     },
+     "check": {
+      "exit": 0
+     }
+    },
+    {
+     "name": "file-strings",
+     "args": [
+      "-e",
+      "_port=true _soft=true",
+      "strings.lua"
+     ],
+     "files": [
+      {
+       "from": "1/lua-5.4.9-tests",
+       "to": "."
+      }
+     ],
+     "env": [
+      "PATH=/usr/bin:/bin"
+     ],
+     "engines": [
+      "interp",
+      "rv32emu"
+     ],
+     "timeout": {
+      "interp": 900000,
+      "rv32emu": 2700000
+     },
+     "check": {
+      "exit": 0
+     }
+    },
+    {
+     "name": "file-literals",
+     "args": [
+      "-e",
+      "_port=true _soft=true",
+      "literals.lua"
+     ],
+     "files": [
+      {
+       "from": "1/lua-5.4.9-tests",
+       "to": "."
+      }
+     ],
+     "env": [
+      "PATH=/usr/bin:/bin"
+     ],
+     "engines": [
+      "interp",
+      "rv32emu"
+     ],
+     "timeout": {
+      "interp": 900000,
+      "rv32emu": 2700000
+     },
+     "check": {
+      "exit": 0
+     }
+    },
+    {
+     "name": "file-tpack",
+     "args": [
+      "-e",
+      "_port=true _soft=true",
+      "tpack.lua"
+     ],
+     "files": [
+      {
+       "from": "1/lua-5.4.9-tests",
+       "to": "."
+      }
+     ],
+     "env": [
+      "PATH=/usr/bin:/bin"
+     ],
+     "engines": [
+      "interp",
+      "rv32emu"
+     ],
+     "timeout": {
+      "interp": 900000,
+      "rv32emu": 2700000
+     },
+     "check": {
+      "exit": 0
+     }
+    },
+    {
+     "name": "file-attrib",
+     "args": [
+      "-e",
+      "_port=true _soft=true",
+      "attrib.lua"
+     ],
+     "files": [
+      {
+       "from": "1/lua-5.4.9-tests",
+       "to": "."
+      }
+     ],
+     "env": [
+      "PATH=/usr/bin:/bin"
+     ],
+     "engines": [
+      "interp",
+      "rv32emu"
+     ],
+     "timeout": {
+      "interp": 900000,
+      "rv32emu": 2700000
+     },
+     "check": {
+      "exit": 0
+     }
+    },
+    {
+     "name": "file-gengc",
+     "args": [
+      "-e",
+      "_port=true _soft=true",
+      "gengc.lua"
+     ],
+     "files": [
+      {
+       "from": "1/lua-5.4.9-tests",
+       "to": "."
+      }
+     ],
+     "env": [
+      "PATH=/usr/bin:/bin"
+     ],
+     "engines": [
+      "interp",
+      "rv32emu"
+     ],
+     "timeout": {
+      "interp": 900000,
+      "rv32emu": 2700000
+     },
+     "check": {
+      "exit": 0
+     }
+    },
+    {
+     "name": "file-locals",
+     "args": [
+      "-e",
+      "_port=true _soft=true",
+      "locals.lua"
+     ],
+     "files": [
+      {
+       "from": "1/lua-5.4.9-tests",
+       "to": "."
+      }
+     ],
+     "env": [
+      "PATH=/usr/bin:/bin"
+     ],
+     "engines": [
+      "interp",
+      "rv32emu"
+     ],
+     "timeout": {
+      "interp": 3114000,
+      "rv32emu": 7200000
+     },
+     "check": {
+      "exit": 0
+     }
+    },
+    {
+     "name": "file-constructs",
+     "args": [
+      "-e",
+      "_port=true _soft=true",
+      "constructs.lua"
+     ],
+     "files": [
+      {
+       "from": "1/lua-5.4.9-tests",
+       "to": "."
+      }
+     ],
+     "env": [
+      "PATH=/usr/bin:/bin"
+     ],
+     "engines": [
+      "interp",
+      "rv32emu"
+     ],
+     "timeout": {
+      "interp": 1074000,
+      "rv32emu": 3222000
+     },
+     "check": {
+      "exit": 0
+     }
+    },
+    {
+     "name": "file-code",
+     "args": [
+      "-e",
+      "_port=true _soft=true",
+      "code.lua"
+     ],
+     "files": [
+      {
+       "from": "1/lua-5.4.9-tests",
+       "to": "."
+      }
+     ],
+     "env": [
+      "PATH=/usr/bin:/bin"
+     ],
+     "engines": [
+      "interp",
+      "rv32emu"
+     ],
+     "timeout": {
+      "interp": 900000,
+      "rv32emu": 2700000
+     },
+     "check": {
+      "exit": 0
+     }
+    },
+    {
+     "name": "file-cstack",
+     "args": [
+      "-e",
+      "_port=true _soft=true",
+      "cstack.lua"
+     ],
+     "files": [
+      {
+       "from": "1/lua-5.4.9-tests",
+       "to": "."
+      }
+     ],
+     "env": [
+      "PATH=/usr/bin:/bin"
+     ],
+     "engines": [
+      "interp",
+      "rv32emu"
+     ],
+     "timeout": {
+      "interp": 2214000,
+      "rv32emu": 6642000
+     },
+     "check": {
+      "exit": 0
+     }
+    },
+    {
+     "name": "file-nextvar",
+     "args": [
+      "-e",
+      "_port=true _soft=true",
+      "nextvar.lua"
+     ],
+     "files": [
+      {
+       "from": "1/lua-5.4.9-tests",
+       "to": "."
+      }
+     ],
+     "env": [
+      "PATH=/usr/bin:/bin"
+     ],
+     "engines": [
+      "interp",
+      "rv32emu"
+     ],
+     "timeout": {
+      "interp": 900000,
+      "rv32emu": 2700000
+     },
+     "check": {
+      "exit": 0
+     }
+    },
+    {
+     "name": "file-pm",
+     "args": [
+      "-e",
+      "_port=true _soft=true",
+      "pm.lua"
+     ],
+     "files": [
+      {
+       "from": "1/lua-5.4.9-tests",
+       "to": "."
+      }
+     ],
+     "env": [
+      "PATH=/usr/bin:/bin"
+     ],
+     "engines": [
+      "interp",
+      "rv32emu"
+     ],
+     "timeout": {
+      "interp": 900000,
+      "rv32emu": 2700000
+     },
+     "check": {
+      "exit": 0
+     }
+    },
+    {
+     "name": "file-utf8",
+     "args": [
+      "-e",
+      "_port=true _soft=true",
+      "utf8.lua"
+     ],
+     "files": [
+      {
+       "from": "1/lua-5.4.9-tests",
+       "to": "."
+      }
+     ],
+     "env": [
+      "PATH=/usr/bin:/bin"
+     ],
+     "engines": [
+      "interp",
+      "rv32emu"
+     ],
+     "timeout": {
+      "interp": 900000,
+      "rv32emu": 2700000
+     },
+     "check": {
+      "exit": 0
+     }
+    },
+    {
+     "name": "file-api",
+     "args": [
+      "-e",
+      "_port=true _soft=true",
+      "api.lua"
+     ],
+     "files": [
+      {
+       "from": "1/lua-5.4.9-tests",
+       "to": "."
+      }
+     ],
+     "env": [
+      "PATH=/usr/bin:/bin"
+     ],
+     "engines": [
+      "interp",
+      "rv32emu"
+     ],
+     "timeout": {
+      "interp": 900000,
+      "rv32emu": 2700000
+     },
+     "check": {
+      "exit": 0
+     }
+    },
+    {
+     "name": "file-events",
+     "args": [
+      "-e",
+      "_port=true _soft=true",
+      "events.lua"
+     ],
+     "files": [
+      {
+       "from": "1/lua-5.4.9-tests",
+       "to": "."
+      }
+     ],
+     "env": [
+      "PATH=/usr/bin:/bin"
+     ],
+     "engines": [
+      "interp",
+      "rv32emu"
+     ],
+     "timeout": {
+      "interp": 900000,
+      "rv32emu": 2700000
+     },
+     "check": {
+      "exit": 0
+     }
+    },
+    {
+     "name": "file-vararg",
+     "args": [
+      "-e",
+      "_port=true _soft=true",
+      "vararg.lua"
+     ],
+     "files": [
+      {
+       "from": "1/lua-5.4.9-tests",
+       "to": "."
+      }
+     ],
+     "env": [
+      "PATH=/usr/bin:/bin"
+     ],
+     "engines": [
+      "interp",
+      "rv32emu"
+     ],
+     "timeout": {
+      "interp": 900000,
+      "rv32emu": 2700000
+     },
+     "check": {
+      "exit": 0
+     }
+    },
+    {
+     "name": "file-closure",
+     "args": [
+      "-e",
+      "_port=true _soft=true",
+      "closure.lua"
+     ],
+     "files": [
+      {
+       "from": "1/lua-5.4.9-tests",
+       "to": "."
+      }
+     ],
+     "env": [
+      "PATH=/usr/bin:/bin"
+     ],
+     "engines": [
+      "interp",
+      "rv32emu"
+     ],
+     "timeout": {
+      "interp": 900000,
+      "rv32emu": 2700000
+     },
+     "check": {
+      "exit": 0
+     }
+    },
+    {
+     "name": "file-coroutine",
+     "args": [
+      "-e",
+      "_port=true _soft=true",
+      "coroutine.lua"
+     ],
+     "files": [
+      {
+       "from": "1/lua-5.4.9-tests",
+       "to": "."
+      }
+     ],
+     "env": [
+      "PATH=/usr/bin:/bin"
+     ],
+     "engines": [
+      "interp",
+      "rv32emu"
+     ],
+     "timeout": {
+      "interp": 900000,
+      "rv32emu": 2700000
+     },
+     "check": {
+      "exit": 0
+     }
+    },
+    {
+     "name": "file-goto",
+     "args": [
+      "-e",
+      "_port=true _soft=true",
+      "goto.lua"
+     ],
+     "files": [
+      {
+       "from": "1/lua-5.4.9-tests",
+       "to": "."
+      }
+     ],
+     "env": [
+      "PATH=/usr/bin:/bin"
+     ],
+     "engines": [
+      "interp",
+      "rv32emu"
+     ],
+     "timeout": {
+      "interp": 900000,
+      "rv32emu": 2700000
+     },
+     "check": {
+      "exit": 0
+     }
+    },
+    {
+     "name": "file-errors",
+     "args": [
+      "-e",
+      "_port=true _soft=true",
+      "errors.lua"
+     ],
+     "files": [
+      {
+       "from": "1/lua-5.4.9-tests",
+       "to": "."
+      }
+     ],
+     "env": [
+      "PATH=/usr/bin:/bin"
+     ],
+     "engines": [
+      "interp",
+      "rv32emu"
+     ],
+     "timeout": {
+      "interp": 900000,
+      "rv32emu": 2700000
+     },
+     "check": {
+      "exit": 0
+     }
+    },
+    {
+     "name": "file-math",
+     "args": [
+      "-e",
+      "_port=true _soft=true",
+      "math.lua"
+     ],
+     "files": [
+      {
+       "from": "1/lua-5.4.9-tests",
+       "to": "."
+      }
+     ],
+     "env": [
+      "PATH=/usr/bin:/bin"
+     ],
+     "engines": [
+      "interp",
+      "rv32emu"
+     ],
+     "timeout": {
+      "interp": 1530000,
+      "rv32emu": 4590000
+     },
+     "check": {
+      "exit": 0
+     }
+    },
+    {
+     "name": "file-sort",
+     "args": [
+      "-e",
+      "_port=true _soft=true",
+      "sort.lua"
+     ],
+     "files": [
+      {
+       "from": "1/lua-5.4.9-tests",
+       "to": "."
+      }
+     ],
+     "env": [
+      "PATH=/usr/bin:/bin"
+     ],
+     "engines": [
+      "interp",
+      "rv32emu"
+     ],
+     "timeout": {
+      "interp": 900000,
+      "rv32emu": 2700000
+     },
+     "check": {
+      "exit": 0
+     }
+    },
+    {
+     "name": "file-bitwise",
+     "args": [
+      "-e",
+      "_port=true _soft=true",
+      "bitwise.lua"
+     ],
+     "files": [
+      {
+       "from": "1/lua-5.4.9-tests",
+       "to": "."
+      }
+     ],
+     "env": [
+      "PATH=/usr/bin:/bin"
+     ],
+     "engines": [
+      "interp",
+      "rv32emu"
+     ],
+     "timeout": {
+      "interp": 900000,
+      "rv32emu": 2700000
+     },
+     "check": {
+      "exit": 0
+     }
+    },
+    {
+     "name": "file-verybig",
+     "args": [
+      "-e",
+      "_port=true _soft=true",
+      "verybig.lua"
+     ],
+     "files": [
+      {
+       "from": "1/lua-5.4.9-tests",
+       "to": "."
+      }
+     ],
+     "env": [
+      "PATH=/usr/bin:/bin"
+     ],
+     "engines": [
+      "interp",
+      "rv32emu"
+     ],
+     "timeout": {
+      "interp": 900000,
+      "rv32emu": 2700000
+     },
+     "check": {
+      "exit": 0
+     }
+    },
+    {
+     "name": "file-files",
+     "args": [
+      "-e",
+      "_port=true _soft=true",
+      "files.lua"
+     ],
+     "files": [
+      {
+       "from": "1/lua-5.4.9-tests",
+       "to": "."
+      }
+     ],
+     "env": [
+      "PATH=/usr/bin:/bin"
+     ],
+     "engines": [
+      "interp",
+      "rv32emu"
+     ],
+     "timeout": {
+      "interp": 900000,
+      "rv32emu": 2700000
+     },
+     "check": {
+      "exit": 0
+     }
+    }
+   ],
+   "stackSize": 1048576
+  },
+  {
+   "name": "lua-T",
+   "sources": [
+    "0/lua-5.4.9/src/lapi.c",
+    "0/lua-5.4.9/src/lauxlib.c",
+    "0/lua-5.4.9/src/lbaselib.c",
+    "0/lua-5.4.9/src/lcode.c",
+    "0/lua-5.4.9/src/lcorolib.c",
+    "0/lua-5.4.9/src/lctype.c",
+    "0/lua-5.4.9/src/ldblib.c",
+    "0/lua-5.4.9/src/ldebug.c",
+    "0/lua-5.4.9/src/ldo.c",
+    "0/lua-5.4.9/src/ldump.c",
+    "0/lua-5.4.9/src/lfunc.c",
+    "0/lua-5.4.9/src/lgc.c",
+    "0/lua-5.4.9/src/linit.c",
+    "0/lua-5.4.9/src/liolib.c",
+    "0/lua-5.4.9/src/llex.c",
+    "0/lua-5.4.9/src/lmathlib.c",
+    "0/lua-5.4.9/src/lmem.c",
+    "0/lua-5.4.9/src/loadlib.c",
+    "0/lua-5.4.9/src/lobject.c",
+    "0/lua-5.4.9/src/lopcodes.c",
+    "0/lua-5.4.9/src/loslib.c",
+    "0/lua-5.4.9/src/lparser.c",
+    "0/lua-5.4.9/src/lstate.c",
+    "0/lua-5.4.9/src/lstring.c",
+    "0/lua-5.4.9/src/lstrlib.c",
+    "0/lua-5.4.9/src/ltable.c",
+    "0/lua-5.4.9/src/ltablib.c",
+    "0/lua-5.4.9/src/ltm.c",
+    "0/lua-5.4.9/src/lua.c",
+    "0/lua-5.4.9/src/lundump.c",
+    "0/lua-5.4.9/src/lutf8lib.c",
+    "0/lua-5.4.9/src/lvm.c",
+    "0/lua-5.4.9/src/lzio.c",
+    "1/lua-5.4.9-tests/ltests/ltests.c"
+   ],
+   "runs": [
+    {
+     "name": "suite",
+     "args": [
+      "-e",
+      "_port=true",
+      "all.lua"
+     ],
+     "files": [
+      {
+       "from": "1/lua-5.4.9-tests",
+       "to": "."
+      }
+     ],
+     "env": [
+      "PATH=/usr/bin:/bin"
+     ],
+     "engines": [
+      "native"
+     ],
+     "timeout": {
+      "native": 600000,
+      "ref": 600000
+     },
+     "check": {
+      "exit": 0,
+      "stdoutContains": [
+       "final OK !!!"
+      ]
+     }
+    }
+   ],
+   "stackSize": 1048576,
+   "include": [
+    "1/lua-5.4.9-tests/ltests",
+    "0/lua-5.4.9/src"
+   ],
+   "defines": {
+    "LUA_USER_H": "\"ltests.h\""
+   }
+  },
+  {
+   "name": "lua-nothrow",
+   "sources": [
+    "0/lua-5.4.9/src/lapi.c",
+    "0/lua-5.4.9/src/lauxlib.c",
+    "0/lua-5.4.9/src/lbaselib.c",
+    "0/lua-5.4.9/src/lcode.c",
+    "0/lua-5.4.9/src/lcorolib.c",
+    "0/lua-5.4.9/src/lctype.c",
+    "0/lua-5.4.9/src/ldblib.c",
+    "0/lua-5.4.9/src/ldebug.c",
+    "0/lua-5.4.9/src/ldo.c",
+    "0/lua-5.4.9/src/ldump.c",
+    "0/lua-5.4.9/src/lfunc.c",
+    "0/lua-5.4.9/src/lgc.c",
+    "0/lua-5.4.9/src/linit.c",
+    "0/lua-5.4.9/src/liolib.c",
+    "0/lua-5.4.9/src/llex.c",
+    "0/lua-5.4.9/src/lmathlib.c",
+    "0/lua-5.4.9/src/lmem.c",
+    "0/lua-5.4.9/src/loadlib.c",
+    "0/lua-5.4.9/src/lobject.c",
+    "0/lua-5.4.9/src/lopcodes.c",
+    "0/lua-5.4.9/src/loslib.c",
+    "0/lua-5.4.9/src/lparser.c",
+    "0/lua-5.4.9/src/lstate.c",
+    "0/lua-5.4.9/src/lstring.c",
+    "0/lua-5.4.9/src/lstrlib.c",
+    "0/lua-5.4.9/src/ltable.c",
+    "0/lua-5.4.9/src/ltablib.c",
+    "0/lua-5.4.9/src/ltm.c",
+    "0/lua-5.4.9/src/lua.c",
+    "0/lua-5.4.9/src/lundump.c",
+    "0/lua-5.4.9/src/lutf8lib.c",
+    "0/lua-5.4.9/src/lvm.c",
+    "0/lua-5.4.9/src/lzio.c"
+   ],
+   "include": [
+    "ours:"
+   ],
+   "defines": {
+    "LUA_USER_H": "\"nothrow.h\""
+   },
+   "stackSize": 1048576,
+   "runs": [
+    {
+     "name": "hello",
+     "args": [
+      "-e",
+      "print(string.format('%d %.3f %s', 1 << 40, math.pi, _VERSION))"
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "stdoutContains": [
+       "1099511627776 3.142 Lua 5.4"
+      ]
+     }
+    },
+    {
+     "name": "bench-fib",
+     "args": [
+      "fib.lua",
+      "20"
+     ],
+     "files": [
+      {
+       "from": "ours:bench/fib.lua",
+       "to": "fib.lua"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "stdoutContains": [
+       "fib(20) = 6765"
+      ]
+     }
+    },
+    {
+     "name": "bench-spectral",
+     "args": [
+      "spectral.lua",
+      "50"
+     ],
+     "files": [
+      {
+       "from": "ours:bench/spectral.lua",
+       "to": "spectral.lua"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "stdoutContains": [
+       "spectral(50) = 1.274193837"
+      ]
+     }
+    },
+    {
+     "name": "bench-tables",
+     "args": [
+      "tables.lua",
+      "5000"
+     ],
+     "files": [
+      {
+       "from": "ours:bench/tables.lua",
+       "to": "tables.lua"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "stdoutContains": [
+       "tables(5000): first 78 last 999898 sampled-sum 25954341 keys 4986 found 24"
+      ]
+     }
+    },
+    {
+     "name": "bench-strings",
+     "args": [
+      "strings.lua",
+      "2000"
+     ],
+     "files": [
+      {
+       "from": "ours:bench/strings.lua",
+       "to": "strings.lua"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "stdoutContains": [
+       "strings(2000): length 28270 subs 2000 letters 10154 hash 2909604735 found 1600"
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "notes": [
+  "Two pinned archives from lua.org (their published sums are sha256): the release and its official test suite.",
+  "Oracles: the test suite's own asserts and its closing \"final OK !!!\" (all.lua with _port=true: the stand-alone-interpreter tests in main.lua need os.execute and io.popen, which WASI lacks); lua-T adds the suite's internal test library (ltests.c, LUA_USER_H=\"ltests.h\": the C API, opcode and GC tests); the benchmark scripts' results, checked against gcc's native Lua and against the reference build of lua-nothrow.",
+  "The shadow stack is 1 MB (stackSize): cstack.lua's deep recursion in gsub traps with the default 64 KB. The runs need PATH in the environment (files.lua checks os.getenv).",
+  "On the interpreter and rv32emu the suite runs file by file with _soft=true (the whole suite in one process takes hours there): from 2 s (gengc.lua) to 519 s (locals.lua) on the interpreter; the native engine runs all.lua whole, without _soft."
+ ],
+ "workarounds": [
+  {
+   "define": "LUA_USER_H=\"nothrow.h\" (program lua-nothrow only)",
+   "what": "Lua's error handling without setjmp: a Lua error aborts (nothrow.h)",
+   "why": "clang --target=wasm32 has no setjmp without WebAssembly's exception handling, which apps/wasm does not implement, so the program lua (Lua's own setjmp, the test suite) has no reference build; lua-nothrow is built by both compilers and runs only error-free scripts (hello and the benchmark scripts) against the reference, and is the wasm-clang build of the timing"
+  }
+ ]
+}

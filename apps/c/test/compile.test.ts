@@ -46,6 +46,9 @@ test('errors have file:line:col', () => {
     ['int main(void) { return sizeof(int[-1]); }', /^t\.c:1:\d+: error: .*negative size/],
     ['int main(void) { goto nowhere; }', /^t\.c:1:18: error: use of undeclared label 'nowhere'/],
     ['int main(void) { __builtin_nonexistent(1); return 0; }', /^t\.c:1:18: error: use of unknown builtin '__builtin_nonexistent'/],
+    // a name of Object.prototype is not a library builtin (sema's table is a plain object; CTK-011 rung 8)
+    ['int main(void) { return __builtin_toString(1); }', /^t\.c:1:25: error: use of unknown builtin '__builtin_toString'/],
+    ['typedef int __attribute__((mode(constructor))) T;', /^t\.c:1:\d+: error: __attribute__\(\(mode\(constructor\)\)\) is not supported/],
   ];
   for (const [src, re] of bad)
     assert.throws(
@@ -175,4 +178,72 @@ test('little-endian byte loads and stores become word accesses, unless the store
     int main(void) { uint8_t *p = (uint8_t *)&w; p[0] = w; p[1] = w >> 8; p[2] = w >> 16; p[3] = w >> 24; return w == 0x01020304u; }`;
   assert.ok(ops(alias).includes('i32.store8'));
   assert.equal(run(c(alias).bytes).code, 1);
+});
+
+test("the basic-block scheme's dispatch enters only the entry and the targets of backward jumps", () => {
+  // `again` is the only target of a backward jump; `big`, `done` and the blocks of the ifs are reached by falling
+  // through or by forward branches. A br_table over every block made every block a successor of the loop's head for
+  // the engines (SQLite's sqlite3VdbeExec: 1602 entries, an interference graph too large for apps/wasm's allocator).
+  const src = `int f(int n) {
+      int s = 0, i = 0;
+    again:
+      if (i >= n) goto done;
+      s += i;
+      if (s > 100) goto big;
+      i++;
+      goto again;
+    big:
+      s = -s;
+    done:
+      return s;
+    }
+    int main(void) { return f(10) == 45 && f(20) == -105 && f(0) == 0; }`;
+  for (const opt of [0, 1]) {
+    const r = c(src, { opt });
+    const f = r.funcs.find(f => f.name === 'f')!;
+    const tables = f.body.filter(i => i.op === 'br_table');
+    assert.equal(tables.length, 1, `-O${opt}: one dispatch`);
+    assert.equal(tables[0].labels!.length, 2, `-O${opt}: the dispatch lists block 0 and \`again\`, not every block`);
+    assert.equal(run(r.bytes).code, 1, `-O${opt}`);
+  }
+  // with --goto-all, a function without any goto has a dispatch of one entry
+  const plain = c('int g(int x) { if (x > 2) x = x * 3; else x = -x; return x; } int main(void) { return g(3) + g(-4); }', { gotoAll: true });
+  const g = plain.funcs.find(f => f.name === 'g')!;
+  assert.ok(g.body.filter(i => i.op === 'br_table').every(t => t.labels!.length === 1));
+  assert.equal(run(plain.bytes).code, 13);
+});
+
+test('a dense switch in the basic-block scheme is one br_table when its targets follow it', () => {
+  // `goto` puts vm() in the basic-block scheme; its switch dispatches 8 opcodes (as sqlite3VdbeExec and luaV_execute
+  // do), and the case `9` range and the default are targets too. Before, each case was a compare and a br_if.
+  const src = `static int vm(const unsigned char *code) {
+      int acc = 0, pc = 0;
+    next:
+      switch (code[pc++]) {
+      case 0: return acc;
+      case 1: acc += 1; break;
+      case 2: acc *= 2; break;
+      case 3: acc -= 3; goto next;
+      case 4: acc ^= 4; break;
+      case 5: acc = -acc; break;
+      case 6 ... 8: acc += code[pc - 1]; break;
+      case 10: pc = 0; return acc + 1000;
+      default: return -1;
+      }
+      goto next;
+    }
+    int main(void) {
+      static const unsigned char p[] = {1, 1, 2, 3, 4, 7, 5, 8, 0};
+      static const unsigned char q[] = {1, 9};
+      static const unsigned char r[] = {2, 1, 6, 10};
+      return vm(p) == -4 && vm(q) == -1 && vm(r) == 1007 ? 0 : 1; /* gcc: -4 -1 1007 */
+    }`;
+  for (const opt of [0, 1]) {
+    const r = c(src, { opt });
+    const f = r.funcs.find(f => f.name === 'vm')!;
+    const tables = f.body.filter(i => i.op === 'br_table');
+    assert.ok(tables.some(t => t.labels!.length === 11), `-O${opt}: the switch is a br_table over 0..10`);
+    assert.ok(!f.body.some(i => i.op === 'i32.eq'), `-O${opt}: no compare per case`);
+    assert.equal(run(r.bytes).code, 0, `-O${opt}`);
+  }
 });

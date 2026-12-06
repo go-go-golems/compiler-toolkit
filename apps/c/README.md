@@ -69,7 +69,9 @@ C11, hosted (with the C library) or freestanding (`-nostdlib`), with the GNU ext
   to functions and to arrays, `static`/`extern`/`inline`, `const` (assigning a const object is an error;
   qualifiers of pointed-to types are not checked), `volatile` (accepted, not tracked: no pass removes a memory
   access, but four byte accesses of a little-endian word may become one), `_Alignas`, `_Alignof`, `_Static_assert`, `typeof`, `__attribute__((…))` (`aligned`, `packed`,
-  `visibility`, `export_name`, `import_module`, `import_name`; the rest is parsed and ignored).
+  `visibility`, `export_name`, `import_module`, `import_name`; the rest is parsed and ignored). `_Atomic`, as a
+  qualifier or as the `_Atomic(T)` specifier, is dropped: a module has one thread, so every access is atomic, and
+  `<stdatomic.h>`'s operations are the plain ones.
 - **Initializers**: designated (`.x =`, `[3] =`, GNU ranges `[1 ... 4] =`), brace elision, string literals for char
   arrays, compound literals (static at file scope, in the frame inside functions), static initializers with address
   constants (`&a[2]`, `"abc" + 1`, function addresses) that become data segments and table entries.
@@ -84,7 +86,7 @@ C11, hosted (with the C library) or freestanding (`-nostdlib`), with the GNU ext
   `trunc`, `nearbyint`, `copysign`, `fmin`, `fmax`, `clz`, `ctz`, `popcount`), `bswap16/32/64`, `memcpy`/`memmove`/
   `memset` (to `memory.copy` and `memory.fill`), `expect`, `unreachable`, `trap`, `offsetof`, `va_*`, `constant_p`,
   `types_compatible_p`, `choose_expr`, `prefetch`, `ffs`, `parity`, `clrsb`, `signbit`, `isinf`, `isnan`,
-  `alloca`, `{add,sub,mul}_overflow(_p)`, and the library builtins (`__builtin_memcmp`, `strlen`, `printf`, `abort`,
+  `alloca`, `{add,sub,mul}_overflow(_p)`, `frame_address(0)` (the shadow stack pointer), and the library builtins (`__builtin_memcmp`, `strlen`, `printf`, `abort`,
   …), which call the library.
 - **The preprocessor**: all of C11 6.10 (Prosser's algorithm with hide sets, placemarkers for empty arguments, `#`,
   `##`, variadic macros, `#if` in 64-bit arithmetic, `#include` with `"…"` and `<…>`, `#line`, `_Pragma`), GNU's
@@ -92,8 +94,7 @@ C11, hosted (with the C library) or freestanding (`-nostdlib`), with the GNU ext
   (`__SIZE_TYPE__`, `__INT64_TYPE__`, `__FLT_MAX__`, …) so that headers written for clang work.
 
 Out of scope, each with an error at its line and column: variable-length arrays (ctk-c defines
-`__STDC_NO_VLA__`), `_Complex`, the `_Atomic(T)` type specifier (`_Atomic` as a qualifier is accepted and
-dropped), `_Thread_local`, inline assembly, computed `goto`, `goto` or labels
+`__STDC_NO_VLA__`), `_Complex`, `_Thread_local`, inline assembly, computed `goto`, `goto` or labels
 inside a statement expression, nested functions, local labels, and the GCC attributes that change what a program
 means (`vector_size`, `mode` other than the integer modes QI/HI/SI/DI/byte/word/pointer on an integer type,
 `scalar_storage_order`, `cleanup`, `constructor`, `destructor`, `transparent_union`).
@@ -112,6 +113,7 @@ lines, nothing copied from another libc:
 | `stdlib.h` | `malloc`/`free`/`calloc`/`realloc`/`aligned_alloc` (a boundary-tag allocator with segregated free lists that grows memory), `strtol` and family, `strtod`/`strtof` (correctly rounded, decimal and hex), `atoi`…, `qsort` (a merge sort; heapsort when there is no memory for it), `bsearch`, `rand`, `abs`/`div`…, `atexit`, `exit`, `_Exit`, `abort` (status 134), `getenv` |
 | `stdio.h` | `printf` and every variant (all conversions, flags, `*` widths; floats exact, as glibc prints them), the `scanf` family, buffered streams on WASI's file descriptors: `fopen`/`fdopen`/`freopen`/`fseek(o)`/`ftell(o)`/`getline`/`remove`/`rename`/`tmpfile`/`tmpnam` through `path_open` and the fd calls, `perror` |
 | `unistd.h`, `fcntl.h`, `sys/stat.h`, `sys/types.h` | `open`/`creat`/`read`/`write`/`pread`/`pwrite`/`lseek`/`close`, `unlink`/`rmdir`/`mkdir`/`rename`, `stat`/`fstat`/`lstat`/`access`, `ftruncate`/`truncate`/`fsync`, `fcntl` (F_GETFL…), `isatty`, `getcwd`/`chdir` (the root only), `getpid` and the ids, `sleep`/`usleep`, `sysconf`; paths resolve against WASI's preopened directories (Linux's flag values) |
+| POSIX beyond files (for QuickJS's `std` and `os`) | `setenv`/`unsetenv`/`environ` (read from WASI at the first use), `realpath` (by names: the current directory is "/" and there are no symbolic links), `dirent.h` (`opendir`/`readdir` over `fd_readdir`), `sys/time.h` and `time.h`'s `clock_gettime`/`nanosleep`/`gmtime_r`/`localtime_r` (local time is UTC), `signal.h` (handlers within the program: `signal`, `raise`, `kill` of its own pid), `poll.h` (open descriptors are ready; a timeout is waited on the clock), `pthread.h` (one thread: no `pthread_create`; mutexes, once, keys), `fenv.h` (round to nearest only), `malloc.h`'s `malloc_usable_size`. What WASI cannot do fails as POSIX allows: `fork`/`exec*`/`pipe`/`dup`/`popen` with ENOSYS, `waitpid` with ECHILD, `dlopen` with a `dlerror`, `tcgetattr`/`ioctl` with ENOTTY |
 | `math.h` | all of C11's double functions and their float forms; accuracy measured below |
 | `ctype.h`, `errno.h` (WASI's 77 codes, glibc's messages), `assert.h`, `time.h` (`time`, `clock`, `gmtime`…), `inttypes.h`, `wchar.h` (types and a few functions), `alloca.h` | |
 | `setjmp.h` | `setjmp`/`longjmp`, `_setjmp`/`_longjmp`, `sigsetjmp`/`siglongjmp` (the mask is ignored); `jmp_buf` is 16 bytes, aligned 4; see [setjmp and longjmp](#setjmp-and-longjmp) |
@@ -267,7 +269,7 @@ lowered to basic blocks (`lower` in `codegen.ts`), laid out in source order insi
 ```text
 loop $L
   block $B[n-1] … block $B[1] block $B[0]
-    br_table $B[0] $B[1] … ($state)      ;; dispatch: only reached on entry (state 0) and by backward jumps
+    br_table $B[0] $B[j1] $B[j2] … ($state)   ;; dispatch: only reached on entry (state 0) and by backward jumps
   end  code of block 0
   end  code of block 1
   …
@@ -277,8 +279,13 @@ end
 
 A jump to the next block in the layout is free; a forward jump is a `br` out of the enclosing blocks to the start of
 its target; a backward jump sets `$state` and branches to `$L`, where the `br_table` dispatches. So only backward
-jumps pay for the dispatch. `--goto-all` compiles every function this way, and the test suite runs every program
-both ways, so the scheme is checked by all of it, not only by the programs that use `goto`.
+jumps pay for the dispatch. The dispatch lists only the blocks it can reach — block 0, the targets of backward jumps
+and the blocks where a `setjmp` returns the second time — and `$state` is a block's position in that list: listing
+every block made every block a successor of the loop's head, every local read before it is written live around the
+whole loop, and the native backend's interference graph too large for SQLite's `sqlite3VdbeExec` (CTK-011). A dense
+`switch` in such a function is one `br_table` to its case blocks when they all come after it (the structured switch's
+density rule); otherwise a chain of `br_if`s. `--goto-all` compiles every function this way, and the test suite runs
+every program both ways, so the scheme is checked by all of it, not only by the programs that use `goto`.
 
 ### setjmp and longjmp
 
@@ -288,8 +295,8 @@ tokens) and branches to its function's *pad*, which returns. Each call to a func
 `global.get $jtok; br_if $pad` (two RV32 instructions, `lw; bnez`), so every frame in between returns too. A function
 containing `setjmp` takes a token in its prologue and is compiled in the basic-block scheme; its `setjmp` stores the
 token, the site number and the stack pointer into the `jmp_buf` and ends a basic block, and its pad, when the token is
-its own, restores the stack pointer, sets the value setjmp returns and the state to the site, and branches to the
-dispatch. In `_start` the pad reports a longjmp whose setjmp is no longer active (stderr, exit 134).
+its own, restores the stack pointer, sets the value setjmp returns and the state to the site's entry in the dispatch, and
+branches to the dispatch. In `_start` the pad reports a longjmp whose setjmp is no longer active (stderr, exit 134).
 
 Which functions may unwind is decided on the whole program: those that call `longjmp`, call a function that may
 unwind, or make an indirect call whose signature some address-taken function that may unwind has. Only their calls
@@ -310,7 +317,9 @@ indeterminate). Design, costs, limits and the optimizer passes:
   expressions to `select`, constants moved to the right of commutative operators (so `4 * i` meets the rules
   written `x * c`), masks dropped under byte and halfword stores, `p[0] | p[1] << 8 | p[2] << 16 | p[3] << 24` as
   one unaligned `i32.load` (wasm memory is little-endian), and address arithmetic folded into the offset of a load
-  or store (`i32.load(i32.add(p, 8))` is `i32.load offset=8 (p)`);
+  or store (`i32.load(i32.add(p, 8))` is `i32.load offset=8 (p)`) when the sum cannot wrap: wasm adds the offset
+  without wrapping, so a constant of 1024 or more (a global's address) moves only when the rest is known not to be
+  negative (`G[i + 1]` with i = -1 is `i + (G + 1)`; no object lies below address 1024);
 - **`combine-stores`**, a `.each` pass over statement lists: four adjacent byte stores of `v`, `v >> 8`, `v >> 16`,
   `v >> 24` at consecutive offsets are one unaligned `i32.store`, when neither the address nor `v` reads memory (the
   stores could change what they read). Unlike the four stores, the one store writes nothing when the word straddles

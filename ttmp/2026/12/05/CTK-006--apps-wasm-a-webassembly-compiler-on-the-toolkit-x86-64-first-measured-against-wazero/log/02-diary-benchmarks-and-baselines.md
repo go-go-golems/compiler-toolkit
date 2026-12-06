@@ -16,6 +16,8 @@ RelatedFiles:
       Note: Builds wasm and native objects, checks modules, runs self-tests
     - Path: repo://apps/wasm/bench/driver/native.c
       Note: The native driver and the shared-object contract
+    - Path: repo://apps/wasm/bench/results/2026-12-05-f-2.json
+      Note: The second baseline, matching the current sources
     - Path: repo://apps/wasm/bench/results/2026-12-05-f.json
       Note: The first baseline
     - Path: repo://apps/wasm/bench/run.ts
@@ -24,6 +26,8 @@ RelatedFiles:
       Note: Shared freestanding header of the benchmarks
     - Path: repo://apps/wasm/bench/wazero/main.go
       Note: The wazero harness (compiler and interpreter)
+    - Path: repo://ttmp/2026/12/05/CTK-006--apps-wasm-a-webassembly-compiler-on-the-toolkit-x86-64-first-measured-against-wazero/reference/01-how-wazero-s-amd64-code-differs-from-native.md
+      Note: The answer to design section 7
 ExternalSources: []
 Summary: 'Phase 0 of CTK-006: the benchmark suite (freestanding C), the build script, the native driver, the wazero harness, the first baseline results, and the reading of wazero''s amd64 backend.'
 LastUpdated: 2026-12-05T20:27:49.083932494-05:00
@@ -462,3 +466,87 @@ this step's commit is recorded in Step 6.
 ### Technical details
 - The perf map's names are `[i/N]function:::::Lk` per block. The probe groups them by function and takes the lowest
   address and the highest end.
+
+## Step 6: Smaller modules, a second baseline, and fib's noise
+
+This step removed the `used` attribute from `bench.h`'s `memcpy`/`memmove`/`memset`, so the modules carry them only
+where clang calls them. It then ran the whole suite again: that is the baseline for the current sources, and a
+reproducibility check of the first. The two runs agree (wazero 2.16× then 2.21× native; 1.955× then 1.966×
+native-novec), except fib under wazero (2.33×, then 2.86×). A small experiment showed that fib's noise comes in
+phases within a process and is not Go's asynchronous preemption.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Keep the committed baseline consistent with the sources, and say how reproducible it is.
+**Inferred user intent:** A baseline later phases can trust.
+**Commit (code):** d5c8c45 — "CTK-006: how wazero's amd64 code differs from native (design section 7)" (Step 5);
+this step's commit follows this entry.
+
+### What I did
+- `bench.h`: `__attribute__((visibility("hidden"), used))` → `__attribute__((visibility("hidden")))` on the three
+  functions, and a comment saying why.
+- `node apps/wasm/bench/build.ts`: all self-tests pass. A reader of the `name` section (scratchpad
+  `wasm-names.mjs`) shows the modules shrank by 600–800 bytes (fib 1142 → 357 bytes). matmul and sieve keep `memset`
+  and nbody keeps `memcpy`; the others keep none.
+- Checked the README's claim about clang's wasm features from the `target_features` section: `+mutable-globals`,
+  `+sign-ext`, nothing else.
+- `node apps/wasm/bench/run.ts` again (load average 1.61 → 1.49; 7.4 minutes; exit 0) →
+  `results/2026-12-05-f-2.json` and `.md`.
+- Compared the runs per benchmark. Wrote `scripts/04-fib-wazero-variance.sh`: 15 calls of fib under wazero, with
+  the default runtime and with `GODEBUG=asyncpreemptoff=1`.
+- README: "Baseline results" now shows the second run, compares the two, and explains fib; the reference doc notes
+  the second run.
+
+### Why
+- The first baseline's modules carried unused functions. The hot code is the same, but phase 1's front end and phase
+  2's backend will read these modules, and smaller is easier to debug.
+
+### What worked
+- Every checksum is identical across the two runs.
+- Geometric means, run 1 → run 2:
+  - native-novec / native: 1.103 → 1.126;
+  - wazero / native: 2.156 → 2.214;
+  - wazero / native-novec: 1.955 → 1.966;
+  - interpreter / native: 111.0 → 106.5.
+- wazero's compile time for fib dropped from 0.9 ms to 0.2 ms with the dead functions gone.
+
+### What didn't work
+- fib under wazero is not reproducible to 5 %. Times of the 9 calls:
+  - run 1: `1149 1144 1148 1153 1293 1426 1427 1461 1292`;
+  - run 2: `1244 1301 1764 1740 1551 1358 1371 1934 1786`;
+  - native in the same runs: 550–565 and 538–554.
+- First hypothesis: the stack moves between calls and the 8-byte spills at `0x4(%rsp)` and `0xc(%rsp)` sometimes
+  split cache lines. Refuted by reading: `callEngine.init` (`call_engine.go`, line 112) allocates a 10 KiB stack
+  once, and calls reuse it.
+- Second hypothesis: Go's asynchronous preemption signals. `04-fib-wazero-variance.sh` (load average 0.85):
+  - default: `median 1122 ms; calls: 1115 1125 1113 1146 1127 1118 1103 1122 1116 1148 1122 1120 1137 1146 1209`;
+  - `asyncpreemptoff`: `median 1142 ms; calls: 1130 1137 1131 1139 1147 1142 1128 1134 1136 1333 1515 1403 1322 1362 1423`.
+
+  Not preemption: the slow phase appears with preemption off and is absent in a default run. It looks like
+  interference from other load on the machine, to which wazero's call-heavy code is more sensitive than native's.
+  Calm, fib under wazero is about 2.0–2.05× native.
+
+### What I learned
+- The suite reproduces at the level of geometric means (±3 %) on a shared machine; single ratios below about 5 %
+  apart are noise, and fib under wazero is noisier still.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- Which run is "the baseline": the README shows run 2 (current sources); the reference doc quotes run 1's times and
+  says that run 2 agrees.
+
+### What should be done in the future
+- Rerun the suite on a quiet machine (no other agents) before phase 3's comparisons, and consider more timed calls
+  for fib.
+
+### Code review instructions
+- `git diff d5c8c45 -- apps/wasm/bench/src/bench.h apps/wasm/bench/README.md`.
+- `node apps/wasm/bench/run.ts --render apps/wasm/bench/results/2026-12-05-f-2.json`.
+
+### Technical details
+- Per-benchmark ratios, run 1 → run 2 (wazero / native): fib 2.33 → 2.86, sieve 1.98 → 1.95, matmul 5.93 → 6.07,
+  nbody 2.75 → 2.91, mandelbrot 1.18 → 1.22, fannkuch 1.65 → 1.66, sha256 2.13 → 2.10, chacha20 1.90 → 1.97,
+  crc32 1.39 → 1.37, quicksort 1.54 → 1.50, xorshift64 0.99 → 1.00, jacobi2d 10.56 → 10.91,
+  binary_trees 1.64 → 1.65.

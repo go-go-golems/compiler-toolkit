@@ -252,7 +252,8 @@ times), 2 reload the memory base and length, 2 rematerialize the constant, 5 zer
 spills. Native-novec does the same arithmetic in 10. The other benchmarks show the same picture in proportion to how
 much of their time is memory access in loops. It is widest on jacobi2d (10.6× native) and matmul (5.9×), and
 narrowest on xorshift64 (0.99×), whose loop touches no memory, and mandelbrot (1.18×), which loads nothing in its
-inner loop. fib (2.33×) shows the call costs. Its accumulator loop, the same shape clang gives native, is 17
+inner loop. fib shows the call costs: 2.33× in the first baseline, about 2.0× on a calm machine (its time under wazero
+is the most sensitive to other load; see the bench README). Its accumulator loop, the same shape clang gives native, is 17
 instructions per iteration in wazero against native's 6:
 
 ```text
@@ -295,4 +296,5 @@ native fib prologue:  push %rbp ; push %rbx ; push %rax
   (`objdump -d`) for the same benchmark. No wazero source was changed. Addresses differ from run to run.
 - **Not available:** `perf record`, since `/proc/sys/kernel/perf_event_paranoid` is 4 on this machine and the task
   changes no system settings. So the instruction counts above are static, read from the listings, not sampled.
-- **Times:** `apps/wasm/bench/results/2026-12-05-f.json`.
+- **Times:** `apps/wasm/bench/results/2026-12-05-f.json`, the first baseline. The second,
+  `results/2026-12-05-f-2.json`, agrees: jacobi2d 10.9× native, matmul 6.1×, geometric mean 2.21× against 2.16×.

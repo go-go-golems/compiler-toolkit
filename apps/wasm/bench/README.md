@@ -65,13 +65,14 @@ Sources and conventions:
   `memmove` and `memset` (which clang may call for loops and copies), `bench_sqrt` (`__builtin_sqrt`), and the checksum
   helpers `fold_f64` and `mix32`.
 - Each benchmark exports one function, `bench_run(n)`, and everything else is `static`. `xorshift64` returns 64 bits;
-  the others return 32. Its work is linear in `n` (repetitions, steps or calls), so a time can be scaled by `n`. Every
-  call re-initializes the benchmark's state, so repeated calls return the same checksum.
+  the others return 32. A benchmark's work is linear in `n` (repetitions, steps or calls), so a time can be scaled by
+  `n`. Every call re-initializes the benchmark's state, so repeated calls return the same checksum.
 - Floating-point results are exact and reproducible: no fast-math, and no FMA contraction on either target. A
   vectorized native loop keeps each element's order of operations. So the checksums of f64 benchmarks agree bit for
   bit across engines.
 - `n` was chosen so one native call takes about 0.5 s on the reference machine. `n_interp`, in `benchmarks.ts`, is
-  the smaller argument for the interpreter (about 0.5–2 s per call there).
+  the smaller argument for the interpreter: about 0.7–2 s per call there, except `binary_trees`, whose smallest unit
+  (one round of the whole schedule) takes about 4.5 s.
 - Known-answer self-tests, compiled only with `-DBENCH_SELFTEST`, check that the algorithms are the ones named:
   - SHA-256: `"abc"`, the empty string and a two-block message;
   - ChaCha20: the block function vector of RFC 8439 §2.3.2;
@@ -145,7 +146,7 @@ natively, so the native build touches twice the memory there.
 `results/<date>-<host>.json` holds everything: machine, tools, flags, configuration, and per benchmark and engine the
 driver's JSON line (checksum, every time, median, min, max, and for wazero the compile and instantiation times).
 `results/<date>-<host>.md` holds the tables. A run never overwrites a results file; a second run on the same day gets
-`-2`. The first results file is committed as the baseline for later phases.
+`-2`. The baseline results are committed for later phases (see [Baseline results](#baseline-results)).
 
 ## Plugging in a compiler
 
@@ -177,15 +178,30 @@ object by hand:
 `out/bench-native DIR/fib.so 1000 --runs 9 --warmup 1 --name fib --engine ours` (add `--result i64` for
 `xorshift64`).
 
-## First results
+## Baseline results
 
-The baseline, `results/2026-12-05-f.json` (and `.md`), from the reference machine with other work running (load
-average about 1.5–2). Across the 9 timed calls of an engine, the spread (max − min) was 2–40 % of the median. The
-spread comes from one-sided outliers, so the medians are stable, but differences under about 5 % between two engines
-are within noise: on benchmarks that do not vectorize, native and native-novec differ by that much in both directions.
+Two full runs on 2026-12-05 on the reference machine, with other work running (load average about 1.5–2):
+
+- `results/2026-12-05-f.json` (and `.md`), the first;
+- `results/2026-12-05-f-2.json`, the second, shown below. It matches the current sources: between the two runs,
+  `bench.h` stopped marking `memcpy`, `memmove` and `memset` as `used`, so the modules no longer carry unused copies.
+  The code of every `bench_run` is unchanged, and so are all checksums.
+
+The two runs agree. The geometric mean of wazero's compiler is 2.16× native in the first and 2.21× in the second,
+1.96× and 1.97× native-novec. Per benchmark, the ratios agree within about 5 %, except fib under wazero (2.33×, then
+2.86×).
+
+Across the 9 timed calls of an engine, the spread (max − min) is 2–40 % of the median. The outliers are one-sided
+(slow calls), so medians hold, but differences under about 5 % between two engines are within noise. On benchmarks
+that do not vectorize, native and native-novec differ by that much in both directions.
+
+fib under wazero is the noisiest, and its noise comes in phases. `scripts/04-fib-wazero-variance.sh` in the ticket
+showed one process steady at 1.10–1.15 s per call, and another going from 1.13 s to 1.32–1.52 s halfway through. That
+is interference from other load, not Go's asynchronous preemption (`GODEBUG=asyncpreemptoff=1` did not change it).
+On a calm machine, fib under wazero is about 2.0× native.
 
 - **Machine:** 11th Gen Intel(R) Core(TM) i7-1165G7 @ 2.80GHz, 8 threads, 63 GiB; Ubuntu 24.04.2 LTS, kernel 6.8.0-151-generic.
-- **CPU frequency:** driver intel_pstate, governor powersave, EPP balance_performance, turbo enabled. Load average at start 1.96 1.21 1.36, at end 1.61 1.48 1.42.
+- **CPU frequency:** driver intel_pstate, governor powersave, EPP balance_performance, turbo enabled. Load average at start 1.61 1.52 1.42, at end 1.49 1.52 1.46.
 - **Tools:** Ubuntu clang version 18.1.3 (1ubuntu1); LLD 20.1.5; go version go1.25.5 linux/amd64; wazero v1.9.0; node v24.18.0.
 - **Method:** each time is the median of 9 timed calls of `bench_run(n)` after 1 untimed warm-up call(s), in a fresh process per engine and benchmark; wazero's interpreter makes 3 timed calls at the smaller n_interp. Compilation and instantiation are not timed in the call times. Every engine's checksum agrees with native's: yes.
 
@@ -193,19 +209,19 @@ are within noise: on benchmarks that do not vectorize, native and native-novec d
 
 | benchmark | n | native | native-novec | wazero-compiler | wazero-interpreter* | wazero compile |
 |---|---:|---:|---:|---:|---:|---:|
-| fib | 1000 | 554 | 583 | 1292 | ≈86211 | 0.9 |
-| sieve | 32 | 642 | 669 | 1269 | ≈61922 | 0.8 |
-| matmul | 140 | 631 | 1038 | 3741 | ≈286260 | 0.9 |
-| nbody | 11000000 | 612 | 656 | 1686 | ≈106962 | 1.3 |
-| mandelbrot | 96 | 570 | 556 | 675 | ≈34714 | 0.7 |
-| fannkuch | 30 | 499 | 565 | 823 | ≈37373 | 1.4 |
-| sha256 | 7500 | 598 | 578 | 1272 | ≈97529 | 1.1 |
-| chacha20 | 22000 | 562 | 561 | 1067 | ≈112719 | 1.0 |
-| crc32 | 17000 | 535 | 519 | 745 | ≈33532 | 0.7 |
-| quicksort | 34 | 564 | 539 | 867 | ≈25335 | 1.2 |
-| xorshift64 | 200000000 | 489 | 479 | 485 | ≈34143 | 0.6 |
-| jacobi2d | 2250 | 616 | 1164 | 6500 | ≈266954 | 1.0 |
-| binary_trees | 10 | 535 | 542 | 877 | ≈44614 | 1.2 |
+| fib | 1000 | 543 | 577 | 1551 | ≈104990 | 0.2 |
+| sieve | 32 | 637 | 675 | 1244 | ≈61899 | 0.6 |
+| matmul | 140 | 614 | 1088 | 3726 | ≈277820 | 0.6 |
+| nbody | 11000000 | 590 | 646 | 1720 | ≈103447 | 1.1 |
+| mandelbrot | 96 | 552 | 556 | 676 | ≈33209 | 0.3 |
+| fannkuch | 30 | 493 | 531 | 816 | ≈36791 | 1.0 |
+| sha256 | 7500 | 582 | 614 | 1222 | ≈91766 | 0.8 |
+| chacha20 | 22000 | 542 | 537 | 1067 | ≈112272 | 0.5 |
+| crc32 | 17000 | 512 | 508 | 701 | ≈33577 | 0.3 |
+| quicksort | 34 | 562 | 556 | 843 | ≈25208 | 0.6 |
+| xorshift64 | 200000000 | 471 | 469 | 471 | ≈34345 | 0.2 |
+| jacobi2d | 2250 | 603 | 1158 | 6583 | ≈274216 | 0.6 |
+| binary_trees | 10 | 550 | 552 | 910 | ≈44782 | 0.8 |
 
 \* The interpreter ran `bench_run(n_interp)`; its time is scaled by n / n_interp (work is linear in n).
 
@@ -213,20 +229,20 @@ are within noise: on benchmarks that do not vectorize, native and native-novec d
 
 | benchmark | native-novec | wazero-compiler | wazero-interpreter |
 |---|---:|---:|---:|
-| fib | 1.05 | 2.33 | 139.32 |
-| sieve | 1.04 | 1.98 | 95.73 |
-| matmul | 1.65 | 5.93 | 374.13 |
-| nbody | 1.07 | 2.75 | 166.96 |
-| mandelbrot | 0.98 | 1.18 | 55.34 |
-| fannkuch | 1.13 | 1.65 | 74.86 |
-| sha256 | 0.97 | 2.13 | 139.51 |
-| chacha20 | 1.00 | 1.90 | 190.94 |
-| crc32 | 0.97 | 1.39 | 54.83 |
-| quicksort | 0.96 | 1.54 | 43.56 |
-| xorshift64 | 0.98 | 0.99 | 56.72 |
-| jacobi2d | 1.89 | 10.56 | 379.92 |
-| binary_trees | 1.01 | 1.64 | 81.78 |
-| **geometric mean** | **1.10** | **2.16** | **110.97** |
+| fib | 1.06 | 2.86 | 87.81 |
+| sieve | 1.06 | 1.95 | 88.69 |
+| matmul | 1.77 | 6.07 | 433.90 |
+| nbody | 1.09 | 2.91 | 167.45 |
+| mandelbrot | 1.01 | 1.22 | 54.22 |
+| fannkuch | 1.08 | 1.66 | 74.88 |
+| sha256 | 1.05 | 2.10 | 146.64 |
+| chacha20 | 0.99 | 1.97 | 187.24 |
+| crc32 | 0.99 | 1.37 | 44.60 |
+| quicksort | 0.99 | 1.50 | 44.32 |
+| xorshift64 | 1.00 | 1.00 | 63.32 |
+| jacobi2d | 1.92 | 10.91 | 348.03 |
+| binary_trees | 1.00 | 1.65 | 82.13 |
+| **geometric mean** | **1.13** | **2.21** | **106.46** |
 
 The interpreter is compared with native at the same n_interp.
 
@@ -234,30 +250,33 @@ The interpreter is compared with native at the same n_interp.
 
 | benchmark | native | native-novec |
 |---|---:|---:|
-| fib | 0.43 | 0.45 |
-| sieve | 0.51 | 0.53 |
-| matmul | 0.17 | 0.28 |
-| nbody | 0.36 | 0.39 |
-| mandelbrot | 0.84 | 0.82 |
-| fannkuch | 0.61 | 0.69 |
-| sha256 | 0.47 | 0.45 |
-| chacha20 | 0.53 | 0.53 |
-| crc32 | 0.72 | 0.70 |
-| quicksort | 0.65 | 0.62 |
-| xorshift64 | 1.01 | 0.99 |
+| fib | 0.35 | 0.37 |
+| sieve | 0.51 | 0.54 |
+| matmul | 0.16 | 0.29 |
+| nbody | 0.34 | 0.38 |
+| mandelbrot | 0.82 | 0.82 |
+| fannkuch | 0.60 | 0.65 |
+| sha256 | 0.48 | 0.50 |
+| chacha20 | 0.51 | 0.50 |
+| crc32 | 0.73 | 0.72 |
+| quicksort | 0.67 | 0.66 |
+| xorshift64 | 1.00 | 1.00 |
 | jacobi2d | 0.09 | 0.18 |
-| binary_trees | 0.61 | 0.62 |
-| **geometric mean** | **0.46** | **0.51** |
+| binary_trees | 0.60 | 0.61 |
+| **geometric mean** | **0.45** | **0.51** |
 
 What the baseline says:
 
-- **wazero's compiler takes 2.16× native's time** (geometric mean), and about 1.96× native-novec's. That is the bar
-  for phase 3: at or below wazero means a geometric mean at or below 1.00 in the last table's terms.
-- It is close to native where a loop lives in registers: xorshift64 (0.99×), mandelbrot (1.18×), crc32 (1.39×).
-- It is furthest where every iteration loads and stores through linear memory: jacobi2d (10.6× native, 5.6×
-  native-novec) and matmul (5.9×, 3.6×). Vectorization explains at most the native/novec part of that gap.
-- Calls cost it about 2.3× (fib).
-- The interpreter is about 110× native: a sanity reference only.
+- **wazero's compiler takes 2.2× native's time** (geometric mean), and about 1.97× native-novec's. That is the bar
+  for phase 3: at or below wazero means a geometric mean at or below 1.00 in the last table.
+- It is close to native where a loop lives in registers: xorshift64 (1.00×), mandelbrot (1.22×), crc32 (1.37×).
+- It is furthest where every iteration loads and stores through linear memory: jacobi2d (10.9× native, 5.7×
+  native-novec) and matmul (6.1×, 3.4×). Vectorization explains only the native/novec part of that gap.
+- Calls cost it about 2–2.9× (fib; see above).
+- The interpreter is about 105–110× native: a sanity reference only.
 
 Why wazero pays what it pays is read from its source and its generated code in the ticket's reference document,
 [How wazero's amd64 code differs from native](../../../ttmp/2026/12/05/CTK-006--apps-wasm-a-webassembly-compiler-on-the-toolkit-x86-64-first-measured-against-wazero/reference/01-how-wazero-s-amd64-code-differs-from-native.md).
+In short: an explicit bounds check on every memory access (no guard region), the memory base and length reloaded at
+every loop header, two context pointers per function, a stack check and a frame pointer in every prologue, and no
+LICM, GVN or constant folding.

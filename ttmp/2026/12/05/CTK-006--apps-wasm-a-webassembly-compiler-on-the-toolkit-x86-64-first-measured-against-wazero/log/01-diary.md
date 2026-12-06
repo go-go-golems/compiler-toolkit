@@ -93,3 +93,70 @@ standard input language, before targeting the P4.
 
 ### Technical details
 - Probe files: the session scratch directory `wasmprobe/` (not kept).
+
+## Step 2: Phase 1 verified; the phase 1 vault report
+
+The front-end agent reported phase 1 finished (commits `7e9d8ef`, `6cafcc1`, `3941a30`, `369ee17`; its diary is
+`log/02-diary-front-end.md`). I checked its results myself, then wrote the phase 1 report for the go-go-parc vault, as
+the user asked after the phases had started. Phase 0 was still running its second benchmark pass at this point.
+
+### Prompt Context
+**User prompt (verbatim):** "After each phase,  write a detailed project report for the obsidian vault as a deep dive
+technical analysis blog post using a textbook writing style (no analogies, see skill).      \n Commit and push the
+bsidian vault when done (go-go-parc vault)."
+**Assistant interpretation:** One textbook-style report per phase, in the vault, committed and pushed, after the
+phase's results are verified.
+**Inferred user intent:** A durable, readable record of each phase's design and evidence.
+**Commit (code):** this step's commit (the ticket script and this entry).
+
+### What I did
+- `cd apps/wasm && npm run -s spec`: `v1: 18830 passed, 0 failed, 430 skipped …, 0 refused with another message`;
+  `v2: 27343 passed, 0 failed, 602 skipped …, 1 refused with another message`; 57 `simd_*` scripts out of scope;
+  6.35 s wall (`npm run -s spec  6.37s user 1.19s system 119% cpu 6.352 total`).
+- `npm test` in `apps/wasm`: `ℹ tests 58 / ℹ pass 58 / ℹ fail 0`, twice (plain and `TK_CHECKS=1`).
+- `git diff --stat 2773102..HEAD -- packages`: empty (no toolkit change).
+- For the report: compiled `sum.c` (a pointer loop) with `clang --target=wasm32 -O1 -fno-unroll-loops -fno-vectorize`
+  and rust-lld; printed its instructions with the new ticket script `scripts/04-print-instructions.ts` and its IR with
+  `npm run wasm -- ir sum.wasm sum`; counted the IR's ops (194, of which 186 have an `eval`); verified the i64→f32
+  double-rounding example (`2^60 + 2^36 + 1`: `fround(Number(v))` = 2^60, `f32.convert_i64_s` = 2^60 + 2^37).
+- Timed the interpreter: `fib(25)` 465.2 ms, `fib(20)` 60.1 ms (`npm run wasm -- run fib.wasm fib N`).
+- Wrote and pushed the report (see Evidence below).
+
+### Why
+- The report cites numbers I reproduced, not only the agent's.
+
+### What worked
+- Every number in the agent's report reproduced.
+
+### What didn't work
+- My first draft of the report had five wrong statements, found by checking before committing:
+  - it computed calls per `fib` call from the naive recursion (242,785 calls for `fib(25)`). The IR shows clang turned
+    the second recursive call into a loop, so `fib(25)` makes 121,393 calls and `fib(35)` 14,930,352 (checked with a JS
+    model of the loop). The ratio to wazero (about 1,700) was unaffected.
+  - It said `verifySSA` checks edge arguments against parameters; `packages/toolkit/src/std/passes.ts` checks
+    terminators, use lists and dominance only.
+  - It described `Math.round(-0.5)` as a difference from `nearest` (both give −0); the real difference is ties
+    (`Math.round(2.5)` = 3, nearest = 2).
+  - It said `Math.min` must be guarded for NaN (it returns NaN already); the code guards anyway.
+  - It invented a flag byte (`0x81`) for the limits-flag message; replaced by what the diary records.
+
+### What I learned
+- clang `-O2` for wasm32 turns doubly recursive `fib` into one recursive call inside a loop; call-count arithmetic on
+  `fib` benchmarks must use the compiled form.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- N/A
+
+### What should be done in the future
+- Phase 0's report when its run finishes; then phase 2 on the merged branches.
+
+### Code review instructions
+- `node --conditions=ctk-source ttmp/…/scripts/04-print-instructions.ts <module.wasm> <function index>`.
+
+### Technical details
+- Vault report: `go-go-parc/Projects/2026/12/05/PROJECT REPORT - compiler-toolkit - Wasm Phase 1 - A WebAssembly
+  Front End with Exact Semantics, SSA on Block Parameters and the Spec Suite on an IR Interpreter - A Technical Deep
+  Dive.md`.

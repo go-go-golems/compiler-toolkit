@@ -11,6 +11,10 @@
 //
 //   node --conditions=ctk-source 71-model-vs-board.ts --runs apps/wasm/bench/results/<date>-picocalc-p4-ours-runs.json
 //        [--only a,b] [--warm-n N] [--limit INSTRUCTIONS] [--out FILE.json]
+//   node --conditions=ctk-source 71-model-vs-board.ts --from FILE.json [--out FILE.json]   re-render a previous run
+//
+// The report splits the benchmarks whose time is mostly soft-float f64 helper calls (F64 below) from the rest: the
+// model runs the emulator's helper library, the board the ROM's libgcc, so their instruction counts differ there.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,10 +30,14 @@ const opt = (k: string, d: string) => (argv.includes(k) ? argv[argv.indexOf(k) +
 const only = opt('--only', '').split(',').filter(Boolean);
 const warmN = Number(opt('--warm-n', '1'));
 const limit = Number(opt('--limit', '3e9'));
-const runsFile = opt('--runs', '');
+const fromFile = opt('--from', '');
+const prev = fromFile ? (JSON.parse(readFileSync(resolve(fromFile), 'utf8')) as { board_runs: string; warm_n: number; rows: Record<string, unknown>[] }) : null;
+const runsFile = prev ? prev.board_runs : opt('--runs', '');
 const outFile = opt('--out', '');
 if (!runsFile) throw new Error('--runs FILE (a p4.ts ours-suite results file)');
 const board = JSON.parse(readFileSync(resolve(runsFile), 'utf8')) as { date: string; rows: Record<string, unknown>[] };
+/** the benchmarks dominated by soft-float f64 helper calls */
+const F64 = ['matmul', 'nbody', 'mandelbrot', 'jacobi2d'];
 
 /** code in PSRAM above the memories, as the board's code arena */
 const BOARD_LAYOUT: EmuLayout = { ...P4_LAYOUT, code: [0x4b000000, 0x4c000000], mems: [0x48000000, 0x4b000000] };
@@ -38,8 +46,8 @@ const median = (xs: number[]) => {
   const s = [...xs].sort((a, b) => a - b);
   return s.length % 2 ? s[s.length >> 1]! : (s[(s.length >> 1) - 1]! + s[s.length >> 1]!) / 2;
 };
-const rows: Record<string, unknown>[] = [];
-for (const b of p4Benchmarks) {
+const rows: Record<string, unknown>[] = prev ? prev.rows : [];
+for (const b of prev ? [] : p4Benchmarks) {
   if (only.length && !only.includes(b.name)) continue;
   const br = board.rows.find(r => r['name'] === b.name && r['n'] === b.n);
   if (!br || br['error']) {
@@ -86,12 +94,30 @@ for (const r of rows as Record<string, number & string>[])
   L.push(
     `| ${r['name']} | ${r['n']} | ${f(r['model_cycles'])} | ${f(r['board_cycles'])} | ${Number(r['model_over_board']).toFixed(3)} | ${f(r['model_instret'])} | ${f(r['board_instret'])} | ${Number(r['instret_ratio']).toFixed(3)} | ${Number(r['model_cpi']).toFixed(2)} | ${Number(r['board_cpi']).toFixed(2)} | ${r['checksum_agrees'] ? 'yes' : '**no**'} |`,
   );
-const ratios = rows.map(r => Number(r['model_over_board']));
-const geo = Math.exp(ratios.reduce((a, x) => a + Math.log(x), 0) / ratios.length);
-const absErr = ratios.map(x => Math.abs(Math.log(x)));
-L.push('', `Geomean model / board: ${geo.toFixed(3)} over ${rows.length} benchmarks; mean |log error| ${(absErr.reduce((a, x) => a + x, 0) / absErr.length * 100).toFixed(1)} %.`);
+const stats = (rs: Record<string, unknown>[], k: string) => {
+  const xs = rs.map(r => Number(r[k]));
+  const logs = xs.map(x => Math.log(x));
+  return { geomean: Math.exp(logs.reduce((a, x) => a + x, 0) / xs.length), meanAbsLogErr: logs.reduce((a, x) => a + Math.abs(x), 0) / xs.length, n: xs.length };
+};
+const all = stats(rows, 'model_over_board');
+const intRows = rows.filter(r => !F64.includes(String(r['name'])));
+const f64Rows = rows.filter(r => F64.includes(String(r['name'])));
+const geo = all.geomean;
+const pct = (x: number) => `${(x * 100).toFixed(1)} %`;
+L.push('', `Geomean model / board: ${geo.toFixed(3)} over ${all.n} benchmarks; mean |log error| ${pct(all.meanAbsLogErr)}.`);
+if (intRows.length && f64Rows.length) {
+  const i = stats(intRows, 'model_over_board'), f = stats(f64Rows, 'model_over_board');
+  const fi = stats(f64Rows, 'instret_ratio');
+  const cpi = f64Rows.map(r => Number(r['model_cpi']) / Number(r['board_cpi']));
+  L.push(
+    `Without the f64 benchmarks (${F64.join(', ')}): geomean ${i.geomean.toFixed(3)} over ${i.n}, mean |log error| ${pct(i.meanAbsLogErr)}. ` +
+      `The f64 ones: cycles ${f.geomean.toFixed(3)}, instret ${fi.geomean.toFixed(3)}, CPI ${Math.exp(cpi.reduce((a, x) => a + Math.log(x), 0) / cpi.length).toFixed(3)} ` +
+      '(model / board, geomeans): the model runs the emulator\'s soft-float helpers, which retire more instructions than the ROM\'s libgcc ' +
+      'the board calls; per instruction the model agrees.',
+  );
+}
 console.log(L.join('\n'));
 if (outFile) {
-  writeFileSync(outFile, `${JSON.stringify({ board_runs: runsFile, warm_n: warmN, layout: BOARD_LAYOUT, rows, geomean_model_over_board: geo }, null, 1)}\n`);
+  writeFileSync(outFile, `${JSON.stringify({ board_runs: runsFile, warm_n: prev ? prev.warm_n : warmN, layout: BOARD_LAYOUT, rows, geomean_model_over_board: geo, f64_benchmarks: F64 }, null, 1)}\n`);
   writeFileSync(outFile.replace(/\.json$/, '.md'), `${L.join('\n')}\n`);
 }

@@ -19,6 +19,7 @@ import { uploadImage, wCall, wGet, wInst } from '../../p4/host/wasmrt.ts';
 import type { CallResult } from '../../p4/host/wasmrt.ts';
 import { compileRv32Image } from '../backend/rv32/compile.ts';
 import { TRAP_MESSAGES } from '../backend/rv32/emu.ts';
+import { TRAP } from '../backend/rv32/abi.ts';
 import { RV32_ABI_HASH } from '../backend/rv32/module.ts';
 import type { ImageMeta } from '../backend/rv32/module.ts';
 import { CompileError } from '../module.ts';
@@ -130,7 +131,11 @@ export function runScriptRv32Board(name: string, opts: Rv32BoardOptions): Script
       r.notes.push(`${name}:${c.line} ${c.type}: expected "${c.text}", got "${actual}"`);
     }
   };
-  const trapMessage = (code: number) => TRAP_MESSAGES[code] ?? `trap ${code}`;
+  /** emu.ts's message for a trap: element traps carry the element's index */
+  const trapMessage = (code: number, index: number) => {
+    const msg = TRAP_MESSAGES[code] ?? `trap ${code}`;
+    return code === TRAP.undefinedElement || code === TRAP.uninitializedElement ? `${msg} ${index}` : msg;
+  };
   /** the action's result bits; throws BoardTrap for a trap */
   const act = (c: Command): bigint[] => {
     const a = c.action!;
@@ -146,7 +151,7 @@ export function runScriptRv32Board(name: string, opts: Rv32BoardOptions): Script
       const args = (a.args ?? []).map(argBits);
       res = board(() => wCall(p, inst.id, `#${ex[0]}`, args));
     }
-    if (res.kind === 'trap') throw new BoardTrap(trapMessage(res.code));
+    if (res.kind === 'trap') throw new BoardTrap(trapMessage(res.code, res.index));
     if (res.kind === 'error') throw new Error(res.message);
     return res.values;
   };
@@ -168,7 +173,7 @@ export function runScriptRv32Board(name: string, opts: Rv32BoardOptions): Script
             current = inst;
             if (c.name) named.set(c.name, inst);
             r.passed++;
-          } else fail(c, `${c.filename}: ${res.kind === 'trap' ? `trap: ${trapMessage(res.code)}` : res.message}`);
+          } else fail(c, `${c.filename}: ${res.kind === 'trap' ? `trap: ${trapMessage(res.code, res.index)}` : res.message}`);
           break;
         }
         case 'register': {
@@ -227,8 +232,8 @@ export function runScriptRv32Board(name: string, opts: Rv32BoardOptions): Script
           const { res } = instantiate(c.filename!);
           if (res.kind === 'ok') fail(c, `${c.filename} was instantiated, expected "${c.text}"`);
           else if (c.type === 'assert_unlinkable' && res.kind === 'link') refused(c, res.message);
-          else if (c.type === 'assert_uninstantiable' && res.kind === 'trap') refused(c, trapMessage(res.code));
-          else fail(c, `${c.filename}: ${res.kind === 'trap' ? `trap: ${trapMessage(res.code)}` : `${res.kind}: ${res.message}`}`);
+          else if (c.type === 'assert_uninstantiable' && res.kind === 'trap') refused(c, trapMessage(res.code, res.index));
+          else fail(c, `${c.filename}: ${res.kind === 'trap' ? `trap: ${trapMessage(res.code, res.index)}` : `${res.kind}: ${res.message}`}`);
           break;
         }
         default:

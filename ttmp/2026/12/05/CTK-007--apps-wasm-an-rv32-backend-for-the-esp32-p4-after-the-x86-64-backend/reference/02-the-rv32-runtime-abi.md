@@ -122,10 +122,12 @@ contexts, and the caller picks the values up when the call through the function 
 the memory's size, so no other call needs a reload (helpers and the other runtime calls preserve s9-s11).
 
 This works for both runtimes: the emulator runtime may move a memory when it grows (it updates `membase` in every
-context), and the P4 runtime keeps the base fixed (R0: 64 KiB PSRAM pages mapped on demand into one reserved window
-at a fixed virtual address, existing data intact), so there only `memsize`/`memlimit` change and the s11 reload is
-redundant: one `lw` after each grow and each call through a function object, which R4 may drop under a fixed-base
-flag in the ABI hash.
+context), and the P4 runtime (`apps/wasm/p4/firmware/main/wasmrt.c`, R3) maps 64 KiB PSRAM pages on demand into a
+fixed-base slot of one reserved MMU window, so a grow inside the slot changes only `memsize`/`memlimit`. A memory
+that outgrows its slot (a `(memory 1)` without a maximum grown by 306 pages, as `call.wast` does) is moved to a new
+slot: the same physical pages mapped at the new address, `membase` updated in every context. So the s11 reload is
+needed on the P4 too; R4 could drop it only with slots as large as the declared maximum (a fixed-base flag in the
+ABI hash) and a window that holds them.
 
 ### Calling conventions
 

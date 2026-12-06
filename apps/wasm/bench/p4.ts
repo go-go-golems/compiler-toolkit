@@ -39,6 +39,9 @@ export const p4Defines = (b: P4Benchmark): string[] =>
 // ms per unit of n: fib 21.0, sieve 4275, matmul 8794, nbody 0.1217, mandelbrot 4362, fannkuch 270, sha256 3.68,
 // chacha20 1.389, crc32 0.514, quicksort 194, xorshift64 0.0001004, jacobi2d 1110 (n = 1, with the grid's
 // initialization), binary_trees 1015.
+// Calibration at the P4 sizes (R3, 2026-12-06, firmware p4wasm v0.2.0-62-gad52972-dirty, warm-up 1, median of 3, two
+// n each to separate the per-call initialization): matmul 431.7 per product + 17.7, mandelbrot 272.5 per image,
+// quicksort 17.30 per sort, jacobi2d 22.35 per step + 24.7 (CTK-007 diary 06).
 export const p4Benchmarks: readonly P4Benchmark[] = [
   { name: 'fib', n: 48, result: 'i32', workingSet: 'stack (28 frames)', memory: 'registers',
     why: '21.0 ms per fib(27|28) call: 48 calls are about 1.0 s' },
@@ -46,13 +49,12 @@ export const p4Benchmarks: readonly P4Benchmark[] = [
     why: 'one 8 Mi sieve takes 4.3 s, already above 1 s: the deliberate PSRAM-bound benchmark (every pass over the ' +
       'flags misses L2)' },
   { name: 'matmul', n: 2, result: 'i32', workingSet: '3 x 72 KiB of doubles', memory: 'L2', defines: { N: 96 },
-    why: 'N = 96 (R3): the three matrices fit L2; one product is 0.88 M soft-float multiply-adds, about 0.46 s by the ' +
-      'N = 256 rate (8.8 s for 16.8 M): 2 products (calibrated on the board in diary 06)' },
+    why: 'N = 96 (R3): the three matrices nearly fit L2 (8.6 k L2 data misses per call); 432 ms per product of 0.88 M ' +
+      'soft-float multiply-adds plus 18 ms of initialization: 2 products are 0.88 s, 3 would be 1.31 s' },
   { name: 'nbody', n: 8000, result: 'i32', workingSet: '5 bodies (280 bytes)', memory: 'registers',
     why: '0.122 ms per step (soft-float f64, sqrt from libm): 8000 steps are about 0.97 s' },
   { name: 'mandelbrot', n: 4, result: 'i32', workingSet: 'none (registers)', memory: 'registers', defines: { W: 64 },
-    why: 'W = 64 (R3): one 64x64 image is a sixteenth of the 4.4 s 256x256 one, about 0.27 s of soft-float f64: 4 ' +
-      'images (calibrated on the board in diary 06)' },
+    why: 'W = 64 (R3): 272 ms per 64x64 image of soft-float f64 (a sixteenth of the 256x256 one): 4 images are 1.09 s' },
   { name: 'fannkuch', n: 4, result: 'i32', workingSet: 'three 10-int arrays', memory: 'L1',
     why: '270 ms per fannkuch(9): 4 are about 1.08 s' },
   { name: 'sha256', n: 270, result: 'i32', workingSet: '16 KiB buffer', memory: 'L1',
@@ -61,14 +63,13 @@ export const p4Benchmarks: readonly P4Benchmark[] = [
     why: '1.39 ms per 16 KiB encryption: 720 are about 1.0 s' },
   { name: 'crc32', n: 1950, result: 'i32', workingSet: '16 KiB buffer + 1 KiB table', memory: 'L1',
     why: '0.514 ms per 16 KiB CRC: 1950 are about 1.0 s' },
-  { name: 'quicksort', n: 50, result: 'i32', workingSet: '128 KiB of u32', memory: 'L2', defines: { LEN: 32768 },
-    why: 'LEN = 32 Ki (R3): the array fits L2; a sort is about a tenth of the 194 ms 256 Ki one (n log n): 50 sorts ' +
-      '(calibrated on the board in diary 06)' },
+  { name: 'quicksort', n: 58, result: 'i32', workingSet: '128 KiB of u32', memory: 'L2', defines: { LEN: 32768 },
+    why: 'LEN = 32 Ki (R3): the array fits L2 (no L2 data misses); 17.3 ms per sort: 58 sorts are 1.0 s' },
   { name: 'xorshift64', n: 10_000_000, result: 'i64', workingSet: 'none (registers)', memory: 'registers',
     why: '100 ns per 64-bit step (i64 multiply in 32-bit halves): 10 M steps are about 1.0 s' },
-  { name: 'jacobi2d', n: 25, result: 'i32', workingSet: '2 x 72 KiB of doubles', memory: 'L2', defines: { N: 96 },
-    why: 'N = 96 (R3): both grids fit L2; a time step is 2 x 94 x 94 points, about 35 ms by the N = 512 rate: 25 ' +
-      'steps (calibrated on the board in diary 06)' },
+  { name: 'jacobi2d', n: 44, result: 'i32', workingSet: '2 x 72 KiB of doubles', memory: 'L2', defines: { N: 96 },
+    why: 'N = 96 (R3): both grids fit L2 (no L2 data misses); 22.4 ms per time step (2 x 94 x 94 points) plus 25 ms of ' +
+      'initialization: 44 steps are 1.01 s' },
   { name: 'binary_trees', n: 1, result: 'i32', workingSet: '~2 MiB of 8-byte nodes (8 MiB arena)', memory: 'PSRAM',
     why: 'one round of the depth-16 schedule takes 1.0 s: n = 1' },
 ];

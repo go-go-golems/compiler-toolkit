@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { addImm, fmovImm, logicalImm, movImm } from '../src/backend/a64/imm.ts';
@@ -73,6 +73,8 @@ const SCRIPTS: [suite: 'v1' | 'v2', name: string][] = [
   ['v1', 'i32'], ['v1', 'i64'], ['v1', 'f32'], ['v1', 'f64'], ['v1', 'conversions'],
   ['v1', 'address'], ['v1', 'memory_trap'], ['v1', 'call_indirect'], ['v1', 'br_table'], ['v1', 'select'], ['v1', 'left-to-right'],
   ['v2', 'bulk'], ['v2', 'table_copy'], ['v2', 'func'], ['v2', 'conversions'], ['v2', 'simd_address'],
+  // NEON: every SIMD script (each SIMD instruction appears in one)
+  ...readdirSync(specDir('v2')).filter(f => /^simd_.*\.json$/.test(f)).map(f => ['v2', f.slice(0, -5)] as ['v2', string]),
 ];
 
 test('a64: spec modules compile to text that assembles, both builds', { skip: as ? false : 'no AArch64 assembler' }, () => {
@@ -88,7 +90,7 @@ test('a64: spec modules compile to text that assembles, both builds', { skip: as
         try {
           asm = compileWasm(new Uint8Array(readFileSync(join(dir, file))), { features: FEATURES[suite], checked, target: 'a64', verify: true, name: file }).asm;
         } catch (e) {
-          if (e instanceof UnsupportedError) continue; // SIMD until the AArch64 lowering has it
+          if (e instanceof UnsupportedError) continue; // modules every engine refuses (none expected)
           throw e;
         }
         const s = join(work, `${suite}-${file}${checked ? '.checked' : ''}.s`);

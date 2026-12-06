@@ -201,3 +201,107 @@ SIMD scripts' modules are "unsupported" until A4). Every benchmark's checksum ag
 
 ### Technical details
 - Run times on bling (4 A725 cores, `--jobs 4`): the whole v1 natively in about 2 minutes.
+
+## Step 3: The byte-identity gate is dropped (coordinator message)
+
+The coordinator passed on a change of rules from the user: "the output of the program should stay correct, but the
+binaries themselves can change anyway we want." From now on, x86-64's and RV32's assembler text staying
+byte-identical is no longer a gate when I touch shared code; I may change shared backend code where AArch64 needs it.
+What stays: `npm test`, the spec suites on native x86-64 and rv32-emu at their counts, the benchmark checksums, and a
+diary note whenever a shared change moves x86-64's or RV32's performance. I keep `scripts/02-x64-rv32-identity.ts`
+as a cheap way to see *whether* a shared change touched x86-64 or RV32 output (and so whether their spec suites and
+timings need a rerun), not as a pass/fail gate.
+
+### Evidence and commits
+- The A1 commit (0f5bacb, Step 2) was still made under the old rule: identical to `various/identity-base.txt`.
+
+### Noteworthy decisions or failures
+- N/A
+
+### Remaining requirements and next action
+- A4 (NEON), then the timed runs (A3), which started as `results/a1-run1.json` on bling.
+
+## Step 4: A4, SIMD on NEON — the whole v2 suite, 52811 passed, on the first run
+
+`a64/simd.ts` now has a rule for every one of the 236 SIMD instructions (234 in the table; `v128.load` and
+`v128.store` are plain `ldr q`/`str q` in emit.ts). With it the AArch64 build passes the whole spec suite on bling,
+plain and checked: v1 18830 and v2 52811 passed, 0 failed — x86-64's counts exactly. `npm test` on bling, where the
+native tests (simd-x64.test.ts's lane-wise differential tests included) now run AArch64 code: 247 of 247 in both
+modes. The SIMD benchmark modules compile and agree with native's checksums in both builds.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Phase A4: the NEON lowering, the v128 spec scripts and SIMD tests on bling.
+**Inferred user intent:** The AArch64 backend at parity with x86-64, SIMD included.
+**Commit (code):** see the commit after this step — "apps/wasm: NEON lowering of every SIMD instruction on AArch64"
+
+### What I did
+- `a64/simd.ts`, the table keyed by wasm name (as `x64/simd.ts`), each rule a result class, an optional tied
+  operand or early-clobber flag, and an emit function. Most rules are one NEON instruction, three-operand.
+- The special cases:
+  - shuffles: a one-operand shuffle that is a `dup` of one lane or a `rev16/32/64` is that instruction; any
+    shuffle that is one of `zip1/zip2/uzp1/uzp2/trn1/trn2` (four lane sizes) or `ext #k`, on (a, b) or (b, a), is
+    that instruction; the rest is `tbl` with the 16 indices as a constant (two operands: copied to v30, v31, the
+    consecutive pair tbl needs);
+  - swizzle is `tbl` exactly (an index ≥ 16 gives 0 in both);
+  - popcnt is `cnt`;
+  - bitmask: `sshr #lanebits-1` (all-ones or zero per lane), `and` with the lane weights 1, 2, 4, …, `addv`; for
+    i8x16 the high eight bytes are first interleaved with the low (`ext #8`, `zip1`) so one `addv h` sums both bytes;
+    i64x2 by `ushr #63` and two lane moves;
+  - any_true: `umaxp` of the 32-bit lanes, then the low 64 bits tested; all_true: `cmeq #0` first, the inverse test;
+  - saturating conversions: `fcvtzs/fcvtzu` saturate and give 0 for NaN, as `trunc_sat` must; the f64x2 forms then
+    narrow with `sqxtn/uqxtn`, which saturate again to 32 bits and zero the upper lanes;
+  - min/max: `fmin/fmax` already give NaN for a NaN lane and order -0 below +0 (x86-64 needs 8 instructions);
+    pmin/pmax (`b < a ? b : a`) are `fcmgt` and `bsl`;
+  - shifts: a constant count modulo the lane width is one `shl/sshr/ushr`; a register count is masked, `dup`-ed and,
+    for right shifts, negated: `sshl/ushl` by a negative amount shift right;
+  - i64x2.mul (no NEON instruction): `rev64`, `mul .4s`, `addp` for the two cross products, `shll #32`, `umlal` of
+    the low halves;
+  - q15mulr_sat_s is `sqrdmulh` exactly; dot is `smull`, `smull2`, `addp`; narrow is `sqxtn/sqxtun` and their `2`
+    forms; extmul, extend and extadd_pairwise are `smull/umull(2)`, `sxtl/uxtl(2)`, `saddlp/uaddlp`;
+  - memory forms (address in x16): `ldr d` + `sxtl/uxtl` for load8x8 etc., `ld1r` for the splats, `ldr s/d` for the
+    zero-extending loads, `ld1 {v.b}[k]`/`st1 {v.b}[k]` for the lane accesses.
+- `test/a64.test.ts` now assembles the modules of every `simd_*` spec script too (both builds).
+- `scripts/03-bench-checksums.sh` checks the SIMD modules' builds (`ours+simd`, `ours-checked+simd`).
+- `scripts/05-suite.sh`: the one-command suite against bling (sync, npm test, spec v1+v2 plain and checked,
+  bench:build, checksums), a summary line per step.
+
+### Why
+- One table per target, keyed by wasm name, as x86-64's: the selection (`a64/select.ts`) was already written
+  against it in A1 and only needed the rules.
+
+### What worked
+- First run: `scripts/01-bling.sh npm run spec:a64 -- v2 --jobs 4` → `v2: 52811 passed, 0 failed, 1112 skipped …, 2
+  refused with another message`. `--checked`: the same.
+- `scripts/05-suite.sh`: `ok npm-test: ℹ pass 247 ℹ fail 0 ℹ pass 247 ℹ fail 0`; `ok spec-plain: v1: 18830 passed,
+  0 failed … v2: 52811 passed, 0 failed`; `ok spec-checked:` the same; `ok bench-build`; `ok checksums`.
+- Locally: `npm test -w apps/wasm` 247/247 both modes (it runs `npm run check`, tsc, first; there is no root
+  `check` script: `npm run check` at the root printed `npm error Missing script: "check"`).
+- Coverage check: every name in `opcodes.ts`'s `FD_OPS` has a rule (a one-off script, 236 names, none missing).
+
+### What didn't work
+- N/A on bling. Locally the first version of the a64 test named scripts that do not exist in wazero's copy
+  (`ENOENT … simd_load_lane.json`); it now takes every `simd_*.json` from the directory.
+
+### What I learned
+- NEON's semantics line up with wasm's far better than SSE's: min/max, saturating truncation, swizzle and q15mulr are
+  single instructions, where x86-64's rules need 3 to 8.
+
+### What was tricky to build
+- `tbl` with two table registers needs them consecutive (`{v30.16b, v31.16b}`); copying both operands there first also
+  means the result can share a register with either operand, so the shuffle needs no early-clobber.
+- The i8x16 bitmask: `addv` over bytes would overflow past 255, so the 16 weighted bytes are interleaved into 8
+  halfwords (low byte from lanes 0-7, high byte from lanes 8-15) and summed as halfwords.
+
+### What warrants a second pair of eyes
+- `v128.any_true`/`all_true` read the low 64 bits of `umaxp`'s result through x16; correct because `umaxp v.4s` of a
+  register with itself puts the maxima of lane pairs (0,1) and (2,3) in lanes 0 and 1.
+
+### What should be done in the future
+- chacha20's SIMD module is slower than its scalar one at small n (13 ms vs 5 ms): look at it with the timed run.
+
+### Code review instructions
+- `apps/wasm/src/backend/a64/simd.ts`; run `scripts/05-suite.sh` from this machine.
+
+### Technical details
+- The 05-suite run took about 9 minutes on 4 A725 cores.

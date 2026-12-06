@@ -131,16 +131,22 @@ stdin:1:60: Inconsistent extent
                                                                ^
 ```
 
-The bounds check decides only when the distance between an index's range and its axis is a constant. A read
-whose bound depends on the shape symbols is accepted unchecked. The workbench's parser has the same gap. In the
-program below, `i < M` but `x` has `N` elements. With `N = 1` and `M = 3`, the read runs past the end of `x`, and
-the evaluator gives NaN for the elements it cannot read:
+A bound that depends on the shape symbols must be proven for every value the symbols can take when the read runs.
+Each symbol is the length of an input axis, so it is at least 0, and the read runs only when every loop around it
+does, so each binder's extent is at least 1. The parser proves the bound from these facts by Fourier-Motzkin
+elimination, and refuses what it cannot prove, because nothing checks a read at run time. In the program below,
+`i < M` but `x` has `N` elements; with `N = 1` and `M = 3` the read would run past the end of `x`:
 
-<!-- output: echo 'fn f(x: f32[N], w: f32[M]): f32[M] { y[i]: f32[M] = x[i+0] + w[i]; return y; }' | npx tix - --eval 'x=[1]' --eval 'w=[1, 2, 3]' -->
+<!-- output: echo 'fn f(x: f32[N], w: f32[M]): f32[M] { y[i]: f32[M] = x[i+0] + w[i]; return y; }' | npx tix - 2>&1 -->
 ```text
-$ echo 'fn f(x: f32[N], w: f32[M]): f32[M] { y[i]: f32[M] = x[i+0] + w[i]; return y; }' | npx tix - --eval 'x=[1]' --eval 'w=[1, 2, 3]'
-y: f32[3] = [2, NaN, NaN]
+$ echo 'fn f(x: f32[N], w: f32[M]): f32[M] { y[i]: f32[M] = x[i+0] + w[i]; return y; }' | npx tix - 2>&1
+stdin:1:55: Index not proven inside axis: highest M - 1, axis N
+    fn f(x: f32[N], w: f32[M]): f32[M] { y[i]: f32[M] = x[i+0] + w[i]; return y; }
+                                                          ^
 ```
+
+The same read is proven when `x` is declared with `2*N` elements and `i < N`: its highest index, `N - 1`, is below
+`2*N` for every `N`.
 
 ### Indices are explicit
 
@@ -1057,8 +1063,8 @@ CTK-004's scripts 01 and 02 made from the workbench's own output. This check run
 <!-- output: npm test 2>&1 | grep -E '^ℹ (tests|pass|fail) ' -->
 ```text
 $ npm test 2>&1 | grep -E '^ℹ (tests|pass|fail) '
-ℹ tests 30
-ℹ pass 30
+ℹ tests 31
+ℹ pass 31
 ℹ fail 0
 ```
 

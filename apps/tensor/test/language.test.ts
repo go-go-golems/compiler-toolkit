@@ -19,7 +19,8 @@ test('every operation, input and literal rounds at the selected precision', () =
 });
 
 test('lexicographic reductions, explicit grouping and nested binder scope', () => {
-  const s = (body: string) => 'fn f(x:f32[1,D,D]):f32[1]{ y[i]=' + body + ';return y;}';
+  // the last axis has 2 elements, so x[i,a,1] is inside it for every D (on an axis of D it is not, for D = 1)
+  const s = (body: string) => 'fn f(x:f32[1,D,2]):f32[1]{ y[i]=' + body + ';return y;}';
   const x = input([1, 2, 2], [2 ** 24, 1, -(2 ** 24), 1]);
   assert.equal(run(s('sum(a,b)x[i,a,b]'), x).data[0], 1);
   assert.equal(run(s('sum(b,a)x[i,a,b]'), x).data[0], 2);
@@ -30,7 +31,8 @@ test('lexicographic reductions, explicit grouping and nested binder scope', () =
   const r = Math.fround;
   assert.equal(run(avg('sum(k) x[i,k]/D'), row).data[0], r(r(r(1 / 3) + r(2 / 3)) + r(4 / 3)));
   assert.equal(run(avg('(sum(k) x[i,k])/D'), row).data[0], r(7 / 3));
-  assert.equal(run(avg('max(D,D)-1+x[i,0]'), row).data[0], 3);
+  // max(D,D) followed by '-' is the binary max; x[i,0] would not be proven inside x (D may be 0)
+  assert.equal(run(avg('max(D,D)-1+(max(k) x[i,k])'), row).data[0], 6);
 });
 
 test('zero extents, empty reductions and shape values', () => {
@@ -74,6 +76,27 @@ test('invalid programs give source coordinates', () => {
     });
   }
   assert.throws(() => parse('fn f(x:f32[N+1]):f32[N]{return x;}'), /^TixSyntaxError: 1:\d+|1:\d+/);
+});
+
+test('a read whose bound depends on the shape symbols must be proven inside its axis', () => {
+  const rejected = (s: string, message: RegExp) =>
+    assert.throws(() => parse(s), (e: unknown) => {
+      assert.ok(e instanceof TixSyntaxError, String(e));
+      assert.match(e.message, message, s);
+      return true;
+    });
+  // with N = 3 the last element reads x[4]: the review's example (PR #2)
+  rejected('fn f(x:f32[N]):f32[N]{y[i]=x[i]+x[2*i];return y;}', /^1:35 Index not proven inside axis: highest 2\*N - 2, axis N$/);
+  rejected('fn f(x:f32[N]):f32[N]{y[i]=x[i]+x[-i];return y;}', /^1:35 Index not proven inside axis: lowest -N \+ 1$/);
+  // i < M, but x has N elements
+  rejected('fn f(x:f32[N],w:f32[M]):f32[M]{y[i]:f32[M]=x[i+0]+w[i];return y;}', /Index not proven inside axis: highest M - 1, axis N$/);
+  // D may be 0, and then x[i,0] does not exist
+  rejected('fn f(x:f32[1,D]):f32[1]{y[i]=x[i,0];return y;}', /Index not proven inside axis: highest 0, axis D$/);
+  // proven: i < N reads at most x[N-1] of 2*N elements; x[i,a,0] runs only when the loop over a < D does, so D >= 1
+  const wide = parse('fn f(x:f32[2*N],w:f32[N]):f32[N]{y[i]=w[i]+x[i+0];return y;}').fn('f');
+  assert.deepEqual(evaluate(wide, { x: input([4], [1, 2, 3, 4]), w: input([2], [10, 20]) }).data, Float32Array.of(11, 22));
+  const first = 'fn f(x:f32[1,D,D]):f32[1]{y[i]=max(a) x[i,a,0];return y;}';
+  assert.deepEqual(run(first, input([1, 2, 2], [1, 2, 3, 4])).data, Float32Array.of(3));
 });
 
 test('statements are IR values with their source location', () => {

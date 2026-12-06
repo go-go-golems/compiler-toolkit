@@ -13,5 +13,5 @@
 - [x] README as a showcase (diary Step 5); script 03 regenerates and checks its outputs and excerpts
 
 ## Open
-- [ ] Decide on the bounds-check gap inherited from the workbench: a read whose bound depends on the shape symbols is not checked (diary Step 5)
+- [x] Decide on the bounds-check gap inherited from the workbench: a read whose bound depends on the shape symbols is not checked (diary Step 5). Closed after the PR #2 review: such a read must be proven inside its axis, or it is refused (`03-diary-review-fixes.md` Step 2)
 - [ ] Measured autotuning by GPU time (optional): time the `SchedulePlan` alternatives with `runCuda({benchmark, timed})`

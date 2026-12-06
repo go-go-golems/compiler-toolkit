@@ -12,7 +12,7 @@
 //
 // The parser is the workbench's (src/tensor/parser.ts), with the JSON tree it built replaced by builder calls.
 import type { BuilderOfIR } from '@go-go-golems/compiler-toolkit';
-import { add, constant, plain, variable, type Affine } from './affine.ts';
+import { add, constant, plain, provenNonNegative, signedText, variable, type Affine } from './affine.ts';
 import { Tix, type Axis, type Tensor, type TixModule, type TixValue } from './ir.ts';
 
 interface Token {
@@ -78,6 +78,16 @@ function checkBounds({ index, extent, token, binders }: Access) {
   }
   if ((!lo.terms.length && lo.constant < 0) || (!excess.terms.length && excess.constant >= 0))
     fail(token, 'Index outside axis');
+  // A bound that depends on the shape symbols must hold for every value they can take when the read runs: each symbol
+  // is the length of an input axis (>= 0), and the read runs only when every loop around it does (each binder's
+  // extent >= 1). What cannot be proven is refused; nothing checks it at run time.
+  if (!lo.terms.length && !excess.terms.length) return;
+  const loops = [...binders.values()].map(b => add(b.dim!, constant(-1)));
+  const symbols = new Set([lo, excess, ...loops].flatMap(f => f.terms.map(([n]) => n)));
+  const facts = [...loops, ...[...symbols].map(variable)];
+  if (!provenNonNegative(lo, facts)) fail(token, `Index not proven inside axis: lowest ${signedText(lo)}`);
+  if (!provenNonNegative(add(constant(-1), excess, -1), facts))
+    fail(token, `Index not proven inside axis: highest ${signedText(hi)}, axis ${signedText(extent)}`);
 }
 
 /** Parse Tix source into a new Tix module. `file` prefixes the source positions values record. */

@@ -49,6 +49,43 @@ export const text = (a: Affine) =>
     ...a.terms.map(([n, k]) => (k === 1 ? n : `${k}*${n}`)),
     ...(a.constant || !a.terms.length ? [a.constant] : []),
   ].join(' + ');
+/** How an error message prints a form: `2*N - 2`, `-N + 1`. */
+export const signedText = (a: Affine) =>
+  [...a.terms, ...(a.constant || !a.terms.length ? [['', a.constant] as [string, number]] : [])]
+    .map(([n, k], i) => {
+      const m = Math.abs(k),
+        term = !n ? String(m) : m === 1 ? n : `${m}*${n}`;
+      return (k < 0 ? (i ? ' - ' : '-') : i ? ' + ' : '') + term;
+    })
+    .join('');
+
+// ---- proofs ----
+
+/**
+ * Whether `goal >= 0` wherever every form of `facts` is `>= 0`. Fourier–Motzkin elimination over the rationals: the
+ * facts together with `goal <= -1` are projected onto fewer and fewer variables, until only constants remain, and the
+ * goal is proven when one of them is negative (the system has no solution). A proof over the rationals holds over the
+ * integers. A goal it cannot prove is reported unproven, also when the arithmetic would overflow or the system grow
+ * past a few thousand forms.
+ */
+export function provenNonNegative(goal: Affine, facts: readonly Affine[]): boolean {
+  let system = [add(constant(-1), goal, -1), ...facts];
+  const names = new Set(system.flatMap(f => f.terms.map(([n]) => n)));
+  try {
+    for (const name of names) {
+      const k = (f: Affine) => f.terms.find(([n]) => n === name)?.[1] ?? 0;
+      const above = system.filter(f => k(f) > 0),
+        below = system.filter(f => k(f) < 0);
+      system = system.filter(f => !k(f));
+      // each pair, scaled so that `name` cancels, with positive multipliers
+      for (const p of above) for (const q of below) system.push(add(add(constant(0), p, -k(q)), q, k(p)));
+      if (system.length > 4096) return false;
+    }
+  } catch {
+    return false; // Affine integer overflow
+  }
+  return system.some(f => f.constant < 0);
+}
 
 // ---- dependence distances ----
 

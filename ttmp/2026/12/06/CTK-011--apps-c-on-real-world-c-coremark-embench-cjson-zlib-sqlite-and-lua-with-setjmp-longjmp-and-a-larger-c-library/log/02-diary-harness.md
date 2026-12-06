@@ -745,3 +745,31 @@ The results JSON (`timings.json`, one entry per program and build; `ms` the five
 {"project":"zlib","program":"zbench","build":"ctk-c","median":2260.5,"ms":[2708.6,2306.3,2260.5,2258.7,2248.6]}
 ]
 ```
+
+## Step 10: Gates after the merge, on uu — all at the baseline
+
+Every gate after merging `ctk-008/c`, run on uu (`17-uu.sh … harness`): `18-uu-gates.sh harness` (npm ci, `npm test`
+in every workspace, the wasm spec suites on five engines), then CTK-008's c-testsuite, torture and benchmark checksums.
+
+### Evidence and commits
+- `npm test exit 0` in every workspace (apps/c 126 pass, 0 fail, in both modes; apps/wasm 192).
+- Spec: v1 18830 passed, 0 failed; v2 27343 passed, 0 failed, on the interpreter, native, native --checked, rv32,
+  rv32-emu.
+- `03-bench-checksums.ts`: `all checksums equal clang's`.
+- c-testsuite (`--jobs 10`): interp 216 (00040 timeout, known), native 217, rv32emu 217; the three refusals (00207,
+  00213, 00219). 00187, which writes a file, passes again with the corpus runner's file systems.
+- Torture (`--engines interp,native --jobs 10`): 1455 and 1455; failures 20021127-1, bitfld-3, pr32244-1, pr34971
+  (abort) and pr67037 (trap), as before.
+- Commits since Step 6: b8cdcf3 (time step), 43e9fe5 (absolute work directory, CPU_MHZ=2000, timings).
+
+### Noteworthy decisions or failures
+- First attempt at c-testsuite and torture on uu: `syscall: 'scandir', path: '/home/manuel/code/wesen/go-go-golems/
+  compiler-toolkit-wt/_third_party/c-testsuite/tests/single-exec'` — CTK-008's 12/13 scripts default to the laptop's
+  path; on uu they need `--dir ~/ctk-uu/_third_party/…`.
+- My mistake: I sent the coordinator the head commit as `5bb7f1d` in a message written in parallel with the commit,
+  before the hash existed; the real one is 43e9fe5. Corrected in a second message right away.
+
+### Remaining requirements and next action
+- Board: the firmware's WASI needs the file calls for files.c, stdio.c, posix.c (coordinator).
+- ctk-c performance outliers (wikisort, nsichneu, cubic); clang's `__multi3` for the reference; `__attribute__((weak))`
+  (ignored today; cJSON's Unity works around it with tests/unity_setup.c); `dirent.h`.

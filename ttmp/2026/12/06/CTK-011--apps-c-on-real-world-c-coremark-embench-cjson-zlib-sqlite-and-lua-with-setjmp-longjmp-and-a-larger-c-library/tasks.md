@@ -17,8 +17,9 @@
 - [x] Rungs 1–4 pass on interp, native, rv32emu and agree with the reference (zlib: fixed by PR #7's evaluation-order
   fix, merged); 2 Embench references do not link (clang's __multi3, __extenddftf2)
 - [x] `time` step (gcc, clang, clang→wasm32, ctk-c on x86-64; manifest `workload`); scripts/02-time-on-uu.sh
-- [ ] Timed runs of rungs 1–4 on uu's reserved CPU; results in the diary
-- [ ] Gates after the merge of ctk-008/c (uu)
+- [x] Timed runs of rungs 1–4 on uu's reserved CPU; results in the diary (Step 9)
+- [x] Gates after the merge of ctk-008/c (uu): npm test, spec ×5, c-testsuite 216/217/217, torture 1455/1455, bench checksums
+- [ ] Follow-ups: ctk-c slow on Embench wikisort (6.2× gcc) and nsichneu (2.3×); `__multi3` for the reference; `weak`; `dirent.h`
 - [ ] Board: the P4 firmware's WASI has no file calls; a program that opens files does not link there (coordinator)
 
 ## P2 setjmp (agent, `ctk-011/sjlj`)

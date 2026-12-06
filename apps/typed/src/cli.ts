@@ -4,6 +4,7 @@
 //
 //   -p, --pipeline NAME   r0 (default: the project's pipeline), O1, O2, speed, …, or passes: cfg,fold,dce
 //   --pipelines           list the pipelines; --passes lists the passes
+//   --tape                print the front end's tape: each function's stack code
 //   --ir                  print the program after the front end (r0) and after the pipeline
 //   --stages              print the program after each pass that changed it
 //   --ssa                 print the single-assignment view of the optimized program (phis, definitions, reads)
@@ -12,19 +13,21 @@
 //   --fn NAME             print only function NAME (with --ir, --stages, --ssa, --rv32, --regs, --listing)
 //   --listing             print the image's assembly
 //   -o, --out FILE        write the image: FILE (the code) and FILE.json (entries and signatures)
-//   --run FN ARGS…        run FN on the image and in the evaluator (i32 arguments; f32 as 1.5f)
-//   --check               every function: the image agrees with the evaluator on 40 cases
+//   --run FN ARGS…        run FN on the image and in the evaluator (i32 arguments, f32 as 1.5, buffers as [1,2,3])
+//   --check               every function on 40 cases: the program agrees with r0 (the evaluator), and the image
+//                         agrees with the evaluator
 //
 // Errors in the program print as `file:line:col: message` and exit with status 1.
 
-import { writeFileSync } from 'node:fs';
-import { readProject, CompileError } from './project.ts';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { readProject, CompileError, frontEnd } from './project.ts';
 import { compiler } from './compiler.ts';
 import { PASSES, PIPELINES } from './passes/pipelines.ts';
-import { evaluate } from './eval.ts';
+import { evaluate, Memory } from './eval.ts';
 import { allocationText, runImage, type Rv32Image } from './backend/index.ts';
 import { ssa, type SsaView } from './passes/analyses.ts';
-import { imageAgrees } from './check.ts';
+import { imageAgrees, programAgrees } from './check.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { formatF32, toBits } from './f32.ts';
 import { localName, metaOf, stmtsOf, treeOf, type TypedModule } from './ir.ts';
@@ -53,7 +56,10 @@ function main(argv: string[]): number {
     return 0;
   }
   if (!path) {
-    console.error('usage: typed <project dir | file.typed> [-p pipeline] [--ir] [--stages] [--rv32] [--listing] [-o file] [--check] [--run fn args…]');
+    console.error(
+      'usage: typed <project dir | file.typed> [-p pipeline | -p pass,pass] [--tape] [--ir] [--stages] [--ssa] [--rv32] [--regs]\n' +
+        '             [--listing] [--fn name] [-o file] [--check] [--run fn args…] | --pipelines | --passes',
+    );
     return 2;
   }
   const project = readProject(path);
@@ -74,6 +80,14 @@ function main(argv: string[]): number {
     }
     throw e;
   }
+  if (opts.tape) {
+    const lines: string[] = [];
+    for (const f of frontEnd(project).functions) {
+      lines.push(`fn ${f.name}(${f.paramNames.join(', ')}) locals ${f.locals.map(l => l.name).join(' ')}`);
+      for (const o of f.operations) lines.push(`  ${String(o.ordinal).padStart(3)}  ${o.op} ${o.operands.join(' ')}`);
+    }
+    console.log(typeof opts.fn === 'string' ? onlyFn(lines.join('\n'), opts.fn) : lines.join('\n'));
+  }
   const show = (text: string) => console.log(typeof opts.fn === 'string' ? onlyFn(text, opts.fn) : text);
   const opt = build.get('optimized') as { module: TypedModule; steps: { pass: string; changed: boolean; text?: string }[] };
   if (opts.ir) show(`;; ${project.id} at r0\n${build.get('r0')}\n`);
@@ -86,21 +100,36 @@ function main(argv: string[]): number {
   const img = build.get('image') as Rv32Image;
   if (opts.listing) show(build.get('listing') as string);
   if (typeof opts.out === 'string') {
+    mkdirSync(dirname(opts.out), { recursive: true });
     writeFileSync(opts.out, img.code);
     writeFileSync(opts.out + '.json', JSON.stringify({ program: img.program, entries: img.entries, fns: img.fns }, null, 2) + '\n');
     console.error(`wrote ${opts.out} (${img.code.length} bytes) and ${opts.out}.json`);
   }
   if (opts.check) {
-    const r = imageAgrees(opt.module, img);
-    console.log(`check (${pipeline}): ${r.agree} agree, ${r.inconclusive} inconclusive, ${r.failures.length} failures of ${r.cases}`);
-    for (const f of r.failures) console.log('  ' + f);
-    if (r.failures.length) return 1;
+    // the meaning: the optimized program against r0, in the evaluator; then the image against the evaluator
+    const reports = [
+      ['meaning', pipeline === 'r0' ? null : programAgrees(build.get('r0') as TypedModule, opt.module)],
+      ['image', imageAgrees(opt.module, img)],
+    ] as const;
+    let failed = false;
+    for (const [what, r] of reports) {
+      if (!r) continue;
+      const failures = r.cases - r.agree - r.inconclusive;
+      console.log(`${what} (${pipeline}): ${r.agree} agree, ${r.inconclusive} inconclusive, ${failures} failures of ${r.cases}`);
+      for (const f of r.failures) console.log('  ' + f);
+      if (failures > r.failures.length) console.log(`  … and ${failures - r.failures.length} more`);
+      if (failures) failed = true;
+    }
+    if (failed) return 1;
   }
   if (run) {
     const [fn, ...rest] = run;
     const f = opt.module.fn(fn);
     const params = metaOf(f).sig.params;
-    const args = rest.map((x, i) => (params[i] === 'f32' ? toBits(parseFloat(x)) : parseInt(x, 10) | 0));
+    const M = new Memory();
+    const args = rest.map((x, i) =>
+      x.startsWith('[') ? M.buffer(JSON.parse(x), `arg${i}`) : params[i] === 'f32' ? toBits(parseFloat(x)) : parseInt(x, 10) | 0,
+    );
     const show = (r: ReturnType<typeof evaluate>) =>
       r.trap
         ? `trap (${r.trap})`
@@ -109,13 +138,13 @@ function main(argv: string[]): number {
           : metaOf(f).sig.result === 'f32'
             ? formatF32(r.result as number)
             : String(r.result);
-    const mem = new Uint8Array(1024);
+    const mem = M.bytes.slice(0, Math.max(1024, M.top));
     const e = evaluate(opt.module, fn, args, mem);
     const g = runImage(img, fn, args, mem, { limit: 1e9 });
     console.log(`evaluator: ${show(e)}  (${e.steps} statements)`);
     console.log(`image:     ${show(g)}  (${g.steps} instructions)`);
   }
-  if (!opts.ir && !opts.stages && !opts.ssa && !opts.rv32 && !opts.regs && !opts.listing && !opts.out && !opts.check && !run)
+  if (!opts.tape && !opts.ir && !opts.stages && !opts.ssa && !opts.rv32 && !opts.regs && !opts.listing && !opts.out && !opts.check && !run)
     console.log(
       `${project.id}: ${opt.module.fns.length} functions, pipeline ${pipeline}, image ${img.code.length} bytes`,
     );

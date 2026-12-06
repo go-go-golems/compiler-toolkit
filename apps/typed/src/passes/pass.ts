@@ -19,22 +19,30 @@ export interface TypedPass {
 
 const revision = (mod: TypedModule) => mod.fns.reduce((n, f) => n + f.revision, 0) + mod.fns.length * 1e9;
 
-export function fnPass(name: string, about: string, body: (f: TypedFn, mod: TypedModule) => boolean): TypedPass {
+/**
+ * a pass run on each function: `body(f, mod, analyses)` says whether it changed f. `needs` names the analyses the body
+ * reads (`tk.pass(…).needs`): each is computed for f's revision when the body first reads it.
+ */
+export function fnPass<A extends Record<string, any> = {}>(
+  name: string,
+  about: string,
+  body: (f: TypedFn, mod: TypedModule, analyses: A) => boolean,
+  needs?: { [K in keyof A]: unknown },
+): TypedPass {
   let mod!: TypedModule;
   let changed = false;
-  const p = tk
-    .pass(name)
-    .about(about)
-    .run((f: any) => {
-      if (body(f as TypedFn, mod)) changed = true;
-    });
+  let p: any = tk.pass(name).about(about);
+  if (needs) p = p.needs(needs);
+  p.run((f: any, a: any) => {
+    if (body(f as TypedFn, mod, a as A)) changed = true;
+  });
   return {
     name,
     about,
     apply(m) {
       mod = m;
       changed = false;
-      m.apply(p as any);
+      m.apply(p);
       return changed;
     },
   };

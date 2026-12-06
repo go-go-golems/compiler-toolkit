@@ -36,7 +36,17 @@ import {
 } from '../ir.ts';
 import { F32_FOLDABLE, F32_OPERANDS, F32_RESULT, f32Op } from '../f32.ts';
 import { fnPass, rulesPass, type TypedPass } from './pass.ts';
-import { liveness, ranges, reaching, readsOf, ssa, type LiveView, type RangeView, type ReachView, type SsaView } from './analyses.ts';
+import {
+  liveness,
+  ranges,
+  reaching,
+  readsOf,
+  ssa,
+  type LiveView,
+  type RangeView,
+  type ReachView,
+  type SsaView,
+} from './analyses.ts';
 
 // ------------------------------------------------------------------ helpers shared by the passes
 
@@ -78,13 +88,12 @@ const b$ = (f: TypedFn, at: TypedValue | TypedBlock) => f.builder(at as any) as 
 const isPow2 = (n: number) => n > 0 && (n & (n - 1)) === 0;
 const log2 = (n: number) => 31 - Math.clz32(n);
 const MIN = -2147483648;
-const get = <T>(f: TypedFn, a: unknown) => f.get(a as any) as T;
 
 // ------------------------------------------------------------------ cfg
 
 function cfgBody(f: TypedFn): boolean {
   let changed = false;
-  for (let again = true; again; ) {
+  for (let again = true; again;) {
     again = false;
     // a branch on a constant, or with both arms the same and a pure condition, is a jump
     for (const b of f.blocks as TypedBlock[]) {
@@ -153,13 +162,39 @@ export const cfg = fnPass(
 
 // ------------------------------------------------------------------ fold and simplify (tk.rules)
 
-const FOLDABLE = ['add', 'sub', 'mul', 'and', 'or', 'xor', 'shl', 'shr', 'shru', 'eq', 'ne', 'lt', 'gt', 'le', 'ge', 'ltu', 'geu', 'gtu', 'leu', 'div', 'rem', 'divu', 'remu'];
+const FOLDABLE = [
+  'add',
+  'sub',
+  'mul',
+  'and',
+  'or',
+  'xor',
+  'shl',
+  'shr',
+  'shru',
+  'eq',
+  'ne',
+  'lt',
+  'gt',
+  'le',
+  'ge',
+  'ltu',
+  'geu',
+  'gtu',
+  'leu',
+  'div',
+  'rem',
+  'divu',
+  'remu',
+];
 const F32_UNARY_FROM_I32 = new Set(['i2f', 'u2f', 'bits2f']); // operand an i32 constant
 const F32_UNARY_FROM_F32 = new Set(['fneg', 'fabs', 'fsqrt', 'f2bits']);
 
 export const foldRules = (() => {
   const r = tk.rules('fold', Typed) as any;
-  r.rule('eqz').match('eqz(const x)').to(({ x }: any, b: any) => b.const({ value: +(x === 0) }));
+  r.rule('eqz')
+    .match('eqz(const x)')
+    .to(({ x }: any, b: any) => b.const({ value: +(x === 0) }));
   for (const k of FOLDABLE)
     r.rule(k)
       .match(`${k}(const x, const y)`)
@@ -169,13 +204,17 @@ export const foldRules = (() => {
         return true;
       })
       .to(({ x, y }: any, b: any) => b.const({ value: binop(k, x, y) }));
-  const constOf = (k: string, n: number, b: any) => (F32_RESULT.has(k) ? b.fconst({ bits: n | 0 }) : b.const({ value: n | 0 }));
+  const constOf = (k: string, n: number, b: any) =>
+    F32_RESULT.has(k) ? b.fconst({ bits: n | 0 }) : b.const({ value: n | 0 });
   for (const k of F32_FOLDABLE) {
     if (F32_UNARY_FROM_I32.has(k) || F32_UNARY_FROM_F32.has(k))
       r.rule(k)
         .match(`${k}(${F32_UNARY_FROM_I32.has(k) ? 'const' : 'fconst'} x)`)
         .to(({ x }: any, b: any) => constOf(k, f32Op(k, x)!, b));
-    else r.rule(k).match(`${k}(fconst x, fconst y)`).to(({ x, y }: any, b: any) => constOf(k, f32Op(k, x, y)!, b));
+    else
+      r.rule(k)
+        .match(`${k}(fconst x, fconst y)`)
+        .to(({ x, y }: any, b: any) => constOf(k, f32Op(k, x, y)!, b));
   }
   return r;
 })();
@@ -187,19 +226,49 @@ function sameTree(a: TypedValue, b: TypedValue): boolean {
   for (const k of Object.keys(a.attrs)) if ((a.attrs as any)[k] !== (b.attrs as any)[k]) return false;
   return a.args.every((x, i) => sameTree(x as TypedValue, b.args[i] as TypedValue));
 }
-const INVERSE: Record<string, string> = { lt: 'ge', ge: 'lt', gt: 'le', le: 'gt', eq: 'ne', ne: 'eq', ltu: 'geu', geu: 'ltu', gtu: 'leu', leu: 'gtu' };
+const INVERSE: Record<string, string> = {
+  lt: 'ge',
+  ge: 'lt',
+  gt: 'le',
+  le: 'gt',
+  eq: 'ne',
+  ne: 'eq',
+  ltu: 'geu',
+  geu: 'ltu',
+  gtu: 'leu',
+  leu: 'gtu',
+};
 export const simplifyRules = (() => {
   const r = tk.rules('simplify', Typed) as any;
   const zero = (b: any) => b.const({ value: 0 });
   const pure = ({ x }: any) => isPure(x);
-  r.rule('add-0').match('add(x, const 0)').to(({ x }: any) => x);
-  r.rule('0-add').match('add(const 0, x)').to(({ x }: any) => x);
-  r.rule('sub-0').match('sub(x, const 0)').to(({ x }: any) => x);
-  r.rule('sub-self').match('sub(x, y)').when(({ x, y }: any) => isPure(x) && sameTree(x, y)).to((_: any, b: any) => zero(b));
-  r.rule('mul-1').match('mul(x, const 1)').to(({ x }: any) => x);
-  r.rule('1-mul').match('mul(const 1, x)').to(({ x }: any) => x);
-  r.rule('mul-0').match('mul(x, const 0)').when(pure).to((_: any, b: any) => zero(b));
-  r.rule('0-mul').match('mul(const 0, x)').when(pure).to((_: any, b: any) => zero(b));
+  r.rule('add-0')
+    .match('add(x, const 0)')
+    .to(({ x }: any) => x);
+  r.rule('0-add')
+    .match('add(const 0, x)')
+    .to(({ x }: any) => x);
+  r.rule('sub-0')
+    .match('sub(x, const 0)')
+    .to(({ x }: any) => x);
+  r.rule('sub-self')
+    .match('sub(x, y)')
+    .when(({ x, y }: any) => isPure(x) && sameTree(x, y))
+    .to((_: any, b: any) => zero(b));
+  r.rule('mul-1')
+    .match('mul(x, const 1)')
+    .to(({ x }: any) => x);
+  r.rule('1-mul')
+    .match('mul(const 1, x)')
+    .to(({ x }: any) => x);
+  r.rule('mul-0')
+    .match('mul(x, const 0)')
+    .when(pure)
+    .to((_: any, b: any) => zero(b));
+  r.rule('0-mul')
+    .match('mul(const 0, x)')
+    .when(pure)
+    .to((_: any, b: any) => zero(b));
   r.rule('mul-pow2')
     .match('mul(x, const c)')
     .when(({ c }: any) => isPow2(c))
@@ -208,24 +277,42 @@ export const simplifyRules = (() => {
     .match('mul(const c, x)')
     .when(({ c, x }: any) => isPow2(c) && !isConst(x))
     .to(({ x, c }: any, b: any) => b.shl(x, b.const({ value: log2(c) })));
-  r.rule('div-1').match('div(x, const 1)').to(({ x }: any) => x);
-  for (const k of ['or', 'xor', 'shl', 'shr', 'shru']) r.rule(`${k}-0`).match(`${k}(x, const 0)`).to(({ x }: any) => x);
-  r.rule('and-0').match('and(x, const 0)').when(pure).to((_: any, b: any) => zero(b));
-  r.rule('and-ones').match('and(x, const -1)').to(({ x }: any) => x);
+  r.rule('div-1')
+    .match('div(x, const 1)')
+    .to(({ x }: any) => x);
+  for (const k of ['or', 'xor', 'shl', 'shr', 'shru'])
+    r.rule(`${k}-0`)
+      .match(`${k}(x, const 0)`)
+      .to(({ x }: any) => x);
+  r.rule('and-0')
+    .match('and(x, const 0)')
+    .when(pure)
+    .to((_: any, b: any) => zero(b));
+  r.rule('and-ones')
+    .match('and(x, const -1)')
+    .to(({ x }: any) => x);
   for (const [k, inv] of Object.entries(INVERSE))
-    r.rule(`not-${k}`).match(`eqz(${k}(x, y))`).to(({ x, y }: any, b: any) => b[inv](x, y));
-  r.rule('not-not').match('eqz(eqz(x))').when(({ x }: any) => COMPARES.has(x.kind)).to(({ x }: any) => x);
+    r.rule(`not-${k}`)
+      .match(`eqz(${k}(x, y))`)
+      .to(({ x, y }: any, b: any) => b[inv](x, y));
+  r.rule('not-not')
+    .match('eqz(eqz(x))')
+    .when(({ x }: any) => COMPARES.has(x.kind))
+    .to(({ x }: any) => x);
   return r;
 })();
-export const simplify = rulesPass('simplify', 'algebraic simplification: identities, powers of two, negated comparisons', simplifyRules);
+export const simplify = rulesPass(
+  'simplify',
+  'algebraic simplification: identities, powers of two, negated comparisons',
+  simplifyRules,
+);
 
 // ------------------------------------------------------------------ constprop
 
-export const constprop = fnPass(
+export const constprop = fnPass<{ reach: ReachView }>(
   'constprop',
   'constant propagation: a read whose reaching definitions all assign the same constant becomes that constant',
-  f => {
-    const reach = get<ReachView>(f, reaching);
+  (f, _, { reach }) => {
     const locals = metaOf(f).locals;
     let changed = false;
     for (const g of f.values('get') as TypedValue[]) {
@@ -250,30 +337,58 @@ export const constprop = fnPass(
     }
     return changed;
   },
+  { reach: reaching },
 );
 
 // ------------------------------------------------------------------ dce
 
-export const dce = fnPass('dce', 'dead-code elimination: an assignment nobody reads, or a value computed for nothing, goes', f => {
-  const live = get<LiveView>(f, liveness);
-  let changed = false;
-  for (const b of f.blocks as TypedBlock[])
-    for (const s of stmtsOf(b)) {
-      if (
-        (s.kind === 'set' && !live.after(s).has(s.attrs.local) && !hasEffect(s.args[0] as TypedValue)) ||
-        (s.kind === 'eval' && !hasEffect(s.args[0] as TypedValue))
-      ) {
-        eraseStmt(s);
-        changed = true;
+export const dce = fnPass<{ live: LiveView }>(
+  'dce',
+  'dead-code elimination: an assignment nobody reads, or a value computed for nothing, goes',
+  (f, _, { live }) => {
+    let changed = false;
+    for (const b of f.blocks as TypedBlock[])
+      for (const s of stmtsOf(b)) {
+        if (
+          (s.kind === 'set' && !live.after(s).has(s.attrs.local) && !hasEffect(s.args[0] as TypedValue)) ||
+          (s.kind === 'eval' && !hasEffect(s.args[0] as TypedValue))
+        ) {
+          eraseStmt(s);
+          changed = true;
+        }
       }
-    }
-  return changed;
-});
+    return changed;
+  },
+  { live: liveness },
+);
 
 // ------------------------------------------------------------------ licm
 
-const INVARIANT = new Set(['get', 'const', 'fconst', 'add', 'sub', 'mul', 'shl', 'shr', 'and', 'or', 'xor', 'eq', 'ne', 'lt', 'gt', 'le', 'ge', 'eqz', ...F32_OPERANDS, ...F32_RESULT, 'aaddr']);
-export const keyOf = (v: TypedValue): string => `${v.kind}${JSON.stringify(v.attrs)}(${(v.args as TypedValue[]).map(keyOf).join(',')})`;
+const INVARIANT = new Set([
+  'get',
+  'const',
+  'fconst',
+  'add',
+  'sub',
+  'mul',
+  'shl',
+  'shr',
+  'and',
+  'or',
+  'xor',
+  'eq',
+  'ne',
+  'lt',
+  'gt',
+  'le',
+  'ge',
+  'eqz',
+  ...F32_OPERANDS,
+  ...F32_RESULT,
+  'aaddr',
+]);
+export const keyOf = (v: TypedValue): string =>
+  `${v.kind}${JSON.stringify(v.attrs)}(${(v.args as TypedValue[]).map(keyOf).join(',')})`;
 
 export const licm = fnPass(
   'licm',
@@ -300,7 +415,8 @@ export const licm = fnPass(
       const assigned = new Set<number>();
       for (const b of body) for (const s of stmtsOf(b)) if (s.kind === 'set') assigned.add(s.attrs.local);
       const inv = (v: TypedValue): boolean =>
-        INVARIANT.has(v.kind) && (v.kind === 'get' ? !assigned.has(v.attrs.local) : (v.args as TypedValue[]).every(inv));
+        INVARIANT.has(v.kind) &&
+        (v.kind === 'get' ? !assigned.has(v.attrs.local) : (v.args as TypedValue[]).every(inv));
       const hoisted = new Map<string, number>();
       const hoist = (v: TypedValue): void => {
         if (v.kind !== 'const' && v.kind !== 'fconst' && v.kind !== 'get' && inv(v)) {
@@ -326,51 +442,60 @@ export const licm = fnPass(
 
 // ------------------------------------------------------------------ lvn
 
-export const lvn = fnPass('lvn', 'local value numbering: the same pure tree computed twice in a block is computed once', f => {
-  const key = (v: TypedValue): string =>
-    v.kind === 'const' ? `#${v.attrs.value}` : v.kind === 'fconst' ? `#f${v.attrs.bits}` : v.kind === 'get' ? `@${v.attrs.local}` : keyOf(v);
-  const size = (v: TypedValue): number => 1 + (v.args as TypedValue[]).reduce((n, a) => n + size(a), 0);
-  let changed = false;
-  for (const b of f.blocks as TypedBlock[]) {
-    const seen = new Map<string, TypedValue>();
-    for (const s of stmtsOf(b)) {
-      const visit = (v: TypedValue): boolean => {
-        if (v.kind !== 'tuple' && v.args.length && size(v) >= 3 && isPure(v)) {
-          const k = key(v),
-            first = seen.get(k);
-          if (first && first !== v) {
-            // the first occurrence goes into a new local just before its statement; both read the local
-            const t = newLocal(f, 'vn', typeOf(first), 'lvn');
-            const S1 = stmtOf(first)!;
-            first.replaceUses(b$(f, first).get({ local: t }));
-            v.replaceUses(b$(f, v).get({ local: t }));
-            f.eraseAll(treeOf(v) as any);
-            // S1's tree no longer holds first's: first's goes in front of it, then the set
-            const at = treeStart(S1);
-            for (const x of treeOf(first)) x.moveTo(b as any, { before: at });
-            b$(f, at).set(first, { local: t });
-            seen.delete(k);
-            changed = true;
-            return true;
+export const lvn = fnPass(
+  'lvn',
+  'local value numbering: the same pure tree computed twice in a block is computed once',
+  f => {
+    const key = (v: TypedValue): string =>
+      v.kind === 'const'
+        ? `#${v.attrs.value}`
+        : v.kind === 'fconst'
+          ? `#f${v.attrs.bits}`
+          : v.kind === 'get'
+            ? `@${v.attrs.local}`
+            : keyOf(v);
+    const size = (v: TypedValue): number => 1 + (v.args as TypedValue[]).reduce((n, a) => n + size(a), 0);
+    let changed = false;
+    for (const b of f.blocks as TypedBlock[]) {
+      const seen = new Map<string, TypedValue>();
+      for (const s of stmtsOf(b)) {
+        const visit = (v: TypedValue): boolean => {
+          if (v.kind !== 'tuple' && v.args.length && size(v) >= 3 && isPure(v)) {
+            const k = key(v),
+              first = seen.get(k);
+            if (first && first !== v) {
+              // the first occurrence goes into a new local just before its statement; both read the local
+              const t = newLocal(f, 'vn', typeOf(first), 'lvn');
+              const S1 = stmtOf(first)!;
+              first.replaceUses(b$(f, first).get({ local: t }));
+              v.replaceUses(b$(f, v).get({ local: t }));
+              f.eraseAll(treeOf(v) as any);
+              // S1's tree no longer holds first's: first's goes in front of it, then the set
+              const at = treeStart(S1);
+              for (const x of treeOf(first)) x.moveTo(b as any, { before: at });
+              b$(f, at).set(first, { local: t });
+              seen.delete(k);
+              changed = true;
+              return true;
+            }
+            if (!first) seen.set(k, v);
           }
-          if (!first) seen.set(k, v);
-        }
-        return (v.args as TypedValue[]).some(visit);
-      };
-      for (const a of s.args as TypedValue[]) if (visit(a)) break;
-      if (s.kind === 'set') for (const [k, e] of [...seen]) if (readsOf(e).has(s.attrs.local)) seen.delete(k);
+          return (v.args as TypedValue[]).some(visit);
+        };
+        for (const a of s.args as TypedValue[]) if (visit(a)) break;
+        if (s.kind === 'set') for (const [k, e] of [...seen]) if (readsOf(e).has(s.attrs.local)) seen.delete(k);
+      }
     }
-  }
-  return changed;
-});
+    return changed;
+  },
+);
 
 // ------------------------------------------------------------------ strength
 
-export const strength = fnPass(
+export const strength = fnPass<{ R: RangeView }>(
   'strength',
   'strength reduction with proof: x / 2^k and x % 2^k become shifts and masks when ranges prove x >= 0',
-  f => {
-    const R = get<RangeView>(f, ranges);
+  (f, _, { R }) => {
     let changed = false;
     for (const v of f.values() as TypedValue[]) {
       if (v.erased || (v.kind !== 'div' && v.kind !== 'rem')) continue;
@@ -386,20 +511,25 @@ export const strength = fnPass(
     }
     return changed;
   },
+  { R: ranges },
 );
 
-export const divToShift = fnPass('div-to-shift', 'deliberately wrong: x / 2^k becomes x >> k with no proof that x >= 0', f => {
-  let changed = false;
-  for (const v of f.values('div') as TypedValue[]) {
-    const [x, c] = v.args as TypedValue[];
-    if (c.kind !== 'const' || !isPow2(c.attrs.value)) continue;
-    const k = c.attrs.value;
-    v.replaceWith((b: any) => b.shr(x, b.const({ value: log2(k) })));
-    c.erase();
-    changed = true;
-  }
-  return changed;
-});
+export const divToShift = fnPass(
+  'div-to-shift',
+  'deliberately wrong: x / 2^k becomes x >> k with no proof that x >= 0',
+  f => {
+    let changed = false;
+    for (const v of f.values('div') as TypedValue[]) {
+      const [x, c] = v.args as TypedValue[];
+      if (c.kind !== 'const' || !isPow2(c.attrs.value)) continue;
+      const k = c.attrs.value;
+      v.replaceWith((b: any) => b.shr(x, b.const({ value: log2(k) })));
+      c.erase();
+      changed = true;
+    }
+    return changed;
+  },
+);
 
 // ------------------------------------------------------------------ bce
 
@@ -415,15 +545,13 @@ export const divToShift = fnPass('div-to-shift', 'deliberately wrong: x / 2^k be
  * An addition of this port: a check against a constant (`geu i, const N`, a frame array's) goes when ranges alone
  * prove 0 <= i < N there.
  */
-export const bce = fnPass(
+export const bce = fnPass<{ S: SsaView; R: RangeView }>(
   'bce',
   'bounds-check elimination: a check i >=u len goes when a dominating branch proved i < len and ranges prove i >= 0',
-  f => {
-    const S = get<SsaView>(f, ssa);
-    const R = get<RangeView>(f, ranges);
+  (f, _, { S, R }) => {
     const nameOf = (v: TypedValue): string | undefined => {
       if (v.kind !== 'get') return undefined;
-      for (let name = S.uses.get(v); name; ) {
+      for (let name = S.uses.get(v); name;) {
         const d = S.names.get(name)!;
         if (d.kind !== 'set') return name;
         const dv = d.stmt!.args[0] as TypedValue;
@@ -492,12 +620,14 @@ export const bce = fnPass(
     }
     return changed;
   },
+  { S: ssa, R: ranges },
 );
 
 // ------------------------------------------------------------------ subst
 
 const NOT_MOVABLE = new Set(['call', 'result', 'div', 'rem', 'divu', 'remu', 'caddr']);
-const readsMemoryOnly = (v: TypedValue): boolean => !NOT_MOVABLE.has(v.kind) && (v.args as TypedValue[]).every(readsMemoryOnly);
+const readsMemoryOnly = (v: TypedValue): boolean =>
+  !NOT_MOVABLE.has(v.kind) && (v.args as TypedValue[]).every(readsMemoryOnly);
 const calls = (v: TypedValue): boolean => v.kind === 'call' || (v.args as TypedValue[]).some(calls);
 
 /**
@@ -505,8 +635,7 @@ const calls = (v: TypedValue): boolean => v.kind === 'call' || (v.args as TypedV
  * the same block, not live after it, gets its tree moved into the read. With `loads`, a tree that also reads memory
  * moves when no store, zero or call lies between (subst-mem). One per block per run: liveness changed.
  */
-export function substBody(f: TypedFn, loads: boolean): boolean {
-  const live = get<LiveView>(f, liveness);
+export function substBody(f: TypedFn, loads: boolean, live: LiveView): boolean {
   const locals = metaOf(f).locals;
   const defCount = new Map<number, number>();
   for (const s of f.values('set') as TypedValue[]) defCount.set(s.attrs.local, (defCount.get(s.attrs.local) ?? 0) + 1);
@@ -533,7 +662,8 @@ export function substBody(f: TypedFn, loads: boolean): boolean {
           users += n;
           if (!user) user = s;
           else break;
-        } else if (!user && (s.kind === 'store' || s.kind === 'zero' || (s.args as TypedValue[]).some(calls))) written = true;
+        } else if (!user && (s.kind === 'store' || s.kind === 'zero' || (s.args as TypedValue[]).some(calls)))
+          written = true;
         if (s.kind === 'set' && (operands.has(s.attrs.local) || s.attrs.local === L)) {
           if (!user) blocked = true;
           break;
@@ -551,10 +681,23 @@ export function substBody(f: TypedFn, loads: boolean): boolean {
   }
   return changed;
 }
-export const subst = fnPass(
+export const subst = fnPass<{ live: LiveView }>(
   'subst',
   'forward substitution: a temporary assigned a pure value and read once in the same block is replaced by the value',
-  f => substBody(f, false),
+  (f, _, { live }) => substBody(f, false, live),
+  { live: liveness },
 );
 
-export const O2_PASSES: TypedPass[] = [cfg, fold, simplify, constprop, dce, licm, lvn, strength, bce, subst, divToShift];
+export const O2_PASSES: TypedPass[] = [
+  cfg,
+  fold,
+  simplify,
+  constprop,
+  dce,
+  licm,
+  lvn,
+  strength,
+  bce,
+  subst,
+  divToShift,
+];

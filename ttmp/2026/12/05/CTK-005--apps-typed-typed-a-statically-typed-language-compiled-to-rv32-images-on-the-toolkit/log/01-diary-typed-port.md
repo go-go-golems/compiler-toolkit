@@ -406,3 +406,35 @@ that each keeps the meaning and that the images agree.
 ### Technical details
 - Widening: thresholds 0, ±2^k (k < 31), the limits; from the 4th visit of a head (workbench: widenAfter 3) through
   the thresholds, from the 13th straight to the limits.
+
+## Step 5: The whole corpus under every pipeline; the CLI's checks cover the meaning; passes declare their analyses
+
+The brief's fifth step: the whole corpus, chess-search and Candela included, under every pipeline, with the image's
+results equal to the evaluator's for each project × pipeline. Step 4's `npm run test:corpus` already covered r0, O2
+and speed; this step adds O1, O2+, loops and checks over all 51 projects, makes `--check` test the meaning as well as
+the image, and gives the passes that read analyses a real `.needs`.
+
+### Evidence and commits
+- `node --conditions=ctk-source scripts/corpus.ts --pipelines O1,O2+,loops,checks` (all 51 projects): every project
+  ok; candela 108.9 s, chess-search 7.0 s. O1: 18576 cases agree, 104 inconclusive, of 18680, 201360 image bytes,
+  10665572 instructions run; O2+: 18576 / 104, 198980 bytes, 10487002 instructions; loops: 18575 / 105, 214088 bytes;
+  checks: 18575 / 105, 231160 bytes. With Step 4's r0, O2 and speed, all nine pipelines' images agree on all
+  projects (r0 has no meaning check: it is the reference).
+- `--check` now prints `meaning (P)` (programAgrees against r0) and `image (P)`; the failure count is
+  `cases - agree - inconclusive` (the list keeps five). `typed corpus/wrong-shift -p broken --check`: `meaning
+  (broken): 53 agree, 0 inconclusive, 27 failures of 80`, and the image of the broken program agrees with it (80 of
+  80), which is the point: the image check alone cannot see a wrong pass.
+- CLI: `--tape` (the front end's stack code), `--run` takes buffers as `[1,2,3]` (placed with `Memory.buffer`), `-o`
+  creates the directory, the usage line lists every option.
+- `fnPass(name, about, body, needs)`: `dce`, `constprop`, `strength`, `bce` and `subst` declare their analyses with
+  `tk.pass(…).needs({ … })` and receive them as the body's last argument, instead of calling `f.get(…)`.
+- `npm test`: 33 pass in 3.8 s.
+- Commit (code): (this step's commit) — "CTK-005: apps/typed CLI checks the meaning, --tape, buffer arguments; passes declare analyses with .needs"
+
+### Noteworthy decisions or failures
+- `typed corpus/wrong-shift -p broken --check` first printed `check (broken): 80 agree, 0 inconclusive, 0 failures of
+  80`: `--check` compared the image with the evaluator of the *optimized* program only. It now also runs the meaning
+  check; the first version of that printed `5 failures of 80` beside `53 agree` (the failure list is capped at five).
+
+### Remaining requirements and next action
+- The showcase README (Step 6), then the final report.

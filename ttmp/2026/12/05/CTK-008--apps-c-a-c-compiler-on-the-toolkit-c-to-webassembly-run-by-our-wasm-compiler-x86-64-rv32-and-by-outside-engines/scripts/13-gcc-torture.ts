@@ -157,7 +157,7 @@ for (const m of mods) results[m.name] = { compile: m.error === null ? { kind: 'p
 
 for (const engine of engines) {
   console.error(`running on ${engine}`);
-  const runs = await runEngine(engine, mods, name => [name], { jobs, work, timeout: { interp: 60000, native: 20000, wazero: 30000 } });
+  const runs = await runEngine(engine, mods, name => [name], { jobs, work, timeout: { interp: 60000, native: 20000, wazero: 30000, rv32emu: 60000 } });
   mods.forEach((m, i) => {
     const r = runs[i];
     let o = m.error !== null ? results[m.name].compile : outcomeOf(m, r);

@@ -1,9 +1,9 @@
 // 12-c-testsuite.ts — c-testsuite's single-exec programs (N.c, N.c.expected) compiled by ctk-c with its C library and
-// run on the interpreter, natively and under wazero (11-corpus.ts). The suite's rule: a program passes when it exits
+// run on the interpreter, natively, under wazero and on the RV32 emulator (11-corpus.ts). The suite's rule: a program passes when it exits
 // with 0 and its stdout + stderr equal N.c.expected. Prints the pass counts per engine and every failure by cause;
 // writes the details as JSON. The corpus is untrusted input: read and compiled, never executed or copied.
 //
-//   node --conditions=ctk-source --stack-size=4000 <this file> [--engines interp,native,wazero] [--jobs 4]
+//   node --conditions=ctk-source --stack-size=4000 <this file> [--engines interp,native,wazero,rv32emu] [--jobs 4]
 //        [--dir DIR] [--work DIR] [--out FILE.json] [names…]
 
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -33,7 +33,7 @@ for (const m of mods) results[m.name] = {};
 
 for (const engine of engines) {
   console.error(`running on ${engine}`);
-  const runs = await runEngine(engine, mods, name => [name], { jobs, work, timeout: { interp: 120000, native: 20000, wazero: 30000 } });
+  const runs = await runEngine(engine, mods, name => [name], { jobs, work, timeout: { interp: 120000, native: 20000, wazero: 30000, rv32emu: 120000 } });
   mods.forEach((m, i) => {
     const r = runs[i];
     let o = outcomeOf(m, r);

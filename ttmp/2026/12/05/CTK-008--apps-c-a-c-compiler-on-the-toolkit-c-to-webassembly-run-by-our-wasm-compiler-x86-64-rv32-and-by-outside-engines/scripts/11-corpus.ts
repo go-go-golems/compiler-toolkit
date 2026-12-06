@@ -5,6 +5,8 @@
 //   interp   apps/wasm's interpreter: this file run as `11-corpus.ts --interp MODULE.wasm ARGV0` (runWasi)
 //   native   apps/wasm's x86-64 backend (assembler text here, cc links it with the runtime), apps/c's native WASI host
 //   wazero   apps/c/out/wazero-run (built by `npm run build:wazero` in apps/c)
+//   rv32emu  apps/wasm's RV32 backend on packages/rv32's emulator (apps/c/src/rv32emu.ts): this file run as
+//            `11-corpus.ts --rv32emu MODULE.wasm ARGV0` (C3)
 //
 // Corpus files are untrusted input: they are read as text and compiled; only the modules ctk-c makes from them run,
 // and nothing is executed from their directories or written into them. Before each engine's phase the harness waits
@@ -21,11 +23,12 @@ import { fileResolver, libcSources } from '../../../../../../apps/c/src/resolve.
 import { buildWasiHost, NATIVE_OUT } from '../../../../../../apps/c/src/native.ts';
 import { WAZERO_RUN } from '../../../../../../apps/c/src/wazero.ts';
 import { runWasi } from '../../../../../../apps/c/src/wasi.ts';
+import { runRv32Emu } from '../../../../../../apps/c/src/rv32emu.ts';
 import { compileWasm } from '../../../../../../apps/wasm/src/backend/compile.ts';
 import { linkArgs } from '../../../../../../apps/wasm/src/native/build.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
-export const ENGINES = ['interp', 'native', 'wazero'] as const;
+export const ENGINES = ['interp', 'native', 'wazero', 'rv32emu'] as const;
 export type Engine = (typeof ENGINES)[number];
 
 /** one engine's run of one program */
@@ -55,6 +58,11 @@ export interface Compiled {
 if (process.argv[2] === '--interp') {
   const [wasm, ...args] = process.argv.slice(3);
   const res = runWasi(new Uint8Array(readFileSync(wasm)), { args, write: (fd, b) => writeSync(fd, b) });
+  process.exitCode = res.code;
+}
+if (process.argv[2] === '--rv32emu') {
+  const [wasm, ...args] = process.argv.slice(3);
+  const res = runRv32Emu(new Uint8Array(readFileSync(wasm)), { args, write: (fd, b) => writeSync(fd, b) });
   process.exitCode = res.code;
 }
 
@@ -156,9 +164,9 @@ export async function runEngine(engine: Engine, mods: Compiled[], argv0: (name: 
   const progress = (n: number) => {
     if (n % 50 === 0 || n === mods.length) process.stderr.write(`  ${engine}: ${n}/${mods.length}\n`);
   };
-  if (engine === 'interp') {
+  if (engine === 'interp' || engine === 'rv32emu') {
     const self = fileURLToPath(import.meta.url);
-    return pool(mods, o.jobs, m => (m.wasm ? run(process.execPath, ['--conditions=ctk-source', '--stack-size=4000', self, '--interp', m.wasm, ...argv0(m.name)], t) : Promise.resolve(null)), progress);
+    return pool(mods, o.jobs, m => (m.wasm ? run(process.execPath, ['--conditions=ctk-source', '--stack-size=4000', self, `--${engine}`, m.wasm, ...argv0(m.name)], t) : Promise.resolve(null)), progress);
   }
   if (engine === 'wazero') {
     if (!existsSync(WAZERO_RUN)) throw new Error(`${WAZERO_RUN} is not built (npm run build:wazero in apps/c)`);

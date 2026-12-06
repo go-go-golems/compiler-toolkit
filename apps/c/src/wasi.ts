@@ -35,13 +35,15 @@ export interface WasiHost {
   funcs: Record<string, { type: FuncType; f: (a: unknown[]) => unknown[] }>;
   /** connect the host to the instance's memory (after instantiation) */
   bind(inst: Instance): void;
+  /** connect the host to a memory given as its bytes, for engines other than the interpreter (rv32emu.ts) */
+  bindBytes(bytes: () => Uint8Array): void;
 }
 
 const enc = new TextEncoder();
 
 export function wasiHost(opts: WasiOptions): WasiHost {
-  let inst: Instance | null = null;
-  const mem = () => inst!.mem0();
+  let bytes: (() => Uint8Array) | null = null;
+  const mem = () => ({ u8: bytes!() });
   const view = () => new DataView(mem().u8.buffer, mem().u8.byteOffset, mem().u8.byteLength);
   const args = (opts.args ?? ['program']).map(a => enc.encode(a + '\0'));
   const env = (opts.env ?? []).map(a => enc.encode(a + '\0'));
@@ -150,7 +152,7 @@ export function wasiHost(opts: WasiOptions): WasiHost {
     },
     sched_yield: { type: t([], ['i32']), f: () => [ERRNO.success] },
   };
-  return { funcs, bind: i => void (inst = i) };
+  return { funcs, bind: i => void (bytes = () => i.mem0().u8), bindBytes: b => void (bytes = b) };
 }
 
 /** the exit code of a program that trapped (as for SIGABRT), on every engine */

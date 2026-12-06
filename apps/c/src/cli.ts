@@ -8,8 +8,9 @@
 //   --trace     the module as text, each instruction with the C line it came from
 //   --run       run the program on apps/wasm's interpreter (WASI, or with -nostdlib the test host: putchar, puts,
 //               print_*), print its output and exit with its exit code; arguments after `--` go to the program
-//   --engine E  what --run runs a WASI command on: interp (default), or native (apps/wasm's x86-64 backend and
-//               the WASI host in native/, built with cc into apps/c/out/native)
+//   --engine E  what --run runs a WASI command on: interp (default), native (apps/wasm's x86-64 backend and
+//               the WASI host in native/, built with cc into apps/c/out/native), or rv32emu (apps/wasm's RV32
+//               backend on packages/rv32's emulator)
 //
 //   -o FILE  -I DIR  -D NAME[=VALUE]  -U NAME  -O0 | -O1 (default)  --goto-all  --check  --stack-size N  -nostdlib
 
@@ -20,6 +21,8 @@ import { dirname, join, resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fileResolver, libcSources } from './resolve.ts';
 import { runWasi } from './wasi.ts';
+import type { WasiOptions } from './wasi.ts';
+import { runRv32Emu } from './rv32emu.ts';
 import { buildWasiHost, compileNative } from './native.ts';
 import { compileProgram, preprocessOnly, CError, printTree } from './index.ts';
 import type { CompileOptions } from './index.ts';
@@ -131,11 +134,11 @@ function main(argv0: string[]): number {
         rmSync(dirname(so), { recursive: true, force: true });
         return res.status ?? 134;
       }
-      if (engine !== 'interp') {
-        console.error(`ctk-c: unknown engine ${engine} (interp, native)`);
+      if (engine !== 'interp' && engine !== 'rv32emu') {
+        console.error(`ctk-c: unknown engine ${engine} (interp, native, rv32emu)`);
         return 2;
       }
-      const res = runWasi(r.bytes, {
+      const wasi: WasiOptions = {
         args,
         env: [],
         write: (fd, b) => (fd === 1 ? process.stdout : process.stderr).write(b),
@@ -144,7 +147,8 @@ function main(argv0: string[]): number {
           const st = fstatSync(0);
           return st.isFIFO() || st.isFile() ? new Uint8Array(readFileSync(0)) : new Uint8Array(0);
         })(),
-      });
+      };
+      const res = engine === 'rv32emu' ? runRv32Emu(r.bytes, wasi) : runWasi(r.bytes, wasi);
       return res.code & 0xff;
     }
   }

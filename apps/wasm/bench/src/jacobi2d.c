@@ -2,7 +2,9 @@
  * the shape of PolyBench/C's jacobi-2d kernel: each time step computes B from A, then A from B, over the interior. */
 #include "bench.h"
 
+#ifndef N /* -DN=... picks another grid size (CTK-007: N = 96 fits the P4's L2) */
 #define N 512
+#endif
 
 static double A[N][N], B[N][N];
 

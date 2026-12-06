@@ -3,7 +3,9 @@
  * writes the digest back into it, so passes depend on each other. */
 #include "bench.h"
 
+#ifndef BUF_SIZE /* -DBUF_SIZE=... picks another buffer size */
 #define BUF_SIZE 16384
+#endif
 
 static uint8_t buf[BUF_SIZE];
 

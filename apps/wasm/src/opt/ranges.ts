@@ -356,12 +356,10 @@ function transfer(v: V, of: (v: V) => Range | null): Range | null {
       const x = a(),
         y = b();
       if (x && y && x.hi + y.hi <= MAX) return { lo: x.lo + y.lo, hi: x.hi + y.hi };
-      // adding a negative constant (k >= 2^31) subtracts 2^32 - k, without wrapping when the range stays >= 0
-      for (const [r, k] of [
-        [x, constU32(v.arg(1))],
-        [y, constU32(v.arg(0))],
-      ] as const)
-        if (r && k !== null && k >= 2 ** 31 && r.lo >= 2 ** 32 - k) return { lo: r.lo - (2 ** 32 - k), hi: r.hi - (2 ** 32 - k) };
+      // every sum wraps (the smallest is at least 2^32): the values are the sums minus 2^32, still an interval. This
+      // covers adding a negative constant (k >= 2^31) to a range that stays >= 2^32 - k, and clang's loops that count
+      // a negative index up to 0 and add the end of an array to it (crc32's buffer, quicksort's fill)
+      if (x && y && x.lo + y.lo > MAX) return { lo: x.lo + y.lo - 2 ** 32, hi: x.hi + y.hi - 2 ** 32 };
       return null;
     }
     case 'i32.sub': {

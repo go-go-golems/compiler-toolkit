@@ -9,11 +9,13 @@
 //   rv32-bits  (fixups.ts)           clz/ctz/popcnt as libgcc calls (not with `zbb`: then they are instructions)
 //   dce, verifySSA, rv32-legal
 //
-// Bounds checks are not here: they are a pass of their own on the wasm IR (CTK-006's), which runs before this one.
+// Bounds checks are not here: they are a pass of their own on the wasm IR (CTK-006's), which runs before this one,
+// with the bounds-check optimization of opt/ (prepare.ts).
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue, Module } from '@go-go-golems/compiler-toolkit';
 import { LOADS, STORES } from '../opcodes.ts';
+import { CHECK_OPT_OPS } from '../opt/index.ts';
 import { i64Pass } from './i64.ts';
 import { f64Pass } from './f64.ts';
 import { bitsPass, divPass, f32Pass } from './fixups.ts';
@@ -74,8 +76,9 @@ const REST = [
   'memory.size', 'memory.grow', 'memory.fill', 'memory.copy', 'memory.init', 'data.drop', 'table.get', 'table.set',
   'table.size', 'table.grow', 'table.fill', 'table.copy', 'table.init', 'elem.drop', 'ref.null', 'ref.is_null',
   'ref.func',
-  // the bounds check of CTK-006's legalization (backend/legalize.ts): RV32 has no guard region and checks every access
-  'mem.check',
+  // the bounds check of CTK-006's legalization (backend/legalize.ts): RV32 has no guard region and checks every access;
+  // and the ops of the bounds-check optimization (opt/checks.ts: mem.checks, mem.inbounds)
+  'mem.check', ...CHECK_OPT_OPS,
 ];
 const MEMORY = [...LOADS, ...STORES].filter(n => n.startsWith('i32.') || n.startsWith('f32.'));
 

@@ -1,0 +1,109 @@
+{
+ "about": "board session 1 (968d28e images) against the model at the full P4 n, with the emulated libgcc and with the ROM-cost hooks (rom-f64-cycles.json)",
+ "rows": [
+  {
+   "name": "fib",
+   "board_mcycles": 451.34541,
+   "model_libgcc_mcycles": 477.06091445648116,
+   "model_rom_mcycles": 477.06091445648116,
+   "err_libgcc": 0.05697522094327079,
+   "err_rom": 0.05697522094327079
+  },
+  {
+   "name": "sieve",
+   "board_mcycles": 1573.163916,
+   "model_libgcc_mcycles": 1394.112376534515,
+   "model_rom_mcycles": 1394.112376534515,
+   "err_libgcc": -0.1138162003618477,
+   "err_rom": -0.1138162003618477
+  },
+  {
+   "name": "matmul",
+   "board_mcycles": 315.104169,
+   "model_libgcc_mcycles": 645.8674391639829,
+   "model_rom_mcycles": 334.94720476489755,
+   "err_libgcc": 1.0496949983672952,
+   "err_rom": 0.06297293948179261
+  },
+  {
+   "name": "nbody",
+   "board_mcycles": 357.656205,
+   "model_libgcc_mcycles": 641.8931085216951,
+   "model_rom_mcycles": 308.93736485012363,
+   "err_libgcc": 0.7947210185314557,
+   "err_rom": -0.13621695770628772
+  },
+  {
+   "name": "mandelbrot",
+   "board_mcycles": 375.227966,
+   "model_libgcc_mcycles": 753.1162945655865,
+   "model_rom_mcycles": 376.3809015183442,
+   "err_libgcc": 1.00708999010374,
+   "err_rom": 0.00307262683705245
+  },
+  {
+   "name": "fannkuch",
+   "board_mcycles": 489.508641,
+   "model_libgcc_mcycles": 485.9315614637338,
+   "model_rom_mcycles": 485.9315614637338,
+   "err_libgcc": -0.007307490076086776,
+   "err_rom": -0.007307490076086776
+  },
+  {
+   "name": "sha256",
+   "board_mcycles": 335.629198,
+   "model_libgcc_mcycles": 333.90201502968125,
+   "model_rom_mcycles": 333.90201502968125,
+   "err_libgcc": -0.00514610463157239,
+   "err_rom": -0.00514610463157239
+  },
+  {
+   "name": "chacha20",
+   "board_mcycles": 362.66023,
+   "model_libgcc_mcycles": 360.93473697987497,
+   "model_rom_mcycles": 360.93473697987497,
+   "err_libgcc": -0.004757877697604274,
+   "err_rom": -0.004757877697604274
+  },
+  {
+   "name": "crc32",
+   "board_mcycles": 370.966723,
+   "model_libgcc_mcycles": 369.6204106376267,
+   "model_rom_mcycles": 369.6204106376267,
+   "err_libgcc": -0.0036291998147048865,
+   "err_rom": -0.0036291998147048865
+  },
+  {
+   "name": "quicksort",
+   "board_mcycles": 450.339152,
+   "model_libgcc_mcycles": 434.2309273431617,
+   "model_rom_mcycles": 434.2309273431617,
+   "err_libgcc": -0.0357690966581522,
+   "err_rom": -0.0357690966581522
+  },
+  {
+   "name": "xorshift64",
+   "board_mcycles": 351.253668,
+   "model_libgcc_mcycles": 350.02573760085136,
+   "model_rom_mcycles": 350.02573760085136,
+   "err_libgcc": -0.0034958507512258263,
+   "err_rom": -0.0034958507512258263
+  },
+  {
+   "name": "jacobi2d",
+   "board_mcycles": 366.812843,
+   "model_libgcc_mcycles": 610.6889852532655,
+   "model_rom_mcycles": 362.15128778613854,
+   "err_libgcc": 0.664851700007858,
+   "err_rom": -0.012708266089422215
+  },
+  {
+   "name": "binary_trees",
+   "board_mcycles": 771.502617,
+   "model_libgcc_mcycles": 804.250743835581,
+   "model_rom_mcycles": 804.250743835581,
+   "err_libgcc": 0.042447201232994836,
+   "err_rom": 0.042447201232994836
+  }
+ ]
+}

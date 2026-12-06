@@ -14,6 +14,8 @@ import { compile } from '../src/runtime.ts';
 import { compileWasm } from '../src/backend/compile.ts';
 import { I, wasm } from './asm.ts';
 import { outcomes, scriptAgrees } from './differential.ts';
+import { compileRv32Image } from '../src/backend/rv32/compile.ts';
+import { EmuRuntime } from '../src/backend/rv32/emu.ts';
 import type { Calls } from './differential.ts';
 
 const N = 24;
@@ -54,8 +56,8 @@ test('a jump passing many spilled values: same outcomes natively, both builds', 
 // once) and passed on by its jump to the parameters of a second join, which the entry reaches too. The reloads before
 // that jump were the ones left without a register; spilling only values (not parameters) that jumps pass on, as the
 // first fix did, did not reach them. i32 and f64 (the f64 values in the other register class).
-function chain(ty: 'i32' | 'f64'): Uint8Array {
-  const counter = N + 1;
+function chain(ty: 'i32' | 'f64', n = N): Uint8Array {
+  const counter = n + 1;
   const f = ty === 'f64';
   const init = (i: number) =>
     f
@@ -67,16 +69,16 @@ function chain(ty: 'i32' | 'f64'): Uint8Array {
       : [...I.get(v(i)), ...I.i32(i + 1), ...I['i32.rotl'], ...I.set(v(i))];
   const upd2 = (i: number) =>
     f
-      ? [...I.get(v(i)), ...I.get(v((i + 1) % N)), ...I.f64bits(0.25), ...I['f64.mul'], ...I['f64.sub'], ...I.set(v(i))]
-      : [...I.get(v(i)), ...I.get(v((i + 1) % N)), ...I['i32.xor'], ...I.set(v(i))];
-  const all = (g: (i: number) => number[]) => Array.from({ length: N }, (_, i) => g(i)).flat();
+      ? [...I.get(v(i)), ...I.get(v((i + 1) % n)), ...I.f64bits(0.25), ...I['f64.mul'], ...I['f64.sub'], ...I.set(v(i))]
+      : [...I.get(v(i)), ...I.get(v((i + 1) % n)), ...I['i32.xor'], ...I.set(v(i))];
+  const all = (g: (i: number) => number[]) => Array.from({ length: n }, (_, i) => g(i)).flat();
   const fold = f
     ? [
         ...I.get(v(0)),
-        ...Array.from({ length: N - 1 }, (_, i) => [...I.get(v(i + 1)), ...I.f64bits(i + 1.5), ...I['f64.mul'], ...I['f64.add']]).flat(),
-        ...I['i64.reinterpret_f64'], ...I.tee(N + 2), ...I.get(N + 2), ...I.i64(32n), ...I['i64.shr_u'], ...I['i64.xor'], ...I['i32.wrap_i64'],
+        ...Array.from({ length: n - 1 }, (_, i) => [...I.get(v(i + 1)), ...I.f64bits(i + 1.5), ...I['f64.mul'], ...I['f64.add']]).flat(),
+        ...I['i64.reinterpret_f64'], ...I.tee(n + 2), ...I.get(n + 2), ...I.i64(32n), ...I['i64.shr_u'], ...I['i64.xor'], ...I['i32.wrap_i64'],
       ]
-    : [...I.get(v(0)), ...Array.from({ length: N - 1 }, (_, i) => [...I.get(v(i + 1)), ...I.i32(i), ...I['i32.rotl'], ...I['i32.xor']]).flat()];
+    : [...I.get(v(0)), ...Array.from({ length: n - 1 }, (_, i) => [...I.get(v(i + 1)), ...I.i32(i), ...I['i32.rotl'], ...I['i32.xor']]).flat()];
   const body = [
     ...all(init),
     ...I.get(0), ...I.i32(7), ...I['i32.and'], ...I.set(counter),
@@ -95,7 +97,7 @@ function chain(ty: 'i32' | 'f64'): Uint8Array {
   ];
   return wasm({
     types: [[['i32'], ['i32']]],
-    funcs: [{ type: 0, locals: [...Array(N).fill(ty), 'i32', 'i64'], export: 'many', body: [body] }],
+    funcs: [{ type: 0, locals: [...Array(n).fill(ty), 'i32', 'i64'], export: 'many', body: [body] }],
   });
 }
 const chainCalls: Calls = [['many', 0], ['many', 1], ['many', 4], ['many', 7], ['many', 12345], ['many', -1]];
@@ -111,6 +113,23 @@ for (const ty of ['i32', 'f64'] as const) {
   test(`${ty} values passed from one join to another: same outcomes natively, both builds`, () =>
     scriptAgrees(`regalloc-chain-${ty}`, m, chainCalls, outcomes(compile(m), chainCalls)));
 }
+
+// On RV32 (31 registers, f64 values in pairs of them) 40 i32 values leaving the loop were what took a jump past its
+// registers; compiled with verify, run on the emulator against the interpreter.
+test('RV32: 40 i32 values passed from one join to another allocate; same outcomes on the emulator', () => {
+  const m = chain('i32', 40);
+  compileRv32Image(m, { verify: true });
+  const rt = new EmuRuntime();
+  const inst = rt.instantiate(compileRv32Image(m).image, () => undefined);
+  const e = inst.exports.get('many');
+  assert.ok(e && e.kind === 'func');
+  const ref = outcomes(compile(m), chainCalls);
+  chainCalls.forEach(([, x], i) => {
+    const o = ref[i];
+    assert.ok('value' in o);
+    assert.equal(Number(rt.call(e.value as number, [BigInt(x >>> 0)])[0]) | 0, o.value | 0);
+  });
+});
 
 // The third: blocks nested at random, with branches out of them to random enclosing blocks, so that the values of
 // 30 locals pass from join to join, inside a loop with calls. A spilled node can hold two parameters that one edge

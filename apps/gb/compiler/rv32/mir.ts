@@ -13,8 +13,9 @@
 //
 //   MIR             the toolkit IR
 //   OPS, FIELDS     its ops and the instruction fields its attributes hold; attrOf(field) -> the attribute's name
+//   emitInst(bld, m)   appends the book-shaped instruction m where the builder bld is
 import { tk } from '@go-go-golems/compiler-toolkit';
-import type { ValueOf, FnOf, OpSpec } from '@go-go-golems/compiler-toolkit';
+import type { AnyBuilder, ValueOf, FnOf, OpSpec } from '@go-go-golems/compiler-toolkit';
 import * as ISA from './isa.ts';
 import type { MInst } from './isa.ts';
 
@@ -56,4 +57,12 @@ const MIR = tk
 export type MValue = ValueOf<typeof MIR>;
 export type MFn = FnOf<typeof MIR>;
 
-export { MIR, OPS, FIELDS, attrOf };
+/** appends a book-shaped instruction where the builder is: its fields other than undefined ones as attributes, through
+ *  the builder's method for its op (the builder's methods are the MIR's ops, by name) */
+function emitInst(bld: AnyBuilder, m: { op: ISA.MOp } & { [K in Field]?: unknown }) {
+  const a: Record<string, unknown> = {};
+  for (const [k, x] of Object.entries(m)) if (k !== 'op' && x !== undefined) a[attrOf(k as Field)] = x;
+  (bld as unknown as Record<ISA.MOp, (attrs: Record<string, unknown>) => unknown>)[m.op](a);
+}
+
+export { MIR, OPS, FIELDS, attrOf, emitInst };

@@ -13,11 +13,10 @@
 import type { AnyBuilder, AnyValue, Block, Edge, Fn, Module } from '@go-go-golems/compiler-toolkit';
 import * as IR from '../hir/ir.ts';
 import { ARGS, fits12, split } from './isa.ts';
-import type { BranchOp, ITypeOp, LoadOp, MInst, MOp, Reg, RTypeOp, ShiftIOp, StoreOp, Sym } from './isa.ts';
+import type { BranchOp, ITypeOp, LoadOp, MInst, Reg, RTypeOp, ShiftIOp, StoreOp, Sym } from './isa.ts';
 import { V0 } from './machine.ts';
 import { bounds } from '../hir/passes.ts';
-import { attrOf } from './mir.ts';
-import type { Field } from './mir.ts';
+import { emitInst } from './mir.ts';
 import type { DataLayout } from './layout.ts';
 
 // HIR values, functions and the MIR module as the toolkit's passes hand them over: of any IR (see hir/passes.ts)
@@ -118,12 +117,7 @@ function selectFn(f: HFn, into: Module<any>, { layout, fuse = true, returns }: S
     return b;
   };
   const info = (b: MBlk): SelBlock => out.meta.blocks[b.name];
-  const emit = (m: Out) => {
-    const a: Record<string, unknown> = {};
-    for (const [k, x] of Object.entries(m)) if (k !== 'op' && x !== undefined) a[attrOf(k as Field)] = x;
-    // (the builder's methods are the MIR's ops, by name)
-    (builders.get(cur)! as unknown as Record<MOp, (attrs: Record<string, unknown>) => unknown>)[m.op](a);
-  };
+  const emit = (m: Out) => emitInst(builders.get(cur)!, m);
   let edgeN = 0;
 
   for (const hb of f.blocks) {

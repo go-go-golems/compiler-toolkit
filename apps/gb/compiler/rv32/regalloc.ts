@@ -33,15 +33,14 @@
 //      parallel copy into moves, breaking cycles through t6; add the prologue
 //      and epilogue, or, where calls are rare, a frame around each call.
 import { tk } from '@go-go-golems/compiler-toolkit';
-import type { AnyBuilder, Fn } from '@go-go-golems/compiler-toolkit';
+import type { Fn } from '@go-go-golems/compiler-toolkit';
 import * as flow from './liveness.ts';
 import { CALLER, CALLEE, ARGS, fits12, split } from './isa.ts';
-import type { MInst, MOp, Reg } from './isa.ts';
+import type { MInst, Reg } from './isa.ts';
 import { useDef, succOf, V0 } from './machine.ts';
 import * as FREQ from './freq.ts';
 import { view } from './mclean.ts'; // (GBRV-013: `inst as viewOf` went: nothing read it)
-import { attrOf } from './mir.ts';
-import type { Field } from './mir.ts';
+import { emitInst } from './mir.ts';
 
 /** a range of positions [from, to) */
 type Range = [from: number, to: number];
@@ -86,13 +85,6 @@ export interface AllocOptions {
   calleeSteal?: boolean;
   clobbers?: Map<string, Set<Reg>> | null;
 }
-
-// a book-shaped instruction appended by a builder (whose methods are the MIR's ops, by name)
-const emitWith = (bld: AnyBuilder, m: MInst) => {
-  const a: Record<string, unknown> = {};
-  for (const [k, x] of Object.entries(m)) if (k !== 'op' && x !== undefined) a[attrOf(k as Field)] = x;
-  (bld as unknown as Record<MOp, (attrs: Record<string, unknown>) => unknown>)[m.op](a);
-};
 
 const T4 = 29,
   T5 = 30,
@@ -612,7 +604,7 @@ function allocateFn(
       vs = vals[bk];
     // where the next instruction goes: before an original instruction, or at the block's end
     let bld = fn.builder(vs[0] ?? tblocks[bk]);
-    const E: Emit = (m) => emitWith(bld, m);
+    const E: Emit = (m) => emitInst(bld, m);
     // a load or store of a stack slot at any offset, with `via` as the address
     // register past 2047
     const mem: Mem = (op, reg, off, via) => {

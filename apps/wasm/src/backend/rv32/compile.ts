@@ -1,6 +1,6 @@
 // rv32/compile.ts — a Wasm binary to an RV32 code image: decode, validate, translate to the wasm IR, the IR passes
 // (rv32/prepare.ts: unrolling, bounds checks — always, RV32 has no guard region — and the bounds-check optimization of
-// opt/), RV32 legalization (../../rv32: i64 pairs, f64 helpers, float fixups, division traps, bit counts) and constant
+// opt/), RV32 legalization (../../rv32: v128 words, i64 pairs, f64 helpers, float fixups, division traps, bit counts) and constant
 // hoisting, selection, native bases for loops (natbase.ts), native induction values (nativ.ts), shared native addresses (nataddr.ts), sinking (sink.ts), scheduling (sched.ts), live-range splitting for
 // shrink-wrapping (wrapsplit.ts), allocation, emission, assembly. The result is bytes; loading and running an image is
 // a runtime's job (emu.ts on the host emulator). No node APIs.

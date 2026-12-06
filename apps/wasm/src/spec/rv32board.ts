@@ -70,7 +70,7 @@ export function runScriptRv32Board(name: string, opts: Rv32BoardOptions): Script
   const dir = specDir(opts.suite);
   const features = FEATURES[opts.suite];
   const script = JSON.parse(readFileSync(join(dir, `${name}.json`), 'utf8')) as { commands: Command[] };
-  const r: ScriptResult = { name, passed: 0, failed: 0, skipped: 0, mismatches: 0, failures: [], notes: [] };
+  const r: ScriptResult = { name, passed: 0, failed: 0, skipped: 0, unsupported: 0, mismatches: 0, failures: [], notes: [] };
   const spectest: BoardInstance = { id: 0, exports: new Map(SPECTEST.map((n, i) => [n, [i, n.startsWith('global') ? 'global' : n === 'table' ? 'table' : n === 'memory' ? 'memory' : 'func']])) };
   const registered = new Map<string, BoardInstance>([['spectest', spectest]]);
   const named = new Map<string, BoardInstance>();

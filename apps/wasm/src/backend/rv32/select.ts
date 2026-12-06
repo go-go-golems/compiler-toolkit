@@ -18,8 +18,8 @@
 //     as i32.add does: s11 + u32(x + c) + offset and s11 + x + c + offset are the same 32-bit address. A check of
 //     x + c becomes a check of x with the item (c, offset + bytes) (`memcheck`'s items: u32(x + c) + end <= memsize,
 //     tested fast as u32(x) + max(c + end) <= memsize), so the add itself is left without uses;
-//   - values with several results (pair.load, global.get_pair, calls and helpers with several results) lower to one
-//     carrier value; their parts are recorded and `proj` picks them.
+//   - values with several results (pair.load, global.get_pair, global.get_v128, calls and helpers with several
+//     results) lower to one carrier value; their parts are recorded and `proj` picks them.
 // The internal calling convention (abi.ts header): ilp32f's assignment over the legalized values — i32 and references
 // in a0-a7, f32 in fa0-fa7, the rest in 4-byte stack words — for arguments and results alike. After the lowering,
 // `finishFunction` puts the parameters (precolored registers or incoming stack words, copied at the top of the entry
@@ -423,6 +423,17 @@ export function makeSelect(ctx: SelectContext) {
     const g = v.attrs.global;
     b.gstore(lo, { ty: 'w', ...pairSlot(g, 0) });
     b.gstore(hi, { ty: 'w', ...pairSlot(g, 1) });
+  });
+  // a v128 global: four words, word 0 at the lowest address (CTK-009 S3)
+  op('global.get_v128', (v, b) => {
+    const g = v.attrs.global;
+    const ws = [0, 1, 2, 3].map(i => b.gload({ ty: 'w', ...pairSlot(g, i) }));
+    parts.set(ws[0], ws);
+    return ws[0];
+  });
+  op('global.set_v128', (v, b, ws) => {
+    const g = v.attrs.global;
+    ws.forEach((w, i) => b.gstore(w, { ty: 'w', ...pairSlot(g, i) }));
   });
 
   // ------------------------------------------------------------------ calls

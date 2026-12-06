@@ -11,6 +11,8 @@ import type { Move } from '../common/edges.ts';
 import { layoutBlocks, layoutFrame } from '../common/layout.ts';
 import { registerReads } from '../common/regalloc.ts';
 import { CALLEE_SAVED, LOAD_KINDS, STORE_KINDS, clsOf } from './ir.ts';
+import { SIMD_X64, simdInfo, simdMemory } from './simd.ts';
+import type { SimdAttrs, SimdEmitter } from './simd.ts';
 
 type V = AnyValue;
 type AnyBlock = Block<any>;
@@ -43,6 +45,8 @@ export interface ModuleEmitContext {
   fconst(bits: number | bigint, w: number): string;
   /** a 16-byte mask constant: sign32 abs32 sign64 abs64 and the conversion bounds */
   mask(name: string): string;
+  /** a label for a 16-byte constant (SIMD), 16-byte aligned */
+  vconst(bytes: readonly number[]): string;
   /** lines for the read-only relocated data section (jump tables) */
   rodata: string[];
   /** a fresh local label */
@@ -70,6 +74,11 @@ export interface FunctionOptions {
    * saved, loaded after the prologue and after every call (a callee may have grown the memory), and not allocated
    */
   pinMemsize?: boolean;
+  /**
+   * the function has v128 values: its spill slots are 16 bytes and xmm registers are spilled whole (movups; the
+   * slots need no alignment), and xmm14 is a scratch register for SIMD sequences (not allocated)
+   */
+  wide?: boolean;
 }
 
 /** the register that holds memory 0's size when the function pins it */
@@ -126,11 +135,18 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
     calls = false;
   for (const v of values) {
     if (v.kind === 'outarg') outgoing = Math.max(outgoing, 8 * (v.attrs.k + 1));
+    if (v.kind === 'voutarg') outgoing = Math.max(outgoing, 8 * (v.attrs.k + 2));
     if (v.kind === 'resaddr') locals = Math.max(locals, 8 * v.attrs.n);
     if (v.kind === 'call' || v.kind === 'calli' || v.kind === 'callr' || v.kind === 'rtcall') calls = true;
   }
-  const frame = layoutFrame({ returnAddress: 8, saved: saved.length, wordBytes: 8, slots, outgoing, locals, align: 16, calls });
-  const slot = (k: number) => `QWORD PTR [rsp + ${frame.slotBase + 8 * k}]`;
+  const slotBytes = fo.wide ? 16 : 8;
+  const frame = layoutFrame({ returnAddress: 8, saved: saved.length, wordBytes: 8, slots: (slots * slotBytes) / 8, outgoing, locals, align: 16, calls });
+  const slot = (k: number) => `QWORD PTR [rsp + ${frame.slotBase + slotBytes * k}]`;
+  /** an xmm register's spill: 8 bytes, or the whole register in a function with v128 values */
+  const xslot = (k: number) => (fo.wide ? `XMMWORD PTR [rsp + ${frame.slotBase + 16 * k}]` : slot(k));
+  const xmove = fo.wide ? 'movups' : 'movsd';
+  /** what SIMD rules emit through (x64/simd.ts) */
+  const simdOut: SimdEmitter = { i: emit, k: bytes => `XMMWORD PTR [rip + ${m.vconst(bytes)}]`, r: R };
 
   out.push('  .p2align 4', `${sym}:`);
   for (const r of saved) emit(`push ${r}`);
@@ -479,9 +495,29 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
         return emit(clsOf(v.args[1]) === 'x' ? `movsd ${at}, ${x(1)}` : `mov ${at}, ${x(1)}`);
       }
       case 'spill':
-        return emit(clsOf(v.args[0]) === 'x' ? `movsd ${slot(a.slot)}, ${x(0)}` : `mov ${slot(a.slot)}, ${x(0)}`);
+        return emit(clsOf(v.args[0]) === 'x' ? `${xmove} ${xslot(a.slot)}, ${x(0)}` : `mov ${slot(a.slot)}, ${x(0)}`);
       case 'reload':
-        return emit(a.cls === 'x' ? `movsd ${d()}, ${slot(a.slot)}` : `mov ${d()}, ${slot(a.slot)}`);
+        return emit(a.cls === 'x' ? `${xmove} ${d()}, ${xslot(a.slot)}` : `mov ${d()}, ${slot(a.slot)}`);
+      // SIMD (x64/simd.ts)
+      case 'vop': {
+        const t = simdInfo(a.simd, a as SimdAttrs).tied;
+        if (t !== undefined && reg(v) !== reg(v.args[t])) throw new Error(`${v.ref} (${a.simd}): tied operand in ${reg(v.args[t])}, result in ${reg(v)}`);
+        return SIMD_X64[a.simd].emit(simdOut, d(), (v.args as V[]).map(reg), a as SimdAttrs);
+      }
+      case 'vload': {
+        if (v.args.length > 1 && reg(v) !== x(1)) throw new Error(`${v.ref} (${a.simd}): tied operand in ${x(1)}, result in ${reg(v)}`);
+        return simdMemory(simdOut, a.simd, d(), null, `[r15 + ${indexed(x(0), a.scale)}${plus(a.disp)}]`, a.lane);
+      }
+      case 'vstore':
+        return simdMemory(simdOut, a.simd, '', x(1), `[r15 + ${indexed(x(0), a.scale)}${plus(a.disp)}]`, a.lane);
+      case 'vldarg':
+        return emit(`movdqu ${d()}, XMMWORD PTR [rsp + ${frame.incoming + 8 * a.k}]`);
+      case 'voutarg':
+        return emit(`movdqu XMMWORD PTR [rsp + ${8 * a.k}], ${x(0)}`);
+      case 'vresload':
+        return emit(`movdqu ${d()}, XMMWORD PTR [rsp + ${frame.localsBase + 8 * a.i}]`);
+      case 'vretstore':
+        return emit(`movdqu XMMWORD PTR [${x(0)} + ${8 * a.i}], ${x(1)}`);
     }
     throw new Error(`emit: no instruction for ${v.kind}`);
   }

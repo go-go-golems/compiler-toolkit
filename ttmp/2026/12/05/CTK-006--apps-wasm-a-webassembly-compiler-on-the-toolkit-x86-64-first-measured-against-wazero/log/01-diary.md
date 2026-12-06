@@ -587,3 +587,35 @@ geometric means of two: ours 1.13× native, ours-checked 1.18×, native without 
 
 ### Remaining requirements and next action
 - PR #5's body cites three runs.
+
+## Step 11: The allocator fixes for ctk-c's modules, verified and merged into PR #5
+
+The fixer (diary `10-diary-backend-crash-fixes.md`, Steps 5–7) made every module the C compiler produced compile. That is 3,370
+modules: GCC torture and c-testsuite, each before and after the C3 optimizations, plus ctk-c's library tests. They compile on x86-64
+(both builds) and on RV32. I reran its gates independently on its branches, then merged `ctk-006/fix-backend-crashes` into this
+branch.
+
+### Evidence and commits
+- **Fixer's commits:** 52d451e (spilling skips a parameter that relief removed), 6a0689a (every round starts with `pruneParams`),
+  0db9835 (diary, `scripts/26-compile-wasm-batch.ts`).
+- **The x86-64 and shared backend:** identical on the x86-64 and RV32 fix branches (`git diff --stat` of
+  `apps/wasm/src/backend/common` and `backend/x64` is empty), so the corpus run on the RV32 branch covers both.
+- **My run on `ctk-007/fix-backend-crashes` (0e42422):**
+  - script 26 over all five corpus directories: 3370 files; x64, x64-checked and rv32 3370 ok, 0 throw each;
+  - `npm test`: 191/191 in both modes;
+  - spec v1 18830 and v2 27343 passed, 0 failed, on the interpreter, native, native `--checked`, rv32 and rv32-emu;
+  - quick checksums 13/13.
+- **On `ctk-006/fix-backend-crashes` (0db9835):** `npm test`, 147/147 in both modes.
+- **On the scratch branch `ctk-008/c-backend-fixes` (ed453bf):**
+  - apps/c `npm test`: 126/126 in both modes, 0 skipped;
+  - c-testsuite: native 217 and rv32emu 217, with 3 compile errors each (00207, 00213, 00219);
+  - torture: 1460 compiled, 1455 pass natively (4 aborts and 1 trap, as before).
+
+### Noteworthy decisions or failures
+- **nbody's RV32 image is 4 bytes larger:** a register choice in a cold block lost one `addi` its compressed form. On the P4 model its
+  cycles, instret and checksum are unchanged, so I accepted it instead of limiting the pruning to rounds that would fail.
+- **52d451e has no test of its own:** with 6a0689a in place, scanf no longer reaches the relief path.
+
+### Remaining requirements and next action
+- Push this branch, update PR #5's description, and watch CI.
+- Fast-forward `ctk-007/rv32` (PR #6) and `ctk-008/c` (PR #7) to the fixer's branches.

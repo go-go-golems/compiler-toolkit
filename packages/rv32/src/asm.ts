@@ -302,10 +302,14 @@ const place = (sec: Sec) => {
   sec.size = o + sec.pad;
 };
 
+// `. = ALIGN(4)` on an address: arithmetic, not `& ~3`, which makes an address at or above 2 GiB negative; one past
+// 4 GiB stays past it, so assemble's bounds check refuses it rather than wrapping it
+const align4 = (a: number) => a + 3 - ((a + 3) % 4);
+
 function sizeAll(secs: Sec[], base: number): number {
   let dot = base;
   for (const sec of secs) {
-    sec.addr = (dot + 3) & ~3;
+    sec.addr = align4(dot);
     dot = sec.addr + sec.size;
   }
   return dot;
@@ -339,7 +343,7 @@ function ldLayout(secs: Sec[], base: number, relax: boolean, rvc: boolean, targe
         place(sec);
         again = true;
       }
-      sec.addr = (dot + 3) & ~3;
+      sec.addr = align4(dot);
       dot = sec.addr + sec.size;
     }
     if (!again) break;
@@ -378,7 +382,7 @@ export function assemble(funcs: readonly Func[], opts: AsmOptions): Assembled {
   };
   ldLayout(secs, base, rvc, rvc, target, maxAlign);
   let dot = secs.length ? secs[secs.length - 1]!.addr + secs[secs.length - 1]!.size : base;
-  dot = (dot + 3) & ~3; // `. = ALIGN(4)`, then the jump tables
+  dot = align4(dot); // `. = ALIGN(4)`, then the jump tables
   const tableAt = new Map<string, number>();
   for (const t of tables) {
     tableAt.set(t.name, dot);

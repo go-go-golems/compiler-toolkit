@@ -3,7 +3,7 @@
 // unreachable code). An invalid module throws a CompileError ('invalid') with the message the spec tests expect for
 // assert_invalid ("type mismatch", "unknown local 2", …).
 
-import { SIGS, accessBytes } from './opcodes.ts';
+import { SIGS, SIMD, accessBytes } from './opcodes.ts';
 import { WASM2, funcTypes, globalTypes, importCount, invalid, isNum, isRef, memTypes, tableTypes } from './module.ts';
 import type { BlockType, Features, FuncType, GlobalType, Instr, Limits, TableType, ValType, WasmModule } from './module.ts';
 
@@ -158,6 +158,9 @@ class CodeValidator {
         if (dst.elem !== src.elem) throw invalid('type mismatch');
       } else if (op === 'data.drop') this.data(ins.x!);
       else if (op === 'elem.drop') this.elem(ins.x!);
+      // SIMD lane indices: below the shape's lane count; a shuffle's below 32 (the lanes of both operands)
+      if (ins.lane !== undefined && ins.lane >= SIMD.get(op)!.lanes!) throw invalid('invalid lane index');
+      if (ins.lanes && ins.lanes.some(l => l >= 32)) throw invalid('invalid lane index');
       this.popVals(sig.params);
       this.pushVals(sig.results);
       return;
@@ -332,7 +335,7 @@ class CodeValidator {
 const sameTypes = (a: readonly ValType[], b: readonly ValType[]): boolean =>
   a.length === b.length && a.every((t, i) => t === b[i]);
 
-const CONST_OPS = new Set(['i32.const', 'i64.const', 'f32.const', 'f64.const', 'ref.null', 'ref.func', 'global.get']);
+const CONST_OPS = new Set(['i32.const', 'i64.const', 'f32.const', 'f64.const', 'v128.const', 'ref.null', 'ref.func', 'global.get']);
 
 /** a constant expression of type t; `globals` are the globals it may read (the imported ones) */
 function validateConst(c: Context, expr: Instr[], t: ValType, globals: GlobalType[]): void {

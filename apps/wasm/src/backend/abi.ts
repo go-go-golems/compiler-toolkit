@@ -70,7 +70,7 @@ export interface Layout {
   importFunc(i: number): number;
   /** slot of table i (a ctkw_table*) */
   table(i: number): number;
-  /** slot of global i: its value (defined) or a pointer to it (imported) */
+  /** slot of global i: its value (defined) or a pointer to it (imported, and every v128 global: x64/select.ts) */
   global(i: number): number;
   /** whether global i is imported (its slot holds a pointer) */
   globalImported(i: number): boolean;

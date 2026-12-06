@@ -1,5 +1,6 @@
-// split.ts — the engine of the type-splitting passes (i64 → pairs, f64 → pairs): it rebuilds every function of a
-// module in the legalized IR, with each value of the split type replaced by two i32 values (lo, hi).
+// split.ts — the engine of the type-splitting passes (v128 → four words, i64 → pairs, f64 → pairs): it rebuilds every
+// function of a module in the legalized IR, with each value of the split type replaced by its i32 words: two (lo, hi)
+// for i64 and f64, four (word k = bytes 4k … 4k+3) for v128.
 //
 // Why a rebuild and not an in-place pass: a function whose parameter is an i64 gets two parameters, and a toolkit
 // function's parameters are fixed when it is made. (tk.lower has the same limit: one target value, and one target
@@ -7,21 +8,23 @@
 // reverse postorder with builders from `fn.builder(block)`, inside a module pass so that every new value records the
 // pass as its actor.
 //
-// A source value maps to a list of target values: one, two (a pair), or none (no result). A value with several
-// results (a call, a pair load) maps to one list per result, which its `proj`s pick from. What the engine does by
-// itself, for any split type T:
-//   - parameters, block parameters, edge arguments, `ret` operands: flattened (a T becomes lo, hi);
+// A source value maps to a list of target values: one, its words (two or four), or none (no result). A value with
+// several results (a call, a pair load) maps to one list per result, which its `proj`s pick from. What the engine does
+// by itself, for any split type T:
+//   - parameters, block parameters, edge arguments, `ret` operands: flattened (a T becomes its words);
 //   - `call`, `call_indirect`, `helper`: arguments flattened, results expanded (`ty` rewritten), a proj per result;
-//   - `select` of a T: a select per half; `T.const`: two i32.const; `global.get`/`global.set` of a T global:
-//     global.get_pair / global.set_pair; `T.load` / `T.store`: pair.load / pair.store;
+//   - `select` of a T: a select per word; `T.const`: two i32.const (i64, f64); `global.get`/`global.set` of a T
+//     global: global.get_pair / global.set_pair (i64, f64), global.get_v128 / global.set_v128; `T.load` / `T.store`:
+//     pair.load / pair.store (i64, f64);
 //   - anything else whose arguments and result are not T: copied with the same attributes.
-// Every other op that consumes or produces a T needs a case (i64.ts, f64.ts); a missing one is an error that names it.
+// Every other op that consumes or produces a T needs a case (v128.ts, i64.ts, f64.ts); a missing one is an error that
+// names it.
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Module } from '@go-go-golems/compiler-toolkit';
 import { ARG_TYPE, typedParams } from '../ir.ts';
 import type { ValType } from '../module.ts';
-import { flatTypes, hi32, lo32 } from './boundary.ts';
+import { flatTypes, hi32, lo32, wordsOf } from './boundary.ts';
 import { WasmRv32 } from './ir.ts';
 
 type AnyModule = Module<any>;
@@ -34,6 +37,8 @@ export interface Cx {
   one(x: AnyValue): AnyValue;
   /** the two target values (lo, hi) of a source value of the split type */
   pair(x: AnyValue): [AnyValue, AnyValue];
+  /** the four target values (words 0 … 3) of a source value of a split type of four words (v128) */
+  quad(x: AnyValue): [AnyValue, AnyValue, AnyValue, AnyValue];
 }
 /** a case: build the replacement of v; return its target values (flattened over its results) */
 export type Case = (v: AnyValue, b: AnyBuilder, cx: Cx) => AnyValue[];
@@ -41,8 +46,8 @@ export type Case = (v: AnyValue, b: AnyBuilder, cx: Cx) => AnyValue[];
 export interface SplitSpec {
   /** the pass's name: the actor of every value it makes */
   name: string;
-  /** the type that becomes a pair of i32, or null to copy the module into the legalized IR unchanged */
-  type: 'i64' | 'f64' | null;
+  /** the type that becomes i32 words (a pair; four for v128), or null to copy the module into the legalized IR unchanged */
+  type: 'i64' | 'f64' | 'v128' | null;
   cases: Record<string, Case>;
 }
 
@@ -76,6 +81,9 @@ export function splitPass(spec: SplitSpec): (src: AnyModule) => AnyModule {
 function rebuild(f: any, out: AnyModule, spec: SplitSpec): void {
   const T = spec.type;
   const S = new Set<string>(T ? [T] : []);
+  /** the words of a T */
+  const N = T ? wordsOf(T) : 2;
+  const words = new Array<ValType>(N).fill('i32');
   const flat = (ts: readonly string[]) => flatTypes(ts, S);
   const params: ValType[] = f.meta.params,
     results: ValType[] = f.meta.results;
@@ -107,13 +115,18 @@ function rebuild(f: any, out: AnyModule, spec: SplitSpec): void {
     if (r.length !== 2) throw new Error(`${where(x)} has ${r.length} parts, not two`);
     return [r[0], r[1]];
   };
+  const quad = (x: AnyValue): [AnyValue, AnyValue, AnyValue, AnyValue] => {
+    const r = parts(x);
+    if (r.length !== 4) throw new Error(`${where(x)} has ${r.length} parts, not four`);
+    return [r[0], r[1], r[2], r[3]];
+  };
   const flatArgs = (xs: AnyValue[]) => xs.flatMap(parts);
-  const cx: Cx = { parts, one, pair };
+  const cx: Cx = { parts, one, pair, quad };
 
   // parameters
   let at = 0;
   f.params.forEach((p: AnyValue, i: number) => {
-    const n = params[i] === T ? 2 : 1;
+    const n = params[i] === T ? N : 1;
     vals.set(p, g.params.slice(at, at + n));
     at += n;
   });
@@ -126,7 +139,7 @@ function rebuild(f: any, out: AnyModule, spec: SplitSpec): void {
     const b = g.builder(tb);
     for (const p of blk.params) {
       const t = ARG_TYPE.get(p) as ValType;
-      vals.set(p, typedParams(b, tb, t === T ? ['i32', 'i32'] : [t]));
+      vals.set(p, typedParams(b, tb, t === T ? words : [t]));
     }
   }
 
@@ -178,11 +191,21 @@ function rebuild(f: any, out: AnyModule, spec: SplitSpec): void {
   const generic = (v: AnyValue, b: AnyBuilder): AnyValue[] | null => {
     const kind = v.kind;
     if (kind === 'select' && v.type === T) {
-      const [a0, a1] = pair(v.arg(0)),
-        [b0, b1] = pair(v.arg(1)),
+      const a = parts(v.arg(0)),
+        d = parts(v.arg(1)),
         c = one(v.arg(2));
-      return [b.select(a0, b0, c), b.select(a1, b1, c)];
+      if (a.length !== N || d.length !== N) throw new Error(`${where(v)}: operands of ${a.length} and ${d.length} parts`);
+      return a.map((x, i) => b.select(x, d[i], c));
     }
+    if (T === 'v128' && kind === 'global.get' && v.attrs.ty === T) {
+      const t = b['global.get_v128']({ global: v.attrs.global });
+      return [0, 1, 2, 3].map(index => b.proj(t, { index, ty: 'i32' }));
+    }
+    if (T === 'v128' && kind === 'global.set' && v.arg(0).type === T) {
+      b['global.set_v128'](...quad(v.arg(0)), { global: v.attrs.global });
+      return [];
+    }
+    if (T === 'v128') return null;
     if (kind === `${T}.const`) {
       const x = BigInt(v.attrs.value ?? v.attrs.bits);
       return [k32(b, lo32(x)), k32(b, hi32(x))];
@@ -237,7 +260,7 @@ function rebuild(f: any, out: AnyModule, spec: SplitSpec): void {
         const per: AnyValue[][] = [];
         let k = 0;
         for (const t of tupleTypes(v)) {
-          const n = t === T ? 2 : 1;
+          const n = t === T ? N : 1;
           per.push(r.slice(k, k + n));
           k += n;
         }

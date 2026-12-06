@@ -18,3 +18,8 @@ export { Cache } from './cycles/cache.ts';
 export type { CacheGeometry } from './cycles/cache.ts';
 export { BranchPredictor } from './cycles/bpred.ts';
 export type { PredictorParams } from './cycles/bpred.ts';
+export {
+  pieState, pieExec, lanes as pieLanes, setLanes as pieSetLanes, encodePie, decodePie, formatPie, printPie, pieRegs, isPie,
+  PIE_NAMES, PIE_OPCODES, type PieState, type PieMem, type PieRegs,
+} from './pie.ts';
+export { PIE_OPS, type PieOpDef, type PieOperandDef } from './pie-ops.ts';

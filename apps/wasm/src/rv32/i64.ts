@@ -276,6 +276,10 @@ export const I64_CASES: Record<string, Case> = {
     return [b.proj(t, { index: 0, ty: 'i32' }), b.proj(t, { index: 1, ty: 'i32' })];
   },
   'f64.reinterpret_i64': (v, b, cx) => [b['f64.join'](...cx.pair(v.arg(0)))],
+
+  // the bridges of the v128 pass (an i64x2 lane and its two words): the words are the pair itself
+  'i64.split': (v, _b, cx) => cx.pair(v.arg(0)),
+  'i64.join': (v, _b, cx) => [cx.one(v.arg(0)), cx.one(v.arg(1))],
 };
 
 /** the i64 pass: a wasm (or wasm-rv32) module to a wasm-rv32 module without i64 values */

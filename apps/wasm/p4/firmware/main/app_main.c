@@ -5,6 +5,7 @@
  *   isa                      isa_probe.c
  *   bench ...                bench.c
  *   exec HEX [A0 [A1]]       exec.c
+ *   pie HEX DOFF DLEN ...    pie_probe.c: PIE code with a data buffer, on core 1, under a trap handler
  *   mmu info|grow|test|reset mmu_grow.c
  *   w ...                    wasmrt.c: load, instantiate and run code images of CTK-007's RV32 backend
  *
@@ -151,6 +152,8 @@ static void handle(char *line) {
     bench_cmd(argc, argv);
   else if (!strcmp(c, "exec"))
     exec_cmd(argc, argv);
+  else if (!strcmp(c, "pie"))
+    pie_cmd(argc, argv);
   else if (!strcmp(c, "mmu"))
     mmu_cmd(argc, argv);
   else if (!strcmp(c, "w"))
@@ -164,7 +167,7 @@ static void handle(char *line) {
     fflush(stdout);
     esp_restart();
   } else
-    printf("#ERR unknown command: %s (info, isa, bench, exec, mmu, w, reboot)\n", c);
+    printf("#ERR unknown command: %s (info, isa, bench, exec, pie, mmu, w, reboot)\n", c);
   printf("#OK %s\n", c);
 }
 

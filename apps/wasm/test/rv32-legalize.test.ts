@@ -19,6 +19,7 @@ import { LegalModule } from '../src/rv32/engine.ts';
 import { LEGAL_OPS, legalize } from '../src/rv32/legalize.ts';
 import { WasmRv32 } from '../src/rv32/ir.ts';
 import { I64_CASES } from '../src/rv32/i64.ts';
+import { V128_CASES } from '../src/rv32/v128.ts';
 import { F64_CASES } from '../src/rv32/f64.ts';
 import { BIT_FIXES, DIV_FIXES, F32_FIXES } from '../src/rv32/fixups.ts';
 import { HELPERS } from '../src/rv32/helpers.ts';
@@ -182,6 +183,8 @@ test('every op of wasm-rv32 is legal, or legalized by a pass', () => {
     'i64.const', 'f64.const', 'i64.load', 'f64.load', 'i64.store', 'f64.store',
     // made only by the bounds-check optimization (opt/checks.ts), which the RV32 pipeline does not run yet
     ...CHECK_OPT_OPS,
+    // SIMD: the v128 pass (rv32/v128.ts) lowers every SIMD op into i32, i64, f32 and f64 ops (CTK-009 S3)
+    ...Object.keys(V128_CASES),
   ]);
   const forgotten = WasmRv32.opNames.filter(n => !LEGAL_OPS.has(n) && !replaced.has(n));
   assert.deepEqual(forgotten, []);

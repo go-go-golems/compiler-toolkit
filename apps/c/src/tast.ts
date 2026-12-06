@@ -88,7 +88,8 @@ export type TExpr = { type: CType; pos: Pos } & (
   | { k: 'logic'; op: '&&' | '||'; l: TExpr; r: TExpr }
   | { k: 'not'; e: TExpr }
   | { k: 'unop'; op: '-' | '~'; e: TExpr }
-  | { k: 'cond'; c: TExpr; a: TExpr; b: TExpr }
+  /** omitted: GNU `c ?: b`, where a is c converted to the result type; codegen evaluates c once for both */
+  | { k: 'cond'; c: TExpr; a: TExpr; b: TExpr; omitted: boolean }
   | { k: 'assign'; l: TExpr; r: TExpr }
   | { k: 'opassign'; op: string; l: TExpr; r: TExpr; ct: CType; size: number }
   | { k: 'incdec'; l: TExpr; post: boolean; delta: number }

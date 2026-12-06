@@ -49,6 +49,23 @@ test('fuzz units: unbound externals bound at load time give the encoder\'s bytes
   assert.equal(moved, 150);
 });
 
+test('fuzz units at bases across the address space, the upper half too: the encoder gives what relocate gives', () => {
+  // Addresses are unsigned: 0x7ffffff0 puts code across 2 GiB, the others wholly above it (PR #5 review: layout
+  // aligned with `& ~3`, which turned them negative). The externals are bound far from every base, so no call is relaxed.
+  const far = { ext_near: 0x50000000, ext_far: 0x50001000, ext_unreached: 0x50002000 };
+  for (const u of fuzzUnits(40, 11, true)) {
+    const img = readImage(imageOf(assemble(u.funcs, { base: BASE }), { abiHash: ABI }));
+    for (const base of [0x7ffffff0, 0x80000000, 0x90000000, 0xc0000004, 0xffe00000]) {
+      const at = assemble(u.funcs, { base, syms: far });
+      assert.equal(at.base, base);
+      for (const [name, a] of at.symbols) assert.ok(a >= base && a < base + at.size, `${u.name}: ${name} at 0x${a.toString(16)} in [0x${base.toString(16)}, +${at.size})`);
+      const code = img.code.slice();
+      relocate(img, code, base, (n) => far[n as keyof typeof far]);
+      assert.deepEqual(code, at.bytes, `${u.name} at 0x${base.toString(16)}`);
+    }
+  }
+});
+
 test('an image loaded into the emulator, its externals bound to hooks, moved to another base', () => {
   // f(n) = sum over i < n of table[i % 3](i), through a jump table; each case calls the host's twice()
   const funcs: Func[] = [

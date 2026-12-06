@@ -21,7 +21,7 @@ const FOLDS: Record<string, { ops: ReadonlySet<string>; load: Record<number, str
 };
 const COMMUTES: ReadonlySet<string> = new Set(['add', 'mul', 'and', 'or', 'xor', 'imul']);
 /** ops with an effect that a load may move past */
-const READS: ReadonlySet<string> = new Set(['load', 'fopm', 'alum', 'gget', 'memcheck', 'memchecks', 'inbounds']);
+const READS: ReadonlySet<string> = new Set(['load', 'fopm', 'alum', 'gget', 'memcheck', 'memchecks', 'inbounds', 'vload', 'vresload']);
 /** a conversion that cannot trap (only the non-saturating truncations to integers do) */
 const safeCvt = (v: V): boolean => v.kind === 'cvt' && !/^i(32|64)\.trunc_f/.test(v.attrs.o);
 const passable = (v: V): boolean => !OPS[v.kind]?.effect || READS.has(v.kind) || safeCvt(v);

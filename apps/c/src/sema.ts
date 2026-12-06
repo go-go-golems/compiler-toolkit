@@ -1005,13 +1005,21 @@ class Sema {
       return { k: 'decay', e: t, type: ptr(t.type), pos: t.pos };
     }
     const r: TExpr = { k: 'rval', e: t, type: t.type, pos: t.pos };
-    // a bit-field whose values all fit an int is read as an int, whatever its declared type (C11 6.3.1.1p2 for int
-    // and unsigned bit-fields, GCC's rule for the others): `unsigned u:3` and `unsigned long long v:3` promote to int
+    const p = this.bitFieldPromotion(t);
+    return p ? this.convert(r, p) : r;
+  }
+
+  /**
+   * A bit-field whose values all fit an int is read as an int, whatever its declared type (C11 6.3.1.1p2 for int and
+   * unsigned bit-fields, GCC's rule for the others): `unsigned u:3` and `unsigned long long v:3` promote to int. The
+   * type its value has (as an operand, and as the value of an assignment to it), or null for any other lvalue.
+   */
+  bitFieldPromotion(t: TExpr): CType | null {
     if (t.k === 'member' && t.field.bits && isInteger(t.type) && t.type !== T.int && t.type !== T.bool) {
       const w = t.field.bits.width;
-      if (w < 32 || (w === 32 && intOf(t.type).signed)) return this.convert(r, T.int);
+      if (w < 32 || (w === 32 && intOf(t.type).signed)) return T.int;
     }
-    return r;
+    return null;
   }
 
   /** convert a value to type `to` (a no-op when the types agree) */
@@ -1362,15 +1370,20 @@ class Sema {
     const l = this.expr(le);
     this.checkModifiable(l, pos);
     const r = this.value(re);
+    // a bit-field that promotes: the arithmetic of `op=` is on its promoted value, and the assignment's value has the
+    // promoted type, as a read of the bit-field would; the store converts to the declared type (PR #5 review)
+    const bf = this.bitFieldPromotion(l);
+    const value = (e: TExpr): TExpr => (bf ? this.convert(e, bf) : e);
     if (op === '=') {
       if (l.type.k === 'struct') {
         if (r.type.k !== 'struct' || r.type.s !== l.type.s) fail(pos, `assigning to '${typeStr(l.type)}' from incompatible type '${typeStr(r.type)}'`);
         return { k: 'assign', l, r, type: l.type, pos };
       }
-      return { k: 'assign', l, r: this.assignConv(r, l.type, pos, 'assigning to'), type: l.type, pos };
+      return value({ k: 'assign', l, r: this.assignConv(r, l.type, pos, 'assigning to'), type: l.type, pos });
     }
     const bop = op.slice(0, -1);
     const lt = l.type;
+    const vt = bf ?? lt;
     if (lt.k === 'ptr' && (bop === '+' || bop === '-')) {
       if (!isInteger(r.type)) fail(pos, `invalid operands to binary expression ('${typeStr(lt)}' and '${typeStr(r.type)}')`);
       const size = lt.to.k === 'void' ? 1 : sizeOf(lt.to, pos);
@@ -1380,11 +1393,11 @@ class Sema {
     if ((bop === '%' || bop === '&' || bop === '|' || bop === '^' || bop === '<<' || bop === '>>') && (!isInteger(lt) || !isInteger(r.type)))
       fail(pos, `invalid operands to binary expression ('${typeStr(lt)}' and '${typeStr(r.type)}')`);
     if (bop === '<<' || bop === '>>') {
-      const ct = promote(lt);
-      return { k: 'opassign', op: bop, l, r: this.convert(r, promote(r.type)), ct, size: 0, type: lt, pos };
+      const ct = promote(vt);
+      return value({ k: 'opassign', op: bop, l, r: this.convert(r, promote(r.type)), ct, size: 0, type: lt, pos });
     }
-    const ct = commonType(lt, r.type);
-    return { k: 'opassign', op: bop, l, r: this.convert(r, ct), ct, size: 0, type: lt, pos };
+    const ct = commonType(vt, r.type);
+    return value({ k: 'opassign', op: bop, l, r: this.convert(r, ct), ct, size: 0, type: lt, pos });
   }
 
   incdec(l: TExpr, post: boolean, dir: number, pos: Pos): TExpr {
@@ -1393,7 +1406,11 @@ class Sema {
     if (!isScalar(t)) fail(pos, `cannot increment value of type '${typeStr(t)}'`);
     let delta = dir;
     if (t.k === 'ptr') delta = dir * (t.to.k === 'void' ? 1 : sizeOf(t.to, pos));
-    return { k: 'incdec', l, post, delta, type: t, pos };
+    const e: TExpr = { k: 'incdec', l, post, delta, type: t, pos };
+    // ++x is x += 1, so its value promotes as an assignment's does; x++'s value keeps the declared type, as clang
+    // (GCC promotes it too: the standard leaves a bit-field's type to the implementation)
+    const bf = post ? null : this.bitFieldPromotion(l);
+    return bf ? this.convert(e, bf) : e;
   }
 
   unary(op: string, ee: Expr, pos: Pos): TExpr {
@@ -1440,7 +1457,8 @@ class Sema {
 
   conditional(e: Expr & { k: 'cond' }, pos: Pos): TExpr {
     const c = this.cond(e.c);
-    let a = e.a === e.c ? c : this.value(e.a);
+    const omitted = e.a === e.c; // GNU `c ?: b`: the parser repeats c as the middle operand
+    let a = omitted ? c : this.value(e.a);
     let b = this.value(e.b);
     const at = a.type,
       bt = b.type;
@@ -1455,7 +1473,7 @@ class Sema {
     else return fail(pos, `incompatible operand types ('${typeStr(at)}' and '${typeStr(bt)}')`);
     a = this.convert(a, t);
     b = this.convert(b, t);
-    return { k: 'cond', c, a, b, type: t, pos };
+    return { k: 'cond', c, a, b, type: t, pos, omitted };
   }
 
   call(e: Expr & { k: 'call' }, pos: Pos): TExpr {

@@ -145,3 +145,25 @@ assemble. The array entry now loads its slots through the emitter's `memImm` rul
 
 ### Technical details
 - The gates on this commit (bling suite, apps/wasm's npm test locally) are in Step 3.
+
+## Step 3: The review fix gated; PR #12 merged
+
+The fix ae3a728 passed the AArch64 suite on bling and GitHub's CI. As the user asked in Step 2's prompt, I then merged
+PR #12 (merge commit 9d90725).
+
+### Evidence and commits
+- bling, `scripts/05-suite.sh` on ae3a728:
+  - npm test 264/264 in both modes. The new array-entry test ran natively on AArch64 in both, one more than before;
+  - spec v1 18,830 and v2 52,811, 0 failed, plain and `--checked`;
+  - bench-build ok; checksums ok.
+- Locally (x86-64): `test/a64.test.ts` 7/7. That includes the AArch64 assembly of every spec module in both builds and
+  the new test's native run.
+- CI: test (22) and test (24) pass.
+- uu was not rerun for ae3a728. The change is confined to `backend/a64/module.ts` plus one test, and 27c1701's uu
+  gates (Step 2) cover the rest of the tree.
+
+### Noteworthy decisions or failures
+None.
+
+### Remaining requirements and next action
+CTK-012 is merged. Timing on arm64 with the new runner (tools/bench) remains, in CTK-016's list.

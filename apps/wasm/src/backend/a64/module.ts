@@ -21,6 +21,7 @@ import type { ModuleEmitContext } from './emit.ts';
 import { a64Target } from './target.ts';
 import { FLOAT_ARGS, INT_ARGS, MEMBASE, SRET } from './abi.ts';
 import { clsOfType, resultsInMemory, wordsOf } from './select.ts';
+import { memImm, movImm } from './imm.ts';
 
 export { funcSymbol };
 
@@ -136,13 +137,21 @@ function arrayEntry(i: number, t: FuncType): string[] {
   const loads: string[] = [];
   if (resultsInMemory(t)) loads.push(`mov ${SRET}, x19`);
   let k = 0;
-  const slot = (k: number) => (8 * k < 32760 ? `[x19, #${8 * k}]` : null);
+  // a load of `size` bytes from slot k: an immediate offset when one encodes it (memImm, as emit.ts: scaled, or
+  // unscaled as ldur), else the address in x16. A v128 at an odd slot past 255 bytes has neither: after 33 i32
+  // parameters it is at [x19, #264] (PR #12 review). x16 is no argument register, and each use is self-contained.
+  const slotLoad = (d: string, k: number, size: number): string[] => {
+    const off = 8 * k;
+    const how = memImm(off, size);
+    if (how === 'scaled') return [`ldr ${d}, [x19, #${off}]`];
+    if (how === 'unscaled') return [`ldur ${d}, [x19, #${off}]`];
+    return [...movImm('x16', off, 64), 'add x16, x19, x16', `ldr ${d}, [x16]`];
+  };
   for (const ty of t.params) {
     const cls = clsOfType(ty);
-    if (!slot(k + 1)) throw new Error(`array entry: too many parameters`);
-    if (cls === 'g' && gi < INT_ARGS.length) loads.push(`ldr ${INT_ARGS[gi++]}, ${slot(k)}`);
-    else if (ty === 'v128' && vi < FLOAT_ARGS.length) loads.push(`ldr q${FLOAT_ARGS[vi++].slice(1)}, ${slot(k)}`);
-    else if (cls === 'v' && vi < FLOAT_ARGS.length) loads.push(`ldr d${FLOAT_ARGS[vi++].slice(1)}, ${slot(k)}`);
+    if (cls === 'g' && gi < INT_ARGS.length) loads.push(...slotLoad(INT_ARGS[gi++], k, 8));
+    else if (ty === 'v128' && vi < FLOAT_ARGS.length) loads.push(...slotLoad(`q${FLOAT_ARGS[vi++].slice(1)}`, k, 16));
+    else if (cls === 'v' && vi < FLOAT_ARGS.length) loads.push(...slotLoad(`d${FLOAT_ARGS[vi++].slice(1)}`, k, 8));
     else for (let w = 0; w < wordsOf(ty); w++) stack.push(k + w);
     k += wordsOf(ty);
   }
@@ -152,7 +161,7 @@ function arrayEntry(i: number, t: FuncType): string[] {
     e(`sub sp, sp, #${n}`);
   }
   stack.forEach((k, j) => {
-    e(`ldr x16, ${slot(k)}`);
+    for (const l of slotLoad('x16', k, 8)) e(l);
     e(`str x16, [sp, #${8 * j}]`);
   });
   for (const l of loads) e(l);

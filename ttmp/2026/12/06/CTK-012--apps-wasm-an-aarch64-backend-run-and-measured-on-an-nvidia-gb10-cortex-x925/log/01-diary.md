@@ -83,3 +83,65 @@ N/A
 
 ### Technical details
 - Worktree: `/home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/arm64`.
+
+## Step 2: PR #12 and its review: v128 arguments the array entry could not load
+
+I merged origin/main into the branch twice, first with #10 and then with #11. The one conflict,
+`apps/wasm/src/native/bench.ts` (main's `vectorize` option beside arm64's skip of unsupported modules), was resolved by
+rerere. I opened PR #12 once both machines' gates passed on 27c1701. The automated review found one real bug: an export
+whose v128 parameter sits at a slot offset that no load immediate encodes produced assembler text that does not
+assemble. The array entry now loads its slots through the emitter's `memImm` rule.
+
+### Prompt Context
+**User prompt (verbatim):** "https://github.com/go-go-golems/compiler-toolkit/pull/12 <- address code review comment, then merge and continue"
+**Assistant interpretation:** Fix the review finding with a test, gate it, merge #12, then go on to the cleanup PR.
+**Inferred user intent:** Land the AArch64 backend without the known bug, and keep the sequence moving.
+**Commit (code):** the commit after this entry, "apps/wasm a64: the array entry loads arguments at any slot offset (PR #12 review)"
+
+### What I did
+- **Gates on 27c1701:**
+  - bling, `scripts/05-suite.sh`: npm test 263/263 in both modes; spec v1 18,830 and v2 52,811, plain and `--checked`;
+    benchmark checksums all equal;
+  - uu, `27-pr5-review-gates-uu.sh a64m2`: npm test 0 failures; spec v1/v2 on 5 engines; c-testsuite 216/217/217;
+    torture 1,455 ×3.
+- **Review comment 4819491259 (P2, `a64/module.ts:144`).** With 33 i32 parameters and then a v128, `arrayEntry`
+  emitted `ldr q0, [x19, #264]`. 264 is not a multiple of 16, which `ldr q` with a scaled offset needs, and it is past
+  `ldur`'s −256…255.
+- **Fix.** A `slotLoad` helper uses `memImm`, the same rule as `emit.ts`'s `access`: a scaled `ldr`, else `ldur`,
+  else the address in x16 (`movImm` + `add`). Stack copies use it too, which removes the old
+  `array entry: too many parameters` limit.
+- **Test** "a64 array entries: v128 arguments at any slot offset, assembled and run natively" (`test/a64.test.ts`):
+  - `wide` has 33 i32s, a v128 at 264, an i32 and a v128 at 288; `narrow` has an i32 and a v128 at 8 (`ldur`);
+  - the AArch64 text assembles with `aarch64-linux-gnu-as`;
+  - a spec script with v128 arguments runs on the interpreter and natively in both builds: x86-64 here, AArch64 when
+    bling runs the suite.
+  - It fails on the old module.ts: the text contains `ldr q0, [x19, #264]`.
+
+### Why
+- The reviewer suggested reusing the emitter's offset handling; `memImm` is that rule, so the two cannot disagree.
+
+### What worked
+- The test passes locally, and fails on the old code.
+
+### What didn't work
+- N/A.
+
+### What I learned
+- The array entry was the one place in the backend that wrote a load immediate without asking `memImm`.
+
+### What was tricky to build
+- `scriptAgrees` only passes i32 arguments, so the test writes its own spec script with `v128` arguments (`lane_type`
+  i32) for the native runner.
+
+### What warrants a second pair of eyes
+- x16 as the scratch: it is IP0, never an argument register, and every `slotLoad` uses it on its own.
+
+### What should be done in the future
+- N/A.
+
+### Code review instructions
+- `apps/wasm/src/backend/a64/module.ts` `arrayEntry`; `apps/wasm/test/a64.test.ts`, the last test.
+- Run `cd apps/wasm && node --conditions=ctk-source --test test/a64.test.ts`.
+
+### Technical details
+- The gates on this commit (bling suite, apps/wasm's npm test locally) are in Step 3.

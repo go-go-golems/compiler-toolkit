@@ -160,3 +160,68 @@ phase's results are verified.
 - Vault report: `go-go-parc/Projects/2026/12/05/PROJECT REPORT - compiler-toolkit - Wasm Phase 1 - A WebAssembly
   Front End with Exact Semantics, SSA on Block Parameters and the Spec Suite on an IR Interpreter - A Technical Deep
   Dive.md`.
+
+## Step 3: Phase 0 verified and merged; phase 2 started; the RV32 plan (CTK-007); the phase 0 report
+
+The bench agent reported phase 0 finished (`ff227e2`, `d5c8c45`, `6568baf`, `d490214`; diary
+`log/02-diary-benchmarks-and-baselines.md`). I reran part of it, merged it into `ctk-006/wasm`, started phase 2 (the
+x86-64 backend) on the merged branch, wrote the RV32 plan the user asked for as its own ticket, and wrote the phase 0
+vault report.
+
+### Prompt Context
+**User prompt (verbatim):** "let's plan out a riscv32 backend too, which we can then implement once we are satisfied
+with our performance" (the vault-report request: see Step 2)
+**Assistant interpretation:** A plan for RV32, implemented after x86-64 phase 3; and phase 0's report under the
+standing rule.
+**Inferred user intent:** Keep the P4 goal in view without starting it yet.
+**Commit (code):** `daac4b5` (the merge); CTK-007's plan is `d52da58` on `ctk-007/rv32-plan`.
+
+### What I did
+- `node apps/wasm/bench/run.ts --only jacobi2d,xorshift64,sha256 --runs 5 --interp-runs 1 --out …/bench-verify`
+  (load average 1.41): sha256 557/558/1122 ms (native/novec/wazero; committed 582/614/1222), xorshift64 472/495/460
+  (471/469/471), jacobi2d 631/1135/7078 (603/1158/6583); all 12 logged checksums equal the committed ones.
+- Computed the geometric means exactly from the two results files: run 1 wazero/native 2.156, wazero/novec 1.955;
+  run 2 2.214 and 1.966.
+- `git merge --no-ff ctk-006/wasm-bench` → `daac4b5`, no conflicts; `npm test` in `apps/wasm`: 58 pass, twice.
+- Started the phase 2 agent with a brief that includes the requirements the RV32 plan puts on it (target-independent
+  backend machinery, bounds checks as an executable IR op for `ours-checked`, legalizations verified on the
+  interpreter, a written runtime ABI, a compiler core without node-only APIs).
+- CTK-007 (branch `ctk-007/rv32-plan`, worktree `compiler-toolkit-wt/rv32-plan`): design doc, tasks, diary.
+- Vault: `go-go-parc` `86b73f1`, the phase 0 report (and "fourteen" corrected to "thirteen" in the phase 1 report).
+
+### Why
+- The merge before phase 2, so the backend agent has both the IR and the plug-in contract.
+- The RV32 plan in a separate ticket and worktree: its implementation is a later unit, and committing on
+  `ctk-006/wasm` while the phase 2 agent commits there would risk mixing commits.
+
+### What worked
+- Phase 0 reproduced within about 7 % per benchmark on a shared machine.
+
+### What didn't work
+- `run.ts --out $S/bench-verify` (no `.json` suffix) wrote the Markdown table over the JSON, so the first checksum
+  comparison failed with `SyntaxError: Unexpected token '#', "# Benchmar"... is not valid JSON`. The run log has the
+  checksums; compared from it instead.
+- My phase 0 report draft said 1.96 for run 2's wazero/novec mean (the inverse of the rounded 0.51); exact is 1.966.
+  Corrected before the commit.
+- The two helper agents both numbered their diaries `02-` and their scripts overlap in numbers (`01-`, `04-`) with
+  different names. Left as they are, to keep the references in their diaries and the vault reports valid.
+
+### What I learned
+- wazero has no guard region (pure Go, no signal handler); explicit checks are part of its 2.2× gap, so `ours-checked`
+  is needed to attribute ours.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- N/A
+
+### What should be done in the future
+- Phase 2's report when its agent finishes; then phase 3.
+
+### Code review instructions
+- `apps/wasm/bench/results/2026-12-05-f-2.md`; the reference doc `reference/01-how-wazero-s-amd64-code-differs-from-native.md`.
+
+### Technical details
+- Phase 0 vault report: `Projects/2026/12/05/PROJECT REPORT - compiler-toolkit - Wasm Phase 0 - Thirteen Benchmarks,
+  Four Engines and What wazero's amd64 Code Pays For - A Technical Deep Dive.md`.

@@ -16,6 +16,6 @@
     "gbrv": "node tools/gbrv.mjs"
   },
   "dependencies": {
-    "@go-go-golems/compiler-toolkit": "0.1.0"
+    "@go-go-golems/compiler-toolkit": "0.2.0"
   }
 }

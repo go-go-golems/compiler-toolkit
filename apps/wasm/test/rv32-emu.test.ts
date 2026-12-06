@@ -462,3 +462,37 @@ test('inlining a call that never returns removes the code after it (a loop with 
   assert.deepEqual(rt.call(func(inst, 'f'), [0n]), [0n]);
   assert.throws(() => rt.call(func(inst, 'f'), [5n]), (e: unknown) => e instanceof Trap32);
 });
+
+test('native addresses: a pointer loaded through a shared address and then accessed twice (two groups, one through the other)', () => {
+  // f(p) = p->next->a + p->next->b + p->val, with next at p + 0 and val at p + 4: the load of p->next is in the group
+  // of the accesses through p (two of them, one nat for both), and the two loads through it form a group of their own.
+  // Rewriting the first group replaces that load with a loadn and erases it; the second group's nat used to take the
+  // erased load as its address register ("%N (load) was erased", in ctk-c's scanf and files modules and 145 of the
+  // c-testsuite's).
+  const bytes = wasm({
+    types: [[['i32'], ['i32']], [['i32'], []]],
+    memory: 1,
+    funcs: [
+      {
+        type: 1,
+        export: 'init',
+        body: [I.get(0), I.get(0), I.i32(64), I['i32.add'], I.store(0), I.get(0), I.i32(7), I.store(4),
+          I.get(0), I.i32(100), I.store(64), I.get(0), I.i32(1000), I.store(68)],
+      },
+      {
+        type: 0,
+        locals: ['i32'],
+        export: 'f',
+        body: [I.get(0), I.load(0), I.tee(1), I.load(0), I.get(1), I.load(4), I['i32.add'], I.get(0), I.load(4), I['i32.add']],
+      },
+    ],
+  });
+  compileRv32Image(bytes, { verify: true });
+  const c = compileRv32Image(bytes);
+  const f = c.mir.fns.find((g: { values(): { kind: string }[] }) => g.values().some(v => v.kind === 'loadn' || v.kind === 'load') && !g.values().some(v => v.kind === 'store' || v.kind === 'storen'))!;
+  assert.equal(f.values().filter((v: { kind: string }) => v.kind === 'nat').length, 2, 'two nat values');
+  const rt = new EmuRuntime();
+  const inst = rt.instantiate(c.image, () => undefined);
+  rt.call(func(inst, 'init'), [256n]);
+  assert.deepEqual(rt.call(func(inst, 'f'), [256n]), [1107n]);
+});

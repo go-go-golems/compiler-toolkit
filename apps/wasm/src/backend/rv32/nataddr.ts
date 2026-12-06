@@ -102,9 +102,12 @@ export function shareNativeAddresses(fn: Fn<any>): number {
       }
     }
   let made = 0;
-  for (const { x, members } of all) {
+  for (const { members } of all) {
     if (members.length < 2) continue;
-    const nat = (fn.builder(members[0]!) as unknown as AnyBuilder).nat(x);
+    // the address register as it is now, not as the group recorded it: when it is a load that belongs to a group
+    // rewritten before (a pointer loaded through a shared address, then accessed through), that load was replaced by
+    // its loadn and erased
+    const nat = (fn.builder(members[0]!) as unknown as AnyBuilder).nat(members[0]!.args[0] as V);
     for (const m of members) {
       const b = fn.builder(m) as unknown as AnyBuilder;
       const attrs = { ty: m.attrs.ty, off: m.attrs.off };

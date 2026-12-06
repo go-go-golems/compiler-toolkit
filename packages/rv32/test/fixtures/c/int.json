@@ -1,0 +1,27 @@
+{
+ "gcc": "riscv32-esp-elf-gcc (crosstool-NG esp-14.2.0_20241119) 14.2.0",
+ "flags": "-O2 -march=rv32imafc_zicsr_zifencei -mabi=ilp32f -ffp-contract=off -fno-math-errno -nostdlib -ffreestanding -fno-pic -Wl,--no-warn-rwx-segments -lgcc",
+ "host": "cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, -O2 -ffp-contract=off -fno-math-errno",
+ "base": 1207959552,
+ "end": 1207969084,
+ "syms": {
+  "arr": 1207965284,
+  "__clzsi2": 1207961314,
+  "__clz_tab": 1207964976,
+  "CSWTCH.22": 1207964944,
+  "__ctzsi2": 1207961374,
+  "__divdi3": 1207961500,
+  "E": 1207965232,
+  "__end": 1207969084,
+  "fib": 1207960568,
+  "main": 1207959552,
+  "memcpy": 1207961266,
+  "memset": 1207961290,
+  "__moddi3": 1207962416,
+  "__popcountsi2": 1207961434,
+  "seed_": 1207965280,
+  "sieve": 1207966084,
+  "__udivdi3": 1207963282,
+  "__umoddi3": 1207964140
+ }
+}

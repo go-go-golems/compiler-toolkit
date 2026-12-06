@@ -159,3 +159,33 @@ not touch the register allocator, which the crash fixer is still changing. S2 (x
 
 ### Technical details
 - N/A
+
+## Step 3: S3 verified; S2 started; S4 (PIE) set up
+
+S3 (SIMD on RV32, diary `03-diary-rv32.md`) splits every v128 into four i32 words, in a new first stage of the RV32 legalization. All
+of v2, SIMD included, passes on the RV32 legalization and on the RV32 emulator. I reran its gates on 8a27d47 and got its numbers. S2
+(x86-64) started on `ctk-009/simd` after PR #5's crash fixes were merged into it (c7c751e). S4 (PIE) starts on `ctk-009/pie`, made
+from this branch.
+
+### Evidence and commits
+- **S3's commits:** d5a2b35 (merge of `ctk-007/fix-backend-crashes`), df2b5f2 (the split, tests), 8a27d47 (docs, scripts 04–07,
+  diary).
+- **My run** (scratchpad `s3-verify/`):
+  - `npm test`: apps/wasm 232/232 in both modes;
+  - interpreter: v1 18830 and v2 52811 passed, 0 failed;
+  - native: v1 18830 and v2 28133 passed, 0 failed; 24678 unsupported (SIMD, S2's part);
+  - `spec:rv32` and `spec:rv32-emu`: v1 18830 and v2 52811 passed, 0 failed, nothing unsupported.
+- **S3's other evidence:**
+  - the 13 RV32 images are byte-identical to `ctk-007/fix-backend-crashes`;
+  - the x86-64 fingerprint is unchanged;
+  - 231/231 ctk-c library and c-testsuite modules compile on rv32;
+  - its mutation script catches 15 of 15 wrong lowerings; the spec suite alone catches 10.
+
+### Noteworthy decisions or failures
+- **No speedup from the split:** clang's `-msimd128` benchmarks run correctly on the RV32 emulator, but the P4 model gives the 9
+  modules with SIMD a geomean of 1.020× the scalar build's cycles. sha256 is at 1.161×, from lane moves. Speed has to come from PIE.
+- **Diary numbering:** S2's diary on `ctk-009/simd` is numbered 04, because S3's on this branch is 03. S4's will be 05.
+
+### Remaining requirements and next action
+- **S4:** probe PIE on the board, add it to `packages/rv32`, then decide on the lowering from measured costs.
+- **Later:** merge `ctk-009/simd-rv32` into `ctk-009/simd` once S2 is done.

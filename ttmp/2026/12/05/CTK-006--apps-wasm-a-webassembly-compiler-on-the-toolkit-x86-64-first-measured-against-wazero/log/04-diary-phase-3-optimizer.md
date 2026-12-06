@@ -311,3 +311,46 @@ with versioning, memsize in a register on x86-64; every IR pass kept executable 
   `RunOptions.dir`, `NativeOptions.dir/verify/opt`. No change to `common/` or to the `Target` interface.
 - The interpreter's evals: `mem.checks` checks each member at `(p + c) | 0` with `ea` (offset 0, `end` bytes);
   `mem.inbounds` returns `(p >>> 0) + end <= size`.
+
+## Step 3: The table at 566774e: checked 1.30× native (phase 2's checked code 1.44× in the same session), but noisy
+
+The full table at 566774e, with phase 2's objects (`d477c00`, kept in my scratch directory) as two extra engines
+`p2` and `p2-checked` so that the change is compared within one session. The plain build's code is byte-identical to
+phase 2's, so `ours` against `p2` measures the noise of the session itself: it is large (sieve 1.86 against 1.26,
+mandelbrot 1.04 against 0.61, sha256 1.68 against 1.30, for the same bytes). The checked build's gain shows on the
+benchmarks whose loops were versioned (jacobi2d 2.69 against 4.42, matmul 2.42 against 4.05, nbody 1.36 against
+1.94); the geometric means (checked 1.30 against 1.44) are not a decision at this noise level, so alternating runs
+follow (Step 5).
+
+### Evidence and commits
+- Command, under the timing marker (`echo "$$ $(date +%T) ctk-006 phase3: full table at 566774e (bounds checks)"
+  > ~/.cache/ctk-timing.active`, removed by the same command at the end): `node apps/wasm/bench/run.ts --no-build
+  --engines native,native-novec,wazero-compiler --extra ours=apps/wasm/bench/out/ours --extra
+  ours-checked=apps/wasm/bench/out/ours-checked --extra p2=<scratch>/base/ours --extra
+  p2-checked=<scratch>/base/ours-checked`, 23:16:23–23:30:44, exit status 0, all checksums agree. Results:
+  `bench/results/2026-12-05-f-5.{json,md}`.
+- Load: `uptime` at the start 6.94, 4.55, 3.18, with `node … src/spec/main.ts --rv32` at 122 % CPU on `ps` (the
+  coordinator's); at the end 2.13, 2.40, 2.69. Before the start (23:13:46) another agent's `node tests/golden/check.ts`
+  ran at 126 %, and node test runs (no marker; they are not timing sessions) came and went during the session.
+- The coordinator reported afterwards that its `npm run spec:rv32` (in `compiler-toolkit-wt/wasm`) ran
+  23:16:19–23:16:28, overlapping the first seconds of this table: fib (the first benchmark) can be affected; fib's
+  code is the same in all four of our builds, and its row (0.83, 0.83, 0.87, 0.83) does not depend on this change.
+
+| geomean vs native | native-novec | wazero-compiler | ours | ours-checked | p2 | p2-checked |
+|---|---:|---:|---:|---:|---:|---:|
+| | 1.09 | 2.24 | 1.27 | 1.30 | 1.20 | 1.44 |
+
+| vs native | jacobi2d | matmul | nbody | sha256 | sieve | crc32 | fannkuch | chacha20 | binary_trees |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| ours-checked | 2.69 | 2.42 | 1.36 | 1.27 | 1.34 | 1.52 | 1.11 | 1.37 | 1.31 |
+| p2-checked | 4.42 | 4.05 | 1.94 | 1.46 | 1.47 | 1.53 | 1.22 | 1.49 | 1.04 |
+
+### Noteworthy decisions or failures
+- The noise of identical code (up to 1.7× on single rows; `ours`/`p2` 1.06 in the geometric mean) is larger than
+  most of the changes I am measuring. From here on, a change is decided by `scripts/09-ab.ts`: R rounds, each timing
+  every build once per benchmark, the order of the builds reversed every other round, the median over rounds.
+- binary_trees checked 1.31 against 1.04 is the one row against the change; its versioned loops are short (tree
+  walks), so the preheader test and the copy may cost more than they save. To be checked in the alternating runs.
+
+### Remaining requirements and next action
+- Alternating runs (checked: p2-checked against 566774e) together with the next change (address folding).

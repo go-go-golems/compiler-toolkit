@@ -346,9 +346,10 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
     const a = v.attrs;
     const ix = reg(v.args[0]);
     if (a.base === 'ea') return { base: ix, off: a.disp };
-    if (a.disp === 0 && a.scale === 1) return `[${MEMBASE}, ${ix}]`;
-    if (a.disp === 0 && a.scale === size) return `[${MEMBASE}, ${ix}, lsl #${log2(size)}]`;
-    emit(`add x16, ${MEMBASE}, ${ix}${a.scale !== 1 ? `, lsl #${log2(a.scale)}` : ''}`);
+    const base = a.base === 'kb' ? reg(v.args[v.args.length - 1]) : MEMBASE;
+    if (a.disp === 0 && a.scale === 1) return `[${base}, ${ix}]`;
+    if (a.disp === 0 && a.scale === size) return `[${base}, ${ix}, lsl #${log2(size)}]`;
+    emit(`add x16, ${base}, ${ix}${a.scale !== 1 ? `, lsl #${log2(a.scale)}` : ''}`);
     return { base: 'x16', off: a.disp };
   }
   /** a load or store at an access's address */
@@ -485,6 +486,10 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
       }
       case 'ea':
         return emit(`add ${d()}, ${MEMBASE}, ${x(0)}${a.scale !== 1 ? `, lsl #${log2(a.scale)}` : ''}`);
+      case 'kbase':
+        return addConst(d(), MEMBASE, BigInt(a.disp));
+      case 'eab':
+        return emit(`add ${d()}, ${x(0)}, ${x(1)}${a.scale !== 1 ? `, lsl #${log2(a.scale)}` : ''}`);
       case 'memcheck':
         endOfAccess(x(0), a.scale, BigInt(a.disp) + BigInt(a.end));
         emit(`cmp x16, ${memsize()}`);
@@ -582,7 +587,7 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
       }
       case 'vload': {
         if (a.simd === 'v128.load') return memAccess(v, 'ldr', F(d(), 128), 16);
-        if (v.args.length > 1 && reg(v) !== x(1)) throw new Error(`${v.ref} (${a.simd}): tied operand in ${x(1)}, result in ${reg(v)}`);
+        if (/_lane$/.test(a.simd) && reg(v) !== x(1)) throw new Error(`${v.ref} (${a.simd}): tied operand in ${x(1)}, result in ${reg(v)}`);
         return vmem(v, d(), null);
       }
       case 'vstore':
@@ -606,7 +611,7 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
     const ix = reg(v.args[0]);
     if (a.base === 'ea') addConst('x16', ix, BigInt(a.disp));
     else {
-      emit(`add x16, ${MEMBASE}, ${ix}${a.scale !== 1 ? `, lsl #${log2(a.scale)}` : ''}`);
+      emit(`add x16, ${a.base === 'kb' ? reg(v.args[v.args.length - 1]) : MEMBASE}, ${ix}${a.scale !== 1 ? `, lsl #${log2(a.scale)}` : ''}`);
       addConst('x16', 'x16', BigInt(a.disp));
     }
     const rule = simdRule(a.simd);

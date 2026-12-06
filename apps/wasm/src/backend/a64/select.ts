@@ -26,9 +26,9 @@ import { CTX, TRAP } from '../abi.ts';
 import { analyzeRanges } from '../../opt/ranges.ts';
 import type { Range, Ranges } from '../../opt/ranges.ts';
 import type { Layout } from '../abi.ts';
-import { A64, ARG_CLASS, LOAD_KINDS, STORE_KINDS } from './ir.ts';
+import { A64, ARG_CLASS, LOAD_KINDS, STORE_KINDS, clsOf } from './ir.ts';
 import { FLOAT_ARGS, INT_ARGS, SRET } from './abi.ts';
-import { addImm, logicalImm } from './imm.ts';
+import { addImm, fmovImm, logicalImm, memImm, movCost } from './imm.ts';
 import { simdRule } from './simd.ts';
 
 type V = AnyValue;
@@ -142,10 +142,18 @@ function edges(v: V, args: V[], bmap: BMap) {
   return (v.edges as { block: Block<any>; args: V[] }[]).map(e => bmap.get(e.block)!.to(...args.slice(at, (at += e.args.length))));
 }
 
-/** a shift by a constant that only `wv`'s one user reads (lowered to `lv`, same width): a shifted operand */
-function shiftedOperand(wv: V, lv: V, w: number): { x: V; sh: string; amt: number } | null {
-  if (wv.uses.length !== 1 || lv.kind !== 'shifti' || lv.attrs.w !== w || lv.attrs.o === 'ror' || lv.attrs.imm === 0) return null;
+/**
+ * a shift by a constant that only `wv`'s one user reads (lowered to `lv`, same width): a shifted operand. Rotations
+ * only for the logical instructions (and, orr, eor, bic, orn, eon take `ror #k`; add and sub do not).
+ */
+function shiftedOperand(wv: V, lv: V, w: number, logical = false): { x: V; sh: string; amt: number } | null {
+  if (wv.uses.length !== 1 || lv.kind !== 'shifti' || lv.attrs.w !== w || (lv.attrs.o === 'ror' && !logical) || lv.attrs.imm === 0) return null;
   return { x: lv.args[0], sh: lv.attrs.o, amt: lv.attrs.imm };
+}
+/** a bitwise not that only `wv`'s one user reads (lowered to `lv`): its operand, for bic, orn, eon */
+function notOperand(wv: V, lv: V, w: number): V | null {
+  if (wv.uses.length !== 1 || lv.kind !== 'un' || lv.attrs.o !== 'not' || lv.attrs.w !== w) return null;
+  return lv.args[0];
 }
 /** a multiply that only `wv`'s one user reads: its operands, for madd/msub */
 function product(wv: V, lv: V, w: number): [V, V] | null {
@@ -199,6 +207,11 @@ export function makeSelect(ctx: SelectContext) {
     if (!fold) return { index, scale, disp: offset };
     if (p.kind === 'alui' && p.attrs.w === 32 && (p.attrs.o === 'add' || p.attrs.o === 'sub')) {
       const k = p.attrs.o === 'add' ? Number(p.attrs.imm) : -Number(p.attrs.imm),
+        r = rangeOf(p.args[0]);
+      if (r && r.lo + k >= 0 && r.hi + k < 2 ** 32 && k + offset >= -(2 ** 31) && k + offset < 2 ** 31) ((index = p.args[0]), (disp = k));
+    } else if (p.kind === 'alu' && p.attrs.w === 32 && p.attrs.o === 'add' && !p.attrs.sh && (p.args[1] as V).kind === 'imm') {
+      // x + k with k no add immediate takes: the displacement, which a kbase register carries (shareAddresses)
+      const k = Number(BigInt.asIntN(32, BigInt((p.args[1] as V).attrs.value))),
         r = rangeOf(p.args[0]);
       if (r && r.lo + k >= 0 && r.hi + k < 2 ** 32 && k + offset >= -(2 ** 31) && k + offset < 2 ** 31) ((index = p.args[0]), (disp = k));
     }
@@ -315,8 +328,14 @@ export function makeSelect(ctx: SelectContext) {
             if (kx !== null && logicalImm(kx, w)) return b.alui(y, { w, o: ao, imm: w === 32 ? Number(kx) : kx });
             if (ky !== null && o === 'xor' && BigInt.asIntN(w, ky) === -1n) return b.un(x, { w, o: 'not' });
             if (fold) {
-              const sy = shiftedOperand(v.arg(1), y, w),
-                sx = shiftedOperand(v.arg(0), x, w);
+              // x op ~y: bic, orn, eon
+              const no = { and: 'bic', or: 'orn', xor: 'eon' }[o]!;
+              const ny = notOperand(v.arg(1), y, w),
+                nx = notOperand(v.arg(0), x, w);
+              if (ny) return b.alu(x, ny, { w, o: no });
+              if (nx) return b.alu(y, nx, { w, o: no });
+              const sy = shiftedOperand(v.arg(1), y, w, true),
+                sx = shiftedOperand(v.arg(0), x, w, true);
               if (sy) return b.alu(x, sy.x, { w, o: ao, sh: sy.sh, amt: sy.amt });
               if (sx) return b.alu(y, sx.x, { w, o: ao, sh: sx.sh, amt: sx.amt });
             }
@@ -547,7 +566,11 @@ export function makeSelect(ctx: SelectContext) {
       const out = L.run(mod) as Module<any>;
       for (const f of out.fns) finishFunction(f, mod.fn(f.name));
       out.apply(tk.std.dce);
-      if (fold) out.apply(shareAddresses);
+      if (fold) {
+        out.apply(shareAddresses);
+        out.apply(tk.std.dce);
+        out.apply(hoistInvariants);
+      }
       return out;
     },
   };
@@ -563,14 +586,27 @@ function accessSize(v: V): number {
 }
 
 /**
- * Accesses in one block with the same index and scale whose address cannot be one register-offset operand (a
- * displacement, or a scale other than 1 and the access size) share one `ea` = x28 + index*scale, made before the
- * first of them: each then addresses [ea + disp], one instruction instead of two.
+ * The addresses of a block's accesses that are not one register-offset operand (a displacement, or a scale other than
+ * 1 and the access size):
+ *   - two or more with the same index and scale share one `ea` = x28 + index*scale, made before the first of them,
+ *     and each addresses [ea + disp]: one instruction each instead of two. When their displacements do not fit a
+ *     load's immediate as they are, the `ea` is made on a `kbase` at the lowest one (an `eab`), and they address
+ *     [eab + (disp - lowest)].
+ *   - one alone with a displacement addresses [kbase, index{, lsl #s}], kbase = x28 + disp: two instructions where it
+ *     is, one when hoistInvariants takes the kbase out of its loop.
  */
 export const shareAddresses = tk
   .pass('share-addresses')
-  .about('accesses of a block with one index and scale share one computed address')
+  .about('accesses of a block with one index and scale share one computed address; displacements in registers')
   .run(fn => {
+    /** u, rewritten to address through `base` (its new first operand, or with `kb` its last), at displacement disp */
+    const rebase = (u: V, at: Record<string, unknown>, first: V | null, kb: V | null) => {
+      const b = fn.builder(u) as unknown as B;
+      const args = [first ?? (u.args[0] as V), ...(u.args.slice(1) as V[]), ...(kb ? [kb] : [])];
+      const n = (b as any)[u.kind](...args, { ...u.attrs, ...at }) as V;
+      if (u.uses.length) u.replaceUses(n);
+      u.erase();
+    };
     for (const blk of fn.blocks as Block<any>[]) {
       const groups = new Map<V, Map<number, V[]>>();
       for (const v of blk.values() as V[]) {
@@ -586,16 +622,162 @@ export const shareAddresses = tk
       }
       for (const [ix, byScale] of groups)
         for (const [scale, members] of byScale) {
-          if (members.length < 2) continue;
-          const ea = (fn.builder(members[0]) as unknown as B).ea(ix, { scale });
+          if (members.length >= 2) {
+            const lo = Math.min(...members.map(u => u.attrs.disp as number));
+            const fits = (off: (u: V) => number) => members.every(u => memImm(off(u), accessSize(u)) !== null);
+            const b = fn.builder(members[0]) as unknown as B;
+            if (fits(u => u.attrs.disp)) {
+              const ea = b.ea(ix, { scale });
+              for (const u of members) rebase(u, { scale: 1, base: 'ea' }, ea, null);
+              continue;
+            }
+            if (fits(u => u.attrs.disp - lo)) {
+              const ea = b.eab(b.kbase({ disp: lo }), ix, { scale });
+              for (const u of members) rebase(u, { scale: 1, base: 'ea', disp: u.attrs.disp - lo }, ea, null);
+              continue;
+            }
+          }
           for (const u of members) {
-            const b = fn.builder(u) as unknown as B;
-            const at = { ...u.attrs, scale: 1, base: 'ea' };
-            const n = (b as any)[u.kind](ea, ...u.args.slice(1), at) as V;
-            if (u.uses.length) u.replaceUses(n);
-            u.erase();
+            if (u.attrs.disp === 0) continue;
+            const kb = (fn.builder(u) as unknown as B).kbase({ disp: u.attrs.disp });
+            rebase(u, { base: 'kb', disp: 0 }, null, kb);
           }
         }
+    }
+  });
+
+/** the machine ops that are calls (a callee may grow memory and so move x28) */
+const CALL_OPS: ReadonlySet<string> = new Set(['call', 'calli', 'callr', 'rtcall']);
+/** what hoistInvariants may move: its register class, its key (equal keys are one value) and its cost where it is */
+function invariant(v: V): { cls: 'g' | 'v'; key: string; cost: number } | null {
+  const a = v.attrs;
+  if (tk.regs.get(v) !== undefined) return null;
+  if (v.kind === 'kbase') return { cls: 'g', key: `k${a.disp}`, cost: addImm(a.disp) || addImm(-a.disp) ? 1 : 1 + movCost(a.disp, 64) };
+  if (v.kind === 'imm' && BigInt(a.value) !== 0n) return { cls: 'g', key: `i${a.w}:${a.value}`, cost: movCost(a.value, a.w) };
+  if (v.kind === 'fimm' && BigInt(a.bits) !== 0n) return { cls: 'v', key: `f${a.w}:${a.bits}`, cost: fmovImm(a.bits, a.w) === null ? 2 : 1 };
+  return null;
+}
+/** the most values of each class one loop's preheader takes, and the registers of each class (abi.ts: x27 may be pinned, v30 a scratch) */
+const HOIST_MAX = 8;
+const REGS: Record<'g' | 'v', number> = { g: 24, v: 30 };
+
+/** the most values of each class live at once in each block (a liveness by iteration to a fixpoint, then one backward scan per block) */
+function pressure(fn: Fn<any>): Map<Block<any>, { g: number; v: number }> {
+  const blocks = fn.blocks as Block<any>[];
+  const succ = (b: Block<any>) => (((b.terminator as V | null)?.edges ?? []) as { block: Block<any> }[]).map(e => e.block);
+  const liveIn = new Map<Block<any>, Set<V>>(blocks.map(b => [b, new Set<V>()]));
+  const liveOut = (b: Block<any>) => {
+    const out = new Set<V>();
+    for (const t of succ(b)) for (const x of liveIn.get(t)!) out.add(x);
+    return out;
+  };
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const b of [...blocks].reverse()) {
+      const live = liveOut(b);
+      for (const v of [...(b.values() as V[])].reverse()) {
+        live.delete(v);
+        for (const x of v.args as V[]) if (clsOf(x)) live.add(x);
+      }
+      for (const p of b.params as V[]) live.delete(p);
+      if (live.size !== liveIn.get(b)!.size) (liveIn.set(b, live), (changed = true));
+    }
+  }
+  const out = new Map<Block<any>, { g: number; v: number }>();
+  for (const b of blocks) {
+    const live = liveOut(b);
+    const count = () => {
+      let g = 0,
+        v = 0;
+      for (const x of live) clsOf(x) === 'v' ? v++ : g++;
+      return { g, v };
+    };
+    const max = count();
+    for (const v of [...(b.values() as V[])].reverse()) {
+      live.delete(v);
+      for (const x of v.args as V[]) if (clsOf(x)) live.add(x);
+      const c = count();
+      (max.g = Math.max(max.g, c.g)), (max.v = Math.max(max.v, c.v));
+    }
+    out.set(b, max);
+  }
+  return out;
+}
+
+/**
+ * Constants that cost instructions (imm, fimm) and kbases (x28 + a displacement) out of loops without calls, to a loop
+ * preheader, each key made once there: the loop then pays nothing for them where they were. Loops with calls keep
+ * theirs: across a call the value needs a callee-saved register or a slot, and a kbase would be stale after a callee
+ * grew memory. A value goes to the outermost call-free loop with a preheader that contains it; a loop takes at most
+ * HOIST_MAX of each class, and no more than the registers its own values leave free (the most live at once in any of
+ * its blocks, and what the loops around it took), the most costly (cost by loop depth, summed over the copies)
+ * first; what it does not take goes on to the next loop inside it.
+ */
+export const hoistInvariants = tk
+  .pass('a64-hoist-invariants')
+  .about('costly constants and memory-base displacements out of call-free loops, to the preheader')
+  .run(fn => {
+    const lp = tk.std.loops(fn as Fn<any>);
+    const eligible = (lp.all as any[]).filter(
+      L =>
+        L.preheader &&
+        (L.preheader.terminator as V).kind === 'jump' &&
+        !(L.body as Block<any>[]).some(b => (b.values() as V[]).some(v => CALL_OPS.has(v.kind))),
+    );
+    if (!eligible.length) return;
+    eligible.sort((x, y) => y.body.length - x.body.length); // outer loops first
+    // each block's eligible loops, outermost first
+    const chain = new Map<Block<any>, any[]>();
+    for (const L of eligible) for (const b of L.body as Block<any>[]) (chain.get(b) ?? chain.set(b, []).get(b)!).push(L);
+    type Entry = { cls: 'g' | 'v'; weight: number; vs: { v: V; level: number; cost: number }[] };
+    const work = new Map<any, Map<string, Entry>>();
+    const add = (v: V, level: number, key: string, cls: 'g' | 'v', cost: number) => {
+      const L = chain.get(v.block!)?.[level];
+      if (!L) return;
+      let byKey = work.get(L);
+      if (!byKey) work.set(L, (byKey = new Map()));
+      const e = byKey.get(key) ?? { cls, weight: 0, vs: [] };
+      e.weight += cost * 10 ** Math.min(lp.depthOf(v.block!), 6);
+      e.vs.push({ v, level, cost });
+      byKey.set(key, e);
+    };
+    for (const b of chain.keys())
+      for (const v of b.values() as V[]) {
+        const inv = invariant(v);
+        if (inv) add(v, 0, inv.key, inv.cls, inv.cost);
+      }
+    const press = pressure(fn as Fn<any>);
+    /** values hoisted to each loop's preheader, by class: they are live across every loop inside it too */
+    const hoisted = new Map<any, { g: number; v: number }>();
+    for (const L of eligible) {
+      const byKey = work.get(L);
+      if (!byKey) continue;
+      // the registers the loop leaves free: its most values live at once, and what loops around it took
+      const most = { g: 0, v: 0 };
+      for (const b of L.body as Block<any>[]) {
+        const p = press.get(b)!;
+        (most.g = Math.max(most.g, p.g)), (most.v = Math.max(most.v, p.v));
+      }
+      for (const [M, n] of hoisted) if (M !== L && (L.body as Block<any>[]).every(b => M.body.includes(b))) (most.g += n.g), (most.v += n.v);
+      const taken = { g: 0, v: 0 };
+      hoisted.set(L, taken);
+      const b = fn.builder((L.preheader as Block<any>).terminator as V) as unknown as B;
+      for (const cls of ['g', 'v'] as const) {
+        const budget = Math.max(0, Math.min(HOIST_MAX, REGS[cls] - most[cls]));
+        const all = [...byKey.entries()].filter(([, e]) => e.cls === cls).sort((x, y) => y[1].weight - x[1].weight);
+        all.forEach(([key, e], n) => {
+          if (n >= budget) {
+            for (const { v, level, cost } of e.vs) add(v, level + 1, key, cls, cost); // to the next loop inside, if any
+            return;
+          }
+          const h = (b as any)[e.vs[0].v.kind]({ ...e.vs[0].v.attrs }) as V;
+          taken[cls]++;
+          for (const { v } of e.vs) {
+            v.replaceUses(h);
+            v.erase();
+          }
+        });
+      }
     }
   });
 

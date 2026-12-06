@@ -10,7 +10,11 @@
 //   - Linear memory's base is x28, pinned. An access names its index (a register), a scale and a displacement; the
 //     emitter uses the register-offset form when it can and computes the address in x16 otherwise. `ea` is an
 //     address computed once for several accesses in a block (select.ts, shareAddresses), and an access whose index
-//     is an `ea` has `base: 'ea'`: then the address is that register plus the displacement.
+//     is an `ea` has `base: 'ea'`: then the address is that register plus the displacement. A displacement that no
+//     instruction can take is a register instead: `kbase` = x28 + disp, the access's last operand (`base: 'kb'`),
+//     addressed as [kbase, index{, lsl #s}]; `eab` = kbase + index*scale is an `ea` on one. A `kbase` reads x28,
+//     which a call may change (memory.grow): it is made beside its access, and moved only out of loops without
+//     calls (select.ts, hoistInvariants).
 //   - Flags never live across ops: a compare and what uses it are one op (cset, csel, b.cond).
 //   - Fixed registers are values precolored in tk.regs, copied into fresh values at once, as on x86-64. AArch64 needs
 //     them only at calls and at the entry: nothing here is two-address, so no op is tied.
@@ -87,7 +91,10 @@ export interface OpDesc {
 }
 
 const callRes = (v: AnyValue): 'g' | 'v' | null => (v.attrs.res === 'g' || v.attrs.res === 'v' ? v.attrs.res : null);
-/** an address: [x28 + index*scale + disp] (base 'mem'), or [index + disp] when the index is an `ea` (base 'ea') */
+/**
+ * an address: [x28 + index*scale + disp] (base 'mem'), [index + disp] when the index is an `ea` (base 'ea'), or
+ * [kbase + index*scale + disp] with the `kbase` the access's last operand (base 'kb')
+ */
 const ADDR = { disp: 'int', scale: 'int', base: 'str' };
 
 /** the ops: their operands, attributes, result class and register constraints */
@@ -121,10 +128,12 @@ export const OPS: Record<string, OpDesc> = {
   cselci: { args: 3, attrs: { w: 'int', cw: 'int', cc: 'str', imm: 'int' }, cls: 'g' }, // [a, b, x]: cmp x, imm
   fsel: { args: 3, attrs: { w: 'int' }, cls: 'v' }, // [a, b, c]; w 128: a v128
   // linear memory
-  load: { args: 1, attrs: { ty: 'str', ...ADDR }, cls: v => LOAD_KINDS[v.attrs.ty].cls, effect: true },
-  store: { args: 2, attrs: { ty: 'str', ...ADDR }, cls: null, effect: true }, // [index, x]
-  storez: { args: 1, attrs: { ty: 'str', ...ADDR }, cls: null, effect: true }, // [index] ← 0 (from the zero register)
+  load: { args: '*', attrs: { ty: 'str', ...ADDR }, cls: v => LOAD_KINDS[v.attrs.ty].cls, effect: true }, // [index{, kbase}]
+  store: { args: '*', attrs: { ty: 'str', ...ADDR }, cls: null, effect: true }, // [index, x{, kbase}]
+  storez: { args: '*', attrs: { ty: 'str', ...ADDR }, cls: null, effect: true }, // [index{, kbase}] ← 0 (the zero register)
   ea: { args: 1, attrs: { scale: 'int' }, cls: 'g' }, // x28 + index*scale: an address several accesses share
+  kbase: { args: 0, attrs: { disp: 'any' }, cls: 'g' }, // x28 + disp: a displacement no instruction takes, in a register
+  eab: { args: 2, attrs: { scale: 'int' }, cls: 'g' }, // [kbase, index]: kbase + index*scale, an `ea` on a kbase
   memcheck: { args: 1, attrs: { end: 'any', disp: 'int', scale: 'int' }, cls: null, effect: true }, // trap unless index*scale + disp + end <= memory size
   memchecks: { args: 1, attrs: { items: 'any', disp: 'int', scale: 'int' }, cls: null, effect: true }, // wasm mem.checks: [[c, end], …]
   inbounds: { args: 1, attrs: { end: 'any', disp: 'int', scale: 'int' }, cls: 'g', effect: true }, // 1 if in bounds (wasm mem.inbounds)
@@ -158,7 +167,7 @@ export const OPS: Record<string, OpDesc> = {
     tied: a => simdInfo(a.simd, a).tied,
     early: a => !!simdInfo(a.simd, a).early,
   },
-  // v128 memory accesses: loads [index] (v128.load*_lane: [index, v], tied to v), stores [index, v]
+  // v128 memory accesses: loads [index] (v128.load*_lane: [index, v], tied to v), stores [index, v]; then the kbase
   vload: {
     args: '*',
     attrs: { simd: 'str', ...ADDR, lane: 'int?' },
@@ -166,7 +175,7 @@ export const OPS: Record<string, OpDesc> = {
     tied: a => (/_lane$/.test(a.simd) ? 1 : undefined),
     effect: true,
   },
-  vstore: { args: 2, attrs: { simd: 'str', ...ADDR, lane: 'int?' }, cls: null, effect: true },
+  vstore: { args: '*', attrs: { simd: 'str', ...ADDR, lane: 'int?' }, cls: null, effect: true }, // [index, v{, kbase}]
   // v128 values where the scalar ops move 8 bytes: stack arguments and the results area, at 8-byte word k
   vldarg: { args: 0, attrs: { k: 'int' }, cls: 'v' },
   voutarg: { args: 1, attrs: { k: 'int' }, cls: null, effect: true },

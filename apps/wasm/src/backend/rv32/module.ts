@@ -13,6 +13,7 @@ import type { Layout32 } from './abi.ts';
 import { allocate } from '../common/regalloc.ts';
 import type { Allocation } from '../common/regalloc.ts';
 import { splitCriticalEdges } from '../common/edges.ts';
+import { coalesceSlots } from '../common/slots.ts';
 import { emitFunction } from './emit.ts';
 import { rv32Target } from './target.ts';
 
@@ -130,6 +131,8 @@ export interface FunctionStats {
   name: string;
   values: number;
   alloc: Allocation;
+  /** spill slots after coalescing (alloc.slots before) */
+  slots: number;
   frame: number;
 }
 
@@ -154,9 +157,11 @@ export function emitModule(m: WasmModule, mir: Module<any>, layout: Layout32, fe
     splitCriticalEdges(f);
     const n = f.size;
     const alloc = allocate(f, rv32Target);
-    const out = emitFunction(f, funcSymbol(i), alloc.slots, { layout, shareChecks: opts.shareChecks });
+    // spill slots whose contents are never live at once share one, as on x86-64 (all RV32 slots are 4 bytes)
+    const { slots } = coalesceSlots(f, alloc.slots);
+    const out = emitFunction(f, funcSymbol(i), slots, { layout, shareChecks: opts.shareChecks });
     funcs.push(out.func);
-    stats.push({ name: f.name, values: n, alloc, frame: out.frame });
+    stats.push({ name: f.name, values: n, alloc, slots, frame: out.frame });
   });
   const assembled = assemble(funcs, { base: LINK_BASE, rvc: opts.rvc ?? true });
   const meta = moduleMeta(m, layout, features);

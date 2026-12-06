@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
+import type { Fn, Module } from '@go-go-golems/compiler-toolkit';
 import type {
   AnyBuilder,
   AnyValue,
@@ -38,6 +39,12 @@ test('a builder has one typed method per op; values of an op have its attributes
   const two = b.const({ value: 2 }); // the attributes as an object
   const s = b.add(one, two);
   expect<Equal<typeof s.kind, 'add'>>();
+  // origin(…) and loc(…) return the builder: op methods chain after them
+  const t = b.origin(s).loc('t.js:1').add(s, one);
+  expect<Equal<typeof t.kind, 'add'>>();
+  // @ts-expect-error: origin takes values
+  assert.throws(() => b.origin(1));
+  b.origin();
   // a variadic op; an optional attribute is optional, and typed where present
   const c = b.call(one, two, s, { callee: 'f' });
   expect<Equal<typeof c.tail, boolean | undefined>>();
@@ -172,6 +179,16 @@ test('analyses, passes, lowerings and stage graphs carry their types', () => {
   });
   f.apply(any);
 
+  // tk.choose costs a module, or with { per: 'fn' } each function
+  const m2 = Mini.module();
+  m2.fn('f', ['x'], (b, x) => b.ret(b.add(x, b.const(1))));
+  m2.apply(tk.choose([q, any], m => (expect<Equal<typeof m, Module<any>>>(), m.size)));
+  m2.apply(tk.choose([q, any], fn => (expect<Equal<typeof fn, Fn<any>>>(), fn.size), { per: 'fn' }));
+  assert.deepEqual(m2.choices[1], { fn: 'f', picked: 'q', costs: [{ name: 'q', cost: 3 }, { name: 'any', cost: 3 }] });
+  assert.equal(m2.run('f', [1]), 4); // q ran twice
+  // @ts-expect-error per is 'module' or 'fn'
+  assert.throws(() => tk.choose([q], fn => fn.size, { per: 'block' }), /per is 'module' or 'fn'/);
+
   const RV = tk
     .ir('rv')
     .use(tk.frag.cfg)
@@ -197,4 +214,16 @@ test('analyses, passes, lowerings and stage graphs carry their types', () => {
   assert.equal(t, 10);
   // @ts-expect-error no node 'size' to depend on
   assert.throws(() => g.node('bad', ['size'], () => 0), /no node 'size'/);
+  // a rule's condition and replacement get the matched value as a value of the rule set's IR
+  tk.rules('typed', Mini)
+    .rule('r')
+    .match('add(x, y)')
+    .when((_, v) => {
+      expect<Equal<typeof v, ValueOf<typeof Mini>>>();
+      return v.is('add');
+    })
+    .to((_, b, v) => {
+      expect<Equal<typeof v, ValueOf<typeof Mini>>>();
+      return v.is('add') ? b.add(v.arg(1), v.arg(0)) : null;
+    });
 });

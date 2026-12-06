@@ -1,0 +1,2906 @@
+{
+ "across-calls": {
+  "w": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "8caabaad"
+  },
+  "keep": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "f2928028"
+  }
+ },
+ "algebra": {
+  "tidy": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "b76cea60"
+  }
+ },
+ "blend": {
+  "blend": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "4b7a209b"
+  }
+ },
+ "bounds-lab": {
+  "total": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "86b718e9"
+  },
+  "window": {
+   "cases": 40,
+   "traps": 27,
+   "limits": 0,
+   "digest": "241ea62b"
+  },
+  "pairs": {
+   "cases": 40,
+   "traps": 21,
+   "limits": 0,
+   "digest": "8d57f240"
+  },
+  "tail": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "ade6a6ab"
+  }
+ },
+ "bounds-offset": {
+  "rises": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "15dbfd6b"
+  }
+ },
+ "bounds-param": {
+  "prefix": {
+   "cases": 40,
+   "traps": 20,
+   "limits": 0,
+   "digest": "28912ebd"
+  }
+ },
+ "bounds-two": {
+  "dot": {
+   "cases": 40,
+   "traps": 15,
+   "limits": 0,
+   "digest": "5d40fbc9"
+  }
+ },
+ "branches": {
+  "sign": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "4f2f4722"
+  },
+  "grade": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "43441e24"
+  }
+ },
+ "bytecode-vm": {
+  "runVm": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "4c0e666b"
+  }
+ },
+ "call-chain": {
+  "h": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "89623926"
+  },
+  "g": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "bf404b09"
+  },
+  "f": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "9d18f6c0"
+  }
+ },
+ "calls": {
+  "sq": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "140e5ab3"
+  },
+  "clamp": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "6da05aec"
+  },
+  "energy": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "8e1f8646"
+  }
+ },
+ "candela": {
+  "pow2i": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "7a206556"
+  },
+  "ldexpf": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "6ab0f935"
+  },
+  "fract": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "d3b72b9e"
+  },
+  "mix": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "cee65bd4"
+  },
+  "clamp": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "842e0977"
+  },
+  "saturate": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "c74ca280"
+  },
+  "step": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "54894919"
+  },
+  "sign": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "2a6e33e7"
+  },
+  "smoothstep": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "2a87a588"
+  },
+  "sinCosReduced": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "52a887eb"
+  },
+  "sinf": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "b4b03d20"
+  },
+  "cosf": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "47e4936f"
+  },
+  "tanf": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "74039d04"
+  },
+  "expf": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "67108eaf"
+  },
+  "exp2f": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "f97f8f00"
+  },
+  "logTail": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "a8124f99"
+  },
+  "logExponent": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "674dfe50"
+  },
+  "logFraction": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "1e1df089"
+  },
+  "logf": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "da8c310d"
+  },
+  "log2f": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "9470aa1b"
+  },
+  "powf": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "e76083c9"
+  },
+  "atanPositive": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "8d63aeee"
+  },
+  "atanf": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "734cc6fc"
+  },
+  "atan2f": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "6c3fedbd"
+  },
+  "asinPositive": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "d7f9d258"
+  },
+  "asinf": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "6f85b9bc"
+  },
+  "acosf": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "0d870fb0"
+  },
+  "q_floor": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "44c72fcc"
+  },
+  "q_fract": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "0b266f44"
+  },
+  "q_sin": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "a073dfa7"
+  },
+  "q_cos": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "1766a2b9"
+  },
+  "q_exp": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "ad2efa49"
+  },
+  "q_sign": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "2a6e33e7"
+  },
+  "q_step": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "54894919"
+  },
+  "q_smoothstep": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "2a87a588"
+  },
+  "q_absi": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "7dec2c9e"
+  },
+  "pcgH": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "363c2a1c"
+  },
+  "rnd": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "50b9c0ba"
+  },
+  "rnd2": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "84351b5f"
+  },
+  "fmodp": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "a3c4ee37"
+  },
+  "fmodp2": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "8ea6f3fe"
+  },
+  "fmodp3": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "054ae374"
+  },
+  "fmodp4": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "42fe6a5d"
+  },
+  "safeNorm": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "fd8e904a"
+  },
+  "safeNorm2": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "2ef5e5ca"
+  },
+  "safeNorm4": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "a1a9f4a2"
+  },
+  "maxc": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "ef6a78e6"
+  },
+  "safeInv": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "8e14f65f"
+  },
+  "lum": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "30aa86ec"
+  },
+  "sq": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "4558cf97"
+  },
+  "gnoise": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "467b0c42"
+  },
+  "noise3": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "513e863c"
+  },
+  "fbm3": {
+   "cases": 40,
+   "traps": 2,
+   "limits": 2,
+   "digest": "03ccc876"
+  },
+  "voronoi3": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "e7167313"
+  },
+  "voronoiVec3": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "32490ddf"
+  },
+  "frameOf": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "7f9a2b52"
+  },
+  "frameT": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "7d3f335f"
+  },
+  "toLocal": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "bcc13c3d"
+  },
+  "toWorld": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "bee8a899"
+  },
+  "cosHemi": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "0f9f8237"
+  },
+  "uniformCone": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "13ae97c4"
+  },
+  "uniformConeOm": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "f657a4e7"
+  },
+  "oneMinusCosFromSin2": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "36cc9f5d"
+  },
+  "misW": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "87ec189c"
+  },
+  "spBasis": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "d9d9b2ae"
+  },
+  "spec": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "7eaa3d5b"
+  },
+  "gfit": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "0bf05602"
+  },
+  "cmfXYZ": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "01660b1a"
+  },
+  "xyz2rgb": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "7aadddaf"
+  },
+  "planckRel": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "e00b287d"
+  },
+  "sellmeier": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "6d787403"
+  },
+  "ggxE": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "07af629f"
+  },
+  "noHit": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "3b3263c5"
+  },
+  "lobeNone": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "5782c755"
+  },
+  "hitAABB": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "ac441995"
+  },
+  "oRow": {
+   "cases": 40,
+   "traps": 34,
+   "limits": 0,
+   "digest": "0dfba694"
+  },
+  "qrot": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "edf7fbed"
+  },
+  "poseQ": {
+   "cases": 40,
+   "traps": 18,
+   "limits": 0,
+   "digest": "d63415ff"
+  },
+  "poseT": {
+   "cases": 40,
+   "traps": 17,
+   "limits": 0,
+   "digest": "54c44540"
+  },
+  "mBase": {
+   "cases": 40,
+   "traps": 30,
+   "limits": 0,
+   "digest": "468d9f9f"
+  },
+  "xfP": {
+   "cases": 40,
+   "traps": 33,
+   "limits": 0,
+   "digest": "ada26145"
+  },
+  "xfD": {
+   "cases": 40,
+   "traps": 33,
+   "limits": 0,
+   "digest": "7551ce6c"
+  },
+  "xfN": {
+   "cases": 40,
+   "traps": 33,
+   "limits": 0,
+   "digest": "b2e337c7"
+  },
+  "tangentWorld": {
+   "cases": 40,
+   "traps": 33,
+   "limits": 0,
+   "digest": "a63eefb4"
+  },
+  "hitMesh": {
+   "cases": 40,
+   "traps": 18,
+   "limits": 0,
+   "digest": "c4a94716"
+  },
+  "sdBox": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "0c9d2835"
+  },
+  "sdLocal": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "46e0274c"
+  },
+  "sdNormal": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "9cab39b3"
+  },
+  "hitObj": {
+   "cases": 40,
+   "traps": 33,
+   "limits": 0,
+   "digest": "2a54b464"
+  },
+  "finishHit": {
+   "cases": 40,
+   "traps": 33,
+   "limits": 0,
+   "digest": "fd2c0359"
+  },
+  "traceAll": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "60dceda7"
+  },
+  "traceScene": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "df132f4a"
+  },
+  "occluded": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "ff9c77aa"
+  },
+  "ggxD": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "51289da2"
+  },
+  "ggxLambda": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "c8335282"
+  },
+  "sampleVNDF": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "7ab32009"
+  },
+  "fresnelDielectric": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "f18ad7e8"
+  },
+  "fresnelConductor": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "f57fabcb"
+  },
+  "schlick3": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "89d9861f"
+  },
+  "airy1": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "d446c0fd"
+  },
+  "filmR": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "d1c2f495"
+  },
+  "f0ToN": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "8be59abe"
+  },
+  "condF": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "2dd9fcdd"
+  },
+  "msComp": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "d283becd"
+  },
+  "bsNone": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "fcd7eff5"
+  },
+  "isDeltaLobe": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "099900a5"
+  },
+  "dielTrans": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "143844b5"
+  },
+  "evalLobe": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "6a18693c"
+  },
+  "pdfLobe": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "fce428e0"
+  },
+  "sampleLobe": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "71de185f"
+  },
+  "lRow": {
+   "cases": 40,
+   "traps": 34,
+   "limits": 0,
+   "digest": "c1af44dc"
+  },
+  "lsNone": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "f17cacc5"
+  },
+  "lightSpec": {
+   "cases": 40,
+   "traps": 14,
+   "limits": 0,
+   "digest": "a7d5f168"
+  },
+  "sampleSphereDir": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "4c4416d2"
+  },
+  "sampleLight": {
+   "cases": 40,
+   "traps": 30,
+   "limits": 0,
+   "digest": "2b9c57eb"
+  },
+  "lightPdfAt": {
+   "cases": 40,
+   "traps": 30,
+   "limits": 0,
+   "digest": "5935d692"
+  },
+  "perez": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "f9aa1d02"
+  },
+  "skyL_wgsl": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "d4e55ae4"
+  },
+  "studioL": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "804ed5f4"
+  },
+  "envRot": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "30334620"
+  },
+  "hdriTexel": {
+   "cases": 40,
+   "traps": 15,
+   "limits": 0,
+   "digest": "cc78fa2a"
+  },
+  "hdriUV": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "b98220ba"
+  },
+  "hdriL": {
+   "cases": 40,
+   "traps": 13,
+   "limits": 0,
+   "digest": "e4c5ab14"
+  },
+  "hdriPdf": {
+   "cases": 40,
+   "traps": 4,
+   "limits": 0,
+   "digest": "4da12096"
+  },
+  "hdriSample": {
+   "cases": 40,
+   "traps": 20,
+   "limits": 0,
+   "digest": "266b50d5"
+  },
+  "envL": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "c17ae84b"
+  },
+  "sunL": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "dc911268"
+  },
+  "nLightChoices": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "6810c95b"
+  },
+  "mRow": {
+   "cases": 40,
+   "traps": 31,
+   "limits": 0,
+   "digest": "f88ed397"
+  },
+  "hgPhase": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "85a563b2"
+  },
+  "sampleHG": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "8216048f"
+  },
+  "fogSeg": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "531a6316"
+  },
+  "shadowTr": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "252ac60f"
+  },
+  "metalAt": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "70f3202e"
+  },
+  "hitAlbedo": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "d8c63eb4"
+  },
+  "hitEmission": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "b0a793c8"
+  },
+  "neeAt": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "8be86dec"
+  },
+  "tracePath": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "a74d5aed"
+  },
+  "traceAOV": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "17fe1433"
+  },
+  "cameraRay": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "6ab3ecc6"
+  },
+  "renderPixel": {
+   "cases": 40,
+   "traps": 1,
+   "limits": 1,
+   "digest": "0ab4d532"
+  },
+  "hash3": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "e25928b5"
+  },
+  "hash13": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "782ea805"
+  },
+  "skyTexel": {
+   "cases": 40,
+   "traps": 40,
+   "limits": 0,
+   "digest": "c06e2805"
+  },
+  "skyL": {
+   "cases": 40,
+   "traps": 11,
+   "limits": 0,
+   "digest": "f14ed8e6"
+  },
+  "skyBuild": {
+   "cases": 40,
+   "traps": 40,
+   "limits": 40,
+   "digest": "c06e2805"
+  },
+  "evalMaterial": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "85c050b4"
+  },
+  "sdUser": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "0234e925"
+  },
+  "heightAt": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "51135e58"
+  },
+  "densityOf": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "65ce537a"
+  },
+  "customKernel": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "237a0cf6"
+  },
+  "s0_sdUser": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "0234e925"
+  },
+  "s0_heightAt": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "51135e58"
+  },
+  "s0_densityOf": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "65ce537a"
+  },
+  "s0_mat_0": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "f8463072"
+  },
+  "s0_mat_1": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "cf9b740c"
+  },
+  "s0_evalMaterial": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "ddccced0"
+  },
+  "s0_customKernel": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "fee96bfa"
+  },
+  "s1_sdUser": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "0234e925"
+  },
+  "s1_heightAt": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "51135e58"
+  },
+  "s1_densityOf": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "65ce537a"
+  },
+  "s1_mat_0": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "8af5ef58"
+  },
+  "s1_mat_1": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "921a401f"
+  },
+  "s1_mat_2": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "7a97f544"
+  },
+  "s1_mat_3": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "3c3aa90e"
+  },
+  "s1_evalMaterial": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "e7d7c7f7"
+  },
+  "s1_customKernel": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "fee96bfa"
+  },
+  "s2_sdUser": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "0234e925"
+  },
+  "s2_heightAt": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "51135e58"
+  },
+  "s2_densityOf": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "65ce537a"
+  },
+  "s2_mat_0": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "1021612b"
+  },
+  "s2_mat_1": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "fd4bf93a"
+  },
+  "s2_mat_2": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "d289a0d9"
+  },
+  "s2_evalMaterial": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "1bd78e81"
+  },
+  "s2_customKernel": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "fee96bfa"
+  },
+  "s3_sdUser": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "0234e925"
+  },
+  "s3_heightAt": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "51135e58"
+  },
+  "s3_densityOf": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "65ce537a"
+  },
+  "s3_mat_0": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "10572918"
+  },
+  "s3_mat_1": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "80d67045"
+  },
+  "s3_mat_2": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "9b76d1a7"
+  },
+  "s3_mat_3": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "cd9bb875"
+  },
+  "s3_mat_4": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "6e6786d0"
+  },
+  "s3_mat_5": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "2b0cff75"
+  },
+  "s3_mat_6": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "0a9bf019"
+  },
+  "s3_evalMaterial": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "6dbe5fe7"
+  },
+  "s3_customKernel": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "fee96bfa"
+  },
+  "s4_sdUser": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "0234e925"
+  },
+  "s4_heightAt": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "51135e58"
+  },
+  "s4_densityOf": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "65ce537a"
+  },
+  "s4_mat_0": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "e38984bc"
+  },
+  "s4_mat_1": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "69f4d86e"
+  },
+  "s4_mat_2": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "2d3d5567"
+  },
+  "s4_mat_3": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "07b05bf9"
+  },
+  "s4_evalMaterial": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "2115d0a7"
+  },
+  "s4_customKernel": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "44243947"
+  },
+  "s5_sdUser": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "0234e925"
+  },
+  "s5_heightAt": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "51135e58"
+  },
+  "s5_densityOf": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "65ce537a"
+  },
+  "s5_mat_0": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "5c7c16c3"
+  },
+  "s5_mat_1": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "b3f33295"
+  },
+  "s5_mat_2": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "35a5ceda"
+  },
+  "s5_mat_3": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "f7854e07"
+  },
+  "s5_mat_4": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "0819a88b"
+  },
+  "s5_mat_5": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "ac628e18"
+  },
+  "s5_mat_6": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "3c3aa90e"
+  },
+  "s5_mat_7": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "145abc51"
+  },
+  "s5_mat_8": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "4c49dd3e"
+  },
+  "s5_evalMaterial": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "895a282c"
+  },
+  "s5_customKernel": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "fee96bfa"
+  },
+  "s6_sdUser": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "0234e925"
+  },
+  "s6_heightAt": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "51135e58"
+  },
+  "s6_densityOf": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "65ce537a"
+  },
+  "s6_mat_0": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "41109aaa"
+  },
+  "s6_mat_1": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "3641b5ed"
+  },
+  "s6_mat_2": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "12e577af"
+  },
+  "s6_evalMaterial": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "4a28e446"
+  },
+  "s6_customKernel": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "fee96bfa"
+  },
+  "s7_sdUser": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "0234e925"
+  },
+  "s7_heightAt": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "51135e58"
+  },
+  "s7_dens_0": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "9b9d0ec5"
+  },
+  "s7_dens_1": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "9b9d0ec5"
+  },
+  "s7_dens_2": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "9b9d0ec5"
+  },
+  "s7_densityOf": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "65ce537a"
+  },
+  "s7_mat_0": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "3c3aa90e"
+  },
+  "s7_mat_1": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "1822bdf8"
+  },
+  "s7_mat_2": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "42aba6ec"
+  },
+  "s7_mat_3": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "3df8f9ee"
+  },
+  "s7_mat_4": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "8d6251bc"
+  },
+  "s7_evalMaterial": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "ad14baf4"
+  },
+  "s7_customKernel": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "fee96bfa"
+  },
+  "s8_sdf_0": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "2ead9e95"
+  },
+  "s8_sdf_1": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "416cf534"
+  },
+  "s8_sdf_2": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "1a22d9c7"
+  },
+  "s8_sdUser": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "0234e925"
+  },
+  "s8_heightAt": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "51135e58"
+  },
+  "s8_densityOf": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "65ce537a"
+  },
+  "s8_mat_0": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "3b81dd2b"
+  },
+  "s8_mat_1": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "d22297e8"
+  },
+  "s8_mat_2": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "6c6406da"
+  },
+  "s8_mat_3": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "829a9b43"
+  },
+  "s8_evalMaterial": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "2397765f"
+  },
+  "s8_customKernel": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "fee96bfa"
+  },
+  "s9_sdf_0": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "67b7e15f"
+  },
+  "s9_sdUser": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "0234e925"
+  },
+  "s9_heightAt": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "51135e58"
+  },
+  "s9_densityOf": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "65ce537a"
+  },
+  "s9_mat_0": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "1ea851e8"
+  },
+  "s9_mat_1": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "597503d9"
+  },
+  "s9_evalMaterial": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "2115d0a7"
+  },
+  "s9_customKernel": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "fee96bfa"
+  },
+  "s10_sdf_0": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "0cb33572"
+  },
+  "s10_sdUser": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "0234e925"
+  },
+  "s10_heightAt": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "51135e58"
+  },
+  "s10_densityOf": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "65ce537a"
+  },
+  "s10_mat_0": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "88e37f14"
+  },
+  "s10_mat_1": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "4fe90f6d"
+  },
+  "s10_mat_2": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "d59d21d9"
+  },
+  "s10_mat_3": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "3c3aa90e"
+  },
+  "s10_mat_4": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "ceb491e3"
+  },
+  "s10_evalMaterial": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "73f6a8f7"
+  },
+  "s10_customKernel": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "fee96bfa"
+  },
+  "s11_sdf_0": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "218d864b"
+  },
+  "s11_sdUser": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "0234e925"
+  },
+  "s11_heightAt": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "51135e58"
+  },
+  "s11_densityOf": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "65ce537a"
+  },
+  "s11_mat_0": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "d1c48f73"
+  },
+  "s11_mat_1": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "88e37f14"
+  },
+  "s11_mat_2": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "445c6935"
+  },
+  "s11_mat_3": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "75dc9af4"
+  },
+  "s11_mat_4": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "a7edb4f3"
+  },
+  "s11_mat_5": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "3c3aa90e"
+  },
+  "s11_mat_6": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "ceb491e3"
+  },
+  "s11_evalMaterial": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "edf95039"
+  },
+  "s11_customKernel": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "fee96bfa"
+  },
+  "s12_sdUser": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "0234e925"
+  },
+  "s12_heightAt": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "51135e58"
+  },
+  "s12_dens_0": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "453e4cb9"
+  },
+  "s12_densityOf": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "65ce537a"
+  },
+  "s12_mat_0": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "847ce8e1"
+  },
+  "s12_mat_1": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "42aba6ec"
+  },
+  "s12_evalMaterial": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "694f40ac"
+  },
+  "s12_customKernel": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "fee96bfa"
+  },
+  "s13_sdUser": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "0234e925"
+  },
+  "s13_heightAt": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "51135e58"
+  },
+  "s13_dens_0": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "099900a5"
+  },
+  "s13_densityOf": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "65ce537a"
+  },
+  "s13_mat_0": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "ee24b617"
+  },
+  "s13_mat_1": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "42aba6ec"
+  },
+  "s13_evalMaterial": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "8c6c9294"
+  },
+  "s13_customKernel": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "fee96bfa"
+  },
+  "s14_sdf_0": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "b1103bd6"
+  },
+  "s14_sdf_1": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "104b2b5b"
+  },
+  "s14_sdf_2": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "b38378d0"
+  },
+  "s14_sdUser": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "0234e925"
+  },
+  "s14_hf_0": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "27adf5a8"
+  },
+  "s14_heightAt": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "51135e58"
+  },
+  "s14_densityOf": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "65ce537a"
+  },
+  "s14_mat_0": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "ad73e215"
+  },
+  "s14_mat_1": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "d6ca5291"
+  },
+  "s14_evalMaterial": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "8c6c9294"
+  },
+  "s14_customKernel": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "fee96bfa"
+  },
+  "s15_sdf_0": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "d2c0fb7e"
+  },
+  "s15_sdUser": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "0234e925"
+  },
+  "s15_heightAt": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "51135e58"
+  },
+  "s15_dens_0": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "5ce3a804"
+  },
+  "s15_densityOf": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "65ce537a"
+  },
+  "s15_mat_0": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "c6b5d6f0"
+  },
+  "s15_mat_1": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "4590a754"
+  },
+  "s15_mat_2": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "42aba6ec"
+  },
+  "s15_evalMaterial": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "8c562b6c"
+  },
+  "s15_customKernel": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "fee96bfa"
+  },
+  "s16_sdUser": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "0234e925"
+  },
+  "s16_hf_0": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "bc689c6c"
+  },
+  "s16_heightAt": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "51135e58"
+  },
+  "s16_densityOf": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "65ce537a"
+  },
+  "s16_bumpH_1": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "a53295c8"
+  },
+  "s16_bumpN_1": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "14584d9f"
+  },
+  "s16_mat_0": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "b1acbee9"
+  },
+  "s16_evalMaterial": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "4eaf78be"
+  },
+  "s16_customKernel": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "fee96bfa"
+  },
+  "s17_sdUser": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "0234e925"
+  },
+  "s17_hf_0": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "17f353df"
+  },
+  "s17_heightAt": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "51135e58"
+  },
+  "s17_densityOf": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "65ce537a"
+  },
+  "s17_mat_0": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "cfb9ac3c"
+  },
+  "s17_evalMaterial": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "8c562b6c"
+  },
+  "s17_customKernel": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "fee96bfa"
+  },
+  "cdlLayout": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "13e69053"
+  },
+  "cdlInit": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "c883cd63"
+  },
+  "cdlSky": {
+   "cases": 40,
+   "traps": 40,
+   "limits": 40,
+   "digest": "c06e2805"
+  },
+  "cdlRenderSpan": {
+   "cases": 40,
+   "traps": 11,
+   "limits": 4,
+   "digest": "1482ca63"
+  }
+ },
+ "checksum": {
+  "total": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "ae0633b1"
+  }
+ },
+ "chess-search": {
+  "chessSearch": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "9c109968"
+  },
+  "chessOnBoard": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "e12b85bd"
+  },
+  "chessSquare": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "310e5416"
+  },
+  "chessDense": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "cdb7daab"
+  },
+  "chessMove": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "b7b026ba"
+  },
+  "chessFrom": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "8c0c106d"
+  },
+  "chessTo": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "95d5308e"
+  },
+  "chessPromotion": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "099900a5"
+  },
+  "chessSide": {
+   "cases": 40,
+   "traps": 40,
+   "limits": 0,
+   "digest": "c06e2805"
+  },
+  "chessPawnStep": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "1cb4a974"
+  },
+  "chessRay": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "52e78690"
+  },
+  "chessKnight": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "30800055"
+  },
+  "chessIsPiece": {
+   "cases": 40,
+   "traps": 6,
+   "limits": 0,
+   "digest": "e500f7a4"
+  },
+  "chessAttacked": {
+   "cases": 40,
+   "traps": 21,
+   "limits": 0,
+   "digest": "b9e2ca4a"
+  },
+  "chessInCheck": {
+   "cases": 40,
+   "traps": 40,
+   "limits": 0,
+   "digest": "c06e2805"
+  },
+  "chessRight": {
+   "cases": 40,
+   "traps": 1,
+   "limits": 0,
+   "digest": "46819c7b"
+  },
+  "chessRemoveRight": {
+   "cases": 40,
+   "traps": 1,
+   "limits": 0,
+   "digest": "b480f740"
+  },
+  "chessRookRight": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "9bbfc8c5"
+  },
+  "chessPromotedKind": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "33aaf150"
+  },
+  "chessMake": {
+   "cases": 40,
+   "traps": 40,
+   "limits": 0,
+   "digest": "c06e2805"
+  },
+  "chessUnmake": {
+   "cases": 40,
+   "traps": 40,
+   "limits": 0,
+   "digest": "c06e2805"
+  },
+  "chessAdd": {
+   "cases": 40,
+   "traps": 38,
+   "limits": 0,
+   "digest": "e5820166"
+  },
+  "chessPawnAdd": {
+   "cases": 40,
+   "traps": 33,
+   "limits": 0,
+   "digest": "fc612283"
+  },
+  "chessPawnMoves": {
+   "cases": 40,
+   "traps": 1,
+   "limits": 0,
+   "digest": "bf49e0c2"
+  },
+  "chessCastle": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "40cda864"
+  },
+  "chessPieceMoves": {
+   "cases": 40,
+   "traps": 19,
+   "limits": 0,
+   "digest": "93cce7e8"
+  },
+  "chessPseudoMoves": {
+   "cases": 40,
+   "traps": 40,
+   "limits": 0,
+   "digest": "c06e2805"
+  },
+  "chessLegal": {
+   "cases": 40,
+   "traps": 40,
+   "limits": 0,
+   "digest": "c06e2805"
+  },
+  "chessLegalMoves": {
+   "cases": 40,
+   "traps": 40,
+   "limits": 0,
+   "digest": "c06e2805"
+  },
+  "chessPerft": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "279b25a5"
+  },
+  "chessValue": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "099900a5"
+  },
+  "chessAbs": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "7dec2c9e"
+  },
+  "chessCenter": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "e9dcc183"
+  },
+  "chessEvaluate": {
+   "cases": 40,
+   "traps": 40,
+   "limits": 0,
+   "digest": "c06e2805"
+  },
+  "chessCapture": {
+   "cases": 40,
+   "traps": 32,
+   "limits": 0,
+   "digest": "f21d7d3c"
+  },
+  "chessTactical": {
+   "cases": 40,
+   "traps": 32,
+   "limits": 0,
+   "digest": "d9678fae"
+  },
+  "chessPriority": {
+   "cases": 40,
+   "traps": 34,
+   "limits": 0,
+   "digest": "f20f1fdf"
+  },
+  "chessTacticalMoves": {
+   "cases": 40,
+   "traps": 31,
+   "limits": 0,
+   "digest": "ef187124"
+  },
+  "chessOrder": {
+   "cases": 40,
+   "traps": 26,
+   "limits": 0,
+   "digest": "c0d4287f"
+  },
+  "chessFirstLegal": {
+   "cases": 40,
+   "traps": 26,
+   "limits": 0,
+   "digest": "c0d4287f"
+  },
+  "chessFrame": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "ae00d83e"
+  },
+  "chessUndo": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "51a9e56f"
+  },
+  "chessList": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "8f91e0e2"
+  },
+  "chessInitNode": {
+   "cases": 40,
+   "traps": 31,
+   "limits": 0,
+   "digest": "e1ace916"
+  },
+  "chessStartSearch": {
+   "cases": 40,
+   "traps": 40,
+   "limits": 0,
+   "digest": "c06e2805"
+  },
+  "chessStopSearch": {
+   "cases": 40,
+   "traps": 22,
+   "limits": 0,
+   "digest": "7e4d4377"
+  },
+  "chessAcceptScore": {
+   "cases": 40,
+   "traps": 35,
+   "limits": 0,
+   "digest": "2df93ac1"
+  },
+  "chessCompleteNode": {
+   "cases": 40,
+   "traps": 40,
+   "limits": 0,
+   "digest": "c06e2805"
+  },
+  "chessPrepareNode": {
+   "cases": 40,
+   "traps": 33,
+   "limits": 0,
+   "digest": "718bc3e4"
+  },
+  "chessSearchStep": {
+   "cases": 40,
+   "traps": 40,
+   "limits": 0,
+   "digest": "c06e2805"
+  }
+ },
+ "collatz": {
+  "collatz": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "860225eb"
+  }
+ },
+ "constants": {
+  "poly": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "082e0500"
+  }
+ },
+ "dead-code": {
+  "pick": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "f4552ac5"
+  }
+ },
+ "diagnostics": {
+  "f": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "71b67635"
+  }
+ },
+ "distinct": {
+  "add": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "b76cea60"
+  },
+  "perimeter": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "18b157c1"
+  }
+ },
+ "div-checks": {
+  "share": {
+   "cases": 40,
+   "traps": 2,
+   "limits": 0,
+   "digest": "9aeeb059"
+  },
+  "safeShare": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "165cfa79"
+  }
+ },
+ "div-magic": {
+  "digitsum": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "4a57ea64"
+  },
+  "sevenths": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "6de53506"
+  }
+ },
+ "early-exit": {
+  "find": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "35fddb52"
+  }
+ },
+ "f32-dsp": {
+  "fft": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "0c88a860"
+  },
+  "dot3": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "bc702913"
+  },
+  "biquadBank": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "2cf3cd55"
+  }
+ },
+ "first-steps": {
+  "scale": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "2d216eaf"
+  },
+  "twice": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "882db555"
+  }
+ },
+ "fixed-point": {
+  "qmul": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "2e405d0d"
+  },
+  "lerp": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "bb403572"
+  }
+ },
+ "fragments": {
+  "blend": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "6fa8da96"
+  }
+ },
+ "gcd": {
+  "gcd": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "04d0dd2c"
+  }
+ },
+ "heat-lab": {
+  "sort": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "ebdd9824"
+  }
+ },
+ "histogram": {
+  "histogram": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "edac0ab6"
+  }
+ },
+ "licm-nested": {
+  "table": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "edb8ac19"
+  }
+ },
+ "licm-traps": {
+  "ratio": {
+   "cases": 40,
+   "traps": 6,
+   "limits": 0,
+   "digest": "9e210a55"
+  }
+ },
+ "lz-roundtrip": {
+  "hash3": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "f1ce5ac4"
+  },
+  "compress": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "02ce0e0e"
+  },
+  "decompress": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "e2cdf6a5"
+  },
+  "roundTrip": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "3b3a40bb"
+  }
+ },
+ "match-enum": {
+  "area": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "a0b8e4dc"
+  },
+  "dist": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "5475085d"
+  }
+ },
+ "my-analysis": {
+  "f": {
+   "cases": 40,
+   "traps": 4,
+   "limits": 4,
+   "digest": "0ecdb5d8"
+  }
+ },
+ "my-first-pass": {
+  "double": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "ad485d4f"
+  }
+ },
+ "nested-loops": {
+  "grid": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "4f65deda"
+  }
+ },
+ "orders": {
+  "kernel": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "01472edb"
+  },
+  "rescale": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "6ef4acfb"
+  }
+ },
+ "params-demo": {
+  "blend": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "6fa8da96"
+  }
+ },
+ "pressure": {
+  "mixer": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "3fe1c6c7"
+  }
+ },
+ "ramp": {
+  "ramp": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "0114e9ea"
+  }
+ },
+ "records": {
+  "manhattan": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "5475085d"
+  },
+  "nudge": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "ef21699c"
+  }
+ },
+ "regalloc-lab": {
+  "mixer": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "b63ad6c7"
+  },
+  "step": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "89623926"
+  },
+  "accum": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "e5bf8ebc"
+  }
+ },
+ "regex-nfa": {
+  "regexMatch": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "f35fc755"
+  },
+  "inRange": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "2599f1ad"
+  }
+ },
+ "sha-chacha": {
+  "rotr": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "210aab93"
+  },
+  "sha256Block": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "d2620f5c"
+  },
+  "rotl": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "912a6d2d"
+  },
+  "quarter": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "d2f6451b"
+  },
+  "chacha20Block": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "d1da64b4"
+  }
+ },
+ "sort": {
+  "sort": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "e8c5f4a8"
+  }
+ },
+ "start-here": {
+  "clamp": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "6da05aec"
+  },
+  "weight": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "185ff6e6"
+  },
+  "smooth": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "f828a828"
+  },
+  "peak": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "ac4f9aaf"
+  }
+ },
+ "strength": {
+  "meter": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "5e2a50b2"
+  },
+  "signed": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "8dd13cf7"
+  }
+ },
+ "strings": {
+  "vowels": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "f51a90c5"
+  },
+  "digits": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "c3686418"
+  }
+ },
+ "ui-gallery": {
+  "score": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "10967648"
+  },
+  "sum": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "39df1cee"
+  }
+ },
+ "value-numbering": {
+  "halves": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "f3e503c2"
+  }
+ },
+ "wrong-shift": {
+  "eighth": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "af388352"
+  },
+  "bucket": {
+   "cases": 40,
+   "traps": 0,
+   "limits": 0,
+   "digest": "406ae7d8"
+  }
+ }
+}

@@ -594,3 +594,114 @@ No incident.
 
 ### Remaining requirements and next action
 - The final table from this session unless the compiler changes again; the R5 section of tasks.md.
+
+## Step 12: Native addresses shared across blocks
+
+Step 4 grouped accesses per block. quicksort's swap stores v[i] in the block after the scans, through the address
+the i scan's last load used, and the insertion sort loads v[j] in the loop's header and stores v[j + 1] in its latch:
+each paid its own add. nataddr.ts now takes accesses in reverse postorder and lets an access join an earlier group of
+its address register when the group's first access dominates it and no call or reloadmem lies on a path between them.
+Model: quicksort 0.976 (instructions 0.971), sha256 0.999, the others 1.000.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Brief candidate 1 (native address as an IR value), across blocks.
+**Inferred user intent:** quicksort (1.19 x native after session 2).
+**Commit (code):** 2667c75 — "apps/wasm rv32: native addresses shared across blocks where no call lies between (CTK-007 R5)"
+
+### What I did
+- `nataddr.ts`: `serves(first, v)`: same block, no s11 change between; else first's block dominates v's, no call or
+  reloadmem after `first` in its block, before `v` in its block, or in the blocks between (forward from first's
+  successors without passing first's block, intersected with backward from v's predecessors; v's whole block when it
+  is on such a cycle). An access joins the latest group it can.
+- Test in `rv32-emu.test.ts`: a load and a conditional store of one address (one nat), the same with a call before the
+  store (none), and with a call in a loop between (none); results equal.
+- Model `08-nataddr-blocks.json` against `07-sink-copies.json`; gates 04:45-04:46 (rv32-emu, rv32 18830 / 27343, 0
+  failed; test all pass, wasm 176/176 both modes).
+
+### Why
+- A nat that crosses no call lives in a caller-saved register; the t6 form remains for single accesses.
+
+### What worked
+- quicksort 51.61 -> 50.40 Mcycles, 42.19 -> 40.98 Minstret.
+
+### What didn't work
+- N/A
+
+### What I learned
+- The j side of quicksort's swap does not share: the j scan decrements its address after the load, so the store
+  goes through another value (with offset 4).
+
+### What was tricky to build
+- The path condition: a block on a cycle through the access's block must be call-free as a whole, not only its prefix.
+
+### What warrants a second pair of eyes
+- `between()` in nataddr.ts (the blocks on paths from the first access to a later one).
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `apps/wasm/src/backend/rv32/nataddr.ts` (`shareNativeAddresses`, `serves`, `between`).
+
+### Technical details
+- N/A
+
+## Step 13: Address induction values carried natively
+
+fannkuch's flip loop starts its i address at the constant 1120 and adds s11 to it on every iteration. nativ.ts carries
+such a header parameter as q = s11 + x: the start becomes `addi q, s11, 1120` (`natk`), the accesses go through q, and
+the header's memcheck becomes `memcheckn`: `bgeu q, lim` with lim = s11 + s10 made before the outermost call-free loop
+(here once per bench_run). Model: fannkuch 0.956 (instructions 0.951), the others 1.000.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** fannkuch: the address add in the flip loop (brief candidate 1, hoisting of the native
+address; candidate 2's converging IVs are the loop's two sides).
+**Inferred user intent:** Fewer instructions per flip iteration.
+**Commit (code):** 3e6783a — "apps/wasm rv32: a call-free loop's address induction value carried as a native address (CTK-007 R5)"
+
+### What I did
+- `nativ.ts` (machine IR, after natbase, before nataddr), ops `natk`, `natlim`, `memcheckn` (`ir.ts`, `emit.ts`). The
+  exactness argument is in the file's header: from an in-bounds constant start, each x is the previous (checked) x plus
+  s, so s11 + x never wraps and `bgeu q, lim` decides as `bgeu x, s10` does; going down, the first x below 0 wraps to
+  the top and puts q below s11, which `bltu q, s11` catches. The out-of-line test is exact (y = q - s11; trap unless
+  y + K <= memsize).
+- A loop without a check takes any start (`nat` of it): only the address arithmetic changes.
+- Test in `rv32-emu.test.ts`: up from 65520 on one page (the last word goes through the out-of-line test; the fifth
+  access traps after four stores), down from 8 (traps when the address wraps), memory.grow before the loop, and a loop
+  with a call (left alone); memcheckn counts 1, 1, 1, 0 and outcomes and memory equal with and without the pass.
+- Model `09-nativ.json` against 08; gates 04:52-04:53 (as before; wasm 177/177 both modes).
+
+### Why
+- fannkuch's j side starts from a loaded value: it would need a check before the loop (2 instructions per entry
+  against 2.4 iterations per entry), so it is left as it is. quicksort's scans are the same (2.5 iterations per
+  entry), which is also why the brief's loop versioning of converging IVs does not pay here: its inbounds test before
+  the loop costs more than the adds of 2-3 iterations.
+
+### What worked
+- fannkuch 104.18 -> 99.64 Mcycles, 92.83 -> 88.30 Minstret.
+
+### What didn't work
+- First version: 0.975 instead of 0.956: the start constant (`li 1120`) stayed in the preheader after its only use
+  became the natk; the pass now erases it.
+
+### What I learned
+- N/A
+
+### What was tricky to build
+- Where lim goes: before the outermost loop that contains this one and has no call, so that it is made once and no
+  memory.grow can come between it and the loop.
+
+### What warrants a second pair of eyes
+- The conditions in nativ.ts against the header's argument, especially the step's uses (only the back edges' argument
+  at x's position) and the start's bound (x0 + K <= the declared minimum).
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `apps/wasm/src/backend/rv32/nativ.ts`; `emit.ts` (`natk`, `natlim`, `memcheckn`); the nativ test.
+
+### Technical details
+- N/A

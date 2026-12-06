@@ -290,6 +290,14 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
     I('add', { rd: N('t6'), rs1: N('t6'), rs2: N('s11') });
     return ['t6', 0];
   }
+  /** the constant address s11 + off: off(s11), or lui t6; add t6, t6, s11 and the low 12 bits */
+  function constRef(off: number): [string, number] {
+    if (fits12(off)) return ['s11', off];
+    const lo = (off << 20) >> 20;
+    I('li', { rd: N('t6'), imm: (off - lo) | 0 });
+    I('add', { rd: N('t6'), rs1: N('t6'), rs2: N('s11') });
+    return ['t6', lo];
+  }
   /** the address of global storage: the slot itself, or (ind) the value its slot points to, plus add */
   function globalRef(a: Record<string, any>): [string, number] {
     if (!a.ind) return ctxRef(a.off, 't6');
@@ -393,6 +401,10 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
         return load(LOAD_OPS[a.ty].op, reg(v), memRef(reg(v.args[0]), a.off));
       case 'store':
         return store(STORE_OPS[a.ty], reg(v.args[1]), memRef(reg(v.args[0]), a.off));
+      case 'loadk':
+        return load(LOAD_OPS[a.ty].op, reg(v), constRef(a.off));
+      case 'storek':
+        return store(STORE_OPS[a.ty], reg(v.args[0]), constRef(a.off));
       case 'memcheck': {
         // items (c, end): u32(i + c) + end <= memsize each; the fast test u32(i) + K <= memsize with K = max(c + end)
         // implies them all (no sum wraps then); `bgeu i, s10` tests u32(i) + 8 <= memsize, and with s10 - (K - 8) it is

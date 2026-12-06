@@ -311,13 +311,19 @@ export function makeSelect(ctx: SelectContext) {
    * without uses: every use takes a as its address (not as a stored value); else folding saves nothing
    */
   const foldable = (a: V): boolean => a.uses.every((u: V) => ADDRESS_USES.has(u.kind) && u.arg(0) === a && !u.args.slice(1).includes(a));
-  /** an access's address register and immediate: x + c folded when c + offset fits 12 bits (exact modulo 2^32) */
-  const accessAddr = (src: V, p: V, offset: number): [V, number] => {
+  /**
+   * an access's address register and immediate: x + c folded when c + offset fits 12 bits (exact modulo 2^32); a
+   * constant address c as no register (loadk, storek: s11 + c + offset)
+   */
+  const accessAddr = (src: V, p: V, offset: number): [V | null, number] => {
     const { base, c } = splitLowered(p);
     const k = (c + offset) | 0;
+    if (!base && ctx.fold !== false) return [null, k];
     if (base && c !== 0 && fits12(k) && foldable(src)) return [base, k];
     return [p, offset];
   };
+  const load = (b: B, x: V | null, ty: string, off: number): V => (x ? b.load(x, { ty, off }) : b.loadk({ ty, off }));
+  const store = (b: B, x: V | null, y: V, ty: string, off: number): void => void (x ? b.store(x, y, { ty, off }) : b.storek(y, { ty, off }));
   type Item = [number, number];
   /** whether memcheck's fast test of these items is one or two instructions (emit.ts) */
   const quick = (items: Item[]): boolean => {
@@ -355,20 +361,20 @@ export function makeSelect(ctx: SelectContext) {
     op(n, (v, b, [p]) => {
       access(v, v.arg(0), v.attrs.offset, ACCESS_BYTES[ty]);
       const [x, off] = accessAddr(v.arg(0), p, v.attrs.offset);
-      return b.load(x, { ty, off });
+      return load(b, x, ty, off);
     });
   for (const [n, ty] of Object.entries(STORE_TY))
     op(n, (v, b, [p, y]) => {
       access(v, v.arg(0), v.attrs.offset, ACCESS_BYTES[ty]);
       const [x, off] = accessAddr(v.arg(0), p, v.attrs.offset);
-      b.store(x, y, { ty, off });
+      store(b, x, y, ty, off);
     });
   op('pair.load', (v, b, [p]) => {
     access(v, v.arg(0), v.attrs.offset, 8);
     const [x, off] = accessAddr(v.arg(0), p, v.attrs.offset);
     const [x4, off4] = accessAddr(v.arg(0), p, v.attrs.offset + 4);
-    const lo = b.load(x, { ty: 'w', off });
-    const hi = b.load(x4, { ty: 'w', off: off4 });
+    const lo = load(b, x, 'w', off);
+    const hi = load(b, x4, 'w', off4);
     parts.set(lo, [lo, hi]);
     return lo;
   });
@@ -376,8 +382,8 @@ export function makeSelect(ctx: SelectContext) {
     access(v, v.arg(0), v.attrs.offset, 8);
     const [x, off] = accessAddr(v.arg(0), p, v.attrs.offset);
     const [x4, off4] = accessAddr(v.arg(0), p, v.attrs.offset + 4);
-    b.store(x, lo, { ty: 'w', off });
-    b.store(x4, hi, { ty: 'w', off: off4 });
+    store(b, x, lo, 'w', off);
+    store(b, x4, hi, 'w', off4);
   });
   op('memory.size', (v, b) => b.alui(b.gload({ off: CTX32.memsize, ty: 'w', ind: false, add: 0 }), { o: 'srli', imm: 16 }));
   op('memory.grow', (v, b, [n]) => {

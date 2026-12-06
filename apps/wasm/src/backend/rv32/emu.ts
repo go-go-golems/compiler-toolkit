@@ -3,7 +3,8 @@
 // it holds every instance of a spec script (as one host process does natively), so instances import each other's
 // functions, tables, memories and globals by address.
 //
-// The address space:
+// The address space (HOST_LAYOUT; P4_LAYOUT puts the same things where the board has SRAM, flash and PSRAM, so that
+// packages/rv32's cycle model charges them as the P4 would):
 //   0x20000000  heap: contexts, function objects, tables and their elements, global cells (a bump allocator)
 //   0x30000000  the stack (1 MiB; the contexts' stack limit leaves STACK_SLACK below it for leaf frames and helpers)
 //   0x3f000000  hooks: the trap entry, the runtime functions, host functions (16 bytes apart; no memory behind them)
@@ -31,18 +32,36 @@ export const PAGE = 65536;
 /** the largest memory, in pages (the interpreter's limit) */
 export const MAX_PAGES = 16384;
 const MAX_TABLE = 10_000_000;
-const HEAP_BASE = 0x20000000,
-  HEAP_SIZE = 32 << 20;
-const STACK_BASE = 0x30000000,
-  STACK_SIZE = 1 << 20,
-  STACK_TOP = STACK_BASE + STACK_SIZE;
+/** where things are in the machine's address space */
+export interface EmuLayout {
+  heap: [number, number];
+  stack: [number, number];
+  hooks: number;
+  code: [number, number];
+  /** the range memories are reserved in */
+  mems: [number, number];
+}
+/** the host layout: room for everything the spec suite does */
+export const HOST_LAYOUT: EmuLayout = {
+  heap: [0x20000000, 32 << 20],
+  stack: [0x30000000, 1 << 20],
+  hooks: 0x3f000000,
+  code: [0x42000000, 0x58000000],
+  mems: [0x60000000, 0xff000000],
+};
+/**
+ * The P4's map, for the cycle model (packages/rv32 cycles/memsys.ts): contexts, tables and the stack in internal SRAM,
+ * code and the helper library in flash (XIP through the L2 cache), linear memories in PSRAM.
+ */
+export const P4_LAYOUT: EmuLayout = {
+  heap: [0x4ff00000, 0x40000],
+  stack: [0x4ff40000, 0x40000],
+  hooks: 0x3f000000,
+  code: [0x42000000, 0x44000000],
+  mems: [0x48000000, 0x4c000000],
+};
 /** bytes below the stack limit: leaf frames (STACK_RESERVE in emit.ts) and the helpers' frames */
 const STACK_SLACK = 8192;
-const HOOK_BASE = 0x3f000000;
-const CODE_BASE = 0x42000000,
-  CODE_END = 0x58000000;
-const MEM_LO = 0x60000000,
-  MEM_HI = 0xff000000;
 /** instructions per call from the host before it is abandoned */
 export const STEP_LIMIT = 2_000_000_000;
 
@@ -139,19 +158,27 @@ export class EmuRuntime {
   declare hostCtx: number;
   declare pending: Trap32 | null;
   declare instances: number;
+  declare layout: EmuLayout;
+  /** runs the machine until it stops or returns: the machine's own run, or a cycle model's (see `timed`) */
+  declare exec: (limit: number) => string;
+  /** instructions per call from the host before it is abandoned */
+  declare stepLimit: number;
 
-  constructor({ checks = true }: { checks?: boolean } = {}) {
+  constructor({ checks = true, layout = HOST_LAYOUT }: { checks?: boolean; layout?: EmuLayout } = {}) {
     // s9-s11 are pinned: memory.grow and calls through function objects change s10/s11 on purpose
     this.m = new Machine({ checks, pinned: [25, 26, 27] });
-    this.m.map('heap', HEAP_BASE, HEAP_SIZE, 'rw');
-    this.m.map('stack', STACK_BASE, STACK_SIZE, 'rw');
+    this.layout = layout;
+    this.exec = limit => this.m.run(limit);
+    this.stepLimit = STEP_LIMIT;
+    this.m.map('heap', layout.heap[0], layout.heap[1], 'rw');
+    this.m.map('stack', layout.stack[0], layout.stack[1], 'rw');
     const lib = new Uint8Array(HELPERS_LIB.size);
     lib.set(fromBase64(HELPERS_LIB.bytes));
     this.m.map('helpers', HELPERS_LIB.base, lib, 'rwx');
-    this.heapNext = HEAP_BASE + 16;
-    this.codeNext = CODE_BASE;
+    this.heapNext = layout.heap[0] + 16;
+    this.codeNext = layout.code[0];
     this.hooks = new Map();
-    this.hookNext = HOOK_BASE;
+    this.hookNext = layout.hooks;
     this.ftypes = new Map();
     this.typeIds = new Map();
     this.byCtx = new Map();
@@ -160,13 +187,13 @@ export class EmuRuntime {
     this.instances = 0;
     this.installRuntime();
     this.hostCtx = this.alloc(CTX32.header);
-    this.store32(this.hostCtx + CTX32.stackLimit, STACK_BASE + STACK_SLACK);
+    this.store32(this.hostCtx + CTX32.stackLimit, this.layout.stack[0] + STACK_SLACK);
   }
 
   // ------------------------------------------------------------------ memory of the machine
   alloc(n: number, a = 8): number {
     const at = align(this.heapNext, a);
-    if (at + n > HEAP_BASE + HEAP_SIZE) throw new Error('emu runtime: out of heap');
+    if (at + n > this.layout.heap[0] + this.layout.heap[1]) throw new Error('emu runtime: out of heap');
     this.heapNext = at + n;
     return at;
   }
@@ -201,6 +228,7 @@ export class EmuRuntime {
     if (max !== undefined) want = Math.min(want, Math.max(max * PAGE, PAGE));
     want = align(Math.max(want, size, PAGE), PAGE);
     const taken = this.mems.map(m => [m.lo, m.hi]).sort((p, q) => p[0] - q[0]);
+    const [MEM_LO, MEM_HI] = this.layout.mems;
     let at = MEM_LO;
     for (const [lo, hi] of taken) {
       if (at + want <= lo) break;
@@ -452,7 +480,7 @@ export class EmuRuntime {
     if (!t) throw new Error(`emu runtime: 0x${f.toString(16)} is not a function object`);
     const m = this.m;
     const words = Math.max(assign(flatClasses(t.params)).filter(l => typeof l === 'number').length, assign(flatClasses(t.results)).filter(l => typeof l === 'number').length);
-    const sp = STACK_TOP - align(4 * words, 16);
+    const sp = this.layout.stack[0] + this.layout.stack[1] - align(4 * words, 16);
     this.writeValues(t.params, args, sp);
     const ctx = this.load32(f + FUNC32.ctx);
     m.x[25] = ctx;
@@ -463,7 +491,7 @@ export class EmuRuntime {
     m.enter(this.load32(f + FUNC32.code), [], { sp });
     let reason: string;
     try {
-      reason = m.run(STEP_LIMIT);
+      reason = this.exec(this.stepLimit);
     } catch (e) {
       m.unwind(depth);
       if (e instanceof Rv32Fault) throw new Error(`emulator fault (a compiler or runtime bug): ${e.message}`);
@@ -475,7 +503,7 @@ export class EmuRuntime {
     }
     if (reason !== 'return') {
       m.unwind(depth);
-      throw new Error(`emu runtime: the call stopped (${reason}) after ${STEP_LIMIT} instructions`);
+      throw new Error(`emu runtime: the call stopped (${reason}) after ${this.stepLimit} instructions`);
     }
     if (m.x[2] >>> 0 !== sp) throw new Error(`emu runtime: sp is 0x${(m.x[2] >>> 0).toString(16)} after the call, expected 0x${sp.toString(16)}`);
     return this.readValues(t.results, (cls, i) => (cls === 'f' ? m.f[10 + i] : m.x[10 + i]) >>> 0, sp);
@@ -561,10 +589,10 @@ export class EmuRuntime {
     // the context, the code, the function objects
     const ctx = this.alloc(meta.ctx.size, 16);
     const inst: Instance32 = { id: ++this.instances, ctx, meta, funcs, tables, mem, globals, exports: new Map(), elems: [], datas: [], image: { base: 0, symbols: new Map() } };
-    this.store32(ctx + CTX32.stackLimit, STACK_BASE + STACK_SLACK);
+    this.store32(ctx + CTX32.stackLimit, this.layout.stack[0] + STACK_SLACK);
     this.store32(ctx + CTX32.instance, inst.id);
     const size = align(img.code.length, 4096);
-    if (this.codeNext + size > CODE_END) throw new Error('emu runtime: out of code space');
+    if (this.codeNext + size > this.layout.code[1]) throw new Error('emu runtime: out of code space');
     const loaded = loadImage(this.m, bytes, {
       base: this.codeNext,
       abiHash: RV32_ABI_HASH,

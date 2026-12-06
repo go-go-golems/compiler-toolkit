@@ -316,3 +316,92 @@ ABI document, and record the message.
 
 ### Technical details
 - N/A
+
+## Step 4: The benchmarks on the P4 cycle model, against gcc -O2 for the same C
+
+The brief's last item: the 13 benchmarks compiled by the backend, their checksums checked against native at a small
+n, and cycle-model estimates. I added a P4 address map to the emulator runtime (`P4_LAYOUT`: contexts and stack in
+SRAM, code and helpers in flash, linear memories in PSRAM, where `packages/rv32`'s `memOf` classifies them) and a
+pluggable executor (`rt.exec`, so the cycle model's `run` drives the machine). As a reference I ran the same C
+compiled by ESP-IDF's gcc -O2 for the P4 on the same model and the same map.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Build order item 6: benchmarks on the emulator with the cycle model, no host timing.
+**Inferred user intent:** A first estimate of where the backend stands before the board (R3) and tuning (R4).
+**Commit (code):** see the commit after this step.
+
+### What I did
+- `emu.ts`: `EmuLayout`, `HOST_LAYOUT` (unchanged addresses), `P4_LAYOUT`; `exec` and `stepLimit` fields.
+- `select.ts`: x + 0, x − 0, x | 0, x ^ 0 select a copy (the i64 legalization makes them from constants with a zero
+  half; `fac`'s `i64.sub x, 1` had a `c.mv a1,a1` for `hi - 0`). Both suites re-run after it: v1 18,830 / v2 27,343
+  passed, 0 failed.
+- Script `scripts/61-rv32-bench.ts`: per benchmark, wasm32 with bench/build.ts's flags (clang 18, rust-lld), a native
+  x86-64 `.so` and a 10-line dlopen driver of its own (`checksum-native`, so the machine-sharing `pgrep` patterns do
+  not match it) for the checksum, our image on `EmuRuntime({ layout: P4_LAYOUT })` under `CycleModel(P4_V1)`, and
+  gcc -O2 (`-march=rv32imafc_zicsr_zifencei -mabi=ilp32f -ffreestanding -nostdlib -fno-math-errno`, libm + libgcc,
+  .text/.rodata in flash, .data/.bss in PSRAM) on the same model. n = max(1, round(nInterp / 10)).
+
+### Why
+- gcc -O2 on the same model is the fairest reference available off the board: the same chip model, the same memory
+  map, the same soft-float helpers for f64.
+
+### What worked
+- `node --conditions=ctk-source …/61-rv32-bench.ts --div 10` (7 min 50 s, one core):
+
+| benchmark | n | checksum (native) | rv32 = native | cycles (ours) | instret (ours) | cycles (gcc -O2) | instret (gcc) | ours / gcc (cycles) | code bytes ours / gcc |
+|---|---:|---:|:---:|---:|---:|---:|---:|---:|---:|
+| fib | 1 | 4293284164 | yes | 7.90 M | 7.26 M | 6.44 M | 6.21 M | 1.23 | 152 / 930 |
+| sieve | 1 | 3900126372 | yes | 1.42 G | 215.34 M | 1.33 G | 135.03 M | 1.07 | 896 / 280 |
+| fannkuch | 1 | 2446210349 | yes | 159.81 M | 143.92 M | 95.18 M | 88.99 M | 1.68 | 2012 / 436 |
+| sha256 | 6 | 2161499542 | yes | 10.47 M | 9.88 M | 8.05 M | 7.99 M | 1.30 | 3996 / 1360 |
+| chacha20 | 15 | 3936846617 | yes | 8.28 M | 8.13 M | 7.64 M | 7.56 M | 1.08 | 2232 / 1242 |
+| crc32 | 40 | 1986810826 | yes | 12.40 M | 12.02 M | 7.42 M | 6.72 M | 1.67 | 584 / 280 |
+| quicksort | 1 | 2250878655 | yes | 87.82 M | 61.06 M | 70.51 M | 46.31 M | 1.25 | 1376 / 668 |
+| xorshift64 | 400000 | 13630451107296880205 | yes | 16.40 M | 15.60 M | 14.40 M | 14.40 M | 1.14 | 476 / 276 |
+| matmul, nbody (n 10000), mandelbrot, jacobi2d | 1 | — | over 400 M instructions, ours and gcc's | — | — | — | — | — | |
+| binary_trees | 1 | 1452034711 | over 400 M instructions | — | — | 366.22 M | 244.18 M | — | 1304 / 3608 |
+
+  Geometric mean of ours / gcc over the eight that fit: 1.28 (cycles). The "code bytes" column compares our whole
+  image with gcc's .text+.rodata (gcc's includes the libm/libgcc routines it links; ours calls the shared library).
+- At 360 MHz (the P4's clock), e.g. sieve n=1 is 1.42 G cycles ≈ 3.9 s on the model, and fannkuch n=1 ≈ 0.44 s.
+- The five over the limit, checksums only (`--only matmul,nbody,mandelbrot,jacobi2d,binary_trees --div 10
+  --checksums-only --limit 2e10`, bare emulator, 5 min 0 s for 9.7 G instructions, about 32 M a second against the
+  cycle model's 6-7 M): all equal native. Instructions retired by our code: matmul n=1 5.23 G (415240712), nbody
+  n=10000 692.8 M (3991771906), mandelbrot n=1 2.51 G (4015122856), jacobi2d n=1 553.3 M (4011477293), binary_trees
+  n=1 690.2 M (1452034711; gcc: 244.2 M, so 2.8× the instructions; the largest gap of the table, not yet analysed —
+  the first R4 candidate to look at with `scripts/60-rv32-disasm.ts`). **All 13 checksums equal
+  native.**
+
+### What didn't work
+- The first full run stopped at matmul: `Error: emu runtime: the call stopped (limit) after 2000000000 instructions`
+  (from `EmuRuntime.call`). Even n = 1 is billions of instructions for the f64 benchmarks (soft-float f64 on both
+  sides; the sizes are compile-time constants in bench/src, which I may not change). The script now takes `--limit`
+  (default 4e8) and reports such runs as over the limit instead of aborting; `--checksums-only` runs our code on the
+  bare emulator, which is several times faster, to check their checksums anyway.
+
+### What I learned
+- Where the cycles go (sieve's inner loop, `scripts/60-rv32-disasm.ts out/rv32-bench/sieve.wasm`): every byte store
+  is `addi; bgeu i, s10, slow; add t6, s11, i; sb` against gcc's `sb` with an offset; the unrolled memset of clang's
+  wasm has eight checks where one would do. Check elimination and address-offset folding are the first R4 items.
+- sieve is memory-bound on the model (1.42 G cycles for 215 M instructions; gcc 1.33 G for 135 M): PSRAM traffic
+  dominates, so the extra instructions cost only 7 %.
+
+### What was tricky to build
+- The cycle model classifies memory by address (`memOf`): the host layout's addresses all fall in `M_NONE`, which
+  would have made the numbers meaningless; hence `P4_LAYOUT`.
+
+### What warrants a second pair of eyes
+- The gcc reference build's flags and map (`.data/.bss` in PSRAM like our linear memory, the stack in SRAM for both).
+
+### What should be done in the future
+- R4: check elimination (one check per unrolled group, loop-invariant ranges), folding constant address offsets into
+  the load/store immediate, Zcmp prologues; then compare again with this table.
+
+### Code review instructions
+- `scripts/61-rv32-bench.ts`; `emu.ts` (`P4_LAYOUT`, `exec`, `stepLimit`). Re-run:
+  `cd apps/wasm && node --conditions=ctk-source ../../ttmp/2026/12/05/CTK-007--*/scripts/61-rv32-bench.ts --div 10`.
+
+### Technical details
+- Cycle model: `packages/rv32` `CycleModel(machine, P4_V1)`, the GBRV-003 model fitted over 196 board kernels; the
+  ilp32f checks are off for the benchmark runs (`checks: false`), on for the spec suite.

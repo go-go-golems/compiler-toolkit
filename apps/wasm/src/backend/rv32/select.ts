@@ -218,6 +218,7 @@ export function makeSelect(ctx: SelectContext) {
   };
   const IMM_FORM: Record<string, string> = { add: 'addi', and: 'andi', or: 'ori', xor: 'xori', sll: 'slli', sra: 'srai', srl: 'srli' };
   const COMMUTES = new Set(['add', 'and', 'or', 'xor', 'mul', 'mulh', 'mulhu']);
+  const ZERO_ID = new Set(['add', 'sub', 'or', 'xor']);
   for (const [n, o] of Object.entries(ALU))
     op(n, (v, b, [x, y]) => {
       const kx = imm12(v.arg(0)),
@@ -227,6 +228,9 @@ export function makeSelect(ctx: SelectContext) {
         if (k !== null) return (k & 31) === 0 ? b.copy(x) : b.alui(x, { o: IMM_FORM[o], imm: k & 31 });
         return b.alu(x, y, { o });
       }
+      // x + 0, x - 0, x | 0, x ^ 0 (the i64 legalization makes these from constants with a zero half)
+      if (ky === 0 && ZERO_ID.has(o)) return b.copy(x);
+      if (kx === 0 && ZERO_ID.has(o) && o !== 'sub') return b.copy(y);
       if (o === 'sub' && ky !== null && fits12(-ky)) return b.alui(x, { o: 'addi', imm: -ky });
       if (IMM_FORM[o] && ky !== null) return b.alui(x, { o: IMM_FORM[o], imm: ky });
       if (IMM_FORM[o] && COMMUTES.has(o) && kx !== null) return b.alui(y, { o: IMM_FORM[o], imm: kx });

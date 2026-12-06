@@ -8,7 +8,7 @@
 import { CError, fail } from './diag.ts';
 import type { Pos } from './diag.ts';
 import type {
-  Attr, Decl, DeclPart, DeclSpec, Declarator, Designator, Expr, External, FuncDef, Init, Stmt, TypeName, TypeSpec,
+  Attr, Decl, DeclPart, DeclSpec, Declarator, Designator, Expr, External, FuncDef, Init, Quals, Stmt, TypeName, TypeSpec,
 } from './ast.ts';
 import {
   PTRDIFF_T, SIZE_T, T, WCHAR_T, alignOf, arrayOf, commonType, compatible, composite, findField, intOf, isArith,
@@ -129,6 +129,8 @@ class Sema {
     this.caseIds = 0;
     this.staticInit = false;
     const va = newSym('__builtin_va_list', 'typedef', ptr(T.char), { file: '<built-in>', line: 0, col: 0 }, 'global', 'none');
+    va.innerQuals = false;
+    va.topQuals = false;
     this.scopes[0].set(va.name, va);
   }
 
@@ -325,6 +327,52 @@ class Sema {
   }
 
   /** whether a declarator declares a const object: its outermost derivation that is not an array decides */
+  /**
+   * C3: does a written type have a qualifier below its top level (`const char *`, `int *const *`), directly or
+   * through a typedef? CType keeps no qualifiers, so such a type cannot be told from the unqualified one where C
+   * distinguishes them (_Generic, __builtin_types_compatible_p). An array's qualifiers are its element's; the
+   * parameters of a function type are not looked at (a typedef or variable that is not known counts as qualified).
+   */
+  innerQuals(spec: DeclSpec, d: Declarator): boolean {
+    const any = (q: Quals) => q.const || q.volatile || q.restrict || q.atomic;
+    let below = false;
+    for (const p of d.parts) {
+      if (p.k === 'array') continue;
+      if (below && p.k === 'ptr' && any(p.quals)) return true;
+      below = true;
+    }
+    const td = spec.type.k === 'typedef' ? this.lookup(spec.type.name) : undefined;
+    if (td && td.innerQuals !== false) return true;
+    return below && (any(spec.quals) || (td?.readonly ?? false) || (td?.topQuals ?? false));
+  }
+
+  /** C3: is a written type qualified at its top level (an array: its element)? */
+  topQualified(spec: DeclSpec, d: Declarator): boolean {
+    const any = (q: Quals) => q.const || q.volatile || q.restrict || q.atomic;
+    for (const p of d.parts) {
+      if (p.k === 'ptr') return any(p.quals);
+      if (p.k === 'func') return false;
+    }
+    if (any(spec.quals)) return true;
+    const td = spec.type.k === 'typedef' ? this.lookup(spec.type.name) : undefined;
+    return !!td && (td.readonly || td.topQuals === true);
+  }
+
+  /**
+   * C3: are the qualifiers below the top level of an expression's type known to be none? A variable declared without
+   * them (an array: and without element qualifiers, which its conversion to a pointer puts below the top), a cast to a
+   * type without them, a string literal; anything else is not known.
+   */
+  qualsKnown(e: Expr): boolean {
+    if (e.k === 'str') return true;
+    if (e.k === 'cast') return !this.innerQuals(e.type.spec, e.type.decl);
+    if (e.k === 'ident') {
+      const s = this.lookup(e.name);
+      return !!s && s.kind === 'var' && s.innerQuals === false && !(s.type.k === 'array' && s.readonly);
+    }
+    return false;
+  }
+
   topConst(spec: DeclSpec, d: Declarator): boolean {
     for (const p of d.parts) {
       if (p.k === 'ptr') return p.quals.const;
@@ -392,6 +440,8 @@ class Sema {
       if (d.spec.storage === 'typedef') {
         const s = newSym(name, 'typedef', type, pos, 'global', 'none');
         s.readonly = this.topConst(d.spec, id.decl);
+        s.innerQuals = this.innerQuals(d.spec, id.decl);
+        s.topQuals = this.topQualified(d.spec, id.decl);
         this.declareLocal(s);
         continue;
       }
@@ -404,6 +454,7 @@ class Sema {
       const sym = this.declareVar(name, type, pos, d.spec, fileScope, id.init !== null);
       sym.align = Math.max(sym.align, align, this.attrAlign(attrs));
       if (this.topConst(d.spec, id.decl)) sym.readonly = true;
+      sym.innerQuals = this.innerQuals(d.spec, id.decl);
       if (id.init) {
         if (sym.storage === 'global' && sym.defined && sym.init) fail(pos, `redefinition of '${name}'`);
         const items: InitItem[] = [];
@@ -527,6 +578,7 @@ class Sema {
         params.push(raw);
         const local = newSym(p.decl.name!, 'var', pt, ppos, 'local', 'none');
         local.readonly = this.topConst(p.spec, p.decl);
+        local.innerQuals = this.innerQuals(p.spec, p.decl);
         this.declareLocal(local);
         this.fn!.locals.push(local);
         const v: TExpr = { k: 'rval', e: { k: 'var', sym: raw, type: raw.type, pos: ppos }, type: raw.type, pos: ppos };
@@ -535,6 +587,8 @@ class Sema {
       }
       const ps = newSym(p.decl.name ?? `__param${i}`, 'var', pt, ppos, 'param', 'none');
       ps.readonly = this.topConst(p.spec, p.decl) && !p.decl.parts.some(q => q.k === 'array');
+      // an array parameter is a pointer: its element's qualifiers are the pointee's
+      ps.innerQuals = this.innerQuals(p.spec, p.decl) || (this.topConst(p.spec, p.decl) && p.decl.parts.some(q => q.k === 'array'));
       if (pt.k === 'struct') ps.addrTaken = true;
       if (p.decl.name) this.declareLocal(ps);
       params.push(ps);
@@ -1131,6 +1185,11 @@ class Sema {
       case 'compound':
         return this.compoundLiteral(e, pos);
       case 'generic': {
+        // C11 6.5.1.1 with DR 481: the controlling expression is lvalue-converted (no top-level qualifiers), so an
+        // association with a top-level qualifier never matches. CType keeps no qualifiers below the top level, so a
+        // pointer association is selected only when neither it nor the controlling expression has any there (C3);
+        // otherwise the selection is refused rather than guessed (c-testsuite 00219). An association that is not
+        // compatible even with qualifiers ignored is not compatible with them.
         const c = this.value(e.e);
         let dflt: Expr | null = null;
         for (const a of e.assocs) {
@@ -1138,7 +1197,15 @@ class Sema {
             dflt = a.e;
             continue;
           }
-          if (compatible(this.typeName(a.type), c.type)) return this.expr(a.e);
+          if (this.topQualified(a.type.spec, a.type.decl)) continue;
+          const t = this.typeName(a.type);
+          if (!compatible(t, c.type)) continue;
+          if (t.k === 'ptr' && (this.innerQuals(a.type.spec, a.type.decl) || !this.qualsKnown(e.e)))
+            fail(
+              a.type.pos,
+              `_Generic on pointer types whose pointed-to qualifiers matter ('${typeStr(t)}' against '${typeStr(c.type)}'): ctk-c's types do not keep qualifiers below the top level, so it cannot tell 'const T *' from 'T *'`,
+            );
+          return this.expr(a.e);
         }
         if (!dflt) return fail(pos, `controlling expression type '${typeStr(c.type)}' not compatible with any generic association type`);
         return this.expr(dflt);
@@ -1149,7 +1216,11 @@ class Sema {
         return { k: 'va_arg', ap, of: t, type: t, pos };
       }
       case 'typescompat':
-        // (types carry no qualifiers, so `const int` and `int` compare equal, as GCC's builtin wants)
+        // (types carry no qualifiers, so `const int` and `int` compare equal, as GCC's builtin wants; qualifiers below
+        // the top level do count, and ctk-c cannot see them: refused, C3)
+        for (const x of [e.a, e.b])
+          if (this.innerQuals(x.spec, x.decl))
+            fail(x.pos, `__builtin_types_compatible_p with a qualifier below the top level of a type: ctk-c's types do not keep qualifiers, so it cannot tell 'const T *' from 'T *'`);
         return { k: 'int', value: compatible(this.typeName(e.a), this.typeName(e.b)) ? 1n : 0n, type: T.int, pos };
       case 'offsetof': {
         let t = this.typeName(e.type);

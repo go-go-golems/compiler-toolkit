@@ -9,6 +9,9 @@ import { LOADS, STORES } from '@go-go-golems/ctk-wasm';
 import type { ModuleOut } from './codegen.ts';
 import { W, constOf, isConst, resultType } from './wir.ts';
 import { inlineCalls, pruneFunctions, quiet } from './inline.ts';
+import { cse } from './cse.ts';
+import { licm } from './licm.ts';
+import { tre } from './tre.ts';
 import type { Node } from './wir.ts';
 
 const constVal = (v: Node): unknown => {
@@ -90,6 +93,33 @@ peepRules
   .match('drop(x)')
   .when(({ x }: any) => pure(x))
   .to((_: any, b: any) => b.nop());
+
+// constants outward (C3): `a[j + 1]` is `a + ((j + 1) << 2)`, and as `(a + (j << 2)) + 4` it shares the base
+// `a + (j << 2)` with `a[j]` (cse.ts), its 4 moves into the access's offset (below), and apps/wasm's check passes, which
+// split an address into a base value and a constant, see both accesses on one base. Each rewrite is an identity of
+// wrapping i32 arithmetic (shl and mul distribute over add modulo 2^32; add is associative), so it is exact. A rule
+// set of its own (`reassoc`, in the fixpoint after `peep`), so that PassOptions can turn it off.
+export const reassocRules = tk.rules('reassoc', W as any);
+reassocRules
+  .rule('sub-const')
+  .match('i32.sub(x, i32.const c)')
+  .when(({ c }: any) => c !== 0 && c !== -0x80000000)
+  .to(({ x, c }: any, b: any) => b['i32.add'](x, b['i32.const'](-c | 0)))
+  .rule('shl-add-const')
+  .match('i32.shl(i32.add(x, i32.const a), i32.const k)')
+  .to(({ x, a, k }: any, b: any) => b['i32.add'](b['i32.shl'](x, b['i32.const'](k)), b['i32.const']((a << (k & 31)) | 0)))
+  .rule('mul-add-const')
+  .match('i32.mul(i32.add(x, i32.const a), i32.const c)')
+  .to(({ x, a, c }: any, b: any) => b['i32.add'](b['i32.mul'](x, b['i32.const'](c)), b['i32.const'](Math.imul(a, c))))
+  .rule('add-const-out-right')
+  .match('i32.add(x, i32.add(y, i32.const c))')
+  .when(({ x }: any) => !isConst(x))
+  .to(({ x, y, c }: any, b: any) => b['i32.add'](b['i32.add'](x, y), b['i32.const'](c)))
+  .rule('add-const-out-left')
+  .match('i32.add(i32.add(x, i32.const c), y)')
+  .when(({ y }: any) => !isConst(y))
+  .to(({ x, y, c }: any, b: any) => b['i32.add'](b['i32.add'](x, y), b['i32.const'](c)));
+export const reassoc = tk.pass('reassoc').about('constants outward in i32 address arithmetic').rules(reassocRules);
 
 // address arithmetic into the offset: load(x + c) offset o is load(x) offset o + c, for c ≥ 0 (wasm's effective
 // address is computed without wrapping, so a negative c cannot move)
@@ -295,9 +325,22 @@ export const combineStores = tk
     );
   });
 
+/** the passes after the fixpoint, each on by default (`false` turns one off, for A/B measurements) */
+export interface PassOptions {
+  /** constants outward in i32 address arithmetic (the `reassoc` rules, in the fixpoint) */
+  reassoc?: boolean;
+  /** accumulator recursion elimination (tre.ts) */
+  tre?: boolean;
+  /** loop-invariant code motion (licm.ts) */
+  licm?: boolean;
+  /** common subexpressions of local arithmetic (cse.ts) */
+  cse?: boolean;
+}
+
 export interface OptOptions {
   /** check the trees' invariants after each pass (checkTree) */
   check?: boolean;
+  passes?: PassOptions;
 }
 
 /**
@@ -347,13 +390,27 @@ const checked = (after: string) =>
  * functions into their callers (inline.ts) and run the passes again on the callers
  */
 export function optimize(m: ModuleOut, opts: OptOptions = {}): void {
+  const on = (k: keyof PassOptions) => opts.passes?.[k] !== false;
+  const ra = on('reassoc') ? [reassoc, ...(opts.check ? [checked('reassoc')] : [])] : [];
   const passes = opts.check
-    ? tk.seq(fold, checked('fold'), peep, checked('peep'), combineStores, checked('combine-stores'))
-    : tk.seq(fold, peep, combineStores);
+    ? tk.seq(fold, checked('fold'), peep, checked('peep'), ...ra, combineStores, checked('combine-stores'))
+    : tk.seq(fold, peep, ...ra, combineStores);
   const pipeline = tk.fixpoint(passes, { max: 20 });
   for (const f of m.funcs) f.root = f.root.apply(pipeline);
   if (inlineCalls(m)) {
     for (const f of m.funcs) f.root = f.root.apply(pipeline);
     pruneFunctions(m);
+  }
+  if (on('tre')) {
+    tre(m);
+    if (opts.check) for (const f of m.funcs) checkTree(f.root, `${f.name} after tre`);
+  }
+  if (on('licm')) {
+    licm(m);
+    if (opts.check) for (const f of m.funcs) checkTree(f.root, `${f.name} after licm`);
+  }
+  if (on('cse')) {
+    cse(m);
+    if (opts.check) for (const f of m.funcs) checkTree(f.root, `${f.name} after cse`);
   }
 }

@@ -11,6 +11,7 @@ import type { TUnit } from './tast.ts';
 import { codegen } from './codegen.ts';
 import type { ModuleOut } from './codegen.ts';
 import { checkTree, optimize } from './opt.ts';
+import type { PassOptions } from './opt.ts';
 import { emitModule } from './emit.ts';
 import type { EmittedFunc } from './emit.ts';
 import { encode } from './encode.ts';
@@ -30,6 +31,7 @@ export { codegen } from './codegen.ts';
 export { emitModule } from './emit.ts';
 export { encode } from './encode.ts';
 export { optimize } from './opt.ts';
+export type { PassOptions } from './opt.ts';
 export { printTree } from './wir.ts';
 export { link } from './link.ts';
 export type { Program } from './link.ts';
@@ -42,6 +44,8 @@ export interface CompileOptions {
   undefs?: string[];
   /** 0: no tree optimization; 1 (the default): constant folding and peepholes */
   opt?: 0 | 1;
+  /** the passes after the tree optimizer's fixpoint (opt.ts PassOptions; each on by default with opt 1) */
+  passes?: PassOptions;
   /** compile every function with the basic-block (goto) scheme */
   gotoAll?: boolean;
   /** check the trees' invariants after codegen and after each pass, and validate the module (apps/wasm's validator) */
@@ -127,7 +131,7 @@ export function compileProgram(inputs: SourceFile[], opts: CompileOptions = {}):
   for (const [p, text] of files) sources.set(p, text.split('\n'));
   const out = codegen(prog, { gotoAll: opts.gotoAll, stackSize: opts.stackSize, sources, exportMain: !hosted, allowUndefined: !hosted });
   if (opts.check) for (const f of out.funcs) checkTree(f.root, `${f.name} after codegen`);
-  if ((opts.opt ?? 1) > 0) optimize(out, { check: opts.check });
+  if ((opts.opt ?? 1) > 0) optimize(out, { check: opts.check, passes: opts.passes });
   const { module, funcs } = emitModule(out);
   if (opts.check) validate(module);
   const bytes = encode(module);

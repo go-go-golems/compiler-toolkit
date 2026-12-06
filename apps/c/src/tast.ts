@@ -41,6 +41,13 @@ export interface Sym {
    */
   readonly: boolean;
   /**
+   * variables and typedefs (C3): the declared type has a qualifier below its top level (`const char *p`), which CType
+   * does not keep either (sema.ts innerQuals); undefined when not known (then _Generic refuses to select on it)
+   */
+  innerQuals?: boolean;
+  /** typedefs (C3): the type is qualified at its top level (const, volatile, restrict or _Atomic) */
+  topQuals?: boolean;
+  /**
    * a function defined old-style (K&R): its type lists the parameters' promoted types, as callers pass them, but calls
    * are not checked against it (C11 6.5.2.2p6: the arguments are promoted, not converted as for a prototype)
    */

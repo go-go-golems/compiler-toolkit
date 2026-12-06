@@ -420,3 +420,30 @@ hold up, and the README.
   native: checksums, `.s` totals, innermost natural loops).
 - chacha20 round loop by hand (nat2 `.s`): ctk-c 141 + 19-instruction jump block, 46 stack references; clang 145 +
   12, 39.
+
+## Step 6: Where C1 stands (hand-off)
+
+Phase C1's exit criteria are met and committed on `ctk-008/c` (last code commit d32383a, docs b7603b4); nothing was
+pushed. What works: C11 (freestanding) compiles to wasm32 modules that apps/wasm decodes, validates, interprets and
+compiles to x86-64; 52 tests pass in `apps/c` (12 programs × structured and `--goto-all`, preprocessor, compiler and
+benchmark tests) without clang; the differential script finds the 12 programs the same as clang in structured,
+`--goto-all` and `-O0` modes; all 13 benchmarks give clang's checksums on the interpreter (n/10) and natively (full
+n); c-testsuite 220 parse / 219 type-check / 217 compile with the header shim (158/158/157 without).
+
+### Evidence and commits
+- 2447378 (end to end), 062860a (benchmarks, inliner, c-testsuite fixes), fa4e363 (const, word loads/stores, ABI
+  and printf programs), d32383a (local.tee, inlined arguments, builtins, natural-loop counting), b7603b4 (README).
+- Outputs quoted in Steps 3–5; tables in apps/c/README.md.
+
+### Noteworthy decisions or failures
+- Changed from the design: `return` emits the epilogue before each `return` (no outer block); wasm's `block` is the
+  op `blk`; inlining and pruning exist (not planned for C1); qualifiers stay out of CType (a symbol flag for const).
+- No apps/wasm bug found; no toolkit change (so no QuickJS run was needed). Outside apps/c: the root README row,
+  `apps/wasm/package.json` `exports`, the new `apps/wasm/src/index.ts`, and the lockfile's workspace entry.
+
+### Remaining requirements and next action
+- What does not work (README "Known gaps", ranked): no libc (C2); VLAs; extern variables need a definition (no
+  linker); qualifiers beyond object-level const, and volatile vs the word rewrites; goto/labels in statement
+  expressions; `long double` = `double` and single-scalar structs by pointer (not clang's ABI); a small optimizer.
+- Next: C2 (libc in apps/c/libc compiled by ctk-c, multi-file input, WASI imports), then C3 (optimizations; RV32
+  through apps/wasm once its backend accepts `memory.copy`/`memory.fill` and the saturating truncations).

@@ -84,3 +84,23 @@ test('the helper library defines every helper the legalization calls', () => {
   for (const name of Object.keys(HELPERS)) assert.ok(HELPERS_LIB.symbols[name] >= HELPERS_LIB.base, name);
   assert.ok(HELPERS_LIB.size >= HELPERS_LIB.bytes.length * 0.75 - 2);
 });
+
+test('the scheduler puts an independent instruction between a load and its use, and the result is unchanged', () => {
+  // f(p, a, b) = mem[p] + 3 ^ (a * b) * a: the load comes first in the Wasm order, its use right after it
+  const body = [I.get(0), I.load(), I.i32(3), I['i32.add'], I.get(1), I.get(2), I['i32.mul'], I.get(1), I['i32.mul'], I['i32.xor']];
+  const bytes = wasm({ types: [[['i32', 'i32', 'i32'], ['i32']]], funcs: [{ type: 0, export: 'f', body }], memory: 1 });
+  const gap = (sched: boolean) => {
+    const out = compileRv32Image(bytes, { sched });
+    const vs = out.mir.fns[0]!.values() as { kind: string; args: unknown[] }[];
+    const at = vs.findIndex(v => v.kind === 'load');
+    return { gap: vs.findIndex(v => v.args.includes(vs[at])) - at, image: out.image };
+  };
+  assert.equal(gap(false).gap, 1);
+  assert.ok(gap(true).gap > 1);
+  for (const sched of [false, true]) {
+    const rt = new EmuRuntime();
+    const inst = rt.instantiate(gap(sched).image, () => undefined);
+    rt.call(func(inst, 'f'), [0n, 0n, 0n]);
+    assert.deepEqual(rt.call(func(inst, 'f'), [0n, 5n, 7n]), [BigInt((3 ^ (5 * 7 * 5)) >>> 0)]);
+  }
+});

@@ -1,0 +1,4 @@
+before
+[stderr]
+longjmp: the jmp_buf's setjmp is not active (its function has returned, or setjmp was never called)
+[exit 134]

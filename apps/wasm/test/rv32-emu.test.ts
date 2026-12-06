@@ -50,6 +50,24 @@ test('arguments and results past the registers go on the stack, in both directio
   assert.deepEqual(out, [f64bits(1e300), 0x8000_0000_0000_0009n, 1n, 0x2_0000_0003n, 7n, f64bits(1.5)]);
 });
 
+test('a host function gets the arguments past the registers from the caller\'s stack (WASI path_open\'s shape)', () => {
+  // h(i32, i32, i32, i32, i32, i64, i64, i32, i32) -> i32, path_open's signature: the second i64 and the two i32 after
+  // it are past a0-a7. call_h passes its own 9 parameters through to h.
+  const P = ['i32', 'i32', 'i32', 'i32', 'i32', 'i64', 'i64', 'i32', 'i32'] as const;
+  const bytes = wasm({
+    types: [[[...P], ['i32']]],
+    imports: [{ module: 'env', name: 'h', type: 0 }],
+    funcs: [{ type: 0, export: 'call_h', body: [...P.map((_, i) => I.get(i)), I.call(0)] }],
+  });
+  const rt = new EmuRuntime();
+  let got: bigint[] = [];
+  const h = rt.hostFunc({ params: [...P], results: ['i32'] }, a => ((got = a), [77n]));
+  const inst = rt.instantiate(compileRv32Image(bytes).image, (m, n) => (m === 'env' && n === 'h' ? { kind: 'func', value: h } : undefined));
+  const args = [3n, 1n, 0x1000n, 14n, 9n, 0x1fff_ffbdn, 0x1fff_ffffn, 0n, 0x2000n];
+  assert.deepEqual(rt.call(func(inst, 'call_h'), args), [77n]);
+  assert.deepEqual(got, args);
+});
+
 test('a memory that outgrows its reservation moves, and the code follows it', () => {
   // grow(n) = memory.grow n; put(a, v) stores; get(a) loads
   const bytes = wasm({

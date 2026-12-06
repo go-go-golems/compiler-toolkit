@@ -14,7 +14,13 @@
 //     part is worth a register (below) are regrouped.
 //  2. Maximal invariant subtrees worth a register are hoisted: the same expression (keyOf) once per loop. Worth a
 //     register: an op with two operands that are not constants, or at least two ops, or a constant outside an RV32
-//     immediate's range; `x + 4`, `x << 2` and small constants are cheaper to recompute than to keep.
+//     immediate's range; `x + 4`, `x << 2` and small constants are cheaper to recompute than to keep. At most
+//     MAX_HOISTS expressions per loop, the most used first: each one is a local live across the whole loop, which
+//     takes a register (or a spill) in every iteration. Without the bound, a function in the basic-block scheme
+//     (codegen.ts cfgBody), whose one loop is the dispatch loop around all of its blocks, had every invariant
+//     expression of the function hoisted: 1,125 locals out of one loop of a Csmith program (CTK-011 P3), which made it
+//     9 times slower on apps/wasm's interpreter than without licm and too large for the x86-64 backend's register
+//     allocator. The rest stay in the loop (an outer loop may still hoist them).
 //
 // Exact by construction: an invariant expression has the same value in every iteration as before the loop (it reads
 // only locals the loop does not write, and the loop's body runs only after the hoisted code), and it can neither trap
@@ -30,6 +36,8 @@ import type { Node } from './wir.ts';
 import { OPS, eraseOrphans, keyOf, writesOf } from './cse.ts';
 
 const IMM = (c: number) => c >= -2048 && c <= 2047;
+/** the most expressions hoisted out of one loop (see the header, step 2); no loop of apps/wasm's benchmarks has more */
+export const MAX_HOISTS = 8;
 const LOAD = new Set<string>(LOADS as readonly string[]);
 const STORE = new Set<string>(STORES as readonly string[]);
 
@@ -129,7 +137,13 @@ function hoist(f: FuncOut, loop: Node, written: Set<number>): number {
   };
   loop.args.forEach(find);
   if (!groups.size) return 0;
-  const hoisted = [...groups.values()].map(occs => {
+  const chosen = [...groups.values()]
+    .map((occs, i) => ({ occs, i }))
+    .sort((x, y) => y.occs.length - x.occs.length || x.i - y.i)
+    .slice(0, MAX_HOISTS)
+    .sort((x, y) => x.i - y.i)
+    .map(x => x.occs);
+  const hoisted = chosen.map(occs => {
     const t = (isConst(occs[0]) ? occs[0].kind.slice(0, 3) : resultType(occs[0].kind)) as FuncOut['locals'][number];
     f.locals.push(t);
     return { occs, local: f.params.length + f.locals.length - 1 };

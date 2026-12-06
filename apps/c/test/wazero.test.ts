@@ -26,7 +26,8 @@ test('the libc programs under wazero', { skip: bin ? false : 'tools/wazero-run i
         const r = compileProgram([{ path: file, text: readFileSync(file, 'utf8') }], { resolve: fileResolver([], { hosted: true }), libc: libcSources() });
         const wasm = join(work, p.replace(/\.c$/, '.wasm'));
         writeFileSync(wasm, r.bytes);
-        const res = runWazero(bin!, wasm, testArgs(file), { stdin: testStdin(file) });
+        const root = mkdtempSync(join(work, 'root-'));
+        const res = runWazero(bin!, wasm, testArgs(file), { stdin: testStdin(file), dir: root });
         assert.equal(res.signal, null);
         assert.equal(formatRun(res.stdout, res.stderr, res.code), readFileSync(file.replace(/\.c$/, '.expected'), 'latin1'));
       });

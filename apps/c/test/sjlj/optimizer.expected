@@ -1,0 +1,18 @@
+sum 55 sum2 110
+round 1: r = 0, cached 186, again 186, mix 558
+round 2: r = 100, cached 186, again 186, mix 666
+round 3: r = 100, cached 186, again 186, mix 666
+round 4: r = 104, cached 186, again 186, mix 630
+loads 7
+round 5: r = 109, cached 186, again 186, mix 645
+arr[9] 16 (written before the longjmp)
+wide 25769803776 real 2 framed 25
+round 6: r = 121, cached 186, again 186, mix 585
+round 7: r = 121, cached 186, again 186, mix 585
+mk 3 7
+round 8: r = 121, cached 186, again 186, mix 585
+round 9: r = 121, cached 186, again 186, mix 585
+loop 100654
+round 10: r = 130, cached 186, again 186, mix 168
+done
+[exit 0]

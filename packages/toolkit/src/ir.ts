@@ -986,8 +986,8 @@ export class Module<S extends Shape = any> {
   declare log: LogEvent[];
   declare readOnly: boolean;
   declare label: string;
-  /** what tk.choose picked, with each alternative's cost */
-  declare choices: { picked: string; costs: { name: string; cost: number }[] }[];
+  /** what tk.choose picked, with each alternative's cost (and the function, when it chose per function) */
+  declare choices: { fn?: string; picked: string; costs: { name: string; cost: number }[] }[];
   declare _fns: Map<string, Fn<S>>;
   declare _snapFrom: Module<S> | null;
   declare _snapLog: number;
@@ -1160,9 +1160,22 @@ export class Module<S extends Shape = any> {
       },
     };
   }
-  /** take another module's functions (tk.choose keeps the winner this way) */
-  adopt(other: Module<S>): this {
+  /**
+   * take another module's functions, or only the named ones, each in place of the function of its name (tk.choose
+   * keeps the winner this way)
+   */
+  adopt(other: Module<S>, names?: string[]): this {
     this._writable();
+    if (names) {
+      const fns = names.map(n => other.fn(n));
+      for (const f of fns) {
+        this._fns.set(f.name, f);
+        f.module = this;
+        this.revision++;
+        this.log.push({ fn: f.name, by: currentBy(), what: 'adopt' });
+      }
+      return this;
+    }
     this._fns = new Map(other._fns);
     for (const f of this.fns) f.module = this;
     this.revision++;

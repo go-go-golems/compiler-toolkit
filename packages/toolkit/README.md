@@ -293,7 +293,8 @@ mod.run('sum', [10]); // 45
 
 A rule is a pattern, an optional condition and a replacement. In a pattern, `op(p, ...)` matches an op and its
 arguments; a bare name binds any value (the same name twice must be the same value; `_` matches anything); `const 0`
-matches an op whose one attribute is 0, and `const c` binds that attribute to `c`. Patterns are checked against the IR
+matches an op whose one attribute is 0, and `const c` binds that attribute to `c`; `x@p` binds the value the op pattern
+`p` matches to `x`. Patterns are checked against the IR
 when the rule is defined. `.when(bindings => bool)` is the condition, and `.to((bindings, b) => value)` builds the
 replacement with a builder placed before the matched value. A rule set is a value: `set.names` lists its rules,
 `set.without(...names)` and `set.with(...sets)` make new sets.
@@ -304,7 +305,7 @@ Anything with an `applyTo(target)` method composes, and the combinators make new
 - `tk.fixpoint(pass, { max: 100 })`: repeated until the target stops changing;
 - `tk.when(fn => bool, pass)`: on the functions the predicate accepts;
 - `tk.choose(alternatives, cost)`: each alternative on a clone of the module; the cheapest one is kept, and
-  `mod.choices` records the costs.
+  `mod.choices` records the costs. With `{ per: 'fn' }`, the cheapest is chosen for each function.
 
 ```js
 const O2 = tk.seq(tk.fixpoint(O1), licm, O1, tk.std.verifySSA);

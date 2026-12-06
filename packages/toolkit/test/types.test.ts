@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
+import type { Fn, Module } from '@go-go-golems/compiler-toolkit';
 import type {
   AnyBuilder,
   AnyValue,
@@ -158,6 +159,16 @@ test('analyses, passes, lowerings and stage graphs carry their types', () => {
     expect<Equal<typeof v, AnyValue>>();
   });
   f.apply(any);
+
+  // tk.choose costs a module, or with { per: 'fn' } each function
+  const m2 = Mini.module();
+  m2.fn('f', ['x'], (b, x) => b.ret(b.add(x, b.const(1))));
+  m2.apply(tk.choose([q, any], m => (expect<Equal<typeof m, Module<any>>>(), m.size)));
+  m2.apply(tk.choose([q, any], fn => (expect<Equal<typeof fn, Fn<any>>>(), fn.size), { per: 'fn' }));
+  assert.deepEqual(m2.choices[1], { fn: 'f', picked: 'q', costs: [{ name: 'q', cost: 3 }, { name: 'any', cost: 3 }] });
+  assert.equal(m2.run('f', [1]), 4); // q ran twice
+  // @ts-expect-error per is 'module' or 'fn'
+  assert.throws(() => tk.choose([q], fn => fn.size, { per: 'block' }), /per is 'module' or 'fn'/);
 
   const RV = tk
     .ir('rv')

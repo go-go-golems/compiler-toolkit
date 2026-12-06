@@ -756,7 +756,10 @@ The pattern language:
 - a bare op name matches any value of that op, whatever its arguments;
 - a bare other name binds any value; the same name twice must be the same value, and `_` matches anything;
 - `op k`, for an op with exactly one attribute, matches a value whose attribute equals the number `k` (decimal or
-  `0x` hex, possibly negative), and `op c` binds the attribute to the name `c`.
+  `0x` hex, possibly negative), and `op c` binds the attribute to the name `c`;
+- `x@p`, an as-pattern, matches what the op pattern `p` matches and also binds the matched value to `x`, so a rule can
+  read the attributes of the values it matched: `s@select(j@join(E, F))` binds the selection, the join and both
+  inputs.
 
 The pattern is parsed against the IR when the rule is defined, so a misspelled op fails there. The condition and the
 replacement receive the bindings, an object whose properties are the pattern's names; reading another name throws,
@@ -829,6 +832,19 @@ const algebra = tk.rules('algebra', Mini).rule('add-comm').match('add(x, y)').to
 sum(Mini.module()).apply(tk.pass('greedy').rules(algebra)); // TkError: greedy: the rules fired 10000 times in sum (the last was add-comm): they may not terminate
 ```
 
+An as-pattern names the matched value and the values inside it; here the condition reads the inner values, which a
+bare `mul(x, y)` would not bind:
+
+```js
+const factor = tk.rules('factor', Mini)
+  .rule('twice').match('s@add(m@mul(x, y), n@mul(x, y))').when(({ m, n }) => m !== n)
+    .to(({ m }, b) => b.shl(m, b.const(1)));
+const t = mod.fn('t', ['a', 'b'], (b, a, x) => b.ret(b.add(b.mul(a, x), b.mul(a, x))));
+t.apply(tk.pass('factor').rules(factor)).apply(tk.std.dce);
+mod.run('t', [3, 5]); // 30
+tk.rules('oops', Mini).rule('r').match('add(s@x, y)'); // TkError: pattern 'add(s@x, y)': 's@…' needs an op pattern after the @
+```
+
 Mistakes in rules:
 
 ```js
@@ -850,7 +866,7 @@ combinators return. The combinators:
 | `tk.seq(...passes)` | the passes in order |
 | `tk.fixpoint(pass, { max })` | the pass again until the target's revision stops changing; after `max` rounds (default 100), it throws |
 | `tk.when(fn => bool, pass)` | the pass to the functions the predicate accepts |
-| `tk.choose(alternatives, cost)` | each alternative to its own clone of a module, then keeps the clone with the lowest `cost(module)` |
+| `tk.choose(alternatives, cost, { per })` | each alternative to its own clone of a module, then keeps the clone with the lowest `cost(module)`; with `per: 'fn'`, for each function the clone's function with the lowest `cost(fn)` |
 
 A combined pass has a `name` that says what it is made of. A check is a pass like any other, placed where you want it:
 
@@ -894,6 +910,19 @@ m2.choices[0].costs.map(c => c.cost); // [83, 74]
 m2.choices[0].picked === O2.name; // true
 m2.fn('sum').block('entry').values().map(String); // ['%1 = const 0', '%5 = const 1', 'br head']
 m2.snapshot().apply(tk.choose([O1, O2], weighted)); // TkError: snapshot r21 is read-only: .clone() gives an editable copy
+```
+
+The functions of a module are often independent, and the best alternative may differ from one function to the next.
+With `{ per: 'fn' }`, the cost is a function of a function, and the module adopts, function by function, the cheapest
+clone's version of it (`mod.adopt(clone, [name])`); `mod.choices` gets one record per function, with its name in
+`fn`:
+
+```js
+const m4 = Mini.module();
+sum(m4);
+m4.fn('k', [], b => b.ret(b.mul(b.add(b.const(2), b.const(3)), b.const(4))));
+m4.apply(tk.choose([O1, O2], f => f.size, { per: 'fn' }));
+m4.choices.map(c => [c.fn, c.costs.map(k => k.cost)]); // [['sum', [11, 11]], ['k', [2, 2]]]: O1, the first, on a tie
 ```
 
 A combinator of your own is an object with a `name` and an `applyTo(target)` that returns the target:
@@ -1598,7 +1627,7 @@ Every public function, member and option, by object. "Throws" names the errors r
 | `tk.seq` | `(...passes)` | a pass that applies them in order |
 | `tk.fixpoint` | `(pass, { max: 100 })` | a pass that repeats `pass` until the target's revision stops changing |
 | `tk.when` | `(fn => bool, pass)` | a pass that applies `pass` to the functions the predicate accepts |
-| `tk.choose` | `(alternatives, module => cost)` | a pass, for modules only, that keeps the cheapest alternative |
+| `tk.choose` | `(alternatives, module => cost)`, `(alternatives, fn => cost, { per: 'fn' })` | a pass, for modules only, that keeps the cheapest alternative, of the module or of each function |
 | `tk.lower` | `(from, to, name)` | a new lowering between two IRs; `name` defaults to `'<from>-><to>'` |
 | `tk.attr` | `(name, { follows: 'replace' })` | a new side table; `follows` is `'replace'` or absent |
 | `tk.graph` | `(name)` | a new stage graph |
@@ -1657,8 +1686,8 @@ An op (`v.op`, `IR.ops.get(name)`) has `name`, `ir`, `spec`, `args` (the count o
 | `snapshot()` | a read-only copy, labelled `r<revision>` |
 | `diff(snapshot)` | `{ events, toString(), print() }`: the changes since a snapshot of this module |
 | `remove(name)` | removes a function; returns the module |
-| `adopt(other)` | takes another module's functions (what `tk.choose` does) |
-| `ir`, `revision`, `log`, `choices`, `meta` | the IR; a counter every change increments; the change log `{ fn, by, what, value }`; `tk.choose`'s records `{ picked, costs: [{ name, cost }] }`; free data |
+| `adopt(other, names?)` | takes another module's functions, or only the named ones in place of the functions of those names (what `tk.choose` does); throws for an unknown name |
+| `ir`, `revision`, `log`, `choices`, `meta` | the IR; a counter every change increments; the change log `{ fn, by, what, value }`; `tk.choose`'s records `{ fn?, picked, costs: [{ name, cost }] }` (`fn` when it chose per function); free data |
 | `readOnly`, `label` | whether it is a snapshot; its label |
 | `toString()`, `print()` | the text of every function; print it and return the module |
 
@@ -1729,7 +1758,7 @@ Reading: `kind`, `op`, `spec`, `ir`, `args`, `arg(i)`, `attrs` and one getter pe
 | Member | What it does |
 |---|---|
 | `rule(name)` | starts a rule; throws if the set has one of that name |
-| `match(pattern)` | the current rule's pattern (section 7); throws for a pattern that does not parse or does not fit the IR |
+| `match(pattern)` | the current rule's pattern (section 7), as-patterns `x@op(…)` included; throws for a pattern that does not parse or does not fit the IR |
 | `when(bindings => bool)` | the current rule's condition |
 | `to((bindings, b) => value)` | the current rule's replacement |
 | `names` | the rule names, in order |

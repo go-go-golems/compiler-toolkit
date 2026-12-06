@@ -15,7 +15,7 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { accessWidth } from '../ir.ts';
 import type { WasmIR } from '../ir.ts';
-import { checkOpt, unrollLoops } from '../opt/index.ts';
+import { checkOpt, unrollLoops, vectorizeLoops } from '../opt/index.ts';
 
 /** a `mem.check` before every load and store (scalar or SIMD), with the access's offset and width */
 export const boundsChecks = tk
@@ -36,4 +36,5 @@ export const LEGALIZATIONS: Record<string, (ir: ModuleOf<WasmIR>) => void> = {
   bounds: ir => void ir.apply(boundsChecks),
   checks: ir => void ir.apply(checkOpt),
   unroll: ir => void ir.apply(unrollLoops),
+  vectorize: ir => void ir.apply(vectorizeLoops),
 };

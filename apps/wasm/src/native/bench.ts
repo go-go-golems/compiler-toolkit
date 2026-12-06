@@ -9,7 +9,8 @@
 //
 // Then: node apps/wasm/bench/run.ts --simd --extra ours=apps/wasm/bench/out/ours --extra ours-checked=apps/wasm/bench/out/ours-checked
 //
-//   options: --only a,b   some benchmarks (each with its SIMD module);  --stats   per-function allocation statistics
+//   options: --only a,b   some benchmarks (each with its SIMD module);  --stats   per-function allocation statistics;
+//            --no-vectorize   without the loop vectorizer (opt/vectorize.ts), for comparisons
 
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -19,6 +20,7 @@ import { buildRuntime, compileToSo } from './build.ts';
 const argv = process.argv.slice(2);
 const only = argv.includes('--only') ? argv[argv.indexOf('--only') + 1].split(',') : null;
 const stats = argv.includes('--stats');
+const vectorize = !argv.includes('--no-vectorize');
 const out = join(dirname(fileURLToPath(import.meta.url)), '../../bench/out');
 const names = readdirSync(out)
   .filter(f => f.endsWith('.wasm'))
@@ -41,6 +43,7 @@ for (const [variant, checked] of [
       cExports: true,
       initSymbol: 'bench_init',
       name,
+      vectorize,
     });
     const ms = (performance.now() - t0).toFixed(0);
     const spilled = c.stats.reduce((n, s) => n + s.alloc.spilled, 0);

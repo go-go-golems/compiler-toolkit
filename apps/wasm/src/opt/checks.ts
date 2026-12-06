@@ -16,7 +16,9 @@
 //                      c <= c' and (c' - c) + e' <= E, also under wrapping. Memory never shrinks, so this holds
 //                      across stores, calls and memory.grow.
 //   version-loops      An innermost loop whose checks' addresses are a loop-invariant base plus a part of known
-//                      range (induction variables, constants, masks; opt/ranges.ts) runs in two versions: the
+//                      range (induction variables, constants, masks; opt/ranges.ts; a part of known signed range,
+//                      such as a counter from -4080 up to 0, when every address it gives stays above the base:
+//                      CTK-013) runs in two versions: the
 //                      preheader tests, per base, `mem.inbounds(base, max part + end)`, and runs a copy of the loop
 //                      without those checks when every test passes, the original loop otherwise. Hoisting a check
 //                      without a copy would trap before the loop's earlier iterations have done their stores.
@@ -24,8 +26,9 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block, Fn, Loop } from '@go-go-golems/compiler-toolkit';
 import { LOADS } from '../opcodes.ts';
-import { analyzeRanges, constU32 } from './ranges.ts';
-import type { Ranges } from './ranges.ts';
+import { analyzeRanges, analyzeSignedRanges, constU32 } from './ranges.ts';
+import type { Ranges, SignedRanges } from './ranges.ts';
+import { V128_ACCESS_KINDS } from '../ir.ts';
 import { canClone, cloneLoop, ensurePreheader } from './clone.ts';
 
 type V = AnyValue;
@@ -73,7 +76,9 @@ function minimal(items: Item[]): Item[] {
 }
 
 const isCheck = (v: V): boolean => v.kind === 'mem.check' || v.kind === 'mem.checks';
-const READS: ReadonlySet<string> = new Set<string>([...LOADS, 'global.get', 'memory.size', 'mem.inbounds']);
+const READS: ReadonlySet<string> = new Set<string>([
+  ...LOADS, ...[...V128_ACCESS_KINDS].filter(k => k !== 'v128.store' && k !== 'v128.store_lane'), 'global.get', 'memory.size', 'mem.inbounds',
+]);
 /** whether something between two checks makes trapping at the first instead of the second observable */
 const barrier = (v: V): boolean => !v.pure && !isCheck(v) && !READS.has(v.kind) && v.kind !== 'arg';
 
@@ -156,21 +161,23 @@ const VERSIONED = new WeakSet<AnyBlock>();
 
 /**
  * an address in loop L as an invariant base plus a part in [lo, hi] (exact when the sum stays below 2^32), or null. Two
- * parts add when their sums all stay below 2^32 or all wrap: the address is base + part modulo 2^32 either way.
+ * parts add when their sums all stay below 2^32 or all wrap: the address is base + part modulo 2^32 either way. A part
+ * may be negative where it comes from a signed range (`signed()`, the signed analysis, made when first needed): the
+ * address is still base + part modulo 2^32, and versionOne takes it only where every address's part is >= 0.
  */
-function decompose(a: V, L: Loop<AnyBlock>, R: Ranges): { base: Base; lo: number; hi: number } | null {
+function decompose(a: V, L: Loop<AnyBlock>, R: Ranges, signed: () => SignedRanges): { base: Base; lo: number; hi: number } | null {
   const k = constU32(a);
   if (k !== null) return { base: CONST, lo: k, hi: k };
   if (!L.contains(a)) return { base: a, lo: 0, hi: 0 };
   if (a.kind === 'i32.add') {
-    const x = decompose(a.arg(0), L, R),
-      y = decompose(a.arg(1), L, R);
+    const x = decompose(a.arg(0), L, R, signed),
+      y = decompose(a.arg(1), L, R, signed);
     // the parts' sums either all stay below 2^32 or all wrap (then each is the sum minus 2^32, as i32.add computes it)
     const wraps = x && y && x.lo + y.lo >= 2 ** 32 ? 2 ** 32 : 0;
     if (x && y && (x.base === CONST || y.base === CONST) && x.hi + y.hi - wraps < 2 ** 32)
       return { base: x.base === CONST ? y.base : x.base, lo: x.lo + y.lo - wraps, hi: x.hi + y.hi - wraps };
   }
-  const r = R.of(a);
+  const r = R.of(a) ?? signed().of(a);
   return r ? { base: CONST, lo: r.lo, hi: r.hi } : null;
 }
 
@@ -183,6 +190,8 @@ const innermost = (L: Loop<AnyBlock>, all: Loop<AnyBlock>[]): boolean => !all.so
  */
 function versionOne(fn: Fn<any>): boolean {
   const R = analyzeRanges(fn);
+  let S: SignedRanges | null = null;
+  const signed = (): SignedRanges => (S ??= analyzeSignedRanges(fn, R));
   const { rpo } = tk.std.depthFirst(fn);
   const reached = new Set(rpo);
   for (const L of R.loops.all as Loop<AnyBlock>[]) {
@@ -191,7 +200,7 @@ function versionOne(fn: Fn<any>): boolean {
     const hoisted: V[] = [];
     for (const v of L.values() as V[]) {
       if (!isCheck(v) || !reached.has(v.block!)) continue;
-      const d = decompose(v.arg(0), L, R);
+      const d = decompose(v.arg(0), L, R, signed);
       if (!d) continue;
       // per item, the addresses u32(base + part + c): the part's range moved by c, which must not wrap for some values
       // and not for others (all wrapping is exact: clang's merged checks of a negative index plus an array's end)
@@ -200,6 +209,8 @@ function versionOne(fn: Fn<any>): boolean {
       for (const [c, e] of items) {
         const wraps = d.lo + c >= 2 ** 32 ? 2 ** 32 : 0;
         if (!wraps && d.hi + c >= 2 ** 32) n = Infinity;
+        // a negative part (a signed range): base + part + c could fall below the base and wrap; not hoisted
+        if (!wraps && d.lo + c < 0) n = Infinity;
         n = Math.max(n, d.hi + c - wraps + e);
       }
       if (n >= 2 ** 32) continue;

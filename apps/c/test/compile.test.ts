@@ -175,4 +175,12 @@ test('little-endian byte loads and stores become word accesses, unless the store
     int main(void) { uint8_t *p = (uint8_t *)&w; p[0] = w; p[1] = w >> 8; p[2] = w >> 16; p[3] = w >> 24; return w == 0x01020304u; }`;
   assert.ok(ops(alias).includes('i32.store8'));
   assert.equal(run(c(alias).bytes).code, 1);
+  // other statements next to the four stores in one seq (under TK_CHECKS=1 combine-stores once asked them for a
+  // property they do not have, and the toolkit's checked mode threw; CTK-011 P3's rule checker found it)
+  const mixed = `#include <stdint.h>
+    uint8_t buf[8]; int n;
+    void put(uint8_t *p, uint32_t v) { n = 1; p[0] = v; p[1] = v >> 8; p[2] = v >> 16; p[3] = v >> 24; n = 2; }
+    int main(void) { put(buf, 0x11223344u); return buf[0] == 0x44 && buf[3] == 0x11 && n == 2; }`;
+  assert.ok(!ops(mixed).includes('i32.store8'), 'the word store is combined');
+  assert.equal(run(c(mixed).bytes).code, 1);
 });

@@ -1,0 +1,11 @@
+pcall 0: status 0, top 1 'ok', errorJmp null
+pcall 1: status 2, top 2 'attempt to call a nil value', errorJmp null
+pcall 2: status 2, top 3 'stack overflow (C stack)', errorJmp null
+pcall 3: status 4, top 4 'not enough memory', errorJmp null
+  inner pcall: status 2, top 'attempt to call a nil value'
+outer: status 0 (inner 2), top 'nested done', errorJmp null
+  inner pcall: status 2, top 'attempt to call a nil value'
+outer: status 2 (inner 2), top 'error in error handling', errorJmp null
+1000 calls, 750 errors, errorJmp null
+PANIC: unprotected error: unprotected
+[exit 1]

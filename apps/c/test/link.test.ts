@@ -115,3 +115,20 @@ test('GNU features of hosted programs: alloca without a declaration, mempcpy, va
   });
   assert.equal(r.stdout, 'abc 3 6\n');
 });
+
+test("a program's variable named like a library function (Embench statemate's `time`) is its own symbol", () => {
+  // the library's time() is still there for the library (and for a unit of the program that does not see the
+  // variable: none here); within the program, a function and a variable of one name are still an error (above)
+  const r = runHosted({
+    'main.c': `#include <stdio.h>
+      unsigned long time;
+      void tick(void);
+      int main(void) { tick(); tick(); printf("%lu\\n", time); return 0; }`,
+    'tick.c': 'extern unsigned long time; void tick(void) { time += 21; }',
+  });
+  assert.deepEqual(r, { code: 0, stdout: '42\n', stderr: '' });
+  assert.throws(
+    () => hosted({ 'a.c': '#include <time.h>\nint main(void) { return (int)time(0); }', 'b.c': 'unsigned long time;' }),
+    (e: unknown) => e instanceof CError && /'time' redeclared as a different kind of symbol/.test(e.message),
+  );
+});

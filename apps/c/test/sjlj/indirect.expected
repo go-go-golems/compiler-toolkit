@@ -1,0 +1,11 @@
+i=0 sum 100
+i=1 sum 105
+i=2 sum 110
+i=3 sum 115
+i=4 landed with 4
+i=5 landed with 5
+twice landed with 102
+twice(loud, 3) landed with 104
+sorted: 0 1 2 ... 63
+qsort's comparator longjmped with 77 after 10 comparisons
+[exit 0]

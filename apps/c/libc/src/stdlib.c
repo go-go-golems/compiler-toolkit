@@ -220,20 +220,12 @@ int rand(void) {
 }
 
 /* ------------------------------------------------------------------ the environment */
-static char **environ_list;
+/* the list is env.c's (setenv and unsetenv change it) */
+char ***__ctk_environ(void);
 
 char *getenv(const char *name) {
-  if (!environ_list) {
-    size_t n = 0, size = 0;
-    if (__wasi_environ_sizes_get(&n, &size) != 0) n = 0;
-    environ_list = malloc((n + 1) * sizeof(char *));
-    char *buf = malloc(size ? size : 1);
-    if (!environ_list || !buf) return 0;
-    if (n && __wasi_environ_get(environ_list, buf) != 0) n = 0;
-    environ_list[n] = 0;
-  }
   size_t len = strlen(name);
-  for (char **e = environ_list; *e; e++)
+  for (char **e = *__ctk_environ(); *e; e++)
     if (!strncmp(*e, name, len) && (*e)[len] == '=') return *e + len + 1;
   return 0;
 }

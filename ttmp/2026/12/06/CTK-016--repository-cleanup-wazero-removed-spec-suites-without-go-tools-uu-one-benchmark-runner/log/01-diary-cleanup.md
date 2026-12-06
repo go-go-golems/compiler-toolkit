@@ -474,3 +474,64 @@ The dashboard (artifact 17c01e0e…) can read the CSV of a run as it is.
 
 ### Technical details
 CTK-013's files: `apps/wasm/bench/results/2026-12-06-ctk013-uu-{1,2,3}.json`.
+
+## Step 8: main with #10 and #11, arm64 again, and the final gates
+
+The coordinator merged PR #10 (ctk-013/vec) and PR #11 (ctk-011/realworld) into main and moved ctk-012/arm64 twice;
+this step merged all of them and ran the full gates on the result. They passed on uu and the AArch64 check on bling
+passes all 130 cells now.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1. Coordinator: "When convenient, merge origin/main and ctk-011/realworld again.
+If you have no other use for ctk-013/vec, you can drop it as a separate input." and later "PR #11 (ctk-011/realworld)
+is merged. origin/main is 5a721c7 … merge origin/main. … In your report, include the state of your own gates."
+**Assistant interpretation:** Keep the branch current with its inputs; finish on a gated tree.
+**Inferred user intent:** A PR that merges cleanly onto main once arm64 lands.
+**Commit (code):** f5e7cdd (realworld fef66eb), 05aa932, 9a14e72 (arm64 66d36a3), 8c18366 (main 5a721c7), f5027a9
+(arm64 27c1701).
+
+### What I did
+- `git merge origin/main` (5e861f4, with #10's a46bb6e): no conflict. `git merge ctk-011/realworld` (fef66eb):
+  conflicts in `apps/c/src/memdir.ts` (header comment) and `apps/c/test/wasi-fs.test.ts` (the new PR #11 review test
+  beside the sandbox helper's comment); took realworld's text without "wazero". `wasi-fs.test.ts`: `pass 5, fail 0`.
+- `tools/bench/test/bench.test.ts`: the unknown-build test used the name `wazero`; now `nonesuch` (05aa932). Outside
+  ttmp, `git grep -il wazero` leaves only the READMEs' history notes, data.ts (the download is wazero's repository)
+  and a comment in translate.ts about the spec tests' origin.
+- ctk-012/arm64 at 66d36a3 (a merge of main): modify/delete conflict on `apps/wasm/src/native/bench.ts` (main's
+  `--no-vectorize` option, which tools/bench has as the `ours-novec` build); kept it deleted. Then origin/main
+  5a721c7 and arm64 27c1701: no conflicts. Every merge after 05aa932 leaves the tree unchanged (`git diff --stat
+  9a14e72 HEAD` empty), so the gates below are of the final tree.
+- Gates: `tools/uu/sync.sh cleanup bash tools/uu/gates.sh` at 05aa932, 18:12:14-18:34:28:
+  `npm test: exit 0, 1243 passed, 0 failed`; spec `v1: 18830 passed, 0 failed;v2: 52811 passed, 0 failed` on interp,
+  native, native-checked, rv32, rv32-emu; `c-testsuite: interp: 216 pass;native: 217 pass;rv32emu: 217 pass`;
+  `torture: interp: 1455 pass;native: 1455 pass;rv32emu: 1455 pass`; `check: 130 of 130 cells equal clang's results
+  (13 workloads × 10 builds)`; `all gates passed`, exit 0. npm test includes apps/c's realworld harness test.
+- bling (`~/ctk-arm64/cleanup`, rsync of 9a14e72's tree): `node --conditions=ctk-source tools/bench/bench.ts check
+  --jobs 4`: `check: 130 of 130 cells equal clang's results (13 workloads × 10 builds)` (the gcc fix of Step 5).
+
+### What worked
+The merges were quiet; the gates match gates.expected in every line.
+
+### What didn't work
+- The first bling run left out `--conditions=ctk-source`: node resolved `@go-go-golems/rv32` to its unbuilt
+  `dist/index.js` and stopped (`url: 'file:///home/manuel/ctk-arm64/cleanup/node_modules/@go-go-golems/rv32/dist/index.js'`).
+- Correction to Step 5 (cleanup agent): the uu proof run of Step 7 had one failed gcc cell (sieve), not two; gcc's
+  matmul passed there (931 ms).
+
+### What I learned
+N/A
+
+### What was tricky to build
+N/A
+
+### What warrants a second pair of eyes
+N/A
+
+### What should be done in the future
+Once arm64 is on main, the branch needs only origin/main.
+
+### Code review instructions
+`git diff origin/main...HEAD` once arm64 is merged; until then the diff against main includes arm64's commits.
+
+### Technical details
+Gate logs on uu: `~/ctk-uu/gates/cleanup/`.

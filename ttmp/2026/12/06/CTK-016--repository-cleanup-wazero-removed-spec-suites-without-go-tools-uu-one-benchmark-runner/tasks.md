@@ -21,11 +21,11 @@
 - [x] uu.sh: build on the throughput CPUs, run under tools/uu/timed.sh, results back
 - [x] Retire run.ts, native/bench.ts (bench:build), realworld time.ts and the `time` command; docs point at tools/bench
 - [x] AArch64 on bling (~/ctk-arm64/cleanup): `bench.ts check`
-- [ ] Reproduce CTK-013's uu-median table (diary)
+- [x] Reproduce CTK-013's uu-median table (diary)
 
 ### 4. Housekeeping
 - [x] Close CTK-006, 007, 008, 009, 012, 013
-- [ ] README counts against the gates (torture on rv32emu 1,453 → 1,455, …)
+- [x] README counts against the gates (torture on rv32emu 1,453 → 1,455, …)
 
 ### Gates (tools/uu/gates.sh on uu)
-- [ ] npm test; spec v1 18,830 and v2 52,811 on five engines; c-testsuite 216/217/217; torture 1,455 ×3; bench check
+- [x] npm test; spec v1 18,830 and v2 52,811 on five engines; c-testsuite 216/217/217; torture 1,455 ×3; bench check

@@ -1,0 +1,92 @@
+// host.ts — running a compiled module on apps/wasm's interpreter, with the few host functions the tests' programs
+// import from "env" (putchar and friends: libc proper is phase C2). Output is collected in a string. Node-free.
+
+import { compile as compileWasm, hostFunc, instantiate } from '@go-go-golems/ctk-wasm';
+import type { Extern, FuncType, Instance, ValType } from '@go-go-golems/ctk-wasm';
+
+export interface RunResult {
+  /** main's return value (or the exit code given to exit) */
+  code: number;
+  out: string;
+  instance: Instance;
+}
+
+class Exit {
+  declare code: number;
+  constructor(code: number) {
+    this.code = code;
+  }
+}
+
+const f64 = (bits: unknown) => new Float64Array(new BigUint64Array([bits as bigint]).buffer)[0];
+
+/** instantiate bytes with the test host, call main (with argc and argv if it takes them), collect what it prints */
+export function run(bytes: Uint8Array, opts: { entry?: string; args?: unknown[] } = {}): RunResult {
+  const c = compileWasm(bytes);
+  let out = '';
+  let inst: Instance | null = null;
+  const mem = () => inst!.mem0().u8;
+  const cstr = (p: number) => {
+    const u = mem();
+    let s = '';
+    for (let i = p >>> 0; u[i]; i++) s += String.fromCharCode(u[i]);
+    return s;
+  };
+  const t = (params: ValType[], results: ValType[]): FuncType => ({ params, results });
+  const host: Record<string, { type: FuncType; f: (a: unknown[]) => unknown[] }> = {
+    putchar: { type: t(['i32'], ['i32']), f: ([c]) => ((out += String.fromCharCode((c as number) & 0xff)), [c]) },
+    puts: { type: t(['i32'], ['i32']), f: ([p]) => ((out += cstr(p as number) + '\n'), [0]) },
+    print_int: { type: t(['i32'], []), f: ([v]) => ((out += String(v as number)), []) },
+    print_uint: { type: t(['i32'], []), f: ([v]) => ((out += String((v as number) >>> 0)), []) },
+    print_i64: { type: t(['i64'], []), f: ([v]) => ((out += String(v as bigint)), []) },
+    print_u64: { type: t(['i64'], []), f: ([v]) => ((out += String(BigInt.asUintN(64, v as bigint))), []) },
+    print_double: { type: t(['f64'], []), f: ([v]) => ((out += formatDouble(f64(v))), []) },
+    print_str: { type: t(['i32'], []), f: ([p]) => ((out += cstr(p as number)), []) },
+    exit: {
+      type: t(['i32'], []),
+      f: ([v]) => {
+        throw new Exit(v as number);
+      },
+    },
+    abort: {
+      type: t([], []),
+      f: () => {
+        throw new Exit(134);
+      },
+    },
+  };
+  inst = instantiate(c, (module: string, name: string): Extern | undefined => {
+    const h = module === 'env' ? host[name] : undefined;
+    return h ? { kind: 'func', value: hostFunc(h.type, h.f) } : undefined;
+  });
+  const entry = opts.entry ?? 'main';
+  const e = inst.export(entry);
+  if (!e || e.kind !== 'func') throw new Error(`the module exports no function '${entry}'`);
+  const nparams = e.value.type.params.length;
+  const args = opts.args ?? new Array(nparams).fill(0);
+  let code = 0;
+  try {
+    const r = inst.invoke(entry, args);
+    code = r.length ? Number(r[0]) : 0;
+  } catch (x) {
+    if (x instanceof Exit) code = x.code;
+    else throw x;
+  }
+  return { code, out, instance: inst };
+}
+
+/** a double as %g would print it with 6 significant digits, enough for tests that print floats */
+export function formatDouble(v: number): string {
+  if (Number.isNaN(v)) return 'nan';
+  if (!Number.isFinite(v)) return v > 0 ? 'inf' : '-inf';
+  if (v === 0) return Object.is(v, -0) ? '-0' : '0';
+  const exp = Math.floor(Math.log10(Math.abs(v)));
+  if (exp < -4 || exp >= 6) {
+    const [m, e] = v.toExponential(5).split('e');
+    const mm = m.includes('.') ? m.replace(/0+$/, '').replace(/\.$/, '') : m;
+    const ee = Number(e);
+    return `${mm}e${ee < 0 ? '-' : '+'}${String(Math.abs(ee)).padStart(2, '0')}`;
+  }
+  const s = v.toFixed(Math.max(0, 5 - exp));
+  return s.includes('.') ? s.replace(/0+$/, '').replace(/\.$/, '') : s;
+}

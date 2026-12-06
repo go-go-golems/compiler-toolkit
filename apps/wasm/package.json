@@ -5,6 +5,17 @@
   "description": "A WebAssembly compiler on the compiler toolkit: decoder, validator, SSA translation to the wasm IR (every op with an eval), spec suite runner; x86-64 backend to come",
   "license": "MIT",
   "type": "module",
+  "exports": {
+    ".": {
+      "ctk-source": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./native": {
+      "ctk-source": "./src/native/build.ts",
+      "default": "./src/native/build.ts"
+    },
+    "./package.json": "./package.json"
+  },
   "engines": {
     "node": ">=22.18"
   },

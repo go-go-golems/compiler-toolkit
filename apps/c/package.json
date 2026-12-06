@@ -1,0 +1,27 @@
+{
+  "name": "@go-go-golems/ctk-c",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ctk-c, a C compiler on the compiler toolkit: C11 (preprocessor, parser, semantic analysis) to WebAssembly modules that apps/wasm decodes, validates, interprets and compiles to x86-64",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "ctk-c": "./bin/ctk-c.mjs"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "check": "tsc -p tsconfig.json",
+    "test": "npm run check && node --conditions=ctk-source --stack-size=4000 --test test/*.test.ts && TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/*.test.ts",
+    "ctk-c": "node --conditions=ctk-source --stack-size=4000 src/cli.ts"
+  },
+  "dependencies": {
+    "@go-go-golems/compiler-toolkit": "0.2.0",
+    "@go-go-golems/ctk-wasm": "0.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "typescript": "7.0.2"
+  }
+}

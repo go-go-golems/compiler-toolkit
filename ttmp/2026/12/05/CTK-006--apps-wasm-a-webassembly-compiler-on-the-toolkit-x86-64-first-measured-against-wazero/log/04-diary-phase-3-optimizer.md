@@ -670,3 +670,61 @@ Small, as expected: phase 2 had already removed the reload/store pairs of one sl
   `regalloc.ts` exports `registerReads` (default `dead = deadParam`, same behaviour for its existing callers). No
   change to `Target`. The RV32 backend does not call `coalesceSlots`; it can, after its `allocate`, with its own op
   names.
+
+## Step 8: Back-edge copies placed before the loop header (one taken branch per iteration)
+
+A loop whose parameters need copies on the back edge (a carried value, sha256's rotation of a…h, jacobi2d's left
+neighbour) has those copies in a block of their own, on the split edge from the latch's conditional branch to the
+header. Reverse postorder put that block after the loop body, so every iteration took two branches: `jne copies`, and
+the copies' `jmp header`. `layoutBlocks` (common/layout.ts) now moves such a block just before its header; it falls
+into the header, and the block before the loop jumps over it once per entry. Twelve hot loops lose their `jmp`.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** "Other changes the listings justify are allowed": the listings showed the two branches.
+**Inferred user intent:** Fewer instructions and taken branches in the hot loops.
+**Commit (code):** see "Evidence" below (the commit that adds this step)
+
+### What I did
+- `layoutBlocks`: after the order (reverse postorder, cold blocks last), for every loop (`tk.std.loops`) with one
+  latch B that is not the header, ends in an unconditional jump, has one predecessor, and that predecessor ends in a
+  conditional branch: B is moved to just before the header. The emitter already drops a jump to the next block and
+  inverts a conditional branch whose taken target is next, so nothing else changes.
+- `test/layout.test.ts`: Fibonacci's `(a, b) = (b, a + b)` in a loop; the assembler (both builds) must have a block of
+  moves that falls into the next label, with the latch branching to it; outcomes natively in both builds against the
+  interpreter. Without the layout change the first test fails (`✖ layout: the back edge copies fall into the loop
+  header`), with it both pass.
+
+### Why
+- A taken branch costs a fetch redirect; a loop of 12 instructions with two taken branches per iteration is limited
+  by them (Tiger Lake: at most one or two taken branches per cycle).
+
+### What worked
+- Hot loops (Step 7's build → now), one instruction (the `jmp`) fewer in each: sha256 rounds 48 → 47 and schedule 31 →
+  30 (checked 54 → 53, 34 → 33), jacobi2d stencil 13 → 12 (checked 16 → 15), quicksort 11 → 10, fannkuch 12 → 11,
+  binary_trees 13 → 12 (×3), mandelbrot 38 → 37, nbody 63 → 62, chacha20 153 → 152.
+- Gates: checksums equal native's; `npm run spec:native` and `-- --checked` v1 18830 / v2 27343 passed, 0 failed;
+  `npm test` 136/136 in both modes.
+
+### What didn't work
+- N/A
+
+### What I learned
+- The RV32 backend in this branch does not call `layoutBlocks`; only x64 is affected.
+
+### What was tricky to build
+- Only the latch block of the split edge moves; a latch that is itself the body (a loop of one block whose branch
+  goes straight to the header) needs nothing.
+
+### What warrants a second pair of eyes
+- Loops whose header is the function's entry are skipped (nothing may precede the entry).
+
+### What should be done in the future
+- Sha256's rotation still costs 8 register moves per round (Tiger Lake does not eliminate GPR moves); unrolling the
+  64-round loop by 8 would rename them away.
+
+### Code review instructions
+- `src/backend/common/layout.ts`, `test/layout.test.ts`.
+
+### Technical details
+- Interface: `layoutBlocks(fn, cold)` keeps its signature; only the order it returns changes.

@@ -178,3 +178,143 @@ Start with `apps/wasm/src/spec/data.ts`; then `git show 0634c7e --stat` and this
 ### Technical details
 Removed: `apps/c/src/wazero.ts` 36, `apps/c/test/wazero.test.ts` 37, `apps/c/tools/wazero-run/` 87,
 `apps/wasm/bench/wazero/` 174 lines; plus the cases, branches and docs listed above.
+
+## Step 3: tools/uu — the uu scripts as maintained tools
+
+CTK-011's uu scripts (16 setup, 17 sync and run, 18 gates, 19 timed and its clock probe) and CTK-006's full-gate
+wrapper 27 became `tools/uu/{setup,sync,gates,timed}.sh` with `calib.c`, `gates.expected` and a README of the
+protocol. Every path is relative to the repository or a variable; the synced copy runs its own tools, so there is no
+shared `~/ctk-uu/scripts/` to keep current (17's CANON trick is gone), and nothing new writes there.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Make the uu protocol first-class without disturbing the agents using uu right now
+(a SQLite/Lua campaign, CTK-014's gap analysis, which time through `~/ctk-uu/scripts/19-uu-timed.sh`).
+**Inferred user intent:** Infrastructure in the repository, reviewed and versioned, instead of in a ticket folder.
+**Commit (code):** ef746c4 — "tools/uu: the uu protocol as maintained scripts (setup, sync, gates, timed) instead of
+CTK-011's ticket scripts"
+
+### What I did
+- `setup.sh`: node v24.18.0 pinned by sha256 (16's pin), no Go; writes the env file without the `GOMODCACHE` line;
+  `CTK_UU_ENV` writes it elsewhere; links are replaced only when their target changes (an `ln -sf` of an unchanged
+  link would leave a moment without `node` for other agents' commands).
+- `sync.sh NAME CMD…`: 17 without the canonical-scripts rsync; refuses names that would rsync `--delete` over shared
+  state (`scripts`, `env`, `_third_party`, `results`, `gates`, `tools`, …); excludes `tools/bench/out`.
+- `timed.sh`: 19 with the same lock file `~/ctk-uu/.timing.lock` (so a timed run of either never overlaps the other),
+  calib built into `~/ctk-uu/tools/calib`, and `CTK_UU_CPU`, `CTK_UU_RESERVED`, `CTK_UU_CALIB` exported to the command.
+- `gates.sh [STAGE…]`: ci (npm ci, `spec:fetch`), test, spec (5 engines at once), corpora (c-testsuite and torture on
+  interp, native, rv32emu, 4 jobs each, at once: what 27 added), bench (`tools/bench/bench.ts check`), realworld
+  (opt-in). Each stage appends `KEY PASSED FAILED` to `~/ctk-uu/gates/NAME/results.txt`; `gates.expected` holds the
+  minimum counts; 27's `sed` patch of 11-corpus.ts on uu is gone (the trunk's 11-corpus.ts honours
+  `CTK_NO_TIMING_WAIT`).
+- Tested `CTK_UU_ENV=ctk-uu/tools/env.test tools/uu/setup.sh`: `env: /home/manuel/ctk-uu/tools/env.test; node v24.18.0;
+  npm 11.16.0; gcc 11`, clang-18, gcc, cmake, csmith, cvise present; `diff ~/ctk-uu/env ~/ctk-uu/tools/env.test` shows
+  only the `GOMODCACHE` line and comments. The real `~/ctk-uu/env` was left as it is (other agents' branches still
+  run `go mod download` through 18).
+- First gates run, `tools/uu/sync.sh cleanup bash tools/uu/gates.sh ci test spec corpora` (the bench stage needed
+  tools/bench, Step 4): `npm test: exit 0, 1237 passed, 0 failed`; spec on all five engines `v1: 18830 passed, 0
+  failed; v2: 52811 passed, 0 failed`; c-testsuite `interp: 216 pass`, `native: 217 pass`, `rv32emu: 217 pass`.
+
+### Why
+The scripts were infrastructure every agent used, living in one ticket of one branch, with absolute laptop paths and
+a Go step.
+
+### What worked
+The spec stage takes 36 s on uu for all five engines at once (17:34:13 to 17:34:49).
+
+### What didn't work
+N/A
+
+### What I learned
+`nproc` inside a shell that sourced the env file says 24: the pinning applies; setup.sh now prints both
+(`cpus 32, 24 for throughput work`).
+
+### What was tricky to build
+Not disturbing the running agents: the lock had to stay the same file, the env file could not be rewritten yet, and
+`sync.sh` had to be unable to `--delete` over `~/ctk-uu/scripts`.
+
+### What warrants a second pair of eyes
+When to run `tools/uu/setup.sh` for real: after the branches that still run 18 (Go) have merged main.
+
+### What should be done in the future
+Run `tools/uu/setup.sh` once the other branches no longer need Go on uu.
+
+### Code review instructions
+`tools/uu/README.md`, then `gates.sh`.
+
+### Technical details
+`gates.expected`: `spec/<engine>/v1 18830`, `spec/<engine>/v2 52811` for interp, native, native-checked, rv32,
+rv32-emu; `c-testsuite/interp 216`, `/native 217`, `/rv32emu 217`; `torture/<engine> 1455` for the three.
+
+## Step 4: tools/bench — one benchmark runner
+
+I read the five runners (apps/wasm/bench/run.ts with `npm run bench:build`; CTK-008's 03, 05, 06, 20, 22; CTK-011's
+30, 31, 55, 61-63 and 02 with apps/c/realworld/time.ts; CTK-013's 08-14) and wrote one tool,
+`tools/bench` (an npm workspace, `@go-go-golems/ctk-bench`, private): workloads × builds × engines, in interleaved
+rounds, into one JSON format with Markdown and CSV. The in-repo runners it replaces are gone; the ticket scripts stay.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1; and the coordinator's relay of Step 2 ("the old runners can go once the new
+bench tool reproduces their output; there's no need to support both").
+**Assistant interpretation:** One runner for the kernels, ctk-c's builds of them and the real-world workloads, on
+this machine and the P4 model, with medians over rounds and a spread flag, that runs on uu through tools/uu.
+**Inferred user intent:** One place every number comes from, in one format the dashboard can read.
+**Commit (code):** 7659f03 — "tools/bench: one benchmark runner (workloads x builds x engines, in rounds, one results
+format); the old runners go"
+
+### What I did
+- `kernels.ts`: the 13 kernels; builds `clang`, `clang-novec` (apps/wasm/bench/build.ts's objects, which now takes an
+  output directory), `gcc` (same flags; all 13 build with gcc 13 and `-Werror`), `ours`, `ours-checked`,
+  `ours-novec`, `ours+simd`, `ours-checked+simd`, `ctkc`, `ctkc-checked` (modules through `compileToSo`), and
+  `--extra NAME=DIR`; engine `host` (the driver: W untimed, C timed calls, the median is the round's sample) and
+  `p4model` (compileRv32Image of the P4-sized module, EmuRuntime with CycleModel(P4_V1) and the board's layout, as
+  CTK-007's 81; reference checksum: clang -O2 natively at the same size and n).
+- `programs.ts`: time.ts's builds (gcc, clang, `ours` = clang wasm32 with ctk-c's libc, `ctkc`) and one run per round.
+- `results.ts`: schema `ctk-bench/1` (cells with samples, median, min, max, spread, noisy, checksum, expected, ok;
+  rounds with clock and interference), `combine`, Markdown, CSV. `stats.ts`.
+- `bench.ts`: `build`, `run`, `check`, `report`, `list`; `uu.sh NAME LABEL …` syncs, builds on the throughput CPUs,
+  runs under `tools/uu/timed.sh`, copies the results back.
+- Retired: apps/wasm/bench/run.ts, src/native/bench.ts and `bench:build`; apps/c/realworld/time.ts, the `time`
+  command and `timingReport`; realworld's `waitForQuietMachine` (timing happens only on uu's reserved CPUs, where
+  the env file switched it off anyway). READMEs point at tools/bench; the four tickets' READMEs list which ticket
+  scripts it supersedes.
+- Laptop smoke tests (functional, not timing): `bench.ts check --workloads fib,crc32`: `check: 20 of 20 cells equal
+  clang's results (2 workloads × 10 builds)`; `run --workloads fib,crc32 --builds ours,ctkc,ours+simd --engines
+  p4model --div 64 --jobs 2`: fib 4.45/4.95/4.45 Mcycles, crc32 4.85/5.20/4.86, checks equal; `check --workloads
+  programs --offline`: `check: 82 of 84 cells equal clang's results (21 workloads × 4 builds)` (below).
+- `npm test` in tools/bench: `pass 4, fail 0` (statistics, options, results and renderings, a fib check end to end).
+
+### Why
+Five runners wrote four formats; the comparisons were ticket scripts reading each other's JSON.
+
+### What worked
+The p4model checksums equal clang's native ones at the P4 sizes on the first run.
+
+### What didn't work
+- The programs check: `WRONG: embench/aha-mont64 ours host: build: rust-lld: error: …/0-mont64.o: undefined symbol:
+  __multi3` and `WRONG: embench/cubic ours host: build: rust-lld: error: …/1-libcubic.o: undefined symbol:
+  __extenddftf2`: clang's wasm32 reference build needs compiler-rt builtins the harness does not link (the same two
+  failed in time.ts's `time` step). Not a regression of this change; they show as failed cells.
+- First test run: `kernelBuilds` dropped an `--extra` that `--builds` did not name; extras are now always timed.
+
+### What I learned
+GitHub's runners have rustup's stable toolchain, so the end-to-end test also runs in CI (findRustLld finds it).
+
+### What was tricky to build
+Keeping programs' builds in the run's process: their run commands are closures over the build, so `--no-build`
+applies to kernels only (documented).
+
+### What warrants a second pair of eyes
+- The round order (workload, then build) makes drift hit every build of a workload alike, but a slow phase of the
+  machine can still hit one workload's builds; the spread flag shows it.
+- `ours` means clang's module through our backend in both families; for programs that module links ctk-c's libc.
+
+### What should be done in the future
+- QuickJS, SQLite and Lua workloads in their manifests, so tools/bench times them (CTK-011's 55, 61-63).
+- compiler-rt builtins for the clang wasm32 reference build (aha-mont64, cubic).
+
+### Code review instructions
+`tools/bench/README.md`, `bench.ts` (`runAll`), `kernels.ts`, `results.ts`.
+
+### Technical details
+Work directory: `base/` (build.ts), `ctkc/`, `<build>/`, `runtime/`, `p4/`, `programs/`, `results/`.

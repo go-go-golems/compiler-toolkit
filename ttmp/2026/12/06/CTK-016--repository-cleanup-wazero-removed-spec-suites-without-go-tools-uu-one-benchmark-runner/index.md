@@ -22,7 +22,10 @@ WhenToUse: ""
 
 ## Overview
 
-<!-- Provide a brief overview of the ticket, its goals, and current status -->
+The cleanup PR after CTK-006 to CTK-013: wazero leaves the repository (its engines, its Go harnesses, and the Go
+module cache the spec suites read from: the spec data is now a pinned download); the uu machine's scripts become
+`tools/uu`; one benchmark runner, `tools/bench`, replaces five; the finished tickets are closed and stale counts
+fixed. The diary is `log/01-diary-cleanup.md`.
 
 ## Key Links
 

@@ -19,7 +19,7 @@ import { regionsModuleTk } from './frontend/build.ts';
 import { PORTED, O2 } from './hir/passes.ts';
 import { cleanup } from './hir/cleanup.ts';
 import { allocateModuleTk } from './rv32/backend.js';
-import { layout } from './rv32/layout.js';
+import { layout } from './rv32/layout.ts';
 
 const POST = ['cfg', 'gvn', 'dce'];
 

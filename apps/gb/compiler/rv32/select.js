@@ -12,9 +12,9 @@
 // copies, a switch's search).
 import * as IR from '../hir/ir.ts';
 import { ARGS, fits12, split } from './isa.ts';
-import { V0 } from './machine.js';
+import { V0 } from './machine.ts';
 import { bounds } from '../hir/passes.ts';
-import { attrOf } from './mir.js';
+import { attrOf } from './mir.ts';
 
 const BIN = { add: 'add', sub: 'sub', mul: 'mul', divu: 'divu', remu: 'remu', and: 'and', or: 'or', xor: 'xor', shl: 'sll', shru: 'srl', shrs: 'sra', ltu: 'sltu', lts: 'slt' };
 const IMM = { add: 'addi', and: 'andi', or: 'ori', xor: 'xori', ltu: 'sltiu', lts: 'slti', shl: 'slli', shru: 'srli', shrs: 'srai' };

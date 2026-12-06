@@ -14,9 +14,9 @@
 // instructions in the book's shape (inst, view).
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { INVERT } from './isa.ts';
-import { useDef as bookUseDef, V0 } from './machine.js';
-import { frequencies } from './freq.js';
-import { FIELDS, attrOf } from './mir.js';
+import { useDef as bookUseDef, V0 } from './machine.ts';
+import { frequencies } from './freq.ts';
+import { FIELDS, attrOf } from './mir.ts';
 
 /** a machine instruction in the book's shape (a view: its objects are the value's own; do not change them) */
 function inst(v) {

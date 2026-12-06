@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { liveness } from '../../compiler/rv32/liveness.js';
+import { liveness } from '../../compiler/rv32/liveness.ts';
 
 const sorted = (s) => [...s].sort((a, b) => a - b);
 

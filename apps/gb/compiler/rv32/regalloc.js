@@ -33,12 +33,12 @@
 //      parallel copy into moves, breaking cycles through t6; add the prologue
 //      and epilogue, or, where calls are rare, a frame around each call.
 import { tk } from '@go-go-golems/compiler-toolkit';
-import * as flow from './liveness.js';
+import * as flow from './liveness.ts';
 import { CALLER, CALLEE, ARGS, fits12, split } from './isa.ts';
-import { useDef, succOf, V0 } from './machine.js';
-import * as FREQ from './freq.js';
+import { useDef, succOf, V0 } from './machine.ts';
+import * as FREQ from './freq.ts';
 import { inst as viewOf, view } from './mclean.js';
-import { attrOf } from './mir.js';
+import { attrOf } from './mir.ts';
 
 // a book-shaped instruction appended by a builder
 const emitWith = (bld, m) => {

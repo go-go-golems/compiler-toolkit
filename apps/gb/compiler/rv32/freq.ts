@@ -19,7 +19,7 @@
 //
 //   frequencies(mf) -> { of(label), share(label), edge(from, to), succ(label) }
 import { tk } from '@go-go-golems/compiler-toolkit';
-import { succOf } from './machine.js';
+import { succOf } from './machine.ts';
 
 const LOOP = 10;
 

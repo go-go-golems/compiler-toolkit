@@ -12,7 +12,7 @@
 //   calleesFirstTk(tm), writesTk(fn, clobbers)    as the lab's hir/rv32/index.js calleesFirst and writes
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { CALLEE, CLOBBERED } from './isa.ts';
-import { MIR } from './mir.js';
+import { MIR } from './mir.ts';
 import { selectFn } from './select.js';
 import { allocateFn } from './regalloc.js';
 import * as MC from './mclean.js';

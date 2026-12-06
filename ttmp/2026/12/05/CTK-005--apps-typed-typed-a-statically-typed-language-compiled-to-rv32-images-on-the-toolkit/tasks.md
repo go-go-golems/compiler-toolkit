@@ -1,10 +1,10 @@
 # Tasks
 
 - [x] Survey the workbench's Typed compiler and the toolkit; write the port plan
-- [ ] Front end (tape writer) ported to TypeScript; tape and lifter onto the `typed` toolkit IR
-- [ ] Projects (multi-file, project.json, file map, positioned errors)
-- [ ] Evaluator (module.run with eval lambdas), memory images, case generation, `agrees`
-- [ ] Evaluator agrees with the workbench's evaluator on the corpus (reference fixtures)
+- [x] Front end (tape writer) ported to TypeScript; tape and lifter onto the `typed` toolkit IR
+- [x] Projects (multi-file, project.json, file map, positioned errors)
+- [x] Evaluator (module.run with eval lambdas), memory images, case generation, `agrees`
+- [x] Evaluator agrees with the workbench's evaluator on the corpus (reference fixtures)
 - [ ] `rv32` machine IR, selection (tk.lower with SSA), register allocation, emission, encoding, image
 - [ ] Emulator (rv32-interp port), ilp32f host calls
 - [ ] r0 end to end on small projects: emulator equals evaluator

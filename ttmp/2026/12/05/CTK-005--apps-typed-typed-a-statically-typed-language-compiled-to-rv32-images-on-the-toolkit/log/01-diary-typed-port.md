@@ -117,3 +117,92 @@ is shown by use, and so the toolkit has a serious application in its own reposit
 
 ### Technical details
 - Workbench: `/tmp/claude-1000/s/143966256292/scratchpad/wb-main` (read-only, built, `dist/`).
+
+## Step 2: Front end, lifter, `typed` IR and evaluator; the corpus means what the workbench says
+
+The Typed front end (lexer, parser and type checker that write the tape) is now TypeScript in `apps/typed/src/frontend/`,
+the tape is lifted onto a toolkit IR, `typed`, whose ops carry eval lambdas, and the evaluator is the toolkit's
+`module.run` with a context of locals, memory and frames. All 50 corpus projects and the Candela gallery (332
+functions) compile, and for each of their 467 functions the 40 cases (seed 7) give the same results and memory as
+the workbench's evaluator, digest for digest.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Step 2 of the plan: front end, lifting and the evaluator, checked against the workbench.
+**Inferred user intent:** A port whose input language and meaning are the workbench's, before any backend work.
+**Commit (code):** (this step's commit) — "CTK-005: apps/typed front end, lifter, `typed` IR and evaluator; the corpus at r0"
+
+### What I did
+- `src/frontend/tape.ts`: the tape table and decoder, generated once from the vendored `tape.js` by an inline python
+  snippet (the table rows copied, the helpers typed by hand).
+- `src/frontend/parser.ts` (~1830 lines): `typed-wasm.js` from `// ---- frontend/declarations.js` up to
+  `// ---- frontend/compile.js`, by `scripts/01-port-frontend.mjs` (classes get `[key: string]: any;`, parameters
+  `any`), then `scripts/02-fix-implicit-any.mjs` on tsc's output, then hand fixes; a hand-written head (tokens,
+  `TypedSyntaxError` with line/col, the `Lexer`) and foot (`inspectFunction`, `compileTape`).
+- `src/f32.ts`: f32 on bits (the workbench's `binary32` with RV32F min/max), `formatF32`.
+- `src/ir.ts`: the `typed` IR: `tk.ir('typed').use(tk.frag.edges, i32Operators, f32Operators)` plus const, fconst,
+  get, loads, call, result, caddr, aaddr, tuple and the statements set, store, eval, zero (`result: false`). The
+  terminators are extended (`Typed.extend('jump', { control })`) so each counts a step and `trap` throws a `Trap`.
+  Each op has a `format` so the IR prints local names (`set n = %1`, `load16u %11+4`).
+- `src/frontend/lift.ts`: the workbench's `lift`, `inferLocalTypes` and `prune` on the toolkit builder: the operand
+  stack holds pending trees, built (operands first) just before the statement that uses them, with `b.loc(file:line:col,
+  text)` from the op's source span.
+- `src/project.ts`: projects (project.json, source order, file map), `CompileError` (`file:line:col: message`),
+  `compile(project) -> Module`, Candela's derived inputs.
+- `src/eval.ts`: `Memory`, `rng`, `casesFrom`, `benchCase`, `evaluate` (on `module.run`), `agrees`, `digest`.
+- `scripts/03-copy-corpus.mjs`: the corpus into `apps/typed/corpus/` (50 projects, Candela's 5 files + project.json).
+- `scripts/04-reference-results.mjs`: the workbench's evaluator (its `dist/`, vendored front end loaded by its own
+  `tools/node-vendor.mjs`) over the copied corpus -> `test/fixtures/reference-r0.json` (per function: cases, traps,
+  limits, digest).
+- `test/frontend.test.ts`: 8 tests (positioned errors in one and in the second of two files, i32/f32 semantics,
+  checked addresses, the step limit, cases, every non-Candela project against the fixture).
+
+### Why
+- A faithful port of the front end keeps the language exactly the workbench's; the tape path is the one the lifter
+  needs (one `caddr` op, f32 min/max, frame arrays).
+- Making the eval lambdas the meaning puts the evaluator inside the toolkit (fold and every pass use the same lambdas).
+
+### What worked
+- `node --conditions=ctk-source scratchpad/cmp.ts`: `good 135 bad 0` (the 50 projects), and for Candela
+  `good 332 bad 0` (24.8 s).
+- `npm test` in apps/typed: `tests 8, pass 8, fail 0` (1.6 s).
+
+### What didn't work
+- `npx tsc -p tsconfig.json` on the generated parser: 35 errors, implicit any (TS7034/7005/7022/7023/7006), TS2345
+  `PropertyDescriptor | undefined` on the mixin copies, a `never[]` push. Script 02 fixed 29 but wrote
+  `filter(check: any =>` (TS1005 at 1264, 1267, 1719); fixed by sed to `filter((check: any) =>`; the descriptors got
+  `!`; two `const names = [], types = []` lines got `any[]` by hand (my first sed wrote `const names: any = []`, which
+  I corrected).
+- One `.op(…)` per operator (some 70 ops in one chain): `src/ir.ts(289,26): error TS2589: Type instantiation is
+  excessively deep and possibly infinite.` A test IR showed the limit between 40 and 50 ops in one chain. Flattening
+  `WithOp` with a mapped type in the toolkit's `types.ts` did not help (same error), so I reverted it and grouped the
+  operator families into two fragments (`tk.fragment('i32-operators').define<{…}>(…)`), which add their ops in one
+  type step. No toolkit change.
+- `test/frontend.test.ts`: `main.typed:1:55: expected bool, got i32` — Typed compares with `===`, not `==`.
+
+### What I learned
+- The toolkit's `module.run` is about 3.7x slower than the workbench's tree evaluator on Candela (26 s against 7 s
+  for 13280 cases): a Map per call and per value. Fast enough for tests; Candela stays out of `npm test`.
+- `Module.run` takes fuel per call (default 1e7 values); the evaluator passes `fuel: Infinity` and limits
+  statements itself, as the workbench does.
+- An `edges` `trap` has no attributes; the reason of a trap does not matter for `agrees` (a trap agrees with any).
+
+### What was tricky to build
+- The IR's evaluation order: the workbench evaluates a statement's tree when the statement runs; here the tree's
+  values precede the statement in the block. The lifter emits a tree operands-first, left to right, so the order of
+  loads, calls and traps is the same; the step is counted when the statement runs, after its tree (only the reason of
+  a trap can differ).
+- `call` with a record result: `eval call(...)` stores the leaves in the context, `result k` reads them; the context's
+  locals, frame and leaves are saved and restored around each nested `module.run`.
+
+### What warrants a second pair of eyes
+- `inferLocalTypes` and the flush rules are copies; a difference would show as a digest mismatch, and none does.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- Start at `apps/typed/src/ir.ts`, then `src/frontend/lift.ts`, `src/eval.ts`; run `npm test` in `apps/typed`.
+
+### Technical details
+- Reference fixture: `node ttmp/…/scripts/04-reference-results.mjs <wb-main> apps/typed/corpus apps/typed/test/fixtures/reference-r0.json`.

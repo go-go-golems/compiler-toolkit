@@ -302,3 +302,74 @@ and the RV32 backend start from one tree.
 
 ### Technical details
 - Branch heads merged: rv32-legalize 82e704a, rv32-plan a7dc539, rv32-pkg 59d897b.
+
+## Step 5: The pull request for the wasm compiler; main merged in; phase 3 and R2 started
+
+After PRs #2–#4 were merged, the user asked for a pull request for the wasm compiler. I merged main into
+`ctk-006/wasm` instead of rebasing, because three branches are being worked on from it: `ctk-006/phase3`,
+`ctk-007/rv32-backend`, and the older `ctk-007/rv32-p4`. I also added the new workspaces to the root README, validated
+everything, pushed, and opened the PR. Before that, at the user's choice, phase 3 and R2 were started in parallel from
+d477c00.
+
+### Prompt Context
+**User prompt (verbatim):** "PR wasm compiler x86-64"
+**Assistant interpretation:** Open a pull request into main for the `ctk-006/wasm` branch: phases 0–2 of the wasm compiler, with the finished CTK-007 parts it already contains.
+**Inferred user intent:** Get the x86-64 compiler into main so later work starts from main.
+**Commit (code):** 505c4d3 — "Merge origin/main (PRs #2-#4 …) into ctk-006/wasm"; bee477e — "README: list apps/tensor, apps/typed, apps/wasm and packages/rv32"
+
+### What I did
+- Earlier, asked "both in parallel?", the user answered "Both in parallel (Recommended)". I created the diaries
+  (d477c00) and two worktrees from d477c00, and briefed two agents: phase 3 (`ctk-006/phase3`, diary `04-`) and R2
+  (`ctk-007/rv32-backend`, CTK-007 diary `05-`).
+- `git merge --no-ff --no-commit origin/main`: `CONFLICT (content): Merge conflict in package-lock.json`, nothing else.
+  Took main's lock and ran `npm install --package-lock-only`. The lock now holds six workspaces: apps/query,
+  apps/tensor, apps/typed, apps/wasm, packages/rv32 and packages/toolkit. The toolkit merged without conflicts:
+  `b.branch` from this branch; the matched value in `when`/`to`, as-patterns and `b.origin` from main.
+- Validation, each heavy step after the timing-marker wait:
+  - `npm ci`, then root `npm test`: rv32 27/27; toolkit 36/36 in both modes; query 36/36 and 4/4; tensor 31/31;
+    typed 35/35; wasm 117/117 in both modes.
+  - `npm run spec`: v1 18830 passed, 0 failed, 430 skipped, 0 refused with another message; v2 27343, 0, 602,
+    1 refused.
+  - `npm run spec:native`: v1 18830 / 0 / 430, 1 refused (`elem:353`); v2 27343 / 0 / 602, 2 refused (`bulk:221`,
+    `select:324`). Same as phase 2 (backend diary Step 8).
+  - `npm run spec:rv32`: the interpreter's counts.
+  - `npm run spec:native -- --checked` (23:30:54–23:31:17, after the phase 3 table's marker was gone, load 2.03):
+    v1 18830 / 0 / 430, 1 refused; v2 27343 / 0 / 602, 2 refused.
+- Root README: added rows for apps/tensor, apps/typed, apps/wasm and packages/rv32.
+
+### Why
+- Merging rather than rebasing keeps the hashes the three branches started from.
+
+### What worked
+- All validation reproduced the counts recorded at phase 2.
+
+### What didn't work
+- My first validation loop ran `npm run $s` with `s="spec:native -- --checked"`. zsh does not split an unquoted
+  parameter into words, so npm was asked for a script with that whole name. The grep filtered out the error, and the
+  run printed no counts. Reran it as a literal command.
+- My `npm run spec:rv32` (23:16:19–23:16:28) overlapped the start of the phase 3 agent's full table (marker set at
+  23:16:23). My wait check passed 4 s before the marker appeared. I told the agent which of its first measurements
+  might be affected.
+- In the Tix README row, I first wrote "fusion, tiling and scheduling as rewrite rules" without checking. Tix's README
+  says the kernel variants are tilings chosen by a launch rule at run time, so I rewrote the row before committing.
+
+### What I learned
+- The wait check cannot exclude a session that starts after it passes. A heavy run of a few seconds can still overlap
+  the first benchmark of a table.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- The PR contains packages/rv32 and the RV32 legalization as well as the x86-64 compiler. The two branches made from
+  this one depend on them, and they are finished and tested. The PR body says so.
+
+### What should be done in the future
+- Merge `ctk-007/rv32-p4` (the P4 bring-up) after review, in a later PR. Its reference doc is numbered 01, like the
+  legalization's; renumber it on merge.
+
+### Code review instructions
+- `git show 505c4d3 --stat`; `git diff origin/main...ctk-006/wasm --stat`.
+
+### Technical details
+- N/A

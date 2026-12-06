@@ -531,6 +531,8 @@ estimates agree.
 
 - In every row, ours / native-novec = 1.02 and ours / wazero = 0.52–0.53.
 
+> **Note (coordinator, Step 10):** f-2 was not on a quiet machine. The phase 4 report agent ran `find /` from about 01:38:25 to 01:40:35, overlapping f-2's fannkuch, sha256, chacha20 and crc32 rows (its diary, `log/06-diary-phase-4-report.md`). A third run (Step 10) leaves the combined numbers unchanged.
+
 ### What didn't work
 - Each run has perturbed rows:
   - **f-2, fannkuch:** native-novec, wazero and ours ran about 1.65× slower than in f (825/1407/723 ms against
@@ -559,3 +561,29 @@ estimates agree.
 
 ### Technical details
 - N/A
+
+## Step 10: A third run of the x86-64 table; three runs combined give the same numbers as two
+
+After Step 9, the phase 4 report agent told me it had run `find / -name 'fib-aot.o' …` from about 01:38:25 to 01:40:35,
+while f-2 was being timed. That probably caused f-2's slow fannkuch row. So I ran the whole table a third time
+(2026-12-06-f-3), logging the load every 30 s. Three runs combined by the smallest median per cell give exactly the
+geometric means of two: ours 1.13× native, ours-checked 1.18×, native without vectorization 1.11×, wazero 2.18×.
+
+### Evidence and commits
+- `node apps/wasm/bench/run.ts --no-build --engines native,native-novec,wazero-compiler --extra
+  ours=apps/wasm/bench/out/ours --extra ours-checked=apps/wasm/bench/out/ours-checked`, under the marker,
+  02:11:44–02:20:51.
+- **Load:** 1.25–2.25 during the run, with short bursts from other agents' node processes (02:15–02:17). f-3 alone has
+  disturbed rows too: mandelbrot ours 1.36, sha256 ours 1.58.
+- **f-3 alone:** ours 1.20, ours-checked 1.22, native-novec 1.17, wazero 2.28. The ratios are again 1.02× native-novec
+  and 0.52× wazero.
+- **Combined, 3 runs per cell** (`scripts/12-combine-runs.ts f f-2 f-3`): ours **1.13**, ours-checked **1.18**,
+  native-novec 1.11, wazero 2.18; ours/native-novec 1.02, ours/wazero 0.52, checked/ours 1.04.
+- An attributed note on Step 9's "quiet machine".
+
+### Noteworthy decisions or failures
+- On this machine, with other agents working, a single table is unreliable to about ±7 % on the geometric mean. The
+  per-cell minimum over runs converges: a third run changed no combined geometric mean.
+
+### Remaining requirements and next action
+- PR #5's body cites three runs.

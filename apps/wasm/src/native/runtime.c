@@ -1,4 +1,4 @@
-// runtime.c — the native runtime of apps/wasm's compiled modules (x86-64 Linux), built as a shared library that every
+// runtime.c — the native runtime of apps/wasm's compiled modules (x86-64 and AArch64 Linux), built as a shared library that every
 // compiled module links against (one signal handler and one table of canonical signature ids per process).
 //
 //   - Linear memory: 8 GiB of address space reserved PROT_NONE, the current size read-write; memory.grow is an
@@ -67,8 +67,15 @@ static int in_ranges(uintptr_t a, size_t n, const void *ranges) {
 
 static void handler(int sig, siginfo_t *si, void *uc_) {
   ucontext_t *uc = uc_;
+#if defined(__x86_64__)
   uintptr_t pc = (uintptr_t)uc->uc_mcontext.gregs[REG_RIP];
   uintptr_t sp = (uintptr_t)uc->uc_mcontext.gregs[REG_RSP];
+#elif defined(__aarch64__)
+  uintptr_t pc = (uintptr_t)uc->uc_mcontext.pc;
+  uintptr_t sp = (uintptr_t)uc->uc_mcontext.sp;
+#else
+#error "runtime.c: x86-64 or AArch64 only"
+#endif
   uintptr_t addr = (uintptr_t)si->si_addr;
   if (current_jmp) {
     int code = 0;

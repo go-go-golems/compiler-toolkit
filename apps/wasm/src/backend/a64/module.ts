@@ -1,0 +1,197 @@
+// a64/module.ts — a whole module as AArch64 GNU assembler text: its functions, the entries the runtime and hosts call
+// (array entries for exported functions; optionally AAPCS64 symbols for exports with C names, and an init symbol),
+// the constant pool, and the module descriptor. The descriptor and the context are target-independent data
+// (x64/module.ts writes them, with directives GNU as accepts on both targets), so a compiled module looks the same to
+// native/runtime.c on either machine.
+
+import type { Fn, Module } from '@go-go-golems/compiler-toolkit';
+import type { FuncType, WasmModule } from '../../module.ts';
+import { funcTypes, importCount } from '../../module.ts';
+import { CTX } from '../abi.ts';
+import type { Layout } from '../abi.ts';
+import { allocate } from '../common/regalloc.ts';
+import { splitCriticalEdges } from '../common/edges.ts';
+import { coalesceSlots } from '../common/slots.ts';
+import { CHECKS, CTX_SYMBOL, arraySymbol, checksInLoops, cloneFn, descriptor, entryFunctions, funcSymbol, spillCost, weight } from '../x64/module.ts';
+import type { EmitOptions, FunctionStats } from '../x64/module.ts';
+import { tk } from '@go-go-golems/compiler-toolkit';
+import type { AnyValue } from '@go-go-golems/compiler-toolkit';
+import { emitFunction, R } from './emit.ts';
+import type { ModuleEmitContext } from './emit.ts';
+import { a64Target } from './target.ts';
+import { FLOAT_ARGS, INT_ARGS, MEMBASE, SRET } from './abi.ts';
+import { clsOfType, resultsInMemory, wordsOf } from './select.ts';
+import { memImm, movImm } from './imm.ts';
+
+export { funcSymbol };
+
+/**
+ * Whether keeping the memory size in x27 pays (x64/module.ts pinPays, the same rule): a check against a register
+ * instead of a load saves two instructions (adrp, ldr), worth less than the spill code one register fewer may cost.
+ */
+function pinPays(f: Fn<any>): boolean {
+  const lp = tk.std.loops(f);
+  let checks = 0;
+  for (const v of f.values() as AnyValue[]) if (CHECKS.has(v.kind)) checks += weight(lp, v);
+  const pinned = cloneFn(f),
+    free = cloneFn(f);
+  allocate(pinned, a64Target(true, !!f.meta.v128));
+  allocate(free, a64Target(false, !!f.meta.v128));
+  return spillCost(pinned) - spillCost(free) <= checks / 2;
+}
+
+/** Emit the module: `mir` is the selected machine IR, `m` the decoded module. */
+export function emitModule(m: WasmModule, mir: Module<any>, layout: Layout, opts: EmitOptions): { asm: string; stats: FunctionStats[] } {
+  const text: string[] = [];
+  const rodata: string[] = [];
+  let labels = 0;
+  const fpool = new Map<string, string>();
+  const vpool = new Map<string, string>();
+  const ctx: ModuleEmitContext = {
+    ctx: CTX_SYMBOL,
+    layout,
+    fconst(bits, w) {
+      const key = `${w}:${BigInt(bits)}`;
+      let l = fpool.get(key);
+      if (!l) {
+        l = `.LCf${fpool.size}`;
+        fpool.set(key, l);
+        rodata.push(`  .p2align ${w === 32 ? 2 : 3}`, `${l}:`, `  ${w === 32 ? '.long' : '.quad'} ${BigInt(bits)}`);
+      }
+      return l;
+    },
+    vconst(bytes) {
+      const key = bytes.join(',');
+      let l = vpool.get(key);
+      if (!l) {
+        l = `.LCv${vpool.size}`;
+        vpool.set(key, l);
+        rodata.push('  .p2align 4', `${l}:`, `  .byte ${bytes.join(', ')}`);
+      }
+      return l;
+    },
+    label: () => `.Lx${labels++}`,
+  };
+
+  const nIF = importCount(m, 'func');
+  const fts = funcTypes(m);
+  const stats: FunctionStats[] = [];
+  text.push('  .text', `__ctkw_text_start:`);
+  m.codes.forEach((_, j) => {
+    const i = nIF + j;
+    const f = mir.fns.find((g: Fn<any>) => g.meta.index === i);
+    if (!f) throw new Error(`no machine function for function ${i}`);
+    splitCriticalEdges(f);
+    const n = f.size;
+    const pinMemsize = checksInLoops(f) && pinPays(f);
+    const wide = !!f.meta.v128;
+    const alloc = allocate(f, a64Target(pinMemsize, wide));
+    const { slots } = coalesceSlots(f, alloc.slots);
+    stats.push({ name: f.name, values: n, alloc, slots });
+    text.push(...emitFunction(f, funcSymbol(i), slots, ctx, { pinMemsize, wide }).lines);
+  });
+
+  const exported = entryFunctions(m, nIF);
+  for (const i of [...exported].sort((a, b) => a - b)) text.push(...arrayEntry(i, fts[i]));
+  if (opts.cExports)
+    for (const e of m.exports)
+      if (e.kind === 'func' && e.index >= nIF && /^[A-Za-z_][A-Za-z0-9_]*$/.test(e.name) && !e.name.startsWith('__ctkw'))
+        text.push(...cEntry(e.name, e.index, fts[e.index]));
+  if (opts.initSymbol)
+    text.push(
+      `  .globl ${opts.initSymbol}`,
+      `  .type ${opts.initSymbol}, %function`,
+      '  .p2align 2',
+      `${opts.initSymbol}:`,
+      `  adrp x0, .Ldesc`, // a local label: the global symbol could be interposed
+      `  add x0, x0, :lo12:.Ldesc`,
+      `  b ctkw_init_standalone`,
+    );
+  text.push(`__ctkw_text_end:`);
+
+  const out = [...text];
+  out.push('  .section .rodata', ...rodata);
+  out.push('  .section .data.rel.ro,"aw"', '  .p2align 3', ...descriptor(m, layout, opts, nIF));
+  out.push('  .bss', '  .p2align 6', `${CTX_SYMBOL}:`, `  .zero ${layout.size}`);
+  out.push('  .section .note.GNU-stack,"",%progbits', '');
+  return { asm: out.join('\n'), stats };
+}
+
+const ctxLoad = (d: string, off: number): string[] => {
+  const s = off ? `${CTX_SYMBOL}+${off}` : CTX_SYMBOL;
+  return [`adrp x17, ${s}`, `ldr ${d}, [x17, :lo12:${s}]`];
+};
+
+/** void entry(uint64_t *slots): arguments from the slots, results back into them (a v128 takes two slots, low first) */
+function arrayEntry(i: number, t: FuncType): string[] {
+  const o: string[] = ['  .p2align 4', `${arraySymbol(i)}:`];
+  const e = (s: string) => o.push(`  ${s}`);
+  e('stp x29, x30, [sp, #-32]!');
+  e('mov x29, sp');
+  e(`stp x19, ${MEMBASE}, [sp, #16]`);
+  e('mov x19, x0');
+  for (const l of ctxLoad(MEMBASE, CTX.membase)) e(l);
+  let gi = 0,
+    vi = 0;
+  const stack: number[] = [];
+  const loads: string[] = [];
+  if (resultsInMemory(t)) loads.push(`mov ${SRET}, x19`);
+  let k = 0;
+  // a load of `size` bytes from slot k: an immediate offset when one encodes it (memImm, as emit.ts: scaled, or
+  // unscaled as ldur), else the address in x16. A v128 at an odd slot past 255 bytes has neither: after 33 i32
+  // parameters it is at [x19, #264] (PR #12 review). x16 is no argument register, and each use is self-contained.
+  const slotLoad = (d: string, k: number, size: number): string[] => {
+    const off = 8 * k;
+    const how = memImm(off, size);
+    if (how === 'scaled') return [`ldr ${d}, [x19, #${off}]`];
+    if (how === 'unscaled') return [`ldur ${d}, [x19, #${off}]`];
+    return [...movImm('x16', off, 64), 'add x16, x19, x16', `ldr ${d}, [x16]`];
+  };
+  for (const ty of t.params) {
+    const cls = clsOfType(ty);
+    if (cls === 'g' && gi < INT_ARGS.length) loads.push(...slotLoad(INT_ARGS[gi++], k, 8));
+    else if (ty === 'v128' && vi < FLOAT_ARGS.length) loads.push(...slotLoad(`q${FLOAT_ARGS[vi++].slice(1)}`, k, 16));
+    else if (cls === 'v' && vi < FLOAT_ARGS.length) loads.push(...slotLoad(`d${FLOAT_ARGS[vi++].slice(1)}`, k, 8));
+    else for (let w = 0; w < wordsOf(ty); w++) stack.push(k + w);
+    k += wordsOf(ty);
+  }
+  const n = Math.ceil((8 * stack.length) / 16) * 16;
+  if (n) {
+    if (n >= 4096) throw new Error(`array entry: stack arguments too large`);
+    e(`sub sp, sp, #${n}`);
+  }
+  stack.forEach((k, j) => {
+    for (const l of slotLoad('x16', k, 8)) e(l);
+    e(`str x16, [sp, #${8 * j}]`);
+  });
+  for (const l of loads) e(l);
+  e(`bl ${funcSymbol(i)}`);
+  if (t.results.length === 1) e(t.results[0] === 'v128' ? 'str q0, [x19]' : clsOfType(t.results[0]) === 'v' ? 'str d0, [x19]' : 'str x0, [x19]');
+  e('mov sp, x29');
+  e(`ldp x19, ${MEMBASE}, [sp, #16]`);
+  e('ldp x29, x30, [sp], #32');
+  e('ret');
+  return o;
+}
+
+/** an AAPCS64 entry `name` for an export with register arguments and at most one result; none otherwise */
+function cEntry(name: string, i: number, t: FuncType): string[] {
+  const g = t.params.filter(p => clsOfType(p) === 'g').length;
+  const v = t.params.length - g;
+  if (g > INT_ARGS.length || v > FLOAT_ARGS.length || t.results.length > 1 || [...t.params, ...t.results].includes('v128')) return [];
+  const o: string[] = [`  .globl ${name}`, `  .type ${name}, %function`, '  .p2align 4', `${name}:`];
+  const e = (s: string) => o.push(`  ${s}`);
+  // an i32 from C may have anything above bit 31 (AAPCS64); compiled code keeps i32s zero-extended
+  let gi = 0;
+  for (const p of t.params)
+    if (clsOfType(p) === 'g') {
+      const r = INT_ARGS[gi++];
+      if (p === 'i32') e(`mov ${R(r, 32)}, ${R(r, 32)}`);
+    }
+  e(`stp ${MEMBASE}, x30, [sp, #-16]!`);
+  for (const l of ctxLoad(MEMBASE, CTX.membase)) e(l);
+  e(`bl ${funcSymbol(i)}`);
+  e(`ldp ${MEMBASE}, x30, [sp], #16`);
+  e('ret');
+  return o;
+}

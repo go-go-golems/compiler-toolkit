@@ -1,4 +1,5 @@
-// spec/native.ts — the spec scripts on native code: every module of a script compiled to x86-64 (backend/compile.ts),
+// spec/native.ts — the spec scripts on native code: every module of a script compiled to x86-64 or AArch64 (the
+// machine's own target unless `target` says otherwise; backend/compile.ts),
 // linked into a shared object against the runtime, and the script's commands run by the native host (native/host.c),
 // one host process per script. Results are compared bit for bit, as the interpreter runner does (a v128 lane by lane,
 // with the NaN classes per float lane); malformed and invalid modules are refused by the front end, as there. A module
@@ -9,7 +10,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { compileWasm } from '../backend/compile.ts';
 import { CompileError, UnsupportedError } from '../module.ts';
-import { linkAll } from '../native/build.ts';
+import { hostTarget, linkAll } from '../native/build.ts';
+import type { NativeTarget } from '../backend/compile.ts';
 import { FEATURES, messageMatches, parseValue, specDir, v128Matches } from './runner.ts';
 import { v128 } from '../simd.ts';
 import type { V128 } from '../simd.ts';
@@ -34,6 +36,8 @@ export interface NativeOptions {
   opt?: boolean;
   /** the directory of the script and its modules (default: the suite's, specDir) */
   dir?: string;
+  /** the target (default: this machine's, native/build.ts hostTarget) */
+  target?: NativeTarget;
 }
 
 class Unsupported extends Error {}
@@ -121,7 +125,14 @@ export async function runScriptNative(name: string, opts: NativeOptions): Promis
     if (!['module', 'assert_unlinkable', 'assert_uninstantiable'].includes(c.type) || built.has(c.filename!)) continue;
     const file = c.filename!;
     try {
-      const out = compileWasm(new Uint8Array(readFileSync(join(dir, file))), { features, checked: opts.checked, name: file, verify: opts.verify, opt: opts.opt });
+      const out = compileWasm(new Uint8Array(readFileSync(join(dir, file))), {
+        features,
+        checked: opts.checked,
+        name: file,
+        verify: opts.verify,
+        opt: opts.opt,
+        target: opts.target ?? hostTarget(),
+      });
       const base = join(work, file.replace(/\.wasm$/, ''));
       writeFileSync(`${base}.s`, out.asm);
       toLink.push({ asm: `${base}.s`, so: `${base}.so`, file });

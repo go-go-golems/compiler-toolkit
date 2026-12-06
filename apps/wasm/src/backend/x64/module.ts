@@ -23,7 +23,7 @@ import { clsOfType, resultsInMemory, wordsOf } from './select.ts';
 export const CTX_SYMBOL = '__ctkw_ctx';
 export const DESC_SYMBOL = 'ctkw_module_desc';
 export const funcSymbol = (i: number): string => `__ctkw_f${i}`;
-const arraySymbol = (i: number): string => `__ctkw_a${i}`;
+export const arraySymbol = (i: number): string => `__ctkw_a${i}`;
 
 export interface EmitOptions {
   features: Features;
@@ -86,23 +86,23 @@ const withoutXmm14 = (t: Target): Target => ({
 const simdTarget = withoutXmm14(x64Target),
   simdPinnedTarget = withoutXmm14(pinnedTarget);
 const targetOf = (pinned: boolean, simd: boolean): Target => (simd ? (pinned ? simdPinnedTarget : simdTarget) : pinned ? pinnedTarget : x64Target);
-const CHECKS: ReadonlySet<string> = new Set(['memcheck', 'memchecks', 'inbounds', 'brinb']);
+export const CHECKS: ReadonlySet<string> = new Set(['memcheck', 'memchecks', 'inbounds', 'brinb']);
 /** whether a function has bounds checks in a loop: then it keeps the memory size in a register */
-function checksInLoops(f: Fn<any>): boolean {
+export function checksInLoops(f: Fn<any>): boolean {
   const lp = tk.std.loops(f);
   return (f.values() as AnyValue[]).some(v => CHECKS.has(v.kind) && lp.depthOf(v.block!) > 0);
 }
 
-const weight = (lp: ReturnType<typeof tk.std.loops>, v: AnyValue): number => 10 ** Math.min(lp.depthOf(v.block!), 6);
+export const weight = (lp: ReturnType<typeof tk.std.loops>, v: AnyValue): number => 10 ** Math.min(lp.depthOf(v.block!), 6);
 /** spill code weighted by loop depth (10 per level): what an allocation costs in stores and reloads */
-function spillCost(f: Fn<any>): number {
+export function spillCost(f: Fn<any>): number {
   const lp = tk.std.loops(f);
   let c = 0;
   for (const v of f.values() as AnyValue[]) if (v.kind === 'spill' || v.kind === 'reload') c += weight(lp, v);
   return c;
 }
 /** a copy of a function of the machine IR, with its precolored registers (tk.regs is not a side table clone copies) */
-function cloneFn(f: Fn<any>): Fn<any> {
+export function cloneFn(f: Fn<any>): Fn<any> {
   const g = f.module!.clone().fn(f.name) as Fn<any>;
   const a = [...f.params, ...f.values()] as AnyValue[],
     b = [...g.params, ...g.values()] as AnyValue[];
@@ -224,7 +224,7 @@ export function emitModule(m: WasmModule, x64: Module<any>, layout: Layout, opts
 }
 
 /** the defined functions that get an array entry: the exported ones and the start function */
-function entryFunctions(m: WasmModule, nIF: number): Set<number> {
+export function entryFunctions(m: WasmModule, nIF: number): Set<number> {
   const s = new Set<number>();
   for (const e of m.exports) if (e.kind === 'func' && e.index >= nIF) s.add(e.index);
   if (m.start !== null && m.start >= nIF) s.add(m.start);
@@ -305,7 +305,7 @@ function bytesData(label: string, bytes: Uint8Array | number[]): string[] {
   return o;
 }
 
-function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF: number): string[] {
+export function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF: number): string[] {
   const o: string[] = [];
   const data: string[] = [];
   let n = 0;

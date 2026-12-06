@@ -1,0 +1,15 @@
+# Tasks
+
+## Done
+- [x] Survey the workbench's Tix compiler, the toolkit, the corpus (Step 1)
+- [x] Toolkit: a rule's `.when`/`.to` receive the matched value (08752d5; test, types test, guide)
+- [x] Parser with positioned errors, Tix IR, f32/f64 evaluator with running error bounds
+- [x] Passes: inline, split-sum, split-k, split-max, contract
+- [x] Fusion (thread and block mode, gate), loop scheduling (tiled contractions, split-k), warp lanes, as passes over a kernels IR
+- [x] CUDA emitter: byte-identical to the workbench on 120 units (6 programs + 6 fixture functions x 10 configurations)
+- [x] Stage graph, CLI (`bin/tix.ts`), README
+- [x] GPU runner (`src/remote.ts`), `npm run test:gpu`: 95 units, 8,900 case-runs bit-exact on the GB10
+- [x] Decide on the C target: not built (diary Step 3)
+
+## Open
+- [ ] Measured autotuning by GPU time (optional): time the `SchedulePlan` alternatives with `runCuda({benchmark, timed})`

@@ -238,15 +238,20 @@ export class Machine {
    * fa0-fa7, ra a return address no region contains, sp as given (default: unchanged). Runs until it returns.
    */
   call(entry: number, args: readonly number[] = [], { fargs = [], sp, limit = Infinity }: { fargs?: readonly number[]; sp?: number; limit?: number } = {}): CallResult {
+    const steps0 = this.counters.insts;
+    this.enter(entry, args, { fargs, sp });
+    const reason = this.run(limit);
+    return { reason, steps: this.counters.insts - steps0, a0: this.x[10]!, a1: this.x[11]!, fa0: this.f[10]! };
+  }
+
+  /** The setup of `call` without running: registers, ra = RETURN_ADDRESS, pc = entry (for a driver of `step`). */
+  enter(entry: number, args: readonly number[] = [], { fargs = [], sp }: { fargs?: readonly number[]; sp?: number } = {}): void {
     args.forEach((v, i) => (this.x[10 + i] = v));
     fargs.forEach((v, i) => (this.f[10 + i] = v));
     if (sp !== undefined) this.x[2] = sp;
     this.x[1] = RETURN_ADDRESS | 0;
     this.pc = entry >>> 0;
-    const steps0 = this.counters.insts;
     if (this.checks) this.pushFrame(RETURN_ADDRESS);
-    const reason = this.run(limit);
-    return { reason, steps: this.counters.insts - steps0, a0: this.x[10]!, a1: this.x[11]!, fa0: this.f[10]! };
   }
 
   private pushFrame(ret: number): void {

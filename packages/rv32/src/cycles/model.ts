@@ -336,14 +336,10 @@ export class CycleModel {
     }
   }
 
-  /** As Machine.call, timed. */
+  /** As Machine.call (the same setup, ilp32f checks included), timed. */
   call(entry: number, args: readonly number[] = [], { fargs = [], sp, limit = Infinity }: { fargs?: readonly number[]; sp?: number; limit?: number } = {}): { reason: string; a0: number; cycles: number; instret: number } {
     const m = this.m;
-    args.forEach((v, i) => (m.x[10 + i] = v));
-    fargs.forEach((v, i) => (m.f[10 + i] = v));
-    if (sp !== undefined) m.x[2] = sp;
-    m.x[1] = RETURN_ADDRESS | 0;
-    m.pc = entry >>> 0;
+    m.enter(entry, args, { fargs, sp });
     const c0 = this.cycles, i0 = this.instret;
     const reason = this.run(limit);
     return { reason, a0: m.x[10]!, cycles: this.cycles - c0, instret: this.instret - i0 };

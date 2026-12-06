@@ -12,7 +12,7 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: ""
-LastUpdated: 2026-12-05T21:27:46.402127719-05:00
+LastUpdated: 2026-12-05T22:30:00-05:00
 WhatFor: ""
 WhenToUse: ""
 ---
@@ -532,3 +532,116 @@ gb-riscv32 costmodel, same counters)".
 - Original: gb-riscv32 costmodel at `8ca7dd0`, recorded in `test/fixtures/cycles.json`.
 - `xipEnd` = link base + image bytes, so rodata/data reads take `d.xl2`/`d.xpsram` and `.bss` reads take
   `d.l2`/`d.psram`.
+
+## Step 7: A publishable package layout, and the API gb-riscv32 can adopt
+
+The coordinator relayed a decision by the user: gb-riscv32 will use `packages/rv32` once it is ready and published.
+The package now has the same layout as `packages/toolkit`, so publishing needs no restructuring. It stays `private`;
+publishing is not this stream's job. The README maps gb-riscv32's encoder API onto `assemble`.
+
+Checking the README's example found a real bug. `CycleModel.call` set up the registers itself, so with the Machine's
+ilp32f checks on, the final `ret` failed the return check (there was no initial frame). The fix moved the setup into a
+new `Machine.enter`, which both calls use.
+
+### Prompt Context
+**User prompt (verbatim, relayed by the coordinator):** "yes, gb-riscv32 could use that package once it's ready and
+published"
+**Assistant interpretation:**
+- Keep `"private": true`.
+- Lay the package out like `packages/toolkit`:
+  - the exports `ctk-source` → src, `types`/`default` → dist;
+  - a `files` list;
+  - a build to `dist/` with declarations;
+  - tests on both the sources and `dist/`;
+  - a README and a LICENSE.
+- Keep an encoding and layout entry point that gb-riscv32's port can switch to without changing its output, and
+  record where the API differs from gb-riscv32's.
+- Do not touch gb-riscv32, which another agent is converting to TypeScript.
+
+**Inferred user intent:** One RV32 machine layer shared by the Game Boy compiler and the Wasm backend, published once.
+**Commit (code):** see the commit after this entry — "CTK-007 rv32: publishable layout (dist build, tests on dist,
+README, LICENSE); Machine.enter for timed calls".
+
+### What I did
+- `package.json`:
+  - the toolkit's shape: `main`/`types` → dist, exports `ctk-source`/`types`/`default`, and `files` (dist, src,
+    README, LICENSE);
+  - keywords, author, repository `directory: packages/rv32`, homepage, bugs, `publishConfig.access public`;
+  - scripts `build`, `test:dist`, `prepack`;
+  - still `"private": true`, version 0.1.0.
+- `tsconfig.build.json` (as the toolkit's; `types: []`, so a node API in src/ also fails the build) and
+  `tsconfig.dist.json` (test + tools against `dist/*.d.ts`). `LICENSE` is copied from `packages/toolkit` (MIT).
+- `README.md`:
+  - usage, a module table, the `Inst` record and what each part is checked against;
+  - the gb-riscv32 mapping table, and limitations.
+- `Machine.enter(entry, args, { fargs, sp })`: the setup half of `call` (registers, ra, pc, the checked frame).
+  `call` and `CycleModel.call` both use it. `test/cycles.test.ts`'s unit test now runs with `checks: true`.
+- Read only, to write the mapping: gb-riscv32 at `/home/manuel/code/wesen/go-go-golems/gb-riscv32` (`1e32fdf`),
+  `compiler/rv32/encode.js` (`encode`, `encodeAll`, `HOST`); and the lab's `hir/p4/encode.js` (`encodeModule(s)`,
+  `layoutSize`).
+
+### Why
+- The tests run twice (`npm test` on sources, `npm run test:dist` on the build) because a published package is the
+  build, not the sources. The tests import the package by name, so the export condition picks which one they test.
+
+### What worked
+- `npm run test:dist`: build, type-check of test/ and tools/ against dist, then 27 pass, 0 fail.
+- Resolution: without conditions the package resolves to `.../packages/rv32/dist/index.js`; with `--conditions=ctk-source`
+  it resolves to `src/index.ts`.
+- `npm pack --dry-run`: 77 files, 116.2 kB packed, 524.2 kB unpacked (before the README was added).
+- `npm test`: 27 pass, 0 fail.
+- The README example (copied to `test/zz-readme-example.mts` for one run, then deleted) gives
+  `{ reason: 'return', steps: 33, a0: 55, ... }` and the timed `{ reason: 'return', a0: 55, cycles: 234.224…,
+  instret: 33 }`, on the sources and on dist.
+
+### What didn't work
+- The first run of the README example, with `checks: true`:
+  ```
+  Rv32Fault [Error]: return address does not match the call at 0x4800000a
+      at Machine.checkReturn (.../packages/rv32/dist/emu.js:189:19)
+      at Machine.step (.../packages/rv32/dist/emu.js:427:30)
+      at CycleModel.step (.../packages/rv32/dist/cycles/model.js:143:11)
+  ```
+  `CycleModel.call` did not push the Machine's checked frame. The cycle fixtures run with `checks: false`, so Step 6
+  missed it. Fixed by `Machine.enter` (above).
+- Running the example from the scratchpad directory printed only `Node.js v24.18.0`. That location has no
+  node_modules from which `@go-go-golems/rv32` resolves, so I ran it from `packages/rv32/test/` instead.
+
+### What I learned
+- gb-riscv32's API differs from `assemble` in these places (the full table is in the README):
+  - Input. gb-riscv32 takes machine functions of blocks:
+    - `bcc {cc}` becomes `{ op: cc }`;
+    - a block-final `j` to the next block is dropped by gb-riscv32's encoder, so the adapter must drop it;
+    - `call {sym: {fn}}` goes through `HOST` names;
+    - `la` (absolute `lui %hi` + `addi %lo`) becomes two lines with `reloc: 'hi' | 'lo'`;
+    - `lahi`, and a load with `sym.table`, become `reloc`s;
+    - tables `{ id }` become `{ name }`.
+  - Output: `funcs` (Map) becomes `symbols` (functions and tables), and there are also `labels` and `unresolved`.
+    There is no `slack`, and no table count.
+  - Relocations: `{ kind: 'lo12', value }` becomes `{ kind: 'lo12_i' | 'lo12_s', sym: null, addend }`, plus `pcrel`.
+  - Not checked: gb-riscv32's region-name and no-globals conventions.
+  - The lab's `layoutSize` has no counterpart. The clean gb-riscv32 no longer exports it.
+
+### What was tricky to build
+- Nothing beyond the `enter` split.
+
+### What warrants a second pair of eyes
+- That a gb-riscv32 adapter really produces the same bytes. Both encoders match GNU `as` + `ld`, so for the same
+  instruction stream they must agree, but no differential run of gb-riscv32's own inputs through both has been done.
+  That belongs in gb-riscv32's port (its GBRV-006 `01-encode-vs-gas` regions are the natural corpus).
+
+### What should be done in the future
+- Before publishing:
+  - version and changelog;
+  - decide whether `tools/` (gas-check, build-fixtures) ships (it does not now);
+  - a QuickJS run of the tests like `packages/toolkit`'s `scripts/quickjs-check.mjs`.
+- If gb-riscv32 wants it: `slack` statistics and a `layoutSize(funcs, { rvc })` (ldLayout without call relaxation).
+
+### Code review instructions
+- `packages/rv32/package.json`, `tsconfig.build.json`, `tsconfig.dist.json` next to `packages/toolkit`'s.
+- `packages/rv32/README.md` "For gb-riscv32".
+- `src/emu.ts` `enter`/`call`, and `src/cycles/model.ts` `call`.
+- Validate: `cd packages/rv32 && npm test && npm run test:dist`.
+
+### Technical details
+- N/A

@@ -43,7 +43,7 @@ test('the model: classes add up, snapshots subtract, cycle CSR reads the model',
     { op: 'sub', rd: X.a0, rs1: X.a0, rs2: X.t0 },
     { op: 'ret' },
   ] }], { base });
-  const m = new Machine();
+  const m = new Machine({ checks: true }); // the model's call sets up the Machine's checked call frame
   m.map('code', base, e.bytes, 'rx');
   m.map('stack', STACK_TOP - 0x1000, 0x1000, 'rw');
   const cm = new CycleModel(m);

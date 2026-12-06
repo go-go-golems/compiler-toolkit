@@ -185,6 +185,41 @@ test('wrapsplit: entry values split at the branch, so the base case runs without
   assert.ok(run(false).insts > run(true).insts + 6);
 });
 
+test('nataddr: accesses through one address share s11 + x across blocks, but not across a call; results unchanged', () => {
+  // bump(p, c): x = mem[p]; if (c) mem[p] = x + 1 (the store in another block: one nat); bumpc(p, c): the same with a
+  // call between (in the then-block, before the store: none); bumpl(p, n): x = mem[p]; loop { if (n & 1) id(n); n -= 1 }
+  // while (n); mem[p] = x (a call on a path between the load and the store: none)
+  const bytes = wasm({
+    types: [[['i32', 'i32'], []], [['i32'], ['i32']]],
+    memory: 1,
+    funcs: [
+      { type: 0, locals: ['i32'], export: 'bump', body: [I.get(0), I.load(0), I.set(2), I.get(1), I.if(), I.get(0), I.get(2), I.i32(1), I['i32.add'], I.store(0), I.end] },
+      { type: 0, locals: ['i32'], export: 'bumpc', body: [I.get(0), I.load(0), I.set(2), I.get(1), I.if(), I.get(1), I.call(3), I.drop, I.get(0), I.get(2), I.i32(1), I['i32.add'], I.store(0), I.end] },
+      {
+        type: 0, locals: ['i32'], export: 'bumpl',
+        body: [I.get(0), I.load(0), I.set(2), I.loop(), I.get(1), I.i32(1), I['i32.and'], I.if(), I.get(1), I.call(3), I.drop, I.end,
+          I.get(1), I.i32(1), I['i32.sub'], I.set(1), I.get(1), I.br_if(0), I.end, I.get(0), I.get(2), I.store(0)],
+      },
+      { type: 1, export: 'id', body: [I.get(0)] },
+      { type: 1, export: 'get', body: [I.get(0), I.load(0)] },
+    ],
+  });
+  const nats = (nat: boolean, fi: number) =>
+    (compileRv32Image(bytes, { nat, inline: false }).mir.fns[fi]!.values() as { kind: string }[]).filter(v => v.kind === 'nat').length;
+  assert.deepEqual([0, 1, 2].map(fi => nats(true, fi)), [1, 0, 0]);
+  assert.equal(nats(false, 0), 0);
+  for (const nat of [true, false]) {
+    const rt = new EmuRuntime();
+    const inst = rt.instantiate(compileRv32Image(bytes, { nat }).image, () => undefined);
+    rt.call(func(inst, 'bump'), [16n, 1n]);
+    rt.call(func(inst, 'bump'), [16n, 0n]);
+    rt.call(func(inst, 'bumpc'), [16n, 1n]);
+    assert.deepEqual(rt.call(func(inst, 'get'), [16n]), [2n]);
+    rt.call(func(inst, 'bumpl'), [16n, 5n]);
+    assert.deepEqual(rt.call(func(inst, 'get'), [16n]), [2n]);
+  }
+});
+
 test('nataddr: accesses of one block through one address share s11 + x, but not across a call; results unchanged', () => {
   // swap(p, q): the words at p and q exchanged (a load and a store through each); twice(p) = mem[p] + id(0) + mem[p]
   // (a call between the two loads of p)

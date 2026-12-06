@@ -38,7 +38,7 @@ Implementation starts after CTK-006 phase 3 reaches its goal. Phases from the de
   - [x] a call-free loop's accesses at invariant base + index through s11 + base (`natbase.ts`; crc32 0.83, sha256 0.97)
   - [x] address induction values carried natively from an in-bounds constant start (`nativ.ts`; fannkuch 0.96)
   - [x] hardware loops: not used. ESP-IDF v5.4.2 saves and restores the HWLP state across preemption with the firmware's CONFIG_ESP32P4_REV_MIN_FULL=1 (portasm.S, the SOC_CPU_HAS_HWLOOP_STATE_BUG workaround), but a Wasm loop's traps and early exits leave the counter armed, and packages/rv32 (encoder, emulator, model) has no esp.lp; diary 08 Step 14
-  - [x] Zcmp push/pop: not tried (no encoder, emulator or model support; a board microbenchmark of cm.push against sw sequences comes first); diary 08 Step 14
+  - [x] Zcmp push/pop: rejected after a board microbenchmark (`scripts/92-zcmp-microbench.ts`): cm.push + cm.popret of {ra, s0-s7} take 25.1 cycles a call against 18.1 for c.swsp/c.lwsp (4 registers: 16.1 against 8.0); diary 08 Steps 14 and 17
   - [ ] binary_trees (1.39×): a check implied by a dominating fast test in another block (needs the region after it versioned: 3.5 % of binary_trees' instructions); 8 callee-saved registers per framed call after inlining
   - [ ] quicksort (1.16×): its scans run 2.5 iterations per entry, so a check or an inbounds test before them costs more than it saves; the j side of the swap
   - [ ] fannkuch (1.03×): the flip loop's j side starts from a loaded value (a check before the loop: 2 instructions per entry for 2.4 iterations)

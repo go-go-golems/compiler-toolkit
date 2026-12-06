@@ -12,7 +12,7 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: "Phase R5 of CTK-007: fewer instructions where the RV32 backend trails native gcc on the ESP32-P4. Eight compiler changes (frameless base cases, shared and hoisted native addresses, implied checks left out, deeper inlining, sinking, native induction values) take ours from 1.07x to 0.993x native on the board (0.927 of R4; WAMR AOT 1.60x), all checksums equal; bench/results/2026-12-06-picocalc-p4-ours-r5.md."
-LastUpdated: 2026-12-06T05:10:00-05:00
+LastUpdated: 2026-12-06T05:15:00-05:00
 WhatFor: ""
 WhenToUse: ""
 ---
@@ -842,5 +842,65 @@ sessions; the lease was held only for them (03:59-04:03, 04:36-04:41, 05:00-05:0
 ### Remaining requirements and next action
 - Ranked: (1) binary_trees 1.39x: a check implied by a dominating fast test in another block needs the code after it
   versioned (about 3.5 % of its instructions), and inlining's 8 callee-saved registers per framed call (Zcmp
-  push/pop after a board microbenchmark); (2) quicksort 1.16x: short scans, the j side of the swap; (3) fannkuch 1.03x:
+  push/pop after a board microbenchmark; note added in Step 17: measured, slower, rejected); (2) quicksort 1.16x: short scans, the j side of the swap; (3) fannkuch 1.03x:
   the flip loop's j side and its counters (comparing addresses instead needs a range guard on the loaded k).
+
+## Step 17: Zcmp on the board: cm.push/cm.popret are slower than c.swsp/c.lwsp
+
+Step 14 left Zcmp for a board microbenchmark; this is it. Each variant runs N = 100,000 calls to a leaf that saves and
+restores {ra, s0-s7} (9 registers, as binary_trees' framed calls after inlining) or {ra, s0-s2} (4), through the
+firmware's `exec` command (code in the executable PSRAM alias; the second call's cycles, caches warm). Zcmp loses at
+both sizes: it is denser (4 bytes against 40 and 20) but not faster, so the emitter keeps its sequences and Zcmp needs no
+encoder, emulator or model support.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** The brief's "Zcmp only after a board microbenchmark".
+**Inferred user intent:** Decide Zcmp on measurement, not on density.
+**Commit (code):** N/A (script and log only; see the commit of this step)
+
+### What I did
+- `scripts/92-zcmp-microbench.ts`: assembles five blobs with the ESP-IDF toolchain's `riscv32-esp-elf-as`
+  (`-march=rv32imac_zicsr`; Zcmp as `.insn 2, 0xb8c2` / `0xbec2` for {ra,s0-s7} -/+48 and `0xb872` / `0xbe72` for
+  {ra,s0-s2} -/+16, the encodings checked against R0's probe `probe_cm_push_pop`'s 0xb842), `--dry` checked the
+  listing, then `exec HEX 100000` per blob.
+- Board session 4: lease `rv32-r5` 05:09:02-05:09:44; `72-r3-firmware.sh engines --flash` (app only, "Hash of data
+  verified"), `p4.ts info` v0.2.0-166-gf9e14ec; the script at 05:09:41. Log: `various/r5-board/board-s4-zcmp.log`.
+
+### Why
+- Saves and restores are 21 % of fib's instructions and most of binary_trees' framed-call cost (Step 14).
+
+### What worked
+- All results 77/77 (both calls of each blob).
+
+| variant | bytes | cycles (2nd call) | per call | per call above `empty` |
+|---|--:|--:|--:|--:|
+| empty (only `ret`) | 32 | 803,811 | 8.04 | 0.00 |
+| zcmp-9 (cm.push; cm.popret) | 32 | 3,316,805 | 33.17 | 25.13 |
+| swlw-9 (addi; 9 c.swsp; 9 c.lwsp; addi; ret) | 72 | 2,613,406 | 26.13 | 18.10 |
+| zcmp-4 | 32 | 2,412,940 | 24.13 | 16.09 |
+| swlw-4 | 52 | 1,607,691 | 16.08 | 8.04 |
+
+### What didn't work
+- N/A
+
+### What I learned
+- On the P4's HP core cm.push/cm.popret cost about 2 cycles per register plus about 8 (9 registers: 25 against 18
+  for the sequence; 4 registers: 16 against 8). The sequence runs at one load or store per cycle.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- The leaf is a leaf: no stores of its own between push and pop. A store-buffer interaction in real prologues is not
+  modelled, but nothing suggests it would favour Zcmp.
+
+### What should be done in the future
+- Nothing for Zcmp (code size only; the image budget is not a constraint).
+
+### Code review instructions
+- `node --conditions=ctk-source scripts/92-zcmp-microbench.ts --dry` prints the listings and bytes (no board).
+
+### Technical details
+- Encoding: cm.push = 101 11000 rlist[7:4] spimm[3:2] 10, cm.popret = 101 11110 ...; rlist 7 = {ra,s0-s2}, 12 =
+  {ra,s0-s7}; on RV32 the base adjustment for 9 registers is 48.

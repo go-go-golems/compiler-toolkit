@@ -139,10 +139,16 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
       if ((t.targets as AnyBlock[]).length > 1 && edgeCopyPlace(t.block!, incoming, k) === 'start')
         edgeCopies(blk, (t.edges as { args: V[] }[])[k].args);
     }
+    let prev: V | null = null;
     for (const v of blk.values() as V[]) {
       if (v.kind === 'arg') continue;
       if (v.op.terminator) terminator(v, blk, next);
-      else instr(v);
+      else if (v.kind === 'reload' && prev?.kind === 'spill' && prev.attrs.slot === v.attrs.slot) {
+        // a reload right after the store of its slot: the value is still in the stored register
+        const r = reg(prev.args[0]);
+        if (r !== reg(v)) emit(v.attrs.cls === 'x' ? `movaps ${reg(v)}, ${r}` : `mov ${reg(v)}, ${r}`);
+      } else instr(v);
+      prev = v;
     }
   });
 

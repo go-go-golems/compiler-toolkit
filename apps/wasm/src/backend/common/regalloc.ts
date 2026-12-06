@@ -31,7 +31,7 @@ const NO_SPILL = tk.attr('ra.no-spill');
 /**
  * Give every tied operand a copy of its own, so that the result and the copy can share one register. A commutative
  * instruction first swaps its operands when the tied one is read again later and the other is not (the copy can
- * then be coalesced away).
+ * then be coalesced away), or when both die here and only the tied one is a block parameter.
  */
 export function tieOperands(fn: AnyFn, t: Target): void {
   for (const v of fn.values() as AnyValue[]) {
@@ -41,7 +41,10 @@ export function tieOperands(fn: AnyFn, t: Target): void {
     if (info.commutative) {
       const a = v.args[k],
         b = v.args[k + 1];
-      if (a !== b && a.uses.length > 1 && b.uses.length === 1 && !tk.regs.has(a) && !tk.regs.has(b)) {
+      // tie the operand that dies here; between two that do, not a block parameter (it is better coalesced with the
+      // argument its edges pass than with this result)
+      const better = (a.uses.length > 1 && b.uses.length === 1) || (a.uses.length === 1 && b.uses.length === 1 && a.kind === 'arg' && b.kind !== 'arg');
+      if (a !== b && better && !tk.regs.has(a) && !tk.regs.has(b)) {
         v.setArg(k, b);
         v.setArg(k + 1, a);
       }

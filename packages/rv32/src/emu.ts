@@ -107,6 +107,8 @@ export class Machine {
   declare onCsr: ((m: Machine, csr: number, value: number | null) => number) | null;
   /** ilp32f checks at every call and return: sp 16-byte aligned, ra the one pushed, callee-saved preserved. */
   declare checks: boolean;
+  /** x registers the checks do not require to be preserved (registers a runtime pins and updates, e.g. s9-s11) */
+  declare pinned: ReadonlySet<number>;
   /** what reads of cycle/mcycle return (a timing layer sets it); the instruction count if null */
   declare cycleSource: (() => number) | null;
   declare stopped: string | null;
@@ -119,7 +121,7 @@ export class Machine {
   declare private off: number;
   declare private frames: { ret: number; x: number[]; f: number[] }[];
 
-  constructor({ checks = false }: { checks?: boolean } = {}) {
+  constructor({ checks = false, pinned = [] }: { checks?: boolean; pinned?: readonly number[] } = {}) {
     this.x = new Int32Array(32);
     this.f = new Uint32Array(32);
     this.fcsr = 0;
@@ -131,6 +133,7 @@ export class Machine {
     this.onEbreak = null;
     this.onCsr = null;
     this.checks = checks;
+    this.pinned = new Set(pinned);
     this.cycleSource = null;
     this.stopped = null;
     this.lastPc = 0;
@@ -176,6 +179,37 @@ export class Machine {
 
   stop(reason: string): void {
     this.stopped = reason;
+  }
+
+  /** How many calls the checks have open (0 without checks): what `unwind` takes. */
+  get depth(): number {
+    return this.frames.length;
+  }
+  /** Forget the open calls above `depth` (a longjmp out of them, e.g. after a trap); the registers are the caller's. */
+  unwind(depth: number): void {
+    this.frames.length = Math.min(this.frames.length, depth);
+  }
+
+  /** Remove a region (e.g. a linear memory that moved). */
+  unmap(r: Region): void {
+    const i = this.regions.indexOf(r);
+    if (i < 0) throw new Error(`emu: ${r.name} is not a region of this machine`);
+    this.regions.splice(i, 1);
+    if (this.dr === r) this.dr = NONE;
+    if (this.cr === r) this.cr = NONE;
+  }
+
+  /** Change a region's size in place (same base; the bytes kept, new ones zero), e.g. for a linear memory that grows. */
+  resize(r: Region, size: number): void {
+    if (!this.regions.includes(r)) throw new Error(`emu: ${r.name} is not a region of this machine`);
+    const end = r.base + size;
+    if (end > 0x100000000) throw new Error(`emu: region ${r.name} beyond 4 GiB`);
+    for (const q of this.regions) if (q !== r && r.base < q.end && q.base < end) throw new Error(`emu: region ${r.name} would overlap ${q.name}`);
+    const bytes = new Uint8Array(size);
+    bytes.set(r.bytes.subarray(0, Math.min(size, r.bytes.length)));
+    r.bytes = bytes;
+    r.view = new DataView(bytes.buffer);
+    r.end = end;
   }
 
   // ------------------------------------------------------------------ memory, as the program sees it
@@ -262,7 +296,7 @@ export class Machine {
     const fr = this.frames.pop();
     if (!fr || fr.ret !== target >>> 0) throw new Rv32Fault('return address does not match the call', this.pc);
     CALLEE_SAVED_X.forEach((r, i) => {
-      if (this.x[r] !== fr.x[i]) throw new Rv32Fault(`callee-saved ${r === 2 ? 'sp' : 'x' + r} changed across a call`, this.pc);
+      if (this.x[r] !== fr.x[i] && !this.pinned.has(r)) throw new Rv32Fault(`callee-saved ${r === 2 ? 'sp' : 'x' + r} changed across a call`, this.pc);
     });
     CALLEE_SAVED_F.forEach((r, i) => {
       if (this.f[r] !== fr.f[i]) throw new Rv32Fault(`callee-saved f${r} changed across a call`, this.pc);

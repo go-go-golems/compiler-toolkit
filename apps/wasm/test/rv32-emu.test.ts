@@ -1,0 +1,151 @@
+// The RV32 backend on packages/rv32's emulator: a representative part of the spec suite compiled to RV32 code images
+// and run by the emulator runtime (`npm run spec:rv32-emu` runs all of it), then the runtime's boundary by hand:
+// arguments and results on the stack, a memory that outgrows its reservation and moves, a missing bounds check that
+// the emulator catches, and the helper library's symbols.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { runScriptRv32Emu } from '../src/spec/rv32emu.ts';
+import { compileRv32Image } from '../src/backend/rv32/compile.ts';
+import { EmuRuntime, PAGE, Trap32 } from '../src/backend/rv32/emu.ts';
+import { HELPERS_LIB } from '../src/backend/rv32/helpers-lib.ts';
+import { HELPERS } from '../src/rv32/helpers.ts';
+import { f64bits } from '../src/numeric.ts';
+import { I, wasm } from './asm.ts';
+
+const V1 = ['i64', 'f64', 'f32', 'conversions', 'float_exprs', 'memory_trap', 'address', 'call_indirect', 'linking', 'traps', 'call', 'memory_grow', 'left-to-right'];
+const V2 = ['bulk', 'memory_copy', 'table_copy', 'func', 'call_indirect', 'linking', 'global', 'ref_func', 'table_grow'];
+
+for (const [suite, scripts] of [
+  ['v1', V1],
+  ['v2', V2],
+] as const)
+  for (const name of scripts)
+    test(`spec on the rv32 emulator: ${suite} ${name}`, () => {
+      const r = runScriptRv32Emu(name, { suite });
+      assert.deepEqual(r.failures, []);
+      assert.ok(r.passed > 0);
+      assert.deepEqual(r.notes.filter(n => n.includes(': expected')), []);
+    });
+
+const instantiate = (rt: EmuRuntime, bytes: Uint8Array) => rt.instantiate(compileRv32Image(bytes).image, () => undefined);
+const func = (inst: ReturnType<typeof instantiate>, name: string) => {
+  const e = inst.exports.get(name);
+  assert.ok(e && e.kind === 'func');
+  return e.value as number;
+};
+
+test('arguments and results past the registers go on the stack, in both directions', () => {
+  // shuffle(i64 a..f, f64 g, h, i) -> (f64 i, i64 f, i64 a, i64 b, i32 (low word of e), f64 g): 9 pairs in (18 words, 8 in
+  // registers), 5 pairs and a word out (11 words, 8 in registers)
+  const P = ['i64', 'i64', 'i64', 'i64', 'i64', 'i64', 'f64', 'f64', 'f64'] as const;
+  const bytes = wasm({
+    types: [[[...P], ['f64', 'i64', 'i64', 'i64', 'i32', 'f64']]],
+    funcs: [{ type: 0, export: 'shuffle', body: [I.get(8), I.get(5), I.get(0), I.get(1), I.get(4), [0xa7] /* i32.wrap_i64 */, I.get(6)] }],
+  });
+  const rt = new EmuRuntime();
+  const inst = instantiate(rt, bytes);
+  const args = [1n, 0x2_0000_0003n, -4n & 0xffffffffffffffffn, 5n, 0x6_0000_0007n, 0x8000_0000_0000_0009n, f64bits(1.5), f64bits(-2.25), f64bits(1e300)];
+  const out = rt.call(func(inst, 'shuffle'), args);
+  assert.deepEqual(out, [f64bits(1e300), 0x8000_0000_0000_0009n, 1n, 0x2_0000_0003n, 7n, f64bits(1.5)]);
+});
+
+test('a memory that outgrows its reservation moves, and the code follows it', () => {
+  // grow(n) = memory.grow n; put(a, v) stores; get(a) loads
+  const bytes = wasm({
+    types: [[['i32'], ['i32']], [['i32', 'i32'], []]],
+    memory: 1,
+    funcs: [
+      { type: 0, export: 'grow', body: [I.get(0), [0x40, 0x00]] },
+      { type: 1, export: 'put', body: [I.get(0), I.get(1), [0x36, 0x02, 0x00]] },
+      { type: 0, export: 'get', body: [I.get(0), [0x28, 0x02, 0x00]] },
+    ],
+  });
+  const rt = new EmuRuntime();
+  const inst = instantiate(rt, bytes);
+  const [grow, put, get] = ['grow', 'put', 'get'].map(n => func(inst, n));
+  rt.spectest(); // its memory takes the address space after this one's reservation
+  rt.call(put, [100n, 0x12345678n]);
+  const base0 = inst.mem!.base;
+  assert.deepEqual(rt.call(grow, [3n]), [1n]); // within the reservation: in place
+  assert.equal(inst.mem!.base, base0);
+  assert.deepEqual(rt.call(grow, [400n]), [4n]); // 404 pages are more than the reservation: the memory moves
+  assert.notEqual(inst.mem!.base, base0);
+  assert.equal(inst.mem!.size, 404 * PAGE);
+  assert.deepEqual(rt.call(get, [100n]), [0x12345678n]);
+  const last = BigInt(404 * PAGE - 4);
+  rt.call(put, [last, 7n]);
+  assert.deepEqual(rt.call(get, [last]), [7n]);
+  assert.throws(() => rt.call(get, [last + 1n]), (e: unknown) => e instanceof Trap32 && e.message === 'out of bounds memory access');
+  assert.deepEqual(rt.call(grow, [70000n]), [0xffffffffn]);
+});
+
+test('the helper library defines every helper the legalization calls', () => {
+  for (const name of Object.keys(HELPERS)) assert.ok(HELPERS_LIB.symbols[name] >= HELPERS_LIB.base, name);
+  assert.ok(HELPERS_LIB.size >= HELPERS_LIB.bytes.length * 0.75 - 2);
+});
+
+test('the scheduler puts an independent instruction between a load and its use, and the result is unchanged', () => {
+  // f(p, a, b) = mem[p] + 3 ^ (a * b) * a: the load comes first in the Wasm order, its use right after it
+  const body = [I.get(0), I.load(), I.i32(3), I['i32.add'], I.get(1), I.get(2), I['i32.mul'], I.get(1), I['i32.mul'], I['i32.xor']];
+  const bytes = wasm({ types: [[['i32', 'i32', 'i32'], ['i32']]], funcs: [{ type: 0, export: 'f', body }], memory: 1 });
+  const gap = (sched: boolean) => {
+    const out = compileRv32Image(bytes, { sched });
+    const vs = out.mir.fns[0]!.values() as { kind: string; args: unknown[] }[];
+    const at = vs.findIndex(v => v.kind === 'load');
+    return { gap: vs.findIndex(v => v.args.includes(vs[at])) - at, image: out.image };
+  };
+  assert.equal(gap(false).gap, 1);
+  assert.ok(gap(true).gap > 1);
+  for (const sched of [false, true]) {
+    const rt = new EmuRuntime();
+    const inst = rt.instantiate(gap(sched).image, () => undefined);
+    rt.call(func(inst, 'f'), [0n, 0n, 0n]);
+    assert.deepEqual(rt.call(func(inst, 'f'), [0n, 5n, 7n]), [BigInt((3 ^ (5 * 7 * 5)) >>> 0)]);
+  }
+});
+
+test('shrink-wrapping: the base case of a recursion returns without the frame, results unchanged', () => {
+  // fib as clang compiles it: f(n) = n < 2 ? n : { acc = 0; do { acc += f(n - 1); n -= 2 } while (n > 1); acc + n }
+  // (the two paths meet in one return block, which retdup.ts copies)
+  const body = [I.get(0), I.i32(2), I['i32.lt_u'], I.if('i32'), I.get(0), I.else, I.loop(),
+    I.get(0), I.i32(1), I['i32.sub'], I.call(0), I.get(1), I['i32.add'], I.set(1),
+    I.get(0), I.i32(2), I['i32.sub'], I.tee(0), I.i32(1), I['i32.gt_u'], I.br_if(0), I.end,
+    I.get(0), I.get(1), I['i32.add'], I.end];
+  const bytes = wasm({ types: [[['i32'], ['i32']]], funcs: [{ type: 0, locals: ['i32'], export: 'f', body }] });
+  const run = (retdup: boolean, n: number) => {
+    const rt = new EmuRuntime();
+    const inst = rt.instantiate(compileRv32Image(bytes, { retdup }).image, () => undefined);
+    const i0 = rt.m.counters.insts;
+    const r = rt.call(func(inst, 'f'), [BigInt(n)]);
+    return { r, insts: rt.m.counters.insts - i0 };
+  };
+  assert.deepEqual(run(true, 20).r, [6765n]);
+  assert.deepEqual(run(false, 20).r, [6765n]);
+  // f(1): a frameless return is a handful of instructions; with the frame, the stack check and saves come first
+  assert.ok(run(true, 1).insts < 8, `f(1) ran ${run(true, 1).insts} instructions`);
+  assert.ok(run(false, 1).insts > run(true, 1).insts);
+});
+
+test('stores of the constant 0 store x0, results unchanged', () => {
+  // clear(p): 32-, 8- and 16-bit stores of 0 at p, p + 5, p + 6 (and one at the constant address 64); get(a) loads
+  const bytes = wasm({
+    types: [[['i32'], []], [['i32'], ['i32']], [['i32', 'i32'], []]],
+    memory: 1,
+    funcs: [
+      { type: 0, export: 'clear', body: [I.get(0), I.i32(0), I.store(0), I.get(0), I.i32(0), I.store8(5), I.get(0), I.i32(0), I.store16(6), I.i32(0), I.i32(0), I.store(64)] },
+      { type: 1, export: 'get', body: [I.get(0), I.load(0)] },
+      { type: 2, export: 'put', body: [I.get(0), I.get(1), I.store(0)] },
+    ],
+  });
+  const img = compileRv32Image(bytes).image;
+  const words = new Set(Array.from({ length: img.length >> 2 }, (_, i) => new DataView(img.buffer, img.byteOffset).getUint32(4 * i, true)));
+  // sw zero, 0(t6) (0x000fa023) and sb zero, 5(t6) (0x000f82a3): the value register is x0
+  assert.ok(words.has(0x000fa023) && words.has(0x000f82a3), 'no store of x0 in the image');
+  const rt = new EmuRuntime();
+  const inst = instantiate(rt, bytes);
+  for (const a of [4, 8, 12, 64, 68]) rt.call(func(inst, 'put'), [BigInt(a), -1n]);
+  rt.call(func(inst, 'clear'), [8n]);
+  const get = (a: number) => Number(rt.call(func(inst, 'get'), [BigInt(a)])[0]) >>> 0;
+  assert.deepEqual([get(4), get(8), get(12), get(64), get(68)], [0xffffffff, 0, 0xff, 0, 0xffffffff]);
+});

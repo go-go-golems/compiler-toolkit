@@ -75,6 +75,17 @@ const table = [
   I.get(2),
 ].flat();
 const add = (k: number) => [...I.i32(k), ...I['i32.add']];
+// neg(x): for (i = -64; i != 0; i += 4) mem[i + 1024] = mem[i + 1028] + x; return i  (clang's loops count a negative
+// index up to 0 and add the array's end: every i + 1024 wraps modulo 2^32, uniformly, so the range is exact; the two
+// checks merge into one of base i with items 1024 and 1028, and the loop is versioned)
+const neg = [
+  [...I.i32(-64), ...I.set(1)],
+  loop(
+    [...I.get(1), ...add(1024), ...I.get(1), ...add(1028), ...I.load(), ...I.get(0), ...I['i32.add'], ...I.store()],
+    [...I.get(1), ...I.i32(4), ...I['i32.add'], ...I.tee(1), ...I.i32(0), ...I['i32.ne'], ...I.br_if(0)],
+  ),
+  I.get(1),
+].flat();
 const funcs: [name: string, locals: number, body: number[]][] = [
   ['fill', 1, fill],
   ['load', 0, [...I.get(0), ...I.load()]],
@@ -91,6 +102,7 @@ const funcs: [name: string, locals: number, body: number[]][] = [
   ['down', 1, down],
   ['ltu', 1, ltu],
   ['table', 2, table],
+  ['neg', 1, neg],
 ];
 const bytes = wasm({
   types: [[['i32'], ['i32']]],
@@ -109,6 +121,7 @@ const calls: Calls = [
   ['down', 3000], ['load', 3060], ['down', PAGE - 32], ['load', PAGE - 4], ['load', PAGE - 32],
   ['ltu', 4000], ['load', 4104], ['ltu', PAGE - 100], ['load', PAGE - 92], ['load', PAGE - 4],
   ['table', 0], ['table', 250], ['table', 1 << 30],
+  ['fill', 960], ['neg', 5], ['load', 960], ['load', 1020], ['load', 1024],
 ];
 
 const reference = outcomes(compile(bytes), calls);
@@ -125,6 +138,8 @@ test('check optimization on the interpreter: same outcomes, strict mode, valid S
   const kinds = c.ir.fns.flatMap(f => f.values().map(v => v.kind));
   assert.ok(kinds.includes('mem.checks'), 'some checks merged');
   assert.ok(kinds.includes('mem.inbounds'), 'some loops versioned');
+  const negFn = c.ir.fns.find(f => f.values().some(v => v.kind === 'i32.const' && v.attrs.value === 1024))!;
+  assert.ok(negFn.values().some(v => v.kind === 'mem.inbounds'), 'the negative-index loop versioned (a uniformly wrapping range)');
   assert.deepEqual(outcomes(c, calls), reference);
 });
 

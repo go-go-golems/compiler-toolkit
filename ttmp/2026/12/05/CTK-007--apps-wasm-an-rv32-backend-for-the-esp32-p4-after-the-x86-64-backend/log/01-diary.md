@@ -222,3 +222,74 @@ Agent C (P4 bring-up, R0) and the R2 agent (the RV32 backend) finished. I checke
 
 ### Technical details
 - N/A
+
+## Step 4: R3 verified on the board, the result: ours 1.25× native against WAMR AOT's 1.60×
+
+R3 is done (diary 06, Steps 1–9, branch `ctk-007/rv32-board` at 3b01897). The firmware runs our backend's images. On
+the board, ours is 1.25× native (geometric mean over 13 benchmarks) against WAMR AOT's 1.60×, so 0.79× WAMR, and
+faster than WAMR on 11 of 13. The whole spec suite ran on the board, with 2 failures per suite, both `memory_grow`'s
+50 MiB grow on a 32 MiB board. I reran the tests and a board session of my own, and both agree.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1 and Step 3.
+**Assistant interpretation:** Verify R3's board results before reporting them or building on them.
+**Inferred user intent:** "competitive with wazero WASM to riscv32 compiler": on the P4 the comparison is WAMR AOT.
+**Commit (code):** N/A (verification)
+
+### What I did
+- `ctk-007/rv32-board` at 3b01897, clean.
+- `npm test` (the agent had not rerun it after its last changes): rv32 28/28, toolkit 32/32 twice, wasm 142/142
+  twice.
+- `scripts/72-r3-firmware.sh engines` (incremental build), then `p4.ts ours-build`: 13 images.
+- Board session 1, lease `coordinator` 01:31:29–01:32:12:
+  - `72-r3-firmware.sh engines --flash`: "Wrote 811376 bytes … at 0x00010000", "Hash of data verified";
+  - `npm run spec:rv32-board -- v2 i32 i64 traps linking`: "v2: 1031 passed, 0 failed, 4 skipped … scripts failing:
+    none".
+- Board session 2, lease 01:32:22–01:33:53: flashed again, then `p4.ts ours NAME N 1 5` and `p4.ts engine wamr-aot
+  NAME N 1 5`. Median Mcycles, mine (the agent's table), checksums agree in every run:
+
+  | | ours | WAMR AOT |
+  |---|---:|---:|
+  | fib 48 | 451.4 (451.4) | 1068.0 (1068.3) |
+  | quicksort 58 | 464.6 (464.7) | 880.6 (880.6) |
+  | xorshift64 10M | 411.5 (411.5) | 366.3 (366.3) |
+
+  Our cycle counts vary by under 0.1 % between runs, so the board measures far more precisely than the laptop.
+
+### Why
+- The board numbers are the result the user asked for: they decide whether the RV32 compiler is competitive.
+
+### What worked
+- Every board number reproduced.
+
+### What didn't work
+- My first board session ran the benchmarks as `$P ours …` with `P="node --conditions=ctk-source …"`. zsh does
+  not split the parameter, so each failed with `(eval):1: no such file or directory: node --conditions=ctk-source
+  apps/wasm/p4/host/p4.ts`. The second session used a shell function.
+- The first command after the reset (`p4.ts info`) got `#ERR unknown command: ÿ`: a 0xFF byte on the line after
+  reset. It was harmless; later commands worked.
+
+### What I learned
+- zsh: use functions, not parameters, for commands with arguments (the third word-splitting slip tonight).
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- The R3 agent recorded a slip (diary 06): it started a full v2 spec run, an incremental `ninja -j4` and a
+  3-script check 33 s after the phase 3 agent took the timing lock for its final table (2026-12-06-f). That table
+  may be perturbed. My spot check of five benchmarks agreed within 3 % on the geometric mean (CTK-006 diary,
+  Step 7). I rerun the whole table on a quiet machine (CTK-006 diary, next step).
+- The cycle model overestimates the f64 benchmarks by 1.64–2.02×: the model runs the toolchain's libgcc soft-float,
+  while the board calls the ROM's.
+
+### What should be done in the future
+- R4: phase 3's IR passes (check elimination, unrolling) in the RV32 pipeline; i64 multiply (xorshift64, where we
+  lose to WAMR); fannkuch, crc32 and sha256; the model's f64 helper costs.
+- The vault report for CTK-006's phase 4 (RV32), which covers R0–R3.
+
+### Code review instructions
+- The table: `apps/wasm/bench/results/2026-12-06-picocalc-p4-ours.md` on `ctk-007/rv32-board`.
+
+### Technical details
+- N/A

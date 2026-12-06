@@ -2,7 +2,9 @@
  * three, Hoare partition, insertion sort below 16 elements, recursion on the smaller part and a loop on the larger. */
 #include "bench.h"
 
+#ifndef LEN /* -DLEN=... picks another length (CTK-007: 32 Ki elements fit the P4's L2) */
 #define LEN (1u << 18)
+#endif
 
 static uint32_t a[LEN];
 

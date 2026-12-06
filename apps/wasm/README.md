@@ -53,6 +53,22 @@ runtime's signal handler turns into traps. The checked build inserts `mem.check`
 wasm IR with an `eval`, so `npm run spec -- --legalize bounds` checks the pass on the interpreter); the RV32 backend
 will rely on it.
 
+## Compiling to RV32 and running on the emulator
+
+The RV32 backend (for the ESP32-P4: RV32IMFC, ilp32f) turns a module into a `packages/rv32` code image: bounds checks
+on every access, the RV32 legalization (`src/rv32/`), selection, the shared allocator, emission through
+`packages/rv32`'s assembler. `src/backend/rv32/emu.ts` instantiates and runs images on `packages/rv32`'s emulator,
+with libgcc's and newlib's helper routines linked once by `tools/rv32-helpers.ts` (which needs ESP-IDF's toolchain;
+its output `src/backend/rv32/helpers-lib.ts` is checked in, so nothing else does).
+
+```sh
+npm run spec:rv32-emu                  # the whole spec suite on the emulator (v1, v2), one machine per script
+npm run spec:rv32-emu -- v2 bulk       # some scripts
+```
+
+From TypeScript: `compileRv32Image(bytes, opts)` (`src/backend/rv32/compile.ts`, no node APIs) and `new
+EmuRuntime()` (`instantiate`, `call`). The runtime ABI is CTK-007's `reference/02-the-rv32-runtime-abi.md`.
+
 ## The pieces
 
 | file | what it does |
@@ -69,6 +85,7 @@ will rely on it.
 | `src/backend/abi.ts` | the runtime ABI: context layout, function objects, tables, trap codes |
 | `src/backend/x64/` | x86-64: machine ops (`ir.ts`), selection with `tk.lower` (`select.ts`), emission (`emit.ts`), module entries and descriptor (`module.ts`) |
 | `src/backend/compile.ts` | the pipeline: bytes to assembler text |
+| `src/backend/rv32/` | RV32: machine ops (`ir.ts`), target (`target.ts`), selection (`select.ts`), emission (`emit.ts`), images (`module.ts`), the pipeline (`compile.ts`), the ABI (`abi.ts`), the emulator runtime (`emu.ts`), the helper library (`helpers-lib.ts`, generated) |
 | `src/native/` | the runtime library (`runtime.c`), the spec host (`host.c`), `cc` invocations (`build.ts`), the benchmark build (`bench.ts`) |
 | `src/spec/native.ts` | the spec scripts on native code, one host process per script |
 | `src/cli.ts` | the command line above |

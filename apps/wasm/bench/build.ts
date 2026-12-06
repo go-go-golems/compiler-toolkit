@@ -6,7 +6,6 @@
 //   out/<name>.novec.so      the same without auto-vectorization (-fno-vectorize -fno-slp-vectorize)
 //   out/<name>.selftest.so   the native build with -DBENCH_SELFTEST, for the known-answer tests
 //   out/bench-native         the native driver (driver/native.c)
-//   out/bench-wazero         the wazero harness (wazero/), built offline from the Go module cache
 //
 // Then it checks each module's imports and exports and runs the self-tests.
 //
@@ -20,7 +19,9 @@ import { fileURLToPath } from 'node:url';
 import { benchmarks } from './benchmarks.ts';
 
 export const benchDir = dirname(fileURLToPath(import.meta.url));
-export const outDir = join(benchDir, 'out');
+/** where build() writes unless told otherwise (tools/bench gives its own directory) */
+export const defaultOut = join(benchDir, 'out');
+export const outDir = defaultOut;
 
 /** Compiles to a wasm32 object. clang 18's default wasm CPU ("generic") enables sign-ext and mutable-globals only. */
 export const wasmCflags = ['--target=wasm32', '-O2', '-nostdlib'];
@@ -33,7 +34,13 @@ export const wasmLdflags = ['-flavor', 'wasm', '--no-entry', '--export=bench_run
  * call the compiler invents (memcpy, memset) must bind to the benchmark's own definitions, as in the wasm module;
  * `-fno-math-errno`, which is wasm32's default, so that sqrt is one instruction with no errno branch.
  */
-export const nativeCflags = ['-O2', '-fPIC', '-shared', '-nostdlib', '-fno-math-errno', '-Wl,-z,defs'];
+export const nativeCflags = [
+  '-O2', '-fPIC', '-shared', '-nostdlib', '-fno-math-errno', '-Wl,-z,defs',
+  // AArch64 has fused multiply-add in its base set, and clang contracts a*b+c into it by default (gcc across statements
+  // too): the f64 checksums would then differ from wasm's, which has no fused multiply-add. x86-64's baseline has no
+  // FMA, so the flag would change nothing there and is left out.
+  ...(process.arch === 'arm64' ? ['-ffp-contract=off'] : []),
+];
 /** The scalar native build: the wasm modules use no SIMD, so this is the fairer upper bound. */
 export const novecCflags = [...nativeCflags, '-fno-vectorize', '-fno-slp-vectorize'];
 export const warnings = ['-Wall', '-Wextra', '-Werror'];
@@ -41,14 +48,11 @@ export const warnings = ['-Wall', '-Wextra', '-Werror'];
 export interface Tools {
   readonly clang: string;
   readonly rustLld: string;
-  readonly go: string;
 }
 
 export interface ToolVersions {
   readonly clang: string;
   readonly rustLld: string;
-  readonly go: string;
-  readonly wazero: string;
   readonly node: string;
 }
 
@@ -57,7 +61,7 @@ export function findRustLld(): string {
   const fromEnv = process.env['RUST_LLD'];
   if (fromEnv) return fromEnv;
   const root = join(homedir(), '.rustup', 'toolchains');
-  const rel = join('lib', 'rustlib', 'x86_64-unknown-linux-gnu', 'bin', 'rust-lld');
+  const rel = join('lib', 'rustlib', `${process.arch === 'arm64' ? 'aarch64' : 'x86_64'}-unknown-linux-gnu`, 'bin', 'rust-lld');
   const toolchains = existsSync(root) ? readdirSync(root).sort() : [];
   const ordered = [...toolchains.filter((t) => t.startsWith('stable-')), ...toolchains];
   for (const t of ordered) {
@@ -68,7 +72,7 @@ export function findRustLld(): string {
 }
 
 export function findTools(): Tools {
-  return { clang: process.env['CLANG'] ?? 'clang', rustLld: findRustLld(), go: process.env['GO'] ?? 'go' };
+  return { clang: process.env['CLANG'] ?? 'clang', rustLld: findRustLld() };
 }
 
 /** Runs a command; on failure, throws with its output. */
@@ -88,13 +92,9 @@ export function run(
 }
 
 export function toolVersions(tools: Tools): ToolVersions {
-  const goMod = readFileSync(join(benchDir, 'wazero', 'go.mod'), 'utf8');
-  const wazero = /github\.com\/tetratelabs\/wazero (v\S+)/.exec(goMod)?.[1] ?? 'unknown';
   return {
     clang: run(tools.clang, ['--version']).split('\n')[0]!.trim(),
     rustLld: `${run(tools.rustLld, ['-flavor', 'wasm', '--version']).trim()} (${tools.rustLld})`,
-    go: run(tools.go, ['version']).trim(),
-    wazero,
     node: process.version,
   };
 }
@@ -158,6 +158,8 @@ function checkModule(path: string): void {
 
 export interface BuildOptions {
   readonly only?: readonly string[];
+  /** the output directory (default: out/ here) */
+  readonly out?: string;
   readonly log?: (line: string) => void;
 }
 
@@ -169,6 +171,8 @@ export interface BuildResult {
 
 export function build(opts: BuildOptions = {}): BuildResult {
   const log = opts.log ?? ((line: string) => process.stderr.write(`${line}\n`));
+  const outDir = opts.out ?? defaultOut;
+  mkdirSync(outDir, { recursive: true });
   const tools = findTools();
   const versions = toolVersions(tools);
   const names = benchmarks.map((b) => b.name).filter((n) => !opts.only || opts.only.includes(n));
@@ -196,11 +200,7 @@ export function build(opts: BuildOptions = {}): BuildResult {
   log(`build: ${names.length} benchmarks → ${outDir}`);
 
   run(tools.clang, ['-O2', ...warnings, '-o', join(outDir, 'bench-native'), join(benchDir, 'driver', 'native.c')]);
-  run(tools.go, ['build', '-o', join(outDir, 'bench-wazero'), '.'], {
-    cwd: join(benchDir, 'wazero'),
-    env: { ...process.env, GOFLAGS: '-mod=mod', GOPROXY: 'off' },
-  });
-  log('build: bench-native, bench-wazero');
+  log('build: bench-native');
 
   for (const name of names) {
     const out = run(join(outDir, 'bench-native'), [join(outDir, `${name}.selftest.so`), '--selftest']);

@@ -1597,6 +1597,23 @@ class Sema {
       case '__builtin_trap':
         n(0);
         return mk('trap', [], T.void);
+      case '__builtin_setjmp': {
+        // setjmp.h's setjmp (and GCC's builtin, whose buffer of 5 words holds ctk-c's jmp_buf): codegen makes its
+        // statement's rest a landing site of the basic-block scheme, so the function uses that scheme
+        n(1);
+        if (!this.fn) return fail(pos, 'setjmp outside a function');
+        const env = this.value(args[0]);
+        if (env.type.k !== 'ptr') fail(pos, `the argument of setjmp must be a jmp_buf (a pointer), not '${typeStr(env.type)}'`);
+        this.fn.needsCfg = true;
+        return mk('setjmp', [this.convert(env, VOIDP)], T.int);
+      }
+      case '__builtin_longjmp': {
+        // the library's longjmp, and GCC's builtin (whose value must be 1; any value is taken here)
+        n(2);
+        const env = this.value(args[0]);
+        if (env.type.k !== 'ptr') fail(pos, `the first argument of longjmp must be a jmp_buf (a pointer), not '${typeStr(env.type)}'`);
+        return mk('longjmp', [this.convert(env, VOIDP), val(1, T.int)], T.void);
+      }
       case '__builtin_abort':
         n(0);
         return this.opts.hosted ? this.libCall('abort', [], pos) : mk('trap', [], T.void);
@@ -1646,6 +1663,14 @@ class Sema {
       case '__builtin_alloca':
         n(1);
         return mk('alloca', [val(0, SIZE_T)], VOIDP);
+      case '__builtin_frame_address': {
+        // level 0 only: the function's place on the shadow stack (the stack pointer, which its frame and its allocas
+        // are below). QuickJS compares it with a limit to stop deep recursion (CONFIG_STACK_CHECK)
+        n(1);
+        const c = constValue(this.value(args[0]));
+        if (!c || c.k !== 'int' || c.v !== 0n) fail(args[0].pos ?? pos, '__builtin_frame_address supports only level 0');
+        return mk('frame_address', [], VOIDP);
+      }
       case '__builtin_classify_type': {
         // GCC's type classes (typeclass.h) of the argument's type, after array and function decay; not evaluated
         n(1);

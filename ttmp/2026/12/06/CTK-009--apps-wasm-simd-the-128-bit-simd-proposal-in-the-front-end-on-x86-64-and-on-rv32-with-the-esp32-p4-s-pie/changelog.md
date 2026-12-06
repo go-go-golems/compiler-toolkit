@@ -29,3 +29,7 @@
   `abi.ts`, `module.ts` and the emulator runtime; the RV32 emulator spec host compares v128 results lane by lane.
 - Both RV32 engines pass v2 52811, 0 failed, nothing unsupported; non-SIMD images byte-identical.
 - Tests `test/rv32-simd.test.ts`, `test/simd-harness.ts`; scripts 04-07.
+
+## 2026-12-06
+
+Closed by CTK-016 (repository cleanup, 2026-12-06): the work is merged (PR #9). Open items in tasks.md stay as ideas for later tickets.

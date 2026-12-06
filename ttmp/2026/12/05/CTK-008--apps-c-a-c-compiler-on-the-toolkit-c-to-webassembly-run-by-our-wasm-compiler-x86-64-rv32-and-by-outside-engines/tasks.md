@@ -55,8 +55,8 @@
 - [x] Pass: strength reduction of addresses (sr.ts) in loops whose condition does not read the index; quicksort 1.241 -> 1.106 of clang on the model
 - [ ] fannkuch's flip loop (20 instructions against clang's 14): the condition reads both indexes, so SR leaves it; the rest is the backend's (the check bound and the host address computed again per access)
 - [x] GCC torture on rv32emu: 1453 pass (natively 1455); 20021120-1 and pr55875 make apps/wasm's RV32 backend throw at every ctk-c configuration, -O0 included (scripts/26-rv32-backend-failures.ts)
-- [ ] apps/wasm RV32 backend: regalloc "no register left for a value that cannot be spilled" (torture 20021120-1) — for the backend's owner
-- [ ] apps/wasm opt/checks.ts versionOne: a hoisted check missing from the cloned loop (torture pr55875) — for the backend's owner
+- [x] apps/wasm RV32 backend: regalloc "no register left for a value that cannot be spilled" (torture 20021120-1) — for the backend's owner (passes on rv32emu since: torture 1455 on all three engines, CTK-016's gates)
+- [x] apps/wasm opt/checks.ts versionOne: a hoisted check missing from the cloned loop (torture pr55875) — for the backend's owner (passes on rv32emu since: torture 1455 on all three engines, CTK-016's gates)
 - [x] Board session 3: the final modules (every pass) on the board, 1.054 of clang's cycles (geomean of the 13; 1.178 before C3)
 - [x] Board session 4: quicksort with SR 1.072 of clang (1.187); the board geomean with every pass 1.046
 - [x] Static data smallest first (codegen.ts): binary_trees 1.087 -> 1.004 of clang on the model, 1.092 -> 1.007 on the board (session 5); the board geomean 1.040

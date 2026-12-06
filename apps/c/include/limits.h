@@ -20,4 +20,7 @@
 #define LLONG_MIN (-__LONG_LONG_MAX__ - 1LL)
 #define LLONG_MAX __LONG_LONG_MAX__
 #define ULLONG_MAX (__LONG_LONG_MAX__ * 2ULL + 1ULL)
+/* POSIX (as wasi-libc's): the longest path and file name the C library handles */
+#define PATH_MAX 4096
+#define NAME_MAX 255
 #endif

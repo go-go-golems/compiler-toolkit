@@ -4,7 +4,7 @@
 // exports, segments, the start function and the context layout.
 
 import type { Fn, Module } from '@go-go-golems/compiler-toolkit';
-import { abiHash, assemble, imageOf, utf8 } from '@go-go-golems/rv32';
+import { X, abiHash, assemble, imageOf, utf8 } from '@go-go-golems/rv32';
 import type { Assembled, Func } from '@go-go-golems/rv32';
 import type { Features, Instr, Limits, ValType, WasmModule } from '../../module.ts';
 import { funcTypes, importCount } from '../../module.ts';
@@ -13,6 +13,7 @@ import type { Layout32 } from './abi.ts';
 import { allocate } from '../common/regalloc.ts';
 import type { Allocation } from '../common/regalloc.ts';
 import { splitCriticalEdges } from '../common/edges.ts';
+import { coalesceSlots } from '../common/slots.ts';
 import { emitFunction } from './emit.ts';
 import { rv32Target } from './target.ts';
 
@@ -137,6 +138,8 @@ export interface FunctionStats {
   name: string;
   values: number;
   alloc: Allocation;
+  /** spill slots after coalescing (alloc.slots before) */
+  slots: number;
   frame: number;
 }
 
@@ -161,11 +164,15 @@ export function emitModule(m: WasmModule, mir: Module<any>, layout: Layout32, fe
     splitCriticalEdges(f);
     const n = f.size;
     const alloc = allocate(f, rv32Target);
-    const out = emitFunction(f, funcSymbol(i), alloc.slots, { layout, shareChecks: opts.shareChecks });
+    // spill slots whose contents are never live at once share one, as on x86-64 (all RV32 slots are 4 bytes)
+    const { slots } = coalesceSlots(f, alloc.slots);
+    const out = emitFunction(f, funcSymbol(i), slots, { layout, shareChecks: opts.shareChecks });
     funcs.push(out.func);
-    stats.push({ name: f.name, values: n, alloc, frame: out.frame });
+    stats.push({ name: f.name, values: n, alloc, slots, frame: out.frame });
   });
-  const assembled = assemble(funcs, { base: LINK_BASE, rvc: opts.rvc ?? true });
+  // far branches (over jal's ±1 MiB, in functions larger than that: SQLite's sqlite3VdbeExec) go through t5, which
+  // the allocator never assigns (target.ts) and which no emitted code keeps live into a label (the assembler checks)
+  const assembled = assemble(funcs, { base: LINK_BASE, rvc: opts.rvc ?? true, farScratch: X.t5 });
   const meta = moduleMeta(m, layout, features);
   const image = imageOf(assembled, { abiHash: RV32_ABI_HASH, meta: utf8(JSON.stringify(meta)) });
   return { funcs, assembled, image, meta, stats };

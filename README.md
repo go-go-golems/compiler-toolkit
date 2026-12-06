@@ -10,16 +10,23 @@ A composable compiler toolkit, and compilers built on it.
 | [`apps/query`](apps/query) | Q1, a SQL subset: parsed, optimized (rewrite rules, DPccp join ordering, a cost model), lowered to physical plans and executed. |
 | [`apps/tensor`](apps/tensor) | Tix, tensor index notation (`y[i,j] = sum(k) a[i,k] * b[k,j]`) compiled to CUDA: kernels and their tiled variants, chosen at run time by problem size, that compute the language's meaning bit for bit. |
 | [`apps/typed`](apps/typed) | Typed, a small statically typed language with TypeScript's syntax, compiled to RV32IMF images and run on an emulator. |
-| [`apps/wasm`](apps/wasm) | A WebAssembly compiler: a validating front end that is also the reference interpreter, and an x86-64 backend (register allocation over block parameters, a guard-region runtime) measured against wazero. An RV32 backend for the ESP32-P4 is in progress. |
+| [`apps/wasm`](apps/wasm) | A WebAssembly compiler: a validating front end that is also the reference interpreter, and backends for x86-64 (register allocation over block parameters, a guard-region runtime, SIMD, a loop vectorizer), AArch64 and RV32 (the ESP32-P4). |
 | [`packages/rv32`](packages/rv32) | `@go-go-golems/rv32`: RV32IMFC for the ESP32-P4: an encoder whose bytes equal GNU `as` + `ld`, a disassembler, an emulator, code images and a P4 cycle model. |
+| [`tools/bench`](tools/bench) | The benchmark runner: workloads (apps/wasm's kernels, apps/c's real-world workloads) × builds (clang, gcc, our backend, ctk-c, SIMD) × engines (this machine, the P4 cycle model), in rounds, into one results format. |
+| [`tools/uu`](tools/uu) | The shared machine for gates and timed runs: setup, sync, the gates (`gates.sh`) and the timing protocol (`timed.sh`). |
 
 The repository is an npm-workspaces monorepo. The applications depend on the toolkit through the workspace link, so
 a change to the toolkit and the application that needs it are built and tested together.
 
 ```sh
-npm install     # once, at the root
-npm test        # every workspace's tests
+npm install                        # once, at the root
+npm run spec:fetch -w apps/wasm    # once: the WebAssembly spec suite's test data (a pinned download)
+npm test                           # every workspace's tests
 ```
+
+The full gates (the spec suites on every engine, the C corpora, the benchmarks' checksums) run on the shared machine:
+`tools/uu/sync.sh NAME bash tools/uu/gates.sh` ([`tools/uu`](tools/uu)). Timed runs happen only there, through
+[`tools/bench`](tools/bench).
 
 Everything here is TypeScript, run directly by node (type stripping) in development: node 22.18 or later. The toolkit's
 package is built to JavaScript with declarations, and needs node 22 or later.

@@ -4,16 +4,19 @@
 //
 //   interp   apps/wasm's interpreter: this file run as `11-corpus.ts --interp MODULE.wasm ARGV0` (runWasi)
 //   native   apps/wasm's x86-64 backend (assembler text here, cc links it with the runtime), apps/c's native WASI host
-//   wazero   apps/c/out/wazero-run (built by `npm run build:wazero` in apps/c)
 //   rv32emu  apps/wasm's RV32 backend on packages/rv32's emulator (apps/c/src/rv32emu.ts): this file run as
 //            `11-corpus.ts --rv32emu MODULE.wasm ARGV0` (C3)
+//
+// Each run sees an empty file system of its own (CTK-011: the C library's files go through WASI's path_open): an
+// in-memory one on interp and rv32emu, a fresh directory, removed afterwards, natively. (CTK-016 removed a fourth
+// engine, wazero.) The corpora's default location is $CTK_THIRD_PARTY (THIRD_PARTY below).
 //
 // Corpus files are untrusted input: they are read as text and compiled; only the modules ctk-c makes from them run,
 // and nothing is executed from their directories or written into them. Before each engine's phase the harness waits
 // until no timed benchmark runs on the machine (the machine-sharing rule of the ticket).
 
 import { spawn, execFile } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync, writeSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, writeSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,14 +24,15 @@ import { execFileSync } from 'node:child_process';
 import { compileProgram, CError, decodeSource } from '../../../../../../apps/c/src/index.ts';
 import { fileResolver, libcSources } from '../../../../../../apps/c/src/resolve.ts';
 import { buildWasiHost, NATIVE_OUT } from '../../../../../../apps/c/src/native.ts';
-import { WAZERO_RUN } from '../../../../../../apps/c/src/wazero.ts';
-import { runWasi } from '../../../../../../apps/c/src/wasi.ts';
+import { memFS, runWasi } from '../../../../../../apps/c/src/wasi.ts';
 import { runRv32Emu } from '../../../../../../apps/c/src/rv32emu.ts';
 import { compileWasm } from '../../../../../../apps/wasm/src/backend/compile.ts';
 import { linkArgs } from '../../../../../../apps/wasm/src/native/build.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
-export const ENGINES = ['interp', 'native', 'wazero', 'rv32emu'] as const;
+export const ENGINES = ['interp', 'native', 'rv32emu'] as const;
+/** where the corpora are: $CTK_THIRD_PARTY, or _third_party beside the repository */
+export const THIRD_PARTY = process.env['CTK_THIRD_PARTY'] || resolve(here, '../../../../../../..', '_third_party');
 export type Engine = (typeof ENGINES)[number];
 
 /** one engine's run of one program */
@@ -57,23 +61,25 @@ export interface Compiled {
 // ------------------------------------------------------------------ the interpreter's child process
 if (process.argv[2] === '--interp') {
   const [wasm, ...args] = process.argv.slice(3);
-  const res = runWasi(new Uint8Array(readFileSync(wasm)), { args, write: (fd, b) => writeSync(fd, b) });
+  const res = runWasi(new Uint8Array(readFileSync(wasm)), { args, fs: memFS(), write: (fd, b) => writeSync(fd, b) });
   process.exitCode = res.code;
 }
 if (process.argv[2] === '--rv32emu') {
   const [wasm, ...args] = process.argv.slice(3);
-  const res = runRv32Emu(new Uint8Array(readFileSync(wasm)), { args, write: (fd, b) => writeSync(fd, b) });
+  const res = runRv32Emu(new Uint8Array(readFileSync(wasm)), { args, fs: memFS(), write: (fd, b) => writeSync(fd, b) });
   process.exitCode = res.code;
 }
 
 // ------------------------------------------------------------------ machine sharing
 /** wait until no timed benchmark runs (the ticket's rule: before every heavy run) */
 export async function waitForQuietMachine(): Promise<void> {
+  // on uu, timed runs have CPUs of their own (CTK-011 19-uu-timed.sh), so corpora need not wait: CTK_NO_TIMING_WAIT=1
+  if (process.env['CTK_NO_TIMING_WAIT']) return;
   const marker = join(homedir(), '.cache', 'ctk-timing.active');
   const busy = () => {
     if (existsSync(marker)) return true;
     try {
-      execFileSync('pgrep', ['-f', '^(node [^ ]*bench/run\\.ts|[^ ]*/bench-(native|wazero)( |$))'], { stdio: 'ignore' });
+      execFileSync('pgrep', ['-f', '^(node [^ ]*bench/run\\.ts|[^ ]*/bench-native( |$))'], { stdio: 'ignore' });
       return true;
     } catch {
       return false;
@@ -132,6 +138,17 @@ function run(cmd: string, args: string[], timeout: number): Promise<RunResult> {
   });
 }
 
+/** `f` with a fresh empty directory under `work`, removed afterwards */
+async function inFreshDir<T>(work: string, f: (dir: string) => Promise<T>): Promise<T> {
+  mkdirSync(work, { recursive: true });
+  const dir = mkdtempSync(join(work, 'root-'));
+  try {
+    return await f(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 const execFileP = (cmd: string, args: string[]) =>
   new Promise<string | null>(res => execFile(cmd, args, (e, _o, stderr) => res(e ? String(stderr || e.message).trim() : null)));
 
@@ -168,10 +185,6 @@ export async function runEngine(engine: Engine, mods: Compiled[], argv0: (name: 
     const self = fileURLToPath(import.meta.url);
     return pool(mods, o.jobs, m => (m.wasm ? run(process.execPath, ['--conditions=ctk-source', '--stack-size=4000', self, `--${engine}`, m.wasm, ...argv0(m.name)], t) : Promise.resolve(null)), progress);
   }
-  if (engine === 'wazero') {
-    if (!existsSync(WAZERO_RUN)) throw new Error(`${WAZERO_RUN} is not built (npm run build:wazero in apps/c)`);
-    return pool(mods, o.jobs, m => (m.wasm ? run(WAZERO_RUN, [m.wasm, ...argv0(m.name)], t) : Promise.resolve(null)), progress);
-  }
   // native: assembler text here (one at a time: it is this process's work), links and runs in the pool
   const host = buildWasiHost(NATIVE_OUT);
   return pool(
@@ -188,7 +201,7 @@ export async function runEngine(engine: Engine, mods: Compiled[], argv0: (name: 
       }
       const err = await execFileP(process.env['CC'] || 'cc', linkArgs(asm, so, NATIVE_OUT));
       if (err) return { code: null, signal: null, timedOut: false, stdout: '', stderr: `native link: ${err.split('\n')[0]}` };
-      return run(host, [so, ...argv0(m.name)], t);
+      return inFreshDir(o.work, dir => run(host, ['--dir', dir, so, ...argv0(m.name)], t));
     },
     progress,
   );

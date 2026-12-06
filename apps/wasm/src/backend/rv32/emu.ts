@@ -420,10 +420,14 @@ export class EmuRuntime {
     });
   }
 
-  /** a host function: a function object whose code is a hook that runs `fn` on the bits of the arguments */
+  /**
+   * a host function: a function object whose code is a hook that runs `fn` on the bits of the arguments. Arguments
+   * past the registers are where the caller stored them, at its sp (the hook is entered by the call, which leaves sp
+   * as it was), as `call` puts them for a function it calls (WASI's path_open, CTK-011: 9 parameters, two i64)
+   */
   hostFunc(type: FuncType, fn: (args: bigint[]) => bigint[] = () => []): number {
     const at = this.hook(`host${this.hooks.size}`, mm => {
-      const args = this.readValues(type.params, (cls, i) => (cls === 'f' ? mm.f[10 + i] : mm.x[10 + i]) >>> 0, false);
+      const args = this.readValues(type.params, (cls, i) => (cls === 'f' ? mm.f[10 + i] : mm.x[10 + i]) >>> 0, mm.x[2] >>> 0);
       const res = fn(args);
       this.writeValues(type.results, res, 'reg');
       mm.ret();
@@ -674,7 +678,7 @@ export class EmuRuntime {
     return inst;
   }
 
-  /** the spectest host module (wazero's spectest.wat): globals 666, a table, a memory, print functions */
+  /** the spectest host module (the spec interpreter's): globals 666, a table, a memory, print functions */
   spectest(): Map<string, Extern32> {
     const ex = new Map<string, Extern32>();
     const g = (name: string, type: ValType, v: bigint) => ex.set(name, { kind: 'global', value: this.newGlobal(type, false, v) });

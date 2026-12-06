@@ -400,22 +400,25 @@ export const combineStores = tk
   .about('four byte stores of a little-endian word become one i32.store')
   .each((v: Node) => {
     if (v.kind !== 'seq' || v.args.length < 4) return;
-    const out: Node[] = [];
-    let changed = false;
+    // the statements, with each run of four byte stores replaced by its word (in `words`: a tree value is never
+    // asked for a property it does not have, which the toolkit's checked mode, TK_CHECKS=1, reports as an error)
+    const out: (Node | { p: Node; off: number; v: Node })[] = [];
+    const words = new Set<object>();
     for (let i = 0; i < v.args.length; i++) {
       const w = i + 4 <= v.args.length ? leStore(v.args.slice(i, i + 4)) : null;
       if (w) {
-        out.push({ ...w, store: true } as unknown as Node);
+        out.push(w);
+        words.add(w);
         i += 3;
-        changed = true;
       } else out.push(v.args[i]);
     }
-    if (!changed) return;
+    if (!words.size) return;
     v.replaceWith((b: any) =>
       b.seq(
         ...out.map(x => {
-          const w = x as unknown as { store?: boolean; p: Node; off: number; v: Node };
-          return w.store ? b['i32.store'](w.p, w.v, { offset: w.off, align: 0 }) : x;
+          if (!words.has(x)) return x;
+          const w = x as { p: Node; off: number; v: Node };
+          return b['i32.store'](w.p, w.v, { offset: w.off, align: 0 });
         }),
       ),
     );
@@ -444,7 +447,8 @@ export interface OptOptions {
 }
 
 /**
- * the invariants of a function's tree, which emission relies on: every branch names a label that is open around it,
+ * the invariants of a function's tree, which emission relies on: every branch (and every call's unwinding pad, which
+ * emission turns into a branch) names a label that is open around it,
  * an `if` has a condition and two `seq` arms, and no value is used twice (it is a tree)
  */
 export function checkTree(root: Node, where: string): void {
@@ -462,6 +466,8 @@ export function checkTree(root: Node, where: string): void {
       if (!open.includes(a.label)) bad(v, `label ${a.label} is not open`);
     } else if (v.kind === 'br_table') {
       for (const l of [...a.labels, a.dflt]) if (!open.includes(l)) bad(v, `label ${l} is not open`);
+    } else if ((v.kind === 'call' || v.kind === 'call_indirect') && typeof a.unwind === 'number') {
+      if (!open.includes(a.unwind)) bad(v, `unwinding pad ${a.unwind} is not open`);
     }
     if (v.kind === 'if') {
       if (v.args.length !== 3 || v.args[1].kind !== 'seq' || v.args[2].kind !== 'seq') bad(v, 'an if needs a condition and two seq arms');

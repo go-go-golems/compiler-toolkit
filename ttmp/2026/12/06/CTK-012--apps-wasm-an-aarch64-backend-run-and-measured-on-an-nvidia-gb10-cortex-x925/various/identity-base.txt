@@ -1,0 +1,78 @@
+binary_trees.simd.wasm x86-64 default: 79e605c5bf0dd9c1efd94336
+binary_trees.simd.wasm x86-64 checked: fad3a07ada01fd6151dacb5f
+binary_trees.simd.wasm rv32: 7045ede358308e339d893d90
+binary_trees.wasm x86-64 default: 79e605c5bf0dd9c1efd94336
+binary_trees.wasm x86-64 checked: fad3a07ada01fd6151dacb5f
+binary_trees.wasm rv32: 7045ede358308e339d893d90
+chacha20.simd.wasm x86-64 default: 79c47bdb0131013e9d33113d
+chacha20.simd.wasm x86-64 checked: 5b12f44d478d215439d2ce3d
+chacha20.simd.wasm rv32: 3ef2378c5b4f39bf77b6174e
+chacha20.wasm x86-64 default: 3a3b3993c729a2a55d1cd373
+chacha20.wasm x86-64 checked: 88e02472f266bd499dce7165
+chacha20.wasm rv32: ef056a43ff355727da68a12a
+crc32.simd.wasm x86-64 default: 11810a18580e03d45ec87b49
+crc32.simd.wasm x86-64 checked: 1d40549a062c47e905f4ef6c
+crc32.simd.wasm rv32: 2ab4c48584f8b0c0c7d11424
+crc32.wasm x86-64 default: d185a3aa0a8997b45785647a
+crc32.wasm x86-64 checked: 7198e3b6eba1f6206a075a40
+crc32.wasm rv32: e39e762b5cd70ebdb532cd63
+fannkuch.simd.wasm x86-64 default: b3fdaced4ab3367938ecd3fd
+fannkuch.simd.wasm x86-64 checked: 7b54744f24d7252cb99ebfaf
+fannkuch.simd.wasm rv32: 320179f12867a2d875c4d716
+fannkuch.wasm x86-64 default: 6b78a9d6958946eca6983f51
+fannkuch.wasm x86-64 checked: 6c785434eea8fe65cb486e4a
+fannkuch.wasm rv32: 3985e8d46d850406a15c21f7
+fib.simd.wasm x86-64 default: e34bac7ec41e3ad8ef33e2ff
+fib.simd.wasm x86-64 checked: e34bac7ec41e3ad8ef33e2ff
+fib.simd.wasm rv32: 36ebbae90ddb4f9e0cbf732e
+fib.wasm x86-64 default: e34bac7ec41e3ad8ef33e2ff
+fib.wasm x86-64 checked: e34bac7ec41e3ad8ef33e2ff
+fib.wasm rv32: 36ebbae90ddb4f9e0cbf732e
+jacobi2d.simd.wasm x86-64 default: 5eb8a1106af4c1dd98b2ac89
+jacobi2d.simd.wasm x86-64 checked: e8fd744bda430f60c72f3120
+jacobi2d.simd.wasm rv32: dcd8dc7fbb3d43df58f6c575
+jacobi2d.wasm x86-64 default: 1efaff66de089f4ba77e2e42
+jacobi2d.wasm x86-64 checked: 71b5624a7e199b14fffc62d9
+jacobi2d.wasm rv32: 0ff21729bac69465fbb7e8d9
+mandelbrot.simd.wasm x86-64 default: 2ac000aedd36f40ec995a112
+mandelbrot.simd.wasm x86-64 checked: 2ac000aedd36f40ec995a112
+mandelbrot.simd.wasm rv32: 005bc6001faf7dfc2def3c05
+mandelbrot.wasm x86-64 default: 2ac000aedd36f40ec995a112
+mandelbrot.wasm x86-64 checked: 2ac000aedd36f40ec995a112
+mandelbrot.wasm rv32: 005bc6001faf7dfc2def3c05
+matmul.simd.wasm x86-64 default: ebd7e84d520a1547a699c50d
+matmul.simd.wasm x86-64 checked: 156a8783cbbf8001476125fc
+matmul.simd.wasm rv32: eed76e344f53c3168b5b690e
+matmul.wasm x86-64 default: 80ebba033193510f013f0c9c
+matmul.wasm x86-64 checked: a5e067df486a3e1aa48f7398
+matmul.wasm rv32: 9c908592b23a800015126ac7
+nbody.simd.wasm x86-64 default: 46cb2ab7d0ba2973730a73dc
+nbody.simd.wasm x86-64 checked: 6e97035d2551e4eaf23d6110
+nbody.simd.wasm rv32: f8748badf3f5f347213ef24f
+nbody.wasm x86-64 default: a45a707e4415d9e5a2e49e19
+nbody.wasm x86-64 checked: 768917064a5493c60ad76934
+nbody.wasm rv32: 56b41f5c06dbcb31f84f922b
+quicksort.simd.wasm x86-64 default: 5ec47b8a8cbfc6cef2a7523c
+quicksort.simd.wasm x86-64 checked: 82130c1905578d77b5c9a73e
+quicksort.simd.wasm rv32: 9b911bbe9cf1452ba8d5245a
+quicksort.wasm x86-64 default: 93f9f83170a70d07b1006694
+quicksort.wasm x86-64 checked: 5a5830976c09847df23c1bd2
+quicksort.wasm rv32: 92328fece047f8d0beeb4e52
+sha256.simd.wasm x86-64 default: 8bde042b4d301fddb3217969
+sha256.simd.wasm x86-64 checked: b1fdd31d3ae21b0af97c21e7
+sha256.simd.wasm rv32: 3b26add776dacaf690f2e0ff
+sha256.wasm x86-64 default: 28f1bc174c655fa6d9f75789
+sha256.wasm x86-64 checked: 58f80f5e249faf0d6212b8dc
+sha256.wasm rv32: ea1ba7bd10b73596867549a7
+sieve.simd.wasm x86-64 default: bab66b9f7aeaefbd7170fc5e
+sieve.simd.wasm x86-64 checked: 6f70ab5ca4f75df2659f09fa
+sieve.simd.wasm rv32: 18129b9c3f7be9921ae9dffa
+sieve.wasm x86-64 default: 3f541d40a2c75922e9163141
+sieve.wasm x86-64 checked: 613e008b10808cc0fa25ca00
+sieve.wasm rv32: f83835edb6872031bbe7eac0
+xorshift64.simd.wasm x86-64 default: f55a7d2222f9eb57c9f53058
+xorshift64.simd.wasm x86-64 checked: f55a7d2222f9eb57c9f53058
+xorshift64.simd.wasm rv32: 3386cf377decba6bbf2305d6
+xorshift64.wasm x86-64 default: f55a7d2222f9eb57c9f53058
+xorshift64.wasm x86-64 checked: f55a7d2222f9eb57c9f53058
+xorshift64.wasm rv32: 3386cf377decba6bbf2305d6

@@ -19,3 +19,15 @@ Use docmgr commands to manage this workspace:
 - Add documents: `docmgr doc add --ticket CTK-008 --doc-type design-doc --title "My Design"`
 - Import sources: `docmgr import file --ticket CTK-008 --file /path/to/doc.md`
 - Update metadata: `docmgr meta update --ticket CTK-008 --field Status --value review`
+
+## Superseded scripts (CTK-016)
+
+These scripts stay as the record of how this ticket worked; `tools/bench` replaced the benchmark ones:
+
+- `03-bench-checksums.ts`, `05-bench-native.ts`, `06-bench-expected.ts` (ctk-c's and clang's benchmark modules and
+  their checksums): `node --conditions=ctk-source tools/bench/bench.ts check` (every build, `ctkc` included, against
+  clang's checksums) and `run --builds ctkc,…`.
+- `20-bench-images.ts` (RV32 images of the benchmarks): `tools/bench/bench.ts run --engines p4model --builds ours,ctkc`
+  on the P4 cycle model; `22-board-bench.ts` (the board itself) has no replacement: the board runs are apps/wasm/p4's.
+- `11-corpus.ts`, `12-c-testsuite.ts`, `13-gcc-torture.ts` are still the corpus runners of `tools/uu/gates.sh`
+  (CTK-016 removed their wazero engine and made `$CTK_THIRD_PARTY` their default corpus location).

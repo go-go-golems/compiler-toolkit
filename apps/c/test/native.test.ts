@@ -37,7 +37,8 @@ test('the libc programs on the native engine', { skip }, async t => {
         const r = compileProgram([{ path: file, text: readFileSync(file, 'utf8') }], { resolve: fileResolver([], { hosted: true }), libc: libcSources() });
         const so = join(work, p.replace(/\.c$/, '.so'));
         compileNative(r.bytes, so);
-        const res = runNative(host, so, testArgs(file), { stdin: testStdin(file) });
+        const root = mkdtempSync(join(work, 'root-'));
+        const res = runNative(host, so, testArgs(file), { stdin: testStdin(file), dir: root });
         assert.equal(res.signal, null);
         assert.equal(formatRun(res.stdout, res.stderr, res.code), readFileSync(file.replace(/\.c$/, '.expected'), 'latin1'));
       });

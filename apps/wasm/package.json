@@ -2,7 +2,7 @@
   "name": "@go-go-golems/ctk-wasm",
   "version": "0.1.0",
   "private": true,
-  "description": "A WebAssembly compiler on the compiler toolkit: decoder, validator, SSA translation to the wasm IR (every op with an eval), spec suite runner; x86-64 backend to come",
+  "description": "A WebAssembly compiler on the compiler toolkit: decoder, validator, SSA translation to the wasm IR (every op with an eval), spec suite runner; x86-64, AArch64 and RV32 backends",
   "license": "MIT",
   "type": "module",
   "exports": {
@@ -26,13 +26,14 @@
   "scripts": {
     "check": "tsc -p tsconfig.json",
     "test": "npm run check && node --conditions=ctk-source --test test/*.test.ts && TK_CHECKS=1 node --conditions=ctk-source --test test/*.test.ts",
+    "spec:fetch": "node src/spec/data.ts",
     "spec": "node --conditions=ctk-source --stack-size=4000 src/spec/main.ts",
     "spec:native": "node --conditions=ctk-source --stack-size=4000 src/spec/main.ts --native",
+    "spec:a64": "node --conditions=ctk-source --stack-size=4000 src/spec/main.ts --a64",
     "spec:rv32": "node --conditions=ctk-source --stack-size=4000 src/spec/main.ts --rv32",
     "spec:rv32-emu": "node --conditions=ctk-source --stack-size=4000 src/spec/main.ts --rv32-emu",
     "spec:rv32-board": "node --conditions=ctk-source --stack-size=4000 src/spec/main.ts --rv32-board",
-    "wasm": "node --conditions=ctk-source src/cli.ts",
-    "bench:build": "node --conditions=ctk-source --stack-size=4000 src/native/bench.ts"
+    "wasm": "node --conditions=ctk-source src/cli.ts"
   },
   "dependencies": {
     "@go-go-golems/compiler-toolkit": "0.2.0",

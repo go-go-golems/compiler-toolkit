@@ -9,7 +9,8 @@
 //     definition in a user unit overrides one in a library unit (an archive member is only pulled in when needed);
 //   - tentative definitions (`int x;`) merge with each other and with one initialized definition (as -fcommon);
 //   - a function and a variable of the same name, or two declarations with different wasm signatures, are errors
-//     (`main` excepted: _start calls it with (argc, argv) whatever it takes, see codegen's `call`).
+//     (`main` excepted: _start calls it with (argc, argv) whatever it takes, see codegen's `call`), unless one is the
+//     program's and the other the library's: then they are two symbols, the library's used by the library only.
 //
 // The units themselves are never modified: the canonical symbols are fresh objects, so a library's analyzed units can
 // be cached and linked into many programs.
@@ -62,6 +63,19 @@ export function link(inputs: LinkInput[]): Program {
   for (const { unit, lib } of inputs) {
     for (const s of unit.funcSyms) add(s, lib);
     for (const s of unit.globals) add(s, lib);
+  }
+  // A program's variable named like a library function (Embench's statemate: `unsigned long time;`), or a program's
+  // function named like a library variable: the two are different symbols, as with a static library, whose member
+  // defining the name is linked only for the library's own references. Within the program, or within the library, a
+  // function and a variable of one name stay an error.
+  const isFunc = (d: Group['decls'][number]) => d.s.kind === 'func';
+  for (const g of [...groups.values()]) {
+    const user = g.decls.filter(d => !d.lib),
+      lib = g.decls.filter(d => d.lib);
+    if (!user.length || !lib.length || isFunc(user[0]) === isFunc(lib[0])) continue;
+    if (user.some(d => isFunc(d) !== isFunc(user[0])) || lib.some(d => isFunc(d) !== isFunc(lib[0]))) continue;
+    g.decls = user;
+    groups.set(`${g.name}\0lib`, { name: g.name, decls: lib });
   }
   const map = new Map<Sym, Sym>();
   /** the definition of each external name that won, by original symbol */

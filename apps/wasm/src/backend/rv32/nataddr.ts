@@ -54,8 +54,17 @@ export function shareNativeAddresses(fn: Fn<any>): number {
   }
   const movesBetween = (b: AnyBlock, from: number, to: number) => movesIn.get(b)!.some(i => i > from && i < to);
   const dom = tk.std.dominators(fn);
-  /** the blocks on a path from A to B that does not pass through A again (A and B excluded unless B is on a cycle) */
-  const between = (A: AnyBlock, B: AnyBlock): Set<AnyBlock> => {
+  /**
+   * The blocks that a call or reloadmem can reach, starting after A: those reached by one edge or more from a block
+   * that has one and that A reaches without passing through A again, by paths that do not pass through A either. An
+   * access in B (dominated by A) has such a block between it and A, or is in one that is on a cycle through such a
+   * path, exactly when B is among them. Computed once per A (it used to be a search from A and one back from B for
+   * every pair of accesses, which took minutes on functions of thousands of blocks).
+   */
+  const tainted = new Map<AnyBlock, Set<AnyBlock>>();
+  const taintedAfter = (A: AnyBlock): Set<AnyBlock> => {
+    const known = tainted.get(A);
+    if (known) return known;
     const fwd = new Set<AnyBlock>();
     const work = [...(A.succs as AnyBlock[])];
     while (work.length) {
@@ -64,15 +73,16 @@ export function shareNativeAddresses(fn: Fn<any>): number {
       fwd.add(b);
       work.push(...(b.succs as AnyBlock[]));
     }
-    const back = new Set<AnyBlock>();
-    work.push(...(B.preds as AnyBlock[]));
+    const t = new Set<AnyBlock>();
+    for (const c of fwd) if (movesIn.get(c)!.length) work.push(...(c.succs as AnyBlock[]));
     while (work.length) {
       const b = work.pop()!;
-      if (b === A || back.has(b) || !fwd.has(b)) continue;
-      back.add(b);
-      work.push(...(b.preds as AnyBlock[]));
+      if (b === A || t.has(b)) continue;
+      t.add(b);
+      work.push(...(b.succs as AnyBlock[]));
     }
-    return back;
+    tainted.set(A, t);
+    return t;
   };
   const serves = (first: V, v: V): boolean => {
     const A = first.block as AnyBlock;
@@ -80,10 +90,7 @@ export function shareNativeAddresses(fn: Fn<any>): number {
     if (A === B) return !movesBetween(A, at.get(first)!, at.get(v)!);
     if (!dom.dominates(A, B)) return false;
     if (movesBetween(A, at.get(first)!, Infinity) || movesBetween(B, -1, at.get(v)!)) return false;
-    const mid = between(A, B);
-    if (mid.has(B) && movesIn.get(B)!.length) return false;
-    for (const b of mid) if (b !== B && movesIn.get(b)!.length) return false;
-    return true;
+    return !taintedAfter(A).has(B);
   };
   const groups = new Map<V, Group[]>();
   const all: Group[] = [];

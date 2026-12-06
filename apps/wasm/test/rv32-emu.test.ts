@@ -496,3 +496,33 @@ test('native addresses: a pointer loaded through a shared address and then acces
   rt.call(func(inst, 'init'), [256n]);
   assert.deepEqual(rt.call(func(inst, 'f'), [256n]), [1107n]);
 });
+
+test('native addresses across blocks: a memory.grow on a path between two accesses separates them, one in a branch that traps does not', () => {
+  // f(p, c) = p[0] + p[4], with a memory.grow(0) in between when c is not 0: on the way to the second access (two
+  // groups of one access each, so no nat), or followed by unreachable (it reaches no access: one group, one nat).
+  const grow = [0x41, 0x00, 0x40, 0x00, 0x1a]; // i32.const 0; memory.grow 0; drop
+  const f = (trap: boolean) =>
+    wasm({
+      types: [[['i32', 'i32'], ['i32']]],
+      memory: 1,
+      funcs: [
+        {
+          type: 0,
+          export: 'f',
+          body: [I.get(0), I.load(0), I.get(1), I.if(), grow, trap ? I.unreachable : [], I.end, I.get(0), I.load(4), I['i32.add']],
+        },
+      ],
+    });
+  for (const trap of [false, true]) {
+    const bytes = f(trap);
+    compileRv32Image(bytes, { verify: true });
+    const c = compileRv32Image(bytes);
+    const nats = c.mir.fns.flatMap((g: { values(): { kind: string }[] }) => g.values().filter(v => v.kind === 'nat')).length;
+    assert.equal(nats, trap ? 1 : 0, trap ? 'one group' : 'two groups');
+    const rt = new EmuRuntime();
+    const inst = rt.instantiate(c.image, () => undefined);
+    assert.deepEqual(rt.call(func(inst, 'f'), [64n, 0n]), [0n]);
+    if (trap) assert.throws(() => rt.call(func(inst, 'f'), [64n, 1n]), (e: unknown) => e instanceof Trap32);
+    else assert.deepEqual(rt.call(func(inst, 'f'), [64n, 1n]), [0n]);
+  }
+});

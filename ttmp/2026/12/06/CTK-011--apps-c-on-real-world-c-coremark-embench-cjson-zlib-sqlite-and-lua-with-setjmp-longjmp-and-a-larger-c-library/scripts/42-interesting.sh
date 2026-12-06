@@ -24,12 +24,13 @@ opt=${FUZZ_OPT:-1}
 engine=${FUZZ_ENGINE:-interp}
 kind=${FUZZ_KIND:-wrong}
 t=10
+clang=${CLANG:-clang}
 
 # 1. warnings that signal undefined behaviour
 ub='uninitiali[sz]ed|control reaches end|no return statement|should return a value|does not return|return type defaults|type defaults to|type specifier missing|incompatible|from pointer|to pointer|pointer from integer|integer from pointer|without a cast|comparison between pointer and integer|ordered comparison|implicit declaration|implicitly declaring|too few arguments|too many arguments|excess elements|array subscript|array index|is past the end|out of bounds|division by zero|division is undefined|integer overflow|overflow in expression|shift count|shift by|left shift|unsequenced|may be undefined|sequence point|address of (local|stack)|returns address|declaration does not declare|useless type name|conflicting types|redefinition|undefined behavio'
 gcc -c -O1 -Wall -Wextra -Wuninitialized -Wmaybe-uninitialized -I"$rt" "$f" -o /dev/null >gcc.txt 2>&1 || exit 1
 grep -Eqi "$ub" gcc.txt && exit 1
-clang -c -O0 -Wall -Wextra -Wuninitialized -Wsometimes-uninitialized -Wconditional-uninitialized -I"$rt" "$f" -o /dev/null >clang.txt 2>&1 || exit 1
+"$clang" -c -O0 -Wall -Wextra -Wuninitialized -Wsometimes-uninitialized -Wconditional-uninitialized -I"$rt" "$f" -o /dev/null >clang.txt 2>&1 || exit 1
 grep -Eqi "$ub" clang.txt && exit 1
 
 # 2. the sanitizers, and gcc -O0 against -O2
@@ -38,7 +39,7 @@ gcc -O0 -w -fsanitize=undefined,address -fno-sanitize-recover=all -I"$rt" "$f" -
 # it); using it after the function returned is not, and ASan finds that
 ASAN_OPTIONS=detect_stack_use_after_return=1 timeout $t ./san 1 >san.out 2>san.err || exit 1
 grep -q 'runtime error\|Sanitizer' san.err && exit 1
-clang -O0 -w -fsanitize=memory -I"$rt" "$f" -o msan >/dev/null 2>&1 || exit 1
+"$clang" -O0 -w -fsanitize=memory -I"$rt" "$f" -o msan >/dev/null 2>&1 || exit 1
 timeout $t ./msan 1 >msan.out 2>msan.err || exit 1
 gcc -O2 -w -I"$rt" "$f" -o o2 >/dev/null 2>&1 || exit 1
 timeout $t ./o2 1 >o2.out 2>/dev/null || exit 1

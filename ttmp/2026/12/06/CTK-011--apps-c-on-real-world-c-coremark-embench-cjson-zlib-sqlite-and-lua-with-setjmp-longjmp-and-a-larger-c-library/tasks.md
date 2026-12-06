@@ -22,10 +22,15 @@
   - [x] Reduction: `scripts/42-interesting.sh`, `scripts/43-reduce.sh` (end-to-end test pending)
   - [x] Rule checker library (`apps/c/test/rulecheck.ts`), long runs (`scripts/45-rule-check.ts`); finds PR #7's
         if-select bug on this base
-  - [ ] `apps/c/test/rules.test.ts` in `npm test` (after merging ctk-008/c with PR #7's fixes)
-  - [ ] tre on basic-block functions (found by the rule checker): fix in codegen.ts + `test/programs/tre-goto.c`
-        (gates running)
-  - [ ] Csmith batches; triage; reduce; fix
+  - [x] `apps/c/test/rules.test.ts` in `npm test` (merged ctk-008/c with PR #7's fixes: 2f80ce7; f232007)
+  - [x] tre on basic-block functions (found by the rule checker): fix in codegen.ts + `test/programs/tre-goto.c`
+        (f3c73b5)
+  - [x] combine-stores crash under TK_CHECKS=1 (found by the rule checker; 865d019)
+  - [x] licm: at most 8 hoists per loop (seed 2: 9x slower at -O1, x86-64 backend crash; fd2c1b1)
+  - [x] `scripts/46-narrow-ops.ts`: compound assignment / `?:` on narrow lvalues; finds PR #5's bugs (a) and (b), not
+        fixed here (another agent's)
+  - [x] uu.local set up (`~/ctk-uu/fuzz`)
+  - [ ] Csmith batches; triage; reduce; fix (batch 1: seeds 100–1099 on uu)
   - [x] YARPGen: what it would take and add (diary Step 7; not built)
 
 ## Later

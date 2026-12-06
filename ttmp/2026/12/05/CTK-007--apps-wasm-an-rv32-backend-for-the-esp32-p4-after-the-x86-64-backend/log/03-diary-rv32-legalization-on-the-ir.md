@@ -384,3 +384,78 @@ passes.
 
 ### Technical details
 - N/A
+
+## Step 5: Handoff: merge notes, toolkit needs, open problems
+
+Phase R1 of the brief is done, except for the bounds checks, which belong to CTK-006. The suite passes through
+every stage, the tests pass in both modes, and the reference doc is written. This step collects what the main agent
+needs for the merge and what is left open.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** The brief's final report items: shared-file edits, toolkit needs, open problems.
+**Inferred user intent:** A merge that needs no archaeology.
+**Commit (code):** see the commit after this entry ("CTK-007 diary Step 5 …")
+
+### What I did
+- Collected the merge notes, toolkit needs and open problems below. I ran no new code, so the last validation is
+  Step 3's (`npm run spec:rv32`; `npm test`, 102 tests in both modes).
+
+### Why
+- The other agent (CTK-006, branch `ctk-006/wasm`) changes the same app, so the shared-file edits have to be listed
+  for the merge.
+
+### What worked
+- N/A (no new runs).
+
+### What didn't work
+- N/A
+
+### What I learned
+- N/A
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- **Merge with `ctk-006/wasm`**:
+  - `apps/wasm/src/spec/runner.ts`: the `RunOptions.compile` option (4 lines). CTK-006 adds a native spec engine
+    there too, so check that the two engine hooks agree. Mine is only `compile?: (bytes, features) => Compiled`.
+  - `apps/wasm/src/spec/main.ts`: `--rv32` (3 lines).
+  - `apps/wasm/package.json`: `spec:rv32` (1 line).
+  - `LEGAL_OPS` in `src/rv32/legalize.ts` has to accept CTK-006's bounds-check op (`mem.check {offset, bytes}`,
+    according to their commits `e771d5d`/`11f48e3`). `WasmRv32` copies every op of `Wasm` when its module loads, so
+    the op itself comes along. The coverage test in `rv32-legalize.test.ts` fails until the op is listed as legal,
+    which is intended.
+  - Legalization should run after the bounds-check pass. The `pair.load`/`pair.store` checks (8 bytes, once) can then
+    become `mem.check` + unchecked pair accesses, or keep their own check.
+
+### What should be done in the future
+- **Toolkit needs** (none blocking; this work changes nothing in `packages/toolkit`):
+  1. `tk.lower` maps values 1:1 and cannot split a value, a function parameter or a block parameter into several.
+     `split.ts` is a rebuild engine of its own (about 300 lines). A toolkit "type-splitting rebuild" (a map from one
+     value to a list of values, applied through parameters, edges and calls) would replace it and serve other
+     narrow targets.
+  2. A public `b.origin(v)` (the internal `Builder._origin`; CTK-006's diary mentions a pending PR). Values rebuilt
+     by a pass record only "created by rv32-…" and do not link to the wasm IR value they came from.
+  3. `name` is a reserved value member, so it cannot be an attribute (the type error in Step 2). The error is a type
+     error on `attrs: { name: 'str' }` that says nothing about the name; a message naming the reserved key would help.
+  4. Deriving an IR from another by copying its fragments and ops (`R.use(...Wasm.fragments)`, then `R.op(name,
+     {...op.spec})` for each op) works but needs a cast (`as any`) on the spec. An `ir.derive(name)` or a typed copy
+     would make it supported.
+  5. `v.edges` builds the whole list on every read. Reading it per edge in a loop is quadratic (79.5 s on
+     `br_table.0.wasm`, Step 2). A note in the API docs, or caching, would help.
+- **Open problems** (also in the reference doc's "Known slow spots"):
+  - f64 comparisons cost one call each, so f64 `min`/`max` and f64 → integer conversions make 2-4 calls. An inline
+    comparison on the bits is an R4 candidate.
+  - `i64.trunc_f64_*` tests for NaN with a `__nedf2` call. An inline bit test after `f64.split` would avoid it.
+  - Whether ESP-IDF's libgcc provides every helper in `HELPERS` for rv32 (`__clzsi2`, `__popcountsi2` and the
+    soft-fp set). Check the link map when R2 links the first module.
+  - NaN payloads of f64 arithmetic: the helper evals return the canonical NaN (any NaN result is allowed by Wasm).
+    The real soft-fp may propagate payloads. Both are valid Wasm; the differential test allows either.
+
+### Code review instructions
+- `git log --oneline 9862ad3..` on `ctk-007/rv32-legalize`: three code and doc commits, then this entry.
+
+### Technical details
+- N/A

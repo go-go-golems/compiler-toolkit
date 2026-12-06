@@ -7,10 +7,13 @@ import { existsSync, mkdirSync, renameSync, statSync, writeFileSync } from 'node
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compileWasm } from '../backend/compile.ts';
-import type { CompileOptions, Compiled } from '../backend/compile.ts';
+import type { CompileOptions, Compiled, NativeTarget } from '../backend/compile.ts';
 
 export const NATIVE_SRC = dirname(fileURLToPath(import.meta.url));
 const CC = process.env.CC || 'cc';
+
+/** the target this machine runs: AArch64 on arm64 hosts, x86-64 elsewhere (what the system C compiler links) */
+export const hostTarget = (): NativeTarget => (process.arch === 'arm64' ? 'a64' : 'x64');
 
 const newer = (out: string, ...ins: string[]) => existsSync(out) && ins.every(i => statSync(i).mtimeMs <= statSync(out).mtimeMs);
 
@@ -49,9 +52,9 @@ export function linkArgs(asm: string, so: string, libDir: string): string[] {
   return ['-shared', '-o', so, asm, `-L${libDir}`, '-lctkwasm', `-Wl,-rpath,${libDir}`, '-Wl,-z,noexecstack'];
 }
 
-/** compile a Wasm binary to `so` (the assembler text next to it as .s); synchronous */
+/** compile a Wasm binary to `so` (the assembler text next to it as .s) for this machine's target; synchronous */
 export function compileToSo(bytes: Uint8Array, so: string, libDir: string, opts: CompileOptions = {}): Compiled {
-  const c = compileWasm(bytes, opts);
+  const c = compileWasm(bytes, { target: hostTarget(), ...opts });
   const asm = so.replace(/\.so$/, '') + '.s';
   writeFileSync(asm, c.asm);
   execFileSync(CC, linkArgs(asm, so, libDir), { stdio: ['ignore', 'inherit', 'inherit'] });

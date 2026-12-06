@@ -9,6 +9,8 @@
 //                                     --checked with explicit bounds checks, --jobs N links at a time (default 4),
 //                                     --no-opt without the IR optimizations (also for the RV32 engines); every compile
 //                                     runs tk.std.verifySSA (--no-verify skips it)
+//   npm run spec -- --a64 …           the same as --native with the AArch64 backend (on an AArch64 machine; --native
+//                                     alone uses the machine's own target, --x64 forces x86-64)
 //   npm run spec -- --rv32-emu …      compile every module to RV32 and run the scripts on packages/rv32's emulator
 //   npm run spec -- --rv32-board …    compile every module to RV32 and run the scripts on the ESP32-P4 over its serial
 //                                     console (apps/wasm/p4: the p4wasm firmware's runtime; take the board lease first)
@@ -16,7 +18,7 @@
 import { listScripts, outOfScope, runScript } from './runner.ts';
 import type { ScriptResult } from './runner.ts';
 import { runScriptNative } from './native.ts';
-import { buildHost } from '../native/build.ts';
+import { buildHost, hostTarget } from '../native/build.ts';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { rv32Engine } from '../rv32/engine.ts';
@@ -28,7 +30,8 @@ const verbose = argv.includes('-v');
 const notes = argv.includes('--notes');
 const legalize: string[] = [];
 for (let i = argv.indexOf('--legalize'); i >= 0; i = argv.indexOf('--legalize', i + 1)) legalize.push(...argv[i + 1].split(','));
-const native = argv.includes('--native');
+const target = argv.includes('--a64') ? 'a64' : argv.includes('--x64') ? 'x64' : hostTarget();
+const native = argv.includes('--native') || argv.includes('--a64') || argv.includes('--x64');
 const checked = argv.includes('--checked');
 const verify = !argv.includes('--no-verify');
 const opt = !argv.includes('--no-opt');
@@ -38,6 +41,8 @@ const port = rv32board ? openBoard() : null;
 const jobs = argv.includes('--jobs') ? Number(argv[argv.indexOf('--jobs') + 1]) : 4;
 const words = argv.filter((a, i) => !a.startsWith('-') && argv[i - 1] !== '--legalize' && argv[i - 1] !== '--jobs');
 const work = join(dirname(fileURLToPath(import.meta.url)), '../../out/native');
+/** where a build's shared objects go: x86-64's as before, AArch64's beside them */
+const buildDir = (checked: boolean) => join(work, `${target === 'a64' ? 'a64-' : ''}${checked ? 'checked' : 'plain'}`);
 const host = native ? buildHost(work) : '';
 const engine = argv.includes('--rv32') ? rv32Engine({ opt }) : {}; // --rv32: through RV32 legalization (RV32_STAGE=i64 … stops early)
 const suites = (words.filter(w => w === 'v1' || w === 'v2') as ('v1' | 'v2')[]).concat();
@@ -51,7 +56,7 @@ for (const suite of suites) {
   const unsupported: string[] = [];
   const outside: string[] = [];
   const failing: string[] = [];
-  console.log(`== ${suite}${native ? ` (native${checked ? ', checked' : ''})` : rv32emu ? ' (rv32 emulator)' : rv32board ? ' (rv32 on the ESP32-P4)' : ''}`);
+  console.log(`== ${suite}${native ? ` (native ${target}${checked ? ', checked' : ''})` : rv32emu ? ' (rv32 emulator)' : rv32board ? ' (rv32 on the ESP32-P4)' : ''}`);
   console.log(
     `${'script'.padEnd(34)} ${'passed'.padStart(7)} ${'failed'.padStart(7)} ${'skipped'.padStart(7)} ${'unsup'.padStart(7)} ${'msg≠'.padStart(5)} ${'ms'.padStart(7)}`,
   );
@@ -65,7 +70,7 @@ for (const suite of suites) {
     let r: ScriptResult;
     try {
       r = native
-        ? await runScriptNative(name, { suite, verbose, checked, work: join(work, checked ? 'checked' : 'plain'), libDir: work, host, jobs, verify, opt })
+        ? await runScriptNative(name, { suite, verbose, checked, work: buildDir(checked), libDir: work, host, jobs, verify, opt, target })
         : rv32emu
           ? runScriptRv32Emu(name, { suite, verbose, opt })
           : port

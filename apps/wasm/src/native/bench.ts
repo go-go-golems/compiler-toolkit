@@ -1,4 +1,4 @@
-// native/bench.ts — `npm run bench:build`: compile the benchmark modules (bench/out/<name>.wasm and the SIMD
+// native/bench.ts — `npm run bench:build`: compile, for this machine's target (x86-64 or AArch64), the benchmark modules (bench/out/<name>.wasm and the SIMD
 // modules <name>.simd.wasm, built by bench/build.ts) with our compiler into shared objects that keep the benchmark
 // driver's contract (bench/README.md, "Plugging in a compiler"): a SysV `bench_run` and a `bench_init` that
 // instantiates the module.
@@ -16,6 +16,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildRuntime, compileToSo } from './build.ts';
+import { UnsupportedError } from '../module.ts';
 
 const argv = process.argv.slice(2);
 const only = argv.includes('--only') ? argv[argv.indexOf('--only') + 1].split(',') : null;
@@ -38,13 +39,20 @@ for (const [variant, checked] of [
   const dir = buildRuntime(join(out, variant));
   for (const name of names) {
     const t0 = performance.now();
-    const c = compileToSo(new Uint8Array(readFileSync(join(out, `${name}.wasm`))), join(dir, `${name}.so`), dir, {
-      checked,
-      cExports: true,
-      initSymbol: 'bench_init',
-      name,
-      vectorize,
-    });
+    let c;
+    try {
+      c = compileToSo(new Uint8Array(readFileSync(join(out, `${name}.wasm`))), join(dir, `${name}.so`), dir, {
+        checked,
+        cExports: true,
+        initSymbol: 'bench_init',
+        name,
+        vectorize,
+      });
+    } catch (e) {
+      if (!(e instanceof UnsupportedError)) throw e;
+      console.log(`${variant}/${name}.so: skipped, ${e.message}`);
+      continue;
+    }
     const ms = (performance.now() - t0).toFixed(0);
     const spilled = c.stats.reduce((n, s) => n + s.alloc.spilled, 0);
     console.log(`${variant}/${name}.so: ${c.stats.length} functions, ${spilled} spilled values, ${ms} ms`);

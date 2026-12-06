@@ -135,14 +135,48 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
     }
   };
 
-  // the prologue
-  if (frame) {
+  // shrink-wrapping: the blocks reached from the entry without passing a block that needs the frame (a call, the stack,
+  // a callee-saved register) run without it; edges from them into the rest go through a copy of the prologue. Only when
+  // such a frameless path returns (a recursion's base case), and never through a jump table.
+  const CS = new Set<string>([...CALLEE_SAVED_X, ...CALLEE_SAVED_F]);
+  const FRAME_OPS = new Set(['call', 'calli', 'callr', 'outarg', 'resload', 'resreg', 'retstore', 'spill', 'reload', 'ldarg']);
+  const succs = (b: AnyBlock): AnyBlock[] => ((b.terminator as V | null)?.edges as { block: AnyBlock }[] | undefined)?.map(e => e.block) ?? [];
+  const csReg = (x: V): boolean => CS.has(tk.regs.get(x) ?? '');
+  const needsFrame = (b: AnyBlock): boolean =>
+    (b.values() as V[]).some(v => FRAME_OPS.has(v.kind) || csReg(v) || (v.args as V[]).some(csReg)) ||
+    succs(b).some(t => (t.params as V[]).some(p => p.uses.length && csReg(p)));
+  const framed = new Set<AnyBlock>((f.blocks as AnyBlock[]).filter(needsFrame));
+  for (const work = [...framed]; work.length; ) for (const t of succs(work.pop()!)) if (!framed.has(t)) (framed.add(t), work.push(t));
+  const wrap =
+    frame > 0 &&
+    !framed.has(f.entry) &&
+    (f.blocks as AnyBlock[]).some(b => !framed.has(b) && (b.terminator as V | null)?.kind === 'ret') &&
+    !(f.blocks as AnyBlock[]).some(b => !framed.has(b) && (b.terminator as V | null)?.kind === 'switch' && succs(b).some(t => framed.has(resolve(t))));
+  const prologue = () => {
     if (checkStack) load('lw', 't6', ['s9', CTX32.stackLimit]);
     addSp(-frame);
     if (checkStack) I('bltu', { rs1: N('sp'), rs2: N('t6'), target: trapLabel(TRAP.stackExhausted) });
     saved.forEach((r, i) => store(str(r), r, spRef(savedBase + 4 * i)));
-  }
+  };
+  /** framed blocks entered only from frameless ones: the prologue goes right before them, in line */
+  const inlinePro = new Set<AnyBlock>(wrap ? (f.blocks as AnyBlock[]).filter(b => framed.has(b) && (b.preds as AnyBlock[]).every(p => !framed.has(p))) : []);
+  /** the label of the code that starts block b: its prologue's when that is in line */
+  const startLab = (b: AnyBlock | undefined): string | undefined => b && (inlinePro.has(b) ? `${labels.get(b)!}.pro` : labels.get(b));
+  /** whether the block being emitted runs without the frame */
+  let frameless = false;
+  const stubs = new Set<AnyBlock>();
+  /** the label an edge of the current block goes to: the block's, or its prologue copy's from a frameless block */
+  const dest = (b: AnyBlock): string => {
+    const r = resolve(b);
+    if (!frameless || !framed.has(r)) return lab(b);
+    if (!inlinePro.has(r)) stubs.add(r);
+    return `${lab(b)}.pro`;
+  };
+
+  // the prologue
+  if (frame && !wrap) prologue();
   const epilogue = () => {
+    if (frameless) return void I('ret');
     saved.forEach((r, i) => load(ldr(r), r, spRef(savedBase + 4 * i)));
     if (frame) addSp(frame);
     I('ret');
@@ -162,6 +196,11 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
 
   order.forEach((blk, bi) => {
     const next = order[bi + 1];
+    frameless = wrap && !framed.has(blk);
+    if (inlinePro.has(blk)) {
+      label(`${labels.get(blk)!}.pro`);
+      prologue();
+    }
     label(labels.get(blk)!);
     const ins = incoming.get(blk)!;
     if (ins.length && blk.params.length) {
@@ -183,15 +222,16 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
   });
 
   function jumpTo(target: AnyBlock, next: AnyBlock | undefined) {
-    if (resolve(target) !== next) I('j', { target: lab(target) });
+    const d = dest(target);
+    if (d !== (frameless ? startLab(next) : next && labels.get(next))) I('j', { target: d });
   }
   /** a two-way branch on `cc` (taken to `then`) with operands `ops` (one: against zero) */
   function branch2(cc: string, ops: string[], then: AnyBlock, els: AnyBlock, next: AnyBlock | undefined) {
     const br = (c: string, target: string) =>
       ops.length === 2 ? I(BR[c], { rs1: N(ops[0]), rs2: N(ops[1]), target }) : I(BR0[c], { rs1: N(ops[0]), target });
-    if (resolve(then) === next) br(INVERT[cc], lab(els));
+    if (dest(then) === (frameless ? startLab(next) : next && labels.get(next))) br(INVERT[cc], dest(els));
     else {
-      br(cc, lab(then));
+      br(cc, dest(then));
       jumpTo(els, next);
     }
   }
@@ -549,8 +589,15 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
     throw new Error(`emit-rv32: setcc ${cc}`);
   }
 
-  // the trap stubs: the code in t6, then the runtime's trap entry
+  // the prologue copies of shrink-wrapping: the frame, then the block
   out = cold;
+  for (const b of order)
+    if (stubs.has(b)) {
+      label(`${labels.get(b)!}.pro`);
+      prologue();
+      I('j', { target: labels.get(b)! });
+    }
+  // the trap stubs: the code in t6, then the runtime's trap entry
   for (const code of [...traps].sort((p, q) => p - q)) {
     label(`trap${code}`);
     I('li', { rd: N('t6'), imm: code });

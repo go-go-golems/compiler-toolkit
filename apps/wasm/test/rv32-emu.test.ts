@@ -104,3 +104,25 @@ test('the scheduler puts an independent instruction between a load and its use, 
     assert.deepEqual(rt.call(func(inst, 'f'), [0n, 5n, 7n]), [BigInt((3 ^ (5 * 7 * 5)) >>> 0)]);
   }
 });
+
+test('shrink-wrapping: the base case of a recursion returns without the frame, results unchanged', () => {
+  // fib as clang compiles it: f(n) = n < 2 ? n : { acc = 0; do { acc += f(n - 1); n -= 2 } while (n > 1); acc + n }
+  // (the two paths meet in one return block, which retdup.ts copies)
+  const body = [I.get(0), I.i32(2), I['i32.lt_u'], I.if('i32'), I.get(0), I.else, I.loop(),
+    I.get(0), I.i32(1), I['i32.sub'], I.call(0), I.get(1), I['i32.add'], I.set(1),
+    I.get(0), I.i32(2), I['i32.sub'], I.tee(0), I.i32(1), I['i32.gt_u'], I.br_if(0), I.end,
+    I.get(0), I.get(1), I['i32.add'], I.end];
+  const bytes = wasm({ types: [[['i32'], ['i32']]], funcs: [{ type: 0, locals: ['i32'], export: 'f', body }] });
+  const run = (retdup: boolean, n: number) => {
+    const rt = new EmuRuntime();
+    const inst = rt.instantiate(compileRv32Image(bytes, { retdup }).image, () => undefined);
+    const i0 = rt.m.counters.insts;
+    const r = rt.call(func(inst, 'f'), [BigInt(n)]);
+    return { r, insts: rt.m.counters.insts - i0 };
+  };
+  assert.deepEqual(run(true, 20).r, [6765n]);
+  assert.deepEqual(run(false, 20).r, [6765n]);
+  // f(1): a frameless return is a handful of instructions; with the frame, the stack check and saves come first
+  assert.ok(run(true, 1).insts < 8, `f(1) ran ${run(true, 1).insts} instructions`);
+  assert.ok(run(false, 1).insts > run(true, 1).insts);
+});

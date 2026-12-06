@@ -158,3 +158,67 @@ diaries for every agent; fetch WAMR and wasm3 and add them to phase R0.
 ### Technical details
 - Diaries: A `log/02-…`, B `log/03-…`, C `log/04-…`. The review-fix agent for PRs #2–#4 keeps its diaries in CTK-003,
   CTK-004 and CTK-005.
+
+## Step 3: R0 reviewed, R2 verified, R3 started on a branch that joins them
+
+Agent C (P4 bring-up, R0) and the R2 agent (the RV32 backend) finished. I checked both, then made
+`ctk-007/rv32-board`, which merges R2 and R0, and started R3 there: our images on the board and the first table. Phase
+3 (x86-64) runs in parallel, and the user chose to work on both at once (see CTK-006's diary, Step 5).
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1; overnight: "ik'm going to sleep and was looking for something for you to do wuntil tomorrow  moniing, so do a good job"
+**Assistant interpretation:** Keep the RV32 work moving through the night: verify each stage, then start the next.
+**Inferred user intent:** Results on the board by morning.
+**Commit (code):** c276c68 — "Merge ctk-007/rv32-p4 … into the R3 branch"; 1a4fe9b, cd6e2b2 (the renumbered reference and its note)
+
+### What I did
+- R0 (`ctk-007/rv32-p4`, 72c834c…5e60cc0):
+  - `git diff d477c00...HEAD`: 35 files, all its own (firmware, host driver, results, diary 04, ISA reference); 0
+    deletions outside them.
+  - Its `partitions.csv` is identical to the lab's `firmware/partitions.csv` (diff with comments and spaces removed).
+  - I did not rerun anything on the board.
+- R2 (`ctk-007/rv32-backend`, e82d43b…7df0784): 24 files. Outside `backend/rv32/` and the ticket, the edits are
+  `spec/main.ts`, `spec/rv32emu.ts`, `test/rv32-emu.test.ts`, `tools/rv32-helpers.ts`, the package.json script and
+  dependency, the lock, `packages/rv32`'s `emu.ts` (additions) and a README section.
+  - `npm ci`: exit 0, so the hand-edited lock is consistent.
+  - Root `npm test`: rv32 28/28, toolkit 32/32 twice, wasm 142/142 twice.
+  - `npm run spec:rv32-emu` (23:59:43–00:00:02): v1 18830 passed, 0 failed, 430 skipped, 0 refused; v2 27343, 0,
+    602, 1 refused. These are the interpreter's counts.
+- `ctk-007/rv32-board` from 7df0784: `git merge --no-ff ctk-007/rv32-p4` had no conflicts. I renumbered the ISA probe
+  doc 01 → 03 (01 is the legalization's, 02 R2's runtime ABI). After `npm ci`, `npm test` passed with the same counts.
+- R3 diary `log/06-diary-rv32-on-the-board.md` (ed6baf6); the R3 agent was briefed with the board rules: lease, app
+  flash only, identical partitions, no `--force`, and stop if the board wedges, since nobody can power-cycle it
+  overnight.
+
+### Why
+- R3 needs both the backend and the board tools.
+- I verified R2's spec claim before building on it.
+
+### What worked
+- R2's counts reproduced exactly.
+
+### What didn't work
+- `grep -rl … --include=*.md --include=*.ts …` in zsh: `(eval):1: no matches found: --include=*.md`. The unquoted
+  globs aborted the pipeline, so the renumbering commit c276c68 went in without its link updates. Fixed in 1a4fe9b
+  with quoted patterns.
+- The link fix touched diary 04, another agent's file, so I added an attributed note there (cd6e2b2).
+
+### What I learned
+- In zsh, quote every glob passed as an argument.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- R2's cycle-model numbers (geomean 1.28× gcc over eight benchmarks) are the agent's; I did not rerun
+  `61-rv32-bench.ts`. R3 measures on the board and compares with the model.
+
+### What should be done in the future
+- R4 after R3: bounds-check elimination (phase 3's IR passes may carry over), offset folding into load and store
+  immediates, and the binary_trees instruction count (2.8× gcc).
+
+### Code review instructions
+- `git -C …/rv32-board log --oneline 7df0784..ed6baf6`.
+
+### Technical details
+- N/A

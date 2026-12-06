@@ -11,16 +11,19 @@
 //   --engine E  what --run runs a WASI command on: interp (default), native (apps/wasm's x86-64 backend and
 //               the WASI host in native/, built with cc into apps/c/out/native), or rv32emu (apps/wasm's RV32
 //               backend on packages/rv32's emulator)
+//   --dir DIR   with --run: the program's file system is DIR (its "/"; nothing outside it can be named). Without it,
+//               the program gets an empty one that is gone after the run (in memory, or a temporary directory)
 //
 //   -o FILE  -I DIR  -D NAME[=VALUE]  -U NAME  -O0 | -O1 (default)  --goto-all  --check  --stack-size N  -nostdlib
 
 import { spawnSync } from 'node:child_process';
-import { fstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, fstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve as resolvePath } from 'node:path';
+import { join, resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fileResolver, libcSources } from './resolve.ts';
-import { runWasi } from './wasi.ts';
+import { memFS, runWasi } from './wasi.ts';
+import { loadDir, saveDir } from './memdir.ts';
 import type { WasiOptions } from './wasi.ts';
 import { runRv32Emu } from './rv32emu.ts';
 import { buildWasiHost, compileNative } from './native.ts';
@@ -41,6 +44,7 @@ function main(argv0: string[]): number {
   let mode = 'compile';
   let nostdlib = false;
   let engine = 'interp';
+  let dir: string | null = null;
   const files: string[] = [];
   const dash = argv.indexOf('--');
   const progArgs = dash >= 0 ? argv.slice(dash + 1) : [];
@@ -63,6 +67,7 @@ function main(argv0: string[]): number {
     else if (a === '--stack-size') opts.stackSize = Number(argv[++i]);
     else if (a === '-nostdlib') nostdlib = true;
     else if (a === '--engine') engine = argv[++i];
+    else if (a === '--dir') dir = resolvePath(argv[++i]);
     else if (['-E', '--tokens', '--ast', '--typed', '--wir', '--wat', '--trace', '--run'].includes(a)) mode = a.replace(/^-+/, '');
     else if (a === '-h' || a === '--help') {
       console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').filter(l => l.startsWith('//')).map(l => l.slice(3)).join('\n'));
@@ -126,21 +131,30 @@ function main(argv0: string[]): number {
         return res.code & 0xff;
       }
       const args = [files[0].replace(/\.c$/, ''), ...progArgs];
+      if (dir && !existsSync(dir)) {
+        console.error(`ctk-c: --dir ${dir}: no such directory`);
+        return 2;
+      }
       if (engine === 'native') {
         const host = buildWasiHost();
-        const so = join(mkdtempSync(join(tmpdir(), 'ctk-c-run-')), 'prog.so');
+        const tmp = mkdtempSync(join(tmpdir(), 'ctk-c-run-'));
+        const so = join(tmp, 'prog.so');
         compileNative(r.bytes, so);
-        const res = spawnSync(host, [so, ...args], { stdio: 'inherit' });
-        rmSync(dirname(so), { recursive: true, force: true });
+        const root = dir ?? join(tmp, 'root');
+        if (!dir) mkdirSync(root);
+        const res = spawnSync(host, ['--dir', root, so, ...args], { stdio: 'inherit' });
+        rmSync(tmp, { recursive: true, force: true });
         return res.status ?? 134;
       }
       if (engine !== 'interp' && engine !== 'rv32emu') {
         console.error(`ctk-c: unknown engine ${engine} (interp, native, rv32emu)`);
         return 2;
       }
+      const fs = dir ? loadDir(dir) : memFS();
       const wasi: WasiOptions = {
         args,
         env: [],
+        fs,
         write: (fd, b) => (fd === 1 ? process.stdout : process.stderr).write(b),
         // stdin when it is a pipe or a file (not a terminal, not /dev/null)
         stdin: (() => {
@@ -149,6 +163,7 @@ function main(argv0: string[]): number {
         })(),
       };
       const res = engine === 'rv32emu' ? runRv32Emu(r.bytes, wasi) : runWasi(r.bytes, wasi);
+      if (dir) saveDir(fs, dir);
       return res.code & 0xff;
     }
   }

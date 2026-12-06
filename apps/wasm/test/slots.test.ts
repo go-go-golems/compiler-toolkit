@@ -9,6 +9,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { compile } from '../src/runtime.ts';
 import { compileWasm } from '../src/backend/compile.ts';
+import { compileRv32Image } from '../src/backend/rv32/compile.ts';
+import { EmuRuntime } from '../src/backend/rv32/emu.ts';
 import { I, wasm } from './asm.ts';
 import { outcomes, scriptAgrees } from './differential.ts';
 import type { Calls } from './differential.ts';
@@ -59,3 +61,43 @@ test('slot coalescing: the rounds give distinct values, and the loop shares slot
 });
 
 test('slot coalescing: same outcomes natively, both builds', () => scriptAgrees('slots', bytes, calls, reference));
+
+// RV32 coalesces too (rv32/module.ts; it did not before 2026-12-06). With 31 registers the double round above does not
+// spill on RV32; a loop that carries 40 words does: the spilled loop parameters are copied slot to slot on the back
+// edge, and coalescing gives each copy's two slots one. Fewer slots, the same outcomes on the emulator.
+const W = 40;
+const ring = wasm({
+  types: [[['i32'], ['i32']]],
+  funcs: [{
+    type: 0, locals: Array(W + 1).fill('i32'), export: 'ring', body: [[
+      ...Array.from({ length: W }, (_, i) => [...get(0), ...I.i32(Math.imul(i + 1, 0x9e3779b1)), ...I['i32.xor'], ...set(1 + i)]).flat(),
+      ...get(0), ...I.i32(7), ...I['i32.and'], ...I.i32(2), ...I['i32.add'], ...set(1 + W),
+      ...I.loop(),
+      // w[i] = rotl(w[i] + w[(i + 1) % W], i % 31 + 1), in order
+      ...Array.from({ length: W }, (_, i) => [...get(1 + i), ...get(1 + ((i + 1) % W)), ...I['i32.add'], ...I.i32((i % 31) + 1), ...I['i32.rotl'], ...set(1 + i)]).flat(),
+      ...get(1 + W), ...I.i32(1), ...I['i32.sub'], ...I.tee(1 + W), ...I.br_if(0), ...I.end,
+      ...get(1), ...Array.from({ length: W - 1 }, (_, i) => [...get(2 + i), ...I.i32(i), ...I['i32.rotl'], ...I['i32.xor']]).flat(),
+    ]],
+  }],
+  memory: 1,
+});
+const ringCalls: Calls = [['ring', 0], ['ring', 1], ['ring', 6], ['ring', 7], ['ring', -1], ['ring', 0x7fffffff], ['ring', 123456789]];
+
+test('slot coalescing on RV32: the loop\'s spilled words share slots, and the emulator gives the interpreter\'s outcomes', () => {
+  const ref = outcomes(compile(ring), ringCalls);
+  const { stats } = compileRv32Image(ring, { verify: true });
+  const s = stats.find(f => f.alloc.slots > 0)!;
+  assert.ok(s, 'the loop spills on RV32');
+  assert.ok(s.slots < s.alloc.slots, `fewer slots after coalescing (${s.alloc.slots} -> ${s.slots})`);
+  const rt = new EmuRuntime();
+  const inst = rt.instantiate(compileRv32Image(ring).image, () => undefined);
+  const e = inst.exports.get('ring');
+  assert.ok(e && e.kind === 'func');
+  ringCalls.forEach(([, x], i) => {
+    const o = ref[i]!;
+    assert.ok('value' in o);
+    assert.equal(Number(rt.call(e.value as number, [BigInt((x as number) >>> 0)])[0]) | 0, (o.value as number) | 0);
+  });
+});
+
+test('slot coalescing, the ring: same outcomes natively, both builds', () => scriptAgrees('slots-ring', ring, ringCalls, outcomes(compile(ring), ringCalls)));

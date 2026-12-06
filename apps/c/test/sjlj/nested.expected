@@ -1,0 +1,11 @@
+middle landed with 1
+middle returned 1
+middle landed with 1
+middle returned 1
+main: outer landed with 2
+same_function: inner landed, step 2
+same_function: outer landed, step 3
+further_up: helpers returned 2 3
+further_up: landed with 9
+trace = 1129
+[exit 0]

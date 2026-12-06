@@ -1,0 +1,18 @@
+10 4 21 
+apply = 42
+fold add = 15
+fold mul = 120
+ops = 20
+add
+sum = 100
+sum0 = 0
+1e+10
+sum2 = 12
+fib = 6765
+ack = 9
+counter = 102
+odd 7 = 1
+fill = 312
+null fp = 1
+(*f) = -1
+[exit 0]

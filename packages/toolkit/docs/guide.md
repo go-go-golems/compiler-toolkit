@@ -242,6 +242,7 @@ of its edges. An edge is written `block.to(...args)`. The terminators:
 | `b.switch(x, [[k, edge], …], dflt)` | the edge of the first case whose `k` equals `x`, else `dflt` |
 | `b.ret(...values)` | return the first value (or nothing) |
 | `b.trap()` | stop: running it throws `TkError: trap` |
+| `b.branch(kind, own, edges, attrs?)` | a terminator of the IR's own: the op `kind` (a terminator with `args: '*'`), its own operands, an edge per target |
 
 Edge arguments are ordinary uses of the terminator, after its own operands. Use lists, `replaceWith` and the
 interpreter therefore need nothing special for them. On a terminator, `t.own` lists its own operands, `t.edges` its
@@ -298,6 +299,30 @@ fn sum(%n) {
     %3 = arg
     ret %3
 }
+```
+
+A machine IR often branches on a comparison of two registers (RISC-V's `blt a, b`, x86's `cmp` and `jl`), which
+`br`'s single condition cannot say. Define the terminator as an op with `args: '*'`, `terminator: true` and a
+`control` that returns the index of the edge taken, and build it with `b.branch(kind, own, edges, attrs?)`. Its own
+operands come first, then each edge's arguments; `own`, `edges` and `setEdge` work on it as on the built-in ones:
+
+```js
+const C = tk.ir('c')
+  .use(tk.frag.edges)
+  .op('const', { attrs: { value: 'i32' }, eval: (_, { value }) => value })
+  .op('add', { args: 2, eval: ([a, b]) => (a + b) | 0 })
+  .op('blt', { args: '*', terminator: true, control: ([a, b]) => (a < b ? 0 : 1) });
+const cm = C.module();
+const count = cm.fn('count', ['n'], (b, n) => {
+  const head = b.block('head'), exit = b.block('exit');
+  const [i] = b.params(head, 1);
+  b.jump(head.to(b.const(0))).at(head);
+  const i1 = b.add(i, b.const(1));
+  b.branch('blt', [i1, n], [head.to(i1), exit.to()]).at(exit);
+  b.ret(i1);
+});
+cm.run('count', [5]); // 5
+String(count.block('head').terminator); // 'blt %4, %n, head(%4), exit()'
 ```
 
 `switch` takes its cases as pairs, and the `call` op above has a result only when its `void` attribute is not set:
@@ -1692,6 +1717,7 @@ An op (`v.op`, `IR.ops.get(name)`) has `name`, `ir`, `spec`, `args` (the count o
 | `phi()` | `tk.frag.ssa`: a phi at the start of the current block |
 | `params(block, n, { ids })` | `tk.frag.edges`: `n` new parameters of a block |
 | `jump(edge)`, `br(cond, then, else, hint?)`, `switch(x, [[k, edge], …], dflt)`, `ret(...values)`, `trap()` | `tk.frag.edges`'s terminators, with edges `block.to(...args)`; return the builder |
+| `branch(kind, own, edges, attrs?)` | `tk.frag.edges`: a terminator of any terminator op of the IR (`args: '*'`), with its own operands, one edge per target and its attributes; returns the builder |
 
 ### Module (`IR.module()`)
 

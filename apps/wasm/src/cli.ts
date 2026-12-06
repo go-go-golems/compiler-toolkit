@@ -1,0 +1,144 @@
+// cli.ts — `npm run wasm -- <command> …`: look at a module and run it on the IR interpreter.
+//
+//   decode   <file.wasm>                   the sections: types, imports, functions, tables, memories, globals, exports
+//   validate <file.wasm> [--v1]            decode and validate (Wasm 2.0 features unless --v1)
+//   ir       <file.wasm> [function]        the wasm IR of every function, or of one (index, export or IR name)
+//   run      <file.wasm> <export> [args…]  call an export on the interpreter; arguments are read by the parameter
+//                                          types (i64 as integers, f32/f64 as decimals); results printed by type
+//   asm      <file.wasm> [-o out.s] [--checked] [--c-exports] [--init name]
+//                                          x86-64 assembler text (stdout without -o); --stats per function
+//
+// Imports from the module "spectest" are the spec tests' host module; any other import is an error.
+
+import { readFileSync } from 'node:fs';
+import { decode } from './binary.ts';
+import { validate } from './validate.ts';
+import { WASM1, WASM2, funcTypeText, funcTypes } from './module.ts';
+import type { ValType, WasmModule } from './module.ts';
+import { compile, instantiate } from './runtime.ts';
+import { spectest } from './spec/runner.ts';
+import { f32bits, f64bits, formatF32, formatF64 } from './numeric.ts';
+import { compileWasm } from './backend/compile.ts';
+import { writeFileSync } from 'node:fs';
+
+function usage(): never {
+  console.error(`usage: wasm decode|validate|ir|run <file.wasm> …  (see src/cli.ts)`);
+  process.exit(2);
+}
+
+const argv = process.argv.slice(2);
+const features = argv.includes('--v1') ? WASM1 : WASM2;
+const flag = (f: string) => argv.includes(f);
+const option = (f: string) => (argv.includes(f) ? argv[argv.indexOf(f) + 1] : undefined);
+const [cmd, file, ...rest] = argv.filter((a, i) => !a.startsWith('-') && !['-o', '--init'].includes(argv[i - 1]));
+if (!cmd || !file) usage();
+const bytes = new Uint8Array(readFileSync(file));
+
+function summary(m: WasmModule): string {
+  const out: string[] = [];
+  const fts = funcTypes(m);
+  out.push(`types (${m.types.length})`);
+  m.types.forEach((t, i) => out.push(`  ${i}: ${funcTypeText(t)}`));
+  if (m.imports.length) out.push(`imports (${m.imports.length})`);
+  for (const im of m.imports) out.push(`  ${im.module}.${im.name}: ${im.desc.kind}${im.desc.kind === 'func' ? ` ${funcTypeText(m.types[im.desc.type])}` : ''}`);
+  const nImp = fts.length - m.funcs.length;
+  out.push(`functions (${m.funcs.length} defined, ${nImp} imported)`);
+  m.codes.forEach((c, i) => {
+    const name = m.names.get(nImp + i);
+    out.push(`  ${nImp + i}${name ? ` ${name}` : ''}: ${funcTypeText(fts[nImp + i])}, ${c.locals.length} locals, ${c.body.length} instructions`);
+  });
+  for (const t of m.tables) out.push(`table ${t.elem} ${t.limits.min}..${t.limits.max ?? ''}`);
+  for (const mem of m.mems) out.push(`memory ${mem.limits.min}..${mem.limits.max ?? ''} pages`);
+  m.globals.forEach((g, i) => out.push(`global ${i}: ${g.type.mutable ? 'mut ' : ''}${g.type.type}`));
+  for (const e of m.exports) out.push(`export "${e.name}": ${e.kind} ${e.index}`);
+  if (m.start !== null) out.push(`start: ${m.start}`);
+  if (m.elems.length) out.push(`element segments: ${m.elems.length}`);
+  if (m.datas.length) out.push(`data segments: ${m.datas.length} (${m.datas.reduce((n, d) => n + d.bytes.length, 0)} bytes)`);
+  for (const c of m.customs) out.push(`custom section "${c.name}" (${c.bytes.length} bytes)`);
+  return out.join('\n');
+}
+
+function parseArg(s: string, t: ValType): unknown {
+  switch (t) {
+    case 'i32':
+      return Number(s) | 0;
+    case 'i64':
+      return BigInt.asIntN(64, BigInt(s));
+    case 'f32':
+      return f32bits(Math.fround(Number(s)));
+    case 'f64':
+      return f64bits(Number(s));
+  }
+  throw new Error(`cannot pass a ${t} from the command line`);
+}
+function showResult(x: unknown, t: ValType): string {
+  switch (t) {
+    case 'i32':
+      return `${x} (i32)`;
+    case 'i64':
+      return `${x} (i64)`;
+    case 'f32':
+      return `${formatF32(x as number)} (f32)`;
+    case 'f64':
+      return `${formatF64(x as bigint)} (f64)`;
+  }
+  return `${x === null ? 'null' : 'ref'} (${t})`;
+}
+
+try {
+  switch (cmd) {
+    case 'decode':
+      console.log(summary(decode(bytes, { features })));
+      break;
+    case 'validate': {
+      const m = decode(bytes, { features });
+      validate(m, features);
+      console.log(`valid: ${m.codes.length} functions`);
+      break;
+    }
+    case 'ir': {
+      const c = compile(bytes, features);
+      const which = rest[0];
+      if (!which) c.ir.print();
+      else {
+        // a function index, an exported function's name, or the function's name in the IR
+        const names: string[] = c.ir.meta.fnNames;
+        const exp = c.module.exports.find(e => e.kind === 'func' && e.name === which);
+        const name = /^\d+$/.test(which) ? names[Number(which)] : exp ? names[exp.index] : which;
+        c.ir.fn(name).print();
+      }
+      break;
+    }
+    case 'run': {
+      const c = compile(bytes, features);
+      const host = spectest();
+      const inst = instantiate(c, (mod, name) => (mod === 'spectest' ? host.get(name) : undefined));
+      const [name, ...args] = rest;
+      const e = inst.export(name);
+      if (!e || e.kind !== 'func') throw new Error(`no exported function "${name}"`);
+      const t = e.value.type;
+      if (args.length !== t.params.length) throw new Error(`${name} takes ${t.params.length} arguments: ${funcTypeText(t)}`);
+      const t0 = performance.now();
+      const results = inst.invoke(name, args.map((a, i) => parseArg(a, t.params[i])));
+      const ms = (performance.now() - t0).toFixed(1);
+      results.forEach((r, i) => console.log(showResult(r, t.results[i])));
+      console.error(`(${ms} ms on the IR interpreter)`);
+      break;
+    }
+    case 'asm': {
+      const c = compileWasm(bytes, { features, checked: flag('--checked'), cExports: flag('--c-exports'), initSymbol: option('--init') });
+      const out = option('-o');
+      if (out) writeFileSync(out, c.asm);
+      else console.log(c.asm);
+      if (flag('--stats'))
+        for (const s of c.stats)
+          console.error(`${s.name}: ${s.values} values, ${s.alloc.rounds} rounds, ${s.alloc.spilled} spilled, ${s.alloc.slots} slots, ${s.alloc.coalesced}/${s.alloc.moves} moves coalesced`);
+      break;
+    }
+    default:
+      usage();
+  }
+} catch (e) {
+  console.error(`${(e as Error).name}: ${(e as Error).message}`);
+  process.exitCode = 1;
+}

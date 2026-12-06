@@ -110,6 +110,11 @@ export interface EdgesBuilder {
   switch<T>(this: T, x: Value<any>, cases: [unknown, Edge][], dflt: Edge): T;
   ret<T>(this: T, ...xs: Value<any>[]): T;
   trap<T>(this: T): T;
+  /**
+   * a terminator of the IR's own: any terminator op, its own operands, one edge per target, and its attributes; for
+   * machine IRs whose branches compare (`blt a, b`), which br's one condition cannot say
+   */
+  branch<T>(this: T, kind: string, own: Value<any>[], edges: Edge[], attrs?: Record<string, unknown>): T;
 }
 /** edges' value members */
 export interface EdgesValue {
@@ -203,6 +208,18 @@ export const edges: Fragment<EdgesShape> = new Fragment('edges')
     },
     trap() {
       this._make(this.ir.ops.get('trap')!, []);
+      return this.self;
+    },
+    branch(kind: string, own: Value<any>[], edges: Edge[], attrs?: Record<string, unknown>) {
+      const op = this.ir.opNamed(kind);
+      if (!op.terminator) throw new TypeError(`branch: ${kind} is not a terminator of ${this.ir.name}`);
+      if (!Array.isArray(own) || !Array.isArray(edges))
+        throw new TypeError(`branch(kind, own, edges, attrs?) takes arrays of operands and of edges (block.to(...args))`);
+      const es = edges.map(e => edgeOf(this, e, kind));
+      this._make(op, [...own, ...es.flatMap(e => e.args), ...(attrs === undefined ? [] : [attrs])], {
+        targets: es.map(e => e.block),
+        edgeArgc: es.map(e => e.args.length),
+      });
       return this.self;
     },
   })

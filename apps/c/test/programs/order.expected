@@ -1,0 +1,14 @@
+pick(0) = 1
+pick2(5) = 1
+s.a = 3
+s.b = 7
+s.a = 5
+s.b = 9
+r = 3
+s.a = 3
+s.b = 7
+w.a = 9
+w.b = 12345
+g.lo = -2
+g.hi = -9
+[exit 0]

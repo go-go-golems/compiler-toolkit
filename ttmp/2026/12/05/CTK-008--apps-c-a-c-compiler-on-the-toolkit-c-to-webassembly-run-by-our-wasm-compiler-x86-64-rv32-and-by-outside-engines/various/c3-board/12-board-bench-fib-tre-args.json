@@ -1,0 +1,103 @@
+{
+ "date": "2026-12-06T11:38:13.243Z",
+ "board": {
+  "fw": {
+   "project": "p4wasm",
+   "version": "v0.2.0-187-g95238ce-dirty",
+   "date": "Dec  6 2026",
+   "time": "06:37:33",
+   "idf": "v5.4.2",
+   "elf_sha256": "f5bfbb0fb",
+   "native_bench": false,
+   "engines": true
+  },
+  "chip": {
+   "model": 18,
+   "revision": 103,
+   "cores": 2
+  },
+  "cpu_hz": 360000000,
+  "measured_hz_core0": 359999315,
+  "measured_hz_core1": 359999195,
+  "cache": {
+   "l1i_bytes": -1,
+   "l1d_bytes": -1,
+   "l2_bytes": 262144,
+   "l2_line": 64
+  },
+  "psram": {
+   "bytes": 33554432,
+   "mhz": 200,
+   "xip": true
+  },
+  "heap": {
+   "internal_free": 204055,
+   "psram_free": 30657636,
+   "psram_largest": 29884416
+  },
+  "freertos_hz": 1000
+ },
+ "dir": "/tmp/claude-1000/s/143966256292/scratchpad/c3/board6",
+ "sets": [
+  "clang",
+  "ctkc7"
+ ],
+ "runs": 5,
+ "warmup": 1,
+ "rows": [
+  {
+   "name": "fib",
+   "set": "clang",
+   "n": 48,
+   "checksum": "0x8751db89",
+   "host_checksum": "2270288777",
+   "agree": true,
+   "median_cycles": 306713771,
+   "median_instret": 294336546,
+   "median_ms": 851.984602354458,
+   "cycles": [
+    306603306,
+    306716392,
+    306713771,
+    306745704,
+    306617381
+   ],
+   "instret": [
+    294335910,
+    294336546,
+    294336790,
+    294337726,
+    294336099
+   ],
+   "code_bytes": 192,
+   "image_bytes": 820
+  },
+  {
+   "name": "fib",
+   "set": "ctkc7",
+   "n": 48,
+   "checksum": "0x8751db89",
+   "host_checksum": "2270288777",
+   "agree": true,
+   "median_cycles": 297596703,
+   "median_instret": 278662571,
+   "median_ms": 826.6593568355063,
+   "cycles": [
+    297635974,
+    297568896,
+    297627947,
+    297596703,
+    297583303
+   ],
+   "instret": [
+    278662599,
+    278661908,
+    278662571,
+    278662585,
+    278661831
+   ],
+   "code_bytes": 288,
+   "image_bytes": 1064
+  }
+ ]
+}

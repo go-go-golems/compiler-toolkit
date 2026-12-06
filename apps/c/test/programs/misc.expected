@@ -1,0 +1,42 @@
+BLUE = 6
+C = 0
+c = 5
+int double char* other
+MAX = 9
+((1) > (2) ? (1) : (2))
+myvar = 17
+VA = 11
+aligned = 1
+hi there
+sizeof greeting = 9
+letters[3] = 0
+abc
+primes = 19
+matrix = 6
+gamma
+two
+bytes = 384
+-1
+4.5
+pprime = 5
+bool = 1
+bool 0.5 = 1
+bool b++ = 11
+bool b++ from 0 = 1
+bool b-- = 10
+bool b-- from 0 = 1
+bool member++ = 11
+4294967295
+stmtexpr = 9
+comma = 5
+__LINE__ = 88
+main
+Local
+arr = 940
+uc wrap = 0
+s8 wrap = -128
+u16 = 1
+char lit = 205
+sizeof char lit = 4
+multi = 1
+[exit 0]

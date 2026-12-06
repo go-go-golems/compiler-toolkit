@@ -1,0 +1,9 @@
+# apps/wasm/p4: build outputs (the ESP-IDF build, a generated sdkconfig, host-side builds)
+firmware/build/
+firmware/sdkconfig
+firmware/sdkconfig.old
+firmware/dependencies.lock
+firmware/managed_components/
+build/
+firmware/.cache/
+firmware/build-engines/

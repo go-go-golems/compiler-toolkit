@@ -1,0 +1,40 @@
+r.x = 11
+r.y = 22
+gpt = 35
+area0 = 12
+area1 = 200
+tag = 113
+area mk = 42
+mk().b.y = 9
+len = 3
+copy = 1601
+1065353216
+b[3] = 63
+a = 5
+b = -3
+c = 4000
+d = 1
+b+20 = -15
+a=9 = 1
+sizeof bits = 8
+sizeof big = 32
+offsetof d = 16
+offsetof s = 24
+arr0 = 15
+pp->x = 8
+anon = 321
+compound = 20
+ip[2] = 30
+x /= -2 = 5
+x %= -4 = 2
+v /= -2 = 5
+w /= 3u = -12
+2147483645
+0
+x >>= 1 = 3
+(x /= -1) / -1 = -3
+x = 3
+(x = 5) / -1 = -5
+(++x) / -1 = -4
+x = 6
+[exit 0]

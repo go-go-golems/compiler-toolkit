@@ -1,20 +1,18 @@
 #!/usr/bin/env bash
 # 60-uu-corpus-gates.sh — the corpus gates of a compiler-toolkit worktree, run on uu in its synced copy
 # (~/ctk-uu/NAME): c-testsuite on interp, native and rv32emu, GCC's torture tests on interp and native (CTK-008's
-# scripts 12 and 13, 4 jobs each: 8 at once), then the benchmark checksums against clang (CTK-008's 03). 17-uu.sh
-# leaves ttmp/ out of the copy, so CTK-008's scripts directory is synced into it here (the scripts import apps/ by
-# relative paths). Run 18-uu-gates.sh NAME first: it makes node_modules. The corpora are read from
+# scripts 12 and 13, 4 jobs each: 8 at once), then the benchmark checksums against clang (CTK-008's 03), run from
+# the synced copy (they import apps/ by relative paths). 17-uu.sh is the coordinator's (U17 overrides): it keeps the
+# shared ~/ctk-uu/scripts/ current. Run 18-uu-gates.sh NAME first: it makes node_modules. The corpora are read from
 # ~/ctk-uu/_third_party (SYNC_THIRD_PARTY=1 with 17-uu.sh puts them there). Logs and JSON in ~/ctk-uu/gates/NAME/.
 #   60-uu-corpus-gates.sh WORKTREE NAME          (the baseline: c-testsuite 216/217/217, torture 1455/1455)
 set -euo pipefail
-here=$(cd "$(dirname "$0")" && pwd)
 UU=${UU:-manuel@uu.local}
+u17=${U17:-$(echo /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/realworld/ttmp/2026/12/06/CTK-011--*/scripts/17-uu.sh)}
 wt=${1:?usage: $0 WORKTREE NAME}; name=${2:?NAME}
 c8=$(cd "$wt" && ls -d ttmp/2026/12/05/CTK-008--*)
-"$here/17-uu.sh" "$wt" "$name" true
-ssh -o BatchMode=yes "$UU" "mkdir -p ~/ctk-uu/$name/$c8/scripts ~/ctk-uu/gates/$name"
-rsync -a --delete "$wt/$c8/scripts/" "$UU:ctk-uu/$name/$c8/scripts/"
-NO_SYNC=1 "$here/17-uu.sh" "$wt" "$name" bash -c '
+"$u17" "$wt" "$name" mkdir -p "/home/${UU%%@*}/ctk-uu/gates/$name"
+NO_SYNC=1 "$u17" "$wt" "$name" bash -c '
   set -u
   export CTK_NO_TIMING_WAIT=1 # timed runs on uu are pinned to their own CPUs (19-uu-timed.sh)
   s=$1; out=$HOME/ctk-uu/gates/$2; tp=$HOME/ctk-uu/_third_party

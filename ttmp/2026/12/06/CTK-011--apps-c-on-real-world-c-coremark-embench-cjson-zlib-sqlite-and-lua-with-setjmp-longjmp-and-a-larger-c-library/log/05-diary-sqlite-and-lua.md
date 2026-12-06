@@ -753,3 +753,165 @@ The JSON (`~/ctk-uu/results/perf-sqlite-lua-922de64.json` on uu):
 
 ### Technical details
 - See the JSON.
+
+## Step 10: The full harness on uu, and RV32 branches beyond ±1 MiB
+
+The first full harness run on all three engines passed everything on the interpreter and natively. Lua passed on
+rv32emu except one file, which hit the emulator's instruction cap. SQLite failed on rv32emu before running:
+compileRv32Image stopped with `jal to 1136446 bytes away is out of range`. ctk-c's sqlite3VdbeExec is more than
+1.1 MB of RV32 code, so a branch inside it cannot reach the function's own trap stubs. The coordinator asked me to
+fix that in the assembler, with general far branches through a scratch register, and to use the QuickJS agent's
+`rv32Steps` for the instruction cap. Both are done; the gates and the rv32emu campaign follow in Step 11.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1. Coordinator (relayed): "Please fix the RV32 >1 MiB branch bug you found, on
+your branch ctk-011/sqlite-lua … this needs general far branches, not just moving the stubs … Add an opt-in assembler
+option naming a scratch register for far branches … Pass `farScratch: 't5'` when assembling … make sure … t5 is never
+live into a label … If possible, add an assertion or a test that would catch it … Record the code size" and, on the
+step limit: "don't add a new mechanism … merge ctk-011/realworld into your branch … Then set `rv32Steps` on the SQLite
+and Lua runs that need it".
+**Assistant interpretation:** Far forms for branches and jumps in packages/rv32's assembler (opt-in), t5 in the
+RV32 backend, a check that the scratch is dead at far targets, tests, gates; merge; the budgets; the size gap.
+**Inferred user intent:** SQLite on rv32emu (and later the board), and a measured code-size gap for CTK-014.
+**Commit (code):** 1ff34ea — the merge of ctk-011/realworld; 3854dce — the rv32Steps budgets; the far-branch fix is
+committed after its gates (Step 11).
+
+### What I did
+- The full harness on uu (`realworld.ts all --jobs 3 --engines interp,native,rv32emu --work ~/ctk-uu/sqlite-rw sqlite
+  lua`, the native host pre-built because the cherry-pick of 50d64e8 came later):
+  ```
+  | SQLite + speedtest1 | 3.54.1 | 2 | 3/3 | 4/4 | 0/4 (4 engine error) | 5/5 |
+  | Lua 5.4 and its test suite | 5.4.9 | 3 | 33/33 | 8/8 | 32/33 (1 engine error) | 5/35 (30 reference build failed) |
+  ```
+  (columns interp, native, rv32emu, ref; Lua's ref counts every run of lua and lua-T, which have no reference build;
+  lua-nothrow's ref runs are 5/5). Compile: SQLite's two programs 575,286 lines in 115.5 s on the loaded uu, wasm
+  1,542,884 bytes against clang's 2,370,614; Lua's three 90,134 lines, 95.1 s, 853,352 bytes (clang only for
+  lua-nothrow: 292,013 against ctk-c's 216,101).
+  Failures: SQLite on rv32emu `Error: jal to 1136446 bytes away is out of range` (4 runs); Lua `file-math` on
+  rv32emu `Error: emu runtime: the call stopped (limit) after 2000000000 instructions`.
+- The branch: a temporary log in asm.ts (restored from a copy; `git status` clean) printed
+  `far branch f962 289947 1136450 {"op":"bltu","rs1":2,"rs2":31,"target":"trap9"}`, the stack-limit check of f962
+  (sqlite3VdbeExec) to its own trap stub at the function's end.
+- `packages/rv32/src/asm.ts`: `AsmOptions.farScratch` (an x register). With it, gas's sizes get a far class where the
+  long form's jal would not reach: a conditional branch is the inverted branch over `auipc s, %hi; jalr zero, %lo(s)`
+  (12 bytes; 10 after an inverted c.beqz/c.bnez), `j` is `auipc s; jalr zero` (8), `jal rd, label` is `auipc rd; jalr
+  rd` (8, no scratch). `checkFarScratch`: a backward liveness analysis of the scratch over the section (successors:
+  next line, branch target, jump-table labels after an indirect jump; none after ret/tail), and an error if it is live
+  at a far branch's target. `Assembled.branches.far` counts the far forms. Without the option nothing changes.
+- `apps/wasm/src/backend/rv32/module.ts`: `farScratch: X.t5` (t5 and t6 are never allocated; emit.ts writes t5 before
+  every read within one value's sequence; the assembler now checks that for every far target).
+- `packages/rv32/test/far.test.ts`: a 1.2 MB function (300,000 4-byte `addi` never executed) with five far forms:
+  `bltu` forward taken, `beqz a0` backward not taken (c-eligible), `j` backward, `beqz a2` forward taken
+  (c-eligible), `jal ra` backward with a return; run on the emulator: 1116, with rvc on and off. Without
+  `farScratch` the same code is `out of range`. Below 1 MiB the bytes equal those without the option. And a label
+  that reads t5 as a far target: `a far branch to FAR would overwrite t5, which is live there`.
+  `npm test -w packages/rv32`: `ℹ pass 33 / ℹ fail 0`.
+- SQLite's RV32 image now builds: `sq/st3.wasm image 3931200 bytes 194038 ms` (Lua's unchanged, 986,520 bytes).
+- Merged ctk-011/realworld (1ff34ea: QuickJS's libc, its `rv32Steps`, RV32 spill-slot coalescing) with the fix
+  stashed and reapplied; `rv32Steps: 1e11` on the 31 long rv32emu runs.
+
+### Why
+- SQLite could not run on rv32emu at all; the board will need the same once its code arena is larger.
+
+### What worked
+- The liveness check costs nothing for ordinary code: it runs only for sections with far branches.
+
+### What didn't work
+- The first gate run of the fix (27-pr5-review-gates-uu.sh sqlite3) was stopped after a few minutes when the
+  coordinator asked for the merge first; its processes on uu were killed by their working directory.
+
+### What I learned
+- The code-size gap: per-function sizes from the image's symbols, before the merge and after it (the merge brought
+  CTK-006's RV32 spill-slot coalescing); clang-18 `--target=riscv32 -march=rv32imafc -mabi=ilp32f -O2` with ctk-c's
+  headers, `llvm-nm -S`:
+
+| function | ctk-c → RV32 before | after the merge | clang RV32 -O2 | ratio after |
+|---|--:|--:|--:|--:|
+| sqlite3VdbeExec | 1,136,684 | 200,184 | 39,006 | 5.1 |
+| yy_reduce | 43,500 | 43,460 | 9,998 | 4.3 |
+| balance_nonroot | 80,324 | 41,092 | (inlined) | – |
+| sqlite3Pragma | 78,236 | 38,620 | 16,456 | 2.3 |
+| sqlite3Select | 36,100 | 29,388 | 11,478 | 2.6 |
+| sqlite3WhereCodeOneLoopStart | 54,976 | 25,608 | 8,882 | 2.9 |
+| sqlite3_str_vappendf | 73,236 | 21,844 | 13,010 | 1.7 |
+| sqlite3Update | 58,004 | (not in the top 8) | 5,628 | – |
+| all text | 3,473,390 | 2,312,148 | 835,930 (sqlite3.c only) | 2.8 |
+
+  sqlite3VdbeExec after the merge: 27,338 machine values, 3,446 spill slots coalesced to 508, a 2,080-byte frame.
+  Before, its 3,446 slots made a frame of about 13.8 KB, beyond the 12-bit offsets, so most spill accesses needed
+  `li t5; add t5, t5, sp` before the load or store (emit.ts spRef); that is the likely cause of the 1.1 MB (not
+  measured instruction by instruction). After the merge the image has no far branch at all
+  (`far branches 0`), so SQLite no longer needs the fix; a function over 1 MiB still would.
+  Before the merge: 52 far branches in the whole image; calls `{"far":13955,"jal":8088,"cjal":296}`. (The coordinator's 38,998 for
+  sqlite3VdbeExec was my misreading of 0x985e; it is 39,006.)
+
+### What was tricky to build
+- The far class must not change any size below jal's reach, so that every existing image stays byte-identical:
+  the new sizes are decided only where the old long form's jal would have been out of range.
+
+### What warrants a second pair of eyes
+- `checkFarScratch`'s successor model: `jalr` without rd is a call (`jalr rs` = `jalr ra, rs`), with rd 0 an
+  indirect jump (successors: the function's jump-table labels).
+
+### What should be done in the future
+- CTK-014: why sqlite3VdbeExec is 29× clang's (the basic-block scheme's one loop and its 547 locals → spills).
+
+### Code review instructions
+- `packages/rv32/src/asm.ts` (`farScratch`, `length`, `farJump`, `checkFarScratch`, `xUse`), `packages/rv32/test/far.test.ts`,
+  `apps/wasm/src/backend/rv32/module.ts`.
+
+### Technical details
+- N/A
+
+## Step 11: The far-branch fix passes its gates and is committed; the rv32emu campaign
+
+The far-branch fix passed CTK-006's full gate script on the merged tree and is committed. SQLite's speedtest1
+(main test set, size 1) now gives the reference's output on rv32emu. The rv32emu campaign for both projects runs on
+the merged tree.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1; coordinator's instructions in Step 10 ("Commit the far-branch fix once its
+gates pass … Run the rv32emu SQLite/Lua campaign … Report the per-function sizes").
+**Assistant interpretation:** Gate, commit, run rv32emu, report sizes.
+**Inferred user intent:** SQLite and Lua passing on all three engines.
+**Commit (code):** 204f594 — "rv32 asm: branches and jumps beyond jal's ±1 MiB through a scratch register (opt-in);
+the RV32 backend uses t5"
+
+### What I did
+- `bash …/CTK-006--…/scripts/27-pr5-review-gates-uu.sh sqlite3` from the worktree root (merged tree + the fix):
+  `npm test exit 0` (every workspace 0 failures; apps/c 241, packages/rv32 33); spec v1 18830 / v2 27343 passed,
+  0 failed on interp, native, native --checked, rv32, rv32-emu; c-testsuite interp 216, native 217, rv32emu 217;
+  torture 1455 on interp, native and rv32emu (`27 exit 0`).
+- Local check of the fix on SQLite (pre-merge backend, 52 far branches): `speedtest1 --verify --size 1 --memdb
+  --testset main` on rv32emu: `TOTAL… 100.033s`, `Verification Hash: 111130
+  1e792c9db61996c477b8ab5ce2d690052e8dae74824a430a`, identical to the reference's output (475.6 s wall, 4.7 GB).
+- The size table in Step 10 got its post-merge column (sqlite3VdbeExec 200,184 bytes, 5.1× clang's 39,006).
+- Started the rv32emu campaign on uu: `realworld.ts all --jobs 4 --engines rv32emu --work ~/ctk-uu/sqlite-rw2
+  sqlite lua` (copy `sqlite3`).
+
+### Why
+- The coordinator's sequence: gates, commit, campaign.
+
+### What worked
+- All gates at baseline on the first run.
+
+### What didn't work
+- N/A
+
+### What I learned
+- N/A
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- N/A
+
+### What should be done in the future
+- See Step 12 for the campaign's result.
+
+### Code review instructions
+- See Step 10.
+
+### Technical details
+- N/A

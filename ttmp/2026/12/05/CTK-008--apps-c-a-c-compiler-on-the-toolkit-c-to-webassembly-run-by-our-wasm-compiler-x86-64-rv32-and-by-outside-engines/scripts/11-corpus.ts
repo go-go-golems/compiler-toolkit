@@ -72,6 +72,8 @@ if (process.argv[2] === '--rv32emu') {
 // ------------------------------------------------------------------ machine sharing
 /** wait until no timed benchmark runs (the ticket's rule: before every heavy run) */
 export async function waitForQuietMachine(): Promise<void> {
+  // on uu, timed runs have CPUs of their own (CTK-011 19-uu-timed.sh), so corpora need not wait: CTK_NO_TIMING_WAIT=1
+  if (process.env['CTK_NO_TIMING_WAIT']) return;
   const marker = join(homedir(), '.cache', 'ctk-timing.active');
   const busy = () => {
     if (existsSync(marker)) return true;

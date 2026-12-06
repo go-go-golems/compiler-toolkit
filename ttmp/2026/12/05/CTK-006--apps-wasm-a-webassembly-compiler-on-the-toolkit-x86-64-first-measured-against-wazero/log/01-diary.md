@@ -466,3 +466,27 @@ timed five benchmarks myself, then merged `ctk-006/phase3` into `ctk-006/wasm`, 
 
 ### Technical details
 - N/A
+
+## Step 8: CI after the phase 3 merge: ETXTBSY in parallel native tests
+
+PR #5's CI failed on node 22 after the phase 3 merge (run 47615649448; node 24 passed). It was a race in building the
+native test host, not a compiler failure. Fixed in cf87bdb; run 47615875507 passes on both versions, and GitHub
+reports `MERGEABLE CLEAN`.
+
+### Evidence and commits
+- `not ok 18 - layout: same outcomes natively, both builds`: `layout:1 module: no reply: spawnSync
+  …/apps/wasm/out/native/ctkw-host ETXTBSY` (and five more). node's test runner runs test files in parallel
+  processes. Each calls `buildHost`, which compiled `ctkw-host` and `libctkwasm.so` in place when missing, so on a
+  fresh checkout one process could execute the host while another was still writing it. Phase 3 added native test
+  files, which made the race likely.
+- Fix: `native/build.ts` `ccTo`: `cc -o NAME.PID.tmp`, then `renameSync` to NAME.
+- Reproduction, with `rm -rf out/native` before each `node --conditions=ctk-source --test test/*.test.ts`:
+  without the fix 2, 2 and 1 failures in three runs; with it 138/138 three times and no `.tmp` file left.
+
+### Noteworthy decisions or failures
+- `gh pr edit 5 --title … --body-file …` failed with `GraphQL: Projects (classic) is being deprecated …
+  (repository.pullRequest.projectCards)`, leaving the old title. `gh api -X PATCH repos/…/pulls/5 -f title=… -F
+  body=@file` worked.
+
+### Remaining requirements and next action
+- The other branches made from `ctk-006/wasm` (`ctk-007/rv32-board`, `ctk-008/c`) get the fix when they are merged.

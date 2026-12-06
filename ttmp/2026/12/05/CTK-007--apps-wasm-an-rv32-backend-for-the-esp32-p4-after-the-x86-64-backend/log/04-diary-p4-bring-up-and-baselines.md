@@ -629,3 +629,6 @@ working sets need (promised in Step 2), and corrects two earlier entries.
 ### Remaining requirements and next action
 - R0 as briefed is complete: ISA probe + reference doc, native baselines, run-time code, memory growth, WAMR AOT/interp
   and wasm3 columns. No board incident needing a power cycle; the one crash (Step 5) reset itself.
+
+> **Note on Step 7 (added right after it):** "jacobi2d 128×128 (2 × 128 KiB)" is 256 KiB, the whole L2, so it does not
+> fit; 96×96 (2 × 72 KiB) does. The other sizes stand (matmul N = 96 is 216 KiB, tight).

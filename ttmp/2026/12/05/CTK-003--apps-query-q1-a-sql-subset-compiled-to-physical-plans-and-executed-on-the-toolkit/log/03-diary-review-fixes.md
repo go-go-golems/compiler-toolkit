@@ -257,3 +257,18 @@ or change them deliberately.
 ### Technical details
 - `paid_summary`'s sort keys: `total DESC, customer, customer, fees, total, average`. The first key reads the bounded
   `n5.total` before `o.customer` is covered, so this is a decision.
+
+## Step 4: Push and replies
+
+The branch was pushed as a plain fast-forward, and both review threads were answered.
+
+### Evidence and commits
+- `git push`: `fd50f79..93697c6  ctk-003/query -> ctk-003/query` (6908015 overflow, 33845e3 sort, 93697c6 diary).
+- Reply to 4814342574 (sort): https://github.com/go-go-golems/compiler-toolkit/pull/3#discussion_r4814743089
+- Reply to 4814342575 (overflow): https://github.com/go-go-golems/compiler-toolkit/pull/3#discussion_r4814743153
+
+### Noteworthy decisions or failures
+- The workbench's fixtures were left as the workbench wrote them; the one divergence is listed in the test.
+
+### Remaining requirements and next action
+- The trial merge of #2 → #3 → #4 on `origin/main`, recorded in the CTK-005 review-fixes diary.

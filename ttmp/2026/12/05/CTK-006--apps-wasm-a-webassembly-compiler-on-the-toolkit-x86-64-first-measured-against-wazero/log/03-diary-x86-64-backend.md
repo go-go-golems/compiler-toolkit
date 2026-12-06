@@ -487,3 +487,40 @@ matmul 4.17 and jacobi2d 4.67 (a bounds check per access in the hottest loops). 
 
 ### Remaining requirements and next action
 - Final table at 4ea0d1f; report.
+
+## Step 9: The final table of phase 2: ours 1.25× native, 0.57× wazero; ours-checked 1.52×
+
+The table for 4ea0d1f, under the timing marker file (`~/.cache/ctk-timing.active`, written at 22:20:47 and removed
+by the same command at the end): `node apps/wasm/bench/run.ts --no-build --engines native,native-novec,wazero-compiler
+--extra ours=apps/wasm/bench/out/ours --extra ours-checked=apps/wasm/bench/out/ours-checked`, 22:20:47–22:30:08,
+`uptime` load average 1.55, 1.89, 3.70 at start and 1.39, 1.40, 2.61 at end. Results:
+`bench/results/2026-12-05-f-4.{json,md}`. All checksums agree.
+
+| geomean vs native | native-novec | wazero-compiler | ours | ours-checked |
+|---|---:|---:|---:|---:|
+| | 1.13 | 2.19 | 1.25 | 1.52 |
+
+Per benchmark (ours / ours-checked vs native): fib 1.22/1.13, sieve 1.22/1.46, matmul 2.02/4.25, nbody 1.29/2.02,
+mandelbrot 1.04/1.05, fannkuch 0.92/1.23, sha256 1.28/1.40, chacha20 1.30/1.50, crc32 1.24/1.25, quicksort
+1.06/1.20, xorshift64 0.94/0.94, jacobi2d 3.02/4.87, binary_trees 0.80/0.85. Against wazero's compiler ours is 0.57
+(ours-checked 0.69); every benchmark is faster than wazero in both builds.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** The committed results file with `ours` and `ours-checked`.
+**Inferred user intent:** The phase 2 exit numbers.
+
+### Evidence and commits
+- The results commit follows this entry; code at 4ea0d1f.
+- chacha20 went from 857 ms (f-3) to 652 ms: the dropped store-then-reload pairs. Its double round is still 157
+  instructions with 39 stack accesses and 18 register moves for 32 `rol`.
+- sha256's native time moved between runs (774 ms in f-3, 537 ms here, 582 in the phase 0 baseline) while ours
+  stayed at 686–690 ms, so its ratio (0.89 → 1.28) is mostly native's noise.
+
+### Noteworthy decisions or failures
+- N/A
+
+### Remaining requirements and next action
+- Phase 3 (the three largest gaps, from the listings): spilling under pressure in long straight-line loops
+  (chacha20, sha256), address arithmetic and unfolded loads per access (jacobi2d 3.02, matmul 2.02), and per-access
+  bounds checks in the checked build (matmul 4.25, jacobi2d 4.87). Details in the report to the main agent.

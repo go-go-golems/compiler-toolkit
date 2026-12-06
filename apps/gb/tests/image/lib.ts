@@ -1,4 +1,4 @@
-// lib.mjs — the host check of the image loader: an image placed by the C loader (image_tool, runtime/gb_image.c) at a
+// lib.ts — the host check of the image loader: an image placed by the C loader (image_tool, runtime/gb_image.c) at a
 // base must be, region by region, the region encoded directly at base + its offset, and its block tables must point
 // each block at its region's function.
 import { execFileSync } from 'node:child_process';

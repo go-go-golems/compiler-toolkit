@@ -1,4 +1,4 @@
-// mir.js — the backend's machine IR (MIR): what selection (select.js) makes and the allocator and the machine
+// mir.ts — the backend's machine IR (MIR): what selection (select.js) makes and the allocator and the machine
 // clean-ups change, as a toolkit IR.
 // From: lab hir/tk/mir.js (GBRV-011).
 //

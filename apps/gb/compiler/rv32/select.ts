@@ -1,5 +1,5 @@
-// select.js — instruction selection (the lab's hir/rv32/select.js, our GBRV-002 fork of the book's) as a lowering from
-// a toolkit HIR function (../hir/hir.js) into a toolkit machine IR module (mir.js). It decides exactly as the lab's
+// select.ts — instruction selection (the lab's hir/rv32/select.js, our GBRV-002 fork of the book's) as a lowering from
+// a toolkit HIR function (../hir/hir.ts) into a toolkit machine IR module (mir.js). It decides exactly as the lab's
 // select.js: the same instructions, registers, labels, block order, tables and fields. See that file for what each
 // case is for; the comments here are only about the port.
 // From: lab hir/tk/select.js (GBRV-011).

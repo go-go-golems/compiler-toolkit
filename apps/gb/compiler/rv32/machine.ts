@@ -1,4 +1,4 @@
-// machine.js — the shape of a machine instruction as selection makes it, before registers are allocated: the first
+// machine.ts — the shape of a machine instruction as selection makes it, before registers are allocated: the first
 // virtual register, what an instruction reads and writes, and where a block goes next. From the book's
 // lib/hir/rv32/select.js (see NOTICE).
 import { ARGS } from './isa.ts';

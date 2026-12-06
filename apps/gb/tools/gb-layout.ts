@@ -2,7 +2,7 @@
 // gb-layout.mjs — the gb_t layout compiled code bakes in (runtime/gb_abi.h GB_ABI_FIELDS), for a target, as the
 // compiler's `L`: { a: 0, b: 1, ..., ent_fn: 8 }, in the list's order.
 //
-//   node tools/gb-layout.mjs [rv32|host] [--write] [--cc PATH]
+//   node tools/gb-layout.ts [rv32|host] [--write] [--cc PATH]
 //     rv32 (default): the list compiled to assembler by riscv32-esp-elf-gcc (ESP-IDF's, with the firmware's flags) and
 //                     read from its .word lines; --write stores it in compiler/gb-layout-rv32.json
 //     host:           compiled with the host cc and run (the names come from this run for both targets)

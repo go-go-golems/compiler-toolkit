@@ -1,4 +1,4 @@
-// regions.js — group blocks into compilation regions (GBRV-002; the book's Chapter 13, §13.2).
+// regions.ts — group blocks into compilation regions (GBRV-002; the book's Chapter 13, §13.2).
 // From: lab recomp/regions.js (GBRV-002).
 //
 // A region is a group of blocks compiled into one C function (emit.js emitRegion). Inside it, a block whose

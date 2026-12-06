@@ -1,4 +1,4 @@
-// mclean.js — the book's machine clean-ups (its lib/hir/rv32/cleanup.js) as passes over the toolkit machine IR
+// mclean.ts — the book's machine clean-ups (its lib/hir/rv32/cleanup.js) as passes over the toolkit machine IR
 // (mir.js). Each decides exactly as the book's: see the book's file for what each is for.
 // From: lab hir/tk/mclean.js (GBRV-011).
 //

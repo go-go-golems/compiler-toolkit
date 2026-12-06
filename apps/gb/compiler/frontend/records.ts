@@ -1,4 +1,4 @@
-// records.js — a game's region records, the compiler's input: discovery from the ROM and the training profiles
+// records.ts — a game's region records, the compiler's input: discovery from the ROM and the training profiles
 // (discover.js), blocks of at most 48 instructions, regions of at most `cap` blocks (regions.js), each region as the
 // list of its blocks [bank, start pc, instruction count]. No ROM bytes: blocksOf decodes the blocks again from the ROM.
 // The records are derived from the ROM, so they are build output, never committed. From the lab's hir/p4/records.js

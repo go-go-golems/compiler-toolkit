@@ -1,4 +1,4 @@
-// liveness.js — which virtual registers are live into and out of each machine block, for the allocator.
+// liveness.ts — which virtual registers are live into and out of each machine block, for the allocator.
 //
 // From the book's lib/hir/flow.js liveness (see NOTICE), solved by the toolkit's dataflow solver with its set lattice
 // instead of the book's vendored one. Every block counts, reachable or not: the solver walks from a root that comes

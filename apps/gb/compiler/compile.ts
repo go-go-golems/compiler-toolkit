@@ -1,14 +1,14 @@
-// compile.js — one region of a Game Boy ROM to allocated RV32 machine functions, every step a toolkit pass or lowering
+// compile.ts — one region of a Game Boy ROM to allocated RV32 machine functions, every step a toolkit pass or lowering
 // (lab GBRV-011):
-//   build     the region as toolkit HIR (frontend/build.js over frontend/module.js: the region's structure, each
+//   build     the region as toolkit HIR (frontend/build.ts over frontend/module.ts: the region's structure, each
 //             instruction's semantics from the SM83 specification through the specializer)
-//   o2        the O2 pass list (hir/passes.js)
-//   post      our cleanups (hir/cleanup.js: thread, fold, bits, sink), then cfg, gvn, dce
-//   backend   selection into the machine IR, the allocator and the machine clean-ups (rv32/backend.js)
-// rv32/encode.js turns the result into machine code.
+//   o2        the O2 pass list (hir/passes.ts)
+//   post      our cleanups (hir/cleanup.ts: thread, fold, bits, sink), then cfg, gvn, dce
+//   backend   selection into the machine IR, the allocator and the machine clean-ups (rv32/backend.ts)
+// rv32/encode.ts turns the result into machine code.
 //
 //   compileRegion(rom, rec, k, { L, tag, clock }) -> { tm, mm, fns, group, ms }
-//       rec: the region's records [[bank, pc, n], ...] (frontend/records.js); k: its index; L: the gb_t layout for
+//       rec: the region's records [[bank, pc, n], ...] (frontend/records.ts); k: its index; L: the gb_t layout for
 //       RV32 (the offsets the code bakes in); tag: the functions' name part (gbrv_<tag>_r<k>).
 //       tm: the HIR module after the post passes; mm: the MIR module; fns: its allocated functions in tm's order;
 //       group: the decoded blocks (bank, pc, insns, maxcyc) in record order, which is the order of the region's entry

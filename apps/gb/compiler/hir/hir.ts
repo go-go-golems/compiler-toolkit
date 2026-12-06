@@ -1,4 +1,4 @@
-// hir.js — the book's Host IR (ir.js) as an IR of the toolkit (@go-go-golems/compiler-toolkit), and the two
+// hir.ts — the book's Host IR (ir.js) as an IR of the toolkit (@go-go-golems/compiler-toolkit), and the two
 // conversions between them.
 // From: lab hir/tk/hir.js (GBRV-011).
 //

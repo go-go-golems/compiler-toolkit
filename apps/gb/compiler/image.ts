@@ -1,4 +1,4 @@
-// image.js — a game's compiled regions as one code image (the format: runtime/gb_image.h), and reading one back.
+// image.ts — a game's compiled regions as one code image (the format: runtime/gb_image.h), and reading one back.
 //
 // Each region is compiled (compile.js) and encoded alone at a nominal base far from the runtime (encode.js), so its
 // layout cannot depend on where it goes; the encoder lists the places that do (relocations), whose bits the image
@@ -6,7 +6,7 @@
 // for the address it puts the code at; the code it makes is then, byte for byte, each region encoded at its address.
 //
 //   buildImage({ rom, regions, L, game, rvc = true, onRegion }) -> { bytes: Uint8Array, stats }
-//       regions: the records (frontend/records.js); L: the gb_t layout (compiler/gb-layout-rv32.json);
+//       regions: the records (frontend/records.ts); L: the gb_t layout (compiler/gb-layout-rv32.json);
 //       onRegion(k, { r, enc, off }): after each region (progress, checks)
 //   readImage(bytes) -> { header fields, abi, info, code, regions, blocks, relocs }   (no checks: the C loader's job)
 //   abiString(L) -> the ABI string runtime/gb_image.c gbi_abi formats for the runtime this L describes

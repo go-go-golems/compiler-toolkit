@@ -1,4 +1,4 @@
-// passes.js — the book's HIR passes (its lib/hir/passes.js) as toolkit passes over the HIR of hir.js. Each port decides
+// passes.ts — the book's HIR passes (its lib/hir/passes.js) as toolkit passes over the HIR of hir.js. Each port decides
 // exactly as the book's pass does: in the lab, GBRV-011's scripts/03-pass-check.js ran both on every region of the
 // three games, at every place the pipeline runs the pass, and compared the modules; here the golden tables hold it.
 // From: lab hir/tk/passes.js (GBRV-011).

@@ -1,4 +1,4 @@
-// regalloc.js — the book's register allocator (its lib/hir/rv32/regalloc.js) on the toolkit machine IR (mir.js).
+// regalloc.ts — the book's register allocator (its lib/hir/rv32/regalloc.js) on the toolkit machine IR (mir.js).
 // allocateFn(fn, opts) changes the MIR function in place, and decides exactly as the book's allocate(mf, opts) (which
 // returns a new machine function):
 //   - steps 1 to 4 (positions, liveness, intervals, coalescing, the scan) are the book's code, unchanged, over a

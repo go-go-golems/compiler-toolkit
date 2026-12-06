@@ -1,7 +1,7 @@
-// gen-vectors.js — single-instruction test vectors for the SM83, made by the book's executable specification
-// (compiler/sm83/spec.js, from the book; see NOTICE) as the oracle.
+// gen-vectors.ts — single-instruction test vectors for the SM83, made by the book's executable specification
+// (compiler/sm83/spec.ts, from the book; see NOTICE) as the oracle.
 //
-//   node tests/cpu/gen-vectors.js [OUT] [--n N] [--seed S] [--sample-alu] [--evaluator]
+//   node tests/cpu/gen-vectors.ts [OUT] [--n N] [--seed S] [--sample-alu] [--evaluator]
 //     OUT          default build/cpu-vectors/vectors.bin
 //     --n N        vectors per ordinary opcode (default 200; 8-bit ALU, INC/DEC, 16-bit arithmetic,
 //                  rotates and conditional transfers get 10x, at least 2000)

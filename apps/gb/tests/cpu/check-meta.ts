@@ -1,4 +1,4 @@
-// check-meta.js — checks the metadata compiler/sm83/sm83.js gives the recompiler against the book's specification:
+// check-meta.ts — checks the metadata compiler/sm83/sm83.ts gives the recompiler against the book's specification:
 //
 //   static, per opcode:   len == the template's length; maxcyc == 4 x the longest path of timing(template);
 //                         every kind other than 'seq' ends a block (ENDS)
@@ -7,7 +7,7 @@
 //                         `kind`, decode()'s next/target, and `cond` predict; a conditional transfer is taken
 //                         (the spec's longest path) exactly when `cond` holds
 //
-//   node tests/cpu/check-meta.js [--n N] [--seed S]
+//   node tests/cpu/check-meta.ts [--n N] [--seed S]
 // Exits 1 on any mismatch. The C harness (cpu_vectors.c) checks the semantics themselves.
 
 // (GBRV-013: `import path from 'node:path'` went: nothing read it)

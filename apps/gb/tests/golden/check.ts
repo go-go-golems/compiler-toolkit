@@ -1,8 +1,8 @@
-// check.mjs — the compiler against the golden tables: every region of every game, machine code with and without
+// check.ts — the compiler against the golden tables: every region of every game, machine code with and without
 // compressed instructions, size and CRC equal to tests/golden/GAME.json (made with the lab's compiler,
-// tools/golden-from-lab.mjs). Needs the ROMs (roms/) and the training profiles (tools/train.sh GAME).
+// tools/golden-from-lab.ts). Needs the ROMs (roms/) and the training profiles (tools/train.sh GAME).
 //
-//   node tests/golden/check.mjs [GAMES] [SEL]      GAMES: sml,metroid2,sml2 (default all); SEL: all | a-b | k,k,...
+//   node tests/golden/check.ts [GAMES] [SEL]      GAMES: sml,metroid2,sml2 (default all); SEL: all | a-b | k,k,...
 // Exit 1 on any difference; the first differences are printed.
 import { readFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';

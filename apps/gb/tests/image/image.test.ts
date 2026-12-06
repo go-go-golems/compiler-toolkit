@@ -1,4 +1,4 @@
-// The image writer and the C loader on the synthetic program (tests/compiler/synthetic.mjs): placement at three bases
+// The image writer and the C loader on the synthetic program (tests/compiler/synthetic.ts): placement at three bases
 // equal to direct encoding, and every refusal the loader is meant to make. Needs a host C compiler (make image-tool).
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';

@@ -1,4 +1,4 @@
-// layout.js — where a module's globals go in the address space selection sees: writable globals (regions state, ram,
+// layout.ts — where a module's globals go in the address space selection sees: writable globals (regions state, ram,
 // io) from STATE_BASE, read-only ones from the next 4 KB boundary after them, each aligned to its element (at least 4
 // bytes). From the lab's hir/asm.js. The region modules have no globals, so for them the layout is empty; selection
 // still asks for it.

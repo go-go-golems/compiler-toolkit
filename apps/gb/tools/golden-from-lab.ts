@@ -1,7 +1,7 @@
-// golden-from-lab.mjs — the golden tables of tests/golden/, made with the lab's compiler (wesen/2026-12-04--gb-riscv32,
+// golden-from-lab.ts — the golden tables of tests/golden/, made with the lab's compiler (wesen/2026-12-04--gb-riscv32,
 // lab GBRV-011's toolkit compiler, hir/tk/compile.js and hir/tk/encode.js), run read-only from a lab checkout.
 //
-//   GBRV_LAB=/path/to/lab node tools/golden-from-lab.mjs [GAMES]        GAMES: sml,metroid2,sml2 (default all)
+//   GBRV_LAB=/path/to/lab node tools/golden-from-lab.ts [GAMES]        GAMES: sml,metroid2,sml2 (default all)
 //
 // For each game it takes the lab's own inputs: the ROM (roms/ here), the training profiles
 // ($GBRV_LAB/build/games/GAME/prof/*.txt) and the gb_t layout for RV32 ($GBRV_LAB/build/layout-rv32.json). It makes

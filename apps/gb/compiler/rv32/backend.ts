@@ -1,4 +1,4 @@
-// backend.js — the backend driver (the lab's hir/rv32/index.js allocateModule) on the toolkit: a toolkit HIR module in,
+// backend.ts — the backend driver (the lab's hir/rv32/index.js allocateModule) on the toolkit: a toolkit HIR module in,
 // a toolkit machine IR module out, every step a toolkit lowering or pass:
 //
 //   select (select.js) -> mdead -> regalloc -> mreuse -> mthread -> mlayout -> mthread  (mclean.js, regalloc.js)

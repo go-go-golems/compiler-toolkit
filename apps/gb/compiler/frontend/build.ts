@@ -1,9 +1,9 @@
-// build.js — the frontend builds straight into a toolkit module.
+// build.ts — the frontend builds straight into a toolkit module.
 // From: lab hir/tk/build.js (GBRV-011).
 //
 // module.js's regionFunction (and sem.js under it) are written against the book's builder (the book's lib/hir/ir.js
-// FuncBuilder, ../hir/ir.js here: mb.func, fb.block / at / cur, one method per op, the terminators). FuncBuilder here
-// has the same interface and builds into ../hir/hir.js's HIR instead, numbering as the book's does: the function's
+// FuncBuilder, ../hir/ir.ts here: mb.func, fb.block / at / cur, one method per op, the terminators). FuncBuilder here
+// has the same interface and builds into ../hir/hir.ts's HIR instead, numbering as the book's does: the function's
 // parameters 0..n-1, a block's parameters when the block is made, a value when it is emitted. Blocks are the toolkit's
 // own (block.params are its parameters); values are the toolkit's values. The first block made is the entry, as in
 // the book.

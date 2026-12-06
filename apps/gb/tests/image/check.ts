@@ -1,8 +1,8 @@
-// check.mjs — the image loader on the games: each game's image (from its training profiles, as `gbrv image` makes it)
+// check.ts — the image loader on the games: each game's image (from its training profiles, as `gbrv image` makes it)
 // placed by the C loader at three bases equals every region encoded directly there, and its block tables point every
 // block at its region. Needs the ROMs (roms/) and the profiles (tools/train.sh GAME).
 //
-//   node tests/image/check.mjs [GAMES]        default sml,metroid2,sml2; exit 1 on any problem
+//   node tests/image/check.ts [GAMES]        default sml,metroid2,sml2; exit 1 on any problem
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import * as D from '../../compiler/frontend/discover.ts';

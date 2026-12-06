@@ -1,4 +1,4 @@
-// freq.js — from the book's lib/hir/rv32/freq.js (see NOTICE); its graph algorithms are the toolkit's.
+// freq.ts — from the book's lib/hir/rv32/freq.js (see NOTICE); its graph algorithms are the toolkit's.
 //
 // How often each machine block runs, estimated without running it: the weights
 // the allocator and the block layout use.

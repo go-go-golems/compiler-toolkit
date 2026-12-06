@@ -1,4 +1,4 @@
-// cleanup.js — the lab's hir/ours/bits.js (our clean-ups after the book's O2) as a toolkit pass over hir.js's HIR. Per
+// cleanup.ts — the lab's hir/ours/bits.js (our clean-ups after the book's O2) as a toolkit pass over hir.js's HIR. Per
 // function (host functions excepted): thread, fold (constant add chains), bits (known bits: an and that keeps every bit
 // that may be set goes), sink. Each decides exactly as bits.js does; see that file (in the lab) for what each is for.
 // As in passes.js, values are made in the order bits.js numbers them (f.next++), and a value bits.js changes in place

@@ -1,5 +1,5 @@
 // The compiler end to end on a synthetic program (synthetic.mjs), with its machine code pinned. This is what CI can run
-// without the games' ROMs; tests/golden/check.mjs covers the games. A change that changes machine code updates these
+// without the games' ROMs; tests/golden/check.ts covers the games. A change that changes machine code updates these
 // rows and the golden tables in the same commit (AGENTS.md).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

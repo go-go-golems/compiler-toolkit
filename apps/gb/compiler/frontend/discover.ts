@@ -1,4 +1,4 @@
-// discover.js — find a ROM's code and cut it into blocks.
+// discover.ts — find a ROM's code and cut it into blocks.
 // From: lab recomp/discover.js (GBRV-001).
 //
 // Code discovery from the ROM alone cannot be complete (the book's Chapter 7): jump tables, code reached

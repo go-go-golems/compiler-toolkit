@@ -1,4 +1,4 @@
-// synthetic.mjs — a small Game Boy program, written for these tests (no commercial ROM), and what the compiler makes of
+// synthetic.ts — a small Game Boy program, written for these tests (no commercial ROM), and what the compiler makes of
 // it: a 32 KB ROM whose entry at 0x100 jumps to a loop at 0x150 that counts B down, stores A, calls an increment of
 // (0xC100) and starts again. Discovery with an empty profile finds it, and the zero-filled restart vectors (NOPs).
 import { join, dirname } from 'node:path';

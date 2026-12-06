@@ -1,10 +1,10 @@
-// module.js — a region as Host IR: one function per group of blocks (lab GBRV-004 Track B Stage 0).
+// module.ts — a region as Host IR: one function per group of blocks (lab GBRV-004 Track B Stage 0).
 // From: lab hir/ours/module.js (GBRV-004).
 //
 // The blocks and groups come from discover.js and regions.js. The control flow is that of the lab's C emitter, which
 // this replaced (recomp/emit.js emitRegion; "emit.js" below): an entry switch, `again` with the dispatcher's checks, an
 // L-check per block, direct jumps to known successors, `out` storing the registers. Each instruction's semantics come
-// from the book's SM83 specification (../sm83/spec.js) through its specializer (../sem/specialize.js, one instruction
+// from the book's SM83 specification (../sm83/spec.ts) through its specializer (../sem/specialize.ts, one instruction
 // at a time), lowered by sem.js. The runtime's conventions (lab GBRV-004 Track A): resync is a bit set (blockBody,
 // `again`), a GB_RESYNC_ALL write clamps the horizon so the L-check is the horizon test alone, and a region of one
 // block has no switches (singleFunction, emit.js emitSingle).
@@ -14,14 +14,14 @@
 //                                                    gb_read_slow / gb_write_slow), in the book's text form
 //
 // How the module touches memory (Host IR regions; the passes rely on them, see the book's passes.js forwardLoads):
-//   state  gb_t's fields at %g + L.<field> (L: rv32/layout.js over compiler/gb-layout-rv32.json, runtime/gb_abi.h)
+//   state  gb_t's fields at %g + L.<field> (L: rv32/layout.ts over compiler/gb-layout-rv32.json, runtime/gb_abi.h)
 //   io     g->resync (never cached or moved, as the C side's volatile)
 //   ram    guest memory: WRAM and HRAM inside gb_t, and every page the page tables point to
 // The host functions' stand-ins access memory through a base that is not a global, so the passes assume a slow call
 // may change any field (the horizon, resync, the page tables) and load them again after it.
 //
 // Instructions our runtime gives other semantics than the specification (HALT, STOP, illegal opcodes: no halt bug)
-// are written here from ../sm83/sm83.js's snippets; they always end a block.
+// are written here from ../sm83/sm83.ts's snippets; they always end a block.
 import * as S from '../sem/core.ts';
 import * as SPEC from '../sm83/spec.ts';
 import { specializeBlock } from '../sem/specialize.ts';
@@ -72,7 +72,7 @@ const MACHINE_BANK0 = S.defineMachine({
 const REGS: Readonly<Partial<Record<string, readonly [RegField, BIR.Width]>>> = { A: ['a', 8], B: ['b', 8], C: ['c', 8], D: ['d', 8], E: ['e', 8], H: ['h', 8], L: ['l', 8],
   FZ: ['fz', 8], FN: ['fn', 8], FH: ['fh', 8], FC: ['fc', 8], SP: ['sp', 16] };
 const OUT_KINDS = new Set<string>(['halt', 'stop', 'ei', 'illegal']); // back to the dispatcher, always (as emit.js)
-const OURS_ONLY: Readonly<Partial<Record<string, readonly ['halted' | 'stopped', number]>>> = { halt: ['halted', 1], stop: ['stopped', 1], illegal: ['stopped', 2] }; // ../sm83/sm83.js
+const OURS_ONLY: Readonly<Partial<Record<string, readonly ['halted' | 'stopped', number]>>> = { halt: ['halted', 1], stop: ['stopped', 1], illegal: ['stopped', 2] }; // ../sm83/sm83.ts
 /** REGS' entries (every one is set) */
 const regEntries = () => Object.entries(REGS) as [string, readonly [RegField, BIR.Width]][];
 

@@ -37,7 +37,7 @@ and then: "ik'm going to sleep and was looking for something for you to do wunti
 compiler in TypeScript on the toolkit, C11 to wasm32 modules run by apps/wasm, in `apps/c` on branch `ctk-008/c`.
 **Inferred user intent:** a real C compiler on the toolkit, checked against clang, that compiles the 13 benchmarks,
 ready for review in the morning.
-**Commit (code):** pending (skeleton and design doc are committed with the first vertical slice)
+**Commit (code):** pending (skeleton and design doc are committed with the first vertical slice) — added in Step 5: 2447378
 
 ### What I did
 - Worktree `/home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/c`, branch `ctk-008/c` at b579168; `npm ci`.
@@ -102,7 +102,7 @@ pointers and varargs, initializers and the preprocessor, floats) agree with clan
 **User prompt (verbatim):** see Step 1
 **Assistant interpretation:** Build the vertical slice first, then grow construct by construct with clang as oracle.
 **Inferred user intent:** A working C compiler whose correctness is shown by running programs, not by inspection.
-**Commit (code):** (this step's commit) — "ctk-c: C11 to wasm32 end to end — ..."
+**Commit (code):** 2447378 — "ctk-c: C11 to wasm32 end to end, checked against clang" (hash filled in at Step 5)
 
 ### What I did
 - `npx tsc -p tsconfig.json` in apps/c: the first run reported 10 lines of errors, all `Property 'index' does not exist
@@ -178,7 +178,7 @@ members, and fixes found by c-testsuite.
 **Assistant interpretation:** Exit criteria 3–5: benchmarks (interpreter and native, sizes and hot loops, no
 timing), the differential script on the test programs, c-testsuite counts.
 **Inferred user intent:** Evidence that the compiler is right on real code, and a fair picture of its code quality.
-**Commit (code):** (this step's commit) — "ctk-c: benchmarks agree with clang natively; inlining, peepholes, …"
+**Commit (code):** 062860a — "ctk-c: the 13 benchmarks agree with clang on the interpreter and natively; inlining, peepholes, c-testsuite"
 
 ### What I did
 - `scripts/03-bench-checksums.ts` (interpreter, `--div K`), `scripts/05-bench-native.ts` + `05-native-driver.c`
@@ -263,7 +263,7 @@ Tests: 52 pass; the differential: 12/12 programs the same as clang in structured
 **User prompt (verbatim):** see Step 1
 **Assistant interpretation:** Keep improving correctness and code quality within C1, with evidence.
 **Inferred user intent:** A compiler that is as good as it can be by morning, not just one that passes the minimum.
-**Commit (code):** (this step's commit) — "ctk-c: const objects, straight-line inlining, word loads and stores, …"
+**Commit (code):** fa4e363 — "ctk-c: const objects, straight-line inlining, word loads and stores, ABI and printf test programs"
 
 ### What I did
 - `test/programs/abi.c` (structs returned and passed by value, a struct through varargs, unions, a 10-argument call,
@@ -336,3 +336,87 @@ Tests: 52 pass; the differential: 12/12 programs the same as clang in structured
 - Diagnostics checked by the new test lines: `t.c:1:37: error: cannot assign to variable 'c' with const-qualified
   type`, `duplicate case value '1'`, `'break' statement not in loop or switch statement`, `macro 'F' requires 1
   argument, but 2 given`, negative array size, `use of undeclared label 'nowhere'`.
+
+## Step 5: Benchmarks re-run; exact loop counts; local.tee and direct inlined arguments; README filled in
+
+I re-ran the three heavy scripts on the code of Step 4: every checksum still equalled clang's. Reading clang's
+chacha20 assembler showed that the script's loop counting was wrong in both directions, so
+`scripts/05-bench-native.ts` now finds natural loops on a control-flow graph rebuilt from the `.s`, and gained
+`--asm DIR` to recount a kept run. Comparing decoded modules (not just byte sizes) showed ctk-c's chacha20 had 1003
+wasm instructions to clang's 602; two small changes (`local.tee` at emission, plain reads passed straight into
+inlined bodies) brought it to 881. Then the native and interpreter runs again, on commit d32383a, for the README.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Exit criterion 3 (checksums, sizes, hot-loop counts versus clang) with numbers that
+hold up, and the README.
+**Inferred user intent:** A fair, checkable comparison with clang.
+**Commit (code):** d32383a — "ctk-c: local.tee, direct arguments when inlining, unknown builtins are errors; natural loops in the native script"; docs: the commit after it ("apps/c README …")
+
+### What I did
+- `emit.ts`: `local.set x` directly followed by `local.get x` becomes `local.tee x`. `inline.ts`: an argument that
+  is a constant or a read of a local or global is substituted for a parameter the body never assigns (the body
+  writes only its fresh locals and no globals); other arguments still go to fresh locals.
+- A scratch decoder script (`inspect.ts` in my scratchpad, not committed) listing functions, instruction counts,
+  exports and custom sections of a module.
+- `sema.ts`: a call to an undeclared `__builtin_*` is an error (`use of unknown builtin '…'`, as clang), not an
+  implicit declaration that would become an `env` import. Test line in compile.test.ts.
+- Ran, behind the timing guard: `04-c-testsuite.ts --failures`, `05-bench-native.ts --keep …/nat2`,
+  `03-bench-checksums.ts --div 10` (on fa4e363); `04-c-testsuite.ts` again after the builtin change; then
+  `05-bench-native.ts` and `03-bench-checksums.ts --div 10` again on d32383a.
+- `05-bench-native.ts` `loops()`: per function (split at global labels), basic blocks split at labels and after
+  jumps/`ret`/`ud2`, dominators (iterative), back edges (a branch to a dominator), natural loop bodies (merged per
+  header), innermost = no other header inside; size = the body's instructions. `--asm DIR` recounts kept `.s` files.
+- README: the native table (checksums and totals from the run, loops recounted with `--asm`), the interpreter
+  table, an evidence-only paragraph on how to read them, the known gaps ranked; design doc: goto layout prose fixed
+  (`br $B[j]`, matching the figure), emission/provenance, testing and status.
+
+### Why
+- The old rule (a label and a later backward branch to it) counted exit blocks placed between label and branch, and
+  missed loops closed through a jump block placed after them.
+
+### What worked
+- c-testsuite unchanged: freestanding 158 parse / 158 type-check / 157 compile; with the shim 220 / 219 / 217.
+- Native, full n, all equal clang's (`all native checksums equal clang's`), same values as Step 3.
+- Interpreter (`--div 10`), on fa4e363 and again on d32383a: `all checksums equal clang's` (binary_trees
+  1452034711, the rest as in Step 3).
+- Native on d32383a: the same checksums, `.s` totals and loop lists as on fa4e363 (the `local.tee` and argument
+  changes do not change the backend's x86-64 output).
+- Decoded modules (d32383a), ctk-c / clang: chacha20 881 / 602 wasm instructions (was 1003 before this step), sha256
+  759 / 712, jacobi2d 429 / 373; in the other ten clang's module has more instructions. clang has fewer functions
+  in 10 of 13 (it inlines `block`, `chacha20_xor`, …).
+- chacha20's round loop, by the new counter: 160 instructions (ctk-c) against 157 (clang); by hand earlier: ctk-c
+  141 + a 19-instruction jump block with 46 stack references, clang 145 + 12 with 39.
+
+### What didn't work
+- First reading of the chacha20 counts (old script): `[... 177] | [19 25 31]` suggested ctk-c's round loop was 177
+  instructions and clang had none that large; both numbers were artifacts of the counting rule.
+- I first wrote in the README that clang's modules are bigger because they carry `__wasm_call_ctors` and runtime
+  set-up; decoding them showed no such function (chacha20: 1 function, exports `memory`, `bench_run`). The real
+  extra is two custom sections (`producers` 46 bytes, `target_features` 28 bytes) and more code. Rewrote the note
+  from the decoded counts before committing.
+- My README said `volatile` holds because no pass merges memory accesses; the new word load/store rewrites do merge
+  byte accesses, and volatile is not tracked. Corrected the README and design doc, listed under known gaps.
+
+### What I learned
+- Static instruction totals changed with the Step 4 rewrites: chacha20 627 → 544, fib 83 → 64 (fib is no longer
+  inlined into bench_run), crc32 127 → 116, binary_trees 210 → 166.
+
+### What was tricky to build
+- Dominators on blocks that end in conditional jumps: the fall-through successor exists only when the block does not
+  end in `jmp`, `ret` or `ud2`.
+
+### What warrants a second pair of eyes
+- `loops()` ignores indirect jumps (none appear in the backend's text today besides the init tail call).
+
+### What should be done in the future
+- N/A for C1 beyond the known gaps in the README.
+
+### Code review instructions
+- `scripts/05-bench-native.ts` `loops()`; recount with `--asm DIR` on a `--keep DIR` run.
+
+### Technical details
+- Tables: apps/c/README.md "Checking the output" (interpreter: checksums, bytes, functions, wasm instructions;
+  native: checksums, `.s` totals, innermost natural loops).
+- chacha20 round loop by hand (nat2 `.s`): ctk-c 141 + 19-instruction jump block, 46 stack references; clang 145 +
+  12, 39.

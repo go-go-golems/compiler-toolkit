@@ -115,7 +115,8 @@ A semantic type is an object (`{ kind: 'int' | 'float' | 'ptr' | 'array' | 'func
 Qualifiers are not part of it (implementation note: the parser records them, sema drops them); the one place
 constness survives is a symbol's `readonly` flag (the declared object itself is const: `const int c`, `int *const
 p`, a const typedef, a const parameter), which makes assigning to it, or to a member of it reached with `.`, an
-error. Conversions between pointers to differently qualified types are not checked. Struct and union layout follows the SysV/Itanium rules that clang uses on wasm32,
+error. Conversions between pointers to differently qualified types are not checked, and `volatile` is not tracked
+(the word load/store rewrites in `opt.ts` can merge byte accesses to a volatile object). Struct and union layout follows the SysV/Itanium rules that clang uses on wasm32,
 including bitfields (a bitfield is placed at the current bit offset unless it would straddle a boundary of its
 declared type's size; a zero-width bitfield aligns to its type; unnamed bitfields do not affect the alignment of the
 struct) and flexible array members.

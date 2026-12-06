@@ -1258,7 +1258,8 @@ now placed smallest first.
 **User prompt (verbatim):** see Step 1.
 **Assistant interpretation:** As Step 17.
 **Inferred user intent:** As Step 7.
-**Commit (code):** see Step 21.
+**Commit (code):** 95238ce — "ctk-c: static data smallest first, so scalars get addresses that fit an RV32 immediate
+(binary_trees at parity with clang)"
 
 ### What I did
 - `scripts/23-pc-profile.ts` on both images of binary_trees:
@@ -1334,3 +1335,85 @@ now placed smallest first.
   - quicksort's insertion sort;
   - the two RV32 backend failures;
   - qualifiers in CType.
+
+## Step 22: TRE computes the new arguments first: fib 1.066 → 0.971 of clang (model), 1.132 → 0.970 (board)
+
+This explains Step 16's fib puzzle. The profiles of both fib images show where the difference is. clang's module
+tests `k < 2` before the prologue (`c.li a1,0; c.li a2,2; bltu a0,a2` at the entry), because the backend's
+shrink-wrapping (`rv32/emit.ts`) runs the blocks before the first block that needs the frame without one. Ours saved
+five registers on every call, leaves included: its entry block did `mv s0,a0`, since k was live across the call
+`fib(k - 1)` (the site computed `k - 2` after that call). tre.ts now computes the new arguments before the other
+terms when they only compute on locals that the other terms do not write. Then k dies before the call, the entry
+uses no callee-saved register, and the base case returns without a frame.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** As Step 17.
+**Inferred user intent:** As Step 7.
+**Commit (code):** the one that adds this step ("ctk-c tre.ts: the new arguments before the other terms …").
+
+### What I did
+- `tre.ts`: `early = args.every(pure) && no other term writes a local the arguments read`, where pure means OPS
+  over locals and constants (no memory, no trap, no effect). When early holds, `tmp_i = args` comes before
+  `acc = acc + X`.
+- Profile: the entry is now `c.li a1,2; bltu a0,a1` and then the prologue. Instructions 36.50 M against clang's 38.58 M.
+- Model (fib only changed, `cmp`): fib 0.971 of clang (1.066).
+- Gates (06:37:11-06:47:08):
+  - apps/c `npm test`: 126/126 in both modes;
+  - c-testsuite: native 217, rv32emu 217;
+  - torture: native 1455, rv32emu 1453 (the two backend failures).
+- Board session 6 (fib only; the library's code is unchanged by this, and the gates ran its tests):
+  - 06:37:16 `status` "free", 06:37:20 `acquire c3 1`;
+  - flash rc 0, "Hash of data verified.";
+  - `22-board-bench.ts --dir board6 --sets clang,ctkc7 --only fib --runs 5 --warmup 1`: rc 0. clang 306.71,
+    ctk-c 297.60 Mcycles (0.970), "= host";
+  - 06:38:13 `release c3`.
+- Full model, the 13 (`various/c3-model/10-ctkc-final-tre-args-div8.json`): geomean 1.0292.
+  `various/c3-board/12-board-bench-fib-tre-args.json`. README: TRE paragraph, both tables.
+
+### Why
+- Exact: the moved arguments read only locals, which X cannot change (X has no local.set/tee of them; a call cannot
+  write the caller's locals), and they cannot trap, so evaluating them earlier gives the same values and the same
+  behaviour.
+
+### What worked
+- The model and the board agree again on fib (0.971 and 0.970).
+
+### What didn't work
+- N/A
+
+### What I learned
+- Step 16's discrepancy: the model charged our prologue's stores and loads less than the board does. With the
+  frame gone from the leaves, the difference went away.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- The condition for moving the arguments: `pure` arguments and no write by X of a local they read.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `apps/c/src/tre.ts`, the site rewrite (`early`).
+
+### Technical details
+- N/A
+
+## Step 23: Final standing (supersedes Steps 19 and 21)
+
+### Evidence and commits
+- ctk-c over clang -O2, both through our RV32 backend:
+  - board: **1.027** (geomean of the 13, sessions 3-6; 1.178 before C3), 1.119x of native against clang's 1.089x;
+  - model: **1.029** (1.181 before C3).
+- On the board ctk-c's module is faster for fib (0.970), chacha20 (0.860), crc32 (0.962) and nbody (0.983).
+  Largest gaps: fannkuch 1.379 (backend), quicksort 1.072, mandelbrot 1.054, sha256 1.049.
+- Every checksum equals the host's on the board and clang's on the model. The 14 library programs ran on the board
+  in sessions 1-5.
+
+### Noteworthy decisions or failures
+- N/A
+
+### Remaining requirements and next action
+- What remains is listed in Step 19 and in tasks.md, except fib and binary_trees, now at or below parity.

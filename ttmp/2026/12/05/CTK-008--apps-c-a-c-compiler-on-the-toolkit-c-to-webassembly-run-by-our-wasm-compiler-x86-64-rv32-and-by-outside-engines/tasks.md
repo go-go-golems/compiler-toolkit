@@ -60,3 +60,4 @@
 - [x] Board session 3: the final modules (every pass) on the board, 1.054 of clang's cycles (geomean of the 13; 1.178 before C3)
 - [x] Board session 4: quicksort with SR 1.072 of clang (1.187); the board geomean with every pass 1.046
 - [x] Static data smallest first (codegen.ts): binary_trees 1.087 -> 1.004 of clang on the model, 1.092 -> 1.007 on the board (session 5); the board geomean 1.040
+- [x] TRE: the new arguments before the other terms when pure (fib's base case without a frame): fib 0.971 of clang on the model, 0.970 on the board (session 6); the board geomean 1.027, the model 1.029

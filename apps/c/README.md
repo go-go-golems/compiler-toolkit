@@ -1,12 +1,12 @@
 # ctk-c: a C compiler to WebAssembly on the compiler toolkit
 
 ctk-c compiles C11 to **wasm32 modules**: a preprocessor, a parser, a type checker, a linker and a code generator,
-written in TypeScript on [`@go-go-golems/compiler-toolkit`](../../packages/toolkit), and a C library written in C
-that ctk-c compiles itself. Its output is an ordinary WebAssembly binary: a WASI command (`_start` calls `main`)
-that runs on four engines here: [`apps/wasm`](../wasm)'s reference interpreter, apps/wasm's x86-64 backend (with
-a WASI host in C), [wazero](https://wazero.io), and apps/wasm's RV32 backend, on an emulator and on an ESP32-P4. Code generation builds a tree of wasm instructions per C
-function with the toolkit's builders, so every instruction knows the C line it came from, and the optimizations are
-toolkit passes and rewrite rules.
+written in TypeScript on [`@go-go-golems/compiler-toolkit`](../../packages/toolkit), and a C library written in C that
+ctk-c compiles itself. Its output is an ordinary WebAssembly binary: a WASI command (`_start` calls `main`) that runs
+on four engines here: [`apps/wasm`](../wasm)'s reference interpreter, apps/wasm's x86-64 backend (with a WASI host in
+C), [wazero](https://wazero.io), and apps/wasm's RV32 backend, on an emulator and on an ESP32-P4. Code generation
+builds a tree of wasm instructions per C function with the toolkit's builders, so every instruction knows the C line
+it came from, and the optimizations are toolkit passes and rewrite rules.
 
 Ticket CTK-008 built it in three phases: C1, the language and the compiler; C2, the C library, linking several
 files, WASI on three engines, and conformance runs (c-testsuite and GCC's torture tests; results below); C3, the RV32
@@ -305,7 +305,9 @@ only when the address is the same value (plus a constant):
   the start with new parameters, and X goes into an accumulator. `fib(k - 1) + fib(k - 2)` then makes one call per
   level, not two. Integer addition wraps, so it is associative, and the order of evaluation is kept. A small body's
   first iteration runs as a copy before the loop, where the accumulator is still 0, so the base case is tested before
-  any call and the backend returns from it without saving registers (as clang's fib does);
+  any call. The new arguments are computed before the other terms when they only compute on locals (`k - 2` before
+  `fib(k - 1)`), so that k is dead at the call and needs no callee-saved register: then the backend's shrink-wrapping
+  returns from the base case without a frame, as from clang's fib;
 - **`licm.ts`**, loop-invariant code motion: in each loop, innermost first, sums are regrouped so that their
   invariant terms form one subtree (an offset too large for an RV32 immediate counts as one), then each maximal
   invariant subtree worth a register (`i * 768`, a table's address `0x4400`) is computed once into a local set just
@@ -446,39 +448,42 @@ producers of wasm, with the engine fixed. On packages/rv32's P4 cycle model, whi
 without timing noise (at an eighth of the board's n, with the ROM's f64 costs; CTK-007 `scripts/81-model-bench.ts`,
 CTK-008 `scripts/20-bench-images.ts` and `25-model-table.py`), ctk-c's code over clang's, as each C3 pass was added:
 
-| benchmark | clang Mcycles | ctk-c before C3 | + CSE | + constants outward | + LICM | + TRE | + load CSE | + peeling | + SR | + small data first | instructions, before → after |
-|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
-| fib | 40.96 | 1.491 | 1.491 | 1.491 | 1.491 | 1.210 | 1.210 | 1.066 | 1.066 | 1.066 | 1.488 → 1.051 |
-| sieve | 1375.04 | 1.036 | 1.036 | 1.036 | 1.036 | 1.036 | 1.036 | 1.036 | 1.036 | 1.036 | 1.285 → 1.285 |
-| matmul | 170.86 | 1.094 | 1.088 | 1.109 | 1.037 | 1.037 | 1.037 | 1.037 | 1.037 | 1.037 | 1.890 → 1.345 |
-| nbody | 39.07 | 0.992 | 0.992 | 0.992 | 0.992 | 0.992 | 0.993 | 0.993 | 0.993 | 0.993 | 0.969 → 0.972 |
-| mandelbrot | 94.03 | 1.018 | 1.018 | 1.018 | 1.018 | 1.018 | 1.018 | 1.018 | 1.018 | 1.018 | 0.975 → 0.975 |
-| fannkuch | 121.57 | 1.728 | 1.381 | 1.351 | 1.351 | 1.351 | 1.351 | 1.351 | 1.351 | 1.351 | 1.717 → 1.335 |
-| sha256 | 42.18 | 1.444 | 1.283 | 1.131 | 1.131 | 1.131 | 1.051 | 1.051 | 1.051 | 1.051 | 1.448 → 1.062 |
-| chacha20 | 54.63 | 0.935 | 0.900 | 0.893 | 0.880 | 0.880 | 0.871 | 0.871 | 0.871 | 0.871 | 0.987 → 0.923 |
-| crc32 | 46.40 | 1.137 | 1.137 | 1.137 | 0.964 | 0.964 | 0.964 | 0.964 | 0.964 | 0.965 | 1.136 → 0.964 |
-| quicksort | 52.65 | 1.365 | 1.294 | 1.241 | 1.241 | 1.241 | 1.241 | 1.241 | 1.106 | 1.106 | 1.397 → 1.077 |
-| xorshift64 | 43.75 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 → 1.029 |
-| jacobi2d | 57.19 | 1.067 | 1.042 | 1.033 | 1.012 | 1.012 | 1.012 | 1.012 | 1.012 | 1.012 | 1.669 → 1.105 |
-| binary_trees | 725.96 | 1.279 | 1.262 | 1.269 | 1.269 | 1.178 | 1.095 | 1.087 | 1.087 | 1.004 | 1.400 → 1.030 |
-| **geomean** | | **1.181** | **1.138** | **1.123** | **1.100** | **1.076** | **1.063** | **1.052** | **1.043** | **1.037** | **1.305 → 1.081** |
+| benchmark | clang Mcycles | ctk-c before C3 | + CSE | + constants outward | + LICM | + TRE | + load CSE | + peeling | + SR | + small data first | + TRE args first | instructions, before → after |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| fib | 40.96 | 1.491 | 1.491 | 1.491 | 1.491 | 1.210 | 1.210 | 1.066 | 1.066 | 1.066 | 0.971 | 1.488 → 0.946 |
+| sieve | 1375.04 | 1.036 | 1.036 | 1.036 | 1.036 | 1.036 | 1.036 | 1.036 | 1.036 | 1.036 | 1.036 | 1.285 → 1.285 |
+| matmul | 170.86 | 1.094 | 1.088 | 1.109 | 1.037 | 1.037 | 1.037 | 1.037 | 1.037 | 1.037 | 1.037 | 1.890 → 1.345 |
+| nbody | 39.07 | 0.992 | 0.992 | 0.992 | 0.992 | 0.992 | 0.993 | 0.993 | 0.993 | 0.993 | 0.993 | 0.969 → 0.972 |
+| mandelbrot | 94.03 | 1.018 | 1.018 | 1.018 | 1.018 | 1.018 | 1.018 | 1.018 | 1.018 | 1.018 | 1.018 | 0.975 → 0.975 |
+| fannkuch | 121.57 | 1.728 | 1.381 | 1.351 | 1.351 | 1.351 | 1.351 | 1.351 | 1.351 | 1.351 | 1.351 | 1.717 → 1.335 |
+| sha256 | 42.18 | 1.444 | 1.283 | 1.131 | 1.131 | 1.131 | 1.051 | 1.051 | 1.051 | 1.051 | 1.051 | 1.448 → 1.062 |
+| chacha20 | 54.63 | 0.935 | 0.900 | 0.893 | 0.880 | 0.880 | 0.871 | 0.871 | 0.871 | 0.871 | 0.871 | 0.987 → 0.923 |
+| crc32 | 46.40 | 1.137 | 1.137 | 1.137 | 0.964 | 0.964 | 0.964 | 0.964 | 0.964 | 0.965 | 0.965 | 1.136 → 0.964 |
+| quicksort | 52.65 | 1.365 | 1.294 | 1.241 | 1.241 | 1.241 | 1.241 | 1.241 | 1.106 | 1.106 | 1.106 | 1.397 → 1.077 |
+| xorshift64 | 43.75 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 | 1.029 → 1.029 |
+| jacobi2d | 57.19 | 1.067 | 1.042 | 1.033 | 1.012 | 1.012 | 1.012 | 1.012 | 1.012 | 1.012 | 1.012 | 1.669 → 1.105 |
+| binary_trees | 725.96 | 1.279 | 1.262 | 1.269 | 1.269 | 1.178 | 1.095 | 1.087 | 1.087 | 1.004 | 1.004 | 1.400 → 1.030 |
+| **geomean** | | **1.181** | **1.138** | **1.123** | **1.100** | **1.076** | **1.063** | **1.052** | **1.043** | **1.037** | **1.029** | **1.305 → 1.072** |
 
-The last column is not a pass: static data is laid out smallest first (`codegen.ts`), so that binary_trees'
+"Small data first" is not a pass: static data is laid out smallest first (`codegen.ts`), so that binary_trees'
 `arena_top`, which came after its 8 MB `arena`, has an address that fits an RV32 immediate (one `lw` instead of
-`lui; add; lw`, twice per node allocated). Every checksum equals clang's. What is left: fannkuch's flip loop is 20 instructions against clang's 14 (the backend
-computes the check's bound, `memory size - 1060`, again for each check and the host address again for the store after
-the load; SR does not apply, as the loop's condition `i < j` reads both indexes), and quicksort's insertion sort loads
-`v[j]` twice an iteration (clang reuses the load across the loop's back edge). matmul, jacobi2d and sieve execute up to a third more
+`lui; add; lw`, twice per node allocated). "TRE args first" computes the new arguments of an eliminated call before
+the other terms (tre.ts, above), so that fib's base case runs without a frame. Every checksum equals clang's.
+
+What is left: fannkuch's flip loop is 20 instructions against clang's 14 (the backend computes the check's bound,
+`memory size - 1060`, again for each check and the host address again for the store after the load; SR does not apply,
+as the loop's condition `i < j` reads both indexes), and quicksort's insertion sort loads `v[j]` twice an iteration
+(clang reuses the load across the loop's back edge). matmul, jacobi2d and sieve execute up to a third more
 instructions but spend their time in f64 arithmetic or in memory, so their cycles are within 4%.
 
 On the board (the PicoCalc's ESP32-P4 at 360 MHz, mcycle, median of 5 calls at the full n, both modules through our
 backend with bounds checks, every C3 pass on; `scripts/22-board-bench.ts` and `24-board-table.py`; native is gcc -O2
-from R3's run; SR changed only quicksort's module and the data layout only binary_trees' and crc32's, measured in a
-fourth and a fifth session next to clang's modules, which gave the same cycles as before):
+from R3's run; SR changed only quicksort's module, the data layout only binary_trees' and crc32's, and the order of
+TRE's arguments only fib's, measured in later sessions next to clang's modules, which gave the same cycles again):
 
 | benchmark | native Mcycles | clang→ours | ctk-c→ours | ctk-c / clang |
 |---|--:|--:|--:|--:|
-| fib | 365.5 | 306.7 | 347.3 | 1.132 |
+| fib | 365.5 | 306.7 | 297.6 | 0.970 |
 | sieve | 1538.9 | 1566.6 | 1614.5 | 1.031 |
 | matmul | 317.2 | 315.1 | 318.8 | 1.012 |
 | nbody | 350.3 | 360.3 | 354.2 | 0.983 |
@@ -491,13 +496,13 @@ fourth and a fifth session next to clang's modules, which gave the same cycles a
 | xorshift64 | 361.3 | 351.3 | 361.3 | 1.029 |
 | jacobi2d | 363.5 | 366.8 | 373.2 | 1.017 |
 | binary_trees | 365.4 | 705.9 | 711.2 | 1.007 |
-| **geomean**, over native | 1.00 | 1.089x | 1.132x | **1.040** |
+| **geomean**, over native | 1.00 | 1.089x | 1.119x | **1.027** |
 
 The board's ratio was 1.178 before C3, 1.074 after the first four passes and 1.054 before SR; the model said 1.181,
-1.076 and 1.052, and with SR and the data layout 1.043 and 1.037 (the board 1.040). All checksums equal the host's. ctk-c's module is the faster one for chacha20, crc32
-and nbody. Per benchmark the model and the board agree within about 5%, except fib after the peeling: 1.066 on the model, 1.132 on the board (both
-compute fib(27) and fib(28), 6 or 48 times). Before the peeling they agreed (1.210 and 1.214); why the board gains less
-from it is not investigated.
+1.076 and 1.052, and with SR, the data layout and TRE's argument order 1.043, 1.037 and 1.029 (the board 1.040
+and 1.027). All checksums equal the host's. ctk-c's module is the faster one for fib, chacha20, crc32 and nbody. Per
+benchmark the model and the board agree within about 5%, except for fib with the peeling but before the change of
+argument order: 1.066 on the model, 1.132 on the board. With both, they agree again (0.971 and 0.970).
 
 **The C library's tests** (`test/libc/*.c`, 14 programs: printf, scanf, strtod, string, stdlib, malloc, stdio,
 files, math, exit status, builtins, regressions): their expected outputs are what the same program prints when gcc

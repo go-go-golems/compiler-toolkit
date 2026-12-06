@@ -17,7 +17,7 @@
 import type { FuncOut, ModuleOut } from './codegen.ts';
 import { locOf } from './emit.ts';
 import type { Node } from './wir.ts';
-import { eraseOrphans } from './cse.ts';
+import { OPS, eraseOrphans, writesOf } from './cse.ts';
 
 function tails(v: Node, out: Node[] = []): Node[] {
   const t = (v.attrs as { type?: string }).type;
@@ -79,12 +79,17 @@ export function treFunction(f: FuncOut): boolean {
     const others = ts.filter((_, i) => i !== k);
     const args = [...call.args];
     const old = [...s.args];
+    // arguments that only compute on locals the other terms do not write may as well be computed first: then a
+    // parameter whose last use is in them is dead before the other terms' call, and needs no callee-saved register
+    // (fib: k - 2 before fib(k - 1), so that k stays in a0 and the base case runs without a frame)
+    const early = args.every(pure) && !others.some(o => [...writesOf(o)].some(l => args.some(a => reads(a, l))));
     s.replaceWith((b: any) => {
       at(b, s);
       const x = others.reduce((a: Node, y: Node) => b[add](a, y));
+      const accSet = b['local.set'](b[add](b['local.get']({ local: acc }), x), { local: acc });
+      const tmpSets = args.map((a, i) => b['local.set'](a, { local: temps[i] }));
       return b.seq(
-        b['local.set'](b[add](b['local.get']({ local: acc }), x), { local: acc }),
-        ...args.map((a, i) => b['local.set'](a, { local: temps[i] })),
+        ...(early ? [...tmpSets, accSet] : [accSet, ...tmpSets]),
         ...temps.map((t, i) => b['local.set'](b['local.get']({ local: t }), { local: i })),
         b.br({ label: L }),
       );
@@ -140,6 +145,9 @@ export function treFunction(f: FuncOut): boolean {
 }
 
 const PEEL_NODES = 80;
+/** an expression of OPS over locals and constants: no effect, no trap, no memory */
+const pure = (v: Node): boolean => v.kind === 'local.get' || v.kind === 'i32.const' || v.kind === 'i64.const' || (OPS.has(v.kind) && v.args.every(pure));
+const reads = (v: Node, l: number): boolean => (v.kind === 'local.get' && (v.attrs as { local: number }).local === l) || v.args.some((a: Node) => reads(a, l));
 const size = (v: Node): number => 1 + v.args.reduce((n: number, a: Node) => n + size(a), 0);
 /** the labels the blk, loop and if nodes of a tree define */
 function defined(v: Node, out: number[] = []): number[] {

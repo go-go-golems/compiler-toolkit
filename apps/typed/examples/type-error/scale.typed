@@ -1,0 +1,4 @@
+// scale.typed: well typed
+function scale(x: f32, k: f32): f32 {
+    return x * k;
+}

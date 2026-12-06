@@ -1,0 +1,4 @@
+{
+  "title": "A type error in the second file of a project",
+  "sources": ["scale.typed", "mix.typed"]
+}

@@ -62,3 +62,20 @@ test('errors: unknown labels, out-of-range jumps, addresses near 0', () => {
   assert.doesNotThrow(() => assemble([far], { base: BASE }));
   assert.throws(() => assemble([{ name: 'f', code: [{ op: 'ret' }] }], { base: 0x1000 }), /near address 0/);
 });
+
+test('code in the upper half of the address space: addresses stay unsigned (PR #5 review)', () => {
+  const one = assemble([{ name: 'f', code: [{ op: 'ret' }] }], { base: 0x90000000 });
+  assert.deepEqual([...one.bytes], [0x82, 0x80, 0, 0]);
+  assert.equal(one.symbols.get('f'), 0x90000000);
+  // two functions and a jump table after them, across 2 GiB: every address is the unsigned one
+  const f: Func[] = [
+    { name: 'f', code: [{ op: 'lla', rd: X.a0, sym: 'tab' }, { label: 'L' }, { op: 'call', sym: 'g' }, { op: 'ret' }], tables: [{ name: 'tab', labels: ['L'] }] },
+    { name: 'g', code: [{ op: 'ret' }] },
+  ];
+  const e = assemble(f, { base: 0x7ffffff8 });
+  assert.equal(e.symbols.get('f'), 0x7ffffff8);
+  assert.ok(e.symbols.get('g')! > 0x80000000);
+  const tab = e.symbols.get('tab')!;
+  assert.ok(tab > e.symbols.get('g')! && tab % 4 === 0);
+  assert.equal(new DataView(e.bytes.buffer).getUint32(tab - e.base, true), e.labels.get('f:L'));
+});

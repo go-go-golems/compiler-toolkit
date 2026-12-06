@@ -46,6 +46,9 @@ test('errors have file:line:col', () => {
     ['int main(void) { return sizeof(int[-1]); }', /^t\.c:1:\d+: error: .*negative size/],
     ['int main(void) { goto nowhere; }', /^t\.c:1:18: error: use of undeclared label 'nowhere'/],
     ['int main(void) { __builtin_nonexistent(1); return 0; }', /^t\.c:1:18: error: use of unknown builtin '__builtin_nonexistent'/],
+    // a name of Object.prototype is not a library builtin (sema's table is a plain object; CTK-011 rung 8)
+    ['int main(void) { return __builtin_toString(1); }', /^t\.c:1:25: error: use of unknown builtin '__builtin_toString'/],
+    ['typedef int __attribute__((mode(constructor))) T;', /^t\.c:1:\d+: error: __attribute__\(\(mode\(constructor\)\)\) is not supported/],
   ];
   for (const [src, re] of bad)
     assert.throws(

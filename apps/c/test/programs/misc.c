@@ -63,6 +63,23 @@ int main(void) {
   SHOW("bool", b);
   b = 0.5;
   SHOW("bool 0.5", b);
+  /* the value of b++ and b-- is b's old value (ctk-c gave 0: ++ on a _Bool stores 1 without reading b, and the
+     read that keeps the old value was dropped with it) */
+  b = 1;
+  int bv = b++;
+  SHOW("bool b++", bv * 10 + b);
+  b = 0;
+  bv = b++;
+  SHOW("bool b++ from 0", bv * 10 + b);
+  b = 1;
+  bv = b--;
+  SHOW("bool b--", bv * 10 + b);
+  b = 0;
+  bv = b--;
+  SHOW("bool b-- from 0", bv * 10 + b);
+  struct { bool m; } sb = { 1 };
+  bv = sb.m++;
+  SHOW("bool member++", bv * 10 + sb.m);
   ulong ul = (ulong)-1;
   print_uint(ul); NL();
   int x = ({ int t = 3; t * t; });

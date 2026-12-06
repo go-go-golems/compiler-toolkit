@@ -20,6 +20,30 @@ static int table[10] = { [0 ... 4] = 7, [5 ... 9] = 9, [2] = 1 };
 
 __attribute__((noinline)) static int ident(int x) { return x; }
 
+static int calls;
+__attribute__((noinline)) static int counted(int x) { calls++; return x; }
+__attribute__((noinline)) static const char *name_or(const char *p) { calls++; return p; }
+
+/* `a ?: b` evaluates a once, as the condition and as the value, also when the value is discarded (PR #5 review) */
+static void elvis_once(void) {
+  int i = 4;
+  int a = i++ ?: 9;
+  SHOW("elvis i++", 10 * a + i);
+  i = 0;
+  a = i++ ?: 9;
+  SHOW("elvis i++ zero", 10 * a + i);
+  calls = 0;
+  long long w = counted(3) ?: 5LL;
+  print_i64(w); NL();
+  double d = counted(0) ?: 2.5;
+  print_double(d); NL();
+  counted(1) ?: 7;
+  (void)(counted(0) ?: counted(8));
+  print_str(name_or("x") ?: "none"); NL();
+  print_str(name_or(0) ?: "none"); NL();
+  SHOW("elvis calls", calls);
+}
+
 int main(void) {
   print_str(hello.text); NL();
   SHOW("hello.len", hello.len);
@@ -35,6 +59,7 @@ int main(void) {
   print_uint(t); NL();
   int z = 0;
   SHOW("elvis", (z ?: 42) + (k ?: 1));
+  elvis_once();
   if (__builtin_expect(ident(1), 1)) SHOW("expect", 1);
   __extension__ long long ll = 1LL << 40;
   print_i64(ll); NL();

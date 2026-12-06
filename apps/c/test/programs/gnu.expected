@@ -6,6 +6,13 @@ max = 3
 k = 4
 3422832703
 elvis = 46
+elvis i++ = 45
+elvis i++ zero = 91
+3
+2.5
+x
+none
+elvis calls = 7
 expect = 1
 1099511627776
 1048576

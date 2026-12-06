@@ -18,6 +18,40 @@ struct point gpt = { .y = 5, .x = 3 };
 struct rect grs[2] = { [1] = { .b = { 10, 20 } }, [0] = { {1, 1}, {4, 5}, 'q' } };
 node n3 = { 3, 0 }, n2 = { 2, &n3 }, n1 = { 1, &n2 };
 
+/* a bit-field narrower than int promotes to int, also as the left operand of a compound assignment and as the value
+   of an assignment (PR #5 review: `s.x /= -2` divided unsigned) */
+struct bfops { unsigned x : 3; unsigned long long v : 3; long long w : 5; unsigned y : 31; unsigned z : 32; };
+static void bitfield_ops(void) {
+  struct bfops s = { 6, 6, -4, 6, 6 };
+  s.x /= -2;
+  SHOW("x /= -2", s.x);
+  s.x = 6;
+  s.x %= -4;
+  SHOW("x %= -4", s.x);
+  s.v /= -2;
+  SHOW("v /= -2", (int)s.v);
+  s.w /= 3u;
+  SHOW("w /= 3u", (int)s.w);
+  s.y /= -2;
+  print_uint(s.y); NL();
+  s.z /= -2;
+  print_uint(s.z); NL();
+  s.x = 6;
+  s.x >>= 1;
+  SHOW("x >>= 1", s.x);
+  s.x = 5;
+  SHOW("(x /= -1) / -1", (s.x /= -1) / -1);
+  SHOW("x", s.x);
+  SHOW("(x = 5) / -1", (s.x = 5) / -1);
+  s.x = 3;
+  SHOW("(++x) / -1", (++s.x) / -1);
+  s.x = 7;
+  s.x += 1;
+  s.x *= -1;
+  s.x -= 2;
+  SHOW("x", s.x);
+}
+
 int main(void) {
   struct point p = { 1, 2 }, q = { 10, 20 };
   struct point r = add(p, q);
@@ -58,5 +92,6 @@ int main(void) {
   SHOW("compound", cl.x * cl.y);
   int *ip = (int[]){ 10, 20, 30 };
   SHOW("ip[2]", ip[2]);
+  bitfield_ops();
   return 0;
 }

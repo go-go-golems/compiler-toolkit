@@ -889,3 +889,28 @@ up to 37 %, is left out of the means.
 
 ### Technical details
 - `node ttmp/…/scripts/10-compare.ts [--stat min] [--exclude binary_trees] apps/wasm/bench/results/2026-12-06-ctk013-uu-{1,2,3}.json`
+
+## Step 13: Done — what passes, what is committed, what is next
+
+V1 and V2 are committed and measured, and the reference document is written. This step lists where things stand.
+
+### Evidence and commits
+- 1aaef88 — "apps/wasm: signed ranges and the sign-extended i32 form on x86-64 (CTK-013 V1)".
+- d3641e4 — "apps/wasm: a loop vectorizer for scalar Wasm, opt/vectorize.ts (CTK-013 V2)".
+- fa9689d — "CTK-013: timing of V1 and V2 on uu, three runs; reference document section 9; diary Steps 8-12".
+- Gates at d3641e4 (Step 7): tests 251/251 in both modes, check, spec v1 18830 / v2 52811 passed and 0 failed on the
+  interpreter, `--legalize bounds,checks`, `--legalize vectorize,unroll,bounds,checks`, `--native`, `--native
+  --checked`, `spec:rv32-emu`; benchmark checksums agree (scalar, SIMD, ctk-c's modules), and again in all three uu
+  runs. No compiler code changed after d3641e4.
+- Reference: `reference/01-signed-ranges-and-loop-vectorization-in-apps-wasm.md`.
+- Cleanup: no process of mine left on the laptop, pve or uu (the uu job ended with `== done 15:56:16`); no
+  `~/.cache/ctk-timing.active` (never taken: the laptop session was stopped while it waited).
+
+### Noteworthy decisions or failures
+- binary_trees is left out of the geometric means of the uu timing (identical builds up to 37 % apart under uu's load).
+- `run.ts --simd` always adds wazero-compiler+simd; the uu runs avoid it with NAME-simd extras (no run.ts change).
+
+### Remaining requirements and next action
+- Not pushed, no PR (the brief). Follow-ups in the document's section 8: vector-loop unrolling for odd trip counts,
+  skipping versionLoops on the vector loop in checked builds, reductions, byte lanes, loops that count down; and,
+  for Intel hosts, branch padding against the JCC erratum (section 9).

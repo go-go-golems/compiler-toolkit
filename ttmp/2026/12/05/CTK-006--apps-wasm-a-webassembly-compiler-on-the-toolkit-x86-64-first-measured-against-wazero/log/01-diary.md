@@ -225,3 +225,80 @@ standing rule.
 ### Technical details
 - Phase 0 vault report: `Projects/2026/12/05/PROJECT REPORT - compiler-toolkit - Wasm Phase 0 - Thirteen Benchmarks,
   Four Engines and What wazero's amd64 Code Pays For - A Technical Deep Dive.md`.
+
+## Step 4: Phase 2 verified; the phase 2 vault report; the CTK-007 branches merged
+
+The backend agent reported phase 2 done (its diary, `log/03-diary-x86-64-backend.md`, Steps 1–9). I reran its gates
+myself, timed five benchmarks independently under the timing marker, wrote the phase 2 vault report, and merged
+the three finished CTK-007 branches (legalization, `packages/rv32`, the plan) onto `ctk-006/wasm`, so that phase 3
+and the RV32 backend start from one tree.
+
+### Prompt Context
+**User prompt (verbatim):** the standing rule, see Step 2 ("After each phase, write a detailed project report …").
+**Assistant interpretation:** Verify phase 2's claims, then the textbook-style vault report, committed and pushed.
+**Inferred user intent:** An independent record of each phase, with numbers that hold.
+**Commit (code):** 5c44d89, 310fe86, 42556fa (merges); vault 1bdb4ab
+
+### What I did
+- Gates at `7494f64`, worktree clean, no timing session active:
+  - root `npm test`: toolkit 32/32 twice, apps/wasm 73/73 twice;
+  - `npm run spec:native`: v1 18830 passed / 0 failed / 430 skipped, v2 27343 / 0 / 602 (51.7 s); `-- --checked`
+    the same counts;
+  - the toolkit changed (`b.branch`, 11f48e3), so the QuickJS check: `npm run test:quickjs` first failed with
+    `set QJS to the host QuickJS runner (gb-riscv32: build/qjs/qjs-run, see GBRV-004 scripts/10-qjs-runner.c)`; with
+    `QJS_STACK=57344 QJS=…/2026-12-04--gb-riscv32/.claude/worktrees/agent-a1293fe412b26d593/build/qjs/qjs-run` (the
+    runner CTK-002 used): blocks 4, examples 13, more 10, types 5 passed, 0 failed, checks off and on.
+- Spot check: `npm run bench:build`, then under `~/.cache/ctk-timing.active` `node bench/run.ts --no-build --only
+  fib,matmul,chacha20,jacobi2d,binary_trees --engines native,native-novec,wazero-compiler --extra ours=… --extra
+  ours-checked=… --no-write`, 22:34:25–22:39:42 (load average 6.54 at the start, mostly from the rebuild; 2.98 at the
+  end). Ours vs native: fib 1.04, matmul 1.98, chacha20 1.33, jacobi2d 2.90, binary_trees 0.81 (table: 1.22, 2.02,
+  1.30, 3.02, 0.80). Four within 5 %; fib differs by 15 % in both builds.
+- From the f-4 JSON: against native-novec the geometric means are ours 1.105, ours-checked 1.340, wazero 1.939.
+  `diff -q bench/out/ours/fib.s bench/out/ours-checked/fib.s` is silent: identical code measured 653 and 608 ms.
+- Vault: `Projects/2026/12/05/PROJECT REPORT - compiler-toolkit - Wasm Phase 2 - An x86-64 Backend on the Toolkit -
+  Register Allocation over Block Parameters, a Guard-Region Runtime, and 1.25 Times Native - A Technical Deep
+  Dive.md`, committed alone (1bdb4ab) and pushed.
+- Merges onto `ctk-006/wasm`:
+  - `ctk-007/rv32-legalize` (5c44d89): conflicts in `apps/wasm/package.json`, `src/spec/main.ts`, `src/spec/runner.ts`,
+    both sides kept (`spec:native`, `spec:rv32`, `bench:build`; `RunOptions.legalize` and `RunOptions.compile`; the
+    engine's compile runs first, then the requested legalizations); `mem.check` added to `LEGAL_OPS` in
+    `src/rv32/legalize.ts`. `npm test` 117/117 twice; `npm run spec:rv32`, `npm run spec -- --legalize bounds` and
+    `npm run spec:rv32 -- --legalize bounds`: v1 18830, v2 27343 passed, 0 failed each. rerere recorded the
+    resolutions.
+  - `ctk-007/rv32-plan` (310fe86): no conflicts.
+  - `ctk-007/rv32-pkg` (42556fa): no conflicts; after `npm ci`, root `npm test` (rv32 27/27, toolkit 32/32 twice,
+    apps/wasm 117/117 twice) and `packages/rv32` `npm run test:dist` 27/27.
+
+### Why
+- The legalization branch needs phase 2's `mem.check`; phase 3 and R2 should not start on diverged trees.
+
+### What worked
+- Every number the backend agent reported for the spec suite and the tests reproduced exactly.
+
+### What didn't work
+- My first resolution script for `runner.ts` failed its own assertion (`AssertionError: ('src/spec/runner.ts',
+  '<<<<<<< HEAD\n    const c = compile(…')`): the pattern I wrote covered only part of the HEAD side of the third
+  conflict. Rewrote it with the whole block.
+- My verification of `packages/rv32` earlier (22:18:31–22:18:50) overlapped the backend agent's timing; see the
+  phase 2 report's section 12. The marker file fixed the protocol.
+
+### What I learned
+- The QuickJS runner lives only in old agent worktrees of the lab; `npm run test:quickjs` cannot run without it.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- `spec:rv32 -- --legalize bounds` applies the bounds pass to the legalized module's facade; I did not check that it
+  inserts any checks there. R2 should run the bounds legalization before the RV32 legalization in one pipeline.
+
+### What should be done in the future
+- Build the QuickJS runner into a stable path (or the toolkit's scripts) so the check does not depend on an old
+  worktree.
+- Phase 3 or R2, as the user decides.
+
+### Code review instructions
+- `git show 5c44d89 -- apps/wasm/src/spec apps/wasm/package.json apps/wasm/src/rv32/legalize.ts`.
+
+### Technical details
+- Branch heads merged: rv32-legalize 82e704a, rv32-plan a7dc539, rv32-pkg 59d897b.

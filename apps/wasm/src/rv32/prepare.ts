@@ -1,5 +1,6 @@
 // prepare.ts — the passes on the wasm IR that run before RV32 legalization, in order:
 //
+//   inline     small direct calls, and one level of direct recursion (inline.ts)
 //   unroll     counted loops of one block unrolled (opt/unroll.ts), as the x86-64 pipeline does
 //   bounds     a mem.check before every load and store (backend/legalize.ts): RV32 has no guard region
 //   checks     the bounds-check optimization (opt/checks.ts): merging, dominated checks, loop versioning
@@ -18,10 +19,13 @@ import type { Module } from '@go-go-golems/compiler-toolkit';
 import { boundsChecks } from '../backend/legalize.ts';
 import { checkOpt, unrollLoops } from '../opt/index.ts';
 import { hoistConstants } from './hoist.ts';
+import { inlineCalls } from './inline.ts';
 
 export interface PrepareOptions {
   /** the IR optimizations (default true); false: bounds checks only, as R2/R3 compiled */
   opt?: boolean;
+  /** inlining of small calls and of one level of direct recursion (default: opt) */
+  inline?: boolean;
   /** unrolling of counted loops (default: opt) */
   unroll?: boolean;
   /** the bounds-check optimization (default: opt) */
@@ -43,6 +47,10 @@ export function prepareRv32(ir: Module<any>, opts: PrepareOptions = {}): Prepare
   const unroll = opts.unroll ?? opt;
   const checks = opts.checkOpt ?? opt;
   const verify = () => void (opts.verify && ir.apply(tk.std.verifySSA));
+  if (opts.inline ?? opt) {
+    inlineCalls(ir);
+    verify();
+  }
   if (unroll) {
     ir.apply(unrollLoops);
     verify();

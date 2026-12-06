@@ -14,3 +14,6 @@
 - [x] `apps/query/README.md`
 - [x] Toolkit tests under QuickJS
 - [x] SPJ normal form as an analysis; join ordering keeps it (test)
+- [x] README as a showcase: one query through every stage, generated output and excerpts (`scripts/03-readme-blocks.mjs`, e5e64d9)
+- [x] Toolkit: `b.origin(...values)`; traces of rewritten and reordered operators reach the SQL (cef72a4)
+- [ ] Decide whether the join planner's order-reaches refusal is reachable from Q1; test it or remove it

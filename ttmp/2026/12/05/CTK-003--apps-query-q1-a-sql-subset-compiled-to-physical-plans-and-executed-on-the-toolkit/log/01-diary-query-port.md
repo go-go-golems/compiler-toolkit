@@ -411,3 +411,115 @@ The port is complete on branch `ctk-003/query`; nothing was pushed, published or
 
 ### Remaining requirements and next action
 - None for this ticket. Open: no corpus hash join has a residual that is NULL on generated rows (Step 3).
+
+## Step 7: The README as a showcase of the toolkit, the language and the compiler
+
+The coordinator asked for a new README for each of the three compilers, written for a developer who knows compilers
+but not this toolkit. This step rewrites `apps/query/README.md` around one query followed through every stage, with
+real output and real code, and adds a script that regenerates or checks every output block and code excerpt in it.
+(Written as the work proceeds; the outcome is at the end of the step.)
+
+### Prompt Context
+**User prompt (verbatim):** "4for each, also make a really nice ReADME to showcase the framework and the language and the way its compiller works"
+**Assistant interpretation:** "for each" means each of the three compilers (query, tensor, typed); this is the query
+  compiler's README. The coordinator's brief fixes the audience, the textbook style (no analogies, real output, real
+  code), the seven sections, and the rule that output is never written by hand: a numbered script regenerates or
+  checks it.
+**Inferred user intent:** The three apps should show, to someone arriving on GitHub, what the toolkit makes possible.
+**Commit (code):** cef72a4 — "toolkit: b.origin(...values), the origin of the values a builder makes next";
+  e5e64d9 — "apps/query: a README that follows one query through every stage, with checked output"
+
+### What I did
+- Picked `member_categories` (`corpus/star.sql`, four tables) as the walkthrough query: DPccp turns the binder's
+  left-deep `((f ⋈ p) ⋈ c) ⋈ b` (cost 167 522) into the bushy `(f ⋈ b) ⋈ (p ⋈ c)` (cost 72 422).
+- Rewrote `src/cli.ts`: named sections chosen with `--stage a,b`; a `joins` section (`describeBlocks` in
+  `src/planner.ts`: each block as bound, the tree chosen with its cost, or the reason it is not reordered);
+  `--db random|sample`, `--data file.json` (new `src/database.ts`, `readDatabase`, checks tables, arity, types,
+  NULLs in NOT NULL columns, duplicate keys), `--rows n`; a source error prints `file:line:column: message`.
+- Added `examples/tour.sql`, `examples/tour.json` (five people, six visits; one NULL city, one NULL age) and
+  `examples/error.sql` for the language section.
+- Fixed provenance so that a trace reaches the SQL (see What I learned). This needed a toolkit change, committed
+  separately as cef72a4 with a test, a types test, a guide paragraph and a README sentence: `b.origin(...values)`.
+- Wrote `scripts/03-readme-blocks.mjs`. A `<!-- q1: args -->` marker is followed by the output of
+  `node --conditions=ctk-source src/cli.ts args` run in `apps/query`; a `<!-- code: file "first line" n -->` marker is
+  followed by n lines of the file from the first line starting with that text. Without `--write` it checks and exits
+  1 on a stale block. `test/readme.test.ts` runs the check (skipped when the ticket folder is absent).
+- Wrote the README (829 lines, 29 generated blocks: 16 excerpts, 13 outputs), then checked every claim in its prose
+  against the code: cost formulas against `src/cost.ts`, refusal conditions against `src/planning.ts`, the id rules
+  against `src/planner.ts`, test parameters against the test files, the workbench commit against the fixtures.
+- Added a test for the join planner's refusal and its greedy fallback (`test/language.test.ts`).
+- Ran: app `npm test` 34 + 4 pass; root `npm test` (toolkit 35 + 35, app 34 + 4) pass; the script reports
+  `29 blocks, 0 stale`. Changing `estimated work 73792` to `73793` in the README made the check report two stale
+  blocks and exit 1; restoring it made it pass again.
+
+### Why
+- Output written by hand drifts. Every output block and every excerpt is regenerated from the code, and the test
+  fails when the README and the code disagree.
+- The walkthrough query has to make each stage visible: a pushed selection, a join reordering that is not just a
+  swap, hash joins with a build side, a strategy with three different costs.
+
+### What worked
+- The estimate and the counted work agree closely on the sample database: 73 792 estimated, 74 117 counted.
+- Every stage's output in the README comes from one command with a different `--stage`, so the prose can refer to
+  the same ids (`n5`, `n7`, `n8`) throughout.
+
+### What didn't work
+- `member_categories` returns no rows on the default random CLI database (0–6 rows per table, the generated strings
+  rarely equal `'member'`). The walkthrough therefore runs on `--db sample` (the row counts of the STATS statements).
+- Earlier in this step, the readDatabase test assumed a column `f FLOAT` was NOT NULL; the run failed with
+  `Missing expected exception`. Changed the case to a NULL in key column `a`:
+  `data: table t, row 2: column a is INT NOT NULL, got null`.
+- The toolkit test's regex expected `got 1`; the error text is `TypeError: origin(…) takes values, got number 1`.
+  The first Edit of the test was refused because the file had not been read in that session.
+- The trace test had guessed value ids (`%5`, `%4`); the real ones are `%4 = add %a, %2` and `%3 = add %2, %a`.
+- The first Write of the README was refused: `File has not been read yet. Read it first before writing to it.`
+- After the first `--write`, six excerpts were cut mid-statement or ran into the next one; I adjusted their lengths.
+- My first refusal/greedy test guessed that `FROM a JOIN c … JOIN b` would be reordered; the run failed with
+  `The input did not match the regular expression /chosen +\(a ⋈ b\) ⋈ c/`, the actual block being
+  `as bound  (a ⋈ c) ⋈ b  [cost 2261]` / `kept: no tree is cheaper`. I ran three FROM orders through the CLI and used
+  `FROM c JOIN b … JOIN a`, which DPccp changes from `(c ⋈ b) ⋈ a` (2540) to `c ⋈ (b ⋈ a)` (2270).
+- The commit message of cef72a4 says the guide's `b.origin` paragraph is in "section 5"; it is in section 4.
+
+### What I learned
+- Provenance broke at two places, found only by printing a trace for the README. (1) The join-order pass rebuilds a
+  block with a fresh builder, so the trace of a reordered join stopped at `join-order`. (2) A rule's replacement
+  values traced only to the matched root, so a join rebuilt by `push-selection-join-right` traced to the WHERE
+  clause. Both are fixed by naming the values a new one stands for: `b.origin(j)` in the rules, and in the rebuild
+  the old joins and selections whose conjuncts the new operator applies. The trace of `n5` now ends at
+  `star.sql:37:40`, the `JOIN buyers b ON f.buyer = b.id` clause.
+- An id is a name, not an identity. After reordering, `n5` names `sales ⋈ buyers`, while the binder's `n5` was
+  `(f ⋈ p) ⋈ c`: the rebuild follows the workbench's id rules (root keeps its id, a join over the same leaves keeps
+  its id, the rest take the spare old ids). The README says so, and points to the trace for what an operator stands
+  for.
+- No corpus block is refused by the join planner and none is planned greedily; no test covered either path before
+  this step.
+
+### What was tricky to build
+- The check script must reproduce the CLI's output byte for byte: stdout and stderr concatenated, trailing
+  whitespace trimmed, arguments split on spaces (no quoting; no README command needs it).
+- Excerpts are located by the text their first line starts with, not by line numbers, so edits above them do not
+  invalidate them; the count of lines still has to be adjusted when a quoted function grows.
+
+### What warrants a second pair of eyes
+- The refusal "the order of its rows reaches the observation" has no test. The binder adds every output column to an
+  ordered query's sort keys, so I could not quickly write a query that reaches it; it may be unreachable from the
+  language. Worth a look before relying on it.
+- Still open from Step 4: no corpus hash join has a residual that is NULL on generated rows.
+- `test/readme.test.ts` depends on a script in the ticket folder; a copy of the package alone skips it.
+
+### What should be done in the future
+- Decide whether the order-reaches refusal is reachable; test it or remove it.
+- The tensor and typed READMEs could use the same marker convention and check script.
+
+### Code review instructions
+- Start with `apps/query/README.md`, then run
+  `node ttmp/2026/12/05/CTK-003--*/scripts/03-readme-blocks.mjs` (expect `29 blocks, 0 stale`).
+- Provenance: `src/rules.ts` (R2–R6 replacements), `rebuild` in `src/planner.ts` (`originsOf`), and the trace
+  assertion in `test/language.test.ts` (`member_categories` n5).
+- CLI: `src/cli.ts`, `src/database.ts`; `npm run q1 -- examples/tour.sql --data examples/tour.json --stage results`.
+
+### Technical details
+- Walkthrough numbers (all from the README's generated blocks): optimizer 73 792, syntactic 168 892, naive
+  38 153 344; counted work 74 117 on `--db sample`; hash join `n5` costs 2·300 + 25 000 + 1 250 = 26 850.
+- `endpoint_weights` (`corpus/graph.sql`) shows an enforcer: a sort aggregate is chosen because `HAVING` reads a
+  FLOAT sum, and its enforcer sort of 100 000 rows costs 1.7 million.

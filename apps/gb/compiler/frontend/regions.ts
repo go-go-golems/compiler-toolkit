@@ -14,15 +14,16 @@
 //       blocks (the book's game.js groupsOf; heat and flow come from the profiles' H and F lines)
 import * as S from '../sm83/sm83.ts';
 import { keyOf } from './discover.ts';
+import type { Block, Key, Profile } from './discover.ts';
 
 // Kinds of last instruction after which a direct jump to a known successor is safe with only the resync flag and
 // the horizon checked. RET, RETI and JP HL have no constant successor (and RETI turns IME on); HALT, STOP and EI
 // always return to the dispatcher (emit.js), which handles them.
-const CHAIN = new Set(['seq', 'jp', 'jr', 'jpcc', 'jrcc', 'call', 'callcc', 'rst', 'retcc']);
+const CHAIN = new Set<S.Kind>(['seq', 'jp', 'jr', 'jpcc', 'jrcc', 'call', 'callcc', 'rst', 'retcc']);
 
-const blockKey = (b) => keyOf(b.bank, b.pc);
+const blockKey = (b: Block) => keyOf(b.bank, b.pc);
 
-function targetsOf(b) {
+function targetsOf(b: Block): (number | undefined)[] {
   const last = b.insns[b.insns.length - 1], k = last.e.kind;
   if (!CHAIN.has(k)) return [];
   if (!S.ENDS.has(k)) return [last.next]; // cut by a leader or the length limit: it falls through
@@ -36,14 +37,14 @@ function targetsOf(b) {
 
 // a constant target as a block key: 0x0000-0x3FFF is bank 0; 0x4000-0x7FFF only from a block in a switchable bank
 // (the bank cannot change without a resync, which the jump checks); from bank 0 the bank is a run-time value
-function resolve(t, bank, byKey) {
+function resolve(t: number | undefined, bank: number, byKey: Map<Key, Block>) {
   if (t === undefined || t >= 0x8000) return null;
   const k = t < 0x4000 ? keyOf(0, t) : bank ? keyOf(bank, t) : null;
   return k && byKey.has(k) ? k : null;
 }
 
-function successorsOf(b, byKey) {
-  const out = [];
+function successorsOf(b: Block, byKey: Map<Key, Block>): Key[] {
+  const out: Key[] = [];
   for (const t of targetsOf(b)) {
     const k = resolve(t, b.bank, byKey);
     if (k && !out.includes(k)) out.push(k);
@@ -51,29 +52,29 @@ function successorsOf(b, byKey) {
   return out;
 }
 
-function groupsOf(blocks, profile, cap) {
+function groupsOf(blocks: Block[], profile: Profile, cap: number): Block[][] {
   const byKey = new Map(blocks.map((b) => [blockKey(b), b]));
-  const h = (k) => (profile.heat && profile.heat.get(k)) || 0;
-  const flowFrom = (b) => {
+  const h = (k: Key) => (profile.heat && profile.heat.get(k)) || 0;
+  const flowFrom = (b: Block) => {
     const last = b.insns[b.insns.length - 1];
-    return (profile.flow && profile.flow.get(keyOf(last.bank, last.pc))) || new Map();
+    return (profile.flow && profile.flow.get(keyOf(last.bank, last.pc))) || new Map<Key, number>();
   };
-  const next = (b) => {
+  const next = (b: Block) => {
     const out = new Map(successorsOf(b, byKey).map((x) => [x, h(x)]));
     for (const [x, n] of flowFrom(b)) if (byKey.has(x)) out.set(x, Math.max(out.get(x) || 0, n));
     return [...out].sort((a, c) => c[1] - a[1]).map(([x]) => x);
   };
   const order = [...byKey.keys()].sort((a, c) => h(c) - h(a) || (a < c ? -1 : 1));
-  const taken = new Set(), groups = [];
+  const taken = new Set<Key>(), groups: Block[][] = [];
   for (const k0 of order) {
     if (taken.has(k0)) continue;
-    const g = [], todo = [k0];
+    const g: Block[] = [], todo = [k0];
     while (todo.length && g.length < cap) {
-      const k = todo.shift();
+      const k = todo.shift()!;
       if (taken.has(k)) continue;
       taken.add(k);
-      g.push(byKey.get(k));
-      todo.push(...next(byKey.get(k)).filter((x) => !taken.has(x)));
+      g.push(byKey.get(k)!);
+      todo.push(...next(byKey.get(k)!).filter((x) => !taken.has(x)));
     }
     groups.push(g);
   }

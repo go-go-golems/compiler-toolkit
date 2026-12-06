@@ -27,6 +27,30 @@ import * as SPEC from '../sm83/spec.ts';
 import { specializeBlock } from '../sem/specialize.ts';
 import * as R from './regions.ts';
 import { lowerStmts } from './sem.ts';
+import type { Addr, LowerCtx } from './sem.ts';
+import type * as BIR from '../hir/ir.ts';
+import type { HBlock, HValue } from '../hir/hir.ts';
+import type { FuncBuilder, ModuleBuilder } from './build.ts';
+import type { Block, Insn, Key } from './discover.ts';
+
+/** gb_t on the target: each field's byte offset, and the sizes the code needs (compiler/gb-layout-rv32.json, which
+ *  runtime/gb_abi.h describes) */
+export interface GbLayout {
+  readonly a: number; readonly b: number; readonly c: number; readonly d: number; readonly e: number;
+  readonly h: number; readonly l: number; readonly fz: number; readonly fn: number; readonly fh: number;
+  readonly fc: number; readonly sp: number; readonly pc: number; readonly ime: number; readonly ei_pending: number;
+  readonly halted: number; readonly stopped: number; readonly cyc: number; readonly horizon: number;
+  readonly resync: number; readonly if_: number; readonly hram: number; readonly wram: number; readonly rom_bank: number;
+  readonly rmap: number; readonly wmap: number; readonly region_blocks: number; readonly lcache: number;
+  readonly rom0_bank: number; readonly ptr: number; readonly resync_all: number; readonly lcache_n: number;
+  readonly lcache_size: number; readonly lcache_e: number; readonly ent_maxcyc: number; readonly ent_entry: number;
+  readonly ent_fn: number;
+}
+/** the layout as the frontend takes it; split12: offsets beyond 12 bits as %g + upper (machineOf) */
+export interface Layout extends GbLayout { readonly split12?: boolean }
+type RegField = 'a' | 'b' | 'c' | 'd' | 'e' | 'h' | 'l' | 'fz' | 'fn' | 'fh' | 'fc' | 'sp';
+/** a block's residual program per instruction (null: one module.ts writes itself, OURS_ONLY) */
+type Residuals = (readonly S.Stmt[] | null)[];
 
 // Bank-0 code runs under any bank at 0x4000-0x7FFF, so the specializer must not fold its constant reads there: a
 // copy of the machine whose 0x4000-0x7FFF reads are not static. (Code in a switchable bank runs only while its bank is
@@ -39,23 +63,25 @@ const MACHINE_BANK0 = S.defineMachine({
 });
 
 // the guest registers kept in locals (location name -> gb_t field, width in bits)
-const REGS = { A: ['a', 8], B: ['b', 8], C: ['c', 8], D: ['d', 8], E: ['e', 8], H: ['h', 8], L: ['l', 8],
+const REGS: Readonly<Partial<Record<string, readonly [RegField, BIR.Width]>>> = { A: ['a', 8], B: ['b', 8], C: ['c', 8], D: ['d', 8], E: ['e', 8], H: ['h', 8], L: ['l', 8],
   FZ: ['fz', 8], FN: ['fn', 8], FH: ['fh', 8], FC: ['fc', 8], SP: ['sp', 16] };
-const OUT_KINDS = new Set(['halt', 'stop', 'ei', 'illegal']); // back to the dispatcher, always (as emit.js)
-const OURS_ONLY = { halt: ['halted', 1], stop: ['stopped', 1], illegal: ['stopped', 2] }; // ../sm83/sm83.js
+const OUT_KINDS = new Set<string>(['halt', 'stop', 'ei', 'illegal']); // back to the dispatcher, always (as emit.js)
+const OURS_ONLY: Readonly<Partial<Record<string, readonly ['halted' | 'stopped', number]>>> = { halt: ['halted', 1], stop: ['stopped', 1], illegal: ['stopped', 2] }; // ../sm83/sm83.js
+/** REGS' entries (every one is set) */
+const regEntries = () => Object.entries(REGS) as [string, readonly [RegField, BIR.Width]][];
 
 // emit.js needsResyncCheck: may this instruction's write set resync?
-const mayResync = (addr) => addr < 0x8000 || (addr >= 0xff00 && addr < 0xff80) || addr === 0xffff;
-function needsResyncCheck(d) {
+const mayResync = (addr: number) => addr < 0x8000 || (addr >= 0xff00 && addr < 0xff80) || addr === 0xffff;
+function needsResyncCheck(d: Insn) {
   const w = d.e.writes;
   if (w === 'none' || w === 'stack') return false;
-  if (w === 'n8') return mayResync(0xff00 | d.n8);
-  if (w === 'n16') return mayResync(d.n16) || mayResync((d.n16 + 1) & 0xffff);
+  if (w === 'n8') return mayResync(0xff00 | d.n8!);
+  if (w === 'n16') return mayResync(d.n16!) || mayResync((d.n16! + 1) & 0xffff);
   return true;
 }
 
-function residualOf(rom, bank, pc, d) {
-  const read = (a) => (a < 0x4000 ? rom[a] : rom[(bank * 0x4000 + (a - 0x4000)) % rom.length]);
+function residualOf(rom: Uint8Array, bank: number, pc: number, d: Insn | undefined): readonly S.Stmt[] {
+  const read = (a: number) => (a < 0x4000 ? rom[a] : rom[(bank * 0x4000 + (a - 0x4000)) % rom.length]);
   const machine = pc < 0x4000 ? MACHINE_BANK0 : MACHINE_BANKED;
   const r = specializeBlock(machine, { read, bank }, pc, { maxInstrs: 1 });
   if (!r || r.instrs.length !== 1) throw new Error(`specializer: no instruction at ${bank}:${pc.toString(16)}`);
@@ -66,7 +92,7 @@ function residualOf(rom, bank, pc, d) {
 }
 
 // the locations a residual program writes
-function writes(ss, out = new Set()) {
+function writes(ss: readonly S.Stmt[], out = new Set<string>()): Set<string> {
   for (const s of ss) {
     if (s.s === 'set') out.add(s.name);
     if (s.s === 'if') (writes(s.then, out), writes(s.else, out));
@@ -99,34 +125,34 @@ b0:
 
 // The machine as a function sees it: gb_t fields at %g + L.<field>, our bus (gb_read8 / gb_write8, and emit.js
 // specialize() for constant WRAM/HRAM addresses), and the specification's locations (registers in locals).
-function machineOf(fb, g, L, fname) {
-  const K = (k) => fb.const(k);
+function machineOf(fb: FuncBuilder, g: HValue, L: Layout, fname: string) {
+  const K = (k: number) => fb.const(k);
   // L.split12 (set for the book's backend): an offset beyond a 12-bit immediate is written as %g + upper (a multiple
   // of 4 KB: one lui, and one add the passes can share) and a 12-bit lower part in the access itself; the book's
   // selection otherwise builds the whole offset (lui, addi, add) at every access. gcc does this itself.
-  const at = (off) => {
+  const at = (off: number): [HValue, number] => {
     if (!L.split12 || (off >= -2048 && off < 2048)) return [g, off];
     const hi = ((off + 0x800) & ~0xfff) >>> 0;
     return [fb.add(g, K(hi)), off - hi];
   };
-  const ld = (w, r, off) => {
+  const ld = (w: BIR.Width, r: BIR.Region, off: number) => {
     const [b, o] = at(off);
     return fb.load(w, r, b, { off: o });
   };
-  const st = (w, r, off, v) => {
+  const st = (w: BIR.Width, r: BIR.Region, off: number, v: HValue) => {
     const [b, o] = at(off);
     return fb.store(w, r, b, v, { off: o });
   };
   const ptrShift = L.ptr === 8 ? 3 : 2;
-  const guarded = (table, a) => {
+  const guarded = (table: 'rmap' | 'wmap', a: Addr) => {
     // the page's pointer: its low 32 bits (on the host the whole pointer: every guest memory lies below 4 GB)
     if (a.c !== undefined) return ld(32, 'state', L[table] + (a.c >> 8) * L.ptr);
     const pe = fb.add(g, fb.shl(fb.shru(a.v, K(8)), K(ptrShift)));
     return fb.load(32, 'state', pe, { off: L[table] });
   };
-  const lowByte = (a) => (a.c !== undefined ? null : fb.and(a.v, K(0xff)));
-  const addrValue = (a) => (a.c !== undefined ? K(a.c) : a.v);
-  const read = (a, t) => {
+  const lowByte = (a: Addr) => (a.c !== undefined ? null : fb.and(a.v, K(0xff)));
+  const addrValue = (a: Addr) => (a.c !== undefined ? K(a.c) : a.v);
+  const read = (a: Addr, t: HValue) => {
     if (a.c !== undefined) {
       const c = a.c;
       if (c >= 0xc000 && c < 0xfe00) return ld(8, 'ram', L.wram + (c & 0x1fff));
@@ -137,7 +163,7 @@ function machineOf(fb, g, L, fname) {
     const fast = fb.block(0, 'rdfast'), slow = fb.block(0, 'rdslow'), join = fb.block(1, 'rdjoin');
     fb.br(fb.ne(p, K(0)), fast, slow, [], [], 'likely');
     fb.at(fast);
-    const v1 = a.c !== undefined ? fb.load(8, 'ram', p, { off: a.c & 0xff }) : fb.load(8, 'ram', fb.add(p, lowByte(a)));
+    const v1 = a.c !== undefined ? fb.load(8, 'ram', p, { off: a.c & 0xff }) : fb.load(8, 'ram', fb.add(p, lowByte(a)!));
     fb.jump(join, [v1]);
     fb.at(slow);
     const v2 = fb.call('rd_slow', [g, addrValue(a), t]);
@@ -145,7 +171,7 @@ function machineOf(fb, g, L, fname) {
     fb.at(join);
     return join.params[0];
   };
-  const write = (a, v, t) => {
+  const write = (a: Addr, v: HValue, t: HValue) => {
     if (a.c !== undefined) {
       const c = a.c;
       if (c >= 0xc000 && c < 0xfe00) return st(8, 'ram', L.wram + (c & 0x1fff), v);
@@ -157,14 +183,14 @@ function machineOf(fb, g, L, fname) {
     fb.br(fb.ne(p, K(0)), fast, slow, [], [], 'likely');
     fb.at(fast);
     if (a.c !== undefined) fb.store(8, 'ram', p, v, { off: a.c & 0xff });
-    else fb.store(8, 'ram', fb.add(p, lowByte(a)), v);
+    else fb.store(8, 'ram', fb.add(p, lowByte(a)!), v);
     fb.jump(join);
     fb.at(slow);
     fb.call('wr_slow', [g, addrValue(a), v, t], { void: true });
     fb.jump(join);
     fb.at(join);
   };
-  const ctx = {
+  const ctx: LowerCtx = {
     read,
     write,
     readLoc(n) {
@@ -194,8 +220,9 @@ function machineOf(fb, g, L, fname) {
 // test is emit.js resyncTest: a block whose
 // code lies in 0x0000-0x3FFF stops only for GB_RESYNC_ALL (a switch of the bank at 0x4000-0x7FFF does not move it and
 // its reads there go through the page table), any other block for any bit (GBRV-004 A1)
-const inBank0 = (b) => b.insns.every((d) => d.next <= 0x4000 && d.pc < 0x4000);
-function blockBody(fb, M, b, res, L, out) {
+type MachineOf = ReturnType<typeof machineOf>;
+const inBank0 = (b: Block) => b.insns.every((d) => d.next <= 0x4000 && d.pc < 0x4000);
+function blockBody(fb: FuncBuilder, M: MachineOf, b: Block, res: Residuals, L: Layout, out: HBlock) {
   const bank0 = inBank0(b);
   b.insns.forEach((d, j) => {
     const isLast = j === b.insns.length - 1;
@@ -204,7 +231,7 @@ function blockBody(fb, M, b, res, L, out) {
       fb.lset('cyc', fb.add(fb.lget('cyc'), fb.const(4)));
       M.st(8, 'state', L[ours[0]], fb.const(ours[1]));
       fb.lset('npc', fb.const(d.next));
-    } else lowerStmts(fb, res[j], M.ctx);
+    } else lowerStmts(fb, res[j]!, M.ctx);
     if (needsResyncCheck(d)) {
       const stop = fb.block(0, 'rs'), cont = fb.block(0, 'cont');
       const rs = M.ld(8, 'io', L.resync);
@@ -219,19 +246,19 @@ function blockBody(fb, M, b, res, L, out) {
 
 // A region of one block, as emit.js emitSingle (GBRV-004 A4): no entry switch, no `again`; a jump back to the
 // block's own start stays inside after the horizon test alone.
-function singleFunction(mb, fname, b, L, rom) {
+function singleFunction(mb: ModuleBuilder, fname: string, b: Block, L: Layout, rom: Uint8Array) {
   const fb = mb.func(fname, 2);
   const g = fb.param(0);
-  const K = (k) => fb.const(k);
-  const res = b.insns.map((d) => (OURS_ONLY[d.e.kind] ? null : residualOf(rom, b.bank, d.pc, d)));
-  const written = new Set();
+  const K = (k: number) => fb.const(k);
+  const res: Residuals = b.insns.map((d) => (OURS_ONLY[d.e.kind] ? null : residualOf(rom, b.bank, d.pc, d)));
+  const written = new Set<string>();
   for (const ss of res) if (ss) writes(ss, written);
   const M = machineOf(fb, g, L, fname);
   const last = b.insns[b.insns.length - 1];
   const selfLoop = ['jr', 'jp', 'jrcc', 'jpcc'].includes(last.e.kind) && last.target === b.pc;
   const entryB = fb.block(0, 'entry'), top = fb.block(0, 'top'), out = fb.block(0, 'out');
   fb.at(entryB);
-  for (const [n, [f, w]] of Object.entries(REGS)) fb.lset(n, M.ld(w, 'state', L[f]));
+  for (const [n, [f, w]] of regEntries()) fb.lset(n, M.ld(w, 'state', L[f]));
   fb.lset('cyc', M.ld(32, 'state', L.cyc));
   fb.lset('nb', K(1));
   fb.lset('npc', K(0));
@@ -253,30 +280,30 @@ function singleFunction(mb, fname, b, L, rom) {
     fb.jump(out);
   }
   fb.at(out);
-  for (const [n, [f, w]] of Object.entries(REGS)) if (written.has(n)) M.st(w, 'state', L[f], fb.lget(n));
+  for (const [n, [f, w]] of regEntries()) if (written.has(n)) M.st(w, 'state', L[f], fb.lget(n));
   M.st(32, 'state', L.cyc, fb.lget('cyc'));
   regionBlocksAdd(fb, M, L);
   fb.ret(fb.lget('npc'));
 }
 
 // g->stats.region_blocks += nb: a 64-bit counter, as two 32-bit words with the carry
-function regionBlocksAdd(fb, M, L) {
+function regionBlocksAdd(fb: FuncBuilder, M: MachineOf, L: Layout) {
   const lo = M.ld(32, 'state', L.region_blocks), hi = M.ld(32, 'state', L.region_blocks + 4);
   const nlo = fb.add(lo, fb.lget('nb'));
   M.st(32, 'state', L.region_blocks, nlo);
   M.st(32, 'state', L.region_blocks + 4, fb.add(hi, fb.ltu(nlo, lo)));
 }
 
-function regionFunction(mb, fname, group, byKey, L, rom) {
+function regionFunction(mb: ModuleBuilder, fname: string, group: Block[], byKey: Map<Key, Block>, L: Layout, rom: Uint8Array) {
   if (group.length === 1) return singleFunction(mb, fname, group[0], L, rom);
   const fb = mb.func(fname, 2);
   const g = fb.param(0), entry = fb.param(1);
-  const K = (k) => fb.const(k);
+  const K = (k: number) => fb.const(k);
   const idx = new Map(group.map((b, i) => [R.blockKey(b), i]));
 
   // residual programs first: they say which registers the group writes
-  const res = group.map((b) => b.insns.map((d) => (OURS_ONLY[d.e.kind] ? null : residualOf(rom, b.bank, d.pc, d))));
-  const written = new Set();
+  const res = group.map((b): Residuals => b.insns.map((d) => (OURS_ONLY[d.e.kind] ? null : residualOf(rom, b.bank, d.pc, d))));
+  const written = new Set<string>();
   for (const r of res) for (const ss of r) if (ss) writes(ss, written);
 
   const M = machineOf(fb, g, L, fname);
@@ -289,11 +316,11 @@ function regionFunction(mb, fname, group, byKey, L, rom) {
 
   // entry: the registers into locals, then the block the dispatcher chose (it checked that block fits)
   fb.at(entryB);
-  for (const [n, [f, w]] of Object.entries(REGS)) fb.lset(n, ld(w, 'state', L[f]));
+  for (const [n, [f, w]] of regEntries()) fb.lset(n, ld(w, 'state', L[f]));
   fb.lset('cyc', ld(32, 'state', L.cyc));
   fb.lset('nb', K(1));
   fb.lset('npc', K(0));
-  fb.switch(entry, group.map((b, i) => [i, Eb[i]]), noEntry);
+  fb.switch(entry, group.map((b, i): [number, HBlock] => [i, Eb[i]]), noEntry);
   fb.at(noEntry);
   fb.lset('npc', ld(16, 'state', L.pc));
   fb.jump(out);
@@ -302,7 +329,7 @@ function regionFunction(mb, fname, group, byKey, L, rom) {
   // GB_RESYNC_ALL stops here: a target in 0x4000-0x7FFF is entered only after the explicit bank test below, so a
   // leftover GB_RESYNC_ROMX means nothing past this point and is cleared (GBRV-004 A1)
   fb.at(again);
-  const check = (cond, next) => {
+  const check = (cond: HValue, next?: () => void) => {
     const nx = fb.block(0, 'chk');
     fb.br(cond, out, nx, [], [], 'unlikely');
     fb.at(nx);
@@ -321,13 +348,13 @@ function regionFunction(mb, fname, group, byKey, L, rom) {
   }
   fb.at(sw);
   st(8, 'io', L.resync, K(0));
-  const byPc = new Map();
+  const byPc = new Map<number, [Block, number][]>();
   group.forEach((b, i) => {
     if (!byPc.has(b.pc)) byPc.set(b.pc, []);
-    byPc.get(b.pc).push([b, i]);
+    byPc.get(b.pc)!.push([b, i]);
   });
-  const cases = [];
-  const bankChecks = [];
+  const cases: [number, HBlock][] = [];
+  const bankChecks: [HBlock, [Block, number][]][] = [];
   for (const [pc, list] of [...byPc].sort((x, y) => x[0] - y[0])) {
     if (pc < 0x4000) cases.push([pc, Lb[list[0][1]]]);
     else {
@@ -369,7 +396,7 @@ function regionFunction(mb, fname, group, byKey, L, rom) {
     for (const k of R.successorsOf(b, byKey)) {
       if (!idx.has(k)) continue;
       const no = fb.block(0, 'succ');
-      fb.br(fb.eq(fb.lget('npc'), K(byKey.get(k).pc)), Lb[idx.get(k)], no);
+      fb.br(fb.eq(fb.lget('npc'), K(byKey.get(k)!.pc)), Lb[idx.get(k)!], no);
       fb.at(no);
     }
     fb.jump(again);
@@ -377,7 +404,7 @@ function regionFunction(mb, fname, group, byKey, L, rom) {
 
   // out: the registers the group writes, the time, the statistics; the next PC
   fb.at(out);
-  for (const [n, [f, w]] of Object.entries(REGS)) if (written.has(n)) st(w, 'state', L[f], fb.lget(n));
+  for (const [n, [f, w]] of regEntries()) if (written.has(n)) st(w, 'state', L[f], fb.lget(n));
   st(32, 'state', L.cyc, fb.lget('cyc'));
   regionBlocksAdd(fb, M, L);
   fb.ret(fb.lget('npc'));

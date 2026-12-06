@@ -18,11 +18,25 @@
 
 import * as S from '../sm83/sm83.ts';
 
-const keyOf = (bank, pc) => `${pc < 0x4000 ? 0 : bank}:${pc}`;
-const parseKey = (k) => { const [b, p] = k.split(':').map(Number); return { bank: b, pc: p }; };
+/** an instruction's place: `bank:pc` (decimal), bank 0 below 0x4000 */
+export type Key = string;
+/** what profiled runs saw (summed over the profiles): instructions executed, places control arrived (leaders), how
+ *  often each instruction started (heat), and transfers between instructions (flow: from -> to -> count) */
+export interface Profile { executed: Set<Key>; leaders: Set<Key>; heat: Map<Key, number>; flow: Map<Key, Map<Key, number>> }
+/** a decoded instruction with its place */
+export interface Insn extends S.Decoded { bank: number; key: Key }
+export interface DiscoverStats { illegal: number; overlaps: number; rstStops: number; unknownBank: number }
+export interface Found { insns: Map<Key, Insn>; leaders: Set<Key>; stats: DiscoverStats }
+/** a basic block: consecutive instructions from a leader; maxcyc: their M-cycles at most */
+export interface Block { bank: number; pc: number; insns: Insn[]; maxcyc: number }
+/** read a byte of the ROM with `bank` mapped at 0x4000-0x7FFF */
+export type BankedRead = (bank: number, a: number) => number;
+
+const keyOf = (bank: number, pc: number): Key => `${pc < 0x4000 ? 0 : bank}:${pc}`;
+const parseKey = (k: Key) => { const [b, p] = k.split(':').map(Number); return { bank: b, pc: p }; };
 const ROM_VECTORS = [0x00, 0x08, 0x10, 0x18, 0x20, 0x28, 0x30, 0x38, 0x40, 0x48, 0x50, 0x58, 0x60, 0x100];
 
-function readerOf(rom) {
+function readerOf(rom: Uint8Array): BankedRead {
   return (bank, a) => {
     if (a < 0x4000) return rom[a];
     if (a < 0x8000) return rom[(bank * 0x4000 + (a - 0x4000)) % rom.length];
@@ -33,8 +47,8 @@ function readerOf(rom) {
 // A profile also carries the training data for regions (GBRV-002): `H bank pc n`, the instruction there started n
 // times, and `F bank pc bank pc n`, n transfers from the first instruction to the second. Both are summed over all
 // profiles given (mergeProfile).
-function parseProfile(text) {
-  const executed = new Set(), leaders = new Set(), heat = new Map(), flow = new Map();
+function parseProfile(text: string): Profile {
+  const executed = new Set<Key>(), leaders = new Set<Key>(), heat = new Map<Key, number>(), flow = new Map<Key, Map<Key, number>>();
   for (const line of text.split('\n')) {
     const h = /^H (\d+) ([0-9a-f]{4}) (\d+)$/.exec(line.trim());
     if (h) { const k = keyOf(+h[1], parseInt(h[2], 16)); heat.set(k, (heat.get(k) || 0) + +h[3]); continue; }
@@ -42,7 +56,7 @@ function parseProfile(text) {
     if (f) {
       const a = keyOf(+f[1], parseInt(f[2], 16)), b = keyOf(+f[3], parseInt(f[4], 16));
       if (!flow.has(a)) flow.set(a, new Map());
-      flow.get(a).set(b, (flow.get(a).get(b) || 0) + +f[5]);
+      flow.get(a)!.set(b, (flow.get(a)!.get(b) || 0) + +f[5]);
       continue;
     }
     const m = /^([ILM]) (\d+) ([0-9a-f]{4})$/.exec(line.trim());
@@ -53,30 +67,30 @@ function parseProfile(text) {
   }
   return { executed, leaders, heat, flow };
 }
-function mergeProfile(into, one) {
+function mergeProfile(into: Profile, one: Profile): Profile {
   one.executed.forEach((k) => into.executed.add(k));
   one.leaders.forEach((k) => into.leaders.add(k));
   for (const [k, n] of one.heat) into.heat.set(k, (into.heat.get(k) || 0) + n);
   for (const [a, m] of one.flow) {
     if (!into.flow.has(a)) into.flow.set(a, new Map());
-    const t = into.flow.get(a);
+    const t = into.flow.get(a)!;
     for (const [b, n] of m) t.set(b, (t.get(b) || 0) + n);
   }
   return into;
 }
-const emptyProfile = () => ({ executed: new Set(), leaders: new Set(), heat: new Map(), flow: new Map() });
+const emptyProfile = (): Profile => ({ executed: new Set(), leaders: new Set(), heat: new Map(), flow: new Map() });
 
 // Walk the code. Returns Map key -> decoded instruction (with .bank), and the leader set.
-function discover(rom, profile, { maxInsns = 400000 } = {}) {
+function discover(rom: Uint8Array, profile: Profile, { maxInsns = 400000 } = {}): Found {
   const read = readerOf(rom), nbanks = rom.length / 0x4000;
-  const insns = new Map(), leaders = new Set(), work = [], stats = { illegal: 0, overlaps: 0, rstStops: 0, unknownBank: 0 };
+  const insns = new Map<Key, Insn>(), leaders = new Set<Key>(), work: [number, number][] = [], stats = { illegal: 0, overlaps: 0, rstStops: 0, unknownBank: 0 };
   // GBRV-004 A5: after EI the dispatcher interprets exactly one instruction (IME turns on after it), so the one after
   // that is where it next looks for a block: make it a leader. afterEi holds the keys of instructions that follow an EI.
-  const afterEi = new Set();
-  const leadAfter = (d) => {
+  const afterEi = new Set<Key>();
+  const leadAfter = (d: Insn) => {
     if (!['jp', 'jr', 'ret', 'reti', 'jphl', 'illegal'].includes(d.e.kind)) push(d.bank, d.next, true);
   };
-  const push = (bank, pc, isLeader) => {
+  const push = (bank: number, pc: number, isLeader: boolean) => {
     if (pc >= 0x8000) return;
     if (pc >= 0x4000 && (bank < 1 || bank >= nbanks)) return;
     const k = keyOf(bank, pc);
@@ -87,10 +101,10 @@ function discover(rom, profile, { maxInsns = 400000 } = {}) {
   for (const k of profile.executed) { const { bank, pc } = parseKey(k); push(bank, pc, false); }
   for (const k of profile.leaders) { const { bank, pc } = parseKey(k); push(bank, pc, true); }
   while (work.length && insns.size < maxInsns) {
-    const [bank, pc] = work.pop();
+    const [bank, pc] = work.pop()!;
     const k = keyOf(bank, pc);
     if (insns.has(k)) continue;
-    const d = S.decode((a) => read(bank, a), pc);
+    const d = S.decode((a) => read(bank, a), pc) as Insn; // (its bank and key are set below, before any use)
     // an instruction must not run off its region (0x3FFF into banked ROM, or 0x7FFF into VRAM)
     const end = pc + d.e.len - 1;
     if ((pc < 0x4000) !== (end < 0x4000) || end >= 0x8000) continue;
@@ -101,7 +115,7 @@ function discover(rom, profile, { maxInsns = 400000 } = {}) {
     if (afterEi.has(k)) leadAfter(d);
     if (kind === 'ei') {
       const nk = keyOf(bank, d.next);
-      if (insns.has(nk)) leadAfter(insns.get(nk));
+      if (insns.has(nk)) leadAfter(insns.get(nk)!);
       else afterEi.add(nk);
     }
     if (kind === 'illegal') { stats.illegal++; continue; }
@@ -131,18 +145,18 @@ function discover(rom, profile, { maxInsns = 400000 } = {}) {
 // Cut the instructions into blocks: from each leader, through consecutive instructions, to the first one
 // that ends a block, the next leader, a gap, or the length limit.
 const NO_FALL = new Set(['jp', 'jr', 'ret', 'reti', 'jphl', 'illegal', 'rst']);
-function blocks(found, { maxLen = 48 } = {}) {
-  const { insns, leaders } = found, out = [], done = new Set();
+function blocks(found: Found, { maxLen = 48 } = {}): Block[] {
+  const { insns, leaders } = found, out: Block[] = [], done = new Set<Key>();
   // Every leader starts a block, and so does an instruction nothing falls into (the profile seeded it).
-  const fallenInto = new Set();
+  const fallenInto = new Set<Key>();
   for (const d of insns.values()) if (!NO_FALL.has(d.e.kind)) fallenInto.add(keyOf(d.bank, d.next));
   const work = [...leaders].filter((k) => insns.has(k));
   for (const k of insns.keys()) if (!fallenInto.has(k)) work.push(k);
   while (work.length) {
-    const k = work.pop();
+    const k = work.pop()!;
     if (done.has(k) || !insns.has(k)) continue;
     done.add(k);
-    const first = insns.get(k), list = [first];
+    const first = insns.get(k)!, list = [first];
     let d = first;
     while (!S.ENDS.has(d.e.kind)) {
       const nk = keyOf(d.bank, d.next);
@@ -151,7 +165,7 @@ function blocks(found, { maxLen = 48 } = {}) {
         if (insns.has(nk)) work.push(nk);
         break;
       }
-      d = insns.get(nk);
+      d = insns.get(nk)!;
       list.push(d);
     }
     const maxcyc = list.reduce((s, x) => s + x.e.maxcyc, 0);

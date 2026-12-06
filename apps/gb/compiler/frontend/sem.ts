@@ -14,8 +14,20 @@
 //                                   addr = { c: constant address } or { v: value }
 //   lowerExpr(fb, expr, ctx)
 import * as S from '../sem/core.ts';
+import type { HValue } from '../hir/hir.ts';
+import type { FuncBuilder } from './build.ts';
 
-function lowerExpr(fb, e, ctx) {
+/** a bus address: a constant, or a value */
+export type Addr = { c: number; v?: undefined } | { c?: undefined; v: HValue };
+/** what the lowering asks of its caller: the guest's locations, and the bus at a time t (T-cycles) */
+export interface LowerCtx {
+  readLoc(name: string): HValue;
+  writeLoc(name: string, v: HValue): void;
+  read(a: Addr, t: HValue): HValue;
+  write(a: Addr, v: HValue, t: HValue): void;
+}
+
+function lowerExpr(fb: FuncBuilder, e: S.Expr, ctx: LowerCtx): HValue {
   switch (e.k) {
     case 'const':
       return fb.const(e.v);
@@ -26,8 +38,8 @@ function lowerExpr(fb, e, ctx) {
     case 'imm':
       throw new Error('lowerExpr: an immediate the specializer did not substitute');
   }
-  const x = (i) => lowerExpr(fb, e.a[i], ctx);
-  const mask = (v) => (e.w >= 32 ? v : fb.and(v, fb.const(S.mask(e.w))));
+  const x = (i: number) => lowerExpr(fb, e.a[i], ctx);
+  const mask = (v: HValue) => (e.w >= 32 ? v : fb.and(v, fb.const(S.mask(e.w))));
   switch (e.op) {
     case 'add':
       return mask(fb.add(x(0), x(1)));
@@ -60,17 +72,17 @@ function lowerExpr(fb, e, ctx) {
       return mask(fb.sub(fb.xor(x(0), s), s));
     }
   }
-  throw new Error(`lowerExpr: ${e.op}`);
+  throw new Error(`lowerExpr: ${(e as S.OpExpr).op}`);
 }
 
 // the time of an access: cyc as it is, then cyc += 4 (one M-cycle)
-function access(fb) {
+function access(fb: FuncBuilder) {
   const t = fb.lget('cyc');
   fb.lset('cyc', fb.add(t, fb.const(4)));
   return t;
 }
 
-function lowerStmts(fb, ss, ctx) {
+function lowerStmts(fb: FuncBuilder, ss: readonly S.Stmt[], ctx: LowerCtx) {
   for (const s of ss) {
     switch (s.s) {
       case 'let':
@@ -84,13 +96,13 @@ function lowerStmts(fb, ss, ctx) {
         break;
       // an address goes to the bus as { c: constant } or { v: value }
       case 'load': {
-        const a = s.a.k === 'const' ? { c: s.a.v & 0xffff } : { v: lowerExpr(fb, s.a, ctx) };
+        const a: Addr = s.a.k === 'const' ? { c: s.a.v & 0xffff } : { v: lowerExpr(fb, s.a, ctx) };
         const t = access(fb);
         fb.lset(`t_${s.t}`, ctx.read(a, t));
         break;
       }
       case 'store': {
-        const a = s.a.k === 'const' ? { c: s.a.v & 0xffff } : { v: lowerExpr(fb, s.a, ctx) };
+        const a: Addr = s.a.k === 'const' ? { c: s.a.v & 0xffff } : { v: lowerExpr(fb, s.a, ctx) };
         const v = lowerExpr(fb, s.v, ctx);
         const t = access(fb);
         ctx.write(a, v, t);

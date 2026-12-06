@@ -16,12 +16,25 @@
 import * as TX from '../hir/text.ts';
 import * as BIR from '../hir/ir.ts';
 import { fromBook } from '../hir/hir.ts';
+import type { HBlock, HBuilder, HFn, HModule, HValue } from '../hir/hir.ts';
 import { regionFunction, HOST } from './module.ts';
+import type { Layout } from './module.ts';
+import type { Block, Key } from './discover.ts';
 
 const PENDING = '\u0000entry'; // the entry's name until the first block is made
 
+// The methods emit returns a value from return undefined for an op that defines none (a void call); the types say
+// HValue, and the callers of such ops do not use the result, as with the book's builder.
+interface FuncBuilder extends BIR.PureMethods<HValue> {}
 class FuncBuilder {
-  constructor(tm, name, nparams, ret) {
+  declare f: HFn;
+  declare cur: HBlock | null;
+  /** a builder at the end of cur */
+  declare b: HBuilder | null;
+  /** the origin of the values emitted next */
+  declare o: string | undefined;
+  declare n: number;
+  constructor(tm: HModule, name: string, nparams: number, ret: boolean) {
     this.f = tm.fn(
       name,
       Array.from({ length: nparams }, () => null),
@@ -36,16 +49,16 @@ class FuncBuilder {
     this.o = undefined;
     this.n = 0;
   }
-  param(i) {
+  param(i: number) {
     return this.f.params[i];
   }
-  local(name) {
+  local(name: string) {
     if (!this.f.meta.locals.includes(name)) this.f.meta.locals.push(name);
     return name;
   }
   block(nparams = 0, hint = 'b') {
     const label = `${hint}${this.n++}`;
-    let blk;
+    let blk: HBlock;
     if (this.f.entry.name === PENDING) {
       blk = this.f.entry;
       blk.name = label;
@@ -53,7 +66,7 @@ class FuncBuilder {
     if (nparams) this.f.builder(blk).params(blk, nparams);
     return blk;
   }
-  at(b) {
+  at(b: HBlock) {
     this.cur = b;
     this.b = this.f.builder(b);
     return b;
@@ -61,61 +74,62 @@ class FuncBuilder {
   get open() {
     return !!this.cur && !this.cur.terminator;
   }
-  _b(what) {
+  _b(what: string): HBuilder {
     if (!this.open) throw new Error(`${this.f.name}: no open block for ${what}`);
-    return this.b.loc(this.o === undefined ? null : this.o);
+    return this.b!.loc(this.o === undefined ? null : this.o); // (open: at() has made b)
   }
-  emit(op, a, attrs = {}) {
-    const v = this._b(op)[op](...a, attrs);
-    return v.hasResult ? v : undefined;
+  emit(op: BIR.Op, a: HValue[], attrs: Record<string, unknown> = {}): HValue {
+    // the op by name: the builder's methods differ in their parameters, so the call is untyped
+    const v = (this._b(op) as unknown as Record<string, (...x: unknown[]) => HValue>)[op](...a, attrs);
+    return (v.hasResult ? v : undefined) as HValue; // (see above)
   }
-  const(k) {
+  const(k: number) {
     return this.emit('const', [], { k: k >>> 0 });
   }
-  gaddr(g) {
+  gaddr(g: string) {
     return this.emit('gaddr', [], { g });
   }
-  faddr(fn) {
+  faddr(fn: string) {
     return this.emit('faddr', [], { f: fn });
   }
-  op(op, ...a) {
+  op(op: BIR.Op, ...a: HValue[]) {
     return this.emit(op, a);
   }
-  load(w, r, addr, { s = false, off = 0 } = {}) {
+  load(w: BIR.Width, r: BIR.Region, addr: HValue, { s = false, off = 0 } = {}) {
     return this.emit('load', [addr], { w, r, ...(s && w < 32 ? { s: true } : {}), off });
   }
-  store(w, r, addr, v, { off = 0 } = {}) {
+  store(w: BIR.Width, r: BIR.Region, addr: HValue, v: HValue, { off = 0 } = {}) {
     this.emit('store', [addr, v], { w, r, off });
   }
-  call(fn, args, { void: isVoid = false } = {}) {
+  call(fn: string, args: HValue[], { void: isVoid = false } = {}) {
     return this.emit('call', args, { f: fn, ...(isVoid ? { void: true } : {}) });
   }
-  calli(ptr, args, { void: isVoid = false } = {}) {
+  calli(ptr: HValue, args: HValue[], { void: isVoid = false } = {}) {
     return this.emit('calli', [ptr, ...args], isVoid ? { void: true } : {});
   }
-  lget(l) {
+  lget(l: string) {
     this.local(l);
     return this.emit('lget', [], { l });
   }
-  lset(l, v) {
+  lset(l: string, v: HValue) {
     this.local(l);
     this.emit('lset', [v], { l });
   }
-  jump(b, args = []) {
+  jump(b: HBlock, args: HValue[] = []) {
     this._b('jump').jump(b.to(...args));
   }
   // hint: 'likely' or 'unlikely', said of the then edge
-  br(c, t, e, targs = [], eargs = [], hint) {
+  br(c: HValue, t: HBlock, e: HBlock, targs: HValue[] = [], eargs: HValue[] = [], hint?: BIR.Hint) {
     this._b('br').br(c, t.to(...targs), e.to(...eargs), hint ? hint : undefined);
   }
-  switch(x, cases, dflt) {
+  switch(x: HValue, cases: [number, HBlock, HValue[]?][], dflt: HBlock) {
     this._b('switch').switch(
       x,
-      cases.map(([k, b, args = []]) => [k >>> 0, b.to(...args)]),
+      cases.map(([k, b, args = []]): [number, ReturnType<HBlock['to']>] => [k >>> 0, b.to(...args)]),
       dflt.to(),
     );
   }
-  ret(x) {
+  ret(x?: HValue) {
     if (x === undefined) this._b('ret').ret();
     else this._b('ret').ret(x);
   }
@@ -124,20 +138,22 @@ class FuncBuilder {
   }
 }
 for (const op of BIR.BINARY)
-  FuncBuilder.prototype[op] = function (a, b) {
+  FuncBuilder.prototype[op] = function (this: FuncBuilder, a: HValue, b: HValue) {
     return this.emit(op, [a, b]);
   };
-FuncBuilder.prototype.sext8 = function (a) {
+FuncBuilder.prototype.sext8 = function (this: FuncBuilder, a: HValue) {
   return this.emit('sext8', [a]);
 };
-FuncBuilder.prototype.sext16 = function (a) {
+FuncBuilder.prototype.sext16 = function (this: FuncBuilder, a: HValue) {
   return this.emit('sext16', [a]);
 };
-FuncBuilder.prototype.select = function (c, a, b) {
+FuncBuilder.prototype.select = function (this: FuncBuilder, c: HValue, a: HValue, b: HValue) {
   return this.emit('select', [c, a, b]);
 };
 
-function createModule(tm) {
+/** the book's module builder over a toolkit module */
+export interface ModuleBuilder { m: HModule; func(name: string, nparams: number, opts?: { ret?: boolean }): FuncBuilder }
+function createModule(tm: HModule): ModuleBuilder {
   return {
     m: tm,
     func(name, nparams, { ret = true } = {}) {
@@ -146,7 +162,7 @@ function createModule(tm) {
   };
 }
 
-function regionsModuleTk(rom, groups, firstIndex, byKey, L, name) {
+function regionsModuleTk(rom: Uint8Array, groups: Block[][], firstIndex: number, byKey: Map<Key, Block>, L: Layout, name: string): HModule {
   const tm = fromBook(TX.parse(HOST));
   const mb = createModule(tm);
   groups.forEach((group, k) => regionFunction(mb, `gbrv_${name}_r${firstIndex + k}`, group, byKey, L, rom));

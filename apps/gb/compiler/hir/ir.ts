@@ -43,13 +43,86 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 
-const REGIONS = ['rom', 'ram', 'state', 'table', 'io'];
-const TYPES = { u8: 1, u16: 2, u32: 4 };
+// ------------------------------------------------------------------ the types of the shapes above
+/** a value: its number, unique in its function */
+export type ValueId = number;
+export type Region = 'rom' | 'ram' | 'state' | 'table' | 'io';
+export type ElemType = 'u8' | 'u16' | 'u32';
+/** the width of a load or store, in bits */
+export type Width = 8 | 16 | 32;
+export type Hint = 'likely' | 'unlikely';
+export type BinaryOp =
+  | 'add' | 'sub' | 'mul' | 'divu' | 'remu' | 'and' | 'or' | 'xor' | 'shl' | 'shru' | 'shrs'
+  | 'eq' | 'ne' | 'ltu' | 'lts' | 'leu' | 'les';
+/** the pure operations: fold() computes them */
+export type PureOp = BinaryOp | 'sext8' | 'sext16' | 'select';
+export type Op = PureOp | 'const' | 'gaddr' | 'faddr' | 'load' | 'store' | 'call' | 'calli' | 'lget' | 'lset';
+
+export interface Global {
+  name: string;
+  region: Region;
+  type: ElemType;
+  n: number;
+  /** the initial elements: an array, or base64 for u8 */
+  data?: number[] | string;
+  /** [index, function name]: elements that hold a function's address */
+  refs?: [number, string][];
+  /** devirt leaves a table with keep alone; nothing in this compiler sets it (nor does the text form carry it) */
+  keep?: boolean;
+}
+/** an instruction: its value (absent for one that defines none), its op, its operands, its op's attributes, its origin */
+export type Inst = { v?: ValueId; a: ValueId[]; o?: string } & (
+  | { op: 'const'; k: number }
+  | { op: 'gaddr'; g: string }
+  | { op: 'faddr'; f: string }
+  | { op: 'load'; w: Width; r: Region; s?: boolean; off?: number }
+  | { op: 'store'; w: Width; r: Region; off?: number }
+  | { op: 'call'; f: string; void?: boolean }
+  | { op: 'calli'; void?: boolean }
+  | { op: 'lget' | 'lset'; l: string }
+  | { op: PureOp }
+);
+export interface Edge { label: string; args: ValueId[] }
+/** a terminator; `a` holds its own operands (none for jump and trap) */
+export type Term = { o?: string } & (
+  | { op: 'jump'; to: Edge; a?: undefined }
+  | { op: 'br'; a: ValueId[]; then: Edge; else: Edge; hint?: Hint }
+  | { op: 'switch'; a: ValueId[]; cases: [number, Edge][]; dflt: Edge }
+  | { op: 'ret'; a: ValueId[] }
+  | { op: 'trap'; a?: undefined }
+);
+export interface Block {
+  label: string;
+  params: ValueId[];
+  insts: Inst[];
+  /** null until the block is finished */
+  term: Term | null;
+}
+export interface Func {
+  name: string;
+  params: ValueId[];
+  /** how many values it returns */
+  ret: 0 | 1;
+  locals: string[];
+  blocks: Block[];
+  /** the next unused value number */
+  next: number;
+  noinline?: boolean;
+  host?: boolean;
+}
+export interface Module { globals: Global[]; funcs: Func[] }
+
+/** an operation: its operand count (-1: any), and whether it is pure, commutative, or defines no value */
+export interface OpInfo { n: number; pure?: boolean; comm?: boolean; novalue?: boolean }
+
+const REGIONS: readonly Region[] = ['rom', 'ram', 'state', 'table', 'io'];
+/** element type -> bytes */
+const TYPES: Readonly<Record<ElemType, number>> = { u8: 1, u16: 2, u32: 4 };
 
 // ------------------------------------------------------------------ operations
 // pure: a function of its operands, removable when unused. n: operand count
 // (-1: any)
-const OPS = {
+const OPS: Readonly<Record<Op, OpInfo>> = {
   const: { n: 0, pure: true },
   gaddr: { n: 0, pure: true },
   faddr: { n: 0, pure: true },
@@ -80,7 +153,7 @@ const OPS = {
   lget: { n: 0 },
   lset: { n: 1, novalue: true },
 };
-const BINARY = [
+const BINARY: readonly BinaryOp[] = [
   'add',
   'sub',
   'mul',
@@ -102,8 +175,8 @@ const BINARY = [
 
 // the value of a pure operation on 32-bit operands, as the evaluator, the
 // folding pass and the checks compute it
-const u = (x) => x >>> 0;
-function fold(op, a, b, c) {
+const u = (x: number) => x >>> 0;
+function fold(op: string, a: number, b: number, c: number): number {
   switch (op) {
     case 'add':
       return u(a + b);
@@ -153,8 +226,20 @@ function fold(op, a, b, c) {
 // ------------------------------------------------------------------ building A
 // builder appends to the block it is at. Every operation returns its value; `o`
 // is the origin given to the instructions that follow.
+
+/** the builder methods of the pure operations, which FuncBuilder (here and in frontend/build.ts) adds to its prototype */
+export type PureMethods<V> = { [K in BinaryOp]: (a: V, b: V) => V } & {
+  sext8(a: V): V;
+  sext16(a: V): V;
+  select(c: V, a: V, b: V): V;
+};
+interface FuncBuilder extends PureMethods<ValueId> {}
 class FuncBuilder {
-  constructor(mod, name, nparams, ret) {
+  declare f: Func;
+  declare cur: Block | null;
+  declare o: string | undefined;
+  declare n: number;
+  constructor(mod: Module, name: string, nparams: number, ret: boolean) {
     this.f = {
       name,
       params: [],
@@ -169,15 +254,15 @@ class FuncBuilder {
     this.n = 0;
     mod.funcs.push(this.f);
   }
-  param(i) {
+  param(i: number) {
     return this.f.params[i];
   }
-  local(name) {
+  local(name: string) {
     if (!this.f.locals.includes(name)) this.f.locals.push(name);
     return name;
   }
   block(nparams = 0, hint = 'b') {
-    const b = {
+    const b: Block = {
       label: `${hint}${this.n++}`,
       params: [],
       insts: [],
@@ -187,16 +272,17 @@ class FuncBuilder {
     this.f.blocks.push(b);
     return b;
   }
-  at(b) {
+  at(b: Block) {
     this.cur = b;
     return b;
   }
   get open() {
     return this.cur && !this.cur.term;
   }
-  emit(op, a, attrs = {}) {
+  // the value's number; for an op that defines none (store, lset, a void call) undefined, which callers do not use
+  emit(op: Op, a: ValueId[], attrs: Record<string, unknown> = {}): ValueId {
     if (!this.open) throw new Error(`${this.f.name}: no open block for ${op}`);
-    const i = { op, a, ...attrs };
+    const i = { op, a, ...attrs } as Inst;
     if (
       !OPS[op].novalue &&
       !(op === 'call' && attrs.void) &&
@@ -204,22 +290,22 @@ class FuncBuilder {
     )
       i.v = this.f.next++;
     if (this.o !== undefined) i.o = this.o;
-    this.cur.insts.push(i);
-    return i.v;
+    this.cur!.insts.push(i); // open: cur is a block
+    return i.v!;
   }
-  const(k) {
+  const(k: number) {
     return this.emit('const', [], { k: k >>> 0 });
   }
-  gaddr(g) {
+  gaddr(g: string) {
     return this.emit('gaddr', [], { g });
   }
-  faddr(fn) {
+  faddr(fn: string) {
     return this.emit('faddr', [], { f: fn });
   }
-  op(op, ...a) {
+  op(op: Op, ...a: ValueId[]) {
     return this.emit(op, a);
   }
-  load(w, r, addr, { s = false, off = 0 } = {}) {
+  load(w: Width, r: Region, addr: ValueId, { s = false, off = 0 } = {}) {
     return this.emit('load', [addr], {
       w,
       r,
@@ -227,38 +313,38 @@ class FuncBuilder {
       off,
     });
   }
-  store(w, r, addr, v, { off = 0 } = {}) {
+  store(w: Width, r: Region, addr: ValueId, v: ValueId, { off = 0 } = {}) {
     this.emit('store', [addr, v], { w, r, off });
   }
-  call(fn, args, { void: isVoid = false } = {}) {
+  call(fn: string, args: ValueId[], { void: isVoid = false } = {}) {
     return this.emit('call', args, {
       f: fn,
       ...(isVoid ? { void: true } : {}),
     });
   }
-  calli(ptr, args, { void: isVoid = false } = {}) {
+  calli(ptr: ValueId, args: ValueId[], { void: isVoid = false } = {}) {
     return this.emit('calli', [ptr, ...args], isVoid ? { void: true } : {});
   }
-  lget(l) {
+  lget(l: string) {
     this.local(l);
     return this.emit('lget', [], { l });
   }
-  lset(l, v) {
+  lset(l: string, v: ValueId) {
     this.local(l);
     this.emit('lset', [v], { l });
   }
-  term(t) {
+  term(t: Term) {
     if (!this.open)
       throw new Error(`${this.f.name}: no open block for ${t.op}`);
     if (this.o !== undefined) t.o = this.o;
-    this.cur.term = t;
+    this.cur!.term = t;
   }
-  jump(b, args = []) {
+  jump(b: Block, args: ValueId[] = []) {
     this.term({ op: 'jump', to: { label: b.label, args } });
   }
   // hint: 'likely' or 'unlikely', said of the then edge: what the program's
   // author knows about how often it is taken
-  br(c, t, e, targs = [], eargs = [], hint) {
+  br(c: ValueId, t: Block, e: Block, targs: ValueId[] = [], eargs: ValueId[] = [], hint?: Hint) {
     this.term({
       op: 'br',
       a: [c],
@@ -267,7 +353,7 @@ class FuncBuilder {
       ...(hint ? { hint } : {}),
     });
   }
-  switch(x, cases, dflt) {
+  switch(x: ValueId, cases: [number, Block, ValueId[]?][], dflt: Block) {
     this.term({
       op: 'switch',
       a: [x],
@@ -278,7 +364,7 @@ class FuncBuilder {
       dflt: { label: dflt.label, args: [] },
     });
   }
-  ret(x) {
+  ret(x?: ValueId) {
     this.term({ op: 'ret', a: x === undefined ? [] : [x] });
   }
   trap() {
@@ -286,40 +372,40 @@ class FuncBuilder {
   }
 }
 for (const op of BINARY)
-  FuncBuilder.prototype[op] = function (a, b) {
+  FuncBuilder.prototype[op] = function (this: FuncBuilder, a: ValueId, b: ValueId) {
     return this.emit(op, [a, b]);
   };
-FuncBuilder.prototype.sext8 = function (a) {
+FuncBuilder.prototype.sext8 = function (this: FuncBuilder, a: ValueId) {
   return this.emit('sext8', [a]);
 };
-FuncBuilder.prototype.sext16 = function (a) {
+FuncBuilder.prototype.sext16 = function (this: FuncBuilder, a: ValueId) {
   return this.emit('sext16', [a]);
 };
-FuncBuilder.prototype.select = function (c, a, b) {
+FuncBuilder.prototype.select = function (this: FuncBuilder, c: ValueId, a: ValueId, b: ValueId) {
   return this.emit('select', [c, a, b]);
 };
 
 // a builder over a module, new or (as parsed from text) existing
-function createModule(m = { globals: [], funcs: [] }) {
+function createModule(m: Module = { globals: [], funcs: [] }) {
   return {
     m,
-    global(name, region, type, n, init = {}) {
+    global(name: string, region: Region, type: ElemType, n: number, init: Partial<Global> = {}) {
       if (!REGIONS.includes(region)) throw new Error(`region ${region}`);
       const g = { name, region, type, n, ...init };
       m.globals.push(g);
       return g;
     },
-    func(name, nparams, { ret = true } = {}) {
+    func(name: string, nparams: number, { ret = true } = {}) {
       return new FuncBuilder(m, name, nparams, ret);
     },
   };
 }
 
 // ------------------------------------------------------------------ reading
-const funcOf = (m, name) => m.funcs.find((f) => f.name === name);
-const blockMap = (f) => new Map(f.blocks.map((b) => [b.label, b]));
+const funcOf = (m: Module, name: string) => m.funcs.find((f) => f.name === name);
+const blockMap = (f: Func) => new Map(f.blocks.map((b) => [b.label, b]));
 // the edges a terminator leaves by, in order
-function edges(t) {
+function edges(t: Term): Edge[] {
   switch (t.op) {
     case 'jump':
       return [t.to];
@@ -331,26 +417,26 @@ function edges(t) {
       return [];
   }
 }
-const succs = (b) => [...new Set(edges(b.term).map((e) => e.label))];
+const succs = (b: Block) => [...new Set(edges(b.term!).map((e) => e.label))]; // a finished block's
 // the operands a terminator reads, beside its edges' arguments
-const termUses = (t) => [...(t.a || []), ...edges(t).flatMap((e) => e.args)];
-const isPure = (i) => OPS[i.op].pure === true;
-const elementOf = (g, i) =>
+const termUses = (t: Term) => [...(t.a || []), ...edges(t).flatMap((e) => e.args)];
+const isPure = (i: Inst) => OPS[i.op].pure === true;
+const elementOf = (g: Global, i: number) =>
   g.data === undefined
     ? 0
     : typeof g.data === 'string'
       ? Buffer.from(g.data, 'base64')[i] || 0
       : g.data[i] || 0;
-const sizeOf = (g) => g.n * TYPES[g.type];
+const sizeOf = (g: Global) => g.n * TYPES[g.type];
 
 // the flow graph of a function, as r5's stdlib takes it: nodes, an entry,
 // successors
-const digraph = (f) => {
+const digraph = (f: Func) => {
   const bm = blockMap(f);
   return {
     nodes: f.blocks.map((b) => b.label),
     entry: f.blocks[0].label,
-    succ: (l) => succs(bm.get(l)),
+    succ: (l: string) => succs(bm.get(l)!),
   };
 };
 
@@ -358,8 +444,8 @@ const digraph = (f) => {
 // Every value is defined once, before its uses on every path (by dominance),
 // and is used only in its function; every edge passes as many arguments as its
 // target has parameters; every operation has its operand count.
-function verify(m, { ssa = false } = {}) {
-  const errs = [],
+function verify(m: Module, { ssa = false } = {}) {
+  const errs: string[] = [],
     fnames = new Set(m.funcs.map((f) => f.name)),
     gnames = new Set(m.globals.map((g) => g.name));
   for (const g of m.globals) {
@@ -369,9 +455,9 @@ function verify(m, { ssa = false } = {}) {
       if (!fnames.has(fn)) errs.push(`global ${g.name}: no function ${fn}`);
   }
   for (const f of m.funcs) {
-    const where = (b, msg) => errs.push(`${f.name}/${b.label}: ${msg}`);
+    const where = (b: Block, msg: string) => errs.push(`${f.name}/${b.label}: ${msg}`);
     const bm = blockMap(f),
-      def = new Map();
+      def = new Map<ValueId, string | null>(); // value -> the label of its block (null: a function parameter)
     if (bm.size !== f.blocks.length)
       errs.push(`${f.name}: two blocks with one label`);
     f.params.forEach((v) => def.set(v, null));
@@ -393,9 +479,9 @@ function verify(m, { ssa = false } = {}) {
         continue;
       }
       const seen = new Set([...f.params, ...b.params]);
-      const use = (v, what) => {
+      const use = (v: ValueId, what: string) => {
         if (!def.has(v)) return where(b, `${what} uses undefined %${v}`);
-        const d = def.get(v);
+        const d = def.get(v)!;
         if (d === null || seen.has(v)) return;
         if (d === b.label || !dominates(d, b.label))
           where(b, `${what} uses %${v} before its definition`);
@@ -459,8 +545,8 @@ function verify(m, { ssa = false } = {}) {
 // leaves placement to the C compiler, so no program may depend on it but
 // through gaddr.
 const DATA = 0x100000;
-function layout(m, base = DATA) {
-  const at = new Map();
+function layout(m: Module, base = DATA): { at: Map<string, number>; end: number } {
+  const at = new Map<string, number>();
   let p = base;
   for (const g of m.globals) {
     const al = Math.max(TYPES[g.type], 4);

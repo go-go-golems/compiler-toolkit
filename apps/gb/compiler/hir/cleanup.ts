@@ -8,27 +8,38 @@
 //   cleanup                       the toolkit pass (all four)
 //   cleanupWith({ thread, fold, bits, sink })   the same with some left out
 import { tk } from '@go-go-golems/compiler-toolkit';
+import type { AnyValue, Block, Edge, Fn, Module } from '@go-go-golems/compiler-toolkit';
 import { edgesInto, substitute, removeUnreachable } from './passes.ts';
 
+// values of any IR, as in passes.ts (whose header says why)
+type HValue = AnyValue;
+type HBlock = Block<any>;
+type HFn = Fn<any>;
+type HModule = Module<any>;
+/** what the clean-ups did */
+export interface CleanupStats { foldedAdds: number; removedAnds: number; sunk: number; threaded: number }
+/** which clean-ups run (all by default) */
+export interface CleanupOptions { fold?: boolean; bits?: boolean; sink?: boolean; thread?: boolean }
+
 const ALL = 0xffffffff;
-const smear = (x) => {
+const smear = (x: number) => {
   x >>>= 0;
   if (!x) return 0;
   const hb = 31 - Math.clz32(x);
   return hb >= 31 ? ALL : (2 ** (hb + 1) - 1) >>> 0;
 };
 // host functions whose result is narrow: our runtime's gb_read_slow returns uint8_t (the ABI zero-extends it)
-const NARROW_CALLS = { rd_slow: 0xff };
-const isInst = (v) => v.kind !== 'arg' && !v.op.terminator;
-const insts = (b) => b.values().filter(isInst);
-const whereOf = (v) => (v.loc ? v.loc.where : null);
-const termUses = (t) => [...t.own, ...t.edges.flatMap((e) => e.args)];
-const constOf = (v) => (v.kind === 'const' ? v.attrs.k >>> 0 : undefined);
+const NARROW_CALLS: Readonly<Partial<Record<string, number>>> = { rd_slow: 0xff };
+const isInst = (v: HValue) => v.kind !== 'arg' && !v.op.terminator;
+const insts = (b: HBlock) => b.values().filter(isInst);
+const whereOf = (v: HValue) => (v.loc ? v.loc.where : null);
+const termUses = (t: HValue): HValue[] => [...t.own, ...t.edges.flatMap((e: Edge) => e.args)];
+const constOf = (v: HValue) => (v.kind === 'const' ? v.attrs.k >>> 0 : undefined);
 
 // ------------------------------------------------------------------ fold: constant add chains
-function foldAdds(f, stats) {
+function foldAdds(f: HFn, stats: CleanupStats) {
   // an add or sub with one constant operand, as [operand, constant to add]
-  const split = (v) => {
+  const split = (v: HValue): [HValue, number] | null => {
     if (v.kind === 'add') {
       const c0 = constOf(v.args[0]);
       const c1 = constOf(v.args[1]);
@@ -55,19 +66,19 @@ function foldAdds(f, stats) {
       if (!n) continue;
       // the constant goes just before the value, which becomes an add of it (with its number, in its place)
       const k = f.builder(v).loc(null).const(c);
-      v.replaceWith((bb) => bb.loc(whereOf(v)).id(v.id).add(x, k));
+      v.replaceWith((bb) => bb.loc(whereOf(v)).id(v.id!).add(x, k));
       stats.foldedAdds += n;
     }
 }
 
 // ------------------------------------------------------------------ bits: known bits
-function knownBits(f, stats) {
-  const m = new Map(); // value -> the bits that may be set (absent: no bit yet)
+function knownBits(f: HFn, stats: CleanupStats) {
+  const m = new Map<HValue, number>(); // value -> the bits that may be set (absent: no bit yet)
   for (const p of f.params) m.set(p, ALL);
-  const get = (v) => m.get(v) ?? 0;
-  const transfer = (v) => {
-    const x = (k) => get(v.args[k]);
-    const cst = (k) => constOf(v.args[k]);
+  const get = (v: HValue) => m.get(v) ?? 0;
+  const transfer = (v: HValue): number => {
+    const x = (k: number) => get(v.args[k]);
+    const cst = (k: number) => constOf(v.args[k]);
     const a = v.attrs;
     switch (v.kind) {
       case 'const':
@@ -120,7 +131,7 @@ function knownBits(f, stats) {
   const blocks = f.blocks.map((b) => ({
     params: b.params,
     insts: insts(b),
-    args: into.get(b).map(([t, e]) => t.edges[e].args),
+    args: into.get(b)!.map(([t, e]): HValue[] => t.edges[e].args),
   }));
   for (let changed = true, round = 0; changed; round++) {
     if (round > 200) throw new Error(`bits: no fixpoint in ${f.name}`);
@@ -146,7 +157,7 @@ function knownBits(f, stats) {
     }
   }
   // an and with a constant that keeps every bit that may be set is its other operand
-  const sub = new Map();
+  const sub = new Map<HValue, HValue>();
   for (const b of f.blocks)
     for (const i of insts(b)) {
       if (i.kind !== 'and') continue;
@@ -169,23 +180,24 @@ function knownBits(f, stats) {
 // A pure value (not a constant) used only in one successor of its block, a successor with no other predecessor, moves
 // to the top of that successor; repeatedly. The users of a value are recounted each round; within a round a moved
 // value's operands count as used in its new block too (and still in the old: they may move only in the next round).
-function sinkValues(f, stats) {
+function sinkValues(f: HFn, stats: CleanupStats) {
+  // (every block has its terminator: the function is complete)
   const npred = new Map(f.blocks.map((b) => [b, 0]));
-  for (const b of f.blocks) for (const e of b.terminator.edges) npred.set(e.block, npred.get(e.block) + 1);
+  for (const b of f.blocks) for (const e of b.terminator!.edges) npred.set(e.block, npred.get(e.block)! + 1);
   for (let changed = true; changed; ) {
     changed = false;
     // the blocks that use each value (an edge's argument is used in the block the edge leaves)
-    const users = new Map();
-    const use = (v, b) => {
+    const users = new Map<HValue, Set<HBlock>>();
+    const use = (v: HValue, b: HBlock) => {
       if (!users.has(v)) users.set(v, new Set());
-      users.get(v).add(b);
+      users.get(v)!.add(b);
     };
     for (const b of f.blocks) {
       for (const i of insts(b)) for (const v of i.args) use(v, b);
-      for (const v of termUses(b.terminator)) use(v, b);
+      for (const v of termUses(b.terminator!)) use(v, b);
     }
     for (const b of f.blocks) {
-      const succ = new Set(b.terminator.edges.map((e) => e.block));
+      const succ = new Set(b.terminator!.edges.map((e: Edge) => e.block));
       // from the end, so that a value's operands follow it into the same successor in the next round
       const vs = insts(b);
       for (let k = vs.length - 1; k >= 0; k--) {
@@ -209,7 +221,8 @@ function sinkValues(f, stats) {
 // computes becomes a new constant at the end of the edge's block). Only if no block reachable from T without passing J
 // uses a value of J. Rounds until nothing changes (at most 32); after each, the blocks no longer reached go. What is a
 // constant "outside J" is decided by the values at the start of the round: constants made during it are not.
-const EVAL = {
+// (x: the operands' values, all known)
+const EVAL: Readonly<Partial<Record<string, (v: HValue, x: number[]) => number>>> = {
   const: (v) => v.attrs.k >>> 0,
   eq: (v, x) => (x[0] === x[1] ? 1 : 0),
   ne: (v, x) => (x[0] !== x[1] ? 1 : 0),
@@ -220,66 +233,66 @@ const EVAL = {
   or: (v, x) => (x[0] | x[1]) >>> 0,
   xor: (v, x) => (x[0] ^ x[1]) >>> 0,
 };
-function threadEdges(f, stats) {
-  const usesIn = (b) => {
-    const u = new Set();
+function threadEdges(f: HFn, stats: CleanupStats) {
+  const usesIn = (b: HBlock) => {
+    const u = new Set<HValue>();
     for (const i of insts(b)) for (const v of i.args) u.add(v);
-    for (const v of termUses(b.terminator)) u.add(v);
+    for (const v of termUses(b.terminator!)) u.add(v);
     return u;
   };
   for (let changed = true, round = 0; changed && round < 32; round++) {
     changed = false;
-    const consts = new Map(); // the constants at the start of the round
+    const consts = new Map<HValue, number>(); // the constants at the start of the round
     for (const v of f.values('const')) consts.set(v, v.attrs.k >>> 0);
     const uses = new Map(f.blocks.map((b) => [b, usesIn(b)]));
     // no block reachable from T without passing J uses a value of J
-    const safe = (J, T) => {
+    const safe = (J: HBlock, T: HBlock) => {
       const D = new Set(J.values().filter((v) => !v.op.terminator));
       const seen = new Set([J]);
       const work = [T];
       while (work.length) {
-        const l = work.pop();
+        const l = work.pop()!;
         if (seen.has(l)) continue;
         seen.add(l);
-        for (const v of uses.get(l)) if (D.has(v)) return false;
-        for (const e of l.terminator.edges) if (!seen.has(e.block)) work.push(e.block);
+        for (const v of uses.get(l)!) if (D.has(v)) return false;
+        for (const e of l.terminator!.edges) if (!seen.has(e.block)) work.push(e.block);
       }
       return true;
     };
-    const outsideConst = (v) => consts.get(v);
+    const outsideConst = (v: HValue) => consts.get(v);
     for (const P of f.blocks) {
-      const pt = P.terminator;
+      const pt = P.terminator!;
       for (let ek = 0; ek < pt.edges.length; ek++) {
-        const E = pt.edges[ek];
+        const E: Edge = pt.edges[ek];
         const J = E.block;
         const jv = insts(J);
         if (J === P || jv.length > 8 || !jv.every((i) => i.pure)) continue;
-        const env = new Map();
+        const env = new Map<HValue, number>();
         J.params.forEach((p, k) => {
           const c = outsideConst(E.args[k]);
           if (c !== undefined) env.set(p, c);
         });
         const inJ = new Set(jv);
-        const known = (v) => (env.has(v) ? env.get(v) : inJ.has(v) ? undefined : outsideConst(v));
+        const known = (v: HValue) => (env.has(v) ? env.get(v) : inJ.has(v) ? undefined : outsideConst(v));
         for (const i of jv) {
           const x = i.args.map(known);
-          if (EVAL[i.kind] && x.every((y) => y !== undefined)) env.set(i, EVAL[i.kind](i, x));
+          if (EVAL[i.kind] && x.every((y) => y !== undefined)) env.set(i, EVAL[i.kind]!(i, x as number[]));
         }
-        const t = J.terminator;
-        let T = null;
+        const t = J.terminator!;
+        let T: Edge | null = null;
         if (t.kind === 'br') {
           const c = known(t.own[0]);
           if (c !== undefined) T = c ? t.edges[0] : t.edges[1];
         } else if (t.kind === 'switch') {
           const x = known(t.own[0]);
           if (x !== undefined) {
-            const i = t.attrs.cases.findIndex((k) => k === x);
+            const i = t.attrs.cases.findIndex((k: number) => k === x);
             T = t.edges[i >= 0 ? i : t.edges.length - 1];
           }
         }
         if (!T || T.block === J || !safe(J, T.block)) continue;
-        const args = [];
-        const added = []; // [number, constant]: numbered now, made only if the edge is threaded
+        const args: (HValue | number)[] = []; // a number: a constant made below, if the edge is threaded
+        const added: [number, number][] = []; // [number, constant]: numbered now, made only if the edge is threaded
         let ok = true;
         for (const a of T.args) {
           const pk = J.params.indexOf(a);
@@ -287,7 +300,7 @@ function threadEdges(f, stats) {
           else if (!inJ.has(a)) args.push(a); // defined outside J: it dominates J, so every predecessor of J too
           else if (env.has(a)) {
             const n = f.nextId++;
-            added.push([n, env.get(a)]);
+            added.push([n, env.get(a)!]);
             args.push(n);
           } else {
             ok = false;
@@ -295,11 +308,11 @@ function threadEdges(f, stats) {
           }
         }
         if (!ok) continue;
-        const made = new Map();
+        const made = new Map<number, HValue>();
         for (const [n, k] of added) made.set(n, f.builder(pt).loc(null).id(n).const(k));
-        const real = args.map((a) => (typeof a === 'number' ? made.get(a) : a));
-        for (const k of made.values()) uses.get(P).add(k);
-        for (const a of real) uses.get(P).add(a);
+        const real = args.map((a) => (typeof a === 'number' ? made.get(a)! : a));
+        for (const k of made.values()) uses.get(P)!.add(k);
+        for (const a of real) uses.get(P)!.add(a);
         pt.setEdge(ek, T.block.to(...real));
         stats.threaded++;
         changed = true;
@@ -310,8 +323,8 @@ function threadEdges(f, stats) {
   }
 }
 
-function cleanupFunctions(m, { fold = true, bits = true, sink = true, thread = true } = {}) {
-  const stats = { foldedAdds: 0, removedAnds: 0, sunk: 0, threaded: 0 };
+function cleanupFunctions(m: HModule, { fold = true, bits = true, sink = true, thread = true }: CleanupOptions = {}) {
+  const stats: CleanupStats = { foldedAdds: 0, removedAnds: 0, sunk: 0, threaded: 0 };
   for (const f of m.fns) {
     if (f.meta.host) continue;
     if (thread) threadEdges(f, stats);
@@ -321,11 +334,11 @@ function cleanupFunctions(m, { fold = true, bits = true, sink = true, thread = t
   }
   return stats;
 }
-const cleanupWith = (opts) =>
+const cleanupWith = (opts: CleanupOptions) =>
   tk
     .pass('cleanup')
     .about('our clean-ups after O2: thread, fold add chains, known bits, sink')
-    .module((m) => {
+    .module((m: HModule) => {
       cleanupFunctions(m, opts);
     });
 const cleanup = cleanupWith({});

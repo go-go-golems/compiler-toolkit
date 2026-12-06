@@ -11,15 +11,20 @@ import * as D from './discover.ts';
 import * as R from './regions.ts';
 import * as S from '../sm83/sm83.ts';
 
-function recordsOf(rom, profile, cap = 32) {
+/** a block of a region: [bank, start pc, instruction count] */
+export type BlockRecord = [bank: number, pc: number, n: number];
+/** a region: its blocks, the entry first */
+export type RegionRecord = BlockRecord[];
+
+function recordsOf(rom: Uint8Array, profile: D.Profile, cap = 32): { regions: RegionRecord[]; blocks: D.Block[]; groups: D.Block[][] } {
   const found = D.discover(rom, profile);
   const blocks = D.blocks(found, { maxLen: 48 });
   const groups = R.groupsOf(blocks, profile, cap);
-  const regions = groups.map((g) => g.map((b) => [b.bank, b.pc, b.insns.length]));
+  const regions = groups.map((g) => g.map((b): BlockRecord => [b.bank, b.pc, b.insns.length]));
   return { regions, blocks, groups };
 }
 
-function crc32(buf) {
+function crc32(buf: Iterable<number>) {
   let c = 0xffffffff;
   for (const b of buf) {
     c ^= b;
@@ -31,14 +36,14 @@ function crc32(buf) {
 
 // a region's blocks decoded again from the ROM, as discover() decodes them (d.bank, d.key) and blocks() cuts them
 // (bank 0 below 0x4000, maxcyc the sum). From the lab's hir/p4/compile.js.
-function blocksOf(rom, rec) {
+function blocksOf(rom: Uint8Array, rec: RegionRecord): D.Block[] {
   const read = D.readerOf(rom);
   return rec.map(([bank, pc, n]) => {
     const b = pc < 0x4000 ? 0 : bank;
-    const insns = [];
+    const insns: D.Insn[] = [];
     let at = pc;
     for (let i = 0; i < n; i++) {
-      const d = S.decode((a) => read(b, a), at);
+      const d = S.decode((a) => read(b, a), at) as D.Insn; // (bank and key are set next)
       d.bank = b;
       d.key = D.keyOf(b, at);
       insns.push(d);

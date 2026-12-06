@@ -45,16 +45,18 @@ const STORE_LINE = new RegExp(
     String.raw`(?:\s*\+\s*([^,\s]+))?\s*,\s*(%[\w$]+)$`,
 );
 
-const hex = (k) => `0x${(k >>> 0).toString(16)}`;
-const val = (v) => `%${v}`;
-const edge = (e) =>
+const hex = (k: number) => `0x${(k >>> 0).toString(16)}`;
+const val = (v: IR.ValueId) => `%${v}`;
+const edge = (e: IR.Edge) =>
   e.args.length ? `${e.label}(${e.args.map(val).join(', ')})` : e.label;
-const at = (o) => (o === undefined ? '' : ` @${o}`);
+const at = (o: string | undefined) => (o === undefined ? '' : ` @${o}`);
+// the ops by any name (the parser looks up what it reads)
+const OP_INFO: Readonly<Partial<Record<string, IR.OpInfo>>> = IR.OPS;
 
-function inst(i) {
+function inst(i: IR.Inst) {
   const lhs = i.v !== undefined ? `${val(i.v)} = ` : '';
   const a = i.a.map(val);
-  let rhs;
+  let rhs: string;
   switch (i.op) {
     case 'const':
       rhs = `const ${hex(i.k)}`;
@@ -91,7 +93,7 @@ function inst(i) {
   }
   return `  ${lhs}${rhs}${at(i.o)}`;
 }
-function term(t) {
+function term(t: IR.Term) {
   switch (t.op) {
     case 'jump':
       return `  jump ${edge(t.to)}${at(t.o)}`;
@@ -110,9 +112,9 @@ function term(t) {
     case 'trap':
       return `  trap${at(t.o)}`;
   }
-  throw new Error(`term ${t.op}`);
+  throw new Error(`term ${(t as { op: string }).op}`);
 }
-function printFunc(f) {
+function printFunc(f: IR.Func) {
   const params = f.params.map(val).join(', ');
   const noinline = (f.noinline ? ' noinline' : '') + (f.host ? ' host' : '');
   let s = `func ${f.name}(${params}) -> ${f.ret}${noinline} {\n`;
@@ -121,11 +123,11 @@ function printFunc(f) {
     const params = b.params.length ? `(${b.params.map(val).join(', ')})` : '';
     s += `${b.label}${params}:\n`;
     for (const i of b.insts) s += inst(i) + '\n';
-    s += term(b.term) + '\n';
+    s += term(b.term!) + '\n'; // (an unfinished block fails here, as it did)
   }
   return s + '}\n';
 }
-function printGlobal(g) {
+function printGlobal(g: IR.Global) {
   let s = `global ${g.name} ${g.region} ${g.type}[${g.n}]`;
   if (g.data !== undefined)
     s +=
@@ -136,42 +138,45 @@ function printGlobal(g) {
     s += ` refs [${g.refs.map(([i, fn]) => `${i}:${fn}`).join(', ')}]`;
   return s + '\n';
 }
-const print = (m) =>
+const print = (m: IR.Module) =>
   m.globals.map(printGlobal).join('') +
   (m.globals.length ? '\n' : '') +
   m.funcs.map(printFunc).join('\n');
 
 // ------------------------------------------------------------------ parsing
 // Value names in the text are numbers (%12); a name that is not a number (%a,
-// %cyc) is numbered on first sight, so hand-written code may use names.
-function parse(text) {
-  const m = { globals: [], funcs: [] };
+// %cyc) is numbered on first sight, so hand-written code may use names. Until the
+// function's end such a value is a placeholder, the string `?name`, where a value
+// number goes; finish() numbers them.
+function parse(text: string): IR.Module {
+  const m: IR.Module = { globals: [], funcs: [] };
   const lines = text.split('\n');
-  let f = null,
-    b = null,
-    names = null,
+  let f: IR.Func | null = null,
+    b: IR.Block | null = null,
+    names: Map<string, string> | null = null,
     ln = 0;
-  const fail = (msg) => {
+  const fail: (msg: string) => never = (msg) => {
     throw new Error(`Host IR text, line ${ln}: ${msg}\n  ${lines[ln - 1]}`);
   };
-  const value = (s) => {
+  // (called only inside a function: f and names are set)
+  const value = (s: string): IR.ValueId => {
     s = s.trim();
     if (!s.startsWith('%')) fail(`expected a value, got "${s}"`);
     const n = s.slice(1);
     if (/^\d+$/.test(n)) {
-      f.next = Math.max(f.next, +n + 1);
+      f!.next = Math.max(f!.next, +n + 1);
       return +n;
     }
-    if (!names.has(n)) names.set(n, `?${n}`);
-    return names.get(n);
+    if (!names!.has(n)) names!.set(n, `?${n}`);
+    return names!.get(n) as unknown as IR.ValueId; // a placeholder until finish()
   };
-  const list = (s) => (s.trim() ? splitTop(s).map(value) : []);
-  const edgeOf = (s) => {
+  const list = (s: string) => (s.trim() ? splitTop(s).map(value) : []);
+  const edgeOf = (s: string): IR.Edge => {
     const mm = /^([\w.$]+)(?:\((.*)\))?$/.exec(s.trim());
     if (!mm) fail(`expected an edge, got "${s}"`);
     return { label: mm[1], args: mm[2] ? list(mm[2]) : [] };
   };
-  const num = (s) => {
+  const num = (s: string) => {
     const k = Number(s.trim());
     if (!Number.isFinite(k)) fail(`expected a number, got "${s}"`);
     return k >>> 0;
@@ -180,7 +185,7 @@ function parse(text) {
     ln++;
     const line = raw.replace(/\s*;.*$/, '');
     if (!line.trim()) continue;
-    let o,
+    let o: string | undefined,
       body = line;
     const om = / @(\S+)\s*$/.exec(line);
     if (om) {
@@ -191,7 +196,8 @@ function parse(text) {
     if (!f) {
       let mm = GLOBAL_LINE.exec(s);
       if (mm) {
-        const g = { name: mm[1], region: mm[2], type: mm[3], n: +mm[4] };
+        // (the region is not checked here: verify() does)
+        const g: IR.Global = { name: mm[1], region: mm[2] as IR.Region, type: mm[3] as IR.ElemType, n: +mm[4] };
         if (mm[5])
           g.data = mm[5].startsWith('base64:')
             ? mm[5].slice(7)
@@ -201,7 +207,7 @@ function parse(text) {
                 .filter((x) => x.trim())
                 .map(num);
         if (mm[6])
-          g.refs = mm[6].split(',').map((x) => {
+          g.refs = mm[6].split(',').map((x): [number, string] => {
             const [i, fn] = x.trim().split(':');
             return [+i, fn];
           });
@@ -213,7 +219,7 @@ function parse(text) {
       f = {
         name: mm[1],
         params: [],
-        ret: +mm[3],
+        ret: +mm[3] as 0 | 1,
         locals: [],
         blocks: [],
         next: 0,
@@ -225,7 +231,7 @@ function parse(text) {
       continue;
     }
     if (s === '}') {
-      finish(f, names);
+      finish(f, names!);
       m.funcs.push(f);
       f = null;
       b = null;
@@ -262,8 +268,8 @@ function parse(text) {
   if (f) fail('a function without its closing brace');
   return m;
 
-  function terminator(s) {
-    let mm;
+  function terminator(s: string): IR.Term | null {
+    let mm: RegExpExecArray | null;
     if ((mm = /^jump\s+(.*)$/.exec(s)))
       return { op: 'jump', to: edgeOf(mm[1]) };
     if ((mm = /^br\s+(.*?)(?:\s+!(likely|unlikely))?$/.exec(s))) {
@@ -274,12 +280,12 @@ function parse(text) {
         a: [value(p[0])],
         then: edgeOf(p[1]),
         else: edgeOf(p[2]),
-        ...(mm[2] ? { hint: mm[2] } : {}),
+        ...(mm[2] ? { hint: mm[2] as IR.Hint } : {}),
       };
     }
     if ((mm = /^switch\s+(%[\w$]+)\s*\[(.*)\]\s*default\s+(.*)$/.exec(s))) {
       const cases = mm[2].trim()
-        ? splitTop(mm[2]).map((c) => {
+        ? splitTop(mm[2]).map((c): [number, IR.Edge] => {
             const [k, e] = c.split('->');
             return [num(k), edgeOf(e)];
           })
@@ -291,15 +297,15 @@ function parse(text) {
     if (s === 'trap') return { op: 'trap' };
     return null;
   }
-  function instruction(s) {
-    let v,
+  function instruction(s: string): IR.Inst {
+    let v: IR.ValueId | undefined,
       rhs = s,
       mm = /^(%[\w$]+)\s*=\s*(.*)$/.exec(s);
     if (mm) {
       v = value(mm[1]);
       rhs = mm[2];
     }
-    const withV = (i) => (v !== undefined ? { v, ...i } : i);
+    const withV = (i: IR.Inst): IR.Inst => (v !== undefined ? { v, ...i } : i);
     if ((mm = /^const\s+(\S+)$/.exec(rhs)))
       return withV({ op: 'const', a: [], k: num(mm[1]) });
     if ((mm = /^gaddr\s+([\w$]+)$/.exec(rhs)))
@@ -312,7 +318,7 @@ function parse(text) {
           rhs,
         ))
     ) {
-      const i = { op: 'load', a: [value(mm[4])], w: +mm[2], r: mm[3] };
+      const i: IR.Inst & { op: 'load' } = { op: 'load', a: [value(mm[4])], w: +mm[2] as IR.Width, r: mm[3] as IR.Region };
       if (mm[1] === 's') i.s = true;
       i.off = mm[5] ? num(mm[5]) : 0;
       return withV(i);
@@ -321,8 +327,8 @@ function parse(text) {
       return {
         op: 'store',
         a: [value(mm[3]), value(mm[5])],
-        w: +mm[1],
-        r: mm[2],
+        w: +mm[1] as IR.Width,
+        r: mm[2] as IR.Region,
         off: mm[4] ? num(mm[4]) : 0,
       };
     if ((mm = /^call\s+([\w$.]+)\((.*)\)$/.exec(rhs)))
@@ -341,16 +347,16 @@ function parse(text) {
       return { op: 'lset', a: [value(mm[2])], l: mm[1] };
     if (
       (mm = /^(\w+)\s+(.*)$/.exec(rhs)) &&
-      IR.OPS[mm[1]] &&
-      IR.OPS[mm[1]].pure
+      OP_INFO[mm[1]] &&
+      OP_INFO[mm[1]]!.pure
     )
-      return withV({ op: mm[1], a: list(mm[2]) });
-    fail(`unknown instruction "${rhs}"`);
+      return withV({ op: mm[1] as IR.PureOp, a: list(mm[2]) });
+    return fail(`unknown instruction "${rhs}"`);
   }
 }
 // split at top-level commas (not inside parentheses or brackets)
-function splitTop(s) {
-  const out = [];
+function splitTop(s: string) {
+  const out: string[] = [];
   let depth = 0,
     cur = '';
   for (const ch of s) {
@@ -365,11 +371,11 @@ function splitTop(s) {
   return out;
 }
 // named values (%a) get numbers after the numbered ones
-function finish(f, names) {
-  const map = new Map();
+function finish(f: IR.Func, names: Map<string, string>) {
+  const map = new Map<unknown, IR.ValueId>(); // placeholder -> number
   for (const [, ph] of names) map.set(ph, f.next++);
   if (!map.size) return;
-  const r = (v) => (map.has(v) ? map.get(v) : v);
+  const r = (v: IR.ValueId) => (map.has(v) ? map.get(v)! : v);
   f.params = f.params.map(r);
   for (const b of f.blocks) {
     b.params = b.params.map(r);

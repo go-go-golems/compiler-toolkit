@@ -97,7 +97,9 @@ dropped), `_Thread_local`, inline assembly, computed `goto`, `goto` or labels
 inside a statement expression, nested functions, local labels, and the GCC attributes that change what a program
 means (`vector_size`, `mode` other than the integer modes QI/HI/SI/DI/byte/word/pointer on an integer type,
 `scalar_storage_order`, `cleanup`, `constructor`, `destructor`, `transparent_union`).
-`setjmp.h` is an `#error`: wasm has no way to unwind its own stack.
+`setjmp` is accepted where it is evaluated before the rest of its statement (C11 7.13.1.1's places, and
+`x = setjmp(b)`, `f(setjmp(b))`, …), not after `&&`, `||`, a comma or in an arm of `?:`; see
+[setjmp and longjmp](#setjmp-and-longjmp).
 
 ## The C library, linking, WASI
 
@@ -111,7 +113,7 @@ lines, nothing copied from another libc:
 | `stdio.h` | `printf` and every variant (all conversions, flags, `*` widths; floats exact, as glibc prints them), the `scanf` family, buffered streams on WASI's fd_read/fd_write, `fopen`/`freopen`/`fseek`/`ftell`/`remove`/`rename`/`tmpfile` on an in-memory file system (WASI gets no directories from these hosts), `perror` |
 | `math.h` | all of C11's double functions and their float forms; accuracy measured below |
 | `ctype.h`, `errno.h`, `assert.h`, `time.h` (`time`, `clock`, `gmtime`…), `inttypes.h`, `wchar.h` (types and a few functions), `alloca.h` | |
-| `setjmp.h` | an `#error`: wasm cannot unwind its own stack |
+| `setjmp.h` | `setjmp`/`longjmp`, `_setjmp`/`_longjmp`, `sigsetjmp`/`siglongjmp` (the mask is ignored); `jmp_buf` is 16 bytes, aligned 4; see [setjmp and longjmp](#setjmp-and-longjmp) |
 
 **Linking.** `ctk-c a.c b.c -o prog.wasm` compiles each file on its own (statics, tags and typedefs stay per file)
 and links them as a static linker would ([`src/link.ts`](src/link.ts)): external names unify, two definitions are
@@ -267,6 +269,24 @@ A jump to the next block in the layout is free; a forward jump is a `br` out of 
 its target; a backward jump sets `$state` and branches to `$L`, where the `br_table` dispatches. So only backward
 jumps pay for the dispatch. `--goto-all` compiles every function this way, and the test suite runs every program
 both ways, so the scheme is checked by all of it, not only by the programs that use `goto`.
+
+### setjmp and longjmp
+
+WebAssembly 2.0 cannot save or restore its call stack, so a `longjmp` returns instead of jumping: it sets five
+globals (the target activation's token, the setjmp site, the value, the stack pointer to restore; a counter hands out
+tokens) and branches to its function's *pad*, which returns. Each call to a function that may unwind is followed by
+`global.get $jtok; br_if $pad` (two RV32 instructions, `lw; bnez`), so every frame in between returns too. A function
+containing `setjmp` takes a token in its prologue and is compiled in the basic-block scheme; its `setjmp` stores the
+token, the site number and the stack pointer into the `jmp_buf` and ends a basic block, and its pad, when the token is
+its own, restores the stack pointer, sets the value setjmp returns and the state to the site, and branches to the
+dispatch. In `_start` the pad reports a longjmp whose setjmp is no longer active (stderr, exit 134).
+
+Which functions may unwind is decided on the whole program: those that call `longjmp`, call a function that may
+unwind, or make an indirect call whose signature some address-taken function that may unwind has. Only their calls
+are tested; a program that never reaches a `longjmp` gets no globals and no tests, and compiles to the module it
+compiled to before. Non-volatile locals of the setjmp's function keep their latest values (C leaves them
+indeterminate). Design, costs, limits and the optimizer passes:
+[CTK-011's reference](../../ttmp/2026/12/06/CTK-011--apps-c-on-real-world-c-coremark-embench-cjson-zlib-sqlite-and-lua-with-setjmp-longjmp-and-a-larger-c-library/reference/01-setjmp-and-longjmp-in-ctk-c.md).
 
 ### Passes
 
@@ -617,7 +637,7 @@ wazero runs the same modules with `out/wazero-run prog.wasm args…`, built from
 | `src/rv32emu.ts` | the fourth engine: apps/wasm's RV32 backend on packages/rv32's emulator (optionally the P4 cycle model) |
 | `include/` | the freestanding headers: `stddef.h`, `stdint.h`, `stdbool.h`, `stdarg.h`, `limits.h`, `float.h`, `stdalign.h`, `stdnoreturn.h`, `iso646.h` |
 | `libc/include/`, `libc/src/` | the C library: its headers and its sources, compiled by ctk-c with every hosted program (and cached) |
-| `test/` | the tests; `test/programs/` the C1 programs and their expected outputs (clang's); `test/libc/` the library's test programs and their expected outputs (gcc + glibc's) |
+| `test/` | the tests; `test/programs/` the C1 programs and their expected outputs (clang's); `test/libc/` the library's test programs and their expected outputs (gcc + glibc's); `test/sjlj/` the setjmp/longjmp programs (clang's outputs, or hand-checked where C leaves the result undefined) |
 
 ## Known gaps
 
@@ -625,8 +645,7 @@ Roughly in order of how much they limit what compiles:
 
 1. Variable-length arrays are refused (c-testsuite's 00207, 17 torture tests); so are `_Complex` (21 torture
    tests), GCC's vector types (43) and nested functions (12), and inline assembly (69).
-2. No `setjmp`/`longjmp` (wasm cannot unwind its own stack without the exception-handling proposal), no signals,
-   no threads; files live in memory only (the WASI hosts here give a program no directories).
+2. No signals, no threads; `longjmp` cannot unwind through a host function (none calls back); files live in memory only (the WASI hosts here give a program no directories).
 3. Qualifiers are not part of types: assigning a const object is an error, but converting `const T *` to `T *`
    passes silently. `_Generic` skips associations qualified at the top level (they never match), and refuses to
    select between pointer types when qualifiers below the top level could decide it (c-testsuite's 00219);

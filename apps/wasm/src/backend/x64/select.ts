@@ -10,7 +10,10 @@
 //   - a load used only by the arithmetic after it becomes its memory operand (x64/fold.ts, after the lowering);
 //   - loads, stores and bounds checks address [r15 + index*scale + disp]: the access's offset, and the constant add
 //     (`i32.add x, k`) and the shift by 1..3 that compute the index when the range analysis (opt/ranges.ts) proves
-//     that they do not wrap modulo 2^32 (an offset of 2^31 or more is added first, in 64 bits).
+//     that they do not wrap modulo 2^32 (an offset of 2^31 or more is added first, in 64 bits);
+//   - an i32 is zero-extended in its register, except the values x64/forms.ts chooses to keep sign-extended (a negative
+//     loop counter and the sums of it, where that makes an address exact): those are computed with 64-bit ops, and
+//     every consumer that reads all 64 bits of such a value gets a zero-extended copy (the rules are in forms.ts).
 // After the lowering, `finishFunction` puts the parameters (precolored registers or stack slots, copied at the top of
 // the entry block) and the returns (a precolored copy of the result, or stores through the hidden result pointer).
 
@@ -23,8 +26,10 @@ import { CONVERSIONS, F32_BIN, F32_REL, F32_UN, F64_BIN, F64_REL, F64_UN, I32_BI
 import type { FuncType, ValType } from '../../module.ts';
 import type { ModuleMeta } from '../../translate.ts';
 import { CTX, TRAP } from '../abi.ts';
-import { analyzeRanges } from '../../opt/ranges.ts';
-import type { Range, Ranges } from '../../opt/ranges.ts';
+import { analyzeRanges, analyzeSignedRanges } from '../../opt/ranges.ts';
+import type { Range } from '../../opt/ranges.ts';
+import { chooseForms, isAccess } from './forms.ts';
+import type { Forms } from './forms.ts';
 import type { Layout } from '../abi.ts';
 import { ARG_CLASS, FLOAT_ARGS, INT_ARGS, X64 } from './ir.ts';
 import { foldLoads } from './fold.ts';
@@ -155,52 +160,136 @@ function addConst(b: B, wx: V, x: V, k: number, w: number): V {
   return b.leai(x, { w, disp: k });
 }
 
+/** the operands of an op that its lowering reads in their low 32 bits only (or, for an address, folds itself) */
+const READS32: ReadonlySet<string> = new Set<string>([
+  ...I32_BIN, ...I32_UN, ...I32_REL, 'i32.eqz', 'i32.extend8_s', 'i32.extend16_s', 'i64.extend_i32_s',
+  'f32.convert_i32_s', 'f64.convert_i32_s', 'f32.reinterpret_i32',
+]);
+const STORE_KINDS_SET: ReadonlySet<string> = new Set<string>(STORES);
+const NARROW_SHAPES: ReadonlySet<string> = new Set(['i8x16', 'i16x8', 'i32x4']);
+function reads32(v: V, i: number): boolean {
+  if (READS32.has(v.kind)) return true;
+  if (isAccess(v) && i === 0) return true; // memOperand: folds with the register's range, or zero-extends
+  if (STORE_KINDS_SET.has(v.kind)) return i === 1; // the stored value: a 32-bit (or narrower) write for an i32
+  switch (v.kind) {
+    case 'select':
+      return i === 2 || v.type === 'i32'; // cmov of 32 bits; the condition is tested in 32 bits
+    case 'br':
+      return i === 0;
+    case 'global.set':
+      return true; // an i32 global is written with a 32-bit mov
+    case 'v128.splat':
+      return NARROW_SHAPES.has(v.attrs.shape);
+    case 'v128.replace_lane':
+      return i === 1 && NARROW_SHAPES.has(v.attrs.shape);
+    case 'v128.shift':
+      return i === 1;
+  }
+  return false;
+}
+/** the block parameter that operand i of terminator t feeds, or null for its own operands */
+function paramOf(t: V, i: number): V | null {
+  let at = t.own.length;
+  if (i < at) return null;
+  for (const e of t.edges as { block: Block<any>; args: V[] }[]) {
+    if (i < at + e.args.length) return (e.block.params as V[])[i - at];
+    at += e.args.length;
+  }
+  return null;
+}
+
 /** the selection, for one module */
 export function makeSelect(ctx: SelectContext) {
   const { meta, layout } = ctx;
   const L = tk.lower(Wasm, X64, 'select-x64') as any;
   /** the wasm value each lowered value stands for (what its op's case returned), for range queries */
   const SRC = new WeakMap<V, V>();
+  const FORMS = new WeakMap<object, Forms>();
+  /** the register forms of a wasm function's i32 values (x64/forms.ts), made when first needed */
+  const formsOf = (fn: Fn<any>): Forms => {
+    let F = FORMS.get(fn);
+    if (!F) {
+      const R = analyzeRanges(fn);
+      FORMS.set(fn, (F = chooseForms(fn, R, analyzeSignedRanges(fn, R))));
+    }
+    return F;
+  };
+  const sxOf = (v: V): boolean => !!v.fn && formsOf(v.fn).sx.has(v);
+  /** a zero-extended copy of a lowered value whose wasm value is held sign-extended (and may be negative) */
+  const zext = (b: B, x: V, w: V): V => (w.fn && formsOf(w.fn).needsZext(w) ? b.ext(x, { o: 'u32' }) : x);
   const op = (names: readonly string[] | string, f: (v: V, b: B, args: V[], bmap: BMap) => V | void | undefined) => {
     for (const n of typeof names === 'string' ? [names] : names)
       L.op(n, (v: V, b: B, args: V[], bmap: BMap) => {
+        // operands held sign-extended: a zero-extended copy for every reader of all 64 bits (x64/forms.ts)
+        if (v.fn && formsOf(v.fn).sx.size) {
+          const F = formsOf(v.fn);
+          args = args.map((a, i) => {
+            const w = v.args[i] as V;
+            if (!F.needsZext(w)) return a;
+            const P = v.op.terminator ? paramOf(v, i) : null;
+            if (P ? F.sx.has(P) : reads32(v, i)) return a;
+            return b.ext(a, { o: 'u32' });
+          });
+        }
         const r = f(v, b, args, bmap);
         if (r) SRC.set(r, v);
         return r;
       });
   };
-  const RANGES = new WeakMap<object, Ranges>();
-  /** the unsigned range of a lowered i32 value: the range analysis of its wasm function, made when first needed */
+  /** the range of a lowered i32 value's 64-bit register (zero- or sign-extended, x64/forms.ts), or null */
   const rangeOf = (x: V): Range | null => {
     const w = SRC.get(x);
     if (!w?.fn) return null;
-    let R = RANGES.get(w.fn);
-    if (!R) RANGES.set(w.fn, (R = analyzeRanges(w.fn)));
-    return R.of(w);
+    return formsOf(w.fn).reg(w);
   };
   /**
-   * The address operand of an access at p + offset (p lowered): [r15 + p + offset], with p's constant add (a 32-bit
-   * leai) and then its shift by 1..3 (a shifti) folded in when the ranges prove that they do not wrap. The fold is
-   * exact only then: i32.add and i32.shl wrap modulo 2^32, the address is computed in 64 bits (an i32 in a register
-   * is zero-extended), and a wrapped index addresses low memory where the folded one would address above 4 GiB.
+   * The address operand of an access at p + offset (p lowered): [r15 + p + offset], with p's constant add (a leai)
+   * and then its shift by 1..3 (a shifti) folded in when the ranges prove that they do not wrap. The fold is exact
+   * only then: i32.add and i32.shl wrap modulo 2^32, the address is computed in 64 bits, and a wrapped index addresses
+   * low memory where the folded one would address above 4 GiB. With N(x) the 64-bit register value of the index x
+   * (u32(x) when zero-extended, s32(x) when sign-extended), the fold is exact when N(x)*scale + k lies in [0, 2^32): it
+   * is congruent to the address modulo 2^32. An index that is not folded and is held sign-extended is zero-extended.
    */
   function memOperand(b: B, p: V, offset: number): MemOperand {
-    if (offset >= 2 ** 31) return { index: b.lea(p, b.imm({ w: 64, value: BigInt(offset) }), { w: 64, scale: 1, disp: 0 }), scale: 1, disp: 0 };
+    const pw = SRC.get(p);
+    const zx = (x: V): V => {
+      const w = SRC.get(x);
+      return w ? zext(b, x, w) : x;
+    };
+    if (offset >= 2 ** 31) return { index: b.lea(zx(p), b.imm({ w: 64, value: BigInt(offset) }), { w: 64, scale: 1, disp: 0 }), scale: 1, disp: 0 };
     let index = p,
       disp = 0,
       scale = 1;
-    if (ctx.fold === false) return { index, scale, disp: offset };
-    if (p.kind === 'leai' && p.attrs.w === 32) {
+    if (ctx.fold === false) return { index: zx(p), scale, disp: offset };
+    const isShl = (x: V) => x.kind === 'shifti' && x.attrs.w === 32 && x.attrs.o === 'shl' && x.attrs.imm >= 1 && x.attrs.imm <= 3;
+    if (p.kind === 'leai' && pw) {
       const k = p.attrs.disp | 0,
         r = rangeOf(p.args[0]);
       if (r && r.lo + k >= 0 && r.hi + k < 2 ** 32 && fitsI32(k + offset)) ((index = p.args[0]), (disp = k));
+      else if (isShl(p.args[0]) && fitsI32(k + offset)) {
+        // (y << s) + k at once: exact when N(y)*2^s + k lies in [0, 2^32), whatever the shift's own range
+        const y = p.args[0].args[0],
+          s = 2 ** p.args[0].attrs.imm,
+          ry = rangeOf(y);
+        if (ry && ry.lo * s + k >= 0 && ry.hi * s + k < 2 ** 32) return { index: y, scale: s, disp: k + offset };
+      }
     }
-    if (index.kind === 'shifti' && index.attrs.w === 32 && index.attrs.o === 'shl' && index.attrs.imm >= 1 && index.attrs.imm <= 3) {
+    if (isShl(index)) {
       const s = 2 ** index.attrs.imm,
         r = rangeOf(index.args[0]);
       if (r && r.hi * s < 2 ** 32 && r.lo * s + disp >= 0 && r.hi * s + disp < 2 ** 32) ((index = index.args[0]), (scale = s));
     }
-    return { index, scale, disp: disp + offset };
+    // a folded index is exact in its own form (the test above used its register's range); p itself must be u32(p)
+    return { index: index === p ? zx(p) : index, scale, disp: disp + offset };
+  }
+  /** x + k computed in 64 bits on a sign-extended x (an i32 add held sign-extended, without signed wrap) */
+  function addConst64(b: B, wx: V, x: V, k: number): V {
+    // fold into a single-use lea of 64 bits: that one is held sign-extended too (an i32 is never otherwise a 64-bit lea)
+    if (wx.uses.length === 1 && (x.kind === 'lea' || x.kind === 'leai') && x.attrs.w === 64 && fitsI32(x.attrs.disp + (k | 0))) {
+      const disp = x.attrs.disp + (k | 0);
+      return x.kind === 'lea' ? b.lea(x.args[0], x.args[1], { w: 64, scale: x.attrs.scale, disp }) : b.leai(x.args[0], { w: 64, disp });
+    }
+    return b.leai(x, { w: 64, disp: k | 0 });
   }
 
   // ------------------------------------------------------------------ control
@@ -219,7 +308,11 @@ export function makeSelect(ctx: SelectContext) {
     else if (fuse && lc.kind === 'setcci') b.branch('brci', [...lc.args], [t, e], { w: lc.attrs.w, cc: lc.attrs.cc, imm: lc.attrs.imm });
     else if (fuse && lc.kind === 'settest') b.branch('brt', [...lc.args], [t, e], { w: lc.attrs.w, cc: lc.attrs.cc });
     else if (fuse && lc.kind === 'fsetcc') b.branch('brf', [...lc.args], [t, e], { w: lc.attrs.w, cc: lc.attrs.cc });
-    else if (fuse && lc.kind === 'inbounds') b.branch('brinb', [...lc.args], [t, e], { end: lc.attrs.end, disp: lc.attrs.disp, scale: lc.attrs.scale });
+    else if (fuse && lc.kind === 'inbounds') {
+      b.branch('brinb', [...lc.args], [t, e], { end: lc.attrs.end, disp: lc.attrs.disp, scale: lc.attrs.scale });
+      // the test is the branch's own now; the value (an op with an effect, which dce keeps) would compute it again
+      lc.erase();
+    }
     else b.branch('brt', [lc], [t, e], { w: 32, cc: 'ne' });
   });
   op('switch', (v, b, args, bmap) => {
@@ -231,7 +324,8 @@ export function makeSelect(ctx: SelectContext) {
   op('unreachable', (v, b) => void b.trapc({ code: TRAP.unreachable }));
 
   // ------------------------------------------------------------------ constants
-  op('i32.const', (v, b) => b.imm({ w: 32, value: v.attrs.value }));
+  // a negative constant held sign-extended: a 64-bit mov of the sign-extended immediate
+  op('i32.const', (v, b) => ((v.attrs.value | 0) < 0 && sxOf(v) ? b.imm({ w: 64, value: BigInt(v.attrs.value | 0) }) : b.imm({ w: 32, value: v.attrs.value })));
   op('i64.const', (v, b) => b.imm({ w: 64, value: BigInt.asIntN(64, v.attrs.value) }));
   op('f32.const', (v, b) => b.fimm({ w: 32, bits: v.attrs.bits }));
   op('f64.const', (v, b) => b.fimm({ w: 64, bits: v.attrs.bits }));
@@ -246,6 +340,13 @@ export function makeSelect(ctx: SelectContext) {
       op(n, (v, b, [x, y]) => {
         const kx = immOf(v.arg(0)),
           ky = immOf(v.arg(1));
+        // held sign-extended (x64/forms.ts): 64-bit arithmetic on sign-extended operands, exact since it cannot wrap
+        if (w === 32 && (o === 'add' || o === 'sub') && sxOf(v)) {
+          if (o === 'sub') return ky !== null && (ky | 0) !== -2147483648 ? b.leai(x, { w: 64, disp: -(ky | 0) }) : b.alu(x, y, { w: 64, o: 'sub' });
+          if (kx !== null && ky === null) return addConst64(b, v.arg(1), y, kx);
+          if (ky !== null) return addConst64(b, v.arg(0), x, ky);
+          return b.lea(x, y, { w: 64, scale: 1, disp: 0 });
+        }
         switch (o) {
           case 'add': {
             if (kx !== null && ky === null) return addConst(b, v.arg(1), y, kx, w);

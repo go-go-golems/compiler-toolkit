@@ -14,6 +14,7 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 import { boundsChecks } from './legalize.ts';
 import { checkOpt, unrollLoops } from '../opt/index.ts';
 import { makeSelect } from './x64/select.ts';
+import { hoistConstants } from './x64/hoist.ts';
 import { emitModule, funcSymbol } from './x64/module.ts';
 import type { FunctionStats } from './x64/module.ts';
 
@@ -59,6 +60,9 @@ export function compileWasm(bytes: Uint8Array, opts: CompileOptions = {}): Compi
   verify();
   lap('translate');
   if (opts.opt !== false) {
+    ir.apply(hoistConstants);
+    verify();
+    lap('hoist');
     ir.apply(unrollLoops);
     verify();
     lap('unroll');

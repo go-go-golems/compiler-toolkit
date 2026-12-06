@@ -272,3 +272,21 @@ The branch was pushed as a plain fast-forward, and both review threads were answ
 
 ### Remaining requirements and next action
 - The trial merge of #2 → #3 → #4 on `origin/main`, recorded in the CTK-005 review-fixes diary.
+
+## Step 5: Trial merge of #2 → #3 → #4
+
+The updated branches were merged in order onto `origin/main` (`77ed3c7`) in a scratch worktree (not pushed). The
+known conflicts (between #2 and #3: `packages/toolkit/test/more.test.ts`, the guide's RuleSet table and
+`package-lock.json`; for #4, the lock) were resolved by the recorded rerere resolutions. Regenerating the lock with
+`npm install --package-lock-only` changed nothing. `npm ci` and the root `npm test` passed: toolkit 36/36 twice,
+query 36/36 and 4/4, tensor 31/31, typed 35/35. The details, and one failure of mine (the root tests ran during
+another agent's benchmark run), are in CTK-005's `log/05-diary-review-fixes.md`, Step 4.
+
+### Evidence and commits
+- Scratch merge commits `ac28e73` (tensor), `4cc31ef` (query), `456f585` (typed), on top of `77ed3c7`; not pushed.
+
+### Noteworthy decisions or failures
+- See CTK-005's review-fixes diary, Step 4.
+
+### Remaining requirements and next action
+- None for this PR; it is ready for the merge in order #2 → #3 → #4.

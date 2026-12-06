@@ -26,6 +26,7 @@ export const x64Target: Target = {
       clobbers: typeof d.clobbers === 'function' ? d.clobbers(a) : d.clobbers,
       early: typeof d.early === 'function' ? d.early(a) : d.early,
       copy: d.copy,
+      commutative: d.commutative?.(a),
     };
   },
   regArgs: v => (v.op.terminator ? (v.own as AnyValue[]) : v.args),

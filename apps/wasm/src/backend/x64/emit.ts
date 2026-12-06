@@ -62,8 +62,25 @@ const reg = (v: V): string => {
 export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEmitContext): FunctionCode {
   const out: string[] = [];
   const emit = (s: string) => out.push(`  ${s}`);
-  const order = layoutBlocks(f, b => (b.terminator as V | null)?.kind === 'trapc');
+  // a block that only jumps on, with no copies to make (a split edge whose copies were coalesced away), is not
+  // emitted: branches to it go to its target
+  const forward = new Map<AnyBlock, AnyBlock>();
+  for (const b of f.blocks) {
+    if (b === f.entry || b.params.length) continue;
+    const vs = b.values() as V[];
+    if (vs.length !== 1 || vs[0].kind !== 'jump') continue;
+    const e = (vs[0].edges as { block: AnyBlock; args: V[] }[])[0];
+    const ps = e.block.params as V[];
+    if (ps.every((p, i) => !p.uses.length || reg(p) === reg(e.args[i]))) forward.set(b, e.block);
+  }
+  const resolve = (b: AnyBlock): AnyBlock => {
+    for (let n = 0; forward.has(b) && n <= forward.size; n++) b = forward.get(b)!;
+    return b;
+  };
+  for (const b of [...forward.keys()]) if (forward.has(resolve(b))) forward.delete(resolve(b)); // a cycle of jumps stays
+  const order = layoutBlocks(f, b => (b.terminator as V | null)?.kind === 'trapc').filter(b => !forward.has(b));
   const labels = new Map<AnyBlock, string>(order.map((b, i) => [b, `.L${sym}_${i}`]));
+  const lab = (b: AnyBlock): string => labels.get(resolve(b))!;
   const incoming = incomingEdges(f);
   const traps = new Set<number>();
   const trapLabel = (code: number) => {
@@ -130,13 +147,13 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
   });
 
   function jumpTo(target: AnyBlock, next: AnyBlock | undefined) {
-    if (target !== next) emit(`jmp ${labels.get(target)}`);
+    if (resolve(target) !== next) emit(`jmp ${lab(target)}`);
   }
   /** a two-way branch: `cc` (taken to `then`) and its inverse */
   function branch2(cc: string, inv: string, then: AnyBlock, els: AnyBlock, next: AnyBlock | undefined) {
-    if (then === next) emit(`j${inv} ${labels.get(els)}`);
+    if (resolve(then) === next) emit(`j${inv} ${lab(els)}`);
     else {
-      emit(`j${cc} ${labels.get(then)}`);
+      emit(`j${cc} ${lab(then)}`);
       jumpTo(els, next);
     }
   }
@@ -175,10 +192,10 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
         const jt = m.label();
         if (n) {
           emit(`cmp ${R(idx, 32)}, ${n}`);
-          emit(`jae ${labels.get(t![n])}`);
+          emit(`jae ${lab(t![n])}`);
           emit(`lea r11, [rip + ${jt}]`);
           emit(`jmp QWORD PTR [r11 + ${idx}*8]`);
-          m.rodata.push('  .p2align 3', `${jt}:`, ...t!.slice(0, n).map(b => `  .quad ${labels.get(b)}`));
+          m.rodata.push('  .p2align 3', `${jt}:`, ...t!.slice(0, n).map(b => `  .quad ${lab(b)}`));
         } else jumpTo(t![0], next);
         return;
       }
@@ -190,7 +207,7 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
     const s = v.attrs.w === 32 ? 'ss' : 'sd';
     const a = reg(v.args[0]),
       b = reg(v.args[1]);
-    const L = (x: AnyBlock) => labels.get(x);
+    const L = lab;
     switch (v.attrs.cc) {
       case 'eq':
         emit(`ucomi${s} ${a}, ${b}`);
@@ -241,7 +258,7 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
         if (BigInt(a.bits) === 0n) return emit(`xorps ${d()}, ${d()}`);
         return emit(`${a.w === 32 ? 'movss' : 'movsd'} ${d()}, ${PTR[a.w]} [rip + ${m.fconst(a.bits, a.w)}]`);
       case 'lea': {
-        const disp = a.disp ? ` + ${a.disp}` : '';
+        const disp = a.disp ? ` ${a.disp < 0 ? '-' : '+'} ${Math.abs(a.disp)}` : '';
         return emit(`lea ${R(d(), a.w)}, [${x(0)} + ${x(1)}${a.scale !== 1 ? `*${a.scale}` : ''}${disp}]`);
       }
       case 'leai':
@@ -351,6 +368,9 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
         return emit(`lea ${d()}, [rip + ${m.ctx} + ${a.off}]`);
       case 'fop':
         return emitFop(v);
+      case 'fopc':
+        tiedCheck(v);
+        return emit(`${a.o}s${a.w === 32 ? 's' : 'd'} ${d()}, ${PTR[a.w]} [rip + ${m.fconst(a.bits, a.w)}]`);
       case 'fun': {
         const s = a.w === 32 ? 's' : 'd';
         if (a.o === 'sqrt') return emit(`sqrts${s} ${d()}, ${x(0)}`);

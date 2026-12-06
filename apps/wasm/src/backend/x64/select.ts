@@ -126,6 +126,20 @@ function edges(v: V, args: V[], bmap: BMap) {
   return (v.edges as { block: Block<any>; args: V[] }[]).map(e => bmap.get(e.block)!.to(...args.slice(at, (at += e.args.length))));
 }
 
+/** a left shift by 1, 2 or 3 that only `wv`'s one user reads (lowered to `lv`): it can be a lea's scale */
+function scaled(wv: V, lv: V): V | null {
+  return wv.uses.length === 1 && lv.kind === 'shifti' && lv.attrs.o === 'shl' && lv.attrs.imm >= 1 && lv.attrs.imm <= 3 ? lv : null;
+}
+
+/** x + k, folding k into the displacement of a lea that only this add reads */
+function addConst(b: B, wx: V, x: V, k: number, w: number): V {
+  if (wx.uses.length === 1 && (x.kind === 'lea' || x.kind === 'leai')) {
+    const disp = w === 32 ? (x.attrs.disp + k) | 0 : x.attrs.disp + k;
+    if (fitsI32(disp)) return x.kind === 'lea' ? b.lea(x.args[0], x.args[1], { w, scale: x.attrs.scale, disp }) : b.leai(x.args[0], { w, disp });
+  }
+  return b.leai(x, { w, disp: k });
+}
+
 /** the selection, for one module */
 export function makeSelect(ctx: SelectContext) {
   const { meta, layout } = ctx;
@@ -177,10 +191,16 @@ export function makeSelect(ctx: SelectContext) {
         const kx = immOf(v.arg(0)),
           ky = immOf(v.arg(1));
         switch (o) {
-          case 'add':
-            if (ky !== null) return b.leai(x, { w, disp: ky });
-            if (kx !== null) return b.leai(y, { w, disp: kx });
+          case 'add': {
+            if (kx !== null && ky === null) return addConst(b, v.arg(1), y, kx, w);
+            if (ky !== null) return addConst(b, v.arg(0), x, ky, w);
+            // x + (y << 1..3): a scaled index
+            const sy = scaled(v.arg(1), y),
+              sx = scaled(v.arg(0), x);
+            if (sy) return b.lea(x, sy.args[0], { w, scale: 1 << sy.attrs.imm, disp: 0 });
+            if (sx) return b.lea(y, sx.args[0], { w, scale: 1 << sx.attrs.imm, disp: 0 });
             return b.lea(x, y, { w, scale: 1, disp: 0 });
+          }
           case 'sub':
             if (ky !== null && ky !== -2147483648) return b.leai(x, { w, disp: -ky });
             return b.alu(x, y, { w, o: 'sub' });
@@ -251,7 +271,17 @@ export function makeSelect(ctx: SelectContext) {
     [F32_BIN, 32],
     [F64_BIN, 64],
   ] as const)
-    for (const n of names) op(n, (v, b, [x, y]) => b.fop(x, y, { w, o: n.slice(4) }));
+    for (const n of names)
+      op(n, (v, b, [x, y]) => {
+        const o = n.slice(4);
+        // a constant operand of add, sub, mul, div is read from the constant pool
+        const isConst = (u: V) => u.kind === 'f32.const' || u.kind === 'f64.const';
+        if (o === 'add' || o === 'sub' || o === 'mul' || o === 'div') {
+          if (isConst(v.arg(1))) return b.fopc(x, { w, o, bits: v.arg(1).attrs.bits });
+          if ((o === 'add' || o === 'mul') && isConst(v.arg(0))) return b.fopc(y, { w, o, bits: v.arg(0).attrs.bits });
+        }
+        return b.fop(x, y, { w, o });
+      });
   for (const [names, w] of [
     [F32_UN, 32],
     [F64_UN, 64],

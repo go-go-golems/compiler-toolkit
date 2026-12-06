@@ -26,6 +26,8 @@ export interface InstrInfo {
   early?: boolean;
   /** a register-to-register copy of its one argument: a coalescing candidate */
   copy?: boolean;
+  /** the tied operand and the one after it may be swapped (add, mul, and, or, xor) */
+  commutative?: boolean;
 }
 
 export interface Target {

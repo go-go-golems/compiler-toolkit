@@ -28,11 +28,24 @@ type AnyBlock = Block<any>;
 /** values made by spill code: their ranges are short and they are never spilled again */
 const NO_SPILL = tk.attr('ra.no-spill');
 
-/** Give every tied operand a copy of its own, so that the result and the copy can share one register. */
+/**
+ * Give every tied operand a copy of its own, so that the result and the copy can share one register. A commutative
+ * instruction first swaps its operands when the tied one is read again later and the other is not (the copy can
+ * then be coalesced away).
+ */
 export function tieOperands(fn: AnyFn, t: Target): void {
   for (const v of fn.values() as AnyValue[]) {
-    const k = t.info(v).tied;
+    const info = t.info(v);
+    const k = info.tied;
     if (k === undefined) continue;
+    if (info.commutative) {
+      const a = v.args[k],
+        b = v.args[k + 1];
+      if (a !== b && a.uses.length > 1 && b.uses.length === 1 && !tk.regs.has(a) && !tk.regs.has(b)) {
+        v.setArg(k, b);
+        v.setArg(k + 1, a);
+      }
+    }
     const x = v.args[k];
     const c = t.copy(fn.builder(v) as unknown as AnyBuilder, x);
     if (tk.regs.has(x) && !tk.regs.has(v)) throw new Error(`tied operand ${x.ref} of ${v.ref} is precolored but the result is not`);

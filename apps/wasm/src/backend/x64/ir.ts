@@ -80,6 +80,7 @@ interface OpDesc {
   clobbers?: readonly string[] | ((a: any) => readonly string[]);
   early?: boolean | ((a: any) => boolean);
   copy?: boolean;
+  commutative?: (a: any) => boolean;
   terminator?: boolean;
   effect?: boolean;
 }
@@ -97,7 +98,7 @@ export const OPS: Record<string, OpDesc> = {
   // integer arithmetic
   lea: { args: 2, attrs: { w: 'int', scale: 'int', disp: 'int' }, cls: 'g' }, // a + b*scale + disp
   leai: { args: 1, attrs: { w: 'int', disp: 'int' }, cls: 'g' }, // a + disp
-  alu: { args: 2, attrs: { w: 'int', o: 'str' }, cls: 'g', tied: 0 }, // add sub and or xor imul
+  alu: { args: 2, attrs: { w: 'int', o: 'str' }, cls: 'g', tied: 0, commutative: a => a.o !== 'sub' }, // add sub and or xor imul
   alui: { args: 1, attrs: { w: 'int', o: 'str', imm: 'int' }, cls: 'g', tied: 0 },
   imuli: { args: 1, attrs: { w: 'int', imm: 'int' }, cls: 'g' }, // imul d, a, imm
   shift: { args: 2, attrs: { w: 'int', o: 'str' }, cls: 'g', tied: 0 }, // shl shr sar rol ror, count in cl
@@ -132,7 +133,8 @@ export const OPS: Record<string, OpDesc> = {
   gset: { args: 1, attrs: { off: 'int', ty: 'str', ind: 'bool' }, cls: null, effect: true },
   ctxaddr: { args: 0, attrs: { off: 'int' }, cls: 'g' }, // lea d, [rip + ctx + off]
   // floating point
-  fop: { args: 2, attrs: { w: 'int', o: 'str' }, cls: 'x', tied: 0 }, // add sub mul div min max copysign
+  fopc: { args: 1, attrs: { w: 'int', o: 'str', bits: 'any' }, cls: 'x', tied: 0 }, // add sub mul div with a constant from the pool
+  fop: { args: 2, attrs: { w: 'int', o: 'str' }, cls: 'x', tied: 0, commutative: a => a.o === 'add' || a.o === 'mul' }, // add sub mul div min max copysign
   fun: { args: 1, attrs: { w: 'int', o: 'str' }, cls: 'x', tied: a => (a.o === 'abs' || a.o === 'neg' ? 0 : undefined) }, // sqrt abs neg
   fround: { args: 1, attrs: { w: 'int', mode: 'int' }, cls: 'x' }, // roundss/roundsd mode
   cvt: { args: 1, attrs: { o: 'str' }, cls: v => CVT_CLASS[v.attrs.o], effect: true }, // the Wasm conversion op

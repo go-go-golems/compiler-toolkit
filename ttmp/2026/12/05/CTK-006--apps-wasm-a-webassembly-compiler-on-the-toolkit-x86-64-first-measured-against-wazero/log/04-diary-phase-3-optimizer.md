@@ -940,3 +940,56 @@ medians 1.143 → 1.118 and 1.178 → 1.134.
 
 ### Remaining requirements and next action
 - The final table (run.ts, native, native-novec, wazero-compiler, ours, ours-checked).
+
+## Step 12: The final table of phase 3 (2026-12-06-f)
+
+`ours` is now 1.11 × native (1.02 × native-novec, 0.53 × wazero's compiler), `ours-checked` 1.17 × native (1.07 ×
+native-novec, 0.55 × wazero); phase 2 ended at 1.25 and 1.52 × native. The date changed during the work, so run.ts
+named the files `2026-12-06-f.{json,md}` (its default, `<date>-<host>`), not `2026-12-05-f-6`.
+
+### Evidence and commits
+- `node --conditions=ctk-source apps/wasm/bench/run.ts --no-build --engines native,native-novec,wazero-compiler
+  --extra ours=apps/wasm/bench/out/ours --extra ours-checked=apps/wasm/bench/out/ours-checked`, the build of fa698a0
+  (nothing but the diary changed since), under the marker (`… final table (run.ts)`), 00:39:46–00:48:26. I waited
+  for the load to fall below 2.5 first (other agents' compiles had it at 6.38 at 00:38:21). Load 2.04, 3.71, 3.61 at
+  the start (`ps`: nothing busy but firefox), 1.64, 1.91, 2.69 at the end. Every engine's checksum agrees with
+  native's. Status 0.
+- Time relative to native (median of 9 calls):
+
+| benchmark | native-novec | wazero-compiler | ours | ours-checked |
+|---|---:|---:|---:|---:|
+| fib | 1.05 | 2.09 | 1.08 | 1.05 |
+| sieve | 1.04 | 1.92 | 1.07 | 1.22 |
+| matmul | 1.63 | 5.79 | 1.60 | 1.63 |
+| nbody | 1.12 | 2.80 | 1.17 | 1.36 |
+| mandelbrot | 1.00 | 1.19 | 1.00 | 1.04 |
+| fannkuch | 1.11 | 1.74 | 0.93 | 0.99 |
+| sha256 | 1.02 | 2.09 | 1.15 | 1.20 |
+| chacha20 | 1.01 | 2.01 | 1.36 | 1.42 |
+| crc32 | 0.79 | 1.08 | 0.80 | 0.82 |
+| quicksort | 1.03 | 1.60 | 1.05 | 1.11 |
+| xorshift64 | 1.01 | 1.00 | 0.97 | 0.93 |
+| jacobi2d | 1.80 | 10.61 | 1.93 | 1.88 |
+| binary_trees | 0.95 | 1.69 | 0.82 | 0.93 |
+| **geometric mean** | **1.09** | **2.12** | **1.11** | **1.17** |
+
+- Geometric means from the JSON: ours 1.115 × native, 1.020 × native-novec, 0.526 × wazero-compiler; ours-checked
+  1.167, 1.067, 0.551.
+
+### Noteworthy decisions or failures
+- Single rows carry ±15 % (Steps 6, 9, 11); the geometric means are what to compare. Against phase 2's table: plain
+  1.25 → 1.11, checked 1.52 → 1.17 × native.
+
+### Remaining requirements and next action
+What remains, by expected gain:
+1. chacha20 (1.36 / 1.42; clang's non-vectorized code 1.01): spill choice and live-range splitting. Its double round
+   has 35 stack accesses in 152 instructions (clang: 28 in about 140), and the allocator is sensitive to other code in
+   the same function (Step 10). Gap 3's second and third items are not done.
+2. jacobi2d and matmul (1.93, 1.60): at native-novec's level (1.80, 1.63); beyond needs SIMD (clang vectorizes them).
+3. nbody checked (1.36 vs 1.17 plain): the pair loop's down-counter starts from a guarded value; the range analysis
+   needs refinement by branch conditions to version it (and sieve checked, 1.22 vs 1.07: a loop bounded by a
+   variable needs versioning against a symbolic bound).
+4. sha256 (1.15): `rorx`/`andn` (BMI) would remove the copies before rotates; that needs a CPU feature decision.
+5. Loop-invariant code motion was not done (xorshift64's 64-bit constant is loaded twice per iteration; that
+   benchmark is already at 0.97).
+6. Unrolling with a remainder loop, and of loops with unknown trip counts.

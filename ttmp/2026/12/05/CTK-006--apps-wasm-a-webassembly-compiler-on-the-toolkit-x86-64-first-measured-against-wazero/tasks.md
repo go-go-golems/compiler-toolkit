@@ -28,4 +28,6 @@
   - [ ] spilling: spill choice, live-range splitting
   - [x] back-edge copy blocks before the header; stored constants as immediates; unrolling of counted loops (diary 04, Steps 8-10)
   - [ ] (open) versioning of loops whose bound is another loop value (fannkuch, quicksort); nbody's remaining checks
+  - [x] final table: ours 1.11x native (1.02x native-novec, 0.53x wazero), ours-checked 1.17x native
+    (bench/results/2026-12-06-f; diary 04, Step 12)
 - [ ] Phase 4: RV32 (i64 pairs, soft f64, bounds checks, C extension, P4 runtime)

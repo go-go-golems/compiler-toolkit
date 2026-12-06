@@ -64,6 +64,12 @@ Each rung adds something the previous ones did not need. The versions are pinned
 | 7 | chibicc (a C11 compiler, ~9,000 lines) | a compiler as input: deep recursion, many small allocations, `open_memstream`, its own headers; run as `chibicc -cc1` (its driver forks `as` and `ld`) | chibicc built by ctk-c and chibicc built by gcc emit the same assembler text for chibicc's own sources and its `test/*.c`; then the self-compile fixpoint (chibicc compiled by the ctk-c-built chibicc). chibicc assumes a 64-bit host in places (`long` for 64-bit values) and keeps float constants in `long double`, so a difference is traced to its cause before it is blamed on ctk-c |
 | 8 | QuickJS (~75,000 lines) | a JavaScript engine: NaN boxing on 32-bit, a full `libm`, its own dtoa, reference counting with a cycle collector, computed goto (`&&label`, or `DIRECT_DISPATCH 0` until ctk-c has it) | `tests/test_*.js` (test_language, test_builtin, test_bigint …) with their asserts; later a test262 subset. Then the toolkit itself (node's type stripping turns it into JavaScript) running on this QuickJS |
 | 9 | MicroPython (a port over WASI stdio) | `nlr` via setjmp, a conservative GC that scans the stack for roots, a large `py/` core, a port layer of our own | the `tests/` scripts that ship a `.exp` file (scripts without one need CPython to make the expected output from untrusted test code, which we don't run natively) |
+| 10 | zstd and xz (liblzma) | two more data libraries: wide integer code, tables, unaligned access, some intrinsics | round trips; the reference build's compressed bytes; their own test vectors |
+| 11 | Tcl 8.6 (or Jim Tcl first) | a third interpreter, and the key to SQLite's own test suite: SQLite's `testfixture` is a Tcl shell | Tcl's test suite; then SQLite's Tcl tests (`veryquick`) instead of speedtest1 alone |
+| 12 | doomgeneric (Doom with a minimal platform layer) and the shareware or Freedoom WAD | a real-time program, fixed point, a framebuffer, and something to see: the same build drawn on the PicoCalc's screen through the RV32 backend | a timedemo's frame checksums against the reference build's |
+| 13 | TinyCC | a second compiler that emits machine code; ctk-c builds tcc, and tcc then builds the earlier rungs | tcc's test suite; the earlier rungs built by the ctk-c-built tcc pass their own oracles |
+| 14 | CPython (its `wasm32-wasi` configuration) | ~500,000 lines, a large C library (wide characters, locale, time, signal stubs), the most demanding interpreter | a subset of `Lib/test` run by the ctk-c-built Python |
+| 15 | The fixpoint | ctk-c, running on the QuickJS of rung 8 (as Wasm, natively and on the P4), compiles QuickJS again | the module it produces equals the one ctk-c produces on node, byte for byte. Here identical output is the oracle: the compiler is a deterministic program, and its output is what is checked |
 
 SQLite comes before Lua because it needs no setjmp; setjmp is built in parallel with rungs 1–5.
 
@@ -72,20 +78,19 @@ Rungs 7–9 each test something the earlier rungs don't:
 - **QuickJS** opens the self-hosting loop: ctk-c (TypeScript, run as JavaScript) compiling the JavaScript engine that runs ctk-c, on x86-64 and on the P4.
 - **MicroPython's** conservative GC finds live objects by scanning memory. On Wasm, a pointer held only in a Wasm local is invisible to that scan, so ctk-c needs a mode that keeps pointers in the shadow stack at calls into the GC. Without it, objects that are still referenced get freed.
 
-### Beyond rung 9: a proposed next series (not scheduled)
+### Rungs 10–15
 
 Each project goes further than the one before it, by size or by what it demands of the compiler and the C library:
+- **zstd and xz** add two more data libraries, with wide integer code, large tables and unaligned access.
+- **Tcl** is a third interpreter. It also opens SQLite's own test suite, whose `testfixture` is a Tcl shell, so
+  SQLite is then tested by its Tcl tests rather than by speedtest1 alone.
+- **doomgeneric** is a real-time program with a framebuffer; the same build can draw on the PicoCalc's screen.
+- **TinyCC** is a second compiler that emits machine code: ctk-c builds tcc, and tcc rebuilds the earlier rungs.
+- **CPython** is the largest program and the largest C library demand on the ladder.
+- **The fixpoint** compiles QuickJS with ctk-c running on the QuickJS of rung 8. Identical output is the oracle
+  here, because the program under test is the compiler and its output is what is checked.
 
-| # | project | what it brings | oracle |
-|---|---|---|---|
-| 10 | zstd and xz (liblzma) | two more data libraries: wide integer code, tables, unaligned access, some intrinsics | round trips; the reference build's compressed bytes; their own test vectors |
-| 11 | Tcl 8.6 (or Jim Tcl first) | a third interpreter, and the key to SQLite's own test suite: SQLite's `testfixture` is a Tcl shell | Tcl's test suite; then SQLite's Tcl tests (`veryquick`) instead of speedtest1 alone |
-| 12 | doomgeneric (Doom with a minimal platform layer) and the shareware or Freedoom WAD | a real-time program, fixed point, a framebuffer, and something to see: the same build drawn on the PicoCalc's screen through the RV32 backend | a timedemo's frame checksums against the reference build's |
-| 13 | TinyCC | a second compiler that emits machine code; ctk-c builds tcc, and tcc then builds the earlier rungs | tcc's test suite; the earlier rungs built by the ctk-c-built tcc pass their own oracles |
-| 14 | CPython (its `wasm32-wasi` configuration) | ~500,000 lines, a large C library (wide characters, locale, time, signal stubs), the most demanding interpreter | a subset of `Lib/test` run by the ctk-c-built Python |
-| 15 | The fixpoint | ctk-c, running on the QuickJS of rung 8 (as Wasm, natively and on the P4), compiles QuickJS again | the module it produces equals the one ctk-c produces on node, byte for byte. Here identical output is the oracle: the compiler is a deterministic program, and its output is what is checked |
-
-A local-only rung that is not in the reproduction script: gb-riscv32's generated C for each game. ctk-c → Wasm → our RV32 backend → the P4, against the gcc build. The ROMs cannot be downloaded, so this rung never enters the script or git.
+A local-only rung (L), which is not in the reproduction script: gb-riscv32's generated C for each game. ctk-c → Wasm → our RV32 backend → the P4, against the gcc build. The ROMs cannot be downloaded, so this rung never enters the script or git.
 
 ## Oracles without trusting the code
 
@@ -234,6 +239,9 @@ row per suite: passed, failed, refused (with the reasons counted), crashed.
 | P5 | rung 5, SQLite + speedtest1; LLVM MultiSource/Applications | after P1 |
 | P6 | rung 6, Lua and its test suite | after P2 and P5 |
 | P7 | the benchmark rungs on the P4 board and timed on x86-64; the dashboard; a report | coordinator |
+| P8 | rungs 7 (chibicc) and 8 (QuickJS) after P1; rung 9 (MicroPython) after P2 and ctk-c's mode for conservative GCs | later agents |
+| P9 | rungs 10 (zstd, xz) and 12 (doomgeneric) after P1; 11 (Tcl, then SQLite's Tcl tests) after P5; 13 (TinyCC) after rung 7; 14 (CPython) after rungs 9 and 11; 15 (the fixpoint) after rung 8 | later agents |
+| L | gb-riscv32's generated C per game through ctk-c on the P4; local only, never in the script or git (the ROMs) | coordinator |
 
 ## Gates (every commit that changes the compiler or the library)
 

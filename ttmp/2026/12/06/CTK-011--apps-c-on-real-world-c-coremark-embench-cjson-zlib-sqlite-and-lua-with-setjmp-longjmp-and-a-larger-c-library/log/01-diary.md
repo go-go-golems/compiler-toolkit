@@ -187,3 +187,23 @@ N/A
 
 ### Technical details
 - The probe lives in `/tmp/claude-1000/s/143966256292/scratchpad/sqlite-probe/` (dl/, src/, mine/main.c, out/).
+
+## Step 3: The proposed series joins the ladder (rungs 10–15 and L)
+
+The user asked to put the proposed projects on the list too. Rungs 10–15 moved from the plan's "proposed, not
+scheduled" table into the ladder table, with phases P8 and P9 that say what each rung waits for; the gb-riscv32 rung
+became rung L, local only. tasks.md has one entry per rung.
+
+### Evidence and commits
+- User prompt (verbatim): "ok, add all of them to the list too"
+- The ladder table now has 15 rows; phases P8, P9 and L added; tasks.md "Later rungs" lists rungs 7–15 and L.
+
+### Noteworthy decisions or failures
+- My first edit script cut the plan at positions computed before it inserted rows 10–15 into the ladder table, so
+  the ladder showed rows 11–13 twice and lost text. I rebuilt the plan from 1c35bbe's copy, replacing the section
+  before inserting the rows, checked that the ladder lists rungs 1–15 once each, and amended the unpushed commit.
+- Order of dependencies: Tcl after SQLite (P5) so its first use is SQLite's Tcl tests; TinyCC after chibicc (rung 7);
+  CPython after MicroPython and Tcl; the fixpoint after QuickJS (rung 8).
+
+### Remaining requirements and next action
+- None for the list; the rungs are taken in order once P1–P6 land.

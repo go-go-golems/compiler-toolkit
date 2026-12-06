@@ -10,6 +10,7 @@ import { compile, CError, decodeSource } from '../src/index.ts';
 import { fileResolver } from '../src/resolve.ts';
 import { run } from '../src/host.ts';
 import { decode, validate } from '@go-go-golems/ctk-wasm';
+import { MAX_HOISTS } from '../src/licm.ts';
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), 'programs');
 const c = (src: string, opts = {}) => compile(src, 't.c', { resolve: fileResolver([]), ...opts });
@@ -178,6 +179,32 @@ test('little-endian byte loads and stores become word accesses, unless the store
     int main(void) { uint8_t *p = (uint8_t *)&w; p[0] = w; p[1] = w >> 8; p[2] = w >> 16; p[3] = w >> 24; return w == 0x01020304u; }`;
   assert.ok(ops(alias).includes('i32.store8'));
   assert.equal(run(c(alias).bytes).code, 1);
+  // other statements next to the four stores in one seq (under TK_CHECKS=1 combine-stores once asked them for a
+  // property they do not have, and the toolkit's checked mode threw; CTK-011 P3's rule checker found it)
+  const mixed = `#include <stdint.h>
+    uint8_t buf[8]; int n;
+    void put(uint8_t *p, uint32_t v) { n = 1; p[0] = v; p[1] = v >> 8; p[2] = v >> 16; p[3] = v >> 24; n = 2; }
+    int main(void) { put(buf, 0x11223344u); return buf[0] == 0x44 && buf[3] == 0x11 && n == 2; }`;
+  assert.ok(!ops(mixed).includes('i32.store8'), 'the word store is combined');
+  assert.equal(run(c(mixed).bytes).code, 1);
+});
+
+test('licm hoists at most MAX_HOISTS expressions out of a loop, also out of the basic-block scheme\'s dispatch loop', () => {
+  // 40 distinct constants above an RV32 immediate, each worth a register on its own: without the bound, licm hoisted
+  // all of them, out of the dispatch loop of a function with goto as out of an ordinary loop (CTK-011 P3: 1,125 locals
+  // in one Csmith function)
+  const steps = Array.from({ length: 40 }, (_, k) => `s = (s ^ ${0x10000 + k * 0x111}u) * 3u;`).join(' ');
+  const src = `unsigned g(int n) { unsigned s = 1; int i = 0; again: ${steps} if (++i < n) goto again; return s; }
+               unsigned h(int n) { unsigned s = 1; for (int i = 0; i < n; i++) { ${steps} } return s; }
+               int main(void) { return (int)(g(3) + h(3)); }`;
+  const locals = (passes: object) => Object.fromEntries(c(src, { passes }).out.funcs.map((f: any) => [f.name, f.locals.length]));
+  const on = locals({}),
+    off = locals({ licm: false });
+  for (const f of ['g', 'h']) {
+    const hoisted = on[f] - off[f];
+    assert.ok(hoisted > 0, `${f}: licm hoisted nothing`);
+    assert.ok(hoisted <= MAX_HOISTS && hoisted < 40, `${f}: ${hoisted} of the 40 constants hoisted out of one loop`);
+  }
 });
 
 test("the basic-block scheme's dispatch enters only the entry and the targets of backward jumps", () => {

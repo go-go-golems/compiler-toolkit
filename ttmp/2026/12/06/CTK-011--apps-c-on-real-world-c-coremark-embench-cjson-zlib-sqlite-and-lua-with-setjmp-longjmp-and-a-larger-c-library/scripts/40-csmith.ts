@@ -258,6 +258,8 @@ async function check(seed: number, dir: string, o: { csmith: string[]; engines: 
 // there (`x < 4294967295UL` compares in 64 bits on x86-64, in 32 on wasm32), so a program may print other checksums
 // without a bug. For a program that differs, clang --target=wasm32 -O0 with ctk-c's own C library (as CTK-008's
 // 14-libc-clang.ts builds it) decides: when it prints what ctk-c prints, the difference is the ABI's.
+/** clang ($CLANG, else clang on the PATH; uu.local has clang-18) */
+const CLANG = process.env['CLANG'] ?? 'clang';
 const CLANG_FLAGS = ['--target=wasm32', '-mbulk-memory', '-nostdlib', '-nostdinc', '-isystem', join(LIBC_DIR, 'include'), '-isystem', INCLUDE_DIR, '-w'];
 
 /**
@@ -273,7 +275,7 @@ async function clangLibc(work: string): Promise<string[]> {
   mkdirSync(tmp, { recursive: true });
   const o = objs(tmp);
   for (let i = 0; i < srcs.length; i++) {
-    const r = await run('clang', [...CLANG_FLAGS, '-O1', '-fno-builtin', '-c', join(LIBC_DIR, 'src', srcs[i]), '-o', o[i]], 120000);
+    const r = await run(CLANG, [...CLANG_FLAGS, '-O1', '-fno-builtin', '-c', join(LIBC_DIR, 'src', srcs[i]), '-o', o[i]], 120000);
     if (r.code !== 0) throw new Error(`clang: libc/src/${srcs[i]}: ${r.stderr.split('\n')[0]}`);
   }
   try {
@@ -289,7 +291,7 @@ export async function clangRef(dir: string, work: string, file = join(dir, 'prog
   const objs = await clangLibc(work);
   const obj = join(dir, 'clang.o'),
     wasm = join(dir, 'clang.wasm');
-  const c = await run('clang', [...CLANG_FLAGS, '-O0', `-I${runtimeDir}`, '-c', file, '-o', obj], 120000);
+  const c = await run(CLANG, [...CLANG_FLAGS, '-O0', `-I${runtimeDir}`, '-c', file, '-o', obj], 120000);
   if (c.code !== 0) return null;
   const l = await run(findRustLld(), ['-flavor', 'wasm', '-z', 'stack-size=1048576', '-o', wasm, obj, ...objs], 120000);
   if (l.code !== 0) return null;

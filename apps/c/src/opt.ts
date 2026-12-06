@@ -400,22 +400,25 @@ export const combineStores = tk
   .about('four byte stores of a little-endian word become one i32.store')
   .each((v: Node) => {
     if (v.kind !== 'seq' || v.args.length < 4) return;
-    const out: Node[] = [];
-    let changed = false;
+    // the statements, with each run of four byte stores replaced by its word (in `words`: a tree value is never
+    // asked for a property it does not have, which the toolkit's checked mode, TK_CHECKS=1, reports as an error)
+    const out: (Node | { p: Node; off: number; v: Node })[] = [];
+    const words = new Set<object>();
     for (let i = 0; i < v.args.length; i++) {
       const w = i + 4 <= v.args.length ? leStore(v.args.slice(i, i + 4)) : null;
       if (w) {
-        out.push({ ...w, store: true } as unknown as Node);
+        out.push(w);
+        words.add(w);
         i += 3;
-        changed = true;
       } else out.push(v.args[i]);
     }
-    if (!changed) return;
+    if (!words.size) return;
     v.replaceWith((b: any) =>
       b.seq(
         ...out.map(x => {
-          const w = x as unknown as { store?: boolean; p: Node; off: number; v: Node };
-          return w.store ? b['i32.store'](w.p, w.v, { offset: w.off, align: 0 }) : x;
+          if (!words.has(x)) return x;
+          const w = x as { p: Node; off: number; v: Node };
+          return b['i32.store'](w.p, w.v, { offset: w.off, align: 0 });
         }),
       ),
     );

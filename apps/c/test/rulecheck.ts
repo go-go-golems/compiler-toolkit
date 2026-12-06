@@ -727,9 +727,16 @@ const poolOf = (locals: WT[]): Map<WT, number[]> => {
 };
 
 // ------------------------------------------------------------------ preconditions
-/** conditions some rewrites assume that the IR does not state, and the C programs ctk-c compiles guarantee */
+/**
+ * conditions some rewrites assume that the IR does not state. 'arg-order' and 'uninit-read' hold for every C program.
+ * 'addr-wrap' does NOT: C keeps a whole address inside its object, but after the reassoc rules move constants out of
+ * an index, x in `x + c` may be only the index part (`i*4` with i = -1 in `buf[i + 1]`), which is negative, and the
+ * offset rules then make a valid access trap. CTK-011 P3 first excused these cases as C-guaranteed; scripts/47-neg-index.ts
+ * shows the bug in C (every global array at -O1), which another agent is fixing. Until then the excuse stays, so that
+ * the test reports new problems rather than this known one.
+ */
 export const PRECONDITIONS: Record<string, string> = {
-  'addr-wrap': "an address computation x + c does not wrap around 2^32 (C's pointer arithmetic stays inside an object)",
+  'addr-wrap': 'an address computation x + c does not wrap around 2^32 (true for a C pointer x, not for an index part that reassoc separated: a known bug, see above)',
   'arg-order': "C leaves the order of evaluation of a call's arguments unspecified (inline.ts reads a local or global argument after the arguments with effects)",
   'uninit-read':
     'a function reads no local before writing it (C: reading an uninitialized automatic variable is undefined); a real call starts its locals at zero, an inlined body or a loop back to the start does not',

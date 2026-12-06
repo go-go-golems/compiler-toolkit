@@ -741,3 +741,506 @@ lines in 998 s, down to the same function as my hand reduction.
 ### Technical details
 - The original 26-line program is in this step's scratch directory only (no ROM-like or third-party content; written by
   me for the test).
+
+## Step 11: Merged ctk-008/c (PR #7's three fixes); the rule checker's test joins npm test
+
+The coordinator reported PR #7's review fixes on ctk-008/c (126a322): if-select keeps C's evaluation order (opt.ts),
+bit-field stores evaluate the value first (codegen.ts storeBits/assign/rmw), packed bit-fields across a unit laid out
+as GCC (types.ts). I merged at a clean point (after committing the scripts and the diary, b007bd4): `git merge
+--no-edit ctk-008/c` merged without a conflict (2f80ce7); my tre fix is in `cfgBody`, theirs in other functions. On
+the merged base the rule checker finds no difference any more, and `apps/c/test/rules.test.ts` moved from my scratch
+directory into the tests.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Take PR #7's fixes; show that the checker's if-select finding is gone with them.
+**Inferred user intent:** The fuzz branch tests the compiler as it will be merged.
+**Commit (code):** 2f80ce7 — "Merge branch 'ctk-008/c' into ctk-011/fuzz"
+
+### What I did
+- `node --test test/rules.test.ts` on the merged base:
+  ```
+  ok 1 - rule checker: no rule or pass changes what a tree does
+  ok 2 - rule checker: every rule and pass fired
+  ok 3 - rule checker: differences only where a known precondition is violated
+  ok 4 - the checker's own test: it finds PR #7's if-select bug
+  ok 5 - the checker's own test: it finds tre's bug on the basic-block scheme before CTK-011's fix
+  # duration_ms 1581
+  ```
+- `45-rule-check.ts --cases 300 --probe-seeds 3`: 67 rules and passes in 11.4 s, exit 0, "no rule or pass changed
+  what a tree does"; `if-select 401 cases, 54 probes, 304 fired, 304 same, 0 differ`.
+
+### Why
+- Step 3's counterexample is PR #7's bug; with its fix the checker must be quiet, and its own test (a copy of the old
+  rule) keeps proving that it would notice.
+
+### What worked
+- A merge without conflicts.
+
+### What didn't work
+- N/A.
+
+### What I learned
+- N/A.
+
+### What was tricky to build
+- N/A.
+
+### What warrants a second pair of eyes
+- N/A.
+
+### What should be done in the future
+- Gates on the merged tree (with Step 12's change; they run together).
+
+### Code review instructions
+- `apps/c/test/rules.test.ts`.
+
+### Technical details
+- N/A.
+
+## Step 12: licm hoists at most 8 expressions per loop
+
+Step 8 found licm hoisting 1,125 values out of the dispatch loop of one Csmith function. I tried two bounds on a copy
+of licm.ts outside the build: at most 8 hoisted expressions per loop, the most used first, made seed 2 at -O1 run in
+14 s on the interpreter, against 131 s without the bound from the same pipeline. No loop of apps/wasm's 13 benchmarks
+has more than 6 candidates, so the bound leaves those modules byte-identical. The bound is now in licm.ts
+(`MAX_HOISTS = 8`), with a test in compile.test.ts that fails without it.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Fix what the campaign finds, in small commits with tests.
+**Inferred user intent:** ctk-c's -O1 must not be many times slower than -O0 on real programs.
+**Commit (code):** fd2c1b1 — "ctk-c: licm hoists at most 8 expressions per loop, the most used first"
+
+### What I did
+- Probe (a copy of licm.ts in src/, imported by nothing, `LICM_CAP` from the environment; removed afterwards):
+  `cap 8: hoisted 280, regrouped 1435` and `cap 1000000: hoisted 2002, regrouped 1433` for seed 2; on the
+  interpreter `cap 8 exit 0 same 14 s` and `cap 1000000 exit 0 same 131 s`.
+- Hoist candidates per loop over apps/wasm/bench/src (uncapped): "all: 88 loops, 0 over 8, 2 over 4"
+  (jacobi2d and quicksort have 6).
+- licm.ts: `MAX_HOISTS = 8`; `hoist` sorts the groups by their number of occurrences (stable), keeps 8, and hoists
+  them in their original order; the header explains why.
+- compile.test.ts: a function with goto and one with a `for` loop, each with 40 distinct constants above 2047 in the
+  loop; licm on against licm off must add at least one and at most `MAX_HOISTS` locals, and fewer than 40. With
+  `MAX_HOISTS = 1e9`: `not ok 1 … error: 'g: 40 of the 40 constants hoisted out of one loop'`; with 8: ok.
+- The 13 benchmark modules compiled with and without the change: all 13 byte-identical (`cmp`).
+- Seed 2 through the driver (`40-csmith.ts --one prog.c --opt 1 --engine interp`): "34.87 s wall 18.08 s user"
+  including the compile, output identical to gcc's (it was 274 s for the run alone).
+- `45-rule-check.ts --cases 300 --only '^licm$'`: 300 fired, 297 same, 0 differ, 3 excused (addr-wrap).
+
+### Why
+- Each hoisted expression is a local live across the whole loop: a register in every iteration on RV32 and x86-64, a
+  phi in apps/wasm's SSA. Recomputing a constant costs one or two instructions; keeping 1,000 of them live costs spills
+  everywhere.
+
+### What worked
+- Bisection by `CompileOptions.passes`, then measuring licm alone on the module before it.
+
+### What didn't work
+- My first version of the test passed vacuously: the scratch compile had no `main`, so the optimizer pruned `g` and
+  `h` (`out.funcs` was empty and the test reported "g: licm hoisted nothing"). Then the bound check compared with
+  `MAX_HOISTS` itself, so raising it to 1e9 to see the test fail still passed; it now also requires fewer than 40.
+
+### What I learned
+- A pass that is exact can still need a bound: the trade-off it assumes (a register for an instruction per iteration)
+  holds for a few values, not for a thousand.
+
+### What was tricky to build
+- Choosing which 8: the most used first, ties in tree order, so that small loops (all of the benchmarks) are
+  unchanged.
+
+### What warrants a second pair of eyes
+- Whether 8 is right for RV32 (31 registers) as well as x86-64 (15); the benchmarks never reach it.
+
+### What should be done in the future
+- The x86-64 backend's register allocator on large functions (apps/wasm) remains slow: seed 2's -O0 module took 94 s
+  to compile natively. Not ctk-c's; for the coordinator.
+
+### Code review instructions
+- `apps/c/src/licm.ts` (`MAX_HOISTS`, `hoist`); `apps/c/test/compile.test.ts` (the last test).
+
+### Technical details
+- Gates (npm test both modes, c-testsuite, torture, bench checksums) run on the merged tree with this change.
+
+## Step 13: The checker finds a crash of combine-stores in the toolkit's checked mode
+
+The first gate run on the merged tree failed in `npm test`'s second mode (`TK_CHECKS=1`): rules.test.ts died with a
+TypeError from the toolkit. `combineStores` (opt.ts) kept its combined words and the untouched statements in one
+array, tagging the words with `store: true`, and then read `.store` from every element; in checked mode a tree value
+asked for a property it does not have throws. It happens whenever four byte stores forming a little-endian word share
+a `seq` with another statement, which C code does (a function that stores a word byte by byte between other
+statements); ctk-c's own test had the four stores alone in their `seq`. In normal mode the read gave `undefined` and
+the output was right, so only the checked mode crashed. Fixed by remembering the words in a Set.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Fix what the tools find, each with a test.
+**Inferred user intent:** `npm test` green in both modes, with the checker in it.
+**Commit (code):** 865d019 — "ctk-c: combine-stores reads no property a tree value does not have (crashed under TK_CHECKS=1)"; the checker's test: f232007
+
+### What I did
+- The failure (`npm test`, the `TK_CHECKS=1` run):
+  ```
+  TypeError: wtree value %42 (if) has no 'store'
+      at Object.get (packages/toolkit/src/diag.ts:125:13)
+      at apps/c/src/opt.ts:340:20
+  ✖ test/rules.test.ts (4898.718593ms)
+  ```
+  (the first mode: 123 tests, 122 pass, 1 skipped.)
+- opt.ts `combineStores`: `out` holds statements and words, `words` is a `Set` of the words; no property is read from a
+  tree value.
+- compile.test.ts: a non-inlined `put` with `n = 1;` before and `n = 2;` after the four byte stores; the word store must
+  be combined and the program must return 1. Under `TK_CHECKS=1` without the fix: `not ok 1 … error: "wtree value %2
+  (i32.store) has no 'store'"`; with the fix: ok.
+- rules.test.ts under `TK_CHECKS=1`: 5 pass.
+
+### Why
+- A checked mode that crashes on valid input hides every other check behind it.
+
+### What worked
+- The checker's random seqs put statements around the byte stores that the hand-written tests never did.
+
+### What didn't work
+- My earlier `TK_CHECKS=1` run of rules.test.ts (Step 6) printed nothing I looked at: I grepped for TAP lines from
+  the spec reporter. I only saw the crash in the gate.
+
+### What I learned
+- The toolkit's checked mode turns a read of a missing property into an error; code that tags tree values with ad-hoc
+  fields or probes them for one breaks there.
+
+### What was tricky to build
+- N/A.
+
+### What warrants a second pair of eyes
+- Other places that may read a missing property from a tree value: I know of none, and `npm test` in checked mode
+  passes.
+
+### What should be done in the future
+- N/A.
+
+### Code review instructions
+- `apps/c/src/opt.ts` `combineStores`; `apps/c/test/compile.test.ts` (the little-endian test's last case).
+
+### Technical details
+- N/A.
+
+## Step 14: Can Csmith find PR #5's two ctk-c bugs? No; a targeted generator (46) does, and finds their whole extent
+
+The coordinator relayed two ctk-c wrong-code bugs from PR #5's review, which another agent is fixing: (a) GNU
+`a ?: b` evaluates `a` twice (`int i=4; int a=i++ ?: 9;` gives a=5, i=6); (b) compound assignment on a narrow
+unsigned bit-field computes in the declared type instead of the promoted int (`unsigned x:3 = 6; x /= -2` gives 0,
+not 5). The question was whether Csmith generates either, and if not, whether a batch can be weighted towards them.
+Neither is reachable with Csmith 2.3.0, whatever the options. A small systematic generator, 46-narrow-ops.ts, finds
+both at once, and exactly those two: 8,520 cases at -O0 and -O1, and ctk-c differs from gcc and clang only in these two
+families. I did not fix them (the other agent's work).
+
+The coordinator also moved long runs to uu.local (16 cores, 32 threads; at most 12 jobs; no timing there). I set up
+the `fuzz` copy there.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Answer whether the campaign reaches bugs of PR #5's kind; extend it if it does not.
+**Inferred user intent:** A test method that would have found those bugs, and finds their siblings.
+**Commit (code):** pending
+
+### What I did
+- Csmith's options: `--bitfields` and `--compound-assignment` are on by default; there is no option for GNU extensions
+  (`csmith --help | grep -iE "gnu|extension|ternary|conditional"`: nothing).
+- 60 fresh programs (seeds 1001–1060), compound operators counted:
+  ```
+  on bit-fields:  28 &=  173 +=  71 -=  24 ^=  19 |=
+  on anything:  1070 &=  922 +=  369 -=  1044 ^=  1000 |=
+  ```
+  `*=`, `/=`, `%=`, `<<=` and `>>=` never occur: Csmith writes those as `x = safe_div_…(x, y)`, where the
+  promotions are a function call's. For `+ - & ^ |` the low bits are the same in the declared type and in int, so
+  (b) cannot show. `?:` with an empty middle: 0 occurrences. Weighting a batch cannot reach either bug.
+- A hand probe first: `/=` and `%=` with a negative right-hand side differ on `unsigned :3` and `unsigned :12` (gcc 5, 3,
+  2763; ctk-c 0, 7, 0), at -O0 and -O1; `unsigned char`, `unsigned short`, shifts, signed fields agree.
+- 46-narrow-ops.ts: lvalues of 24 kinds (unsigned and signed bit-fields of widths 1–31, `unsigned long long` fields of
+  33, 40, 63 bits, `_Bool`, the char and short types, int, unsigned, long long), every compound operator, right-hand
+  sides `1 2 3 -1 -2 -3 7u 2u 0x80000000u -2LL 3ULL`, `++`, `--`, and `t = x++ ?: 9`; values chosen inside defined
+  behaviour (gcc -O0 with UBSan must run clean, and -O2 agree); gcc and clang as references; ctk-c at -O0 and -O1 on
+  the interpreter. Result: "24 lvalue kinds, 8520 cases, each at -O0 and -O1: 414 differ from gcc and clang; 28
+  differ from gcc as clang does". The 414, by family: `/=` and `%=` on unsigned bit-fields narrower than int
+  (40 + 40 per level: bug (b), including `%=`, which the review did not mention); `x++ ?: 9` on every type (the value
+  and the variable afterwards: bug (a)). Nothing else differs.
+- The 28: `unsigned long long` fields of 33 and 40 bits with `/=`, `%=`. gcc computes in an N-bit type (`ull33 = 1000;
+  ull33 /= -2LL` → 8589934092), clang and ctk-c in `unsigned long long` (→ 0); C leaves bit-fields of other types than
+  int, unsigned and _Bool implementation-defined, and ctk-c's expected outputs come from clang. Not a bug.
+- My first runs of 46 skipped two groups on UBSan reports that were my cases' fault: `1000000000000 * 2147483648` in
+  long long, and gcc's treatment of a 63-bit `unsigned long long` field as `long long` (`9223372036854775805 * -2
+  cannot be represented in type 'long long int'`); smaller values there now.
+- uu.local: csmith 2.3.0 (git 30dccd7, the laptop's), cvise 2.4.0, clang-18 (not as `clang`; uu's env sets
+  `CLANG=clang-18`), gcc 11.4 with the sanitizer runtimes. My scripts now honour `$CLANG`. 17-uu.sh leaves ttmp out
+  of the sync, so I rsync my two script directories (CTK-011's and CTK-008's, which 40 imports) into the same relative
+  places in `~/ctk-uu/fuzz`, and csmith-runtime, c-testsuite and gcc-torture into `~/ctk-uu/_third_party`; `npm ci`
+  there. A two-seed smoke batch: "2 generated, 0 discarded, 2 agreed" in 53 s; the clang wasm32 arbiter prints 1 on
+  the crafted LP64/ILP32 program, as on the laptop.
+
+### Why
+- A generator only finds what it writes. Csmith's safe-math discipline keeps exactly these operators out of compound
+  assignments.
+
+### What worked
+- Two references: a case that only gcc disagrees with is implementation-defined, not a finding.
+
+### What didn't work
+- See the UBSan skips above.
+
+### What I learned
+- Seed 2 now agrees on uu at -O1 on every engine: with the licm bound (Step 12) apps/wasm's x86-64 backend compiles
+  its -O1 module, which crashed before ("Set maximum size exceeded").
+
+### What was tricky to build
+- Keeping 8,520 generated cases inside defined behaviour: promotions to int make 31-bit fields overflow where 16-bit
+  ones do not, and gcc treats a 63-bit unsigned long long field as signed.
+
+### What warrants a second pair of eyes
+- For the agent fixing (b): `%=` has the same bug as `/=`, at every width below 32 (46 lists every case).
+
+### What should be done in the future
+- Run 46 after the other agent's fix: it should then report 0 findings.
+
+### Code review instructions
+- `scripts/46-narrow-ops.ts`.
+
+### Technical details
+- 46's output lines: `-O1 s.u3=7; /= -2: gcc 5 5, clang 5 5, ctk-c 0 0` (value as signed and as unsigned).
+
+## Step 15: Gates on the merged tree; three commits; the first batch on uu
+
+Gates on the merged tree with the combine-stores fix and the licm bound: `npm test -w apps/c` on uu, both modes, 123
+tests, 122 pass, 1 skipped, 0 fail; c-testsuite native 217, rv32emu 217, interp 216 + 00040's timeout (its module is
+byte-identical to the one that ran correctly in Step 10: `cmp`, no difference); GCC torture interp 1455, native 1455;
+benchmark checksums "all checksums equal clang's". Committed separately: 865d019 (combine-stores), f232007 (the
+checker in npm test), fd2c1b1 (the licm bound). Then a 1,000-program Csmith batch on uu: seeds 100–1099, 12 jobs,
+RV32 emulator on every tenth seed.
+
+### Evidence and commits
+- 865d019, f232007, fd2c1b1 (above). The first `npm test` of this round failed only because of the combine-stores crash
+  (Step 13), before its fix.
+
+### Noteworthy decisions or failures
+- The compile.test.ts changes of two commits were in one file: staged the combine-stores part from a copy without the
+  licm test, then restored the whole file for the next commit.
+
+### Remaining requirements and next action
+- Triage the batch; reduce real findings on uu with 43-reduce.sh; commit 46 and the $CLANG changes.
+
+## Step 16: uu has csmith and clang-18; building well-known tools from source there is allowed; CPUs 14/15 for timing
+
+The coordinator relayed (2026-12-06): the user installed csmith, clang-18 and the other packages on uu, so full Csmith
+campaigns can run there; and the user said, verbatim: "you can also build the tools from source on uu, like. as long
+as its well known software". That covers a pinned YARPGen, creduce/cvise or similar, built in `~/ctk-uu/` (nothing
+installed system-wide). Also: timed runs move to uu, on physical cores 14 and 15 (CPUs 14, 15, 30, 31); throughput
+work runs on CPUs 0–13 and 16–29, and `~/ctk-uu/env` pins every command started through 17-uu.sh there; at most 12
+jobs.
+
+### Evidence and commits
+- My batch b1 (Step 15) had started before the pinning: `taskset -cp` showed `0-31` on its processes. I pinned its
+  whole process tree (the ssh shell 63136, node 63137 and every live descendant) with `taskset -a -cp 0-13,16-29`:
+  "pinned 7 processes"; afterwards node 63137 and a child: "current affinity list: 0-13,16-29". New children inherit it.
+
+### Noteworthy decisions or failures
+- YARPGen (Step 7) may now be built from source on uu. Not started in this session: the Csmith batch and its triage
+  come first; it is the next step of this phase if the coordinator wants it.
+
+### Remaining requirements and next action
+- Batch b1's triage.
+
+## Step 17: A bug the campaign missed — and the rule checker had shown, under a wrong excuse; 47-neg-index
+
+The coordinator relayed that the SQLite/Lua agent found a ctk-c wrong-code bug that Csmith missed: the peephole that
+folds `x + c` into a load's offset is unsafe when c contains a global's address and x is negative; `buf[i + 1]` with
+i = -1 traps out of bounds. Another agent is fixing it; I do not. The coordinator also changed how scripts reach uu:
+only the coordinator's 17-uu.sh, which now syncs ttmp too (except `ttmp/**/sources`), so my rsync of the script
+directories (Step 14) is no longer needed; I already called the coordinator's copy.
+
+**Correction to Steps 3, 6 and 15 (mine):** the rule checker did show this class. Every `*-offset` rule had differences
+that I excused as the precondition 'addr-wrap', justified as "C's pointer arithmetic stays inside an object". That
+justification is wrong. C keeps the whole address `buf + 4*i + 4` inside `buf`, but after the reassoc rules move the
+constants out, `x` in `x + c` is `4*i` alone, which is negative for i = -1, and wasm adds the offset without wrapping.
+The checker's interpreter showed exactly the trap; I filed it under a precondition that C does not provide. The
+precondition's text in rulecheck.ts now says so. The excuse stays until the fix lands, so that `npm test` keeps
+reporting new problems rather than this known one.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Record the gap; extend the campaign towards bugs of this kind; do not fix this one.
+**Inferred user intent:** Know why the tools missed it, and have one that catches it.
+**Commit (code):** see the next commit (47, the rulecheck.ts text, this step)
+
+### What I did
+- 47-neg-index.ts: element types char, short, int, long long, double; arrays global, static, a global struct's member,
+  a row of a global 2-D array; index shapes `i + 1`, `i + 5`, `1 + i`, `i + 9`, `i - 2 + 7`, `2 * i + 9`,
+  `(i + 6) + j`, `j + i` with i negative (from a volatile) and the index in range; load, store, `+=`, `&a[…]`; gcc -O0
+  with UBSan and ASan, gcc -O2 and clang -O1 as references; ctk-c at -O0 and -O1 on the interpreter; one program per
+  type, shape and array kind (a trap ends a program).
+- Result: "5 element types, 640 cases, each at -O0 and -O1: 280 differ from gcc and clang". By level and array kind:
+  `35 -O1 g`, `35 -O1 gs`, `35 -O1 m`, `35 -O1 st` — every element type, every array kind, every shape with a
+  constant part (7 of 8; `j + i` has none) traps at -O1, e.g.
+  `-O1 char g_c[i + 1] store (i=-1, j=0): gcc 7, ctk-c <nothing: exit 134, trap: out of bounds memory access>`.
+  Nothing differs at -O0.
+
+### Why
+- Csmith's array indices are loop counters from 0 and constants; it never writes `a[i + k]` with i < 0.
+
+### What worked
+- A two-minute generator that names the whole extent of the bug for the agent fixing it.
+
+### What didn't work
+- My first version used one program per element type: the first trap ended it, and the output showed only the plain
+  global array. Split by shape and array kind.
+
+### What I learned
+- An excused precondition must be one that the source language guarantees for the exact subtree the rule matches, not
+  for the expression it came from. The checker cannot know which subtree was a C pointer; for the offset rules the
+  answer is "only if nothing reassociated it", which is not something to assume.
+
+### What was tricky to build
+- Keeping the stdout of a trapping program: it is lost when the trap ends the program, so a trap shows as an empty
+  first line and a missing second.
+
+### What warrants a second pair of eyes
+- Whether other rules in the checker are excused by 'addr-wrap' for the same wrong reason: licm's offset unfolding is
+  the other user, and it undoes the fold rather than making it, so it should be safe; worth re-checking after the fix.
+
+### What should be done in the future
+- After the fix: run 47 (expect 0) and narrow the 'addr-wrap' excuse in rulecheck.ts to what the fix makes true.
+
+### Code review instructions
+- `scripts/47-neg-index.ts`; `apps/c/test/rulecheck.ts` PRECONDITIONS.
+
+### Technical details
+- N/A.
+
+## Step 18: 47 tested against the offset-fold fix: it finds the bug before 8b7d3e7 and nothing after
+
+The coordinator reported the offset-fold miscompile fixed in 8b7d3e7 on ctk-011/sqlite-lua (regression tests
+`test/programs/neg-index.c`, `test/negindex.test.ts`), and asked for a generator test: `G[e + k]` with G a global
+array, e < 0 and e + k ≥ 0 at run time, loads and stores, element sizes 1/2/4/8, structs too, at -O1 with and without
+reassoc; it must find the bug on 05c4489 (the commit before the fix). 47 already had most of this shape; I added an
+array of structs (`struct E { short a; int b; long long c; }`, accessed through `.b`), a third configuration (-O1
+with `passes: { reassoc: false }`), and `--repo CHECKOUT` to run ctk-c from another checkout.
+
+### Evidence and commits
+- Detached worktrees at 05c4489 and 8b7d3e7 in my scratch directory (`npm ci` in each), removed afterwards.
+- 05c4489: "6 element types, 768 cases, each at -O0, -O1 and -O1 without reassoc: 384 differ from gcc and clang";
+  traps at -O1: 28 programs for each of char, short, int, long long, double and the struct (7 shapes × 4 array
+  kinds); at -O1 without reassoc: 24 programs, all char (with element size 1 the index is not scaled, so the
+  negative part reaches the fold without reassoc); nothing at -O0.
+- 8b7d3e7: "768 cases … 0 differ from gcc and clang".
+- Commit: the next one (47's extension and this step).
+
+### Noteworthy decisions or failures
+- I did not fix anything here: the fix is the other agent's (8b7d3e7). My branch does not have it; 47 on my branch
+  still reports the bug (Step 17).
+
+### Remaining requirements and next action
+- Batch b1's triage.
+
+## Step 19: Batch b1 on uu — 1,000 Csmith programs, no wrong code; the backends' register allocators; the long rule-checker run
+
+The first full batch (seeds 100–1099, 12 jobs on uu, RV32 emulator on every tenth seed, native compile capped at
+60 s) found no program on which ctk-c's output differs from gcc's. Its failures are apps/wasm's: the x86-64 and RV32
+register allocators fail to converge on some Csmith functions, the x86-64 backend needs over 60 s for 95 of the
+programs, and the RV32 emulator is too slow for 13. The long rule-checker run (5,000 cases per rule) found nothing
+either.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Run the campaign; triage; report what it finds.
+**Inferred user intent:** Know whether ctk-c miscompiles real-looking C, and what else breaks.
+**Commit (code):** N/A (a run; the diary is committed with the next step)
+
+### What I did
+- `17-uu.sh <worktree> fuzz node … 40-csmith.ts --count 1000 --start 100 --jobs 12 --rv32-every 10 --work
+  ~/ctk-uu/fuzz-work/b1`, about 3 hours (the tree of fd2c1b1 + the scripts). The summary:
+  ```
+  csmith: 1000 generated, 174 discarded, 803 agreed, 0 differed, 8 crashed, 0 refused, 15 timed out
+    discarded: {"slow":138,"sanitizer":32,"ILP32":4}
+    crashed in: {"x86-64 backend":11,"rv32 backend/emulator":4}
+    native skipped (x86-64 backend over the timeout) for 95: …
+  ```
+- The 8 crashes: seeds 106, 200, 322, 350, 369, 381, 392, 404; every one is "register allocation did not converge"
+  (x86-64: `func_2`, `func_8`, `func_64`, `func_39`, `func_46`, `func_1`, `func_11`, `func_16`; RV32 at -O0 in
+  200 and 350, through rv32emu). In each, ctk-c's module runs correctly on the interpreter at -O0 and -O1. Some fail at
+  -O0, where no ctk-c optimization runs: apps/wasm's backends, not ctk-c. The modules stay in
+  `uu:~/ctk-uu/fuzz-work/b1/seed-N/` (O0.wasm, O1.wasm, repro.sh).
+- The 15 timeouts: 13 are the RV32 emulator (240 s); seed 922 at -O0 on the interpreter (over 120 s; -O1 77 s: a
+  heavy program); seed 446 at -O1 on the interpreter (over 120 s, -O0 73 s; -O1's compile 55 s): being looked at (Step 20).
+- The ILP32 arbiter discarded 4 programs whose ctk-c output differs from gcc's (LP64) exactly as clang
+  --target=wasm32's does.
+- Discards "slow": gcc -O0's binary runs over 2 s (the interpreter would need minutes). "sanitizer": UBSan/ASan
+  reports, among them misaligned loads through Csmith's packed structs.
+- `45-rule-check.ts --cases 5000 --probe-seeds 10 --seed 7` (laptop, one process): "67 rules and passes, 5000 random
+  cases each (seed 7), 10 seeds per probe, 168.6 s"; 316,276 firings, 313,733 same, 0 differ, 2,543 excused by
+  preconditions (addr-wrap: the 23 offset rules and licm; uninit-read: tre 39, inline 6); every rule fired at least
+  895 times (store16-mask). "no rule or pass changed what a tree does".
+- The batch's processes were pinned to CPUs 0–13, 16–29 from Step 16 on.
+- The last line of the batch's log, after the summary: `17-uu.sh: line 22: --exclude: command not found`, `batch
+  exit 127`: the coordinator's 17-uu.sh changed on disk while bash still read it, after my command had returned. The
+  batch's results are complete.
+
+### Why
+- Csmith at its defaults over a thousand seeds is the broad net; the targeted generators (46, 47) are the narrow ones.
+
+### What worked
+- The native child with its own timeout (Step 6): 95 slow backend compiles cost 60 s each instead of blocking a job.
+
+### What didn't work
+- Nothing of mine; see the 17-uu.sh line above.
+
+### What I learned
+- After f3c73b5 and fd2c1b1, and with PR #7's fixes merged, a thousand Csmith programs at default options find no
+  wrong code in ctk-c. The bugs found since came from the rule checker (tre, combine-stores) and from targeted
+  generators (46: PR #5's two bugs; 47: the offset fold), not from Csmith. Csmith's language subset (no compound
+  `/=`, no GNU extensions, indices from 0) explains part of it.
+
+### What was tricky to build
+- N/A.
+
+### What warrants a second pair of eyes
+- apps/wasm's register allocators: 8 of 1,000 programs, at -O0 too.
+
+### What should be done in the future
+- Hand the backend crashes to whoever owns apps/wasm's backends (seed directories above).
+
+### Code review instructions
+- N/A.
+
+### Technical details
+- Batch output: `uu:~/ctk-uu/fuzz-work/b1/summary-100-1099.json`, `verdicts.jsonl`.
+
+## Step 20: Seed 446 is slow, not wrong; where P3 stands
+
+Seed 446 (batch b1's interpreter timeout at -O1) runs to the end at -O1 with gcc's output in 127 s, against 73 s at
+-O0: slower, not wrong. With each pass after the fixpoint switched off in turn the times are all alike (seven runs at
+once on uu, each including a 55 s compile): no single one of them is the cause, unlike seed 2 (Step 8). What remains
+is inlining or the fixpoint's rules, which `CompileOptions.passes` cannot switch off; a 1.7× slowdown is a performance
+note, not a finding, and I leave it there.
+
+### Evidence and commits
+- On uu: `O1 full: exit 0 same 127 s`; `no-sr: exit 0 same 178 s`, `no-cse … 182 s`, `no-licm … 185 s`,
+  `no-loads … 191 s`, `no-reassoc … 193 s`, `no-tre … 195 s`.
+
+### Noteworthy decisions or failures
+- None.
+
+### Remaining requirements and next action
+- **Run so far:** Csmith 1,003 programs through the driver (3 on the laptop, 1,000 on uu) plus seed reproductions;
+  the rule checker at 5,000 cases per rule (316,276 firings) and in `npm test`; 46-narrow-ops 8,520 cases; 47-neg-index
+  768 cases, also on 05c4489 and 8b7d3e7.
+- **Found and fixed here (each with a test):** tre on the basic-block scheme (f3c73b5, `test/programs/tre-goto.c`);
+  combine-stores crashing under TK_CHECKS=1 (865d019); licm hoisting without bound (fd2c1b1). The checker joined
+  `npm test` (f232007).
+- **Found, fixed elsewhere:** PR #7's if-select (the checker's counterexample, Step 3); PR #5's ?: and bit-field
+  `/=` `%=` (46, being fixed by another agent); the offset fold with negative index parts (47; 8b7d3e7 on
+  ctk-011/sqlite-lua; my 'addr-wrap' excuse in the checker was wrong, Step 17).
+- **Found, not ctk-c's:** apps/wasm's x86-64 and RV32 register allocators do not converge on 8 of 1,000 Csmith
+  programs; the x86-64 backend needs over 60 s for 95 (seed 2's -O0 module: 94 s); the RV32 emulator is too slow for
+  13. Seed directories on uu: `~/ctk-uu/fuzz-work/b1/seed-{106,200,322,350,369,381,392,404}`.
+- **Next:** merge the fixes for ?:, the bit-field `/=` `%=` and the offset fold when they reach a branch I merge, then
+  run 46 and 47 (expect 0) and narrow the checker's 'addr-wrap' excuse; YARPGen built from source on uu (allowed since
+  Step 16; Step 7 says what it takes) as a second generator; more Csmith batches with non-default options
+  (`--no-packed-struct`, so the sanitizer discards drop; larger `--max-funcs`).

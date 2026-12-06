@@ -348,3 +348,152 @@ interpreter, natively and under wazero.
 ### Technical details
 - Trap messages differ in wording between engines (wazero adds a stack trace); the runners compare stdout and exit
   codes only.
+
+## Step 5: c-testsuite's first run, its bugs fixed, and a register allocator bug in apps/wasm
+
+I wrote the corpus harness (`scripts/11-corpus.ts`: compile in this process so the library is analyzed once, run
+each module on an engine as a child process with a timeout, at most four at a time, waiting for a quiet machine)
+and the c-testsuite runner (`scripts/12-c-testsuite.ts`). The first run, on the interpreter only, passed 211 of
+220. Four of the nine failures were wrong code or missing features in ctk-c, one was a harness bug, one a missing
+library feature; all six are fixed, with regression tests in `test/libc/regress.c`, `files.c` and `scanf.c` that
+match glibc. The new scanf then failed to compile natively: apps/wasm's register allocator ran out of registers on
+`vscan`. That was a real allocator bug, which I fixed in apps/wasm with its own test (commit 8f0b862).
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Run c-testsuite on the three engines, fix wrong code first, explain every failure.
+**Inferred user intent:** A conformance number per engine that can be trusted, and the bugs behind it fixed.
+**Commit (code):** 8f0b862 — "apps/wasm regalloc: a jump passing many spilled values no longer runs out of
+registers"; 12f446c — "ctk-c: wrong code found by c-testsuite fixed; scanf; an in-memory file system; corpus
+harness"
+
+### What I did
+- First run: `node --conditions=ctk-source --stack-size=4000 scripts/12-c-testsuite.ts --engines interp`:
+  ```
+  interp: 211 pass  {"pass":211,"timeout":1,"wrong output":5,"compile error":2,"trap":1}
+    00040  timeout:
+    00187  wrong output: line 1: got "couldn't read fred.txt", expected "hello"
+    00204  wrong output: line 66: got "ABCDEFGHI  GHI DEFGHI ABCDEFGHI ", expected "ABCDEFGHI ABCDEFGHI ABCDEFGHI ABCDEFGHI ABCDEFGHI ABCDEFGHI"
+    00206  wrong output: line 4: got "abort = 333", expected "abort = 222"
+    00207  compile error: …/00207.c:6:12: error: variable length arrays are not supporte[d]
+    00213  compile error: …/00213.c:21:6: error: a label inside a statement expression i[s not supported]
+    00218  trap: wasm trap: unreachable
+    00219  wrong output: line 3: got "1", expected "20"
+    00220  wrong output: line 1: got "0068 0065 006C 006C 006F 0024 0024 00E4 00BD 00A0 …
+  ```
+- 00204 (wrong code, two bugs): `va_arg` of a struct whose size is not a multiple of 4 advanced the pointer by the
+  exact size, but the caller pads every slot to 4; and `va_arg(ap, struct S).x` loaded a pointer. Sema takes a
+  member of an rvalue struct by rewriting the base to `*(&base)` with the base's type changed to a pointer to the
+  struct; codegen read `e.type` of the va_arg node as the argument type, so it fetched 4 bytes as a pointer. The
+  va_arg node now carries the named type in its own field (`of`), and the slot size is rounded up to 4.
+- 00218 (wrong code, two bugs): an enum without negative constants is `unsigned int` in GCC and clang, so a
+  bit-field of that enum type zero-extends; ctk-c made it `int`. And a non-void function that falls off its end
+  trapped (`unreachable`); C11 6.9.1p12 makes that undefined only if the caller uses the value, and this test does
+  not, so it now returns 0.
+- 00206 (missing): `#pragma push_macro("X")` / `pop_macro("X")` in the preprocessor.
+- 00187 (missing library): fopen. WASI from ctk-c's hosts has no directories, so `fopen`, `freopen`, `remove`,
+  `rename`, `tmpfile`, `tmpnam` work on an in-memory file system in the library (files live until the program
+  exits), with `fseek`/`ftell` on them.
+- 00220 (harness): the harness read sources as latin1, so UTF-8 string literals were encoded twice. It reads UTF-8
+  now.
+- scanf: the whole family (string and stream sources, d i u o x X p a e f g c s [set] n %%, `*`, widths, all length
+  modifiers), in `libc/src/scanf.c`. Tests `test/libc/scanf.c` (+ `.stdin`) and `files.c`, expected output from
+  gcc + glibc (script 10).
+- Not fixed, explained: 00207 uses a VLA, 00213 a label inside a statement expression (both reported as
+  unsupported by ctk-c); 00219 is `_Generic` on qualified types (ctk-c's types carry no qualifiers, so `const int`
+  selects `int`); 00040 (eight queens, recursive) is slower than 120 s on the interpreter.
+- The allocator bug. `node --test test/*.test.ts` in apps/c after the library work: `ℹ pass 97`, `ℹ fail 3`;
+  native files.c and scanf.c both failed:
+  ```
+  Error: vscan: no register left for a value that cannot be spilled (%1520)
+      at Round.assignColors (…/apps/wasm/src/backend/common/regalloc.ts:623:36)
+  ```
+  A temporary debug print in `assignColors` (removed again) showed the value was a reload used by a `jump` with 18
+  arguments. In `vscan` the loop's back edge passes 18 values to the loop header; the allocator spills some of
+  them, and a spilled value used by an instruction is reloaded right before it. With all of them reloaded before
+  one jump, the reloads (which may not spill again) needed 18+ registers at the same point.
+- Reproducer `apps/wasm/test/regalloc-edges.test.ts`: 24 values updated in a loop, then a call (which clobbers the
+  caller-saved registers so the new values are spilled), the back edge passing all 24. Before the fix:
+  `Error: f0: no register left for a value that cannot be spilled (%318)`.
+- Fix in `regalloc.ts` (`spillNode`): when a spilled value is passed by a single-target jump to a parameter, that
+  parameter is spilled too (an existing mechanism, `spillParam`: each edge stores its argument into the
+  parameter's slot through a reload that lives only up to that store, and uses of the parameter reload from the
+  slot). A spilled parameter whose only remaining uses pass it to itself (a loop leaving it unchanged) is removed,
+  with its argument, from every edge into its block; otherwise the next round sees it live again and its
+  self-arguments need registers at the jump (this was the second failure, `%1825`, after the first half of the
+  fix). `paramSpillable` refuses a parameter that a multi-target terminator passes different arguments, which
+  spillParam cannot store per edge.
+
+### Why
+- The brief allows apps/wasm source changes only for real bugs with a test; failing to allocate a valid function is
+  one, and working around it in the library would leave it for the next large C function.
+
+### What worked
+- After the fix: `node … ra.ts test/libc/scanf.c` → `backend ok`, same for files.c.
+- apps/wasm `npm test` (tsc, then all tests plain and with `TK_CHECKS=1`): `ℹ pass 140`, `ℹ fail 0` both times.
+- apps/c `node --conditions=ctk-source --stack-size=4000 --test test/*.test.ts`: `ℹ pass 100`, `ℹ fail 0`.
+
+### What didn't work
+- My first reproducer (call at the top of the loop) passed before the fix: the values the call crosses were the
+  loop parameters themselves, which the old code already handled by spilling parameters. Moving the call after the
+  updates made it fail as vscan did.
+- The first half of the fix alone gave a new failure on vscan, `(%1825)`, a reload used by a jump and a parameter
+  store: the spilled parameter stayed on the edge as a self-argument. Removing such parameters fixed it.
+
+### What I learned
+- In this allocator, uses of a reload are NO_SPILL; any rewrite that concentrates reloads at one instruction can
+  make a function uncolorable however many slots there are.
+
+### What was tricky to build
+- Removing a parameter means rewriting every edge into its block (`setEdge` with the argument filtered out), and
+  only when nothing but those self-edges uses it.
+
+### What warrants a second pair of eyes
+- `apps/wasm/src/backend/common/regalloc.ts`, `spillNode` and the end of `spillParam`: the parameter-removal path
+  changes the IR shape the emitter sees (fewer params); the spec tests and the 140 apps/wasm tests pass in both
+  builds, but an rv32 path uses the same allocator (its tests are in the same suite and pass).
+
+### What should be done in the future
+- Re-run c-testsuite on all three engines (next step).
+
+### Code review instructions
+- `git show 8f0b862` (allocator + test), `git show 12f446c` (ctk-c fixes, scanf, files, harness).
+- `cd apps/wasm && node --conditions=ctk-source --test test/regalloc-edges.test.ts`.
+
+### Technical details
+- The va_arg slot rule is ctk-c's own: every variadic argument occupies a multiple of 4 bytes, and a struct is
+  copied into the buffer by value. clang's wasm32 ABI passes a variadic struct (not empty, not single-element)
+  through a pointer instead, so the two differ there; it matters only when a variadic function compiled by one
+  receives structs from a caller compiled by the other (not the case for the library's printf/scanf).
+
+## Step 6: c-testsuite on the three engines
+
+After the fixes of Step 5, all 220 single-exec programs of c-testsuite ran on the interpreter, natively and under
+wazero (`scripts/12-c-testsuite.ts`, four jobs, after waiting for a quiet machine). The three engines agree on
+every program that finishes; the only difference is one program the interpreter is too slow for.
+
+### Evidence and commits
+- Command: `node --conditions=ctk-source --stack-size=4000 scripts/12-c-testsuite.ts --work $SCRATCH/cts` (code at
+  12f446c + 8f0b862). Output:
+  ```
+  interp: 216 pass  {"pass":216,"timeout":1,"compile error":2,"wrong output":1}
+    00040  timeout:
+    00207  compile error: …/00207.c:6:12: error: variable length arrays are not supporte[d]
+    00213  compile error: …/00213.c:21:6: error: a label inside a statement expression i[s not supported]
+    00219  wrong output: line 3: got "1", expected "20"
+  native: 217 pass  {"pass":217,"compile error":2,"wrong output":1}   (00207, 00213, 00219 as above)
+  wazero: 217 pass  {"pass":217,"compile error":2,"wrong output":1}   (00207, 00213, 00219 as above)
+  ```
+
+### Noteworthy decisions or failures
+- Every failure is explained and none is wrong code:
+  - 00207: a VLA. ctk-c defines `__STDC_NO_VLA__` (VLAs are optional in C11).
+  - 00213: a label inside a statement expression (a GNU extension), rejected with a message.
+  - 00219: `_Generic(ptr, int *: 1, int * const: 2, default: 20)` with `const int * const ptr`: the controlling
+    type is `const int *`, which matches neither association, so 20; ctk-c's types carry no qualifiers, so `int *`
+    matches. Not fixed: qualifiers on pointee types would touch every type comparison in sema.
+  - 00040 (interpreter only): eight queens by brute force; native and wazero pass it, the interpreter needs more
+    than the 120 s timeout.
+
+### Remaining requirements and next action
+- gcc torture (script 13), then the clang differential, math accuracy, README and design doc.

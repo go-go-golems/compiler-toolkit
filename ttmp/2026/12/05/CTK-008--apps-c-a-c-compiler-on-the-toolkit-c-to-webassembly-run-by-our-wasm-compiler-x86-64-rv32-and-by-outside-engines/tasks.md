@@ -28,7 +28,9 @@
 - [x] Multi-file tests (linking rules, errors)
 - [x] Native engine: WASI host in C (apps/c/native) on apps/wasm's x86-64 backend
 - [x] wazero engine (apps/c/tools/wazero-run), offline build
-- [ ] c-testsuite on three engines (scripts/10-…), failures explained
+- [x] c-testsuite on three engines (scripts/11-corpus.ts, 12-c-testsuite.ts): interp 216, native 217, wazero 217 of 220; the rest explained (VLA, label in a statement expression, _Generic on pointee qualifiers; 00040 too slow for the interpreter)
+- [x] Wrong code from c-testsuite fixed: va_arg struct slots, va_arg of a struct rvalue's member, unsigned enums, falling off a non-void function; push/pop_macro; fopen (in-memory files); scanf
+- [x] apps/wasm register allocator: a jump passing many spilled values (found by scanf natively; fixed with a test)
 - [ ] gcc torture on the interpreter (and native), by category; cheap builtins
 - [ ] Differential testing of programs with our libc against clang (wasm32) + our libc
 - [ ] math accuracy measured against glibc; table in math.c and README

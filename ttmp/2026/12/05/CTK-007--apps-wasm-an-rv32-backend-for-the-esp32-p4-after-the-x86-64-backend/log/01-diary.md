@@ -158,3 +158,138 @@ diaries for every agent; fetch WAMR and wasm3 and add them to phase R0.
 ### Technical details
 - Diaries: A `log/02-…`, B `log/03-…`, C `log/04-…`. The review-fix agent for PRs #2–#4 keeps its diaries in CTK-003,
   CTK-004 and CTK-005.
+
+## Step 3: R0 reviewed, R2 verified, R3 started on a branch that joins them
+
+Agent C (P4 bring-up, R0) and the R2 agent (the RV32 backend) finished. I checked both, then made
+`ctk-007/rv32-board`, which merges R2 and R0, and started R3 there: our images on the board and the first table. Phase
+3 (x86-64) runs in parallel, and the user chose to work on both at once (see CTK-006's diary, Step 5).
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1; overnight: "ik'm going to sleep and was looking for something for you to do wuntil tomorrow  moniing, so do a good job"
+**Assistant interpretation:** Keep the RV32 work moving through the night: verify each stage, then start the next.
+**Inferred user intent:** Results on the board by morning.
+**Commit (code):** c276c68 — "Merge ctk-007/rv32-p4 … into the R3 branch"; 1a4fe9b, cd6e2b2 (the renumbered reference and its note)
+
+### What I did
+- R0 (`ctk-007/rv32-p4`, 72c834c…5e60cc0):
+  - `git diff d477c00...HEAD`: 35 files, all its own (firmware, host driver, results, diary 04, ISA reference); 0
+    deletions outside them.
+  - Its `partitions.csv` is identical to the lab's `firmware/partitions.csv` (diff with comments and spaces removed).
+  - I did not rerun anything on the board.
+- R2 (`ctk-007/rv32-backend`, e82d43b…7df0784): 24 files. Outside `backend/rv32/` and the ticket, the edits are
+  `spec/main.ts`, `spec/rv32emu.ts`, `test/rv32-emu.test.ts`, `tools/rv32-helpers.ts`, the package.json script and
+  dependency, the lock, `packages/rv32`'s `emu.ts` (additions) and a README section.
+  - `npm ci`: exit 0, so the hand-edited lock is consistent.
+  - Root `npm test`: rv32 28/28, toolkit 32/32 twice, wasm 142/142 twice.
+  - `npm run spec:rv32-emu` (23:59:43–00:00:02): v1 18830 passed, 0 failed, 430 skipped, 0 refused; v2 27343, 0,
+    602, 1 refused. These are the interpreter's counts.
+- `ctk-007/rv32-board` from 7df0784: `git merge --no-ff ctk-007/rv32-p4` had no conflicts. I renumbered the ISA probe
+  doc 01 → 03 (01 is the legalization's, 02 R2's runtime ABI). After `npm ci`, `npm test` passed with the same counts.
+- R3 diary `log/06-diary-rv32-on-the-board.md` (ed6baf6); the R3 agent was briefed with the board rules: lease, app
+  flash only, identical partitions, no `--force`, and stop if the board wedges, since nobody can power-cycle it
+  overnight.
+
+### Why
+- R3 needs both the backend and the board tools.
+- I verified R2's spec claim before building on it.
+
+### What worked
+- R2's counts reproduced exactly.
+
+### What didn't work
+- `grep -rl … --include=*.md --include=*.ts …` in zsh: `(eval):1: no matches found: --include=*.md`. The unquoted
+  globs aborted the pipeline, so the renumbering commit c276c68 went in without its link updates. Fixed in 1a4fe9b
+  with quoted patterns.
+- The link fix touched diary 04, another agent's file, so I added an attributed note there (cd6e2b2).
+
+### What I learned
+- In zsh, quote every glob passed as an argument.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- R2's cycle-model numbers (geomean 1.28× gcc over eight benchmarks) are the agent's; I did not rerun
+  `61-rv32-bench.ts`. R3 measures on the board and compares with the model.
+
+### What should be done in the future
+- R4 after R3: bounds-check elimination (phase 3's IR passes may carry over), offset folding into load and store
+  immediates, and the binary_trees instruction count (2.8× gcc).
+
+### Code review instructions
+- `git -C …/rv32-board log --oneline 7df0784..ed6baf6`.
+
+### Technical details
+- N/A
+
+## Step 4: R3 verified on the board, the result: ours 1.25× native against WAMR AOT's 1.60×
+
+R3 is done (diary 06, Steps 1–9, branch `ctk-007/rv32-board` at 3b01897). The firmware runs our backend's images. On
+the board, ours is 1.25× native (geometric mean over 13 benchmarks) against WAMR AOT's 1.60×, so 0.79× WAMR, and
+faster than WAMR on 11 of 13. The whole spec suite ran on the board, with 2 failures per suite, both `memory_grow`'s
+50 MiB grow on a 32 MiB board. I reran the tests and a board session of my own, and both agree.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1 and Step 3.
+**Assistant interpretation:** Verify R3's board results before reporting them or building on them.
+**Inferred user intent:** "competitive with wazero WASM to riscv32 compiler": on the P4 the comparison is WAMR AOT.
+**Commit (code):** N/A (verification)
+
+### What I did
+- `ctk-007/rv32-board` at 3b01897, clean.
+- `npm test` (the agent had not rerun it after its last changes): rv32 28/28, toolkit 32/32 twice, wasm 142/142
+  twice.
+- `scripts/72-r3-firmware.sh engines` (incremental build), then `p4.ts ours-build`: 13 images.
+- Board session 1, lease `coordinator` 01:31:29–01:32:12:
+  - `72-r3-firmware.sh engines --flash`: "Wrote 811376 bytes … at 0x00010000", "Hash of data verified";
+  - `npm run spec:rv32-board -- v2 i32 i64 traps linking`: "v2: 1031 passed, 0 failed, 4 skipped … scripts failing:
+    none".
+- Board session 2, lease 01:32:22–01:33:53: flashed again, then `p4.ts ours NAME N 1 5` and `p4.ts engine wamr-aot
+  NAME N 1 5`. Median Mcycles, mine (the agent's table), checksums agree in every run:
+
+  | | ours | WAMR AOT |
+  |---|---:|---:|
+  | fib 48 | 451.4 (451.4) | 1068.0 (1068.3) |
+  | quicksort 58 | 464.6 (464.7) | 880.6 (880.6) |
+  | xorshift64 10M | 411.5 (411.5) | 366.3 (366.3) |
+
+  Our cycle counts vary by under 0.1 % between runs, so the board measures far more precisely than the laptop.
+
+### Why
+- The board numbers are the result the user asked for: they decide whether the RV32 compiler is competitive.
+
+### What worked
+- Every board number reproduced.
+
+### What didn't work
+- My first board session ran the benchmarks as `$P ours …` with `P="node --conditions=ctk-source …"`. zsh does
+  not split the parameter, so each failed with `(eval):1: no such file or directory: node --conditions=ctk-source
+  apps/wasm/p4/host/p4.ts`. The second session used a shell function.
+- The first command after the reset (`p4.ts info`) got `#ERR unknown command: ÿ`: a 0xFF byte on the line after
+  reset. It was harmless; later commands worked.
+
+### What I learned
+- zsh: use functions, not parameters, for commands with arguments (the third word-splitting slip tonight).
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- The R3 agent recorded a slip (diary 06): it started a full v2 spec run, an incremental `ninja -j4` and a
+  3-script check 33 s after the phase 3 agent took the timing lock for its final table (2026-12-06-f). That table
+  may be perturbed. My spot check of five benchmarks agreed within 3 % on the geometric mean (CTK-006 diary,
+  Step 7). I rerun the whole table on a quiet machine (CTK-006 diary, next step).
+- The cycle model overestimates the f64 benchmarks by 1.64–2.02×: the model runs the toolchain's libgcc soft-float,
+  while the board calls the ROM's.
+
+### What should be done in the future
+- R4: phase 3's IR passes (check elimination, unrolling) in the RV32 pipeline; i64 multiply (xorshift64, where we
+  lose to WAMR); fannkuch, crc32 and sha256; the model's f64 helper costs.
+- The vault report for CTK-006's phase 4 (RV32), which covers R0–R3.
+
+### Code review instructions
+- The table: `apps/wasm/bench/results/2026-12-06-picocalc-p4-ours.md` on `ctk-007/rv32-board`.
+
+### Technical details
+- N/A

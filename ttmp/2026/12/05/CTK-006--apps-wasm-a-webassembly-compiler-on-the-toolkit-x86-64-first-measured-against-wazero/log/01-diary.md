@@ -302,3 +302,191 @@ and the RV32 backend start from one tree.
 
 ### Technical details
 - Branch heads merged: rv32-legalize 82e704a, rv32-plan a7dc539, rv32-pkg 59d897b.
+
+## Step 5: The pull request for the wasm compiler; main merged in; phase 3 and R2 started
+
+After PRs #2–#4 were merged, the user asked for a pull request for the wasm compiler. I merged main into
+`ctk-006/wasm` instead of rebasing, because three branches are being worked on from it: `ctk-006/phase3`,
+`ctk-007/rv32-backend`, and the older `ctk-007/rv32-p4`. I also added the new workspaces to the root README, validated
+everything, pushed, and opened the PR. Before that, at the user's choice, phase 3 and R2 were started in parallel from
+d477c00.
+
+### Prompt Context
+**User prompt (verbatim):** "PR wasm compiler x86-64"
+**Assistant interpretation:** Open a pull request into main for the `ctk-006/wasm` branch: phases 0–2 of the wasm compiler, with the finished CTK-007 parts it already contains.
+**Inferred user intent:** Get the x86-64 compiler into main so later work starts from main.
+**Commit (code):** 505c4d3 — "Merge origin/main (PRs #2-#4 …) into ctk-006/wasm"; bee477e — "README: list apps/tensor, apps/typed, apps/wasm and packages/rv32"
+
+### What I did
+- Earlier, asked "both in parallel?", the user answered "Both in parallel (Recommended)". I created the diaries
+  (d477c00) and two worktrees from d477c00, and briefed two agents: phase 3 (`ctk-006/phase3`, diary `04-`) and R2
+  (`ctk-007/rv32-backend`, CTK-007 diary `05-`).
+- `git merge --no-ff --no-commit origin/main`: `CONFLICT (content): Merge conflict in package-lock.json`, nothing else.
+  Took main's lock and ran `npm install --package-lock-only`. The lock now holds six workspaces: apps/query,
+  apps/tensor, apps/typed, apps/wasm, packages/rv32 and packages/toolkit. The toolkit merged without conflicts:
+  `b.branch` from this branch; the matched value in `when`/`to`, as-patterns and `b.origin` from main.
+- Validation, each heavy step after the timing-marker wait:
+  - `npm ci`, then root `npm test`: rv32 27/27; toolkit 36/36 in both modes; query 36/36 and 4/4; tensor 31/31;
+    typed 35/35; wasm 117/117 in both modes.
+  - `npm run spec`: v1 18830 passed, 0 failed, 430 skipped, 0 refused with another message; v2 27343, 0, 602,
+    1 refused.
+  - `npm run spec:native`: v1 18830 / 0 / 430, 1 refused (`elem:353`); v2 27343 / 0 / 602, 2 refused (`bulk:221`,
+    `select:324`). Same as phase 2 (backend diary Step 8).
+  - `npm run spec:rv32`: the interpreter's counts.
+  - `npm run spec:native -- --checked` (23:30:54–23:31:17, after the phase 3 table's marker was gone, load 2.03):
+    v1 18830 / 0 / 430, 1 refused; v2 27343 / 0 / 602, 2 refused.
+- Root README: added rows for apps/tensor, apps/typed, apps/wasm and packages/rv32.
+
+### Why
+- Merging rather than rebasing keeps the hashes the three branches started from.
+
+### What worked
+- All validation reproduced the counts recorded at phase 2.
+
+### What didn't work
+- My first validation loop ran `npm run $s` with `s="spec:native -- --checked"`. zsh does not split an unquoted
+  parameter into words, so npm was asked for a script with that whole name. The grep filtered out the error, and the
+  run printed no counts. Reran it as a literal command.
+- My `npm run spec:rv32` (23:16:19–23:16:28) overlapped the start of the phase 3 agent's full table (marker set at
+  23:16:23). My wait check passed 4 s before the marker appeared. I told the agent which of its first measurements
+  might be affected.
+- In the Tix README row, I first wrote "fusion, tiling and scheduling as rewrite rules" without checking. Tix's README
+  says the kernel variants are tilings chosen by a launch rule at run time, so I rewrote the row before committing.
+
+### What I learned
+- The wait check cannot exclude a session that starts after it passes. A heavy run of a few seconds can still overlap
+  the first benchmark of a table.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- The PR contains packages/rv32 and the RV32 legalization as well as the x86-64 compiler. The two branches made from
+  this one depend on them, and they are finished and tested. The PR body says so.
+
+### What should be done in the future
+- Merge `ctk-007/rv32-p4` (the P4 bring-up) after review, in a later PR. Its reference doc is numbered 01, like the
+  legalization's; renumber it on merge.
+
+### Code review instructions
+- `git show 505c4d3 --stat`; `git diff origin/main...ctk-006/wasm --stat`.
+
+### Technical details
+- N/A
+
+## Step 6: PR #5 opened; its CI needed the spec suite
+
+PR #5 (https://github.com/go-go-golems/compiler-toolkit/pull/5) was opened from `ctk-006/wasm` at 8a2b54c. Its first
+CI run failed, and one workflow step fixed it (e0413be). After that, both jobs pass and GitHub reports `MERGEABLE CLEAN`.
+
+### Evidence and commits
+- Run 47608644736: `test (24)` failed in "Tests of every workspace", `test (22)` cancelled. Every test that reads a
+  spec script failed with `Error: ENOENT: no such file or directory, open
+  '/home/runner/go/pkg/mod/github.com/tetratelabs/wazero@v1.9.0/internal/integration_test/spectest/v1/testdata/address.json'`.
+  `src/spec/runner.ts` finds the suite through `go env GOMODCACHE`. Go is on the runner, but the module had never
+  been downloaded.
+- Fix e0413be: a step `go mod download github.com/tetratelabs/wazero` in `apps/wasm/bench/wazero`, checked against
+  that module's `go.sum`. Tried locally first with `GOMODCACHE` set to an empty directory: 3,103 v1 and 6,052 v2
+  files, 85 MB.
+- Run 47608886630: `test (22) success`, `test (24) success`.
+
+### Noteworthy decisions or failures
+- My first wait for CI exited at once: `gh pr checks` printed "no checks reported" before the run existed, and my
+  loop took that as finished. `gh run watch <id> --exit-status` is the reliable wait.
+
+### Remaining requirements and next action
+- The user reviews and merges PR #5. The CTK-008 C compiler is branched from e0413be.
+
+## Step 7: Phase 3 verified and merged into PR #5's branch
+
+The phase 3 agent finished (diary `04-diary-phase-3-optimizer.md`, Steps 1–12): ours went from 1.25× to 1.11× native
+and the checked build from 1.52× to 1.17×; against wazero's compiler, ours is now 0.53×. I reran its gates and
+timed five benchmarks myself, then merged `ctk-006/phase3` into `ctk-006/wasm`, so PR #5 now holds phases 0–3.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 5 ("PR wasm compiler x86-64"); overnight, see CTK-008's diary Step 1.
+**Assistant interpretation:** Verify phase 3; since PR #5 is the x86-64 compiler, its optimizer belongs in it.
+**Inferred user intent:** One reviewable PR with the x86-64 compiler as it stands.
+**Commit (code):** 341cf43 — "Merge ctk-006/phase3: the optimizer …"; 34d6479 (tasks)
+
+### What I did
+- On `ctk-006/phase3` at 4aef791, clean (40 files; outside `opt/`, `x64/`, `common/` and the ticket: `compile.ts`,
+  `legalize.ts`, `ir.ts`, `runtime.ts`, `spec/{main,native,runner}.ts`, tests, results):
+  - root `npm test`: rv32 27/27, toolkit 32/32 twice, wasm 138/138 twice;
+  - `npm run spec:native` and `-- --checked`: v1 18830 / 0 / 430, 1 refused; v2 27343 / 0 / 602, 2 refused;
+    `npm run spec`: v1 0 refused, v2 1 refused;
+  - after `npm run bench:build`, `06-quick-checksums.sh` from the repository root: all 13 benchmarks `ok` in both
+    builds.
+- Spot check under `~/.cache/ctk-timing.active` (00:52:47–00:55:59, load 2.88 at the start and 2.39 at the end; a
+  process named `MainThread` was at 100 % at the start): `run.ts --no-build --only
+  matmul,jacobi2d,sha256,nbody,chacha20 --engines native,native-novec --extra ours=… --extra ours-checked=…
+  --no-write`. Ratios to native, mine (agent's table):
+
+  | | ours | ours-checked |
+  |---|---:|---:|
+  | matmul | 1.76 (1.60) | 1.62 (1.63) |
+  | nbody | 1.18 (1.17) | 1.23 (1.36) |
+  | sha256 | 1.14 (1.15) | 1.15 (1.20) |
+  | chacha20 | 1.34 (1.36) | 1.38 (1.42) |
+  | jacobi2d | 2.03 (1.93) | 1.96 (1.88) |
+  | geometric mean | 1.45 (1.41) | 1.44 (1.48) |
+
+  Rows agree within 10 %, and the geometric means within 3 %.
+- Merge into `ctk-006/wasm` without conflicts. Afterwards: `npm ci`; root `npm test` (toolkit 36/36 twice, query,
+  tensor, typed, wasm 138/138 twice, rv32 27/27); `spec:native`, `-- --checked` and `spec:rv32` with the same counts.
+- `tasks.md`: phases 0 and 3 ticked. Phase 0 had been done since Step 3 but its box was never ticked.
+
+### Why
+- PR #5 is "the wasm compiler x86-64"; the optimizer is part of it, and one PR is simpler to merge than a stack.
+
+### What worked
+- Every gate reproduced.
+
+### What didn't work
+- `bash …/06-quick-checksums.sh` run from `apps/wasm`: `line 11: apps/wasm/bench/out/bench-native: No such file or
+  directory`. The script expects the repository root, as its header says; I reran it from there.
+
+### What I learned
+- N/A
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- The correctness of check elimination and address folding rests on the range analysis. `checks.test.ts` and
+  `fold.test.ts` include addresses that wrap modulo 2^32, and the spec suite passes in both builds.
+
+### What should be done in the future
+- Phase 3's remaining items, as ranked in diary 04, Step 12: chacha20's spill choice and live-range splitting, branch
+  refinement in ranges, versioning against variable bounds, LICM, BMI as an option.
+- The phase 3 vault report.
+
+### Code review instructions
+- `git diff 99a87c6..341cf43 --stat`.
+
+### Technical details
+- N/A
+
+## Step 8: CI after the phase 3 merge: ETXTBSY in parallel native tests
+
+PR #5's CI failed on node 22 after the phase 3 merge (run 47615649448; node 24 passed). It was a race in building the
+native test host, not a compiler failure. Fixed in cf87bdb; run 47615875507 passes on both versions, and GitHub
+reports `MERGEABLE CLEAN`.
+
+### Evidence and commits
+- `not ok 18 - layout: same outcomes natively, both builds`: `layout:1 module: no reply: spawnSync
+  …/apps/wasm/out/native/ctkw-host ETXTBSY` (and five more). node's test runner runs test files in parallel
+  processes. Each calls `buildHost`, which compiled `ctkw-host` and `libctkwasm.so` in place when missing, so on a
+  fresh checkout one process could execute the host while another was still writing it. Phase 3 added native test
+  files, which made the race likely.
+- Fix: `native/build.ts` `ccTo`: `cc -o NAME.PID.tmp`, then `renameSync` to NAME.
+- Reproduction, with `rm -rf out/native` before each `node --conditions=ctk-source --test test/*.test.ts`:
+  without the fix 2, 2 and 1 failures in three runs; with it 138/138 three times and no `.tmp` file left.
+
+### Noteworthy decisions or failures
+- `gh pr edit 5 --title … --body-file …` failed with `GraphQL: Projects (classic) is being deprecated …
+  (repository.pullRequest.projectCards)`, leaving the old title. `gh api -X PATCH repos/…/pulls/5 -f title=… -F
+  body=@file` worked.
+
+### Remaining requirements and next action
+- The other branches made from `ctk-006/wasm` (`ctk-007/rv32-board`, `ctk-008/c`) get the fix when they are merged.

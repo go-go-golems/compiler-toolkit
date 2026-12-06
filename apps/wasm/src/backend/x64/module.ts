@@ -3,7 +3,8 @@
 // pool, and the module descriptor the runtime instantiates from (native/runtime.h: ctkw_module). The descriptor and
 // the context layout are the runtime ABI (../abi.ts).
 
-import type { Fn, Module } from '@go-go-golems/compiler-toolkit';
+import { tk } from '@go-go-golems/compiler-toolkit';
+import type { AnyValue, Fn, Module } from '@go-go-golems/compiler-toolkit';
 import type { Features, FuncType, Instr, ValType, WasmModule } from '../../module.ts';
 import { funcTypes, importCount } from '../../module.ts';
 import { ABI_VERSION, CTX } from '../abi.ts';
@@ -11,9 +12,11 @@ import type { Layout } from '../abi.ts';
 import { allocate } from '../common/regalloc.ts';
 import type { Allocation } from '../common/regalloc.ts';
 import { splitCriticalEdges } from '../common/edges.ts';
-import { emitFunction, R } from './emit.ts';
+import { coalesceSlots } from '../common/slots.ts';
+import { MEMSIZE_REG, emitFunction, R } from './emit.ts';
+import type { Target } from '../common/target.ts';
 import type { ModuleEmitContext } from './emit.ts';
-import { x64Target } from './target.ts';
+import { GPRS, x64Target } from './target.ts';
 import { FLOAT_ARGS, INT_ARGS } from './ir.ts';
 import { clsOfType, resultsInMemory } from './select.ts';
 
@@ -36,6 +39,8 @@ export interface FunctionStats {
   name: string;
   values: number;
   alloc: Allocation;
+  /** spill slots after coalescing (common/slots.ts; `alloc.slots` is the count before) */
+  slots: number;
 }
 
 const TYPE_CODE: Record<string, number> = { i32: 0x7f, i64: 0x7e, f32: 0x7d, f64: 0x7c, v128: 0x7b, funcref: 0x70, externref: 0x6f };
@@ -64,6 +69,53 @@ function constExpr(e: Instr[]): [number, bigint] {
     default:
       return [op, BigInt(i.x!)];
   }
+}
+
+/** the target for functions that keep memory 0's size in r14 (not allocatable there) */
+const pinnedTarget: Target = {
+  ...x64Target,
+  classes: [{ name: 'g', regs: GPRS.filter(r => r !== MEMSIZE_REG), scratch: 'r11' }, x64Target.classes[1]],
+};
+const CHECKS: ReadonlySet<string> = new Set(['memcheck', 'memchecks', 'inbounds', 'brinb']);
+/** whether a function has bounds checks in a loop: then it keeps the memory size in a register */
+function checksInLoops(f: Fn<any>): boolean {
+  const lp = tk.std.loops(f);
+  return (f.values() as AnyValue[]).some(v => CHECKS.has(v.kind) && lp.depthOf(v.block!) > 0);
+}
+
+const weight = (lp: ReturnType<typeof tk.std.loops>, v: AnyValue): number => 10 ** Math.min(lp.depthOf(v.block!), 6);
+/** spill code weighted by loop depth (10 per level): what an allocation costs in stores and reloads */
+function spillCost(f: Fn<any>): number {
+  const lp = tk.std.loops(f);
+  let c = 0;
+  for (const v of f.values() as AnyValue[]) if (v.kind === 'spill' || v.kind === 'reload') c += weight(lp, v);
+  return c;
+}
+/** a copy of a function of the machine IR, with its precolored registers (tk.regs is not a side table clone copies) */
+function cloneFn(f: Fn<any>): Fn<any> {
+  const g = f.module!.clone().fn(f.name) as Fn<any>;
+  const a = [...f.params, ...f.values()] as AnyValue[],
+    b = [...g.params, ...g.values()] as AnyValue[];
+  a.forEach((v, i) => {
+    const r = tk.regs.get(v);
+    if (r !== undefined) tk.regs.set(b[i], r);
+  });
+  return g;
+}
+/**
+ * Whether keeping the memory size in r14 pays: a check in a register instead of with a memory operand saves a load,
+ * which is worth less than the spill code one register fewer may cost. Both allocations are tried on copies; the
+ * register is pinned when the extra spill code (weighted by loop depth) is at most half the checks' weight.
+ */
+function pinPays(f: Fn<any>): boolean {
+  const lp = tk.std.loops(f);
+  let checks = 0;
+  for (const v of f.values() as AnyValue[]) if (CHECKS.has(v.kind)) checks += weight(lp, v);
+  const pinned = cloneFn(f),
+    free = cloneFn(f);
+  allocate(pinned, pinnedTarget);
+  allocate(free, x64Target);
+  return spillCost(pinned) - spillCost(free) <= checks / 2;
 }
 
 /** Emit the module: `x64` is the selected machine IR, `m` the decoded module. */
@@ -117,9 +169,11 @@ export function emitModule(m: WasmModule, x64: Module<any>, layout: Layout, opts
     if (!f) throw new Error(`no machine function for function ${i}`);
     splitCriticalEdges(f);
     const n = f.size;
-    const alloc = allocate(f, x64Target);
-    stats.push({ name: f.name, values: n, alloc });
-    text.push(...emitFunction(f, funcSymbol(i), alloc.slots, ctx).lines);
+    const pinMemsize = checksInLoops(f) && pinPays(f);
+    const alloc = allocate(f, pinMemsize ? pinnedTarget : x64Target);
+    const { slots } = coalesceSlots(f, alloc.slots);
+    stats.push({ name: f.name, values: n, alloc, slots });
+    text.push(...emitFunction(f, funcSymbol(i), slots, ctx, { pinMemsize }).lines);
   });
 
   // array entries of exported functions, and the C symbols

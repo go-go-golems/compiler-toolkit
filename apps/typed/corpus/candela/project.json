@@ -1,0 +1,16 @@
+{
+  "title": "Candela gallery",
+  "about": [
+    "Candela's path-tracing kernel and the gallery's 18 scene sections as Typed source",
+    "(ds-js-os b19062b, through the compiler workbench's corpus/candela-gallery)."
+  ],
+  "sources": [
+    "types.typed",
+    "math.typed",
+    "kernel.typed",
+    "scenes.typed",
+    "glue.typed"
+  ],
+  "pipeline": "O2",
+  "inputsFrom": "candela"
+}

@@ -175,19 +175,40 @@ export const when = (pred: (fn: Fn<any>) => unknown, pass: Applicable): Combinat
   });
 };
 
-/** run each alternative on a clone of the module and keep the one with the lowest cost */
-export const choose = (alternatives: Applicable[], cost: (m: Module<any>) => number): Combinator => {
+/**
+ * run each alternative on a clone of the module and keep the one with the lowest cost; with { per: 'fn' }, keep the
+ * cheapest alternative of each function by cost(fn), as the functions of a module are independent
+ */
+export function choose(alternatives: Applicable[], cost: (m: Module<any>) => number, opts?: { per?: 'module' }): Combinator;
+export function choose(alternatives: Applicable[], cost: (f: Fn<any>) => number, opts: { per: 'fn' }): Combinator;
+export function choose(
+  alternatives: Applicable[],
+  cost: ((m: Module<any>) => number) | ((f: Fn<any>) => number),
+  { per = 'module' }: { per?: 'module' | 'fn' } = {},
+): Combinator {
   alternatives.forEach(p => check(p, 'tk.choose(…)'));
-  return new Combinator('choose', target => {
+  if (per !== 'module' && per !== 'fn') throw new TypeError(`tk.choose(…): per is 'module' or 'fn', got ${describe(per)}`);
+  return new Combinator(per === 'fn' ? 'choose(per fn)' : 'choose', target => {
     if (!(target instanceof Module)) throw new TypeError('tk.choose(…) works on a module: it clones it once per alternative');
+    if (per === 'fn') {
+      target._writable();
+      const clones = alternatives.map(p => ({ name: p.name, m: p.applyTo(target.clone()) as Module<any> }));
+      for (const { name: fn } of target.fns) {
+        const costs = clones.map(c => ({ name: c.name, cost: (cost as (f: Fn<any>) => number)(c.m.fn(fn)) }));
+        const best = costs.reduce((a, b, k) => (b.cost < costs[a].cost ? k : a), 0);
+        withBy('choose', () => target.adopt(clones[best].m, [fn]));
+        target.choices.push({ fn, picked: costs[best].name, costs });
+      }
+      return target;
+    }
     const tried = alternatives.map((p, i) => {
       const m = target.clone();
       p.applyTo(m);
-      return { i, name: p.name, m, cost: cost(m) };
+      return { i, name: p.name, m, cost: (cost as (m: Module<any>) => number)(m) };
     });
     const best = tried.reduce((a, b) => (b.cost < a.cost ? b : a));
     withBy('choose', () => target.adopt(best.m));
     target.choices.push({ picked: best.name, costs: tried.map(t => ({ name: t.name, cost: t.cost })) });
     return target;
   });
-};
+}

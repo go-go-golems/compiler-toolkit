@@ -170,11 +170,13 @@ export interface RunOptions {
   legalize?: readonly string[];
   /** how a module is compiled: runtime.ts's compile (the IR interpreter) unless an engine gives its own */
   compile?: (bytes: Uint8Array, features: Features) => Compiled;
+  /** the directory of the script and its modules (default: the suite's, specDir) */
+  dir?: string;
 }
 
 /** Run one script; never throws for a failing assertion. */
 export function runScript(name: string, opts: RunOptions): ScriptResult {
-  const dir = specDir(opts.suite);
+  const dir = opts.dir ?? specDir(opts.suite);
   const features = FEATURES[opts.suite];
   const script = JSON.parse(readFileSync(join(dir, `${name}.json`), 'utf8')) as { commands: Command[] };
   const r: ScriptResult = { name, passed: 0, failed: 0, skipped: 0, mismatches: 0, failures: [], notes: [] };

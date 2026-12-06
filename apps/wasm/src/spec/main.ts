@@ -6,7 +6,9 @@
 //   npm run spec -- -v …              print each failure; --notes prints message mismatches and skipped commands
 //   npm run spec -- --legalize bounds  run every module after a legalization (backend/legalize.ts)
 //   npm run spec -- --native …        compile every module to x86-64 and run the scripts natively (out/native/);
-//                                     --checked with explicit bounds checks, --jobs N links at a time (default 4)
+//                                     --checked with explicit bounds checks, --jobs N links at a time (default 4),
+//                                     --no-opt without the IR optimizations; every compile runs tk.std.verifySSA
+//                                     (--no-verify skips it)
 //   npm run spec -- --rv32-emu …      compile every module to RV32 and run the scripts on packages/rv32's emulator
 //   npm run spec -- --rv32-board …    compile every module to RV32 and run the scripts on the ESP32-P4 over its serial
 //                                     console (apps/wasm/p4: the p4wasm firmware's runtime; take the board lease first)
@@ -28,6 +30,8 @@ const legalize: string[] = [];
 for (let i = argv.indexOf('--legalize'); i >= 0; i = argv.indexOf('--legalize', i + 1)) legalize.push(...argv[i + 1].split(','));
 const native = argv.includes('--native');
 const checked = argv.includes('--checked');
+const verify = !argv.includes('--no-verify');
+const opt = !argv.includes('--no-opt');
 const rv32emu = argv.includes('--rv32-emu');
 const rv32board = argv.includes('--rv32-board');
 const port = rv32board ? openBoard() : null;
@@ -58,7 +62,7 @@ for (const suite of suites) {
     let r: ScriptResult;
     try {
       r = native
-        ? await runScriptNative(name, { suite, verbose, checked, work: join(work, checked ? 'checked' : 'plain'), libDir: work, host, jobs })
+        ? await runScriptNative(name, { suite, verbose, checked, work: join(work, checked ? 'checked' : 'plain'), libDir: work, host, jobs, verify, opt })
         : rv32emu
           ? runScriptRv32Emu(name, { suite, verbose })
           : port

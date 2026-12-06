@@ -22,6 +22,9 @@ jobs:
           node-version: ${{ matrix.node }}
       - name: Install the workspaces
         run: npm ci
+      - name: The WebAssembly spec suite that apps/wasm tests against (wazero's converted copy, into the Go module cache; checked against go.sum)
+        working-directory: apps/wasm/bench/wazero
+        run: go mod download github.com/tetratelabs/wazero
       - name: Tests of every workspace (the toolkit's type check, then its tests on the sources, checks off and on)
         run: npm test
       - name: The toolkit built (dist/), its declarations type-checked by the tests, the tests run on it

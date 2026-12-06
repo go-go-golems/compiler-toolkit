@@ -3,7 +3,8 @@
 // equality-saturation one later) take rule sets; the rules do not know how they are driven.
 //
 // Pattern syntax: op(p, …) matches an op and its arguments; a bare name binds any value (the same name twice must be
-// the same value; _ matches anything); `const 0` matches an op whose single attribute is 0; `const c` binds it to c.
+// the same value; _ matches anything); `const 0` matches an op whose single attribute is 0; `const c` binds it to c;
+// `x@p` matches p and binds the value it matched to x (as `s@select(j@join(E, F))`).
 
 import { TkError, strict, didYouMean, describe } from './diag.ts';
 import { IR, Value, makeBuilder } from './ir.ts';
@@ -13,7 +14,7 @@ import type { BuilderOf, Shape, Val } from './types.ts';
 
 function tokenize(text: string): string[] {
   const out: string[] = [];
-  const re = /\s*(-?0x[0-9a-fA-F]+|-?\d+|[A-Za-z_][\w.]*|[(),])/y;
+  const re = /\s*(-?0x[0-9a-fA-F]+|-?\d+|[A-Za-z_][\w.]*|[(),@])/y;
   let m: RegExpExecArray | null;
   re.lastIndex = 0;
   while (re.lastIndex < text.length) {
@@ -27,10 +28,13 @@ function tokenize(text: string): string[] {
   return out;
 }
 
-/** a parsed pattern: an op with its argument patterns (null: any arguments) and an attribute test, or a variable */
+/**
+ * a parsed pattern: an op with its argument patterns (null: any arguments), an attribute test and the name its value is
+ * bound to (`as`, from `x@op(…)`), or a variable
+ */
 export type Pattern =
-  | { op: string; args: Pattern[] | null; attr?: { lit: number } | { bind: string }; var?: undefined }
-  | { var: string; op?: undefined; args?: undefined; attr?: undefined };
+  | { op: string; args: Pattern[] | null; attr?: { lit: number } | { bind: string }; as?: string; var?: undefined }
+  | { var: string; op?: undefined; args?: undefined; attr?: undefined; as?: undefined };
 
 /** parse a pattern against an IR: { op, args?, attr? } | { var } */
 export function parsePattern(text: string, ir: IR<any>): Pattern {
@@ -47,6 +51,15 @@ export function parsePattern(text: string, ir: IR<any>): Pattern {
   const one = (): Pattern => {
     const w = t[i++];
     if (w === undefined) fail('it ends too early');
+    if (t[i] === '@') {
+      // `x@p`: the value p matches is bound to x
+      if (ir.ops.has(w) || isNum(w) || w === '_') fail(`'${w}@…' binds a name: '${w}' is not one`);
+      i++;
+      const p = one();
+      if (!p.op) return fail(`'${w}@…' needs an op pattern after the @`);
+      if (p.as) fail(`'${w}@${p.as}@…' binds two names to one value`);
+      return { ...p, as: w };
+    }
     if (t[i] === '(') {
       const op = opOf(w);
       i++;
@@ -87,6 +100,7 @@ export function parsePattern(text: string, ir: IR<any>): Pattern {
 
 function vars(p: Pattern, out: Set<string> = new Set()): Set<string> {
   if (p.var && p.var !== '_') out.add(p.var);
+  if (p.as) out.add(p.as);
   if (p.attr && 'bind' in p.attr) out.add(p.attr.bind);
   for (const a of p.args ?? []) vars(a, out);
   return out;
@@ -101,6 +115,11 @@ export function match(p: Pattern, v: Value<any>, env: Map<string, unknown> = new
     return env;
   }
   if (v.kind !== p.op) return null;
+  if (p.as) {
+    if (env.has(p.as)) {
+      if (env.get(p.as) !== v) return null;
+    } else env.set(p.as, v);
+  }
   if (p.attr) {
     const a = v.attrs[v.op.attrNames[0]];
     if ('lit' in p.attr) {
@@ -117,8 +136,9 @@ export function match(p: Pattern, v: Value<any>, env: Map<string, unknown> = new
 }
 
 /**
- * What a rule's lambdas receive: the pattern's variables, each bound to a value (`x`) or to an attribute (`c` of
- * `const c`). Patterns are strings, so the types cannot tell which: narrow with v.is(…) where it matters.
+ * What a rule's lambdas receive: the pattern's variables, each bound to a value (`x`, and `s` of `s@select(x)`) or to
+ * an attribute (`c` of `const c`). Patterns are strings, so the types cannot tell which: narrow with v.is(…) where it
+ * matters.
  */
 export type Bindings = { readonly [name: string]: any };
 
@@ -128,8 +148,8 @@ export interface Rule<S extends Shape = any> {
   text: string | null;
   pattern: Pattern | null;
   vars: Set<string>;
-  when: ((b: Bindings) => unknown) | null;
-  to: ((b: Bindings, builder: BuilderOf<S>) => Value<S> | null | undefined | void) | null;
+  when: ((b: Bindings, matched: Val<S>) => unknown) | null;
+  to: ((b: Bindings, builder: BuilderOf<S>, matched: Val<S>) => Value<S> | null | undefined | void) | null;
 }
 
 /** the bindings a rule's lambdas see: a proxy that names the pattern's variables when a lambda asks for another */
@@ -177,13 +197,16 @@ export class RuleSet<S extends Shape = any> {
     r.vars = vars(r.pattern);
     return this;
   }
-  /** a condition on the bindings: the rule fires only where it holds */
-  when(f: (b: Bindings) => unknown): this {
+  /** a condition on the bindings and the matched value: the rule fires only where it holds */
+  when(f: (b: Bindings, matched: Val<S>) => unknown): this {
     this._need('when').when = f;
     return this;
   }
-  /** the replacement: a value (an existing one, or one made with the builder), or nothing to leave the value */
-  to(f: (b: Bindings, builder: BuilderOf<S>) => Value<S> | null | undefined | void): this {
+  /**
+   * the replacement: a value (an existing one, or one made with the builder), or nothing to leave the value; the
+   * third argument is the matched value, whose attributes a pattern binds only for an op with exactly one
+   */
+  to(f: (b: Bindings, builder: BuilderOf<S>, matched: Val<S>) => Value<S> | null | undefined | void): this {
     const r = this._need('to');
     if (typeof f !== 'function')
       throw new TypeError(`rule ${r.name}: .to(…) takes (bindings, builder) => value, got ${describe(f)}`);
@@ -225,8 +248,10 @@ export function fire<S extends Shape>(rule: Rule<S>, v: Value<S>, by: string): V
   const env = match(rule.pattern, v);
   if (!env) return null;
   const b = bindingsOf(rule, env);
-  if (rule.when && !rule.when(b)) return null;
-  const out: unknown = withBy(by, () => rule.to!(b, makeBuilder(v.ir, v.fn, v.block, { before: v, origin: [v], by })));
+  if (rule.when && !rule.when(b, v as Val<S>)) return null;
+  const out: unknown = withBy(by, () =>
+    rule.to!(b, makeBuilder(v.ir, v.fn, v.block, { before: v, origin: [v], by }) as BuilderOf<S>, v as Val<S>),
+  );
   if (out === undefined || out === null || out === v) return null;
   if (!(out instanceof Value)) throw new TypeError(`rule ${rule.name}: .to(…) returned ${describe(out)}, not a value`);
   return out as Val<S>;

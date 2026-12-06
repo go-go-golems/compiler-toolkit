@@ -19,6 +19,7 @@
 // call's results; the call becomes a jump to the copy of the callee's entry block, and each `ret` of the copy a jump
 // to the new block. The callee's parameters (`param` values) map to the call's arguments.
 
+import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block, Fn, Module } from '@go-go-golems/compiler-toolkit';
 import { typedParams, ARG_TYPE } from '../ir.ts';
 import type { ValType } from '../module.ts';
@@ -201,7 +202,15 @@ export function inlineCalls(ir: Module<any>, selfLevels = 1): InlineStats {
       level = next;
     }
   }
+  // a copy of a callee that never returns (it loops forever, or traps) leaves the block after its call unreached:
+  // remove the blocks the entry no longer reaches, whose values need not be dominated by their definitions any more
+  // (verifySSA rejects such uses; later passes take every block for reached)
+  const touched = new Set(copies.map(k => k.c.fn as Fn<any>));
   for (const k of copies) wire(k);
+  for (const f of touched) {
+    const reached = new Set(tk.std.depthFirst(f).rpo);
+    f.removeBlocks(f.blocks.filter(b => !reached.has(b)));
+  }
   return stats;
 }
 

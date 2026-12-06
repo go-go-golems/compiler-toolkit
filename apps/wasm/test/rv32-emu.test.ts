@@ -437,3 +437,28 @@ test('nativ: an address induction value from a constant carried natively; traps 
   }
   assert.deepEqual(outcomes[0], outcomes[1]);
 });
+
+test('inlining a call that never returns removes the code after it (a loop with a checked access); results and traps unchanged', () => {
+  // never(x) always traps; f(p) returns 0 for p = 0, else calls never(p), after which a loop adds 1 to mem[p] 8 times.
+  // Inlined, never's copy has no return, so the block after the call and the loop are reached from nowhere. Inlining
+  // removes them: loop versioning hoisted the loop's check, whose block cloneLoop does not copy ("Cannot read
+  // properties of undefined (reading 'erase')" in opt/checks.ts versionOne, as in ctk-c's pr55875), and verifySSA
+  // rejects their uses ("does not dominate it").
+  const loop = [I.loop(), I.get(0), I.get(0), I.load(0), I.i32(1), I['i32.add'], I.store(0),
+    I.get(1), I.i32(1), I['i32.add'], I.tee(1), I.i32(8), I['i32.ne'], I.br_if(0), I.end];
+  const bytes = wasm({
+    types: [[['i32'], []], [['i32'], ['i32']]],
+    memory: 1,
+    funcs: [
+      { type: 0, body: [I.unreachable] },
+      { type: 1, locals: ['i32'], export: 'f', body: [I.get(0), I['i32.eqz'], I.if(), I.i32(0), I.return, I.end, I.get(0), I.call(0), ...loop, I.get(1)] },
+    ],
+  });
+  compileRv32Image(bytes, { verify: true });
+  const c = compileRv32Image(bytes);
+  assert.ok(!c.mir.fns.some(f => f.values().some((v: { kind: string }) => ['memcheck', 'store', 'storen'].includes(v.kind))), 'the loop is gone');
+  const rt = new EmuRuntime();
+  const inst = rt.instantiate(c.image, () => undefined);
+  assert.deepEqual(rt.call(func(inst, 'f'), [0n]), [0n]);
+  assert.throws(() => rt.call(func(inst, 'f'), [5n]), (e: unknown) => e instanceof Trap32);
+});

@@ -533,3 +533,99 @@ gates at f7b0236 cover them.
 - At f7b0236 the files still in JavaScript are the tests and tools (layer 4): tests/compiler/{compile.test,
   liveness.test,synthetic}, tests/cpu/{check-meta,gen-vectors}, tests/golden/check, tests/image/{check,image.test,lib},
   tools/{gb-layout,gbrv,golden-from-lab}.
+
+## Step 7: Layer 4 — tests and tools in TypeScript; the JSON inputs checked; allowJs off
+
+The last layer: the twelve test and tool files (945 lines), the npm scripts, the Makefile's cpu-test rules, and the
+file names in the README and docs/. With it no JavaScript is left in compiler/, tests/ or tools/, so tsconfig's
+port-time `allowJs`/`checkJs` went. The brief asks for `unknown` plus checks at the input boundaries; the JSON inputs
+(games.json, a gb_t layout, the golden tables) are now read that way, by a new tools/inputs.ts and
+compiler/frontend/module.ts `asGbLayout`, with a test. All gates are green on the layer's commit.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Port the tests and tools, update package.json, the Makefile, CI, README and docs file
+names, remove the port-time options, and check the inputs at the boundaries.
+**Inferred user intent:** see Step 1.
+**Commit (code):** 0fe3be2 — "GBRV-013 layer 4, renames: tests/ and tools/ to .ts; package.json, the Makefile, README
+and docs name the .ts files"; 2c43797 — "GBRV-013 layer 4, types: tests and tools; JSON inputs read as unknown and
+checked; allowJs off"; c254dbd — "GBRV-013: comments name this repository's files by their .ts names (52 lines;
+comments only)"
+
+### What I did
+- Renames (0fe3be2): `git mv` of tests/compiler/{compile.test,liveness.test,synthetic}, tests/cpu/{check-meta,
+  gen-vectors}, tests/golden/check, tests/image/{check,image.test,lib}, tools/{gb-layout,gbrv,golden-from-lab} to .ts;
+  imports retargeted; `npm test` = `node --test tests/compiler/*.test.ts tests/image/*.test.ts`, `golden`,
+  `image-check`, `gbrv` run the .ts files; the Makefile's `$(CPU_VEC)` rule and `cpu-test` run
+  tests/cpu/gen-vectors.ts and check-meta.ts. README.md and docs/ (architecture, image-format, provenance: this
+  repository's column only) name the .ts files of every layer. CI needed no change (it runs the npm scripts, make, and
+  already `node compiler/sm83/gen-interp.ts`).
+- Types (2c43797): gen-vectors (`CpuState`, `Access`, `SpecResult`, `Setup`, `Options`, `Visit`; the Writer's fields
+  `declare`d), check-meta (against sm83's `Entry` and `Def`), lib (`CheckOptions`, `ToolResult`), gbrv (`Opts`, the
+  commands table), golden-from-lab (the lab's CommonJS modules typed as ours that they match: `LabRecords`,
+  `LabDiscover`; `LabCompile`, `LabEncode` for the toolkit compiler and encoder).
+- Inputs: tools/inputs.ts `readGames`, `readGbLayout`, `readGolden` parse to `unknown` and check the fields read;
+  module.ts derives `GbLayout` from `GB_LAYOUT_FIELDS` and `asGbLayout` checks every field is a non-negative integer
+  (others allowed, and the same object returned, so that `abiString` keeps the file's order).
+  tests/compiler/inputs.test.ts: the files in git pass, a layout without `cyc` or with `sp: -2` and a games file
+  without `rom` are refused with the file and field named.
+- Comments (c254dbd, scripts/06-rename-mentions.mjs): 52 comment lines name this repository's files by .ts names (a
+  file's own first line, and mentions with a directory part that resolve to a .ts file here).
+- tsconfig: `allowJs`/`checkJs` removed.
+
+### Why
+- tools/inputs.ts rather than a check in each reader: games.json was read in three places and a layout in five;
+  one checked reader each. A layout's other fields are allowed because runtime/gb_abi.h may list fields this
+  compiler does not read; the ABI string (all fields) is what the loader compares.
+- golden-from-lab.ts names itself (.ts) in the tables it would write; the tables in git keep "tools/golden-from-lab.mjs",
+  the file that made them (tests/golden/ is never modified).
+
+### What worked
+Gates on 2c43797, in a copy of the commit:
+
+| gate | result |
+|---|---|
+| typecheck | exit 0 |
+| npm test | tests 11, pass 11, fail 0 (the 8 before and the three of inputs.test.ts) |
+| gen | `255 + 256 cases`; sha256 `413d4cd2…` (unchanged) |
+| cpu-test | `node tests/cpu/gen-vectors.ts build/cpu-vectors/vectors.bin`; `0 opcodes with metadata mismatches (0 findings)`; `0 mismatching vectors in 0 opcodes` twice; `cpu-test: PASS`; vectors `de1f97c7…5915be29` (as before the port) |
+| golden | sml 265, metroid2 521, sml2 942 regions, `0 differ` each, records equal |
+| image-check | code 553016 / 831932 / 1337424 bytes; image 806016 / 1183772 / 1828668 bytes; `0 problems` ×3 |
+| images vs baseline | `same but the info` ×3 (19081, 25681, 35746 relocations) |
+
+`node tools/gbrv.ts` prints its usage (exit 2); `node tools/gbrv.ts records sml`: `sml: ROM crc32 2c27ec70, 4 banks;
+6 profiles; 1602 blocks in 265 regions, 6833 instructions`.
+
+### What didn't work
+- tests/image/image.test.ts: `readdirSync(dir, { recursive: true })` is typed `(string | NonSharedBuffer)[]`
+  (`error TS2345: Argument of type 'string | NonSharedBuffer' is not assignable to parameter of type 'string'`); the
+  call now passes `encoding: 'utf8'`, node's default, so the result is the same.
+- check-meta.ts: the switch over `e.kind` names every kind, so in `default` `e` is `never` (`error TS2339: Property
+  'kind' does not exist on type 'never'`); the message reads the kind through a cast.
+- The first try of tools/gbrv.ts typed `kinds[r.kind]` where readImage gives `RelocKind | undefined` for an unknown
+  kind number (`error TS2538: Type 'undefined' cannot be used as an index type`); kept as it was (an unknown kind
+  counts under 'undefined') with a `!` and a comment.
+
+### What I learned
+- check-meta.ts imported `path` and never used it (noUnusedLocals); removed.
+- Node ≥ 22.18 strips types without a flag, so `engines` (`>=22.18`) needed no change.
+
+### What was tricky to build
+- Typing the lab's CommonJS modules without `any` leaking: `createRequire` returns `any`, so each `req(…)` result is
+  given a declared type at once (`const { recordsOf, crc32 }: LabRecords = req(…)`, with `LabRecords =
+  Pick<typeof Records, 'recordsOf' | 'crc32'>`).
+
+### What warrants a second pair of eyes
+- tools/inputs.ts's checks: they check what the tests and tools read, not the whole files (e.g. a golden row's
+  contents are compared as JSON by tests/golden/check.ts, not checked field by field).
+
+### What should be done in the future
+- N/A.
+
+### Code review instructions
+- `git show 0fe3be2 --stat` (renames, names in docs), `git show 2c43797`, start at tools/inputs.ts and
+  compiler/frontend/module.ts `asGbLayout`; `node --test tests/compiler/inputs.test.ts`.
+
+### Technical details
+- No file in compiler/, tests/ or tools/ is JavaScript now: `git ls-files compiler tests tools | grep -E
+  '\.(js|mjs|cjs)$'` prints nothing.

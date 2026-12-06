@@ -254,6 +254,7 @@ export async function buildAll(o: Options): Promise<Built> {
 export async function runAll(o: Options, { kb, pb, tools, progs }: Built): Promise<Results> {
   const host = o.engines.includes('host');
   const started = new Date();
+  const machine = machineInfo();
   const work: Work[] = [];
   const cell = (workload: string, build: string, engine: string, unit: Cell['unit'], n: number | null) => {
     let w = work.find(x => x.workload === workload && x.build === build && x.engine === engine);
@@ -316,7 +317,6 @@ export async function runAll(o: Options, { kb, pb, tools, progs }: Built): Promi
       ...(w.detail ? { detail: w.detail } : {}),
     });
   });
-  const machine = machineInfo();
   machine.loadavg_end = loadavg().map(x => Math.round(x * 100) / 100);
   return {
     schema: SCHEMA,

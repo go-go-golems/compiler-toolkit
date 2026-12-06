@@ -20,7 +20,8 @@ commit="$(git -C "$repo" rev-parse --short HEAD)$(git -C "$repo" diff --quiet HE
   npm ci --no-audit --no-fund --loglevel=error > /dev/null
   $n tools/bench/bench.ts build "$@"
   CTK_COMMIT=$commit bash tools/uu/timed.sh "$res" $n tools/bench/bench.ts run --no-build --label "$label" --out "$res.json" "$@"
-' uu.sh "$label" "$commit" "$@"
+' uu.sh "$label" "$commit" "$@" && rc=0 || rc=$? # nonzero also when a cell failed its check: the results come back all the same
 mkdir -p "$out"
 rsync -a "$UU:ctk-uu/results/$label."{json,md,csv,state.txt} "$out/"
 echo "results: $out/$label.{json,md,csv,state.txt}"
+exit $rc

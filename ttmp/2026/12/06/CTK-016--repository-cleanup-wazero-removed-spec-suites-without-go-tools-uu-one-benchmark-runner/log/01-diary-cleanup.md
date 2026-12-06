@@ -318,3 +318,159 @@ applies to kernels only (documented).
 
 ### Technical details
 Work directory: `base/` (build.ts), `ctkc/`, `<build>/`, `runtime/`, `p4/`, `programs/`, `results/`.
+
+## Step 5: Housekeeping, AArch64 on bling, and GCC's self-calling memset
+
+Closed the finished tickets, pointed the tickets' READMEs and the repository's at the new tools, ran the runner's
+check on AArch64, and fixed what that check found in the new gcc build.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Close CTK-006, 007, 008, 009 and 013, and CTK-012 now that arm64 is merged here; leave
+CTK-010 (not merged), 011, 014, 015, 016 open; fix stale counts against the gates; arm64 on bling only in
+`~/ctk-arm64/`, if cheap.
+**Inferred user intent:** A repository whose status pages and READMEs say what is true.
+**Commit (code):** 4410460 — "apps/wasm/bench: with GCC, memcpy, memmove and memset are compiled without loop
+distribution"; 4312baf — "Housekeeping: close the finished tickets, …"; 383a698 — "CTK-016: tasks and overview";
+d0805df — merge of ctk-011/realworld (60db6f6: a diary step of sqlite-lua).
+
+### What I did
+- `docmgr ticket close --ticket CTK-0NN --changelog-entry "Closed by CTK-016 …"` for 006, 007, 008, 009, 012, 013:
+  `Ticket status: complete` each, with docmgr's warnings for open tasks (`Not all tasks are done (7 open, 19 done).
+  Closing anyway.` for CTK-006, and so on). The open items stay listed as ideas. docmgr writes operation journals
+  (`.docmgr-operations/`), now ignored by git: nothing like them was committed before.
+- CTK-008 tasks 58-59 (the RV32 backend's torture failures 20021120-1 and pr55875) ticked: rv32emu passes 1455.
+- Ticket READMEs of CTK-006, 008, 011, 013: a "Superseded scripts (CTK-016)" section naming the replacement of each.
+- Root README (tools/bench, tools/uu, `spec:fetch`, where gates and timing run) and AGENTS.md (gates through
+  tools/uu, timing through tools/bench on uu).
+- bling (`~/ctk-arm64/cleanup`, an rsync of this worktree, node v26.8.1, clang 18, rustup's aarch64 rust-lld):
+  `bench.ts check` gave `check: 128 of 130 cells equal clang's results (13 workloads × 10 builds)`: every build of
+  ours (AArch64 backend, NEON for `+simd`) and ctk-c equal clang's; the two failures were `gcc` sieve and matmul:
+  `Segmentation fault (core dumped) ./base/bench-native gcc/sieve.so 32 …`.
+- The cause: bench.h's own `memset`, `memcpy`, `memmove` are byte loops, and GCC -O2's loop distribution turns such a
+  loop into a call of memset, so memset called itself until the stack ran out (bench.h says LLVM does not do that in
+  a function of that name; GCC does). bench.h now gives the three GCC's
+  `optimize("no-tree-loop-distribute-patterns")` under `#if defined(__GNUC__) && !defined(__clang__)` (ctk-c defines
+  neither). Laptop: `check --workloads sieve,matmul,quicksort,binary_trees --builds gcc,ours,ctkc`:
+  `check: 16 of 16 cells equal clang's results`.
+
+### Why
+The tickets were done; the gcc build is new in this ticket, so its failure was this ticket's to fix.
+
+### What worked
+AArch64 needed nothing from the runner: the host engine measures the host target.
+
+### What didn't work
+The gcc build of sieve and matmul (above) before the fix; the uu proof run (Step 6) was already building when I
+found it, so its gcc column has those two cells failed.
+
+### What I learned
+GCC's `-ftree-loop-distribute-patterns` is on at -O2 (GCC 10 and later) and applies inside memset itself.
+
+### What was tricky to build
+N/A
+
+### What warrants a second pair of eyes
+Closing CTK-012 and CTK-013 here: their PRs are not in main yet; this PR opens only after they land.
+
+### What should be done in the future
+N/A
+
+### Code review instructions
+`git show 4410460`; the ticket changelogs.
+
+### Technical details
+N/A
+
+## Step 6: The gates on uu, through tools/uu/gates.sh
+
+The gates of the whole branch ran on uu through the new script, which is also its test: every stage at the counts
+the brief names, and the benchmark checksums of all ten kernel builds equal to clang's.
+
+### Evidence and commits
+- Run 1 (stages ci, test, spec, corpora; commit 7659f03's tree, before tools/bench was in the gates):
+  `tools/uu/sync.sh cleanup bash tools/uu/gates.sh ci test spec corpora`: `npm test: exit 0, 1237 passed, 0 failed`;
+  spec `v1: 18830 passed, 0 failed; v2: 52811 passed, 0 failed` on interp, native, native-checked, rv32 and rv32-emu;
+  c-testsuite `interp: 216 pass; native: 217 pass; rv32emu: 217 pass`; torture `interp: 1455 pass; native: 1455 pass;
+  rv32emu: 1455 pass`; `all gates passed`.
+- Run 2, the full gates (all default stages) at 367b18d (the diary of Step 5 uncommitted in the copy):
+  `tools/uu/sync.sh cleanup bash tools/uu/gates.sh`: `npm test: exit 0, 1241 passed, 0 failed` (tools/bench's four
+  tests added); the same spec, c-testsuite and torture counts; `check: 130 of 130 cells equal clang's results (13
+  workloads × 10 builds)`; `== done 17:58:02`; `all gates passed`; exit 0. From the first stage to the last: 14 minutes.
+- `results.txt` of run 2 has one line per key, each at its `gates.expected` count with 0 failed.
+- The realworld harness's test is `apps/c/test/realworld.test.ts`, part of npm test (it passed); the opt-in
+  `gates.sh realworld` (the whole campaign) was not run.
+
+### Noteworthy decisions or failures
+- Run 1 ended with `tools/uu/sync.sh: line 28: syntax error near unexpected token '&&'` and exit 2 after `all gates
+  passed`: I had edited sync.sh on the laptop (the `tools/bench/out` exclude) while that run's bash was still reading
+  it. Not a defect of the script; run 2, with the file unchanged, exited 0. Do not edit a running shell script.
+- The torture breakdown changed since the README was written: 20101011-1 now compiles (signal.h, CTK-011) and traps
+  on its division by zero (the test expects SIGFPE); "other compile errors" 11 → 10, failures 5 → 6 (367b18d).
+
+### Remaining requirements and next action
+The reproduction of an existing table (Step 7).
+
+## Step 7: tools/bench reproduces CTK-013's uu-median table
+
+The proof that the new runner measures what the old ones did: CTK-013's "Time relative to native clang -O2" table on
+uu (three run.ts runs of 2026-12-06, the smallest median per cell) against one tools/bench run of the same builds on
+uu, three rounds of nine timed calls. The geometric means agree within 0.6 %, per benchmark the median difference is
+0.1-0.4 %, and the largest differences (up to 7.4 %) are sieve and binary_trees, whose cells the run flags noisy.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Reproduce one existing table within noise, then retire the ad-hoc runners.
+**Inferred user intent:** Trust the new numbers before the old tools go.
+**Commit (code):** the commit of this step (results in `various/timing/`, scripts/02, two fixes below).
+
+### What I did
+- `OUT=… tools/bench/uu.sh cleanup-bench ctk016-kernels-1 --builds
+  clang,clang-novec,gcc,ours,ours-checked,ours+simd,ours-checked+simd,ctkc --rounds 3 --calls 9 --warmup 1` (tree of
+  3426051 plus the uncommitted tools: commit `3426051+`). Built on the throughput CPUs, then waited for the timing
+  lock (CTK-014's `ctk014-kernels-3` held it), ran 17:38:34-18:11:01 (1947 s) on CPU 15: clock 3789-3792 MHz over the
+  rounds, the other reserved CPUs at most 1.3 % busy; `cpu 15 clock: 3794 MHz before, 3793 MHz after`.
+- `scripts/02-compare-ctk013.ts` maps CTK-013's engines (native, native-novec, v2, v2-checked, v2-simd,
+  v2-checked-simd, ctkc-v2) to the builds and prints both ratios; output in `various/timing/ctk013-table-reproduced.md`:
+
+| build | geomean CTK-013 | geomean now | now / CTK-013 | median per-benchmark difference | largest |
+|---|---:|---:|---:|---:|---:|
+| clang-novec | 1.153 | 1.151 | 0.998 | 0.3 % | 3.7 % |
+| ours | 1.134 | 1.134 | 1.000 | 0.4 % | 5.8 % |
+| ours-checked | 1.156 | 1.149 | 0.994 | 0.1 % | 7.4 % |
+| ours+simd | 1.146 | 1.141 | 0.996 | 0.1 % | 7.4 % |
+| ours-checked+simd | 1.154 | 1.156 | 1.002 | 0.1 % | 6.6 % |
+| ctkc | 1.182 | 1.179 | 0.998 | 0.2 % | 6.3 % |
+
+- The run's own tables: `various/timing/ctk016-kernels-1.{json,md,csv,state.txt}`. gcc (new): geometric mean 1.046×
+  clang; binary_trees 0.35× (gcc's code for its pointer chasing), fib 0.74×, matmul and jacobi2d about 1.9× (gcc 11
+  does not vectorize at -O2).
+
+### What worked
+The interleaved rounds hold: ten of thirteen benchmarks reproduce to the hundredth in every build.
+
+### What didn't work
+- The run exited 1: `kernel/sieve gcc host (Command failed: …/gcc/sieve.so 32 …)`, the self-calling memset of Step 5
+  (the run had been built before that fix). Because of the exit code, uu.sh's `set -e` skipped copying the results
+  back; I copied them with rsync by hand. uu.sh now copies them back whatever the run's exit code and exits with it.
+- The Markdown said `load 1.11 2.45 6.66 → 1.11 2.45 6.66`: `machineInfo()` was taken after the rounds, so its
+  "start" was the end. It is taken before the rounds now.
+
+### What I learned
+CTK-013's cells were the smallest median of three runs, these the median of three rounds; on a quiet reserved core
+the two statistics differ by less than the noise.
+
+### What was tricky to build
+N/A
+
+### What warrants a second pair of eyes
+sieve's clang cell is noisy in this run (274 ms, `~`), which moves every sieve ratio by several percent.
+
+### What should be done in the future
+The dashboard (artifact 17c01e0e…) can read the CSV of a run as it is.
+
+### Code review instructions
+`various/timing/ctk013-table-reproduced.md`, then `scripts/02-compare-ctk013.ts`.
+
+### Technical details
+CTK-013's files: `apps/wasm/bench/results/2026-12-06-ctk013-uu-{1,2,3}.json`.

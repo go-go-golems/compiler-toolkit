@@ -81,8 +81,9 @@ export function allocate(fn: AnyFn, t: Target): Allocation {
       r.commit();
       return { slots, rounds: round, spilled, coalesced: r.coalescedMoves.size, moves: r.moves.length };
     }
+    const params = new Set<AnyValue>();
     for (const n of r.spilledNodes) {
-      spillNode(fn, t, r.nodeValues[n], slots++);
+      spillNode(fn, t, r.nodeValues[n], slots++, () => slots++, params);
       spilled += r.nodeValues[n].length;
     }
   }
@@ -129,14 +130,31 @@ function reloadUses(fn: AnyFn, t: Target, w: AnyValue, slot: number, cls: string
  * each use. A block parameter lives in its slot instead: every edge into its block stores the argument there, before
  * the predecessor's terminator, and the parameter is left unread. (Reloading the arguments of many spilled parameters
  * before one jump would need them all in registers at once.)
+ *
+ * For the same reason, a spilled value that a jump passes to a parameter spills that parameter too (into a slot of
+ * its own, from `newSlot`): the edge then stores the value into the parameter's slot, through a reload that lives
+ * only up to that store, instead of a reload that lives up to the jump with all the others. `params` holds the
+ * parameters spilled in this round, so none is spilled twice.
  */
-function spillNode(fn: AnyFn, t: Target, members: AnyValue[], slot: number): void {
+function spillNode(fn: AnyFn, t: Target, members: AnyValue[], slot: number, newSlot: () => number, params: Set<AnyValue>): void {
   const set = new Set(members);
   const cls = t.classOf(members[0])!;
   for (const w of members) {
     if (w.kind === 'arg') {
+      if (params.has(w)) continue;
+      params.add(w);
       spillParam(fn, t, w, slot, cls);
       continue;
+    }
+    for (const u of [...new Set(w.uses as AnyValue[])]) {
+      if (!u.op.terminator || set.has(u) || (u.targets as AnyBlock[]).length !== 1) continue;
+      for (const e of u.edges as { block: AnyBlock; args: AnyValue[] }[]) {
+        (e.block.params as AnyValue[]).forEach((p, j) => {
+          if (e.args[j] !== w || deadParam(p) || set.has(p) || params.has(p) || !paramSpillable(fn, p)) return;
+          params.add(p);
+          spillParam(fn, t, p, newSlot(), t.classOf(p)!);
+        });
+      }
     }
     if (!w.uses.some((u: AnyValue) => !set.has(u) && registerReads(u, w, deadParam).length)) continue;
     const blk = w.block!;
@@ -146,6 +164,20 @@ function spillNode(fn: AnyFn, t: Target, members: AnyValue[], slot: number): voi
     NO_SPILL.set(w, true);
     reloadUses(fn, t, w, slot, cls, new Set([...set, st]), deadParam);
   }
+}
+
+/** whether spillParam can take p: no terminator with several targets passes it different arguments */
+function paramSpillable(fn: AnyFn, p: AnyValue): boolean {
+  const B = p.block!;
+  const i = (B.params as AnyValue[]).indexOf(p);
+  for (const b of fn.blocks) {
+    const term = b.terminator as AnyValue | null;
+    if (!term || !term.targets || (term.targets as AnyBlock[]).length < 2) continue;
+    const args = new Set<AnyValue>();
+    for (const e of term.edges as { block: AnyBlock; args: AnyValue[] }[]) if (e.block === B && e.args[i] !== p) args.add(e.args[i]);
+    if (args.size > 1) return false;
+  }
+  return true;
 }
 
 function spillParam(fn: AnyFn, t: Target, p: AnyValue, slot: number, cls: string): void {
@@ -167,6 +199,21 @@ function spillParam(fn: AnyFn, t: Target, p: AnyValue, slot: number, cls: string
       NO_SPILL.set(t.spill(fn.builder(term) as unknown as AnyBuilder, x, slot), true);
     }
   }
+  // Its value is in the slot now. When nothing but edges passing it to itself still uses it (a loop that leaves it
+  // as it is), take it and its argument off every edge into its block: otherwise the next round would see a live
+  // parameter again, whose arguments need registers at the jumps.
+  const selfOnly = (p.uses as AnyValue[]).every(
+    u => u.op.terminator && !(u.own as AnyValue[]).includes(p) && (u.edges as { block: AnyBlock; args: AnyValue[] }[]).every(e => e.args.every((a, j) => a !== p || (e.block === B && j === i))),
+  );
+  if (!selfOnly) return;
+  for (const b of fn.blocks) {
+    const term = b.terminator as AnyValue | null;
+    if (!term || !term.targets) continue;
+    (term.edges as { block: AnyBlock; args: AnyValue[] }[]).forEach((e, k) => {
+      if (e.block === B) term.setEdge(k, { block: B, args: e.args.filter((_, j) => j !== i) });
+    });
+  }
+  p.erase();
 }
 
 interface Instr {

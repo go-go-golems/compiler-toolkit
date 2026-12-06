@@ -270,3 +270,49 @@ test('sink: a loop increment moves into the back edge and coalesces with its par
   // one instruction fewer per iteration (101 iterations)
   assert.ok(insts[1]! - insts[0]! >= 100, `${insts}`);
 });
+
+test('natbase: a call-free loop reads table[i] through s11 + table made before the loop; results unchanged', () => {
+  // walk(n): s = 0; for i in 0..n: s = s + mem[4096 + ((s ^ i) & 255) * 4] (the check is proved: 4096 + 1020 + 4 is
+  // within the minimum), and walkc(n), the same with a call in the loop (left alone); fill(k): mem[4096 + 4j] = j * k
+  const step = (call: boolean) => [
+    I.get(1), I.get(2), I['i32.xor'], I.i32(255), I['i32.and'], I.i32(2), I['i32.shl'], I.i32(4096), I['i32.add'], I.load(0),
+    ...(call ? [I.call(3)] : []), I.get(1), I['i32.add'], I.set(1),
+  ];
+  const loop = (call: boolean) => [
+    I.block(), I.get(0), I['i32.eqz'], I.br_if(0), I.loop(), ...step(call),
+    I.get(2), I.i32(1), I['i32.add'], I.set(2), I.get(2), I.get(0), I['i32.lt_u'], I.br_if(0), I.end, I.end, I.get(1),
+  ];
+  const bytes = wasm({
+    types: [[['i32'], ['i32']], [['i32'], []]],
+    memory: 1,
+    funcs: [
+      { type: 0, locals: ['i32', 'i32'], export: 'walk', body: loop(false) },
+      { type: 0, locals: ['i32', 'i32'], export: 'walkc', body: loop(true) },
+      {
+        type: 1, locals: ['i32'], export: 'fill',
+        body: [I.loop(), I.get(1), I.i32(2), I['i32.shl'], I.i32(4096), I['i32.add'], I.get(1), I.get(0), I['i32.mul'], I.store(0),
+          I.get(1), I.i32(1), I['i32.add'], I.set(1), I.get(1), I.i32(256), I['i32.lt_u'], I.br_if(0), I.end],
+      },
+      { type: 0, body: [I.get(0)] },
+    ],
+  });
+  const nats = (natBase: boolean, fi: number) =>
+    (compileRv32Image(bytes, { natBase, inline: false }).mir.fns[fi]!.values() as { kind: string }[]).filter(v => v.kind === 'nat').length;
+  assert.equal(nats(true, 0), 1);
+  assert.equal(nats(false, 0), 0);
+  assert.equal(nats(true, 1), 0);
+  const insts: number[] = [];
+  const results: bigint[][] = [];
+  for (const natBase of [true, false]) {
+    const rt = new EmuRuntime();
+    const inst = rt.instantiate(compileRv32Image(bytes, { natBase, inline: false }).image, () => undefined);
+    rt.call(func(inst, 'fill'), [2654435761n]);
+    const i0 = rt.m.counters.insts;
+    results.push(rt.call(func(inst, 'walk'), [1000n]));
+    insts.push(rt.m.counters.insts - i0);
+    assert.deepEqual(rt.call(func(inst, 'walkc'), [1000n]), results.at(-1));
+    assert.deepEqual(rt.call(func(inst, 'walk'), [0n]), [0n]);
+  }
+  assert.deepEqual(results[0], results[1]);
+  assert.ok(insts[1]! - insts[0]! >= 999, `${insts}`);
+});

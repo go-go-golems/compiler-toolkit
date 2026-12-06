@@ -1,7 +1,7 @@
 // rv32/compile.ts — a Wasm binary to an RV32 code image: decode, validate, translate to the wasm IR, the IR passes
 // (rv32/prepare.ts: unrolling, bounds checks — always, RV32 has no guard region — and the bounds-check optimization of
 // opt/), RV32 legalization (../../rv32: i64 pairs, f64 helpers, float fixups, division traps, bit counts) and constant
-// hoisting, selection, shared native addresses (nataddr.ts), sinking (sink.ts), scheduling (sched.ts), live-range splitting for
+// hoisting, selection, native bases for loops (natbase.ts), shared native addresses (nataddr.ts), sinking (sink.ts), scheduling (sched.ts), live-range splitting for
 // shrink-wrapping (wrapsplit.ts), allocation, emission, assembly. The result is bytes; loading and running an image is
 // a runtime's job (emu.ts on the host emulator). No node APIs.
 
@@ -20,6 +20,7 @@ import { funcSymbol, layout32 } from './abi.ts';
 import { makeSelect } from './select.ts';
 import { nativeAddresses } from './nataddr.ts';
 import { sink } from './sink.ts';
+import { nativeBases } from './natbase.ts';
 import { schedule } from './sched.ts';
 import { wrapSplit } from './wrapsplit.ts';
 import { emitModule } from './module.ts';
@@ -39,6 +40,8 @@ export interface CompileRv32Options extends PrepareOptions {
   shareChecks?: boolean;
   /** accesses of one block through one address register share s11 + x (nataddr.ts; default: opt) */
   nat?: boolean;
+  /** a call-free loop's accesses at invariant base + index through s11 + base, made before the loop (natbase.ts; default: opt) */
+  natBase?: boolean;
   /** pure values moved into the single-predecessor successor that holds their uses (sink.ts; default: opt) */
   sink?: boolean;
   /** split entry values at the entry's branch so that a call-free path needs no frame (wrapsplit.ts; default: opt) */
@@ -84,6 +87,7 @@ export function compileRv32Image(bytes: Uint8Array, opts: CompileRv32Options = {
   const layout = layout32(m);
   const sel = makeSelect({ meta: ir.meta as ModuleMeta, layout, sym: funcSymbol, minBytes: minBytes(m), checkOpt: prep.checkOpt, fold: opts.fold ?? opts.opt !== false });
   const mir = sel.run(legal);
+  if (opts.natBase ?? opts.opt !== false) mir.apply(nativeBases);
   if (opts.nat ?? opts.opt !== false) mir.apply(nativeAddresses);
   if (opts.sink ?? opts.opt !== false) mir.apply(sink);
   if (opts.sched ?? opts.opt !== false) mir.apply(schedule);

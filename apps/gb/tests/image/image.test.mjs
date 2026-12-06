@@ -2,11 +2,12 @@
 // equal to direct encoding, and every refusal the loader is meant to make. Needs a host C compiler (make image-tool).
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import * as D from '../../compiler/frontend/discover.ts';
 import { recordsOf, crc32 } from '../../compiler/frontend/records.ts';
-import { abiString } from '../../compiler/image.js';
+import { abiString, compilerSources } from '../../compiler/image.js';
 import { syntheticRom } from '../compiler/synthetic.mjs';
 import { buildTool, checkImage, tool, OUT } from './lib.mjs';
 
@@ -17,6 +18,14 @@ let built;
 before(() => {
   buildTool();
   built = checkImage({ rom, regions: recordsOf(rom, D.emptyProfile(), 32).regions, L, game: 'synthetic' });
+});
+
+// compilerId() names the compiler in every image's info: a hash of its sources, so every file of compiler/ is in it
+// (it once took only .js and .json files, and the TypeScript port dropped files from it one by one)
+test('the compiler id hashes every file of the compiler', () => {
+  const dir = fileURLToPath(new URL('../../compiler/', import.meta.url));
+  const files = readdirSync(dir, { recursive: true }).map((f) => join(dir, f)).filter((f) => statSync(f).isFile());
+  assert.deepEqual([...compilerSources()].sort(), files.sort());
 });
 
 test('the loader places the image as the encoder would at each base', () => {

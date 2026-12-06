@@ -39,11 +39,14 @@ function filesUnder(dir) {
     .flatMap((f) => (statSync(join(dir, f)).isDirectory() ? filesUnder(join(dir, f)) : [join(dir, f)]));
 }
 
+// the files whose path and bytes make compilerId's hash, in order: every source of the compiler
+export const compilerSources = () => filesUnder(HERE).filter((f) => f.endsWith('.ts') || f.endsWith('.js') || f.endsWith('.json'));
+
 let ID;
 export function compilerId() {
   if (ID) return ID;
   const h = createHash('sha256');
-  for (const f of filesUnder(HERE).filter((f) => f.endsWith('.js') || f.endsWith('.json'))) {
+  for (const f of compilerSources()) {
     h.update(relative(HERE, f));
     h.update(readFileSync(f));
   }

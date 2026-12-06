@@ -1,0 +1,20 @@
+ffs 0 1 32 0 41
+parity 1 0 0
+clrsb 31 31 30 0 62
+signbit 1 0 1 1
+isinf 1 1 0 isnan 1 0
+add 1 -2147483648
+sub 1 4294967295
+mul 1 -2
+mul 0 1
+mul 1 -9223372036854775808
+add 0 -2
+mul 1 0
+mul 1 4611686018427387904
+mul 0 -9223372036854775808
+sub 1 127
+p 1 1
+alloca 5050
+choose 11
+lib 42-x 1 7
+[exit 0]

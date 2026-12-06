@@ -6,6 +6,7 @@ A composable compiler toolkit, and compilers built on it.
 |---|---|
 | [`packages/toolkit`](packages/toolkit) | [`@go-go-golems/compiler-toolkit`](https://www.npmjs.com/package/@go-go-golems/compiler-toolkit): IRs, passes, rewrite rules, lowerings, a standard library of compiler algorithms, and provenance from every output back to the source. Start with its [README](packages/toolkit/README.md) and [guide](packages/toolkit/docs/guide.md). |
 | [`apps/`](apps) | Real compilers written with the toolkit, each its own package. |
+| [`apps/c`](apps/c) | ctk-c, a C11 compiler (preprocessor, parser, type checker) to wasm32 modules, built as wasm trees on the toolkit with provenance to C lines; its output runs on apps/wasm's interpreter and, through apps/wasm's backend, natively, and agrees with clang on the benchmarks. |
 | [`apps/query`](apps/query) | Q1, a SQL subset: parsed, optimized (rewrite rules, DPccp join ordering, a cost model), lowered to physical plans and executed. |
 | [`apps/tensor`](apps/tensor) | Tix, tensor index notation (`y[i,j] = sum(k) a[i,k] * b[k,j]`) compiled to CUDA: kernels and their tiled variants, chosen at run time by problem size, that compute the language's meaning bit for bit. |
 | [`apps/typed`](apps/typed) | Typed, a small statically typed language with TypeScript's syntax, compiled to RV32IMF images and run on an emulator. |

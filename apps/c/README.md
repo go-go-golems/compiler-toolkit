@@ -470,8 +470,8 @@ the load; SR does not apply, as the loop's condition `i < j` reads both indexes)
 instructions but spend their time in f64 arithmetic or in memory, so their cycles are within 4%.
 
 On the board (the PicoCalc's ESP32-P4 at 360 MHz, mcycle, median of 5 calls at the full n, both modules through our
-backend with bounds checks, every C3 pass but SR on; `scripts/22-board-bench.ts` and `24-board-table.py`; native is gcc -O2
-from R3's run):
+backend with bounds checks, every C3 pass on; `scripts/22-board-bench.ts` and `24-board-table.py`; native is gcc -O2
+from R3's run; SR changes only quicksort's module, measured in a fourth session, 450.4 Mcycles for clang's again):
 
 | benchmark | native Mcycles | clang→ours | ctk-c→ours | ctk-c / clang |
 |---|--:|--:|--:|--:|
@@ -484,15 +484,15 @@ from R3's run):
 | sha256 | 355.0 | 335.6 | 352.1 | 1.049 |
 | chacha20 | 357.3 | 441.8 | 380.0 | 0.860 |
 | crc32 | 352.9 | 371.0 | 357.0 | 0.962 |
-| quicksort | 360.0 | 450.4 | 534.4 | 1.187 |
+| quicksort | 360.0 | 450.4 | 482.7 | 1.072 |
 | xorshift64 | 361.3 | 351.3 | 361.3 | 1.029 |
 | jacobi2d | 363.5 | 366.8 | 373.2 | 1.017 |
 | binary_trees | 365.4 | 705.9 | 770.7 | 1.092 |
-| **geomean**, over native | 1.00 | 1.089x | 1.148x | **1.054** |
+| **geomean**, over native | 1.00 | 1.089x | 1.139x | **1.046** |
 
-The board's ratio was 1.178 before C3 and 1.074 after the first four passes; the model said 1.181, 1.076 and 1.052. All
-checksums equal the host's. ctk-c's module is the faster one for chacha20, crc32 and nbody. Per benchmark the model
-and the board agree within about 5%, except fib after the peeling: 1.066 on the model, 1.132 on the board (both
+The board's ratio was 1.178 before C3, 1.074 after the first four passes and 1.054 before SR; the model said 1.181,
+1.076, 1.052 and, with SR, 1.043. All checksums equal the host's. ctk-c's module is the faster one for chacha20, crc32
+and nbody. Per benchmark the model and the board agree within about 5%, except fib after the peeling: 1.066 on the model, 1.132 on the board (both
 compute fib(27) and fib(28), 6 or 48 times). Before the peeling they agreed (1.210 and 1.214); why the board gains less
 from it is not investigated.
 

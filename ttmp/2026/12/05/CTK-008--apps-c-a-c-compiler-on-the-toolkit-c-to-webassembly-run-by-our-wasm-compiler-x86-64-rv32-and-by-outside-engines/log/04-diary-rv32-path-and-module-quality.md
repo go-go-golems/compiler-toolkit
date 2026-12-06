@@ -1010,7 +1010,8 @@ geomean of ctk-c over clang on the board is 1.054, against 1.074 after the first
 **User prompt (verbatim):** see Step 1.
 **Assistant interpretation:** Correctness on the RV32 engine, and the board table for the final state.
 **Inferred user intent:** As Step 7.
-**Commit (code):** see Step 17.
+**Commit (code):** 80a5618 — "CTK-008 C3: board session 3 (final modules: 1.054 of clang's cycles), GCC torture on
+rv32emu (1453; two RV32 backend failures with a repro), README tables"
 
 ### What I did
 - `13-gcc-torture.ts --engines rv32emu --jobs 4` (05:40:04-05:46:23): "rv32emu: 1453 pass
@@ -1080,7 +1081,8 @@ loops whose condition does not read i fixed that, and only quicksort changes.
 **User prompt (verbatim):** see Step 1.
 **Assistant interpretation:** One more pass by expected gain (quicksort was the second largest gap after fannkuch).
 **Inferred user intent:** As Step 7.
-**Commit (code):** see Step 18.
+**Commit (code):** 2f26564 — "ctk-c: strength reduction of addresses (sr.ts): an induction variable's X + (i << k)
+becomes a walked pointer"
 
 ### What I did
 - `sr.ts`, after licm.ts and before cse.ts (`PassOptions.sr`):
@@ -1148,6 +1150,98 @@ loops whose condition does not read i fixed that, and only quicksort changes.
 
 ### Code review instructions
 - `apps/c/src/sr.ts`; `apps/c/test/programs/passes.c`.
+
+### Technical details
+- N/A
+
+## Step 18: Board session 4: quicksort with SR on the board, 1.187 → 1.072; the board geomean 1.046
+
+SR changed only quicksort's module (Step 17's image comparison). A short session measured it next to clang's, with
+fib again as a reference. The library is compiled with SR too, so the 14 library programs ran again.
+
+### Evidence and commits
+- 06:13:33 `status` "free"; 06:13:37 `acquire c3 1` "acquired by c3".
+- `72-r3-firmware.sh engines --flash`: rc 0, "Wrote 815456 bytes … at 0x00010000", "Hash of data verified.".
+- `21-board-wasi.ts --emu`: "14/14 programs as expected on the board".
+- `22-board-bench.ts --dir board4 --sets clang,ctkc5 --only quicksort,fib --runs 5 --warmup 1`: rc 0. Results:
+  - quicksort: clang 450.36, ctk-c 482.69 Mcycles (1.072; 1.187 in session 3);
+  - fib: clang 306.62, ctk-c 347.33 (1.133, as in session 3: 1.132);
+  - every row "= host".
+- 06:16:27 `release c3` "released by c3"; `git status`: only my files.
+- `various/c3-board/08-board-bench-quicksort-fib-sr.json`, `09-board-wasi-libc-sr.json`. README board table:
+  quicksort 1.072. Geomean over clang 1.046 (session 3's other 12 rows, byte-identical images); over native 1.139x,
+  against clang's 1.089x.
+- Commit: see Step 19.
+
+### Noteworthy decisions or failures
+- The model said 1.106 for quicksort and the board says 1.072; the board gains more than the model predicts here.
+  For fib after the peeling it was the other way round.
+
+### Remaining requirements and next action
+- The closing step.
+
+## Step 19: Where C3 stands
+
+C3 is done as far as the brief goes. ctk-c's modules, through our RV32 backend, take 1.046 times the cycles of
+clang -O2's modules on the ESP32-P4 (geomean of the 13; 1.178 before C3), and 1.043 on the cycle model. Every
+checksum is right on every engine and on the board. The remaining gaps are mostly in the backend.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Hand-off: what works, what fails, what remains.
+**Inferred user intent:** A clear morning picture.
+**Commit (code):** see the commit after this step ("CTK-008 C3: board session 4 …").
+
+### What I did
+- Commits on ctk-008/c (none pushed):
+  - c6cac21 merge of ctk-007/rv32-r4;
+  - 003ee4b rv32emu engine;
+  - b97a8a5 firmware WASI;
+  - 4fb07b9 doc fixes;
+  - 84320e9 CSE, reassoc, LICM, TRE, the _Generic refusal;
+  - 8725591 load CSE and the README/tasks for C3;
+  - 8de96e5 peeling;
+  - 80a5618 board session 3 and torture on rv32emu;
+  - 2f26564 SR;
+  - then this step's commit.
+- Board sessions: 1 (04:47-04:57), 2 (05:15-05:23), 3 (05:46-05:53), 4 (06:13-06:16). Each flashed the engines
+  firmware app-only and released the lease. No wedge, no partition or bootloader write.
+
+### Why
+- N/A
+
+### What worked
+- C on RV32: the 14 library programs on the board, the 13 benchmarks with the host's checksums, c-testsuite 217/220
+  on rv32emu, GCC torture 1453 on rv32emu (1455 natively).
+- Passes, cycles over clang on the model (cumulative): CSE 1.138, constants outward 1.123, LICM 1.100, TRE 1.076,
+  load CSE 1.063, peeling 1.052, SR 1.043. Each was gated: apps/c tests in both modes, c-testsuite, checksums,
+  torture natively at 1455.
+
+### What didn't work
+- Two torture tests make the RV32 backend throw (Step 16, `scripts/26`).
+- fib's peeling gains less on the board than on the model (Step 16).
+
+### What I learned
+- The cycle model predicts the board's geomean within 0.3% for each configuration measured on both. Per benchmark it
+  is within about 5%, except fib after the peeling.
+
+### What was tricky to build
+- N/A (see Steps 7, 11, 14 and 17).
+
+### What warrants a second pair of eyes
+- sr.ts's invariant and its restriction (Step 17). load CSE and `volatile` (Step 14).
+
+### What should be done in the future
+- In order of expected gain:
+  - fannkuch 1.38: backend, the check bound and the host address computed again per access (Step 17);
+  - fib 1.13 on the board: why the peeling gains less there than on the model;
+  - binary_trees 1.09: malloc and the call path;
+  - quicksort's insertion sort: load reuse across the back edge;
+  - the two backend failures;
+  - qualifiers in CType.
+
+### Code review instructions
+- `git log --oneline c6cac21^..HEAD`; apps/c/README.md, "On RV32, against clang (C3)"; tasks.md, section C3.
 
 ### Technical details
 - N/A

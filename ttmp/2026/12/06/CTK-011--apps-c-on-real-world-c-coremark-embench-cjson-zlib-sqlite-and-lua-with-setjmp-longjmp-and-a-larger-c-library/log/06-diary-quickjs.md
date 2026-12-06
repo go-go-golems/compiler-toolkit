@@ -1274,7 +1274,8 @@ clang's reference build.
 - Gates on 73cf2d2 (18-uu-gates.sh as NAME quickjs-head): running.
 
 ### Noteworthy decisions or failures
-- test_builtin on the interpreter took 24.6 min of its 40 on a loaded uu. If uu is busier, it may need more.
+- test_builtin on the interpreter took 24.6 min of its 40 on a loaded uu, so its interpreter timeout is now an hour
+  too (063919f).
 
 ### Remaining requirements and next action
 - Finish the gates on 73cf2d2, then the final report.

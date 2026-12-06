@@ -507,7 +507,7 @@ argument order: 1.066 on the model, 1.132 on the board. With both, they agree ag
 **The C library's tests** (`test/libc/*.c`, 14 programs: printf, scanf, strtod, string, stdlib, malloc, stdio,
 files, math, exit status, builtins, regressions): their expected outputs are what the same program prints when gcc
 compiles it against glibc (`scripts/10-libc-expected.ts`), committed, so the tests need neither gcc nor clang. Each
-runs on all three engines; all agree with glibc byte for byte, including every `printf` of a double (one case is
+runs on all four engines (rv32emu since C3, `test/rv32emu.test.ts`); all agree with glibc byte for byte, including every `printf` of a double (one case is
 skipped: glibc 2.39 prints `%#.3g` of 999.5 as `1.e+03`, where C11 asks for `1.00e+03`, which ctk-c prints).
 
 **clang + our library** (`scripts/14-libc-clang.ts`): clang 18 compiles the library's sources and the same 14

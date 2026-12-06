@@ -306,3 +306,76 @@ copies of a one-successor terminator were only emitted for `jump`. The emitted b
 
 ### Remaining requirements and next action
 - Benchmarks: `ours` and `ours-checked` through `bench/run.ts`; the ABI reference doc; README section.
+
+## Step 6: The benchmarks compile: a descriptor relocation, spilled block parameters, and a translator bug
+
+`npm run bench:build` (new: `src/native/bench.ts`) compiles `bench/out/<name>.wasm` into `bench/out/ours/` and
+`bench/out/ours-checked/` with the driver's contract (`bench_run`, `bench_init`). Three things stopped it, in order;
+after the fixes all thirteen benchmarks give native's checksum at `n_interp` in both builds.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Order item 4: every benchmark compiles and returns the right checksum, plain and checked.
+**Inferred user intent:** Measurable code before tuning.
+
+### What I did
+- `bench_init` loaded the descriptor's address with `lea rdi, [rip + ctkw_module_desc]`. Linking failed:
+  `relocation R_X86_64_PC32 against symbol 'ctkw_module_desc' can not be used when making a shared object;
+  recompile with -fPIC` (a global default-visibility symbol can be interposed). The descriptor now also has a local
+  label `.Ldesc` and code refers to that.
+- chacha20: `Error: bench_run: no register left for a value that cannot be spilled (%446)`
+  (`regalloc.ts` `assignColors`). Cause: spilling a block parameter's arguments reloads each one before the jump,
+  so a loop with more live parameters than registers needs them all in registers at once at the back edge. Now a
+  spilled parameter lives in its slot: each incoming edge stores its argument there before the predecessor's
+  terminator, and its uses reload. Reloads for a parameter's uses are inserted before the stores, so swaps through
+  memory keep parallel-copy semantics (I checked both spill orders by hand). Parameters nobody reads are ignored by
+  liveness and pairs, and the emitter already skipped them.
+- fannkuch: `TkError: select-x64: jump (jump) in next22 uses %151 before it is lowered`. `%151` is not defined
+  anywhere in the wasm IR. The new script `scripts/05-verify-ssa.ts` (verifySSA on any module) showed four
+  benchmarks with uses of erased values: `fannkuch … jump uses the erased %151` (6 problems), `matmul` (1),
+  `nbody` (1), `sieve` (7, e.g. `%80 uses the erased %82`). The spec modules never hit it.
+
+### Why
+- The translator bug is in phase 1's code (Braun et al.'s SSA construction in `src/translate.ts`), but it is on
+  this branch and blocks the backend, so I fixed it with a regression test.
+
+### What worked
+- Diagnosis of the translator bug: removing trivial parameter p re-examines p's users; one of them can be the value
+  p was replaced with, which is then removed too. `tryRemoveTrivial(p)` returns that removed value, `readVarRec`
+  returns it, and `addOperands` puts it into an edge with `setEdge` (a fresh use of an erased value that no
+  `replaceUses` will fix). Fix: `readVar` resolves the recursive read through the forwarding map, as it already did
+  for recorded definitions.
+- Reproduced with my own small C sieve (clang `--target=wasm32 -O2`, rust-lld), 742 bytes, embedded in
+  `test/translate.test.ts`; the test fails without the fix (`✖ a trivial parameter whose replacement is removed as
+  well …`) and passes with it.
+
+### What didn't work
+- My first reproduction (only the marking loop) did not trigger the bug; the whole sieve with the counting loop and
+  the outer `bench_run` loop did. A first link of the C failed with `rust-lld: error: rep.o: undefined symbol:
+  memset` (clang turns the init loop into memset); I added a byte-loop memset.
+
+### What I learned
+- verifySSA on every translated module in the benchmark build would have caught this at once; the spec runner does
+  it, the backend pipeline does not.
+
+### What was tricky to build
+- The order of reloads and stores at an edge when parameters are spilled in different rounds (see above).
+
+### What warrants a second pair of eyes
+- `spillParam` in `regalloc.ts`: stores before a multi-successor terminator are only allowed when the target has
+  that terminator as its only source (critical edges with arguments are split before allocation).
+
+### What should be done in the future
+- Run `tk.std.verifySSA` in `compileWasm` behind an option (cheap enough to make it the default in tests).
+
+### Code review instructions
+- `src/translate.ts` `readVar`; `src/backend/common/regalloc.ts` `spillNode`/`spillParam`/`registerReads`;
+  `npm run bench:build`; the checksum loop in Technical details.
+
+### Technical details
+- Checksums at `n_interp`, `bench-native <so> <n> --runs 1 --warmup 0`: all equal to native for ours and
+  ours-checked (fib 2415788304, sieve 3900126372, matmul 415240712, nbody 1930846868, mandelbrot 1331864883,
+  fannkuch 2446210349, sha256 2246407842, chacha20 2808205119, crc32 2794338781, quicksort 2250878655, xorshift64
+  18381138896044025354, jacobi2d 1339933744, binary_trees 1452034711).
+- Commits: 8bb7aad (translator), c55ab27 (allocator, bench build, descriptor label, script 05).
+- Spec suites after both: interpreter and native unchanged (v1 18830/0/430, v2 27343/0/602).

@@ -592,3 +592,156 @@ the uncommitted work, reference on the native engine): CoreMark 5/5 natively and
 ### Technical details
 - The uu run's command: `17-uu.sh WT harness bash -c '… realworld.ts all --jobs 12 zlib'` from the coordinator's
   worktree (17-uu.sh always syncs the shared scripts from there).
+
+## Step 9: Rungs 1–4 on uu, and the first timed runs (gcc, clang, clang→wasm32, ctk-c on x86-64)
+
+The full campaign on uu (`realworld.ts all --jobs 12`, interp/native/rv32emu and the reference on native) passes
+every rung on every engine; then the time step ran on uu's reserved CPU 15 through `scripts/02-time-on-uu.sh`.
+ctk-c's code on x86-64 is 2.00× gcc on CoreMark, 1.71× on Embench (geometric mean), 1.41× on zlib; clang's wasm32
+module on the same backend is 1.29×, 1.02×, 1.27×.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 6 ("we do want native performance measurements").
+**Assistant interpretation:** Time rungs 1–4 in the four builds and record the results JSON here.
+**Inferred user intent:** Know where ctk-c stands against native compilers on real code.
+**Commit (code):** b8cdcf3 — "apps/c/realworld: a time step (gcc, clang, clang→wasm32 and ctk-c on x86-64); rungs 1-4
+workloads"; the fixes below in the next commit
+
+### What I did
+- Campaign on uu: CoreMark 5/5, Embench 19/19, cJSON 22/22, zlib 6/6 (interp), 7/7 (native), 6/6 (rv32emu); the
+  reference agrees everywhere it links (Embench aha-mont64 and cubic do not: `__multi3`, `__extenddftf2`).
+- First timed run (`NAME=harness-time scripts/02-time-on-uu.sh`): every wasm run failed with
+  `engine error: ctkc-wasi: out/realworld-time/coremark/coremark-2k-performance/time/ctk-c/root: No such file or
+  directory` — the work directory was relative and each run's working directory is its own root. `time.ts` and
+  `realworld.ts` now resolve the work directory. The native rows of that run showed Embench at CPU_MHZ=500 too short
+  (cubic 10.7 ms); now CPU_MHZ=2000.
+- Second timed run, 767 s, `19-uu-timed.sh`'s state: `cpu 15 clock: 3794 MHz before, 3794 MHz after`; other reserved
+  CPUs 0.9–1.7 % busy during the run.
+
+### Why
+- Medians of 5 runs, each a fresh process; ratios against gcc -O2.
+
+### What worked
+- All 84 timed runs of the 21 programs passed their checks (CoreMark's CRCs, Embench's verify, zbench's round trip),
+  except the two clang-wasm builds that do not link.
+
+### What didn't work
+- The relative work directory (above).
+
+### What I learned
+- Outliers for ctk-c: Embench wikisort 6.17× gcc (clang-wasm 0.64×) and cubic 5.62× (ctk-c's `long double` is
+  `double`, and its libm is not glibc's), nsichneu 2.29×, CoreMark 2.00×. These are the places to look for code
+  generation gaps; wikisort is the clearest, since clang's module on the same backend is fast.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- Native gcc/clang link glibc's libm and stdio, the wasm builds ctk-c's library: for cubic and nbody part of the ratio
+  is the library.
+
+### What should be done in the future
+- Look at wikisort's and nsichneu's code from ctk-c (P3 or a performance pass); the dashboard (coordinator).
+
+### Code review instructions
+- `apps/c/realworld/time.ts`; rerun with `NAME=harness-time scripts/02-time-on-uu.sh [projects]`.
+
+### Technical details
+Medians (ms), uu, CPU 15 at 3794 MHz, commit b8cdcf3 plus the two fixes:
+
+| program | gcc | clang | clang-wasm | ctk-c |
+|---|--:|--:|--:|--:|
+| coremark-2k-performance (ITERATIONS 100000) | 3438.2 | 4220.3 (1.23) | 4428.4 (1.29) | 6892.1 (2.00) |
+| Embench, geometric mean of 19 (17 for clang-wasm) | | 0.88 | 1.02 | 1.71 |
+| zbench (8 MiB × 5) | 1599.7 | 1621.4 (1.01) | 2035.1 (1.27) | 2260.5 (1.41) |
+
+The results JSON (`timings.json`, one entry per program and build; `ms` the five runs):
+
+```json
+[
+{"project":"coremark","program":"coremark-2k-performance","build":"gcc","median":3438.2,"ms":[3410.7,3402,3438.2,3439.1,3439.3]},
+{"project":"coremark","program":"coremark-2k-performance","build":"clang","median":4220.3,"ms":[4200.3,4202.4,4222.4,4220.3,4227.2]},
+{"project":"coremark","program":"coremark-2k-performance","build":"clang-wasm","median":4428.4,"ms":[4435.4,4421.2,4457,4428.4,4412.6]},
+{"project":"coremark","program":"coremark-2k-performance","build":"ctk-c","median":6892.1,"ms":[6937.7,6972.8,6892.1,6820.8,6836]},
+{"project":"embench","program":"aha-mont64","build":"gcc","median":394,"ms":[403.1,393.2,395.6,391.9,394]},
+{"project":"embench","program":"aha-mont64","build":"clang","median":681.8,"ms":[681.8,682.2,682.5,680.6,678.9]},
+{"project":"embench","program":"aha-mont64","build":"clang-wasm","median":null,"ms":[],"error":"a-mont64/time/ref-obj/0-mont64.o: undefined symbol: __multi3"},
+{"project":"embench","program":"aha-mont64","build":"ctk-c","median":499.4,"ms":[507.8,503.2,499,499.4,498.7]},
+{"project":"embench","program":"crc32","build":"gcc","median":1111.1,"ms":[1114.6,1113,1110.8,1110.7,1111.1]},
+{"project":"embench","program":"crc32","build":"clang","median":1112.7,"ms":[1114.8,1112.3,1113,1112.3,1112.7]},
+{"project":"embench","program":"crc32","build":"clang-wasm","median":1102.6,"ms":[1102.6,1101.6,1103.8,1103.3,1101.6]},
+{"project":"embench","program":"crc32","build":"ctk-c","median":1143.4,"ms":[1142.5,1142.1,1144.6,1143.4,1150.3]},
+{"project":"embench","program":"cubic","build":"gcc","median":34.6,"ms":[37.4,34.6,34.6,34.6,34.5]},
+{"project":"embench","program":"cubic","build":"clang","median":36.4,"ms":[36.4,34,33.8,36.4,39]},
+{"project":"embench","program":"cubic","build":"clang-wasm","median":null,"ms":[],"error":"c/time/ref-obj/1-libcubic.o: undefined symbol: __extenddftf2"},
+{"project":"embench","program":"cubic","build":"ctk-c","median":194.4,"ms":[194.4,194.4,195.2,193.7,193.2]},
+{"project":"embench","program":"edn","build":"gcc","median":679.8,"ms":[678.8,679.8,678.6,681.1,696.8]},
+{"project":"embench","program":"edn","build":"clang","median":485.8,"ms":[491.5,487.5,485.8,484.9,484.9]},
+{"project":"embench","program":"edn","build":"clang-wasm","median":579.4,"ms":[622.2,580,575.3,579.4,578.2]},
+{"project":"embench","program":"edn","build":"ctk-c","median":832.8,"ms":[843.5,838.6,832.8,829.1,826.5]},
+{"project":"embench","program":"huffbench","build":"gcc","median":492.3,"ms":[492.3,500.2,503.8,484.7,485.7]},
+{"project":"embench","program":"huffbench","build":"clang","median":391.2,"ms":[398.5,389.1,391.2,388.5,392.3]},
+{"project":"embench","program":"huffbench","build":"clang-wasm","median":482.5,"ms":[489.5,499.7,482.5,479.9,479]},
+{"project":"embench","program":"huffbench","build":"ctk-c","median":722.4,"ms":[721,725.4,719.3,726,722.4]},
+{"project":"embench","program":"matmult-int","build":"gcc","median":427.3,"ms":[429.6,427.3,427.2,426.8,428]},
+{"project":"embench","program":"matmult-int","build":"clang","median":210.6,"ms":[213.3,210.5,210.7,210.6,210.1]},
+{"project":"embench","program":"matmult-int","build":"clang-wasm","median":289.7,"ms":[290.4,288.7,288.2,289.7,290.7]},
+{"project":"embench","program":"matmult-int","build":"ctk-c","median":613.4,"ms":[613.4,612.8,819.3,614.2,612.7]},
+{"project":"embench","program":"minver","build":"gcc","median":80.8,"ms":[83.2,81.5,80.4,80.8,79.7]},
+{"project":"embench","program":"minver","build":"clang","median":81.1,"ms":[81.1,78.6,90.6,87.8,78.7]},
+{"project":"embench","program":"minver","build":"clang-wasm","median":79.5,"ms":[253.7,80.9,79.2,77.7,79.5]},
+{"project":"embench","program":"minver","build":"ctk-c","median":102.8,"ms":[103.1,100.5,103.4,102.8,102.2]},
+{"project":"embench","program":"nbody","build":"gcc","median":10.3,"ms":[13.2,10.5,10.2,10.3,10.3]},
+{"project":"embench","program":"nbody","build":"clang","median":11.6,"ms":[13.2,11.6,12.3,10.6,10.4]},
+{"project":"embench","program":"nbody","build":"clang-wasm","median":10.7,"ms":[11.9,10.7,10.5,10.7,10.6]},
+{"project":"embench","program":"nbody","build":"ctk-c","median":14.8,"ms":[22.7,15.2,14.8,14.7,14.7]},
+{"project":"embench","program":"nettle-aes","build":"gcc","median":416.4,"ms":[419.5,416.1,416.3,416.4,417.1]},
+{"project":"embench","program":"nettle-aes","build":"clang","median":387.3,"ms":[390.4,399.2,386.8,387,387.3]},
+{"project":"embench","program":"nettle-aes","build":"clang-wasm","median":537.6,"ms":[557.8,541.3,537.6,536.3,536.4]},
+{"project":"embench","program":"nettle-aes","build":"ctk-c","median":615.3,"ms":[633.1,616.1,615.3,615,614.8]},
+{"project":"embench","program":"nettle-sha256","build":"gcc","median":403.7,"ms":[406.3,403.2,403.7,403,405.5]},
+{"project":"embench","program":"nettle-sha256","build":"clang","median":404.1,"ms":[407.4,403.9,404.3,404.1,403.5]},
+{"project":"embench","program":"nettle-sha256","build":"clang-wasm","median":478.4,"ms":[479.6,477,482.1,478.2,478.4]},
+{"project":"embench","program":"nettle-sha256","build":"ctk-c","median":535.1,"ms":[535.1,540.4,533.9,534.2,539]},
+{"project":"embench","program":"nsichneu","build":"gcc","median":665,"ms":[750,665,652.7,637.2,698.8]},
+{"project":"embench","program":"nsichneu","build":"clang","median":361,"ms":[364.7,361.2,360.8,361,360.8]},
+{"project":"embench","program":"nsichneu","build":"clang-wasm","median":688.9,"ms":[691.6,689,688.8,688.8,688.9]},
+{"project":"embench","program":"nsichneu","build":"ctk-c","median":1523.6,"ms":[1744.8,1536.4,1508.9,1521.3,1523.6]},
+{"project":"embench","program":"picojpeg","build":"gcc","median":548.9,"ms":[550.3,547,546.5,548.9,563.4]},
+{"project":"embench","program":"picojpeg","build":"clang","median":351.6,"ms":[354.3,349.4,349.3,352.2,351.6]},
+{"project":"embench","program":"picojpeg","build":"clang-wasm","median":710.2,"ms":[710.2,710.1,708.9,716.7,711.3]},
+{"project":"embench","program":"picojpeg","build":"ctk-c","median":911.6,"ms":[911.6,912.2,913,904.3,911.3]},
+{"project":"embench","program":"qrduino","build":"gcc","median":1044.4,"ms":[963.2,1044.4,1055.4,1051.3,1041.5]},
+{"project":"embench","program":"qrduino","build":"clang","median":890.2,"ms":[862.3,890.2,891.3,888.2,901.3]},
+{"project":"embench","program":"qrduino","build":"clang-wasm","median":1070.8,"ms":[1073.8,1043.2,1070.8,1080.9,1068.7]},
+{"project":"embench","program":"qrduino","build":"ctk-c","median":1593,"ms":[1620.1,1597.1,1578.8,1593,1591.9]},
+{"project":"embench","program":"sglib-combined","build":"gcc","median":641,"ms":[647.5,641,638.2,642.2,636.8]},
+{"project":"embench","program":"sglib-combined","build":"clang","median":584.2,"ms":[584.2,585,576,580.4,584.7]},
+{"project":"embench","program":"sglib-combined","build":"clang-wasm","median":731.1,"ms":[737.5,730.5,729.2,731.1,735.1]},
+{"project":"embench","program":"sglib-combined","build":"ctk-c","median":1117.5,"ms":[1119.8,1129.8,1117.5,1105.4,1103.8]},
+{"project":"embench","program":"slre","build":"gcc","median":396.3,"ms":[400.3,397.9,395.3,395.1,396.3]},
+{"project":"embench","program":"slre","build":"clang","median":445.1,"ms":[466,457.4,440.8,444.4,445.1]},
+{"project":"embench","program":"slre","build":"clang-wasm","median":645.4,"ms":[651.9,645.4,655,605.8,622.8]},
+{"project":"embench","program":"slre","build":"ctk-c","median":762.4,"ms":[765.4,765.1,762.4,757.2,760.5]},
+{"project":"embench","program":"st","build":"gcc","median":29.3,"ms":[32.8,29.4,29.3,29.2,29.2]},
+{"project":"embench","program":"st","build":"clang","median":30.5,"ms":[34,31.2,30.5,30.4,30.3]},
+{"project":"embench","program":"st","build":"clang-wasm","median":29.8,"ms":[63.8,32.9,29.8,29.8,29.7]},
+{"project":"embench","program":"st","build":"ctk-c","median":57,"ms":[58.8,57,57,57,57]},
+{"project":"embench","program":"statemate","build":"gcc","median":302.7,"ms":[302.7,314.6,304.2,301.9,299.5]},
+{"project":"embench","program":"statemate","build":"clang","median":270,"ms":[273.3,269.6,269.9,270.4,270]},
+{"project":"embench","program":"statemate","build":"clang-wasm","median":267.8,"ms":[298.5,267.8,268.6,265.1,266.4]},
+{"project":"embench","program":"statemate","build":"ctk-c","median":431.5,"ms":[448,430.3,431.5,435.2,430.6]},
+{"project":"embench","program":"ud","build":"gcc","median":400.3,"ms":[404.2,399.7,399.1,400.4,400.3]},
+{"project":"embench","program":"ud","build":"clang","median":428.9,"ms":[434.3,428.9,427.5,429.8,427.6]},
+{"project":"embench","program":"ud","build":"clang-wasm","median":463.2,"ms":[465.1,463.5,461.3,463.2,462.7]},
+{"project":"embench","program":"ud","build":"ctk-c","median":470.3,"ms":[659.4,472.6,467.3,469.1,470.3]},
+{"project":"embench","program":"wikisort","build":"gcc","median":102,"ms":[108.8,102,101,101.5,102.3]},
+{"project":"embench","program":"wikisort","build":"clang","median":55.7,"ms":[59.1,55.1,55.7,55.6,55.7]},
+{"project":"embench","program":"wikisort","build":"clang-wasm","median":65,"ms":[66.2,65,64.9,65.5,64.8]},
+{"project":"embench","program":"wikisort","build":"ctk-c","median":629.3,"ms":[633,630.5,629,629.3,629.2]},
+{"project":"zlib","program":"zbench","build":"gcc","median":1599.7,"ms":[1605.1,1594.7,1595.4,1601.7,1599.7]},
+{"project":"zlib","program":"zbench","build":"clang","median":1621.4,"ms":[1626,1615.8,1651.1,1621.4,1616.6]},
+{"project":"zlib","program":"zbench","build":"clang-wasm","median":2035.1,"ms":[2174,1981.1,2035.8,2035.1,1994.9]},
+{"project":"zlib","program":"zbench","build":"ctk-c","median":2260.5,"ms":[2708.6,2306.3,2260.5,2258.7,2248.6]}
+]
+```

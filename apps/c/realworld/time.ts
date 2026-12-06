@@ -14,7 +14,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { buildCtkc, buildRef, buildRefLibc, flags, haveReference } from './build.ts';
 import { expandSources, pathOf, programs, thirdParty } from './manifest.ts';
 import type { Project, ProgramSpec, RunSpec } from './manifest.ts';
@@ -69,7 +69,8 @@ export interface TimeOptions {
 }
 
 /** build and time every program of `projects` that has a workload; the timings, also in <work>/timings.json */
-export async function timeProjects(projects: Project[], o: TimeOptions): Promise<Timing[]> {
+export async function timeProjects(projects: Project[], o0: TimeOptions): Promise<Timing[]> {
+  const o = { ...o0, work: resolve(o0.work) }; // absolute: each run's working directory is its own root
   const builds = (o.builds ?? [...BUILDS]).filter(b => {
     const ok = b === 'gcc' ? have(process.env['CC'] || 'gcc') : b === 'clang' ? have(process.env['CLANG'] ?? 'clang') : b === 'clang-wasm' ? haveReference() : true;
     if (!ok) o.log(`time: no ${b} build (its compiler is not there)`);

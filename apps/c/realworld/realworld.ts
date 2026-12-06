@@ -28,7 +28,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { DEFAULT_ENGINES, ENGINES, loadProject, programs as expand, projectNames, REALWORLD, REPO, thirdParty } from './manifest.ts';
 import type { Engine, Project } from './manifest.ts';
 import { fetchProject } from './fetch.ts';
@@ -69,7 +69,7 @@ function commit(): string {
 /** fetch, build, run and judge; the results (also written to <work>/results.json when it ran) */
 export async function campaign(o: CampaignOptions = {}): Promise<Results> {
   const log = o.log ?? ((s: string) => process.stderr.write(s + '\n'));
-  const work = o.work ?? DEFAULT_WORK;
+  const work = resolve(o.work ?? DEFAULT_WORK);
   const engines = o.engines ?? [...DEFAULT_ENGINES];
   const jobs = Math.max(1, Math.min(4, o.jobs ?? 4));
   const tp = o.thirdParty ?? thirdParty();

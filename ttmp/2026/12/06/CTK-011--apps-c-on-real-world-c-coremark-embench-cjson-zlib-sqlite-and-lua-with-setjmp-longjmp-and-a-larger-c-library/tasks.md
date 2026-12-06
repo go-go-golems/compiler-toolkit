@@ -13,8 +13,12 @@
 - [x] rv32emu: host functions with arguments on the stack (path_open)
 - [x] Corpus runs (CTK-008 `11-corpus.ts`) give each run an empty file system (c-testsuite 00187 writes a file)
 - [x] Linker: a program's variable may share its name with a library function (Embench statemate's `time`)
-- [ ] Rungs 1–4 built: CoreMark (5 configurations), Embench (19), cJSON (22), zlib (4) all compile with ctk-c
-- [ ] Rungs 1–4 run on interp, native, wazero, rv32emu against the reference; failures classified and fixed
+- [x] Rungs 1–4 built: CoreMark (5 configurations), Embench (19), cJSON (22), zlib (5) all compile with ctk-c
+- [x] Rungs 1–4 pass on interp, native, rv32emu and agree with the reference (zlib: fixed by PR #7's evaluation-order
+  fix, merged); 2 Embench references do not link (clang's __multi3, __extenddftf2)
+- [x] `time` step (gcc, clang, clang→wasm32, ctk-c on x86-64; manifest `workload`); scripts/02-time-on-uu.sh
+- [ ] Timed runs of rungs 1–4 on uu's reserved CPU; results in the diary
+- [ ] Gates after the merge of ctk-008/c (uu)
 - [ ] Board: the P4 firmware's WASI has no file calls; a program that opens files does not link there (coordinator)
 
 ## P2 setjmp (agent, `ctk-011/sjlj`)

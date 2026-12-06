@@ -18,3 +18,18 @@
 - [x] Differential test script (scripts/) against clang
 - [x] c-testsuite: parse and type-check counts
 - [x] README for apps/c, root README row, root npm test wiring (the workspaces glob runs apps/c's tests)
+
+## C2: libc, WASI and conformance
+
+- [x] Linker after sema (link.ts): several units, external symbols by name, statics per unit, tentative definitions, duplicate-definition errors, user definitions override the library
+- [x] libc in C (apps/c/libc): string, ctype, stdlib, malloc, stdio, printf (exact floats), strtod (correctly rounded), math, time, errno
+- [x] WASI command modules (crt1.c `_start` → main → exit) and the interpreter's WASI host (src/wasi.ts)
+- [ ] libc tests in apps/c/test (expected outputs from gcc+glibc, committed; no clang in CI)
+- [ ] Multi-file tests (linking rules, errors)
+- [ ] Native engine: WASI host in C (apps/c/native) on apps/wasm's x86-64 backend
+- [ ] wazero engine (apps/c/tools/wazero-run), offline build
+- [ ] c-testsuite on three engines (scripts/10-…), failures explained
+- [ ] gcc torture on the interpreter (and native), by category; cheap builtins
+- [ ] Differential testing of programs with our libc against clang (wasm32) + our libc
+- [ ] math accuracy measured against glibc; table in math.c and README
+- [ ] README and design doc updated with results

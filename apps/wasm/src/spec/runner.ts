@@ -18,7 +18,7 @@ import { CompileError, WASM1, WASM2 } from '../module.ts';
 import type { Features } from '../module.ts';
 import { Trap, isNaN32, isNaN64 } from '../numeric.ts';
 import { ExternRef, Global, LinkError, Memory, Table, compile, hostFunc, instantiate } from '../runtime.ts';
-import type { Extern, Instance } from '../runtime.ts';
+import type { Compiled, Extern, Instance } from '../runtime.ts';
 
 /** where wazero's converted spec suite is: $(go env GOMODCACHE)/github.com/tetratelabs/wazero@v1.9.0/… */
 export function specDir(suite: 'v1' | 'v2'): string {
@@ -165,6 +165,8 @@ export interface RunOptions {
   verbose?: boolean;
   /** check every translated module with tk.std.verifySSA (default on) */
   verify?: boolean;
+  /** how a module is compiled: runtime.ts's compile (the IR interpreter) unless an engine gives its own */
+  compile?: (bytes: Uint8Array, features: Features) => Compiled;
 }
 
 /** Run one script; never throws for a failing assertion. */
@@ -178,7 +180,7 @@ export function runScript(name: string, opts: RunOptions): ScriptResult {
   let current: Instance | null = null;
   const resolve = (module: string, field: string) => registered.get(module)?.get(field);
   const load = (file: string) => {
-    const c = compile(new Uint8Array(readFileSync(join(dir, file))), features);
+    const c = (opts.compile ?? compile)(new Uint8Array(readFileSync(join(dir, file))), features);
     if (opts.verify !== false) c.ir.apply(tk.std.verifySSA);
     return c;
   };

@@ -7,11 +7,13 @@
 
 import { listScripts, outOfScope, runScript } from './runner.ts';
 import type { ScriptResult } from './runner.ts';
+import { rv32Engine } from '../rv32/engine.ts';
 
 const argv = process.argv.slice(2);
 const verbose = argv.includes('-v');
 const notes = argv.includes('--notes');
 const words = argv.filter(a => !a.startsWith('-'));
+const engine = argv.includes('--rv32') ? rv32Engine : {}; // --rv32: through RV32 legalization (RV32_STAGE=i64 … stops early)
 const suites = (words.filter(w => w === 'v1' || w === 'v2') as ('v1' | 'v2')[]).concat();
 const only = words.filter(w => w !== 'v1' && w !== 'v2');
 if (!suites.length) suites.push('v1', 'v2');
@@ -33,7 +35,7 @@ for (const suite of suites) {
     const t0 = performance.now();
     let r: ScriptResult;
     try {
-      r = runScript(name, { suite, verbose });
+      r = runScript(name, { suite, verbose, ...engine });
     } catch (e) {
       r = { name, passed: 0, failed: 1, skipped: 0, mismatches: 0, failures: [`${name}: ${(e as Error).stack}`], notes: [] };
     }

@@ -1,8 +1,9 @@
 // rv32/compile.ts — a Wasm binary to an RV32 code image: decode, validate, translate to the wasm IR, the IR passes
 // (rv32/prepare.ts: unrolling, bounds checks — always, RV32 has no guard region — and the bounds-check optimization of
 // opt/), RV32 legalization (../../rv32: i64 pairs, f64 helpers, float fixups, division traps, bit counts) and constant
-// hoisting, selection, scheduling (sched.ts), allocation, emission, assembly. The result is bytes; loading and running
-// an image is a runtime's job (emu.ts on the host emulator). No node APIs.
+// hoisting, selection, scheduling (sched.ts), live-range splitting for shrink-wrapping (wrapsplit.ts), allocation,
+// emission, assembly. The result is bytes; loading and running an image is a runtime's job (emu.ts on the host
+// emulator). No node APIs.
 
 import { decode } from '../../binary.ts';
 import { validate } from '../../validate.ts';
@@ -18,6 +19,7 @@ import type { PrepareOptions } from '../../rv32/prepare.ts';
 import { funcSymbol, layout32 } from './abi.ts';
 import { makeSelect } from './select.ts';
 import { schedule } from './sched.ts';
+import { wrapSplit } from './wrapsplit.ts';
 import { emitModule } from './module.ts';
 import type { EmittedModule } from './module.ts';
 
@@ -31,6 +33,8 @@ export interface CompileRv32Options extends PrepareOptions {
   fold?: boolean;
   /** schedule loads and multiplies apart from their uses (sched.ts; default: opt) */
   sched?: boolean;
+  /** split entry values at the entry's branch so that a call-free path needs no frame (wrapsplit.ts; default: opt) */
+  wrapSplit?: boolean;
 }
 
 export interface CompiledRv32 extends EmittedModule {
@@ -73,6 +77,7 @@ export function compileRv32Image(bytes: Uint8Array, opts: CompileRv32Options = {
   const sel = makeSelect({ meta: ir.meta as ModuleMeta, layout, sym: funcSymbol, minBytes: minBytes(m), checkOpt: prep.checkOpt, fold: opts.fold ?? opts.opt !== false });
   const mir = sel.run(legal);
   if (opts.sched ?? opts.opt !== false) mir.apply(schedule);
+  if (opts.wrapSplit ?? opts.opt !== false) mir.apply(wrapSplit);
   if (opts.verify) mir.apply(tk.std.verifySSA);
   lap('select');
   const out = emitModule(m, mir, layout, features, { rvc: opts.rvc });

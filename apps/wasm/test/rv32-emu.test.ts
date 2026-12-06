@@ -149,3 +149,36 @@ test('stores of the constant 0 store x0, results unchanged', () => {
   const get = (a: number) => Number(rt.call(func(inst, 'get'), [BigInt(a)])[0]) >>> 0;
   assert.deepEqual([get(4), get(8), get(12), get(64), get(68)], [0xffffffff, 0, 0xff, 0, 0xffffffff]);
 });
+
+test('wrapsplit: entry values split at the branch, so the base case runs without the frame; results unchanged', () => {
+  // check(p) as binary_trees has it: l = p->left; l ? 1 + check(l) + check(p->right) : 1. p and l are read on both
+  // paths and live across a call on one, so without the split both get callee-saved registers and the leaf needs the
+  // frame
+  const check = [I.get(0), I.load(0), I.tee(1), I.if('i32'), I.get(1), I.call(0), I.get(0), I.load(4), I.call(0),
+    I['i32.add'], I.i32(1), I['i32.add'], I.else, I.i32(1), I.end];
+  const bytes = wasm({
+    types: [[['i32'], ['i32']], [['i32', 'i32'], []]],
+    memory: 1,
+    funcs: [
+      { type: 0, locals: ['i32'], export: 'check', body: check },
+      { type: 1, export: 'put', body: [I.get(0), I.get(1), I.store(0)] },
+    ],
+  });
+  const run = (wrapSplit: boolean) => {
+    const rt = new EmuRuntime();
+    const inst = rt.instantiate(compileRv32Image(bytes, { wrapSplit }).image, () => undefined);
+    // a tree of 5 nodes: 8 -> (16, 24), 16 -> (32, 40); the leaves' words stay 0
+    for (const [a, x] of [[8, 16], [12, 24], [16, 32], [20, 40]]) rt.call(func(inst, 'put'), [BigInt(a), BigInt(x)]);
+    const i0 = rt.m.counters.insts;
+    const leaf = rt.call(func(inst, 'check'), [32n]);
+    const insts = rt.m.counters.insts - i0;
+    return { leaf, tree: rt.call(func(inst, 'check'), [8n]), insts };
+  };
+  for (const s of [true, false]) {
+    assert.deepEqual(run(s).leaf, [1n]);
+    assert.deepEqual(run(s).tree, [5n]);
+  }
+  // check(leaf): check, add, load, branch, li, ret without the frame; the stack check and the saves with it
+  assert.ok(run(true).insts <= 6, `check(leaf) ran ${run(true).insts} instructions`);
+  assert.ok(run(false).insts > run(true).insts + 6);
+});

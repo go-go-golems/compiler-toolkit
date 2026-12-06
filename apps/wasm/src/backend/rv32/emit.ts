@@ -353,7 +353,8 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
       case 'inreg':
       case 'resreg':
         return;
-      case 'copy': {
+      case 'copy':
+      case 'split': {
         const s = reg(v.args[0]),
           t = reg(v);
         if (s === t) return;

@@ -61,6 +61,7 @@ const attrCls = (v: AnyValue): Cls => v.attrs.cls;
 export const OPS: Record<string, OpDesc> = {
   // moves and constants
   copy: { args: 1, cls: v => clsOf(v.args[0]), copy: true },
+  split: { args: 1, cls: v => clsOf(v.args[0]) }, // a copy the allocator does not coalesce (wrapsplit.ts: a live range split)
   inreg: { args: 0, attrs: { r: 'str', cls: 'str' }, cls: attrCls, effect: true }, // a register's value at the entry
   ldarg: { args: 0, attrs: { k: 'int', cls: 'str' }, cls: attrCls }, // incoming stack word k
   li: { args: 0, attrs: { value: 'int' }, cls: 'x' },

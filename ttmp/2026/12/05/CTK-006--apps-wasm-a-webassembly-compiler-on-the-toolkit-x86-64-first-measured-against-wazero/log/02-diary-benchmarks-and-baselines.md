@@ -550,3 +550,26 @@ this step's commit follows this entry.
   nbody 2.75 → 2.91, mandelbrot 1.18 → 1.22, fannkuch 1.65 → 1.66, sha256 2.13 → 2.10, chacha20 1.90 → 1.97,
   crc32 1.39 → 1.37, quicksort 1.54 → 1.50, xorshift64 0.99 → 1.00, jacobi2d 10.56 → 10.91,
   binary_trees 1.64 → 1.65.
+
+## Step 7: The plug-in contract, checked end to end
+
+This step checked the path phase 2 will use, in the scratchpad: a stand-in `fib.so`, which includes `src/fib.c` and
+adds a `bench_init`, plus a copy of `out/xorshift64.so`, timed as an extra engine:
+`node apps/wasm/bench/run.ts --only fib,xorshift64,crc32 --runs 3 --engines native,wazero-compiler --extra ours=<dir> --no-build --no-write`.
+The `ours` column appears in all three tables with ratios to native and to wazero, the missing `crc32.so` is skipped
+(`(no …/ours/crc32.so)`), and checksums are compared. Run directly, the driver called `bench_init` and reported it:
+`"init_ns":1153`. Commit 6568baf is Step 6's.
+
+### Evidence and commits
+- Commits: ff227e2 (suite and first baseline), d5c8c45 (reference doc and disassembly probe), 6568baf (smaller
+  modules, second baseline, fib noise). This step adds no code.
+- `tsc -p apps/wasm/bench` passes; `git ls-files apps/wasm/bench` lists no `.wasm`, `.so`, `.o` or `out/` file.
+
+### Noteworthy decisions or failures
+- A transient: in that 3-call run, `ours` xorshift64, a byte-identical copy of the native object (`cmp` says
+  identical), measured 798 ms against native's 494 ms. Rerun alone right after, it took 455–488 ms per call (two runs
+  of 5). With 3 calls, one slow phase on the shared machine can move a median; the default of 9 is there for that.
+
+### Remaining requirements and next action
+- Phase 0 is done on this branch. For the main agent: phase 2 produces `<DIR>/<name>.so` per the README's contract
+  and runs `run.ts --extra ours=<DIR>`. Rerun the baseline on a quiet machine before phase 3's comparisons.

@@ -95,3 +95,67 @@ use the P4's vector unit.
 
 ### Technical details
 - N/A
+
+## Step 2: S1 verified independently
+
+S1 (the front end and the interpreter, diary `02-diary-front-end.md`) reported all 57 SIMD scripts passing on the interpreter. I reran
+every gate it names on its last commit (7135dc5) and got the same numbers. Then I started S3 in parallel. S3 puts SIMD on RV32 and does
+not touch the register allocator, which the crash fixer is still changing. S2 (x86-64) waits for that fix.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Verify S1's report, then continue with the next phases.
+**Inferred user intent:** SIMD on x86-64 and on the P4.
+**Commit (code):** 2dc76eb, 0aea5cf, 7135dc5 (S1's)
+
+### What I did
+- **The run:** in `compiler-toolkit-wt/simd` at 7135dc5, I ran `npm test`, then in apps/wasm `npm run -s spec`, `spec:native`,
+  `spec:native -- --checked` and `spec:rv32`. The logs are in the scratchpad, `s1-verify/`.
+- **The backends:** I read S1's diff to `apps/wasm/src/backend` and `src/rv32`:
+  - `compile.ts` and `rv32/engine.ts` refuse SIMD modules with an `UnsupportedError`;
+  - `legalize.ts` finds accesses through `accessWidth(v)` instead of the scalar load and store lists, so that v128 accesses also get
+    a `mem.check`.
+  
+  Nothing else in the backends or the optimizer changed.
+
+### Why
+- Every report from an agent is checked before it is built on.
+
+### What worked
+- **`npm test`:** exit 0; apps/wasm 174/174 in both modes.
+
+| run | v1 | v2 |
+|---|---|---|
+| interpreter | 18830 passed, 0 failed | 52811 passed, 0 failed, 1112 skipped |
+| native | 18830 passed, 0 failed | 28133 passed, 0 failed; 24678 unsupported in 57 scripts |
+| native, checked | 18830 passed, 0 failed | 28133 passed, 0 failed; 24678 unsupported in 57 scripts |
+| RV32 legalization | 18830 passed, 0 failed | 28133 passed, 0 failed; 24678 unsupported in 57 scripts |
+
+- **Reading the v2 counts:**
+  - The interpreter's v2 count is the earlier 27343 plus 25468 commands from the SIMD scripts.
+  - The other engines' extra 790 passes are invalid SIMD modules, which the front end refuses, and code-free `simd_const` modules.
+
+### What didn't work
+- N/A
+
+### What I learned
+- **Gaps in the spec suite.** S1's mutation script (`scripts/03-simd-mutations.ts`) found two wrong implementations that the suite
+  cannot catch: `f64x2.nearest` implemented as `trunc`, and `extmul_high` implemented as `extmul_low`. Its operands give the same
+  answer under both. Lowerings in S2 to S4 need their own tests on lanes that differ and on rounding ties.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- **Benchmark gate:** I did not rerun the benchmark checksums or the assembler fingerprint. S1 ran them, and its backend diff
+  cannot change scalar code generation.
+
+### What should be done in the future
+- **S2:** after the allocator fix lands.
+- **S3:** now, on its own branch `ctk-009/simd-rv32` with R5's RV32 backend merged in. It runs on the RV32 emulator.
+
+### Code review instructions
+- Start with `reference/01-simd-in-the-ir.md`, then `apps/wasm/src/simd.ts`.
+
+### Technical details
+- N/A

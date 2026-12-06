@@ -1,20 +1,42 @@
-// resolve.ts — #include from the file system (node): "x.h" next to the including file first, then the -I
-// directories, then ctk-c's own freestanding headers (apps/c/include). The compiler proper takes any resolver.
+// resolve.ts — files from the file system (node): #include ("x.h" next to the including file first, then the -I
+// directories, then the C library's headers when hosted, then ctk-c's freestanding headers), and the C library's
+// sources. The compiler proper takes any resolver and any list of sources.
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { IncludeResolver } from './pp.ts';
+import type { SourceFile } from './index.ts';
 
-export const INCLUDE_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'include');
+const APP = join(dirname(fileURLToPath(import.meta.url)), '..');
+/** the freestanding headers (stddef.h, stdint.h, stdarg.h, …) */
+export const INCLUDE_DIR = join(APP, 'include');
+/** the C library: headers in libc/include, sources in libc/src */
+export const LIBC_DIR = join(APP, 'libc');
+export const LIBC_INCLUDE = join(LIBC_DIR, 'include');
 
-export function fileResolver(dirs: string[]): IncludeResolver {
+/** a resolver over `dirs`, then the libc's headers (hosted), then the freestanding headers */
+export function fileResolver(dirs: string[], opts: { hosted?: boolean } = {}): IncludeResolver {
+  const sys = [...(opts.hosted ? [LIBC_INCLUDE] : []), INCLUDE_DIR];
   return (name, angled, from) => {
-    const cands = [...(angled ? [] : [dirname(from)]), ...dirs, INCLUDE_DIR];
+    const cands = [...(angled ? [] : [dirname(from)]), ...dirs, ...sys];
     for (const d of cands) {
       const p = join(d, name);
       if (existsSync(p)) return { path: p, text: readFileSync(p, 'utf8') };
     }
     return null;
   };
+}
+
+let libcCache: SourceFile[] | null = null;
+/** the C library's sources (libc/src/*.c), read once per process */
+export function libcSources(): SourceFile[] {
+  if (!libcCache) {
+    const dir = join(LIBC_DIR, 'src');
+    libcCache = readdirSync(dir)
+      .filter(f => f.endsWith('.c'))
+      .sort()
+      .map(f => ({ path: join(dir, f), text: readFileSync(join(dir, f), 'utf8') }));
+  }
+  return libcCache;
 }

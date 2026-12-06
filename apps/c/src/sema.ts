@@ -1415,6 +1415,18 @@ class Sema {
         const as = [val(0, vp), name === '__builtin_memset' ? val(1, T.int) : val(1, vp), val(2, SIZE_T)];
         return mk(name.slice(10), as, vp);
       }
+      case '__builtin_wasm_memory_size': {
+        n(1);
+        const c = constValue(this.value(args[0]));
+        if (!c || c.k !== 'int' || c.v !== 0n) fail(pos, 'the memory index of __builtin_wasm_memory_size must be 0');
+        return mk('memory.size', [], SIZE_T);
+      }
+      case '__builtin_wasm_memory_grow': {
+        n(2);
+        const c = constValue(this.value(args[0]));
+        if (!c || c.k !== 'int' || c.v !== 0n) fail(pos, 'the memory index of __builtin_wasm_memory_grow must be 0');
+        return mk('memory.grow', [val(1, SIZE_T)], SIZE_T);
+      }
       case '__builtin_constant_p':
         n(1);
         return { k: 'int', value: constValue(this.value(args[0])) ? 1n : 0n, type: T.int, pos };

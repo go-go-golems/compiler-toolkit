@@ -15,6 +15,8 @@ import type { ConstVal } from './sema.ts';
 import { T, alignOf, intOf, isFloat, isInteger, sizeOf, wasmType } from './types.ts';
 import type { CType, Field } from './types.ts';
 import type { InitItem, StrLit, Sym, TExpr, TFunc, TStmt, TUnit } from './tast.ts';
+import { single } from './link.ts';
+import type { Program } from './link.ts';
 import { W } from './wir.ts';
 import type { Node } from './wir.ts';
 import type { FuncType, ValType } from '@go-go-golems/ctk-wasm';
@@ -28,6 +30,10 @@ export interface CodegenOptions {
   stackSize?: number;
   /** source lines by file, for the text of provenance positions */
   sources?: Map<string, string[]>;
+  /** export `main` (freestanding modules; a WASI command exports `_start` instead) */
+  exportMain?: boolean;
+  /** an undefined function becomes an import from `env` (as wasm-ld --allow-undefined); else it is an error */
+  allowUndefined?: boolean;
 }
 
 export interface FuncOut {
@@ -75,9 +81,44 @@ type WT = 'i32' | 'i64' | 'f32' | 'f64';
 /** the wasm type holding a value of C type t (aggregates and functions are handled by address: i32) */
 const wt = (t: CType): WT => wasmType(t) ?? 'i32';
 
-export function codegen(unit: TUnit, opts: CodegenOptions = {}): ModuleOut {
-  return new ModuleGen(unit, opts).run();
+/** generate a whole program (link.ts), or one unit on its own */
+export function codegen(prog: Program | TUnit, opts: CodegenOptions = {}): ModuleOut {
+  return new ModuleGen('canon' in prog ? prog : single(prog), opts).run();
 }
+
+/** a Map from symbols that looks every key up by its canonical symbol (link.ts) */
+class SymMap<V> extends Map<Sym, V> {
+  declare c: (s: Sym) => Sym;
+  constructor(c: (s: Sym) => Sym) {
+    super();
+    this.c = c;
+  }
+  get(k: Sym): V | undefined {
+    return super.get(this.c(k));
+  }
+  set(k: Sym, v: V): this {
+    return super.set(this.c(k), v);
+  }
+  has(k: Sym): boolean {
+    return super.has(this.c(k));
+  }
+}
+class SymSet extends Set<Sym> {
+  declare c: (s: Sym) => Sym;
+  constructor(c: (s: Sym) => Sym) {
+    super();
+    this.c = c;
+  }
+  add(k: Sym): this {
+    return super.add(this.c(k));
+  }
+  has(k: Sym): boolean {
+    return super.has(this.c(k));
+  }
+}
+
+/** symbols the linker defines: addresses at the end of the static data (as wasm-ld's) */
+const LINKER_SYMS = new Set(['__heap_base', '__data_end']);
 
 // ------------------------------------------------------------------ walking the typed AST
 const SKIP = new Set(['type', 'pos', 'sym', 'lit', 'field', 'label', 'ft', 'cases']);
@@ -94,45 +135,49 @@ function walk(x: unknown, f: (e: TExpr) => boolean | void): void {
 }
 
 class ModuleGen {
-  declare unit: TUnit;
+  declare unit: Program;
+  declare canon: (s: Sym) => Sym;
   declare opts: CodegenOptions;
   declare types: FuncType[];
   declare typeKeys: Map<string, number>;
-  declare funcIndex: Map<Sym, number>;
-  declare tableSlot: Map<Sym, number>;
+  declare funcIndex: SymMap<number>;
+  declare tableSlot: SymMap<number>;
   declare table: number[];
-  declare addr: Map<Sym, number>;
+  declare addr: SymMap<number>;
   declare strAddr: Map<StrLit, number>;
-  declare reachedFuncs: Set<Sym>;
-  declare reachedVars: Set<Sym>;
+  declare reachedFuncs: SymSet;
+  declare reachedVars: SymSet;
   declare reachedStrs: Set<StrLit>;
-  declare tabled: Set<Sym>;
-  constructor(unit: TUnit, opts: CodegenOptions) {
-    this.unit = unit;
+  declare tabled: SymSet;
+  constructor(prog: Program, opts: CodegenOptions) {
+    this.unit = prog;
+    const c = (this.canon = prog.canon);
     this.opts = opts;
     this.types = [];
     this.typeKeys = new Map();
-    this.funcIndex = new Map();
-    this.tableSlot = new Map();
+    this.funcIndex = new SymMap(c);
+    this.tableSlot = new SymMap(c);
     this.table = [];
-    this.addr = new Map();
+    this.addr = new SymMap(c);
     this.strAddr = new Map();
-    this.reachedFuncs = new Set();
-    this.reachedVars = new Set();
+    this.reachedFuncs = new SymSet(c);
+    this.reachedVars = new SymSet(c);
     this.reachedStrs = new Set();
-    this.tabled = new Set();
+    this.tabled = new SymSet(c);
   }
 
   /** the exported name of a function, or null */
-  exportName(s: Sym): string | null {
+  exportName(s0: Sym): string | null {
+    const s = this.canon(s0);
     if (s.attrs.exportName) return s.attrs.exportName;
     if (s.attrs.visibility === 'default' && s.linkage === 'external') return s.name;
-    if (s.name === 'main' && s.linkage === 'external') return 'main';
+    if (s.name === 'main' && s.linkage === 'external' && this.opts.exportMain !== false) return 'main';
     return null;
   }
 
   reach(): void {
-    const defs = new Map(this.unit.funcs.map(f => [f.sym, f] as const));
+    const defs = new SymMap<TFunc>(this.canon);
+    for (const f of this.unit.funcs) defs.set(f.sym, f);
     const work: Sym[] = [];
     const reachSym = (s: Sym) => {
       if (s.kind === 'func') {
@@ -165,7 +210,10 @@ class ModuleGen {
       if (s.kind === 'func') {
         const d = defs.get(s);
         if (d) walk(d.body, visitNode);
-      } else if (s.init) walk(s.init, visitNode);
+      } else {
+        const init = this.canon(s).init;
+        if (init) walk(init, visitNode);
+      }
     }
   }
 
@@ -191,12 +239,14 @@ class ModuleGen {
 
   run(): ModuleOut {
     this.reach();
-    const defs = new Map(this.unit.funcs.map(f => [f.sym, f] as const));
+    const defs = new SymMap<TFunc>(this.canon);
+    for (const f of this.unit.funcs) defs.set(f.sym, f);
     // imports: reachable functions without a definition
     const imports: ImportOut[] = [];
     const names: string[] = [];
     for (const s of this.unit.funcSyms) {
       if (!this.reachedFuncs.has(s) || defs.has(s)) continue;
+      if (this.opts.allowUndefined === false && !s.attrs.importModule) fail(s.pos, `undefined reference to '${s.name}'`);
       const { params, results } = this.sig(s.type as CType & { k: 'func' });
       this.funcIndex.set(s, imports.length);
       imports.push({ module: s.attrs.importModule ?? 'env', name: s.attrs.importName ?? s.name, type: this.typeIndex(params, results), sym: s });
@@ -227,17 +277,19 @@ class ModuleGen {
     for (const pass of [true, false])
       for (const g of vars) {
         if (hasData(g) !== pass) continue;
-        if (!g.defined) fail(g.pos, `undefined reference to '${g.name}' (extern variables need a definition in this translation unit)`);
+        if (!g.defined && LINKER_SYMS.has(g.name)) continue;
+        if (!g.defined) fail(g.pos, `undefined reference to '${g.name}'`);
         // the object's size, or more when its initializer fills a flexible array member
         let size = sizeOf(g.type, g.pos);
         for (const it of g.init ?? []) size = Math.max(size, it.offset + (it.e.k === 'str' && it.type.k === 'array' && it.type.n === null ? it.e.lit.units.length * it.e.lit.size : sizeOf(it.type)));
         this.addr.set(g, place(size, Math.max(alignOf(g.type), g.align, 1)));
       }
     const dataEnd = at;
+    const stackTop = Math.ceil(dataEnd / 16) * 16 + (this.opts.stackSize ?? STACK_SIZE);
+    for (const g of vars) if (!g.defined) this.addr.set(g, g.name === '__heap_base' ? stackTop : dataEnd);
     const bytes = new Uint8Array(dataEnd - DATA_BASE);
     for (const [s, a] of this.strAddr) writeUnits(bytes, a - DATA_BASE, s.units, s.size, s.units.length);
     for (const g of vars) if (g.init) for (const it of g.init) this.writeInit(bytes, this.addr.get(g)! - DATA_BASE, it);
-    const stackTop = Math.ceil(dataEnd / 16) * 16 + (this.opts.stackSize ?? STACK_SIZE);
     const funcs: FuncOut[] = [];
     for (const f of order) {
       const g = new FuncGen(this, f, !!this.opts.gotoAll || f.needsCfg);
@@ -436,6 +488,10 @@ class FuncGen {
   }
   i32(v: number): Node {
     return this.b['i32.const'](v | 0);
+  }
+  /** the zero of a wasm value type */
+  zero(t: ValType): Node {
+    return t === 'i32' ? this.i32(0) : t === 'i64' ? this.b['i64.const'](0n) : this.floatConst(0, t);
   }
   get(idx: number): Node {
     return this.b['local.get']({ local: idx });
@@ -1018,7 +1074,7 @@ class FuncGen {
   call(e: TExpr & { k: 'call' }): Node {
     const b = this.b;
     // the callee's own type when it is known (a call through an unprototyped declaration)
-    const ft = (e.sym ? (e.sym.type as CType & { k: 'func' }) : e.ft);
+    const ft = (e.sym ? (this.m.canon(e.sym).type as CType & { k: 'func' }) : e.ft);
     const args: Node[] = [];
     let sret: number | null = null;
     if (ft.ret.k === 'struct') {
@@ -1040,6 +1096,12 @@ class FuncGen {
       } else if (ft.variadic || !ft.proto) extra.push(this.gen(a));
       else extra.push(this.genVoid(a));
     });
+    // a definition in another unit that takes more parameters than this call passes (`main(argc, argv, envp)`
+    // called by _start): the missing ones are zero
+    if (ft.proto && e.args.length < ft.params.length)
+      for (const pt of ft.params.slice(e.args.length)) args.push(this.zero(wt(pt)));
+    // … or fewer: the extra arguments are evaluated for their effects
+    const dropped = ft.proto && !ft.variadic ? extra : [];
     if (ft.variadic) {
       const va = e.args.slice(fixed);
       if (!va.length) args.push(this.i32(0));
@@ -1073,6 +1135,15 @@ class FuncGen {
         while (args.length > sig.params.length) args.pop();
       }
       callNode = b.call(...args, { func: this.m.funcIndex.get(e.sym)! });
+      if (dropped.length) callNode = this.seq(...dropped, callNode)!;
+      // a definition in another unit whose result differs from this unit's declaration (`void main()`)
+      // (the call site's declared result, not e.type: a struct result used as an address has a pointer type there)
+      const want = e.ft.ret.k === 'void' || e.ft.ret.k === 'struct' ? null : wt(e.ft.ret);
+      const got = ft.ret.k === 'void' || ft.ret.k === 'struct' ? null : wt(ft.ret);
+      if (want !== got && e.ft.ret.k !== 'struct' && ft.ret.k !== 'struct') {
+        if (got) callNode = b.drop(callNode);
+        if (want) callNode = this.seq(callNode, this.zero(want))!;
+      }
     } else {
       const fsig = this.m.sig(e.ft.proto ? e.ft : { ...e.ft, params: e.args.map(a => a.type), proto: true });
       callNode = b.call_indirect(...args, this.gen(e.f), { type: this.m.typeIndex(fsig.params, fsig.results) });
@@ -1147,6 +1218,10 @@ class FuncGen {
       }
       case 'trap':
         return this.b.unreachable();
+      case 'memory.size':
+        return this.b['memory.size']();
+      case 'memory.grow':
+        return this.b['memory.grow'](a[0]);
       case 'memcpy':
       case 'memmove': {
         const t = this.newLocal('i32');

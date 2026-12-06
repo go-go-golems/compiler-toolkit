@@ -1,33 +1,41 @@
-// cli.ts — `ctk-c file.c -o file.wasm`, and a flag for each stage to print instead:
+// cli.ts — `ctk-c a.c b.c … -o prog.wasm`: the files are compiled and linked with the C library (libc/) into one
+// module, a WASI command when one of them defines `main`; -nostdlib makes a freestanding module instead (undefined
+// functions are imports from `env`, `main` is exported). A flag for each stage prints it instead (of the first file):
 //
 //   -E          the preprocessed text            --tokens   the tokens after preprocessing
 //   --ast       the syntax tree (JSON)           --typed    the typed tree (JSON, abridged)
 //   --wir       the wasm trees, after the passes --wat      the module as text
 //   --trace     the module as text, each instruction with the C line it came from
-//   --run       run main on apps/wasm's interpreter (the test host: putchar, puts, print_*), print its output and
-//               exit with its return value
+//   --run       run the program on apps/wasm's interpreter (WASI, or with -nostdlib the test host: putchar, puts,
+//               print_*), print its output and exit with its exit code; arguments after `--` go to the program
 //
-//   -o FILE  -I DIR  -D NAME[=VALUE]  -U NAME  -O0 | -O1 (default)  --goto-all  --check  --stack-size N
+//   -o FILE  -I DIR  -D NAME[=VALUE]  -U NAME  -O0 | -O1 (default)  --goto-all  --check  --stack-size N  -nostdlib
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { fstatSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fileResolver } from './resolve.ts';
-import { compile, preprocessOnly, CError, printTree } from './index.ts';
+import { fileResolver, libcSources } from './resolve.ts';
+import { runWasi } from './wasi.ts';
+import { compileProgram, preprocessOnly, CError, printTree } from './index.ts';
 import type { CompileOptions } from './index.ts';
 import { preprocess } from './pp.ts';
 import { moduleText } from './wat.ts';
 import { run } from './host.ts';
 import { typeStr } from './types.ts';
 
-function main(argv: string[]): number {
+function main(argv0: string[]): number {
+  let argv = argv0;
   const opts: CompileOptions = {};
   const dirs: string[] = [];
   const defines: Record<string, string> = {};
   const undefs: string[] = [];
   let out: string | null = null;
   let mode = 'compile';
+  let nostdlib = false;
   const files: string[] = [];
+  const dash = argv.indexOf('--');
+  const progArgs = dash >= 0 ? argv.slice(dash + 1) : [];
+  if (dash >= 0) argv = argv.slice(0, dash);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const val = (flag: string) => (a.length > flag.length ? a.slice(flag.length) : argv[++i]);
@@ -44,6 +52,7 @@ function main(argv: string[]): number {
     else if (a === '--goto-all') opts.gotoAll = true;
     else if (a === '--check') opts.check = true;
     else if (a === '--stack-size') opts.stackSize = Number(argv[++i]);
+    else if (a === '-nostdlib') nostdlib = true;
     else if (['-E', '--tokens', '--ast', '--typed', '--wir', '--wat', '--trace', '--run'].includes(a)) mode = a.replace(/^-+/, '');
     else if (a === '-h' || a === '--help') {
       console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').filter(l => l.startsWith('//')).map(l => l.slice(3)).join('\n'));
@@ -53,13 +62,14 @@ function main(argv: string[]): number {
       return 2;
     } else files.push(a);
   }
-  if (files.length !== 1) {
-    console.error('usage: ctk-c file.c [-o file.wasm] [-E|--tokens|--ast|--typed|--wir|--wat|--trace|--run] (ctk-c --help)');
+  if (!files.length) {
+    console.error('usage: ctk-c file.c… [-o file.wasm] [-nostdlib] [-E|--tokens|--ast|--typed|--wir|--wat|--trace|--run] (ctk-c --help)');
     return 2;
   }
-  opts.resolve = fileResolver(dirs);
-  opts.defines = defines;
+  opts.resolve = fileResolver(dirs, { hosted: !nostdlib });
+  opts.defines = { ...(nostdlib ? {} : { __STDC_HOSTED__: '1' }), ...defines };
   opts.undefs = undefs;
+  opts.libc = nostdlib ? null : libcSources();
   const path = resolvePath(files[0]);
   const text = readFileSync(path, 'utf8');
   if (mode === 'E') {
@@ -70,7 +80,7 @@ function main(argv: string[]): number {
     for (const t of preprocess(text, files[0], opts).tokens) console.log(`${t.file}:${t.line}:${t.col}\t${t.kind}\t${t.text}`);
     return 0;
   }
-  const r = compile(text, files[0], opts);
+  const r = compileProgram(files.map((f, i) => ({ path: f, text: i ? readFileSync(resolvePath(f), 'utf8') : text })), opts);
   for (const w of r.warnings) console.error(w);
   const json = (x: unknown) =>
     JSON.stringify(
@@ -100,8 +110,21 @@ function main(argv: string[]): number {
       console.log(moduleText(r.module, r.funcs, mode === 'trace'));
       return 0;
     case 'run': {
-      const res = run(r.bytes);
-      process.stdout.write(res.out);
+      if (nostdlib) {
+        const res = run(r.bytes);
+        process.stdout.write(res.out);
+        return res.code & 0xff;
+      }
+      const res = runWasi(r.bytes, {
+        args: [files[0].replace(/\.c$/, ''), ...progArgs],
+        env: [],
+        write: (fd, b) => (fd === 1 ? process.stdout : process.stderr).write(b),
+        // stdin when it is a pipe or a file (not a terminal, not /dev/null)
+        stdin: (() => {
+          const st = fstatSync(0);
+          return st.isFIFO() || st.isFile() ? new Uint8Array(readFileSync(0)) : new Uint8Array(0);
+        })(),
+      });
       return res.code & 0xff;
     }
   }

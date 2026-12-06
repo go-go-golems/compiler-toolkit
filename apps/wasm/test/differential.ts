@@ -33,9 +33,10 @@ const here = dirname(fileURLToPath(import.meta.url));
 
 /**
  * Run the calls as a spec script (out/test-<name>/<name>.json) with the reference outcomes as assertions: on the
- * interpreter after the legalizations `bounds,checks`, and natively, plain and checked. Every assertion must pass.
+ * interpreter after the legalizations (`bounds,checks` by default), and natively, plain and checked. Every assertion
+ * must pass.
  */
-export async function scriptAgrees(name: string, bytes: Uint8Array, calls: Calls, expected: Outcome[]): Promise<void> {
+export async function scriptAgrees(name: string, bytes: Uint8Array, calls: Calls, expected: Outcome[], legalize = ['bounds', 'checks']): Promise<void> {
   const dir = join(here, `../out/test-${name}`);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, `${name}.wasm`), bytes);
@@ -50,7 +51,7 @@ export async function scriptAgrees(name: string, bytes: Uint8Array, calls: Calls
     );
   });
   writeFileSync(join(dir, `${name}.json`), JSON.stringify({ commands }));
-  const ri = runScript(name, { suite: 'v2', dir, legalize: ['bounds', 'checks'] });
+  const ri = runScript(name, { suite: 'v2', dir, legalize });
   assert.deepEqual(ri.failures, []);
   const work = join(here, '../out/native');
   const host = buildHost(work);

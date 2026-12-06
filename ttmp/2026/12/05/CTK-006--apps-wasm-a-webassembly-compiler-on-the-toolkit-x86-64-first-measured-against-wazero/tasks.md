@@ -26,5 +26,6 @@
   - [ ] loop-invariant code motion
   - [x] spilling: one slot for a loop parameter and its back-edge argument (diary 04, Step 7)
   - [ ] spilling: spill choice, live-range splitting
+  - [x] back-edge copy blocks before the header; stored constants as immediates; unrolling of counted loops (diary 04, Steps 8-10)
   - [ ] (open) versioning of loops whose bound is another loop value (fannkuch, quicksort); nbody's remaining checks
 - [ ] Phase 4: RV32 (i64 pairs, soft f64, bounds checks, C extension, P4 runtime)

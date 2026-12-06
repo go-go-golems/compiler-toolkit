@@ -12,7 +12,7 @@ import type { Features, WasmModule } from '../module.ts';
 import { layout } from './abi.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { boundsChecks } from './legalize.ts';
-import { checkOpt } from '../opt/index.ts';
+import { checkOpt, unrollLoops } from '../opt/index.ts';
 import { makeSelect } from './x64/select.ts';
 import { emitModule, funcSymbol } from './x64/module.ts';
 import type { FunctionStats } from './x64/module.ts';
@@ -58,6 +58,11 @@ export function compileWasm(bytes: Uint8Array, opts: CompileOptions = {}): Compi
   const verify = () => void (opts.verify && ir.apply(tk.std.verifySSA));
   verify();
   lap('translate');
+  if (opts.opt !== false) {
+    ir.apply(unrollLoops);
+    verify();
+    lap('unroll');
+  }
   if (opts.checked) {
     ir.apply(boundsChecks);
     verify();

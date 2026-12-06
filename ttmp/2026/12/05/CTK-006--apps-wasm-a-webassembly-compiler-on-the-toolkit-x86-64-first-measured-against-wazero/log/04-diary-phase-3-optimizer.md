@@ -814,3 +814,93 @@ iteration (`xor r8d, r8d; mov BYTE PTR [r15 + r9], r8b`); a stored integer const
 
 ### Technical details
 - New x64 machine op `storei`; no change in `common/`.
+
+## Step 10: Counted loops of one block unrolled (opt/unroll.ts, target-independent)
+
+sha256's round loop spends 8 of its 47 instructions on register moves: the rotation h = g, g = f, …, b = a passes
+every carried value to another parameter, and Tiger Lake executes GPR moves. Unrolled by 4, the rotation becomes a
+renaming the allocator coalesces: 154 instructions per 4 rounds (38.5 per round). The same pass takes the loop
+counter and branch out of every other small counted loop: matmul's dot loop 8 → 6.25 instructions per iteration,
+jacobi2d's stencil 12 → 10 (its carried value's move is gone), crc32's byte loop 15 → 13.25, binary_trees 12 → 8.4.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** "Other changes the listings justify are allowed": the rotation moves (Step 8, "What
+should be done in the future"). Target-independent, so the RV32 backend can use it.
+**Inferred user intent:** Close the gap to native on sha256 and the small hot loops.
+**Commit (code):** see "Evidence" below (the commit that adds this step)
+
+### What I did
+- `src/opt/unroll.ts` (`unrollLoops`, pass `unroll-loops`; `unrollFactor`): a loop of one block whose header runs
+  exactly T times per entry is unrolled by the largest k of 8, 4, 2 dividing T, if k·n ≤ 320 values (MAX_VALUES),
+  n ≤ 64 (MAX_BODY) and T ≥ 16 (MIN_TRIPS). k − 1 copies with `cloneLoop` (opt/clone.ts; values used after the loop
+  become parameters of the exit block, each copy passing its own); then the block jumps to copy 1, each copy to the
+  next, and the last copy's branch goes back to the block or out. The exit tests of the first k − 1 blocks are dropped:
+  the loop leaves after a multiple of k iterations, so they never leave.
+- `src/opt/ranges.ts`:
+  - `Induction.exact`: the counting parameter starts at one value and the loop is one block, so the header runs
+    exactly `trips` times per entry (each of `inductionRange`'s cases is exact for a single initial value).
+  - `stepOf` follows a chain: adds of constants, `i32.sub` of a constant, and parameters of blocks with one incoming
+    edge (each is its edge's argument). After unrolling, the back edge passes p + s + … + s from the last copy, i.e.
+    p + k·s; without this the unrolled loop had no induction variable, no ranges, no folded addresses and no
+    versioning (my first build: matmul's dot loop went from 8 to 9.25 instructions per iteration, every address a
+    separate `lea`). A chain of step 0 is an invariant parameter.
+- Pipeline (`backend/compile.ts`): after translation, before the bounds checks, when `opt` is on; `LEGALIZATIONS.unroll`
+  (`npm run spec -- --legalize unroll`); `opt/index.ts` exports it.
+- `test/unroll.test.ts`: trip counts 64 (by 8, a rotation of four carried values, all used after the loop), 36 (by 4,
+  `lt_u`), 50 (by 2, a down-counter with `i32.sub`), 63, 8, one that depends on the argument, a body of 77 values (none
+  unrolled), and two memory loops of 128 trips whose accesses trap in the middle of the second loop for large
+  arguments. Asserts the loop shapes after the pass (and verifySSA), and the outcomes on the interpreter after
+  `unroll,bounds,checks` and natively in both builds. `test/differential.ts`: `scriptAgrees` takes the legalizations.
+- `scripts/11-unroll-candidates.ts`: per loop of one block, its values, trip count, exactness and factor.
+
+### Why
+- The largest per-iteration cost left in sha256's rounds; and every small counted loop pays its counter and branch.
+
+### What worked
+- Loops unrolled in the benchmarks (11-unroll-candidates): binary_trees 6 loops by 8; chacha20's buffer fill by 8;
+  crc32 two by 8; jacobi2d two by 8, the two stencils by 2 (510 trips); matmul three by 8; quicksort's fill by 8;
+  sha256 four by 8 and the rounds by 4.
+- Hot loops, instructions per original iteration (Step 9's build → now), plain: sha256 rounds 47 → 38.5, schedule
+  30 → 27.25; matmul dot 8 → 6.25, middle 13 → 11.25, outer 34 → 32.25; jacobi2d stencil 12 → 10, sum 8 → 6.25, init
+  16 → 14.25; crc32 bytes 15 → 13.25; binary_trees 12 → 8.4; the shared xorshift fill 25 → 23.25; chacha20's double
+  round unchanged at 152. Checked, fast versions: the same numbers (sha256 rounds 40.5: two spill accesses per 4
+  rounds); the slow versions keep one check per iteration.
+- Mutations: the last copy's back edge to copy 1 instead of the block: both tests fail. The factor computed from
+  trips + 2 (k = 4 for the 50-trip loop): the shape test fails at once; the outcome test then does not finish (the
+  dropped test lets the counter run past 0, about 2^32 iterations): I stopped it.
+- Gates: `npm run spec -- --legalize unroll` and `--legalize unroll,bounds,checks` on the interpreter: v1 18830 /
+  v2 27343 passed, 0 failed. Checksums equal native's. `npm run spec:native` and `-- --checked`: v1 18830 / v2 27343
+  passed, 0 failed. `npm test` 138/138 in both modes.
+
+### What didn't work
+- Unrolling chacha20's double round (148 values, 10 trips, by 2): 324 instructions per two rounds with 93 stack
+  accesses, against 2 × 152 with 70. Hence MAX_BODY = 64.
+- Unrolling chacha20's 8-word keystream loop fully (8 trips, by 8) made the same function's double round worse: 168
+  instructions, 47 stack accesses instead of 35, though the double round itself was not unrolled (the allocator
+  spills by cost over the whole function). Hence MIN_TRIPS = 16; with it the double round is back to 152.
+- First test run: the down-counters were not unrolled (`i32.sub n, 1` was not a step; clang emits `i32.add n, -1`,
+  my test did not). `stepOf` takes `i32.sub` of a constant now.
+
+### What I learned
+- A pass that clones code needs the analyses that read it to see through the copies; the range analysis was the one
+  that mattered here (address folding and loop versioning both depend on it).
+
+### What was tricky to build
+- Exactness: `trips` is an upper bound in general (a loop may leave early through another exit); unrolling needs the
+  exact count, hence one block (one exit) and one initial value.
+
+### What warrants a second pair of eyes
+- `stepOf` through block parameters: sound because a block with one incoming edge is entered only through it, so its
+  parameter is that edge's argument in the same iteration.
+
+### What should be done in the future
+- Loops whose trip count is not a multiple of k (a remainder loop), and unknown trip counts (sieve, nbody).
+- The allocator's sensitivity to unrelated code in the same function (chacha20) is a spill-choice problem.
+
+### Code review instructions
+- `src/opt/unroll.ts`, `stepOf` and `exact` in `src/opt/ranges.ts`, `test/unroll.test.ts`.
+
+### Technical details
+- Interface: `Induction` gains `exact: boolean` (opt/ranges.ts, my file in this phase); no change in `common/` or
+  `Target`. The RV32 pipeline does not run `unrollLoops`; it can, before its legalizations.

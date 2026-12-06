@@ -9,12 +9,13 @@
 //            that remove checks.
 //   checks   the bounds-check optimization (opt/checks.ts): merge, remove dominated checks, version loops; after
 //            `bounds`.
+//   unroll   unrolling of counted loops of one block (opt/unroll.ts); the x86-64 pipeline runs it before `bounds`.
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { LOADS, STORES, accessBytes } from '../opcodes.ts';
 import type { WasmIR } from '../ir.ts';
-import { checkOpt } from '../opt/index.ts';
+import { checkOpt, unrollLoops } from '../opt/index.ts';
 
 const ACCESSES: ReadonlySet<string> = new Set<string>([...LOADS, ...STORES]);
 
@@ -35,4 +36,5 @@ export const boundsChecks = tk
 export const LEGALIZATIONS: Record<string, (ir: ModuleOf<WasmIR>) => void> = {
   bounds: ir => void ir.apply(boundsChecks),
   checks: ir => void ir.apply(checkOpt),
+  unroll: ir => void ir.apply(unrollLoops),
 };

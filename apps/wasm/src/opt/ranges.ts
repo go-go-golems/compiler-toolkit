@@ -5,7 +5,9 @@
 // and the x86-64 selector, which folds `i32.add(x, c)` into an address only where x + c cannot wrap.
 //
 // Induction variables. A loop's header parameter p is an induction variable when its one back edge passes
-// i32.add(p, s) with a constant step s, and its entering edges pass values of known ranges. The loop's trip count
+// i32.add(p, s) with a constant step s, and its entering edges pass values of known ranges. The add may be a chain of
+// adds of constants through parameters of blocks with one incoming edge (each is its edge's argument): an unrolled
+// loop (opt/unroll.ts) passes p + s + s + … from its last copy, which is p + k·s. The loop's trip count
 // comes from the latch's exit test: a `br` whose condition compares the next value n = p + s (or p itself) with a
 // constant bound B (ne, eq, the orders, signed or unsigned; or n itself, which is n != 0). From the test and the
 // initial value follows every value p takes in the header; for an `ne` test the step must divide the distance, and
@@ -44,6 +46,11 @@ export interface Induction {
   step: number;
   /** how many times the header runs at most per entry of the loop */
   trips: number;
+  /**
+   * whether it runs exactly `trips` times per entry: the counting parameter starts at one value, and the loop has no
+   * exit but the latch's (one block)
+   */
+  exact: boolean;
 }
 
 export interface Ranges {
@@ -71,11 +78,34 @@ function edgesInto(fn: Fn<any>): Map<AnyBlock, Edge[]> {
   return m;
 }
 
-/** x = i32.add(p, const) or i32.add(const, p): the constant (u32), else null */
-function stepOf(x: V, p: V): number | null {
-  if (x.kind !== 'i32.add') return null;
-  if (x.arg(0) === p && constU32(x.arg(1)) !== null) return constU32(x.arg(1));
-  if (x.arg(1) === p && constU32(x.arg(0)) !== null) return constU32(x.arg(0));
+/**
+ * x = p + a constant: through i32.add(y, const), i32.add(const, y) and i32.sub(y, const), and through the parameters
+ * of blocks with one incoming edge (the parameter is that edge's argument); the constant (u32, modulo 2^32 like the
+ * adds), else null.
+ */
+function stepOf(x: V, p: V, into: Map<AnyBlock, Edge[]>): number | null {
+  let s = 0;
+  for (let n = 0; n < 256; n++) {
+    if (x === p) return s;
+    if (x.kind === 'i32.sub' && constU32(x.arg(1)) !== null) {
+      s = (s - constU32(x.arg(1))!) >>> 0;
+      x = x.arg(0);
+      continue;
+    }
+    if (x.kind === 'i32.add') {
+      const k1 = constU32(x.arg(1)),
+        k0 = constU32(x.arg(0));
+      if (k1 === null && k0 === null) return null;
+      s = (s + (k1 ?? k0)!) >>> 0;
+      x = k1 !== null ? x.arg(0) : x.arg(1);
+      continue;
+    }
+    if (x.kind !== 'arg' || !x.block) return null;
+    const es = into.get(x.block as AnyBlock);
+    const i = (x.block.params as V[]).indexOf(x);
+    if (!es || es.length !== 1 || i < 0) return null;
+    x = es[0].args[i];
+  }
   return null;
 }
 
@@ -192,6 +222,7 @@ export function analyzeRanges(fn: Fn<any>): Ranges {
     back: Edge | null;
     test: { x: V; rel: Rel; B: number } | null;
     trips: number | null;
+    exact: boolean;
   }
   const info = new Map<AnyBlock, LoopInfo>();
   for (const L of loops.all) {
@@ -203,6 +234,7 @@ export function analyzeRanges(fn: Fn<any>): Ranges {
       back: back.length === 1 ? back[0] : null,
       test: latchTest(L),
       trips: null,
+      exact: false,
     });
   }
   const initRange = (li: LoopInfo, i: number): Range | null => {
@@ -221,7 +253,8 @@ export function analyzeRanges(fn: Fn<any>): Ranges {
     const next = li.back.args[i];
     const init = initRange(li, i);
     if (next === p) return init ?? undefined; // invariant parameter
-    const st = stepOf(next, p);
+    const st = stepOf(next, p, into);
+    if (st === 0) return init ?? undefined; // invariant through the copies of an unrolled loop
     if (st === null || !init) return undefined;
     const step = signed(st);
     // the counting parameter: the latch tests its next value or itself
@@ -229,7 +262,8 @@ export function analyzeRanges(fn: Fn<any>): Ranges {
       const r = inductionRange(init, step, li.test.rel, li.test.B, li.test.x === next);
       if (r) {
         li.trips = r.trips;
-        ivs.set(p, { loop: li.L, step, trips: r.trips });
+        li.exact = init.lo === init.hi && li.L.body.length === 1;
+        ivs.set(p, { loop: li.L, step, trips: r.trips, exact: li.exact });
         return r.r;
       }
     }
@@ -238,14 +272,14 @@ export function analyzeRanges(fn: Fn<any>): Ranges {
   const derived = (p: V, li: LoopInfo): Range | null | undefined => {
     if (!li.back || li.trips === null) return undefined;
     const i = (li.L.header.params as V[]).indexOf(p);
-    const st = stepOf(li.back.args[i], p);
+    const st = stepOf(li.back.args[i], p, into);
     const init = initRange(li, i);
-    if (st === null || !init) return undefined;
+    if (st === null || st === 0 || !init) return undefined;
     const step = signed(st);
     const span = (li.trips - 1) * Math.abs(step);
     const r = step > 0 ? { lo: init.lo, hi: init.hi + span } : { lo: init.lo - span, hi: init.hi };
     if (r.lo < 0 || r.hi > MAX) return undefined;
-    ivs.set(p, { loop: li.L, step, trips: li.trips });
+    ivs.set(p, { loop: li.L, step, trips: li.trips, exact: li.exact });
     return r;
   };
 

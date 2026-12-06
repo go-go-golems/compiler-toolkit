@@ -399,7 +399,7 @@ compilers, so this one is Tix's. The coordinator's brief fixes:
 
 **Inferred user intent:** Three READMEs that read as a set and show what the toolkit is for, using compilers that
 actually work.
-**Commit (code):** the commit after this entry — "CTK-004: apps/tensor README as a showcase; tix --eval, stdin,
+**Commit (code):** b4298fd — "CTK-004: apps/tensor README as a showcase; tix --eval, stdin,
 --print passes/notation, schedule in words; script 03".
 
 ### What I did

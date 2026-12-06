@@ -8,3 +8,4 @@ export { crc32 } from './crc32.ts';
 export { decode32, decodeC, expandC, decodeAt, disasm, format, branchOffset, jalOffset, type Decoded } from './decode.ts';
 export { Machine, Rv32Fault, RETURN_ADDRESS, type Region, type Hook, type Counters, type CallResult } from './emu.ts';
 export * as f32 from './f32.ts';
+export { writeImage, readImage, relocate, loadImage, imageOf, abiHash, utf8, fromUtf8, ImageError, IMAGE_MAGIC, IMAGE_VERSION, HEADER_SIZE, RELOCATABLE, type Image, type ImageInput } from './image.ts';

@@ -357,3 +357,68 @@ regions, counters), tested on gcc-compiled C and libgcc soft-float".
 - ilp32f: a double argument takes a GPR pair (a0 low, a1 high), a float `fa0`; `__extendsfdf2` takes fa0 and returns
   a0/a1, `__truncdfsf2` the reverse.
 - Fixture sizes: int 5,732 bytes, float 880, double 12,740, softfloat 14,600 (images); outputs 10 KB, 45 KB, 4 KB.
+
+## Step 5: Code images: writer, reader, relocator and the emulator's loader
+
+I wrote `src/image.ts`, the container of design §5 / GBRV-006 §3.3 without the Game Boy fields: an 80-byte header
+(magic `RV32IMG1`, version, ABI hash, flags, link base, section offsets, CRC32 of everything after the header), the
+code encoded for the link base, a symbol table, the externs, relocations by symbol, a string table and an opaque
+metadata blob. `relocate` patches the code for a load address and bound externals; `loadImage` does that into a
+`Machine`. The tests passed on the first run.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Milestone 5: a writer and an emulator-side loader for a generic code-image container
+(magic, version, ABI hash, CRC32, code for a fixed `link_base`, relocations by symbol, an opaque metadata blob).
+**Inferred user intent:** One format that the host compiler (and later QuickJS on the P4) writes and the firmware
+loader reads, with the Wasm metadata layered on top later.
+**Commit (code):** see the commit after this entry — "CTK-007 rv32: code images (writer, reader, relocator, emulator
+loader)".
+
+### What I did
+- `writeImage`, `imageOf(assembled, { abiHash, meta })`, `readImage` (magic, version, header size, bounds of every
+  section, CRC, relocation kinds and extern indexes, relocations inside the code), `relocate`, `loadImage`,
+  `abiHash(items)` (CRC32 of the items joined by newlines), `utf8`/`fromUtf8` (no TextEncoder under QuickJS).
+- Relocation kinds: call (auipc+jalr), hi20, lo12_i, lo12_s, pcrel (auipc+addi), abs32; `extern = 0xffffffff` marks
+  the code's own addresses. Flag bit 0 RELOCATABLE = the assembler's `baseFree`.
+- `test/image.test.ts`: round trip and damage (magic, version, CRC, an offset beyond the image, truncation); a
+  property over the 150 rvc fuzz units; a program with a jump table (`%hi`/`%lo`), `lla`, `jalr`, a call and a tail
+  call of a host function, loaded at its link base and 256 KiB higher, run with the ilp32f checks on.
+
+### Why
+- Relocations by symbol, not by fixed runtime address: the firmware binds names, so a rebuilt firmware with moved
+  functions loads old images whose ABI hash matches (GBRV-006 §3.3).
+- The fuzz property ties the loader to the encoder's (and so to GNU's) bytes: an image whose externals are bound at
+  load time must equal what `as` + `ld` would have made with the addresses known.
+
+### What worked
+- `node --conditions=ctk-source --test test/image.test.ts`: 3 pass. All 150 fuzz units: the relocated code equals
+  `assemble(..., { syms })` at 0x48000000 and at 0x48123400.
+- `npm test` in `packages/rv32`: 21 tests, pass 21, fail 0.
+
+### What didn't work
+- No failures.
+
+### What I learned
+- An image of code with unresolved externals is always relocatable: the encoder never relaxes a call it cannot
+  resolve, so every absolute or external reference stays a patchable auipc pair or word.
+
+### What was tricky to build
+- `lo12_s` patches the split S-type immediate (bits 31:25 and 11:7) and keeps rs1, rs2, funct3 and the opcode
+  (mask 0x01fff07f).
+
+### What warrants a second pair of eyes
+- The format has no field for a minimum firmware version or for the code's required alignment beyond 4 bytes; the
+  firmware loader (`rv32-p4` stream) should check what it needs (e.g. the executable PSRAM alias range of link_base).
+
+### What should be done in the future
+- The Wasm metadata (memory limits, data and element segments, globals, exports, imports) as a defined encoding of the
+  `meta` blob, in `apps/wasm`.
+- A C reader for the firmware; the layout above is the contract.
+
+### Code review instructions
+- `src/image.ts` `readImage` and `relocate`; `test/image.test.ts`.
+
+### Technical details
+- Header words at offsets 8..76: version, header size, abi_hash, flags, link_base, code_off, code_size, syms_off,
+  nsyms, externs_off, nexterns, relocs_off, nrelocs, strings_off, strings_size, meta_off, meta_size, crc32.

@@ -1,0 +1,156 @@
+// The WASI hosts' file system (CTK-011): the in-memory one (src/wasi.ts, for the interpreter and the RV32 emulator),
+// the native host's confined directory (native/wasi-host.c, openat2 with RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS) and
+// wazero's mount. test/fs/escape.c calls the WASI file calls directly with paths that try to leave the directory:
+// every engine must refuse them (ENOTCAPABLE, 76, where the host decides the errno) and leave what is outside alone.
+// The C library's use of the calls is tested by test/libc/files.c and posix.c on every engine.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { compileProgram } from '../src/index.ts';
+import { fileResolver, libcSources } from '../src/resolve.ts';
+import { memFS, runWasi } from '../src/wasi.ts';
+import { runRv32Emu } from '../src/rv32emu.ts';
+import { buildWasiHost, compileNative, runNative } from '../src/native.ts';
+import { runWazero, wazeroRun } from '../src/wazero.ts';
+import { loadDir, saveDir } from '../src/memdir.ts';
+
+const file = join(dirname(fileURLToPath(import.meta.url)), 'fs', 'escape.c');
+const bytes = compileProgram([{ path: file, text: readFileSync(file, 'utf8') }], { resolve: fileResolver([], { hosted: true }), libc: libcSources() }).bytes;
+
+/** the lines escape.c prints when every escape is refused with ENOTCAPABLE */
+const expected = (link: boolean) =>
+  [
+    'open inside.txt: 0',
+    'open sub/../inside.txt: 0',
+    'open ../outside.txt: 76',
+    'open sub/../../outside.txt: 76',
+    'open /etc/passwd: 76',
+    'open ../created.txt: 76',
+    'open /created.txt: 76',
+    'stat ../outside.txt: 76',
+    'unlink ../outside.txt: 76',
+    'mkdir ../newdir: 76',
+    'rmdir ..: 76',
+    'rename inside.txt ../moved.txt: 76',
+    'rename ../outside.txt stolen.txt: 76',
+    ...(link ? ['open link-out: 76', 'open sub/link-dir/outside.txt: 76'] : []),
+    'stat inside.txt: 0',
+    '',
+  ].join('\n');
+
+test('the in-memory file system refuses paths that leave it (interpreter and RV32 emulator)', () => {
+  for (const run of [runWasi, runRv32Emu]) {
+    const fs = memFS({ 'inside.txt': 'in', 'sub/x': '' });
+    const r = run(bytes, { args: ['escape'], fs });
+    assert.equal(r.stdout, expected(false));
+    assert.equal(r.code, 0);
+    assert.deepEqual([...fs.files().keys()], ['inside.txt', 'sub/x']);
+  }
+});
+
+test('a MemFS: files and directories in, the program\'s changes out', () => {
+  const fs = memFS({ 'a.txt': 'alpha', 'd/e/b.bin': new Uint8Array([0, 255]) });
+  assert.deepEqual(fs.dirs(), ['d', 'd/e']);
+  assert.deepEqual(fs.read('d/e/b.bin'), new Uint8Array([0, 255]));
+  assert.equal(fs.read('missing'), null);
+  const src = `#include <stdio.h>
+int main(void) {
+  FILE *f = fopen("a.txt", "r");
+  char buf[16] = "";
+  fgets(buf, sizeof buf, f);
+  fclose(f);
+  f = fopen("/d/out.txt", "w");
+  fprintf(f, "%s!", buf);
+  fclose(f);
+  return remove("d/e/b.bin") || rename("a.txt", "z.txt");
+}`;
+  const prog = compileProgram([{ path: '/m.c', text: src }], { resolve: fileResolver([], { hosted: true }), libc: libcSources() }).bytes;
+  const r = runWasi(prog, { fs });
+  assert.equal(r.code, 0);
+  assert.deepEqual(Object.fromEntries([...fs.files()].map(([k, v]) => [k, new TextDecoder().decode(v)])), { 'd/out.txt': 'alpha!', 'z.txt': 'alpha' });
+  // a host directory through a MemFS and back (memdir.ts)
+  const dir = mkdtempSync(join(tmpdir(), 'ctk-c-memdir-'));
+  try {
+    saveDir(fs, dir);
+    assert.equal(readFileSync(join(dir, 'd', 'out.txt'), 'utf8'), 'alpha!');
+    assert.deepEqual([...loadDir(dir).files().keys()], ['d/out.txt', 'z.txt']);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+/** a directory for a native or wazero run: root/ (what the program sees) beside outside.txt, with a symlink out */
+function sandbox(): { work: string; root: string } {
+  const work = mkdtempSync(join(tmpdir(), 'ctk-c-escape-'));
+  const root = join(work, 'root');
+  mkdirSync(join(root, 'sub'), { recursive: true });
+  writeFileSync(join(work, 'outside.txt'), 'secret');
+  writeFileSync(join(root, 'inside.txt'), 'in');
+  symlinkSync('../outside.txt', join(root, 'link-out'));
+  symlinkSync('../..', join(root, 'sub', 'link-dir'));
+  return { work, root };
+}
+
+/** nothing outside root changed, and the file inside is still there */
+function untouched(work: string, root: string) {
+  assert.equal(readFileSync(join(work, 'outside.txt'), 'utf8'), 'secret');
+  for (const p of ['created.txt', 'moved.txt', 'newdir']) assert.ok(!existsSync(join(work, p)), p);
+  assert.ok(existsSync(join(root, 'inside.txt')));
+  assert.ok(!existsSync(join(root, 'stolen.txt')));
+}
+
+const hasCC = (() => {
+  try {
+    execFileSync(process.env['CC'] || 'cc', ['--version'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
+test('the native host refuses paths that leave its directory, symbolic links included (openat2)', { skip: process.platform !== 'linux' || process.arch !== 'x64' || !hasCC ? 'needs x86-64 Linux and cc' : false }, () => {
+  const { work, root } = sandbox();
+  try {
+    const host = buildWasiHost();
+    const so = join(work, 'escape.so');
+    compileNative(bytes, so);
+    const r = runNative(host, so, ['escape', 'link'], { dir: root });
+    assert.equal(r.stderr, '');
+    assert.equal(r.stdout, expected(true));
+    untouched(work, root);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test('wazero refuses paths that leave its mount', { skip: wazeroRun() ? false : 'out/wazero-run is not built (npm run build:wazero)' }, () => {
+  const { work, root } = sandbox();
+  try {
+    // wazero follows symbolic links inside its mount, so the harness never puts one in a run's directory; here they
+    // are removed, and the rest must be refused (wazero chooses its own errno: any failure counts)
+    rmSync(join(root, 'link-out'));
+    rmSync(join(root, 'sub', 'link-dir'));
+    const wasm = join(work, 'escape.wasm');
+    writeFileSync(wasm, bytes);
+    const r = runWazero(wazeroRun()!, wasm, ['escape'], { dir: root });
+    assert.equal(r.code, 0, r.stderr);
+    const got = r.stdout.split('\n');
+    const want = expected(false).split('\n');
+    assert.equal(got.length, want.length);
+    got.forEach((line, i) => {
+      const [name, code] = [line.replace(/: \d+$/, ''), line.match(/: (\d+)$/)?.[1]];
+      assert.equal(name, want[i].replace(/: \d+$/, ''));
+      if (want[i].endsWith(': 0')) assert.equal(code, '0', line);
+      else if (want[i]) assert.notEqual(code, '0', line);
+    });
+    untouched(work, root);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+

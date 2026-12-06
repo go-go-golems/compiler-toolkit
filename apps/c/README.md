@@ -269,7 +269,7 @@ lowered to basic blocks (`lower` in `codegen.ts`), laid out in source order insi
 ```text
 loop $L
   block $B[n-1] … block $B[1] block $B[0]
-    br_table $B[0] $B[1] … ($state)      ;; dispatch: only reached on entry (state 0) and by backward jumps
+    br_table $B[0] $B[j1] $B[j2] … ($state)   ;; dispatch: only reached on entry (state 0) and by backward jumps
   end  code of block 0
   end  code of block 1
   …
@@ -279,8 +279,13 @@ end
 
 A jump to the next block in the layout is free; a forward jump is a `br` out of the enclosing blocks to the start of
 its target; a backward jump sets `$state` and branches to `$L`, where the `br_table` dispatches. So only backward
-jumps pay for the dispatch. `--goto-all` compiles every function this way, and the test suite runs every program
-both ways, so the scheme is checked by all of it, not only by the programs that use `goto`.
+jumps pay for the dispatch. The dispatch lists only the blocks it can reach — block 0, the targets of backward jumps
+and the blocks where a `setjmp` returns the second time — and `$state` is a block's position in that list: listing
+every block made every block a successor of the loop's head, every local read before it is written live around the
+whole loop, and the native backend's interference graph too large for SQLite's `sqlite3VdbeExec` (CTK-011). A dense
+`switch` in such a function is one `br_table` to its case blocks when they all come after it (the structured switch's
+density rule); otherwise a chain of `br_if`s. `--goto-all` compiles every function this way, and the test suite runs
+every program both ways, so the scheme is checked by all of it, not only by the programs that use `goto`.
 
 ### setjmp and longjmp
 
@@ -290,8 +295,8 @@ tokens) and branches to its function's *pad*, which returns. Each call to a func
 `global.get $jtok; br_if $pad` (two RV32 instructions, `lw; bnez`), so every frame in between returns too. A function
 containing `setjmp` takes a token in its prologue and is compiled in the basic-block scheme; its `setjmp` stores the
 token, the site number and the stack pointer into the `jmp_buf` and ends a basic block, and its pad, when the token is
-its own, restores the stack pointer, sets the value setjmp returns and the state to the site, and branches to the
-dispatch. In `_start` the pad reports a longjmp whose setjmp is no longer active (stderr, exit 134).
+its own, restores the stack pointer, sets the value setjmp returns and the state to the site's entry in the dispatch, and
+branches to the dispatch. In `_start` the pad reports a longjmp whose setjmp is no longer active (stderr, exit 134).
 
 Which functions may unwind is decided on the whole program: those that call `longjmp`, call a function that may
 unwind, or make an indirect call whose signature some address-taken function that may unwind has. Only their calls

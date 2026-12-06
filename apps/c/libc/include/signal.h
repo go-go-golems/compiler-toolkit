@@ -1,7 +1,7 @@
 /* signal.h — ctk-c's C library: signals within one WASI command (libc/src/signal.c). Nothing outside the program can
    send one; raise and kill(getpid(), …) deliver to the handler that signal installed. A signal whose action is the
    default ends the program with status 128 + its number (what a shell reports), unless the default is to ignore it.
-   The numbers are Linux's. */
+   The numbers are Linux's. (CTK-011: QuickJS's os.signal and os.kill; Lua's lua.c installs a SIGINT handler.) */
 #ifndef __CTK_SIGNAL_H
 #define __CTK_SIGNAL_H
 #include <sys/types.h>
@@ -12,7 +12,8 @@ typedef void (*__sighandler_t)(int);
 typedef unsigned long long sigset_t;
 
 #define SIG_DFL ((sighandler_t)0)
-#define SIG_IGN ((sighandler_t)1)
+/* not 1, as on Linux: a function pointer is a table index, and the first function's is 1 */
+#define SIG_IGN ((sighandler_t)-2)
 #define SIG_ERR ((sighandler_t)-1)
 
 #define SIGHUP 1

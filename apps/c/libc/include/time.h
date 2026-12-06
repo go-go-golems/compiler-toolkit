@@ -28,4 +28,9 @@ int clock_getres(clockid_t id, struct timespec *ts);
 int nanosleep(const struct timespec *req, struct timespec *rem);
 struct tm *gmtime_r(const time_t *t, struct tm *out);
 struct tm *localtime_r(const time_t *t, struct tm *out);
+/* strftime.c: the calendar in the "C" locale; local time is UTC */
+time_t mktime(struct tm *tm);
+size_t strftime(char *restrict s, size_t max, const char *restrict fmt, const struct tm *restrict tm);
+char *asctime(const struct tm *tm);
+char *ctime(const time_t *t);
 #endif

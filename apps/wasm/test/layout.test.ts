@@ -2,7 +2,7 @@
 // copies just before its header, so that an iteration takes one branch (to the copies, which fall into the header)
 // instead of two. Fibonacci's (a, b) = (b, a + b) is such a loop; its outcomes are compared with the reference
 // interpreter's, natively in both builds (differential.ts). A loop's first block is aligned to 16 bytes (CTK-015
-// phase 4b).
+// phase 4b). A select on an integer compare is cmp + cmov even when the compare's value is used elsewhere too.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -51,3 +51,31 @@ test('layout: the loop\'s first block is aligned', () => {
     assert.match(fn, /\n  \.p2align 4\n\.L\w+:\n/, `an aligned block (${checked ? 'checked' : 'plain'}):\n${fn}`);
   }
 });
+
+// sel(x): a = x & 255, b = rotl(x, 24) & 255, c = a < b (unsigned); select(a, b, c) + c   (c used twice)
+// selz(x): select(x, 99, eqz(x & 7))
+const a = [...I.get(0), ...I.i32(255), ...I['i32.and']];
+const b = [...I.get(0), ...I.i32(24), ...I['i32.rotl'], ...I.i32(255), ...I['i32.and']];
+const sel = [...a, ...b, ...a, ...b, ...I['i32.lt_u'], ...I.tee(1), ...I.select, ...I.get(1), ...I['i32.add']];
+const selz = [...I.get(0), ...I.i32(99), ...I.get(0), ...I.i32(7), ...I['i32.and'], ...I['i32.eqz'], ...I.select];
+const selBytes = wasm({
+  types: [[['i32'], ['i32']]],
+  funcs: [
+    { type: 0, locals: ['i32'], export: 'sel', body: [sel] },
+    { type: 0, locals: [], export: 'selz', body: [selz] },
+  ],
+  memory: 1,
+});
+const selCalls: Calls = [0, 1, 0x100, 0x0201, 0x0102, 0xffff, 0x8000, 7, 8, 16, -1].flatMap(x => [['sel', x], ['selz', x]] as Calls);
+const selReference = outcomes(compile(selBytes), selCalls);
+
+test('select: cmp + cmov on a compare used twice, and on eqz', () => {
+  const asm = compileWasm(selBytes, { verify: true }).asm;
+  for (const f of ['__ctkw_f0:', '__ctkw_f1:']) {
+    const fn = asm.slice(asm.indexOf(f), asm.indexOf('ret', asm.indexOf(f)));
+    assert.match(fn, /\n  cmp [^\n]*\n  cmov\w+ /, `cmp + cmov in ${f}\n${fn}`);
+    assert.doesNotMatch(fn, /\n  test [^\n]*\n  cmov/, `no test before the cmov in ${f}\n${fn}`);
+  }
+});
+
+test('select: same outcomes natively, both builds', () => scriptAgrees('select', selBytes, selCalls, selReference));

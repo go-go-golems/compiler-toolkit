@@ -118,6 +118,7 @@ export const legalizeMid = tk
     // per access, statemate's flags).
     const chains: AnyValue[] = [];
     const zeros = new Map<unknown, AnyValue>();
+    const sums = new Map<unknown, Map<string, AnyValue>>();
     for (const u of f.values() as AnyValue[]) {
       if (!LOAD_KINDS.has(u.kind) && !STORE_KINDS.has(u.kind)) continue;
       let p = u.args[0] as AnyValue;
@@ -139,8 +140,16 @@ export const legalizeMid = tk
       if (p.kind !== 'global.addr' || !idx.length) continue;
       const off = (u.attrs.offset as number) + (p.attrs.addr >>> 0);
       if (off > 0xffffffff) continue;
-      const b = f.builder(u) as AnyBuilder;
-      u.setArg(0, idx.reduceRight((sum: AnyValue | null, x) => (sum ? b['i32.add'](sum, x) : x), null)!);
+      // one sum per block and indices: a load and the store back to it share their address (matmul's C[i][j] += …)
+      const key = idx.map(x => x.id).join(',');
+      let sum = sums.get(u.block)?.get(key);
+      if (!sum) {
+        const b = f.builder(u) as AnyBuilder;
+        sum = idx.reduceRight((s: AnyValue | null, x) => (s ? b['i32.add'](s, x) : x), null)!;
+        if (!sums.has(u.block)) sums.set(u.block, new Map());
+        sums.get(u.block)!.set(key, sum);
+      }
+      u.setArg(0, sum);
       u.setAttr('offset', off);
     }
     for (let again = true; again; ) {

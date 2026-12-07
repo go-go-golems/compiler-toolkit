@@ -18,9 +18,8 @@
 // observe.
 
 import type { FuncOut, ModuleOut } from './codegen.ts';
-import { locOf } from './emit.ts';
-import { resultType } from './wir.ts';
-import type { Node } from './wir.ts';
+import { locOf, resultType } from '@go-go-golems/ctk-wasm';
+import type { Node } from '@go-go-golems/ctk-wasm';
 import { LOADS, STORES } from '@go-go-golems/ctk-mid';
 
 export const OPS = new Set<string>();

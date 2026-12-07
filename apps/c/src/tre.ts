@@ -15,8 +15,8 @@
 // typed `blk` in one, or an arm of a typed `if` in one. A program that would exhaust the call stack may now finish.
 
 import type { FuncOut, ModuleOut } from './codegen.ts';
-import { locOf } from './emit.ts';
-import type { Node } from './wir.ts';
+import { locOf } from '@go-go-golems/ctk-wasm';
+import type { Node } from '@go-go-golems/ctk-wasm';
 import { OPS, eraseOrphans, writesOf } from './cse.ts';
 
 function tails(v: Node, out: Node[] = []): Node[] {

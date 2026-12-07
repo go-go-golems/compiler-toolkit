@@ -10,8 +10,8 @@
 // code over them, not a toolkit module pass (README: where the toolkit did not fit).
 
 import type { FuncOut, ModuleOut } from './codegen.ts';
-import { locOf } from './emit.ts';
-import type { Node } from './wir.ts';
+import { locOf } from '@go-go-golems/ctk-wasm';
+import type { Node } from '@go-go-golems/ctk-wasm';
 
 const MAX_NODES = 60;
 const FORBIDDEN = new Set(['return', 'br', 'br_if', 'br_table', 'blk', 'loop', 'unreachable', 'call', 'call_indirect', 'global.set']);

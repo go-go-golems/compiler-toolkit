@@ -24,8 +24,8 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { BINARY, LOADS, SIGS, STORES, Trap as WasmTrap, UNARY, f32bits, f64bits } from '@go-go-golems/ctk-mid';
-import { W, printTree } from '../src/wir.ts';
-import type { Node } from '../src/wir.ts';
+import { W, printTree } from '@go-go-golems/ctk-wasm';
+import type { Node } from '@go-go-golems/ctk-wasm';
 import { combineStores, fold, peepRules, reassocRules } from '../src/opt.ts';
 import { cseFunction } from '../src/cse.ts';
 import { licmFunction } from '../src/licm.ts';

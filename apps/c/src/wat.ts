@@ -2,27 +2,9 @@
 // depth), for reading (--wat) and, with each instruction's C position beside it, for following code back to its
 // source (--trace). Not meant to be parsed back.
 
-import type { Instr, WasmModule } from '@go-go-golems/ctk-mid';
-import type { EmittedFunc } from './emit.ts';
-
-const f32 = (bits: number) => new Float32Array(new Uint32Array([bits]).buffer)[0];
-const f64 = (bits: bigint) => new Float64Array(new BigUint64Array([bits]).buffer)[0];
-
-export function instrText(i: Instr): string {
-  const parts = [i.op];
-  if (i.bt !== undefined && i.bt !== null) parts.push(typeof i.bt === 'number' ? `(type ${i.bt})` : `(result ${i.bt})`);
-  if (i.op === 'br_table') parts.push(...i.labels!.map(String), String(i.x));
-  else if (i.op === 'call_indirect') parts.push(`(type ${i.x})`);
-  else if (i.x !== undefined) parts.push(String(i.x));
-  if (i.offset) parts.push(`offset=${i.offset}`);
-  if (i.align !== undefined && i.op.includes('load') || i.op.includes('store')) parts.push(`align=${1 << (i.align ?? 0)}`);
-  if (i.value !== undefined) {
-    if (i.op === 'f32.const') parts.push(String(f32(i.value as number)));
-    else if (i.op === 'f64.const') parts.push(String(f64(i.value as bigint)));
-    else parts.push(String(i.value));
-  }
-  return parts.join(' ');
-}
+import type { WasmModule } from '@go-go-golems/ctk-mid';
+import { instrText } from '@go-go-golems/ctk-wasm';
+import type { EmittedFunc } from '@go-go-golems/ctk-wasm';
 
 export function funcText(m: WasmModule, index: number, f: EmittedFunc, trace: boolean): string {
   const nImp = m.imports.length;

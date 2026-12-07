@@ -29,10 +29,9 @@
 // of an access to a C object does not wrap.
 
 import type { FuncOut, ModuleOut } from './codegen.ts';
-import { locOf } from './emit.ts';
+import { locOf, resultType } from '@go-go-golems/ctk-wasm';
 import { LOADS, STORES } from '@go-go-golems/ctk-mid';
-import { resultType } from './wir.ts';
-import type { Node } from './wir.ts';
+import type { Node } from '@go-go-golems/ctk-wasm';
 import { OPS, eraseOrphans, keyOf, writesOf } from './cse.ts';
 
 const IMM = (c: number) => c >= -2048 && c <= 2047;

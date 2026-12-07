@@ -8,8 +8,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
-import { W } from '../src/wir.ts';
-import type { Node } from '../src/wir.ts';
+import { W } from '@go-go-golems/ctk-wasm';
+import type { Node } from '@go-go-golems/ctk-wasm';
 import { PROBE_PLACES, PRECONDITIONS, checkAll, checkTre, describe, probeRule } from './rulecheck.ts';
 
 const tallies = checkAll({ cases: 20, probeSeeds: 1, seed: 1 });

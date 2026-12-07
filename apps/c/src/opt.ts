@@ -7,13 +7,13 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { LOADS, STORES } from '@go-go-golems/ctk-mid';
 import type { ModuleOut } from './codegen.ts';
-import { W, constOf, isConst, resultType } from './wir.ts';
+import { W, isConst, resultType, treeConstOf } from '@go-go-golems/ctk-wasm';
 import { inlineCalls, pruneFunctions, quiet } from './inline.ts';
 import { cse } from './cse.ts';
 import { licm } from './licm.ts';
 import { sr } from './sr.ts';
 import { tre } from './tre.ts';
-import type { Node } from './wir.ts';
+import type { Node } from '@go-go-golems/ctk-wasm';
 
 const constVal = (v: Node): unknown => {
   const a = v.attrs as Record<string, unknown>;
@@ -37,7 +37,7 @@ export const fold = tk
     } catch {
       return; // it traps: leave it for run time
     }
-    const { op, attr } = constOf(rt);
+    const { op, attr } = treeConstOf(rt);
     v.replaceWith((b: any) => b[op]({ [attr]: norm(rt, r) }));
   });
 

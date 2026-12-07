@@ -23,8 +23,8 @@
 // k in 1..3 (the element sizes 2, 4 and 8).
 
 import type { FuncOut, ModuleOut } from './codegen.ts';
-import { locOf } from './emit.ts';
-import type { Node } from './wir.ts';
+import { locOf } from '@go-go-golems/ctk-wasm';
+import type { Node } from '@go-go-golems/ctk-wasm';
 import { eraseOrphans, keyOf, writesOf } from './cse.ts';
 import { copyTree, invariant, loopsOf } from './licm.ts';
 

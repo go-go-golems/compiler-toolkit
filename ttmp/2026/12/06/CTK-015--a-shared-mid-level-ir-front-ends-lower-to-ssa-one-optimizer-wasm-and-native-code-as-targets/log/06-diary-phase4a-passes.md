@@ -530,3 +530,71 @@ loop-carried selects stay branches; static accesses on a shared zero"
 ### Technical details
 - The experiment: `ssh uu 'cat ~/ctk-uu/results/exp-sieve/run.md'`; the variant is `various/mid4-experiments/
   sieve-ctkc-reordered.s`.
+
+## Step 7: Kernels at main's geomean; copy expansion; matmul's duplicated address; gates and Csmith of b78acc7/7fae091
+
+The kernel timing of b78acc7 (mid4-k3) put ctk-c at main's geometric mean for the first time: **1.185 against
+main's 1.188** in the same run (ours 1.147). Two kernels stayed more than 10 % behind main: sieve (2.30 against 1.61,
+the emitter's layout, Step 6) and matmul (1.64 against 1.48). matmul's cause was mine: daa8e7d's chain fold built
+`row + col` anew for every access, so `C[i][j] += …` computed C[i][j]'s address twice. 8f9239e shares the sum per
+block; matmul's loops are now main's instruction for instruction. 7fae091 adds CTK-014's copy expansion on mid.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** close the remaining >10 % gaps; copy expansion is in the brief as "beyond target".
+**Inferred user intent:** ctk-c at least as fast as main, everywhere it can be.
+**Commit (code):** 7fae091 — "small constant-size copies as loads and stores (CTK-014's inlineCopy, on mid)";
+8f9239e — "legalizeMid shares a folded address sum per block"
+
+### What I did
+- mid4-k3 (b78acc7, 3 rounds, 3793–3794 MHz), ctkc / ctkc-main against clang: fib 1.28/1.21, sieve 2.30/1.61,
+  matmul 1.64/1.48, nbody 1.20/1.20, mandelbrot 1.06/1.06, fannkuch 1.04/1.09, sha256 1.13/1.13, chacha20 1.30/1.33,
+  crc32 1.00/1.00, quicksort 1.04/0.99, xorshift64 1.00/1.00, jacobi2d 1.37/1.57, binary_trees 0.68/1.01; geometric
+  means **1.185 / 1.188** (ours 1.147).
+- matmul: our inner loop had 10 instructions per element against main's 9: `lea esi, [rdi + rsi]` for the store
+  after `lea r10d, [rdi + rsi]` for the load of the same C[i][j]. legalize.ts now keys the sum by block and indices.
+  Our unrolled loop after the change: `mov rsi, rdx; shl esi, 3; lea r9d, [rdi + rsi]; lea esi, [r8 + rsi]; movaps;
+  mulsd …[r15 + rsi + 525320]; addsd …[r15 + r9 + 1049616]; movsd [r15 + r9 + 1049616]; lea edx, [rdx + 1]` (main's
+  has the object's address in the register instead of the displacement).
+- Copy expansion (simplify.ts `copy`): `memory.copy` of a constant n ≤ 32 bytes as loads of 8/4/2/1 bytes, then the
+  stores; only with OptOptions.memoryUB. Test: overlapping and disjoint ranges against the interpreter, and the copy
+  kept without memoryUB; it fails when each store follows its load.
+- Gates: b78acc7 `gate full: PASS: 35 jobs on uu, bling, 85 records, 433865 passed, 9314 skipped; 6 min 18 s; tree
+  f9a72405384b (HEAD b78acc7)`; 7fae091 `gate full: PASS: 35 jobs on uu, bling, 85 records, 433867 passed, 9314
+  skipped; 8 min 45 s; tree c4428bb99cb0 (HEAD 7fae091)` (records in various/mid4-baselines/).
+- Csmith on 7fae091 (mid4-cs3, native, seeds 42000–42399): `csmith: 200 generated, 39 discarded, 161 agreed, 0
+  differed, 0 UBError, 0 crashed, 0 refused, 0 timed out` and `200 generated, 31 discarded, 169 agreed, 0 differed, …`.
+- Local on 8f9239e: packages/mid 40, apps/wasm 262, apps/c 173; natively CoreMark 5/5, Embench 19/19, cJSON 22/22,
+  zlib 7/7, SQLite 4/4, Lua 8/8, QuickJS 8/8.
+- Stopped two timing runs on uu that newer commits superseded, by process group (`kill -TERM -- -PGID` on the
+  setsid'd job and its parent): mid4-p2 (b78acc7) and mid4-p3 (7fae091, still waiting for the CPU). Started on
+  8f9239e: mid4-k5 (kernels), mid4-p4 (programs), mid4-cs4 (Csmith, seeds 43000–43399) and the gate.
+
+### Why
+- One address for a load and its store is what GVN would have given if legalizeMid's sums ran before it; sharing them
+  in legalizeMid is the local form of the same thing.
+
+### What worked
+- Comparing the two .s files loop by loop: the extra lea was the only difference.
+
+### What didn't work
+- N/A
+
+### What I learned
+- A legalization that creates values after the optimizer has run must do its own value numbering.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- The copy expansion trusts memoryUB: a copy that would trap in Wasm may write part of its destination first.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `git show 7fae091 8f9239e`.
+
+### Technical details
+- `node --conditions=ctk-source --stack-size=4000 scripts/17-ctkc-asm.ts apps/wasm/bench/src/matmul.c matmul`
+  against `~/ctk-uu/mid3-main-bench/ctkc/matmul.s` on uu.

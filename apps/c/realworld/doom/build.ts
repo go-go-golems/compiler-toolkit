@@ -81,8 +81,9 @@ export async function buildDoom(out: string = DEFAULT_OUT, targets: string[] = [
   if (targets.includes('native')) {
     const t0 = performance.now();
     res.so = join(out, 'doom.so');
-    compileNative(program(), res.so);
+    // the host first: it builds the runtime (libctkwasm.so) that doom.so links with (a fresh checkout has none)
     res.host = buildSdlHost();
+    compileNative(program(), res.so);
     log(`doom: ${res.so} and ${res.host}, ${Math.round(performance.now() - t0)} ms`);
   }
   if (targets.includes('rv32')) throw new Error('rv32: not yet (D5)');

@@ -5,6 +5,7 @@
 import { TkError, strict, checks, didYouMean, describe } from './diag.ts';
 import { Module, Fn } from './ir.ts';
 import { withBy } from './context.ts';
+import { step, changedBy } from './instrument.ts';
 import { RuleSet, rewriteGreedy } from './rules.ts';
 import type { AnalysisLike, AnyValue, Applicable, Results } from './types.ts';
 
@@ -108,23 +109,40 @@ export class Pass<V = AnyValue, N extends Record<string, AnalysisLike> = {}> imp
     return this;
   }
   applyTo<T extends Module<any> | Fn<any>>(target: T): T {
+    this._apply(target);
+    return target;
+  }
+  /**
+   * apply; whether it changed anything (what tk.ifChanged reads): the body's own answer when it returns a boolean or a
+   * number (a count of changes), otherwise whether the target's revision moved; false when an instrument skipped it
+   */
+  _apply(target: Module<any> | Fn<any>): boolean {
     if (!this.kind)
       throw new TkError(`pass ${this.name} has no body: give it .each(…), .run(…), .module(…) or .rules(…)`);
     if (this.kind === 'module') {
       if (!(target instanceof Module)) throw new TypeError(`pass ${this.name} works on a module, not on ${describe(target)}`);
-      withBy(this.name, () => this.body!(target));
-      return target;
+      const rev0 = target.revision;
+      return step(this.name, 'module', target, () => changedBy(this.body!(target), target, rev0), same) === true;
     }
-    for (const fn of fnsOf(target))
-      withBy(this.name, () => {
-        if (this.kind === 'rules') return rewriteGreedy(fn, this.sets, this.name);
-        const a = analysesFor(this, fn);
-        if (this.kind === 'run') return this.body!(fn, a);
-        for (const v of fn.values()) if (!v.erased) this.body!(v, a);
-      });
-    return target;
+    let any = false;
+    const kind = this.kind === 'rules' ? 'rules' : 'pass';
+    for (const fn of fnsOf(target)) {
+      const rev0 = fn.revision;
+      const r = step(this.name, kind, fn, () => this._run(fn, rev0), same);
+      if (r === true) any = true;
+    }
+    return any;
+  }
+  _run(fn: Fn<any>, rev0: number): boolean {
+    if (this.kind === 'rules') return rewriteGreedy(fn, this.sets, this.name) !== 0;
+    const a = analysesFor(this, fn);
+    if (this.kind === 'run') return changedBy(this.body!(fn, a), fn, rev0);
+    for (const v of fn.values()) if (!v.erased) this.body!(v, a);
+    return fn.revision !== rev0;
   }
 }
+
+const same = (b: boolean): boolean => b;
 
 /** what seq, fixpoint, when and choose make: a name and applyTo */
 export class Combinator implements Applicable {
@@ -174,6 +192,27 @@ export const when = (pred: (fn: Fn<any>) => unknown, pass: Applicable): Combinat
     return target;
   });
 };
+
+/**
+ * apply `then` when `pass` changed the target: a pass's own answer (its body's boolean or count, else the target's
+ * revision), any other pass's by the revision. An optimizer's "rerun gvn if licm hoisted something".
+ */
+export const ifChanged = (pass: Applicable, then: Applicable): Combinator => {
+  check(pass, 'tk.ifChanged(…)');
+  check(then, 'tk.ifChanged(…)');
+  return new Combinator(`ifChanged(${pass.name}, ${then.name})`, target => {
+    if (changes(pass, target)) then.applyTo(target);
+    return target;
+  });
+};
+
+/** apply a pass; whether it changed the target */
+export function changes(pass: Applicable, target: Module<any> | Fn<any>): boolean {
+  if (pass instanceof Pass) return pass._apply(target);
+  const rev0 = revisionOf(target);
+  pass.applyTo(target);
+  return revisionOf(target) !== rev0;
+}
 
 /**
  * run each alternative on a clone of the module and keep the one with the lowest cost; with { per: 'fn' }, keep the

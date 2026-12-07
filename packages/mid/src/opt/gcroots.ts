@@ -155,6 +155,17 @@ function outerFrame(fn: AnyFn): V {
 }
 
 /**
+ * Keep the named collectors out of the inliner's reach: run before the optimizer when `keepGcRoots` will name them.
+ * The pass finds the calls that may collect by the collectors' names; a collector small enough to inline (a wrapper
+ * around the scan) would otherwise be inlined into its callers and removed, and no call would reach a name the pass
+ * knows (PR #22 review). Its callers may still be inlined: their calls to the collector stay calls.
+ */
+export function keepCollectorsCalled(ir: ModuleOf<MidIR>, collectors: string[]): void {
+  const names = (ir.meta as ModuleMeta).fnNames;
+  for (const f of ir.fns as AnyFn[]) if (collectors.includes(names[f.meta.index as number])) f.meta.noinline = true;
+}
+
+/**
  * Store the values live across every call that may reach a collector into the caller's frame (the header). Changes
  * `ir` in place; returns what it did.
  */

@@ -1,0 +1,32 @@
+ok   served: hello compiles (1262 ms, 31 functions)
+ok   served: hello runs: ["running hello (30 KiB of Wasm)","hello from ctk-c, 2 arguments"]
+ok   served: Run right after typing uses the edit: ["running hello (30 KiB of Wasm)"]
+ok   served: an edit made during a compile leaves the result stale
+ok   served: Run then compiles the edit: ["running hello (30 KiB of Wasm)"]
+ok   served: the trace has 22 steps
+ok   served: x86-64 output, 11066 lines
+ok   served: a profiled run's profile: {"fns":15,"lines":290,"top":"/loops.c:27"}, 15 rows in the Profile view
+ok   served: freestanding exports: ["running freestanding (279 B of Wasm)","add(2, 3) = 5","clamp(12, 0, 10) = 10","popcount(255) = 8"]
+ok   served: SQLite compiles (9842 ms, 1702 functions)
+ok   served: SQLite answers a query: ["sqlite> CREATE TABLE t(a, b); INSERT INTO t VALUES (1, 'x'), (2, 'y'), (39, 'z'); SELECT sum(a), group_concat(b, '') FROM t;","42|xyz"]
+ok   served: Doom compiles (6829 ms, 648 functions)
+ok   served: Doom runs: {"frames":22,"hash":3867676485,"exited":null}
+ok   served: no exceptions or errors in the console
+ok   file: hello compiles (1230 ms, 31 functions)
+ok   file: hello runs: ["running hello (30 KiB of Wasm)","hello from ctk-c, 2 arguments"]
+ok   file: Run right after typing uses the edit: ["running hello (30 KiB of Wasm)"]
+ok   file: an edit made during a compile leaves the result stale
+ok   file: Run then compiles the edit: ["running hello (30 KiB of Wasm)"]
+ok   file: the trace has 22 steps
+ok   file: x86-64 output, 11066 lines
+ok   file: a profiled run's profile: {"fns":15,"lines":290,"top":"/loops.c:27"}, 15 rows in the Profile view
+ok   file: freestanding exports: ["running freestanding (279 B of Wasm)","add(2, 3) = 5","clamp(12, 0, 10) = 10","popcount(255) = 8"]
+ok   file: SQLite compiles (12362 ms, 1702 functions)
+ok   file: SQLite answers a query: ["sqlite> CREATE TABLE t(a, b); INSERT INTO t VALUES (1, 'x'), (2, 'y'), (39, 'z'); SELECT sum(a), group_concat(b, '') FROM t;","42|xyz"]
+ok   file: Doom compiles (8150 ms, 648 functions)
+ok   file: Doom runs: {"frames":22,"hash":3867676485,"exited":null}
+ok   file: no exceptions or errors in the console
+ok   core: the examples only: hello loops fib sort mandel freestanding
+ok   core: hello compiles and runs: ["running hello (30 KiB of Wasm)"]
+ok   core: no exceptions or errors in the console
+smoke: all passed

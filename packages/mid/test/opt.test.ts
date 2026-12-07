@@ -368,6 +368,35 @@ test('dead functions: what no export, table or live call reaches goes, and the r
   assert.deepEqual(outcome(opt, [2], 't'), [13]);
 });
 
+// ------------------------------------------------------------------ provenance
+
+test('provenance: optimizeMid\'s changes name their passes (inline, simplify, gvn, licm), never "user"', () => {
+  // f(x, n): s = 0; for (i = 0; i < n; i++) s += k(x) * 2 + k(x) * 2 (k(x) = x + 7: inlined; the two products one
+  // value after gvn; x + 7 invariant: hoisted by licm)
+  const f: FnSpec = {
+    name: 'f', params: ['i32', 'i32'], results: ['i32'],
+    body: (b, x, n) => {
+      const head = b.block('head'), body = b.block('body'), exit = b.block('exit');
+      b.jump(head.to(b['i32.const'](0), b['i32.const'](0))).at(head);
+      const [i, s] = typedParams(b, head, ['i32', 'i32']);
+      b.br(b['i32.lt_s'](i, n), body.to(), exit.to()).at(body);
+      const k = () => b['i32.mul'](b.call(x, { func: 1, ty: 'i32' }), b['i32.const'](2));
+      const s1 = b['i32.add'](s, b['i32.add'](k(), k()));
+      b.jump(head.to(b['i32.add'](i, b['i32.const'](1)), s1)).at(exit);
+      b.ret(s);
+    },
+  };
+  const k: FnSpec = { name: 'k', params: ['i32'], results: ['i32'], body: (b, x) => b.ret(b['i32.add'](x, b['i32.const'](7))) };
+  const mod = differential(module(f, k), [[1, 0], [3, 4], [-5, 9]], m => optimizeMid(m as any, { memoryUB: true }));
+  const by = new Set(mod.log.filter(e => e.fn === 'f').map(e => e.by));
+  for (const p of ['inline', 'simplify', 'gvn', 'licm']) assert.ok(by.has(p), `the log names ${p}: ${[...by].join(', ')}`);
+  assert.ok(!by.has('user'), `nothing is the user's: ${[...by].join(', ')}`);
+  const hist = (fnOf(mod).values() as V[]).flatMap(v => v.history());
+  assert.ok(hist.some(h => h.startsWith('inline: ')), hist.join('; ')); // the callee's copy, placed by inline
+  assert.ok(hist.includes('licm: moved to entry'), hist.join('; '));
+  assert.ok(!hist.some(h => h === 'created by user' || h.startsWith('user:')), hist.join('; '));
+});
+
 // ------------------------------------------------------------------ tre
 
 test('tre: X + f(args) becomes a loop with an accumulator; a call that is not last stays a call', () => {
@@ -707,7 +736,7 @@ test('idiom: a loop that stores one value at consecutive addresses becomes memor
   }));
   const mod = module(...specs);
   const opt = mod.clone() as ReturnType<typeof module>;
-  optimizeMid(opt as any, { memoryUB: true, skip: ['inline'] });
+  tk.instrument(tk.instruments.skip(['inline']), () => optimizeMid(opt as any, { memoryUB: true }));
   opt.apply(tk.seq(tk.std.verifySSA, verifyMid));
   const fills = (name: string) => (opt.fn(name).values() as V[]).filter(v => v.kind === 'memory.fill').length;
   for (const [name, want] of [['b8', 1], ['z32', 1], ['s32', 1], ['n32', 0], ['rd', 0]] as const) assert.equal(fills(name), want, `${name}: memory.fill`);
@@ -721,7 +750,7 @@ test('idiom: a loop that stores one value at consecutive addresses becomes memor
     for (const [a, n] of [[0, 5], [2, 9], [3, 3], [4, 1], [0, 1]]) assert.deepEqual(run(opt, name, a, n), run(mod, name, a, n), `${name}(p, ${a}, ${n})`);
   // without memoryUB (a fill checks its range before it writes; the loop stores up to the fault) nothing changes
   const plain = mod.clone() as ReturnType<typeof module>;
-  optimizeMid(plain as any, { skip: ['inline'] });
+  tk.instrument(tk.instruments.skip(['inline']), () => optimizeMid(plain as any, {}));
   assert.equal((plain.fn('b8').values() as V[]).filter(v => v.kind === 'memory.fill').length, 0);
 });
 

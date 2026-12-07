@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { Fn, Module } from '@go-go-golems/compiler-toolkit';
+import type { Combinator, Instrument, PassDone, PassEvent, PassTime, StepKind, TraceInstrument, TraceStep } from '@go-go-golems/compiler-toolkit';
 import type {
   AnyBuilder,
   AnyValue,
@@ -226,4 +227,47 @@ test('analyses, passes, lowerings and stage graphs carry their types', () => {
       expect<Equal<typeof v, ValueOf<typeof Mini>>>();
       return v.is('add') ? b.add(v.arg(1), v.arg(0)) : null;
     });
+});
+
+test('instruments, stages and ifChanged carry their types', () => {
+  const mod = Mini.module();
+  mod.fn('f', ['a'], (b, a) => b.ret(b.add(a, b.const(0))));
+  // tk.instrument returns what f returns; tk.stage too
+  const r = tk.instrument({ before: e => e.kind !== 'rules' }, () => mod.apply(tk.std.fold));
+  expect<Equal<typeof r, ModuleOf<typeof Mini>>>();
+  const n = tk.stage('count', () => mod.size, mod);
+  expect<Equal<typeof n, number>>();
+  // the events: before() sees a PassEvent, after() a PassDone; a step's kind is one of five
+  const inst: Instrument = {
+    before(e) {
+      expect<Equal<typeof e, PassEvent>>();
+      expect<Equal<typeof e.kind, StepKind>>();
+      expect<Equal<typeof e.target, Fn<any> | Module<any> | null>>();
+      return e.name !== 'x';
+    },
+    after(e) {
+      expect<Equal<typeof e, PassDone>>();
+      expect<Equal<typeof e.changed, boolean>>();
+      // @ts-expect-error an event is read-only
+      e.name = 'y';
+    },
+  };
+  // @ts-expect-error before() answers a boolean (or nothing)
+  const bad: Instrument = { before: () => 'skip' };
+  void bad;
+  tk.instrument([inst, tk.instruments.time()], () => mod.apply(tk.ifChanged(tk.std.fold, tk.std.dce)));
+  // the built-ins: trace's print gives the steps' ir type; time and fuel have their state
+  const tr = tk.instruments.trace({ print: f => f.size });
+  expect<Equal<typeof tr, TraceInstrument<number>>>();
+  expect<Equal<(typeof tr.steps)[number]['ir'], number | undefined>>();
+  const t = tk.instruments.time();
+  expect<Equal<ReturnType<typeof t.passes.get>, PassTime | undefined>>();
+  const fu = tk.instruments.fuel(3);
+  expect<Equal<typeof fu.used, number>>();
+  // @ts-expect-error only takes [lo, hi] or a predicate
+  assert.throws(() => tk.instruments.only('f'), /\[lo, hi\]/);
+  const step: TraceStep = { seq: 0, pass: 'p', kind: 'pass', fn: 'f', changed: false };
+  expect<Equal<typeof step.ir, string | undefined>>();
+  const c = tk.ifChanged(tk.std.fold, tk.std.dce);
+  expect<Equal<typeof c, Combinator>>();
 });

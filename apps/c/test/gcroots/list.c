@@ -28,7 +28,15 @@ static void mark(int b) {
   for (int i = 0; i < WORDS; i++) mark(block_of(heap[b][i]));
 }
 
+#ifdef WRAPPED_COLLECTOR
+/* the collector as a small wrapper around the scan (PR #22 review): the optimizer would inline it into its callers,
+   and the call to gc_collect, which -fgc-roots names, would no longer exist */
+__attribute__((noinline)) static void gc_scan(void);
+void gc_collect(void) { gc_scan(); }
+static void gc_scan(void) {
+#else
 void gc_collect(void) {
+#endif
   /* the scan starts here; the array fills this frame (16 bytes, the stack's alignment), so no word of an older,
      deeper frame (a callee's slot area, still holding its pointers) is left between it and the caller's frame */
   volatile uintptr_t here[16 / sizeof(uintptr_t)] = {0};

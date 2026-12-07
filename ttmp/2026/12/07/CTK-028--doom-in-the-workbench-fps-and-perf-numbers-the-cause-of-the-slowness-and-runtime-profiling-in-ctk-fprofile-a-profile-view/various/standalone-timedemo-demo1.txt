@@ -1,0 +1,9 @@
+doom: ctk-c 66491 lines in 8113 ms -> /tmp/ctk028-doom/doom.mid
+doom: /tmp/ctk028-doom/doom.wasm, 451956 bytes, 2076 ms
+clang: /tmp/ctk028-doom/clang-doom.wasm, 476866 bytes, 7855 ms
+ctkc round 1: 7156 frames in 2063 ms of frames, 3468.4 frames/s (0.288 ms/frame); timed 7117 gametics in 113 realtics (2204.380615 fps)
+ctkc round 2: 7156 frames in 2404 ms of frames, 2976.5 frames/s (0.336 ms/frame); timed 7117 gametics in 125 realtics (1992.760010 fps)
+ctkc round 3: 7156 frames in 1974 ms of frames, 3625.3 frames/s (0.276 ms/frame); timed 7117 gametics in 110 realtics (2264.500000 fps)
+clang round 1: 7156 frames in 1995 ms of frames, 3587.0 frames/s (0.279 ms/frame); timed 7117 gametics in 111 realtics (2244.099121 fps)
+clang round 2: 7156 frames in 2158 ms of frames, 3316.3 frames/s (0.302 ms/frame); timed 7117 gametics in 117 realtics (2129.017090 fps)
+clang round 3: 7156 frames in 2085 ms of frames, 3432.0 frames/s (0.291 ms/frame); timed 7117 gametics in 114 realtics (2185.043945 fps)

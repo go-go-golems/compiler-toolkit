@@ -18,6 +18,9 @@ import type { FunctionStats } from './x64/module.ts';
 import { makeSelect as makeSelectA64 } from './a64/select.ts';
 import { emitModule as emitModuleA64 } from './a64/module.ts';
 
+/** small return blocks once per incoming edge (mid's duplicateReturns), as a module pass */
+const retdup = tk.pass('retdup').module(m => duplicateReturns(m));
+
 /** the native targets: x86-64 (System V) and AArch64 (AAPCS64), both Linux */
 export type NativeTarget = 'x64' | 'a64';
 
@@ -48,10 +51,14 @@ export interface Compiled {
   times: Record<string, number>;
 }
 
-/** a module of mid (`m` describes everything around its code: types, imports, globals, memory, data, exports) */
+/**
+ * a module of mid (`m` describes everything around its code: types, imports, globals, memory, data, exports). Each step
+ * is a toolkit pass, lowering or stage (retdup, the emitter), so the toolkit's instruments (tk.instrument) see them all.
+ */
 export function compileMid(m: WasmModule, ir: ModuleOf<MidIR>, opts: CompileOptions = {}, times: Record<string, number> = {}): Compiled {
   const features = opts.features ?? WASM2;
-  const lap = stopwatch(times);
+  const timer = stopwatch(times);
+  const lap = (stage: string) => timer(stage);
   const verify = () => void (opts.verify && ir.apply(tk.std.verifySSA));
   verify();
   ir.apply(legalizeMid);
@@ -72,7 +79,7 @@ export function compileMid(m: WasmModule, ir: ModuleOf<MidIR>, opts: CompileOpti
     // small return blocks once per incoming edge, so that a path without calls can return without the frame (x86-64's
     // shrink-wrapping, x64/shrink.ts; RV32's prepare.ts runs the same pass)
     if (opts.target !== 'a64') {
-      duplicateReturns(ir);
+      ir.apply(retdup);
       verify();
       lap('retdup');
     }
@@ -92,7 +99,7 @@ export function compileMid(m: WasmModule, ir: ModuleOf<MidIR>, opts: CompileOpti
   const mir = sel.run(ir);
   if (opts.verify) mir.apply(tk.std.verifySSA);
   lap('select');
-  const { asm, stats } = (a64 ? emitModuleA64 : emitModule)(m, mir, lay, { features, cExports: opts.cExports, initSymbol: opts.initSymbol, name: opts.name });
-  lap('allocate+emit');
+  const { asm, stats } = tk.stage('allocate+emit', () => (a64 ? emitModuleA64 : emitModule)(m, mir, lay, { features, cExports: opts.cExports, initSymbol: opts.initSymbol, name: opts.name }), mir);
+  timer('allocate+emit');
   return { asm, module: m, stats, times };
 }

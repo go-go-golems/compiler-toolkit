@@ -38,7 +38,7 @@
 
 import type { AnyBuilder, AnyValue, Block as TkBlock, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { Mid, SsaBuilder, WASM2 } from '@go-go-golems/ctk-mid';
-import type { Features, FuncType, MidIR, MidType, ModuleMeta, ParamFacts, ValType, WasmModule } from '@go-go-golems/ctk-mid';
+import type { Features, FuncType, MidIR, MidType, ModuleMeta, ParamFacts, ProfileLayout, ValType, WasmModule } from '@go-go-golems/ctk-mid';
 import { fail } from '../diag.ts';
 import type { Pos } from '../diag.ts';
 import { constValue } from '../sema/const.ts';
@@ -93,6 +93,8 @@ export interface MidProgram {
   /** the functions, in mid */
   ir: ModuleOf<MidIR>;
   features: Features;
+  /** -fprofile: where the counters are and what they count (@go-go-golems/ctk-mid's profileMid; readProfile reads them) */
+  profile?: ProfileLayout;
 }
 
 /** whether a local or parameter lives in the frame: its address is taken, or it is volatile (each access is one) */

@@ -3,6 +3,7 @@
 // graph's type N maps each node's name to its value's type, so get('asm') is typed.
 
 import { TkError, strict, didYouMean, describe } from './diag.ts';
+import { stageStep } from './instrument.ts';
 
 interface Node {
   name: string;
@@ -89,7 +90,8 @@ export class StageGraph<N extends Record<string, unknown> = {}> {
     if (n.fixed) return;
     const now = n.deps.map(d => this._nodes.get(d)!.version);
     if (n.seen && now.every((v, i) => v === n.seen![i])) return;
-    n.value = n.f(...n.deps.map(d => this._nodes.get(d)!.value));
+    // a step instruments see (time per stage), but not an actor: what a node builds is 'build', what it runs is its passes'
+    n.value = stageStep(n.name, () => n.f(...n.deps.map(d => this._nodes.get(d)!.value)), null, false);
     n.version++;
     n.runs++;
     n.seen = now;

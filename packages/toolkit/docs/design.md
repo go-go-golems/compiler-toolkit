@@ -698,6 +698,12 @@ build.runs('opt');                  // 2
   - a missing lowering case, when lowering reaches it.
 - **Fragments instead of a class hierarchy.** Control flow, SSA and machine features are fragments an IR opts into;
   users add their own the same way (example 11).
+- **Instruments observe; they do not rewrite** (added 2026-12-07, CTK-027). Every pass application, lowering and stage
+  runs through one step that pushes the actor, so the same place calls instruments' `before` and `after` hooks
+  (`tk.instrument`, scoped like the actor). An instrument may skip a pass, the one control bisection needs, and must
+  not change the IR, so the pipeline that runs is the one written. A middleware that may transform the IR was
+  considered and rejected: the pipeline would no longer say what runs. Per-compiler `observe` callbacks, which this
+  replaces, had to be threaded through every driver by hand.
 - **Plain ES modules, no dependencies.** The toolkit must also run on the ESP32-P4 under QuickJS, and it does, with
   the P4's 56 KB stack.
 
@@ -731,7 +737,7 @@ Next, in the order that would let a real compiler be written:
   would be generic over a record of op names.
   *Answered (2026-12-05, 0.2.0):* the toolkit is now written in TypeScript. An IR's type is one record, its shape
   (`{ ops, value, builder }`), grown by each `.op(…)` and `.use(…)`; builders and values are typed from it, and the
-  run time is the same JavaScript as before. See section 17 of the guide.
+  run time is the same JavaScript as before. See section 18 of the guide.
 - **A first real user:** should the gb-riscv32 compiler (GBRV-004/006) be it? Its regions are already an IR, and the
   toolkit runs on the P4.
 

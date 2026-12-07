@@ -324,10 +324,6 @@ export interface OptOptions {
   wholeProgram?: { addressedInData: ReadonlySet<string>; tableFunctions?: readonly number[] };
   /** set by optimizeMid from wholeProgram, for the passes it runs: the static objects whose address escapes */
   globals?: GlobalEscapes;
-  /** optimizeMid: passes left out (OPT_PASSES' names), to find one that miscompiles */
-  skip?: readonly string[];
-  /** optimizeMid: the function-level passes only on the module's functions [lo, hi), to find the one miscompiled */
-  functions?: readonly [number, number];
   /** optimizeMid: where what the optimizer could not do as asked is reported (an always_inline call left as a call) */
   log?: (message: string) => void;
 }

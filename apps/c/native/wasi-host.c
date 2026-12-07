@@ -3,7 +3,7 @@
 // wasi_snapshot_preview1 that ctk-c's C library (wasi-libc) imports, instantiates the module and calls its `_start`.
 // Where wasi-libc depends on how a host answers (rights, flags, renumbering, errors), it answers as wasmtime does.
 //
-//   ctkc-wasi [--dir DIR] [--env NAME=VALUE]… MODULE.so ARGV0 [ARG…]
+//   ctkc-wasi [--dir DIR] [--env NAME=VALUE]… [--profile-out FILE ADDR BYTES] MODULE.so ARGV0 [ARG…]
 //
 // The program's argv is ARGV0 ARG…; its environment is the --env strings (none by default). With --dir, DIR is the
 // program's file system: preopened as fd 3 under the name "/", and every path the program names is resolved inside
@@ -24,6 +24,10 @@
 // symbols: ctkc-wasi has neither). Doom's SDL2 host (ctkc-doom,
 // apps/c/realworld/doom/native/ctk_dg_sdl.c) provides the module `ctk_dg` that way; `ctkc_host_mem` and
 // `ctkc_host_instance` give it the module's memory and instance.
+//
+// Profiling (CTK-028, ctk-c -fprofile): the module `ctk_profile` with `clock() -> f64` (CLOCK_MONOTONIC, nanoseconds),
+// for the timed mode; with --profile-out, when the program ends (proc_exit, _start returning, or a trap) the BYTES
+// bytes of its memory at ADDR (the counters mid's profileMid placed there) are written to FILE.
 
 #define _GNU_SOURCE
 #include "runtime.h"
@@ -89,6 +93,26 @@ uint8_t *ctkc_host_mem(uint32_t addr, uint64_t len) { return mem(addr, len); }
 ctkw_instance *ctkc_host_instance(void) { return inst; }
 extern ctkw_func *ctkc_host_lookup(const ctkw_import *im) __attribute__((weak));
 extern void ctkc_host_exit(int code) __attribute__((weak));
+
+// --profile-out: where the counters are, and the file they go to at the end
+static const char *profile_out;
+static uint32_t profile_addr, profile_bytes;
+
+static void write_profile(void) {
+  if (!profile_out) return;
+  const uint8_t *p = mem(profile_addr, profile_bytes);
+  FILE *f = p ? fopen(profile_out, "wb") : 0;
+  if (!f || fwrite(p, 1, profile_bytes, f) != profile_bytes) fprintf(stderr, "ctkc-wasi: cannot write the profile to %s\n", profile_out);
+  if (f) fclose(f);
+  profile_out = 0;
+}
+
+static double profile_clock(void) {
+  struct timespec ts;
+  clock_gettime(CLOCK_MONOTONIC, &ts);
+  return (double)ts.tv_sec * 1e9 + (double)ts.tv_nsec;
+}
+
 
 static int put32(uint32_t addr, uint32_t v) {
   uint8_t *p = mem(addr, 4);
@@ -563,6 +587,7 @@ static int32_t fd_readdir(uint32_t fd, uint32_t buf, uint32_t len, uint64_t cook
 }
 
 static void proc_exit(uint32_t code) {
+  write_profile();
   if (ctkc_host_exit) ctkc_host_exit((int)code);
   _exit((int)code);
 }
@@ -813,7 +838,7 @@ static int32_t sock_send(uint32_t fd, uint32_t a, uint32_t b, uint32_t c, uint32
 static int32_t sock_shutdown(uint32_t fd, uint32_t how) { (void)how; return getfd(fd) ? W_NOTSOCK : W_BADF; }
 
 // ------------------------------------------------------------------ the module wasi_snapshot_preview1
-static const uint8_t I32 = CTKW_I32;
+static const uint8_t I32 = CTKW_I32, F64 = CTKW_F64;
 static const uint8_t P_I[] = {CTKW_I32}, P_II[] = {CTKW_I32, CTKW_I32}, P_III[] = {CTKW_I32, CTKW_I32, CTKW_I32},
                      P_IIII[] = {CTKW_I32, CTKW_I32, CTKW_I32, CTKW_I32}, P_IIIII[] = {CTKW_I32, CTKW_I32, CTKW_I32, CTKW_I32, CTKW_I32},
                      P_IIIIII[] = {CTKW_I32, CTKW_I32, CTKW_I32, CTKW_I32, CTKW_I32, CTKW_I32},
@@ -880,12 +905,18 @@ static host_func wasi[] = {
     {"sock_shutdown", (void *)sock_shutdown, {2, 1, P_II, &I32}},
 };
 
+static host_func profile[] = {
+    {"clock", (void *)profile_clock, {0, 1, NONE, &F64}},
+};
+
 static ctkw_func *lookup(const ctkw_import *im) {
-  static const char W[] = "wasi_snapshot_preview1";
+  static const char W[] = "wasi_snapshot_preview1", P[] = "ctk_profile";
   if (ctkc_host_lookup) {
     ctkw_func *f = ctkc_host_lookup(im);
     if (f) return f;
   }
+  if (im->kind == CTKW_FUNC && im->module_len == sizeof P - 1 && !memcmp(im->module, P, sizeof P - 1) && im->name_len == 5 && !memcmp(im->name, "clock", 5))
+    return &profile[0].func;
   if (im->kind != CTKW_FUNC || im->module_len != sizeof W - 1 || memcmp(im->module, W, sizeof W - 1)) return 0;
   for (size_t i = 0; i < sizeof wasi / sizeof *wasi; i++) {
     host_func *h = &wasi[i];
@@ -895,7 +926,7 @@ static ctkw_func *lookup(const ctkw_import *im) {
 }
 
 static int usage(const char *self) {
-  fprintf(stderr, "usage: %s [--dir DIR] [--env NAME=VALUE]... MODULE.so ARGV0 [ARG...]\n", self);
+  fprintf(stderr, "usage: %s [--dir DIR] [--env NAME=VALUE]... [--profile-out FILE ADDR BYTES] MODULE.so ARGV0 [ARG...]\n", self);
   return 2;
 }
 
@@ -906,7 +937,11 @@ int main(int argc, char **argv) {
   for (; a < argc && !strncmp(argv[a], "--", 2); a++) {
     if (!strcmp(argv[a], "--dir") && a + 1 < argc) dir = argv[++a];
     else if (!strcmp(argv[a], "--env") && a + 1 < argc) env[nenv++] = argv[++a];
-    else return usage(argv[0]);
+    else if (!strcmp(argv[a], "--profile-out") && a + 3 < argc) {
+      profile_out = argv[++a];
+      profile_addr = (uint32_t)strtoul(argv[++a], 0, 0);
+      profile_bytes = (uint32_t)strtoul(argv[++a], 0, 0);
+    } else return usage(argv[0]);
   }
   if (argc - a < 2) return usage(argv[0]);
   nargs = argc - a - 1;
@@ -926,6 +961,9 @@ int main(int argc, char **argv) {
     h->func.type = &h->type;
     h->func.typeid = ctkw_type_id(&h->type);
   }
+  profile[0].func.code = profile[0].code;
+  profile[0].func.type = &profile[0].type;
+  profile[0].func.typeid = ctkw_type_id(&profile[0].type);
   void *so = dlopen(argv[a], RTLD_NOW | RTLD_LOCAL);
   if (!so) {
     fprintf(stderr, "ctkc-wasi: dlopen: %s\n", dlerror());
@@ -961,6 +999,7 @@ int main(int argc, char **argv) {
   }
   uint64_t slots[1] = {0};
   int code = ctkw_call(start.ptr, slots);
+  write_profile();
   if (code) {
     fprintf(stderr, "wasm trap: %s\n", ctkw_trap_message(code));
     return 134;

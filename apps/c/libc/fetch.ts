@@ -78,6 +78,21 @@ export function thirdParty(): string {
   return process.env['CTK_THIRD_PARTY'] || join(REPO, '..', '_third_party');
 }
 
+/**
+ * the C library as ctk-c's npm package ships it (libc/pack.ts, the package's prepack): `<name>/`, the pinned wasi-libc's
+ * files that the library's members and headers are made from, with its licence files, and `ctk-c-libc-<key>/`, the
+ * laid-out headers and the archive's index (libc/library.ts)
+ */
+export const SHIPPED = join(dirname(fileURLToPath(import.meta.url)), 'dist');
+
+/** wasi-libc's sources for ctk-c's library: $CTK_WASI_LIBC_DIR when set, else the shipped copy, else the extraction in
+ * $CTK_THIRD_PARTY (the clang reference, libc-test and the member check use the whole extraction: sourceDir) */
+export function libcSourceDir(): string {
+  if (process.env[WASI_LIBC.env]) return sourceDir(WASI_LIBC);
+  const shipped = join(SHIPPED, WASI_LIBC.name);
+  return existsSync(shipped) ? shipped : sourceDir(WASI_LIBC);
+}
+
 /** where an extraction is (it may not exist yet) */
 export function pinnedDir(p: Pinned): string {
   return process.env[p.env] || join(thirdParty(), p.name);

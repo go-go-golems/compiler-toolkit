@@ -150,6 +150,17 @@ build time), and record the choice.
 - The npm package must ship them, built from the pinned source when the package is built. That is **decision 2**:
   ship the built archive and headers in the package (recommended), or build on first use.
 
+> **Decided (2026-12-07):** ship it. The coordinator asked the user "what do you recommend?" and recommended shipping
+> the library, built from the pinned wasi-libc source when the package is built (about 2.8 MB uncompressed: the member
+> sources, the headers, the prebuilt index and headers, and their licence files); the user answered "ok". **As
+> built:** `libc/pack.ts`, apps/c's `prepack`, writes `libc/dist/` (ignored by git, in package.json's `files`): the
+> 1168 files of the pinned release the library is made from (2.67 MB, licences included) and `ctk-c-libc-<key>/`
+> built from that copy (0.51 MB); it checks that index against one built from the whole extraction and compiles a hello
+> world with an empty `$CTK_THIRD_PARTY`. The cache key now hashes paths relative to the package, so a shipped index
+> stays valid wherever the package is installed. Lookup: `$CTK_WASI_LIBC_DIR`, then `libc/dist/`, then
+> `$CTK_THIRD_PARTY`. `npm pack --dry-run`: 1423 files, 1.05 MB packed, 3.89 MB unpacked. apps/c stays
+> `"private": true`; publishing is the user's step.
+
 ## 6. What stays ctk-c's
 
 - **setjmp/longjmp.** wasi-libc's `setjmp` needs WebAssembly's exception-handling proposal. ctk-c implements them by
@@ -269,5 +280,6 @@ Implement what is missing in every host the gates use, and test each new call.
 
 1. `long double` as `double` (§4): recommended. The agent confirms that musl's sources accept it and records any
    member that does not.
-2. Shipping the built archive and headers in the npm package (§5): recommended. The user decides at the PR.
+2. Shipping the built archive and headers in the npm package (§5): recommended. **Decided 2026-12-07: shipped** (the
+   user's "ok" to the recommendation; §5).
 3. dlmalloc or emmalloc: dlmalloc, as wasi-sdk does, unless timing argues otherwise.

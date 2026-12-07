@@ -76,11 +76,15 @@ function configureVersion(text: string): string {
   return text.replace(/^#cmakedefine (\w+)(.*)$/gm, (_l, v: string) => (set.has(v) ? `#define ${v}` : `/* #undef ${v} */`));
 }
 
-/** the headers as a map from their path in the include directory to their text */
-export function sysrootHeaders(wasiLibc: string): Map<string, string> {
+/** the headers as a map from their path in the include directory to their text; `used`, when given, collects the
+ * files of the release that were read (libc/pack.ts ships them) */
+export function sysrootHeaders(wasiLibc: string, used?: Set<string>): Map<string, string> {
   const out = new Map<string, string>();
   const top = join(wasiLibc, 'libc-top-half');
-  const read = (p: string) => readFileSync(p, 'latin1');
+  const read = (p: string) => {
+    used?.add(p);
+    return readFileSync(p, 'latin1');
+  };
   for (const [dir, recursive, strip] of [
     ['musl/include', true, 'musl/include/'],
     ['musl/arch/generic/bits', true, 'musl/arch/generic/'],

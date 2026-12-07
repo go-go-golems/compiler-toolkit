@@ -149,9 +149,21 @@ archives are linked in this order: the overlay, `c-printscan-long-double`, `c`, 
 libraries (`wasi-emulated-signal`, `-process-clocks`, `-getpid`, `-mman`) with their `_WASI_EMULATED_*` macros defined
 for every program, as if it were built with wasi-sdk's `-D_WASI_EMULATED_SIGNAL … -lwasi-emulated-signal …` (so
 `<signal.h>`, `clock`, `getpid` and `mmap` work); `libdl` and the reactor start file are not linked. The index, the
-front end of every member, takes some seconds; it is kept on disk with the sysroot's headers, in
-`$CTK_THIRD_PARTY/ctk-c-libc-<key>/`, where the key is a hash of everything it depends on (the pinned release, the
-member list, the overlay and ctk-c's front end). A member's front end is kept for the life of the process.
+front end of every member, takes some seconds; it is kept on disk with the sysroot's headers, in a directory
+`ctk-c-libc-<key>/`, where the key is a hash of everything it depends on (the pinned release, the member list, the
+overlay and ctk-c's front end, by their paths relative to the package). A member's front end is kept for the life of
+the process.
+
+**Shipped in the package** (the user's decision 2 of CTK-018). `npm pack` runs `libc/pack.ts` first (`prepack`, or
+`npm run libc:pack -w apps/c`), which writes `libc/dist/` (not in git): the 1168 files of the pinned wasi-libc the
+library is made from (every member's source, every file their preprocessing reads, the files the sysroot is laid out
+from, and wasi-libc's licence files: MIT, Apache-2.0 with the LLVM exception, musl's MIT `COPYRIGHT`, cloudlibc's
+BSD-2, musl-fts's BSD-3), 2.67 MB, and the headers and index built from that copy, 0.51 MB. It checks that this index
+equals the one built from the whole extraction, and that a hello world compiles in a fresh process with an empty
+`$CTK_THIRD_PARTY`. ctk-c looks for wasi-libc's sources in `$CTK_WASI_LIBC_DIR`, then `libc/dist/`, then
+`$CTK_THIRD_PARTY`, and for the index in `libc/dist/` when its key matches, else in `$CTK_THIRD_PARTY` (built there on
+first use). `npm pack --dry-run`: 1423 files, 1.05 MB packed, 3.89 MB unpacked. The package stays `"private": true`:
+publishing is the user's step.
 
 **What it costs** (CTK-018, on uu's reserved CPU: `tools/bench/uu.sh` and the ticket's scripts/12, against the old
 library at b6ffacb):

@@ -5,6 +5,17 @@
   "description": "ctk-c, a C compiler on the compiler toolkit: C11 (preprocessor, parser, semantic analysis) to WebAssembly modules that apps/wasm decodes, validates, interprets and compiles to x86-64",
   "license": "MIT",
   "type": "module",
+  "files": [
+    "bin/",
+    "src/",
+    "include/",
+    "native/",
+    "libc/*.ts",
+    "libc/members.json",
+    "libc/overlay/",
+    "libc/dist/",
+    "README.md"
+  ],
   "bin": {
     "ctk-c": "./bin/ctk-c.mjs"
   },
@@ -17,7 +28,9 @@
     "ctk-c": "node --conditions=ctk-source --stack-size=4000 src/cli.ts",
     "libc:fetch": "node libc/fetch.ts",
     "libc:check": "node --conditions=ctk-source --stack-size=4000 libc/build.ts --check",
-    "libc:test": "node --conditions=ctk-source --stack-size=4000 libc/test.ts"
+    "libc:test": "node --conditions=ctk-source --stack-size=4000 libc/test.ts",
+    "libc:pack": "node --conditions=ctk-source --stack-size=4000 libc/pack.ts",
+    "prepack": "npm run libc:pack"
   },
   "dependencies": {
     "@go-go-golems/compiler-toolkit": "0.2.0",

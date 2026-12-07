@@ -12,13 +12,16 @@
 // with the sysroot's headers (libc/sysroot.ts) after the overlay's (libc/overlay/include) on the system include path.
 //
 // The archive's index (src/archive.ts: what each member defines and uses) takes the front end of every member, some
-// seconds; it is kept on disk, in $CTK_THIRD_PARTY/ctk-c-libc-<key>/ beside the headers, where <key> is a hash of all
-// it depends on: the pinned release's name, the member list, the overlay, and ctk-c's front end (src/, include/,
-// libc/*.ts). A member's front end, when a program needs it, is kept for the life of the process.
+// seconds; it is kept on disk, in a directory ctk-c-libc-<key>/ beside the headers, where <key> is a hash of all it
+// depends on (by their paths relative to the package, so the key does not depend on where ctk-c is): the pinned
+// release's name, the member list, the overlay, and ctk-c's front end (src/, include/, libc/*.ts). The directory is
+// the shipped one (libc/dist, the npm package's, made by libc/pack.ts) when its key is this one, else
+// $CTK_THIRD_PARTY's, built there on first use. The members' sources come from libc/fetch.ts's libcSourceDir. A
+// member's front end, when a program needs it, is kept for the life of the process.
 
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { preprocess, decodeSource } from '../src/pp.ts';
 import type { IncludeResolver } from '../src/pp.ts';
 import { parse } from '../src/parse.ts';
@@ -27,7 +30,7 @@ import { unitSymbols } from '../src/archive.ts';
 import type { Library, MemberIndex } from '../src/archive.ts';
 import type { TUnit } from '../src/tast.ts';
 import { fileResolver, INCLUDE_DIR, searchDirs } from '../src/resolve.ts';
-import { sourceDir, thirdParty, WASI_LIBC } from './fetch.ts';
+import { libcSourceDir, SHIPPED, thirdParty, WASI_LIBC } from './fetch.ts';
 import { EXCLUDED, LIBC_BUILD_DIR, memberDefines, memberList, memberResolver } from './members.ts';
 import type { MemberSpec } from './members.ts';
 import { writeSysroot } from './sysroot.ts';
@@ -54,7 +57,7 @@ export const START = 'crt1-command';
 const INDEX_FORMAT = 1;
 
 /** a member: one of the overlay's sources, or one of wasi-libc's (its spec from libc/members.json) */
-interface Member {
+export interface Member {
   /** the source's path (absolute) */
   path: string;
   spec: MemberSpec | null;
@@ -77,11 +80,14 @@ export function filesUnder(dir: string, exts: string[]): string[] {
     .map(f => join(dir, f));
 }
 
-/** the hash of everything the headers and the index depend on */
+/** a member's name in the index: its source relative to wasi-libc's root, or overlay/… */
+const memberName = (m: Member) => (m.spec ? m.spec.src : `overlay/${relative(OVERLAY_SRC, m.path)}`);
+
+/** the hash of everything the headers and the index depend on, by paths relative to the package */
 function cacheKey(members: Member[]): string {
   const h = createHash('sha256');
   h.update(`${WASI_LIBC.name}\0${INDEX_FORMAT}\0${ARCHIVES.join(',')}\0${START}\0`);
-  h.update(members.map(m => m.path).join('\n'));
+  h.update(members.map(memberName).join('\n'));
   const deps = [
     join(LIBC_BUILD_DIR, 'members.json'),
     ...filesUnder(OVERLAY_DIR, ['.c', '.h']),
@@ -89,7 +95,7 @@ function cacheKey(members: Member[]): string {
     ...filesUnder(join(APP, 'include'), ['.h']),
     ...filesUnder(LIBC_BUILD_DIR, ['.ts']).filter(f => dirname(f) === LIBC_BUILD_DIR),
   ];
-  for (const f of deps) h.update(`\0${f}\0`).update(readFileSync(f));
+  for (const f of deps) h.update(`\0${relative(APP, f)}\0`).update(readFileSync(f));
   return h.digest('hex').slice(0, 20);
 }
 
@@ -105,10 +111,8 @@ interface FrontEnd {
 
 let instance: WasiLibc | null = null;
 
-/** the library (built, or read from the cache, on first use in the process) */
-export function wasiLibc(): WasiLibc {
-  if (instance) return instance;
-  const root = sourceDir(WASI_LIBC);
+/** the library's members in search order, the overlay's first, with wasi-libc's under `root`; `start`: crt1-command's */
+export function libraryMembers(root: string): { members: Member[]; start: number[] } {
   const members: Member[] = filesUnder(OVERLAY_SRC, ['.c']).map(path => ({ path, spec: null }));
   const all = memberList().members.filter(m => !EXCLUDED[m.src]);
   for (const a of ARCHIVES) for (const m of all) if (m.archive === a) members.push({ path: join(root, m.src), spec: m });
@@ -118,7 +122,16 @@ export function wasiLibc(): WasiLibc {
       start.push(members.length);
       members.push({ path: join(root, m.src), spec: m });
     }
-  const dir = join(thirdParty(), `ctk-c-libc-${cacheKey(members)}`);
+  return { members, start };
+}
+
+/** the library (built, or read from the cache, on first use in the process) */
+export function wasiLibc(): WasiLibc {
+  if (instance) return instance;
+  const root = libcSourceDir();
+  const { members, start } = libraryMembers(root);
+  const name = `ctk-c-libc-${cacheKey(members)}`;
+  const dir = existsSync(join(SHIPPED, name, 'index.json')) ? join(SHIPPED, name) : join(thirdParty(), name);
   const sysInclude = join(dir, 'include');
   const system = [OVERLAY_INCLUDE, sysInclude];
   const frontEnds = new Map<number, FrontEnd>();
@@ -150,7 +163,7 @@ export function wasiLibc(): WasiLibc {
       const index: MemberIndex[] = members.map((m, i) => {
         const s = unitSymbols(frontEnd(i).unit);
         frontEnds.delete(i); // the index alone is kept: holding every member's analysis costs too much memory
-        return { name: m.spec ? m.spec.src : `overlay/${m.path.slice(OVERLAY_SRC.length + 1)}`, ...s };
+        return { name: memberName(m), ...s };
       });
       writeFileSync(join(tmp, 'index.json'), JSON.stringify({ format: INDEX_FORMAT, members: index }));
       try {

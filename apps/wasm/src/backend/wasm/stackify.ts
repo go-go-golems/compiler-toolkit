@@ -3,7 +3,8 @@
 // can be computed where it is used: its instruction moves down to just before its user's other operands' trees, and the
 // tree of operands it and its user form is written in postorder. Moving it must not change what the function does:
 // a pure value moves past anything; a value with an effect (it reads or writes memory or globals, calls, or traps) only
-// past pure values, so effects and traps keep their order.
+// past pure values, and past values that only read when neither writes and their traps are alike (two loads), so
+// writes, calls and the order of different traps stay as they were.
 //
 // Each block is walked from its last instruction up: a root's operands are taken right to left, and each one that can
 // move joins the tree (its own operands are then looked at the same way). A block's values are then in emission
@@ -22,6 +23,20 @@ export const REMAT: ReadonlySet<string> = new Set(['i32.const', 'i64.const', 'f3
 
 /** the effects that keep a value in order: everything but pure ops (no `effect`) */
 const pure = (v: AnyValue): boolean => !v.op.spec.effect;
+/** how a value that reads may trap: memory accesses alike, table accesses alike, others not at all */
+const trapClass = (v: AnyValue): string | null =>
+  v.kind === 'table.get' ? 'table' : v.kind.includes('.load') ? 'memory' : null;
+/**
+ * whether a and b may change order: one is pure, or both only read and cannot trap differently (two loads trap with
+ * the same message, and nothing between them writes)
+ */
+const commute = (a: AnyValue, b: AnyValue): boolean => {
+  if (pure(a) || pure(b)) return true;
+  if (a.op.spec.effect !== 'read' || b.op.spec.effect !== 'read') return false;
+  const ta = trapClass(a),
+    tb = trapClass(b);
+  return ta === null || tb === null || ta === tb;
+};
 
 /** whether a switch is written as a br_table (its condition read once) rather than a chain of comparisons */
 export function switchTable(v: AnyValue): { min: number; size: number } | null {
@@ -60,7 +75,7 @@ function stackifyBlock(blk: Block<any>, stack: Set<AnyValue>): void {
   /** whether a, at index i, may move to just before index `to`: nothing it must stay behind lies between */
   const movable = (a: AnyValue, i: number, to: number): boolean => {
     if (pure(a)) return true;
-    for (let j = i + 1; j < to; j++) if (!pure(vals[j]) && !REMAT.has(vals[j].kind)) return false;
+    for (let j = i + 1; j < to; j++) if (!commute(a, vals[j])) return false;
     return true;
   };
   const candidate = (a: AnyValue, u: AnyValue): boolean =>

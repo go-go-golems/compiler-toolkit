@@ -16,6 +16,8 @@
 //   --work DIR         builds, run directories, results.json and report.md (default apps/c/out/realworld)
 //   --no-reference     no reference build (no clang or rust-lld needed; checks that need it are skipped)
 //   --offline          fail instead of downloading
+//   --roundtrip        run ctk-c's modules after Wasm → mid → Wasm (apps/wasm's structurizer): ctkc.rt.wasm beside
+//                      ctkc.wasm, on every engine (the reference stays clang's module)
 //   --programs a,b     only these programs
 //   --manifests DIR    the projects' directory (default apps/c/realworld; the tests use their own)
 //   --third-party DIR  instead of $CTK_THIRD_PARTY
@@ -34,6 +36,7 @@ import { buildCtkc, buildRef, buildRefLibc, haveReference } from './build.ts';
 import { judge, nativeModule, pool, runTask } from './run.ts';
 import type { Raw, Task } from './run.ts';
 import { report } from './report.ts';
+import { roundTrip } from '@go-go-golems/ctk-wasm';
 import type { ProgramResult, ProjectResult, Results } from './report.ts';
 
 export interface CampaignOptions {
@@ -44,6 +47,8 @@ export interface CampaignOptions {
   work?: string;
   reference?: boolean;
   offline?: boolean;
+  /** run ctk-c's modules round-tripped through mid (Wasm → mid → Wasm) */
+  roundtrip?: boolean;
   manifests?: string;
   thirdParty?: string;
   /** stop after fetching, or after building */
@@ -101,6 +106,13 @@ export async function campaign(o: CampaignOptions = {}): Promise<Results> {
       mkdirSync(dir, { recursive: true });
       const ctkc = buildCtkc(p, prog, join(dir, 'ctkc.wasm'));
       log(`${p.m.name}/${prog.name}: ctk-c ${ctkc.ok ? `${ctkc.bytes} bytes, ${ctkc.lines} lines, ${Math.round(ctkc.ms)} ms` : `${ctkc.class}: ${ctkc.error}`}`);
+      if (ctkc.ok && o.roundtrip) {
+        const t0 = performance.now();
+        const rt = roundTrip(new Uint8Array(readFileSync(ctkc.wasm!))).bytes;
+        ctkc.wasm = join(dir, 'ctkc.rt.wasm');
+        writeFileSync(ctkc.wasm, rt);
+        log(`${p.m.name}/${prog.name}: round trip through mid ${rt.length} bytes, ${Math.round(performance.now() - t0)} ms`);
+      }
       const ref = reference ? await buildRef(p, prog, join(dir, 'ref.wasm'), join(dir, 'ref-obj'), libc) : null;
       if (ref) log(`${p.m.name}/${prog.name}: reference ${ref.ok ? `${ref.bytes} bytes` : `${ref.class}: ${ref.error}`}`);
       const res: ProgramResult = { program: prog.name, ctkc, ref, runs: [] };
@@ -176,6 +188,7 @@ async function main(argv: string[]): Promise<number> {
     work: opt('--work'),
     reference: !rest.includes('--no-reference'),
     offline: rest.includes('--offline'),
+    roundtrip: rest.includes('--roundtrip'),
     manifests: opt('--manifests'),
     thirdParty: opt('--third-party'),
   };

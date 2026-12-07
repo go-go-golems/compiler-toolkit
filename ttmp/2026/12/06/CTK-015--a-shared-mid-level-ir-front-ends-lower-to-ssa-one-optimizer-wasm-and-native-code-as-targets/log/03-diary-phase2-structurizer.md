@@ -432,3 +432,96 @@ writes all of Wasm 2.0"; the pipeline's commit follows this entry.
 ### Technical details
 - `roundTrip(bytes, features)` = decode → validate → translate → `emitModule(m, ir)` (legalizeMid, then
   `emitFunction` per function, codes replaced) → encode.
+
+## Step 5: The gates around the round trip — random CFGs, the benchmarks, real programs — and two shape fixes
+
+With the spec suites passing round-tripped, this step builds the other gates the brief names and makes them last:
+a random-CFG test with mid's interpreter as the oracle, round-trip builds in tools/bench (so `bench check` covers
+them), a `--roundtrip` option in ctk-c's real-world campaign, three round-trip spec engines in the uu gate, and a
+bling suite script with a copy name of its own. Looking at what the round trip did to a benchmark kernel found two
+shape problems, both fixed: loop back edges through split critical-edge blocks, and loads that stackify would not
+reorder.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** the gates: "structurizer round trips … behaving identically: spec suites v1 and v2;
+clang's benchmark modules and ctk-c's modules (tools/bench check-style checksums); random CFGs (reducible and
+irreducible, run before/after through mid's eval). Build the round trip into tests or a --roundtrip spec-runner mode
+so it stays a gate."
+**Inferred user intent:** the structurizer cannot regress silently.
+**Commit (code):** the next commit after this entry.
+
+### What I did
+- `apps/wasm/test/structurize.test.ts`: `randomFunction(seed)` builds f(a, b, fuel) with 3–10 blocks of
+  computation, each followed by a fuel check (exit on ≤ 0) and a decision block that jumps, branches or switches to
+  any block (so ~1/3 of the CFGs are irreducible); values of dominating blocks are used across blocks (the SSA repair
+  must work), with an i64 detour (a second class of locals) and switches whose cases are dense from 0, dense from 10
+  (br_table after a subtraction) or 1,000 apart (a br_if chain). Test 1: for every irreducible graph, makeReducible
+  in `split`, `dispatch` and `auto` mode must leave a reducible function that passes verifySSA and verifyMid and
+  computes the same on 7 inputs. Test 2: every graph emitted, encoded, decoded, validated, translated and run on the
+  interpreter must compute what mid computed (every third irreducible one forced through a dispatch). Test 3: a
+  hand-made two-entry loop is split (1 block copied) within budget and dispatched with `maxBlocks: 0`.
+  `CTK_RANDOM_CFGS` sets the count (default 300).
+- `tools/bench`: builds `ours-rt`, `ours-rt+simd`, `ctkc-rt` (the module round-tripped before our backend; host
+  and p4model). Not in the default timed set; `check` runs every build, so the gate's bench stage covers them.
+- `apps/c/realworld/realworld.ts --roundtrip`: ctk-c's module of each program round-tripped (`ctkc.rt.wasm`) and
+  run on every engine; the reference stays clang's.
+- `tools/uu/gates.sh`: after the five spec engines, a second wave of three: `rt-interp`, `rt-native`,
+  `rt-rv32-emu` (`--roundtrip`); `gates.expected` gains their six keys at the full counts.
+- `scripts/09-a64-suite-copy.sh`: 06-a64-suite.sh's steps in bling:~/ctk-arm64/NAME (default mid2), since
+  CTK-012's 01-bling.sh always syncs to the shared `~/ctk-arm64/ct`; adds `spec:a64 --roundtrip`.
+- `encode.ts` exports `codeSize(func)`; apps/wasm's index exports the emitter (`roundTrip`, `emitWasmFunction`,
+  `emitWasmModule`, `makeReducible`, `isReducible`, `irreducibleRegion`) for phase 3 and the scripts.
+- Fixes in the emitter (see What didn't work): trampolines in structure.ts; read/read reordering in stackify.ts.
+
+### Why
+- Random CFGs cover what the spec suites cannot: irreducible flow (Wasm itself is always reducible, so the spec
+  round trip never runs makeReducible) and SSA repair across copied regions.
+- Build entries rather than a separate script for the benchmarks: the gate already runs `bench check` over every
+  build, and the same entries let `tools/bench/uu.sh` time `ours` against `ours-rt`.
+
+### What worked
+- `CTK_RANDOM_CFGS=5000 node --conditions=ctk-source --stack-size=4000 --test test/structurize.test.ts`: both pass,
+  `{"reducible":3369,"split":1062,"dispatch":569}`, 19 s. 300 graphs with `TK_CHECKS=1`: pass, 4.8 s.
+- `node --conditions=ctk-source --stack-size=4000 tools/bench/bench.ts check --builds ours,ours-rt,ours-rt+simd,ctkc,ctkc-rt`
+  (laptop, one call per cell, not timing): `check: 78 of 78 cells equal clang's results (13 workloads × 6 builds)`.
+- After the fixes: spec `--roundtrip` on the interpreter v1 18,830 / v2 52,811 passed, 0 failed; the random-CFG
+  tests pass.
+
+### What didn't work
+- First version of the random test: `AssertionError [ERR_ASSERTION]: only 67 of 300 graphs are irreducible` (I had
+  asked for 1/4; with 3–10 blocks it is ~1/3 of 300 = 96 after enlarging the graphs; the threshold is now 1/5), and
+  `seed 1` failing because I compared mid's `[63]` against the Wasm call's `63` (my test's `[0]`), not a bug.
+- `jacobi2d`'s single laptop call was 1,435 ms for `ours-rt` against 644 for `ours` (not a timing, but a hint).
+  Its round-tripped bench_run showed every loop's back edge as `if (cond) { br 1 } end`: the latch's edge to the
+  header passes loop-carried values, so splitCriticalEdges gave it a block of its own; coalescing removed its copies,
+  but Ramsey's algorithm still wrote the one-predecessor block in place, inside an `if`. Translated again, the loop's
+  latch is that extra block, and the loop passes (the vectorizer) no longer see their shape. Fix: a *trampoline*
+  (a block holding only a jump whose copies all coalesced away; not a loop header, not its target's immediate
+  dominator) is never written; a branch to it is a branch to its target's label. The back edge is `br_if 0` again.
+- The same function's stencil loads came out in locals (`f64.load … local.set 12`) instead of in the tree: stackify
+  moved a value with an effect only past pure values, so a load could not move past another load. Now values that
+  only read move past each other when their traps are alike (two memory loads; `global.get` never traps), so the
+  expression tree of the original comes back.
+
+### What I learned
+- The round trip of ctk-c's lua-nothrow module: 216,475 → 224,565 bytes, 802 ms (realworld log).
+- Ramsey's structure puts the code after a loop inside the `loop` construct when the exit has one predecessor; for
+  a re-translation that is invisible (the CFG is the same), so no attempt to hoist it.
+
+### What was tricky to build
+- The trampoline conditions: skipping a block is only right if nothing would have been opened inside it (its target
+  is not its dominator-tree child) and if it is not a loop header; chains of trampolines are cut to one level.
+
+### What warrants a second pair of eyes
+- stackify's `commute` (read/read reordering) for v128 lane loads and `table.get` against loads.
+
+### What should be done in the future
+- Timing of ours vs ours-rt and ctkc vs ctkc-rt on uu (next steps).
+
+### Code review instructions
+- `apps/wasm/test/structurize.test.ts`; `tools/bench/kernels.ts` (`roundtrip`, `asBuilt`); `apps/c/realworld/realworld.ts`
+  (`--roundtrip`); `tools/uu/gates.sh` (second wave); structure.ts `tramp`/`dest`; stackify.ts `commute`.
+
+### Technical details
+- Random graph sizes: 3 + rand(8) computation blocks, each with its decision block, plus entry and exit.

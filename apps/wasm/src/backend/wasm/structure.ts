@@ -24,7 +24,9 @@
 //
 // Conditional branches: `br_if` to the first target when it needs a branch, else `br_if` on the negated condition to
 // the second, else `if` around the first target's tree, with the second's after it. A switch is a br_table when its
-// cases are dense (stackify.ts switchTable), else a chain of br_if.
+// cases are dense (stackify.ts switchTable), else a chain of br_if. A block that only jumps on, with no copies left
+// (the block of a split critical edge whose copies were coalesced away), is a trampoline: a branch to it goes to its
+// target's label, so a loop's back edge stays one `br_if` and the loop's shape survives the round trip.
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue, Block, Fn } from '@go-go-golems/compiler-toolkit';
@@ -115,6 +117,13 @@ export function structure({ fn, stack, local, results }: StructureInput): Node {
   const { idom } = tk.std.dominators(fn);
   const children = new Map<AnyBlock, AnyBlock[]>(rpo.map(x => [x, []]));
   for (const [c, p] of idom) if (c !== p) children.get(p)!.push(c);
+  // edges whose copies go at the start of their target: from a terminator with several targets
+  const startCopies = new Map<AnyBlock, Edge>();
+  for (const x of rpo) {
+    const t = x.terminator!;
+    if (!t.targets || t.targets.length < 2) continue;
+    for (const e of t.edges as Edge[]) if (e.args.length) startCopies.set(e.block, e);
+  }
   // forward incoming edges, loop headers, switch targets
   const forwardIn = new Map<AnyBlock, number>();
   const headers = new Set<AnyBlock>();
@@ -127,29 +136,43 @@ export function structure({ fn, stack, local, results }: StructureInput): Node {
         if (x.terminator!.kind === 'switch') switched.add(y);
       }
     }
-  const labeled = (y: AnyBlock) => (forwardIn.get(y) ?? 0) >= 2 || switched.has(y);
+  const back = (x: AnyBlock, y: AnyBlock) => num.get(y)! <= num.get(x)!;
+  // a block that only jumps on, its copies all coalesced away (a critical edge's block, usually): a branch to it is a
+  // branch to where it jumps, so it is never written. Not a loop header, and not the dominator of its target (whose
+  // block it would have to open)
+  const tramp = new Map<AnyBlock, AnyBlock>();
+  for (const y of rpo) {
+    const t = y.terminator!;
+    if (t.kind !== 'jump' || headers.has(y) || (y.values() as AnyValue[]).length !== 1 || startCopies.has(y)) continue;
+    const e = (t.edges as Edge[])[0];
+    const z = e.block;
+    const ps = z.params as AnyValue[];
+    if (e.args.some((a, i) => local.has(ps[i]) && local.get(ps[i]) !== local.get(a))) continue;
+    if (idom.get(z) === y || !(back(y, z) || (forwardIn.get(z) ?? 0) >= 2 || switched.has(z))) continue;
+    tramp.set(y, z);
+  }
+  for (const [y, z] of tramp) if (tramp.has(z)) tramp.delete(y);
+  const labeled = (y: AnyBlock) => !tramp.has(y) && ((forwardIn.get(y) ?? 0) >= 2 || switched.has(y));
   const labeledChildren = (x: AnyBlock) =>
     children
       .get(x)!
       .filter(labeled)
       .sort((p, q) => num.get(q)! - num.get(p)!);
-  // edges whose copies go at the start of their target: from a terminator with several targets
-  const startCopies = new Map<AnyBlock, Edge>();
-  for (const x of rpo) {
-    const t = x.terminator!;
-    if (!t.targets || t.targets.length < 2) continue;
-    for (const e of t.edges as Edge[]) if (e.args.length) startCopies.set(e.block, e);
-  }
 
   let nextLabel = 0;
   const blockLabel = new Map<AnyBlock, number>();
   const loopLabel = new Map<AnyBlock, number>();
-  const back = (x: AnyBlock, y: AnyBlock) => num.get(y)! <= num.get(x)!;
   const needsBr = (x: AnyBlock, y: AnyBlock) => back(x, y) || labeled(y);
   const labelOf = (x: AnyBlock, y: AnyBlock): number => {
     const l = back(x, y) ? loopLabel.get(y) : blockLabel.get(y);
     if (l === undefined) throw new Error(`internal: ${fn.name}: no label for ${x.name} -> ${y.name}`);
     return l;
+  };
+  /** the label of a branch x → y when it is one `br` (to a label, or through a trampoline), else null (y in place) */
+  const dest = (x: AnyBlock, y: AnyBlock): number | null => {
+    const z = tramp.get(y);
+    if (z) return labelOf(y, z);
+    return needsBr(x, y) ? labelOf(x, y) : null;
   };
 
   // values
@@ -196,7 +219,10 @@ export function structure({ fn, stack, local, results }: StructureInput): Node {
   };
 
   // control
-  const branch = (x: AnyBlock, y: AnyBlock): Node[] => (needsBr(x, y) ? [b.br({ label: labelOf(x, y) })] : doTree(y));
+  const branch = (x: AnyBlock, y: AnyBlock): Node[] => {
+    const l = dest(x, y);
+    return l !== null ? [b.br({ label: l })] : doTree(y);
+  };
   const terminator = (x: AnyBlock): Node[] => {
     const t = x.terminator!;
     const edges = (t.edges ?? []) as Edge[];
@@ -215,17 +241,24 @@ export function structure({ fn, stack, local, results }: StructureInput): Node {
       case 'br': {
         const c = operand(t.own[0]);
         const [yt, yf] = [edges[0].block, edges[1].block];
-        if (needsBr(x, yt)) return [b.br_if(c, { label: labelOf(x, yt) }), ...branch(x, yf)];
-        if (needsBr(x, yf)) return [b.br_if(not(c), { label: labelOf(x, yf) }), ...doTree(yt)];
+        const lt = dest(x, yt);
+        if (lt !== null) return [b.br_if(c, { label: lt }), ...branch(x, yf)];
+        const lf = dest(x, yf);
+        if (lf !== null) return [b.br_if(not(c), { label: lf }), ...doTree(yt)];
         return [b.if(c, b.seq(...doTree(yt)), b.seq(), { label: nextLabel++, type: '' }), ...doTree(yf)];
       }
       case 'switch': {
         const cases = t.attrs.cases as number[];
-        const dflt = labelOf(x, edges[edges.length - 1].block);
+        const to = (y: AnyBlock): number => {
+          const l = dest(x, y);
+          if (l === null) throw new Error(`internal: ${fn.name}: switch target ${y.name} has no label`);
+          return l;
+        };
+        const dflt = to(edges[edges.length - 1].block);
         const tab = switchTable(t);
         if (tab) {
           const labels: number[] = new Array(tab.size).fill(dflt);
-          for (let i = cases.length - 1; i >= 0; i--) labels[cases[i] - tab.min] = labelOf(x, edges[i].block);
+          for (let i = cases.length - 1; i >= 0; i--) labels[cases[i] - tab.min] = to(edges[i].block);
           let idx = operand(t.own[0]);
           if (tab.min !== 0) idx = ins({ op: 'i32.sub' }, idx, ins({ op: 'i32.const', value: tab.min }));
           return [b.br_table(idx, { labels, dflt })];
@@ -236,7 +269,7 @@ export function structure({ fn, stack, local, results }: StructureInput): Node {
           if (seen.has(k)) return;
           seen.add(k);
           const eq = ins({ op: 'i32.eq' }, operand(t.own[0]), ins({ op: 'i32.const', value: k }));
-          out.push(b.br_if(eq, { label: labelOf(x, edges[i].block) }));
+          out.push(b.br_if(eq, { label: to(edges[i].block) }));
         });
         return [...out, b.br({ label: dflt })];
       }

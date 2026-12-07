@@ -37,9 +37,10 @@ The options are at the top of `bench.ts`. `npm test` here runs the unit tests an
 | `ours-novec` | `ours` without the loop vectorizer | |
 | `ours+simd`, `ours-checked+simd` | clang's `-msimd128` module, then our backend | |
 | `ctkc`, `ctkc-checked` | ctk-c (freestanding), then our backend | ctk-c -O1 with its C library, then our backend |
+| `ours-rt`, `ours-rt+simd`, `ctkc-rt` | `ours`, `ours+simd`, `ctkc` with the module round-tripped through mid first (Wasm → mid → Wasm, apps/wasm/src/backend/wasm: the structurizer's gate) | |
 | `--extra NAME=DIR` | prebuilt objects `DIR/<k>.so` (another tree's compiler: `bench.ts build --work DIR` there) | |
 
-The default kernel builds are all but `ours-novec` and `ctkc-checked`; `check` runs them all. Native program builds
+The default kernel builds are all but `ours-novec`, `ctkc-checked` and the `-rt` ones; `check` runs them all. Native program builds
 are of the real-world ladder's pinned releases only, in `$CTK_THIRD_PARTY/native/`.
 
 ## Engines

@@ -6,7 +6,7 @@
 // "name" section carries the functions' names.
 
 import { FC_OPS, FD_OPS, OPS } from '@go-go-golems/ctk-mid';
-import type { BlockType, Elem, Imm, Instr, ValType, WasmModule } from '@go-go-golems/ctk-mid';
+import type { BlockType, Elem, Func, Imm, Instr, ValType, WasmModule } from '@go-go-golems/ctk-mid';
 
 /** each mnemonic's opcode: its prefix byte (0 for none, 0xfc, 0xfd), its code, and the kind of its immediates */
 const BY_NAME = new Map<string, { prefix: number; code: number; imm: Imm }>();
@@ -211,6 +211,26 @@ function section(out: Out, id: number, f: (o: Out) => void): void {
 }
 
 /** the module in the binary format */
+/** a function's code entry: its locals, run-length grouped by type, then its body and `end` */
+function code(c: Func): Out {
+  const f = new Out();
+  const groups: [number, ValType][] = [];
+  for (const t of c.locals) {
+    const g = groups[groups.length - 1];
+    if (g && g[1] === t) g[0]++;
+    else groups.push([1, t]);
+  }
+  f.vec(groups, ([n, t]) => {
+    f.u32(n);
+    valType(f, t);
+  });
+  expr(f, c.body);
+  return f;
+}
+
+/** the size in bytes of a function's code entry (locals and body), without its size prefix */
+export const codeSize = (c: Func): number => code(c).b.length;
+
 export function encode(m: WasmModule): Uint8Array {
   const out = new Out();
   out.bytes([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]);
@@ -286,18 +306,7 @@ export function encode(m: WasmModule): Uint8Array {
   if (m.codes.length)
     section(out, 10, o =>
       o.vec(m.codes, c => {
-        const f = new Out();
-        const groups: [number, ValType][] = [];
-        for (const t of c.locals) {
-          const g = groups[groups.length - 1];
-          if (g && g[1] === t) g[0]++;
-          else groups.push([1, t]);
-        }
-        f.vec(groups, ([n, t]) => {
-          f.u32(n);
-          valType(f, t);
-        });
-        expr(f, c.body);
+        const f = code(c);
         o.u32(f.b.length);
         o.bytes(f.b);
       }),

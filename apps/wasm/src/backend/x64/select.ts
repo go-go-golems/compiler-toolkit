@@ -164,12 +164,9 @@ function edges(v: V, args: V[], bmap: BMap) {
   return (v.edges as { block: Block<any>; args: V[] }[]).map(e => bmap.get(e.block)!.to(...args.slice(at, (at += e.args.length))));
 }
 
-/**
- * a left shift by 1, 2 or 3 that only adds read (lowered to `lv`): it can be each one's lea scale (a shift shared by
- * several adds, matmul's j*8 into two rows, is then not computed at all)
- */
+/** a left shift by 1, 2 or 3 that only `wv`'s one user reads (lowered to `lv`): it can be a lea's scale */
 function scaled(wv: V, lv: V): V | null {
-  return wv.uses.every(u => u.kind === wv.kind.replace(/shl$/, 'add')) && lv.kind === 'shifti' && lv.attrs.o === 'shl' && lv.attrs.imm >= 1 && lv.attrs.imm <= 3 ? lv : null;
+  return wv.uses.length === 1 && lv.kind === 'shifti' && lv.attrs.o === 'shl' && lv.attrs.imm >= 1 && lv.attrs.imm <= 3 ? lv : null;
 }
 
 /** x + k, folding k into the displacement of a lea that only this add reads */

@@ -1,17 +1,23 @@
-// encode.ts — apps/wasm's WasmModule to the binary format. The opcode of each mnemonic and the kind of its immediates
-// come from apps/wasm's own tables (OPS, FC_OPS), so the encoder and the decoder cannot disagree about an opcode; the
-// tests check that decode(encode(m)) gives m back. Active segments use the Wasm 1.0 forms (flags 0), and a custom
-// "name" section carries the C names of the functions.
+// encode.ts — a WasmModule (module.ts) to the binary format: the inverse of binary.ts, for every module the decoder
+// accepts (Wasm 2.0 with SIMD). The opcode of each mnemonic and the kind of its immediates come from mid's tables
+// (OPS, FC_OPS, FD_OPS), so the encoder and the decoder cannot disagree about an opcode; the tests check that
+// decode(encode(m)) gives m back for every module of the spec suites. Segments use the shortest form that says what
+// they are, which for a Wasm 1.0 module is the 1.0 form (an active segment of table or memory 0, flags 0); a custom
+// "name" section carries the functions' names.
 
-import { FC_OPS, OPS } from '@go-go-golems/ctk-mid';
-import type { BlockType, Imm, Instr, ValType, WasmModule } from '@go-go-golems/ctk-mid';
+import { FC_OPS, FD_OPS, OPS } from '@go-go-golems/ctk-mid';
+import type { BlockType, Elem, Imm, Instr, ValType, WasmModule } from '@go-go-golems/ctk-mid';
 
-const BY_NAME = new Map<string, { code: number; fc: boolean; imm: Imm }>();
+/** each mnemonic's opcode: its prefix byte (0 for none, 0xfc, 0xfd), its code, and the kind of its immediates */
+const BY_NAME = new Map<string, { prefix: number; code: number; imm: Imm }>();
 OPS.forEach((o, code) => {
-  if (o && !(o.name === 'select' && o.imm === 'select_t')) BY_NAME.set(o.name, { code, fc: false, imm: o.imm });
+  if (o && !(o.name === 'select' && o.imm === 'select_t')) BY_NAME.set(o.name, { prefix: 0, code, imm: o.imm });
 });
 FC_OPS.forEach((o, code) => {
-  if (o) BY_NAME.set(o.name, { code, fc: true, imm: o.imm });
+  if (o) BY_NAME.set(o.name, { prefix: 0xfc, code, imm: o.imm });
+});
+FD_OPS.forEach((o, code) => {
+  if (o) BY_NAME.set(o.name, { prefix: 0xfd, code, imm: o.imm });
 });
 
 class Out {
@@ -76,8 +82,8 @@ export function encodeInstrs(o: Out, body: Instr[]): void {
       continue;
     }
     if (!info) throw new Error(`encode: unknown instruction '${ins.op}'`);
-    if (info.fc) {
-      o.byte(0xfc);
+    if (info.prefix) {
+      o.byte(info.prefix);
       o.u32(info.code);
     } else o.byte(info.code);
     switch (info.imm) {
@@ -145,8 +151,50 @@ export function encodeInstrs(o: Out, body: Instr[]): void {
         o.u32(ins.x!);
         o.u32(ins.y!);
         break;
+      case 'v128':
+        o.bytes(ins.value as ArrayLike<number>);
+        break;
+      case 'shuffle':
+        o.bytes(ins.lanes!);
+        break;
+      case 'lane':
+        o.byte(ins.lane!);
+        break;
+      case 'memarg_lane':
+        o.u32(ins.align!);
+        o.u32(ins.offset!);
+        o.byte(ins.lane!);
+        break;
     }
   }
+}
+
+/**
+ * An element segment. Its flags (spec 5.5.12): bit 0 passive or declarative, bit 1 an explicit table (active) or
+ * declarative (otherwise), bit 2 expressions instead of function indices. Function indices are used when every element
+ * is one `ref.func` of a funcref segment.
+ */
+function elem(o: Out, e: Elem): void {
+  const indices = e.type === 'funcref' && e.init.every(x => x.length === 1 && x[0].op === 'ref.func');
+  const exprs = indices ? 0 : 4;
+  const items = () => (indices ? o.vec(e.init, x => o.u32(x[0].x!)) : o.vec(e.init, x => expr(o, x)));
+  // the element kind (0x00: funcref) or the reference type, for the forms that state it
+  const kind = () => (indices ? o.byte(0) : valType(o, e.type));
+  if (e.mode === 'active') {
+    if (e.table === 0 && e.type === 'funcref') {
+      o.u32(exprs);
+      expr(o, e.offset!);
+    } else {
+      o.u32(2 | exprs);
+      o.u32(e.table);
+      expr(o, e.offset!);
+      kind();
+    }
+  } else {
+    o.u32((e.mode === 'passive' ? 1 : 3) | exprs);
+    kind();
+  }
+  items();
 }
 
 function expr(o: Out, body: Instr[]): void {
@@ -233,16 +281,7 @@ export function encode(m: WasmModule): Uint8Array {
       }),
     );
   if (m.start !== null) section(out, 8, o => o.u32(m.start!));
-  if (m.elems.length)
-    section(out, 9, o =>
-      o.vec(m.elems, e => {
-        const simple = e.mode === 'active' && e.table === 0 && e.type === 'funcref' && e.init.every(x => x.length === 1 && x[0].op === 'ref.func');
-        if (!simple) throw new Error('encode: only active funcref segments of function indices are supported');
-        o.u32(0);
-        expr(o, e.offset!);
-        o.vec(e.init, x => o.u32(x[0].x!));
-      }),
-    );
+  if (m.elems.length) section(out, 9, o => o.vec(m.elems, e => elem(o, e)));
   if (m.dataCount !== null) section(out, 12, o => o.u32(m.dataCount!));
   if (m.codes.length)
     section(out, 10, o =>
@@ -266,9 +305,16 @@ export function encode(m: WasmModule): Uint8Array {
   if (m.datas.length)
     section(out, 11, o =>
       o.vec(m.datas, d => {
-        if (d.mode !== 'active' || d.memory !== 0) throw new Error('encode: only active data segments in memory 0 are supported');
-        o.u32(0);
-        expr(o, d.offset!);
+        // flags: 0 active in memory 0, 1 passive, 2 active with a memory index
+        if (d.mode === 'passive') o.u32(1);
+        else {
+          if (d.memory === 0) o.u32(0);
+          else {
+            o.u32(2);
+            o.u32(d.memory);
+          }
+          expr(o, d.offset!);
+        }
         o.u32(d.bytes.length);
         o.bytes(d.bytes);
       }),

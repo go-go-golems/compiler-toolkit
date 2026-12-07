@@ -197,10 +197,10 @@ rounded to double.
 | lexing, preprocessing | `lex.ts`, `pp.ts` | `--tokens`, `-E` |
 | parsing | `parse.ts` → `ast.ts` | `--ast` |
 | types, layouts, conversions, initializers | `types.ts`, `sema.ts` → `tast.ts` | `--typed` |
-| code generation | `codegen.ts` → `wir.ts` trees | `--wir -O0` |
+| code generation | `codegen.ts` → wasm trees (apps/wasm's `wtree.ts`) | `--wir -O0` |
 | folding, peepholes, inlining | `opt.ts`, `inline.ts` | `--wir` |
-| linearization | `emit.ts` | `--wat`, `--trace` |
-| the binary | `encode.ts` | `-o file.wasm` |
+| linearization | `emit.ts` (on apps/wasm's tree emitter) | `--wat`, `--trace` |
+| the binary | apps/wasm's `encode.ts` | `-o file.wasm` |
 
 ### The front end
 
@@ -245,7 +245,7 @@ feature enabled, emits a range check.
 
 ### Code generation: wasm trees on the toolkit
 
-`wir.ts` defines a toolkit IR whose ops are wasm instructions (`i32.add`, `f64.load`, `call`, `br_if`, …), each
+apps/wasm's `backend/wasm/wtree.ts` (shared with the Wasm emitter of mid, which writes the same trees) defines a toolkit IR whose ops are wasm instructions (`i32.add`, `f64.load`, `call`, `br_if`, …), each
 numeric op with an `eval` that is apps/wasm's own semantics (`numeric.ts`: i64 as BigInt, floats as bit patterns,
 traps as exceptions). The IR has no blocks: a function is one free expression whose root is a `seq` of statements,
 and structured control (`blk`, `loop`, `if`, `br`, `br_if`, `br_table`, `return`) is part of the tree, with branch
@@ -366,12 +366,14 @@ only when the address is the same value (plus a constant):
 
 ### Emission and the binary
 
-`emit.ts` walks each tree in postorder, opening structured ops before their children, and turns label ids into
-branch depths on a stack of open labels. Each instruction keeps its node's source position. A `return` in a function
-with a frame gives the frame back first. Last, a `local.set x` directly followed by `local.get x` becomes `local.tee
-x`. `encode.ts` writes the binary: the opcode and immediate kind of each
-mnemonic come from apps/wasm's own opcode table, so the encoder and the decoder cannot disagree, and the test suite
-checks that decoding the bytes gives the module back. A custom `name` section carries the C names.
+apps/wasm's tree emitter (`backend/wasm/emit.ts`) walks each tree in postorder, opening structured ops before their
+children, and turns label ids into branch depths on a stack of open labels. Each instruction keeps its node's source
+position. ctk-c's `emit.ts` adds what its scheme needs around that: after a call that may unwind, a branch to the
+unwinding pad, and before a `return` in a function with a frame, the frame given back; then it assembles the module.
+Last, a `local.set x` directly followed by `local.get x` becomes `local.tee x`. apps/wasm's `encode.ts` writes the
+binary: the opcode and immediate kind of each mnemonic come from mid's opcode tables, so the encoder and the decoder
+cannot disagree, and apps/wasm's tests check that decoding the bytes gives every spec module back. A custom `name`
+section carries the C names.
 
 ## The toolkit in this compiler
 

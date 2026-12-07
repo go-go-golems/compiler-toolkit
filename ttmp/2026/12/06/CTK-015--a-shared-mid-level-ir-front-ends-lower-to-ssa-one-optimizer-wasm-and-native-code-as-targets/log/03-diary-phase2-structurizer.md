@@ -276,3 +276,159 @@ The semantics in one table (POISON: P; UB: throws `UBError`):
 | `br`, `switch`, `ret` | UB on a P condition, value or returned value |
 | edge argument | passed into the block parameter |
 | function entry | UB if a `nonnull` parameter is 0 or a `deref(n)` one does not have n bytes in memory |
+
+## Step 3: 2a committed — the commit phase 3 merges
+
+2a is one commit on `ctk-015/p2-structurizer`: **fb54f9c** ("mid 2a: mid's own ops and facts — ptr, symbols, frames,
+facts with poison, a verifier, the legalization to the Wasm subset"). Phase 3 should merge fb54f9c (or the branch at
+it). Before committing, apps/c's tests ran once on the laptop: "ℹ pass 248 ℹ fail 0".
+
+### Evidence and commits
+- `git log --oneline -1` → `fb54f9c mid 2a: …`.
+- apps/c: `node --conditions=ctk-source --stack-size=4000 --test --test-concurrency=4 test/*.test.ts` → 248 pass, 0
+  fail. packages/mid 21/21 both modes; apps/wasm 256/257 both modes before the one-line test fix of Step 2, its file
+  10/10 after; spec v1/v2 on the interpreter as in Step 2.
+
+### Noteworthy decisions or failures
+What phase 3 should know, in short:
+- Build ops by name: `b['ptr.add'](p, off, { inbounds: true })`, `b['global.addr']({ sym, addr, size })`,
+  `b['func.addr']({ func, index })`, `b['frame.enter']()`, `b['stack.slot'](fp, { size, align })`,
+  `b['frame.leave'](fp)`, facts as attributes (`b['i32.add'](x, y, { nsw: true })`, `b['i32.load'](p, { offset,
+  align, volatile: true })`).
+- Block parameters need types: `typedParams(b, block, types)` or `SsaBuilder.newBlock(name, types)`; the SSA builder
+  takes `MidType`s (`'ptr'` included).
+- `fn.meta`: `index`, `params`, `results` (MidTypes), optional `paramFacts`; `module.meta`: a `ModuleMeta` with
+  `stackPointer` (the global index of `__stack_pointer`) when any function has a frame.
+- i32 operands take no ptr: `ptr.toint` first (comparisons of pointers, pointer differences); addresses (loads,
+  stores, `memory.*`, `call_indirect`'s index) take either. At calls, i32 and ptr pass each other.
+- Run `verifyMid` (and `tk.std.verifySSA`) after lowering; run on the interpreter with apps/wasm's `instantiate`
+  on `{ module, ir, features }`; compile natively with `compileMid(m, ir, opts)` / `compileRv32Mid(m, ir, opts)`
+  (they call `legalizeMid`).
+
+### Remaining requirements and next action
+2b: the structurizer.
+
+## Step 4: 2b, the structurizer — placement, the emitter's files, and the first round trips
+
+The structurizer is built as the design's §5.1 pipeline, one file per stage, in `apps/wasm/src/backend/wasm/`: Wasm
+is a target of mid beside x64, a64 and rv32, and it reuses `backend/common/regalloc.ts` for its locals as the
+design says. ctk-c's `wir.ts` (now `wtree.ts`) and `emit.ts` moved there with `git mv`, `encode.ts` to
+`apps/wasm/src/encode.ts` beside the decoder; ctk-c keeps only what is its own (the unwinding branch after calls,
+the frame epilogue, its module assembly) in a new `apps/c/src/emit.ts` on top of the generic tree emitter. On the
+first full run, the spec suites round-tripped through mid on the interpreter passed everything but 47 v1
+assertions; one fix later, all of them pass (v1 18,830, v2 52,811, 15 s for both).
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** 2b: build the structurizer pipeline (reducibility, out of SSA with coalescing,
+stackify, Ramsey structuring, Wasm emission) and make the round trip a lasting gate.
+**Inferred user intent:** mid can be compiled back to Wasm, so Wasm becomes one more target of the shared IR and
+ctk-c can later go C → mid → Wasm.
+**Commit (code):** bc33419 — "CTK-015 phase 2b: move ctk-c's wir.ts, emit.ts and encode.ts into apps/wasm (renames
+only; …)"; 76d146e — "CTK-015 phase 2b: wasm trees, the tree emitter and the encoder are apps/wasm's; the encoder
+writes all of Wasm 2.0"; the pipeline's commit follows this entry.
+
+### What I did
+- Moves (bc33419, renames only so history follows): `apps/c/src/wir.ts` → `apps/wasm/src/backend/wasm/wtree.ts`,
+  `apps/c/src/emit.ts` → `apps/wasm/src/backend/wasm/emit.ts`, `apps/c/src/encode.ts` → `apps/wasm/src/encode.ts`.
+- 76d146e: `wtree` gains `instr` (any instruction as an `Instr` immediate, its operands as children), so the
+  structurizer needs no op per SIMD/table/reference instruction; `emitTree(name, root, hooks)` is the generic tree
+  emitter (hooks: `afterCall`, `beforeReturn`, which ctk-c's `emitFunc` uses for its unwinding branch and frame
+  epilogue); `instrText` moved from ctk-c's wat.ts into wtree.ts and is shared. `encode.ts` now writes 0xfd SIMD
+  (v128, shuffle, lane, memarg_lane immediates) and every element/data segment form. `test/encode.test.ts`:
+  decode(encode(m)) = m for all 877 v1 and 1,758 v2 spec modules the validator accepts.
+- The pipeline (`pipeline.ts`): `legalizeMid` → `prepare` (remove unreachable blocks; an entry without predecessors;
+  `proj`s right after their call) → `makeReducible` (reducible.ts) → `splitCriticalEdges` (common/edges.ts) →
+  `stackify` → `assignLocals` (locals.ts) → `structure` (structure.ts) → `emitTree` → `encode`. Entry points:
+  `emitFunction(fn)`, `emitModule(shell, ir)`, `roundTrip(bytes, features)`.
+- `reducible.ts`: irreducible regions by nested SCCs (an SCC with >1 entry; a 1-entry SCC is a loop whose back edges
+  are removed before recursing). Node splitting copies, for one non-kept entry, the region blocks it reaches before
+  the kept entry, and sends the outside edges into it to the copy; the kept entry minimizes the copy. Dispatch: a new
+  header with parameters (label, every entry's parameters), every edge into an entry rerouted to it, a `switch`. Both
+  repair SSA with mid's `SsaBuilder` as an updater (new `SsaBuilder.updater(fn)` + `addVar`): every value the change
+  defines twice (splitting) or that no longer dominates a use (dispatch) is read again at its uses. Budget 64 blocks /
+  2,000 values per split (`mode: 'auto' | 'split' | 'dispatch'`).
+- `stackify.ts`: LLVM RegStackify's walk — per block from the last value up, a root's operands right to left; a
+  one-use operand in the block (not an edge argument, not a `proj`) joins the tree if it can move down to the tree's
+  start: pure values past anything, values with an effect only past pure values. The block is reordered as it goes,
+  so the allocator's liveness is that of the emitted code. Constants (and `ref.func`) are rematerialized at each use
+  and never get a local.
+- `locals.ts`: out of SSA with regalloc's IRC, one class per Wasm type, unlimited (see Why). Parameters are
+  precolored to locals 0…n−1; made colors become the locals after them, grouped by type.
+- `regalloc.ts`/`target.ts`: `RegClass.unlimited` (K = ∞, colors made as `<class>.<n>`, biased to a move partner,
+  then a precolored register no neighbor has, then the smallest made one); the function's read parameters (`fn.params`)
+  are defined at the start of the entry like block parameters; edge arguments without a class (rematerialized
+  constants) are no coalescing candidates. For the machine backends nothing changes: their `fn.params` have no uses
+  (selection replaces them), and an edge argument always has a class there (else `node()` threw before).
+- `structure.ts`: Ramsey's doTree/nodeWithin/doBranch. Labeled blocks: ≥ 2 forward in-edges (counted per edge) or a
+  forward switch target; children sorted by RPO number, highest first. Edge copies: at a jump's end, or at the start
+  of the target of a multi-target terminator (one source after splitting); one parallel copy through the stack. `br`:
+  `br_if` to the target that needs a branch (negated condition for the second; `eqz(eqz x)` folds), else `if` around
+  the first tree. `switch`: br_table when the cases are dense (≤ 4n+8 slots), else a br_if chain. A `br` to its own
+  block's end, last in it, is dropped; a body with results ends in `unreachable` unless it ends in a transfer.
+- Spec runner: `--roundtrip` (any engine): `spec/modules.ts readModule` round-trips every module the decoder and
+  validator accept (malformed/invalid ones stay as they are, so their assertions still test the decoder).
+
+### Why
+- **Placement.** The design (§5.1) keeps wtree as the structurizer's output and names ctk-c's emit.ts/encode.ts as
+  the last two stages; the structurizer is a target of mid, and the other targets live in `apps/wasm/src/backend/`.
+  `apps/wasm` cannot import from `apps/c` (ctk-c depends on ctk-wasm), so the files move into apps/wasm and ctk-c
+  imports them by package name. The encoder sits beside the decoder (its inverse, tested against it).
+- **Coalescing through regalloc.** The design says regalloc does this "when given one register class per Wasm type
+  and an unlimited number of colors". As it was, a class's colors were its precolored register nodes (one node per
+  physical register) and `assignColors` built `new Set(cls.regs)` per node: unusable for unlimited colors. The
+  smallest change that makes it true: K = ∞ (no spills; Briggs' and George's tests always pass, so every
+  non-interfering move is coalesced) and colors made on demand. The alternative, a separate coalescer, is the second
+  coalescer the design wanted to avoid.
+- **Function parameters in regalloc.** mid's `param` values are `fn.params`, in no block, so regalloc had no node
+  for them; a function's parameters are defined at its start, exactly like the entry block's parameters. Hence the
+  entry must have no predecessors (`prepare`), or a parameter would look redefined on each iteration of a loop
+  through the entry while its local held something else.
+- **Parallel copies through the stack.** Pushing every source and setting every destination last-first needs no
+  scratch local and no sequentialization, and costs the same two instructions per copy.
+- **Constants rematerialized.** A constant is about as short as `local.get` and needs no local; keeping SsaBuilder's
+  hoisted zeros in locals would make long live ranges from the entry.
+- **One-target switches.** A `switch` with only a default edge (br_table with no labels) passes its arguments like a
+  jump; its operand may have effects, so it is read and dropped before the copies (copies before it could overwrite
+  the local the operand is read from, since the allocator lets them share).
+
+### What worked
+- `node --conditions=ctk-source --stack-size=4000 src/spec/main.ts --roundtrip` (apps/wasm):
+  `v1: 18830 passed, 0 failed, 430 skipped …, 0 refused with another message`;
+  `v2: 52811 passed, 0 failed, 1112 skipped …, 1 refused with another message` (the plain run has the same 1, the
+  known select:324). 15 s wall for both suites.
+
+### What didn't work
+- First full `--roundtrip` run: `v1: 18783 passed, 47 failed` in br_if, br_table and unwind, e.g.
+  `br_table:1264 assert_return: empty-value(0) = [0], expected [33]` and
+  `unwind:218 assert_return: func-unwind-by-br_table-value() = [0], expected [9]`. Cause: a `switch` with a single
+  target edge (Wasm `br_table` with no labels, passing a value) had copies at "the end" in the allocator's model, but
+  the structurer emitted copies only for jumps and at the start of multi-target terminators' targets. Fixed as in Why.
+- `node --conditions=ctk-source <scratch>.ts` from the scratchpad: `ERR_MODULE_NOT_FOUND` (package imports resolve
+  from the workspace only); tests and scripts run from inside the repository instead.
+
+### What I learned
+- After `translate`, a single-use operand is almost always right before its user (Wasm's postorder), so stackify
+  rarely moves anything; the moves are for code after optimization and for other front ends.
+
+### What was tricky to build
+- Keeping the allocator's liveness equal to the emitted code: stack values are moved in the mid block before
+  allocation, `proj`s sit right after their call, function parameters are defined at the entry's start, and copies
+  sit where the allocator assumes (a jump's end, a one-source target's start).
+
+### What warrants a second pair of eyes
+- `regalloc.ts`'s two behavior changes for machine IRs (edge arguments without a class skipped; read `fn.params`
+  included): the claim is that neither occurs there.
+- `structure.ts`'s labeled set (forward switch targets are labeled even with one in-edge).
+
+### What should be done in the future
+- See the next steps: random CFGs (both irreducible fixes), the eval oracle, benchmark modules, native engines.
+
+### Code review instructions
+- `apps/wasm/src/backend/wasm/pipeline.ts` first, then reducible.ts, stackify.ts, locals.ts, structure.ts; the
+  regalloc diff; `apps/wasm/src/spec/modules.ts` and the `--roundtrip` flag.
+- `node --conditions=ctk-source --stack-size=4000 src/spec/main.ts --roundtrip` in apps/wasm.
+
+### Technical details
+- `roundTrip(bytes, features)` = decode → validate → translate → `emitModule(m, ir)` (legalizeMid, then
+  `emitFunction` per function, codes replaced) → encode.

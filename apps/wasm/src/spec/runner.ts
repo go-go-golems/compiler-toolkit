@@ -24,6 +24,7 @@ import type { Features, Lane, Shape, V128 } from '@go-go-golems/ctk-mid';
 import { ExternRef, Global, LinkError, Memory, Table, compile, hostFunc, instantiate } from '../runtime.ts';
 import type { Compiled, Extern, Instance } from '../runtime.ts';
 import { specDir } from './data.ts';
+import { readModule } from './modules.ts';
 
 export { specDir } from './data.ts';
 export const FEATURES: Record<'v1' | 'v2', Features> = { v1: WASM1, v2: WASM2 };
@@ -213,6 +214,8 @@ export interface RunOptions {
   compile?: (bytes: Uint8Array, features: Features) => Compiled;
   /** the directory of the script and its modules (default: the suite's, specDir) */
   dir?: string;
+  /** run every valid module after Wasm → mid → Wasm (the structurizer's round trip, spec/modules.ts) */
+  roundtrip?: boolean;
 }
 
 /** Run one script; never throws for a failing assertion. */
@@ -230,7 +233,7 @@ export function runScript(name: string, opts: RunOptions): ScriptResult {
     return m?.get(field);
   };
   const load = (file: string) => {
-    const c = (opts.compile ?? compile)(new Uint8Array(readFileSync(join(dir, file))), features);
+    const c = (opts.compile ?? compile)(readModule(dir, file, features, opts.roundtrip), features);
     for (const l of opts.legalize ?? []) {
       const f = LEGALIZATIONS[l];
       if (!f) throw new Error(`no legalization '${l}' (there are: ${Object.keys(LEGALIZATIONS).join(', ')})`);

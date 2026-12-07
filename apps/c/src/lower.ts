@@ -789,8 +789,9 @@ class FuncLower {
 
   // ------------------------------------------------------------------ variables and the frame
   newVar(t: MidType): number {
-    this.vars.push(t);
-    return this.vars.length - 1;
+    const x = this.ssa.addVar(t);
+    this.vars[x] = t;
+    return x;
   }
   readVar(x: number): Value {
     return this.ssa.readVar(x, this.b.current);
@@ -921,7 +922,7 @@ class FuncLower {
       if (facts.some(x => x)) fnv.meta.paramFacts = facts;
       this.b = b;
       this.params = ps;
-      this.ssa = new SsaBuilder(b, this.vars);
+      this.ssa = new SsaBuilder(b, []);
       this.body();
     });
     void fn;

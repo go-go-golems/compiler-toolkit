@@ -15,9 +15,12 @@ import { hostTarget, linkAll } from '../native/build.ts';
 import type { NativeTarget } from '../backend/compile.ts';
 import { FEATURES, messageMatches, parseValue, specDir, v128Matches } from './runner.ts';
 import type { Command, JsonValue, ScriptResult } from './runner.ts';
+import { readModule } from './modules.ts';
 
 export interface NativeOptions {
   suite: 'v1' | 'v2';
+  /** run every valid module after Wasm → mid → Wasm (spec/modules.ts) */
+  roundtrip?: boolean;
   verbose?: boolean;
   /** compile with explicit bounds checks */
   checked?: boolean;
@@ -124,7 +127,7 @@ export async function runScriptNative(name: string, opts: NativeOptions): Promis
     if (!['module', 'assert_unlinkable', 'assert_uninstantiable'].includes(c.type) || built.has(c.filename!)) continue;
     const file = c.filename!;
     try {
-      const out = compileWasm(new Uint8Array(readFileSync(join(dir, file))), {
+      const out = compileWasm(readModule(dir, file, features, opts.roundtrip), {
         features,
         checked: opts.checked,
         name: file,
@@ -242,7 +245,7 @@ export async function runScriptNative(name: string, opts: NativeOptions): Promis
             break;
           }
           try {
-            compileWasm(new Uint8Array(readFileSync(join(dir, c.filename!))), { features, name: c.filename });
+            compileWasm(readModule(dir, c.filename!, features, opts.roundtrip), { features, name: c.filename });
             fail(c, `${c.filename} was accepted, expected "${c.text}"`);
           } catch (e) {
             if (e instanceof CompileError) refused(c, e.message);

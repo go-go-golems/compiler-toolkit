@@ -14,6 +14,7 @@ import { CompileError, UnsupportedError, v128 } from '@go-go-golems/ctk-mid';
 import type { V128 } from '@go-go-golems/ctk-mid';
 import { FEATURES, messageMatches, parseValue, specDir, v128Matches } from './runner.ts';
 import type { Command, JsonValue, ScriptResult } from './runner.ts';
+import { readModule } from './modules.ts';
 
 export interface Rv32EmuOptions {
   suite: 'v1' | 'v2';
@@ -22,6 +23,8 @@ export interface Rv32EmuOptions {
   opt?: boolean;
   /** the directory of the script and its modules (default: the suite's, specDir) */
   dir?: string;
+  /** run every valid module after Wasm → mid → Wasm (spec/modules.ts) */
+  roundtrip?: boolean;
 }
 
 export class Unsupported extends Error {}
@@ -98,7 +101,7 @@ export function runScriptRv32Emu(name: string, opts: Rv32EmuOptions): ScriptResu
   const images = new Map<string, Uint8Array>();
   const load = (file: string): Uint8Array => {
     let img = images.get(file);
-    if (!img) images.set(file, (img = compileRv32Image(new Uint8Array(readFileSync(join(dir, file))), { features, opt: opts.opt }).image));
+    if (!img) images.set(file, (img = compileRv32Image(readModule(dir, file, features, opts.roundtrip), { features, opt: opts.opt }).image));
     return img;
   };
 

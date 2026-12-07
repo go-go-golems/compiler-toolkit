@@ -84,6 +84,28 @@ test('fetch refuses an archive whose sha256 differs, deletes it and extracts not
   }
 });
 
+test('patches: applied to the extraction (its directory named by their hash), and a patch that fails extracts nothing', () => {
+  const s = setup();
+  try {
+    const diff = (from: string, to: string) => `--- a/util.h\n+++ b/util.h\n@@ -1 +1 @@\n-${from}\n+${to}\n`;
+    const first = readFileSync(join(here, 'tiny-1.0', 'util.h'), 'utf8').split('\n')[0];
+    writeFileSync(join(s.manifests, 'tiny', 'port.patch'), diff(first, '/* patched */'));
+    writeFileSync(join(s.manifests, 'tiny', 'manifest.json'), JSON.stringify({ ...s.m, patches: ['ours:port.patch'] }));
+    const p = loadProject('tiny', { dir: s.manifests, thirdParty: s.tp });
+    assert.match(p.extract, /tiny-1\.0-patched-[0-9a-f]{12}$/);
+    fetchProject(p, { thirdParty: s.tp });
+    assert.equal(readFileSync(join(p.src, 'util.h'), 'utf8').split('\n')[0], '/* patched */');
+    // another patch is another extraction; one that does not apply leaves none
+    writeFileSync(join(s.manifests, 'tiny', 'port.patch'), diff('no such line', 'x'));
+    const q = loadProject('tiny', { dir: s.manifests, thirdParty: s.tp });
+    assert.notEqual(q.extract, p.extract);
+    assert.throws(() => fetchProject(q, { thirdParty: s.tp }), /port\.patch does not apply/);
+    assert.ok(!existsSync(q.extract));
+  } finally {
+    rmSync(s.tmp, { recursive: true, force: true });
+  }
+});
+
 test('the manifest: each, patterns, and the checks of loadProject', () => {
   const s = setup();
   try {

@@ -13,7 +13,7 @@
 //
 //   --engines interp,native,rv32emu,v8   the engines (default: native only; v8 runs ctk-c's program emitted as Wasm on
 //                      node's WebAssembly)
-//   --jobs N           child processes at a time (default 4, at most 4)
+//   --jobs N           child processes at a time: the runs, and the reference build's compiles (default 4, at most 4)
 //   --work DIR         builds, run directories, results.json and report.md (default apps/c/out/realworld)
 //   --no-reference     no reference build (no clang or rust-lld needed; checks that need it are skipped)
 //   --offline          fail instead of downloading
@@ -116,7 +116,7 @@ export async function campaign(o: CampaignOptions = {}): Promise<Results> {
         writeFileSync(ctkc.wasm, rt);
         log(`${p.m.name}/${prog.name}: emitted as Wasm ${rt.length} bytes, ${Math.round(performance.now() - t0)} ms`);
       }
-      const ref = libc ? await buildRef(p, prog, join(dir, 'ref.wasm'), join(dir, 'ref-obj'), libc) : null;
+      const ref = libc ? await buildRef(p, prog, join(dir, 'ref.wasm'), join(dir, 'ref-obj'), libc, jobs) : null;
       if (ref) log(`${p.m.name}/${prog.name}: reference ${ref.ok ? `${ref.bytes} bytes` : `${ref.class}: ${ref.error}`}`);
       const res: ProgramResult = { program: prog.name, ctkc, ref, runs: [] };
       r.programs.push(res);

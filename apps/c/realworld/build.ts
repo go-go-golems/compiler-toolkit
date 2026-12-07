@@ -129,20 +129,23 @@ export async function buildRefLibc(): Promise<ClangReference> {
   return clangReference();
 }
 
-/** build the reference into `out` (a .wasm path), objects in `objDir` */
-export async function buildRef(p: Project, prog: ProgramSpec, out: string, objDir: string, libc: ClangReference): Promise<BuildOut> {
+/** build the reference into `out` (a .wasm path), objects in `objDir`, compiling `jobs` files at a time */
+export async function buildRef(p: Project, prog: ProgramSpec, out: string, objDir: string, libc: ClangReference, jobs = 1): Promise<BuildOut> {
   const t0 = performance.now();
   try {
     mkdirSync(objDir, { recursive: true });
     const files = expandSources(p, prog.sources);
     const { include, defines, shared } = flags(p, prog);
     const cflags = [...libc.cflags, '-mbulk-memory', '-w', ...(p.m.refFlags ?? ['-O2']), ...(prog.refFlags ?? []), ...clangFlags(shared), ...include.flatMap(i => ['-I', i]), ...Object.entries(defines).map(([k, v]) => `-D${k}=${v}`)];
-    const objs: string[] = [];
-    for (const [i, f] of files.entries()) {
-      const obj = join(objDir, `${i}-${basename(f, '.c')}.o`);
-      await run(clang(), [...cflags, '-c', f, '-o', obj], { maxBuffer: 1 << 24 });
-      objs.push(obj);
-    }
+    const objs = files.map((f, i) => join(objDir, `${i}-${basename(f, '.c')}.o`));
+    let next = 0;
+    const worker = async () => {
+      while (next < files.length) {
+        const i = next++;
+        await run(clang(), [...cflags, '-c', files[i], '-o', objs[i]], { maxBuffer: 1 << 24 });
+      }
+    };
+    await Promise.all(Array.from({ length: Math.max(1, Math.min(jobs, files.length)) }, worker));
     const stack = Math.max(prog.stackSize ?? 0, 1 << 20);
     // the library's archives: a member is linked only when needed, so a program may define a name the library also
     // defines (Embench's statemate has a variable `time`), as with a static libc

@@ -1,0 +1,1 @@
+{"name":"ctk-trace-dashboard","private":true,"type":"module","scripts":{"build":"esbuild dashboard.tsx --bundle --minify --define:process.env.NODE_ENV='\u0022production\u0022' --outfile=dist/dashboard.js"},"dependencies":{"react":"19.2.4","react-dom":"19.2.4"},"devDependencies":{"esbuild":"0.27.4"}}

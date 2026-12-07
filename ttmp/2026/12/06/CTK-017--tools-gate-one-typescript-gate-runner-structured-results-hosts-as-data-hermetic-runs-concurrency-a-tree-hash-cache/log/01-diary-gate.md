@@ -732,3 +732,119 @@ refuses that before its filter applies. On uu and bling every run has its own co
 
 ### Remaining requirements and next action
 The switch-over, when phases 2 and 3 have merged.
+
+## Step 11: The declared-inputs rework set aside; the switch-over; parity on the merged tree
+
+Two briefs from the coordinator, the second overriding the first. The first ("The user wants fewer heuristics: keep
+only declared facts, and make declarations checked") asked for selection without the ticket-folder grep, simple rules
+for the root files, and per-suite cache keys from declared inputs enforced on uu and bling. I was partway through it
+when the second arrived: "The plan changes, decided by the user: PR the gate in its proven state now, and do the
+switch-over before phases 2 and 3 merge. … The declared-inputs rework from my last message becomes a follow-up." So
+the rework went onto a branch of its own, `ctk-017/gate` went back to the proven tool (7d4fd49), and the switch-over
+happened on top of it.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1; the coordinator's two messages are quoted above.
+**Assistant interpretation:** Keep the rework, unfinished, on `ctk-017/declared-inputs`. On `ctk-017/gate`: merge main
+and the coordinator's docs, delete the old scripts, update the docs, re-prove parity, write the PR body.
+**Inferred user intent:** Get the gate into main now, so phases 2 and 3 merge against it, rather than after them.
+**Commit (code):** c7d6541 — "CTK-017 WIP (declared inputs, part 1): …" (on ctk-017/declared-inputs); 8151e48 —
+"Merge ctk-docs/coordinator: …"; 60a278a — "CTK-017: the switch-over: tools/gate replaces tools/uu/gates.sh,
+gates.expected and sync.sh"
+
+### What I did
+- **The rework, as far as it got (c7d6541, WIP; branch `ctk-017/declared-inputs`):**
+  - apps/query's README checker copied into `apps/query/scripts/readme-blocks.mjs`, and its test runs that copy (the
+    CTK-003 script stays as history, with a note);
+  - `tools/gate/refs.ts`, the suite `check/ticket-references` and `test/refs.test.ts`: no workspace's code names a
+    path under `ttmp/` (comments, Markdown and data aside; the gate itself exempt). A planted reference fails the
+    check; this repository passes it. `ticketReaders` and its git grep are gone, so a `ttmp/` change selects nothing;
+  - `tools/gate/roots.ts` and `test/roots.test.ts`: package.json (scripts, added workspaces), package-lock.json
+    (workspaces' own entries and links only, else everything; the hoisting model I had begun is dropped), .gitignore
+    (untracked paths whose ignore status changed). Tested: this branch's root changes select only tools/gate; a
+    version bump everything; a new workspace entry only it; a .gitignore line hiding a read file its workspace;
+  - state: 35 tests pass, 2 fail. Their expected lists ("tiers: affected …", "quick, end to end …") lack
+    `check/ticket-references`. Not started: declared inputs per suite, per-suite keys, enforcement.
+- `git branch --contains c7d6541` listed only `ctk-017/declared-inputs`. Then `git reset --hard 7d4fd49` on
+  `ctk-017/gate`. 7d4fd49 is the right base: cdfd2cf (the coordinator's tasks) is its parent, and nothing after it
+  needed keeping.
+- `git fetch`; `git merge origin/main`: "Already up to date" (main is still 618c13f, the branch's base).
+  `git merge --no-ff ctk-docs/coordinator` (06a4d81, two commits of diaries and figure scripts): clean, 8151e48.
+- 60a278a, the switch-over:
+  - deleted `tools/uu/gates.sh`, `gates.expected` and `sync.sh`;
+  - `tools/bench/uu.sh` copies the worktree itself: sync.sh's rsync and excludes, plus `tools/gate/out`, then one ssh
+    command that sources `~/ctk-uu/env`. Its quoting was checked locally with the same construction (arguments with
+    commas and spaces arrive intact). No timed run was made: that would take uu's timing lock;
+  - AGENTS.md's "Where" line, the root README (a tools/gate row, the gates paragraph), `tools/uu/README.md` (scripts,
+    paths, budgets, the gates section, history), apps/c's README counts line, and `timed.sh`'s usage line now point to
+    `npm run gate`;
+  - CTK-012's `05-suite.sh` and CTK-015's `06-a64-suite.sh` start with a pointer to
+    `npm run gate -- full --hosts bling`;
+  - the expectations are unchanged, main's counts. 32 gate tests pass.
+- Parity: I started the old scripts on 8151e48's tree (`git archive 8151e48`, the commit before the deletion),
+  through the ticket's `scripts/02-old-gates-on-main.sh` (copies `gate-parity-switch` on uu and bling). The bling
+  suite passed (246 s), and uu's stages but the corpora passed (below). Then the coordinator stopped the rerun, with
+  the user's agreement: "the application code is identical to 618c13f, where you already proved all 26 counts equal.
+  Only the gate itself and the docs changed since. The new gate's full run on the merged tree is the evidence the PR
+  needs." I killed the corpora rerun's process group on uu (3419902: its ssh session's bash, gates.sh and the torture
+  runner; nothing of phase 3's) and checked that no process had its cwd in the copy. Then I removed both copies and
+  the killed run's work directories (`~/ctk-uu/gates/gate-parity-switch/{ct,gt}-work`); the logs stay there. The
+  evidence is Step 5's parity on 618c13f, plus `npm run gate -- full` on 60a278a (Technical details).
+  `git diff --stat 618c13f 8151e48 -- apps packages tools/bench` shows no compiler change: only the moved corpus
+  runners, the spec runner's records and data check, the realworld harness, bench's records and apps/c's README and
+  tsconfig.
+- The PR body: `various/pr-body.md`.
+
+### Why
+- The rework had a branch of its own before anything was reset, and I checked the branch held it.
+- No old-script rerun: the compilers are main's, where Step 5 proved the 26 counts equal. 60a278a differs from
+  8151e48 only in docs, `tools/bench/uu.sh` and one test line.
+
+### What worked
+- Both merges were clean. No conflicts with the docs branch.
+
+### What didn't work
+- The old gates.sh on 8151e48's tree (`02-old-gates-on-main.sh uu …/tree switch …`) ended "uu gates.sh: exit 1, 443
+  s". Every corpus key read "no result": `Error: Cannot find module '/home/manuel/ctk-uu/gate-parity-switch/ttmp/2026/
+  12/05/CTK-008--…/scripts/12-c-testsuite.ts'` (and `13-gcc-torture.ts`). This branch moved those runners into
+  `apps/c/corpus/` (Step 2), and main's gates.sh still calls them at their old paths. Step 5 did not see this: it ran
+  the old gates on main's own tree. Its other stages passed (npm test 1280 passed, 0 failed; the spec counts; bench
+  130 of 130). For the corpora, I put main's three runners (`git show 618c13f:…/scripts/1{1,2,3}-*.ts`) back at
+  their old paths in the archived tree, which runs the old runners on this tree's compiler. Then I reran only the
+  corpora stage (`gates.sh corpora`; results.txt is truncated per run, so the first run's file was kept aside). The
+  coordinator stopped that rerun after 333 s (above). The old `npm test` counted 1280: Step 5's 1249 plus tools/gate's
+  31, now a workspace (one test skipped outside a git checkout).
+- My own background waiter for the earlier quick run (`until grep -q "^real" …`) would never have ended: zsh's `time`
+  prints "… total", not "real". Stopped it.
+
+### What I learned
+N/A
+
+### What was tricky to build
+N/A
+
+### What warrants a second pair of eyes
+- `tools/bench/uu.sh` has not run end to end since it lost `sync.sh`. Only its quoting was checked.
+
+### What should be done in the future
+- `ctk-017/declared-inputs`: fix the two expected lists, then the declared inputs, the per-suite keys and enforcement.
+- A clean whole-core timing of `full`, on a quiet uu.
+
+### Code review instructions
+- `git show 60a278a --stat`; `bash -n tools/bench/uu.sh`; `taskset -c 0-3 node --test tools/gate/test/*.test.ts`.
+
+### Technical details
+- `npm run gate -- full --md …` on 60a278a plus the diary and the PR body (tree 15ab9a2c6f9d, run
+  gate-20261207-035922-df98): "gate full: PASS: 26 jobs on uu, bling, 57 records, 508556 passed, 10970 skipped; 14 min
+  40 s". bling took 2 min 51 s. uu's load average was 20 to 27 throughout: phase 3's `mid3-bench`,
+  `gates.sh realworld` and the timed run `mid3-final-kernels`. Afterwards both hosts held only the run's logs and
+  records, and no registered agent.
+- Every count is main's:
+  - uu: npm test 1249 without tools/gate (Step 5's), 1280 with its 31; the ten spec counts 18830 / 52811;
+    c-testsuite 216 / 217 / 217; torture 1455 ×3; bench 130;
+  - bling: apps/wasm 257 / 257; spec a64 18830 / 52811 on both engines; bench 130.
+- The totals differ from Step 5's (508553 / 10969) only by tools/gate's own tests: 31 passed and 1 skipped (git) now,
+  against 28 then.
+- The old scripts on this tree, before they were stopped, gave the same counts: npm test 1280 / 0, the ten spec
+  counts, bench 130 of 130, and the whole bling suite (257 / 257, 18830 / 52811 twice, 130 of 130).
+- The PR body: `ttmp/2026/12/06/CTK-017--*/various/pr-body.md`.

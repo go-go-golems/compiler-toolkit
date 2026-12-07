@@ -4,12 +4,12 @@
 //
 //   -E          the preprocessed text            --tokens   the tokens after preprocessing
 //   --ast       the syntax tree (JSON)           --typed    the typed tree (JSON, abridged)
-//   --mid       the program in mid (lower.ts), each function as the toolkit prints it
+//   --mid       the program in mid (lower/lower.ts), each function as the toolkit prints it
 //   --trace     the same, each value with the C line it came from
 //   --run       run the program on mid's interpreter (apps/wasm's; WASI, or with -nostdlib the test host: putchar,
 //               puts, print_*), print its output and exit with its exit code; arguments after `--` go to the program
 //   --engine E  what --run runs a WASI command on: interp (default), native (ctk-backend's native backend from mid and
-//               the WASI host in native/, built with cc into apps/c/out/native), or rv32emu (apps/wasm's RV32
+//               the WASI host in native/, built with cc into apps/c/out/native), or rv32emu (ctk-backend's RV32
 //               backend from mid, on packages/rv32's emulator)
 //   --dir DIR   with --run: the program's file system is DIR (its "/"; nothing outside it can be named). Without it,
 //               the program gets an empty one that is gone after the run (in memory, or a temporary directory)

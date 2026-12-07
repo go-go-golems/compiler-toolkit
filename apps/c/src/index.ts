@@ -1,7 +1,8 @@
 // index.ts — ctk-c's API: C source text in, a program in mid out (lower.ts: the module description and its functions
 // in mid's SSA IR, which apps/wasm's interpreter runs and ctk-backend compiles), and every stage on the way for whoever
 // wants to look at one (the CLI's print flags, the tests). Nothing here touches node: where files come from is the
-// caller's business (`resolve`, for #include), so the compiler can run anywhere the toolkit does.
+// caller's business (`resolve`, for #include; run/midfile.ts writes and reads programs in files), so the compiler can
+// run anywhere the toolkit does.
 
 import { preprocess, preprocessedText } from './front/pp.ts';
 import type { IncludeResolver } from './front/pp.ts';
@@ -31,7 +32,6 @@ export { parse } from './front/parse.ts';
 export { analyze } from './sema/sema.ts';
 export { lower } from './lower/lower.ts';
 export type { Lowered, MidProgram } from './lower/lower.ts';
-export { readProgram, writeProgram } from './run/midfile.ts';
 export { link } from './link/link.ts';
 export type { Program } from './link/link.ts';
 

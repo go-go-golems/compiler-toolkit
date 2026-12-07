@@ -511,3 +511,5 @@ then said "address code review issues"; both findings are fixed in 6bbb6cc.
 
 ### Remaining requirements and next action
 Merge #21 when the gate passes and no new review comments remain, then start CTK-027.
+
+Gate (added after the run): `gate affected: PASS: 53 jobs on uu, bling, 117 records, 435368 passed, 9316 skipped; 14 min 50 s; tree 883f2fc5b5d3 (HEAD 62c248b)`.

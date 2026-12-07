@@ -31,6 +31,9 @@ int main(void) {
                          "1.7976931348623159e308", "1e309", "-1e400", "2.2250738585072014e-308",
                          "2.2250738585072011e-308", "4.9406564584124654e-324", "2.4703282292062327e-324",
                          "2.4703282292062328e-324", "1e-324", "1e-400", "0x1p0", "0x1.8p1", "-0X.Fp-2", "0x1p-1074",
+                         /* 0x1.0000000000000801p0 rounds up (glibc, clang + wasi-libc); ctk-c + wasi-libc gives 0x1p+0:
+                            musl's hexfloat rounds with LDBL_MANT_DIG digits, 53 where long double is double
+                            (CTK-018 scripts/05; the expectation says so on purpose, scripts/07) */
                          "0x1p-1075", "0x1.0000000000000801p0", "0x1.00000000000008p0", "0x1.00000000000018p0",
                          "0x", "0x.p1", "inf", "-INF", "infinity", "Infinit", "nan", "NAN(abc)", "nan(", "nanx",
                          /* halfway between two doubles: 2^53 + 1, and 1 + 2^-53 */

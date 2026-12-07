@@ -16,5 +16,5 @@
     "skipLibCheck": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src", "test", "realworld", "corpus"]
+  "include": ["src", "test", "realworld", "corpus", "libc"]
 }

@@ -1,4 +1,4 @@
-// cli.ts — `ctk-c a.c b.c … -o prog.wasm`: the files are compiled and linked with the C library (libc/) into one
+// cli.ts — `ctk-c a.c b.c … -o prog.wasm`: the files are compiled and linked with the C library (wasi-libc, libc/) into one
 // module, a WASI command when one of them defines `main`; -nostdlib makes a freestanding module instead (undefined
 // functions are imports from `env`, `main` is exported). A flag for each stage prints it instead (of the first file):
 //
@@ -25,7 +25,8 @@ import { existsSync, fstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wr
 import { tmpdir } from 'node:os';
 import { join, resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fileResolver, libcSources } from './resolve.ts';
+import { fileResolver } from './resolve.ts';
+import { wasiLibc } from '../libc/library.ts';
 import { memFS, runWasi } from './wasi.ts';
 import { loadDir, saveDir } from './memdir.ts';
 import type { WasiOptions } from './wasi.ts';
@@ -85,10 +86,12 @@ function main(argv0: string[]): number {
     console.error('usage: ctk-c file.c… [-o file.wasm] [-nostdlib] [-E|--tokens|--ast|--typed|--mid|--trace|--run] (ctk-c --help)');
     return 2;
   }
-  opts.resolve = fileResolver(dirs, { hosted: !nostdlib });
-  opts.defines = { ...(nostdlib ? {} : { __STDC_HOSTED__: '1' }), ...defines };
+  // hosted: wasi-libc (libc/library.ts), its headers after the -I directories; -nostdlib: the freestanding headers only
+  const lib = nostdlib ? null : wasiLibc();
+  opts.resolve = fileResolver(dirs, lib ? { system: lib.include } : {});
+  opts.defines = { ...(nostdlib ? {} : { __STDC_HOSTED__: '1' }), ...lib?.defines, ...defines };
   opts.undefs = undefs;
-  opts.libc = nostdlib ? null : libcSources();
+  opts.libc = lib;
   const path = resolvePath(files[0]);
   const text = decodeSource(readFileSync(path));
   if (mode === 'E') {

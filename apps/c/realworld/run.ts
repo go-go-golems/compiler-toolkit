@@ -6,6 +6,8 @@
 //   native   apps/wasm's native backend, the program compiled to a shared object once, run by native/wasi-host.c with
 //            --dir (openat2 confined)
 //   rv32emu  apps/wasm's RV32 backend on packages/rv32's emulator, in a child process, with a MemFS as interp
+//   v8       ctk-c's program emitted as Wasm (wasmBinary, once per program; with --roundtrip the same module), on
+//            node's WebAssembly, in a child process, with the interpreter's WASI host (wasi-host.ts) and a MemFS as interp
 //   ref      the reference build (clang + ctk-c's library; a Wasm binary), compiled by the native engine and run as
 //            native
 //
@@ -26,7 +28,8 @@ import {
 import { join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
-import { runWasi } from "../src/wasi.ts";
+import { jsImports, runWasi, TRAP_EXIT, WasiExit, wasiHost } from "../src/wasi.ts";
+import type { WasiOptions, WasiResult } from "../src/wasi.ts";
 import { readProgram } from "../src/midfile.ts";
 import { runRv32Emu } from "../src/rv32emu.ts";
 import { loadDir, saveDir } from "../src/memdir.ts";
@@ -45,8 +48,38 @@ const self = fileURLToPath(import.meta.url);
 /** the child's exit status for mid's UBError (as CTK-008's corpus runner) */
 export const UB_EXIT = 70;
 
-// ------------------------------------------------------------------ the child process of interp and rv32emu
-//   run.ts --child interp|rv32emu PROGRAM.mid ROOT STDIN|- ENV.json ARGV0 [ARG…]
+/** node's WebAssembly (apps/c's type-checking lib has no WebAssembly namespace) */
+const WA = (globalThis as unknown as {
+  WebAssembly: {
+    Module: new (b: Uint8Array) => object;
+    Instance: new (m: object, imports: object) => { exports: Record<string, unknown> };
+    Memory: new (d: { initial: number }) => { buffer: ArrayBuffer };
+    RuntimeError: new () => Error;
+  };
+}).WebAssembly;
+
+/** run a WASI command (a Wasm binary exporting `_start`) on node's WebAssembly with wasi-host.ts's host */
+export function runWasiV8(bytes: Uint8Array, opts: WasiOptions): WasiResult {
+  const host = wasiHost(opts);
+  const inst = new WA.Instance(new WA.Module(bytes), { wasi_snapshot_preview1: jsImports(host) });
+  const memory = inst.exports["memory"] as { buffer: ArrayBuffer } | undefined;
+  if (!memory) throw new Error("v8: the module exports no memory");
+  host.bindBytes(() => new Uint8Array(memory.buffer));
+  try {
+    (inst.exports["_start"] as () => void)();
+  } catch (x) {
+    if (x instanceof WasiExit) return { code: x.code, stdout: "", stderr: "" };
+    if (x instanceof WA.RuntimeError) {
+      opts.write?.(2, new TextEncoder().encode(`wasm trap: ${(x as Error).message}\n`));
+      return { code: TRAP_EXIT, trap: (x as Error).message, stdout: "", stderr: "" };
+    }
+    throw x;
+  }
+  return { code: 0, stdout: "", stderr: "" };
+}
+
+// ------------------------------------------------------------------ the child process of interp, rv32emu and v8
+//   run.ts --child interp|rv32emu|v8 PROGRAM.mid|MODULE.wasm ROOT STDIN|- ENV.json ARGV0 [ARG…]
 // CTK_RV32_STEPS in the child's environment: the RV32 emulator's instruction budget (a run's `rv32Steps`)
 if (process.argv[2] === "--child" && resolve(process.argv[1] ?? "") === self) {
   const [engine, file, root, stdin, env, ...args] = process.argv.slice(3);
@@ -59,13 +92,14 @@ if (process.argv[2] === "--child" && resolve(process.argv[1] ?? "") === self) {
     fs,
     write: (fd: number, b: Uint8Array) => void writeSync(fd, b),
   };
-  const prog = readProgram(file);
   const stepLimit = Number(process.env["CTK_RV32_STEPS"] ?? "") || undefined;
   try {
     const r =
-      engine === "rv32emu"
-        ? runRv32Emu(prog, { ...opts, stepLimit })
-        : runWasi(prog, opts);
+      engine === "v8"
+        ? runWasiV8(new Uint8Array(readFileSync(file)), opts)
+        : engine === "rv32emu"
+          ? runRv32Emu(readProgram(file), { ...opts, stepLimit })
+          : runWasi(readProgram(file), opts);
     process.exitCode = r.code;
   } catch (e) {
     if ((e as Error).name !== "UBError") throw e;
@@ -159,6 +193,7 @@ export async function pool<T, R>(
 export const DEFAULT_TIMEOUT: Record<Engine | "ref", number> = {
   interp: 600000,
   rv32emu: 600000,
+  v8: 120000,
   native: 120000,
   ref: 120000,
 };
@@ -169,7 +204,7 @@ export interface Task {
   program: string;
   run: RunSpec;
   engine: Engine | "ref";
-  /** the program (midfile.ts), or the native shared object (native, and the reference's for 'ref') */
+  /** the program (midfile.ts), the native shared object (native, and the reference's for 'ref'), or the Wasm binary (v8) */
   module: string;
   /** <work>/<project>/<program>/<run>/<engine> */
   dir: string;
@@ -204,7 +239,7 @@ export async function runTask(t: Task): Promise<Raw> {
   const stdinFile = t.run.stdin ? pathOf(t.p, t.run.stdin) : null;
   const stdin = stdinFile ? readFileSync(stdinFile) : null;
   let r: Raw;
-  if (t.engine === "interp" || t.engine === "rv32emu") {
+  if (t.engine === "interp" || t.engine === "rv32emu" || t.engine === "v8") {
     const steps =
       t.engine === "rv32emu" && t.run.rv32Steps
         ? { CTK_RV32_STEPS: String(t.run.rv32Steps) }
@@ -362,6 +397,14 @@ function ownCheck(run: RunSpec, r: Raw): Verdict | null {
         status: "fail",
         class: "wrong output",
         detail: `stdout has ${JSON.stringify(s)}`,
+        reference: "none",
+      };
+  for (const s of run.check.stderrContains ?? [])
+    if (!latin1(r.stderr).includes(s))
+      return {
+        status: "fail",
+        class: "wrong output",
+        detail: `stderr lacks ${JSON.stringify(s)}${r.code !== want ? ` (exit ${r.code})` : ""}`,
         reference: "none",
       };
   if (run.check.stderrEmpty && r.stderr.length)

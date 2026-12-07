@@ -29,8 +29,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { compileProgram, CError, decodeSource, optimizerBisection, wasmBinary } from '../src/index.ts';
-import { fileResolver, libcSources } from '../src/resolve.ts';
 import { buildWasiHost, NATIVE_OUT } from '../src/native.ts';
+import { hosted } from '../libc/library.ts';
 import { memFS, runWasi } from '../src/wasi.ts';
 import { runRv32Emu } from '../src/rv32emu.ts';
 import { readProgram, writeProgram } from '../src/midfile.ts';
@@ -135,8 +135,7 @@ export async function waitForQuietMachine(): Promise<void> {
 // ------------------------------------------------------------------ compiling
 export function compileAll(progs: Program[], work: string, opts: { defines?: Record<string, string>; stackSize?: number; progress?: (n: number) => void } = {}): Compiled[] {
   mkdirSync(work, { recursive: true });
-  const resolveInc = fileResolver([], { hosted: true });
-  const libc = libcSources();
+  const { resolve: resolveInc, libc } = hosted();
   return progs.map((p, i) => {
     opts.progress?.(i);
     try {

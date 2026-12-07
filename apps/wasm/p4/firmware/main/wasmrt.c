@@ -39,13 +39,23 @@
  *                              see the WASI section); `w call` then prints the program's output as "#O FD TEXT" lines
  *                              and "#EXIT CODE" when it calls proc_exit
  *   w wasi-in HEX...           bytes for the command's fd 0
+ *   w wasi-root PATH           the command's file system (CTK-019): PATH (a directory of the firmware's VFS, such as an
+ *                              SD card's /sd/doom) is preopened as fd 3 under the name "/"; without it, none
+ *   w host NAME                an instance of the host module NAME (p4_host_module, p4.h; Doom's firmware has ctk_dg):
+ *                              "#HOST id"; its exports are the module's functions in its order
+ *   w load PATH                the next image is the file PATH (instead of w up and w put)
  */
 #include <inttypes.h>
+#include <errno.h>
+#include <fcntl.h>
 #include <math.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#undef R_OK /* access()'s flag (unistd.h); R_OK below is this file's own */
 
 #include "cJSON.h"
 #include "esp_cache.h"
@@ -1292,8 +1302,34 @@ static void wasi_out(uint32_t fd, const uint8_t *b, uint32_t n) {
   }
 }
 
+static int wasi_file(uint32_t fd); /* the VFS descriptor of WASI descriptor fd (a file), or -1 */
+#define WASI_MAXFD 16
+/* each file's mode, for fd_fdstat_get and fd_fdstat_set_flags (CTK-018: wasi-libc's isatty, fcntl and fdopen ask) */
+#define WASI_MODE_READ 1
+#define WASI_MODE_WRITE 2
+#define WASI_MODE_APPEND 4  /* fdflags.append: every write goes to the end (set at path_open or later) */
+#define WASI_MODE_NONBLOCK 8 /* fdflags.nonblock: kept for fd_fdstat_get only (files never block) */
+static uint8_t wasi_fdmode[WASI_MAXFD];
+static uint32_t wasi_errno(int e);
 static void wasi_fd_write(const char *sig, const uint64_t *a, uint64_t *r) {
   uint32_t fd = a[0], iovs = a[1], n = a[2], pn = a[3], total = 0;
+  int vfd = wasi_file(fd);
+  if (vfd >= 0) {
+    if (wasi_fdmode[fd - 4] & WASI_MODE_APPEND) lseek(vfd, 0, SEEK_END);
+    for (uint32_t i = 0; i < n; i++) {
+      uint32_t p = wasi_rd32(iovs + 8 * i), l = wasi_rd32(iovs + 8 * i + 4);
+      ssize_t w = l ? write(vfd, wasi_mem(p, l), l) : 0;
+      if (w < 0) {
+        r[0] = wasi_errno(errno);
+        return;
+      }
+      total += (uint32_t)w;
+      if ((uint32_t)w < l) break;
+    }
+    wasi_wr32(pn, total);
+    r[0] = 0;
+    return;
+  }
   if (fd != 1 && fd != 2) {
     r[0] = 8; /* badf */
     return;
@@ -1308,6 +1344,22 @@ static void wasi_fd_write(const char *sig, const uint64_t *a, uint64_t *r) {
 }
 static void wasi_fd_read(const char *sig, const uint64_t *a, uint64_t *r) {
   uint32_t fd = a[0], iovs = a[1], n = a[2], pn = a[3], total = 0;
+  int vfd = wasi_file(fd);
+  if (vfd >= 0) {
+    for (uint32_t i = 0; i < n; i++) {
+      uint32_t p = wasi_rd32(iovs + 8 * i), l = wasi_rd32(iovs + 8 * i + 4);
+      ssize_t got = l ? read(vfd, wasi_mem(p, l), l) : 0;
+      if (got < 0) {
+        r[0] = wasi_errno(errno);
+        return;
+      }
+      total += (uint32_t)got;
+      if ((uint32_t)got < l) break;
+    }
+    wasi_wr32(pn, total);
+    r[0] = 0;
+    return;
+  }
   if (fd != 0) {
     r[0] = 8;
     return;
@@ -1349,6 +1401,216 @@ static void wasi_clock_time_get(const char *sig, const uint64_t *a, uint64_t *r)
   memcpy(wasi_mem(a[2], 8), &ns, 8);
   r[0] = 0;
 }
+/* The file system (CTK-019): `w wasi-root PATH` makes PATH the preopened directory, fd 3, named "/". A path is relative
+ * to it (absolute paths and ".." components are refused with ENOTCAPABLE), so a command sees nothing else. Files are
+ * the VFS's (FAT on an SD card): fds 4 and up, WASI_MAXFD of them; closed by `w wasi` and `w reset`. */
+static char wasi_root[128];
+static int wasi_fds[WASI_MAXFD]; /* VFS descriptor + 1 for WASI descriptors 4..; 0 when free */
+
+static int wasi_file(uint32_t fd) { return fd >= 4 && fd < 4 + WASI_MAXFD && wasi_fds[fd - 4] ? wasi_fds[fd - 4] - 1 : -1; }
+static void wasi_close_all(void) {
+  for (int i = 0; i < WASI_MAXFD; i++)
+    if (wasi_fds[i]) {
+      close(wasi_fds[i] - 1);
+      wasi_fds[i] = 0;
+    }
+}
+static uint32_t wasi_errno(int e) {
+  switch (e) {
+  case EACCES: return 2;
+  case EBADF: return 8;
+  case EEXIST: return 20;
+  case EINVAL: return 28;
+  case EISDIR: return 31;
+  case EMFILE: case ENFILE: return 33;
+  case ENOENT: return 44;
+  case ENOMEM: return 48;
+  case ENOSPC: return 51;
+  case ENOTDIR: return 54;
+  case ENOTEMPTY: return 55;
+  case ENOTSUP: return 58;
+  case EROFS: return 69;
+  case ESPIPE: return 70;
+  default: return 29; /* io */
+  }
+}
+/* the VFS path of the WASI path at [p, p + n), relative to dirfd (which must be 3); 0 or a WASI errno */
+static uint32_t wasi_path(uint32_t dirfd, uint32_t p, uint32_t n, char *out, size_t cap) {
+  if (dirfd != 3 || !wasi_root[0]) return 8;
+  const char *s = (const char *)wasi_mem(p, n);
+  if (!n || s[0] == '/' || memchr(s, 0, n)) return n ? 76 : 44;
+  for (uint32_t i = 0; i < n;) { /* no ".." component */
+    uint32_t j = i;
+    while (j < n && s[j] != '/') j++;
+    if (j - i == 2 && s[i] == '.' && s[i + 1] == '.') return 76;
+    i = j + 1;
+  }
+  if (strlen(wasi_root) + 1 + n + 1 > cap) return 37; /* nametoolong */
+  snprintf(out, cap, "%s/%.*s", wasi_root, (int)n, s);
+  return 0;
+}
+static void wasi_fd_prestat_get(const char *sig, const uint64_t *a, uint64_t *r) {
+  if (a[0] != 3 || !wasi_root[0]) {
+    r[0] = 8;
+    return;
+  }
+  uint8_t *b = wasi_mem(a[1], 8);
+  memset(b, 0, 8); /* tag 0: a directory */
+  b[4] = 1;        /* its name's length: "/" */
+  r[0] = 0;
+}
+static void wasi_fd_prestat_dir_name(const char *sig, const uint64_t *a, uint64_t *r) {
+  if (a[0] != 3 || !wasi_root[0]) {
+    r[0] = 8;
+    return;
+  }
+  if (a[2] >= 1) *wasi_mem(a[1], 1) = '/';
+  r[0] = 0;
+}
+/* path_open(dirfd, dirflags, path, len, oflags, rights_base, rights_inheriting, fdflags, *fd) */
+static void wasi_path_open(const char *sig, const uint64_t *a, uint64_t *r) {
+  char full[300];
+  uint32_t e = wasi_path(a[0], a[2], a[3], full, sizeof full);
+  if (e) {
+    r[0] = e;
+    return;
+  }
+  uint32_t oflags = a[4], fdflags = a[7];
+  uint64_t rights = a[5];
+  int rd = (rights & (1u << 1)) != 0, wr = (rights & (1u << 6)) != 0;
+  if (oflags & 2) { /* O_DIRECTORY: not supported here */
+    r[0] = 58;
+    return;
+  }
+  int fl = (rd && wr) ? O_RDWR : wr ? O_WRONLY : O_RDONLY;
+  if (oflags & 1) fl |= O_CREAT;
+  if (oflags & 4) fl |= O_EXCL;
+  if (oflags & 8) fl |= O_TRUNC;
+  if (fdflags & 1) fl |= O_APPEND;
+  int k = 0;
+  while (k < WASI_MAXFD && wasi_fds[k]) k++;
+  if (k == WASI_MAXFD) {
+    r[0] = 33;
+    return;
+  }
+  int vfd = open(full, fl, 0666);
+  if (vfd < 0) {
+    r[0] = wasi_errno(errno);
+    return;
+  }
+  wasi_fds[k] = vfd + 1;
+  wasi_fdmode[k] = (rd ? WASI_MODE_READ : 0) | (wr ? WASI_MODE_WRITE : 0) | (fdflags & 1 ? WASI_MODE_APPEND : 0) | (fdflags & 4 ? WASI_MODE_NONBLOCK : 0);
+  wasi_wr32(a[8], 4 + k);
+  r[0] = 0;
+}
+static void wasi_fd_close(const char *sig, const uint64_t *a, uint64_t *r) {
+  int vfd = wasi_file(a[0]);
+  if (vfd < 0) {
+    r[0] = a[0] <= 3 ? 0 : 8;
+    return;
+  }
+  wasi_fds[a[0] - 4] = 0;
+  r[0] = close(vfd) ? wasi_errno(errno) : 0;
+}
+/* fd_seek(fd, offset (i64), whence, *newoffset (u64)) */
+static void wasi_fd_seek(const char *sig, const uint64_t *a, uint64_t *r) {
+  int vfd = wasi_file(a[0]);
+  if (vfd < 0) {
+    r[0] = a[0] <= 2 ? 70 : 8;
+    return;
+  }
+  if (a[2] > 2) {
+    r[0] = 28;
+    return;
+  }
+  off_t o = lseek(vfd, (off_t)(int64_t)a[1], a[2] == 0 ? SEEK_SET : a[2] == 1 ? SEEK_CUR : SEEK_END);
+  if (o < 0) {
+    r[0] = wasi_errno(errno);
+    return;
+  }
+  uint64_t v = (uint64_t)o;
+  memcpy(wasi_mem(a[3], 8), &v, 8);
+  r[0] = 0;
+}
+static void wasi_path_unlink_file(const char *sig, const uint64_t *a, uint64_t *r) {
+  char full[300];
+  uint32_t e = wasi_path(a[0], a[1], a[2], full, sizeof full);
+  r[0] = e ? e : unlink(full) ? wasi_errno(errno) : 0;
+}
+static void wasi_path_create_directory(const char *sig, const uint64_t *a, uint64_t *r) {
+  char full[300];
+  uint32_t e = wasi_path(a[0], a[1], a[2], full, sizeof full);
+  r[0] = e ? e : mkdir(full, 0777) ? wasi_errno(errno) : 0;
+}
+static void wasi_path_remove_directory(const char *sig, const uint64_t *a, uint64_t *r) {
+  char full[300];
+  uint32_t e = wasi_path(a[0], a[1], a[2], full, sizeof full);
+  r[0] = e ? e : rmdir(full) ? wasi_errno(errno) : 0;
+}
+/* fd_fdstat_get(fd, *fdstat) (CTK-018: wasi-libc's isatty, which chooses stdio's buffering, and fcntl's F_GETFL): 24
+ * bytes, the filetype (u8), the fdflags (u16 at 2), the base and inheriting rights (u64 at 8 and 16), as wasmtime and
+ * apps/c's hosts give them: the standard streams are character devices that read (0) or write (1, 2) and poll, with
+ * no seek, so not ttys to isatty; the preopened directory has every right; a file every right but reading or writing
+ * when it was not opened for it */
+#define WASI_RIGHT_FD_READ (1ull << 1)
+#define WASI_RIGHT_FD_WRITE (1ull << 6)
+#define WASI_RIGHT_FD_READDIR (1ull << 14)
+#define WASI_RIGHT_POLL (1ull << 27)
+#define WASI_RIGHTS_ALL ((1ull << 30) - 1)
+static void wasi_fd_fdstat_get(const char *sig, const uint64_t *a, uint64_t *r) {
+  uint32_t fd = a[0];
+  uint8_t ft;
+  uint16_t flags = 0;
+  uint64_t rights;
+  if (fd <= 2) {
+    ft = 2; /* character_device */
+    rights = (fd == 0 ? WASI_RIGHT_FD_READ : WASI_RIGHT_FD_WRITE) | WASI_RIGHT_POLL;
+  } else if (fd == 3 && wasi_root[0]) {
+    ft = 3; /* directory */
+    rights = WASI_RIGHTS_ALL;
+  } else if (wasi_file(fd) >= 0) {
+    uint8_t m = wasi_fdmode[fd - 4];
+    ft = 4; /* regular_file */
+    rights = WASI_RIGHTS_ALL;
+    if (!(m & WASI_MODE_READ)) rights &= ~(WASI_RIGHT_FD_READ | WASI_RIGHT_FD_READDIR);
+    if (!(m & WASI_MODE_WRITE)) rights &= ~WASI_RIGHT_FD_WRITE;
+    flags = (m & WASI_MODE_APPEND ? 1 : 0) | (m & WASI_MODE_NONBLOCK ? 4 : 0);
+  } else {
+    r[0] = 8; /* badf */
+    return;
+  }
+  uint8_t *b = wasi_mem(a[1], 24);
+  memset(b, 0, 24);
+  b[0] = ft;
+  memcpy(b + 2, &flags, 2);
+  memcpy(b + 8, &rights, 8);
+  memcpy(b + 16, &rights, 8);
+  r[0] = 0;
+}
+/* fd_fdstat_set_flags(fd, fdflags) (fcntl's F_SETFL, fdopen(fd, "a"), ioctl FIONBIO): as wasmtime, only a file's, only
+ * append and nonblock; the sync flags are refused */
+static void wasi_fd_fdstat_set_flags(const char *sig, const uint64_t *a, uint64_t *r) {
+  uint32_t fd = a[0], fl = a[1];
+  if (wasi_file(fd) < 0) {
+    r[0] = 8;
+    return;
+  }
+  if (fl & (2 | 8 | 16)) {
+    r[0] = 28; /* inval */
+    return;
+  }
+  uint8_t *m = &wasi_fdmode[fd - 4];
+  *m = (*m & (WASI_MODE_READ | WASI_MODE_WRITE)) | (fl & 1 ? WASI_MODE_APPEND : 0) | (fl & 4 ? WASI_MODE_NONBLOCK : 0);
+  r[0] = 0;
+}
+/* path_rename(fd, old, oldlen, newfd, new, newlen) */
+static void wasi_path_rename(const char *sig, const uint64_t *a, uint64_t *r) {
+  char from[300], to[300];
+  uint32_t e = wasi_path(a[0], a[1], a[2], from, sizeof from);
+  if (!e) e = wasi_path(a[3], a[4], a[5], to, sizeof to);
+  r[0] = e ? e : rename(from, to) ? wasi_errno(errno) : 0;
+}
+
 static const struct {
   const char *name, *sig;
   wr_hostfn fn;
@@ -1361,6 +1623,19 @@ static const struct {
     {"environ_sizes_get", "ii:i", wasi_environ_sizes_get},
     {"environ_get", "ii:i", wasi_environ_get},
     {"clock_time_get", "iIi:i", wasi_clock_time_get},
+    /* CTK-019: the file calls (host/wasi.ts's WASI_FUNCS lists the same names in the same order) */
+    {"fd_prestat_get", "ii:i", wasi_fd_prestat_get},
+    {"fd_prestat_dir_name", "iii:i", wasi_fd_prestat_dir_name},
+    {"path_open", "iiiiiIIii:i", wasi_path_open},
+    {"fd_close", "i:i", wasi_fd_close},
+    {"fd_seek", "iIii:i", wasi_fd_seek},
+    {"path_unlink_file", "iii:i", wasi_path_unlink_file},
+    {"path_create_directory", "iii:i", wasi_path_create_directory},
+    {"path_remove_directory", "iii:i", wasi_path_remove_directory},
+    {"path_rename", "iiiiii:i", wasi_path_rename},
+    /* CTK-018: what wasi-libc's stdio and fcntl call besides */
+    {"fd_fdstat_get", "ii:i", wasi_fd_fdstat_get},
+    {"fd_fdstat_set_flags", "ii:i", wasi_fd_fdstat_set_flags},
 };
 #define WASI_NFUNCS (sizeof WASI_FUNCS / sizeof WASI_FUNCS[0])
 
@@ -1411,6 +1686,7 @@ static void cmd_wasi(int argc, char **argv) {
   }
   wasi_in_len = wasi_in_pos = 0;
   wasi_out_bytes = 0;
+  wasi_close_all();
   in->id = (int)id;
   in->ok = 1;
   if (push_ptr((void ***)&insts, &ninsts, &capinsts, in)) {
@@ -1419,6 +1695,45 @@ static void cmd_wasi(int argc, char **argv) {
   }
   printf("#WASI %" PRIu32 "\n", id);
 }
+
+/* `w host NAME`: an instance whose exports are the functions of the host module NAME (p4_host_module, a weak symbol:
+ * none without Doom's component) */
+__attribute__((weak)) const p4_hostfn_t *p4_host_module(const char *name, uint32_t *n);
+static void cmd_host(int argc, char **argv) {
+  uint32_t n = 0;
+  const p4_hostfn_t *fs = argc > 2 && p4_host_module ? p4_host_module(argv[2], &n) : NULL;
+  if (!fs) {
+    printf("#ERR w host: no host module %s\n", argc > 2 ? argv[2] : "(none)");
+    return;
+  }
+  wr_inst_t *in = ralloc(sizeof *in, PS);
+  uint32_t id = ninsts;
+  if (!in || !(in->exports = ralloc(sizeof(wr_export_t) * n, PS)) || !(in->funcs = ralloc(sizeof(uint32_t *) * n, PS))) {
+    printf("#ERR out of memory\n");
+    return;
+  }
+  for (uint32_t i = 0; i < n; i++) {
+    in->exports[i].name = (char *)fs[i].name;
+    in->exports[i].kind = 'f';
+    in->exports[i].index = i;
+    if (!(in->funcs[i] = host_func(fs[i].sig, (wr_hostfn)fs[i].fn))) {
+      printf("#ERR out of memory\n");
+      return;
+    }
+  }
+  in->nexports = in->nfuncs = n;
+  in->id = (int)id;
+  in->ok = 1;
+  if (push_ptr((void ***)&insts, &ninsts, &capinsts, in)) {
+    printf("#ERR out of memory\n");
+    return;
+  }
+  printf("#HOST %" PRIu32 "\n", id);
+}
+
+/* for host modules: the running command's memory at [p, p + n) (a trap when out of bounds), and its end */
+uint8_t *p4_wasm_mem(uint32_t p, uint32_t n) { return wasi_mem(p, n); }
+void p4_wasm_exit(uint32_t code) { ctkw_trap_c(WASI_EXIT, code); }
 
 static void cmd_wasi_in(int argc, char **argv) {
   for (int k = 2; k < argc; k++) {
@@ -1524,6 +1839,8 @@ static void reset_all(void) {
   wasi_cur = NULL; /* the WASI state that lives in ralloc'd memory */
   wasi_argv = NULL;
   wasi_argc = wasi_argbytes = 0;
+  wasi_close_all();
+  wasi_root[0] = 0;
   host_ctx = ralloc(CTX_HEADER_BYTES, IN);
   if (host_ctx) host_ctx[CTX_STACKLIMIT] = wr_stack_limit;
   if (!host_ctx || spectest_new()) printf("#ERR wasmrt: the spectest instance could not be created\n");
@@ -1759,8 +2076,32 @@ static void dispatch(int argc, char **argv) {
     cmd_wasi(argc, argv);
   } else if (!strcmp(c, "wasi-in")) {
     cmd_wasi_in(argc, argv);
+  } else if (!strcmp(c, "wasi-root")) {
+    struct stat st;
+    if (argc < 3 || strlen(argv[2]) >= sizeof wasi_root || stat(argv[2], &st) || !S_ISDIR(st.st_mode))
+      printf("#ERR w wasi-root: %s is not a directory\n", argc > 2 ? argv[2] : "(none)");
+    else
+      strcpy(wasi_root, argv[2]);
+  } else if (!strcmp(c, "host")) {
+    cmd_host(argc, argv);
+  } else if (!strcmp(c, "load") && argc > 2) {
+    FILE *f = fopen(argv[2], "rb");
+    long n = -1;
+    if (f && !fseek(f, 0, SEEK_END)) n = ftell(f);
+    uint8_t *b = n > 0 && (uint32_t)n > up_cap ? heap_caps_realloc(up_buf, n, PS) : up_buf;
+    if (!f || n <= 0 || !b) {
+      printf("#ERR w load: %s: cannot read it\n", argv[2]);
+    } else {
+      up_buf = b;
+      if ((uint32_t)n > up_cap) up_cap = n;
+      fseek(f, 0, SEEK_SET);
+      up_len = fread(up_buf, 1, n, f) == (size_t)n ? (uint32_t)n : 0;
+      if (up_len) printf("#LOAD %" PRIu32 "\n", up_len);
+      else printf("#ERR w load: %s: short read\n", argv[2]);
+    }
+    if (f) fclose(f);
   } else {
-    printf("#ERR w: info|reset|up N|put OFF B64|inst REF...|call ID EXP HEX...|get ID EXP|bench ID EXP N W R|mem ID OFF LEN|wasi xHEX...|wasi-in HEX\n");
+    printf("#ERR w: info|reset|up N|put OFF B64|inst REF...|call ID EXP HEX...|get ID EXP|bench ID EXP N W R|mem ID OFF LEN|wasi xHEX...|wasi-in HEX|wasi-root PATH|host NAME|load PATH\n");
   }
 }
 

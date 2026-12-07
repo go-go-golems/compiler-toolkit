@@ -13,7 +13,8 @@
  ],
  "root": "quickjs-2026-06-04",
  "include": [
-  "."
+  ".",
+  "ours:wasi"
  ],
  "defines": {
   "_GNU_SOURCE": "1",
@@ -35,7 +36,8 @@
     "libunicode.c",
     "cutils.c",
     "dtoa.c",
-    "quickjs-libc.c",
+    "ours:quickjs-libc-wasi.c",
+    "ours:../wasi/missing.c",
     "qjs.c",
     "ours:repl-none.c"
    ],
@@ -230,6 +232,10 @@
    "why": "quickjs.c sets DIRECT_DISPATCH (computed goto, which ctk-c refuses) and CONFIG_ATOMICS (threads) from the platform, not from -D options; __EMSCRIPTEN__ is QuickJS's own wasm32 configuration. The clang reference build uses the same file, so both compilers build the same configuration"
   },
   {
+   "what": "quickjs-libc.c is compiled through ours:quickjs-libc-wasi.c, which defines popen, pclose, fork, execve, setuid, setgid, kill (of the process itself: raise) and the dlopen family as stubs that fail as POSIX allows, before including it; <termios.h> (tcgetattr and tcsetattr fail with ENOTTY; struct winsize, TIOCGWINSZ) and <sys/wait.h> (waitpid fails with ECHILD) are ours:wasi/",
+   "why": "wasi-libc (ctk-c's C library since CTK-018, and the reference build's) leaves out what a WASI command cannot do: processes, pipes to commands, terminals, user ids, signals to other processes, native modules. QuickJS's std and os modules name them all; no run reaches them. ctk-c's old library had these stubs"
+  },
+  {
    "what": "ours:repl-none.c gives qjs.c an empty qjsc_repl bytecode",
    "why": "the REPL's bytecode is made by a native qjsc from repl.js; every run here names a script, so the interactive mode is never entered"
   },
@@ -241,7 +247,7 @@
  "notes": [
   "qjs as QuickJS's Makefile links it (qjs.c, quickjs.c, libregexp.c, libunicode.c, cutils.c, dtoa.c, quickjs-libc.c), with the Makefile's -D_GNU_SOURCE -DCONFIG_VERSION; the reference build also gets the Makefile's -fwrapv. The Makefile itself is not run for these builds. clang 18 makes an implicit declaration an error; qjs.c calls malloc_usable_size without malloc.h when neither __linux__ nor __GLIBC__ is defined (ctk-c warns and goes on), so the reference build takes -Wno-error=implicit-function-declaration: the implicit int is the size_t of wasm32.",
   "On wasm32 quickjs.h takes the NaN-boxing representation (JS_NAN_BOXING: JSValue is a uint64_t), which a native 64-bit build does not; where the native qjs and the wasm32 builds differ for that reason, the wasm32 reference build decides.",
-  "Oracles: each test file's own asserts (an exception ends qjs with exit 1 and the message on stderr), the reference build (clang wasm32 + ctk-c's C library) giving the same stdout and exit code, and QuickJS's Makefile `test` target built natively (gcc), whose results are recorded in the diary.",
+  "Oracles: each test file's own asserts (an exception ends qjs with exit 1 and the message on stderr), the reference build (clang wasm32 + the same wasi-libc) giving the same stdout and exit code, and QuickJS's Makefile `test` target built natively (gcc), whose results are recorded in the diary.",
   "Not run: test_worker.js (os.Worker needs threads: pthread_create fails with EAGAIN in a WASI module), test_bjson.js (a native module loaded with dlopen), test_rw_handler.js (pipes), microbench.js (a benchmark: timed separately).",
   "The interpreter and the RV32 emulator get 40 minutes a run (test_builtin an hour on both, on rv32emu with an instruction budget of 1e11 instead of the emulator's default 2e9): qjs is 82,000 lines, the RV32 compile of its module alone takes minutes, and JS_CallInternal runs every JavaScript call through a 237-case switch. Every run must also leave stderr empty: an assertion that fails in a timer's callback is reported there, with exit 0."
  ]

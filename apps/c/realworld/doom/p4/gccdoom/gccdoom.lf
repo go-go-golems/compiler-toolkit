@@ -1,0 +1,20 @@
+# Doom's zero-initialized data (visplanes, openings, drawsegs, …: about 240 KB) in PSRAM; internal RAM has about
+# 200 KB free. IDF's own `extram_bss` scheme only moves variables marked EXT_RAM_BSS_ATTR, so this is bt's way
+# (components/bt/linker_common.lf): the archive's .bss and COMMON to extern_ram. .sbss stays internal.
+[sections:gccdoom_bss]
+entries:
+    .bss+
+
+[sections:gccdoom_common]
+entries:
+    COMMON
+
+[scheme:gccdoom_extram_bss]
+entries:
+    gccdoom_bss -> extern_ram
+    gccdoom_common -> extern_ram
+
+[mapping:gccdoom]
+archive: libgccdoom.a
+entries:
+    * (gccdoom_extram_bss)

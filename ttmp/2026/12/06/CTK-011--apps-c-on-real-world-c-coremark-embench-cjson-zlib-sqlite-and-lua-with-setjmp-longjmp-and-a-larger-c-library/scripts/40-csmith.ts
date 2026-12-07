@@ -22,19 +22,23 @@
 // The summary (WORK/summary.json, and printed): generated, discarded (why), agreed, differed, UBError, ctk-c crashed,
 // ctk-c refused (by reason), ctk-c timed out. A program's directory (WORK/seed-S/) is kept when it is a finding (differed or
 // crashed) or with --keep; it holds prog.c, the outputs, result.json and repro.sh, the one command that reproduces it.
+//
+// CTK-018 (2026-12-07): ctk-c's C library is wasi-libc, and the API this script used for the old one is gone; the
+// programs now build with libc/library.ts's hosted(), and the ILP32 arbiter is clang with the same wasi-libc (the clang
+// reference, libc/reference.ts) instead of clang with the old library's sources. Nothing else changed.
 
 import { execFile, execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, writeSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compileProgram, CError, decodeSource } from '../../../../../../apps/c/src/index.ts';
-import { fileResolver, libcSources } from '../../../../../../apps/c/src/resolve.ts';
+import { hosted } from '../../../../../../apps/c/libc/library.ts';
+import { clang, clangReference } from '../../../../../../apps/c/libc/reference.ts';
 import { buildWasiHost, compileNative, NATIVE_OUT } from '../../../../../../apps/c/src/native.ts';
 import { runWasi } from '../../../../../../apps/c/src/wasi.ts';
 import { runRv32Emu } from '../../../../../../apps/c/src/rv32emu.ts';
 import { readProgram, writeProgram } from '../../../../../../apps/c/src/midfile.ts';
 import type { MidProgram } from '../../../../../../apps/c/src/lower.ts';
-import { INCLUDE_DIR, LIBC_DIR } from '../../../../../../apps/c/src/resolve.ts';
 import { compile as compileWasmBinary } from '../../../../../../apps/wasm/src/runtime.ts';
 import { findRustLld } from '../../../../../../apps/wasm/bench/build.ts';
 import { pool, waitForQuietMachine } from '../../../../../../apps/c/corpus/corpus.ts';
@@ -96,12 +100,10 @@ function run(cmd: string, args: string[], timeout: number, cwd?: string): Promis
 /** --prepare DIR: compile DIR/prog.c with ctk-c to DIR/ctk.mid */
 function prepare(dir: string): void {
   const file = join(dir, 'prog.c');
-  const resolveInc = fileResolver([runtimeDir], { hosted: true });
-  const libc = libcSources();
   const t0 = Date.now();
   let out: Record<string, unknown>;
   try {
-    const r = compileProgram([{ path: file, text: decodeSource(readFileSync(file)) }], { resolve: resolveInc, libc });
+    const r = compileProgram([{ path: file, text: decodeSource(readFileSync(file)) }], hosted([runtimeDir]));
     writeProgram(join(dir, 'ctk.mid'), r.program);
     out = { ok: true, ms: Date.now() - t0, values: r.program.ir.size };
   } catch (e) {
@@ -266,44 +268,18 @@ async function check(seed: number, dir: string, o: { csmith: string[]; engines: 
 // ------------------------------------------------------------------ the ILP32 arbiter
 // gcc's reference is LP64 (x86-64), ctk-c is ILP32 (wasm32): Csmith's constants with an L or UL suffix have other types
 // there (`x < 4294967295UL` compares in 64 bits on x86-64, in 32 on wasm32), so a program may print other checksums
-// without a bug. For a program that differs, clang --target=wasm32 -O0 with ctk-c's own C library (as CTK-008's
-// 14-libc-clang.ts builds it) decides: when it prints what ctk-c prints, the difference is the ABI's.
-/** clang ($CLANG, else clang on the PATH; uu.local has clang-18) */
-const CLANG = process.env['CLANG'] ?? 'clang';
-const CLANG_FLAGS = ['--target=wasm32', '-mbulk-memory', '-nostdlib', '-nostdinc', '-isystem', join(LIBC_DIR, 'include'), '-isystem', INCLUDE_DIR, '-w'];
-
-/**
- * the C library compiled by clang, once per work directory; the object files. Jobs run in parallel: each builds into a
- * directory of its own and renames it into place, and a job that loses the race uses the winner's.
- */
-async function clangLibc(work: string): Promise<string[]> {
-  const dir = join(work, 'clang-libc');
-  const srcs = readdirSync(join(LIBC_DIR, 'src')).filter(f => f.endsWith('.c')).sort();
-  const objs = (d: string) => srcs.map(f => join(d, f.replace(/\.c$/, '.o')));
-  if (existsSync(dir)) return objs(dir);
-  const tmp = `${dir}.${process.pid}.${Math.random().toString(36).slice(2)}`;
-  mkdirSync(tmp, { recursive: true });
-  const o = objs(tmp);
-  for (let i = 0; i < srcs.length; i++) {
-    const r = await run(CLANG, [...CLANG_FLAGS, '-O1', '-fno-builtin', '-c', join(LIBC_DIR, 'src', srcs[i]), '-o', o[i]], 120000);
-    if (r.code !== 0) throw new Error(`clang: libc/src/${srcs[i]}: ${r.stderr.split('\n')[0]}`);
-  }
-  try {
-    renameSync(tmp, dir);
-  } catch {
-    rmSync(tmp, { recursive: true, force: true }); // another job was first
-  }
-  return objs(dir);
-}
+// without a bug. For a program that differs, clang --target=wasm32-wasip1 -O0 with the same wasi-libc (the clang
+// reference, apps/c/libc/reference.ts, built once per $CTK_THIRD_PARTY) decides: when it prints what ctk-c prints, the
+// difference is the ABI's.
 
 /** DIR/prog.c (or `file`) built by clang for wasm32 and run on the interpreter: its stdout, or null when that fails */
-export async function clangRef(dir: string, work: string, file = join(dir, 'prog.c')): Promise<string | null> {
-  const objs = await clangLibc(work);
+export async function clangRef(dir: string, _work: string, file = join(dir, 'prog.c')): Promise<string | null> {
+  const ref = await clangReference();
   const obj = join(dir, 'clang.o'),
     wasm = join(dir, 'clang.wasm');
-  const c = await run(CLANG, [...CLANG_FLAGS, '-O0', `-I${runtimeDir}`, '-c', file, '-o', obj], 120000);
+  const c = await run(clang(), [...ref.cflags, '-O0', `-I${runtimeDir}`, '-w', '-c', file, '-o', obj], 120000);
   if (c.code !== 0) return null;
-  const l = await run(findRustLld(), ['-flavor', 'wasm', '-z', 'stack-size=1048576', '-o', wasm, obj, ...objs], 120000);
+  const l = await run(findRustLld(), ['-flavor', 'wasm', '-z', 'stack-size=1048576', '-o', wasm, obj, ...ref.linkArgs], 120000);
   if (l.code !== 0) return null;
   const r = await run(NODE[0], [...NODE.slice(1), self, '--run-interp', wasm, 'prog', '1'], TIMEOUT.interp);
   return r.timedOut || r.code !== 0 ? null : r.stdout;
@@ -431,10 +407,9 @@ async function reproduce(seed: number): Promise<void> {
  * crashed).
  */
 async function one(file: string, engine: string): Promise<void> {
-  const resolveInc = fileResolver([runtimeDir], { hosted: true });
   let prog: MidProgram;
   try {
-    prog = compileProgram([{ path: file, text: decodeSource(readFileSync(file)) }], { resolve: resolveInc, libc: libcSources() }).program;
+    prog = compileProgram([{ path: file, text: decodeSource(readFileSync(file)) }], hosted([runtimeDir])).program;
   } catch (e) {
     process.stderr.write(`${e instanceof CError ? 'refused' : 'crashed'}: ${String((e as Error).message).split('\n')[0]}\n`);
     process.exitCode = 3;

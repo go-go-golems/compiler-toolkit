@@ -1,6 +1,7 @@
 // libc-format.ts — how a hosted test program's run is written down in NAME.expected (apps/c/test/libc/), shared by
-// the test (libc.test.ts) and the script that writes the expectations from gcc + glibc (the ticket's
-// scripts/10-libc-expected.ts): stdout, then `[stderr]` and stderr when there is any, then `[exit N]`.
+// the test (libc.test.ts) and the script that writes the expectations from clang + wasi-libc (CTK-018's
+// scripts/07-libc-expected-wasi.ts; before it, gcc + glibc, CTK-008's scripts/10): stdout, then `[stderr]` and stderr
+// when there is any, then `[exit N]`.
 
 import { existsSync, readFileSync } from 'node:fs';
 

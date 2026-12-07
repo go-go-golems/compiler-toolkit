@@ -36,12 +36,13 @@ interface TestSpec {
 const TESTS: TestSpec[] = [
   { ws: 'packages/toolkit', expect: { 'checks-off': at(36), 'checks-on': at(36) } },
   // CTK-015 phase 4a: the optimizer's tests (opt.test.ts) are here
-  { ws: 'packages/mid', expect: { 'checks-off': at(43), 'checks-on': at(43) } },
+  { ws: 'packages/mid', expect: { 'checks-off': at(44), 'checks-on': at(44) } },
   { ws: 'packages/rv32', expect: { 'checks-off': at(43) } },
   // CTK-015 phase 3 removed rules.test.ts (75 tests of the tree passes' rewrite rules) with the tree passes; their
   // successors on mid are tested in packages/mid
-  // CTK-018: wasi-libc; PR #16's review (the compiler runs without node) (tests of the archive, GNU C, the hosts with wasi-libc; the realworld test's reference)
-  { ws: 'apps/c', expect: { 'checks-off': at(195), 'checks-on': at(195) }, jobs: 4, minutes: 3, data: [WASI_LIBC, COMPILER_RT] },
+  // CTK-018: wasi-libc (tests of the archive, GNU C, the hosts with wasi-libc; the realworld test's reference); PR #16's
+  // review (the compiler runs without node); CTK-019: Doom's SDL2 host (skipped without SDL2) and its V8 test
+  { ws: 'apps/c', expect: { 'checks-off': at(197), 'checks-on': at(197) }, jobs: 4, minutes: 3, data: [WASI_LIBC, COMPILER_RT] },
   { ws: 'apps/query', expect: { 'checks-off': at(36), 'checks-on': at(4) } },
   { ws: 'apps/tensor', expect: { 'checks-on': at(31) }, minutes: 0.5 },
   { ws: 'apps/typed', expect: { 'checks-off': at(35) } },
@@ -233,7 +234,7 @@ const REALWORLD: Record<string, { minutes?: Record<string, number>; expect?: Rec
   // ref 19 since CTK-018: the reference links compiler-rt's builtins, so aha-mont64 and cubic (__multi3) build
   // CTK-019: the eight Freedoom timedemos, each judged by gcc's frame digest; the reference runs one more (the 300-frame
   // run for the slow engines, which ours runs only on interp and rv32emu); since CTK-018 on wasi-libc
-  doom: { minutes: { native: 1.5 }, expect: { native: 8, ref: 9 } },
+  doom: { minutes: { native: 1 }, expect: { native: 8, ref: 9 } },
   embench: { minutes: { native: 0.2, interp: 0.6, rv32emu: 0.5 }, expect: { interp: 19, native: 19, rv32emu: 19, ref: 19 } },
   lua: { minutes: { native: 0.6, interp: 28, rv32emu: 11 }, expect: { interp: 33, native: 8, rv32emu: 33, ref: 5 } },
   quickjs: { minutes: { native: 0.4, interp: 15, rv32emu: 20 }, expect: { interp: 8, native: 8, rv32emu: 8, ref: 8 } },

@@ -276,3 +276,34 @@ The semantics in one table (POISON: P; UB: throws `UBError`):
 | `br`, `switch`, `ret` | UB on a P condition, value or returned value |
 | edge argument | passed into the block parameter |
 | function entry | UB if a `nonnull` parameter is 0 or a `deref(n)` one does not have n bytes in memory |
+
+## Step 3: 2a committed — the commit phase 3 merges
+
+2a is one commit on `ctk-015/p2-structurizer`: **fb54f9c** ("mid 2a: mid's own ops and facts — ptr, symbols, frames,
+facts with poison, a verifier, the legalization to the Wasm subset"). Phase 3 should merge fb54f9c (or the branch at
+it). Before committing, apps/c's tests ran once on the laptop: "ℹ pass 248 ℹ fail 0".
+
+### Evidence and commits
+- `git log --oneline -1` → `fb54f9c mid 2a: …`.
+- apps/c: `node --conditions=ctk-source --stack-size=4000 --test --test-concurrency=4 test/*.test.ts` → 248 pass, 0
+  fail. packages/mid 21/21 both modes; apps/wasm 256/257 both modes before the one-line test fix of Step 2, its file
+  10/10 after; spec v1/v2 on the interpreter as in Step 2.
+
+### Noteworthy decisions or failures
+What phase 3 should know, in short:
+- Build ops by name: `b['ptr.add'](p, off, { inbounds: true })`, `b['global.addr']({ sym, addr, size })`,
+  `b['func.addr']({ func, index })`, `b['frame.enter']()`, `b['stack.slot'](fp, { size, align })`,
+  `b['frame.leave'](fp)`, facts as attributes (`b['i32.add'](x, y, { nsw: true })`, `b['i32.load'](p, { offset,
+  align, volatile: true })`).
+- Block parameters need types: `typedParams(b, block, types)` or `SsaBuilder.newBlock(name, types)`; the SSA builder
+  takes `MidType`s (`'ptr'` included).
+- `fn.meta`: `index`, `params`, `results` (MidTypes), optional `paramFacts`; `module.meta`: a `ModuleMeta` with
+  `stackPointer` (the global index of `__stack_pointer`) when any function has a frame.
+- i32 operands take no ptr: `ptr.toint` first (comparisons of pointers, pointer differences); addresses (loads,
+  stores, `memory.*`, `call_indirect`'s index) take either. At calls, i32 and ptr pass each other.
+- Run `verifyMid` (and `tk.std.verifySSA`) after lowering; run on the interpreter with apps/wasm's `instantiate`
+  on `{ module, ir, features }`; compile natively with `compileMid(m, ir, opts)` / `compileRv32Mid(m, ir, opts)`
+  (they call `legalizeMid`).
+
+### Remaining requirements and next action
+2b: the structurizer.

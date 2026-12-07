@@ -8,7 +8,7 @@
 import { decode } from '../binary.ts';
 import { validate } from '../validate.ts';
 import { translate } from '../translate.ts';
-import { WASM2, boundsChecks, checkOpt, legalizeMid, unrollLoops, vectorizeLoops } from '@go-go-golems/ctk-mid';
+import { WASM2, boundsChecks, checkOpt, duplicateReturns, legalizeMid, unrollLoops, vectorizeLoops } from '@go-go-golems/ctk-mid';
 import type { Features, MidIR, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { layout } from './abi.ts';
@@ -95,6 +95,13 @@ export function compileMid(m: WasmModule, ir: ModuleOf<MidIR>, opts: CompileOpti
     ir.apply(unrollLoops);
     verify();
     lap('unroll');
+    // small return blocks once per incoming edge, so that a path without calls can return without the frame (x86-64's
+    // shrink-wrapping, x64/shrink.ts; RV32's prepare.ts runs the same pass)
+    if (opts.target !== 'a64') {
+      duplicateReturns(ir);
+      verify();
+      lap('retdup');
+    }
   }
   if (opts.checked) {
     ir.apply(boundsChecks);

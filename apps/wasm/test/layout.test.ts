@@ -2,7 +2,8 @@
 // copies just before its header, so that an iteration takes one branch (to the copies, which fall into the header)
 // instead of two. Fibonacci's (a, b) = (b, a + b) is such a loop; its outcomes are compared with the reference
 // interpreter's, natively in both builds (differential.ts). A loop's first block is aligned to 16 bytes (CTK-015
-// phase 4b). A select on an integer compare is cmp + cmov even when the compare's value is used elsewhere too.
+// phase 4b). A select on an integer compare is cmp + cmov even when the compare's value is used elsewhere too. A function
+// whose entry branches to an early exit saves its registers only on the other path (shrink-wrapping, x64/shrink.ts).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -79,3 +80,30 @@ test('select: cmp + cmov on a compare used twice, and on eqz', () => {
 });
 
 test('select: same outcomes natively, both builds', () => scriptAgrees('select', selBytes, selCalls, selReference));
+
+// fib(x) = x < 2 ? x : fib(x - 1) + fib(x - 2), with x = (x & 15) on the way in: an early exit, then calls
+const fibr = [
+  ...I.get(0), ...I.i32(15), ...I['i32.and'], ...I.set(0),
+  ...I.get(0), ...I.i32(2), ...I['i32.lt_u'], ...I.if('i32'),
+  ...I.get(0),
+  ...I.else,
+  ...I.get(0), ...I.i32(1), ...I['i32.sub'], ...I.call(0), ...I.get(0), ...I.i32(2), ...I['i32.sub'], ...I.call(0), ...I['i32.add'],
+  ...I.end,
+];
+const fibBytes = wasm({ types: [[['i32'], ['i32']]], funcs: [{ type: 0, locals: [], export: 'fib', body: [fibr] }], memory: 1 });
+const fibCalls: Calls = [0, 1, 2, 3, 10, 15, 17, -1].map(x => ['fib', x] as [string, number]);
+const fibReference = outcomes(compile(fibBytes), fibCalls);
+
+test('shrink-wrapping: the early exit returns without saving registers; the other path saves them', () => {
+  assert.deepEqual(fibReference.slice(0, 5), [{ value: 0 }, { value: 1 }, { value: 1 }, { value: 2 }, { value: 55 }]);
+  const asm = compileWasm(fibBytes, { verify: true }).asm;
+  const start = asm.indexOf('__ctkw_f0:');
+  const fn = asm.slice(start, asm.indexOf('.p2align', start + 12));
+  const lines = fn.split('\n').filter(l => l.startsWith('  '));
+  assert.ok(!lines[0]!.startsWith('  push'), `no push before the test:\n${fn}`);
+  assert.match(fn, /\n  push /, `a push on the path with calls:\n${fn}`);
+  // a ret right after a non-pop instruction: the early exit
+  assert.ok(lines.some((l, i) => l === '  ret' && i > 0 && !lines[i - 1]!.startsWith('  pop') && !lines[i - 1]!.startsWith('  add rsp')), fn);
+});
+
+test('shrink-wrapping: same outcomes natively, both builds', () => scriptAgrees('shrink', fibBytes, fibCalls, fibReference));

@@ -50,3 +50,38 @@ test('serveAdapter answers a WorkerClient over a MessageChannel', async () => {
   ch.port1.close();
   ch.port2.close();
 });
+
+test('the same cached binary can be fetched twice (PR #21 review: a transferred buffer was detached in the cache)', async () => {
+  const ch = new MessageChannel();
+  const cached = { target: 'wasm', text: 'x', binary: new Uint8Array([0, 97, 115, 109]), trace: { stages: [], functions: {} }, ms: 1, index: {} };
+  const adapter = {
+    name: 'cache',
+    targets: [{ id: 'wasm', title: 'Wasm', about: '', runs: true }],
+    async compile() {
+      throw new Error('not here');
+    },
+    async output() {
+      return cached; // as ctk's adapter does: the same object for the same target
+    },
+    async lineage() {
+      throw new Error('not here');
+    },
+    async file() {
+      return null;
+    },
+  } as unknown as CompilerAdapter;
+  serveAdapter(async () => adapter, ch.port1 as unknown as Parameters<typeof serveAdapter>[1]);
+  const w = new WorkerClient(ch.port2 as unknown as ConstructorParameters<typeof WorkerClient>[0]);
+  await w.call('init', [{}]);
+  const a = adapterClient(w);
+  try {
+    for (let i = 0; i < 2; i++) {
+      const o = await a.output('wasm', () => {});
+      assert.deepEqual([...o.binary!], [0, 97, 115, 109], `request ${i + 1}`);
+    }
+    assert.equal(cached.binary.byteLength, 4, "the adapter's cached binary is intact");
+  } finally {
+    ch.port1.close();
+    ch.port2.close();
+  }
+});

@@ -598,3 +598,90 @@ block; matmul's loops are now main's instruction for instruction. 7fae091 adds C
 ### Technical details
 - `node --conditions=ctk-source --stack-size=4000 scripts/17-ctkc-asm.ts apps/wasm/bench/src/matmul.c matmul`
   against `~/ctk-uu/mid3-main-bench/ctkc/matmul.s` on uu.
+
+## Step 8: Functions nothing reaches are removed (sieve back at main's speed); final timing, gate and Csmith
+
+The kernel timing of 7fae091 (mid4-k4) still had sieve at 2.15 against main's 1.45 and ctk-c's geometric mean at
+1.192 against main's 1.174: sieve alone, 1.03 of the 1.015 ratio. Step 6's experiment had shown the cause, the
+kernel's address; what put it there was `mix32`, a static function every call of which had been inlined, still
+emitted first. main's tree inliner ran before lowering chose the functions to emit, so it never emitted such
+functions. e3ab251 removes the functions nothing reaches after the optimizer (opt/dead.ts). On the final tree
+(e3ab251, test fix 3e6de43): kernels **1.181 against main's 1.181** in the same run, programs **1.526** (main 1.922),
+no benchmark more than 10 % behind main; gate PASS; Csmith 343 agreed, 0 differed.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** close the last >10 % gap (sieve) if it is ours to close; final measurements.
+**Inferred user intent:** ctk-c on mid at least as fast as main, proven with the agreed gates.
+**Commit (code):** e3ab251 — "functions nothing reaches after inlining are removed"; 3e6de43 — "apps/c's volatile test
+type-checks"
+
+### What I did
+- opt/dead.ts `removeDeadFunctions(module, ir)` (roots: exported functions, `ref.func` in segments and constant
+  expressions, start; live: what a live function calls or takes the address of; the rest removed and everything
+  renumbered: function section, exports, segments, names, start, meta.fnNames/funcTypes, each function's
+  meta.index, calls, func.addr). ctk-c runs it after optimizeMid. Test in opt.test.ts; it fails when calls are not
+  renumbered.
+- Four apps/c lowering tests looked up a function the optimizer now inlines and removes (`TypeError: module has no
+  function 'f'`); they inspect the lowering (`optimize: false`), and the volatile test also checks main after inlining
+  (2 volatile loads, 2 volatile stores).
+- The first gate on e3ab251 failed: `[4 s] uu FAIL test/apps/c (2 s): … the runner wrote no records`, its log:
+  `test/compile.test.ts(331,53): error TS2345: Argument of type 'string' is not assignable to parameter of type
+  'OpNames<…>'` (I had run the tests, not tsc). Fixed in 3e6de43; record kept as gate-e3ab251-fail.out.
+- Stopped the timing runs of 8f9239e (mid4-k5 in its first round, mid4-p4 waiting) by process group: e3ab251 moves
+  every program's code.
+- Final kernels (mid4-k6, e3ab251, 3 rounds, 3792–3793 MHz), ctkc / ctkc-main / ours against clang: fib 1.24/1.17/1.14,
+  sieve 1.57/1.58/1.50, matmul 1.46/1.45/1.34, nbody 1.20/1.20/1.30, mandelbrot 1.06/1.06/0.99, fannkuch
+  1.04/1.09/0.98, sha256 1.13/1.13/1.17, chacha20 1.30/1.33/1.27, crc32 1.00/1.00/1.00, quicksort 1.07/0.98/0.97,
+  xorshift64 1.00/1.00/0.96, jacobi2d 1.48/1.57/1.34, binary_trees 0.99/1.00/0.92; geometric means **1.181 / 1.181 /
+  1.131**.
+- Final programs (mid4-p5, e3ab251, 2 rounds, 3791–3793 MHz), ctkc against clang (main's mid4-main-programs): coremark
+  1.59 (1.62), aha-mont64 0.60 (0.73), crc32 1.00 (1.03), cubic 2.76 (5.51), edn 1.49 (1.70), huffbench 1.49 (1.87),
+  matmult-int 2.94 (2.91), minver 1.30 (1.32), nbody 1.33 (1.39), nettle-aes 1.48 (1.58), nettle-sha256 1.17 (1.36),
+  nsichneu 1.86 (4.84), picojpeg 2.11 (2.64), qrduino 1.50 (1.85), sglib 1.53 (1.87), slre 1.26 (1.65), st 1.77
+  (1.85), statemate 1.30 (1.58), ud 1.15 (1.10), wikisort 3.98 (12.01), zbench 1.16 (1.34); geometric mean **1.526**
+  (main 1.922, phase 3 2.051).
+- Gate on 3e6de43: `gate full: PASS: 35 jobs on uu, bling, 85 records, 433869 passed, 9314 skipped; 8 min 17 s; tree
+  898ed9c877b8 (HEAD 3e6de43 + changes)` (the changes: untracked records in this ticket). Gate on 8f9239e: `PASS: 35
+  jobs …, 433867 passed, 9314 skipped; 6 min 42 s`.
+- Csmith (native, two parts of 200): 8f9239e (mid4-cs4, seeds 43000–43399) 166 + 167 agreed, 0 differed; e3ab251
+  (mid4-cs5, seeds 44000–44399): `csmith: 200 generated, 24 discarded, 176 agreed, 0 differed, 0 UBError, 0 crashed,
+  0 refused, 0 timed out` and `200 generated, 33 discarded, 167 agreed, 0 differed, …`.
+- Local on e3ab251: packages/mid 41, apps/c 173, apps/wasm 262; natively CoreMark 5/5, Embench 19/19, cJSON 22/22,
+  zlib 7/7, SQLite 4/4, Lua 8/8, QuickJS 8/8.
+
+### Why
+- Restoring what main did (not emitting what inlining made dead) is in 4a's brief; loop alignment in the emitter, the
+  general fix for layout luck, is the backend's.
+
+### What worked
+- sieve 2.15 → 1.57 with no change to its code.
+
+### What didn't work
+- My first e3ab251 gate, as above.
+
+### What I learned
+- Two of this phase's slowdowns (sieve; matmul's extra lea) were not in the passes' code but around them: where
+  functions land and what legalization adds after the optimizer.
+
+### What was tricky to build
+- Renumbering: function indices live in five places outside the IR's calls (module description, meta, per-function
+  meta.index the x86-64 backend matches on, func.addr's attrs, names).
+
+### What warrants a second pair of eyes
+- A program that reaches a function only through something other than calls, func.addr, exports, segments and start
+  would lose it; ctk-c has no other way.
+- huffbench went from 1.24 (1f2ac98) to 1.49 (e3ab251), still ahead of main's 1.87; the likeliest cause is Step 6's
+  rule that keeps loop-carried selects as branches. Not chased.
+
+### What should be done in the future
+- Phase 4b: loop-header alignment in the x86-64 emitter; quicksort (1.07 against 0.98): `(j - 1) + 1` folds to the
+  loop's previous j, so both are live at the exit and the back edge copies (LCSSA-aware reassociation or LSR), and
+  main walked the partition's pointers across the outer loop; fib (1.24 against 1.17): prologue on the leaf path.
+
+### Code review instructions
+- `git show e3ab251 3e6de43`; `packages/mid/src/opt/dead.ts`; `packages/mid/test/opt.test.ts` ("dead functions").
+
+### Technical details
+- Records: various/mid4-timing/mid4-k4.*, mid4-k6.*, mid4-p5.*; various/mid4-baselines/gate-8f9239e.*,
+  gate-e3ab251-fail.out, gate-3e6de43.*; various/mid4-csmith/summary-43*.json, summary-44*.json and logs.

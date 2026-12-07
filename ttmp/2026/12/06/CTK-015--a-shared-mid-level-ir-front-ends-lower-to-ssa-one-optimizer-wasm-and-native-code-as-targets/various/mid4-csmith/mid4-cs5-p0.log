@@ -1,0 +1,12 @@
+csmith batch: seeds 44000..44199, 4 jobs, engines native, rv32emu every 0, work /home/manuel/ctk-uu/results/mid4-cs5-p0
+  25/200 (55 s)
+  50/200 (128 s)
+  75/200 (210 s)
+  100/200 (323 s)
+  125/200 (399 s)
+  150/200 (480 s)
+  175/200 (546 s)
+  200/200 (617 s)
+
+csmith: 200 generated, 24 discarded, 176 agreed, 0 differed, 0 UBError, 0 crashed, 0 refused, 0 timed out (/home/manuel/ctk-uu/results/mid4-cs5-p0)
+  discarded: {"slow":21,"sanitizer":2,"ILP32":1}

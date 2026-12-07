@@ -12,6 +12,9 @@
   }
  ],
  "root": "zstd-1.6.0",
+ "patches": [
+  "ours:ctkc-force-inline.patch"
+ ],
  "include": [
   "lib",
   "lib/common"
@@ -457,7 +460,8 @@
  "notes": [
   "CTK-023 (rung 10). The library's sources (lib/common, compress, decompress, dictBuilder) compiled with each program, no libzstd.a; the defines are its Makefile's (XXH_NAMESPACE=ZSTD_, DEBUGLEVEL=0, ZSTD_LEGACY_SUPPORT=0, 1.6.0's default) plus ZSTD_DISABLE_ASM (huf_decompress_amd64.S is x86-64 assembly, also left out of the native gcc and clang builds that time zbench). No ZSTD_MULTITHREAD: WASI p1 has no threads. zstd's Makefiles are not run here.",
   "Oracles: our roundtrip.c (levels -5..19, the nine strategies, streaming, long-distance matching, a trained dictionary, damaged frames; one digest over every compressed frame, which gcc -O2 and clang -O2 natively give too: the full run's 468947ec, the small run's 2fe0e55c, and out.zst equal to the reference's); the zstd CLI (programs/) compressing at -19 (the .zst files equal the reference's and the native CLI's with --single-thread), --fast=3 to stdout, testing the golden-decompression vectors (-t) and refusing each golden-decompression-errors vector (exit 1); tests/fuzzer.c (its unit tests up to test105, then its fuzzer, seed 1, 100 iterations), tests/zstreamtest.c (its fuzzer, seed 1, 200 iterations), tests/decodecorpus.c (200 random valid frames, seed 1). Every run is also compared with gcc's and clang's native builds by CTK-023's scripts/03-native-oracle.ts.",
-  "Timed: our zbench.c, 8 MiB of generated text compressed at levels 1, 3 and 9 and decompressed, twice; run small (64 KiB once) for correctness."
+  "Timed: our zbench.c, 8 MiB of generated text compressed at levels 1, 3 and 9 and decompressed, twice; run small (64 KiB once) for correctness.",
+  "ctkc-force-inline.patch (CTK-015 phase 4c): lib/common/compiler.h gives FORCE_INLINE_ATTR its __attribute__((always_inline)) under ctk-c (__ctk_c__) as under __GNUC__, which ctk-c does not define. zstd's FORCE_INLINE_TEMPLATE functions (ZSTD_RowFindBestMatch, ZSTD_compressBlock_lazy_generic, ...) are templates specialized by constant arguments; gcc and clang see the attribute, and ctk-c's optimizer honours it (meta.alwaysInline). The code is otherwise unchanged; gcc's and clang's builds see the same text as before."
  ],
  "workarounds": [
   {

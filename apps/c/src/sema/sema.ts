@@ -21,7 +21,7 @@ import type { CaseLabel, FnAttrs, InitItem, StrLit, Sym, TExpr, TFunc, TStmt, TU
 import { bigToF32, constValue, wrapInt } from './const.ts';
 
 let symIds = 0;
-const noAttrs = (): FnAttrs => ({ exportName: null, importModule: null, importName: null, visibility: null, noinline: false, weak: false, alias: null, ctor: null });
+const noAttrs = (): FnAttrs => ({ exportName: null, importModule: null, importName: null, visibility: null, noinline: false, alwaysInline: false, weak: false, alias: null, ctor: null });
 
 function newSym(name: string, kind: Sym['kind'], type: CType, pos: Pos, storage: Sym['storage'], linkage: Sym['linkage']): Sym {
   return {
@@ -535,6 +535,7 @@ class Sema {
       else if (a.name === 'import_module') s.attrs.importModule = str;
       else if (a.name === 'import_name') s.attrs.importName = str;
       else if (a.name === 'noinline' || a.name === 'noipa') s.attrs.noinline = true;
+      else if (a.name === 'always_inline') s.attrs.alwaysInline = true;
       else if (a.name === 'weak') s.attrs.weak = true;
       else if (a.name === 'alias') {
         if (str === null) fail(a.pos, "the argument of __attribute__((alias)) must be a string");

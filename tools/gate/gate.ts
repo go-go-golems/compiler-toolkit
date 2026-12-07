@@ -430,5 +430,11 @@ async function main(): Promise<number> {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (!existsSync(REPO)) throw new Error(`no repository at ${REPO}`);
-  process.exitCode = await main();
+  try {
+    process.exitCode = await main();
+  } catch (e) {
+    // a usage error (an unknown host, a --suites pattern that names no suite): one line, not a stack, and a failure
+    process.stderr.write(`gate: ${e instanceof Error ? e.message : String(e)}\n`);
+    process.exitCode = 2;
+  }
 }

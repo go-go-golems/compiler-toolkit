@@ -171,6 +171,8 @@ export interface SelectOptions {
 /** the suites a tier takes, each on the host of each of its architectures */
 export function select(suites: Suite[], o: SelectOptions): Selection {
   const a = o.affected;
+  // a pattern that names no suite at all is a mistake, not an empty selection that passes
+  for (const p of o.only ?? []) if (!suites.some(s => matches(s.name, p))) throw new Error(`--suites ${p}: no such suite`);
   // a workspace's own tests also run when one of its Markdown files changed
   const ownTests = (s: Suite) => !!a && s.report === 'node-test' && s.workspaces.some(w => a.docs.has(w));
   const reaches = (s: Suite) => !a || a.all || s.workspaces.some(w => a.dirs.has(w)) || ownTests(s);
@@ -183,11 +185,12 @@ export function select(suites: Suite[], o: SelectOptions): Selection {
     // quick: tests of the workspaces changed themselves, type-checks of the others a change reaches
     return s.report === 'exit' ? reaches(s) : changedItself(s);
   });
+  // --suites first: only a test that will run may make a workspace's type-check redundant (PR #15 review)
+  if (o.only?.length) chosen = chosen.filter(s => o.only!.some(p => matches(s.name, p)));
   if (o.tier === 'quick') {
     const tested = new Set(chosen.filter(s => s.report !== 'exit').flatMap(s => s.workspaces));
     chosen = chosen.filter(s => s.report !== 'exit' || !s.workspaces.every(w => tested.has(w)));
   }
-  if (o.only?.length) chosen = chosen.filter(s => o.only!.some(p => matches(s.name, p)));
   const runs = new Map<string, { host: Host; suites: Suite[] }>();
   const notRun: { suite: string; why: string }[] = [];
   for (const s of chosen)

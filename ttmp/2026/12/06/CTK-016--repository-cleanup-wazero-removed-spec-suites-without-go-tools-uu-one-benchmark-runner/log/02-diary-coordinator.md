@@ -158,3 +158,42 @@ switching over only after those PRs merge."
 - One PR for phases 2 and 3 together (the user's "fewer PRs").
 - After they merge, CTK-017 switches over.
 - Run `tools/uu/setup.sh` on uu once no branch needs the old env.
+
+## Step 3: PR #15 (tools/gate) opened; its review finding fixed: `--suites` could select nothing and pass
+
+The gate agent finished the switch-over. On the user's go-ahead I pushed `ctk-017/gate` at 9a2c5cb and opened PR #15.
+CI passed on Node 22 and 24. The automated review raised one P2 finding, and it was real: in the quick tier, a workspace's
+type-check was dropped as redundant because its test suite was selected, and only then did `--suites` filter the test
+suite out. `--suites typecheck/apps/typed` on an apps/typed change therefore ran nothing and passed. That is a false
+green, the failure the gate exists to prevent. I fixed it myself (the gate agent was idle; a small change).
+
+### Prompt Context
+**User prompt (verbatim):** "ok, let me know ewhen the PR is open (1.)" and "do 2. as well"
+**Assistant interpretation:**
+- Open the gate's PR from its proven state.
+- Fold the coordinator's docs branch into it.
+- Address the review as for earlier PRs.
+**Inferred user intent:** Land the gate before phases 2 and 3, so they can use it.
+**Commit (code):** the commit after this entry, "tools/gate: --suites applies before redundant type-checks are dropped; …"
+
+### Evidence and commits
+- **The fix:**
+  - `select()` applies `--suites` before computing which workspaces' tests make their type-checks redundant;
+  - a `--suites` pattern that names no suite at all is refused ("no such suite") instead of becoming an empty run that passes;
+  - gate.ts turns such usage errors into one line on stderr with exit status 2. Before, it printed an uncaught stack.
+- **Checks:**
+  - **the reviewer's example:** `node tools/gate/gate.ts quick --changed apps/typed/src/index.ts --suites typecheck/apps/typed --dry-run` now lists `laptop typecheck/apps/typed`. The real run: "gate quick: PASS: 1 jobs on laptop, 1 records, 1 passed", exit 0;
+  - **a mistyped suite:** `--suites typecheck/apps/typd` gives "gate: --suites typecheck/apps/typd: no such suite", exit 2;
+  - **an unknown host:** `--hosts mars` gives "gate: unknown host mars (laptop, uu, bling)", exit 2;
+  - **tests:** `tools/gate` `npm test` 32 passed, 0 failed (select.test.ts gained the review's case and the typo case);
+  - **type-check:** `tsc -p tools/gate --noEmit` reports no errors.
+
+### Noteworthy decisions or failures
+**A check I first misread.** My first check of the typo case printed "exit 0". That was `tail`'s status in a pipe, not
+node's. Run without the pipe, it was 1, with a stack trace, which led to the one-line message.
+
+### Remaining requirements and next action
+- PR #15 waits for the user's merge.
+- After it merges, phase 3 merges main, switches to `npm run gate`, and ports phase 2's round-trip suites into
+  `tools/gate/suites.ts`.
+- A vault report for PR #15 is being written.

@@ -97,6 +97,14 @@ test('tiers: affected follows the workspaces; quick tests what changed and type-
   assert.deepEqual(names(select(SUITES, { tier: 'quick', affected: readme, hostOf: { x64: HOSTS['laptop']! } }), 'laptop'), ['test/apps/wasm']);
   // a suite filter by prefix or glob
   assert.ok(matches('spec/native-checked', 'spec') && matches('corpus/torture/interp', 'corpus/*/interp') && !matches('spec2', 'spec'));
+  // PR #15 review: --suites applies before the type-checks a workspace's tests make redundant, so naming a changed
+  // workspace's type-check runs it instead of selecting nothing
+  const typed = affected(WS, ['apps/typed/src/index.ts']);
+  const laptop = { x64: HOSTS['laptop']! };
+  assert.deepEqual(names(select(SUITES, { tier: 'quick', affected: typed, hostOf: laptop, only: ['typecheck/apps/typed'] }), 'laptop'), ['typecheck/apps/typed']);
+  assert.deepEqual(names(select(SUITES, { tier: 'quick', affected: typed, hostOf: laptop }), 'laptop'), ['test/apps/typed']);
+  // a pattern that names no suite is refused, not an empty run that passes
+  assert.throws(() => select(SUITES, { tier: 'quick', affected: typed, hostOf: laptop, only: ['typecheck/apps/typd'] }), /no such suite/);
 });
 
 const repo = new URL('../../..', import.meta.url).pathname;

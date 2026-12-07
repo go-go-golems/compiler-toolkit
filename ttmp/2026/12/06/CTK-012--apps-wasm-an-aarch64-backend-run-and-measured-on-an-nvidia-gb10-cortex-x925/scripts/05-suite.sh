@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Replaced by tools/gate (CTK-017): `npm run gate -- full --hosts bling` runs these suites on bling, counts checked.
 # 05-suite.sh — the whole AArch64 correctness suite against bling, in one command from this machine:
 #   1. sync this worktree to bling:~/ctk-arm64/ct (01-bling.sh);
 #   2. npm test there (both test modes; the native tests run AArch64 code there);

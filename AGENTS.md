@@ -46,8 +46,10 @@ several targets, and freezing one target's output blocks improvements for all of
   and spec suites at their current counts, differential tests against a reference, benchmark and example checksums.
 - **Reported, not gated:** speed and size, measured with the app's documented protocol and recorded in the diary. A
   slowdown is a finding to explain.
-- **Where:** the gates run on uu with `tools/uu/gates.sh` (counts in `tools/uu/gates.expected`); timed runs go
-  through `tools/bench/uu.sh` on uu's reserved CPU, never on the laptop. `tools/uu/README.md` is the protocol.
+- **Where:** `npm run gate -- full` runs every gate at once on uu (x86-64) and bling (AArch64), from any worktree
+  ([`tools/gate`](tools/gate); the expected counts are in `tools/gate/suites.ts`); `npm run gate` alone is the quick
+  check on the laptop. Timed runs go through `tools/bench/uu.sh` on uu's reserved CPU, never on the laptop.
+  `tools/uu/README.md` is uu's protocol.
 - **Which outputs changed** is a diagnostic, never a requirement.
 
 ## Refactors: the end result is gated, not each step

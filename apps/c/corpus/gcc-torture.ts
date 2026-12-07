@@ -1,5 +1,5 @@
-// 13-gcc-torture.ts — GCC's C torture execution tests (gcc.c-torture/execute/*.c) compiled by ctk-c with its C
-// library and run on the interpreter and/or natively (11-corpus.ts). A test passes when it exits with 0; it reports
+// gcc-torture.ts — GCC's C torture execution tests (gcc.c-torture/execute/*.c) compiled by ctk-c with its C
+// library and run on the interpreter and/or natively (corpus.ts). A test passes when it exits with 0; it reports
 // a wrong result by calling abort() (ctk-c's library: exit status 134 without a trap message), and some by exit(1).
 // The corpus is untrusted input: read and compiled, never executed or copied.
 //
@@ -13,13 +13,16 @@
 // (ctk-c says so), GCC-only (needs GCC's optimizer: link_error), and other.
 //
 //   node --conditions=ctk-source --stack-size=4000 <this file> [--engines interp,native] [--jobs 4] [--dir DIR]
-//        [--work DIR] [--out FILE.json] [--compile-only] [--list KIND] [names…]
+//        [--work DIR] [--out FILE.json] [--json RECORDS.json] [--compile-only] [--list KIND] [names…]
+//
+// --json writes one record per engine for tools/gate (schema ctk-records/1): passed, failed (every other outcome of
+// the tests for this target, compile errors included), skipped (the tests not for this target), the outcomes by kind.
 
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { compileAll, outcomeOf, runEngine, tally, THIRD_PARTY } from './11-corpus.ts';
-import type { Engine, Outcome, Program } from './11-corpus.ts';
+import { compileAll, outcomeOf, runEngine, tally, THIRD_PARTY } from './corpus.ts';
+import type { Engine, Outcome, Program } from './corpus.ts';
 
 const argv = process.argv.slice(2);
 const opt = (f: string, d: string) => (argv.includes(f) ? argv[argv.indexOf(f) + 1] : d);
@@ -28,7 +31,8 @@ const work = opt('--work', join(tmpdir(), 'ctk-gcc-torture'));
 const out = opt('--out', join(work, 'results.json'));
 const jobs = Math.min(4, Number(opt('--jobs', '4')));
 const engines = (argv.includes('--compile-only') ? '' : opt('--engines', 'interp')).split(',').filter(Boolean) as Engine[];
-const valued = new Set(['--dir', '--work', '--out', '--jobs', '--engines', '--list']);
+const json = opt('--json', '');
+const valued = new Set(['--dir', '--work', '--out', '--jobs', '--engines', '--list', '--json']);
 const names = argv.filter((a, i) => !a.startsWith('--') && !valued.has(argv[i - 1]));
 
 // ------------------------------------------------------------------ DejaGnu directives
@@ -193,4 +197,12 @@ if (list || !engines.length) {
     const o = results[m.name].compile;
     if (o.kind !== 'pass' && (!list || o.detail.startsWith(list))) console.log(`  ${m.name}  ${o.detail.slice(0, 200)}`);
   }
+}
+if (json) {
+  const records = engines.map(engine => {
+    const outcomes = mods.map(m => results[m.name][engine]);
+    const passed = outcomes.filter(o => o.kind === 'pass').length;
+    return { key: engine, passed, failed: outcomes.length - passed, skipped: Object.keys(skipped).length, detail: tally(outcomes.map(o => ({ kind: cause(o) as Outcome['kind'], detail: '' }))) };
+  });
+  writeFileSync(json, JSON.stringify({ schema: 'ctk-records/1', runner: 'gcc-torture', records }, null, 1));
 }

@@ -3,7 +3,8 @@
 //   node tools/bench/bench.ts build  [selection]            build what a run of the selection needs, and stop
 //   node tools/bench/bench.ts run    [selection] [options]  build (unless --no-build), run, write FILE.json/.md/.csv
 //   node tools/bench/bench.ts check  [selection]            each build once, one call, results against the baseline's:
-//                                                           the correctness gate (tools/uu/gates.sh); nothing timed
+//                                                           the correctness gate (tools/gate); nothing timed;
+//                                                           --json FILE writes one record per build (ctk-records/1)
 //   node tools/bench/bench.ts report FILE.json… [--baseline B] [--md FILE] [--csv FILE]
 //                                                           the tables of results files; several: their rounds together
 // selection:
@@ -60,13 +61,15 @@ export interface Options {
   files: string[];
   md: string | null;
   csv: string | null;
+  /** check: the records for tools/gate */
+  json: string | null;
 }
 
 export function parseArgs(argv: readonly string[]): Options {
   const o: Options = {
     cmd: argv[0] ?? '', kernels: [], programs: null, builds: null, engines: ['host'], extras: [], work: join(HERE, 'out'),
     rounds: 3, calls: 9, warmup: 1, baseline: 'clang', label: '', out: null, build: true, div: 8, jobs: 4, offline: false,
-    files: [], md: null, csv: null,
+    files: [], md: null, csv: null, json: null,
   };
   let workloads = ['kernels'];
   const int = (v: string | undefined, f: string, min: number) => {
@@ -98,6 +101,7 @@ export function parseArgs(argv: readonly string[]): Options {
       case '--out': o.out = resolve(takes() ?? ''); break;
       case '--md': o.md = resolve(takes() ?? ''); break;
       case '--csv': o.csv = resolve(takes() ?? ''); break;
+      case '--json': o.json = resolve(takes() ?? ''); break;
       case '--div': o.div = int(takes(), a, 1); break;
       case '--jobs': o.jobs = int(takes(), a, 1); break;
       case '--no-build': o.build = false; break;
@@ -346,6 +350,20 @@ function write(o: Options, r: Results): void {
   log(`wrote ${json} (and .md, .csv)`);
 }
 
+/** a check's records for tools/gate (schema ctk-records/1): per build and engine, the cells equal to the expected result and the others */
+export function checkRecords(r: Results): { schema: 'ctk-records/1'; runner: string; records: { key: string; passed: number; failed: number; skipped: number; detail: Record<string, unknown> }[] } {
+  const keys = [...new Set(r.cells.map(c => `${c.build}${c.engine === 'host' ? '' : `@${c.engine}`}`))];
+  return {
+    schema: 'ctk-records/1',
+    runner: 'bench check',
+    records: keys.map(key => {
+      const cells = r.cells.filter(c => `${c.build}${c.engine === 'host' ? '' : `@${c.engine}`}` === key);
+      const bad = cells.filter(c => !c.ok);
+      return { key, passed: cells.length - bad.length, failed: bad.length, skipped: 0, detail: { wrong: bad.map(c => `${c.workload}: ${c.error ?? `${c.checksum}, expected ${c.expected}`}`) } };
+    }),
+  };
+}
+
 async function main(argv: readonly string[]): Promise<number> {
   if (argv[0] === 'p4model-worker') {
     const [, work, build, k, div] = argv;
@@ -365,6 +383,7 @@ async function main(argv: readonly string[]): Promise<number> {
       if (o.cmd === 'check') {
         for (const c of bad) log(`WRONG: ${c.workload} ${c.build} ${c.engine}: ${c.error ?? `${c.checksum}, expected ${c.expected}`}`);
         log(`check: ${r.cells.length - bad.length} of ${r.cells.length} cells equal ${o.baseline}'s results (${r.config.workloads.length} workloads × ${r.config.builds.length} builds)`);
+        if (o.json) writeFileSync(o.json, JSON.stringify(checkRecords(r), null, 1));
       } else process.stdout.write(renderMarkdown(r));
       return bad.length ? 1 : 0;
     }

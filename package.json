@@ -7,13 +7,15 @@
   "workspaces": [
     "packages/*",
     "apps/*",
-    "tools/bench"
+    "tools/bench",
+    "tools/gate"
   ],
   "engines": {
     "node": ">=22.18"
   },
   "scripts": {
     "test": "npm test --workspaces --if-present",
-    "build": "npm run build --workspaces --if-present"
+    "build": "npm run build --workspaces --if-present",
+    "gate": "node tools/gate/gate.ts"
   }
 }

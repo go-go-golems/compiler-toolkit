@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Replaced by tools/gate (CTK-017): `npm run gate -- full --hosts bling` runs these suites on bling, counts checked.
 # 06-a64-suite.sh — CTK-012's AArch64 suite (its scripts/05-suite.sh) on bling, for a tree with CTK-016's tooling:
 # the spec data is a pinned download (`npm run spec:fetch`, into ~/ctk-arm64/_third_party) instead of wazero's Go
 # checkout, and the benchmark checksums are tools/bench's `check` (it builds for AArch64 on an arm64 host) instead of

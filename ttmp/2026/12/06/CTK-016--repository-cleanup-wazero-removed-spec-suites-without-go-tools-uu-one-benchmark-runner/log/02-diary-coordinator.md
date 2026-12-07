@@ -366,3 +366,24 @@ Reply on the review threads, if the user wants that (not done: replies on GitHub
 
 ### Technical details
 The run record is `tools/gate/out/runs/mid-p4a-20261207-100902-f232.json`, in the mid-p4a worktree.
+
+## Step 7: PR #17 opened; its CI lacked wasi-libc's sources
+
+PR #17 (CTK-018 wasi-libc and CTK-019 Doom, branch `ctk-018/libc-doom`) was opened after the user's "yes". GitHub CI then
+failed on both Node versions. All 107 failures were one error: "Error: no wasi-libc-wasi-sdk-34 in
+/home/runner/work/compiler-toolkit/_third_party/wasi-libc-wasi-sdk-34: run `npm run libc:fetch -w apps/c`". The gate on uu
+and bling passed because their third-party directories already held the extraction. The CI workflow fetched only the
+spec data. It now also runs `npm run libc:fetch -w apps/c`, which downloads wasi-libc, libc-test and compiler-rt, each
+pinned by its sha256.
+
+### Evidence and commits
+- **The failed run:** https://github.com/go-go-golems/compiler-toolkit/actions/runs/47813066245.
+- **The error count:** `gh run view --log-failed`, grepped per error: 107 times "no wasi-libc-wasi-sdk-34", nothing else.
+- **The fix:** the commit that adds the fetch step to `.github/workflows/test.yml`.
+
+### Noteworthy decisions or failures
+A host the gate doesn't cover, CI, missed data the gate's hosts had. The gate checks a suite's `data` before it runs,
+but `npm test`'s own use of the library has no such declaration.
+
+### Remaining requirements and next action
+CI green on PR #17, then the user's merge.

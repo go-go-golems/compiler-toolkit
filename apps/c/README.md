@@ -605,7 +605,9 @@ gcc; ctk-c's build runs on interp and native (and rv32emu every tenth seed), and
 checksums differ from gcc's, and as `ub` when the interpreter reports a `UBError` (a wrong fact: the programs have no
 undefined behaviour). At CTK-015 phase 3's end, seeds 30000-30649: 650 generated, 536 compared, 0 differences, 0
 `UBError`s (114 discarded: gcc's build too slow, a sanitizer finding, ILP32). The one difference on the way was
-`#pragma pack`, which ctk-c ignored before.
+`#pragma pack`, which ctk-c ignored before. With wasi-libc (CTK-018, natively only, the user's default), seeds
+40000-40399: 400 generated, 341 compared, 0 differences, none refused or crashed (59 discarded: 42 slow, 16 sanitizer,
+1 ILP32).
 
 Wrong code these corpora found in ctk-c, all fixed with a regression test: a register-allocation failure in apps/wasm's
 backend on jumps that pass many spilled values, `va_arg` of structs, unsigned enums, falling off the end of a

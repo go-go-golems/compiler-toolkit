@@ -223,14 +223,15 @@ const benchSuite: Suite = {
 /** per project: its minutes on uu per engine (the harness runs at most 4 of a project's runs at once; native: the
  * build and the runs; interp and rv32emu: their runs' total; both from CTK-015 phase 3's last ladder on uu,
  * 2026-12-07), and the counts it must keep, per engine (`ref` is the reference build, which runs with the native suite:
- * lua and lua-T have none, clang's setjmp; two of Embench's fail to build with it). The counts are CTK-011's last runs'.
+ * lua and lua-T have none, clang's setjmp). The counts are CTK-011's last runs'.
  * A project without an entry runs with the defaults and no minimum. */
 const REALWORLD: Record<string, { minutes?: Record<string, number>; expect?: Record<string, number> }> = {
   cjson: { minutes: { native: 0.4, interp: 1, rv32emu: 1 }, expect: { interp: 22, native: 22, rv32emu: 22, ref: 22 } },
   // CoreMark (-fwrapv-pointer) and Embench (-fwrapv; huffbench also -fwrapv-pointer) compiled as their authors intend,
   // so the interpreter, which checks C's facts, runs them all (CTK-015 phase 3)
   coremark: { minutes: { native: 0.2, interp: 0.2, rv32emu: 0.3 }, expect: { interp: 5, native: 5, rv32emu: 5, ref: 5 } },
-  embench: { minutes: { native: 0.2, interp: 0.6, rv32emu: 0.5 }, expect: { interp: 19, native: 19, rv32emu: 19, ref: 17 } },
+  // ref 19 since CTK-018: the reference links compiler-rt's builtins, so aha-mont64 and cubic (__multi3) build
+  embench: { minutes: { native: 0.2, interp: 0.6, rv32emu: 0.5 }, expect: { interp: 19, native: 19, rv32emu: 19, ref: 19 } },
   lua: { minutes: { native: 0.6, interp: 28, rv32emu: 11 }, expect: { interp: 33, native: 8, rv32emu: 33, ref: 5 } },
   quickjs: { minutes: { native: 0.4, interp: 15, rv32emu: 20 }, expect: { interp: 8, native: 8, rv32emu: 8, ref: 8 } },
   sqlite: { minutes: { native: 1, interp: 6, rv32emu: 7 }, expect: { interp: 3, native: 4, rv32emu: 4, ref: 5 } },

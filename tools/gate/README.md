@@ -1,0 +1,105 @@
+# tools/gate: does this tree pass?
+
+One command answers it, from any worktree, on the laptop, on uu.local (x86-64) and on bling (AArch64):
+
+```sh
+npm run gate                      # quick: on the laptop, what a change reaches (type-checks) and the tests of what it changed
+npm run gate -- affected          # the suites a change reaches, on their hosts (uu for x86-64, bling for AArch64)
+npm run gate -- full              # every suite on every host: what a pull request needs
+npm run gate -- full --md -       # … and a Markdown block for the diary or the pull request
+npm run gate -- full --with realworld          # the real-world ladder too (opt-in: about 20 minutes)
+npm run gate -- full --hosts uu --suites spec  # some suites, on some hosts
+npm run gate -- full --dry-run    # what would run where
+```
+
+It prints a line per suite as it goes, then a summary and every failure, writes the run record to
+`tools/gate/out/runs/<id>.json` (the logs and records of each host beside it, in `<id>/<host>/`), and exits 0 only
+when every selected suite ran and passed. The options are at the top of `gate.ts`.
+
+## What it checks: suites (`suites.ts`)
+
+A suite is data: a command (an argv array and a directory), how it reports, the architectures it is checked on, the
+CPUs it keeps busy and its expected minutes, its timeout, the workspaces whose code it runs, the data it reads, and
+its **expectations**: per record key, the minimum that must pass (by architecture where they differ). These are what
+`tools/uu/gates.expected` held. Raise a count when a change makes more pass; a lower count is a regression to explain
+in the commit that lowers it.
+
+| suite | what | where |
+|---|---|---|
+| `test/<workspace>` | the workspace's own `npm test` (its type-check, then its tests in the checks modes its script runs): records `checks-off`, `checks-on` | x64; `test/apps/wasm` on arm64 too |
+| `typecheck/<workspace>` | `npm run check` (the quick tier only) | x64 |
+| `spec/interp`, `spec/rv32`, `spec/rv32-emu` | the WebAssembly spec suites v1 and v2 on the interpreter, through the RV32 legalization, on the RV32 emulator | x64 |
+| `spec/native`, `spec/native-checked` | the same compiled by the machine's own backend, plain and with bounds checks | x64 and arm64 |
+| `corpus/c-testsuite/<engine>`, `corpus/torture/<engine>` | c-testsuite and GCC's torture tests compiled by ctk-c, on interp, native and rv32emu (`apps/c/corpus`) | x64 |
+| `bench` | `tools/bench check`: every build of every kernel against clang's checksum | x64 and arm64 |
+| `realworld` | the real-world ladder (`apps/c/realworld`): one record per project and engine; opt-in | x64 |
+
+## Records and verdicts
+
+Every runner writes **records** (`records.ts`, schema `ctk-records/1`): one per measured thing, `{ key, passed,
+failed, skipped, detail }`, into the file the gate names with `--json` (spec, corpus, bench, real-world runners) or,
+for `npm test`, through the `node:test` reporter `reporter.ts`, which the gate adds through `NODE_OPTIONS` and which
+appends one record per `node --test` run, keyed by its checks mode. The gate never reads a count out of a log.
+
+A suite on a host **fails** (`verdict.ts`) when its job exits non-zero, is killed or times out, or could not start;
+when it wrote no records (it crashed, or its data was missing), whatever its exit status; when an expected key has no
+record; when a key passed fewer than its minimum; when a key has a failure, unless the suite says why its failures
+are allowed (a corpus has programs ctk-c refuses: there the minimum is the gate). Skips are reported with the counts,
+never counted as passes.
+
+## How a run works
+
+1. **Selection** (`select.ts`): the tier's suites, each on the host of each of its architectures (`hosts.ts`).
+   *quick* and *affected* compare the tree with `--base` (default `origin/main`, from the merge base), untracked files
+   included. A change in a workspace reaches it and every workspace that depends on it (the `package.json`
+   dependencies, transitively); a change under `ttmp/` or to a Markdown file reaches nothing; any other change
+   (`tools/uu`, the root `package.json` or lockfile …) reaches everything. Nothing traces which files a run reads:
+   a wrong impact graph would be a new source of false greens. `full` runs everything, and a pull request is gated on
+   `full`.
+2. **The copy** (remote hosts): exactly the tree's files (`git ls-files`, tracked and untracked, not ignored) into a
+   directory of the run's own, `<root>/gate-<run>/tree`, by rsync. The laptop runs in the worktree itself.
+3. **The agent** (`agent.ts`): the driver starts `node tools/gate/agent.ts` in the tree (over ssh: one constant
+   command; the only data is the plan, one JSON line on stdin) and reads its events, JSON lines on stdout. When stdin
+   ends (the driver stopped or lost the connection), the agent stops every job and exits.
+4. **The cache** (`cache.ts`): a suite that passed on the same tree (its git tree hash with every uncommitted and
+   untracked file), the same suite definition and the same toolchain (node, npm, cc, clang, gcc) on that host is
+   reported as cached, not run. `--no-cache` runs it all the same.
+5. **The queue** (`lock.ts`): a host has slots, each a CPU list; the agent takes a free one (flock: released when the
+   agent exits, however it exits) or waits and says who holds them, then pins itself and so every job to its slot's
+   CPUs. uu has two slots of 12 CPUs (cores 0-5 and 6-11 with their SMT siblings; 12-15/28-31 stay reserved for
+   timing), bling one of 4 (cores 0-3), the laptop one of 4. A gate run inside another's job (the gate's own tests)
+   shares that run's slot.
+6. **Preparation**: `node_modules` (in a copy: `npm ci`, whose result the host keeps per lockfile hash, platform and
+   node version, so the next run copies it; in place: checked against `package-lock.json`), the spec suite's data
+   (`apps/wasm/src/spec/data.ts`: the pinned archive by its sha256, the extraction's file counts), and each suite's
+   data directories under `$CTK_THIRD_PARTY`. A failed step fails the jobs that need it, with its message.
+7. **The jobs** (`schedule.ts`, `proc.ts`): packed into the host's budget, longest first; a later job starts early
+   only when it cannot delay the first waiting one (EASY backfilling). Each runs in a process group of its own with
+   its timeout (killed as a group: SIGTERM, then SIGKILL), its output in `logs/`, its records in `records/`, its
+   temporary files in the run's `tmp/`.
+8. **The end**: the copy, `work/` and `tmp/` are removed (`--keep` keeps them); logs and records come back to
+   `tools/gate/out/runs/<id>/<host>/`; run directories older than 3 days are removed from the host.
+
+## Hosts (`hosts.ts`)
+
+| host | how | root | budget |
+|---|---|---|---|
+| `laptop` | this machine, in the worktree | `~/.cache/ctk-gate` (locks) | 4 CPUs (0-3), no timing |
+| `uu` | `manuel@uu.local`, `~/ctk-uu/env` sourced (tools/uu/README.md) | `~/ctk-uu` | 12 CPUs per slot, two slots |
+| `bling` | `manuel@bling.local` | `~/ctk-arm64` | 4 CPUs (0-3), one slot |
+
+The corpora are read from `$CTK_THIRD_PARTY` on the host (`~/ctk-uu/_third_party` on uu); a missing corpus fails its
+suites before they start, naming the path.
+
+## Tests
+
+`npm test` here: the unit tests (records, verdicts, the reporter's counting, packing, affected selection, the tree
+hash and the cache key), fault injection with fake runners (`test/fixtures/fake-runner.ts`: a runner that dies, one
+that writes nothing or garbage, a failing test, a count below expectation, a timeout whose grandchild must die,
+missing data, missing spec data, missing `node_modules`, an unreachable host, the driver going away; each must fail
+with a clear message) and one end-to-end quick run on this repository.
+
+## History
+
+The gate replaced `tools/uu/gates.sh`, `gates.expected` and `sync.sh` (CTK-016) and the ticket suite scripts
+(CTK-012's `05-suite.sh`, CTK-015's `06-a64-suite.sh`), CTK-017. Its design: `ttmp/2026/12/06/CTK-017--*/design-doc/`.

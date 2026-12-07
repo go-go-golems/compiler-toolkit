@@ -53,11 +53,20 @@ export function specDir(suite: 'v1' | 'v2'): string {
   return dir;
 }
 
-/** download (unless there), check and extract the data; returns what happened, one line each */
+/** download (unless there), check and extract the data; returns what happened, one line each. An extraction that is
+ * there already is checked against the files it must hold (a partial or altered one throws, saying what to remove). */
 export function fetchSpecData(): string[] {
   const log: string[] = [];
   const root = specRoot();
-  if (existsSync(root)) return [`extracted already: ${root}`];
+  if (existsSync(root)) {
+    for (const suite of ['v1', 'v2'] as const) {
+      const dir = join(root, suite);
+      const n = existsSync(dir) ? readdirSync(dir).length : 0;
+      if (n !== SPEC_DATA.files[suite] && !process.env['CTK_SPEC_DIR'])
+        throw new Error(`${dir}: ${n} files, expected ${SPEC_DATA.files[suite]}: remove ${root} and fetch again`);
+    }
+    return [`extracted already: ${root}`];
+  }
   const archives = join(thirdParty(), 'archives');
   mkdirSync(archives, { recursive: true });
   const file = join(archives, SPEC_DATA.archive);

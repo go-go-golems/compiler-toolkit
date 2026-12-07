@@ -173,8 +173,10 @@ export interface Run {
   finished: string;
   ms: number;
   tree: { hash: string | null; head: string | null; dirty: boolean; worktree: string; changed?: string[] };
-  /** the suites asked for that were not run, and why */
+  /** the suites the tier takes that had no host in this run (a failure), and why */
   notRun: { suite: string; why: string }[];
+  /** the suites left out because --hosts named no host of their architecture (not a failure) */
+  leftOut?: { suite: string; arch: string }[];
   hosts: HostRun[];
   jobs: JobRun[];
   records: GateRecord[];

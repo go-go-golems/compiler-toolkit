@@ -28,14 +28,14 @@ const TESTS: TestSpec[] = [
   { ws: 'packages/toolkit', expect: { 'checks-off': at(36), 'checks-on': at(36) } },
   { ws: 'packages/mid', expect: { 'checks-off': at(9), 'checks-on': at(9) } },
   { ws: 'packages/rv32', expect: { 'checks-off': at(43) } },
-  { ws: 'apps/c', expect: { 'checks-off': at(248), 'checks-on': at(248) }, jobs: 6, minutes: 3 },
+  { ws: 'apps/c', expect: { 'checks-off': at(248), 'checks-on': at(248) }, jobs: 4, minutes: 3 },
   { ws: 'apps/query', expect: { 'checks-off': at(36), 'checks-on': at(4) } },
   { ws: 'apps/tensor', expect: { 'checks-on': at(31) }, minutes: 0.5 },
   { ws: 'apps/typed', expect: { 'checks-off': at(35) } },
   // AArch64 runs two more native tests than x86-64 does (the a64 backend's own, which need an AArch64 machine)
   { ws: 'apps/wasm', expect: { 'checks-off': byArch({ x64: 255, arm64: 257 }), 'checks-on': byArch({ x64: 255, arm64: 257 }) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 1 },
   { ws: 'tools/bench', expect: { 'checks-off': at(4) } },
-  { ws: 'tools/gate', expect: { 'checks-off': at(26) }, minutes: 0.5 },
+  { ws: 'tools/gate', expect: { 'checks-off': at(27) }, minutes: 0.5 },
 ];
 
 const testSuites: Suite[] = TESTS.map(t => ({

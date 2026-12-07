@@ -50,6 +50,7 @@ export function summary(run: Run): string {
   const L: string[] = [];
   for (const r of R) L.push(`${r.status.padEnd(6)} ${r.host.padEnd(wh)}  ${r.suite.padEnd(ws)}  ${r.counts}  ${r.time}`);
   for (const n of run.notRun) L.push(`${'—'.padEnd(6)} ${''.padEnd(wh)}  ${n.suite.padEnd(ws)}  not run: ${n.why}`);
+  if (run.leftOut?.length) L.push(`(left out by --hosts: ${run.leftOut.length} suite runs for ${[...new Set(run.leftOut.map(l => l.arch))].join(', ')})`);
   for (const h of run.hosts) if (h.error) L.push(`HOST   ${h.host}: ${h.error}`);
   const bad = run.verdicts.filter(v => !v.ok);
   if (bad.length) {
@@ -80,6 +81,7 @@ export function markdown(run: Run): string {
   L.push('', '| | host | suite | records | time |', '|---|---|---|---|--:|');
   for (const r of rows(run)) L.push(`| ${r.status} | ${r.host} | ${r.suite} | ${cell(r.counts)} | ${cell(r.time)} |`);
   for (const n of run.notRun) L.push(`| — | | ${n.suite} | not run: ${cell(n.why)} | |`);
+  if (run.leftOut?.length) L.push('', `Left out by \`--hosts\`: ${run.leftOut.length} suite runs for ${[...new Set(run.leftOut.map(l => l.arch))].join(', ')}.`);
   const bad = run.verdicts.filter(v => !v.ok);
   if (bad.length) L.push('', '**Failures:**', '', ...bad.map(v => `- ${cell(v.message.split('\n')[0]!)}`));
   return `${L.join('\n')}\n`;

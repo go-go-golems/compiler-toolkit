@@ -273,7 +273,12 @@ export async function runGate(o: GateOptions): Promise<Run> {
   const local = join(outDir, 'runs', id);
   if (aff) log(`changed: ${changed!.length} files${aff.all ? ` (outside the workspaces: ${aff.outside.slice(0, 3).join(', ')}${aff.outside.length > 3 ? ', …' : ''}: everything)` : `; workspaces ${[...aff.direct].join(', ') || 'none'}, reaching ${[...aff.dirs].join(', ') || 'none'}`}`);
   log(`gate ${o.tier}: tree ${tree?.hash.slice(0, 12) ?? '(no git)'}${tree ? ` (HEAD ${tree.head}${tree.dirty ? ' + changes' : ''})` : ''}; ${sel.runs.map(r => `${r.host.name}: ${r.suites.length} suites`).join(', ') || 'nothing to run'}; run ${id}`);
+  // with --hosts, suites of an architecture none of the named hosts has are left out, as asked; otherwise a suite
+  // without a host is a failure
+  const leftOut = o.hostNames?.length ? sel.notRun.map(n => ({ suite: n.suite, arch: /no (\w+) host/.exec(n.why)?.[1] ?? '?' })) : [];
+  if (leftOut.length) sel.notRun = [];
   for (const n of sel.notRun) log(`not run: ${n.suite} (${n.why})`);
+  if (leftOut.length) log(`left out (--hosts ${o.hostNames!.join(',')}): ${leftOut.length} suite runs for ${[...new Set(leftOut.map(l => l.arch))].join(', ')}`);
   if (o.dryRun) {
     for (const r of sel.runs) for (const s of r.suites) log(`  ${r.host.name.padEnd(6)} ${s.name}  (${s.jobs} CPUs, ~${s.minutes} min)`);
   }
@@ -303,6 +308,7 @@ export async function runGate(o: GateOptions): Promise<Run> {
     ms: Date.now() - t0,
     tree: { hash: tree?.hash ?? null, head: tree?.head ?? null, dirty: tree?.dirty ?? false, worktree: o.repo, ...(changed ? { changed } : {}) },
     notRun: sel.notRun,
+    ...(leftOut.length ? { leftOut } : {}),
     hosts: outcomes.map(x => x.hr),
     jobs,
     records,

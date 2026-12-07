@@ -30,3 +30,13 @@ test('quick, end to end: a change to apps/typed runs its tests and passes', asyn
   assert.ok(Object.keys(r.detail!['files'] as object).length > 1);
   assert.match(summary(run), /gate quick: PASS: 1 jobs on laptop/);
 });
+
+test('--hosts leaves out the suites of the other architectures without failing; without it they fail', async () => {
+  const dry = await runGate({ repo: REPO, tier: 'full', hostNames: ['bling'], dryRun: true, out: join(tmp, 'out') });
+  assert.deepEqual(dry.notRun, []);
+  assert.ok(dry.leftOut!.length > 10 && dry.leftOut!.every(l => l.arch === 'x64'));
+  const noArm = { laptop: HOSTS['laptop']!, uu: HOSTS['uu']! };
+  const missing = await runGate({ repo: REPO, tier: 'full', hosts: noArm, dryRun: true, out: join(tmp, 'out') });
+  assert.deepEqual(missing.notRun.map(n => n.suite).sort(), ['bench', 'spec/native', 'spec/native-checked', 'test/apps/wasm']);
+  assert.equal(missing.verdict, 'fail');
+});

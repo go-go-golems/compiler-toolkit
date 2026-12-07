@@ -6,11 +6,11 @@
 //   interp   mid's interpreter (apps/wasm's): this file run as `corpus.ts --interp PROGRAM.mid ARGV0` (runWasi);
 //            it checks the facts ctk-c states, and a program that breaks one (C's undefined behaviour: signed
 //            overflow, pointer arithmetic out of its object) stops with mid's UBError: exit 70, "UBError: …" on stderr
-//   native   apps/wasm's native backend from mid (assembler text here, cc links it with the runtime), apps/c's native
+//   native   ctk-backend's native backend from mid (assembler text here, cc links it with the runtime), apps/c's native
 //            WASI host
-//   rv32emu  apps/wasm's RV32 backend on packages/rv32's emulator (apps/c/src/rv32emu.ts): this file run as
+//   rv32emu  ctk-backend's RV32 backend on packages/rv32's emulator (apps/c/src/rv32emu.ts): this file run as
 //            `corpus.ts --rv32emu PROGRAM.mid ARGV0` (C3)
-//   v8       the program as a Wasm binary (ctk-c's wasmBinary: mid through apps/wasm's structurizer) on Node's own
+//   v8       the program as a Wasm binary (ctk-c's wasmBinary: mid through ctk-backend's structurizer) on Node's own
 //            WebAssembly engine with node:wasi: this file run as `corpus.ts --v8 PROGRAM.mid DIR ARGV0`, DIR a
 //            fresh directory. Not one of the gates' engines; it checks the Wasm output (CTK-015 phase 3).
 //
@@ -34,7 +34,7 @@ import { hosted } from '../libc/library.ts';
 import { memFS, runWasi } from '../src/wasi.ts';
 import { runRv32Emu } from '../src/rv32emu.ts';
 import { readProgram, writeProgram } from '../src/midfile.ts';
-import { compileMid } from '@go-go-golems/ctk-wasm';
+import { compileMid } from '@go-go-golems/ctk-backend';
 import { linkArgs } from '@go-go-golems/ctk-wasm/native';
 
 const here = dirname(fileURLToPath(import.meta.url));

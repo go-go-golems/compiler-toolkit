@@ -3,9 +3,9 @@
 //
 //   interp   mid's interpreter (apps/wasm's; src/wasi.ts), in a child process that reads the program (midfile.ts): the
 //            run's directory loaded into a MemFS and written back after the run (memdir.ts)
-//   native   apps/wasm's native backend, the program compiled to a shared object once, run by native/wasi-host.c with
+//   native   ctk-backend's native backend, the program compiled to a shared object once, run by native/wasi-host.c with
 //            --dir (openat2 confined)
-//   rv32emu  apps/wasm's RV32 backend on packages/rv32's emulator, in a child process, with a MemFS as interp
+//   rv32emu  ctk-backend's RV32 backend on packages/rv32's emulator, in a child process, with a MemFS as interp
 //   v8       ctk-c's program emitted as Wasm (wasmBinary, once per program; with --roundtrip the same module), on
 //            node's WebAssembly, in a child process, with the interpreter's WASI host (wasi-host.ts) and a MemFS as interp
 //   ref      the reference build (clang + ctk-c's library; a Wasm binary), compiled by the native engine and run as

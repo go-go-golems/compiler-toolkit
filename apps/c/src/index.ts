@@ -1,5 +1,5 @@
 // index.ts — ctk-c's API: C source text in, a program in mid out (lower.ts: the module description and its functions
-// in mid's SSA IR, which apps/wasm's interpreter runs and its backends compile), and every stage on the way for whoever
+// in mid's SSA IR, which apps/wasm's interpreter runs and ctk-backend compiles), and every stage on the way for whoever
 // wants to look at one (the CLI's print flags, the tests). Nothing here touches node: where files come from is the
 // caller's business (`resolve`, for #include), so the compiler can run anywhere the toolkit does.
 
@@ -16,7 +16,7 @@ import { link } from './link.ts';
 import type { LinkInput } from './link.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { keepGcRoots, optimizeMid, removeDeadFunctions, verifyMid } from '@go-go-golems/ctk-mid';
-import { emitWasmModule, encode } from '@go-go-golems/ctk-wasm';
+import { emitModule, encode } from '@go-go-golems/ctk-backend/wasm';
 import type { MidProgram } from './lower.ts';
 import { selectMembers } from './archive.ts';
 import type { Library } from './archive.ts';
@@ -88,11 +88,11 @@ export interface CompileResult {
 }
 
 /**
- * A program as a Wasm binary: its mid through apps/wasm's Wasm emitter (legalization, then the structurizer: design
+ * A program as a Wasm binary: its mid through ctk-backend's Wasm emitter (legalization, then the structurizer: design
  * §5.1) into the module description, encoded. The program is not changed (its functions are copied first).
  */
 export function wasmBinary(p: MidProgram): Uint8Array {
-  return encode(emitWasmModule(p.module, p.ir.clone()).module);
+  return encode(emitModule(p.module, p.ir.clone()).module);
 }
 
 /** compile one translation unit (and the C library, if opts.libc); throws CError (with file:line:col) on the first error */

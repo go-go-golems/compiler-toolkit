@@ -1,0 +1,21 @@
+{
+  // Type-checks the backends and their tests against the sources of the toolkit, mid and rv32 (the "ctk-source"
+  // condition), as the tests run under node.
+  "compilerOptions": {
+    "target": "es2022",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "customConditions": ["ctk-source"],
+    "lib": ["es2022"],
+    "types": ["node"],
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": ["src", "test", "tools"]
+}

@@ -208,8 +208,8 @@ with 134 on all three):
 | Engine | What runs the module | WASI host |
 |---|---|---|
 | `interp` | mid's interpreter | [`src/wasi.ts`](src/wasi.ts) |
-| `native` | apps/wasm's x86-64 backend, linked with its runtime into a shared object | [`native/wasi-host.c`](native/wasi-host.c), built with cc |
-| `rv32emu` | apps/wasm's RV32 backend on packages/rv32's emulator ([`src/rv32emu.ts`](src/rv32emu.ts)) | `src/wasi.ts`, on the emulated memory |
+| `native` | ctk-backend's x86-64 backend, linked with its runtime into a shared object | [`native/wasi-host.c`](native/wasi-host.c), built with cc |
+| `rv32emu` | ctk-backend's RV32 backend on packages/rv32's emulator ([`src/rv32emu.ts`](src/rv32emu.ts)) | `src/wasi.ts`, on the emulated memory |
 
 The two hosts implement the preview1 calls wasi-libc uses, and where wasi-libc depends on a host's answers they give
 wasmtime's: the rights `fd_fdstat_get` reports, `fd_fdstat_set_flags` on files only, `fd_renumber` of any two open
@@ -283,7 +283,7 @@ reference rounded to double. All 92,000 results of ctk-c's build equal those of 
 | types, layouts, conversions, initializers | `types.ts`, `sema.ts` → `tast.ts` | `--typed` |
 | several translation units as one program | `link.ts` | |
 | lowering to mid, the module around it | `lower.ts` | `--mid`, `--trace` |
-| the Wasm binary | apps/wasm's `backend/wasm/` (legalization, structurizer, tree emitter) and `encode.ts` | `-o file.wasm` |
+| the Wasm binary | ctk-backend's `wasm/` (legalization, structurizer, tree emitter, `encode.ts`) | `-o file.wasm` |
 
 ### The front end
 
@@ -403,7 +403,7 @@ CSE, LICM, strength reduction, tail-recursion elimination); optimization is mid'
 targets each begin with `legalizeMid`: `ptr` becomes `i32`, symbols become constants, frames are laid out on the
 shadow stack. Then:
 
-- **Wasm** (`wasmBinary` in `index.ts`, apps/wasm's `backend/wasm/pipeline.ts`): irreducible regions made reducible,
+- **Wasm** (`wasmBinary` in `index.ts`, ctk-backend's `wasm/pipeline.ts`): irreducible regions made reducible,
   values stackified, locals assigned by the register allocator, control flow structured (Ramsey's "Beyond
   Relooper"), the trees emitted and the module encoded, with a `name` section of the C names;
 - **native**: apps/wasm's `compileMid` (x86-64, AArch64) and `compileRv32Mid`, which run mid's optimizer passes
@@ -424,7 +424,7 @@ The front end (preprocessor, parser, sema) is plain code: the toolkit has no par
 ## Checking the output
 
 One oracle, clang. The programs and benchmarks below compare ctk-c's modules with clang's (`--target=wasm32
--nostdlib`, linked by rust-lld), both run on apps/wasm's interpreter or both compiled by apps/wasm's x86-64 backend;
+-nostdlib`, linked by rust-lld), both run on apps/wasm's interpreter or both compiled by ctk-backend's x86-64 backend;
 the library's tests and the real-world programs compare with clang compiling the same programs against the same
 wasi-libc (the clang reference, `libc/reference.ts`: the pinned wasi-libc built by clang with its own CMake build, and
 compiler-rt 18.1.8's builtins, since clang's `long double` on wasm32 is binary128 in software); wasi-libc's own test
@@ -669,8 +669,8 @@ ctk-c a.c b.c … -o prog.wasm   compile and link with the C library (wasi-libc)
 --trace     the same, each value with the C line it came from
 --run       run the program on mid's interpreter (WASI, or with -nostdlib the test host: putchar, puts,
             print_*), print its output and exit with its exit code; arguments after -- go to the program
---engine E  what --run runs a WASI command on: interp (default), native (apps/wasm's x86-64 backend from mid and
-            the WASI host in native/, built with cc into out/native), or rv32emu (apps/wasm's RV32 backend from mid
+--engine E  what --run runs a WASI command on: interp (default), native (ctk-backend's x86-64 backend from mid and
+            the WASI host in native/, built with cc into out/native), or rv32emu (ctk-backend's RV32 backend from mid
             on packages/rv32's emulator, with the interpreter's WASI host)
 --dir DIR   the directory the program sees as / (native: confined to it; interp, rv32emu: loaded into memory and
             written back after the run)
@@ -716,8 +716,8 @@ releases are built natively (the user's decision of 2026-12-06), in `$CTK_THIRD_
 | `src/archive.ts` | a C library as a static archive: a unit's definitions and uses, the members a program takes |
 | `src/wasi.ts`, `src/memdir.ts` | WASI preview1 for apps/wasm's interpreter (`runWasi`), its in-memory file system (`memFS`), and loading/saving it from a directory |
 | `realworld/` | the real-world harness: manifests and our port layers per project, fetch, build, run, report |
-| `src/native.ts`, `native/wasi-host.c` | the native engine: apps/wasm's x86-64 backend, and the WASI host it links with |
-| `src/rv32emu.ts` | the third engine: apps/wasm's RV32 backend on packages/rv32's emulator (optionally the P4 cycle model) |
+| `src/native.ts`, `native/wasi-host.c` | the native engine: ctk-backend's x86-64 backend, and the WASI host it links with |
+| `src/rv32emu.ts` | the third engine: ctk-backend's RV32 backend on packages/rv32's emulator (optionally the P4 cycle model) |
 | `include/` | the freestanding headers: `stddef.h`, `stdint.h`, `stdbool.h`, `stdarg.h`, `limits.h`, `float.h`, `stdalign.h`, `stdnoreturn.h`, `iso646.h` |
 | `libc/` | the C library, wasi-libc: its pinned sources (`fetch.ts`), its members and how ctk-c compiles each (`members.json`, `members.ts`), its headers (`sysroot.ts`), the archive (`library.ts`), ctk-c's overlay (`overlay/`), the member check (`build.ts`), wasi-libc's test list (`tests.json`, `test.ts`), and the clang reference (`reference.ts`) |
 | `test/` | the tests; `test/programs/` the C1 programs and their expected outputs (clang's); `test/libc/` the library's test programs and their expected outputs (clang + wasi-libc's); `test/sjlj/` the setjmp/longjmp programs (clang's outputs, or hand-checked where C leaves the result undefined) |

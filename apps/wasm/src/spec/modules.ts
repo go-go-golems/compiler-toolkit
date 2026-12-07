@@ -1,5 +1,5 @@
 // spec/modules.ts — a script's module as an engine reads it: its bytes, or with --roundtrip (`roundtrip: true`) the
-// bytes of the same module after Wasm → mid → Wasm (backend/wasm/pipeline.ts roundTrip), the structurizer's gate.
+// bytes of the same module after Wasm → mid → Wasm (src/compile.ts roundTrip), the structurizer's gate.
 // Only a module the decoder and the validator accept goes round; a malformed or invalid one is read as it is, so the
 // assertions about refusing it still test the decoder and the validator.
 
@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CompileError } from '@go-go-golems/ctk-mid';
 import type { Features } from '@go-go-golems/ctk-mid';
-import { roundTrip } from '../backend/wasm/pipeline.ts';
+import { roundTrip } from '../compile.ts';
 
 const cache = new Map<string, Uint8Array>();
 

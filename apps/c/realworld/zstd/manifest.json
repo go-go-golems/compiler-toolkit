@@ -1,0 +1,488 @@
+{
+ "name": "zstd",
+ "rung": 10,
+ "title": "Zstandard (zstd)",
+ "version": "1.6.0",
+ "licence": "BSD-3-Clause (or GPL-2.0)",
+ "homepage": "https://facebook.github.io/zstd/",
+ "archives": [
+  {
+   "url": "https://github.com/facebook/zstd/releases/download/v1.6.0/zstd-1.6.0.tar.gz",
+   "sha256": "2ba599ae2a257976278e7e71e998433a387bfd18aa7b78678229fd5d84f5e9b8"
+  }
+ ],
+ "root": "zstd-1.6.0",
+ "include": [
+  "lib",
+  "lib/common"
+ ],
+ "defines": {
+  "XXH_NAMESPACE": "ZSTD_",
+  "DEBUGLEVEL": "0",
+  "ZSTD_LEGACY_SUPPORT": "0",
+  "ZSTD_DISABLE_ASM": "1"
+ },
+ "programs": [
+  {
+   "name": "roundtrip",
+   "sources": [
+    "ours:roundtrip.c",
+    "lib/common/*.c",
+    "lib/compress/*.c",
+    "lib/decompress/*.c",
+    "lib/dictBuilder/*.c"
+   ],
+   "runs": [
+    {
+     "name": "small",
+     "args": [
+      "-n",
+      "3000",
+      "-l",
+      "9",
+      "README.md"
+     ],
+     "files": [
+      {
+       "from": "README.md"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "out.zst"
+      ],
+      "stdoutContains": [
+       " 0 failed"
+      ]
+     }
+    },
+    {
+     "name": "full",
+     "args": [
+      "README.md",
+      "lib/zstd.h",
+      "lib/compress/zstd_compress.c"
+     ],
+     "files": [
+      {
+       "from": "README.md"
+      },
+      {
+       "from": "lib/zstd.h"
+      },
+      {
+       "from": "lib/compress/zstd_compress.c"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "out.zst"
+      ],
+      "stdoutContains": [
+       " 0 failed"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "zbench",
+   "sources": [
+    "ours:zbench.c",
+    "lib/common/*.c",
+    "lib/compress/*.c",
+    "lib/decompress/*.c"
+   ],
+   "runs": [
+    {
+     "name": "small",
+     "args": [
+      "64",
+      "1"
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "stdoutContains": [
+       "zbench: 65536 bytes"
+      ]
+     }
+    }
+   ],
+   "workload": {
+    "args": [
+     "8192",
+     "2"
+    ],
+    "check": {
+     "exit": 0,
+     "stdoutContains": [
+      "zbench: 8388608 bytes"
+     ]
+    },
+    "repeat": 5
+   }
+  },
+  {
+   "name": "zstd",
+   "sources": [
+    "programs/*.c",
+    "lib/common/*.c",
+    "lib/compress/*.c",
+    "lib/decompress/*.c",
+    "lib/dictBuilder/*.c"
+   ],
+   "defines": {
+    "chown(f,u,g)": "0",
+    "fchown(d,u,g)": "0",
+    "PLATFORM_POSIX_VERSION": "200809L",
+    "ZSTD_SETPRIORITY_SUPPORT": "0",
+    "UTIL_HAVE_OPENAT": "0"
+   },
+   "runs": [
+    {
+     "name": "compress",
+     "args": [
+      "-q",
+      "-19",
+      "README.md",
+      "zstd.h",
+      "tests/golden-compression/http",
+      "tests/golden-compression/huffman-compressed-larger",
+      "tests/golden-compression/large-literal-and-match-lengths",
+      "tests/golden-compression/PR-3517-block-splitter-corruption-test"
+     ],
+     "files": [
+      {
+       "from": "README.md"
+      },
+      {
+       "from": "lib/zstd.h",
+       "to": "zstd.h"
+      },
+      {
+       "from": "tests/golden-compression/http"
+      },
+      {
+       "from": "tests/golden-compression/huffman-compressed-larger"
+      },
+      {
+       "from": "tests/golden-compression/large-literal-and-match-lengths"
+      },
+      {
+       "from": "tests/golden-compression/PR-3517-block-splitter-corruption-test"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "README.md.zst",
+       "zstd.h.zst",
+       "tests/golden-compression/http.zst",
+       "tests/golden-compression/huffman-compressed-larger.zst",
+       "tests/golden-compression/large-literal-and-match-lengths.zst",
+       "tests/golden-compression/PR-3517-block-splitter-corruption-test.zst"
+      ]
+     }
+    },
+    {
+     "name": "levels",
+     "args": [
+      "-q",
+      "-c",
+      "--fast=3",
+      "README.md"
+     ],
+     "files": [
+      {
+       "from": "README.md"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true
+     }
+    },
+    {
+     "name": "golden",
+     "args": [
+      "-t",
+      "-q",
+      "tests/golden-decompression/block-128k.zst",
+      "tests/golden-decompression/empty-block.zst",
+      "tests/golden-decompression/rle-first-block.zst",
+      "tests/golden-decompression/zeroSeq_2B.zst"
+     ],
+     "files": [
+      {
+       "from": "tests/golden-decompression/block-128k.zst"
+      },
+      {
+       "from": "tests/golden-decompression/empty-block.zst"
+      },
+      {
+       "from": "tests/golden-decompression/rle-first-block.zst"
+      },
+      {
+       "from": "tests/golden-decompression/zeroSeq_2B.zst"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true
+     }
+    },
+    {
+     "name": "golden-decode",
+     "args": [
+      "-d",
+      "-c",
+      "-q",
+      "tests/golden-decompression/rle-first-block.zst",
+      "tests/golden-decompression/block-128k.zst"
+     ],
+     "files": [
+      {
+       "from": "tests/golden-decompression/block-128k.zst"
+      },
+      {
+       "from": "tests/golden-decompression/empty-block.zst"
+      },
+      {
+       "from": "tests/golden-decompression/rle-first-block.zst"
+      },
+      {
+       "from": "tests/golden-decompression/zeroSeq_2B.zst"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true
+     }
+    },
+    {
+     "name": "error-off0",
+     "args": [
+      "-t",
+      "-q",
+      "tests/golden-decompression-errors/off0.bin.zst"
+     ],
+     "files": [
+      {
+       "from": "tests/golden-decompression-errors/off0.bin.zst"
+      }
+     ],
+     "check": {
+      "exit": 1,
+      "reference": true
+     }
+    },
+    {
+     "name": "error-truncated_huff_state",
+     "args": [
+      "-t",
+      "-q",
+      "tests/golden-decompression-errors/truncated_huff_state.zst"
+     ],
+     "files": [
+      {
+       "from": "tests/golden-decompression-errors/truncated_huff_state.zst"
+      }
+     ],
+     "check": {
+      "exit": 1,
+      "reference": true
+     }
+    },
+    {
+     "name": "error-zeroSeq_extraneous",
+     "args": [
+      "-t",
+      "-q",
+      "tests/golden-decompression-errors/zeroSeq_extraneous.zst"
+     ],
+     "files": [
+      {
+       "from": "tests/golden-decompression-errors/zeroSeq_extraneous.zst"
+      }
+     ],
+     "check": {
+      "exit": 1,
+      "reference": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "fuzzer",
+   "sources": [
+    "tests/fuzzer.c",
+    "programs/util.c",
+    "programs/timefn.c",
+    "programs/datagen.c",
+    "lib/common/*.c",
+    "lib/compress/*.c",
+    "lib/decompress/*.c",
+    "lib/dictBuilder/*.c"
+   ],
+   "include": [
+    "programs",
+    "tests"
+   ],
+   "runs": [
+    {
+     "name": "unit",
+     "args": [
+      "-v"
+     ],
+     "check": {
+      "exit": 1,
+      "stderrContains": [
+       "test105 : ldm hashRateLog > windowLog underflow check : CCtx size: 38916 bytes OK",
+       "test106 : testing dict compression with enableLdm and forceMaxWindow : Error => ZSTD_CCtx_setParameter(cctx, ZSTD_c_nbWorkers, nbWorkers) : Unsupported parameter"
+      ]
+     }
+    },
+    {
+     "name": "fuzz",
+     "args": [
+      "-s1",
+      "-t1",
+      "-i100"
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true
+     }
+    }
+   ],
+   "defines": {
+    "chown(f,u,g)": "0",
+    "fchown(d,u,g)": "0"
+   }
+  },
+  {
+   "name": "zstreamtest",
+   "sources": [
+    "tests/zstreamtest.c",
+    "tests/seqgen.c",
+    "tests/external_matchfinder.c",
+    "programs/util.c",
+    "programs/timefn.c",
+    "programs/datagen.c",
+    "lib/common/*.c",
+    "lib/compress/*.c",
+    "lib/decompress/*.c",
+    "lib/dictBuilder/*.c"
+   ],
+   "include": [
+    "programs",
+    "tests",
+    "lib/compress"
+   ],
+   "runs": [
+    {
+     "name": "fuzz",
+     "args": [
+      "-s1",
+      "-t1",
+      "-i200"
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true
+     }
+    }
+   ],
+   "defines": {
+    "chown(f,u,g)": "0",
+    "fchown(d,u,g)": "0"
+   }
+  },
+  {
+   "name": "decodecorpus",
+   "sources": [
+    "tests/decodecorpus.c",
+    "programs/util.c",
+    "programs/timefn.c",
+    "lib/common/*.c",
+    "lib/compress/fse_compress.c",
+    "lib/compress/hist.c",
+    "lib/compress/huf_compress.c",
+    "lib/compress/zstd_compress_literals.c",
+    "lib/compress/zstd_compress_sequences.c",
+    "lib/compress/zstd_compress_superblock.c",
+    "lib/compress/zstd_double_fast.c",
+    "lib/compress/zstd_fast.c",
+    "lib/compress/zstd_lazy.c",
+    "lib/compress/zstd_ldm.c",
+    "lib/compress/zstdmt_compress.c",
+    "lib/compress/zstd_opt.c",
+    "lib/compress/zstd_preSplit.c",
+    "lib/decompress/*.c",
+    "lib/dictBuilder/*.c"
+   ],
+   "include": [
+    "programs",
+    "tests"
+   ],
+   "runs": [
+    {
+     "name": "short",
+     "args": [
+      "-t",
+      "-s1",
+      "-n200"
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "stderrContains": [
+       "200 tests completed: OK"
+      ]
+     }
+    }
+   ],
+   "defines": {
+    "chown(f,u,g)": "0",
+    "fchown(d,u,g)": "0"
+   }
+  }
+ ],
+ "notes": [
+  "CTK-023 (rung 10). The library's sources (lib/common, compress, decompress, dictBuilder) compiled with each program, no libzstd.a; the defines are its Makefile's (XXH_NAMESPACE=ZSTD_, DEBUGLEVEL=0, ZSTD_LEGACY_SUPPORT=0, 1.6.0's default) plus ZSTD_DISABLE_ASM (huf_decompress_amd64.S is x86-64 assembly, also left out of the native gcc and clang builds that time zbench). No ZSTD_MULTITHREAD: WASI p1 has no threads. zstd's Makefiles are not run here.",
+  "Oracles: our roundtrip.c (levels -5..19, the nine strategies, streaming, long-distance matching, a trained dictionary, damaged frames; one digest over every compressed frame, which gcc -O2 and clang -O2 natively give too: the full run's 468947ec, the small run's 2fe0e55c, and out.zst equal to the reference's); the zstd CLI (programs/) compressing at -19 (the .zst files equal the reference's and the native CLI's with --single-thread), --fast=3 to stdout, testing the golden-decompression vectors (-t) and refusing each golden-decompression-errors vector (exit 1); tests/fuzzer.c (its unit tests up to test105, then its fuzzer, seed 1, 100 iterations), tests/zstreamtest.c (its fuzzer, seed 1, 200 iterations), tests/decodecorpus.c (200 random valid frames, seed 1). Every run is also compared with gcc's and clang's native builds by CTK-023's scripts/03-native-oracle.ts.",
+  "Timed: our zbench.c, 8 MiB of generated text compressed at levels 1, 3 and 9 and decompressed, twice; run small (64 KiB once) for correctness."
+ ],
+ "workarounds": [
+  {
+   "define": "chown(f,u,g), fchown(d,u,g)",
+   "what": "0 (success, nothing done)",
+   "why": "WASI has no file owners; programs/util.c copies the source's group and owner to the output file"
+  },
+  {
+   "define": "PLATFORM_POSIX_VERSION=200809L",
+   "what": "the CLI's POSIX code (unistd.h, isatty, nanosleep, file stats)",
+   "why": "programs/platform.h detects a POSIX system by __unix__, which wasm32-wasip1 does not define; it allows the value to be given on the command line, and wasi-libc has what the CLI uses"
+  },
+  {
+   "define": "ZSTD_SETPRIORITY_SUPPORT=0",
+   "what": "no setpriority",
+   "why": "WASI has no process priorities"
+  },
+  {
+   "define": "UTIL_HAVE_OPENAT=0",
+   "what": "the CLI opens files by name (open) rather than in a directory it opened first (openat)",
+   "why": "zstd 1.6.0 opens the output's directory with O_SEARCH and creates the file with openat; under WASI p1 a directory opened that way passes no write right on to what it opens (wasmtime's rule, which ctk-c's hosts follow), so writing failed with EBADF ('Write error : cannot write block : Bad file descriptor'), in ctk-c's build and the reference alike"
+  },
+  {
+   "what": "fuzzer's unit run expects exit 1 at test106",
+   "why": "the first unit test that sets ZSTD_c_nbWorkers, which a library without ZSTD_MULTITHREAD refuses (zstd's Makefile builds its tests multithreaded only); the run checks that tests 0-105 passed and that test106 failed for that reason. zstreamtest's unit tests need threads at their first test, so only its fuzzer (-t1) runs"
+  }
+ ]
+}

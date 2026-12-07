@@ -1,0 +1,13 @@
+# Tasks
+
+## TODO
+
+- [x] Ticket, plan (design-doc/01), diary (log/01)
+- [x] zstd 1.6.0: manifest, roundtrip.c, zbench.c, the CLI, fuzzer/zstreamtest/decodecorpus; native oracle
+- [x] xz 5.8.4: config.h, manifest, roundtrip.c, xzbench.c, xzfiles.c, the tuktest programs; native oracle
+- [x] chibicc 90d1f7f: ilp32.patch, sys/ headers, workload.c, manifest; same assembler text as gcc's chibicc
+- [x] Fixes with failing tests first: ctk-c's function-like -D; manifest patches
+- [x] scripts/01-reproduce.sh (fetch → build → run → report), 02-native-tools.sh, 03-native-oracle.ts
+- [ ] Timing on uu (tools/bench/uu.sh, --workloads zstd,xz,chibicc), numbers in various/
+- [ ] Gate: realworld/{zstd,xz,chibicc}/native in tools/gate/suites.ts with counts; gate affected; one gate full
+- [ ] Csmith on the final tree (the -D change is in ctk-c's preprocessor)

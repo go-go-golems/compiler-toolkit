@@ -6,6 +6,7 @@
 // `jobs` the cores it keeps busy. A suite's `engine` decides whether it runs by default: native does, the interpreter
 // and the RV32 emulator only when asked for (`--engines interp,rv32emu`; select.ts).
 
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import type { Arch, Expectation, Suite, Tier } from './types.ts';
 
@@ -241,6 +242,12 @@ const REALWORLD: Record<string, { minutes?: Record<string, number>; expect?: Rec
   quickjs: { minutes: { native: 0.4, interp: 15, rv32emu: 20 }, expect: { interp: 8, native: 8, rv32emu: 8, ref: 8 } },
   sqlite: { minutes: { native: 1, interp: 6, rv32emu: 7 }, expect: { interp: 3, native: 4, rv32emu: 4, ref: 5 } },
   zlib: { minutes: { native: 0.4, interp: 1.2, rv32emu: 0.6 }, expect: { interp: 6, native: 7, rv32emu: 6, ref: 7 } },
+  // CTK-023 (native only so far): zstd's round trips, CLI and tests; xz's round trips, test files and 16 tuktest
+  // programs, whose reference fails (tuktest's setjmp: clang's exception-handling tag section, as Lua's); chibicc's
+  // assembler text for its tests, its sources, -E and a workload
+  chibicc: { minutes: { native: 1 }, expect: { native: 52, ref: 52 } },
+  xz: { minutes: { native: 4 }, expect: { native: 20, ref: 4 } },
+  zstd: { minutes: { native: 3 }, expect: { native: 14, ref: 14 } },
 };
 
 const REALWORLD_DIR = new URL('../../apps/c/realworld/', import.meta.url);
@@ -251,7 +258,14 @@ const REALWORLD_DIR = new URL('../../apps/c/realworld/', import.meta.url);
  * minutes on uu, against about 3 for the native suites). Its failing runs are its known gaps; the pass counts are the
  * gate. */
 const realworld = (roundtrip: boolean) => (name: string): Suite[] => {
-  const m = JSON.parse(readFileSync(new URL(`${name}/manifest.json`, REALWORLD_DIR), 'utf8')) as { name: string; version: string };
+  const m = JSON.parse(readFileSync(new URL(`${name}/manifest.json`, REALWORLD_DIR), 'utf8')) as { name: string; version: string; patches?: string[] };
+  // the extraction's name, as apps/c/realworld/manifest.ts's loadProject makes it: with patches, their hash in it
+  let extraction = `${m.name}-${m.version}`;
+  if (m.patches?.length) {
+    const h = createHash('sha256');
+    for (const x of m.patches) h.update(readFileSync(new URL(`${name}/${x.slice(5)}`, REALWORLD_DIR))).update('\0');
+    extraction += `-patched-${h.digest('hex').slice(0, 12)}`;
+  }
   const r = REALWORLD[name] ?? {};
   const group = roundtrip ? 'realworld-rt' : 'realworld';
   return (['native', 'interp', 'rv32emu'] as const).map(engine => {
@@ -269,7 +283,7 @@ const realworld = (roundtrip: boolean) => (name: string): Suite[] => {
       minutes: r.minutes?.[engine] ?? (engine === 'native' ? 1 : 10),
       timeout: engine === 'native' ? 20 : 150,
       workspaces: ['apps/c'],
-      data: [`${m.name}-${m.version}`, WASI_LIBC, ...(engine === 'native' ? [COMPILER_RT] : [])],
+      data: [extraction, WASI_LIBC, ...(engine === 'native' ? [COMPILER_RT] : [])],
       expect: Object.fromEntries(Object.entries(r.expect ?? {}).filter(([k]) => keys.includes(k)).map(([k, n]) => [`${name}/${k}`, at(n)])),
       failuresAllowed: "the ladder's failing runs are its known gaps (apps/c/realworld's report lists them by class): the pass counts are the gate",
       tiers: ALL,

@@ -11,7 +11,7 @@
 // changes the mid function it is given: clone the module first to keep it.
 
 import { tk } from '@go-go-golems/compiler-toolkit';
-import type { AnyBuilder, AnyValue, Fn, ModuleOf } from '@go-go-golems/compiler-toolkit';
+import type { AnyBuilder, AnyValue, Block, Fn, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { WASM2, legalizeMid } from '@go-go-golems/ctk-mid';
 import type { Features, Func, Instr, MidIR, ValType, WasmModule } from '@go-go-golems/ctk-mid';
 import { decode } from '../../binary.ts';
@@ -60,10 +60,22 @@ export interface WasmFuncStats {
 }
 
 /**
- * Before structuring: blocks no path reaches are removed; the entry gets no predecessors (a new entry jumps to it), so
- * the function's parameters are read once, where their locals hold them; each call's results (`proj`) follow the call.
+ * Before structuring: a branch or switch on a constant is a jump to its target, and blocks no path reaches are removed
+ * (so dead arms are not written: ctk-c's functions start their dispatch on a known state, a br_table on a constant whose
+ * other arms are only reached from later states); the entry gets no predecessors (a new entry jumps to it), so the
+ * function's parameters are read once, where their locals hold them; each call's results (`proj`) follow the call.
  */
 export function prepare(fn: AnyFn): void {
+  for (const b of fn.blocks) {
+    const t = b.terminator as AnyValue | null;
+    if (!t || (t.kind !== 'br' && t.kind !== 'switch') || (t.own as AnyValue[])[0]?.kind !== 'i32.const') continue;
+    const k = (t.own as AnyValue[])[0].attrs.value as number;
+    const edges = t.edges as { block: Block<any>; args: AnyValue[] }[];
+    const i = t.kind === 'br' ? (k !== 0 ? 0 : 1) : (t.attrs.cases as unknown[]).indexOf(k);
+    const e = edges[i < 0 ? edges.length - 1 : i];
+    (fn.builder(t) as unknown as AnyBuilder).jump(e.block.to(...e.args));
+    t.erase();
+  }
   const { rpo } = tk.std.depthFirst(fn);
   if (rpo.length !== fn.blocks.length) {
     const live = new Set(rpo);

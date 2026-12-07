@@ -634,3 +634,30 @@ the two patterns behind the slowdowns: a value carried around a loop and a count
 | ctk-c's QuickJS, SQLite speedtest1, Lua | 1,413,903 | 1,470,239 | 1.040 |
 
   (before the fixes of this step; Step 7 has the final numbers).
+
+## Step 7: The coordinator's session crashed; recovery
+
+While the gates, a timed run and the goto-heavy measurements of b4378dd were running on uu, the coordinator's Claude
+session crashed and stopped this agent; the ssh connections that streamed the three jobs' output to the laptop died
+with it. The coordinator's message on resuming: "Resume where you left off, using the state checked at 22:08 (uu's
+clock)", with the worktree at b4378dd plus uncommitted work (pipeline.ts, script 12, apps/wasm/test/_sz.ts), and the
+caveat that uu's load is about 32 (phase 3's gates and a Csmith campaign) so timed runs must have their interference
+record checked.
+
+### Evidence and commits
+- `ps -u manuel -o pid,etimes,args` on uu at 22:08: the jobs survived — `tools/uu/gates.sh` in ~/ctk-uu/mid2 (spec
+  stage done: all 16 spec keys at 18,830 / 52,811, 0 failed; test 1285/0; corpora running), `timed.sh … mid2-rt-kernels-2`
+  in ~/ctk-uu/mid2t (bench.ts run, round 1), and 08-goto-heavy.ts in ~/ctk-uu/mid2 (Lua table written to
+  ~/ctk-uu/results/mid2-gh/lua2.md, SQLite running). No duplicates started; results are read from ~/ctk-uu/gates/mid2
+  and ~/ctk-uu/results/.
+- The uncommitted work at the crash: `prepare` in pipeline.ts folds a branch or switch on a constant into a jump
+  (QuickJS's js_strict_eq2 grew 876 → 1459 bytes in the round trip: ctk-c's dispatch starts with `i32.const 0;
+  br_table` over 60 arms, and every arm's edge got a block of copies); script 12 finds functions by name-section
+  name; _sz.ts is a scratch file (per-function size growth), to be deleted.
+
+### Noteworthy decisions or failures
+- The timed run started at 21:52 at load 18.9 and is running under phase 3's load: its interference record decides
+  whether it is kept (Step 8).
+
+### Remaining requirements and next action
+- Validate the constant fold (random CFGs, spec round trip, tests), commit it, then the final gates and timing.

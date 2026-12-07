@@ -11,7 +11,10 @@
 //     memory op, a call) starts a new generation, and so does a block entered from more than its dominator, so a
 //     load is replaced only by one of the same address with nothing that may write between. A plain store makes its
 //     value available to a load of the same address and width in its generation (store-to-load forwarding);
-//   - `global.get`, with a generation that `global.set` and calls start.
+//   - `global.get`, with a generation that `global.set`, calls and the frame's ops start: `stack.slot` takes its bytes
+//     below the stack pointer and `frame.leave` restores it (mid's semantics, and what legalizeMid makes of them), so
+//     the stack pointer read at a function's entry and again after its slots differ (QuickJS's js_call_c_function: its
+//     alloca's block, put below the entry's stack pointer, overlapped the frame's slots).
 //
 // Constants and the other values without operands (`global.addr`, `func.addr`) are merged only within a block: one
 // in the entry block standing for copies in every loop would live through the whole function, and the backends do
@@ -59,6 +62,10 @@ function intersectFacts(keep: V, gone: V): void {
     if (FACT_ATTRS.has(n) && n !== 'volatile' && (keep.attrs as Record<string, unknown>)[n] && !(gone.attrs as Record<string, unknown>)[n]) keep.setAttr(n, undefined);
 }
 
+/** whether v may write a global (and so starts a new generation of global reads): the frame's ops move the stack pointer */
+const writesGlobal = (v: V): boolean =>
+  v.kind === 'global.set' || v.spec.effect === 'call' || v.kind === 'stack.slot' || v.kind === 'frame.enter' || v.kind === 'frame.leave';
+
 /** whether v may write memory (and so starts a new memory generation) */
 const writesMemory = (v: V): boolean => {
   const e = v.spec.effect;
@@ -98,7 +105,7 @@ export function gvnFunction(fn: AnyFn): number {
     for (const v of [...(b.values() as V[])]) {
       if (v.erased || !v.hasResult || v.kind === 'arg' || v.kind === 'param') {
         if (writesMemory(v)) gen++;
-        if (v.kind === 'global.set' || v.spec.effect === 'call') ggen++;
+        if (writesGlobal(v)) ggen++;
         if (FORWARD[v.kind] && !v.attrs.volatile) put(`${FORWARD[v.kind]}|${(v.args[0] as V).id}|offset=${v.attrs.offset}#${gen}`, v.args[1] as V);
         continue;
       }
@@ -120,7 +127,7 @@ export function gvnFunction(fn: AnyFn): number {
         } else put(key, v);
       }
       if (writesMemory(v)) gen++;
-      if (v.spec.effect === 'call') ggen++;
+      if (writesGlobal(v)) ggen++;
     }
     return f;
   };

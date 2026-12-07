@@ -292,6 +292,27 @@ test('gvn: equal values merge keeping only common facts; loads merge only with n
   assert.equal(count(f, 'i32.load'), 2);
 });
 
+test('gvn: reads of the stack pointer are not merged across the frame and its slots, which move it (alloca)', () => {
+  // QuickJS's JS_CallInternal: the stack pointer read at the entry (to restore it) and again after the frame's slots
+  // (alloca's block goes below them) are different values; merged, alloca's block overlapped the frame
+  const mod = module({
+    name: 'f', params: ['i32'], results: ['i32'],
+    body: (b, x) => {
+      const sp0 = b['global.get']({ global: 0, ty: 'i32' });
+      const fp = b['frame.enter']();
+      const s = b['stack.slot'](fp, { size: 16, align: 8 });
+      b['i32.store'](s, x, { offset: 0, align: 2 });
+      const sp1 = b['global.get']({ global: 0, ty: 'i32' });
+      const r = b['i32.add'](b['i32.sub'](sp0, sp1), b['i32.load'](s, { offset: 0, align: 2 }));
+      b['frame.leave'](fp);
+      const sp2 = b['global.get']({ global: 0, ty: 'i32' });
+      b.ret(b['i32.add'](r, b['i32.sub'](sp2, sp0)));
+    },
+  });
+  const opt = differential(mod, [[0], [5]], m => void gvnFunction(m.fn('f') as any));
+  assert.equal(count(fnOf(opt), 'global.get'), 3);
+});
+
 // ------------------------------------------------------------------ licm
 
 test('licm: invariant values and loads leave the loop; a load the loop may overwrite stays', () => {

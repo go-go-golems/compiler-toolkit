@@ -22,16 +22,28 @@ export type { OptOptions } from './util.ts';
 /** the largest callee the optimizer inlines (values, after simplification) */
 export const OPT_MAX_CALLEE = 40;
 
-/** optimize a module of mid in place */
+/** the passes optimizeMid runs, by the names OptOptions.skip takes */
+export const OPT_PASSES = ['inline', 'tre', 'simplify', 'gvn', 'licm'] as const;
+
+/**
+ * Optimize a module of mid in place. For finding the pass and the function that miscompile a program, `opts.skip`
+ * leaves passes out and `opts.functions` [lo, hi) runs gvn, licm and the last simplify only on the module's functions
+ * lo..hi-1 (ctk-c takes both from CTK_OPT_SKIP and CTK_OPT_FUNCS; CTK-015's script 19 bisects with them).
+ */
 export function optimizeMid(ir: ModuleOf<MidIR>, opts: OptOptions = {}): void {
+  const skip = new Set(opts.skip ?? []);
+  const [lo, hi] = opts.functions ?? [0, Infinity];
+  const simplify = (f: AnyFn) => !skip.has('simplify') && simplifyFunction(f, opts);
   const after = (f: AnyFn) => {
-    simplifyFunction(f, opts);
-    if (treFunction(f)) simplifyFunction(f, opts);
+    simplify(f);
+    if (!skip.has('tre') && treFunction(f)) simplify(f);
   };
-  inlineCalls(ir, { selfLevels: 0, maxCallee: OPT_MAX_CALLEE, after: f => after(f as AnyFn) });
-  for (const f of ir.fns as AnyFn[]) {
-    gvnFunction(f);
-    if (licmFunction(f, opts)) gvnFunction(f);
-    simplifyFunction(f, opts);
-  }
+  if (skip.has('inline')) for (const f of ir.fns as AnyFn[]) after(f);
+  else inlineCalls(ir, { selfLevels: 0, maxCallee: OPT_MAX_CALLEE, after: f => after(f as AnyFn) });
+  (ir.fns as AnyFn[]).forEach((f, i) => {
+    if (i < lo || i >= hi) return;
+    if (!skip.has('gvn')) gvnFunction(f);
+    if (!skip.has('licm') && licmFunction(f, opts) && !skip.has('gvn')) gvnFunction(f);
+    simplify(f);
+  });
 }

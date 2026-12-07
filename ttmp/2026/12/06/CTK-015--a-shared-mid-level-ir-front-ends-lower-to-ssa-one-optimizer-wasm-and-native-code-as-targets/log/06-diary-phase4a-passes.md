@@ -269,3 +269,105 @@ on bling remain.
 
 ### Technical details
 - Run record: `tools/gate/out/runs/mid-p4a-20261207-045624-3dc8.json` (local, ignored).
+
+## Step 4: TRE's peeled iteration, selects, offsets; the native-only gate merged; QuickJS miscompiled by GVN (alloca)
+
+Three things in this step. First, more of what main had: TRE peels its first iteration (fib's base case without the
+accumulator, as main's tree pass did), a branch whose edges meet becomes a `select` (quicksort's median of three ran as
+branches on random data), static addresses go into access offsets (sieve's `[r15 + rax + 1024]`) and a constant is
+split off an index (`ptr.add(p, x + c)` as `(p + x) + c`, shared by sha256's and jacobi2d's neighbouring accesses).
+While testing them apps/c's passes.c showed a TRE bug of ccfc3e7. Second, the coordinator's native-only gate branch
+merged. Third, the coordinator found QuickJS natively at 3/8 on 35a7b02; I bisected it to GVN in one function,
+js_call_c_function, and to the stack pointer: fixed, 8/8.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1; the coordinator's message: "The native-only branch is ready to merge:
+`ctk-017/native-default`, commit 512c33e, made on your 35a7b02. … Merge it into `ctk-015/p4a-passes`, then run `npm run
+gate -- full` as your baseline. … **A finding for you.** … QuickJS native: 3/8, on both `realworld/quickjs/native` and
+`realworld-rt/quickjs/native` … So this is most likely a miscompile by your optimizer … **Bisect by pass:** turn passes
+off one at a time. Then add a reduced test for the pass that's wrong. Csmith didn't catch it, so the reduced case is
+worth keeping as a test. Note the merge, the finding and the fix in your diary."
+**Assistant interpretation:** merge 512c33e; find the pass and the function that break QuickJS, fix, keep a test.
+**Inferred user intent:** the optimizer must not cost correctness on the real-world ladder.
+**Commit (code):** 360f008 — "CTK-015 phase 4a: TRE peels its first iteration and fixes a parameter term; selects; static
+addresses and split constants in offsets"; 5022921 — the merge; the GVN fix in the commit after this entry.
+
+### What I did
+- Kernel timing of ccfc3e7 (`various/mid4-timing/mid4-k1.md`, uu CPU 15, 3 rounds, clock 3791–3793 MHz): geometric
+  mean vs clang ctkc **1.279** (phase 3: 1.613), main's ctk-c 1.209 in the same run, ours 1.163. Still behind main:
+  fib 1.41/1.21, sieve 2.28/1.55, sha256 1.22/1.13, quicksort 1.10/0.98; at par or ahead on the rest (chacha20
+  1.30/1.33, jacobi2d 1.52/1.51, matmul 1.50/1.49).
+- Compared the x86-64 code with main's (`scripts/17-ctkc-asm.ts FILE NAME` prints one function; main's `.s` from
+  `~/ctk-uu/mid3-main-bench/ctkc`):
+  - fib: same loop, but main's tree TRE ran the first iteration before the loop. tre.ts now peels when the function has
+    at most PEEL_MAX = 48 values (a copy of every block but the entry; its returns return their value, its sites jump
+    into the loop).
+  - sieve: main's `mov BYTE PTR [r15 + rax + 1024]` against our `lea ecx, [rax + 1024]` and `[r15 + rcx]`. legalizeMid
+    now gives an access at `ptr.add(global.addr, x) {inbounds}` the address x and the object's address in its offset
+    (inbounds keeps x in 0..size, so x + addr does not wrap).
+  - sha256: `w[i - 15]` etc. computed `rdi + (4i - 60)` per access, main `(rdi + 4i) - 60` once for four. simplify
+    splits a constant off an index; the outer sum is `nuw` (so the offset fold takes c) when the original was
+    `inbounds` and 0 < c ≤ OptOptions.lowestObject, which ctk-c sets to DATA_BASE (1024: no object below it, the
+    stack and heap are above the data). Now the schedule loop is main's instruction for instruction; jacobi2d's
+    stencil folds its ±8 into the accesses (`[r15 + r12 - 8]`).
+  - quicksort: main's median of three is `cmov`, ours was six branches. simplify's `selects`: `br c, J(a…), J(b…)` (an
+    edge may pass through a block of ≤ 3 pure values, which move before the branch) becomes `jump J(select…)`; not
+    for a branch with a hint. Main also walks pointers in the partition loops (its sr.ts); not done yet.
+- passes.c (apps/c programs test): `tri(1000) = 1000000`, expected 500500. TRE's term X of `X + f(args)` was the
+  function's parameter itself: replacing the parameters' uses by the header's parameters does not update the JS
+  reference the site held, so every iteration added the first n. Fixed; opt.test.ts's TRE test now has tri, and fails
+  without the fix (checked by removing it).
+- Merged `ctk-017/native-default` (512c33e) as 5022921 (no conflicts).
+- QuickJS: reproduced on the laptop with `node --conditions=ctk-source --stack-size=4000 realworld/realworld.ts all
+  quickjs --engines native --offline --no-reference --jobs 4 --work …` in apps/c (25 s): `3/8 (4 trap, 1 engine
+  error)`, hello `wasm trap: out of bounds memory access`, test_bigint's digits of pi wrong. By pass: without gvn and
+  licm 8/8; without licm 3/8; without gvn 8/8. By function: script 19 bisects over the module's functions with GVN on a
+  prefix (`various/mid4-baselines/quickjs-gvn-bisect.log`): `first failing prefix: 0-653 (function index 652)`,
+  `only 652: … 3/8`, function 652 = js_call_c_function (280 values, 12 slots, its alloca at quickjs.c:17620).
+- The cause: ctk-c's lowering reads the stack pointer (`global.get 0`) at the entry (to restore it after alloca) and
+  again for alloca, after the frame's slots. GVN numbered `global.get` by a generation that only `global.set` and calls
+  advanced; `stack.slot` moves the stack pointer (mid's interpreter allocates below it, legalizeMid's frame does the
+  same), so GVN merged the two reads, and alloca's block landed on the frame's slots. Fix: `stack.slot`,
+  `frame.enter` and `frame.leave` start a new generation of global reads. Test: opt.test.ts "gvn: reads of the stack
+  pointer are not merged across the frame and its slots" (before the fix: `actual: [ 0 ], expected: [ 16 ]`).
+  QuickJS natively after the fix: `| QuickJS | 2026-06-04 | 1 | 8/8 |`.
+- The bisection's hooks are now options: OptOptions.skip and OptOptions.functions, which ctk-c takes from
+  CTK_OPT_SKIP and CTK_OPT_FUNCS (script 19 uses them).
+- Csmith on 35a7b02 (mid4-cs1, seeds 40000–40299, interp+native, RV32 every 10th): `csmith: 150 generated, 25 discarded,
+  125 agreed, 0 differed, 0 UBError, 0 crashed, 0 refused, 0 timed out` and `150 generated, 21 discarded, 129 agreed, 0
+  differed, …` (`various/mid4-csmith/`). Csmith programs use no alloca, which is why they did not catch it.
+
+### Why
+- The selects and the offsets restore what main's tree passes and its Wasm form gave the backends; each change was
+  checked against main's instructions for the kernel.
+
+### What worked
+- packages/mid 35/35 (opt.test.ts 10), apps/c 173/173.
+
+### What didn't work
+- The first bisection ran from the session scratchpad, which went away mid-run; it was stopped and rerun from the
+  ticket's script 19 with work in apps/c/out.
+
+### What I learned
+- In mid the frame's ops change a global (the stack pointer) without saying so in their effect: any pass that reasons
+  about global reads must treat stack.slot, frame.enter and frame.leave as writes of it.
+
+### What was tricky to build
+- `selects` must not move a block's values when the block has other predecessors or parameters; and the join must not
+  be the branch's own block.
+
+### What warrants a second pair of eyes
+- `lowestObject` encodes ctk-c's memory layout (nothing below DATA_BASE); a front end whose objects can sit lower must
+  not pass it.
+- if-conversion turns unpredictable branches into cmov, but a predictable one now always computes both sides (at most
+  3 pure values a side).
+
+### What should be done in the future
+- Strength reduction of quicksort's partition addresses (main's sr.ts), then timing again.
+
+### Code review instructions
+- `git show 360f008`, the GVN fix commit; `packages/mid/test/opt.test.ts`.
+
+### Technical details
+- `CTK_OPT_SKIP=licm CTK_OPT_FUNCS=652-653 node … realworld/realworld.ts all quickjs --engines native --offline
+  --no-reference` reproduces the bug on a tree without the GVN fix.

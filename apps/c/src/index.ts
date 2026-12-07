@@ -136,7 +136,15 @@ export function compileProgram(inputs: SourceFile[], opts: CompileOptions = {}):
   if (opts.optimize !== false) {
     // C makes an access outside every object undefined, so an unused load may go; no object lies below the static
     // data (the stack and the heap are above it)
-    optimizeMid(program.ir, { memoryUB: true, lowestObject: DATA_BASE });
+    // (CTK_OPT_SKIP=gvn,licm and CTK_OPT_FUNCS=lo-hi narrow the optimizer down when a program is miscompiled)
+    const env = process.env;
+    const funcs = env['CTK_OPT_FUNCS']?.split('-').map(Number);
+    optimizeMid(program.ir, {
+      memoryUB: true,
+      lowestObject: DATA_BASE,
+      skip: env['CTK_OPT_SKIP']?.split(','),
+      functions: funcs?.length === 2 ? [funcs[0]!, funcs[1]!] : undefined,
+    });
     if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
   }
   const first = users[0];

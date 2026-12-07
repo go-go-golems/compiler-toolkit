@@ -25,13 +25,15 @@ class Evidence(unittest.TestCase):
 
 
 class TimeBudget(unittest.TestCase):
-    def test_overlaps(self):
-        from analyze import wall_budget
-        start = '2026-12-07T12:00:'
-        calls = [dict(id=i, timestamp=start+s+'Z', output=dict(duration_ms=d))
-                 for i, s, d in [('a','00',5000), ('b','03',5000), ('read','02',2000)]]
-        doc = dict(timing=dict(started_at=start+'00Z', duration_seconds=10), tool_calls=calls)
-        self.assertEqual(wall_budget(doc, {'a','b'}), dict(wallMs=10000, testMs=6000, writingMs=4000))
+    def test_detached_completion(self):
+        from analyze import completion_times, command_interval, millis
+        stamp = '2026-12-07T17:25:59Z'
+        notice = '<task-notification><tool-use-id>call</tool-use-id><status>completed</status></task-notification>'
+        end = completion_times({'turns':[dict(role='user', content=notice, timestamp=stamp)]})
+        row = dict(tool='Bash', id='call', at='2026-12-07T17:13:37Z', ms=1500)
+        label = ('gate / affected', 'background launch')
+        self.assertEqual(command_interval(row, label, end)['end'], millis(stamp))
+        self.assertIsNone(command_interval(row, label, {}))
 
     def test_mixed_commands(self):
         from analyze import test_only_shell

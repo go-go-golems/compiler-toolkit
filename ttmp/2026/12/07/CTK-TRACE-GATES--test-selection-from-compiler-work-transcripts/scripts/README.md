@@ -25,4 +25,11 @@ go-minitrace query run --archive-glob '/tmp/my-archives/active/*/*.minitrace.jso
 
 SQL results can contain private shell input and output. Only derived fields enter the dashboard. Source list deduplication compares SHA-256. Shared call IDs across resumed sessions count once, in archive filename order. Index titles supply task context. Counts cover the current files and include the Game Boy lab sessions in the index.
 
-The exported session budget uses the archive's wall duration. Within its time bounds, union foreground test call intervals and remove any overlap with other tool calls. Recognized tests include type checks and benchmarks. Compound setup and output filters are allowed. Mixed commands and background jobs contribute no pure testing time. The code-writing estimate is the remaining wall time, including idle gaps and inference. Budget totals sum per-agent time and can include concurrent sessions or replayed history. Task or session searches narrow the displayed budget.
+The exported data includes transcript spans and foreground command intervals. A terminal background notification linked by tool-use ID supplies an estimated end time. To place actual gate records on the same timeline, pass repeatable receipt globs:
+
+```sh
+python3 analyze.py /path/to/index.md --gate-receipts '/path/to/worktrees/*/tools/gate/out/runs/*.json' --out /tmp/activity.json
+node --test elapsed.test.ts
+```
+
+The dashboard shows the union of session spans, the part covered by test execution, and the difference. The two coverage figures distinguish evidence with recorded clocks from the estimate including notification delivery. Gate summaries without matching run records still contribute to reported run minutes. Search by task to see directly linked execution in an individual transcript. A full-corpus view also includes uniquely matched gate records. Refresh older exports with analyze.py to generate interval data.

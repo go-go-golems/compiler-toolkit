@@ -1,6 +1,7 @@
 """Build a local evidence dataset from an index or one or more Claude Code JSONLs."""
 import argparse
 import hashlib
+import glob
 import json
 import re
 import subprocess
@@ -100,35 +101,56 @@ def test_only_shell(command):
         return False
     parts = [p.strip() for p in re.split(r'&&|\|\||[;|\n]', masked) if p.strip()]
     return all(any(pattern.match(part) for _, pattern in PATTERNS)
-               or re.match(r'^(?:cd|tail|head|grep|rg|tee)\s', part) for part in parts)
+               or re.match(r'^(?:cd|tail|head|grep|rg|tee|echo)\s', part) for part in parts)
 
 
-def wall_budget(doc, test_ids):
-    timing = doc['timing']
-    start = millis(timing['started_at'])
-    end = start + round(timing['duration_seconds'] * 1000)
-    changes = defaultdict(lambda: [0, 0])
-    for call in doc['tool_calls']:
-        duration = call['output'].get('duration_ms')
-        if not call.get('timestamp') or not duration:
+def completion_times(doc):
+    """Join terminal Claude background-command notifications by tool-use ID."""
+    times = {}
+    for turn in doc['turns']:
+        message = turn.get('content') or ''
+        if turn['role'] != 'user' or not isinstance(message, str) or not turn.get('timestamp'):
             continue
-        at = millis(call['timestamp'])
-        left, right = max(start, at), min(end, at + duration)
-        if left < right:
-            kind = 0 if call['id'] in test_ids else 1
-            changes[left][kind] += 1
-            changes[right][kind] -= 1
-    previous, tests, others, pure = start, 0, 0, 0
-    for at, (test_delta, other_delta) in sorted(changes.items()):
-        if tests and not others:
-            pure += at - previous
-        tests += test_delta
-        others += other_delta
-        previous = at
-    return dict(wallMs=end-start, testMs=pure, writingMs=end-start-pure)
+        if not message.startswith(('[SYSTEM NOTIFICATION', '<task-notification>')):
+            continue
+        for notice in re.findall(r'<task-notification>(.*?)</task-notification>', message, re.S):
+            match = re.search(r'<tool-use-id>([\w-]+)</tool-use-id>', notice)
+            if match and re.search(r'<status>(?:completed|failed|killed|stopped)</status>', notice):
+                call_id = match[1]
+                at = millis(turn['timestamp'])
+                times[call_id] = min(at, times.get(call_id, at))
+    return times
 
 
-def analyze(inputs, out, archives=None):
+def read_receipts(patterns):
+    records = defaultdict(dict)
+    for pattern in patterns:
+        for path in glob.glob(pattern):
+            run = json.loads(Path(path).read_bytes())
+            if run.get('schema') == 'ctk-gate-run/1' and run['tree']['hash']:
+                key = (run['tier'], run['verdict'].upper(), run['tree']['hash'][:12])
+                records[key][run['id']] = run
+    return records
+
+
+def command_interval(row, label, completions):
+    if not label or row['tool'] != 'Bash' or not row['at']:
+        return None
+    start = millis(row['at'])
+    if row['id'] in completions:
+        end, basis = completions[row['id']], 'background notification'
+    elif label[1] == 'background launch' or row['ms'] is None:
+        return None
+    elif test_only_shell(row['command']):
+        end, basis = start + row['ms'], 'foreground command'
+    else:
+        # A mixed wrapper may spend most of its time building, polling or editing.
+        return None
+    return dict(start=start, end=end, basis=basis) if end >= start else None
+
+
+def analyze(inputs, out, archives=None, receipt_globs=()):
+    receipts = read_receipts(receipt_globs)
     entries = sources(inputs)
     tasks = {p: task for p, task in entries}
     with tempfile.TemporaryDirectory() as temp:
@@ -147,16 +169,16 @@ def analyze(inputs, out, archives=None):
             if path not in tasks:
                 continue
             session = dict(id=doc['id'], task=tasks[path], calls=[], suites=[], summaries=[])
-            test_ids = set()
+            timing = doc['timing']
+            start = millis(timing['started_at'])
+            session['span'] = [start, start + round(timing['duration_seconds'] * 1000)]
+            completions = completion_times(doc)
             rows = subprocess.check_output(['go-minitrace', 'query', 'run', '--archive-glob', archive,
                 '--cache-mode', 'memory', '--sql-file', HERE / 'calls.sql', '--strict-evidence',
                 '--max-rows', '100000', '--max-cell-bytes', '10000000', '--output', 'json'])
             seen_lines = set()
             for row in json.loads(rows):
                 label = classify(row)
-                if (label and row['tool'] == 'Bash' and label[1] != 'background launch'
-                        and test_only_shell(row['command'])):
-                    test_ids.add(row['id'])
                 if row['id'] in seen_calls:
                     continue
                 seen_calls.add(row['id'])
@@ -165,8 +187,17 @@ def analyze(inputs, out, archives=None):
                         continue
                     seen_summaries.add(m.group())
                     tier, verdict, jobs, minute, second, tree = m.groups()
-                    session['summaries'].append(dict(tier=tier, verdict=verdict, jobs=int(jobs), tree=tree,
-                        seconds=60*int(minute or 0)+int(second), id=row['id']))
+                    summary = dict(tier=tier, verdict=verdict, jobs=int(jobs), tree=tree,
+                                   seconds=60*int(minute or 0)+int(second), id=row['id'])
+                    # The printed clock has second resolution. Require the same tree, tier,
+                    # verdict, job count and a duration rounded to the same second as tools/gate/report.ts.
+                    candidates = [r for r in receipts[tier, verdict, tree].values()
+                                  if len(r['jobs']) == int(jobs) and (r['ms']+500)//1000 == summary['seconds']]
+                    if len(candidates) == 1:
+                        run = candidates[0]
+                        summary['receipt'] = dict(id=run['id'], start=millis(run['started']),
+                                                  end=millis(run['finished']))
+                    session['summaries'].append(summary)
                 for m in GATE_LINE.finditer(row['tail'] or ''):
                     minute, second, host, outcome, suite = m.groups()
                     key = m.groups()
@@ -176,8 +207,8 @@ def analyze(inputs, out, archives=None):
                         seen_lines.add(key)
                 if label:
                     session['calls'].append({**{k: row[k] for k in ('id','at','turn','ms')},
+                                             'interval': command_interval(row, label, completions),
                                              'target': target(row), 'family': label[0], 'result': label[1]})
-            session["budget"] = wall_budget(doc, test_ids)
             sessions.append(session)
         if len(sessions) != len(tasks):
             raise ValueError(f'Expected {len(tasks)} sessions, found {len(sessions)}')
@@ -189,5 +220,7 @@ if __name__ == '__main__':
     parser.add_argument('inputs', nargs='+', type=Path)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--archives', type=Path, help='reuse a matching converted archive directory')
+    parser.add_argument('--gate-receipts', action='append', default=[], metavar='GLOB',
+                        help='match local ctk-gate-run/1 records to reported gate summaries')
     args = parser.parse_args()
-    analyze(args.inputs, args.out, args.archives)
+    analyze(args.inputs, args.out, args.archives, args.gate_receipts)

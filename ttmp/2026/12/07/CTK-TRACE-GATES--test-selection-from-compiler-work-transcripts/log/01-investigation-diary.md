@@ -113,3 +113,23 @@ The preceding snapshot landed in e01a4e9. The archive probe showed a start and f
 ### Evidence and review
 
 The full-snapshot query completed and the six focused tests passed, including parallel tests interrupted by non-test work and mixed shell commands. The offline UI exposes per-task budgets and sums across agents. Review the workbench row for a case with substantial remote gate time and little attributable exclusive foreground testing. No attribution of inference to a later source change was attempted. The scope of the estimate and the updated aggregate are in the analysis.
+
+## Step 5. Recover execution after asynchronous launch
+
+The previous 33-minute estimate was an undercount. I traced the workbench call from its normalized Bash output to its terminal notification and gate record. Bash returned in 1.546 seconds, while the gate recorded 741.814 seconds. The source session also records when Claude received the completion event.
+
+### Prompt context
+
+> ok that seems wrong... testing runs (the pure effect of running the command) are definitely much more
+
+### What changed and why
+
+The preceding time estimate landed in c23bef8. I joined terminal notifications by tool-use ID and matched summary signatures to run JSON from the repository and sibling worktrees. There were 59 available records and 57 matched summaries. I kept elapsed command time while other tools were active and counted concurrent test intervals once across the corpus. Per-task views only use directly attributed calls. The dashboard displays estimates with and without notification timing.
+
+### What worked and what failed
+
+A diagnostic scanning `/tmp/ctk-traces/archive/active/*/*.json` failed with `KeyError: 'turns'` because it also selected non-session artifacts. Repeating with `*.minitrace.json` isolated the session inputs. The corpus rerun yielded 65 distinct summaries, including 57 receipt matches totaling 541.47 run minutes. A separate check of the longest background interval found a 194.5-minute Csmith execution described as about three hours in the fuzz diary.
+
+### Review and validation
+
+Six Python classifier and lifecycle tests passed. The TypeScript interval tests exercised overlapping agents, command and receipt duplication, notification exclusion, and gaps in coverage. A fresh one-transcript conversion and an offline browser test passed, including searching for the workbench and verifying 12.8 testing minutes. Review the receipt matching against tools/gate/report.ts and the notification evidence against the original tool-use IDs. Commands without identifiable endpoints remain an explicit coverage gap.

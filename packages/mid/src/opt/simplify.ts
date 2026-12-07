@@ -17,7 +17,7 @@
 //               `inbounds` sum, take c into their offsets: the outer sum is `nuw`, see there). Not for a static
 //               object's address p: legalizeMid puts that in the offset, with the whole index as the address;
 //   bytes       four byte loads assembling a little-endian word as one i32.load, four byte stores of one as one
-//               i32.store, masks before narrow stores dropped;
+//               i32.store, masks before narrow stores dropped; small constant-size copies as loads and stores;
 //   branches    a branch or switch on a constant becomes a jump, `br (eqz x)` swaps its edges, `br (x != 0)` tests x;
 //               a branch whose two edges meet at once (or through a block of a few pure values) becomes a `select`;
 //   the CFG     blocks nothing reaches go, a jump to a block only it reaches merges the two, edges skip blocks that
@@ -245,7 +245,35 @@ function rewrite(v: V): V | null | true {
     }
   }
   if (ACCESSES.has(k)) return access(v);
+  if (k === 'memory.copy') return copy(v);
   return null;
+}
+
+/** the largest constant-size `memory.copy` expanded into loads and stores */
+export const COPY_MAX = 32;
+
+/**
+ * `memory.copy(d, s, n)` with a constant n ≤ COPY_MAX as loads of 8, 4, 2 and 1 bytes, all before the stores (an
+ * overlap reads what memmove reads), at byte alignment (mid's copy has none). Only where an access out of bounds is
+ * undefined (OptOptions.memoryUB): Wasm's copy checks both ranges before writing, the stores may write part of the
+ * destination before trapping. CTK-014's prototype on the tree took Embench's wikisort (66 % memory.copy) from 7.0 to
+ * 2.2 times the reference's instructions.
+ */
+function copy(v: V): true | null {
+  const n = i32Of(v.args[2] as V);
+  if (!memoryUB || n === null || n <= 0 || n > COPY_MAX) return null;
+  const [d, s] = v.args as V[];
+  const b = v.fn.builder(v) as unknown as AnyBuilder;
+  const parts: { off: number; w: number; x: V }[] = [];
+  for (let off = 0; off < n; ) {
+    const w = n - off >= 8 ? 8 : n - off >= 4 ? 4 : n - off >= 2 ? 2 : 1;
+    const ld = w === 8 ? 'i64.load' : w === 4 ? 'i32.load' : w === 2 ? 'i32.load16_u' : 'i32.load8_u';
+    parts.push({ off, w, x: b[ld](s, { offset: off, align: 0 }) });
+    off += w;
+  }
+  for (const { off, w, x } of parts) b[w === 8 ? 'i64.store' : w === 4 ? 'i32.store' : w === 2 ? 'i32.store16' : 'i32.store8'](d, x, { offset: off, align: 0 });
+  v.erase();
+  return true;
 }
 
 /** an access whose address is `ptr.add(p, c)` with c ≥ 0 and `inbounds` or `nuw` reads p with c in its offset; narrow
@@ -527,12 +555,14 @@ function sweep(fn: AnyFn): boolean {
   return changed;
 }
 
-/** OptOptions.lowestObject of the function being simplified (0: nothing known) */
+/** OptOptions.lowestObject and .memoryUB of the function being simplified */
 let lowestObject = 0;
+let memoryUB = false;
 
 /** simplify one function until nothing changes; whether anything did */
 export function simplifyFunction(fn: AnyFn, opts: OptOptions = {}): boolean {
   lowestObject = opts.lowestObject ?? 0;
+  memoryUB = !!opts.memoryUB;
   let any = false;
   for (let round = 0; round < 20; round++) {
     let changed = false;

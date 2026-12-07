@@ -185,6 +185,26 @@ test('simplify: an inbounds offset folds into the access; without the fact it st
   assert.equal((f.values() as V[]).find(v => v.kind === 'i32.load')!.attrs.offset, 0);
 });
 
+test('simplify: a small constant-size copy becomes loads then stores (memmove on overlap), only where memory is UB', () => {
+  // f(d, s): fill 32 bytes at 256 with 1..32, copy 13 bytes from 256 + s to 256 + d, return a checksum of the area
+  const mod = module({
+    name: 'f', params: ['i32', 'i32'], results: ['i32'],
+    body: (b, d, s) => {
+      const base = (k: number) => b['ptr.fromint'](b['i32.const'](256 + k));
+      for (let k = 0; k < 32; k += 4) b['i32.store'](base(k), b['i32.const'](((k + 1) | ((k + 2) << 8) | ((k + 3) << 16) | ((k + 4) << 24)) | 0), { offset: 0, align: 2 });
+      b['memory.copy'](b['ptr.fromint'](b['i32.add'](b['i32.const'](256), d)), b['ptr.fromint'](b['i32.add'](b['i32.const'](256), s)), b['i32.const'](13));
+      let h = b['i32.const'](0);
+      for (let k = 0; k < 32; k += 4) h = b['i32.add'](b['i32.mul'](h, b['i32.const'](31)), b['i32.load'](base(k), { offset: 0, align: 2 }));
+      b.ret(h);
+    },
+  });
+  const calls = [[0, 16], [3, 0], [0, 3], [10, 12], [5, 5]];
+  const opt = differential(mod, calls, m => void simplifyFunction(m.fn('f') as any, { memoryUB: true }));
+  assert.equal(count(fnOf(opt), 'memory.copy'), 0);
+  const kept = differential(mod, calls, m => void simplifyFunction(m.fn('f') as any));
+  assert.equal(count(fnOf(kept), 'memory.copy'), 1);
+});
+
 // ------------------------------------------------------------------ inline
 
 test('inline: small callees (with a frame, and with two results through proj) are copied in; recursion is not', () => {

@@ -14,6 +14,9 @@
 //   --dir DIR   with --run: the program's file system is DIR (its "/"; nothing outside it can be named). Without it,
 //               the program gets an empty one that is gone after the run (in memory, or a temporary directory)
 //
+// Otherwise the program is written as a Wasm binary (mid through apps/wasm's structurizer) to -o FILE, or a.c's
+// name with .wasm.
+//
 //   -o FILE  -I DIR  -D NAME[=VALUE]  -U NAME  -O0 | -O1 | -O2 (accepted, ignored)  -fwrapv  --check  --stack-size N
 //   -nostdlib
 
@@ -28,7 +31,7 @@ import { loadDir, saveDir } from './memdir.ts';
 import type { WasiOptions } from './wasi.ts';
 import { runRv32Emu } from './rv32emu.ts';
 import { buildWasiHost, compileNative } from './native.ts';
-import { compileProgram, preprocessOnly, CError } from './index.ts';
+import { compileProgram, preprocessOnly, wasmBinary, CError } from './index.ts';
 import type { CompileOptions } from './index.ts';
 import { decodeSource, preprocess } from './pp.ts';
 import { run } from './host.ts';
@@ -166,11 +169,8 @@ function main(argv0: string[]): number {
       return res.code & 0xff;
     }
   }
-  // Wasm output comes from mid through the structurizer (CTK-015 phase 2)
-  void out;
-  void writeFileSync;
-  console.error('ctk-c: Wasm output is not available yet (it needs CTK-015 phase 2, the structurizer); use --run or --mid');
-  return 2;
+  writeFileSync(out ?? files[0].replace(/\.c$/, '') + '.wasm', wasmBinary(r.program));
+  return 0;
 }
 
 

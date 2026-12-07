@@ -14,5 +14,7 @@ export { encode } from './encode.ts';
 export { W, CONSTS, instrText, isConst, printTree, resultType, treeConstOf } from './backend/wasm/wtree.ts';
 export type { Node } from './backend/wasm/wtree.ts';
 export { emitTree, locOf } from './backend/wasm/emit.ts';
+export { emitModule as emitWasmModule, roundTrip } from './backend/wasm/pipeline.ts';
+export type { EmitOptions as WasmEmitOptions, EmittedWasm } from './backend/wasm/pipeline.ts';
 export type { EmitHooks, EmittedFunc } from './backend/wasm/emit.ts';
 export type { CompileOptions, Compiled as NativeCompiled } from './backend/compile.ts';

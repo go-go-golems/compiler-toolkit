@@ -117,7 +117,8 @@ export function emitFunction(fn: AnyFn, opts: EmitOptions = {}): EmittedWasm {
 
 /**
  * The module with its code replaced by the mid module's functions (the function with meta.index i is the i-th
- * function of the index space). The mid module is legalized to the Wasm subset first.
+ * function of the index space). The mid module is legalized to the Wasm subset first. The shell may have no code
+ * section (a front end's description: ctk-c's); each function's type is its entry in the function section.
  */
 export function emitModule(shell: WasmModule, ir: ModuleOf<MidIR>, opts: EmitOptions = {}): { module: WasmModule; funcs: EmittedWasm[] } {
   ir.apply(legalizeMid);
@@ -127,9 +128,10 @@ export function emitModule(shell: WasmModule, ir: ModuleOf<MidIR>, opts: EmitOpt
   for (const fn of ir.fns) {
     const out = emitFunction(fn, opts);
     const i = (fn.meta.index as number) - imports;
-    codes[i] = { type: shell.codes[i].type, locals: out.locals, body: out.body };
+    codes[i] = { type: shell.funcs[i], locals: out.locals, body: out.body };
     funcs.push(out);
   }
+  if (codes.length !== shell.funcs.length || codes.some(c => !c)) throw new Error('emitModule: the mid module does not define every function of the module');
   return { module: { ...shell, codes }, funcs };
 }
 

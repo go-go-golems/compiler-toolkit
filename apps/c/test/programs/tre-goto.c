@@ -1,8 +1,7 @@
-/* tre-goto.c — accumulator recursion (tre.ts) in functions compiled with the basic-block scheme (codegen.ts cfgBody):
- * a function with goto, or with a switch whose case labels are below its top level (Duff's device). The scheme
- * dispatches on a state local that a backward jump sets; tre turns the recursive call into a jump back to the start of
- * the body, so the state must be set to 0 there, not left to wasm's zeroed locals (CTK-011 P3: the rule checker found
- * it; at -O1 `f(3)` gave 9 instead of 6). */
+/* tre-goto.c — accumulator recursion in functions with goto, or with a switch whose case labels are below its top level
+ * (Duff's device). Written for the tree code generator's basic-block scheme and its tail-recursion pass (CTK-011 P3:
+ * at -O1 `f(3)` gave 9 instead of 6), both removed in CTK-015 phase 3; kept for the optimizer that turns such calls
+ * into jumps again. */
 #include "io.h"
 
 /* the reduced case: a backward goto before the recursion */

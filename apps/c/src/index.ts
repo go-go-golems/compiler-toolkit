@@ -16,6 +16,8 @@ import { link } from './link.ts';
 import type { LinkInput } from './link.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { verifyMid } from '@go-go-golems/ctk-mid';
+import { emitWasmModule, encode } from '@go-go-golems/ctk-wasm';
+import type { MidProgram } from './lower.ts';
 
 import { CError } from './diag.ts';
 export { CError } from './diag.ts';
@@ -64,6 +66,14 @@ export interface CompileResult {
   /** the program: its module description and its functions in mid */
   program: Lowered;
   warnings: string[];
+}
+
+/**
+ * A program as a Wasm binary: its mid through apps/wasm's Wasm emitter (legalization, then the structurizer: design
+ * §5.1) into the module description, encoded. The program is not changed (its functions are copied first).
+ */
+export function wasmBinary(p: MidProgram): Uint8Array {
+  return encode(emitWasmModule(p.module, p.ir.clone()).module);
 }
 
 /** compile one translation unit (and the C library, if opts.libc); throws CError (with file:line:col) on the first error */

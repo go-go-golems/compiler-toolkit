@@ -1381,6 +1381,12 @@ class FuncLower {
         this.ensureOpen();
         return this.i32(0); // no value: what a void expression's place holds (never read)
       }
+      // an arithmetic constant expression (`N - 1`, `sizeof x * 8`, `(double)1 / 3`) is its value, as sema evaluates it
+      // for initializers and case labels: computed once at translation time, in the expression's type
+      if ((isInteger(e.type) || isFloat(e.type)) && e.k !== 'int' && e.k !== 'float') {
+        const c = constValue(e);
+        if (c && c.k !== 'addr') return this.coerce(this.gen_(c.k === 'int' ? { k: 'int', value: c.v, type: e.type, pos: e.pos } : { k: 'float', value: c.v, type: e.type, pos: e.pos }), wt(e.type));
+      }
       // the value has the mid type of the expression's C type (a pointer computed as a number becomes a ptr again)
       return this.coerce(this.gen_(e), wt(e.type));
     });

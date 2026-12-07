@@ -113,7 +113,8 @@ static int middle(int x) { thrower(x); return leaf(x); }
 static int (*fp)(int) = leaf;
 int main(void) { if (setjmp(b)) return 0; printf("%d\\n", fp(2)); return middle(1); }
 `;
-  const r = hosted('/cost.c', src);
+  // the lowering's output (-O0): the optimizer inlines thrower and leaf into middle
+  const r = hosted('/cost.c', src, { optimize: false });
   assert.equal(r.program.module.globals.length, 7);
   // the calls followed by a test of $jtok: a branch on it to the pad
   const unwinding = (name: string) =>

@@ -15,7 +15,7 @@ import type { Token } from './lex.ts';
 import { link } from './link.ts';
 import type { LinkInput } from './link.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
-import { verifyMid } from '@go-go-golems/ctk-mid';
+import { optimizeMid, verifyMid } from '@go-go-golems/ctk-mid';
 import { emitWasmModule, encode } from '@go-go-golems/ctk-wasm';
 import type { MidProgram } from './lower.ts';
 
@@ -45,6 +45,8 @@ export interface CompileOptions {
   wrapv?: boolean;
   /** -fwrapv-pointer: pointer arithmetic wraps (no `inbounds` on it); off by default, as in GCC */
   wrapvPointer?: boolean;
+  /** mid's optimizer (@go-go-golems/ctk-mid's optimizeMid) on the lowered program: default on; false is -O0 */
+  optimize?: boolean;
   /**
    * the C library's sources, compiled and linked with the program (hosted: `__STDC_HOSTED__` is 1, an undefined
    * function is an error, a program with `main` is a WASI command whose `_start` is in the library's `crt1.c`).
@@ -131,6 +133,11 @@ export function compileProgram(inputs: SourceFile[], opts: CompileOptions = {}):
   for (const [p, text] of files) sources.set(p, text.split('\n'));
   const program = lower(prog, { stackSize: opts.stackSize, wrapv: opts.wrapv, wrapvPointer: opts.wrapvPointer, sources, exportMain: !hosted, allowUndefined: !hosted });
   if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
+  if (opts.optimize !== false) {
+    // C makes an access outside every object undefined, so an unused load may go
+    optimizeMid(program.ir, { memoryUB: true });
+    if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
+  }
   const first = users[0];
   return { tokens: first.tokens, files, ast: first.ast, unit: first.unit, program, warnings: users.flatMap(u => u.unit.warnings) };
 }

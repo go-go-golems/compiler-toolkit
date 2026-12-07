@@ -52,7 +52,7 @@ export function prepareRv32(ir: Module<any>, opts: PrepareOptions = {}): Prepare
   const checks = opts.checkOpt ?? opt;
   const verify = () => void (opts.verify && ir.apply(tk.std.verifySSA));
   if (opts.inline ?? opt) {
-    inlineCalls(ir, opts.selfLevels ?? 3);
+    inlineCalls(ir, { selfLevels: opts.selfLevels ?? 3 });
     verify();
   }
   if (opts.retdup ?? opt) {

@@ -113,6 +113,34 @@ test("packed bit-fields across a boundary of their type sit in an unaligned unit
   assert.equal(run(r.program).code, 7);
 });
 
+test('#pragma pack: pack(N), push and pop, pack(), _Pragma; layouts as GCC and clang give them', () => {
+  // Csmith seed 30131: a union of a #pragma pack(1) struct and an int32 read the int through an unpacked layout
+  const r = c(`#include <stddef.h>
+    #pragma pack(push)
+    #pragma pack(1)
+    struct A { short a; long long b; };
+    struct Ab { char c; unsigned x : 3; unsigned y : 7; };
+    #pragma pack(2)
+    struct B { char a; int b; };
+    struct C { char a; long long b; };
+    #pragma pack(pop)
+    struct D { char a; int b; };
+    _Pragma("pack(push, 4)")
+    struct E { char a; long long b; };
+    _Pragma("pack(pop)")
+    #pragma pack(1)
+    #pragma pack()
+    struct F { char a; long long b; };
+    union U { struct A s; int i; } u = { { -1, 0x712194F5E97931CALL } };
+    int main(void) {
+      return sizeof(struct A) == 10 && offsetof(struct A, b) == 2 && sizeof(struct Ab) == 3
+        && sizeof(struct B) == 6 && offsetof(struct B, b) == 2 && sizeof(struct C) == 10 && offsetof(struct C, b) == 2
+        && sizeof(struct D) == 8 && offsetof(struct D, b) == 4 && sizeof(struct E) == 12 && offsetof(struct E, b) == 4
+        && sizeof(struct F) == 16 && offsetof(struct F, b) == 8 && (unsigned)u.i == 0x31caffffu;
+    }`);
+  assert.equal(run(r.program).code, 1);
+});
+
 test("'return;' in a non-void function returns 0 (C89), and the module is valid", () => {
   const r = c('int f(int x) { if (x) return; return 5; }\nint main(void) { return f(1) * 10 + f(0); }');
   assert.equal(run(r.program).code, 5);

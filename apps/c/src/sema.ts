@@ -264,8 +264,9 @@ class Sema {
           if (names.has(m.name)) fail(m.pos, `duplicate member '${m.name}'`);
           names.add(m.name);
         }
-      const packed = ts.attrs.some(a => a.name === 'packed');
-      layout(s, members, { packed, align: this.attrAlign(ts.attrs) });
+      // `#pragma pack(1)` is `packed`; pack(N) caps every member's alignment at N
+      const packed = ts.attrs.some(a => a.name === 'packed') || ts.pack === 1;
+      layout(s, members, { packed, align: this.attrAlign(ts.attrs), maxAlign: ts.pack });
     }
     return t;
   }

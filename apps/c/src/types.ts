@@ -341,8 +341,9 @@ export interface MemberIn {
  * declared type's size, in which case it starts at the next such boundary; a zero-width bitfield moves to the next
  * boundary of its type; unnamed bitfields do not raise the struct's alignment. `packed` makes every alignment 1, and
  * a bitfield of a packed struct stays at the current bit offset even across a boundary, in an unaligned storage unit.
+ * `maxAlign` (`#pragma pack(N)`) caps every member's alignment.
  */
-export function layout(s: StructInfo, members: MemberIn[], opts: { packed: boolean; align: number }): void {
+export function layout(s: StructInfo, members: MemberIn[], opts: { packed: boolean; align: number; maxAlign?: number }): void {
   let bit = 0; // the current offset, in bits
   let align = 1;
   let size = 0;
@@ -353,7 +354,7 @@ export function layout(s: StructInfo, members: MemberIn[], opts: { packed: boole
       if (idx !== members.length - 1 || s.union) fail(m.pos, 'flexible array member must be the last member of a struct');
       s.flexible = true;
     } else if (!isComplete(t)) fail(m.pos, `field '${m.name ?? ''}' has incomplete type '${typeStr(t)}'`);
-    const a = opts.packed ? 1 : Math.max(alignOf(t, m.pos), m.align);
+    const a = opts.packed ? 1 : Math.min(Math.max(alignOf(t, m.pos), m.align), opts.maxAlign ?? Infinity);
     if (m.width !== null) {
       const unit = sizeOf(t) * 8;
       if (m.width > unit) fail(m.pos, `width of bit-field '${m.name ?? ''}' (${m.width} bits) exceeds the width of its type (${unit} bits)`);

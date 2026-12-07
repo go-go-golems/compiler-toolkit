@@ -132,8 +132,8 @@ checksums differ from gcc's, and as `ub` when the interpreter reports a `UBError
 ## Real-world programs
 
 [`realworld/`](../realworld) builds pinned releases of real C projects with ctk-c and runs their programs and test
-suites (CTK-011, CTK-019): cJSON, CoreMark, Doom (doomgeneric, judged by the frame digests of eight Freedoom
-timedemos), Embench, Lua, QuickJS, SQLite and zlib.
+suites (CTK-011, CTK-019, CTK-023): chibicc, cJSON, CoreMark, Doom (doomgeneric, judged by the frame digests of eight
+Freedoom timedemos), Embench, Lua, QuickJS, SQLite, XZ Utils (liblzma), zlib and Zstandard.
 
 ```sh
 cd apps/c
@@ -161,6 +161,7 @@ CTK-019; `ref` is the clang reference):
 
 | project | native | interp | rv32emu | ref |
 |---|---:|---:|---:|---:|
+| chibicc | 52 | – | – | 52 |
 | cJSON | 22 | 22 | 22 | 22 |
 | CoreMark | 5 | 5 | 5 | 5 |
 | Doom | 8 | – | – | 9 |
@@ -168,9 +169,27 @@ CTK-019; `ref` is the clang reference):
 | Lua | 8 | 33 | 33 | 5 |
 | QuickJS | 8 | 8 | 8 | 8 |
 | SQLite | 4 | 3 | 4 | 5 |
+| XZ Utils | 20 | – | – | 4 |
 | zlib | 7 | 6 | 6 | 7 |
+| Zstandard | 14 | – | – | 14 |
 
-The programs with a `workload` (CoreMark, Embench, zlib's zbench) are timed by the repository's benchmark runner,
+CTK-023's rungs (native only):
+
+- **Zstandard 1.6.0**: a round trip of our own (levels, strategies, streaming, dictionaries; its digest is gcc's and
+  clang's natively), the zstd CLI on its golden vectors, and zstd's own fuzzer, zstreamtest and decodecorpus with fixed
+  seeds (`-t1`: their tests from test106 on need `ZSTD_MULTITHREAD`, which WASI has no threads for).
+- **XZ Utils 5.8.4** (liblzma, with a `config.h` of ours): a round trip, every file of `tests/files`, and the 16
+  tuktest programs. Their reference build fails (`malformed section id`: clang's setjmp/longjmp lowering uses the
+  exception-handling tag section, as Lua's does), hence `ref` 4.
+- **chibicc** (90d1f7f), run as `chibicc -cc1` (its driver forks; WASI has no processes), with `ilp32.patch` (a
+  manifest's `patches`: unified diffs applied after extraction) for its LP64 assumptions, and a declarations-only
+  header set of ours (`sys/`). Its assembler text for its own tests, its own sources, `-E` and a generated workload
+  equals that of chibicc built by clang (the reference) and by gcc and clang natively.
+
+CTK-023's `scripts/03-native-oracle.ts` builds every run of these with gcc -O2 and clang -O2 natively and compares
+exit code, stdout and output files with ctk-c's: all equal.
+
+The programs with a `workload` (CoreMark, Embench, zlib's zbench, zstd's zbench, xz's xzbench, chibicc's workload) are timed by the repository's benchmark runner,
 [`tools/bench`](../../../tools/bench) (`--workloads programs`): built with gcc -O2 and clang -O2 natively, and with
 clang `--target=wasm32` (`ours`) and ctk-c (`ctkc`) on the x86-64 backend, timed on uu's reserved CPU. Only the
 ladder's pinned releases are built natively (the user's decision of 2026-12-06), in `$CTK_THIRD_PARTY/native/`.

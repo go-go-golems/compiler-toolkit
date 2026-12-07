@@ -550,3 +550,25 @@ of origin/main (no conflicts; `npm install` after it).
 ### What warrants a second pair of eyes
 - Moving a reload down is legal only while no store to its slot is passed; spill slots belong to the allocator, so
   nothing else (calls, memory accesses) writes them.
+
+## Step 9: the affected gate passes; merge of main (e822d43, CTK-025's apps/c/src layout)
+
+`npm run gate -- affected --base 8ac0ded` on 5f9895c (run ladder-a-20261207-162503-9bb6): `gate affected: PASS: 39
+jobs on uu, bling, 95 records, 434158 passed, 9316 skipped; 14 min 29 s`. Among them `realworld-rt/xz/native xz/native
+20, xz/ref 4 (16 known failures) 14 min 05 s` (the suite that failed in Step 8), `test/apps/c: checks-off 202,
+checks-on 202`, `test/packages/backend: checks-off 10, checks-on 10`, `test/apps/wasm: checks-off 257, checks-on 257`
+(bling), and the zstd and chibicc suites as before. The laptop's own `realworld.ts all xz --roundtrip --no-reference`
+gave `20/20`, failures "None.".
+
+### Evidence and commits
+- 7221a6e: gate minutes as measured (xz 10: its round-trip suite took 14 min with the other suites beside it; zstd 7).
+- e03e7b6: merge of origin/main e822d43 (PR #20, CTK-025: `apps/c/src` in front/, sema/, lower/, link/, run/). No
+  conflicts; my `-D` change followed `pp.ts` to `src/front/pp.ts`; `npm install`; `npm run check` in apps/c clean.
+- The rungs' documentation is in `apps/c/docs/testing.md` (the real-world section: the projects, the gate's counts, a
+  paragraph on the three rungs), as the coordinator asked.
+
+### Noteworthy decisions or failures
+- The gate base is now e822d43.
+
+### Remaining requirements and next action
+- One `npm run gate -- full`; Csmith on the final tree (native); the final report.

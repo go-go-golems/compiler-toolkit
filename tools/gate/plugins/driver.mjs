@@ -109,7 +109,7 @@ export function lower(request,catalog,repo,hosts) {
       const mode=env.TK_CHECKS??b.env.TK_CHECKS??'0';
       const key=mode!==''&&mode!=='0'&&mode!=='false'?'checks-on':'checks-off';
       return {...base,name:id+'/'+i+'/'+j,cwd,report:'records',
-        argv:['node', 'REPLACE_RUNNER', '--records','{records}','--file',file,...(pattern!==undefined?['--names',pattern]:[])],
+        argv:['node','--conditions=ctk-source','--stack-size=4000', 'REPLACE_RUNNER', '--records','{records}','--file',file,...(pattern!==undefined?['--names',pattern]:[])],
         env:{...b.env,...env,TK_CHECKS:mode},
         expect:{[key]:{min:Math.max(1,b.expect.min??1)}}};
     }));

@@ -43,7 +43,7 @@ import { fail } from './diag.ts';
 import type { Pos } from './diag.ts';
 import { constValue } from './sema.ts';
 import type { ConstVal } from './sema.ts';
-import { T, alignOf, intOf, isFloat, isInteger, isVolatile, sizeOf, wasmType } from './types.ts';
+import { T, alignOf, complexPart, intOf, isComplex, isFloat, isInteger, isVolatile, runtimeSized, sizeOf, wasmType } from './types.ts';
 import type { CType, Field } from './types.ts';
 import type { InitItem, StrLit, Sym, TExpr, TFunc, TStmt, TUnit } from './tast.ts';
 import { single } from './link.ts';
@@ -81,6 +81,8 @@ export interface LowerOptions {
   exportMain?: boolean;
   /** an undefined function becomes an import from `env` (as wasm-ld --allow-undefined); else it is an error */
   allowUndefined?: boolean;
+  /** lower every function and global the program defines, reached or not (the C library's build checks its members) */
+  everything?: boolean;
 }
 
 /** a program in mid: what apps/wasm's interpreter instantiates and its backends compile */
@@ -162,7 +164,11 @@ class SymSet extends Set<Sym> {
 }
 
 /** symbols the linker defines: addresses at the end of the static data (as wasm-ld's) */
-const LINKER_SYMS = new Set(['__heap_base', '__data_end']);
+/**
+ * the symbols wasm-ld defines, which the C library declares: the end of the static data, the heap's start (above the
+ * stack) and the end of the initial memory (dlmalloc's first segment is __heap_base..__heap_end), the stack's bounds
+ */
+const LINKER_SYMS = new Set(['__heap_base', '__heap_end', '__data_end', '__global_base', '__stack_low', '__stack_high']);
 
 // ------------------------------------------------------------------ walking the typed AST
 const SKIP = new Set(['type', 'pos', 'sym', 'lit', 'field', 'label', 'ft', 'cases']);
@@ -229,6 +235,8 @@ class ProgramLower {
   /** the library's __ctk_longjmp_lost (an unwinding that reaches an entry point), when the program has longjmp */
   declare lostSym: Sym | null;
   declare sjlj: boolean;
+  /** undefined weak functions: their address is null, and a call traps (a stub) */
+  declare nullFuncs: SymSet;
   declare ir: ModuleOf<MidIR>;
   /** the IR function name of each function index */
   declare fnNames: string[];
@@ -256,6 +264,7 @@ class ProgramLower {
     this.entries = new SymSet(c);
     this.lostSym = null;
     this.sjlj = false;
+    this.nullFuncs = new SymSet(c);
     this.ir = Mid.module() as ModuleOf<MidIR>;
     this.fnNames = [];
   }
@@ -291,6 +300,7 @@ class ProgramLower {
         reachSym(e.sym);
         if (e.sym.kind === 'func') this.tabled.add(e.sym);
       }
+      if (e.k === 'cplx' && e.helper) reachSym(e.helper);
       if (e.k === 'call' && e.sym && e.f.k === 'decay' && e.f.e.k === 'var') {
         reachSym(e.sym);
         walk(e.args, visitNode);
@@ -304,7 +314,8 @@ class ProgramLower {
       }
       return true;
     };
-    for (const f of this.unit.funcs) if (this.exportName(f.sym)) reachSym(f.sym);
+    for (const f of this.unit.funcs) if (this.exportName(f.sym) || this.opts.everything) reachSym(f.sym);
+    if (this.opts.everything) for (const g of this.unit.globals) if (g.defined) reachSym(g);
     while (work.length) {
       const s = work.pop()!;
       if (s.kind === 'func') {
@@ -405,6 +416,11 @@ class ProgramLower {
     const names: string[] = [];
     for (const s of this.unit.funcSyms) {
       if (!this.reachedFuncs.has(s) || defs.has(s)) continue;
+      // an undefined weak function (wasm-ld): its address is null and a call traps
+      if (this.canon(s).attrs.weak && !s.attrs.importModule) {
+        this.nullFuncs.add(s);
+        continue;
+      }
       if (this.opts.allowUndefined === false && !s.attrs.importModule) fail(s.pos, `undefined reference to '${s.name}'`);
       const { params, results } = this.sig(s.type as CType & { k: 'func' });
       this.funcIndex.set(s, imports.length);
@@ -412,6 +428,7 @@ class ProgramLower {
       names.push(s.name);
     }
     const order = this.unit.funcs.filter(f => this.reachedFuncs.has(f.sym));
+    for (const s of this.nullFuncs) order.push(trapStub(this.canon(s)));
     order.forEach((f, i) => {
       this.funcIndex.set(f.sym, imports.length + i);
       names.push(f.sym.name);
@@ -422,7 +439,7 @@ class ProgramLower {
     this.fnNames = names.map((n, i) => (count.get(n) === 1 && !/^f\d+$/.test(n) ? n : `f${i}`));
     // the table: functions whose address is used, in order of index
     for (const s of [...this.tabled].sort((a, b) => this.funcIndex.get(a)! - this.funcIndex.get(b)!)) {
-      if (!this.funcIndex.has(s)) continue;
+      if (!this.funcIndex.has(s) || this.nullFuncs.has(s)) continue;
       this.tableSlot.set(s, this.table.length + 1);
       this.table.push(this.funcIndex.get(s)!);
     }
@@ -451,8 +468,11 @@ class ProgramLower {
     for (const pass of [true, false])
       for (const g of vars) {
         if (hasData(g) !== pass) continue;
-        if (!g.defined && LINKER_SYMS.has(g.name)) continue;
-        if (!g.defined) fail(g.pos, `undefined reference to '${g.name}'`);
+        if (!g.defined) {
+          // a symbol the linker defines, or an undefined weak one (null), or a member checked on its own
+          if (LINKER_SYMS.has(g.name) || this.canon(g).attrs.weak || this.opts.everything) continue;
+          fail(g.pos, `undefined reference to '${g.name}'`);
+        }
         // the object's size, or more when its initializer fills a flexible array member
         let size = sizeOf(g.type, g.pos);
         for (const it of g.init ?? []) size = Math.max(size, it.offset + (it.e.k === 'str' && it.type.k === 'array' && it.type.n === null ? it.e.lit.units.length * it.e.lit.size : sizeOf(it.type)));
@@ -465,7 +485,16 @@ class ProgramLower {
     // the heap starts a little above the stack's top, so that the first heap block does not start where the outermost
     // frame's last slot ends (the same reason as the gaps between static objects)
     const heapBase = stackTop + 16;
-    for (const g of vars) if (!g.defined) this.addr.set(g, g.name === '__heap_base' ? heapBase : dataEnd);
+    const memPages = Math.max(1, Math.ceil(heapBase / 65536));
+    const linkerSym: Record<string, number> = {
+      __heap_base: heapBase,
+      __heap_end: memPages * 65536,
+      __data_end: dataEnd,
+      __global_base: DATA_BASE,
+      __stack_low: stackTop - (this.opts.stackSize ?? STACK_SIZE),
+      __stack_high: stackTop,
+    };
+    for (const g of vars) if (!g.defined) this.addr.set(g, LINKER_SYMS.has(g.name) ? linkerSym[g.name] : 0);
     const bytes = new Uint8Array(dataEnd - DATA_BASE);
     for (const [s, a] of this.strAddr) writeUnits(bytes, a - DATA_BASE, s.units, s.size, s.units.length);
     for (const g of vars) if (g.init) for (const it of g.init) this.writeInit(bytes, this.addr.get(g)! - DATA_BASE, it);
@@ -512,7 +541,7 @@ class ProgramLower {
       imports: imports.map(i => ({ module: i.module, name: i.name, desc: { kind: 'func' as const, type: i.type } })),
       funcs,
       tables,
-      mems: [{ limits: { min: Math.max(1, Math.ceil(heapBase / 65536)) } }],
+      mems: [{ limits: { min: memPages } }],
       globals,
       exports,
       start: null,
@@ -533,6 +562,7 @@ class ProgramLower {
     if (c.str) return this.strAddr.get(c.str)! + c.offset;
     const s = c.sym!;
     if (s.kind === 'func') {
+      if (this.nullFuncs.has(s)) return c.offset;
       const slot = this.tableSlot.get(s);
       if (slot === undefined) return fail(pos, `internal: no table slot for '${s.name}'`);
       return slot + c.offset;
@@ -576,6 +606,18 @@ class ProgramLower {
     const u = BigInt.asUintN(size * 8, v);
     for (let i = 0; i < size; i++) bytes[off + i] = Number((u >> BigInt(8 * i)) & 0xffn);
   }
+}
+
+/** an undefined weak function's stand-in (wasm-ld's `undefined_weak:` stub): a function of its type that traps */
+function trapStub(s: Sym): TFunc {
+  const ft = s.type as CType & { k: 'func' };
+  const pos = s.pos;
+  const params: Sym[] = ft.params.map((t, i) => ({
+    id: -1 - i, name: `__p${i}`, kind: 'var', type: t, pos, storage: 'param', linkage: 'none', defined: false, init: null,
+    addrTaken: t.k === 'struct', align: 0, value: 0n, attrs: s.attrs, tableRef: false, readonly: false, cg: null,
+  }));
+  const trap: TExpr = { k: 'builtin', name: 'trap', args: [], type: T.void, pos };
+  return { sym: s, params, body: { k: 'block', items: [{ k: 'expr', e: trap, pos }], pos }, locals: [], needsCfg: false };
 }
 
 function isZeroInit(it: InitItem): boolean {
@@ -649,7 +691,13 @@ class FuncLower {
   declare slotAnchor: Value | null;
   declare frameLeaves: Value[];
   // control flow
-  declare jumps: { brk: Block; cont: Block | null }[];
+  declare jumps: { brk: Block; cont: Block | null; vla: number }[];
+  /**
+   * the stack pointer saved where each enclosing block that declares a variable length array began: leaving the block
+   * (its end, a break or continue to a loop around it) sets it back, which frees the arrays. A goto out of such a block
+   * does not (the arrays are freed when the function returns)
+   */
+  declare vlaSp: Value[];
   declare labels: Map<string, Block>;
   declare caseBlocks: Map<number, Block>;
   /** blocks whose predecessors are known only at the end of the function: labels, setjmp sites */
@@ -684,6 +732,7 @@ class FuncLower {
     this.slotAnchor = null;
     this.frameLeaves = [];
     this.jumps = [];
+    this.vlaSp = [];
     this.labels = new Map();
     this.caseBlocks = new Map();
     this.lateSeal = [];
@@ -957,7 +1006,11 @@ class FuncLower {
       }
     }
     for (const s of f.locals) {
-      if (inFrame(s)) this.storage.set(s, { k: 'mem', ...this.slot(sizeOf(s.type, s.pos), Math.max(alignOf(s.type), s.align, 1)) });
+      // a variable length array: a variable holds its address, set where its declaration allocates it (decl)
+      if (runtimeSized(s.type)) {
+        this.storage.set(s, { k: 'var', x: this.newVar('ptr') });
+        this.frameForced = true;
+      } else if (inFrame(s)) this.storage.set(s, { k: 'mem', ...this.slot(sizeOf(s.type, s.pos), Math.max(alignOf(s.type), s.align, 1)) });
       else this.storage.set(s, { k: 'var', x: this.newVar(wt(s.type)) });
     }
     if (this.sj) {
@@ -1156,6 +1209,7 @@ class FuncLower {
         if (s.storage === 'global' || s.kind === 'func') return { k: 'mem', base: this.staticAddr(s), offset: 0, type: e.type, bits: null };
         const st = this.storage.get(s);
         if (!st) return fail(e.pos, `internal: no storage for '${s.name}'`);
+        if (st.k === 'var' && s.type.k === 'array') return { k: 'mem', base: this.readVar(st.x), offset: 0, type: e.type, bits: null };
         if (st.k === 'var') return { k: 'var', x: st.x, type: e.type };
         return { k: 'mem', base: st.base, offset: st.offset, type: e.type, bits: null };
       }
@@ -1186,7 +1240,7 @@ class FuncLower {
 
   /** an address as a base value plus a non-negative constant offset (pointer + constant folds into the offset) */
   address(p: TExpr): { base: Value; offset: number } {
-    if (p.k === 'ptradd' && !p.neg && p.i.k === 'int') {
+    if (p.k === 'ptradd' && !p.neg && p.i.k === 'int' && !p.vsize) {
       const d = Number(p.i.value) * p.size;
       if (d >= 0 && d < 0x80000000) {
         const r = this.address(p.p);
@@ -1210,6 +1264,90 @@ class FuncLower {
   }
 
   /** the address an lvalue in memory designates (a member's or an element's is in its object: inbounds) */
+  /**
+   * complex arithmetic (sema's `cplx` nodes). A complex value is, as a struct's, the address of its two parts in
+   * memory; a result is written into a slot of the frame. A product or quotient of two complex operands calls the
+   * runtime's Annex G helper (its result through an sret pointer, as any function returning a complex)
+   */
+  cplx(e: TExpr & { k: 'cplx' }): Value {
+    const b = this.b;
+    /** an operand's parts: a complex one's from its address, or a real one (of the parts' type) and no imaginary part */
+    const parts = (x: TExpr, pt: CType): [Value, Value | null] => {
+      if (!isComplex(x.type)) return [this.r(this.gen(x)), null];
+      const a = this.r(this.gen(x));
+      return [this.loadNode(pt, a, 0), this.loadNode(pt, a, sizeOf(pt))];
+    };
+    const result = (pt: CType, re: Value, im: Value): Value => {
+      const size = sizeOf(pt);
+      const s = this.slot(2 * size, alignOf(pt));
+      this.storeNode(pt, s.base, s.offset, re);
+      this.storeNode(pt, s.base, s.offset + size, im);
+      return this.addrOf({ k: 'mem', ...s, type: e.type, bits: null });
+    };
+    const a0 = e.args[0];
+    if (e.op === 'make') {
+      const pt = complexPart(e.type);
+      return result(pt, this.r(this.gen(a0)), this.r(this.gen(e.args[1])));
+    }
+    const pa = isComplex(a0.type) ? complexPart(a0.type) : a0.type;
+    const w = wt(pa);
+    if (e.op === 'real' || e.op === 'imag') {
+      const [re, im] = parts(a0, pa);
+      return e.op === 'real' ? re : im!;
+    }
+    if (e.op === 'conv') {
+      const to = complexPart(e.type);
+      const [re, im] = parts(a0, pa);
+      const tw = wt(to);
+      const cv = (v: Value) => (tw === w ? v : this.op(tw === 'f64' ? 'f64.promote_f32' : 'f32.demote_f64', v));
+      return result(to, cv(re), cv(im!));
+    }
+    if (e.op === 'neg' || e.op === 'conj') {
+      const [re, im] = parts(a0, pa);
+      return result(pa, e.op === 'neg' ? this.op(`${w}.neg`, re) : re, this.op(`${w}.neg`, im!));
+    }
+    const pt = complexPart(isComplex(a0.type) ? a0.type : e.args[1].type);
+    const pw = wt(pt);
+    const [ar, ai] = parts(a0, pt);
+    const [br, bi] = parts(e.args[1], pt);
+    switch (e.op) {
+      case 'eq':
+      case 'ne': {
+        const zero = () => this.floatConst(0, pw);
+        const r = this.op(`${pw}.${e.op}`, ar, br);
+        const i = this.op(`${pw}.${e.op}`, ai ?? zero(), bi ?? zero());
+        return this.op(e.op === 'eq' ? 'i32.and' : 'i32.or', r, i);
+      }
+      case 'add':
+      case 'sub': {
+        const op = `${pw}.${e.op}`;
+        const im = ai && bi ? this.op(op, ai, bi) : ai ? ai : e.op === 'add' ? bi! : this.op(`${pw}.neg`, bi!);
+        return result(pt, this.op(op, ar, br), im);
+      }
+      case 'mul':
+      case 'div': {
+        if (!ai || !bi) {
+          // a real factor or divisor scales both parts
+          if (e.op === 'mul' && !ai) return result(pt, this.op(`${pw}.mul`, ar, br), this.op(`${pw}.mul`, ar, bi!));
+          if (!bi) return result(pt, this.op(`${pw}.${e.op}`, ar, br), this.op(`${pw}.${e.op}`, ai!, br));
+        }
+        const h = e.helper!;
+        const ht = h.type as CType & { k: 'func' };
+        const size = sizeOf(ht.ret);
+        const s = this.slot(size, alignOf(ht.ret));
+        const sret = this.addrOf({ k: 'mem', ...s, type: ht.ret, bits: null });
+        const hp = complexPart(ht.ret);
+        const cv = (v: Value) => (wt(hp) === pw ? v : this.op(wt(hp) === 'f64' ? 'f64.promote_f32' : 'f32.demote_f64', v));
+        b.call(this.r(sret), cv(ar), cv(ai!), cv(br), cv(bi!), { func: this.m.funcIndex.get(h)!, ty: '' });
+        if (wt(hp) === pw) return sret;
+        const re = this.op(pw === 'f64' ? 'f64.promote_f32' : 'f32.demote_f64', this.loadNode(hp, sret, 0));
+        const im = this.op(pw === 'f64' ? 'f64.promote_f32' : 'f32.demote_f64', this.loadNode(hp, sret, sizeOf(hp)));
+        return result(pt, re, im);
+      }
+    }
+    return fail(e.pos, `internal: complex operation ${e.op}`);
+  }
+
   addrOf(lv: LV & { k: 'mem' }): Value {
     const base = this.toPtr(this.r(lv.base));
     if (!lv.offset) return base;
@@ -1446,6 +1584,7 @@ class FuncLower {
         return this.load(this.lvalue(e.e));
       case 'decay': {
         if (e.e.k === 'var' && e.e.sym.kind === 'func') {
+          if (this.m.nullFuncs.has(e.e.sym)) return this.toPtr(this.i32(0));
           const slot = this.m.tableSlot.get(e.e.sym);
           if (slot === undefined) return fail(e.pos, `internal: no table slot for '${e.e.sym.name}'`);
           return b['func.addr']({ func: this.m.funcIndex.get(e.e.sym)!, index: slot });
@@ -1465,6 +1604,10 @@ class FuncLower {
         return this.binop(e.op, e.l, e.r, e.l.type);
       case 'ptradd': {
         const p = this.gen(e.p);
+        if (e.vsize) {
+          const idx = this.op('i32.mul', this.r(this.gen(e.i)), this.r(this.gen(e.vsize)));
+          return this.ptrAdd(this.r(p), e.neg ? this.op('i32.sub', this.i32(0), idx) : idx);
+        }
         if (e.i.k === 'int') {
           const d = Number(BigInt.asIntN(32, e.i.value)) * e.size;
           if (d === 0) return p;
@@ -1476,6 +1619,7 @@ class FuncLower {
       case 'ptrdiff': {
         const l = this.gen(e.l);
         const d = this.op('i32.sub', this.r(l), this.gen(e.r));
+        if (e.vsize) return this.opf('i32.div_s', { exact: true }, d, this.r(this.gen(e.vsize)));
         if (e.size === 1) return d;
         // C defines the difference only when it is a whole number of elements: exact
         const k = this.i32(isPow2(e.size) ? Math.log2(e.size) : e.size);
@@ -1568,6 +1712,8 @@ class FuncLower {
         return this.vaArg(e.ap, e.of);
       case 'builtin':
         return this.builtin(e) ?? this.i32(0);
+      case 'cplx':
+        return this.cplx(e);
       case 'stmtexpr':
         for (const s of e.body) this.stmt(s);
         this.ensureOpen();
@@ -1881,6 +2027,43 @@ class FuncLower {
       case 'isnan':
       case 'isnanf':
         return this.op(`${e.name === 'isnan' ? 'f64' : 'f32'}.ne`, a[0], a[0]);
+      case 'isfinite':
+      case 'isfinitef':
+      case 'isnormal':
+      case 'isnormalf':
+      case 'fpclassify':
+      case 'fpclassifyf': {
+        // |x| < inf: finite (NaN compares false); |x| >= the smallest normal: normal, or infinite
+        const f = e.name.endsWith('f');
+        const w = f ? 'f32' : 'f64';
+        const x = a[a.length - 1];
+        const abs = this.op(`${w}.abs`, x);
+        const inf = f ? b['f32.const'](0x7f800000) : b['f64.const'](0x7ff0000000000000n);
+        const minNormal = f ? b['f32.const'](0x00800000) : b['f64.const'](0x0010000000000000n);
+        const finite = this.op(`${w}.lt`, abs, inf);
+        if (e.name.startsWith('isfinite')) return finite;
+        const normal = this.op('i32.and', finite, this.op(`${w}.ge`, abs, minNormal));
+        if (e.name.startsWith('isnormal')) return normal;
+        // fpclassify(FP_NAN, FP_INFINITE, FP_NORMAL, FP_SUBNORMAL, FP_ZERO, x)
+        const zero = this.op(`${w}.eq`, x, f ? b['f32.const'](0) : b['f64.const'](0n));
+        const isnan = this.op(`${w}.ne`, x, x);
+        const sub = b.select(a[4], a[3], zero);
+        const fin = b.select(a[2], sub, normal);
+        const notnan = b.select(fin, a[1], finite);
+        return b.select(a[0], notnan, isnan);
+      }
+      case 'isgreater':
+      case 'isgreaterequal':
+      case 'isless':
+      case 'islessequal':
+      case 'islessgreater':
+      case 'isunordered': {
+        const w = wt(e.args[0].type);
+        if (e.name === 'isunordered') return this.op('i32.or', this.op(`${w}.ne`, a[0], a[0]), this.op(`${w}.ne`, a[1], a[1]));
+        if (e.name === 'islessgreater') return this.op('i32.or', this.op(`${w}.lt`, a[0], a[1]), this.op(`${w}.gt`, a[0], a[1]));
+        const op = { isgreater: 'gt', isgreaterequal: 'ge', isless: 'lt', islessequal: 'le' }[e.name as 'isless'];
+        return this.op(`${w}.${op}`, a[0], a[1]);
+      }
       case 'alloca': {
         // below the stack pointer, 16-aligned; the function's frame (forced here) restores the stack pointer when it
         // returns, which frees the block
@@ -2047,9 +2230,20 @@ class FuncLower {
 
   stmt_(s: TStmt): void {
     switch (s.k) {
-      case 'block':
+      case 'block': {
+        // a block that declares a variable length array gives the stack back where it ends
+        const vla = s.items.some(x => x.k === 'decl' && x.vlaSize);
+        if (vla) {
+          this.ensureOpen();
+          this.vlaSp.push(this.globalGet(G_SP));
+        }
         for (const x of s.items) this.stmt(x);
+        if (vla) {
+          const sp = this.vlaSp.pop()!;
+          if (this.open) this.globalSet(G_SP, sp);
+        }
         return;
+      }
       case 'expr':
         this.ensureOpen();
         this.sjSplit(s.e);
@@ -2093,12 +2287,16 @@ class FuncLower {
       case 'goto':
         if (this.open) this.jump(this.labelBlock(s.name));
         return;
-      case 'break':
-        if (this.open) this.jump(this.jumps[this.jumps.length - 1].brk);
+      case 'break': {
+        const j = this.jumps[this.jumps.length - 1];
+        if (this.open && this.vlaSp.length > j.vla) this.globalSet(G_SP, this.vlaSp[j.vla]);
+        if (this.open) this.jump(j.brk);
         return;
+      }
       case 'continue': {
         for (let k = this.jumps.length - 1; k >= 0; k--)
           if (this.jumps[k].cont) {
+            if (this.open && this.vlaSp.length > this.jumps[k].vla) this.globalSet(G_SP, this.vlaSp[this.jumps[k].vla]);
             if (this.open) this.jump(this.jumps[k].cont!);
             return;
           }
@@ -2132,6 +2330,15 @@ class FuncLower {
   decl(s: TStmt & { k: 'decl' }): void {
     const sym = s.sym;
     const st = this.storage.get(sym);
+    if (s.vlaSize && st?.k === 'var') {
+      // allocated below the stack pointer as alloca does (the enclosing block, or the function's return, frees it)
+      this.ensureOpen();
+      const size = this.r(this.gen(s.vlaSize));
+      const sp = this.op('i32.and', this.op('i32.sub', this.globalGet(G_SP), this.op('i32.add', size, this.i32(47))), this.i32(-16));
+      this.globalSet(G_SP, sp);
+      this.writeVar(st.x, this.ptrAdd(sp, this.i32(16), true));
+      return;
+    }
     if (!s.init) {
       // C11 6.2.4p6: without an initializer the value "becomes indeterminate each time the declaration is reached". A
       // variable in SSA gets a zero there; otherwise a read on a path that never assigned it would find the value of
@@ -2179,7 +2386,7 @@ class FuncLower {
       this.ssa.seal(body);
       this.b.at(body);
     }
-    this.jumps.push({ brk: exit, cont });
+    this.jumps.push({ brk: exit, cont, vla: this.vlaSp.length });
     this.stmt(s.body);
     this.jumps.pop();
     this.enterSealed(cont);
@@ -2218,7 +2425,7 @@ class FuncLower {
     }
     this.ensureOpen();
     this.dispatch(this.r(v), wide, cases, dflt);
-    this.jumps.push({ brk: exit, cont: null });
+    this.jumps.push({ brk: exit, cont: null, vla: this.vlaSp.length });
     this.stmt(s.body);
     this.jumps.pop();
     for (const blk of blocks) this.ssa.seal(blk);

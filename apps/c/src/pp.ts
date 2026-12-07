@@ -216,6 +216,7 @@ export function preprocess(text: string, path: string, opts: PPOptions = {}): PP
   const out: Token[] = [];
   for (;;) {
     const t = pp.next();
+    if (t.kind === 'other' && (t.text === "'" || t.text === '"')) fail(tokAt(t), `missing terminating ${t.text} character`);
     out.push(pp.pack === undefined ? t : { ...t, pack: pp.pack });
     if (t.kind === 'eof') break;
   }

@@ -29,7 +29,7 @@ test('errors have file:line:col', () => {
     ['int main(void) {\n  return x;\n}', /^t\.c:2:10: error: use of undeclared identifier 'x'/],
     ['int main(void) {\n  int a[n];\n}', /^t\.c:2:9: error: /],
     ['int f(a) int b; { return a; }', /^t\.c:1:\d+: error: parameter named 'b' is missing/],
-    ['_Complex double z;', /^t\.c:1:1: error: .*_Complex/],
+    ['_Complex int z;', /^t\.c:1:1: error: .*complex integer type/],
     ['struct s; int main(void) { struct s v; return 0; }', /^t\.c:1:\d+: error: .*incomplete/],
     ['int main(void) { const int c = 1; c = 2; return c; }', /^t\.c:1:37: error: cannot assign to variable 'c' with const-qualified type/],
     ['typedef const int CI; int f(CI x) { x++; return x; }', /^t\.c:1:\d+: error: cannot assign to variable 'x'/],
@@ -82,7 +82,6 @@ test('GCC extensions: [[…]] attributes, implicit int after attributes, mode, _
     }`);
   assert.equal(run(r.program).code, 6);
   assert.throws(() => c('typedef float F __attribute__((mode(SF)));'), /mode\(SF\)\)\) is not supported/);
-  assert.throws(() => c('int a; extern int b __attribute__((alias("a")));'), /__attribute__\(\(alias\)\) is not supported/);
 });
 
 test("packed bit-fields across a boundary of their type sit in an unaligned unit, wider than the type where needed (as GCC); only a field over more than 8 bytes is refused", () => {

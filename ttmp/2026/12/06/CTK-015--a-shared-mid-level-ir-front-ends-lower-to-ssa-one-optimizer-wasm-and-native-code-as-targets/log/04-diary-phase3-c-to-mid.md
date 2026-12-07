@@ -997,6 +997,16 @@ gate copy `mid3` is synced only after it ends.
   pass;rv32emu: 218 pass`; `torture: interp: 1448 pass;native: 1455 pass;rv32emu: 1455 pass`; `check: 169 of 169
   cells equal clang's results (13 workloads × 13 builds)`. The realworld stage was at 220/335 when I handed back; the
   `--roundtrip` ladder follows it (`~/ctk-uu/mid3-final-rw-rt.out`). Not yet read.
+  [Completed after the handback:] the realworld stage ended `== done 00:10:23`, `gate failed: torture/interp: 1448
+  passed, expected at least 1455` (the old count, before Step 14's list). Its ladder (2150868, before Step 14's flags):
+  `| CoreMark | 1.01 | 5 | 0/5 (5 undefined behaviour) | 5/5 | 5/5 | 5/5 |`, `| Embench-IoT | 1.0 | 19 | 16/19 (3
+  undefined behaviour) | 19/19 | 19/19 | 17/19 (2 reference build failed) |`, cJSON 22/22 ×3, zlib 6/6, 7/7, 6/6, SQLite
+  3/3, 4/4, 4/4, Lua 33/33, 8/8, 33/33, QuickJS 8/8 ×3: the eight interpreter failures now classed `undefined
+  behaviour` (`UBError: i32.store: operand 1 is poison`, huffbench `i32.load: operand 0 is poison`), as 2b799d3 meant.
+- The round-trip ladder was skipped: the coordinator (with the user's agreement) asked to stop the chain before it,
+  because phase 4a runs `npm run gate -- full --with realworld`, which includes it, on this branch merged with main,
+  the tree that will land. I stopped only the chain's script (`kill -TERM 3574158`, mid3-final.sh); its gates.sh
+  (3574160) finished the realworld stage on its own, and the `--roundtrip` command never started.
 - Program timing of 2150868 (`various/mid3-final-timing/mid3-final-programs.md`; clock 3789–3796 MHz, other reserved
   CPUs at most 0.9 % busy): geometric mean 2.051 relative to clang (main 1.912).
 
@@ -1044,3 +1054,27 @@ mean them.
 ### What should be done in the future
 - The final gates on 4268c9f (gates.sh with the counted torture lines, and the ladder with the new flags) are still
   to run on uu: `mid3` is busy with the 2150868 chain until its round-trip ladder ends.
+
+## Step 15: Step 14's two changes gated on uu (37eb0e8)
+
+The 2150868 chain predates Step 14, so I gated only what 24ae925 and 4268c9f change: the corpora, because torture now
+counts passes plus the listed UB tests; and the ladder's CoreMark and Embench, because of their new flags. That ran
+on `mid3`, synced at 37eb0e8. The full gate of the tree that will land is phase 4a's (`npm run gate -- full --with
+realworld` on this branch merged with main), so the full ladder and the round-trip ladder were not run here again.
+
+### Evidence and commits
+- `~/ctk-uu/mid3-final3.sh` (setsid nohup), `bash tools/uu/gates.sh corpora`: `c-testsuite: interp: 217 pass;native:
+  218 pass;rv32emu: 218 pass`; `torture: interp: 1455 stale 0 (1448 pass + 7 listed undefined behaviour);native: 1455
+  stale 0 (1455 pass + 0 listed undefined behaviour);rv32emu: 1455 stale 0 (1455 pass + 0 listed undefined
+  behaviour)`; results.txt `torture/interp 1455 0`, `torture/native 1455 0`, `torture/rv32emu 1455 0`; `all gates
+  passed`.
+- `realworld.ts all coremark embench --jobs 4` (`~/ctk-uu/gates/mid3/realworld-ce/report.md`): `| CoreMark | 1.01 |
+  5 | 5/5 | 5/5 | 5/5 | 5/5 |`, `| Embench-IoT | 1.0 | 19 | 19/19 | 19/19 | 19/19 | 17/19 (2 reference build failed)
+  |`; the only failures are the reference's known `__multi3` and `__extenddftf2`.
+- bling on 4268c9f (Step 14): passed.
+
+### Noteworthy decisions or failures
+- Nothing below expectation. The round-trip ladder was skipped (Step 13); phase 4a's full gate covers it.
+
+### Remaining requirements and next action
+- None in phase 3's scope. Phase 4a (worktree mid-p4a) carries the branch on; this one stays at the commit below.

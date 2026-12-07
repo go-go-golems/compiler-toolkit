@@ -810,9 +810,20 @@ function transform(fn: Fn<any>, p: Plan): AnyBlock {
   let vec = new Map<Pack, V>();
   /** each reduction's operand packs, one per copy */
   const parts: V[][] = p.reds.map(() => []);
+  // a sum of bytes (sieve's count): the IL copies' bytes are 16 consecutive ones, which one load and two pairwise
+  // widening adds sum into four i32 lanes (exact: a lane's sum of four bytes needs 10 bits; which bytes a lane sums
+  // does not matter to a sum), instead of IL loads widened to i32 lanes one by one
+  const byteSums = new Map<Pack, number>();
+  p.reds.forEach((r, i) => {
+    const l0 = r.seed.lanes[0].v;
+    const nar = r.seed.kind === 'load' && NARROW_LOADS[l0.kind];
+    if (r.op === 'i32.add' && nar && nar.bytes === 1 && IL * VF === 16 && r.seed.lanes.every(l => (l.v.uses as V[]).length === 1) && !p.order.some(k => k.ops.includes(r.seed)))
+      byteSums.set(r.seed, i);
+  });
   for (let u = 0; u < IL; u++) {
     vec = new Map<Pack, V>();
     for (const k of p.order) {
+      if (byteSums.has(k)) continue;
       const arg = (o: Pack): V => (o.kind === 'splat' ? o.vec! : vec.get(o)!);
       switch (k.kind) {
         case 'load': {
@@ -843,8 +854,13 @@ function transform(fn: Fn<any>, p: Plan): AnyBlock {
       }
     }
     const operand = (o: Pack): V => (o.kind === 'splat' ? o.vec! : vec.get(o)!);
-    p.reds.forEach((r, i) => parts[i].push(operand(r.seed)));
+    p.reds.forEach((r, i) => byteSums.has(r.seed) || parts[i].push(operand(r.seed)));
     prev = p.recurs.map(r => vec.get(r.ops[0])!);
+  }
+  for (const [k, i] of byteSums) {
+    const s = NARROW_LOADS[k.lanes[0].v.kind].signed ? 's' : 'u';
+    const bytes = B(bh)['v128.load'](ptr(k.key!), mem(k, 0));
+    parts[i].push(simd(bh, 'i32x4.extadd_pairwise_i16x8_s', [simd(bh, `i16x8.extadd_pairwise_i8x16_${s}`, [bytes])]));
   }
   // the copies' operands combined pairwise, then into the accumulator: one accumulation per vector iteration on the
   // loop-carried value (IL accumulators would be IL loop-carried registers, which the allocator rotated each iteration)

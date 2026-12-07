@@ -25,6 +25,7 @@ const OP = {
 const i64load = (offset: number) => [0x29, 0x03, ...uleb(offset)];
 const load8u = (offset: number) => [0x2d, 0x00, ...uleb(offset)];
 const load16s = (offset: number) => [0x2e, 0x01, ...uleb(offset)];
+const load8s = (offset: number) => [0x2c, 0x00, ...uleb(offset)];
 function uleb(n: number): number[] {
   const out: number[] = [];
   do {
@@ -143,6 +144,8 @@ const funcs: [name: string, locals: string[], body: number[]][] = [
   ['strides', ['i32'], [...loop(64, st(8192, [...f64(2), ...ld(1024, [...i, ...I.i32(4), ...I['i32.shl']]), ...I['f64.mul']], i8), 1), ...ret0]],
   // phase 4c. Reductions: s += bytes[i] for i < x (sieve's count; a run-time count, 8-bit loads into i32 lanes)
   ['bytes', ['i32', 'i32'], [...loopRt(x, [...I.get(2), ...i, ...load8u(1024), ...I['i32.add'], ...I.set(2)], 1), ...I.get(2)]],
+  // the same with signed bytes, in bytes of initf's data that are negative too (a sum of 16 bytes per vector iteration)
+  ['sbytes', ['i32', 'i32'], [...loopRt(x, [...I.get(2), ...i, ...load8s(1024), ...I['i32.add'], ...I.set(2)], 1), ...I.get(2)]],
   // s ^= halves[i] (16-bit, signed), i stepping by 2 bytes while i != x: a run-time count of the `ne` kind
   ['bytes16s', ['i32', 'i32'], [...loopRt(x, [...I.get(2), ...i, ...load16s(2048), ...I['i32.xor'], ...I.set(2)], 2, I['i32.ne']), ...I.get(2)]],
   // Y[i] = X[i] + 1.5 for i < x (signed), ctk-c's element counter: a run-time count, bounds tested at run time
@@ -207,6 +210,7 @@ const calls: Calls = [
   ['initf', 0], ['strides', 0], S(8192),
   ['initf', 0], ['outerk', 0], S(8192),
   ['initf', 0], ['bytes', 0], ['bytes', 5], ['bytes', 63], ['bytes', 64], ['bytes', 1000], ['bytes', 4097], ['bytes', 20000],
+  ['sbytes', 0], ['sbytes', 77], ['sbytes', 4099],
   ['bytes16s', 202], ['bytes16s', 1000], ['bytes16s', 4096], ['bytes16s', 0],
   ['initf', 0], ['rtaxpy', 7], S(8192), ['rtaxpy', 100], S(8192), ['rtaxpy', -5], S(8192), ['rtaxpy', 1001], S(8192), ['rtaxpy', 20000], S(8192), S(65536),
   ['initf', 0], ['widen', 0], S(8192),
@@ -260,6 +264,7 @@ const EXPECT: [name: string, verdict: VectorizeDecision['verdict'], reason: RegE
   ['scaled', 'vectorized', /2 lanes, 8 iteration.*8 vector \+ 0 scalar/],
   ['strides', 'refused', /accesses with different strides/],
   ['bytes', 'vectorized', /4 lanes, 16 iteration.*a run-time count \(lt_u\), 0 carried, 1 reduced/],
+  ['sbytes', 'vectorized', /4 lanes, 16 iteration.*a run-time count \(lt_u\), 0 carried, 1 reduced/],
   ['bytes16s', 'vectorized', /4 lanes.*a run-time count \(ne\), 0 carried, 1 reduced/],
   ['rtaxpy', 'vectorized', /2 lanes.*a run-time count \(lt_s\)/],
   ['widen', 'vectorized', /4 lanes, 16 iteration.*16 vector \+ 0 scalar/],
@@ -309,7 +314,8 @@ test('vectorizer: x86-64 code of the vectorized loops', () => {
   assert.match(fnAsm('i32add'), /paddd/);
   // phase 4c: the interleaved copies' accesses at constant offsets from one address per stream; 8-bit loads widened
   assert.match(fnAsm('axpy'), /mulpd[^]*mulpd[^]*mulpd[^]*mulpd/);
-  assert.match(fnAsm('bytes'), /pmovzxbw[^]*pmovzxwd[^]*paddd/);
+  assert.match(fnAsm('bytes'), /movdqu[^]*pmaddubsw[^]*pmaddwd[^]*paddd/);
+  assert.match(fnAsm('widen'), /pmovzxbw[^]*pmovzxwd[^]*pmulld/);
   assert.match(fnAsm('rtaxpy'), /addpd/);
   assert.doesNotMatch(fnAsm('fwd'), /pd /);
   assert.doesNotMatch(compileWasm(bytes, { vectorize: false }).asm, /mulpd|addpd|paddd/);

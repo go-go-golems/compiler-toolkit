@@ -653,3 +653,65 @@ twice, and treat timing on a loaded machine with care.
 
 ### Technical details
 - N/A
+
+## Step 9: Csmith's one difference was #pragma pack; the jobs the crash cut off; restarting under nohup
+
+Csmith seed 30131 differed from gcc on interp and native alike (clang's wasm32 build agreed with gcc). The cause is
+old: ctk-c ignored `#pragma pack`, and main's ctk-c has the same bug. Meanwhile the Csmith job of Step 8 had died
+and the gate run would have died the same way: their output went to the ssh connections the crash closed.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1 and Step 8
+**Assistant interpretation:** "Csmith with UBError (≥500 programs … 0 differences vs gcc)"; recover the runs.
+**Inferred user intent:** see Step 1
+**Commit (code):** db09b12 — "CTK-015 phase 3: #pragma pack (Csmith seed 30131)"
+
+### What I did
+- Copied seed-30131's prog.c (Csmith's output, ours) and Csmith's runtime headers to the scratchpad; `gcc -O0 -w` vs
+  `ctk-c --run -- 1`: the same difference, `830,889c830,889 < ...checksum after hashing g_528.f3 : 77AB97F8`. main's
+  ctk-c on uu (~/ctk-uu/mid3-main): the same difference, so not a phase 3 regression.
+- Reduced by hand: `#pragma pack(push) #pragma pack(1) struct S2 { int16_t f0; volatile int64_t f1; };` in a union
+  with `const int32_t f3`. gcc: `sizeof 10, offsetof(f1) 2`, `g.f3 = 31caffff`; ctk-c: `16 8`, `0000ffff`.
+- Fix: the preprocessor tracks pack (pack(N), pack(), push[, N], pop, `_Pragma("pack(…)")`) and stamps every token
+  with it (`Token.pack`); the parser records the `{` token's value on the struct spec; sema lays out with pack 1 as
+  `packed` and N as a cap on member alignment (types.ts `layout`, `maxAlign`). Seven layouts checked against gcc and
+  clang-18 `--target=wasm32 -Xclang -fdump-record-layouts` (`sizeof=10, align=1`, `3, 1`, `6, 2`, `10, 2`, `8, 4`,
+  `12, 4`, `16, 8`), now a compile test (fails without the change: `pass 16, fail 1`). seed 30131 then prints
+  exactly gcc's output. apps/c 170/170 in both modes.
+- The crashed jobs: Csmith's process was gone at 22:14 after 225 verdicts (verdicts.jsonl last written 22:09; no
+  summary.json): it writes progress to stderr, which went to the closed ssh connection. The gate run (on the tree
+  before db09b12) was still in torture; superseded by the fix, I stopped it by its process group (`kill -TERM --
+  -2901743`, my own session's group only).
+- Restarted on db09b12, each under `nohup … > ~/ctk-uu/<file> 2>&1 < /dev/null &` so that no ssh connection holds
+  them: gates (all stages) then `gates.sh realworld` (pid 3133865, ~/ctk-uu/mid3-gates.out, mid3-rw.out), and Csmith
+  seeds 30000–30499, 4 jobs, RV32 every 10th (pid 3134129, ~/ctk-uu/mid3-csmith.out). Waiting by `ps -p PID`.
+- Kernel timing started with `tools/bench/uu.sh mid3-bench mid3-kernels --builds clang,ours,ctkc --extra
+  ctkc-main=/home/manuel/ctk-uu/mid3-main-bench/ctkc --rounds 3` (main's ctk-c kernels built on uu from 618c13f).
+
+### Why
+- A struct's layout must be the target's ABI; Csmith's packed structs reached it through a union.
+
+### What worked
+- The fix on the first try.
+
+### What didn't work
+- The laptop scratchpad was cleaned during the crash (`ls`: `cannot access …/scratchpad/t: No such file or
+  directory`): logs and the main-tree export there are gone; the uu copies (~/ctk-uu/mid3-main and its builds) stayed.
+
+### What I learned
+- Long uu jobs must not write to the ssh connection that started them.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- Bit-fields under pack(N) with 1 < N: only the alignment cap is applied; GCC's placement there was not compared.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `git show db09b12`; the test "#pragma pack: pack(N), push and pop, pack(), _Pragma".
+
+### Technical details
+- N/A

@@ -87,6 +87,11 @@ export async function buildPrograms(work: string, builds: readonly string[], onl
     const progs = programs(p.m).filter(prog => prog.workload && (!only.length || only.includes(name) || only.includes(`${name}/${prog.name}`)));
     if (!progs.length) continue;
     for (const l of fetchProject(p, { thirdParty: tp, offline }).log) log(`${name}: ${l}`);
+    // files the build needs, made from the sources (apps/c/realworld/manifest.ts: generate; MicroPython's genhdr)
+    if (p.m.generate) {
+      const mod = (await import(pathOf(p, p.m.generate))) as { generate: (p: Project) => string[] };
+      for (const l of mod.generate(p)) log(`${name}: ${l}`);
+    }
     for (const prog0 of progs) {
       const w = prog0.workload!;
       const prog: ProgramSpec = { ...prog0, defines: { ...(prog0.defines ?? {}), ...(w.defines ?? {}) } };

@@ -1,0 +1,302 @@
+{
+ "schema": "ctk-bench/1",
+ "label": "ctk024-micropython-1",
+ "started": "2026-12-07T16:35:01.108Z",
+ "finished": "2026-12-07T16:35:58.312Z",
+ "commit": "08e6c30",
+ "machine": {
+  "host": "uu",
+  "arch": "x64",
+  "cpu": "AMD Ryzen 9 3950X 16-Core Processor",
+  "threads": 32,
+  "memory_gib": 63,
+  "os": "Ubuntu 22.04.4 LTS",
+  "kernel": "6.5.0-41-generic",
+  "scaling_driver": "acpi-cpufreq",
+  "scaling_governor": "schedutil",
+  "loadavg_start": [
+   9.71,
+   9.92,
+   11.31
+  ],
+  "loadavg_end": [
+   10,
+   9.97,
+   11.24
+  ]
+ },
+ "tools": {},
+ "config": {
+  "rounds": 5,
+  "calls": 0,
+  "warmup": 1,
+  "baseline": "clang",
+  "workloads": [
+   "micropython/micropython",
+   "micropython/micropython-nothrow"
+  ],
+  "builds": [
+   "clang",
+   "gcc",
+   "ours",
+   "ctkc"
+  ],
+  "engines": [
+   "host"
+  ]
+ },
+ "timing": {
+  "timed": true,
+  "cpu": 15
+ },
+ "rounds": [
+  {
+   "round": 1,
+   "started": "2026-12-07T16:35:01.112Z",
+   "seconds": 11.4,
+   "clock_mhz": 3793,
+   "interference": {
+    "cpu12": 0.5,
+    "cpu13": 0,
+    "cpu14": 0,
+    "cpu28": 0.4,
+    "cpu29": 0.3,
+    "cpu30": 0.1,
+    "cpu31": 0.1
+   }
+  },
+  {
+   "round": 2,
+   "started": "2026-12-07T16:35:12.544Z",
+   "seconds": 11.5,
+   "clock_mhz": 3795,
+   "interference": {
+    "cpu12": 0.1,
+    "cpu13": 0,
+    "cpu14": 0,
+    "cpu28": 0,
+    "cpu29": 0,
+    "cpu30": 0,
+    "cpu31": 0.3
+   }
+  },
+  {
+   "round": 3,
+   "started": "2026-12-07T16:35:24.016Z",
+   "seconds": 11.4,
+   "clock_mhz": 3793,
+   "interference": {
+    "cpu12": 0,
+    "cpu13": 0,
+    "cpu14": 0,
+    "cpu28": 0,
+    "cpu29": 0,
+    "cpu30": 0,
+    "cpu31": 0
+   }
+  },
+  {
+   "round": 4,
+   "started": "2026-12-07T16:35:35.403Z",
+   "seconds": 11.5,
+   "clock_mhz": 3795,
+   "interference": {
+    "cpu12": 0,
+    "cpu13": 0,
+    "cpu14": 0,
+    "cpu28": 0,
+    "cpu29": 0,
+    "cpu30": 0,
+    "cpu31": 0
+   }
+  },
+  {
+   "round": 5,
+   "started": "2026-12-07T16:35:46.899Z",
+   "seconds": 11.4,
+   "clock_mhz": 3794,
+   "interference": {
+    "cpu12": 0.1,
+    "cpu13": 0.2,
+    "cpu14": 0.1,
+    "cpu28": 0,
+    "cpu29": 0.1,
+    "cpu30": 0.1,
+    "cpu31": 0
+   }
+  }
+ ],
+ "cells": [
+  {
+   "workload": "micropython/micropython",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    1998790488,
+    2002456324,
+    1967270388,
+    1979863466,
+    1974897102
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 1979863466,
+   "min": 1967270388,
+   "max": 2002456324,
+   "spread": 0.01777190023668026,
+   "noisy": false
+  },
+  {
+   "workload": "micropython/micropython",
+   "build": "gcc",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    1830212113,
+    1845899328,
+    1834738355,
+    1837297237,
+    1828072080
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 1834738355,
+   "min": 1828072080,
+   "max": 1845899328,
+   "spread": 0.009716506962105777,
+   "noisy": false
+  },
+  {
+   "workload": "micropython/micropython",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [],
+   "checksum": null,
+   "expected": "pass",
+   "ok": false,
+   "error": "malformed section id",
+   "median": null,
+   "min": null,
+   "max": null,
+   "spread": null,
+   "noisy": false
+  },
+  {
+   "workload": "micropython/micropython",
+   "build": "ctkc",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    3925305590,
+    3930630332,
+    3929963194,
+    3927047197,
+    3922209965
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 3927047197,
+   "min": 3922209965,
+   "max": 3930630332,
+   "spread": 0.002144198064752722,
+   "noisy": false
+  },
+  {
+   "workload": "micropython/micropython-nothrow",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    725301908,
+    726969275,
+    721479538,
+    733120090,
+    728643255
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 726969275,
+   "min": 721479538,
+   "max": 733120090,
+   "spread": 0.016012440140609794,
+   "noisy": false
+  },
+  {
+   "workload": "micropython/micropython-nothrow",
+   "build": "gcc",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    684809403,
+    700968866,
+    685529095,
+    700505849,
+    693303027
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 693303027,
+   "min": 684809403,
+   "max": 700968866,
+   "spread": 0.02330793660302308,
+   "noisy": false
+  },
+  {
+   "workload": "micropython/micropython-nothrow",
+   "build": "ours",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    930971327,
+    938552566,
+    930603043,
+    938773420,
+    934969615
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 934969615,
+   "min": 930603043,
+   "max": 938773420,
+   "spread": 0.008738655105920206,
+   "noisy": false
+  },
+  {
+   "workload": "micropython/micropython-nothrow",
+   "build": "ctkc",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    1036580437,
+    1025230223,
+    1020315079,
+    1071292825,
+    1031306742
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 1031306742,
+   "min": 1020315079,
+   "max": 1071292825,
+   "spread": 0.04943024604022224,
+   "noisy": false
+  }
+ ]
+}

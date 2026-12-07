@@ -426,6 +426,11 @@ class Preprocessor {
   }
 
   defineText(name: string, text: string): void {
+    // -D'f(a)=body' defines a function-like macro, as gcc and clang do: the text is a #define line
+    if (name.includes('(')) {
+      const l = lex(`${name} ${text}`, '<command line>').slice(0, -1);
+      return this.define(l, tokAt(l[0]));
+    }
     const body = lex(text, '<built-in>').slice(0, -1);
     if (body.length) body[0].space = false;
     this.macros.set(name, { name, fn: false, params: [], variadic: false, body });

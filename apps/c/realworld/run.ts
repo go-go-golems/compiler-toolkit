@@ -384,6 +384,13 @@ function ending(r: Raw): Verdict | null {
 function ownCheck(run: RunSpec, r: Raw): Verdict | null {
   const out = latin1(r.stdout);
   const want = run.check.exit ?? 0;
+  if (run.check.stdoutEquals !== undefined && out !== run.check.stdoutEquals)
+    return {
+      status: "fail",
+      class: "wrong output",
+      detail: `stdout differs from ${run.check.stdoutFile ?? "the expected text"}, ${firstDifference(out, run.check.stdoutEquals)}${r.code !== want ? ` (exit ${r.code})` : ""}`,
+      reference: "none",
+    };
   for (const s of run.check.stdoutContains ?? [])
     if (!out.includes(s))
       return {

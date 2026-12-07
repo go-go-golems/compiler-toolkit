@@ -57,7 +57,7 @@ class Attribute {
   merge(mode) { assert(['union', 'replace'].includes(mode), 'invalid merge mode'); this.data.merge = mode; return this; }
 }
 export const fragment = Object.fromEntries(
-  ['check', 'task', 'plan', 'step', 'area'].map(kind => [kind, (name, apply) => new Fragment(kind, name, apply)]),
+  ['check', 'task', 'plan', 'step', 'area', 'runner'].map(kind => [kind, (name, apply) => new Fragment(kind, name, apply)]),
 );
 class Builder {
   constructor(kind, data) { this.kind = kind; this.data = data; this.extensions = new Map(); this.schema = new Map(); }

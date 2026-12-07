@@ -11,6 +11,6 @@
 
 ## TODO
 
-- [ ] `npm run gate -- affected --base b016d0e`
+- [x] `npm run gate -- affected --base b016d0e` (PASS, various/gate-affected-9dffe63.md)
 - [ ] `npm run gate -- full` once, on the final tree
 - [ ] After CTK-023 and CTK-024 merge: split sema/sema.ts and lower/lower.ts by the design doc's plan

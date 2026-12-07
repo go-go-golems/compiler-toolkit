@@ -294,3 +294,23 @@ from records.
 
 ### Technical details
 - N/A.
+
+## Step 5: The affected gate
+
+`npm run gate -- affected --base b016d0e` passed on uu and bling: 24 jobs, 65 records, 2950 passed, in 10 min 11 s,
+tree `dda4932d7c3b` (HEAD 9dffe63 plus the untracked ticket files). Counts are the gate's minimums or above
+everywhere; the full table is `various/gate-affected-9dffe63.md`.
+
+### Evidence and commits
+- `npm run -s gate -- affected --base b016d0e --md /tmp/ctk025/gate-affected.md` →
+  `gate affected: PASS: 24 jobs on uu, bling, 65 records, 2950 passed, 60 skipped; 10 min 11 s; tree dda4932d7c3b (HEAD 9dffe63 + changes)`,
+  run `c-tidy-20261207-160029-3727`.
+- Highlights: test/apps/c checks-off 199, checks-on 199 (1 skipped each on uu; the laptop ran 200); c-testsuite native
+  219; torture native 1518; libc-test native 120; bench 13 per build on uu and bling; every realworld and
+  realworld-rt native suite at its count (Doom 8/ref 9, SQLite 4/ref 5, Lua 8/ref 5, …).
+
+### Noteworthy decisions or failures
+- None failed. Slow engines not run (native only by default).
+
+### Remaining requirements and next action
+- One `npm run gate -- full` on the final tree.

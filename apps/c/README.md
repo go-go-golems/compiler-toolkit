@@ -75,7 +75,8 @@ C11, hosted (with the C library) or freestanding (`-nostdlib`), with the GNU ext
   qualifiers of pointed-to types are not checked), `volatile` (part of the type: every access of a volatile object is
   a load or store with mid's `volatile` fact), `restrict` (part of the type: a restrict pointer parameter gets
   `noalias`), `_Alignas`, `_Alignof`, `_Static_assert`, `typeof`, `__attribute__((…))` (`aligned`, `packed`,
-  `visibility`, `export_name`, `import_module`, `import_name`; the rest is parsed and ignored). `_Atomic`, as a
+  `visibility`, `export_name`, `import_module`, `import_name`; the rest is parsed and ignored), `#pragma pack` (N,
+  `push`, `pop`, also through `_Pragma`). `_Atomic`, as a
   qualifier or as the `_Atomic(T)` specifier, is dropped: a module has one thread, so every access is atomic, and
   `<stdatomic.h>`'s operations are the plain ones.
 - **Initializers**: designated (`.x =`, `[3] =`, GNU ranges `[1 ... 4] =`), brace elision, string literals for char
@@ -495,9 +496,9 @@ program passes when it exits with 0 and prints `N.c.expected`):
 
 | engine | pass | the others |
 |---|---:|---|
-| interpreter | 216 | 00040 (an 8-queens search: over the 120 s limit on the interpreter), and the three below |
-| native (x86-64) | 217 | 00207 declares a variable-length array; 00213 puts a label inside a statement expression; 00219 asks `_Generic` to tell `const int *` from `int *` (qualifiers are not part of ctk-c's types). All three are refused with an error. |
-| rv32emu (RV32) | 217 | the same three |
+| interpreter | 217 | 00040 (an 8-queens search: over the 120 s limit on the interpreter), and the two below |
+| native (x86-64) | 218 | 00207 declares a variable-length array; 00219 asks `_Generic` to tell `const int *` from `int *` (`const` is not part of ctk-c's types). Both are refused with an error. (00213, a label inside a statement expression, passes since CTK-015 phase 3.) |
+| rv32emu (RV32) | 218 | the same two |
 
 **GCC's torture tests** (`scripts/13-gcc-torture.ts`; `gcc.c-torture/execute`, 1701 programs, read in place; a test
 passes when it exits with 0, and reports a wrong value by calling `abort`). Each test's DejaGnu directives are
@@ -506,8 +507,8 @@ evaluated for wasm32-unknown-wasi: 57 do not apply (they require trampolines, la
 
 | of the 1644 that apply | count |
 |---|---:|
-| pass on the interpreter | 1455 |
-| pass natively (x86-64) | 1455 (the same tests) |
+| pass on the interpreter | 1448 (and 7 stop with a `UBError`: below) |
+| pass natively (x86-64) | 1455 |
 | pass on rv32emu (RV32, C3) | 1455 (the same tests) |
 | wrong result (abort) or trap | 6, all explained below |
 | refused, unsupported feature | 172: inline assembly 69, vector types 43, `_Complex` 21, VLAs 17, nested functions 12, `scalar_storage_order` 5, `alias` 3, `__label__` 1, `__builtin_va_arg_pack` 1 |
@@ -521,10 +522,26 @@ integer divide by zero`; C leaves the division undefined): it compiles since ctk
 type); pr67037 calls a function through a pointer of another type, which wasm's `call_indirect` refuses (`wasm trap:
 indirect call type mismatch`). The pass count stayed at 1455 with every C3 pass on.
 
+Since CTK-015 phase 3 ctk-c states C's facts (signed arithmetic does not overflow, pointer arithmetic stays in its
+object), and mid's interpreter checks them. The tests whose DejaGnu options ask for `-fwrapv` or
+`-fno-strict-overflow` are compiled with `-fwrapv`. Seven tests have undefined behaviour and stop with a `UBError` on
+the interpreter (the harness's outcome "undefined behaviour"), where native code still computes what GCC's does:
+arith-rand and arith-rand-ll negate INT_MIN and loop-3b computes `1073741820 * 4` in int (gcc's
+`-fsanitize=undefined` reports all three); 20030316-1 adds `0x40000000 + 0x40000000` in `long`, which has 32 bits on
+wasm32 (UBSan reports the same sum in 32 bits); 920922-1, ptr-arith-1 and return-addr form pointers outside their
+objects (C11 6.5.6p8; return-addr's own comment says so), which UBSan does not check.
+
 rv32emu passes the same tests. The two that C3 found failing there, in the RV32 backend and not in ctk-c (20021120-1's
 register pressure ended in `no register left for a value that cannot be spilled`; pr55875 made the bounds-check loop
 versioning throw; CTK-008 `scripts/26-rv32-backend-failures.ts` reproduces them on the old code), pass since. The
 counts here are the gates' (`tools/uu/gates.sh`, `tools/uu/gates.expected`).
+
+**Csmith** (CTK-011's `scripts/40-csmith.ts`): random programs without undefined behaviour, compiled by ctk-c and by
+gcc; ctk-c's build runs on interp and native (and rv32emu every tenth seed), and a run counts as a difference when its
+checksums differ from gcc's, and as `ub` when the interpreter reports a `UBError` (a wrong fact: the programs have no
+undefined behaviour). At CTK-015 phase 3's end, seeds 30000-30649: 650 generated, 536 compared, 0 differences, 0
+`UBError`s (114 discarded: gcc's build too slow, a sanitizer finding, ILP32). The one difference on the way was
+`#pragma pack`, which ctk-c ignored before.
 
 Wrong code these corpora found in ctk-c, all fixed with a regression test: a register-allocation failure in apps/wasm's
 backend on jumps that pass many spilled values, `va_arg` of structs, unsigned enums, falling off the end of a
@@ -536,11 +553,6 @@ The C1 figures for c-testsuite (before the library: 158 of 220 compiled with the
 shim of prototypes) are kept in the ticket's diary.
 
 `test/bench.test.ts` compiles all 13 benchmarks and checks six of them against clang's checksum at a small n.
-
-**Csmith** (CTK-011's `scripts/40-csmith.ts`): random programs without undefined behaviour, compiled by ctk-c and by
-gcc; ctk-c's build runs on interp, native and rv32emu, and a run counts as a difference when its checksum differs from
-gcc's, and as `ub` when the interpreter reports a `UBError` (a wrong fact, since the programs have no undefined
-behaviour).
 
 ## Running it
 

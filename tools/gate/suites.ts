@@ -51,7 +51,7 @@ const TESTS: TestSpec[] = [
   { ws: 'apps/typed', expect: { 'checks-off': at(35) } },
   // CTK-022: gb-riscv32 as apps/gb, in TypeScript since GBRV-013 (the compiler on a synthetic program, liveness, the
   // checked inputs, the image writer and C loader); its typecheck/ suite is tsc
-  { ws: 'apps/gb', expect: { 'checks-off': at(11), 'checks-on': at(11) } },
+  { ws: 'apps/gb', expect: { 'checks-off': at(13), 'checks-on': at(13) } },
   // AArch64 runs two more native tests than x86-64 does (the a64 backend's own, which need an AArch64 machine);
   // CTK-015 phase 4b added 5 (layout.test.ts); CTK-021 moved 10 to packages/backend
   { ws: 'apps/wasm', expect: { 'checks-off': byArch({ x64: 250, arm64: 252 }), 'checks-on': byArch({ x64: 250, arm64: 252 }) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 1 },
@@ -177,7 +177,7 @@ const corpusSuites: Suite[] = Object.entries(CORPORA).flatMap(([corpus, c]) =>
       workspaces: ['apps/c'],
       data: [c.dir, WASI_LIBC],
       expect: { [engine]: at(c.expect[engine]), ...('knownUB' in c && c.knownUB[engine] ? { [`${engine}/known-ub`]: at(c.knownUB[engine]) } : {}) },
-      failuresAllowed: 'a corpus has programs ctk-c refuses or that time out on an engine (apps/c/README.md lists them): the pass count is the gate',
+      failuresAllowed: 'a corpus has programs ctk-c refuses or that time out on an engine (apps/c/docs/testing.md lists them): the pass count is the gate',
       tiers: ALL,
     }),
   ),

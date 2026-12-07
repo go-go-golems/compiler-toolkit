@@ -1,4 +1,4 @@
-// Several translation units as one program (src/link.ts): external names across units, `static` names per unit,
+// Several translation units as one program (src/link/link.ts): external names across units, `static` names per unit,
 // extern variables, tentative definitions, a user definition overriding the library's, and the linker's errors.
 // The sources are inline; hosted programs run as WASI commands on the interpreter.
 
@@ -7,9 +7,9 @@ import assert from 'node:assert/strict';
 import { compileProgram, CError } from '../src/index.ts';
 import { hosted as withLibc } from '../libc/library.ts';
 import type { SourceFile } from '../src/index.ts';
-import { fileResolver } from '../src/resolve.ts';
-import { runWasi } from '../src/wasi.ts';
-import { run } from '../src/host.ts';
+import { fileResolver } from '../src/front/resolve.ts';
+import { runWasi } from '../src/run/interp.ts';
+import { run } from '../src/run/test-host.ts';
 
 const files = (srcs: Record<string, string>): SourceFile[] => Object.entries(srcs).map(([path, text]) => ({ path, text }));
 const hosted = (srcs: Record<string, string>) =>

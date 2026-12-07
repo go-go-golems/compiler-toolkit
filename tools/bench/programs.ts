@@ -19,7 +19,7 @@ import { fetchProject } from '../../apps/c/realworld/fetch.ts';
 import { expandSources, loadProject, pathOf, programs, projectNames, thirdParty } from '../../apps/c/realworld/manifest.ts';
 import type { Project, ProgramSpec, RunSpec, Workload } from '../../apps/c/realworld/manifest.ts';
 import { exec, judge, nativeModule, prepare } from '../../apps/c/realworld/run.ts';
-import { buildWasiHost, hostFlags, NATIVE_OUT } from '../../apps/c/src/native.ts';
+import { buildWasiHost, hostFlags, NATIVE_OUT } from '../../apps/c/src/run/native.ts';
 
 export const PROGRAM_BUILDS = ['gcc', 'clang', 'ours', 'ctkc'] as const;
 

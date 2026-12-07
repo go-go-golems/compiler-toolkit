@@ -9,8 +9,8 @@ import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compile, wasmBinary } from '../src/index.ts';
-import { fileResolver } from '../src/resolve.ts';
-import { formatDouble, run } from '../src/host.ts';
+import { fileResolver } from '../src/front/resolve.ts';
+import { formatDouble, run } from '../src/run/test-host.ts';
 import { decode, validate } from '@go-go-golems/ctk-wasm';
 import { WASM2 } from '@go-go-golems/ctk-mid';
 
@@ -24,7 +24,7 @@ class Exit {
 /** Node's WebAssembly (this package's type-checking lib has no WebAssembly namespace) */
 const WA = (globalThis as unknown as { WebAssembly: { instantiate(b: Uint8Array, imports: object): Promise<{ instance: { exports: Record<string, unknown> } }> } }).WebAssembly;
 
-/** a freestanding module on Node's WebAssembly, with host.ts's functions: its output and main's result */
+/** a freestanding module on Node's WebAssembly, with test-host.ts's functions: its output and main's result */
 async function runV8(bytes: Uint8Array): Promise<{ out: string; code: number }> {
   let out = '';
   let mem: { buffer: ArrayBuffer } | null = null;

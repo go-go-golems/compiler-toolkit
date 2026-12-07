@@ -8,8 +8,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compile, CError, decodeSource } from '../src/index.ts';
-import { fileResolver } from '../src/resolve.ts';
-import { run } from '../src/host.ts';
+import { fileResolver } from '../src/front/resolve.ts';
+import { run } from '../src/run/test-host.ts';
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), 'programs');
 const c = (src: string, opts = {}) => compile(src, 't.c', { resolve: fileResolver([]), ...opts });

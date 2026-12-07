@@ -19,10 +19,10 @@ import { buildRuntime, NATIVE_SRC } from '@go-go-golems/ctk-wasm/native';
 import { loadProject, programs, REALWORLD } from '../manifest.ts';
 import { fetchProject } from '../fetch.ts';
 import { buildCtkc } from '../build.ts';
-import { readProgram } from '../../src/midfile.ts';
+import { readProgram } from '../../src/run/midfile.ts';
 import { wasmBinary } from '../../src/index.ts';
-import { compileNative, NATIVE_OUT, WASI_HOST_SRC } from '../../src/native.ts';
-import type { MidProgram } from '../../src/lower.ts';
+import { compileNative, NATIVE_OUT, WASI_HOST_SRC } from '../../src/run/native.ts';
+import type { MidProgram } from '../../src/lower/lower.ts';
 
 export const DEFAULT_OUT = join(REALWORLD, '..', 'out', 'doom');
 

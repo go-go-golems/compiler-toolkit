@@ -16,12 +16,12 @@ import { fileURLToPath } from 'node:url';
 import { CError, compileProgram } from '../src/index.ts';
 import { hosted as withLibc } from '../libc/library.ts';
 import type { CompileOptions, Lowered } from '../src/index.ts';
-import { fileResolver } from '../src/resolve.ts';
-import { runWasi } from '../src/wasi.ts';
-import { runRv32Emu } from '../src/rv32emu.ts';
-import { buildWasiHost, compileNative, runNative } from '../src/native.ts';
+import { fileResolver } from '../src/front/resolve.ts';
+import { runWasi } from '../src/run/interp.ts';
+import { runRv32Emu } from '../src/run/rv32emu.ts';
+import { buildWasiHost, compileNative, runNative } from '../src/run/native.ts';
 import { formatRun, testArgs, testStdin } from './libc-format.ts';
-import { G_JTOK } from '../src/lower.ts';
+import { G_JTOK } from '../src/lower/lower.ts';
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), 'sjlj');
 const programs = readdirSync(dir).filter(f => f.endsWith('.c')).sort();

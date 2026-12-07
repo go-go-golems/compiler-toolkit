@@ -1,4 +1,4 @@
-// check.ts — the compiler against the golden tables: every region of every game, machine code with and without
+// check.ts — the compiler against the golden tables: the synthetic program, then every region of every game, machine code with and without
 // compressed instructions, size and CRC equal to tests/golden/GAME.json (made with the lab's compiler,
 // tools/golden-from-lab.ts). Needs the ROMs (tools/roms.ts; a game without its ROM is skipped) and the training
 // profiles (tools/train.sh GAME, run when they are missing).
@@ -15,12 +15,26 @@ import { recordsOf, crc32 } from '../../compiler/frontend/records.ts';
 import { compileRegion } from '../../compiler/compile.ts';
 import { encode } from '../../compiler/rv32/encode.ts';
 import { checkedGame, checkArgs, readGolden } from '../../tools/inputs.ts';
+import { syntheticRows } from '../compiler/synthetic.ts';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const hex = (x: number) => (x >>> 0).toString(16).padStart(8, '0');
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 const [gamesArg = 'sml,metroid2,sml2', sel = 'all'] = checkArgs;
 let bad = 0;
+// the synthetic program (tests/compiler/synthetic.ts; no ROM needed), its machine code as of the import from the lab:
+// per region [blocks, instructions, norvc bytes, norvc CRC, rvc bytes, rvc CRC]. It was a gate in tests/compiler until
+// PR #19's review; now it is part of this diagnostic.
+const SYNTHETIC = [
+  [21, 269, 3880, '13ca4e8b', 3136, '1b4acdfa'],
+  [1, 1, 60, '30069845', 52, '91f30873'],
+];
+{
+  const { rows } = syntheticRows();
+  const same = JSON.stringify(rows) === JSON.stringify(SYNTHETIC);
+  if (!same) (bad++, console.log(`DIFF synthetic: ${JSON.stringify(rows)} pinned ${JSON.stringify(SYNTHETIC)}`));
+  console.log(`synthetic: ${rows.length} regions, ${same ? 0 : 'some'} differ`);
+}
 for (const game of gamesArg.split(',')) {
   const gold = readGolden(join(repo, 'tests/golden', `${game}.json`));
   const inputs = checkedGame(repo, game, 'golden');

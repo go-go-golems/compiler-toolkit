@@ -10,7 +10,7 @@
 // Work directory (--work, default tools/bench/out):
 //   base/                apps/wasm/bench/build.ts's outputs: <k>.wasm, <k>.simd.wasm, <k>.so (clang), <k>.novec.so,
 //                        bench-native, and the self-tests (run there)
-//   ctkc/<k>.mid         ctk-c's program in mid (apps/c/src/midfile.ts; freestanding: bench_run exported)
+//   ctkc/<k>.mid         ctk-c's program in mid (apps/c/src/run/midfile.ts; freestanding: bench_run exported)
 //   <build>/<k>.so       gcc's object, or our backend's (runtime/libctkwasm.so beside them)
 //   p4/<module>/<k>.wasm the P4-sized modules (clang -D… of p4.ts; ctk-c's, with the same defines, are <k>.mid)
 
@@ -28,9 +28,9 @@ import { EmuRuntime, P4_LAYOUT, compileRv32Mid } from '@go-go-golems/ctk-backend
 import type { EmuLayout } from '@go-go-golems/ctk-backend/rv32';
 import { compile as ctkc, wasmBinary } from '../../apps/c/src/index.ts';
 import { roundTrip } from '../../apps/wasm/src/compile.ts';
-import { fileResolver } from '../../apps/c/src/resolve.ts';
-import { readProgram, writeProgram } from '../../apps/c/src/midfile.ts';
-import type { MidProgram } from '../../apps/c/src/lower.ts';
+import { fileResolver } from '../../apps/c/src/front/resolve.ts';
+import { readProgram, writeProgram } from '../../apps/c/src/run/midfile.ts';
+import type { MidProgram } from '../../apps/c/src/lower/lower.ts';
 
 export const KERNELS: readonly Benchmark[] = benchmarks;
 
@@ -91,7 +91,7 @@ export function soPath(work: string, build: string, k: string, extras: readonly 
   return join(work, build, `${k}.so`);
 }
 
-// ctk-c's modules are programs in mid (apps/c/src/midfile.ts), which the backends compile with no Wasm binary in
+// ctk-c's modules are programs in mid (apps/c/src/run/midfile.ts), which the backends compile with no Wasm binary in
 // between; clang's are Wasm binaries
 const modulePath = (work: string, m: ModuleKind, k: string) =>
   m === 'ctkc' ? join(work, 'ctkc', `${k}.mid`) : join(work, 'base', `${k}${m === 'clang-simd' ? '.simd' : ''}.wasm`);

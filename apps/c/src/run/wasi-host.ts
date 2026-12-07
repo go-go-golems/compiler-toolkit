@@ -1,7 +1,7 @@
 // wasi-host.ts — a WASI preview1 host: the functions of `wasi_snapshot_preview1` that ctk-c's C library imports
 // (arguments, environment, fd_write, fd_read, proc_exit, clocks, and the file calls over an in-memory file system),
 // bound to any linear memory. No imports but types, and node-free: output goes to a callback, input comes from a byte
-// array, the clock from a callback, files from a MemFS. The interpreter (wasi.ts's runWasi), the RV32 emulator
+// array, the clock from a callback, files from a MemFS. The interpreter (interp.ts's runWasi), the RV32 emulator
 // (rv32emu.ts), V8 (realworld/run.ts's v8 engine, jsImports) and a browser page (CTK-019's Doom) all use it.
 //
 // The file system (CTK-011): when the options give a MemFS, it is preopened as fd 3 under the name "/", and the file

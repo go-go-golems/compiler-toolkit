@@ -1826,7 +1826,15 @@ export function constValue(e: TExpr): ConstVal | null {
         if (c.k === 'float') {
           if (!Number.isFinite(c.v)) return null;
           if (to.k === 'int' && to.kind === 'bool') return { k: 'int', v: c.v !== 0 ? 1n : 0n };
-          return { k: 'int', v: wrapInt(BigInt(Math.trunc(c.v)), to) };
+          // as the code does it (lower.ts convert): a saturating truncation to i32 (signed for types narrower than
+          // int) or i64, then the narrowing; C leaves an out-of-range value undefined, GCC folds it saturated too
+          const it = intOf(to.k === 'ptr' ? T.ulong : to);
+          const bits = BigInt(it.size === 8 ? 64 : 32);
+          const signed = it.signed || it.size < 4;
+          const lo = signed ? -(1n << (bits - 1n)) : 0n;
+          const hi = signed ? (1n << (bits - 1n)) - 1n : (1n << bits) - 1n;
+          const x = BigInt(Math.trunc(c.v));
+          return { k: 'int', v: wrapInt(x < lo ? lo : x > hi ? hi : x, to) };
         }
         return { k: 'int', v: wrapInt(c.v, to) };
       }

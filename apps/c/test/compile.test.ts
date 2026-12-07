@@ -142,6 +142,16 @@ test('provenance: values trace back to their C line', () => {
   assert.equal(mul.loc!.text, 'return x * 7;');
 });
 
+test('constant expressions are folded as the code computes them: an out-of-range float-to-int conversion saturates', () => {
+  // torture's 20031003-1: (int)2147483648.0f is INT_MAX, as trunc_sat gives it at run time and GCC folds it
+  const r = c(`int main(void) {
+    volatile float big = 2147483648.0f; volatile double neg = -1.0, c300 = 300.0;
+    return (int)2147483648.0f == 2147483647 && (int)2147483648.0f == (int)big && (unsigned)-1.0 == (unsigned)neg
+      && (signed char)300.0 == (signed char)c300 && (long long)1e30 == 0x7fffffffffffffffLL;
+  }`);
+  assert.equal(run(r.program).code, 1);
+});
+
 test('arithmetic has wasm semantics (wrapping with -fwrapv, i64, floats), signed overflow is a UBError without it, and traps stay', () => {
   const src = `int main(void) {
     int a = 2147483647 + 0 * 1; unsigned long long b = 0xffffffffffffffffull * 3ull;

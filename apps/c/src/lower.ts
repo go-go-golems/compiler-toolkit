@@ -4,10 +4,22 @@
 // stack. The result is a module description (a WasmModule without its code section) and a mid module, the shape
 // apps/wasm's interpreter instantiates and its backends compile.
 //
-// Storage. A scalar local whose address is never taken is an SSA variable of the builder (mid's `SsaBuilder`, Braun et
-// al.): reads and writes give SSA values and block parameters, with no memory. Everything else (address-taken locals,
-// structs, arrays, compound literals, the copies the ABI makes) lives in the function's frame on the shadow stack, in
-// linear memory below `__stack_pointer`.
+// Storage. A scalar local whose address is never taken (and that is not volatile) is an SSA variable of the builder
+// (mid's `SsaBuilder`, Braun et al.): reads and writes give SSA values and block parameters, with no memory. Everything
+// else (address-taken and volatile locals, structs, arrays, compound literals, the copies the ABI makes) is a
+// `stack.slot` of the function's frame (`frame.enter` … `frame.leave`), which mid's legalization lays out on the shadow
+// stack below `__stack_pointer`. A static object's address is a `global.addr` (its symbol, address and size), a
+// function's a `func.addr` (its table slot).
+//
+// Pointers are mid's `ptr`: pointer arithmetic is `ptr.add`, and a pointer used as a number (compared, subtracted,
+// masked, stored) goes through `ptr.toint`, a number used as a pointer through `ptr.fromint`; at run time both are the
+// identity. Every expression's value has the mid type of its C type (`wt`), which `gen` enforces.
+//
+// Facts (design §4.3): `nsw` on signed `+`, `-`, `*`, unary minus and `++`/`--` (C makes their overflow undefined),
+// unless -fwrapv; not on `<<` (GCC defines signed left shifts beyond what C does); `inbounds` on pointer arithmetic and
+// on the address of a member or element; `exact` on the division of a pointer difference by the element size;
+// `volatile` on every load and store of a volatile object; `noalias` (meta.paramFacts) on a `restrict` pointer
+// parameter.
 //
 // Control flow. Every statement is lowered to blocks: `if`, loops, `switch`, `break`, `continue` and `goto` are jumps
 // and branches, and `&&`, `||` and `?:` too (a value is a parameter of the block where the arms meet). A label is a
@@ -26,7 +38,7 @@
 
 import type { AnyBuilder, AnyValue, Block as TkBlock, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { Mid, SsaBuilder, WASM2 } from '@go-go-golems/ctk-mid';
-import type { Features, FuncType, MidIR, ModuleMeta, ValType, WasmModule } from '@go-go-golems/ctk-mid';
+import type { Features, FuncType, MidIR, MidType, ModuleMeta, ParamFacts, ValType, WasmModule } from '@go-go-golems/ctk-mid';
 import { fail } from './diag.ts';
 import type { Pos } from './diag.ts';
 import { constValue } from './sema.ts';
@@ -89,9 +101,14 @@ export interface Lowered extends MidProgram {
   dataEnd: number;
 }
 
-type WT = 'i32' | 'i64' | 'f32' | 'f64';
-/** the mid type holding a value of C type t (aggregates and functions are handled by address: i32) */
-const wt = (t: CType): WT => wasmType(t) ?? 'i32';
+/** the mid type holding a value of C type t: `ptr` for a pointer, and for what is handled by its address (an array, a
+   struct, a function) */
+const wt = (t: CType): MidType => (t.k === 'ptr' || t.k === 'array' || t.k === 'struct' || t.k === 'func' ? 'ptr' : (wasmType(t) ?? 'i32'));
+/** the Wasm type of a value of C type t, in the module's function types (a pointer is an i32 in wasm32) */
+const vt = (t: CType): ValType => {
+  const m = wt(t);
+  return m === 'ptr' ? 'i32' : m;
+};
 
 /**
  * the alignment of a variadic argument's slot: its type's, at least 4 and at most 16 (the buffer's own alignment in the
@@ -190,7 +207,11 @@ class ProgramLower {
   declare table: number[];
   declare indirect: boolean;
   declare addr: SymMap<number>;
+  /** each static object's size, for its `global.addr` (more than its type's when an initializer fills a flexible array) */
+  declare size: SymMap<number>;
   declare strAddr: Map<StrLit, number>;
+  /** each string literal's symbol name (`.str.N`) */
+  declare strName: Map<StrLit, string>;
   declare reachedFuncs: SymSet;
   declare reachedVars: SymSet;
   declare reachedStrs: Set<StrLit>;
@@ -220,7 +241,9 @@ class ProgramLower {
     this.table = [];
     this.indirect = false;
     this.addr = new SymMap(c);
+    this.size = new SymMap(c);
     this.strAddr = new Map();
+    this.strName = new Map();
     this.reachedFuncs = new SymSet(c);
     this.reachedVars = new SymSet(c);
     this.reachedStrs = new Set();
@@ -357,11 +380,17 @@ class ProgramLower {
 
   /** a C function type's signature in the wasm32 ABI: a struct result is a pointer first, varargs a buffer pointer last */
   sig(ft: CType & { k: 'func' }): { params: ValType[]; results: ValType[] } {
-    const params: ValType[] = [];
-    if (ft.ret.k === 'struct') params.push('i32');
+    const m = this.msig(ft);
+    const legal = (t: MidType): ValType => (t === 'ptr' ? 'i32' : t);
+    return { params: m.params.map(legal), results: m.results.map(legal) };
+  }
+  /** the same in mid's types (a function's meta.params and results, a call's result type): pointers are ptr */
+  msig(ft: CType & { k: 'func' }): { params: MidType[]; results: MidType[] } {
+    const params: MidType[] = [];
+    if (ft.ret.k === 'struct') params.push('ptr');
     for (const p of ft.params) params.push(wt(p));
-    if (ft.variadic) params.push('i32');
-    const results: ValType[] = ft.ret.k === 'void' || ft.ret.k === 'struct' ? [] : [wt(ft.ret)];
+    if (ft.variadic) params.push('ptr');
+    const results: MidType[] = ft.ret.k === 'void' || ft.ret.k === 'struct' ? [] : [wt(ft.ret)];
     return { params, results };
   }
 
@@ -399,17 +428,24 @@ class ProgramLower {
     // ones): addresses below 2048 fit a 12-bit immediate, so on RV32 a scalar there is one `lw` from the memory's base,
     // where after a large array (binary_trees' `arena_top` after its 8 MB `arena`) it is a `lui`, an `add` and the
     // `lw`. C gives distinct objects no order.
+    // No object starts where another ends (a byte at least between them): mid's interpreter checks `inbounds` against
+    // the objects it knows, and an address one past the end of a known object that is also the start of an unknown
+    // one (a string only data points to) would look like a step out of the known one.
     let at = DATA_BASE;
     const place = (size: number, align: number) => {
       at = Math.ceil(at / align) * align;
       const a = at;
-      at += size;
+      at += size + 1;
       return a;
     };
     const vars = this.unit.globals.filter(g => this.reachedVars.has(g));
     const hasData = (g: Sym) => !!g.init && g.init.some(it => !isZeroInit(it));
     const items: { size: number; align: number; set: (a: number) => void }[] = [];
-    for (const s of this.unit.strings) if (this.reachedStrs.has(s)) items.push({ size: s.units.length * s.size, align: s.size, set: a => this.strAddr.set(s, a) });
+    for (const s of this.unit.strings)
+      if (this.reachedStrs.has(s)) {
+        this.strName.set(s, `.str.${this.strName.size}`);
+        items.push({ size: s.units.length * s.size, align: s.size, set: a => this.strAddr.set(s, a) });
+      }
     for (const pass of [true, false])
       for (const g of vars) {
         if (hasData(g) !== pass) continue;
@@ -418,12 +454,16 @@ class ProgramLower {
         // the object's size, or more when its initializer fills a flexible array member
         let size = sizeOf(g.type, g.pos);
         for (const it of g.init ?? []) size = Math.max(size, it.offset + (it.e.k === 'str' && it.type.k === 'array' && it.type.n === null ? it.e.lit.units.length * it.e.lit.size : sizeOf(it.type)));
+        this.size.set(g, size);
         items.push({ size, align: Math.max(alignOf(g.type), g.align, 1), set: a => this.addr.set(g, a) });
       }
     for (const it of items.sort((x, y) => x.size - y.size)) it.set(place(it.size, it.align));
     const dataEnd = at;
     const stackTop = Math.ceil(dataEnd / 16) * 16 + (this.opts.stackSize ?? STACK_SIZE);
-    for (const g of vars) if (!g.defined) this.addr.set(g, g.name === '__heap_base' ? stackTop : dataEnd);
+    // the heap starts a little above the stack's top, so that the first heap block does not start where the outermost
+    // frame's last slot ends (the same reason as the gaps between static objects)
+    const heapBase = stackTop + 16;
+    for (const g of vars) if (!g.defined) this.addr.set(g, g.name === '__heap_base' ? heapBase : dataEnd);
     const bytes = new Uint8Array(dataEnd - DATA_BASE);
     for (const [s, a] of this.strAddr) writeUnits(bytes, a - DATA_BASE, s.units, s.size, s.units.length);
     for (const g of vars) if (g.init) for (const it of g.init) this.writeInit(bytes, this.addr.get(g)! - DATA_BASE, it);
@@ -439,7 +479,7 @@ class ProgramLower {
     }
     const globals = [
       { type: { type: 'i32' as const, mutable: true }, init: [{ op: 'i32.const' as const, value: stackTop }] },
-      { type: { type: 'i32' as const, mutable: false }, init: [{ op: 'i32.const' as const, value: stackTop }] },
+      { type: { type: 'i32' as const, mutable: false }, init: [{ op: 'i32.const' as const, value: heapBase }] },
       // setjmp/longjmp's state, only in a module that uses them: G_JTOK and the four after it
       ...(this.sjlj ? Array.from({ length: SJLJ_GLOBALS }, () => ({ type: { type: 'i32' as const, mutable: true }, init: [{ op: 'i32.const' as const, value: 0 }] })) : []),
     ];
@@ -450,6 +490,7 @@ class ProgramLower {
       imports: imports.length,
       globals: globals.map(g => g.type),
       tables: [],
+      stackPointer: G_SP,
     };
     Object.assign(this.ir.meta, meta);
     for (const f of order) new FuncLower(this, f).run();
@@ -469,7 +510,7 @@ class ProgramLower {
       imports: imports.map(i => ({ module: i.module, name: i.name, desc: { kind: 'func' as const, type: i.type } })),
       funcs,
       tables,
-      mems: [{ limits: { min: Math.max(1, Math.ceil(stackTop / 65536)) } }],
+      mems: [{ limits: { min: Math.max(1, Math.ceil(heapBase / 65536)) } }],
       globals,
       exports,
       start: null,
@@ -587,23 +628,23 @@ class FuncLower {
   declare b: AnyBuilder;
   declare ssa: SsaBuilder;
   /** the type of each SSA variable (the builder reads it when a variable first needs a parameter or a zero) */
-  declare vars: ValType[];
+  declare vars: MidType[];
   declare storage: Map<Sym, Storage>;
   declare params: Value[];
-  declare results: ValType[];
+  declare results: MidType[];
   declare sretPtr: Value | null;
   declare vaPtr: Value | null;
   declare locStack: Pos[];
   // the frame
-  declare frameSize: number;
-  /** a slot was made (even of size 0: the frame's base is then in use) */
+  /** a slot was made */
   declare frameUsed: boolean;
-  /** the function needs its frame even without slots (alloca moves the stack pointer, which the return restores) */
+  /** alloca moved the stack pointer: each return restores it (entrySp) */
   declare frameForced: boolean;
-  declare spOld: Value | null;
+  /** the stack pointer on entry (global.get, before frame.enter), for alloca */
+  declare entrySp: Value | null;
+  /** the frame (frame.enter); its slots are made in the entry block, before `slotAnchor` */
   declare fp: Value | null;
-  declare frameSizeConst: Value | null;
-  declare frameEnter: Value | null;
+  declare slotAnchor: Value | null;
   declare frameLeaves: Value[];
   // control flow
   declare jumps: { brk: Block; cont: Block | null }[];
@@ -634,13 +675,11 @@ class FuncLower {
     this.sretPtr = null;
     this.vaPtr = null;
     this.locStack = [];
-    this.frameSize = 0;
     this.frameUsed = false;
     this.frameForced = false;
-    this.spOld = null;
+    this.entrySp = null;
     this.fp = null;
-    this.frameSizeConst = null;
-    this.frameEnter = null;
+    this.slotAnchor = null;
     this.frameLeaves = [];
     this.jumps = [];
     this.labels = new Map();
@@ -672,7 +711,49 @@ class FuncLower {
     }
   }
   op(name: string, ...args: Value[]): Value {
+    // mid's i32 ops take no ptr: a pointer used as a number (compared, masked, subtracted) is converted first
+    if (name.startsWith('i32.')) args = args.map(a => this.toInt(a));
     return this.b[name](...args);
+  }
+  /** an integer op with facts (nsw, exact) */
+  opf(name: string, facts: Record<string, boolean>, ...args: Value[]): Value {
+    if (name.startsWith('i32.')) args = args.map(a => this.toInt(a));
+    const f = Object.fromEntries(Object.entries(facts).filter(([, v]) => v));
+    return Object.keys(f).length ? this.b[name](...args, f) : this.b[name](...args);
+  }
+  /** whether arithmetic in type t gets `nsw`: signed integer arithmetic, unless -fwrapv */
+  nsw(t: CType): boolean {
+    return !this.m.opts.wrapv && isInteger(t) && intOf(t).signed && !(t.k === 'int' && t.kind === 'bool');
+  }
+  /** a pointer as a number */
+  toInt(v: Value): Value {
+    return v.type === 'ptr' ? this.b['ptr.toint'](v) : v;
+  }
+  /** a number as a pointer */
+  toPtr(v: Value): Value {
+    return v.type === 'ptr' ? v : this.b['ptr.fromint'](v);
+  }
+  /** v as a value of mid type t, where the two differ only as ptr and i32 */
+  coerce(v: Value, t: MidType): Value {
+    if (t === 'ptr') return this.toPtr(v);
+    return t === 'i32' ? this.toInt(v) : v;
+  }
+  /** pointer arithmetic: p + off (an i32), in the object p points into unless `free` */
+  ptrAdd(p: Value, off: Value, free = false): Value {
+    return free ? this.b['ptr.add'](this.toPtr(p), off) : this.b['ptr.add'](this.toPtr(p), off, { inbounds: true });
+  }
+  /** the address of a static object (or a symbol the linker defines, which is no object) */
+  staticAddr(s: Sym): Value {
+    const a = this.m.addr.get(s);
+    if (a === undefined) return fail(s.pos, `internal: no address for '${s.name}'`);
+    const size = this.m.size.get(s);
+    if (size === undefined) return this.toPtr(this.i32(a));
+    const c = this.m.canon(s);
+    return this.b['global.addr']({ sym: `${c.name}.${c.id}`, addr: a, size });
+  }
+  /** the address of a string literal */
+  strAddr(lit: StrLit): Value {
+    return this.b['global.addr']({ sym: this.m.strName.get(lit)!, addr: this.m.strAddr.get(lit)!, size: lit.units.length * lit.size });
   }
   i32(v: number): Value {
     return this.b['i32.const'](v | 0);
@@ -690,8 +771,9 @@ class FuncLower {
     buf.setFloat64(0, v, true);
     return this.b['f64.const'](buf.getBigUint64(0, true));
   }
-  /** the zero of a value type */
-  zero(t: ValType): Value {
+  /** the zero of a mid type */
+  zero(t: MidType): Value {
+    if (t === 'ptr') return this.toPtr(this.i32(0));
     return t === 'i32' ? this.i32(0) : t === 'i64' ? this.i64(0n) : this.floatConst(0, t);
   }
   globalGet(g: number): Value {
@@ -706,7 +788,7 @@ class FuncLower {
   }
 
   // ------------------------------------------------------------------ variables and the frame
-  newVar(t: ValType): number {
+  newVar(t: MidType): number {
     this.vars.push(t);
     return this.vars.length - 1;
   }
@@ -714,7 +796,7 @@ class FuncLower {
     return this.ssa.readVar(x, this.b.current);
   }
   writeVar(x: number, v: Value): void {
-    this.ssa.writeVar(x, this.b.current, v);
+    this.ssa.writeVar(x, this.b.current, this.coerce(v, this.vars[x]));
   }
   /** emit into the entry block (before its terminator, if it has one), then go back to the current block */
   inEntry<R>(g: () => R): R {
@@ -731,30 +813,39 @@ class FuncLower {
       b.at(here);
     }
   }
-  /** a slot of the frame: its base value and offset */
+  /** a slot of the frame (a stack.slot, made in the entry block: once per call): its base value and offset */
   slot(size: number, align: number): { base: Value; offset: number } {
-    const a = Math.max(align, 1);
-    const off = Math.ceil(this.frameSize / a) * a;
-    this.frameSize = off + size;
     this.frameUsed = true;
-    return { base: this.fp!, offset: off };
+    const b = this.b;
+    const here = b.current as Block;
+    b.before(this.slotAnchor!);
+    try {
+      return { base: b['stack.slot'](this.fp!, { size, align: Math.max(align, 1) }), offset: 0 };
+    } finally {
+      b.at(here);
+    }
   }
   /** give the frame back (before a return) */
   leaveFrame(): void {
-    const v = this.b['global.set'](this.spOld!, { global: G_SP });
-    this.frameLeaves.push(v);
+    this.frameLeaves.push(this.b['frame.leave'](this.fp!));
   }
-  /** the frame's size, now that every slot is known; a function without slots loses its prologue and epilogues */
+  /**
+   * the frame, now that every slot is known: a function without slots loses it; one with alloca restores the stack
+   * pointer before each return (legalizeMid restores it only for a frame with slots)
+   */
   finishFrame(): void {
-    if (this.frameUsed || this.frameForced) {
-      this.frameSizeConst!.setAttr('value', Math.ceil(this.frameSize / 16) * 16);
-      return;
+    this.slotAnchor!.erase();
+    if (this.frameForced)
+      for (const l of this.frameLeaves) {
+        if (l.erased) continue;
+        this.b.before(l);
+        this.globalSet(G_SP, this.entrySp!);
+      }
+    else this.entrySp!.erase();
+    if (!this.frameUsed) {
+      for (const v of this.frameLeaves) if (!v.erased) v.erase();
+      this.fp!.erase();
     }
-    for (const v of this.frameLeaves) if (!v.erased) v.erase();
-    this.frameEnter!.erase();
-    this.fp!.erase();
-    this.frameSizeConst!.erase();
-    this.spOld!.erase();
   }
 
   // ------------------------------------------------------------------ blocks and edges
@@ -771,7 +862,7 @@ class FuncLower {
     this.ssa.seal(d);
     this.b.at(d);
   }
-  block(name: string, params: ValType[] = []): Block {
+  block(name: string, params: MidType[] = []): Block {
     return this.ssa.newBlock(name, params);
   }
   jump(to: Block, ...args: Value[]): void {
@@ -812,7 +903,7 @@ class FuncLower {
     const m = this.m;
     const index = m.funcIndex.get(f.sym)!;
     const ft = f.sym.type as CType & { k: 'func' };
-    const sig = m.sig(ft);
+    const sig = m.msig(ft);
     this.results = sig.results;
     const name = m.fnNames[index];
     const fn = m.ir.fn(name, sig.params.map(() => null), (b: AnyBuilder, ...ps: Value[]) => {
@@ -821,6 +912,13 @@ class FuncLower {
       fnv.meta.params = sig.params;
       fnv.meta.results = sig.results;
       fnv.meta.locals = [];
+      // a restrict pointer parameter: noalias
+      const first = ft.ret.k === 'struct' ? 1 : 0;
+      const facts: (ParamFacts | undefined)[] = sig.params.map(() => undefined);
+      f.params.forEach((p, i) => {
+        if (p.type.k === 'ptr' && p.type.restrict) facts[first + i] = { noalias: true };
+      });
+      if (facts.some(x => x)) fnv.meta.paramFacts = facts;
       this.b = b;
       this.params = ps;
       this.ssa = new SsaBuilder(b, this.vars);
@@ -834,11 +932,10 @@ class FuncLower {
     const b = this.b;
     const ft = f.sym.type as CType & { k: 'func' };
     this.loc(f.sym.pos);
-    // the frame: taken from the shadow stack on entry, its size patched in at the end (finishFrame)
-    this.spOld = this.globalGet(G_SP);
-    this.frameSizeConst = this.i32(0);
-    this.fp = this.op('i32.sub', this.spOld, this.frameSizeConst);
-    this.frameEnter = b['global.set'](this.fp, { global: G_SP });
+    // the frame, whose slots are made in the entry block before slotAnchor as they are needed (finishFrame)
+    this.entrySp = this.globalGet(G_SP);
+    this.fp = b['frame.enter']();
+    this.slotAnchor = this.i32(0);
     // parameters: SSA variables, or copied into the frame when their address is taken; struct parameters are pointers
     let pi = 0;
     if (ft.ret.k === 'struct') this.sretPtr = this.params[pi++];
@@ -1022,18 +1119,14 @@ class FuncLower {
     switch (e.k) {
       case 'var': {
         const s = e.sym;
-        if (s.storage === 'global' || s.kind === 'func') {
-          const a = this.m.addr.get(s);
-          if (a === undefined) return fail(e.pos, `internal: no address for '${s.name}'`);
-          return { k: 'mem', base: this.i32(0), offset: a, type: e.type, bits: null };
-        }
+        if (s.storage === 'global' || s.kind === 'func') return { k: 'mem', base: this.staticAddr(s), offset: 0, type: e.type, bits: null };
         const st = this.storage.get(s);
         if (!st) return fail(e.pos, `internal: no storage for '${s.name}'`);
         if (st.k === 'var') return { k: 'var', x: st.x, type: e.type };
         return { k: 'mem', base: st.base, offset: st.offset, type: e.type, bits: null };
       }
       case 'str':
-        return { k: 'mem', base: this.i32(0), offset: this.m.strAddr.get(e.lit)!, type: e.type, bits: null };
+        return { k: 'mem', base: this.strAddr(e.lit), offset: 0, type: e.type, bits: null };
       case 'deref': {
         const { base, offset } = this.address(e.e);
         return { k: 'mem', base, offset, type: e.type, bits: null };
@@ -1041,6 +1134,7 @@ class FuncLower {
       case 'member': {
         const lv = this.lvalue(e.e);
         if (lv.k !== 'mem') return fail(e.pos, 'internal: member of a non-memory lvalue');
+        // (the member's type is volatile when the struct is: sema qualifies it)
         return { ...lv, offset: lv.offset + e.offset, type: e.type, bits: e.field.bits };
       }
       case 'compound': {
@@ -1081,12 +1175,16 @@ class FuncLower {
     return this.loadNode(t, lv.base, lv.offset);
   }
 
-  /** the address an lvalue in memory designates */
+  /** the address an lvalue in memory designates (a member's or an element's is in its object: inbounds) */
   addrOf(lv: LV & { k: 'mem' }): Value {
-    const base = this.r(lv.base);
+    const base = this.toPtr(this.r(lv.base));
     if (!lv.offset) return base;
-    if (base.kind === 'i32.const') return this.i32((base.attrs as { value: number }).value + lv.offset);
-    return this.op('i32.add', base, this.i32(lv.offset));
+    return this.ptrAdd(base, this.i32(lv.offset));
+  }
+
+  /** a load or store's facts: volatile for a volatile object */
+  access(t: CType, offset: number, align: number): Record<string, unknown> {
+    return isVolatile(t) ? { offset, align, volatile: true } : { offset, align };
   }
 
   loadNode(t: CType, base: Value, offset: number): Value {
@@ -1099,7 +1197,9 @@ class FuncLower {
       else op = 'i64.load';
     } else if (it.k === 'float') op = it.size === 4 ? 'f32.load' : 'f64.load';
     else op = 'i32.load';
-    return this.b[op](this.r(base), { offset, align: log2(sizeOf(it)) });
+    const v = this.b[op](this.r(base), this.access(t, offset, log2(sizeOf(it))));
+    // a pointer comes from memory as the i32 it is there
+    return it.k === 'ptr' ? this.toPtr(v) : v;
   }
 
   storeNode(t: CType, base: Value, offset: number, v: Value): void {
@@ -1108,7 +1208,7 @@ class FuncLower {
     if (it.k === 'int') op = it.size === 1 ? 'i32.store8' : it.size === 2 ? 'i32.store16' : it.size === 4 ? 'i32.store' : 'i64.store';
     else if (it.k === 'float') op = it.size === 4 ? 'f32.store' : 'f64.store';
     else op = 'i32.store';
-    this.b[op](this.r(base), this.r(v), { offset, align: log2(sizeOf(it)) });
+    this.b[op](this.r(base), this.toInt(this.r(v)), this.access(t, offset, log2(sizeOf(it))));
   }
 
   /** the storage unit of a bitfield of type t: its load op and width in bits; `bytes` when it is not the type's size */
@@ -1122,7 +1222,7 @@ class FuncLower {
     const { width, shift, size } = lv.bits!;
     const u = this.unit(lv.type, size);
     const signed = intOf(lv.type).signed;
-    const raw = this.b[u.ld](this.r(lv.base), { offset: lv.offset, align: log2(u.size) });
+    const raw = this.b[u.ld](this.r(lv.base), this.access(lv.type, lv.offset, log2(u.size)));
     if (u.w === 64) {
       const k = (n: number) => this.i64(BigInt(n));
       const x = signed
@@ -1144,7 +1244,7 @@ class FuncLower {
     let v = this.r(v0);
     const { width, shift, size } = lv.bits!;
     const u = this.unit(lv.type, size);
-    const old = this.b[u.ld](this.r(lv.base), { offset: lv.offset, align: log2(u.size) });
+    const old = this.b[u.ld](this.r(lv.base), this.access(lv.type, lv.offset, log2(u.size)));
     let nv: Value;
     if (u.w === 64) {
       if (sizeOf(lv.type) !== 8) v = this.op('i64.extend_i32_u', v); // a packed field of a narrower type in a wider unit
@@ -1155,7 +1255,7 @@ class FuncLower {
       const field = this.op('i32.and', v, this.i32(mask));
       nv = this.op('i32.or', this.op('i32.and', old, this.i32(~(mask << shift))), shift ? this.op('i32.shl', field, this.i32(shift)) : field);
     }
-    this.b[u.st](this.r(lv.base), nv, { offset: lv.offset, align: log2(u.size) });
+    this.b[u.st](this.r(lv.base), nv, this.access(lv.type, lv.offset, log2(u.size)));
   }
 
   /** the value a bitfield holds after storing v into it (truncated and, if signed, sign-extended) */
@@ -1185,9 +1285,13 @@ class FuncLower {
   // ------------------------------------------------------------------ conversions
   convert(n: Value, from: CType, to: CType): Value {
     if (to.k === 'void') return n;
-    const f = from.k === 'enum' ? from.e.base : from.k === 'ptr' ? T.ulong : from;
-    const t = to.k === 'enum' ? to.e.base : to.k === 'ptr' ? T.ulong : to;
-    if (f.k === 'struct' || t.k === 'struct' || f.k === 'array' || f.k === 'func') return n;
+    // pointers: to and from a number of pointer width (unsigned long), and between pointers nothing at all
+    const fromAddr = from.k === 'ptr' || from.k === 'array' || from.k === 'func';
+    if (to.k === 'ptr') return this.toPtr(fromAddr || from.k === 'struct' ? n : this.convert(n, from, T.ulong));
+    if (fromAddr) return this.convert(this.toInt(n), T.ulong, to);
+    const f = from.k === 'enum' ? from.e.base : from;
+    const t = to.k === 'enum' ? to.e.base : to;
+    if (f.k === 'struct' || t.k === 'struct') return n;
     if (t.k === 'int' && t.kind === 'bool') {
       if (f.k === 'int' && f.kind === 'bool') return n;
       return this.toBool(n, f);
@@ -1223,7 +1327,7 @@ class FuncLower {
 
   toBool(n: Value, f: CType): Value {
     const w = wt(f);
-    if (w === 'i32') return this.op('i32.ne', n, this.i32(0));
+    if (w === 'i32' || w === 'ptr') return this.op('i32.ne', n, this.i32(0));
     if (w === 'i64') return this.op('i64.ne', n, this.i64(0n));
     if (w === 'f32') return this.op('f32.ne', n, this.b['f32.const'](0));
     return this.op('f64.ne', n, this.b['f64.const'](0n));
@@ -1276,7 +1380,8 @@ class FuncLower {
         this.ensureOpen();
         return this.i32(0); // no value: what a void expression's place holds (never read)
       }
-      return this.gen_(e);
+      // the value has the mid type of the expression's C type (a pointer computed as a number becomes a ptr again)
+      return this.coerce(this.gen_(e), wt(e.type));
     });
   }
 
@@ -1303,7 +1408,7 @@ class FuncLower {
         if (e.e.k === 'var' && e.e.sym.kind === 'func') {
           const slot = this.m.tableSlot.get(e.e.sym);
           if (slot === undefined) return fail(e.pos, `internal: no table slot for '${e.e.sym.name}'`);
-          return this.i32(slot);
+          return b['func.addr']({ func: this.m.funcIndex.get(e.e.sym)!, index: slot });
         }
         const lv = this.lvalue(e.e);
         if (lv.k !== 'mem') return fail(e.pos, 'internal: decay of a non-memory object');
@@ -1323,17 +1428,18 @@ class FuncLower {
         if (e.i.k === 'int') {
           const d = Number(BigInt.asIntN(32, e.i.value)) * e.size;
           if (d === 0) return p;
-          return this.op(e.neg ? 'i32.sub' : 'i32.add', this.r(p), this.i32(d));
+          return this.ptrAdd(this.r(p), this.i32(e.neg ? -d : d));
         }
-        const idx = this.gen(e.i);
-        return this.op(e.neg ? 'i32.sub' : 'i32.add', this.r(p), this.scale(idx, e.size));
+        const idx = this.scale(this.gen(e.i), e.size);
+        return this.ptrAdd(this.r(p), e.neg ? this.op('i32.sub', this.i32(0), idx) : idx);
       }
       case 'ptrdiff': {
         const l = this.gen(e.l);
         const d = this.op('i32.sub', this.r(l), this.gen(e.r));
         if (e.size === 1) return d;
         // C defines the difference only when it is a whole number of elements: exact
-        return isPow2(e.size) ? this.op('i32.shr_s', d, this.i32(Math.log2(e.size))) : this.op('i32.div_s', d, this.i32(e.size));
+        const k = this.i32(isPow2(e.size) ? Math.log2(e.size) : e.size);
+        return this.opf(isPow2(e.size) ? 'i32.shr_s' : 'i32.div_s', { exact: true }, d, k);
       }
       case 'logic': {
         // the right operand's value, or the left one's verdict (0 for &&, 1 for ||), meet as a parameter
@@ -1357,7 +1463,7 @@ class FuncLower {
       case 'not': {
         const w = wt(e.e.type);
         const x = this.gen(e.e);
-        if (w === 'i32') return this.op('i32.eqz', x);
+        if (w === 'i32' || w === 'ptr') return this.op('i32.eqz', x);
         if (w === 'i64') return this.op('i64.eqz', x);
         return this.op(w === 'f32' ? 'f32.eq' : 'f64.eq', x, w === 'f32' ? b['f32.const'](0) : b['f64.const'](0n));
       }
@@ -1366,7 +1472,7 @@ class FuncLower {
         const x = this.gen(e.e);
         if (e.op === '-') {
           if (w === 'f32' || w === 'f64') return this.op(`${w}.neg`, x);
-          return this.op(`${w}.sub`, w === 'i64' ? this.i64(0n) : this.i32(0), x);
+          return this.opf(`${w}.sub`, { nsw: this.nsw(e.type) }, w === 'i64' ? this.i64(0n) : this.i32(0), x);
         }
         return this.op(`${w}.xor`, x, w === 'i64' ? this.i64(-1n) : this.i32(-1));
       }
@@ -1378,7 +1484,7 @@ class FuncLower {
           const ct = e.c.type;
           const c = this.gen(e.c);
           const test = wt(ct) === 'i32' ? c : this.toBool(c, ct);
-          const v = this.convert(c, ct, e.type);
+          const v = this.coerce(this.convert(c, ct, e.type), ty);
           const other = this.block('else');
           this.ensureOpen();
           this.b.br(test, join.to(v), other.to());
@@ -1387,7 +1493,7 @@ class FuncLower {
           b.at(other);
           const vb = this.gen(e.b);
           this.ensureOpen();
-          this.jump(join, vb);
+          this.jump(join, this.coerce(vb, ty));
         } else {
           const then = this.block('then'),
             other = this.block('else');
@@ -1396,12 +1502,12 @@ class FuncLower {
           b.at(then);
           const va = this.gen(e.a);
           this.ensureOpen();
-          this.jump(join, va);
+          this.jump(join, this.coerce(va, ty));
           this.ssa.seal(other);
           b.at(other);
           const vb = this.gen(e.b);
           this.ensureOpen();
-          this.jump(join, vb);
+          this.jump(join, this.coerce(vb, ty));
         }
         b.at(join);
         this.ssa.seal(join);
@@ -1447,9 +1553,11 @@ class FuncLower {
   }
 
   /** a binary op on values already computed, in type t (the right operand's type rt, for shifts) */
-  binopValues(op: string, l: Value, r0: Value, t: CType, rt: CType): Value {
-    const w = wt(t);
-    let r = r0;
+  binopValues(op: string, l0: Value, r0: Value, t: CType, rt: CType): Value {
+    // pointers are compared as the numbers they are
+    const w = wt(t) === 'ptr' ? 'i32' : wt(t);
+    let l = this.toInt(l0),
+      r = this.toInt(r0);
     const fl = w === 'f32' || w === 'f64';
     const signed = t.k === 'ptr' ? false : fl ? true : intOf(t).signed;
     const su = signed ? '_s' : '_u';
@@ -1467,6 +1575,7 @@ class FuncLower {
         };
     const name = map[op];
     if (!name) throw new Error(`internal: no mid op for '${op}' on ${w}`);
+    if (op === '+' || op === '-' || op === '*') return this.opf(`${w}.${name}`, { nsw: !fl && this.nsw(t) }, l, r);
     return this.op(`${w}.${name}`, l, r);
   }
 
@@ -1502,7 +1611,15 @@ class FuncLower {
     const first = mayHaveEffects(e.r) ? this.gen(e.r) : null;
     const lv = this.lvalue(e.l);
     if (lt.k === 'ptr') {
-      return this.rmw(lv, old => this.op(e.op === '+' ? 'i32.add' : 'i32.sub', old, this.scale(first ? this.r(first) : this.gen(e.r), e.size)), want, false);
+      return this.rmw(
+        lv,
+        old => {
+          const idx = this.scale(first ? this.r(first) : this.gen(e.r), e.size);
+          return this.ptrAdd(old, e.op === '+' ? idx : this.op('i32.sub', this.i32(0), idx));
+        },
+        want,
+        false,
+      );
     }
     return this.rmw(
       lv,
@@ -1529,9 +1646,10 @@ class FuncLower {
           return e.delta > 0 ? this.i32(1) : this.op('i32.ne', this.op('i32.sub', old, this.i32(1)), this.i32(0));
         }
         if (w === 'f32' || w === 'f64') return this.op(`${w}.add`, old, this.floatConst(e.delta, w));
-        if (w === 'i64') return this.op('i64.add', old, this.i64(BigInt(e.delta)));
-        const v = this.op('i32.add', old, this.i32(e.delta));
-        return t.k === 'ptr' ? v : this.convert(v, promoteInt(t), t);
+        if (w === 'i64') return this.opf('i64.add', { nsw: this.nsw(t) }, old, this.i64(BigInt(e.delta)));
+        if (t.k === 'ptr') return this.ptrAdd(old, this.i32(e.delta));
+        const pt = promoteInt(t);
+        return this.convert(this.opf('i32.add', { nsw: this.nsw(pt) }, old, this.i32(e.delta)), pt, t);
       },
       want,
       e.post,
@@ -1563,7 +1681,7 @@ class FuncLower {
           const lv = { k: 'mem' as const, ...s, type: a.type, bits: null };
           this.copy(this.addrOf(lv), n, size);
           n = this.addrOf(lv);
-        } else if (ft.proto && wt(pt) !== wt(a.type)) n = this.convert(n, a.type, pt);
+        } else if (ft.proto && vt(pt) !== vt(a.type)) n = this.convert(n, a.type, pt);
         args.push(n);
       } else if (ft.variadic || !ft.proto) extra.push({ a, v: this.gen(a) });
       else this.genVoid(a); // more arguments than the definition takes: evaluated for their effects
@@ -1571,8 +1689,9 @@ class FuncLower {
     // a definition in another unit that takes more parameters than this call passes (`main(argc, argv, envp)`
     // called by _start): the missing ones are zero
     if (ft.proto && e.args.length < ft.params.length) for (const pt of ft.params.slice(e.args.length)) args.push(this.zero(wt(pt)));
+    // (a call's arguments may be ptr or i32 where the callee takes the other: wasm32 makes them the same)
     if (ft.variadic) {
-      if (!extra.length) args.push(this.i32(0));
+      if (!extra.length) args.push(this.zero('ptr'));
       else {
         // the variadic arguments, each at the next offset aligned to its alignment, in a buffer in the frame
         const offs: number[] = [];
@@ -1591,7 +1710,7 @@ class FuncLower {
         args.push(this.addrOf({ k: 'mem', ...buf, type: T.char, bits: null }));
       }
     } else if (extra.length && !ft.proto) for (const { v } of extra) args.push(v);
-    const sig = m.sig(ft);
+    const sig = m.msig(ft);
     let result: Value | null = null;
     let unwinds: boolean;
     if (e.sym && e.f.k === 'decay' && e.f.e.k === 'var' && m.funcIndex.has(e.sym)) {
@@ -1600,16 +1719,18 @@ class FuncLower {
       while (args.length < sig.params.length) args.push(this.zero(sig.params[args.length]));
       const callv = b.call(...args.map(a => this.r(a)), { func: m.funcIndex.get(e.sym)!, ty: sig.results.join(',') });
       unwinds = m.unwinds.has(e.sym);
-      // a definition in another unit whose result differs from this unit's declaration (`void main()`)
+      // a definition in another unit whose result differs from this unit's declaration (`void main()`), in Wasm's
+      // types (a pointer and an int are the same there)
       // (the call site's declared result, not e.type: a struct result used as an address has a pointer type there)
-      const want = e.ft.ret.k === 'void' || e.ft.ret.k === 'struct' ? null : wt(e.ft.ret);
-      const got = sig.results.length ? sig.results[0] : null;
+      const want = e.ft.ret.k === 'void' || e.ft.ret.k === 'struct' ? null : vt(e.ft.ret);
+      const got = sig.results.length ? (sig.results[0] === 'ptr' ? 'i32' : sig.results[0]) : null;
       if (want !== got && e.ft.ret.k !== 'struct' && ft.ret.k !== 'struct') result = want ? this.zero(want) : null;
       else result = got ? callv : null;
     } else {
-      const fsig = m.sig(e.ft.proto ? e.ft : { ...e.ft, params: e.args.map(a => a.type), proto: true });
+      const ift = e.ft.proto ? e.ft : { ...e.ft, params: e.args.map(a => a.type), proto: true };
+      const fsig = m.sig(ift);
       const callee = this.gen(e.f);
-      const callv = b.call_indirect(...args.map(a => this.r(a)), callee, { sig: m.typeIndex(fsig.params, fsig.results), table: 0, ty: fsig.results.join(',') });
+      const callv = b.call_indirect(...args.map(a => this.r(a)), callee, { sig: m.typeIndex(fsig.params, fsig.results), table: 0, ty: m.msig(ift).results.join(',') });
       unwinds = m.unwindTypes.has(`${fsig.params.join(',')}>${fsig.results.join(',')}`);
       m.indirect = true;
       result = fsig.results.length ? callv : null;
@@ -1623,10 +1744,11 @@ class FuncLower {
     const lv = this.lvalue(ap);
     const al = vaAlign(t);
     let cur = this.load(lv);
-    if (al > 4) cur = this.op('i32.and', this.op('i32.add', cur, this.i32(al - 1)), this.i32(-al));
+    if (al > 4) cur = this.toPtr(this.op('i32.and', this.op('i32.add', cur, this.i32(al - 1)), this.i32(-al)));
     // the caller puts each argument at an offset aligned to 4 at least, so a struct's slot is its size rounded up to 4
     const size = t.k === 'struct' ? Math.ceil(sizeOf(t) / 4) * 4 : Math.max(sizeOf(t), 4);
-    this.store(lv, this.op('i32.add', cur, this.i32(size)));
+    // (the next argument's place: past the last one, the pointer is no longer in the caller's buffer)
+    this.store(lv, this.ptrAdd(cur, this.i32(size), true));
     return t.k === 'struct' ? cur : this.loadNode(t, cur, 0);
   }
 
@@ -1722,13 +1844,16 @@ class FuncLower {
       case 'alloca': {
         // below the stack pointer, 16-aligned; the function's frame (forced here) restores the stack pointer when it
         // returns, which frees the block
+        // The block has 16 bytes below it and at least 16 above it that are no one's: mid's interpreter checks
+        // `inbounds` against the slots it knows, and a block (an unknown object) that starts where a callee's slot
+        // ends, or ends where this frame's last slot starts, would make an address at that edge ambiguous.
         this.frameForced = true;
-        const sp = this.op('i32.and', this.op('i32.sub', this.globalGet(G_SP), this.op('i32.add', a[0], this.i32(15))), this.i32(-16));
+        const sp = this.op('i32.and', this.op('i32.sub', this.globalGet(G_SP), this.op('i32.add', a[0], this.i32(47))), this.i32(-16));
         this.globalSet(G_SP, sp);
-        return sp;
+        return this.ptrAdd(sp, this.i32(16), true);
       }
       case 'frame_address':
-        return this.globalGet(G_SP);
+        return this.toPtr(this.globalGet(G_SP));
       case 'trap':
         b.unreachable();
         return null;
@@ -1863,7 +1988,7 @@ class FuncLower {
       if (it.e.k === 'str' && it.type.k === 'array') {
         const lit = it.e.lit;
         const n = Math.min(it.type.n ?? lit.units.length, lit.units.length) * lit.size;
-        return this.copy(this.addrOf(lv), this.i32(this.m.strAddr.get(lit)!), n);
+        return this.copy(this.addrOf(lv), this.strAddr(lit), n);
       }
       if (it.type.k === 'struct') {
         const v = this.gen(it.e);
@@ -1961,7 +2086,7 @@ class FuncLower {
     }
     const v = this.gen(e);
     this.ensureOpen();
-    this.ret(this.r(v));
+    this.ret(this.coerce(this.r(v), this.results[0]));
   }
 
   decl(s: TStmt & { k: 'decl' }): void {

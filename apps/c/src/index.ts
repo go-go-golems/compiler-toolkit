@@ -15,6 +15,7 @@ import type { Token } from './lex.ts';
 import { link } from './link.ts';
 import type { LinkInput } from './link.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
+import { verifyMid } from '@go-go-golems/ctk-mid';
 
 import { CError } from './diag.ts';
 export { CError } from './diag.ts';
@@ -34,7 +35,8 @@ export interface CompileOptions {
   /** -D NAME=VALUE ('' for an empty definition) */
   defines?: Record<string, string>;
   undefs?: string[];
-  /** check the IR after lowering (tk.std.verifySSA: SSA dominance, block parameter arity) */
+  /** check the IR after lowering: tk.std.verifySSA (dominance, block parameters' arity) and mid's verifyMid (types,
+     frames, facts) */
   check?: boolean;
   stackSize?: number;
   /** -fwrapv: signed arithmetic wraps (no `nsw` on it); off by default, as in GCC and clang */
@@ -116,7 +118,7 @@ export function compileProgram(inputs: SourceFile[], opts: CompileOptions = {}):
   const sources = new Map<string, string[]>();
   for (const [p, text] of files) sources.set(p, text.split('\n'));
   const program = lower(prog, { stackSize: opts.stackSize, wrapv: opts.wrapv, sources, exportMain: !hosted, allowUndefined: !hosted });
-  if (opts.check) program.ir.apply(tk.std.verifySSA);
+  if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
   const first = users[0];
   return { tokens: first.tokens, files, ast: first.ast, unit: first.unit, program, warnings: users.flatMap(u => u.unit.warnings) };
 }

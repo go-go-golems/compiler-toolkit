@@ -162,9 +162,14 @@ class KnownObjects {
     this.gStart.splice(i, 0, start);
     this.gEnd.splice(i, 0, start + size);
   }
-  /** a stack object; the ones below the stack pointer are gone (their frames left) */
-  addStack(start: number, size: number, sp: number): void {
-    this.prune(sp);
+  /**
+   * a stack object at [start, start + size), made below the stack pointer: every object that starts below its end is
+   * gone, the ones below it (their frames left) and the ones it overlaps, which a frame that has returned left above
+   * the stack pointer (CTK-015 phase 3: a frame's objects are not dropped when it leaves, so a later, shallower call's
+   * slot came after them in the list, which then was no longer descending, and `inbounds` lost its object)
+   */
+  addStack(start: number, size: number): void {
+    this.prune(start + size);
     this.sStart.push(start);
     this.sEnd.push(start + size);
   }
@@ -241,7 +246,7 @@ export function stackObject(ctx: MidRuntime, size: number, align: number): numbe
   const sp = stackPointer(ctx);
   const a = (((sp.value as number) >>> 0) - size) & -align;
   sp.value = a | 0;
-  objectsOf(ctx).addStack(a >>> 0, size, a >>> 0);
+  objectsOf(ctx).addStack(a >>> 0, size);
   return a | 0;
 }
 /** ptr.add's result, or POISON when a fact is violated */

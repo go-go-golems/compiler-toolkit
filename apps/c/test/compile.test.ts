@@ -142,13 +142,17 @@ test('provenance: values trace back to their C line', () => {
   assert.equal(mul.loc!.text, 'return x * 7;');
 });
 
-test('arithmetic has wasm semantics (wrapping, i64, floats), and traps stay', () => {
-  const r = c(`int main(void) {
+test('arithmetic has wasm semantics (wrapping with -fwrapv, i64, floats), signed overflow is a UBError without it, and traps stay', () => {
+  const src = `int main(void) {
     int a = 2147483647 + 0 * 1; unsigned long long b = 0xffffffffffffffffull * 3ull;
     double d = 1.0 / 3.0;
     return (a + 1 < 0) + (b == 0xfffffffffffffffdull) + (d > 0.33);
-  }`);
-  assert.equal(run(r.program).code, 3);
+  }`;
+  assert.equal(run(c(src, { wrapv: true }).program).code, 3);
+  // a + 1 overflows: C leaves it undefined, the add has nsw, and the interpreter reports it where it is compared
+  const r = c(src);
+  assert.ok(r.program.ir.fn('main').values('i32.add').some(v => v.attrs.nsw));
+  assert.throws(() => run(r.program), (e: Error) => e.name === 'UBError');
   const trap = c('int z(void) { return 0; } int main(void) { return 1 / z(); }');
   assert.throws(() => run(trap.program));
 });

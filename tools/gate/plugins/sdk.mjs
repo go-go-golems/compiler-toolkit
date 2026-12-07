@@ -196,6 +196,17 @@ class Task extends Builder {
     this.data.obligations.push(data); return this;
   }
 }
+class Runner extends Builder {
+  constructor(data) { super('runner', data); }
+  parameter(name, fn) {
+    assert(!Object.hasOwn(this.data.parameters, name), 'duplicate runner parameter ' + name);
+    const data = {}; call(new Parameter(data), fn); this.data.parameters[name] = data; return this;
+  }
+  execute(handler) {
+    assert(handler?.op === 'runtime', 'runner execute needs runtime()');
+    this.data.handler = handler; return this;
+  }
+}
 class Area extends Builder {
   constructor(data) { super('area', data); }
   files(...paths) { this.data.files.push(...list(paths)); return this; }
@@ -203,7 +214,7 @@ class Area extends Builder {
   verify(event, ...requests) { (this.data.events[event] ??= []).push(...list(requests)); return this; }
 }
 export class Registry {
-  constructor() { this.checks = new Map(); this.tasks = new Map(); this.areas = new Map(); }
+  constructor() { this.checks = new Map(); this.tasks = new Map(); this.areas = new Map(); this.runners = new Map(); }
   check(id, fn) {
     assert(!this.checks.has(id), 'duplicate check ' + id);
     const data = { id, tags: [], workspaces: [], parameters: Object.create(null), env: Object.create(null), matrix: Object.create(null), expect: {}, attributes: Object.create(null) };
@@ -222,6 +233,13 @@ export class Registry {
     assert(!this.areas.has(id), 'duplicate area ' + id);
     const data = { id, files: [], affects: [], events: Object.create(null) };
     this.areas.set(id, call(new Area(data), fn).data); return this;
+  }
+  runner(id, fn) {
+    assert(!this.runners.has(id), 'duplicate runner ' + id);
+    const data = { id, parameters: Object.create(null) };
+    call(new Runner(data), fn);
+    assert(data.handler, 'runner needs execute: ' + id);
+    this.runners.set(id, data); return this;
   }
   extendArea(id, fn) {
     assert(this.areas.has(id), 'unknown area ' + id);

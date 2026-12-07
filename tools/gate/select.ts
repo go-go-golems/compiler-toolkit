@@ -3,7 +3,11 @@
 // a run happened to read (a wrong impact graph would be a new source of false greens).
 //
 //   - a changed file inside a workspace affects that workspace and every workspace that depends on it, transitively;
-//   - a change under ttmp/, or to a Markdown file, affects nothing;
+//   - a Markdown file inside a workspace affects that workspace's own tests (a test may check its documents: apps/query's
+//     checks its README); one outside the workspaces affects nothing;
+//   - a file under a ticket folder (ttmp/YYYY/MM/DD/ID--…) affects the workspaces whose files name that folder (code
+//     that may read it: apps/query's README test runs a CTK-003 script), and everything when a file outside the
+//     workspaces names it; other ttmp/ changes (diaries, designs, ticket scripts nothing names) affect nothing;
 //   - any other change (tools/uu, the root package.json or lockfile, .gitignore …) affects everything;
 //   - quick: the type-check of every affected workspace, and the tests of the workspaces changed themselves, on the
 //     laptop; affected: every suite whose workspaces are affected, on its hosts; full: every suite but the opt-in ones.
@@ -51,8 +55,35 @@ export function changedFiles(repo: string, base: string): string[] {
   return [...new Set([...diff, ...untracked].filter(Boolean))].sort();
 }
 
-/** a change that affects nothing */
-export const ignored = (f: string): boolean => f.startsWith('ttmp/') || f.endsWith('.md');
+/** the folder of a ticket, as a path prefix: `ttmp/YYYY/MM/DD/ABC-1--` */
+const TICKET = 'ttmp/[0-9]{4}/[0-9]{2}/[0-9]{2}/[A-Z][A-Z0-9]*-[0-9]+--';
+
+/** the ticket folder a file is in, if any */
+export const ticketOf = (f: string): string | undefined => new RegExp(`^${TICKET}`).exec(f)?.[0];
+
+/** which files outside ttmp/ (Markdown aside) name a ticket folder, by the folder: code that may read it */
+export function ticketReaders(repo: string): Map<string, string[]> {
+  let out: string;
+  try {
+    out = execFileSync('git', ['-C', repo, 'grep', '--untracked', '-I', '-o', '--null', '-E', TICKET, '--', '.', ':!ttmp', ':!*.md'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      maxBuffer: 1 << 26,
+    });
+  } catch (e) {
+    if ((e as { status?: number }).status === 1) return new Map(); // no match
+    throw e;
+  }
+  const readers = new Map<string, string[]>();
+  for (const line of out.split('\n')) {
+    const [file, folder] = line.split('\0');
+    if (!file || !folder) continue;
+    const list = readers.get(folder) ?? [];
+    if (!list.includes(file)) list.push(file);
+    readers.set(folder, list);
+  }
+  return readers;
+}
 
 export interface Affected {
   /** a change outside every workspace: everything is affected */
@@ -61,19 +92,37 @@ export interface Affected {
   direct: Set<string>;
   /** those and every workspace that depends on them, transitively (directories) */
   dirs: Set<string>;
+  /** workspaces with a changed Markdown file: their own tests run */
+  docs: Set<string>;
   /** the files that made `all` true */
   outside: string[];
+  /** ticket files that reach code, and the files that name their folder */
+  tickets: string[];
 }
 
-/** what a set of changed files affects */
-export function affected(ws: Workspace[], files: string[]): Affected {
+/** what a set of changed files affects; `readers` names, per ticket folder, the files outside ttmp/ that name it */
+export function affected(ws: Workspace[], files: string[], readers: Map<string, string[]> = new Map()): Affected {
   const direct = new Set<string>();
+  const docs = new Set<string>();
   const outside: string[] = [];
+  const tickets: string[] = [];
   const byDepth = [...ws].sort((a, b) => b.dir.length - a.dir.length);
+  const wsOf = (f: string) => byDepth.find(x => f.startsWith(`${x.dir}/`));
   for (const f of files) {
-    if (ignored(f)) continue;
-    const w = byDepth.find(x => f.startsWith(`${x.dir}/`));
-    if (w) direct.add(w.dir);
+    if (f.startsWith('ttmp/')) {
+      const named = readers.get(ticketOf(f) ?? '') ?? [];
+      if (named.length) tickets.push(`${f} (named in ${named.join(', ')})`);
+      for (const r of named) {
+        const w = wsOf(r);
+        if (w) direct.add(w.dir);
+        else outside.push(`${f} (named in ${r})`);
+      }
+      continue;
+    }
+    const w = wsOf(f);
+    if (f.endsWith('.md')) {
+      if (w) docs.add(w.dir);
+    } else if (w) direct.add(w.dir);
     else outside.push(f);
   }
   const all = outside.length > 0;
@@ -87,7 +136,7 @@ export function affected(ws: Workspace[], files: string[]): Affected {
         grew = true;
       }
   }
-  return { all, direct: all ? new Set(ws.map(w => w.dir)) : direct, dirs, outside };
+  return { all, direct: all ? new Set(ws.map(w => w.dir)) : direct, dirs, docs, outside, tickets };
 }
 
 export interface Selection {
@@ -117,8 +166,10 @@ export interface SelectOptions {
 /** the suites a tier takes, each on the host of each of its architectures */
 export function select(suites: Suite[], o: SelectOptions): Selection {
   const a = o.affected;
-  const reaches = (s: Suite) => !a || a.all || s.workspaces.some(w => a.dirs.has(w));
-  const changedItself = (s: Suite) => !a || a.all || s.workspaces.some(w => a.direct.has(w));
+  // a workspace's own tests also run when one of its Markdown files changed
+  const ownTests = (s: Suite) => !!a && s.report === 'node-test' && s.workspaces.some(w => a.docs.has(w));
+  const reaches = (s: Suite) => !a || a.all || s.workspaces.some(w => a.dirs.has(w)) || ownTests(s);
+  const changedItself = (s: Suite) => !a || a.all || s.workspaces.some(w => a.direct.has(w)) || ownTests(s);
   let chosen = suites.filter(s => {
     if (!s.tiers.includes(o.tier)) return false;
     if (s.optIn && !(o.with ?? []).some(p => matches(s.name, p)) && !(o.only ?? []).some(p => matches(s.name, p))) return false;

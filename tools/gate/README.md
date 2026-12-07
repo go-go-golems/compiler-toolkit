@@ -52,10 +52,13 @@ never counted as passes.
 1. **Selection** (`select.ts`): the tier's suites, each on the host of each of its architectures (`hosts.ts`).
    *quick* and *affected* compare the tree with `--base` (default `origin/main`, from the merge base), untracked files
    included. A change in a workspace reaches it and every workspace that depends on it (the `package.json`
-   dependencies, transitively); a change under `ttmp/` or to a Markdown file reaches nothing; any other change
-   (`tools/uu`, the root `package.json` or lockfile …) reaches everything. Nothing traces which files a run reads:
-   a wrong impact graph would be a new source of false greens. `full` runs everything, and a pull request is gated on
-   `full`.
+   dependencies, transitively). A Markdown file in a workspace reaches that workspace's own tests (a test may check
+   its documents: apps/query's checks its README); one outside the workspaces reaches nothing. A file in a ticket
+   folder (`ttmp/YYYY/MM/DD/ID--…`) reaches the workspaces whose files name that folder's path (`git grep`: apps/query's
+   README test runs a CTK-003 script), everything when a file outside the workspaces names it, and nothing otherwise
+   (diaries, designs). Any other change (`tools/uu`, the root `package.json` or lockfile …) reaches everything.
+   Nothing traces which files a run reads: a wrong impact graph would be a new source of false greens. `full` runs
+   everything, and a pull request is gated on `full`.
 2. **The copy** (remote hosts): exactly the tree's files (`git ls-files`, tracked and untracked, not ignored) into a
    directory of the run's own, `<root>/gate-<run>/tree`, by rsync. The laptop runs in the worktree itself.
 3. **The agent** (`agent.ts`): the driver starts `node tools/gate/agent.ts` in the tree (over ssh: one constant

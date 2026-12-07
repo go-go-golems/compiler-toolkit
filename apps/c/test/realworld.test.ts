@@ -85,6 +85,28 @@ test('fetch refuses an archive whose sha256 differs, deletes it and extracts not
   }
 });
 
+test('patches: applied to the extraction (its directory named by their hash), and a patch that fails extracts nothing', () => {
+  const s = setup();
+  try {
+    const diff = (from: string, to: string) => `--- a/util.h\n+++ b/util.h\n@@ -1 +1 @@\n-${from}\n+${to}\n`;
+    const first = readFileSync(join(here, 'tiny-1.0', 'util.h'), 'utf8').split('\n')[0];
+    writeFileSync(join(s.manifests, 'tiny', 'port.patch'), diff(first, '/* patched */'));
+    writeFileSync(join(s.manifests, 'tiny', 'manifest.json'), JSON.stringify({ ...s.m, patches: ['ours:port.patch'] }));
+    const p = loadProject('tiny', { dir: s.manifests, thirdParty: s.tp });
+    assert.match(p.extract, /tiny-1\.0-patched-[0-9a-f]{12}$/);
+    fetchProject(p, { thirdParty: s.tp });
+    assert.equal(readFileSync(join(p.src, 'util.h'), 'utf8').split('\n')[0], '/* patched */');
+    // another patch is another extraction; one that does not apply leaves none
+    writeFileSync(join(s.manifests, 'tiny', 'port.patch'), diff('no such line', 'x'));
+    const q = loadProject('tiny', { dir: s.manifests, thirdParty: s.tp });
+    assert.notEqual(q.extract, p.extract);
+    assert.throws(() => fetchProject(q, { thirdParty: s.tp }), /port\.patch does not apply/);
+    assert.ok(!existsSync(q.extract));
+  } finally {
+    rmSync(s.tmp, { recursive: true, force: true });
+  }
+});
+
 test('the manifest: each, patterns, and the checks of loadProject', () => {
   const s = setup();
   try {
@@ -109,6 +131,15 @@ test('failure classes of compile errors', () => {
   assert.equal(classifyCompileError("a.c:9:2: error: duplicate definition of 'f' (first defined at b.c:1:5)"), 'link error');
   assert.equal(classifyCompileError('a.c:1:1: error: internal: no table slot'), 'compiler crash');
   assert.equal(classifyCompileError("a.c:1:1: error: expected ';'"), 'compile error');
+});
+
+test('judge: stdoutEquals (a stdoutFile, MicroPython\'s .exp) wants all of stdout', () => {
+  const raw = (stdout: string) => ({ code: 0, signal: null, timedOut: false, stdout: Buffer.from(stdout), stderr: Buffer.from(''), ms: 1 });
+  const run = { name: 'r', check: { exit: 0, stdoutFile: 'tests/a.py.exp', stdoutEquals: 'a\nb\n' } };
+  assert.equal(judge(run, raw('a\nb\n'), '/nonexistent', null).status, 'pass');
+  const v = judge(run, raw('a\nb\nc\n'), '/nonexistent', null);
+  assert.equal(v.status, 'fail');
+  assert.match(v.detail!, /^stdout differs from tests\/a\.py\.exp/);
 });
 
 test('judge: stderrEmpty fails a run that wrote to stderr, whatever its exit code', () => {

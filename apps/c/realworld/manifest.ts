@@ -2,9 +2,11 @@
 // us (never taken from the project), with the files we add beside it (configuration headers, port layers, inputs).
 //
 // A path in a manifest is in the project's source tree (the archive's extraction, under `root`) unless it starts with
-// `ours:`, which is our directory (apps/c/realworld/<name>/). A source path may end in a `*` pattern in its last
+// `ours:`, which is our directory (apps/c/realworld/<name>/), or `gen:`, the directory the manifest's `generate` module
+// writes (MicroPython's generated headers: <work>/<name>/gen). A source path may end in a `*` pattern in its last
 // name. A program with `each` stands for one program per word, `{}` replaced by the word in every string.
 
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,6 +36,10 @@ export interface FileSpec {
 export interface Check {
   /** the exit code (default 0) */
   exit?: number;
+  /** stdout, all of it, equals this file's bytes (a manifest path: MicroPython's tests/*.py.exp) */
+  stdoutFile?: string;
+  /** stdout equals this text (latin1); the campaign fills it from stdoutFile */
+  stdoutEquals?: string;
   /** strings stdout must contain, and must not */
   stdoutContains?: string[];
   stdoutNotContains?: string[];
@@ -115,6 +121,12 @@ export interface Manifest {
   archives: Archive[];
   /** the source tree's directory inside the extraction ('' when the archive has no top directory) */
   root: string;
+  /**
+   * the port's changes to the source tree: unified diffs in our directory (`ours:` paths), applied with `patch -p1` in
+   * `root` after the extraction (fetch.ts); the extraction is then <name>-<version>-patched-<hash of the patches>, so a
+   * changed patch is a new extraction. For changes a define or a file of ours cannot make (chibicc's LP64 assumptions)
+   */
+  patches?: string[];
   include?: string[];
   defines?: Record<string, string>;
   refFlags?: string[];
@@ -127,6 +139,9 @@ export interface Manifest {
   programs: ProgramSpec[];
   workarounds?: Workaround[];
   notes?: string[];
+  /** an `ours:` TypeScript module whose `generate(p: Project): string[]` writes files the build needs into `gen:`
+   * before the programs are built (MicroPython's genhdr/), returning what it did; it reads the sources, runs nothing */
+  generate?: string;
 }
 
 /** a manifest with its places on disk */
@@ -134,10 +149,12 @@ export interface Project {
   m: Manifest;
   /** apps/c/realworld/<name>/ */
   ours: string;
-  /** $CTK_THIRD_PARTY/<name>-<version>/ */
+  /** $CTK_THIRD_PARTY/<name>-<version>/ (with patches: <name>-<version>-patched-<hash>/) */
   extract: string;
   /** the source tree: extract/root */
   src: string;
+  /** the directory `gen:` names (the campaign's <work>/<name>/gen) */
+  gen: string;
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -165,7 +182,7 @@ export function projectNames(dir: string = REALWORLD): string[] {
 }
 
 /** the manifest of `name` (in `dir`, apps/c/realworld by default), checked */
-export function loadProject(name: string, opts: { dir?: string; thirdParty?: string } = {}): Project {
+export function loadProject(name: string, opts: { dir?: string; thirdParty?: string; work?: string } = {}): Project {
   const ours = join(opts.dir ?? REALWORLD, name);
   const m = JSON.parse(readFileSync(join(ours, 'manifest.json'), 'utf8')) as Manifest;
   const need = (ok: unknown, what: string) => {
@@ -177,14 +194,22 @@ export function loadProject(name: string, opts: { dir?: string; thirdParty?: str
   need(Array.isArray(m.archives) && m.archives.length, 'no archives');
   for (const a of m.archives) need(typeof a.url === 'string' && /^[0-9a-f]{64}$/.test(a.sha256 ?? ''), `archive ${a.url}: a URL and a sha256 (64 hex digits)`);
   need(typeof m.root === 'string', 'no root');
+  for (const x of m.patches ?? []) need(typeof x === 'string' && x.startsWith('ours:'), `patch ${x}: an ours: path`);
   need(Array.isArray(m.programs) && m.programs.length, 'no programs');
   for (const p of m.programs) {
     need(p.name && Array.isArray(p.sources) && p.sources.length, `program ${p.name}: a name and sources`);
     need(Array.isArray(p.runs) && p.runs.length, `program ${p.name}: no runs`);
     for (const r of p.runs) need(r.name && r.check, `program ${p.name}: a run needs a name and a check`);
   }
-  const extract = join(opts.thirdParty ?? thirdParty(), `${m.name}-${m.version}`);
-  return { m, ours, extract, src: join(extract, m.root) };
+  let dirName = `${m.name}-${m.version}`;
+  if (m.patches?.length) {
+    const h = createHash('sha256');
+    for (const x of m.patches) h.update(readFileSync(join(ours, x.slice(5)))).update('\0');
+    dirName += `-patched-${h.digest('hex').slice(0, 12)}`;
+  }
+  const extract = join(opts.thirdParty ?? thirdParty(), dirName);
+  const gen = join(opts.work ?? join(REALWORLD, '..', 'out', 'realworld'), m.name, 'gen');
+  return { m, ours, extract, src: join(extract, m.root), gen };
 }
 
 /** `each` expanded: one program per word */
@@ -201,7 +226,7 @@ export function programs(m: Manifest): ProgramSpec[] {
 
 /** a manifest path on disk */
 export function pathOf(p: Project, path: string): string {
-  return path.startsWith('ours:') ? join(p.ours, path.slice(5)) : join(p.src, path);
+  return path.startsWith('ours:') ? join(p.ours, path.slice(5)) : path.startsWith('gen:') ? join(p.gen, path.slice(4)) : join(p.src, path);
 }
 
 /** a source list on disk, `*` patterns in the last name expanded (sorted); a pattern that matches nothing is an error */

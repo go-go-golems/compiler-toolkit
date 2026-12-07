@@ -10,7 +10,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { compileProgram } from '../src/index.ts';
+import { compileProgram, wasmBinary } from '../src/index.ts';
 import { hosted } from '../libc/library.ts';
 import { fileResolver } from '../src/front/resolve.ts';
 import { buildWasiHost, compileNative, runNative } from '../src/run/native.ts';
@@ -51,6 +51,27 @@ test('the libc programs on the native engine', { skip }, async t => {
       const res = runNative(host, so, ['trap']);
       assert.deepEqual([res.code, res.stdout, res.stderr], [134, '', 'wasm trap: integer divide by zero\n']);
     });
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+// A resumable decoder (resumable/resumable.c), as liblzma's lzma_decode is written: a switch on the saved state jumps to
+// case labels inside nested loops, 24 variables live throughout. Through the structurizer (mid to Wasm, the gate's
+// realworld-rt path) the allocator was left with edge reloads it could not color: each one's store waited for a later
+// reload of its own slot (a chain of slot-to-slot edge stores), so `relieve` could not move it, and allocation failed
+// ("no register left for a value that cannot be spilled"). Now such a reload moves down to its store (CTK-023,
+// packages/backend/src/common/regalloc.ts).
+test('a resumable decoder through the structurizer allocates, and prints what gcc and clang print', { skip }, () => {
+  const host = buildWasiHost();
+  const work = mkdtempSync(join(tmpdir(), 'ctk-c-resumable-'));
+  try {
+    const file = join(dirname(fileURLToPath(import.meta.url)), 'resumable', 'resumable.c');
+    const r = compileProgram([{ path: file, text: readFileSync(file, 'utf8') }], { ...hosted([]) });
+    const so = join(work, 'resumable.so');
+    compileNative(wasmBinary(r.program), so);
+    const res = runNative(host, so, ['resumable']);
+    assert.deepEqual([res.code, res.stdout], [0, '3943376666\n']);
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

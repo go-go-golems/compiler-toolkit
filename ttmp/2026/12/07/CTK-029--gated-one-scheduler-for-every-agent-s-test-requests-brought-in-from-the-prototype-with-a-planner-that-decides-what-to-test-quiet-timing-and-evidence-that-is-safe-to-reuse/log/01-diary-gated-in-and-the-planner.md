@@ -207,3 +207,141 @@ repository's real suites rather than a copy that drifts.
 
 ### Technical details
 - `catalogue()` builds the repository's catalogue once (readWorkspaces at import of the repository root).
+
+## Step 3: Phase 2, the planner and its policy table; the phase 4c scenario
+
+The planner turns an event and a change into demands. Its policy is a table, `tools/gate/events.ts` (data next to
+`suites.ts`, deciding the design's open question 1), applied by `tools/gated/src/plan.ts`, and printed by
+`npm run gate -- plan EVENT`. The tests are the pull requests of 2026-12-07 with their expected demand sets, and a
+new scenario replays the phase 4c day as it happened and as planned. Committed as a7b6c95.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Phase 2 of the brief, plus phase 1's phase 4c scenario (it needs the planner).
+**Inferred user intent:** "One full gate per PR" made mechanical: an agent's `test` and `checkpoint` cannot select
+everything however far its change reaches.
+**Commit (code):** a7b6c95 — "gated: the planner, npm run gate -- plan EVENT (CTK-029 phase 2); the phase 4c day as a
+scenario"
+
+### What I did
+- `tools/gate/events.ts`: one row per event: `take` (suite patterns with `own` / `reached` / `rest` and a strength,
+  each with its reason), `tier`, `mayTakeEverything`, `csmith` (`none`, `once`, `unless-parts`, `campaign`),
+  `seeds`, `timing`, `budgetMin`, `preemptible`, `maxItems`. The rows follow design §5; the choices it left open are
+  written into the design doc's §5 "As built".
+- `tools/gated/src/plan.ts`: `plan()` (no git: a change and a fingerprint function in, requests out), `changeOf()`
+  (select.ts `affected`; `own` stays where files changed even when the lockfile reaches everything), `planTree()` (the
+  repository: changed files from git or `--changed`, a commit with `--head`, parts for `integrate`), `render()` and
+  `main()`. `tools/gate/gate.ts` dispatches `plan` to it with a dynamic import, so `affected` and `full` are untouched.
+- `tools/gated/src/inputs.ts`: the fingerprint of a family on a tree: git's object ids of its workspace closure's
+  files and of what lies outside the workspaces (not ttmp/, not Markdown), hashed. Outside a git checkout the planner
+  needs `--changed` and prints `no-git:` inputs.
+- `Scheduler.ledger(id)` (new, `LedgerLine` in types.ts): every item of a request with its outcome, `pending` or
+  `deferred`.
+- Fixture: `tools/gated/test/fixtures/prs-2026-12-07.json`, written by the ticket's `scripts/01-pr-changes.ts` from
+  `test/prs.ts`'s cases: the merge commits' second parents against their first (#21 0f36cec, #22 cd43b1d, #24 9ebe938,
+  #25 ba6f512, #26 6e334e7), #27 as `ctk-015-4c/combined` at 89985a8 against 6e334e7, and its three parts
+  (inline-a64 e4338c5 and vectorize e6db2d4 against ba6f512, rv32-remat cd42e70 against cd43b1d).
+- `test/plan.test.ts` (22 tests); the scenario `sim/scenarios/phase4c.ts`; `sim/model.ts` gained `changeBetween` and
+  `planned` (the planner on the model's trees).
+- `suites.ts`: `test/tools/gated` at 82 (84 in a git checkout with those commits; a gate's copy skips the two tests
+  that read git history).
+- READMEs: gated's (the planner's table, the scenario, the files), the gate's usage block (`plan`).
+
+### Why
+- The fixture keeps the cases runnable in a gate copy and in CI's shallow checkout.
+- `inputs` are computed now, though evidence stays keyed by tree until phase 6, so that the demands have their final
+  shape and `integrate` can name what the parts' trees would prove.
+
+### What worked
+- All 22 planner tests passed on their first run after writing them from the planner's output and checking each set
+  by hand against the table (`node test/_explore.ts`, a throwaway script, since deleted).
+- `npm run gate -- plan integrate --head ctk-015-4c/combined --base 6e334e7 --parts …` prints 54 demands and a
+  440-seed campaign in 0.3 s; the recommended ones show "same inputs on ctk-015-4c/inline-a64,
+  ctk-015-4c/vectorize".
+
+### What didn't work
+- `node ttmp/…/scripts/01-pr-changes.ts` first failed with `fatal: Not a valid commit name
+  6e334e71e8b05e0bb67e3e7d2c79fc66c5c9b4ff`: I had written #27's base hash from its short form, wrongly. The real one
+  is `6e334e716a3f831484a301bcdfbbe77c6cf9e035`.
+- The first fixture kept the pull requests' ttmp/ files, which named fourteen ticket folders; `ticketReaders`
+  then listed the fixture as a reader of them, so every later diary edit in those tickets would have reached
+  tools/gated. The fixture now leaves ttmp/ out and counts it (`ticketFiles`); the generator refuses a ticket file in
+  a folder other code reads (none of these pull requests touched one).
+- First phase-4c run: `Csmith: 402 seeds … instead of 2200` failed: I counted only jobs that ran to their end, and
+  under gated the campaigns are preempted into pieces. Counting the campaign requests' items fixed it. `681
+  core-minutes … against 1103` failed my first guess of a 0.6 ratio; the expectation is 0.7 (the agents' `test`
+  iterations are the same in both scripts and are most of the cost).
+
+### What I learned
+- **The demand sets** (suites; core-minutes on uu's declared minutes × cores):
+
+  | case | `test` | `checkpoint` | `pr` required + recommended | Csmith at `pr` | today's `affected` |
+  |---|---|---|---|---|---|
+  | #21 workbench | 17 / 37 | 24 / 82 | 49 + 0 / 199 | 440 | 49 / 199 |
+  | #22 ladder | 10 / 24 | 17 / 78 | 39 + 10 / 192 | 440 | 39 / 192 |
+  | #24 profiling, Doom | 11 / 36 | 18 / 78 | 40 + 9 / 193 | 440 | 40 / 193 |
+  | #25 instrumentation | 16 / 38 | 23 / 82 | 48 + 1 / 198 | 440 | 48 / 198 |
+  | #26 sema/lower | 4 / 19 | 11 / 64 | 31 + 18 / 174 | 440 | 31 / 174 |
+  | #27 phase 4c | 8 / 30 | 16 / 78 | 37 + 12 / 190 | 440 | 37 / 190 |
+  | #27 inline-a64 | 8 / 30 | 16 / 78 | 37 + 12 / 190 | 440 | 37 / 190 |
+  | #27 rv32-remat | 7 / 18 | 12 / 64 | 36 + 13 / 190 | 440 | 36 / 190 |
+  | #27 vectorize | 8 / 19 | 13 / 64 | 37 + 12 / 190 | 440 | 37 / 190 |
+
+  (#21 changed the lockfile, so its change reaches every workspace.) Today's `affected` equals the `pr`'s required set
+  in every case, which the tests check for #27's parts: each of the three agents' gates was a pull request's gate.
+- **The phase 4c day, four ways** (scenario `phase-4c`):
+
+  | | core-min | Csmith seeds | requests below pr asking for every suite | bug found at | combined verdict at |
+  |---|--:|--:|--:|--:|--:|
+  | as it happened, today's gate | 1,103 | 2,200 | 2 | 74:12 | 90:44 |
+  | as it happened, gated | 1,062 | 2,200 | 2 | 78:14 | 96:32 |
+  | planned, today's gate | 692 | 440 | 0 | 40:09 | 73:49 |
+  | planned, gated | 681 | 440 | 0 | 31:11 | 63:21 |
+
+  The planner is most of the gain; the scheduler alone, fed everything, is no faster for the combined PR (fair
+  queueing serves the agents' smaller requests first).
+- A `test` of a compiler change costs about 20–38 core-minutes (spec natively and the benchmarks on both
+  architectures, apps/c's tests at 4 cores × 3 min). That is a choice of the table worth arguing over.
+
+### What was tricky to build
+- Keeping `own` and `reached` apart when a change outside the workspaces makes select.ts's `direct` every workspace:
+  `changeOf` recomputes `own` from the files.
+- The `integrate` annotation must not claim evidence: it says "same inputs on …"; the demands still run.
+
+### What warrants a second pair of eyes
+- The table's choices in design §5 "As built", above all `checkpoint` taking the tests of every reached workspace
+  (#21's and #25's checkpoints take 14 test suites) and `test` taking spec and bench on both architectures.
+- `inputs.ts` leaves ttmp/ out of the "outside" hash; a ticket folder that code reads (CTK-003, CTK-007) changes what
+  select.ts reaches but not the fingerprint. Phase 6's refs.ts settles that rule.
+
+### What should be done in the future
+- Phase 4: `npm run gate` submits what `plan` prints; AGENTS.md's "How much to run" then points at the table.
+- Phase 6: evidence from `integrate`'s "same inputs" lines.
+
+### Code review instructions
+- `tools/gate/events.ts`, then `tools/gated/src/plan.ts`, then `tools/gated/test/plan.test.ts`'s `EXPECTED`.
+- `npm run gate -- plan checkpoint --changed packages/backend/src/x.ts`; `cd tools/gated && npm test`.
+
+### Technical details
+- `npm test` in tools/gated: `tests 84, pass 84, fail 0` (5 s); in tools/gate: `tests 32, pass 32, fail 0`.
+
+## Step 4: The targeted gate on the final tree
+
+The coordinator changed the plan mid-way: one PR for all of CTK-029, built on this branch and phase 3's, with the one
+full gate run by the coordinator on the final branch. So instead of `affected --base origin/main` (which would have
+selected every suite anyway: this branch changes the root package.json, the lockfile and .gitignore), I ran only the
+two suites this work touches, once.
+
+### Evidence and commits
+- `npm run gate -- full --suites test/tools/gated,test/tools/gate --dry-run` → `uu: 2 suites` (test/tools/gate,
+  test/tools/gated).
+- `npm run gate -- full --suites test/tools/gated,test/tools/gate --md …` → **PASS**, run
+  `gated-a-20261207-234020-90c5`, tree `93f52ba32121` (HEAD a7b6c95), 15 s on uu: test/tools/gate checks-off 31
+  (1 skipped), test/tools/gated checks-off 82 (2 skipped).
+- Commits: 5b812c4 (the prototype as received), 23aa547 (phase 1), 5f494d9 (diary Step 2), a7b6c95 (phase 2).
+
+### Noteworthy decisions or failures
+- The copy on uu skipped exactly the two git-history tests, as the minimum of 82 assumes.
+
+### Remaining requirements and next action
+- Phases 3-6 build on this branch; the coordinator merges it with `ctk-029/item-records` and runs the full gate.

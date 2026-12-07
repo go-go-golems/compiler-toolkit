@@ -10,10 +10,10 @@ export const duration = (ms: number): string => {
 };
 
 /** one suite's records on one host, compact: `v1 18830 (430 skipped), v2 52811 (1112 skipped)` */
-function counts(records: GateRecord[]): string {
+function counts(records: GateRecord[], known: boolean): string {
   return records
     .map(r => {
-      const extra = [r.failed ? `${r.failed} failed` : '', r.skipped ? `${r.skipped} skipped` : ''].filter(Boolean).join(', ');
+      const extra = [r.failed ? `${r.failed} ${known ? 'known failures' : 'failed'}` : '', r.skipped ? `${r.skipped} skipped` : ''].filter(Boolean).join(', ');
       return `${r.runnerKey} ${r.passed}${extra ? ` (${extra})` : ''}`;
     })
     .join(', ');
@@ -35,7 +35,7 @@ function rows(run: Run): Row[] {
       status: bad ? 'FAIL' : j.cached ? 'cached' : 'pass',
       host: j.host,
       suite: j.suite,
-      counts: recs.length ? counts(recs) : (j.error ?? ''),
+      counts: recs.length ? counts(recs, !!j.failuresAllowed) : (j.error ?? ''),
       time: j.cached ? `(passed ${j.cached.date.slice(0, 16).replace('T', ' ')})` : duration(j.ms),
     };
   });

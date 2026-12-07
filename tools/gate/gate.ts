@@ -193,7 +193,7 @@ async function driveHost(o: GateOptions, id: string, host: Host, suites: Suite[]
           const s = suites.find(x => x.name === e.result.suite);
           const v = s ? judge(s, host.name, host.arch, e.result) : null;
           const bad = v?.verdicts.filter(x => !x.ok) ?? [];
-          const counts = (v?.records ?? []).map(r => `${r.runnerKey} ${r.passed}${r.failed ? `/${r.failed} failed` : ''}`).join(', ');
+          const counts = (v?.records ?? []).map(r => `${r.runnerKey} ${r.passed}${r.failed ? ` (${r.failed} ${s?.failuresAllowed ? 'known failures' : 'failed'})` : ''}`).join(', ');
           say(`${e.result.cached ? 'cached' : bad.length ? 'FAIL  ' : 'pass  '} ${e.result.suite}${counts ? `: ${counts}` : ''}${e.result.cached ? '' : ` (${duration(e.result.ms)})`}${bad.length ? `: ${bad[0]!.message.split('\n')[0]}` : ''}`);
           break;
         }
@@ -224,7 +224,7 @@ async function driveHost(o: GateOptions, id: string, host: Host, suites: Suite[]
       const src = host.ssh ? `${host.ssh}:${remote(dir)}/` : `${expand(dir)}/`;
       const r = spawnSync('rsync', ['-a', ...(ssh ? ['-e', ssh.join(' ')] : []), '--include=/logs/***', '--include=/records/***', '--exclude=*', src, `${hostDir}/`], { encoding: 'utf8', timeout: 120000 });
       if (r.status === 0)
-        for (const res of results.values()) res.log = join(hostDir, 'logs', basename(res.log));
+        for (const res of results.values()) if (!res.cached) res.log = join(hostDir, 'logs', basename(res.log));
       else say(`could not fetch the logs: ${(r.stderr || '').trim().split('\n').pop()}`);
     }
   } catch (e) {
@@ -294,7 +294,7 @@ export async function runGate(o: GateOptions): Promise<Run> {
       const j = judge(s, r.host.name, r.host.arch, res);
       records.push(...j.records);
       verdicts.push(...j.verdicts);
-      jobs.push({ ...res, host: r.host.name });
+      jobs.push({ ...res, host: r.host.name, ...(s.failuresAllowed ? { failuresAllowed: true } : {}) });
     }
   });
   if (!o.dryRun && !jobs.length && !sel.notRun.length) log('nothing to run: the change reaches no suite');

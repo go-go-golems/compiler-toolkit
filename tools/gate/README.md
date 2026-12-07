@@ -66,8 +66,9 @@ never counted as passes.
    reported as cached, not run. `--no-cache` runs it all the same.
 5. **The queue** (`lock.ts`): a host has slots, each a CPU list; the agent takes a free one (flock: released when the
    agent exits, however it exits) or waits and says who holds them, then pins itself and so every job to its slot's
-   CPUs. uu has two slots of 12 CPUs (cores 0-5 and 6-11 with their SMT siblings; 12-15/28-31 stay reserved for
-   timing), bling one of 4 (cores 0-3), the laptop one of 4. A gate run inside another's job (the gate's own tests)
+   CPUs. uu has two slots of 12 CPUs (the first and the second hardware thread of cores 0-11: a lone run has 12
+   whole cores, two runs share them; 12-15/28-31 stay reserved for timing), bling one of 4 (cores 0-3), the laptop
+   one of 4. A gate run inside another's job (the gate's own tests)
    shares that run's slot.
 6. **Preparation**: `node_modules` (in a copy: `npm ci`, whose result the host keeps per lockfile hash, platform and
    node version, so the next run copies it; in place: checked against `package-lock.json`), the spec suite's data
@@ -85,7 +86,7 @@ never counted as passes.
 | host | how | root | budget |
 |---|---|---|---|
 | `laptop` | this machine, in the worktree | `~/.cache/ctk-gate` (locks) | 4 CPUs (0-3), no timing |
-| `uu` | `manuel@uu.local`, `~/ctk-uu/env` sourced (tools/uu/README.md) | `~/ctk-uu` | 12 CPUs per slot, two slots |
+| `uu` | `manuel@uu.local`, `~/ctk-uu/env` sourced (tools/uu/README.md) | `~/ctk-uu` | 12 CPUs per slot (0-11, 16-27), two slots |
 | `bling` | `manuel@bling.local` | `~/ctk-arm64` | 4 CPUs (0-3), one slot |
 
 The corpora are read from `$CTK_THIRD_PARTY` on the host (`~/ctk-uu/_third_party` on uu); a missing corpus fails its

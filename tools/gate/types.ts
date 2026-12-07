@@ -162,6 +162,8 @@ export interface HostRun {
 
 export interface JobRun extends JobResult {
   host: string;
+  /** its suite allows failures (a corpus): its records' failures are known non-passes */
+  failuresAllowed?: boolean;
 }
 
 /** the run record: tools/gate/out/runs/<id>.json */

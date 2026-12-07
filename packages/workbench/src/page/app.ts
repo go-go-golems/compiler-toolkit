@@ -197,7 +197,13 @@ export class Workbench {
     this.emit('projects');
   }
   async openProject(id: string, opts: { quiet?: boolean; layout?: boolean } = {}): Promise<void> {
-    this.S.running?.stop();
+    // the running program ends first: a profiled one takes up to 300 ms (its counters), and while it still counts as
+    // running the Run view would keep its screen, bound to the old project
+    const running = this.S.running;
+    if (running) {
+      running.stop();
+      await running.done;
+    }
     const p = await this.cfg.projects.open(id);
     const S = this.S;
     S.project = p;

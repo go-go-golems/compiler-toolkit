@@ -39,7 +39,7 @@ export async function expand(request, ctx) {
     return [await evaluate(request,ctx)];
   }
   if (request?.op !== 'select') throw Error('invalid check request');
-  let candidates = [...ctx.catalog.values()].filter(c => (!c.optIn || request.includeOptIn) && (!['interp','rv32emu'].includes(c.engine) || request.engines?.includes(c.engine)));
+  let candidates = [...ctx.catalog.values()].filter(c => !c.requiresParameters && (!c.optIn || request.includeOptIn) && (!['interp','rv32emu'].includes(c.engine) || request.engines?.includes(c.engine)));
   for (const {kind,value} of request.filters) {
     const next = [];
     const impact = kind === 'affected' ? await ctx.affected(value.since ?? 'merge-base') : null;

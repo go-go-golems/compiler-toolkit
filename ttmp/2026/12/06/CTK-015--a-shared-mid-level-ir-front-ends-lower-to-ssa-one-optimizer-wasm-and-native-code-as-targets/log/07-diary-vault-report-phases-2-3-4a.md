@@ -277,3 +277,33 @@ pull request. Nothing was committed to `ctk-015/p4a-passes`, and compiler-toolki
 
 ### Remaining requirements and next action
 - None; report back to the coordinator.
+
+## Step 5: The PR branch moved on (3a300aa); the report gains the review's findings
+
+A last check of the PR worktree (`git status`, `git log -1`) showed it clean but at a new head, 3a300aa ("PR #16
+review: GVN keys SIMD loads by shape and signedness; a negative shift count is masked; the compiler reads no
+environment"), committed by another agent after the gate run the report quotes. Its third finding made one sentence of
+the report stale (ctk-c reading `CTK_OPT_SKIP` and `CTK_OPT_FUNCS` inside the compiler), so the report got a short
+section 9.6 on the three findings and the corrected sentence, committed in the vault as **8ffc2f8** and pushed.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Keep the report accurate about the PR as it stands, while saying which head the gate ran
+on.
+**Inferred user intent:** see Step 1.
+**Commit (code):** go-go-parc 8ffc2f8 — "Projects: CTK-015 phases 2-4a report: the PR #16 review's findings (3a300aa)
+after the gated head"
+
+### Evidence and commits
+- `git show --stat 3a300aa` in the PR worktree: gvn.ts keys a load by every attribute that changes what it reads (a
+  signed and an unsigned i16x8 `v128.load_extend` of one address were one value); simplify.ts masks a shift count with
+  `k & (bits - 1)` instead of BigInt `%` (negative for a negative k); apps/c's `compileProgram` no longer reads
+  `process.env`, the bisection settings are `CompileOptions` (`optimizeSkip`, `optimizeFunctions`) filled by
+  `optimizerBisection(env)` in the node entry points; minimums packages/mid 41 → 43, apps/c 173 → 174.
+- Vault: `816ca8e..1f2ed81` (Step 3), then `1f2ed81..8ffc2f8`.
+
+### Noteworthy decisions or failures
+- The report still quotes the gate on f82cfaf and says 3a300aa postdates it; I did not see a gate run on 3a300aa.
+
+### Remaining requirements and next action
+- None; report back to the coordinator.

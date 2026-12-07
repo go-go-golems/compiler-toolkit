@@ -329,3 +329,75 @@ image adds"
 - No `environ_*` import: a small program calling `getenv` does import `environ_get` and `environ_sizes_get` (checked:
   `/tmp/libcdoom/genv.c`), but Doom's own `getenv` calls don't end up in the module: d_iwad.c's (DOOMWADDIR,
   DOOMWADPATH) are under `#if ORIGCODE`, and nothing reachable calls m_misc.c's M_TempFile.
+
+## Step 5: The affected gate; the board after its power cycle: 53.9 fps on wasi-libc
+
+The affected gate on 20d6fc2 passed. Its counts raised two minimums: packages/mid 44 and apps/c 197. Then the
+coordinator relayed that the user had power-cycled the PicoCalc ("powercycled"). The second board session went through
+end to end: firmware flashed, card mounted, keyboard answering. The wasi-libc image runs freedoom2's DEMO1 timedemo at
+53.90 fps with asynchronous push at 60 MHz, against CTK-019's 53.40 on the old library, and plays MAP01 at 35 tics/s.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1; the coordinator's message: "The user has power-cycled the PicoCalc
+("powercycled"). Take the lease again (`board-lock.sh acquire libc-doom`) and do your one board session, the timedemo
+and a play check, under the same rules. Release the lease when done."
+**Assistant interpretation:** the board session of Step 4, now possible.
+**Inferred user intent:** Doom on wasi-libc measured on the device it was built for.
+**Commit (code):** 2ac88e4 — "gate: packages/mid 44, apps/c 197 …"
+
+### What I did
+- `npm run gate -- affected --base 0e7a9fa` (run libc-doom-20261207-103813-f78e; everything was selected, the merges
+  reach every suite).
+- Board: `board-lock.sh acquire libc-doom` 05:46:05; `idf.py … app-flash` (`Chip is ESP32-P4 (revision v1.3)`, `Hash
+  of data verified.`); a reboot: `doom: cpu 360000000 Hz, lcd ok at 60000 kHz, sd ESP_OK`, `#SD
+  {"name":"SD32G","mb":30448,"khz":20000}`; `p4.ts put --iwad freedoom2.wad` (`freedoom2.wad: on the card already`;
+  `doom.img` 930,112 bytes at 4 Mbaud, 0 NAKs, 8.3 s); `p4.ts timedemo --iwad freedoom2.wad --demo demo1 --async`;
+  the same `--no-lcd`; `p4.ts play --iwad freedoom2.wad --watch 25 -warp 1 -skill 3`, then 45 s more of the console;
+  `reboot`; lease released 05:52:55. Lines in `various/13-p4-wasi-libc.log`.
+
+### Why
+- The panel-off run separates the game's time from the push, as CTK-019's table did.
+
+### What worked
+- The affected gate: `gate affected: PASS: 33 jobs on uu, bling, 83 records, 433924 passed, 9316 skipped; 6 min 56 s;
+  tree d9bdc1126288 (HEAD 20d6fc2)`. Among the suites: test/apps/c 197 + 197 (1 skipped: Doom's SDL2 test, no SDL2 on
+  uu), test/packages/mid 44 + 44, c-testsuite native 219, torture native 1518, libc-test native 120,
+  realworld/doom/native and realworld-rt/doom/native `doom/native 8, doom/ref 9`, bling test/apps/wasm 262.
+- The board, freedoom2 DEMO1 (2664 tics), wasi-libc image, phase 4a's optimizer:
+
+  | configuration | fps | ms/frame | draw ms | game ms | CTK-019 (old library) |
+  |---|--:|--:|--:|--:|---|
+  | 8-bit, async 60 MHz | 53.90 | 18.55 | 2.39 | 16.17 | 53.40 fps, game 16.35 ms |
+  | 8-bit, LCD off | 66.60 | 15.02 | 0 | 15.02 | 65.80 fps, 15.20 ms |
+
+  Async: `#DG frames 2703 draw_us 6446882 … pushed 2525 dropped 178 … kbd ok`. Off: `timed 2664 gametics in 1400
+  realtics (66.599998 fps)`.
+- Play: Doom loaded freedoom2 from the card and entered MAP01. The counter then read `dg: FPS 52.3 TIC/S 34.6 A 52 |
+  MS/FR DRAW 2.4 REST 16.7 | shown 52/s` steadily: 35 tics a second, about 52 frames shown. Keys: the firmware reported
+  `kbd ok`, but nothing here presses keys on the board (there is no scripted key input, as CTK-019 recorded); the user
+  can.
+
+### What didn't work
+- `p4.ts play --watch 25` ended before the game started: Doom's start-up reads the lumps from the card and takes longer
+  than 25 s. The console read afterwards showed the game.
+- The final `reboot` printed no boot line within 10 s; Doom may have kept the console busy. The next session flashes
+  its own firmware anyway.
+
+### What I learned
+- wasi-libc costs Doom nothing measurable on the board: game time 15.02 ms against 15.20 with the old library. The
+  difference is within run-to-run noise; the async numbers moved the same way.
+
+### What was tricky to build
+- N/A.
+
+### What warrants a second pair of eyes
+- N/A.
+
+### What should be done in the future
+- The game's 15 ms against gcc's 9.6 (CTK-019's open item) is unchanged by the library.
+
+### Code review instructions
+- `various/13-p4-wasi-libc.log`; `apps/c/realworld/doom/p4.ts`.
+
+### Technical details
+- ms/frame = 1000/fps; draw = draw_us/frames; game = the rest.

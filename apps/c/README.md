@@ -34,15 +34,20 @@ static linker. Each stage can be printed: `-E` (preprocessed text), `--tokens`, 
 ## The pipeline
 
 ```text
-            front/                       sema/                link/                lower/
- C text ──▶ preprocess ──▶ parse ──▶ type-check ──▶ link units and ──▶ lower to mid ──▶ mid (SSA, with facts)
-            (tokens)       (AST)     (typed tree)   library members                        │
-                                                                                           ▼
-                                        mid's optimizer, then one of the targets:
-                                        ├── WebAssembly (structurizer, encoder)     -o prog.wasm
-                                        ├── x86-64, AArch64 (packages/backend)       --engine native
-                                        ├── RV32 (packages/backend, packages/rv32)  --engine rv32emu
-                                        └── mid's interpreter (checks the facts)    --run
+ C text
+   │   front/    preprocess (tokens), then parse (syntax tree)
+   ▼
+   │   sema/     type-check (typed tree)
+   ▼
+   │   link/     the program's units and the library members they need, as one program
+   ▼
+   │   lower/    mid: SSA functions with facts, and the module around them
+   ▼
+ mid ── mid's optimizer, then one of:
+   ├─▶ WebAssembly (packages/backend's structurizer and encoder)    -o prog.wasm
+   ├─▶ x86-64 or AArch64 code (packages/backend)                    --run --engine native
+   ├─▶ RV32 code (packages/backend), on packages/rv32's emulator    --run --engine rv32emu
+   └─▶ mid's interpreter, which checks the facts                    --run
 ```
 
 The **front end** turns text into a syntax tree. The preprocessor implements C11's macro expansion with hide sets

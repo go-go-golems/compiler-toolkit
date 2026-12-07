@@ -13,7 +13,7 @@
 //
 // Each keeps the IR executable, so the legalized module runs on the interpreter (`npm run spec:rv32`, in strict mode:
 // an access out of bounds that no check covered is an error) as well as on the emulator (`npm run spec:rv32-emu`).
-// The backend (backend/rv32/compile.ts) and the legalization engine (engine.ts) share this function, so the
+// The backend (../compile.ts) and the legalization engine (apps/wasm's rv32/engine.ts) share this function, so the
 // interpreter checks the very IR that selection starts from. No node APIs.
 
 import { tk } from '@go-go-golems/compiler-toolkit';

@@ -7,9 +7,10 @@
 // happens at the boundary only:
 //
 //   - a call into a legalized function from outside (an export, the start function, a call from another instance, an
-//     entry of a table) converts its arguments to pairs and its results back (engine.ts, LegalModule.run);
-//   - a call out of legalized code to an import or another instance's function converts the other way (ir.ts,
-//     callLegal);
+//     entry of a table) converts its arguments to pairs and its results back (apps/wasm's rv32/engine.ts,
+//     LegalModule.run);
+//   - a call out of legalized code to an import or another instance's function converts the other way (the same
+//     LegalModule's `call` and `callIndirect`, ir.ts's LegalRunner);
 //   - a global of type i64 or f64 keeps its Wasm value; global.get_pair and global.set_pair split and join it.
 //
 // This is the runtime ABI the RV32 backend implements: a 64-bit argument or result takes two consecutive GPRs (low

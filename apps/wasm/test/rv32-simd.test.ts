@@ -1,4 +1,4 @@
-// SIMD on RV32 (CTK-009 S3): the v128 split (rv32/v128.ts) checked against the interpreter, on both RV32 engines.
+// SIMD on RV32 (CTK-009 S3): the v128 split (ctk-backend's rv32/legal/v128.ts) checked against the interpreter, on both RV32 engines.
 //
 // First the differential sweeps of simd-harness.ts: every SIMD instruction on the interpreter (the reference), the
 // RV32 legalization engine and the RV32 emulator, on inputs with lanes that differ, float edge values and large shift
@@ -16,10 +16,8 @@ import { WASM2, f64bits } from '@go-go-golems/ctk-mid';
 import type { Shape, V128 } from '@go-go-golems/ctk-mid';
 import { compile, instantiate } from '../src/runtime.ts';
 import { compileRv32 } from '../src/rv32/engine.ts';
-import { legalize } from '../src/rv32/legalize.ts';
-import { V128_LOWERED, hasV128 } from '../src/rv32/v128.ts';
-import { compileRv32Image } from '../src/backend/rv32/compile.ts';
-import { EmuRuntime } from '../src/backend/rv32/emu.ts';
+import { EmuRuntime, V128_LOWERED, hasV128, legalize } from '@go-go-golems/ctk-backend/rv32';
+import { compileRv32Image } from '../src/rv32/compile.ts';
 import { v128Bits } from '../src/spec/rv32emu.ts';
 import { I, simd, uleb, wasm } from './asm.ts';
 import type { TypeName } from './asm.ts';

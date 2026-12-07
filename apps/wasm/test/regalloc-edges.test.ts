@@ -11,11 +11,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { compile } from '../src/runtime.ts';
-import { compileWasm } from '../src/backend/compile.ts';
+import { compileWasm } from '../src/compile.ts';
 import { I, wasm } from './asm.ts';
 import { outcomes, scriptAgrees } from './differential.ts';
-import { compileRv32Image } from '../src/backend/rv32/compile.ts';
-import { EmuRuntime } from '../src/backend/rv32/emu.ts';
+import { compileRv32Image } from '../src/rv32/compile.ts';
+import { EmuRuntime } from '@go-go-golems/ctk-backend/rv32';
 import type { Calls } from './differential.ts';
 
 const N = 24;

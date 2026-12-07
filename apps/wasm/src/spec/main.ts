@@ -5,7 +5,7 @@
 //   npm run spec -- v2 table_copy     some scripts of a suite
 //   npm run spec -- -v …              print each failure; --notes prints message mismatches and skipped commands
 //   npm run spec -- --legalize bounds  run every module after a legalization (mid's legalize.ts)
-//   npm run spec -- --roundtrip …     run every valid module after Wasm → mid → Wasm (the structurizer, backend/wasm/),
+//   npm run spec -- --roundtrip …     run every valid module after Wasm → mid → Wasm (the structurizer, ctk-backend/wasm),
 //                                     on any engine (the interpreter, --native, --a64, --rv32, --rv32-emu)
 //   npm run spec -- --native …        compile every module to x86-64 and run the scripts natively (out/native/);
 //                                     --checked with explicit bounds checks, --jobs N links at a time (default 4),

@@ -7,7 +7,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { decode } from '../src/binary.ts';
 import { validate } from '../src/validate.ts';
-import { encode } from '../src/encode.ts';
+import { encode } from '@go-go-golems/ctk-backend/wasm';
 import { specRoot } from '../src/spec/data.ts';
 import { WASM1, WASM2 } from '@go-go-golems/ctk-mid';
 import type { WasmModule } from '@go-go-golems/ctk-mid';

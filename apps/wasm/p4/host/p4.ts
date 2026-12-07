@@ -64,7 +64,7 @@ interface Rv32Out {
   assembled: { bytes: Uint8Array };
   meta: { exports: { name: string; kind: string }[]; mem: unknown; imports: unknown[] };
 }
-const compilerModule = '../../src/backend/rv32/compile.ts';
+const compilerModule = '../../src/rv32/compile.ts';
 async function loadCompiler(): Promise<(wasm: Uint8Array) => Rv32Out> {
   return ((await import(compilerModule)) as { compileRv32Image: (wasm: Uint8Array) => Rv32Out }).compileRv32Image;
 }
@@ -602,7 +602,7 @@ const commands: Record<string, (pos: string[], opt: Record<string, string | true
       process.stderr.write(`${b.name}: ${m.code_bytes} bytes of code, image ${m.image_bytes} bytes, ${m.compile_ms} ms\n`);
     }
     const git = execFileSync('git', ['-C', repoRoot, 'describe', '--always', '--dirty'], { encoding: 'utf8' }).trim();
-    const manifest = { compiler: `apps/wasm compileRv32Image (backend/rv32), ${git}`, images };
+    const manifest = { compiler: `apps/wasm compileRv32Image (packages/backend rv32), ${git}`, images };
     writeFileSync(join(oursBuild, 'manifest.json'), `${JSON.stringify(manifest, null, 1)}\n`);
   },
 
@@ -677,7 +677,7 @@ const commands: Record<string, (pos: string[], opt: Record<string, string | true
     const res: Json = {
       date, engine: 'ours', board, port: process.env['P4_PORT'] ?? 'by-id CH343',
       config:
-        'CTK-007\'s RV32 backend (apps/wasm/src/backend/rv32, compileRv32Image: bounds checks always on, RVC) on the ' +
+        'CTK-007\'s RV32 backend (packages/backend/src/rv32, compileRv32Image: bounds checks always on, RVC) on the ' +
         'firmware\'s runtime (wasmrt.c): code in a PSRAM arena behind an executable alias, contexts in SRAM, linear ' +
         'memory in a fixed-base MMU window over PSRAM, f64 helpers from the firmware\'s libgcc (ROM) and libm',
       sizes: Object.fromEntries(set.map((b) => [b.name, p4Defines(b)])),

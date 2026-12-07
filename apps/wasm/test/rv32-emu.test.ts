@@ -6,10 +6,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { runScriptRv32Emu } from '../src/spec/rv32emu.ts';
-import { compileRv32Image } from '../src/backend/rv32/compile.ts';
-import { EmuRuntime, PAGE, Trap32 } from '../src/backend/rv32/emu.ts';
-import { HELPERS_LIB } from '../src/backend/rv32/helpers-lib.ts';
-import { HELPERS } from '../src/rv32/helpers.ts';
+import { compileRv32Image } from '../src/rv32/compile.ts';
+import { EmuRuntime, HELPERS, HELPERS_LIB, PAGE, Trap32 } from '@go-go-golems/ctk-backend/rv32';
 import { f64bits } from '@go-go-golems/ctk-mid';
 import { I, wasm } from './asm.ts';
 

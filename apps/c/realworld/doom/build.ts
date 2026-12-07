@@ -6,9 +6,9 @@
 //
 //   doom.mid    always: the program in mid (midfile.ts)
 //   wasm        doom.wasm, for a browser (web/) and V8
-//   native      doom.so, apps/wasm's x86-64 backend, and ctkc-doom: ctk-c's native WASI host with native/ctk_dg_sdl.c
+//   native      doom.so, ctk-backend's x86-64 backend, and ctkc-doom: ctk-c's native WASI host with native/ctk_dg_sdl.c
 //               (SDL2: the one program here that links it); play.ts runs them
-//   rv32        doom.rv32.bin and doom.rv32.json, apps/wasm's RV32 backend, for the PicoCalc
+//   rv32        doom.rv32.bin and doom.rv32.json, ctk-backend's RV32 backend, for the PicoCalc
 // DIR defaults to apps/c/out/doom. The sources are fetched by the harness (realworld.ts fetch doom).
 
 import { execFileSync } from 'node:child_process';

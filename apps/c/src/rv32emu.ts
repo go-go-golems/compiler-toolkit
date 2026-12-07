@@ -1,11 +1,12 @@
-// rv32emu.ts — the third engine: a WASI command compiled by apps/wasm's RV32 backend (compileRv32Mid) to an RV32 code
+// rv32emu.ts — the third engine: a WASI command compiled by ctk-backend's RV32 backend (compileRv32Mid) to an RV32 code
 // image, loaded by the backend's emulator runtime (EmuRuntime) and run on packages/rv32's emulator, with the same WASI
 // host as the interpreter (wasi.ts) reading and writing the instance's linear memory in the emulator. Optionally on the
 // P4 cycle model (CycleModel(P4_V1), the board's memory map, the f64 helpers at the board's measured costs), which
 // also counts cycles and instructions. Node-free.
 
-import { CycleModel, EmuRuntime, P4_LAYOUT, P4_V1, Trap32, compileRv32Mid, stubF64Helpers } from '@go-go-golems/ctk-wasm/rv32';
-import type { CompileRv32Options, EmuLayout, Instance32 } from '@go-go-golems/ctk-wasm/rv32';
+import { EmuRuntime, P4_LAYOUT, Trap32, compileRv32Mid, stubF64Helpers } from '@go-go-golems/ctk-backend/rv32';
+import type { CompileRv32Options, EmuLayout, Instance32 } from '@go-go-golems/ctk-backend/rv32';
+import { CycleModel, P4_V1 } from '@go-go-golems/rv32';
 import type { FuncType } from '@go-go-golems/ctk-mid';
 import { TRAP_EXIT, WasiExit, wasiHost } from './wasi.ts';
 import type { MidProgram } from './lower.ts';

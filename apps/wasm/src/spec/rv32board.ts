@@ -1,5 +1,5 @@
 // spec/rv32board.ts — the spec scripts on the ESP32-P4: every module of a script compiled to an RV32 code image on the
-// host (backend/rv32/compile.ts), uploaded over the serial console to the p4wasm firmware's runtime (apps/wasm/p4/
+// host (rv32/compile.ts), uploaded over the serial console to the p4wasm firmware's runtime (apps/wasm/p4/
 // firmware/main/wasmrt.c), instantiated and called there. The logic is rv32emu.ts's, command by command: the same
 // values (bits), the same comparisons, the same messages (the firmware reports trap codes; the host turns them into
 // emu.ts's messages; link errors come with the firmware's text, which follows emu.ts's).
@@ -17,11 +17,9 @@ import { join } from 'node:path';
 import { Port } from '../../p4/host/serial.ts';
 import { uploadImage, wCall, wGet, wInst } from '../../p4/host/wasmrt.ts';
 import type { CallResult } from '../../p4/host/wasmrt.ts';
-import { compileRv32Image } from '../backend/rv32/compile.ts';
-import { TRAP_MESSAGES } from '../backend/rv32/emu.ts';
-import { TRAP } from '../backend/rv32/abi.ts';
-import { RV32_ABI_HASH } from '../backend/rv32/module.ts';
-import type { ImageMeta } from '../backend/rv32/module.ts';
+import { compileRv32Image } from '../rv32/compile.ts';
+import { RV32_ABI_HASH, TRAP, TRAP_MESSAGES } from '@go-go-golems/ctk-backend/rv32';
+import type { ImageMeta } from '@go-go-golems/ctk-backend/rv32';
 import { CompileError } from '@go-go-golems/ctk-mid';
 import { FEATURES, messageMatches, specDir } from './runner.ts';
 import type { Command, ScriptResult } from './runner.ts';

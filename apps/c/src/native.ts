@@ -1,4 +1,4 @@
-// native.ts — the native engine (node): a WASI command compiled from mid by apps/wasm's native backend (x86-64, or
+// native.ts — the native engine (node): a WASI command compiled from mid by ctk-backend's native backend (x86-64, or
 // AArch64 on an arm64 host) to a shared object,
 // linked with apps/wasm's runtime, and run by ctk-c's native WASI host (native/wasi-host.c) in a child process.
 // Builds go to a directory the caller chooses (apps/c/out/native by default, ignored by git); the runtime and the

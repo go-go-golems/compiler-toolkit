@@ -1,4 +1,4 @@
-// The structurizer (backend/wasm/) on random CFGs, with mid's interpreter as the oracle (design §5.4): a generator of
+// The structurizer (ctk-backend/wasm) on random CFGs, with mid's interpreter as the oracle (design §5.4): a generator of
 // functions whose blocks branch anywhere (so most CFGs of more than two blocks are irreducible), with arithmetic on
 // block parameters and on values of dominating blocks, and a step counter that every cycle decrements, so every run
 // ends. Each function runs on mid's interpreter as it is; then after makeReducible (node splitting, a dispatch, and the
@@ -13,10 +13,8 @@ import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue } from '@go-go-golems/compiler-toolkit';
 import { Mid, typedParams, verifyMid } from '@go-go-golems/ctk-mid';
-import { emitModule } from '../src/backend/wasm/pipeline.ts';
-import { isReducible, makeReducible } from '../src/backend/wasm/reducible.ts';
-import type { ReducibleOptions } from '../src/backend/wasm/reducible.ts';
-import { encode } from '../src/encode.ts';
+import { emitModule, encode, isReducible, makeReducible } from '@go-go-golems/ctk-backend/wasm';
+import type { ReducibleOptions } from '@go-go-golems/ctk-backend/wasm';
 import { compile, instantiate } from '../src/runtime.ts';
 import { INPUTS, randomFunction, runAll, SHELL } from './random-cfg.ts';
 

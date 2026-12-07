@@ -4,7 +4,7 @@
 // One module has a function per SIMD instruction (per lane index for the lane instructions, per constant count for
 // the shifts, per memarg offset for the memory instructions, several shuffle patterns), and every function runs on
 // three engines: the interpreter (the reference, S1), the RV32 legalization engine (rv32/engine.ts: the legalized IR on
-// the toolkit's interpreter, in strict bounds mode) and the RV32 backend on the emulator (backend/rv32/emu.ts). The
+// the toolkit's interpreter, in strict bounds mode) and the RV32 backend on the emulator (ctk-backend/rv32's EmuRuntime). The
 // inputs have lanes that differ from each other (the spec suite's extmul tests have uniform lanes, so it cannot tell the
 // high half from the low one), float edge values (NaNs with payloads, ±0, the rounding ties 0.5, 1.5, 2.5, -2.5, values
 // out of the integer range), and shift counts far past the lane width. Results must be the same bits, or for float
@@ -16,8 +16,8 @@ import type { Shape, V128 } from '@go-go-golems/ctk-mid';
 import { compile, instantiate } from '../src/runtime.ts';
 import type { Instance } from '../src/runtime.ts';
 import { compileRv32 } from '../src/rv32/engine.ts';
-import { compileRv32Image } from '../src/backend/rv32/compile.ts';
-import { EmuRuntime, Trap32 } from '../src/backend/rv32/emu.ts';
+import { compileRv32Image } from '../src/rv32/compile.ts';
+import { EmuRuntime, Trap32 } from '@go-go-golems/ctk-backend/rv32';
 import { bitsV128, v128Bits } from '../src/spec/rv32emu.ts';
 import { I, simd, uleb, wasm } from './asm.ts';
 import type { FuncDef, TypeName } from './asm.ts';

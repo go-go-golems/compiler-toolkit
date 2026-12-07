@@ -1,22 +1,20 @@
-// rv32/compile.ts — a Wasm binary to an RV32 code image: decode, validate, translate to mid (`compileRv32Image`); then,
-// for any module of mid with its module description (`compileRv32Mid`, which a front end calls directly): mid's
-// legalization to the Wasm subset, the IR passes
-// (rv32/prepare.ts: unrolling, bounds checks — always, RV32 has no guard region — and the bounds-check optimization of
-// opt/), RV32 legalization (../../rv32: v128 words, i64 pairs, f64 helpers, float fixups, division traps, bit counts) and constant
+// rv32/compile.ts — a module of mid with its module description to an RV32 code image (`compileRv32Mid`; apps/wasm's
+// `compileRv32Image` decodes, validates and translates a Wasm binary to mid first): mid's legalization to the Wasm
+// subset, the IR passes
+// (legal/prepare.ts: unrolling, bounds checks — always, RV32 has no guard region — and the bounds-check optimization of
+// opt/), RV32 legalization (legal/: v128 words, i64 pairs, f64 helpers, float fixups, division traps, bit counts) and constant
 // hoisting, selection, native bases for loops (natbase.ts), native induction values (nativ.ts), shared native addresses (nataddr.ts), sinking (sink.ts), scheduling (sched.ts), live-range splitting for
 // shrink-wrapping (wrapsplit.ts), allocation, emission, assembly. The result is bytes; loading and running an image is
 // a runtime's job (emu.ts on the host emulator). No node APIs.
 
-import { decode } from '../../binary.ts';
-import { validate } from '../../validate.ts';
-import { translate } from '../../translate.ts';
 import { WASM2, legalizeMid } from '@go-go-golems/ctk-mid';
 import type { Features, MidIR, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { Module, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { legalize } from '../../rv32/legalize.ts';
-import { afterLegalize, prepareRv32 } from '../../rv32/prepare.ts';
-import type { PrepareOptions } from '../../rv32/prepare.ts';
+import { legalize } from './legal/legalize.ts';
+import { afterLegalize, prepareRv32 } from './legal/prepare.ts';
+import type { PrepareOptions } from './legal/prepare.ts';
+import { stopwatch } from '../common/stopwatch.ts';
 import { funcSymbol, layout32 } from './abi.ts';
 import { makeSelect } from './select.ts';
 import { nativeAddresses } from './nataddr.ts';
@@ -60,35 +58,11 @@ export interface CompiledRv32 extends EmittedModule {
   times: Record<string, number>;
 }
 
-const now = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
-
 /** memory 0's declared minimum in bytes, imported or defined (0 without a memory) */
 function minBytes(m: WasmModule): number {
   const im = m.imports.find(i => i.desc.kind === 'memory');
   const min = im && im.desc.kind === 'memory' ? im.desc.mem.limits.min : (m.mems[0]?.limits.min ?? 0);
   return min * 65536;
-}
-
-/** milliseconds per stage, and a lap timer */
-function stopwatch(times: Record<string, number>): (stage: string) => void {
-  let t0 = now();
-  return k => {
-    const t = now();
-    times[k] = (times[k] ?? 0) + t - t0;
-    t0 = t;
-  };
-}
-
-export function compileRv32Image(bytes: Uint8Array, opts: CompileRv32Options = {}): CompiledRv32 {
-  const features = opts.features ?? WASM2;
-  const times: Record<string, number> = {};
-  const lap = stopwatch(times);
-  const m = decode(bytes, { features });
-  validate(m, features);
-  lap('decode');
-  const ir = translate(m, features);
-  lap('translate');
-  return compileRv32Mid(m, ir, opts, times);
 }
 
 /** a module of mid (`m` describes everything around its code: types, imports, globals, memory, data, exports) */

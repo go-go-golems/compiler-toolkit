@@ -56,3 +56,13 @@ pass   uu  realworld/zstd/native     zstd/native 14, zstd/ref 14  7 min 48 s
 pass   uu  realworld-rt/zstd/native  zstd/native 14, zstd/ref 14  8 min 11 s
 gate full: PASS: 2 jobs on uu, 4 records, 56 passed, 0 skipped; 48 min 37 s; tree f181d5e546c9 (HEAD fbc69d4 + changes)
 ```
+
+After merging origin/main (ba6f512), `npm run gate -- full --hosts uu --suites realworld/zstd/native,realworld-rt/zstd/native,bench`:
+
+```
+gate full: tree e0d6747af4fd (HEAD d2da14b); uu: 3 suites; run p4c-inline-a64-20261207-204619-9451
+pass   uu  bench                     clang 13, clang-novec 13, gcc 13, ours 13, ours-checked 13, ours-novec 13, ours+simd 13, ours-checked+simd 13, ctkc 13, ctkc-checked 13, ours-rt 13, ours-rt+simd 13, ctkc-rt 13  2 min 15 s
+pass   uu  realworld/zstd/native     zstd/native 14, zstd/ref 14  10 min 34 s
+pass   uu  realworld-rt/zstd/native  zstd/native 14, zstd/ref 14  11 min 15 s
+gate full: PASS: 3 jobs on uu, 17 records, 225 passed, 0 skipped; 11 min 18 s; tree e0d6747af4fd (HEAD d2da14b)
+```

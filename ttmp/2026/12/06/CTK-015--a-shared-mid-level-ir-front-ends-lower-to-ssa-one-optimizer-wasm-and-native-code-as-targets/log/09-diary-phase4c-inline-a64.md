@@ -276,3 +276,120 @@ ctk-c"
   WORK/programs/zstd/zbench/ctkc.so zbench 1024 1`; names: `python3 -I scripts/25-callgrind-names.py OUT SO MID`.
 - Builds: `node --conditions=ctk-source --stack-size=4000 tools/bench/bench.ts build --workloads zstd/zbench --builds
   ctkc --work /tmp/p4c-ia/<variant>`.
+
+## Step 4: the affected gate, Csmith, the timing on uu (one baseline spoiled by load), and the merge of main
+
+The affected gate of fbc69d4 selected nearly everything (it counts as this branch's full gate): every suite passed
+except the two zstd suites, which could not start because uu had no copy of the patched zstd extraction yet; after my
+timing run extracted it there, both passed. Csmith: 300 programs, 0 differences. On uu, the first baseline run (b0) ran
+while my own gate loaded the machine (load 37) and its native times were off by up to 2.6× (chibicc's clang 1238 ms
+against 482), so I repeated the program baseline on a quiet machine (b1). Against b1, zstd goes from 6.67× to 6.41×
+clang (3693.5 → 3552.0 ms); no other program or kernel moved. Then the coordinator asked for a merge of origin/main
+(ba6f512, CTK-027's pass pipeline) and to stop running broad gates; after the merge, the zstd suites and the kernels'
+checksums pass again and callgrind's count is unchanged.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1. The coordinator, later: "**From now on:** - Don't start another `gate
+affected` or `gate full` without `--suites`. … - Run only what your change reaches … - The coordinator runs the single
+full gate on the combined 4c branch." and "main has moved a lot since your base cd43b1d. It is now ba6f512 … merge
+`origin/main` into `ctk-015-4c/inline-a64`. Resolve it so `always_inline` works within the new pipeline, then re-run
+your package tests and the targeted suites (zstd, the kernels)."
+**Assistant interpretation:** finish the measurements; merge main; check with targeted suites only.
+**Inferred user intent:** one full gate for the whole of phase 4c, not one per agent.
+**Commit (code):** d2da14b — "Merge origin/main (ba6f512: CTK-027's pass pipeline, CTK-028's positions) into
+ctk-015-4c/inline-a64"
+
+### What I did
+- `npm run gate -- affected --base cd43b1d` (HEAD fbc69d4; it had finished before the coordinator's correction): `gate
+  affected: FAIL: 41 jobs on uu, bling, 96 records, 434985 passed, 9315 skipped, 2 failing verdicts; 26 min 53 s; tree
+  4c1f18f70b9f (HEAD fbc69d4)`. The two: `FAIL uu realworld/zstd/native missing data:
+  /home/manuel/ctk-uu/_third_party/zstd-1.6.0-patched-711ef05399f9 (the corpora are read from $CTK_THIRD_PARTY; copy
+  them there)` and the same for realworld-rt/zstd. Every line is in `various/mid4c-timing/p4c-ia-gate.md`.
+- After p4c-ia-a1's build had extracted the patched zstd on uu: `npm run gate -- full --hosts uu --suites
+  realworld/zstd/native,realworld-rt/zstd/native`: `pass uu realworld/zstd/native zstd/native 14, zstd/ref 14` and
+  `pass uu realworld-rt/zstd/native zstd/native 14, zstd/ref 14`.
+- Csmith on fbc69d4, uu, script 18 (`start . p4c-ia-csmith p4c-ia-cs1 1500000 150 2`, native against gcc): each part
+  `csmith: 150 generated, 23 discarded, 127 agreed, 0 differed, 0 UBError, 0 crashed, 0 refused, 0 timed out`.
+- Timing on uu (tools/uu/timed.sh, CPU 15, 3 rounds; builds clang, ours, ctkc):
+  - p4c-ia-b0, cd43b1d, kernels and programs: during my gate; clock steady and the reserved CPUs at most 3.9 % busy,
+    but native times far off (zstd clang 702 ms against 554 later; jacobi2d clang 812 against 500). Kept, not used.
+  - p4c-ia-a1, fbc69d4, kernels and programs, with `--extra ctkc-base=` b0's ctk-c kernel objects: quiet (reserved
+    CPUs at most 0.2 %).
+  - p4c-ia-b1, cd43b1d again (a `git worktree` of the base in /tmp), programs: quiet (0.0 %).
+- Kernels: ctk-c's kernel objects of the base and of fbc69d4 are identical (`cmp` of the .s files: binary_trees,
+  sieve, jacobi2d, matmul, fib), as expected (no kernel uses always_inline). In a1, ctkc 1.138 and ctkc-base 1.125;
+  the difference is binary_trees alone (594 against 501 ms, same code; its cells are bimodal, 496/563/594).
+- Programs, b1 → a1 (ctk-c over clang): zstd 6.67 → 6.41; xz 2.26 → 2.27; micropython-nothrow 1.44 → 1.45;
+  micropython 1.98 → 1.98; the geometric mean over 26 workloads 1.457 → 1.458. ctk-c's absolute times for xz
+  (1881.2 → 1880.0 ms) and micropython-nothrow (1009.8 → 1012.6) do not move. cubic (1.40 → 1.45) and nbody (1.29 →
+  1.34) move by clang's side: ctk-c got faster in absolute terms (55.4 → 53.0, 20.0 → 17.5 ms; nbody's b1 cells noisy).
+  `micropython/micropython ours` fails in both runs with `malformed section id` (the base too: not this change).
+- Merge of origin/main: conflicts in `opt/util.ts` (OptOptions: `skip`/`functions` gone, `log` kept), `opt/pipeline.ts`
+  (the new `inline` pass passes `log: opts.log`), `apps/c/src/index.ts` (warnings collected beside
+  `keepCollectorsCalled`; the `log` option replaces the deleted `skip`/`functions`). inline.ts merged cleanly with
+  CTK-028's `bb.loc`. packages/mid `npm test` 63/63 twice, apps/c `check` and compile.test.ts 24/24, apps/wasm
+  rv32-legalize 10/10.
+- After the merge: `npm run gate -- full --hosts uu --suites realworld/zstd/native,realworld-rt/zstd/native,bench`:
+  `gate full: PASS: 3 jobs on uu, 17 records, 225 passed, 0 skipped; 11 min 18 s; tree e0d6747af4fd (HEAD d2da14b)`;
+  callgrind on the merged tree: 1,888,648,025 instructions (fbc69d4: 1,888,644,439).
+- Csmith again on the merged tree (p4c-ia-cs2, seeds from 1600000): see Step 5.
+
+### Why
+- The gate counts are the correctness check; b1 because a ratio whose baseline ran under load is not a measurement.
+
+### What worked
+- The in-run `--extra ctkc-base` comparison for kernels; a quiet program baseline from a detached worktree of cd43b1d.
+
+### What didn't work
+- p4c-ia-b0: timed while my own gate ran on uu's other cores. timed.sh's interference check looks at the reserved
+  CPUs only (3.9 %), and the machine was slowed through what the cores share, so the check passed and the numbers were
+  wrong.
+- The gate's zstd suites need the patched extraction under `$CTK_THIRD_PARTY` on uu; the gate does not fetch. A
+  tools/bench build there (or `fetch`) creates it. bling has no zstd suites.
+
+### What I learned
+- Don't time on uu while a gate of mine runs: the reserved CPU is not enough isolation for memory-bound programs.
+- always_inline changes xz, MicroPython and QuickJS's code only where they spell it unconditionally or through
+  `__has_attribute`; their times don't move.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- The coordinator's combined full gate needs `zstd-1.6.0-patched-711ef05399f9` under uu's `_third_party` (it is
+  there now).
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `various/mid4c-timing/p4c-ia-{a1,b1,b0}.md`, `p4c-ia-gate.md`, `p4c-ia-cs1-summary.txt`, `p4c-a64.md`.
+- Tables: `python3 -I scripts/26-ratio-table.py --workloads programs before=…/p4c-ia-b1.json:ours,ctkc
+  after=…/p4c-ia-a1.json:ours,ctkc`.
+
+### Technical details
+- The after-run: `scripts/16-uu-bench-detached.sh start . p4c-ia-after p4c-ia-a1 --workloads kernels,programs
+  --builds clang,ours,ctkc --rounds 3 --extra ctkc-base=/home/manuel/ctk-uu/results/p4c-ia-b0-work/ctkc --work
+  /home/manuel/ctk-uu/results/p4c-ia-a1-work`; the baseline: `… start /tmp/p4c-ia/base-wt p4c-ia-base p4c-ia-b1
+  --workloads programs --builds clang,ours,ctkc --rounds 3 --work /home/manuel/ctk-uu/results/p4c-ia-b1-work`.
+
+## Step 5: Csmith on the merged tree, and what is left
+
+Csmith on d2da14b (the merge), uu, native against gcc (`scripts/18-uu-csmith-detached.sh start . p4c-ia-csmith
+p4c-ia-cs2 1600000 150 2`): `csmith: 150 generated, 23 discarded, 127 agreed, 0 differed, 0 UBError, 0 crashed, 0
+refused, 0 timed out` and `csmith: 150 generated, 24 discarded, 126 agreed, 0 differed, …` (record
+`various/mid4c-timing/p4c-ia-cs2-summary.txt`). With cs1 on fbc69d4: 600 generated, 507 compared, 0 differences.
+
+### Evidence and commits
+- fbc69d4 (always_inline), b391a13 (records), d2da14b (merge of origin/main ba6f512).
+
+### Noteworthy decisions or failures
+- zstd's gap is mostly not inlining: always_inline (with the port patch) takes zstd from 6.67× to 6.41× clang; a
+  `-D__GNUC__=4` build experiment takes its instruction count from 2.00G to 0.75G (clang → wasm32 → ours: 0.61G).
+- ctk-c's matmul on AArch64 (2.63×) is the vector loop's shifted element index; 337 ms instead of 575 with a byte
+  offset (hand-edited), which is for the vectorizer or sr, not the AArch64 emitter.
+
+### Remaining requirements and next action
+- Decide whether ctk-c defines `__GNUC__` (a corpus-wide change, full gate and ladder).
+- The vectorized loop's induction in bytes (vectorizer agent).
+- The coordinator's full gate of the combined 4c branch.

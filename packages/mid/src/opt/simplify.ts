@@ -22,7 +22,7 @@
 //               a branch whose two edges meet at once (or through a block of a few pure values) becomes a `select`;
 //   the CFG     blocks nothing reaches go, a jump to a block only it reaches merges the two, edges skip blocks that
 //               only forward a jump, block parameters every edge gives the same value go, and so do dead ones;
-//   dce         pure values nothing uses.
+//   dce         pure values nothing uses; frame slots only written (their stores go too).
 //
 // Facts. A value a rule makes carries a fact only where the rule shows that it holds (x - c as x + (-c) keeps `nsw`
 // for c ≠ MIN; a power-of-two multiplication keeps its facts as a shift); otherwise the new value has none, which is
@@ -34,7 +34,7 @@ import { BINARY, UNARY } from '../numeric.ts';
 import { POISON } from '../facts.ts';
 import { LOADS, STORES } from '../opcodes.ts';
 import { V128_ACCESS_KINDS } from '../ir.ts';
-import { attrsOf, constValue, dce, edgesOf, i32Of, intConst, intOf, isConst, jumpAlong, makeConst, removeRedundantParams, simplifyCfg } from './util.ts';
+import { attrsOf, constValue, dce, deadSlots, edgesOf, i32Of, intConst, intOf, isConst, jumpAlong, makeConst, removeRedundantParams, simplifyCfg } from './util.ts';
 import type { AnyBlock, AnyFn, OptOptions, V } from './util.ts';
 
 const NUMERIC: ReadonlySet<string> = new Set([...Object.keys(UNARY), ...Object.keys(BINARY)]);
@@ -316,6 +316,20 @@ function access(v: V): V | true | null {
 }
 
 /** the integer rules (fold has been tried) */
+/**
+ * x is a block parameter and `next` its argument on some edge into x's block: next is x's value for the next iteration
+ * of a loop (`j - 1` for `j`). `(x + a) + b` then stays as it is: folded to `x + (a + b)` it would keep x live past next,
+ * so both are live on the back edge, which then copies (quicksort's `j + 1` after its `do j--; while (…)` loop folded
+ * to the previous j; phase 4b). Computing the sum from next costs the same instruction.
+ */
+function carriedStep(x: V, next: V): boolean {
+  if (x.kind !== 'arg') return false;
+  const B = x.block as AnyBlock;
+  const j = (B.params as V[]).indexOf(x);
+  for (const P of B.preds as AnyBlock[]) for (const e of edgesOf(P.terminator as V | null)) if (e.block === B && e.args[j] === next) return true;
+  return false;
+}
+
 function arith(v: V): V | null {
   const k = v.kind;
   const w = k.slice(0, 3);
@@ -355,7 +369,7 @@ function arith(v: V): V | null {
   switch (op) {
     case 'add':
       if (ky === 0n) return x;
-      if (ky !== null && x.kind === k && intOf(x.args[1] as V) !== null) {
+      if (ky !== null && x.kind === k && intOf(x.args[1] as V) !== null && !carriedStep(x.args[0] as V, x)) {
         const a = intOf(x.args[1] as V)!;
         const s = a + ky;
         const nsw = !!(v.attrs.nsw && x.attrs.nsw && fitsSigned(w, s));
@@ -475,7 +489,7 @@ function selects(t: V): boolean {
   const es = edgesOf(t);
   for (const a of arms(es[0]!, from))
     for (const b of arms(es[1]!, from)) {
-      if (a.J !== b.J || a.J === from || carried(a.J, a.args.map((x, i) => x !== b.args[i]))) continue;
+      if (a.J !== b.J || a.J === from || carried(a.J, a.args.map((x, i) => x !== b.args[i]), t.args[0] as V)) continue;
       for (const v of [...a.moved, ...b.moved]) v.moveTo(from);
       const bb = t.fn.builder(t) as unknown as AnyBuilder;
       const c = t.args[0] as V;
@@ -488,18 +502,42 @@ function selects(t: V): boolean {
 }
 
 /**
- * Whether a join's parameters that would be selects (`which`) go round a loop: J passes one on an edge back to a block
- * laid out before it (the CFG cleanup lays blocks out in reverse postorder, so that is a back edge). A select there is
- * on the loop's chain of dependences, where a branch the processor predicts costs nothing (aha-mont64's modul64,
+ * Whether a join's parameters that would be selects (`which`) go round a loop through their own condition: J passes one
+ * on an edge back to a block laid out before it (the CFG cleanup lays blocks out in reverse postorder, so that is a back
+ * edge), and the branch's condition `c` depends on the parameter that edge feeds. A select there puts the compare and the
+ * cmov on the loop's chain of dependences, where a branch the processor predicts costs nothing (aha-mont64's modul64,
  * `if ((x | t) >= z) { x -= z; y++; }`, ran 1.9 times slower as cmov); LLVM's x86 backend turns such cmovs back into
- * branches for the same reason.
+ * branches for the same reason. A condition that does not read the carried value (huffbench's `if (code[c] & mask)
+ * bout |= 1`, a bit of the data) is often unpredictable, and the select only adds a cmov to the chain: it stays a select
+ * (phase 4b; phase 4a's rule kept every carried select a branch, and huffbench went from 1.24 to 1.49).
  */
-function carried(J: AnyBlock, which: boolean[]): boolean {
+function carried(J: AnyBlock, which: boolean[], c: V): boolean {
   const ps = (J.params as V[]).filter((_, i) => which[i]);
   if (!ps.length) return false;
   const blocks = J.fn.blocks as AnyBlock[];
   const at = blocks.indexOf(J);
-  return edgesOf(J.terminator as V).some(e => blocks.indexOf(e.block) <= at && e.args.some(x => ps.includes(x)));
+  for (const e of edgesOf(J.terminator as V)) {
+    if (blocks.indexOf(e.block) > at) continue;
+    const fed = e.args.flatMap((x, m) => (ps.includes(x) ? [(e.block.params as V[])[m]!] : []));
+    if (fed.length && reads(c, new Set(fed))) return true;
+  }
+  return false;
+}
+
+/** whether v depends on one of `on` through operands (at most READS_MAX values looked at; past that, assumed so) */
+const READS_MAX = 64;
+function reads(v: V, on: Set<V>): boolean {
+  const seen = new Set<V>();
+  const work = [v];
+  while (work.length) {
+    const x = work.pop()!;
+    if (on.has(x)) return true;
+    if (seen.has(x) || x.kind === 'arg' || x.kind === 'param') continue;
+    seen.add(x);
+    if (seen.size > READS_MAX) return true;
+    for (const a of x.args as V[]) work.push(a);
+  }
+  return false;
 }
 
 function branch(t: V): boolean {
@@ -572,6 +610,7 @@ export function simplifyFunction(fn: AnyFn, opts: OptOptions = {}): boolean {
     if (simplifyCfg(fn)) changed = true;
     if (removeRedundantParams(fn)) changed = true;
     if (dce(fn, opts)) changed = true;
+    if (deadSlots(fn)) changed = true;
     if (!changed) break;
     any = true;
   }

@@ -1,0 +1,270 @@
+build: Ubuntu clang version 18.1.8 (++20240731024944+3b5b5c1ec4a3-1~exp1~20240731145000.144); Ubuntu LLD 18.1.8 (/usr/lib/llvm-18/bin/lld)
+build: 13 benchmarks → /home/manuel/ctk-uu/results/p4b-k3-work/base
+build: bench-native
+selftest: fib: ok
+selftest: sieve: ok
+selftest: matmul: ok
+selftest: nbody: ok
+selftest: mandelbrot: none
+selftest: fannkuch: ok
+selftest: sha256: ok
+selftest: chacha20: ok
+selftest: crc32: ok
+selftest: quicksort: ok
+selftest: xorshift64: none
+selftest: jacobi2d: none
+selftest: binary_trees: ok
+waiting: the reserved CPUs are busy (cpu12 0.0% cpu13 3.5% cpu14 0.0% cpu28 2.5% cpu29 0.5% cpu30 1.0% cpu31 0.0% )
+waiting: the reserved CPUs are busy (cpu12 0.5% cpu13 0.0% cpu14 1.0% cpu28 0.0% cpu29 0.0% cpu30 0.0% cpu31 0.0% )
+1143012  30 R     0.0 kworker/u64:7+ext4-rsv-conversion
+waiting: the reserved CPUs are busy (cpu12 0.5% cpu13 4.0% cpu14 0.0% cpu28 0.0% cpu29 0.0% cpu30 3.0% cpu31 6.9% )
+before: load 2.32 7.03 6.45; cpu 15 at 3795 MHz; 2026-12-07T07:21:38-05:00
+== round 1 of 3 (cpu at 3794 MHz)
+fib           clang                 677.4 ms  1642422317
+fib           ours                  815.3 ms  1642422317
+fib           ctkc                  861.8 ms  1642422317
+fib           ours-base             802.0 ms  1642422317
+fib           ctkc-base             844.5 ms  1642422317
+sieve         clang                 267.8 ms  2797815334
+sieve         ours                  387.6 ms  2797815334
+sieve         ctkc                  342.4 ms  2797815334
+sieve         ours-base             387.8 ms  2797815334
+sieve         ctkc-base             407.7 ms  2797815334
+matmul        clang                 471.0 ms  1578386146
+matmul        ours                  643.5 ms  1578386146
+matmul        ctkc                  732.7 ms  1578386146
+matmul        ours-base             643.4 ms  1578386146
+matmul        ctkc-base             704.7 ms  1578386146
+nbody         clang                 824.5 ms  2232682365
+nbody         ours                 1065.9 ms  2232682365
+nbody         ctkc                  992.9 ms  2232682365
+nbody         ours-base            1096.9 ms  2232682365
+nbody         ctkc-base             992.0 ms  2232682365
+mandelbrot    clang                 648.8 ms  3500306912
+mandelbrot    ours                  644.3 ms  3500306912
+mandelbrot    ctkc                  688.9 ms  3500306912
+mandelbrot    ours-base             645.1 ms  3500306912
+mandelbrot    ctkc-base             689.1 ms  3500306912
+fannkuch      clang                 484.4 ms  4238091581
+fannkuch      ours                  464.0 ms  4238091581
+fannkuch      ctkc                  504.2 ms  4238091581
+fannkuch      ours-base             475.1 ms  4238091581
+fannkuch      ctkc-base             504.2 ms  4238091581
+sha256        clang                 488.7 ms  1366162767
+sha256        ours                  572.2 ms  1366162767
+sha256        ctkc                  553.4 ms  1366162767
+sha256        ours-base             572.0 ms  1366162767
+sha256        ctkc-base             550.3 ms  1366162767
+chacha20      clang                 563.1 ms  215418840
+chacha20      ours                  715.4 ms  215418840
+chacha20      ctkc                  734.4 ms  215418840
+chacha20      ours-base             715.6 ms  215418840
+chacha20      ctkc-base             734.1 ms  215418840
+crc32         clang                 587.0 ms  2088482682
+crc32         ours                  586.9 ms  2088482682
+crc32         ctkc                  586.8 ms  2088482682
+crc32         ours-base             586.9 ms  2088482682
+crc32         ctkc-base             586.8 ms  2088482682
+quicksort     clang                 557.8 ms  215715050
+quicksort     ours                  541.9 ms  215715050
+quicksort     ctkc                  576.4 ms  215715050
+quicksort     ours-base             534.3 ms  215715050
+quicksort     ctkc-base             594.9 ms  215715050
+xorshift64    clang                 370.1 ms  9486261279022053048
+xorshift64    ours                  356.4 ms  9486261279022053048
+xorshift64    ctkc                  370.2 ms  9486261279022053048
+xorshift64    ours-base             356.4 ms  9486261279022053048
+xorshift64    ctkc-base             370.2 ms  9486261279022053048
+jacobi2d      clang                 497.5 ms  3293430099
+jacobi2d      ours                  652.5 ms  3293430099
+jacobi2d      ctkc                  804.4 ms  3293430099
+jacobi2d      ours-base             633.9 ms  3293430099
+jacobi2d      ctkc-base             729.0 ms  3293430099
+binary_trees  clang                 744.2 ms  1133944041
+binary_trees  ours                  595.1 ms  1133944041
+binary_trees  ctkc                  477.3 ms  1133944041
+binary_trees  ours-base             490.5 ms  1133944041
+binary_trees  ctkc-base             606.8 ms  1133944041
+== round 2 of 3 (cpu at 3796 MHz)
+fib           clang                 693.2 ms  1642422317
+fib           ours                  834.0 ms  1642422317
+fib           ctkc                  854.6 ms  1642422317
+fib           ours-base             821.8 ms  1642422317
+fib           ctkc-base             871.1 ms  1642422317
+sieve         clang                 270.5 ms  2797815334
+sieve         ours                  391.0 ms  2797815334
+sieve         ctkc                  343.7 ms  2797815334
+sieve         ours-base             391.0 ms  2797815334
+sieve         ctkc-base             412.8 ms  2797815334
+matmul        clang                 474.8 ms  1578386146
+matmul        ours                  655.9 ms  1578386146
+matmul        ctkc                  724.9 ms  1578386146
+matmul        ours-base             648.2 ms  1578386146
+matmul        ctkc-base             706.2 ms  1578386146
+nbody         clang                 824.5 ms  2232682365
+nbody         ours                 1065.8 ms  2232682365
+nbody         ctkc                  993.5 ms  2232682365
+nbody         ours-base            1077.9 ms  2232682365
+nbody         ctkc-base             992.2 ms  2232682365
+mandelbrot    clang                 648.9 ms  3500306912
+mandelbrot    ours                  644.3 ms  3500306912
+mandelbrot    ctkc                  688.5 ms  3500306912
+mandelbrot    ours-base             644.9 ms  3500306912
+mandelbrot    ctkc-base             689.1 ms  3500306912
+fannkuch      clang                 487.2 ms  4238091581
+fannkuch      ours                  463.5 ms  4238091581
+fannkuch      ctkc                  508.2 ms  4238091581
+fannkuch      ours-base             474.6 ms  4238091581
+fannkuch      ctkc-base             507.4 ms  4238091581
+sha256        clang                 488.1 ms  1366162767
+sha256        ours                  574.5 ms  1366162767
+sha256        ctkc                  550.4 ms  1366162767
+sha256        ours-base             572.4 ms  1366162767
+sha256        ctkc-base             550.0 ms  1366162767
+chacha20      clang                 562.5 ms  215418840
+chacha20      ours                  715.2 ms  215418840
+chacha20      ctkc                  733.9 ms  215418840
+chacha20      ours-base             715.4 ms  215418840
+chacha20      ctkc-base             733.9 ms  215418840
+crc32         clang                 586.8 ms  2088482682
+crc32         ours                  586.8 ms  2088482682
+crc32         ctkc                  586.8 ms  2088482682
+crc32         ours-base             586.8 ms  2088482682
+crc32         ctkc-base             586.9 ms  2088482682
+quicksort     clang                 556.1 ms  215715050
+quicksort     ours                  541.8 ms  215715050
+quicksort     ctkc                  576.5 ms  215715050
+quicksort     ours-base             534.1 ms  215715050
+quicksort     ctkc-base             594.6 ms  215715050
+xorshift64    clang                 370.1 ms  9486261279022053048
+xorshift64    ours                  356.4 ms  9486261279022053048
+xorshift64    ctkc                  370.2 ms  9486261279022053048
+xorshift64    ours-base             356.4 ms  9486261279022053048
+xorshift64    ctkc-base             370.2 ms  9486261279022053048
+jacobi2d      clang                 498.5 ms  3293430099
+jacobi2d      ours                  653.3 ms  3293430099
+jacobi2d      ctkc                  804.7 ms  3293430099
+jacobi2d      ours-base             642.1 ms  3293430099
+jacobi2d      ctkc-base             728.6 ms  3293430099
+binary_trees  clang                 744.0 ms  1133944041
+binary_trees  ours                  607.7 ms  1133944041
+binary_trees  ctkc                  593.7 ms  1133944041
+binary_trees  ours-base             744.5 ms  1133944041
+binary_trees  ctkc-base             604.9 ms  1133944041
+== round 3 of 3 (cpu at 3796 MHz)
+fib           clang                 675.0 ms  1642422317
+fib           ours                  756.0 ms  1642422317
+fib           ctkc                  864.2 ms  1642422317
+fib           ours-base             805.4 ms  1642422317
+fib           ctkc-base             898.3 ms  1642422317
+sieve         clang                 267.5 ms  2797815334
+sieve         ours                  387.9 ms  2797815334
+sieve         ctkc                  343.0 ms  2797815334
+sieve         ours-base             389.1 ms  2797815334
+sieve         ctkc-base             409.2 ms  2797815334
+matmul        clang                 471.6 ms  1578386146
+matmul        ours                  648.0 ms  1578386146
+matmul        ctkc                  700.6 ms  1578386146
+matmul        ours-base             643.3 ms  1578386146
+matmul        ctkc-base             713.5 ms  1578386146
+nbody         clang                 824.3 ms  2232682365
+nbody         ours                 1065.5 ms  2232682365
+nbody         ctkc                  993.6 ms  2232682365
+nbody         ours-base            1070.3 ms  2232682365
+nbody         ctkc-base             992.1 ms  2232682365
+mandelbrot    clang                 649.1 ms  3500306912
+mandelbrot    ours                  644.4 ms  3500306912
+mandelbrot    ctkc                  688.8 ms  3500306912
+mandelbrot    ours-base             645.0 ms  3500306912
+mandelbrot    ctkc-base             689.2 ms  3500306912
+fannkuch      clang                 484.5 ms  4238091581
+fannkuch      ours                  461.8 ms  4238091581
+fannkuch      ctkc                  507.9 ms  4238091581
+fannkuch      ours-base             474.5 ms  4238091581
+fannkuch      ctkc-base             504.1 ms  4238091581
+sha256        clang                 488.4 ms  1366162767
+sha256        ours                  572.0 ms  1366162767
+sha256        ctkc                  550.5 ms  1366162767
+sha256        ours-base             571.9 ms  1366162767
+sha256        ctkc-base             550.0 ms  1366162767
+chacha20      clang                 562.6 ms  215418840
+chacha20      ours                  715.0 ms  215418840
+chacha20      ctkc                  734.0 ms  215418840
+chacha20      ours-base             715.6 ms  215418840
+chacha20      ctkc-base             733.7 ms  215418840
+crc32         clang                 586.8 ms  2088482682
+crc32         ours                  586.8 ms  2088482682
+crc32         ctkc                  586.8 ms  2088482682
+crc32         ours-base             586.8 ms  2088482682
+crc32         ctkc-base             586.8 ms  2088482682
+quicksort     clang                 557.4 ms  215715050
+quicksort     ours                  537.4 ms  215715050
+quicksort     ctkc                  576.5 ms  215715050
+quicksort     ours-base             534.7 ms  215715050
+quicksort     ctkc-base             592.0 ms  215715050
+xorshift64    clang                 370.1 ms  9486261279022053048
+xorshift64    ours                  356.4 ms  9486261279022053048
+xorshift64    ctkc                  370.2 ms  9486261279022053048
+xorshift64    ours-base             356.4 ms  9486261279022053048
+xorshift64    ctkc-base             370.2 ms  9486261279022053048
+jacobi2d      clang                 500.2 ms  3293430099
+jacobi2d      ours                  655.0 ms  3293430099
+jacobi2d      ctkc                  804.6 ms  3293430099
+jacobi2d      ours-base             640.2 ms  3293430099
+jacobi2d      ctkc-base             733.2 ms  3293430099
+binary_trees  clang                 739.2 ms  1133944041
+binary_trees  ours                  596.1 ms  1133944041
+binary_trees  ctkc                  496.5 ms  1133944041
+binary_trees  ours-base             744.9 ms  1133944041
+binary_trees  ctkc-base             607.6 ms  1133944041
+wrote /home/manuel/ctk-uu/results/p4b-k3.json (and .md, .csv)
+# Benchmarks: p4b-k3
+
+- **Run:** 2026-12-07 12:21 UTC, commit 72b826c; 3 round(s), a kernel's sample being the median of 9 timed calls after 1 untimed.
+- **Machine:** uu, AMD Ryzen 9 3950X 16-Core Processor (x64), 32 threads, 63 GiB; Ubuntu 22.04.4 LTS, kernel 6.5.0-41-generic; governor schedutil; load 2.32 7.03 6.45 → 1.04 1.2 2.64.
+- **Timing:** tools/uu/timed.sh, CPU 15; clock 3794–3796 MHz over the rounds; other reserved CPUs at most 0.2 % busy.
+- **Tools:** clang Ubuntu clang version 18.1.8 (++20240731024944+3b5b5c1ec4a3-1~exp1~20240731145000.144); rust-lld Ubuntu LLD 18.1.8; node 24.18.0.
+- **Checks:** every cell's result equals its expected one.
+
+`~` marks a cell whose rounds spread over more than 10 % of its median, `!` one whose result was wrong.
+
+## host: median ms
+
+| workload | clang | ours | ctkc | ours-base | ctkc-base |
+|---|---:|---:|---:|---:|---:|
+| kernel/fib | 677 | 815 | 862 | 805 | 871 |
+| kernel/sieve | 268 | 388 | 343 | 389 | 409 |
+| kernel/matmul | 472 | 648 | 725 | 643 | 706 |
+| kernel/nbody | 824 | 1066 | 994 | 1078 | 992 |
+| kernel/mandelbrot | 649 | 644 | 689 | 645 | 689 |
+| kernel/fannkuch | 484 | 463 | 508 | 475 | 504 |
+| kernel/sha256 | 488 | 572 | 550 | 572 | 550 |
+| kernel/chacha20 | 563 | 715 | 734 | 716 | 734 |
+| kernel/crc32 | 587 | 587 | 587 | 587 | 587 |
+| kernel/quicksort | 557 | 542 | 576 | 534 | 595 |
+| kernel/xorshift64 | 370 | 356 | 370 | 356 | 370 |
+| kernel/jacobi2d | 498 | 653 | 805 | 640 | 729 |
+| kernel/binary_trees | 744 | 596 | 496~ | 744~ | 607 |
+
+## host: time relative to clang (lower is faster)
+
+| workload | ours | ctkc | ours-base | ctkc-base |
+|---|---:|---:|---:|---:|
+| kernel/fib | 1.20 | 1.27 | 1.19 | 1.29 |
+| kernel/sieve | 1.45 | 1.28 | 1.45 | 1.53 |
+| kernel/matmul | 1.37 | 1.54 | 1.36 | 1.50 |
+| kernel/nbody | 1.29 | 1.21 | 1.31 | 1.20 |
+| kernel/mandelbrot | 0.99 | 1.06 | 0.99 | 1.06 |
+| kernel/fannkuch | 0.96 | 1.05 | 0.98 | 1.04 |
+| kernel/sha256 | 1.17 | 1.13 | 1.17 | 1.13 |
+| kernel/chacha20 | 1.27 | 1.30 | 1.27 | 1.30 |
+| kernel/crc32 | 1.00 | 1.00 | 1.00 | 1.00 |
+| kernel/quicksort | 0.97 | 1.03 | 0.96 | 1.07 |
+| kernel/xorshift64 | 0.96 | 1.00 | 0.96 | 1.00 |
+| kernel/jacobi2d | 1.31 | 1.61 | 1.28 | 1.46 |
+| kernel/binary_trees | 0.80 | 0.67 | 1.00 | 0.82 |
+| **geometric mean** | **1.119** | **1.140** | **1.137** | **1.165** |
+after: load 1.04 1.20 2.64; 2026-12-07T07:41:38-05:00; 1200 s; exit 0
+other reserved CPUs during the run: cpu12 0.0% cpu13 0.0% cpu14 0.0% cpu28 0.1% cpu29 0.0% cpu30 0.0% cpu31 0.0% 
+cpu 15 clock: 3795 MHz before, 3794 MHz after
+== done 07:41:38

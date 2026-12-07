@@ -8,10 +8,11 @@ import { CTX, FUNC, TABLE, TRAP } from '../abi.ts';
 import type { Layout } from '../abi.ts';
 import { edgeCopyPlace, incomingEdges, sequentialize } from '../common/edges.ts';
 import type { Move } from '../common/edges.ts';
-import { layoutBlocks, layoutFrame } from '../common/layout.ts';
+import { layoutBlocks, layoutFrame, loopTops } from '../common/layout.ts';
 import { registerReads } from '../common/regalloc.ts';
 import { CALLEE_SAVED, LOAD_KINDS, STORE_KINDS, clsOf } from './ir.ts';
 import { SIMD_X64, simdInfo, simdMemory } from './simd.ts';
+import { prologueBlock } from './shrink.ts';
 import type { SimdAttrs, SimdEmitter } from './simd.ts';
 
 type V = AnyValue;
@@ -92,32 +93,6 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
   const reloadMemsize = () => fo.pinMemsize && emit(`mov ${MEMSIZE_REG}, QWORD PTR [rip + ${m.ctx} + ${CTX.memsize}]`);
   /** out-of-line exact checks of mem.checks whose fast test failed: label, back label, address, items */
   const slowChecks: { slow: string; back: string; index: string; scale: number; disp: number; items: [number, number][] }[] = [];
-  // a block that only jumps on, with no copies to make (a split edge whose copies were coalesced away), is not
-  // emitted: branches to it go to its target
-  const forward = new Map<AnyBlock, AnyBlock>();
-  for (const b of f.blocks) {
-    if (b === f.entry || b.params.length) continue;
-    const vs = b.values() as V[];
-    if (vs.length !== 1 || vs[0].kind !== 'jump') continue;
-    const e = (vs[0].edges as { block: AnyBlock; args: V[] }[])[0];
-    const ps = e.block.params as V[];
-    if (ps.every((p, i) => !p.uses.length || reg(p) === reg(e.args[i]))) forward.set(b, e.block);
-  }
-  const resolve = (b: AnyBlock): AnyBlock => {
-    for (let n = 0; forward.has(b) && n <= forward.size; n++) b = forward.get(b)!;
-    return b;
-  };
-  for (const b of [...forward.keys()]) if (forward.has(resolve(b))) forward.delete(resolve(b)); // a cycle of jumps stays
-  const order = layoutBlocks(f, b => (b.terminator as V | null)?.kind === 'trapc').filter(b => !forward.has(b));
-  const labels = new Map<AnyBlock, string>(order.map((b, i) => [b, `.L${sym}_${i}`]));
-  const lab = (b: AnyBlock): string => labels.get(resolve(b))!;
-  const incoming = incomingEdges(f);
-  const traps = new Set<number>();
-  const trapLabel = (code: number) => {
-    traps.add(code);
-    return `.L${sym}_trap${code}`;
-  };
-
   // the frame
   const values = f.values() as V[];
   const used = new Set<string>();
@@ -148,14 +123,49 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
   /** what SIMD rules emit through (x64/simd.ts) */
   const simdOut: SimdEmitter = { i: emit, k: bytes => `XMMWORD PTR [rip + ${m.vconst(bytes)}]`, r: R };
 
-  out.push('  .p2align 4', `${sym}:`);
-  for (const r of saved) emit(`push ${r}`);
-  if (frame.size) emit(`sub rsp, ${frame.size}`);
-  reloadMemsize();
+  // shrink-wrapping (x64/shrink.ts): the prologue at the start of block P when only P's region needs the frame
+  const wrap = fo.pinMemsize ? null : prologueBlock(f, new Set(saved), frame.size > 0);
+  // a block that only jumps on, with no copies to make (a split edge whose copies were coalesced away), is not
+  // emitted: branches to it go to its target
+  const forward = new Map<AnyBlock, AnyBlock>();
+  for (const b of f.blocks) {
+    if (b === f.entry || b === wrap?.P || b.params.length) continue; // the prologue's block is emitted
+    const vs = b.values() as V[];
+    if (vs.length !== 1 || vs[0].kind !== 'jump') continue;
+    const e = (vs[0].edges as { block: AnyBlock; args: V[] }[])[0];
+    const ps = e.block.params as V[];
+    if (ps.every((p, i) => !p.uses.length || reg(p) === reg(e.args[i]))) forward.set(b, e.block);
+  }
+  const resolve = (b: AnyBlock): AnyBlock => {
+    for (let n = 0; forward.has(b) && n <= forward.size; n++) b = forward.get(b)!;
+    return b;
+  };
+  for (const b of [...forward.keys()]) if (forward.has(resolve(b))) forward.delete(resolve(b)); // a cycle of jumps stays
+  const order = layoutBlocks(f, b => (b.terminator as V | null)?.kind === 'trapc').filter(b => !forward.has(b));
+  const labels = new Map<AnyBlock, string>(order.map((b, i) => [b, `.L${sym}_${i}`]));
+  /** blocks that start a loop: aligned to 16 bytes, as clang does (common/layout.ts) */
+  const tops = loopTops(f, order);
+  const lab = (b: AnyBlock): string => labels.get(resolve(b))!;
+  const incoming = incomingEdges(f);
+  const traps = new Set<number>();
+  const trapLabel = (code: number) => {
+    traps.add(code);
+    return `.L${sym}_trap${code}`;
+  };
 
-  const epilogue = () => {
-    if (frame.size) emit(`add rsp, ${frame.size}`);
-    for (const r of [...saved].reverse()) emit(`pop ${r}`);
+  const prologue = () => {
+    for (const r of saved) emit(`push ${r}`);
+    if (frame.size) emit(`sub rsp, ${frame.size}`);
+    reloadMemsize();
+  };
+  out.push('  .p2align 4', `${sym}:`);
+  if (!wrap) prologue();
+
+  const epilogue = (blk: AnyBlock) => {
+    if (!wrap || wrap.region.has(blk)) {
+      if (frame.size) emit(`add rsp, ${frame.size}`);
+      for (const r of [...saved].reverse()) emit(`pop ${r}`);
+    }
     emit('ret');
   };
 
@@ -173,7 +183,9 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
 
   order.forEach((blk, bi) => {
     const next = order[bi + 1];
+    if (tops.has(blk)) out.push('  .p2align 4');
     out.push(`${labels.get(blk)}:`);
+    if (wrap?.P === blk) prologue();
     // copies of the edge into this block that go at its start
     const ins = incoming.get(blk)!;
     if (ins.length && blk.params.length) {
@@ -218,7 +230,7 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
       case 'jump':
         return jumpTo(t![0], next);
       case 'ret':
-        return epilogue();
+        return epilogue(blk);
       case 'trapc':
         return emit(`jmp ${trapLabel(v.attrs.code)}`);
       case 'brt': {
@@ -295,7 +307,8 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
     switch (v.kind) {
       case 'inreg':
         return;
-      case 'copy': {
+      case 'copy':
+      case 'split': {
         const s = x(0),
           t = d();
         if (s === t) return;

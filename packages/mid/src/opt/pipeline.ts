@@ -8,6 +8,11 @@
 //              recursion made a loop (tre.ts)
 //   gvn        common subexpressions, loads past writes that cannot touch them, stores forwarded, global reads (gvn.ts)
 //   licm       loop-invariant values and loads to preheaders (licm.ts)
+//   idiom      a loop that stores one value at consecutive addresses becomes memory.fill (idiom.ts; memoryUB only)
+//   promote    a word of a static object a loop loads and stores, which nothing else in the loop reaches, kept in a
+//              value through the loop (promote.ts; whole programs only), then simplify and gvn again
+//   unswitch   a loop that branches on an invariant condition as two loops, one per outcome (unswitch.ts), then
+//              simplify and gvn again
 //   sr         addresses of induction variables walked as pointers (sr.ts), then simplify again
 //
 // After it, a front end that knows its module's roots (exports, table) removes the functions nothing reaches any more
@@ -21,6 +26,11 @@ import { gvnFunction } from './gvn.ts';
 import { treFunction } from './tre.ts';
 import { licmFunction } from './licm.ts';
 import { srFunction } from './sr.ts';
+import { unswitchFunction } from './unswitch.ts';
+import { promoteFunction } from './promote.ts';
+import { idiomFunction } from './idiom.ts';
+import { GlobalEscapes } from './alias.ts';
+import type { ModuleTypes } from './alias.ts';
 import type { AnyFn, OptOptions } from './util.ts';
 
 export type { OptOptions } from './util.ts';
@@ -29,7 +39,7 @@ export type { OptOptions } from './util.ts';
 export const OPT_MAX_CALLEE = 40;
 
 /** the passes optimizeMid runs, by the names OptOptions.skip takes */
-export const OPT_PASSES = ['inline', 'tre', 'simplify', 'gvn', 'licm', 'sr'] as const;
+export const OPT_PASSES = ['inline', 'tre', 'simplify', 'gvn', 'licm', 'idiom', 'promote', 'unswitch', 'sr'] as const;
 
 /**
  * Optimize a module of mid in place. For finding the pass and the function that miscompile a program, `opts.skip`
@@ -37,8 +47,9 @@ export const OPT_PASSES = ['inline', 'tre', 'simplify', 'gvn', 'licm', 'sr'] as 
  * lo..hi-1 (with sr). ctk-c takes both as CompileOptions, which its node entry points fill from CTK_OPT_SKIP and
  * CTK_OPT_FUNCS; CTK-015's script 19 bisects with them.
  */
-export function optimizeMid(ir: ModuleOf<MidIR>, opts: OptOptions = {}): void {
-  const skip = new Set(opts.skip ?? []);
+export function optimizeMid(ir: ModuleOf<MidIR>, opts0: OptOptions = {}): void {
+  const skip = new Set(opts0.skip ?? []);
+  const opts: OptOptions = { ...opts0 };
   const [lo, hi] = opts.functions ?? [0, Infinity];
   const simplify = (f: AnyFn) => !skip.has('simplify') && simplifyFunction(f, opts);
   const after = (f: AnyFn) => {
@@ -47,11 +58,23 @@ export function optimizeMid(ir: ModuleOf<MidIR>, opts: OptOptions = {}): void {
   };
   if (skip.has('inline')) for (const f of ir.fns as AnyFn[]) after(f);
   else inlineCalls(ir, { selfLevels: 0, maxCallee: OPT_MAX_CALLEE, after: f => after(f as AnyFn) });
+  // a whole program: which static objects' addresses escape, after inlining (alias.ts)
+  const wp = opts.wholeProgram;
+  if (wp) opts.globals = new GlobalEscapes(ir.fns as AnyFn[], wp.addressedInData, ir.meta as unknown as ModuleTypes, wp.tableFunctions);
   (ir.fns as AnyFn[]).forEach((f, i) => {
     if (i < lo || i >= hi) return;
-    if (!skip.has('gvn')) gvnFunction(f);
-    if (!skip.has('licm') && licmFunction(f, opts) && !skip.has('gvn')) gvnFunction(f);
-    if (!skip.has('sr') && srFunction(f, opts) && !skip.has('gvn')) gvnFunction(f);
+    if (!skip.has('gvn')) gvnFunction(f, opts);
+    if (!skip.has('licm') && licmFunction(f, opts) && !skip.has('gvn')) gvnFunction(f, opts);
+    if (!skip.has('idiom') && idiomFunction(f, opts)) simplify(f);
+    if (!skip.has('promote') && promoteFunction(f, opts)) {
+      simplify(f);
+      if (!skip.has('gvn')) gvnFunction(f, opts);
+    }
+    if (!skip.has('unswitch') && unswitchFunction(f)) {
+      simplify(f);
+      if (!skip.has('gvn')) gvnFunction(f, opts);
+    }
+    if (!skip.has('sr') && srFunction(f, opts) && !skip.has('gvn')) gvnFunction(f, opts);
     simplify(f);
   });
 }

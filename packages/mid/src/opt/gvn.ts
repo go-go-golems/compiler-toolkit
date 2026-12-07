@@ -12,7 +12,8 @@
 //     calls cannot reach); the walk keeps the writes on the path from the entry, and a block entered from more than
 //     its dominator starts with an unknown write (anything may have been written on the other paths). A plain store makes its
 //     value available to a load of the same address and width in its generation (store-to-load forwarding), a narrow
-//     one its value masked or sign-extended as the load would (statemate's flags: a byte stored, then tested);
+//     one its value masked or sign-extended as the load would (statemate's flags: a byte stored, then tested), and a
+//     word store its bytes, halves or words to the narrower loads of a part of it (shifted, then masked or extended);
 //   - `global.get`, with a generation that `global.set`, calls and the frame's ops start: `stack.slot` takes its bytes
 //     below the stack pointer and `frame.leave` restores it (mid's semantics, and what legalizeMid makes of them), so
 //     the stack pointer read at a function's entry and again after its slots differ (QuickJS's js_call_c_function: its
@@ -32,7 +33,7 @@ import { LOADS } from '../opcodes.ts';
 import { FACT_ATTRS } from '../facts.ts';
 import { accessOf, escapingSlots, mayAlias } from './alias.ts';
 import type { Access } from './alias.ts';
-import type { AnyBlock, AnyFn, V } from './util.ts';
+import type { AnyBlock, AnyFn, OptOptions, V } from './util.ts';
 
 const LOAD_KINDS: ReadonlySet<string> = new Set([...LOADS, 'v128.load', 'v128.load_extend', 'v128.load_splat', 'v128.load_zero']);
 type Conv = (b: AnyBuilder, x: V) => V;
@@ -49,6 +50,26 @@ const FORWARD: Record<string, Record<string, Conv | null>> = {
   'i64.store8': { 'i64.load8_u': mask('i64', 8), 'i64.load8_s': ext('i64.extend8_s') },
   'i64.store16': { 'i64.load16_u': mask('i64', 16), 'i64.load16_s': ext('i64.extend16_s') },
   'i64.store32': { 'i64.load32_u': mask('i64', 32), 'i64.load32_s': ext('i64.extend32_s') },
+};
+/**
+ * The narrower loads of a part of what a word store wrote (little-endian), as conversions of the stored value: a byte
+ * or half of an i32, a word of an i64, at its byte offset within the store (a struct copied as one word, then read field
+ * by field: doomgeneric's `struct color c = colors[i]`, then c.r, c.g, c.b).
+ */
+const shifted = (w: 'i32' | 'i64', bytes: number, then: (b: AnyBuilder, x: V) => V): Conv => (b, x) =>
+  then(b, bytes ? b[`${w}.shr_u`](x, w === 'i32' ? b['i32.const'](8 * bytes) : b['i64.const'](BigInt(8 * bytes))) : x);
+const PARTS: Record<string, [load: string, at: number, conv: Conv][]> = {
+  'i32.store': [
+    ...[0, 1, 2, 3].flatMap(k => [
+      ['i32.load8_u', k, shifted('i32', k, (b, x) => b['i32.and'](x, b['i32.const'](0xff)))],
+      ['i32.load8_s', k, shifted('i32', k, (b, x) => b['i32.extend8_s'](x))],
+    ] as [string, number, Conv][]),
+    ...[0, 2].flatMap(k => [
+      ['i32.load16_u', k, shifted('i32', k, (b, x) => b['i32.and'](x, b['i32.const'](0xffff)))],
+      ['i32.load16_s', k, shifted('i32', k, (b, x) => b['i32.extend16_s'](x))],
+    ] as [string, number, Conv][]),
+  ],
+  'i64.store': [0, 4].map(k => ['i32.load', k, shifted('i64', k, (b, x) => b['i32.wrap_i64'](x))] as [string, number, Conv]),
 };
 /** what a load is replaced by: a value, or the value a narrow store wrote (its operand when the load comes) converted */
 interface Fwd {
@@ -103,11 +124,12 @@ interface MemEntry {
 }
 
 /** common subexpressions of one function; the number of values replaced */
-export function gvnFunction(fn: AnyFn): number {
+export function gvnFunction(fn: AnyFn, opts: OptOptions = {}): number {
   const dom = tk.std.dominators(fn);
   const preds = new Map<AnyBlock, number>();
   for (const b of fn.blocks as AnyBlock[]) for (const s of (b.succs as AnyBlock[])) preds.set(s, (preds.get(s) ?? 0) + 1);
   const escaping = escapingSlots(fn);
+  const globals = opts.globals?.escaping(fn);
   const table = new Map<string, V>();
   const mem = new Map<string, MemEntry>();
   // the writes on the path from the entry: what each wrote (alias.ts), or null where anything may have been written
@@ -118,7 +140,7 @@ export function gvnFunction(fn: AnyFn): number {
     if (log.length - e.at > MAX_WRITES) return false;
     for (let i = e.at; i < log.length; i++) {
       const w = log[i];
-      if (w === null || mayAlias(acc, w, fn, escaping)) return false;
+      if (w === null || mayAlias(acc, w, fn, escaping, globals)) return false;
     }
     return true;
   };
@@ -143,7 +165,7 @@ export function gvnFunction(fn: AnyFn): number {
       f.undo.push(() => (old === undefined ? m.delete(k) : m.set(k, old)));
     };
     const wrote = (v: V) => {
-      if (writesMemory(v)) log.push(accessOf(v));
+      if (writesMemory(v)) log.push(opts.globals ? opts.globals.access(v) : accessOf(v));
       if (writesGlobal(v)) ggen++;
     };
     for (const v of [...(b.values() as V[])]) {
@@ -153,6 +175,8 @@ export function gvnFunction(fn: AnyFn): number {
           const acc = accessOf(v);
           for (const [load, conv] of Object.entries(FORWARD[v.kind]!))
             put(mem, `${load}|${(v.args[0] as V).id}|offset=${v.attrs.offset}`, { value: conv ? { store: v, conv } : (v.args[1] as V), at: log.length, acc });
+          for (const [load, at, conv] of PARTS[v.kind] ?? [])
+            put(mem, `${load}|${(v.args[0] as V).id}|offset=${(v.attrs.offset as number) + at}`, { value: { store: v, conv }, at: log.length, acc });
         }
         continue;
       }

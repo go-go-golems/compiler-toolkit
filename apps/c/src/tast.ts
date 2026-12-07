@@ -11,6 +11,8 @@ export interface FnAttrs {
   importModule: string | null;
   importName: string | null;
   visibility: string | null;
+  /** noinline or noipa: the optimizer copies no call of it into its caller (mid's inliner, meta.noinline) */
+  noinline: boolean;
   /**
    * __attribute__((weak)): a definition that a strong one elsewhere replaces (musl's `weak_alias` defaults), or a
    * declaration whose symbol may stay undefined (its address is then null); and the C library's archive does not take a

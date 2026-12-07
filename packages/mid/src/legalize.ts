@@ -75,6 +75,12 @@ function layoutFrame(fn: any, enter: AnyValue, sp: number): void {
   }
   size = alignUp(size, STACK_ALIGN);
   const b = fn.builder(enter) as AnyBuilder;
+  if (!slots.length) {
+    // no slots remain (the optimizer removed them): the frame touches nothing
+    for (const l of leaves) l.erase();
+    enter.erase();
+    return;
+  }
   const sp0 = b['global.get']({ global: sp, ty: 'i32' });
   let fp = sp0;
   if (size) {
@@ -82,10 +88,34 @@ function layoutFrame(fn: any, enter: AnyValue, sp: number): void {
     if (align > STACK_ALIGN) fp = b['i32.and'](fp, b['i32.const'](-align));
     b['global.set'](fp, sp);
   }
+  // A slot's address is not a value of its own that lives through the function (in a large function with many slots,
+  // after inlining, those were spilled and reloaded): an access at it reads fp with the slot's offset added to its own
+  // (fp + off stays in the memory, so the sum does not wrap: Wasm's memarg form), and any other use computes fp + off
+  // in its own block, once per block (rematerialized next to its uses).
   for (const s of slots) {
     const off = offsets.get(s)!;
-    if (off) s.replaceWith((c: AnyBuilder) => c['i32.add'](fp, c['i32.const'](off)));
-    else s.replaceWith(fp);
+    if (!off) {
+      s.replaceWith(fp);
+      continue;
+    }
+    const here = new Map<unknown, AnyValue>();
+    for (const u of [...new Set<AnyValue>(s.uses)]) {
+      const access = (LOAD_KINDS.has(u.kind) || STORE_KINDS.has(u.kind)) && u.args[0] === s && u.args[1] !== s;
+      if (access && (u.attrs.offset as number) + off <= 0xffffffff) {
+        u.setArg(0, fp);
+        u.setAttr('offset', (u.attrs.offset as number) + off);
+        continue;
+      }
+      let a = here.get(u.block);
+      if (!a) {
+        // at the start of the use's block (in the frame's own block, after fp)
+        const first = u.block === enter.block ? null : (u.block!.values() as AnyValue[]).find(v => v.kind !== 'arg')!;
+        const c = first ? (fn.builder(first) as AnyBuilder) : b;
+        here.set(u.block, (a = c['i32.add'](fp, c['i32.const'](off))));
+      }
+      for (let k = 0; k < u.args.length; k++) if (u.args[k] === s) u.setArg(k, a!);
+    }
+    s.erase();
   }
   for (const l of leaves) {
     if (size) {

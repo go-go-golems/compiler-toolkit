@@ -9,7 +9,7 @@ import { CTX, FUNC, TABLE, TRAP } from '../abi.ts';
 import type { Layout } from '../abi.ts';
 import { edgeCopyPlace, incomingEdges, sequentialize } from '../common/edges.ts';
 import type { Move } from '../common/edges.ts';
-import { layoutBlocks } from '../common/layout.ts';
+import { layoutBlocks, loopTops } from '../common/layout.ts';
 import { registerReads } from '../common/regalloc.ts';
 import { CALLEE_SAVED_G, CALLEE_SAVED_V, MEMBASE, MEMSIZE_REG } from './abi.ts';
 import { LOAD_KINDS, STORE_KINDS, clsOf } from './ir.ts';
@@ -118,6 +118,8 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
   for (const b of [...forward.keys()]) if (forward.has(resolve(b))) forward.delete(resolve(b));
   const order = layoutBlocks(f, b => (b.terminator as V | null)?.kind === 'trapc').filter(b => !forward.has(b));
   const labels = new Map<AnyBlock, string>(order.map((b, i) => [b, `.L${sym}_${i}`]));
+  /** blocks that start a loop: aligned to 16 bytes, as clang does (common/layout.ts) */
+  const tops = loopTops(f, order);
   const lab = (b: AnyBlock): string => labels.get(resolve(b))!;
   const incoming = incomingEdges(f);
   const traps = new Set<number>();
@@ -752,6 +754,7 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
   // the blocks, in layout order (after the helpers above: some are constants that must be initialized)
   order.forEach((blk, bi) => {
     const next = order[bi + 1];
+    if (tops.has(blk)) out.push('  .p2align 4');
     out.push(`${labels.get(blk)}:`);
     const ins = incoming.get(blk)!;
     if (ins.length && blk.params.length) {

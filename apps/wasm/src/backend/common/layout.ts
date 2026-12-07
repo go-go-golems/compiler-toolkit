@@ -36,6 +36,26 @@ export function layoutBlocks(fn: AnyFn, cold: (b: AnyBlock) => boolean): AnyBloc
   return out;
 }
 
+/**
+ * The blocks of an emitted order that start a loop: for each loop, the first of its blocks in `order` (its header, or
+ * the latch block layoutBlocks put before it), unless that is the entry, which the function's own alignment covers.
+ * The emitters align these (CTK-015 phase 4b): without it a hot loop's position relative to the fetch and decode
+ * windows is luck, and moving sieve's kernel by one function changed its time by 1.43x (log/06, Step 6).
+ */
+export function loopTops(fn: AnyFn, order: readonly AnyBlock[]): Set<AnyBlock> {
+  const index = new Map(order.map((b, i) => [b, i]));
+  const tops = new Set<AnyBlock>();
+  for (const L of tk.std.loops(fn).all) {
+    let top = -1;
+    for (const b of L.body as AnyBlock[]) {
+      const i = index.get(b);
+      if (i !== undefined && (top < 0 || i < top)) top = i;
+    }
+    if (top > 0) tops.add(order[top]!);
+  }
+  return tops;
+}
+
 export interface FrameSpec {
   /** bytes the call instruction pushed (the return address) */
   returnAddress: number;

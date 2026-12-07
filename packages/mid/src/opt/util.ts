@@ -4,8 +4,9 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block, Fn } from '@go-go-golems/compiler-toolkit';
-import { ARG_TYPE } from '../ir.ts';
-import { LOADS } from '../opcodes.ts';
+import { ARG_TYPE, accessWidth } from '../ir.ts';
+import { LOADS, STORES } from '../opcodes.ts';
+import type { GlobalEscapes } from './alias.ts';
 
 export type V = AnyValue;
 export type AnyBlock = Block<any>;
@@ -314,6 +315,15 @@ export interface OptOptions {
    * can join an access's offset.
    */
   lowestObject?: number;
+  /**
+   * the module is the whole program (ctk-c): nothing outside it holds an address of a static object, so an object whose
+   * address the code never lets escape is reached only at its own address (alias.ts). `addressedInData`: the symbols
+   * (`global.addr`'s sym) of the objects whose address an initializer of static data holds; `tableFunctions`: the
+   * functions in the table (indices), which an indirect call of their type may reach (without it, any function).
+   */
+  wholeProgram?: { addressedInData: ReadonlySet<string>; tableFunctions?: readonly number[] };
+  /** set by optimizeMid from wholeProgram, for the passes it runs: the static objects whose address escapes */
+  globals?: GlobalEscapes;
   /** optimizeMid: passes left out (OPT_PASSES' names), to find one that miscompiles */
   skip?: readonly string[];
   /** optimizeMid: the function-level passes only on the module's functions [lo, hi), to find the one miscompiled */
@@ -342,6 +352,41 @@ export function dce(fn: AnyFn, opts: OptOptions): number {
     v.erase();
     n++;
     for (const a of args) if (removable(a, opts)) work.push(a);
+  }
+  return n;
+}
+
+const SLOT_STORES: ReadonlySet<string> = new Set([...STORES, 'v128.store', 'v128.store_lane']);
+/**
+ * Frame slots that are only written: every use of the slot's address (through `ptr.add`) is the address of a store
+ * that is not volatile, or the destination of a bulk op. Nothing reads them, so the writes and the slot go (a struct
+ * copied into a local whose fields GVN then took from the copied word). Returns the number of slots removed.
+ */
+export function deadSlots(fn: AnyFn): number {
+  let n = 0;
+  for (const s of [...(fn.values('stack.slot') as V[])]) {
+    const writes: V[] = [];
+    const addrs: V[] = [];
+    const work: V[] = [s];
+    let live = false;
+    while (work.length && !live) {
+      const p = work.pop()!;
+      for (const u of p.uses as V[]) {
+        if (u.kind === 'ptr.add' && u.args[0] === p && u.args[1] !== p) (addrs.push(u), work.push(u));
+        else if (SLOT_STORES.has(u.kind) && u.args[0] === p && u.args[1] !== p && !u.attrs.volatile && accessWidth(u) !== undefined) writes.push(u);
+        else if (u.kind === 'memory.fill' && u.args[0] === p && u.args[1] !== p && u.args[2] !== p) writes.push(u);
+        else if (u.kind === 'memory.copy' && u.args[0] === p && u.args[1] !== p && u.args[2] !== p) writes.push(u);
+        else {
+          live = true;
+          break;
+        }
+      }
+    }
+    if (live) continue;
+    for (const w of new Set(writes)) w.erase();
+    for (const a of addrs.reverse()) if (!a.erased && !a.uses.length) a.erase();
+    if (!s.uses.length) s.erase();
+    n++;
   }
   return n;
 }

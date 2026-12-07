@@ -234,3 +234,98 @@ prepack"
 
 ### Technical details
 - The key changed (it hashes pack.ts and the new code too), so every cached `ctk-c-libc-*` is rebuilt once.
+
+## Step 4: The hosts on wasi-libc — the browser, SDL2, the P4 firmware; the board would not mount its card
+
+Then the three hosts. The browser page plays the wasi-libc module: frames render, ArrowUp moves the player, Control
+fires, and the timedemo runs to Doom's own `timed` line. SDL2 passed in Step 2. Doom's wasi-libc image imports two
+WASI functions the P4 firmware lacked, `fd_fdstat_get` and `fd_fdstat_set_flags`; the firmware now has both, and the
+RV32 image needs nothing else. The board session stopped at the start. After flashing, the SD card did not initialize
+(`ESP_ERR_TIMEOUT`) and the keyboard controller did not answer. I released the lease and asked, through the main
+conversation, for a power cycle.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** the browser checked once with Playwright, SDL with the dummy driver, the firmware with
+every import of Doom's wasi-libc image, then one board session.
+**Inferred user intent:** Doom still plays everywhere it played, now on the real C library.
+**Commit (code):** 20d6fc2 — "P4 firmware: fd_fdstat_get and fd_fdstat_set_flags, the WASI calls Doom's wasi-libc
+image adds"
+
+### What I did
+- **Browser:** `serve.ts --port 8019` (it built `doom.wasm`, 446,107 bytes), then CTK-019's `scripts/04-browser-check.js`
+  through Playwright's `browser_run_code`, with the screenshots in /tmp and the tic-rate assertion turned into a
+  returned value. Server stopped afterwards; nothing published.
+- **Imports:** `build.ts --out /tmp/libcdoom/play wasm`, then `WebAssembly.Module.imports`: 7 `ctk_dg` and 19
+  `wasi_snapshot_preview1` imports (args_sizes_get and args_get twice: crt1's and the playable layer's own for
+  `doom_start`). Against `apps/wasm/p4/host/wasi.ts`'s WASI_FUNCS: `fd_fdstat_get` and `fd_fdstat_set_flags` were
+  missing. `environ_*` are not imported (see Technical details; the firmware has both anyway).
+- **Firmware** (`apps/wasm/p4/firmware/main/wasmrt.c`): a per-descriptor mode (read, write, append, nonblock) set at
+  `path_open`; `fd_fdstat_get` (24 bytes: filetype, fdflags, rights as wasmtime gives them, the same as apps/c's
+  `wasi-host.ts`); `fd_fdstat_set_flags` (files only; append and nonblock; the sync flags EINVAL); append makes
+  `fd_write` seek to the end first. host/wasi.ts lists the two at the end, matching the table.
+- Built with ESP-IDF 5.4.2: `idf.py -B build-doom -D P4_DOOM=1 -D P4_NATIVE_BENCH=OFF … reconfigure`, then
+  `ninja -C build-doom -j4` (the laptop's limit): `p4wasm.bin binary size 0xe1d20 bytes`.
+- `p4.ts build`: `doom.rv32.img: 930112 bytes (code 604044)`; its 26 imports against WASI_FUNCS and CTK_DG: none
+  missing.
+- **Board:** `board-lock.sh acquire libc-doom` at 05:36:28; `idf.py … -p /dev/serial/by-id/usb-1a86_…-if00 app-flash`:
+  `Chip is ESP32-P4 (revision v1.3)`, `Wrote 924960 bytes (506277 compressed) at 0x00010000`, `Hash of data verified.`
+  Then `p4.ts put --iwad freedoom2.wad`, a `sd` query, a reboot with the boot log read; lease released at 05:37:43.
+
+### Why
+- The firmware's WASI table is what a wasi-libc program's imports are resolved against at `w inst`; p4.ts throws `no
+  board function for …` for a missing one, so the whole set has to be there.
+
+### What worked
+- Browser (`/tmp/libcdoom/browser-e1m1-*.png`, one kept as `various/13-doom-browser-wasi-libc-e1m1.png`):
+  - E1M1 at gametic 76, `x -27262976`.
+  - ArrowUp for 1 s: `x -26584490`; later `-25001144`.
+  - Control: ammo `50` → `49`.
+  - freedoom2 DEMO1 timedemo: `exited 255`, `timed 2664 gametics in 79 realtics (1180.253174 fps)`, `2703 frames in
+    1071 ms (2525.0 frames/s)` (laptop; indicative only).
+- Firmware build and flash, as above.
+
+### What didn't work
+- **The board's peripherals.** `p4.ts put` → `Error: #RECV {"error":"usage: recv REL SIZE CRCHEX [BAUD]; REL under
+  /sd/doom on a mounted card"}`. `sd` → `#ERR no card`. After `reboot`, the boot log said:
+  ```
+  I (2116) sdspi_transaction: cmd=5, R1 response: command not supported
+  E (2169) sdmmc_common: sdmmc_init_ocr: send_op_cond (1) returned 0x107
+  E (2169) vfs_fat_sdmmc: sdmmc_card_init failed (0x107).
+  doom: cpu 360000000 Hz, lcd ok at 60000 kHz, sd ESP_ERR_TIMEOUT
+  kbd: the keyboard controller does not answer
+  ```
+  The last line repeats. The brief's rule for a wedged keyboard applies: lease released, and the main conversation
+  told the user needs to power-cycle the PicoCalc. The timedemo and the play check are waiting for that.
+- **Browser, partly:** `ticRate 5.000250012504351` and ArrowLeft's 0.5 s press did not register (angle 0 after it).
+  This is the shared browser's throttled `requestAnimationFrame` (about once a second), exactly as CTK-019's Step 12
+  found; it is not the module. `document.visibilityState` was `visible`.
+
+### What I learned
+- Playable modules entered through `doom_start` (the browser) work without `__wasm_call_ctors`, since the program has
+  no constructors and wasi-libc sets up preopens and the environment lazily.
+
+### What was tricky to build
+- The firmware's file mode: ESP-IDF's FAT VFS may not support `fcntl(F_GETFL/F_SETFL)` reliably, so the runtime keeps
+  each descriptor's mode itself and does append with a seek to the end. That is POSIX's append, done in the runtime.
+
+### What warrants a second pair of eyes
+- `fd_fdstat_set_flags` changes append on an open descriptor without reopening it. A file opened with `O_APPEND` and
+  then set to no-append still has `O_APPEND` in the VFS, so writes still go to the end. That case doesn't come up
+  (musl only ever turns append on).
+
+### What should be done in the future
+- The board session, once the PicoCalc has been power-cycled.
+
+### Code review instructions
+- `apps/wasm/p4/firmware/main/wasmrt.c` (`wasi_fdmode`, `wasi_fd_fdstat_get`, `wasi_fd_fdstat_set_flags`, the
+  append seek in `wasi_fd_write`), `apps/wasm/p4/host/wasi.ts`.
+
+### Technical details
+- The import list of the playable image, in its order: ctk_dg init, set_palette, draw_frame, sleep_ms, ticks_ms,
+  get_key, set_title; WASI args_sizes_get, args_get, args_get, args_sizes_get, clock_time_get, fd_close,
+  fd_fdstat_get, fd_fdstat_set_flags, fd_prestat_get, fd_prestat_dir_name, fd_read, fd_seek, fd_write,
+  path_create_directory, path_open, path_remove_directory, path_rename, path_unlink_file, proc_exit.
+- No `environ_*` import: a small program calling `getenv` does import `environ_get` and `environ_sizes_get` (checked:
+  `/tmp/libcdoom/genv.c`), but Doom's own `getenv` calls don't end up in the module: d_iwad.c's (DOOMWADDIR,
+  DOOMWADPATH) are under `#if ORIGCODE`, and nothing reachable calls m_misc.c's M_TempFile.

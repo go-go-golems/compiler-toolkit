@@ -191,6 +191,11 @@ If Doom needs a function ctk-c's library lacks, a minimal correct one goes into 
 `test/libc/` (expected output from gcc + glibc, as the others). CTK-018 replaces this library with wasi-libc later;
 the Doom rung must still pass then, so the platform layers use only standard C and WASI.
 
+> **On wasi-libc (CTK-018's PR, 2026-12-07):** Doom needed one function wasi-libc declares and does not define,
+> `system` (i_system.c asks whether zenity is installed), and compiles `apps/c/realworld/wasi/missing.c`, the port file
+> Lua and QuickJS share, listed in the manifest's workarounds. The eight demos' digests still equal gcc's natively and
+> on V8. The P4 firmware gained `fd_fdstat_get` and `fd_fdstat_set_flags`, which wasi-libc's stdio and fcntl call.
+
 ## 7. The hosts
 
 ### 7.1 The browser (D3)

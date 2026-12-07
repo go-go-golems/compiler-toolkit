@@ -774,7 +774,11 @@ function transform(fn: Fn<any>, p: Plan): AnyBlock {
   }
   // everything the vector loop needs from before it is computed here, before the branch replaces the jump
   const splatScalars = p.splats.map(s => hoist(s.scalar!));
-  const KSv = val(bp, KS);
+  // the vector loop's counter o counts the counter's advance times `unit`: the streams' common coefficient m (bytes,
+  // so a stream's address is lo + o, as for clang's byte counters), or 1 when they differ (lo + o·m each)
+  const ms = new Set([...p.groups.values()].map(g => g.m));
+  const unit = ms.size === 1 ? [...ms][0] : 1;
+  const KSv = val(bp, mul(bp, KS, unit));
   const ivAfter = val(bp, add(bp, init, KS));
   const VP = fn.addBlock(`${H.name}.vpre`, { after: H });
   const VH = fn.addBlock(`${H.name}.vec`, { after: VP });
@@ -803,7 +807,7 @@ function transform(fn: Fn<any>, p: Plan): AnyBlock {
   bv.jump(VH.to(i32(bv, 0), ...carryInit, ...accInit));
   const ptrs = new Map<string, V>();
   const ptr = (key: string): V => {
-    const x = ptrs.get(key) ?? val(bh, add(bh, lo.get(key)!, mul(bh, o, p.groups.get(key)!.m)));
+    const x = ptrs.get(key) ?? val(bh, add(bh, lo.get(key)!, mul(bh, o, p.groups.get(key)!.m / unit)));
     ptrs.set(key, x);
     return x;
   };
@@ -887,7 +891,7 @@ function transform(fn: Fn<any>, p: Plan): AnyBlock {
     while (xs.length > 1) xs = xs.flatMap((x, j) => (j % 2 ? [] : j + 1 < xs.length ? [simd(bh, REDUCE[r.op].simd, [x, xs[j + 1]])] : [x]));
     accs[i] = simd(bh, REDUCE[r.op].simd, [accs[i], xs[0]]);
   });
-  const next = B(bh)['i32.add'](o, i32(bh, per * S));
+  const next = B(bh)['i32.add'](o, i32(bh, per * S * unit));
   const cond = B(bh)['i32.ne'](next, KSv);
   const exitArgs = ((H.terminator as V).edges as EdgeOf[])[1 - p.back].args;
   vectorBodies.add(VH);

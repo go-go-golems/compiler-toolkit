@@ -78,7 +78,7 @@ export function lower(request,catalog,repo,hosts) {
   const id='plugin/'+request.id.replace(/[^a-zA-Z0-9_/-]/g,'_')+'/'+digest([request,hosts]).slice(0,16);
   if(c.legacy) {
     if(Object.keys(request.parameters??{}).length) throw Error('built-in suite accepts no parameters: '+request.id);
-    return [{...c.legacy,name:id,tiers:['full'],optIn:false}];
+    return [{...c.legacy,name:id,tiers:['full'],optIn:false,engine:undefined}];
   }
   const b=bind(c,parameters(c,request.parameters??{}));
   const runner=b.runner;
@@ -86,11 +86,11 @@ export function lower(request,catalog,repo,hosts) {
   if(runner.kind==='legacy') {
     const base=catalog.get(runner.options.name)?.legacy;
     if(!base) throw Error('unknown built-in suite '+runner.options.name);
-    return [{...base,name:id,tiers:['full'],optIn:false,env:{...base.env,...b.env}}];
+    return [{...base,name:id,tiers:['full'],optIn:false,engine:undefined,env:{...base.env,...b.env}}];
   }
   const arch=b.arch??(hosts?.length?hosts.map(h=>HOSTS[h]?.arch):['x64']);
   if(arch.some(a=>!['x64','arm64'].includes(a))) throw Error('invalid architecture or host');
-  const base={name:id,what:b.description??c.id,cwd:'.',argv:[],env:b.env,report:'exit',arch:[...new Set(arch)],jobs:b.jobs??1,minutes:b.minutes??0.1,timeout:b.timeout??5,workspaces:b.workspaces,tiers:['full'],data:b.data,engine:b.engine,expect:{ok:{min:1}}};
+  const base={name:id,what:b.description??c.id,cwd:'.',argv:[],env:b.env,report:'exit',arch:[...new Set(arch)],jobs:b.jobs??1,minutes:b.minutes??0.1,timeout:b.timeout??5,workspaces:b.workspaces,tiers:['full'],data:b.data,engine:undefined,expect:{ok:{min:1}}};
   const o=runner.options;
   if(runner.kind==='node') {
     const cwd=safePath(repo,o.cwd??'.');
@@ -125,7 +125,7 @@ export function lower(request,catalog,repo,hosts) {
 
 export function context(repo,catalog,task,state,base) {
   const snapshot=treeInfo(repo);
-  const mergeBase=git(repo,'merge-base','HEAD',base).trim();
+  let mergeBase; try { mergeBase=git(repo,'merge-base','HEAD',base).trim(); } catch { if(base!=='origin/main')throw Error('invalid base '+base); mergeBase=git(repo,'rev-parse','HEAD').trim(); }
   const baseline=state.start??snapshot.hash;
   const previous=state.previous??baseline;
   const changed=async since=>{
@@ -194,7 +194,7 @@ export async function pluginMain(repo,argv,runGate) {
       // architectures are not treated as success by the executor.
       suite.arch=suite.arch.filter(a=>hosts.some(h=>HOSTS[h]?.arch===a));
       if(!suite.arch.length)throw Error('no compatible host for '+r.id);
-      suite.argv=suite.argv.map(a=>a==='REPLACE_RUNNER'?resolve(repo,suite.cwd,'..')&&relative(join(repo,suite.cwd),join(repo,'tools/gate/plugins/node-runner.mjs')):a);
+      suite.argv=suite.argv.map(a=>a==='REPLACE_RUNNER'?relative(join(repo,suite.cwd),join(repo,'tools/gate/plugins/node-runner.mjs')):a);
     }
     return {hosts,suites};
   };

@@ -139,7 +139,8 @@ build time), and record the choice.
 > key hashes the pinned release, the member list, the overlay and ctk-c's front end. A member's analysed unit (its
 > front end) is made when a program first needs it and kept for the life of the process; the selected members are
 > linked and lowered with the program, so mid's optimizer sees both. Members are not stored as mid. A hello world takes
-> 44 of 879 members. Build times: L5.
+> 44 of 879 members. Build times (L5, uu's reserved CPU): hello 2.22 s in a fresh process and 0.60 s again (0.78 s
+> and 0.22 s with the old library), the index about 12 s once; SQLite's speedtest1 16.0 s (12.5 s).
 
 **Inlining across the boundary:** whole-program optimization over program plus library, i.e. inlining `memcpy` or
 `strlen`, is the point of lowering everything to mid together. Keep it.
@@ -230,6 +231,13 @@ Implement what is missing in every host the gates use, and test each new call.
 5. **Timing (reported, not gated):** `tools/bench/uu.sh`, kernels and real-world, before and after the switch. dlmalloc
    against our `malloc`, and musl's `printf` and `memcpy` against ours, may move the numbers either way. Explain any
    change over 5 %.
+   - **Measured (L5, `--workloads programs --rounds 5`, before at b6ffacb, after at 03b571e; various/libc-programs-*):**
+     - ctk-c's build (`ctkc`): within 2 % but cubic −68 % (musl's `acos`, `cos`, `pow`), nettle-sha256 +16 % (noisy)
+       and huffbench +5.4 %. musl's `memcpy` copies short blocks with a C loop, the old one always used
+       `memory.copy`; a hypothesis, not profiled.
+     - clang's (`ours`): CoreMark +5.1 %, whose functions are the same code before and after apart from call indices
+       and addresses (`llvm-objdump`, compared), so the module's layout; aha-mont64 and cubic build now (compiler-rt).
+     - Kernels are freestanding and were not run again.
 
 ## 9. Phases
 

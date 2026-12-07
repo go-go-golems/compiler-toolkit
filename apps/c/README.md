@@ -153,6 +153,22 @@ front end of every member, takes some seconds; it is kept on disk with the sysro
 `$CTK_THIRD_PARTY/ctk-c-libc-<key>/`, where the key is a hash of everything it depends on (the pinned release, the
 member list, the overlay and ctk-c's front end). A member's front end is kept for the life of the process.
 
+**What it costs** (CTK-018, on uu's reserved CPU: `tools/bench/uu.sh` and the ticket's scripts/12, against the old
+library at b6ffacb):
+
+| | old library | wasi-libc |
+|---|---:|---:|
+| hello world with `printf`: build, fresh process (same process again) | 0.78 s (0.22 s) | 2.22 s (0.60 s) |
+| its module: bytes, functions | 12,644, 44 | 34,902, 96 |
+| the index, built once (an empty `$CTK_THIRD_PARTY`) | – | about 12 s more |
+| SQLite's speedtest1: build, bytes | 12.5 s, 239,978 | 16.0 s, 248,964 |
+
+musl's printf brings more code than the old one did. The real-world workloads (CoreMark, Embench, zlib) run in ctk-c's
+build as before, within 2 %, except:
+- cubic is 68 % faster: its work is `acos`, `cos` and `pow`, now musl's.
+- nettle-sha256 is 16 % slower (a noisy cell) and huffbench 5 %. musl's `memcpy` copies short blocks with a C loop,
+  where the old library always used `memory.copy`; a hypothesis, not profiled.
+
 The system include path is the overlay's headers, then the sysroot's (`libc/sysroot.ts` lays wasi-libc's headers out
 as its build installs them, with one difference: `bits/float.h` is musl's own for an ABI where `long double` is
 `double`, arch/arm's, not wasm32's binary128 one), then ctk-c's freestanding headers ([`include/`](include)). With `long double` as `double`, musl's long double functions are

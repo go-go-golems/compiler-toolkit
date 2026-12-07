@@ -948,3 +948,89 @@ from Doom's rung, which lives on another branch.
 ### Remaining requirements and next action
 - L5: the "after" timing (running), scripts/12 (build time and size, before and after), the README's numbers;
   decision 2 is reported with its sizes.
+
+## Step 11: L5: timing, build time, size; the package question
+
+The timing went through `tools/bench/uu.sh`, on uu's reserved CPU, for the real-world workloads, before (b6ffacb) and
+after (03b571e). Kernels are freestanding, so the library cannot move them, and I didn't time them again. Build time
+and size came from scripts/11 under `tools/uu/timed.sh` (scripts/12), in the same two copies. Every change over 5 %
+is explained, one only as a hypothesis.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** L5: numbers recorded; decision 2 described for the user.
+**Inferred user intent:** know what the switch costs before deciding on the PR.
+**Commit (code):** 8b70c19 — "CTK-018 L5: timing of the real-world workloads before and after (tools/bench/uu.sh),
+build time and size (scripts/12) in various/"; this step's commit (README, design doc, tasks).
+
+### What I did
+- `tools/bench/uu.sh libc-before libc-programs-before --workloads programs --rounds 5`, from a detached worktree at
+  b6ffacb. Then the same from this tree as `libc-after`, while the full gate ran on the throughput CPUs.
+  - Clock 3791–3795 MHz in both runs; the other reserved CPUs at most 0.2 % and 1.5 % busy.
+  - Before: exit 1, "2 cell(s) failed": `ours` aha-mont64 and cubic, `lld: error: … undefined symbol: __multi3` (the
+    old reference had no compiler-rt). After: every cell's check passed.
+- **ctk-c's build (`ctkc`), median ms, before → after:**
+  - cubic 159 → 50.1 (−68 %).
+  - nettle-sha256 442 → 511~ (+16 %, noisy).
+  - huffbench 485 → 511 (+5.4 %).
+  - statemate 546 → 569 (+4.2 %), nbody 14.8 → 15.2.
+  - CoreMark 6251 → 6217; zbench 1861 → 1883. The rest within ±2 %.
+- **clang's (`ours`):**
+  - CoreMark 4432 → 4656 (+5.1 %).
+  - aha-mont64 and cubic now 859 and 310 ms. cubic's `long double` is binary128 in software there.
+  - The rest within ±2.5 %.
+- **Explanations.**
+  - cubic (libcubic.c) spends its time in `acos`, `cos`, `pow` and `sqrt`; with `long double` = `double` those are
+    musl's.
+  - nettle-sha256 and huffbench copy and clear with `memcpy`/`memset`. musl's `memcpy` uses `memory.copy` only above
+    `BULK_MEMORY_THRESHOLD` (ctk-c defines `__wasm_bulk_memory__`) and a C loop below it. The old library always
+    called `__builtin_memcpy`. A hypothesis; I didn't profile it.
+  - `ours` CoreMark: I fetched both `ours.wasm` from uu and disassembled them with `llvm-objdump-18 -d`. The core_*,
+    crc*, matrix_*, cmp_* and calc_func functions are identical (3853 lines; 0 differences once call indices and
+    `i32/i64.const` values are masked). So the +5.1 % is the module's layout (wasi-libc moves data and function
+    indices), not a library call.
+- **Build time and size** (scripts/11 via scripts/12; `various/libc-build-time-libc-{before,after}.json`).
+  - scripts/11 first failed on uu: `fatal: not a git repository` (uu.sh's copies have no .git). It now takes
+    `CTK_COMMIT`, which scripts/12 sets.
+  - hello: 778 ms for the first compile in a process and 220 ms again → 2213–2228 ms and 603–607 ms. The module is
+    12,644 B with 44 functions → 34,902 B with 96.
+  - hello with an empty `$CTK_THIRD_PARTY`: 14,538 ms, so the index and headers cost about 12.3 s, once.
+  - SQLite speedtest1: 12.5 s and 239,978 B → 16.0 s and 248,964 B. sqltest: 10.0 s and 230,941 B → 10.1 s and
+    240,243 B.
+- **Decision 2** (the package), measured on the laptop's `_third_party`. A published ctk-c would need the 874 member
+  sources (1.4 MB), the 106 headers in their include directories (0.2 MB), and the laid-out headers and index
+  (`ctk-c-libc-<key>`, 1.2 MB): about 2.8 MB uncompressed, against 30 MB for the extraction. The key hashes ctk-c's own
+  sources, which a published tree fixes, so a prebuilt index stays valid. Shipping needs only a default location. Not
+  built: the user decides at the PR. apps/c is `"private": true` today.
+- README ("What it costs"), design doc §5 and §8.5, tasks.md L5 ticked.
+
+### Why
+- Timing before and after on the same machine, same CPU, same rounds: the brief's measure of the switch.
+
+### What worked
+- Masking indices and constants in the disassembly separated "the code changed" from "the code moved".
+
+### What didn't work
+- The `git rev-parse` in scripts/11 on uu's copies, as above.
+
+### What I learned
+- The library's code size dominates a small program's build time now: lowering and optimizing 96 functions instead of
+  44, even with the members' front ends cached.
+
+### What was tricky to build
+- N/A.
+
+### What warrants a second pair of eyes
+- The memcpy explanation for nettle-sha256 and huffbench is unprofiled.
+
+### What should be done in the future
+- Build time: the members could be kept lowered (or optimized) rather than as front ends, if hello's 0.6 s matters.
+- `memcpy`: if the small-copy path matters, ctk-c could lower musl's C loop better (it is wasi-libc's code, not ours
+  to change).
+
+### Code review instructions
+- `various/libc-programs-{before,after}.md`, `various/libc-build-time-*.json`; scripts/11 and 12.
+
+### Technical details
+- The before worktree was `_third_party/ctk018-work/before` (detached at b6ffacb), removed after the runs. The uu
+  copies are `~/ctk-uu/libc-before`, `~/ctk-uu/libc-after` and `~/ctk-uu/libc` (Csmith).

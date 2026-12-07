@@ -85,6 +85,13 @@ never counted as passes.
    temporary files in the run's `tmp/`.
 8. **The end**: the copy, `work/` and `tmp/` are removed (`--keep` keeps them); logs and records come back to
    `tools/gate/out/runs/<id>/<host>/`; run directories older than 3 days are removed from the host.
+9. **A lost agent** (`reap.ts`): when the driver goes away (it stopped or crashed, or the connection dropped), the
+   agent's input ends: it stops its jobs and removes its copy. Only an agent killed outright (SIGKILL, the OOM killer)
+   cannot, so every agent registers in `<root>/gate-agents/<run>.json` (its pid, its directories, the process group of
+   every child), and every agent that starts on the host reaps the entries of agents that are gone: the processes of
+   their groups still running in their directories are killed, their copies removed. A driver that loses an agent says
+   so (`uu lost: the connection dropped (ssh exit 255) before the run ended; …`) and asks the host, through the same
+   agent command, what it left: nothing, or what it reaped now, or that the agent still runs and will clean up.
 
 ## Hosts (`hosts.ts`)
 
@@ -102,8 +109,10 @@ suites before they start, naming the path.
 `npm test` here: the unit tests (records, verdicts, the reporter's counting, packing, affected selection, the tree
 hash and the cache key), fault injection with fake runners (`test/fixtures/fake-runner.ts`: a runner that dies, one
 that writes nothing or garbage, a failing test, a count below expectation, a timeout whose grandchild must die,
-missing data, missing spec data, missing `node_modules`, an unreachable host, the driver going away; each must fail
-with a clear message) and one end-to-end quick run on this repository.
+missing data, missing spec data, missing `node_modules`, an unreachable host, the driver going away, an agent killed
+outright whose orphans must be reaped, a plan the agent cannot use; each must fail with a clear message) and one
+end-to-end quick run on this repository. `ttmp/2026/12/06/CTK-017--*/scripts/04-fault-demo.ts` prints these faults as
+the gate reports them.
 
 ## History
 

@@ -80,6 +80,12 @@ export interface Host {
 }
 
 /** what the driver sends the agent, one JSON line on stdin (stdin stays open: its end means the driver is gone) */
+/** what the driver asks an agent after losing one: reap the dead agents' leftovers on the host and say what remained */
+export interface ReapRequest {
+  schema: 'ctk-gate-reap/1';
+  root: string;
+}
+
 export interface Plan {
   schema: 'ctk-gate-plan/1';
   run: string;
@@ -134,6 +140,7 @@ export type AgentEvent =
   | { event: 'hello'; host: string; pid: number; toolchain: Toolchain }
   | { event: 'waiting'; holders: string[] }
   | { event: 'slot'; index: number; cpus: string; waitedMs: number }
+  | { event: 'leftovers'; reaped: string[]; running: string[] }
   | { event: 'prepare'; step: string; ok: boolean; ms: number; detail: string }
   | { event: 'start'; suite: string }
   | { event: 'end'; result: JobResult }

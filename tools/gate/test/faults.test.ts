@@ -149,6 +149,33 @@ test('missing node_modules fails every job before it starts', async () => {
   assert.match(run.hosts[0]!.prepare.map(p => p.detail).join(), /node_modules is missing/);
 });
 
+test('an agent killed outright: the host is reported lost, and what it left is reaped and said', async () => {
+  const run = await gate([fake('lost', 'orphan', { timeout: 10 })]);
+  assert.equal(run.verdict, 'fail');
+  const err = run.hosts[0]!.error!;
+  assert.match(err, /^fake lost: the agent was killed \(SIGKILL\) before the run ended/, err);
+  // the runner and its grandchild ran on in their own process group, in the run's copy: both killed, the copy removed
+  assert.match(err, /it left 2 stray process\(es\) killed, its copy removed now/, err);
+  const pid = Number(readFileSync(join(tmp, 'lost.pid'), 'utf8'));
+  for (let i = 0; i < 30 && alive(pid); i++) await new Promise(r => setTimeout(r, 100));
+  assert.ok(pid > 0 && !alive(pid), `the orphaned grandchild ${pid} is still alive`);
+  assert.ok(!existsSync(join(tmp, 'host', `gate-${run.id}`, 'tree')), 'the copy is still there');
+  assert.ok(!existsSync(join(tmp, 'host', 'gate-agents', `${run.id}.json`)), 'the dead agent is still registered');
+  assert.match(failures(run, 'lost').join('\n'), /lost on fake: not run: fake lost/);
+});
+
+test('a plan the agent cannot use is refused at once, saying why (it once waited for slots forever)', async () => {
+  const repo = fakeRepo();
+  const plan = { schema: 'ctk-gate-plan/1', run: 'bad', host: { name: 'fake', arch: 'x64', jobs: 4, slots: ['0-3'], env: {}, root: join(tmp, 'host') }, tree: repo, copy: false, dir: join(tmp, 'bad'), deps: 'none', suites: [], treeHash: null, noCache: true, commit: 'x', keep: false };
+  const agent = spawn(process.execPath, [join(repo, 'tools/gate/agent.ts')], { cwd: repo, stdio: ['pipe', 'pipe', 'ignore'] });
+  let stdout = '';
+  agent.stdout.on('data', (d: Buffer) => (stdout += d.toString()));
+  agent.stdin.write(`${JSON.stringify(plan)}\n`);
+  const code = await new Promise(res => agent.on('close', res));
+  assert.notEqual(code, 0);
+  assert.match(stdout, /"event":"fatal".*the plan's host.cores is not a list of CPU lists/);
+});
+
 test('an unreachable host fails its jobs, saying so', async () => {
   const run = await gate([fake('ok', 'ok')], host({ name: 'far', ssh: 'nobody@gate-test.invalid', root: '~/gate-test' }));
   assert.equal(run.verdict, 'fail');
@@ -188,4 +215,7 @@ test('when the driver goes away the agent stops its jobs, process groups and all
   assert.ok(Date.now() - t0 < 8000);
   for (let i = 0; i < 30 && alive(pid); i++) await new Promise(r => setTimeout(r, 100));
   assert.ok(!alive(pid), `the job's grandchild ${pid} survived the driver`);
+  // and it cleaned up after itself: its work and temporary directories, its entry for the reaper
+  assert.ok(!existsSync(join(dir, 'work')) && !existsSync(join(dir, 'tmp')));
+  assert.ok(!existsSync(join(tmp, 'host', 'gate-agents', 'gone.json')));
 });

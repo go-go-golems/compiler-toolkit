@@ -34,7 +34,7 @@ import { duration, markdown, summary } from './report.ts';
 import { affected as affectedBy, changedFiles, readWorkspaces, select, ticketReaders } from './select.ts';
 import { SUITES } from './suites.ts';
 import { TIERS } from './types.ts';
-import type { AgentEvent, Arch, Host, HostRun, JobResult, JobRun, Plan, Run, Suite, Tier, Verdict } from './types.ts';
+import type { AgentEvent, Arch, Host, HostRun, JobResult, JobRun, Plan, ReapRequest, Run, Suite, Tier, Verdict } from './types.ts';
 import { judge } from './verdict.ts';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -86,6 +86,40 @@ export function hostMap(tier: Tier, hosts: Record<string, Host>, names?: string[
   }
   for (const [arch, n] of Object.entries(TIER_HOSTS[tier === 'quick' ? 'quick' : 'remote'])) if (hosts[n!]) out[arch as Arch] = hosts[n!];
   return out;
+}
+
+/** after losing an agent: what it left on its host (its copy, its jobs' processes), removed now when its agent is gone */
+async function leftovers(host: Host, id: string, treeDir: string, ssh: string[] | null): Promise<string> {
+  // an agent whose input ended takes up to 3 s to stop its jobs and remove its copy
+  await new Promise(r => setTimeout(r, 4000));
+  if (!host.ssh && !existsSync(join(expand(treeDir), 'tools/gate/agent.ts')))
+    return 'it left nothing behind (its copy is gone, and it stops its jobs before removing it)';
+  const argv = ssh
+    ? [...ssh, host.ssh!, `${host.envFile ? `. ${safe(host.envFile, 'env file')} && ` : ''}cd ${safe(remote(treeDir), 'path')} && exec node tools/gate/agent.ts`]
+    : [process.execPath, join(expand(treeDir), 'tools/gate/agent.ts')];
+  const request: ReapRequest = { schema: 'ctk-gate-reap/1', root: host.root };
+  const r = spawnSync(argv[0]!, argv.slice(1), { input: `${JSON.stringify(request)}\n`, encoding: 'utf8', timeout: 60000, cwd: host.ssh ? undefined : expand(treeDir) });
+  const event = (r.stdout ?? '')
+    .split('\n')
+    .flatMap(l => {
+      try {
+        return [JSON.parse(l) as AgentEvent];
+      } catch {
+        return [];
+      }
+    })
+    .find(e => e.event === 'leftovers');
+  if (!event || event.event !== 'leftovers') {
+    if (host.ssh && r.status !== 255 && /No such file or directory/.test(r.stderr ?? ''))
+      return 'it left nothing behind (its copy is gone, and it stops its jobs before removing it)';
+    const why = (r.stderr || r.error?.message || `exit ${r.status}`).trim().split('\n').pop();
+    return `what it left could not be checked (${why}): an agent whose input ends stops its jobs and removes its copy; the next gate run on ${host.name} reaps what a killed one left`;
+  }
+  const mine = (l: string) => l.startsWith(`run ${id} `) || l.startsWith(`${id} `);
+  const reaped = event.reaped.find(mine);
+  if (reaped) return `it left ${reaped.slice(reaped.indexOf(': ') + 2)} now`;
+  if (event.running.some(mine)) return `its agent still runs there: it stops its jobs and removes its copy when it sees its input end`;
+  return 'it left nothing behind (no copy, no processes)';
 }
 
 interface HostOutcome {
@@ -212,12 +246,13 @@ async function driveHost(o: GateOptions, id: string, host: Host, suites: Suite[]
     if ('err' in end) throw new Error(`${argv[0]}: ${(end as { err: Error }).err.message}`);
     if (!done && !hr.error) {
       const last = stderr.trim().split('\n').slice(-3).join(' / ');
-      hr.error =
-        host.ssh && end.code === 255 && !hr.toolchain
-          ? `${host.name} unreachable: ${last || 'ssh exited 255'}`
-          : interrupted
-            ? 'interrupted'
-            : `the agent exited ${end.code ?? end.signal} before finishing${last ? `: ${last}` : ''} (${agentLog})`;
+      if (host.ssh && end.code === 255 && !hr.toolchain) hr.error = `${host.name} unreachable: ${last || 'ssh exited 255'}`;
+      else if (interrupted) hr.error = 'interrupted';
+      else {
+        // lost: say how, and what it left behind on the host
+        const how = host.ssh && end.code === 255 ? 'the connection dropped (ssh exit 255)' : end.signal ? `the agent was killed (${end.signal})` : `the agent exited ${end.code}`;
+        hr.error = `${host.name} lost: ${how} before the run ended${last ? ` (${last})` : ''}; ${await leftovers(host, id, treeDir, ssh)} (${agentLog})`;
+      }
     }
     // the logs and records come back (small), so the run's evidence is on this machine
     if (host.copy && hr.toolchain) {

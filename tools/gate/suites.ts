@@ -36,7 +36,7 @@ const TESTS: TestSpec[] = [
   // AArch64 runs two more native tests than x86-64 does (the a64 backend's own, which need an AArch64 machine)
   { ws: 'apps/wasm', expect: { 'checks-off': byArch({ x64: 255, arm64: 257 }), 'checks-on': byArch({ x64: 255, arm64: 257 }) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 1 },
   { ws: 'tools/bench', expect: { 'checks-off': at(4) } },
-  { ws: 'tools/gate', expect: { 'checks-off': at(29) }, minutes: 0.5 }, // 30 in a git checkout; a gate's copy skips the one that reads git
+  { ws: 'tools/gate', expect: { 'checks-off': at(31) }, minutes: 0.5 }, // 32 in a git checkout; a gate's copy skips the one that reads git
 ];
 
 const testSuites: Suite[] = TESTS.map(t => ({

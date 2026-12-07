@@ -10,6 +10,8 @@
 //   garbage  writes records that are not records
 //   nodata   fails as the spec runner does when its data is missing
 //   hang     starts a grandchild (its pid in PIDFILE) and sleeps: only a timeout ends it
+//   orphan   starts a grandchild (its pid in PIDFILE), kills its own agent with SIGKILL (as the OOM killer would), and
+//            sleeps: nothing of the agent's is left to stop it
 
 import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -49,6 +51,13 @@ switch (mode) {
     const g = spawn('sleep', ['1000'], { stdio: 'ignore' });
     writeFileSync(pidfile!, String(g.pid));
     console.log('hanging');
+    setInterval(() => {}, 1000);
+    break;
+  }
+  case 'orphan': {
+    const g = spawn('sleep', ['1000'], { stdio: 'ignore' });
+    writeFileSync(pidfile!, String(g.pid));
+    process.kill(process.ppid, 'SIGKILL');
     setInterval(() => {}, 1000);
     break;
   }

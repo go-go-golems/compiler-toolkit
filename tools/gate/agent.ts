@@ -20,11 +20,12 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { acquireSlot, Cores, pinSelf } from './lock.ts';
-import { killAll, spawnGroup, stopAll, tailOf } from './proc.ts';
+import { killAll, onSpawn, spawnGroup, stopAll, tailOf } from './proc.ts';
+import { reap, Registration } from './reap.ts';
 import { parseRunnerRecords } from './records.ts';
 import type { RunnerRecord } from './records.ts';
 import { runPacked, width } from './schedule.ts';
-import type { AgentEvent, JobResult, Plan, Suite, Toolchain } from './types.ts';
+import type { AgentEvent, JobResult, Plan, ReapRequest, Suite, Toolchain } from './types.ts';
 import { judge } from './verdict.ts';
 
 const REPORTER = join(dirname(fileURLToPath(import.meta.url)), 'reporter.ts');
@@ -132,7 +133,7 @@ async function provision(tree: string, root: string, env: NodeJS.ProcessEnv, log
 
 async function main(): Promise<number> {
   const out = (e: AgentEvent) => process.stdout.write(`${JSON.stringify(e)}\n`);
-  const plan = await new Promise<Plan>((res, rej) => {
+  const request = await new Promise<Plan | ReapRequest>((res, rej) => {
     let buf = '';
     const onData = (d: Buffer) => {
       buf += d.toString('utf8');
@@ -140,7 +141,7 @@ async function main(): Promise<number> {
       if (nl < 0) return;
       process.stdin.off('data', onData);
       try {
-        res(JSON.parse(buf.slice(0, nl)) as Plan);
+        res(JSON.parse(buf.slice(0, nl)) as Plan | ReapRequest);
       } catch (e) {
         rej(new Error(`the plan is not JSON: ${(e as Error).message}`));
       }
@@ -148,8 +149,32 @@ async function main(): Promise<number> {
     process.stdin.on('data', onData);
     process.stdin.on('end', () => rej(new Error('stdin ended before a plan')));
   });
-  if (plan.schema !== 'ctk-gate-plan/1') throw new Error(`unknown plan schema ${String(plan.schema)}`);
-  // the driver is gone when stdin ends: stop everything
+  // a reap request (the driver, after losing an agent): what dead agents left on this host, removed
+  if (request.schema === 'ctk-gate-reap/1') {
+    out({ event: 'leftovers', ...reap(expand(request.root)) });
+    return 0;
+  }
+  if (request.schema !== 'ctk-gate-plan/1') throw new Error(`unknown plan schema ${String((request as { schema: unknown }).schema)}`);
+  const plan = request;
+  // a plan from another version of the gate, or written by hand, must not leave the agent waiting for nothing
+  const h = plan.host;
+  if (!Array.isArray(h.cores) || !h.cores.length || !h.cores.every(c => typeof c === 'string' && /^[\d,-]+$/.test(c)))
+    throw new Error(`the plan's host.cores is not a list of CPU lists: ${JSON.stringify(h.cores)}`);
+  if (!Number.isInteger(h.slots) || h.slots < 1) throw new Error(`the plan's host.slots is not a count of runs: ${JSON.stringify(h.slots)}`);
+  const root = expand(plan.host.root);
+  const dir = expand(plan.dir);
+  const tree = resolve(expand(plan.tree));
+  // the end of the run, however it ends: its copy and its work and temporary directories go (logs and records stay),
+  // and so does its entry for the reaper
+  let registration: Registration | null = null;
+  const cleanup = () => {
+    if (!plan.keep) {
+      if (plan.copy) rmSync(tree, { recursive: true, force: true });
+      for (const d of ['work', 'tmp']) rmSync(join(dir, d), { recursive: true, force: true });
+    }
+    registration?.remove();
+  };
+  // the driver is gone when stdin ends (it stopped, crashed, or its connection dropped): stop everything and leave
   let gone = false;
   process.stdin.on('end', () => {
     gone = true;
@@ -158,8 +183,12 @@ async function main(): Promise<number> {
     setTimeout(() => process.exit(3), 3000).unref();
   });
   process.stdin.resume();
-  // however the agent ends (a crash, the driver's pipe closing under a write), no job outlives it
-  process.on('exit', killAll);
+  // however the agent ends (its driver gone, a crash, the driver's pipe closing under a write), no job outlives it
+  // and its copy goes; only SIGKILL skips this, and the next agent on the host reaps what it left (reap.ts)
+  process.on('exit', () => {
+    killAll();
+    cleanup();
+  });
   process.stdout.on('error', () => {
     gone = true;
     stopAll();
@@ -172,11 +201,10 @@ async function main(): Promise<number> {
     });
 
   const t0 = Date.now();
-  const root = expand(plan.host.root);
-  const dir = expand(plan.dir);
-  const tree = resolve(expand(plan.tree));
   for (const d of ['logs', 'records', 'work', 'tmp']) mkdirSync(join(dir, d), { recursive: true });
   if (plan.copy) writeFileSync(join(dir, '.ctk-gate-run'), `${plan.run}\n`);
+  registration = new Registration(root, { run: plan.run, pid: process.pid, dir, tree, copy: plan.copy, groups: [], started: new Date().toISOString() });
+  onSpawn(pgid => registration?.add(pgid));
   // every job's temporary files in the run's own directory, removed with it
   const env: NodeJS.ProcessEnv = { ...process.env, CTK_COMMIT: plan.commit, CTK_GATE_RUN: plan.run, TMPDIR: join(dir, 'tmp') };
   // a gate started from a test (the gate's own tests, run by a gate) must not hand node:test's child-process context
@@ -185,6 +213,12 @@ async function main(): Promise<number> {
   for (const [k, v] of Object.entries(plan.host.env)) env[k] = expand(v);
   const tc = toolchain(env);
   out({ event: 'hello', host: plan.host.name, pid: process.pid, toolchain: tc });
+  // what agents killed outright left on this host
+  {
+    const t = Date.now();
+    const r = reap(root, plan.run);
+    if (r.reaped.length) out({ event: 'prepare', step: 'leftovers', ok: true, ms: Date.now() - t, detail: r.reaped.join('; ') });
+  }
 
   // 2. the cache
   const results: JobResult[] = [];
@@ -204,10 +238,7 @@ async function main(): Promise<number> {
   }
   const finish = () => {
     // 6. clean up: the copy, the work and temporary directories (logs and records stay)
-    if (!plan.keep) {
-      if (plan.copy) rmSync(tree, { recursive: true, force: true });
-      for (const d of ['work', 'tmp']) rmSync(join(dir, d), { recursive: true, force: true });
-    }
+    cleanup();
     out({ event: 'done', ms: Date.now() - t0 });
     return 0;
   };

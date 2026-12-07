@@ -23,6 +23,12 @@ export interface Group {
 }
 
 const live = new Set<Group>();
+let spawned: ((pgid: number) => void) | null = null;
+
+/** call `fn` with the process group of every child started from now on (the agent records them for a reaper) */
+export function onSpawn(fn: (pgid: number) => void): void {
+  spawned = fn;
+}
 
 /** stop every group still running (on SIGINT, SIGTERM, or when the driver is gone): SIGTERM, SIGKILL after 2 s */
 export function stopAll(): void {
@@ -52,6 +58,7 @@ export function spawnGroup(argv: string[], o: { cwd: string; env: NodeJS.Process
   let killTimer: NodeJS.Timeout | undefined;
   const child = spawn(argv[0]!, argv.slice(1), { cwd: o.cwd, env: o.env, detached: true, stdio: [o.stdin ?? 'ignore', fd, fd] });
   if (typeof fd === 'number') closeSync(fd);
+  if (child.pid) spawned?.(child.pid);
   const g: Group = {
     pid: child.pid,
     done: new Promise<Exit>(res => {

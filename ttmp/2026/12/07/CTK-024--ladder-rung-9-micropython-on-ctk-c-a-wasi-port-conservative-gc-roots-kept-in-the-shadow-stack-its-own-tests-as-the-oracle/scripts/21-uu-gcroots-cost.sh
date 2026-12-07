@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 21-uu-gcroots-cost.sh — CTK-024: what -fgc-roots costs. On uu, in the copy tools/bench/uu.sh made (~/ctk-uu/NAME, run
-# that first: the same tree), builds ctk-c's micropython-nothrow twice (with the manifest's -fgc-roots=gc_collect, and
+# that first: the same tree), builds (the harness's run: mid, then the native module) ctk-c's micropython-nothrow twice (with the manifest's -fgc-roots=gc_collect, and
 # without it) on the throughput CPUs, then times both under tools/uu/timed.sh on the reserved CPU: its perfbench
 # workload (16 of tests/perf_bench), ROUNDS rounds alternating the two builds. micropython-nothrow never collects, so
 # the build without roots is correct too and the difference is the stores alone. Results:
@@ -20,8 +20,8 @@ script='
   m=apps/c/realworld/micropython
   for f in port bench nothrow tests genhdr.ts; do ln -s "$PWD/$m/$f" "$w/manifests/micropython/$f"; done
   python3 -I -c "import json,sys; m=json.load(open(sys.argv[1])); m[\"flags\"]=[f for f in m[\"flags\"] if not f.startswith(\"-fgc-roots\")]; json.dump(m,open(sys.argv[2],\"w\"))" $m/manifest.json "$w/manifests/micropython/manifest.json"
-  (cd apps/c && $n realworld/realworld.ts build micropython --programs micropython-nothrow --no-reference --work "$w/roots" > "$w/build-roots.txt" 2>&1)
-  (cd apps/c && $n realworld/realworld.ts build micropython --programs micropython-nothrow --no-reference --work "$w/noroots" --manifests "$w/manifests" > "$w/build-noroots.txt" 2>&1)
+  (cd apps/c && $n realworld/realworld.ts run micropython --programs micropython-nothrow --no-reference --work "$w/roots" > "$w/build-roots.txt" 2>&1 || true)
+  (cd apps/c && $n realworld/realworld.ts run micropython --programs micropython-nothrow --no-reference --work "$w/noroots" --manifests "$w/manifests" > "$w/build-noroots.txt" 2>&1 || true)
   host=$PWD/apps/c/out/native/ctkc-wasi
   root=$w/root; mkdir -p "$root/tests"
   cp -r "$CTK_THIRD_PARTY/micropython-1.29.0/micropython-1.29.0/tests/perf_bench" "$root/tests/"

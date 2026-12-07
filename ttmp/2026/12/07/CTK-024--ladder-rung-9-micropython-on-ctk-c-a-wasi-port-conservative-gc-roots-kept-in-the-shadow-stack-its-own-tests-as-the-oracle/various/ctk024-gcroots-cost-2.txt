@@ -1,0 +1,19 @@
+before: load 24.56 24.05 18.70; cpu 15 at 3794 MHz; 2026-12-07T11:49:31-05:00
+1 roots 1101 ms
+1 noroots 958 ms
+2 roots 1108 ms
+2 noroots 967 ms
+3 roots 1089 ms
+3 noroots 955 ms
+4 roots 1103 ms
+4 noroots 976 ms
+5 roots 1110 ms
+5 noroots 975 ms
+6 roots 1102 ms
+6 noroots 963 ms
+7 roots 1088 ms
+7 noroots 973 ms
+after: load 23.82 23.91 18.74; 2026-12-07T11:49:46-05:00; 15 s; exit 0
+other reserved CPUs during the run: cpu12 3.5% cpu13 0.1% cpu14 0.1% cpu28 0.0% cpu29 0.0% cpu30 0.0% cpu31 0.2% 
+cpu 15 clock: 3794 MHz before, 3794 MHz after
+same output

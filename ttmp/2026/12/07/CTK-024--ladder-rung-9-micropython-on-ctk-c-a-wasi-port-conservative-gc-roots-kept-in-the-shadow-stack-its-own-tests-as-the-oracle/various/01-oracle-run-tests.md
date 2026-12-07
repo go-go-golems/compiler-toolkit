@@ -3,6 +3,7 @@
 From scripts/20-reproduce.sh (2026-12-07, laptop, code at 08e6c30): 347 .py tests with a .exp in basics, micropython, misc, extmod, float, import, io, stress, unicode, cmdline. Classified by scripts/13-classify.py. Without -fgc-roots, under the stress, run-tests.py stops at its platform probe: `ValueError: cannot detect platform: b'CRASH'`, and the harness's micropython-gcstress runs fail 191 of 191.
 
 | build | tests | pass | fail | skip | flaky (ignored) |
+| build | tests | pass | fail | skip | flaky (ignored) |
 |---|---|---|---|---|---|
 | gcc -O2 (reference) | 347 | 211 | 14 | 121 | 1 |
 | ctk-c | 347 | 210 | 15 | 121 | 1 |
@@ -13,10 +14,10 @@ From scripts/20-reproduce.sh (2026-12-07, laptop, code at 08e6c30): 347 .py test
 | test | class |
 |---|---|
 | basics/memoryview_slice_size.py | gcc's build only: 64-bit: on x86-64 slicing a memoryview past 2**56 gives no OverflowError in this port's configuration (the wasm32 builds take the test's 32-bit branch and pass) |
-| cmdline/cmd_showbc.py | missing port feature: the unix port's command line |
-| cmdline/cmd_showbc_const.py | missing port feature: the unix port's command line |
-| cmdline/cmd_showbc_opt.py | missing port feature: the unix port's command line |
-| cmdline/cmd_verbose.py | missing port feature: the unix port's command line |
+| cmdline/cmd_showbc.py | missing port feature: with -v the unix port prints a memory report at exit (mp_micropython_mem_info); ours does not |
+| cmdline/cmd_showbc_const.py | missing port feature: with -v the unix port prints a memory report at exit (mp_micropython_mem_info); ours does not |
+| cmdline/cmd_showbc_opt.py | missing port feature: with -v the unix port prints a memory report at exit (mp_micropython_mem_info); ours does not |
+| cmdline/cmd_verbose.py | missing port feature: with -v the unix port prints a memory report at exit (mp_micropython_mem_info); ours does not |
 | cmdline/repl_autocomplete.py | missing port feature: a REPL (the port has none: a WASI command has no terminal) |
 | cmdline/repl_autocomplete_underscore.py | missing port feature: a REPL (the port has none: a WASI command has no terminal) |
 | cmdline/repl_autoindent.py | missing port feature: a REPL (the port has none: a WASI command has no terminal) |
@@ -31,10 +32,10 @@ From scripts/20-reproduce.sh (2026-12-07, laptop, code at 08e6c30): 347 .py test
 
 | test | class |
 |---|---|
-| cmdline/cmd_showbc.py | missing port feature: the unix port's command line |
-| cmdline/cmd_showbc_const.py | missing port feature: the unix port's command line |
-| cmdline/cmd_showbc_opt.py | missing port feature: the unix port's command line |
-| cmdline/cmd_verbose.py | missing port feature: the unix port's command line |
+| cmdline/cmd_showbc.py | missing port feature: with -v the unix port prints a memory report at exit (mp_micropython_mem_info); ours does not |
+| cmdline/cmd_showbc_const.py | missing port feature: with -v the unix port prints a memory report at exit (mp_micropython_mem_info); ours does not |
+| cmdline/cmd_showbc_opt.py | missing port feature: with -v the unix port prints a memory report at exit (mp_micropython_mem_info); ours does not |
+| cmdline/cmd_verbose.py | missing port feature: with -v the unix port prints a memory report at exit (mp_micropython_mem_info); ours does not |
 | cmdline/repl_autocomplete.py | missing port feature: a REPL (the port has none: a WASI command has no terminal) |
 | cmdline/repl_autocomplete_underscore.py | missing port feature: a REPL (the port has none: a WASI command has no terminal) |
 | cmdline/repl_autoindent.py | missing port feature: a REPL (the port has none: a WASI command has no terminal) |
@@ -53,10 +54,10 @@ Passing here, failing on gcc: basics/memoryview_slice_size.py: 64-bit: on x86-64
 
 | test | class |
 |---|---|
-| cmdline/cmd_showbc.py | missing port feature: the unix port's command line |
-| cmdline/cmd_showbc_const.py | missing port feature: the unix port's command line |
-| cmdline/cmd_showbc_opt.py | missing port feature: the unix port's command line |
-| cmdline/cmd_verbose.py | missing port feature: the unix port's command line |
+| cmdline/cmd_showbc.py | missing port feature: with -v the unix port prints a memory report at exit (mp_micropython_mem_info); ours does not |
+| cmdline/cmd_showbc_const.py | missing port feature: with -v the unix port prints a memory report at exit (mp_micropython_mem_info); ours does not |
+| cmdline/cmd_showbc_opt.py | missing port feature: with -v the unix port prints a memory report at exit (mp_micropython_mem_info); ours does not |
+| cmdline/cmd_verbose.py | missing port feature: with -v the unix port prints a memory report at exit (mp_micropython_mem_info); ours does not |
 | cmdline/repl_autocomplete.py | missing port feature: a REPL (the port has none: a WASI command has no terminal) |
 | cmdline/repl_autocomplete_underscore.py | missing port feature: a REPL (the port has none: a WASI command has no terminal) |
 | cmdline/repl_autoindent.py | missing port feature: a REPL (the port has none: a WASI command has no terminal) |

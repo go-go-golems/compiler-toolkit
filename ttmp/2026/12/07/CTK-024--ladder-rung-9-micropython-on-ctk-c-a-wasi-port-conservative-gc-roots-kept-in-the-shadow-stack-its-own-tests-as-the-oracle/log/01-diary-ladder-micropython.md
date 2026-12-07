@@ -482,3 +482,129 @@ contract, not the pass's bug, but it is now stated and followed.
 
 ### Technical details
 - Harness logs: `/tmp/mpy-all4.txt` (laptop, this session).
+
+## Step 8: The merge of CTK-025, the docs, the final oracle run, and the timing on uu
+
+The coordinator: "PR #20 (CTK-025) is merged; main is now e822d43. Please merge `origin/main` into your branch at your
+next coherent point. … Put your rung's documentation in `apps/c/docs/testing.md` (the ladder section), and the
+GC-roots mode's in `apps/c/docs/internals.md`, not the README. Your gate base becomes e822d43. Note the merge in your
+diary." Merged as bdf1449 with no conflict (the earlier resolution of index.ts's imports was recorded by rerere);
+lower.ts's setjmp change landed in `src/lower/lower.ts`. Then the final reproduction run and the timed workloads.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1; the coordinator's message is quoted above.
+**Assistant interpretation:** follow main's new layout; document where the coordinator says; finish timing.
+**Inferred user intent:** a branch that merges cleanly into the reorganized apps/c, with docs where readers look.
+**Commit (code):** bdf1449 — merge of origin/main e822d43; cc1cbcf — "After CTK-025's move: … imports …; docs"
+
+### What I did
+- Fixed imports after the move: `test/gcroots.test.ts` (src/run/interp.ts, rv32emu.ts, native.ts) and CTK-011's
+  `40-csmith.ts` (src/run/*, src/lower/lower.ts), which CTK-025 had not touched.
+- Docs: `docs/language.md` (setjmp after a comma, `-fgc-roots`), `docs/internals.md` (a "GC roots" section),
+  `docs/testing.md` (MicroPython in the ladder, the gate's counts table).
+- `scripts/20-reproduce.sh` on the final code (08e6c30): gcc 211 / 14 / 121, ctk-c 210 / 15 / 121, ctk-c under the
+  GC stress 209 / 16 / 121, `unexplained failures: 0`; without -fgc-roots `ValueError: cannot detect platform:
+  b'CRASH'` and the harness's gcstress runs fail 191 of 191. `various/01-oracle-run-tests.md`.
+- `tools/bench/uu.sh ctk024-bench ctk024-micropython-1 --workloads micropython --rounds 5` (commit 08e6c30; clock
+  3793-3795 MHz; other reserved CPUs at most 0.5 % busy): `various/ctk024-micropython-1.{json,md,csv,state.txt}`.
+
+### Why
+- The timing table needs a build clang→wasm32 can run: micropython-nothrow (Step 5).
+
+### What worked
+- Medians of 5 rounds, ms (ratio to clang -O2):
+
+  | workload | clang -O2 | gcc -O2 | clang→wasm32→ours | ctk-c |
+  |---|---:|---:|---:|---:|
+  | micropython (GC on, 3 repetitions) | 1980 | 1835 (0.93) | – (setjmp: Wasm EH) | 3927 (1.98) |
+  | micropython-nothrow (no setjmp, no collection, 1 repetition) | 727 | 693 (0.95) | 935 (1.29) | 1031 (1.42) |
+
+### What didn't work
+- Checking the Csmith script's imports, I ran `node … 40-csmith.ts --help`: the script has no --help and started a
+  batch (default 100 seeds, 4 jobs) in its default work directory, the shared `_fuzz/csmith` beside the worktrees. I
+  stopped it after seed 36 or so, removed the four seed directories it had left (seed-30 to seed-33, all created
+  11:34 today) and the 29 lines it had appended to `_fuzz/csmith/verdicts.jsonl` (those naming this worktree; a copy
+  of the file before the removal is /tmp/verdicts-backup.jsonl). Nothing older was touched.
+- `uu.sh` exits 1 because the micropython cell of `ours` cannot build (`malformed section id`), as expected.
+
+### What I learned
+- ctk-c is 1.42× clang on micropython-nothrow and 1.98× on micropython: the difference is what nothrow leaves out,
+  the setjmp machinery (a test after every call that may unwind, which in MicroPython is nearly every call) and
+  collection (the roots' stores remain in both; scripts/21 times them alone).
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- micropython-nothrow is not the tested configuration (no exceptions, no GC): it is a timing configuration only.
+
+### What should be done in the future
+- Wasm EH in ctk-backend, for a reference build of the real configuration.
+
+### Code review instructions
+- `apps/c/docs/{language,internals,testing}.md`; `various/ctk024-micropython-1.md`.
+
+### Technical details
+- The bench run reports `**1 cell(s) failed**: micropython/micropython ours host (malformed section id)`.
+
+## Step 9: The full gate, Csmith, the cost of -fgc-roots, and what is left
+
+The closing checks. The full gate passed on HEAD f0dae72 (the branch with main e822d43 merged), Csmith found nothing
+with or without `-fgc-roots`, and the pass's cost was timed alone on uu's reserved CPU.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1 ("At the end run one `npm run gate -- full`, plus Csmith if the compiler or
+optimizer changed.")
+**Assistant interpretation:** the final validation, and the timing of the pass.
+**Inferred user intent:** a branch ready to review, with its costs known.
+**Commit (code):** this step's commit — gate minutes for micropython 8, the ticket's results
+
+### What I did
+- `npm run gate -- full`: `gate full: PASS: 45 jobs on uu, bling, 101 records, 434996 passed, 9316 skipped; 19 min 04 s;
+  tree e94b38b51d99 (HEAD f0dae72)`; `realworld/micropython/native` and `realworld-rt/micropython/native`: native 387
+  (4 known failures), ref 2, about 10 minutes each under the full gate's load (the suite's minutes: 5 → 8).
+  `various/gate-full-f0dae72.md`.
+- Csmith on uu (CTK-011's 40-csmith.ts, natively, 400 seeds each):
+  - plain, seeds 60000-60399 (8db6d39 + the port changes): `400 generated, 73 discarded, 327 agreed, 0 differed,
+    0 UBError, 0 crashed, 0 refused, 0 timed out`;
+  - `CTK_CSMITH_GC_ROOTS=1` (-fgc-roots, every call), seeds 61000-61399 with the first pass: 340 agreed, 0 differed;
+    seeds 62000-62399 with the own-frame fix: 337 agreed, 0 differed; seeds 63000-63399 on the final tree (f0dae72):
+    `400 generated, 60 discarded, 340 agreed, 0 differed, 0 UBError, 0 crashed, 0 refused, 0 timed out`.
+- `scripts/21-uu-gcroots-cost.sh ctk024-bench ctk024-gcroots-cost-2 7`: micropython-nothrow with roots 1088-1110 ms
+  (median 1102), without 955-976 (967): +14 %; identical outputs. The first attempt failed with `ctkc-wasi: dlopen:
+  …/micropython-nothrow/ctkc.so: cannot open shared object file` (the harness's `build` makes the mid only; `run`
+  makes the native module): the script now uses `run`.
+- 13-classify.py names the four shared cmdline failures precisely: with `-v` the unix port prints a memory report at
+  exit (`mp_micropython_mem_info`), ours does not.
+
+### Why
+- The brief's closing gate and Csmith; the cost belongs with the design.
+
+### What worked
+- Everything above; `various/02-timing.md` has the tables.
+
+### What didn't work
+- See the dlopen failure above.
+
+### What I learned
+- On this workload the pass costs 14 %; setjmp's unwinding tests and the collector account for most of the rest of
+  ctk-c's gap between micropython (1.98× clang) and micropython-nothrow (1.42×).
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- The benchmark dashboard artifact was not updated by this agent: the CSV is `various/ctk024-micropython-1.csv`.
+
+### What should be done in the future
+- The optional PicoCalc run was not attempted. The firmware's WASI table (apps/wasm/p4/host/wasi.ts) lacks five
+  functions MicroPython imports (fd_readdir, fd_sync, fd_tell, path_filestat_get, poll_oneoff); `-c 'print(…)'` might not
+  call them.
+- A `-v` memory report in main.c would close the last four shared cmdline failures.
+- Fewer clearing stores (a dataflow over the area), Wasm EH in ctk-backend.
+
+### Code review instructions
+- Start with the design doc §3 and §6, then `packages/mid/src/opt/gcroots.ts` and `apps/c/test/gcroots.test.ts`.
+
+### Technical details
+- Gate run record: `tools/gate/out/runs/ladder-mpy-20261207-163631-4dae.json`.

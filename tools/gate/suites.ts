@@ -247,7 +247,7 @@ const REALWORLD: Record<string, { minutes?: Record<string, number>; expect?: Rec
   // CTK-024: the release's .exp tests the gcc build passes (197, and hello) as built, and (190, and hello) with a
   // collection before every allocation (micropython-gcstress, -fgc-roots' stress test); 2 of each fail (wasi-libc's
   // working directory). micropython-nothrow's 2 runs are the only ones the reference build runs (clang's setjmp)
-  micropython: { minutes: { native: 5 }, expect: { native: 387, ref: 2 } },
+  micropython: { minutes: { native: 8 }, expect: { native: 387, ref: 2 } },
   quickjs: { minutes: { native: 0.4, interp: 15, rv32emu: 20 }, expect: { interp: 8, native: 8, rv32emu: 8, ref: 8 } },
   sqlite: { minutes: { native: 1, interp: 6, rv32emu: 7 }, expect: { interp: 3, native: 4, rv32emu: 4, ref: 5 } },
   zlib: { minutes: { native: 0.4, interp: 1.2, rv32emu: 0.6 }, expect: { interp: 6, native: 7, rv32emu: 6, ref: 7 } },

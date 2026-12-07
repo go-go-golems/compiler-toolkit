@@ -198,3 +198,17 @@ It never collects, so both builds are correct and the difference is the stores a
 gc_collect are the same: the reach is static).
 
 Results: §6 and `various/`.
+
+## 6. Results
+
+- **Oracle** (`various/01-oracle-run-tests.md`; upstream's run-tests.py, 347 tests with a `.exp`): gcc -O2 211 pass,
+  14 fail, 121 skip; ctk-c 210, 15, 121; ctk-c with a collection per allocation 209, 16, 121. No failure unexplained:
+  the shared ones are port features (no REPL: 9; the unix port's memory report at exit with -v: 4), ctk-c's two are wasi-libc's
+  working directory, the stress build's third a TIMEOUT; gcc's own one is 64-bit. Without `-fgc-roots` the stress build
+  crashes before run-tests.py can start, and the harness's 191 stress runs all fail.
+- **Gate** `realworld/micropython/native`: 387 of 391 runs natively, 2 on the reference.
+- **Timing** (`various/02-timing.md`, uu's reserved CPU): ctk-c 1.98× clang -O2 on `micropython`, 1.42× on
+  `micropython-nothrow`, where clang→wasm32→ours is 1.29× and gcc 0.95×. `-fgc-roots` costs 14 % (967 → 1102 ms).
+- **Fixes with their tests:** setjmp after a comma (lower.ts; test/sjlj/comma.c); keepGcRoots' own frame
+  (test/gcroots/inlined-frame.c) and the clearing of unused words (list.c's dead_freed).
+

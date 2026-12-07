@@ -43,6 +43,8 @@ def parse(path):
 def port_class(t):
     if t.startswith("cmdline/repl_"):
         return "missing port feature: a REPL (the port has none: a WASI command has no terminal)"
+    if t.startswith("cmdline/cmd_showbc") or t == "cmdline/cmd_verbose.py":
+        return "missing port feature: with -v the unix port prints a memory report at exit (mp_micropython_mem_info); ours does not"
     if t.startswith("cmdline/"):
         return "missing port feature: the unix port's command line"
     return "fails on the gcc build too: the port's configuration"

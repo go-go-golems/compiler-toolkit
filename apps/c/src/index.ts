@@ -15,7 +15,7 @@ import type { Token } from './lex.ts';
 import { link } from './link.ts';
 import type { LinkInput } from './link.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
-import { optimizeMid, verifyMid } from '@go-go-golems/ctk-mid';
+import { optimizeMid, removeDeadFunctions, verifyMid } from '@go-go-golems/ctk-mid';
 import { emitWasmModule, encode } from '@go-go-golems/ctk-wasm';
 import type { MidProgram } from './lower.ts';
 
@@ -145,6 +145,8 @@ export function compileProgram(inputs: SourceFile[], opts: CompileOptions = {}):
       skip: env['CTK_OPT_SKIP']?.split(','),
       functions: funcs?.length === 2 ? [funcs[0]!, funcs[1]!] : undefined,
     });
+    // the functions every call of which was inlined, and the others nothing reaches
+    removeDeadFunctions(program.module, program.ir);
     if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
   }
   const first = users[0];

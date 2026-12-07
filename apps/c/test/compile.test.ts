@@ -232,7 +232,8 @@ test('goto is a jump: a loop written with goto is a loop of blocks, with no disp
       return s;
     }
     int main(void) { return f(10) == 45 && f(20) == -105 && f(0) == 0; }`;
-  const r = c(src, { check: true });
+  // the lowering (the optimizer inlines f into main, and f goes)
+  const r = c(src, { check: true, optimize: false });
   const f = r.program.ir.fn('f');
   assert.equal(f.values('switch').length, 0, 'no dispatch');
   // the label `again` is the loop's header: a block with parameters for i and s, entered from the entry and from the
@@ -272,7 +273,7 @@ test('a variable declared without an initializer starts anew at its declaration:
       return s;
     }
     int main(void) { int k[4] = { 1, 0, 1, 1 }; double d[4] = { 1, 2, 4, 8 }; return f(4, k, d) == 13; }`;
-  const r = c(src, { check: true });
+  const r = c(src, { check: true, optimize: false });
   const f = r.program.ir.fn('f') as any;
   const order = new Map((f.blocks as any[]).map((b, i) => [b, i]));
   const heads = (f.blocks as any[]).filter(h => (h.preds as any[]).some(p => order.get(p)! >= order.get(h)!));
@@ -307,7 +308,7 @@ test('a dense switch is one mid switch (a jump table), also in a function with g
       static const unsigned char r[] = {2, 1, 6, 10};
       return vm(p) == -4 && vm(q) == -1 && vm(r) == 1007 ? 0 : 1; /* gcc: -4 -1 1007 */
     }`;
-  const r = c(src, { check: true });
+  const r = c(src, { check: true, optimize: false });
   const f = r.program.ir.fn('vm');
   const switches = f.values('switch');
   assert.equal(switches.length, 1);
@@ -317,13 +318,19 @@ test('a dense switch is one mid switch (a jump table), also in a function with g
 });
 
 test('volatile and restrict stay on types; a volatile local lives in the frame, each access a load or a store', () => {
-  const r = c(`int f(int *restrict p) { volatile int i = 0; i++; return i + *p; }
-    int main(void) { int x = 4; return f(&x); }`);
+  const src = `int f(int *restrict p) { volatile int i = 0; i++; return i + *p; }
+    int main(void) { int x = 4; return f(&x); }`;
+  const r = c(src, { optimize: false });
   const f = r.program.ir.fn('f');
   // i++ reads i once, `return i` reads it again, and *p
   assert.equal(f.values('i32.load').length, 3);
   assert.equal(f.values('i32.store').length, 2);
   assert.equal(run(r.program).code, 5);
+  // optimized (f inlined into main): every access to i stays
+  const o = c(src).program;
+  const vol = (k: string) => o.ir.fn('main').values(k).filter((v: any) => v.attrs.volatile).length;
+  assert.deepEqual([vol('i32.load'), vol('i32.store')], [2, 2]);
+  assert.equal(run(o).code, 5);
   const fn = r.unit.funcs.find(g => g.sym.name === 'f')!;
   const p = fn.params[0].type;
   assert.ok(p.k === 'ptr' && p.restrict && !p.to.volatile);

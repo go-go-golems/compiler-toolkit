@@ -7,8 +7,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue } from '@go-go-golems/compiler-toolkit';
-import { Mid, Trap, UBError, gvnFunction, inlineCalls, licmFunction, optimizeMid, simplifyFunction, srFunction, treFunction, typedParams, verifyMid } from '@go-go-golems/ctk-mid';
-import type { MidGlobal, MidRuntime, MidType, ModuleMeta } from '@go-go-golems/ctk-mid';
+import { Mid, Trap, UBError, gvnFunction, inlineCalls, licmFunction, optimizeMid, removeDeadFunctions, simplifyFunction, srFunction, treFunction, typedParams, verifyMid } from '@go-go-golems/ctk-mid';
+import type { MidGlobal, MidRuntime, MidType, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
 
 type V = AnyValue;
 
@@ -269,6 +269,32 @@ test('inline: a callee that had two calls inlined is copied whole (the spec suit
   );
   const opt = differential(mod, [[256, 0x12345678], [300, -2]], m => void inlineCalls(m, { selfLevels: 0 }));
   assert.equal(count(fnOf(opt), 'call'), 0);
+});
+
+// ------------------------------------------------------------------ dead functions
+
+test('dead functions: what no export, table or live call reaches goes, and the rest is renumbered', () => {
+  // f (exported) calls g, g calls k; t is only in the table; h and u (which calls k) nothing reaches
+  const leaf = (name: string, k: number): FnSpec => ({ name, params: ['i32'], results: ['i32'], body: (b, x) => b.ret(b['i32.add'](x, b['i32.const'](k))) });
+  const caller = (name: string, callee: number, k: number): FnSpec => ({
+    name, params: ['i32'], results: ['i32'],
+    body: (b, x) => b.ret(b['i32.mul'](b.call(x, { func: callee, ty: 'i32' }), b['i32.const'](k))),
+  });
+  const mod = module(caller('f', 1, 3), caller('g', 3, 5), leaf('h', 1), leaf('k', 7), leaf('t', 11), caller('u', 3, 2));
+  const desc: WasmModule = {
+    types: [], imports: [], funcs: [0, 0, 0, 0, 0, 0], tables: [], mems: [], globals: [],
+    exports: [{ name: 'f', kind: 'func', index: 0 }], start: null,
+    elems: [{ type: 'funcref', mode: 'active', table: 0, offset: [{ op: 'i32.const', value: 1 }], init: [[{ op: 'ref.func', x: 4 }]] }],
+    dataCount: null, codes: [], datas: [], names: new Map([0, 1, 2, 3, 4, 5].map(i => [i, `n${i}`])), customs: [],
+  };
+  const opt = differential(mod, ints.map(x => [x]), m => assert.equal(removeDeadFunctions(desc, m), 2));
+  assert.deepEqual(opt.fns.map(f => [f.name, f.meta.index]), [['f', 0], ['g', 1], ['k', 2], ['t', 3]]);
+  assert.deepEqual(opt.meta.fnNames, ['f', 'g', 'k', 't']);
+  assert.deepEqual((fnOf(opt, 'g').values() as V[]).filter(v => v.kind === 'call').map(v => v.attrs.func), [2]);
+  assert.deepEqual([desc.funcs.length, desc.exports[0]!.index, desc.elems[0]!.init[0]![0]!.x], [4, 0, 3]);
+  assert.deepEqual([...desc.names], [[0, 'n0'], [1, 'n1'], [2, 'n3'], [3, 'n4']]);
+  // the table's function and the export stay reachable
+  assert.deepEqual(outcome(opt, [2], 't'), [13]);
 });
 
 // ------------------------------------------------------------------ tre

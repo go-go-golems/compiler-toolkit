@@ -2,12 +2,16 @@
 // §7): the target-independent passes of opt/, in order. ctk-c runs it on every program it lowers (apps/c's
 // compileProgram), so x86-64, AArch64, RV32 and the Wasm output all start from optimized mid.
 //
-//   simplify   folding, identities, rotates, address offsets, branches on constants, CFG cleanup, dce (simplify.ts)
+//   simplify   folding, identities, rotates, address offsets, small copies, branches on constants and diamonds as
+//              selects, CFG cleanup, dce (simplify.ts)
 //   inline     small non-recursive callees, callees first, each caller simplified after (inline.ts), and its tail
 //              recursion made a loop (tre.ts)
-//   gvn        common subexpressions, loads and global reads (gvn.ts)
+//   gvn        common subexpressions, loads past writes that cannot touch them, stores forwarded, global reads (gvn.ts)
 //   licm       loop-invariant values and loads to preheaders (licm.ts)
 //   sr         addresses of induction variables walked as pointers (sr.ts), then simplify again
+//
+// After it, a front end that knows its module's roots (exports, table) removes the functions nothing reaches any more
+// (dead.ts, removeDeadFunctions: ctk-c's static functions every call of which was inlined).
 
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 import type { MidIR } from '../ir.ts';

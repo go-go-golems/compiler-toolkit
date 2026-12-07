@@ -1,10 +1,11 @@
 /* unix.c — the POSIX calls added for QuickJS (CTK-011 rung 8), where their results can equal glibc's: the time
  * calls, the environment, realpath, directories, signals within the program, poll, the single-thread pthread calls,
- * fenv, malloc_usable_size, and the calls that fail the same way on both (dlopen of a missing file, tcgetattr on a
- * regular file, readlink of a file that is no link, waitpid without children). Run in an empty directory. */
+ * fenv, malloc_usable_size, and a call that fails the same way on both (readlink of a file that is no link). Run in an
+ * empty directory. (No waitpid, kill, signal sets, terminals, TIOCGWINSZ or dlopen: wasi-libc has no processes, no <sys/wait.h> or <termios.h>, a
+ * <sys/ioctl.h> with FIONREAD and FIONBIO only, and its dlopen in libdl, which programs do not link by default;
+ * CTK-018.) */
 #define _GNU_SOURCE /* glibc: POSIX and the GNU names (tm_gmtoff, malloc_usable_size) under -std=c11 */
 #include <dirent.h>
-#include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <fenv.h>
@@ -17,11 +18,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <sys/time.h>
-#include <sys/wait.h>
-#include <termios.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -143,18 +141,9 @@ int main(void) {
   printf("signal %d\n", signal(SIGUSR1, on_signal) == SIG_DFL);
   r1 = raise(SIGUSR1);
   printf("raise %d got %d\n", r1, (int)got);
-  r1 = kill(getpid(), SIGUSR1);
-  printf("kill self %d got %d\n", r1, (int)got);
   r1 = signal(SIGUSR1, SIG_IGN) == on_signal;
   r2 = raise(SIGUSR1);
   printf("ignore %d raise %d got %d\n", r1, r2, (int)got);
-  sigset_t set;
-  sigemptyset(&set);
-  sigaddset(&set, SIGINT);
-  sigaddset(&set, SIGTERM);
-  printf("sigset %d %d %d\n", sigismember(&set, SIGINT), sigismember(&set, SIGTERM), sigismember(&set, SIGUSR2));
-  sigdelset(&set, SIGINT);
-  printf("sigset %d %d\n", sigismember(&set, SIGINT), sigismember(&set, SIGTERM));
 
   /* poll: a file is ready; no descriptors and a timeout waits */
   int fd = open("dir/a.txt", O_RDONLY);
@@ -163,26 +152,8 @@ int main(void) {
   printf("poll %d revents %d\n", r1, pfd.revents & POLLIN);
   printf("poll nothing %d\n", poll(NULL, 0, 1));
 
-  /* terminals and devices: a regular file is not one */
-  struct termios tio;
-  errno = 0;
-  r1 = tcgetattr(fd, &tio);
-  printf("tcgetattr %d %s\n", r1, strerror(errno));
-  struct winsize ws;
-  errno = 0;
-  r1 = ioctl(fd, TIOCGWINSZ, &ws);
-  printf("ioctl %d %s\n", r1, strerror(errno));
   close(fd);
 
-  /* processes: none to wait for; no library to load */
-  int status;
-  errno = 0;
-  r1 = (int)waitpid(-1, &status, WNOHANG);
-  printf("waitpid %d %s\n", r1, strerror(errno));
-  r1 = dlopen("./none.so", RTLD_NOW) == NULL;
-  printf("dlopen %d dlerror %d\n", r1, dlerror() != NULL);
-  printf("dlerror again %d\n", dlerror() == NULL);
-  printf("status macros %d %d %d %d\n", WIFEXITED(3 << 8), WEXITSTATUS(3 << 8), WIFSIGNALED(9), WTERMSIG(9));
 
   /* threads: the one thread's synchronization */
   pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;

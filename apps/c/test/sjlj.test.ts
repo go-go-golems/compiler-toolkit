@@ -2,7 +2,8 @@
 // on the three engines: mid's interpreter, the RV32 emulator and natively; stdout, stderr and the exit code against
 // NAME.expected, which is what clang makes of the program natively
 // with glibc (the ticket CTK-011's scripts/21-sjlj-expected.ts; -O0 and -O1 agree), or, for the programs whose first
-// line says `ctk-only`, ctk-c's own behaviour where C leaves it undefined, checked by hand. Then what ctk-c refuses,
+// line says `ctk-only`, ctk-c's own behaviour where C leaves it undefined, checked by hand (with wasi-libc, abort traps:
+// lost.c and unset.c end with the host's trap line, CTK-018). Then what ctk-c refuses,
 // and what the may-unwind analysis does to a module.
 
 import { test } from 'node:test';
@@ -13,8 +14,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CError, compileProgram } from '../src/index.ts';
+import { hosted as withLibc } from '../libc/library.ts';
 import type { CompileOptions, Lowered } from '../src/index.ts';
-import { fileResolver, libcSources } from '../src/resolve.ts';
+import { fileResolver } from '../src/resolve.ts';
 import { runWasi } from '../src/wasi.ts';
 import { runRv32Emu } from '../src/rv32emu.ts';
 import { buildWasiHost, compileNative, runNative } from '../src/native.ts';
@@ -24,7 +26,7 @@ import { G_JTOK } from '../src/lower.ts';
 const dir = join(dirname(fileURLToPath(import.meta.url)), 'sjlj');
 const programs = readdirSync(dir).filter(f => f.endsWith('.c')).sort();
 const hosted = (path: string, text: string, o: CompileOptions = {}) =>
-  compileProgram([{ path, text }], { resolve: fileResolver([], { hosted: true }), libc: libcSources(), ...o });
+  compileProgram([{ path, text }], { ...withLibc([]), ...o });
 
 const expected = (file: string) => readFileSync(file.replace(/\.c$/, '.expected'), 'latin1');
 // each program is compiled once (with the SSA check) and run on every engine

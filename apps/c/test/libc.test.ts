@@ -1,8 +1,9 @@
-// The C library's tests (test/libc/*.c): each a hosted program, compiled by ctk-c with the library, run as a WASI
-// command on apps/wasm's interpreter (src/wasi.ts) with the arguments in NAME.args, stdin from NAME.stdin and an empty
-// in-memory file system (glibc's runs are in an empty directory); stdout,
-// stderr and the exit code are compared with NAME.expected, which is what the same program does when gcc compiles it
-// against glibc (written by the ticket's scripts/10-libc-expected.ts). No clang and no gcc are needed here.
+// The C library's tests (test/libc/*.c): each a hosted program, compiled by ctk-c with wasi-libc, run as a WASI command
+// on apps/wasm's interpreter (src/wasi.ts) with the arguments in NAME.args, stdin from NAME.stdin and an empty in-memory
+// file system; stdout, stderr and the exit code are compared with NAME.expected, which is what the same program does
+// when clang compiles it against the same wasi-libc built by clang (libc/reference.ts), run natively in an empty
+// directory (written by CTK-018's scripts/07-libc-expected-wasi.ts, which also lists the lines where ctk-c differs on
+// purpose). No clang and no gcc are needed here.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,7 +11,8 @@ import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compileProgram } from '../src/index.ts';
-import { fileResolver, libcSources } from '../src/resolve.ts';
+import { hosted } from '../libc/library.ts';
+import { fileResolver } from '../src/resolve.ts';
 import { memFS, runWasi } from '../src/wasi.ts';
 import { formatRun, testArgs, testStdin } from './libc-format.ts';
 
@@ -22,7 +24,7 @@ for (const p of programs) {
   const expFile = file.replace(/\.c$/, '.expected');
   test(p, () => {
     assert.ok(existsSync(expFile), `${p} has no .expected file`);
-    const r = compileProgram([{ path: file, text: readFileSync(file, 'utf8') }], { resolve: fileResolver([], { hosted: true }), libc: libcSources() });
+    const r = compileProgram([{ path: file, text: readFileSync(file, 'utf8') }], { ...hosted([]) });
     const res = runWasi(r.program, { args: testArgs(file), stdin: testStdin(file), fs: memFS() });
     assert.equal(formatRun(res.stdout, res.stderr, res.code), readFileSync(expFile, 'latin1'));
   });

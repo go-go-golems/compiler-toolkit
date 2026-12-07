@@ -17,7 +17,11 @@ import { lex, relexOne, spell } from './lex.ts';
 import type { Token } from './lex.ts';
 
 /** finds an included file: `angled` for `#include <…>`; `from` is the including file's path */
-export type IncludeResolver = (name: string, angled: boolean, from: string) => { path: string; text: string } | null;
+/**
+ * a header by name, from the including file `from`: "x.h" (angled false) or <x.h>; with `next` (#include_next), the
+ * search starts after the directory `from` was found in
+ */
+export type IncludeResolver = (name: string, angled: boolean, from: string, next?: boolean) => { path: string; text: string } | null;
 
 export interface PPOptions {
   resolve?: IncludeResolver;
@@ -66,9 +70,7 @@ export const PREDEFINED: Record<string, string> = {
   __STDC_UTF_16__: '1',
   __STDC_UTF_32__: '1',
   __STDC_NO_ATOMICS__: '1',
-  __STDC_NO_COMPLEX__: '1',
   __STDC_NO_THREADS__: '1',
-  __STDC_NO_VLA__: '1',
   __ctk_c__: '1',
   __wasm: '1',
   __wasm__: '1',
@@ -201,6 +203,123 @@ export const PREDEFINED: Record<string, string> = {
   __DECIMAL_DIG__: '17',
   __USER_LABEL_PREFIX__: '',
   __NO_MATH_ERRNO__: '1',
+  // clang's for wasm32, which wasi-libc's headers use (its inttypes.h: PRId64 is __INT64_FMTd__): the printf formats
+  // and widths of the integer types, the float types' properties, the memory orders
+  __ATOMIC_ACQUIRE: '2',
+  __ATOMIC_ACQ_REL: '4',
+  __ATOMIC_CONSUME: '1',
+  __ATOMIC_RELAXED: '0',
+  __ATOMIC_RELEASE: '3',
+  __ATOMIC_SEQ_CST: '5',
+  __DBL_HAS_DENORM__: '1',
+  __DBL_HAS_INFINITY__: '1',
+  __DBL_HAS_QUIET_NAN__: '1',
+  __FINITE_MATH_ONLY__: '0',
+  __FLT_HAS_DENORM__: '1',
+  __FLT_HAS_INFINITY__: '1',
+  __FLT_HAS_QUIET_NAN__: '1',
+  __INT16_FMTd__: '"hd"',
+  __INT16_FMTi__: '"hi"',
+  __INT32_FMTd__: '"d"',
+  __INT32_FMTi__: '"i"',
+  __INT64_FMTd__: '"lld"',
+  __INT64_FMTi__: '"lli"',
+  __INT8_FMTd__: '"hhd"',
+  __INT8_FMTi__: '"hhi"',
+  __INTMAX_FMTd__: '"lld"',
+  __INTMAX_FMTi__: '"lli"',
+  __INTMAX_WIDTH__: '64',
+  __INTPTR_FMTd__: '"ld"',
+  __INTPTR_FMTi__: '"li"',
+  __INTPTR_WIDTH__: '32',
+  __INT_FAST16_FMTd__: '"hd"',
+  __INT_FAST16_FMTi__: '"hi"',
+  __INT_FAST32_FMTd__: '"d"',
+  __INT_FAST32_FMTi__: '"i"',
+  __INT_FAST64_FMTd__: '"lld"',
+  __INT_FAST64_FMTi__: '"lli"',
+  __INT_FAST8_FMTd__: '"hhd"',
+  __INT_FAST8_FMTi__: '"hhi"',
+  __INT_LEAST16_FMTd__: '"hd"',
+  __INT_LEAST16_FMTi__: '"hi"',
+  __INT_LEAST32_FMTd__: '"d"',
+  __INT_LEAST32_FMTi__: '"i"',
+  __INT_LEAST64_FMTd__: '"lld"',
+  __INT_LEAST64_FMTi__: '"lli"',
+  __INT_LEAST8_FMTd__: '"hhd"',
+  __INT_LEAST8_FMTi__: '"hhi"',
+  __LDBL_HAS_DENORM__: '1',
+  __LDBL_HAS_INFINITY__: '1',
+  __LDBL_HAS_QUIET_NAN__: '1',
+  __ORDER_PDP_ENDIAN__: '3412',
+  __PTRDIFF_FMTd__: '"ld"',
+  __PTRDIFF_FMTi__: '"li"',
+  __PTRDIFF_WIDTH__: '32',
+  __SIZE_FMTX__: '"lX"',
+  __SIZE_FMTo__: '"lo"',
+  __SIZE_FMTu__: '"lu"',
+  __SIZE_FMTx__: '"lx"',
+  __SIZE_WIDTH__: '32',
+  __UINT16_FMTX__: '"hX"',
+  __UINT16_FMTo__: '"ho"',
+  __UINT16_FMTu__: '"hu"',
+  __UINT16_FMTx__: '"hx"',
+  __UINT32_FMTX__: '"X"',
+  __UINT32_FMTo__: '"o"',
+  __UINT32_FMTu__: '"u"',
+  __UINT32_FMTx__: '"x"',
+  __UINT64_FMTX__: '"llX"',
+  __UINT64_FMTo__: '"llo"',
+  __UINT64_FMTu__: '"llu"',
+  __UINT64_FMTx__: '"llx"',
+  __UINT8_FMTX__: '"hhX"',
+  __UINT8_FMTo__: '"hho"',
+  __UINT8_FMTu__: '"hhu"',
+  __UINT8_FMTx__: '"hhx"',
+  __UINTMAX_FMTX__: '"llX"',
+  __UINTMAX_FMTo__: '"llo"',
+  __UINTMAX_FMTu__: '"llu"',
+  __UINTMAX_FMTx__: '"llx"',
+  __UINTMAX_WIDTH__: '64',
+  __UINTPTR_FMTX__: '"lX"',
+  __UINTPTR_FMTo__: '"lo"',
+  __UINTPTR_FMTu__: '"lu"',
+  __UINTPTR_FMTx__: '"lx"',
+  __UINTPTR_WIDTH__: '32',
+  __UINT_FAST16_FMTX__: '"hX"',
+  __UINT_FAST16_FMTo__: '"ho"',
+  __UINT_FAST16_FMTu__: '"hu"',
+  __UINT_FAST16_FMTx__: '"hx"',
+  __UINT_FAST32_FMTX__: '"X"',
+  __UINT_FAST32_FMTo__: '"o"',
+  __UINT_FAST32_FMTu__: '"u"',
+  __UINT_FAST32_FMTx__: '"x"',
+  __UINT_FAST64_FMTX__: '"llX"',
+  __UINT_FAST64_FMTo__: '"llo"',
+  __UINT_FAST64_FMTu__: '"llu"',
+  __UINT_FAST64_FMTx__: '"llx"',
+  __UINT_FAST8_FMTX__: '"hhX"',
+  __UINT_FAST8_FMTo__: '"hho"',
+  __UINT_FAST8_FMTu__: '"hhu"',
+  __UINT_FAST8_FMTx__: '"hhx"',
+  __UINT_LEAST16_FMTX__: '"hX"',
+  __UINT_LEAST16_FMTo__: '"ho"',
+  __UINT_LEAST16_FMTu__: '"hu"',
+  __UINT_LEAST16_FMTx__: '"hx"',
+  __UINT_LEAST32_FMTX__: '"X"',
+  __UINT_LEAST32_FMTo__: '"o"',
+  __UINT_LEAST32_FMTu__: '"u"',
+  __UINT_LEAST32_FMTx__: '"x"',
+  __UINT_LEAST64_FMTX__: '"llX"',
+  __UINT_LEAST64_FMTo__: '"llo"',
+  __UINT_LEAST64_FMTu__: '"llu"',
+  __UINT_LEAST64_FMTx__: '"llx"',
+  __UINT_LEAST8_FMTX__: '"hhX"',
+  __UINT_LEAST8_FMTo__: '"hho"',
+  __UINT_LEAST8_FMTu__: '"hhu"',
+  __UINT_LEAST8_FMTx__: '"hhx"',
+  __WCHAR_WIDTH__: '32',
+  __WINT_WIDTH__: '32',
 };
 
 /** the result of preprocessing: the token list (ending with eof) and the files that were read */
@@ -216,6 +335,7 @@ export function preprocess(text: string, path: string, opts: PPOptions = {}): PP
   const out: Token[] = [];
   for (;;) {
     const t = pp.next();
+    if (t.kind === 'other' && (t.text === "'" || t.text === '"')) fail(tokAt(t), `missing terminating ${t.text} character`);
     out.push(pp.pack === undefined ? t : { ...t, pack: pp.pack });
     if (t.kind === 'eof') break;
   }
@@ -565,7 +685,7 @@ class Preprocessor {
       }
       case 'include':
       case 'include_next':
-        return this.include(f, this.line(f), pos);
+        return this.include(f, this.line(f), pos, name === 'include_next');
       case 'if':
       case 'ifdef':
       case 'ifndef': {
@@ -721,7 +841,7 @@ class Preprocessor {
     this.macros.set(name, { name, fn, params, variadic, body });
   }
 
-  include(f: FileLayer, l: Token[], pos: Pos): void {
+  include(f: FileLayer, l: Token[], pos: Pos, next = false): void {
     let toks = l;
     if (toks.length && toks[0].kind !== 'str' && toks[0].text !== '<') toks = this.expandList(toks);
     if (!toks.length) fail(pos, 'expected "FILENAME" or <FILENAME>');
@@ -739,7 +859,7 @@ class Preprocessor {
       if (k >= toks.length) fail(pos, 'expected >');
       angled = true;
     } else return fail(pos, 'expected "FILENAME" or <FILENAME>');
-    const r = this.resolve(name, angled, f.path);
+    const r = this.resolve(name, angled, f.path, next);
     if (!r) fail(pos, `'${name}' file not found`);
     if (this.once.has(r!.path)) return;
     this.pushFile(r!.text, r!.path);
@@ -777,9 +897,10 @@ class Preprocessor {
         }
         let v = false;
         if (t.text.startsWith('__has_include')) {
-          if (inner[0] && inner[0].kind === 'str') v = !!this.resolve(inner[0].text.slice(1, -1), false, this.files[this.files.length - 1].path);
-          else if (inner[0] && inner[0].text === '<')
-            v = !!this.resolve(spell(inner.slice(1, -1)).replace(/ /g, ''), true, this.files[this.files.length - 1].path);
+          const from = this.files[this.files.length - 1].path,
+            next = t.text === '__has_include_next';
+          if (inner[0] && inner[0].kind === 'str') v = !!this.resolve(inner[0].text.slice(1, -1), false, from, next);
+          else if (inner[0] && inner[0].text === '<') v = !!this.resolve(spell(inner.slice(1, -1)).replace(/ /g, ''), true, from, next);
         } else if (t.text === '__has_builtin') v = !!inner[0] && HAS_BUILTIN.has(inner[0].text);
         else if (t.text === '__has_attribute') v = !!inner[0] && HAS_ATTRIBUTE.has(inner[0].text.replace(/^__(.*)__$/, '$1'));
         pre.push(one(v));

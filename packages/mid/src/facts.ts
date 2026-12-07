@@ -249,6 +249,15 @@ export function stackObject(ctx: MidRuntime, size: number, align: number): numbe
   objectsOf(ctx).addStack(a >>> 0, size);
   return a | 0;
 }
+/**
+ * global.set of the stack pointer: moved down by a program's own code (C's alloca, a variable length array), not by
+ * `stack.slot`. Nothing live is below where it was (a frame's objects are at or above the stack pointer), so the
+ * objects of frames that have returned there are gone: a block taken there is an unknown object, and one of them left
+ * known would make the block's addresses look like theirs (an `inbounds` step across their end, POISON)
+ */
+export function stackPointerMoved(ctx: MidRuntime, from: unknown, to: unknown): void {
+  if (typeof from === 'number' && typeof to === 'number' && to >>> 0 < from >>> 0) objectsOf(ctx).prune(from >>> 0);
+}
 /** ptr.add's result, or POISON when a fact is violated */
 export function ptrAdd(ctx: MidRuntime, p: number, off: number, inbounds: boolean | undefined, nuw: boolean | undefined): number | Poison {
   const r = (p + off) | 0;

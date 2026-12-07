@@ -121,3 +121,49 @@ test("legalizeMid: an access at a slot reads the frame pointer with the slot's o
   const adds = (g.values() as any[]).filter(v => v.kind === 'i32.add' && v.args[0] === fp && v.args[1].attrs.value === 8);
   assert.deepEqual(adds.map(v => v.block.name), ['t']);
 });
+
+test("a block taken by moving the stack pointer down (C's alloca) is no returned frame's slot (CTK-018)", () => {
+  // wasi-libc's printf left its frames' slots below main's; a later alloca's block lay on them, and musl's strlen,
+  // stepping through the block with inbounds, crossed one of their ends: POISON. global.set of the stack pointer to a
+  // lower value now drops what was below it.
+  const mod = Mid.module();
+  const deep = mod.fn('deep', [], b0 => {
+    const b = b0 as unknown as AnyBuilder;
+    const fp = b['frame.enter']();
+    for (const s of [b['stack.slot'](fp, { size: 16, align: 16 }), b['stack.slot'](fp, { size: 16, align: 16 })])
+      b['i32.store'](s, b['i32.const'](1), { offset: 0, align: 2 });
+    b['frame.leave'](fp);
+    b.ret();
+  });
+  // blk(k): sp = (sp - 64) & -16, p = sp + 16 (no fact), then p + k inbounds and a load there; the stack pointer back
+  const blk = mod.fn('blk', [null], (b0, k) => {
+    const b = b0 as unknown as AnyBuilder;
+    const sp0 = b['global.get']({ global: 0, ty: 'i32' });
+    const sp = b['i32.and'](b['i32.sub'](sp0, b['i32.const'](64)), b['i32.const'](-16));
+    b['global.set'](sp, { global: 0 });
+    const p = b['ptr.add'](b['ptr.fromint'](sp), b['i32.const'](16));
+    const q = b['ptr.add'](p, k, { inbounds: true });
+    const v = b['i32.load'](q, { offset: 0, align: 2 });
+    b['global.set'](sp0, { global: 0 });
+    b.ret(v);
+  });
+  Object.assign(deep.meta, { index: 0, params: [], results: [] });
+  Object.assign(blk.meta, { index: 1, params: ['i32'], results: ['i32'] });
+  Object.assign(mod.meta, {
+    fnNames: ['deep', 'blk'],
+    funcTypes: [{ params: [], results: [] }, { params: ['i32'], results: ['i32'] }],
+    types: [],
+    imports: 0,
+    globals: [{ type: 'i32', mutable: true }],
+    tables: [],
+    stackPointer: 0,
+  });
+  mod.apply(tk.std.verifySSA);
+  const ctx = runtime();
+  // deep()'s slots [32720, 32736) and [32704, 32720), returned; the block is [32704, 32768), p = 32720
+  ctx.stackPointer!.value = 32768 - 32;
+  mod.run('deep', [], ctx);
+  ctx.stackPointer!.value = 32768;
+  // p + 20 = 32740: past the end of deep's first slot, inside the block
+  assert.deepEqual(mod.run('blk', [20], ctx), [0]);
+});

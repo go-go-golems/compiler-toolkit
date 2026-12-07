@@ -1,0 +1,3 @@
+# Doom's firmware (p4wasm with -D P4_DOOM=1), on top of apps/wasm/p4/firmware/sdkconfig.defaults:
+# the gcc reference's zero-initialized data in PSRAM (gccdoom/gccdoom.lf)
+CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y

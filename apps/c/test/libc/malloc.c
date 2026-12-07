@@ -1,22 +1,12 @@
 /* malloc, calloc, realloc, free and aligned_alloc: a pseudo-random workload over many sizes with every block filled
-   with a pattern and checked before it is freed or resized; on ctk-c the heap's invariants are checked after every
-   phase (__ctk_heap_check: boundary tags, free-list links, no two adjacent free chunks). The output is the same on
-   any allocator. */
+   with a pattern and checked before it is freed or resized. The output is the same on any allocator. (The old ctk-c
+   library's heap checker, __ctk_heap_check, ran after every phase; wasi-libc's dlmalloc has none, CTK-018.) */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
 
-#ifdef __ctk_c__
-int __ctk_heap_check(void);
-#define CHECK(what)                                                                                                    \
-  do {                                                                                                                 \
-    int c_ = __ctk_heap_check();                                                                                       \
-    if (c_) printf("heap check failed after %s: %d\n", what, c_);                                                     \
-  } while (0)
-#else
 #define CHECK(what) ((void)0)
-#endif
 
 static uint32_t seed = 2463534242u;
 static uint32_t rnd(void) {

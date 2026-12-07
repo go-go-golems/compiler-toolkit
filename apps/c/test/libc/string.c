@@ -1,5 +1,6 @@
 /* string.h, strings.h and ctype.h against glibc (strdup, strndup, strnlen, strtok_r, strcasecmp and ffs are POSIX) */
 #define _POSIX_C_SOURCE 200809L
+#define _XOPEN_SOURCE 700 /* ffs: XSI in musl's strings.h (POSIX 2008 base in glibc's) */
 #include <stdio.h>
 #include <string.h>
 #include <strings.h>

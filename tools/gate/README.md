@@ -3,7 +3,8 @@
 One command answers it, from any worktree, on the laptop, on uu.local (x86-64) and on bling (AArch64):
 
 ```sh
-npm run gate                      # quick: on the laptop, what a change reaches (type-checks) and the tests of what it changed
+npm run gate                      # quick: on the laptop, what a change reaches (type-checks) and the tests of what it changed;
+                                  # seconds for a change in one app, minutes when it reaches apps/c (its tests: about 4)
 npm run gate -- affected          # the suites a change reaches, on their hosts (uu for x86-64, bling for AArch64)
 npm run gate -- full              # every suite on every host: what a pull request needs
 npm run gate -- full --md -       # … and a Markdown block for the diary or the pull request

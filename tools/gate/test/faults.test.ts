@@ -4,7 +4,7 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -23,7 +23,9 @@ after(() => rmSync(tmp, { recursive: true, force: true }));
 function fakeRepo(): string {
   const dir = join(tmp, 'repo');
   if (existsSync(dir)) return dir;
-  cpSync(GATE, join(dir, 'tools/gate'), { recursive: true, filter: src => !/\/(out|node_modules)(\/|$)/.test(src.slice(GATE.length)) });
+  // entry by entry, without out/ and node_modules/: the temporary directory may lie inside out/ (a run in place), and
+  // cpSync refuses to copy a directory into itself before any filter applies
+  for (const e of readdirSync(GATE)) if (e !== 'out' && e !== 'node_modules') cpSync(join(GATE, e), join(dir, 'tools/gate', e), { recursive: true });
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'fake', private: true, workspaces: ['tools/gate'] }));
   mkdirSync(join(dir, 'w'));
   writeFileSync(join(dir, 'w', 'pass.test.mjs'), "import test from 'node:test';\ntest('passes', () => {});\ntest('skips', { skip: true }, () => {});\n");
@@ -216,6 +218,7 @@ test('when the driver goes away the agent stops its jobs, process groups and all
   for (let i = 0; i < 30 && alive(pid); i++) await new Promise(r => setTimeout(r, 100));
   assert.ok(!alive(pid), `the job's grandchild ${pid} survived the driver`);
   // and it cleaned up after itself: its work and temporary directories, its entry for the reaper
-  assert.ok(!existsSync(join(dir, 'work')) && !existsSync(join(dir, 'tmp')));
+  // (a run in place keeps its temporary files outside the tree: under the host's root)
+  assert.ok(!existsSync(join(dir, 'work')) && !existsSync(join(tmp, 'host', 'tmp', 'gone')));
   assert.ok(!existsSync(join(tmp, 'host', 'gate-agents', 'gone.json')));
 });

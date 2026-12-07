@@ -705,3 +705,30 @@ A clean full-tier timing with whole cores per job, when uu is quiet.
 
 ### Technical details
 N/A
+
+## Step 10: The quick tier failed on the laptop in the gate's own tests
+
+The coordinator ran `npm run gate` on 58bd2a0 + cdfd2cf (run gate-20261207-031948-a486): 7 of the gate's tests failed
+with `ERR_FS_CP_EINVAL` "Cannot copy …/tools/gate/ to a subdirectory of self …/tools/gate/out/ru…" at
+`fakeRepo` (test/faults.test.ts:26). On the laptop the gate runs in place, so the job's TMPDIR (the run directory's
+`tmp/`) lay under `tools/gate/out/runs/…`, and `fakeRepo` copied `tools/gate` into a directory inside itself: cpSync
+refuses that before its filter applies. On uu and bling every run has its own copy, so it never showed there.
+
+### Evidence and commits
+- Fix: a run in place keeps its temporary files under the host's root (`~/.cache/ctk-gate/tmp/<run>` on the laptop),
+  removed at its end and known to the reaper; `fakeRepo` copies `tools/gate` entry by entry without `out/` and
+  `node_modules/`. 32 gate tests pass; `npm run gate` on the laptop (run gate-20261207-032701-8f44): "gate quick:
+  PASS: 10 jobs on laptop, 15 records, 1285 passed, 0 skipped; 5 min 45 s", test/tools/gate 32; no temporary
+  directory or reaper entry left in `~/.cache/ctk-gate`.
+- The quick tier is quick only for small changes: this branch's diff from main changes root files (`.gitignore`,
+  `package.json`, `package-lock.json`), which reach every workspace, and apps/c's tests alone take about 4 minutes on
+  the laptop (3 min 41 s here). The README says so.
+
+### Noteworthy decisions or failures
+- Correction (by me, prompted by the coordinator) to Step 4 ("at the switch the expectations follow whatever phase 3
+  lands") and to my report ("update expectations to phase 3's counts"): torture 1454/1454/1449 on phase 3's tree is a
+  drop below 1455 that phase 3 must explain first; the gate's expectations do not go down until phase 3's own report
+  accounts for it.
+
+### Remaining requirements and next action
+The switch-over, when phases 2 and 3 have merged.

@@ -164,13 +164,17 @@ async function main(): Promise<number> {
   const root = expand(plan.host.root);
   const dir = expand(plan.dir);
   const tree = resolve(expand(plan.tree));
+  // the jobs' temporary files: in the run's directory beside a copy; outside the tree for a run in place (the laptop's
+  // run directory is under tools/gate/out/: a TMPDIR there put the gate's own tests' temporary copies inside the tree)
+  const tmp = plan.copy ? join(dir, 'tmp') : join(root, 'tmp', plan.run);
   // the end of the run, however it ends: its copy and its work and temporary directories go (logs and records stay),
   // and so does its entry for the reaper
   let registration: Registration | null = null;
   const cleanup = () => {
     if (!plan.keep) {
       if (plan.copy) rmSync(tree, { recursive: true, force: true });
-      for (const d of ['work', 'tmp']) rmSync(join(dir, d), { recursive: true, force: true });
+      rmSync(join(dir, 'work'), { recursive: true, force: true });
+      rmSync(tmp, { recursive: true, force: true });
     }
     registration?.remove();
   };
@@ -201,12 +205,13 @@ async function main(): Promise<number> {
     });
 
   const t0 = Date.now();
-  for (const d of ['logs', 'records', 'work', 'tmp']) mkdirSync(join(dir, d), { recursive: true });
+  for (const d of ['logs', 'records', 'work']) mkdirSync(join(dir, d), { recursive: true });
+  mkdirSync(tmp, { recursive: true });
   if (plan.copy) writeFileSync(join(dir, '.ctk-gate-run'), `${plan.run}\n`);
-  registration = new Registration(root, { run: plan.run, pid: process.pid, dir, tree, copy: plan.copy, groups: [], started: new Date().toISOString() });
+  registration = new Registration(root, { run: plan.run, pid: process.pid, dir, tree, tmp, copy: plan.copy, groups: [], started: new Date().toISOString() });
   onSpawn(pgid => registration?.add(pgid));
   // every job's temporary files in the run's own directory, removed with it
-  const env: NodeJS.ProcessEnv = { ...process.env, CTK_COMMIT: plan.commit, CTK_GATE_RUN: plan.run, TMPDIR: join(dir, 'tmp') };
+  const env: NodeJS.ProcessEnv = { ...process.env, CTK_COMMIT: plan.commit, CTK_GATE_RUN: plan.run, TMPDIR: tmp };
   // a gate started from a test (the gate's own tests, run by a gate) must not hand node:test's child-process context
   // to its jobs: a `node --test` that inherits it runs no files
   delete env['NODE_TEST_CONTEXT'];

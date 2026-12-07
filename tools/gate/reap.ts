@@ -18,6 +18,8 @@ export interface Entry {
   /** the tree the jobs run in: a copy (removed with the run) or the worktree (never removed) */
   tree: string;
   copy: boolean;
+  /** the jobs' temporary directory (in the run directory, or outside the tree for a run in place) */
+  tmp?: string;
   /** the process groups of the children it started */
   groups: number[];
   started: string;
@@ -107,7 +109,7 @@ export function reap(root: string, self?: string): Reaped {
       out.running.push(`${e.run} (agent ${e.pid})`);
       continue;
     }
-    const killed = strays(e.groups, [e.dir, e.tree]);
+    const killed = strays(e.groups, [e.dir, e.tree, ...(e.tmp ? [e.tmp] : [])]);
     for (const p of killed)
       try {
         process.kill(p, 'SIGKILL');
@@ -116,7 +118,8 @@ export function reap(root: string, self?: string): Reaped {
       }
     const copyLeft = e.copy && existsSync(e.tree);
     if (e.copy) rmSync(e.tree, { recursive: true, force: true });
-    for (const d of ['work', 'tmp']) rmSync(join(e.dir, d), { recursive: true, force: true });
+    rmSync(join(e.dir, 'work'), { recursive: true, force: true });
+    rmSync(e.tmp ?? join(e.dir, 'tmp'), { recursive: true, force: true });
     rmSync(join(dir, f), { force: true });
     out.reaped.push(`run ${e.run} (agent ${e.pid} gone): ${killed.length} stray process(es) killed${copyLeft ? ', its copy removed' : ''}`);
   }

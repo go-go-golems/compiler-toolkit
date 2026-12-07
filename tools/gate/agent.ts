@@ -5,7 +5,8 @@
 //
 //   1. hello: the toolchain (node, npm, cc, clang, gcc versions): part of the cache key;
 //   2. the cache: jobs that passed on this tree, suite definition and toolchain are answered from it;
-//   3. a slot of the host's queue (lock.ts), waiting while all are held; the agent pins itself to the slot's CPUs;
+//   3. a slot of the host's queue (lock.ts), waiting while all are held; the agent keeps to the host's cores, and
+//      each job runs on as many of them as it is wide, its own while it runs (lock.ts, Cores);
 //   4. preparation: node_modules (npm ci, cached by the lockfile's hash; or checked, in place), the spec data (fetched
 //      by its pinned sha256), every suite's data directories;
 //   5. the jobs, packed into the host's budget (schedule.ts), each in a process group of its own with a timeout, its
@@ -311,8 +312,9 @@ async function main(): Promise<number> {
     else if (plan.treeHash) {
       mkdirSync(cacheDir, { recursive: true });
       const f = join(cacheDir, `${cacheKey(plan.treeHash, s, tc)}.json`);
-      writeFileSync(`${f}.tmp`, JSON.stringify({ ...r, run: plan.run, date: new Date().toISOString() }));
-      renameSync(`${f}.tmp`, f);
+      // a name of its own: two agents may pass the same key at once
+      writeFileSync(`${f}.${process.pid}.tmp`, JSON.stringify({ ...r, run: plan.run, date: new Date().toISOString() }));
+      renameSync(`${f}.${process.pid}.tmp`, f);
     }
     out({ event: 'end', result: r });
     return r;

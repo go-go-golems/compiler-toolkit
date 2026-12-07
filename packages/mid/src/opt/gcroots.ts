@@ -22,7 +22,7 @@
 //                   constants, addresses of static objects and functions, the frame's own addresses (frame.enter,
 //                   stack.slot and ptr.add chains from them), floats and v128s (C code reaches a pointer in one only
 //                   through memory, which the scan covers).
-//   where           the slot area of the function's frame (a frame.enter made when the function has none, with a
+//   where           the slot area of a frame of the pass's own around the whole function (frame.enter first,
 //                   frame.leave before each ret): word k of it holds the call's k-th value. Each call writes its own
 //                   values just before it, so a frame suspended at that call shows them; the words a call does not
 //                   write keep older values, which only makes the scan keep more.
@@ -129,11 +129,14 @@ function liveAcross(fn: AnyFn, calls: Set<V>): Map<V, V[]> {
   return out;
 }
 
-/** the function's frame (its first frame.enter in the entry block), made with a frame.leave before each ret if none */
-function frameOf(fn: AnyFn): V {
+/**
+ * a frame of the pass's own around the whole function: frame.enter before the entry block's first value, frame.leave
+ * before each ret. Not a frame.enter the function already has: after inlining that may be an inlined callee's, entered
+ * after the function's first calls and left before its last ones (CTK-024: MicroPython's reader, with wasi-libc's read
+ * inlined, stored its roots into such a slot before the frame existed and after it was left).
+ */
+function outerFrame(fn: AnyFn): V {
   const entry = fn.entry as AnyBlock;
-  const have = (entry.values() as V[]).find(v => v.kind === 'frame.enter');
-  if (have) return have;
   const first = (entry.values() as V[]).find(v => v.kind !== 'arg')!;
   const fp = (fn.builder(first) as unknown as AnyBuilder)['frame.enter']() as V;
   for (const b of fn.blocks as AnyBlock[]) {
@@ -173,7 +176,7 @@ export function keepGcRoots(ir: ModuleOf<MidIR>, opts: GcRootsOptions = {}): GcR
       bytes = Math.max(bytes, keep.reduce((n, x) => n + BYTES[x.type as string], 0));
     }
     if (!plans.length) continue;
-    const fp = frameOf(fn);
+    const fp = outerFrame(fn);
     const after = (fp.block!.values() as V[])[(fp.block!.values() as V[]).indexOf(fp) + 1];
     const area = (fn.builder(after) as unknown as AnyBuilder)['stack.slot'](fp, { size: bytes, align: 8 }) as V;
     for (const [c, keep] of plans) {

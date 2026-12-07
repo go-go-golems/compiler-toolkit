@@ -78,3 +78,10 @@ test('only calls that may reach a collector store their live values', () => {
   // printf, memset and the collector's own helpers cannot reach gc_collect: fewer stores than before every call
   assert.ok(some < all, `${some} stores with -fgc-roots=gc_collect, ${all} with every call`);
 });
+
+test('a function whose only frame is an inlined callee\'s gets a frame of its own', () => {
+  // inlined-frame.c: build() checks the IR (verifySSA) after the pass
+  const f = join(dirname(file), 'inlined-frame.c');
+  const p = compileProgram([{ path: f, text: readFileSync(f, 'utf8') }], { ...hosted([]), check: true, gcRoots: ['gc_collect'] }).program;
+  assert.equal(runWasi(p, { args: ['x'] }).stdout, '122\n');
+});

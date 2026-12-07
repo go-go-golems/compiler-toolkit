@@ -423,3 +423,61 @@ your final tree; the board session. The coordinator runs the single full gate on
 
 ### Technical details
 - `ssh manuel@uu.local 'grep "^csmith:" ~/ctk-uu/results/p4cr-cs1-p*.log'`
+
+## Step 6: x86-64 program timing, and where item 2 stands
+
+The real-world programs on uu, base (cd43b1d, run p4cr-p0) and this branch (d028039, p4cr-p1), 2 rounds each, back to
+back on CPU 15 (3793-3797 MHz, other reserved CPUs at most 1.3 % busy): ctk-c's geometric mean over clang 1.468 →
+1.480, but clang's own cells moved between the two runs (embench nbody 16.4 → 14.1 ms); ctk-c's own times, new over
+base, have a geometric mean of 0.994. Beyond ±2 %: micropython +3.5 % (3929 → 4065 ms), micropython-nothrow +2.8 %
+(1024 → 1052 ms) slower; embench nbody −8.6 %, cubic −4.7 %, st −4.8 % faster. The MicroPython slowdown is a finding I
+did not explain: the shared allocator's choices changed there (rematerialized constants have half the spill weight, so
+another value can stay in a register while a constant is recomputed at every use in the interpreter loop).
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1 (and the coordinator's correction in Step 5)
+**Assistant interpretation:** the x86-64 timing of kernels and programs, since the allocator is shared; report any
+slowdown.
+**Inferred user intent:** know that the RV32 work costs x86-64 nothing, or what it costs.
+**Commit (code):** N/A
+
+### What I did
+- `scripts/16-uu-bench-detached.sh start ../p4c-remat-base p4cr-base2 p4cr-p0 --workloads programs --builds clang,ctkc
+  --rounds 2` and `… start . p4cr2 p4cr-p1 …` (the same); fetched to `various/mid4c-timing/p4cr-p{0,1}.*`; compared the
+  JSON cells (ctkc medians, new over base) with a few lines of Python.
+- Removed the scratch worktree `../p4c-remat-base` (`git worktree remove --force`).
+
+### Why
+- A shared allocator change is measured on every target it reaches.
+
+### What worked
+- Kernels (Step 5) and programs: no broad slowdown.
+
+### What didn't work
+- N/A
+
+### What I learned
+- Between two program runs minutes apart, clang's cells move by up to 14 % (embench nbody): ratios over clang from
+  separate runs are not an A/B; the build's own times are.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- MicroPython's +3 %: whether it is the halved spill weight (a remat-aware weight that counts uses per loop depth
+  against reloads would be the fix), or noise; a perf diff of its interpreter loop would tell.
+
+### What should be done in the future
+- Item 2's remaining gap in R_RenderSegLoop: a static-data base cannot cross the loop's calls because any call may move
+  memory (s11). A whole-program "may grow memory" analysis of callees (direct calls, and call_indirect through the
+  table's functions of the type) would let bases live across calls that cannot, as LLVM's absolute `lui` do.
+- A spill heuristic that knows rematerialization is cheap per use; then constants could also leave loops with calls
+  (Step 2's failed experiment).
+- Limiting promotion: not done (Step 3); the board says promotion and its spills win.
+
+### Code review instructions
+- `various/mid4c-timing/p4cr-p0.md`, `p4cr-p1.md`.
+
+### Technical details
+- Commits of this branch: 273cca0 (allocator rematerialization), 6de3371 (static-data bases), d028039 (mulh), and the
+  diary commits.

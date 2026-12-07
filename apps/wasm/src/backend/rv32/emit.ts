@@ -252,8 +252,12 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
       label(`${labels.get(blk)!}.pro`);
       prologue();
     }
-    label(labels.get(blk)!);
     const ins = incoming.get(blk)!;
+    // reached only from the block emitted just before (by falling through or by its own branch): t6 is as that block
+    // left it (a block that only forwards emits nothing and is no such predecessor)
+    const keep = !inlinePro.has(blk) && bi > 0 && ins.length === 1 && ins[0].t.block === order[bi - 1] ? t6Base : null;
+    label(labels.get(blk)!);
+    t6Base = keep;
     if (ins.length && blk.params.length) {
       const { t, k } = ins[0];
       if ((t.targets as AnyBlock[]).length > 1 && edgeCopyPlace(t.block!, incoming, k) === 'start')

@@ -88,13 +88,13 @@ const refuse = (body: string, msg: RegExp) => {
 test('setjmp where it is not evaluated first in its statement is refused', () => {
   refuse('return f(1) && setjmp(b);', /setjmp is not supported here/);
   refuse('return f(1) ? setjmp(b) : 0;', /setjmp is not supported here/);
-  refuse('return (f(1), setjmp(b));', /setjmp is not supported here/);
+  refuse('return (f(1), f(2) && setjmp(b));', /setjmp is not supported here/);
   refuse('return ({ int x = setjmp(b); x; });', /setjmp is not supported here/);
   refuse('return setjmp(b) + setjmp(b);', /two setjmp calls in one statement/);
   refuse('int x = 0; return __builtin_setjmp(x);', /must be a jmp_buf/);
 });
 test('setjmp where it is evaluated first is accepted', () => {
-  for (const body of ['return f(setjmp(b));', 'return setjmp(b) && f(1);', 'return setjmp(b) ? f(1) : f(2);', 'int a[2]; a[f(0)] = setjmp(b); return a[0];'])
+  for (const body of ['return f(setjmp(b));', 'return setjmp(b) && f(1);', 'return setjmp(b) ? f(1) : f(2);', 'int a[2]; a[f(0)] = setjmp(b); return a[0];', 'return (f(1), setjmp(b)) == 0;', 'return (f(1), (f(2), setjmp(b)));'])
     hosted('/ok.c', `#include <setjmp.h>\nstatic jmp_buf b;\nint f(int);\nint f(int x) { return x; }\nint g(void) {\n${body}\n}\nint main(void) { return g(); }\n`);
 });
 

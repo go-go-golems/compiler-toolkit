@@ -141,3 +141,36 @@ diff). Then I checked every number of the PR body against those records and wrot
 
 ### Technical details
 - Output: `go-go-parc/Projects/2026/12/07/_assets/ctk-pr22-*.png`.
+
+## Step 3: The report written, committed and pushed to the vault
+
+The report is `go-go-parc/Projects/2026/12/07/PROJECT REPORT - compiler-toolkit - Three Rungs of the Ladder -
+chibicc, MicroPython, zstd and xz Against Their Oracles, GC Roots for Stack-Scanning Collectors and zstd at 6.66 Times
+clang - A Technical Deep Dive.md` (219 bytes of file name, about 10,600 words, 5 figures). Vault commit 0308a6b,
+pushed (`main...origin/main` in sync afterwards).
+
+### Prompt Context
+**User prompt (verbatim):** (see Step 1)
+**Assistant interpretation:** Write, commit and push the report; stage only it and its `_assets/`.
+**Inferred user intent:** As Step 1.
+
+### Evidence and commits
+- Vault: 0308a6b — "PROJECT REPORT: compiler-toolkit PR #22 - ladder rungs 7, 9 and 10 (CTK-023, CTK-024) …";
+  staged: the report and `_assets/ctk-pr22-{timing,micropython-tests,gcroots-frame,gcroots-cost,zstd-callgrind}.png`
+  only (the vault's untracked `Research/2026/11/26/.mpl/` and `check.png` left alone).
+- Every wikilink resolves to an existing note (checked with `find Projects -name "<title>.md"`); every `_assets/`
+  path exists.
+
+### Noteworthy decisions or failures
+- Structure: results, concepts in dependency order, oracles and failure classes, the three rungs, the GC-roots pass
+  (problem, why a compiler flag, options, the pass with code, the correctness argument, the scan's contract, the two
+  bugs, the stress tests, the cost), zstd's inlining gap, the allocator bug, the harness, gates and Csmith, a failure
+  table, then open questions, next steps, key points and the inconsistencies of Step 2.
+- On a second reading I corrected three claims of my draft: the 872-line count excludes the harness's TypeScript
+  (it is in `apps/c/realworld/`'s 13,882); clang→wasm32→ours measures the Wasm model *and* the backend, with clang's
+  inlining still done; and the phase 4b report covers `noinline` reaching the inliner, not its cost model.
+- Binaryen's SpillPointers and Emscripten's `emscripten_scan_registers` are cited as precedent from CTK-024's design
+  doc and diary; CRuby and Guile as other stack-scanning collectors are general knowledge, not from the records.
+
+### Remaining requirements and next action
+- None for this report.

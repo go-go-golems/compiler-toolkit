@@ -51,30 +51,59 @@ export function optimizeMid(ir: ModuleOf<MidIR>, opts0: OptOptions = {}): void {
   const skip = new Set(opts0.skip ?? []);
   const opts: OptOptions = { ...opts0 };
   const [lo, hi] = opts.functions ?? [0, Infinity];
-  const simplify = (f: AnyFn) => !skip.has('simplify') && simplifyFunction(f, opts);
+  const seen = opts.observe ?? (() => {});
+  const simplify = (f: AnyFn) => {
+    if (skip.has('simplify')) return;
+    simplifyFunction(f, opts);
+    seen('simplify', f);
+  };
   const after = (f: AnyFn) => {
     simplify(f);
-    if (!skip.has('tre') && treFunction(f)) simplify(f);
+    if (!skip.has('tre') && treFunction(f)) {
+      seen('tre', f);
+      simplify(f);
+    }
   };
   if (skip.has('inline')) for (const f of ir.fns as AnyFn[]) after(f);
-  else inlineCalls(ir, { selfLevels: 0, maxCallee: OPT_MAX_CALLEE, after: f => after(f as AnyFn) });
+  else
+    inlineCalls(ir, {
+      selfLevels: 0,
+      maxCallee: OPT_MAX_CALLEE,
+      after: f => {
+        seen('inline', f as AnyFn);
+        after(f as AnyFn);
+      },
+    });
   // a whole program: which static objects' addresses escape, after inlining (alias.ts)
   const wp = opts.wholeProgram;
   if (wp) opts.globals = new GlobalEscapes(ir.fns as AnyFn[], wp.addressedInData, ir.meta as unknown as ModuleTypes, wp.tableFunctions);
   (ir.fns as AnyFn[]).forEach((f, i) => {
     if (i < lo || i >= hi) return;
-    if (!skip.has('gvn')) gvnFunction(f, opts);
-    if (!skip.has('licm') && licmFunction(f, opts) && !skip.has('gvn')) gvnFunction(f, opts);
-    if (!skip.has('idiom') && idiomFunction(f, opts)) simplify(f);
-    if (!skip.has('promote') && promoteFunction(f, opts)) {
+    // each pass with its name for observe (a pass that changes nothing is reported too: whether it did is the
+    // observer's to see)
+    const gvn = () => {
+      if (skip.has('gvn')) return;
+      gvnFunction(f, opts);
+      seen('gvn', f);
+    };
+    const pass = (name: string, run: () => number | boolean): boolean => {
+      if (skip.has(name)) return false;
+      const changed = !!run();
+      seen(name, f);
+      return changed;
+    };
+    gvn();
+    if (pass('licm', () => licmFunction(f, opts))) gvn();
+    if (pass('idiom', () => idiomFunction(f, opts))) simplify(f);
+    if (pass('promote', () => promoteFunction(f, opts))) {
       simplify(f);
-      if (!skip.has('gvn')) gvnFunction(f, opts);
+      gvn();
     }
-    if (!skip.has('unswitch') && unswitchFunction(f)) {
+    if (pass('unswitch', () => unswitchFunction(f))) {
       simplify(f);
-      if (!skip.has('gvn')) gvnFunction(f, opts);
+      gvn();
     }
-    if (!skip.has('sr') && srFunction(f, opts) && !skip.has('gvn')) gvnFunction(f, opts);
+    if (pass('sr', () => srFunction(f, opts))) gvn();
     simplify(f);
   });
 }

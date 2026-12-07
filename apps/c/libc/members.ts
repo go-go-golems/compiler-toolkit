@@ -66,7 +66,7 @@ export function memberDefines(m: MemberSpec): Record<string, string> {
  * bits/float.h is musl's arm one, which the sysroot has): a member finds them in the system directories, before its
  * own -I directories (one of which is musl/arch/wasm32)
  */
-const ARCH_VARIANT = new Set(['bits/float.h']);
+export const ARCH_VARIANT = new Set(['bits/float.h']);
 
 /**
  * a resolver for a member: `"x.h"` next to the including file first, then the member's -I directories, then the

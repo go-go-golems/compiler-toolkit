@@ -30,6 +30,12 @@ export interface EmitOptions {
   reducible?: ReducibleOptions;
   /** keep each function's wtree (for printing) */
   keepTree?: boolean;
+  /**
+   * called after each step that changes a function's mid (legalize, prepare, reducible, split-edges), for tools that
+   * watch the emitter (the compiler workbench). It must not change the function; the output is the same with it or
+   * without it.
+   */
+  observe?: (stage: string, fn: AnyFn) => void;
 }
 
 export interface EmittedWasm {
@@ -100,9 +106,13 @@ export function prepare(fn: AnyFn): void {
 export function emitFunction(fn: AnyFn, opts: EmitOptions = {}): EmittedWasm {
   const params = (fn.meta.params ?? []) as ValType[];
   const results = (fn.meta.results ?? []) as ValType[];
+  const seen = opts.observe ?? (() => {});
   prepare(fn);
+  seen('prepare', fn);
   const reducible = makeReducible(fn, opts.reducible);
+  seen('reducible', fn);
   splitCriticalEdges(fn);
+  seen('split-edges', fn);
   const { stack, tee } = stackify(fn);
   const locals = assignLocals(fn, stack, params);
   const tree = structure({ fn, stack, tee, local: locals.of, results: results.length });
@@ -132,6 +142,7 @@ export function emitFunction(fn: AnyFn, opts: EmitOptions = {}): EmittedWasm {
  */
 export function emitModule(shell: WasmModule, ir: ModuleOf<MidIR>, opts: EmitOptions = {}): { module: WasmModule; funcs: EmittedWasm[] } {
   ir.apply(legalizeMid);
+  if (opts.observe) for (const fn of ir.fns) opts.observe('legalize', fn);
   const imports = shell.imports.filter(i => i.desc.kind === 'func').length;
   const codes: Func[] = shell.codes.map(c => ({ ...c }));
   const funcs: EmittedWasm[] = [];

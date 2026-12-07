@@ -5,6 +5,45 @@
   "description": "ctk-c, a C compiler on the compiler toolkit: C11 to mid, then to WebAssembly, x86-64, AArch64 and RV32, with wasi-libc as its C library",
   "license": "MIT",
   "type": "module",
+  "exports": {
+    ".": {
+      "ctk-source": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./wasi-host": {
+      "ctk-source": "./src/run/wasi-host.ts",
+      "default": "./src/run/wasi-host.ts"
+    },
+    "./libc": {
+      "ctk-source": "./libc/library.ts",
+      "default": "./libc/library.ts"
+    },
+    "./libc/members": {
+      "ctk-source": "./libc/members.ts",
+      "default": "./libc/members.ts"
+    },
+    "./libc/pack": {
+      "ctk-source": "./libc/pack.ts",
+      "default": "./libc/pack.ts"
+    },
+    "./libc/fetch": {
+      "ctk-source": "./libc/fetch.ts",
+      "default": "./libc/fetch.ts"
+    },
+    "./resolve": {
+      "ctk-source": "./src/front/resolve.ts",
+      "default": "./src/front/resolve.ts"
+    },
+    "./realworld/manifest": {
+      "ctk-source": "./realworld/manifest.ts",
+      "default": "./realworld/manifest.ts"
+    },
+    "./realworld/fetch": {
+      "ctk-source": "./realworld/fetch.ts",
+      "default": "./realworld/fetch.ts"
+    },
+    "./package.json": "./package.json"
+  },
   "files": [
     "bin/",
     "src/",

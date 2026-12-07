@@ -10,7 +10,7 @@
 //
 // Laptop, headless Chromium: rough numbers only (timing proper is on uu).
 //
-//   node --conditions=ctk-source scripts/01-doom-perf.ts play 10 [--page PATH] [--flags "--x --y"] [--run-args "-iwad freedoom1.wad -warp 1 1"] [--profile]
+//   node --conditions=ctk-source scripts/01-doom-perf.ts play 10 [--page PATH] [--flags "--x --y"] [--run-args "-iwad freedoom1.wad -warp 1 1"] [--profile calls|blocks|time]
 
 import { writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -52,6 +52,17 @@ const INIT = `(() => {
   };
 })();`;
 
+/** the Profile view's data, as text: the top functions, blocks and lines */
+function printProfile(p: any): void {
+  const d = p.data;
+  console.log(`profile: ${p.what}; ${d.functions.length} functions called`);
+  const timed = d.functions.some((f: any) => f.selfNs !== undefined);
+  const selfAll = d.functions.reduce((n: number, f: any) => n + Math.max(0, f.selfNs ?? 0), 0);
+  for (const f of d.functions.slice(0, 15)) console.log(`  ${String(f.calls).padStart(10)}${timed ? ` ${(f.selfNs / 1e6).toFixed(1).padStart(9)} ms self (${((100 * Math.max(0, f.selfNs)) / selfAll).toFixed(1)}%) ${(f.inclNs / 1e6).toFixed(1).padStart(9)} ms incl` : ''}  ${f.name}`);
+  const work = d.lines.reduce((n: number, l: any) => n + l.work, 0) || 1;
+  for (const l of d.lines.slice(0, 12)) console.log(`  ${String(l.count).padStart(10)} ${((100 * l.work) / work).toFixed(1).padStart(5)}%  ${l.file}:${l.line}`);
+}
+
 const b = await Browser.launch(flags);
 try {
   const page = await b.newPage();
@@ -61,7 +72,8 @@ try {
   await page.eval(`workbench.openProject('doom', { quiet: true, layout: false }).then(() => 1)`);
   const settings = await page.eval<unknown>(`({ compile: { optimize: workbench.S.project.spec.compile.optimize, options: workbench.S.project.spec.compile.options, trace: workbench.S.project.spec.compile.trace }, run: workbench.S.project.spec.run.args })`);
   console.log('settings', JSON.stringify(settings));
-  if (argv.includes('--profile')) await page.eval(`(workbench.S.project.spec.compile.profile = true, 1)`);
+  const profile = opt('--profile');
+  if (profile) await page.eval(`(workbench.S.project.spec.compile.profile = ${JSON.stringify(profile)}, 1)`);
   const c = await page.eval<{ ok: boolean; ms: number }>(`workbench.compile().then(s => ({ ok: s.ok, ms: s.ms }))`, 600000);
   console.log(`compile: ok ${c.ok}, ${Math.round(c.ms)} ms`);
   const w = await page.eval<{ ms: number; bytes: number }>(`workbench.output('wasm').then(o => ({ ms: o.ms, bytes: o.binary.length }))`, 300000);
@@ -102,9 +114,10 @@ try {
     }
     for (const [k, v] of rows) console.log(`${k.padEnd(52)} ${v}`);
     if (z.perf) console.log('page perf', JSON.stringify(z.perf));
-    if (argv.includes('--profile')) {
-      const prof = await page.eval<any>(`window.workbench && workbench.S.profile ? JSON.stringify(workbench.S.profile).slice(0, 2000) : null`);
-      console.log('profile', prof);
+    if (profile) {
+      await page.eval('(workbench.S.profile = null, workbench.S.running.snapshot(), 1)');
+      await page.waitFor('workbench.S.profile', 30000);
+      printProfile(await page.eval<any>('workbench.S.profile'));
     }
   } else if (mode === 'timedemo') {
     const demo = argv[1] ?? 'demo1';
@@ -112,9 +125,12 @@ try {
     await page.waitFor('window.doom && window.doom.exited !== null', 600000);
     const r = await page.eval<any>(`({ exited: doom.exited, frames: doom.frames, timedemoMs: doom.timedemoMs, out: document.querySelector('.runview .term-out')?.textContent ?? '' })`);
     const timed = /timed \d+ gametics in \d+ realtics \([\d.]+ fps\)/.exec(r.out)?.[0];
+    const split = /timedemo: \d+ frames.*/.exec(r.out)?.[0];
+    if (split) console.log(split);
     console.log(`timedemo ${demo}: exit ${r.exited}, ${r.frames} frames${r.timedemoMs ? ` in ${Math.round(r.timedemoMs)} ms of frames (${((r.frames * 1000) / r.timedemoMs).toFixed(1)} frames/s)` : ''}; ${timed}`);
     const calls = await page.eval<any>('__perf.calls');
     for (const k of Object.keys(calls).sort()) console.log(`  ${k}: ${calls[k].n} calls, ${calls[k].ms.toFixed(0)} ms`);
+    if (profile) printProfile(await page.waitFor('workbench.S.profile', 30000).then(() => page.eval<any>('workbench.S.profile')));
   }
   const bad = page.console.filter(x => x.type === 'exception' || x.type === 'error');
   if (bad.length) console.log('console errors:', bad.map(x => x.text.slice(0, 200)).join(' | '));

@@ -37,12 +37,13 @@ try {
       await b.send('Profiler.setSamplingInterval', { interval: 200 }, ws);
       await b.send('Profiler.start', {}, ws);
       await b.send('Runtime.runIfWaitingForDebugger', {}, ws);
-    })();
+    })().catch(() => null);
   });
   await page.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
   if (mode === 'timedemo') await page.eval(`(workbench.S.project.spec.run.args = ['-iwad', 'freedoom1.wad', '-timedemo', ${JSON.stringify(argv[1] ?? 'demo1')}, '-nogui'], 1)`);
   await page.eval(`(workbench.open('run'), document.querySelector('.runview [data-run]').click(), 1)`);
-  if (mode === 'timedemo') await page.waitFor('window.doom && window.doom.timedemoMs', 600000);
+  // a timedemo: stop at 6000 frames, before Doom's exit ends the worker (and its session)
+  if (mode === 'timedemo') await page.waitFor('window.doom && window.doom.frames >= 6000', 600000);
   else {
     await page.waitFor('window.doom && window.doom.frames > 0', 120000);
     await new Promise(r => setTimeout(r, Number(argv[1] ?? 10) * 1000));

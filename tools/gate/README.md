@@ -8,7 +8,7 @@ npm run gate                      # quick: on the laptop, what a change reaches 
 npm run gate -- affected          # the suites a change reaches, on their hosts (uu for x86-64, bling for AArch64)
 npm run gate -- full              # every suite on every host: what a pull request needs
 npm run gate -- full --md -       # … and a Markdown block for the diary or the pull request
-npm run gate -- full --with realworld          # the real-world ladder too (opt-in: about 35 minutes on uu)
+npm run gate -- full --engines interp,rv32emu  # the interpreter and the RV32 emulator too (only when asked for)
 npm run gate -- full --hosts uu --suites spec  # some suites, on some hosts
 npm run gate -- full --dry-run    # what would run where
 ```
@@ -29,11 +29,19 @@ in the commit that lowers it.
 |---|---|---|
 | `test/<workspace>` | the workspace's own `npm test` (its type-check, then its tests in the checks modes its script runs): records `checks-off`, `checks-on` | x64; `test/apps/wasm` on arm64 too |
 | `typecheck/<workspace>` | `npm run check` (the quick tier only) | x64 |
-| `spec/interp`, `spec/rv32`, `spec/rv32-emu` | the WebAssembly spec suites v1 and v2 on the interpreter, through the RV32 legalization, on the RV32 emulator | x64 |
-| `spec/native`, `spec/native-checked` | the same compiled by the machine's own backend, plain and with bounds checks | x64 and arm64 |
-| `corpus/c-testsuite/<engine>`, `corpus/torture/<engine>` | c-testsuite and GCC's torture tests compiled by ctk-c, on interp, native and rv32emu (`apps/c/corpus`) | x64 |
+| `spec/native`, `spec/native-checked`, `spec/rt-native` | the WebAssembly spec suites v1 and v2 compiled by the machine's own backend, plain, with bounds checks, and round-tripped through mid first | x64 and arm64 |
+| `spec/interp`, `spec/rv32`, `spec/rv32-emu`, `spec/rt-interp`, `spec/rt-rv32-emu` | the same on the interpreter, through the RV32 legalization (on the interpreter), on the RV32 emulator, and round-tripped; **on request** | x64 |
+| `corpus/c-testsuite/<engine>`, `corpus/torture/<engine>` | c-testsuite and GCC's torture tests compiled by ctk-c (`apps/c/corpus`); `native` by default, `interp` and `rv32emu` on request | x64 |
 | `bench` | `tools/bench check`: every build of every kernel against clang's checksum | x64 and arm64 |
-| `realworld/<project>` | the real-world ladder (`apps/c/realworld`), one suite per project's manifest: one record per engine and the reference build; opt-in | x64 |
+| `realworld/<project>/<engine>`, `realworld-rt/<project>/<engine>` | the real-world ladder (`apps/c/realworld`), one suite per project's manifest and engine, the native one with the reference build; `realworld-rt`: the programs emitted as Wasm (the structurizer) and run from that; `native` by default (about 3 minutes for the ladder), `interp` and `rv32emu` on request (35) | x64 |
+
+**Native only by default.** The user, 2026-12-07: "skip the rv32 emulator and interpreter unless explicitly
+requested", then "native only by default". A suite's `engine` decides: native suites run in their tiers; the
+interpreter's and the RV32 emulator's only with `--engines interp,rv32emu` (or one of them), or when `--suites` names
+one exactly. A run says how many it left out. What that costs: the interpreter is where C's facts are checked (a
+program with undefined behaviour stops with a `UBError`; torture's `KNOWN_UB` list is checked there), and the
+emulator runs RV32 code before it reaches the ESP32-P4. Ask for them when a change touches those: mid's facts or
+interpreter, RV32 lowering, or a release.
 
 ## Records and verdicts
 

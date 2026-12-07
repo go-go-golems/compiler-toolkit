@@ -594,7 +594,8 @@ otherwise   the program as a Wasm binary, to -o FILE (default: the first file's 
 **Real-world C** ([`realworld/`](realworld), CTK-011): `node --conditions=ctk-source --stack-size=4000
 realworld/realworld.ts all` downloads the projects of `realworld/*/manifest.json` (pinned URLs and sha256) into
 `$CTK_THIRD_PARTY` (default `_third_party` beside the repository), builds them with ctk-c and with clang (the
-reference, run by the native engine), runs them on interp, native and rv32emu, each
+reference, run by the native engine), runs them on the native engine (`--engines interp,native,rv32emu` adds the
+interpreter and the RV32 emulator, the slow engines: native only by default, the user's decision of 2026-12-07), each
 run in a fresh directory, and writes `out/realworld/report.md`. `--roundtrip` runs each program emitted as Wasm
 (`ctkc.rt.wasm`, through the structurizer) instead of its mid. On the interpreter a run that breaks one of ctk-c's
 facts stops with a UBError, failure class `undefined behaviour`. Three projects break them as their authors intend,

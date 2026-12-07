@@ -40,7 +40,8 @@ const dir = opt('--dir', join(THIRD_PARTY, 'gcc-torture/gcc/testsuite/gcc.c-tort
 const work = opt('--work', join(tmpdir(), 'ctk-gcc-torture'));
 const out = opt('--out', join(work, 'results.json'));
 const jobs = Math.min(4, Number(opt('--jobs', '4')));
-const engines = (argv.includes('--compile-only') ? '' : opt('--engines', 'interp')).split(',').filter(Boolean) as Engine[];
+// native only unless asked for (the user, 2026-12-07); KNOWN_UB's tests raise UBError on the interpreter alone
+const engines = (argv.includes('--compile-only') ? '' : opt('--engines', 'native')).split(',').filter(Boolean) as Engine[];
 const json = opt('--json', '');
 const valued = new Set(['--dir', '--work', '--out', '--jobs', '--engines', '--list', '--json']);
 const names = argv.filter((a, i) => !a.startsWith('--') && !valued.has(argv[i - 1]));

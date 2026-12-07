@@ -21,7 +21,8 @@ const dir = opt('--dir', join(THIRD_PARTY, 'c-testsuite/tests/single-exec'));
 const work = opt('--work', join(tmpdir(), 'ctk-c-testsuite'));
 const out = opt('--out', join(work, 'results.json'));
 const jobs = Math.min(4, Number(opt('--jobs', '4')));
-const engines = opt('--engines', 'interp,native,rv32emu').split(',') as Engine[];
+// native only unless asked for (the user, 2026-12-07): the interpreter and the RV32 emulator are the slow engines
+const engines = opt('--engines', 'native').split(',') as Engine[];
 const json = opt('--json', '');
 const valued = new Set(['--dir', '--work', '--out', '--jobs', '--engines', '--json']);
 const names = argv.filter((a, i) => !a.startsWith('--') && !valued.has(argv[i - 1]));

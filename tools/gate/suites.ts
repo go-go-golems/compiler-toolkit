@@ -3,7 +3,8 @@
 // Raise a count when a change makes more pass; a lower count is a regression to explain in the commit that lowers it.
 //
 // Every suite is checked on the architectures it lists; `minutes` is its wall time on uu (the packing order) and
-// `jobs` the cores it keeps busy.
+// `jobs` the cores it keeps busy. A suite's `engine` decides whether it runs by default: native does, the interpreter
+// and the RV32 emulator only when asked for (`--engines interp,rv32emu`; select.ts).
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import type { Arch, Expectation, Suite, Tier } from './types.ts';
@@ -74,11 +75,13 @@ const typecheckSuites: Suite[] = TESTS.map(t => ({
 
 const SPEC = { v1: at(18830), v2: at(52811) };
 
-/** apps/wasm's spec runner on one engine: v1 (the 1.0 spec) and v2 (the 2.0 draft) */
-function spec(engine: string, flags: string[], arch: Arch[], jobs = 1): Suite {
+/** apps/wasm's spec runner, one way of running the modules (`name`) on one engine: v1 (the 1.0 spec) and v2 (the 2.0
+ * draft) */
+function spec(name: string, engine: string, flags: string[], arch: Arch[], jobs = 1): Suite {
   return {
-    name: `spec/${engine}`,
-    what: `the WebAssembly spec suites v1 and v2 on ${engine}`,
+    name: `spec/${name}`,
+    what: `the WebAssembly spec suites v1 and v2 on ${name}`,
+    engine,
     cwd: 'apps/wasm',
     argv: [...NODE, 'src/spec/main.ts', ...flags, '--work', '{work}', '--json', '{records}'],
     report: 'records',
@@ -94,16 +97,17 @@ function spec(engine: string, flags: string[], arch: Arch[], jobs = 1): Suite {
 }
 
 const specSuites: Suite[] = [
-  spec('interp', [], ['x64']),
+  spec('interp', 'interp', [], ['x64']),
   // --native is the machine's own backend: x86-64 on uu, AArch64 on bling
-  spec('native', ['--native', '--jobs', '{jobs}'], ['x64', 'arm64'], 2),
-  spec('native-checked', ['--native', '--checked', '--jobs', '{jobs}'], ['x64', 'arm64'], 2),
-  spec('rv32', ['--rv32'], ['x64']),
-  spec('rv32-emu', ['--rv32-emu'], ['x64']),
+  spec('native', 'native', ['--native', '--jobs', '{jobs}'], ['x64', 'arm64'], 2),
+  spec('native-checked', 'native', ['--native', '--checked', '--jobs', '{jobs}'], ['x64', 'arm64'], 2),
+  // through RV32's legalization, run by the interpreter
+  spec('rv32', 'interp', ['--rv32'], ['x64']),
+  spec('rv32-emu', 'rv32emu', ['--rv32-emu'], ['x64']),
   // every module round-tripped through mid first (Wasm → mid → Wasm: apps/wasm's structurizer, CTK-015 phase 2)
-  spec('rt-interp', ['--roundtrip'], ['x64']),
-  spec('rt-native', ['--native', '--roundtrip', '--jobs', '{jobs}'], ['x64', 'arm64'], 2),
-  spec('rt-rv32-emu', ['--rv32-emu', '--roundtrip'], ['x64']),
+  spec('rt-interp', 'interp', ['--roundtrip'], ['x64']),
+  spec('rt-native', 'native', ['--native', '--roundtrip', '--jobs', '{jobs}'], ['x64', 'arm64'], 2),
+  spec('rt-rv32-emu', 'rv32emu', ['--rv32-emu', '--roundtrip'], ['x64']),
 ];
 
 // ------------------------------------------------------------------ the C corpora
@@ -139,6 +143,7 @@ const corpusSuites: Suite[] = Object.entries(CORPORA).flatMap(([corpus, c]) =>
     (engine): Suite => ({
       name: `corpus/${corpus}/${engine}`,
       what: `${corpus} compiled by ctk-c, run on ${engine}`,
+      engine,
       prefix: `corpus/${corpus}`,
       cwd: 'apps/c',
       argv: [...NODE, c.script, '--engines', engine, '--jobs', '{jobs}', '--dir', `{thirdParty}/${c.dir}`, '--work', '{work}', '--out', '{work}/details.json', '--json', '{records}'],
@@ -179,56 +184,61 @@ const benchSuite: Suite = {
 
 // ------------------------------------------------------------------ the real-world ladder (coverage)
 
-/** per project: the cores its runs keep busy (the harness runs at most 4 at once), its minutes on uu, and the counts it
- * must keep, per engine (`ref` is the reference build: lua and lua-T have none, clang's setjmp; two of Embench's fail to
- * build with it). Measured on uu with other agents' gates beside it (run gate-20261207-021449-bf23, b1ca179): the same
- * counts as CTK-011's last runs. A project without an entry runs with the defaults and no minimum. */
-const REALWORLD: Record<string, { jobs?: number; minutes?: number; expect?: Record<string, number> }> = {
-  cjson: { minutes: 3.2, expect: { interp: 22, native: 22, rv32emu: 22, ref: 22 } },
+/** per project: its minutes on uu per engine (the harness runs at most 4 of a project's runs at once; native: the
+ * build and the runs; interp and rv32emu: their runs' total; both from CTK-015 phase 3's last ladder on uu,
+ * 2026-12-07), and the counts it must keep, per engine (`ref` is the reference build, which runs with the native suite:
+ * lua and lua-T have none, clang's setjmp; two of Embench's fail to build with it). The counts are CTK-011's last runs'.
+ * A project without an entry runs with the defaults and no minimum. */
+const REALWORLD: Record<string, { minutes?: Record<string, number>; expect?: Record<string, number> }> = {
+  cjson: { minutes: { native: 0.4, interp: 1, rv32emu: 1 }, expect: { interp: 22, native: 22, rv32emu: 22, ref: 22 } },
   // CoreMark (-fwrapv-pointer) and Embench (-fwrapv; huffbench also -fwrapv-pointer) compiled as their authors intend,
   // so the interpreter, which checks C's facts, runs them all (CTK-015 phase 3)
-  coremark: { minutes: 1.3, expect: { interp: 5, native: 5, rv32emu: 5, ref: 5 } },
-  embench: { minutes: 1.3, expect: { interp: 19, native: 19, rv32emu: 19, ref: 17 } },
-  lua: { minutes: 34, expect: { interp: 33, native: 8, rv32emu: 33, ref: 5 } },
-  quickjs: { minutes: 25, expect: { interp: 8, native: 8, rv32emu: 8, ref: 8 } },
-  sqlite: { minutes: 31, expect: { interp: 3, native: 4, rv32emu: 4, ref: 5 } },
-  zlib: { minutes: 5.7, expect: { interp: 6, native: 7, rv32emu: 6, ref: 7 } },
+  coremark: { minutes: { native: 0.2, interp: 0.2, rv32emu: 0.3 }, expect: { interp: 5, native: 5, rv32emu: 5, ref: 5 } },
+  embench: { minutes: { native: 0.2, interp: 0.6, rv32emu: 0.5 }, expect: { interp: 19, native: 19, rv32emu: 19, ref: 17 } },
+  lua: { minutes: { native: 0.6, interp: 28, rv32emu: 11 }, expect: { interp: 33, native: 8, rv32emu: 33, ref: 5 } },
+  quickjs: { minutes: { native: 0.4, interp: 15, rv32emu: 20 }, expect: { interp: 8, native: 8, rv32emu: 8, ref: 8 } },
+  sqlite: { minutes: { native: 1, interp: 6, rv32emu: 7 }, expect: { interp: 3, native: 4, rv32emu: 4, ref: 5 } },
+  zlib: { minutes: { native: 0.4, interp: 1.2, rv32emu: 0.6 }, expect: { interp: 6, native: 7, rv32emu: 6, ref: 7 } },
 };
 
 const REALWORLD_DIR = new URL('../../apps/c/realworld/', import.meta.url);
 
-/** apps/c/realworld: pinned releases of real C projects built by ctk-c, run on three engines and the reference build;
- * one suite per project (apps/c/realworld/<name>/manifest.json), one record per engine. Opt-in (`--with realworld`):
- * about 400 core-minutes, 35 minutes on uu's 12 cores (Lua alone 34 on 4). Its failing runs are its known gaps; the
- * pass counts are the gate. */
-const realworld = (roundtrip: boolean) => (name: string): Suite => {
+/** apps/c/realworld: pinned releases of real C projects built by ctk-c; one suite per project and engine
+ * (`realworld/<project>/<engine>`, from apps/c/realworld/<name>/manifest.json). The native suite also runs the reference
+ * build; the interpreter's and the emulator's run only when asked for (select.ts), being the ladder's slow part (35
+ * minutes on uu, against about 3 for the native suites). Its failing runs are its known gaps; the pass counts are the
+ * gate. */
+const realworld = (roundtrip: boolean) => (name: string): Suite[] => {
   const m = JSON.parse(readFileSync(new URL(`${name}/manifest.json`, REALWORLD_DIR), 'utf8')) as { name: string; version: string };
   const r = REALWORLD[name] ?? {};
   const group = roundtrip ? 'realworld-rt' : 'realworld';
-  return {
-    name: `${group}/${name}`,
-    what: `ctk-c on ${m.name} ${m.version}: its programs${roundtrip ? ' emitted as Wasm (mid → Wasm, the structurizer)' : ''} on interp, native, rv32emu and the reference build`,
-    prefix: group,
-    cwd: 'apps/c',
-    argv: [...NODE, 'realworld/realworld.ts', 'all', name, '--jobs', '{jobs}', '--offline', ...(roundtrip ? ['--roundtrip'] : []), '--work', '{work}', '--json', '{records}'],
-    report: 'records',
-    arch: ['x64'],
-    jobs: r.jobs ?? 4,
-    minutes: r.minutes ?? 10,
-    timeout: 150,
-    workspaces: ['apps/c'],
-    data: [`${m.name}-${m.version}`],
-    expect: Object.fromEntries(Object.entries(r.expect ?? {}).map(([k, n]) => [`${name}/${k}`, at(n)])),
-    failuresAllowed: "the ladder's failing runs are its known gaps (apps/c/realworld's report lists them by class): the pass counts are the gate",
-    tiers: ['full'],
-    optIn: true,
-  };
+  return (['native', 'interp', 'rv32emu'] as const).map(engine => {
+    const keys = engine === 'native' ? ['native', 'ref'] : [engine];
+    return {
+      name: `${group}/${name}/${engine}`,
+      what: `ctk-c on ${m.name} ${m.version}: its programs${roundtrip ? ' emitted as Wasm (mid → Wasm, the structurizer)' : ''} on ${engine}${engine === 'native' ? ', and the reference build' : ''}`,
+      engine,
+      prefix: group,
+      cwd: 'apps/c',
+      argv: [...NODE, 'realworld/realworld.ts', 'all', name, '--engines', engine, ...(engine === 'native' ? [] : ['--no-reference']), '--jobs', '{jobs}', '--offline', ...(roundtrip ? ['--roundtrip'] : []), '--work', '{work}', '--json', '{records}'],
+      report: 'records',
+      arch: ['x64'],
+      jobs: engine === 'native' ? 2 : 4,
+      minutes: r.minutes?.[engine] ?? (engine === 'native' ? 1 : 10),
+      timeout: engine === 'native' ? 20 : 150,
+      workspaces: ['apps/c'],
+      data: [`${m.name}-${m.version}`],
+      expect: Object.fromEntries(Object.entries(r.expect ?? {}).filter(([k]) => keys.includes(k)).map(([k, n]) => [`${name}/${k}`, at(n)])),
+      failuresAllowed: "the ladder's failing runs are its known gaps (apps/c/realworld's report lists them by class): the pass counts are the gate",
+      tiers: ALL,
+    };
+  });
 };
 const projects = readdirSync(REALWORLD_DIR)
   .filter(d => existsSync(new URL(`${d}/manifest.json`, REALWORLD_DIR)))
   .sort();
-/** `realworld-rt/<project>` (`--with realworld-rt`): the same with ctk-c's programs emitted as Wasm and run from that
- * (realworld.ts --roundtrip, CTK-015 phase 2), the same counts */
-const realworldSuites: Suite[] = [...projects.map(realworld(false)), ...projects.map(realworld(true))];
+/** `realworld-rt/<project>/<engine>`: the same with ctk-c's programs emitted as Wasm and run from that (realworld.ts
+ * --roundtrip, CTK-015 phase 2), the same counts */
+const realworldSuites: Suite[] = [...projects.flatMap(realworld(false)), ...projects.flatMap(realworld(true))];
 
 export const SUITES: Suite[] = [...testSuites, ...typecheckSuites, ...specSuites, ...corpusSuites, benchSuite, ...realworldSuites];

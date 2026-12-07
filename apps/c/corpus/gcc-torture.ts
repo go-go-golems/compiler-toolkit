@@ -5,18 +5,28 @@
 //
 // Each test's DejaGnu directives decide whether it applies to us (wasm32, hosted, ILP32): dg-require-effective-target,
 // dg-skip-if, dg-do run { target … } are evaluated against the target wasm32-unknown-wasi and the effective targets
-// below; tests that do not apply are counted as "not for this target". -D options of dg-options are passed on.
+// below; tests that do not apply are counted as "not for this target". -D options of dg-options are passed on, and
+// -fwrapv and -fno-strict-overflow as ctk-c's -fwrapv (CTK-015 phase 3: signed arithmetic has `nsw` without it).
 //
 // Outcomes: pass; abort (the test found a wrong value: wrong code, or a library bug); wrong exit code; trap (a wasm
-// trap: out of bounds, division by zero, unreachable, call_indirect type mismatch); timeout; crash (the host died);
+// trap: out of bounds, division by zero, unreachable, call_indirect type mismatch); undefined behaviour (the interpreter's
+// UBError: the test breaks a fact C gives, e.g. signed overflow on ILP32); timeout; crash (the host died);
 // engine error (the native backend could not compile the module); compile errors split into unsupported features
 // (ctk-c says so), GCC-only (needs GCC's optimizer: link_error), and other.
 //
-//   node --conditions=ctk-source --stack-size=4000 <this file> [--engines interp,native] [--jobs 4] [--dir DIR]
+// Known undefined behaviour (KNOWN_UB below, CTK-015 phase 3): tests that break a fact C gives, each with its evidence
+// (gcc's UBSan message, or the C11 clause), on the engines that check facts (the interpreter). A listed test counts on
+// such an engine only when its run ends in a UBError; one that passes there, or fails another way, is stale and
+// reported, so the list cannot outlive its reason; an unlisted UBError is a failure like any other. Each engine's
+// `counted` line (passes + listed tests that raised UBError, and the stale entries) is what the gates compare.
+//
+//   node --conditions=ctk-source --stack-size=4000 <this file> [--engines interp,native,rv32emu,v8] [--jobs 4] [--dir DIR]
 //        [--work DIR] [--out FILE.json] [--json RECORDS.json] [--compile-only] [--list KIND] [names…]
 //
-// --json writes one record per engine for tools/gate (schema ctk-records/1): passed, failed (every other outcome of
-// the tests for this target, compile errors included), skipped (the tests not for this target), the outcomes by kind.
+// --json writes one record per engine for tools/gate (schema ctk-records/1): passed (the engine's `counted`: passes
+// plus listed tests that raised UBError), failed (every other outcome of the tests for this target, compile errors and
+// stale entries included), skipped (the tests not for this target), the outcomes by kind; and, on an engine with
+// listed tests, `<engine>/known-ub`: passed the listed tests that raised UBError, failed the stale entries.
 
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -30,10 +40,46 @@ const dir = opt('--dir', join(THIRD_PARTY, 'gcc-torture/gcc/testsuite/gcc.c-tort
 const work = opt('--work', join(tmpdir(), 'ctk-gcc-torture'));
 const out = opt('--out', join(work, 'results.json'));
 const jobs = Math.min(4, Number(opt('--jobs', '4')));
-const engines = (argv.includes('--compile-only') ? '' : opt('--engines', 'interp')).split(',').filter(Boolean) as Engine[];
+// native only unless asked for (the user, 2026-12-07); KNOWN_UB's tests raise UBError on the interpreter alone
+const engines = (argv.includes('--compile-only') ? '' : opt('--engines', 'native')).split(',').filter(Boolean) as Engine[];
 const json = opt('--json', '');
 const valued = new Set(['--dir', '--work', '--out', '--jobs', '--engines', '--list', '--json']);
 const names = argv.filter((a, i) => !a.startsWith('--') && !valued.has(argv[i - 1]));
+
+// ------------------------------------------------------------------ known undefined behaviour
+/** the tests that have undefined behaviour mid's facts expose: the engines where it shows, and the evidence */
+export const KNOWN_UB: Record<string, { engines: Engine[]; evidence: string }> = {
+  'arith-rand': {
+    engines: ['interp'],
+    evidence: "gcc -fsanitize=undefined: arith-rand.c:86:18: runtime error: negation of -2147483648 cannot be represented in type 'int'",
+  },
+  'arith-rand-ll': {
+    engines: ['interp'],
+    evidence: "gcc -fsanitize=undefined: arith-rand-ll.c:86:18: runtime error: negation of -2147483648 cannot be represented in type 'int'",
+  },
+  'loop-3b': {
+    engines: ['interp'],
+    evidence: "gcc -fsanitize=undefined: loop-3b.c:18:7: runtime error: signed integer overflow: 1073741820 * 4 cannot be represented in type 'int'",
+  },
+  '20030316-1': {
+    engines: ['interp'],
+    evidence:
+      "0x40000000 + 0x40000000 in long, which has 32 bits on wasm32; the same sum in 32 bits (volatile int j = 0x40000000; 0x40000000 + j) under gcc -fsanitize=undefined: signed integer overflow: 1073741824 + 1073741824 cannot be represented in type 'int'",
+  },
+  '920922-1': {
+    engines: ['interp'],
+    evidence: 'C11 6.5.6p8: p + a, a = 128, from &x + 1 of a single unsigned long: a pointer outside its object (UBSan does not check this)',
+  },
+  'ptr-arith-1': {
+    engines: ['interp'],
+    evidence: 'C11 6.5.6p8: &s[i + 3 - 1] is s + 14 of the 13-byte "abcdefghijkl": a pointer outside its object (UBSan does not check this)',
+  },
+  'return-addr': {
+    engines: ['interp'],
+    evidence:
+      'C11 6.5.6p8: p - 1 points before its object; the test\'s own comment: "The expressions are undefined because they form an address prior to the beginning of the object"',
+  },
+};
 
 // ------------------------------------------------------------------ DejaGnu directives
 const TARGET = 'wasm32-unknown-wasi';
@@ -103,11 +149,13 @@ interface Plan {
   /** why the test is not for this target, or null */
   skip: string | null;
   defines: Record<string, string>;
+  wrapv: boolean;
 }
 
 function plan(text: string): Plan {
   const defines: Record<string, string> = {};
   let skip: string | null = null;
+  let wrapv = false;
   for (const m of text.matchAll(/\{\s*(dg-[a-z-]+)(.*?)\}\s*\*\//gs)) {
     const [, d, rest] = m;
     const g = groups(rest);
@@ -127,9 +175,10 @@ function plan(text: string): Plan {
       const tm = rest.match(/target\s+(\S+|\{.*\})/);
       if (tm && !selects(tm[1])) continue;
       for (const o of (g[0] ?? '').matchAll(/-D(\w+)(?:=(\S+))?/g)) defines[o[1]] = o[2] ?? '1';
+      if (/(^|\s)-f(wrapv|no-strict-overflow)(\s|$)/.test((g[0] ?? '').replace(/"/g, ''))) wrapv = true;
     }
   }
-  return { skip, defines };
+  return { skip, defines, wrapv };
 }
 
 // ------------------------------------------------------------------ the run
@@ -143,7 +192,7 @@ for (const f of files) {
   const p = plan(readFileSync(join(dir, f), 'latin1'));
   plans.set(name, p);
   if (p.skip) skipped[name] = p.skip;
-  else progs.push({ name, file: join(dir, f), defines: p.defines });
+  else progs.push({ name, file: join(dir, f), defines: p.defines, wrapv: p.wrapv });
 }
 console.error(`${files.length} tests, ${progs.length} for this target; compiling`);
 const mods = compileAll(progs, work, { stackSize: 1 << 20, progress: n => n % 200 === 0 && n && process.stderr.write(`  compiled ${n}/${progs.length}\n`) });
@@ -161,7 +210,7 @@ for (const m of mods) results[m.name] = { compile: m.error === null ? { kind: 'p
 
 for (const engine of engines) {
   console.error(`running on ${engine}`);
-  const runs = await runEngine(engine, mods, name => [name], { jobs, work, timeout: { interp: 60000, native: 20000, rv32emu: 60000 } });
+  const runs = await runEngine(engine, mods, name => [name], { jobs, work, timeout: { interp: 60000, native: 20000, rv32emu: 60000, v8: 30000 } });
   mods.forEach((m, i) => {
     const r = runs[i];
     let o = m.error !== null ? results[m.name].compile : outcomeOf(m, r);
@@ -174,7 +223,22 @@ for (const engine of engines) {
   });
 }
 
-writeFileSync(out, JSON.stringify({ dir, engines, skipped, results }, null, 1));
+// what each engine counts: passes, and listed tests that raised UBError there; a listed test that did not is stale
+const counted: Record<string, { passes: number; knownUB: string[]; stale: string[]; counted: number }> = {};
+for (const engine of engines) {
+  const c = { passes: 0, knownUB: [] as string[], stale: [] as string[], counted: 0 };
+  for (const m of mods) {
+    const o = results[m.name][engine];
+    const listed = KNOWN_UB[m.name]?.engines.includes(engine);
+    if (listed && o.kind === 'undefined behaviour') c.knownUB.push(m.name);
+    else if (listed) c.stale.push(m.name);
+    else if (o.kind === 'pass') c.passes++;
+  }
+  c.counted = c.passes + c.knownUB.length;
+  counted[engine] = c;
+}
+
+writeFileSync(out, JSON.stringify({ dir, engines, skipped, counted, knownUB: KNOWN_UB, results }, null, 1));
 console.log(`gcc torture execute: ${files.length} tests, ${Object.keys(skipped).length} not for this target, ${progs.length} compiled (details: ${out})`);
 const notFor: Record<string, number> = {};
 for (const why of Object.values(skipped)) notFor[why] = (notFor[why] ?? 0) + 1;
@@ -186,9 +250,14 @@ const list = opt('--list', '');
 for (const engine of engines) {
   const os = mods.map(m => results[m.name][engine]);
   console.log(`\n${engine}: ${os.filter(o => o.kind === 'pass').length} pass  ${JSON.stringify(tally(os.map(o => ({ kind: cause(o) as Outcome['kind'], detail: '' }))))}`);
+  const c = counted[engine];
+  console.log(`counted ${engine}: ${c.counted} stale ${c.stale.length} (${c.passes} pass + ${c.knownUB.length} listed undefined behaviour)`);
   for (const m of mods) {
     const o = results[m.name][engine];
-    if (o.kind !== 'pass' && o.kind !== 'compile error') console.log(`  ${m.name}  ${o.kind}: ${o.detail.slice(0, 160)}`);
+    const listed = KNOWN_UB[m.name]?.engines.includes(engine);
+    if (listed && o.kind === 'undefined behaviour') console.log(`  ${m.name}  undefined behaviour (listed: ${KNOWN_UB[m.name].evidence.slice(0, 120)}): ${o.detail.slice(0, 100)}`);
+    else if (listed) console.log(`  ${m.name}  STALE: listed as undefined behaviour on ${engine}, but ${o.kind}${o.detail ? `: ${o.detail.slice(0, 120)}` : ''}`);
+    else if (o.kind !== 'pass' && o.kind !== 'compile error') console.log(`  ${m.name}  ${o.kind}: ${o.detail.slice(0, 160)}`);
   }
 }
 if (list || !engines.length) {
@@ -201,8 +270,12 @@ if (list || !engines.length) {
 if (json) {
   const records = engines.map(engine => {
     const outcomes = mods.map(m => results[m.name][engine]);
-    const passed = outcomes.filter(o => o.kind === 'pass').length;
-    return { key: engine, passed, failed: outcomes.length - passed, skipped: Object.keys(skipped).length, detail: tally(outcomes.map(o => ({ kind: cause(o) as Outcome['kind'], detail: '' }))) };
-  });
+    const c = counted[engine];
+    const detail = { ...tally(outcomes.map(o => ({ kind: cause(o) as Outcome['kind'], detail: '' }))), 'listed undefined behaviour': c.knownUB.length, stale: c.stale.length };
+    const main = { key: engine, passed: c.counted, failed: outcomes.length - c.counted, skipped: Object.keys(skipped).length, detail };
+    // the listed tests that raised UBError, and the stale entries: the gate expects every listed one
+    const listed = Object.values(KNOWN_UB).filter(k => k.engines.includes(engine)).length;
+    return listed ? [main, { key: `${engine}/known-ub`, passed: c.knownUB.length, failed: c.stale.length, skipped: 0, detail: { stale: c.stale } }] : [main];
+  }).flat();
   writeFileSync(json, JSON.stringify({ schema: 'ctk-records/1', runner: 'gcc-torture', records }, null, 1));
 }

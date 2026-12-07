@@ -5,12 +5,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder } from '@go-go-golems/compiler-toolkit';
-import { SsaBuilder, V128_ZERO, Wasm } from '@go-go-golems/ctk-mid';
+import { SsaBuilder, V128_ZERO, Mid } from '@go-go-golems/ctk-mid';
 import type { ValType } from '@go-go-golems/ctk-mid';
 
 /** a module with one function of the IR, built by `body` with an SSA builder over `vars` */
 function build(params: ValType[], results: ValType[], vars: ValType[], body: (b: AnyBuilder, ssa: SsaBuilder) => void) {
-  const mod = Wasm.module();
+  const mod = Mid.module();
   const fn = mod.fn('f', params.map(() => null), (b0, ...ps) => {
     const b = b0 as unknown as AnyBuilder;
     const ssa = new SsaBuilder(b, vars);
@@ -93,4 +93,32 @@ test('a join of two different values is a parameter; of the same value, none', (
   assert.equal(fn.blocks.find(blk => blk.name.startsWith('join'))!.params.length, 1);
   assert.deepEqual(mod.run('f', [1]), [8]);
   assert.deepEqual(mod.run('f', [0]), [9]);
+});
+
+test('as an updater on a finished function: a second definition of a value, read where the value was used', () => {
+  // f(x, c): if (c) { y = x + 1 } ; return x * 2      — then y becomes a second definition of x on the `then` path
+  const mod = Mid.module();
+  const fn = mod.fn('f', [null, null], (b0, x, c) => {
+    const b = b0 as unknown as AnyBuilder & Record<string, any>;
+    const fnv = b.fn;
+    const [then, join] = [fnv.addBlock('then'), fnv.addBlock('join')];
+    b.br(c, then.to(), join.to());
+    b.at(then);
+    b['i32.add'](x, b['i32.const'](1));
+    b.jump(join.to());
+    b.at(join);
+    b.ret(b['i32.mul'](x, b['i32.const'](2)));
+  });
+  Object.assign(fn.meta, { index: 0, params: ['i32', 'i32'], results: ['i32'] });
+  const x = fn.params[0];
+  const y = fn.block('then').values()[1];
+  const ssa = SsaBuilder.updater(fn);
+  const v = ssa.addVar('i32');
+  ssa.writeVar(v, fn.entry, x);
+  ssa.writeVar(v, fn.block('then'), y);
+  const mul = fn.block('join').values().find(u => u.kind === 'i32.mul')!;
+  mul.setArg(0, ssa.readVar(v, fn.block('join')));
+  fn.apply(tk.std.verifySSA);
+  assert.equal(fn.block('join').params.length, 1);
+  assert.deepEqual([mod.run('f', [5, 0]), mod.run('f', [5, 1])], [[10], [12]]);
 });

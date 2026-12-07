@@ -1,4 +1,5 @@
-// native.ts — the native engine (node): a WASI command compiled by apps/wasm's x86-64 backend to a shared object,
+// native.ts — the native engine (node): a WASI command compiled from mid by apps/wasm's native backend (x86-64, or
+// AArch64 on an arm64 host) to a shared object,
 // linked with apps/wasm's runtime, and run by ctk-c's native WASI host (native/wasi-host.c) in a child process.
 // Builds go to a directory the caller chooses (apps/c/out/native by default, ignored by git); the runtime and the
 // host are rebuilt only when their sources change.
@@ -8,6 +9,7 @@ import { existsSync, mkdirSync, renameSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NATIVE_SRC, buildRuntime, compileToSo } from '@go-go-golems/ctk-wasm/native';
+import type { MidProgram } from './lower.ts';
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), '..');
 /** the native WASI host's source */
@@ -33,9 +35,11 @@ export function buildWasiHost(dir: string = NATIVE_OUT): string {
   return out;
 }
 
-/** compile a module to the shared object `so` (with its assembler text next to it), linked with the runtime in `dir` */
-export function compileNative(bytes: Uint8Array, so: string, dir: string = NATIVE_OUT): void {
-  compileToSo(bytes, so, dir);
+/** compile a program (or a Wasm binary: the real-world ladder's reference builds) to the shared object `so` (with its
+   assembler text next to it), linked with the runtime in `dir` */
+export function compileNative(prog: MidProgram | Uint8Array, so: string, dir: string = NATIVE_OUT): void {
+  // the backend optimizes the module in place: it gets a copy, the program stays as it is
+  compileToSo(prog instanceof Uint8Array ? prog : { module: prog.module, ir: prog.ir.clone() }, so, dir);
 }
 
 export interface NativeRun {

@@ -1,7 +1,7 @@
 // riscv.ts — the meaning of the RV32IM and RV32F instructions that the legalized IR (`wasm-rv32`) names, where it
 // differs from Wasm's: division without traps, the high half of a product, fmin/fmax that return the other operand of
 // a NaN, conversions to integers that saturate under a static rounding mode, comparisons and sign injection. Values are
-// as in the wasm IR: an i32 is a signed number, an f32 its bit pattern (an unsigned number). No exception flags are
+// as in mid: an i32 is a signed number, an f32 its bit pattern (an unsigned number). No exception flags are
 // kept: the compiled code never reads fcsr.
 //
 // The F semantics are ported from the Typed port's RV32 interpreter (`apps/typed/src/backend/rv32-interp.ts` on

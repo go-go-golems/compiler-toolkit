@@ -1,10 +1,11 @@
-/* the optimizer's passes around calls that may unwind (run at -O0 and -O1 and with --goto-all by the tests):
-   - tre.ts turns `return n + sum(n - 1)` into a loop and peels its first iteration; the function's other call may
-     unwind, in the peeled copy and in the loop, and the copy's pad must be the copy's own;
-   - cse.ts must not reuse a load across a call (the callee writes the memory, then longjmps), nor an expression
+/* an optimizer's work around calls that may unwind (written for CTK-008's tree passes, removed in CTK-015 phase 3; the
+   shapes are the same for mid's optimizer and its inliner):
+   - accumulator recursion `return n + sum(n - 1)` made a loop with its first iteration peeled; the function's other
+     call may unwind, in the peeled copy and in the loop, and the copy's pad must be the copy's own;
+   - a load must not be reused across a call (the callee writes the memory, then longjmps), nor an expression
      computed before the setjmp at the landing site;
-   - licm.ts and sr.ts work on a loop that a longjmp leaves from the middle;
-   - inline.ts inlines a small leaf into a function with setjmp, at the landing site too;
+   - loop-invariant code motion and strength reduction on a loop that a longjmp leaves from the middle;
+   - a small leaf inlined into a function with setjmp, at the landing site too;
    - functions of every result type (i32, i64, f64, a struct by sret, void) and with a frame unwind. */
 #include <setjmp.h>
 #include <stdio.h>

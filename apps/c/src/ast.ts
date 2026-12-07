@@ -17,7 +17,8 @@ export type BaseName =
 
 export type TypeSpec =
   | { k: 'base'; name: BaseName; pos: Pos }
-  | { k: 'struct'; union: boolean; tag: string | null; members: MemberDecl[] | null; attrs: Attr[]; pos: Pos }
+  /** pack: the `#pragma pack` value in effect at the `{` (the largest member alignment), if any */
+  | { k: 'struct'; union: boolean; tag: string | null; members: MemberDecl[] | null; attrs: Attr[]; pos: Pos; pack?: number }
   | { k: 'enum'; tag: string | null; items: EnumItem[] | null; pos: Pos }
   | { k: 'typedef'; name: string; pos: Pos }
   | { k: 'typeof'; expr: Expr | null; type: TypeName | null; pos: Pos };

@@ -1,17 +1,22 @@
-# ctk-c: a C compiler to WebAssembly on the compiler toolkit
+# ctk-c: a C compiler on the compiler toolkit, to mid, WebAssembly and native code
 
-ctk-c compiles C11 to **wasm32 modules**: a preprocessor, a parser, a type checker, a linker and a code generator,
-written in TypeScript on [`@go-go-golems/compiler-toolkit`](../../packages/toolkit), and a C library written in C that
-ctk-c compiles itself. Its output is an ordinary WebAssembly binary: a WASI command (`_start` calls `main`) that runs
-on three engines here: [`apps/wasm`](../wasm)'s reference interpreter, apps/wasm's x86-64 backend (with a WASI host
-in C), and apps/wasm's RV32 backend, on an emulator and on an ESP32-P4. Code generation
-builds a tree of wasm instructions per C function with the toolkit's builders, so every instruction knows the C line
-it came from, and the optimizations are toolkit passes and rewrite rules.
+ctk-c compiles C11 to **mid**, the SSA IR that CTK-015 shares between this repository's front ends and targets
+([`packages/mid`](../../packages/mid)): a preprocessor, a parser, a type checker, a linker and a lowering, written in
+TypeScript on [`@go-go-golems/compiler-toolkit`](../../packages/toolkit), and a C library written in C that ctk-c
+compiles itself. From mid a program goes on to:
 
-Ticket CTK-008 built it in three phases: C1, the language and the compiler; C2, the C library, linking several
-files, WASI on three engines, and conformance runs (c-testsuite and GCC's torture tests; results below); C3, the RV32
-path (an emulator engine, C programs on the board) and the quality of the modules against clang's, measured on the
-P4's cycle model and on the board, with the passes that closed most of the gap.
+- a **WebAssembly binary** (`-o prog.wasm`): a WASI command (`_start` calls `main`), or a freestanding module, written
+  by [`apps/wasm`](../wasm)'s Wasm emitter, which legalizes mid to the Wasm subset and structures its control flow;
+- **mid's interpreter** (`--run`), which also checks the facts the lowering states (signed arithmetic does not
+  overflow, pointer arithmetic stays inside its object) and reports undefined behaviour as a `UBError`;
+- **native code** from apps/wasm's backends, straight from mid: x86-64 (`--engine native`, with a WASI host in C),
+  RV32 (`--engine rv32emu`, on packages/rv32's emulator, and on an ESP32-P4) and AArch64.
+
+The lowering builds each C function as mid blocks with the toolkit's builders and mid's `SsaBuilder`, so every value
+knows the C line it came from. Ticket CTK-008 built ctk-c (C1: the language; C2: the C library, linking, WASI, the
+conformance corpora; C3: the RV32 path and the quality of its code), CTK-011 took it to real-world programs (SQLite,
+Lua, QuickJS, zlib, …) with setjmp and longjmp, and CTK-015 phase 3 replaced its code generator, which wrote Wasm
+trees, with the lowering to mid.
 
 Here is Euclid's algorithm and what it becomes:
 
@@ -28,35 +33,35 @@ int gcd(int a, int b) {
 ```
 
 ```text
-$ ctk-c gcd.c --trace          # the function; the module around it (memory, globals, exports) is left out
-  (func $gcd (;0;) (param $0 i32) (param $1 i32) (result i32)
-    (local i32)
-    block                                          ;; gcd.c:3:3  while (b) {
-      local.get 1                                  ;; gcd.c:3:10  while (b) {
-      i32.eqz                                      ;; gcd.c:3:3  while (b) {
-      br_if 0
-      loop
-        local.get 0                                ;; gcd.c:4:13  int t = a % b;
-        local.get 1                                ;; gcd.c:4:17  int t = a % b;
-        i32.rem_s                                  ;; gcd.c:4:15  int t = a % b;
-        local.set 2                                ;; gcd.c:4:9  int t = a % b;
-        local.get 1                                ;; gcd.c:5:9  a = b;
-        local.set 0                                ;; gcd.c:5:7  a = b;
-        local.get 2                                ;; gcd.c:6:9  b = t;
-        local.set 1                                ;; gcd.c:6:7  b = t;
-        local.get 1                                ;; gcd.c:3:10  while (b) {
-        br_if 0                                    ;; gcd.c:3:3  while (b) {
-      end
-    end
-    local.get 0                                    ;; gcd.c:8:10  return a;
-    return                                         ;; gcd.c:8:3  return a;
-  )
+$ ctk-c gcd.c -nostdlib --mid        # the function; the module around it (memory, globals, exports) is left out
+fn gcd(%0, %1) {
+  entry:
+    br %1, loop1(%0, %1), exit3(%0)
+  loop1:
+    %5 = arg
+    %6 = arg
+    %7 = i32.rem_s %5, %6
+    jump cont2()
+  cont2:
+    br %7, loop1(%6, %7), exit3(%6)
+  exit3:
+    %8 = arg
+    ret %8
+}
+
+$ ctk-c gcd.c -nostdlib --trace      # each value with the C it came from
+gcd  br %1, loop1(%0, %1), exit3(%0)                  ;; gcd.c:3:10  while (b) {
+gcd  %7 = i32.rem_s %5, %6                            ;; gcd.c:4:15  int t = a % b;
+gcd  jump cont2()                                     ;; gcd.c:3:3  while (b) {
+gcd  br %7, loop1(%6, %7), exit3(%6)                  ;; gcd.c:3:10  while (b) {
+gcd  ret %8                                           ;; gcd.c:8:3  return a;
 ```
 
-`a`, `b` and `t` are wasm locals, since nothing takes their address. The `while` is rotated: the test is a `br_if`
-at the bottom of the loop, and a copy of it guards the entry. The column on the right is provenance: each
-instruction carries the position of the C expression or statement that produced it, recorded with the toolkit's
-`b.loc` while the tree was built and kept by every pass that rewrote it.
+`a`, `b` and `t` are SSA values, since nothing takes their address: `a` and `b` are the parameters of the loop's
+block (`%5`, `%6`), and `t` is the value `%7`, passed as the next `b`. The `while` is rotated: the test is a `br` at
+the bottom of the loop, and a copy of it guards the entry. (`cont2`, where a `continue` would go, is an empty block
+the optimizer is left to remove.) The column on the right is provenance: each value carries the position of the C
+expression or statement that produced it, recorded with the toolkit's `b.loc` while the function was built.
 
 ## What it compiles
 
@@ -67,9 +72,11 @@ C11, hosted (with the C library) or freestanding (`-nostdlib`), with the GNU ext
 - **Declarations**: structs and unions (nested, anonymous members, bitfields with the Itanium layout rules, flexible
   array members), enums, typedefs, arrays (multidimensional, incomplete with a size from the initializer), pointers
   to functions and to arrays, `static`/`extern`/`inline`, `const` (assigning a const object is an error;
-  qualifiers of pointed-to types are not checked), `volatile` (accepted, not tracked: no pass removes a memory
-  access, but four byte accesses of a little-endian word may become one), `_Alignas`, `_Alignof`, `_Static_assert`, `typeof`, `__attribute__((…))` (`aligned`, `packed`,
-  `visibility`, `export_name`, `import_module`, `import_name`; the rest is parsed and ignored). `_Atomic`, as a
+  qualifiers of pointed-to types are not checked), `volatile` (part of the type: every access of a volatile object is
+  a load or store with mid's `volatile` fact), `restrict` (part of the type: a restrict pointer parameter gets
+  `noalias`), `_Alignas`, `_Alignof`, `_Static_assert`, `typeof`, `__attribute__((…))` (`aligned`, `packed`,
+  `visibility`, `export_name`, `import_module`, `import_name`; the rest is parsed and ignored), `#pragma pack` (N,
+  `push`, `pop`, also through `_Pragma`). `_Atomic`, as a
   qualifier or as the `_Atomic(T)` specifier, is dropped: a module has one thread, so every access is atomic, and
   `<stdatomic.h>`'s operations are the plain ones.
 - **Initializers**: designated (`.x =`, `[3] =`, GNU ranges `[1 ... 4] =`), brace elision, string literals for char
@@ -77,8 +84,8 @@ C11, hosted (with the C library) or freestanding (`-nostdlib`), with the GNU ext
   constants (`&a[2]`, `"abc" + 1`, function addresses) that become data segments and table entries.
 - **Expressions**: all of C's operators with the usual arithmetic conversions and integer promotions, `sizeof`,
   `_Generic`, the comma operator, string concatenation, wide and UTF-8 literals, statement expressions, the GNU `?:`.
-- **Statements**: everything, including `goto` (any jump, into or out of loops) and `switch` with case labels
-  anywhere in its body (Duff's device).
+- **Statements**: everything, including `goto` (any jump, into or out of loops: a jump in mid) and `switch` with case
+  labels anywhere in its body (Duff's device).
 - **Functions**: recursion, function pointers (`call_indirect`), structs passed and returned by value, variadic
   functions with `<stdarg.h>`, unprototyped calls with the default promotions, old-style (K&R) definitions (the
   promoted parameter types at the call, the declared ones in the body), C89's implicit `int`.
@@ -94,8 +101,7 @@ C11, hosted (with the C library) or freestanding (`-nostdlib`), with the GNU ext
   (`__SIZE_TYPE__`, `__INT64_TYPE__`, `__FLT_MAX__`, …) so that headers written for clang work.
 
 Out of scope, each with an error at its line and column: variable-length arrays (ctk-c defines
-`__STDC_NO_VLA__`), `_Complex`, `_Thread_local`, inline assembly, computed `goto`, `goto` or labels
-inside a statement expression, nested functions, local labels, and the GCC attributes that change what a program
+`__STDC_NO_VLA__`), `_Complex`, `_Thread_local`, inline assembly, computed `goto`, nested functions, local labels, and the GCC attributes that change what a program
 means (`vector_size`, `mode` other than the integer modes QI/HI/SI/DI/byte/word/pointer on an integer type,
 `scalar_storage_order`, `cleanup`, `constructor`, `destructor`, `transparent_union`).
 `setjmp` is accepted where it is evaluated before the rest of its statement (C11 7.13.1.1's places, and
@@ -187,9 +193,12 @@ rounded to double.
 ## How the compiler works
 
 ```text
- C text ──pp.ts──▶ tokens ──parse.ts──▶ AST ──sema.ts──▶ typed AST ──codegen.ts──▶ wasm trees (toolkit)
-                                                                                      │ opt.ts, inline.ts
- bytes ◀──encode.ts── WasmModule ◀──emit.ts── instruction lists + provenance ◀────────┘
+ C text ──pp.ts──▶ tokens ──parse.ts──▶ AST ──sema.ts──▶ typed AST ──lower.ts──▶ mid (SSA, with facts)
+                                                                                   │
+        ┌──────────────────────────────────────────────────────────────────────────┤
+        ▼                                     ▼                                    ▼
+ mid's interpreter (--run)    apps/wasm: legalize ─▶ structure ─▶ encode    apps/wasm: legalize ─▶ x86-64,
+ (UBError on a broken fact)   (-o prog.wasm)                                RV32, AArch64 (--engine)
 ```
 
 | Stage | File | Print it with |
@@ -197,10 +206,9 @@ rounded to double.
 | lexing, preprocessing | `lex.ts`, `pp.ts` | `--tokens`, `-E` |
 | parsing | `parse.ts` → `ast.ts` | `--ast` |
 | types, layouts, conversions, initializers | `types.ts`, `sema.ts` → `tast.ts` | `--typed` |
-| code generation | `codegen.ts` → `wir.ts` trees | `--wir -O0` |
-| folding, peepholes, inlining | `opt.ts`, `inline.ts` | `--wir` |
-| linearization | `emit.ts` | `--wat`, `--trace` |
-| the binary | `encode.ts` | `-o file.wasm` |
+| several translation units as one program | `link.ts` | |
+| lowering to mid, the module around it | `lower.ts` | `--mid`, `--trace` |
+| the Wasm binary | apps/wasm's `backend/wasm/` (legalization, structurizer, tree emitter) and `encode.ts` | `-o file.wasm` |
 
 ### The front end
 
@@ -220,195 +228,122 @@ outward (`int (*f[3])(void)`: array of 3, pointer, function), which sema folds i
 lvalue-to-rvalue conversion explicit (`rval`), and array and function decay explicit (`decay`). It lays out structs
 (including bitfields: a field goes into the current storage unit of its type if it fits, as the Itanium ABI says),
 evaluates constant expressions, and flattens every initializer into a list of (offset, type, value) items, which is
-what both the data segments and the code for local initializers are made from. Functions that contain `goto`, or a
-`switch` with case labels below its top level, are marked for the basic-block scheme below.
+what both the data segments and the code for local initializers are made from. Types carry `volatile` and
+`restrict` (`types.ts` `qualify`, interned, so that two equal qualified types are one object); an rvalue's type has
+none, and `compatible` ignores them at the top level.
 
 ### Memory and the calling convention
 
 The layout and the calling convention follow clang's wasm32 ABI where that costs nothing:
 
-- linear memory: data from address 1024 (strings and globals, the smallest first: C3), then a
-  64 KiB stack growing down from `__stack_pointer` (global 0), whose initial value is also where a heap would start;
-- a scalar local whose address is never taken is a wasm local; everything else (arrays, structs, locals whose address
-  is taken, compound literals, the buffers below) lives in the function's frame, which the prologue cuts from the
-  stack and every return gives back;
-- scalars are passed as wasm parameters; a struct argument is passed as a pointer to a copy in the caller's frame;
+- linear memory: data from address 1024 (strings and globals, the smallest first, a byte apart), then a 64 KiB stack
+  growing down from `__stack_pointer` (global 0), then the heap (`__heap_base`, 16 bytes above the stack's top);
+- a scalar local whose address is never taken, and that is not `volatile`, is an SSA variable; everything else
+  (arrays, structs, locals whose address is taken, volatile locals, compound literals, the buffers below) is a
+  `stack.slot` of the function's frame (`frame.enter` … `frame.leave`), which mid's legalization lays out on the
+  stack;
+- scalars are passed as parameters; a struct argument is passed as a pointer to a copy in the caller's frame;
   a struct result is written through a hidden first parameter (sret); variadic arguments are stored in a buffer in
   the caller's frame, each at its own alignment, and its address is the last parameter;
-- a function pointer is an index into the module's table; slot 0 is null;
+- a function pointer is an index into the module's table (`func.addr`); slot 0 is null;
 - `main` and every function with `__attribute__((visibility("default")))` or `export_name` are exported; functions
   that are called but not defined become imports from `env` (or `import_module`/`import_name`).
 
-Two differences from clang: a struct of one scalar is passed by pointer like any other struct (clang passes the
-scalar), and float-to-int conversions use the saturating instructions (`trunc_sat`) where clang, without that
-feature enabled, emits a range check.
+The ABI is the front end's: mid sees only the parameters and frames it makes. Two differences from clang: a struct of
+one scalar is passed by pointer like any other struct (clang passes the scalar), and float-to-int conversions use the
+saturating instructions (`trunc_sat`) where clang, without that feature enabled, emits a range check.
 
-### Code generation: wasm trees on the toolkit
+### Lowering to mid
 
-`wir.ts` defines a toolkit IR whose ops are wasm instructions (`i32.add`, `f64.load`, `call`, `br_if`, …), each
-numeric op with an `eval` that is apps/wasm's own semantics (`numeric.ts`: i64 as BigInt, floats as bit patterns,
-traps as exceptions). The IR has no blocks: a function is one free expression whose root is a `seq` of statements,
-and structured control (`blk`, `loop`, `if`, `br`, `br_if`, `br_table`, `return`) is part of the tree, with branch
-targets named by label ids. Before each C expression or statement is generated, `codegen.ts` calls
-`b.loc(file:line:col, source line)`, so every node records where it came from.
+`lower.ts` walks the typed tree of each reachable function and builds it with the toolkit's builder and mid's
+`SsaBuilder` (Braun et al.'s construction: a variable read in a block whose predecessors are not all known yet gets a
+block parameter, trivial ones are removed). A declaration without an initializer defines its SSA variable as zero
+(C makes the value indeterminate each time the declaration is reached), so a variable assigned on some paths of a
+loop body is not carried around the loop. Before each C expression or statement it calls `b.loc(file:line:col,
+source line)`, so every value records where it came from.
 
-Expressions are generated bottom-up into trees. An lvalue is described, not generated, until it is used: a wasm
-local, or memory as a base node plus a constant offset (and a bitfield position), so that `p->a.b[3]` becomes one
-load with an offset when the index is constant. Stores into bitfields are read-modify-write; values of 8 and 16-bit
-types are kept normalized (sign- or zero-extended) in their i32, so conversions between them are often free.
+**Values.** Every value has the mid type of its C type: `i32`, `i64`, `f32`, `f64`, or `ptr` for a pointer (and for
+what is handled by its address: an array, a struct, a function). Pointer arithmetic is `ptr.add`; a pointer used as
+a number (compared, subtracted, masked, stored) goes through `ptr.toint`, a number used as a pointer through
+`ptr.fromint`. A static object's address is `global.addr` with its symbol, address and size, so the interpreter knows
+the object. Values of 8- and 16-bit types are kept normalized (sign- or zero-extended) in their i32.
 
-Structured statements map onto wasm's structured control. Loops are rotated: `while (c) body` becomes
-`block { br_if (!c) exit; loop { body; br_if c loop } }`. A `switch` whose case values are dense becomes one
-`br_table` into a nest of blocks, one per case label, in which falling through from one case to the next is just
-reaching the end of a block; a sparse one becomes a chain of `br_if`s.
+**Lvalues** are described, not generated, until they are used: an SSA variable, or memory as a base plus a constant
+offset (and a bitfield position), so that `p->a.b[3]` is one load with an offset when the index is constant. Stores
+into bitfields are read-modify-write.
 
-**`goto`** uses a general scheme, the reason for which is that wasm has no `goto`. A function that needs it is
-lowered to basic blocks (`lower` in `codegen.ts`), laid out in source order inside one loop:
+**Control flow** is blocks and jumps. `if`, loops, `switch`, `break`, `continue`, `&&`, `||` and `?:` are branches;
+where two arms meet, the value is a parameter of the joining block. Loops are rotated (the test at the bottom, a
+copy guarding the entry). A dense `switch` is a mid `switch`, a jump table; a sparse one a chain of compares. **A label
+is a block, so a `goto` is a jump**, any jump, into or out of loops, with no dispatch: the structurizer, not the front
+end, deals with what Wasm cannot express (an irreducible loop is made reducible by node splitting or a dispatch
+block there). The blocks of a function are put in reverse postorder at the end, unreachable ones dropped.
 
-```text
-loop $L
-  block $B[n-1] … block $B[1] block $B[0]
-    br_table $B[0] $B[j1] $B[j2] … ($state)   ;; dispatch: only reached on entry (state 0) and by backward jumps
-  end  code of block 0
-  end  code of block 1
-  …
-  code of block n-1
-end
-```
+### Facts
 
-A jump to the next block in the layout is free; a forward jump is a `br` out of the enclosing blocks to the start of
-its target; a backward jump sets `$state` and branches to `$L`, where the `br_table` dispatches. So only backward
-jumps pay for the dispatch. The dispatch lists only the blocks it can reach — block 0, the targets of backward jumps
-and the blocks where a `setjmp` returns the second time — and `$state` is a block's position in that list: listing
-every block made every block a successor of the loop's head, every local read before it is written live around the
-whole loop, and the native backend's interference graph too large for SQLite's `sqlite3VdbeExec` (CTK-011). A dense
-`switch` in such a function is one `br_table` to its case blocks when they all come after it (the structured switch's
-density rule); otherwise a chain of `br_if`s. `--goto-all` compiles every function this way, and the test suite runs
-every program both ways, so the scheme is checked by all of it, not only by the programs that use `goto`.
+Where C makes something undefined, the lowering says so on the IR (CTK-015's design, §4.3), so that an optimizer may
+rely on it and the interpreter can check it:
+
+- `nsw` on signed `+`, `-`, `*`, unary minus and `++`/`--`: signed overflow is undefined. Not with `-fwrapv`, which
+  makes it wrap as in GCC and clang. Not on `<<`: GCC documents that it does not treat signed left shifts beyond C90's
+  rules as undefined, and gcc is the reference of the tests;
+- `inbounds` on pointer arithmetic and on the address of a member or element: the result stays within the object (or
+  one past its end). Not on `va_arg`'s pointer, which walks a buffer of the caller's; not at all with GCC's
+  `-fwrapv-pointer`, which makes pointer arithmetic wrap;
+- `exact` on the division of a pointer difference by the element size;
+- `volatile` on every load and store of a volatile object (and volatile locals live in memory, so each access is one);
+- `noalias` (the function's `meta.paramFacts`) on a `restrict` pointer parameter.
+
+mid's interpreter turns a value that breaks its fact into poison, and poison that reaches a branch, a memory access, a
+call or a return into a `UBError` naming the op. A `UBError` on a program without undefined behaviour is a bug in
+ctk-c (a wrong fact) or in mid; on Csmith's programs (which have none) there must be none. Its object model knows
+the static objects named by `global.addr`, the live stack slots, and nothing else: a heap block or a static object
+only data points to is unknown, and `inbounds` is not checked inside it. Because an address one past the end of a
+known object could also be the start of an unknown one, the layout keeps a gap after every static object, between
+the stack and the heap, and around an `alloca` block.
 
 ### setjmp and longjmp
 
 WebAssembly 2.0 cannot save or restore its call stack, so a `longjmp` returns instead of jumping: it sets five
 globals (the target activation's token, the setjmp site, the value, the stack pointer to restore; a counter hands out
 tokens) and branches to its function's *pad*, which returns. Each call to a function that may unwind is followed by
-`global.get $jtok; br_if $pad` (two RV32 instructions, `lw; bnez`), so every frame in between returns too. A function
-containing `setjmp` takes a token in its prologue and is compiled in the basic-block scheme; its `setjmp` stores the
-token, the site number and the stack pointer into the `jmp_buf` and ends a basic block, and its pad, when the token is
-its own, restores the stack pointer, sets the value setjmp returns and the state to the site's entry in the dispatch, and
-branches to the dispatch. In `_start` the pad reports a longjmp whose setjmp is no longer active (stderr, exit 134).
+`br $jtok, pad, cont` (two RV32 instructions, `lw; bnez`), so every frame in between returns too, giving its frame
+back. A function containing `setjmp` takes a token on entry; its `setjmp` stores the token, the site number and the
+stack pointer into the `jmp_buf`, and the rest of the setjmp's statement is a block that takes the setjmp's value as a
+parameter. Its pad, when the token is its own, restores the stack pointer and switches on the site to that block with
+the value. In `_start` the pad reports a longjmp whose setjmp is no longer active (stderr, exit 134).
 
 Which functions may unwind is decided on the whole program: those that call `longjmp`, call a function that may
 unwind, or make an indirect call whose signature some address-taken function that may unwind has. Only their calls
-are tested; a program that never reaches a `longjmp` gets no globals and no tests, and compiles to the module it
-compiled to before. Non-volatile locals of the setjmp's function keep their latest values (C leaves them
-indeterminate). Design, costs, limits and the optimizer passes:
-[CTK-011's reference](../../ttmp/2026/12/06/CTK-011--apps-c-on-real-world-c-coremark-embench-cjson-zlib-sqlite-and-lua-with-setjmp-longjmp-and-a-larger-c-library/reference/01-setjmp-and-longjmp-in-ctk-c.md).
+are tested; a program that never reaches a `longjmp` gets no globals and no tests. Non-volatile locals of the
+setjmp's function keep their latest values (C leaves them indeterminate). Design, costs and limits:
+[CTK-011's reference](../../ttmp/2026/12/06/CTK-011--apps-c-on-real-world-c-coremark-embench-cjson-zlib-sqlite-and-lua-with-setjmp-longjmp-and-a-larger-c-library/reference/01-setjmp-and-longjmp-in-ctk-c.md)
+and CTK-015's design doc, §4.6.
 
-### Passes
+### After the lowering
 
-`opt.ts` runs four toolkit passes to a fixpoint on each function's tree:
+ctk-c runs no optimization passes of its own (CTK-015 phase 3 removed its tree passes: folding, peepholes, inlining,
+CSE, LICM, strength reduction, tail-recursion elimination); optimization is mid's, shared with every front end. The
+targets each begin with `legalizeMid`: `ptr` becomes `i32`, symbols become constants, frames are laid out on the
+shadow stack. Then:
 
-- **`fold`**, a `.each` pass: an op whose operands are all constants becomes the constant its `eval` computes
-  (wrapping, i64, float bit patterns exactly as the engine would), unless the evaluation traps;
-- **`peep`**, a `tk.rules` set: identities (`x + 0`, `x * 1`), reassociation of constant additions, multiplication,
-  unsigned division and remainder by powers of two, inverted comparisons under `eqz`, rotates (`x << k | x >> (32 -
-  k)` is `rotl`, exact for every `k` because wasm takes shift counts modulo the width), cheap conditional
-  expressions to `select`, constants moved to the right of commutative operators (so `4 * i` meets the rules
-  written `x * c`), masks dropped under byte and halfword stores, `p[0] | p[1] << 8 | p[2] << 16 | p[3] << 24` as
-  one unaligned `i32.load` (wasm memory is little-endian), and address arithmetic folded into the offset of a load
-  or store (`i32.load(i32.add(p, 8))` is `i32.load offset=8 (p)`) when the sum cannot wrap: wasm adds the offset
-  without wrapping, so a constant of 1024 or more (a global's address) moves only when the rest is known not to be
-  negative (`G[i + 1]` with i = -1 is `i + (G + 1)`; no object lies below address 1024);
-- **`combine-stores`**, a `.each` pass over statement lists: four adjacent byte stores of `v`, `v >> 8`, `v >> 16`,
-  `v >> 24` at consecutive offsets are one unaligned `i32.store`, when neither the address nor `v` reads memory (the
-  stores could change what they read). Unlike the four stores, the one store writes nothing when the word straddles
-  the end of memory; clang makes the same rewrite.
-
-- **`reassoc`**, a `tk.rules` set (C3): constants move outward in i32 address arithmetic (`x - c` is `x + -c`,
-  `(x + a) << k` is `(x << k) + (a << k)`, `(x + a) * c` is `x * c + a * c`, `x + (y + c)` is `(x + y) + c`), so
-  `a[j + 1]` is `(a + (j << 2)) + 4`: it shares its base with `a[j]`, and the 4 moves into the offset.
-
-Then `inline.ts` inlines small straight-line leaf functions (no calls, loops or frame; a few statements and `return
-E`) into their callers, the passes run again on the callers, and functions nothing reaches any more are dropped.
-This is for `static inline` helpers such as chacha20's `rotl` and `load32_le`, or the benchmarks' `mix32`: once
-inlined, the rotate peephole sees `x << 16 | x >> 16` with a constant shift and makes it an `i32.rotl`.
-
-Last come four passes written for what the engines do with the module (C3; each can be turned off with
-`CompileOptions.passes`, for A/B measurements). apps/wasm turns locals into SSA values but has no common
-subexpressions or loop-invariant code motion of its own, and its bounds-check passes recognize a check as redundant
-only when the address is the same value (plus a constant):
-
-- **`tre.ts`**, accumulator recursion elimination, as LLVM does it: in a function without a frame whose returns have
-  the form `return X + f(args)` (f itself; constants added after the call count too), the call becomes a jump back to
-  the start with new parameters, and X goes into an accumulator. `fib(k - 1) + fib(k - 2)` then makes one call per
-  level, not two. Integer addition wraps, so it is associative, and the order of evaluation is kept. A small body's
-  first iteration runs as a copy before the loop, where the accumulator is still 0, so the base case is tested before
-  any call. The new arguments are computed before the other terms when they only compute on locals (`k - 2` before
-  `fib(k - 1)`), so that k is dead at the call and needs no callee-saved register: then the backend's shrink-wrapping
-  returns from the base case without a frame, as from clang's fib;
-- **`licm.ts`**, loop-invariant code motion: in each loop, innermost first, sums are regrouped so that their
-  invariant terms form one subtree (an offset too large for an RV32 immediate counts as one), then each maximal
-  invariant subtree worth a register (`i * 768`, a table's address `0x4400`) is computed once into a local set just
-  before the loop. Invariant means that it reads only locals the loop does not write and cannot trap, so computing it
-  early changes nothing;
-- **`sr.ts`**, strength reduction: in a loop that writes a local i only by `i = i + c` and reads it only there and in
-  addresses `X + (i << k)` (X invariant), each such address becomes a pointer p, set before the loop and moved by
-  `p = p + (c << k)` right after i's write: `do i++; while (v[i] < pivot);` walks a pointer, one add instead of a shift
-  and an add. The pointer starts before the outermost loop around it where i has no other write, so quicksort's swap,
-  in the loop around the scans, reads the pointers too. A loop whose condition reads i is left alone: apps/wasm's check
-  passes bound such an index and drop its bounds checks, and would keep them for a pointer;
-- **`cse.ts`**, common subexpressions: within a region (a function, block or loop body, or an `if` arm, walked in
-  evaluation order), an integer expression of locals and constants, or a load from such an address, that occurs more
-  than once with nothing it depends on changed in between (a local it reads written; for a load, any store, call or
-  `memory.*` op) is computed once into a `local.tee` and read back afterwards. In rounds, so that `w + (i << 2)`
-  inside `w + (i << 2) - 60` is shared too. The load and the store of `t = a[i]; a[i] = a[j]; a[j] = t` then use one
-  address value, and apps/wasm drops the store's check.
-
-### Emission and the binary
-
-`emit.ts` walks each tree in postorder, opening structured ops before their children, and turns label ids into
-branch depths on a stack of open labels. Each instruction keeps its node's source position. A `return` in a function
-with a frame gives the frame back first. Last, a `local.set x` directly followed by `local.get x` becomes `local.tee
-x`. `encode.ts` writes the binary: the opcode and immediate kind of each
-mnemonic come from apps/wasm's own opcode table, so the encoder and the decoder cannot disagree, and the test suite
-checks that decoding the bytes gives the module back. A custom `name` section carries the C names.
+- **Wasm** (`wasmBinary` in `index.ts`, apps/wasm's `backend/wasm/pipeline.ts`): irreducible regions made reducible,
+  values stackified, locals assigned by the register allocator, control flow structured (Ramsey's "Beyond
+  Relooper"), the trees emitted and the module encoded, with a `name` section of the C names;
+- **native**: apps/wasm's `compileMid` (x86-64, AArch64) and `compileRv32Mid`, which run mid's optimizer passes
+  (constant hoisting, vectorization, unrolling; inlining on RV32) before instruction selection.
 
 ## The toolkit in this compiler
 
 | Toolkit feature | Where ctk-c uses it |
 |---|---|
-| `tk.ir`, `.op` with `eval` and `effect` | `src/wir.ts`: the wasm tree IR, numeric ops evaluated with apps/wasm's semantics |
-| builders of free expressions (`IR.builder()`), `b.loc` | `src/codegen.ts`: one tree per function, a source position per node |
-| `v.apply(pass)`, `tk.seq`, `tk.fixpoint` | `src/opt.ts` `optimize` |
-| `tk.pass(…).each` | `src/opt.ts` `fold`, `combineStores`, the `--check` passes |
-| `tk.rules` (patterns, `x@`, `const c`, `.when`, `.to`), `.rules` passes | `src/opt.ts` `peepRules` |
-| `replaceWith`, `setAttr`, `pure`, provenance through origins | `src/inline.ts`; `src/emit.ts` `locOf` |
+| `tk.ir` (mid's), blocks with parameters, the builder, `b.loc` | `src/lower.ts`: one mid function per C function, a source position per value |
+| mid's `SsaBuilder` | `src/lower.ts`: scalar locals as SSA values |
+| `fn.orderBlocks`, `removeBlocks` | `src/lower.ts`: reverse postorder, unreachable blocks dropped |
+| `tk.std.verifySSA`, mid's `verifyMid` | `--check`, every test program |
 | `TK_CHECKS=1` | the second run of `npm test` |
 
-### Where the toolkit did not fit
-
-**Constant folding.** `tk.std.fold` assumes one constant op with one attribute. Wasm has four typed constants, two of
-them holding bit patterns, so folding is a dozen-line `.each` pass of its own that calls each op's `eval` and builds
-the constant of the result's type.
-
-**Emission.** `tk.lower` lowers one value at a time, operands first. Wasm's structured control must be written from
-the outside in (`block` before its body, `end` after it), and branch depths depend on the labels open around the
-branch, so emission is a plain walk over the tree.
-
-**Module-level passes over trees.** The trees are separate expression graphs, one per function, with no toolkit
-module around them, so inlining across functions and dropping unreachable functions are plain code over the trees
-rather than `.module` passes.
-
-**Rules that compare subtrees.** A pattern variable used twice must bind the same value. In a tree, the two `x` of
-`x << k | x >> (32 - k)` are two equal subtrees, not one value, so the rotate rule matches the shape and checks the
-equality in `.when`.
-
-**Rules over statement lists.** A pattern is one op with a fixed list of operands. Four adjacent statements inside
-a `seq` of any length are not such a pattern, so combining byte stores is an `.each` pass over `seq` nodes.
-
-**The front end** (preprocessor, parser, sema) is plain code: the toolkit has no parsing layer.
-
-**Naming.** The builder's own `block` method makes CFG blocks, so wasm's `block` is the op `blk` in the tree IR.
+The front end (preprocessor, parser, sema) is plain code: the toolkit has no parsing layer.
 
 ## Checking the output
 
@@ -422,8 +357,14 @@ outside corpora, c-testsuite and GCC's torture tests, check both.
 device), pointers, structs, unions and bitfields, function pointers and varargs, initializers, the preprocessor,
 floats, the struct-passing and varargs ABI, a small printf written in C, GNU extensions (statement expressions,
 `typeof`, `__builtin_*`, case ranges), and a few algorithms. Their expected outputs are clang's (written by the ticket's
-`scripts/02-expected-from-clang.ts`), so the tests need no clang. Each runs twice: structured and `--goto-all`.
-`scripts/01-diff-clang.ts` compares directly against clang (also with `--goto-all` and `-O0`).
+`scripts/02-expected-from-clang.ts`), so the tests need no clang. Each runs on mid's interpreter (with `--check`'s
+verifiers), then as a Wasm binary (`wasmBinary`), which apps/wasm's validator must accept and Node's own WebAssembly
+engine runs to the same output.
+
+**The figures of this section up to the C library's tests were measured with the code generator CTK-015 phase 3
+replaced** (Wasm trees and ctk-c's own passes, which are gone); they are kept as the record of CTK-008. The same
+programs through mid are measured by [`tools/bench`](../../tools/bench) (`ctkc` builds), and CTK-015's diary
+compares the two.
 
 **The 13 benchmarks** of `apps/wasm/bench` (sources unchanged) compile. On the interpreter, at a tenth of the
 interpreter's n, every checksum equals clang's (`scripts/03-bench-checksums.ts --div 10`):
@@ -558,9 +499,9 @@ program passes when it exits with 0 and prints `N.c.expected`):
 
 | engine | pass | the others |
 |---|---:|---|
-| interpreter | 216 | 00040 (an 8-queens search: over the 120 s limit on the interpreter), and the three below |
-| native (x86-64) | 217 | 00207 declares a variable-length array; 00213 puts a label inside a statement expression; 00219 asks `_Generic` to tell `const int *` from `int *` (qualifiers are not part of ctk-c's types). All three are refused with an error. |
-| rv32emu (RV32) | 217 | the same three |
+| interpreter | 217 | 00040 (an 8-queens search: over the 120 s limit on the interpreter), and the two below |
+| native (x86-64) | 218 | 00207 declares a variable-length array; 00219 asks `_Generic` to tell `const int *` from `int *` (`const` is not part of ctk-c's types). Both are refused with an error. (00213, a label inside a statement expression, passes since CTK-015 phase 3.) |
+| rv32emu (RV32) | 218 | the same two |
 
 **GCC's torture tests** (`corpus/gcc-torture.ts`; `gcc.c-torture/execute`, 1701 programs, read in place; a test
 passes when it exits with 0, and reports a wrong value by calling `abort`). Each test's DejaGnu directives are
@@ -569,8 +510,8 @@ evaluated for wasm32-unknown-wasi: 57 do not apply (they require trampolines, la
 
 | of the 1644 that apply | count |
 |---|---:|
-| pass on the interpreter | 1455 |
-| pass natively (x86-64) | 1455 (the same tests) |
+| pass on the interpreter | 1448 (and 7 stop with a `UBError`: below) |
+| pass natively (x86-64) | 1455 |
 | pass on rv32emu (RV32, C3) | 1455 (the same tests) |
 | wrong result (abort) or trap | 6, all explained below |
 | refused, unsupported feature | 172: inline assembly 69, vector types 43, `_Complex` 21, VLAs 17, nested functions 12, `scalar_storage_order` 5, `alias` 3, `__label__` 1, `__builtin_va_arg_pack` 1 |
@@ -584,10 +525,29 @@ integer divide by zero`; C leaves the division undefined): it compiles since ctk
 type); pr67037 calls a function through a pointer of another type, which wasm's `call_indirect` refuses (`wasm trap:
 indirect call type mismatch`). The pass count stayed at 1455 with every C3 pass on.
 
+Since CTK-015 phase 3 ctk-c states C's facts (signed arithmetic does not overflow, pointer arithmetic stays in its
+object), and mid's interpreter checks them. The tests whose DejaGnu options ask for `-fwrapv` or
+`-fno-strict-overflow` are compiled with `-fwrapv`. Seven tests have undefined behaviour and stop with a `UBError` on
+the interpreter (the harness's outcome "undefined behaviour"), where native code still computes what GCC's does:
+arith-rand and arith-rand-ll negate INT_MIN and loop-3b computes `1073741820 * 4` in int (gcc's
+`-fsanitize=undefined` reports all three); 20030316-1 adds `0x40000000 + 0x40000000` in `long`, which has 32 bits on
+wasm32 (UBSan reports the same sum in 32 bits); 920922-1, ptr-arith-1 and return-addr form pointers outside their
+objects (C11 6.5.6p8; return-addr's own comment says so), which UBSan does not check. The runner lists the seven with
+their evidence (`KNOWN_UB` in `corpus/gcc-torture.ts`): on the interpreter a listed test counts when it stops
+with a UBError, and one that does not any more is reported as stale, so the gate's 1455 on the interpreter is 1448
+passes and the seven, and its record `interp/known-ub` must count all seven (a stale entry fails it).
+
 rv32emu passes the same tests. The two that C3 found failing there, in the RV32 backend and not in ctk-c (20021120-1's
 register pressure ended in `no register left for a value that cannot be spilled`; pr55875 made the bounds-check loop
 versioning throw; CTK-008 `scripts/26-rv32-backend-failures.ts` reproduces them on the old code), pass since. The
 counts here are the gate's (`tools/gate/suites.ts`; `npm run gate -- full`).
+
+**Csmith** (CTK-011's `scripts/40-csmith.ts`): random programs without undefined behaviour, compiled by ctk-c and by
+gcc; ctk-c's build runs on interp and native (and rv32emu every tenth seed), and a run counts as a difference when its
+checksums differ from gcc's, and as `ub` when the interpreter reports a `UBError` (a wrong fact: the programs have no
+undefined behaviour). At CTK-015 phase 3's end, seeds 30000-30649: 650 generated, 536 compared, 0 differences, 0
+`UBError`s (114 discarded: gcc's build too slow, a sanitizer finding, ILP32). The one difference on the way was
+`#pragma pack`, which ctk-c ignored before.
 
 Wrong code these corpora found in ctk-c, all fixed with a regression test: a register-allocation failure in apps/wasm's
 backend on jumps that pass many spilled values, `va_arg` of structs, unsigned enums, falling off the end of a
@@ -606,7 +566,7 @@ shim of prototypes) are kept in the ticket's diary.
 npm install                                  # at the repository root
 cd apps/c
 npm run ctk-c -- file.c -o file.wasm         # or ./bin/ctk-c.mjs
-npm run ctk-c -- file.c --run                # compile and run main on apps/wasm's interpreter
+npm run ctk-c -- file.c --run                # compile and run main on mid's interpreter
 npm test                                     # type check, the tests, and again with TK_CHECKS=1
 ```
 
@@ -617,24 +577,34 @@ ctk-c a.c b.c … -o prog.wasm   compile and link with the C library: a WASI com
 
 -E          the preprocessed text            --tokens   the tokens after preprocessing
 --ast       the syntax tree (JSON)           --typed    the typed tree (JSON, abridged)
---wir       the wasm trees, after the passes --wat      the module as text
---trace     the module as text, each instruction with the C line it came from
---run       run the program on apps/wasm's interpreter (WASI, or with -nostdlib the test host: putchar, puts,
+--mid       the program in mid, each function as the toolkit prints it
+--trace     the same, each value with the C line it came from
+--run       run the program on mid's interpreter (WASI, or with -nostdlib the test host: putchar, puts,
             print_*), print its output and exit with its exit code; arguments after -- go to the program
---engine E  what --run runs a WASI command on: interp (default), native (apps/wasm's x86-64 backend and the
-            WASI host in native/, built with cc into out/native), or rv32emu (apps/wasm's RV32 backend on
-            packages/rv32's emulator, with the interpreter's WASI host)
+--engine E  what --run runs a WASI command on: interp (default), native (apps/wasm's x86-64 backend from mid and
+            the WASI host in native/, built with cc into out/native), or rv32emu (apps/wasm's RV32 backend from mid
+            on packages/rv32's emulator, with the interpreter's WASI host)
 --dir DIR   the directory the program sees as / (native: confined to it; interp, rv32emu: loaded into memory and
             written back after the run)
+otherwise   the program as a Wasm binary, to -o FILE (default: the first file's name with .wasm)
 
--o FILE  -I DIR  -D NAME[=VALUE]  -U NAME  -O0 | -O1 (default)  --goto-all  --check  --stack-size N
+-o FILE  -I DIR  -D NAME[=VALUE]  -U NAME  -fwrapv  -fwrapv-pointer  --check  --stack-size N  (-O0, -O1, -O2: accepted, ignored)
 ```
 
 **Real-world C** ([`realworld/`](realworld), CTK-011): `node --conditions=ctk-source --stack-size=4000
 realworld/realworld.ts all` downloads the projects of `realworld/*/manifest.json` (pinned URLs and sha256) into
 `$CTK_THIRD_PARTY` (default `_third_party` beside the repository), builds them with ctk-c and with clang (the
-reference, run by the native engine), runs them on interp, native and rv32emu, each
-run in a fresh directory, and writes `out/realworld/report.md`.
+reference, run by the native engine), runs them on the native engine (`--engines interp,native,rv32emu` adds the
+interpreter and the RV32 emulator, the slow engines: native only by default, the user's decision of 2026-12-07), each
+run in a fresh directory, and writes `out/realworld/report.md`. `--roundtrip` runs each program emitted as Wasm
+(`ctkc.rt.wasm`, through the structurizer) instead of its mid. On the interpreter a run that breaks one of ctk-c's
+facts stops with a UBError, failure class `undefined behaviour`. Three projects break them as their authors intend,
+so their manifests compile them that way (`flags`, with the evidence in their workarounds): Embench with `-fwrapv`
+(`rand_beebs` multiplies a 32-bit `long` past `LONG_MAX`; UBSan on the same code with `int`: "signed integer overflow:
+12345 * 1103515245 cannot be represented in type 'int'"), and with GCC's `-fwrapv-pointer` (no `inbounds`) CoreMark
+(`core_bench_state` steps its pointer past the end of the data block, C11 6.5.6p8) and Embench's huffbench
+(`heap_adjust`'s `--heap` points before the array, to index from 1). clang 18 has no `-fwrapv-pointer`; the
+reference build gets nothing for it.
 The programs with a `workload` (CoreMark, Embench, zlib's zbench) are timed by the repository's benchmark runner,
 [`tools/bench`](../../tools/bench) (`--workloads programs`): built with gcc -O2 and clang -O2 natively, and with clang
 --target=wasm32 (`ours`) and ctk-c (`ctkc`) on the x86-64 backend, timed on uu's reserved CPU. Only the ladder's pinned
@@ -650,13 +620,10 @@ releases are built natively (the user's decision of 2026-12-06), in `$CTK_THIRD_
 | `src/ast.ts`, `src/parse.ts` | the syntax tree and the parser |
 | `src/types.ts` | C types, sizes, alignments, struct layout, conversions |
 | `src/tast.ts`, `src/sema.ts` | the typed tree and the type checker, constant evaluation, initializers |
-| `src/wir.ts` | the wasm tree IR on the toolkit |
-| `src/codegen.ts` | code generation: storage, expressions, statements, switch, goto, calls, data, table |
-| `src/opt.ts`, `src/inline.ts` | folding, peepholes, inlining, pruning |
-| `src/tre.ts`, `src/licm.ts`, `src/sr.ts`, `src/cse.ts` | accumulator recursion elimination, loop-invariant code motion, strength reduction of addresses, common subexpressions (C3) |
-| `src/emit.ts`, `src/encode.ts`, `src/wat.ts` | linearization with provenance, the binary, the text listing |
+| `src/lower.ts` | the lowering to mid: storage, expressions, statements, switch, goto, calls, setjmp/longjmp, facts; the module around the code (functions, types, imports, exports, table, data, stack) |
 | `src/link.ts` | several translation units as one program: the static linker's rules |
-| `src/index.ts` | the API: `compile(source, path, options)` and `compileProgram(files, options)` (node-free) |
+| `src/index.ts` | the API: `compile(source, path, options)`, `compileProgram(files, options)` and `wasmBinary(program)` (node-free) |
+| `src/midfile.ts` | a lowered program in a file (mid's text format), for harnesses that compile in one process and run in others |
 | `src/host.ts`, `src/resolve.ts`, `src/cli.ts` | the test host, `#include` from files and the library's sources, the command line |
 | `src/wasi.ts`, `src/memdir.ts` | WASI preview1 for apps/wasm's interpreter (`runWasi`), its in-memory file system (`memFS`), and loading/saving it from a directory |
 | `realworld/` | the real-world harness: manifests and our port layers per project, fetch, build, run, report |
@@ -674,23 +641,21 @@ Roughly in order of how much they limit what compiles:
    tests), GCC's vector types (43) and nested functions (12), and inline assembly (69).
 2. No signals, no threads; `longjmp` cannot unwind through a host function (none calls back); one preopened
    directory, no `dirent.h` yet (the hosts have `fd_readdir`), no `poll_oneoff`.
-3. Qualifiers are not part of types: assigning a const object is an error, but converting `const T *` to `T *`
-   passes silently. `_Generic` skips associations qualified at the top level (they never match), and refuses to
-   select between pointer types when qualifiers below the top level could decide it (c-testsuite's 00219);
-   `__builtin_types_compatible_p` refuses such types. `volatile` is not tracked, so the word load/store rewrites can
-   merge byte accesses to a volatile object, and CSE can read a volatile object once where the program reads it
-   twice (wasm has no memory-mapped devices or signals, so this matters only for code that relies on the access
-   width).
-4. `goto` and labels inside a statement expression are refused (c-testsuite's 00213).
+3. `const` is not part of types (`volatile` and `restrict` are): assigning a const object is an error, but
+   converting `const T *` to `T *` passes silently. `_Generic` skips associations qualified at the top level (they
+   never match), and refuses to select between pointer types when qualifiers below the top level could decide it
+   (c-testsuite's 00219); `__builtin_types_compatible_p` refuses such types.
+4. `goto` and labels inside statement expressions compile (a label is a block like any other), and so does a jump
+   into a statement expression from outside it, which GCC refuses: ctk-c does not diagnose it.
 5. `long double` is `double`; a struct of one scalar is passed by pointer, not as the scalar, and a struct passed
    through `...` is copied by value: not clang's ABI, so ctk-c and clang objects cannot be linked together.
 6. Bit-fields of types wider than int compute in their declared type (`unsigned long long : 40` arithmetic is
    64-bit); GCC computes in the bit-field's width (three torture tests).
 7. A call through a function pointer of another type traps (`call_indirect` checks the signature), where native
    code would often get away with it (torture's pr67037).
-8. The optimizer is small: folding, peepholes, inlining of straight-line leaf functions, and (C3) common
-   subexpressions, loop-invariant code motion, accumulator recursion elimination and strength reduction of addresses
-   in loops whose condition does not read the index. No general induction-variable rewriting (fannkuch's flip loop),
-   no loop rotation, no unrolling, no promotion of address-taken scalars to locals; the rest is left to the engine
-   (apps/wasm's backend allocates registers).
+8. ctk-c has no optimizer of its own: what is optimized is mid's (CTK-015 phase 4 builds it out), and until then
+   the code is the lowering's, with what apps/wasm's backends do (hoisting constants, vectorizing and unrolling
+   loops, inlining on RV32, allocating registers). Address-taken scalars stay in memory.
 9. Some math functions are 2-3 ulps off at worst (asin, acos, acosh, atanh; see the table above).
+10. mid's interpreter checks `inbounds` only against the objects it knows (static objects named by `global.addr`,
+    live stack slots), not inside heap blocks.

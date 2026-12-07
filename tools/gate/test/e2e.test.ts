@@ -37,6 +37,6 @@ test('--hosts leaves out the suites of the other architectures without failing; 
   assert.ok(dry.leftOut!.length > 10 && dry.leftOut!.every(l => l.arch === 'x64'));
   const noArm = { laptop: HOSTS['laptop']!, uu: HOSTS['uu']! };
   const missing = await runGate({ repo: REPO, tier: 'full', hosts: noArm, dryRun: true, out: join(tmp, 'out') });
-  assert.deepEqual(missing.notRun.map(n => n.suite).sort(), ['bench', 'spec/native', 'spec/native-checked', 'test/apps/wasm']);
+  assert.deepEqual(missing.notRun.map(n => n.suite).sort(), ['bench', 'spec/native', 'spec/native-checked', 'spec/rt-native', 'test/apps/wasm']);
   assert.equal(missing.verdict, 'fail');
 });

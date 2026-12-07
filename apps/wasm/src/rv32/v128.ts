@@ -647,7 +647,7 @@ export const V128_LOWERED: ReadonlySet<string> = new Set([
 /** the v128 pass: a wasm module to a wasm-rv32 module without v128 values */
 export const v128Pass = splitPass({ name: 'rv32-v128', type: 'v128', cases: V128_CASES });
 
-/** whether a module of the wasm IR has a v128 anywhere: a value, a parameter or result, a call's or a global's type */
+/** whether a module of mid has a v128 anywhere: a value, a parameter or result, a call's or a global's type */
 export function hasV128(mod: { fns: readonly any[] }): boolean {
   for (const f of mod.fns) {
     if (f.meta.params?.includes('v128') || f.meta.results?.includes('v128')) return true;

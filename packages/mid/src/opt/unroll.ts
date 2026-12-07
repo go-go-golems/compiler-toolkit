@@ -1,4 +1,4 @@
-// opt/unroll.ts — unrolling counted loops of one block, in the wasm IR (target-independent).
+// opt/unroll.ts — unrolling counted loops of one block, in mid (target-independent).
 //
 // A loop of one block whose header runs exactly T times per entry (ranges.ts: an induction variable with an exact
 // trip count) is unrolled by the largest k of 8, 4, 2 that divides T, as long as the k copies stay small (MAX_VALUES),

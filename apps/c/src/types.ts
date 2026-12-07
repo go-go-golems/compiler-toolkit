@@ -2,6 +2,13 @@
 // ranks and conversions (C11 6.3.1), compatibility, and struct and union layout with bitfields (the SysV/Itanium rules
 // clang uses for wasm32). Basic types are singletons, compared by identity; a struct type is identified by its
 // StructInfo.
+//
+// Qualifiers (CTK-015 phase 3): `volatile` and `restrict` are kept on types, for the facts the lowering gives mid (a
+// volatile access, a restrict parameter); `const` is not (sema keeps it on symbols, `readonly`). A qualified type is a
+// copy of its unqualified type with the flags set, made once per type and set of qualifiers (`qualify`), so that the
+// singletons stay singletons and `unqual(t)` gives them back. An array's qualifiers are its element's. Compatibility
+// ignores qualifiers, as it did when the types had none; the value of an lvalue (sema's `rval`) and every conversion
+// are unqualified.
 
 import { fail } from './diag.ts';
 import type { Pos } from './diag.ts';
@@ -41,7 +48,7 @@ export interface EnumInfo {
   id: number;
 }
 
-export type CType =
+export type CType = (
   | { k: 'void' }
   | { k: 'int'; kind: IntKind; size: number; signed: boolean; rank: number }
   | { k: 'float'; kind: FloatKind; size: number }
@@ -49,7 +56,40 @@ export type CType =
   | { k: 'array'; of: CType; n: number | null }
   | { k: 'func'; ret: CType; params: CType[]; variadic: boolean; proto: boolean }
   | { k: 'struct'; s: StructInfo }
-  | { k: 'enum'; e: EnumInfo };
+  | { k: 'enum'; e: EnumInfo }
+) & { volatile?: true; restrict?: true };
+
+/** the qualifiers types keep */
+export interface TypeQuals {
+  volatile?: boolean;
+  restrict?: boolean;
+}
+const UNQUAL = new WeakMap<CType, CType>();
+const QUALIFIED = new WeakMap<CType, (CType | undefined)[]>();
+/** a type without its qualifiers */
+export const unqual = (t: CType): CType => UNQUAL.get(t) ?? t;
+/** a type with qualifiers added (an array: its element); the same object for the same type and qualifiers */
+export function qualify(t: CType, q: TypeQuals): CType {
+  if (t.k === 'array') return q.volatile || q.restrict ? arrayOf(qualify(t.of, q), t.n) : t;
+  const v = !!(q.volatile || t.volatile),
+    r = !!(q.restrict || t.restrict);
+  if (v === !!t.volatile && r === !!t.restrict) return t;
+  const base = unqual(t);
+  let vs = QUALIFIED.get(base);
+  if (!vs) QUALIFIED.set(base, (vs = []));
+  const i = (v ? 1 : 0) + (r ? 2 : 0);
+  let c = vs[i];
+  if (!c) {
+    c = { ...base } as CType;
+    if (v) c.volatile = true;
+    if (r) c.restrict = true;
+    UNQUAL.set(c, base);
+    vs[i] = c;
+  }
+  return c;
+}
+/** whether an object of this type is volatile (an array: its elements; a struct: itself, its members follow) */
+export const isVolatile = (t: CType): boolean => (t.k === 'array' ? isVolatile(t.of) : !!t.volatile);
 
 const int = (kind: IntKind, size: number, signed: boolean, rank: number): CType => ({ k: 'int', kind, size, signed, rank });
 export const T = {
@@ -209,8 +249,10 @@ export function unsignedOf(t: CType & { k: 'int' }): CType {
   }
 }
 
-/** type compatibility (6.2.7), ignoring qualifiers (which this compiler does not track) */
+/** type compatibility (6.2.7), ignoring qualifiers */
 export function compatible(a: CType, b: CType): boolean {
+  a = unqual(a);
+  b = unqual(b);
   if (a === b) return true;
   if (a.k === 'enum' && b.k === 'int') return a.e.base === b;
   if (b.k === 'enum' && a.k === 'int') return b.e.base === a;
@@ -299,8 +341,9 @@ export interface MemberIn {
  * declared type's size, in which case it starts at the next such boundary; a zero-width bitfield moves to the next
  * boundary of its type; unnamed bitfields do not raise the struct's alignment. `packed` makes every alignment 1, and
  * a bitfield of a packed struct stays at the current bit offset even across a boundary, in an unaligned storage unit.
+ * `maxAlign` (`#pragma pack(N)`) caps every member's alignment.
  */
-export function layout(s: StructInfo, members: MemberIn[], opts: { packed: boolean; align: number }): void {
+export function layout(s: StructInfo, members: MemberIn[], opts: { packed: boolean; align: number; maxAlign?: number }): void {
   let bit = 0; // the current offset, in bits
   let align = 1;
   let size = 0;
@@ -311,7 +354,7 @@ export function layout(s: StructInfo, members: MemberIn[], opts: { packed: boole
       if (idx !== members.length - 1 || s.union) fail(m.pos, 'flexible array member must be the last member of a struct');
       s.flexible = true;
     } else if (!isComplete(t)) fail(m.pos, `field '${m.name ?? ''}' has incomplete type '${typeStr(t)}'`);
-    const a = opts.packed ? 1 : Math.max(alignOf(t, m.pos), m.align);
+    const a = opts.packed ? 1 : Math.min(Math.max(alignOf(t, m.pos), m.align), opts.maxAlign ?? Infinity);
     if (m.width !== null) {
       const unit = sizeOf(t) * 8;
       if (m.width > unit) fail(m.pos, `width of bit-field '${m.name ?? ''}' (${m.width} bits) exceeds the width of its type (${unit} bits)`);

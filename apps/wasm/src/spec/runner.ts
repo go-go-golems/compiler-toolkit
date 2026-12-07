@@ -1,5 +1,5 @@
 // spec/runner.ts — runs the official spec tests, converted to JSON scripts by wabt's wast2json (`.json` plus one
-// `.wasm` per module), on the wasm IR interpreter. The scripts are read in place from the directory `npm run spec:fetch`
+// `.wasm` per module), on mid's interpreter. The scripts are read in place from the directory `npm run spec:fetch`
 // fills (spec/data.ts). Every command kind is run: module, register, action, assert_return (with the nan:canonical and
 // nan:arithmetic classes), assert_trap, assert_exhaustion, assert_invalid, assert_malformed, assert_unlinkable and
 // assert_uninstantiable. Modules given in the text format (assert_malformed/assert_invalid with module_type "text")
@@ -19,11 +19,12 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { join } from 'node:path';
-import { CompileError, UnsupportedError, WASM1, WASM2, Trap, isNaN32, isNaN64, fromLanes, isV128, lanes, LEGALIZATIONS } from '@go-go-golems/ctk-mid';
+import { CompileError, UnsupportedError, WASM1, WASM2, Trap, isNaN32, isNaN64, fromLanes, isV128, lanes, LEGALIZATIONS, Mid, verifyMid } from '@go-go-golems/ctk-mid';
 import type { Features, Lane, Shape, V128 } from '@go-go-golems/ctk-mid';
 import { ExternRef, Global, LinkError, Memory, Table, compile, hostFunc, instantiate } from '../runtime.ts';
 import type { Compiled, Extern, Instance } from '../runtime.ts';
 import { specDir } from './data.ts';
+import { readModule } from './modules.ts';
 
 export { specDir } from './data.ts';
 export const FEATURES: Record<'v1' | 'v2', Features> = { v1: WASM1, v2: WASM2 };
@@ -205,7 +206,7 @@ export interface RunOptions {
   suite: 'v1' | 'v2';
   /** print each failure as it happens */
   verbose?: boolean;
-  /** check every translated module with tk.std.verifySSA (default on) */
+  /** check every translated module with tk.std.verifySSA, and a module of mid with mid's verifier (default on) */
   verify?: boolean;
   /** legalizations (mid's legalize.ts) to apply to every module before it runs, so the interpreter checks them */
   legalize?: readonly string[];
@@ -213,6 +214,8 @@ export interface RunOptions {
   compile?: (bytes: Uint8Array, features: Features) => Compiled;
   /** the directory of the script and its modules (default: the suite's, specDir) */
   dir?: string;
+  /** run every valid module after Wasm → mid → Wasm (the structurizer's round trip, spec/modules.ts) */
+  roundtrip?: boolean;
 }
 
 /** Run one script; never throws for a failing assertion. */
@@ -230,13 +233,16 @@ export function runScript(name: string, opts: RunOptions): ScriptResult {
     return m?.get(field);
   };
   const load = (file: string) => {
-    const c = (opts.compile ?? compile)(new Uint8Array(readFileSync(join(dir, file))), features);
+    const c = (opts.compile ?? compile)(readModule(dir, file, features, opts.roundtrip), features);
     for (const l of opts.legalize ?? []) {
       const f = LEGALIZATIONS[l];
       if (!f) throw new Error(`no legalization '${l}' (there are: ${Object.keys(LEGALIZATIONS).join(', ')})`);
       f(c.ir);
     }
-    if (opts.verify !== false) c.ir.apply(tk.std.verifySSA);
+    if (opts.verify !== false) {
+      c.ir.apply(tk.std.verifySSA);
+      if (c.ir.ir === Mid) c.ir.apply(verifyMid);
+    }
     return c;
   };
 

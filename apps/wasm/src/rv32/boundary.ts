@@ -1,8 +1,8 @@
 // boundary.ts — how values cross between Wasm's types and the legalized IR's pairs.
 //
 // Inside the legalized IR an i64 or an f64 is two i32 values, the low word first: (lo, hi), each a signed 32-bit
-// number like every i32 of the wasm IR. Outside — the host, the spec runner, other modules, globals, tables — values keep
-// the wasm IR's representation (numeric.ts): an i64 is a signed BigInt, an f64 its bit pattern as an unsigned BigInt,
+// number like every i32 of mid. Outside — the host, the spec runner, other modules, globals, tables — values keep
+// mid's representation (numeric.ts): an i64 is a signed BigInt, an f64 its bit pattern as an unsigned BigInt,
 // an f32 its bit pattern as an unsigned number, an i32 a signed number, a reference an object or null. The conversion
 // happens at the boundary only:
 //

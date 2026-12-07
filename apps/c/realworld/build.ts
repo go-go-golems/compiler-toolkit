@@ -12,7 +12,7 @@ import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { promisify } from 'node:util';
-import { compileProgram, CError, decodeSource } from '../src/index.ts';
+import { compileProgram, CError, decodeSource, optimizerBisection, writeProgram } from '../src/index.ts';
 import { fileResolver, INCLUDE_DIR, LIBC_DIR, LIBC_INCLUDE, libcSources } from '../src/resolve.ts';
 import { expandSources, pathOf } from './manifest.ts';
 import type { ProgramSpec, Project } from './manifest.ts';
@@ -23,8 +23,9 @@ const run = promisify(execFile);
 
 export interface BuildOut {
   ok: boolean;
-  /** the module, when the build worked */
+  /** the program (ctk-c: in mid's text format, midfile.ts; the reference: a Wasm binary), when the build worked */
   wasm?: string;
+  /** its size in bytes (ctk-c: the number of values in mid) */
   bytes?: number;
   /** the error (its first lines) and its class, when it did not */
   error?: string;
@@ -34,29 +35,61 @@ export interface BuildOut {
   lines?: number;
 }
 
-/** -I directories and -D definitions of a program: its own first, then the manifest's */
-export function flags(p: Project, prog: ProgramSpec): { include: string[]; defines: Record<string, string> } {
+/** ctk-c's options for a manifest's flags */
+export interface FlagOptions {
+  wrapv?: boolean;
+  wrapvPointer?: boolean;
+}
+
+/**
+ * the flags a manifest may give (how the project's authors mean its code to be compiled): what ctk-c makes of each, and
+ * clang's flags for the reference build. clang 18 has no -fwrapv-pointer (clang 20 adds it), so the reference gets
+ * nothing for it: clang does not check the facts, and the reference build is judged by the project's own checks.
+ */
+const SHARED_FLAGS: Record<string, { ctkc: (o: FlagOptions) => void; clang: string[] }> = {
+  '-fwrapv': { ctkc: o => void (o.wrapv = true), clang: ['-fwrapv'] },
+  '-fwrapv-pointer': { ctkc: o => void (o.wrapvPointer = true), clang: [] },
+};
+
+/** -I directories, -D definitions and the shared flags of a program: its own first (-I) or last (-D, flags), then the
+   manifest's */
+export function flags(p: Project, prog: ProgramSpec): { include: string[]; defines: Record<string, string>; shared: string[] } {
+  const shared = [...(p.m.flags ?? []), ...(prog.flags ?? [])];
+  for (const f of shared) if (!Object.hasOwn(SHARED_FLAGS, f)) throw new Error(`${p.m.name}: flag ${f} is not one of ${Object.keys(SHARED_FLAGS).join(', ')}`);
   return {
     include: [...(prog.include ?? []), ...(p.m.include ?? [])].map(i => pathOf(p, i)),
     defines: { ...(p.m.defines ?? {}), ...(prog.defines ?? {}) },
+    shared,
   };
 }
 
-/** build with ctk-c into `out` (a .wasm path) */
+/** ctk-c's options for the shared flags */
+export function sharedOptions(shared: string[]): FlagOptions {
+  const o: FlagOptions = {};
+  for (const f of shared) SHARED_FLAGS[f].ctkc(o);
+  return o;
+}
+
+/** clang's flags for the shared flags (the reference build) */
+export function clangFlags(shared: string[]): string[] {
+  return shared.flatMap(f => SHARED_FLAGS[f].clang);
+}
+
+/** build with ctk-c into `out` (a program in mid, midfile.ts) */
 export function buildCtkc(p: Project, prog: ProgramSpec, out: string): BuildOut {
   const t0 = performance.now();
   try {
     const files = expandSources(p, prog.sources);
-    const { include, defines } = flags(p, prog);
+    const { include, defines, shared } = flags(p, prog);
     const r = compileProgram(
       files.map(f => ({ path: f, text: decodeSource(readFileSync(f)) })),
-      { resolve: fileResolver(include, { hosted: true }), libc: libcSources(), defines, stackSize: prog.stackSize },
+      { resolve: fileResolver(include, { hosted: true }), libc: libcSources(), defines, stackSize: prog.stackSize, ...sharedOptions(shared), ...optimizerBisection(process.env) },
     );
     const ms = performance.now() - t0;
     let lines = 0;
     for (const [path, text] of r.files) if (path.startsWith(p.src + '/') || path.startsWith(p.ours + '/')) lines += text.split('\n').length;
-    writeFileSync(out, r.bytes);
-    return { ok: true, wasm: out, bytes: r.bytes.length, ms, lines };
+    writeProgram(out, r.program);
+    return { ok: true, wasm: out, bytes: r.program.ir.size, ms, lines };
   } catch (e) {
     const ms = performance.now() - t0;
     if (e instanceof CError) return { ok: false, error: e.message.split('\n').slice(0, 3).join('\n'), class: classifyCompileError(e.message), ms };
@@ -110,8 +143,8 @@ export async function buildRef(p: Project, prog: ProgramSpec, out: string, objDi
   try {
     mkdirSync(objDir, { recursive: true });
     const files = expandSources(p, prog.sources);
-    const { include, defines } = flags(p, prog);
-    const cflags = [...BASE, ...(p.m.refFlags ?? ['-O2']), ...(prog.refFlags ?? []), ...include.flatMap(i => ['-I', i]), ...Object.entries(defines).map(([k, v]) => `-D${k}=${v}`)];
+    const { include, defines, shared } = flags(p, prog);
+    const cflags = [...BASE, ...(p.m.refFlags ?? ['-O2']), ...(prog.refFlags ?? []), ...clangFlags(shared), ...include.flatMap(i => ['-I', i]), ...Object.entries(defines).map(([k, v]) => `-D${k}=${v}`)];
     const objs: string[] = [];
     for (const [i, f] of files.entries()) {
       const obj = join(objDir, `${i}-${basename(f, '.c')}.o`);

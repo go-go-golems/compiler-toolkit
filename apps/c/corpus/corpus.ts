@@ -1,11 +1,18 @@
 // corpus.ts — the harness of the corpus runs (c-testsuite.ts, gcc-torture.ts): compile each program with
-// ctk-c (hosted, the C library linked; in this process, so the library is analyzed once), then run every module on
-// the engines asked for, each run a child process with a timeout, at most `jobs` at a time:
+// ctk-c (hosted, the C library linked; in this process, so the library is analyzed once) to mid, written as a .mid
+// file (apps/c/src/midfile.ts; CTK-015 phase 3: there is no Wasm binary), then run every program on the engines asked
+// for, each run a child process with a timeout, at most `jobs` at a time:
 //
-//   interp   apps/wasm's interpreter: this file run as `corpus.ts --interp MODULE.wasm ARGV0` (runWasi)
-//   native   apps/wasm's x86-64 backend (assembler text here, cc links it with the runtime), apps/c's native WASI host
+//   interp   mid's interpreter (apps/wasm's): this file run as `corpus.ts --interp PROGRAM.mid ARGV0` (runWasi);
+//            it checks the facts ctk-c states, and a program that breaks one (C's undefined behaviour: signed
+//            overflow, pointer arithmetic out of its object) stops with mid's UBError: exit 70, "UBError: …" on stderr
+//   native   apps/wasm's native backend from mid (assembler text here, cc links it with the runtime), apps/c's native
+//            WASI host
 //   rv32emu  apps/wasm's RV32 backend on packages/rv32's emulator (apps/c/src/rv32emu.ts): this file run as
-//            `corpus.ts --rv32emu MODULE.wasm ARGV0` (C3)
+//            `corpus.ts --rv32emu PROGRAM.mid ARGV0` (C3)
+//   v8       the program as a Wasm binary (ctk-c's wasmBinary: mid through apps/wasm's structurizer) on Node's own
+//            WebAssembly engine with node:wasi: this file run as `corpus.ts --v8 PROGRAM.mid DIR ARGV0`, DIR a
+//            fresh directory. Not one of the gates' engines; it checks the Wasm output (CTK-015 phase 3).
 //
 // Each run sees an empty file system of its own (CTK-011: the C library's files go through WASI's path_open): an
 // in-memory one on interp and rv32emu, a fresh directory, removed afterwards, natively. (CTK-016 removed a fourth
@@ -21,16 +28,17 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { compileProgram, CError, decodeSource } from '../src/index.ts';
+import { compileProgram, CError, decodeSource, optimizerBisection, wasmBinary } from '../src/index.ts';
 import { fileResolver, libcSources } from '../src/resolve.ts';
 import { buildWasiHost, NATIVE_OUT } from '../src/native.ts';
 import { memFS, runWasi } from '../src/wasi.ts';
 import { runRv32Emu } from '../src/rv32emu.ts';
-import { compileWasm } from '@go-go-golems/ctk-wasm';
+import { readProgram, writeProgram } from '../src/midfile.ts';
+import { compileMid } from '@go-go-golems/ctk-wasm';
 import { linkArgs } from '@go-go-golems/ctk-wasm/native';
 
 const here = dirname(fileURLToPath(import.meta.url));
-export const ENGINES = ['interp', 'native', 'rv32emu'] as const;
+export const ENGINES = ['interp', 'native', 'rv32emu', 'v8'] as const;
 /** where the corpora are: $CTK_THIRD_PARTY, or _third_party beside the repository */
 export const THIRD_PARTY = process.env['CTK_THIRD_PARTY'] || resolve(here, '../../../..', '_third_party');
 export type Engine = (typeof ENGINES)[number];
@@ -49,25 +57,56 @@ export interface Program {
   file: string;
   /** -D definitions for this program (merged over compileAll's) */
   defines?: Record<string, string>;
+  /** -fwrapv (GCC's torture tests that ask for it, or for -fno-strict-overflow) */
+  wrapv?: boolean;
 }
 
 export interface Compiled {
   name: string;
+  /** the program in mid (a .mid file) */
   wasm: string | null;
   /** the compile error's first line, when ctk-c rejected the program */
   error: string | null;
 }
 
 // ------------------------------------------------------------------ the interpreter's child process
+/** the interpreter's exit status for a UBError */
+export const UB_EXIT = 70;
 if (process.argv[2] === '--interp') {
-  const [wasm, ...args] = process.argv.slice(3);
-  const res = runWasi(new Uint8Array(readFileSync(wasm)), { args, fs: memFS(), write: (fd, b) => writeSync(fd, b) });
-  process.exitCode = res.code;
+  const [file, ...args] = process.argv.slice(3);
+  try {
+    const res = runWasi(readProgram(file), { args, fs: memFS(), write: (fd, b) => writeSync(fd, b) });
+    process.exitCode = res.code;
+  } catch (e) {
+    if ((e as Error).name !== 'UBError') throw e;
+    writeSync(2, `UBError: ${(e as Error).message}\n`);
+    process.exitCode = UB_EXIT;
+  }
 }
 if (process.argv[2] === '--rv32emu') {
-  const [wasm, ...args] = process.argv.slice(3);
-  const res = runRv32Emu(new Uint8Array(readFileSync(wasm)), { args, fs: memFS(), write: (fd, b) => writeSync(fd, b) });
+  const [file, ...args] = process.argv.slice(3);
+  const res = runRv32Emu(readProgram(file), { args, fs: memFS(), write: (fd, b) => writeSync(fd, b) });
   process.exitCode = res.code;
+}
+
+/** Node's WebAssembly (apps/c's type-checking lib has no WebAssembly namespace) */
+interface NodeWasm {
+  instantiate(bytes: Uint8Array, imports: object): Promise<{ instance: object }>;
+  RuntimeError: new () => Error;
+}
+if (process.argv[2] === '--v8') {
+  const [file, dir, ...args] = process.argv.slice(3);
+  const WA = (globalThis as unknown as { WebAssembly: NodeWasm }).WebAssembly;
+  const { WASI } = await import('node:wasi');
+  const wasi = new WASI({ version: 'preview1', args, env: {}, preopens: { '/': dir }, returnOnExit: true });
+  try {
+    const { instance } = await WA.instantiate(wasmBinary(readProgram(file)), wasi.getImportObject());
+    process.exitCode = wasi.start(instance);
+  } catch (e) {
+    if (!(e instanceof WA.RuntimeError)) throw e;
+    writeSync(2, `wasm trap: ${e.message}\n`);
+    process.exitCode = 134;
+  }
 }
 
 // ------------------------------------------------------------------ machine sharing
@@ -102,10 +141,10 @@ export function compileAll(progs: Program[], work: string, opts: { defines?: Rec
     opts.progress?.(i);
     try {
       const defines = p.defines ? { ...opts.defines, ...p.defines } : opts.defines;
-      const r = compileProgram([{ path: p.file, text: decodeSource(readFileSync(p.file)) }], { resolve: resolveInc, libc, defines, stackSize: opts.stackSize });
-      const wasm = join(work, `${p.name}.wasm`);
-      writeFileSync(wasm, r.bytes);
-      return { name: p.name, wasm, error: null };
+      const r = compileProgram([{ path: p.file, text: decodeSource(readFileSync(p.file)) }], { resolve: resolveInc, libc, defines, stackSize: opts.stackSize, wrapv: p.wrapv, ...optimizerBisection(process.env) });
+      const file = join(work, `${p.name}.mid`);
+      writeProgram(file, r.program);
+      return { name: p.name, wasm: file, error: null };
     } catch (e) {
       const msg = e instanceof CError ? e.message : `internal: ${(e as Error).stack ?? e}`;
       return { name: p.name, wasm: null, error: msg.split('\n')[0] };
@@ -181,10 +220,12 @@ export async function runEngine(engine: Engine, mods: Compiled[], argv0: (name: 
   const progress = (n: number) => {
     if (n % 50 === 0 || n === mods.length) process.stderr.write(`  ${engine}: ${n}/${mods.length}\n`);
   };
-  if (engine === 'interp' || engine === 'rv32emu') {
-    const self = fileURLToPath(import.meta.url);
-    return pool(mods, o.jobs, m => (m.wasm ? run(process.execPath, ['--conditions=ctk-source', '--stack-size=4000', self, `--${engine}`, m.wasm, ...argv0(m.name)], t) : Promise.resolve(null)), progress);
-  }
+  const self = fileURLToPath(import.meta.url);
+  const node = [process.execPath, '--conditions=ctk-source', '--stack-size=4000', '--no-warnings', self] as const;
+  if (engine === 'interp' || engine === 'rv32emu')
+    return pool(mods, o.jobs, m => (m.wasm ? run(node[0], [...node.slice(1), `--${engine}`, m.wasm, ...argv0(m.name)], t) : Promise.resolve(null)), progress);
+  if (engine === 'v8')
+    return pool(mods, o.jobs, m => (m.wasm ? inFreshDir(o.work, dir => run(node[0], [...node.slice(1), '--v8', m.wasm!, dir, ...argv0(m.name)], t)) : Promise.resolve(null)), progress);
   // native: assembler text here (one at a time: it is this process's work), links and runs in the pool
   const host = buildWasiHost(NATIVE_OUT);
   return pool(
@@ -192,10 +233,10 @@ export async function runEngine(engine: Engine, mods: Compiled[], argv0: (name: 
     o.jobs,
     async m => {
       if (!m.wasm) return null;
-      const asm = m.wasm.replace(/\.wasm$/, '.s');
-      const so = m.wasm.replace(/\.wasm$/, '.so');
+      const asm = m.wasm.replace(/\.mid$/, '.s');
+      const so = m.wasm.replace(/\.mid$/, '.so');
       try {
-        writeFileSync(asm, compileWasm(new Uint8Array(readFileSync(m.wasm)), {}).asm);
+        { const p = readProgram(m.wasm); writeFileSync(asm, compileMid(p.module, p.ir, {}).asm); }
       } catch (e) {
         return { code: null, signal: null, timedOut: false, stdout: '', stderr: `native compile: ${(e as Error).message.split('\n')[0]}` };
       }
@@ -208,7 +249,7 @@ export async function runEngine(engine: Engine, mods: Compiled[], argv0: (name: 
 }
 
 // ------------------------------------------------------------------ outcomes
-export type Kind = 'pass' | 'compile error' | 'wrong output' | 'wrong exit code' | 'abort' | 'trap' | 'timeout' | 'crash' | 'engine error';
+export type Kind = 'pass' | 'compile error' | 'wrong output' | 'wrong exit code' | 'abort' | 'trap' | 'undefined behaviour' | 'timeout' | 'crash' | 'engine error';
 
 export interface Outcome {
   kind: Kind;
@@ -222,6 +263,8 @@ export function outcomeOf(m: Compiled, r: RunResult | null): Outcome | null {
   if (r.timedOut) return { kind: 'timeout', detail: '' };
   if (r.code === null) return r.signal ? { kind: 'crash', detail: `signal ${r.signal}` } : { kind: 'engine error', detail: r.stderr };
   if (r.code === 134 && /wasm trap/.test(r.stderr)) return { kind: 'trap', detail: r.stderr.split('\n')[0] };
+  const ub = r.code === UB_EXIT ? /^UBError: .*$/m.exec(r.stderr) : null;
+  if (ub) return { kind: 'undefined behaviour', detail: ub[0] };
   return null;
 }
 

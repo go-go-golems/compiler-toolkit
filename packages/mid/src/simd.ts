@@ -1,5 +1,5 @@
 // simd.ts — the meaning of Wasm's 128-bit SIMD instructions (fixed-width SIMD, part of Wasm 2.0), on the values the
-// wasm IR's eval lambdas carry; numeric.ts is the same for the scalar instructions, and the float lanes reuse it.
+// mid's eval lambdas carry; numeric.ts is the same for the scalar instructions, and the float lanes reuse it.
 //
 // A v128 value is a frozen array of its 16 bytes (numbers 0…255), byte 0 first, as in memory: lane i of a shape with
 // n-byte lanes is bytes i·n … i·n+n-1, little-endian. Values are immutable: every operation makes a new array, and the

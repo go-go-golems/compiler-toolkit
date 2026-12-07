@@ -298,3 +298,71 @@ without `--engines interp,rv32emu`.
 
 ### Technical details
 The run record is in `gate-native/tools/gate/out/runs/gate-native-20261207-053444-dc71.json`.
+
+## Step 6: PR #16 (phases 2+3+4a) opened; the review's three findings fixed
+
+Phase 4a finished at 0bf1a9f: kernels 1.181, main's 1.181 in the same run; real-world programs 1.526 against main's
+1.922. The user said "yes" to opening one PR for phases 2+3+4a. I merged the docs branch (dde523f) and ticked CTK-015's
+tasks (f82cfaf). The full gate passed on that head: 35 jobs, 5 min 16 s. Then I opened
+https://github.com/go-go-golems/compiler-toolkit/pull/16. The automated reviewer (chatgpt-codex-connector) left three
+P2 findings, which I fixed in 3a300aa with a test each. Each test failed before its fix.
+
+### Prompt Context
+**User prompt (verbatim):** "yes" (to "Should I open it now?"), then "Address code review omments
+https://github.com/go-go-golems/compiler-toolkit/pull/16"
+**Assistant interpretation:** Open PR #16. Later, fix the review's findings on its branch, gate the fixes, and push.
+**Inferred user intent:** The phases' work on main, with the reviewer's correctness findings fixed first.
+**Commit (code):** 3a300aa — "PR #16 review: GVN keys SIMD loads by shape and signedness; a negative shift count is
+masked; the compiler reads no environment"
+
+### What I did
+- **gvn.ts:** a load's key is kind, address and offset, plus `attrKey(v, 'offset')`. That picks up the shape and
+  signedness of SIMD loads. A scalar load's key is unchanged, so store forwarding still matches it.
+- **simplify.ts:** in `(x + a) << k`, the constant moved outward is `a << (k & (bits - 1))`, where it used to be
+  `a << (k % bits)`.
+- **apps/c:**
+  - `CompileOptions.optimizeSkip` and `optimizeFunctions` are new, and `optimizerBisection(env)` turns the two
+    environment variables into them;
+  - the CLI, realworld/build.ts and corpus/corpus.ts pass it on;
+  - index.ts reads no environment any more.
+- **Gate minimums:** packages/mid 41 → 43 and apps/c 173 → 174, for the new tests.
+
+### Why
+- **SIMD loads:** GVN merged a signed and an unsigned `v128.load_extend` of one address. Lane 0 of a 0xff byte read -1
+  for both, where the unsigned one should give 255.
+- **Shift count:** BigInt's `%` keeps the sign, so a negative count shifted the constant the other way. `(x + 1) << -1`
+  gave 0 instead of -2147483648.
+- **`process.env`:** compileProgram threw "process is not defined" without node, which broke the API index.ts's header
+  promises.
+
+### What worked
+- **Before the fixes:** "f: call 0 actual: [ 0, 0 ], expected: [ 256, 0 ]" (gvn) and "actual: [ 0, '0n' ], expected: [
+  -2147483648, '48n' ]" (simplify). After them, both pass.
+- **Tests:** packages/mid 43/43 in both modes, and the no-process test passes.
+- **Gate:** `gate affected --base f82cfaf`: PASS, 30 jobs on uu, bling, 78 records, 433654 passed, 5 min 12 s, tree
+  cc6e3bcd1a52 (HEAD 3a300aa).
+
+### What didn't work
+N/A
+
+### What I learned
+GVN keys built from strings drop any attribute you leave out. The `attrKey` that pure values already used covers every
+attribute but those named as irrelevant (facts, align, hint), and loads now use it too.
+
+### What was tricky to build
+Keeping the bisection variables usable from the real-world harness, which script 19 runs. The harness and the corpus
+runner are node code, so they read the variables. The compiler only gets options.
+
+### What warrants a second pair of eyes
+Other places that key values by string, e.g. licm's invariant loads, if they build their own keys. I checked the shifts
+by constant counts in simplify and sr: sr accepts counts 1–3 only.
+
+### What should be done in the future
+Reply on the review threads, if the user wants that (not done: replies on GitHub need their yes).
+
+### Code review instructions
+`git show 3a300aa`. Tests: `npm test -w packages/mid`; `node --conditions=ctk-source --stack-size=4000 --test
+--test-name-pattern="without node" apps/c/test/compile.test.ts`.
+
+### Technical details
+The run record is `tools/gate/out/runs/mid-p4a-20261207-100902-f232.json`, in the mid-p4a worktree.

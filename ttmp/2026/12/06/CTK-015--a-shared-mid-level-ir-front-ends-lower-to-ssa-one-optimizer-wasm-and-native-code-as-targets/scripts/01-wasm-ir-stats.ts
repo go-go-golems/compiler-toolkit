@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { decode, validate } from '@go-go-golems/ctk-wasm';
-import { Wasm, funcTypes, globalTypes, importCount, tableTypes } from '@go-go-golems/ctk-mid';
+import { Mid, funcTypes, globalTypes, importCount, tableTypes } from '@go-go-golems/ctk-mid';
 import type { Instr } from '@go-go-golems/ctk-mid';
 // a spike may reach inside apps/wasm: one function at a time, to time each (translate() does all of them)
 import { translateFunc } from '../../../../../../apps/wasm/src/translate.ts';
@@ -73,7 +73,7 @@ validate(m);
 const tValidate = performance.now() - t;
 // translate(m), one function at a time (names as translate.ts's functionNames gives them: unique names, else f<index>)
 t = performance.now();
-const mod = Wasm.module();
+const mod = Mid.module();
 const nImp0 = importCount(m, 'func');
 const count = new Map<string, number>();
 for (const n of m.names.values()) count.set(n, (count.get(n) ?? 0) + 1);

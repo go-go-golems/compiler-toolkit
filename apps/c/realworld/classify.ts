@@ -6,6 +6,9 @@
 //   compile error             any other error ctk-c reports (a bug in ctk-c, or in the manifest)
 //   wrong output              the run ended but its output, its files or its exit code are not what the check wants
 //   trap                      the module trapped (`wasm trap: …`, exit 134)
+//   undefined behaviour       the interpreter stopped with mid's UBError (exit 70): a fact ctk-c asserted did not hold
+//                             (C's signed overflow, pointer arithmetic out of its object, …): the program's undefined
+//                             behaviour, or a wrong fact of ctk-c's
 //   timeout                   the run did not end in time
 //   engine error              the engine could not run the module (apps/wasm's backends failed, a host crashed)
 //   reference build failed    the oracle could not be built (clang refused the project as we configured it)
@@ -18,6 +21,7 @@ export type FailClass =
   | 'compile error'
   | 'wrong output'
   | 'trap'
+  | 'undefined behaviour'
   | 'timeout'
   | 'engine error'
   | 'reference build failed';

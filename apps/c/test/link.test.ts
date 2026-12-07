@@ -13,7 +13,7 @@ import { run } from '../src/host.ts';
 const files = (srcs: Record<string, string>): SourceFile[] => Object.entries(srcs).map(([path, text]) => ({ path, text }));
 const hosted = (srcs: Record<string, string>) =>
   compileProgram(files(srcs), { resolve: fileResolver([], { hosted: true }), libc: libcSources() });
-const runHosted = (srcs: Record<string, string>) => runWasi(hosted(srcs).bytes);
+const runHosted = (srcs: Record<string, string>) => runWasi(hosted(srcs).program);
 
 test('functions, extern variables and statics across three units', () => {
   const r = runHosted({
@@ -71,7 +71,7 @@ test('freestanding (-nostdlib) programs of several units still export main and n
     files({ 'a.c': 'int twice(int); int main(void) { return twice(21); }', 'b.c': 'int twice(int x) { return 2 * x; }' }),
     { resolve: fileResolver([]) },
   );
-  assert.equal(run(r.bytes).code, 42);
+  assert.equal(run(r.program).code, 42);
 });
 
 test('the linker reports duplicate definitions, kind and type conflicts, and undefined references', () => {

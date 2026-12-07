@@ -11,7 +11,6 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { decode } from '@go-go-golems/ctk-wasm';
 import { compileProgram } from '../src/index.ts';
 import { fileResolver, libcSources } from '../src/resolve.ts';
 import { memFS, runWasi } from '../src/wasi.ts';
@@ -20,7 +19,7 @@ import { buildWasiHost, compileNative, runNative } from '../src/native.ts';
 import { loadDir, saveDir } from '../src/memdir.ts';
 
 const file = join(dirname(fileURLToPath(import.meta.url)), 'fs', 'escape.c');
-const bytes = compileProgram([{ path: file, text: readFileSync(file, 'utf8') }], { resolve: fileResolver([], { hosted: true }), libc: libcSources() }).bytes;
+const prog = compileProgram([{ path: file, text: readFileSync(file, 'utf8') }], { resolve: fileResolver([], { hosted: true }), libc: libcSources() }).program;
 
 /** the lines escape.c prints when every escape is refused with ENOTCAPABLE */
 const expected = (link: boolean) =>
@@ -46,7 +45,7 @@ const expected = (link: boolean) =>
 test('the in-memory file system refuses paths that leave it (interpreter and RV32 emulator)', () => {
   for (const run of [runWasi, runRv32Emu]) {
     const fs = memFS({ 'inside.txt': 'in', 'sub/x': '' });
-    const r = run(bytes, { args: ['escape'], fs });
+    const r = run(prog, { args: ['escape'], fs });
     assert.equal(r.stdout, expected(false));
     assert.equal(r.code, 0);
     assert.deepEqual([...fs.files().keys()], ['inside.txt', 'sub/x']);
@@ -69,7 +68,7 @@ int main(void) {
   fclose(f);
   return remove("d/e/b.bin") || rename("a.txt", "z.txt");
 }`;
-  const prog = compileProgram([{ path: '/m.c', text: src }], { resolve: fileResolver([], { hosted: true }), libc: libcSources() }).bytes;
+  const prog = compileProgram([{ path: '/m.c', text: src }], { resolve: fileResolver([], { hosted: true }), libc: libcSources() }).program;
   const r = runWasi(prog, { fs });
   assert.equal(r.code, 0);
   assert.deepEqual(Object.fromEntries([...fs.files()].map(([k, v]) => [k, new TextDecoder().decode(v)])), { 'd/out.txt': 'alpha!', 'z.txt': 'alpha' });
@@ -157,7 +156,7 @@ test('the native host refuses paths that leave its directory, symbolic links inc
   try {
     const host = buildWasiHost();
     const so = join(work, 'escape.so');
-    compileNative(bytes, so);
+    compileNative(prog, so);
     const r = runNative(host, so, ['escape', 'link'], { dir: root });
     assert.equal(r.stderr, '');
     assert.equal(r.stdout, expected(true));
@@ -171,7 +170,7 @@ test("a program that only prints, or reads stdin, imports none of the file calls
   // the ESP32-P4 firmware's WASI (apps/wasm/p4/firmware/main/wasmrt.c) has fd_write, fd_read, proc_exit, args_*,
   // environ_* and clock_time_get: stdio must not reach fd_seek, fd_close or path_open unless the program opens a file
   const imports = (src: string) =>
-    decode(compileProgram([{ path: 'p.c', text: src }], { resolve: fileResolver([], { hosted: true }), libc: libcSources() }).bytes).imports.map(i => i.name);
+    compileProgram([{ path: 'p.c', text: src }], { resolve: fileResolver([], { hosted: true }), libc: libcSources() }).program.module.imports.map(i => i.name);
   const board = new Set(['fd_write', 'fd_read', 'proc_exit', 'args_sizes_get', 'args_get', 'environ_sizes_get', 'environ_get', 'clock_time_get']);
   for (const src of [
     '#include <stdio.h>\nint main(void) { printf("%d\\n", 42); fflush(stdout); fputs("x", stderr); return 0; }',

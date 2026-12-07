@@ -11,6 +11,11 @@
 //   - any other change (tools/uu, the root package.json or lockfile, .gitignore …) affects everything;
 //   - quick: the type-check of every affected workspace, and the tests of the workspaces changed themselves, on the
 //     laptop; affected: every suite whose workspaces are affected, on its hosts; full: every suite but the opt-in ones.
+//
+// Native only by default (the user, 2026-12-07: "skip the rv32 emulator and interpreter unless explicitly requested",
+// "native only by default"): a suite whose engine is the interpreter or the RV32 emulator runs only when asked for,
+// with `--engines interp,rv32emu` or by its exact name in `--suites`. Their runs are the slow ones (the real-world
+// ladder's took 35 minutes of a full run; its native runs take about three).
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -144,10 +149,15 @@ export function affected(ws: Workspace[], files: string[], readers: Map<string, 
   return { all, direct: all ? new Set(ws.map(w => w.dir)) : direct, dirs, docs, outside, tickets };
 }
 
+/** the engines whose suites run only when asked for */
+export const ON_REQUEST = ['interp', 'rv32emu'];
+
 export interface Selection {
   /** what runs where */
   runs: { host: Host; suites: Suite[] }[];
   notRun: { suite: string; why: string }[];
+  /** suites the tier would take but left out for their engine (not asked for) */
+  onRequest: string[];
 }
 
 /** a suite name against a pattern: equal, a prefix up to a slash (`spec` takes `spec/native`), or a `*` glob */
@@ -164,6 +174,8 @@ export interface SelectOptions {
   only?: string[];
   /** opt-in suites to add (patterns) */
   with?: string[];
+  /** engines of ON_REQUEST to run as well (`--engines`) */
+  engines?: string[];
   /** architecture → host for this run */
   hostOf: Partial<Record<Arch, Host>>;
 }
@@ -173,6 +185,8 @@ export function select(suites: Suite[], o: SelectOptions): Selection {
   const a = o.affected;
   // a pattern that names no suite at all is a mistake, not an empty selection that passes
   for (const p of o.only ?? []) if (!suites.some(s => matches(s.name, p))) throw new Error(`--suites ${p}: no such suite`);
+  for (const e of o.engines ?? []) if (!suites.some(s => s.engine === e)) throw new Error(`--engines ${e}: no suite runs on it`);
+  const asked = (s: Suite) => !s.engine || !ON_REQUEST.includes(s.engine) || (o.engines ?? []).includes(s.engine) || (o.only ?? []).includes(s.name);
   // a workspace's own tests also run when one of its Markdown files changed
   const ownTests = (s: Suite) => !!a && s.report === 'node-test' && s.workspaces.some(w => a.docs.has(w));
   const reaches = (s: Suite) => !a || a.all || s.workspaces.some(w => a.dirs.has(w)) || ownTests(s);
@@ -187,6 +201,8 @@ export function select(suites: Suite[], o: SelectOptions): Selection {
   });
   // --suites first: only a test that will run may make a workspace's type-check redundant (PR #15 review)
   if (o.only?.length) chosen = chosen.filter(s => o.only!.some(p => matches(s.name, p)));
+  const onRequest = chosen.filter(s => !asked(s)).map(s => s.name);
+  chosen = chosen.filter(asked);
   if (o.tier === 'quick') {
     const tested = new Set(chosen.filter(s => s.report !== 'exit').flatMap(s => s.workspaces));
     chosen = chosen.filter(s => s.report !== 'exit' || !s.workspaces.every(w => tested.has(w)));
@@ -204,5 +220,5 @@ export function select(suites: Suite[], o: SelectOptions): Selection {
       if (!runs.has(host.name)) runs.set(host.name, { host, suites: [] });
       runs.get(host.name)!.suites.push(s);
     }
-  return { runs: [...runs.values()], notRun };
+  return { runs: [...runs.values()], notRun, onRequest };
 }

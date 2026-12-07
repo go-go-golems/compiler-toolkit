@@ -216,7 +216,7 @@ export function preprocess(text: string, path: string, opts: PPOptions = {}): PP
   const out: Token[] = [];
   for (;;) {
     const t = pp.next();
-    out.push(t);
+    out.push(pp.pack === undefined ? t : { ...t, pack: pp.pack });
     if (t.kind === 'eof') break;
   }
   return { tokens: out, files: pp.seen };
@@ -266,9 +266,14 @@ class Preprocessor {
   declare resolve: IncludeResolver;
   declare counter: number;
   declare depth: number;
+  /** #pragma pack: the maximum member alignment now (undefined: none), and the values saved by pack(push) */
+  declare pack: number | undefined;
+  declare packStack: (number | undefined)[];
   constructor(opts: PPOptions) {
     this.macros = new Map();
     this.pushed = new Map();
+    this.pack = undefined;
+    this.packStack = [];
     this.files = [];
     this.pending = [];
     this.once = new Set();
@@ -361,12 +366,16 @@ class Preprocessor {
         const p = this.raw();
         if (p.text === '(') {
           let d = 1;
+          const body: Token[] = [];
           while (d > 0) {
             const x = this.raw();
             if (x.kind === 'eof') fail(tokAt(t), "unterminated _Pragma");
             if (x.text === '(') d++;
             else if (x.text === ')') d--;
+            if (d > 0) body.push(x);
           }
+          // _Pragma("pack(…)"): as #pragma pack
+          if (body.length === 1 && body[0].kind === 'str' && body[0].text.startsWith('"')) this.pragmaPack(JSON.parse(body[0].text) as string);
           continue;
         }
         this.pending.push(p);
@@ -614,6 +623,7 @@ class Preprocessor {
       case 'pragma': {
         const l = this.line(f);
         if (l.length && l[0].text === 'once') this.once.add(f.path);
+        if (l.length && l[0].text === 'pack') this.pragmaPack(spell(l));
         // #pragma push_macro("NAME") / pop_macro("NAME") (GCC, clang, MSVC): save a macro's definition (or that it
         // has none), and restore the last one saved; the operands are not macro-expanded
         if (l.length >= 4 && (l[0].text === 'push_macro' || l[0].text === 'pop_macro') && l[1].text === '(' && l[2].kind === 'str') {
@@ -641,6 +651,27 @@ class Preprocessor {
         }
         fail(pos, `invalid preprocessing directive #${name}`);
     }
+  }
+
+  /**
+   * `#pragma pack` (GCC, clang, MSVC): pack(N) makes N the largest alignment of the members of the structs defined
+   * after it, pack() goes back to the natural alignments, pack(push[, N]) saves the value (then sets N), pack(pop)
+   * restores the last one saved. Each token carries the value in effect (Token.pack); sema lays a struct out with its
+   * `{`'s. Other forms (pack(show), identifiers) change nothing.
+   */
+  pragmaPack(text: string): void {
+    const m = /^\s*pack\s*\((.*)\)\s*$/.exec(text);
+    if (!m) return;
+    const args = m[1].split(',').map(a => a.trim()).filter(a => a !== '');
+    const n = args.map(a => (/^\d+$/.test(a) ? Number(a) : null)).find(x => x !== null);
+    if (args[0] === 'push') {
+      this.packStack.push(this.pack);
+      if (n !== undefined && n !== null) this.pack = n;
+    } else if (args[0] === 'pop') {
+      if (this.packStack.length) this.pack = this.packStack.pop();
+      if (n !== undefined && n !== null) this.pack = n;
+    } else if (!args.length) this.pack = undefined;
+    else if (n !== undefined && n !== null) this.pack = n;
   }
 
   define(l: Token[], pos: Pos): void {

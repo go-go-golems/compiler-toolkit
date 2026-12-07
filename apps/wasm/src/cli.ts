@@ -2,7 +2,7 @@
 //
 //   decode   <file.wasm>                   the sections: types, imports, functions, tables, memories, globals, exports
 //   validate <file.wasm> [--v1]            decode and validate (Wasm 2.0 features unless --v1)
-//   ir       <file.wasm> [function]        the wasm IR of every function, or of one (index, export or IR name)
+//   ir       <file.wasm> [function]        mid of every function, or of one (index, export or IR name)
 //   run      <file.wasm> <export> [args…]  call an export on the interpreter; arguments are read by the parameter
 //                                          types (i64 as integers, f32/f64 as decimals, a v128 as shape:lanes,
 //                                          i32x4:1,2,3,-4); results printed by type

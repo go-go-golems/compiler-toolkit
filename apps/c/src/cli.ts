@@ -4,17 +4,21 @@
 //
 //   -E          the preprocessed text            --tokens   the tokens after preprocessing
 //   --ast       the syntax tree (JSON)           --typed    the typed tree (JSON, abridged)
-//   --wir       the wasm trees, after the passes --wat      the module as text
-//   --trace     the module as text, each instruction with the C line it came from
-//   --run       run the program on apps/wasm's interpreter (WASI, or with -nostdlib the test host: putchar, puts,
-//               print_*), print its output and exit with its exit code; arguments after `--` go to the program
-//   --engine E  what --run runs a WASI command on: interp (default), native (apps/wasm's x86-64 backend and
+//   --mid       the program in mid (lower.ts), each function as the toolkit prints it
+//   --trace     the same, each value with the C line it came from
+//   --run       run the program on mid's interpreter (apps/wasm's; WASI, or with -nostdlib the test host: putchar,
+//               puts, print_*), print its output and exit with its exit code; arguments after `--` go to the program
+//   --engine E  what --run runs a WASI command on: interp (default), native (apps/wasm's native backend from mid and
 //               the WASI host in native/, built with cc into apps/c/out/native), or rv32emu (apps/wasm's RV32
-//               backend on packages/rv32's emulator)
+//               backend from mid, on packages/rv32's emulator)
 //   --dir DIR   with --run: the program's file system is DIR (its "/"; nothing outside it can be named). Without it,
 //               the program gets an empty one that is gone after the run (in memory, or a temporary directory)
 //
-//   -o FILE  -I DIR  -D NAME[=VALUE]  -U NAME  -O0 | -O1 (default)  --goto-all  --check  --stack-size N  -nostdlib
+// Otherwise the program is written as a Wasm binary (mid through apps/wasm's structurizer) to -o FILE, or a.c's
+// name with .wasm.
+//
+//   -o FILE  -I DIR  -D NAME[=VALUE]  -U NAME  -O0 (no optimization) | -O1 | -O2 | -O3 | -Os (mid's optimizer, the default)  -fwrapv  -fwrapv-pointer  --check  --stack-size N
+//   -nostdlib
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, fstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -27,16 +31,15 @@ import { loadDir, saveDir } from './memdir.ts';
 import type { WasiOptions } from './wasi.ts';
 import { runRv32Emu } from './rv32emu.ts';
 import { buildWasiHost, compileNative } from './native.ts';
-import { compileProgram, preprocessOnly, CError, printTree } from './index.ts';
+import { compileProgram, optimizerBisection, preprocessOnly, wasmBinary, CError } from './index.ts';
 import type { CompileOptions } from './index.ts';
 import { decodeSource, preprocess } from './pp.ts';
-import { moduleText } from './wat.ts';
 import { run } from './host.ts';
 import { typeStr } from './types.ts';
 
 function main(argv0: string[]): number {
   let argv = argv0;
-  const opts: CompileOptions = {};
+  const opts: CompileOptions = { ...optimizerBisection(process.env) };
   const dirs: string[] = [];
   const defines: Record<string, string> = {};
   const undefs: string[] = [];
@@ -60,15 +63,16 @@ function main(argv0: string[]): number {
       if (eq < 0) defines[d] = '1';
       else defines[d.slice(0, eq)] = d.slice(eq + 1);
     } else if (a.startsWith('-U')) undefs.push(val('-U'));
-    else if (a === '-O0') opts.opt = 0;
-    else if (a === '-O1' || a === '-O2') opts.opt = 1;
-    else if (a === '--goto-all') opts.gotoAll = true;
+    else if (a === '-O0') opts.optimize = false;
+    else if (/^-O[123s]$/.test(a)) opts.optimize = true;
     else if (a === '--check') opts.check = true;
+    else if (a === '-fwrapv') opts.wrapv = true;
+    else if (a === '-fwrapv-pointer') opts.wrapvPointer = true;
     else if (a === '--stack-size') opts.stackSize = Number(argv[++i]);
     else if (a === '-nostdlib') nostdlib = true;
     else if (a === '--engine') engine = argv[++i];
     else if (a === '--dir') dir = resolvePath(argv[++i]);
-    else if (['-E', '--tokens', '--ast', '--typed', '--wir', '--wat', '--trace', '--run'].includes(a)) mode = a.replace(/^-+/, '');
+    else if (['-E', '--tokens', '--ast', '--typed', '--mid', '--trace', '--run'].includes(a)) mode = a.replace(/^-+/, '');
     else if (a === '-h' || a === '--help') {
       console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').filter(l => l.startsWith('//')).map(l => l.slice(3)).join('\n'));
       return 0;
@@ -78,7 +82,7 @@ function main(argv0: string[]): number {
     } else files.push(a);
   }
   if (!files.length) {
-    console.error('usage: ctk-c file.c… [-o file.wasm] [-nostdlib] [-E|--tokens|--ast|--typed|--wir|--wat|--trace|--run] (ctk-c --help)');
+    console.error('usage: ctk-c file.c… [-o file.wasm] [-nostdlib] [-E|--tokens|--ast|--typed|--mid|--trace|--run] (ctk-c --help)');
     return 2;
   }
   opts.resolve = fileResolver(dirs, { hosted: !nostdlib });
@@ -117,16 +121,16 @@ function main(argv0: string[]): number {
     case 'typed':
       console.log(json({ globals: r.unit.globals.map(g => ({ name: g.name, init: g.init })), funcs: r.unit.funcs }));
       return 0;
-    case 'wir':
-      for (const f of r.out.funcs) console.log(`;; ${f.name}${f.cfg ? ' (basic blocks)' : ''}\n${printTree(f.root)}\n`);
+    case 'mid':
+      for (const f of r.program.ir.fns) console.log(`${f}\n`);
       return 0;
-    case 'wat':
     case 'trace':
-      console.log(moduleText(r.module, r.funcs, mode === 'trace'));
+      for (const f of r.program.ir.fns)
+        for (const v of f.values()) if (v.loc) console.log(`${f.name}  ${String(v).padEnd(48)} ;; ${v.loc.where}  ${v.loc.text ?? ''}`);
       return 0;
     case 'run': {
       if (nostdlib) {
-        const res = run(r.bytes);
+        const res = run(r.program);
         process.stdout.write(res.out);
         return res.code & 0xff;
       }
@@ -139,7 +143,7 @@ function main(argv0: string[]): number {
         const host = buildWasiHost();
         const tmp = mkdtempSync(join(tmpdir(), 'ctk-c-run-'));
         const so = join(tmp, 'prog.so');
-        compileNative(r.bytes, so);
+        compileNative(r.program, so);
         const root = dir ?? join(tmp, 'root');
         if (!dir) mkdirSync(root);
         const res = spawnSync(host, ['--dir', root, so, ...args], { stdio: 'inherit' });
@@ -162,12 +166,12 @@ function main(argv0: string[]): number {
           return st.isFIFO() || st.isFile() ? new Uint8Array(readFileSync(0)) : new Uint8Array(0);
         })(),
       };
-      const res = engine === 'rv32emu' ? runRv32Emu(r.bytes, wasi) : runWasi(r.bytes, wasi);
+      const res = engine === 'rv32emu' ? runRv32Emu(r.program, wasi) : runWasi(r.program, wasi);
       if (dir) saveDir(fs, dir);
       return res.code & 0xff;
     }
   }
-  writeFileSync(out ?? path.replace(/\.c$/, '') + '.wasm', r.bytes);
+  writeFileSync(out ?? files[0].replace(/\.c$/, '') + '.wasm', wasmBinary(r.program));
   return 0;
 }
 

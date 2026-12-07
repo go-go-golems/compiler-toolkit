@@ -1,5 +1,5 @@
 // opt/checks.ts — fewer bounds checks, after the bounds legalization (legalize.ts) put a `mem.check` before
-// every access. Three passes on the wasm IR, target-independent (x86-64's checked build and RV32 run them), each
+// every access. Three passes on mid, target-independent (x86-64's checked build and RV32 run them), each
 // exact: the module traps where and when the legalized one does, with the same stores done before the trap. The
 // interpreter checks that (`npm run spec -- --legalize bounds,checks`): a legalized module runs in strict mode, in
 // which an access that no check covered fails as a bug (ir.ts, accessEa).
@@ -249,7 +249,7 @@ export const versionLoops = tk
   });
 
 /**
- * the ops of the wasm IR that only this optimization makes (a target that runs it must select them; RV32's
+ * the ops of mid that only this optimization makes (a target that runs it must select them; RV32's
  * legalization lists them as legal once it runs checkOpt)
  */
 export const CHECK_OPT_OPS: readonly string[] = ['mem.checks', 'mem.inbounds'];

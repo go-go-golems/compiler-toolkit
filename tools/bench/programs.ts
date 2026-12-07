@@ -4,7 +4,7 @@
 //   gcc    gcc -O2, native, with the machine's C library
 //   clang  clang -O2, native
 //   ours   clang --target=wasm32 -O2 with ctk-c's C library (the harness's reference build), on apps/wasm's backend
-//   ctkc   ctk-c -O1 on apps/wasm's backend
+//   ctkc   ctk-c (C to mid) on apps/wasm's backend, with no Wasm binary in between
 //
 // The two wasm builds run under ctk-c's native WASI host. Every run is in a fresh directory filled from the workload's
 // files and is judged by the workload's check (a failed check fails the cell). Native builds are of the ladder's pinned
@@ -49,6 +49,7 @@ function have(cmd: string): boolean {
 
 /** gcc or clang -O2 of the program, natively; the error's first lines when it fails */
 function buildNative(compiler: string, p: Project, prog: ProgramSpec, out: string): string | null {
+  // (the native baselines keep the flags they were timed with; the manifests' flags, -fwrapv and -fwrapv-pointer, are for the two wasm32 builds)
   const { include, defines } = flags(p, prog);
   try {
     execFileSync(compiler, ['-O2', '-w', '-o', out, ...include.flatMap(i => ['-I', i]), ...Object.entries(defines).map(([k, v]) => `-D${k}=${v}`), ...expandSources(p, prog.sources), '-lm'], {
@@ -101,10 +102,10 @@ export async function buildPrograms(work: string, builds: readonly string[], onl
           if (err) P.errors.set(b, `build: ${err}`);
           else P.launch.set(b, () => [bin, [...(w.args ?? [])]]);
         } else {
-          const wasm = join(dir, `${b}.wasm`);
-          const r = b === 'ctkc' ? buildCtkc(p, prog, wasm) : await buildRef(p, prog, wasm, join(dir, 'ref-obj'), libc);
+          const file = join(dir, `${b}.${b === 'ctkc' ? 'mid' : 'wasm'}`);
+          const r = b === 'ctkc' ? buildCtkc(p, prog, file) : await buildRef(p, prog, file, join(dir, 'ref-obj'), libc);
           const so = join(dir, `${b}.so`);
-          const err = r.ok ? nativeModule(wasm, so) : `build: ${String(r.error).split('\n')[0]}`;
+          const err = r.ok ? nativeModule(file, so) : `build: ${String(r.error).split('\n')[0]}`;
           if (err) P.errors.set(b, err);
           else P.launch.set(b, root => [host, [...hostFlags({ dir: root, env: w.env }, '--'), so, prog.name, ...(w.args ?? [])]]);
         }

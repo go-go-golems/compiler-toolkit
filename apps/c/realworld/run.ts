@@ -1,12 +1,13 @@
 // run.ts — every run of a program on every engine, each in a fresh directory, and the judgement of each against the
 // run's check and the reference build:
 //
-//   interp   apps/wasm's interpreter (src/wasi.ts), in a child process: the run's directory loaded into a MemFS and
-//            written back after the run (memdir.ts)
-//   native   apps/wasm's x86-64 backend, the module compiled to a shared object once per program, run by
-//            native/wasi-host.c with --dir (openat2 confined)
+//   interp   mid's interpreter (apps/wasm's; src/wasi.ts), in a child process that reads the program (midfile.ts): the
+//            run's directory loaded into a MemFS and written back after the run (memdir.ts)
+//   native   apps/wasm's native backend, the program compiled to a shared object once, run by native/wasi-host.c with
+//            --dir (openat2 confined)
 //   rv32emu  apps/wasm's RV32 backend on packages/rv32's emulator, in a child process, with a MemFS as interp
-//   ref      the reference build (clang + ctk-c's library), compiled by the native engine and run as native
+//   ref      the reference build (clang + ctk-c's library; a Wasm binary), compiled by the native engine and run as
+//            native
 //
 // A run's directory is <work>/<project>/<program>/<run>/<engine>/root, emptied and filled from the run's `files` before
 // the run; stdout and stderr are kept beside it. Only modules run, only in these engines; nothing runs from the
@@ -26,6 +27,7 @@ import { join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
 import { runWasi } from "../src/wasi.ts";
+import { readProgram } from "../src/midfile.ts";
 import { runRv32Emu } from "../src/rv32emu.ts";
 import { loadDir, saveDir } from "../src/memdir.ts";
 import {
@@ -40,11 +42,14 @@ import type { FailClass } from "./classify.ts";
 
 const self = fileURLToPath(import.meta.url);
 
+/** the child's exit status for mid's UBError (as CTK-008's corpus runner) */
+export const UB_EXIT = 70;
+
 // ------------------------------------------------------------------ the child process of interp and rv32emu
-//   run.ts --child interp|rv32emu MODULE.wasm ROOT STDIN|- ENV.json ARGV0 [ARG…]
+//   run.ts --child interp|rv32emu PROGRAM.mid ROOT STDIN|- ENV.json ARGV0 [ARG…]
 // CTK_RV32_STEPS in the child's environment: the RV32 emulator's instruction budget (a run's `rv32Steps`)
 if (process.argv[2] === "--child" && resolve(process.argv[1] ?? "") === self) {
-  const [engine, wasm, root, stdin, env, ...args] = process.argv.slice(3);
+  const [engine, file, root, stdin, env, ...args] = process.argv.slice(3);
   const fs = loadDir(root);
   const opts = {
     args,
@@ -54,14 +59,20 @@ if (process.argv[2] === "--child" && resolve(process.argv[1] ?? "") === self) {
     fs,
     write: (fd: number, b: Uint8Array) => void writeSync(fd, b),
   };
-  const bytes = new Uint8Array(readFileSync(wasm));
+  const prog = readProgram(file);
   const stepLimit = Number(process.env["CTK_RV32_STEPS"] ?? "") || undefined;
-  const r =
-    engine === "rv32emu"
-      ? runRv32Emu(bytes, { ...opts, stepLimit })
-      : runWasi(bytes, opts);
+  try {
+    const r =
+      engine === "rv32emu"
+        ? runRv32Emu(prog, { ...opts, stepLimit })
+        : runWasi(prog, opts);
+    process.exitCode = r.code;
+  } catch (e) {
+    if ((e as Error).name !== "UBError") throw e;
+    writeSync(2, `UBError: ${(e as Error).message}\n`);
+    process.exitCode = UB_EXIT;
+  }
   saveDir(fs, root);
-  process.exitCode = r.code;
 }
 
 /** what a process did */
@@ -158,7 +169,7 @@ export interface Task {
   program: string;
   run: RunSpec;
   engine: Engine | "ref";
-  /** the module, or the native shared object (native, and the reference's for 'ref') */
+  /** the program (midfile.ts), or the native shared object (native, and the reference's for 'ref') */
   module: string;
   /** <work>/<project>/<program>/<run>/<engine> */
   dir: string;
@@ -237,12 +248,13 @@ export async function runTask(t: Task): Promise<Raw> {
   return r;
 }
 
-/** the native engine's shared object for a module (compiled in this process); null and the error when it fails */
-export function nativeModule(wasm: string, so: string): string | null {
+/** the native engine's shared object for a program (a .mid file of ctk-c's, or the reference's .wasm; compiled in
+   this process); null and the error when it fails */
+export function nativeModule(file: string, so: string): string | null {
   try {
     // the runtime the shared object links with (libctkwasm.so) is built with the host: a fresh tree has neither
     buildWasiHost(NATIVE_OUT);
-    compileNative(new Uint8Array(readFileSync(wasm)), so, NATIVE_OUT);
+    compileNative(file.endsWith(".wasm") ? new Uint8Array(readFileSync(file)) : readProgram(file), so, NATIVE_OUT);
     return null;
   } catch (e) {
     return String((e as Error).message).split("\n")[0];
@@ -306,6 +318,13 @@ function ending(r: Raw): Verdict | null {
       status: "fail",
       class: "trap",
       detail: err.split("\n").find((l) => l.includes("wasm trap")),
+      reference: "none",
+    };
+  if (r.code === UB_EXIT && /^UBError: /m.test(err))
+    return {
+      status: "fail",
+      class: "undefined behaviour",
+      detail: err.split("\n").find((l) => l.startsWith("UBError: ")),
       reference: "none",
     };
   if (r.code === 2 && /^ctkc-wasi[: ]/m.test(err))

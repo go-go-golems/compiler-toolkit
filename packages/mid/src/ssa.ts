@@ -12,6 +12,10 @@
 // and removing a parameter removes its argument from each edge. A variable read before any write is zero (Wasm's locals
 // start at zero), made in the entry block when first read.
 //
+// A pass that copies or reroutes blocks of a finished function uses it as an SSA updater (LLVM's SSAUpdater):
+// `SsaBuilder.updater(fn)` starts with every block sealed and every incoming edge known; the pass writes each
+// definition of a value as a variable (`addVar`, `writeVar`) and reads the variable where the value was used.
+//
 // The front end's part of the contract:
 //   - it builds with the toolkit builder `b`, starting in the function's entry block (which is sealed: it has no
 //     predecessors), and makes every other block with `newBlock`;
@@ -21,9 +25,9 @@
 //   - a value it holds across a read may name a parameter removed since as trivial: `resolve(v)` gives what replaced
 //     it.
 
-import type { AnyBuilder, AnyValue, Block as TkBlock } from '@go-go-golems/compiler-toolkit';
+import type { AnyBuilder, AnyValue, Block as TkBlock, Fn } from '@go-go-golems/compiler-toolkit';
 import { typedParams } from './ir.ts';
-import type { ValType } from './module.ts';
+import type { MidType } from './ir.ts';
 import { V128_ZERO } from './simd.ts';
 
 type Value = AnyValue;
@@ -37,7 +41,7 @@ interface InEdge {
 export class SsaBuilder {
   declare b: AnyBuilder;
   /** the type of each variable, by its number (read when a variable first needs a parameter or a zero) */
-  declare types: readonly ValType[];
+  declare types: readonly MidType[];
   declare entry: Block;
   declare defs: Map<Block, Map<number, Value>>;
   declare sealed: Set<Block>;
@@ -53,9 +57,9 @@ export class SsaBuilder {
   declare nblocks: number;
 
   /** Start in the current block of `b`, the function's entry. */
-  constructor(b: AnyBuilder, types: readonly ValType[]) {
+  constructor(b: AnyBuilder, types: readonly MidType[]) {
     this.b = b;
-    this.types = types;
+    this.types = [...types];
     this.entry = b.current;
     this.defs = new Map();
     this.sealed = new Set([this.entry]);
@@ -68,6 +72,28 @@ export class SsaBuilder {
     this.nblocks = 0;
   }
 
+  /**
+   * An SSA updater over a function whose blocks and edges are made: every block sealed, its incoming edges known.
+   * Its variables are added with addVar.
+   */
+  static updater(fn: Fn<any>): SsaBuilder {
+    const s = new SsaBuilder(fn.builder(fn.entry) as unknown as AnyBuilder, []);
+    for (const blk of fn.blocks) {
+      s.incoming.set(blk, []);
+      s.sealed.add(blk);
+    }
+    for (const blk of fn.blocks) {
+      const t = blk.terminator as Value | null;
+      if (t?.targets) t.edges.forEach((e: { block: Block }, k: number) => s.incoming.get(e.block)!.push({ t, k }));
+    }
+    return s;
+  }
+  /** a new variable of type t: its number */
+  addVar(t: MidType): number {
+    (this.types as MidType[]).push(t);
+    return this.types.length - 1;
+  }
+
   /** what a value stands for now: itself, or what replaced it if it was a parameter removed as trivial */
   resolve(v: Value): Value {
     let r = v;
@@ -77,7 +103,7 @@ export class SsaBuilder {
 
   // ---------------------------------------------------------------- blocks and edges
   /** a new block, named `name` and a number, with parameters of these types */
-  newBlock(name: string, params: readonly ValType[] = []): Block {
+  newBlock(name: string, params: readonly MidType[] = []): Block {
     const blk = this.b.block(`${name}${++this.nblocks}`) as Block;
     this.incoming.set(blk, []);
     if (params.length) typedParams(this.b, blk, params);
@@ -201,8 +227,8 @@ export class SsaBuilder {
   }
 }
 
-/** a zero of a type, as a constant (a null reference for reference types) */
-export function constOf(b: AnyBuilder, t: ValType): Value {
+/** a zero of a type, as a constant (a null reference for reference types, the null pointer for ptr) */
+export function constOf(b: AnyBuilder, t: MidType): Value {
   switch (t) {
     case 'i32':
       return b['i32.const'](0);
@@ -217,6 +243,8 @@ export function constOf(b: AnyBuilder, t: ValType): Value {
     case 'funcref':
     case 'externref':
       return b['ref.null'](t);
+    case 'ptr':
+      return b['ptr.fromint'](b['i32.const'](0));
   }
   throw new Error(`no zero of type ${t}`);
 }

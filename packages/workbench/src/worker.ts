@@ -1,7 +1,7 @@
 // worker.ts — the compiler worker's plumbing: the worker serves a CompilerAdapter over postMessage (serveAdapter), the
 // page calls it (WorkerClient, adapterClient). A call is { id, method, args }; the reply is { id, ok, value } or
 // { id, ok: false, error }, with { id, progress } notes before it. The first call, 'init', makes the adapter from what
-// the page sends (the packed data). Binary results are transferred, not copied.
+// the page sends (the packed data). Results are copied, not transferred: the adapter may keep them in its caches.
 
 import type { CompilerAdapter } from './adapter.ts';
 
@@ -11,13 +11,6 @@ export interface Call {
   args: unknown[];
 }
 export type Reply = { id: number; ok: true; value: unknown } | { id: number; ok: false; error: string } | { id: number; progress: string };
-
-/** the ArrayBuffers inside a value (one level of objects deep), to transfer */
-function buffers(v: unknown, out: ArrayBuffer[] = [], depth = 0): ArrayBuffer[] {
-  if (v instanceof Uint8Array && v.buffer instanceof ArrayBuffer && v.byteLength === v.buffer.byteLength) out.push(v.buffer);
-  else if (v && typeof v === 'object' && depth < 2) for (const x of Object.values(v)) buffers(x, out, depth + 1);
-  return out;
-}
 
 interface Port {
   postMessage(m: unknown, transfer?: Transferable[]): void;
@@ -45,7 +38,9 @@ export function serveAdapter(make: (init: unknown, progress: (note: string) => v
           if (typeof a[c.method] !== 'function') throw new Error(`no method ${c.method}`);
           value = await a[c.method](...c.args, progress);
         }
-        port.postMessage({ id: c.id, ok: true, value } satisfies Reply, buffers(value));
+        // copied, not transferred: an adapter may keep what it returns (ctk's caches each target's output), and a
+        // transferred buffer would be detached in its cache, so the next request for it fails (PR #21 review)
+        port.postMessage({ id: c.id, ok: true, value } satisfies Reply);
       } catch (err) {
         port.postMessage({ id: c.id, ok: false, error: String((err as Error)?.stack ?? err) } satisfies Reply);
       }

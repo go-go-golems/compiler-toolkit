@@ -6,6 +6,7 @@
 
 import type { CompileSummary, CompilerAdapter, FnStep, IRSnapshot, LineageResult, OutputResult, TargetInfo } from '../adapter.ts';
 import type { OpenProject, ProjectInfo, ProjectStore, RunSpec } from '../project.ts';
+import { Revisions } from '../revisions.ts';
 import { C, Dock, R, T } from './dock.ts';
 import type { Layout, View } from './dock.ts';
 import { $, esc, guarded, ms, report, store, toast } from './ui.ts';
@@ -77,8 +78,8 @@ export interface State {
   info: ProjectInfo[];
   project: OpenProject | null;
   summary: CompileSummary | null;
-  /** the compile's inputs changed since (an edit) */
-  stale: boolean;
+  /** the compile's inputs by revision: `rev.stale` when they changed since the summary was compiled (an edit) */
+  rev: Revisions;
   outputs: Map<string, OutputResult>;
   target: string;
   busy: string | null;
@@ -119,7 +120,7 @@ export class Workbench {
       info: [],
       project: null,
       summary: null,
-      stale: false,
+      rev: new Revisions(),
       outputs: new Map(),
       target: store.get('wb.target') ?? 'wasm',
       busy: null,
@@ -192,7 +193,7 @@ export class Workbench {
     const S = this.S;
     S.project = p;
     S.summary = null;
-    S.stale = false;
+    S.rev.reset();
     S.outputs = new Map();
     this.outputWait.clear();
     S.fn = p.spec.focus.fn ?? null;
@@ -224,13 +225,14 @@ export class Workbench {
       const S = this.S;
       this.busy('compiling: starting the compiler');
       const files = Object.fromEntries(p.files);
+      const rev = S.rev.start();
       const t0 = performance.now();
       try {
         const c = await this.connection();
         const sum = await c.client.compile(files, p.spec.compile, note => this.busy(`compiling: ${note}`));
         if (this.S.project !== p) return null;
         S.summary = sum;
-        S.stale = false;
+        S.rev.done(rev);
         S.outputs = new Map();
         this.outputWait.clear();
         S.step = new Map();
@@ -260,7 +262,7 @@ export class Workbench {
   /** the open project's output for a target (compiling first if needed) */
   async output(target: string): Promise<OutputResult | null> {
     const S = this.S;
-    if (!S.summary || S.stale) await this.compile();
+    if (!S.summary || S.rev.stale) await this.compile();
     if (!S.summary?.ok) return null;
     const have = S.outputs.get(target);
     if (have) return have;
@@ -371,8 +373,8 @@ export class Workbench {
       pill.innerHTML = `<b>error</b><span>${esc(e ? `${e.file ? `${e.file}:${e.line} ` : ''}${e.message.split('\n')[0]}` : '')}</span>`;
       pill.className = 'pill bad';
     } else {
-      pill.innerHTML = `<b>${ms(sum.ms)}</b><span>${sum.functions.length} functions${S.stale ? ' · edited since' : ''}</span>`;
-      pill.className = 'pill' + (S.stale ? ' stale' : '');
+      pill.innerHTML = `<b>${ms(sum.ms)}</b><span>${sum.functions.length} functions${S.rev.stale ? ' · edited since' : ''}</span>`;
+      pill.className = 'pill' + (S.rev.stale ? ' stale' : '');
     }
     ($('#compileBtn') as HTMLButtonElement).disabled = !p || !!this.compiling;
     $('#cancelBtn').hidden = !this.compiling;

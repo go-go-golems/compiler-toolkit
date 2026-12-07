@@ -49,6 +49,28 @@ async function session(label: string, url: (file: string) => string): Promise<vo
     await page.waitFor(`document.querySelector('.runview .term-out')?.textContent.includes('[exit 0]')`, 60000);
     const out = await termText(page);
     check(out.includes('hello from ctk-c, 2 arguments') && out.includes('  two'), `${label}: hello runs: ${JSON.stringify(out.split('\n').slice(1, 3))}`);
+    // PR #21 review: an edit takes effect at once (Run right after typing uses it), and one made while a compile runs
+    // is not lost when the compile ends (the result stays stale, so Run compiles again)
+    const typeInto = (from: string, to: string) =>
+      `(() => { const ta = document.querySelector('.ed textarea, textarea.bigedit'); ta.value = ta.value.replace(${JSON.stringify(from)}, ${JSON.stringify(to)}); ta.dispatchEvent(new Event('input')); return 1; })()`;
+    await page.eval(`(workbench.S.edit = 'hello.c', workbench.open('editor'), workbench.emit('editor'), 1)`);
+    await page.waitFor(`document.querySelector('.ed textarea, textarea.bigedit')`, 10000);
+    await page.eval(typeInto('hello from ctk-c', 'edited at once'));
+    await run(page);
+    await page.waitFor(`document.querySelector('.runview .term-out')?.textContent.includes('[exit 0]')`, 60000).catch(() => null);
+    const e1 = await termText(page);
+    check(e1.includes('edited at once'), `${label}: Run right after typing uses the edit: ${JSON.stringify(e1.split('\n').slice(1, 2))}`);
+    await page.eval(`(workbench.open('editor'), workbench.emit('editor'), 1)`);
+    await page.waitFor(`document.querySelector('.ed textarea, textarea.bigedit')`, 10000);
+    const staleAfter = await page.eval<boolean>(
+      `(() => { const c = workbench.compile(); ${typeInto('edited at once', 'edited during compile')}; return c.then(() => workbench.S.rev.stale); })()`,
+      120000,
+    );
+    check(staleAfter, `${label}: an edit made during a compile leaves the result stale`);
+    await run(page);
+    await page.waitFor(`document.querySelector('.runview .term-out')?.textContent.includes('edited during compile')`, 60000).catch(() => null);
+    const e2 = await termText(page);
+    check(e2.includes('edited during compile'), `${label}: Run then compiles the edit: ${JSON.stringify(e2.split('\n').slice(1, 2))}`);
     const steps = await page.eval<number>(`Object.values(workbench.S.summary.trace.functions).reduce((n, s) => n + s.length, 0)`);
     check(steps > 10, `${label}: the trace has ${steps} steps`);
     const x64 = await page.eval<{ lines: number }>(`workbench.output('x64').then(o => ({ lines: o.text.split('\\n').length }))`, 120000);

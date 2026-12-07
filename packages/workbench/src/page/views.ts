@@ -131,7 +131,7 @@ export function makeViews(wb: Workbench): Record<string, View> {
           await p.write(path, path.endsWith('.c') ? '#include <stdio.h>\n\nint main(void) {\n  return 0;\n}\n' : '');
           newFile = null;
           S.edit = path;
-          S.stale = true;
+          S.rev.edit();
           wb.open('editor');
           wb.emit('files', 'editor');
           return;
@@ -170,11 +170,14 @@ export function makeViews(wb: Workbench): Record<string, View> {
       ta.addEventListener('input', () => {
         if (pre) pre.innerHTML = lines(ta.value);
         if (g) g.innerHTML = gut(ta.value);
+        // the in-memory file and the inputs' revision change at once, so a compile or Run right after typing uses the
+        // text as typed (PR #21 review); only saving to the browser's storage waits for a pause in typing
+        p.files.set(path, ta.value);
+        S.rev.edit();
         clearTimeout(timer);
         timer = setTimeout(
           guarded(async () => {
             await p.write(path, ta.value);
-            S.stale = true;
             el.querySelector('.ed-foot')!.innerHTML = '<b>saved</b> <span>in this browser; Compile (Ctrl+Enter) uses it</span>';
             wb.emit('files');
             wb.dock.refreshStrips();
@@ -196,7 +199,7 @@ export function makeViews(wb: Workbench): Record<string, View> {
           if (t.closest('[data-del]')) {
             await p.remove(path);
             S.edit = null;
-            S.stale = true;
+            S.rev.edit();
             toast(`Deleted ${path} (Reset in Projects brings a built-in project's files back)`);
             wb.emit('files', 'editor');
           } else if (t.closest('[data-revert]')) {
@@ -206,7 +209,7 @@ export function makeViews(wb: Workbench): Record<string, View> {
             await p.write(path, orig);
             delete p.record.files[path];
             await wb.cfg.projects._save(p.record);
-            S.stale = true;
+            S.rev.edit();
             wb.emit('files', 'editor');
           }
         }),
@@ -258,7 +261,7 @@ export function makeViews(wb: Workbench): Record<string, View> {
           compile: { ...c, sources: lines('sources'), include: lines('include'), defines, trace: val('trace').split(/[\s,]+/).filter(Boolean), optimize: el.querySelector<HTMLInputElement>('[name=optimize]')!.checked, options },
           run: { ...r, args: val('args').split(/\s+/).filter(Boolean), stdin: val('stdin') },
         });
-        S.stale = true;
+        S.rev.edit();
         toast('Saved');
         wb.emit('settings', 'files');
         if (t.closest('[data-saverun]')) await wb.compile();

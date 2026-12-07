@@ -1,0 +1,27 @@
+{
+  "name": "@go-go-golems/ctk-gb",
+  "version": "0.1.0",
+  "private": true,
+  "description": "gb-riscv32: Game Boy games compiled to RV32 on the host and run on an ESP32-P4 from code images",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "check": "tsc -p tsconfig.json",
+    "test": "npm run check && node --conditions=ctk-source --test tests/compiler/*.test.ts tests/image/*.test.ts && TK_CHECKS=1 node --conditions=ctk-source --test tests/compiler/*.test.ts tests/image/*.test.ts",
+    "golden": "node --conditions=ctk-source tests/golden/check.ts",
+    "cpu-test": "make cpu-test",
+    "pie-test": "make pie-test",
+    "image-check": "node --conditions=ctk-source tests/image/check.ts",
+    "gbrv": "node --conditions=ctk-source tools/gbrv.ts"
+  },
+  "dependencies": {
+    "@go-go-golems/compiler-toolkit": "*"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "typescript": "7.0.2"
+  }
+}

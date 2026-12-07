@@ -1,13 +1,14 @@
 // native/build.ts — the node side of native code: build the runtime library and the spec host with the system C
 // compiler, and turn assembler text into a shared object linked against the runtime. The compiler core
-// (backend/compile.ts) only produces text; this module is what runs `cc`.
+// (@go-go-golems/ctk-backend's compileMid) only produces text; this module is what runs `cc`.
 
 import { execFile, execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { compileMid, compileWasm } from '../backend/compile.ts';
-import type { CompileOptions, Compiled, NativeTarget } from '../backend/compile.ts';
+import { compileMid } from '@go-go-golems/ctk-backend';
+import type { CompileOptions, Compiled, NativeTarget } from '@go-go-golems/ctk-backend';
+import { compileWasm } from '../compile.ts';
 import type { MidIR, WasmModule } from '@go-go-golems/ctk-mid';
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 

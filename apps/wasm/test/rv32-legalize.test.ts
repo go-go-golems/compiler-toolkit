@@ -14,13 +14,7 @@ import type { AnyValue } from '@go-go-golems/compiler-toolkit';
 import { Mid, BINARY, Trap, UNARY, f32bits, f64bits, isNaN32, isNaN64, SIGS, CHECK_OPT_OPS, MID_ONLY_OPS } from '@go-go-golems/ctk-mid';
 import type { FuncType, ValType } from '@go-go-golems/ctk-mid';
 import { LegalModule } from '../src/rv32/engine.ts';
-import { LEGAL_OPS, legalize } from '../src/rv32/legalize.ts';
-import { WasmRv32 } from '../src/rv32/ir.ts';
-import { I64_CASES } from '../src/rv32/i64.ts';
-import { V128_CASES } from '../src/rv32/v128.ts';
-import { F64_CASES } from '../src/rv32/f64.ts';
-import { BIT_FIXES, DIV_FIXES, F32_FIXES } from '../src/rv32/fixups.ts';
-import { HELPERS } from '../src/rv32/helpers.ts';
+import { LEGAL_OPS, legalize, WasmRv32, I64_CASES, V128_CASES, F64_CASES, BIT_FIXES, DIV_FIXES, F32_FIXES, HELPERS } from '@go-go-golems/ctk-backend/rv32';
 
 // a deterministic generator (xorshift32), so a failure is reproducible
 let seed = 0x9e3779b9;
@@ -180,7 +174,7 @@ test('every op of wasm-rv32 is legal, or legalized by a pass', () => {
     'i64.const', 'f64.const', 'i64.load', 'f64.load', 'i64.store', 'f64.store',
     // made only by the bounds-check optimization (opt/checks.ts), which the RV32 pipeline does not run yet
     ...CHECK_OPT_OPS,
-    // SIMD: the v128 pass (rv32/v128.ts) lowers every SIMD op into i32, i64, f32 and f64 ops (CTK-009 S3)
+    // SIMD: the v128 pass (rv32/legal/v128.ts) lowers every SIMD op into i32, i64, f32 and f64 ops (CTK-009 S3)
     ...Object.keys(V128_CASES),
     // mid's own ops (pointers, symbols, frames): legalizeMid removes them before the RV32 pipeline starts
     ...MID_ONLY_OPS,
@@ -210,7 +204,7 @@ test('a legalized function is well-formed SSA, and its values record the pass th
 
 test('constants that need lui leave call-free loops for the preheader; small ones stay', async () => {
   const { compile } = await import('../src/runtime.ts');
-  const { prepareRv32, afterLegalize } = await import('../src/rv32/prepare.ts');
+  const { prepareRv32, afterLegalize } = await import('@go-go-golems/ctk-backend/rv32');
   const { I, wasm } = await import('./asm.ts');
   // f(n): s = 0; i = 0; do { s = s * 0x9e3779b9 + 7 + i; i++ } while (i != n); return s
   const body = [

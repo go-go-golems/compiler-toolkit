@@ -6,6 +6,8 @@ import re
 import subprocess
 import tempfile
 from pathlib import Path
+from datetime import datetime
+from collections import defaultdict
 
 HERE = Path(__file__).resolve().parent
 PREFIX = r'(?:^|&&|;|\n|\|\|)\s*(?:(?:[A-Za-z_]\w*=\S+|time|timeout\s+\d+)\s+)*'
@@ -86,6 +88,46 @@ def sources(inputs):
     return list(seen.values())
 
 
+def millis(stamp):
+    return round(datetime.fromisoformat(stamp).timestamp() * 1000)
+
+
+def test_only_shell(command):
+    """Recognize a foreground test plus optional directory setup, redirects and log filters."""
+    masked = re.sub(r"""'(?:[^']*)'|"(?:\\.|[^"\\])*" """.rstrip(), ' ARG ', command)
+    masked = re.sub(r'\d*>&\d+', '', masked)
+    if '&' in masked.replace('&&', '') or any(t in masked for t in ('$(', '`', '<<')):
+        return False
+    parts = [p.strip() for p in re.split(r'&&|\|\||[;|\n]', masked) if p.strip()]
+    return all(any(pattern.match(part) for _, pattern in PATTERNS)
+               or re.match(r'^(?:cd|tail|head|grep|rg|tee)\s', part) for part in parts)
+
+
+def wall_budget(doc, test_ids):
+    timing = doc['timing']
+    start = millis(timing['started_at'])
+    end = start + round(timing['duration_seconds'] * 1000)
+    changes = defaultdict(lambda: [0, 0])
+    for call in doc['tool_calls']:
+        duration = call['output'].get('duration_ms')
+        if not call.get('timestamp') or not duration:
+            continue
+        at = millis(call['timestamp'])
+        left, right = max(start, at), min(end, at + duration)
+        if left < right:
+            kind = 0 if call['id'] in test_ids else 1
+            changes[left][kind] += 1
+            changes[right][kind] -= 1
+    previous, tests, others, pure = start, 0, 0, 0
+    for at, (test_delta, other_delta) in sorted(changes.items()):
+        if tests and not others:
+            pure += at - previous
+        tests += test_delta
+        others += other_delta
+        previous = at
+    return dict(wallMs=end-start, testMs=pure, writingMs=end-start-pure)
+
+
 def analyze(inputs, out, archives=None):
     entries = sources(inputs)
     tasks = {p: task for p, task in entries}
@@ -105,12 +147,16 @@ def analyze(inputs, out, archives=None):
             if path not in tasks:
                 continue
             session = dict(id=doc['id'], task=tasks[path], calls=[], suites=[], summaries=[])
-            del doc
+            test_ids = set()
             rows = subprocess.check_output(['go-minitrace', 'query', 'run', '--archive-glob', archive,
                 '--cache-mode', 'memory', '--sql-file', HERE / 'calls.sql', '--strict-evidence',
                 '--max-rows', '100000', '--max-cell-bytes', '10000000', '--output', 'json'])
             seen_lines = set()
             for row in json.loads(rows):
+                label = classify(row)
+                if (label and row['tool'] == 'Bash' and label[1] != 'background launch'
+                        and test_only_shell(row['command'])):
+                    test_ids.add(row['id'])
                 if row['id'] in seen_calls:
                     continue
                 seen_calls.add(row['id'])
@@ -128,10 +174,10 @@ def analyze(inputs, out, archives=None):
                         session['suites'].append(dict(host=host, result=outcome, suite=suite,
                             seconds=60*int(minute or 0)+int(second or 0), id=row['id']))
                         seen_lines.add(key)
-                label = classify(row)
                 if label:
                     session['calls'].append({**{k: row[k] for k in ('id','at','turn','ms')},
                                              'target': target(row), 'family': label[0], 'result': label[1]})
+            session["budget"] = wall_budget(doc, test_ids)
             sessions.append(session)
         if len(sessions) != len(tasks):
             raise ValueError(f'Expected {len(tasks)} sessions, found {len(sessions)}')

@@ -2,7 +2,7 @@ import React, {useState} from 'react';
 import {createRoot} from 'react-dom/client';
 
 type Call = {id:string, at:string, turn:number, ms:number|null, family:string, result:string, target?:string};
-type Session = {id:string, task:string, calls:Call[], summaries?:{tier:string,verdict:string,jobs:number,seconds:number,tree:string,id:string}[], suites:{id:string,host:string,suite:string,result:string,seconds:number}[]};
+type Session = {id:string, task:string, budget?:{wallMs:number,testMs:number,writingMs:number}, calls:Call[], summaries?:{tier:string,verdict:string,jobs:number,seconds:number,tree:string,id:string}[], suites:{id:string,host:string,suite:string,result:string,seconds:number}[]};
 const reviewed: Record<string,string> = {
   '07d40c4567b5':'WASI libc integration exposed an outdated CMake on uu across the real-world suites. A host prerequisite check would give the same first diagnosis.',
   'a53b82c9ffb0':'After CMake was fixed, Lua and QuickJS exposed the reference build’s setjmp header issue. These integration tests supplied new evidence.',
@@ -24,6 +24,10 @@ function Dashboard() {
     .filter(o=>[o.task,o.suite,o.host,o.result,o.session,o.id].join(' ').toLowerCase().includes(query.toLowerCase()));
   const summaries=data.flatMap(s=>(s.summaries||[]).map(g=>({...g,task:s.task})))
     .filter(g=>[g.task,g.tier,g.verdict,g.tree,g.id].join(' ').toLowerCase().includes(query.toLowerCase()));
+  const timed=data.filter(s=>s.budget && [s.task,s.id].join(' ').toLowerCase().includes(query.toLowerCase()));
+  const totals=timed.reduce((sum,s)=>({
+    wall:sum.wall+s.budget!.wallMs, test:sum.test+s.budget!.testMs, writing:sum.writing+s.budget!.writingMs
+  }),{wall:0,test:0,writing:0});
   const histogram=[...groups].sort((a,b)=>b[1]-a[1]);
   const pages=Math.max(1,Math.ceil(rows.length/50));
   return <main><header><h1>Test activity</h1><p>{data.length} transcripts · {all.length.toLocaleString()} classified calls</p></header>
@@ -35,6 +39,11 @@ function Dashboard() {
       if(!Array.isArray(parsed)||!parsed.every(s=>typeof s.id==='string'&&typeof s.task==='string'&&(s.summaries===undefined||(Array.isArray(s.summaries)&&s.summaries.every(g=>['tier','verdict','tree','id'].every(k=>typeof g[k]==='string')&&Number.isFinite(g.jobs)&&Number.isFinite(g.seconds))))&&Array.isArray(s.suites)&&s.suites.every(o=>['id','host','suite','result'].every(k=>typeof o[k]==='string')&&typeof o.seconds==='number')&&Array.isArray(s.calls)&&s.calls.every((c:Call)=>['id','at','family','result'].every(k=>typeof c[k as keyof Call]==='string')&&(typeof c.ms==='number'||c.ms===null)))) throw Error();
       setData(parsed);show(0);filter('All outcomes');search('');warn('');
     }catch{warn('Choose a dataset exported by analyze.py.')}}}/></label></section>{error&&<p role="alert">{error}</p>}
+    <h2>Code-writing estimate</h2>
+    <p>Session wall time minus observed time spent exclusively on foreground tests. The remainder includes inference, reading and idle time. Parallel agents contribute separate session minutes.</p>
+    {timed.length ? <><p><strong>{minutes(totals.writing)} writing minutes</strong> = {minutes(totals.wall)} wall minutes − {minutes(totals.test)} testing-only minutes across {timed.length} matching transcripts.</p>
+    <details><summary>Time by task</summary><table><thead><tr><th>Task</th><th>Wall min</th><th>Testing-only min</th><th>Writing min</th></tr></thead><tbody>
+    {timed.map(s=><tr key={s.id}><td>{s.task}<small>{s.id}</small></td><td>{minutes(s.budget!.wallMs)}</td><td>{minutes(s.budget!.testMs)}</td><td>{minutes(s.budget!.writingMs)}</td></tr>)}</tbody></table></details></>:<p>No timing budgets for matching transcripts.</p>}
     <h2>Observed tool minutes</h2><p>Summed call durations can overlap. Source edits measure time inside the edit tool. Background launches measure dispatch time.</p>
     {histogram.map(([k,v])=><div className="bar" key={k}><span>{k}</span><meter min={0} max={histogram[0][1]||1} value={v}/><b>{minutes(v)}</b></div>)}
     <h2>Completed gate summaries</h2><p>{summaries.length} distinct summaries matching search · {minutes(summaries.reduce((n,g)=>n+g.seconds*1000,0))} reported run minutes</p>

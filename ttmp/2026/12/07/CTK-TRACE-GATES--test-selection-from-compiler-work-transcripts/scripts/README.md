@@ -24,3 +24,5 @@ go-minitrace query run --archive-glob '/tmp/my-archives/active/*/*.minitrace.jso
 ```
 
 SQL results can contain private shell input and output. Only derived fields enter the dashboard. Source list deduplication compares SHA-256. Shared call IDs across resumed sessions count once, in archive filename order. Index titles supply task context. Counts cover the current files and include the Game Boy lab sessions in the index.
+
+The exported session budget uses the archive's wall duration. Within its time bounds, union foreground test call intervals and remove any overlap with other tool calls. Recognized tests include type checks and benchmarks. Compound setup and output filters are allowed. Mixed commands and background jobs contribute no pure testing time. The code-writing estimate is the remaining wall time, including idle gaps and inference. Budget totals sum per-agent time and can include concurrent sessions or replayed history. Task or session searches narrow the displayed budget.

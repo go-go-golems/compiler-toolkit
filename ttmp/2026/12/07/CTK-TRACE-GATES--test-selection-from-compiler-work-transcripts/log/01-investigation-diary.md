@@ -97,3 +97,19 @@ The first browser probe, `node /tmp/ctk-traces/check-browser.mjs "$PWD"/ttmp/202
 ### Review instructions and follow-up
 
 Open dashboard.html and search CTK-026. Compare the affected gate summary to the workbench diary's Step 4, then inspect the test call with the registry assertion. Reproduce the entire dataset or run a new single transcript using scripts/README.md. The report describes the scope of a future gate change. No compiler code changed.
+
+## Step 4. Apply the requested wall-time definition
+
+The user clarified the time measure. I selected the first definition and regenerated all 107 session budgets from the converted snapshot.
+
+### Prompt context
+
+> code writing time = wall time minus pure testing time, for now. or minus testing time + inferene time that doesn't result in a code change.
+
+### What I changed and why
+
+The preceding snapshot landed in e01a4e9. The archive probe showed a start and fractional duration in session timing, plus timestamps and elapsed milliseconds on individual tool calls. I used these fields to bound each session and sweep all recorded tool intervals. Concurrent foreground tests count once per agent. Other concurrent tool activity removes that interval from pure testing. An agent awaiting an unrecognized background run remains in the residual estimate.
+
+### Evidence and review
+
+The full-snapshot query completed and the six focused tests passed, including parallel tests interrupted by non-test work and mixed shell commands. The offline UI exposes per-task budgets and sums across agents. Review the workbench row for a case with substantial remote gate time and little attributable exclusive foreground testing. No attribution of inference to a later source change was attempted. The scope of the estimate and the updated aggregate are in the analysis.

@@ -41,7 +41,7 @@ const TESTS: TestSpec[] = [
   // CTK-015 phase 3 removed rules.test.ts (75 tests of the tree passes' rewrite rules) with the tree passes; their
   // successors on mid are tested in packages/mid
   // CTK-018: wasi-libc (tests of the archive, GNU C, the hosts with wasi-libc; the realworld test's reference)
-  { ws: 'apps/c', expect: { 'checks-off': at(193), 'checks-on': at(193) }, jobs: 4, minutes: 3, data: [WASI_LIBC, COMPILER_RT] },
+  { ws: 'apps/c', expect: { 'checks-off': at(194), 'checks-on': at(194) }, jobs: 4, minutes: 3, data: [WASI_LIBC, COMPILER_RT] },
   { ws: 'apps/query', expect: { 'checks-off': at(36), 'checks-on': at(4) } },
   { ws: 'apps/tensor', expect: { 'checks-on': at(31) }, minutes: 0.5 },
   { ws: 'apps/typed', expect: { 'checks-off': at(35) } },
@@ -128,9 +128,9 @@ const CORPORA = {
   'c-testsuite': {
     script: 'corpus/c-testsuite.ts',
     dir: 'c-testsuite/tests/single-exec',
-    // 00040 (an 8-queens search) times out on the interpreter; 00207 and 00219 are refused everywhere (CTK-015 phase 3
-    // compiles 00213)
-    expect: { interp: 217, native: 218, rv32emu: 218 },
+    // 00040 (an 8-queens search) times out on the interpreter; 00219 is refused everywhere (CTK-015 phase 3 compiles
+    // 00213, CTK-018 00207, a VLA: native's count is CTK-018's, the slow engines' are from before it)
+    expect: { interp: 217, native: 219, rv32emu: 218 },
     // on uu, 4 jobs each, three at once (CTK-017 scripts/01): 147 s (00040's 120 s timeout), 44 s, 80 s
     minutes: { interp: 2.5, native: 0.8, rv32emu: 1.4 },
     jobs: 2,
@@ -139,7 +139,9 @@ const CORPORA = {
     script: 'corpus/gcc-torture.ts',
     dir: 'gcc-torture/gcc/testsuite/gcc.c-torture/execute',
     // passes plus the tests of gcc-torture.ts's KNOWN_UB that raised UBError on that engine (the record's `passed`)
-    expect: { interp: 1455, native: 1455, rv32emu: 1455 },
+    // native: CTK-018's (VLAs, _Complex and the empty asm compile; three tests lost tmpnam with wasi-libc); the slow
+    // engines' counts are from before it
+    expect: { interp: 1455, native: 1518, rv32emu: 1455 },
     // the KNOWN_UB entries per engine, every one of which must raise UBError there: a stale entry fails its record
     // `<engine>/known-ub` (7 on the interpreter, which checks the facts; none on the others)
     knownUB: { interp: 7, native: 0, rv32emu: 0 },

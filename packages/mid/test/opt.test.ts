@@ -590,6 +590,39 @@ test('simplify: a diamond of a few pure values becomes selects; a branch with a 
   assert.ok(g.blocks.length > 1);
 });
 
+test('simplify: a select round a loop stays a branch only when its condition reads the carried value', () => {
+  // f(p, n): acc = 0; for i < n: acc <<= 1; if (p[i] & 1) acc |= 1        (huffbench: a select)
+  // g(z, n): x = n * 7; for i < n: if (x >= z) x -= z                       (aha-mont64's modul64: a branch)
+  const loop = (name: string, step: (b: AnyBuilder, a: V, i: V, k: V) => { c: V; no: V; yes: (b: AnyBuilder) => V }, init: (b: AnyBuilder, n: V) => V): FnSpec => ({
+    name, params: ['i32', 'i32'], results: ['i32'],
+    body: (b, k, n) => {
+      const head = b.block('head'), t = b.block('t'), j = b.block('j'), exit = b.block('exit');
+      const [i, a] = typedParams(b, head, ['i32', 'i32']);
+      const [a2] = typedParams(b, j, ['i32']);
+      const [r] = typedParams(b, exit, ['i32']);
+      b.br(b['i32.lt_s'](b['i32.const'](0), n), head.to(b['i32.const'](0), init(b, n)), exit.to(b['i32.const'](0))).at(head);
+      const s = step(b, a, i, k);
+      b.br(s.c, t.to(), j.to(s.no)).at(t);
+      b.jump(j.to(s.yes(b))).at(j);
+      const i1 = b['i32.add'](i, b['i32.const'](1));
+      b.br(b['i32.lt_s'](i1, n), head.to(i1, a2), exit.to(a2)).at(exit);
+      b.ret(r);
+    },
+  });
+  const mod = module(
+    loop('f', (b, a, i, p) => {
+      const no = b['i32.shl'](a, b['i32.const'](1));
+      return { c: b['i32.and'](b['i32.load8_u'](b['i32.add'](p, i), { offset: 0, align: 0 }), b['i32.const'](1)), no, yes: bb => bb['i32.or'](no, bb['i32.const'](1)) };
+    }, b => b['i32.const'](0)),
+    loop('g', (b, x, _i, z) => ({ c: b['i32.ge_u'](x, z), no: x, yes: bb => bb['i32.sub'](x, z) }), (b, n) => b['i32.mul'](n, b['i32.const'](7))),
+  );
+  const calls = [[1024, 0], [1024, 5], [1024, 31], [3, 10], [100, 20], [7, 1]];
+  const f = fnOf(differential(mod, calls, m => void simplifyFunction(m.fn('f') as any)));
+  assert.equal(count(f, 'select'), 1, 'f: the data bit is a select');
+  const g = fnOf(differential(mod, calls, m => void simplifyFunction(m.fn('g') as any), 'g'), 'g');
+  assert.equal(count(g, 'select'), 0, 'g: the compare of x stays a branch');
+});
+
 // ------------------------------------------------------------------ random functions through the whole optimizer
 
 /** a small deterministic generator (xorshift32) */

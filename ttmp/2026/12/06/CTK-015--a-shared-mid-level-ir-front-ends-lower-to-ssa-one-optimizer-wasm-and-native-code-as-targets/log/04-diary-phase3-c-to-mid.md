@@ -467,3 +467,65 @@ structurizer; corpora honor -fwrapv and name UBErrors"
 - The UBError messages from the harness: `20030316-1 undefined behaviour: UBError: br: operand 0 is poison`,
   `920730-1 … ret: operand 0 is poison`, `920922-1 … ret: …`, `arith-rand-ll … br: …`, `arith-rand … br: …`,
   `loop-3b … call: operand 0 is poison`, `ptr-arith-1 … ret: …`, `return-addr … ret: …`.
+
+## Step 6: AArch64 on bling, and two lowering fixes the check numbers pointed at
+
+The AArch64 suite passed on bling. Its benchmark check (untimed, but every build runs once) showed ctk-c's kernels
+far slower than clang's modules through the same backend: matmul 3,020 ms against 777, jacobi2d 4,833 against 867.
+Two causes were in the lowering's output, not in missing optimizations: constant expressions computed at run time,
+and loops of two blocks that mid's loop passes do not take.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** the AArch64 gate on bling; timing is reported, not gated, but the lowering should not
+hand the backends worse shapes than Wasm's translation did.
+**Inferred user intent:** see Step 1
+**Commit (code):** f09654f — "CTK-015 phase 3: the lowering folds arithmetic constant expressions"; 22064ef —
+"CTK-015 phase 3: the lowering straightens block chains, so a simple loop is one block"
+
+### What I did
+- bling was idle (no node processes; another agent's gate slot lock last written 20:57, its pid not on bling):
+  `06-a64-suite.sh` → `ok npm-test: ℹ pass 259 ℹ fail 0 ℹ pass 259 ℹ fail 0`; `ok spec-plain: v1: 18830 passed, 0
+  failed … v2: 52811 passed, 0 failed`; `ok spec-checked:` the same; `ok bench-check` (every checksum equal), with
+  e.g. `matmul ctkc-checked 3019.9 ms`, `ours-checked 776.6 ms`, `jacobi2d ctkc-checked 4833.4 ms`, `ours-checked
+  866.7 ms`, `fib ctkc-checked 1254.1 ms`, `ours-checked 829.9 ms` (tree of 7c559fe).
+- jacobi2d's mid: `%61 = i32.sub 512, 1, nsw=true` before each inner loop (the `N - 1` bound), and every loop two
+  blocks: `loop13` (body) `jump cont14()`, `cont14` (step, test, `br … loop13 …`).
+- `gen` now emits an arithmetic constant expression's value (sema's `constValue`, as for initializers and case
+  labels). Side effect: torture's 920730-1 (`INT_MAX+2`) wraps at translation time, as GCC folds it, and no longer
+  raises a UBError.
+- packages/mid's unroll.ts and vectorize.ts take "counted loops of one block". New `straighten()` at the end of each
+  function: a block ending in `jump` to a block with exactly one incoming edge absorbs it (the jump's arguments
+  replace the parameters, values moved with `moveTo`, the empty block removed). matmul's inner loop is now one block.
+- apps/c tests 168/168 both modes after each change; `bench.ts check --builds ctkc,ctkc-checked` on the laptop:
+  `check: 39 of 39 cells equal clang's results`.
+
+### Why
+- Both are the lowering's shape, not optimization passes: the tree path folded constants (`fold`), and Wasm's
+  translation of a `loop` gives one block.
+
+### What worked
+- Everything above on the first try.
+
+### What didn't work
+- N/A
+
+### What I learned
+- The backends' loop passes are shape-sensitive: a front end that feeds mid directly must produce the shapes that
+  translate.ts produced, or document why not. Phase 4's loop passes should not depend on one-block loops.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- `straighten` counts incoming edges (a `br` with both edges to one block counts two), so it never merges a block
+  with two edges in.
+
+### What should be done in the future
+- Measure on uu (timed) against main: kernels and the real-world workloads.
+
+### Code review instructions
+- `git show 22064ef f09654f -- apps/c/src/lower.ts`.
+
+### Technical details
+- N/A

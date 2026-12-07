@@ -5,12 +5,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder } from '@go-go-golems/compiler-toolkit';
-import { SsaBuilder, V128_ZERO, Wasm } from '@go-go-golems/ctk-mid';
+import { SsaBuilder, V128_ZERO, Mid } from '@go-go-golems/ctk-mid';
 import type { ValType } from '@go-go-golems/ctk-mid';
 
 /** a module with one function of the IR, built by `body` with an SSA builder over `vars` */
 function build(params: ValType[], results: ValType[], vars: ValType[], body: (b: AnyBuilder, ssa: SsaBuilder) => void) {
-  const mod = Wasm.module();
+  const mod = Mid.module();
   const fn = mod.fn('f', params.map(() => null), (b0, ...ps) => {
     const b = b0 as unknown as AnyBuilder;
     const ssa = new SsaBuilder(b, vars);

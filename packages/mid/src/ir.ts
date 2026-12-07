@@ -1,18 +1,31 @@
-// ir.ts — the wasm IR: SSA on blocks with parameters (tk.frag.edges), one op per Wasm instruction that computes,
-// named as Wasm names it (`i32.add`, `f64.convert_i64_u`, `i64.load32_u`). Every op has an eval with exact Wasm
-// semantics (numeric.ts for the numbers; memory, tables, globals and calls through the context, `MidRuntime`, which
-// runtime.ts declares and apps/wasm's Instance implements), so the toolkit's interpreter, `module.run`, runs a
-// translated module: that is the reference interpreter, and every later stage (passes, selection) is checked against
-// it.
+// ir.ts — mid: SSA on blocks with parameters (tk.frag.edges), the IR front ends lower into and targets read (design
+// doc CTK-015). It is Wasm's operations plus what a front end knows and Wasm cannot say:
+//
+//   - one op per Wasm instruction that computes, named as Wasm names it (`i32.add`, `f64.convert_i64_u`,
+//     `i64.load32_u`), each with an eval of exact Wasm semantics (numeric.ts for the numbers; memory, tables, globals
+//     and calls through the context, `MidRuntime`, which runtime.ts declares and apps/wasm's Instance implements), so
+//     the toolkit's interpreter, `module.run`, runs any stage: it is the reference every pass and target is checked
+//     against;
+//   - a pointer type, `ptr` (32 bits wide: every target's data layout today), with `ptr.add`, `ptr.fromint` and
+//     `ptr.toint`; at run time a ptr is the same number as an i32, and loads, stores and the bulk memory ops take
+//     either as an address;
+//   - the addresses of static objects and functions (`global.addr {sym, addr, size}`, `func.addr {func, index}`), and
+//     a function's frame on the shadow stack (`frame.enter`, `stack.slot(fp) {size, align}`, `frame.leave(fp)`);
+//   - facts, optional attributes a front end asserts (`nsw`, `nuw`, `exact`, `inbounds`, `volatile`, `nontrap`;
+//     facts.ts): a violated fact makes the op POISON, and POISON reaching an effect, a branch or a return throws
+//     `UBError` (facts.ts).
+// The Wasm translator produces the subset without the mid-only ops and without facts: that subset is what the
+// backends select from, and `legalizeMid` (legalize.ts) brings any mid module down to it.
 //
 // Around the code: a function's `meta` holds `index` (its index in the module's function index space, which `call`
-// names), `params` and `results` (its value types; a `param` value's type comes from `params`) and `locals` (the types
-// of its declared locals); the module's `meta` is a `ModuleMeta`.
+// names), `params` and `results` (its value types, `MidType`s; a `param` value's type comes from `params`), `locals`
+// (the types of a translated function's declared locals) and `paramFacts` (facts.ts `ParamFacts`, per parameter); the
+// module's `meta` is a `ModuleMeta`.
 //
 // What the backend sees:
 //   - the op's name says the operation and the operand type (i32.add vs i64.add) at the cost of a string compare;
-//   - every value has `v.type`: its Wasm type ('i32', 'i64', 'f32', 'f64', 'funcref', 'externref'; 'tuple' for a call
-//     with several results, whose `proj` values give the parts; undefined for values without a result);
+//   - every value has `v.type`: its type ('i32', 'i64', 'f32', 'f64', 'v128', 'funcref', 'externref', 'ptr'; 'tuple'
+//     for a call with several results, whose `proj` values give the parts; undefined for values without a result);
 //   - ops that may trap (division, remainder, trapping truncation, loads, stores, calls, table accesses) have an
 //     `effect`, so dce keeps them and code motion leaves them where they are; `v.spec.effect === 'trap'` marks the
 //     numeric ones;
@@ -35,22 +48,25 @@ import type { Shape } from './simd.ts';
 import { BINARY, TRAPPING, UNARY, formatF32, formatF64, trap } from './numeric.ts';
 import type { FuncType, GlobalType, TableType, ValType } from './module.ts';
 import type { MidRuntime } from './runtime.ts';
+import { NUMERIC_FACTS, POISON, nontrapViolated, propagating, ptrAdd, stackObject, stackPointer, staticObject, strict, ub, withFacts } from './facts.ts';
 
-/** the type of a value: a Wasm value type, 'tuple' (a call with several results), or undefined (no result) */
-export type IrType = ValType | 'tuple' | undefined;
+/** the type of a mid value: a Wasm value type, or `ptr` (an address in linear memory, 32 bits wide) */
+export type MidType = ValType | 'ptr';
+/** the type of a value: a mid type, 'tuple' (a call with several results), or undefined (no result) */
+export type IrType = MidType | 'tuple' | undefined;
 
 /** the types of block parameters (`arg` values), which the toolkit's `arg` op has no attribute for */
-export const ARG_TYPE = tk.attr('wasm.arg-type', { follows: 'replace' });
+export const ARG_TYPE = tk.attr('mid.arg-type', { follows: 'replace' });
 
 /** new parameters of a block, with their types: what a pass that adds block parameters should call */
-export function typedParams(b: AnyBuilder, block: unknown, types: readonly ValType[]): AnyValue[] {
+export function typedParams(b: AnyBuilder, block: unknown, types: readonly MidType[]): AnyValue[] {
   const ps = b.params(block, types.length) as AnyValue[];
   ps.forEach((p, i) => ARG_TYPE.set(p, types[i]));
   return ps;
 }
 
-const typeMember = tk.fragment('wasm-type').op({
-  /** the Wasm type of this value's result */
+const typeMember = tk.fragment('mid-type').op({
+  /** the type of this value's result */
   get type(): IrType {
     const t = this.spec.type;
     return (typeof t === 'function' ? t(this) : t) as IrType;
@@ -62,28 +78,35 @@ type Ops<N extends string, C extends number | '*', A extends Record<string, stri
 };
 type Unary = keyof typeof UNARY & string;
 type Binary = keyof typeof BINARY & string;
+type WrapOps = 'i32.add' | 'i32.sub' | 'i32.mul' | 'i32.shl' | 'i64.add' | 'i64.sub' | 'i64.mul' | 'i64.shl';
+type ExactOps = 'i32.div_s' | 'i32.div_u' | 'i32.shr_s' | 'i32.shr_u' | 'i64.div_s' | 'i64.div_u' | 'i64.shr_s' | 'i64.shr_u';
+type Wrap = { nsw: 'bool?'; nuw: 'bool?' };
+type Exact = { exact: 'bool?' };
 
-/** the numeric instructions: one op each, from the tables of numeric.ts */
-const numeric = tk.fragment('wasm-numeric').define<Ops<Unary, 1> & Ops<Binary, 2>>(ir => {
-  for (const [name, fn] of Object.entries(UNARY)) {
-    const f = fn as (a: unknown) => unknown;
-    ir.op(name, {
-      args: 1,
-      eval: ([a]) => f(a),
-      type: SIGS.get(name)!.results[0],
-      ...(TRAPPING.has(name) ? { effect: 'trap' } : {}),
-    });
-  }
-  for (const [name, fn] of Object.entries(BINARY)) {
-    const f = fn as (a: unknown, b: unknown) => unknown;
-    ir.op(name, {
-      args: 2,
-      eval: ([a, b]) => f(a, b),
-      type: SIGS.get(name)!.results[0],
-      ...(TRAPPING.has(name) ? { effect: 'trap' } : {}),
-    });
-  }
-});
+/** the numeric instructions: one op each, from the tables of numeric.ts, with their facts (facts.ts) */
+const numeric = tk
+  .fragment('mid-numeric')
+  .define<Ops<Unary, 1> & Ops<Exclude<Binary, WrapOps | ExactOps>, 2> & Ops<WrapOps, 2, Wrap> & Ops<ExactOps, 2, Exact>>(ir => {
+    for (const [name, fn] of Object.entries(UNARY)) {
+      const f = fn as (a: unknown) => unknown;
+      ir.op(name, {
+        args: 1,
+        eval: ([a]) => f(a),
+        type: SIGS.get(name)!.results[0],
+        ...(TRAPPING.has(name) ? { effect: 'trap' } : {}),
+      });
+    }
+    for (const [name, fn] of Object.entries(BINARY)) {
+      const facts = NUMERIC_FACTS.get(name);
+      ir.op(name, {
+        args: 2,
+        ...(facts ? { attrs: Object.fromEntries(facts.map(k => [k, 'bool?'])) as any } : {}),
+        eval: withFacts(name, fn as (a: unknown, b: unknown) => unknown),
+        type: SIGS.get(name)!.results[0],
+        ...(TRAPPING.has(name) ? { effect: 'trap' } : {}),
+      });
+    }
+  });
 
 /** the effective address of an access of n bytes, or a trap */
 function ea(ctx: MidRuntime, p: number, offset: number, n: number): number {
@@ -132,14 +155,16 @@ const STORE: Record<string, (dv: DataView, a: number, x: any) => void> = {
   'i64.store32': (dv, a, x) => dv.setInt32(a, Number(BigInt.asIntN(32, x)), true),
 };
 const memarg = (v: AnyValue) => `${v.attrs.offset ? ` offset=${v.attrs.offset}` : ''}${v.attrs.align !== undefined ? ` align=${2 ** v.attrs.align}` : ''}`;
+/** a scalar access as text: its memarg and its facts */
+const accessText = (v: AnyValue) => `${memarg(v)}${v.attrs.volatile ? ' volatile' : ''}${v.attrs.nontrap ? ' nontrap' : ''}`;
 
 type MemArg = { offset: 'int'; align: 'int' };
-/** linear memory: loads, stores, size, grow, and the bulk memory instructions */
+/** linear memory: loads, stores, size, grow, and the bulk memory instructions; an address is an i32 or a ptr */
 const memory = tk
-  .fragment('wasm-memory')
+  .fragment('mid-memory')
   .define<
-    Ops<(typeof LOADS)[number], 1, MemArg> &
-      Ops<(typeof STORES)[number], 2, MemArg> & {
+    Ops<(typeof LOADS)[number], 1, MemArg & { volatile: 'bool?'; nontrap: 'bool?' }> &
+      Ops<(typeof STORES)[number], 2, MemArg & { volatile: 'bool?' }> & {
         'memory.size': { args: 0; attrs: {} };
         'memory.grow': { args: 1; attrs: {} };
         'memory.fill': { args: 3; attrs: {} };
@@ -153,11 +178,18 @@ const memory = tk
         load = LOAD[name];
       ir.op(name, {
         args: 1,
-        attrs: { offset: 'int', align: 'int' },
+        attrs: { offset: 'int', align: 'int', volatile: 'bool?', nontrap: 'bool?' },
         effect: 'read',
         type: typeOf(name),
-        eval: ([p], { offset }, ctx: MidRuntime) => load(ctx.mem0().dv, accessEa(ctx, p, offset, n)),
-        format: (v: AnyValue) => `${name} ${v.args[0].ref}${memarg(v)}`,
+        eval: ([p], { offset, nontrap }, ctx: MidRuntime) => {
+          if (!nontrap) return load(ctx.mem0().dv, accessEa(ctx, p, offset, n));
+          try {
+            return load(ctx.mem0().dv, ea(ctx, p, offset, n));
+          } catch (e) {
+            return nontrapViolated(name, e);
+          }
+        },
+        format: (v: AnyValue) => `${name} ${v.args[0].ref}${accessText(v)}`,
       });
     }
     for (const name of STORES) {
@@ -165,11 +197,11 @@ const memory = tk
         store = STORE[name];
       ir.op(name, {
         args: 2,
-        attrs: { offset: 'int', align: 'int' },
+        attrs: { offset: 'int', align: 'int', volatile: 'bool?' },
         effect: 'write',
         result: false,
         eval: ([p, x], { offset }, ctx: MidRuntime) => store(ctx.mem0().dv, accessEa(ctx, p, offset, n), x),
-        format: (v: AnyValue) => `${name} ${v.args[0].ref}, ${v.args[1].ref}${memarg(v)}`,
+        format: (v: AnyValue) => `${name} ${v.args[0].ref}, ${v.args[1].ref}${accessText(v)}`,
       });
     }
     ir.op('memory.size', { effect: 'read', type: 'i32', eval: (_, __, ctx: MidRuntime) => ctx.mem0().pages });
@@ -196,7 +228,7 @@ const memory = tk
     ir.op('data.drop', { attrs: { data: 'int' }, effect: 'write', result: false, eval: (_, { data }, ctx: MidRuntime) => ctx.dataDrop(data) });
   });
 
-/** the access width in bytes of a load or store of the wasm IR (scalar or SIMD); undefined for any other value */
+/** the access width in bytes of a load or store of mid (scalar or SIMD); undefined for any other value */
 export function accessWidth(v: AnyValue): number | undefined {
   if (ACCESS_KINDS.has(v.kind)) return accessBytes(v.kind);
   if (V128_ACCESS_KINDS.has(v.kind)) return SIMD.get(simdName(v.kind, v.attrs))!.bytes;
@@ -238,7 +270,7 @@ const simdFormat = (v: AnyValue): string => {
 
 /** 128-bit SIMD: v128 values, frozen arrays of 16 bytes (simd.ts); loads and stores check bounds as scalar ones do */
 const simd = tk
-  .fragment('wasm-simd')
+  .fragment('mid-simd')
   .define<{
     'v128.const': { args: 0; attrs: { value: 'any' } };
     'v128.load': { args: 1; attrs: MemArg };
@@ -349,7 +381,7 @@ const simd = tk
 
 /** tables and references */
 const tables = tk
-  .fragment('wasm-tables')
+  .fragment('mid-tables')
   .define<{
     'table.get': { args: 1; attrs: { table: 'int'; ty: 'str' } };
     'table.set': { args: 2; attrs: { table: 'int' } };
@@ -412,17 +444,93 @@ const tables = tk
     ir.op('ref.func', { attrs: { func: 'int' }, type: 'funcref', eval: (_, { func }, ctx: MidRuntime) => ctx.funcs[func] });
   });
 
+/**
+ * Pointers, the addresses of static objects and functions, and frames: what a front end knows and Wasm cannot say
+ * (design §4.2, §4.3, §4.5). At run time a ptr is the number an i32 is.
+ *
+ *   ptr.add(p, off) {inbounds?, nuw?}  p + off (off an i32); `inbounds`: the result is in p's object or one past its
+ *                                      end; `nuw`: the unsigned sum of p and off does not wrap
+ *   ptr.fromint(x), ptr.toint(p)       conversions, the identity at run time
+ *   global.addr {sym, addr, size}      the address of the static object `sym`, of `size` bytes, that the front end's
+ *                                      data layout put at `addr` (`sym` is its identity, for alias analysis)
+ *   func.addr {func, index}            a pointer to function `func`: its index in the table of indirect calls
+ *   frame.enter                        the function's frame on the shadow stack: a handle `stack.slot` and
+ *                                      `frame.leave` take
+ *   stack.slot(fp) {size, align}       an addressable local of frame fp: `size` bytes aligned to `align`
+ *   frame.leave(fp)                    give the frame back (before each return)
+ *
+ * In the interpreter a frame is a run of `alloca`s: `frame.enter` notes the stack pointer (`MidRuntime.stackPointer`),
+ * each `stack.slot` takes its bytes below it, and `frame.leave` restores it. `legalizeMid` (legalize.ts) lays a frame
+ * out once instead, from the slots that remain, as `__stack_pointer` arithmetic.
+ */
+const pointers = tk
+  .fragment('mid-ptr')
+  .define<{
+    'ptr.add': { args: 2; attrs: { inbounds: 'bool?'; nuw: 'bool?' } };
+    'ptr.fromint': { args: 1; attrs: {} };
+    'ptr.toint': { args: 1; attrs: {} };
+    'global.addr': { args: 0; attrs: { sym: 'str'; addr: 'i32'; size: 'int' } };
+    'func.addr': { args: 0; attrs: { func: 'int'; index: 'int' } };
+    'frame.enter': { args: 0; attrs: {} };
+    'stack.slot': { args: 1; attrs: { size: 'int'; align: 'int' } };
+    'frame.leave': { args: 1; attrs: {} };
+  }>(ir => {
+    const facts = (v: AnyValue) => `${v.attrs.inbounds ? ' inbounds' : ''}${v.attrs.nuw ? ' nuw' : ''}`;
+    ir.op('ptr.add', {
+      args: 2,
+      attrs: { inbounds: 'bool?', nuw: 'bool?' },
+      type: 'ptr',
+      eval: ([p, off], { inbounds, nuw }, ctx: MidRuntime) => ptrAdd(ctx, p, off, inbounds, nuw),
+      format: (v: AnyValue) => `ptr.add ${v.args[0].ref}, ${v.args[1].ref}${facts(v)}`,
+    });
+    ir.op('ptr.fromint', { args: 1, type: 'ptr', eval: ([x]) => x });
+    ir.op('ptr.toint', { args: 1, type: 'i32', eval: ([p]) => p });
+    ir.op('global.addr', {
+      attrs: { sym: 'str', addr: 'i32', size: 'int' },
+      type: 'ptr',
+      eval: (_, { addr, size }, ctx: MidRuntime) => staticObject(ctx, addr, size),
+      format: (v: AnyValue) => `global.addr ${v.attrs.sym} @${v.attrs.addr >>> 0}, size=${v.attrs.size}`,
+    });
+    ir.op('func.addr', {
+      attrs: { func: 'int', index: 'int' },
+      type: 'ptr',
+      eval: (_, { index }) => index | 0,
+      format: (v: AnyValue) => `func.addr ${funcName(v, v.attrs.func)}, index=${v.attrs.index}`,
+    });
+    ir.op('frame.enter', { effect: 'write', type: 'ptr', eval: (_, __, ctx: MidRuntime) => stackPointer(ctx).value });
+    ir.op('stack.slot', {
+      args: 1,
+      attrs: { size: 'int', align: 'int' },
+      effect: 'write',
+      type: 'ptr',
+      eval: (_, { size, align }, ctx: MidRuntime) => stackObject(ctx, size, align),
+    });
+    ir.op('frame.leave', {
+      args: 1,
+      effect: 'write',
+      result: false,
+      eval: ([fp], _, ctx: MidRuntime) => {
+        stackPointer(ctx).value = fp;
+      },
+    });
+  });
+
+/** the ops only mid has: the translator never makes them, and `legalizeMid` (legalize.ts) removes them */
+export const MID_ONLY_OPS: ReadonlySet<string> = new Set([
+  'ptr.add', 'ptr.fromint', 'ptr.toint', 'global.addr', 'func.addr', 'frame.enter', 'stack.slot', 'frame.leave',
+]);
+
 /** a call's results: one value, or an array that `proj` takes apart */
 const callResult = (r: unknown[]) => (r.length === 1 ? r[0] : r);
 const resultType = (v: AnyValue): IrType => {
   const ty: string = v.attrs.ty;
-  return ty === '' ? undefined : ty.includes(',') ? 'tuple' : (ty as ValType);
+  return ty === '' ? undefined : ty.includes(',') ? 'tuple' : (ty as MidType);
 };
 
-/** The wasm IR. */
-export const Wasm = tk
-  .ir('wasm')
-  .use(tk.frag.edges, typeMember, numeric, memory, tables, simd)
+/** mid: the IR, its ops, and their evals */
+export const Mid = tk
+  .ir('mid')
+  .use(tk.frag.edges, typeMember, numeric, memory, tables, simd, pointers)
   .op('i32.const', { attrs: { value: 'i32' }, type: 'i32', eval: (_, { value }) => value })
   .op('i64.const', { attrs: { value: 'any' }, type: 'i64', eval: (_, { value }) => value })
   .op('f32.const', {
@@ -437,8 +545,12 @@ export const Wasm = tk
     eval: (_, { bits }) => bits,
     format: (v: AnyValue) => `f64.const ${formatF64(v.attrs.bits)}`,
   })
-  // select(a, b, c): a if c is not zero, else b (Wasm's operand order)
-  .op('select', { args: 3, type: (v: AnyValue) => v.args[0].type, eval: ([a, b, c]) => (c !== 0 ? a : b) })
+  // select(a, b, c): a if c is not zero, else b (Wasm's operand order); POISON only from what it selects
+  .op('select', {
+    args: 3,
+    type: (v: AnyValue) => v.args[0].type,
+    eval: ([a, b, c]) => (c === POISON ? POISON : c !== 0 ? a : b),
+  })
   .op('global.get', {
     attrs: { global: 'int', ty: 'str' },
     effect: 'read',
@@ -523,8 +635,24 @@ export const Wasm = tk
   .extend('param', { type: (v: AnyValue) => v.fn.meta.params[v.attrs.index] })
   .extend('arg', { type: (v: AnyValue) => ARG_TYPE.get(v) });
 
-export type WasmIR = typeof Wasm;
-export type WasmValue = ValueOf<WasmIR>;
+// Poison (facts.ts) for every op: an op without an effect propagates it, an op with one throws UBError on it, and so
+// does a terminator on its own operands (a branch condition, a switch value, a returned value). Edge arguments pass
+// through: they are block parameters' operands, phis.
+for (const [name, op] of Mid.ops) {
+  const spec = op.spec as { eval?: any; control?: any; effect?: unknown; terminator?: boolean };
+  if (spec.terminator && spec.control) {
+    const c = spec.control;
+    Mid.extend(name as any, {
+      control: (own: unknown[], targets: unknown, ctx: unknown, v: unknown) => {
+        for (let i = 0; i < own.length; i++) if (own[i] === POISON) ub(`${name}: operand ${i} is poison`);
+        return c(own, targets, ctx, v);
+      },
+    });
+  } else if (spec.eval && name !== 'select') Mid.extend(name as any, { eval: spec.effect ? strict(name, spec.eval) : propagating(spec.eval) });
+}
+
+export type MidIR = typeof Mid;
+export type MidValue = ValueOf<MidIR>;
 
 /** what a module of the IR knows about its surroundings (`module.meta`): what the backends and printing read */
 export interface ModuleMeta {
@@ -535,6 +663,9 @@ export interface ModuleMeta {
   imports: number;
   globals: GlobalType[];
   tables: TableType[];
+  /** the global that is the shadow stack's pointer (`__stack_pointer`), which the frame ops use; a translated module
+   * has none */
+  stackPointer?: number;
 }
 
 /** a function's name in the IR module, for printing a call */

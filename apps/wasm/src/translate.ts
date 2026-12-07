@@ -1,4 +1,4 @@
-// translate.ts — a validated module to the wasm IR, one IR function per function the module defines.
+// translate.ts — a validated module to mid, one IR function per function the module defines.
 //
 // Control. Wasm's structured control becomes blocks with parameters (tk.frag.edges), as in Cranelift and wazero:
 //   - a `loop` starts a header block whose parameters are the loop's parameters; `br` to the loop jumps back to it;
@@ -17,8 +17,8 @@
 // the `else` or `end` that closes the construct, counting nested constructs.
 
 import type { AnyBuilder, AnyValue, Block as TkBlock, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { SIGS, SIMD, SsaBuilder, WASM2, Wasm, funcTypes, globalTypes, importCount, tableTypes } from '@go-go-golems/ctk-mid';
-import type { Features, Func, FuncType, Instr, ModuleMeta, ValType, WasmIR, WasmModule } from '@go-go-golems/ctk-mid';
+import { SIGS, SIMD, SsaBuilder, WASM2, Mid, funcTypes, globalTypes, importCount, tableTypes } from '@go-go-golems/ctk-mid';
+import type { Features, Func, FuncType, Instr, ModuleMeta, ValType, MidIR, WasmModule } from '@go-go-golems/ctk-mid';
 import { blockSig } from './validate.ts';
 
 type Value = AnyValue;
@@ -49,9 +49,9 @@ function functionNames(m: WasmModule): string[] {
   return names;
 }
 
-/** Translate a decoded, validated module to the wasm IR. */
-export function translate(m: WasmModule, features: Features = WASM2): ModuleOf<WasmIR> {
-  const mod = Wasm.module();
+/** Translate a decoded, validated module to mid. */
+export function translate(m: WasmModule, features: Features = WASM2): ModuleOf<MidIR> {
+  const mod = Mid.module();
   const fts = funcTypes(m);
   const meta: ModuleMeta = {
     fnNames: functionNames(m),
@@ -67,7 +67,7 @@ export function translate(m: WasmModule, features: Features = WASM2): ModuleOf<W
 }
 
 /** Translate one function (its index in the function index space) into `mod`. */
-export function translateFunc(mod: ModuleOf<WasmIR>, meta: ModuleMeta, index: number, code: Func, features: Features = WASM2) {
+export function translateFunc(mod: ModuleOf<MidIR>, meta: ModuleMeta, index: number, code: Func, features: Features = WASM2) {
   const type = meta.types[code.type];
   const name = meta.fnNames[index];
   const fn = mod.fn(

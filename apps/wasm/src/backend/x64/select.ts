@@ -1,4 +1,4 @@
-// x64/select.ts — instruction selection: the wasm IR to the x64 machine IR, with tk.lower, one case per wasm op.
+// x64/select.ts — instruction selection: mid to the x64 machine IR, with tk.lower, one case per wasm op.
 //
 // What it does beyond one op for one op:
 //   - immediates: an i32 constant operand, or an i64 one that fits in 32 bits, goes into the instruction (a stored
@@ -20,7 +20,7 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block, Fn, Module, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import {
-  Wasm,
+  Mid,
   ARG_TYPE,
   CONVERSIONS,
   F32_BIN,
@@ -43,7 +43,7 @@ import {
   analyzeRanges,
   analyzeSignedRanges,
 } from '@go-go-golems/ctk-mid';
-import type { WasmIR, FuncType, ModuleMeta, ValType, Range } from '@go-go-golems/ctk-mid';
+import type { MidIR, FuncType, ModuleMeta, ValType, Range } from '@go-go-golems/ctk-mid';
 import { CTX, TRAP } from '../abi.ts';
 import { chooseForms, isAccess } from './forms.ts';
 import type { Forms } from './forms.ts';
@@ -218,7 +218,7 @@ function paramOf(t: V, i: number): V | null {
 /** the selection, for one module */
 export function makeSelect(ctx: SelectContext) {
   const { meta, layout } = ctx;
-  const L = tk.lower(Wasm, X64, 'select-x64') as any;
+  const L = tk.lower(Mid, X64, 'select-x64') as any;
   /** the wasm value each lowered value stands for (what its op's case returned), for range queries */
   const SRC = new WeakMap<V, V>();
   const FORMS = new WeakMap<object, Forms>();
@@ -619,7 +619,7 @@ export function makeSelect(ctx: SelectContext) {
   });
 
   return {
-    run(mod: ModuleOf<WasmIR>): Module<any> {
+    run(mod: ModuleOf<MidIR>): Module<any> {
       const out = L.run(mod) as Module<any>;
       for (const f of out.fns) finishFunction(f, mod.fn(f.name));
       if (ctx.fold !== false) out.apply(foldLoads);

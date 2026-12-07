@@ -9,5 +9,5 @@ export { validate } from './validate.ts';
 export { translate } from './translate.ts';
 export { FuncInst, Global, Instance, LinkError, Memory, PAGE, Table, compile, hostFunc, instantiate, invoke, limits } from './runtime.ts';
 export type { Compiled, Extern, HostFn, Resolver } from './runtime.ts';
-export { compileWasm } from './backend/compile.ts';
+export { compileMid, compileWasm } from './backend/compile.ts';
 export type { CompileOptions, Compiled as NativeCompiled } from './backend/compile.ts';

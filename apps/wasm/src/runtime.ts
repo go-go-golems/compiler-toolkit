@@ -1,13 +1,13 @@
 // runtime.ts — what a running module needs beyond its code: linear memory, tables, globals, data and element
-// segments, imports and exports (spec chapter 4.5, instantiation), and calls. An Instance is the context the wasm IR's
-// eval lambdas receive (`module.run(name, args, instance)`), mid's `MidRuntime`: a load reads `ctx.mem0()`, a call goes
-// through `ctx.call`. Traps are thrown `Trap`s; a module that cannot be linked throws a `LinkError`.
+// segments, imports and exports (spec chapter 4.5, instantiation), and calls. An Instance is the context mid's eval
+// lambdas receive (`module.run(name, args, instance)`), mid's `MidRuntime`: a load reads `ctx.mem0()`, a call goes
+// through `ctx.call`, a frame moves `ctx.stackPointer`. Traps are thrown `Trap`s; a module that cannot be linked throws a `LinkError`.
 
 import { decode } from './binary.ts';
 import { validate } from './validate.ts';
 import { translate } from './translate.ts';
-import { Trap, trap, WASM2, funcTypes, funcTypeText, sameFuncType } from '@go-go-golems/ctk-mid';
-import type { Features, FuncType, GlobalType, Instr, Limits, MidRuntime, RefType, ValType, WasmModule, WasmIR } from '@go-go-golems/ctk-mid';
+import { Trap, trap, WASM2, checkParamFacts, funcTypes, funcTypeText, sameFuncType } from '@go-go-golems/ctk-mid';
+import type { Features, FuncType, GlobalType, Instr, Limits, MidRuntime, ParamFacts, RefType, ValType, WasmModule, MidIR } from '@go-go-golems/ctk-mid';
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 
 export const PAGE = 65536;
@@ -130,11 +130,14 @@ export class FuncInst {
   declare instance: Instance | null;
   declare fnName: string;
   declare host: HostFn | null;
+  /** the facts of its parameters (mid's `fn.meta.paramFacts`), checked on entry; null without any */
+  declare facts: readonly (ParamFacts | undefined)[] | null;
   constructor(type: FuncType, instance: Instance | null, fnName: string, host: HostFn | null) {
     this.type = type;
     this.instance = instance;
     this.fnName = fnName;
     this.host = host;
+    this.facts = instance ? (instance.ir.fn(fnName).meta.paramFacts ?? null) : null;
   }
 }
 
@@ -171,6 +174,7 @@ export function invoke(f: FuncInst, args: unknown[]): unknown[] {
   if (depth >= limits.maxDepth) trap('call stack exhausted');
   depth++;
   try {
+    if (f.facts) checkParamFacts(f.fnName, f.facts, args, f.instance!);
     return f.instance!.ir.run(f.fnName, args, f.instance!) as unknown[];
   } catch (e) {
     // The JavaScript stack ran out before maxDepth did. Other RangeErrors are bugs and pass through. Reading the
@@ -183,10 +187,10 @@ export function invoke(f: FuncInst, args: unknown[]): unknown[] {
   }
 }
 
-/** A compiled module: decoded, validated, and translated to the wasm IR. */
+/** A compiled module: decoded, validated, and translated to mid. */
 export interface Compiled {
   module: WasmModule;
-  ir: ModuleOf<WasmIR>;
+  ir: ModuleOf<MidIR>;
   features: Features;
 }
 
@@ -198,7 +202,7 @@ export function compile(bytes: Uint8Array, features: Features = WASM2): Compiled
 
 export class Instance implements MidRuntime {
   declare module: WasmModule;
-  declare ir: ModuleOf<WasmIR>;
+  declare ir: ModuleOf<MidIR>;
   declare features: Features;
   declare funcs: FuncInst[];
   declare tables: Table[];
@@ -227,6 +231,11 @@ export class Instance implements MidRuntime {
   }
   mem0(): Memory {
     return this.mems[0];
+  }
+  /** the global `ir.meta.stackPointer` names (a module from a front end with frames), else null */
+  get stackPointer(): Global | null {
+    const i = this.ir.meta.stackPointer;
+    return i === undefined ? null : this.globals[i];
   }
   call(func: number, args: unknown[]): unknown[] {
     return invoke(this.funcs[func], args);

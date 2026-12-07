@@ -1,4 +1,4 @@
-// opt/clone.ts — copying a loop of a function on tk.frag.edges (the wasm IR), for loop versioning.
+// opt/clone.ts — copying a loop of a function on tk.frag.edges (mid), for loop versioning.
 //
 // A copy of a loop has a copy of each of its blocks and values; edges between the loop's blocks go between the copies,
 // edges that leave the loop go to the same exit blocks with the copies' arguments. Values of the loop that are used

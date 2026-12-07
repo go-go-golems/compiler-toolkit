@@ -1,4 +1,4 @@
-// numeric.ts — the meaning of Wasm's numeric instructions, on the values the wasm IR's eval lambdas carry:
+// numeric.ts — the meaning of Wasm's numeric instructions, on the values mid's eval lambdas carry:
 //
 //   i32  a JavaScript number, signed 32-bit (every result goes through `| 0`)
 //   i64  a BigInt, signed 64-bit (every result goes through BigInt.asIntN(64, …))

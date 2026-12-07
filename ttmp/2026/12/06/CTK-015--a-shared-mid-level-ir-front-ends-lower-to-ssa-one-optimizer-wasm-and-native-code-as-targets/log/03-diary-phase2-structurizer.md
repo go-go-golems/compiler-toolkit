@@ -1,0 +1,278 @@
+---
+Title: 'Diary: phase 2, mid ops and the structurizer'
+Ticket: CTK-015
+Status: active
+Topics:
+    - compilers
+    - ir
+    - architecture
+DocType: log
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: "The phase 2 agent's diary for CTK-015: mid's own ops and facts (2a: ptr, frames, symbols, facts with poison, the verifier, the legalization to the Wasm subset) and the structurizer (2b: reducibility, out of SSA, stackify, Ramsey's structuring, the Wasm emitter), with the round-trip gates."
+LastUpdated: 2026-12-06T19:55:14.485336886-05:00
+WhatFor: ""
+WhenToUse: ""
+---
+
+# Diary: phase 2, mid ops and the structurizer
+
+## Step 1: The brief, the design, and the plan
+
+The coordinator gave me phase 2 of CTK-015 in the worktree `compiler-toolkit-wt/mid-p2`, branch
+`ctk-015/p2-structurizer` from `ctk-015/mid` at c4bf28f (phase 1, PR #14). Two parts: 2a, mid's own ops and facts,
+which phase 3 (C → mid, another agent in `mid-p3`) waits for and merges; then 2b, the structurizer that turns mid's CFG
+back into structured Wasm. I read the design document (§2, §4 including §4.9, §5, §6, §8, §10), index.md (the user's
+decision on question 2), phase 1's diary, AGENTS.md, tools/uu/README.md and gates.expected, and the code the work
+touches: packages/mid (ir.ts, ssa.ts, legalize.ts, runtime.ts, module.ts, opcodes.ts), apps/wasm's translate.ts,
+runtime.ts, spec runner and backend/compile.ts, backend/common/regalloc.ts, and ctk-c's wir.ts, emit.ts and encode.ts.
+
+### Prompt Context
+**User prompt (verbatim):** (the coordinator's brief, quoted in the parts that set scope) "You are implementing
+**phase 2 of CTK-015** in the compiler-toolkit monorepo. It has two parts: - **2a:** mid's own ops and facts, which
+phase 3 needs. - **2b:** the **structurizer**, which turns mid's CFG back into structured Wasm with real loops, so no
+`goto` dispatch loop is needed." … "**2a, first and quickly.** Phase 3 is waiting on it. - Add the mid-only ops of the
+design's §4.3 table: the `ptr` type; `ptr.add {inbounds?, nuw?}`, `ptr.fromint`/`ptr.toint`; `global.addr {sym,
+addr}`, `func.addr {func}`; `frame.enter`/`frame.leave`, `stack.slot {size, align}`. - Add §4.3's facts as optional
+attributes: `nsw`, `nuw`, `exact`, `inbounds`, `volatile`, `nontrap`, and `noalias`/`nonnull`/`deref(n)` in `fn.meta`.
+- Each op gets: eval semantics, with §4.4's poison: a violated fact gives POISON, and POISON reaching a branch, address,
+store, call or return throws `UBError`; verifier rules; the target legalization the backends need: `ptr` → i32, frames
+on the shadow stack (`__stack_pointer`), `stack.slot` layout. … the Wasm emitter's lowering for 2b. - `MidRuntime`
+gains what `frame.enter` needs: a stack pointer. - **Renaming** `Wasm`/`WasmIR` and the toolkit IR name `wasm` to mid:
+if you do it at all, do it inside 2a, so phase 3 starts from the final names. - **Commit 2a as one or a few clean
+commits.** The commit message must start with `mid 2a:` …" … "**2b, the structurizer** (design §5). Its pipeline: 1. a
+reducibility check, then node splitting or regional dispatch for irreducible flow and setjmp sites (§5.3); 2. out of
+SSA, with coalescing; 3. stackify; 4. Ramsey's "Beyond Relooper" structuring; 5. emit Wasm." … "**Emitter:** reuse
+ctk-c's `wir.ts`, `emit.ts` and `encode.ts` (in apps/c/src) as the emitter if the design says so. If they must move
+into mid, move them with `git mv`." … "**The end-results rule** (user, 2026-12-06): \"we care about end results, not
+correctness or performance at each step. you can even break correctness temporarily if it makes easier for you to
+refactor / cleanup / produce high quality simple composable code.\"" … Gates: round trips (spec v1/v2, clang's and
+ctk-c's benchmark modules, random CFGs) built into the tests or a `--roundtrip` mode; a report on goto-heavy code
+(luaV_execute or sqlite3VdbeExec: loops, live values at the dispatch head, RV32 spills, code size); the full gates on
+uu as `mid2`; the AArch64 suite on bling; timing with tools/bench/uu.sh where speed or size can change.
+**Assistant interpretation:** Extend packages/mid with the front-end ops, types and facts (with exact eval semantics,
+verification and a legalization back to the Wasm subset), commit that early for phase 3; then build the Wasm emitter
+for mid (reducible CFG, out of SSA, stackify, structuring, encoding) and gate it by round trips of every Wasm module we
+have.
+**Inferred user intent:** One IR between front ends and targets, so that C's `goto` becomes an edge and the Wasm output
+gets real loops (the dispatch is the main cost CTK-014 measured), with facts the optimizer can trust because the
+interpreter checks them.
+**Commit (code):** N/A (reading)
+
+### What I did
+- `git status`, `git log`: branch `ctk-015/p2-structurizer` at c4bf28f, clean.
+- Read the documents and code listed above; `grep` for the identifiers a rename touches (`Wasm`, `WasmIR`,
+  `WasmValue`: 24 files outside comments, mostly import lines; `tk.lower(Wasm, X64)`, `tk.lower(Wasm, A64)`, and
+  rv32/ir.ts, which copies every op and fragment of `Wasm` into `wasm-rv32`).
+- `docmgr doc add --ticket CTK-015 --doc-type log --title "Diary: phase 2, mid ops and the structurizer"`, then renamed
+  the file to the brief's `03-diary-phase2-structurizer.md`.
+
+### Why
+2a is what phase 3 builds on, so its names and semantics have to be settled before any code is written; 2b's placement
+depends on what it reuses (regalloc.ts, emit.ts, encode.ts).
+
+### What worked
+N/A (reading)
+
+### What didn't work
+N/A
+
+### What I learned
+- The toolkit's interpreter (`Module.run`) calls `eval(args, attrs, ctx)`: an eval sees the argument values and the
+  attributes, never the IR value. Anything an op's meaning needs at run time (an object's size, the stack pointer) is
+  an attribute or comes from the context.
+- Edge arguments are plain uses; the interpreter copies them into the target's parameters without an eval, so POISON
+  can flow along edges into block parameters, as it must (they are phis).
+- `wasm-rv32` (apps/wasm/src/rv32/ir.ts) is built from `Wasm.ops` and `Wasm.fragments`: every op mid gains appears there
+  too, with its eval.
+- apps/c depends on `@go-go-golems/ctk-wasm` already; ctk-c's emit.ts imports codegen.ts (`G_JTOK`, `SJLJ_GLOBALS`,
+  `FuncOut`, `ModuleOut`): its call-unwinding branch and frame epilogue are ctk-c's tree scheme, not Wasm.
+- backend/common/regalloc.ts is target-independent: any tk IR on `tk.frag.edges`, given a `Target` (classes, a class
+  per value, constraints). The design (§5.1) reuses it for coalescing Wasm locals.
+- ctk-c's encode.ts writes only what ctk-c emits: active funcref element segments of function indices, active data in
+  memory 0, no SIMD prefix. Round trips of the spec suites need the whole of Wasm 2.0.
+
+### What was tricky to build
+N/A (plan only)
+
+### What warrants a second pair of eyes
+The decisions below, where the design is silent or says two things.
+
+### What should be done in the future
+N/A
+
+### Code review instructions
+N/A
+
+### Technical details
+Decisions before the work (revisited in later steps if they change):
+
+- **The rename is done in 2a:** `Wasm` → `Mid`, `WasmIR` → `MidIR`, `WasmValue` → `MidValue`, `tk.ir('wasm')` →
+  `tk.ir('mid')`, fragment and side-table names `wasm-…` → `mid-…`. `WasmModule` (the decoded module) keeps its name:
+  it is a Wasm module, not mid.
+- **The translator keeps producing the Wasm subset**, with addresses as `i32`. The design says both "the Wasm
+  translator produces mid in that subset, without facts" (§2) and "the Wasm translator writes `ptr.fromint` at each
+  access" (§4.2); the first is what keeps every backend and pass unchanged, so loads, stores and the bulk memory ops
+  take an address of type `i32` or `ptr`.
+- **A `ptr` is an i32 at run time** (the same JS number), so `ptr.fromint` and `ptr.toint` are the identity in eval
+  and nothing that reads memory changes. `ptr` exists for the type checker, alias analysis and `inbounds`.
+- **Poison.** POISON is a unique symbol. Pure ops propagate it (`select` only from the operand it selects, or from its
+  condition); an op with an effect (loads, stores, calls, `global.set`, trapping division, …), a branch or switch
+  condition and a returned value throw `UBError` on it; edge arguments carry it into block parameters, as phis do.
+- **`inbounds` is checked against the objects the program has made known:** the run-time context keeps the objects
+  of `global.addr` (which therefore carries the object's `size`) and of `stack.slot`; `ptr.add {inbounds}` whose base
+  lies in a known object must stay in it (one past the end allowed), else POISON. A base in no known object (the heap,
+  memory from outside) is unchecked, as §4.4 allows.
+- **Frames in eval are `alloca`s:** `frame.enter` takes the stack pointer as the frame's handle, each `stack.slot`
+  evaluation takes its bytes below the stack pointer, and `frame.leave` gives everything back. The legalization lays
+  the frame out once (the slots of each `frame.enter`, by alignment) and writes `__stack_pointer` arithmetic. Both are
+  correct for programs without UB; addresses may differ.
+- **Parameter facts** (`fn.meta.paramFacts`): `nonnull` and `deref(n)` are checked when a function is entered (the
+  runtime calls mid's check); `noalias` is not checked in eval (it needs access tracking; the alias analysis that
+  reads it is phase 4's).
+- **2b's placement (tentative):** the Wasm emitter is a target of mid like x64, a64 and rv32, and it reuses
+  backend/common/regalloc.ts, so it goes into apps/wasm/src/backend/wasm/ (and to packages/backend with the other
+  targets in phase 4); encode.ts goes beside the decoder (apps/wasm/src/encode.ts).
+
+## Step 2: 2a — mid's own ops, facts, poison, the verifier and the legalization
+
+2a as one commit: the IR is renamed to mid, gains `ptr` and the ops of the design's §4.3 table, facts as optional
+attributes with exact eval semantics (POISON, `UBError`), a verifier, and `legalizeMid`, the legalization back to the
+Wasm subset that every target reads. The backends' pipelines are split so a front end can hand them a mid module
+(`compileMid`, `compileRv32Mid`), which is what phase 3 needs to run C → mid → x64/rv32/a64 before the structurizer
+exists. Everything translated from Wasm behaves as before: the spec suites pass on the interpreter with mid's verifier
+run on every module, also through `--legalize mid` and the RV32 engine.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Do 2a first and commit it under a `mid 2a:` message for phase 3 to merge.
+**Inferred user intent:** Unblock phase 3 with final names and semantics.
+**Commit (code):** see Step 3 (the commit hash is recorded there)
+
+### What I did
+- **Rename:** `Wasm` → `Mid`, `WasmIR` → `MidIR`, `WasmValue` → `MidValue`, `tk.ir('mid')`, fragments `mid-type`,
+  `mid-numeric`, `mid-memory`, `mid-simd`, `mid-tables`, `mid-ptr`, side table `mid.arg-type`; "the wasm IR" → "mid" in
+  comments and READMEs (42 places, sed with a few phrasings, reviewed in the diff). `WasmModule` and `wasm-rv32` keep
+  their names (a Wasm module; RV32's legalized IR).
+- **packages/mid/src/facts.ts (new):** `POISON` (a unique symbol), `UBError`, the fact checks of `nsw`/`nuw` (i32 and
+  i64 add, sub, mul, shl) and `exact` (div_s, div_u, shr_s, shr_u), `withFacts` (a numeric op's eval with its facts),
+  `propagating`/`strict` (POISON through pure ops; UBError at effects), the known objects for `inbounds`
+  (`staticObject`, `stackObject`, `ptrAdd`), `ParamFacts` and `checkParamFacts`, and `nontrapViolated`.
+- **ir.ts:** `MidType = ValType | 'ptr'`; fact attributes on the numeric ops (`nsw?`, `nuw?` / `exact?`) and on loads
+  (`volatile?`, `nontrap?`) and stores (`volatile?`); the fragment `mid-ptr` with `ptr.add {inbounds?, nuw?}`,
+  `ptr.fromint`, `ptr.toint`, `global.addr {sym, addr, size}`, `func.addr {func, index}`, `frame.enter`,
+  `stack.slot(fp) {size, align}`, `frame.leave(fp)`; `MID_ONLY_OPS`; `ModuleMeta.stackPointer?`. After the IR is
+  defined, one loop wraps every op's eval (pure: propagate POISON; effect: UBError) and every terminator's control
+  (UBError on its own operands: a branch condition, a switch value, returned values). `select` has its own eval.
+- **runtime.ts:** `MidRuntime.stackPointer: MidGlobal | null`. apps/wasm's `Instance` implements it from
+  `ir.meta.stackPointer`; `FuncInst` keeps a function's `paramFacts` and `invoke` checks them on entry. The RV32 engine's
+  `LegalModule` gains `fn(name)` for that (the runtime's contract with a compiled module's `ir` is now `run`, `meta` and
+  `fn(name).meta`).
+- **verify.ts (new):** `verifyMid` / `midProblems`: operand types of numeric ops (from `SIGS`), loads and stores (an
+  address is i32 or ptr), the bulk memory ops, `select`, globals, calls (ptr and i32 interchangeable at a call), the
+  frame ops (operand a `frame.enter`, a size, a power-of-two alignment), `global.addr` (one place per symbol in a
+  function), `func.addr`, branch conditions, returns against `meta.results`, edge arguments against parameter types,
+  untyped values, and `meta.paramFacts` (only on ptr parameters, known keys, `deref` a positive integer).
+- **legalize.ts:** `legalizeMid` (also `--legalize mid`): frames laid out per `frame.enter` (slots by falling
+  alignment, unused ones dropped, size rounded to 16, fp realigned for a slot aligned above 16), `ptr.add` → `i32.add`,
+  `ptr.fromint`/`ptr.toint` → their operand, `global.addr`/`func.addr` → `i32.const`, ops with facts rebuilt without,
+  `ptr` → `i32` in block parameters, `call`/`call_indirect`/`proj` result types and `fn.meta.params/results`;
+  `paramFacts` deleted.
+- **ssa.ts:** variable types are `MidType`s; the zero of a ptr variable is `ptr.fromint(i32.const 0)`.
+- **apps/wasm:** `compileMid(m, ir, opts)` (x64/a64) and `compileRv32Mid(m, ir, opts)` split out of `compileWasm` and
+  `compileRv32Image`; both start with `legalizeMid`; exported from the package. The spec runner runs `verifyMid` on
+  every module of mid it loads (beside `tk.std.verifySSA`). rv32-legalize.test.ts counts `MID_ONLY_OPS` among the ops
+  removed before RV32 legalization.
+- **Tests (packages/mid/test/mid.test.ts, 12):** ptr arithmetic and conversions; `global.addr`/`func.addr`; 34 cases
+  of `nsw`/`nuw`/`exact` against the same op without facts; POISON through pure ops, `select` and edges, and UBError at
+  a branch, a store, a call and a return; `inbounds` on a static object (inside, one past the end, outside, a base
+  inside the object) and on an unknown base; `nuw` on `ptr.add`; frames (slots, `inbounds` per slot, the stack pointer
+  given back); `nontrap`; parameter facts; the verifier (a clean function, six kinds of problems); `legalizeMid` on a
+  function with every mid-only op and fact (same result, no mid-only op or ptr left, facts dropped, frame given back,
+  the over-aligned frame realigned); the SSA builder's ptr zero.
+
+### Why
+- Wrapping evals in one loop after the IR is defined, instead of op by op, makes the poison rule impossible to forget
+  for an op added later, and keeps the op definitions as they were.
+- An object's size on `global.addr` (the design's `{sym, addr}` plus `size`): an eval sees only its attributes, so the
+  size has to be one for `inbounds` to be checked; alias analysis wants it too.
+- `func.addr {func, index}`: `func` is the identity (for devirtualization later), `index` the value (the table slot,
+  which the front end's table layout decides).
+- `compileMid`/`compileRv32Mid`: the backends needed an entry that takes a module of mid and its description instead of
+  bytes; the legalization runs there, so every caller gets it.
+
+### What worked
+- `npx tsc` clean in packages/mid (both configs), apps/wasm, apps/c, tools/bench.
+- packages/mid `npm test`: "ℹ pass 21 ℹ fail 0" in both modes.
+- Spec suites on the interpreter (`node --conditions=ctk-source --stack-size=4000 src/spec/main.ts`, with
+  `verifyMid` on every module): "v1: 18830 passed, 0 failed" and "v2: 52811 passed, 0 failed", in 5 s. The same with
+  `--legalize mid` and with `--rv32`.
+- apps/wasm tests: 256 pass, 1 fail in both modes before the rv32-legalize fix (below); that file alone afterwards:
+  "ℹ pass 10 ℹ fail 0".
+- The spike script 01 runs on apps/wasm/out/test-slots/slots.wasm with the renamed import.
+
+### What didn't work
+- First test run of mid.test.ts: `AssertionError [ERR_ASSERTION]: a[2] is past the 8-byte slot … actual: Trap: out of
+  bounds memory access`: my test was wrong (a[2] is one past the end, which `inbounds` allows, and the stack pointer
+  started at the top of memory, so the store trapped). The test's runtime now starts the stack at 32768 and checks
+  a[2] (allowed) and a[3] (UBError).
+- Same run: `verify-mid: f: 6 problems … operand 0 is untyped`: block parameters made with `b.params` have no type;
+  the tests use `typedParams`, as front ends must (the verifier reports it, which is what it is for).
+- `zsh` does not split `$files` unquoted: my first rename command passed the whole list as one file name ("sed: can't
+  read apps/wasm/src/translate.ts …"); redone with `xargs`.
+- apps/wasm `test/rv32-legalize.test.ts` "every op of wasm-rv32 is legal, or legalized by a pass" failed with the
+  eight mid-only ops: wasm-rv32 copies every op of mid. They are removed by `legalizeMid` before RV32's pipeline, so
+  the test lists them among the replaced ops.
+- The type checker: `is(kind)` narrows a value's type, so `else if (u.is('frame.leave'))` after `u.is('stack.slot')`
+  made `u` `never`; compared `kind` instead. i64 fact checks needed `bigint` parameter types.
+
+### What I learned
+- The toolkit's `extend(name, { eval })` replaces spec fields in place (`Object.assign(op.spec, x)`), which is what
+  lets one loop wrap every eval after the IR is built; `wasm-rv32`, built from `Mid.ops` afterwards, inherits the
+  wrapped evals.
+- The interpreter's spec run is 5 s for both suites: cheap enough to gate the structurizer's round trips on.
+
+### What was tricky to build
+- `inbounds` without boxing pointers: the interpreter keeps the objects it knows per runtime (a WeakMap on the context):
+  static objects sorted by address, stack objects in allocation order (falling addresses), pruned below the stack
+  pointer, so a `setjmp` landing that resets the stack pointer needs no bookkeeping. A base in a known object (or one
+  past its end) must give a result in the same object; when the base is the end of one object and the start of the
+  next, either may hold it.
+- POISON at a terminator: the toolkit's `br` treats any truthy value as true, so a symbol would silently branch; the
+  wrapper on every terminator's control catches it before.
+
+### What warrants a second pair of eyes
+- The poison rule for effect ops is stricter than LLVM's for trapping division: a POISON dividend is UBError here (LLVM:
+  poison). Effects are never speculated, so a program reaching one with POISON already used a violated fact.
+- `noalias` is not checked by the interpreter.
+- Frames in eval are `alloca`s, so a `stack.slot` in a loop allocates on each iteration in eval but has one address
+  after `legalizeMid`. Front ends put slots right after `frame.enter` (as clang puts allocas in the entry block).
+
+### What should be done in the future
+- A `readonly` fact and `align(n)` (§4.9) can use the same known-object table.
+
+### Code review instructions
+- `packages/mid/src/facts.ts`, then ir.ts's `mid-ptr` fragment and the wrapping loop after `Mid`, verify.ts,
+  legalize.ts's `legalizeMid`; `packages/mid/test/mid.test.ts`.
+- `npm test -w packages/mid`; in apps/wasm, `node --conditions=ctk-source --stack-size=4000 src/spec/main.ts` (and
+  `--legalize mid`).
+
+### Technical details
+The semantics in one table (POISON: P; UB: throws `UBError`):
+
+| Where | What happens |
+|---|---|
+| `i32/i64.add/sub/mul/shl {nsw}` | P if the signed result is not representable (shl: shifted-out bits differ from the sign) |
+| `… {nuw}` | P if the unsigned result is not representable |
+| `div_s/div_u/shr_s/shr_u {exact}` | P if a remainder is left or a 1 bit is shifted out (after the op's own trap) |
+| `ptr.add {inbounds}` | P if the base is in a known object (static or a live slot) and the result is not in it or one past its end |
+| `ptr.add {nuw}` | P if u32(p) + u32(off) ≥ 2^32 |
+| load `{nontrap}` | UB where the load would trap |
+| pure op (incl. ptr ops, SIMD, conversions) | P in → P out |
+| `select(a, b, c)` | P if c is P, else the selected operand (P or not) |
+| op with an effect | UB on a P operand |
+| `br`, `switch`, `ret` | UB on a P condition, value or returned value |
+| edge argument | passed into the block parameter |
+| function entry | UB if a `nonnull` parameter is 0 or a `deref(n)` one does not have n bytes in memory |

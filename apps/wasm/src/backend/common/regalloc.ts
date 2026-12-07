@@ -12,7 +12,14 @@
 // Edges pass arguments to block parameters: each (parameter, argument) pair is a coalescing candidate, and the copies
 // that remain are made by the emitter as a parallel copy (edges.ts). Liveness treats an edge's arguments as read at
 // the end of the predecessor and the parameters as written together at the start of the successor, which is where
-// the emitter puts the copies once critical edges with arguments are split (splitCriticalEdges).
+// the emitter puts the copies once critical edges with arguments are split (splitCriticalEdges). An argument without a
+// register class (a constant the emitter rematerializes) is no candidate. The function's own parameters (fn.params)
+// that are read are written together at the start of the entry block, like its block parameters (a machine IR replaces
+// their uses with copies from the argument registers, so for it there are none).
+//
+// A class may be unlimited (target.ts): its K is infinite, so nothing spills and every move whose ends do not
+// interfere is coalesced, and its colors are made as needed. The Wasm emitter (../wasm/locals.ts) allocates Wasm's
+// locals so: one class per value type, the function's parameters precolored to their locals.
 //
 // Spilling rewrites the machine IR: a spilled value is stored to its slot after its definition and reloaded before
 // each use, by new values that cannot be spilled again; then allocation starts over. The result is tk.regs set for
@@ -371,7 +378,7 @@ class Round {
     this.regs = t.classes.flatMap(c => [...c.regs]);
     this.regIndex = new Map(this.regs.map((r, i) => [r, i]));
     this.P = this.regs.length;
-    this.K = new Map(t.classes.map(c => [c.name, c.regs.length]));
+    this.K = new Map(t.classes.map(c => [c.name, c.unlimited ? Infinity : c.regs.length]));
     this.nodeClass = this.regs.map(r => t.classOfReg(r));
     this.nodeValues = this.regs.map(() => []);
     this.nodeOfValue = new Map();
@@ -395,7 +402,7 @@ class Round {
       while (parent.has(r)) r = parent.get(r)!;
       return r;
     };
-    const all = this.fn.values() as AnyValue[];
+    const all = [...(this.fn.params as AnyValue[]).filter(p => p.uses.length), ...(this.fn.values() as AnyValue[])];
     for (const v of all) {
       const k = this.t.info(v).tied;
       if (k === undefined) continue;
@@ -452,7 +459,8 @@ class Round {
     const lp = tk.std.loops(this.fn);
     const index = new Map(this.fn.blocks.map((b, i) => [b, i]));
     this.blocks = this.fn.blocks.map(blk => {
-      const params = (blk.params as AnyValue[]).filter(p => !deadParam(p)).map(p => this.node(p));
+      const own = (blk === this.fn.entry ? [...(this.fn.params as AnyValue[]), ...(blk.params as AnyValue[])] : (blk.params as AnyValue[])) as AnyValue[];
+      const params = own.filter(p => !deadParam(p) && this.t.classOf(p) !== null).map(p => this.node(p));
       const instrs: Instr[] = [];
       const edges: BlockInfo['edges'] = [];
       for (const v of blk.values() as AnyValue[]) {
@@ -471,7 +479,7 @@ class Round {
             const to = index.get(e.block)!;
             const ps = e.block.params as AnyValue[];
             const pairs: [number, number][] = [];
-            e.args.forEach((a, i) => deadParam(ps[i]) || pairs.push([this.node(ps[i]), this.node(a)]));
+            e.args.forEach((a, i) => deadParam(ps[i]) || this.t.classOf(a) === null || pairs.push([this.node(ps[i]), this.node(a)]));
             edges.push({ to, pairs });
           }
       }
@@ -753,6 +761,10 @@ class Round {
       const n = this.selectStack.pop()!;
       this.onStack.delete(n);
       const cls = this.t.classes.find(c => c.name === this.nodeClass[n])!;
+      if (cls.unlimited) {
+        this.colorUnlimited(n, cls.name, cls.regs);
+        continue;
+      }
       const okColors = new Set(cls.regs);
       for (const w of this.adjList[n]) {
         const a = this.getAlias(w);
@@ -777,6 +789,32 @@ class Round {
       this.color[n] = pick ?? first(okColors);
     }
     for (const n of this.coalescedNodes) this.color[n] = this.color[this.getAlias(n)];
+  }
+
+  /**
+   * A color of an unlimited class: a move partner's (biased), else the first of its registers, else the first made
+   * color (`<class>.<n>`), that no neighbor has.
+   */
+  colorUnlimited(n: number, name: string, regs: readonly string[]): void {
+    const taken = new Set<string>();
+    for (const w of this.adjList[n]) {
+      const a = this.getAlias(w);
+      if (this.isPre(a) || this.coloredNodes.has(a)) taken.add(this.color[a]!);
+    }
+    let pick: string | null = null;
+    for (const m of this.moveList[n]) {
+      const [x, y] = this.moves[m];
+      const o = this.getAlias(this.getAlias(x) === n ? y : x);
+      const c = this.isPre(o) || this.coloredNodes.has(o) ? this.color[o] : null;
+      if (c !== null && !taken.has(c)) {
+        pick = c;
+        break;
+      }
+    }
+    pick ??= regs.find(r => !taken.has(r)) ?? null;
+    for (let k = 0; pick === null; k++) if (!taken.has(`${name}.${k}`)) pick = `${name}.${k}`;
+    this.coloredNodes.add(n);
+    this.color[n] = pick;
   }
 
   /** the values of the stuck nodes and of the nodes coalesced into them */

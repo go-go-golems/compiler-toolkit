@@ -12,6 +12,10 @@
 // and removing a parameter removes its argument from each edge. A variable read before any write is zero (Wasm's locals
 // start at zero), made in the entry block when first read.
 //
+// A pass that copies or reroutes blocks of a finished function uses it as an SSA updater (LLVM's SSAUpdater):
+// `SsaBuilder.updater(fn)` starts with every block sealed and every incoming edge known; the pass writes each
+// definition of a value as a variable (`addVar`, `writeVar`) and reads the variable where the value was used.
+//
 // The front end's part of the contract:
 //   - it builds with the toolkit builder `b`, starting in the function's entry block (which is sealed: it has no
 //     predecessors), and makes every other block with `newBlock`;
@@ -21,7 +25,7 @@
 //   - a value it holds across a read may name a parameter removed since as trivial: `resolve(v)` gives what replaced
 //     it.
 
-import type { AnyBuilder, AnyValue, Block as TkBlock } from '@go-go-golems/compiler-toolkit';
+import type { AnyBuilder, AnyValue, Block as TkBlock, Fn } from '@go-go-golems/compiler-toolkit';
 import { typedParams } from './ir.ts';
 import type { MidType } from './ir.ts';
 import { V128_ZERO } from './simd.ts';
@@ -55,7 +59,7 @@ export class SsaBuilder {
   /** Start in the current block of `b`, the function's entry. */
   constructor(b: AnyBuilder, types: readonly MidType[]) {
     this.b = b;
-    this.types = types;
+    this.types = [...types];
     this.entry = b.current;
     this.defs = new Map();
     this.sealed = new Set([this.entry]);
@@ -66,6 +70,28 @@ export class SsaBuilder {
     this.fwd = new Map();
     this.zero = new Map();
     this.nblocks = 0;
+  }
+
+  /**
+   * An SSA updater over a function whose blocks and edges are made: every block sealed, its incoming edges known.
+   * Its variables are added with addVar.
+   */
+  static updater(fn: Fn<any>): SsaBuilder {
+    const s = new SsaBuilder(fn.builder(fn.entry) as unknown as AnyBuilder, []);
+    for (const blk of fn.blocks) {
+      s.incoming.set(blk, []);
+      s.sealed.add(blk);
+    }
+    for (const blk of fn.blocks) {
+      const t = blk.terminator as Value | null;
+      if (t?.targets) t.edges.forEach((e: { block: Block }, k: number) => s.incoming.get(e.block)!.push({ t, k }));
+    }
+    return s;
+  }
+  /** a new variable of type t: its number */
+  addVar(t: MidType): number {
+    (this.types as MidType[]).push(t);
+    return this.types.length - 1;
   }
 
   /** what a value stands for now: itself, or what replaced it if it was a parameter removed as trivial */

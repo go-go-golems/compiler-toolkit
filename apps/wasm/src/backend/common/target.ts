@@ -11,6 +11,11 @@ export interface RegClass {
   regs: readonly string[];
   /** a register of the class that is never allocated, for the emitter's parallel copies (cycle breaking) */
   scratch: string;
+  /**
+   * as many registers as the function needs (Wasm's locals): `regs` are those values may be precolored to, and the
+   * allocator makes more, named `<class>.<n>`, so it never spills; it coalesces every move whose ends do not interfere
+   */
+  unlimited?: boolean;
 }
 
 /** the register constraints of one instruction (one value of the machine IR) */

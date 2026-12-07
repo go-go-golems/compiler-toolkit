@@ -316,6 +316,20 @@ function access(v: V): V | true | null {
 }
 
 /** the integer rules (fold has been tried) */
+/**
+ * x is a block parameter and `next` its argument on some edge into x's block: next is x's value for the next iteration
+ * of a loop (`j - 1` for `j`). `(x + a) + b` then stays as it is: folded to `x + (a + b)` it would keep x live past next,
+ * so both are live on the back edge, which then copies (quicksort's `j + 1` after its `do j--; while (…)` loop folded
+ * to the previous j; phase 4b). Computing the sum from next costs the same instruction.
+ */
+function carriedStep(x: V, next: V): boolean {
+  if (x.kind !== 'arg') return false;
+  const B = x.block as AnyBlock;
+  const j = (B.params as V[]).indexOf(x);
+  for (const P of B.preds as AnyBlock[]) for (const e of edgesOf(P.terminator as V | null)) if (e.block === B && e.args[j] === next) return true;
+  return false;
+}
+
 function arith(v: V): V | null {
   const k = v.kind;
   const w = k.slice(0, 3);
@@ -355,7 +369,7 @@ function arith(v: V): V | null {
   switch (op) {
     case 'add':
       if (ky === 0n) return x;
-      if (ky !== null && x.kind === k && intOf(x.args[1] as V) !== null) {
+      if (ky !== null && x.kind === k && intOf(x.args[1] as V) !== null && !carriedStep(x.args[0] as V, x)) {
         const a = intOf(x.args[1] as V)!;
         const s = a + ky;
         const nsw = !!(v.attrs.nsw && x.attrs.nsw && fitsSigned(w, s));

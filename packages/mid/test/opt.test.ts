@@ -537,6 +537,37 @@ test('sr: a scan `do i++; while (v[i] < x)` walks a pointer; a loop that also co
   }
 });
 
+test('simplify: `(j - 1) + 1` after a `do j--; while (…)` loop is not folded to the previous j (both would be live on the back edge)', () => {
+  // f(v, j0, x): do j--; while (v[j] > x); return j + 1   — and g: the same sum in straight code folds
+  const mod = module(
+    {
+      name: 'f', params: ['ptr', 'i32', 'i32'], results: ['i32'],
+      body: (b, v, j0, x) => {
+        const head = b.block('head'), exit = b.block('exit');
+        const [j] = typedParams(b, head, ['i32']);
+        b.jump(head.to(j0)).at(head);
+        const j1 = b['i32.add'](j, b['i32.const'](-1));
+        const at = b['ptr.add'](v, b['i32.shl'](j1, b['i32.const'](2)), { inbounds: true });
+        b.br(b['i32.gt_u'](b['i32.load'](at, { offset: 0, align: 2 }), x), head.to(j1), exit.to()).at(exit);
+        b.ret(b['i32.add'](j1, b['i32.const'](1)));
+      },
+    },
+    {
+      name: 'g', params: ['i32'], results: ['i32'],
+      body: (b, x) => void b.ret(b['i32.add'](b['i32.add'](x, b['i32.const'](-1)), b['i32.const'](1))),
+    },
+  );
+  const opt = mod.clone() as ReturnType<typeof module>;
+  simplifyFunction(opt.fn('f') as any);
+  simplifyFunction(opt.fn('g') as any);
+  opt.apply(tk.seq(tk.std.verifySSA, verifyMid));
+  const exit = (opt.fn('f') as any).blocks.find((blk: any) => blk.name === 'exit');
+  const r = exit.terminator.args[0] as V;
+  assert.equal(r.kind, 'i32.add');
+  assert.notEqual((r.args[0] as V).kind, 'arg', 'the sum reads the loop\'s next j, not its previous one');
+  assert.equal((opt.fn('g') as any).entry.terminator.args[0].kind, 'param');
+});
+
 // ------------------------------------------------------------------ selects
 
 test('simplify: a diamond of a few pure values becomes selects; a branch with a hint stays', () => {

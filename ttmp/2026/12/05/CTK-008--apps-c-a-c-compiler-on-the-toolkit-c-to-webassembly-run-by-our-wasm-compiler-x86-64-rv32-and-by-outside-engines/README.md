@@ -29,5 +29,6 @@ These scripts stay as the record of how this ticket worked; `tools/bench` replac
   clang's checksums) and `run --builds ctkc,…`.
 - `20-bench-images.ts` (RV32 images of the benchmarks): `tools/bench/bench.ts run --engines p4model --builds ours,ctkc`
   on the P4 cycle model; `22-board-bench.ts` (the board itself) has no replacement: the board runs are apps/wasm/p4's.
-- `11-corpus.ts`, `12-c-testsuite.ts`, `13-gcc-torture.ts` are still the corpus runners of `tools/uu/gates.sh`
-  (CTK-016 removed their wazero engine and made `$CTK_THIRD_PARTY` their default corpus location).
+- `11-corpus.ts`, `12-c-testsuite.ts`, `13-gcc-torture.ts` moved into the repository (CTK-017, `git mv`): they are
+  `apps/c/corpus/corpus.ts`, `c-testsuite.ts` and `gcc-torture.ts`, the corpus suites of `tools/gate` (CTK-016 had
+  removed their wazero engine and made `$CTK_THIRD_PARTY` their default corpus location).

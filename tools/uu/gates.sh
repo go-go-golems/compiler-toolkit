@@ -89,10 +89,11 @@ if has corpora; then
   b=$!
   wait $a || fail "c-testsuite (exit; $out/c-testsuite.log)"
   wait $b || fail "torture (exit; $out/torture.log)"
-  for c in c-testsuite torture; do
-    awk -v c="$c" '/^(interp|native|rv32emu): [0-9]+ pass/ { e = substr($1, 1, length($1) - 1); print c "/" e, $2, "-" }' "$out/$c.log" >> "$res"
-    echo "$c: $(grep -E '^(interp|native|rv32emu): [0-9]+ pass' "$out/$c.log" | cut -d' ' -f1-3 | paste -sd';')"
-  done
+  awk '/^(interp|native|rv32emu): [0-9]+ pass/ { e = substr($1, 1, length($1) - 1); print "c-testsuite/" e, $2, "-" }' "$out/c-testsuite.log" >> "$res"
+  echo "c-testsuite: $(grep -E '^(interp|native|rv32emu): [0-9]+ pass' "$out/c-testsuite.log" | cut -d' ' -f1-3 | paste -sd';')"
+  # torture counts passes plus the tests of its known-UB list that raised UBError; a stale entry is a failure
+  awk '/^counted (interp|native|rv32emu): [0-9]+ stale [0-9]+/ { e = substr($2, 1, length($2) - 1); print "torture/" e, $3, $5 }' "$out/torture.log" >> "$res"
+  echo "torture: $(grep -E '^counted (interp|native|rv32emu): ' "$out/torture.log" | cut -d' ' -f2- | paste -sd';')"
   [ -n "${KEEP:-}" ] || rm -rf "$out/ct-work" "$out/gt-work"
 fi
 

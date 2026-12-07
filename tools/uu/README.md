@@ -74,7 +74,8 @@ record the clock and the interference of each round itself; `tools/bench` does.
 `gates.sh` is the gate of a change (AGENTS.md: correctness, on every target the change touches). It runs in the synced
 copy and logs into `~/ctk-uu/gates/NAME/`; `results.txt` holds one `KEY PASSED FAILED` line per suite and engine, and
 `gates.expected` the counts they must reach (`spec/rv32-emu/v2 52811`, `torture/native 1455`, …). A key fails when it
-passes fewer than expected or fails any; `npm test` and the benchmark check must exit 0. The corpora (c-testsuite,
+passes fewer than expected or fails any (torture counts passes plus its known-UB tests that raised UBError, and fails
+a stale entry: CTK-008's `13-gcc-torture.ts`, `KNOWN_UB`); `npm test` and the benchmark check must exit 0. The corpora (c-testsuite,
 `gcc.c-torture/execute`) are read from `$CTK_THIRD_PARTY`: `SYNC_THIRD_PARTY=1` copies them from the laptop's
 `_third_party`. The real-world campaign is a stage of its own, run only when named (`gates.sh realworld`).
 

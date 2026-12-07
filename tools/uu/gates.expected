@@ -21,6 +21,8 @@ spec/rt-rv32-emu/v2 52811
 c-testsuite/interp 216
 c-testsuite/native 217
 c-testsuite/rv32emu 217
+# torture: passes plus the tests of 13-gcc-torture.ts's KNOWN_UB that end in a UBError on that engine (7 on the
+# interpreter, each with its UBSan message or C11 clause); a listed test that does not is stale, counted as failed
 torture/interp 1455
 torture/native 1455
 torture/rv32emu 1455

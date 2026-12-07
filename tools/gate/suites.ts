@@ -169,14 +169,25 @@ const benchSuite: Suite = {
 // ------------------------------------------------------------------ the real-world ladder (coverage)
 
 /** per project: the cores its runs keep busy (the harness runs at most 4 at once), its minutes on uu, and the counts it
- * must keep, per engine (`ref` is the reference build). Unmeasured projects run with the defaults and no minimum. */
-const REALWORLD: Record<string, { jobs?: number; minutes?: number; expect?: Record<string, number> }> = {};
+ * must keep, per engine (`ref` is the reference build: lua and lua-T have none, clang's setjmp; two of Embench's fail to
+ * build with it). Measured on uu with other agents' gates beside it (run gate-20261207-021449-bf23, b1ca179): the same
+ * counts as CTK-011's last runs. A project without an entry runs with the defaults and no minimum. */
+const REALWORLD: Record<string, { jobs?: number; minutes?: number; expect?: Record<string, number> }> = {
+  cjson: { minutes: 3.2, expect: { interp: 22, native: 22, rv32emu: 22, ref: 22 } },
+  coremark: { minutes: 1.3, expect: { interp: 5, native: 5, rv32emu: 5, ref: 5 } },
+  embench: { minutes: 1.3, expect: { interp: 19, native: 19, rv32emu: 19, ref: 17 } },
+  lua: { minutes: 34, expect: { interp: 33, native: 8, rv32emu: 33, ref: 5 } },
+  quickjs: { minutes: 25, expect: { interp: 8, native: 8, rv32emu: 8, ref: 8 } },
+  sqlite: { minutes: 31, expect: { interp: 3, native: 4, rv32emu: 4, ref: 5 } },
+  zlib: { minutes: 5.7, expect: { interp: 6, native: 7, rv32emu: 6, ref: 7 } },
+};
 
 const REALWORLD_DIR = new URL('../../apps/c/realworld/', import.meta.url);
 
 /** apps/c/realworld: pinned releases of real C projects built by ctk-c, run on three engines and the reference build;
  * one suite per project (apps/c/realworld/<name>/manifest.json), one record per engine. Opt-in (`--with realworld`):
- * the ladder's runs take hours of CPU. Its failing runs are its known gaps; the pass counts are the gate. */
+ * about 400 core-minutes, 35 minutes on uu's 12 cores (Lua alone 34 on 4). Its failing runs are its known gaps; the
+ * pass counts are the gate. */
 const realworldSuites: Suite[] = readdirSync(REALWORLD_DIR)
   .filter(d => existsSync(new URL(`${d}/manifest.json`, REALWORLD_DIR)))
   .sort()

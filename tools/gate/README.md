@@ -7,7 +7,7 @@ npm run gate                      # quick: on the laptop, what a change reaches 
 npm run gate -- affected          # the suites a change reaches, on their hosts (uu for x86-64, bling for AArch64)
 npm run gate -- full              # every suite on every host: what a pull request needs
 npm run gate -- full --md -       # … and a Markdown block for the diary or the pull request
-npm run gate -- full --with realworld          # the real-world ladder too (opt-in: hours of CPU)
+npm run gate -- full --with realworld          # the real-world ladder too (opt-in: about 35 minutes on uu)
 npm run gate -- full --hosts uu --suites spec  # some suites, on some hosts
 npm run gate -- full --dry-run    # what would run where
 ```

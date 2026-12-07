@@ -407,6 +407,16 @@ function readFileSyncText(f: string): string {
 }
 
 async function main(): Promise<number> {
+  const pluginCommands = ['test', 'checkpoint', 'integrate', 'pr', 'diagnose', 'plan', 'status', 'list', 'describe', 'use', 'run'];
+  if (pluginCommands.includes(process.argv[2] ?? '')) {
+    const stop = () => { interrupted = true; for (const a of agents) a.end(); };
+    process.on('SIGINT', stop);
+    process.on('SIGTERM', stop);
+    // The experimental SDK is intentionally JavaScript, not part of the TS build.
+    const modulePath = './plugins/driver.mjs';
+    const { pluginMain } = await import(modulePath);
+    return pluginMain(REPO, process.argv.slice(2), runGate);
+  }
   let o: ReturnType<typeof parseArgs>;
   try {
     o = parseArgs(process.argv.slice(2));

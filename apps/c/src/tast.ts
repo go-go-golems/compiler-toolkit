@@ -11,6 +11,8 @@ export interface FnAttrs {
   importModule: string | null;
   importName: string | null;
   visibility: string | null;
+  /** noinline or noipa: the optimizer copies no call of it into its caller (mid's inliner, meta.noinline) */
+  noinline: boolean;
 }
 
 export interface Sym {

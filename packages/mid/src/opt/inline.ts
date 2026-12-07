@@ -7,6 +7,7 @@
 // pass:
 //
 //   - replaces a call to a small function (at most `maxCallee` values) that is not recursive by a copy of the callee;
+//     never a call to a function marked `meta.noinline` (C's noinline and noipa attributes);
 //   - replaces a function's calls to itself (direct recursion, at most MAX_SELF values) by copies of its body as it was
 //     before (`selfLevels` levels: 1 inlines one level of the recursion per copy, each further level the copies' own
 //     calls; a binary recursion with 3 makes about an eighth of its calls).
@@ -185,7 +186,7 @@ export function inlineCalls(ir: Module<any>, opts: InlineOptions = {}): InlineSt
     for (const c of sites) {
       const g = byIndex.get(c.attrs.func)!;
       const self = g === f;
-      if (self ? selfLevels < 1 : recursive.has(g)) continue;
+      if (g.meta.noinline || (self ? selfLevels < 1 : recursive.has(g))) continue;
       const n = self ? n0 : sizes.get(g)!;
       if (self ? n > MAX_SELF : n > maxCallee) continue;
       if (grown + n > maxCaller) continue;

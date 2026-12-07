@@ -174,6 +174,18 @@ test('const objects: pointers to const may change, the objects themselves may no
     c(src);
 });
 
+test('noinline and noipa reach the optimizer: their calls are not inlined; a plain small function is', () => {
+  const r = c(`
+    __attribute__((noinline)) static int three(void) { return 3; }
+    [[gnu::noipa]] static int twice(int x) { return 2 * x; }
+    static int four(void) { return 4; }
+    int main(void) { return three() + twice(5) + four(); }`);
+  assert.equal(run(r.program).code, 17);
+  const ir = r.program.ir;
+  const called = ir.fn('main').values('call').map((v: any) => ir.meta.fnNames[v.attrs.func]);
+  assert.deepEqual([...called].sort(), ['three', 'twice']);
+});
+
 test('provenance: values trace back to their C line', () => {
   // the lowering's output (-O0): the optimizer would fold x * 7
   const r = c('int main(void) {\n  int x = 6;\n  return x * 7;\n}', { optimize: false });

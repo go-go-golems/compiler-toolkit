@@ -371,3 +371,82 @@ addresses and split constants in offsets"; 5022921 — the merge; the GVN fix in
 ### Technical details
 - `CTK_OPT_SKIP=licm CTK_OPT_FUNCS=652-653 node … realworld/realworld.ts all quickjs --engines native --offline
   --no-reference` reproduces the bug on a tree without the GVN fix.
+
+## Step 5: The native-only baseline gate; an inliner order bug on RV32; strength reduction
+
+The baseline gate the coordinator asked for (`npm run gate -- full`, native only, no `--with`) ran on 4fc1303 in
+5 min 16 s. Every spec, corpus, real-world (both ladders) and bench suite passed on uu and bling, QuickJS natively
+8/8 with its reference 8/8; it failed on two things: apps/c's test count (173, expected at least main's 248) and one
+apps/wasm test on both hosts, the spec suite's endianness module through RV32 legalization, an inliner bug of ccfc3e7.
+Both fixed in 1f2ac98, together with strength reduction (sr.ts), which closes quicksort's last gap to main.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1 and Step 4 (the coordinator's "run `npm run gate -- full` as your baseline").
+**Assistant interpretation:** baseline the merged tree with the native-only gate; fix what fails; go on with the passes.
+**Inferred user intent:** a green gate on the branch, and the optimizer at least as fast as main.
+**Commit (code):** 1f2ac98 — "CTK-015 phase 4a: strength reduction on mid (sr.ts); the inliner copies in reverse
+postorder; selects up to 4 values a side"
+
+### What I did
+- Gate on 4fc1303: `gate full: FAIL: 35 jobs on uu, bling, 83 records, 433333 passed, 9312 skipped, 8 failing verdicts;
+  5 min 16 s; tree 3b31746c55f1 (HEAD 4fc1303)` (`various/mid4-baselines/gate-4fc1303.{out,md}`). Passed: spec/native,
+  spec/native-checked, spec/rt-native (v1 18830, v2 52811) on both hosts; corpus/c-testsuite/native 218 (2 known
+  failures), corpus/torture/native 1455 (189 known failures, 57 skipped); bench 13 builds × 13 on both hosts;
+  realworld and realworld-rt native for cJSON 22, CoreMark 5, Embench 19 (ref 17, 2 known), Lua 8 (ref 5, 30 known),
+  QuickJS 8 (ref 8), SQLite 4 (ref 5), zlib 7.
+- The failures: `test/apps/c/checks-off on uu: 173 passed, expected at least 248` (×2: phase 3 removed rules.test.ts,
+  75 tests of the tree passes' rewrite rules; the expectation is now 173, and packages/mid's 38 with opt.test.ts), and
+  `✖ spec through rv32 legalization: v1 endianness` with `endianness:1 module: endianness.0.wasm: %3 (i32.add) belongs to
+  another function, i32_store_little` on uu and bling. Reproduced locally; it fails on 35a7b02 and 360f008 too (checked
+  by checking out their packages/mid/src), so the rewrite of inline.ts in ccfc3e7. Cause: inlineCalls makes every
+  copy of a function's calls before wiring any, each placed after its call's block, so the second call's copy ends up
+  before the first's continuation, which defines the second call's argument; the copy is valid SSA, but copying that
+  function again in block order took the argument before its definition (main copied from the translator's original
+  bodies). Fix: a snapshot is the reachable blocks in reverse postorder, and an inlined function is laid out so. Test:
+  opt.test.ts "inline: a callee that had two calls inlined is copied whole" (fails with the old order).
+- sr.ts (strength reduction, see its header): addresses `X + (i << k)` of an induction variable walked as a pointer the
+  loop header carries, only where the loop reads i nowhere else (main's rule: a counted loop keeps its index for the
+  bounds-check ranges, the vectorizer and the unroller). quicksort's scans: `lea ecx, [rcx + 4]; mov esi, DWORD PTR
+  [r15 + rcx]` as on main. Test: opt.test.ts "sr: a scan … walks a pointer; a loop that also compares i keeps its
+  index" (fails when the back edge's step is not shifted).
+- if-conversion up to 4 pure values a side: quicksort's whole median of three is branch-free (main: 5 cmov; ours
+  setb/test/cmovne, the shared comparisons kept in registers). Test: "simplify: a diamond of a few pure values becomes
+  selects; a branch with a hint stays".
+- Locally on 1f2ac98: packages/mid 38/38, apps/c 173/173, apps/wasm 262/262, tools/gate 32/32; QuickJS 8/8, SQLite
+  4/4, Lua 8/8 natively (`realworld.ts all quickjs sqlite lua --engines native --offline --no-reference`).
+- The gate on 1f2ac98: `gate full: PASS: 35 jobs on uu, bling, 85 records, 433863 passed, 9314 skipped; 5 min 23 s;
+  tree ce06539948ee (HEAD 1f2ac98)` (`various/mid4-baselines/gate-1f2ac98.{out,md}`).
+- Started on uu: kernel timing of 4fc1303 (mid4-k2), real-world timing of 1f2ac98 (mid4-p1), and Csmith on 1f2ac98
+  natively (mid4-cs2: seeds 41000–41399, two parts of 4 jobs; script 18 now runs native only unless ENGINES or
+  RV32_EVERY say otherwise).
+
+### Why
+- Counts: a minimum is a floor against losing tests by accident; these were removed on purpose with the code they
+  tested.
+
+### What worked
+- The native-only gate: 5 minutes for everything but the interpreter and the emulator.
+
+### What didn't work
+- N/A beyond the two failures above.
+
+### What I learned
+- Copying code by walking `fn.blocks` assumes the layout is a dominance order; after inlining it is not. Every copy
+  (inline, TRE's peel) now walks reverse postorder.
+
+### What was tricky to build
+- sr's use check: an index may feed only the addresses, the back edge at its own position, and edges that leave the
+  loop; a terminator's own operands (a branch condition) count as reads.
+
+### What warrants a second pair of eyes
+- sr runs on every loop that qualifies, so a pointer per (X, k) costs a register through the loop (at most 4 per loop).
+
+### What should be done in the future
+- Time it; the real-world programs next.
+
+### Code review instructions
+- `git show 1f2ac98`; `packages/mid/src/opt/sr.ts`; `packages/mid/test/opt.test.ts`.
+
+### Technical details
+- `node --conditions=ctk-source --stack-size=4000 --test --test-name-pattern=endianness test/rv32-spec.test.ts` in
+  apps/wasm reproduces the inliner bug on a tree before 1f2ac98.

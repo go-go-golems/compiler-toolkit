@@ -266,7 +266,7 @@ export async function runGate(o: GateOptions): Promise<Run> {
     }
   let changed: string[] | undefined = o.changed;
   if (!changed && o.tier !== 'full' && git) changed = changedFiles(o.repo, o.base ?? 'origin/main');
-  const aff = changed && o.tier !== 'full' ? affectedBy(readWorkspaces(o.repo), changed, git ? ticketReaders(o.repo) : new Map()) : null;
+  const aff = changed && o.tier !== 'full' ? affectedBy(readWorkspaces(o.repo), changed, git ? ticketReaders(o.repo) : null) : null;
   const sel = select(suites, { tier: o.tier, affected: aff, only: o.only, with: o.with, hostOf: hostMap(o.tier, hosts, o.hostNames) });
   const id = `${basename(o.repo).replace(/[^\w-]+/g, '_')}-${stamp(started)}-${Math.random().toString(16).slice(2, 6)}`;
   const outDir = o.out ?? join(o.repo, 'tools/gate/out');

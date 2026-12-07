@@ -100,8 +100,9 @@ export interface Affected {
   tickets: string[];
 }
 
-/** what a set of changed files affects; `readers` names, per ticket folder, the files outside ttmp/ that name it */
-export function affected(ws: Workspace[], files: string[], readers: Map<string, string[]> = new Map()): Affected {
+/** what a set of changed files affects; `readers` names, per ticket folder, the files outside ttmp/ that name it (null:
+ * unknown, outside a git checkout, so a ticket folder's file affects everything) */
+export function affected(ws: Workspace[], files: string[], readers: Map<string, string[]> | null = new Map()): Affected {
   const direct = new Set<string>();
   const docs = new Set<string>();
   const outside: string[] = [];
@@ -110,7 +111,11 @@ export function affected(ws: Workspace[], files: string[], readers: Map<string, 
   const wsOf = (f: string) => byDepth.find(x => f.startsWith(`${x.dir}/`));
   for (const f of files) {
     if (f.startsWith('ttmp/')) {
-      const named = readers.get(ticketOf(f) ?? '') ?? [];
+      if (!readers && ticketOf(f)) {
+        outside.push(`${f} (no git checkout: which code reads ticket folders is unknown)`);
+        continue;
+      }
+      const named = readers?.get(ticketOf(f) ?? '') ?? [];
       if (named.length) tickets.push(`${f} (named in ${named.join(', ')})`);
       for (const r of named) {
         const w = wsOf(r);

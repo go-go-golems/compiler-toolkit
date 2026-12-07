@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { hostMap } from '../gate.ts';
 import { HOSTS } from '../hosts.ts';
+import { isGit } from '../cache.ts';
 import { affected, matches, select, ticketOf, ticketReaders } from '../select.ts';
 import type { Workspace } from '../select.ts';
 import { SUITES } from '../suites.ts';
@@ -50,6 +51,9 @@ test('affected: documents reach their own tests, ticket files the code that name
   assert.deepEqual([sorted(t.direct), t.all], [['apps/typed'], false]);
   assert.match(t.tickets[0]!, /named in apps\/typed\/test\/readme.test.ts/);
   assert.equal(affected(WS, ['ttmp/2001/01/01/XYZ-8--x/scripts/12.ts'], readers).all, true);
+  // outside a git checkout nobody knows who reads a ticket folder: everything
+  assert.equal(affected(WS, [ctk3], null).all, true);
+  assert.equal(affected(WS, ['ttmp/notes.md'], null).all, false);
   const all = affected(WS, ['package-lock.json', 'apps/typed/src/a.ts']);
   assert.equal(all.all, true);
   assert.deepEqual(all.outside, ['package-lock.json']);
@@ -95,8 +99,8 @@ test('tiers: affected follows the workspaces; quick tests what changed and type-
   assert.ok(matches('spec/native-checked', 'spec') && matches('corpus/torture/interp', 'corpus/*/interp') && !matches('spec2', 'spec'));
 });
 
-test('this repository: the ticket script that apps/query\'s README test runs reaches apps/query', () => {
-  const repo = new URL('../../..', import.meta.url).pathname;
+const repo = new URL('../../..', import.meta.url).pathname;
+test('this repository: the ticket script that apps/query\'s README test runs reaches apps/query', { skip: !isGit(repo) && 'not a git checkout (a gate copy)' }, () => {
   const readers = ticketReaders(repo);
   const ctk3 = [...readers.keys()].find(k => k.endsWith('/CTK-003--'));
   assert.ok(ctk3, 'apps/query/test/readme.test.ts names the CTK-003 folder');

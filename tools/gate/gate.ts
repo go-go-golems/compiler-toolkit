@@ -243,7 +243,7 @@ async function driveHost(o: GateOptions, id: string, host: Host, suites: Suite[]
         ms: 0,
         log: join(hostDir, 'logs', `${fileName(s.name)}.log`),
         records: null,
-        error: hr.error ? `not run: ${hr.error}` : 'the agent did not report it',
+        error: hr.error ?? 'the agent did not report it',
       },
   );
   return { hr, results: out };

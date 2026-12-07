@@ -153,7 +153,7 @@ test('an unreachable host fails its jobs, saying so', async () => {
   const run = await gate([fake('ok', 'ok')], host({ name: 'far', ssh: 'nobody@gate-test.invalid', root: '~/gate-test' }));
   assert.equal(run.verdict, 'fail');
   assert.match(run.hosts[0]!.error!, /far unreachable, or the copy failed .*Could not resolve hostname gate-test.invalid/);
-  assert.match(failures(run, 'ok').join('\n'), /not run: far unreachable/);
+  assert.match(failures(run, 'ok').join('\n'), /^ok on far: not run: far unreachable/);
   assert.match(summary(run), /HOST {3}far: far unreachable/);
 });
 

@@ -328,7 +328,7 @@ test('volatile and restrict stay on types; a volatile local lives in the frame, 
   assert.equal(run(r.program).code, 5);
   // optimized (f inlined into main): every access to i stays
   const o = c(src).program;
-  const vol = (k: string) => o.ir.fn('main').values(k).filter((v: any) => v.attrs.volatile).length;
+  const vol = (k: string) => (o.ir.fn('main') as any).values(k).filter((v: any) => v.attrs.volatile).length;
   assert.deepEqual([vol('i32.load'), vol('i32.store')], [2, 2]);
   assert.equal(run(o).code, 5);
   const fn = r.unit.funcs.find(g => g.sym.name === 'f')!;

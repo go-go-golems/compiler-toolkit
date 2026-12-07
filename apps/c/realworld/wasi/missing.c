@@ -1,11 +1,12 @@
 /* wasi/missing.c — what wasi-libc declares and leaves undefined that the real-world projects' WASI ports call, as
    ctk-c and the clang reference build compile them: mkstemp and tmpfile (Lua's os.tmpname and io.tmpfile, QuickJS's
-   std.tmpfile) and system (Lua's os.execute). wasi-libc is ctk-c's C library since CTK-018, and the reference's; WASI
-   has no temporary directory and no shell. A run's directory is its "/", so a temporary file is a new file there:
-   mkstemp replaces the template's XXXXXX with a number and creates the file with O_EXCL (the next number when one
-   exists); tmpfile is such a file, opened "w+" and unlinked at once, as POSIX's is. system says there is no command
-   processor (C11 7.22.4.8: system(NULL) is 0), and fails with ENOSYS when given a command. Until CTK-018 ctk-c's own
-   library had tmpfile and system. Listed in each manifest that uses it. */
+   std.tmpfile) and system (Lua's os.execute; Doom's i_system.c, which asks whether zenity is there). wasi-libc is
+   ctk-c's C library since CTK-018, and the reference's; WASI has no temporary directory and no shell. A run's
+   directory is its "/", so a temporary file is a new file there: mkstemp replaces the template's XXXXXX with a
+   number and creates the file with O_EXCL (the next number when one exists); tmpfile is such a file, opened "w+" and
+   unlinked at once, as POSIX's is. system says there is no command processor (C11 7.22.4.8: system(NULL) is 0), and
+   fails with ENOSYS when given a command. Until CTK-018 ctk-c's own library had tmpfile and system. Listed in each
+   manifest that uses it. */
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>

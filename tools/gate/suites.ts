@@ -231,6 +231,9 @@ const REALWORLD: Record<string, { minutes?: Record<string, number>; expect?: Rec
   // so the interpreter, which checks C's facts, runs them all (CTK-015 phase 3)
   coremark: { minutes: { native: 0.2, interp: 0.2, rv32emu: 0.3 }, expect: { interp: 5, native: 5, rv32emu: 5, ref: 5 } },
   // ref 19 since CTK-018: the reference links compiler-rt's builtins, so aha-mont64 and cubic (__multi3) build
+  // CTK-019: the eight Freedoom timedemos, each judged by gcc's frame digest; the reference runs one more (the 300-frame
+  // run for the slow engines, which ours runs only on interp and rv32emu); since CTK-018 on wasi-libc
+  doom: { minutes: { native: 1.5 }, expect: { native: 8, ref: 9 } },
   embench: { minutes: { native: 0.2, interp: 0.6, rv32emu: 0.5 }, expect: { interp: 19, native: 19, rv32emu: 19, ref: 19 } },
   lua: { minutes: { native: 0.6, interp: 28, rv32emu: 11 }, expect: { interp: 33, native: 8, rv32emu: 33, ref: 5 } },
   quickjs: { minutes: { native: 0.4, interp: 15, rv32emu: 20 }, expect: { interp: 8, native: 8, rv32emu: 8, ref: 8 } },

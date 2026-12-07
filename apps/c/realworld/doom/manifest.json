@@ -111,7 +111,8 @@
     "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/i_input.c",
     "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/i_video.c",
     "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/doomgeneric.c",
-    "ours:doomgeneric_ctk_headless.c"
+    "ours:doomgeneric_ctk_headless.c",
+    "ours:../wasi/missing.c"
    ],
    "runs": [
     {
@@ -542,6 +543,10 @@
   {
    "what": "ours:doomgeneric_ctk_headless.c, I_VideoBuffer: our layer clears Doom's screen buffer before the first frame",
    "why": "I_InitGraphics Z_Mallocs I_VideoBuffer without clearing it, and the timedemo's first screen wipe melts from it: its first 28 frames showed zone leftovers (texture bytes, zone headers with pointers), different from run to run of the same gcc build under ASLR"
+  },
+  {
+   "what": "ours:../wasi/missing.c (shared with Lua and QuickJS) defines system: no command processor, so a command fails with ENOSYS",
+   "why": "wasi-libc (ctk-c's C library since CTK-018, and the reference build's) declares system and defines none: WASI has no shell. i_system.c calls it for its zenity error box (I_Error, unless -nogui is given, calls ZenityErrorBox, whose ZenityAvailable runs `system(\"/usr/bin/zenity --help …\")`; failing, it reads as no zenity, and the box is skipped); the link failed with `undefined reference to 'system'` (ctk-c) and `rust-lld: error: … undefined symbol: system` (the reference). With it the eight demos' digests equal gcc's, natively and on V8"
   }
  ]
 }

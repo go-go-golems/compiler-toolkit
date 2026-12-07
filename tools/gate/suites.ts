@@ -235,7 +235,7 @@ const benchSuite: Suite = {
  * 2026-12-07), and the counts it must keep, per engine (`ref` is the reference build, which runs with the native suite:
  * lua and lua-T have none, clang's setjmp). The counts are CTK-011's last runs'.
  * A project without an entry runs with the defaults and no minimum. */
-const REALWORLD: Record<string, { minutes?: Record<string, number>; expect?: Record<string, number> }> = {
+const REALWORLD: Record<string, { minutes?: Record<string, number>; expect?: Record<string, number>; timeout?: number }> = {
   cjson: { minutes: { native: 0.4, interp: 1, rv32emu: 1 }, expect: { interp: 22, native: 22, rv32emu: 22, ref: 22 } },
   // CoreMark (-fwrapv-pointer) and Embench (-fwrapv; huffbench also -fwrapv-pointer) compiled as their authors intend,
   // so the interpreter, which checks C's facts, runs them all (CTK-015 phase 3)
@@ -253,7 +253,9 @@ const REALWORLD: Record<string, { minutes?: Record<string, number>; expect?: Rec
   // programs, whose reference fails (tuktest's setjmp: clang's exception-handling tag section, as Lua's); chibicc's
   // assembler text for its tests, its sources, -E and a workload
   chibicc: { minutes: { native: 1 }, expect: { native: 52, ref: 52 } },
-  xz: { minutes: { native: 10 }, expect: { native: 20, ref: 4 } },
+  // xz's round-trip suite compiles liblzma 19 times through the structurizer (lzma_decode alone about 40 s natively):
+  // 14 min on a busy uu (gate affected, 5f9895c), over 20 under a full gate beside Csmith; hence its own timeout
+  xz: { minutes: { native: 12 }, expect: { native: 20, ref: 4 }, timeout: 45 },
   zstd: { minutes: { native: 7 }, expect: { native: 14, ref: 14 } },
 };
 
@@ -288,7 +290,7 @@ const realworld = (roundtrip: boolean) => (name: string): Suite[] => {
       arch: ['x64'],
       jobs: engine === 'native' ? 2 : 4,
       minutes: r.minutes?.[engine] ?? (engine === 'native' ? 1 : 10),
-      timeout: engine === 'native' ? 20 : 150,
+      timeout: r.timeout ?? (engine === 'native' ? 20 : 150),
       workspaces: ['apps/c'],
       data: [extraction, WASI_LIBC, ...(engine === 'native' ? [COMPILER_RT] : [])],
       expect: Object.fromEntries(Object.entries(r.expect ?? {}).filter(([k]) => keys.includes(k)).map(([k, n]) => [`${name}/${k}`, at(n)])),

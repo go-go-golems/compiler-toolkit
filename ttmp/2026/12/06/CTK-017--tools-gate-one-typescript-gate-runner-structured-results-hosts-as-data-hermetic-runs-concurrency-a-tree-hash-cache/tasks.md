@@ -9,5 +9,5 @@
 - [x] Tiers: quick, affected (workspace graph, conservative), full
 - [x] Output: summary table, run JSON, --md block; exit status
 - [x] Tests: unit tests, fault injection with fake runners, an end-to-end quick run
-- [ ] Prove parity: same counts as gates.sh and bling's suite on the same tree; faults fail with clear messages
+- [x] Prove parity: same counts as gates.sh and bling's suite on the same tree; faults fail with clear messages
 - [ ] Switch-over after CTK-015 phases 2 and 3 merge: delete tools/uu/{gates.sh,gates.expected,sync.sh}; update AGENTS.md, tools/uu/README.md, READMEs

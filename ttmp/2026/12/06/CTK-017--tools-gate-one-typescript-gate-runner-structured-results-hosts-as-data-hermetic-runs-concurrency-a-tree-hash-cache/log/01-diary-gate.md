@@ -440,3 +440,124 @@ N/A
 | bling | bench check: cells equal to clang | 130 | 130 | equal |
 
 26 counts, 0 differ
+
+## Step 6: The affected rule for documents and ticket folders was a false green
+
+While collecting affected-selection examples I looked for code that reads `ttmp/`, to see whether the cache could
+leave ticket folders out of its key. It found `apps/query/test/readme.test.ts`, which runs a CTK-003 ticket script
+that checks `apps/query/README.md` against the code. So the design's rule ("`ttmp/` and `*.md` select nothing") let
+a stale README or a changed checker pass `quick` and `affected`. Fixed in 51bb180, the design deviated from on purpose.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** The affected tier must be conservative: no false greens.
+**Inferred user intent:** see Step 1.
+**Commit (code):** 51bb180 — "CTK-017: affected selection reaches the tests that read documents and ticket scripts"
+
+### What I did
+- `git grep -n "ttmp" -- apps packages tools ':!*.md'`: apps/query/test/readme.test.ts (runs
+  `ttmp/2026/12/05/CTK-003--*/scripts/03-readme-blocks.mjs`, which reads `apps/query/README.md`), packages/rv32's
+  generated cycle tables and apps/wasm's bench results (name CTK-007 scripts), tools/uu/gates.sh (CTK-008), comments.
+- select.ts: a Markdown file in a workspace reaches that workspace's own tests (node-test suites only, not its
+  dependents, not the corpora); a file in a ticket folder `ttmp/YYYY/MM/DD/ID--` reaches the workspaces whose
+  non-Markdown files name that folder (`git grep --untracked -I -o --null -E` at selection time), everything when a
+  file outside the workspaces names it; other ticket files reach nothing. The gate logs which file named it.
+- The examples in the gate's tests first used real ticket paths (CTK-003, CTK-008, CTK-017), which made every CTK-017
+  diary edit select test/tools/gate; they now use IDs that do not exist (`XYZ-3`).
+- A test on this repository: the CTK-003 folder is named by apps/query's README test and reaches apps/query.
+
+### Why
+A wrong impact graph is a source of false greens (the design's own words); this one was in the design.
+
+### What worked
+- `affected --changed apps/query/README.md --dry-run` → `test/apps/query` only; the CTK-003 script → `test/apps/query`
+  (named in apps/query/test/readme.test.ts); a CTK-017 diary file → nothing; a CTK-008 script → everything (named in
+  tools/uu/gates.sh, until the switch deletes it). 29 gate tests pass.
+
+### What didn't work
+- `node --test test/select.test.ts` after the first edit: `test/select.test.ts(97,53): error TS1005: ',' expected.`
+  (an apostrophe in a test title); escaped.
+
+### What I learned
+The cache stays keyed by the whole tree, as designed ("this exact tree already passed"): a diary commit after a full
+pass misses it. Narrowing the key with the same rules would make a wrong rule a false green twice over.
+
+### What was tricky to build
+N/A
+
+### What warrants a second pair of eyes
+Reading files whose path is built at run time (not written out) is not seen by the `git grep`; only `full` is
+immune. CTK-007 is named by packages/rv32 and apps/wasm data, so edits in that old ticket reach most suites.
+
+### What should be done in the future
+N/A
+
+### Code review instructions
+`tools/gate/select.ts` (`ticketReaders`, `affected`, `ownTests` in `select`), `test/select.test.ts`.
+
+### Technical details
+N/A
+
+## Step 7: The first clean timing; every job on whole cores of its own
+
+With uu quiet (phase 3's gates done), the full tier ran in 10 min 10 s with the run pinned to the first hardware
+thread of the 12 throughput cores: better than the old 13 min 12 s on uu plus 3 min 47 s on bling, short of the
+design's ~7. The job times showed why: every job's helper threads (GC, clang, node:test's workers) competed inside one
+12-thread mask, so each ran well below its speed alone. A host now lists its cores, each with its hardware threads;
+the budget is their number, and each job runs under `taskset` on as many whole cores as it is wide.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** The design's goal: a full run in about 7 minutes, within uu's budget of 12.
+**Inferred user intent:** Fast, trustworthy checks.
+**Commit (code):** f1a0c14 — "CTK-017: every job on whole cores of its own; slots are a count"; b1ca179 — "CTK-017: the
+real-world ladder as one suite per project"
+
+### What I did
+- `node tools/gate/gate.ts full --no-cache` on 5fa7ae3 (tree 8c163644e06a), uu quiet (load 4.76 falling), slot CPUs
+  0-11: "gate full: PASS: 26 jobs on uu, bling, 57 records, 508553 passed, 10969 skipped; 10 min 10 s". bling ended at
+  2 min 52 s. The jobs on uu against the split measurement (24 threads, three corpora at once): c-testsuite/rv32emu
+  3 min 21 s (80 s), c-testsuite/native 1 min 33 s (44 s), torture/native 3 min 27 s (2 min 37 s), torture/rv32emu
+  7 min 54 s (6 min 18 s). The jobs' declared widths sum to about 115 job-minutes: on 12 threads, 9.6 min at best.
+- f1a0c14: `Host.cores` (uu: `'0,16'` … `'11,27'`; bling and the laptop: `'0'` … `'3'`) and `Host.slots` a count
+  (uu 2). `Cores` in lock.ts hands each job as many cores as it is wide, least loaded first, from an offset by slot
+  (the second run on uu starts at core 6); the agent pins itself to all of them and runs each job as
+  `taskset -c <its CPUs> …`; the job's log names them (`#gate on CPUs 0,16,1,17`). node:test's concurrency follows
+  the job's CPUs, so a test job keeps to its width as well. A gate run inside another's job does not pin.
+- Laptop quick, the same change as before: 16 s (8 s before): a width-2 test job now runs node:test one file at a time.
+- b1ca179: the ladder as one suite per project manifest (`realworld/<project>`, `all <project>`), keys unchanged.
+  The single suite had "about 20 minutes" in the README: invented; the CTK-011 diaries show SQLite's runs at 357–504 s
+  each on rv32emu and Lua's 27 suite files at 49–219 s each per engine, with the harness's 4 jobs at most.
+
+### Why
+The budget ("uu 12", "about 8–12 jobs per agent") is about how much of uu one agent keeps busy; one thread per core
+counted as a CPU wasted the siblings and slowed every job.
+
+### What worked
+`taskset -c` as the job's argv prefix keeps the process group (taskset execs the command). 30 gate tests pass,
+among them `Cores` (exclusive while the budget holds, offsets, wrapping, least-loaded sharing beyond it).
+
+### What didn't work
+- `Cores` first used constructor parameter properties: not erasable syntax (tsconfig erasableSyntaxOnly); plain fields.
+- My first `Cores` test expected `'0,1'` where the least-loaded rule gives `'1,2'` (the code was right).
+- Twice an apostrophe in a single-quoted test title (`error TS1005: ',' expected.`).
+
+### What I learned
+uu's load is seldom quiet now: phase 3 (mid3), mid2 and a timed run (`mid2-rt-kernels`) started while I waited, so the
+timing with whole cores waits for a quiet moment.
+
+### What was tricky to build
+N/A
+
+### What warrants a second pair of eyes
+Two runs at once on uu now share cores (each job pinned; the kernel shares a core's two threads between two runs'
+jobs) instead of having disjoint CPU masks.
+
+### What should be done in the future
+N/A
+
+### Code review instructions
+`tools/gate/lock.ts` (`Cores`), `agent.ts` (step 3 and `runOne`), `hosts.ts`, `test/lock.test.ts`.
+
+### Technical details
+N/A

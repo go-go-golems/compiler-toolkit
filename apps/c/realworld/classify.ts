@@ -10,7 +10,7 @@
 //                             (C's signed overflow, pointer arithmetic out of its object, …): the program's undefined
 //                             behaviour, or a wrong fact of ctk-c's
 //   timeout                   the run did not end in time
-//   engine error              the engine could not run the module (apps/wasm's backends failed, a host crashed)
+//   engine error              the engine could not run the module (the backends failed, a host crashed)
 //   reference build failed    the oracle could not be built (clang refused the project as we configured it)
 
 export type FailClass =

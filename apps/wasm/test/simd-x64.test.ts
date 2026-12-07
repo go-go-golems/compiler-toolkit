@@ -19,8 +19,8 @@ import { runScript } from '../src/spec/runner.ts';
 import type { JsonValue } from '../src/spec/runner.ts';
 import { runScriptNative } from '../src/spec/native.ts';
 import { buildHost } from '../src/native/build.ts';
-import { compileWasm } from '../src/backend/compile.ts';
-import { shufflePlan } from '../src/backend/x64/simd.ts';
+import { compileWasm } from '../src/compile.ts';
+import { shufflePlan } from '@go-go-golems/ctk-backend';
 import { I, simd, uleb, v128const, wasm } from './asm.ts';
 import type { FuncDef, ModuleDef, TypeName } from './asm.ts';
 

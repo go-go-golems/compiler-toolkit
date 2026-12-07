@@ -20,3 +20,10 @@ ttmp/**/.docmgr-operations/
 
 # apps/c: native builds (the runtime, the WASI host, compiled programs)
 apps/c/out/
+
+# apps/gb: ROMs and save games are copyrighted or personal and never enter git, anywhere in the tree (they live outside
+# the repository: apps/gb/tools/roms.mjs); `roms` ignores a roms/ directory or a link of that name
+*.gb
+*.gbc
+*.sav
+roms

@@ -18,7 +18,7 @@ import { WASM1, WASM2, funcTypeText, funcTypes, f32bits, f64bits, formatF32, for
 import type { ValType, WasmModule, V128 } from '@go-go-golems/ctk-mid';
 import { compile, instantiate } from './runtime.ts';
 import { spectest } from './spec/runner.ts';
-import { compileWasm } from './backend/compile.ts';
+import { compileWasm } from './compile.ts';
 import { writeFileSync } from 'node:fs';
 
 function usage(): never {

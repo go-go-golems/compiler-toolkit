@@ -1,7 +1,7 @@
 /* wasmrt.c — the runtime and loader of CTK-007's RV32 backend on the P4 (phase R3): it loads a code image made by
- * apps/wasm/src/backend/rv32/compile.ts (compileRv32Image), relocates it, instantiates it from the image's JSON
- * metadata and runs its exports. The contract is reference/02-the-rv32-runtime-abi.md; backend/rv32/emu.ts is the same
- * runtime on the host's emulator, and this file follows it function by function.
+ * apps/wasm/src/rv32/compile.ts (compileRv32Image), relocates it, instantiates it from the image's JSON
+ * metadata and runs its exports. The contract is reference/02-the-rv32-runtime-abi.md; packages/backend/src/rv32/emu.ts
+ * is the same runtime on the host's emulator, and this file follows it function by function.
  *
  * Where things live:
  *   code          a 1 MiB PSRAM arena mapped a second time with esp_mmu_map (exec.c's executable alias); images are
@@ -71,7 +71,7 @@
 #include "freertos/task.h"
 #include "p4.h"
 
-/* ------------------------------------------------------------------ the ABI (apps/wasm/src/backend/rv32/abi.ts) */
+/* ------------------------------------------------------------------ the ABI (packages/backend/src/rv32/abi.ts) */
 enum { CTX_MEMBASE, CTX_MEMSIZE, CTX_MEMLIMIT, CTX_MEMORY, CTX_INSTANCE, CTX_STACKLIMIT, CTX_HEADER_BYTES = 32 };
 enum { FO_CODE, FO_CTX, FO_TYPEID, FO_ARRAY, FO_INSTANCE, FO_TYPE, FO_BYTES = 24 };
 enum { TB_ELEMS, TB_SIZE, TB_MAX, TB_BYTES = 16 };
@@ -727,7 +727,7 @@ static const struct {
     SYM(__ctkw_data_drop), SYM(__ctkw_table_get), SYM(__ctkw_table_set), SYM(__ctkw_table_size),
     SYM(__ctkw_table_grow), SYM(__ctkw_table_fill), SYM(__ctkw_table_copy), SYM(__ctkw_table_init),
     SYM(__ctkw_elem_drop),
-    /* helpers (apps/wasm/src/rv32/helpers.ts): libgcc (on the P4 mostly its ROM copy) and newlib's libm */
+    /* helpers (packages/backend/src/rv32/legal/helpers.ts): libgcc (on the P4 mostly its ROM copy) and newlib's libm */
     SYM(__divdi3), SYM(__udivdi3), SYM(__moddi3), SYM(__umoddi3), SYM(__clzsi2), SYM(__ctzsi2), SYM(__popcountsi2),
     SYM(__adddf3), SYM(__subdf3), SYM(__muldf3), SYM(__divdf3), SYM(__eqdf2), SYM(__nedf2), SYM(__ltdf2),
     SYM(__ledf2), SYM(__gtdf2), SYM(__gedf2), SYM(__unorddf2), SYM(__extendsfdf2), SYM(__truncdfsf2), SYM(__fixdfsi),

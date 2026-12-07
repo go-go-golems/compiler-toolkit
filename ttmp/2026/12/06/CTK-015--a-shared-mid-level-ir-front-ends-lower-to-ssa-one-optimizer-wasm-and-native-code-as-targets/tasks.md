@@ -11,5 +11,7 @@
 - [ ] 4: native path by default for C; backends to packages/backend; passes of design §7.2 in order, measured on uu
   - [x] 4a: the passes on mid (simplify, inline, tre, gvn, licm, sr, dead functions), ctk-c at main's speed: kernels 1.181 = main's 1.181, programs 1.526 vs main's 1.922 (log/06)
   - [x] 4b: the backend items of log/06's Step 8 (loop alignment, cmov conditions, spills, shrink-wrapping, select heuristic), the optimizer items of doomgeneric (whole-program alias rule, speculative LICM, unswitching, scalar promotion, memset idiom), RV32 static addresses: kernels ctkc 1.120 (base 1.160), programs 1.423 (4a 1.526), Doom on the P4 12.47 ms against gcc's 9.57 (base 15.02) (log/08); backends to packages/backend not done
+  - [x] 4-backend: backends to packages/backend (CTK-021, @go-go-golems/ctk-backend: x64, a64, rv32 with its legalization, the wasm structurizer; 4074 spec modules byte-identical on every target)
+  - [ ] 4c: the loop vectorizer on ctk-c's shapes and reductions (matmul, jacobi2d), RV32 rematerialization of the static-data base and promotion's spills, AArch64 timing
 - [ ] 5: retire wtree's optimizer and the basic-block scheme
 - [ ] 6: Typed onto mid; delete Typed's RV32 backend

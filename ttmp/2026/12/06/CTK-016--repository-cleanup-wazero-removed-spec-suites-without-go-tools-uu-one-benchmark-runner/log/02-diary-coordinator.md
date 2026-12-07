@@ -416,3 +416,38 @@ our backend's; the programs' "before" was phase 4a's run, not a same-run base; t
 ### Remaining requirements and next action
 - Push 9b89800 and this step.
 - A reply on the review thread needs the user's yes.
+
+## Step 9: PR #19 (CTK-021 and CTK-022 as one PR) opened; gb-riscv32 archived; the review's two findings fixed
+
+The user answered "1. archive 2. one PR". I merged origin/main (0985c71, PR #18) and `ctk-021/backend-package` into
+`ctk-022/gb-app`. The one conflict was the gate's workspace allow-list in `tools/gate/test/select.test.ts`, where each
+side added an entry; I kept both. The full gate passed: `gate full: PASS: 43 jobs on uu, bling, 97 records, 434196
+passed, 9316 skipped; 7 min 10 s; tree 64b245c00f30 (HEAD ce2e1ee)`. I opened
+https://github.com/go-go-golems/compiler-toolkit/pull/19. Then, with the user's "yes" to closing it with a pointer, I
+closed go-go-golems/gb-riscv32 PR #1, which had been imported with its history, and archived the repository. The user
+then said "address code review issues"; both findings are fixed in 6bbb6cc.
+
+### Evidence and commits
+- **P2, ROM0 remapping.**
+  - **The bug:** under MBC1 mode 1, a ROM of more than 32 banks maps bank `(hi<<5)&mask` at 0x0000-0x3FFF. The
+    specializer folded bank 0's bytes there. I reproduced it with `residualOf` on a 1 MB synthetic ROM: `ld a,(0x0200)`
+    in bank 33 gave `{"s":"set","name":"A","e":{"k":"const","w":8,"v":165}}`, bank 0's byte. After the fix it gives a
+    load.
+  - **The test:** `tests/compiler/rom0.test.ts` has 2 tests, and both fail without the fix.
+  - **Our games are unchanged:** they are 64-512 KB, so their ROM0 can't be remapped. `npm run golden` gives
+    synthetic 0 differ, sml 265, metroid2 521 and sml2 942 regions, 0 differ.
+- **P1, the pinned-bytes gate.** `compile.test.ts` now checks discovery, one entry per block, and encoding. The pinned
+  rows moved into `npm run golden`.
+- **Tests:** apps/gb has 13 in each mode, and its gate minimum is 13.
+- **Gate:** `gate affected: PASS: 5 jobs on uu, 6 records, 60 passed, 1 skipped; 2 min 22 s; tree be26250ad82d (HEAD
+  6bbb6cc)`.
+- **CI:** the `gb-firmware` job passed on its first GitHub run (3 min 35 s).
+
+### Noteworthy decisions or failures
+- `residualOf` is exported for the test.
+- ROM0 code now reads its own ROM0 bank instead of bank 0. For banks ≤ 32 this changes nothing, because rom0_bank is
+  always 0 there.
+
+### Remaining requirements and next action
+- Reply on the two review threads once the user says yes.
+- The vault report agent for PR #19 is running.

@@ -32,6 +32,7 @@ in the commit that lowers it.
 | `spec/native`, `spec/native-checked`, `spec/rt-native` | the WebAssembly spec suites v1 and v2 compiled by the machine's own backend, plain, with bounds checks, and round-tripped through mid first | x64 and arm64 |
 | `spec/interp`, `spec/rv32`, `spec/rv32-emu`, `spec/rt-interp`, `spec/rt-rv32-emu` | the same on the interpreter, through the RV32 legalization (on the interpreter), on the RV32 emulator, and round-tripped; **on request** | x64 |
 | `corpus/c-testsuite/<engine>`, `corpus/torture/<engine>` | c-testsuite and GCC's torture tests compiled by ctk-c (`apps/c/corpus`); `native` by default, `interp` and `rv32emu` on request | x64 |
+| `gb/cpu-test`, `gb/pie-test`, `gb/image-check` | apps/gb: the interpreter against the SM83 specification, the P4's PIE renderer emulated, and each game's code image placed by the C loader against direct encoding (needs the ROMs, `gb-roms` under `$CTK_THIRD_PARTY`) | x64 |
 | `bench` | `tools/bench check`: every build of every kernel against clang's checksum | x64 and arm64 |
 | `realworld/<project>/<engine>`, `realworld-rt/<project>/<engine>` | the real-world ladder (`apps/c/realworld`), one suite per project's manifest and engine, the native one with the reference build; `realworld-rt`: the programs emitted as Wasm (the structurizer) and run from that; `native` by default (about 3 minutes for the ladder), `interp` and `rv32emu` on request (35) | x64 |
 

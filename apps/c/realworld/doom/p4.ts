@@ -6,10 +6,10 @@
 //     -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;../../../c/realworld/doom/p4/sdkconfig.doom" build
 //   idf.py -B build-doom (the same -D options) -p PORT app-flash
 //
-// Take the board lease first (gb-riscv32's tools/board-lock.sh acquire <role>); one process on the port at a time.
+// Take the board lease first (apps/gb/tools/board-lock.sh acquire <role>); one process on the port at a time.
 //
 //   node --conditions=ctk-source --stack-size=4000 apps/c/realworld/doom/p4.ts build
-//        the playable module (build.ts) compiled by apps/wasm's RV32 backend: apps/c/out/doom/doom.rv32.img and .json
+//        the playable module (build.ts) compiled by ctk-backend's RV32 backend: apps/c/out/doom/doom.rv32.img and .json
 //   … p4.ts put [--iwad freedoom2.wad] [--baud 4000000]
 //        the WAD and the image to the SD card's /sd/doom (skipped when the card has the same bytes)
 //   … p4.ts play [--iwad freedoom2.wad] [--sync | --no-lcd] [--lcd-hz N] [--watch SECONDS] [DOOM ARG…]
@@ -27,7 +27,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { crc32 } from 'node:zlib';
-import { compileRv32Mid } from '@go-go-golems/ctk-wasm/rv32';
+import { compileRv32Mid } from '@go-go-golems/ctk-backend/rv32';
 import { loadProject } from '../manifest.ts';
 import { readProgram } from '../../src/midfile.ts';
 import { buildDoom, DEFAULT_OUT } from './build.ts';

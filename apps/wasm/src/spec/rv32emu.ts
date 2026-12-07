@@ -1,5 +1,5 @@
 // spec/rv32emu.ts — the spec scripts on RV32 code: every module of a script compiled to an RV32 code image
-// (backend/rv32/compile.ts), instantiated by the emulator runtime (backend/rv32/emu.ts) on packages/rv32's emulator,
+// (rv32/compile.ts), instantiated by the emulator runtime (ctk-backend/rv32's EmuRuntime) on packages/rv32's emulator,
 // one machine per script. Values are compared bit for bit, as the native engine does, except v128 results: those lane
 // by lane, with the NaN classes of the expectation (`v128Matches`, as the interpreter's runner does). A v128 crosses the
 // host boundary as one 128-bit integer, byte 0 the lowest (the emulator runtime splits it into the four words of the
@@ -7,9 +7,9 @@
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { compileRv32Image } from '../backend/rv32/compile.ts';
-import { EmuRuntime, LinkError32, Trap32 } from '../backend/rv32/emu.ts';
-import type { Extern32, Instance32 } from '../backend/rv32/emu.ts';
+import { compileRv32Image } from '../rv32/compile.ts';
+import { EmuRuntime, LinkError32, Trap32 } from '@go-go-golems/ctk-backend/rv32';
+import type { Extern32, Instance32 } from '@go-go-golems/ctk-backend/rv32';
 import { CompileError, UnsupportedError, v128 } from '@go-go-golems/ctk-mid';
 import type { V128 } from '@go-go-golems/ctk-mid';
 import { FEATURES, messageMatches, parseValue, specDir, v128Matches } from './runner.ts';

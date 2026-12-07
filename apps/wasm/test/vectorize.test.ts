@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { compile } from '../src/runtime.ts';
-import { compileWasm } from '../src/backend/compile.ts';
+import { compileWasm } from '../src/compile.ts';
 import { vectorizeFn } from '@go-go-golems/ctk-mid';
 import type { VectorizeDecision } from '@go-go-golems/ctk-mid';
 import { I, wasm } from './asm.ts';

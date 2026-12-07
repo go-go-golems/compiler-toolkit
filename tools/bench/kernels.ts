@@ -23,11 +23,11 @@ import type { Benchmark } from '../../apps/wasm/bench/benchmarks.ts';
 import { p4Benchmarks, p4Defines } from '../../apps/wasm/bench/p4.ts';
 import { benchDir, build as buildBase, findTools, nativeCflags, run, toolVersions, warnings, wasmCflags, wasmLdflags } from '../../apps/wasm/bench/build.ts';
 import { buildRuntime, compileToSo } from '../../apps/wasm/src/native/build.ts';
-import { compileRv32Image, compileRv32Mid } from '../../apps/wasm/src/backend/rv32/compile.ts';
-import { EmuRuntime, P4_LAYOUT } from '../../apps/wasm/src/backend/rv32/emu.ts';
-import type { EmuLayout } from '../../apps/wasm/src/backend/rv32/emu.ts';
+import { compileRv32Image } from '../../apps/wasm/src/rv32/compile.ts';
+import { EmuRuntime, P4_LAYOUT, compileRv32Mid } from '@go-go-golems/ctk-backend/rv32';
+import type { EmuLayout } from '@go-go-golems/ctk-backend/rv32';
 import { compile as ctkc, wasmBinary } from '../../apps/c/src/index.ts';
-import { roundTrip } from '../../apps/wasm/src/backend/wasm/pipeline.ts';
+import { roundTrip } from '../../apps/wasm/src/compile.ts';
 import { fileResolver } from '../../apps/c/src/resolve.ts';
 import { readProgram, writeProgram } from '../../apps/c/src/midfile.ts';
 import type { MidProgram } from '../../apps/c/src/lower.ts';
@@ -45,7 +45,7 @@ export interface KernelBuild {
   /** our backend's options: explicit bounds checks; the loop vectorizer off */
   checked?: boolean;
   vectorize?: boolean;
-  /** the module after Wasm → mid → Wasm first (the structurizer's round trip, apps/wasm/src/backend/wasm) */
+  /** the module after Wasm → mid → Wasm first (the structurizer's round trip, packages/backend/src/wasm) */
   roundtrip?: boolean;
 }
 

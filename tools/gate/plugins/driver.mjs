@@ -137,7 +137,7 @@ export function context(repo,catalog,task,state,base) {
     changed, affected:async since=>affected(readWorkspaces(repo),await changed(since),ticketReaders(repo)),
     git:Object.freeze({changedFiles:async ({since='merge-base'}={})=>(await changed(since)).map(path=>({path,exists:existsSync(join(repo,path))}))}),
     history:Object.freeze({latest:request=>state.history?.[typeof request==='string'?request:request.id]}),
-    fs:Object.freeze({readJSON:path=>JSON.parse(readFileSync(join(repo,safePath(repo,path)),'utf8')))}),
+    fs:Object.freeze({readJSON:path=>JSON.parse(readFileSync(join(repo,safePath(repo,path)),'utf8'))}),
     workspace:Object.freeze({ownerOf:path=>readWorkspaces(repo).sort((a,b)=>b.dir.length-a.dir.length).find(w=>path.startsWith(w.dir+'/'))?.dir}),
   });
 }
@@ -180,7 +180,7 @@ export async function pluginMain(repo,argv,runGate) {
   if(!task)throw Error('unknown task '+name);
   const statePath=join(dir,digest(task.id)+'.json');
   const state=existsSync(statePath)?JSON.parse(readFileSync(statePath,'utf8')):{history:{},events:{}};
-  if(command==='status'){ print({task:name,...state,currentTree:treeInfo(repo).hash});return 0; }
+  if(command==='status'){ const currentTree=treeInfo(repo).hash; print({task:name,...state,events:Object.fromEntries(Object.entries(state.events).map(([k,v])=>[k,{...v,stale:v.snapshot!==currentTree}])),currentTree});return 0; }
   const event=opts.event??(eventNames.includes(command)?command:'test');
   const ctx=context(repo,catalog,task,state,opts.base);
   const plan=await planTask(registry,task,event,ctx);

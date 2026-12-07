@@ -96,7 +96,7 @@ Games are listed in `games.json` (key, title, ROM file name, start keys for trai
 | command | needs | checks |
 |---|---|---|
 | `npm run check` | node | the type check (`tsc`, against the toolkit's sources) |
-| `npm test` | node, cc | the type check, then the compiler on a synthetic program (pinned machine code), liveness, the checked inputs, the image writer and loader (every relocation kind, refusals); with the toolkit's checks off and on |
+| `npm test` | node, cc | the type check, then the compiler on a synthetic program (its blocks found, compiled and encoded), MBC1 ROM0 remapping, liveness, the checked inputs, the image writer and loader (every relocation kind, refusals); with the toolkit's checks off and on |
 | `make cpu-test` | node, cc | the interpreter against the SM83 specification |
 | `make pie-test` | cc | the P4's PIE renderer, its SIMD operations emulated, against the reference renderer on random spans |
 | `npm run golden` | ROMs | every region of every game against `tests/golden/` (size and CRC, with and without RVC): a diagnostic of which regions' code changed, not a gate |

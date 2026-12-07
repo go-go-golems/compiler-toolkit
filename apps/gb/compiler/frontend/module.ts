@@ -67,6 +67,16 @@ const MACHINE_BANK0 = S.defineMachine({
   locations: SPEC.machine.locations,
   bus: SPEC.machine.bus.map((r) => (r.name === 'romx' ? { ...r, read: 'shared' } : { ...r })),
 });
+// MBC1 mode 1 maps bank (hi << 5) & mask at 0x0000-0x3FFF (runtime/gb_core.c): with more than 32 banks (a ROM over
+// 512 KB) that can be a bank other than 0, so code in a switchable bank must not fold its 0x0000-0x3FFF reads either
+// (PR #19 review). Code at 0x0000-0x3FFF is compiled per ROM0 bank (gb_run.c looks it up by rom0_bank) and folds its own.
+const MACHINE_BANKED_ROM0_REMAPS = S.defineMachine({
+  name: `${SPEC.machine.name}-rom0-remaps`,
+  locations: SPEC.machine.locations,
+  bus: SPEC.machine.bus.map((r) => (r.name === 'rom0' ? { ...r, read: 'shared' } : { ...r })),
+});
+/** whether MBC1 can map a bank other than 0 at 0x0000-0x3FFF: more than 32 banks */
+export const rom0Remaps = (rom: Uint8Array) => rom.length > 32 * 0x4000;
 
 // the guest registers kept in locals (location name -> gb_t field, width in bits)
 const REGS: Readonly<Partial<Record<string, readonly [RegField, BIR.Width]>>> = { A: ['a', 8], B: ['b', 8], C: ['c', 8], D: ['d', 8], E: ['e', 8], H: ['h', 8], L: ['l', 8],
@@ -86,9 +96,11 @@ function needsResyncCheck(d: Insn) {
   return true;
 }
 
-function residualOf(rom: Uint8Array, bank: number, pc: number, d: Insn | undefined): readonly S.Stmt[] {
-  const read = (a: number) => (a < 0x4000 ? rom[a] : rom[(bank * 0x4000 + (a - 0x4000)) % rom.length]);
-  const machine = pc < 0x4000 ? MACHINE_BANK0 : MACHINE_BANKED;
+export function residualOf(rom: Uint8Array, bank: number, pc: number, d: Insn | undefined): readonly S.Stmt[] {
+  // `bank` is the bank mapped where pc is: ROM0's for pc < 0x4000, the switchable one's above
+  const read = (a: number) =>
+    a < 0x4000 ? rom[((pc < 0x4000 ? bank * 0x4000 : 0) + a) % rom.length] : rom[(bank * 0x4000 + (a - 0x4000)) % rom.length];
+  const machine = pc < 0x4000 ? MACHINE_BANK0 : rom0Remaps(rom) ? MACHINE_BANKED_ROM0_REMAPS : MACHINE_BANKED;
   const r = specializeBlock(machine, { read, bank }, pc, { maxInstrs: 1 });
   if (!r || r.instrs.length !== 1) throw new Error(`specializer: no instruction at ${bank}:${pc.toString(16)}`);
   // the two descriptions must agree on length and time (make cpu-test checks the semantics; this checks the pairing)

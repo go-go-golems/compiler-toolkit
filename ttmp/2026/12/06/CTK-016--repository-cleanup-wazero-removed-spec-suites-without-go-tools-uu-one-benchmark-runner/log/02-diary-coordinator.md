@@ -197,3 +197,104 @@ node's. Run without the pipe, it was 1, with a stack trace, which led to the one
 - After it merges, phase 3 merges main, switches to `npm run gate`, and ports phase 2's round-trip suites into
   `tools/gate/suites.ts`.
 - A vault report for PR #15 is being written.
+
+## Step 4: #15 merged; phase 4a, CTK-018 (wasi-libc) and CTK-019 (Doom) started; CTK-020 designed
+
+The user merged PR #15 (`tools/gate`, 6ebc821). Phase 4a (`ctk-015/p4a-passes`) merged main and ported phases 2 and
+3's gate additions into `tools/gate/suites.ts`. Phase 3 finished (b4d5a61, diary only): its final gates passed on
+37eb0e8, torture 1448 + 7 listed undefined behaviour on the interpreter, 1455 on native and rv32emu. Two tickets
+started on the user's request ("ok, new docmgr ticket + design-doc + worktree + subagent for Option A. …", "and also
+start doom in another"):
+- CTK-018: the design is f398270, on `ctk-018/wasi-libc`.
+- CTK-019: the ticket is b67018b, on `ctk-019/doom`. Its agent wrote its own design, 51745ba.
+
+Both branches start from 37eb0e8. CTK-020 (the gate as a client of one scheduler on uu) is a design only, 3fc32b9 on
+this branch: "Create design doc, but don't implement, we'll do that another day."
+
+### Evidence and commits
+- f398270, b67018b, 51745ba, 3fc32b9.
+- Phase 3's report: c-testsuite 217/218/218, torture as above, CoreMark 5/5 and Embench 19/19 on every engine.
+
+### Noteworthy decisions or failures
+The user, on load: "do agents still run too many tests? like for doom, we shouldn't need all that much, right?"
+Two agents were running the same 35-minute real-world ladder on nearly the same tree. Phase 3's round-trip ladder was
+stopped; the Doom and libc agents' gates were narrowed. AGENTS.md gained "How much to run" (bbdf7d8) after "can you
+make that part of agents.md? so we don't get stuck again". A push and PR of it was refused by the permission
+classifier; the user then said "let them ride a long", so it goes out with the phases 2+3+4a PR.
+
+### Remaining requirements and next action
+Phase 4a's passes, then one PR for phases 2+3+4a carrying this branch's documents.
+
+## Step 5: Native only by default: the gate's engines, and the real-world ladder in 3 minutes instead of 35
+
+The user asked why the full gate's ladders took so long ("what are both 35-minute ladders? 35?? so we still have to
+wait 40 minutes?"). Then they decided: "skip the rv32 emulator and interpreter unless explicitly requested", and
+"native only by default". I made the change on `ctk-017/native-default` (512c33e, from phase 4a's 35a7b02) and ran
+the native ladders on uu through the gate. They took 3 min 39 s. The run also found that phase 4a's new optimizer
+breaks QuickJS natively.
+
+### Prompt Context
+**User prompt (verbatim):** "skip the rv32 emulator and interpreter unless explicitly requested." and, while I worked,
+"native only by default"
+**Assistant interpretation:** Every gate suite on the interpreter or the RV32 emulator runs only when asked for; the
+harness and corpus scripts default to native; agents stop running those engines.
+**Inferred user intent:** Gate runs measured in minutes; the slow engines kept for when they are needed.
+**Commit (code):** 512c33e — "tools/gate, apps/c: native only by default; the interpreter and the RV32 emulator on
+request"
+
+### What I did
+- **`Suite.engine`** on every spec, corpus and real-world suite.
+- **`select.ts`:** `ON_REQUEST = ['interp', 'rv32emu']`. A suite on one of them runs only with `--engines`, or its
+  exact name in `--suites`. A run logs how many it left out.
+- **The ladders:** one suite per project and engine. The native one runs the reference build; the others pass
+  `--no-reference`. The native ones are now in the affected and full tiers.
+- **Defaults:** realworld.ts, c-testsuite.ts and gcc-torture.ts default to native.
+- **Docs and tests:** the gate's README, apps/c's README and AGENTS.md (57d7bac, this branch). The tier test was
+  rewritten.
+- **Agents:** phase 4a, Doom and libc were told, and phase 4a stopped its run of the full ladders on all engines.
+
+### Why
+The interpreter's and the emulator's runs were 35 of a full gate's roughly 45 minutes. The native ladder's runs take
+seconds per program.
+
+### What worked
+- **Tests:** tools/gate 32/32 in the worktree; apps/c type-checks.
+- **Dry run of full:** 30 suites on uu and 5 on bling, with "native only: 37 suites on interp and rv32emu not run".
+  With `--engines interp,rv32emu`: 67 on uu.
+- **The run on uu** (gate-native-20261207-053444-dc71): 14 jobs, 3 min 39 s. Every native and reference count as
+  expected except QuickJS.
+
+### What didn't work
+- **QuickJS native:** `realworld/quickjs/native` and `realworld-rt/quickjs/native` both "3 passed, expected at least
+  8; 5 failed". `hello`, `test_language`, `test_builtin` and `test_std_wasi` end in "wasm trap: out of bounds memory
+  access"; `test_bigint` in an assert with a wrong value. The reference build is 8/8; phase 3's ladder (2150868) had
+  native 8/8.
+- **The cause:** phase 4a's optimizer (ccfc3e7), whose ladder had not run. Reported to it, with the log path and a
+  one-minute reproduction.
+- **My first version of the test's slow-suite check** matched `test/packages/rv32` (a name ending in `rv32`). It now
+  reads the suites' `engine`.
+
+### What I learned
+The engines were the ladder's whole cost: native build plus runs is under a minute per project.
+
+### What was tricky to build
+- **Exactly what asks for a slow engine.** A prefix such as `--suites corpus/torture` takes only the native suite. An
+  exact name or `--engines` asks for the others.
+- **`--with realworld`** still parses, so existing commands keep working.
+
+### What warrants a second pair of eyes
+- **What runs by default now:** undefined behaviour is no longer detected by default, nor is RV32 code run before the
+  board. The README says when to ask for them.
+- **Minute estimates:** the native ones are mine, from phase 3's results.
+
+### What should be done in the future
+- Set the native ladders' `minutes` from the gate's own run records.
+- Phase 4a merges 512c33e and fixes QuickJS.
+
+### Code review instructions
+Start with `tools/gate/select.ts` (`ON_REQUEST`, `asked`), then the realworld section of `suites.ts`, then
+`test/select.test.ts`. Validate with `npm test -w tools/gate`, and `node tools/gate/gate.ts full --dry-run`, with and
+without `--engines interp,rv32emu`.
+
+### Technical details
+The run record is in `gate-native/tools/gate/out/runs/gate-native-20261207-053444-dc71.json`.

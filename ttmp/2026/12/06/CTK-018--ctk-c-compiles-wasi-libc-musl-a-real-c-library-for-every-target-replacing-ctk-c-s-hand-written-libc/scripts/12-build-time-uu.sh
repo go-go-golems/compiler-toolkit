@@ -11,13 +11,15 @@ here=$(cd "$(dirname "$0")" && pwd)
 out=${1:-$here/../various}
 UU=${UU:-manuel@uu.local}
 scp -q "$here/11-build-time.ts" "$UU:ctk-uu/results/libc-11-build-time.ts"
+# the copies have no .git: the commits they were made from (tools/bench/uu.sh's runs of this ticket)
+declare -A commit=([libc-before]=b6ffacb [libc-after]=${AFTER:-$(git -C "$here" rev-parse --short HEAD)})
 for copy in libc-before libc-after; do
-  ssh -o BatchMode=yes "$UU" "COPY=$copy" bash -s <<'REMOTE'
+  ssh -o BatchMode=yes "$UU" "COPY=$copy CTK_COMMIT=${commit[$copy]}" bash -s <<'REMOTE'
 set -euo pipefail
 . "$HOME/ctk-uu/env"
 cd "$HOME/ctk-uu/$COPY"
 res=$HOME/ctk-uu/results/libc-build-time-$COPY
-bash tools/uu/timed.sh "$res" node --conditions=ctk-source --stack-size=4000 "$HOME/ctk-uu/results/libc-11-build-time.ts" --out "$res.json" > /dev/null
+CTK_COMMIT=$CTK_COMMIT bash tools/uu/timed.sh "$res" node --conditions=ctk-source --stack-size=4000 "$HOME/ctk-uu/results/libc-11-build-time.ts" --out "$res.json" > /dev/null
 REMOTE
   scp -q "$UU:ctk-uu/results/libc-build-time-$copy."{json,state.txt} "$out/"
 done

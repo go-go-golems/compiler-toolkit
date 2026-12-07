@@ -57,7 +57,14 @@ function measure(env: Record<string, string> = {}): Record<string, unknown> {
 }
 
 async function main(): Promise<void> {
-  const out: Record<string, unknown> = { tree: execFileSync('git', ['-C', repo, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim() };
+  let tree = process.env['CTK_COMMIT'] ?? '';
+  if (!tree)
+    try {
+      tree = execFileSync('git', ['-C', repo, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    } catch {
+      tree = 'unknown (no git; set CTK_COMMIT)';
+    }
+  const out: Record<string, unknown> = { tree };
   measure(); // the library's on-disk caches are made, if any
   out['hello'] = [measure(), measure(), measure()];
   if (existsSync(join(repo, 'apps/c/libc/library.ts'))) {

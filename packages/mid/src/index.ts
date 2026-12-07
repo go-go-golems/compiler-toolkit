@@ -19,6 +19,8 @@
 //                every access), and the IR passes by command-line name
 //   opt/         ranges (unsigned, signed), unroll, checks (the bounds-check optimization), clone (loop versioning),
 //                vectorize, inline, retdup (tail duplication of return blocks)
+//   instrument/  profile: `profileMid`, counters of calls, blocks and time in the program's own memory (-fprofile),
+//                `readProfile` of them (CTK-028)
 //
 // Every pass keeps the IR executable: the ops it makes have an eval, so `module.run` checks it.
 
@@ -51,3 +53,4 @@ export * from './opt/unswitch.ts';
 export * from './opt/promote.ts';
 export * from './opt/idiom.ts';
 export * from './opt/dead.ts';
+export * from './instrument/profile.ts';

@@ -9,6 +9,7 @@ import type { CompileRv32Options, EmuLayout, Instance32 } from '@go-go-golems/ct
 import { CycleModel, P4_V1 } from '@go-go-golems/rv32';
 import type { FuncType } from '@go-go-golems/ctk-mid';
 import { TRAP_EXIT, WasiExit, wasiHost } from './wasi-host.ts';
+import { profileFuncs, profileOf } from './profile.ts';
 import type { MidProgram } from '../lower/lower.ts';
 import type { WasiOptions, WasiResult } from './wasi-host.ts';
 
@@ -65,13 +66,14 @@ export function runRv32Emu(prog: MidProgram, opts: Rv32EmuOptions = {}): Rv32Emu
     const model = cm;
     rt.exec = l => model.run(l);
   }
-  // the interpreter's host functions take i32 as numbers and i64 as bigints; the emulator's take and give bits
+  // the interpreter's host functions take i32 as numbers and i64 as bigints (an f64 as its bits, a bigint); the
+  // emulator's take and give bits
   const adapt = (type: FuncType, f: (a: unknown[]) => unknown[]) => (args: bigint[]) =>
     f(args.map((b, i) => (type.params[i] === 'i64' ? BigInt.asIntN(64, b) : Number(BigInt.asIntN(32, b))))).map((v, i) =>
-      type.results[i] === 'i64' ? BigInt.asUintN(64, v as bigint) : BigInt((v as number) >>> 0),
+      type.results[i] === 'i64' || type.results[i] === 'f64' ? BigInt.asUintN(64, v as bigint) : BigInt((v as number) >>> 0),
     );
   const inst: Instance32 = rt.instantiate(out.image, (module, name) => {
-    const h = module === 'wasi_snapshot_preview1' ? host.funcs[name] : undefined;
+    const h = module === 'wasi_snapshot_preview1' ? host.funcs[name] : module === 'ctk_profile' && opts.profile ? profileFuncs[name] : undefined;
     return h ? { kind: 'func', value: rt.hostFunc(h.type, adapt(h.type, h.f)) } : undefined;
   });
   host.bindBytes(() => {
@@ -88,6 +90,7 @@ export function runRv32Emu(prog: MidProgram, opts: Rv32EmuOptions = {}): Rv32Emu
   };
   const codeBytes = out.assembled.bytes.length;
   let code = 0;
+  const profile = () => (opts.profile ? { profile: profileOf(opts.profile, host.memory()) } : {});
   try {
     rt.call(start.value, []);
   } catch (x) {
@@ -96,8 +99,8 @@ export function runRv32Emu(prog: MidProgram, opts: Rv32EmuOptions = {}): Rv32Emu
       const msg = `wasm trap: ${x.message}\n`;
       if (opts.write) opts.write(2, new TextEncoder().encode(msg));
       else stderr += msg;
-      return { code: TRAP_EXIT, trap: x.message, stdout, stderr, codeBytes, ...counts() };
+      return { code: TRAP_EXIT, trap: x.message, stdout, stderr, codeBytes, ...counts(), ...profile() };
     } else throw x;
   }
-  return { code, stdout, stderr, codeBytes, ...counts() };
+  return { code, stdout, stderr, codeBytes, ...counts(), ...profile() };
 }

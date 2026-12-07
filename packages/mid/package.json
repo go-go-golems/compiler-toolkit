@@ -10,6 +10,10 @@
       "ctk-source": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./profile": {
+      "ctk-source": "./src/instrument/read.ts",
+      "default": "./src/instrument/read.ts"
+    },
     "./package.json": "./package.json"
   },
   "engines": {

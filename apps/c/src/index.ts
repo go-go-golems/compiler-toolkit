@@ -17,8 +17,8 @@ import { link } from './link/link.ts';
 import type { LinkInput } from './link/link.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { Fn, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { optimizeMid, removeDeadFunctions, verifyMid } from '@go-go-golems/ctk-mid';
-import type { MidIR } from '@go-go-golems/ctk-mid';
+import { optimizeMid, profileMid, removeDeadFunctions, verifyMid } from '@go-go-golems/ctk-mid';
+import type { MidIR, ProfileMode } from '@go-go-golems/ctk-mid';
 import { emitModule, encode } from '@go-go-golems/ctk-backend/wasm';
 import type { MidProgram } from './lower/lower.ts';
 import { selectMembers } from './link/archive.ts';
@@ -53,6 +53,12 @@ export interface CompileOptions {
   wrapvPointer?: boolean;
   /** mid's optimizer (@go-go-golems/ctk-mid's optimizeMid) on the lowered program: default on; false is -O0 */
   optimize?: boolean;
+  /**
+   * -fprofile[=calls|blocks|time]: counters of calls (and blocks, and time) in the program's memory, added after the
+   * optimizer (@go-go-golems/ctk-mid's profileMid; `program.profile` says where they are). Off by default; without it
+   * nothing of the program changes.
+   */
+  profile?: ProfileMode;
   /** for bisecting a miscompile: the optimizer's passes to leave out (`gvn`, `licm`, …; optimizeMid's `skip`) */
   optimizeSkip?: string[];
   /** for bisecting a miscompile: run the per-function passes only on the functions lo..hi-1 (optimizeMid's `functions`) */
@@ -181,6 +187,11 @@ export function compileProgram(inputs: SourceFile[], opts: CompileOptions = {}):
     // the functions every call of which was inlined, and the others nothing reaches
     removeDeadFunctions(program.module, program.ir);
     seen('dead', { ir: program.ir });
+    if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
+  }
+  if (opts.profile) {
+    program.profile = profileMid(program.ir, program.module, { mode: opts.profile });
+    seen('profile', { ir: program.ir });
     if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
   }
   const first = users[0];

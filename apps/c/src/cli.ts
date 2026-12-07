@@ -19,6 +19,13 @@
 //
 //   -o FILE  -I DIR  -D NAME[=VALUE]  -U NAME  -O0 (no optimization) | -O1 | -O2 | -O3 | -Os (mid's optimizer, the default)  -fwrapv  -fwrapv-pointer  --check  --stack-size N
 //   -nostdlib
+//
+// Profiling (CTK-028): -fprofile[=calls|blocks|time] adds counters to the program after the optimizer (mid's
+// profileMid: calls per function; with blocks, per basic block too, mapped to C lines; with time, inclusive and self
+// time per function from an imported clock). With --run, on any engine, the counters are read at the end of the run
+// and written as JSON to -fprofile-out FILE (default PROGRAM.profile.json), and the hottest functions, blocks and lines
+// are printed on stderr. Without --run, the module is written as usual and the counters' layout beside it
+// (FILE.wasm.profile-layout.json), for a host to read them (the counters' bytes at `base`; mid's readProfile).
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, fstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -38,6 +45,8 @@ import type { CompileOptions } from './index.ts';
 import { decodeSource, preprocess } from './front/pp.ts';
 import { run } from './run/test-host.ts';
 import { typeStr } from './sema/types.ts';
+import { profileText, readProfile } from '@go-go-golems/ctk-mid';
+import type { Profile } from '@go-go-golems/ctk-mid';
 
 function main(argv0: string[]): number {
   let argv = argv0;
@@ -50,6 +59,7 @@ function main(argv0: string[]): number {
   let nostdlib = false;
   let engine = 'interp';
   let dir: string | null = null;
+  let profileOut: string | null = null;
   const files: string[] = [];
   const dash = argv.indexOf('--');
   const progArgs = dash >= 0 ? argv.slice(dash + 1) : [];
@@ -71,6 +81,9 @@ function main(argv0: string[]): number {
     else if (a === '-fwrapv') opts.wrapv = true;
     else if (a === '-fwrapv-pointer') opts.wrapvPointer = true;
     else if (a === '--stack-size') opts.stackSize = Number(argv[++i]);
+    else if (a === '-fprofile' || a === '-fprofile=calls') opts.profile = 'calls';
+    else if (a === '-fprofile=blocks' || a === '-fprofile=time') opts.profile = a.slice(10) as 'blocks' | 'time';
+    else if (a === '-fprofile-out') profileOut = argv[++i];
     else if (a === '-nostdlib') nostdlib = true;
     else if (a === '--engine') engine = argv[++i];
     else if (a === '--dir') dir = resolvePath(argv[++i]);
@@ -143,6 +156,13 @@ function main(argv0: string[]): number {
         console.error(`ctk-c: --dir ${dir}: no such directory`);
         return 2;
       }
+      const layout = r.program.profile;
+      const profiled = (p: Profile | undefined) => {
+        if (!p) return;
+        const file = profileOut ?? `${files[0].replace(/\.c$/, '')}.profile.json`;
+        writeFileSync(file, JSON.stringify(p, null, 1) + '\n');
+        process.stderr.write(`${profileText(p)}ctk-c: the profile is in ${file}\n`);
+      };
       if (engine === 'native') {
         const host = buildWasiHost();
         const tmp = mkdtempSync(join(tmpdir(), 'ctk-c-run-'));
@@ -150,7 +170,10 @@ function main(argv0: string[]): number {
         compileNative(r.program, so);
         const root = dir ?? join(tmp, 'root');
         if (!dir) mkdirSync(root);
-        const res = spawnSync(host, ['--dir', root, so, ...args], { stdio: 'inherit' });
+        const counters = join(tmp, 'profile.bin');
+        const pflags = layout ? ['--profile-out', counters, String(layout.base), String(layout.bytes)] : [];
+        const res = spawnSync(host, [...pflags, '--dir', root, so, ...args], { stdio: 'inherit' });
+        if (layout && existsSync(counters)) profiled(readProfile(layout, new Uint8Array(readFileSync(counters))));
         rmSync(tmp, { recursive: true, force: true });
         return res.status ?? 134;
       }
@@ -170,12 +193,15 @@ function main(argv0: string[]): number {
           return st.isFIFO() || st.isFile() ? new Uint8Array(readFileSync(0)) : new Uint8Array(0);
         })(),
       };
-      const res = engine === 'rv32emu' ? runRv32Emu(r.program, wasi) : runWasi(r.program, wasi);
+      const res = engine === 'rv32emu' ? runRv32Emu(r.program, { ...wasi, profile: layout }) : runWasi(r.program, { ...wasi, profile: layout });
+      profiled(res.profile);
       if (dir) saveDir(fs, dir);
       return res.code & 0xff;
     }
   }
-  writeFileSync(out ?? files[0].replace(/\.c$/, '') + '.wasm', wasmBinary(r.program));
+  const wasmFile = out ?? files[0].replace(/\.c$/, '') + '.wasm';
+  writeFileSync(wasmFile, wasmBinary(r.program));
+  if (r.program.profile) writeFileSync(`${wasmFile}.profile-layout.json`, JSON.stringify(r.program.profile) + '\n');
   return 0;
 }
 

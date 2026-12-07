@@ -1,0 +1,717 @@
+{
+ "schema": "ctk-bench/1",
+ "label": "p4b-k4",
+ "started": "2026-12-07T12:42:23.145Z",
+ "finished": "2026-12-07T12:47:33.749Z",
+ "commit": "72b826c",
+ "machine": {
+  "host": "uu",
+  "arch": "x64",
+  "cpu": "AMD Ryzen 9 3950X 16-Core Processor",
+  "threads": 32,
+  "memory_gib": 63,
+  "os": "Ubuntu 22.04.4 LTS",
+  "kernel": "6.5.0-41-generic",
+  "scaling_driver": "acpi-cpufreq",
+  "scaling_governor": "schedutil",
+  "loadavg_start": [
+   0.55,
+   1.05,
+   2.52
+  ],
+  "loadavg_end": [
+   1.13,
+   1.09,
+   2.11
+  ]
+ },
+ "tools": {
+  "clang": "Ubuntu clang version 18.1.8 (++20240731024944+3b5b5c1ec4a3-1~exp1~20240731145000.144)",
+  "rust-lld": "Ubuntu LLD 18.1.8",
+  "node": "24.18.0"
+ },
+ "config": {
+  "rounds": 3,
+  "calls": 9,
+  "warmup": 1,
+  "baseline": "clang",
+  "workloads": [
+   "kernel/jacobi2d",
+   "kernel/matmul",
+   "kernel/sieve"
+  ],
+  "builds": [
+   "clang",
+   "ctkc",
+   "ctkc-nolea",
+   "ctkc-v5",
+   "ctkc-v4",
+   "ctkc-base"
+  ],
+  "engines": [
+   "host"
+  ]
+ },
+ "timing": {
+  "timed": true,
+  "cpu": 15
+ },
+ "rounds": [
+  {
+   "round": 1,
+   "started": "2026-12-07T12:42:23.148Z",
+   "seconds": 103.4,
+   "clock_mhz": 3796,
+   "interference": {
+    "cpu12": 0,
+    "cpu13": 0,
+    "cpu14": 0,
+    "cpu28": 0,
+    "cpu29": 0,
+    "cpu30": 0,
+    "cpu31": 0
+   }
+  },
+  {
+   "round": 2,
+   "started": "2026-12-07T12:44:06.571Z",
+   "seconds": 103.2,
+   "clock_mhz": 3796,
+   "interference": {
+    "cpu12": 0,
+    "cpu13": 0,
+    "cpu14": 0,
+    "cpu28": 0,
+    "cpu29": 0,
+    "cpu30": 0,
+    "cpu31": 0
+   }
+  },
+  {
+   "round": 3,
+   "started": "2026-12-07T12:45:49.819Z",
+   "seconds": 103.9,
+   "clock_mhz": 3796,
+   "interference": {
+    "cpu12": 0,
+    "cpu13": 0,
+    "cpu14": 0,
+    "cpu28": 0,
+    "cpu29": 0,
+    "cpu30": 0,
+    "cpu31": 0
+   }
+  }
+ ],
+ "cells": [
+  {
+   "workload": "kernel/jacobi2d",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": 2250,
+   "samples": [
+    499399684,
+    500162741,
+    500760959
+   ],
+   "checksum": "3293430099",
+   "expected": "3293430099",
+   "ok": true,
+   "detail": {
+    "calls_ns": [
+     500947857,
+     501057197,
+     500874287,
+     498956286,
+     500760959,
+     500738861,
+     500690061,
+     498813257,
+     500798671
+    ]
+   },
+   "median": 500162741,
+   "min": 499399684,
+   "max": 500760959,
+   "spread": 0.0027216641473100053,
+   "noisy": false
+  },
+  {
+   "workload": "kernel/jacobi2d",
+   "build": "ctkc",
+   "engine": "host",
+   "unit": "ns",
+   "n": 2250,
+   "samples": [
+    803496999,
+    804306396,
+    802880369
+   ],
+   "checksum": "3293430099",
+   "expected": "3293430099",
+   "ok": true,
+   "detail": {
+    "init_ns": 18400,
+    "calls_ns": [
+     802916562,
+     802857044,
+     802828595,
+     802860177,
+     802935758,
+     802880369,
+     802931281,
+     802921631,
+     802801433
+    ]
+   },
+   "median": 803496999,
+   "min": 802880369,
+   "max": 804306396,
+   "spread": 0.001774775763661564,
+   "noisy": false
+  },
+  {
+   "workload": "kernel/jacobi2d",
+   "build": "ctkc-nolea",
+   "engine": "host",
+   "unit": "ns",
+   "n": 2250,
+   "samples": [
+    688002694,
+    689645570,
+    689741502
+   ],
+   "checksum": "3293430099",
+   "expected": "3293430099",
+   "ok": true,
+   "detail": {
+    "init_ns": 17990,
+    "calls_ns": [
+     689741502,
+     689816301,
+     689830304,
+     689932885,
+     689841335,
+     689693167,
+     689726898,
+     689709989,
+     689637970
+    ]
+   },
+   "median": 689645570,
+   "min": 688002694,
+   "max": 689741502,
+   "spread": 0.0025213067054139127,
+   "noisy": false
+  },
+  {
+   "workload": "kernel/jacobi2d",
+   "build": "ctkc-v5",
+   "engine": "host",
+   "unit": "ns",
+   "n": 2250,
+   "samples": [
+    687277492,
+    685672520,
+    687575520
+   ],
+   "checksum": "3293430099",
+   "expected": "3293430099",
+   "ok": true,
+   "detail": {
+    "init_ns": 18040,
+    "calls_ns": [
+     687648138,
+     687575520,
+     687815931,
+     687635171,
+     687657173,
+     687364425,
+     687384565,
+     687447007,
+     687532838
+    ]
+   },
+   "median": 687277492,
+   "min": 685672520,
+   "max": 687575520,
+   "spread": 0.002768896147700411,
+   "noisy": false
+  },
+  {
+   "workload": "kernel/jacobi2d",
+   "build": "ctkc-v4",
+   "engine": "host",
+   "unit": "ns",
+   "n": 2250,
+   "samples": [
+    693965995,
+    690616839,
+    692680356
+   ],
+   "checksum": "3293430099",
+   "expected": "3293430099",
+   "ok": true,
+   "detail": {
+    "init_ns": 18250,
+    "calls_ns": [
+     692740202,
+     692945613,
+     692691935,
+     692680356,
+     692533327,
+     692681408,
+     692462710,
+     691894043,
+     692366963
+    ]
+   },
+   "median": 692680356,
+   "min": 690616839,
+   "max": 693965995,
+   "spread": 0.004835067099838472,
+   "noisy": false
+  },
+  {
+   "workload": "kernel/jacobi2d",
+   "build": "ctkc-base",
+   "engine": "host",
+   "unit": "ns",
+   "n": 2250,
+   "samples": [
+    728803364,
+    732212307,
+    732053973
+   ],
+   "checksum": "3293430099",
+   "expected": "3293430099",
+   "ok": true,
+   "detail": {
+    "init_ns": 18370,
+    "calls_ns": [
+     732171427,
+     731946330,
+     732008730,
+     731896212,
+     732053973,
+     732389682,
+     732211024,
+     731826016,
+     732096997
+    ]
+   },
+   "median": 732053973,
+   "min": 728803364,
+   "max": 732212307,
+   "spread": 0.004656682602281294,
+   "noisy": false
+  },
+  {
+   "workload": "kernel/matmul",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": 140,
+   "samples": [
+    468753998,
+    470800085,
+    474548558
+   ],
+   "checksum": "1578386146",
+   "expected": "1578386146",
+   "ok": true,
+   "detail": {
+    "calls_ns": [
+     474538113,
+     474581706,
+     474631356,
+     474583936,
+     474483937,
+     474546308,
+     474548558,
+     474607529,
+     474533598
+    ]
+   },
+   "median": 470800085,
+   "min": 468753998,
+   "max": 474548558,
+   "spread": 0.012307899222235697,
+   "noisy": false
+  },
+  {
+   "workload": "kernel/matmul",
+   "build": "ctkc",
+   "engine": "host",
+   "unit": "ns",
+   "n": 140,
+   "samples": [
+    702616880,
+    703480853,
+    696815104
+   ],
+   "checksum": "1578386146",
+   "expected": "1578386146",
+   "ok": true,
+   "detail": {
+    "init_ns": 18000,
+    "calls_ns": [
+     696881046,
+     697201358,
+     696988889,
+     696641422,
+     696794661,
+     696881612,
+     696792225,
+     696815104,
+     696741325
+    ]
+   },
+   "median": 702616880,
+   "min": 696815104,
+   "max": 703480853,
+   "spread": 0.009487032250064928,
+   "noisy": false
+  },
+  {
+   "workload": "kernel/matmul",
+   "build": "ctkc-nolea",
+   "engine": "host",
+   "unit": "ns",
+   "n": 140,
+   "samples": [
+    714709553,
+    700817685,
+    714957584
+   ],
+   "checksum": "1578386146",
+   "expected": "1578386146",
+   "ok": true,
+   "detail": {
+    "init_ns": 18199,
+    "calls_ns": [
+     715197081,
+     714879931,
+     714988782,
+     714957584,
+     714985774,
+     714884626,
+     714956207,
+     714975079,
+     714939318
+    ]
+   },
+   "median": 714709553,
+   "min": 700817685,
+   "max": 714957584,
+   "spread": 0.019784119214088635,
+   "noisy": false
+  },
+  {
+   "workload": "kernel/matmul",
+   "build": "ctkc-v5",
+   "engine": "host",
+   "unit": "ns",
+   "n": 140,
+   "samples": [
+    712662785,
+    714250189,
+    707395637
+   ],
+   "checksum": "1578386146",
+   "expected": "1578386146",
+   "ok": true,
+   "detail": {
+    "init_ns": 17680,
+    "calls_ns": [
+     707595935,
+     707488485,
+     707277607,
+     707395637,
+     707771378,
+     707315730,
+     707185051,
+     707220492,
+     707441412
+    ]
+   },
+   "median": 712662785,
+   "min": 707395637,
+   "max": 714250189,
+   "spread": 0.00961822638178027,
+   "noisy": false
+  },
+  {
+   "workload": "kernel/matmul",
+   "build": "ctkc-v4",
+   "engine": "host",
+   "unit": "ns",
+   "n": 140,
+   "samples": [
+    708824314,
+    712275227,
+    717336423
+   ],
+   "checksum": "1578386146",
+   "expected": "1578386146",
+   "ok": true,
+   "detail": {
+    "init_ns": 18020,
+    "calls_ns": [
+     717336423,
+     717337565,
+     717340605,
+     717394847,
+     717283158,
+     717296058,
+     717319190,
+     717269812,
+     717385331
+    ]
+   },
+   "median": 712275227,
+   "min": 708824314,
+   "max": 717336423,
+   "spread": 0.01195058971214227,
+   "noisy": false
+  },
+  {
+   "workload": "kernel/matmul",
+   "build": "ctkc-base",
+   "engine": "host",
+   "unit": "ns",
+   "n": 140,
+   "samples": [
+    721608743,
+    708872252,
+    718146252
+   ],
+   "checksum": "1578386146",
+   "expected": "1578386146",
+   "ok": true,
+   "detail": {
+    "init_ns": 17960,
+    "calls_ns": [
+     718142041,
+     718146252,
+     718168563,
+     718071795,
+     718075866,
+     718156105,
+     718279487,
+     718225838,
+     718142620
+    ]
+   },
+   "median": 718146252,
+   "min": 708872252,
+   "max": 721608743,
+   "spread": 0.01773523285059211,
+   "noisy": false
+  },
+  {
+   "workload": "kernel/sieve",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": 32,
+   "samples": [
+    267492773,
+    267381125,
+    274022944
+   ],
+   "checksum": "2797815334",
+   "expected": "2797815334",
+   "ok": true,
+   "detail": {
+    "calls_ns": [
+     273949844,
+     273982033,
+     273975493,
+     273938583,
+     274022944,
+     274024864,
+     274035584,
+     274036104,
+     274187973
+    ]
+   },
+   "median": 267492773,
+   "min": 267381125,
+   "max": 274022944,
+   "spread": 0.024829900731561074,
+   "noisy": false
+  },
+  {
+   "workload": "kernel/sieve",
+   "build": "ctkc",
+   "engine": "host",
+   "unit": "ns",
+   "n": 32,
+   "samples": [
+    340922613,
+    342926739,
+    347863898
+   ],
+   "checksum": "2797815334",
+   "expected": "2797815334",
+   "ok": true,
+   "detail": {
+    "init_ns": 18070,
+    "calls_ns": [
+     348494565,
+     347620537,
+     348117156,
+     347019431,
+     348173436,
+     348028848,
+     347863898,
+     347852668,
+     347454620
+    ]
+   },
+   "median": 342926739,
+   "min": 340922613,
+   "max": 347863898,
+   "spread": 0.020241305825965353,
+   "noisy": false
+  },
+  {
+   "workload": "kernel/sieve",
+   "build": "ctkc-nolea",
+   "engine": "host",
+   "unit": "ns",
+   "n": 32,
+   "samples": [
+    341844231,
+    340743978,
+    351753739
+   ],
+   "checksum": "2797815334",
+   "expected": "2797815334",
+   "ok": true,
+   "detail": {
+    "init_ns": 18300,
+    "calls_ns": [
+     351277729,
+     351843047,
+     351209889,
+     351999488,
+     350795710,
+     350838412,
+     352137376,
+     351753739,
+     352219107
+    ]
+   },
+   "median": 341844231,
+   "min": 340743978,
+   "max": 351753739,
+   "spread": 0.03220695276264586,
+   "noisy": false
+  },
+  {
+   "workload": "kernel/sieve",
+   "build": "ctkc-v5",
+   "engine": "host",
+   "unit": "ns",
+   "n": 32,
+   "samples": [
+    408095590,
+    407875839,
+    416076574
+   ],
+   "checksum": "2797815334",
+   "expected": "2797815334",
+   "ok": true,
+   "detail": {
+    "init_ns": 18450,
+    "calls_ns": [
+     415604254,
+     414914165,
+     414278019,
+     416756980,
+     416495542,
+     417059170,
+     415767535,
+     417159792,
+     416076574
+    ]
+   },
+   "median": 408095590,
+   "min": 407875839,
+   "max": 416076574,
+   "spread": 0.0200951326134154,
+   "noisy": false
+  },
+  {
+   "workload": "kernel/sieve",
+   "build": "ctkc-v4",
+   "engine": "host",
+   "unit": "ns",
+   "n": 32,
+   "samples": [
+    406231874,
+    408718860,
+    416718286
+   ],
+   "checksum": "2797815334",
+   "expected": "2797815334",
+   "ok": true,
+   "detail": {
+    "init_ns": 18860,
+    "calls_ns": [
+     416125646,
+     416089875,
+     417410112,
+     416881454,
+     417129823,
+     416476536,
+     416149887,
+     417195344,
+     416718286
+    ]
+   },
+   "median": 408718860,
+   "min": 406231874,
+   "max": 416718286,
+   "spread": 0.025656785204382297,
+   "noisy": false
+  },
+  {
+   "workload": "kernel/sieve",
+   "build": "ctkc-base",
+   "engine": "host",
+   "unit": "ns",
+   "n": 32,
+   "samples": [
+    409333783,
+    408004857,
+    417090207
+   ],
+   "checksum": "2797815334",
+   "expected": "2797815334",
+   "ok": true,
+   "detail": {
+    "init_ns": 18220,
+    "calls_ns": [
+     415984919,
+     417090207,
+     416702506,
+     416646928,
+     417546035,
+     417047766,
+     417284478,
+     417201797,
+     417476616
+    ]
+   },
+   "median": 409333783,
+   "min": 408004857,
+   "max": 417090207,
+   "spread": 0.022195456073558432,
+   "noisy": false
+  }
+ ]
+}

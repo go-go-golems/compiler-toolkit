@@ -95,6 +95,7 @@ const callRes = (v: AnyValue): 'g' | 'x' | null => (v.attrs.res === 'g' || v.att
 export const OPS: Record<string, OpDesc> = {
   // moves and constants
   copy: { args: 1, cls: v => clsOf(v.args[0]), copy: true },
+  split: { args: 1, cls: v => clsOf(v.args[0]) }, // a copy that is no coalescing candidate (x64/shrink.ts)
   inreg: { args: 0, attrs: { r: 'str', cls: 'str' }, cls: v => v.attrs.cls, effect: true }, // a register's value at the entry
   ldarg: { args: 0, attrs: { k: 'int', cls: 'str' }, cls: v => v.attrs.cls }, // incoming stack argument k
   imm: { args: 0, attrs: { w: 'int', value: 'any' }, cls: 'g' }, // value: a number (w 32) or a BigInt (w 64)

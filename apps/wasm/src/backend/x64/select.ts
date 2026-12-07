@@ -5,7 +5,8 @@
 //     constant too: `mov BYTE PTR [m], 0`);
 //   - `lea` for adds (three operands, no tied register), and for subtracting a constant;
 //   - a compare used only by the branch or the select right after it is fused with it (brc/brci/brt/brf, cmovc);
-//     the compare's own value, unused then, is removed by dce;
+//     an integer compare is fused with every branch and select that uses it, wherever it is (the compare done again);
+//     the compare's own value, if unused then, is removed by dce;
 //   - fixed registers as precolored copies: call arguments, the dividend, the shift count, results;
 //   - a load used only by the arithmetic after it becomes its memory operand (x64/fold.ts, after the lowering);
 //   - loads, stores and bounds checks address [r15 + index*scale + disp]: the access's offset, and the constant add
@@ -309,6 +310,9 @@ export function makeSelect(ctx: SelectContext) {
     return b.leai(x, { w: 64, disp: k | 0 });
   }
 
+  /** compares a branch does again (with the flags it sets) when their value is used elsewhere too */
+  const REDO = new Set(['setcc', 'setcci', 'settest']);
+
   // ------------------------------------------------------------------ control
   op('arg', (v, b) => {
     const [p] = b.params(b.current, 1);
@@ -320,7 +324,10 @@ export function makeSelect(ctx: SelectContext) {
     const [t, e] = edges(v, args, bmap);
     const c = v.arg(0);
     const lc = args[0];
-    const fuse = c.uses.length === 1 && c.block === v.block;
+    // a compare is done again by the branch, also when its value has other uses or comes from another block: cmp and
+    // a branch on the flags, not setcc, movzx, test and a branch (the compare's operands dominate it, so they are
+    // available here; the setcc stays for its other uses, or dce removes it)
+    const fuse = (c.uses.length === 1 && c.block === v.block) || REDO.has(lc.kind);
     if (fuse && lc.kind === 'setcc') b.branch('brc', [...lc.args], [t, e], { w: lc.attrs.w, cc: lc.attrs.cc });
     else if (fuse && lc.kind === 'setcci') b.branch('brci', [...lc.args], [t, e], { w: lc.attrs.w, cc: lc.attrs.cc, imm: lc.attrs.imm });
     else if (fuse && lc.kind === 'settest') b.branch('brt', [...lc.args], [t, e], { w: lc.attrs.w, cc: lc.attrs.cc });
@@ -480,11 +487,10 @@ export function makeSelect(ctx: SelectContext) {
     const cls = clsOfType(v.type);
     const w = widthOf(v.type);
     if (cls === 'x') return b.fsel(y, x, c, { w });
-    const cond = v.arg(2);
-    if (cond.uses.length === 1 && cond.block === v.block) {
-      if (c.kind === 'setcc') return b.cmovc(y, x, c.args[0], c.args[1], { w, cw: c.attrs.w, cc: c.attrs.cc });
-      if (c.kind === 'setcci') return b.cmovci(y, x, c.args[0], { w, cw: c.attrs.w, cc: c.attrs.cc, imm: c.attrs.imm });
-    }
+    // the compare is done again at the cmov (as for branches above): cmp + cmov, not setcc, movzx, test and cmov
+    if (c.kind === 'setcc') return b.cmovc(y, x, c.args[0], c.args[1], { w, cw: c.attrs.w, cc: c.attrs.cc });
+    if (c.kind === 'setcci') return b.cmovci(y, x, c.args[0], { w, cw: c.attrs.w, cc: c.attrs.cc, imm: c.attrs.imm });
+    if (c.kind === 'settest') return b.cmovci(y, x, c.args[0], { w, cw: c.attrs.w, cc: c.attrs.cc, imm: 0 });
     return b.cmov(y, x, c, { w });
   });
 

@@ -1,0 +1,4 @@
+before: load 1.16 1.17 1.77; cpu 15 at 3796 MHz; 2026-12-07T06:53:41-05:00
+after: load 7.72 11.37 7.31; 2026-12-07T07:17:57-05:00; 1456 s; exit 0
+other reserved CPUs during the run: cpu12 6.0% cpu13 4.3% cpu14 5.2% cpu28 5.1% cpu29 5.0% cpu30 6.0% cpu31 0.4% 
+cpu 15 clock: 3796 MHz before, 3790 MHz after

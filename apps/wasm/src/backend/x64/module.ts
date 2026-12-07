@@ -12,6 +12,7 @@ import type { Layout } from '../abi.ts';
 import { allocate } from '../common/regalloc.ts';
 import type { Allocation } from '../common/regalloc.ts';
 import { splitCriticalEdges } from '../common/edges.ts';
+import { splitEntry } from './shrink.ts';
 import { coalesceSlots } from '../common/slots.ts';
 import { MEMSIZE_REG, emitFunction, R } from './emit.ts';
 import type { Target } from '../common/target.ts';
@@ -191,6 +192,7 @@ export function emitModule(m: WasmModule, x64: Module<any>, layout: Layout, opts
     splitCriticalEdges(f);
     const n = f.size;
     const pinMemsize = checksInLoops(f) && pinPays(f);
+    if (!pinMemsize) splitEntry(f);
     const wide = !!f.meta.v128;
     const alloc = allocate(f, targetOf(pinMemsize, wide));
     const { slots } = coalesceSlots(f, alloc.slots);

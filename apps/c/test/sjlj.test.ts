@@ -21,7 +21,7 @@ import { runWasi } from '../src/run/interp.ts';
 import { runRv32Emu } from '../src/run/rv32emu.ts';
 import { buildWasiHost, compileNative, runNative } from '../src/run/native.ts';
 import { formatRun, testArgs, testStdin } from './libc-format.ts';
-import { G_JTOK } from '../src/lower/lower.ts';
+import { G_JTOK } from '../src/lower/layout.ts';
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), 'sjlj');
 const programs = readdirSync(dir).filter(f => f.endsWith('.c')).sort();

@@ -1,7 +1,8 @@
 // tast.ts — the typed AST, sema's output and the lowering's input. Every expression has a C type; lvalues (`var`,
 // `deref`, `member`, `str`, `compound`) are distinct from values, and the conversion between them is explicit (`rval`
 // loads, `decay` turns an array or a function into a pointer, `addr` takes an address); every implicit conversion is a
-// `cast`. Symbols carry what the lowering fills in later (`cg`). `walk` visits the expressions of a tree.
+// `cast`. Symbols carry what the lowering fills in later (`cg`); `newSym` makes them. `walk` visits the expressions of
+// a tree.
 
 import type { Pos } from '../diag.ts';
 import type { CType, Field } from './types.ts';
@@ -68,6 +69,18 @@ export interface Sym {
   aliasOf?: Sym;
   /** codegen's per-symbol data (an address, a wasm local index, a frame offset, a function index) */
   cg: unknown;
+}
+
+/** the number of symbols made so far: each symbol's id, and the suffix of hidden objects' names (`__vla3`) */
+export let symIds = 0;
+const noAttrs = (): FnAttrs => ({ exportName: null, importModule: null, importName: null, visibility: null, noinline: false, weak: false, alias: null, ctor: null });
+
+/** a new symbol (sema makes every one), with the next id */
+export function newSym(name: string, kind: Sym['kind'], type: CType, pos: Pos, storage: Sym['storage'], linkage: Sym['linkage']): Sym {
+  return {
+    id: symIds++, name, kind, type, pos, storage, linkage, defined: false, init: null, addrTaken: false, align: 0,
+    value: 0n, attrs: noAttrs(), tableRef: false, readonly: false, cg: null,
+  };
 }
 
 export interface StrLit {

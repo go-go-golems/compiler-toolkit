@@ -9,6 +9,7 @@
 //   module.ts    the module description: types, imports, exports, globals, tables, memories, segments
 //   runtime.ts   `MidRuntime`, the context the evals read memory, tables, globals and calls from
 //   ssa.ts       `SsaBuilder`, SSA construction for front ends (Braun et al.)
+//   serial.ts    a module in mid as text (JSON) and back: one process lowers a program, another runs it
 //   legalize.ts  the bounds legalization (`mem.check` before every access), and the IR passes by command-line name
 //   opt/         ranges (unsigned, signed), unroll, checks (the bounds-check optimization), clone (loop versioning),
 //                vectorize, inline, retdup (tail duplication of return blocks)
@@ -22,6 +23,7 @@ export * from './opcodes.ts';
 export * from './module.ts';
 export * from './runtime.ts';
 export * from './ssa.ts';
+export * from './serial.ts';
 export * from './legalize.ts';
 export * from './opt/ranges.ts';
 export * from './opt/clone.ts';

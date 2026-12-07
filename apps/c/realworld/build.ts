@@ -12,7 +12,7 @@ import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { promisify } from 'node:util';
-import { compileProgram, CError, decodeSource } from '../src/index.ts';
+import { compileProgram, CError, decodeSource, writeProgram } from '../src/index.ts';
 import { fileResolver, INCLUDE_DIR, LIBC_DIR, LIBC_INCLUDE, libcSources } from '../src/resolve.ts';
 import { expandSources, pathOf } from './manifest.ts';
 import type { ProgramSpec, Project } from './manifest.ts';
@@ -23,8 +23,9 @@ const run = promisify(execFile);
 
 export interface BuildOut {
   ok: boolean;
-  /** the module, when the build worked */
+  /** the program (ctk-c: in mid's text format, midfile.ts; the reference: a Wasm binary), when the build worked */
   wasm?: string;
+  /** its size in bytes (ctk-c: the number of values in mid) */
   bytes?: number;
   /** the error (its first lines) and its class, when it did not */
   error?: string;
@@ -42,7 +43,7 @@ export function flags(p: Project, prog: ProgramSpec): { include: string[]; defin
   };
 }
 
-/** build with ctk-c into `out` (a .wasm path) */
+/** build with ctk-c into `out` (a program in mid, midfile.ts) */
 export function buildCtkc(p: Project, prog: ProgramSpec, out: string): BuildOut {
   const t0 = performance.now();
   try {
@@ -55,8 +56,8 @@ export function buildCtkc(p: Project, prog: ProgramSpec, out: string): BuildOut 
     const ms = performance.now() - t0;
     let lines = 0;
     for (const [path, text] of r.files) if (path.startsWith(p.src + '/') || path.startsWith(p.ours + '/')) lines += text.split('\n').length;
-    writeFileSync(out, r.bytes);
-    return { ok: true, wasm: out, bytes: r.bytes.length, ms, lines };
+    writeProgram(out, r.program);
+    return { ok: true, wasm: out, bytes: r.program.ir.size, ms, lines };
   } catch (e) {
     const ms = performance.now() - t0;
     if (e instanceof CError) return { ok: false, error: e.message.split('\n').slice(0, 3).join('\n'), class: classifyCompileError(e.message), ms };

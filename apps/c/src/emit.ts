@@ -5,10 +5,60 @@
 // can show which C line each instruction implements (the CLI's --trace).
 
 import type { Loc } from '@go-go-golems/compiler-toolkit';
-import type { BlockType, Instr, ValType, WasmModule } from '@go-go-golems/ctk-mid';
-import { G_JTOK, SJLJ_GLOBALS } from './codegen.ts';
-import type { FuncOut, ModuleOut } from './codegen.ts';
+import type { BlockType, FuncType, Instr, ValType, WasmModule } from '@go-go-golems/ctk-mid';
+import { G_JTOK, SJLJ_GLOBALS } from './lower.ts';
+import type { Sym } from './tast.ts';
 import type { Node } from './wir.ts';
+
+// CTK-015 phase 3: codegen.ts, which produced these trees, is gone (lower.ts lowers C to mid). wir.ts, emit.ts and
+// encode.ts stay until phase 2 says whether its structurizer takes them over as its emitter; the output types of
+// codegen.ts moved here unchanged.
+
+export interface FuncOut {
+  name: string;
+  sym: Sym;
+  index: number;
+  type: number;
+  params: ValType[];
+  results: ValType[];
+  /** the declared locals after the parameters */
+  locals: ValType[];
+  root: Node;
+  /** the scheme the body was compiled with */
+  cfg: boolean;
+  /** the local holding the caller's stack pointer, when the function has a frame */
+  frameLocal: number | null;
+}
+
+export interface ImportOut {
+  module: string;
+  name: string;
+  type: number;
+  sym: Sym;
+}
+
+export interface ModuleOut {
+  types: FuncType[];
+  imports: ImportOut[];
+  funcs: FuncOut[];
+  /** function indices in table slots 1… (slot 0 is null) */
+  table: number[];
+  /** some function calls through a pointer: the module needs a table even when nothing is in it */
+  indirect: boolean;
+  /** active data segments */
+  data: { offset: number; bytes: Uint8Array }[];
+  stackTop: number;
+  dataEnd: number;
+  pages: number;
+  exports: { name: string; func: number }[];
+  /** C names of the function index space */
+  names: string[];
+  /** symbol addresses, for listings */
+  addresses: Map<Sym, number>;
+  /** the module uses setjmp or longjmp: it has their globals (G_JTOK…) */
+  sjlj: boolean;
+}
+
 
 export interface EmittedFunc {
   name: string;

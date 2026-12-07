@@ -3,7 +3,7 @@
 // images on packages/rv32's emulator, and the P4 cycle model with the board's f64 helper costs. Only re-exports, kept
 // apart from index.ts so that importing the interpreter does not load the backend and its helper library. No node APIs.
 
-export { compileRv32Image } from './backend/rv32/compile.ts';
+export { compileRv32Image, compileRv32Module } from './backend/rv32/compile.ts';
 export type { CompileRv32Options, CompiledRv32 } from './backend/rv32/compile.ts';
 export { EmuRuntime, HOST_LAYOUT, LinkError32, P4_LAYOUT, PAGE, STEP_LIMIT, TRAP_MESSAGES, Trap32 } from './backend/rv32/emu.ts';
 export type { EmuLayout, Extern32, Instance32, Mem32, Resolver32 } from './backend/rv32/emu.ts';

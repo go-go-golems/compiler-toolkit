@@ -1,7 +1,8 @@
-// host.ts — running a compiled module on apps/wasm's interpreter, with the few host functions the tests' programs
-// import from "env" (putchar and friends: libc proper is phase C2). Output is collected in a string. Node-free.
+// host.ts — running a freestanding program on apps/wasm's interpreter (mid's eval), with the few host functions the
+// tests' programs import from "env" (putchar and friends). Output is collected in a string. Node-free.
 
-import { compile as compileWasm, hostFunc, instantiate } from '@go-go-golems/ctk-wasm';
+import { hostFunc, instantiate } from '@go-go-golems/ctk-wasm';
+import type { MidProgram } from './lower.ts';
 import type { Extern, Instance } from '@go-go-golems/ctk-wasm';
 import type { FuncType, ValType } from '@go-go-golems/ctk-mid';
 
@@ -21,9 +22,9 @@ class Exit {
 
 const f64 = (bits: unknown) => new Float64Array(new BigUint64Array([bits as bigint]).buffer)[0];
 
-/** instantiate bytes with the test host, call main (with argc and argv if it takes them), collect what it prints */
-export function run(bytes: Uint8Array, opts: { entry?: string; args?: unknown[] } = {}): RunResult {
-  const c = compileWasm(bytes);
+/** instantiate a program with the test host, call main (with argc and argv if it takes them), collect what it prints */
+export function run(prog: MidProgram, opts: { entry?: string; args?: unknown[] } = {}): RunResult {
+  const c = { module: prog.module, ir: prog.ir, features: prog.features };
   let out = '';
   let inst: Instance | null = null;
   const mem = () => inst!.mem0().u8;

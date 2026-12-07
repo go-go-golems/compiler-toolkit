@@ -20,7 +20,7 @@ import { report } from '../realworld/report.ts';
 import { classifyCompileError } from '../realworld/classify.ts';
 import { judge, runTask } from '../realworld/run.ts';
 import type { Project } from '../realworld/manifest.ts';
-import { compileProgram } from '../src/index.ts';
+import { compileProgram, writeProgram } from '../src/index.ts';
 import { fileResolver, libcSources } from '../src/resolve.ts';
 
 const here = join(dirname(fileURLToPath(import.meta.url)), 'realworld');
@@ -165,8 +165,8 @@ test('rv32Steps: the RV32 emulator stops a run after the given number of instruc
   try {
     // 100,000 iterations of a loop: far more than 1,000 instructions, far fewer than the default 2e9
     const src = 'int main(void) { volatile unsigned s = 0; for (unsigned i = 0; i < 100000; i++) s += i; return s == 704982704u ? 0 : 1; }\n';
-    const module = join(tmp, 'steps.wasm');
-    writeFileSync(module, compileProgram([{ path: join(tmp, 'steps.c'), text: src }], { resolve: fileResolver([tmp], { hosted: true }), libc: libcSources() }).bytes);
+    const module = join(tmp, 'steps.mid');
+    writeProgram(module, compileProgram([{ path: join(tmp, 'steps.c'), text: src }], { resolve: fileResolver([tmp], { hosted: true }), libc: libcSources() }).program);
     const p = { m: {}, ours: tmp, extract: tmp, src: tmp } as unknown as Project;
     const task = (rv32Steps?: number) => ({ p, program: 'steps', run: { name: 'steps', check: { exit: 0 }, rv32Steps }, engine: 'rv32emu' as const, module, dir: join(tmp, `run-${rv32Steps ?? 'default'}`) });
     const limited = await runTask(task(1000));

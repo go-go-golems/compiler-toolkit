@@ -184,7 +184,7 @@ export function emitModule(m: WasmModule, x64: Module<any>, layout: Layout, opts
   const fts = funcTypes(m);
   const stats: FunctionStats[] = [];
   text.push('  .intel_syntax noprefix', '  .text', `__ctkw_text_start:`);
-  m.codes.forEach((_, j) => {
+  m.funcs.forEach((_, j) => {
     const i = nIF + j;
     const f = x64.fns.find((g: Fn<any>) => g.meta.index === i);
     if (!f) throw new Error(`no machine function for function ${i}`);

@@ -99,7 +99,7 @@ export async function campaign(o: CampaignOptions = {}): Promise<Results> {
       if (o.programs?.length && !o.programs.includes(prog.name)) continue;
       const dir = join(work, p.m.name, prog.name);
       mkdirSync(dir, { recursive: true });
-      const ctkc = buildCtkc(p, prog, join(dir, 'ctkc.wasm'));
+      const ctkc = buildCtkc(p, prog, join(dir, 'ctkc.mid'));
       log(`${p.m.name}/${prog.name}: ctk-c ${ctkc.ok ? `${ctkc.bytes} bytes, ${ctkc.lines} lines, ${Math.round(ctkc.ms)} ms` : `${ctkc.class}: ${ctkc.error}`}`);
       const ref = reference ? await buildRef(p, prog, join(dir, 'ref.wasm'), join(dir, 'ref-obj'), libc) : null;
       if (ref) log(`${p.m.name}/${prog.name}: reference ${ref.ok ? `${ref.bytes} bytes` : `${ref.class}: ${ref.error}`}`);

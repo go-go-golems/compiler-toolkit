@@ -157,7 +157,7 @@ export function emitModule(m: WasmModule, mir: Module<any>, layout: Layout32, fe
   const byIndex = new Map<number, Fn<any>>(mir.fns.map((g: Fn<any>) => [g.meta.index as number, g]));
   const funcs: Func[] = [];
   const stats: FunctionStats[] = [];
-  m.codes.forEach((_, j) => {
+  m.funcs.forEach((_, j) => {
     const i = nIF + j;
     const f = byIndex.get(i);
     if (!f) throw new Error(`no machine function for function ${i}`);

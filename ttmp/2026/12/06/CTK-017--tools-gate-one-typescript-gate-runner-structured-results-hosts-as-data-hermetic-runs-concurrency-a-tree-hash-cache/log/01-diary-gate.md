@@ -561,3 +561,147 @@ N/A
 
 ### Technical details
 N/A
+
+## Step 8: The real-world ladder as data: 28 records, the counts as expectations
+
+The ladder ran through the gate for the first time, one suite per project, on uu with two other agents' gates beside
+it: every project passed with CTK-011's last counts, and those counts are now the expectations (coverage as data). It
+stays opt-in: about 400 core-minutes, 35 minutes on uu's 12 cores, Lua alone 34 minutes on its 4.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** "coverage (the real-world ladder) recorded as data"; the realworld suite's expectations.
+**Inferred user intent:** see Step 1.
+**Commit (code):** ad60a61 — "CTK-017: the real-world ladder's counts are expectations now (coverage as data)"; 7520bb3
+(a cache-write race: two agents passing the same key shared one temporary name)
+
+### What I did
+- `node tools/gate/gate.ts full --hosts uu --suites realworld --md … --json …` on b1ca179 (run
+  gate-20261207-021449-bf23), uu's load about 20 (mid2's and mid3's gates.sh, a timed run): "gate full: PASS: 7 jobs on
+  uu, 28 records, 335 passed, 0 skipped; 35 min 13 s".
+- Per project (interp, native, rv32emu, ref; minutes): cjson 22/22/22/22 (3.2), coremark 5/5/5/5 (1.3), embench
+  19/19/19/17 (1.3; ref: "reference build failed" ×2), lua 33/8/33/5 (34; ref: lua and lua-T have no reference,
+  clang's `__builtin_setjmp is not supported for the current target`), quickjs 8/8/8/8 (25), sqlite 3/4/4/5 (31),
+  zlib 6/7/6/7 (5.7). CTK-011's diaries: SQLite 3/3, 4/4, 4/4, 5/5; Lua 33/33, 8/8, 33/33, 5/5; QuickJS 8/8 each.
+- suites.ts: these counts as each project's minimums, the minutes as estimates (the longest start first).
+
+### Why
+The brief's priority: coverage recorded as data; a ladder count that drops now fails `--with realworld`.
+
+### What worked
+Splitting by project needed no change to the harness (`all <project>` existed); the record keys stayed
+`realworld/<project>/<engine>`.
+
+### What didn't work
+N/A
+
+### What I learned
+Splitting further (by engine) would not shorten the ladder much: 400 core-minutes on 12 cores is 34 minutes; each
+engine split would also rebuild the project with ctk-c (Lua's three programs: 16, 35 and 17 s). The harness's cap of
+4 jobs stays: SQLite's runs take up to 4.7 GB each (CTK-011).
+
+### What was tricky to build
+N/A
+
+### What warrants a second pair of eyes
+The minutes were measured under load (about 20 on 24 threads); they order the jobs, nothing else.
+
+### What should be done in the future
+A faster interpreter or a cheaper Lua suite would let the ladder join `full`.
+
+### Code review instructions
+`tools/gate/suites.ts`, `REALWORLD` and `realworldSuites`.
+
+### Technical details
+N/A
+
+## Step 9: The coordinator's crash; a lost agent reported and reaped
+
+The coordinator's session crashed at about 22:05 (uu's clock) and took mine with it. The coordinator's message on
+resuming: "The coordinator's Claude session crashed, which stopped you. Resume where you left off … Any run of yours
+that was going … died with the ssh connection. Clean up its per-run copy if your tool doesn't do that itself. … What
+`tools/gate` should do in this case: report the host as lost, and say whether it leaves an orphan per-run copy or
+orphan processes behind. … Keep your uu runs small until those finish. … Record the crash and the recovery in your
+diary." I checked what the crash left, then closed the gaps it showed: a lost host is now reported as lost, and what
+an agent leaves behind is cleaned up by itself or reaped by the next agent.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1; the coordinator's message is quoted above.
+**Assistant interpretation:** Recover, check for orphans, and make the gate handle a dropped connection explicitly.
+**Inferred user intent:** A gate that can be trusted when the machine running it dies.
+**Commit (code):** 436b6ba — "CTK-017: outside a git checkout a ticket folder's change affects everything"; 75419fa —
+"CTK-017: a lost agent is reported as such, and what it leaves behind is reaped"
+
+### What I did
+- Before the crash: the whole-core timing run (gate-20261207-025053-be73 on ad60a61) ended "gate full: FAIL: 26 jobs
+  on uu, bling, 57 records, 508554 passed, 10969 skipped, 2 failing verdicts; 13 min 44 s" with uu's load at about
+  30 (two other agents' gates.sh, the timed run mid2-rt-kernels-2) and mid2's `bench check` on bling. Every count
+  equal to Step 5's; the one failure: test/tools/gate, `fatal: not a git repository (or any of the parent
+  directories): .git` from Step 6's test of this repository's ticket readers, which ran `git grep` in uu's copy.
+  436b6ba: outside a git checkout the readers are unknown, so a ticket-folder change affects everything; the test is
+  skipped there with its reason.
+- The run that died with the crash: `--hosts uu --suites test/tools/gate` on 436b6ba (gate-20261207-030448-22e3; I
+  started it just before the crash, so the command is not in my transcript). On uu it had finished: records at
+  22:05:11 ("checks-off" 29 passed, 0 failed, 1 skipped), its cache entry written, its copy removed. The laptop
+  had only an empty `tools/gate/out/runs/gate-20261207-030448-22e3/`: the driver died before the run record.
+- Checked both hosts for leftovers: every `gate-gate-*` directory held only logs and records; no process had its
+  working directory in one; no `tools/gate/agent.ts` ran. Nothing to clean up.
+- 75419fa, the lost agent:
+  - every agent registers in `<root>/gate-agents/<run>.json` (pid, run directory, tree, copy or not, the process
+    group of every child, through a spawn hook in proc.ts);
+  - it removes its copy (and work, tmp, its entry) however it exits, from an `exit` handler: a normal end, its
+    input ending (a dropped connection, a crashed driver), a crash. Before, an agent whose input ended stopped its
+    jobs but left its copy to the 3-day prune;
+  - only SIGKILL skips that, so every agent that starts reaps the entries of agents that are gone (`reap.ts`): it
+    kills the processes of their recorded groups that still run inside their directories (a group number alone
+    could have been reused), removes their copies, and says so (`leftovers` in the run's preparation);
+  - the driver reports a lost agent as `<host> lost: the connection dropped (ssh exit 255) | the agent was killed
+    (SIGNAL) | the agent exited N, before the run ended`, then asks the host, with the same constant agent command
+    and a `ctk-gate-reap/1` request on stdin, what was left: "it left nothing behind", "it left N stray process(es)
+    killed, its copy removed now", "its agent still runs there …", or that it could not be checked, and why.
+- Fault test and demo: a runner that SIGKILLs its own agent and leaves a grandchild (fake-runner `orphan`):
+  `fake lost: the agent was killed (SIGKILL) before the run ended; it left 2 stray process(es) killed, its copy
+  removed now`; the grandchild is dead, the copy and the entry gone.
+- `--hosts uu --suites test/tools/gate --no-cache` on 75419fa: "PASS: … 31 passed, 1 skipped; 14 s"; afterwards
+  `~/ctk-uu/gate-agents/` was empty and the run directory held only logs and records. The same command without
+  `--no-cache`: "cached uu  test/tools/gate  checks-off 31 (1 skipped)  (passed 2026-12-07 03:18)", 3 s.
+
+### Why
+A gate run is also run by machines that die; what it leaves must not accumulate on a shared host, and the report
+must say a host was lost rather than that a job failed.
+
+### What worked
+The design's choices held up in the crash: a dropped connection ends the agent's input, and process groups let it
+stop every job; the copy was the gap.
+
+### What didn't work
+- The fault demo (`scripts/04-fault-demo.ts`) hung for minutes: its host still had the old shape (`jobs: 4,
+  slots: [cpus]`; ticket scripts are not type-checked), and the agent's slot loop `for (i = 0; i < slots; …)` with an
+  array never ran: it polled forever, for slots nobody held. The agent now refuses a plan whose `cores` or `slots` it
+  cannot use (`the plan's host.cores is not a list of CPU lists: …`), tested; the demo is fixed.
+- The scratchpad was wiped with the crash (another session uses the directory now): the raw outputs of the old gates
+  on main's tree are gone from the laptop; their counts are in Step 5, and the logs are still on the hosts
+  (`~/ctk-uu/gates/gate-parity-main/`, `~/ctk-arm64/gate-parity-main/`).
+- Redirecting the demo's output into the wiped directory: `no such file or directory: …/scratchpad/ctk017/fault-demo-2.txt`.
+
+### What I learned
+uu is shared by three agents' gates and a Csmith campaign; a clean timing needs a moment the coordinator arranges.
+Until the switch, other agents' gates.sh do not take the gate's slots.
+
+### What was tricky to build
+Telling apart, after the fact, an agent that cleaned up from one that cannot: the copy's removal is the agent's last
+act after its jobs are dead, so "copy gone" means "nothing left"; the registry is what a reaper needs when it is not.
+
+### What warrants a second pair of eyes
+`strays` in reap.ts matches processes by process group and working directory under the run's directories; a job that
+`cd`s outside its tree and leaves its group would escape it.
+
+### What should be done in the future
+A clean full-tier timing with whole cores per job, when uu is quiet.
+
+### Code review instructions
+`tools/gate/reap.ts`, `agent.ts` (cleanup, registration, the reap request), `gate.ts` (`leftovers`), the fault test
+"an agent killed outright…", `scripts/04-fault-demo.ts`.
+
+### Technical details
+N/A

@@ -1,0 +1,360 @@
+---
+Title: 'Diary: ladder micropython'
+Ticket: CTK-024
+Status: active
+Topics:
+    - c-compiler
+    - realworld
+    - wasm
+DocType: log
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: ""
+LastUpdated: 2026-12-07T09:46:01.646310479-05:00
+WhatFor: ""
+WhenToUse: ""
+---
+
+# Diary: ladder micropython
+
+Rung 9 of CTK-011's ladder: MicroPython built by ctk-c over a WASI port of our own, its conservative GC's roots kept
+visible, its own `tests/*.exp` as the oracle. Steps are in chronological order.
+
+## Step 1: The ticket, the release, and a first native build of our port
+
+The brief (from the coordinating agent, CTK-016's lane) asks for rung 9 end to end: ticket, pinned release, a port
+layer, a correct answer to the conservative-GC roots problem with a stress test, the `.exp` tests as the oracle, a
+reproduction script, timing on uu, and the gate. I created the ticket and this diary, pinned the newest release, wrote
+the port (config, HAL, time, GC collection, main) and built it natively with gcc through upstream's own py.mk and
+mkrules.mk, which also gives upstream's generated headers to check our generator against later.
+
+### Prompt Context
+**User prompt (verbatim):** "start the ladder too" (the user's words after the coordinator proposed "Coverage: three
+medium ladder rungs (MicroPython, zstd and xz, chibicc)"; zstd, xz and chibicc are CTK-023's, in parallel)
+**Assistant interpretation:** Do rung 9 (MicroPython) of the ladder fully: release, port, GC roots, tests as oracle,
+reproduction script, timing, gate; optionally the PicoCalc last.
+**Inferred user intent:** Widen ctk-c's real-world coverage with an interpreter whose GC is the hard part, measured
+and gated like the earlier rungs.
+**Commit (code):** none yet
+
+### What I did
+- `docmgr ticket create --ticket CTK-024 …`; `docmgr doc add --doc-type log` (this file) and `--doc-type design-doc`.
+- Release: `gh api repos/micropython/micropython/releases` lists v1.29.0 (2026-08-24) as the newest. Downloaded
+  `https://micropython.org/resources/source/micropython-1.29.0.tar.xz` (160,918,600 bytes; it carries `lib/`'s
+  submodules), sha256 `d925a7c664e79a2bdf3dfcb285ba5e2237041cc35a0bd4ee573b6c5711efeca0`, into
+  `_third_party/archives/`; `realworld.ts fetch micropython` checked it and extracted it.
+- The port, `apps/c/realworld/micropython/port/`: `mpconfigport.h` (EXTRA_FEATURES as the webassembly port, NLR by
+  setjmp, MPZ longs, double floats, VfsPosix at /, no threads/sockets/select/asyncio/machine), `mphalport.h`,
+  `mphal.c` (stdio and clocks via the C library), `modtime_port.c`, `gccollect.c`, `main.c` (unix's command line,
+  smaller), `qstrdefsport.h`, and a `Makefile` for native builds (upstream's py.mk, extmod.mk, mkrules.mk).
+- `make -C …/port MPTOP=<release> BUILD=_third_party/native-micropython-1.29.0/gcc PYTHON="python3 -I" CC=gcc`.
+
+### Why
+- v1.29.0: the newest official release; the micropython.org tarball is the project's own source release.
+- The port follows upstream's minimal/unix shape so that upstream's run-tests.py can drive it unchanged.
+
+### What worked
+- After three fixes the gcc build links and runs: `echo 'print("hi", 2**100, [x*x for x in range(5)])' | …/micropython`
+  printed `hi 1267650600228229401496703205376 [0, 1, 4, 9, 16]`.
+
+### What didn't work
+- `node … realworld.ts fetch micropython` first failed with `ERR_MODULE_NOT_FOUND`: the new worktree had no
+  `node_modules`; `npm install` fixed it.
+- First native link: `multiple definition of 'mp_sys_stderr_obj'` (shared/runtime/sys_stdio_mphal.c and
+  extmod/vfs_posix_file.c both define the sys stdio objects: dropped the former), `undefined reference to
+  'mp_lexer_new_from_fd'` (needs `MICROPY_HELPER_LEXER_UNIX`), `undefined reference to 'mp_hal_stdout_tx_strn_cooked'`
+  (added to mphal.c); and a warning `"MICROPY_EMIT_NATIVE" redefined` (it is derived in mpconfig.h: removed ours).
+- `python3 -I tests/run-tests.py --help` failed with `ModuleNotFoundError: No module named 'test_utils'`: -I drops the
+  script's directory from sys.path. `scripts/10-run-tests.py` runs it with only the release's tests/ put back.
+
+### What I learned
+- py/gc.c marks a root only when it is a block's exact head (`VERIFY_PTR` requires block alignment, then
+  `ATB_GET_KIND == AT_HEAD`); a pointer into an object's later blocks keeps nothing alive.
+- The webassembly port finds roots with emscripten's `emscripten_scan_registers` (Asyncify spills the Wasm locals).
+
+### What was tricky to build
+- N/A yet.
+
+### What warrants a second pair of eyes
+- N/A yet.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `apps/c/realworld/micropython/port/` and `scripts/10-run-tests.py`.
+
+### Technical details
+- 347 tests in basics, micropython, misc, extmod, float, import, io, stress, unicode and cmdline ship a `.py.exp`.
+
+## Step 2: genhdr in TypeScript, ctk-c's first build, and setjmp after a comma
+
+ctk-c's harness must not run the download's scripts, so MicroPython's generated headers (qstrs, module and root-pointer
+registrations, version) are made by `micropython/genhdr.ts` with ctk-c's own preprocessor, reading makeqstrdata.py's
+tables as text. The harness got a small hook for it (`generate` in a manifest, `gen:` paths). ctk-c then refused
+MicroPython's `nlr_push`, a setjmp after a comma; I taught the lowering that case, with a test that fails without it.
+After that ctk-c compiled all of MicroPython (100,587 lines read) and the hello run passed natively.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Build MicroPython with ctk-c inside the existing real-world harness.
+**Inferred user intent:** The rung runs under the same harness and gate as the others.
+**Commit (code):** not yet committed (Step 4 lists the commits)
+
+### What I did
+- `apps/c/realworld/micropython/genhdr.ts`: qstrdefs.generated.h, moduledefs.h, root_pointers.h, mpversion.h; cached by
+  a sha256 of its inputs (`gen/genhdr/inputs.sha256`).
+- `manifest.ts`: `generate?: string` (an `ours:` module), `Project.gen`, `gen:` in `pathOf`; `realworld.ts` calls the
+  module after fetching. `loadProject` takes `work`.
+- `src/lower.ts`: `findSetjmp(x, commas)` accepts a setjmp as the right operand of a comma that could itself come first;
+  `sjSplit` lowers those commas' left operands before the split, once, and `sjCommas` makes the later lowering of the
+  comma skip them. Test: `test/sjlj/comma.c` (+ `.expected` from clang -O1 and -O0 natively, identical) and two
+  accepted/refused cases in `test/sjlj.test.ts`.
+- Manifest defines: `FFCONF_H` (extmod.mk sets it unconditionally).
+
+### Why
+- Running upstream's Python generators would break realworld.ts's rule that downloaded code is never run natively by
+  the harness; the algorithms are short and their tables are data.
+- The comma: `nlr_push(buf)` is `(nlr_push_tail(buf), setjmp((buf)->jmpbuf))` with MICROPY_NLR_SETJMP. ctk-c splits a
+  statement at its setjmp and restarts the statement's rest after a longjmp; with the comma's left operand in the rest,
+  `nlr_push_tail` would run again after every longjmp and push a stale handler. Lowering it before the split is exactly
+  C's order (the comma's left is sequenced before its right).
+
+### What worked
+- Our genhdr against upstream's (the gcc build's BUILD/genhdr, same configuration): qstrdefs.generated.h identical
+  line for line (592 lines without comments); root_pointers.h and moduledefs.h equal up to spaces.
+- `node --test test/sjlj.test.ts`: before the lowering change `# fail 5` (interp: comma.c, rv32emu: comma.c, native,
+  "setjmp where it is evaluated first is accepted"); after it `# pass 41`, `# fail 0`.
+- `realworld.ts run micropython`: `ctk-c 135677 bytes, 100587 lines, 31650 ms`; hello: native pass.
+
+### What didn't work
+- `realworld.ts build micropython` →
+  `py/modsys.c:40:2: error: 'genhdr/mpversion.h' file not found`: the sources include mpversion.h even when
+  preprocessed for qstrs; genhdr.ts writes it first now.
+- → `lib/oofatfs/ff.h:33:2: error: expected "FILENAME" or <FILENAME>`: `#include FFCONF_H` (extmod/modvfs.c includes
+  vfs_fat.h unconditionally); the define now comes from the manifest.
+- → `py/objgetitemiter.c:41:9: error: setjmp is not supported here: it must be evaluated before the rest of its
+  statement (C11 7.13.1.1), not after `&&`, `||` or a comma, …` (fixed above).
+- The reference build (clang wasm32): `the native engine on the reference: malformed section id`. clang compiles
+  setjmp to Wasm exception handling (a tag section, id 13), which apps/wasm does not implement: as Lua, MicroPython has
+  no reference build (lua's manifest records the same).
+- My first upstream run-tests.py run hung for 20 minutes: its REPL feature checks open a pty and wait for a banner;
+  our port read stdin as a script. The port now says "no REPL" on a terminal (natively); for the WASI build, whose
+  standard streams all look like terminals, the wrapper script says it.
+
+### What I learned
+- The webassembly port avoids the problem by emscripten's Asyncify-based scan; there is no clang flag for it.
+
+### What was tricky to build
+- The comma split: the left operands must be lowered after `ensureOpen` and before the jmp_buf stores, outermost
+  first (`commas.unshift` in a post-order walk), and the same TExpr must not lower its left again later.
+
+### What warrants a second pair of eyes
+- `findSetjmp`'s comma rule: a comma visited as `first` passes `first` to both operands; a setjmp in the left operand
+  plus one in the right is still "two setjmp calls".
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `apps/c/src/lower.ts` (`findSetjmp`, `sjSplit`, `sjCommas`), `apps/c/test/sjlj/comma.c`, `apps/c/realworld/micropython/genhdr.ts`.
+
+### Technical details
+- Upstream's generated headers for comparison: `make -C apps/c/realworld/micropython/port MPTOP=… BUILD=… PYTHON="python3 -I"`.
+
+## Step 3: The GC roots: a mid pass, -fgc-roots, and a test that fails without it
+
+The conservative GC is the rung's hard part. I wrote `keepGcRoots` (packages/mid, opt/gcroots.ts): before each call
+that may reach a collector, the values live across the call that may hold a pointer are stored (volatile) into a slot
+area of the caller's frame on the shadow stack, which the collector scans. ctk-c runs it after the optimizer with
+`-fgc-roots[=F,G]`; the manifest uses `-fgc-roots=gc_collect`. The port's gc_collect scans the shadow stack and treats a
+pointer into a block as a reference to its head, because optimized code may hold only interior pointers.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Decide and document how roots are found; make it correct and prove it with a stress test
+that fails when roots are missed.
+**Inferred user intent:** No lucky GC: a design whose correctness argument holds on every engine.
+**Commit (code):** not yet committed
+
+### What I did
+- `packages/mid/src/opt/gcroots.ts` (`keepGcRoots`), exported from ctk-mid; `CompileOptions.gcRoots` in
+  `apps/c/src/index.ts`, `-fgc-roots[=F,G]` in the CLI and in the harness's flags (build.ts; clang gets nothing).
+- `apps/c/test/gcroots/list.c`: a mark-and-sweep collector over the shadow stack (every allocation collects; a freed
+  block is poisoned with 0xdeadbeef and reused first) and two workloads whose objects are held only in locals.
+- `apps/c/test/gcroots.test.ts`: interp, rv32emu and native print "roots kept" with `-fgc-roots=gc_collect`; interp and
+  native print "roots missed" without it; and fewer stores with a named collector than with every call.
+
+### Why
+- Options weighed (design doc §3): spilling at every call site (binaryen's SpillPointers; this pass, restricted to
+  calls that can reach the collector) versus keeping pointers in the shadow stack for their whole life, versus split
+  heaps or root registration (they do not cover C locals at all). Only the spill covers every value of every engine
+  (interp, native, RV32, Wasm emitted for V8), because it is in mid, before any target.
+
+### What worked
+- `node --test test/gcroots.test.ts`: `# pass 4`. By hand, `ctk-c --run --engine native list.c`: without the flag
+  `build_and_walk 39001 / two_lists -1 / roots missed`; with it `780040 / 435 / roots kept`.
+
+### What didn't work
+- gcc -O2 on list.c spun forever (roots in callee-saved registers, a list made cyclic by reuse): the walks now stop
+  after n steps. The native gcc build is not a meaningful run of this test (MicroPython's native port scans registers
+  with setjmp; list.c does not).
+- On the interpreter the first version stopped with `UBError: br: operand 0 is poison`: `p < stack_top` compares
+  pointers into different frames, which C leaves undefined and mid's interpreter checks. The scan now walks addresses
+  as integers.
+- The store-count test first asserted 0 stores without the pass and got 5: the program's own volatile locals.
+
+### What I learned
+- After legalizeMid the stores lose `volatile` (facts are dropped), which is fine: no backend pass removes stores.
+
+### What was tricky to build
+- Liveness on mid's blocks with parameters: liveOut(B) is the successors' liveIn minus their parameters; a
+  terminator's operands (edge arguments included) are uses at B's end. A ptr value needs `ptr.toint` before an i32.store.
+
+### What warrants a second pair of eyes
+- The reach analysis: direct calls through the call graph to the named collectors, every call_indirect, never an
+  import. A collector reached through a host callback would be missed (MicroPython has none on WASI).
+- The frame made for a function without one: frame.enter before the entry's first value, frame.leave before each ret.
+
+### What should be done in the future
+- Fewer stores: a value stored at a dominating call and unchanged since need not be stored again.
+
+### Code review instructions
+- `packages/mid/src/opt/gcroots.ts`, `apps/c/test/gcroots.test.ts`, `apps/c/realworld/micropython/port/gccollect.c`.
+
+### Technical details
+- The scan in gccollect.c resolves a word pointing into the GC pool to its block's head by walking the allocation table
+  back over TAIL blocks (2 bits a block, py/gc.c's encoding).
+
+## Step 4: The oracle: upstream's run-tests.py on gcc and ctk-c, the harness's runs, the commits
+
+With the build and the GC roots in place, the oracle: upstream's `tests/run-tests.py` over the 347 `.py` tests of
+basics, micropython, misc, extmod, float, import, io, stress, unicode and cmdline that ship a `.exp`, on the gcc -O2
+build of our port (the reference) and on ctk-c's. The first runs showed errno numbers differing (OSError 28 where the
+tests expect 22: wasi-libc numbers errors as WASI does), which a `MICROPY_USE_INTERNAL_ERRNO` plus wrappers around
+vfs_posix's calls fixed; and the native build following a stale `PWD` (fixed: only the WASI build changes to `PWD`).
+The harness then got the same tests as runs (judged by all of stdout against the `.exp`), twice: as built and under
+the GC stress.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** the oracle is the release's own tests with `.exp` files; counts, and every failure classified.
+**Inferred user intent:** evidence that the compiled interpreter is correct, not merely that it runs hello.
+**Commit (code):** 2ff3658 — "ctk-c: setjmp as the right operand of a comma …"; 8a79e65 — "mid, ctk-c: -fgc-roots …";
+f9fdac8 — "realworld: generated files …, stdoutFile checks, -fgc-roots"; 8db6d39 — "realworld: rung 9, MicroPython 1.29.0 …"
+
+### What I did
+- `scripts/10-run-tests.py` (run-tests.py under `python3 -I`, with only the tests dir added to sys.path) and
+  `scripts/11-ctkc-micropython.sh` (runs ctk-c's module under the WASI host with `--dir /` and `PWD`).
+- Ran run-tests.py on gcc-ev (the EVERYTHING configuration) and ctk-c, sequentially (two runs in one tests tree
+  interfere: they share its temporary files).
+- `scripts/12-manifest-runs.py`: the harness's runs from gcc's passes: 192 tests (all but cmdline/ and run-tests.py's
+  regex-judged tests, and two whose stdout alone differs from the `.exp`), plus hello; the program
+  `micropython-gcstress` (MPY_GC_STRESS: `gc_alloc_threshold = 0`, a collection before every allocation) runs the
+  same minus stress/.
+- Manifest `stdoutFile` checks, `generate` and `gen:` in the harness; `realworld.ts all micropython`.
+- Gate entry `micropython: { minutes: { native: 3 }, expect: { native: 377 } }`.
+
+### Why
+- The harness's runs make the rung a gate suite; run-tests.py stays the full oracle (skips and feature checks).
+
+### What worked
+- run-tests.py, 347 tests: gcc 203 pass / 20 fail / 123 skip / 1 flaky ignored (repl_lock); ctk-c the same counts;
+  ctk-c under the GC stress 202 / 21 (stress/recursive_iternext.py: TIMEOUT).
+- Without -fgc-roots under the stress, run-tests.py cannot even start: `ValueError: cannot detect platform: b'CRASH'`
+  (its feature probe crashes); hello fails with exit 1.
+- The harness: native **377/381**, 2m49s on the laptop at -j4.
+- apps/c's tests: `# pass 208 # fail 0` in both modes (TK_CHECKS unset and 1).
+
+### What didn't work
+- `npx tsc` on packages/mid: `gcroots.ts(168,118): error TS18047: 'a.id' is possibly 'null'` (sort comparators): fixed
+  with `?? 0`.
+- run-tests.py hung in its REPL feature probe (it opens a pty and waits for a prompt): the native port now refuses to
+  start without a file when stdin is a terminal, and the wrapper does the same for the WASI build (WASI's isatty is
+  always true).
+
+### What I learned
+- The failures shared by gcc and ctk-c are the port's: cmdline options (-v, -O, compile-only), no REPL, and the
+  emergency exception buffer and path length of the unix variants. ctk-c-only failures: vfs_posix_enoent and
+  vfs_posix_paths (wasi-libc keeps the cwd as a string). gcc-only: memoryview_slice_size (64-bit) and
+  weakref_callback_exception.
+
+### What was tricky to build
+- Judging: run-tests.py compares stdout after its own normalisation (regex tests, cmdline tests); the harness compares
+  all of stdout. 12-manifest-runs.py keeps only tests where the plain comparison holds on gcc.
+
+### What warrants a second pair of eyes
+- `scripts/12-manifest-runs.py`'s exclusions (9 cmdline/regex tests, 2 whose stdout alone differs).
+
+### What should be done in the future
+- The port features the shared failures name (next step).
+
+### Code review instructions
+- `apps/c/realworld/micropython/manifest.json`, `scripts/12-manifest-runs.py`, `apps/c/realworld/run.ts` (stdoutEquals).
+
+### Technical details
+- Logs: `$CTK_THIRD_PARTY/native-micropython-1.29.0/work/{gcc-ev,ctkc,stress,stressnoroots}-run.txt`.
+
+## Step 5: Port features for the shared failures, a timed workload, and a build clang→wasm32 can run
+
+The failures shared by gcc and ctk-c are the port's, so I closed the ones a WASI command can have: unix's `-v`, `-O[N]`
+and `-X compile-only` options, and what upstream's unix variants add to the configuration (detailed error reporting,
+debug printers, the emergency exception buffer, memory statistics, `MICROPY_ALLOC_PATH_MAX` 4096). Then the workload:
+`bench/perfbench.py` runs 16 of `tests/perf_bench` in one process as `run-perfbench.py` would (its parameter choice,
+`bm_setup`, run, result) and prints each result, which the workload's check compares with gcc's. Finally a program
+the clang→wasm32 reference can run, for the timing table's fourth build.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** fix what is ours among the failures; time perf_bench on four builds.
+**Inferred user intent:** a complete classification and a timing table comparable with the other rungs.
+**Commit (code):** pending
+
+### What I did
+- `port/main.c`: `-v` (mp_verbose_flag), `-O[N]`/`-OO…` (mp_optimise_value), `-X compile-only`; `MPY_NO_COLLECT`.
+- `port/mpconfigport.h`: the unix variants' additions listed above.
+- `bench/perfbench.py DIR N M R [NAME…]`; the manifest's `micropython` workload `1000 1000 3`.
+- `nothrow/setjmp.h` and the program `micropython-nothrow` (include `ours:nothrow`, `MPY_NO_COLLECT`, a 256 MiB heap),
+  with a hello run and a perfbench run (`1000 1000 1`), and the same as its workload.
+- tools/bench's program builds call the manifest's `generate` (MicroPython's headers) before building.
+- `scripts/13-classify.py` (counts and the class of each failure), `20-reproduce.sh` (fetch → build → run → report),
+  `21-uu-gcroots-cost.sh` (the cost of -fgc-roots on uu's reserved CPU).
+- CTK-011's `scripts/40-csmith.ts`: `CTK_CSMITH_GC_ROOTS=1` compiles the programs with `-fgc-roots` (every call), so
+  Csmith checks the pass changes no program's meaning.
+
+### Why
+- clang's wasm32 setjmp is Wasm exception handling, which apps/wasm cannot decode: the only way to time clang→wasm32→ours
+  on MicroPython is a build without setjmp. Its GC cannot see clang's Wasm locals either, so that build never collects.
+
+### What worked
+- perfbench on gcc: 1.6 s for 3 repetitions on the laptop; ctk-c's output identical (laptop, not a timing).
+- The nothrow build natively: with `-X heapsize=1500M` each benchmark passes alone; the full set with one repetition
+  passes at 256M (natively, 64-bit words; wasm32 needs less).
+
+### What didn't work
+- The nothrow build with 8M-128M heaps and 3 repetitions: `micropython-nothrow: an exception was raised (this build
+  cannot unwind)` — MemoryError without collection, not a raise of the workload's own (every benchmark passes alone
+  with a big heap). Hence one repetition and 256 MiB.
+
+### What I learned
+- gcc's two own failures: memoryview_slice_size is 64-bit only; weakref_callback_exception fails on gcc because the
+  native conservative scan finds a stale pointer to the object (its callback never runs), while ctk-c's scan sees only
+  the stored live values and passes.
+
+### What was tricky to build
+- The no-roots stress build for the evidence: a manifests directory of symlinks to ours plus a manifest without the flag
+  (`--manifests`), as 20-reproduce.sh and 21 do.
+
+### What warrants a second pair of eyes
+- `nothrow/setjmp.h` is a deliberate non-C setjmp, confined to one program by its include path.
+
+### What should be done in the future
+- Wasm exception handling in apps/wasm would give MicroPython (and Lua) a real reference build.
+
+### Code review instructions
+- `apps/c/realworld/micropython/{port/main.c,port/mpconfigport.h,nothrow/setjmp.h,bench/perfbench.py,manifest.json}`.
+
+### Technical details
+- The workload check is `stdoutContains` of gcc's lines (multi-line results excluded).

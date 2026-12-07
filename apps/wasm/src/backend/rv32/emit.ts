@@ -63,8 +63,19 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
   const code: Line[] = [];
   const cold: Line[] = [];
   let out = code;
-  const I = (op: string, fields: Omit<Inst, 'op'> = {}) => void out.push({ op, ...fields });
-  const label = (name: string) => void out.push({ label: name });
+  // t6 = s11 + t6Base after constRef made it, until something else writes t6, a call, or a label (control may arrive from
+  // elsewhere): the next constant address with the same upper part reuses it (a block's accesses to static data above
+  // s11 + 2047: two instructions each before, phase 4b)
+  const T6 = N('t6');
+  let t6Base: number | null = null;
+  const I = (op: string, fields: Omit<Inst, 'op'> = {}) => {
+    if (fields.rd === T6 || op === 'call' || op === 'jal' || op === 'jalr') t6Base = null;
+    out.push({ op, ...fields });
+  };
+  const label = (name: string) => {
+    t6Base = null;
+    out.push({ label: name });
+  };
   const tables: Table[] = [];
   let nlabels = 0;
   const fresh = (p: string) => `${p}${nlabels++}`;
@@ -357,10 +368,12 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
   function coldCode(prefix: string, body: () => void): string {
     const l = fresh(prefix);
     const save = out;
+    const base = t6Base; // the cold code runs only when the fast path branches to it: t6 here is as before
     out = cold;
     label(l);
     body();
     out = save;
+    t6Base = base;
     return l;
   }
   /** the address s11 + i + off in t6, as [t6, imm] */
@@ -378,8 +391,12 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
   function constRef(off: number): [string, number] {
     if (fits12(off)) return ['s11', off];
     const lo = (off << 20) >> 20;
-    I('li', { rd: N('t6'), imm: (off - lo) | 0 });
-    I('add', { rd: N('t6'), rs1: N('t6'), rs2: N('s11') });
+    const hi = (off - lo) | 0;
+    if (t6Base !== hi) {
+      I('li', { rd: N('t6'), imm: hi });
+      I('add', { rd: N('t6'), rs1: N('t6'), rs2: N('s11') });
+      t6Base = hi;
+    }
     return ['t6', lo];
   }
   /** the address of global storage: the slot itself, or (ind) the value its slot points to, plus add */

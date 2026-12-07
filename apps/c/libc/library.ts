@@ -26,7 +26,7 @@ import { analyze } from '../src/sema.ts';
 import { unitSymbols } from '../src/archive.ts';
 import type { Library, MemberIndex } from '../src/archive.ts';
 import type { TUnit } from '../src/tast.ts';
-import { INCLUDE_DIR } from '../src/resolve.ts';
+import { INCLUDE_DIR, searchDirs } from '../src/resolve.ts';
 import { sourceDir, thirdParty, WASI_LIBC } from './fetch.ts';
 import { EXCLUDED, LIBC_BUILD_DIR, memberDefines, memberList, memberResolver } from './members.ts';
 import type { MemberSpec } from './members.ts';
@@ -95,13 +95,7 @@ function cacheKey(members: Member[]): string {
 
 /** a resolver for one of the overlay's sources: next to it, then the system directories */
 export function overlayResolver(system: string[]): IncludeResolver {
-  return (name, angled, from) => {
-    for (const d of [...(angled ? [] : [dirname(from)]), ...system]) {
-      const p = join(d, name);
-      if (existsSync(p)) return { path: p, text: decodeSource(readFileSync(p)) };
-    }
-    return null;
-  };
+  return (name, angled, from, next) => searchDirs(name, angled, from, next, system);
 }
 
 interface FrontEnd {

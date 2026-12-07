@@ -2,12 +2,11 @@
 // evaluates them) and how ctk-c compiles one: its source from the pinned extraction, its definitions, its include path
 // (the member's -I directories, then ctk-c's overlay, the sysroot's headers, ctk-c's freestanding headers).
 
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { decodeSource } from '../src/pp.ts';
 import type { IncludeResolver } from '../src/pp.ts';
-import { INCLUDE_DIR } from '../src/resolve.ts';
+import { INCLUDE_DIR, searchDirs } from '../src/resolve.ts';
 
 export const LIBC_BUILD_DIR = dirname(fileURLToPath(import.meta.url));
 
@@ -76,12 +75,5 @@ const ARCH_VARIANT = new Set(['bits/float.h']);
 export function memberResolver(wasiLibc: string, m: MemberSpec, system: string[]): IncludeResolver {
   const dirs = memberList().includeSets[m.inc].map(d => join(wasiLibc, d));
   const sys = [...system, INCLUDE_DIR];
-  return (name, angled, from) => {
-    const cands = ARCH_VARIANT.has(name) ? sys : [...(angled ? [] : [dirname(from)]), ...dirs, ...sys];
-    for (const d of cands) {
-      const p = join(d, name);
-      if (existsSync(p)) return { path: p, text: decodeSource(readFileSync(p)) };
-    }
-    return null;
-  };
+  return (name, angled, from, next) => (ARCH_VARIANT.has(name) ? searchDirs(name, true, from, next, sys) : searchDirs(name, angled, from, next, [...dirs, ...sys]));
 }

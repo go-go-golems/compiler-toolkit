@@ -1690,11 +1690,18 @@ class Sema {
     const at = a.type,
       bt = b.type;
     let t: CType;
+    const real = (x: CType): CType => (isComplex(x) ? complexPart(x) : x);
     if (isArith(at) && isArith(bt)) {
       t = commonType(at, bt);
+    } else if ((isComplex(at) || isComplex(bt)) && isArith(real(at)) && isArith(real(bt))) {
+      // the usual arithmetic conversions with a complex operand (musl's <tgmath.h> picks a function with such ?: chains)
+      t = complexOf(commonType(real(at), real(bt)));
     } else if (at.k === 'struct' && bt.k === 'struct' && at.s === bt.s) t = at;
     else if (at.k === 'void' || bt.k === 'void') t = T.void;
-    else if (at.k === 'ptr' && bt.k === 'ptr') t = at.to.k === 'void' ? at : bt.to.k === 'void' ? bt : at;
+    else if (at.k === 'ptr' && bt.k === 'ptr')
+      // 6.5.15p6: a null pointer constant takes the other operand's type (musl's <tgmath.h> selects types with
+      // `0 ? (T *)0 : (void *)!(c)`); else a pointer to void wins
+      t = this.isNullConst(b) ? at : this.isNullConst(a) ? bt : at.to.k === 'void' ? at : bt.to.k === 'void' ? bt : at;
     else if (at.k === 'ptr' && isInteger(bt)) t = at;
     else if (bt.k === 'ptr' && isInteger(at)) t = bt;
     else return fail(pos, `incompatible operand types ('${typeStr(at)}' and '${typeStr(bt)}')`);

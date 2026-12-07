@@ -5,6 +5,9 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { compile, compileProgram } from '../src/index.ts';
 import { fileResolver, libcSources } from '../src/resolve.ts';
 import { run } from '../src/host.ts';
@@ -229,4 +232,36 @@ test('a NaN folded at translation time has the sign C gives it, not the host mac
     }`;
   // clang's output (x86-64)
   assert.equal(out(src).trim(), '1 0 1 0 1 1 0 1');
+});
+
+test("?: with a null pointer constant has the other operand's type; with a complex operand, a complex type (musl's <tgmath.h>)", () => {
+  // the expected values are gcc's
+  assert.equal(
+    out(`#define __type1(c,t) __typeof__(*(0?(t*)0:(void*)!(c)))
+      #define __type2(c,t1,t2) __typeof__(*(0?(__type1(c,t1)*)0:(__type1(!(c),t2)*)0))
+      int main(void) {
+        print_int(sizeof *(0 ? (double *)0 : (void *)0));
+        print_int(sizeof(__type2(1, double, char)));
+        print_int(sizeof(__type2(0, double, char)));
+        print_int(sizeof(1 ? 1.0f : (float _Complex)0));
+        print_int(sizeof(1 ? 1.0 : (float _Complex)0));
+        double _Complex z = 0 ? (double _Complex)2 : 3.5f;
+        print_double(__builtin_creal(z));
+        return 0;
+      }`),
+    '8 8 1 8 16 3.5 ',
+  );
+});
+
+test('#include_next: the search goes on after the directory of the including header', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ctk-c-include-next-'));
+  try {
+    for (const d of ['a', 'b']) mkdirSync(join(dir, d));
+    writeFileSync(join(dir, 'a', 'x.h'), '#define A 1\n#if __has_include_next(<x.h>)\n#include_next <x.h>\n#endif\n');
+    writeFileSync(join(dir, 'b', 'x.h'), '#define B 2\n');
+    const r = compile('#include <x.h>\nint main(void) { return A + B; }', join(dir, 't.c'), { resolve: fileResolver([join(dir, 'a'), join(dir, 'b')]), check: true });
+    assert.equal(run(r.program).code, 3);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

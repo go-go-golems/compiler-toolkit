@@ -17,7 +17,11 @@ import { lex, relexOne, spell } from './lex.ts';
 import type { Token } from './lex.ts';
 
 /** finds an included file: `angled` for `#include <…>`; `from` is the including file's path */
-export type IncludeResolver = (name: string, angled: boolean, from: string) => { path: string; text: string } | null;
+/**
+ * a header by name, from the including file `from`: "x.h" (angled false) or <x.h>; with `next` (#include_next), the
+ * search starts after the directory `from` was found in
+ */
+export type IncludeResolver = (name: string, angled: boolean, from: string, next?: boolean) => { path: string; text: string } | null;
 
 export interface PPOptions {
   resolve?: IncludeResolver;
@@ -681,7 +685,7 @@ class Preprocessor {
       }
       case 'include':
       case 'include_next':
-        return this.include(f, this.line(f), pos);
+        return this.include(f, this.line(f), pos, name === 'include_next');
       case 'if':
       case 'ifdef':
       case 'ifndef': {
@@ -837,7 +841,7 @@ class Preprocessor {
     this.macros.set(name, { name, fn, params, variadic, body });
   }
 
-  include(f: FileLayer, l: Token[], pos: Pos): void {
+  include(f: FileLayer, l: Token[], pos: Pos, next = false): void {
     let toks = l;
     if (toks.length && toks[0].kind !== 'str' && toks[0].text !== '<') toks = this.expandList(toks);
     if (!toks.length) fail(pos, 'expected "FILENAME" or <FILENAME>');
@@ -855,7 +859,7 @@ class Preprocessor {
       if (k >= toks.length) fail(pos, 'expected >');
       angled = true;
     } else return fail(pos, 'expected "FILENAME" or <FILENAME>');
-    const r = this.resolve(name, angled, f.path);
+    const r = this.resolve(name, angled, f.path, next);
     if (!r) fail(pos, `'${name}' file not found`);
     if (this.once.has(r!.path)) return;
     this.pushFile(r!.text, r!.path);
@@ -893,9 +897,10 @@ class Preprocessor {
         }
         let v = false;
         if (t.text.startsWith('__has_include')) {
-          if (inner[0] && inner[0].kind === 'str') v = !!this.resolve(inner[0].text.slice(1, -1), false, this.files[this.files.length - 1].path);
-          else if (inner[0] && inner[0].text === '<')
-            v = !!this.resolve(spell(inner.slice(1, -1)).replace(/ /g, ''), true, this.files[this.files.length - 1].path);
+          const from = this.files[this.files.length - 1].path,
+            next = t.text === '__has_include_next';
+          if (inner[0] && inner[0].kind === 'str') v = !!this.resolve(inner[0].text.slice(1, -1), false, from, next);
+          else if (inner[0] && inner[0].text === '<') v = !!this.resolve(spell(inner.slice(1, -1)).replace(/ /g, ''), true, from, next);
         } else if (t.text === '__has_builtin') v = !!inner[0] && HAS_BUILTIN.has(inner[0].text);
         else if (t.text === '__has_attribute') v = !!inner[0] && HAS_ATTRIBUTE.has(inner[0].text.replace(/^__(.*)__$/, '$1'));
         pre.push(one(v));

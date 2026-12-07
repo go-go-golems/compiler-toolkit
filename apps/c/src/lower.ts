@@ -222,6 +222,56 @@ function hasLabels(x: unknown): boolean {
   return r;
 }
 
+/**
+ * the variable length arrays in scope at each label of a function body, outermost first (the declarations; their scope
+ * is the rest of their block or statement expression). A goto that leaves some gives their stack back; one that would
+ * enter one's scope is refused (C11 6.8.6.1p1), as is a case label inside one that its switch is outside (6.8.4.2p2).
+ * Walks the tree as stmt_ lowers it: blocks and statement expressions end scopes, a declaration starts one.
+ */
+function vlaScopes(body: TStmt): Map<string, TStmt[]> {
+  const labels = new Map<string, TStmt[]>();
+  const gotos: { name: string; pos: Pos; chain: TStmt[] }[] = [];
+  const chain: TStmt[] = [];
+  const switches: number[] = [];
+  const scope = (items: unknown[], last?: unknown): void => {
+    const mark = chain.length;
+    for (const x of items) walk(x);
+    walk(last);
+    chain.length = mark;
+  };
+  const walk = (x: unknown): void => {
+    if (!x || typeof x !== 'object') return;
+    if (Array.isArray(x)) {
+      for (const y of x) walk(y);
+      return;
+    }
+    const o = x as Record<string, unknown>;
+    const stmt = !('type' in o);
+    if (stmt && o.k === 'block') return scope(o.items as unknown[]);
+    if (o.k === 'stmtexpr') return scope(o.body as unknown[], o.last);
+    if (stmt && o.k === 'label') labels.set(o.name as string, [...chain]);
+    if (stmt && o.k === 'goto') gotos.push({ name: o.name as string, pos: o.pos as Pos, chain: [...chain] });
+    if (stmt && o.k === 'case' && chain.length > switches[switches.length - 1])
+      fail(o.pos as Pos, 'cannot jump from switch statement to this case label: it bypasses the declaration of a variable length array');
+    if (stmt && o.k === 'switch') {
+      walk(o.e);
+      switches.push(chain.length);
+      walk(o.body);
+      switches.pop();
+      return;
+    }
+    for (const k of Object.keys(o)) if (!SKIP.has(k)) walk(o[k]);
+    if (stmt && o.k === 'decl' && o.vlaSize) chain.push(o as unknown as TStmt);
+  };
+  walk(body);
+  for (const g of gotos) {
+    const there = labels.get(g.name) ?? [];
+    if (there.length > g.chain.length || there.some((d, i) => g.chain[i] !== d))
+      fail(g.pos, 'cannot jump from this goto statement to its label: it bypasses the declaration of a variable length array');
+  }
+  return labels;
+}
+
 class ProgramLower {
   declare unit: Program;
   declare canon: (s: Sym) => Sym;
@@ -715,7 +765,14 @@ class FuncLower {
    * (its end, a break or continue to a loop around it) sets it back, which frees the arrays. A goto out of such a block
    * does not (the arrays are freed when the function returns)
    */
-  declare vlaSp: Value[];
+  /**
+   * the variable length arrays in scope, outermost first: each declaration and the stack pointer before it. A block or
+   * statement expression gives the stack back to that value where it ends, and so does break, continue or goto when it
+   * leaves the declaration's scope (vlaScopes)
+   */
+  declare vla: { decl: TStmt; sp: Value }[];
+  /** per label, the declarations of variable length arrays in scope there (vlaScopes) */
+  declare labelVla: Map<string, TStmt[]>;
   declare labels: Map<string, Block>;
   declare caseBlocks: Map<number, Block>;
   /** blocks whose predecessors are known only at the end of the function: labels, setjmp sites */
@@ -750,7 +807,8 @@ class FuncLower {
     this.slotAnchor = null;
     this.frameLeaves = [];
     this.jumps = [];
-    this.vlaSp = [];
+    this.vla = [];
+    this.labelVla = vlaScopes(f.body);
     this.labels = new Map();
     this.caseBlocks = new Map();
     this.lateSeal = [];
@@ -950,6 +1008,12 @@ class FuncLower {
     this.leaveFrame();
     if (v) this.b.ret(v);
     else this.b.ret();
+  }
+  /** the end of a block or statement expression: the variable length arrays declared in it give their stack back */
+  endVlaScope(mark: number): void {
+    if (this.vla.length === mark) return;
+    if (this.open) this.globalSet(G_SP, this.vla[mark].sp);
+    this.vla.length = mark;
   }
   labelBlock(name: string): Block {
     let blk = this.labels.get(name);
@@ -1725,10 +1789,14 @@ class FuncLower {
         return this.builtin(e) ?? this.i32(0);
       case 'cplx':
         return this.cplx(e);
-      case 'stmtexpr':
+      case 'stmtexpr': {
+        const mark = this.vla.length;
         for (const s of e.body) this.stmt(s);
         this.ensureOpen();
-        return e.last ? this.gen(e.last) : this.i32(0);
+        const v = e.last ? this.gen(e.last) : this.i32(0);
+        this.endVlaScope(mark);
+        return v;
+      }
       case 'va_start':
       case 'va_copy':
         this.genVoid_(e);
@@ -2197,10 +2265,13 @@ class FuncLower {
         this.enterSealed(join);
         return;
       }
-      case 'stmtexpr':
+      case 'stmtexpr': {
+        const mark = this.vla.length;
         for (const s of e.body) this.stmt(s);
         if (e.last) this.genVoid(e.last);
+        this.endVlaScope(mark);
         return;
+      }
       case 'int':
       case 'float':
       case 'str':
@@ -2272,16 +2343,9 @@ class FuncLower {
     switch (s.k) {
       case 'block': {
         // a block that declares a variable length array gives the stack back where it ends
-        const vla = s.items.some(x => x.k === 'decl' && x.vlaSize);
-        if (vla) {
-          this.ensureOpen();
-          this.vlaSp.push(this.globalGet(G_SP));
-        }
+        const mark = this.vla.length;
         for (const x of s.items) this.stmt(x);
-        if (vla) {
-          const sp = this.vlaSp.pop()!;
-          if (this.open) this.globalSet(G_SP, sp);
-        }
+        this.endVlaScope(mark);
         return;
       }
       case 'expr':
@@ -2324,19 +2388,24 @@ class FuncLower {
       case 'label':
         this.enter(this.labelBlock(s.name));
         return this.stmt(s.body);
-      case 'goto':
+      case 'goto': {
+        // the arrays in scope here and not at the label (vlaScopes refused a jump into a scope) give their stack back
+        const there = this.labelVla.get(s.name) ?? [];
+        const k = this.vla.findIndex(v => !there.includes(v.decl));
+        if (this.open && k >= 0) this.globalSet(G_SP, this.vla[k].sp);
         if (this.open) this.jump(this.labelBlock(s.name));
         return;
+      }
       case 'break': {
         const j = this.jumps[this.jumps.length - 1];
-        if (this.open && this.vlaSp.length > j.vla) this.globalSet(G_SP, this.vlaSp[j.vla]);
+        if (this.open && this.vla.length > j.vla) this.globalSet(G_SP, this.vla[j.vla].sp);
         if (this.open) this.jump(j.brk);
         return;
       }
       case 'continue': {
         for (let k = this.jumps.length - 1; k >= 0; k--)
           if (this.jumps[k].cont) {
-            if (this.open && this.vlaSp.length > this.jumps[k].vla) this.globalSet(G_SP, this.vlaSp[this.jumps[k].vla]);
+            if (this.open && this.vla.length > this.jumps[k].vla) this.globalSet(G_SP, this.vla[this.jumps[k].vla].sp);
             if (this.open) this.jump(this.jumps[k].cont!);
             return;
           }
@@ -2371,10 +2440,13 @@ class FuncLower {
     const sym = s.sym;
     const st = this.storage.get(sym);
     if (s.vlaSize && st?.k === 'var') {
-      // allocated below the stack pointer as alloca does (the enclosing block, or the function's return, frees it)
+      // allocated below the stack pointer as alloca does; the end of its scope (the enclosing block's, a jump out of
+      // it, the function's return) gives the stack back to where it was before
       this.ensureOpen();
       const size = this.r(this.gen(s.vlaSize));
-      const sp = this.op('i32.and', this.op('i32.sub', this.globalGet(G_SP), this.op('i32.add', size, this.i32(47))), this.i32(-16));
+      const before = this.globalGet(G_SP);
+      this.vla.push({ decl: s, sp: before });
+      const sp = this.op('i32.and', this.op('i32.sub', before, this.op('i32.add', size, this.i32(47))), this.i32(-16));
       this.globalSet(G_SP, sp);
       this.writeVar(st.x, this.ptrAdd(sp, this.i32(16), true));
       return;
@@ -2426,7 +2498,7 @@ class FuncLower {
       this.ssa.seal(body);
       this.b.at(body);
     }
-    this.jumps.push({ brk: exit, cont, vla: this.vlaSp.length });
+    this.jumps.push({ brk: exit, cont, vla: this.vla.length });
     this.stmt(s.body);
     this.jumps.pop();
     this.enterSealed(cont);
@@ -2465,7 +2537,7 @@ class FuncLower {
     }
     this.ensureOpen();
     this.dispatch(this.r(v), wide, cases, dflt);
-    this.jumps.push({ brk: exit, cont: null, vla: this.vlaSp.length });
+    this.jumps.push({ brk: exit, cont: null, vla: this.vla.length });
     this.stmt(s.body);
     this.jumps.pop();
     for (const blk of blocks) this.ssa.seal(blk);

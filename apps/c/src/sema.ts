@@ -263,6 +263,8 @@ class Sema {
         for (const { decl, width } of m.decls) {
           const type = this.declType(base, decl);
           if (isFunc(type)) fail(decl.pos, `field '${decl.name}' declared as a function`);
+          // GCC lays out such a struct at run time; clang refuses it, and so does ctk-c
+          if (runtimeSized(type)) fail(decl.pos, "fields must have a constant size: 'variable length array in structure' extension will never be supported");
           let w: number | null = null;
           if (width) {
             if (!isInteger(type)) fail(decl.pos, `bit-field '${decl.name ?? ''}' has non-integral type '${typeStr(type)}'`);

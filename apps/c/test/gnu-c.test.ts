@@ -115,6 +115,30 @@ test('variable length arrays: on the stack, sizeof at run time, pointers to them
   assert.throws(() => c('int n = 3; int a[n];'), /variable length array declaration not allowed at file scope/);
 });
 
+test('variable length arrays: a jump out of their scope gives the stack back; a jump into one, and a VLA in a struct, are refused', () => {
+  // each pass allocates 4 KB and the stack is 64 KB: a goto back before the declaration (also to a label in an inner
+  // scope, torture's vla-dealloc-1), a break out of an inner block and a statement expression must each free theirs
+  const src = `
+    void *volatile p;
+    int main(void) {
+      int n = 0, hits = 0;
+      if (0) { lab:; }
+      int x[1000 + n % 2];
+      x[0] = n; p = x; n++;
+      if (n < 3000) goto lab;
+      for (int i = 0; i < 3000; i++) { int y[1000]; y[i % 1000] = i; p = y; { int z[i % 3 + 1000]; z[0] = 1; p = z; if (i % 2) continue; } hits++; }
+      for (int i = 0; i < 3000; i++) hits += ({ int w[1000 + i % 2]; w[0] = 1; p = w; w[0]; });
+      again: { int v[1000]; v[0] = n; p = v; if (--n > 0) goto again; }
+      print_int(hits); print_int(n);
+      return 0;
+    }`;
+  assert.equal(out(src).trim(), '4500 0');
+  assert.throws(() => c('int f(int n) { goto in; int a[n]; in: return a[0]; } int main(void) { return f(1); }'), /cannot jump from this goto statement to its label: it bypasses the declaration of a variable length array/);
+  assert.throws(() => c('int f(int n, int k) { switch (k) { int a[n]; case 1: return a[0]; } return 0; } int main(void) { return f(1, 1); }'), /cannot jump from switch statement to this case label/);
+  // GCC lays such a struct out at run time; clang refuses it (torture's 20041218-2 and three more)
+  assert.throws(() => c('int f(int n) { struct s { char b[n]; }; return sizeof(struct s); } int main(void) { return f(3); }'), /fields must have a constant size: 'variable length array in structure' extension will never be supported/);
+});
+
 test('complex types: arithmetic, conversions, comparisons, GNU imaginary constants and ~, the parts builtins', () => {
   const src = `
     typedef double _Complex cd;

@@ -45,24 +45,25 @@ static void *block_head(mp_state_mem_area_t *area, uintptr_t p) {
     return (void *)(start + b * BLOCK_BYTES);
 }
 
-// the shadow stack from `sp` (our frame) up to the top main recorded
-static MP_NOINLINE void collect_shadow_stack(void) {
-    volatile uintptr_t here = 0;
-    uintptr_t *p = (uintptr_t *)(((uintptr_t)&here) & ~(uintptr_t)(sizeof(uintptr_t) - 1));
+// the shadow stack from `start` up to the top main recorded (main's frame holds no roots: it calls main_)
+static MP_NOINLINE void collect_shadow_stack(uintptr_t *start) {
     uintptr_t *top = (uintptr_t *)MP_STATE_THREAD(stack_top);
     mp_state_mem_area_t *area = &MP_STATE_MEM(area);
-    for (; p < top; p++) {
+    for (uintptr_t *p = start; p < top; p++) {
         void *head = block_head(area, *p);
         if (head != NULL) {
             gc_collect_root(&head, 1);
         }
     }
-    (void)here;
 }
 
 void gc_collect(void) {
+    // the scan starts at this frame, which the array fills (16 bytes, the shadow stack's alignment): no word of an
+    // older, deeper frame (a callee's slot area, still holding its pointers) is left in it to keep a dead object alive,
+    // and the scanning function's own frame, below it, is not scanned
+    volatile uintptr_t here[16 / sizeof(uintptr_t)] = {0};
     gc_collect_start();
-    collect_shadow_stack();
+    collect_shadow_stack((uintptr_t *)here);
     gc_collect_end();
 }
 

@@ -793,3 +793,27 @@ What the numbers say:
 
 ### Technical details
 - `p4.ts play` now pushes asynchronously by default (`--sync` for the old way); the firmware's default stays sync.
+
+## Step 12: The browser again, on 8-bit frames and the optimized module
+
+The shared Playwright browser was free again, so I reran the browser check on the current tree (8-bit frames,
+set_palette, the optimizer): `serve.ts` rebuilt `doom.wasm` (441,926 bytes).
+
+### Prompt Context
+**User prompt (verbatim):** (see Step 1)
+**Assistant interpretation:** Make sure D3 still holds after the ABI change.
+**Inferred user intent:** The browser build keeps working.
+**Commit (code):** N/A (no code change in this step)
+
+### What worked
+- `?iwad=freedoom2.wad&timedemo=demo1`: `timed 2664 gametics in 90 realtics (1036.000000 fps)`, `2703 frames in 1400 ms
+  (1931.0 frames/s)` (827 frames/s with XRGB frames before; laptop, headless-free Chromium: indicative only).
+- E1M1: the picture's colours are right through the palette (`various/browser-8bit-e1m1.png`); ArrowUp moved the
+  player (x −27262976 → −26584490 → −25001144), Control fired (ammo 50 → 49).
+
+### What didn't work
+- The scripted check failed on its tic rate: `ticRate 5.0`. Measured in the page: `requestAnimationFrame` fired once
+  a second (gaps 998-1005 ms) although `document.visibilityState` was `visible` and `document.hasFocus()` true — the
+  shared browser's window is throttled (another session had used it in between; Step 5 measured 35.0 tics/s with the
+  same page and loop). ArrowLeft's 0.5 s press fell between two frames, so the turn did not register. Not the page's
+  doing; I left the shared browser alone.

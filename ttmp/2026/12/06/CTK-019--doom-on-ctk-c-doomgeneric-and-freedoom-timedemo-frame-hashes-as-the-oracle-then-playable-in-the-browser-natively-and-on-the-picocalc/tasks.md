@@ -35,4 +35,4 @@
 - [x] Timedemo fps: native x86-64 (ctk-c vs gcc, uu), P4, browser
 
 ## Final
-- [ ] Full gate once on the final tree
+- [x] Full gate once on the final tree (6f43e55: PASS, 37 jobs)

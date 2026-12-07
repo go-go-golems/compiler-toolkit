@@ -833,3 +833,13 @@ slow engines, and `only: ['realworld']` selecting 7); Doom is the eighth. It now
 **Assistant interpretation:** The final gate.
 **Inferred user intent:** A tree that passes everything.
 **Commit (code):** see the commit after this entry
+
+### What worked
+- `npm run gate -- full` on 6f43e55: `gate full: PASS: 37 jobs on uu, bling, 89 records, 433901 passed, 9316 skipped;
+  11 min 11 s; tree 2a036828b376 (HEAD 6f43e55)` (run record `tools/gate/out/runs/doom-20261207-070455-7fa3.json`).
+  Native only, as the user decided; 41 suites on the interpreter and the RV32 emulator not run.
+
+### What should be done in the future
+- On the board: the game's 15.2 ms a frame against gcc's 9.6 (profile the RV32 code of the renderer); the user to
+  look at 80 MHz (ghosting?) before it becomes the default; sound and the mouse (optional).
+- In the browser: the page's loop is requestAnimationFrame only; a throttled window plays at its rate (Step 12).

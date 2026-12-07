@@ -11,7 +11,7 @@ import { createInterface } from 'node:readline';
 import test, { after } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { runGate } from '../gate.ts';
-import { summary } from '../report.ts';
+import { markdown, summary } from '../report.ts';
 import type { AgentEvent, Host, Plan, Run, Suite } from '../types.ts';
 import { cpusAllowed } from './helpers.ts';
 
@@ -89,6 +89,9 @@ test('a passing run passes, and the same tree passes from the cache', async () =
     ],
   );
   assert.match(summary(run), /gate full: PASS/);
+  const md = markdown(run);
+  assert.match(md, /^\*\*Gate \(full\): PASS\*\*/);
+  assert.match(md, /\| pass \| fake \| tests \| checks-off 1 \(1 skipped\) \|/);
   const again = await gate(suites, host(), { noCache: false });
   assert.equal(again.verdict, 'pass');
   assert.deepEqual(
@@ -113,26 +116,27 @@ test('every fault fails the run, each with a message that says what happened', a
   ]);
   assert.equal(run.verdict, 'fail');
   assert.doesNotMatch(summary(run), /PASS/);
+  assert.match(markdown(run), /\*\*Failures:\*\*/);
   const has = (suite: string, ...res: RegExp[]) => {
     const f = failures(run, suite).join('\n');
     for (const re of res) assert.match(f, re, `${suite}: ${f}`);
   };
   // a runner that dies: its exit, its missing records, its error, every expected key named
-  has('dead', /dead on fake: exited 1/, /the runner died before reporting/, /no records \(the runner wrote no records/, /dead\/a on fake: no record/);
+  has('dead', /dead on fake: exited 1, and no records \(the runner wrote no records/, /expected dead\/a/, /Error: the runner died before reporting/);
   // exit 0 and nothing written is no pass
-  has('silent', /silent on fake: no records/, /silent\/a on fake: no record/);
+  has('silent', /silent on fake: exited 0, and no records/);
   has('garbage', /record a: passed is not a count/);
   has('failing', /failing on fake: exited 1/, /failing\/b on fake: 1 failed \(4 passed\)/);
   has('below', /below\/a on fake: 4 passed, expected at least 5/);
   // a timeout kills the runner's whole process group, grandchildren included
-  has('hang', /hang on fake: timed out after 3 s \(its process group was killed\)/);
+  has('hang', /hang on fake: timed out after 3 s \(its process group was killed\), and no records/);
   const pid = Number(readFileSync(join(tmp, 'hang.pid'), 'utf8'));
   assert.ok(pid > 0 && !alive(pid), `the grandchild ${pid} is still alive`);
   // missing data: the runner's own message in the log's tail, or the gate's check before it starts
-  has('nodata', /exited 1/, /no spec test data in \/nowhere\/v1/);
-  has('corpus', /missing data: .*third-party\/no-such-corpus\/tests/);
+  has('nodata', /exited 1, and no records/, /no spec test data in \/nowhere\/v1/);
+  has('corpus', /corpus on fake: not run: missing data: .*third-party\/no-such-corpus\/tests/);
   assert.equal(run.jobs.find(j => j.suite === 'corpus')!.ms, 0);
-  has('spec', /the spec data could not be fetched or checked/);
+  has('spec', /spec on fake: not run: the spec data could not be fetched or checked \(exit 1\): .*ERR_MODULE_NOT_FOUND|Cannot find module/);
   // a failing test, counted by the node:test reporter
   has('tests', /tests on fake: exited 1/, /tests\/checks-off on fake: 1 failed \(1 passed, 1 skipped\)/);
   assert.equal(failures(run, 'tests').length, 2);

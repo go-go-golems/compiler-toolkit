@@ -27,6 +27,14 @@ import type { AgentEvent, JobResult, Plan, Suite, Toolchain } from './types.ts';
 import { judge } from './verdict.ts';
 
 const REPORTER = join(dirname(fileURLToPath(import.meta.url)), 'reporter.ts');
+/** the gate's own lines at the top of a job's log */
+const HEADER = '#gate ';
+
+/** the line of a log that says what went wrong: the last that looks like an error, else the last */
+function errorLine(log: string): string {
+  const lines = tailOf(log, 40);
+  return [...lines].reverse().find(l => /\b\w*Error\b|error:|ERR_/.test(l))?.trim() ?? lines.at(-1) ?? '(empty log)';
+}
 
 /** `~/x` → $HOME/x */
 export const expand = (p: string): string => (p === '~' ? homedir() : p.startsWith('~/') ? join(homedir(), p.slice(2)) : p);
@@ -107,7 +115,7 @@ async function provision(tree: string, root: string, env: NodeJS.ProcessEnv, log
     return `node_modules copied from the host's cache (lockfile ${key})`;
   }
   const e = await spawnGroup(['npm', 'ci', '--no-audit', '--no-fund', '--loglevel=error'], { cwd: tree, env, log, timeoutMs: 10 * 60000 }).done;
-  if (e.code !== 0) throw new Error(`npm ci failed (${e.error ?? (e.timedOut ? 'timed out' : `exit ${e.code}`)}): ${tailOf(log, 5).join(' / ')}`);
+  if (e.code !== 0) throw new Error(`npm ci failed (${e.error ?? (e.timedOut ? 'timed out' : `exit ${e.code}`)}): ${errorLine(log)}`);
   writeFileSync(marker(tree), `${key}\n`);
   if (!existsSync(cached)) {
     const tmp = `${cached}.tmp-${process.pid}`;
@@ -243,7 +251,7 @@ async function main(): Promise<number> {
     const g = spawnGroup(['node', 'apps/wasm/src/spec/data.ts'], { cwd: tree, env, log, timeoutMs: 10 * 60000 });
     const e = await g.done;
     const ok = e.code === 0;
-    const detail = ok ? tailOf(log, 1).join('') : `the spec data could not be fetched or checked (${e.error ?? `exit ${e.code}`}): ${tailOf(log, 3).join(' / ')}`;
+    const detail = ok ? tailOf(log, 1).join('') : `the spec data could not be fetched or checked (${e.error ?? `exit ${e.code}`}): ${errorLine(log)}`;
     step('spec data', ok, Date.now() - t, detail);
     if (!ok) for (const s of todo) if (s.specData) blocked.set(s.name, detail);
   }
@@ -276,7 +284,7 @@ async function main(): Promise<number> {
       jenv['CTK_GATE_TEST_RECORDS'] = records;
     }
     const cwd = join(tree, s.cwd);
-    writeFileSync(log, `# ${s.name}: ${argv.join(' ')}\n# in ${cwd}; ${new Date().toISOString()}\n`);
+    writeFileSync(log, `${HEADER}${s.name}: ${argv.join(' ')}\n${HEADER}in ${cwd}; ${new Date().toISOString()}\n`);
     out({ event: 'start', suite: s.name });
     const e = await spawnGroup(argv, { cwd, env: jenv, log, timeoutMs: s.timeout * 60000 }).done;
     let recs: RunnerRecord[] | null = null;
@@ -292,7 +300,7 @@ async function main(): Promise<number> {
     }
     const r: JobResult = { suite: s.name, exit: e.code, signal: e.signal, timedOut: e.timedOut, ms: e.ms, log, records: recs, ...(error ? { error } : {}) };
     const verdict = judge(s, plan.host.name, plan.host.arch, r);
-    if (verdict.verdicts.some(v => !v.ok)) r.tail = tailOf(log, 20);
+    if (verdict.verdicts.some(v => !v.ok)) r.tail = tailOf(log, 22).filter(l => !l.startsWith(HEADER));
     else if (plan.treeHash) {
       mkdirSync(cacheDir, { recursive: true });
       const f = join(cacheDir, `${cacheKey(plan.treeHash, s, tc)}.json`);

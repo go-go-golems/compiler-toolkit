@@ -43,11 +43,19 @@ export function judge(suite: Suite, host: string, arch: Arch, j: JobResult): { r
   let raw = j.records;
   if (suite.report === 'exit') raw = j.exit === 0 ? [{ key: 'ok', passed: 1, failed: 0, skipped: 0 }] : j.exit === null && !j.timedOut && !j.signal ? null : [{ key: 'ok', passed: 0, failed: 1, skipped: 0 }];
   const end = describeEnd(j);
-  if (end) v(suite.name, false, `${suite.name} on ${host}: ${end}; log ${j.log}${tail(j)}`);
+  const expected = Object.entries(suite.expect)
+    .filter(([, e]) => minimum(e, arch) !== null)
+    .map(([k]) => k);
   if (!raw) {
-    v(suite.name, false, `${suite.name} on ${host}: no records (${j.error ?? 'the runner wrote none: it crashed, or its data was missing'}); log ${j.log}${end ? '' : tail(j)}`);
-  } else if (!end) v(suite.name, true, `${suite.name} on ${host}: exit 0, ${raw.length} record(s)`);
-  const merged = mergeRecords(raw ?? []);
+    // one verdict says it all: how the job ended (or why it never started), that it left no records, what was expected
+    const started = j.exit !== null || j.timedOut || !!j.signal;
+    const why = started ? `${end ?? 'exited 0'}, and no records (${j.error ?? 'the runner wrote none'})` : `not run: ${j.error ?? 'no reason given'}`;
+    v(suite.name, false, `${suite.name} on ${host}: ${why}${expected.length ? `; expected ${expected.map(k => `${prefix}/${k}`).join(', ')}` : ''}; log ${j.log}${started ? tail(j) : ''}`);
+    return { records: [], verdicts };
+  }
+  if (end) v(suite.name, false, `${suite.name} on ${host}: ${end}; log ${j.log}${tail(j)}`);
+  else v(suite.name, true, `${suite.name} on ${host}: exit 0, ${raw.length} record(s)`);
+  const merged = mergeRecords(raw);
   const records: GateRecord[] = merged.map(r => ({
     key: `${prefix}/${r.key}`,
     runnerKey: r.key,
@@ -68,7 +76,6 @@ export function judge(suite: Suite, host: string, arch: Arch, j: JobResult): { r
     const full = `${prefix}/${key}`;
     const r = byKey.get(key);
     if (!r) {
-      // without any records the job's verdict says why already; name each missing key all the same
       v(full, false, `${full} on ${host}: no record (expected at least ${min} passed)`);
       continue;
     }

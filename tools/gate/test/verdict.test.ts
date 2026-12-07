@@ -84,16 +84,15 @@ test('verdicts: a missing record, a count below expectation and a failure each f
 
 test('verdicts: a dead runner never passes, whatever its exit status', () => {
   const dead = bad(suite(), job({ exit: 1, records: null, error: 'the runner wrote no records to r.json', tail: ['Error: boom'] }));
-  assert.match(dead[0]!, /spec\/native on uu: exited 1; log \/l.log\n {4}Error: boom/);
-  assert.match(dead[1]!, /no records \(the runner wrote no records/);
-  assert.match(dead[2]!, /spec\/native\/v1 on uu: no record/);
-  assert.equal(dead.length, 4);
+  assert.deepEqual(dead, [
+    'spec/native on uu: exited 1, and no records (the runner wrote no records to r.json); expected spec/native/v1, spec/native/v2; log /l.log\n    Error: boom',
+  ]);
   // exit 0 without records fails too
-  assert.ok(bad(suite(), job({ records: null, error: 'the runner wrote no records to r.json' })).some(m => /no records/.test(m)));
+  assert.match(bad(suite(), job({ records: null, error: 'the runner wrote no records to r.json' }))[0]!, /exited 0, and no records/);
   // records, but a non-zero exit: the exit fails it
   assert.deepEqual(bad(suite(), job({ exit: 1 })), ['spec/native on uu: exited 1; log /l.log']);
-  assert.match(bad(suite(), job({ exit: null, signal: 'SIGKILL', timedOut: true, records: null, ms: 61000 }))[0]!, /timed out after 61 s \(its process group was killed\)/);
-  assert.match(bad(suite(), job({ exit: null, records: null, error: 'missing data: /x' }))[0]!, /missing data: \/x/);
+  assert.match(bad(suite(), job({ exit: null, signal: 'SIGKILL', timedOut: true, records: null, ms: 61000 }))[0]!, /timed out after 61 s \(its process group was killed\), and no records/);
+  assert.match(bad(suite(), job({ exit: null, records: null, error: 'missing data: /x' }))[0]!, /spec\/native on uu: not run: missing data: \/x; expected/);
 });
 
 test('verdicts: minimums by architecture; a type-check reports through its exit status', () => {

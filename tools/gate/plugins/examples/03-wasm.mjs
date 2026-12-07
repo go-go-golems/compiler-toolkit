@@ -10,7 +10,7 @@ export default definePlugin('wasm',g=>{
         if(result.verdict!=='pass')dag.step('encoding-diagnostic',s=>s.run(check('wasm/encode'),check('wasm/decode')).diagnostic());
       }))))
     .on('checkpoint',p=>p.local().require(check('wasm/structurize'),check('wasm/encode'),check('wasm/decode')))
-    .on('integrate',p=>p.require(check('spec/rt-native'),check('realworld/sqlite/native'))));
+    .on('integrate',p=>p.require(check('spec/rt-native'),check('realworld-rt/sqlite/native'))));
   // The vectorizer test file itself compares interpreter and native.
   // Explicitly choosing it is intentional; no interpreter corpus is selected.
   g.task('vectorizer',t=>t

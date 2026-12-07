@@ -965,7 +965,11 @@ export function vectorizeFn(fn: Fn<any>, log?: VectorizeDecision[]): number {
   return n;
 }
 
-export const vectorizeLoops = tk
-  .pass('vectorize-loops')
-  .about('counted one-block loops of full-width accesses get a 128-bit SIMD copy that runs when a test before the loop passes')
-  .run(fn => void vectorizeFn(fn as Fn<any>));
+/** the pass, with its decisions appended to `log` when one is given (compileMid's `vectorizeLog`) */
+export const vectorizeLoopsTo = (log?: VectorizeDecision[]) =>
+  tk
+    .pass('vectorize-loops')
+    .about('counted one-block loops get a 128-bit SIMD copy that runs when a test before the loop passes')
+    .run(fn => void vectorizeFn(fn as Fn<any>, log));
+
+export const vectorizeLoops = vectorizeLoopsTo();

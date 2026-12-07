@@ -5,7 +5,7 @@
 // machine IR after selection. The result is a string; assembling and linking it with the runtime is apps/wasm's
 // native/build.ts's job (the compiler core uses no node APIs, so it can run elsewhere).
 
-import { WASM2, boundsChecks, checkOpt, duplicateReturns, legalizeMid, unrollLoops, vectorizeFn, vectorizeLoops } from '@go-go-golems/ctk-mid';
+import { WASM2, boundsChecks, checkOpt, duplicateReturns, legalizeMid, unrollLoops, vectorizeLoops, vectorizeLoopsTo } from '@go-go-golems/ctk-mid';
 import type { Features, MidIR, ModuleMeta, VectorizeDecision, WasmModule } from '@go-go-golems/ctk-mid';
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { layout } from './abi.ts';
@@ -74,8 +74,7 @@ export function compileMid(m: WasmModule, ir: ModuleOf<MidIR>, opts: CompileOpti
     verify();
     lap('hoist');
     if (opts.vectorize !== false) {
-      if (opts.vectorizeLog) for (const fn of ir.fns) vectorizeFn(fn as any, opts.vectorizeLog);
-      else ir.apply(vectorizeLoops);
+      ir.apply(opts.vectorizeLog ? vectorizeLoopsTo(opts.vectorizeLog) : vectorizeLoops);
       verify();
       lap('vectorize');
     }

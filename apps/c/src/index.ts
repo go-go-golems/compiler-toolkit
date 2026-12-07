@@ -17,8 +17,8 @@ import { link } from './link/link.ts';
 import type { LinkInput } from './link/link.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { Instrument, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { keepCollectorsCalled, keepGcRoots, optimizeMid, removeDeadFunctions, verifyMid } from '@go-go-golems/ctk-mid';
-import type { MidIR } from '@go-go-golems/ctk-mid';
+import { keepCollectorsCalled, keepGcRoots, optimizeMid, profileMid, removeDeadFunctions, verifyMid } from '@go-go-golems/ctk-mid';
+import type { MidIR, ProfileMode } from '@go-go-golems/ctk-mid';
 import { emitModule, encode } from '@go-go-golems/ctk-backend/wasm';
 import type { MidProgram } from './lower/lower.ts';
 import { selectMembers } from './link/archive.ts';
@@ -56,6 +56,12 @@ export interface CompileOptions {
    * miscompile, compile under the toolkit's instruments (optimizerBisection below, tk.instruments.skip/only/fuel).
    */
   optimize?: boolean;
+  /**
+   * -fprofile[=calls|blocks|time]: counters of calls (and blocks, and time) in the program's memory, added after the
+   * optimizer (@go-go-golems/ctk-mid's profileMid; `program.profile` says where they are). Off by default; without it
+   * nothing of the program changes.
+   */
+  profile?: ProfileMode;
   /**
    * -fgc-roots[=f,g]: roots for a conservative GC that scans the shadow stack (MicroPython's): before every call that
    * may reach one of the named collector functions (true: before every call), the values live across it are stored into
@@ -187,6 +193,12 @@ export function compileProgram(inputs: SourceFile[], opts: CompileOptions = {}):
   if (opts.gcRoots) {
     const collectors = opts.gcRoots === true ? [] : opts.gcRoots;
     program.ir.apply(tk.pass('gcroots').module(m => keepGcRoots(m as ModuleOf<MidIR>, { collectors })));
+    if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
+  }
+  if (opts.profile) {
+    const mode = opts.profile;
+    // a module pass, so instruments see it (and the workbench's trace shows the counters)
+    program.ir.apply(tk.pass('profile').module(m => void (program.profile = profileMid(m as ModuleOf<MidIR>, program.module, { mode }))));
     if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
   }
   const first = users[0];

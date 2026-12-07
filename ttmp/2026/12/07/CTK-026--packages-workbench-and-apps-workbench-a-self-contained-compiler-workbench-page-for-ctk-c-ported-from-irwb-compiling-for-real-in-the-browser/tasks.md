@@ -15,4 +15,4 @@
 - [ ] A precompiled output per built-in project, so Doom can run before it is compiled
 - [ ] Per-unit recompiles (keep the units an edit did not touch)
 - [ ] Lineage for the backends' IRs (x86-64, AArch64, RV32 machine IR), not only mid's
-- [ ] workbench-core.html (about 1.5 MB): the examples built in, SQLite and Doom fetched from beside the page or dropped onto it when opened, like the WAD (the user: a follow-up)
+- [x] workbench-core.html (about 1.5 MB): the examples built in, SQLite and Doom fetched from beside the page or dropped onto it when opened, like the WAD (the user: a follow-up). CTK-028: `build.ts --core` writes it with the compiler, libc and the examples only; SQLite and Doom are left out (loading their sources into it from beside the page is not done)

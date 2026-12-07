@@ -105,6 +105,9 @@ gcd  ret %8                                           ;; gcd.c:8:3  return a;
 (`%5`, `%6`), and `t` is `%7`, passed back as the next `b`. The `while` loop is rotated: its test is a branch at the
 bottom of the loop, and a copy of the test guards the entry.
 
+`ctk-c -fprofile=blocks --run --engine native prog.c` counts calls, blocks and C lines on any engine and writes
+`prog.profile.json` ([runtime profiling](docs/internals.md#runtime-profiling--fprofile)).
+
 ctk-c has no optimizer of its own. Optimization is mid's, shared with every front end, and each target legalizes mid
 (pointers become `i32`, frames are laid out on a shadow stack) before generating its code.
 

@@ -1,0 +1,146 @@
+{
+ "compile": {
+  "ok": true,
+  "ms": 6122,
+  "fns": 648
+ },
+ "wasm": {
+  "ms": 1394,
+  "bytes": 726335
+ },
+ "perf": {
+  "frames": 742,
+  "tics": 698,
+  "perf": {
+   "fps": 34.99562554670526,
+   "drawn": 34.99562554695872,
+   "tics": 34.99562554695872,
+   "game": 0.36111111131807166,
+   "convert": 0.1388888888888889,
+   "wait": 0,
+   "put": 0.058333332960804306,
+   "idle": 28.016666666708062,
+   "dropped": 0,
+   "raf": 59.29814328747281,
+   "maxLoop": 1169.6000000014901
+  }
+ },
+ "profile": {
+  "what": "doom, a snapshot after 21.1 s, blocks",
+  "functions": 316,
+  "topFunctions": [
+   [
+    "R_DrawColumn",
+    2302747
+   ],
+   [
+    "R_MakeSpans",
+    1425450
+   ],
+   [
+    "R_GetColumn",
+    781583
+   ],
+   [
+    "P_DivlineSide",
+    554462
+   ],
+   [
+    "R_PointToAngle",
+    456409
+   ],
+   [
+    "W_CacheLumpNum",
+    330507
+   ],
+   [
+    "R_PointOnSide",
+    318457
+   ],
+   [
+    "R_DrawMaskedColumn",
+    299910
+   ]
+  ],
+  "topBlocks": [
+   [
+    "R_DrawColumn:loop7",
+    22725074,
+    15
+   ],
+   [
+    "R_DrawSpan:loop6",
+    9468001,
+    18
+   ],
+   [
+    "V_DrawPatch:loop16",
+    11880964,
+    9
+   ],
+   [
+    "R_DrawColumn:join4",
+    2300912,
+    31
+   ],
+   [
+    "R_DrawMaskedColumn:loop1",
+    2535443,
+    20
+   ]
+  ],
+  "topLines": [
+   [
+    "/doomgeneric/r_draw.c:139",
+    22725074,
+    15.92
+   ],
+   [
+    "/doomgeneric/r_draw.c:144",
+    22725074,
+    5.08
+   ],
+   [
+    "/doomgeneric/r_draw.c:634",
+    9468001,
+    4.97
+   ],
+   [
+    "/doomgeneric/v_video.c:189",
+    11880964,
+    3.54
+   ],
+   [
+    "/doomgeneric/r_draw.c:141",
+    22725074,
+    3.39
+   ],
+   [
+    "/doomgeneric/r_draw.c:628",
+    9468001,
+    2.82
+   ],
+   [
+    "/doomgeneric/v_video.c:187",
+    11880964,
+    2.71
+   ],
+   [
+    "/doomgeneric/r_draw.c:125",
+    2300912,
+    2.57
+   ],
+   [
+    "/doomgeneric/r_draw.c:638",
+    9468001,
+    2.12
+   ],
+   [
+    "/doomgeneric/v_video.c:190",
+    11880964,
+    1.77
+   ]
+  ]
+ },
+ "console": []
+}

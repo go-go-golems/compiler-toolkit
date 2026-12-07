@@ -19,7 +19,7 @@ export interface PageIndex {
   build: { at: string; commit: string; full: boolean };
   projects: { spec: ProjectSpec; blob: string; size: { files: number; bytes: number }; files?: Record<string, string> }[];
   /** what each blob holds, for the About view */
-  blobs: Record<string, { bytes: number; packed: number; about: string }>;
+  blobs: Record<string, { bytes: number; packed: number; about: string; inline?: boolean }>;
 }
 
 const need = (id: string): string => {
@@ -68,7 +68,7 @@ async function main(): Promise<void> {
     };
   };
   const sizes = Object.entries(index.blobs)
-    .map(([id, b]) => `| ${id} | ${b.about} | ${(b.bytes / 1024).toFixed(0)} KiB | ${(b.packed / 1024).toFixed(0)} KiB |`)
+    .map(([id, b]) => `| ${id} | ${b.about} | ${(b.bytes / 1024).toFixed(0)} KiB | ${(b.packed / 1024).toFixed(0)} KiB ${b.inline ? 'inline, unpacked' : 'gzip'} |`)
     .join('\n');
   await startWorkbench({
     title: 'ctk workbench',
@@ -77,7 +77,7 @@ async function main(): Promise<void> {
     projects: new ProjectStore(builtins, kv),
     kv,
     runners: runners(runnerUrl),
-    about: `${ABOUT}\n\n## This build\n\nBuilt ${index.build.at} from ${index.build.commit}${index.build.full ? ', with Freedoom\'s WAD inside' : ''}.\n\n| blob | what | size | in the page (gzip) |\n|---|---|---|---|\n${sizes}\n`,
+    about: `${ABOUT}\n\n## This build\n\nBuilt ${index.build.at} from ${index.build.commit}${index.build.full ? ', with Freedoom\'s WAD inside' : ''}.\n\n| blob | what | size | in the page |\n|---|---|---|---|\n${sizes}\n`,
     initial: 'hello',
     embedded: async name => {
       const b = blobText(`external-${name}`);

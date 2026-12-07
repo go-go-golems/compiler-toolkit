@@ -7,6 +7,7 @@ speedtest1), Doom (doomgeneric with Freedoom). Design and measurements: CTK-026'
 ```sh
 npm run build -w apps/workbench             # dist/workbench.html (about 6 MB)
 npm run build -w apps/workbench -- --full   # also dist/workbench-full.html, with Freedoom's WAD inside (about 20 MB)
+npm run build -w apps/workbench -- --core   # also dist/workbench-core.html: the compiler, libc and the examples only
 node --conditions=ctk-source apps/workbench/build/serve.ts   # http://127.0.0.1:8026/ (serves the WAD beside the page)
 npm run smoke -w apps/workbench             # the built page in headless Chromium, served and from file://
 npm test -w apps/workbench

@@ -1,0 +1,1969 @@
+{
+ "name": "chibicc",
+ "rung": 7,
+ "title": "chibicc (a C11 compiler)",
+ "version": "90d1f7f",
+ "licence": "MIT",
+ "homepage": "https://github.com/rui314/chibicc",
+ "archives": [
+  {
+   "url": "https://github.com/rui314/chibicc/archive/90d1f7f199cc55b13c7fdb5839d1409806633fdb.tar.gz",
+   "sha256": "cadb44e82354002000f6d2bbf41d3155f47a9b3e9abd50a309fdcd9b5ef791e0",
+   "file": "chibicc-90d1f7f.tar.gz"
+  }
+ ],
+ "root": "chibicc-90d1f7f199cc55b13c7fdb5839d1409806633fdb",
+ "patches": [
+  "ours:ilp32.patch"
+ ],
+ "programs": [
+  {
+   "name": "chibicc",
+   "sources": [
+    "*.c"
+   ],
+   "runs": [
+    {
+     "name": "test-alignof",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/alignof.c",
+      "-cc1-output",
+      "alignof.s",
+      "test/alignof.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "alignof.s"
+      ]
+     }
+    },
+    {
+     "name": "test-alloca",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/alloca.c",
+      "-cc1-output",
+      "alloca.s",
+      "test/alloca.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "alloca.s"
+      ]
+     }
+    },
+    {
+     "name": "test-arith",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/arith.c",
+      "-cc1-output",
+      "arith.s",
+      "test/arith.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "arith.s"
+      ]
+     }
+    },
+    {
+     "name": "test-asm",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/asm.c",
+      "-cc1-output",
+      "asm.s",
+      "test/asm.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "asm.s"
+      ]
+     }
+    },
+    {
+     "name": "test-atomic",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/atomic.c",
+      "-cc1-output",
+      "atomic.s",
+      "test/atomic.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "atomic.s"
+      ]
+     }
+    },
+    {
+     "name": "test-attribute",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/attribute.c",
+      "-cc1-output",
+      "attribute.s",
+      "test/attribute.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "attribute.s"
+      ]
+     }
+    },
+    {
+     "name": "test-bitfield",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/bitfield.c",
+      "-cc1-output",
+      "bitfield.s",
+      "test/bitfield.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "bitfield.s"
+      ]
+     }
+    },
+    {
+     "name": "test-builtin",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/builtin.c",
+      "-cc1-output",
+      "builtin.s",
+      "test/builtin.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "builtin.s"
+      ]
+     }
+    },
+    {
+     "name": "test-cast",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/cast.c",
+      "-cc1-output",
+      "cast.s",
+      "test/cast.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "cast.s"
+      ]
+     }
+    },
+    {
+     "name": "test-commonsym",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/commonsym.c",
+      "-cc1-output",
+      "commonsym.s",
+      "test/commonsym.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "commonsym.s"
+      ]
+     }
+    },
+    {
+     "name": "test-compat",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/compat.c",
+      "-cc1-output",
+      "compat.s",
+      "test/compat.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "compat.s"
+      ]
+     }
+    },
+    {
+     "name": "test-complit",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/complit.c",
+      "-cc1-output",
+      "complit.s",
+      "test/complit.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "complit.s"
+      ]
+     }
+    },
+    {
+     "name": "test-const",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/const.c",
+      "-cc1-output",
+      "const.s",
+      "test/const.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "const.s"
+      ]
+     }
+    },
+    {
+     "name": "test-constexpr",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/constexpr.c",
+      "-cc1-output",
+      "constexpr.s",
+      "test/constexpr.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "constexpr.s"
+      ]
+     }
+    },
+    {
+     "name": "test-control",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/control.c",
+      "-cc1-output",
+      "control.s",
+      "test/control.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "control.s"
+      ]
+     }
+    },
+    {
+     "name": "test-decl",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/decl.c",
+      "-cc1-output",
+      "decl.s",
+      "test/decl.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "decl.s"
+      ]
+     }
+    },
+    {
+     "name": "test-enum",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/enum.c",
+      "-cc1-output",
+      "enum.s",
+      "test/enum.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "enum.s"
+      ]
+     }
+    },
+    {
+     "name": "test-extern",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/extern.c",
+      "-cc1-output",
+      "extern.s",
+      "test/extern.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "extern.s"
+      ]
+     }
+    },
+    {
+     "name": "test-float",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/float.c",
+      "-cc1-output",
+      "float.s",
+      "test/float.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "float.s"
+      ]
+     }
+    },
+    {
+     "name": "test-function",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/function.c",
+      "-cc1-output",
+      "function.s",
+      "test/function.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "function.s"
+      ]
+     }
+    },
+    {
+     "name": "test-generic",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/generic.c",
+      "-cc1-output",
+      "generic.s",
+      "test/generic.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "generic.s"
+      ]
+     }
+    },
+    {
+     "name": "test-initializer",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/initializer.c",
+      "-cc1-output",
+      "initializer.s",
+      "test/initializer.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "initializer.s"
+      ]
+     }
+    },
+    {
+     "name": "test-line",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/line.c",
+      "-cc1-output",
+      "line.s",
+      "test/line.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "line.s"
+      ]
+     }
+    },
+    {
+     "name": "test-literal",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/literal.c",
+      "-cc1-output",
+      "literal.s",
+      "test/literal.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "literal.s"
+      ]
+     }
+    },
+    {
+     "name": "test-macro",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/macro.c",
+      "-cc1-output",
+      "macro.s",
+      "test/macro.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "macro.s"
+      ]
+     }
+    },
+    {
+     "name": "test-offsetof",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/offsetof.c",
+      "-cc1-output",
+      "offsetof.s",
+      "test/offsetof.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "offsetof.s"
+      ]
+     }
+    },
+    {
+     "name": "test-pointer",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/pointer.c",
+      "-cc1-output",
+      "pointer.s",
+      "test/pointer.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "pointer.s"
+      ]
+     }
+    },
+    {
+     "name": "test-pragma-once",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/pragma-once.c",
+      "-cc1-output",
+      "pragma-once.s",
+      "test/pragma-once.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "pragma-once.s"
+      ]
+     }
+    },
+    {
+     "name": "test-sizeof",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/sizeof.c",
+      "-cc1-output",
+      "sizeof.s",
+      "test/sizeof.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "sizeof.s"
+      ]
+     }
+    },
+    {
+     "name": "test-stdhdr",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/stdhdr.c",
+      "-cc1-output",
+      "stdhdr.s",
+      "test/stdhdr.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "stdhdr.s"
+      ]
+     }
+    },
+    {
+     "name": "test-string",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/string.c",
+      "-cc1-output",
+      "string.s",
+      "test/string.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "string.s"
+      ]
+     }
+    },
+    {
+     "name": "test-struct",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/struct.c",
+      "-cc1-output",
+      "struct.s",
+      "test/struct.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "struct.s"
+      ]
+     }
+    },
+    {
+     "name": "test-tls",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/tls.c",
+      "-cc1-output",
+      "tls.s",
+      "test/tls.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "tls.s"
+      ]
+     }
+    },
+    {
+     "name": "test-typedef",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/typedef.c",
+      "-cc1-output",
+      "typedef.s",
+      "test/typedef.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "typedef.s"
+      ]
+     }
+    },
+    {
+     "name": "test-typeof",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/typeof.c",
+      "-cc1-output",
+      "typeof.s",
+      "test/typeof.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "typeof.s"
+      ]
+     }
+    },
+    {
+     "name": "test-unicode",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/unicode.c",
+      "-cc1-output",
+      "unicode.s",
+      "test/unicode.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "unicode.s"
+      ]
+     }
+    },
+    {
+     "name": "test-union",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/union.c",
+      "-cc1-output",
+      "union.s",
+      "test/union.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "union.s"
+      ]
+     }
+    },
+    {
+     "name": "test-usualconv",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/usualconv.c",
+      "-cc1-output",
+      "usualconv.s",
+      "test/usualconv.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "usualconv.s"
+      ]
+     }
+    },
+    {
+     "name": "test-varargs",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/varargs.c",
+      "-cc1-output",
+      "varargs.s",
+      "test/varargs.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "varargs.s"
+      ]
+     }
+    },
+    {
+     "name": "test-variable",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/variable.c",
+      "-cc1-output",
+      "variable.s",
+      "test/variable.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "variable.s"
+      ]
+     }
+    },
+    {
+     "name": "test-vla",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-Itest",
+      "-cc1-input",
+      "test/vla.c",
+      "-cc1-output",
+      "vla.s",
+      "test/vla.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "test"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "vla.s"
+      ]
+     }
+    },
+    {
+     "name": "self-codegen",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-cc1-input",
+      "codegen.c",
+      "-cc1-output",
+      "codegen.s",
+      "codegen.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "codegen.c"
+      },
+      {
+       "from": "chibicc.h"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "codegen.s"
+      ]
+     }
+    },
+    {
+     "name": "self-hashmap",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-cc1-input",
+      "hashmap.c",
+      "-cc1-output",
+      "hashmap.s",
+      "hashmap.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "hashmap.c"
+      },
+      {
+       "from": "chibicc.h"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "hashmap.s"
+      ]
+     }
+    },
+    {
+     "name": "self-main",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-cc1-input",
+      "main.c",
+      "-cc1-output",
+      "main.s",
+      "main.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "main.c"
+      },
+      {
+       "from": "chibicc.h"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "main.s"
+      ]
+     }
+    },
+    {
+     "name": "self-parse",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-cc1-input",
+      "parse.c",
+      "-cc1-output",
+      "parse.s",
+      "parse.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "parse.c"
+      },
+      {
+       "from": "chibicc.h"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "parse.s"
+      ]
+     }
+    },
+    {
+     "name": "self-preprocess",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-cc1-input",
+      "preprocess.c",
+      "-cc1-output",
+      "preprocess.s",
+      "preprocess.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "preprocess.c"
+      },
+      {
+       "from": "chibicc.h"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "preprocess.s"
+      ]
+     }
+    },
+    {
+     "name": "self-strings",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-cc1-input",
+      "strings.c",
+      "-cc1-output",
+      "strings.s",
+      "strings.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "strings.c"
+      },
+      {
+       "from": "chibicc.h"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "strings.s"
+      ]
+     }
+    },
+    {
+     "name": "self-tokenize",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-cc1-input",
+      "tokenize.c",
+      "-cc1-output",
+      "tokenize.s",
+      "tokenize.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "tokenize.c"
+      },
+      {
+       "from": "chibicc.h"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "tokenize.s"
+      ]
+     }
+    },
+    {
+     "name": "self-type",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-cc1-input",
+      "type.c",
+      "-cc1-output",
+      "type.s",
+      "type.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "type.c"
+      },
+      {
+       "from": "chibicc.h"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "type.s"
+      ]
+     }
+    },
+    {
+     "name": "self-unicode",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-cc1-input",
+      "unicode.c",
+      "-cc1-output",
+      "unicode.s",
+      "unicode.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "unicode.c"
+      },
+      {
+       "from": "chibicc.h"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "unicode.s"
+      ]
+     }
+    },
+    {
+     "name": "preprocess",
+     "args": [
+      "-cc1",
+      "-E",
+      "-Isys",
+      "-Iinclude",
+      "-cc1-input",
+      "preprocess.c",
+      "preprocess.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "preprocess.c"
+      },
+      {
+       "from": "chibicc.h"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "stdoutContains": [
+       "static Token *preprocess2(Token *tok)"
+      ]
+     }
+    },
+    {
+     "name": "workload",
+     "args": [
+      "-cc1",
+      "-Isys",
+      "-Iinclude",
+      "-cc1-input",
+      "workload.c",
+      "-cc1-output",
+      "workload.s",
+      "workload.c"
+     ],
+     "env": [
+      "SOURCE_DATE_EPOCH=0"
+     ],
+     "files": [
+      {
+       "from": "ours:workload.c",
+       "to": "workload.c"
+      },
+      {
+       "from": "include"
+      },
+      {
+       "from": "ours:sys",
+       "to": "sys"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "outputs": [
+       "workload.s"
+      ]
+     }
+    }
+   ],
+   "workload": {
+    "args": [
+     "-cc1",
+     "-Isys",
+     "-Iinclude",
+     "-cc1-input",
+     "workload.c",
+     "-cc1-output",
+     "workload.s",
+     "workload.c"
+    ],
+    "env": [
+     "SOURCE_DATE_EPOCH=0"
+    ],
+    "files": [
+     {
+      "from": "ours:workload.c",
+      "to": "workload.c"
+     },
+     {
+      "from": "include"
+     },
+     {
+      "from": "ours:sys",
+      "to": "sys"
+     }
+    ],
+    "check": {
+     "exit": 0
+    },
+    "repeat": 5
+   }
+  }
+ ],
+ "notes": [
+  "CTK-023 (rung 7). chibicc's nine sources, built by ctk-c and run as `chibicc -cc1` (its driver forks cc1, as and ld; WASI has no processes). Oracle: chibicc built by ctk-c emits the same assembler text as chibicc built by clang (the reference, wasm32) and, by CTK-023's scripts/03-native-oracle.ts, as chibicc built by gcc -O2 and clang -O2 natively (x86-64, LP64): for each of its own test/*.c, for its own sources (the self-compile input), for -E of preprocess.c, and for workload.c (1,000 functions made by the preprocessor).",
+  "ilp32.patch is the port: chibicc assumes LP64 (long holds 64-bit values: `long addend`, `long begin, end` of case ranges, the preprocessor's `long eval_const_expr`, strtoul for 64-bit literals, `1L << bit_width`; `%ld` and `%lu` with int64_t and uint64_t arguments, which on an ILP32 target such as wasm32 is undefined behaviour), and writes long double constants as the host's x87 bytes. The patch uses int64_t, strtoull and <inttypes.h>'s formats, computes the x87 bytes from the value where long double is not the x87 format (ctk-c's long double is double, clang's wasm32 one binary128), prints float and double constants' comments from the value emitted, takes the driver's fork/exec and mkstemp out under __wasi__, and makes __DATE__, __TIME__ and __TIMESTAMP__ honour SOURCE_DATE_EPOCH (UTC), so that runs at different times compare. With the patch, gcc's chibicc passes chibicc's own `make test` (CTK-023's scripts/02-native-tools.sh) and emits the same text as upstream's for every test but macro.c (__DATE__/__TIME__).",
+  "sys/ is a declarations-only header set of ours for chibicc's target (x86-64 Linux): what its tests (stdio.h, pthread.h) and its own sources include, so that no run reads a host's /usr/include and every build sees the same text.",
+  "A long double literal that a double cannot hold exactly would give other x87 bytes from ctk-c's chibicc than from gcc's (ctk-c's long double is double, CTK-018's decision); none of the inputs has one.",
+  "Timed: workload.c compiled by chibicc -cc1 (0.5 s natively)."
+ ],
+ "workarounds": [
+  {
+   "what": "ilp32.patch (applied after extraction)",
+   "why": "chibicc's LP64 assumptions and its driver's processes; see the notes"
+  },
+  {
+   "what": "SOURCE_DATE_EPOCH=0 in every run",
+   "why": "__DATE__, __TIME__ and __TIMESTAMP__ (test/macro.c) would otherwise be the time of the run"
+  }
+ ]
+}

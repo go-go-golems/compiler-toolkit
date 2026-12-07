@@ -788,6 +788,8 @@ class FuncLower {
   declare sjValue: Value | null;
   /** each setjmp site: the block where its statement continues (its index is the site number in the jmp_buf) */
   declare sjSites: Block[];
+  /** commas whose left operand was lowered before their statement's setjmp (sjSplit): lowering them gives the right */
+  declare sjCommas: Set<TExpr>;
 
   constructor(m: ProgramLower, f: TFunc) {
     this.m = m;
@@ -818,6 +820,7 @@ class FuncLower {
     this.sjSite = null;
     this.sjValue = null;
     this.sjSites = [];
+    this.sjCommas = new Set();
   }
 
   // ------------------------------------------------------------------ helpers
@@ -1240,9 +1243,17 @@ class FuncLower {
    */
   sjSplit(x: unknown): void {
     if (!this.sj || !x) return;
-    const site = findSetjmp(x);
+    const commas: TExpr[] = [];
+    const site = findSetjmp(x, commas);
     if (!site) return;
     this.ensureOpen();
+    // `(e, setjmp(env))`: e is evaluated before the setjmp, so it runs once, before the split; a longjmp lands after it
+    // (MicroPython's nlr_push is `(nlr_push_tail(buf), setjmp(buf->jmpbuf))`, CTK-024)
+    for (const c of commas) {
+      this.genVoid((c as TExpr & { k: 'comma' }).l);
+      this.sjCommas.add(c);
+      this.ensureOpen();
+    }
     this.at(site.pos, () => {
       const env = this.gen(site.args[0]);
       const k = this.sjSites.length;
@@ -1774,7 +1785,7 @@ class FuncLower {
         return join.params[0] as Value;
       }
       case 'comma':
-        this.genVoid(e.l);
+        if (!this.sjCommas.has(e)) this.genVoid(e.l);
         return this.gen(e.r);
       case 'assign':
         return this.assign(e, true)!;
@@ -2221,7 +2232,7 @@ class FuncLower {
       case 'incdec':
         return void this.incdec(e, false);
       case 'comma':
-        this.genVoid(e.l);
+        if (!this.sjCommas.has(e)) this.genVoid(e.l);
         return this.genVoid(e.r);
       case 'cast':
         if (e.type.k === 'void' || isInteger(e.type) || e.type.k === 'ptr' || isFloat(e.type)) return this.genVoid(e.e);
@@ -2586,11 +2597,13 @@ const promoteInt = (t: CType): CType => (t.k === 'int' && t.rank < 3 ? T.int : t
 /**
  * the setjmp of a statement-level expression (or an initializer list), or null. It must be where it can be evaluated
  * before everything else in the statement, since the statement's rest runs again at each return of the setjmp:
- * not in the right operand of `&&`, `||` or a comma, not in an arm of `?:`, not in a statement expression; one per
- * statement. (C11 7.13.1.1 allows less: the whole controlling expression, compared with a constant, negated, or a
- * whole expression statement.)
+ * not in the right operand of `&&` or `||`, not in an arm of `?:`, not in a statement expression; one per statement.
+ * It may be the right operand of a comma that could itself come first (`(e, setjmp(env)) == 0`): the comma's left
+ * operand is then evaluated before the setjmp, once; those commas go to `commas`, outermost first. (C11 7.13.1.1
+ * allows less: the whole controlling expression, compared with a constant, negated, or a whole expression statement;
+ * gcc and clang accept the comma, and MicroPython's setjmp-based nlr_push uses it.)
  */
-function findSetjmp(x: unknown): (TExpr & { k: 'builtin' }) | null {
+function findSetjmp(x: unknown, commas: TExpr[] = []): (TExpr & { k: 'builtin' }) | null {
   let found: (TExpr & { k: 'builtin' }) | null = null;
   const visit = (y: unknown, first: boolean): void => {
     if (!y || typeof y !== 'object') return;
@@ -2603,14 +2616,21 @@ function findSetjmp(x: unknown): (TExpr & { k: 'builtin' }) | null {
       const e = o as unknown as TExpr;
       if (e.k === 'builtin' && e.name === 'setjmp') {
         if (found) fail(e.pos, 'two setjmp calls in one statement are not supported');
-        if (!first) fail(e.pos, 'setjmp is not supported here: it must be evaluated before the rest of its statement (C11 7.13.1.1), not after `&&`, `||` or a comma, in an arm of `?:` or in a statement expression');
+        if (!first) fail(e.pos, 'setjmp is not supported here: it must be evaluated before the rest of its statement (C11 7.13.1.1), not after `&&` or `||`, in an arm of `?:` or in a statement expression');
         found = e;
         visit(e.args, false);
         return;
       }
-      if (e.k === 'logic' || e.k === 'comma') {
+      if (e.k === 'logic') {
         visit(e.l, first);
         visit(e.r, false);
+        return;
+      }
+      if (e.k === 'comma') {
+        visit(e.l, first);
+        const before = found;
+        visit(e.r, first);
+        if (!before && found) commas.unshift(e);
         return;
       }
       if (e.k === 'cond') {

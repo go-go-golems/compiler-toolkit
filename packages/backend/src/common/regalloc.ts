@@ -243,6 +243,10 @@ type Edge = { block: AnyBlock; args: AnyValue[] };
  *   - the stores that write v to a slot move up to just after v, so that v lives only up to them. A store moves only
  *     past values that neither read nor write its slot (the edge's other reloads and stores, which all belong to the
  *     terminator's parallel copy).
+ *   - when none of that changed anything, v moves down instead, to just before its first use, past values that do
+ *     not write its own slot: a chain of edge stores from slot to slot, each store waiting for a later reload of its
+ *     own slot, kept every reload of the chain live at once (a resumable decoder through the structurizer, liblzma's
+ *     lzma_decode: CTK-023).
  * The next round then has v's register free for the other arguments. Returns the parameters spilled, and the
  * changes made (parameters spilled or removed, stores moved): none when nothing could be done.
  */
@@ -277,6 +281,21 @@ function relieve(fn: AnyFn, t: Target, r: Round, newSlot: () => number, params: 
       u.moveTo(blk, { before: vals[a + 1] });
       done++;
     }
+  }
+  // When nothing else could be done: a reload whose store could not move up (a value between reads or writes the
+  // store's slot: a chain of edge stores, slot to slot, each waiting for its slot's old value to be read) moves down
+  // instead, to just before its first use, past values that do not write its own slot.
+  for (const v of done ? [] : reloads) {
+    const blk = v.block!;
+    const vals = blk.values() as AnyValue[];
+    const a = vals.indexOf(v);
+    const firstUse = Math.min(...(v.uses as AnyValue[]).map(u => (u.block === blk ? vals.indexOf(u) : vals.length)));
+    const slot = SLOT.get(v)!.slot;
+    let b = a + 1;
+    while (b < firstUse && b < vals.length && !(SLOT.get(vals[b])?.store && SLOT.get(vals[b])!.slot === slot)) b++;
+    if (b <= a + 1 || b >= vals.length) continue;
+    v.moveTo(blk, { before: vals[b] });
+    done++;
   }
   return { spilled, changes: done };
 }

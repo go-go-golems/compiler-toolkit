@@ -1,0 +1,334 @@
+Only in b: chibicc
+diff -ru a/chibicc.h b/chibicc.h
+--- a/chibicc.h	2026-12-07 10:03:23.067547952 -0500
++++ b/chibicc.h	2026-12-07 10:04:04.323261570 -0500
+@@ -2,10 +2,13 @@
+ #include <assert.h>
+ #include <ctype.h>
+ #include <errno.h>
++#include <float.h>
+ #include <glob.h>
+ #include <libgen.h>
++#include <math.h>
+ #include <stdarg.h>
+ #include <stdbool.h>
++#include <inttypes.h>
+ #include <stdint.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+@@ -14,7 +17,9 @@
+ #include <strings.h>
+ #include <sys/stat.h>
+ #include <sys/types.h>
++#ifndef __wasi__
+ #include <sys/wait.h>
++#endif
+ #include <time.h>
+ #include <unistd.h>
+ 
+@@ -169,7 +174,7 @@
+   Relocation *next;
+   int offset;
+   char **label;
+-  long addend;
++  int64_t addend;
+ };
+ 
+ // AST node
+@@ -267,8 +272,8 @@
+   Node *default_case;
+ 
+   // Case
+-  long begin;
+-  long end;
++  int64_t begin;
++  int64_t end;
+ 
+   // "asm" string literal
+   char *asm_str;
+diff -ru a/codegen.c b/codegen.c
+--- a/codegen.c	2026-12-07 10:03:23.067547952 -0500
++++ b/codegen.c	2026-12-07 10:04:04.322261577 -0500
+@@ -688,6 +688,43 @@
+   println("  mov %%rax, %d(%%rbp)", current_fn->alloca_bottom->offset);
+ }
+ 
++// The x87 80-bit bytes of a long double, whatever the host's long double is:
++// the host's own bytes where it is the x87 format (x86-64), computed from the
++// value elsewhere (where long double is double or binary128), the mantissa
++// rounded to 64 bits, to nearest, ties to even.
++static void x87_bytes(long double v, uint64_t out[2]) {
++#if LDBL_MANT_DIG == 64
++  union { long double f80; uint64_t u64[2]; } u;
++  memset(&u, 0, sizeof(u));
++  u.f80 = v;
++  out[0] = u.u64[0];
++  out[1] = u.u64[1];
++#else
++  uint64_t sign = signbit(v) ? 0x8000 : 0;
++  out[0] = 0;
++  out[1] = sign;
++  if (v == 0)
++    return;
++  if (isnan(v) || isinf(v)) {
++    out[0] = isnan(v) ? 0xC000000000000000ULL : 0x8000000000000000ULL;
++    out[1] = sign | 0x7fff;
++    return;
++  }
++  int e;
++  long double x = ldexpl(frexpl(fabsl(v), &e), 64);
++  uint64_t mant = (uint64_t)x;
++  long double rem = x - (long double)mant;
++  if (rem > 0.5L || (rem == 0.5L && (mant & 1))) {
++    if (++mant == 0) {
++      mant = 0x8000000000000000ULL;
++      e++;
++    }
++  }
++  out[0] = mant;
++  out[1] = sign | (uint64_t)(e - 1 + 16383);
++#endif
++}
++
+ // Generate code for a given node.
+ static void gen_expr(Node *node) {
+   println("  .loc %d %d", node->tok->file->file_no, node->tok->line_no);
+@@ -699,30 +736,29 @@
+     switch (node->ty->kind) {
+     case TY_FLOAT: {
+       union { float f32; uint32_t u32; } u = { node->fval };
+-      println("  mov $%u, %%eax  # float %Lf", u.u32, node->fval);
++      println("  mov $%u, %%eax  # float %f", u.u32, (double)u.f32);
+       println("  movq %%rax, %%xmm0");
+       return;
+     }
+     case TY_DOUBLE: {
+       union { double f64; uint64_t u64; } u = { node->fval };
+-      println("  mov $%lu, %%rax  # double %Lf", u.u64, node->fval);
++      println("  mov $%" PRIu64 ", %%rax  # double %f", u.u64, u.f64);
+       println("  movq %%rax, %%xmm0");
+       return;
+     }
+     case TY_LDOUBLE: {
+-      union { long double f80; uint64_t u64[2]; } u;
+-      memset(&u, 0, sizeof(u));
+-      u.f80 = node->fval;
+-      println("  mov $%lu, %%rax  # long double %Lf", u.u64[0], node->fval);
++      uint64_t u64[2];
++      x87_bytes(node->fval, u64);
++      println("  mov $%" PRIu64 ", %%rax  # long double %Lf", u64[0], node->fval);
+       println("  mov %%rax, -16(%%rsp)");
+-      println("  mov $%lu, %%rax", u.u64[1]);
++      println("  mov $%" PRIu64 ", %%rax", u64[1]);
+       println("  mov %%rax, -8(%%rsp)");
+       println("  fldt -16(%%rsp)");
+       return;
+     }
+     }
+ 
+-    println("  mov $%ld, %%rax", node->val);
++    println("  mov $%" PRId64 ", %%rax", node->val);
+     return;
+   }
+   case ND_NEG:
+@@ -785,14 +821,14 @@
+       // from memory and merge it with a new value.
+       Member *mem = node->lhs->member;
+       println("  mov %%rax, %%rdi");
+-      println("  and $%ld, %%rdi", (1L << mem->bit_width) - 1);
++      println("  and $%" PRId64 ", %%rdi", ((int64_t)1 << mem->bit_width) - 1);
+       println("  shl $%d, %%rdi", mem->bit_offset);
+ 
+       println("  mov (%%rsp), %%rax");
+       load(mem->ty);
+ 
+-      long mask = ((1L << mem->bit_width) - 1) << mem->bit_offset;
+-      println("  mov $%ld, %%r9", ~mask);
++      int64_t mask = (((int64_t)1 << mem->bit_width) - 1) << mem->bit_offset;
++      println("  mov $%" PRId64 ", %%r9", ~mask);
+       println("  and %%r9, %%rax");
+       println("  or %%rdi, %%rax");
+       store(node->ty);
+@@ -1239,15 +1275,15 @@
+       char *di = (node->cond->ty->size == 8) ? "%rdi" : "%edi";
+ 
+       if (n->begin == n->end) {
+-        println("  cmp $%ld, %s", n->begin, ax);
++        println("  cmp $%" PRId64 ", %s", n->begin, ax);
+         println("  je %s", n->label);
+         continue;
+       }
+ 
+       // [GNU] Case ranges
+       println("  mov %s, %s", ax, di);
+-      println("  sub $%ld, %s", n->begin, di);
+-      println("  cmp $%ld, %s", n->end - n->begin, di);
++      println("  sub $%" PRId64 ", %s", n->begin, di);
++      println("  cmp $%" PRId64 ", %s", n->end - n->begin, di);
+       println("  jbe %s", n->label);
+     }
+ 
+@@ -1410,7 +1446,7 @@
+       int pos = 0;
+       while (pos < var->ty->size) {
+         if (rel && rel->offset == pos) {
+-          println("  .quad %s%+ld", *rel->label, rel->addend);
++          println("  .quad %s%+" PRId64, *rel->label, rel->addend);
+           rel = rel->next;
+           pos += 8;
+         } else {
+diff -ru a/main.c b/main.c
+--- a/main.c	2026-12-07 10:03:23.067547952 -0500
++++ b/main.c	2026-12-07 10:16:16.620701248 -0500
+@@ -378,6 +378,10 @@
+ }
+ 
+ static char *create_tmpfile(void) {
++#ifdef __wasi__
++  // Only the driver makes temporary files, and it does not run on WASI.
++  error("WASI has no temporary files (use -cc1)");
++#else
+   char *path = strdup("/tmp/chibicc-XXXXXX");
+   int fd = mkstemp(path);
+   if (fd == -1)
+@@ -386,6 +390,7 @@
+ 
+   strarray_push(&tmpfiles, path);
+   return path;
++#endif
+ }
+ 
+ static void run_subprocess(char **argv) {
+@@ -397,6 +402,11 @@
+     fprintf(stderr, "\n");
+   }
+ 
++#ifdef __wasi__
++  // WASI has no processes: only -cc1 (and -E, -M) run in one.
++  fprintf(stderr, "cannot run %s: WASI has no processes (use -cc1)\n", argv[0]);
++  exit(1);
++#else
+   if (fork() == 0) {
+     // Child process. Run a new command.
+     execvp(argv[0], argv);
+@@ -409,6 +419,7 @@
+   while (wait(&status) > 0);
+   if (status != 0)
+     exit(1);
++#endif
+ }
+ 
+ static void run_cc1(int argc, char **argv, char *input, char *output) {
+diff -ru a/parse.c b/parse.c
+--- a/parse.c	2026-12-07 10:03:23.067547952 -0500
++++ b/parse.c	2026-12-07 10:03:39.489434489 -0500
+@@ -222,7 +222,7 @@
+   return node;
+ }
+ 
+-static Node *new_ulong(long val, Token *tok) {
++static Node *new_ulong(int64_t val, Token *tok) {
+   Node *node = new_node(ND_NUM, tok);
+   node->val = val;
+   node->ty = ty_ulong;
+@@ -1432,7 +1432,7 @@
+         char *loc = buf + offset + mem->offset;
+         uint64_t oldval = read_buf(loc, mem->ty->size);
+         uint64_t newval = eval(expr);
+-        uint64_t mask = (1L << mem->bit_width) - 1;
++        uint64_t mask = ((uint64_t)1 << mem->bit_width) - 1;
+         uint64_t combined = oldval | ((newval & mask) << mem->bit_offset);
+         write_buf(loc, combined, mem->ty->size);
+       } else {
+@@ -1994,7 +1994,7 @@
+ 
+   if (is_integer(node->ty)) {
+     if (node->ty->is_unsigned)
+-      return (unsigned long)eval(node);
++      return (uint64_t)eval(node);
+     return eval(node);
+   }
+ 
+diff -ru a/preprocess.c b/preprocess.c
+--- a/preprocess.c	2026-12-07 10:03:23.067547952 -0500
++++ b/preprocess.c	2026-12-07 10:03:39.487434503 -0500
+@@ -277,7 +277,7 @@
+ }
+ 
+ // Read and evaluate a constant expression.
+-static long eval_const_expr(Token **rest, Token *tok) {
++static int64_t eval_const_expr(Token **rest, Token *tok) {
+   Token *start = tok;
+   Token *expr = read_const_expr(rest, tok->next);
+   expr = preprocess2(expr);
+@@ -301,7 +301,7 @@
+   convert_pp_tokens(expr);
+ 
+   Token *rest2;
+-  long val = const_expr(&rest2, expr);
++  int64_t val = const_expr(&rest2, expr);
+   if (rest2->kind != TK_EOF)
+     error_tok(rest2, "extra token");
+   return val;
+@@ -897,7 +897,7 @@
+     }
+ 
+     if (equal(tok, "if")) {
+-      long val = eval_const_expr(&tok, tok);
++      int64_t val = eval_const_expr(&tok, tok);
+       push_cond_incl(start, val);
+       if (!val)
+         tok = skip_cond_incl(tok);
+@@ -1027,12 +1027,28 @@
+ // __TIMESTAMP__ is expanded to a string describing the last
+ // modification time of the current file. E.g.
+ // "Fri Jul 24 01:32:50 2020"
++// SOURCE_DATE_EPOCH (https://reproducible-builds.org/specs/source-date-epoch/),
++// when set, is the time of __DATE__, __TIME__ and __TIMESTAMP__, in UTC.
++static bool source_date_epoch(time_t *t) {
++  char *s = getenv("SOURCE_DATE_EPOCH");
++  if (!s || !*s)
++    return false;
++  *t = (time_t)strtoll(s, NULL, 10);
++  return true;
++}
++
+ static Token *timestamp_macro(Token *tmpl) {
++  char buf[30];
++  time_t t;
++  if (source_date_epoch(&t)) {
++    strftime(buf, sizeof(buf), "%a %b %e %H:%M:%S %Y", gmtime(&t));
++    return new_str_token(buf, tmpl);
++  }
++
+   struct stat st;
+   if (stat(tmpl->file->name, &st) != 0)
+     return new_str_token("??? ??? ?? ??:??:?? ????", tmpl);
+ 
+-  char buf[30];
+   ctime_r(&st.st_mtime, buf);
+   buf[24] = '\0';
+   return new_str_token(buf, tmpl);
+@@ -1106,8 +1122,8 @@
+   add_builtin("__TIMESTAMP__", timestamp_macro);
+   add_builtin("__BASE_FILE__", base_file_macro);
+ 
+-  time_t now = time(NULL);
+-  struct tm *tm = localtime(&now);
++  time_t now;
++  struct tm *tm = source_date_epoch(&now) ? gmtime(&now) : (now = time(NULL), localtime(&now));
+   define_macro("__DATE__", format_date(tm));
+   define_macro("__TIME__", format_time(tm));
+ }
+diff -ru a/tokenize.c b/tokenize.c
+--- a/tokenize.c	2026-12-07 10:03:23.069547938 -0500
++++ b/tokenize.c	2026-12-07 10:03:39.487434503 -0500
+@@ -354,7 +354,7 @@
+     base = 8;
+   }
+ 
+-  int64_t val = strtoul(p, &p, base);
++  int64_t val = strtoull(p, &p, base);
+ 
+   // Read U, L or LL suffixes.
+   bool l = false;

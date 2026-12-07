@@ -1,0 +1,13 @@
+workload,build,engine,unit,n,median,min,max,spread,noisy,ok,ratio_to_clang
+chibicc/chibicc,clang,host,ns,,473160705,472005079,473749726,0.0037,false,true,1
+chibicc/chibicc,gcc,host,ns,,477883243,477094683,479736209,0.0055,false,true,1.01
+chibicc/chibicc,ours,host,ns,,463402444,462917628,467566323,0.01,false,true,0.9794
+chibicc/chibicc,ctkc,host,ns,,433496034,432189384,436250966,0.0094,false,true,0.9162
+xz/xzbench,clang,host,ns,,823560228,821537708,837620038,0.0195,false,true,1
+xz/xzbench,gcc,host,ns,,859905145,857239797,862159760,0.0057,false,true,1.0441
+xz/xzbench,ours,host,ns,,1037112695,1036825530,1038610973,0.0017,false,true,1.2593
+xz/xzbench,ctkc,host,ns,,1879206206,1877381768,1879943302,0.0014,false,true,2.2818
+zstd/zbench,clang,host,ns,,554191744,553277359,558214241,0.0089,false,true,1
+zstd/zbench,gcc,host,ns,,578365341,577693515,578671766,0.0017,false,true,1.0436
+zstd/zbench,ours,host,ns,,781788728,779726601,811523512,0.0407,false,true,1.4107
+zstd/zbench,ctkc,host,ns,,3691452934,3688404715,3717066054,0.0078,false,true,6.661

@@ -171,7 +171,12 @@ Design: CTK-028's design doc.
 
 ctk-c has no optimization passes of its own; optimization is mid's, shared with every front end. `compileProgram`
 runs mid's optimizer (`optimizeMid`) on the lowered program unless `-O0` is given, then removes the functions that are
-no longer reached. The targets each begin with `legalizeMid`: `ptr` becomes `i32`, symbols become constants, and
+no longer reached. Every pass of it is a toolkit pass, and the front end's stages, the lowering and the
+removal of dead functions are toolkit stages and passes (`tk.stage`, `tk.pass`), so the toolkit's instruments see the
+whole compile: `--time-passes` times each step, `--verify-each` checks the IR after each pass that changed it, and
+`CTK_OPT_SKIP=gvn,licm`, `CTK_OPT_FUNCS=lo-hi` and `CTK_OPT_FUEL=n` bisect a miscompile to a pass, a function and one
+transformation (`optimizerBisection`, read by the CLI, the real-world harness and the corpora). Provenance names the
+step that made each value: `created by lower`, `inline: moved to …`, `gvn: replaced by …`. The targets each begin with `legalizeMid`: `ptr` becomes `i32`, symbols become constants, and
 frames are laid out on the shadow stack. Then:
 
 - **Wasm** (`wasmBinary` in `src/index.ts`; ctk-backend's `wasm/pipeline.ts`): irreducible regions are made
@@ -189,6 +194,7 @@ frames are laid out on the shadow stack. Then:
 | mid's `SsaBuilder` | `src/lower/lower.ts`: scalar locals as SSA values |
 | `fn.orderBlocks`, `removeBlocks` | `src/lower/lower.ts`: reverse postorder, unreachable blocks dropped |
 | `tk.std.verifySSA`, mid's `verifyMid` | `--check`, and every test program |
+| `tk.stage`, `tk.instrument`, `tk.instruments` | `src/index.ts`: each stage a step; `src/cli.ts`: `--time-passes`, `--verify-each`, the bisection variables |
 | `TK_CHECKS=1` | the second run of `npm test` |
 
 The front end (preprocessor, parser, semantic analysis) is plain TypeScript: the toolkit has no parsing layer.

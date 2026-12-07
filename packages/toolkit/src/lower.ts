@@ -6,6 +6,7 @@ import { TkError, strict, describe } from './diag.ts';
 import { IR, Module, Fn, Value, makeBuilder } from './ir.ts';
 import type { Block } from './ir.ts';
 import { withBy } from './context.ts';
+import { step } from './instrument.ts';
 import { depthFirst } from './std/graph.ts';
 import type { BuilderOf, OpNames, Shape, Val, ValOf } from './types.ts';
 
@@ -16,6 +17,8 @@ export type LowerCase<F extends Shape, T extends Shape, K extends PropertyKey> =
   args: Val<T>[],
   bmap: Map<Block<F>, Block<T>>,
 ) => Value<T> | void | undefined | null;
+
+const always = (): boolean => true;
 
 export class Lowering<F extends Shape = any, T extends Shape = any> {
   declare from: IR<F>;
@@ -47,7 +50,10 @@ export class Lowering<F extends Shape = any, T extends Shape = any> {
     if (!(mod instanceof Module) || mod.ir !== this.from)
       throw new TypeError(`${this.name}.run(…) takes a ${this.from.name} module, got ${describe(mod)}`);
     const out = this.to.module();
-    for (const f of mod.fns) out._fns.set(f.name, this._fn(f, out));
+    step(this.name, 'lowering', mod, () => {
+      for (const f of mod.fns) out._fns.set(f.name, this._fn(f, out));
+      return out;
+    }, always);
     return out;
   }
   _fn(f: Fn<F>, out: Module<T>): Fn<T> {

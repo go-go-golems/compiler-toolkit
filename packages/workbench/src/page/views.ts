@@ -583,6 +583,8 @@ export function makeViews(wb: Workbench): Record<string, View> {
   // ---------- Run ----------
   let session: RunSession | null = null;
   let runHost: HTMLElement | null = null;
+  /** the project the Run view's screen and buttons were made for */
+  let hostProject: string | null = null;
   V.run = {
     title: 'Run',
     on: ['project', 'run'],
@@ -591,13 +593,14 @@ export function makeViews(wb: Workbench): Record<string, View> {
       const p = S.project!;
       const runner = wb.cfg.runners[p.spec.run.kind];
       // a running program keeps its screen: the view moves it into the new body
-      if (runHost && session && S.running === session) {
+      if (runHost && session && S.running === session && hostProject === p.id) {
         el.innerHTML = '';
         el.appendChild(runHost);
         return;
       }
       el.innerHTML = `<div class="tabbody col runview"><div class="toolbar"><button class="btn primary sm" data-run ${runner ? '' : 'disabled'}>Run</button><button class="btn sm" data-stop disabled>Stop</button><span class="dim">${runner ? esc(runner.title) : `no runner for ${esc(p.spec.run.kind)}`} · ${esc([p.id, ...p.spec.run.args].join(' '))}</span></div><div class="screen"></div><div class="termhost"></div></div>`;
       runHost = el.firstElementChild as HTMLElement;
+      hostProject = p.id;
       const host = runHost;
       const term = new Terminal(host.querySelector('.termhost')!);
       const screen = host.querySelector<HTMLElement>('.screen')!;

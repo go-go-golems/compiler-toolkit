@@ -324,16 +324,6 @@ export interface OptOptions {
   wholeProgram?: { addressedInData: ReadonlySet<string>; tableFunctions?: readonly number[] };
   /** set by optimizeMid from wholeProgram, for the passes it runs: the static objects whose address escapes */
   globals?: GlobalEscapes;
-  /** optimizeMid: passes left out (OPT_PASSES' names), to find one that miscompiles */
-  skip?: readonly string[];
-  /** optimizeMid: the function-level passes only on the module's functions [lo, hi), to find the one miscompiled */
-  functions?: readonly [number, number];
-  /**
-   * optimizeMid: called after each pass has run on a function, with the pass's name (OPT_PASSES') and the function,
-   * for tools that watch the optimizer (the compiler workbench prints the functions it traces). It must not change the
-   * IR; the optimizer's output is the same with it or without it.
-   */
-  observe?: (pass: string, fn: AnyFn) => void;
 }
 
 const LOAD_SET: ReadonlySet<string> = new Set([...LOADS, 'v128.load', 'v128.load_extend', 'v128.load_splat', 'v128.load_zero', 'v128.load_lane']);

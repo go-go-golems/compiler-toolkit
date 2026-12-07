@@ -1,4 +1,4 @@
-// pass tracing (the observe hooks of ctk-c, mid's optimizer and the backends) watches and changes nothing: the Wasm
+// pass tracing (the toolkit's instruments around ctk-c's stages, mid's optimizer and the backends) watches and changes nothing: the Wasm
 // bytes, the x86-64 and AArch64 assembly and the RV32 image are the same with a trace of every function as without
 // one; and the trace has what the views show (every optimizer pass, the IR after the steps that changed a function)
 import { test } from 'node:test';
@@ -49,7 +49,7 @@ for (const ex of examples) {
     for (const fn of Object.values(sum.trace.functions)) assert.ok(fn[0].ir && fn[0].changed, 'the first step has the IR');
     // the backends' stages, for the targets made
     assert.ok(wasm.trace.stages.some(s => s.name === 'reducible'));
-    assert.ok(rv.trace.stages.some(s => s.name === 'select' && s.group === 'rv32'));
+    assert.ok(rv.trace.stages.some(s => s.name === 'select-rv32' && s.group === 'rv32'));
   });
 }
 

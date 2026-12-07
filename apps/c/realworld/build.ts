@@ -14,6 +14,7 @@ import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { promisify } from 'node:util';
+import { tk } from '@go-go-golems/compiler-toolkit';
 import { compileProgram, CError, decodeSource, optimizerBisection } from '../src/index.ts';
 import { writeProgram } from '../src/run/midfile.ts';
 import { hosted } from '../libc/library.ts';
@@ -95,9 +96,11 @@ export function buildCtkc(p: Project, prog: ProgramSpec, out: string): BuildOut 
   try {
     const files = expandSources(p, prog.sources);
     const { include, defines, shared } = flags(p, prog);
-    const r = compileProgram(
-      files.map(f => ({ path: f, text: decodeSource(readFileSync(f)) })),
-      { ...hosted(include), defines, stackSize: prog.stackSize, ...sharedOptions(shared), ...optimizerBisection(process.env) },
+    const r = tk.instrument(optimizerBisection(process.env), () =>
+      compileProgram(
+        files.map(f => ({ path: f, text: decodeSource(readFileSync(f)) })),
+        { ...hosted(include), defines, stackSize: prog.stackSize, ...sharedOptions(shared) },
+      ),
     );
     const ms = performance.now() - t0;
     let lines = 0;

@@ -1,15 +1,13 @@
-// wasi.ts — WASI commands on apps/wasm's interpreter: runWasi instantiates a command module (a lowered program) with
-// the host of wasi-host.ts and calls its `_start`. Everything of wasi-host.ts (the host, the MemFS, ERRNO, WasiExit,
-// TRAP_EXIT) is exported from here too.
+// interp.ts — the interpreter engine: runWasi instantiates a WASI command (a lowered program) on apps/wasm's
+// interpreter (mid's eval) with the host of wasi-host.ts and calls its `_start`. Node-free. (A freestanding program
+// runs on the same interpreter with test-host.ts's functions instead.)
 
 import { hostFunc, instantiate } from '@go-go-golems/ctk-wasm';
-import type { MidProgram } from './lower.ts';
+import type { MidProgram } from '../lower/lower.ts';
 import { Trap } from '@go-go-golems/ctk-mid';
 import type { Extern } from '@go-go-golems/ctk-wasm';
 import { TRAP_EXIT, WasiExit, wasiHost } from './wasi-host.ts';
 import type { WasiOptions, WasiResult } from './wasi-host.ts';
-
-export * from './wasi-host.ts';
 
 /** run a WASI command (a module exporting `_start`) on apps/wasm's interpreter */
 export function runWasi(prog: MidProgram, opts: WasiOptions = {}): WasiResult {

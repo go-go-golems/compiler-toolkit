@@ -20,7 +20,8 @@ import { report } from '../realworld/report.ts';
 import { classifyCompileError } from '../realworld/classify.ts';
 import { judge, runTask } from '../realworld/run.ts';
 import type { Project } from '../realworld/manifest.ts';
-import { compileProgram, wasmBinary, writeProgram } from '../src/index.ts';
+import { compileProgram, wasmBinary } from '../src/index.ts';
+import { writeProgram } from '../src/run/midfile.ts';
 import { hosted } from '../libc/library.ts';
 
 const here = join(dirname(fileURLToPath(import.meta.url)), 'realworld');

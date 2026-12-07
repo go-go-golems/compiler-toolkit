@@ -1,4 +1,4 @@
-// Programs linked with wasi-libc (libc/library.ts), on both WASI hosts: the interpreter's (src/wasi.ts, also the RV32
+// Programs linked with wasi-libc (libc/library.ts), on both WASI hosts: the interpreter's (src/run/wasi-host.ts, also the RV32
 // emulator's) and the native one (native/wasi-host.c). test/wasi/*.c with their *.expected outputs. Needs the pinned
 // wasi-libc (`npm run libc:fetch -w apps/c`); the native part needs x86-64 Linux and cc.
 
@@ -10,9 +10,10 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compileProgram } from '../src/index.ts';
-import { fileResolver } from '../src/resolve.ts';
-import { memFS, runWasi } from '../src/wasi.ts';
-import { buildWasiHost, compileNative, runNative } from '../src/native.ts';
+import { fileResolver } from '../src/front/resolve.ts';
+import { runWasi } from '../src/run/interp.ts';
+import { memFS } from '../src/run/wasi-host.ts';
+import { buildWasiHost, compileNative, runNative } from '../src/run/native.ts';
 import { pinnedDir, WASI_LIBC } from '../libc/fetch.ts';
 import { wasiLibc } from '../libc/library.ts';
 

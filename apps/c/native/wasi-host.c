@@ -580,7 +580,7 @@ static int32_t clock_time_get(uint32_t id, uint64_t precision, uint32_t p) {
   return W_SUCCESS;
 }
 
-/** deterministic, as in the interpreter's host (src/wasi.ts): programs must not depend on it */
+/** deterministic, as in the interpreter's host (src/run/wasi-host.ts): programs must not depend on it */
 static int32_t random_get(uint32_t p, uint32_t len) {
   uint8_t *d = mem(p, len);
   if (!d) return W_FAULT;

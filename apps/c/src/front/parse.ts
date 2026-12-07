@@ -3,8 +3,8 @@
 // records, for every ordinary identifier declared, whether it is a typedef (C11 6.2.1: the scope of an identifier
 // starts right after its declarator). Errors carry the position of the offending token.
 
-import { fail } from './diag.ts';
-import type { Pos } from './diag.ts';
+import { fail } from '../diag.ts';
+import type { Pos } from '../diag.ts';
 import type { Token } from './lex.ts';
 import { charValue, decodeEscapes } from './pp.ts';
 import { noQuals } from './ast.ts';

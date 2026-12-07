@@ -7,7 +7,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { WASM2, readMid, writeMid } from '@go-go-golems/ctk-mid';
 import { decode, translate, validate } from '@go-go-golems/ctk-wasm';
-import type { MidProgram } from './lower.ts';
+import type { MidProgram } from '../lower/lower.ts';
 
 /** write a program to `path` */
 export function writeProgram(path: string, p: MidProgram): void {

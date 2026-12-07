@@ -1,4 +1,4 @@
-// A C library as a static archive (src/archive.ts): the index of a unit, the members a program takes (undefined
+// A C library as a static archive (src/link/archive.ts): the index of a unit, the members a program takes (undefined
 // symbols, transitively; the first definer; weak references take nothing; the start file with main), and a program
 // linked with such a library, its `main` called by WASI's names (link.ts wasiMain). The library here is a few inline
 // members; libc/library.ts makes wasi-libc one.
@@ -7,9 +7,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { analyze, compileProgram, parse, preprocess, selectMembers, unitSymbols } from '../src/index.ts';
 import type { Library, MemberIndex } from '../src/index.ts';
-import type { TUnit } from '../src/tast.ts';
-import { fileResolver } from '../src/resolve.ts';
-import { runWasi } from '../src/wasi.ts';
+import type { TUnit } from '../src/sema/tast.ts';
+import { fileResolver } from '../src/front/resolve.ts';
+import { runWasi } from '../src/run/interp.ts';
 
 const unit = (text: string, path = 'm.c'): TUnit => analyze(parse(preprocess(text, path, { resolve: fileResolver([]) }).tokens), { hosted: true });
 

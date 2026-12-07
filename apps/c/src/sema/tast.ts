@@ -1,9 +1,9 @@
-// tast.ts — the typed AST, sema's output and codegen's input. Every expression has a C type; lvalues (`var`, `deref`,
-// `member`, `str`, `compound`) are distinct from values, and the conversion between them is explicit (`rval` loads,
-// `decay` turns an array or a function into a pointer, `addr` takes an address); every implicit conversion is a `cast`.
-// Symbols carry what codegen fills in later (`cg`).
+// tast.ts — the typed AST, sema's output and the lowering's input. Every expression has a C type; lvalues (`var`,
+// `deref`, `member`, `str`, `compound`) are distinct from values, and the conversion between them is explicit (`rval`
+// loads, `decay` turns an array or a function into a pointer, `addr` takes an address); every implicit conversion is a
+// `cast`. Symbols carry what the lowering fills in later (`cg`). `walk` visits the expressions of a tree.
 
-import type { Pos } from './diag.ts';
+import type { Pos } from '../diag.ts';
 import type { CType, Field } from './types.ts';
 
 export interface FnAttrs {
@@ -172,4 +172,19 @@ export interface TUnit {
   funcs: TFunc[];
   strings: StrLit[];
   warnings: string[];
+}
+
+// ------------------------------------------------------------------ walking the typed AST
+/** the keys of a typed node that are not its children (types, positions, symbols, literals, labels) */
+export const SKIP = new Set(['type', 'pos', 'sym', 'lit', 'field', 'label', 'ft', 'cases', 'helper']);
+/** visit every expression node under x (statements, expressions, initializer items); f returns false to skip a node's children */
+export function walk(x: unknown, f: (e: TExpr) => boolean | void): void {
+  if (!x || typeof x !== 'object') return;
+  if (Array.isArray(x)) {
+    for (const y of x) walk(y, f);
+    return;
+  }
+  const o = x as Record<string, unknown>;
+  if (typeof o.k === 'string' && 'type' in o && 'pos' in o && f(o as unknown as TExpr) === false) return;
+  for (const k of Object.keys(o)) if (!SKIP.has(k)) walk(o[k], f);
 }

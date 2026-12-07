@@ -1,4 +1,4 @@
-// The WASI hosts' file system (CTK-011): the in-memory one (src/wasi.ts, for the interpreter and the RV32 emulator),
+// The WASI hosts' file system (CTK-011): the in-memory one (src/run/wasi-host.ts, for the interpreter and the RV32 emulator),
 // and the native host's confined directory (native/wasi-host.c, openat2 with RESOLVE_BENEATH | RESOLVE_NO_MAGICLINKS: links that
 // lead out are refused, links inside followed, as wasmtime does since CTK-018).
 // test/fs/escape.c calls the WASI file calls directly with paths that try to leave the directory:
@@ -14,11 +14,12 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compileProgram } from '../src/index.ts';
 import { hosted } from '../libc/library.ts';
-import { fileResolver } from '../src/resolve.ts';
-import { memFS, runWasi } from '../src/wasi.ts';
-import { runRv32Emu } from '../src/rv32emu.ts';
-import { buildWasiHost, compileNative, runNative } from '../src/native.ts';
-import { loadDir, saveDir } from '../src/memdir.ts';
+import { fileResolver } from '../src/front/resolve.ts';
+import { runWasi } from '../src/run/interp.ts';
+import { memFS } from '../src/run/wasi-host.ts';
+import { runRv32Emu } from '../src/run/rv32emu.ts';
+import { buildWasiHost, compileNative, runNative } from '../src/run/native.ts';
+import { loadDir, saveDir } from '../src/run/memdir.ts';
 
 const file = join(dirname(fileURLToPath(import.meta.url)), 'fs', 'escape.c');
 const prog = compileProgram([{ path: file, text: readFileSync(file, 'utf8') }], { ...hosted([]) }).program;

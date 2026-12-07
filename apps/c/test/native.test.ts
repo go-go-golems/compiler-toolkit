@@ -12,8 +12,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compileProgram, wasmBinary } from '../src/index.ts';
 import { hosted } from '../libc/library.ts';
-import { fileResolver } from '../src/resolve.ts';
-import { buildWasiHost, compileNative, runNative } from '../src/native.ts';
+import { fileResolver } from '../src/front/resolve.ts';
+import { buildWasiHost, compileNative, runNative } from '../src/run/native.ts';
 import { formatRun, testArgs, testStdin } from './libc-format.ts';
 
 const hasCC = (() => {

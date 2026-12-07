@@ -1,5 +1,10 @@
 # AGENTS.md — compiler-toolkit
 
+The goal is a compiler toolkit that supports many kinds of compiler (front ends for different languages, different
+binary backends, and beyond the traditional arrangement) and makes it easy to iterate on optimizations, IRs and whole
+compiler architectures. Every target, RV32 and the ESP32-P4 included, is one backend among several, not the
+destination (README.md).
+
 An npm-workspaces monorepo:
 
 - `packages/toolkit` is `@go-go-golems/compiler-toolkit`, the toolkit: no runtime dependencies, the only package

@@ -2,7 +2,7 @@
   "name": "@go-go-golems/ctk-c",
   "version": "0.1.0",
   "private": true,
-  "description": "ctk-c, a C compiler on the compiler toolkit: C11 (preprocessor, parser, semantic analysis) to WebAssembly modules that apps/wasm decodes, validates, interprets and compiles to x86-64",
+  "description": "ctk-c, a C compiler on the compiler toolkit: C11 to mid, then to WebAssembly, x86-64, AArch64 and RV32, with wasi-libc as its C library",
   "license": "MIT",
   "type": "module",
   "files": [
@@ -14,7 +14,8 @@
     "libc/members.json",
     "libc/overlay/",
     "libc/dist/",
-    "README.md"
+    "README.md",
+    "docs/"
   ],
   "bin": {
     "ctk-c": "./bin/ctk-c.mjs"

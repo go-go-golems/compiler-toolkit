@@ -3,8 +3,8 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { preprocess } from '../src/pp.ts';
-import { lex } from '../src/lex.ts';
+import { preprocess } from '../src/front/pp.ts';
+import { lex } from '../src/front/lex.ts';
 import { CError } from '../src/diag.ts';
 
 const toks = (src: string, opts = {}) =>

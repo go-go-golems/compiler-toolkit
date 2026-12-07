@@ -1,7 +1,7 @@
 // run.ts — every run of a program on every engine, each in a fresh directory, and the judgement of each against the
 // run's check and the reference build:
 //
-//   interp   mid's interpreter (apps/wasm's; src/wasi.ts), in a child process that reads the program (midfile.ts): the
+//   interp   mid's interpreter (apps/wasm's; src/run/interp.ts), in a child process that reads the program (midfile.ts): the
 //            run's directory loaded into a MemFS and written back after the run (memdir.ts)
 //   native   ctk-backend's native backend, the program compiled to a shared object once, run by native/wasi-host.c with
 //            --dir (openat2 confined)
@@ -28,17 +28,18 @@ import {
 import { join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
-import { jsImports, runWasi, TRAP_EXIT, WasiExit, wasiHost } from "../src/wasi.ts";
-import type { WasiOptions, WasiResult } from "../src/wasi.ts";
-import { readProgram } from "../src/midfile.ts";
-import { runRv32Emu } from "../src/rv32emu.ts";
-import { loadDir, saveDir } from "../src/memdir.ts";
+import { runWasi } from "../src/run/interp.ts";
+import { jsImports, TRAP_EXIT, WasiExit, wasiHost } from "../src/run/wasi-host.ts";
+import type { WasiOptions, WasiResult } from "../src/run/wasi-host.ts";
+import { readProgram } from "../src/run/midfile.ts";
+import { runRv32Emu } from "../src/run/rv32emu.ts";
+import { loadDir, saveDir } from "../src/run/memdir.ts";
 import {
   buildWasiHost,
   compileNative,
   hostFlags,
   NATIVE_OUT,
-} from "../src/native.ts";
+} from "../src/run/native.ts";
 import { pathOf } from "./manifest.ts";
 import type { Engine, Project, RunSpec } from "./manifest.ts";
 import type { FailClass } from "./classify.ts";

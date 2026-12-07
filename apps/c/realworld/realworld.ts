@@ -39,7 +39,7 @@ import { judge, nativeModule, pool, runTask } from './run.ts';
 import type { Raw, Task } from './run.ts';
 import { records, report } from './report.ts';
 import { wasmBinary } from '../src/index.ts';
-import { readProgram } from '../src/midfile.ts';
+import { readProgram } from '../src/run/midfile.ts';
 import type { ProgramResult, ProjectResult, Results } from './report.ts';
 
 export interface CampaignOptions {

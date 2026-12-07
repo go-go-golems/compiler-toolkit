@@ -2,8 +2,10 @@
 # 18-uu-csmith-detached.sh — CTK-011's Csmith campaign (scripts/40-csmith.ts) on a worktree, detached on uu (CTK-015
 # phase 4a). Copies the worktree to ~/ctk-uu/NAME (as 16-uu-bench-detached.sh does), installs its node_modules, then
 # runs PARTS batches of 40-csmith.ts at once under `setsid nohup`, each 4 jobs (the script's maximum) on its own seed
-# range and work directory ~/ctk-uu/results/LABEL-pN/ (verdicts.jsonl, summary-*.json, the findings' seed-S/), the RV32
-# emulator on every 10th seed. Log: ~/ctk-uu/results/LABEL.out; the pid file holds the process group's leader.
+# range and work directory ~/ctk-uu/results/LABEL-pN/ (verdicts.jsonl, summary-*.json, the findings' seed-S/).
+# Native only (x86-64, against gcc), as the user decided on 2026-12-07 ("native only by default"); ENGINES and
+# RV32_EVERY in the environment add the interpreter (ENGINES=interp,native) or the RV32 emulator (RV32_EVERY=10).
+# Log: ~/ctk-uu/results/LABEL.out; the pid file holds the process group's leader.
 #
 #   18-uu-csmith-detached.sh start WORKTREE NAME LABEL FIRST_SEED COUNT_PER_PART [PARTS=2]
 #   18-uu-csmith-detached.sh pid LABEL              the campaign's pid on uu (empty when it ended)
@@ -22,20 +24,20 @@ start)
     --exclude tools/bench/out --exclude tools/gate/out --exclude 'ttmp/**/sources' "$repo/" "$UU:ctk-uu/$name/"
   script='
     set -uo pipefail
-    label=$1 first=$2 count=$3 parts=$4
+    label=$1 first=$2 count=$3 parts=$4 engines=$5 rv32every=$6
     npm ci --no-audit --no-fund --loglevel=error > /dev/null || exit 1
     cs=$(echo ttmp/2026/12/*/CTK-011--*/scripts/40-csmith.ts)
     pids=()
     for ((p = 0; p < parts; p++)); do
       s=$((first + p * count))
-      node --conditions=ctk-source --stack-size=4000 "$cs" --start $s --count $count --jobs 4 --rv32-every 10 \
+      node --conditions=ctk-source --stack-size=4000 "$cs" --start $s --count $count --jobs 4 --engines "$engines" --rv32-every "$rv32every" \
         --work "$HOME/ctk-uu/results/$label-p$p" > "$HOME/ctk-uu/results/$label-p$p.log" 2>&1 &
       pids+=($!)
     done
     for p in "${pids[@]}"; do wait $p; echo "== part pid $p exit $?"; done
     echo "== done $(date +%T)"
   '
-  q=$(printf '%q ' bash -c "$script" csmith "$label" "$first" "$count" "$parts")
+  q=$(printf '%q ' bash -c "$script" csmith "$label" "$first" "$count" "$parts" "${ENGINES:-native}" "${RV32_EVERY:-0}")
   # the ssh session may stay open after the start (the job keeps it, though its output is redirected):
   # it is cut after 30 s, and the pid read separately
   timeout 30 ssh -o BatchMode=yes "$UU" ". ~/ctk-uu/env; cd ~/ctk-uu/$name && setsid nohup $q > ~/ctk-uu/results/$label.out 2>&1 < /dev/null & echo \$! > ~/ctk-uu/results/$label.pid" || true

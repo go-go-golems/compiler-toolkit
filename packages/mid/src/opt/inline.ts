@@ -29,13 +29,10 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block, Fn, Module } from '@go-go-golems/compiler-toolkit';
 import { typedParams, ARG_TYPE } from '../ir.ts';
 import type { ValType } from '../module.ts';
+import { copyTerminator, copyValue } from './util.ts';
 
 type V = AnyValue;
 type AnyBlock = Block<any>;
-interface EdgeOf {
-  block: AnyBlock;
-  args: V[];
-}
 
 /** the largest callee inlined at every call site (default), and the largest self-recursive function inlined into itself */
 export const MAX_CALLEE = 30;
@@ -51,14 +48,6 @@ interface Body {
   values: Map<AnyBlock, V[]>;
 }
 const snapshot = (f: Fn<any>): Body => ({ blocks: [...f.blocks], values: new Map(f.blocks.map(b => [b, [...(b.values() as V[])]])) });
-
-function copyValue(b: AnyBuilder, v: V, map: (x: V) => V): V {
-  const args = (v.args as V[]).map(map);
-  const names = v.op.attrNames as string[];
-  const attrs: Record<string, unknown> = {};
-  for (const n of names) if ((v.attrs as Record<string, unknown>)[n] !== undefined) attrs[n] = (v.attrs as Record<string, unknown>)[n];
-  return names.length ? (b as any)[v.kind](...args, attrs) : (b as any)[v.kind](...args);
-}
 
 interface Copy {
   c: V;
@@ -113,35 +102,7 @@ function copyCallee(fn: Fn<any>, c: V, callee: Fn<any>, body: Body): Copy {
       values.set(v, copyValue(bb, v, map));
     }
   }
-  const target = (blk: AnyBlock) => blocks.get(blk)!;
-  for (const [t, b] of pending) {
-    const edges = ((t.edges as EdgeOf[] | undefined) ?? []).map(e => target(e.block).to(...e.args.map(map)));
-    const own = ((t.own as V[] | undefined) ?? []).map(map);
-    switch (t.kind) {
-      case 'jump':
-        b.jump(edges[0]);
-        break;
-      case 'br':
-        b.br(own[0], edges[0], edges[1]);
-        break;
-      case 'switch': {
-        const cases: number[] = t.attrs.cases;
-        b.switch(own[0], cases.map((k, i) => [k, edges[i]]), edges[edges.length - 1]);
-        break;
-      }
-      case 'ret':
-        b.jump(K.to(...(t.args as V[]).map(map)));
-        break;
-      case 'unreachable':
-        (b as any).unreachable();
-        break;
-      case 'trap':
-        b.trap();
-        break;
-      default:
-        throw new Error(`inline: no copy for terminator ${t.kind}`);
-    }
-  }
+  for (const [t, b] of pending) copyTerminator(b, t, blk => blocks.get(blk)!, map, rs => b.jump(K.to(...rs)));
   return { c, entry: blocks.get(callee.entry)!, blocks: [...blocks.values()], K, rs };
 }
 

@@ -9,6 +9,11 @@
 // so it is associative and the accumulated sum is the original one; the order of evaluation is kept (X, the
 // arguments and their effects all come before the call, which the jump stands for). The new sums carry no facts.
 //
+// With an accumulator and a small body (PEEL_MAX values), the first iteration runs as a copy before the loop (peeled, as
+// ctk-c's tree pass did): there the accumulator is 0, so the copy's returns return their values as they are and its
+// sites jump into the loop with X. The base case of a recursion is then tested before anything else, and a call that
+// ends there pays for no accumulator (clang's fib has that shape too).
+//
 // Where it applies: a function with one integer result (or none, without accumulators), and no frame: nothing in the
 // caller's frame can be referred to by the callee, so an iteration may reuse the activation. A return site is a block
 // that ends in `ret x`, or jumps with x to a block that only returns its parameter; the call must be the last value
@@ -19,8 +24,11 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder } from '@go-go-golems/compiler-toolkit';
 import { typedParams } from '../ir.ts';
 import type { MidType } from '../ir.ts';
-import { edgesOf } from './util.ts';
+import { copyTerminator, copyValue, edgesOf, paramType } from './util.ts';
 import type { AnyBlock, AnyFn, V } from './util.ts';
+
+/** the largest function (values) whose first iteration is peeled */
+export const PEEL_MAX = 48;
 
 interface Site {
   /** the block that returns */
@@ -95,8 +103,9 @@ export function treFunction(fn: AnyFn): boolean {
   const eb = fn.builder(E) as unknown as AnyBuilder;
   const types = ((fn.meta.params as MidType[]) ?? []).slice();
   const hp = typedParams(fn.builder(H) as unknown as AnyBuilder, H, acc ? [...types, rt as MidType] : types);
-  // (a function's `param` values belong to no block)
+  // (a function's `param` values belong to no block); an X that is a parameter is the iteration's, not the first's
   params.forEach((p, i) => p.replaceUses(hp[i]!));
+  for (const s of sites) if (s.X && params.includes(s.X)) s.X = hp[params.indexOf(s.X)]!;
   const zero = acc ? (rt === 'i32' ? eb['i32.const'](0) : eb['i64.const'](0n)) : null;
   eb.jump(H.to(...params, ...(zero ? [zero] : [])));
   const a = acc ? hp[hp.length - 1]! : null;
@@ -120,7 +129,51 @@ export function treFunction(fn: AnyFn): boolean {
       b.ret(b[add!](a, (t.args as V[])[0]!));
       t.erase();
     }
+  if (a && (fn.values() as V[]).length <= PEEL_MAX) peel(fn, E, H);
   return true;
+}
+
+/** blocks made by peeling so far, numbering their names */
+let peeled = 0;
+
+/**
+ * The loop's first iteration as a copy of its blocks (every block but the entry E, which jumps to the header H): H's
+ * parameters are E's arguments in the copy, and the copy's edges to H go to H itself.
+ */
+function peel(fn: AnyFn, E: AnyBlock, H: AnyBlock): void {
+  const region = (tk.std.depthFirst(fn).rpo as AnyBlock[]).filter(b => b !== E);
+  const jump = E.terminator as V;
+  const init = edgesOf(jump)[0]!.args;
+  const blocks = new Map<AnyBlock, AnyBlock>();
+  let last = E;
+  for (const B of region) {
+    const C = fn.addBlock(`${B.name}.p${++peeled}`, { after: last });
+    blocks.set(B, C);
+    last = C;
+  }
+  const values = new Map<V, V>();
+  const map = (x: V): V => values.get(x) ?? x;
+  for (const B of region) {
+    const ps = B.params as V[];
+    if (B === H) ps.forEach((p, i) => values.set(p, init[i]!));
+    else {
+      const C = blocks.get(B)!;
+      const cs = typedParams(fn.builder(C) as unknown as AnyBuilder, C, ps.map(p => paramType(p) as MidType));
+      ps.forEach((p, i) => values.set(p, cs[i]!));
+    }
+  }
+  const pending: [V, AnyBuilder][] = [];
+  for (const B of region) {
+    const b = fn.builder(blocks.get(B)!) as unknown as AnyBuilder;
+    for (const v of B.values() as V[]) {
+      if (v.kind === 'arg') continue;
+      if (v.op.terminator) pending.push([v, b]);
+      else values.set(v, copyValue(b, v, map));
+    }
+  }
+  for (const [t, b] of pending) copyTerminator(b, t, blk => (blk === H ? H : blocks.get(blk)!), map);
+  (fn.builder(jump) as unknown as AnyBuilder).jump(blocks.get(H)!.to());
+  jump.erase();
 }
 
 /** whether x is computed from c (through pure values and block parameters of its own block) */

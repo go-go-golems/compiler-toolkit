@@ -238,10 +238,28 @@ test('tre: X + f(args) becomes a loop with an accumulator; a call that is not la
       b.ret(b['i32.add'](a, c));
     },
   });
-  const mod = module(fib('f', 0, false), fib('g', 1, true));
+  // tri(n) = n == 0 ? 0 : n + tri(n - 1): the term added is the parameter, the iteration's own n
+  const tri: FnSpec = {
+    name: 'h', params: ['i32'], results: ['i32'],
+    body: (b, n) => {
+      const base = b.block('base'), rec = b.block('rec');
+      b.br(b['i32.eqz'](n), base.to(), rec.to()).at(base);
+      b.ret(b['i32.const'](0)).at(rec);
+      b.ret(b['i32.add'](n, b.call(b['i32.add'](n, b['i32.const'](-1), { nsw: true }), { func: 2, ty: 'i32' })));
+    },
+  };
+  const mod = module(fib('f', 0, false), fib('g', 1, true), tri);
+  differential(mod, [[0], [1], [10], [100]], m => assert.equal(treFunction(m.fn('h') as any), true), 'h');
   const calls = [[0], [1], [2], [10], [20]];
-  const opt = differential(mod, calls, m => void treFunction(m.fn('f') as any));
-  assert.equal(count(fnOf(opt), 'call'), 1);
+  const opt = differential(mod, calls, m => {
+    treFunction(m.fn('f') as any);
+    simplifyFunction(m.fn('f') as any);
+  });
+  // one call per level, in the loop and in its first iteration, peeled: there k < 2 returns k itself
+  const f = fnOf(opt);
+  assert.equal(count(f, 'call'), 2);
+  assert.ok((f.values() as V[]).some(v => v.kind === 'ret' && v.args[0] === f.params[0]));
+  assert.ok((f.blocks as any[]).some(blk => (blk.preds as any[]).includes(blk) || (blk.preds as any[]).length > 1));
   const opt2 = differential(mod, calls, m => assert.equal(treFunction(m.fn('g') as any), false), 'g');
   assert.equal(count(fnOf(opt2, 'g'), 'call'), 2);
 });

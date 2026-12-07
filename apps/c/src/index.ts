@@ -9,7 +9,7 @@ import { parse } from './parse.ts';
 import type { External } from './ast.ts';
 import { analyze } from './sema.ts';
 import type { TUnit } from './tast.ts';
-import { lower } from './lower.ts';
+import { DATA_BASE, lower } from './lower.ts';
 import type { Lowered } from './lower.ts';
 import type { Token } from './lex.ts';
 import { link } from './link.ts';
@@ -134,8 +134,9 @@ export function compileProgram(inputs: SourceFile[], opts: CompileOptions = {}):
   const program = lower(prog, { stackSize: opts.stackSize, wrapv: opts.wrapv, wrapvPointer: opts.wrapvPointer, sources, exportMain: !hosted, allowUndefined: !hosted });
   if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
   if (opts.optimize !== false) {
-    // C makes an access outside every object undefined, so an unused load may go
-    optimizeMid(program.ir, { memoryUB: true });
+    // C makes an access outside every object undefined, so an unused load may go; no object lies below the static
+    // data (the stack and the heap are above it)
+    optimizeMid(program.ir, { memoryUB: true, lowestObject: DATA_BASE });
     if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
   }
   const first = users[0];

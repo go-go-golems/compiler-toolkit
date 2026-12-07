@@ -56,6 +56,40 @@ export function copyValue(b: AnyBuilder, v: V, map: (x: V) => V, attrs: Record<s
   return Object.keys(attrs).length ? (b as any)[v.kind](...args, attrs) : (b as any)[v.kind](...args);
 }
 
+/**
+ * A copy of terminator t made with b: its edges go to `target(block)` with their arguments mapped; a `ret` becomes what
+ * `ret` makes of its mapped operands (by default a `ret` of them).
+ */
+export function copyTerminator(b: AnyBuilder, t: V, target: (blk: AnyBlock) => AnyBlock, map: (x: V) => V, ret?: (args: V[]) => void): void {
+  const edges = edgesOf(t).map(e => target(e.block).to(...e.args.map(map)));
+  const own = ((t.own as V[] | undefined) ?? []).map(map);
+  switch (t.kind) {
+    case 'jump':
+      b.jump(edges[0]);
+      break;
+    case 'br':
+      b.br(own[0], edges[0], edges[1]);
+      break;
+    case 'switch': {
+      const cases: number[] = t.attrs.cases;
+      b.switch(own[0], cases.map((k, i) => [k, edges[i]]), edges[edges.length - 1]);
+      break;
+    }
+    case 'ret':
+      if (ret) ret((t.args as V[]).map(map));
+      else b.ret(...(t.args as V[]).map(map));
+      break;
+    case 'unreachable':
+      (b as any).unreachable();
+      break;
+    case 'trap':
+      b.trap();
+      break;
+    default:
+      throw new Error(`no copy for terminator ${t.kind}`);
+  }
+}
+
 /** a terminator's edges */
 export const edgesOf = (t: V | null): EdgeOf[] => ((t?.edges as EdgeOf[] | undefined) ?? []);
 
@@ -273,6 +307,13 @@ export interface OptOptions {
    * nothing uses may be removed. Without it only loads marked `nontrap` may.
    */
   memoryUB?: boolean;
+  /**
+   * no object of the program lies below this address (ctk-c: its static data starts at 1024, the stack and the heap
+   * above it). An address in an object is then at least this, so `p + x + c` in an object, minus c ≤ this, does not
+   * wrap: simplify splits a constant c off an index (`ptr.add(p, x + c)` as `ptr.add(ptr.add(p, x), c) {nuw}`) so it
+   * can join an access's offset.
+   */
+  lowestObject?: number;
 }
 
 const LOAD_SET: ReadonlySet<string> = new Set([...LOADS, 'v128.load', 'v128.load_extend', 'v128.load_splat', 'v128.load_zero', 'v128.load_lane']);

@@ -10,11 +10,16 @@
 //               comparisons for `eqz`;
 //   rotates     (x << k) | (x >> (w - k)) and its variants as `rotl`/`rotr` (exact under Wasm's shift semantics, the
 //               counts taken modulo the width; mid's SSA makes "the same x" one value);
-//   addresses   `ptr.add(p, c) {inbounds}` with c ≥ 0 folded into a load's or store's offset (design §4.3: valid by the
-//               fact; without it the backend proves what it can), `ptr.add` chains of constants merged;
+//   addresses   `ptr.add(p, c)` with c ≥ 0 and `inbounds` or `nuw` folded into a load's or store's offset (design §4.3:
+//               valid by the fact; without it the backend proves what it can), `ptr.add` chains of constants merged;
+//               a constant split off an index, `ptr.add(p, x + c)` as `ptr.add(ptr.add(p, x), c)`, so that the
+//               accesses at p + x + c for several c share p + x (and, for 0 < c ≤ OptOptions.lowestObject on an
+//               `inbounds` sum, take c into their offsets: the outer sum is `nuw`, see there). Not for a static
+//               object's address p: legalizeMid puts that in the offset, with the whole index as the address;
 //   bytes       four byte loads assembling a little-endian word as one i32.load, four byte stores of one as one
 //               i32.store, masks before narrow stores dropped;
 //   branches    a branch or switch on a constant becomes a jump, `br (eqz x)` swaps its edges, `br (x != 0)` tests x;
+//               a branch whose two edges meet at once (or through a block of a few pure values) becomes a `select`;
 //   the CFG     blocks nothing reaches go, a jump to a block only it reaches merges the two, edges skip blocks that
 //               only forward a jump, block parameters every edge gives the same value go, and so do dead ones;
 //   dce         pure values nothing uses.
@@ -219,8 +224,22 @@ function rewrite(v: V): V | null | true {
       if (c === 0) return p;
       if (c !== null && p.kind === 'ptr.add' && i32Of(p.args[1] as V) !== null) {
         const b = v.fn.builder(v) as unknown as AnyBuilder;
-        const inb = !!(v.attrs.inbounds && p.attrs.inbounds);
-        return make(b, 'ptr.add', [p.args[0] as V, b['i32.const']((c + i32Of(p.args[1] as V)!) | 0)], inb ? { inbounds: true } : {});
+        const c1 = i32Of(p.args[1] as V)!;
+        // both inbounds: the sum is in the object as the outer one was; both nuw with non-negative constants: no wrap
+        const facts: Record<string, boolean> = {};
+        if (v.attrs.inbounds && p.attrs.inbounds) facts.inbounds = true;
+        if (v.attrs.nuw && p.attrs.nuw && c >= 0 && c1 >= 0 && c + c1 <= 0x7fffffff) facts.nuw = true;
+        return make(b, 'ptr.add', [p.args[0] as V, b['i32.const']((c + c1) | 0)], facts);
+      }
+      // ptr.add(p, x + c) as ptr.add(ptr.add(p, x), c) (the header, addresses)
+      if (off.kind === 'i32.add' && p.kind !== 'global.addr') {
+        const k = i32Of(off.args[1] as V);
+        if (k !== null && k !== 0) {
+          const b = v.fn.builder(v) as unknown as AnyBuilder;
+          const q = make(b, 'ptr.add', [p, off.args[0] as V], {});
+          const nuw = !!v.attrs.inbounds && k > 0 && k <= lowestObject;
+          return make(b, 'ptr.add', [q, off.args[1] as V], nuw ? { nuw: true } : {});
+        }
       }
       return null;
     }
@@ -229,15 +248,15 @@ function rewrite(v: V): V | null | true {
   return null;
 }
 
-/** an access whose address is `ptr.add(p, c) {inbounds}` with c ≥ 0 reads p with c in its offset; narrow stores
- * without their mask */
+/** an access whose address is `ptr.add(p, c)` with c ≥ 0 and `inbounds` or `nuw` reads p with c in its offset; narrow
+ * stores without their mask */
 function access(v: V): V | true | null {
   const a = v.args[0] as V;
   const fn = v.fn;
   // with inbounds the sum does not wrap; nor does a static object's address plus a constant below 2^32
   const base = a.kind === 'ptr.add' ? (a.args[0] as V) : null;
   const c0 = a.kind === 'ptr.add' ? i32Of(a.args[1] as V) : null;
-  if (base && c0 !== null && (a.attrs.inbounds || (base.kind === 'global.addr' && c0 >= 0 && (base.attrs.addr >>> 0) + c0 <= 0xffffffff))) {
+  if (base && c0 !== null && (a.attrs.inbounds || a.attrs.nuw || (base.kind === 'global.addr' && c0 >= 0 && (base.attrs.addr >>> 0) + c0 <= 0xffffffff))) {
     const c = c0;
     const o = v.attrs.offset as number;
     if (c !== null && c >= 0 && o + c <= 0xffffffff) {
@@ -392,6 +411,52 @@ function arith(v: V): V | null {
 // ------------------------------------------------------------------ branches
 
 /** a branch or switch to simplify: whether it changed */
+/** at most this many values (constants not counted) move into a branch's block on one side to make it a select */
+const SPECULATE_MAX = 3;
+
+interface Arm {
+  J: AnyBlock;
+  args: V[];
+  moved: V[];
+}
+/** an edge of a branch in block `from` as it reaches a join: directly, or through a block of its own (see selects) */
+function arms(e: { block: AnyBlock; args: V[] }, from: AnyBlock): Arm[] {
+  const out: Arm[] = [{ J: e.block, args: e.args, moved: [] }];
+  const B = e.block;
+  const t = B.terminator as V | null;
+  if (B === from || t?.kind !== 'jump' || (B.params as V[]).length || (B.preds as AnyBlock[]).length !== 1) return out;
+  const vs = (B.values() as V[]).slice(0, -1);
+  if (vs.every(v => v.pure) && vs.filter(v => !isConst(v)).length <= SPECULATE_MAX) {
+    const j = edgesOf(t)[0]!;
+    out.push({ J: j.block, args: j.args, moved: vs });
+  }
+  return out;
+}
+
+/**
+ * `br c, J(a…), J(b…)` as `jump J(select(a, b, c)…)`, also where an edge reaches J through a block of its own whose
+ * few values are pure: they move before the branch (if-conversion of a diamond or a triangle; a pure value may run where
+ * it did not: a violated fact makes POISON, which `select` passes on only when it selects it). Not for a branch with
+ * a hint, which says the branch predicts well.
+ */
+function selects(t: V): boolean {
+  if (t.attrs.hint !== undefined) return false;
+  const from = t.block as AnyBlock;
+  const es = edgesOf(t);
+  for (const a of arms(es[0]!, from))
+    for (const b of arms(es[1]!, from)) {
+      if (a.J !== b.J || a.J === from) continue;
+      for (const v of [...a.moved, ...b.moved]) v.moveTo(from);
+      const bb = t.fn.builder(t) as unknown as AnyBuilder;
+      const c = t.args[0] as V;
+      const args = a.args.map((x, i) => (x === b.args[i] ? x : bb.select(x, b.args[i]!, c)));
+      bb.jump(a.J.to(...args));
+      t.erase();
+      return true;
+    }
+  return false;
+}
+
 function branch(t: V): boolean {
   const fn = t.fn as AnyFn;
   if (t.kind === 'br') {
@@ -400,6 +465,7 @@ function branch(t: V): boolean {
     const es = edgesOf(t);
     if (kc !== null) return jumpAlong(fn, t, kc !== 0n ? 0 : 1), true;
     if (es[0]!.block === es[1]!.block && es[0]!.args.every((a, i) => a === es[1]!.args[i])) return jumpAlong(fn, t, 0), true;
+    if (selects(t)) return true;
     let cond: V | null = null,
       swap = false;
     if (c.kind === 'i32.eqz') ((cond = c.args[0] as V), (swap = true));
@@ -446,8 +512,12 @@ function sweep(fn: AnyFn): boolean {
   return changed;
 }
 
+/** OptOptions.lowestObject of the function being simplified (0: nothing known) */
+let lowestObject = 0;
+
 /** simplify one function until nothing changes; whether anything did */
 export function simplifyFunction(fn: AnyFn, opts: OptOptions = {}): boolean {
+  lowestObject = opts.lowestObject ?? 0;
   let any = false;
   for (let round = 0; round < 20; round++) {
     let changed = false;

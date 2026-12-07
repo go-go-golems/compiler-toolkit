@@ -753,3 +753,39 @@ N/A (measurements).
 ### Technical details
 - Timing table (median ms, host): fib clang 682 / ours 805 / ours-rt 703 / ctkc 821 / ctkc-rt 876; jacobi2d 511 /
   658 / 652 / 789 / 813; sha256 489 / 572 / 594 / 553 / 563; quicksort 558 / 539 / 560 / 548 / 550.
+
+## Step 9: Final gates on uu and bling, the Lua variants timed, and the state at the end
+
+The final tree's code is db903c9 (3e15d24 adds only the diary and ticket scripts). Its gates passed on uu and on
+bling; the Lua variants of Step 8 were timed on uu's reserved CPU. After the crash every uu job was started detached
+(`setsid nohup …`, output to files under ~/ctk-uu/results) so a lost connection cannot stop it.
+
+### Evidence and commits
+- uu, copy mid2, db903c9 (+ ticket scripts): `bash tools/uu/gates.sh` → ~/ctk-uu/results/mid2-gates-final.log: "all gates
+  passed". npm test exit 0, 1285 passed, 0 failed (both modes); spec v1 18,830 / v2 52,811, 0 failed, on interp,
+  native, native-checked, rv32, rv32-emu, rt-interp, rt-native, rt-rv32-emu; c-testsuite interp 216, native 217,
+  rv32emu 217; torture 1,455 on each; `check: 169 of 169 cells equal clang's results (13 workloads × 13 builds)` (the
+  brief's 130 plus the three round-trip builds' 39).
+- bling, ~/ctk-arm64/mid2 (09-a64-suite-copy.sh, taskset 0-3): npm test 262/0 twice; spec:a64 plain, --checked and
+  --roundtrip each v1 18,830 / v2 52,811, 0 failed; bench check 169 of 169.
+- uu: `14-lua-variants-timed.sh ~/ctk-uu/results/mid2-gh/lua2 ~/ctk-uu/results/mid2-lua-variants 3` (variants of
+  b4378dd; timed.sh record: other reserved CPUs at most 2.1 % busy, clock 3795 → 3792 MHz; kept). Seconds, median of 3,
+  every output equal across variants:
+
+| script | ctkc | rt | thread | ref (clang) |
+|---|--:|--:|--:|--:|
+| fib.lua 32 | 0.379 | 0.399 | 0.347 | 0.216 |
+| spectral.lua 300 | 0.501 | 0.566 | 0.472 | 0.264 |
+| tables.lua 200000 | 0.453 | 0.449 | 0.455 | 0.297 |
+| strings.lua 100000 | 0.249 | 0.239 | 0.226 | 0.177 |
+
+### Noteworthy decisions or failures
+- rt is slower than ctkc on spectral (+13 %) and fib (+5 %): the dispatch stays (it is in the CFG), and the
+  re-translated luaV_execute allocates a little worse on x86-64 (spilled 196 → 212, Step 8's table). thread — the
+  dispatch replaced by edges, phase 3's shape — is faster than ctkc on three of four scripts and equal on tables.
+- The bench gate's binary_trees lines (575.6 / 709.4 / 515.6 ms) are throughput-CPU numbers, not timings.
+
+### Remaining requirements and next action
+- None in phase 2's scope. Handed back to the coordinator (no push, no PR). Notes for phases 3 and 4 are in the
+  report: emit gotos as edges; jump threading; the SSA builder's time on very large functions; the native backends'
+  allocation of re-translated code.

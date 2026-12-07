@@ -1,0 +1,401 @@
+// The optimizer's passes (opt/: simplify, inline, tre, gvn, licm, and optimizeMid in order): each transformation
+// happens where it should, does not where it would be wrong, and what a function computes is the same before and
+// after on the interpreter (results, traps; a UBError before may become anything, never the other way round), on
+// hand-made functions and on random ones.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { tk } from '@go-go-golems/compiler-toolkit';
+import type { AnyBuilder, AnyValue } from '@go-go-golems/compiler-toolkit';
+import { Mid, Trap, UBError, gvnFunction, inlineCalls, licmFunction, optimizeMid, simplifyFunction, treFunction, typedParams, verifyMid } from '@go-go-golems/ctk-mid';
+import type { MidGlobal, MidRuntime, MidType, ModuleMeta } from '@go-go-golems/ctk-mid';
+
+type V = AnyValue;
+
+/** a runtime with one page of memory, global 0 the stack pointer (at 32768), calls through the module */
+function runtime(mod?: { run(n: string, a: unknown[], c: unknown): unknown; meta: ModuleMeta }): MidRuntime {
+  const buf = new ArrayBuffer(65536);
+  const u8 = new Uint8Array(buf),
+    dv = new DataView(buf);
+  const globals: MidGlobal[] = [{ value: 32768 }, { value: 0 }];
+  const fail = () => {
+    throw new Error('not in this test');
+  };
+  const ctx: MidRuntime = {
+    mem0: () => ({
+      u8,
+      dv,
+      size: buf.byteLength,
+      pages: 1,
+      grow: () => -1,
+      fill: (d: number, x: number, n: number) => void u8.fill(x, d, d + n),
+      copyWithin: (d: number, s: number, n: number) => void u8.copyWithin(d, s, s + n),
+    }),
+    strictBounds: false,
+    globals,
+    stackPointer: globals[0]!,
+    tables: [],
+    funcs: [],
+    call: (f: number, args: unknown[]) => (mod ? (mod.run(mod.meta.fnNames[f]!, args, ctx) as unknown[]) : fail()),
+    callIndirect: fail,
+    memoryInit: fail,
+    dataDrop: fail,
+    tableInit: fail,
+    elemDrop: fail,
+    tableCopy: fail,
+  };
+  return ctx;
+}
+
+interface FnSpec {
+  name: string;
+  params: MidType[];
+  results: MidType[];
+  body: (b: AnyBuilder, ...ps: V[]) => void;
+}
+/** a module of functions (index = position), verified */
+function module(...fns: FnSpec[]) {
+  const mod = Mid.module();
+  fns.forEach((s, i) => {
+    const f = mod.fn(s.name, s.params.map(() => null), (b, ...ps) => s.body(b as unknown as AnyBuilder, ...(ps as V[])));
+    Object.assign(f.meta, { index: i, params: s.params, results: s.results });
+  });
+  Object.assign(mod.meta, {
+    fnNames: fns.map(s => s.name),
+    funcTypes: fns.map(s => ({ params: s.params.map(t => (t === 'ptr' ? 'i32' : t)), results: s.results.map(t => (t === 'ptr' ? 'i32' : t)) })),
+    types: [],
+    imports: 0,
+    globals: [
+      { type: 'i32', mutable: true },
+      { type: 'i32', mutable: true },
+    ],
+    tables: [],
+    stackPointer: 0,
+  } satisfies ModuleMeta);
+  mod.apply(tk.seq(tk.std.verifySSA, verifyMid));
+  return mod;
+}
+const fnOf = (mod: ReturnType<typeof module>, name = 'f') => mod.fn(name) as any;
+const kinds = (f: any): string[] => (f.values() as V[]).map(v => v.kind);
+const count = (f: any, kind: string) => kinds(f).filter(k => k === kind).length;
+
+/** what a call computes: its results, a trap's message, or 'UB' */
+function outcome(mod: ReturnType<typeof module>, args: unknown[], name = 'f'): unknown {
+  try {
+    const r = mod.run(name, args, runtime(mod as any)) as unknown[];
+    return r.map(x => (typeof x === 'bigint' ? `${x}n` : x));
+  } catch (e) {
+    if (e instanceof UBError) return 'UB';
+    if (e instanceof Trap) return `trap: ${e.message}`;
+    throw e;
+  }
+}
+/** the outcomes of a list of calls agree, a UBError before allowing anything after */
+function agrees(before: unknown[], after: unknown[], what: string): void {
+  before.forEach((b, i) => {
+    if (b !== 'UB') assert.deepEqual(after[i], b, `${what}: call ${i}`);
+  });
+}
+/** apply `pass` to a copy and check it against the original on these calls */
+function differential(mod: ReturnType<typeof module>, calls: unknown[][], pass: (m: ReturnType<typeof module>) => void, name = 'f') {
+  const before = calls.map(a => outcome(mod, a, name));
+  const opt = mod.clone() as ReturnType<typeof module>;
+  pass(opt);
+  opt.apply(tk.seq(tk.std.verifySSA, verifyMid));
+  agrees(before, calls.map(a => outcome(opt, a, name)), name);
+  return opt;
+}
+const ints = [0, 1, -1, 2, 7, 31, 32, 33, 100, -100, 0x7fffffff, -0x80000000, 12345678, -987654];
+
+// ------------------------------------------------------------------ simplify
+
+test('simplify: constants fold, identities go, and branches on constants become jumps', () => {
+  const mod = module({
+    name: 'f', params: ['i32'], results: ['i32'],
+    body: (b, x) => {
+      const t = b.block('t'), e = b.block('e');
+      const k = b['i32.mul'](b['i32.add'](b['i32.const'](2), b['i32.const'](3)), b['i32.const'](4)); // 20
+      const y = b['i32.add'](b['i32.mul'](x, b['i32.const'](1)), b['i32.const'](0));
+      b.br(b['i32.lt_s'](b['i32.const'](1), b['i32.const'](2)), t.to(), e.to()).at(t);
+      b.ret(b['i32.add'](y, k)).at(e);
+      b.ret(b['i32.const'](-1));
+    },
+  });
+  const opt = differential(mod, ints.map(x => [x]), m => void simplifyFunction(m.fn('f') as any));
+  const f = fnOf(opt);
+  assert.equal(f.blocks.length, 1);
+  assert.deepEqual(kinds(f), ['i32.const', 'i32.add', 'ret']);
+});
+
+test('simplify: rotates in their forms become rotl; a xor of shifts by a variable count does not', () => {
+  const mod = module({
+    name: 'f', params: ['i32', 'i32'], results: ['i32', 'i32', 'i32', 'i32'],
+    body: (b, x, k) => {
+      const c32 = b['i32.const'](32);
+      const r1 = b['i32.or'](b['i32.shl'](x, k), b['i32.shr_u'](x, b['i32.sub'](c32, k)));
+      const r2 = b['i32.or'](b['i32.shr_u'](x, b['i32.const'](25)), b['i32.shl'](x, b['i32.const'](7)));
+      const r3 = b['i32.or'](b['i32.shl'](x, k), b['i32.shr_u'](x, b['i32.and'](b['i32.sub'](b['i32.const'](0), k), b['i32.const'](31))));
+      // x ^ x = 0 for k = 0, but rotl(x, 0) = x: not a rotate
+      const r4 = b['i32.xor'](b['i32.shl'](x, k), b['i32.shr_u'](x, b['i32.sub'](c32, k)));
+      b.ret(r1, r2, r3, r4);
+    },
+  });
+  const calls = ints.flatMap(x => [0, 1, 7, 31, 32, 40].map(k => [x, k]));
+  const opt = differential(mod, calls, m => void simplifyFunction(m.fn('f') as any));
+  assert.equal(count(fnOf(opt), 'i32.rotl'), 3);
+  assert.equal(count(fnOf(opt), 'i32.xor'), 1);
+});
+
+test('simplify: four byte loads of a word are one load, four byte stores one store; divisions by powers of two', () => {
+  const mod = module({
+    name: 'f', params: ['i32', 'i32'], results: ['i32', 'i32', 'i32', 'i32'],
+    body: (b, x, y) => {
+      const p = b['ptr.fromint'](b['i32.const'](256));
+      const byte = (o: number) => b['i32.load8_u'](p, { offset: o, align: 0 });
+      const sh = (v: V, k: number) => b['i32.shl'](v, b['i32.const'](k));
+      b['i32.store'](p, y, { offset: 0, align: 2 });
+      const w = b['i32.or'](b['i32.or'](byte(0), sh(byte(1), 8)), b['i32.or'](sh(byte(2), 16), sh(byte(3), 24)));
+      const st = (o: number, k: number) => b['i32.store8'](p, b['i32.and'](b['i32.shr_u'](x, b['i32.const'](k)), b['i32.const'](255)), { offset: 8 + o, align: 0 });
+      st(0, 0);
+      st(1, 8);
+      st(2, 16);
+      st(3, 24);
+      b.ret(w, b['i32.load'](p, { offset: 8, align: 2 }), b['i32.div_s'](x, b['i32.const'](8)), b['i32.rem_s'](x, b['i32.const'](4)));
+    },
+  });
+  const opt = differential(mod, ints.flatMap(x => [[x, 0x12345678], [x, -2]]), m => void simplifyFunction(m.fn('f') as any, { memoryUB: true }));
+  const f = fnOf(opt);
+  assert.equal(count(f, 'i32.load8_u'), 0);
+  assert.equal(count(f, 'i32.store8'), 0);
+  assert.equal(count(f, 'i32.div_s') + count(f, 'i32.rem_s'), 0);
+});
+
+test('simplify: an inbounds offset folds into the access; without the fact it stays', () => {
+  const mod = module({
+    name: 'f', params: ['ptr', 'i32'], results: ['i32'],
+    body: (b, p, x) => {
+      b['i32.store'](b['ptr.add'](p, b['i32.const'](8), { inbounds: true }), x, { offset: 0, align: 2 });
+      b.ret(b['i32.load'](b['ptr.add'](p, b['i32.const'](8)), { offset: 0, align: 2 }));
+    },
+  });
+  const opt = differential(mod, [[256, 5], [1000, -3]], m => void simplifyFunction(m.fn('f') as any));
+  const f = fnOf(opt);
+  const store = (f.values() as V[]).find(v => v.kind === 'i32.store')!;
+  assert.equal(store.attrs.offset, 8);
+  assert.equal((f.values() as V[]).find(v => v.kind === 'i32.load')!.attrs.offset, 0);
+});
+
+// ------------------------------------------------------------------ inline
+
+test('inline: small callees (with a frame, and with two results through proj) are copied in; recursion is not', () => {
+  const mod = module(
+    {
+      name: 'f', params: ['i32'], results: ['i32'],
+      body: (b, x) => b.ret(b['i32.add'](b.call(x, { func: 1, ty: 'i32' }), b.call(x, { func: 2, ty: 'i32' }))),
+    },
+    {
+      // g(x): a frame slot written and read back
+      name: 'g', params: ['i32'], results: ['i32'],
+      body: (b, x) => {
+        const fp = b['frame.enter']();
+        const s = b['stack.slot'](fp, { size: 4, align: 4 });
+        b['i32.store'](s, b['i32.mul'](x, b['i32.const'](3)), { offset: 0, align: 2 });
+        const r = b['i32.load'](s, { offset: 0, align: 2 });
+        b['frame.leave'](fp);
+        b.ret(r);
+      },
+    },
+    {
+      // h(x) = x <= 0 ? 0 : x + h(x - 1): recursive, not inlined
+      name: 'h', params: ['i32'], results: ['i32'],
+      body: (b, x) => {
+        const t = b.block('t'), e = b.block('e');
+        b.br(b['i32.le_s'](x, b['i32.const'](0)), t.to(), e.to()).at(t);
+        b.ret(b['i32.const'](0)).at(e);
+        b.ret(b['i32.add'](x, b.call(b['i32.sub'](x, b['i32.const'](1)), { func: 2, ty: 'i32' })));
+      },
+    },
+  );
+  const opt = differential(mod, [[0], [1], [5], [-3], [100]], m => void inlineCalls(m, { selfLevels: 0 }));
+  const calls = (fnOf(opt).values() as V[]).filter(v => v.kind === 'call').map(v => v.attrs.func);
+  assert.deepEqual(calls, [2]);
+  assert.equal(count(fnOf(opt), 'frame.enter'), 1);
+});
+
+// ------------------------------------------------------------------ tre
+
+test('tre: X + f(args) becomes a loop with an accumulator; a call that is not last stays a call', () => {
+  const fib = (name: string, index: number, extra: boolean): FnSpec => ({
+    name, params: ['i32'], results: ['i32'],
+    body: (b, k) => {
+      const base = b.block('base'), rec = b.block('rec');
+      b.br(b['i32.lt_u'](k, b['i32.const'](2)), base.to(), rec.to()).at(base);
+      b.ret(k).at(rec);
+      const a = b.call(b['i32.add'](k, b['i32.const'](-1)), { func: index, ty: 'i32' });
+      const c = b.call(b['i32.add'](k, b['i32.const'](-2)), { func: index, ty: 'i32' });
+      // a store after the second call: it is not in tail position
+      if (extra) b['global.set'](c, { global: 1 });
+      b.ret(b['i32.add'](a, c));
+    },
+  });
+  const mod = module(fib('f', 0, false), fib('g', 1, true));
+  const calls = [[0], [1], [2], [10], [20]];
+  const opt = differential(mod, calls, m => void treFunction(m.fn('f') as any));
+  assert.equal(count(fnOf(opt), 'call'), 1);
+  const opt2 = differential(mod, calls, m => assert.equal(treFunction(m.fn('g') as any), false), 'g');
+  assert.equal(count(fnOf(opt2, 'g'), 'call'), 2);
+});
+
+// ------------------------------------------------------------------ gvn
+
+test('gvn: equal values merge keeping only common facts; loads merge only with nothing written between', () => {
+  const mod = module({
+    name: 'f', params: ['ptr', 'i32', 'i32'], results: ['i32', 'i32', 'i32', 'i32'],
+    body: (b, p, x, y) => {
+      const a1 = b['i32.add'](x, y, { nsw: true });
+      const a2 = b['i32.add'](y, x);
+      const l1 = b['i32.load'](p, { offset: 4, align: 2 });
+      const l2 = b['i32.load'](p, { offset: 4, align: 2 });
+      b['i32.store'](p, x, { offset: 4, align: 2 });
+      const l3 = b['i32.load'](p, { offset: 4, align: 2 }); // x, forwarded from the store: not l1
+      const l4 = b['i32.load'](p, { offset: 8, align: 2 }); // read after the store: not merged with a load before it
+      b['i32.store'](p, y, { offset: 8, align: 2 });
+      const l5 = b['i32.load'](p, { offset: 8, align: 2 });
+      b.ret(b['i32.sub'](a1, a2), b['i32.sub'](l1, l2), b['i32.add'](l3, a2), b['i32.sub'](l4, l5));
+    },
+  });
+  const calls = [[256, 1, 2], [256, 0x7fffffff, 1], [512, -5, 3]];
+  const opt = differential(mod, calls, m => void gvnFunction(m.fn('f') as any));
+  const f = fnOf(opt);
+  const adds = (f.values() as V[]).filter(v => v.kind === 'i32.add');
+  // the merged add lost its nsw: 0x7fffffff + 1 must still be a value
+  assert.ok(adds.every(v => !v.attrs.nsw));
+  // l1 (l2 merged into it) and l4 remain; l3 and l5 are the stored values
+  assert.equal(count(f, 'i32.load'), 2);
+});
+
+// ------------------------------------------------------------------ licm
+
+test('licm: invariant values and loads leave the loop; a load the loop may overwrite stays', () => {
+  // f(n, x): for i < n: s += A[2] * x + B[i & 3]; B[i & 3] = s  (A and B distinct static objects)
+  const loop = (name: string, sameObject: boolean): FnSpec => ({
+    name, params: ['i32', 'i32'], results: ['i32'],
+    body: (b, n, x) => {
+      const head = b.block('head'), exit = b.block('exit');
+      const [i, s] = typedParams(b, head, ['i32', 'i32']);
+      const [r] = typedParams(b, exit, ['i32']);
+      const z = b['i32.const'](0);
+      b.br(b['i32.lt_s'](z, n), head.to(z, z), exit.to(z)).at(head);
+      const A = b['global.addr']({ sym: 'A', addr: 1024, size: 16 });
+      const Bs = b['global.addr']({ sym: sameObject ? 'A' : 'B', addr: sameObject ? 1024 : 2048, size: 16 });
+      const ax = b['i32.mul'](b['i32.load'](b['ptr.add'](A, b['i32.const'](8), { inbounds: true }), { offset: 0, align: 2 }), x);
+      const bp = b['ptr.add'](Bs, b['i32.shl'](b['i32.and'](i, b['i32.const'](3)), b['i32.const'](2)), { inbounds: true });
+      const s1 = b['i32.add'](s, b['i32.add'](ax, b['i32.load'](bp, { offset: 0, align: 2 })));
+      b['i32.store'](bp, s1, { offset: 0, align: 2 });
+      const i1 = b['i32.add'](i, b['i32.const'](1));
+      b.br(b['i32.lt_s'](i1, n), head.to(i1, s1), exit.to(s1)).at(exit);
+      b.ret(r);
+    },
+  });
+  const mod = module(loop('f', false), loop('g', true));
+  const calls = [[0, 3], [1, 3], [5, 7], [9, -2]];
+  const hoisted = (name: string) => {
+    const opt = differential(mod, calls, m => void licmFunction(m.fn(name) as any, { memoryUB: true }), name);
+    const f = opt.fn(name) as any;
+    const head = (f.blocks as any[]).find(blk => blk.name === 'head');
+    return (head.values() as V[]).filter(v => v.kind === 'i32.mul' || (v.kind === 'i32.load' && v.args[0].kind === 'ptr.add' && v.args[0].args[1].kind === 'i32.const')).length;
+  };
+  // in f the load of A[2] and the multiplication leave the loop; in g the loop stores into A, so they stay
+  assert.equal(hoisted('f'), 0);
+  assert.equal(hoisted('g'), 2);
+});
+
+// ------------------------------------------------------------------ random functions through the whole optimizer
+
+/** a small deterministic generator (xorshift32) */
+function rng(seed: number) {
+  let s = seed | 1;
+  return (n: number) => {
+    s ^= s << 13;
+    s ^= s >>> 17;
+    s ^= s << 5;
+    return (s >>> 0) % n;
+  };
+}
+
+/**
+ * A random function f(a, b, c) of integer arithmetic (with rotates, divisions, selects and comparisons, some with
+ * `nsw`), a diamond, a counted loop that loads and stores a static array, and a small callee that is inlined.
+ */
+function randomModule(seed: number) {
+  const r = rng(seed);
+  const OPS = ['i32.add', 'i32.sub', 'i32.mul', 'i32.and', 'i32.or', 'i32.xor', 'i32.shl', 'i32.shr_u', 'i32.shr_s', 'i32.rotl', 'i32.lt_s', 'i32.eq', 'i32.div_s', 'i32.rem_u'];
+  const expr = (b: AnyBuilder, pool: V[], n: number): V => {
+    for (let i = 0; i < n; i++) {
+      const x = pool[r(pool.length)]!,
+        y = r(4) === 0 ? b['i32.const']([0, 1, 2, 8, 31, 32, -1, 255][r(8)]!) : pool[r(pool.length)]!;
+      const op = OPS[r(OPS.length)]!;
+      let v: V;
+      if (op === 'i32.div_s') v = b[op](x, r(2) ? b['i32.const']([2, 4, 8, -4][r(4)]!) : b['i32.or'](y, b['i32.const'](1)));
+      else if (op === 'i32.add' && r(3) === 0) v = b[op](x, y, { nsw: true });
+      else if (r(6) === 0) v = b['i32.or'](b['i32.shl'](x, y), b['i32.shr_u'](x, b['i32.sub'](b['i32.const'](32), y)));
+      else if (r(8) === 0) v = b.select(x, y, b['i32.lt_u'](x, y));
+      else v = b[op](x, y);
+      pool.push(v);
+    }
+    return pool[pool.length - 1]!;
+  };
+  return module(
+    {
+      name: 'f', params: ['i32', 'i32', 'i32'], results: ['i32'],
+      body: (b, a0, b0, c0) => {
+        const pool = [a0, b0, c0];
+        const G = b['global.addr']({ sym: 'G', addr: 1024, size: 64 });
+        const cell = (x: V) => b['ptr.add'](G, b['i32.shl'](b['i32.and'](x, b['i32.const'](15)), b['i32.const'](2)), { inbounds: true });
+        b['i32.store'](cell(a0), b0, { offset: 0, align: 2 });
+        expr(b, pool, 3 + r(4));
+        // a diamond
+        const t = b.block('t'), e = b.block('e'), j = b.block('j');
+        const [m] = typedParams(b, j, ['i32']);
+        b.br(expr(b, pool, 1), t.to(), e.to()).at(t);
+        b.jump(j.to(expr(b, [...pool], 2 + r(3)))).at(e);
+        b.jump(j.to(expr(b, [...pool], 1 + r(3)))).at(j);
+        pool.push(m);
+        // a counted loop of (c & 7) + 1 iterations
+        const head = b.block('head'), exit = b.block('exit');
+        const [i, s] = typedParams(b, head, ['i32', 'i32']);
+        const [out] = typedParams(b, exit, ['i32']);
+        const n = b['i32.add'](b['i32.and'](c0, b['i32.const'](7)), b['i32.const'](1));
+        b.jump(head.to(b['i32.const'](0), m)).at(head);
+        const inner = [...pool, i, s];
+        const v = expr(b, inner, 2 + r(4));
+        const ld0 = b['i32.load'](cell(a0), { offset: 0, align: 2 });
+        if (r(2)) b['i32.store'](cell(r(2) ? i : b0), b['i32.add'](ld0, i), { offset: 0, align: 2 });
+        const ld = b['i32.add'](ld0, b['i32.load'](cell(r(2) ? i : a0), { offset: 0, align: 2 }));
+        const s1 = b['i32.add'](b['i32.xor'](s, v), ld);
+        if (r(2)) b['i32.store'](cell(b['i32.add'](i, b['i32.const'](3))), s1, { offset: 0, align: 2 });
+        const s2 = r(2) ? b.call(s1, b0, { func: 1, ty: 'i32' }) : s1;
+        const i1 = b['i32.add'](i, b['i32.const'](1));
+        b.br(b['i32.lt_s'](i1, n), head.to(i1, s2), exit.to(s2)).at(exit);
+        b.ret(b['i32.add'](out, b['i32.load'](cell(b0), { offset: 0, align: 2 })));
+      },
+    },
+    {
+      name: 'g', params: ['i32', 'i32'], results: ['i32'],
+      body: (b, x, y) => b.ret(b['i32.add'](b['i32.rotl'](x, b['i32.const'](5)), b['i32.mul'](y, b['i32.const'](3)))),
+    },
+  );
+}
+
+test('the optimizer on random functions: the same results, traps and stores', () => {
+  const n = Number(process.env['CTK_RANDOM_OPT'] ?? 150);
+  const r = rng(99);
+  let changed = 0;
+  for (let seed = 1; seed <= n; seed++) {
+    const mod = randomModule(seed * 7919);
+    const calls = Array.from({ length: 8 }, () => [ints[r(ints.length)], ints[r(ints.length)], r(64) - 8]);
+    const opt = differential(mod, calls, m => optimizeMid(m as any, { memoryUB: true }));
+    if (opt.fn('f').values().length < mod.fn('f').values().length) changed++;
+  }
+  assert.ok(changed > n / 2, `the optimizer shrank ${changed} of ${n}`);
+});

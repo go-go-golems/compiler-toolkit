@@ -118,3 +118,91 @@ for later regressions), then build the passes on mid and run them in ctk-c's pip
 
 ### Technical details
 - Gate: `npm run gate -- full --with realworld,realworld-rt --md …/merge-full.md`.
+
+## Step 2: The first passes on mid (simplify, inline, tre, gvn, licm), run by ctk-c; main's program timing
+
+ctk-c's pipeline gained `optimizeMid` (packages/mid/src/opt/pipeline.ts), run by `compileProgram` after lowering,
+so every target and the Wasm output start from optimized mid. The first five passes are the ones §7.1 maps from the
+deleted tree passes, plus the inliner every target now gets (it was RV32's only). chacha20's `block` now has
+`i32.rotl` where it had 32 calls to `rotl`, `load32_le`/`store32_le` are single unaligned accesses, fib is one call
+per level, and jacobi2d's row addresses leave its inner loop.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** rebuild fold/peep, inline, tre, cse and licm on mid, in packages/mid/src/opt/, and run
+them in ctk-c's pipeline.
+**Inferred user intent:** ctk-c as fast as on main, with the optimizer shared by every front end.
+**Commit (code):** ccfc3e7 — "CTK-015 phase 4a: an optimizer on mid (simplify, inline, tre, gvn, licm) that ctk-c runs
+on every program"
+
+### What I did
+- `opt/util.ts`: constants, value copying, incoming edges, `removeUnreachable`, `removeRedundantParams` (trivial
+  parameters, and dead ones by a liveness mark through edges), `simplifyCfg` (forwarding blocks, straightening),
+  `dce` with `OptOptions.memoryUB` (an unused load may go only where an access out of bounds is undefined: C).
+- `opt/simplify.ts`: a sweep-to-fixpoint rewriter rather than `tk.rules`: the toolkit's rule driver tries every rule
+  on every value each round and stops at 10,000 firings per function (`rewriteGreedy`), too few for SQLite's
+  functions. Rules: eval-based folding (POISON and traps left alone), identities, constants right (in place with
+  `swapArgs`), reassociation, powers of two (signed `div_s`/`rem_s` too), inverted comparisons, rotates (`or` with any
+  count, `xor` only with constant counts: `x << 0 ^ x >> 0` is 0, `rotl(x, 0)` is x), `ptr.add(p, c) {inbounds}`
+  (or a static address plus c) into access offsets, little-endian word loads and stores, narrow-store masks, branch
+  folding.
+- `opt/inline.ts`: callees first over `tk.std.scc` of the call graph, copies from the callees' current bodies, an
+  `after` hook (simplify, then TRE) before a function's size is measured for its callers; `trap` terminators copied;
+  options object (RV32's prepare.ts passes `{ selfLevels: 3 }`; its tests adapted). Inlined blocks are numbered (a
+  repeated name gets primes, and `addBlock` scans every block per prime).
+- `opt/tre.ts`: self tail calls (and `X + f(args)` with an accumulator) to jumps; functions without a frame.
+- `opt/gvn.ts`: dominator-scoped value numbering; loads by memory generation, store-to-load forwarding,
+  `global.get` by its own generation; constants and other operand-less values merged within a block only; the
+  survivor keeps the facts both had.
+- `opt/alias.ts`, `opt/licm.ts`: roots (static objects, slots, parameters, `noalias`), escaping slots; preheaders;
+  hoisting of pure values (operand-less ones copied) and of loads that run whenever the loop is left.
+- `packages/mid/test/opt.test.ts`: one test per pass (happens / does not where wrong / same outcomes on the
+  interpreter), and 150 random functions (arithmetic with rotates, divisions, selects and `nsw` adds, a diamond, a
+  counted loop that loads and stores a static array, an inlined callee) through `optimizeMid`, a UBError before
+  allowing anything after. Checked that a deliberately broken pass fails it: rotates made `rotr` → 2 tests fail;
+  GVN's loads keyed without their generation → at first 0 failed, so the GVN test now stores to the address it
+  loads and the random functions store between two loads of a cell; then 2 fail.
+- Two apps/c tests that inspect the lowering's output compile at `-O0` (`CompileOptions.optimize: false`; the CLI's
+  `-O0`, which it used to accept and ignore): `provenance` (x * 7 folds) and `only calls that may unwind test the
+  flag` (thrower and leaf are inlined into middle).
+- main's real-world timing for the per-program comparison (phase 3 timed only this branch): main 6ebc821 in a detached
+  worktree `compiler-toolkit-wt/mid-p4a-main`, run detached on uu with the new script 16
+  (`16-uu-bench-detached.sh start ../mid-p4a-main mid4-main mid4-main-programs --workloads programs --builds
+  clang,ctkc --rounds 2`): geometric mean **1.922** (clock 3791–3795 MHz, interference ≤ 0.2 %);
+  `various/mid4-baselines/mid4-main-programs.md`.
+
+### Why
+- Script 16: tools/bench/uu.sh keeps ssh attached for the whole run; the brief asks for detached long jobs.
+
+### What worked
+- apps/c 173/173 (`--test-concurrency=4`, TAP), packages/mid 25/25 + 9/9; `bench.ts check --builds clang,ctkc`
+  locally: `check: 26 of 26 cells equal clang's results`.
+
+### What didn't work
+- My first division test program had undefined behaviour itself (`s = s * 3 + f(i)` in int): `UBError: call: operand 0
+  is poison` at -O2, `UBError: ret: operand 0 is poison` at -O0. Rewritten with unsigned.
+- TRE moved the function's `param` values into the new entry block: `TypeError: Cannot read properties of null
+  (reading '_values') at Value.moveTo` — `param` values belong to no block; they are only re-pointed now.
+
+### What I learned
+- In main's numbers per program (mid4-main-programs.md) phase 3's mid path was already ahead on nsichneu (1.93 vs
+  4.84), zlib, qrduino and aha-mont64, and behind on matmult-int (5.74 vs 2.91), nettle-sha256 (2.24 vs 1.36), ud,
+  minver, st, coremark.
+
+### What was tricky to build
+- Removing block parameters while iterating edges (indices shift); dead parameters that only feed each other.
+
+### What warrants a second pair of eyes
+- `dce` removes unused loads only with `memoryUB`; ctk-c passes it, a Wasm front end must not.
+- simplify's word store merges four byte stores into one at the last store's place: a word straddling the end of
+  memory now writes no byte before trapping (main's combine-stores made the same trade; C makes the access UB).
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `git show ccfc3e7 -- packages/mid/src/opt`; tests `packages/mid/test/opt.test.ts`.
+
+### Technical details
+- `node --conditions=ctk-source apps/c/src/cli.ts -nostdlib --mid apps/wasm/bench/src/chacha20.c` prints the
+  optimized mid; `-O0` the lowering's.

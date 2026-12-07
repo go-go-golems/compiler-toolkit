@@ -1,7 +1,7 @@
 // 03-compile-time-and-hash.ts — ctk-c's compile time for real-world programs (realworld/<project>'s manifests), and a
 // sha256 of each program's mid text (midfile.ts; symbol suffixes normalized) and Wasm binary, to compare before and after a change. Optional
 // instrumentation, to measure its overhead: --instrument trace|time|verify. Rounds: --rounds N (default 3; the first
-// round also warms the C library's analysis, so it is reported apart). Run from the repo root:
+// round also warms the C library's analysis, so it is reported apart); --program NAME for one program. Run from the repo root:
 //   node --conditions=ctk-source ttmp/2026/12/07/CTK-027--*/scripts/03-compile-time-and-hash.ts sqlite doom [--instrument trace]
 // Uses the fetched sources (apps/c/realworld/realworld.ts fetch <project>); reads them, runs nothing of theirs.
 import { createHash } from 'node:crypto';
@@ -41,13 +41,13 @@ for (const name of args) {
     let out = '';
     let note = '';
     for (let r = 0; r < rounds; r++) {
-      const make = () =>
+      const make = (): any[] =>
         inst === 'trace' ? [tk.instruments.trace()] : inst === 'time' ? [tk.instruments.time()] : inst === 'verify' ? [tk.instruments.verify(tk.std.verifySSA)] : [];
       const insts = make();
       const t0 = performance.now();
-      const res = tk.instrument(insts, () =>
-        compileProgram(inputs, { ...hosted(include), defines, stackSize: prog.stackSize, ...sharedOptions(shared) }),
-      );
+      const compile = () => compileProgram(inputs, { ...hosted(include), defines, stackSize: prog.stackSize, ...sharedOptions(shared) });
+      // without instruments, called directly: the script also times trees from before tk.instrument existed
+      const res = insts.length ? tk.instrument(insts, compile) : compile();
       times.push(performance.now() - t0);
       if (r === 0) {
         const f = join(tmp, `${name}-${prog.name}.mid`);

@@ -1,8 +1,8 @@
-// host.ts — running a freestanding program on apps/wasm's interpreter (mid's eval), with the few host functions the
+// test-host.ts — running a freestanding program on apps/wasm's interpreter (mid's eval), with the few host functions the
 // tests' programs import from "env" (putchar and friends). Output is collected in a string. Node-free.
 
 import { hostFunc, instantiate } from '@go-go-golems/ctk-wasm';
-import type { MidProgram } from './lower.ts';
+import type { MidProgram } from '../lower/lower.ts';
 import type { Extern, Instance } from '@go-go-golems/ctk-wasm';
 import type { FuncType, ValType } from '@go-go-golems/ctk-mid';
 

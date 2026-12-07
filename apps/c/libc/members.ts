@@ -5,8 +5,8 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { IncludeResolver } from '../src/pp.ts';
-import { INCLUDE_DIR, searchDirs } from '../src/resolve.ts';
+import type { IncludeResolver } from '../src/front/pp.ts';
+import { INCLUDE_DIR, searchDirs } from '../src/front/resolve.ts';
 
 export const LIBC_BUILD_DIR = dirname(fileURLToPath(import.meta.url));
 

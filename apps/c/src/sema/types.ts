@@ -10,8 +10,8 @@
 // ignores qualifiers, as it did when the types had none; the value of an lvalue (sema's `rval`) and every conversion
 // are unqualified.
 
-import { fail } from './diag.ts';
-import type { Pos } from './diag.ts';
+import { fail } from '../diag.ts';
+import type { Pos } from '../diag.ts';
 import type { TExpr } from './tast.ts';
 
 export type IntKind = 'bool' | 'char' | 'schar' | 'uchar' | 'short' | 'ushort' | 'int' | 'uint' | 'long' | 'ulong' | 'llong' | 'ullong';

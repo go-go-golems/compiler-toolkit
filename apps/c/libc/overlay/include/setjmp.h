@@ -2,8 +2,8 @@
    cannot leave several frames at once, so ctk-c's longjmp unwinds by returning: it records its target and sets a
    flag, and every function between it and the target's setjmp returns
    (the compiler tests the flag after each call to a function that may longjmp, decided over the whole program). The
-   function that called setjmp then continues at its setjmp, which returns the value. See apps/c/README.md, "setjmp and
-   longjmp".
+   function that called setjmp then continues at its setjmp, which returns the value. See apps/c/docs/internals.md, "setjmp
+   and longjmp".
 
    jmp_buf is 16 bytes, aligned to 4: the token of the activation that called setjmp (each activation of a function
    with setjmp gets a new one, so a jmp_buf whose function has returned matches nothing), the setjmp's site in that

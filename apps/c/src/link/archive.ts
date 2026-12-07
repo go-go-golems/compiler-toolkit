@@ -14,8 +14,8 @@
 //
 // Node-free: where the members come from, and how they are cached, is the caller's business (libc/library.ts).
 
-import type { Sym, TExpr, TUnit } from './tast.ts';
-import { walk } from './lower.ts';
+import type { Sym, TExpr, TUnit } from '../sema/tast.ts';
+import { walk } from '../sema/tast.ts';
 import { wasiMainName } from './link.ts';
 
 /** one member of the archive, as its index records it */

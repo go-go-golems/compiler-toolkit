@@ -1,5 +1,5 @@
 // doom.js — the browser host of CTK-019's playable Doom: ctk-c's module on the browser's own WebAssembly, the WASI host
-// of apps/c/src/wasi-host.ts (served type-stripped) with the WAD in its in-memory file system, and the `ctk_dg` imports
+// of apps/c/src/run/wasi-host.ts (served type-stripped) with the WAD in its in-memory file system, and the `ctk_dg` imports
 // (doomgeneric_ctk.c): a canvas, the keyboard, performance.now(). requestAnimationFrame calls doom_tick, which runs Doom's
 // loop when a tic is due. URL options: iwad (freedoom1.wad), warp ("1 1" or "1"), skill (1-5), timedemo (demo1: runs
 // the demo as fast as it can and shows Doom's result line), args (more arguments, space-separated).

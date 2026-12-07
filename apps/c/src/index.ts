@@ -1,39 +1,39 @@
 // index.ts — ctk-c's API: C source text in, a program in mid out (lower.ts: the module description and its functions
 // in mid's SSA IR, which apps/wasm's interpreter runs and ctk-backend compiles), and every stage on the way for whoever
 // wants to look at one (the CLI's print flags, the tests). Nothing here touches node: where files come from is the
-// caller's business (`resolve`, for #include), so the compiler can run anywhere the toolkit does.
+// caller's business (`resolve`, for #include; run/midfile.ts writes and reads programs in files), so the compiler can
+// run anywhere the toolkit does.
 
-import { preprocess, preprocessedText } from './pp.ts';
-import type { IncludeResolver } from './pp.ts';
-import { parse } from './parse.ts';
-import type { External } from './ast.ts';
-import { analyze } from './sema.ts';
-import type { TUnit } from './tast.ts';
-import { DATA_BASE, lower } from './lower.ts';
-import type { Lowered } from './lower.ts';
-import type { Token } from './lex.ts';
-import { link } from './link.ts';
-import type { LinkInput } from './link.ts';
+import { preprocess, preprocessedText } from './front/pp.ts';
+import type { IncludeResolver } from './front/pp.ts';
+import { parse } from './front/parse.ts';
+import type { External } from './front/ast.ts';
+import { analyze } from './sema/sema.ts';
+import type { TUnit } from './sema/tast.ts';
+import { DATA_BASE, lower } from './lower/lower.ts';
+import type { Lowered } from './lower/lower.ts';
+import type { Token } from './front/lex.ts';
+import { link } from './link/link.ts';
+import type { LinkInput } from './link/link.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { keepGcRoots, optimizeMid, removeDeadFunctions, verifyMid } from '@go-go-golems/ctk-mid';
 import { emitModule, encode } from '@go-go-golems/ctk-backend/wasm';
-import type { MidProgram } from './lower.ts';
-import { selectMembers } from './archive.ts';
-import type { Library } from './archive.ts';
-export type { Library, MemberIndex } from './archive.ts';
-export { selectMembers, unitSymbols } from './archive.ts';
+import type { MidProgram } from './lower/lower.ts';
+import { selectMembers } from './link/archive.ts';
+import type { Library } from './link/archive.ts';
+export type { Library, MemberIndex } from './link/archive.ts';
+export { selectMembers, unitSymbols } from './link/archive.ts';
 
 import { CError } from './diag.ts';
 export { CError } from './diag.ts';
-export type { IncludeResolver } from './pp.ts';
-export { decodeSource, preprocess, preprocessedText } from './pp.ts';
-export { parse } from './parse.ts';
-export { analyze } from './sema.ts';
-export { lower } from './lower.ts';
-export type { Lowered, MidProgram } from './lower.ts';
-export { readProgram, writeProgram } from './midfile.ts';
-export { link } from './link.ts';
-export type { Program } from './link.ts';
+export type { IncludeResolver } from './front/pp.ts';
+export { decodeSource, preprocess, preprocessedText } from './front/pp.ts';
+export { parse } from './front/parse.ts';
+export { analyze } from './sema/sema.ts';
+export { lower } from './lower/lower.ts';
+export type { Lowered, MidProgram } from './lower/lower.ts';
+export { link } from './link/link.ts';
+export type { Program } from './link/link.ts';
 
 export interface CompileOptions {
   /** finds #include files: (name, angled, includingFile) → {path, text} or null */

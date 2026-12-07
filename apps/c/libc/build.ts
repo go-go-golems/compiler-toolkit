@@ -5,10 +5,10 @@
 
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { preprocess } from '../src/pp.ts';
-import { parse } from '../src/parse.ts';
-import { analyze } from '../src/sema.ts';
-import { lower } from '../src/lower.ts';
+import { preprocess } from '../src/front/pp.ts';
+import { parse } from '../src/front/parse.ts';
+import { analyze } from '../src/sema/sema.ts';
+import { lower } from '../src/lower/lower.ts';
 import { CError } from '../src/diag.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { verifyMid } from '@go-go-golems/ctk-mid';
@@ -16,10 +16,10 @@ import { sourceDir, thirdParty, WASI_LIBC } from './fetch.ts';
 import { EXCLUDED, LONG_DOUBLE_ONLY, memberDefines, memberList, memberResolver, LIBC_BUILD_DIR } from './members.ts';
 import type { MemberSpec } from './members.ts';
 import { writeSysroot } from './sysroot.ts';
-import { unitSymbols } from '../src/archive.ts';
+import { unitSymbols } from '../src/link/archive.ts';
 import { filesUnder, OVERLAY_DEFINES, OVERLAY_INCLUDE, OVERLAY_SRC, overlayResolver } from './library.ts';
-import { INCLUDE_DIR } from '../src/resolve.ts';
-import { decodeSource } from '../src/pp.ts';
+import { INCLUDE_DIR } from '../src/front/resolve.ts';
+import { decodeSource } from '../src/front/pp.ts';
 
 
 /** compile one member through the front end and the lowering; throws CError */

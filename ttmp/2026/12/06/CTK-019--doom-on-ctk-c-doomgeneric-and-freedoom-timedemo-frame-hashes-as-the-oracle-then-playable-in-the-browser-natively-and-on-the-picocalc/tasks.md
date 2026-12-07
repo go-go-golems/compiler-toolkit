@@ -36,3 +36,7 @@
 
 ## Final
 - [x] Full gate once on the final tree (6f43e55: PASS, 37 jobs)
+
+## On wasi-libc (CTK-018's PR, ctk-018/libc-doom)
+- [x] Doom's port layer on wasi-libc (`system` from realworld/wasi/missing.c); digests equal gcc's natively and on V8
+- [x] Browser, SDL2 and the P4 firmware (fd_fdstat_get, fd_fdstat_set_flags) on wasi-libc; board 53.90 fps async

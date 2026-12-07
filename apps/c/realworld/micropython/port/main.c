@@ -1,6 +1,6 @@
 // main.c — ctk-c's WASI port of MicroPython (CTK-024): the command line of upstream's unix port, smaller.
 //
-//   micropython [-X heapsize=N[K|M]] [-c COMMAND | -m MODULE | FILE | -] [ARG…]
+//   micropython [-v] [-O[N]] [-X heapsize=N[K|M]] [-X compile-only] [-c COMMAND | -m MODULE | FILE | -] [ARG…]
 //
 // A file runs as the unix port runs it: sys.path[0] is its directory, sys.argv the file and the arguments after it, an
 // uncaught exception is printed on stderr and exits with 1, SystemExit exits with its value. Without a file the program
@@ -12,7 +12,7 @@
 // files the same way on every build; a native build keeps the directory it was started in.
 //
 // MPY_GC_STRESS (a -D): a collection before every allocation (gc.threshold(0) from the start), the stress test of the
-// GC's roots (the design doc §3.4).
+// GC's roots (the design doc §3.4). MPY_NO_COLLECT: no automatic collection (micropython-nothrow).
 //
 // Parts are adapted from ports/unix/main.c (MIT, Damien P. George and the MicroPython contributors).
 
@@ -29,6 +29,7 @@
 #include "py/mperrno.h"
 #include "py/mphal.h"
 #include "py/runtime.h"
+#include "py/misc.h"
 #include "extmod/vfs.h"
 #include "extmod/vfs_posix.h"
 
@@ -41,6 +42,8 @@
 #endif
 
 static long heap_size = MPY_HEAP_SIZE;
+// -X compile-only: parse and compile, do not run
+static bool compile_only = false;
 
 #define FORCED_EXIT (0x100)
 
@@ -79,7 +82,9 @@ static int execute(int kind, const char *source) {
         }
         mp_parse_tree_t tree = mp_parse(lex, MP_PARSE_FILE_INPUT);
         mp_obj_t fun = mp_compile(&tree, source_name, false);
-        mp_call_function_0(fun);
+        if (!compile_only) {
+            mp_call_function_0(fun);
+        }
         mp_handle_pending(MP_HANDLE_PENDING_CALLBACKS_AND_EXCEPTIONS);
         nlr_pop();
         return 0;
@@ -96,7 +101,7 @@ static void set_sys_argv(char *argv[], int argc, int start) {
 }
 
 static int usage(const char *prog) {
-    fprintf(stderr, "usage: %s [-X heapsize=N[K|M]] [-c COMMAND | -m MODULE | FILE | -] [ARG...]\n", prog);
+    fprintf(stderr, "usage: %s [-v] [-O[N]] [-X heapsize=N[K|M]] [-X compile-only] [-c COMMAND | -m MODULE | FILE | -] [ARG...]\n", prog);
     return 2;
 }
 
@@ -110,7 +115,9 @@ static int pre_options(int argc, char **argv) {
             if (a + 1 >= argc) {
                 return usage(argv[0]);
             }
-            if (strncmp(argv[a + 1], "heapsize=", 9) == 0) {
+            if (strcmp(argv[a + 1], "compile-only") == 0) {
+                compile_only = true;
+            } else if (strncmp(argv[a + 1], "heapsize=", 9) == 0) {
                 char *end;
                 heap_size = strtol(argv[a + 1] + 9, &end, 0);
                 if (*end == 'K' || *end == 'k') {
@@ -160,6 +167,12 @@ MP_NOINLINE static int main_(int argc, char **argv) {
     // a collection before every allocation
     MP_STATE_MEM(gc_alloc_threshold) = 0;
     #endif
+    #if defined(MPY_NO_COLLECT)
+    // no collection unless the program asks (gc.disable() from the start): for a build whose roots the scan cannot see
+    // (clang's wasm32 module keeps them in Wasm locals); a heap too small fails with MemoryError, never with a wrong
+    // result. micropython-nothrow, the design doc §5
+    MP_STATE_MEM(gc_auto_collect_enabled) = 0;
+    #endif
 
     {
         // the host's filesystem at /, the current VFS (as the unix port)
@@ -192,6 +205,19 @@ MP_NOINLINE static int main_(int argc, char **argv) {
         if (argv[a][0] == '-' && argv[a][1] != 0) {
             if (strcmp(argv[a], "-X") == 0) {
                 a++;
+            } else if (strcmp(argv[a], "-v") == 0) {
+                // verbose: with -v -v the compiled bytecode is printed (MICROPY_DEBUG_PRINTERS)
+                MP_STATE_VM(mp_verbose_flag)++;
+            } else if (strncmp(argv[a], "-O", 2) == 0) {
+                // -O[N] or -OO…: the optimisation level (as the unix port)
+                if (unichar_isdigit(argv[a][2])) {
+                    MP_STATE_VM(mp_optimise_value) = argv[a][2] & 0xf;
+                } else {
+                    MP_STATE_VM(mp_optimise_value) = 0;
+                    for (char *p = argv[a] + 1; *p == 'O'; p++) {
+                        MP_STATE_VM(mp_optimise_value)++;
+                    }
+                }
             } else if (strcmp(argv[a], "-c") == 0) {
                 if (a + 1 >= argc) {
                     return usage(argv[0]);

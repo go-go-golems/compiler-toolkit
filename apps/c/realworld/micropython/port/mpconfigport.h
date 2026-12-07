@@ -19,13 +19,23 @@
 #define MICROPY_GCREGS_SETJMP (1)
 #define MICROPY_ENABLE_FINALISER (1)
 #define MICROPY_STACK_CHECK (1)
-#define MICROPY_ALLOC_PATH_MAX (256)
+#define MICROPY_ALLOC_PATH_MAX (4096) // PATH_MAX (the tests import modules with names of 100 characters and more)
 #define MICROPY_PERSISTENT_CODE_LOAD (1)
 #define MICROPY_COMP_ALLOW_TOP_LEVEL_AWAIT (0)
 #define MICROPY_LONGINT_IMPL (MICROPY_LONGINT_IMPL_MPZ)
 #define MICROPY_FLOAT_IMPL (MICROPY_FLOAT_IMPL_DOUBLE)
 #define MICROPY_ENABLE_DOC_STRING (1)
 #define MICROPY_WARNINGS (1)
+// what upstream's unix variants add (ports/unix/variants/mpconfigvariant_common.h) that a WASI command can have
+#define MICROPY_ERROR_REPORTING (MICROPY_ERROR_REPORTING_DETAILED)
+#define MICROPY_DEBUG_PRINTERS (1)
+#define MICROPY_ENABLE_EMERGENCY_EXCEPTION_BUF (1)
+#define MICROPY_EMERGENCY_EXCEPTION_BUF_SIZE (256)
+#define MICROPY_MALLOC_USES_ALLOCATED_SIZE (1)
+#define MICROPY_MEM_STATS (1)
+#define MICROPY_PY_GC_COLLECT_RETVAL (1)
+#define MICROPY_PY_STR_BYTES_CMP_WARN (1)
+#define MICROPY_PY_SYS_EXC_INFO (1)
 #define MICROPY_ERROR_PRINTER (&mp_stderr_print)
 #define MICROPY_DEBUG_PRINTER (&mp_stderr_print)
 // MicroPython's own errno numbers (Linux's), which the tests print; the C library's are translated where vfs_posix
@@ -45,7 +55,6 @@
 #define MICROPY_PY_BUILTINS_INPUT (0)
 #define MICROPY_MODULE_OVERRIDE_MAIN_IMPORT (1)
 #define MICROPY_PYEXEC_ENABLE_EXIT_CODE_HANDLING (1)
-#define MICROPY_PYEXEC_COMPILE_ONLY (0)
 
 // files: the host's filesystem (WASI preopens) mounted at / through VfsPosix, as the unix port
 #define MICROPY_VFS (1)

@@ -3058,6 +3058,25 @@
      }
     },
     {
+     "name": "micropython_emg_exc",
+     "args": [
+      "/tests/micropython/emg_exc.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/emg_exc.py.exp"
+     }
+    },
+    {
      "name": "micropython_extreme_exc",
      "args": [
       "/tests/micropython/extreme_exc.py"
@@ -3153,6 +3172,25 @@
      }
     },
     {
+     "name": "micropython_heapalloc_bytesio2",
+     "args": [
+      "/tests/micropython/heapalloc_bytesio2.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_bytesio2.py.exp"
+     }
+    },
+    {
      "name": "micropython_heapalloc_exc_compressed",
      "args": [
       "/tests/micropython/heapalloc_exc_compressed.py"
@@ -3169,6 +3207,25 @@
      "check": {
       "exit": 0,
       "stdoutFile": "tests/micropython/heapalloc_exc_compressed.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_exc_compressed_emg_exc",
+     "args": [
+      "/tests/micropython/heapalloc_exc_compressed_emg_exc.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_exc_compressed_emg_exc.py.exp"
      }
     },
     {
@@ -3495,6 +3552,25 @@
      }
     },
     {
+     "name": "micropython_memstats",
+     "args": [
+      "/tests/micropython/memstats.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/memstats.py.exp"
+     }
+    },
+    {
      "name": "micropython_opt_level",
      "args": [
       "/tests/micropython/opt_level.py"
@@ -3720,6 +3796,25 @@
      "check": {
       "exit": 0,
       "stdoutFile": "tests/stress/fun_call_limit.py.exp"
+     }
+    },
+    {
+     "name": "stress_qstr_limit",
+     "args": [
+      "/tests/stress/qstr_limit.py"
+     ],
+     "env": [
+      "PWD=/tests/stress"
+     ],
+     "files": [
+      {
+       "from": "tests/stress",
+       "to": "tests/stress"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/stress/qstr_limit.py.exp"
      }
     },
     {
@@ -6859,9 +6954,9 @@
      }
     },
     {
-     "name": "micropython_extreme_exc",
+     "name": "micropython_emg_exc",
      "args": [
-      "/tests/micropython/extreme_exc.py"
+      "/tests/micropython/emg_exc.py"
      ],
      "env": [
       "PWD=/tests/micropython"
@@ -6874,7 +6969,7 @@
      ],
      "check": {
       "exit": 0,
-      "stdoutFile": "tests/micropython/extreme_exc.py.exp"
+      "stdoutFile": "tests/micropython/emg_exc.py.exp"
      }
     },
     {
@@ -6954,6 +7049,25 @@
      }
     },
     {
+     "name": "micropython_heapalloc_bytesio2",
+     "args": [
+      "/tests/micropython/heapalloc_bytesio2.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_bytesio2.py.exp"
+     }
+    },
+    {
      "name": "micropython_heapalloc_exc_compressed",
      "args": [
       "/tests/micropython/heapalloc_exc_compressed.py"
@@ -6970,6 +7084,25 @@
      "check": {
       "exit": 0,
       "stdoutFile": "tests/micropython/heapalloc_exc_compressed.py.exp"
+     }
+    },
+    {
+     "name": "micropython_heapalloc_exc_compressed_emg_exc",
+     "args": [
+      "/tests/micropython/heapalloc_exc_compressed_emg_exc.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/heapalloc_exc_compressed_emg_exc.py.exp"
      }
     },
     {
@@ -7296,6 +7429,25 @@
      }
     },
     {
+     "name": "micropython_memstats",
+     "args": [
+      "/tests/micropython/memstats.py"
+     ],
+     "env": [
+      "PWD=/tests/micropython"
+     ],
+     "files": [
+      {
+       "from": "tests/micropython",
+       "to": "tests/micropython"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutFile": "tests/micropython/memstats.py.exp"
+     }
+    },
+    {
      "name": "micropython_opt_level",
      "args": [
       "/tests/micropython/opt_level.py"
@@ -7508,6 +7660,207 @@
    "defines": {
     "MPY_GC_STRESS": "1"
    }
+  },
+  {
+   "name": "micropython-nothrow",
+   "sources": [
+    "py/*.c",
+    "extmod/machine_adc.c",
+    "extmod/machine_adc_block.c",
+    "extmod/machine_bitstream.c",
+    "extmod/machine_can.c",
+    "extmod/machine_i2c.c",
+    "extmod/machine_i2c_target.c",
+    "extmod/machine_i2s.c",
+    "extmod/machine_mem.c",
+    "extmod/machine_pinbase.c",
+    "extmod/machine_pulse.c",
+    "extmod/machine_pwm.c",
+    "extmod/machine_signal.c",
+    "extmod/machine_spi.c",
+    "extmod/machine_timer.c",
+    "extmod/machine_uart.c",
+    "extmod/machine_usb_device.c",
+    "extmod/machine_wdt.c",
+    "extmod/modasyncio.c",
+    "extmod/modbinascii.c",
+    "extmod/modbluetooth.c",
+    "extmod/modbtree.c",
+    "extmod/modcryptolib.c",
+    "extmod/moddeflate.c",
+    "extmod/modframebuf.c",
+    "extmod/modhashlib.c",
+    "extmod/modheapq.c",
+    "extmod/modjson.c",
+    "extmod/modlwip.c",
+    "extmod/modmachine.c",
+    "extmod/modmarshal.c",
+    "extmod/modnetwork.c",
+    "extmod/modonewire.c",
+    "extmod/modopenamp.c",
+    "extmod/modopenamp_remoteproc.c",
+    "extmod/modopenamp_remoteproc_store.c",
+    "extmod/modos.c",
+    "extmod/modplatform.c",
+    "extmod/modrandom.c",
+    "extmod/modre.c",
+    "extmod/modselect.c",
+    "extmod/modsocket.c",
+    "extmod/modtime.c",
+    "extmod/modtls_axtls.c",
+    "extmod/modtls_mbedtls.c",
+    "extmod/moductypes.c",
+    "extmod/modvfs.c",
+    "extmod/modwebrepl.c",
+    "extmod/modwebsocket.c",
+    "extmod/mpbthci.c",
+    "extmod/network_cyw43.c",
+    "extmod/network_esp_hosted.c",
+    "extmod/network_lwip.c",
+    "extmod/network_ninaw10.c",
+    "extmod/network_ppp_lwip.c",
+    "extmod/network_usbd_ncm.c",
+    "extmod/network_wiznet5k.c",
+    "extmod/os_dupterm.c",
+    "extmod/vfs.c",
+    "extmod/vfs_blockdev.c",
+    "extmod/vfs_fat.c",
+    "extmod/vfs_fat_diskio.c",
+    "extmod/vfs_fat_file.c",
+    "extmod/vfs_lfs.c",
+    "extmod/vfs_lfsx.c",
+    "extmod/vfs_lfsx_file.c",
+    "extmod/vfs_reader.c",
+    "extmod/vfs_rom.c",
+    "extmod/vfs_rom_file.c",
+    "extmod/virtpin.c",
+    "ours:port/vfs_posix_wasi.c",
+    "ours:port/vfs_posix_file_wasi.c",
+    "lib/oofatfs/ff.c",
+    "lib/oofatfs/ffunicode.c",
+    "lib/littlefs/lfs1.c",
+    "lib/littlefs/lfs1_util.c",
+    "lib/littlefs/lfs2.c",
+    "lib/littlefs/lfs2_util.c",
+    "shared/runtime/gchelper_generic.c",
+    "shared/timeutils/timeutils.c",
+    "shared/libc/abort_.c",
+    "shared/libc/printf.c",
+    "ours:port/main.c",
+    "ours:port/mphal.c",
+    "ours:port/gccollect.c"
+   ],
+   "include": [
+    "ours:nothrow"
+   ],
+   "defines": {
+    "MPY_NO_COLLECT": "1",
+    "MPY_HEAP_SIZE": "268435456"
+   },
+   "stackSize": 1048576,
+   "runs": [
+    {
+     "name": "hello",
+     "args": [
+      "hello.py"
+     ],
+     "files": [
+      {
+       "from": "ours:tests/hello.py",
+       "to": "hello.py"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "reference": true,
+      "stdoutContains": [
+       "hello 1267650600228229401496703205376 [0, 1, 4, 9, 16] {'a': 1.5} 3.142"
+      ],
+      "stderrEmpty": true
+     }
+    },
+    {
+     "name": "perfbench",
+     "args": [
+      "perfbench.py",
+      "tests/perf_bench",
+      "1000",
+      "1000",
+      "1"
+     ],
+     "files": [
+      {
+       "from": "tests/perf_bench",
+       "to": "tests/perf_bench"
+      },
+      {
+       "from": "ours:bench/perfbench.py",
+       "to": "perfbench.py"
+      }
+     ],
+     "check": {
+      "exit": 0,
+      "stdoutContains": [
+       "bm_chaos 1000 0",
+       "bm_fannkuch 8 22",
+       "bm_fft 10240 (True, True)",
+       "bm_float 15000 Point(0.8944, 1.0000, 0.4472)",
+       "bm_hexiom 25 (True, '  3 4 2\\n 2 4 4 .\\n. . . 4 2\\n . 2 4 3\\n  . 2 .')",
+       "bm_nqueens 10000 40",
+       "bm_pidigits 500 3141592653589793238462643383279502884197169399375105820974944592307816406286208998628034825342117067982148086513282306647093844609550582231725359408128481117450284102701938521105559644622948954930381964428810975665933446128475648233786783165271201909",
+       "bm_wordcount 80 (80, 800, 640)",
+       "core_locals 80 (80, 800, 640)",
+       "core_qstr 40 None",
+       "core_str 60 ('', '\\nExplicit is better than implicit.\\nSimple is bett')",
+       "core_yield_from 200 199990000",
+       "misc_aes 1024 True",
+       "misc_mandel 6400 None",
+       "misc_pystone 4000 0",
+       "misc_raytrace 972 None"
+      ]
+     }
+    }
+   ],
+   "workload": {
+    "args": [
+     "perfbench.py",
+     "tests/perf_bench",
+     "1000",
+     "1000",
+     "1"
+    ],
+    "files": [
+     {
+      "from": "tests/perf_bench",
+      "to": "tests/perf_bench"
+     },
+     {
+      "from": "ours:bench/perfbench.py",
+      "to": "perfbench.py"
+     }
+    ],
+    "check": {
+     "exit": 0,
+     "stdoutContains": [
+      "bm_chaos 1000 0",
+      "bm_fannkuch 8 22",
+      "bm_fft 10240 (True, True)",
+      "bm_float 15000 Point(0.8944, 1.0000, 0.4472)",
+      "bm_hexiom 25 (True, '  3 4 2\\n 2 4 4 .\\n. . . 4 2\\n . 2 4 3\\n  . 2 .')",
+      "bm_nqueens 10000 40",
+      "bm_pidigits 500 3141592653589793238462643383279502884197169399375105820974944592307816406286208998628034825342117067982148086513282306647093844609550582231725359408128481117450284102701938521105559644622948954930381964428810975665933446128475648233786783165271201909",
+      "bm_wordcount 80 (80, 800, 640)",
+      "core_locals 80 (80, 800, 640)",
+      "core_qstr 40 None",
+      "core_str 60 ('', '\\nExplicit is better than implicit.\\nSimple is bett')",
+      "core_yield_from 200 199990000",
+      "misc_aes 1024 True",
+      "misc_mandel 6400 None",
+      "misc_pystone 4000 0",
+      "misc_raytrace 972 None"
+     ]
+    }
+   }
   }
  ],
  "workarounds": [
@@ -7534,7 +7887,7 @@
   "MicroPython built with ours:port, a WASI port of our own in the shape of upstream's ports/minimal and ports/unix (ROM level EVERYTHING, NLR by setjmp, VfsPosix at /, FAT and littlefs in memory; no threads, sockets, select, asyncio, machine, native emitters, SSL, REPL). The same port builds natively with upstream's Makefile machinery (ours:port/Makefile): the gcc build is the reference.",
   "Runs: the tests of the release's tests/ (basics, micropython, misc, extmod, float, import, io, stress, unicode) that ship a .exp file and that the gcc build passes as the harness judges (all of stdout equal to the .exp, exit 0), each in a fresh copy of its directory with PWD set to it (the WASI port changes to it). CTK-024's scripts/12-manifest-runs.py writes them from upstream run-tests.py's results; its scripts/20-reproduce.sh runs run-tests.py itself on the gcc and ctk-c builds (pass, fail and skip counts in the ticket).",
   "micropython-gcstress: the same program with MPY_GC_STRESS, a collection before every allocation (gc_alloc_threshold 0): the stress test of -fgc-roots; every run but stress/ (too slow under it).",
-  "No reference build runs: clang --target=wasm32 compiles setjmp to Wasm exception handling, which apps/wasm does not implement ('malformed section id', a tag section), as for Lua. Without -fgc-roots it would also keep its values in Wasm locals.",
+  "micropython-nothrow: the one program the reference build (clang --target=wasm32, then our backend) can run, for the timing table's fourth build: clang compiles a real setjmp to Wasm exception handling, which apps/wasm does not implement ('malformed section id', a tag section; as for Lua), so its setjmp (ours:nothrow/setjmp.h) returns once and longjmp stops the program; and clang's module keeps its values in Wasm locals the GC's scan cannot see, so it never collects (MPY_NO_COLLECT, a 256 MiB heap: too small fails with MemoryError, never wrongly). Its runs raise no exception. The other programs have no reference build.",
   "Known failures (both programs): extmod/vfs_posix_enoent.py and vfs_posix_paths.py: wasi-libc keeps the working directory as a string (chdir does not resolve '..', getcwd does not fail when the directory is gone); the gcc build passes both."
  ]
 }

@@ -43,6 +43,7 @@ enum {
   W_FAULT = 21,
   W_FBIG = 22,
   W_INTR = 27,
+  W_ILSEQ = 25,
   W_INVAL = 28,
   W_IO = 29,
   W_ISDIR = 31,
@@ -110,7 +111,7 @@ static int32_t werr(int e) {
   case EINTR: return W_INTR;
   case EINVAL: return W_INVAL;
   case EISDIR: return W_ISDIR;
-  case ELOOP: return W_NOTCAPABLE; // a symbolic link (RESOLVE_NO_SYMLINKS)
+  case ELOOP: return W_LOOP; // a loop of links, or a link where none is followed
   case EMFILE: return W_MFILE;
   case ENAMETOOLONG: return W_NAMETOOLONG;
   case ENOENT: return W_NOENT;
@@ -131,18 +132,44 @@ static int32_t werr(int e) {
 
 // ------------------------------------------------------------------ descriptors
 // The program's descriptors: 0-2 are the process's standard streams; 3 is the preopened directory (--dir); the rest
-// are what path_open returned. Each maps to a host descriptor.
+// are what path_open returned. Each maps to a host descriptor. Their rights and flags are wasmtime's (wasi-libc's tests
+// expect them, CTK-018): a descriptor has every right but reading without `read` and writing without `write`, and
+// what it opens inherits the same; a directory is opened for reading only, the preopened one has both; stdin can read,
+// stdout and stderr write.
 #define MAXFD 256
+#define RIGHT_FD_READ (1ull << 1)
+#define RIGHT_FD_WRITE (1ull << 6)
+#define RIGHT_FD_READDIR (1ull << 14)
+#define RIGHT_POLL (1ull << 27) // poll_fd_readwrite
+#define RIGHTS_ALL ((1ull << 30) - 1)
 typedef struct {
   int used;
   int host;      // the host's descriptor
   int dir;       // a directory
   int preopen;   // the preopened directory
   int read, write;
+  int nonblock;  // fdflags.nonblock, kept for fd_fdstat_get (reads and writes do not change)
 } wfd;
 static wfd fds[MAXFD];
 
 static wfd *getfd(uint32_t fd) { return fd < MAXFD && fds[fd].used ? &fds[fd] : 0; }
+
+/** valid UTF-8 (WASI's paths are strings: wasmtime refuses others with EILSEQ) */
+static int utf8(const uint8_t *s, uint32_t n) {
+  for (uint32_t i = 0; i < n;) {
+    uint8_t c = s[i];
+    uint32_t k = c < 0x80 ? 0 : (c & 0xe0) == 0xc0 ? 1 : (c & 0xf0) == 0xe0 ? 2 : (c & 0xf8) == 0xf0 ? 3 : 4;
+    if (k == 4 || i + k >= n + (k ? 0 : 1)) return 0;
+    uint32_t cp = k ? c & (0x3f >> k) : c;
+    for (uint32_t j = 1; j <= k; j++) {
+      if ((s[i + j] & 0xc0) != 0x80) return 0;
+      cp = cp << 6 | (s[i + j] & 0x3f);
+    }
+    if ((k == 1 && cp < 0x80) || (k == 2 && cp < 0x800) || (k == 3 && (cp < 0x10000 || cp > 0x10ffff)) || (cp >= 0xd800 && cp < 0xe000)) return 0;
+    i += k + 1;
+  }
+  return 1;
+}
 
 /** the path at [p, p + len) as a C string in buf (PATH_MAX), or an errno */
 static int32_t cpath(uint32_t p, uint32_t len, char *buf) {
@@ -150,14 +177,18 @@ static int32_t cpath(uint32_t p, uint32_t len, char *buf) {
   if (!s) return W_FAULT;
   if (len >= 4096) return W_NAMETOOLONG;
   if (memchr(s, 0, len)) return W_INVAL;
+  if (!utf8(s, len)) return W_ILSEQ;
   memcpy(buf, s, len);
   buf[len] = 0;
   return W_SUCCESS;
 }
 
-/** openat2 beneath the directory descriptor: no absolute paths, no `..` out of it, no symbolic links */
+/**
+ * openat2 beneath the directory descriptor: no absolute paths, no `..` out of it, and no symbolic link that leads out
+ * of it (RESOLVE_BENEATH holds for what a link names too; links inside are followed, as wasmtime does)
+ */
 static int open_beneath(int dirfd, const char *path, uint64_t flags, uint64_t mode) {
-  struct open_how how = {.flags = flags | O_CLOEXEC, .mode = mode, .resolve = RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS | RESOLVE_NO_MAGICLINKS};
+  struct open_how how = {.flags = flags | O_CLOEXEC, .mode = mode, .resolve = RESOLVE_BENEATH | RESOLVE_NO_MAGICLINKS};
   long r;
   do r = syscall(SYS_openat2, dirfd, path, &how, sizeof how);
   while (r < 0 && errno == EINTR);
@@ -200,7 +231,7 @@ static int parent_beneath(uint32_t fd, char *path, const char **last) {
 static int newfd(int host, int dir, int read, int write) {
   for (int i = 3; i < MAXFD; i++)
     if (!fds[i].used) {
-      fds[i] = (wfd){1, host, dir, 0, read, write};
+      fds[i] = (wfd){1, host, dir, 0, read, write, 0};
       return i;
     }
   return -1;
@@ -326,18 +357,24 @@ static int32_t fd_fdstat_get(uint32_t fd, uint32_t p) {
   struct stat st;
   b[0] = fd <= 2 ? 2 : fstat(d->host, &st) ? 0 : filetype(st.st_mode); // the standard streams: character devices
   int fl = fd <= 2 ? 0 : fcntl(d->host, F_GETFL);
-  if (fl > 0 && (fl & O_APPEND)) b[2] = 1;
-  uint64_t all = 0xffffffffu;
-  memcpy(b + 8, &all, 8);
-  memcpy(b + 16, &all, 8);
+  if (fl > 0 && (fl & O_APPEND)) b[2] |= 1;
+  if (d->nonblock) b[2] |= 4;
+  uint64_t r = fd == 0 ? RIGHT_FD_READ | RIGHT_POLL : fd <= 2 ? RIGHT_FD_WRITE | RIGHT_POLL : RIGHTS_ALL;
+  if (fd > 2 && !d->read) r &= ~(RIGHT_FD_READ | RIGHT_FD_READDIR);
+  if (fd > 2 && !d->write && !d->preopen) r &= ~RIGHT_FD_WRITE;
+  memcpy(b + 8, &r, 8);
+  memcpy(b + 16, &r, 8);
   return W_SUCCESS;
 }
 
 static int32_t fd_fdstat_set_flags(uint32_t fd, uint32_t flags) {
   wfd *d = getfd(fd);
   if (!d) return W_BADF;
-  if (fd <= 2) return W_SUCCESS; // the standard streams are the host process's own: their flags stay
-  // of the flags, only append is kept (fcntl's F_SETFL with O_APPEND, fdopen(fd, "a"))
+  // as wasmtime: only a file's flags change (the standard streams are the host process's own), only append and
+  // nonblock (fcntl's F_SETFL, fdopen(fd, "a"), ioctl FIONBIO); the sync flags are refused
+  if (fd <= 2 || d->dir) return W_BADF;
+  if (flags & (2 | 8 | 16)) return W_INVAL;
+  d->nonblock = (flags & 4) != 0;
   int fl = fcntl(d->host, F_GETFL);
   if (fl < 0) return werr(errno);
   fl = flags & 1 /* WASI's fdflags.append */ ? fl | O_APPEND : fl & ~O_APPEND;
@@ -382,13 +419,10 @@ static int32_t fd_prestat_dir_name(uint32_t fd, uint32_t p, uint32_t len) {
 
 // path_open's flags and the rights it looks at
 enum { O_CREAT_ = 1, O_DIRECTORY_ = 2, O_EXCL_ = 4, O_TRUNC_ = 8, FD_APPEND_ = 1 };
-#define RIGHT_FD_READ (1ull << 1)
-#define RIGHT_FD_WRITE (1ull << 6)
 
 static int32_t path_open(uint32_t dirfd, uint32_t lookup, uint32_t path, uint32_t len, uint32_t oflags, uint64_t rights,
                          uint64_t inheriting, uint32_t fdflags, uint32_t pfd) {
-  (void)lookup; // symbolic links are never followed (RESOLVE_NO_SYMLINKS)
-  (void)inheriting;
+  (void)inheriting; // what a descriptor opens inherits its own rights (as wasmtime)
   wfd *d = getfd(dirfd);
   if (!d) return W_BADF;
   if (!d->dir) return W_NOTDIR;
@@ -402,6 +436,7 @@ static int32_t path_open(uint32_t dirfd, uint32_t lookup, uint32_t path, uint32_
   if (oflags & O_TRUNC_) flags |= O_TRUNC;
   if (oflags & O_DIRECTORY_) flags = (flags & ~(uint64_t)O_ACCMODE) | O_RDONLY | O_DIRECTORY;
   if (fdflags & FD_APPEND_) flags |= O_APPEND;
+  if (!(lookup & 1)) flags |= O_NOFOLLOW; // lookupflags.symlink_follow
   int h = open_beneath(d->host, buf, flags, flags & O_CREAT ? 0644 : 0); // openat2 refuses a mode without O_CREAT (EINVAL)
   if (h < 0 && errno == EISDIR && !(oflags & O_DIRECTORY_)) return W_ISDIR;
   if (h < 0) return werr(errno);
@@ -412,18 +447,18 @@ static int32_t path_open(uint32_t dirfd, uint32_t lookup, uint32_t path, uint32_
     close(h);
     return W_MFILE;
   }
+  fds[fd].nonblock = (fdflags & 4) != 0;
   return put32(pfd, (uint32_t)fd) ? W_SUCCESS : W_FAULT;
 }
 
 static int32_t path_filestat_get(uint32_t dirfd, uint32_t lookup, uint32_t path, uint32_t len, uint32_t p) {
-  (void)lookup;
   wfd *d = getfd(dirfd);
   if (!d) return W_BADF;
   if (!d->dir) return W_NOTDIR;
   char buf[4096];
   int32_t e = cpath(path, len, buf);
   if (e) return e;
-  int h = open_beneath(d->host, buf, O_PATH, 0);
+  int h = open_beneath(d->host, buf, O_PATH | (lookup & 1 ? 0 : O_NOFOLLOW), 0); // without follow: the link itself
   if (h < 0) return werr(errno);
   struct stat st;
   int r = fstat(h, &st);
@@ -625,19 +660,22 @@ static int32_t fd_renumber(uint32_t from, uint32_t to) {
   return W_SUCCESS;
 }
 
-static int32_t fd_advise(uint32_t fd, uint64_t off, uint64_t len, uint32_t advice) {
-  (void)off, (void)len;
-  if (advice > 5) return W_INVAL;
-  return getfd(fd) || fd <= 2 ? W_SUCCESS : W_BADF;
+/** a file's descriptor (not a standard stream, not a directory): what wasmtime's fd_advise and fd_allocate take */
+static wfd *getfile(uint32_t fd) {
+  wfd *d = getfd(fd);
+  return d && fd > 2 && !d->dir ? d : 0;
 }
 
+static int32_t fd_advise(uint32_t fd, uint64_t off, uint64_t len, uint32_t advice) {
+  (void)off, (void)len;
+  if (!getfile(fd)) return W_BADF;
+  return advice > 5 ? W_INVAL : W_SUCCESS;
+}
+
+/** as wasmtime: not supported (posix_fallocate says ENOTSUP) */
 static int32_t fd_allocate(uint32_t fd, uint64_t off, uint64_t len) {
-  wfd *d = getfd(fd);
-  if (!d) return W_BADF;
-  struct stat st;
-  if (fstat(d->host, &st)) return werr(errno);
-  if (off + len > (uint64_t)st.st_size && ftruncate(d->host, (off_t)(off + len))) return werr(errno);
-  return W_SUCCESS;
+  (void)off, (void)len;
+  return getfile(fd) ? W_NOTSUP : W_BADF;
 }
 
 static int32_t fd_fdstat_set_rights(uint32_t fd, uint64_t base, uint64_t inheriting) {
@@ -663,12 +701,26 @@ static int32_t fd_filestat_set_times(uint32_t fd, uint64_t atim, uint64_t mtim, 
 }
 
 static int32_t path_filestat_set_times(uint32_t dirfd, uint32_t lookup, uint32_t path, uint32_t len, uint64_t atim, uint64_t mtim, uint32_t flags) {
-  (void)lookup; // symbolic links are never followed (RESOLVE_NO_SYMLINKS)
   char buf[4096];
   int32_t e = cpath(path, len, buf);
   if (e) return e;
   struct timespec ts[2];
   if ((e = set_times(ts, atim, mtim, flags))) return e;
+  if (lookup & 1) {
+    // following links: the file openat2 finds beneath the directory, by its descriptor (an O_PATH descriptor's times
+    // change through /proc/self/fd, which names exactly that file)
+    wfd *d = getfd(dirfd);
+    if (!d) return W_BADF;
+    if (!d->dir) return W_NOTDIR;
+    int h = open_beneath(d->host, buf, O_PATH, 0);
+    if (h < 0) return werr(errno);
+    char proc[64];
+    snprintf(proc, sizeof proc, "/proc/self/fd/%d", h);
+    int r = utimensat(AT_FDCWD, proc, ts, 0);
+    int err = errno;
+    close(h);
+    return r ? werr(err) : W_SUCCESS;
+  }
   const char *name;
   int pfd = parent_beneath(dirfd, buf, &name);
   if (pfd < 0) return -pfd;
@@ -679,7 +731,7 @@ static int32_t path_filestat_set_times(uint32_t dirfd, uint32_t lookup, uint32_t
 }
 
 static int32_t path_link(uint32_t fd1, uint32_t lookup, uint32_t p1, uint32_t l1, uint32_t fd2, uint32_t p2, uint32_t l2) {
-  (void)lookup;
+  if (lookup & 1) return W_INVAL; // as wasmtime: a link to what a link names is refused (linkat would follow it anywhere)
   char a[4096], b[4096];
   int32_t e = cpath(p1, l1, a);
   if (!e) e = cpath(p2, l2, b);
@@ -717,10 +769,23 @@ static int32_t path_readlink(uint32_t dirfd, uint32_t path, uint32_t len, uint32
   return put32(pused, (uint32_t)n) ? W_SUCCESS : W_FAULT;
 }
 
-/** a symbolic link could name anything outside the directory: the host makes none (and follows none) */
+/**
+ * a symbolic link: its name in its directory as the other name calls do; what it names is only ever followed beneath the
+ * directory (open_beneath), and an absolute one is refused when it is made
+ */
 static int32_t path_symlink(uint32_t p1, uint32_t l1, uint32_t fd, uint32_t p2, uint32_t l2) {
-  (void)p1, (void)l1, (void)fd, (void)p2, (void)l2;
-  return W_NOTSUP;
+  char target[4096], b[4096];
+  int32_t e = cpath(p1, l1, target);
+  if (!e) e = cpath(p2, l2, b);
+  if (e) return e;
+  if (target[0] == '/') return W_NOTCAPABLE;
+  const char *name;
+  int pfd = parent_beneath(fd, b, &name);
+  if (pfd < 0) return -pfd;
+  int r = symlinkat(target, pfd, name);
+  int err = errno;
+  close(pfd);
+  return r ? werr(err) : W_SUCCESS;
 }
 
 /** no descriptor is a socket */
@@ -831,7 +896,7 @@ int main(int argc, char **argv) {
       fprintf(stderr, "ctkc-wasi: %s: %s\n", dir, strerror(errno));
       return 2;
     }
-    fds[3] = (wfd){1, h, 1, 1, 1, 0};
+    fds[3] = (wfd){1, h, 1, 1, 1, 0, 0};
   }
   for (size_t i = 0; i < sizeof wasi / sizeof *wasi; i++) {
     host_func *h = &wasi[i];

@@ -28,6 +28,7 @@ export const ERRNO = {
   noent: 44,
   nosys: 52,
   notdir: 54,
+  ilseq: 25,
   notempty: 55,
   notsock: 57,
   notsup: 58,
@@ -180,6 +181,8 @@ interface Desc {
   read: boolean;
   write: boolean;
   append: boolean;
+  /** fdflags.nonblock, kept for fd_fdstat_get */
+  nonblock?: boolean;
   /** the name of a preopened directory */
   preopen?: string;
 }
@@ -191,7 +194,11 @@ const O_CREAT = 1,
   O_TRUNC = 8;
 const FDFLAG_APPEND = 1;
 const RIGHT_FD_READ = 1n << 1n,
-  RIGHT_FD_WRITE = 1n << 6n;
+  RIGHT_FD_WRITE = 1n << 6n,
+  RIGHT_FD_READDIR = 1n << 14n,
+  RIGHT_POLL = 1n << 27n,
+  RIGHTS_ALL = (1n << 30n) - 1n;
+const FDFLAG_NONBLOCK = 4;
 // filetypes
 const FT_CHAR = 2,
   FT_DIR = 3,
@@ -219,6 +226,7 @@ export function wasiHost(opts: WasiOptions): WasiHost {
     fds.set(fd, d);
     return fd;
   };
+  const utf8 = new TextDecoder('utf-8', { fatal: true });
   /** the path at [p, p + len) in memory, one char per byte */
   const str = (p: number, len: number) => {
     const b = mem().u8.subarray(p, p + len);
@@ -235,6 +243,12 @@ export function wasiHost(opts: WasiOptions): WasiHost {
     const d = fds.get(dirfd);
     if (!d || !d.node) return ERRNO.badf;
     if (d.node.kind !== 'dir') return ERRNO.notdir;
+    // WASI's paths are strings: wasmtime refuses what is not UTF-8
+    try {
+      utf8.decode(Uint8Array.from(path, c => c.charCodeAt(0)));
+    } catch {
+      return ERRNO.ilseq;
+    }
     if (path.startsWith('/')) return ERRNO.notcapable;
     if (path === '' || path.includes('\0')) return ERRNO.noent;
     const parts = path.split('/').filter(c => c && c !== '.');
@@ -435,23 +449,31 @@ export function wasiHost(opts: WasiOptions): WasiHost {
       f: ([fd, p]) => {
         const d = fds.get(n(fd));
         if (!d) return [ERRNO.badf];
-        // the filetype, the append flag, every right
+        // the filetype, the flags, the rights as wasmtime gives them (wasi-libc's F_GETFL and faccessat read them): every
+        // right but reading without `read` and writing without `write`, inherited the same; a directory is read
+        // only, the preopened one has both; stdin reads, stdout and stderr write
         mem().u8.fill(0, n(p), n(p) + 24);
         const v = view();
         v.setUint8(n(p), !d.node ? FT_CHAR : d.node.kind === 'dir' ? FT_DIR : FT_FILE);
-        v.setUint16(n(p) + 2, d.append ? FDFLAG_APPEND : 0, true);
-        v.setBigUint64(n(p) + 8, 0xffffffffn, true);
-        v.setBigUint64(n(p) + 16, 0xffffffffn, true);
+        v.setUint16(n(p) + 2, (d.append ? FDFLAG_APPEND : 0) | (d.nonblock ? FDFLAG_NONBLOCK : 0), true);
+        let r = !d.node ? (d.read ? RIGHT_FD_READ : RIGHT_FD_WRITE) | RIGHT_POLL : RIGHTS_ALL;
+        if (d.node && !d.read) r &= ~(RIGHT_FD_READ | RIGHT_FD_READDIR);
+        if (d.node && !d.write && d.preopen === undefined) r &= ~RIGHT_FD_WRITE;
+        v.setBigUint64(n(p) + 8, r, true);
+        v.setBigUint64(n(p) + 16, r, true);
         return [ERRNO.success];
       },
     },
-    // of the flags, only append is kept (fcntl's F_SETFL with O_APPEND, fdopen(fd, "a"))
+    // as wasmtime: only a file's flags change, only append and nonblock (fcntl's F_SETFL, fdopen(fd, "a"), ioctl
+    // FIONBIO); the sync flags are refused
     fd_fdstat_set_flags: {
       type: t([I, I], [I]),
       f: ([fd, flags]) => {
         const d = fds.get(n(fd));
-        if (!d) return [ERRNO.badf];
+        if (!d || !d.node || d.node.kind !== 'file') return [ERRNO.badf];
+        if (n(flags) & (2 | 8 | 16)) return [ERRNO.inval];
         d.append = (n(flags) & FDFLAG_APPEND) !== 0;
+        d.nonblock = (n(flags) & FDFLAG_NONBLOCK) !== 0;
         return [ERRNO.success];
       },
     },
@@ -522,7 +544,7 @@ export function wasiHost(opts: WasiOptions): WasiHost {
           node = { kind: 'file', data: new Uint8Array(0), size: 0, ino: fs!.ino() };
           r.dir.entries.set(r.name, node);
         }
-        const fd = newFd({ node, pos: 0, read, write: wr && node.kind === 'file', append: (n(fdflags) & FDFLAG_APPEND) !== 0 });
+        const fd = newFd({ node, pos: 0, read, write: wr && node.kind === 'file', append: (n(fdflags) & FDFLAG_APPEND) !== 0, nonblock: (n(fdflags) & FDFLAG_NONBLOCK) !== 0 });
         view().setUint32(n(pfd), fd, true);
         return [ERRNO.success];
       },
@@ -724,27 +746,11 @@ export function wasiHost(opts: WasiOptions): WasiHost {
         return [ERRNO.success];
       },
     },
-    fd_advise: { type: t([I, L, L, I], [I]), f: ([fd, , , advice]) => [n(advice) > 5 ? ERRNO.inval : fds.has(n(fd)) ? ERRNO.success : ERRNO.badf] },
+    // fd_advise and fd_allocate take a file's descriptor (not a standard stream, not a directory); as wasmtime,
+    // fd_allocate is not supported (posix_fallocate says ENOTSUP)
+    fd_advise: { type: t([I, L, L, I], [I]), f: ([fd, , , advice]) => [fds.get(n(fd))?.node?.kind !== 'file' ? ERRNO.badf : n(advice) > 5 ? ERRNO.inval : ERRNO.success] },
     fd_fdstat_set_rights: { type: t([I, L, L], [I]), f: ([fd]) => [fds.has(n(fd)) ? ERRNO.success : ERRNO.badf] },
-    fd_allocate: {
-      type: t([I, L, L], [I]),
-      f: ([fd, off, len]) => {
-        const d = fds.get(n(fd));
-        if (!d || !d.node) return [ERRNO.badf];
-        if (d.node.kind === 'dir') return [ERRNO.isdir];
-        const end = Number(BigInt.asUintN(64, off as bigint) + BigInt.asUintN(64, len as bigint));
-        const f = d.node;
-        if (end > f.size) {
-          if (end > f.data.length) {
-            const grown = new Uint8Array(Math.max(end, f.data.length * 2));
-            grown.set(f.data.subarray(0, f.size));
-            f.data = grown;
-          } else f.data.fill(0, f.size, end);
-          f.size = end;
-        }
-        return [ERRNO.success];
-      },
-    },
+    fd_allocate: { type: t([I, L, L], [I]), f: ([fd]) => [fds.get(n(fd))?.node?.kind !== 'file' ? ERRNO.badf : ERRNO.notsup] },
     fd_filestat_set_times: { type: t([I, L, L, I], [I]), f: ([fd]) => [fds.has(n(fd)) ? ERRNO.success : ERRNO.badf] },
     path_filestat_set_times: {
       type: t([I, I, I, I, L, L, I], [I]),
@@ -756,7 +762,8 @@ export function wasiHost(opts: WasiOptions): WasiHost {
     },
     path_link: {
       type: t([I, I, I, I, I, I, I], [I]),
-      f: ([fd1, , p1, l1, fd2, p2, l2]) => {
+      f: ([fd1, flags, p1, l1, fd2, p2, l2]) => {
+        if (n(flags) & 1) return [ERRNO.inval]; // as wasmtime: lookupflags.symlink_follow is refused
         const a = lookup(n(fd1), str(n(p1), n(l1)));
         if (typeof a === 'number') return [a];
         const b = lookup(n(fd2), str(n(p2), n(l2)));

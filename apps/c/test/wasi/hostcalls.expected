@@ -1,16 +1,23 @@
 getres 0 1
 nanosleep 0
 slept >= 20 ms 1
-fallocate 0
-size 100
+fallocate ENOTSUP 1
+getfl 1
+setfl 0 1
+stdio getfl 1 1, setfl -1
+size 3
 fadvise 0
 futimens 0
 utimensat 0
 renumber 0
-g size 100
+g size 3
 link 0
-h size 100
+h size 3
 readlink -1 1
-symlink -1 1
+symlink made or refused 1
+absolute symlink refused 1
+not UTF-8 -1 1
+faccessat W_OK through a read-only directory -1, R_OK 0
+fadvise on a directory EBADF 1
 poll 1
 send -1 1

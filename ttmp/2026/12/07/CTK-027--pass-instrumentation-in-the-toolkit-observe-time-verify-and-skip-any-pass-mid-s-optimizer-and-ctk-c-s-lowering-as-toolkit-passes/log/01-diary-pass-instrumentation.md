@@ -300,6 +300,13 @@ ctk-c, and the trace's overhead when on.
 - Unused, a step is one `active.length` check plus the actor push mid's passes did not do before (a push and a pop per
   pass per function: about 20,000 for SQLite). Nothing measurable is expected, and nothing measurable was seen.
 
+### What didn't work
+- The uu timing (`scripts/05-uu-compile-time.sh 0f36cec 5`) never got the timing lock: after 50 minutes its first
+  `timed.sh` was still in `flock 9` behind seven other agents' timed runs (p4c-ia-a1, p4cr-p0, p4cr-p1, p4c-v4, p4c-p1,
+  …). Its six runs would then have held the lock for about half an hour. With the user asking whether we overtest, I
+  cancelled it (`kill -- -2760852`, my process group only) and removed `~/ctk-uu/ctk027-{base,head}` and
+  `~/ctk-uu/results/ctk027-*`. The script stays in the ticket for when a precise number is wanted.
+
 ### What warrants a second pair of eyes
-- The precise numbers: uu's runs (`~/ctk-uu/results/ctk027-{base,head,head-trace,head-time,base-2,head-2}.txt`, with
-  timed.sh's `.state.txt`) were still queued for the timing lock when I reported.
+- The numbers above are the laptop's, rough. A precise "costs nothing unused" needs uu: `scripts/05-uu-compile-time.sh
+  0f36cec 3` (or only base and head) when the timing queue is short.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tools/uu/timed.sh — one timed command on uu, on the L3 group reserved for timing (README.md, "Timed runs"). Runs on
-# uu, in a synced copy:
-#   tools/uu/sync.sh NAME bash tools/uu/timed.sh OUT_STEM CMD…
+# uu, in a copy of a worktree (tools/bench/uu.sh makes one and calls it):
+#   bash tools/uu/timed.sh OUT_STEM CMD…
 #   e.g. … timed.sh ~/ctk-uu/results/x node tools/bench/bench.ts run --out ~/ctk-uu/results/x.json …
 #
 # uu is shared with throughput work, so the protocol keeps that work away from the timed process rather than waiting

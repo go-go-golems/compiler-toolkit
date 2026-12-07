@@ -9,9 +9,10 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const ENGINES = ['interp', 'native', 'rv32emu'] as const;
+/** interp, native, rv32emu: run.ts; v8: ctk-c's program emitted as Wasm, on node's own WebAssembly (V8) */
+export const ENGINES = ['interp', 'native', 'rv32emu', 'v8'] as const;
 /** the engines a campaign runs unless told otherwise */
-export const DEFAULT_ENGINES: Engine[] = [...ENGINES];
+export const DEFAULT_ENGINES: Engine[] = ['interp', 'native', 'rv32emu'];
 export type Engine = (typeof ENGINES)[number];
 
 /** a downloaded archive: where it comes from and its sha256 (an archive with another hash is refused) */
@@ -37,6 +38,8 @@ export interface Check {
   stdoutNotContains?: string[];
   /** nothing on stderr (QuickJS reports an exception thrown by a timer's callback there, and still exits with 0) */
   stderrEmpty?: boolean;
+  /** strings stderr must contain (Doom's timedemo reports its result through I_Error, on stderr) */
+  stderrContains?: string[];
   /** stdout, the exit code and the `outputs` equal the reference build's (clang + ctk-c's library, run natively) */
   reference?: boolean;
   /** regular expressions: lines of stdout dropped before the comparison with the reference (timings) */

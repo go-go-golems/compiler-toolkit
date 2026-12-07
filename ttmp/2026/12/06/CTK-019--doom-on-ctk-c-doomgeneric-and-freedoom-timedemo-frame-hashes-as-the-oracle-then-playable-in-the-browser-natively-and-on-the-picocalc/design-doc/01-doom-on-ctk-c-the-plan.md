@@ -150,11 +150,20 @@ The same module serves every host. It is a WASI command (`main` calls `doomgener
   its hash.
 - **The oracle's output**, kept in the ticket's `various/`: the per-frame hash list and the timedemo line, and in the
   manifest the digest lines the checks look for.
-- **The gate:** on every engine (mid's interpreter, native x86-64, rv32emu, and the module emitted as Wasm on V8),
-  ctk-c's build prints the reference's digest at the end of its run, and the same `timed …` line. The harness's own
-  `reference: true` comparison against clang `--target=wasm32` with ctk-c's library runs too, as for the other
-  rungs. The interpreter and rv32emu may stop early with `-ctkframes N` (their digest at N must then be the
-  reference's digest at N); the manifest says why.
+- **Frames Doom draws from undefined memory** (found in D1, diary Step 2): `R_DrawColumn` reads up to 127 bytes from a
+  column's start whatever the texture's height, so near the end of a wall texture's or a sprite's lump it reads past
+  it; composite textures keep the zone's old bytes where no patch covers them; r_segs.c reads `finetangent[4096]`,
+  one past the table. Those pixels depend on the memory layout: gcc differs from itself under ASLR, LP64 from ILP32,
+  ctk-c from clang wasm32. An instrumented gcc build (the ticket's `scripts/02-overread-probe.c`: compile-time renames
+  wrap `R_GetColumn`, `R_DrawColumn`, `W_CacheLumpNum` and `Z_Malloc`, which fills new blocks with 0 or 255;
+  `-fsanitize=bounds` with a handler that reports every occurrence) lists those frames per demo
+  (`apps/c/realworld/doom/undefined/IWAD-DEMO.txt`, 0.3-1.4% of the frames); `-ctkskip` leaves them out of the digest.
+  Every frame outside the lists is compared exactly; every frame on which two builds differed is in them.
+- **The gate:** on native x86-64 and on V8 (the module emitted as Wasm), ctk-c's build prints the reference's `final`
+  digest and the same `timed …` line, for all eight demos. The harness's own `reference: true` comparison against
+  clang `--target=wasm32` with ctk-c's library passes too. Native only by default (the user, 2026-12-07: "native only
+  by default"); the interpreter and rv32emu run a 300-frame part (`-ctkframes 300`, gcc's digest at 300) only when
+  asked, as the whole demo takes about 50 minutes on the interpreter.
 
 ## 5. Undefined behaviour
 

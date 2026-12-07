@@ -20,7 +20,7 @@ import { report } from '../realworld/report.ts';
 import { classifyCompileError } from '../realworld/classify.ts';
 import { judge, runTask } from '../realworld/run.ts';
 import type { Project } from '../realworld/manifest.ts';
-import { compileProgram, writeProgram } from '../src/index.ts';
+import { compileProgram, wasmBinary, writeProgram } from '../src/index.ts';
 import { fileResolver, libcSources } from '../src/resolve.ts';
 
 const here = join(dirname(fileURLToPath(import.meta.url)), 'realworld');
@@ -120,10 +120,20 @@ test('judge: stderrEmpty fails a run that wrote to stderr, whatever its exit cod
   assert.equal(judge({ name: 'r', check: { exit: 0 } }, raw('noise\n'), '/nonexistent', null).status, 'pass');
 });
 
+test('judge: stderrContains (Doom reports its timedemo through I_Error, on stderr, and exits with 255)', () => {
+  const raw = (stderr: string, code = 255) => ({ code, signal: null, timedOut: false, stdout: Buffer.from('final 3 0badf00d\n'), stderr: Buffer.from(stderr), ms: 1 });
+  const run = { name: 'r', check: { exit: 255, stdoutContains: ['final 3 0badf00d'], stderrContains: ['timed 2 gametics in 3 realtics'] } };
+  assert.equal(judge(run, raw('timed 2 gametics in 3 realtics (23.333334 fps)\n\n'), '/nonexistent', null).status, 'pass');
+  const v = judge(run, raw('timed 2 gametics in 4 realtics (17.500000 fps)\n'), '/nonexistent', null);
+  assert.equal(v.status, 'fail');
+  assert.equal(v.detail, 'stderr lacks "timed 2 gametics in 3 realtics"');
+  assert.equal(judge(run, raw('timed 2 gametics in 3 realtics\n', 0), '/nonexistent', null).detail, 'exit 0, expected 255: timed 2 gametics in 3 realtics');
+});
+
 test('the campaign on the tiny project: fetch, build, runs on the engines, judgement, report', async () => {
   const s = setup();
   try {
-    const engines: Engine[] = ['interp', ...(hasCC ? (['native'] as const) : []), 'rv32emu'];
+    const engines: Engine[] = ['interp', ...(hasCC ? (['native'] as const) : []), 'rv32emu', 'v8'];
     const lines: string[] = [];
     const work = join(s.tmp, 'work');
     const res = await campaign({ manifests: s.manifests, thirdParty: s.tp, work, engines, jobs: 4, log: l => lines.push(l) });
@@ -173,6 +183,29 @@ test("the interpreter's UBError is its own class: undefined behaviour", async ()
     const v = judge(run, raw, join(tmp, 'run'), null);
     assert.equal(v.class, 'undefined behaviour', raw.stderr.toString());
     assert.match(v.detail!, /^UBError: i32\.store: operand 1 is poison/);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('the v8 engine: exit codes through proc_exit, files in the run directory, and a trap', async () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'ctk-c-realworld-v8-'));
+  try {
+    const src =
+      '#include <stdio.h>\n#include <stdlib.h>\nint main(int argc, char **argv) {\n  if (argc > 1) __builtin_trap();\n' +
+      '  FILE *f = fopen("out.txt", "w"); fputs("from v8\\n", f); fclose(f);\n  printf("hello %s\\n", argv[0]);\n  exit(7);\n}\n';
+    const module = join(tmp, 'v8.wasm');
+    writeFileSync(module, wasmBinary(compileProgram([{ path: join(tmp, 'v8.c'), text: src }], { resolve: fileResolver([tmp], { hosted: true }), libc: libcSources() }).program));
+    const p = { m: {}, ours: tmp, extract: tmp, src: tmp } as unknown as Project;
+    const ok = { name: 'ok', check: { exit: 7, stdoutContains: ['hello v8'] } };
+    const raw = await runTask({ p, program: 'v8', run: ok, engine: 'v8', module, dir: join(tmp, 'ok') });
+    assert.equal(judge(ok, raw, join(tmp, 'ok'), null).status, 'pass', raw.stderr.toString());
+    assert.equal(readFileSync(join(tmp, 'ok', 'root', 'out.txt'), 'latin1'), 'from v8\n');
+    const trap = { name: 'trap', args: ['x'], check: { exit: 0 } };
+    const raw2 = await runTask({ p, program: 'v8', run: trap, engine: 'v8', module, dir: join(tmp, 'trap') });
+    const v = judge(trap, raw2, join(tmp, 'trap'), null);
+    assert.equal(v.class, 'trap', raw2.stderr.toString());
+    assert.equal(raw2.code, 134);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

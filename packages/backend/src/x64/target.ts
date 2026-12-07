@@ -9,6 +9,9 @@ export const GPRS: readonly string[] = ['rax', 'rcx', 'rdx', 'rsi', 'rdi', 'r8',
 /** XMM registers; xmm15 is the emitter's scratch */
 export const XMMS: readonly string[] = Array.from({ length: 15 }, (_, i) => `xmm${i}`);
 
+/** values the allocator recomputes instead of spilling (common/regalloc.ts): constants and fixed addresses */
+const REMAT: ReadonlySet<string> = new Set(['imm', 'fimm', 'ctxaddr']);
+
 export const x64Target: Target = {
   name: 'x86-64',
   classes: [
@@ -33,4 +36,6 @@ export const x64Target: Target = {
   copy: (b: AnyBuilder, x: AnyValue) => b.copy(x),
   spill: (b: AnyBuilder, x: AnyValue, slot: number) => b.spill(x, { slot }),
   reload: (b: AnyBuilder, slot: number, cls: string) => b.reload({ slot, cls }),
+  remat: v => REMAT.has(v.kind),
+  rematerialize: (b: AnyBuilder, v: AnyValue) => (b as any)[v.kind]({ ...v.attrs }),
 };

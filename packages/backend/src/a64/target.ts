@@ -7,6 +7,9 @@ import type { InstrInfo, Target } from '../common/target.ts';
 import { CALLER_SAVED_WIDE, GPRS, MEMSIZE_REG, SCRATCH, VREGS, VSCRATCH, VSCRATCH2 } from './abi.ts';
 import { clsOf, opDesc } from './ir.ts';
 
+/** values the allocator recomputes instead of spilling (common/regalloc.ts): constants and fixed addresses */
+const REMAT: ReadonlySet<string> = new Set(['imm', 'fimm', 'kbase', 'ctxaddr']);
+
 function info(v: AnyValue, wide: boolean): InstrInfo {
   const d = opDesc(v);
   if (!d) return {};
@@ -34,6 +37,8 @@ function makeTarget(pinned: boolean, wide: boolean): Target {
     copy: (b: AnyBuilder, x: AnyValue) => b.copy(x),
     spill: (b: AnyBuilder, x: AnyValue, slot: number) => b.spill(x, { slot }),
     reload: (b: AnyBuilder, slot: number, cls: string) => b.reload({ slot, cls }),
+    remat: v => REMAT.has(v.kind),
+    rematerialize: (b: AnyBuilder, v: AnyValue) => (b as any)[v.kind]({ ...v.attrs }),
   };
 }
 

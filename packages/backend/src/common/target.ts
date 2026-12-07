@@ -52,4 +52,17 @@ export interface Target {
   spill(b: AnyBuilder, x: AnyValue, slot: number): AnyValue;
   /** load spill slot `slot` into a new value of class cls */
   reload(b: AnyBuilder, slot: number, cls: string): AnyValue;
+  /**
+   * whether v can be recomputed where it is used instead of spilled (rematerialized): an instruction without operands
+   * whose result is the same wherever v is live (a constant, the address of a fixed place). Default: none.
+   */
+  remat?(v: AnyValue): boolean;
+  /** a new instruction computing what v does (`remat(v)` holds), built where b is placed */
+  rematerialize?(b: AnyBuilder, v: AnyValue): AnyValue;
+  /**
+   * rewrite u, which reads v (`remat(v)` holds) from a register, so that it reads it no more: v folded into the
+   * instruction (an address into an access's immediate). Returns false, changing nothing, when u cannot take it; the
+   * allocator then rematerializes v before u.
+   */
+  foldRemat?(u: AnyValue, v: AnyValue): boolean;
 }

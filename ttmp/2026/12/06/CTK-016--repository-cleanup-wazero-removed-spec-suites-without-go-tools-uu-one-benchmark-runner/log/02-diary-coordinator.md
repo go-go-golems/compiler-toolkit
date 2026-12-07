@@ -387,3 +387,32 @@ but `npm test`'s own use of the library has no such declaration.
 
 ### Remaining requirements and next action
 CI green on PR #17, then the user's merge.
+
+## Step 8: PR #17 merged; PR #18 (phase 4b) opened; its review finding fixed
+
+The user merged PR #17 through me ("nerge #17"). I merged the new main into `ctk-015/p4b-backend` (cb3e97d). Its four
+conflicts were all both sides adding code: the attributes in sema.ts and tast.ts, a test each in frames.test.ts, and
+the summed test minimums in suites.ts. The full gate passed on that merge: 38 jobs, 7 min 09 s. Then "open PR" became
+https://github.com/go-go-golems/compiler-toolkit/pull/18, and its vault report is go-go-parc e8df38d. I corrected
+the PR description where the report agent found it disagreeing with the records: binary_trees was ctk-c's number, not
+our backend's; the programs' "before" was phase 4a's run, not a same-run base; the image size came from a build before
+`memory.fill`. The automated review then found one P2, fixed in 9b89800.
+
+### Evidence and commits
+- **The finding:** deadSlots erased writes into unread slots even without memoryUB, where they can trap.
+- **The test:**
+  - it failed with `actual: [ 7 ], expected: 'trap: out of bounds memory access'`;
+  - the test runtime's `fill` and `copyWithin` had clamped like typed arrays, so they now trap out of bounds as Wasm does;
+  - packages/mid passes 55/55 in both modes.
+- **Gate:** `gate affected --base cb3e97d: PASS: 33 jobs on uu, bling, 83 records, 433970 passed, 9316 skipped; 6 min 36
+  s; tree 77baa34babfc (HEAD 9b89800)`.
+
+### Noteworthy decisions or failures
+- **What goes:** without memoryUB, a write goes only when it provably lands inside the slot: a store at a constant
+  offset, or a fill of a constant length. A copy never goes, because its source may lie outside memory.
+- **The test harness:** a runtime that is laxer than Wasm hides exactly this class of bug, so the test runtime now
+  traps like Wasm.
+
+### Remaining requirements and next action
+- Push 9b89800 and this step.
+- A reply on the review thread needs the user's yes.

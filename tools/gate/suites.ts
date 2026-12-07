@@ -46,8 +46,8 @@ const TESTS: TestSpec[] = [
   // successors on mid are tested in packages/mid
   // CTK-018: wasi-libc (tests of the archive, GNU C, the hosts with wasi-libc; the realworld test's reference); PR #16's
   // review (the compiler runs without node); CTK-019: Doom's SDL2 host (skipped without SDL2) and its V8 test; CTK-015 phase 4b: 2;
-  // CTK-023: 2 (a function-like -D; manifest patches)
-  { ws: 'apps/c', expect: { 'checks-off': at(201), 'checks-on': at(201) }, jobs: 4, minutes: 3, data: [WASI_LIBC, COMPILER_RT] },
+  // CTK-023: 3 (a function-like -D; manifest patches; a resumable decoder through the structurizer, natively)
+  { ws: 'apps/c', expect: { 'checks-off': at(202), 'checks-on': at(202) }, jobs: 4, minutes: 3, data: [WASI_LIBC, COMPILER_RT] },
   { ws: 'apps/query', expect: { 'checks-off': at(36), 'checks-on': at(4) } },
   { ws: 'apps/tensor', expect: { 'checks-on': at(31) }, minutes: 0.5 },
   { ws: 'apps/typed', expect: { 'checks-off': at(35) } },

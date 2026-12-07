@@ -70,6 +70,15 @@ interface EdgeOf {
 
 /** at least this many iterations of the vector loop per entry */
 export const MIN_VECTOR_TRIPS = 4;
+/** copies of the vector body per iteration of the vector loop: the largest that runs MIN_VECTOR_TRIPS times and fits */
+export const INTERLEAVE = [4, 2];
+/** at most this many packs in the interleaved body (all copies) */
+export const MAX_INTERLEAVED = 48;
+/**
+ * the vector loops this pass made: their body is interleaved already, so opt/unroll.ts leaves them (its copies would
+ * add one counter add and one address add per stream each, which the interleaved copies fold into offsets)
+ */
+export const vectorBodies: WeakSet<AnyBlock> = new WeakSet();
 
 /** a scalar lane-wise operation → its SIMD instruction (Wasm name) */
 const LANEWISE: Readonly<Record<string, string>> = {
@@ -129,6 +138,9 @@ interface Pack {
   simd?: string;
   /** emission order in the vector loop (-1: not yet) */
   order: number;
+  /** a load's or store's stream, and its first lane's address relative to the stream's terms (Access.eff) */
+  key?: string;
+  eff?: number;
   vec?: V;
 }
 interface Access {
@@ -164,6 +176,8 @@ interface Plan {
   E: number;
   VF: number;
   F: number;
+  /** copies of the vector body per iteration of the vector loop (interleaved: one vector iteration covers F·IL) */
+  IL: number;
   /** vector iterations and remaining scalar iterations */
   Tv: number;
   rem: number;
@@ -184,8 +198,8 @@ const innermost = (L: Loop<AnyBlock>, all: Loop<AnyBlock>[]): boolean => !all.so
 
 function plan(fn: Fn<any>, L: Loop<AnyBlock>, R: Ranges): Plan | string {
   const H = L.header;
-  if (L.body.length !== 1) return 'more than one block';
   if (!innermost(L, R.loops.all as Loop<AnyBlock>[])) return 'not innermost';
+  if (L.body.length !== 1) return 'more than one block';
   const t = H.terminator as V | null;
   if (!t || t.kind !== 'br') return 'no branch at the end';
   const edges = t.edges as EdgeOf[];
@@ -294,9 +308,7 @@ function plan(fn: Fn<any>, L: Loop<AnyBlock>, R: Ranges): Plan | string {
   if (B <= 0 || B % E) refuse(`stride ${B} is not a multiple of the element size ${E}`);
   const U = B / E;
   const F = U >= VF ? (U % VF === 0 ? 1 : refuse(`${U} copies per iteration do not fill vectors of ${VF}`)) : VF % U === 0 ? VF / U : refuse(`${U} copies per iteration do not divide ${VF} lanes`);
-  const Tv = Math.floor(T / F),
-    rem = T % F;
-  if (Tv < MIN_VECTOR_TRIPS) refuse(`too few iterations (${T})`);
+  if (Math.floor(T / F) < MIN_VECTOR_TRIPS) refuse(`too few iterations (${T})`);
 
   const keyOf = (a: Affine): string => a.terms.map(id).sort((x, y) => x - y).join('+');
   const accessOf = (v: V, c: number, pack: Pack | null): Access => {
@@ -354,7 +366,7 @@ function plan(fn: Fn<any>, L: Loop<AnyBlock>, R: Ranges): Plan | string {
     if (FULL_LOADS.has(kind)) {
       const acc = lanes.map(l => accessOf(l.v, l.c, null));
       if (!acc.every((a, i) => a.key === acc[0].key && a.eff === acc[0].eff + i * E)) refuse('loads not consecutive in lane order');
-      const p: Pack = { kind: 'load', lanes, ops: [], order: -1 };
+      const p: Pack = { kind: 'load', lanes, ops: [], order: -1, key: acc[0].key, eff: acc[0].eff };
       for (const a of acc) accesses.push({ ...a, pack: p });
       return p;
     }
@@ -389,7 +401,7 @@ function plan(fn: Fn<any>, L: Loop<AnyBlock>, R: Ranges): Plan | string {
       if (!chunk.every((a, j) => a.eff === chunk[0].eff + j * E)) refuse('stores not contiguous');
       const lanes = chunk.map(a => ({ v: a.v, c: a.c }));
       const value = pack(lanes.map(l => ({ v: l.v.arg(1), c: l.c })));
-      const p: Pack = { kind: 'store', lanes, ops: [value], order: -1 };
+      const p: Pack = { kind: 'store', lanes, ops: [value], order: -1, key: chunk[0].key, eff: chunk[0].eff };
       for (const a of chunk) accesses.push({ ...a, pack: p });
       seeds.push(p);
     }
@@ -413,13 +425,17 @@ function plan(fn: Fn<any>, L: Loop<AnyBlock>, R: Ranges): Plan | string {
     if (p.kind === 'recur') recurs.push(p);
   };
   seeds.forEach(emit);
+  // interleaving: IL copies of the vector body per iteration of the vector loop, while enough iterations remain
+  const IL = INTERLEAVE.find(n => Math.floor(T / (F * n)) >= MIN_VECTOR_TRIPS && order.length * n <= MAX_INTERLEAVED) ?? 1;
+  const Tv = Math.floor(T / (F * IL)),
+    rem = T - Tv * F * IL;
 
   // rule 2 within a stream; streams that meet: ranges or a test
   const groups = new Map<string, Group>();
   const all: Access[] = [...accesses];
   // loads that are in no pack (dead) are tested for bounds all the same: the scalar loop would trap on them
   for (const ld of loads) if (!accesses.some(a => a.v === ld)) for (let c = 0; c < F; c++) all.push(accessOf(ld, c, null));
-  const span = (Tv * F - 1) * B;
+  const span = (Tv * F * IL - 1) * B;
   for (const a of all) {
     const af = affine(a.v.arg(0))!;
     const g = groups.get(a.key) ?? { key: a.key, terms: af.terms, kmin: af.k, end: 0, hasStore: false, range: { lo: Infinity, hi: -Infinity } };
@@ -457,18 +473,12 @@ function plan(fn: Fn<any>, L: Loop<AnyBlock>, R: Ranges): Plan | string {
       pairs.push([a.key, b.key]);
     }
 
-  // cost: values per vector iteration against the scalar loop's for the same iterations
-  const infra = new Set<V>();
-  const addInfra = (v: V): void => {
-    if (v.block !== H || v.kind === 'arg' || infra.has(v)) return;
-    infra.add(v);
-    (v.args as V[]).forEach(addInfra);
-  };
-  for (const p of order) if (p.kind === 'load' || p.kind === 'store') addInfra(p.lanes[0].v.arg(0));
+  // cost: values per vector iteration against the scalar loop's for the same iterations (a pointer per stream, the
+  // counter, its test and the branch)
   const scalar = values.length * F;
-  const vector = order.length + infra.size + 3;
+  const vector = order.length + groups.size + 3;
   if (vector >= scalar) refuse(`no gain (${vector} values per vector iteration, ${scalar} scalar)`);
-  return { L, H, exit: edges[1 - back].block, back, iv, init, S, M, B, E, VF, F, Tv, rem, rec, invariantParams, order, splats, recurs, groups, pairs, cost: { scalar, vector } };
+  return { L, H, exit: edges[1 - back].block, back, iv, init, S, M, B, E, VF, F, IL, Tv, rem, rec, invariantParams, order, splats, recurs, groups, pairs, cost: { scalar, vector } };
 }
 
 /** build a copy of v with mapped arguments */
@@ -488,7 +498,7 @@ function simd(b: AnyBuilder, name: string, args: V[], extra: Record<string, unkn
 }
 
 function transform(fn: Fn<any>, p: Plan): AnyBlock {
-  const { L, H, iv, S, B, E, VF, F } = p;
+  const { L, H, iv, S, B, E, VF, F, IL } = p;
   const P = ensurePreheader(fn, L);
   const jump = P.terminator as V;
   const args = (jump.edges as EdgeOf[])[0].args;
@@ -526,7 +536,6 @@ function transform(fn: Fn<any>, p: Plan): AnyBlock {
   }
   // everything the vector loop needs from before it is computed here, before the branch replaces the jump
   const splatScalars = p.splats.map(s => hoist(s.scalar!));
-  const ivInit = hoist(iv);
   const VP = fn.addBlock(`${H.name}.vpre`, { after: H });
   const VH = fn.addBlock(`${H.name}.vec`, { after: VP });
   const VX = p.rem ? fn.addBlock(`${H.name}.vrem`, { after: VH }) : null;
@@ -539,60 +548,73 @@ function transform(fn: Fn<any>, p: Plan): AnyBlock {
   const recParam = new Map<V, V>([...p.rec].map(([q, x]) => [x, q]));
   const carryInit = p.recurs.map(r => simd(bv, `${SHAPE[r.scalar!.type as string]}.splat`, [entering.get(recParam.get(r.scalar!)!)!]));
   const bh = fn.builder(VH) as unknown as AnyBuilder;
-  const [ivV, ...carries] = typedParams(bh, VH, ['i32', ...p.recurs.map(() => 'v128' as ValType)]);
-  bv.jump(VH.to(ivInit, ...carryInit));
+  // the vector loop counts bytes: o from 0 by F·IL·B. A stream's accesses in a vector iteration are at its lowest
+  // address at the first iteration (lo: its terms, m times the counter's start, and kmin) plus o, plus a constant
+  // offset each; exact under the test before the loop (lo + end does not wrap and is in bounds). One add per stream
+  // per vector iteration, and an invariant base plus a counter of known range, as opt/checks.ts versions loops.
+  const [o, ...carries] = typedParams(bh, VH, ['i32', ...p.recurs.map(() => 'v128' as ValType)]);
+  bv.jump(VH.to(i32(bv, 0), ...carryInit));
+  const ptrs = new Map<string, V>();
+  const ptr = (key: string): V => {
+    const x = ptrs.get(key) ?? ((bh as any)['i32.add'](lo.get(key)!, o) as V);
+    ptrs.set(key, x);
+    return x;
+  };
 
   // the vector loop
   const inVH = new Map<V, V>();
   const scalar = (v: V): V => {
     if (v.block !== H) return v;
-    if (v === iv) return ivV;
+    if (v === iv) throw new Error('vectorize: the counter read in the vector loop');
     if (v.kind === 'arg') return entering.get(v)!;
     let h = inVH.get(v);
     if (!h) inVH.set(v, (h = copyValue(bh, v, scalar)));
     return h;
   };
-  const address = (l: Lane): V => {
-    const a = scalar(l.v.arg(0));
-    return l.c ? (bh as any)['i32.add'](a, i32(bh, l.c * B)) : a;
-  };
-  const mem = (v: V) => ({ offset: v.attrs.offset, align: v.attrs.align });
-  for (const k of p.order) {
-    const l0 = k.lanes[0];
-    switch (k.kind) {
-      case 'load':
-        k.vec = (bh as any)['v128.load'](address(l0), mem(l0.v));
-        break;
-      case 'op':
-        k.vec = simd(bh, k.simd!, k.ops.map(o => o.vec!));
-        break;
-      case 'shift':
-        k.vec = simd(bh, k.simd!, [k.ops[0].vec!, scalar(k.scalar!)]);
-        break;
-      case 'store':
-        (bh as any)['v128.store'](address(l0), k.ops[0].vec!, mem(l0.v));
-        break;
-      case 'recur': {
-        const lanes = [...Array(E).keys()].map(i => (VF - 1) * E + i).concat([...Array((VF - 1) * E).keys()].map(i => 16 + i));
-        k.vec = simd(bh, 'i8x16.shuffle', [carries[p.recurs.indexOf(k)], k.ops[0].vec!], { lanes });
-        break;
+  // copy u of the body does iterations [u·F, (u+1)·F) of the vector iteration: its accesses are u·F·B bytes further
+  const mem = (k: Pack, u: number) => ({ offset: k.eff! - p.groups.get(k.key!)!.kmin + u * F * B, align: k.lanes[0].v.attrs.align });
+  const shuffle = [...Array(E).keys()].map(i => (VF - 1) * E + i).concat([...Array((VF - 1) * E).keys()].map(i => 16 + i));
+  let prev = carries;
+  for (let u = 0; u < IL; u++) {
+    const vec = new Map<Pack, V>();
+    for (const k of p.order) {
+      const arg = (o: Pack): V => (o.kind === 'splat' ? o.vec! : vec.get(o)!);
+      switch (k.kind) {
+        case 'load':
+          vec.set(k, (bh as any)['v128.load'](ptr(k.key!), mem(k, u)));
+          break;
+        case 'op':
+          vec.set(k, simd(bh, k.simd!, k.ops.map(arg)));
+          break;
+        case 'shift':
+          vec.set(k, simd(bh, k.simd!, [arg(k.ops[0]), scalar(k.scalar!)]));
+          break;
+        case 'store':
+          (bh as any)['v128.store'](ptr(k.key!), arg(k.ops[0]), mem(k, u));
+          break;
+        case 'recur':
+          // the previous copy's (or vector iteration's) last lane, then this copy's first VF - 1
+          vec.set(k, simd(bh, 'i8x16.shuffle', [prev[p.recurs.indexOf(k)], arg(k.ops[0])], { lanes: shuffle }));
+          break;
       }
     }
+    prev = p.recurs.map(r => vec.get(r.ops[0])!);
   }
-  const next = (bh as any)['i32.add'](ivV, i32(bh, F * S));
-  const cond = (bh as any)['i32.ne'](next, i32(bh, p.init + p.Tv * F * S));
-  const carried = p.recurs.map(r => r.ops[0].vec!);
+  const next = (bh as any)['i32.add'](o, i32(bh, F * IL * B));
+  const cond = (bh as any)['i32.ne'](next, i32(bh, p.Tv * F * IL * B));
+  const carried = prev;
   const exitArgs = ((H.terminator as V).edges as EdgeOf[])[1 - p.back].args;
+  vectorBodies.add(VH);
   if (!VX) bh.br(cond, VH.to(next, ...carried), p.exit.to(...exitArgs));
   else {
     bh.br(cond, VH.to(next, ...carried), VX.to());
     // the remaining iterations in the scalar loop: the counter, and each carried value's last lane
     const bx = fn.builder(VX) as unknown as AnyBuilder;
     const hargs = params.map(q => {
-      if (q === iv) return next;
+      if (q === iv) return i32(bx, p.init + p.Tv * F * IL * S);
       const x = p.rec.get(q);
       const r = x && p.recurs.find(k => k.scalar === x);
-      if (r) return simd(bx, `${SHAPE[x!.type as string]}.extract_lane`, [r.ops[0].vec!], { lane: VF - 1 });
+      if (r) return simd(bx, `${SHAPE[x!.type as string]}.extract_lane`, [carried[p.recurs.indexOf(r)]], { lane: VF - 1 });
       // an invariant parameter, or a carried value that nothing vectorized reads (dead in the loop)
       return entering.get(q)!;
     });
@@ -635,7 +657,7 @@ export function vectorizeFn(fn: Fn<any>, log?: VectorizeDecision[]): number {
         fn: fn.name,
         loop: L.header.name,
         verdict: 'vectorized',
-        reason: `${r.VF} lanes, ${r.F} iteration(s) per vector iteration, ${r.Tv} vector + ${r.rem} scalar iterations, ${r.recurs.length} carried, ${tests} test(s) before the loop (${r.pairs.length} for overlap); ${r.cost.vector} values per vector iteration against ${r.cost.scalar}`,
+        reason: `${r.VF} lanes, ${r.F * r.IL} iteration(s) per vector iteration (${r.IL} interleaved), ${r.Tv} vector + ${r.rem} scalar iterations, ${r.recurs.length} carried, ${tests} test(s) before the loop (${r.pairs.length} for overlap); ${r.cost.vector} values per vector iteration against ${r.cost.scalar}`,
       });
       changed = true;
       break; // the analysis is stale now

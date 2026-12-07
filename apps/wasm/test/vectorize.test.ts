@@ -188,7 +188,7 @@ function decisions(): Map<string, VectorizeDecision[]> {
 const EXPECT: [name: string, verdict: VectorizeDecision['verdict'], reason: RegExp][] = [
   ['initf', 'refused', /op f64\.convert_i32_s/],
   ['sum', 'refused', /a value used after the loop/],
-  ['axpy', 'vectorized', /2 lanes, 2 iteration.*32 vector \+ 0 scalar.*1 test\(s\) before the loop \(0 for overlap\)/],
+  ['axpy', 'vectorized', /2 lanes, 8 iteration\(s\) per vector iteration \(4 interleaved\), 8 vector \+ 0 scalar.*1 test\(s\) before the loop \(0 for overlap\)/],
   ['axpyp', 'vectorized', /1 for overlap/],
   ['fwd', 'refused', /a dependence within a vector/],
   ['back', 'vectorized', /0 for overlap/],
@@ -201,20 +201,20 @@ const EXPECT: [name: string, verdict: VectorizeDecision['verdict'], reason: RegE
   ['rem13', 'vectorized', /6 vector \+ 1 scalar/],
   ['i32add', 'vectorized', /4 lanes.*4 vector \+ 3 scalar/],
   ['few', 'refused', /too few iterations \(6\)/],
-  ['recur', 'vectorized', /7 vector \+ 1 scalar iterations, 1 carried/],
+  ['recur', 'vectorized', /\(1 interleaved\), 7 vector \+ 1 scalar iterations, 1 carried/],
   ['recur2', 'refused', /two carried values from one value, with different starts/],
-  ['recur2s', 'vectorized', /7 vector \+ 1 scalar iterations, 1 carried/],
-  ['unrolled2', 'vectorized', /2 lanes, 1 iteration\(s\) per vector iteration, 64 vector/],
+  ['recur2s', 'vectorized', /\(1 interleaved\), 7 vector \+ 1 scalar iterations, 1 carried/],
+  ['unrolled2', 'vectorized', /2 lanes, 4 iteration\(s\) per vector iteration \(4 interleaved\), 16 vector/],
   ['liveout', 'refused', /a value used after the loop/],
-  ['inplace', 'vectorized', /32 vector/],
+  ['inplace', 'vectorized', /8 vector/],
   ['oob', 'vectorized', /3 test\(s\) before the loop \(1 for overlap\)/],
   ['mixed', 'refused', /accesses of different widths/],
   ['shl', 'vectorized', /4 lanes/],
-  ['scaled', 'vectorized', /2 lanes, 2 iteration.*32 vector \+ 0 scalar/],
+  ['scaled', 'vectorized', /2 lanes, 8 iteration.*8 vector \+ 0 scalar/],
   ['strides', 'refused', /accesses with different strides/],
 ];
 /** functions with more than one loop: the inner loop's verdict */
-const INNER: Record<string, [VectorizeDecision['verdict'], RegExp]> = { outerk: ['vectorized', /2 lanes.*16 vector/] };
+const INNER: Record<string, [VectorizeDecision['verdict'], RegExp]> = { outerk: ['vectorized', /2 lanes.*4 interleaved\), 4 vector/] };
 
 test('vectorizer: each legality rule gives its verdict', () => {
   const d = decisions();

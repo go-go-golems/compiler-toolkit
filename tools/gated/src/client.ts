@@ -1,0 +1,85 @@
+// client.ts — talk to a gated server (src/server.ts) over its socket.
+//
+//   node src/client.ts --socket PATH submit REQUEST.json [--detach]    submit; wait for the verdict unless detached
+//   node src/client.ts --socket PATH wait ID                           exit 0 on pass, 1 otherwise
+//   node src/client.ts --socket PATH status ID | explain ID | cancel ID | hosts
+
+import { readFileSync } from 'node:fs';
+import { connect as netConnect } from 'node:net';
+import { resolve } from 'node:path';
+import { createInterface } from 'node:readline';
+import { fileURLToPath } from 'node:url';
+import { render } from './render.ts';
+import type { RequestSpec, RequestView } from './types.ts';
+
+export interface Client {
+  submit(spec: RequestSpec): Promise<string>;
+  /** the request's final report */
+  wait(id: string): Promise<RequestView>;
+  status(id: string): Promise<RequestView>;
+  explain(id: string): Promise<string[]>;
+  cancel(id: string): Promise<void>;
+  hosts(): Promise<unknown[]>;
+  close(): void;
+}
+
+export function connect(path: string): Promise<Client> {
+  return new Promise((ok, fail) => {
+    const socket = netConnect(path);
+    const pending = new Map<number, { ok: (v: Record<string, unknown>) => void; fail: (e: Error) => void }>();
+    let n = 0;
+    const ask = (m: object): Promise<Record<string, unknown>> =>
+      new Promise((res, rej) => {
+        pending.set(++n, { ok: res, fail: rej });
+        socket.write(`${JSON.stringify({ re: n, ...m })}\n`);
+      });
+    createInterface({ input: socket }).on('line', line => {
+      const m = JSON.parse(line) as Record<string, unknown> & { re?: number; error?: string };
+      const p = pending.get(m.re ?? -1);
+      if (!p) return;
+      pending.delete(m.re!);
+      if (m.error) p.fail(new Error(m.error));
+      else p.ok(m);
+    });
+    socket.once('error', fail);
+    socket.once('close', () => {
+      for (const p of pending.values()) p.fail(new Error('the connection closed'));
+    });
+    socket.once('connect', () =>
+      ok({
+        submit: async spec => (await ask({ op: 'submit', spec }))['id'] as string,
+        wait: async id => (await ask({ op: 'wait', id }))['view'] as RequestView,
+        status: async id => (await ask({ op: 'status', id }))['view'] as RequestView,
+        explain: async id => (await ask({ op: 'explain', id }))['lines'] as string[],
+        cancel: async id => void (await ask({ op: 'cancel', id })),
+        hosts: async () => (await ask({ op: 'hosts' }))['hosts'] as unknown[],
+        close: () => socket.end(),
+      }),
+    );
+  });
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const args = process.argv.slice(2);
+  const at = args.indexOf('--socket');
+  if (at < 0 || !args[at + 1]) throw new Error('--socket PATH is needed');
+  const [op, what] = args.filter((a, i) => i !== at && i !== at + 1 && a !== '--detach');
+  const client = await connect(args[at + 1]!);
+  let code = 0;
+  const show = (v: RequestView): void => {
+    console.log(render(v).join('\n'));
+    code = v.verdict === 'pass' ? 0 : 1;
+  };
+  if (op === 'submit') {
+    const id = await client.submit(JSON.parse(readFileSync(what!, 'utf8')) as RequestSpec);
+    if (args.includes('--detach')) console.log(id);
+    else show(await client.wait(id));
+  } else if (op === 'wait') show(await client.wait(what!));
+  else if (op === 'status') console.log(render(await client.status(what!)).join('\n'));
+  else if (op === 'explain') console.log((await client.explain(what!)).join('\n'));
+  else if (op === 'cancel') await client.cancel(what!);
+  else if (op === 'hosts') console.log(JSON.stringify(await client.hosts(), null, 1));
+  else throw new Error(`unknown command ${String(op)}: submit, wait, status, explain, cancel, hosts`);
+  client.close();
+  process.exitCode = code;
+}

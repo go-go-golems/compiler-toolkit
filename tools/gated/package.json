@@ -1,0 +1,22 @@
+{
+  "name": "@go-go-golems/ctk-gated",
+  "version": "0.1.0",
+  "private": true,
+  "description": "gated: one scheduler for every agent's test requests. Priority classes, fair share, backfilling, per-item evidence, sharing of identical work, and recovery from lost hosts, with a simulated cluster to try policies on",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "check": "tsc -p tsconfig.json",
+    "test": "npm run check && node --test test/*.test.ts",
+    "scenarios": "node sim/run.ts",
+    "report": "node sim/run.ts --md SCENARIOS.md",
+    "serve": "node src/server.ts"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "typescript": "7.0.2"
+  }
+}

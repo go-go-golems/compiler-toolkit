@@ -1,0 +1,36 @@
+// render.ts — a request's report as text an agent can read at a glance: a verdict line, what ran and what did not
+// have to, and the failures grouped by cause with a few items each. Bounded: a thousand failing items are one line.
+
+import type { Failure, RequestView } from './types.ts';
+
+const seconds = (ms: number): string => (ms < 10_000 ? `${(ms / 1000).toFixed(1)} s` : ms < 90_000 ? `${Math.round(ms / 1000)} s` : `${(ms / 60_000).toFixed(1)} min`);
+
+export function render(v: RequestView, o: { causes?: number; itemsPerCause?: number } = {}): string[] {
+  const causes = o.causes ?? 6;
+  const per = o.itemsPerCause ?? 4;
+  const out: string[] = [];
+  const took = v.finishedAt === null ? '' : ` after ${seconds(v.finishedAt - v.submittedAt)}`;
+  const head = v.state === 'done' ? `${v.verdict!.toUpperCase()}${took}` : v.interim ? 'NO VERDICT YET' : v.state.toUpperCase();
+  out.push(`${head}  ${v.event} ${v.task} on ${v.tree} (${v.id})`);
+  const parts = [`${v.items.run} items run`];
+  if (v.items.cached) parts.push(`${v.items.cached} already proven`);
+  if (v.items.shared) parts.push(`${v.items.shared} from jobs other requests had asked for`);
+  if (v.items.pending) parts.push(`${v.items.pending} still owed`);
+  if (v.items.deferred) parts.push(`${v.items.deferred} left for next time (budget)`);
+  out.push(`  ${parts.join(', ')}${v.savedMs > 1000 ? `; about ${seconds(v.savedMs)} of job time not spent` : ''}`);
+  // one line per cause: the same check, outcome and reason
+  const groups = new Map<string, Failure[]>();
+  for (const f of v.failures) {
+    const k = `${f.family}${f.variant ? ` ${f.variant}` : ''} @${f.arch}: ${f.outcome}${f.note ? ` (${f.note})` : ''}`;
+    groups.set(k, [...(groups.get(k) ?? []), f]);
+  }
+  const sorted = [...groups].sort((a, b) => rank(a[1][0]!) - rank(b[1][0]!) || a[1].length - b[1].length);
+  for (const [k, fs] of sorted.slice(0, causes)) out.push(`  ${k}: ${fs.slice(0, per).map(f => f.item).join(', ')}${fs.length > per ? `, and ${fs.length - per} more` : ''}`);
+  if (sorted.length > causes) out.push(`  … and ${sorted.length - causes} more causes`);
+  return out;
+}
+
+/** real failures first, then what could not be run */
+function rank(f: Failure): number {
+  return ['fail', 'flaky', 'timeout', 'error', 'not-run'].indexOf(f.outcome);
+}

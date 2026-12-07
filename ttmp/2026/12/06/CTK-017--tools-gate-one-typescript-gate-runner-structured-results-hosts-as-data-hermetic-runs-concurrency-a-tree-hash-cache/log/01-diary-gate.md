@@ -1,0 +1,442 @@
+---
+Title: 'Diary: tools/gate'
+Ticket: CTK-017
+Status: active
+Topics:
+    - tooling
+    - testing
+    - ci
+DocType: log
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: ""
+LastUpdated: 2026-12-06T19:58:13.121572304-05:00
+WhatFor: ""
+WhenToUse: ""
+---
+
+# Diary: tools/gate
+
+## Step 1: The brief, what exists, and the shape of the tool
+
+I read the ticket (the design doc and tasks.md), the scripts it replaces and the runners it has to read, and probed
+the two remote hosts. Nothing is built yet; this step records what the existing tools do, the numbers they produce
+today, and the decisions that follow from them, before any code.
+
+### Prompt Context
+**User prompt (verbatim):** the coordinator's brief, of which the scope is:
+
+> You are building **CTK-017: `tools/gate`**, one TypeScript gate runner for the compiler-toolkit monorepo. It answers
+> "does this tree pass?" across the laptop, uu.local (x86-64) and bling (AArch64), with structured result records
+> where a missing result fails. It replaces `tools/uu/gates.sh`, `gates.expected`, `sync.sh` and the per-ticket suite
+> scripts.
+> […]
+> ## The user's priorities (2026-12-07)
+> - "I overall care about progress on performance and coverage (i.e., being able to build increasingly complex
+>   codebases)."
+> - They also prefer fewer, larger PRs. CTK-017 lands as **one PR**.
+> - The gate should make checks fast and trustworthy, and record coverage (the real-world ladder) as data.
+> ## Scope
+> Everything in `tasks.md`, per the design. [records from each runner, a node:test reporter, verdicts; the corpus
+> runners moved into the repository with git mv; tools/gate with suites and hosts as data, remote execution with a
+> per-run copy, npm ci keyed by the lockfile hash, spec data by sha256, a JSON plan over stdin to an agent script,
+> process groups; a scheduler within host budgets (uu 12, bling 4, laptop 4) with a per-host lock or queue; the
+> tree-hash cache; tiers quick, affected, full; a summary, the run JSON, --md; unit tests, fault injection with fake
+> runners, an end-to-end quick run; parity with gates.sh on uu and the bling suite.]
+> ## The switch-over waits
+> - […] **Don't delete or change `tools/uu/gates.sh`, `gates.expected` or `sync.sh` until the coordinator tells you
+>   those branches have merged.** […]
+> ## Machine rules […] ## Git: […] **Do not push, open PRs or merge into main.** […]
+
+**Assistant interpretation:** Build `tools/gate` in the `ctk-017/gate` worktree as one branch: record output in every
+runner, the corpus runners moved into `apps/c`, the gate itself (suites and hosts as data, an agent per host, a
+scheduler, a cache, tiers, output), its tests including fault injection and an end-to-end quick run, and parity runs
+against `gates.sh` on uu and the bling suite. Leave the old scripts alone until the coordinator says CTK-015's phases
+2 and 3 have merged.
+**Inferred user intent:** Gating that agents can trust and run often without hand-written scripts, faster than 13
+minutes plus bling, that never prints a pass for a dead runner, and that keeps the real-world ladder's coverage as
+data so progress shows.
+**Commit (code):** N/A
+
+### What I did
+- Read `design-doc/01-tools-gate-what-it-is-what-it-replaces-and-why.md`, `tasks.md`, `AGENTS.md`,
+  `tools/uu/{README.md,gates.sh,gates.expected,sync.sh,timed.sh,setup.sh}`, `tools/bench/{README.md,bench.ts,results.ts}`,
+  `apps/wasm/src/spec/{main.ts,data.ts}`, CTK-008's `scripts/{11-corpus.ts,12-c-testsuite.ts,13-gcc-torture.ts}`,
+  `apps/c/realworld/{realworld.ts,report.ts}`, CTK-015's `scripts/06-a64-suite.sh` and CTK-012's `01-bling.sh`, `05-suite.sh`.
+- Probed the hosts (`ssh -o BatchMode=yes manuel@uu.local '. ~/ctk-uu/env; node --version; …'`):
+  - uu: node v24.18.0, npm 11.16.0, 24 CPUs for throughput (`nproc`), clang 18.1.8, gcc 11, flock and rsync present;
+  - bling: node v26.8.1 (`/usr/local/bin/node`, no env file), npm 11.19.0, clang 18.1.3, gcc 13, flock and rsync;
+    `~/ctk-arm64/_third_party` holds the spec data.
+- Read the last full gates.sh run on uu, `~/ctk-uu/gates/mid1/` (CTK-015 phase 1 on 060b61f): `results.txt` is
+  `test 1249 0`, all ten `spec/*` keys at 18830 / 52811 with 0 failed, `c-testsuite/{interp,native,rv32emu}
+  216/217/217`, `torture/* 1455`. The per-workspace `ℹ pass` lines of its `test.log` sum to 1249
+  (mid 9+9, rv32 43, toolkit 36+36, c 248+248, query 36+4, tensor 31, typed 35, wasm 255+255, bench 4).
+  apps/c with `TK_CHECKS=1` alone is 116 s of the 3 min 46 s.
+- Local: `npm ci` in the worktree, 0.5 s ("added 13 packages"); node_modules is 34 MB.
+- Tried the reporter injection the gate needs: a custom `node:test` reporter given through `NODE_OPTIONS`
+  (`--test-reporter=spec --test-reporter-destination=stdout --test-reporter=$PWD/rep.mjs …`), on two toy test files.
+
+### Why
+The design leaves the mechanics open (how npm test reports, how corpora split, how the copy is made); these facts
+decide them.
+
+### What worked
+- `NODE_OPTIONS` carries `--test-reporter` and `--test-reporter-destination`; the child test processes keep their own
+  serializer, and the parent's reporter sees `test:pass`, `test:fail` and `test:summary` events, one summary per file
+  and a last one without `file` whose counts equal the spec reporter's `ℹ pass` / `ℹ fail` lines.
+
+### What didn't work
+- `NODE_OPTIONS="… --test-concurrency=2" node --test …` → `node: --test-concurrency= is not allowed in NODE_OPTIONS`
+  (exit 9): the gate cannot cap node:test's parallelism that way. CPU affinity does it instead (node's default
+  concurrency is `availableParallelism() - 1`, which follows the affinity mask).
+- `--test-reporter-destination=/dev/null` for the custom reporter: `Error: EINVAL: invalid argument, fsync` at exit.
+  The reporter will write its own file and yield nothing, with `stderr` as its destination.
+
+### What I learned
+- Not every workspace runs both checks modes (rv32, typed and bench run checks off only; tensor only on; query runs
+  one file on). So the gate runs each workspace's own `npm test` and records what it ran, rather than re-deriving the
+  commands.
+- apps/wasm's `native.test.ts` writes into `apps/wasm/out/native/plain/v1/<script>/`, the same paths the spec runner
+  uses; gates.sh never ran them at once. Run concurrently, they would race, so the spec runner needs a `--work`.
+- CTK-011's scripts 22, 23 and 40 import CTK-008's `11-corpus.ts` by relative path: moving the harness means moving
+  those imports too.
+
+### What was tricky to build
+N/A
+
+### What warrants a second pair of eyes
+N/A
+
+### What should be done in the future
+N/A
+
+### Code review instructions
+N/A
+
+### Technical details
+- uu throughput CPUs are 0-11 and 16-27 (SMT siblings n and n+16); the reserved group is 12-15/28-31.
+- The bling suite (06-a64-suite.sh) runs only apps/wasm's tests (257 per mode on AArch64), `spec:a64` plain and
+  checked, and `tools/bench/bench.ts check` (130 cells).
+
+## Step 2: The corpus runners moved into apps/c/corpus; every runner writes records
+
+The corpus runners left the ticket folder (`git mv`, a commit of its own so history and merges follow the files), and
+each runner the gate reads gained `--json FILE`: one record per measured thing, `{key, passed, failed, skipped,
+detail}`, schema `ctk-records/1`. The spec runner also gained `--work DIR`.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Tasks 1 and 2 of tasks.md: records from the runners, and the corpus scripts in the
+repository.
+**Inferred user intent:** No gate depends on a ticket folder or on scraping text.
+**Commit (code):** 0fc5f53 — "CTK-017: move CTK-008's corpus runners into apps/c/corpus (git mv only; imports fixed
+next)"; a48a717 — "CTK-017: records for tools/gate from every runner (--json FILE, schema ctk-records/1); corpus
+runners' imports"
+
+### What I did
+- `git mv` of CTK-008's `scripts/11-corpus.ts`, `12-c-testsuite.ts`, `13-gcc-torture.ts` to
+  `apps/c/corpus/{corpus,c-testsuite,gcc-torture}.ts`, committed alone (0fc5f53).
+- Then: the harness imports apps/c by relative path and apps/wasm by package name (`@go-go-golems/ctk-wasm`,
+  `…/native`); `THIRD_PARTY` and `repoRoot` re-rooted; apps/c's tsconfig type-checks `corpus/`; CTK-011's
+  scripts 22, 23 and 40 import the harness from its new place; apps/c/README.md and CTK-008's README point to it.
+- `--json FILE` in `apps/wasm/src/spec/main.ts` (per suite: passed, failed, skipped + unsupported, the failing
+  scripts), `apps/c/corpus/c-testsuite.ts` and `gcc-torture.ts` (per engine, outcomes by kind; torture's skipped =
+  the tests not for this target), `tools/bench/bench.ts check` (per build), `apps/c/realworld/realworld.ts run|all`
+  (per project and engine, `ref` included, with programs built and lines: the ladder's coverage).
+- `--work DIR` in spec/main.ts.
+- Smoke runs: `c-testsuite.ts --engines interp,native --jobs 2 … 00001 00002 00040` → interp 2 pass + 1 timeout,
+  native 3; `gcc-torture.ts --engines interp 2000` → 85 pass; `main.ts v1 i32 f32 --native --work … --json …` →
+  2955 passed; `realworld.ts run cjson --engines interp --offline … --json …` → cjson/interp 22/0, cjson/ref 22/0;
+  `tools/bench` npm test 4/0; apps/c `test/realworld.test.ts` 6/0.
+
+### Why
+A gate must not depend on ticket folders (design §4.3), and records replace the awk scraping that let five dead
+runners print "all gates passed".
+
+### What worked
+Everything above, first time, except the slip below.
+
+### What didn't work
+- My first corpus smoke run included 00040 on the interpreter, which takes its full 120 s timeout: the command hit
+  the tool's 2-minute limit and went to the background (it then finished with the expected records).
+- Checking that CTK-011's scripts resolve their new import with `node -e "import('./…/23-torture-sjlj.ts')"` ran
+  them (they execute at top level): 23 ran 6 programs and 22 ran 20, all passing. Harmless, but a careless check.
+
+### What I learned
+`tools/uu/gates.sh` in this branch now points at scripts that moved: it cannot run on this branch. Parity is proven
+with gates.sh on main's tree (same compilers) against the new gate on this branch, as the brief says.
+
+### What was tricky to build
+N/A
+
+### What warrants a second pair of eyes
+Phase 3 (CTK-015, `mid-p3`) may edit the corpus scripts at their old paths; the merge at the switch-over must carry
+those edits into `apps/c/corpus/` (git's rename detection should, as the move commit changes nothing else).
+
+### What should be done in the future
+N/A
+
+### Code review instructions
+`git show 0fc5f53 --stat` (renames only), then `git show a48a717`.
+
+### Technical details
+Record schema: `{"schema":"ctk-records/1","runner":"…","records":[{"key":"v1","passed":18830,"failed":0,"skipped":430,"detail":{…}}]}`.
+
+## Step 3: tools/gate: suites and hosts as data, an agent per host, a scheduler, a cache, its tests
+
+The gate itself: `npm run gate -- [quick|affected|full]`. A driver (`gate.ts`) selects suites, copies the tree to each
+remote host, starts an agent there (`agent.ts`) with the plan as one JSON line on stdin, reads its events, judges the
+records and writes the run record. First real runs worked on the laptop (quick) and on uu; the cache answered a
+repeated run in 2 s. Its tests (26) pass, including every fault the brief lists.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Tasks 3–9 of tasks.md.
+**Inferred user intent:** see Step 1.
+**Commit (code):** 92b75ad — "CTK-017: tools/gate, one gate for the laptop, uu and bling: records, verdicts, an agent
+per host, a scheduler, a cache"
+
+### What I did
+- Measured how the corpora split (CTK-017 `scripts/01-measure-corpus-split.sh`, on uu, 4 jobs per engine, three at
+  once on CPUs 0-5,16-21): torture native 157 s, interp 345 s, rv32emu 378 s; c-testsuite native 44 s, rv32emu 80 s,
+  interp 147 s (120 s of it 00040's timeout); every count as gates.sh's (1455 ×3, 216/217/217). The torture compile
+  alone (`--compile-only`) is 55 s. So each corpus runs as one suite per engine (each compiles for itself).
+- Wrote `tools/gate/`: `types.ts`, `records.ts`, `verdict.ts`, `suites.ts`, `hosts.ts`, `select.ts`, `cache.ts`,
+  `schedule.ts`, `lock.ts`, `proc.ts`, `reporter.ts`, `agent.ts`, `gate.ts`, `report.ts`; the workspace in the root
+  `package.json` (and `npm run gate`), `tools/gate/out/` in `.gitignore`.
+- Tests: `verdict.test.ts`, `schedule.test.ts`, `select.test.ts`, `cache.test.ts`, `faults.test.ts` (a fake repository
+  with this gate and `test/fixtures/fake-runner.ts`), `e2e.test.ts` (quick on this repository, change in apps/typed).
+- `node tools/gate/gate.ts quick --changed apps/typed/src/index.ts,packages/rv32/src/x.ts --no-cache` → PASS, 5 jobs
+  (rv32 43, typed 35, three type-checks) in 8 s.
+- `node tools/gate/gate.ts full --hosts uu --suites test/packages/mid,spec/rv32 --no-cache` → PASS in 12 s: copy 1361
+  files 1 s, npm ci 1 s, spec/rv32 v1 18830 / v2 52811 in 9 s. The same again without `--no-cache`: both cached, 2 s.
+
+### Why
+Design §4–6.
+
+### What worked
+- The reporter through NODE_OPTIONS, the agent protocol, flock slots, the per-lockfile node_modules cache on uu
+  (`~/ctk-uu/gate-cache/node_modules/aae3016dfed07ad2-linux-x64-node24`), the logs fetched back.
+- Fault injection (`node --test test/faults.test.ts`), each failing with its message: a dead runner ("dead on fake:
+  exited 1 … Error: the runner died before reporting", "no records", every expected key "no record"), exit 0 with no
+  records, garbage records ("record a: passed is not a count"), a failing record, a count below expectation ("4
+  passed, expected at least 5"), a timeout ("timed out after 3 s (its process group was killed)", the grandchild
+  `sleep` dead), the spec runner's missing data (its message in the log tail), a missing corpus ("missing data: …",
+  not started), a failed spec-data step, a failing node:test test through the reporter ("tests/checks-off on fake: 1
+  failed (1 passed, 1 skipped)"), missing node_modules in place ("node_modules is missing in …: run `npm ci` there"),
+  an unreachable host ("far unreachable, or the copy failed (rsync exit 255): ssh: Could not resolve hostname
+  gate-test.invalid …"), and the driver going away (stdin closed: the agent kills the hanging job's group).
+
+### What didn't work
+- First test run: 6 of 25 failed.
+  - e2e and the node-test fault cases: `(node:1856253) Warning: node:test run() is being called recursively within a
+    test file. skipping running files.` — the gate's jobs inherited `NODE_TEST_CONTEXT=child-v8` from the test
+    process that started the gate, so their `node --test` ran nothing (and wrote no records: the gate failed them,
+    correctly). The agent now deletes NODE_TEST_CONTEXT from its jobs' environment. This would have hit the gate's
+    own test suite run by a gate on uu.
+  - The unreachable-host message was rsync's last line, "rsync: connection unexpectedly closed (0 bytes received so
+    far) [sender]"; the gate now prefers ssh's own line ("ssh: Could not resolve hostname …").
+  - A scheduler test expected a wide job to start at 3 while two 4-wide jobs held 8 of 12 CPUs until 6: my
+    expectation was wrong. Rewrote the test, and replaced first-fit packing by EASY backfilling (a later job may start
+    first only if it cannot delay the first waiting one), which protects long wide jobs from a stream of short ones.
+  - A verdict message repeated the records error after "exited 1"; the job verdict now says how it ended and the log
+    tail, the records verdict why there are no records.
+- A fully cached run returned before cleaning up and left its copy on uu (`~/ctk-uu/gate-gate-20261207-011741-1c8a/tree`);
+  removed by hand, and the cached path now cleans up like the rest.
+
+### What I learned
+- `test:summary` (node 24, 26) has a last event without `file` whose counts equal the spec reporter's `ℹ` lines; the
+  reporter prefers it and falls back to counting `test:pass`/`test:fail` events.
+- A process inside node:test's child carries NODE_TEST_CONTEXT; any tool that starts `node --test` from a test must
+  clear it.
+
+### What was tricky to build
+- Capping node:test's parallelism: `--test-concurrency` is refused in NODE_OPTIONS, so the agent pins itself (taskset)
+  to its slot's CPUs; node's default concurrency follows the affinity mask, and every job inherits it.
+- Nested runs: the gate's own e2e test starts a gate inside a gate job. It inherits CTK_GATE_SLOT and does not wait for
+  the slot its parent holds (it would deadlock otherwise).
+
+### What warrants a second pair of eyes
+- The cache is written by the agent on its own judgement (the same `judge()` the driver uses), keyed on the tree hash,
+  the suite's JSON and the toolchain. The corpora under `$CTK_THIRD_PARTY` are not in the key.
+- `checkNodeModules` compares `node_modules/.package-lock.json` with the lockfile's non-optional entries and versions.
+
+### What should be done in the future
+N/A
+
+### Code review instructions
+Start at `tools/gate/README.md`, then `types.ts`, `verdict.ts`, `agent.ts`, `gate.ts`. Tests: `cd tools/gate && npm test`.
+
+### Technical details
+- Remote layout: `<root>/gate-<run>/{tree,logs,records,work,tmp,.ctk-gate-run}`; `<root>/gate-cache/{node_modules,passed}`;
+  `<root>/gate-locks/slot-N.{lock,holder}`.
+- The ssh command is constant apart from validated paths: `. ~/ctk-uu/env && cd ctk-uu/gate-<run>/tree && exec node tools/gate/agent.ts`.
+
+## Step 4: First full runs; --hosts semantics; clearer verdicts; hardening
+
+The first full run on bling passed every suite with the bling suite's counts, but the run FAILED: with `--hosts
+bling`, every x64 suite was reported "not run" and counted as a failure. Fixed (a restriction asked for is not a
+failure), along with a round of hardening and message clean-up found by reading the fault-injection output.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Make the gate trustworthy on real runs before proving parity.
+**Inferred user intent:** see Step 1.
+**Commit (code):** d6517fe, 0665f97, 9ea9b93, f019689 (see below)
+
+### What I did
+- `node tools/gate/gate.ts full --hosts bling --md …` on 92b75ad+changes: test/apps/wasm checks-off 257 / checks-on
+  257 (62 s), spec/native v1 18830 / v2 52811 (36 s), spec/native-checked the same (35 s), bench 10 builds × 13
+  (1 min 45 s); 2 min 50 s in all, exit 1 because of the "not run" x64 suites.
+- d6517fe: suites of an architecture none of the `--hosts` has are *left out* (one line, `leftOut` in the run record,
+  no failure); without `--hosts` a suite with no host still fails. spec/data.ts checks an extraction already in place
+  against its file counts. README. test/apps/c packed 4 wide.
+- 0665f97: the agent SIGKILLs every job group on exit (any exit) and treats a stdout error as the driver gone;
+  `tailOf` reads only the last 64 KiB; `test/lock.test.ts` (two slots held, a third agent waits, is told who holds
+  them, gets the first freed); ticket scripts 01–03.
+- 9ea9b93: one verdict for a job that left no records (how it ended or why it never started, "and no records",
+  the expected keys, the log tail); preparation failures quote the log line that looks like an error; the gate's own
+  `#gate` header lines stay out of tails. Ticket script 04 prints a fault-injection run.
+- f019689: an unreachable host's jobs said "not run: not run: …"; once now.
+- The old AArch64 suite on main's tree (618c13f, `git archive` into the scratchpad), CTK-017
+  `scripts/02-old-gates-on-main.sh bling … main …` in `~/ctk-arm64/gate-parity-main`: npm test 257/0 and 257/0
+  (62 s), spec-plain v1 18830 / v2 52811 (29 s), spec-checked the same (29 s), bench check "130 of 130 cells equal
+  clang's results" (104 s); 227 s in all.
+
+### Why
+A run the user restricts must not fail for what they left out, and a failure must read as one sentence.
+
+### What worked
+- Every bling count of the new gate equals the old suite's (table in Step 5).
+
+### What didn't work
+- `node tools/gate/gate.ts full --hosts bling` → `gate full: FAIL: 4 jobs on bling, 16 records, 143926 passed, 3084
+  skipped; 2 min 50 s` with 22 lines "not run: … (no x64 host in this run)". Fixed in d6517fe.
+- `04-fault-demo.ts` first run: `Error [ERR_MODULE_NOT_FOUND]: Cannot find module '…/gate/ttmp/tools/gate/gate.ts'`
+  (one `../` short); fixed.
+
+### What I learned
+uu was busy with phase 3's `gates.sh ci corpora` (mid3) when I wanted to start the old gate; I waited for it
+(`pgrep -f "[g]ates.sh ci corpora"`, the bracket keeps the pattern from matching its own command line). Its results
+differ from main's (c-testsuite 217/218/218, torture 1454/1454/1449): phase 3's work; at the switch the expectations
+follow whatever phase 3 lands.
+
+### What was tricky to build
+N/A
+
+### What warrants a second pair of eyes
+N/A
+
+### What should be done in the future
+N/A
+
+### Code review instructions
+`git log --oneline 92b75ad..f019689`.
+
+### Technical details
+The fault-injection run as the gate prints it (`04-fault-demo.ts`, paths shortened):
+```
+pass   fake  ok       a 5, b 5 (1 skipped)
+FAIL   fake  dead     … dead on fake: exited 1, and no records (the runner wrote no records to …/dead.json); expected dead/a
+FAIL   fake  silent   … silent on fake: exited 0, and no records (…); expected silent/a
+FAIL   fake  garbage  … garbage on fake: exited 0, and no records (…garbage.json: record a: passed is not a count ("many"))
+FAIL   fake  failing  … failing on fake: exited 1 / failing/b on fake: 1 failed (4 passed)
+FAIL   fake  below    … below/a on fake: 4 passed, expected at least 5
+FAIL   fake  hang     … hang on fake: timed out after 3 s (its process group was killed), and no records
+FAIL   fake  nodata   … nodata on fake: exited 1, and no records; tail: Error: no spec test data in /nowhere/v1 …
+FAIL   fake  corpus   … corpus on fake: not run: missing data: …/third-party/no-such-corpus/tests
+FAIL   fake  spec     … spec on fake: not run: the spec data could not be fetched or checked (exit 1): Error: Cannot find module …
+FAIL   fake  tests    … tests on fake: exited 1 / tests/checks-off on fake: 1 failed (1 passed, 1 skipped)
+FAIL   fake  ok       … ok on fake: not run: node_modules is missing in …/repo: run `npm ci` there
+FAIL   far   ok       … ok on far: not run: far unreachable, or the copy failed (rsync exit 255): ssh: Could not resolve hostname gate-test.invalid
+```
+
+## Step 5: Parity on main's tree: every count equal
+
+The old gates on main's tree (618c13f) and the new gate on this branch (whose compilers are main's) report the same
+26 counts: npm test, the ten spec keys, the six corpus keys and the benchmark checksums on uu; apps/wasm's tests, the
+four AArch64 spec keys and the checksums on bling. The new gate's full run passed in one command, both hosts at once,
+in 12 min 22 s while phase 3's gates.sh ran beside it on uu (load average 24); not a clean timing (Step 6).
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Task 10: the same counts as gates.sh and the bling suite on the same tree.
+**Inferred user intent:** The new gate is at least as strict before anything is switched.
+**Commit (code):** 429c503 — "CTK-017: uu's gate slots are whole cores (0-11, then their SMT siblings 16-27); known
+corpus failures shown as such"
+
+### What I did
+- Old, uu: `git archive origin/main` (618c13f) into the scratchpad; CTK-017 `scripts/02-old-gates-on-main.sh uu
+  … main …` → its own `tools/uu/sync.sh gate-parity-main bash tools/uu/gates.sh`: "all gates passed", exit 0,
+  792 s; stages ci 20:29:18, test 20:29:19 (3 min 46 s: "npm test: exit 0, 1249 passed, 0 failed"), spec 20:33:05
+  (26 s), corpora 20:33:31 (7 min 23 s), bench 20:40:54 (1 min 34 s: "check: 130 of 130 cells equal clang's
+  results"), done 20:42:28.
+- Old, bling: the same script's bling part (Step 4): 227 s.
+- New: `node tools/gate/gate.ts full --no-cache --md … --json …` on f019689 + the diary: "gate full: PASS: 26 jobs on
+  uu, bling, 57 records, 508553 passed, 10969 skipped; 12 min 22 s". bling finished in 2 min 50 s.
+- `node ttmp/…/scripts/03-parity.ts --uu-results … --uu-log … --bling-dir … --run new-full.json`: "26 counts, 0
+  differ" (table below).
+- Saw apps/c's tests take 4 min 47 s in the slot of cores 0-5 (+16-21): uu's slots are now the first and the
+  second hardware threads of cores 0-11 (429c503).
+
+### Why
+The brief: parity before the switch.
+
+### What worked
+Every count equal; every verdict pass; npm test's 1249 from the reporter's records, per workspace and mode, without
+reading a log.
+
+### What didn't work
+The timing: phase 3's agent started `gates.sh ci test corpora` in ~/ctk-uu/mid3 two minutes into my run (load
+average 24.20 at 20:50:05 against 24 throughput CPUs), and my slot was 6 cores. torture/rv32emu took 9 min 40 s
+(6 min 18 s in the split measurement).
+
+### What I learned
+uu is rarely quiet now; a clean timing needs a moment when no other agent gates there.
+
+### What was tricky to build
+N/A
+
+### What warrants a second pair of eyes
+The new gate counts npm test per workspace, so its total (1277) includes tools/gate's own 28 tests; the parity row
+excludes them.
+
+### What should be done in the future
+N/A
+
+### Code review instructions
+`ttmp/…/scripts/03-parity.ts`; the run record `tools/gate/out/runs/gate-20261207-014249-f545.json` (not committed).
+
+### Technical details
+| host | count | old | new | |
+|---|---|--:|--:|---|
+| uu | npm test: passed (every workspace, both modes; tools/gate excluded) | 1249 | 1249 | equal |
+| uu | npm test: failed | 0 | 0 | equal |
+| uu | spec/interp/v1 | 18830 | 18830 | equal |
+| uu | spec/interp/v2 | 52811 | 52811 | equal |
+| uu | spec/native/v1 | 18830 | 18830 | equal |
+| uu | spec/native/v2 | 52811 | 52811 | equal |
+| uu | spec/native-checked/v1 | 18830 | 18830 | equal |
+| uu | spec/native-checked/v2 | 52811 | 52811 | equal |
+| uu | spec/rv32/v1 | 18830 | 18830 | equal |
+| uu | spec/rv32/v2 | 52811 | 52811 | equal |
+| uu | spec/rv32-emu/v1 | 18830 | 18830 | equal |
+| uu | spec/rv32-emu/v2 | 52811 | 52811 | equal |
+| uu | c-testsuite/interp | 216 | 216 | equal |
+| uu | c-testsuite/native | 217 | 217 | equal |
+| uu | c-testsuite/rv32emu | 217 | 217 | equal |
+| uu | torture/interp | 1455 | 1455 | equal |
+| uu | torture/native | 1455 | 1455 | equal |
+| uu | torture/rv32emu | 1455 | 1455 | equal |
+| uu | bench check: cells equal to clang | 130 | 130 | equal |
+| bling | apps/wasm npm test, checks off | 257 | 257 | equal |
+| bling | apps/wasm npm test, checks on | 257 | 257 | equal |
+| bling | spec a64 native v1 | 18830 | 18830 | equal |
+| bling | spec a64 native v2 | 52811 | 52811 | equal |
+| bling | spec a64 native-checked v1 | 18830 | 18830 | equal |
+| bling | spec a64 native-checked v2 | 52811 | 52811 | equal |
+| bling | bench check: cells equal to clang | 130 | 130 | equal |
+
+26 counts, 0 differ

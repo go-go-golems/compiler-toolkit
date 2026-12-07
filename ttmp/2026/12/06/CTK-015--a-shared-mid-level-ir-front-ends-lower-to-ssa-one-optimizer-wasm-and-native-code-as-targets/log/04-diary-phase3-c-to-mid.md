@@ -960,7 +960,7 @@ gate copy `mid3` is synced only after it ends.
   `ctkc-rt` (ctk-c's Wasm output, compiled for AArch64) agrees on every kernel.
 - Csmith on 843edd1 in the copy `mid3-cs` (synced; nohup): seeds 30650–31049, 4 jobs, RV32 every 10th, work
   `~/ctk-uu/mid3-csmith3`.
-- Kernel timing on 843edd1: `OUT=scratchpad/t/bench tools/bench/uu.sh mid3-bench mid3-final-kernels --builds
+- Kernel timing on 843edd1 (results now in `various/mid3-final-timing/`): `OUT=scratchpad/t/bench tools/bench/uu.sh mid3-bench mid3-final-kernels --builds
   clang,ours,ctkc --extra ctkc-main=/home/manuel/ctk-uu/mid3-main-bench/ctkc --rounds 3`.
 - Locally, c-testsuite on the interpreter (`12-c-testsuite.ts --engines interp --jobs 4`), an early look at the
   declaration fix before uu's corpora.
@@ -984,10 +984,63 @@ gate copy `mid3` is synced only after it ends.
   interpreter's UBError is its own class": rand_beebs's line, judged `undefined behaviour`, detail `UBError:
   i32.store: operand 1 is poison`. Locally `realworld.ts all embench --programs crc32,nbody --engines interp,native`
   → `| Embench-IoT | 1.0 | 2 | 1/2 (1 undefined behaviour) | 2/2 |`. README, "Real-world C", names both causes.
-- Kernel timing of 843edd1 (`scratchpad/t/bench/mid3-final-kernels.md`; CPU 15, clock 3787–3795 MHz, other reserved
+- Kernel timing of 843edd1 (`various/mid3-final-timing/mid3-final-kernels.md` in this ticket, copied there by the
+  coordinator from the scratchpad; CPU 15, clock 3787–3795 MHz, other reserved
   CPUs at most 3.2 % busy), geometric means relative to clang: ours 1.126, ctkc 1.613, ctkc-main 1.174. ctkc/main
   per kernel: fib 1.83/1.18, sieve 1.99/1.51, matmul 1.80/1.40, nbody 1.29/1.20, mandelbrot 1.06/1.06, fannkuch
   1.13/1.08, sha256 3.02/1.13, chacha20 4.54/1.33, crc32 1.00/1.00, quicksort 1.14/0.99, xorshift64 1.02/1.00,
   jacobi2d 2.73/1.56, binary_trees 1.13/1.01. Same as db09b12's (1.623): the declaration fix does not touch them.
 - Local c-testsuite on the interpreter with the fix: `interp: 217 pass {"pass":217,"timeout":1,"compile error":2}`
   (00040 timeout; 00207, 00219 refused), as before.
+- uu chain on 2150868 (`~/ctk-uu/mid3-final-gates.out`): `npm test: exit 0, 1139 passed, 0 failed`; spec, all eight
+  engines `v1: 18830 passed, 0 failed;v2: 52811 passed, 0 failed`; `c-testsuite: interp: 217 pass;native: 218
+  pass;rv32emu: 218 pass`; `torture: interp: 1448 pass;native: 1455 pass;rv32emu: 1455 pass`; `check: 169 of 169
+  cells equal clang's results (13 workloads × 13 builds)`. The realworld stage was at 220/335 when I handed back; the
+  `--roundtrip` ladder follows it (`~/ctk-uu/mid3-final-rw-rt.out`). Not yet read.
+- Program timing of 2150868 (`various/mid3-final-timing/mid3-final-programs.md`; clock 3789–3796 MHz, other reserved
+  CPUs at most 0.9 % busy): geometric mean 2.051 relative to clang (main 1.912).
+
+## Step 14: The user's decisions: torture's known-UB list, and the ladder compiles programs as their authors intend
+
+The coordinator relayed two decisions. Torture: a list of the seven tests with undefined behaviour, with evidence; a
+listed test counts on the interpreter only when it raises UBError, a stale entry is reported and fails, the counts
+stay 1455 ×3. Ladder: Embench with -fwrapv, a new `-fwrapv-pointer` for CoreMark, the evidence in the manifests.
+
+### Prompt Context
+**User prompt (verbatim):** (the coordinator) "**2. Decided: a known-UB list for torture.** … **3. Decided: the
+ladder compiles the programs as their authors intend.** - **Embench:** compile all of it with `-fwrapv`. … - **ctk-c
+gains gcc's `-fwrapv-pointer`:** pointer arithmetic wraps, so no `inbounds` on `ptr.add`. Add a test for it. CoreMark's
+manifest uses it. … **4. Not decided yet:** … Don't start phase 4 work, and don't open a PR, until I tell you."
+**Assistant interpretation:** implement both in the current runners (PR #15 has not merged: origin/main is still
+618c13f), re-gate, report.
+**Inferred user intent:** gates that are exact and cannot go stale; benchmarks that run everywhere as their authors
+mean them.
+**Commit (code):** 24ae925 — "-fwrapv-pointer; the ladder compiles CoreMark and Embench as their authors intend";
+4268c9f — "torture's known-UB list; the gate counts passes plus listed tests that raise UBError"
+
+### What I did
+- `-fwrapv-pointer`: `LowerOptions.wrapvPointer`, `CompileOptions.wrapvPointer`, the CLI flag; `ptrAdd` emits no
+  `inbounds`. Test: a pointer stepped past a 100-byte array (CoreMark's pattern) is a UBError by default and exits 0
+  with the flag; every `ptr.add` is without `inbounds`.
+- build.ts: each manifest flag maps to ctk-c's option and clang's flags (`-fwrapv` → `-fwrapv`; `-fwrapv-pointer` →
+  nothing: `clang-18 … -fwrapv-pointer` → `clang-18: error: unknown argument: '-fwrapv-pointer'`, locally and on uu).
+  Workarounds may name a `flag`; the report's column is "define or flag".
+- Embench `flags: ["-fwrapv"]`. huffbench still stopped with -fwrapv: with the debug patch of Step 13 (again local,
+  restored), `DBG ptr.add inbounds 75828 + 128`, stack objects `75832-76856` (heap[256]) and `73784-75832`:
+  heap_adjust's `--heap` points 4 bytes before `size_t heap[256]` (allowed through as the end of the object below),
+  and `heap[32]` lands in the heap array. huffbench does not call rand_beebs. So huffbench is its own program spec
+  with `-fwrapv-pointer` as well (the order of the programs kept), evidence in its workaround. A deviation from the
+  decision's letter ("Embench: -fwrapv"), to be reported.
+- CoreMark `flags: ["-fwrapv-pointer"]`, evidence core_state.c:73.
+- Locally, `realworld.ts all coremark embench --engines interp`: `| CoreMark | 1.01 | 5 | 5/5 | 5/5 |`, `|
+  Embench-IoT | 1.0 | 19 | 19/19 | 17/19 (2 reference build failed) |`.
+- 13-gcc-torture.ts `KNOWN_UB` (engines, evidence) and the `counted ENGINE: N stale M (…)` line; gates.sh records
+  `torture/ENGINE N M` from it (M stale entries count as failed); gates.expected and tools/uu/README.md say so. A local
+  run of the listed tests plus 20000113-1 and pr67037: `counted interp: 8 stale 0 (1 pass + 7 listed undefined
+  behaviour)`, `counted native: 8 stale 0 (8 pass + 0 listed undefined behaviour)`.
+- apps/c 173/173 in both modes. bling on 4268c9f: npm-test 262/0 ×2, spec plain and checked v1 18830 / v2 52811 0
+  failed, `check: 169 of 169 cells equal clang's results`.
+
+### What should be done in the future
+- The final gates on 4268c9f (gates.sh with the counted torture lines, and the ladder with the new flags) are still
+  to run on uu: `mid3` is busy with the 2150868 chain until its round-trip ladder ends.

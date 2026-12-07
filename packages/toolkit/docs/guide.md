@@ -20,17 +20,18 @@ and option. For a short introduction, read [the README](../README.md) first. For
 11. [The standard library](#11-the-standard-library)
 12. [Modules, snapshots, diffs and side tables](#12-modules-snapshots-diffs-and-side-tables)
 13. [Provenance and traces](#13-provenance-and-traces)
-14. [The stage graph](#14-the-stage-graph)
-15. [The checks mode](#15-the-checks-mode)
-16. [Running under QuickJS](#16-running-under-quickjs)
-17. [TypeScript](#17-typescript)
-18. [Reference](#18-reference)
+14. [Instrumentation](#14-instrumentation)
+15. [The stage graph](#15-the-stage-graph)
+16. [The checks mode](#16-the-checks-mode)
+17. [Running under QuickJS](#17-running-under-quickjs)
+18. [TypeScript](#18-typescript)
+19. [Reference](#19-reference)
 
 ## 1. Setting up
 
 The toolkit is written in TypeScript and has no dependencies. Its package holds the JavaScript it compiles to (ES
-modules) with type declarations, so it is used the same way from JavaScript and from TypeScript; section 17 is about
-what the types add. It runs under node 22 or later, and under QuickJS (section 16). Install it with
+modules) with type declarations, so it is used the same way from JavaScript and from TypeScript; section 18 is about
+what the types add. It runs under node 22 or later, and under QuickJS (section 17). Install it with
 `npm install @go-go-golems/compiler-toolkit` and import it:
 
 ```js
@@ -39,9 +40,9 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 
 `tk` is the whole API. The module also exports `TkError`, the class of the toolkit's own errors, the classes `IR`,
 `Fragment`, `Module`, `Fn`, `Block`, `Value` and `Builder` (for `instanceof`; they are made through `tk`, never with
-`new`), and, for TypeScript, the types of section 17.
+`new`), and, for TypeScript, the types of section 18.
 
-The examples of this guide are JavaScript. In a TypeScript file most of them type-check as they are; section 17 shows
+The examples of this guide are JavaScript. In a TypeScript file most of them type-check as they are; section 18 shows
 the few places where TypeScript code is written differently.
 
 Each section of this guide is one program: its examples run in order and build on each other. Every section also
@@ -909,6 +910,7 @@ combinators return. The combinators:
 | `tk.seq(...passes)` | the passes in order |
 | `tk.fixpoint(pass, { max })` | the pass again until the target's revision stops changing; after `max` rounds (default 100), it throws |
 | `tk.when(fn => bool, pass)` | the pass to the functions the predicate accepts |
+| `tk.ifChanged(pass, then)` | `then` when `pass` changed the target: by the pass's own answer, or the revision (section 14) |
 | `tk.choose(alternatives, cost, { per })` | each alternative to its own clone of a module, then keeps the clone with the lowest `cost(module)`; with `per: 'fn'`, for each function the clone's function with the lowest `cost(fn)` |
 
 A combined pass has a `name` that says what it is made of. A check is a pass like any other, placed where you want it:
@@ -1045,7 +1047,7 @@ f.get(blockCount); // 4
 ```
 
 A result read after its function changed answers from stale data, unless checks are on: then reading it, or calling
-one of its methods, throws and says to call `get` again (section 15). In a pass, ask for analyses with `.needs` and
+one of its methods, throws and says to call `get` again (section 16). In a pass, ask for analyses with `.needs` and
 read them from the body's last argument, as `licm` does; each is computed on its first read.
 
 ## 10. Lowering to a machine IR
@@ -1314,10 +1316,11 @@ Nobody writes provenance: every mutation records the actor running at the time.
 
 | Actor | When |
 |---|---|
-| `build` | inside the body of `mod.fn(name, params, body)` |
-| a pass's name | while the pass runs |
+| `build` | inside the body of `mod.fn(name, params, body)`, called outside any pass, lowering or stage |
+| a pass's name | while the pass runs (a function it builds with `mod.fn` included) |
 | `pass: rule` | while a rule of a rule set fires, as `peephole: const-right` |
 | a lowering's name | while the lowering runs |
+| a stage's name | while `tk.stage(name, f)` runs (section 14): a front end's lowering written by hand, a parser |
 | `choose` | when `tk.choose` adopts the cheapest clone |
 | `user` | anywhere else |
 
@@ -1394,7 +1397,190 @@ mini    %i1 = add %6, %i
 source  i = i + 1              sum.js:5
 ```
 
-## 14. The stage graph
+## 14. Instrumentation
+
+An instrument is a pair of hooks the toolkit calls around every pass application, rule set, lowering and stage:
+`before(event)` and `after(event)`. It observes: it reads the IR, times, counts, verifies. Its one control is to skip a
+pass, by returning `false` from `before`. It never changes the IR, so what runs is still the pipeline you read, minus
+what was skipped. This is LLVM's pass instrumentation: `-print-after-all`, `-time-passes`, `-verify-each` and
+`-opt-bisect-limit` are built on it, and here they are built-in instruments that work in any compiler made of toolkit
+passes.
+
+`tk.instrument(inst, f)` installs one instrument, or an array of them, while `f` runs, and returns what `f` returns.
+It nests like the actor of section 13: an instrument installed inside another sees the steps of `f` after the outer
+one does, and nothing outside `f` is reported, so one compile in a test or a worker can be instrumented alone. With no
+instrument installed, a step costs one length check.
+
+```js
+const log = [];
+const logger = {
+  before: e => void log.push(`${'  '.repeat(e.depth)}${e.name} on ${e.target.name ?? 'the module'}`),
+  after: e => void (log[log.length - 1] += e.changed ? ': changed' : ''),
+};
+const O1 = tk.seq(tk.std.fold, peephole, tk.std.dce);
+const program = () => {
+  const mod = Mini.module();
+  sum(mod);
+  mod.fn('k', ['a'], (b, a) => b.ret(b.add(b.mul(a, b.const(8)), b.mul(b.const(2), b.const(3)))));
+  return mod;
+};
+tk.instrument(logger, () => program().apply(tk.seq(O1, licm)));
+log.join('\n');
+```
+
+```text
+fold on sum
+fold on k: changed
+peephole on sum
+peephole on k: changed
+dce on sum
+dce on k: changed
+licm on sum: changed
+licm on k
+```
+
+A step is one of five kinds (`e.kind`):
+
+| Kind | Step | `target` |
+|---|---|---|
+| `'pass'` | an `.each` or `.run` pass on one function | the function |
+| `'rules'` | a `.rules` pass on one function | the function |
+| `'module'` | a `.module` pass | the module |
+| `'lowering'` | `lowering.run(module)` | the source module; `after` gets the new one as `e.result` |
+| `'stage'` | `tk.stage(name, f, target)`, and each node a stage graph computes | the target given, or `null` |
+
+The event `before` receives has `name`, `kind`, `target`, `depth` (how many steps enclose it) and `parent` (the step it
+runs inside, or `null`: an inliner's cleanup of each caller runs inside the inliner). `after` receives the same object,
+completed: `changed`, `ms` (the time, nested steps included), `self` (the time without the steps nested in it, so the
+self times of all steps add up to the whole) and `result`. `after` is not called for a skipped step.
+
+**Changed** is the pass's own answer when its body returns one: a boolean, or a number counted as changes (a rule set:
+the rules that fired). Otherwise it is whether the target's revision moved. A lowering always changes something.
+
+**Skipping** applies to passes, rule sets and module passes. A lowering or a stage makes what later steps need, so an
+instrument that returns `false` for one throws a `TkError`. Every instrument's `before` is called in order, outermost
+first, until one returns `false`.
+
+**The hooks run uninstrumented:** a verifier pass called from `after` is not itself an event.
+
+### Stages: `tk.stage(name, f, target)`
+
+Not every step of a compiler is a toolkit pass: a parser, a linker, a lowering written by hand with builders, a
+backend's emitter. `tk.stage(name, f, target)` runs `f` as one: `name` is the actor while it runs, so what it builds and
+changes records it (section 13), and instruments see it, with its `target` (a function or module, or none). Its result
+is `f`'s. Wrapping such code costs nothing more than the actor when no instrument is installed:
+
+```js
+const lowered = tk.stage('lower', () => {
+  const m = Mini.module();
+  m.fn('one', [], b => b.ret(b.const(1)));
+  return m;
+});
+lowered.fn('one').values()[0].history(); // ['created by lower']
+```
+
+The nodes of a stage graph (section 15) are stages too, but no actors: what a node builds is `build`'s, what it runs is
+its passes'.
+
+### `tk.ifChanged(pass, then)`
+
+An optimizer often reruns a cleanup only when a pass did something: GVN again after LICM hoisted a value.
+`tk.ifChanged(pass, then)` applies `then` to the target when `pass` changed it, by the pass's own answer (a skipped pass
+did not), or for a combinator by the target's revision. It is a combinator like those of section 8, so a pipeline of
+conditional reruns stays one readable value (here `gvn`, `sr` and `simplify` stand for passes of your own; mid's
+optimizer is written this way):
+
+```js
+const perFunction = tk.seq(gvn, tk.ifChanged(licm, gvn), tk.ifChanged(sr, tk.seq(simplify, gvn)), simplify);
+```
+
+### The built-in instruments: `tk.instruments`
+
+| Instrument | What it does |
+|---|---|
+| `trace({ fns, print, same })` | the IR of the traced functions after every step that ran on them; `steps`, `of(name)` |
+| `time()` | per pass: runs, changes, total and self time; `passes`, `report()`, `print()` |
+| `verify(check)` | runs `check` (a pass such as `tk.std.verifySSA`, or a function of the target) after every step that changed something; its error names the step |
+| `skip(names)` | leaves out the passes, rule sets and module passes of these names |
+| `only([lo, hi])`, `only(fn => bool)` | function passes and rule sets only on the module's functions lo..hi-1, or on those the predicate accepts; module passes, lowerings and stages run as usual |
+| `fuel(n)` | allows the first `n` pass applications, counted as they start, then skips every pass; `used`, `last` |
+
+**`trace`** keeps, for each traced function (`fns`: names or a predicate; all by default), a step per step that ran on
+it: `{ seq, pass, kind, fn, changed }`, with `ir`, the function as `print(fn)` gives it (its text by default), when it
+differs from the last step's (`same(a, b)` compares two prints; `===` by default). A function pass is a step of its
+function; a module pass, lowering or stage is a step of each traced function of its module (a lowering's: of the new
+module's functions), and a function it removed gets a step with `removed: true`. A change an enclosing step made before
+a step nested in it is the enclosing step's: the trace of a function an inliner changed shows the inliner, then its
+cleanup. A function's IR before the first step on it is the step `input`, and a change made between two steps outside
+any is `user`'s, as in provenance.
+
+```js
+const tr = tk.instruments.trace({ fns: ['k'] });
+tk.instrument(tr, () => program().apply(tk.seq(O1, licm)));
+tr.steps.map(s => `${s.pass}${s.changed ? ' (changed)' : ''}`); // ['input (changed)', 'fold (changed)', 'peephole (changed)', 'dce (changed)', 'licm']
+tr.steps[3].ir;
+```
+
+```text
+fn k(%a) {
+  entry:
+    %8 = const 3
+    %9 = shl %a, %8
+    %7 = const 6
+    %6 = add %9, %7
+    ret %6
+}
+```
+
+**`time`** sums, per pass name, the applications (`runs`), those that changed something (`changed`), and the time with
+and without nested steps (`ms`, `self`). `report()` is a table, slowest self time first:
+
+```js
+const t = tk.instruments.time();
+const once = tk.pass('once').module(m => void m.apply(tk.fixpoint(O1)));
+tk.instrument(t, () => program().apply(tk.seq(once, licm)));
+[...t.passes.values()].map(p => `${p.name}: ${p.runs} runs, ${p.changed} changed`);
+// ['fold: 4 runs, 1 changed', 'peephole: 4 runs, 1 changed', 'dce: 4 runs, 1 changed', 'once: 1 runs, 1 changed', 'licm: 2 runs, 1 changed']
+t.print();
+```
+
+A fixpoint reports each round's applications as steps of their own: a trace sees every round, and `time` adds them up.
+
+**`verify`** turns a verifier into `-verify-each`. The error names the step that broke the IR, not the verifier's
+place in the pipeline:
+
+```js
+const breaks = tk.pass('breaks').run(f => {
+  const c = f.values().find(v => v.is('lt'));
+  if (c) c.moveTo(f.entry, { before: f.entry.values()[0] });
+});
+tk.instrument(tk.instruments.verify(tk.std.verifySSA), () => program().apply(tk.seq(O1, breaks)));
+// TkError: after pass breaks on function sum: verify-ssa: sum: 1 problem
+//   %4 (lt) in entry uses %i, which does not dominate it
+```
+
+**`skip`, `only` and `fuel`** bisect a miscompile. Leave passes out until the output is right again (`skip`), then
+narrow down the functions (`only`). `fuel(n)` lets the first `n` pass applications run and skips every pass after
+them, as LLVM's `-opt-bisect-limit` does; the smallest `n` whose output is wrong has, as `last`, the one application
+that breaks it. An application counts when it starts, changed or not, so an enclosing pass (an inliner that cleans up
+as it goes) counts before the passes it runs: one `n` allows it and none of them, and `last` names the innermost step:
+
+```js
+tk.instrument(tk.instruments.skip(['peephole']), () => program().apply(O1)).fn('k').print(); // mul %a, %1 stays
+const want = String(program().apply(tk.fixpoint(O1)).fn('k'));
+for (let n = 0; ; n++) {
+  const f = tk.instruments.fuel(n);
+  if (String(tk.instrument(f, () => program().apply(tk.fixpoint(O1))).fn('k')) === want) {
+    [n, f.last]; // [6, { name: 'dce', fn: 'k' }]
+    break;
+  }
+}
+```
+
+Several instruments are installed together as an array, `tk.instrument([tr, t, tk.instruments.verify(check)], f)`;
+the output is the same with all of them as with none.
+
+## 15. The stage graph
 
 A stage graph names each stage of a compiler and the stages it depends on: `tk.graph(name)`, then
 `.node(name, deps, f)`, where `f` receives the values of `deps` in order (`.node(name, f)` for a stage without
@@ -1433,7 +1619,7 @@ tk.graph('g').node('a', ['b'], b => b); // TypeError: stage graph g has no node 
 tk.graph('c').node('a', () => 1).node('b', ['a'], a => a).node('a', ['b'], b => b).get('a'); // TkError: stage graph c: a cycle a -> b -> a
 ```
 
-## 15. The checks mode
+## 16. The checks mode
 
 The toolkit can check its own use. With checks on:
 
@@ -1506,7 +1692,7 @@ console.log(message === expected);
 true
 ```
 
-## 16. Running under QuickJS
+## 17. Running under QuickJS
 
 The toolkit also runs under QuickJS, the JavaScript engine of the ESP32-P4 board that gb-riscv32 compiles for. It
 uses nothing beyond what that QuickJS has: in particular, the toolkit and its tests do not use `structuredClone` or
@@ -1534,7 +1720,7 @@ QJS_STACK=57344 QJS=/path/to/qjs-run node scripts/quickjs-check.mjs [test filesâ
   `failed 0`.
 - The bundles are written to `$OUT`, or to a new temporary directory, and their paths are printed.
 
-## 17. TypeScript
+## 18. TypeScript
 
 The toolkit's declarations give a compiler written in TypeScript the IR it defines as a type: a builder with one typed
 method per op, values whose attributes are typed fields, and a type error where the run time would throw. JavaScript
@@ -1654,7 +1840,7 @@ repository, the tests and the applications run the TypeScript sources directly w
 or later): the export condition `ctk-source` maps the package to `src/index.ts`, given to node as
 `--conditions=ctk-source` and to the type checker as `customConditions`.
 
-## 18. Reference
+## 19. Reference
 
 Every public function, member and option, by object. "Throws" names the errors raised in both check modes.
 
@@ -1671,8 +1857,12 @@ Every public function, member and option, by object. "Throws" names the errors r
 | `tk.seq` | `(...passes)` | a pass that applies them in order |
 | `tk.fixpoint` | `(pass, { max: 100 })` | a pass that repeats `pass` until the target's revision stops changing |
 | `tk.when` | `(fn => bool, pass)` | a pass that applies `pass` to the functions the predicate accepts |
+| `tk.ifChanged` | `(pass, then)` | a pass that applies `then` when `pass` changed the target (its body's boolean or count, else the revision; a skipped pass did not) |
 | `tk.choose` | `(alternatives, module => cost)`, `(alternatives, fn => cost, { per: 'fn' })` | a pass, for modules only, that keeps the cheapest alternative, of the module or of each function |
 | `tk.lower` | `(from, to, name)` | a new lowering between two IRs; `name` defaults to `'<from>-><to>'` |
+| `tk.instrument` | `(inst \| [inst, â€¦], f)` | `f()`, with the instruments' `before(e)` and `after(e)` called around every step it runs; throws for an object that is no instrument |
+| `tk.stage` | `(name, f, target = null)` | `f()`, with `name` as the actor and as a step of kind `'stage'` |
+| `tk.instruments` | | `trace({ fns, print, same })`, `time()`, `verify(check)`, `skip(names)`, `only([lo, hi] \| fn => bool)`, `fuel(n)` (section 14) |
 | `tk.attr` | `(name, { follows: 'replace' })` | a new side table; `follows` is `'replace'` or absent |
 | `tk.graph` | `(name)` | a new stage graph |
 | `tk.view.graph` | `({ nodes, succ, entry })` | a graph view for `tk.std`; `entry` defaults to `nodes[0]` |
@@ -1819,7 +2009,7 @@ Reading: `kind`, `op`, `spec`, `ir`, `args`, `arg(i)`, `attrs` and one getter pe
 | `each(f)`, `run(f)`, `module(f)`, `rules(...sets)` | the body (section 6); the first three throw if the pass has one already |
 | `needs({ name: analysis })` | the analyses the body receives |
 | `about(text)` | a description, kept in `text` |
-| `applyTo(target)` | applies the pass to a module, a function or an expression graph; returns the target. Throws if the pass has no body |
+| `applyTo(target)` | applies the pass to a module, a function or an expression graph, one step per function (a `.module` pass: one step); returns the target. Throws if the pass has no body |
 | `name`, `text`, `kind` | its name, description and body kind (`'each'`, `'run'`, `'module'`, `'rules'`) |
 
 A combinator's result has `name` and `applyTo(target)`.
@@ -1851,6 +2041,27 @@ its JavaScript name and with an optional `on` property.
 | `invalidate(name)` | forgets a stage's value (and a set one) |
 | `runs(name)` | how often a stage was computed |
 | `names` | the stage names |
+
+### Instruments (`tk.instrument(inst, f)`, `tk.instruments`)
+
+An instrument is `{ before?(e), after?(e) }` (section 14). `before` returns `false` to skip a pass, rule set or module
+pass; for a lowering or stage that throws a `TkError`.
+
+| Event member | What it is |
+|---|---|
+| `name`, `kind` | the step's name; `'pass'`, `'rules'`, `'module'`, `'lowering'` or `'stage'` |
+| `target` | the function or module it runs on, or `null` (a stage without one) |
+| `depth`, `parent` | how many steps enclose it; the enclosing step's event, or `null` |
+| `changed`, `ms`, `self`, `result` | `after` only: whether it changed something, its time with and without nested steps, what it returned |
+
+| Built-in | Members |
+|---|---|
+| `trace({ fns, print, same })` | `steps` (`{ seq, pass, kind, fn, changed, removed?, ir? }`), `of(name)` |
+| `time()` | `passes` (by name: `{ name, runs, changed, ms, self }`), `report()`, `print()` |
+| `verify(check)` | throws `TkError: after pass <name> on function <fn>: <the check's message>`; throws a `TypeError` for a check that is neither a pass nor a function |
+| `skip(names)` | |
+| `only([lo, hi])`, `only(fn => bool)` | throws a `TypeError` for anything else |
+| `fuel(n)` | `used`, `last` (`{ name, fn }` of the last step that ran) |
 
 ### The standard library (`tk.std`, `tk.lattice`)
 

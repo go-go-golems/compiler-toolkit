@@ -443,6 +443,21 @@ build.get('rv').run('scale', [5]); // 15
 build.runs('opt'); // 2
 ```
 
+### Instrumentation
+
+`tk.instrument(inst, f)` calls an instrument's `before(e)` and `after(e)` around every pass application, rule set,
+lowering and stage while `f` runs. Instruments observe and may skip a pass; they never change the IR. The built-ins
+(`tk.instruments`) are `trace` (the IR after each pass), `time`, `verify` (a verifier after each pass), `skip`, `only`
+and `fuel` (bisection), so every compiler made of toolkit passes gets `-print-after-all`, `-time-passes`, `-verify-each`
+and `-opt-bisect-limit`. `tk.stage(name, f)` makes code that is no pass (a parser, a hand-written lowering) a step and
+an actor:
+
+```js
+const t = tk.instruments.time();
+const rv = tk.instrument([t, tk.instruments.verify(tk.std.verifySSA)], () => select.run(mod.clone().apply(O1)));
+t.print(); // peephole, fold, dce and select: runs, changes, time
+```
+
 ### The checks mode
 
 The toolkit can check its own use: with checks on, its objects are proxies that turn a misspelled or missing member
@@ -490,7 +505,7 @@ mod.fn('scale').values().filter(isConst).map(v => v.value); // [3]
 mod.fn('triple', ['x'], (b, x) => b.ret(b.mul(x, b.const('3')))); // type error: const's value is a number
 ```
 
-[Section 17 of the guide](docs/guide.md#17-typescript) covers the rest: narrowing, fragments, and the types to name.
+[Section 18 of the guide](docs/guide.md#18-typescript) covers the rest: narrowing, fragments, and the types to name.
 
 ## API overview
 
@@ -506,8 +521,10 @@ mod.fn('triple', ['x'], (b, x) => b.ret(b.mul(x, b.const('3')))); // type error:
 | `tk.rules(name, IR)` | a rule set | `rule`, `match`, `when`, `to`, `names`, `without`, `with` |
 | `tk.pass(name)` | a pass | `each`, `run`, `module`, `rules`, `needs`, `about` |
 | `tk.analysis(name, f, { on })` | an analysis | used with `fn.get(analysis)` |
-| `tk.seq`, `tk.fixpoint`, `tk.when`, `tk.choose` | a combined pass | `applyTo` |
+| `tk.seq`, `tk.fixpoint`, `tk.when`, `tk.choose`, `tk.ifChanged` | a combined pass | `applyTo` |
 | `tk.lower(from, to, name?)` | a lowering | `op`, `run` |
+| `tk.instrument(inst, f)`, `tk.stage(name, f)` | `f()`, instrumented; `f()` as a named step | |
+| `tk.instruments` | the built-in instruments | `trace`, `time`, `verify`, `skip`, `only`, `fuel` |
 | `tk.attr(name, { follows })` | a side table | `set`, `get`, `has`, `delete` |
 | `tk.graph(name)` | a stage graph | `node`, `get`, `set`, `invalidate`, `runs`, `names` |
 | `tk.view.graph({ nodes, succ, entry })` | a graph view for `tk.std` | |
@@ -526,7 +543,8 @@ mod.fn('triple', ['x'], (b, x) => b.ret(b.mul(x, b.const('3')))); // type error:
 | `src/ir.ts` | IRs, ops, values and their mutations, blocks, functions, modules, the builder, the analysis cache, traces |
 | `src/frag.ts` | the fragments `cfg`, `ssa`, `edges` and `machine` |
 | `src/rules.ts` | patterns, rule sets, the greedy driver |
-| `src/pass.ts` | passes, analyses, `seq`, `fixpoint`, `when`, `choose` |
+| `src/pass.ts` | passes, analyses, `seq`, `fixpoint`, `when`, `choose`, `ifChanged` |
+| `src/instrument.ts` | `tk.instrument`, `tk.stage`, the step every pass, lowering and stage runs through, and `tk.instruments` |
 | `src/lower.ts` | lowering between IRs |
 | `src/stages.ts` | `tk.graph` |
 | `src/data.ts` | `tk.attr` |
@@ -541,6 +559,7 @@ mod.fn('triple', ['x'], (b, x) => b.ret(b.mul(x, b.const('3')))); // type error:
 | `test/examples.test.ts` | the design doc's examples, as tests |
 | `test/more.test.ts` | errors a pass author meets, regressions, and 300 random programs through optimization and lowering |
 | `test/blocks.test.ts` | editing existing functions: builders on them, adding, removing and ordering blocks, `moveTo`, `setAttr` |
+| `test/instrument.test.ts` | instruments: the events, skipping, `ifChanged`, and each built-in |
 | `test/types.test.ts` | what the types say: typed builders and values, narrowing, fragments, passes, lowerings, stage graphs |
 | `scripts/quickjs-check.mjs` | the tests under QuickJS |
 | `scripts/checks-cost.bench.ts` | what the checks mode costs |

@@ -143,17 +143,40 @@ call does not use are cleared, so no older pointer keeps a dead object alive. A 
 frame is suspended at such a call, so every value a frame still needs is in memory the scan covers. Nothing is
 reloaded: the collector must not move objects.
 
+The pass finds those calls by the collectors' names, so before optimizing ctk-c marks the named collectors `noinline`
+(`keepCollectorsCalled`): a small collector, such as a wrapper around the scan, would otherwise be inlined into its
+callers and disappear, and no call would reach it. Its callers may still be inlined.
+
 The scan's contract: from the collector's frame up to a top recorded in a function that holds nothing across its call
 into the program (the pass's frame lies above the function's own locals); a word that points into an object counts
 (the optimizer may keep only an interior pointer). MicroPython's port (`realworld/micropython/port/gccollect.c`) does
 both. Tests: `test/gcroots.test.ts` (a collector over the shadow stack that fails without the pass, a stale-root check,
-an inlined callee's frame). Design: CTK-024's design doc, §3.
+an inlined callee's frame, a collector small enough to inline). Design: CTK-024's design doc, §3.
+
+## Runtime profiling (`-fprofile`)
+
+`-fprofile[=calls|blocks|time]` runs mid's `profileMid` (`packages/mid/src/instrument/profile.ts`) last, after the
+optimizer and the GC-roots pass, so it measures the code the backends get, on every target. `calls` adds a 64-bit
+counter per function, `blocks` also one per basic block (with the block's C lines: inlined code keeps the callee's),
+`time` also inclusive and self time per function from an import `ctk_profile.clock() -> f64` (nanoseconds). The
+counters sit at the end of memory 0's initial pages (the heap's first segment ends below them); `program.profile` is
+their layout, and mid's `readProfile` turns the bytes into a profile. `ctk-c -fprofile=blocks --run
+--engine interp|native|rv32emu prog.c` prints the hottest functions, blocks and lines and writes `prog.profile.json` (`-fprofile-out FILE`); the
+native WASI host has the clock and `--profile-out FILE ADDR BYTES`; the workbench shows it in its Profile view. Cost
+on Doom: calls +2-3%, blocks +11-14%, time +63% natively and 20× in a browser (each clock read calls into JS). Native
+code also carries each function's C name as a symbol, for perf, callgrind and gdb. Tests: `test/profile.test.ts`.
+Design: CTK-028's design doc.
 
 ## After the lowering
 
 ctk-c has no optimization passes of its own; optimization is mid's, shared with every front end. `compileProgram`
 runs mid's optimizer (`optimizeMid`) on the lowered program unless `-O0` is given, then removes the functions that are
-no longer reached. The targets each begin with `legalizeMid`: `ptr` becomes `i32`, symbols become constants, and
+no longer reached. Every pass of it is a toolkit pass, and the front end's stages, the lowering and the
+removal of dead functions are toolkit stages and passes (`tk.stage`, `tk.pass`), so the toolkit's instruments see the
+whole compile: `--time-passes` times each step, `--verify-each` checks the IR after each pass that changed it, and
+`CTK_OPT_SKIP=gvn,licm`, `CTK_OPT_FUNCS=lo-hi` and `CTK_OPT_FUEL=n` bisect a miscompile to a pass, a function and one
+transformation (`optimizerBisection`, read by the CLI, the real-world harness and the corpora). Provenance names the
+step that made each value: `created by lower`, `inline: moved to …`, `gvn: replaced by …`. The targets each begin with `legalizeMid`: `ptr` becomes `i32`, symbols become constants, and
 frames are laid out on the shadow stack. Then:
 
 - **Wasm** (`wasmBinary` in `src/index.ts`; ctk-backend's `wasm/pipeline.ts`): irreducible regions are made
@@ -171,6 +194,7 @@ frames are laid out on the shadow stack. Then:
 | mid's `SsaBuilder` | `src/lower/lower.ts`: scalar locals as SSA values |
 | `fn.orderBlocks`, `removeBlocks` | `src/lower/lower.ts`: reverse postorder, unreachable blocks dropped |
 | `tk.std.verifySSA`, mid's `verifyMid` | `--check`, and every test program |
+| `tk.stage`, `tk.instrument`, `tk.instruments` | `src/index.ts`: each stage a step; `src/cli.ts`: `--time-passes`, `--verify-each`, the bisection variables |
 | `TK_CHECKS=1` | the second run of `npm test` |
 
 The front end (preprocessor, parser, semantic analysis) is plain TypeScript: the toolkit has no parsing layer.

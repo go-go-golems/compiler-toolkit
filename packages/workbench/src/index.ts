@@ -6,4 +6,5 @@
 export type * from './adapter.ts';
 export { fromBase64, gunzip, unpack, unpackText } from './blob.ts';
 export { cleanPath, emptySpec, memoryKV, OpenProject, ProjectStore } from './project.ts';
+export { Revisions } from './revisions.ts';
 export type { BuiltinProject, CompileSpec, KV, ProjectInfo, ProjectRecord, ProjectSpec, RunSpec } from './project.ts';

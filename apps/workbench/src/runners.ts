@@ -2,17 +2,43 @@
 //   wasi     a WASI command in the runner worker (run-worker.ts), its output in the terminal
 //   exports  a freestanding module's exported functions called in the runner worker
 //   sqlite   the SQL console: sqlite_repl.c in the runner worker, one line at a time from the terminal's input
-//   doom     Doom on the page's own thread, in a canvas (apps/c/realworld/doom/web/doom.js's host): doom_start, then
-//            doom_tick from requestAnimationFrame; the ctk_dg imports draw, read the keyboard and the clock
+//   doom     Doom in the runner worker (doom-worker.ts: doom_start, then doom_tick when a tic is due, or doom_frame as
+//            fast as it goes with -timedemo); the page shows the frames it posts at its animation frames, sends it the
+//            keys, and draws a performance overlay (fps, ms per frame: Doom, the palette conversion, putImageData,
+//            waiting, idle; frames dropped; the compile settings). CTK-028: on the page's own thread, Doom's screen
+//            melt between game states held the page for 1-2 s with nothing shown.
 
-import { jsImports, memFS, WasiExit, wasiHost } from '@go-go-golems/ctk-c/wasi-host';
 import type { RunContext, Runner, RunSession } from '@go-go-golems/ctk-workbench/page';
+import { readProfile } from '@go-go-golems/ctk-mid/profile';
+import type { ProfileLayout } from '@go-go-golems/ctk-mid/profile';
 import type { RunStart } from './run-worker.ts';
+import type { DoomStart, DoomStats } from './doom-worker.ts';
 
 /** the runner worker's code (a Blob URL), made once */
 export type RunnerCode = () => Promise<string>;
 
+/** a profiled program's counters, from its worker: read into the Profile view */
+function profileFrom(ctx: RunContext): { onCounters(bytes: Uint8Array): void; snapshot(w: Worker | null): void } {
+  let snapping = false;
+  const t0 = performance.now();
+  return {
+    onCounters(bytes) {
+      const layout = ctx.profile as ProfileLayout | undefined;
+      if (!layout) return;
+      const secs = ((performance.now() - t0) / 1000).toFixed(1);
+      ctx.setProfile(readProfile(layout, bytes), `${ctx.project.id}, ${snapping ? `a snapshot after ${secs} s` : `the whole run (${secs} s)`}, ${layout.mode}`);
+      snapping = false;
+    },
+    snapshot(w) {
+      if (!w || !ctx.profile) return;
+      snapping = true;
+      w.postMessage({ snapshot: true });
+    },
+  };
+}
+
 function workerRun(code: RunnerCode, ctx: RunContext, start: Omit<RunStart, 'wasm'>, onReady?: (w: Worker) => void): RunSession {
+  const prof = profileFrom(ctx);
   let resolve!: (c: number | null) => void;
   const done = new Promise<number | null>(r => (resolve = r));
   let worker: Worker | null = null;
@@ -28,8 +54,9 @@ function workerRun(code: RunnerCode, ctx: RunContext, start: Omit<RunStart, 'was
     if (finished) return;
     worker = new Worker(url);
     worker.onmessage = (e: MessageEvent) => {
-      const m = e.data as { out?: number; text?: string; exit?: number; ready?: boolean };
-      if (m.out !== undefined) ctx.term.write(m.text ?? '', m.out === 2 ? 'err' : 'out');
+      const m = e.data as { out?: number; text?: string; exit?: number; ready?: boolean; counters?: Uint8Array };
+      if (m.counters) prof.onCounters(m.counters);
+      else if (m.out !== undefined) ctx.term.write(m.text ?? '', m.out === 2 ? 'err' : 'out');
       else if (m.exit !== undefined) finish(m.exit);
       else if (m.ready) onReady?.(worker!);
     };
@@ -38,9 +65,15 @@ function workerRun(code: RunnerCode, ctx: RunContext, start: Omit<RunStart, 'was
       finish(1);
     };
     const wasm = ctx.wasm.slice();
-    worker.postMessage({ ...start, wasm } satisfies RunStart, [wasm.buffer]);
+    worker.postMessage({ ...start, wasm, profile: ctx.profile as ProfileLayout | undefined } satisfies RunStart, [wasm.buffer]);
   });
-  return { stop: () => finish(null), done };
+  // Stop: a profiled program's counters first (a worker that is busy does not answer: then they are lost)
+  const stop = () => {
+    if (!ctx.profile || !worker) return finish(null);
+    prof.snapshot(worker);
+    setTimeout(() => finish(null), 300);
+  };
+  return { stop, done, ...(ctx.profile ? { snapshot: () => prof.snapshot(worker) } : {}) };
 }
 
 /** the run configuration's files: project files, by the name the program opens them as */
@@ -79,7 +112,7 @@ export function runners(code: RunnerCode): Record<string, Runner> {
         });
       },
     },
-    doom: { title: 'Doom in a canvas (arrows, Ctrl fires, Space opens, Enter, Escape)', start: startDoom },
+    doom: { title: 'Doom in a canvas (arrows, Ctrl fires, Space opens, Enter, Escape)', start: ctx => startDoom(ctx, code) },
   };
 }
 
@@ -104,120 +137,212 @@ const doomKey = (e: KeyboardEvent): number | undefined => KEYS[e.key] ?? (e.key.
 
 /** what the page shows of a running Doom, and what a test reads (window.doom) */
 export interface DoomState {
+  /** frames Doom drew; the FNV-1a hash of the last one shown (every frame in play; a timedemo shows 60 a second), its gametic */
   frames: number;
   hash: number;
   tics: number;
   exited: number | null;
+  /** a little of the game, as the worker last reported it (doom_state) */
   game?: () => Record<string, number>;
+  /** the HUD's numbers over the last second */
+  perf?: DoomPerf;
+  /** a timedemo's result: frames and ms of Doom's loop */
+  timedemoMs?: number;
 }
 
-async function startDoom(ctx: RunContext): Promise<RunSession> {
+/** the performance HUD's numbers, over the last window (about a second) */
+export interface DoomPerf {
+  /** frames shown on the canvas per second, frames Doom drew per second, Doom's tics per second (35 is real time) */
+  fps: number;
+  drawn: number;
+  tics: number;
+  /** ms per drawn frame: Doom's own work in Wasm, converting the frame through the palette (in the worker), waiting
+   * inside Doom's loop (sleep_ms), putImageData on the page; idle: the rest of the frame's time (1000 / drawn) */
+  game: number;
+  convert: number;
+  wait: number;
+  put: number;
+  idle: number;
+  /** frames drawn but not shown (no buffer free in the worker, or replaced before the page's next animation frame) */
+  dropped: number;
+  /** the page's animation frames per second; the longest single run of Doom's loop (ms) */
+  raf: number;
+  maxLoop: number;
+}
+
+/** -timedemo in the run's arguments */
+const isTimedemo = (args: string[]): boolean => args.includes('-timedemo');
+
+async function startDoom(ctx: RunContext, code: RunnerCode): Promise<RunSession> {
   const wads = Object.keys(ctx.spec.external);
   const files: Record<string, Uint8Array | string> = { ...runFiles(ctx) };
   for (const name of wads) {
     ctx.term.write(`loading ${name}…\n`, 'note');
-    files[name] = await ctx.external(name);
+    files[name] = (await ctx.external(name)).slice();
   }
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'position: relative; width: 100%; max-width: 960px;';
   const canvas = document.createElement('canvas');
   canvas.tabIndex = 0;
-  ctx.screen.appendChild(canvas);
-  const c2d = canvas.getContext('2d')!;
-  let image: ImageData | null = null;
-  const palette = new Uint32Array(256);
-  const keys: number[] = [];
+  canvas.style.maxWidth = 'none';
+  wrap.appendChild(canvas);
+  const hud = document.createElement('pre');
+  hud.className = 'doomhud';
+  hud.style.cssText = 'position: absolute; left: 6px; top: 6px; margin: 0; padding: 4px 6px; font: 11px/1.35 ui-monospace, monospace; color: #e8e8e8; background: rgba(0,0,0,.62); pointer-events: none; white-space: pre;';
+  const toggle = document.createElement('button');
+  toggle.className = 'btn sm';
+  toggle.textContent = 'perf';
+  toggle.title = 'the performance overlay (fps, ms per frame)';
+  toggle.style.cssText = 'position: absolute; right: 6px; top: 6px; opacity: .75;';
+  let showHud = localStorage.getItem('ctk-doom-hud') !== 'off';
+  hud.hidden = !showHud;
+  toggle.onclick = () => {
+    showHud = !showHud;
+    hud.hidden = !showHud;
+    localStorage.setItem('ctk-doom-hud', showHud ? 'on' : 'off');
+    canvas.focus();
+  };
+  wrap.append(hud, toggle);
+  ctx.screen.appendChild(wrap);
+  const c2d = canvas.getContext('2d', { alpha: false })!;
+  const timedemo = isTimedemo(ctx.spec.args);
+  const prof = profileFrom(ctx);
   const state: DoomState = { frames: 0, hash: 0, tics: 0, exited: null };
   (window as unknown as { doom: DoomState }).doom = state;
+  let game: Record<string, number> = {};
+  state.game = () => game;
+
+  const c = ctx.project.spec.compile;
+  const built = `${c.optimize ? 'optimizer on' : '-O0'} · ${c.target} ${(ctx.wasm.length / 1024).toFixed(0)} KiB · ${ctx.profile ? `profile ${(ctx.profile as ProfileLayout).mode}` : 'no profile'}${c.trace.length ? ` · trace ${c.trace.length > 3 ? c.trace.length + ' fns' : c.trace.join(',')}` : ''}`;
+
+  let resolve!: (c: number | null) => void;
+  const done = new Promise<number | null>(r => (resolve = r));
+  let stopped = false;
+  let worker: Worker | null = null;
+  // the frame the page shows at its next animation frame, and what it measured
+  let pending: { buf: ArrayBuffer; w: number; h: number } | null = null;
+  let shown = 0;
+  let dropped = 0;
+  let putMs = 0;
+  let rafs = 0;
+  let last: { at: number; s: DoomStats; shown: number; dropped: number; putMs: number; rafs: number } | null = null;
+  const giveBack = (buf: ArrayBuffer) => worker?.postMessage({ buffer: buf }, [buf]);
   const onKey = (pressed: boolean) => (e: KeyboardEvent) => {
     const k = doomKey(e);
     if (k === undefined) return;
     e.preventDefault();
     if (pressed && e.repeat) return;
-    keys.push((pressed ? 0x100 : 0) | k);
+    worker?.postMessage({ key: (pressed ? 0x100 : 0) | k });
   };
   const down = onKey(true);
   const up = onKey(false);
   canvas.addEventListener('keydown', down);
   canvas.addEventListener('keyup', up);
-  const td = new TextDecoder();
-  const host = wasiHost({
-    args: [ctx.project.id, ...ctx.spec.args],
-    env: [],
-    fs: memFS(files),
-    write: (fd, b) => ctx.term.write(td.decode(b), fd === 2 ? 'err' : 'out'),
-  });
-  let memory: WebAssembly.Memory | null = null;
-  const u8 = () => new Uint8Array(memory!.buffer);
-  const ctk_dg = {
-    init: (w: number, h: number) => {
-      canvas.width = w;
-      canvas.height = h;
-      image = c2d.createImageData(w, h);
-    },
-    set_palette: (ptr: number) => {
-      const c = new Uint32Array(memory!.buffer.slice(ptr >>> 0, (ptr >>> 0) + 1024));
-      for (let i = 0; i < 256; i++) {
-        const p = c[i]; // XRGB8888
-        palette[i] = (0xff000000 | ((p & 255) << 16) | (p & 0xff00) | ((p >>> 16) & 255)) >>> 0;
-      }
-    },
-    draw_frame: (ptr: number, w: number, h: number) => {
-      const px = new Uint8Array(memory!.buffer, ptr >>> 0, w * h);
-      const out = new Uint32Array(image!.data.buffer);
-      let hash = 0x811c9dc5;
-      for (let i = 0; i < w * h; i++) {
-        const p = px[i];
-        out[i] = palette[p];
-        hash = Math.imul(hash ^ p, 16777619) >>> 0;
-      }
-      c2d.putImageData(image!, 0, 0);
-      state.frames++;
-      state.hash = hash;
-    },
-    sleep_ms: () => {},
-    ticks_ms: () => Math.floor(performance.now()) >>> 0,
-    get_key: () => (keys.length ? keys.shift()! : -1),
-    set_title: () => {},
-  };
-  const { instance } = await WebAssembly.instantiate(ctx.wasm as Uint8Array<ArrayBuffer>, { wasi_snapshot_preview1: jsImports(host), ctk_dg } as unknown as WebAssembly.Imports);
-  memory = instance.exports.memory as WebAssembly.Memory;
-  host.bindBytes(u8);
-  const x = instance.exports as Record<string, (...a: number[]) => number>;
-  state.game = () => ({ gametic: x.doom_state(0), gamestate: x.doom_state(1), x: x.doom_state(2), y: x.doom_state(3), health: x.doom_state(5) });
-  let resolve!: (c: number | null) => void;
-  const done = new Promise<number | null>(r => (resolve = r));
-  let stopped = false;
-  const end = (c: number | null) => {
+  canvas.addEventListener('click', () => canvas.focus());
+  const end = (code: number | null) => {
     if (stopped) return;
     stopped = true;
-    state.exited = c;
+    state.exited = code;
+    worker?.terminate();
     canvas.removeEventListener('keydown', down);
     canvas.removeEventListener('keyup', up);
-    resolve(c);
+    resolve(code);
   };
-  const guard = (fn: () => void): boolean => {
-    try {
-      fn();
-      return true;
-    } catch (e) {
-      if (e instanceof WasiExit) end(e.code & 255);
-      else {
-        ctx.term.write(`wasm trap: ${(e as Error).message}\n`, 'err');
-        end(134);
-      }
-      return false;
+  const paint = () => {
+    if (stopped) return;
+    rafs++;
+    if (pending) {
+      const t0 = performance.now();
+      c2d.putImageData(new ImageData(new Uint8ClampedArray(pending.buf), pending.w, pending.h), 0, 0);
+      putMs += performance.now() - t0;
+      shown++;
+      giveBack(pending.buf);
+      pending = null;
     }
+    requestAnimationFrame(paint);
   };
-  if (guard(() => x.doom_start())) {
-    canvas.focus();
-    ctx.term.write('click the picture for the keyboard\n', 'note');
-    canvas.addEventListener('click', () => canvas.focus());
-    const loop = () => {
-      if (stopped) return;
-      if (!guard(() => x.doom_tick())) return;
-      state.tics = x.doom_state(0);
-      requestAnimationFrame(loop);
-    };
-    requestAnimationFrame(loop);
-  }
-  return { stop: () => end(null), done };
+  const report = (s: DoomStats) => {
+    const at = performance.now();
+    const cur = { at, s, shown, dropped, putMs, rafs };
+    if (last && s.t - last.s.t >= 900) {
+      const secs = (at - last.at) / 1000;
+      const wsecs = (s.t - last.s.t) / 1000;
+      const drawn = s.frames - last.s.frames;
+      const per = (x: number) => (drawn ? x / drawn : 0);
+      const loopMs = s.loopMs - last.s.loopMs;
+      const convert = per(s.convertMs - last.s.convertMs);
+      const wait = per(s.waitMs - last.s.waitMs);
+      const game = per(loopMs) - convert - wait;
+      const put = per(putMs - last.putMs);
+      const p: DoomPerf = {
+        fps: (shown - last.shown) / secs,
+        drawn: drawn / wsecs,
+        tics: (s.tic - last.s.tic) / wsecs,
+        game,
+        convert,
+        wait,
+        put,
+        idle: drawn ? Math.max(0, (wsecs * 1000) / drawn - game - convert - wait - put) : 0,
+        dropped: dropped - last.dropped + (drawn - (s.posted - last.s.posted)),
+        raf: (rafs - last.rafs) / secs,
+        maxLoop: s.maxLoopMs,
+      };
+      state.perf = p;
+      const f = (x: number) => x.toFixed(2).padStart(6);
+      hud.textContent =
+        `fps ${p.fps.toFixed(1)}  drawn ${p.drawn.toFixed(1)}/s  tics ${p.tics.toFixed(1)}/s (35)\n` +
+        `ms/frame game ${f(p.game)}  convert ${f(p.convert)}\n` +
+        `          put  ${f(p.put)}  wait    ${f(p.wait)}  idle ${f(p.idle)}\n` +
+        `dropped ${p.dropped}  raf ${p.raf.toFixed(0)}/s  longest loop ${p.maxLoop.toFixed(0)} ms\n` +
+        built;
+      last = cur;
+    } else if (!last) last = cur;
+  };
+  const url = await code();
+  if (stopped) return { stop: () => end(null), done };
+  worker = new Worker(url);
+  worker.onmessage = (e: MessageEvent) => {
+    const m = e.data as { out?: number; text?: string; exit?: number; doom?: string; w?: number; h?: number; frame?: ArrayBuffer; hash?: number; n?: number; stats?: DoomStats; timedemo?: { frames: number; ms: number; loopMs: number; convertMs: number; waitMs: number }; counters?: Uint8Array };
+    if (m.counters) prof.onCounters(m.counters);
+    else if (m.frame) {
+      if (pending) {
+        dropped++;
+        giveBack(pending.buf);
+      }
+      pending = { buf: m.frame, w: m.w!, h: m.h! };
+      state.frames = m.n!;
+      state.hash = m.hash!;
+    } else if (m.stats) {
+      game = m.stats.game;
+      state.tics = m.stats.tic;
+      state.frames = Math.max(state.frames, m.stats.frames);
+      report(m.stats);
+    } else if (m.doom === 'init') {
+      canvas.width = m.w!;
+      canvas.height = m.h!;
+      canvas.style.aspectRatio = `${m.w} / ${m.h}`;
+    } else if (m.timedemo) {
+      const t = m.timedemo;
+      state.timedemoMs = t.ms;
+      const per = (x: number) => (x / t.frames).toFixed(3);
+      ctx.term.write(`timedemo: ${t.frames} frames in ${t.ms.toFixed(0)} ms, ${((t.frames * 1000) / t.ms).toFixed(1)} frames/s; ms/frame: Doom ${per(t.loopMs - t.convertMs - t.waitMs)}, convert ${per(t.convertMs)}, wait ${per(t.waitMs)}\n`, 'note');
+    } else if (m.out !== undefined) ctx.term.write(m.text ?? '', m.out === 2 ? 'err' : 'out');
+    else if (m.exit !== undefined) end(m.exit);
+  };
+  worker.onerror = e => {
+    ctx.term.write(`runner: ${e.message}\n`, 'err');
+    end(1);
+  };
+  const wasm = ctx.wasm.slice();
+  const start: DoomStart = { mode: 'doom', wasm, args: [ctx.project.id, ...ctx.spec.args], stdin: '', files, timedemo, profile: ctx.profile as ProfileLayout | undefined };
+  worker.postMessage(start, [wasm.buffer, ...Object.values(files).flatMap(f => (typeof f === 'string' ? [] : [f.buffer as ArrayBuffer]))]);
+  canvas.focus();
+  ctx.term.write(timedemo ? 'timedemo: Doom runs as fast as it can\n' : 'click the picture for the keyboard; "perf" toggles the overlay\n', 'note');
+  requestAnimationFrame(paint);
+  const stop = () => {
+    if (!ctx.profile || !worker) return end(null);
+    prof.snapshot(worker);
+    setTimeout(() => end(null), 300);
+  };
+  return { stop, done, ...(ctx.profile ? { snapshot: () => prof.snapshot(worker) } : {}) };
 }

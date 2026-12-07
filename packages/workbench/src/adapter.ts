@@ -88,6 +88,18 @@ export interface CompileSummary {
   stats: Record<string, number>;
 }
 
+/**
+ * a profile of a run, as the Profile view shows it: what the compiled program counted (CompileSpec.profile) — calls of
+ * each function, its inclusive and self time (ns) when timed, each basic block's count and its source lines (`file:line`),
+ * and per source line its executions and its work (Σ count × values of its blocks). ctk-c's is mid's `Profile`.
+ */
+export interface RunProfile {
+  mode: string;
+  functions: { name: string; calls: number; inclNs?: number; selfNs?: number; loc?: string }[];
+  blocks: { fn: string; block: string; count: number; values: number; lines: string[] }[];
+  lines: { file: string; line: number; count: number; work: number }[];
+}
+
 export interface OutputResult {
   target: string;
   /** the listing: Wasm text, or assembly */
@@ -98,6 +110,8 @@ export interface OutputResult {
   ms: number;
   /** listing lines that begin a function, by name */
   index: Record<string, number>;
+  /** the program was compiled with profiling: what the front end's runners need to read its counters (opaque here) */
+  profile?: unknown;
 }
 
 export interface LineageRow {

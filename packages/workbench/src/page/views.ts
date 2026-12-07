@@ -131,7 +131,7 @@ export function makeViews(wb: Workbench): Record<string, View> {
           await p.write(path, path.endsWith('.c') ? '#include <stdio.h>\n\nint main(void) {\n  return 0;\n}\n' : '');
           newFile = null;
           S.edit = path;
-          S.stale = true;
+          S.rev.edit();
           wb.open('editor');
           wb.emit('files', 'editor');
           return;
@@ -170,11 +170,14 @@ export function makeViews(wb: Workbench): Record<string, View> {
       ta.addEventListener('input', () => {
         if (pre) pre.innerHTML = lines(ta.value);
         if (g) g.innerHTML = gut(ta.value);
+        // the in-memory file and the inputs' revision change at once, so a compile or Run right after typing uses the
+        // text as typed (PR #21 review); only saving to the browser's storage waits for a pause in typing
+        p.files.set(path, ta.value);
+        S.rev.edit();
         clearTimeout(timer);
         timer = setTimeout(
           guarded(async () => {
             await p.write(path, ta.value);
-            S.stale = true;
             el.querySelector('.ed-foot')!.innerHTML = '<b>saved</b> <span>in this browser; Compile (Ctrl+Enter) uses it</span>';
             wb.emit('files');
             wb.dock.refreshStrips();
@@ -196,7 +199,7 @@ export function makeViews(wb: Workbench): Record<string, View> {
           if (t.closest('[data-del]')) {
             await p.remove(path);
             S.edit = null;
-            S.stale = true;
+            S.rev.edit();
             toast(`Deleted ${path} (Reset in Projects brings a built-in project's files back)`);
             wb.emit('files', 'editor');
           } else if (t.closest('[data-revert]')) {
@@ -206,7 +209,7 @@ export function makeViews(wb: Workbench): Record<string, View> {
             await p.write(path, orig);
             delete p.record.files[path];
             await wb.cfg.projects._save(p.record);
-            S.stale = true;
+            S.rev.edit();
             wb.emit('files', 'editor');
           }
         }),
@@ -231,6 +234,7 @@ export function makeViews(wb: Workbench): Record<string, View> {
         <label>macros (-D NAME=VALUE), one a line<textarea name="defines" rows="${Math.min(8, Object.keys(c.defines).length + 1)}">${esc(kv(c.defines))}</textarea></label>
         <label>traced functions (their IR is kept after every pass; * for all, small programs only)<input class="filter" name="trace" value="${esc(c.trace.join(' '))}"></label>
         <label class="inline"><input type="checkbox" name="optimize" ${c.optimize ? 'checked' : ''}> the optimizer (off: -O0)</label>
+        <label>runtime profiling (counters the compiler adds after the optimizer; the Profile view shows them)<select name="profile">${[['', 'off'], ['calls', 'calls per function'], ['blocks', 'calls and basic blocks (hot lines)'], ['time', 'calls, blocks and time per function (slower)']].map(([v, t]) => `<option value="${v}" ${(c.profile ?? '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
         <label>the front end's options (JSON)<input class="filter mono" name="options" value="${esc(JSON.stringify(c.options))}"></label>
         <header><h2>Run</h2><span class="sub">runs as ${esc(r.kind)}</span></header>
         <label>arguments (space-separated)<input class="filter" name="args" value="${esc(r.args.join(' '))}"></label>
@@ -255,10 +259,10 @@ export function makeViews(wb: Workbench): Record<string, View> {
           throw new Error(`the options are not JSON: ${(err as Error).message}`);
         }
         await p.update({
-          compile: { ...c, sources: lines('sources'), include: lines('include'), defines, trace: val('trace').split(/[\s,]+/).filter(Boolean), optimize: el.querySelector<HTMLInputElement>('[name=optimize]')!.checked, options },
+          compile: { ...c, sources: lines('sources'), include: lines('include'), defines, trace: val('trace').split(/[\s,]+/).filter(Boolean), optimize: el.querySelector<HTMLInputElement>('[name=optimize]')!.checked, options, profile: el.querySelector<HTMLSelectElement>('[name=profile]')!.value },
           run: { ...r, args: val('args').split(/\s+/).filter(Boolean), stdin: val('stdin') },
         });
-        S.stale = true;
+        S.rev.edit();
         toast('Saved');
         wb.emit('settings', 'files');
         if (t.closest('[data-saverun]')) await wb.compile();
@@ -579,6 +583,8 @@ export function makeViews(wb: Workbench): Record<string, View> {
   // ---------- Run ----------
   let session: RunSession | null = null;
   let runHost: HTMLElement | null = null;
+  /** the project the Run view's screen and buttons were made for */
+  let hostProject: string | null = null;
   V.run = {
     title: 'Run',
     on: ['project', 'run'],
@@ -587,13 +593,14 @@ export function makeViews(wb: Workbench): Record<string, View> {
       const p = S.project!;
       const runner = wb.cfg.runners[p.spec.run.kind];
       // a running program keeps its screen: the view moves it into the new body
-      if (runHost && session && S.running === session) {
+      if (runHost && session && S.running === session && hostProject === p.id) {
         el.innerHTML = '';
         el.appendChild(runHost);
         return;
       }
       el.innerHTML = `<div class="tabbody col runview"><div class="toolbar"><button class="btn primary sm" data-run ${runner ? '' : 'disabled'}>Run</button><button class="btn sm" data-stop disabled>Stop</button><span class="dim">${runner ? esc(runner.title) : `no runner for ${esc(p.spec.run.kind)}`} · ${esc([p.id, ...p.spec.run.args].join(' '))}</span></div><div class="screen"></div><div class="termhost"></div></div>`;
       runHost = el.firstElementChild as HTMLElement;
+      hostProject = p.id;
       const host = runHost;
       const term = new Terminal(host.querySelector('.termhost')!);
       const screen = host.querySelector<HTMLElement>('.screen')!;
@@ -601,7 +608,14 @@ export function makeViews(wb: Workbench): Record<string, View> {
       const stopBtn = host.querySelector<HTMLButtonElement>('[data-stop]')!;
       runBtn.onclick = guarded(async () => {
         if (!runner) return;
-        session?.stop();
+        // the old session ends first: a profiled one waits for its counters (up to 300 ms), and its end must not reach
+        // the new session's terminal and Stop button (PR #24 review)
+        const old = session;
+        if (old) {
+          runBtn.disabled = true;
+          old.stop();
+          await old.done;
+        }
         term.clear();
         term.closePrompt();
         screen.innerHTML = '';
@@ -622,21 +636,111 @@ export function makeViews(wb: Workbench): Record<string, View> {
           screen,
           external: name => wb.external(name, p.spec.run.external[name] ?? name, (n, about) => askFile(screen, n, about)),
           log: (text, bad) => wb.log(bad ? 'error' : 'run', text),
+          profile: o.profile,
+          setProfile: (data, what) => {
+            S.profile = { data, what, at: Date.now(), project: p.id };
+            wb.emit('profile');
+          },
         });
         session = s;
         S.running = s;
+        wb.emit('profile');
         stopBtn.disabled = false;
         runBtn.disabled = false;
         runBtn.textContent = 'Run again';
         wb.log('run', `${p.id}: started`);
         s.done.then(code => {
           if (S.running === s) S.running = null;
+          wb.emit('profile');
+          wb.log('run', `${p.id}: ${code === null ? 'stopped' : `exited with ${code}`}`);
+          if (session !== s) return; // a newer run owns the terminal and the Stop button
           stopBtn.disabled = true;
           term.write(code === null ? '\n[stopped]\n' : `\n[exit ${code}]\n`, 'note');
-          wb.log('run', `${p.id}: ${code === null ? 'stopped' : `exited with ${code}`}`);
         });
       });
       stopBtn.onclick = () => session?.stop();
+    },
+  };
+
+  // ---------- Profile: what a profiled run counted ----------
+  let profTab: 'functions' | 'blocks' | 'lines' = 'functions';
+  V.profile = {
+    title: 'Profile',
+    on: ['profile', 'project', 'compile', 'settings', 'run'],
+    count: () => (S.profile && S.profile.project === S.project?.id ? S.profile.data.functions.length : ''),
+    render(el) {
+      if (!needProject(wb, el)) return;
+      const p = S.project!;
+      const mode = p.spec.compile.profile ?? '';
+      const prof = S.profile && S.profile.project === p.id ? S.profile : null;
+      const canSnap = !!S.running?.snapshot;
+      const head = `<div class="toolbar"><div class="seg sm">${(['functions', 'blocks', 'lines'] as const).map(t => `<button class="${t === profTab ? 'on' : ''}" data-ptab="${t}">${t}</button>`).join('')}</div><button class="btn sm" data-snap ${canSnap ? '' : 'disabled'} title="Read the running program's counters now">Snapshot</button><span class="sp"></span><span class="dim">${prof ? `${esc(prof.what)} · ${new Date(prof.at).toLocaleTimeString()}` : ''}</span></div>`;
+      if (!prof) {
+        el.innerHTML = `<div class="tabbody col">${head}<div class="scroll"><div class="doc"><p class="empty">${mode ? `This project is compiled with profiling (${esc(mode)}). Run it: its profile shows here when it ends${canSnap ? ', or now with Snapshot' : ' (or with Snapshot while it runs)'}.` : 'No profile yet. Turn on <b>runtime profiling</b> in Settings (calls; blocks for hot loops and lines; time for self and inclusive time), compile, and run.'}</p><p class="note">The compiler adds counters to the program after its optimizer, so the profile describes the optimized code. Each counter is a load, an add and a store; timing reads a clock twice per call and slows small functions much more than large ones.</p></div></div></div>`;
+      } else {
+        const d = prof.data;
+        const timed = d.functions.some(f => f.inclNs !== undefined);
+        const totalCalls = d.functions.reduce((n, f) => n + f.calls, 0);
+        const totalSelf = timed ? d.functions.reduce((n, f) => n + Math.max(0, f.selfNs ?? 0), 0) : 0;
+        const totalWork = d.lines.reduce((n, l) => n + l.work, 0) || 1;
+        const pct = (x: number, t: number) => (t ? ((100 * x) / t).toFixed(1) + '%' : '');
+        const msOf = (ns?: number) => (ns === undefined ? '' : (ns / 1e6).toFixed(3));
+        const traced = new Set(Object.keys(S.summary?.trace.functions ?? {}));
+        const fnCell = (f: string) => `<button class="link mono" data-pfn="${esc(f)}" title="${traced.has(f) ? 'its passes and IR' : 'its code in the output (trace it in Settings for its passes)'}">${esc(f)}</button>`;
+        const lineCell = (l: string) => {
+          const k = l.lastIndexOf(':');
+          return `<button class="link mono" data-pline="${esc(l)}">${esc(short(l.slice(0, k).replace(/^.*\//, ''), 28))}:${esc(l.slice(k + 1))}</button>`;
+        };
+        let table = '';
+        if (profTab === 'functions')
+          table = `<table class="rt"><tr><th>function</th><th class="num">calls</th>${timed ? '<th class="num">self ms</th><th class="num">self</th><th class="num">incl ms</th>' : '<th class="num">of calls</th>'}<th>source</th></tr>${d.functions
+            .slice(0, 300)
+            .map(f => `<tr><td>${fnCell(f.name)}</td><td class="num">${f.calls.toLocaleString('en')}</td>${timed ? `<td class="num">${msOf(f.selfNs)}</td><td class="num">${pct(Math.max(0, f.selfNs ?? 0), totalSelf)}</td><td class="num">${msOf(f.inclNs)}</td>` : `<td class="num">${pct(f.calls, totalCalls)}</td>`}<td>${f.loc ? lineCell(f.loc.replace(/:\d+$/, '')) : ''}</td></tr>`)
+            .join('')}</table>`;
+        else if (profTab === 'blocks')
+          table = d.blocks.length
+            ? `<table class="rt"><tr><th>function</th><th>block</th><th class="num">count</th><th class="num">values</th><th class="num">work</th><th>lines</th></tr>${d.blocks
+                .slice(0, 300)
+                .map(b => `<tr><td>${fnCell(b.fn)}</td><td class="mono">${esc(b.block)}</td><td class="num">${b.count.toLocaleString('en')}</td><td class="num">${b.values}</td><td class="num">${pct(b.count * b.values, totalWork)}</td><td>${b.lines.slice(0, 3).map(lineCell).join(' ')}</td></tr>`)
+                .join('')}</table>`
+            : '<p class="empty padded">No block counts: profile with blocks or time (Settings).</p>';
+        else
+          table = d.lines.length
+            ? `<table class="rt"><tr><th>line</th><th class="num">executions</th><th class="num">work</th><th class="num">of all</th></tr>${d.lines
+                .slice(0, 300)
+                .map(l => `<tr><td>${lineCell(`${l.file}:${l.line}`)}</td><td class="num">${l.count.toLocaleString('en')}</td><td class="num">${l.work.toLocaleString('en')}</td><td class="num barcell"><span class="bar" style="width:${((100 * l.work) / totalWork).toFixed(1)}%"></span>${pct(l.work, totalWork)}</td></tr>`)
+                .join('')}</table>`
+            : '<p class="empty padded">No line counts: profile with blocks or time (Settings).</p>';
+        el.innerHTML = `<div class="tabbody col">${head}<div class="scroll">${table}<p class="note padded">${d.functions.length} functions called, ${totalCalls.toLocaleString('en')} calls${timed ? `, ${(totalSelf / 1e6).toFixed(1)} ms of self time` : ''}. Work = count × the block's values (instructions in mid), a proxy for time. Inlined code counts in the function it was inlined into, and maps to the callee's lines.</p></div></div>`;
+      }
+      el.onclick = (e: MouseEvent) => {
+        const t = e.target as Element;
+        const tab = t.closest<HTMLElement>('[data-ptab]');
+        if (tab) {
+          profTab = tab.dataset.ptab as typeof profTab;
+          wb.emit('profile');
+          return;
+        }
+        if (t.closest('[data-snap]')) return void S.running?.snapshot?.();
+        const fn = t.closest<HTMLElement>('[data-pfn]')?.dataset.pfn;
+        if (fn) {
+          S.fn = fn;
+          if (traced(fn)) wb.open('passes');
+          else wb.open('output');
+          wb.emit('fn', 'step');
+          return;
+        }
+        const line = t.closest<HTMLElement>('[data-pline]')?.dataset.pline;
+        if (line) {
+          const k = line.lastIndexOf(':');
+          const file = line.slice(0, k).replace(/^\//, '');
+          S.file = file;
+          S.loc = { file, line: +line.slice(k + 1) };
+          wb.open('source');
+          wb.emit('source', 'loc');
+        }
+      };
+      const traced = (f: string) => !!S.summary?.trace.functions[f];
     },
   };
 

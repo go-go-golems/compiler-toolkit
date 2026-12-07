@@ -1,0 +1,45 @@
+gate affected: tree e85f63cdfbd5 (HEAD c7c2754); uu: 38 suites, bling: 5 suites; run perf-20261207-184701-ea34
+pass   uu     test/packages/mid                checks-off 60, checks-on 60  19 s
+pass   uu     test/packages/backend            checks-off 10, checks-on 10  6 s
+pass   uu     test/apps/c                      checks-off 217 (1 skipped), checks-on 217 (1 skipped)  5 min 17 s
+pass   uu     test/apps/wasm                   checks-off 255 (2 skipped), checks-on 255 (2 skipped)  2 min 21 s
+pass   uu     test/packages/workbench          checks-off 10, checks-on 10  4 s
+pass   uu     test/apps/workbench              checks-off 16, checks-on 16  4 min 49 s
+pass   uu     test/tools/bench                 checks-off 4  10 s
+pass   uu     spec/native                      v1 18830 (430 skipped), v2 52811 (1112 skipped)  2 min 14 s
+pass   uu     spec/native-checked              v1 18830 (430 skipped), v2 52811 (1112 skipped)  2 min 15 s
+pass   uu     spec/rt-native                   v1 18830 (430 skipped), v2 52811 (1112 skipped)  2 min 29 s
+pass   uu     corpus/c-testsuite/native        native 219 (1 known failures)  2 min 52 s
+pass   uu     corpus/torture/native            native 1518 (126 known failures, 57 skipped)  4 min 48 s
+pass   uu     libc-test/native                 native 120  4 min 47 s
+pass   uu     bench                            clang 13, clang-novec 13, gcc 13, ours 13, ours-checked 13, ours-novec 13, ours+simd 13, ours-checked+simd 13, ctkc 13, ctkc-checked 13, ours-rt 13, ours-rt+simd 13, ctkc-rt 13  5 min 20 s
+pass   uu     realworld/chibicc/native         chibicc/native 52, chibicc/ref 52  49 s
+pass   uu     realworld/cjson/native           cjson/native 22, cjson/ref 22  3 min 47 s
+pass   uu     realworld/coremark/native        coremark/native 5, coremark/ref 5  47 s
+pass   uu     realworld/doom/native            doom/native 8, doom/ref 9  1 min 49 s
+pass   uu     realworld/embench/native         embench/native 19, embench/ref 19  1 min 14 s
+pass   uu     realworld/lua/native             lua/native 8, lua/ref 5 (30 known failures)  3 min 22 s
+pass   uu     realworld/micropython/native     micropython/native 387 (4 known failures), micropython/ref 2 (389 known failures)  8 min 52 s
+pass   uu     realworld/quickjs/native         quickjs/native 8, quickjs/ref 8  3 min 26 s
+pass   uu     realworld/sqlite/native          sqlite/native 4, sqlite/ref 5  9 min 11 s
+pass   uu     realworld/xz/native              xz/native 20, xz/ref 4 (16 known failures)  10 min 14 s
+pass   uu     realworld/zlib/native            zlib/native 7, zlib/ref 7  2 min 05 s
+pass   uu     realworld/zstd/native            zstd/native 14, zstd/ref 14  12 min 14 s
+pass   uu     realworld-rt/chibicc/native      chibicc/native 52, chibicc/ref 52  51 s
+pass   uu     realworld-rt/cjson/native        cjson/native 22, cjson/ref 22  4 min 16 s
+pass   uu     realworld-rt/coremark/native     coremark/native 5, coremark/ref 5  55 s
+pass   uu     realworld-rt/doom/native         doom/native 8, doom/ref 9  1 min 49 s
+pass   uu     realworld-rt/embench/native      embench/native 19, embench/ref 19  1 min 17 s
+pass   uu     realworld-rt/lua/native          lua/native 8, lua/ref 5 (30 known failures)  3 min 51 s
+pass   uu     realworld-rt/micropython/native  micropython/native 387 (4 known failures), micropython/ref 2 (389 known failures)  9 min 28 s
+pass   uu     realworld-rt/quickjs/native      quickjs/native 8, quickjs/ref 8  3 min 27 s
+pass   uu     realworld-rt/sqlite/native       sqlite/native 4, sqlite/ref 5  10 min 20 s
+pass   uu     realworld-rt/xz/native           xz/native 20, xz/ref 4 (16 known failures)  24 min 03 s
+pass   uu     realworld-rt/zlib/native         zlib/native 7, zlib/ref 7  2 min 15 s
+pass   uu     realworld-rt/zstd/native         zstd/native 14, zstd/ref 14  11 min 45 s
+pass   bling  test/apps/wasm                   checks-off 257, checks-on 257  1 min 07 s
+pass   bling  spec/native                      v1 18830 (430 skipped), v2 52811 (1112 skipped)  39 s
+pass   bling  spec/native-checked              v1 18830 (430 skipped), v2 52811 (1112 skipped)  38 s
+pass   bling  spec/rt-native                   v1 18830 (430 skipped), v2 52811 (1112 skipped)  40 s
+pass   bling  bench                            clang 13, clang-novec 13, gcc 13, ours 13, ours-checked 13, ours-novec 13, ours+simd 13, ours-checked+simd 13, ctkc 13, ctkc-checked 13, ours-rt 13, ours-rt+simd 13, ctkc-rt 13  2 min 14 s
+gate affected: PASS: 43 jobs on uu, bling, 104 records, 435107 passed, 9315 skipped; 43 min 45 s; tree e85f63cdfbd5 (HEAD c7c2754)

@@ -451,3 +451,100 @@ then said "address code review issues"; both findings are fixed in 6bbb6cc.
 ### Remaining requirements and next action
 - Reply on the two review threads once the user says yes.
 - The vault report agent for PR #19 is running.
+
+## Step 10: PRs #20, #21 and #22; the instrumentation and profiling tickets; PR #21's review fixed
+
+**PRs:**
+- **PR #20** (CTK-025, the ctk-c README and the `apps/c/src` layout) opened and merged.
+- **PR #21** (CTK-026, the workbench) opened at the user's "ok, open PR". The coordinator docs branch rides along in it.
+- **PR #22** (CTK-023 and CTK-024 merged into `ctk-023-024/ladder`) opened. Its full gate failed only my own wrong minimum: apps/c 212, where uu skips one test, so 211. It was fixed in 3553905 and the suite re-run.
+
+**Tickets:**
+- **CTK-027** (pass instrumentation) from the user's "add a new ticket for instrumentation". Its design records that mid's passes are credited to "user".
+- **CTK-028** (Doom's speed in the workbench, and runtime profiling: `-fprofile`, a name section, native symbols) from "doom feels a bit slow ... can ctk add profiling instrumentation?". It was extended with the user's "it should be useful for native backends as well if possible".
+
+**The review:** the user then said "Address code review issues: https://github.com/go-go-golems/compiler-toolkit/pull/21". Three P2 findings, all fixed in 4db7041.
+
+### Evidence and commits
+- **The worker** transferred cached buffers. `test/worker.test.ts` failed before the fix with `DataCloneError: Cannot
+  transfer object of unsupported type`, and passes after.
+- **The editor** deferred both the file and the stale flag. The new smoke step "Run right after typing uses the edit"
+  printed `FAIL` on the old code (rebuilt and run), and `ok` after.
+- **The stale flag** was cleared by the compile's end. It is now `Revisions`, unit-tested in `test/revisions.test.ts`,
+  with a smoke step: "an edit made during a compile leaves the result stale", ok.
+- **Smoke** (served, `--skip sqlite,doom`): all passed. packages/workbench 10/10 and apps/workbench 16/16 in both
+  modes; tools/gate 32/32.
+
+### Noteworthy decisions or failures
+- **Gate:** the fixes touch only the two workbench workspaces, so I ran their tests and the smoke test, not the gate.
+- **The first old-code test run hung** instead of failing: the test's MessageChannel stayed open after the assertion.
+  I stopped it, restored the fixed file, and the test now closes its ports in `finally`.
+
+### Remaining requirements and next action
+- Replies on the three review threads, after the user's yes.
+- The vault reports for #21 and #22 are running.
+
+## Step 11: #22 merged; main into #21, the P1 gc-roots finding fixed; phase 4c started
+
+**Merges and answers:**
+- **The user** merged #22 ("sorry #22", correcting "Merged #21") and asked "what'se next, once it's merged?".
+- **#21 conflicted with main** in `apps/c/src/index.ts`. Git's recorded resolution from the docs branch's earlier merge kept both sides. The gc-roots pass now also reports a `gcroots` stage to the observe hook (6ca6eb5). The merged tree passed apps/c 212/212, packages/workbench 10/10 and apps/workbench 16/16, in both modes.
+- **The user pasted #22's P1 review finding:** a named collector small enough to inline disappears, and `-fgc-roots` then finds no call to it.
+  - **Fix (62c248b):** the collectors named in `-fgc-roots=` are marked `noinline` before optimizing, by mid's new `keepCollectorsCalled`.
+  - **Test:** a `WRAPPED_COLLECTOR` variant of the gc-roots test. It failed before the fix (`AssertionError`, the program printed "roots missed" instead of KEPT) and passes after. All six gc-roots tests pass.
+  - **The reply** is on the #22 thread.
+
+**Phase 4c:**
+- **The user:** "ok, schedule all these, i'm ging to run errands, you can work as you want, and merge PRs once you address their code review comments."
+- **Three agents started from main cd43b1d,** each in its own worktree and branch:
+  - `ctk-015-4c/inline-a64`: AArch64 timing, then `always_inline`;
+  - `ctk-015-4c/vectorize`;
+  - `ctk-015-4c/rv32-remat`, which includes a board session under the lease.
+- CTK-027 starts when #21 is merged, since it builds on the observe hooks and the workbench. CTK-028 is still running on `ctk-028/perf-profiling`.
+
+### Evidence and commits
+6ca6eb5 (merge), 62c248b (fix). The affected gate against main selects nearly every suite, since mid changed. That run is #21's gate, logged in `tools/gate/out/pr21-affected.log`.
+
+### Noteworthy decisions or failures
+- **Where the fix went:** into #21, because #22 was already merged and #21 was open anyway.
+- **An empty call:** a stray `gh api -X POST …/pulls/22/comments` with no body went out by mistake. It was rejected, and nothing was posted (the thread list shows only the bot's comment).
+
+### Remaining requirements and next action
+Merge #21 when the gate passes and no new review comments remain, then start CTK-027.
+
+Gate (added after the run): `gate affected: PASS: 53 jobs on uu, bling, 117 records, 435368 passed, 9316 skipped; 14 min 50 s; tree 883f2fc5b5d3 (HEAD 62c248b)`.
+
+## Step 12: #21, #24 and #25 merged; overtesting corrected; a Run-view bug found by the first full smoke run
+
+**Merges** (the user, at the start of this run: "ok, schedule all these, i'm ging to run errands, you can work as you want, and merge PRs once you address their code review comments"):
+- **#21 (the workbench), 0f36cec:** after main and the #22 gc-roots fix (62c248b) were merged in. Its gate: `gate affected: PASS: 53 jobs … tree 883f2fc5b5d3 (HEAD 62c248b)`.
+- **#24 (CTK-028), 9ebe938:** with fixes for the two P2 review findings and for two defects its vault report found (644352f), each with a test that fails before the fix. The user set the P1 aside: "not the P1 gate full test one, it's fine".
+- **#25 (CTK-027), ba6f512:** with main merged in (ae1a30e), and `-fprofile` made a toolkit module pass. Two P2 review findings were fixed (14af02f): fuel now counts at the start of each application, and trace compares prints at every step.
+
+**Overtesting.** The user asked "are we overtesting again?" and then "are we still overtesting? what's going on?".
+- **Cause:** three phase 4c agents, one future PR, each ran an `affected` gate that selected every suite, and CTK-027 ran one in the middle of its work. My briefs said "if affected selects everything, it is the gate", without saying "per PR, not per agent".
+- **Correction:** I told the agents to run targeted `--suites` runs only. The rule is saved in the how-work-is-gated memory.
+- **Contention on uu:** CTK-027's timing waited 50 minutes in uu's timing queue, and the uu half of the RV32 agent's gate waited 45 minutes for a slot. Both were cancelled.
+- **The user's question** "why does doom run the full gate?": its changes to native symbols and to the inliner reach every native program. It ran once, on its final tree.
+
+**A bug in main** found by the first full smoke run after merging #24 into #25:
+- **What failed:** "Doom runs: null". #24's profiled stop waits 300 ms, and opening another project in that window kept the old Run screen. Run then started SQLite's runner with Doom's Wasm: `cannot instantiate: Import #0 "ctk_dg"`.
+- **How it was missed:** my #24 smoke runs had all skipped Doom (`--skip doom`). The same smoke test against main failed the same way, which confirmed the cause.
+- **Fix:** 36ce1b7/58d9950. `openProject` awaits the running session, and the Run view reuses its screen only for its own project.
+
+**Transcripts:** the user asked for the transcripts of this work. Their index is `various/transcripts-index.md` (0cdc285): 110 transcripts, 88 of them about compiler-toolkit.
+
+### Evidence and commits
+- **Gate lines:**
+  - **#24:** `gate affected: PASS: 43 jobs … tree e85f63cdfbd5 (HEAD c7c2754)`.
+  - **#25:** `gate affected: PASS: 50 jobs … tree e39cb8f53b1d (HEAD c0be906)`.
+  - **After the merges and fixes:** package tests and the full served smoke test, listed in each PR body.
+- **Vault reports pushed:** #22 0308a6b, #21 c5db01d, #24 7af19b0, #25 5e36e16 (+874a4eb, cc95d3f).
+
+### Noteworthy decisions or failures
+- **Where fixes went:** the P1 fix from #22's review went into #21, because #22 was already merged. The Run-view fix went into #25, which needed it to pass.
+- **#25's fuel test** used `assert.notEqual`, which QuickJS's assert shim lacks: "not a function". It was replaced by `assert.ok`.
+
+### Remaining requirements and next action
+- **Phase 4c:** RV32 is done (Doom on the P4 12.46 → 12.21 ms, MicroPython +3% on x86-64 not explained). Vectorization and inline/AArch64 are still running; both were told to merge main (ba6f512).
+- **Then:** combine the three branches, run one full gate, and open the PR.

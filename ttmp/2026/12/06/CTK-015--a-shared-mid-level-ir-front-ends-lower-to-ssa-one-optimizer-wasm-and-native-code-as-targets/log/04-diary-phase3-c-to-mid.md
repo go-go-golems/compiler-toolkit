@@ -785,3 +785,157 @@ behaviour that mid's facts now expose; fix it, or justify it with evidence (e.g.
 
 ### Technical details
 - N/A
+
+## Step 11: Phase 2's final branch merged (8568802); the -rt builds and the real-world round trip on mid programs
+
+Phase 2 finished, and the coordinator asked for `ctk-015/p2-structurizer` at 8568802 to be merged at my next coherent
+point (phases 2 and 3 now go to main in one PR from this branch). Four files conflicted, all textual; two of phase 2's
+new gate features also had to learn that ctk-c's output is now a mid program rather than a Wasm binary. Script 08 was
+renumbered to 15, because phase 2's branch had used 08–14 meanwhile.
+
+### Prompt Context
+**User prompt (verbatim):** (the coordinator) "Phase 2 is finished. Merge `ctk-015/p2-structurizer` at 8568802 into
+your branch, at your next coherent point: don't abort jobs that are running on uu. … **Combined PR:** phases 2 and 3
+go into one PR from your branch, so your final report is the report for both."
+**Assistant interpretation:** merge now (my tree was committed and clean, the uu jobs run on their own copy), resolve,
+make phase 2's new gates work with phase 3's mid programs, re-gate the merged tree, and report on both phases.
+**Inferred user intent:** one branch that carries the structurizer and the C front end on mid, gated together.
+**Commit (code):** c953c9c — "Merge ctk-015/p2-structurizer at 8568802 (phase 2 finished) into ctk-015/p3-c-to-mid";
+b4d3722 — the script renumbered
+
+### What I did
+- Committed the refined liveness count of script 08 first (f21ab3b: a block parameter counts as live only when
+  something other than an edge to a dead parameter reads it, as regalloc.ts prunes the others).
+- `git merge --no-ff 8568802`: conflicts in `apps/wasm/src/index.ts` (both sides exported from pipeline.ts: kept
+  phase 2's longer list, `emitWasmFunction`, `WasmFuncStats`, the reducible exports), `packages/mid/src/index.ts`
+  (the file list: phase 2's ssa.ts line and my serial.ts line), `tools/bench/README.md` and `tools/bench/kernels.ts`
+  (phase 2's `-rt` builds against my `.mid` builds of ctk-c).
+- The `-rt` builds (`asBuilt` in kernels.ts): a Wasm module is round-tripped as before (Wasm → mid → Wasm); ctk-c's
+  program in mid is emitted as Wasm (`wasmBinary`, mid → Wasm), and the backend reads that Wasm. So `ctkc-rt` is the
+  gate of ctk-c's Wasm output on every kernel, on the host and on the P4 model.
+- The real-world `--roundtrip` (auto-merged, but it read `ctkc.wasm` as Wasm bytes, which is now a `.mid` file):
+  emits ctk-c's program as `ctkc.rt.wasm` with `wasmBinary(readProgram(…))`. `readProgram` (midfile.ts) now also reads
+  a `.wasm` path (decode, validate, translate), so the child runner of interp and rv32emu runs either.
+- Script 08-rv32-functions.ts → 15-rv32-functions.ts (phase 2 added 08-goto-heavy.ts … 14-lua-variants-timed.sh); it
+  now also reports the kinds of the values live through the busiest loop head. Earlier steps name it 08.
+- Local tests at `-j4` (`node --test --test-concurrency=4`, TAP), checks off and on: packages/mid 25/25 and 25/25,
+  apps/c 170/170 and 170/170, apps/wasm 262/262 and 262/262.
+- bling (`06-a64-suite.sh`, the merged tree): `ok npm-test: ℹ pass 262 ℹ fail 0 ℹ pass 262 ℹ fail 0`; spec-plain and
+  spec-checked `v1: 18830 passed, 0 failed … v2: 52811 passed, 0 failed`; bench-check ok.
+
+### Why
+- Phase 2's `-rt` builds were written when ctk-c produced Wasm; for a program that is already in mid, the meaningful
+  round trip is the Wasm output itself, which phase 3's brief requires anyway ("Wasm output via phase 2's structurizer").
+
+### What worked
+- The conflicts were all in export lists, README rows and one build function.
+
+### What didn't work
+- My first local test run printed no counts: `grep -E "^# (tests|pass|fail)"` against node's default spec reporter;
+  rerun with `--test-reporter=tap`. Killing the first run, `pkill -u $USER -f "mid-p3.*--test-concurrency=4"` inside
+  the new run's own command line matched that command itself and killed it (`failed with exit code 144`): the
+  self-matching pattern my notes warn about. Restarted without the pkill (no leftovers: `ps … | grep "[t]est-concurrency"`
+  printed nothing).
+
+### What I learned
+- N/A
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- `asBuilt` and the real-world `--roundtrip` change meaning for ctk-c: mid → Wasm rather than Wasm → mid → Wasm.
+
+### What should be done in the future
+- When the CTK-017 gate PR merges: port the rt-* spec engines, the `-rt` bench builds and the real-world
+  `--roundtrip` into `tools/gate/suites.ts` (coordinator's note).
+
+### Code review instructions
+- `git show <merge> -- tools/bench/kernels.ts apps/c/realworld/realworld.ts apps/c/src/midfile.ts`.
+
+### Technical details
+- N/A
+
+## Step 12: Sizes and live values at loop heads; a declaration without an initializer now defines its variable
+
+The size and liveness measurement (script 15, formerly 08) on uu showed this branch's luaV_execute at 33,580 bytes
+on RV32 (main 81,900; clang 41,812) and sqlite3VdbeExec at 76,480 (main 200,228; clang 129,780), but still with 59
+live block parameters at luaV_execute's outer loop head, against clang's 4. At mid level that head had 30 parameters,
+none redundant, fed by `f64.load`, `f64.convert_i64_s` and `f64.const`, 29 of each: Lua's arithmetic macros
+(`lua_Number n1; lua_Number n2; if (tonumberns(v1, n1) && …)`) declare variables in the loop body and assign them on
+one path only. The lowering wrote nothing at a declaration without an initializer, so on the unassigned path the SSA
+builder's lookup went back through the loop head and found the previous iteration's value: every such variable
+became a parameter of the loop head. C11 6.2.4p6 makes the value indeterminate "each time the declaration is
+reached", so the lowering now defines the variable as zero there.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1 (the brief asks to report "live values at loop head (CTK-014: 73 in
+luaV_execute vs clang's 4)").
+**Assistant interpretation:** measure, and where the lowering is the cause, fix it.
+**Inferred user intent:** the C front end on mid should not hand the backend more live values than C requires.
+**Commit (code):** 843edd1 — "CTK-015 phase 3: a declaration without an initializer defines its SSA variable (zero), so
+it is not carried around loops"
+
+### What I did
+- Script 15 now counts live parameters as the allocator sees them (a parameter only passed on to dead parameters is
+  dead), the values live through a head, redundant parameters (one value reaches them through chains of
+  parameters: Braun's §3.2 SCCs, which `SsaBuilder` does not remove), and the kinds of what is live at the busiest
+  head.
+- Measured on uu (`~/ctk-uu/mid3-measure/all.out`, kinds.out; main's builds from `~/ctk-uu/mid3-main-rw`, this
+  branch's from the db09b12 ladder; columns [preds, params, live params, live through, redundant]):
+  - luaV_execute: main 81,900 bytes, heads [104,0,0,1] [78,69,69,11] [9,73,73,8], spill 806 / reload 4411; this
+    branch (db09b12) 33,580 bytes, [3,59,59,19] [2,2,2,85], 547 / 1253; clang (lua-nothrow) 41,812 bytes, [78,4,4,6]
+    [33,1,1,8], busiest [3,2,2,15], 116 / 261. No redundant parameters anywhere.
+  - sqlite3VdbeExec: main 200,228 bytes, [156,98,98,14] [103,71,71,41] [92,102,102,11], 2506 / 9195; this branch
+    76,480 bytes, [105,9,9,3] [4,2,2,81] [2,1,1,85], busiest [2,2,2,89], 280 / 2006; clang 129,780 bytes,
+    [274,8,8,13] [134,7,7,3] [58,2,2,19], busiest [4,0,0,39], 110 / 3852.
+- A throwaway analysis at mid level (scratchpad `ana/heads.ts`) of the db09b12 Lua build: loop heads with 32, 31 and
+  30 parameters, 0 redundant; the sources of the 30 by kind `{"i32.load":47,"call":2,"i32.const":2,"ptr.fromint":1,
+  "ptr.add":73,"f64.load":29,"f64.convert_i64_s":29,"f64.const":29}`.
+- `decl()` in lower.ts: a declaration without an initializer of an SSA variable writes the type's zero (after
+  `ensureOpen()`, as other statements). Test "a variable declared without an initializer starts anew at its
+  declaration": fails without the fix (`✖ … ℹ fail 1`), passes with it. README, "Lowering to mid", says so.
+- Lua rebuilt locally with the fix (`realworld.ts build lua --programs lua --no-reference --offline`): at mid level the
+  biggest loop head has 3 parameters (was 32), 313 parameters in all (was 464). On RV32 (script 15, locally):
+  28,444 bytes (was 33,580), heads [3,1,1,19,0] [2,2,2,27,0], spill 56 / reload 174 (was 547 / 1253; clang 116 / 261).
+  What stays live through the busiest head is mostly `alui` (18 of 27): addresses the backend materializes once.
+- speedtest1 rebuilt the same way: sqlite3VdbeExec is unchanged by the fix (76,480 bytes, the same heads, 280 / 2006;
+  SQLite initializes its declarations). Its busiest head has 89 values live through it; a throwaway copy of script 15
+  (scratchpad `ana/15x.ts`, printing what each `alui` adds to) shows 67 of them are `alui` of `alui`: frame-slot
+  addresses (sp + frame offset + slot offset). The lowering makes each `stack.slot` once, in the entry block (a slot
+  op is the slot: issuing it again would make another), so every slot address is a value live through the whole
+  function, and the allocator keeps or spills it rather than recomputing it. Rematerializing such addresses (or
+  sinking them to their uses) is the backend's job: a note for phase 4.
+
+### Why
+- The brief names the live values at the loop head as the figure to report; this was the lowering's doing, not the
+  backend's, and C's own rule fixes it.
+
+### What worked
+- The fix is ten lines; the test pins it. apps/c 171/171 in both modes (`--test-concurrency=4`, TAP).
+
+### What didn't work
+- N/A
+
+### What I learned
+- main's tree code generator had the same shape (a Wasm local keeps its value around the loop, and the translator's
+  SSA sees it as loop-carried): CTK-014's 73 parameters at luaV_execute's head have this as one cause.
+
+### What was tricky to build
+- Telling dead parameters (passed only to other dead parameters, which the allocator prunes) from live ones; the first
+  version of the script counted all parameters.
+
+### What warrants a second pair of eyes
+- A program that reads a variable declared in a loop body before assigning it, expecting the previous iteration's
+  value, now reads zero. C does not promise that value (the object's lifetime starts anew each iteration); clang's
+  undef gives no promise either.
+
+### What should be done in the future
+- Phase 4: `SsaBuilder` has no removal of redundant parameter SCCs (Braun §3.2); none showed up in these two
+  functions, but irreducible or goto-heavy code can make them.
+
+### Code review instructions
+- `apps/c/src/lower.ts` `decl()`, the new test in `apps/c/test/compile.test.ts`.
+
+### Technical details
+- Script: `node --conditions=ctk-source --stack-size=4000 ttmp/…/scripts/15-rv32-functions.ts TREE FILE --names luaV_execute`.

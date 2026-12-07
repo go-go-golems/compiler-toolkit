@@ -4,8 +4,8 @@
 //   - bytes: the function's code in the assembled image (to the next symbol);
 //   - loop heads (targets of retreating edges in the block order, which is reverse postorder): the three with the most
 //     predecessors, and the one with the most values live at it, each as [predecessors, parameters, live parameters,
-//     values live through it (live into the head, not its parameters)]. live parameters + live through = the values
-//     live at the head. CTK-014 counted 73 block parameters at luaV_execute's dispatch head and 69 at its opcode loop's
+//     values live through it (live into the head, not its parameters), redundant live parameters (only one value
+//     reaches them through chains of parameters)]. live parameters + live through = the values live at the head. CTK-014 counted 73 block parameters at luaV_execute's dispatch head and 69 at its opcode loop's
 //     head, against clang's 4;
 //     For the busiest head, the kinds of the values live through it (machine IR kinds; "param" a block parameter);
 //   - spill and reload values after allocation.
@@ -76,7 +76,7 @@ for (const p of [nativeBases, nativeIvs, nativeAddresses, sink, schedule, wrapSp
 
 /**
  * the loop heads of f: the three with the most predecessors, and the one with the most values live at it, each as
- * [preds, params, live params, live through]. A parameter is live when something other than an edge to a dead
+ * [preds, params, live params, live through, redundant live params]. A parameter is live when something other than an edge to a dead
  * parameter reads it (the allocator prunes the others: regalloc.ts pruneParams); liveness counts an edge's argument as
  * a use only when the parameter it goes to is live.
  */
@@ -138,7 +138,30 @@ function heads(f: F): { byPreds: number[][]; mostLive: number[] | null; mostLive
           }
     }
   }
-  const row = (h: B) => [preds.get(h)!, h.params.length, h.params.filter(p => live.has(p)).length, liveIn.get(h)!.size];
+  // a redundant parameter: through the parameters it is passed from, transitively, only one value other than
+  // parameters reaches it (a cycle of copies the SSA builder's trivial-parameter removal leaves; Braun et al. §3.2)
+  const incoming = new Map<V, V[]>();
+  for (const t of terminators)
+    for (const e of t.edges!) e.args.forEach((a, i) => incoming.set(e.block.params[i], [...(incoming.get(e.block.params[i]) ?? []), a]));
+  const redundant = (p: V): boolean => {
+    const seen = new Set<V>([p]);
+    const outside = new Set<V>();
+    for (const work = [p]; work.length; )
+      for (const a of incoming.get(work.pop()!) ?? []) {
+        if (!isParam.has(a)) {
+          outside.add(a);
+          if (outside.size > 1) return false;
+        } else if (!seen.has(a)) {
+          seen.add(a);
+          work.push(a);
+        }
+      }
+    return true;
+  };
+  const row = (h: B) => {
+    const lp = h.params.filter(p => live.has(p));
+    return [preds.get(h)!, h.params.length, lp.length, liveIn.get(h)!.size, lp.filter(redundant).length];
+  };
   const hs = [...isHead];
   const rows = hs.map(row);
   const most = rows.length ? rows.reduce((a, b, i) => (b[2] + b[3] > rows[a][2] + rows[a][3] ? i : a), 0) : -1;

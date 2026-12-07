@@ -68,11 +68,13 @@ function minBytes(m: WasmModule): number {
 /** a module of mid (`m` describes everything around its code: types, imports, globals, memory, data, exports) */
 export function compileRv32Mid(m: WasmModule, ir: ModuleOf<MidIR>, opts: CompileRv32Options = {}, times: Record<string, number> = {}): CompiledRv32 {
   const features = opts.features ?? WASM2;
-  const lap = stopwatch(times);
+  const timer = stopwatch(times);
+  // each step a toolkit pass, lowering or stage, so the toolkit's instruments (tk.instrument) see them all
+  const lap = (stage: string) => timer(stage);
   ir.apply(legalizeMid);
   const prep = prepareRv32(ir, opts);
   lap('ir-passes');
-  const legal = legalize(ir, { verify: opts.verify ?? false });
+  const legal = tk.stage('legalize', () => legalize(ir, { verify: opts.verify ?? false }));
   afterLegalize(legal, opts);
   lap('legalize');
   const layout = layout32(m);
@@ -86,7 +88,7 @@ export function compileRv32Mid(m: WasmModule, ir: ModuleOf<MidIR>, opts: Compile
   if (opts.wrapSplit ?? opts.opt !== false) mir.apply(wrapSplit);
   if (opts.verify) mir.apply(tk.std.verifySSA);
   lap('select');
-  const out = emitModule(m, mir, layout, features, { rvc: opts.rvc, shareChecks: opts.shareChecks ?? opts.opt !== false });
-  lap('allocate+emit');
+  const out = tk.stage('allocate+emit', () => emitModule(m, mir, layout, features, { rvc: opts.rvc, shareChecks: opts.shareChecks ?? opts.opt !== false }), mir);
+  timer('allocate+emit');
   return { ...out, module: m, mir, times };
 }

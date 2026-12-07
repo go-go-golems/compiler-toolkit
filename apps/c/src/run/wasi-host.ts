@@ -10,6 +10,7 @@
 // them: an absolute path, or a `..` that would leave the directory the path starts from, is refused with
 // ENOTCAPABLE, so a program sees nothing but the MemFS. Without a MemFS there is no preopened directory.
 
+import type { Profile, ProfileLayout } from './profile.ts';
 import type { FuncType, ValType } from '@go-go-golems/ctk-mid';
 import type { Instance } from '@go-go-golems/ctk-wasm';
 
@@ -159,6 +160,9 @@ export interface WasiOptions {
   now?: (clock: number) => bigint;
   /** the file system the program sees, preopened as fd 3 named "/" (none when absent); it is changed in place */
   fs?: MemFS;
+  /** the program was compiled with -fprofile (program.profile): the engine gives it its clock and the result has the
+   *  profile (profile.ts) */
+  profile?: ProfileLayout;
 }
 
 export interface WasiHost {
@@ -168,6 +172,8 @@ export interface WasiHost {
   bind(inst: Instance): void;
   /** connect the host to a memory given as its bytes, for engines other than the interpreter (rv32emu.ts) */
   bindBytes(bytes: () => Uint8Array): void;
+  /** the memory it is connected to, as bytes */
+  memory(): Uint8Array;
 }
 
 const enc = new TextEncoder();
@@ -793,7 +799,7 @@ export function wasiHost(opts: WasiOptions): WasiHost {
     sock_send: { type: t([I, I, I, I, I], [I]), f: ([fd]) => [fds.has(n(fd)) ? ERRNO.notsock : ERRNO.badf] },
     sock_shutdown: { type: t([I, I], [I]), f: ([fd]) => [fds.has(n(fd)) ? ERRNO.notsock : ERRNO.badf] },
   };
-  return { funcs, bind: i => void (bytes = () => i.mem0().u8), bindBytes: b => void (bytes = b) };
+  return { funcs, bind: i => void (bytes = () => i.mem0().u8), bindBytes: b => void (bytes = b), memory: () => bytes!() };
 }
 
 /** the exit code of a program that trapped (as for SIGABRT), on every engine */
@@ -807,6 +813,8 @@ export interface WasiResult {
   /** what the program wrote to fd 1 and fd 2, as bytes decoded as Latin-1 (one char per byte), when collected */
   stdout: string;
   stderr: string;
+  /** with WasiOptions.profile: the counters at the end of the run */
+  profile?: Profile;
 }
 
 /**

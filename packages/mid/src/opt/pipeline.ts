@@ -17,7 +17,12 @@
 //
 // After it, a front end that knows its module's roots (exports, table) removes the functions nothing reaches any more
 // (dead.ts, removeDeadFunctions: ctk-c's static functions every call of which was inlined).
+//
+// Each pass is a toolkit pass (tk.pass) under its name, so provenance credits each change to the pass that made it, and
+// the toolkit's instruments see every pass on every function: tk.instruments.skip(OPT_PASSES' names) and only([lo, hi])
+// bisect a miscompile (ctk-c's CTK_OPT_SKIP and CTK_OPT_FUNCS), trace and time watch the optimizer (the workbench).
 
+import { tk } from '@go-go-golems/compiler-toolkit';
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 import type { MidIR } from '../ir.ts';
 import { simplifyFunction } from './simplify.ts';
@@ -38,43 +43,47 @@ export type { OptOptions } from './util.ts';
 /** the largest callee the optimizer inlines (values, after simplification) */
 export const OPT_MAX_CALLEE = 40;
 
-/** the passes optimizeMid runs, by the names OptOptions.skip takes */
+/** the passes optimizeMid runs, by name (what tk.instruments.skip takes, and what provenance and traces show) */
 export const OPT_PASSES = ['inline', 'tre', 'simplify', 'gvn', 'licm', 'idiom', 'promote', 'unswitch', 'sr'] as const;
 
 /**
- * Optimize a module of mid in place. For finding the pass and the function that miscompile a program, `opts.skip`
- * leaves passes out and `opts.functions` [lo, hi) runs gvn, licm, sr and the last simplify only on the module's functions
- * lo..hi-1 (with sr). ctk-c takes both as CompileOptions, which its node entry points fill from CTK_OPT_SKIP and
- * CTK_OPT_FUNCS; CTK-015's script 19 bisects with them.
+ * Optimize a module of mid in place: inline (each caller cleaned up after it: simplify, tre), then, on each function in
+ * turn, the per-function passes. Each is a toolkit pass under its name (OPT_PASSES). To find the pass and the function
+ * that miscompile a program, run it under tk.instruments.skip([...names]) and tk.instruments.only([lo, hi]) (ctk-c's
+ * CTK_OPT_SKIP and CTK_OPT_FUNCS; CTK-015's script 19 bisects with them). With inline skipped, each function is still
+ * cleaned up first.
  */
 export function optimizeMid(ir: ModuleOf<MidIR>, opts0: OptOptions = {}): void {
-  const skip = new Set(opts0.skip ?? []);
+  // the passes read opts when they run: opts.globals is set after inlining
   const opts: OptOptions = { ...opts0 };
-  const [lo, hi] = opts.functions ?? [0, Infinity];
-  const simplify = (f: AnyFn) => !skip.has('simplify') && simplifyFunction(f, opts);
-  const after = (f: AnyFn) => {
-    simplify(f);
-    if (!skip.has('tre') && treFunction(f)) simplify(f);
-  };
-  if (skip.has('inline')) for (const f of ir.fns as AnyFn[]) after(f);
-  else inlineCalls(ir, { selfLevels: 0, maxCallee: OPT_MAX_CALLEE, after: f => after(f as AnyFn) });
+  const fnPass = (name: string, f: (fn: AnyFn) => number | boolean) => tk.pass(name).run(fn => f(fn as unknown as AnyFn));
+  const simplify = fnPass('simplify', f => simplifyFunction(f, opts));
+  const tre = fnPass('tre', f => treFunction(f));
+  const gvn = fnPass('gvn', f => gvnFunction(f, opts));
+  const licm = fnPass('licm', f => licmFunction(f, opts));
+  const idiom = fnPass('idiom', f => idiomFunction(f, opts));
+  const promote = fnPass('promote', f => promoteFunction(f, opts));
+  const unswitch = fnPass('unswitch', f => unswitchFunction(f));
+  const sr = fnPass('sr', f => srFunction(f, opts));
+  const cleanup = tk.seq(simplify, tk.ifChanged(tre, simplify));
+  let inlined = false;
+  const inline = tk.pass('inline').module(m => {
+    inlined = true;
+    inlineCalls(m, { selfLevels: 0, maxCallee: OPT_MAX_CALLEE, after: f => void cleanup.applyTo(f) });
+  });
+  const perFunction = tk.seq(
+    gvn,
+    tk.ifChanged(licm, gvn),
+    tk.ifChanged(idiom, simplify),
+    tk.ifChanged(promote, tk.seq(simplify, gvn)),
+    tk.ifChanged(unswitch, tk.seq(simplify, gvn)),
+    tk.ifChanged(sr, gvn),
+    simplify,
+  );
+  ir.apply(inline);
+  if (!inlined) for (const f of ir.fns) cleanup.applyTo(f);
   // a whole program: which static objects' addresses escape, after inlining (alias.ts)
   const wp = opts.wholeProgram;
   if (wp) opts.globals = new GlobalEscapes(ir.fns as AnyFn[], wp.addressedInData, ir.meta as unknown as ModuleTypes, wp.tableFunctions);
-  (ir.fns as AnyFn[]).forEach((f, i) => {
-    if (i < lo || i >= hi) return;
-    if (!skip.has('gvn')) gvnFunction(f, opts);
-    if (!skip.has('licm') && licmFunction(f, opts) && !skip.has('gvn')) gvnFunction(f, opts);
-    if (!skip.has('idiom') && idiomFunction(f, opts)) simplify(f);
-    if (!skip.has('promote') && promoteFunction(f, opts)) {
-      simplify(f);
-      if (!skip.has('gvn')) gvnFunction(f, opts);
-    }
-    if (!skip.has('unswitch') && unswitchFunction(f)) {
-      simplify(f);
-      if (!skip.has('gvn')) gvnFunction(f, opts);
-    }
-    if (!skip.has('sr') && srFunction(f, opts) && !skip.has('gvn')) gvnFunction(f, opts);
-    simplify(f);
-  });
+  for (const f of ir.fns) perFunction.applyTo(f);
 }

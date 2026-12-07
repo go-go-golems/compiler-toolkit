@@ -100,9 +100,10 @@ export function prepare(fn: AnyFn): void {
 export function emitFunction(fn: AnyFn, opts: EmitOptions = {}): EmittedWasm {
   const params = (fn.meta.params ?? []) as ValType[];
   const results = (fn.meta.results ?? []) as ValType[];
-  prepare(fn);
-  const reducible = makeReducible(fn, opts.reducible);
-  splitCriticalEdges(fn);
+  // each step a toolkit stage on the function, so the toolkit's instruments (tk.instrument) see them
+  tk.stage('prepare', () => prepare(fn), fn);
+  const reducible = tk.stage('reducible', () => makeReducible(fn, opts.reducible), fn);
+  tk.stage('split-edges', () => splitCriticalEdges(fn), fn);
   const { stack, tee } = stackify(fn);
   const locals = assignLocals(fn, stack, params);
   const tree = structure({ fn, stack, tee, local: locals.of, results: results.length });

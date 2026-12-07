@@ -35,19 +35,19 @@ interface TestSpec {
 /** each workspace's own `npm test` (its type-check, then its tests in the checks modes its script runs), with
  * reporter.ts counting pass, fail and skip per `node --test` run: records `checks-off` and `checks-on` */
 const TESTS: TestSpec[] = [
-  { ws: 'packages/toolkit', expect: { 'checks-off': at(36), 'checks-on': at(36) } },
+  { ws: 'packages/toolkit', expect: { 'checks-off': at(51), 'checks-on': at(51) } },
   // CTK-015 phase 4a: the optimizer's tests (opt.test.ts) are here; phase 4b added 10, CTK-018 one
   { ws: 'packages/mid', expect: { 'checks-off': at(55), 'checks-on': at(55) } },
   { ws: 'packages/rv32', expect: { 'checks-off': at(43) } },
   // CTK-021: the backends of mid, out of apps/wasm; their tests that need no Wasm front end came with them
   // (rv32-riscv.test.ts's 6, a64.test.ts's 4 immediate tests)
-  { ws: 'packages/backend', expect: { 'checks-off': at(10), 'checks-on': at(10) } },
+  { ws: 'packages/backend', expect: { 'checks-off': at(12), 'checks-on': at(12) } },
   // CTK-015 phase 3 removed rules.test.ts (75 tests of the tree passes' rewrite rules) with the tree passes; their
   // successors on mid are tested in packages/mid
   // CTK-018: wasi-libc (tests of the archive, GNU C, the hosts with wasi-libc; the realworld test's reference); PR #16's
   // review (the compiler runs without node); CTK-019: Doom's SDL2 host (skipped without SDL2) and its V8 test; CTK-015 phase 4b: 2;
   // CTK-023: 3 (a function-like -D; manifest patches; a resumable decoder through the structurizer, natively)
-  { ws: 'apps/c', expect: { 'checks-off': at(211), 'checks-on': at(211) }, jobs: 4, minutes: 3, data: [WASI_LIBC, COMPILER_RT] },
+  { ws: 'apps/c', expect: { 'checks-off': at(218), 'checks-on': at(218) }, jobs: 4, minutes: 3, data: [WASI_LIBC, COMPILER_RT] },
   { ws: 'apps/query', expect: { 'checks-off': at(36), 'checks-on': at(4) } },
   { ws: 'apps/tensor', expect: { 'checks-on': at(31) }, minutes: 0.5 },
   { ws: 'apps/typed', expect: { 'checks-off': at(35) } },
@@ -57,6 +57,11 @@ const TESTS: TestSpec[] = [
   // AArch64 runs two more native tests than x86-64 does (the a64 backend's own, which need an AArch64 machine);
   // CTK-015 phase 4b added 5 (layout.test.ts); CTK-021 moved 10 to packages/backend
   { ws: 'apps/wasm', expect: { 'checks-off': byArch({ x64: 250, arm64: 252 }), 'checks-on': byArch({ x64: 250, arm64: 252 }) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 1 },
+  // CTK-026: the compiler workbench's shell (projects, the diff, the page's blobs and policy, the worker protocol) and
+  // ctk-c's workbench (tracing changes no output on any target, the browser's C library, the page's build); the page's
+  // build reads SQLite's and Doom's sources from the third-party cache
+  { ws: 'packages/workbench', expect: { 'checks-off': at(10), 'checks-on': at(10) } },
+  { ws: 'apps/workbench', expect: { 'checks-off': at(16), 'checks-on': at(16) }, minutes: 6, data: [WASI_LIBC, 'sqlite-3.54.1', 'doom-e257a09-freedoom-0.13.0'] },
   { ws: 'tools/bench', expect: { 'checks-off': at(4) } },
   { ws: 'tools/gate', expect: { 'checks-off': at(31) }, minutes: 0.5 }, // 32 in a git checkout; a gate's copy skips the one that reads git
 ];

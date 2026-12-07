@@ -16,7 +16,9 @@ import type { Token } from './front/lex.ts';
 import { link } from './link/link.ts';
 import type { LinkInput } from './link/link.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
-import { keepGcRoots, optimizeMid, removeDeadFunctions, verifyMid } from '@go-go-golems/ctk-mid';
+import type { Instrument, ModuleOf } from '@go-go-golems/compiler-toolkit';
+import { keepCollectorsCalled, keepGcRoots, optimizeMid, profileMid, removeDeadFunctions, verifyMid } from '@go-go-golems/ctk-mid';
+import type { MidIR, ProfileMode } from '@go-go-golems/ctk-mid';
 import { emitModule, encode } from '@go-go-golems/ctk-backend/wasm';
 import type { MidProgram } from './lower/lower.ts';
 import { selectMembers } from './link/archive.ts';
@@ -49,12 +51,17 @@ export interface CompileOptions {
   wrapv?: boolean;
   /** -fwrapv-pointer: pointer arithmetic wraps (no `inbounds` on it); off by default, as in GCC */
   wrapvPointer?: boolean;
-  /** mid's optimizer (@go-go-golems/ctk-mid's optimizeMid) on the lowered program: default on; false is -O0 */
+  /**
+   * mid's optimizer (@go-go-golems/ctk-mid's optimizeMid) on the lowered program: default on; false is -O0. To bisect a
+   * miscompile, compile under the toolkit's instruments (optimizerBisection below, tk.instruments.skip/only/fuel).
+   */
   optimize?: boolean;
-  /** for bisecting a miscompile: the optimizer's passes to leave out (`gvn`, `licm`, …; optimizeMid's `skip`) */
-  optimizeSkip?: string[];
-  /** for bisecting a miscompile: run the per-function passes only on the functions lo..hi-1 (optimizeMid's `functions`) */
-  optimizeFunctions?: [number, number];
+  /**
+   * -fprofile[=calls|blocks|time]: counters of calls (and blocks, and time) in the program's memory, added after the
+   * optimizer (@go-go-golems/ctk-mid's profileMid; `program.profile` says where they are). Off by default; without it
+   * nothing of the program changes.
+   */
+  profile?: ProfileMode;
   /**
    * -fgc-roots[=f,g]: roots for a conservative GC that scans the shadow stack (MicroPython's): before every call that
    * may reach one of the named collector functions (true: before every call), the values live across it are stored into
@@ -100,15 +107,23 @@ export function compile(source: string, path: string, opts: CompileOptions = {})
   return compileProgram([{ path, text: source }], opts);
 }
 
-/** the optimizer's bisection options from environment variables, for node entry points to pass on (the CLI, the
- * real-world harness, the corpora; CTK-015's script 19): CTK_OPT_SKIP=gvn,licm and CTK_OPT_FUNCS=lo-hi. The compiler
- * itself reads no environment, so it runs where there is no `process` (PR #16 review). */
-export function optimizerBisection(env: Record<string, string | undefined>): Pick<CompileOptions, 'optimizeSkip' | 'optimizeFunctions'> {
+/**
+ * the optimizer's bisection from environment variables, as instruments for node entry points to compile under
+ * (tk.instrument(optimizerBisection(process.env), () => compileProgram(…)): the CLI, the real-world harness, the
+ * corpora; CTK-015's script 19): CTK_OPT_SKIP=gvn,licm leaves those passes out (tk.instruments.skip), CTK_OPT_FUNCS=lo-hi
+ * runs the function passes only on the functions lo..hi-1 (tk.instruments.only), CTK_OPT_FUEL=n lets only the first n
+ * pass applications run (tk.instruments.fuel). The compiler itself reads no environment, so it runs where
+ * there is no `process` (PR #16 review).
+ */
+export function optimizerBisection(env: Record<string, string | undefined>): Instrument[] {
+  const out: Instrument[] = [];
+  const skip = env['CTK_OPT_SKIP']?.split(',').filter(Boolean);
+  if (skip?.length) out.push(tk.instruments.skip(skip));
   const funcs = env['CTK_OPT_FUNCS']?.split('-').map(Number);
-  return {
-    optimizeSkip: env['CTK_OPT_SKIP']?.split(','),
-    optimizeFunctions: funcs?.length === 2 && funcs.every(Number.isInteger) ? [funcs[0]!, funcs[1]!] : undefined,
-  };
+  if (funcs?.length === 2 && funcs.every(Number.isInteger)) out.push(tk.instruments.only([funcs[0]!, funcs[1]!]));
+  const fuel = env['CTK_OPT_FUEL'];
+  if (fuel !== undefined && fuel !== '' && Number.isInteger(Number(fuel))) out.push(tk.instruments.fuel(Number(fuel)));
+  return out;
 }
 
 /** one translation unit through the front end: preprocessed, parsed and analyzed */
@@ -120,14 +135,20 @@ interface FrontEnd {
 }
 
 function frontEnd(f: SourceFile, opts: CompileOptions, defines: Record<string, string>): FrontEnd {
-  const { tokens, files } = preprocess(f.text, f.path, { resolve: opts.resolve, defines, undefs: opts.undefs });
-  const ast = parse(tokens);
-  return { tokens, files, ast, unit: analyze(ast, { hosted: !!opts.libc }) };
+  const { tokens, files } = tk.stage('preprocess', () => preprocess(f.text, f.path, { resolve: opts.resolve, defines, undefs: opts.undefs }));
+  const ast = tk.stage('parse', () => parse(tokens));
+  const unit = tk.stage('analyze', () => analyze(ast, { hosted: !!opts.libc }));
+  return { tokens, files, ast, unit };
 }
 
 /**
  * compile translation units into one module, linked as a static linker would (link.ts), with the C library when
  * opts.libc is given. The result's tokens, files, ast and unit are the first unit's; `files` has every file read.
+ *
+ * Its steps, as the toolkit's instruments see them (tk.instrument: the compiler workbench traces and times them, the
+ * CLI's --time-passes and --verify-each): the stages 'preprocess', 'parse' and 'analyze' for each input, 'libc' (the
+ * library's members, front ends made), 'link', 'lower' (its result: the program's module of mid), the optimizer's passes
+ * (mid's OPT_PASSES: 'inline' on the module, the others on each function), and the module passes 'dead' and 'gcroots'.
  */
 export function compileProgram(inputs: SourceFile[], opts: CompileOptions = {}): CompileResult {
   if (!inputs.length) throw new CError(null, 'no input files');
@@ -138,35 +159,46 @@ export function compileProgram(inputs: SourceFile[], opts: CompileOptions = {}):
   const parts: LinkInput[] = users.map(u => ({ unit: u.unit, lib: false }));
   const files = new Map<string, string>();
   for (const u of users) for (const [p, t] of u.files) files.set(p, t);
-  if (lib) {
-    // the archive's members the program needs (each analyzed once per process: a unit is never modified by linking
-    // or code generation, so one analysis serves every program a process compiles)
-    const main = users.flatMap(u => u.unit.funcs).find(f => f.sym.name === 'main' && f.sym.linkage === 'external')?.sym ?? null;
-    for (const i of selectMembers(lib, users.map(u => u.unit), main)) {
-      const m = lib.member(i);
-      parts.push({ unit: m.unit, lib: true });
-      for (const [p, t] of m.files) files.set(p, t);
-    }
-  }
-  const prog = link(parts, { wasiMain: !!lib?.wasiMain });
+  if (lib)
+    tk.stage('libc', () => {
+      // the archive's members the program needs (each analyzed once per process: a unit is never modified by linking
+      // or code generation, so one analysis serves every program a process compiles)
+      const main = users.flatMap(u => u.unit.funcs).find(f => f.sym.name === 'main' && f.sym.linkage === 'external')?.sym ?? null;
+      for (const i of selectMembers(lib, users.map(u => u.unit), main)) {
+        const m = lib.member(i);
+        parts.push({ unit: m.unit, lib: true });
+        for (const [p, t] of m.files) files.set(p, t);
+      }
+    });
+  const prog = tk.stage('link', () => link(parts, { wasiMain: !!lib?.wasiMain }));
   const sources = new Map<string, string[]>();
   for (const [p, text] of files) sources.set(p, text.split('\n'));
-  const program = lower(prog, { stackSize: opts.stackSize, wrapv: opts.wrapv, wrapvPointer: opts.wrapvPointer, sources, exportMain: !hosted, allowUndefined: !hosted });
+  // the lowering, under its name: what it builds is 'lower''s (provenance), and instruments see the module it makes
+  let program!: Lowered;
+  tk.stage('lower', () => (program = lower(prog, { stackSize: opts.stackSize, wrapv: opts.wrapv, wrapvPointer: opts.wrapvPointer, sources, exportMain: !hosted, allowUndefined: !hosted })).ir);
   if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
+  // the named collectors stay calls through the optimizer, so the gc-roots pass finds them
+  if (Array.isArray(opts.gcRoots)) keepCollectorsCalled(program.ir, opts.gcRoots);
   if (opts.optimize !== false) {
     // C makes an access outside every object undefined, so an unused load may go; no object lies below the static
     // data (the stack and the heap are above it); the program is whole, so an object whose address the code never lets
     // escape is reached only at its own address (alias.ts)
     optimizeMid(program.ir, {
       memoryUB: true, lowestObject: DATA_BASE, wholeProgram: { addressedInData: program.addressedInData, tableFunctions: program.tableFunctions },
-      skip: opts.optimizeSkip, functions: opts.optimizeFunctions,
     });
     // the functions every call of which was inlined, and the others nothing reaches
-    removeDeadFunctions(program.module, program.ir);
+    program.ir.apply(tk.pass('dead').module(m => removeDeadFunctions(program.module, m as ModuleOf<MidIR>)));
     if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
   }
   if (opts.gcRoots) {
-    keepGcRoots(program.ir, { collectors: opts.gcRoots === true ? [] : opts.gcRoots });
+    const collectors = opts.gcRoots === true ? [] : opts.gcRoots;
+    program.ir.apply(tk.pass('gcroots').module(m => keepGcRoots(m as ModuleOf<MidIR>, { collectors })));
+    if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
+  }
+  if (opts.profile) {
+    const mode = opts.profile;
+    // a module pass, so instruments see it (and the workbench's trace shows the counters)
+    program.ir.apply(tk.pass('profile').module(m => void (program.profile = profileMid(m as ModuleOf<MidIR>, program.module, { mode }))));
     if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
   }
   const first = users[0];

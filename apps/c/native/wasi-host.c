@@ -18,6 +18,12 @@
 // engine reports the same outcome. Host functions check every pointer the module passes against its memory's size.
 //
 // Modelled on apps/wasm/src/native/host.c (the spec-test host): the same dlopen, descriptor and ctkw_* calls.
+//
+// More imports (CTK-019): a file linked with this one may define `ctkc_host_lookup`, which is asked first for every
+// import and returns a host function or null, and `ctkc_host_exit`, called by proc_exit before the process ends (weak
+// symbols: ctkc-wasi has neither). Doom's SDL2 host (ctkc-doom,
+// apps/c/realworld/doom/native/ctk_dg_sdl.c) provides the module `ctk_dg` that way; `ctkc_host_mem` and
+// `ctkc_host_instance` give it the module's memory and instance.
 
 #define _GNU_SOURCE
 #include "runtime.h"
@@ -78,6 +84,11 @@ static uint8_t *mem(uint32_t addr, uint64_t len) {
   if (!m || (uint64_t)addr + len > m->size) return 0;
   return m->base + addr;
 }
+
+uint8_t *ctkc_host_mem(uint32_t addr, uint64_t len) { return mem(addr, len); }
+ctkw_instance *ctkc_host_instance(void) { return inst; }
+extern ctkw_func *ctkc_host_lookup(const ctkw_import *im) __attribute__((weak));
+extern void ctkc_host_exit(int code) __attribute__((weak));
 
 static int put32(uint32_t addr, uint32_t v) {
   uint8_t *p = mem(addr, 4);
@@ -551,7 +562,10 @@ static int32_t fd_readdir(uint32_t fd, uint32_t buf, uint32_t len, uint64_t cook
   return put32(pused, used) ? W_SUCCESS : W_FAULT;
 }
 
-static void proc_exit(uint32_t code) { _exit((int)code); }
+static void proc_exit(uint32_t code) {
+  if (ctkc_host_exit) ctkc_host_exit((int)code);
+  _exit((int)code);
+}
 
 static int32_t clock_time_get(uint32_t id, uint64_t precision, uint32_t p) {
   (void)precision;
@@ -868,6 +882,10 @@ static host_func wasi[] = {
 
 static ctkw_func *lookup(const ctkw_import *im) {
   static const char W[] = "wasi_snapshot_preview1";
+  if (ctkc_host_lookup) {
+    ctkw_func *f = ctkc_host_lookup(im);
+    if (f) return f;
+  }
   if (im->kind != CTKW_FUNC || im->module_len != sizeof W - 1 || memcmp(im->module, W, sizeof W - 1)) return 0;
   for (size_t i = 0; i < sizeof wasi / sizeof *wasi; i++) {
     host_func *h = &wasi[i];

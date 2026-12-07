@@ -1,0 +1,547 @@
+{
+ "name": "doom",
+ "rung": 12,
+ "title": "Doom (doomgeneric) playing Freedoom's demos",
+ "version": "e257a09-freedoom-0.13.0",
+ "licence": "GPL-2.0 (doomgeneric, from Chocolate Doom); Freedoom's data BSD-3-Clause",
+ "homepage": "https://github.com/ozkl/doomgeneric",
+ "archives": [
+  {
+   "url": "https://github.com/ozkl/doomgeneric/archive/e257a09527062bfb986b6e5e0780839b6cbd5b71.tar.gz",
+   "sha256": "26f8f60daa6c6e4d3c01e5eac9fb700d592dede803d13ac848154ff356b2a2e7",
+   "file": "doomgeneric-e257a09.tar.gz"
+  },
+  {
+   "url": "https://github.com/freedoom/freedoom/releases/download/v0.13.0/freedoom-0.13.0.zip",
+   "sha256": "3f9b264f3e3ce503b4fb7f6bdcb1f419d93c7b546f4df3e874dd878db9688f59"
+  }
+ ],
+ "root": "",
+ "include": [
+  "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric"
+ ],
+ "defines": {
+  "DOOMGENERIC_RESX": "320",
+  "DOOMGENERIC_RESY": "200",
+  "NORMALUNIX": "1",
+  "LINUX": "1",
+  "_DEFAULT_SOURCE": "1"
+ },
+ "programs": [
+  {
+   "name": "doom",
+   "sources": [
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/dummy.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/am_map.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/doomdef.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/doomstat.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/dstrings.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/d_event.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/d_items.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/d_iwad.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/d_loop.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/d_main.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/d_mode.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/d_net.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/f_finale.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/f_wipe.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/g_game.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/hu_lib.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/hu_stuff.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/info.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/i_cdmus.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/i_endoom.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/i_joystick.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/i_scale.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/i_sound.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/i_system.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/i_timer.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/memio.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/m_argv.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/m_bbox.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/m_cheat.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/m_config.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/m_controls.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/m_fixed.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/m_menu.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/m_misc.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/m_random.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/p_ceilng.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/p_doors.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/p_enemy.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/p_floor.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/p_inter.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/p_lights.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/p_map.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/p_maputl.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/p_mobj.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/p_plats.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/p_pspr.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/p_saveg.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/p_setup.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/p_sight.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/p_spec.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/p_switch.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/p_telept.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/p_tick.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/p_user.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/r_bsp.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/r_data.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/r_draw.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/r_main.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/r_plane.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/r_segs.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/r_sky.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/r_things.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/sha1.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/sounds.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/statdump.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/st_lib.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/st_stuff.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/s_sound.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/tables.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/v_video.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/wi_stuff.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/w_checksum.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/w_file.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/w_main.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/w_wad.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/z_zone.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/w_file_stdc.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/i_input.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/i_video.c",
+    "0/doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71/doomgeneric/doomgeneric.c",
+    "ours:doomgeneric_ctk_headless.c"
+   ],
+   "runs": [
+    {
+     "name": "timedemo-freedoom1-demo1",
+     "args": [
+      "-iwad",
+      "freedoom1.wad",
+      "-timedemo",
+      "demo1",
+      "-nogui",
+      "-ctkskip",
+      "undefined.txt"
+     ],
+     "files": [
+      {
+       "from": "1/freedoom-0.13.0/freedoom1.wad",
+       "to": "freedoom1.wad"
+      },
+      {
+       "from": "ours:undefined/freedoom1-demo1.txt",
+       "to": "undefined.txt"
+      }
+     ],
+     "engines": [
+      "native",
+      "v8"
+     ],
+     "check": {
+      "exit": 255,
+      "stdoutContains": [
+       "final 7155 02d42f92"
+      ],
+      "stderrContains": [
+       "timed 7117 gametics in 7156 realtics (34.809250 fps)"
+      ],
+      "reference": true,
+      "ignoreLines": [
+       "^frame\\* ",
+       "^zone memory: "
+      ]
+     }
+    },
+    {
+     "name": "timedemo-freedoom1-demo2",
+     "args": [
+      "-iwad",
+      "freedoom1.wad",
+      "-timedemo",
+      "demo2",
+      "-nogui",
+      "-ctkskip",
+      "undefined.txt"
+     ],
+     "files": [
+      {
+       "from": "1/freedoom-0.13.0/freedoom1.wad",
+       "to": "freedoom1.wad"
+      },
+      {
+       "from": "ours:undefined/freedoom1-demo2.txt",
+       "to": "undefined.txt"
+      }
+     ],
+     "engines": [
+      "native",
+      "v8"
+     ],
+     "check": {
+      "exit": 255,
+      "stdoutContains": [
+       "final 7127 7dde899d"
+      ],
+      "stderrContains": [
+       "timed 7089 gametics in 7128 realtics (34.808502 fps)"
+      ],
+      "reference": true,
+      "ignoreLines": [
+       "^frame\\* ",
+       "^zone memory: "
+      ]
+     }
+    },
+    {
+     "name": "timedemo-freedoom1-demo3",
+     "args": [
+      "-iwad",
+      "freedoom1.wad",
+      "-timedemo",
+      "demo3",
+      "-nogui",
+      "-ctkskip",
+      "undefined.txt"
+     ],
+     "files": [
+      {
+       "from": "1/freedoom-0.13.0/freedoom1.wad",
+       "to": "freedoom1.wad"
+      },
+      {
+       "from": "ours:undefined/freedoom1-demo3.txt",
+       "to": "undefined.txt"
+      }
+     ],
+     "engines": [
+      "native",
+      "v8"
+     ],
+     "check": {
+      "exit": 255,
+      "stdoutContains": [
+       "final 6080 983ecf57"
+      ],
+      "stderrContains": [
+       "timed 6042 gametics in 6081 realtics (34.775532 fps)"
+      ],
+      "reference": true,
+      "ignoreLines": [
+       "^frame\\* ",
+       "^zone memory: "
+      ]
+     }
+    },
+    {
+     "name": "timedemo-freedoom1-demo4",
+     "args": [
+      "-iwad",
+      "freedoom1.wad",
+      "-timedemo",
+      "demo4",
+      "-nogui",
+      "-ctkskip",
+      "undefined.txt"
+     ],
+     "files": [
+      {
+       "from": "1/freedoom-0.13.0/freedoom1.wad",
+       "to": "freedoom1.wad"
+      },
+      {
+       "from": "ours:undefined/freedoom1-demo4.txt",
+       "to": "undefined.txt"
+      }
+     ],
+     "engines": [
+      "native",
+      "v8"
+     ],
+     "check": {
+      "exit": 255,
+      "stdoutContains": [
+       "final 3174 b9589880"
+      ],
+      "stderrContains": [
+       "timed 3136 gametics in 3175 realtics (34.570080 fps)"
+      ],
+      "reference": true,
+      "ignoreLines": [
+       "^frame\\* ",
+       "^zone memory: "
+      ]
+     }
+    },
+    {
+     "name": "timedemo-freedoom2-demo1",
+     "args": [
+      "-iwad",
+      "freedoom2.wad",
+      "-timedemo",
+      "demo1",
+      "-nogui",
+      "-ctkskip",
+      "undefined.txt"
+     ],
+     "files": [
+      {
+       "from": "1/freedoom-0.13.0/freedoom2.wad",
+       "to": "freedoom2.wad"
+      },
+      {
+       "from": "ours:undefined/freedoom2-demo1.txt",
+       "to": "undefined.txt"
+      }
+     ],
+     "engines": [
+      "native",
+      "v8"
+     ],
+     "check": {
+      "exit": 255,
+      "stdoutContains": [
+       "final 2702 a565931c"
+      ],
+      "stderrContains": [
+       "timed 2664 gametics in 2703 realtics (34.495007 fps)"
+      ],
+      "reference": true,
+      "ignoreLines": [
+       "^frame\\* ",
+       "^zone memory: "
+      ]
+     }
+    },
+    {
+     "name": "timedemo-freedoom2-demo2",
+     "args": [
+      "-iwad",
+      "freedoom2.wad",
+      "-timedemo",
+      "demo2",
+      "-nogui",
+      "-ctkskip",
+      "undefined.txt"
+     ],
+     "files": [
+      {
+       "from": "1/freedoom-0.13.0/freedoom2.wad",
+       "to": "freedoom2.wad"
+      },
+      {
+       "from": "ours:undefined/freedoom2-demo2.txt",
+       "to": "undefined.txt"
+      }
+     ],
+     "engines": [
+      "native",
+      "v8"
+     ],
+     "check": {
+      "exit": 255,
+      "stdoutContains": [
+       "final 5482 157cb595"
+      ],
+      "stderrContains": [
+       "timed 5444 gametics in 5483 realtics (34.751049 fps)"
+      ],
+      "reference": true,
+      "ignoreLines": [
+       "^frame\\* ",
+       "^zone memory: "
+      ]
+     }
+    },
+    {
+     "name": "timedemo-freedoom2-demo3",
+     "args": [
+      "-iwad",
+      "freedoom2.wad",
+      "-timedemo",
+      "demo3",
+      "-nogui",
+      "-ctkskip",
+      "undefined.txt"
+     ],
+     "files": [
+      {
+       "from": "1/freedoom-0.13.0/freedoom2.wad",
+       "to": "freedoom2.wad"
+      },
+      {
+       "from": "ours:undefined/freedoom2-demo3.txt",
+       "to": "undefined.txt"
+      }
+     ],
+     "engines": [
+      "native",
+      "v8"
+     ],
+     "check": {
+      "exit": 255,
+      "stdoutContains": [
+       "final 2781 f629b718"
+      ],
+      "stderrContains": [
+       "timed 2743 gametics in 2782 realtics (34.509346 fps)"
+      ],
+      "reference": true,
+      "ignoreLines": [
+       "^frame\\* ",
+       "^zone memory: "
+      ]
+     }
+    },
+    {
+     "name": "timedemo-freedoom2-demo4",
+     "args": [
+      "-iwad",
+      "freedoom2.wad",
+      "-timedemo",
+      "demo4",
+      "-nogui",
+      "-ctkskip",
+      "undefined.txt"
+     ],
+     "files": [
+      {
+       "from": "1/freedoom-0.13.0/freedoom2.wad",
+       "to": "freedoom2.wad"
+      },
+      {
+       "from": "ours:undefined/freedoom2-demo4.txt",
+       "to": "undefined.txt"
+      }
+     ],
+     "engines": [
+      "native",
+      "v8"
+     ],
+     "check": {
+      "exit": 255,
+      "stdoutContains": [
+       "final 4700 555c5364"
+      ],
+      "stderrContains": [
+       "timed 4662 gametics in 4701 realtics (34.709637 fps)"
+      ],
+      "reference": true,
+      "ignoreLines": [
+       "^frame\\* ",
+       "^zone memory: "
+      ]
+     }
+    },
+    {
+     "name": "timedemo-freedoom2-demo1-300",
+     "args": [
+      "-iwad",
+      "freedoom2.wad",
+      "-timedemo",
+      "demo1",
+      "-nogui",
+      "-ctkskip",
+      "undefined.txt",
+      "-ctkframes",
+      "300"
+     ],
+     "files": [
+      {
+       "from": "1/freedoom-0.13.0/freedoom2.wad",
+       "to": "freedoom2.wad"
+      },
+      {
+       "from": "ours:undefined/freedoom2-demo1.txt",
+       "to": "undefined.txt"
+      }
+     ],
+     "engines": [
+      "interp",
+      "rv32emu"
+     ],
+     "timeout": {
+      "interp": 1800000,
+      "rv32emu": 1800000
+     },
+     "rv32Steps": 100000000000,
+     "check": {
+      "exit": 0,
+      "stdoutContains": [
+       "digest 300 788f96db"
+      ],
+      "reference": true,
+      "ignoreLines": [
+       "^frame\\* ",
+       "^zone memory: "
+      ]
+     }
+    }
+   ],
+   "workload": {
+    "args": [
+     "-iwad",
+     "freedoom2.wad",
+     "-timedemo",
+     "demo1",
+     "-nogui",
+     "-ctkquiet",
+     "-ctkskip",
+     "undefined.txt"
+    ],
+    "files": [
+     {
+      "from": "1/freedoom-0.13.0/freedoom2.wad",
+      "to": "freedoom2.wad"
+     },
+     {
+      "from": "ours:undefined/freedoom2-demo1.txt",
+      "to": "undefined.txt"
+     }
+    ],
+    "check": {
+     "exit": 255,
+     "stdoutContains": [
+      "final 2702 a565931c"
+     ],
+     "stderrContains": [
+      "timed 2664 gametics in 2703 realtics (34.495007 fps)"
+     ]
+    },
+    "repeat": 5
+   }
+  }
+ ],
+ "notes": [
+  "Two pinned archives: doomgeneric at a fixed commit (the engine, Chocolate Doom's code with a six-function platform) and the Freedoom 0.13.0 release (its sha256 is the one in the release's signed CHECKSUM file). The WADs are game data: downloaded, never committed.",
+  "The sources are doomgeneric's Makefile's SRC_DOOM without doomgeneric_xlib.c, unchanged, plus our headless platform layer (ours:doomgeneric_ctk_headless.c): a hash of every frame, a running digest, a deterministic clock, no input. The 320x200 frame is not scaled (DOOMGENERIC_RESX/RESY).",
+  "The oracle (CTK-019 scripts/03-oracle.sh): gcc -O2 natively (LP64, glibc) with the same flags and the same layer; clang -O2 natively gives the same digests. Each run plays one of Freedoom's eight demos (vanilla v1.9 demos, which this engine plays) as a timedemo and must print the reference's `final FRAMES DIGEST` and its `timed ... (F fps)` line (stderr, through I_Error, exit 255).",
+  "The digest leaves out the frames listed in ours:undefined/IWAD-DEMO.txt (0.3-1.4% of each demo): frames drawn from memory Doom never defined, whose pixels depend on the memory layout, so that two correct builds disagree on them (gcc against clang -O2 natively, gcc under ASLR against itself, LP64 against ILP32, ctk-c against clang --target=wasm32). CTK-019's probe (scripts/02-overread-probe.c) finds them in an instrumented gcc build: R_DrawColumn reading past the end of a wall texture's or a sprite's lump or composite (its source index is (frac >> FRACBITS) & 127 whatever the texture's height), an index out of an array's bounds (r_segs.c:257, finetangent[4096], one past the table; UBSan), and composite textures whose holes keep whatever the zone held (the frames whose hashes change when every Z_Malloc block is filled with 0 or with 255). Every frame on which any two builds differed is in the list.",
+  "Native only by default (the user, 2026-12-07: \"native only by default\"); the eight timedemos also run on v8 (ctk-c's program emitted as Wasm, on node's WebAssembly) when asked for with --engines native,v8. The run timedemo-freedoom2-demo1-300 is for the interpreter and rv32emu when asked for (--engines interp,rv32emu): 300 frames, since the whole demo takes about 50 minutes on the interpreter (1.1 s a frame) and 10 on rv32emu (0.2 s); its check is the reference's digest at frame 300."
+ ],
+ "flags": [
+  "-fwrapv",
+  "-fwrapv-pointer"
+ ],
+ "workarounds": [
+  {
+   "flag": "-fwrapv",
+   "what": "ctk-c compiles Doom with -fwrapv: signed arithmetic wraps (the gcc reference gets the same flag)",
+   "why": "p_mobj.c:833 and 702, `mobj->angle = ANG45 * (mthing->angle/45);` with ANG45 = 0x20000000 multiplies past INT_MAX for angles of 180 and more: mid's interpreter stopped with `UBError: i32.store: operand 1 is poison` (i32.mul nsw 536870912 * 6 in P_SpawnPlayer), and gcc's UBSan reports `p_mobj.c:833:25: runtime error: signed integer overflow: 6 * 536870912 cannot be represented in type 'int'`; also p_enemy.c:801 (`-2108807408 + -77594624`). Doom's angles are meant to wrap (angle_t is unsigned)."
+  },
+  {
+   "flag": "-fwrapv-pointer",
+   "what": "ctk-c compiles Doom with GCC's -fwrapv-pointer: pointer arithmetic wraps, no inbounds (the gcc reference gets it too; clang 18, the harness's reference, has no such flag)",
+   "why": "R_StoreWallRange (r_segs.c) sets `ds_p->sprtopclip = lastopening - start;` and `maskedtexturecol = lastopening - rw_x;`, pointers before the openings array that are only indexed from start (or rw_x) on: mid's interpreter stopped with `UBError: i32.store: operand 1 is poison` (ptr.add inbounds 286334 + -2 in R_StoreWallRange). C11 6.5.6p8; UBSan does not check it."
+  },
+  {
+   "what": "ours:doomgeneric_ctk_headless.c, exit functions: our platform layer registers two exit functions of its own (I_AtExit) once Doom has registered its own, so that they run first and end the program as Doom would (exit(-1) after I_Error, M_SaveDefaults and exit(0) after I_Quit)",
+   "why": "d_main.c registers `I_AtExit((atexit_func_t) G_CheckDemoStatus, true)`, a function returning boolean called through void (*)(void): clang's -fsanitize=function reports `i_system.c:400:13: runtime error: call to function G_CheckDemoStatus through pointer to incorrect function type 'void (*)(void)'`; native code survives it, WebAssembly's call_indirect traps (`wasm trap: indirect call type mismatch`, ctk-c's build and clang's wasm32 reference alike, after the timedemo's line). No compiler flag makes this call defined."
+  },
+  {
+   "what": "ours:doomgeneric_ctk_headless.c, I_VideoBuffer: our layer clears Doom's screen buffer before the first frame",
+   "why": "I_InitGraphics Z_Mallocs I_VideoBuffer without clearing it, and the timedemo's first screen wipe melts from it: its first 28 frames showed zone leftovers (texture bytes, zone headers with pointers), different from run to run of the same gcc build under ASLR"
+  }
+ ]
+}

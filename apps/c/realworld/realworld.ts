@@ -11,7 +11,8 @@
 //
 // A program's `workload` (its timed run) is timed by tools/bench (bench.ts run --workloads programs), not here.
 //
-//   --engines interp,native,rv32emu   the engines (default: native only)
+//   --engines interp,native,rv32emu,v8   the engines (default: native only; v8 runs ctk-c's program emitted as Wasm on
+//                      node's WebAssembly)
 //   --jobs N           child processes at a time (default 4, at most 4)
 //   --work DIR         builds, run directories, results.json and report.md (default apps/c/out/realworld)
 //   --no-reference     no reference build (no clang or rust-lld needed; checks that need it are skipped)
@@ -135,6 +136,15 @@ export async function campaign(o: CampaignOptions = {}): Promise<Results> {
         so = null;
       }
     }
+    // v8 runs the program as Wasm: emitted once (with --roundtrip it is already)
+    let v8: string | null = null;
+    if (b.res.ctkc.ok && engines.includes('v8')) {
+      if (b.res.ctkc.wasm!.endsWith('.wasm')) v8 = b.res.ctkc.wasm!;
+      else {
+        v8 = join(b.dir, 'ctkc.v8.wasm');
+        writeFileSync(v8, wasmBinary(readProgram(b.res.ctkc.wasm!)));
+      }
+    }
     // the reference runs natively too: clang's module through the same x86-64 backend and WASI host
     let refSo: string | null = null;
     if (b.res.ref?.ok) {
@@ -153,7 +163,7 @@ export async function campaign(o: CampaignOptions = {}): Promise<Results> {
       if (!b.res.ctkc.ok) return;
       for (const e of want) {
         if (e === 'native' && !so) continue;
-        tasks.push({ ...base, engine: e, module: e === 'native' ? so! : b.res.ctkc.wasm!, dir: join(b.dir, run.name, e) });
+        tasks.push({ ...base, engine: e, module: e === 'native' ? so! : e === 'v8' ? v8! : b.res.ctkc.wasm!, dir: join(b.dir, run.name, e) });
       }
     });
   }

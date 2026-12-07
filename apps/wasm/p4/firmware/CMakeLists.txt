@@ -28,7 +28,16 @@ if(P4_ENGINES)
   # WAMR's own ESP-IDF component (build-scripts/esp-idf/wamr) and ours for wasm3 (engines/wasm3).
   set(EXTRA_COMPONENT_DIRS "${WAMR_ROOT}/build-scripts/esp-idf" "${CMAKE_CURRENT_LIST_DIR}/engines")
 endif()
+# CTK-019: Doom's firmware is this one with the component in apps/c/realworld/doom/p4 (the PicoCalc's LCD, keyboard and
+# SD card, and the host module ctk_dg): idf.py -B build-doom -D P4_DOOM=1 -D P4_NATIVE_BENCH=OFF build
+if(P4_DOOM)
+  get_filename_component(P4_DOOM_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../c/realworld/doom/p4" ABSOLUTE)
+  list(APPEND EXTRA_COMPONENT_DIRS "${P4_DOOM_DIR}")
+endif()
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+if(P4_DOOM)
+  idf_build_set_property(P4_DOOM 1)
+endif()
 if(P4_ENGINES)
   # a build property, so that main/CMakeLists.txt sees it during IDF's early expansion (which runs in script mode,
   # without this project's cache variables) and lists wamr and wasm3 as requirements

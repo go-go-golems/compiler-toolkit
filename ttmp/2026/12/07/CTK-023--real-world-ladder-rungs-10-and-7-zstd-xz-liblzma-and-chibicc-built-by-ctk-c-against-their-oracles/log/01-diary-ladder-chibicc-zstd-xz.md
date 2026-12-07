@@ -488,3 +488,65 @@ The workloads are the timed part of each manifest (`tools/bench`'s programs).
 ### Technical details
 - `valgrind --tool=callgrind … apps/c/out/native/ctkc-wasi --dir D …/zbench/ctkc.so zbench 1024 1`, then
   `callgrind_annotate`.
+
+## Step 8: the first affected gate — realworld-rt/xz fails in the register allocator; merge of main (8ac0ded)
+
+`npm run gate -- affected --base 8bd378d` (run ladder-a-20261207-153446-409e, tree 6948fe5fd410, HEAD 68041e3): 29
+of 30 suites pass, among them the three new native suites and their round-trip twins for zstd and chibicc
+(`realworld/xz/native xz/native 20, xz/ref 4 (16 known failures)`, `realworld/zstd/native zstd/native 14, zstd/ref 14`,
+`realworld/chibicc/native chibicc/native 52, chibicc/ref 52`), and `test/apps/c: checks-off 201, checks-on 201`. One
+fails: `FAIL uu realworld-rt/xz/native xz/native 0, xz/ref 4 (16 known failures)` — every program's module through
+the structurizer (`--roundtrip`) fails to compile on the native engine with `lzma_decode: no register left for a value
+that cannot be spilled (%20633)`. Then the coordinator asked for a merge of origin/main (8ac0ded: PR #18, and PR #19,
+which moved apps/wasm's backends to packages/backend and added apps/gb).
+
+### Prompt Context
+**User prompt (verbatim):** (see Step 1); the coordinator: "Please merge `origin/main` (8ac0ded, PRs #18 and #19) into
+your branch at your next coherent point, before you go much further."
+**Assistant interpretation:** Fix the allocator failure properly (it is a backend bug, not xz's), with a test that
+fails without the fix; merge main first so the fix lands in packages/backend.
+**Inferred user intent:** The ladder's rungs pass on every path the gate runs; the branch stays mergeable.
+**Commit (code):** 9c34a92 — "CTK-023: apps/c's test count 201 (two new tests); diary steps 6-7"; 35e01c4 — the merge
+of origin/main (no conflicts; `npm install` after it).
+
+### What I did
+- Reproduced on the laptop: `realworld.ts run xz --roundtrip --programs xzfiles --no-reference`, then apps/c's
+  `compileNative` on `ctkc.rt.wasm`: the same error, in 43 s. Then with one translation unit: ctk-c -nostdlib of
+  `lzma_decoder.c` (with wasi-libc's headers by -I) and a main that takes `lzma_lzma_decoder_init`'s address: the same.
+- Instrumented the throw (not committed): the stuck values are reloads in one block, at the end of a jump to a loop
+  header whose parameters are all spilled already, `jump loop226()`. Its tail is a long run of `reload slot=A` …
+  `spill %r, B`: edge stores from slot to slot, where the store to B waits for a reload of B that comes later, which
+  waits for its own store, and so on. `relieve` moves a stuck reload's store up to the reload only when nothing
+  between reads or writes the store's slot, so it moved none; allocation failed in round 4. The trace with the fix
+  (below): `RELIEVE lzma_decode round 2 stuck 4050 spilledNodes 354`, then round 3 `stuck 18`, then success.
+- The fix (packages/backend/src/common/regalloc.ts, `relieve`): a stuck reload moves down instead, to just before its
+  first use, past values that do not write its own slot. A chain then becomes reload, store, reload, store; a cycle
+  keeps one value live. Only rounds that would fail run `relieve`, so every function that allocated before allocates
+  as it did.
+- A synthetic reproduction from C: a generated resumable decoder (a switch on the saved state into case labels inside
+  nested loops, as lzma_decode's resumable range coder is written) failed the same way on the first try (`run: no
+  register left for a value that cannot be spilled (%17892)`) and allocated with the fix.
+
+### What didn't work
+- Wasm-level generators (a loop permuting 40 locals, shift registers, nested joins with rotations, a loop around a
+  br_table state machine) never reached `relieve` at all: the failure needs the structurizer's output for an
+  irreducible C control flow.
+- `pkill -f native.test.ts` was refused by the permission classifier (it could match other agents' processes); I
+  stopped my own background tasks by id instead.
+
+- The test: the C program is the generator's output (CTK-023's `scripts/04-resumable-gen.py 1 24 60`), committed as
+  `apps/c/test/resumable/resumable.c` (Python's random, so the test does not regenerate it); `native.test.ts` compiles
+  it with ctk-c, through the structurizer (`wasmBinary`), with the native backend, runs it and expects `3943376666`,
+  which gcc -O2 and clang -O2 print (and gcc -O0 with -fsanitize=undefined,address, cleanly). Without the fix (an
+  environment switch, removed before the commit): `fail 1`, `Error: run: no register left for a value that cannot be
+  spilled (%17892)`; with it `pass 1` in 24 s. A TypeScript port of the generator (an LCG) gave programs that the
+  allocator handled or that took minutes to compile (seed 1 of 20 variables and 40 resume points: 117 s), so the
+  fixture is the Python one.
+- The sinking runs only in a `relieve` call that changed nothing else (`done ? [] : reloads`), so a round that
+  `relieve` could already help is handled exactly as before. lzma_decoder.c alone compiles with it (`ok`).
+- Commit 5f9895c — "backend regalloc: relieve moves a stuck reload down to its store when nothing else helps".
+  After the merge the backend is packages/backend: the fix is in `packages/backend/src/common/regalloc.ts`.
+
+### What warrants a second pair of eyes
+- Moving a reload down is legal only while no store to its slot is passed; spill slots belong to the allocator, so
+  nothing else (calls, memory accesses) writes them.

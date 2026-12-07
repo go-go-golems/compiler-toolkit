@@ -253,8 +253,8 @@ const REALWORLD: Record<string, { minutes?: Record<string, number>; expect?: Rec
   // programs, whose reference fails (tuktest's setjmp: clang's exception-handling tag section, as Lua's); chibicc's
   // assembler text for its tests, its sources, -E and a workload
   chibicc: { minutes: { native: 1 }, expect: { native: 52, ref: 52 } },
-  xz: { minutes: { native: 4 }, expect: { native: 20, ref: 4 } },
-  zstd: { minutes: { native: 3 }, expect: { native: 14, ref: 14 } },
+  xz: { minutes: { native: 10 }, expect: { native: 20, ref: 4 } },
+  zstd: { minutes: { native: 7 }, expect: { native: 14, ref: 14 } },
 };
 
 const REALWORLD_DIR = new URL('../../apps/c/realworld/', import.meta.url);

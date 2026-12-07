@@ -761,11 +761,6 @@ class FuncLower {
   // control flow
   declare jumps: { brk: Block; cont: Block | null; vla: number }[];
   /**
-   * the stack pointer saved where each enclosing block that declares a variable length array began: leaving the block
-   * (its end, a break or continue to a loop around it) sets it back, which frees the arrays. A goto out of such a block
-   * does not (the arrays are freed when the function returns)
-   */
-  /**
    * the variable length arrays in scope, outermost first: each declaration and the stack pointer before it. A block or
    * statement expression gives the stack back to that value where it ends, and so does break, continue or goto when it
    * leaves the declaration's scope (vlaScopes)
@@ -808,7 +803,8 @@ class FuncLower {
     this.frameLeaves = [];
     this.jumps = [];
     this.vla = [];
-    this.labelVla = vlaScopes(f.body);
+    // only a function with a variable length array has scopes to check
+    this.labelVla = f.locals.some(s => runtimeSized(s.type)) ? vlaScopes(f.body) : new Map();
     this.labels = new Map();
     this.caseBlocks = new Map();
     this.lateSeal = [];

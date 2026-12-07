@@ -57,3 +57,28 @@ test('semantic impact reaches transitive areas and event obligations',async()=>{
   assert.deepEqual(plan.areas,['source','consumer']);
   assert.deepEqual(plan.steps.map(s=>s.requests[0].id),['a','b','c']);
 });
+
+
+test('focused Node runner reports named tests and fails an empty selection',async()=>{
+  const {mkdtempSync,writeFileSync,readFileSync,rmSync}=await import('node:fs');
+  const {tmpdir}=await import('node:os');
+  const {join}=await import('node:path');
+  const {fileURLToPath}=await import('node:url');
+  const {spawnSync}=await import('node:child_process');
+  const dir=mkdtempSync(join(tmpdir(),'gate-plugin-test-'));
+  try {
+    const fixture=join(dir,'fixture.test.mjs'), records=join(dir,'records.json');
+    writeFileSync(fixture,"import test from 'node:test'; test('target',()=>{}); test('other',()=>{});");
+    const runner=fileURLToPath(new URL('../plugins/node-runner.mjs',import.meta.url));
+    const invoke=names=>spawnSync(process.execPath,[runner,'--records',records,'--file',fixture,'--names',names],{encoding:'utf8'});
+    const matched=invoke('^target$');
+    assert.equal(matched.status,0,matched.stderr);
+    let record=JSON.parse(readFileSync(records,'utf8')).records[0];
+    assert.equal(record.passed,1);
+    assert.equal(record.detail.tests[0].name,'target');
+    const missing=invoke('^does-not-exist$');
+    assert.notEqual(missing.status,0);
+    record=JSON.parse(readFileSync(records,'utf8')).records[0];
+    assert.equal(record.passed,0);
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+});

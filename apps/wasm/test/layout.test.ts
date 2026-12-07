@@ -1,7 +1,8 @@
 // Block layout (common/layout.ts): a loop whose back edge needs copies of its parameters gets the block with those
 // copies just before its header, so that an iteration takes one branch (to the copies, which fall into the header)
 // instead of two. Fibonacci's (a, b) = (b, a + b) is such a loop; its outcomes are compared with the reference
-// interpreter's, natively in both builds (differential.ts).
+// interpreter's, natively in both builds (differential.ts). A loop's first block is aligned to 16 bytes (CTK-015
+// phase 4b).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -42,3 +43,11 @@ test('layout: the back edge copies fall into the loop header', () => {
 });
 
 test('layout: same outcomes natively, both builds', () => scriptAgrees('layout', bytes, calls, reference));
+
+test('layout: the loop\'s first block is aligned', () => {
+  for (const checked of [false, true]) {
+    const asm = compileWasm(bytes, { checked, verify: true }).asm;
+    const fn = asm.slice(asm.indexOf('__ctkw_f0:'), asm.indexOf('ret', asm.indexOf('__ctkw_f0:')));
+    assert.match(fn, /\n  \.p2align 4\n\.L\w+:\n/, `an aligned block (${checked ? 'checked' : 'plain'}):\n${fn}`);
+  }
+});

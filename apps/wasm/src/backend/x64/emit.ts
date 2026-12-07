@@ -8,7 +8,7 @@ import { CTX, FUNC, TABLE, TRAP } from '../abi.ts';
 import type { Layout } from '../abi.ts';
 import { edgeCopyPlace, incomingEdges, sequentialize } from '../common/edges.ts';
 import type { Move } from '../common/edges.ts';
-import { layoutBlocks, layoutFrame } from '../common/layout.ts';
+import { layoutBlocks, layoutFrame, loopTops } from '../common/layout.ts';
 import { registerReads } from '../common/regalloc.ts';
 import { CALLEE_SAVED, LOAD_KINDS, STORE_KINDS, clsOf } from './ir.ts';
 import { SIMD_X64, simdInfo, simdMemory } from './simd.ts';
@@ -110,6 +110,8 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
   for (const b of [...forward.keys()]) if (forward.has(resolve(b))) forward.delete(resolve(b)); // a cycle of jumps stays
   const order = layoutBlocks(f, b => (b.terminator as V | null)?.kind === 'trapc').filter(b => !forward.has(b));
   const labels = new Map<AnyBlock, string>(order.map((b, i) => [b, `.L${sym}_${i}`]));
+  /** blocks that start a loop: aligned to 16 bytes, as clang does (common/layout.ts) */
+  const tops = loopTops(f, order);
   const lab = (b: AnyBlock): string => labels.get(resolve(b))!;
   const incoming = incomingEdges(f);
   const traps = new Set<number>();
@@ -173,6 +175,7 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
 
   order.forEach((blk, bi) => {
     const next = order[bi + 1];
+    if (tops.has(blk)) out.push('  .p2align 4');
     out.push(`${labels.get(blk)}:`);
     // copies of the edge into this block that go at its start
     const ins = incoming.get(blk)!;

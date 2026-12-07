@@ -34,7 +34,8 @@ export const OPT_PASSES = ['inline', 'tre', 'simplify', 'gvn', 'licm', 'sr'] as 
 /**
  * Optimize a module of mid in place. For finding the pass and the function that miscompile a program, `opts.skip`
  * leaves passes out and `opts.functions` [lo, hi) runs gvn, licm, sr and the last simplify only on the module's functions
- * lo..hi-1 (with sr; ctk-c takes both from CTK_OPT_SKIP and CTK_OPT_FUNCS; CTK-015's script 19 bisects with them).
+ * lo..hi-1 (with sr). ctk-c takes both as CompileOptions, which its node entry points fill from CTK_OPT_SKIP and
+ * CTK_OPT_FUNCS; CTK-015's script 19 bisects with them.
  */
 export function optimizeMid(ir: ModuleOf<MidIR>, opts: OptOptions = {}): void {
   const skip = new Set(opts.skip ?? []);

@@ -12,7 +12,7 @@ import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { promisify } from 'node:util';
-import { compileProgram, CError, decodeSource, writeProgram } from '../src/index.ts';
+import { compileProgram, CError, decodeSource, optimizerBisection, writeProgram } from '../src/index.ts';
 import { fileResolver, INCLUDE_DIR, LIBC_DIR, LIBC_INCLUDE, libcSources } from '../src/resolve.ts';
 import { expandSources, pathOf } from './manifest.ts';
 import type { ProgramSpec, Project } from './manifest.ts';
@@ -83,7 +83,7 @@ export function buildCtkc(p: Project, prog: ProgramSpec, out: string): BuildOut 
     const { include, defines, shared } = flags(p, prog);
     const r = compileProgram(
       files.map(f => ({ path: f, text: decodeSource(readFileSync(f)) })),
-      { resolve: fileResolver(include, { hosted: true }), libc: libcSources(), defines, stackSize: prog.stackSize, ...sharedOptions(shared) },
+      { resolve: fileResolver(include, { hosted: true }), libc: libcSources(), defines, stackSize: prog.stackSize, ...sharedOptions(shared), ...optimizerBisection(process.env) },
     );
     const ms = performance.now() - t0;
     let lines = 0;

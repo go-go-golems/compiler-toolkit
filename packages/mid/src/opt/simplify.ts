@@ -392,7 +392,9 @@ function arith(v: V): V | null {
       // (x + a) << k = (x << k) + (a << k) in wrapping arithmetic: constants outward, so addresses share a base
       if (ky !== null && x.kind === `${w}.add` && intOf(x.args[1] as V) !== null && x.uses.length === 1) {
         const b = B();
-        const s = ky % bits;
+        // the count as Wasm takes it, masked to [0, bits): a negative constant's remainder would shift the other way
+        // (PR #16 review)
+        const s = ky & (bits - 1n);
         return make(b, `${w}.add`, [make(b, k, [x.args[0] as V, intConst(b, w, s)]), intConst(b, w, intOf(x.args[1] as V)! << s)]);
       }
       return null;

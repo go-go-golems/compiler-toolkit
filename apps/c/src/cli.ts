@@ -31,7 +31,7 @@ import { loadDir, saveDir } from './memdir.ts';
 import type { WasiOptions } from './wasi.ts';
 import { runRv32Emu } from './rv32emu.ts';
 import { buildWasiHost, compileNative } from './native.ts';
-import { compileProgram, preprocessOnly, wasmBinary, CError } from './index.ts';
+import { compileProgram, optimizerBisection, preprocessOnly, wasmBinary, CError } from './index.ts';
 import type { CompileOptions } from './index.ts';
 import { decodeSource, preprocess } from './pp.ts';
 import { run } from './host.ts';
@@ -39,7 +39,7 @@ import { typeStr } from './types.ts';
 
 function main(argv0: string[]): number {
   let argv = argv0;
-  const opts: CompileOptions = {};
+  const opts: CompileOptions = { ...optimizerBisection(process.env) };
   const dirs: string[] = [];
   const defines: Record<string, string> = {};
   const undefs: string[] = [];

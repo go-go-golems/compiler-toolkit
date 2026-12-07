@@ -20,6 +20,18 @@ test('every test program lowers to valid SSA (tk.std.verifySSA)', () => {
   }
 });
 
+test('the compiler runs without node: no `process` global (PR #16 review)', () => {
+  const saved = Object.getOwnPropertyDescriptor(globalThis, 'process')!;
+  Object.defineProperty(globalThis, 'process', { value: undefined, configurable: true, writable: true });
+  let r: ReturnType<typeof c>;
+  try {
+    r = c('int main(void) { return 7; }');
+  } finally {
+    Object.defineProperty(globalThis, 'process', saved);
+  }
+  assert.equal(run(r.program).code, 7);
+});
+
 test('int main(void) { return 42; }', () => {
   assert.equal(run(c('int main(void) { return 42; }').program).code, 42);
 });

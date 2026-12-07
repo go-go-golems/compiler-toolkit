@@ -57,10 +57,10 @@ interface Fwd {
 }
 const COMMUTATIVE = /^(i32|i64)\.(add|mul|and|or|xor|eq|ne)$|^(f32|f64)\.(eq|ne)$/;
 
-const attrKey = (v: V): string => {
+const attrKey = (v: V, skip?: string): string => {
   let s = '';
   for (const n of v.op.attrNames as string[]) {
-    if (FACT_ATTRS.has(n) || n === 'align' || n === 'hint') continue;
+    if (FACT_ATTRS.has(n) || n === 'align' || n === 'hint' || n === skip) continue;
     const a = (v.attrs as Record<string, unknown>)[n];
     if (a === undefined) continue;
     s += `|${n}=${typeof a === 'bigint' ? `${a}n` : typeof a === 'object' ? JSON.stringify(a) : String(a)}`;
@@ -163,7 +163,10 @@ export function gvnFunction(fn: AnyFn): number {
         e = table.get(key);
         if (!e || e.erased) put(table, key, v);
       } else if (LOAD_KINDS.has(v.kind) && !v.attrs.volatile) {
-        const key = `${v.kind}|${(v.args[0] as V).id}|offset=${v.attrs.offset}`;
+        // the attributes that change what a load reads are part of its key: a SIMD load's shape and signedness (PR #16
+        // review: an unsigned load_extend took a signed one's value). A scalar load has none, so a store's forwarding
+        // entry, keyed by kind, address and offset alone, still finds it.
+        const key = `${v.kind}|${(v.args[0] as V).id}|offset=${v.attrs.offset}${attrKey(v, 'offset')}`;
         const acc = accessOf(v);
         const found = mem.get(key);
         if (found && valid(found, acc)) {

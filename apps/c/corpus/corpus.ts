@@ -28,7 +28,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { compileProgram, CError, decodeSource, wasmBinary } from '../src/index.ts';
+import { compileProgram, CError, decodeSource, optimizerBisection, wasmBinary } from '../src/index.ts';
 import { fileResolver, libcSources } from '../src/resolve.ts';
 import { buildWasiHost, NATIVE_OUT } from '../src/native.ts';
 import { memFS, runWasi } from '../src/wasi.ts';
@@ -141,7 +141,7 @@ export function compileAll(progs: Program[], work: string, opts: { defines?: Rec
     opts.progress?.(i);
     try {
       const defines = p.defines ? { ...opts.defines, ...p.defines } : opts.defines;
-      const r = compileProgram([{ path: p.file, text: decodeSource(readFileSync(p.file)) }], { resolve: resolveInc, libc, defines, stackSize: opts.stackSize, wrapv: p.wrapv });
+      const r = compileProgram([{ path: p.file, text: decodeSource(readFileSync(p.file)) }], { resolve: resolveInc, libc, defines, stackSize: opts.stackSize, wrapv: p.wrapv, ...optimizerBisection(process.env) });
       const file = join(work, `${p.name}.mid`);
       writeProgram(file, r.program);
       return { name: p.name, wasm: file, error: null };

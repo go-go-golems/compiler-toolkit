@@ -47,6 +47,10 @@ export interface CompileOptions {
   wrapvPointer?: boolean;
   /** mid's optimizer (@go-go-golems/ctk-mid's optimizeMid) on the lowered program: default on; false is -O0 */
   optimize?: boolean;
+  /** for bisecting a miscompile: the optimizer's passes to leave out (`gvn`, `licm`, …; optimizeMid's `skip`) */
+  optimizeSkip?: string[];
+  /** for bisecting a miscompile: run the per-function passes only on the functions lo..hi-1 (optimizeMid's `functions`) */
+  optimizeFunctions?: [number, number];
   /**
    * the C library's sources, compiled and linked with the program (hosted: `__STDC_HOSTED__` is 1, an undefined
    * function is an error, a program with `main` is a WASI command whose `_start` is in the library's `crt1.c`).
@@ -83,6 +87,17 @@ export function wasmBinary(p: MidProgram): Uint8Array {
 /** compile one translation unit (and the C library, if opts.libc); throws CError (with file:line:col) on the first error */
 export function compile(source: string, path: string, opts: CompileOptions = {}): CompileResult {
   return compileProgram([{ path, text: source }], opts);
+}
+
+/** the optimizer's bisection options from environment variables, for node entry points to pass on (the CLI, the
+ * real-world harness, the corpora; CTK-015's script 19): CTK_OPT_SKIP=gvn,licm and CTK_OPT_FUNCS=lo-hi. The compiler
+ * itself reads no environment, so it runs where there is no `process` (PR #16 review). */
+export function optimizerBisection(env: Record<string, string | undefined>): Pick<CompileOptions, 'optimizeSkip' | 'optimizeFunctions'> {
+  const funcs = env['CTK_OPT_FUNCS']?.split('-').map(Number);
+  return {
+    optimizeSkip: env['CTK_OPT_SKIP']?.split(','),
+    optimizeFunctions: funcs?.length === 2 && funcs.every(Number.isInteger) ? [funcs[0]!, funcs[1]!] : undefined,
+  };
 }
 
 /** one translation unit through the front end: preprocessed, parsed and analyzed */
@@ -136,15 +151,7 @@ export function compileProgram(inputs: SourceFile[], opts: CompileOptions = {}):
   if (opts.optimize !== false) {
     // C makes an access outside every object undefined, so an unused load may go; no object lies below the static
     // data (the stack and the heap are above it)
-    // (CTK_OPT_SKIP=gvn,licm and CTK_OPT_FUNCS=lo-hi narrow the optimizer down when a program is miscompiled)
-    const env = process.env;
-    const funcs = env['CTK_OPT_FUNCS']?.split('-').map(Number);
-    optimizeMid(program.ir, {
-      memoryUB: true,
-      lowestObject: DATA_BASE,
-      skip: env['CTK_OPT_SKIP']?.split(','),
-      functions: funcs?.length === 2 ? [funcs[0]!, funcs[1]!] : undefined,
-    });
+    optimizeMid(program.ir, { memoryUB: true, lowestObject: DATA_BASE, skip: opts.optimizeSkip, functions: opts.optimizeFunctions });
     // the functions every call of which was inlined, and the others nothing reaches
     removeDeadFunctions(program.module, program.ir);
     if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));

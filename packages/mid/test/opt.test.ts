@@ -146,6 +146,20 @@ test('simplify: rotates in their forms become rotl; a xor of shifts by a variabl
   assert.equal(count(fnOf(opt), 'i32.xor'), 1);
 });
 
+test('simplify: a shift by a negative constant count is masked as Wasm does, when constants move outward (PR #16 review)', () => {
+  const mod = module({
+    name: 'f', params: ['i32', 'i64'], results: ['i32', 'i64'],
+    body: (b, x, y) => {
+      // (x + 1) << -1 is (x + 1) << 31; (y + 3) << -60 is (y + 3) << 4
+      const r32 = b['i32.shl'](b['i32.add'](x, b['i32.const'](1)), b['i32.const'](-1));
+      const r64 = b['i64.shl'](b['i64.add'](y, b['i64.const'](3n)), b['i64.const'](-60n));
+      b.ret(r32, r64);
+    },
+  });
+  assert.deepEqual(outcome(mod, [2, 5n]), [-2147483648, '128n']);
+  differential(mod, ints.map(x => [x, BigInt(x)]), m => void simplifyFunction(m.fn('f') as any));
+});
+
 test('simplify: four byte loads of a word are one load, four byte stores one store; divisions by powers of two', () => {
   const mod = module({
     name: 'f', params: ['i32', 'i32'], results: ['i32', 'i32', 'i32', 'i32'],
@@ -419,6 +433,24 @@ test('gvn: reads of the stack pointer are not merged across the frame and its sl
 });
 
 // ------------------------------------------------------------------ licm
+
+test('gvn: SIMD loads of one address merge only with the same shape and signedness (PR #16 review)', () => {
+  const mod = module({
+    name: 'f', params: ['ptr'], results: ['i32', 'i32'],
+    body: (b, p) => {
+      b['i32.store8'](p, b['i32.const'](0xff), { offset: 0, align: 0 });
+      // the same eight bytes widened two ways: lane 0 is -1 signed and 255 unsigned
+      const s = b['v128.load_extend'](p, { shape: 'i16x8', signed: true, offset: 0, align: 3 });
+      const u = b['v128.load_extend'](p, { shape: 'i16x8', signed: false, offset: 0, align: 3 });
+      const s2 = b['v128.load_extend'](p, { shape: 'i16x8', signed: true, offset: 0, align: 3 }); // merges with s
+      const lane = (v: V) => b['v128.extract_lane'](v, { shape: 'i16x8', signed: true, lane: 0 });
+      b.ret(b['i32.sub'](lane(u), lane(s)), b['i32.sub'](lane(s2), lane(s)));
+    },
+  });
+  assert.deepEqual(outcome(mod, [256]), [256, 0]);
+  const opt = differential(mod, [[256], [1024]], m => void gvnFunction(m.fn('f') as any));
+  assert.equal(count(fnOf(opt), 'v128.load_extend'), 2);
+});
 
 test('licm: invariant values and loads leave the loop; a load the loop may overwrite stays', () => {
   // f(n, x): for i < n: s += A[2] * x + B[i & 3]; B[i & 3] = s  (A and B distinct static objects)

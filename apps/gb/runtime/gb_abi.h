@@ -2,7 +2,7 @@
  * functions it calls. One list, used three ways:
  *   - the runtime formats it as a string (gbi_abi in gb_image.c); a code image carries the string it was compiled
  *     for, and the loader refuses an image whose string differs from the runtime's;
- *   - tools/gb-layout.mjs asks the RV32 compiler for the values (compiler/gb-layout-rv32.json), which the compiler
+ *   - tools/gb-layout.ts asks the RV32 compiler for the values (compiler/gb-layout-rv32.json), which the compiler
  *     uses as `L`;
  *   - the order of the list is the order of the string and of the JSON.
  * Adding, removing or reordering an entry changes the ABI: every image must be built again. */

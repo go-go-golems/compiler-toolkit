@@ -13,7 +13,7 @@ code, read-only, through `GBRV_LAB=<path to a lab checkout>`.
 ## Rules of this app
 
 - **ROMs never enter git.** `*.gb`, `*.gbc`, `*.sav` and `roms` are ignored (the root `.gitignore`). The ROMs live
-  outside the repository (`tools/roms.mjs`: `$GB_ROMS`, `$CTK_THIRD_PARTY/gb-roms`, `_third_party/gb-roms` beside the
+  outside the repository (`tools/roms.ts`: `$GB_ROMS`, `$CTK_THIRD_PARTY/gb-roms`, `_third_party/gb-roms` beside the
   checkout); a check that needs them skips without them, saying why. Nothing derived from a ROM's bytes is committed
   either: profiles, records and code images live under `build/`. The golden tables in `tests/golden/` hold only CRCs,
   sizes and counts. Do not paste ROM bytes, disassembly of commercial code or game graphics into docs or commits.

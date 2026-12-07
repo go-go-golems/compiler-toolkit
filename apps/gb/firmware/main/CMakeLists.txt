@@ -1,6 +1,6 @@
 # The firmware component: the portable runtime (../../runtime), the PicoCalc's devices, the image engine, and the
 # games. For each game in GBRV_GAMES (keys of ../../games.json) it embeds the ROM from GBRV_ROMS (a directory outside
-# git, tools/roms.mjs; tools/fw-build.sh passes it); ROMs are never committed.
+# git, tools/roms.ts; tools/fw-build.sh passes it); ROMs are never committed.
 # build/gbrv_games.c lists what was embedded. Compiled code is not linked: it comes from code images on the SD card.
 set(GBRV_REQUIRES esp_driver_spi esp_driver_i2c esp_driver_i2s esp_driver_uart esp_driver_gpio esp_timer esp_psram heap
     esp_mm vfs hal esp_hw_support fatfs sdmmc esp_driver_sdspi esp_driver_sdmmc)
@@ -49,7 +49,7 @@ file(WRITE "${CMAKE_BINARY_DIR}/gbrv_games.c.in"
 configure_file("${CMAKE_BINARY_DIR}/gbrv_games.c.in" "${CMAKE_BINARY_DIR}/gbrv_games.c" COPYONLY)
 list(APPEND srcs "${CMAKE_BINARY_DIR}/gbrv_games.c")
 
-# The layout the compiler compiles for (compiler/gb-layout-rv32.json, tools/gb-layout.mjs) must be this firmware's:
+# The layout the compiler compiles for (compiler/gb-layout-rv32.json, tools/gb-layout.ts) must be this firmware's:
 # a static assert per entry of runtime/gb_abi.h, so a stale file stops the build instead of every image being refused.
 file(READ "${GBRV_ROOT}/compiler/gb-layout-rv32.json" layout_json)
 string(JSON nfields LENGTH "${layout_json}")
@@ -62,7 +62,7 @@ foreach(k RANGE ${last})
 endforeach()
 file(WRITE "${CMAKE_BINARY_DIR}/gb_layout_check.c.in" "/* written by firmware/main/CMakeLists.txt from compiler/gb-layout-rv32.json */
 #include \"gb_abi.h\"
-${layout_defs}#define CHECK(n, v) _Static_assert((v) == GB_LAYOUT_##n, \"gb_t layout: \" #n \" differs from compiler/gb-layout-rv32.json (node tools/gb-layout.mjs --write, then rebuild the images)\");
+${layout_defs}#define CHECK(n, v) _Static_assert((v) == GB_LAYOUT_##n, \"gb_t layout: \" #n \" differs from compiler/gb-layout-rv32.json (node --conditions=ctk-source tools/gb-layout.ts --write, then rebuild the images)\");
 GB_ABI_FIELDS(CHECK)
 ")
 configure_file("${CMAKE_BINARY_DIR}/gb_layout_check.c.in" "${CMAKE_BINARY_DIR}/gb_layout_check.c" COPYONLY)

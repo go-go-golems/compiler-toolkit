@@ -46,8 +46,9 @@ const TESTS: TestSpec[] = [
   { ws: 'apps/query', expect: { 'checks-off': at(36), 'checks-on': at(4) } },
   { ws: 'apps/tensor', expect: { 'checks-on': at(31) }, minutes: 0.5 },
   { ws: 'apps/typed', expect: { 'checks-off': at(35) } },
-  // CTK-022: gb-riscv32 as apps/gb (the compiler on a synthetic program, liveness, the image writer and C loader)
-  { ws: 'apps/gb', expect: { 'checks-off': at(7), 'checks-on': at(7) } },
+  // CTK-022: gb-riscv32 as apps/gb, in TypeScript since GBRV-013 (the compiler on a synthetic program, liveness, the
+  // checked inputs, the image writer and C loader); its typecheck/ suite is tsc
+  { ws: 'apps/gb', expect: { 'checks-off': at(11), 'checks-on': at(11) } },
   // AArch64 runs two more native tests than x86-64 does (the a64 backend's own, which need an AArch64 machine);
   // CTK-015 phase 4b added 5 (layout.test.ts)
   { ws: 'apps/wasm', expect: { 'checks-off': byArch({ x64: 260, arm64: 262 }), 'checks-on': byArch({ x64: 260, arm64: 262 }) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 1 },

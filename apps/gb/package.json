@@ -9,15 +9,19 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "check": "node --conditions=ctk-source tools/check.mjs",
-    "test": "node --conditions=ctk-source --test tests/compiler/*.test.mjs tests/image/*.test.mjs && TK_CHECKS=1 node --conditions=ctk-source --test tests/compiler/*.test.mjs tests/image/*.test.mjs",
-    "golden": "node --conditions=ctk-source tests/golden/check.mjs",
+    "check": "tsc -p tsconfig.json",
+    "test": "npm run check && node --conditions=ctk-source --test tests/compiler/*.test.ts tests/image/*.test.ts && TK_CHECKS=1 node --conditions=ctk-source --test tests/compiler/*.test.ts tests/image/*.test.ts",
+    "golden": "node --conditions=ctk-source tests/golden/check.ts",
     "cpu-test": "make cpu-test",
     "pie-test": "make pie-test",
-    "image-check": "node --conditions=ctk-source tests/image/check.mjs",
-    "gbrv": "node --conditions=ctk-source tools/gbrv.mjs"
+    "image-check": "node --conditions=ctk-source tests/image/check.ts",
+    "gbrv": "node --conditions=ctk-source tools/gbrv.ts"
   },
   "dependencies": {
     "@go-go-golems/compiler-toolkit": "*"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "typescript": "7.0.2"
   }
 }

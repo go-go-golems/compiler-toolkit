@@ -8,19 +8,19 @@ made from the lab at commit 714a976 (ticket GBRV-012 here). Each source file nam
 
 | here | from | lab ticket |
 |---|---|---|
-| `runtime/` (CPU, PPU, dispatcher), `host/`, `compiler/sm83/sm83.js`, `gen-interp.js` | `runtime/`, `host/`, `recomp/sm83.js`, `recomp/gen-interp.js` | GBRV-001: compile Metroid II and Super Mario Land to RV32 on a serial-connected ESP32-P4 |
+| `runtime/` (CPU, PPU, dispatcher), `host/`, `compiler/sm83/sm83.ts`, `gen-interp.ts` | `runtime/`, `host/`, `recomp/sm83.js`, `recomp/gen-interp.js` | GBRV-001: compile Metroid II and Super Mario Land to RV32 on a serial-connected ESP32-P4 |
 | `tests/cpu/` (the interpreter against the book's specification as oracle) | `tests/cpu/` (lab commit 2b13b8a) | GBRV-001 |
 | `tests/pie/pie_check.c` | GBRV-001's `scripts/08-pie-span-host-check.c` | GBRV-001 |
-| `compiler/frontend/discover.js`, `regions.js` | `recomp/discover.js`, `recomp/regions.js` | GBRV-002: region-based compilation (training heat and flow, groups of blocks) |
-| `compiler/frontend/module.js`, `sem.js` | `hir/ours/module.js`, `sem.js` | GBRV-004: our own compiler (our regions as Host IR) |
-| `compiler/frontend/records.js` | `hir/p4/records.js`, `hir/p4/compile.js` | GBRV-004 Stage 3 |
-| `compiler/rv32/encode.js`, `rvc.js` | `hir/p4/encode.js`, `rvc.js` | GBRV-006: a self-contained compiler, our encoder instead of `as`/`ld` |
-| `compiler/frontend/build.js`, `compiler/hir/{hir,passes,cleanup}.js`, `compiler/rv32/{mir,select,regalloc,mclean,backend}.js`, `compiler/compile.js` | `hir/tk/` | GBRV-011: the compiler on the toolkit, a stage-by-stage port with byte-identical machine code |
+| `compiler/frontend/discover.ts`, `regions.ts` | `recomp/discover.js`, `recomp/regions.js` | GBRV-002: region-based compilation (training heat and flow, groups of blocks) |
+| `compiler/frontend/module.ts`, `sem.ts` | `hir/ours/module.js`, `sem.js` | GBRV-004: our own compiler (our regions as Host IR) |
+| `compiler/frontend/records.ts` | `hir/p4/records.js`, `hir/p4/compile.js` | GBRV-004 Stage 3 |
+| `compiler/rv32/encode.ts`, `rvc.ts` | `hir/p4/encode.js`, `rvc.js` | GBRV-006: a self-contained compiler, our encoder instead of `as`/`ld` |
+| `compiler/frontend/build.ts`, `compiler/hir/{hir,passes,cleanup}.ts`, `compiler/rv32/{mir,select,regalloc,mclean,backend}.ts`, `compiler/compile.ts` | `hir/tk/` | GBRV-011: the compiler on the toolkit, a stage-by-stage port with byte-identical machine code |
 | `runtime/gb_apu.c`, `firmware/main/sound.c`, `snd0.c` | the same files | GBRV-005 (sound), GBRV-008 (sound on core 0) |
 | `runtime/ppu_span_pie.c` (the PIE SIMD renderer) | the same file | GBRV-001 |
 | `firmware/main/sdcard.c` (saves, `recv`) | the same file | GBRV-010: SD card storage |
 | the code cache in `firmware/main/image.c` | `firmware/main/p4jit.c` | GBRV-004 Stage 3 (design doc 03 §6) |
-| code images, `runtime/gb_image.c`, `gb_abi.h`, `compiler/image.js`, the image engine | new here | GBRV-012 (designed in GBRV-006 §3.3, made relocatable here) |
+| code images, `runtime/gb_image.c`, `gb_abi.h`, `compiler/image.ts`, the image engine | new here | GBRV-012 (designed in GBRV-006 §3.3, made relocatable here) |
 
 ## The book
 
@@ -30,11 +30,11 @@ our own modules:
 
 | here | the book's |
 |---|---|
-| `compiler/hir/ir.js`, `text.js` | `lib/hir/ir.js`, `text.js` (the Host IR and its text form) |
-| `compiler/rv32/isa.js`, `freq.js` | `lib/hir/rv32/isa.js`, `freq.js` |
-| `compiler/rv32/machine.js`, `liveness.js` | parts of `lib/hir/rv32/select.js` and `lib/hir/flow.js` |
-| the O2 list in `compiler/hir/passes.js` | `lib/hir/passes.js` |
-| `compiler/sem/core.js`, `specialize.js`, `compiler/sm83/spec.js` | `lib/sem/core.js`, `specialize.js`, `lib/sm83/spec.js` |
+| `compiler/hir/ir.ts`, `text.ts` | `lib/hir/ir.js`, `text.js` (the Host IR and its text form) |
+| `compiler/rv32/isa.ts`, `freq.ts` | `lib/hir/rv32/isa.js`, `freq.js` |
+| `compiler/rv32/machine.ts`, `liveness.ts` | parts of `lib/hir/rv32/select.js` and `lib/hir/flow.js` |
+| the O2 list in `compiler/hir/passes.ts` | `lib/hir/passes.js` |
+| `compiler/sem/core.ts`, `specialize.ts`, `compiler/sm83/spec.ts` | `lib/sem/core.js`, `specialize.js`, `lib/sm83/spec.js` |
 | `runtime/ppu_span.c`, `ppu_span.h` (vendored: the renderers of Chapter 12, from the reference to `words`) | `lib/ppu/span.c` |
 | `runtime/gb_apu.c`, `gb_apu.h` (forked: Chapter 14's sound unit and its four stages; the changes are listed in its header) | `lib/apu/apu.c` |
 | the PPU's timing model in `runtime/gb_ppu.c` (our C) | `lib/gb/full.js` (Chapter 12) |

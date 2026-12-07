@@ -209,7 +209,7 @@ GAMES = json.load(open(os.path.join(APP, 'games.json')))
 
 
 def rom_dir():
-    """The ROM directory, as tools/roms.mjs finds it: $GB_ROMS, $CTK_THIRD_PARTY/gb-roms, ../_third_party/gb-roms
+    """The ROM directory, as tools/roms.ts finds it: $GB_ROMS, $CTK_THIRD_PARTY/gb-roms, ../_third_party/gb-roms
     beside the repository."""
     dirs = [os.environ.get('GB_ROMS'),
             os.environ.get('CTK_THIRD_PARTY') and os.path.join(os.environ['CTK_THIRD_PARTY'], 'gb-roms'),

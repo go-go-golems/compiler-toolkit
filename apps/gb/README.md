@@ -11,9 +11,10 @@ code as native RV32 instead of interpreting it, and interprets the rest.
  PicoCalc firmware: interpreter + dispatcher ◄── image engine: check, relocate, code cache ◄────┘
 ```
 
-- **Compiler** (`compiler/`, JavaScript, node ≥ 22): finds the game's code from where training runs went, groups
-  blocks into regions, and compiles each region through an SSA IR with an O2 pass pipeline, instruction selection,
-  linear-scan register allocation and a byte-exact RV32 encoder (with compressed instructions). It is built on
+- **Compiler** (`compiler/`, TypeScript that node ≥ 22.18 runs as it is; `npm run typecheck` checks it): finds the
+  game's code from where training runs went, groups blocks into regions, and compiles each region through an SSA IR
+  with an O2 pass pipeline, instruction selection, linear-scan register allocation and a byte-exact RV32 encoder (with
+  compressed instructions). It is built on
   [`@go-go-golems/compiler-toolkit`](https://github.com/go-go-golems/compiler-toolkit).
 - **Runtime** (`runtime/`, C): the emulator core shared by the host and the board, and the image loader's portable
   half.
@@ -53,20 +54,21 @@ without drawing; here SML takes 197.5 µs with sound off, and the sound unit, wh
 than this code without drawing, and 2-4% faster with drawing and sound.
 
 This app was the repository go-go-golems/gb-riscv32 until CTK-022 moved it here with its history (`git log -- apps/gb`);
-its ticket GBRV-012 is in `ttmp/2026/12/05/`. The development history (four compiler generations, six engines, the
-measurements) is in the lab,
+its tickets GBRV-012 and GBRV-013 (the port to TypeScript) are in `ttmp/2026/12/05/`. The development history (four
+compiler generations, six engines, the measurements) is in the lab,
 [wesen/2026-12-04--gb-riscv32](https://github.com/wesen/2026-12-04--gb-riscv32); `docs/provenance.md` maps each part
 to the lab ticket that made it.
 
 ## Requirements
 
-- node ≥ 22.18 and npm (`npm ci` at the repository's root: this is the workspace `apps/gb` of the compiler-toolkit
-  monorepo, on the toolkit in `packages/toolkit`); a C compiler and make (host emulator, tests)
+- node ≥ 22.18 (it runs the TypeScript sources directly) and npm (`npm ci` at the repository's root: this is the
+  workspace `apps/gb` of the compiler-toolkit monorepo, on the toolkit's sources in `packages/toolkit`); a C compiler and
+  make (host emulator, tests)
 - for the firmware: [ESP-IDF v5.4.2](https://docs.espressif.com/projects/esp-idf/en/v5.4.2/esp32p4/) and a PicoCalc
   with the ESP32-P4 core
 - your own ROM files, named as in `games.json`, in a directory outside the repository: the first of `$GB_ROMS`,
-  `$CTK_THIRD_PARTY/gb-roms` and `_third_party/gb-roms` beside the checkout (`tools/roms.mjs`; `node tools/roms.mjs dir`
-  says which). Without them the checks on the games skip, saying why.
+  `$CTK_THIRD_PARTY/gb-roms` and `_third_party/gb-roms` beside the checkout (`tools/roms.ts`;
+  `node --conditions=ctk-source tools/roms.ts dir` says which). Without them the checks on the games skip, saying why.
 
 ## From a ROM to the board
 
@@ -93,17 +95,17 @@ Games are listed in `games.json` (key, title, ROM file name, start keys for trai
 
 | command | needs | checks |
 |---|---|---|
-| `npm test` | node, cc | the compiler on a synthetic program (pinned machine code), liveness, the image writer and loader (every relocation kind, refusals); with the toolkit's checks off and on |
-| `npm run check` | node | every compiler module loads against the toolkit; the scripts parse |
+| `npm run check` | node | the type check (`tsc`, against the toolkit's sources) |
+| `npm test` | node, cc | the type check, then the compiler on a synthetic program (pinned machine code), liveness, the checked inputs, the image writer and loader (every relocation kind, refusals); with the toolkit's checks off and on |
 | `make cpu-test` | node, cc | the interpreter against the SM83 specification |
 | `make pie-test` | cc | the P4's PIE renderer, its SIMD operations emulated, against the reference renderer on random spans |
 | `npm run golden` | ROMs | every region of every game against `tests/golden/` (size and CRC, with and without RVC): a diagnostic of which regions' code changed, not a gate |
 | `npm run image-check` | ROMs | each game's image, placed by the C loader at three bases, equals direct encoding |
+| `node --conditions=ctk-source tools/gb-layout.ts` | ESP-IDF toolchain | `compiler/gb-layout-rv32.json` is the firmware's `gb_t` layout |
 
 The checks needing ROMs train the games first when they have no profiles (`tools/train.sh`, about 15 s for all three).
-The repository's gate (`npm run gate`, `tools/gate/suites.ts`) runs `npm test`, `make cpu-test`, `make pie-test` and,
-where the ROMs are (uu), `npm run image-check`.
-| `node tools/gb-layout.mjs` | ESP-IDF toolchain | `compiler/gb-layout-rv32.json` is the firmware's `gb_t` layout |
+The repository's gate (`npm run gate`, `tools/gate/suites.ts`) runs `npm run check`, `npm test`, `make cpu-test`,
+`make pie-test` and, where the ROMs are (uu), `npm run image-check`.
 
 ## Documentation
 

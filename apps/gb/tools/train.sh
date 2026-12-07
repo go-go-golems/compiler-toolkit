@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 game=$1 frames=${2:-20000} seeds=${3:-"1 2 3 4 5 6"}
-rom=$(node tools/roms.mjs "$game")   # $GB_ROMS, $CTK_THIRD_PARTY/gb-roms, …: tools/roms.mjs
+rom=$(node --conditions=ctk-source tools/roms.ts "$game")   # $GB_ROMS, $CTK_THIRD_PARTY/gb-roms, …: tools/roms.ts
 start=$(node -p "require('./games.json')['$game'].start")
 out=build/games/$game/prof
 mkdir -p "$out"

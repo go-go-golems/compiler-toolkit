@@ -54,3 +54,46 @@ All paths resolved. `go-minitrace convert claude-code --source-list /tmp/ctk-tra
 ### Review and follow-up
 
 Check the three duplicate agent identities and inspect actual tool evidence before aggregating timing. Parent and child sessions run concurrently, and a successful shell pipeline can mask a failing suite.
+
+## Step 2. Recover test evidence and build a reusable dashboard
+
+The collision came from duplicate destination IDs even though the three pairs had identical bytes. I checked each pair before reducing 110 indexed files to 107 inputs. A second source of duplication appeared after conversion, when different session archives contained the same tool IDs. The analyzer retains one copy in deterministic archive order.
+
+### Prompt context and commits
+
+See Step 1. The ticket checkpoint is 0fdf495. The analyzer, UI sources, query, documentation and classifier tests landed in 96cf4f9.
+
+### What I did and why
+
+- Probed the installed Claude Code converter and normalized SQLite query against the workbench agent. All 187 Bash calls there had duration_ms, while only three had an explicit exit code. Used the output and launch evidence to qualify the shell verdict.
+- Saved calls.sql and queried one archive at a time with strict evidence enabled. Per-archive processing bounds SQLite memory for the large main sessions.
+- Added SHA-256 deduplication, a conservative shell recognizer and a source edit proxy. Exported derived labels and source locators. Raw transcripts can include sensitive command results.
+- Added a React dashboard in TypeScript. pnpm installed its pinned dependencies from the local offline store. esbuild successfully bundled it for an offline HTML page. The file input replaces the dataset for subsequent investigations.
+
+### What worked
+
+The fresh one-file conversion of agent-a9e3cf1931cd464b0.jsonl yielded an importable JSON dataset. The saved query also produced a full-corpus dataset with 1,801 unique classified tool IDs. Four focused Python tests exercised launch detection, pipelines, quoted mentions, dry runs and gate-clock parsing.
+
+### What failed
+
+The first `git add` failed with `fatal: Unable to create '/home/manuel/code/wesen/go-go-golems/compiler-toolkit/.git/index.lock': Read-only file system`. Reissued the scoped staging and commit with the sandbox approval. The initial whole-index conversion failure is recorded in Step 1.
+
+### What I learned and what needs review
+
+Duration of a detached launch and remote gate elapsed time answer different questions. Shell selection is intentionally partial and source edit calls exclude composition time. Review the runner patterns and output markers against the target project's shell forms before comparing a new corpus.
+
+## Step 3. Audit usefulness and qualify the result
+
+The first dashboard showed almost no time in gate launches. To investigate, I extracted distinct suite verdict lines and gate summaries from normalized output, including later log reads. The finished snapshot has 229 suite observations and 65 distinct gate summaries. Four reviewed trees have task-specific interpretations in the dashboard.
+
+### Evidence and decisions
+
+Compared the workbench, wasi-libc and optimizer transcripts to their repository diaries. The workbench affected run already covered the final native suite set. The two wasi-libc failures diagnosed separate problems. The optimizer gate's 36 failing verdicts reflected an intentional stop. These observations support distinct iteration and integration requests and reuse of final-tree coverage. See the report for exact examples and caveats.
+
+### What worked and what failed
+
+The first browser probe, `node /tmp/ctk-traces/check-browser.mjs "$PWD"/ttmp/2026/12/07/CTK-TRACE*/dashboard.html`, stopped at Chrome crashpad's `setsockopt: Operation not permitted (1)` and Node's `read ECONNRESET`. With approval, the same headless test and isolated profile passed standalone load, pagination, CTK-026 search and importing the one-transcript JSON.
+
+### Review instructions and follow-up
+
+Open dashboard.html and search CTK-026. Compare the affected gate summary to the workbench diary's Step 4, then inspect the test call with the registry assertion. Reproduce the entire dataset or run a new single transcript using scripts/README.md. The report describes the scope of a future gate change. No compiler code changed.

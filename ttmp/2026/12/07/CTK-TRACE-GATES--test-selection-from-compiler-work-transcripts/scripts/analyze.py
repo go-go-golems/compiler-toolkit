@@ -59,6 +59,9 @@ def classify(row):
 GATE_LINE = re.compile(r'^\[\s*(?:(\d+) min\s*)?(?:(\d+) s)?\]\s+(uu|bling|laptop)\s+(pass|fail)\s+([\w./-]+):', re.M)
 
 
+SUMMARY = re.compile(r'^gate (quick|affected|full): (PASS|FAIL): (\d+) jobs [^\n;]+; (?:(\d+) min )?(\d+) s; tree ([a-f0-9]+)\b', re.M)
+
+
 def target(row):
     text = row['command'] or row['path'] or ''
     # Only export workspace names, test filenames and gate tiers, never whole shell arguments.
@@ -95,12 +98,13 @@ def analyze(inputs, out, archives=None):
                             '--no-subagents', '--output-dir', archives], check=True, stdout=subprocess.DEVNULL)
         sessions = []
         seen_calls = set()
+        seen_summaries = set()
         for archive in sorted(archives.glob('active/*/*.minitrace.json')):
             doc = json.loads(archive.read_bytes())
             path = Path(doc['provenance']['source_path']).expanduser().resolve()
             if path not in tasks:
                 continue
-            session = dict(id=doc['id'], task=tasks[path], calls=[], suites=[])
+            session = dict(id=doc['id'], task=tasks[path], calls=[], suites=[], summaries=[])
             del doc
             rows = subprocess.check_output(['go-minitrace', 'query', 'run', '--archive-glob', archive,
                 '--cache-mode', 'memory', '--sql-file', HERE / 'calls.sql', '--strict-evidence',
@@ -110,6 +114,13 @@ def analyze(inputs, out, archives=None):
                 if row['id'] in seen_calls:
                     continue
                 seen_calls.add(row['id'])
+                for m in SUMMARY.finditer(row['tail'] or ''):
+                    if m.group() in seen_summaries:
+                        continue
+                    seen_summaries.add(m.group())
+                    tier, verdict, jobs, minute, second, tree = m.groups()
+                    session['summaries'].append(dict(tier=tier, verdict=verdict, jobs=int(jobs), tree=tree,
+                        seconds=60*int(minute or 0)+int(second), id=row['id']))
                 for m in GATE_LINE.finditer(row['tail'] or ''):
                     minute, second, host, outcome, suite = m.groups()
                     key = m.groups()

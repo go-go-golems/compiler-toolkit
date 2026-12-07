@@ -1,7 +1,7 @@
 ---
 Title: Test selection from compiler work transcripts
 Ticket: CTK-TRACE-GATES
-Status: active
+Status: complete
 Topics:
     - tooling
 DocType: index
@@ -10,43 +10,13 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: ""
-LastUpdated: 2026-12-07T14:16:17.212197169-05:00
+LastUpdated: 2026-12-07T14:23:06.06547093-05:00
 WhatFor: ""
 WhenToUse: ""
 ---
 
 # Test selection from compiler work transcripts
 
-## Overview
+## Findings and tools
 
-<!-- Provide a brief overview of the ticket, its goals, and current status -->
-
-## Key Links
-
-- **Related Files**: See frontmatter RelatedFiles field
-- **External Sources**: See frontmatter ExternalSources field
-
-## Status
-
-Current status: **active**
-
-## Topics
-
-- tooling
-
-## Tasks
-
-See [tasks.md](./tasks.md) for the current task list.
-
-## Changelog
-
-See [changelog.md](./changelog.md) for recent changes and decisions.
-
-## Structure
-
-- design/ - Architecture and design documents
-- reference/ - Prompt packs, API contracts, context summaries
-- playbooks/ - Command sequences and test procedures
-- scripts/ - Temporary code and tooling
-- various/ - Working notes and research
-- archive/ - Deprecated or reference-only artifacts
+Open the [offline dashboard](dashboard.html) to explore the indexed corpus. The [analysis](analysis/01-test-evidence-and-gate-selection.md) covers measured costs, task-level judgments and a proposal for named gate topics. The [tool guide](scripts/README.md) explains how to analyze new Claude Code transcripts. The [diary](log/01-investigation-diary.md) records probes, failures and validation.

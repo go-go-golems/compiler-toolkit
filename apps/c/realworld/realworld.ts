@@ -11,7 +11,7 @@
 //
 // A program's `workload` (its timed run) is timed by tools/bench (bench.ts run --workloads programs), not here.
 //
-//   --engines interp,native,rv32emu   the engines (default: all three)
+//   --engines interp,native,rv32emu   the engines (default: native only)
 //   --jobs N           child processes at a time (default 4, at most 4)
 //   --work DIR         builds, run directories, results.json and report.md (default apps/c/out/realworld)
 //   --no-reference     no reference build (no clang or rust-lld needed; checks that need it are skipped)
@@ -21,6 +21,7 @@
 //   --programs a,b     only these programs
 //   --manifests DIR    the projects' directory (default apps/c/realworld; the tests use their own)
 //   --third-party DIR  instead of $CTK_THIRD_PARTY
+//   --json FILE        run, all: also write one record per project and engine for tools/gate (ctk-records/1)
 //
 // Projects are apps/c/realworld/<name>/manifest.json (manifest.ts), in the order of the ladder. Downloaded code is
 // untrusted: it is read and compiled, never run natively, never built by its own scripts; its modules run only in
@@ -35,7 +36,7 @@ import { fetchProject } from './fetch.ts';
 import { buildCtkc, buildRef, buildRefLibc, haveReference } from './build.ts';
 import { judge, nativeModule, pool, runTask } from './run.ts';
 import type { Raw, Task } from './run.ts';
-import { report } from './report.ts';
+import { records, report } from './report.ts';
 import { wasmBinary } from '../src/index.ts';
 import { readProgram } from '../src/midfile.ts';
 import type { ProgramResult, ProjectResult, Results } from './report.ts';
@@ -178,7 +179,7 @@ export async function campaign(o: CampaignOptions = {}): Promise<Results> {
 // ------------------------------------------------------------------ the command line
 async function main(argv: string[]): Promise<number> {
   const [cmd, ...rest] = argv;
-  const valued = new Set(['--engines', '--jobs', '--work', '--programs', '--manifests', '--third-party']);
+  const valued = new Set(['--engines', '--jobs', '--work', '--programs', '--manifests', '--third-party', '--json']);
   const opt = (f: string) => (rest.includes(f) ? rest[rest.indexOf(f) + 1] : undefined);
   const names = rest.filter((a, i) => !a.startsWith('--') && !valued.has(rest[i - 1]));
   const o: CampaignOptions = {
@@ -195,6 +196,10 @@ async function main(argv: string[]): Promise<number> {
   };
   for (const e of o.engines ?? []) if (!(ENGINES as readonly string[]).includes(e)) throw new Error(`unknown engine ${e} (${ENGINES.join(', ')})`);
   const work = o.work ?? DEFAULT_WORK;
+  const json = opt('--json');
+  const writeRecords = (res: Results) => {
+    if (json) writeFileSync(json, JSON.stringify(records(res), null, 1));
+  };
   const writeReport = (res: Results) => {
     const md = report(res);
     writeFileSync(join(work, 'report.md'), md);
@@ -206,11 +211,15 @@ async function main(argv: string[]): Promise<number> {
     case 'build':
     case 'run': {
       const res = await campaign({ ...o, until: cmd });
+      if (cmd === 'run') writeRecords(res);
       return res.projects.some(p => p.fetchError) ? 1 : 0;
     }
-    case 'all':
-      writeReport(await campaign(o));
+    case 'all': {
+      const res = await campaign(o);
+      writeRecords(res);
+      writeReport(res);
       return 0;
+    }
     case 'report': {
       const file = join(work, 'results.json');
       if (!existsSync(file)) throw new Error(`${file}: no results (run first)`);

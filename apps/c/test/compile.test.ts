@@ -162,7 +162,8 @@ test('const objects: pointers to const may change, the objects themselves may no
 });
 
 test('provenance: values trace back to their C line', () => {
-  const r = c('int main(void) {\n  int x = 6;\n  return x * 7;\n}');
+  // the lowering's output (-O0): the optimizer would fold x * 7
+  const r = c('int main(void) {\n  int x = 6;\n  return x * 7;\n}', { optimize: false });
   const mul = r.program.ir.fn('main').values('i32.mul')[0];
   assert.ok(mul);
   assert.match(mul.loc!.where, /^t\.c:3:/);

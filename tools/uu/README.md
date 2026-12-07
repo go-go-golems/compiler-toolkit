@@ -3,22 +3,20 @@
 `uu.local` (an AMD Ryzen 9 3950X: 16 cores, 32 threads, 62 GiB, Ubuntu 22.04) runs this repository's gates, corpora,
 fuzzing campaigns and timed benchmark runs. It is shared by several agents at once, so it has a protocol: everything
 runs in user space under `~/ctk-uu/`, throughput work stays off the CPUs reserved for timing, and timed runs take one
-lock. These scripts are that protocol. They run from a worktree on the laptop (`setup.sh`, `sync.sh`) or on uu inside
-a synced copy of one (`gates.sh`, `timed.sh`); every path is relative to the repository or set by a variable.
+lock. These scripts are that protocol, with [`tools/gate`](../gate) (the gates) and [`tools/bench`](../bench)'s
+`uu.sh` (timed benchmark runs), which make their own copies of a worktree there.
 
 | Script | Where | What it does |
 |---|---|---|
 | `setup.sh` | laptop | installs a pinned node release into `~/ctk-uu/opt` (sha256 checked) and writes `~/ctk-uu/env` |
-| `sync.sh NAME CMD…` | laptop | copies this worktree to `~/ctk-uu/NAME` (rsync) and runs CMD there, after sourcing the env file |
-| `gates.sh [STAGE…]` | uu | the correctness gates: npm test, the spec suites on five engines (and round-tripped through mid on three), c-testsuite and GCC torture on three, the benchmark checksums; counts against `gates.expected` |
 | `timed.sh OUT CMD…` | uu | one timed command: the lock, the reserved CPU, the clock and interference recorded |
 | `calib.c` | uu | the clock probe `timed.sh` and `tools/bench` use |
 
 ```sh
-tools/uu/setup.sh                                            # once, and after changing it
-SYNC_THIRD_PARTY=1 tools/uu/sync.sh NAME bash tools/uu/gates.sh   # the gates of this worktree (corpora synced too)
-tools/uu/sync.sh NAME bash tools/uu/gates.sh spec            # one stage
-tools/uu/sync.sh NAME bash tools/uu/timed.sh ~/ctk-uu/results/LABEL CMD…   # one timed command
+tools/uu/setup.sh                                  # once, and after changing it
+npm run gate -- full                               # the gates of this worktree, on uu and bling (tools/gate)
+npm run gate -- full --hosts uu --suites spec      # some suites, on uu only
+tools/bench/uu.sh NAME LABEL [bench options…]      # a timed benchmark run (tools/bench)
 ```
 
 ## The machine and `~/ctk-uu`
@@ -29,10 +27,11 @@ owner installed; node is `setup.sh`'s, in `~/ctk-uu/opt`. Well-known tools may b
 
 | Path | What it is |
 |---|---|
-| `~/ctk-uu/env` | sourced by every command (`sync.sh` does it): `PATH` with `~/ctk-uu/bin`, `CTK_THIRD_PARTY`, `CLANG=clang-18`, `RUST_LLD`, the CPU pinning below, `CTK_NO_TIMING_WAIT=1`. It must stay safe to source under `set -e` |
-| `~/ctk-uu/NAME/` | a synced copy of a worktree (`sync.sh`); `rsync --delete` rewrites it, so keep results outside it |
+| `~/ctk-uu/env` | sourced by every command (the gate's and `tools/bench/uu.sh`'s): `PATH` with `~/ctk-uu/bin`, `CTK_THIRD_PARTY`, `CLANG=clang-18`, `RUST_LLD`, the CPU pinning below, `CTK_NO_TIMING_WAIT=1`. It must stay safe to source under `set -e` |
+| `~/ctk-uu/NAME/` | a copy of a worktree for a timed run (`tools/bench/uu.sh`); `rsync --delete` rewrites it, so keep results outside it |
+| `~/ctk-uu/gate-<run>/` | a gate run: its copy, work and temporary files while it runs, then its logs and records (removed after 3 days) |
+| `~/ctk-uu/gate-cache/`, `gate-locks/`, `gate-agents/` | the gate's results by input and node_modules by lockfile, its two slots, its running agents |
 | `~/ctk-uu/_third_party/` | `$CTK_THIRD_PARTY`: corpora, downloaded archives and their extractions, native builds of the pinned real-world releases, the spec test data |
-| `~/ctk-uu/gates/NAME/` | `gates.sh`'s logs and `results.txt` |
 | `~/ctk-uu/results/` | timed runs' results and state files, by convention |
 | `~/ctk-uu/tools/` | built helpers (`calib`) |
 | `~/ctk-uu/.timing.lock` | the timing lock |
@@ -42,10 +41,10 @@ owner installed; node is `setup.sh`'s, in `~/ctk-uu/opt`. Well-known tools may b
 
 - **The reserved L3 group.** The 3950X has four L3 groups of four cores. The last one, cores 12-15 (CPUs 12-15 and
   their SMT siblings 28-31), is reserved for timed runs. The env file pins every shell that sources it, and so
-  everything started through `sync.sh`, to CPUs 0-11 and 16-27; a command that sets `CTK_UU_TIMING` is not pinned.
-- **Budgets.** Throughput work keeps to about 8-12 parallel jobs per agent (`sync.sh` passes `JOBS`, default 8): other
-  agents share the 24 CPUs. The gates run the five spec engines at once, then the three round-trip ones, then the two
-  corpora with 4 jobs each.
+  everything the gate and `tools/bench/uu.sh` start, to CPUs 0-11 and 16-27; a command that sets `CTK_UU_TIMING` is
+  not pinned.
+- **Budgets.** Throughput work keeps to about 8-12 parallel jobs per agent: other agents share the 24 CPUs. The gate
+  keeps to 12 cores' worth of jobs, each job on whole cores of its own, and to two runs at once (a third waits).
 - **No broad kills.** Never `pkill -f` a broad pattern on uu: it hits other agents' runs. Stop your own processes by
   PID, and never wait with a `pgrep -f` loop whose pattern matches its own command line.
 - **The laptop** runs no timing at all, and at most `-j4`.
@@ -71,13 +70,10 @@ record the clock and the interference of each round itself; `tools/bench` does.
 
 ## Gates
 
-`gates.sh` is the gate of a change (AGENTS.md: correctness, on every target the change touches). It runs in the synced
-copy and logs into `~/ctk-uu/gates/NAME/`; `results.txt` holds one `KEY PASSED FAILED` line per suite and engine, and
-`gates.expected` the counts they must reach (`spec/rv32-emu/v2 52811`, `torture/native 1455`, …). A key fails when it
-passes fewer than expected or fails any (torture counts passes plus its known-UB tests that raised UBError, and fails
-a stale entry: CTK-008's `13-gcc-torture.ts`, `KNOWN_UB`); `npm test` and the benchmark check must exit 0. The corpora (c-testsuite,
-`gcc.c-torture/execute`) are read from `$CTK_THIRD_PARTY`: `SYNC_THIRD_PARTY=1` copies them from the laptop's
-`_third_party`. The real-world campaign is a stage of its own, run only when named (`gates.sh realworld`).
+The gates run through [`tools/gate`](../gate) (`npm run gate -- full`): its README says what runs where, how a run
+works, and what each suite must count; `tools/gate/suites.ts` holds the counts. The corpora (c-testsuite,
+`gcc.c-torture/execute`) and the real-world projects' archives are read from `$CTK_THIRD_PARTY`,
+`~/ctk-uu/_third_party`.
 
 ## History
 
@@ -85,3 +81,5 @@ These scripts were CTK-011's `scripts/16-uu-setup.sh`, `17-uu.sh`, `18-uu-gates.
 `19-uu-calib.c`, with CTK-006's `27-pr5-review-gates-uu.sh` (the gates plus the corpora) folded into `gates.sh`
 (CTK-016). What changed: no Go (the spec data is a pinned download, `npm run spec:fetch`), paths relative to the
 repository, the copy runs its own tools instead of a shared `~/ctk-uu/scripts/`, and the gates check counts.
+CTK-017 replaced `gates.sh`, `gates.expected` and `sync.sh` with `tools/gate` (the same suites and counts, proven
+equal on the same tree, with uu and bling in one run) and gave `tools/bench/uu.sh` its own copy step.

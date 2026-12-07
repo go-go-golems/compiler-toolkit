@@ -9,13 +9,13 @@ import { parse } from './parse.ts';
 import type { External } from './ast.ts';
 import { analyze } from './sema.ts';
 import type { TUnit } from './tast.ts';
-import { lower } from './lower.ts';
+import { DATA_BASE, lower } from './lower.ts';
 import type { Lowered } from './lower.ts';
 import type { Token } from './lex.ts';
 import { link } from './link.ts';
 import type { LinkInput } from './link.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
-import { verifyMid } from '@go-go-golems/ctk-mid';
+import { optimizeMid, verifyMid } from '@go-go-golems/ctk-mid';
 import { emitWasmModule, encode } from '@go-go-golems/ctk-wasm';
 import type { MidProgram } from './lower.ts';
 import { selectMembers } from './archive.ts';
@@ -49,6 +49,8 @@ export interface CompileOptions {
   wrapv?: boolean;
   /** -fwrapv-pointer: pointer arithmetic wraps (no `inbounds` on it); off by default, as in GCC */
   wrapvPointer?: boolean;
+  /** mid's optimizer (@go-go-golems/ctk-mid's optimizeMid) on the lowered program: default on; false is -O0 */
+  optimize?: boolean;
   /**
    * the C library, linked with the program (hosted: `__STDC_HOSTED__` is 1, an undefined function is an error, a
    * program with `main` is a WASI command whose `_start` is the library's). A Library (archive.ts, wasi-libc) gives
@@ -145,6 +147,20 @@ export function compileProgram(inputs: SourceFile[], opts: CompileOptions = {}):
   for (const [p, text] of files) sources.set(p, text.split('\n'));
   const program = lower(prog, { stackSize: opts.stackSize, wrapv: opts.wrapv, wrapvPointer: opts.wrapvPointer, sources, exportMain: !hosted, allowUndefined: !hosted });
   if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
+  if (opts.optimize !== false) {
+    // C makes an access outside every object undefined, so an unused load may go; no object lies below the static
+    // data (the stack and the heap are above it)
+    // (CTK_OPT_SKIP=gvn,licm and CTK_OPT_FUNCS=lo-hi narrow the optimizer down when a program is miscompiled)
+    const env = process.env;
+    const funcs = env['CTK_OPT_FUNCS']?.split('-').map(Number);
+    optimizeMid(program.ir, {
+      memoryUB: true,
+      lowestObject: DATA_BASE,
+      skip: env['CTK_OPT_SKIP']?.split(','),
+      functions: funcs?.length === 2 ? [funcs[0]!, funcs[1]!] : undefined,
+    });
+    if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
+  }
   const first = users[0];
   return { tokens: first.tokens, files, ast: first.ast, unit: first.unit, program, warnings: users.flatMap(u => u.unit.warnings) };
 }

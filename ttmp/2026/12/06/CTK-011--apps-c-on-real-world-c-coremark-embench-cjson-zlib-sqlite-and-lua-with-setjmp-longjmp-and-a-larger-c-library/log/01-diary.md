@@ -635,3 +635,44 @@ The PR was merged before these gates finished. They passed, so nothing follows f
 CTK-011's code is on main. The board's missing WASI file calls (path_open, fd_seek, fd_pread/pwrite, fd_filestat_*)
 and the 1 MiB code arena remain for a board session. Real-world speed moves to CTK-014 (the gaps) and CTK-015 (the mid
 IR).
+
+## Step 13: the pve benchmark VM torn down and the production VMs' core pinning undone
+
+All timing had moved to uu ("move all tests from pve to uu which is beefy beefy"), so VM 9420 on pve had no further
+use. Its scripts 10–15 stay as history. Teardown steps:
+- the VM's results were copied to the laptop;
+- the production VMs' core pinning, made for it, was undone with script 14's `undo`;
+- the VM was destroyed with its disks.
+
+### Prompt Context
+**User prompt (verbatim):** "tear down vm9420 and core pinning on pve."
+**Assistant interpretation:** Destroy the benchmark VM 9420, and remove the pinning of VMs 105, 106 and 301 to cores
+0-2, both live and in their configs.
+**Inferred user intent:** Return pve to its normal state, now that uu does all timing.
+**Commit (code):** N/A (machine state only; this diary entry is the record)
+
+### Evidence and commits
+- **Before.** `14-pve-bench-isolate.sh status`:
+  - VMs 105 (haos12.0), 106 (TrueNAS) and 301 (k3s-server) had process affinity 0-2 and config affinity 0-2;
+  - bench VM 9420 had process affinity 3.
+  - No backup job or HA resource referenced 9420 (`/etc/pve/jobs.cfg`, `/etc/pve/ha/resources.cfg`).
+- **Results kept.** The VM's `~/ctk/results/` was copied to the laptop at
+  `~/backups/pve-ctk-bench-9420-results-2026-12-07/`: 9 files, 264 KB (`2026-12-06-pve-simd-1.*`, `ctk013-vm-1.*`,
+  `ctk013-vm-2.*`). The folder name uses the UTC date.
+- **Undo.** `14-pve-bench-isolate.sh undo`: VMs 105, 106 and 301 now show process affinity 0-3 and no config affinity.
+- **Destroy.** `qm stop 9420 && qm destroy 9420 --purge` removed `vm-9420-cloudinit`, `vm-9420-disk-0` and
+  `vm-9420-disk-1`.
+- **After.**
+  - `qm list` has no 9420;
+  - no VM has an `affinity:` line;
+  - `taskset` shows 0-3 for the three running production VMs' QEMU processes;
+  - `lvs` shows no 9420 volume.
+
+### Noteworthy decisions or failures
+- **Nothing restarted.** The undo changes the running QEMU processes with `taskset` and the configs with `qm set
+  --delete affinity`.
+- **A failure exit that wasn't a failure.** The command's final `lvs | grep -c 9420` printed 0 and exited 1. That is
+  grep's status for no match, not an error.
+
+### Remaining requirements and next action
+None for pve. uu's protocol is `tools/uu/README.md`.

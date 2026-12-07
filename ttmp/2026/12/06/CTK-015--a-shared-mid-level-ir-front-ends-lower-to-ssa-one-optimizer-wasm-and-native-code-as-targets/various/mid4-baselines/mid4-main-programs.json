@@ -1,0 +1,901 @@
+{
+ "schema": "ctk-bench/1",
+ "label": "mid4-main-programs",
+ "started": "2026-12-07T05:09:47.744Z",
+ "finished": "2026-12-07T05:10:58.372Z",
+ "commit": "6ebc821",
+ "machine": {
+  "host": "uu",
+  "arch": "x64",
+  "cpu": "AMD Ryzen 9 3950X 16-Core Processor",
+  "threads": 32,
+  "memory_gib": 63,
+  "os": "Ubuntu 22.04.4 LTS",
+  "kernel": "6.5.0-41-generic",
+  "scaling_driver": "acpi-cpufreq",
+  "scaling_governor": "schedutil",
+  "loadavg_start": [
+   12.14,
+   12.6,
+   10.28
+  ],
+  "loadavg_end": [
+   11.84,
+   12.44,
+   10.4
+  ]
+ },
+ "tools": {},
+ "config": {
+  "rounds": 2,
+  "calls": 0,
+  "warmup": 1,
+  "baseline": "clang",
+  "workloads": [
+   "coremark/coremark-2k-performance",
+   "embench/aha-mont64",
+   "embench/crc32",
+   "embench/cubic",
+   "embench/edn",
+   "embench/huffbench",
+   "embench/matmult-int",
+   "embench/minver",
+   "embench/nbody",
+   "embench/nettle-aes",
+   "embench/nettle-sha256",
+   "embench/nsichneu",
+   "embench/picojpeg",
+   "embench/qrduino",
+   "embench/sglib-combined",
+   "embench/slre",
+   "embench/st",
+   "embench/statemate",
+   "embench/ud",
+   "embench/wikisort",
+   "zlib/zbench"
+  ],
+  "builds": [
+   "clang",
+   "ctkc"
+  ],
+  "engines": [
+   "host"
+  ]
+ },
+ "timing": {
+  "timed": true,
+  "cpu": 15
+ },
+ "rounds": [
+  {
+   "round": 1,
+   "started": "2026-12-07T05:09:47.748Z",
+   "seconds": 35.4,
+   "clock_mhz": 3791,
+   "interference": {
+    "cpu12": 0.2,
+    "cpu13": 0,
+    "cpu14": 0,
+    "cpu28": 0,
+    "cpu29": 0,
+    "cpu30": 0,
+    "cpu31": 0.1
+   }
+  },
+  {
+   "round": 2,
+   "started": "2026-12-07T05:10:23.121Z",
+   "seconds": 35.2,
+   "clock_mhz": 3795,
+   "interference": {
+    "cpu12": 0.1,
+    "cpu13": 0,
+    "cpu14": 0.1,
+    "cpu28": 0.1,
+    "cpu29": 0,
+    "cpu30": 0,
+    "cpu31": 0.1
+   }
+  }
+ ],
+ "cells": [
+  {
+   "workload": "coremark/coremark-2k-performance",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    4231346091,
+    4221995427
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 4226670759,
+   "min": 4221995427,
+   "max": 4231346091,
+   "spread": 0.002212300066213887,
+   "noisy": false
+  },
+  {
+   "workload": "coremark/coremark-2k-performance",
+   "build": "ctkc",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    6847077210,
+    6851884786
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 6849480998,
+   "min": 6847077210,
+   "max": 6851884786,
+   "spread": 0.0007018890922398031,
+   "noisy": false
+  },
+  {
+   "workload": "embench/aha-mont64",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    681215313,
+    680482667
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 680848990,
+   "min": 680482667,
+   "max": 681215313,
+   "spread": 0.0010760770901635619,
+   "noisy": false
+  },
+  {
+   "workload": "embench/aha-mont64",
+   "build": "ctkc",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    494694974,
+    501596216
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 498145595,
+   "min": 494694974,
+   "max": 501596216,
+   "spread": 0.013853865354364923,
+   "noisy": false
+  },
+  {
+   "workload": "embench/crc32",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    1113358319,
+    1112039475
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 1112698897,
+   "min": 1112039475,
+   "max": 1113358319,
+   "spread": 0.001185265846452978,
+   "noisy": false
+  },
+  {
+   "workload": "embench/crc32",
+   "build": "ctkc",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    1141190215,
+    1141144131
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 1141167173,
+   "min": 1141144131,
+   "max": 1141190215,
+   "spread": 0.00004038321561498334,
+   "noisy": false
+  },
+  {
+   "workload": "embench/cubic",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    34889696,
+    34356437
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 34623066.5,
+   "min": 34356437,
+   "max": 34889696,
+   "spread": 0.015401842006108847,
+   "noisy": false
+  },
+  {
+   "workload": "embench/cubic",
+   "build": "ctkc",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    189401284,
+    192312007
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 190856645.5,
+   "min": 189401284,
+   "max": 192312007,
+   "spread": 0.015250833904025627,
+   "noisy": false
+  },
+  {
+   "workload": "embench/edn",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    480780570,
+    482228968
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 481504769,
+   "min": 480780570,
+   "max": 482228968,
+   "spread": 0.003008065741504629,
+   "noisy": false
+  },
+  {
+   "workload": "embench/edn",
+   "build": "ctkc",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    816862811,
+    818515552
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 817689181.5,
+   "min": 816862811,
+   "max": 818515552,
+   "spread": 0.0020212337858844472,
+   "noisy": false
+  },
+  {
+   "workload": "embench/huffbench",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    390836070,
+    391896043
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 391366056.5,
+   "min": 390836070,
+   "max": 391896043,
+   "spread": 0.0027083927754986592,
+   "noisy": false
+  },
+  {
+   "workload": "embench/huffbench",
+   "build": "ctkc",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    738681335,
+    724569987
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 731625661,
+   "min": 724569987,
+   "max": 738681335,
+   "spread": 0.019287661371407257,
+   "noisy": false
+  },
+  {
+   "workload": "embench/matmult-int",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    210827637,
+    210192174
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 210509905.5,
+   "min": 210192174,
+   "max": 210827637,
+   "spread": 0.0030186845530648914,
+   "noisy": false
+  },
+  {
+   "workload": "embench/matmult-int",
+   "build": "ctkc",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    612341919,
+    612063744
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 612202831.5,
+   "min": 612063744,
+   "max": 612341919,
+   "spread": 0.000454383720046548,
+   "noisy": false
+  },
+  {
+   "workload": "embench/minver",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    79268058,
+    78333829
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 78800943.5,
+   "min": 78333829,
+   "max": 79268058,
+   "spread": 0.01185555601881848,
+   "noisy": false
+  },
+  {
+   "workload": "embench/minver",
+   "build": "ctkc",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    103640930,
+    103803680
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 103722305,
+   "min": 103640930,
+   "max": 103803680,
+   "spread": 0.0015690935522499234,
+   "noisy": false
+  },
+  {
+   "workload": "embench/nbody",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    10925423,
+    11330643
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 11128033,
+   "min": 10925423,
+   "max": 11330643,
+   "spread": 0.03641434204948889,
+   "noisy": false
+  },
+  {
+   "workload": "embench/nbody",
+   "build": "ctkc",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    15530336,
+    15427660
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 15478998,
+   "min": 15427660,
+   "max": 15530336,
+   "spread": 0.006633245898733238,
+   "noisy": false
+  },
+  {
+   "workload": "embench/nettle-aes",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    387221477,
+    387080706
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 387151091.5,
+   "min": 387080706,
+   "max": 387221477,
+   "spread": 0.0003636073953829987,
+   "noisy": false
+  },
+  {
+   "workload": "embench/nettle-aes",
+   "build": "ctkc",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    611021899,
+    610904134
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 610963016.5,
+   "min": 610904134,
+   "max": 611021899,
+   "spread": 0.0001927530747681517,
+   "noisy": false
+  },
+  {
+   "workload": "embench/nettle-sha256",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    403677009,
+    404119158
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 403898083.5,
+   "min": 403677009,
+   "max": 404119158,
+   "spread": 0.0010947043773234444,
+   "noisy": false
+  },
+  {
+   "workload": "embench/nettle-sha256",
+   "build": "ctkc",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    552732405,
+    544400188
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 548566296.5,
+   "min": 544400188,
+   "max": 552732405,
+   "spread": 0.015189079338562683,
+   "noisy": false
+  },
+  {
+   "workload": "embench/nsichneu",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    361809976,
+    360873914
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 361341945,
+   "min": 360873914,
+   "max": 361809976,
+   "spread": 0.0025905157509461016,
+   "noisy": false
+  },
+  {
+   "workload": "embench/nsichneu",
+   "build": "ctkc",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    1750929453,
+    1747725476
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 1749327464.5,
+   "min": 1747725476,
+   "max": 1750929453,
+   "spread": 0.0018315478748375873,
+   "noisy": false
+  },
+  {
+   "workload": "embench/picojpeg",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    347655785,
+    348539741
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 348097763,
+   "min": 347655785,
+   "max": 348539741,
+   "spread": 0.00253939006209586,
+   "noisy": false
+  },
+  {
+   "workload": "embench/picojpeg",
+   "build": "ctkc",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    920062336,
+    919041576
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 919551956,
+   "min": 919041576,
+   "max": 920062336,
+   "spread": 0.0011100623443184758,
+   "noisy": false
+  },
+  {
+   "workload": "embench/qrduino",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    862921375,
+    850899369
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 856910372,
+   "min": 850899369,
+   "max": 862921375,
+   "spread": 0.014029478919645986,
+   "noisy": false
+  },
+  {
+   "workload": "embench/qrduino",
+   "build": "ctkc",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    1588827988,
+    1585742367
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 1587285177.5,
+   "min": 1585742367,
+   "max": 1588827988,
+   "spread": 0.001943961327012392,
+   "noisy": false
+  },
+  {
+   "workload": "embench/sglib-combined",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    590336241,
+    576080141
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 583208191,
+   "min": 576080141,
+   "max": 590336241,
+   "spread": 0.024444272594244136,
+   "noisy": false
+  },
+  {
+   "workload": "embench/sglib-combined",
+   "build": "ctkc",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    1105959567,
+    1075480594
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 1090720080.5,
+   "min": 1075480594,
+   "max": 1105959567,
+   "spread": 0.02794390013066235,
+   "noisy": false
+  },
+  {
+   "workload": "embench/slre",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    471018744,
+    451986910
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 461502827,
+   "min": 451986910,
+   "max": 471018744,
+   "spread": 0.041238824307353594,
+   "noisy": false
+  },
+  {
+   "workload": "embench/slre",
+   "build": "ctkc",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    759246351,
+    759631721
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 759439036,
+   "min": 759246351,
+   "max": 759631721,
+   "spread": 0.0005074403365275524,
+   "noisy": false
+  },
+  {
+   "workload": "embench/st",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    31743649,
+    30693822
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 31218735.5,
+   "min": 30693822,
+   "max": 31743649,
+   "spread": 0.033628107711153134,
+   "noisy": false
+  },
+  {
+   "workload": "embench/st",
+   "build": "ctkc",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    58002931,
+    57248597
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 57625764,
+   "min": 57248597,
+   "max": 58002931,
+   "spread": 0.013090221242012513,
+   "noisy": false
+  },
+  {
+   "workload": "embench/statemate",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    269511630,
+    270121869
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 269816749.5,
+   "min": 269511630,
+   "max": 270121869,
+   "spread": 0.0022616794588580574,
+   "noisy": false
+  },
+  {
+   "workload": "embench/statemate",
+   "build": "ctkc",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    419350529,
+    435333970
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 427342249.5,
+   "min": 419350529,
+   "max": 435333970,
+   "spread": 0.03740196767041168,
+   "noisy": false
+  },
+  {
+   "workload": "embench/ud",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    428134478,
+    426258894
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 427196686,
+   "min": 426258894,
+   "max": 428134478,
+   "spread": 0.004390446043862802,
+   "noisy": false
+  },
+  {
+   "workload": "embench/ud",
+   "build": "ctkc",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    467197624,
+    468828658
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 468013141,
+   "min": 467197624,
+   "max": 468828658,
+   "spread": 0.003485017528599694,
+   "noisy": false
+  },
+  {
+   "workload": "embench/wikisort",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    55289918,
+    55417018
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 55353468,
+   "min": 55289918,
+   "max": 55417018,
+   "spread": 0.0022961524289679554,
+   "noisy": false
+  },
+  {
+   "workload": "embench/wikisort",
+   "build": "ctkc",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    664174584,
+    665291098
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 664732841,
+   "min": 664174584,
+   "max": 665291098,
+   "spread": 0.0016796432057130752,
+   "noisy": false
+  },
+  {
+   "workload": "zlib/zbench",
+   "build": "clang",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    1635385013,
+    1580331028
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 1607858020.5,
+   "min": 1580331028,
+   "max": 1635385013,
+   "spread": 0.034240576156643304,
+   "noisy": false
+  },
+  {
+   "workload": "zlib/zbench",
+   "build": "ctkc",
+   "engine": "host",
+   "unit": "ns",
+   "n": null,
+   "samples": [
+    2155350911,
+    2159139513
+   ],
+   "checksum": "pass",
+   "expected": "pass",
+   "ok": true,
+   "median": 2157245212,
+   "min": 2155350911,
+   "max": 2159139513,
+   "spread": 0.0017562222314483923,
+   "noisy": false
+  }
+ ]
+}

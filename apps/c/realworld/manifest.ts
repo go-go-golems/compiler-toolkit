@@ -10,8 +10,9 @@ import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ENGINES = ['interp', 'native', 'rv32emu'] as const;
-/** the engines a campaign runs unless told otherwise */
-export const DEFAULT_ENGINES: Engine[] = [...ENGINES];
+/** the engines a campaign runs unless told otherwise: native only (the user, 2026-12-07: "native only by default"; the
+ * interpreter and the RV32 emulator are the slow engines, run when asked for with --engines) */
+export const DEFAULT_ENGINES: Engine[] = ['native'];
 export type Engine = (typeof ENGINES)[number];
 
 /** a downloaded archive: where it comes from and its sha256 (an archive with another hash is refused) */

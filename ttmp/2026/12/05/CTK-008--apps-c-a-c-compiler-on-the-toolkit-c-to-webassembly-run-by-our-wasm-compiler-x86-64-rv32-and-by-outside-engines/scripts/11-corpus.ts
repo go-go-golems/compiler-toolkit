@@ -1,11 +1,13 @@
 // 11-corpus.ts — the harness of the corpus runs (12-c-testsuite.ts, 13-gcc-torture.ts): compile each program with
-// ctk-c (hosted, the C library linked; in this process, so the library is analyzed once), then run every module on
-// the engines asked for, each run a child process with a timeout, at most `jobs` at a time:
+// ctk-c (hosted, the C library linked; in this process, so the library is analyzed once) to mid, written as a .mid
+// file (apps/c/src/midfile.ts; CTK-015 phase 3: there is no Wasm binary), then run every program on the engines asked
+// for, each run a child process with a timeout, at most `jobs` at a time:
 //
-//   interp   apps/wasm's interpreter: this file run as `11-corpus.ts --interp MODULE.wasm ARGV0` (runWasi)
-//   native   apps/wasm's x86-64 backend (assembler text here, cc links it with the runtime), apps/c's native WASI host
+//   interp   mid's interpreter (apps/wasm's): this file run as `11-corpus.ts --interp PROGRAM.mid ARGV0` (runWasi)
+//   native   apps/wasm's native backend from mid (assembler text here, cc links it with the runtime), apps/c's native
+//            WASI host
 //   rv32emu  apps/wasm's RV32 backend on packages/rv32's emulator (apps/c/src/rv32emu.ts): this file run as
-//            `11-corpus.ts --rv32emu MODULE.wasm ARGV0` (C3)
+//            `11-corpus.ts --rv32emu PROGRAM.mid ARGV0` (C3)
 //
 // Each run sees an empty file system of its own (CTK-011: the C library's files go through WASI's path_open): an
 // in-memory one on interp and rv32emu, a fresh directory, removed afterwards, natively. (CTK-016 removed a fourth
@@ -26,7 +28,8 @@ import { fileResolver, libcSources } from '../../../../../../apps/c/src/resolve.
 import { buildWasiHost, NATIVE_OUT } from '../../../../../../apps/c/src/native.ts';
 import { memFS, runWasi } from '../../../../../../apps/c/src/wasi.ts';
 import { runRv32Emu } from '../../../../../../apps/c/src/rv32emu.ts';
-import { compileWasm } from '../../../../../../apps/wasm/src/backend/compile.ts';
+import { readProgram, writeProgram } from '../../../../../../apps/c/src/midfile.ts';
+import { compileModule } from '../../../../../../apps/wasm/src/backend/compile.ts';
 import { linkArgs } from '../../../../../../apps/wasm/src/native/build.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -53,6 +56,7 @@ export interface Program {
 
 export interface Compiled {
   name: string;
+  /** the program in mid (a .mid file) */
   wasm: string | null;
   /** the compile error's first line, when ctk-c rejected the program */
   error: string | null;
@@ -60,13 +64,13 @@ export interface Compiled {
 
 // ------------------------------------------------------------------ the interpreter's child process
 if (process.argv[2] === '--interp') {
-  const [wasm, ...args] = process.argv.slice(3);
-  const res = runWasi(new Uint8Array(readFileSync(wasm)), { args, fs: memFS(), write: (fd, b) => writeSync(fd, b) });
+  const [file, ...args] = process.argv.slice(3);
+  const res = runWasi(readProgram(file), { args, fs: memFS(), write: (fd, b) => writeSync(fd, b) });
   process.exitCode = res.code;
 }
 if (process.argv[2] === '--rv32emu') {
-  const [wasm, ...args] = process.argv.slice(3);
-  const res = runRv32Emu(new Uint8Array(readFileSync(wasm)), { args, fs: memFS(), write: (fd, b) => writeSync(fd, b) });
+  const [file, ...args] = process.argv.slice(3);
+  const res = runRv32Emu(readProgram(file), { args, fs: memFS(), write: (fd, b) => writeSync(fd, b) });
   process.exitCode = res.code;
 }
 
@@ -103,9 +107,9 @@ export function compileAll(progs: Program[], work: string, opts: { defines?: Rec
     try {
       const defines = p.defines ? { ...opts.defines, ...p.defines } : opts.defines;
       const r = compileProgram([{ path: p.file, text: decodeSource(readFileSync(p.file)) }], { resolve: resolveInc, libc, defines, stackSize: opts.stackSize });
-      const wasm = join(work, `${p.name}.wasm`);
-      writeFileSync(wasm, r.bytes);
-      return { name: p.name, wasm, error: null };
+      const file = join(work, `${p.name}.mid`);
+      writeProgram(file, r.program);
+      return { name: p.name, wasm: file, error: null };
     } catch (e) {
       const msg = e instanceof CError ? e.message : `internal: ${(e as Error).stack ?? e}`;
       return { name: p.name, wasm: null, error: msg.split('\n')[0] };
@@ -192,10 +196,10 @@ export async function runEngine(engine: Engine, mods: Compiled[], argv0: (name: 
     o.jobs,
     async m => {
       if (!m.wasm) return null;
-      const asm = m.wasm.replace(/\.wasm$/, '.s');
-      const so = m.wasm.replace(/\.wasm$/, '.so');
+      const asm = m.wasm.replace(/\.mid$/, '.s');
+      const so = m.wasm.replace(/\.mid$/, '.so');
       try {
-        writeFileSync(asm, compileWasm(new Uint8Array(readFileSync(m.wasm)), {}).asm);
+        writeFileSync(asm, compileModule(readProgram(m.wasm), {}).asm);
       } catch (e) {
         return { code: null, signal: null, timedOut: false, stdout: '', stderr: `native compile: ${(e as Error).message.split('\n')[0]}` };
       }

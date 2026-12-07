@@ -1,35 +1,46 @@
-// opt/vectorize.ts — a loop vectorizer for scalar Wasm, in mid (target-independent; CTK-013).
+// opt/vectorize.ts — a loop vectorizer for scalar Wasm, in mid (target-independent; CTK-013, CTK-015 phase 4c).
 //
 // It takes counted innermost loops of one block (the loops unroll.ts takes) and adds a copy that does 128-bit SIMD
-// work: VF lanes of each scalar operation in one v128 operation (VF = 16 / element bytes: 2 for f64 and i64, 4 for f32
+// work: VF lanes of each scalar operation in one v128 operation (VF = 16 / lane bytes W: 2 for f64 and i64, 4 for f32
 // and i32). Its output is v128 IR that the x86-64 lowering (x64/simd.ts) compiles and the interpreter runs. The
 // scalar loop stays, as the fallback and for the remaining iterations. RV32 does not run it: the P4's PIE has no float
 // lanes and CTK-009 measured too little in its integer lanes.
 //
-// Shape. The loop's block H has an induction variable iv with a constant step S > 0 and an exact trip count T
-// (ranges.ts `induction`: it starts at one value, and the latch is the only exit). Each memory access is a full-width
-// load or store (i32/i64/f32/f64.load and .store) of E bytes at address `invariants + m·iv + k` (+ its offset), with
-// the same m for every access (clang counts bytes, m = 1; ctk-c counts elements, `i << 3`); an iteration advances
-// every address by B = m·S bytes. The body may be clang's own unrolled loop: U = B / E copies of one iteration, at
-// consecutive addresses (matmul's inner loop, U = 2). A vector iteration covers F = VF / U scalar iterations (U < VF),
-// or one (U a multiple of VF).
+// Shape. The loop's block H has a counter iv with a constant step S > 0 (the back edge passes iv + S) and one exit, the
+// latch's. Its trip count is either exact (ranges.ts `induction`: one start value, a constant bound), or counted at run
+// time: the latch continues while `iv + S < n` (unsigned or signed) or `iv + S != n`, with n loop-invariant and S a
+// power of 2. Each memory access is a load or store at address `invariants + m·iv + k` (+ its offset): a full-width
+// access (i32/i64/f32/f64.load and .store) of W bytes, or a narrow load into i32 lanes (i32.load8/16_s/u) of 1 or 2
+// bytes. m may differ between streams (clang counts bytes, m = 1; ctk-c counts elements, `i << 3`; a byte array beside
+// an int array), but every access advances by the same number U of its own elements per iteration: B = m·S bytes,
+// U = B / its width. U > 1 is clang's own unrolled loop: U copies of one iteration at consecutive addresses (matmul's
+// inner loop, U = 2). A vector iteration covers F = VF / U scalar iterations (U < VF), or one (U a multiple of VF).
 //
-// Packs. A pack is VF lanes, each a scalar value of H at an iteration offset c in [0, F). The stores of each
-// stream (same kind, same invariant terms) sorted by address are cut into packs of VF consecutive elements: the seeds.
-// A pack's operands are packs of the lanes' operands. A pack is:
-//   - a load, when its lanes are loads at consecutive addresses (in lane order) — one v128.load;
+// Packs. A pack is VF lanes, each a scalar value of H at an iteration offset c in [0, F). The seeds are the stores of
+// each stream (same kind, same invariant terms) sorted by address and cut into packs of VF consecutive elements, and
+// the reductions' operands. A pack's operands are packs of the lanes' operands. A pack is:
+//   - a load, when its lanes are loads at consecutive addresses (in lane order) — one v128.load, or for narrow loads
+//     v128.load16x4 (16 bits) or v128.load32_zero and two extends (8 bits);
 //   - an operation, when its lanes are the same lane-wise operation (LANEWISE, SHIFTS) — one v128 op;
 //   - a splat, when every lane is the same loop-invariant value or constant — v128.splat before the loop;
 //   - a first-order recurrence, when lane l is x at iteration l - 1 (a header parameter whose back edge passes x, at
 //     the first lane the previous vector iteration's last x): a shuffle of the carried x pack and the current one,
 //     as clang does for jacobi2d with palignr (U = 1 only). Two parameters whose back edges pass the same x are one
 //     recurrence, so they must also enter with the same value; otherwise the loop is refused.
-// Anything else is refused: lanes that are different values, a cycle through a carried value (a reduction), a
-// counter used as data.
+// Anything else is refused: lanes that are different values, a cycle through a carried value (a scan), a counter used
+// as data.
 //
-// Legality, each rule with a test in test/vectorize.test.ts:
-//   1. Affine accesses stepping by the element size: every address is invariants + m·iv + constant, one m for all,
-//      B a multiple of E; the stores of a stream must be contiguous ("stores not contiguous").
+// Reductions. A header parameter s of type i32 or i64 whose back edge passes s ⊕ y1 ⊕ … ⊕ yL (one of REDUCE's
+// operations, a chain in which each value is used only by the next and the last only by the branch) is reduced: the
+// vector loop keeps lane-wise partial results in one accumulator (starting from s in lane 0 and the identity
+// elsewhere; the interleaved copies' operands are combined pairwise first, then added to it), and after the loop its
+// lanes are combined into s for the scalar loop. Exact: the integer operations are associative and commutative
+// modulo 2^n. A float reduction stays scalar (rule 4).
+//
+// Legality, each rule with a test in apps/wasm/test/vectorize.test.ts:
+//   1. Affine accesses stepping by their element size: every address is invariants + m·iv + constant, each stream with
+//      one m, every access U of its own elements per iteration; the stores of a stream must be contiguous ("stores not
+//      contiguous").
 //   2. No dependence within a vector. The vector iteration reorders the scalar accesses of F iterations: each pack's
 //      accesses happen at once, packs in the order they are emitted (operands first, stores in body order). For two
 //      accesses at least one of which is a store, of the same invariant terms, whose bytes overlap within the window:
@@ -37,20 +48,30 @@
 //      different terms: disjoint when their unsigned ranges over the whole loop are (ranges.ts), else a test before
 //      the loop that their whole-loop extents do not overlap (the loop's scalar copy runs when they do).
 //   3. Precise traps. The vector loop runs only after one test before it that every access of the vector part of the
-//      loop is in bounds (`mem.inbounds` per stream: the lowest address and the extent), in the checked build and in
-//      the guard-region build alike: a vector access never traps, so no store happens that the scalar loop would not
-//      have done before its trap. When the test fails the scalar loop runs from the start and traps where it does.
+//      loop is in bounds (per stream: the lowest address and the extent, `mem.inbounds`; with a run-time count, the
+//      extent is computed in 64 bits and must not wrap), in the checked build and in the guard-region build alike: a
+//      vector access never traps, so no store happens that the scalar loop would not have done before its trap. When
+//      the test fails the scalar loop runs from the start and traps where it does.
 //   4. Floats: no reassociation. Each lane computes what its scalar iteration computes, in the same order; so a float
-//      reduction (a cycle through a carried value) stays scalar. Integer reductions could vectorize; not done (no
-//      benchmark loop has one). NaN payloads may differ (lane-wise SSE and scalar SSE agree in practice).
+//      reduction (a cycle through a carried value) stays scalar. NaN payloads may differ (lane-wise SSE and scalar SSE
+//      agree in practice).
 //   5. Operations: only what SSE4.1 lowers well — f32/f64 add, sub, mul, neg, abs, sqrt; i32 add, sub, mul, and, or,
-//      xor and shifts by an invariant count; i64 add, sub, and, or, xor, shl, shr_u. No i64 multiply, no division,
-//      no min/max (NaN fix-ups), no conversions, no narrow accesses.
-//   6. The remainder: T mod F iterations run in the scalar loop, entered from the vector loop with the counter and
-//      the carried values (the last lane of each carried pack).
-//   7. No value of the loop is used after it (no live-outs), and the loop has no other effects (calls, globals).
-// Cost: at least MIN_VECTOR_TRIPS vector iterations, and fewer values per vector iteration than the scalar loop has
-// for the same iterations (shuffles and address arithmetic counted).
+//      xor and shifts by an invariant count; i64 add, sub, and, or, xor, shl, shr_u; 8- and 16-bit loads into i32
+//      lanes. No i64 multiply, no division, no min/max (NaN fix-ups), no conversions, no narrow stores.
+//   6. The remainder: the iterations the vector part leaves run in the scalar loop, entered from the vector loop with
+//      the counter, the carried values (the last lane of each) and the reductions' combined values.
+//   7. Values of the loop used after it (live-outs, the exit's arguments) come from the scalar loop: when there are
+//      any, or reductions, or a run-time count, the vector part leaves at least the last iteration to it. The loop has
+//      no other effects (calls, globals).
+// Cost: at least MIN_VECTOR_TRIPS vector iterations (tested before the loop for a run-time count), and fewer values
+// per vector iteration than the scalar loop has for the same iterations (shuffles and address arithmetic counted).
+//
+// The vector loop. It counts the counter's advance o from 0 by F·IL·S. A stream's accesses in a vector iteration are
+// at its lowest address at the first iteration (lo: its terms, m times the counter's start, and the least constant)
+// plus o·m, plus a constant offset each: exact under the test before the loop (lo + the stream's extent does not wrap
+// and is in bounds). The body is interleaved: IL copies (INTERLEAVE) per iteration of the vector loop, each with its
+// accesses' offsets F·B bytes further, so a stream costs one add per iteration, not one per copy; unroll.ts leaves
+// these loops (vectorBodies). A base plus a counter of known range is also what opt/checks.ts versions loops on.
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block, Fn, Loop } from '@go-go-golems/compiler-toolkit';
@@ -91,8 +112,20 @@ const LANEWISE: Readonly<Record<string, string>> = {
 const SHIFTS: Readonly<Record<string, string>> = {
   'i32.shl': 'i32x4.shl', 'i32.shr_s': 'i32x4.shr_s', 'i32.shr_u': 'i32x4.shr_u', 'i64.shl': 'i64x2.shl', 'i64.shr_u': 'i64x2.shr_u',
 };
+/** the integer reductions: the scalar operation → its SIMD operation and identity */
+const REDUCE: Readonly<Record<string, { simd: string; id: bigint }>> = {
+  'i32.add': { simd: 'i32x4.add', id: 0n }, 'i32.mul': { simd: 'i32x4.mul', id: 1n }, 'i32.and': { simd: 'v128.and', id: -1n },
+  'i32.or': { simd: 'v128.or', id: 0n }, 'i32.xor': { simd: 'v128.xor', id: 0n },
+  'i64.add': { simd: 'i64x2.add', id: 0n }, 'i64.and': { simd: 'v128.and', id: -1n }, 'i64.or': { simd: 'v128.or', id: 0n }, 'i64.xor': { simd: 'v128.xor', id: 0n },
+};
 const FULL_LOADS: ReadonlySet<string> = new Set(['i32.load', 'i64.load', 'f32.load', 'f64.load']);
 const FULL_STORES: ReadonlySet<string> = new Set(['i32.store', 'i64.store', 'f32.store', 'f64.store']);
+/** loads into i32 lanes narrower than their lane: their width and extension */
+const NARROW_LOADS: Readonly<Record<string, { bytes: number; signed: boolean }>> = {
+  'i32.load8_u': { bytes: 1, signed: false }, 'i32.load8_s': { bytes: 1, signed: true },
+  'i32.load16_u': { bytes: 2, signed: false }, 'i32.load16_s': { bytes: 2, signed: true },
+};
+const isLoad = (k: string): boolean => FULL_LOADS.has(k) || k in NARROW_LOADS;
 const SHAPE: Readonly<Record<string, string>> = { i32: 'i32x4', i64: 'i64x2', f32: 'f32x4', f64: 'f64x2' };
 const BYTES: Readonly<Record<string, number>> = { i32: 4, i64: 8, f32: 4, f64: 8 };
 /** pure scalar ops that may compute addresses and the latch test (copied into the vector loop as they are) */
@@ -101,6 +134,14 @@ const SCALAR: ReadonlySet<string> = new Set([
   'i32.add', 'i32.sub', 'i32.mul', 'i32.shl', 'i32.shr_u', 'i32.shr_s', 'i32.and', 'i32.or', 'i32.xor',
   'i32.eq', 'i32.ne', 'i32.lt_s', 'i32.lt_u', 'i32.gt_s', 'i32.gt_u', 'i32.le_s', 'i32.le_u', 'i32.ge_s', 'i32.ge_u', 'i32.eqz',
 ]);
+const NEG: Readonly<Record<string, string>> = {
+  lt_u: 'ge_u', ge_u: 'lt_u', gt_u: 'le_u', le_u: 'gt_u', lt_s: 'ge_s', ge_s: 'lt_s', gt_s: 'le_s', le_s: 'gt_s', ne: 'eq', eq: 'ne',
+};
+const SWAP: Readonly<Record<string, string>> = {
+  lt_u: 'gt_u', gt_u: 'lt_u', le_u: 'ge_u', ge_u: 'le_u', lt_s: 'gt_s', gt_s: 'lt_s', le_s: 'ge_s', ge_s: 'le_s', ne: 'ne', eq: 'eq',
+};
+const log2 = (k: number): number => 31 - Math.clz32(k);
+const pow2 = (k: number): boolean => k > 0 && (k & (k - 1)) === 0;
 
 /** what happened to one loop */
 export interface VectorizeDecision {
@@ -149,18 +190,33 @@ interface Access {
   key: string;
   /** k + offset + c * B: the address relative to the stream's terms and the window's first counter value */
   eff: number;
+  /** the access's width in bytes */
+  bytes: number;
   store: boolean;
   pack: Pack | null;
 }
 interface Group {
   key: string;
   terms: V[];
+  /** the counter's coefficient in the stream's addresses */
+  m: number;
   kmin: number;
-  /** bytes from the lowest address at the first iteration to the end of the last access of the vector part */
+  /** bytes from the lowest address at the first iteration to the end of the furthest access of that iteration */
+  reach: number;
+  /** exact counts: bytes from the lowest address at the first iteration to the end of the vector part's last access */
   end: number;
   hasStore: boolean;
   /** the unsigned range of the stream's addresses over the whole loop, or null */
   range: { lo: number; hi: number } | null;
+}
+interface Reduction {
+  /** the header parameter that carries the running value, and the value its back edge passes */
+  param: V;
+  x: V;
+  op: string;
+  type: 'i32' | 'i64';
+  /** the pack of the operands of one vector iteration */
+  seed: Pack;
 }
 interface Plan {
   L: Loop<AnyBlock>;
@@ -168,28 +224,35 @@ interface Plan {
   exit: AnyBlock;
   back: number;
   iv: V;
-  init: number;
   S: number;
-  /** the counter's coefficient in every address, and the bytes an iteration advances them (m * S) */
-  M: number;
-  B: number;
-  E: number;
+  /** the trip count: exact (T), or at run time from the latch's test `iv + S REL n` */
+  T: number | null;
+  rel?: 'lt_u' | 'lt_s' | 'ne';
+  n?: V;
+  /** lane bytes, lanes per vector, scalar iterations per vector (per copy) */
+  W: number;
   VF: number;
   F: number;
   /** copies of the vector body per iteration of the vector loop (interleaved: one vector iteration covers F·IL) */
   IL: number;
-  /** vector iterations and remaining scalar iterations */
-  Tv: number;
-  rem: number;
+  /** exact counts: vector iterations and remaining scalar iterations */
+  Tv: number | null;
+  rem: number | null;
+  /** the vector part leaves at least the last iteration to the scalar loop */
+  last: boolean;
   /** recurrence parameter → the value its back edge passes */
   rec: Map<V, V>;
   invariantParams: Set<V>;
   order: Pack[];
   splats: Pack[];
   recurs: Pack[];
+  reds: Reduction[];
   groups: Map<string, Group>;
   /** pairs of streams that need a test that they do not overlap */
   pairs: [string, string][];
+  /** `id(v)@c` → the pack and lane that computes scalar value v at iteration offset c (laneOf's keys use idOf) */
+  laneOf: Map<string, { pack: Pack; lane: number }>;
+  idOf: (v: V) => number;
   cost: { scalar: number; vector: number };
 }
 
@@ -206,31 +269,93 @@ function plan(fn: Fn<any>, L: Loop<AnyBlock>, R: Ranges): Plan | string {
   const back = edges.findIndex(e => e.block === H);
   if (back < 0 || edges[1 - back].block === H) return 'no exit';
   const params = H.params as V[];
-  const iv = params.find(p => R.induction(p)?.exact);
-  if (!iv) return 'no induction variable with an exact trip count';
-  const ind = R.induction(iv)!;
-  const S = ind.step,
-    T = ind.trips;
-  if (S <= 0) refuse(`counts down (step ${S})`);
   const entering = (H.preds as AnyBlock[]).filter(b => b !== H);
-  const ivAt = params.indexOf(iv);
-  const inits = entering.map(b => (b.terminator as V).edges.find((e: EdgeOf) => e.block === H)!.args[ivAt] as V).map(a => R.of(a));
-  if (inits.some(r => !r || r.lo !== r.hi || r.lo !== inits[0]!.lo)) refuse('the counter does not start at one value');
-  const init = inits[0]!.lo;
+  const enter = (b: AnyBlock, q: V): V => (b.terminator as V).edges.find((e: EdgeOf) => e.block === H)!.args[params.indexOf(q)] as V;
 
-  // the other parameters: invariant (the back edge passes the parameter itself) or a first-order recurrence
+  // the counter: exact (ranges.ts), or counted at run time from the latch's test
+  let iv = params.find(p => R.induction(p)?.exact);
+  let S: number,
+    T: number | null = null,
+    rel: Plan['rel'],
+    n: V | undefined;
+  if (iv) {
+    const ind = R.induction(iv)!;
+    ((S = ind.step), (T = ind.trips));
+    if (S <= 0) refuse(`counts down (step ${S})`);
+    const inits = entering.map(b => R.of(enter(b, iv!)));
+    if (inits.some(r => !r || r.lo !== r.hi || r.lo !== inits[0]!.lo)) refuse('the counter does not start at one value');
+  } else {
+    // continue while next REL n: next = iv + S, the back edge's value for iv
+    const c = t.arg(0) as V;
+    const m = /^i32\.(lt_u|gt_u|le_u|ge_u|lt_s|gt_s|le_s|ge_s|ne|eq)$/.exec(c.kind);
+    if (!m) return 'no induction variable with an exact trip count';
+    const stepOf = (x: V): { p: V; s: number } | null => {
+      if (x.kind !== 'i32.add') return null;
+      for (const [a, k] of [[x.arg(0), x.arg(1)], [x.arg(1), x.arg(0)]] as V[][]) {
+        const s = constU32(k);
+        const i = params.indexOf(a);
+        if (s !== null && i >= 0 && edges[back].args[i] === x) return { p: a, s: s | 0 };
+      }
+      return null;
+    };
+    let r = back === 0 ? m[1] : NEG[m[1]];
+    let next = c.arg(0) as V,
+      bound = c.arg(1) as V;
+    if (!stepOf(next) && stepOf(bound)) ((next = c.arg(1)), (bound = c.arg(0)), (r = SWAP[r]));
+    const st = stepOf(next);
+    if (!st) return 'no induction variable with an exact trip count';
+    if (st.s <= 0) refuse(`counts down (step ${st.s})`);
+    if (r !== 'lt_u' && r !== 'lt_s' && r !== 'ne') refuse(`a run-time count with a test ${r}`);
+    if (!pow2(st.s)) refuse(`a run-time count with a step of ${st.s}`);
+    ((iv = st.p), (S = st.s), (rel = r as Plan['rel']), (n = bound));
+  }
+  const ivp = iv!;
+
+  // the other parameters: invariant (the back edge passes the parameter itself), a reduction, or a first-order
+  // recurrence
   const rec = new Map<V, V>();
   const invariantParams = new Set<V>();
+  const reduced = new Map<V, { x: V; op: string; ys: V[] }>();
+  /** values that hold a reduction's running value (its parameter, its chain) */
+  const running = new Set<V>();
+  const inH = (u: V) => u.block === H;
+  const reductionOf = (p: V, x: V): { op: string; ys: V[] } | null => {
+    const ys: V[] = [];
+    let cur = p,
+      op: string | null = null;
+    for (let i = 0; i < 64 && cur !== x; i++) {
+      const uses = (cur.uses as V[]).filter(u => inH(u) && !u.op.terminator);
+      if (uses.length !== 1) return null;
+      const u = uses[0];
+      if (op === null) op = u.kind;
+      if (u.kind !== op || (u.args as V[]).length !== 2) return null;
+      const other = u.arg(0) === cur ? u.arg(1) : u.arg(1) === cur ? u.arg(0) : null;
+      if (!other || other === cur) return null;
+      ys.push(other);
+      cur = u;
+    }
+    if (cur !== x || !op) return null;
+    if (/^f(32|64)\.(add|mul|sub)$/.test(op)) refuse(`a float reduction (${op}: it would reassociate)`);
+    if (!REDUCE[op]) return null;
+    // the last value only leaves the iteration (the back edge, the exit, after the loop)
+    if ((x.uses as V[]).some(u => inH(u) && !u.op.terminator)) return null;
+    return { op, ys };
+  };
   params.forEach((p, i) => {
-    if (p === iv) return;
+    if (p === ivp) return;
     const a = edges[back].args[i];
     if (a === p) invariantParams.add(p);
-    else if (a.block === H && a.kind !== 'arg') rec.set(p, a);
-    else refuse(`a carried value passed through (${p.ref})`);
+    else if (a.block === H && a.kind !== 'arg') {
+      const red = reductionOf(p, a);
+      if (red) {
+        reduced.set(p, { x: a, ...red });
+        running.add(p);
+        for (let cur = p; cur !== a; ) running.add((cur = (cur.uses as V[]).find(u => inH(u) && !u.op.terminator)!));
+      } else rec.set(p, a);
+    } else refuse(`a carried value passed through (${p.ref})`);
   });
   // parameters whose back edges pass one value become one recurrence (lanes are normalized to that value), which is
   // right only if they also enter with one value: from p = 1, q = 2, then p = q = x, they differ in the first iteration
-  const enter = (b: AnyBlock, q: V): V => (b.terminator as V).edges.find((e: EdgeOf) => e.block === H)!.args[params.indexOf(q)] as V;
   const firstOf = new Map<V, V>();
   for (const [q, x] of rec) {
     const o = firstOf.get(x);
@@ -241,11 +366,12 @@ function plan(fn: Fn<any>, L: Loop<AnyBlock>, R: Ranges): Plan | string {
   const pos = new Map<V, number>(values.map((v, i) => [v, i]));
   for (const v of values) {
     if (v.type === 'v128' || v.kind.startsWith('v128.')) refuse('already SIMD');
-    const ok = SCALAR.has(v.kind) || LANEWISE[v.kind] || SHIFTS[v.kind] || FULL_LOADS.has(v.kind) || FULL_STORES.has(v.kind);
+    const ok = SCALAR.has(v.kind) || LANEWISE[v.kind] || SHIFTS[v.kind] || isLoad(v.kind) || FULL_STORES.has(v.kind);
     if (!ok) refuse(/div|rem/.test(v.kind) ? `division (${v.kind})` : `op ${v.kind}`);
   }
-  for (const v of H.values() as V[]) if ((v.uses as V[]).some(u => u.block !== H)) refuse(`a value used after the loop (${v.ref})`);
-  if (edges[1 - back].args.some(a => a.block === H)) refuse('the exit passes a value of the loop');
+  // rule 7: values used after the loop, or passed by the exit, come from the scalar loop's last iteration
+  const liveOut = (H.values() as V[]).some(v => (v.uses as V[]).some(u => u.block !== H)) || edges[1 - back].args.some(a => a.block === H);
+  const last = liveOut || reduced.size > 0 || T === null;
 
   // loop-variant values: the counter, carried values, loads, and what depends on them
   const variantMemo = new Map<V, boolean>();
@@ -254,11 +380,12 @@ function plan(fn: Fn<any>, L: Loop<AnyBlock>, R: Ranges): Plan | string {
     if (variantMemo.has(v)) return variantMemo.get(v)!;
     let r: boolean;
     if (v.kind === 'arg') r = !invariantParams.has(v);
-    else if (FULL_LOADS.has(v.kind)) r = true;
+    else if (isLoad(v.kind)) r = true;
     else r = (v.args as V[]).some(variant);
     variantMemo.set(v, r);
     return r;
   };
+  if (n && variant(n)) refuse('a run-time count against a bound that changes in the loop');
   // addresses
   const ids = new Map<V, number>();
   const id = (v: V): number => {
@@ -271,7 +398,7 @@ function plan(fn: Fn<any>, L: Loop<AnyBlock>, R: Ranges): Plan | string {
     let r: Affine | null = null;
     const c = constU32(x);
     if (c !== null) r = { terms: [], m: 0, k: c | 0 };
-    else if (x === iv) r = { terms: [], m: 1, k: 0 };
+    else if (x === ivp) r = { terms: [], m: 1, k: 0 };
     else if (!variant(x)) r = { terms: [x], m: 0, k: 0 };
     else if (x.kind === 'i32.add') {
       const a = affine(x.arg(0)),
@@ -292,32 +419,45 @@ function plan(fn: Fn<any>, L: Loop<AnyBlock>, R: Ranges): Plan | string {
     affineMemo.set(x, r);
     return r;
   };
-  const loads = values.filter(v => FULL_LOADS.has(v.kind));
+  const loads = values.filter(v => isLoad(v.kind));
   const stores = values.filter(v => FULL_STORES.has(v.kind));
-  if (!stores.length) refuse('no stores (a reduction or a search)');
-  const types = new Set([...loads, ...stores].map(v => (FULL_LOADS.has(v.kind) ? v.type : v.arg(1).type) as string));
-  const sizes = new Set([...types].map(x => BYTES[x]));
-  if (sizes.size !== 1) refuse('accesses of different widths');
-  const E = [...sizes][0];
-  const VF = 16 / E;
-  const ms = new Set([...loads, ...stores].map(v => affine(v.arg(0))?.m ?? 0));
-  if (ms.has(0)) refuse(`address not invariant + counter + constant (${[...loads, ...stores].find(v => !affine(v.arg(0))?.m)!.ref})`);
-  if (ms.size !== 1) refuse('accesses with different strides');
-  const M = [...ms][0],
-    B = M * S;
-  if (B <= 0 || B % E) refuse(`stride ${B} is not a multiple of the element size ${E}`);
-  const U = B / E;
+  if (!stores.length && !reduced.size) refuse('no stores and no reduction (a search)');
+  // the lanes' width: of the accesses' values and the reductions
+  const laneTypes = new Set([...loads.map(v => v.type), ...stores.map(v => v.arg(1).type)] as string[]);
+  const ws = new Set([...laneTypes].map(x => BYTES[x]));
+  if (ws.size > 1) refuse('accesses of different widths');
+  for (const p of reduced.keys()) ws.add(BYTES[p.type as string]);
+  if (ws.size > 1) refuse('a reduction of other lanes than the accesses');
+  const W = [...ws][0];
+  const VF = 16 / W;
+  const widthOf = (v: V): number => NARROW_LOADS[v.kind]?.bytes ?? W;
+  const accs = [...loads, ...stores];
+  const bad = accs.find(v => !affine(v.arg(0))?.m);
+  if (bad) refuse(`address not invariant + counter + constant (${bad.ref})`);
+  // every access advances by U of its own elements per iteration
+  const us = new Set<number>();
+  for (const v of accs) {
+    const B = affine(v.arg(0))!.m * S!,
+      E = widthOf(v);
+    if (B <= 0 || B % E) refuse(`stride ${B} is not a multiple of the element size ${E}`);
+    us.add(B / E);
+  }
+  if (us.size > 1) refuse('accesses with different strides');
+  const U = accs.length ? [...us][0] : 1;
   const F = U >= VF ? (U % VF === 0 ? 1 : refuse(`${U} copies per iteration do not fill vectors of ${VF}`)) : VF % U === 0 ? VF / U : refuse(`${U} copies per iteration do not divide ${VF} lanes`);
-  if (Math.floor(T / F) < MIN_VECTOR_TRIPS) refuse(`too few iterations (${T})`);
+  const lastN = last ? 1 : 0;
+  if (T !== null && Math.floor((T - lastN) / F) < MIN_VECTOR_TRIPS) refuse(`too few iterations (${T})`);
 
-  const keyOf = (a: Affine): string => a.terms.map(id).sort((x, y) => x - y).join('+');
+  // a stream: the invariant terms and the counter's coefficient (a byte array and an int array at constant
+  // addresses are two streams, which the ranges or a test before the loop keep apart)
+  const keyOf = (a: Affine): string => `${a.terms.map(id).sort((x, y) => x - y).join('+')}*${a.m}`;
   const accessOf = (v: V, c: number, pack: Pack | null): Access => {
     const a = affine(v.arg(0));
-    if (!a || a.m !== M) refuse(`address not invariant + counter + constant (${v.ref})`);
-    return { v, c, key: keyOf(a!), eff: a!.k + (v.attrs.offset as number) + c * B, store: FULL_STORES.has(v.kind), pack };
+    if (!a || !a.m) refuse(`address not invariant + counter + constant (${v.ref})`);
+    return { v, c, key: keyOf(a!), eff: a!.k + (v.attrs.offset as number) + c * a!.m * S!, bytes: widthOf(v), store: FULL_STORES.has(v.kind), pack };
   };
 
-  // packs, from the store seeds
+  // packs, from the seeds
   const memo = new Map<string, Pack>();
   const busy = new Set<string>();
   const accesses: Access[] = [];
@@ -325,12 +465,13 @@ function plan(fn: Fn<any>, L: Loop<AnyBlock>, R: Ranges): Plan | string {
     let { v, c } = l;
     for (let n = 0; rec.has(v) && n < 64; n++) ((v = rec.get(v)!), (c = c - 1));
     if (c < -1) refuse('a value carried over more than one iteration');
-    if (v === iv) refuse('the counter used as data');
+    if (v === ivp) refuse('the counter used as data');
+    if (running.has(v)) refuse(`a reduction's running value used as data (${v.ref})`);
     return { v, c };
   };
   const vecType = (v: V): string => {
     const ty = v.type as string;
-    if (BYTES[ty] !== E) refuse(`lanes of ${ty} in a loop of ${E}-byte elements`);
+    if (BYTES[ty] !== W) refuse(`lanes of ${ty} in a loop of ${W}-byte lanes`);
     return ty;
   };
   const pack = (raw: Lane[]): Pack => {
@@ -338,7 +479,7 @@ function plan(fn: Fn<any>, L: Loop<AnyBlock>, R: Ranges): Plan | string {
     const key = lanes.map(l => `${id(l.v)}@${l.c}`).join(',');
     const hit = memo.get(key);
     if (hit) return hit;
-    if (busy.has(key)) refuse('a cycle through a carried value (a reduction)');
+    if (busy.has(key)) refuse('a cycle through a carried value (a scan)');
     busy.add(key);
     const p = build(lanes);
     busy.delete(key);
@@ -347,6 +488,8 @@ function plan(fn: Fn<any>, L: Loop<AnyBlock>, R: Ranges): Plan | string {
   };
   const build = (lanes: Lane[]): Pack => {
     const v0 = lanes[0].v;
+    // a carried value that is invariant after the first iteration: its first lane is the entering value
+    if (lanes.some(l => l.c < 0) && !variant(v0)) refuse('a carried value that becomes invariant');
     // one invariant value in every lane: a value from before the loop (an outer loop's parameter too), an invariant
     // parameter of the loop, or a constant or invariant computation in it
     if (lanes.every(l => l.v === v0) && !variant(v0)) {
@@ -363,9 +506,9 @@ function plan(fn: Fn<any>, L: Loop<AnyBlock>, R: Ranges): Plan | string {
     const kind = v0.kind;
     if (!lanes.every(l => l.v.kind === kind && l.v.block === H)) refuse(`lanes not alike (${[...new Set(lanes.map(l => l.v.kind))].join(', ')})`);
     vecType(v0);
-    if (FULL_LOADS.has(kind)) {
+    if (isLoad(kind)) {
       const acc = lanes.map(l => accessOf(l.v, l.c, null));
-      if (!acc.every((a, i) => a.key === acc[0].key && a.eff === acc[0].eff + i * E)) refuse('loads not consecutive in lane order');
+      if (!acc.every((a, i) => a.key === acc[0].key && a.eff === acc[0].eff + i * a.bytes)) refuse('loads not consecutive in lane order');
       const p: Pack = { kind: 'load', lanes, ops: [], order: -1, key: acc[0].key, eff: acc[0].eff };
       for (const a of acc) accesses.push({ ...a, pack: p });
       return p;
@@ -398,7 +541,7 @@ function plan(fn: Fn<any>, L: Loop<AnyBlock>, R: Ranges): Plan | string {
     if (list.length % VF) refuse('stores not contiguous');
     for (let i = 0; i < list.length; i += VF) {
       const chunk = list.slice(i, i + VF);
-      if (!chunk.every((a, j) => a.eff === chunk[0].eff + j * E)) refuse('stores not contiguous');
+      if (!chunk.every((a, j) => a.eff === chunk[0].eff + j * W)) refuse('stores not contiguous');
       const lanes = chunk.map(a => ({ v: a.v, c: a.c }));
       const value = pack(lanes.map(l => ({ v: l.v.arg(1), c: l.c })));
       const p: Pack = { kind: 'store', lanes, ops: [value], order: -1, key: chunk[0].key, eff: chunk[0].eff };
@@ -406,9 +549,20 @@ function plan(fn: Fn<any>, L: Loop<AnyBlock>, R: Ranges): Plan | string {
       seeds.push(p);
     }
   }
-  // emission order: operands first, the stores in the order of their first lane in the scalar body
-  const lanePos = (l: Lane): number => l.c * values.length + pos.get(l.v)!;
-  seeds.sort((x, y) => Math.min(...x.lanes.map(lanePos)) - Math.min(...y.lanes.map(lanePos)));
+  // the reductions' operands: L per iteration, F iterations, iteration-major
+  const reds: Reduction[] = [];
+  for (const [param, r] of reduced) {
+    if (r.ys.length * F !== VF) refuse(`a reduction of ${r.ys.length} value(s) per iteration in vectors of ${VF} lanes`);
+    const lanes: Lane[] = [];
+    for (let c = 0; c < F; c++) for (const y of r.ys) lanes.push({ v: y, c });
+    const seed = pack(lanes);
+    reds.push({ param, x: r.x, op: r.op, type: param.type as 'i32' | 'i64', seed });
+    seeds.push(seed);
+  }
+  // emission order: operands first, the seeds in the order of their first lane in the scalar body
+  const lanePos = (l: Lane): number => l.c * values.length + (pos.get(l.v) ?? 0);
+  const first = new Map<Pack, number>(seeds.map(s => [s, Math.min(...s.lanes.map(lanePos))]));
+  seeds.sort((x, y) => first.get(x)! - first.get(y)!);
   const order: Pack[] = [];
   const splats: Pack[] = [];
   const recurs: Pack[] = [];
@@ -425,32 +579,46 @@ function plan(fn: Fn<any>, L: Loop<AnyBlock>, R: Ranges): Plan | string {
     if (p.kind === 'recur') recurs.push(p);
   };
   seeds.forEach(emit);
+  const laneOf = new Map<string, { pack: Pack; lane: number }>();
+  for (const p of order) if (p.kind !== 'store') p.lanes.forEach((l, i) => l.c >= 0 && laneOf.set(`${id(l.v)}@${l.c}`, { pack: p, lane: i }));
+  // the scalar loop needs each carried value's last lane: a parameter that is used, of a value no pack computes, is
+  // refused (unless nothing reads it, in loops whose values do not leave)
+  for (const [q, x] of rec)
+    if ((q.uses as V[]).length && !laneOf.has(`${id(x)}@${F - 1}`) && (last || (q.uses as V[]).some(u => u.block !== H))) refuse(`a carried value the vector loop does not compute (${q.ref})`);
+
   // interleaving: IL copies of the vector body per iteration of the vector loop, while enough iterations remain
-  const IL = INTERLEAVE.find(n => Math.floor(T / (F * n)) >= MIN_VECTOR_TRIPS && order.length * n <= MAX_INTERLEAVED) ?? 1;
-  const Tv = Math.floor(T / (F * IL)),
-    rem = T - Tv * F * IL;
+  const size = order.length + reds.length;
+  const IL = INTERLEAVE.find(k => (T === null || Math.floor((T - lastN) / (F * k)) >= MIN_VECTOR_TRIPS) && size * k <= MAX_INTERLEAVED) ?? 1;
+  const Tv = T === null ? null : Math.floor((T - lastN) / (F * IL)),
+    rem = T === null ? null : T - Tv! * F * IL;
 
   // rule 2 within a stream; streams that meet: ranges or a test
   const groups = new Map<string, Group>();
   const all: Access[] = [...accesses];
   // loads that are in no pack (dead) are tested for bounds all the same: the scalar loop would trap on them
   for (const ld of loads) if (!accesses.some(a => a.v === ld)) for (let c = 0; c < F; c++) all.push(accessOf(ld, c, null));
-  const span = (Tv * F * IL - 1) * B;
   for (const a of all) {
     const af = affine(a.v.arg(0))!;
-    const g = groups.get(a.key) ?? { key: a.key, terms: af.terms, kmin: af.k, end: 0, hasStore: false, range: { lo: Infinity, hi: -Infinity } };
+    const g = groups.get(a.key) ?? { key: a.key, terms: af.terms, m: af.m, kmin: af.k, reach: 0, end: 0, hasStore: false, range: { lo: Infinity, hi: -Infinity } };
+    if (g.m !== af.m) refuse('a stream with two strides');
     g.kmin = Math.min(g.kmin, af.k);
     g.hasStore ||= a.store;
     const r = R.of(a.v.arg(0));
     const off = a.v.attrs.offset as number;
-    g.range = g.range && r ? { lo: Math.min(g.range.lo, r.lo + off), hi: Math.max(g.range.hi, r.hi + off + E) } : null;
+    g.range = g.range && r ? { lo: Math.min(g.range.lo, r.lo + off), hi: Math.max(g.range.hi, r.hi + off + a.bytes) } : null;
     groups.set(a.key, g);
   }
   for (const a of all) {
     const g = groups.get(a.key)!;
-    g.end = Math.max(g.end, affine(a.v.arg(0))!.k - g.kmin + (a.v.attrs.offset as number) + span + E);
+    g.reach = Math.max(g.reach, affine(a.v.arg(0))!.k - g.kmin + (a.v.attrs.offset as number) + a.bytes);
   }
-  for (const g of groups.values()) if (g.end >= 2 ** 31) refuse('a stream spans more than 2^31 bytes');
+  for (const g of groups.values()) {
+    if (g.reach >= 2 ** 31) refuse('a stream spans more than 2^31 bytes');
+    if (Tv !== null) {
+      g.end = g.reach + (Tv * F * IL - 1) * g.m * S!;
+      if (g.end >= 2 ** 31) refuse('a stream spans more than 2^31 bytes');
+    }
+  }
   const scalarBefore = (a: Access, b: Access): boolean => a.c < b.c || (a.c === b.c && pos.get(a.v)! < pos.get(b.v)!);
   const pairs: [string, string][] = [];
   for (let i = 0; i < accesses.length; i++)
@@ -459,7 +627,7 @@ function plan(fn: Fn<any>, L: Loop<AnyBlock>, R: Ranges): Plan | string {
         b = accesses[j];
       if (!a.store && !b.store) continue;
       if (a.key !== b.key) continue;
-      if (!(a.eff < b.eff + E && b.eff < a.eff + E)) continue;
+      if (!(a.eff < b.eff + b.bytes && b.eff < a.eff + a.bytes)) continue;
       if (a.pack === b.pack) refuse(`two stores to one element in a vector (${a.v.ref})`);
       if (scalarBefore(a, b) !== a.pack!.order < b.pack!.order) refuse(`a dependence within a vector (${a.v.ref}, ${b.v.ref})`);
     }
@@ -473,12 +641,16 @@ function plan(fn: Fn<any>, L: Loop<AnyBlock>, R: Ranges): Plan | string {
       pairs.push([a.key, b.key]);
     }
 
-  // cost: values per vector iteration against the scalar loop's for the same iterations (a pointer per stream, the
-  // counter, its test and the branch)
+  // cost: values per vector iteration against the scalar loop's for the same iterations (a narrow byte load is three
+  // instructions; an accumulation per reduction; an address per stream, the counter, its test and the branch)
   const scalar = values.length * F;
-  const vector = order.length + groups.size + 3;
+  const narrow8 = order.filter(p => p.kind === 'load' && NARROW_LOADS[p.lanes[0].v.kind]?.bytes === 1).length;
+  const vector = order.length + 2 * narrow8 + reds.length + groups.size + 3;
   if (vector >= scalar) refuse(`no gain (${vector} values per vector iteration, ${scalar} scalar)`);
-  return { L, H, exit: edges[1 - back].block, back, iv, init, S, M, B, E, VF, F, IL, Tv, rem, rec, invariantParams, order, splats, recurs, groups, pairs, cost: { scalar, vector } };
+  return {
+    L, H, exit: edges[1 - back].block, back, iv: ivp, S: S!, T, rel, n, W, VF, F, IL, Tv, rem, last,
+    rec, invariantParams, order, splats, recurs, reds, groups, pairs, laneOf, idOf: id, cost: { scalar, vector },
+  };
 }
 
 /** build a copy of v with mapped arguments */
@@ -497,14 +669,19 @@ function simd(b: AnyBuilder, name: string, args: V[], extra: Record<string, unkn
   return (b as any)[s.kind](...args, { ...s.attrs, ...extra });
 }
 
+/** an i32 value, or a constant as a number (folded while building) */
+type NV = V | number;
+
 function transform(fn: Fn<any>, p: Plan): AnyBlock {
-  const { L, H, iv, S, B, E, VF, F, IL } = p;
+  const { L, H, iv, S, W, VF, F, IL } = p;
+  const per = F * IL;
   const P = ensurePreheader(fn, L);
   const jump = P.terminator as V;
   const args = (jump.edges as EdgeOf[])[0].args;
   const params = H.params as V[];
   const entering = new Map<V, V>(params.map((q, i) => [q, args[i]]));
   const bp = fn.builder(jump) as unknown as AnyBuilder;
+  const B = (b: AnyBuilder) => b as any;
   // values of the loop computed before it: invariant parameters are their entering values
   const hoisted = new Map<V, V>();
   const hoist = (v: V): V => {
@@ -514,49 +691,101 @@ function transform(fn: Fn<any>, p: Plan): AnyBlock {
     if (!h) hoisted.set(v, (h = copyValue(bp, v, hoist)));
     return h;
   };
-  const i32 = (b: AnyBuilder, n: number): V => (b as any)['i32.const']({ value: n | 0 });
+  const i32 = (b: AnyBuilder, n: number): V => B(b)['i32.const']({ value: n | 0 });
+  const i64 = (b: AnyBuilder, n: number | bigint): V => B(b)['i64.const']({ value: BigInt(n) });
+  const val = (b: AnyBuilder, x: NV): V => (typeof x === 'number' ? i32(b, x) : x);
+  const num = (v: V): NV => {
+    const c = constU32(v);
+    return c === null ? v : c | 0;
+  };
+  const add = (b: AnyBuilder, x: NV, y: NV): NV =>
+    typeof x === 'number' && typeof y === 'number' ? (x + y) | 0 : x === 0 ? y : y === 0 ? x : B(b)['i32.add'](val(b, x), val(b, y));
+  const sub = (b: AnyBuilder, x: NV, y: NV): NV => (typeof x === 'number' && typeof y === 'number' ? (x - y) | 0 : y === 0 ? x : B(b)['i32.sub'](val(b, x), val(b, y)));
+  const mul = (b: AnyBuilder, x: NV, k: number): NV =>
+    typeof x === 'number' ? Math.imul(x, k) : k === 1 ? x : pow2(k) ? B(b)['i32.shl'](x, i32(b, log2(k))) : B(b)['i32.mul'](x, i32(b, k));
+  const and = (x: V | null, y: V): V => (x ? B(bp)['i32.and'](x, y) : y);
+
+  // the counter's start, and the vector part: Tv vector iterations, the counter advancing by K·S = Tv·F·IL·S
+  const init = num(entering.get(iv)!);
+  let ok: V | null = null;
+  let Tv: NV;
+  if (p.Tv !== null) Tv = p.Tv;
+  else {
+    // the iterations that certainly continue: (n - init - 1) / S, all of them when the test is lt and n > init (lt_u,
+    // lt_s: no value up to n wraps), or ne (each sum (k + 1)·S up to that count is in [1, n - init - 1], so it is not
+    // n - init modulo 2^32); the vector part takes a multiple of F·IL of them
+    const n = num(hoist(p.n!));
+    const q = sub(bp, sub(bp, n, init), 1);
+    Tv = typeof q === 'number' ? (q >>> (log2(S) + log2(per))) | 0 : B(bp)['i32.shr_u'](q, i32(bp, log2(S) + log2(per)));
+    ok = B(bp)['i32.ge_u'](val(bp, Tv), i32(bp, MIN_VECTOR_TRIPS));
+    if (p.rel === 'lt_u') ok = and(ok, B(bp)['i32.gt_u'](val(bp, n), val(bp, init)));
+    if (p.rel === 'lt_s') ok = and(ok, B(bp)['i32.gt_s'](val(bp, n), val(bp, init)));
+  }
+  const KS = mul(bp, Tv, per * S);
   // the test: every stream in bounds, and the streams that may meet apart
   const lo = new Map<string, V>();
-  let ok: V | null = null;
+  const lo64 = new Map<string, V>();
+  const hi64 = new Map<string, V>();
+  const u64 = (x: V) => B(bp)['i64.extend_i32_u'](x);
   for (const g of p.groups.values()) {
-    // the terms, plus m * init + kmin (the counter starts at one value)
-    let a = i32(bp, Math.imul(p.M, p.init) + g.kmin);
-    for (const t of g.terms) a = (bp as any)['i32.add'](a, hoist(t));
-    lo.set(g.key, a);
-    const t = (bp as any)['mem.inbounds'](a, { end: g.end });
-    ok = ok ? (bp as any)['i32.and'](ok, t) : t;
+    // the terms, plus m · init + kmin
+    let a = add(bp, mul(bp, init, g.m), g.kmin);
+    for (const t of g.terms) a = add(bp, a, hoist(t));
+    const av = val(bp, a);
+    lo.set(g.key, av);
+    if (p.Tv !== null) {
+      ok = and(ok, B(bp)['mem.inbounds'](av, { end: g.end }));
+      if (p.pairs.some(([x, y]) => x === g.key || y === g.key)) {
+        lo64.set(g.key, u64(av));
+        hi64.set(g.key, B(bp)['i64.add'](lo64.get(g.key)!, i64(bp, g.end)));
+      }
+    } else {
+      // the extent: reach + (Tv·F·IL - 1)·m·S bytes, in 64 bits; the end must not wrap and must be in bounds
+      const B1 = g.m * S;
+      const ext = B(bp)['i64.add'](i64(bp, g.reach - B1), B(bp)['i64.mul'](u64(val(bp, Tv)), i64(bp, per * B1)));
+      const l64 = u64(av),
+        h64 = B(bp)['i64.add'](l64, ext);
+      lo64.set(g.key, l64);
+      hi64.set(g.key, h64);
+      ok = and(ok, B(bp)['i64.lt_u'](h64, i64(bp, 2n ** 32n)));
+      ok = and(ok, B(bp)['mem.inbounds'](B(bp)['i32.wrap_i64'](h64), { end: 0 }));
+    }
   }
   for (const [x, y] of p.pairs) {
-    const ax = (bp as any)['i64.extend_i32_u'](lo.get(x)!),
-      ay = (bp as any)['i64.extend_i32_u'](lo.get(y)!);
-    const ex = (bp as any)['i64.add'](ax, (bp as any)['i64.const']({ value: BigInt(p.groups.get(x)!.end) }));
-    const ey = (bp as any)['i64.add'](ay, (bp as any)['i64.const']({ value: BigInt(p.groups.get(y)!.end) }));
-    const apart = (bp as any)['i32.or']((bp as any)['i64.le_u'](ex, ay), (bp as any)['i64.le_u'](ey, ax));
-    ok = (bp as any)['i32.and'](ok, apart);
+    const apart = B(bp)['i32.or'](B(bp)['i64.le_u'](hi64.get(x)!, lo64.get(y)!), B(bp)['i64.le_u'](hi64.get(y)!, lo64.get(x)!));
+    ok = and(ok, apart);
   }
   // everything the vector loop needs from before it is computed here, before the branch replaces the jump
   const splatScalars = p.splats.map(s => hoist(s.scalar!));
+  const KSv = val(bp, KS);
+  const ivAfter = val(bp, add(bp, init, KS));
   const VP = fn.addBlock(`${H.name}.vpre`, { after: H });
   const VH = fn.addBlock(`${H.name}.vec`, { after: VP });
-  const VX = p.rem ? fn.addBlock(`${H.name}.vrem`, { after: VH }) : null;
+  const VX = p.T === null || p.rem ? fn.addBlock(`${H.name}.vrem`, { after: VH }) : null;
   bp.br(ok!, VP.to(), H.to(...args));
   jump.erase();
 
-  // before the vector loop: splats, and the carried packs' first values (the last lane is the one read)
+  // before the vector loop: splats, the carried packs' first values (the last lane is the one read), and the
+  // reductions' accumulators (the entering value in lane 0, the identity elsewhere)
   const bv = fn.builder(VP) as unknown as AnyBuilder;
   p.splats.forEach((s, i) => (s.vec = simd(bv, s.simd!, [splatScalars[i]])));
   const recParam = new Map<V, V>([...p.rec].map(([q, x]) => [x, q]));
   const carryInit = p.recurs.map(r => simd(bv, `${SHAPE[r.scalar!.type as string]}.splat`, [entering.get(recParam.get(r.scalar!)!)!]));
+  const accInit: V[] = [];
+  for (const r of p.reds) {
+    const shape = SHAPE[r.type];
+    const idv = r.type === 'i32' ? i32(bv, Number(BigInt.asIntN(32, REDUCE[r.op].id))) : i64(bv, REDUCE[r.op].id);
+    const ident = simd(bv, `${shape}.splat`, [idv]);
+    accInit.push(simd(bv, `${shape}.replace_lane`, [ident, entering.get(r.param)!], { lane: 0 }));
+  }
   const bh = fn.builder(VH) as unknown as AnyBuilder;
-  // the vector loop counts bytes: o from 0 by F·IL·B. A stream's accesses in a vector iteration are at its lowest
-  // address at the first iteration (lo: its terms, m times the counter's start, and kmin) plus o, plus a constant
-  // offset each; exact under the test before the loop (lo + end does not wrap and is in bounds). One add per stream
-  // per vector iteration, and an invariant base plus a counter of known range, as opt/checks.ts versions loops.
-  const [o, ...carries] = typedParams(bh, VH, ['i32', ...p.recurs.map(() => 'v128' as ValType)]);
-  bv.jump(VH.to(i32(bv, 0), ...carryInit));
+  const [o, ...rest] = typedParams(bh, VH, ['i32', ...p.recurs.map(() => 'v128' as ValType), ...accInit.map(() => 'v128' as ValType)]);
+  const carries = rest.slice(0, p.recurs.length);
+  const accs = rest.slice(p.recurs.length);
+  bv.jump(VH.to(i32(bv, 0), ...carryInit, ...accInit));
   const ptrs = new Map<string, V>();
   const ptr = (key: string): V => {
-    const x = ptrs.get(key) ?? ((bh as any)['i32.add'](lo.get(key)!, o) as V);
+    const x = ptrs.get(key) ?? val(bh, add(bh, lo.get(key)!, mul(bh, o, p.groups.get(key)!.m)));
     ptrs.set(key, x);
     return x;
   };
@@ -571,18 +800,33 @@ function transform(fn: Fn<any>, p: Plan): AnyBlock {
     if (!h) inVH.set(v, (h = copyValue(bh, v, scalar)));
     return h;
   };
-  // copy u of the body does iterations [u·F, (u+1)·F) of the vector iteration: its accesses are u·F·B bytes further
-  const mem = (k: Pack, u: number) => ({ offset: k.eff! - p.groups.get(k.key!)!.kmin + u * F * B, align: k.lanes[0].v.attrs.align });
-  const shuffle = [...Array(E).keys()].map(i => (VF - 1) * E + i).concat([...Array((VF - 1) * E).keys()].map(i => 16 + i));
+  // copy u of the body does iterations [u·F, (u+1)·F) of the vector iteration: its accesses are u·F·m·S bytes further
+  const mem = (k: Pack, u: number) => {
+    const g = p.groups.get(k.key!)!;
+    return { offset: k.eff! - g.kmin + u * F * g.m * S, align: k.lanes[0].v.attrs.align };
+  };
+  const shuffle = [...Array(W).keys()].map(i => (VF - 1) * W + i).concat([...Array((VF - 1) * W).keys()].map(i => 16 + i));
   let prev = carries;
+  let vec = new Map<Pack, V>();
+  /** each reduction's operand packs, one per copy */
+  const parts: V[][] = p.reds.map(() => []);
   for (let u = 0; u < IL; u++) {
-    const vec = new Map<Pack, V>();
+    vec = new Map<Pack, V>();
     for (const k of p.order) {
       const arg = (o: Pack): V => (o.kind === 'splat' ? o.vec! : vec.get(o)!);
       switch (k.kind) {
-        case 'load':
-          vec.set(k, (bh as any)['v128.load'](ptr(k.key!), mem(k, u)));
+        case 'load': {
+          const nar = NARROW_LOADS[k.lanes[0].v.kind];
+          const at = ptr(k.key!);
+          if (!nar) vec.set(k, B(bh)['v128.load'](at, mem(k, u)));
+          else if (nar.bytes === 2) vec.set(k, simd(bh, `v128.load16x4_${nar.signed ? 's' : 'u'}`, [at], mem(k, u)));
+          else {
+            const s = nar.signed ? 's' : 'u';
+            const w = simd(bh, 'v128.load32_zero', [at], mem(k, u));
+            vec.set(k, simd(bh, `i32x4.extend_low_i16x8_${s}`, [simd(bh, `i16x8.extend_low_i8x16_${s}`, [w])]));
+          }
           break;
+        }
         case 'op':
           vec.set(k, simd(bh, k.simd!, k.ops.map(arg)));
           break;
@@ -590,7 +834,7 @@ function transform(fn: Fn<any>, p: Plan): AnyBlock {
           vec.set(k, simd(bh, k.simd!, [arg(k.ops[0]), scalar(k.scalar!)]));
           break;
         case 'store':
-          (bh as any)['v128.store'](ptr(k.key!), arg(k.ops[0]), mem(k, u));
+          B(bh)['v128.store'](ptr(k.key!), arg(k.ops[0]), mem(k, u));
           break;
         case 'recur':
           // the previous copy's (or vector iteration's) last lane, then this copy's first VF - 1
@@ -598,24 +842,43 @@ function transform(fn: Fn<any>, p: Plan): AnyBlock {
           break;
       }
     }
+    const operand = (o: Pack): V => (o.kind === 'splat' ? o.vec! : vec.get(o)!);
+    p.reds.forEach((r, i) => parts[i].push(operand(r.seed)));
     prev = p.recurs.map(r => vec.get(r.ops[0])!);
   }
-  const next = (bh as any)['i32.add'](o, i32(bh, F * IL * B));
-  const cond = (bh as any)['i32.ne'](next, i32(bh, p.Tv * F * IL * B));
-  const carried = prev;
+  // the copies' operands combined pairwise, then into the accumulator: one accumulation per vector iteration on the
+  // loop-carried value (IL accumulators would be IL loop-carried registers, which the allocator rotated each iteration)
+  p.reds.forEach((r, i) => {
+    let xs = parts[i];
+    while (xs.length > 1) xs = xs.flatMap((x, j) => (j % 2 ? [] : j + 1 < xs.length ? [simd(bh, REDUCE[r.op].simd, [x, xs[j + 1]])] : [x]));
+    accs[i] = simd(bh, REDUCE[r.op].simd, [accs[i], xs[0]]);
+  });
+  const next = B(bh)['i32.add'](o, i32(bh, per * S));
+  const cond = B(bh)['i32.ne'](next, KSv);
   const exitArgs = ((H.terminator as V).edges as EdgeOf[])[1 - p.back].args;
   vectorBodies.add(VH);
-  if (!VX) bh.br(cond, VH.to(next, ...carried), p.exit.to(...exitArgs));
+  if (!VX) bh.br(cond, VH.to(next, ...prev, ...accs), p.exit.to(...exitArgs));
   else {
-    bh.br(cond, VH.to(next, ...carried), VX.to());
-    // the remaining iterations in the scalar loop: the counter, and each carried value's last lane
+    bh.br(cond, VH.to(next, ...prev, ...accs), VX.to());
+    // the remaining iterations in the scalar loop: the counter, each carried value's last lane, the reductions' values
     const bx = fn.builder(VX) as unknown as AnyBuilder;
+    const reducedValue = new Map<V, V>();
+    p.reds.forEach((r, i) => {
+      const shape = SHAPE[r.type];
+      const a = accs[i];
+      let s = simd(bx, `${shape}.extract_lane`, [a], { lane: 0 });
+      for (let l = 1; l < VF; l++) s = B(bx)[r.op](s, simd(bx, `${shape}.extract_lane`, [a], { lane: l }));
+      reducedValue.set(r.param, s);
+    });
+    const idOf = p.idOf;
     const hargs = params.map(q => {
-      if (q === iv) return i32(bx, p.init + p.Tv * F * IL * S);
+      if (q === iv) return ivAfter;
+      const red = reducedValue.get(q);
+      if (red) return red;
       const x = p.rec.get(q);
-      const r = x && p.recurs.find(k => k.scalar === x);
-      if (r) return simd(bx, `${SHAPE[x!.type as string]}.extract_lane`, [carried[p.recurs.indexOf(r)]], { lane: VF - 1 });
-      // an invariant parameter, or a carried value that nothing vectorized reads (dead in the loop)
+      const at = x && p.laneOf.get(`${idOf(x)}@${F - 1}`);
+      if (at) return simd(bx, `${SHAPE[x!.type as string]}.extract_lane`, [vec.get(at.pack)!], { lane: at.lane });
+      // an invariant parameter, or a carried value that nothing reads (plan refused the others)
       return entering.get(q)!;
     });
     bx.jump(H.to(...hargs));
@@ -653,11 +916,12 @@ export function vectorizeFn(fn: Fn<any>, log?: VectorizeDecision[]): number {
       made.add(VH);
       n++;
       const tests = r.groups.size + r.pairs.length;
+      const count = r.Tv !== null ? `${r.Tv} vector + ${r.rem} scalar iterations` : `a run-time count (${r.rel})`;
       log?.push({
         fn: fn.name,
         loop: L.header.name,
         verdict: 'vectorized',
-        reason: `${r.VF} lanes, ${r.F * r.IL} iteration(s) per vector iteration (${r.IL} interleaved), ${r.Tv} vector + ${r.rem} scalar iterations, ${r.recurs.length} carried, ${tests} test(s) before the loop (${r.pairs.length} for overlap); ${r.cost.vector} values per vector iteration against ${r.cost.scalar}`,
+        reason: `${r.VF} lanes, ${r.F * r.IL} iteration(s) per vector iteration (${r.IL} interleaved), ${count}, ${r.recurs.length} carried, ${r.reds.length} reduced, ${tests} test(s) before the loop (${r.pairs.length} for overlap); ${r.cost.vector} values per vector iteration against ${r.cost.scalar}`,
       });
       changed = true;
       break; // the analysis is stale now

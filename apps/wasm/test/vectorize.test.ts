@@ -23,6 +23,8 @@ const OP = {
   'i64.add': op(0x7c),
 };
 const i64load = (offset: number) => [0x29, 0x03, ...uleb(offset)];
+const load8u = (offset: number) => [0x2d, 0x00, ...uleb(offset)];
+const load16s = (offset: number) => [0x2e, 0x01, ...uleb(offset)];
 function uleb(n: number): number[] {
   const out: number[] = [];
   do {
@@ -41,7 +43,14 @@ const loop = (end: number, body: number[], step = 8, init = 0) => [
   ...I.i32(init), ...I.set(1),
   ...I.loop(), ...body, ...i, ...I.i32(step), ...I['i32.add'], ...I.tee(1), ...I.i32(end), ...I['i32.ne'], ...I.br_if(0), ...I.end,
 ];
+/** do { body; i += step } while (i REL bound), i from init (local 1): a count known only at run time */
+const loopRt = (bound: number[], body: number[], step: number, rel: number[] = I['i32.lt_u'], init = 0) => [
+  ...I.i32(init), ...I.set(1),
+  ...I.loop(), ...body, ...i, ...I.i32(step), ...I['i32.add'], ...I.tee(1), ...bound, ...rel, ...I.br_if(0), ...I.end,
+];
 const f64 = (k: number) => I.f64bits(k);
+/** an f64 local as an i32 result (its bits folded) */
+const f64bits32 = (l: number) => [...I.get(l), ...I['i64.reinterpret_f64'], ...I.get(l), ...I['i64.reinterpret_f64'], ...I.i64(32n), ...I['i64.shr_u'], ...I['i64.xor'], ...I['i32.wrap_i64']];
 const ld = (off: number, addr = i) => [...addr, ...I.f64load(off)];
 const st = (off: number, value: number[], addr = i) => [...addr, ...value, ...I.f64store(off)];
 const xi = [...x, ...i, ...I['i32.add']];
@@ -132,6 +141,34 @@ const funcs: [name: string, locals: string[], body: number[]][] = [
   ]],
   // two strides in one loop (i << 3 and i << 4): refused
   ['strides', ['i32'], [...loop(64, st(8192, [...f64(2), ...ld(1024, [...i, ...I.i32(4), ...I['i32.shl']]), ...I['f64.mul']], i8), 1), ...ret0]],
+  // phase 4c. Reductions: s += bytes[i] for i < x (sieve's count; a run-time count, 8-bit loads into i32 lanes)
+  ['bytes', ['i32', 'i32'], [...loopRt(x, [...I.get(2), ...i, ...load8u(1024), ...I['i32.add'], ...I.set(2)], 1), ...I.get(2)]],
+  // s ^= halves[i] (16-bit, signed), i stepping by 2 bytes while i != x: a run-time count of the `ne` kind
+  ['bytes16s', ['i32', 'i32'], [...loopRt(x, [...I.get(2), ...i, ...load16s(2048), ...I['i32.xor'], ...I.set(2)], 2, I['i32.ne']), ...I.get(2)]],
+  // Y[i] = X[i] + 1.5 for i < x (signed), ctk-c's element counter: a run-time count, bounds tested at run time
+  ['rtaxpy', ['i32'], [...loopRt(x, st(8192, [...ld(1024, i8), ...f64(1.5), ...I['f64.add']], i8), 1, I['i32.lt_s']), ...ret0]],
+  // B32[i] = 3 A8[i]: streams with different m (i and i << 2), 256 iterations
+  ['widen', ['i32'], [...loop(256, [...i, ...I.i32(2), ...I['i32.shl'], ...i, ...load8u(1024), ...I.i32(3), ...I['i32.mul'], ...I.store(8192)], 1), ...ret0]],
+  // a recurrence's parameter used after the loop: p = A[0]; B[i] = p + A[i + 1]; p = A[i + 1]; then p's bits
+  ['rlive', ['i32', 'f64', 'f64'], [
+    ...I.i32(0), ...I.f64load(2048), ...I.set(2),
+    ...loop(960, [...ld(2056), ...I.set(3), ...st(8192, [...I.get(2), ...I.get(3), ...I['f64.add']]), ...I.get(3), ...I.set(2)]),
+    ...f64bits32(2),
+  ]],
+  // rule 4: a float sum: refused
+  ['fsum', ['i32', 'f64'], [...loop(1024, [...I.get(2), ...ld(1024), ...I['f64.add'], ...I.set(2)]), ...f64bits32(2)]],
+  // a scan: s += A[i]; B[i] = s (i32): refused, the running value is stored
+  ['scan32', ['i32', 'i32'], [...loop(1024, [...I.get(2), ...i, ...I.load(1024), ...I['i32.add'], ...I.tee(2), ...i, ...I.get(2), ...I.store(8192), ...I.drop], 4), ...I.get(2)]],
+  // an i64 reduction: s ^= W[i], 512 words
+  ['x64', ['i32', 'i64'], [...loop(4096, [...I.get(2), ...i, ...i64load(4096), ...I['i64.xor'], ...I.set(2)]), ...I.get(2), ...I.get(2), ...I.i64(32n), ...I['i64.shr_u'], ...I['i64.xor'], ...I['i32.wrap_i64']]],
+  // a store and a reduction in one loop: B[i] = 2 A[i]; s += A[i] (i32, 1000 iterations)
+  ['mapsum', ['i32', 'i32'], [...loop(4000, [...i, ...i, ...I.load(1024), ...I.i32(2), ...I['i32.mul'], ...I.store(8192), ...I.get(2), ...i, ...I.load(1024), ...I['i32.add'], ...I.set(2)], 4), ...I.get(2)]],
+  // an interleaved recurrence (jacobi2d's shape, 63 iterations): the carried pack passes from copy to copy
+  ['recurlong', ['i32', 'f64', 'f64'], [
+    ...I.i32(0), ...I.f64load(2048), ...I.set(2),
+    ...loop(504, [...ld(2056), ...I.set(3), ...st(8192, [...I.get(2), ...I.get(3), ...I['f64.add']]), ...I.get(3), ...I.set(2)]),
+    ...ret0,
+  ]],
 ];
 
 const bytes = wasm({
@@ -169,6 +206,16 @@ const calls: Calls = [
   ['initf', 0], ['scaled', 0], S(8192),
   ['initf', 0], ['strides', 0], S(8192),
   ['initf', 0], ['outerk', 0], S(8192),
+  ['initf', 0], ['bytes', 0], ['bytes', 5], ['bytes', 63], ['bytes', 64], ['bytes', 1000], ['bytes', 4097], ['bytes', 20000],
+  ['bytes16s', 202], ['bytes16s', 1000], ['bytes16s', 4096], ['bytes16s', 0],
+  ['initf', 0], ['rtaxpy', 7], S(8192), ['rtaxpy', 100], S(8192), ['rtaxpy', -5], S(8192), ['rtaxpy', 1001], S(8192), ['rtaxpy', 20000], S(8192), S(65536),
+  ['initf', 0], ['widen', 0], S(8192),
+  ['initf', 0], ['rlive', 0], S(8192),
+  ['initf', 0], ['fsum', 0],
+  ['initf', 0], ['scan32', 0], S(8192),
+  ['initf', 0], ['x64', 0],
+  ['initf', 0], ['mapsum', 0], S(8192),
+  ['initf', 0], ['recurlong', 0], S(8192),
 ];
 const reference = outcomes(compile(bytes), calls);
 
@@ -187,7 +234,7 @@ function decisions(): Map<string, VectorizeDecision[]> {
 
 const EXPECT: [name: string, verdict: VectorizeDecision['verdict'], reason: RegExp][] = [
   ['initf', 'refused', /op f64\.convert_i32_s/],
-  ['sum', 'refused', /a value used after the loop/],
+  ['sum', 'vectorized', /4 lanes, 16 iteration.*63 vector \+ 16 scalar iterations, 0 carried, 1 reduced/],
   ['axpy', 'vectorized', /2 lanes, 8 iteration\(s\) per vector iteration \(4 interleaved\), 8 vector \+ 0 scalar.*1 test\(s\) before the loop \(0 for overlap\)/],
   ['axpyp', 'vectorized', /1 for overlap/],
   ['fwd', 'refused', /a dependence within a vector/],
@@ -205,13 +252,23 @@ const EXPECT: [name: string, verdict: VectorizeDecision['verdict'], reason: RegE
   ['recur2', 'refused', /two carried values from one value, with different starts/],
   ['recur2s', 'vectorized', /\(1 interleaved\), 7 vector \+ 1 scalar iterations, 1 carried/],
   ['unrolled2', 'vectorized', /2 lanes, 4 iteration\(s\) per vector iteration \(4 interleaved\), 16 vector/],
-  ['liveout', 'refused', /a value used after the loop/],
+  ['liveout', 'vectorized', /7 vector \+ 8 scalar iterations/],
   ['inplace', 'vectorized', /8 vector/],
   ['oob', 'vectorized', /3 test\(s\) before the loop \(1 for overlap\)/],
   ['mixed', 'refused', /accesses of different widths/],
   ['shl', 'vectorized', /4 lanes/],
   ['scaled', 'vectorized', /2 lanes, 8 iteration.*8 vector \+ 0 scalar/],
   ['strides', 'refused', /accesses with different strides/],
+  ['bytes', 'vectorized', /4 lanes, 16 iteration.*a run-time count \(lt_u\), 0 carried, 1 reduced/],
+  ['bytes16s', 'vectorized', /4 lanes.*a run-time count \(ne\), 0 carried, 1 reduced/],
+  ['rtaxpy', 'vectorized', /2 lanes.*a run-time count \(lt_s\)/],
+  ['widen', 'vectorized', /4 lanes, 16 iteration.*16 vector \+ 0 scalar/],
+  ['rlive', 'vectorized', /\(4 interleaved\), 14 vector \+ 8 scalar iterations, 1 carried/],
+  ['fsum', 'refused', /a float reduction \(f64\.add/],
+  ['scan32', 'refused', /a cycle through a carried value/],
+  ['x64', 'vectorized', /2 lanes.*1 reduced/],
+  ['mapsum', 'vectorized', /4 lanes.*0 carried, 1 reduced/],
+  ['recurlong', 'vectorized', /\(4 interleaved\), 7 vector \+ 7 scalar iterations, 1 carried/],
 ];
 /** functions with more than one loop: the inner loop's verdict */
 const INNER: Record<string, [VectorizeDecision['verdict'], RegExp]> = { outerk: ['vectorized', /2 lanes.*4 interleaved\), 4 vector/] };
@@ -234,7 +291,7 @@ test('vectorizer: each legality rule gives its verdict', () => {
 
 test('vectorizer: the reference outcomes trap where expected and differ where the data differs', () => {
   const traps = reference.filter(o => 'trap' in o).length;
-  assert.equal(traps, 1, 'oob from MEM - 256 traps (and MEM - 512 does not: 64 elements fit)');
+  assert.equal(traps, 3, 'oob from MEM - 256 traps (and MEM - 512 does not: 64 elements fit), rtaxpy to 20000 and bytes16s to 0 (it wraps)');
   assert.ok(new Set(reference.flatMap(o => ('value' in o ? [o.value] : []))).size > 15);
 });
 
@@ -250,6 +307,10 @@ test('vectorizer: x86-64 code of the vectorized loops', () => {
   assert.match(fnAsm('recur'), /palignr/);
   assert.match(fnAsm('unrolled2'), /addpd/);
   assert.match(fnAsm('i32add'), /paddd/);
+  // phase 4c: the interleaved copies' accesses at constant offsets from one address per stream; 8-bit loads widened
+  assert.match(fnAsm('axpy'), /mulpd[^]*mulpd[^]*mulpd[^]*mulpd/);
+  assert.match(fnAsm('bytes'), /pmovzxbw[^]*pmovzxwd[^]*paddd/);
+  assert.match(fnAsm('rtaxpy'), /addpd/);
   assert.doesNotMatch(fnAsm('fwd'), /pd /);
   assert.doesNotMatch(compileWasm(bytes, { vectorize: false }).asm, /mulpd|addpd|paddd/);
 });

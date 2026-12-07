@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { decode } from '../src/binary.ts';
 import { validate } from '../src/validate.ts';
-import { CompileError, WASM1, WASM2 } from '../src/module.ts';
+import { CompileError, WASM1, WASM2 } from '@go-go-golems/ctk-mid';
 import { I, wasm } from './asm.ts';
 
 const refuses = (f: () => unknown, kind: 'malformed' | 'invalid', message: string) =>

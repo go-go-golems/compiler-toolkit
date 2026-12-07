@@ -16,8 +16,7 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue, Module } from '@go-go-golems/compiler-toolkit';
-import { LOADS, STORES } from '../opcodes.ts';
-import { CHECK_OPT_OPS } from '../opt/index.ts';
+import { LOADS, STORES, CHECK_OPT_OPS } from '@go-go-golems/ctk-mid';
 import { i64Pass } from './i64.ts';
 import { f64Pass } from './f64.ts';
 import { bitsPass, divPass, f32Pass } from './fixups.ts';
@@ -86,7 +85,7 @@ const REST = [
   'memory.size', 'memory.grow', 'memory.fill', 'memory.copy', 'memory.init', 'data.drop', 'table.get', 'table.set',
   'table.size', 'table.grow', 'table.fill', 'table.copy', 'table.init', 'elem.drop', 'ref.null', 'ref.is_null',
   'ref.func',
-  // the bounds check of CTK-006's legalization (backend/legalize.ts): RV32 has no guard region and checks every access;
+  // the bounds check of CTK-006's legalization (mid's legalize.ts): RV32 has no guard region and checks every access;
   // and the ops of the bounds-check optimization (opt/checks.ts: mem.checks, mem.inbounds)
   'mem.check', ...CHECK_OPT_OPS,
 ];

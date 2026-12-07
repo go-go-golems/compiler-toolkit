@@ -8,34 +8,21 @@
 //   - a branch to the function's own label is a return (`br_if`/`br_table` go through a shared return block).
 // Operand-stack values never need parameters: a value defined before a construct dominates everything in it.
 //
-// Locals. Locals become SSA values during translation with Braun et al., "Simple and Efficient Construction of SSA
-// Form" (CC 2013): each block records the current value of each local it writes; reading a local in a block that
-// did not write it asks its predecessors. A block whose predecessors are not all known yet (a loop header before its
-// back edges, an end block before its `end`) is not sealed: a read there makes an incomplete parameter, completed when
-// the block is sealed. A parameter whose arguments are all the same value (or itself) is trivial and is removed, and
-// the parameters that used it are looked at again. With block parameters in the place of phis, a parameter's operands
-// are the arguments at its index on every incoming edge, so adding an operand appends an argument to each edge
-// (`setEdge`) and removing a parameter removes its argument from each edge.
+// Locals. Locals become SSA values during translation through mid's SSA builder (`SsaBuilder`, Braun et al.): each
+// local is a variable of the builder, numbered as Wasm numbers it; `local.get` reads it in the current block,
+// `local.set` writes it, every block is made by the builder, and each block is sealed once its predecessors are known
+// (a loop header at the loop's `end`, an end block when the construct ends).
 //
 // Unreachable code (after br, br_table, return, unreachable) is validated but not translated: the translator skips to
 // the `else` or `end` that closes the construct, counting nested constructs.
 
 import type { AnyBuilder, AnyValue, Block as TkBlock, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { Wasm, typedParams } from './ir.ts';
-import type { WasmIR } from './ir.ts';
+import { SIGS, SIMD, SsaBuilder, WASM2, Wasm, funcTypes, globalTypes, importCount, tableTypes } from '@go-go-golems/ctk-mid';
+import type { Features, Func, FuncType, Instr, ModuleMeta, ValType, WasmIR, WasmModule } from '@go-go-golems/ctk-mid';
 import { blockSig } from './validate.ts';
-import { SIGS, SIMD } from './opcodes.ts';
-import { V128_ZERO } from './simd.ts';
-import { WASM2, funcTypes, globalTypes, importCount, tableTypes } from './module.ts';
-import type { Features, Func, FuncType, GlobalType, Instr, TableType, ValType, WasmModule } from './module.ts';
 
 type Value = AnyValue;
 type Block = TkBlock<any>;
-/** an incoming edge of a block: edge k of terminator t */
-interface InEdge {
-  t: Value;
-  k: number;
-}
 interface Frame {
   kind: 'block' | 'loop' | 'if' | 'func';
   sig: FuncType;
@@ -60,16 +47,6 @@ function functionNames(m: WasmModule): string[] {
     names.push(name && count.get(name) === 1 && !/^f\d+$/.test(name) ? name : `f${i}`);
   }
   return names;
-}
-
-export interface ModuleMeta {
-  /** the IR function name of each function index (imports have names too, but no IR function) */
-  fnNames: string[];
-  funcTypes: FuncType[];
-  types: FuncType[];
-  imports: number;
-  globals: GlobalType[];
-  tables: TableType[];
 }
 
 /** Translate a decoded, validated module to the wasm IR. */
@@ -112,27 +89,14 @@ class FuncTranslator {
   declare code: Func;
   declare name: string;
   declare features: Features;
-  declare locals: ValType[];
-  declare entry: Block;
   declare stack: Value[];
   declare ctrls: Frame[];
   /** false after br, br_table, return, unreachable: code is skipped until the construct ends */
   declare reachable: boolean;
   /** how many constructs deep the skipped code is */
   declare dead: number;
-  // Braun et al.
-  declare defs: Map<Block, Map<number, Value>>;
-  declare sealed: Set<Block>;
-  declare incomplete: Map<Block, Map<number, Value>>;
-  declare incompleteSet: Set<Value>;
-  declare incoming: Map<Block, InEdge[]>;
-  /** the parameters made for locals: their local */
-  declare varParams: Map<Value, number>;
-  /** a removed parameter: what replaced it (values on the stack or in defs may still name it) */
-  declare fwd: Map<Value, Value>;
-  /** the zero each declared local starts with, made in the entry block when first read */
-  declare zero: Map<number, Value>;
-  declare nblocks: number;
+  /** the locals as SSA variables, numbered as Wasm numbers them */
+  declare ssa: SsaBuilder;
 
   constructor(b: AnyBuilder, meta: ModuleMeta, type: FuncType, code: Func, params: Value[], name: string, features: Features) {
     this.b = b;
@@ -141,63 +105,37 @@ class FuncTranslator {
     this.code = code;
     this.name = name;
     this.features = features;
-    this.locals = [...type.params, ...code.locals];
-    this.entry = b.current;
     this.stack = [];
     this.ctrls = [];
     this.reachable = true;
     this.dead = 0;
-    this.defs = new Map();
-    this.sealed = new Set([this.entry]);
-    this.incomplete = new Map();
-    this.incompleteSet = new Set();
-    this.incoming = new Map([[this.entry, []]]);
-    this.varParams = new Map();
-    this.fwd = new Map();
-    this.zero = new Map();
-    this.nblocks = 0;
-    params.forEach((p, i) => this.writeVar(i, this.entry, p));
+    this.ssa = new SsaBuilder(b, [...type.params, ...code.locals]);
+    params.forEach((p, i) => this.ssa.writeVar(i, this.ssa.entry, p));
   }
 
   // ---------------------------------------------------------------- the operand stack
-  resolve(v: Value): Value {
-    let r = v;
-    while (this.fwd.has(r)) r = this.fwd.get(r)!;
-    return r;
-  }
   push(v: Value): void {
     this.stack.push(v);
   }
   pop(): Value {
-    return this.resolve(this.stack.pop()!);
+    return this.ssa.resolve(this.stack.pop()!);
   }
   popN(n: number): Value[] {
     const out = this.stack.splice(this.stack.length - n, n);
-    return out.map(v => this.resolve(v));
+    return out.map(v => this.ssa.resolve(v));
   }
   peekN(n: number): Value[] {
-    return this.stack.slice(this.stack.length - n).map(v => this.resolve(v));
+    return this.stack.slice(this.stack.length - n).map(v => this.ssa.resolve(v));
   }
 
   // ---------------------------------------------------------------- blocks and edges
-  newBlock(name: string, params: ValType[] = []): Block {
-    const blk = this.b.block(`${name}${++this.nblocks}`) as Block;
-    this.incoming.set(blk, []);
-    if (params.length) typedParams(this.b, blk, params);
-    return blk;
-  }
-  /** record the edges of the terminator that ends the current block */
-  edgesOut(): void {
-    const t = this.b.current.terminator as Value;
-    t.edges.forEach((e: { block: Block }, k: number) => this.incoming.get(e.block)!.push({ t, k }));
-  }
   jump(target: Block, args: Value[]): void {
     this.b.jump(target.to(...args));
-    this.edgesOut();
+    this.ssa.edgesOut();
   }
   /** a frame's branch target: its loop header, its end block (made now if needed), or the return block */
   target(f: Frame): Block {
-    if (!f.label) f.label = this.newBlock(f.kind === 'func' ? 'return' : 'end', f.sig.results);
+    if (!f.label) f.label = this.ssa.newBlock(f.kind === 'func' ? 'return' : 'end', f.sig.results);
     return f.label;
   }
   labelArity(f: Frame): number {
@@ -206,114 +144,6 @@ class FuncTranslator {
   setUnreachable(): void {
     this.reachable = false;
     this.stack.length = this.ctrls[this.ctrls.length - 1].height;
-  }
-
-  // ---------------------------------------------------------------- locals: Braun et al.
-  writeVar(x: number, blk: Block, v: Value): void {
-    let m = this.defs.get(blk);
-    if (!m) this.defs.set(blk, (m = new Map()));
-    m.set(x, v);
-  }
-  readVar(x: number, blk: Block): Value {
-    const v = this.defs.get(blk)?.get(x);
-    if (v) return this.resolve(v);
-    // resolved: removing a trivial parameter can remove the value it was replaced with too, further up the recursion
-    return this.resolve(this.readVarRec(x, blk));
-  }
-  readVarRec(x: number, blk: Block): Value {
-    let v: Value;
-    if (!this.sealed.has(blk)) {
-      v = this.newVarParam(blk, x);
-      let m = this.incomplete.get(blk);
-      if (!m) this.incomplete.set(blk, (m = new Map()));
-      m.set(x, v);
-      this.incompleteSet.add(v);
-    } else if (blk === this.entry) {
-      v = this.zeroOf(x);
-    } else {
-      const preds = new Set(this.incoming.get(blk)!.map(e => e.t.block as Block));
-      if (preds.size === 1) v = this.readVar(x, [...preds][0]);
-      else {
-        v = this.newVarParam(blk, x);
-        this.writeVar(x, blk, v);
-        v = this.addOperands(x, v);
-      }
-    }
-    this.writeVar(x, blk, v);
-    return v;
-  }
-  newVarParam(blk: Block, x: number): Value {
-    const [p] = typedParams(this.b, blk, [this.locals[x]]);
-    this.varParams.set(p, x);
-    return p;
-  }
-  /** the initial value of a declared local: zero, made in the entry block when first read */
-  zeroOf(x: number): Value {
-    const t = this.locals[x];
-    let z = this.zero.get(x);
-    if (z) return z;
-    const b = this.b;
-    const here = b.current as Block;
-    const term = this.entry.terminator;
-    if (term) b.before(term);
-    else b.at(this.entry);
-    z = constOf(b, t);
-    b.at(here);
-    this.zero.set(x, z);
-    return z;
-  }
-  addOperands(x: number, p: Value): Value {
-    const blk = p.block as Block;
-    // while its operands are added one edge at a time, p is not looked at as a user of a removed parameter
-    this.incompleteSet.add(p);
-    for (const e of this.incoming.get(blk)!) {
-      const v = this.readVar(x, e.t.block as Block);
-      const edge = e.t.edges[e.k];
-      e.t.setEdge(e.k, blk.to(...edge.args, v));
-    }
-    this.incompleteSet.delete(p);
-    return this.tryRemoveTrivial(p);
-  }
-  tryRemoveTrivial(p: Value): Value {
-    const blk = p.block as Block;
-    const j = blk.params.indexOf(p);
-    const edges = this.incoming.get(blk)!;
-    let same: Value | null = null;
-    for (const e of edges) {
-      const op = e.t.edges[e.k].args[j];
-      if (op === same || op === p) continue;
-      if (same !== null) return p; // two different operands: not trivial
-      same = op;
-    }
-    if (same === null) same = this.zeroOf(this.varParams.get(p)!); // no operands: the block is unreachable
-    // the parameters this one is an operand of, to look at again once it is gone
-    const users: Value[] = [];
-    for (const u of p.uses)
-      if (u.op.terminator)
-        u.edges.forEach((e: { block: Block; args: Value[] }) =>
-          e.args.forEach((a, i) => {
-            const q = e.block.params[i];
-            if (a === p && q !== p && this.varParams.has(q) && !this.incompleteSet.has(q)) users.push(q);
-          }),
-        );
-    for (const e of edges) {
-      const args = e.t.edges[e.k].args.slice();
-      args.splice(j, 1);
-      e.t.setEdge(e.k, blk.to(...args));
-    }
-    p.replaceUses(same);
-    p.erase();
-    this.varParams.delete(p);
-    this.fwd.set(p, same!);
-    for (const q of users) if (!q.erased) this.tryRemoveTrivial(q);
-    return same!;
-  }
-  seal(blk: Block): void {
-    const m = this.incomplete.get(blk);
-    if (m)
-      for (const [x, p] of m) this.addOperands(x, p);
-    this.incomplete.delete(blk);
-    this.sealed.add(blk);
   }
 
   // ---------------------------------------------------------------- instructions
@@ -346,7 +176,7 @@ class FuncTranslator {
       if (this.reachable) this.jump(this.target(f), this.popN(f.sig.results.length));
       this.b.at(f.elseBlock!);
       this.stack.length = f.height;
-      for (const p of f.params) this.push(this.resolve(p));
+      for (const p of f.params) this.push(this.ssa.resolve(p));
       this.reachable = true;
       return;
     }
@@ -358,13 +188,13 @@ class FuncTranslator {
     const b = this.b;
     const results = f.sig.results.length;
     if (f.kind === 'loop') {
-      this.seal(f.label!);
+      this.ssa.seal(f.label!);
       return; // the results, if reachable, are on the stack already
     }
     if (f.kind === 'func') {
       if (f.label) {
         if (this.reachable) this.jump(f.label, this.popN(results));
-        this.seal(f.label);
+        this.ssa.seal(f.label);
         b.at(f.label);
         b.ret(...f.label.params);
       } else if (this.reachable) b.ret(...this.popN(results));
@@ -373,7 +203,7 @@ class FuncTranslator {
     // block, if: continue at the end block, or in place if nothing branched there
     if (!f.label) return;
     if (this.reachable) this.jump(f.label, this.popN(results));
-    this.seal(f.label);
+    this.ssa.seal(f.label);
     b.at(f.label);
     this.stack.length = f.height;
     for (const p of f.label.params) this.push(p);
@@ -397,7 +227,7 @@ class FuncTranslator {
       }
       case 'loop': {
         const sig = blockSig(this.meta.types, ins.bt, this.features);
-        const head = this.newBlock('loop', sig.params);
+        const head = this.ssa.newBlock('loop', sig.params);
         this.jump(head, this.popN(sig.params.length));
         b.at(head);
         const height = this.stack.length;
@@ -410,14 +240,14 @@ class FuncTranslator {
         const cond = this.pop();
         const params = this.popN(sig.params.length);
         const f: Frame = { kind: 'if', sig, height: this.stack.length, label: null, elseBlock: null, params };
-        const then = this.newBlock('then');
+        const then = this.ssa.newBlock('then');
         if (hasElse) {
-          f.elseBlock = this.newBlock('else');
+          f.elseBlock = this.ssa.newBlock('else');
           b.br(cond, then.to(), f.elseBlock.to());
         } else b.br(cond, then.to(), this.target(f).to(...params));
-        this.edgesOut();
-        this.seal(then);
-        if (f.elseBlock) this.seal(f.elseBlock);
+        this.ssa.edgesOut();
+        this.ssa.seal(then);
+        if (f.elseBlock) this.ssa.seal(f.elseBlock);
         b.at(then);
         for (const p of params) this.push(p);
         this.ctrls.push(f);
@@ -439,10 +269,10 @@ class FuncTranslator {
         const f = this.ctrls[this.ctrls.length - 1 - ins.x!];
         const cond = this.pop();
         const args = this.peekN(this.labelArity(f));
-        const next = this.newBlock('next');
+        const next = this.ssa.newBlock('next');
         b.br(cond, this.target(f).to(...args), next.to());
-        this.edgesOut();
-        this.seal(next);
+        this.ssa.edgesOut();
+        this.ssa.seal(next);
         b.at(next);
         return;
       }
@@ -452,7 +282,7 @@ class FuncTranslator {
         const args = this.popN(this.labelArity(dflt));
         const cases = ins.labels!.map((l, k) => [k, this.target(this.ctrls[this.ctrls.length - 1 - l]).to(...args)]);
         b.switch(idx, cases, this.target(dflt).to(...args));
-        this.edgesOut();
+        this.ssa.edgesOut();
         this.setUnreachable();
         return;
       }
@@ -484,14 +314,14 @@ class FuncTranslator {
         return;
       }
       case 'local.get':
-        this.push(this.readVar(ins.x!, b.current));
+        this.push(this.ssa.readVar(ins.x!, b.current));
         return;
       case 'local.set':
-        this.writeVar(ins.x!, b.current, this.pop());
+        this.ssa.writeVar(ins.x!, b.current, this.pop());
         return;
       case 'local.tee': {
         const v = this.pop();
-        this.writeVar(ins.x!, b.current, v);
+        this.ssa.writeVar(ins.x!, b.current, v);
         this.push(v);
         return;
       }
@@ -582,26 +412,6 @@ class FuncTranslator {
     if (results.length === 1) this.push(v);
     else results.forEach((t, i) => this.push(this.b.proj(v, { index: i, ty: t })));
   }
-}
-
-/** a zero of a type, as a constant (a null reference for reference types) */
-export function constOf(b: AnyBuilder, t: ValType): Value {
-  switch (t) {
-    case 'i32':
-      return b['i32.const'](0);
-    case 'i64':
-      return b['i64.const'](0n);
-    case 'f32':
-      return b['f32.const'](0);
-    case 'f64':
-      return b['f64.const'](0n);
-    case 'v128':
-      return b['v128.const'](V128_ZERO);
-    case 'funcref':
-    case 'externref':
-      return b['ref.null'](t);
-  }
-  throw new Error(`no zero of type ${t}`);
 }
 
 /** the positions of the `if`s that have an `else` */

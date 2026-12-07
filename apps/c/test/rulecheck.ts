@@ -23,7 +23,7 @@
 // that trap with the same message and the same host calls are equal whatever memory holds (a trap ends the C program).
 
 import { tk } from '@go-go-golems/compiler-toolkit';
-import { BINARY, LOADS, SIGS, STORES, Trap as WasmTrap, UNARY, f32bits, f64bits } from '@go-go-golems/ctk-wasm';
+import { BINARY, LOADS, SIGS, STORES, Trap as WasmTrap, UNARY, f32bits, f64bits } from '@go-go-golems/ctk-mid';
 import { W, printTree } from '../src/wir.ts';
 import type { Node } from '../src/wir.ts';
 import { combineStores, fold, peepRules, reassocRules } from '../src/opt.ts';

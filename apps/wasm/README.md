@@ -85,13 +85,10 @@ EmuRuntime()` (`instantiate`, `call`). The runtime ABI is CTK-007's `reference/0
 |------|--------------|
 | `src/binary.ts` | the decoder: every section, with the reference interpreter's checks and messages (`assert_malformed`) |
 | `src/validate.ts` | the validator: the spec's algorithm with an operand-type stack and a control stack (`assert_invalid`) |
-| `src/ir.ts` | the `wasm` IR: `tk.frag.edges` (blocks with parameters) and one op per computing instruction, each with `eval` |
-| `src/numeric.ts` | the numeric semantics: i64 as BigInt, floats as bit patterns, traps |
-| `src/simd.ts` | the SIMD semantics: v128 values, lanes, one table per IR op family (the float lanes reuse `numeric.ts`) |
-| `src/translate.ts` | structured control flow to blocks with parameters; locals to SSA (Braun et al. 2013) |
-| `src/runtime.ts` | instances: memory, tables, globals, segments, imports and exports, calls, linking |
+| `packages/mid` | the `wasm` IR (`ir.ts`: `tk.frag.edges` and one op per computing instruction, each with `eval`), its semantics (`numeric.ts`, `simd.ts`), the instruction set (`opcodes.ts`), the module description (`module.ts`), the SSA builder (`ssa.ts`), the bounds legalization (`legalize.ts`) and the IR passes (`opt/`): `@go-go-golems/ctk-mid`, shared with the other front ends |
+| `src/translate.ts` | structured control flow to blocks with parameters; locals to SSA with mid's `SsaBuilder` (Braun et al. 2013) |
+| `src/runtime.ts` | instances: memory, tables, globals, segments, imports and exports, calls, linking; `Instance` is mid's `MidRuntime` |
 | `src/spec/` | the spec runner over the spec suite's JSON scripts (`data.ts` fetches them), and the `spectest` host module |
-| `src/backend/legalize.ts` | IR-level legalizations: `mem.check` before every access (the checked build, RV32) |
 | `src/backend/common/` | target-independent backend parts: register allocation (iterated register coalescing over classes and constraints given as data), edges (critical-edge splitting, parallel copies), block and frame layout |
 | `src/backend/abi.ts` | the runtime ABI: context layout, function objects, tables, trap codes |
 | `src/backend/x64/` | x86-64: machine ops (`ir.ts`), selection with `tk.lower` (`select.ts`), emission (`emit.ts`), module entries and descriptor (`module.ts`), the SIMD lowering table (`simd.ts`) |

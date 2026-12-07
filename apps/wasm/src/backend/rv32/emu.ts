@@ -21,7 +21,7 @@
 
 import { Machine, RETURN_ADDRESS, Rv32Fault, fromUtf8, loadImage, readImage } from '@go-go-golems/rv32';
 import type { Region } from '@go-go-golems/rv32';
-import type { FuncType, Limits, ValType } from '../../module.ts';
+import type { FuncType, Limits, ValType } from '@go-go-golems/ctk-mid';
 import { CTX32, CTX_SYMBOL, FUNC32, RT, TABLE32, TRAP, TRAP_SYMBOL } from './abi.ts';
 import { HELPERS_LIB } from './helpers-lib.ts';
 import { RV32_ABI_HASH, fromBase64 } from './module.ts';

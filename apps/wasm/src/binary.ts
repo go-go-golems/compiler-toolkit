@@ -3,9 +3,7 @@
 // for assert_malformed ("unexpected end", "integer too large", "section size mismatch", …). Validity (types,
 // indices) is the validator's job, except where the binary format itself decides it.
 
-import { FC_OPS, FD_OPS, OPS } from './opcodes.ts';
-import { v128 } from './simd.ts';
-import { WASM2, malformed } from './module.ts';
+import { FC_OPS, FD_OPS, OPS, v128, WASM2, malformed } from '@go-go-golems/ctk-mid';
 import type {
   BlockType,
   Data,
@@ -25,7 +23,7 @@ import type {
   TableType,
   ValType,
   WasmModule,
-} from './module.ts';
+} from '@go-go-golems/ctk-mid';
 
 const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 

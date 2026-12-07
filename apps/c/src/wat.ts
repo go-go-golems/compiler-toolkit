@@ -2,7 +2,7 @@
 // depth), for reading (--wat) and, with each instruction's C position beside it, for following code back to its
 // source (--trace). Not meant to be parsed back.
 
-import type { Instr, WasmModule } from '@go-go-golems/ctk-wasm';
+import type { Instr, WasmModule } from '@go-go-golems/ctk-mid';
 import type { EmittedFunc } from './emit.ts';
 
 const f32 = (bits: number) => new Float32Array(new Uint32Array([bits]).buffer)[0];

@@ -9,8 +9,10 @@
 // them: an absolute path, or a `..` that would leave the directory the path starts from, is refused with
 // ENOTCAPABLE, so a program sees nothing but the MemFS. Without a MemFS there is no preopened directory.
 
-import { Trap, compile as compileWasm, hostFunc, instantiate } from '@go-go-golems/ctk-wasm';
-import type { Extern, FuncType, Instance, ValType } from '@go-go-golems/ctk-wasm';
+import { compile as compileWasm, hostFunc, instantiate } from '@go-go-golems/ctk-wasm';
+import { Trap } from '@go-go-golems/ctk-mid';
+import type { FuncType, ValType } from '@go-go-golems/ctk-mid';
+import type { Extern, Instance } from '@go-go-golems/ctk-wasm';
 
 /** WASI errno values (preview1) */
 export const ERRNO = {

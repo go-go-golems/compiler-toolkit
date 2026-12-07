@@ -7,7 +7,7 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
-import { BINARY, LOADS, SIGS, STORES, TRAPPING, UNARY } from '@go-go-golems/ctk-wasm';
+import { BINARY, LOADS, SIGS, STORES, TRAPPING, UNARY } from '@go-go-golems/ctk-mid';
 
 export type Node = AnyValue;
 

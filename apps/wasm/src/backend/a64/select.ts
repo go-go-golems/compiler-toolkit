@@ -16,15 +16,31 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block, Fn, Module, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { Wasm } from '../../ir.ts';
-import type { WasmIR } from '../../ir.ts';
-import { ARG_TYPE } from '../../ir.ts';
-import { CONVERSIONS, F32_BIN, F32_REL, F32_UN, F64_BIN, F64_REL, F64_UN, I32_BIN, I32_REL, I32_UN, I64_BIN, I64_REL, I64_UN, LOADS, SAT_TRUNC, SIGN_EXT, STORES, simdName } from '../../opcodes.ts';
-import type { FuncType, ValType } from '../../module.ts';
-import type { ModuleMeta } from '../../translate.ts';
+import {
+  Wasm,
+  ARG_TYPE,
+  CONVERSIONS,
+  F32_BIN,
+  F32_REL,
+  F32_UN,
+  F64_BIN,
+  F64_REL,
+  F64_UN,
+  I32_BIN,
+  I32_REL,
+  I32_UN,
+  I64_BIN,
+  I64_REL,
+  I64_UN,
+  LOADS,
+  SAT_TRUNC,
+  SIGN_EXT,
+  STORES,
+  simdName,
+  analyzeRanges,
+} from '@go-go-golems/ctk-mid';
+import type { WasmIR, FuncType, ModuleMeta, ValType, Range, Ranges } from '@go-go-golems/ctk-mid';
 import { CTX, TRAP } from '../abi.ts';
-import { analyzeRanges } from '../../opt/ranges.ts';
-import type { Range, Ranges } from '../../opt/ranges.ts';
 import type { Layout } from '../abi.ts';
 import { A64, ARG_CLASS, LOAD_KINDS, STORE_KINDS, clsOf } from './ir.ts';
 import { FLOAT_ARGS, INT_ARGS, SRET } from './abi.ts';

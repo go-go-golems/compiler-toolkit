@@ -1,16 +1,14 @@
 // runtime.ts — what a running module needs beyond its code: linear memory, tables, globals, data and element
 // segments, imports and exports (spec chapter 4.5, instantiation), and calls. An Instance is the context the wasm IR's
-// eval lambdas receive (`module.run(name, args, instance)`): a load reads `ctx.mem0()`, a call goes through
-// `ctx.call`. Traps are thrown `Trap`s; a module that cannot be linked throws a `LinkError`.
+// eval lambdas receive (`module.run(name, args, instance)`), mid's `MidRuntime`: a load reads `ctx.mem0()`, a call goes
+// through `ctx.call`. Traps are thrown `Trap`s; a module that cannot be linked throws a `LinkError`.
 
 import { decode } from './binary.ts';
 import { validate } from './validate.ts';
 import { translate } from './translate.ts';
-import { Trap, trap } from './numeric.ts';
-import { WASM2, funcTypes, funcTypeText, sameFuncType } from './module.ts';
-import type { Features, FuncType, GlobalType, Instr, Limits, RefType, ValType, WasmModule } from './module.ts';
+import { Trap, trap, WASM2, funcTypes, funcTypeText, sameFuncType } from '@go-go-golems/ctk-mid';
+import type { Features, FuncType, GlobalType, Instr, Limits, MidRuntime, RefType, ValType, WasmModule, WasmIR } from '@go-go-golems/ctk-mid';
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
-import type { WasmIR } from './ir.ts';
 
 export const PAGE = 65536;
 /** the most pages the interpreter's memory grows to: a larger grow fails (returns -1), which the spec allows */
@@ -198,7 +196,7 @@ export function compile(bytes: Uint8Array, features: Features = WASM2): Compiled
   return { module, ir: translate(module, features), features };
 }
 
-export class Instance {
+export class Instance implements MidRuntime {
   declare module: WasmModule;
   declare ir: ModuleOf<WasmIR>;
   declare features: Features;

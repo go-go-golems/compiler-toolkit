@@ -21,7 +21,7 @@
 //   - 64-bit division by zero (also never passed) gives -1 for the quotient and the dividend for the remainder, as
 //     RISC-V's div and rem do.
 
-import { BINARY, UNARY, f64 } from '../numeric.ts';
+import { BINARY, UNARY, f64 } from '@go-go-golems/ctk-mid';
 import { hi32, join, lo32 } from './boundary.ts';
 
 export type HelperType = 'i32' | 'i64' | 'f32' | 'f64';

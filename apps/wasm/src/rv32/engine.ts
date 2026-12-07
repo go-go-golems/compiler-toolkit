@@ -10,9 +10,8 @@
 // words) directly.
 
 import type { Module, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import type { WasmIR } from '../ir.ts';
-import type { Features, FuncType } from '../module.ts';
-import { WASM2 } from '../module.ts';
+import { WASM2 } from '@go-go-golems/ctk-mid';
+import type { WasmIR, Features, FuncType } from '@go-go-golems/ctk-mid';
 import { compile } from '../runtime.ts';
 import type { Compiled } from '../runtime.ts';
 import { fromLegal, toLegal } from './boundary.ts';

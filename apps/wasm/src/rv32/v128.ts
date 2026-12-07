@@ -16,13 +16,13 @@
 // a lane), i8x16.popcnt, f32/f64 abs and neg (sign bits; NaN payloads stay), i64x2 extmul (mul and mulh).
 //
 // Memory: a v128 access becomes word (or narrower) accesses at offset, offset + 4, … of the same address value. The
-// bounds check stays the one `mem.check` of the whole width that the bounds pass (backend/legalize.ts, run before
+// bounds check stays the one `mem.check` of the whole width that the bounds pass (mid's legalize.ts, run before
 // legalization) put before the SIMD access, so a v128.store that runs past the end traps before it writes anything.
 // The selector then sees accesses that this check covers.
 
 import type { AnyBuilder, AnyValue } from '@go-go-golems/compiler-toolkit';
-import { LANES } from '../simd.ts';
-import type { Shape } from '../simd.ts';
+import { LANES } from '@go-go-golems/ctk-mid';
+import type { Shape } from '@go-go-golems/ctk-mid';
 import { v128Words } from './boundary.ts';
 import { splitPass } from './split.ts';
 import type { Case, Cx } from './split.ts';

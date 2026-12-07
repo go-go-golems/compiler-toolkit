@@ -10,7 +10,7 @@ import { compileRv32Image } from '../src/backend/rv32/compile.ts';
 import { EmuRuntime, PAGE, Trap32 } from '../src/backend/rv32/emu.ts';
 import { HELPERS_LIB } from '../src/backend/rv32/helpers-lib.ts';
 import { HELPERS } from '../src/rv32/helpers.ts';
-import { f64bits } from '../src/numeric.ts';
+import { f64bits } from '@go-go-golems/ctk-mid';
 import { I, wasm } from './asm.ts';
 
 const V1 = ['i64', 'f64', 'f32', 'conversions', 'float_exprs', 'memory_trap', 'address', 'call_indirect', 'linking', 'traps', 'call', 'memory_grow', 'left-to-right'];

@@ -22,7 +22,7 @@ import { TRAP_MESSAGES } from '../backend/rv32/emu.ts';
 import { TRAP } from '../backend/rv32/abi.ts';
 import { RV32_ABI_HASH } from '../backend/rv32/module.ts';
 import type { ImageMeta } from '../backend/rv32/module.ts';
-import { CompileError } from '../module.ts';
+import { CompileError } from '@go-go-golems/ctk-mid';
 import { FEATURES, messageMatches, specDir } from './runner.ts';
 import type { Command, ScriptResult } from './runner.ts';
 import { Unsupported, argBits, resultMatches } from './rv32emu.ts';

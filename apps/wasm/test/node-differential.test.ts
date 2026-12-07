@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { compile, instantiate } from '../src/runtime.ts';
-import { Trap } from '../src/numeric.ts';
+import { Trap } from '@go-go-golems/ctk-mid';
 import { wasm, I } from './asm.ts';
 
 /** node's own engine: the tsconfig's lib (es2022) has no WebAssembly types, so the little this test uses */

@@ -5,7 +5,7 @@
 // the operands with two comparison calls. Runs after the i64 pass: no i64 value is left to meet.
 
 import type { AnyBuilder, AnyValue } from '@go-go-golems/compiler-toolkit';
-import { f64bits } from '../numeric.ts';
+import { f64bits } from '@go-go-golems/ctk-mid';
 import { hi32, lo32 } from './boundary.ts';
 import { helperCall, k32, splitPass } from './split.ts';
 import type { Case } from './split.ts';

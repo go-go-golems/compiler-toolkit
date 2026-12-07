@@ -10,13 +10,11 @@
 // out of the integer range), and shift counts far past the lane width. Results must be the same bits, or for float
 // arithmetic a quiet NaN where the reference has a NaN; traps must be the same.
 
-import { FD_OPS, SIGS, SIMD } from '../src/opcodes.ts';
-import { WASM2 } from '../src/module.ts';
-import { Trap, f32bits, f64bits } from '../src/numeric.ts';
+import * as S from '@go-go-golems/ctk-mid';
+import { FD_OPS, SIGS, SIMD, WASM2, Trap, f32bits, f64bits } from '@go-go-golems/ctk-mid';
+import type { Shape, V128 } from '@go-go-golems/ctk-mid';
 import { compile, instantiate } from '../src/runtime.ts';
 import type { Instance } from '../src/runtime.ts';
-import * as S from '../src/simd.ts';
-import type { Shape, V128 } from '../src/simd.ts';
 import { compileRv32 } from '../src/rv32/engine.ts';
 import { compileRv32Image } from '../src/backend/rv32/compile.ts';
 import { EmuRuntime, Trap32 } from '../src/backend/rv32/emu.ts';

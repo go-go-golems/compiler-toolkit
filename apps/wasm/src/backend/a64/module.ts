@@ -5,8 +5,8 @@
 // native/runtime.c on either machine.
 
 import type { Fn, Module } from '@go-go-golems/compiler-toolkit';
-import type { FuncType, WasmModule } from '../../module.ts';
-import { funcTypes, importCount } from '../../module.ts';
+import { funcTypes, importCount } from '@go-go-golems/ctk-mid';
+import type { FuncType, WasmModule } from '@go-go-golems/ctk-mid';
 import { CTX } from '../abi.ts';
 import type { Layout } from '../abi.ts';
 import { allocate } from '../common/regalloc.ts';

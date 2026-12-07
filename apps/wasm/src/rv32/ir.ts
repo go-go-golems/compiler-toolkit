@@ -30,14 +30,11 @@
 
 import { IR, tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
-import { Wasm } from '../ir.ts';
-import type { IrType } from '../ir.ts';
-import { trap } from '../numeric.ts';
-import { sameFuncType } from '../module.ts';
+import { Wasm, trap, sameFuncType } from '@go-go-golems/ctk-mid';
+import type { IrType, V128 } from '@go-go-golems/ctk-mid';
 import { FuncInst, invoke } from '../runtime.ts';
 import type { Instance } from '../runtime.ts';
 import { fromLegal, hi32, join, lo32, toLegal, v128Words, wordsV128 } from './boundary.ts';
-import type { V128 } from '../simd.ts';
 import type { Split } from './boundary.ts';
 import { callHelper } from './helpers.ts';
 import { div, divu, fcmp, fcvtSW, fcvtWS, fminmax, fsgnj, fsgnjn, fsgnjx, mulh, mulhu, rem, remu, RM } from './riscv.ts';

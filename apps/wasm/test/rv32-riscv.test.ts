@@ -5,7 +5,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { f32bits } from '../src/numeric.ts';
+import { f32bits } from '@go-go-golems/ctk-mid';
 import { div, divu, fcmp, fcvtSW, fcvtWS, fminmax, fsgnj, fsgnjn, fsgnjx, mulh, mulhu, rem, remu } from '../src/rv32/riscv.ts';
 import type { RoundingMode } from '../src/rv32/riscv.ts';
 

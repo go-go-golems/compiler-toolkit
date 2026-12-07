@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@go-go-golems/compiler-toolkit": "0.2.0",
+    "@go-go-golems/ctk-mid": "0.1.0",
     "@go-go-golems/ctk-wasm": "0.1.0"
   },
   "devDependencies": {

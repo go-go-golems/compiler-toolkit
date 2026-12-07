@@ -20,7 +20,7 @@
 //   - float min/max: fmin/fmax already return a NaN for a NaN lane and order -0 below +0; pmin/pmax are fcmgt and bsl;
 //   - conversions: fcvtzs/fcvtzu saturate (NaN to 0) as trunc_sat does; the f64x2 forms narrow with sqxtn/uqxtn.
 
-import { UnsupportedError } from '../../module.ts';
+import { UnsupportedError } from '@go-go-golems/ctk-mid';
 
 /** the attributes of a SIMD machine op (a64/ir.ts `vop`) */
 export interface SimdAttrs {

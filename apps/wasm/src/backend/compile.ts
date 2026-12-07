@@ -6,13 +6,10 @@
 import { decode } from '../binary.ts';
 import { validate } from '../validate.ts';
 import { translate } from '../translate.ts';
-import type { ModuleMeta } from '../translate.ts';
-import { WASM2 } from '../module.ts';
-import type { Features, WasmModule } from '../module.ts';
+import { WASM2, boundsChecks, checkOpt, unrollLoops, vectorizeLoops } from '@go-go-golems/ctk-mid';
+import type { Features, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
 import { layout } from './abi.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
-import { boundsChecks } from './legalize.ts';
-import { checkOpt, unrollLoops, vectorizeLoops } from '../opt/index.ts';
 import { makeSelect } from './x64/select.ts';
 import { hoistConstants } from './x64/hoist.ts';
 import { emitModule, funcSymbol } from './x64/module.ts';

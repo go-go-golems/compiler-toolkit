@@ -28,10 +28,8 @@
 //     anything not listed above): gets a zero-extended copy (`mov r32, r32`), unless the value is dual.
 
 import type { AnyValue, Fn } from '@go-go-golems/compiler-toolkit';
-import { LOADS, STORES } from '../../opcodes.ts';
-import { V128_ACCESS_KINDS } from '../../ir.ts';
-import { constU32 } from '../../opt/ranges.ts';
-import type { Range, Ranges, SignedRanges } from '../../opt/ranges.ts';
+import { LOADS, STORES, V128_ACCESS_KINDS, constU32 } from '@go-go-golems/ctk-mid';
+import type { Range, Ranges, SignedRanges } from '@go-go-golems/ctk-mid';
 
 type V = AnyValue;
 

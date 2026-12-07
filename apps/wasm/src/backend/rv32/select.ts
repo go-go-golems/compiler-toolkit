@@ -28,7 +28,7 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block, Fn, Module } from '@go-go-golems/compiler-toolkit';
 import { WasmRv32 } from '../../rv32/ir.ts';
-import type { ModuleMeta } from '../../translate.ts';
+import type { ModuleMeta } from '@go-go-golems/ctk-mid';
 import { CTX32, RT, TRAP } from './abi.ts';
 import type { Layout32 } from './abi.ts';
 import { ARG_CLASS, FARGS, RV32, XARGS, clsOf } from './ir.ts';

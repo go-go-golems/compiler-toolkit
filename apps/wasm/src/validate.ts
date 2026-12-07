@@ -3,9 +3,21 @@
 // unreachable code). An invalid module throws a CompileError ('invalid') with the message the spec tests expect for
 // assert_invalid ("type mismatch", "unknown local 2", …).
 
-import { SIGS, SIMD, accessBytes } from './opcodes.ts';
-import { WASM2, funcTypes, globalTypes, importCount, invalid, isNum, isRef, memTypes, tableTypes } from './module.ts';
-import type { BlockType, Features, FuncType, GlobalType, Instr, Limits, TableType, ValType, WasmModule } from './module.ts';
+import {
+  SIGS,
+  SIMD,
+  accessBytes,
+  WASM2,
+  funcTypes,
+  globalTypes,
+  importCount,
+  invalid,
+  isNum,
+  isRef,
+  memTypes,
+  tableTypes,
+} from '@go-go-golems/ctk-mid';
+import type { BlockType, Features, FuncType, GlobalType, Instr, Limits, TableType, ValType, WasmModule } from '@go-go-golems/ctk-mid';
 
 type VT = ValType | 'unknown';
 interface Ctrl {

@@ -6,7 +6,7 @@
 
 import { CycleModel, EmuRuntime, P4_LAYOUT, P4_V1, Trap32, compileRv32Image, stubF64Helpers } from '@go-go-golems/ctk-wasm/rv32';
 import type { CompileRv32Options, EmuLayout, Instance32 } from '@go-go-golems/ctk-wasm/rv32';
-import type { FuncType } from '@go-go-golems/ctk-wasm';
+import type { FuncType } from '@go-go-golems/ctk-mid';
 import { TRAP_EXIT, WasiExit, wasiHost } from './wasi.ts';
 import type { WasiOptions, WasiResult } from './wasi.ts';
 

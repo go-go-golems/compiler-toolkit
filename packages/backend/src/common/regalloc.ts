@@ -105,9 +105,16 @@ export interface Allocation {
   rematerialized: number;
 }
 
-/** whether a spilled node's values are one value the target recomputes (target.ts `remat`) */
+/**
+ * whether a spilled node's values are one value the target recomputes (target.ts `remat`). Not one that a terminator
+ * passes to a block parameter: its copy would live up to the jump and could not be spilled, and `relieve`, which
+ * frees such a jump by spilling the parameters, handles reloads only (a resumable decoder through the structurizer,
+ * liblzma's lzma_decode: "no register left for a value that cannot be spilled"). Such a value is spilled as before.
+ */
 function rematerializable(t: Target, vs: AnyValue[]): boolean {
-  return vs.length === 1 && vs[0].kind !== 'arg' && !tk.regs.has(vs[0]) && !!t.remat?.(vs[0]);
+  const v = vs[0];
+  if (vs.length !== 1 || v.kind === 'arg' || tk.regs.has(v) || !t.remat?.(v)) return false;
+  return !(v.uses as AnyValue[]).some(u => u.targets && (u.edges as Edge[]).some(e => e.args.includes(v)));
 }
 
 /** a new instruction with v's op and attributes (and no operands: what `remat` accepts has none), built at b */

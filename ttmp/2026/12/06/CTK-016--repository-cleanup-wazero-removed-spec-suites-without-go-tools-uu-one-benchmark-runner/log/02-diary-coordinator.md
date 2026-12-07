@@ -101,3 +101,60 @@ concerns the gates.
 ### Technical details
 - The stub run: `PATH=$S/bin:$PATH HOME=$S CTK_THIRD_PARTY=$S bash tools/uu/gates.sh spec`, with `$S/bin/node` being
   `exit 1`.
+
+## Step 2: #13 and #14 merged; phases 2 and 3 and CTK-017 started; the user's priorities recorded
+
+PR #13 (this cleanup) is merged. CTK-015's phase 1 (`packages/mid`) became PR #14, which the user merged. Three agents
+now work in parallel, each in its own worktree:
+- CTK-015 phase 2 (the mid ops, then the structurizer);
+- CTK-015 phase 3 (C → mid, replacing `codegen.ts` and the tree passes);
+- CTK-017, a TypeScript gate runner (`tools/gate`) to replace `tools/uu/gates.sh` and the per-ticket suite scripts.
+
+The user also set how progress is judged: performance and coverage, with fewer PRs.
+
+### Prompt Context
+**User prompt (verbatim):** "Mergedd #14. We don't necessarily need to make so many PRs, I overall care about
+progress on performance and coverage (i.e., being able to build increasingly complex codebases). Create a new ticket to
+make a coherent typescript tool like you suggest, then." and "yeah and then - or run one agent on it in parallel,
+switching over only after those PRs merge."
+**Assistant interpretation:**
+- Open a ticket for the gate runner I had proposed: structured records, hosts as data, hermetic runs, concurrency, a
+  tree-hash cache.
+- Build it with one agent now, and switch the gates over only after CTK-015's phases 2 and 3 merge.
+- Batch work into fewer PRs.
+**Inferred user intent:** Spend effort on faster code and bigger programs, not on PR overhead or fragile gate scripts.
+**Commit (code):** bb011aa — "CTK-017: ticket and design for tools/gate, …" (on ctk-017/gate)
+
+### Evidence and commits
+- **#14:** opened from ctk-015/mid c4bf28f, with the gates the phase 1 agent recorded (uu `mid1` all passed; bling
+  suite passed). The user merged it at 618c13f.
+- **Phase 2:** branch ctk-015/p2-structurizer, worktree `compiler-toolkit-wt/mid-p2`, gate name `mid2`. Its first
+  commits are titled `mid 2a:`; phase 3 merges them.
+- **Phase 3:** branch ctk-015/p3-c-to-mid, worktree `compiler-toolkit-wt/mid-p3`, gate name `mid3`. It deletes
+  `codegen.ts` and the tree passes, with no `--mid` flag.
+- **CTK-017:** ticket and design doc on ctk-017/gate (bb011aa), worktree `compiler-toolkit-wt/gate`, copy names
+  `gate-*`. It leaves `tools/uu/gates.sh`, `gates.expected` and `sync.sh` alone until phases 2 and 3 merge.
+- **Vault reports** are owed for the work since CTK-008 C3. Four report agents write them:
+  - SIMD and the vectorizer (CTK-009, CTK-013, #10);
+  - real-world C (CTK-011, #11);
+  - AArch64 (CTK-012, #12);
+  - the gaps and phase 1 (CTK-014, CTK-015, CTK-016, #13, #14).
+
+  Their diaries go into each ticket's `log/` on this branch.
+
+### Noteworthy decisions or failures
+- **The gate runner's design** (CTK-017's design doc) rests on the evidence of 2026-12-06:
+  - the false green fixed in Step 1;
+  - four layers of drifting ticket scripts;
+  - copies that weren't hermetic.
+
+  It also says what a gate cannot fix: the automated reviewer found 7 real bugs in PRs whose gates had all passed.
+  Those need better tests, not a better runner.
+- **Left out of CTK-017:** a fluent DSL, runtime file tracing, campaigns and bisect.
+- **TypeScript, not Go:** the runners are TypeScript, and CTK-016 removed Go.
+
+### Remaining requirements and next action
+- Watch the three agents. Merge phase 2 into phase 3 when the coordinator is asked to.
+- One PR for phases 2 and 3 together (the user's "fewer PRs").
+- After they merge, CTK-017 switches over.
+- Run `tools/uu/setup.sh` on uu once no branch needs the old env.

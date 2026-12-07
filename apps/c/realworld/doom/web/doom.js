@@ -98,7 +98,7 @@ memory = instance.exports.memory;
 host.bindBytes(u8);
 const x = instance.exports;
 /** a little of the game, for tests: doomgeneric_ctk.c's doom_state */
-state.game = () => ({ gametic: x.doom_state(0), gamestate: x.doom_state(1), x: x.doom_state(2), y: x.doom_state(3), angle: x.doom_state(4) >>> 0, health: x.doom_state(5) });
+state.game = () => ({ gametic: x.doom_state(0), gamestate: x.doom_state(1), x: x.doom_state(2), y: x.doom_state(3), angle: x.doom_state(4) >>> 0, health: x.doom_state(5), ammo: x.doom_state(6) });
 
 /** run fn; a WASI exit ends the game (state.exited is its code) */
 const guard = fn => {

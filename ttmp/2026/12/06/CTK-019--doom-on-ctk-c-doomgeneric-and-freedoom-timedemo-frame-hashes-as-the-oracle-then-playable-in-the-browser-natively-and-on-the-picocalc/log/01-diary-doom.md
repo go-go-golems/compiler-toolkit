@@ -451,3 +451,72 @@ Doom's `timed` line.
 ### Technical details
 - ctk_dg ABI: `init(i32 w, i32 h)`, `draw_frame(i32 ptr, i32 w, i32 h)` (XRGB8888 words), `sleep_ms(i32)`,
   `ticks_ms() -> i32`, `get_key() -> i32` ((pressed << 8) | doomkey, or −1), `set_title(i32 ptr, i32 len)`.
+
+## Step 6: D4 — ctkc-doom, the native host with SDL2
+
+The same module, compiled by apps/wasm's x86-64 backend, plays in a window: `ctkc-doom` is ctk-c's native WASI host
+(`apps/c/native/wasi-host.c`) linked with `ctk_dg_sdl.c`, the `ctk_dg` imports on SDL2. The host got two weak hooks
+(more imports; an exit hook), so ctkc-wasi is unchanged and SDL stays out of everything but this one program. Tested
+with SDL's dummy driver only (no window on the desktop): freedoom2's DEMO1 timedemo to Doom's `timed 2664 gametics`, and
+a scripted E1M1 where the player moves, turns and fires.
+
+### Prompt Context
+**User prompt (verbatim):** (see Step 1)
+**Assistant interpretation:** D4: a native SDL2 host for the playable module; tests without windows; a command for the
+user.
+**Inferred user intent:** Play ctk-c's Doom as a native program on the desktop.
+**Commit (code):** see the commit after this entry
+
+### What I did
+- `apps/c/native/wasi-host.c`: `ctkc_host_lookup` (weak; asked first for every import), `ctkc_host_exit` (weak;
+  called by `proc_exit` before `_exit`), and `ctkc_host_mem`/`ctkc_host_instance` for the linked file.
+- `apps/c/realworld/doom/native/ctk_dg_sdl.c`: window 960×720 (`CTKC_DOOM_SCALE`), an RGB888 streaming texture
+  stretched to the window, SDL keys mapped as doomgeneric's own SDL port maps them, `SDL_GetTicks`/`SDL_Delay`, the
+  title; closing the window exits 0. For tests: `CTKC_DOOM_STATS=1` (frames, ms, FNV-1a of the last frame at exit) and
+  `CTKC_DOOM_SCRIPT` (key events at given frames, pushed as SDL events through the same mapping; `state` prints the
+  module's `doom_state` through `ctkw_export`/`ctkw_call` from inside `draw_frame`; `quit`).
+- `doom_state(6)`: the player's bullets (so a test can see a shot).
+- `build.ts native` builds `doom.so` and `apps/c/out/native/ctkc-doom` (`cc … wasi-host.c ctk_dg_sdl.c $(pkg-config
+  --cflags --libs sdl2) -lctkwasm`); `play.ts` hard-links the WADs into `apps/c/out/doom/root` (the host refuses
+  symbolic links) and runs it.
+- `apps/c/test/doom.test.ts` (skipped without the fetched WADs, SDL2 or cc).
+
+### Why
+- Weak hooks instead of a copy of the WASI host: one host, and the spec-test-like guarantees of `wasi-host.c` (pointer
+  checks, `openat2` beneath the run directory) hold for Doom too.
+
+### What worked
+- `SDL_VIDEODRIVER=dummy CTKC_DOOM_STATS=1 play.ts --no-build --iwad freedoom2.wad -timedemo demo1 -nogui`: exit 255,
+  `timed 2664 gametics in 181 realtics (515.138123 fps)`, `ctkc-doom: frames 2703 ms 7252 last 7d4da735` (laptop;
+  not a benchmark).
+- The script `20:state 20:+up 55:-up 60:state 60:+left 75:-left 80:state 80:+fire 90:-fire 140:state 140:+esc
+  141:-esc 150:quit` on `-warp 1 1 -skill 3`: x −27262976 → −24123166 (forward), angle 0 → 188743680 (left), exit 0.
+- `node --test test/doom.test.ts`: pass (26 s: build and both runs).
+
+### What didn't work
+- The first `CTKC_DOOM_STATS` used `atexit`, and printed nothing: the host's `proc_exit` ends the process with
+  `_exit`. Hence `ctkc_host_exit`.
+- `warning: implicit declaration of function 'ctkc_host_exit'` (used before its definition): a prototype added.
+
+### What I learned
+- Calling an export from inside a host function (re-entering the module) works on apps/wasm's runtime.
+- Under the real clock the screen wipes' frame count depends on time (Doom's melt advances by elapsed tics), so the
+  test asserts 2664 < frames ≤ 2703, not 2703.
+
+### What was tricky to build
+- N/A beyond the exit path above.
+
+### What warrants a second pair of eyes
+- `ctkc_host_exit` runs SDL_Quit inside `proc_exit`, while the module is mid-call; nothing returns to it afterwards.
+
+### What should be done in the future
+- Sound (SDL audio) and the mouse: optional.
+
+### Code review instructions
+- `apps/c/native/wasi-host.c` (the hooks), `apps/c/realworld/doom/native/ctk_dg_sdl.c`, `build.ts`, `play.ts`,
+  `apps/c/test/doom.test.ts`.
+- Play (opens a window): `node --conditions=ctk-source --stack-size=4000 apps/c/realworld/doom/play.ts` (Freedoom
+  Phase 1), `… play.ts --iwad freedoom2.wad`, `… play.ts -warp 1 1 -skill 3`.
+
+### Technical details
+- Needs `libsdl2-dev` (pkg-config `sdl2`); the WADs come from `realworld.ts fetch doom`.

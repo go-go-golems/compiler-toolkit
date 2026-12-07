@@ -16,7 +16,7 @@
  *
  * For tests and benchmarks: `doom_frame()` runs Doom's loop once whatever the clock (a timedemo, which runs one tic
  * per loop), and `doom_state(i)` reads a little of the game: 0 gametic, 1 gamestate, 2 and 3 the player's x and y
- * (fixed point), 4 its angle, 5 its health.
+ * (fixed point), 4 its angle, 5 its health, 6 its bullets.
  *
  * Like the headless layer, it registers two exit functions of its own after Doom's (see doomgeneric_ctk_headless.c):
  * Doom calls G_CheckDemoStatus through void (*)(void) at exit, which WebAssembly traps on.
@@ -117,6 +117,7 @@ __attribute__((export_name("doom_state"))) int doom_state(int what) {
   case 3: return mo ? mo->y : 0;
   case 4: return mo ? (int)mo->angle : 0;
   case 5: return players[consoleplayer].health;
+  case 6: return players[consoleplayer].ammo[am_clip];
   default: return -1;
   }
 }

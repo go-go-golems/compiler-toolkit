@@ -22,9 +22,9 @@
 - [x] Playwright: screenshot, keys change state, ~35 tics/s
 
 ## D4 — native
-- [ ] wasi-host.c hook for extra imports; ctkc-doom with SDL2
-- [ ] Dummy-driver automated test
-- [ ] Documented command for the user
+- [x] wasi-host.c hook for extra imports; ctkc-doom with SDL2
+- [x] Dummy-driver automated test
+- [x] Documented command for the user
 
 ## D5 — PicoCalc
 - [ ] Firmware: ctk_dg (LCD, keyboard, clock), WASI file calls on SD

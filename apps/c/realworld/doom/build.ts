@@ -6,18 +6,22 @@
 //
 //   doom.mid    always: the program in mid (midfile.ts)
 //   wasm        doom.wasm, for a browser (web/) and V8
-//   native      doom.so, apps/wasm's x86-64 backend, for ctkc-doom (native/)
+//   native      doom.so, apps/wasm's x86-64 backend, and ctkc-doom: ctk-c's native WASI host with native/ctk_dg_sdl.c
+//               (SDL2: the one program here that links it); play.ts runs them
 //   rv32        doom.rv32.bin and doom.rv32.json, apps/wasm's RV32 backend, for the PicoCalc
 // DIR defaults to apps/c/out/doom. The sources are fetched by the harness (realworld.ts fetch doom).
 
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildRuntime, NATIVE_SRC } from '@go-go-golems/ctk-wasm/native';
 import { loadProject, programs, REALWORLD } from '../manifest.ts';
 import { fetchProject } from '../fetch.ts';
 import { buildCtkc } from '../build.ts';
 import { readProgram } from '../../src/midfile.ts';
 import { wasmBinary } from '../../src/index.ts';
-import { compileNative } from '../../src/native.ts';
+import { compileNative, NATIVE_OUT, WASI_HOST_SRC } from '../../src/native.ts';
 import type { MidProgram } from '../../src/lower.ts';
 
 export const DEFAULT_OUT = join(REALWORLD, '..', 'out', 'doom');
@@ -26,6 +30,24 @@ export interface DoomBuild {
   mid: string;
   wasm?: string;
   so?: string;
+  /** the SDL2 host (native) */
+  host?: string;
+}
+
+const SDL_SRC = join(dirname(fileURLToPath(import.meta.url)), 'native', 'ctk_dg_sdl.c');
+
+/** ctkc-doom in `dir` (with the runtime, libctkwasm.so), rebuilt when its sources change; needs SDL2's pkg-config */
+export function buildSdlHost(dir: string = NATIVE_OUT): string {
+  mkdirSync(dir, { recursive: true });
+  buildRuntime(dir);
+  const out = join(dir, 'ctkc-doom');
+  const ins = [WASI_HOST_SRC, SDL_SRC, join(NATIVE_SRC, 'runtime.h'), join(dir, 'libctkwasm.so')];
+  if (existsSync(out) && ins.every(i => statSync(i).mtimeMs <= statSync(out).mtimeMs)) return out;
+  const sdl = execFileSync('pkg-config', ['--cflags', '--libs', 'sdl2'], { encoding: 'utf8' }).trim().split(/\s+/);
+  const tmp = `${out}.${process.pid}.tmp`;
+  execFileSync(process.env['CC'] || 'cc', ['-O2', '-g', '-Wall', `-I${NATIVE_SRC}`, '-o', tmp, WASI_HOST_SRC, SDL_SRC, ...sdl, `-L${dir}`, '-lctkwasm', '-ldl', `-Wl,-rpath,${dir}`], { stdio: 'inherit' });
+  renameSync(tmp, out);
+  return out;
 }
 
 /** build the playable Doom into `out`; `targets` from 'wasm', 'native', 'rv32' */
@@ -54,7 +76,8 @@ export async function buildDoom(out: string = DEFAULT_OUT, targets: string[] = [
     const t0 = performance.now();
     res.so = join(out, 'doom.so');
     compileNative(program(), res.so);
-    log(`doom: ${res.so}, ${Math.round(performance.now() - t0)} ms`);
+    res.host = buildSdlHost();
+    log(`doom: ${res.so} and ${res.host}, ${Math.round(performance.now() - t0)} ms`);
   }
   if (targets.includes('rv32')) throw new Error('rv32: not yet (D5)');
   return res;

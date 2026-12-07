@@ -361,21 +361,40 @@ const SLOT_STORES: ReadonlySet<string> = new Set([...STORES, 'v128.store', 'v128
  * Frame slots that are only written: every use of the slot's address (through `ptr.add`) is the address of a store
  * that is not volatile, or the destination of a bulk op. Nothing reads them, so the writes and the slot go (a struct
  * copied into a local whose fields GVN then took from the copied word). Returns the number of slots removed.
+ *
+ * A write that may trap must stay unless memory is UB (`memoryUB`: an access outside every object is undefined, so it
+ * may be assumed not to happen). Without it a write goes only when it provably lands inside the slot: a store at a
+ * constant offset, a fill of a constant length; never a copy, whose source may lie outside memory (PR #18 review).
  */
-export function deadSlots(fn: AnyFn): number {
+export function deadSlots(fn: AnyFn, opts: { memoryUB?: boolean } = {}): number {
   let n = 0;
   for (const s of [...(fn.values('stack.slot') as V[])]) {
     const writes: V[] = [];
     const addrs: V[] = [];
+    const size = s.attrs.size as number;
+    // each address's constant offset from the slot, or null when it is not constant
+    const off = new Map<V, number | null>([[s, 0]]);
+    const inside = (p: V, from: number, bytes: number | null): boolean => {
+      if (opts.memoryUB) return true;
+      const o = off.get(p);
+      return o !== null && o !== undefined && bytes !== null && o + from >= 0 && o + from + bytes <= size;
+    };
     const work: V[] = [s];
     let live = false;
     while (work.length && !live) {
       const p = work.pop()!;
       for (const u of p.uses as V[]) {
-        if (u.kind === 'ptr.add' && u.args[0] === p && u.args[1] !== p) (addrs.push(u), work.push(u));
-        else if (SLOT_STORES.has(u.kind) && u.args[0] === p && u.args[1] !== p && !u.attrs.volatile && accessWidth(u) !== undefined) writes.push(u);
-        else if (u.kind === 'memory.fill' && u.args[0] === p && u.args[1] !== p && u.args[2] !== p) writes.push(u);
-        else if (u.kind === 'memory.copy' && u.args[0] === p && u.args[1] !== p && u.args[2] !== p) writes.push(u);
+        if (u.kind === 'ptr.add' && u.args[0] === p && u.args[1] !== p) {
+          const c = i32Of(u.args[1] as V);
+          const o = off.get(p);
+          off.set(u, c !== null && o !== null && o !== undefined ? o + c : null);
+          addrs.push(u);
+          work.push(u);
+        } else if (SLOT_STORES.has(u.kind) && u.args[0] === p && u.args[1] !== p && !u.attrs.volatile && accessWidth(u) !== undefined && inside(p, (u.attrs.offset as number) ?? 0, accessWidth(u)!))
+          writes.push(u);
+        else if (u.kind === 'memory.fill' && u.args[0] === p && u.args[1] !== p && u.args[2] !== p && inside(p, 0, i32Of(u.args[2] as V)))
+          writes.push(u);
+        else if (u.kind === 'memory.copy' && u.args[0] === p && u.args[1] !== p && u.args[2] !== p && opts.memoryUB) writes.push(u);
         else {
           live = true;
           break;

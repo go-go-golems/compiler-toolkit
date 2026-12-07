@@ -610,7 +610,7 @@ export function simplifyFunction(fn: AnyFn, opts: OptOptions = {}): boolean {
     if (simplifyCfg(fn)) changed = true;
     if (removeRedundantParams(fn)) changed = true;
     if (dce(fn, opts)) changed = true;
-    if (deadSlots(fn)) changed = true;
+    if (deadSlots(fn, { memoryUB })) changed = true;
     if (!changed) break;
     any = true;
   }

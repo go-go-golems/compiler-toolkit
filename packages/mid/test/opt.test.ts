@@ -18,6 +18,9 @@ function runtime(mod?: { run(n: string, a: unknown[], c: unknown): unknown; meta
   const u8 = new Uint8Array(buf),
     dv = new DataView(buf);
   const globals: MidGlobal[] = [{ value: 32768 }, { value: 0 }];
+  const oob = (): never => {
+    throw new Trap('out of bounds memory access');
+  };
   const fail = () => {
     throw new Error('not in this test');
   };
@@ -28,8 +31,9 @@ function runtime(mod?: { run(n: string, a: unknown[], c: unknown): unknown; meta
       size: buf.byteLength,
       pages: 1,
       grow: () => -1,
-      fill: (d: number, x: number, n: number) => void u8.fill(x, d, d + n),
-      copyWithin: (d: number, s: number, n: number) => void u8.copyWithin(d, s, s + n),
+      // bounds as Wasm checks them: a typed array's fill and copyWithin clamp silently (PR #18 review)
+      fill: (d: number, x: number, n: number) => (d + n > u8.length ? oob() : void u8.fill(x, d, d + n)),
+      copyWithin: (d: number, s: number, n: number) => (d + n > u8.length || s + n > u8.length ? oob() : void u8.copyWithin(d, s, s + n)),
     }),
     strictBounds: false,
     globals,
@@ -734,6 +738,31 @@ test('unswitch: a loop that branches on an invariant condition becomes two loops
     });
     assert.deepEqual(outs[1], outs[0], `f(p, ${n}, ${c})`);
   }
+});
+
+test('dead slots: a write that may trap stays unless memory is UB (PR #18 review)', () => {
+  // f(src, n, i): a 4-byte slot nobody reads gets a copy from src, a fill of n bytes, and a store at slot + i; each can
+  // trap in Wasm (src out of memory, n past the end, i far away), so without memoryUB the writes and the slot stay
+  const mod = module({
+    name: 'f', params: ['i32', 'i32', 'i32'], results: ['i32'],
+    body: (b, src, n, i) => {
+      const fp = b['frame.enter']();
+      const sl = b['stack.slot'](fp, { size: 4, align: 4 });
+      b['memory.copy'](sl, b['ptr.fromint'](src), b['i32.const'](4));
+      b['memory.fill'](sl, b['i32.const'](0), n);
+      b['i32.store'](b['ptr.add'](sl, i), b['i32.const'](1), { offset: 0, align: 2 });
+      b['i32.store'](sl, b['i32.const'](2), { offset: 0, align: 2 }); // in bounds: may go
+      b['frame.leave'](fp);
+      b.ret(b['i32.const'](7));
+    },
+  });
+  const calls = [[256, 4, 0], [0xfffffff0 | 0, 4, 0], [256, 0x7ffffff0, 0], [256, 4, 0x7ffffff0]];
+  assert.deepEqual(calls.map(c => outcome(mod, c)).map(o => typeof o === 'string' && o.startsWith('trap')), [false, true, true, true]);
+  const kept = fnOf(differential(mod, calls, m => void simplifyFunction(m.fn('f') as any)));
+  assert.equal(count(kept, 'memory.copy') + count(kept, 'memory.fill'), 2);
+  // with memory UB the program may not trap there, and the slot goes with its writes
+  const gone = fnOf(differential(mod, calls.slice(0, 1), m => void simplifyFunction(m.fn('f') as any, { memoryUB: true })));
+  assert.equal(count(gone, 'stack.slot'), 0);
 });
 
 test('gvn: narrow loads of a word store take its bytes; a slot then only written goes', () => {

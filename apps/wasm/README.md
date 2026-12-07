@@ -59,8 +59,8 @@ x86-64 (registers, the lowering of each instruction, what AVX would add) is CTK-
 section "x86-64 (S2)".
 
 Linear memory is an 8 GiB reservation: the default build has no bounds checks and relies on faults, which the
-runtime's signal handler turns into traps. The checked build inserts `mem.check` before every access (an op of the
-wasm IR with an `eval`, so `npm run spec -- --legalize bounds` checks the pass on the interpreter); the RV32 backend
+runtime's signal handler turns into traps. The checked build inserts `mem.check` before every access (an op of
+mid with an `eval`, so `npm run spec -- --legalize bounds` checks the pass on the interpreter); the RV32 backend
 will rely on it.
 
 ## Compiling to RV32 and running on the emulator

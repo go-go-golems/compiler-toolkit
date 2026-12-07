@@ -23,7 +23,7 @@ import type { Benchmark } from '../../apps/wasm/bench/benchmarks.ts';
 import { p4Benchmarks, p4Defines } from '../../apps/wasm/bench/p4.ts';
 import { benchDir, build as buildBase, findTools, nativeCflags, run, toolVersions, warnings, wasmCflags, wasmLdflags } from '../../apps/wasm/bench/build.ts';
 import { buildRuntime, compileToSo } from '../../apps/wasm/src/native/build.ts';
-import { compileRv32Image, compileRv32Module } from '../../apps/wasm/src/backend/rv32/compile.ts';
+import { compileRv32Image, compileRv32Mid } from '../../apps/wasm/src/backend/rv32/compile.ts';
 import { EmuRuntime, P4_LAYOUT } from '../../apps/wasm/src/backend/rv32/emu.ts';
 import type { EmuLayout } from '../../apps/wasm/src/backend/rv32/emu.ts';
 import { compile as ctkc } from '../../apps/c/src/index.ts';
@@ -183,7 +183,7 @@ export function runP4Model(work: string, build: string, k: string, div: number):
   const pb = p4Benchmarks.find(x => x.name === k)!;
   const n = Math.max(1, Math.round(pb.n / div));
   const mod = p4Module(work, b.module, k);
-  const out = mod instanceof Uint8Array ? compileRv32Image(mod) : compileRv32Module(mod);
+  const out = mod instanceof Uint8Array ? compileRv32Image(mod) : compileRv32Mid(mod.module, mod.ir);
   const rt = new EmuRuntime({ checks: false, layout: BOARD_LAYOUT });
   rt.stepLimit = 6e9;
   const cm = new CycleModel(rt.m, P4_V1);

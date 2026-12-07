@@ -1032,7 +1032,7 @@ class Sema {
     if (to.k === 'enum' && e.type.k === 'enum' && e.type.e === to.e) return e;
     // fold constant conversions of integer constants right away (keeps constant expressions simple)
     if (e.k === 'int' && (isInteger(to) || to.k === 'ptr')) return { k: 'int', value: wrapInt(e.value, to), type: to, pos: e.pos };
-    if (e.k === 'int' && isFloat(to)) return { k: 'float', value: Number(e.value), type: to, pos: e.pos };
+    if (e.k === 'int' && isFloat(to)) return { k: 'float', value: to.size === 4 ? Math.fround(Number(e.value)) : Number(e.value), type: to, pos: e.pos };
     if (e.k === 'float' && isFloat(to)) return { k: 'float', value: to.size === 4 ? Math.fround(e.value) : e.value, type: to, pos: e.pos };
     return { k: 'cast', e, type: to, pos: e.pos };
   }

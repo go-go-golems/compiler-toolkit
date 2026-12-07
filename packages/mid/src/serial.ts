@@ -12,9 +12,9 @@
 // uses, so it is made before them), each in its own block.
 
 import type { AnyBuilder, AnyValue, Block as TkBlock, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { ARG_TYPE, Wasm, typedParams } from './ir.ts';
-import type { WasmIR } from './ir.ts';
-import type { ValType, WasmModule } from './module.ts';
+import { ARG_TYPE, Mid, typedParams } from './ir.ts';
+import type { MidIR, MidType } from './ir.ts';
+import type { WasmModule } from './module.ts';
 import { v128 } from './simd.ts';
 
 type Value = AnyValue;
@@ -90,7 +90,7 @@ function rpo(n: number, succs: (b: number) => number[]): number[] {
 }
 
 /** a module in mid, with its description, as text */
-export function writeMid(module: WasmModule, ir: ModuleOf<WasmIR>): string {
+export function writeMid(module: WasmModule, ir: ModuleOf<MidIR>): string {
   const fns = ir.fns.map(fn => {
     const ids = new Map<Value, number>();
     fn.params.forEach((p: Value) => ids.set(p, ids.size));
@@ -109,7 +109,7 @@ export function writeMid(module: WasmModule, ir: ModuleOf<WasmIR>): string {
       params: fn.params.length,
       blocks: blocks.map(blk => ({
         name: blk.name,
-        params: (blk.params as Value[]).map(p => ARG_TYPE.get(p) as ValType),
+        params: (blk.params as Value[]).map(p => ARG_TYPE.get(p) as MidType),
         values: (blk.values() as Value[]).filter(v => v.kind !== 'arg').map(v =>
           v.op.terminator
             ? [v.kind, v.attrs, [...(v.own as Value[]).map(ref), ...(v.edges as { block: Block; args: Value[] }[]).map(e => [index.get(e.block)!, e.args.map(ref)])]]
@@ -125,14 +125,14 @@ type FnText = {
   name: string;
   meta: Record<string, unknown>;
   params: number;
-  blocks: { name: string; params: ValType[]; values: [string, Record<string, unknown>, unknown[]][] }[];
+  blocks: { name: string; params: MidType[]; values: [string, Record<string, unknown>, unknown[]][] }[];
 };
 
 /** a module in mid, with its description, from text written by writeMid */
-export function readMid(text: string): { module: WasmModule; ir: ModuleOf<WasmIR> } {
+export function readMid(text: string): { module: WasmModule; ir: ModuleOf<MidIR> } {
   const doc = JSON.parse(text, reviver) as { format: string; module: WasmModule; meta: Record<string, unknown>; fns: FnText[] };
   if (doc.format !== MID_FORMAT) throw new Error(`readMid: not ${MID_FORMAT} (${String(doc.format)})`);
-  const ir = Wasm.module() as ModuleOf<WasmIR>;
+  const ir = Mid.module() as ModuleOf<MidIR>;
   Object.assign(ir.meta, doc.meta);
   for (const f of doc.fns) {
     const fn = ir.fn(

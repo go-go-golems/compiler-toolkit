@@ -1,5 +1,6 @@
 // runtime.ts — what mid's evals need from a running program: the context of `module.run(fn, args, ctx)`. A load reads
-// `ctx.mem0()`, `global.get` reads `ctx.globals[i].value`, a call goes through `ctx.call`. mid only says what it reads;
+// `ctx.mem0()`, `global.get` reads `ctx.globals[i].value`, a call goes through `ctx.call`, a frame moves
+// `ctx.stackPointer`. mid only says what it reads;
 // a runtime provides it (apps/wasm's `Instance`, which instantiates and links Wasm modules, implements it). Traps are
 // thrown `Trap`s (numeric.ts), from mid's evals and from the runtime alike.
 
@@ -45,6 +46,9 @@ export interface MidRuntime {
    * bounds then means a check was wrongly removed, and fails with an error that is not a trap */
   readonly strictBounds: boolean;
   readonly globals: readonly MidGlobal[];
+  /** the shadow stack's pointer (`__stack_pointer`, the global `ModuleMeta.stackPointer` names), which `frame.enter`,
+   * `stack.slot` and `frame.leave` move; null in a module without one (a translated module) */
+  readonly stackPointer: MidGlobal | null;
   readonly tables: readonly MidTable[];
   /** the function references `ref.func` makes, by function index */
   readonly funcs: readonly unknown[];

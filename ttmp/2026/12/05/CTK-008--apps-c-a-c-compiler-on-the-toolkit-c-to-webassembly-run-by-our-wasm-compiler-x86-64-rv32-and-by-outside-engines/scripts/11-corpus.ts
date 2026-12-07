@@ -29,7 +29,7 @@ import { buildWasiHost, NATIVE_OUT } from '../../../../../../apps/c/src/native.t
 import { memFS, runWasi } from '../../../../../../apps/c/src/wasi.ts';
 import { runRv32Emu } from '../../../../../../apps/c/src/rv32emu.ts';
 import { readProgram, writeProgram } from '../../../../../../apps/c/src/midfile.ts';
-import { compileModule } from '../../../../../../apps/wasm/src/backend/compile.ts';
+import { compileMid } from '../../../../../../apps/wasm/src/backend/compile.ts';
 import { linkArgs } from '../../../../../../apps/wasm/src/native/build.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -199,7 +199,7 @@ export async function runEngine(engine: Engine, mods: Compiled[], argv0: (name: 
       const asm = m.wasm.replace(/\.mid$/, '.s');
       const so = m.wasm.replace(/\.mid$/, '.so');
       try {
-        writeFileSync(asm, compileModule(readProgram(m.wasm), {}).asm);
+        { const p = readProgram(m.wasm); writeFileSync(asm, compileMid(p.module, p.ir, {}).asm); }
       } catch (e) {
         return { code: null, signal: null, timedOut: false, stdout: '', stderr: `native compile: ${(e as Error).message.split('\n')[0]}` };
       }

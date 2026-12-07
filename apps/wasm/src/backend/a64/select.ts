@@ -1,4 +1,4 @@
-// a64/select.ts — instruction selection: the wasm IR to the a64 machine IR, with tk.lower, one case per wasm op. It
+// a64/select.ts — instruction selection: mid to the a64 machine IR, with tk.lower, one case per wasm op. It
 // has x64/select.ts's shape (same address folding with the range analysis, same compare fusion, same call and
 // return conventions); what differs is AArch64's instruction set:
 //   - immediates: add/sub take a 12-bit value (optionally shifted by 12), with the opposite op for a negative one;
@@ -17,7 +17,7 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block, Fn, Module, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import {
-  Wasm,
+  Mid,
   ARG_TYPE,
   CONVERSIONS,
   F32_BIN,
@@ -39,7 +39,7 @@ import {
   simdName,
   analyzeRanges,
 } from '@go-go-golems/ctk-mid';
-import type { WasmIR, FuncType, ModuleMeta, ValType, Range, Ranges } from '@go-go-golems/ctk-mid';
+import type { MidIR, FuncType, ModuleMeta, ValType, Range, Ranges } from '@go-go-golems/ctk-mid';
 import { CTX, TRAP } from '../abi.ts';
 import type { Layout } from '../abi.ts';
 import { A64, ARG_CLASS, LOAD_KINDS, STORE_KINDS, clsOf } from './ir.ts';
@@ -184,7 +184,7 @@ const TBZ_LIMIT = 2000;
 export function makeSelect(ctx: SelectContext) {
   const { meta, layout } = ctx;
   const fold = ctx.fold !== false;
-  const L = tk.lower(Wasm, A64, 'select-a64') as any;
+  const L = tk.lower(Mid, A64, 'select-a64') as any;
   /** the wasm value each lowered value stands for (what its op's case returned), for range queries */
   const SRC = new WeakMap<V, V>();
   const op = (names: readonly string[] | string, f: (v: V, b: B, args: V[], bmap: BMap) => V | void | undefined) => {
@@ -578,7 +578,7 @@ export function makeSelect(ctx: SelectContext) {
   });
 
   return {
-    run(mod: ModuleOf<WasmIR>): Module<any> {
+    run(mod: ModuleOf<MidIR>): Module<any> {
       const out = L.run(mod) as Module<any>;
       for (const f of out.fns) finishFunction(f, mod.fn(f.name));
       out.apply(tk.std.dce);

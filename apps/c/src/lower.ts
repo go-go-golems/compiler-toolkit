@@ -25,8 +25,8 @@
 // longjmp compiles as if none of this existed.
 
 import type { AnyBuilder, AnyValue, Block as TkBlock, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { SsaBuilder, WASM2, Wasm } from '@go-go-golems/ctk-mid';
-import type { Features, FuncType, ModuleMeta, ValType, WasmIR, WasmModule } from '@go-go-golems/ctk-mid';
+import { Mid, SsaBuilder, WASM2 } from '@go-go-golems/ctk-mid';
+import type { Features, FuncType, MidIR, ModuleMeta, ValType, WasmModule } from '@go-go-golems/ctk-mid';
 import { fail } from './diag.ts';
 import type { Pos } from './diag.ts';
 import { constValue } from './sema.ts';
@@ -74,7 +74,7 @@ export interface MidProgram {
   /** the module around the code: types, imports, function types, table, memory, globals, exports, data; no code */
   module: WasmModule;
   /** the functions, in mid */
-  ir: ModuleOf<WasmIR>;
+  ir: ModuleOf<MidIR>;
   features: Features;
 }
 
@@ -206,7 +206,7 @@ class ProgramLower {
   /** the library's __ctk_longjmp_lost (an unwinding that reaches an entry point), when the program has longjmp */
   declare lostSym: Sym | null;
   declare sjlj: boolean;
-  declare ir: ModuleOf<WasmIR>;
+  declare ir: ModuleOf<MidIR>;
   /** the IR function name of each function index */
   declare fnNames: string[];
   constructor(prog: Program, opts: LowerOptions) {
@@ -231,7 +231,7 @@ class ProgramLower {
     this.entries = new SymSet(c);
     this.lostSym = null;
     this.sjlj = false;
-    this.ir = Wasm.module() as ModuleOf<WasmIR>;
+    this.ir = Mid.module() as ModuleOf<MidIR>;
     this.fnNames = [];
   }
 
@@ -873,18 +873,36 @@ class FuncLower {
     if (this.open) this.ret(this.results.length ? this.zero(this.results[0]) : null);
     if (this.pad) this.lowerPad();
     for (const blk of this.lateSeal) this.ssa.seal(blk);
-    this.removeUnreachable();
+    this.orderBlocks();
     this.finishFrame();
   }
 
-  /** the blocks nothing reaches (code after a jump, an arm a constant condition never takes) go */
-  removeUnreachable(): void {
+  /**
+   * the blocks nothing reaches (code after a jump, an arm a constant condition never takes) go, and the others are put
+   * in reverse postorder: every block after its dominators, as passes that copy a function block by block (the
+   * inliner) and the backends' layout expect; blocks are made in the order the lowering needs them, not in that one
+   */
+  orderBlocks(): void {
     const fn = this.ssa.entry.fn;
     const seen = new Set<Block>([this.ssa.entry]);
-    const work: Block[] = [this.ssa.entry];
-    while (work.length) for (const s of work.pop()!.succs as Block[]) if (!seen.has(s)) (seen.add(s), work.push(s));
+    const post: Block[] = [];
+    const stack: [Block, Block[], number][] = [[this.ssa.entry, this.ssa.entry.succs as Block[], 0]];
+    while (stack.length) {
+      const top = stack[stack.length - 1];
+      if (top[2] < top[1].length) {
+        const s = top[1][top[2]++];
+        if (!seen.has(s)) {
+          seen.add(s);
+          stack.push([s, s.succs as Block[], 0]);
+        }
+      } else {
+        post.push(top[0]);
+        stack.pop();
+      }
+    }
     const dead = (fn.blocks as Block[]).filter(blk => !seen.has(blk));
     if (dead.length) fn.removeBlocks(dead);
+    fn.orderBlocks(post.reverse());
   }
 
   // ------------------------------------------------------------------ setjmp and longjmp

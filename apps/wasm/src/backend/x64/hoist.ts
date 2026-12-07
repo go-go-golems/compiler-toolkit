@@ -1,6 +1,6 @@
-// x64/hoist.ts — v128 constants out of loops, a pass on the wasm IR before x86-64's IR passes (CTK-013).
+// x64/hoist.ts — v128 constants out of loops, a pass on mid before x86-64's IR passes (CTK-013).
 //
-// The selector builds each value where the wasm IR defines it, and the wasm IR defines values where the Wasm code
+// The selector builds each value where mid defines it, and mid defines values where the Wasm code
 // does. clang's Wasm may define a v128 constant inside a loop and reuse its local after the loop: jacobi2d's `0.2,0.2`
 // is defined in the first sweep's inner loop and read again by the second sweep. On x86-64 a v128 constant is a load
 // from the constant pool (or pxor/pcmpeqd), so the first sweep reloaded it every iteration, and the constant, a v128

@@ -1,16 +1,21 @@
 // index.ts — the API of @go-go-golems/ctk-mid: mid, the SSA IR on blocks with parameters that front ends lower into
-// (Wasm modules through apps/wasm's translator today), its passes, and what the backends select from.
+// (Wasm modules through apps/wasm's translator; C and others with the SSA builder), its passes, and what the targets
+// read.
 //
-//   ir.ts        the IR: Wasm's operations as ops with an exact eval each, `mem.check`/`mem.checks`/`mem.inbounds`,
-//                block parameter types, `ModuleMeta`
+//   ir.ts        the IR: Wasm's operations as ops with an exact eval each, the mid-only ops (`ptr`, `global.addr`,
+//                `func.addr`, frames), facts, `mem.check`/`mem.checks`/`mem.inbounds`, block parameter types,
+//                `ModuleMeta`
+//   facts.ts     what facts mean: POISON, `UBError`, the checks, `ParamFacts`
+//   verify.ts    `verifyMid`: types, frames and facts (beside tk.std.verifySSA)
 //   numeric.ts   the scalar semantics (the eval tables), `Trap`
 //   simd.ts      the v128 semantics
 //   opcodes.ts   the instruction set: names, signatures, the binary opcodes, the SIMD families
 //   module.ts    the module description: types, imports, exports, globals, tables, memories, segments
-//   runtime.ts   `MidRuntime`, the context the evals read memory, tables, globals and calls from
+//   runtime.ts   `MidRuntime`, the context the evals read memory, tables, globals, calls and the stack pointer from
 //   ssa.ts       `SsaBuilder`, SSA construction for front ends (Braun et al.)
 //   serial.ts    a module in mid as text (JSON) and back: one process lowers a program, another runs it
-//   legalize.ts  the bounds legalization (`mem.check` before every access), and the IR passes by command-line name
+//   legalize.ts  `legalizeMid` (mid to the Wasm subset the targets read), the bounds legalization (`mem.check` before
+//                every access), and the IR passes by command-line name
 //   opt/         ranges (unsigned, signed), unroll, checks (the bounds-check optimization), clone (loop versioning),
 //                vectorize, inline, retdup (tail duplication of return blocks)
 //
@@ -22,6 +27,8 @@ export * from './simd.ts';
 export * from './opcodes.ts';
 export * from './module.ts';
 export * from './runtime.ts';
+export * from './facts.ts';
+export * from './verify.ts';
 export * from './ssa.ts';
 export * from './serial.ts';
 export * from './legalize.ts';

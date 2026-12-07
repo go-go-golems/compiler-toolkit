@@ -1,4 +1,4 @@
-// opt/inline.ts — inlining of direct calls on the wasm IR; written for the RV32 pipeline (CTK-007 R4), which runs it.
+// opt/inline.ts — inlining of direct calls on mid; written for the RV32 pipeline (CTK-007 R4), which runs it.
 //
 // A call on the P4 costs far more than its jal: the callee's stack check (a load and a branch against the context's
 // limit), saving and restoring ra and the callee-saved registers it uses, the argument and result moves, and a return

@@ -1,7 +1,7 @@
 // A few spec scripts compiled to x86-64 and run natively (`npm run spec:native` runs the whole suite): integers,
 // floats and conversions, calls and call_indirect, memory traps, linking across modules, and the checked build (with
 // explicit bounds checks, optimized by opt/checks.ts) on the memory scripts. Every compile runs tk.std.verifySSA on the
-// wasm IR after each pass and on the machine IR (compileWasm's `verify`). Needs the system C compiler.
+// mid after each pass and on the machine IR (compileWasm's `verify`). Needs the system C compiler.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

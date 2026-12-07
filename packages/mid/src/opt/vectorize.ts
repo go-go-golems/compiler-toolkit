@@ -1,4 +1,4 @@
-// opt/vectorize.ts — a loop vectorizer for scalar Wasm, in the wasm IR (target-independent; CTK-013).
+// opt/vectorize.ts — a loop vectorizer for scalar Wasm, in mid (target-independent; CTK-013).
 //
 // It takes counted innermost loops of one block (the loops unroll.ts takes) and adds a copy that does 128-bit SIMD
 // work: VF lanes of each scalar operation in one v128 operation (VF = 16 / element bytes: 2 for f64 and i64, 4 for f32

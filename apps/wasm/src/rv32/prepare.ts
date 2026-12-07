@@ -1,4 +1,4 @@
-// prepare.ts — the passes on the wasm IR that run before RV32 legalization, in order:
+// prepare.ts — the passes on mid that run before RV32 legalization, in order:
 //
 //   inline     small direct calls, and three levels of direct recursion (mid's opt/inline.ts)
 //   retdup     small return blocks copied per incoming edge, so a path without calls needs no frame (mid's

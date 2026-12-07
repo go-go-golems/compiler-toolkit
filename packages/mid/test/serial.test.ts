@@ -6,11 +6,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder } from '@go-go-golems/compiler-toolkit';
-import { SsaBuilder, V128_ZERO, Wasm, readMid, writeMid } from '@go-go-golems/ctk-mid';
+import { Mid, SsaBuilder, V128_ZERO, readMid, writeMid } from '@go-go-golems/ctk-mid';
 import type { WasmModule } from '@go-go-golems/ctk-mid';
 
 test('a module survives writeMid and readMid', () => {
-  const mod = Wasm.module();
+  const mod = Mid.module();
   // f(n): s = 0; for (i = 0; i < n; i++) switch (i & 3) { case 0: s += 1; break; case 1: s += 10n; … } return s
   // (variables: 0 n, 1 i, 2 s: i64)
   const fn = mod.fn('f', [null], (b0, n) => {

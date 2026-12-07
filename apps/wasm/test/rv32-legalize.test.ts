@@ -1,4 +1,4 @@
-// RV32 legalization, differentially: every numeric op of the wasm IR, alone in a function, is legalized and run on
+// RV32 legalization, differentially: every numeric op of mid, alone in a function, is legalized and run on
 // edge values and random values, and must give what the original op gives (the same bits, the same trap). The spec
 // suite runs the passes on whole modules (`npm run spec:rv32`, and rv32-spec.test.ts for a part of it); this test
 // reaches the corners it misses (a wrong word in a variable i64 shift passed the whole suite).
@@ -11,7 +11,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
-import { Wasm, BINARY, Trap, UNARY, f32bits, f64bits, isNaN32, isNaN64, SIGS, CHECK_OPT_OPS } from '@go-go-golems/ctk-mid';
+import { Mid, BINARY, Trap, UNARY, f32bits, f64bits, isNaN32, isNaN64, SIGS, CHECK_OPT_OPS, MID_ONLY_OPS } from '@go-go-golems/ctk-mid';
 import type { FuncType, ValType } from '@go-go-golems/ctk-mid';
 import { LegalModule } from '../src/rv32/engine.ts';
 import { LEGAL_OPS, legalize } from '../src/rv32/legalize.ts';
@@ -64,12 +64,12 @@ const random: Record<string, () => unknown> = {
 };
 const BITWISE = /\.(neg|abs|copysign|reinterpret_\w+)$/;
 
-/** a module of the wasm IR with one function: f(params) = op(params…), or op(x, const) */
+/** a module of mid with one function: f(params) = op(params…), or op(x, const) */
 function single(op: string, constArg?: unknown): { mod: any; type: FuncType } {
   const sig = SIGS.get(op)!;
   const params = constArg === undefined ? sig.params : sig.params.slice(0, 1);
   const type: FuncType = { params: params as ValType[], results: sig.results as ValType[] };
-  const mod = Wasm.module();
+  const mod = Mid.module();
   Object.assign(mod.meta, { fnNames: ['f'], funcTypes: [type], types: [type], imports: 0, globals: [], tables: [] });
   const fn = mod.fn(
     'f',
@@ -140,7 +140,7 @@ function inputsFor(types: readonly string[], randomCount: number): unknown[][] {
   return out;
 }
 
-test('every numeric op of the wasm IR gives the same results after legalization', () => {
+test('every numeric op of mid gives the same results after legalization', () => {
   let count = 0;
   for (const op of Object.keys(UNARY)) count += check(op, inputsFor(SIGS.get(op)!.params, 300));
   for (const op of Object.keys(BINARY)) count += check(op, inputsFor(SIGS.get(op)!.params, 150));
@@ -182,6 +182,8 @@ test('every op of wasm-rv32 is legal, or legalized by a pass', () => {
     ...CHECK_OPT_OPS,
     // SIMD: the v128 pass (rv32/v128.ts) lowers every SIMD op into i32, i64, f32 and f64 ops (CTK-009 S3)
     ...Object.keys(V128_CASES),
+    // mid's own ops (pointers, symbols, frames): legalizeMid removes them before the RV32 pipeline starts
+    ...MID_ONLY_OPS,
   ]);
   const forgotten = WasmRv32.opNames.filter(n => !LEGAL_OPS.has(n) && !replaced.has(n));
   assert.deepEqual(forgotten, []);

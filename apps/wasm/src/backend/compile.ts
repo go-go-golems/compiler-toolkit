@@ -1,19 +1,18 @@
-// compile.ts — a module in mid to x86-64 (or, with `target: 'a64'`, AArch64) assembler text: optimize it (mid's passes),
-// legalize the bounds checks (the checked build), select, allocate, emit (`compileModule`). A Wasm binary gets there
-// through decode, validate and translate (`compileWasm`); a front end that lowers to mid (ctk-c) calls compileModule
-// with its module description (a WasmModule whose code section is not read) and its mid module. With `verify`,
-// tk.std.verifySSA checks the IR after translation and after each IR pass, and the machine IR after selection. The
-// result is a string; assembling and linking it with the runtime is native/build.ts's job (the compiler core uses no
-// node APIs, so it can run elsewhere).
+// compile.ts — a Wasm binary to x86-64 (or, with `target: 'a64'`, AArch64) assembler text: decode, validate, translate to
+// mid (`compileWasm`); then, for any module of mid with its module description (`compileMid`, which a front end calls
+// directly): mid's legalization to the Wasm subset, bounds checks for the checked build and their optimization (opt/),
+// select, allocate, emit. With `verify`, tk.std.verifySSA checks mid after translation and after each IR pass, and the
+// machine IR after selection. The result is a string; assembling and linking it with the runtime is native/build.ts's
+// job (the compiler core uses no node APIs, so it can run elsewhere).
 
 import { decode } from '../binary.ts';
 import { validate } from '../validate.ts';
 import { translate } from '../translate.ts';
-import { WASM2, boundsChecks, checkOpt, unrollLoops, vectorizeLoops } from '@go-go-golems/ctk-mid';
-import type { Features, ModuleMeta, WasmIR, WasmModule } from '@go-go-golems/ctk-mid';
+import { WASM2, boundsChecks, checkOpt, legalizeMid, unrollLoops, vectorizeLoops } from '@go-go-golems/ctk-mid';
+import type { Features, MidIR, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
+import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { layout } from './abi.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
-import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { makeSelect } from './x64/select.ts';
 import { hoistConstants } from './x64/hoist.ts';
 import { emitModule, funcSymbol } from './x64/module.ts';
@@ -53,38 +52,37 @@ export interface Compiled {
 
 const now = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
-/** a module to compile: its description (the code section is not read) and its functions in mid */
-export interface MidInput {
-  module: WasmModule;
-  ir: ModuleOf<WasmIR>;
-}
-
-/** a Wasm binary: decoded, validated, translated to mid, then compileModule */
-export function compileWasm(bytes: Uint8Array, opts: CompileOptions = {}): Compiled {
-  const features = opts.features ?? WASM2;
-  const t0 = now();
-  const m = decode(bytes, { features });
-  validate(m, features);
-  const t1 = now();
-  const ir = translate(m, features);
-  const t2 = now();
-  const c = compileModule({ module: m, ir }, opts);
-  return { ...c, times: { decode: t1 - t0, translate: t2 - t1, ...c.times } };
-}
-
-/** a module in mid to assembler text; the module's functions are optimized and lowered in place */
-export function compileModule(input: MidInput, opts: CompileOptions = {}): Compiled {
-  const features = opts.features ?? WASM2;
-  const times: Record<string, number> = {};
+/** milliseconds per stage, and a lap timer */
+function stopwatch(times: Record<string, number>): (stage: string) => void {
   let t0 = now();
-  const lap = (k: string) => {
+  return k => {
     const t = now();
-    times[k] = t - t0;
+    times[k] = (times[k] ?? 0) + t - t0;
     t0 = t;
   };
-  const { module: m, ir } = input;
+}
+
+export function compileWasm(bytes: Uint8Array, opts: CompileOptions = {}): Compiled {
+  const features = opts.features ?? WASM2;
+  const times: Record<string, number> = {};
+  const lap = stopwatch(times);
+  const m = decode(bytes, { features });
+  validate(m, features);
+  lap('decode');
+  const ir = translate(m, features);
+  lap('translate');
+  return compileMid(m, ir, opts, times);
+}
+
+/** a module of mid (`m` describes everything around its code: types, imports, globals, memory, data, exports) */
+export function compileMid(m: WasmModule, ir: ModuleOf<MidIR>, opts: CompileOptions = {}, times: Record<string, number> = {}): Compiled {
+  const features = opts.features ?? WASM2;
+  const lap = stopwatch(times);
   const verify = () => void (opts.verify && ir.apply(tk.std.verifySSA));
   verify();
+  ir.apply(legalizeMid);
+  verify();
+  lap('legalize');
   if (opts.opt !== false) {
     ir.apply(hoistConstants);
     verify();

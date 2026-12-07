@@ -133,3 +133,9 @@ A diagnostic scanning `/tmp/ctk-traces/archive/active/*/*.json` failed with `Key
 ### Review and validation
 
 Six Python classifier and lifecycle tests passed. The TypeScript interval tests exercised overlapping agents, command and receipt duplication, notification exclusion, and gaps in coverage. A fresh one-transcript conversion and an offline browser test passed, including searching for the workbench and verifying 12.8 testing minutes. Review the receipt matching against tools/gate/report.ts and the notification evidence against the original tool-use IDs. Commands without identifiable endpoints remain an explicit coverage gap.
+
+## Step 6. Identify the cost concentration and evaluate the signal
+
+The user asked where testing time goes and how to tell whether testing improves the code. I joined the 57 receipt IDs in the snapshot to the local gate records, summed jobs[].ms by suite prefix and excluded cache hits. The direct and round-trip real-world suites together accounted for 1,540 of 2,645 job-minutes. This is a measure of scheduled work across parallel jobs, distinct from calendar coverage.
+
+I checked the Csmith diary's Steps 17–19 for outcomes and verified the offset-fold reproducer was exercised on both sides of the fix. The analysis now distinguishes demonstrated defect detection, repeated infrastructure failures, and final integration evidence. It describes a historical replay and prospective comparison that can measure the cost of narrowing selection.

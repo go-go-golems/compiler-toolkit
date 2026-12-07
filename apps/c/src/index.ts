@@ -17,7 +17,7 @@ import { link } from './link/link.ts';
 import type { LinkInput } from './link/link.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { Fn, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { keepGcRoots, optimizeMid, removeDeadFunctions, verifyMid } from '@go-go-golems/ctk-mid';
+import { keepCollectorsCalled, keepGcRoots, optimizeMid, removeDeadFunctions, verifyMid } from '@go-go-golems/ctk-mid';
 import type { MidIR } from '@go-go-golems/ctk-mid';
 import { emitModule, encode } from '@go-go-golems/ctk-backend/wasm';
 import type { MidProgram } from './lower/lower.ts';
@@ -175,6 +175,8 @@ export function compileProgram(inputs: SourceFile[], opts: CompileOptions = {}):
   const program = lower(prog, { stackSize: opts.stackSize, wrapv: opts.wrapv, wrapvPointer: opts.wrapvPointer, sources, exportMain: !hosted, allowUndefined: !hosted });
   seen('lower', { ir: program.ir });
   if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
+  // the named collectors stay calls through the optimizer, so the gc-roots pass finds them
+  if (Array.isArray(opts.gcRoots)) keepCollectorsCalled(program.ir, opts.gcRoots);
   if (opts.optimize !== false) {
     // C makes an access outside every object undefined, so an unused load may go; no object lies below the static
     // data (the stack and the heap are above it); the program is whole, so an object whose address the code never lets

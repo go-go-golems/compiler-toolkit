@@ -2,10 +2,11 @@
 // 41-size-breakdown.ts). The RV32 pipeline of the tree (backend/rv32/compile.ts, every optimization on, as the
 // real-world builds use it) is run stage by stage, so the machine IR can be looked at before allocation:
 //   - bytes: the function's code in the assembled image (to the next symbol);
-//   - the loop heads with the most predecessors (targets of retreating edges in the block order, which is reverse
-//     postorder): their predecessors, their block parameters, and the values live through them (live into the head and
-//     not its parameters). parameters + live-through = the values live at the head; CTK-014 counted 73 block
-//     parameters at luaV_execute's dispatch head, 69 at its opcode loop's head, against clang's 4;
+//   - loop heads (targets of retreating edges in the block order, which is reverse postorder): the three with the most
+//     predecessors, and the one with the most values live at it, each as [predecessors, parameters, live parameters,
+//     values live through it (live into the head, not its parameters)]. live parameters + live through = the values
+//     live at the head. CTK-014 counted 73 block parameters at luaV_execute's dispatch head and 69 at its opcode loop's
+//     head, against clang's 4;
 //   - spill and reload values after allocation.
 //
 //   node --conditions=ctk-source --stack-size=4000 08-rv32-functions.ts TREE FILE --names a,b [--json OUT]
@@ -72,8 +73,13 @@ const sel = makeSelect({ meta: ir.meta, layout, sym: funcSymbol, minBytes, check
 const mir = sel.run(legal);
 for (const p of [nativeBases, nativeIvs, nativeAddresses, sink, schedule, wrapSplit]) mir.apply(p);
 
-/** the loop heads of f with the most predecessors: [preds, params, live through] */
-function heads(f: F): number[][] {
+/**
+ * the loop heads of f: the three with the most predecessors, and the one with the most values live at it, each as
+ * [preds, params, live params, live through]. A parameter is live when something other than an edge to a dead
+ * parameter reads it (the allocator prunes the others: regalloc.ts pruneParams); liveness counts an edge's argument as
+ * a use only when the parameter it goes to is live.
+ */
+function heads(f: F): { byPreds: number[][]; mostLive: number[] | null } {
   const order = new Map(f.blocks.map((b, i) => [b, i] as const));
   const preds = new Map<B, number>();
   const isHead = new Set<B>();
@@ -82,14 +88,36 @@ function heads(f: F): number[][] {
       preds.set(s, (preds.get(s) ?? 0) + 1);
       if (order.get(s)! <= order.get(b)!) isHead.add(s);
     }
-  // liveness: live-in(B) = uses(B) ∪ (live-out(B) − defs(B)); a terminator's edge arguments are uses in its block
+  type T = V & { own?: V[]; edges?: { block: B; args: V[] }[] };
+  const isParam = new Set<V>(f.blocks.flatMap(b => b.params));
+  const terminators = f.blocks.map(b => b.values().at(-1) as T).filter(t => t && t.edges);
+  // live parameters: read by a value, or by a terminator as its own operand, or passed to a live parameter
+  const live = new Set<V>();
+  for (const b of f.blocks)
+    for (const v of b.values() as T[]) {
+      const real = v.edges ? (v.own ?? []) : v.args;
+      for (const a of real) if (isParam.has(a)) live.add(a);
+    }
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const t of terminators)
+      for (const e of t.edges!)
+        e.args.forEach((a, i) => {
+          if (isParam.has(a) && live.has(e.block.params[i]) && !live.has(a)) {
+            live.add(a);
+            changed = true;
+          }
+        });
+  }
+  // liveness: live-in(B) = uses(B) ∪ (live-out(B) − defs(B))
   const defs = new Map<B, Set<V>>();
   const liveIn = new Map<B, Set<V>>();
   for (const b of f.blocks) {
     const d = new Set<V>(b.params);
     const u = new Set<V>();
-    for (const v of b.values()) {
-      for (const a of v.args) if (!d.has(a)) u.add(a);
+    for (const v of b.values() as T[]) {
+      const used = v.edges ? [...(v.own ?? []), ...v.edges.flatMap(e => e.args.filter((_, i) => live.has(e.block.params[i])))] : v.args;
+      for (const a of used) if (!d.has(a)) u.add(a);
       d.add(v);
     }
     defs.set(b, d);
@@ -109,16 +137,21 @@ function heads(f: F): number[][] {
           }
     }
   }
-  return [...isHead]
-    .sort((a, b) => preds.get(b)! - preds.get(a)!)
-    .slice(0, 3)
-    .map(h => [preds.get(h)!, h.params.length, liveIn.get(h)!.size]);
+  const row = (h: B) => [preds.get(h)!, h.params.length, h.params.filter(p => live.has(p)).length, liveIn.get(h)!.size];
+  const rows = [...isHead].map(row);
+  return {
+    byPreds: [...rows].sort((a, b) => b[0] - a[0]).slice(0, 3),
+    mostLive: rows.length ? rows.reduce((a, b) => (b[2] + b[3] > a[2] + a[3] ? b : a)) : null,
+  };
 }
 
 const before = new Map<string, Record<string, unknown>>();
 for (const n of names) {
   const f = (mir.fns as F[]).find(g => g.name === n);
-  if (f) before.set(n, { blocks: f.blocks.length, params: f.blocks.reduce((a, b) => a + b.params.length, 0), loopHeadsPredsParamsThrough: heads(f) });
+  if (f) {
+    const h = heads(f);
+    before.set(n, { blocks: f.blocks.length, params: f.blocks.reduce((a, b) => a + b.params.length, 0), headsByPreds: h.byPreds, headMostLive: h.mostLive });
+  }
 }
 const out = emitModule(m, mir, layout, mid.WASM2, { rvc: true, shareChecks: true });
 const syms = ([...out.assembled.symbols] as [string, number][]).sort((a, b) => a[1] - b[1]);

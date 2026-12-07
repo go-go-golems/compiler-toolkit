@@ -520,3 +520,177 @@ user.
 
 ### Technical details
 - Needs `libsdl2-dev` (pkg-config `sdl2`); the WADs come from `realworld.ts fetch doom`.
+
+## Step 7: D5 — the PicoCalc firmware: p4wasm with Doom's component, WASI files on the SD card, ctk_dg
+
+The board runs the RV32 backend's images on apps/wasm/p4's firmware (p4wasm, `wasmrt.c`), which already ran ctk-c's
+WASI commands (CTK-008 C3) with stdio only. Doom needs files (the 28.6 MB WAD cannot sit in PSRAM next to Doom's own
+memory; it stays on the SD card and Doom reads lumps on demand), a screen, keys and a clock. Rather than a second
+firmware, p4wasm gets a build option, `-D P4_DOOM=1`, that adds one component of ours with gb-riscv32's LCD, keyboard
+and SD drivers and the `ctk_dg` module; the runtime itself gains what any WASI command could use: file calls confined
+to a directory, host modules, and loading an image from a file.
+
+### Prompt Context
+**User prompt (verbatim):** (see Step 1). Mid-way the user wrote: "i Arttached the esp32-p4" (the board is connected).
+**Assistant interpretation:** D5: the playable module on the PicoCalc, with the board rules.
+**Inferred user intent:** Doom, compiled by ctk-c, on the handheld.
+**Commit (code):** see the commit after Step 8
+
+### What I did
+- Measured first: the RV32 backend compiles the playable module (`compileRv32Mid`, 6-12 s) to an image of 957,872
+  bytes with 622,008 bytes of code (the runtime's code arena is 1 MiB); the module's memory starts at 8 pages and grows
+  (Doom's zone is 6 MB); the runtime's memory window is 24 MiB.
+- `apps/wasm/p4/firmware/main/wasmrt.c`: `w wasi-root PATH` (fd 3 preopened as "/"); WASI `fd_prestat_get`,
+  `fd_prestat_dir_name`, `path_open`, `fd_close`, `fd_seek`, `path_unlink_file`, `path_create_directory`,
+  `path_remove_directory`, `path_rename`, and `fd_read`/`fd_write` on files (VFS descriptors, 16 at most; absolute
+  paths and `..` components refused with ENOTCAPABLE), appended to `WASI_FUNCS` so the old indices stay
+  (`host/wasi.ts`'s list follows); `w host NAME` (an instance of a host module from a weak `p4_host_module`);
+  `w load PATH` (the image from a file); `p4_wasm_mem`/`p4_wasm_exit` for host modules (p4.h).
+- `app_main.c`: weak `p4_extra_init` (at boot) and `p4_extra_command` (unknown console lines).
+- CMake: `P4_DOOM` adds `apps/c/realworld/doom/p4` to `EXTRA_COMPONENT_DIRS`; main requires `ctkdoom`.
+- `apps/c/realworld/doom/p4/ctkdoom/doom_p4.c` (WHOLE_ARCHIVE): the ST7365P init and two 20 KB DMA bounce buffers
+  (gb-riscv32 lcd.c), Doom's 320×200 XRGB rows converted to big-endian RGB565 at panel rows 60-259; the keyboard task
+  (gb-riscv32 kbd.c: register 0x04's count, FIFO 0x09's (state, code), its recovery) feeding a 256-entry queue with
+  Doom key codes; the SD card on SPI3 at 20 MHz with LDO channel 4 (gb-riscv32 sdcard.c), mounted at /sd; `recv` that
+  writes each block to `/sd/doom/REL.part` as it arrives, then reads the file back, checks its CRC and renames it (gb's
+  collects the file in PSRAM, 16 MB at most: the WAD is 28.6 MB); `sd`, `sd ls`, `sd crc`; `dg lcd on|off`, `dg`.
+- `apps/c/realworld/doom/p4.ts`: `build` (the image and its imports), `put` (recv at 4 Mbaud: node sets the speed with
+  `stty`, which knows the standard rates only, so not 6 Mbaud as gbrv.py's pyserial does), `play`, `timedemo`.
+- Board session 1 (lease `doom`, 01:03): `idf.py -B build-doom -D P4_DOOM=1 -D P4_NATIVE_BENCH=OFF -p
+  /dev/serial/by-id/usb-1a86_USB_Single_Serial_5B61091051-if00 app-flash` → `Wrote 555584 bytes … Hash of data
+  verified.` `sd` → `#SD {"name":"SD32G","mb":30448,"khz":20000}`; `dg` → `kbd ok`; `w info` → window 384 pages,
+  arena 1048576, psram_free 31837804.
+
+### What didn't work
+- `fatal error: esp_private/esp_cache_private.h: No such file or directory`: the component lacked `esp_mm`.
+- `wasmrt.c:942:8: error: expected identifier before numeric constant` and `'R_ERR' undeclared`: `<unistd.h>` defines
+  `R_OK` (access()'s flag), and wasmrt.c has an enum `R_OK, R_ERR, R_LINK, R_TRAP`; `#undef R_OK` after the include.
+- `doom_p4.c:467:14: error: format '%d' expects argument of type 'int', but argument 4 has type 'uint32_t'` and a
+  `-Werror=format-truncation` on a path buffer: fixed.
+- A first draft required the main component from ours (for p4.h); a component cannot require main, so the component
+  adds main's directory to its include path instead.
+- `p4.ts put` (session 1): `freedoom2.wad: #RECV {"bytes":28787748,"crc":"68a76eb5","baud":4000000,"naks":0,"kbs":138}
+  (257.7 s)`, `doom.img … (8.6 s)`. 138 KB/s: the protocol waits for each 4 KB block's `#A` and the card's write.
+
+### What worked
+- **Doom runs on the board.** `p4.ts timedemo --iwad freedoom2.wad --demo demo1` (01:09-01:12): `doom: instantiated
+  in 257 ms (code 622008 bytes)`, `dg: Freedoom: Phase 2`, then `timed 2664 gametics in 5507 realtics (16.931179 fps)`
+  — the same 2664 tics as every other engine — `#DG frames 2688 draw_us 48476523`, 207.6 s on the host's clock.
+  The board printed exit `4294967295` (proc_exit's u32); p4.ts now reports `code & 255` (255).
+- LCD off (`--no-lcd`, same firmware): `timed 2664 gametics in 3869 realtics (24.099251 fps)`, 2702 frames.
+
+### What didn't work
+- My mistake: reading the first `--no-lcd` run's output file too early (it showed only the `date` lines), I thought it
+  had ended and started a second `p4.ts timedemo` while the first still held the port. Two processes on one port, which
+  the rules forbid. The second could not get an answer to `info` (`Error: the firmware did not answer within 20000
+  ms`) and exited; its `info` lines went to the console while Doom ran (the console handles them after `w call`). The
+  first run finished normally (the result above). From then on I check `pgrep -af p4.ts` before starting a board
+  command.
+
+## Step 8: Board session 1's measurements, the counter, and what the coordinator asked next
+
+The coordinator relayed three requests while session 1 ran: measure whether the LCD's SPI clock explains the low
+frame rate (60 against 80 MHz; split draw_frame into conversion and SPI wait; print `esp_clk_cpu_freq()`); an
+on-screen counter, because the user played and found it "slow or something", "i think choppy but it's kind of hard to
+tell without a reference" (rows 260-319 are free: fps, tics per second, ms per frame in draw_frame against the rest,
+`dg hud on|off`, the same line on the console every few seconds); then, after the user read 18 fps on the counter ("i
+feel a doom engine should run faster than that on a 360 mhz CPU lol"): the split, a gcc reference on the same board,
+an asynchronous push, one conversion instead of two (8-bit frame plus palette), and later phase 4a's optimizer.
+
+### Prompt Context
+**User prompt (verbatim):** (see Step 1); the user's words above came through the coordinator.
+**Assistant interpretation:** Measure where the P4's frame time goes and make the panel cheaper; give the user a
+counter to read.
+**Inferred user intent:** A Doom on the handheld that is as fast as the board allows, with numbers that say why.
+**Commit (code):** see the D5 commit after this entry
+
+### What I did
+- `doom_p4.c`: `dg lcd hz N` (removes and re-adds the SPI device; `spi_device_get_actual_freq` reported), timing of
+  `lcd_rows` split into conversion and SPI wait, `esp_clk_cpu_freq()` at boot and in `dg`; `dg lcd async` (three
+  RGB565 frame buffers in PSRAM, a task on core 0 that pushes the newest, draw_frame converts and returns; frames a
+  newer one replaced are counted as dropped); the counter: two lines of gb-riscv32's 5x7 font at scale 2 on rows
+  270-301, refreshed once a second from draw_frame, drawn by whoever owns the panel next; `dg: FPS … TIC/S … | MS/FR DRAW
+  … REST …` on the console every 5 s; `dg hud on|off`.
+- `ctk_dg.draw_frame` got a fourth argument, Doom's `gametic` (the counter's tics per second); the SDL and browser
+  hosts take it too.
+- Firmware flashed again (01:16): boot line `doom: cpu 360000000 Hz, lcd ok at 60000 kHz, sd ESP_OK` — the CPU runs
+  at 360 MHz.
+
+### What worked
+Session 1's numbers (freedoom2 DEMO1 timedemo, 2664 tics; the module from ctk-c without mid optimizer, XRGB8888
+frames converted on the board):
+
+| configuration | fps | ms/frame | draw ms | of it: convert / SPI wait | game ms |
+|---|--:|--:|--:|--:|--:|
+| LCD off | 24.10 | 41.5 | 0 | — | 41.5 |
+| LCD on, 60 MHz, sync (run 1) | 16.86 | 59.3 | 18.28 | 3.77 / 14.26 | 41.0 |
+| LCD on, 60 MHz, sync (run 2) | 16.86 | 59.3 | 18.28 | 3.77 / 14.27 | 41.0 |
+
+(ms/frame = 1000 / fps; draw ms = draw_us / 2688 frames; game ms = the rest.) The counter's 5-second lines during the
+sync runs read `FPS 17.0-18.6 TIC/S (the same) | MS/FR DRAW 18.3 REST 35-41`. The panel costs 18.3 ms a frame, the
+estimate was 17.4: conversion 3.8 ms (it reads the XRGB frame from PSRAM) and 14.3 ms waiting for the SPI. Doom's
+own work is 41 ms a frame, more than twice the panel's: the frame rate is mostly the game's code.
+
+### What didn't work
+- The 80 MHz and async runs did not happen as planned. The loop was `for args in "" "--lcd-hz 80000000" "--async
+  --lcd-hz 60000000"; do … p4.ts timedemo … $args; done` in zsh, which does not split an unquoted `$args`: p4.ts got
+  `--lcd-hz 80000000` as one argument, did not recognise it, and ran at 60 MHz again (run 2 above; its `lcd_khz 60000`
+  shows it). The third run failed: `Error: board: instantiation: {"kind":"error","id":3,"message":"the module has 22
+  imports, 23 given"}` — while it waited, I had rebuilt `doom.rv32.json` for the next step (8-bit frames, a new import
+  `set_palette`), and p4.ts read the new list against the old image on the card. Both are mine: never rebuild what a
+  running board session reads, and pass options as arrays. Lease released at 01:25.
+
+### What I learned
+- In the timedemo, tics per second equal frames per second (one tic a frame), so the counter's TIC/S says nothing new
+  there. In play Doom runs catch-up tics, so TIC/S should stay near 35 while FPS drops (the game keeps its speed and
+  gets choppy, as the user describes); I have not observed a play session's counter myself yet.
+
+### What should be done in the future
+- The rest of the order: the gcc reference, the async push and 8-bit frames measured on the board; the optimizer.
+
+## Step 9: One conversion (8-bit frames and a palette), the gcc reference in the firmware, the uu timing
+
+Host-side work between board sessions, for the coordinator's order (steps 2 and 4) and the native timing.
+
+### Prompt Context
+**User prompt (verbatim):** (see Step 1; the order came through the coordinator, Step 8)
+**Assistant interpretation:** Build what session 2 measures; time Doom natively on uu.
+**Inferred user intent:** Know how much of the P4's frame time is ctk-c's and how much is the board's.
+**Commit (code):** see the D5 commit after this entry
+
+### What I did
+- **8-bit frames:** the playable program is built with `CMAP256` (build.ts), so doomgeneric's own `i_video.c` copies
+  Doom's 8-bit frame to `DG_ScreenBuffer` and keeps the palette in `colors[]` with a `palette_changed` flag; the
+  layer passes the palette through a new import `ctk_dg.set_palette(colors)` when it changes, and `draw_frame` gets
+  palette indices. Hosts: the P4 converts through a 256-entry RGB565 table (bytes pre-swapped, one 16-bit store a
+  pixel) straight into the DMA buffers or the async frame buffer; SDL and the browser through a 256-entry table too.
+  No change to Doom's files; the headless oracle is unchanged. `test/doom.test.ts` passes on the 8-bit path.
+- **The gcc reference** (`apps/c/realworld/doom/p4/gccdoom`): a component of the Doom firmware that compiles the
+  rung's sources (read from manifest.json: the sources without `ours:`, the include directory, the defines; files
+  from `$CTK_THIRD_PARTY`'s extraction) with ESP-IDF's gcc 14.2 `-O2 -w`, `CMAP256`, and `exit=gccdoom_exit`; its
+  platform layer (`doomgeneric_p4gcc.c`) calls the same `dgp4_palette`, `dgp4_present` and key queue as `ctk_dg`.
+  Console `doomgcc ARG…` runs it in a task on core 1 with 64 KB of stack and prints `#EXIT CODE`; once per boot.
+  `p4.ts gcc-timedemo` reboots, sets the panel mode, runs it.
+- **uu timing:** Doom's program got a `workload` (freedoom2 DEMO1 with the headless layer, `-ctkquiet`, checked by
+  gcc's `final 2702 a565931c` and the `timed` line). `tools/bench/uu.sh doom doom-timedemo-1 --workloads doom --builds
+  gcc,clang,ours,ctkc --rounds 5` (the bench's native gcc/clang builds use no -fwrapv; I checked first that gcc -O2
+  without the manifest's flags gives the same `final 2702 a565931c`).
+
+### What worked
+- uu (Ryzen 9 3950X, CPU 15 reserved, 3.8 GHz; `various/doom-timedemo-1.md`): median wall time of the whole process
+  (start, WAD, 2702 frames): **gcc 837 ms, clang 889 ms, ours (clang wasm32 → our backend) 1077 ms, ctk-c 1686 ms**;
+  relative to clang: gcc 0.94, ours 1.21, ctk-c 1.90. All cells passed their check. (ctk-c without phase 4a's
+  optimizer.) That is about 3230 frames/s for gcc and 1600 for ctk-c.
+- The Doom firmware links with the reference: `p4wasm.bin binary size 0xe1a00`.
+
+### What didn't work
+- First link: 806 errors `--enable-non-contiguous-regions discards section '.sbss.s_resume_cores' …`: internal RAM
+  overflowed. Doom's sections (`riscv32-esp-elf-size -t libgccdoom.a`): text 341928, data 60046, bss 243790.
+- `CONFIG_SPIRAM_ALLOW_BSS_EXT_MEM=y` in `sdkconfig.doom` did nothing: the option is
+  `CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY` in IDF 5.4 (the generated sdkconfig said `# … is not set`). And a
+  build directory's existing sdkconfig keeps its values: the defaults apply only after removing it.
+- With the option on, still `discards section '.bss.activeceilings' …`: the mapping `* (extram_bss)` moves only
+  variables marked `EXT_RAM_BSS_ATTR` (`[sections:extram_bss]` is `.ext_ram.bss+`). `gccdoom.lf` now declares its own
+  scheme as IDF's bt component does: the archive's `.bss+` and `COMMON` to `extern_ram`.
+- The Doom build now has its own sdkconfig (`-D SDKCONFIG=build-doom/sdkconfig`), so it no longer shares
+  `firmware/sdkconfig` with the default p4wasm build.

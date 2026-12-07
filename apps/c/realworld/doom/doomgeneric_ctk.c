@@ -3,7 +3,14 @@
  * host with SDL2 (ctkc-doom), the PicoCalc's firmware. The contract (the design doc's §3.2):
  *
  *   ctk_dg.init(width, height)                  open a window, canvas or screen for width x height pixels
- *   ctk_dg.draw_frame(pixels, width, height)    show the frame: width*height XRGB8888 words at `pixels` in memory
+ *   ctk_dg.set_palette(colors)                  the palette from now on: 256 XRGB8888 words at `colors`
+ *   ctk_dg.draw_frame(pixels, width, height, tic)
+ *                                               show the frame: width*height palette indices (bytes) at `pixels`;
+ *                                               tic is Doom's gametic (for a host's counter of tics per second)
+ *
+ * The playable program is built with CMAP256 (build.ts): doomgeneric's i_video.c then hands over Doom's 8-bit frame
+ * and its palette instead of converting every pixel to XRGB8888 first, so a host converts once, straight into what it
+ * shows (the PicoCalc: RGB565 in the SPI's DMA buffers). The headless oracle layer is built without it.
  *   ctk_dg.sleep_ms(ms)                         sleep (a browser returns at once)
  *   ctk_dg.ticks_ms() -> i32                    a monotonic clock in milliseconds
  *   ctk_dg.get_key() -> i32                     the next key event, (pressed << 8) | doomkey (doomkeys.h), or -1
@@ -29,11 +36,17 @@
 #include "doomstat.h" /* players, consoleplayer, gamestate */
 #include "i_system.h" /* I_AtExit */
 #include "i_timer.h"  /* I_GetTime */
+#include "i_video.h"  /* colors, palette_changed (CMAP256) */
+
+#ifndef CMAP256
+#error "doomgeneric_ctk.c: the playable program is built with CMAP256 (build.ts)"
+#endif
 #include "m_config.h" /* M_SaveDefaults */
 
 #define CTK_DG(name) __attribute__((import_module("ctk_dg"), import_name(name)))
 CTK_DG("init") void ctk_dg_init(int width, int height);
-CTK_DG("draw_frame") void ctk_dg_draw_frame(const pixel_t *pixels, int width, int height);
+CTK_DG("set_palette") void ctk_dg_set_palette(const struct color *colors);
+CTK_DG("draw_frame") void ctk_dg_draw_frame(const pixel_t *pixels, int width, int height, int tic);
 CTK_DG("sleep_ms") void ctk_dg_sleep_ms(uint32_t ms);
 CTK_DG("ticks_ms") uint32_t ctk_dg_ticks_ms(void);
 CTK_DG("get_key") int ctk_dg_get_key(void);
@@ -45,7 +58,15 @@ __attribute__((import_module("wasi_snapshot_preview1"), import_name("args_get"))
 
 void DG_Init(void) { ctk_dg_init(DOOMGENERIC_RESX, DOOMGENERIC_RESY); }
 
-void DG_DrawFrame(void) { ctk_dg_draw_frame(DG_ScreenBuffer, DOOMGENERIC_RESX, DOOMGENERIC_RESY); }
+extern int gametic; /* d_loop.c */
+
+void DG_DrawFrame(void) {
+  if (palette_changed) {
+    ctk_dg_set_palette(colors);
+    palette_changed = false;
+  }
+  ctk_dg_draw_frame(DG_ScreenBuffer, DOOMGENERIC_RESX, DOOMGENERIC_RESY, gametic);
+}
 
 void DG_SleepMs(uint32_t ms) { ctk_dg_sleep_ms(ms); }
 
@@ -105,8 +126,6 @@ __attribute__((export_name("doom_tick"))) int doom_tick(void) {
 }
 
 __attribute__((export_name("doom_frame"))) void doom_frame(void) { doomgeneric_Tick(); }
-
-extern int gametic; /* d_loop.c */
 
 __attribute__((export_name("doom_state"))) int doom_state(int what) {
   mobj_t *mo = players[consoleplayer].mo;

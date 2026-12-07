@@ -40,6 +40,7 @@ static SDL_Renderer *renderer;
 static SDL_Texture *texture;
 static int width, height;
 static unsigned frames;
+static uint32_t palette[256], *rgb; /* XRGB8888: the palette, and the frame converted through it */
 static uint32_t t0, last_hash;
 static unsigned short keyq[256];
 static unsigned char kr, kw;
@@ -175,20 +176,31 @@ static void dg_init(int32_t w, int32_t h) {
   t0 = SDL_GetTicks();
 }
 
-static void dg_draw_frame(uint32_t ptr, int32_t w, int32_t h) {
-  const uint8_t *px = w == width && h == height ? ctkc_host_mem(ptr, (uint64_t)w * (uint64_t)h * 4) : 0;
+static void dg_set_palette(uint32_t ptr) {
+  const uint8_t *p = ctkc_host_mem(ptr, 1024);
+  if (!p) {
+    fprintf(stderr, "ctkc-doom: set_palette: bad pointer %u\n", ptr);
+    exit(2);
+  }
+  memcpy(palette, p, 1024);
+}
+
+static void dg_draw_frame(uint32_t ptr, int32_t w, int32_t h, int32_t tic) {
+  (void)tic;
+  const uint8_t *px = w == width && h == height ? ctkc_host_mem(ptr, (uint64_t)w * (uint64_t)h) : 0;
   if (!px) {
     fprintf(stderr, "ctkc-doom: draw_frame: bad frame %u %dx%d\n", ptr, w, h);
     exit(2);
   }
-  SDL_UpdateTexture(texture, NULL, px, w * 4);
+  if (!rgb) rgb = malloc((size_t)w * (size_t)h * 4);
+  for (int i = 0; i < w * h; i++) rgb[i] = palette[px[i]];
+  SDL_UpdateTexture(texture, NULL, rgb, w * 4);
   SDL_RenderClear(renderer);
   SDL_RenderCopy(renderer, texture, NULL, NULL);
   SDL_RenderPresent(renderer);
   frames++;
   uint32_t hash = 2166136261u;
-  const uint32_t *p = (const uint32_t *)px;
-  for (int i = 0; i < w * h; i++) hash = (hash ^ p[i]) * 16777619u;
+  for (int i = 0; i < w * h; i++) hash = (hash ^ rgb[i]) * 16777619u;
   last_hash = hash;
   run_script();
   pump();
@@ -212,7 +224,8 @@ static void dg_set_title(uint32_t p, int32_t len) {
 }
 
 static const uint8_t I32 = CTKW_I32;
-static const uint8_t P_I[] = {CTKW_I32}, P_II[] = {CTKW_I32, CTKW_I32}, P_III[] = {CTKW_I32, CTKW_I32, CTKW_I32}, NONE[] = {0};
+static const uint8_t P_I[] = {CTKW_I32}, P_II[] = {CTKW_I32, CTKW_I32},
+                     P_IIII[] = {CTKW_I32, CTKW_I32, CTKW_I32, CTKW_I32}, NONE[] = {0};
 static struct {
   const char *name;
   void *code;
@@ -220,7 +233,8 @@ static struct {
   ctkw_func func;
 } dg[] = {
     {"init", (void *)dg_init, {2, 0, P_II, NONE}},
-    {"draw_frame", (void *)dg_draw_frame, {3, 0, P_III, NONE}},
+    {"set_palette", (void *)dg_set_palette, {1, 0, P_I, NONE}},
+    {"draw_frame", (void *)dg_draw_frame, {4, 0, P_IIII, NONE}},
     {"sleep_ms", (void *)dg_sleep_ms, {1, 0, P_I, NONE}},
     {"ticks_ms", (void *)dg_ticks_ms, {0, 1, NONE, &I32}},
     {"get_key", (void *)dg_get_key, {0, 1, NONE, &I32}},

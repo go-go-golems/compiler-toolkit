@@ -57,7 +57,13 @@ export async function buildDoom(out: string = DEFAULT_OUT, targets: string[] = [
   for (const l of fetchProject(p, { offline: false }).log) log(`doom: ${l}`);
   const base = programs(p.m).find(x => x.name === 'doom');
   if (!base) throw new Error('doom/manifest.json has no program doom');
-  const prog = { ...base, name: 'doom-play', sources: base.sources.map(s => (s === 'ours:doomgeneric_ctk_headless.c' ? 'ours:doomgeneric_ctk.c' : s)) };
+  // CMAP256: i_video.c hands over Doom's 8-bit frame and palette (doomgeneric_ctk.c's set_palette and draw_frame)
+  const prog = {
+    ...base,
+    name: 'doom-play',
+    defines: { ...(base.defines ?? {}), CMAP256: '1' },
+    sources: base.sources.map(s => (s === 'ours:doomgeneric_ctk_headless.c' ? 'ours:doomgeneric_ctk.c' : s)),
+  };
   if (!prog.sources.includes('ours:doomgeneric_ctk.c')) throw new Error('doom/manifest.json: the program doom has no ours:doomgeneric_ctk_headless.c to replace');
   const mid = join(out, 'doom.mid');
   const r = buildCtkc(p, prog, mid);

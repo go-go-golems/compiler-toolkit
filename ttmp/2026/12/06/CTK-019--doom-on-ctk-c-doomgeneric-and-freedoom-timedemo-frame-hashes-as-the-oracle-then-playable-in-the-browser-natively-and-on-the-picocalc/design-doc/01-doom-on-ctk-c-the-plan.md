@@ -112,7 +112,8 @@ The six DG functions become calls of host functions in the import module `ctk_dg
 | Import | Wasm type | What the host does |
 |---|---|---|
 | `ctk_dg.init(width, height)` | `(i32, i32) -> ()` | opens its window, canvas or screen for a width×height frame |
-| `ctk_dg.draw_frame(pixels, width, height)` | `(i32, i32, i32) -> ()` | shows the frame at `pixels` in linear memory: width×height XRGB8888 words, little-endian |
+| `ctk_dg.set_palette(colors)` | `(i32) -> ()` | the palette from now on: 256 XRGB8888 words at `colors` (added in D5; see below) |
+| `ctk_dg.draw_frame(pixels, width, height, tic)` | `(i32, i32, i32, i32) -> ()` | shows the frame at `pixels`: width×height palette indices (bytes); `tic` is Doom's gametic, for a host's counter (D5) |
 | `ctk_dg.sleep_ms(ms)` | `(i32) -> ()` | sleeps (the browser host: returns at once, see below) |
 | `ctk_dg.ticks_ms()` | `() -> i32` | a monotonic millisecond clock |
 | `ctk_dg.get_key()` | `() -> i32` | the next key event, `(pressed << 8) \| doomkey` (doomkeys.h codes), or -1 when there is none |
@@ -124,6 +125,10 @@ The hosts translate their key codes to Doom's (`doomkeys.h`): arrows, Ctrl (fire
 The same module serves every host. It is a WASI command (`main` calls `doomgeneric_Create`, then
 `doomgeneric_Tick` forever) **and** it exports `doom_start` and `doom_tick` (`export_name`):
 
+- **8-bit frames (D5):** the playable program is built with `CMAP256`, so doomgeneric's `i_video.c` hands over Doom's
+  8-bit frame (a copy, 64 KB) and its palette rather than converting each pixel to XRGB8888 in the module; each host
+  converts once, straight into what it shows (the PicoCalc: RGB565 in the SPI's DMA buffers through a 256-entry
+  table). The first version passed XRGB8888 frames; the headless oracle layer still builds without `CMAP256`.
 - **native and the PicoCalc** call `_start`: `main`'s loop never returns, `draw_frame` presents the frame and polls
   input, `sleep_ms` sleeps. A blocking loop is natural there.
 - **the browser** cannot block its event loop, so it never calls `_start`: it calls `doom_start()` once (which reads
@@ -221,10 +226,15 @@ the Doom rung must still pass then, so the platform layers use only standard C a
 - **The board:** an ESP32-P4 at 360 MHz, 32 MB PSRAM; a 320×320 ST7365P LCD on SPI; a keyboard behind an STM32 on
   I²C; an SD card. gb-riscv32's firmware (`firmware/main/lcd.c`, `kbd.c`, `sdcard.c`) has drivers for all three, and an
   upload of files to the SD card over the UART at 6 Mbaud (`recv`, `tools/gbrv.py put`).
-- **The firmware:** apps/wasm/p4's runtime (`wasmrt.c`) runs the RV32 backend's images. It gains the `ctk_dg`
-  module (the frame centred on the 320×320 panel, rows 60–259, converted to RGB565; the keyboard's keys mapped to
-  Doom's; `esp_timer` for the clock; `vTaskDelay` for sleeps) and WASI's file calls (`path_open`, `fd_read`,
-  `fd_seek`, `fd_close`, `fd_filestat_get`, `fd_prestat_*`, …) on the SD card's FAT volume, confined to one directory.
+- **The firmware (as built, D5):** apps/wasm/p4's p4wasm, built with `-D P4_DOOM=1`, which adds the component
+  `apps/c/realworld/doom/p4/ctkdoom` (`doom_p4.c`: the LCD, the keyboard and the SD card from gb-riscv32's drivers,
+  the host module `ctk_dg`, the console commands `sd`, `recv`, `dg`). Its runtime (`wasmrt.c`) gained WASI's file
+  calls on a directory (`w wasi-root /sd/doom`: `fd_prestat_*`, `path_open`, `fd_read`/`fd_write` on files,
+  `fd_seek`, `fd_close`, `path_unlink_file`, `path_create_directory`, `path_remove_directory`, `path_rename`;
+  absolute paths and `..` refused), host modules (`w host NAME`, a weak `p4_host_module`), and `w load PATH` (an
+  image from the card instead of `w up`/`w put` at 115200 baud). The frame is centred on the 320×320 panel, rows
+  60–259, converted to RGB565 through gb-riscv32's two DMA bounce buffers; the clock is `esp_timer`, sleeps
+  `vTaskDelay`. The host side is `apps/c/realworld/doom/p4.ts` (build, put, play, timedemo).
 - **The WAD** (28.8 MB) goes onto the SD card once, at 6 Mbaud; Doom reads lumps on demand. Doom's zone is 6 MB
   (doomgeneric's `DEFAULT_RAM`), well inside PSRAM.
 - **The rules:** the board lease (`tools/board-lock.sh acquire doom` in gb-riscv32, at most ~30 minutes), our own
@@ -235,9 +245,12 @@ the Doom rung must still pass then, so the platform layers use only standard C a
 
 ## 8. Timing (reported, not gated)
 
-The timedemo with `-ctkrealclock`: Doom's own `F fps` on native x86-64 (ctk-c's module on our backend against gcc -O2;
-on uu, through `tools/bench/uu.sh`), on the P4 (the playable firmware, the timedemo's line on the console), and in
-the browser (the page's timedemo mode).
+As built: on uu, Doom's program has a `workload` (freedoom2's DEMO1 timedemo with the headless layer, `-ctkquiet`,
+judged by its final digest), so `tools/bench/uu.sh NAME LABEL --workloads doom --builds gcc,clang,ours,ctkc` times
+the whole process (start, WAD, 2702 frames) on the reserved CPU; first result in the ticket's
+`various/doom-timedemo-1.md`. On the P4, Doom's own `timed … fps` line of the playable module (its clock is the
+board's), with the panel off, on (60 or 80 MHz) and asynchronous (`p4.ts timedemo`). In the browser, the page's
+timedemo mode (indicative only: the laptop).
 
 ## 9. Phases and order
 

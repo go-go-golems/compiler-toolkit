@@ -21,6 +21,10 @@ idf_build_get_property(P4_ENGINES P4_ENGINES) # set by ../CMakeLists.txt; visibl
 if(P4_ENGINES)
   list(APPEND P4_REQUIRES wamr wasm3 pthread)
 endif()
+idf_build_get_property(P4_DOOM P4_DOOM)
+if(P4_DOOM)
+  list(APPEND P4_REQUIRES ctkdoom) # CTK-019: apps/c/realworld/doom/p4/ctkdoom
+endif()
 if(CMAKE_BUILD_EARLY_EXPANSION)
   idf_component_register(PRIV_REQUIRES ${P4_REQUIRES})
   return()

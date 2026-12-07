@@ -478,7 +478,39 @@
       ]
      }
     }
-   ]
+   ],
+   "workload": {
+    "args": [
+     "-iwad",
+     "freedoom2.wad",
+     "-timedemo",
+     "demo1",
+     "-nogui",
+     "-ctkquiet",
+     "-ctkskip",
+     "undefined.txt"
+    ],
+    "files": [
+     {
+      "from": "1/freedoom-0.13.0/freedoom2.wad",
+      "to": "freedoom2.wad"
+     },
+     {
+      "from": "ours:undefined/freedoom2-demo1.txt",
+      "to": "undefined.txt"
+     }
+    ],
+    "check": {
+     "exit": 255,
+     "stdoutContains": [
+      "final 2702 a565931c"
+     ],
+     "stderrContains": [
+      "timed 2664 gametics in 2703 realtics (34.495007 fps)"
+     ]
+    },
+    "repeat": 5
+   }
   }
  ],
  "notes": [

@@ -137,6 +137,9 @@ static void info_cmd(void) {
          (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM), CONFIG_FREERTOS_HZ);
 }
 
+__attribute__((weak)) void p4_extra_init(void);
+__attribute__((weak)) int p4_extra_command(int argc, char **argv);
+
 /* ------------------------------------------------------------------ the console */
 static void handle(char *line) {
   char *argv[80]; /* `w call` carries a function's arguments */
@@ -166,7 +169,7 @@ static void handle(char *line) {
     printf("#OK reboot\n");
     fflush(stdout);
     esp_restart();
-  } else
+  } else if (!(p4_extra_command && p4_extra_command(argc, argv)))
     printf("#ERR unknown command: %s (info, isa, bench, exec, pie, mmu, w, reboot)\n", c);
   printf("#OK %s\n", c);
 }
@@ -185,6 +188,7 @@ void app_main(void) {
   jobs = xQueueCreate(1, sizeof(job_t));
   done = xSemaphoreCreateBinary();
   xTaskCreatePinnedToCore(worker, "worker", 32768, NULL, 5, NULL, 1);
+  if (p4_extra_init) p4_extra_init();
   console_start(handle);
   const esp_app_desc_t *d = esp_app_get_description();
   printf("#READY p4wasm %s %s %s\n", d->version, d->date, d->time);

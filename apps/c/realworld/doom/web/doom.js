@@ -18,6 +18,8 @@ const canvas = document.getElementById('screen');
 const status = document.getElementById('status');
 const ctx = canvas.getContext('2d');
 let image = null;
+// the palette (set_palette): canvas pixels as little-endian words, 0xAABBGGRR
+const palette = new Uint32Array(256);
 
 // doomkeys.h
 const KEYS = {
@@ -70,16 +72,20 @@ const ctk_dg = {
     canvas.height = h;
     image = ctx.createImageData(w, h);
   },
+  set_palette: ptr => {
+    const c = new Uint32Array(memory.buffer.slice(ptr >>> 0, (ptr >>> 0) + 1024));
+    for (let i = 0; i < 256; i++) {
+      const p = c[i]; // XRGB8888
+      palette[i] = (0xff000000 | ((p & 255) << 16) | (p & 0xff00) | ((p >>> 16) & 255)) >>> 0;
+    }
+  },
   draw_frame: (ptr, w, h) => {
-    const px = new Uint32Array(memory.buffer, ptr >>> 0, w * h);
-    const d = image.data;
+    const px = new Uint8Array(memory.buffer, ptr >>> 0, w * h);
+    const out = new Uint32Array(image.data.buffer);
     let hash = 0x811c9dc5;
     for (let i = 0; i < w * h; i++) {
       const p = px[i];
-      d[4 * i] = (p >>> 16) & 255;
-      d[4 * i + 1] = (p >>> 8) & 255;
-      d[4 * i + 2] = p & 255;
-      d[4 * i + 3] = 255;
+      out[i] = palette[p];
       hash = Math.imul(hash ^ p, 16777619) >>> 0;
     }
     ctx.putImageData(image, 0, 0);

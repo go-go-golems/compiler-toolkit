@@ -12,7 +12,12 @@ import type { Port } from './serial.ts';
 import { uploadImage, wInst } from './wasmrt.ts';
 
 /** the WASI functions of the firmware's `w wasi` instance, in its export order (wasmrt.c WASI_FUNCS) */
-export const WASI_FUNCS = ['fd_write', 'fd_read', 'proc_exit', 'args_sizes_get', 'args_get', 'environ_sizes_get', 'environ_get', 'clock_time_get'];
+export const WASI_FUNCS = [
+  'fd_write', 'fd_read', 'proc_exit', 'args_sizes_get', 'args_get', 'environ_sizes_get', 'environ_get', 'clock_time_get',
+  // CTK-019: the file calls, on the directory of `w wasi-root` (none unless it is given)
+  'fd_prestat_get', 'fd_prestat_dir_name', 'path_open', 'fd_close', 'fd_seek', 'path_unlink_file', 'path_create_directory',
+  'path_remove_directory', 'path_rename',
+];
 
 /** the runtime's trap messages (apps/wasm/src/backend/rv32/emu.ts TRAP_MESSAGES), by code */
 export const TRAP_MESSAGES: Record<number, string> = {

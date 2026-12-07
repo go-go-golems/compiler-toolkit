@@ -10,7 +10,7 @@ a synced copy of one (`gates.sh`, `timed.sh`); every path is relative to the rep
 |---|---|---|
 | `setup.sh` | laptop | installs a pinned node release into `~/ctk-uu/opt` (sha256 checked) and writes `~/ctk-uu/env` |
 | `sync.sh NAME CMD…` | laptop | copies this worktree to `~/ctk-uu/NAME` (rsync) and runs CMD there, after sourcing the env file |
-| `gates.sh [STAGE…]` | uu | the correctness gates: npm test, the spec suites on five engines, c-testsuite and GCC torture on three, the benchmark checksums; counts against `gates.expected` |
+| `gates.sh [STAGE…]` | uu | the correctness gates: npm test, the spec suites on five engines (and round-tripped through mid on three), c-testsuite and GCC torture on three, the benchmark checksums; counts against `gates.expected` |
 | `timed.sh OUT CMD…` | uu | one timed command: the lock, the reserved CPU, the clock and interference recorded |
 | `calib.c` | uu | the clock probe `timed.sh` and `tools/bench` use |
 
@@ -44,7 +44,8 @@ owner installed; node is `setup.sh`'s, in `~/ctk-uu/opt`. Well-known tools may b
   their SMT siblings 28-31), is reserved for timed runs. The env file pins every shell that sources it, and so
   everything started through `sync.sh`, to CPUs 0-11 and 16-27; a command that sets `CTK_UU_TIMING` is not pinned.
 - **Budgets.** Throughput work keeps to about 8-12 parallel jobs per agent (`sync.sh` passes `JOBS`, default 8): other
-  agents share the 24 CPUs. The gates run the five spec engines at once, then the two corpora with 4 jobs each.
+  agents share the 24 CPUs. The gates run the five spec engines at once, then the three round-trip ones, then the two
+  corpora with 4 jobs each.
 - **No broad kills.** Never `pkill -f` a broad pattern on uu: it hits other agents' runs. Stop your own processes by
   PID, and never wait with a `pgrep -f` loop whose pattern matches its own command line.
 - **The laptop** runs no timing at all, and at most `-j4`.

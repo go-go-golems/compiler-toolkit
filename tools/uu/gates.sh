@@ -5,7 +5,8 @@
 #   ci        npm ci; the spec suite's test data (npm run spec:fetch, into $CTK_THIRD_PARTY)
 #   test      npm test: every workspace's tests, checks off and on
 #   spec      the WebAssembly spec suites v1 and v2 on five engines at once: interp, native, native --checked, rv32
-#             (the RV32 legalization on the interpreter) and rv32-emu
+#             (the RV32 legalization on the interpreter) and rv32-emu; then, three at once, every module round-tripped
+#             through mid (Wasm → mid → Wasm, the structurizer) on interp, native and rv32-emu (rt-*)
 #   corpora   c-testsuite and GCC's torture tests on interp, native and rv32emu (CTK-008's scripts 12 and 13, 4 jobs
 #             each, the two at once), from $CTK_THIRD_PARTY
 #   bench     the benchmarks' checksums: every build of every kernel against clang's (tools/bench check)
@@ -58,7 +59,19 @@ if has spec; then
     wait "${pids[$i]}"; s=$?
     [ "$s" = 0 ] || fail "spec ${engines[$i]} (exit $s; $out/spec-${engines[$i]}.log)"
   done
-  for e in interp native native-checked rv32 rv32-emu; do
+  # the structurizer's round trip, a second wave (the budget is about 8-12 jobs)
+  rts=(rt-interp rt-native rt-rv32-emu)
+  pids=()
+  for e in "${rts[@]}"; do
+    case $e in rt-interp) flags=--roundtrip ;; rt-native) flags="--native --roundtrip" ;; rt-rv32-emu) flags="--rv32-emu --roundtrip" ;; esac
+    (cd apps/wasm && $node src/spec/main.ts $flags > "$out/spec-$e.log" 2>&1) &
+    pids+=($!)
+  done
+  for i in "${!pids[@]}"; do
+    wait "${pids[$i]}"; s=$?
+    [ "$s" = 0 ] || fail "spec ${rts[$i]} (exit $s; $out/spec-${rts[$i]}.log)"
+  done
+  for e in interp native native-checked rv32 rv32-emu "${rts[@]}"; do
     awk -v e="$e" '/^v[12]: [0-9]+ passed, [0-9]+ failed/ { s = substr($1, 1, 2); print "spec/" e "/" s, $2, $4 }' "$out/spec-$e.log" >> "$res"
     echo "spec $e: $(grep -E '^v[12]: [0-9]+ passed' "$out/spec-$e.log" | cut -d, -f1-2 | paste -sd';')"
   done

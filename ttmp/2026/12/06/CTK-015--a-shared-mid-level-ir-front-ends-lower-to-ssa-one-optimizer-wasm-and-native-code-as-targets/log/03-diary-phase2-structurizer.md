@@ -432,3 +432,360 @@ writes all of Wasm 2.0"; the pipeline's commit follows this entry.
 ### Technical details
 - `roundTrip(bytes, features)` = decode → validate → translate → `emitModule(m, ir)` (legalizeMid, then
   `emitFunction` per function, codes replaced) → encode.
+
+## Step 5: The gates around the round trip — random CFGs, the benchmarks, real programs — and two shape fixes
+
+With the spec suites passing round-tripped, this step builds the other gates the brief names and makes them last:
+a random-CFG test with mid's interpreter as the oracle, round-trip builds in tools/bench (so `bench check` covers
+them), a `--roundtrip` option in ctk-c's real-world campaign, three round-trip spec engines in the uu gate, and a
+bling suite script with a copy name of its own. Looking at what the round trip did to a benchmark kernel found two
+shape problems, both fixed: loop back edges through split critical-edge blocks, and loads that stackify would not
+reorder.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** the gates: "structurizer round trips … behaving identically: spec suites v1 and v2;
+clang's benchmark modules and ctk-c's modules (tools/bench check-style checksums); random CFGs (reducible and
+irreducible, run before/after through mid's eval). Build the round trip into tests or a --roundtrip spec-runner mode
+so it stays a gate."
+**Inferred user intent:** the structurizer cannot regress silently.
+**Commit (code):** the next commit after this entry.
+
+### What I did
+- `apps/wasm/test/structurize.test.ts`: `randomFunction(seed)` builds f(a, b, fuel) with 3–10 blocks of
+  computation, each followed by a fuel check (exit on ≤ 0) and a decision block that jumps, branches or switches to
+  any block (so ~1/3 of the CFGs are irreducible); values of dominating blocks are used across blocks (the SSA repair
+  must work), with an i64 detour (a second class of locals) and switches whose cases are dense from 0, dense from 10
+  (br_table after a subtraction) or 1,000 apart (a br_if chain). Test 1: for every irreducible graph, makeReducible
+  in `split`, `dispatch` and `auto` mode must leave a reducible function that passes verifySSA and verifyMid and
+  computes the same on 7 inputs. Test 2: every graph emitted, encoded, decoded, validated, translated and run on the
+  interpreter must compute what mid computed (every third irreducible one forced through a dispatch). Test 3: a
+  hand-made two-entry loop is split (1 block copied) within budget and dispatched with `maxBlocks: 0`.
+  `CTK_RANDOM_CFGS` sets the count (default 300).
+- `tools/bench`: builds `ours-rt`, `ours-rt+simd`, `ctkc-rt` (the module round-tripped before our backend; host
+  and p4model). Not in the default timed set; `check` runs every build, so the gate's bench stage covers them.
+- `apps/c/realworld/realworld.ts --roundtrip`: ctk-c's module of each program round-tripped (`ctkc.rt.wasm`) and
+  run on every engine; the reference stays clang's.
+- `tools/uu/gates.sh`: after the five spec engines, a second wave of three: `rt-interp`, `rt-native`,
+  `rt-rv32-emu` (`--roundtrip`); `gates.expected` gains their six keys at the full counts.
+- `scripts/09-a64-suite-copy.sh`: 06-a64-suite.sh's steps in bling:~/ctk-arm64/NAME (default mid2), since
+  CTK-012's 01-bling.sh always syncs to the shared `~/ctk-arm64/ct`; adds `spec:a64 --roundtrip`.
+- `encode.ts` exports `codeSize(func)`; apps/wasm's index exports the emitter (`roundTrip`, `emitWasmFunction`,
+  `emitWasmModule`, `makeReducible`, `isReducible`, `irreducibleRegion`) for phase 3 and the scripts.
+- Fixes in the emitter (see What didn't work): trampolines in structure.ts; read/read reordering in stackify.ts.
+
+### Why
+- Random CFGs cover what the spec suites cannot: irreducible flow (Wasm itself is always reducible, so the spec
+  round trip never runs makeReducible) and SSA repair across copied regions.
+- Build entries rather than a separate script for the benchmarks: the gate already runs `bench check` over every
+  build, and the same entries let `tools/bench/uu.sh` time `ours` against `ours-rt`.
+
+### What worked
+- `CTK_RANDOM_CFGS=5000 node --conditions=ctk-source --stack-size=4000 --test test/structurize.test.ts`: both pass,
+  `{"reducible":3369,"split":1062,"dispatch":569}`, 19 s. 300 graphs with `TK_CHECKS=1`: pass, 4.8 s.
+- `node --conditions=ctk-source --stack-size=4000 tools/bench/bench.ts check --builds ours,ours-rt,ours-rt+simd,ctkc,ctkc-rt`
+  (laptop, one call per cell, not timing): `check: 78 of 78 cells equal clang's results (13 workloads × 6 builds)`.
+- After the fixes: spec `--roundtrip` on the interpreter v1 18,830 / v2 52,811 passed, 0 failed; the random-CFG
+  tests pass.
+
+### What didn't work
+- First version of the random test: `AssertionError [ERR_ASSERTION]: only 67 of 300 graphs are irreducible` (I had
+  asked for 1/4; with 3–10 blocks it is ~1/3 of 300 = 96 after enlarging the graphs; the threshold is now 1/5), and
+  `seed 1` failing because I compared mid's `[63]` against the Wasm call's `63` (my test's `[0]`), not a bug.
+- `jacobi2d`'s single laptop call was 1,435 ms for `ours-rt` against 644 for `ours` (not a timing, but a hint).
+  Its round-tripped bench_run showed every loop's back edge as `if (cond) { br 1 } end`: the latch's edge to the
+  header passes loop-carried values, so splitCriticalEdges gave it a block of its own; coalescing removed its copies,
+  but Ramsey's algorithm still wrote the one-predecessor block in place, inside an `if`. Translated again, the loop's
+  latch is that extra block, and the loop passes (the vectorizer) no longer see their shape. Fix: a *trampoline*
+  (a block holding only a jump whose copies all coalesced away; not a loop header, not its target's immediate
+  dominator) is never written; a branch to it is a branch to its target's label. The back edge is `br_if 0` again.
+- The same function's stencil loads came out in locals (`f64.load … local.set 12`) instead of in the tree: stackify
+  moved a value with an effect only past pure values, so a load could not move past another load. Now values that
+  only read move past each other when their traps are alike (two memory loads; `global.get` never traps), so the
+  expression tree of the original comes back.
+
+### What I learned
+- The round trip of ctk-c's lua-nothrow module: 216,475 → 224,565 bytes, 802 ms (realworld log).
+- Ramsey's structure puts the code after a loop inside the `loop` construct when the exit has one predecessor; for
+  a re-translation that is invisible (the CFG is the same), so no attempt to hoist it.
+
+### What was tricky to build
+- The trampoline conditions: skipping a block is only right if nothing would have been opened inside it (its target
+  is not its dominator-tree child) and if it is not a loop header; chains of trampolines are cut to one level.
+
+### What warrants a second pair of eyes
+- stackify's `commute` (read/read reordering) for v128 lane loads and `table.get` against loads.
+
+### What should be done in the future
+- Timing of ours vs ours-rt and ctkc vs ctkc-rt on uu (next steps).
+
+### Code review instructions
+- `apps/wasm/test/structurize.test.ts`; `tools/bench/kernels.ts` (`roundtrip`, `asBuilt`); `apps/c/realworld/realworld.ts`
+  (`--roundtrip`); `tools/uu/gates.sh` (second wave); structure.ts `tramp`/`dest`; stackify.ts `commute`.
+
+### Technical details
+- Random graph sizes: 3 + rand(8) computation blocks, each with its decision block, plus entry and exit.
+
+## Step 6: First full gates, timings that showed slowdowns, QuickJS breaking the allocator, and the fixes
+
+The gates at fd0cd2a all passed on uu and on bling, and the Lua programs ran round-tripped. But the timed run showed the
+round trip costing speed (jacobi2d 1.23 → 2.22 of clang, fib 1.20 → 1.36), and the size script found that QuickJS's
+module could not be round-tripped at all: the interference graph of JS_CallInternal overflowed a JS Set. This step
+fixes the allocator's scaling for unlimited classes and makes the structurizer write what a C compiler writes for
+the two patterns behind the slowdowns: a value carried around a loop and a counter copied on the back edge.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** the gates and the reported measurements; a slowdown is a finding to explain.
+**Inferred user intent:** a structurizer whose output is as good as what it was given, so that C → mid → Wasm
+(phase 3) loses nothing.
+**Commit (code):** the commit after this entry.
+
+### What I did
+- Gates at fd0cd2a: `tools/uu/sync.sh mid2 bash tools/uu/gates.sh` — "all gates passed": test 1283/0; spec v1
+  18,830 and v2 52,811, 0 failed, on interp, native, native-checked, rv32, rv32-emu and the new rt-interp, rt-native,
+  rt-rv32-emu; c-testsuite 216/217/217; torture 1,455 ×3; `check: 169 of 169 cells equal clang's results (13
+  workloads × 13 builds)`.
+- bling, `scripts/09-a64-suite-copy.sh mid2 …` (copy ~/ctk-arm64/mid2, taskset 0-3): npm test 262/0 twice; spec:a64
+  plain, `--checked` and `--roundtrip` each v1 18,830 / v2 52,811, 0 failed; bench check `169 of 169 cells`.
+- Lua with `realworld.ts all lua --engines native,interp --roundtrip` (laptop, -j4): native 8/8, interp 33/33 (the
+  test suite's "final OK !!!" for lua and lua-T natively, on ctk-c's module round-tripped); the reference column's 30
+  failures are the known `__builtin_setjmp is not supported for the current target` of clang --target=wasm32.
+- `scripts/10-run-wasi.ts` (run a WASI module natively with ctk-c's host): 08's `thread` variant of lua-nothrow prints
+  the same as ctk-c's module for fib.lua 20, spectral.lua 50, tables.lua 5000, strings.lua 2000.
+- `scripts/11-roundtrip-sizes.ts` (code bytes, locals, instructions, loops before and after): crashed on QuickJS —
+  `RangeError: Set maximum size exceeded` at `Round.addEdge` ← `combine` ← `coalesce` (regalloc.ts:536).
+- regalloc.ts: (1) `combine` drops the merged node's adjSet entries, removes it from its neighbours' adjacency (those
+  not yet on the select stack) and clears its own; (2) for an unlimited class the Briggs/George tests are skipped
+  (always true) and the node with more neighbours is kept, so a merge moves the smaller adjacency. After (1) alone
+  JS_CallInternal took 93 s and 4 GB; after (2) 9.4 s.
+- timing at fd0cd2a: `tools/bench/uu.sh mid2t mid2-rt-kernels --builds clang,ours,ours-rt,ours+simd,ours-rt+simd,ctkc,ctkc-rt --rounds 3`.
+- fib: the round trip wrote `if (n < 2) { l1 = 0; br } l1 = 0; loop …` where clang had `l1 = 0; br_if`, and ended
+  with a `return`. structure.ts now hoists a copy every way out of a branch makes; a final `return` is the body's end;
+  a forward `br` to the code that follows is left out (the fall-through block is passed down the recursion).
+- jacobi2d: the stencil's carried load was `local.set 10` at the top of the body (a value with two uses was a
+  statement, so it was defined before the old value's last read: they interfered, and the back edge needed
+  `if (c) { l11 = l10; br 1 }`). stackify.ts now does LLVM's tee stackification; with it the inner loop is clang's,
+  `local.tee` and `br_if 0`. The middle loops' back edges copied the next counter (`if (i != 511) { l3 = l4; br 2 }`):
+  a two-way branch now makes a jump-only way's copies before the branch when their locals are dead on the other way
+  (a liveness of locals over the code as written), so it is `br_if` as in clang's.
+- Ticket scripts 12 (one function before and after the round trip) and 13 (the random-CFG hunt without the test runner,
+  smallest failing graph first). The random graphs moved to `apps/wasm/test/random-cfg.ts`, so scripts can import them.
+- `packages/mid/test/ssa.test.ts`: a test of `SsaBuilder.updater` (a second definition, read where the old was).
+
+### Why
+- The allocator's fix is in the shared code because nothing else would do: the Wasm locals are its unlimited classes,
+  where every non-interfering move coalesces, and IRC's combine keeps the merged node's edges; with tens of thousands
+  of merges the set grows with every one. The cleanup is correct for every class (adjSet is only asked about
+  representatives); the union-by-size choice is limited to unlimited classes so the native backends' coalescing order
+  is unchanged.
+- Tee stackification and the copy hoisting are what LLVM's WebAssembly backend and clang's output do; without them the
+  round trip turns rotated loops into loops whose latch is a separate block, and the native backends' loop passes
+  (unrolling, the bounds-check work, the vectorizer) see a different loop.
+
+### What worked
+- `node 13-random-cfg-hunt.ts 5000`: 0 failing after the fixes; structurize tests both modes pass; spec `--roundtrip`
+  on the interpreter v1 18,830 / v2 52,811, 0 failed; apps/wasm tests 262/262 both modes (laptop, concurrency 4).
+- jacobi2d's bench_run: 375 instructions against clang's 373, no `if`, every back edge a `br_if`; fib's function 27
+  instructions against 29.
+
+### What didn't work
+- First tee version: random test `AssertionError [ERR_ASSERTION]: seed 1` — every use of a tee value was written as
+  `local.tee(tree)`, recomputing it (`i32.const 12; local.get 8; i32.sub; local.tee 4` again in d1). Fixed: the tee
+  records its user and operand; only that operand writes the tree.
+- Second: `seed 679` (and 2323, 1448 of 3000): `local.get 7 … local.tee 7` — the value's other use was an earlier
+  operand of an ancestor in the tree (shr_u's first operand, read before the tee in its second). Fixed: the walk passes
+  the path from the tree's root, and a use in an earlier operand of any ancestor rules the tee out.
+- The first hoisting version keyed its maps by `Edge` objects, which `t.edges` makes afresh on every call: nothing
+  was ever found. Keyed by block now.
+- The speculative hoist first never fired on jacobi2d: `computes` called the counter "computed in the condition"
+  because it walked into operands read from locals; then the exit way, a block with code, was not a "way". Both fixed.
+
+### What I learned
+- Translation, not the structurizer, dominates QuickJS's round trip: `translate 77574 ms`, `emit total 14038 ms over
+  2026` functions (JS_CallInternal 9.8 s of it). Phase 4 should look at the SSA builder on functions of 30,000 values.
+- The measurements of the goto-heavy functions are in Step 7 (rerun with this code).
+
+### What was tricky to build
+- The order of evaluation inside a tree is not the block order: a use "after" the tee in the block can still be read
+  before it, when it is an earlier operand of an ancestor.
+- Hoisting before the condition: the condition's tree may read the destination, set it (a tee), or compute the copy's
+  source; all three rule a copy out.
+
+### What warrants a second pair of eyes
+- `liveAt` in structure.ts is computed on the code before hoisting; hoisting only adds earlier writes of dead locals
+  and earlier reads of sources, which I argue cannot make a dead local live, but it is the subtle part.
+- regalloc.ts's `combine` cleanup runs for the native backends too (gated by the uu run in Step 7).
+
+### What should be done in the future
+- The SSA builder's time on huge functions (above).
+
+### Code review instructions
+- structure.ts: `moves`, `liveAt`, the hoisting loop (`early`, `common`, the speculative part), `inTree`, `use`,
+  `branch` with `next`; stackify.ts: `candidate` and `walk`'s path; regalloc.ts: `coalesce` and `combine`.
+- Validate: `node 13-random-cfg-hunt.ts 5000`, `npm run spec -- --roundtrip` in apps/wasm, `npm test`.
+
+### Technical details
+- Sizes (laptop; code bytes are the code section's function bodies with their local declarations):
+
+| modules | code bytes before | after | ratio |
+|---|--:|--:|--:|
+| clang's 13 kernels, Lua, SQLite speedtest1 | 1,278,202 | 1,311,652 | 1.026 |
+| ctk-c's QuickJS, SQLite speedtest1, Lua | 1,413,903 | 1,470,239 | 1.040 |
+
+  (before the fixes of this step; Step 7 has the final numbers).
+
+## Step 7: The coordinator's session crashed; recovery
+
+While the gates, a timed run and the goto-heavy measurements of b4378dd were running on uu, the coordinator's Claude
+session crashed and stopped this agent; the ssh connections that streamed the three jobs' output to the laptop died
+with it. The coordinator's message on resuming: "Resume where you left off, using the state checked at 22:08 (uu's
+clock)", with the worktree at b4378dd plus uncommitted work (pipeline.ts, script 12, apps/wasm/test/_sz.ts), and the
+caveat that uu's load is about 32 (phase 3's gates and a Csmith campaign) so timed runs must have their interference
+record checked.
+
+### Evidence and commits
+- `ps -u manuel -o pid,etimes,args` on uu at 22:08: the jobs survived — `tools/uu/gates.sh` in ~/ctk-uu/mid2 (spec
+  stage done: all 16 spec keys at 18,830 / 52,811, 0 failed; test 1285/0; corpora running), `timed.sh … mid2-rt-kernels-2`
+  in ~/ctk-uu/mid2t (bench.ts run, round 1), and 08-goto-heavy.ts in ~/ctk-uu/mid2 (Lua table written to
+  ~/ctk-uu/results/mid2-gh/lua2.md, SQLite running). No duplicates started; results are read from ~/ctk-uu/gates/mid2
+  and ~/ctk-uu/results/.
+- The uncommitted work at the crash: `prepare` in pipeline.ts folds a branch or switch on a constant into a jump
+  (QuickJS's js_strict_eq2 grew 876 → 1459 bytes in the round trip: ctk-c's dispatch starts with `i32.const 0;
+  br_table` over 60 arms, and every arm's edge got a block of copies); script 12 finds functions by name-section
+  name; _sz.ts is a scratch file (per-function size growth), to be deleted.
+
+### Noteworthy decisions or failures
+- The timed run started at 21:52 at load 18.9 and is running under phase 3's load: its interference record decides
+  whether it is kept (Step 8).
+
+### Remaining requirements and next action
+- Validate the constant fold (random CFGs, spec round trip, tests), commit it, then the final gates and timing.
+
+## Step 8: Measurements — every real-world program round-tripped, sizes, the goto-heavy functions, timing
+
+With the structurizer's fixes in (b4378dd, then db903c9's constant fold), this step collects what the brief asks to
+report: the real-world programs run round-tripped, what the round trip does to size, the structurizer's output on
+goto-heavy code against ctk-c's dispatch, and timing on uu's reserved CPU.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** "Report the structurizer's output on goto-heavy code (ctk-c's sqlite3VdbeExec or
+luaV_execute: translated, round-tripped, compiled natively): loops, live values at the dispatch head or RV32 spills
+(CTK-014: 73 against clang's 4), code size"; timing "reported, not gated".
+**Inferred user intent:** know what C → mid → Wasm (phase 3) will buy before building it.
+**Commit (code):** db903c9 (measured code), script fixes in the next commit.
+
+### What I did
+- uu, copy mid2rw at db903c9: `realworld.ts all --engines native --roundtrip --offline --jobs 8` (ctk-c's module of every
+  program round-tripped, then run natively): CoreMark 5/5, Embench 19/19, cJSON 22/22, zlib 7/7, SQLite 4/4, Lua 8/8
+  (the test suite included), QuickJS 8/8. The reference column's failures are the known ones (clang --target=wasm32:
+  `undefined symbol: __multi3`, `__extenddftf2`, `__builtin_setjmp is not supported`). Whole modules, all 57
+  programs: 4,315,993 → 4,265,304 bytes (0.988); round trip per module on the loaded uu: QuickJS 8.0 s, SQLite
+  speedtest1 23.6 s, lua-T 7.3 s.
+- `11-roundtrip-sizes.ts` on uu (code section only; db903c9):
+
+| modules | code bytes | after | ratio | locals | after |
+|---|--:|--:|--:|--:|--:|
+| clang's 13 kernels | 10,858 | 10,768 | 0.992 | | |
+| clang's Lua (nothrow), SQLite speedtest1, QuickJS | 2,161,561 | 2,165,743 | 1.002 | 17,243 | 16,224 |
+| ctk-c's 13 kernels | 8,897 | 8,141 | 0.915 | | |
+| ctk-c's Lua (nothrow) | 179,779 | 179,531 | 0.999 | 4,997 | 2,296 |
+| ctk-c's Lua | 195,799 | 197,218 | 1.007 | 5,004 | 2,400 |
+| ctk-c's SQLite speedtest1 | 649,955 | 642,302 | 0.988 | 16,048 | 6,649 |
+| ctk-c's QuickJS | 543,778 | 496,653 | 0.913 | 13,199 | 5,384 |
+
+  Loops are kept one for one in clang's modules; in ctk-c's, `loop`s without a back edge disappear (QuickJS 1013 → 869).
+- `08-goto-heavy.ts` on uu at b4378dd (the constant fold does not touch these functions' loops; ~/ctk-uu/results/
+  mid2-gh/{lua2,sqlite2}.md). Variants: ctkc = ctk-c's module; rt = it round-tripped (the dispatch is in the CFG, so it
+  stays); thread = the round trip after threading every edge that sets the state to a constant straight to its case
+  (what C → mid gives: gotos as edges); ref = clang -O2. "State dispatch" = ctk-c's block of only parameters switching
+  on one: cases / parameters / values live into it / predecessors.
+
+| function | variant | wasm bytes | locals | loops | state dispatch | live at a loop header (max) | RV32 bytes | RV32 spilled / slots / frame | x64 spilled / slots | split / dispatched |
+|---|---|--:|--:|--:|---|--:|--:|---|---|---|
+| luaV_execute | ctkc | 15,531 | 433 | 1 | 8 / 44 / 53 / 9 | 53 | 80,836 | 908 / 308 / 1280 | 196 / 116 | |
+| luaV_execute | rt | 14,589 | 53 | 1 | 7 / 44 / 47 / 9 | 47 | 80,832 | 929 / 339 / 1408 | 212 / 128 | 0 / 0 |
+| luaV_execute | thread | 14,420 | 46 | 7 | none | 42 | 34,244 | 433 / 216 / 912 | 247 / 124 | 0 / 0 |
+| luaV_execute | ref | 20,326 | 19 | 10 | none | 14 | 41,812 | 88 / 88 / 400 | 61 / 57 | |
+| sqlite3VdbeExec | ctkc | 34,113 | 499 | 1 | 38 / 95 / 106 / 92 | 106 | 200,228 | 3447 / 509 / 2080 | 1754 / 266 | |
+| sqlite3VdbeExec | rt | 28,663 | 106 | 1 | 38 / 95 / 98 / 92 | 98 | 199,704 | 3439 / 516 / 2112 | 1757 / 273 | 0 / 0 |
+| sqlite3VdbeExec | thread | 28,244 | 31 | 33 | none | 26 | 83,144 | 321 / 283 / 1184 | 198 / 159 | 2 / 0 |
+| sqlite3VdbeExec | ref | 47,035 | 47 | 75 | 2 / 3 / 9 / 3 | 36 | 129,780 | 79 / 79 / 368 | 152 / 140 | |
+
+- `tools/bench/uu.sh mid2t mid2-rt-kernels-2 --builds clang,ours,ours-rt,ours+simd,ours-rt+simd,ctkc,ctkc-rt --rounds 3`
+  (b4378dd; started 21:52, finished 22:21 through the crash; bench.ts's record: "clock 3793–3794 MHz over the rounds;
+  other reserved CPUs at most 3.7 % busy", so kept; timed.sh's own "after" line was lost with the ssh connection).
+  Geometric means against clang: ours 1.142, ours-rt 1.131, ours+simd 1.137, ours-rt+simd 1.115, ctkc 1.182, ctkc-rt
+  1.187. At fd0cd2a (before Step 6's fixes) ours-rt was 1.206 and jacobi2d 2.22; now jacobi2d ours 658 ms, ours-rt 652.
+
+### Why
+- The thread variant stands in for phase 3's output: the same C, the dispatch's state machine replaced by edges.
+
+### What worked
+- Node splitting on real code: threading sqlite3VdbeExec makes two irreducible regions, split within budget, and the
+  module still computes right (Step 6's runs of the threaded Lua print the same results).
+
+### What didn't work
+- The 14-lua-variants-timed.sh first run: `bash: /home/manuel/ctk-uu/mid2rw/ttmp/tools/uu/timed.sh: No such file or
+  directory` (the repository is six levels above a ticket's scripts/, not five); fixed and restarted.
+
+### What I learned
+- The dispatch, not the structurizer, is what costs ctk-c's interpreters: the round trip alone keeps luaV_execute's
+  spills (908 → 929) and frame; threading it away halves RV32 spills and code (luaV_execute 80,836 → 34,244 bytes,
+  sqlite3VdbeExec 200,228 → 83,144) and leaves 26–42 values live at a loop header instead of 53–106.
+- What remains against clang (sqlite3VdbeExec 321 spills against 79, luaV_execute 433 against 88) is the native
+  backends' business (phase 4): the live values at the heads are 26 against 36 already.
+
+### What was tricky to build
+N/A (measurements).
+
+### What warrants a second pair of eyes
+- ctkc-rt's fib is 7 % slower than ctkc's (876 against 821 ms) while ours-rt's is 13 % faster than ours (703 against
+  805): fib's two loops are the same CFG either way; I read this as layout, not as the structurizer.
+
+### What should be done in the future
+- Phase 3: emit gotos as edges (no dispatch); phase 4: jump threading for modules that still have one.
+
+### Code review instructions
+- ~/ctk-uu/results/mid2-gh/*.md, mid2-rt-kernels-2.md, mid2-sizes-*.md, ~/ctk-uu/mid2rw-work/report.md on uu.
+
+### Technical details
+- Timing table (median ms, host): fib clang 682 / ours 805 / ours-rt 703 / ctkc 821 / ctkc-rt 876; jacobi2d 511 /
+  658 / 652 / 789 / 813; sha256 489 / 572 / 594 / 553 / 563; quicksort 558 / 539 / 560 / 548 / 550.
+
+## Step 9: Final gates on uu and bling, the Lua variants timed, and the state at the end
+
+The final tree's code is db903c9 (3e15d24 adds only the diary and ticket scripts). Its gates passed on uu and on
+bling; the Lua variants of Step 8 were timed on uu's reserved CPU. After the crash every uu job was started detached
+(`setsid nohup …`, output to files under ~/ctk-uu/results) so a lost connection cannot stop it.
+
+### Evidence and commits
+- uu, copy mid2, db903c9 (+ ticket scripts): `bash tools/uu/gates.sh` → ~/ctk-uu/results/mid2-gates-final.log: "all gates
+  passed". npm test exit 0, 1285 passed, 0 failed (both modes); spec v1 18,830 / v2 52,811, 0 failed, on interp,
+  native, native-checked, rv32, rv32-emu, rt-interp, rt-native, rt-rv32-emu; c-testsuite interp 216, native 217,
+  rv32emu 217; torture 1,455 on each; `check: 169 of 169 cells equal clang's results (13 workloads × 13 builds)` (the
+  brief's 130 plus the three round-trip builds' 39).
+- bling, ~/ctk-arm64/mid2 (09-a64-suite-copy.sh, taskset 0-3): npm test 262/0 twice; spec:a64 plain, --checked and
+  --roundtrip each v1 18,830 / v2 52,811, 0 failed; bench check 169 of 169.
+- uu: `14-lua-variants-timed.sh ~/ctk-uu/results/mid2-gh/lua2 ~/ctk-uu/results/mid2-lua-variants 3` (variants of
+  b4378dd; timed.sh record: other reserved CPUs at most 2.1 % busy, clock 3795 → 3792 MHz; kept). Seconds, median of 3,
+  every output equal across variants:
+
+| script | ctkc | rt | thread | ref (clang) |
+|---|--:|--:|--:|--:|
+| fib.lua 32 | 0.379 | 0.399 | 0.347 | 0.216 |
+| spectral.lua 300 | 0.501 | 0.566 | 0.472 | 0.264 |
+| tables.lua 200000 | 0.453 | 0.449 | 0.455 | 0.297 |
+| strings.lua 100000 | 0.249 | 0.239 | 0.226 | 0.177 |
+
+### Noteworthy decisions or failures
+- rt is slower than ctkc on spectral (+13 %) and fib (+5 %): the dispatch stays (it is in the CFG), and the
+  re-translated luaV_execute allocates a little worse on x86-64 (spilled 196 → 212, Step 8's table). thread — the
+  dispatch replaced by edges, phase 3's shape — is faster than ctkc on three of four scripts and equal on tables.
+- The bench gate's binary_trees lines (575.6 / 709.4 / 515.6 ms) are throughput-CPU numbers, not timings.
+
+### Remaining requirements and next action
+- None in phase 2's scope. Handed back to the coordinator (no push, no PR). Notes for phases 3 and 4 are in the
+  report: emit gotos as edges; jump threading; the SSA builder's time on very large functions; the native backends'
+  allocation of re-translated code.

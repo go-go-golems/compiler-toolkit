@@ -12,7 +12,8 @@
 //   opcodes.ts   the instruction set: names, signatures, the binary opcodes, the SIMD families
 //   module.ts    the module description: types, imports, exports, globals, tables, memories, segments
 //   runtime.ts   `MidRuntime`, the context the evals read memory, tables, globals, calls and the stack pointer from
-//   ssa.ts       `SsaBuilder`, SSA construction for front ends (Braun et al.)
+//   ssa.ts       `SsaBuilder`, SSA construction for front ends (Braun et al.), and an SSA updater for passes that copy
+//                or reroute blocks (`SsaBuilder.updater`)
 //   serial.ts    a module in mid as text (JSON) and back: one process lowers a program, another runs it
 //   legalize.ts  `legalizeMid` (mid to the Wasm subset the targets read), the bounds legalization (`mem.check` before
 //                every access), and the IR passes by command-line name

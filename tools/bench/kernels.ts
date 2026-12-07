@@ -26,7 +26,8 @@ import { buildRuntime, compileToSo } from '../../apps/wasm/src/native/build.ts';
 import { compileRv32Image, compileRv32Mid } from '../../apps/wasm/src/backend/rv32/compile.ts';
 import { EmuRuntime, P4_LAYOUT } from '../../apps/wasm/src/backend/rv32/emu.ts';
 import type { EmuLayout } from '../../apps/wasm/src/backend/rv32/emu.ts';
-import { compile as ctkc } from '../../apps/c/src/index.ts';
+import { compile as ctkc, wasmBinary } from '../../apps/c/src/index.ts';
+import { roundTrip } from '../../apps/wasm/src/backend/wasm/pipeline.ts';
 import { fileResolver } from '../../apps/c/src/resolve.ts';
 import { readProgram, writeProgram } from '../../apps/c/src/midfile.ts';
 import type { MidProgram } from '../../apps/c/src/lower.ts';
@@ -44,6 +45,8 @@ export interface KernelBuild {
   /** our backend's options: explicit bounds checks; the loop vectorizer off */
   checked?: boolean;
   vectorize?: boolean;
+  /** the module after Wasm → mid → Wasm first (the structurizer's round trip, apps/wasm/src/backend/wasm) */
+  roundtrip?: boolean;
 }
 
 export const KERNEL_BUILDS: Record<string, KernelBuild> = {
@@ -57,7 +60,18 @@ export const KERNEL_BUILDS: Record<string, KernelBuild> = {
   'ours-checked+simd': { module: 'clang-simd', checked: true },
   ctkc: { module: 'ctkc' },
   'ctkc-checked': { module: 'ctkc', checked: true },
+  'ours-rt': { module: 'clang', roundtrip: true },
+  'ours-rt+simd': { module: 'clang-simd', roundtrip: true },
+  'ctkc-rt': { module: 'ctkc', roundtrip: true },
 };
+
+/**
+ * a build's module as the backend gets it. The -rt builds go through the structurizer first: a Wasm module is
+ * round-tripped (Wasm → mid → Wasm), ctk-c's program in mid is emitted as Wasm (mid → Wasm), and the backend then
+ * reads the Wasm.
+ */
+const asBuilt = (b: KernelBuild, m: Uint8Array | MidProgram): Uint8Array | MidProgram =>
+  !b.roundtrip ? m : m instanceof Uint8Array ? roundTrip(m).bytes : wasmBinary(m);
 
 /** a build given as a directory of prebuilt objects (--extra NAME=DIR: DIR/<k>.so, the driver's contract) */
 export interface Extra {
@@ -111,7 +125,7 @@ export function buildKernels(work: string, builds: readonly string[], kernels: r
         const src = join(benchDir, 'src', `${k}.c`);
         run(process.env['GCC'] ?? 'gcc', [...nativeCflags, ...warnings, '-o', so, src]);
       } else {
-        compileToSo(loadModule(modulePath(work, b!.module!, k)), so, lib, { checked: !!b!.checked, vectorize: b!.vectorize !== false, cExports: true, initSymbol: 'bench_init', name: `${k}-${name}` });
+        compileToSo(asBuilt(b!, loadModule(modulePath(work, b!.module!, k))), so, lib, { checked: !!b!.checked, vectorize: b!.vectorize !== false, cExports: true, initSymbol: 'bench_init', name: `${k}-${name}` });
       }
     }
     log(`build: ${name}, ${kernels.length} objects, ${((performance.now() - t0) / 1000).toFixed(1)} s`);
@@ -182,7 +196,7 @@ export function runP4Model(work: string, build: string, k: string, div: number):
   if (!b?.module) throw new Error(`${build}: p4model runs builds of a module (ours, ours+simd, ctkc …)`);
   const pb = p4Benchmarks.find(x => x.name === k)!;
   const n = Math.max(1, Math.round(pb.n / div));
-  const mod = p4Module(work, b.module, k);
+  const mod = asBuilt(b, p4Module(work, b.module, k));
   const out = mod instanceof Uint8Array ? compileRv32Image(mod) : compileRv32Mid(mod.module, mod.ir);
   const rt = new EmuRuntime({ checks: false, layout: BOARD_LAYOUT });
   rt.stepLimit = 6e9;

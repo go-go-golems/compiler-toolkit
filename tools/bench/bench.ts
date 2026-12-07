@@ -9,7 +9,8 @@
 // selection:
 //   --workloads LIST   kernels (default), programs, or names: kernel/fib or fib, coremark (a project), zlib/zbench
 //   --builds LIST      kernels: clang clang-novec gcc ours ours-checked ours-novec ours+simd ours-checked+simd ctkc
-//                      ctkc-checked (default: all but ours-novec and ctkc-checked); programs: gcc clang ours ctkc
+//                      ctkc-checked, and ours-rt ours-rt+simd ctkc-rt (the module round-tripped through mid first)
+//                      (default: all but ours-novec, ctkc-checked and the -rt ones); programs: gcc clang ours ctkc
 //   --engines LIST     host (default), p4model (kernels; builds of a module)
 //   --extra NAME=DIR   a kernel build of prebuilt objects DIR/<k>.so (another tree's compiler: `build --work DIR` there)
 //   --work DIR         builds and results (default tools/bench/out)

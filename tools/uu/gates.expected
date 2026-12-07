@@ -10,6 +10,13 @@ spec/rv32/v1 18830
 spec/rv32/v2 52811
 spec/rv32-emu/v1 18830
 spec/rv32-emu/v2 52811
+# the structurizer's round trip (Wasm → mid → Wasm, CTK-015 phase 2)
+spec/rt-interp/v1 18830
+spec/rt-interp/v2 52811
+spec/rt-native/v1 18830
+spec/rt-native/v2 52811
+spec/rt-rv32-emu/v1 18830
+spec/rt-rv32-emu/v2 52811
 # c-testsuite: 00040 (an 8-queens search) times out on the interpreter; 00207, 00213, 00219 are refused everywhere
 c-testsuite/interp 216
 c-testsuite/native 217

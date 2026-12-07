@@ -19,6 +19,7 @@ npm run spec:fetch          # once: the spec suite's test data (a pinned downloa
 npm test                    # type-check, unit tests and a representative part of the spec suite, twice (the second time with TK_CHECKS=1)
 npm run spec                # the whole spec suite: v1 and v2, one line per script
 npm run spec -- v2 bulk     # one suite, some scripts; -v prints every failure, --notes the refusals with another message
+npm run spec -- --roundtrip # every valid module after Wasm → mid → Wasm (src/backend/wasm), on any engine
 npm run wasm -- decode  m.wasm
 npm run wasm -- validate m.wasm [--v1]
 npm run wasm -- ir      m.wasm [function]        # the IR of every function or of one (index, export or IR name)
@@ -93,6 +94,8 @@ EmuRuntime()` (`instantiate`, `call`). The runtime ABI is CTK-007's `reference/0
 | `src/backend/abi.ts` | the runtime ABI: context layout, function objects, tables, trap codes |
 | `src/backend/x64/` | x86-64: machine ops (`ir.ts`), selection with `tk.lower` (`select.ts`), emission (`emit.ts`), module entries and descriptor (`module.ts`), the SIMD lowering table (`simd.ts`) |
 | `src/backend/compile.ts` | the pipeline: bytes to assembler text |
+| `src/encode.ts` | the encoder: a `WasmModule` to bytes, the decoder's inverse for all of Wasm 2.0 (tested on every spec module) |
+| `src/backend/wasm/` | Wasm as a target of mid (CTK-015 phase 2): `pipeline.ts` (`emitFunction`, `emitModule`, `roundTrip`), irreducible control flow made reducible (`reducible.ts`: node splitting within a budget, else a dispatch), stack operands (`stackify.ts`), out of SSA with common/regalloc.ts's unlimited classes (`locals.ts`), Ramsey's "Beyond Relooper" structuring (`structure.ts`), wasm trees (`wtree.ts`, shared with ctk-c) and their emitter (`emit.ts`) |
 | `src/backend/rv32/` | RV32: machine ops (`ir.ts`), target (`target.ts`), selection (`select.ts`), emission (`emit.ts`), images (`module.ts`), the pipeline (`compile.ts`), the ABI (`abi.ts`), the emulator runtime (`emu.ts`), the helper library (`helpers-lib.ts`, generated) |
 | `src/native/` | the runtime library (`runtime.c`), the spec host (`host.c`), `cc` invocations (`build.ts`) |
 | `src/spec/native.ts` | the spec scripts on native code, one host process per script |

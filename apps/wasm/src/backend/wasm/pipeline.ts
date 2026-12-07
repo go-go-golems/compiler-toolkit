@@ -1,7 +1,7 @@
 // pipeline.ts — mid to Wasm (design §5.1), the Wasm emitter of mid: a target beside x64, a64 and rv32.
 //
 //   mid ──legalizeMid──► the Wasm subset ──prepare──► one entry, no unreachable blocks, results beside their call
-//       ──makeReducible (reducible.ts)──► splitCriticalEdges ──stackify (stackify.ts)──► the stack values
+//       ──makeReducible (reducible.ts)──► splitCriticalEdges ──stackify (stackify.ts)──► the stack and tee values
 //       ──assignLocals (locals.ts)──► locals, coalesced ──structure (structure.ts)──► wtree
 //       ──emitTree (emit.ts)──► instructions ──encode.ts──► the binary
 //
@@ -11,7 +11,7 @@
 // changes the mid function it is given: clone the module first to keep it.
 
 import { tk } from '@go-go-golems/compiler-toolkit';
-import type { AnyBuilder, AnyValue, Fn, ModuleOf } from '@go-go-golems/compiler-toolkit';
+import type { AnyBuilder, AnyValue, Block, Fn, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { WASM2, legalizeMid } from '@go-go-golems/ctk-mid';
 import type { Features, Func, Instr, MidIR, ValType, WasmModule } from '@go-go-golems/ctk-mid';
 import { decode } from '../../binary.ts';
@@ -49,8 +49,9 @@ export interface EmittedWasm {
 export interface WasmFuncStats {
   blocks: number;
   reducible: ReducibleStats;
-  /** values written as stack operands, and values given a local */
+  /** values written as stack operands, those also set to their local where first read (tees), values given a local */
   stackValues: number;
+  teeValues: number;
   localValues: number;
   locals: number;
   /** edge copies coalesced away by the allocator, and those left */
@@ -59,10 +60,22 @@ export interface WasmFuncStats {
 }
 
 /**
- * Before structuring: blocks no path reaches are removed; the entry gets no predecessors (a new entry jumps to it), so
- * the function's parameters are read once, where their locals hold them; each call's results (`proj`) follow the call.
+ * Before structuring: a branch or switch on a constant is a jump to its target, and blocks no path reaches are removed
+ * (so dead arms are not written: ctk-c's functions start their dispatch on a known state, a br_table on a constant whose
+ * other arms are only reached from later states); the entry gets no predecessors (a new entry jumps to it), so the
+ * function's parameters are read once, where their locals hold them; each call's results (`proj`) follow the call.
  */
 export function prepare(fn: AnyFn): void {
+  for (const b of fn.blocks) {
+    const t = b.terminator as AnyValue | null;
+    if (!t || (t.kind !== 'br' && t.kind !== 'switch') || (t.own as AnyValue[])[0]?.kind !== 'i32.const') continue;
+    const k = (t.own as AnyValue[])[0].attrs.value as number;
+    const edges = t.edges as { block: Block<any>; args: AnyValue[] }[];
+    const i = t.kind === 'br' ? (k !== 0 ? 0 : 1) : (t.attrs.cases as unknown[]).indexOf(k);
+    const e = edges[i < 0 ? edges.length - 1 : i];
+    (fn.builder(t) as unknown as AnyBuilder).jump(e.block.to(...e.args));
+    t.erase();
+  }
   const { rpo } = tk.std.depthFirst(fn);
   if (rpo.length !== fn.blocks.length) {
     const live = new Set(rpo);
@@ -94,9 +107,9 @@ export function emitFunction(fn: AnyFn, opts: EmitOptions = {}): EmittedWasm {
   prepare(fn);
   const reducible = makeReducible(fn, opts.reducible);
   splitCriticalEdges(fn);
-  const stack = stackify(fn);
+  const { stack, tee } = stackify(fn);
   const locals = assignLocals(fn, stack, params);
-  const tree = structure({ fn, stack, local: locals.of, results: results.length });
+  const tree = structure({ fn, stack, tee, local: locals.of, results: results.length });
   const { body } = emitTree(fn.name, tree);
   return {
     name: fn.name,
@@ -107,6 +120,7 @@ export function emitFunction(fn: AnyFn, opts: EmitOptions = {}): EmittedWasm {
       blocks: fn.blocks.length,
       reducible,
       stackValues: stack.size,
+      teeValues: tee.size,
       localValues: locals.of.size,
       locals: params.length + locals.decls.length,
       coalesced: locals.coalesced,

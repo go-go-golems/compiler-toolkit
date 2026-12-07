@@ -4,7 +4,7 @@
 // lost in a pipe.
 
 import { spawn } from 'node:child_process';
-import { closeSync, openSync, readFileSync, statSync } from 'node:fs';
+import { closeSync, openSync, readSync, statSync } from 'node:fs';
 
 export interface Exit {
   code: number | null;
@@ -24,9 +24,14 @@ export interface Group {
 
 const live = new Set<Group>();
 
-/** kill every group still running (on SIGINT, SIGTERM, or when the driver is gone) */
+/** stop every group still running (on SIGINT, SIGTERM, or when the driver is gone): SIGTERM, SIGKILL after 2 s */
 export function stopAll(): void {
   for (const g of live) g.stop(2000);
+}
+
+/** SIGKILL every group still running, now (the process is exiting: no timer will fire) */
+export function killAll(): void {
+  for (const g of live) killGroup(g.pid, 'SIGKILL');
 }
 
 function killGroup(pid: number | undefined, sig: NodeJS.Signals): void {
@@ -82,9 +87,15 @@ export function spawnGroup(argv: string[], o: { cwd: string; env: NodeJS.Process
 export function tailOf(file: string, n = 20): string[] {
   try {
     const size = statSync(file).size;
-    const buf = readFileSync(file);
+    const len = Math.min(size, 65536);
+    const buf = Buffer.alloc(len);
+    const fd = openSync(file, 'r');
+    try {
+      readSync(fd, buf, 0, len, size - len);
+    } finally {
+      closeSync(fd);
+    }
     return buf
-      .subarray(Math.max(0, size - 65536))
       .toString('utf8')
       .split('\n')
       .filter(l => l.trim())

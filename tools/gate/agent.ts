@@ -19,7 +19,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { acquireSlot, pinSelf } from './lock.ts';
-import { spawnGroup, stopAll, tailOf } from './proc.ts';
+import { killAll, spawnGroup, stopAll, tailOf } from './proc.ts';
 import { parseRunnerRecords } from './records.ts';
 import type { RunnerRecord } from './records.ts';
 import { runPacked } from './schedule.ts';
@@ -149,6 +149,13 @@ async function main(): Promise<number> {
     setTimeout(() => process.exit(3), 3000).unref();
   });
   process.stdin.resume();
+  // however the agent ends (a crash, the driver's pipe closing under a write), no job outlives it
+  process.on('exit', killAll);
+  process.stdout.on('error', () => {
+    gone = true;
+    stopAll();
+    setTimeout(() => process.exit(3), 3000).unref();
+  });
   for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const)
     process.on(sig, () => {
       stopAll();

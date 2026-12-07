@@ -661,3 +661,95 @@ record checked.
 
 ### Remaining requirements and next action
 - Validate the constant fold (random CFGs, spec round trip, tests), commit it, then the final gates and timing.
+
+## Step 8: Measurements — every real-world program round-tripped, sizes, the goto-heavy functions, timing
+
+With the structurizer's fixes in (b4378dd, then db903c9's constant fold), this step collects what the brief asks to
+report: the real-world programs run round-tripped, what the round trip does to size, the structurizer's output on
+goto-heavy code against ctk-c's dispatch, and timing on uu's reserved CPU.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** "Report the structurizer's output on goto-heavy code (ctk-c's sqlite3VdbeExec or
+luaV_execute: translated, round-tripped, compiled natively): loops, live values at the dispatch head or RV32 spills
+(CTK-014: 73 against clang's 4), code size"; timing "reported, not gated".
+**Inferred user intent:** know what C → mid → Wasm (phase 3) will buy before building it.
+**Commit (code):** db903c9 (measured code), script fixes in the next commit.
+
+### What I did
+- uu, copy mid2rw at db903c9: `realworld.ts all --engines native --roundtrip --offline --jobs 8` (ctk-c's module of every
+  program round-tripped, then run natively): CoreMark 5/5, Embench 19/19, cJSON 22/22, zlib 7/7, SQLite 4/4, Lua 8/8
+  (the test suite included), QuickJS 8/8. The reference column's failures are the known ones (clang --target=wasm32:
+  `undefined symbol: __multi3`, `__extenddftf2`, `__builtin_setjmp is not supported`). Whole modules, all 57
+  programs: 4,315,993 → 4,265,304 bytes (0.988); round trip per module on the loaded uu: QuickJS 8.0 s, SQLite
+  speedtest1 23.6 s, lua-T 7.3 s.
+- `11-roundtrip-sizes.ts` on uu (code section only; db903c9):
+
+| modules | code bytes | after | ratio | locals | after |
+|---|--:|--:|--:|--:|--:|
+| clang's 13 kernels | 10,858 | 10,768 | 0.992 | | |
+| clang's Lua (nothrow), SQLite speedtest1, QuickJS | 2,161,561 | 2,165,743 | 1.002 | 17,243 | 16,224 |
+| ctk-c's 13 kernels | 8,897 | 8,141 | 0.915 | | |
+| ctk-c's Lua (nothrow) | 179,779 | 179,531 | 0.999 | 4,997 | 2,296 |
+| ctk-c's Lua | 195,799 | 197,218 | 1.007 | 5,004 | 2,400 |
+| ctk-c's SQLite speedtest1 | 649,955 | 642,302 | 0.988 | 16,048 | 6,649 |
+| ctk-c's QuickJS | 543,778 | 496,653 | 0.913 | 13,199 | 5,384 |
+
+  Loops are kept one for one in clang's modules; in ctk-c's, `loop`s without a back edge disappear (QuickJS 1013 → 869).
+- `08-goto-heavy.ts` on uu at b4378dd (the constant fold does not touch these functions' loops; ~/ctk-uu/results/
+  mid2-gh/{lua2,sqlite2}.md). Variants: ctkc = ctk-c's module; rt = it round-tripped (the dispatch is in the CFG, so it
+  stays); thread = the round trip after threading every edge that sets the state to a constant straight to its case
+  (what C → mid gives: gotos as edges); ref = clang -O2. "State dispatch" = ctk-c's block of only parameters switching
+  on one: cases / parameters / values live into it / predecessors.
+
+| function | variant | wasm bytes | locals | loops | state dispatch | live at a loop header (max) | RV32 bytes | RV32 spilled / slots / frame | x64 spilled / slots | split / dispatched |
+|---|---|--:|--:|--:|---|--:|--:|---|---|---|
+| luaV_execute | ctkc | 15,531 | 433 | 1 | 8 / 44 / 53 / 9 | 53 | 80,836 | 908 / 308 / 1280 | 196 / 116 | |
+| luaV_execute | rt | 14,589 | 53 | 1 | 7 / 44 / 47 / 9 | 47 | 80,832 | 929 / 339 / 1408 | 212 / 128 | 0 / 0 |
+| luaV_execute | thread | 14,420 | 46 | 7 | none | 42 | 34,244 | 433 / 216 / 912 | 247 / 124 | 0 / 0 |
+| luaV_execute | ref | 20,326 | 19 | 10 | none | 14 | 41,812 | 88 / 88 / 400 | 61 / 57 | |
+| sqlite3VdbeExec | ctkc | 34,113 | 499 | 1 | 38 / 95 / 106 / 92 | 106 | 200,228 | 3447 / 509 / 2080 | 1754 / 266 | |
+| sqlite3VdbeExec | rt | 28,663 | 106 | 1 | 38 / 95 / 98 / 92 | 98 | 199,704 | 3439 / 516 / 2112 | 1757 / 273 | 0 / 0 |
+| sqlite3VdbeExec | thread | 28,244 | 31 | 33 | none | 26 | 83,144 | 321 / 283 / 1184 | 198 / 159 | 2 / 0 |
+| sqlite3VdbeExec | ref | 47,035 | 47 | 75 | 2 / 3 / 9 / 3 | 36 | 129,780 | 79 / 79 / 368 | 152 / 140 | |
+
+- `tools/bench/uu.sh mid2t mid2-rt-kernels-2 --builds clang,ours,ours-rt,ours+simd,ours-rt+simd,ctkc,ctkc-rt --rounds 3`
+  (b4378dd; started 21:52, finished 22:21 through the crash; bench.ts's record: "clock 3793–3794 MHz over the rounds;
+  other reserved CPUs at most 3.7 % busy", so kept; timed.sh's own "after" line was lost with the ssh connection).
+  Geometric means against clang: ours 1.142, ours-rt 1.131, ours+simd 1.137, ours-rt+simd 1.115, ctkc 1.182, ctkc-rt
+  1.187. At fd0cd2a (before Step 6's fixes) ours-rt was 1.206 and jacobi2d 2.22; now jacobi2d ours 658 ms, ours-rt 652.
+
+### Why
+- The thread variant stands in for phase 3's output: the same C, the dispatch's state machine replaced by edges.
+
+### What worked
+- Node splitting on real code: threading sqlite3VdbeExec makes two irreducible regions, split within budget, and the
+  module still computes right (Step 6's runs of the threaded Lua print the same results).
+
+### What didn't work
+- The 14-lua-variants-timed.sh first run: `bash: /home/manuel/ctk-uu/mid2rw/ttmp/tools/uu/timed.sh: No such file or
+  directory` (the repository is six levels above a ticket's scripts/, not five); fixed and restarted.
+
+### What I learned
+- The dispatch, not the structurizer, is what costs ctk-c's interpreters: the round trip alone keeps luaV_execute's
+  spills (908 → 929) and frame; threading it away halves RV32 spills and code (luaV_execute 80,836 → 34,244 bytes,
+  sqlite3VdbeExec 200,228 → 83,144) and leaves 26–42 values live at a loop header instead of 53–106.
+- What remains against clang (sqlite3VdbeExec 321 spills against 79, luaV_execute 433 against 88) is the native
+  backends' business (phase 4): the live values at the heads are 26 against 36 already.
+
+### What was tricky to build
+N/A (measurements).
+
+### What warrants a second pair of eyes
+- ctkc-rt's fib is 7 % slower than ctkc's (876 against 821 ms) while ours-rt's is 13 % faster than ours (703 against
+  805): fib's two loops are the same CFG either way; I read this as layout, not as the structurizer.
+
+### What should be done in the future
+- Phase 3: emit gotos as edges (no dispatch); phase 4: jump threading for modules that still have one.
+
+### Code review instructions
+- ~/ctk-uu/results/mid2-gh/*.md, mid2-rt-kernels-2.md, mid2-sizes-*.md, ~/ctk-uu/mid2rw-work/report.md on uu.
+
+### Technical details
+- Timing table (median ms, host): fib clang 682 / ours 805 / ours-rt 703 / ctkc 821 / ctkc-rt 876; jacobi2d 511 /
+  658 / 652 / 789 / 813; sha256 489 / 572 / 594 / 553 / 563; quicksort 558 / 539 / 560 / 548 / 550.

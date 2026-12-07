@@ -1,0 +1,41 @@
+{
+ "tree": "03b571e",
+ "hello": [
+  {
+   "library": "wasi-libc",
+   "firstMs": 2226,
+   "againMs": 603,
+   "wasmBytes": 34902,
+   "functions": 96,
+   "processMs": 3829
+  },
+  {
+   "library": "wasi-libc",
+   "firstMs": 2228,
+   "againMs": 607,
+   "wasmBytes": 34902,
+   "functions": 96,
+   "processMs": 3818
+  },
+  {
+   "library": "wasi-libc",
+   "firstMs": 2213,
+   "againMs": 606,
+   "wasmBytes": 34902,
+   "functions": 96,
+   "processMs": 3812
+  }
+ ],
+ "helloCold": {
+  "library": "wasi-libc",
+  "firstMs": 14538,
+  "againMs": 591,
+  "wasmBytes": 34902,
+  "functions": 96,
+  "processMs": 16141
+ },
+ "sqlite": [
+  "sqlite/speedtest1: ctk-c 248964 bytes, 289303 lines, 15964 ms",
+  "sqlite/sqltest: ctk-c 240243 bytes, 285983 lines, 10146 ms"
+ ]
+}

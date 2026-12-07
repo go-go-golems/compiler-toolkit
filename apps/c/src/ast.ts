@@ -13,7 +13,7 @@ export interface Attr {
 
 export type BaseName =
   | 'void' | '_Bool' | 'char' | 'schar' | 'uchar' | 'short' | 'ushort' | 'int' | 'uint' | 'long' | 'ulong' | 'llong' | 'ullong'
-  | 'float' | 'double' | 'ldouble';
+  | 'float' | 'double' | 'ldouble' | 'cfloat' | 'cdouble' | 'cldouble';
 
 export type TypeSpec =
   | { k: 'base'; name: BaseName; pos: Pos }
@@ -132,11 +132,14 @@ export type Stmt =
   | { k: 'goto'; name: string; pos: Pos }
   | { k: 'break'; pos: Pos }
   | { k: 'continue'; pos: Pos }
-  | { k: 'return'; e: Expr | null; pos: Pos };
+  | { k: 'return'; e: Expr | null; pos: Pos }
+  /** GNU basic and extended asm: the template, operands as written (sema accepts only what it can do without assembling) */
+  | { k: 'asm'; template: string; outputs: { constraint: string; e: Expr }[]; inputs: { constraint: string; e: Expr }[]; clobbers: string[]; pos: Pos };
 
 export type Expr =
   | { k: 'int'; value: bigint; unsigned: boolean; long: 0 | 1 | 2; decimal: boolean; text: string; pos: Pos }
-  | { k: 'float'; value: number; suffix: '' | 'f' | 'l'; text: string; pos: Pos }
+  /** imag: GNU's imaginary constant (`1.0fi`), of the complex type */
+  | { k: 'float'; value: number; suffix: '' | 'f' | 'l'; text: string; pos: Pos; imag?: true }
   | { k: 'char'; value: number; prefix: string; pos: Pos }
   | { k: 'str'; units: number[]; prefix: string; pos: Pos }
   | { k: 'ident'; name: string; pos: Pos }

@@ -312,10 +312,10 @@ class Parser {
     const pos = posOf(nt);
     const name = nt.text.replace(/^__(.*)__$/, '$1');
     // attributes that change what the program means are refused, not ignored: vector types (every operator),
-    // scalar_storage_order (byte order), cleanup, constructor and destructor (calls the program does not write),
-    // transparent_union (how arguments are passed), alias (two names for one object)
+    // scalar_storage_order (byte order), cleanup and destructor (calls the program does not write), transparent_union
+    // (how arguments are passed). alias, weak and constructor are the linker's and the start-up code's (link.ts)
     if (name === 'vector_size') fail(posOf(nt), 'vector types (__attribute__((vector_size))) are not supported');
-    if (['scalar_storage_order', 'cleanup', 'constructor', 'destructor', 'transparent_union', 'alias'].includes(name))
+    if (['scalar_storage_order', 'cleanup', 'destructor', 'transparent_union'].includes(name))
       fail(posOf(nt), `__attribute__((${name})) is not supported`);
     const args: (string | Expr)[] = [];
     if (this.accept('(')) {
@@ -413,7 +413,6 @@ class Parser {
       }
       if (TYPE_WORDS.has(w)) {
         if (other) fail(posOf(t), `cannot combine '${w}' with the previous type specifier`);
-        if (w === '_Complex') fail(posOf(t), '_Complex types are not supported');
         this.i++;
         counts[w] = (counts[w] ?? 0) + 1;
         any = true;
@@ -820,10 +819,52 @@ class Parser {
           return { k: 'return', e, pos };
         }
       }
-    if (t.kind === 'id' && (t.text === '__asm__' || t.text === 'asm' || t.text === '__asm')) fail(pos, 'inline assembly is not supported');
+    if (t.kind === 'id' && (t.text === '__asm__' || t.text === 'asm' || t.text === '__asm')) return this.asmStmt();
     const e = this.expr();
     this.expect(';', 'after expression');
     return { k: 'expr', e, pos };
+  }
+
+  /** `asm [volatile] ( "template" [: outputs [: inputs [: clobbers]]] );` (sema decides what it can do with it) */
+  asmStmt(): Stmt {
+    const pos = this.at();
+    this.i++;
+    while (['volatile', '__volatile__', '__volatile', 'inline', '__inline__', '__inline', 'goto'].includes(this.peek().text)) this.i++;
+    this.expect('(');
+    const str = (): string => {
+      const s = this.primary();
+      if (s.k !== 'str') return fail(s.pos, 'expected a string literal in asm');
+      return String.fromCharCode(...s.units.slice(0, -1));
+    };
+    const template = str();
+    const operands = (): { constraint: string; e: Expr }[] => {
+      const out: { constraint: string; e: Expr }[] = [];
+      if (!this.accept(':')) return out;
+      while (this.peek().kind === 'str' || this.is('[')) {
+        if (this.accept('[')) {
+          this.next();
+          this.expect(']');
+        }
+        const constraint = str();
+        this.expect('(');
+        const e = this.expr();
+        this.expect(')');
+        out.push({ constraint, e });
+        if (!this.accept(',')) break;
+      }
+      return out;
+    };
+    const outputs = operands();
+    const inputs = this.is(':') ? operands() : [];
+    const clobbers: string[] = [];
+    if (this.accept(':'))
+      while (this.peek().kind === 'str') {
+        clobbers.push(str());
+        if (!this.accept(',')) break;
+      }
+    this.expect(')');
+    this.expect(';', 'after asm statement');
+    return { k: 'asm', template, outputs, inputs, clobbers, pos };
   }
 
   /** a declaration where C wants a statement (after a label): wrapped in a block that does not open a scope */
@@ -1088,6 +1129,12 @@ function baseName(c: Record<string, number>, pos: Pos): BaseName {
   const only = (...allowed: string[]) => {
     for (const k of keys) if (!allowed.includes(k)) fail(pos, `cannot combine '${k}' with ${allowed[0]}`);
   };
+  if (n('_Complex')) {
+    // C11 6.7.2: float, double or long double _Complex; `_Complex` alone is `double _Complex` (GNU)
+    for (const k of keys) if (!['_Complex', 'float', 'double', 'long'].includes(k)) fail(pos, `_Complex ${k} (a complex integer type) is not supported`);
+    if (n('float')) return only('_Complex', 'float'), 'cfloat';
+    return n('long') ? 'cldouble' : 'cdouble';
+  }
   if (n('void')) return only('void'), 'void';
   if (n('_Bool')) return only('_Bool'), '_Bool';
   if (n('float')) return only('float'), 'float';
@@ -1131,15 +1178,16 @@ export function numberLiteral(t: Token): Expr {
     const long = suf.includes('ll') ? 2 : suf.includes('l') ? 1 : 0;
     return { k: 'int', value, unsigned: suf.includes('u'), long, decimal, text: s, pos };
   }
-  const fm = /^((?:[0-9]*\.[0-9]+|[0-9]+\.?)(?:[eE][+-]?[0-9]+)?|0[xX](?:[0-9a-fA-F]*\.[0-9a-fA-F]+|[0-9a-fA-F]+\.?)[pP][+-]?[0-9]+)([fFlL]?)$/.exec(s);
-  if (fm && (/[.eEpP]/.test(fm[1]) || /^0[xX]/.test(fm[1]))) {
+  // a floating constant, or GNU's imaginary one (`1.0fi`, `2.0i`, `3.0if`: the suffix i or j, before or after f or l)
+  const fm = /^((?:[0-9]*\.[0-9]+|[0-9]+\.?)(?:[eE][+-]?[0-9]+)?|0[xX](?:[0-9a-fA-F]*\.[0-9a-fA-F]+|[0-9a-fA-F]+\.?)[pP][+-]?[0-9]+)([iIjJ]?)([fFlL]?)([iIjJ]?)$/.exec(s);
+  if (fm && (/[.eEpP]/.test(fm[1]) || /^0[xX]/.test(fm[1])) && !(fm[2] && fm[4])) {
     const body = fm[1];
     let value: number;
     if (/^0[xX]/.test(body)) value = hexFloat(body);
     else value = parseFloat(body);
-    const suffix = fm[2].toLowerCase() as '' | 'f' | 'l';
+    const suffix = fm[3].toLowerCase() as '' | 'f' | 'l';
     if (suffix === 'f') value = Math.fround(value);
-    return { k: 'float', value, suffix, text: s, pos };
+    return { k: 'float', value, suffix, text: s, pos, ...(fm[2] || fm[4] ? { imag: true } : {}) };
   }
   return fail(pos, `invalid numeric constant '${s}'`);
 }

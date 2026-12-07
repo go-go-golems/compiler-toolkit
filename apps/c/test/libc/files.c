@@ -1,6 +1,6 @@
 /* files: write a file and read it back, append, "r+" overwriting in place, fseek/ftell/rewind, ungetc, fgets, a
-   missing file, "wx" on an existing one, remove, rename, tmpfile. On ctk-c the files live in memory; glibc's
-   expectations were made in a scratch directory. */
+   missing file, "wx" on an existing one, remove, rename. On ctk-c's interpreter the files live in memory; the
+   expectations were made in a scratch directory. (No tmpfile: wasi-libc has none, CTK-018.) */
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
@@ -55,11 +55,6 @@ int main(void) {
   int r1 = remove("ctk-test-b.txt");
   printf("remove %d %d\n", r1, remove("ctk-test-b.txt"));
   dump("ctk-test-b.txt");
-  FILE *t = tmpfile();
-  fputs("temporary", t);
-  rewind(t);
-  printf("tmpfile [%s]\n", fgets(buf, sizeof buf, t));
-  fclose(t);
   f = fopen("ctk-test-c.txt", "w+");
   for (int i = 0; i < 1000; i++) fprintf(f, "%d,", i);
   printf("ftell %ld\n", ftell(f));

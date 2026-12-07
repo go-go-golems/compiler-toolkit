@@ -48,7 +48,7 @@ import type { Shape } from './simd.ts';
 import { BINARY, TRAPPING, UNARY, formatF32, formatF64, trap } from './numeric.ts';
 import type { FuncType, GlobalType, TableType, ValType } from './module.ts';
 import type { MidRuntime } from './runtime.ts';
-import { NUMERIC_FACTS, POISON, nontrapViolated, propagating, ptrAdd, stackObject, stackPointer, staticObject, strict, ub, withFacts } from './facts.ts';
+import { NUMERIC_FACTS, POISON, nontrapViolated, propagating, ptrAdd, stackObject, stackPointer, stackPointerMoved, staticObject, strict, ub, withFacts } from './facts.ts';
 
 /** the type of a mid value: a Wasm value type, or `ptr` (an address in linear memory, 32 bits wide) */
 export type MidType = ValType | 'ptr';
@@ -563,7 +563,9 @@ export const Mid = tk
     effect: 'write',
     result: false,
     eval: ([x], { global }, ctx: MidRuntime) => {
-      ctx.globals[global].value = x;
+      const g = ctx.globals[global];
+      if (g === ctx.stackPointer) stackPointerMoved(ctx, g.value, x);
+      g.value = x;
     },
   })
   // call: `ty` lists the result types, comma separated ('' for none); several results make a tuple for `proj`

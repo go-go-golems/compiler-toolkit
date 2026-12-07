@@ -12,7 +12,6 @@ ctk-test-a.txt: cannot open (ENOENT)
 ctk-test-b.txt: [hello|WORLD|42 formatted|appended|] 34 bytes, eof 1
 remove 0 -1
 ctk-test-b.txt: cannot open (ENOENT)
-tmpfile [temporary]
 ftell 3890
 sum 499500
 [stderr]

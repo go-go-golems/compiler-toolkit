@@ -12,6 +12,7 @@
 
 import { fail } from './diag.ts';
 import type { Pos } from './diag.ts';
+import type { TExpr } from './tast.ts';
 
 export type IntKind = 'bool' | 'char' | 'schar' | 'uchar' | 'short' | 'ushort' | 'int' | 'uint' | 'long' | 'ulong' | 'llong' | 'ullong';
 export type FloatKind = 'float' | 'double' | 'ldouble';
@@ -38,6 +39,11 @@ export interface StructInfo {
   /** a flexible array member ends the struct */
   flexible: boolean;
   id: number;
+  /**
+   * a complex type (C11 6.2.5p11): `float _Complex`, `double _Complex`, `long double _Complex` are laid out, passed and
+   * returned as a struct of two of these (the real part, then the imaginary part); sema gives them complex arithmetic
+   */
+  complex?: CType;
 }
 
 export interface EnumInfo {
@@ -53,7 +59,8 @@ export type CType = (
   | { k: 'int'; kind: IntKind; size: number; signed: boolean; rank: number }
   | { k: 'float'; kind: FloatKind; size: number }
   | { k: 'ptr'; to: CType }
-  | { k: 'array'; of: CType; n: number | null }
+  /** `vla`: a variable length array's element count, evaluated where it was declared (sema: a hidden local) */
+  | { k: 'array'; of: CType; n: number | null; vla?: TExpr }
   | { k: 'func'; ret: CType; params: CType[]; variadic: boolean; proto: boolean }
   | { k: 'struct'; s: StructInfo }
   | { k: 'enum'; e: EnumInfo }
@@ -70,7 +77,7 @@ const QUALIFIED = new WeakMap<CType, (CType | undefined)[]>();
 export const unqual = (t: CType): CType => UNQUAL.get(t) ?? t;
 /** a type with qualifiers added (an array: its element); the same object for the same type and qualifiers */
 export function qualify(t: CType, q: TypeQuals): CType {
-  if (t.k === 'array') return q.volatile || q.restrict ? arrayOf(qualify(t.of, q), t.n) : t;
+  if (t.k === 'array') return q.volatile || q.restrict ? { ...t, of: qualify(t.of, q) } : t;
   const v = !!(q.volatile || t.volatile),
     r = !!(q.restrict || t.restrict);
   if (v === !!t.volatile && r === !!t.restrict) return t;
@@ -115,8 +122,28 @@ export const SIZE_T = T.ulong;
 export const PTRDIFF_T = T.long;
 export const WCHAR_T = T.int;
 
+// float constants computed at translation time are JS numbers. A JS NaN keeps the bits of whatever made it (`0/0` on
+// an x86 host is the hardware's default NaN, negative), so the sign of a NaN is set explicitly where C gives it one
+const BITS = new DataView(new ArrayBuffer(8));
+/** whether a number's sign bit is set (a NaN's too) */
+export function signBit(v: number): boolean {
+  BITS.setFloat64(0, v);
+  return BITS.getUint8(0) >= 0x80;
+}
+/** the quiet NaN of the given sign */
+export function quietNaN(negative: boolean): number {
+  BITS.setBigUint64(0, negative ? 0xfff8000000000000n : 0x7ff8000000000000n);
+  return BITS.getFloat64(0);
+}
+/** a float rounded to f32, a NaN's sign kept */
+export const toF32 = (v: number): number => (Number.isNaN(v) ? quietNaN(signBit(v)) : Math.fround(v));
+
 export const ptr = (to: CType): CType => ({ k: 'ptr', to });
 export const arrayOf = (of: CType, n: number | null): CType => ({ k: 'array', of, n });
+/** a variable length array of `len` (a size_t expression) elements */
+export const vlaOf = (of: CType, len: TExpr): CType => ({ k: 'array', of, n: null, vla: len });
+/** a type whose size is known only at run time: a variable length array, or an array of them */
+export const runtimeSized = (t: CType): boolean => t.k === 'array' && (!!t.vla || runtimeSized(t.of));
 
 export const isInt = (t: CType): t is CType & { k: 'int' } => t.k === 'int';
 export const isEnum = (t: CType): t is CType & { k: 'enum' } => t.k === 'enum';
@@ -124,6 +151,24 @@ export const isEnum = (t: CType): t is CType & { k: 'enum' } => t.k === 'enum';
 export const isInteger = (t: CType): boolean => t.k === 'int' || t.k === 'enum';
 export const isFloat = (t: CType): t is CType & { k: 'float' } => t.k === 'float';
 export const isArith = (t: CType): boolean => isInteger(t) || isFloat(t);
+/** a complex type (a struct of two floats with `s.complex`, complexOf) */
+export const isComplex = (t: CType): boolean => t.k === 'struct' && !!t.s.complex;
+/** the real type of a complex type's parts */
+export const complexPart = (t: CType): CType & { k: 'float' } => (t as CType & { k: 'struct' }).s.complex as CType & { k: 'float' };
+const COMPLEX = new Map<FloatKind, CType>();
+/** `T _Complex` for a floating type T: one type object per T, so that two complex types of one T are the same type */
+export function complexOf(part: CType): CType {
+  const f = part as CType & { k: 'float' };
+  let c = COMPLEX.get(f.kind);
+  if (!c) {
+    const s = newStruct(null, false);
+    const pos = { file: '<built-in>', line: 0, col: 0 };
+    layout(s, [{ name: '__re', type: part, width: null, align: 0, pos }, { name: '__im', type: part, width: null, align: 0, pos }], { packed: false, align: 0 });
+    s.complex = part;
+    COMPLEX.set(f.kind, (c = { k: 'struct', s }));
+  }
+  return c;
+}
 export const isPtr = (t: CType): t is CType & { k: 'ptr' } => t.k === 'ptr';
 export const isScalar = (t: CType): boolean => isArith(t) || isPtr(t);
 export const isAggregate = (t: CType): boolean => t.k === 'struct' || t.k === 'array';
@@ -138,7 +183,7 @@ export function isComplete(t: CType): boolean {
     case 'void':
       return false;
     case 'array':
-      return t.n !== null && isComplete(t.of);
+      return (t.n !== null || !!t.vla) && isComplete(t.of);
     case 'struct':
       return t.s.complete;
     case 'enum':
@@ -160,6 +205,7 @@ export function sizeOf(t: CType, pos: Pos | null = null): number {
     case 'enum':
       return 4;
     case 'array':
+      if (t.vla) return fail(pos, 'internal: the size of a variable length array is not a constant');
       if (t.n === null) return fail(pos, 'invalid application of sizeof to an incomplete array type');
       return t.n * sizeOf(t.of, pos);
     case 'struct':
@@ -283,7 +329,7 @@ export function compatible(a: CType, b: CType): boolean {
 
 /** the composite of two compatible types (6.2.7): array sizes and prototypes are merged */
 export function composite(a: CType, b: CType): CType {
-  if (a.k === 'array' && b.k === 'array') return arrayOf(composite(a.of, b.of), a.n ?? b.n);
+  if (a.k === 'array' && b.k === 'array') return a.vla ? a : b.vla ? b : arrayOf(composite(a.of, b.of), a.n ?? b.n);
   if (a.k === 'func' && b.k === 'func') {
     if (!a.proto) return b;
     if (!b.proto) return a;
@@ -305,10 +351,11 @@ export function typeStr(t: CType): string {
     case 'ptr':
       return t.to.k === 'func' ? `${typeStr(t.to.ret)} (*)(${paramsStr(t.to)})` : `${typeStr(t.to)} *`;
     case 'array':
-      return `${typeStr(t.of)}[${t.n ?? ''}]`;
+      return `${typeStr(t.of)}[${t.vla ? '*' : (t.n ?? '')}]`;
     case 'func':
       return `${typeStr(t.ret)} (${paramsStr(t)})`;
     case 'struct':
+      if (t.s.complex) return `${typeStr(t.s.complex)} _Complex`;
       return `${t.s.union ? 'union' : 'struct'} ${t.s.tag ?? '(anonymous)'}`;
     case 'enum':
       return `enum ${t.e.tag ?? '(anonymous)'}`;

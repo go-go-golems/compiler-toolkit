@@ -1,6 +1,8 @@
 // gcc-torture.ts — GCC's C torture execution tests (gcc.c-torture/execute/*.c) compiled by ctk-c with its C
 // library and run on the interpreter and/or natively (corpus.ts). A test passes when it exits with 0; it reports
-// a wrong result by calling abort() (ctk-c's library: exit status 134 without a trap message), and some by exit(1).
+// a wrong result by calling abort(), and some by exit(1). wasi-libc's abort is __builtin_trap(): the run ends with
+// `wasm trap: unreachable` and exit status 134, which counts as abort here (so would a test's own __builtin_trap or
+// __builtin_unreachable, when reached).
 // The corpus is untrusted input: read and compiled, never executed or copied.
 //
 // Each test's DejaGnu directives decide whether it applies to us (wasm32, hosted, ILP32): dg-require-effective-target,
@@ -201,7 +203,7 @@ const mods = compileAll(progs, work, { stackSize: 1 << 20, progress: n => n % 20
 function compileKind(msg: string): Outcome {
   if (/^internal:/.test(msg)) return { kind: 'compile error', detail: `ctk-c crashed: ${msg}` };
   if (/undefined reference to 'link_error'/.test(msg)) return { kind: 'compile error', detail: `GCC-only (needs optimization to remove link_error): ${msg}` };
-  if (/not supported|unsupported|unknown builtin/.test(msg)) return { kind: 'compile error', detail: `unsupported: ${msg}` };
+  if (/not supported|unsupported|will never be supported|unknown builtin/.test(msg)) return { kind: 'compile error', detail: `unsupported: ${msg}` };
   return { kind: 'compile error', detail: `other: ${msg}` };
 }
 
@@ -214,6 +216,7 @@ for (const engine of engines) {
   mods.forEach((m, i) => {
     const r = runs[i];
     let o = m.error !== null ? results[m.name].compile : outcomeOf(m, r);
+    if (o?.kind === 'trap' && o.detail === 'wasm trap: unreachable') o = { kind: 'abort', detail: o.detail };
     if (!o) {
       if (r!.code === 0) o = { kind: 'pass', detail: '' };
       else if (r!.code === 134) o = { kind: 'abort', detail: (r!.stdout + r!.stderr).split('\n')[0] };

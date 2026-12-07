@@ -400,7 +400,7 @@ hypot(1e-300, 1e-300) = 1.4142135623731e-300
 fmod(10.5, 3) = 0x1.8p+0
 fmod(-10.5, 3) = -0x1.8p+0
 fmod(1e+300, 3) = 0x0p+0
-fmod(4.94066e-324, 3) = 0x0.0000000000001p-1022
+fmod(4.94066e-324, 3) = 0x1p-1074
 fmod(3, 4.94066e-324) = 0x0p+0
 remainder(10.5, 3) = -0x1.8p+0
 remainder(7.5, 3) = 0x1.8p+0
@@ -412,10 +412,10 @@ fmax(nan, 1) = 0x1p+0
 copysign(3, -0) = -0x1.8p+1
 nextafter(1, 2) = 0x1.0000000000001p+0
 nextafter(1, 0) = 0x1.fffffffffffffp-1
-nextafter(0, -1) = -0x0.0000000000001p-1022
+nextafter(0, -1) = -0x1p-1074
 fdim(5, 3) = 0x1p+1
-0x0.0000000000001p-1022 inf 0x1p-1022
-0x0.0000000000003p-1022 inf
+0x1p-1074 inf 0x1p-1022
+0x1.8p-1073 inf
 ilogb 0 -1030 10; logb -4
 lround 3 -3 1000000000000001; lrint 2
 class 0 nan 0 inf 0 fin 1 norm 0 sign 0

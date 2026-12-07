@@ -21,7 +21,8 @@ import { classifyCompileError } from '../realworld/classify.ts';
 import { judge, runTask } from '../realworld/run.ts';
 import type { Project } from '../realworld/manifest.ts';
 import { compileProgram, writeProgram } from '../src/index.ts';
-import { fileResolver, libcSources } from '../src/resolve.ts';
+import { hosted } from '../libc/library.ts';
+import { fileResolver } from '../src/resolve.ts';
 
 const here = join(dirname(fileURLToPath(import.meta.url)), 'realworld');
 
@@ -166,7 +167,7 @@ test("the interpreter's UBError is its own class: undefined behaviour", async ()
     // Embench's rand_beebs with a 32-bit long: the signed product overflows (an nsw multiplication), and its result is stored
     const src = 'static long seed = 12345;\nint main(void) { seed = (seed * 1103515245L + 12345) & 0x7fffffff; return 0; }\n';
     const module = join(tmp, 'ub.mid');
-    writeProgram(module, compileProgram([{ path: join(tmp, 'ub.c'), text: src }], { resolve: fileResolver([tmp], { hosted: true }), libc: libcSources() }).program);
+    writeProgram(module, compileProgram([{ path: join(tmp, 'ub.c'), text: src }], { ...hosted([tmp]) }).program);
     const p = { m: {}, ours: tmp, extract: tmp, src: tmp } as unknown as Project;
     const run = { name: 'ub', check: { exit: 0 } };
     const raw = await runTask({ p, program: 'ub', run, engine: 'interp', module, dir: join(tmp, 'run') });
@@ -184,7 +185,7 @@ test('rv32Steps: the RV32 emulator stops a run after the given number of instruc
     // 100,000 iterations of a loop: far more than 1,000 instructions, far fewer than the default 2e9
     const src = 'int main(void) { volatile unsigned s = 0; for (unsigned i = 0; i < 100000; i++) s += i; return s == 704982704u ? 0 : 1; }\n';
     const module = join(tmp, 'steps.mid');
-    writeProgram(module, compileProgram([{ path: join(tmp, 'steps.c'), text: src }], { resolve: fileResolver([tmp], { hosted: true }), libc: libcSources() }).program);
+    writeProgram(module, compileProgram([{ path: join(tmp, 'steps.c'), text: src }], { ...hosted([tmp]) }).program);
     const p = { m: {}, ours: tmp, extract: tmp, src: tmp } as unknown as Project;
     const task = (rv32Steps?: number) => ({ p, program: 'steps', run: { name: 'steps', check: { exit: 0 }, rv32Steps }, engine: 'rv32emu' as const, module, dir: join(tmp, `run-${rv32Steps ?? 'default'}`) });
     const limited = await runTask(task(1000));

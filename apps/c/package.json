@@ -14,7 +14,10 @@
   "scripts": {
     "check": "tsc -p tsconfig.json",
     "test": "npm run check && node --conditions=ctk-source --stack-size=4000 --test test/*.test.ts && TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/*.test.ts",
-    "ctk-c": "node --conditions=ctk-source --stack-size=4000 src/cli.ts"
+    "ctk-c": "node --conditions=ctk-source --stack-size=4000 src/cli.ts",
+    "libc:fetch": "node libc/fetch.ts",
+    "libc:check": "node --conditions=ctk-source --stack-size=4000 libc/build.ts --check",
+    "libc:test": "node --conditions=ctk-source --stack-size=4000 libc/test.ts"
   },
   "dependencies": {
     "@go-go-golems/compiler-toolkit": "0.2.0",

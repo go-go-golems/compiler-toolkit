@@ -2,8 +2,9 @@
 
 ctk-c compiles C11 to **mid**, the SSA IR that CTK-015 shares between this repository's front ends and targets
 ([`packages/mid`](../../packages/mid)): a preprocessor, a parser, a type checker, a linker and a lowering, written in
-TypeScript on [`@go-go-golems/compiler-toolkit`](../../packages/toolkit), and a C library written in C that ctk-c
-compiles itself. From mid a program goes on to:
+TypeScript on [`@go-go-golems/compiler-toolkit`](../../packages/toolkit); its C library is
+[wasi-libc](#the-c-library-linking-wasi) (musl with a WASI system layer), which ctk-c compiles itself from a pinned
+release. From mid a program goes on to:
 
 - a **WebAssembly binary** (`-o prog.wasm`): a WASI command (`_start` calls `main`), or a freestanding module, written
   by [`apps/wasm`](../wasm)'s Wasm emitter, which legalizes mid to the Wasm subset and structures its control flow;
@@ -15,8 +16,9 @@ compiles itself. From mid a program goes on to:
 The lowering builds each C function as mid blocks with the toolkit's builders and mid's `SsaBuilder`, so every value
 knows the C line it came from. Ticket CTK-008 built ctk-c (C1: the language; C2: the C library, linking, WASI, the
 conformance corpora; C3: the RV32 path and the quality of its code), CTK-011 took it to real-world programs (SQLite,
-Lua, QuickJS, zlib, …) with setjmp and longjmp, and CTK-015 phase 3 replaced its code generator, which wrote Wasm
-trees, with the lowering to mid.
+Lua, QuickJS, zlib, …) with setjmp and longjmp, CTK-015 phase 3 replaced its code generator, which wrote Wasm
+trees, with the lowering to mid, and CTK-018 replaced the C library CTK-008 and CTK-011 had written (about 6,500 lines
+of C) with wasi-libc.
 
 Here is Euclid's algorithm and what it becomes:
 
@@ -69,13 +71,19 @@ C11, hosted (with the C library) or freestanding (`-nostdlib`), with the GNU ext
 
 - **Types**: `_Bool`, `char` (signed), `short`, `int`, `long` (32 bits), `long long`, their unsigned forms, `float`,
   `double`; `long double` is `double` (a documented deviation). Pointers are 32 bits (ILP32), as in clang's wasm32.
+  `float _Complex`, `double _Complex` and `long double _Complex` (laid out, passed and returned as a struct of the two
+  parts; Annex G's multiplication and division in the library's `__mulsc3`/`__muldc3`/`__divsc3`/`__divdc3`; GNU's
+  imaginary constants `2.0i` and `~z` for the conjugate). Variable length arrays (on the stack, freed at the end of
+  their block), pointers to them and `sizeof` of them at run time.
 - **Declarations**: structs and unions (nested, anonymous members, bitfields with the Itanium layout rules, flexible
   array members), enums, typedefs, arrays (multidimensional, incomplete with a size from the initializer), pointers
   to functions and to arrays, `static`/`extern`/`inline`, `const` (assigning a const object is an error;
   qualifiers of pointed-to types are not checked), `volatile` (part of the type: every access of a volatile object is
   a load or store with mid's `volatile` fact), `restrict` (part of the type: a restrict pointer parameter gets
   `noalias`), `_Alignas`, `_Alignof`, `_Static_assert`, `typeof`, `__attribute__((…))` (`aligned`, `packed`,
-  `visibility`, `export_name`, `import_module`, `import_name`; the rest is parsed and ignored), `#pragma pack` (N,
+  `visibility`, `export_name`, `import_module`, `import_name`, `weak`, `alias`, `constructor` (with a priority, run by the
+  `__wasm_call_ctors` the linker synthesizes); the rest is parsed and ignored), `_Thread_local` (an ordinary object:
+  one thread), `#pragma pack` (N,
   `push`, `pop`, also through `_Pragma`). `_Atomic`, as a
   qualifier or as the `_Atomic(T)` specifier, is dropped: a module has one thread, so every access is atomic, and
   `<stdatomic.h>`'s operations are the plain ones.
@@ -100,95 +108,150 @@ C11, hosted (with the C library) or freestanding (`-nostdlib`), with the GNU ext
   `, ## __VA_ARGS__`, `__COUNTER__`, `__has_include` and friends, and clang's predefined macros for wasm32
   (`__SIZE_TYPE__`, `__INT64_TYPE__`, `__FLT_MAX__`, …) so that headers written for clang work.
 
-Out of scope, each with an error at its line and column: variable-length arrays (ctk-c defines
-`__STDC_NO_VLA__`), `_Complex`, `_Thread_local`, inline assembly, computed `goto`, nested functions, local labels, and the GCC attributes that change what a program
-means (`vector_size`, `mode` other than the integer modes QI/HI/SI/DI/byte/word/pointer on an integer type,
-`scalar_storage_order`, `cleanup`, `constructor`, `destructor`, `transparent_union`).
+Out of scope, each with an error at its line and column: complex integer types, inline assembly (except an empty
+template, a compiler barrier, and wasi-libc's read of `__stack_pointer`), computed `goto`, nested functions, local
+labels, and the GCC attributes that change what a program means (`vector_size`, `mode` other than the integer modes
+QI/HI/SI/DI/byte/word/pointer on an integer type, `scalar_storage_order`, `cleanup`, `destructor`,
+`transparent_union`).
 `setjmp` is accepted where it is evaluated before the rest of its statement (C11 7.13.1.1's places, and
 `x = setjmp(b)`, `f(setjmp(b))`, …), not after `&&`, `||`, a comma or in an arm of `?:`; see
 [setjmp and longjmp](#setjmp-and-longjmp).
 
 ## The C library, linking, WASI
 
-**The library** ([`libc/`](libc)) is C11 that ctk-c compiles itself (clang compiles it too, see below), about 3,700
-lines, nothing copied from another libc:
+**The library** is [wasi-libc](https://github.com/WebAssembly/wasi-libc) as wasi-sdk-34 tagged it: musl with a WASI
+system layer where Linux's system calls were, and dlmalloc. ctk-c compiles it itself from the pinned release
+(`libc/fetch.ts`: its sha256, downloaded once into `$CTK_THIRD_PARTY`, never run); no file of wasi-libc or musl is
+changed. [`libc/members.json`](libc/members.json) lists the objects wasi-libc's CMake build makes for wasm32-wasip1,
+each with its definitions and include path; ctk-c compiles 884 of the 886 (two excluded with their reasons in
+`libc/members.ts`: an empty file, and the runtime of LLVM's setjmp lowering, which ctk-c does not use). What ctk-c adds
+is a small overlay, [`libc/overlay`](libc/overlay), searched first: `setjmp.h` and `setjmp.c` (ctk-c's longjmp, see
+[setjmp and longjmp](#setjmp-and-longjmp)), `overflow.c` (`__builtin_*_overflow`'s helper), `complex.c` (Annex G's
+`__mulsc3`, `__muldc3`, `__divsc3`, `__divdc3`) and `tgmath.h` (musl's needs `__GNUC__`, which ctk-c does not define;
+the overlay defines it for that header only).
 
-| Header | What is in it |
-|---|---|
-| `string.h`, `strings.h` | the mem\*/str\* functions, `strerror`, `strtok`, `strdup`, `strndup` |
-| `stdlib.h` | `malloc`/`free`/`calloc`/`realloc`/`aligned_alloc` (a boundary-tag allocator with segregated free lists that grows memory), `strtol` and family, `strtod`/`strtof` (correctly rounded, decimal and hex), `atoi`…, `qsort` (a merge sort; heapsort when there is no memory for it), `bsearch`, `rand`, `abs`/`div`…, `atexit`, `exit`, `_Exit`, `abort` (status 134), `getenv` |
-| `stdio.h` | `printf` and every variant (all conversions, flags, `*` widths; floats exact, as glibc prints them), the `scanf` family, buffered streams on WASI's file descriptors: `fopen`/`fdopen`/`freopen`/`fseek(o)`/`ftell(o)`/`getline`/`remove`/`rename`/`tmpfile`/`tmpnam` through `path_open` and the fd calls, `perror` |
-| `unistd.h`, `fcntl.h`, `sys/stat.h`, `sys/types.h` | `open`/`creat`/`read`/`write`/`pread`/`pwrite`/`lseek`/`close`, `unlink`/`rmdir`/`mkdir`/`rename`, `stat`/`fstat`/`lstat`/`access`, `ftruncate`/`truncate`/`fsync`, `fcntl` (F_GETFL…), `isatty`, `getcwd`/`chdir` (the root only), `getpid` and the ids, `sleep`/`usleep`, `sysconf`; paths resolve against WASI's preopened directories (Linux's flag values) |
-| POSIX beyond files (for QuickJS's `std` and `os`) | `setenv`/`unsetenv`/`environ` (read from WASI at the first use), `realpath` (by names: the current directory is "/" and there are no symbolic links), `dirent.h` (`opendir`/`readdir` over `fd_readdir`), `sys/time.h` and `time.h`'s `clock_gettime`/`nanosleep`/`gmtime_r`/`localtime_r` (local time is UTC), `signal.h` (handlers within the program: `signal`, `raise`, `kill` of its own pid), `poll.h` (open descriptors are ready; a timeout is waited on the clock), `pthread.h` (one thread: no `pthread_create`; mutexes, once, keys), `fenv.h` (round to nearest only), `malloc.h`'s `malloc_usable_size`. What WASI cannot do fails as POSIX allows: `fork`/`exec*`/`pipe`/`dup`/`popen` with ENOSYS, `waitpid` with ECHILD, `dlopen` with a `dlerror`, `tcgetattr`/`ioctl` with ENOTTY |
-| `math.h` | all of C11's double functions and their float forms; accuracy measured below |
-| `ctype.h`, `errno.h` (WASI's 77 codes, glibc's messages), `assert.h`, `time.h` (`time`, `clock`, `gmtime`…), `inttypes.h`, `wchar.h` (types and a few functions), `alloca.h` | |
-| `setjmp.h` | `setjmp`/`longjmp`, `_setjmp`/`_longjmp`, `sigsetjmp`/`siglongjmp` (the mask is ignored); `jmp_buf` is 16 bytes, aligned 4; see [setjmp and longjmp](#setjmp-and-longjmp) |
+```sh
+npm run libc:fetch -w apps/c    # download (once), check and extract wasi-libc, libc-test and compiler-rt
+npm run libc:check -w apps/c    # compile every member; names used and defined by none; symbols against the release's
+npm run libc:test -w apps/c     # wasi-libc's own test list, compiled by ctk-c, run natively
+```
+
+`libc:check` compiles 884 of 884 members, 0 refused, in about 13 s; every name a member uses is defined; and the
+symbols the members define are the release's `expected/wasm32-wasip1/defined-symbols.txt` (1399), less 10 internals
+of musl's long double functions that it compiles only where `long double` is wider than `double` (listed in
+`members.ts`).
+
+**An archive.** A program links the library as wasm-ld links a static archive (`src/archive.ts`,
+`libc/library.ts`): an index records what each member defines, strongly or weakly, and what it uses; a program takes
+the members its undefined names need, transitively, each from the first member in archive order that defines it, and
+weak references take nothing. A hello world with `printf` takes 44 of the 879 archive members; `return 3`, 9. The
+archives are linked in this order: the overlay, `c-printscan-long-double`, `c`, then wasi-libc's four emulation
+libraries (`wasi-emulated-signal`, `-process-clocks`, `-getpid`, `-mman`) with their `_WASI_EMULATED_*` macros defined
+for every program, as if it were built with wasi-sdk's `-D_WASI_EMULATED_SIGNAL … -lwasi-emulated-signal …` (so
+`<signal.h>`, `clock`, `getpid` and `mmap` work); `libdl` and the reactor start file are not linked. The index, the
+front end of every member, takes some seconds; it is kept on disk with the sysroot's headers, in
+`$CTK_THIRD_PARTY/ctk-c-libc-<key>/`, where the key is a hash of everything it depends on (the pinned release, the
+member list, the overlay and ctk-c's front end). A member's front end is kept for the life of the process.
+
+**What it costs** (CTK-018, on uu's reserved CPU: `tools/bench/uu.sh` and the ticket's scripts/12, against the old
+library at b6ffacb):
+
+| | old library | wasi-libc |
+|---|---:|---:|
+| hello world with `printf`: build, fresh process (same process again) | 0.78 s (0.22 s) | 2.22 s (0.60 s) |
+| its module: bytes, functions | 12,644, 44 | 34,902, 96 |
+| the index, built once (an empty `$CTK_THIRD_PARTY`) | – | about 12 s more |
+| SQLite's speedtest1: build, bytes | 12.5 s, 239,978 | 16.0 s, 248,964 |
+
+musl's printf brings more code than the old one did. The real-world workloads (CoreMark, Embench, zlib) run in ctk-c's
+build as before, within 2 %, except:
+- cubic is 68 % faster: its work is `acos`, `cos` and `pow`, now musl's.
+- nettle-sha256 is 16 % slower (a noisy cell) and huffbench 5 %. musl's `memcpy` copies short blocks with a C loop,
+  where the old library always used `memory.copy`; a hypothesis, not profiled.
+
+The system include path is the overlay's headers, then the sysroot's (`libc/sysroot.ts` lays wasi-libc's headers out
+as its build installs them, with one difference: `bits/float.h` is musl's own for an ABI where `long double` is
+`double`, arch/arm's, not wasm32's binary128 one), then ctk-c's freestanding headers ([`include/`](include)). With `long double` as `double`, musl's long double functions are
+its double ones, `printf`'s `%Lf` and `strtold` work at double precision, and one hexadecimal `strtod` input rounds
+differently (musl rounds hexfloats with `LDBL_MANT_DIG` digits; `test/libc/strtod.c` marks it).
+
+What wasi-libc leaves out, programs cannot use: `fork`, `exec*`, `pipe`, `wait` (`sys/wait.h`), `termios.h`, `tmpfile`,
+`kill` and signal sets (the emulated signals are `signal` and `raise` within the program), threads (wasip1), and
+`dlopen` (`libdl` is not linked). `abort` traps (`wasm trap: unreachable`, exit status 134).
 
 **Linking.** `ctk-c a.c b.c -o prog.wasm` compiles each file on its own (statics, tags and typedefs stay per file)
 and links them as a static linker would ([`src/link.ts`](src/link.ts)): external names unify, two definitions are
 an error, tentative definitions merge, a function and a variable of one name conflict (unless one is the program's
 and the other the library's: Embench's statemate has a variable `time`), and a definition in the program overrides
-the library's (an archive member is only used when needed). The library's analyzed units are
-cached, so a process that compiles many programs analyzes it once. `-nostdlib` makes a freestanding module:
-undefined functions become imports from `env` and `main` is exported.
+the library's, even in a member taken for another name (wasm-ld would report a duplicate there). `-nostdlib` makes a
+freestanding module: undefined functions become imports from `env` and `main` is exported.
 
-**WASI.** A program with `main` is a WASI preview1 command: `crt1.c`'s `_start` gets the arguments, calls `main`
-and passes its result to `exit` (atexit handlers, flushing, `proc_exit`). The module imports only the WASI
-functions the program reaches. Three engines run it, with the same stdout, stderr and exit code (a trap prints
-`wasm trap: …` and exits with 134 on all three):
+**WASI.** A program with `main` is a WASI preview1 command: wasi-libc's `crt1-command` has `_start`, which runs the
+constructors, calls `main` (linked as `__main_void` or `__main_argc_argv`, as clang names it on wasm32), and passes its
+result to `exit` (atexit handlers, flushing, `proc_exit`). The module imports only the WASI functions the program
+reaches: a program that prints imports `fd_write`, `fd_fdstat_get`, `fd_seek`, `fd_close` (musl's stdio) and
+`proc_exit`. Three engines run it, with the same stdout, stderr and exit code (a trap prints `wasm trap: …` and exits
+with 134 on all three):
 
 | Engine | What runs the module | WASI host |
 |---|---|---|
-| `interp` | apps/wasm's reference interpreter | [`src/wasi.ts`](src/wasi.ts) |
+| `interp` | mid's interpreter | [`src/wasi.ts`](src/wasi.ts) |
 | `native` | apps/wasm's x86-64 backend, linked with its runtime into a shared object | [`native/wasi-host.c`](native/wasi-host.c), built with cc |
 | `rv32emu` | apps/wasm's RV32 backend on packages/rv32's emulator ([`src/rv32emu.ts`](src/rv32emu.ts)) | `src/wasi.ts`, on the emulated memory |
 
-**Files.** Each host preopens one directory as fd 3, named `/`, and the library resolves absolute and relative paths
+The two hosts implement the preview1 calls wasi-libc uses, and where wasi-libc depends on a host's answers they give
+wasmtime's: the rights `fd_fdstat_get` reports, `fd_fdstat_set_flags` on files only, `fd_renumber` of any two open
+descriptors (musl's `freopen` of `stdout`), `poll_oneoff` on clocks and descriptors, `EILSEQ` for a path that is not
+UTF-8, `ENOTSUP` from `fd_allocate`. `test/wasi-libc.test.ts` runs a program of these calls through wasi-libc on both.
+
+**Files.** Each host preopens one directory as fd 3, named `/`, and wasi-libc resolves absolute and relative paths
 (the working directory is `/`) against it: the interpreter and rv32emu an in-memory file system (`memFS` in
-`src/wasi.ts`, loaded from and saved to a directory by `src/memdir.ts`), the native host a directory given with
-`--dir`, confined by the kernel (`openat2` with `RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS`: absolute paths, `..`
-escapes and symbolic links are refused with ENOTCAPABLE). `ctk-c --run --dir DIR`
-runs a program on DIR (without it: an empty file system); `test/wasi-fs.test.ts` checks the refusals.
+`src/wasi.ts`, loaded from and saved to a directory by `src/memdir.ts`; it has no symbolic links), the native host a
+directory given with `--dir`, confined by the kernel (`openat2` with `RESOLVE_BENEATH | RESOLVE_NO_MAGICLINKS`:
+absolute paths and `..` escapes are refused with ENOTCAPABLE, and a symbolic link is followed only while what it names
+stays inside, as wasmtime does; a link the program makes may not name an absolute path). `ctk-c --run --dir DIR` runs
+a program on DIR (without it: an empty file system); `test/wasi-fs.test.ts` checks the refusals.
 
 On the ESP32-P4 itself, the firmware's runtime has WASI host functions too (`apps/wasm/p4/firmware/main/wasmrt.c`,
-`w wasi`; `apps/wasm/p4/host/wasi.ts`): the 14 library test programs, compiled by ctk-c and the RV32 backend, give
-the expected output and exit code on the board (CTK-008 scripts/21-board-wasi.ts). The firmware has no file
-calls yet: a program that reaches `fopen` imports `path_open` and does not link there.
+`w wasi`; `apps/wasm/p4/host/wasi.ts`): CTK-008 ran the old library's 14 test programs there, compiled by ctk-c and
+the RV32 backend (CTK-008 scripts/21-board-wasi.ts). The firmware has no file calls, and with wasi-libc a program that
+prints also imports `fd_fdstat_get`, `fd_seek` and `fd_close`, which it does not have yet: until it does (they can
+answer as a terminal would), ctk-c's hosted programs do not link there.
 
 ### Math accuracy
 
-The operations wasm has an instruction for (sqrt, fabs, floor, ceil, trunc, rint, nearbyint, fmin, fmax, copysign)
-are exact or correctly rounded; fmod, remainder, frexp, ldexp, modf, scalbn and nextafter are exact. The rest was
-measured by the ticket's `scripts/15-math-accuracy.ts`: 4000 arguments per function, spread over its domain, computed
-by ctk-c's library (natively) and by glibc, both compared with x87 long double references. Errors are in units in
-the last place of the double result; "correctly rounded" is the share of ctk-c's results equal to the reference
-rounded to double.
+The math functions are musl's (most of them FreeBSD's). The operations wasm has an instruction for (sqrt, fabs,
+floor, ceil, trunc, rint, nearbyint, fmin, fmax, copysign) are exact or correctly rounded. The rest was measured by
+CTK-018's `scripts/08-math-accuracy.ts` (with CTK-008's program): 4000 arguments per function, spread over its
+domain, computed by ctk-c's build (natively) and by glibc, both compared with x87 long double references. Errors are
+in units in the last place of the double result; "correctly rounded" is the share of ctk-c's results equal to the
+reference rounded to double. All 92,000 results of ctk-c's build equal those of clang's build of the same wasi-libc.
 
 | function | cases | ctk-c max ulp | ctk-c mean ulp | correctly rounded | glibc max ulp | glibc mean ulp |
 |---|---|---|---|---|---|---|
-| exp | 4000 | 0.534 | 0.2470 | 99.8% | 0.501 | 0.2469 |
-| exp2 | 4000 | 0.510 | 0.2509 | 99.7% | 0.503 | 0.2509 |
-| expm1 | 4000 | 0.565 | 0.2476 | 99.5% | 0.743 | 0.2589 |
-| log | 4000 | 0.500 | 0.2515 | 100.0% | 0.503 | 0.2515 |
-| log2 | 4000 | 0.500 | 0.1273 | 100.0% | 0.519 | 0.1274 |
-| log10 | 4000 | 0.500 | 0.2495 | 100.0% | 1.501 | 0.3079 |
-| log1p | 4000 | 1.497 | 0.3312 | 85.6% | 0.734 | 0.2575 |
-| pow | 4000 | 0.518 | 0.2524 | 99.8% | 0.502 | 0.2524 |
-| cbrt | 4000 | 0.500 | 0.2505 | 100.0% | 2.449 | 0.6392 |
-| hypot | 4000 | 0.825 | 0.2480 | 89.0% | 0.512 | 0.2282 |
-| sin | 4000 | 0.679 | 0.2486 | 98.7% | 0.504 | 0.2479 |
-| cos | 4000 | 0.624 | 0.2516 | 98.1% | 0.508 | 0.2506 |
-| tan | 4000 | 1.933 | 0.4021 | 68.1% | 0.515 | 0.2535 |
-| asin | 4000 | 2.772 | 0.4849 | 62.1% | 0.501 | 0.2527 |
-| acos | 4000 | 2.052 | 0.3287 | 81.2% | 0.505 | 0.2489 |
-| atan | 4000 | 1.090 | 0.1825 | 99.2% | 0.500 | 0.1799 |
-| atan2 | 4000 | 1.104 | 0.3216 | 83.0% | 0.503 | 0.2518 |
-| sinh | 4000 | 1.317 | 0.2753 | 92.7% | 1.507 | 0.3050 |
-| cosh | 4000 | 0.976 | 0.2757 | 92.0% | 0.976 | 0.2784 |
-| tanh | 4000 | 1.359 | 0.2728 | 96.5% | 1.728 | 0.2660 |
-| asinh | 4000 | 1.431 | 0.3127 | 81.9% | 0.983 | 0.3070 |
-| acosh | 4000 | 2.124 | 0.3797 | 73.6% | 1.343 | 0.3283 |
-| atanh | 4000 | 2.163 | 0.4011 | 72.3% | 1.375 | 0.3050 |
+| exp | 4000 | 0.501 | 0.2469 | 100.0% | 0.501 | 0.2469 |
+| exp2 | 4000 | 0.503 | 0.2509 | 99.9% | 0.503 | 0.2509 |
+| expm1 | 4000 | 0.743 | 0.2589 | 91.5% | 0.743 | 0.2589 |
+| log | 4000 | 0.503 | 0.2515 | 99.9% | 0.503 | 0.2515 |
+| log2 | 4000 | 0.519 | 0.1274 | 99.8% | 0.519 | 0.1274 |
+| log10 | 4000 | 0.602 | 0.2499 | 99.1% | 1.501 | 0.3079 |
+| log1p | 4000 | 0.734 | 0.2575 | 96.1% | 0.734 | 0.2575 |
+| pow | 4000 | 0.503 | 0.2524 | 99.9% | 0.502 | 0.2524 |
+| cbrt | 4000 | 0.665 | 0.2596 | 92.1% | 2.449 | 0.6398 |
+| hypot | 4000 | 0.814 | 0.2497 | 88.5% | 0.512 | 0.2282 |
+| sin | 4000 | 0.708 | 0.2496 | 97.2% | 0.504 | 0.2479 |
+| cos | 4000 | 0.689 | 0.2538 | 96.2% | 0.508 | 0.2507 |
+| tan | 4000 | 0.712 | 0.2574 | 96.2% | 0.515 | 0.2535 |
+| asin | 4000 | 0.748 | 0.2594 | 94.7% | 0.501 | 0.2527 |
+| acos | 4000 | 0.742 | 0.2590 | 92.2% | 0.505 | 0.2489 |
+| atan | 4000 | 0.606 | 0.1803 | 99.5% | 0.500 | 0.1800 |
+| atan2 | 4000 | 1.104 | 0.3181 | 83.7% | 0.503 | 0.2517 |
+| sinh | 4000 | 1.507 | 0.3104 | 82.1% | 1.507 | 0.3050 |
+| cosh | 4000 | 0.976 | 0.2770 | 91.5% | 0.976 | 0.2784 |
+| tanh | 4000 | 1.264 | 0.2620 | 97.8% | 1.728 | 0.2660 |
+| asinh | 4000 | 0.983 | 0.3075 | 82.4% | 0.983 | 0.3070 |
+| acosh | 4000 | 1.343 | 0.3283 | 79.3% | 1.343 | 0.3283 |
+| atanh | 4000 | 1.375 | 0.3049 | 82.2% | 1.375 | 0.3050 |
 
 ## How the compiler works
 
@@ -311,7 +374,8 @@ tokens) and branches to its function's *pad*, which returns. Each call to a func
 back. A function containing `setjmp` takes a token on entry; its `setjmp` stores the token, the site number and the
 stack pointer into the `jmp_buf`, and the rest of the setjmp's statement is a block that takes the setjmp's value as a
 parameter. Its pad, when the token is its own, restores the stack pointer and switches on the site to that block with
-the value. In `_start` the pad reports a longjmp whose setjmp is no longer active (stderr, exit 134).
+the value. In `_start` the pad reports a longjmp whose setjmp is no longer active (a message on stderr, then
+`abort`, which in wasi-libc traps: `wasm trap: unreachable`, exit 134).
 
 Which functions may unwind is decided on the whole program: those that call `longjmp`, call a function that may
 unwind, or make an indirect call whose signature some address-taken function that may unwind has. Only their calls
@@ -347,10 +411,12 @@ The front end (preprocessor, parser, sema) is plain code: the toolkit has no par
 
 ## Checking the output
 
-Two oracles: clang for the compiler, gcc + glibc for the library. The programs and benchmarks below compare
-ctk-c's modules with clang's (`--target=wasm32 -nostdlib`, linked by rust-lld), both run on apps/wasm's interpreter
-or both compiled by apps/wasm's x86-64 backend; the library's tests compare with what gcc and glibc print; and two
-outside corpora, c-testsuite and GCC's torture tests, check both.
+One oracle, clang. The programs and benchmarks below compare ctk-c's modules with clang's (`--target=wasm32
+-nostdlib`, linked by rust-lld), both run on apps/wasm's interpreter or both compiled by apps/wasm's x86-64 backend;
+the library's tests and the real-world programs compare with clang compiling the same programs against the same
+wasi-libc (the clang reference, `libc/reference.ts`: the pinned wasi-libc built by clang with its own CMake build, and
+compiler-rt 18.1.8's builtins, since clang's `long double` on wasm32 is binary128 in software); wasi-libc's own test
+list checks the library; and two outside corpora, c-testsuite and GCC's torture tests, check both.
 
 **Test programs** (`test/programs/*.c`): 12 programs that print through a small host (`putchar`, `print_int`,
 `print_double`, …, in `src/host.ts`), covering arithmetic and conversions, control flow (with goto and Duff's
@@ -483,25 +549,29 @@ and 1.027). All checksums equal the host's. ctk-c's module is the faster one for
 benchmark the model and the board agree within about 5%, except for fib with the peeling but before the change of
 argument order: 1.066 on the model, 1.132 on the board. With both, they agree again (0.971 and 0.970).
 
-**The C library's tests** (`test/libc/*.c`, 14 programs: printf, scanf, strtod, string, stdlib, malloc, stdio,
-files, math, exit status, builtins, regressions): their expected outputs are what the same program prints when gcc
-compiles it against glibc (`scripts/10-libc-expected.ts`), committed, so the tests need neither gcc nor clang. Each
-runs on all four engines (rv32emu since C3, `test/rv32emu.test.ts`); all agree with glibc byte for byte, including every `printf` of a double (one case is
-skipped: glibc 2.39 prints `%#.3g` of 999.5 as `1.e+03`, where C11 asks for `1.00e+03`, which ctk-c prints).
+**The C library's tests** (`test/libc/*.c`, 17 programs: printf, scanf, strtod, string, stdlib, malloc, stdio,
+files, math, time and locale, POSIX calls, exit status, builtins, regressions): their expected outputs are what the
+same program prints when clang compiles it against the same wasi-libc (the clang reference, `-O1 -fno-builtin`) and it
+runs natively (CTK-018's `scripts/07-libc-expected-wasi.ts`), committed, so the tests need neither gcc nor clang. Each
+runs on the three engines, and all agree with clang's build byte for byte but for one line, on purpose: the hexfloat
+`strtod` input above, where ctk-c's `long double` is `double` (the script writes ctk-c's line and says why). Until
+CTK-018 the expectations were gcc + glibc's (CTK-008's `scripts/10`); what changed with musl (`%a` of subnormals,
+`rand`'s sequence, ERANGE on underflow, error texts, `%5%`, `setlocale` of an unknown name, year 1's `%Y`) is recorded
+in CTK-018's `various/07-libc-expected-wasi.txt`.
 
-**clang + our library** (`scripts/14-libc-clang.ts`): clang 18 compiles the library's sources and the same 14
-programs for wasm32, rust-lld links them, and apps/wasm's interpreter runs them. 13 of the 14 give exactly what
-ctk-c's build and glibc give; the 14th differs in one line, `fmax(-0.0, 0.0)`, which clang folds at compile time to
--0 (C allows either sign); with `-fno-builtin` (clang calls the library) all 14 agree.
+**wasi-libc's own tests** (`libc/test.ts`, `npm run libc:test -w apps/c`; the gate's `libc-test/native`): the 120
+tests wasi-libc's CI builds and runs for wasm32-wasip1 (`libc/tests.json`: libc-test's functional tests and wasi-libc's
+own), compiled by ctk-c with wasi-libc and run natively; a test passes, as in that CI, when it exits with 0 and prints
+what it must. All 120 pass, as they do with clang.
 
 **c-testsuite** (`corpus/c-testsuite.ts`; 220 programs, read in place and compiled by ctk-c, never copied; a
 program passes when it exits with 0 and prints `N.c.expected`):
 
 | engine | pass | the others |
 |---|---:|---|
-| interpreter | 217 | 00040 (an 8-queens search: over the 120 s limit on the interpreter), and the two below |
-| native (x86-64) | 218 | 00207 declares a variable-length array; 00219 asks `_Generic` to tell `const int *` from `int *` (`const` is not part of ctk-c's types). Both are refused with an error. (00213, a label inside a statement expression, passes since CTK-015 phase 3.) |
-| rv32emu (RV32) | 218 | the same two |
+| interpreter | 217 | 00040 (an 8-queens search: over the 120 s limit on the interpreter), and the two below (before CTK-018; not run since: the slow engines run when asked for) |
+| native (x86-64) | 219 | 00219 asks `_Generic` to tell `const int *` from `int *` (`const` is not part of ctk-c's types), refused with an error. (00213, a label inside a statement expression, passes since CTK-015 phase 3; 00207, a variable length array, since CTK-018.) |
+| rv32emu (RV32) | 218 | 00207 and 00219 (before CTK-018; not run since) |
 
 **GCC's torture tests** (`corpus/gcc-torture.ts`; `gcc.c-torture/execute`, 1701 programs, read in place; a test
 passes when it exits with 0, and reports a wrong value by calling `abort`). Each test's DejaGnu directives are
@@ -510,20 +580,24 @@ evaluated for wasm32-unknown-wasi: 57 do not apply (they require trampolines, la
 
 | of the 1644 that apply | count |
 |---|---:|
-| pass on the interpreter | 1448 (and 7 stop with a `UBError`: below) |
-| pass natively (x86-64) | 1455 |
-| pass on rv32emu (RV32, C3) | 1455 (the same tests) |
-| wrong result (abort) or trap | 6, all explained below |
-| refused, unsupported feature | 172: inline assembly 69, vector types 43, `_Complex` 21, VLAs 17, nested functions 12, `scalar_storage_order` 5, `alias` 3, `__label__` 1, `__builtin_va_arg_pack` 1 |
-| other compile errors | 10: a file outside the directory (`../../gcc.dg/…`) 5, VLA parameters 2, a cast to a union 1, `__alignof__` of a function 1, `__builtin_types_compatible_p` on pointee qualifiers 1 (refused since C3) |
+| pass natively (x86-64) | 1518 (1455 before CTK-018, whose front end compiles variable length arrays, `_Complex` and the `asm` forms that need no assembler) |
+| pass on the interpreter | 1448 and 7 that stop with a `UBError` (below), before CTK-018; not run since (the slow engines run when asked for) |
+| pass on rv32emu (RV32, C3) | 1455, before CTK-018; not run since |
+| wrong result (abort) or trap, natively | 7, all explained below |
+| refused, unsupported feature | 97: vector types 43, inline assembly with instructions 21, nested functions 12, structs with variable length array members 8 (clang refuses them too), `scalar_storage_order` 5, complex integer types 6, `__label__` 1, `__builtin_va_arg_pack` 1 |
+| other compile errors | 21: GNU's `__real__` and `__imag__` operators 6, a file outside the directory (`../../gcc.dg/…`) 5, variable length array parameters 4, `tmpnam` 3 (fprintf-2, printf-2 and user-printf: wasi-libc declares it and does not define it, as WASI has no temporary directory; they passed with ctk-c's old library), a cast to a union 1, `__alignof__` of a function 1, `__builtin_types_compatible_p` on pointee qualifiers 1 (refused since C3) |
 | needs GCC's optimizer | 1 (medce-1 calls an undefined `link_error` that only dead code elimination removes) |
 
-The six failures: 20021127-1 defines its own `llabs` that aborts and relies on GCC computing `llabs` as a builtin
+The table's native counts are CTK-018's (`corpus/gcc-torture.ts --compile-only` for the refusals); a wrong result now
+ends with `wasm trap: unreachable`, which is wasi-libc's `abort`, and the runner counts it as an abort.
+
+The seven failures: 20021127-1 defines its own `llabs` that aborts and relies on GCC computing `llabs` as a builtin
 anyway; 20101011-1 divides by zero and expects the `SIGFPE` handler it installs to run, where wasm traps (`wasm trap:
-integer divide by zero`; C leaves the division undefined): it compiles since ctk-c's library has `signal.h` (CTK-011); bitfld-3, pr32244-1 and pr34971 compute with `unsigned long long : 40` bit-fields in 40 bits, as GCC does
+integer divide by zero`; C leaves the division undefined): it compiles since ctk-c's library has `signal.h` (CTK-011; wasi-libc's emulated signals since CTK-018); bitfld-3, bitfld-5 (which compiles since CTK-018 accepts its empty `asm`), pr32244-1 and pr34971 compute with `unsigned long long : 40` bit-fields in 40 bits, as GCC does
 (C leaves bit-field types other than int, unsigned and _Bool to the implementation; ctk-c computes in the declared
 type); pr67037 calls a function through a pointer of another type, which wasm's `call_indirect` refuses (`wasm trap:
-indirect call type mismatch`). The pass count stayed at 1455 with every C3 pass on.
+indirect call type mismatch`). clang computes the bit-fields as ctk-c does. The pass count stayed at 1455 with every C3
+pass on.
 
 Since CTK-015 phase 3 ctk-c states C's facts (signed arithmetic does not overflow, pointer arithmetic stays in its
 object), and mid's interpreter checks them. The tests whose DejaGnu options ask for `-fwrapv` or
@@ -547,7 +621,9 @@ gcc; ctk-c's build runs on interp and native (and rv32emu every tenth seed), and
 checksums differ from gcc's, and as `ub` when the interpreter reports a `UBError` (a wrong fact: the programs have no
 undefined behaviour). At CTK-015 phase 3's end, seeds 30000-30649: 650 generated, 536 compared, 0 differences, 0
 `UBError`s (114 discarded: gcc's build too slow, a sanitizer finding, ILP32). The one difference on the way was
-`#pragma pack`, which ctk-c ignored before.
+`#pragma pack`, which ctk-c ignored before. With wasi-libc (CTK-018, natively only, the user's default), seeds
+40000-40399: 400 generated, 341 compared, 0 differences, none refused or crashed (59 discarded: 42 slow, 16 sanitizer,
+1 ILP32).
 
 Wrong code these corpora found in ctk-c, all fixed with a regression test: a register-allocation failure in apps/wasm's
 backend on jumps that pass many spilled values, `va_arg` of structs, unsigned enums, falling off the end of a
@@ -571,7 +647,7 @@ npm test                                     # type check, the tests, and again 
 ```
 
 ```text
-ctk-c a.c b.c … -o prog.wasm   compile and link with the C library: a WASI command when one file defines main
+ctk-c a.c b.c … -o prog.wasm   compile and link with the C library (wasi-libc): a WASI command when one file defines main
 -nostdlib                      a freestanding module instead: undefined functions are imports from env, main is
                                exported
 
@@ -593,8 +669,8 @@ otherwise   the program as a Wasm binary, to -o FILE (default: the first file's 
 
 **Real-world C** ([`realworld/`](realworld), CTK-011): `node --conditions=ctk-source --stack-size=4000
 realworld/realworld.ts all` downloads the projects of `realworld/*/manifest.json` (pinned URLs and sha256) into
-`$CTK_THIRD_PARTY` (default `_third_party` beside the repository), builds them with ctk-c and with clang (the
-reference, run by the native engine), runs them on the native engine (`--engines interp,native,rv32emu` adds the
+`$CTK_THIRD_PARTY` (default `_third_party` beside the repository), builds them with ctk-c and with clang against the
+same wasi-libc (the clang reference, `libc/reference.ts`; its programs run by the native engine), runs them on the native engine (`--engines interp,native,rv32emu` adds the
 interpreter and the RV32 emulator, the slow engines: native only by default, the user's decision of 2026-12-07), each
 run in a fresh directory, and writes `out/realworld/report.md`. `--roundtrip` runs each program emitted as Wasm
 (`ctkc.rt.wasm`, through the structurizer) instead of its mid. On the interpreter a run that breaks one of ctk-c's
@@ -624,23 +700,25 @@ releases are built natively (the user's decision of 2026-12-06), in `$CTK_THIRD_
 | `src/link.ts` | several translation units as one program: the static linker's rules |
 | `src/index.ts` | the API: `compile(source, path, options)`, `compileProgram(files, options)` and `wasmBinary(program)` (node-free) |
 | `src/midfile.ts` | a lowered program in a file (mid's text format), for harnesses that compile in one process and run in others |
-| `src/host.ts`, `src/resolve.ts`, `src/cli.ts` | the test host, `#include` from files and the library's sources, the command line |
+| `src/host.ts`, `src/resolve.ts`, `src/cli.ts` | the test host, `#include` (and `#include_next`) from directories, the command line |
+| `src/archive.ts` | a C library as a static archive: a unit's definitions and uses, the members a program takes |
 | `src/wasi.ts`, `src/memdir.ts` | WASI preview1 for apps/wasm's interpreter (`runWasi`), its in-memory file system (`memFS`), and loading/saving it from a directory |
 | `realworld/` | the real-world harness: manifests and our port layers per project, fetch, build, run, report |
 | `src/native.ts`, `native/wasi-host.c` | the native engine: apps/wasm's x86-64 backend, and the WASI host it links with |
 | `src/rv32emu.ts` | the third engine: apps/wasm's RV32 backend on packages/rv32's emulator (optionally the P4 cycle model) |
 | `include/` | the freestanding headers: `stddef.h`, `stdint.h`, `stdbool.h`, `stdarg.h`, `limits.h`, `float.h`, `stdalign.h`, `stdnoreturn.h`, `iso646.h` |
-| `libc/include/`, `libc/src/` | the C library: its headers and its sources, compiled by ctk-c with every hosted program (and cached) |
-| `test/` | the tests; `test/programs/` the C1 programs and their expected outputs (clang's); `test/libc/` the library's test programs and their expected outputs (gcc + glibc's); `test/sjlj/` the setjmp/longjmp programs (clang's outputs, or hand-checked where C leaves the result undefined) |
+| `libc/` | the C library, wasi-libc: its pinned sources (`fetch.ts`), its members and how ctk-c compiles each (`members.json`, `members.ts`), its headers (`sysroot.ts`), the archive (`library.ts`), ctk-c's overlay (`overlay/`), the member check (`build.ts`), wasi-libc's test list (`tests.json`, `test.ts`), and the clang reference (`reference.ts`) |
+| `test/` | the tests; `test/programs/` the C1 programs and their expected outputs (clang's); `test/libc/` the library's test programs and their expected outputs (clang + wasi-libc's); `test/sjlj/` the setjmp/longjmp programs (clang's outputs, or hand-checked where C leaves the result undefined) |
 
 ## Known gaps
 
 Roughly in order of how much they limit what compiles:
 
-1. Variable-length arrays are refused (c-testsuite's 00207, 17 torture tests); so are `_Complex` (21 torture
-   tests), GCC's vector types (43) and nested functions (12), and inline assembly (69).
-2. No signals, no threads; `longjmp` cannot unwind through a host function (none calls back); one preopened
-   directory, no `dirent.h` yet (the hosts have `fd_readdir`), no `poll_oneoff`.
+1. GCC's vector types (43 torture tests), nested functions (12) and inline assembly (69) are refused. (Variable
+   length arrays and `_Complex`, refused before CTK-018, compile now; the counts in the tables above predate that.)
+2. No threads (WASI preview 1); signals are wasi-libc's emulation (`signal` and `raise` within the program); what
+   wasi-libc leaves out (`fork`, `exec*`, `pipe`, `wait`, `termios.h`, `tmpfile`, `dlopen`) is missing; `longjmp`
+   cannot unwind through a host function (none calls back); one preopened directory.
 3. `const` is not part of types (`volatile` and `restrict` are): assigning a const object is an error, but
    converting `const T *` to `T *` passes silently. `_Generic` skips associations qualified at the top level (they
    never match), and refuses to select between pointer types when qualifiers below the top level could decide it
@@ -656,6 +734,7 @@ Roughly in order of how much they limit what compiles:
 8. ctk-c has no optimizer of its own: what is optimized is mid's (CTK-015 phase 4 builds it out), and until then
    the code is the lowering's, with what apps/wasm's backends do (hoisting constants, vectorizing and unrolling
    loops, inlining on RV32, allocating registers). Address-taken scalars stay in memory.
-9. Some math functions are 2-3 ulps off at worst (asin, acos, acosh, atanh; see the table above).
+9. The math functions are musl's: within 1.5 ulps (sinh; atan2 1.1, acosh 1.3, atanh 1.4; see the table above),
+   where glibc's are within 0.5 for most.
 10. mid's interpreter checks `inbounds` only against the objects it knows (static objects named by `global.addr`,
     live stack slots), not inside heap blocks.

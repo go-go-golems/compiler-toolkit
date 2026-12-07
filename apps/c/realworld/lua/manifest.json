@@ -16,6 +16,9 @@
   }
  ],
  "root": "",
+ "include": [
+  "0/lua-5.4.9/src"
+ ],
  "programs": [
   {
    "name": "lua",
@@ -37,10 +40,11 @@
     "0/lua-5.4.9/src/llex.c",
     "0/lua-5.4.9/src/lmathlib.c",
     "0/lua-5.4.9/src/lmem.c",
-    "0/lua-5.4.9/src/loadlib.c",
+    "ours:loadlib-wasi.c",
     "0/lua-5.4.9/src/lobject.c",
     "0/lua-5.4.9/src/lopcodes.c",
-    "0/lua-5.4.9/src/loslib.c",
+    "ours:loslib-wasi.c",
+    "ours:../wasi/missing.c",
     "0/lua-5.4.9/src/lparser.c",
     "0/lua-5.4.9/src/lstate.c",
     "0/lua-5.4.9/src/lstring.c",
@@ -73,7 +77,7 @@
      "name": "suite",
      "args": [
       "-e",
-      "_port=true",
+      "_port=true; local setlocale = os.setlocale; os.setlocale = function (l, c) if l == nil or l == '' or l == 'C' or l == 'POSIX' then return setlocale(l, c) end return nil end",
       "all.lua"
      ],
      "files": [
@@ -103,7 +107,7 @@
      "name": "file-gc",
      "args": [
       "-e",
-      "_port=true _soft=true",
+      "_port=true _soft=true; local setlocale = os.setlocale; os.setlocale = function (l, c) if l == nil or l == '' or l == 'C' or l == 'POSIX' then return setlocale(l, c) end return nil end",
       "gc.lua"
      ],
      "files": [
@@ -132,7 +136,7 @@
      "name": "file-db",
      "args": [
       "-e",
-      "_port=true _soft=true",
+      "_port=true _soft=true; local setlocale = os.setlocale; os.setlocale = function (l, c) if l == nil or l == '' or l == 'C' or l == 'POSIX' then return setlocale(l, c) end return nil end",
       "db.lua"
      ],
      "files": [
@@ -161,7 +165,7 @@
      "name": "file-calls",
      "args": [
       "-e",
-      "_port=true _soft=true",
+      "_port=true _soft=true; local setlocale = os.setlocale; os.setlocale = function (l, c) if l == nil or l == '' or l == 'C' or l == 'POSIX' then return setlocale(l, c) end return nil end",
       "calls.lua"
      ],
      "files": [
@@ -190,7 +194,7 @@
      "name": "file-strings",
      "args": [
       "-e",
-      "_port=true _soft=true",
+      "_port=true _soft=true; local setlocale = os.setlocale; os.setlocale = function (l, c) if l == nil or l == '' or l == 'C' or l == 'POSIX' then return setlocale(l, c) end return nil end",
       "strings.lua"
      ],
      "files": [
@@ -219,7 +223,7 @@
      "name": "file-literals",
      "args": [
       "-e",
-      "_port=true _soft=true",
+      "_port=true _soft=true; local setlocale = os.setlocale; os.setlocale = function (l, c) if l == nil or l == '' or l == 'C' or l == 'POSIX' then return setlocale(l, c) end return nil end",
       "literals.lua"
      ],
      "files": [
@@ -248,7 +252,7 @@
      "name": "file-tpack",
      "args": [
       "-e",
-      "_port=true _soft=true",
+      "_port=true _soft=true; local setlocale = os.setlocale; os.setlocale = function (l, c) if l == nil or l == '' or l == 'C' or l == 'POSIX' then return setlocale(l, c) end return nil end",
       "tpack.lua"
      ],
      "files": [
@@ -277,7 +281,7 @@
      "name": "file-attrib",
      "args": [
       "-e",
-      "_port=true _soft=true",
+      "_port=true _soft=true; local setlocale = os.setlocale; os.setlocale = function (l, c) if l == nil or l == '' or l == 'C' or l == 'POSIX' then return setlocale(l, c) end return nil end",
       "attrib.lua"
      ],
      "files": [
@@ -306,7 +310,7 @@
      "name": "file-gengc",
      "args": [
       "-e",
-      "_port=true _soft=true",
+      "_port=true _soft=true; local setlocale = os.setlocale; os.setlocale = function (l, c) if l == nil or l == '' or l == 'C' or l == 'POSIX' then return setlocale(l, c) end return nil end",
       "gengc.lua"
      ],
      "files": [
@@ -335,7 +339,7 @@
      "name": "file-locals",
      "args": [
       "-e",
-      "_port=true _soft=true",
+      "_port=true _soft=true; local setlocale = os.setlocale; os.setlocale = function (l, c) if l == nil or l == '' or l == 'C' or l == 'POSIX' then return setlocale(l, c) end return nil end",
       "locals.lua"
      ],
      "files": [
@@ -364,7 +368,7 @@
      "name": "file-constructs",
      "args": [
       "-e",
-      "_port=true _soft=true",
+      "_port=true _soft=true; local setlocale = os.setlocale; os.setlocale = function (l, c) if l == nil or l == '' or l == 'C' or l == 'POSIX' then return setlocale(l, c) end return nil end",
       "constructs.lua"
      ],
      "files": [
@@ -393,7 +397,7 @@
      "name": "file-code",
      "args": [
       "-e",
-      "_port=true _soft=true",
+      "_port=true _soft=true; local setlocale = os.setlocale; os.setlocale = function (l, c) if l == nil or l == '' or l == 'C' or l == 'POSIX' then return setlocale(l, c) end return nil end",
       "code.lua"
      ],
      "files": [
@@ -422,7 +426,7 @@
      "name": "file-cstack",
      "args": [
       "-e",
-      "_port=true _soft=true",
+      "_port=true _soft=true; local setlocale = os.setlocale; os.setlocale = function (l, c) if l == nil or l == '' or l == 'C' or l == 'POSIX' then return setlocale(l, c) end return nil end",
       "cstack.lua"
      ],
      "files": [
@@ -451,7 +455,7 @@
      "name": "file-nextvar",
      "args": [
       "-e",
-      "_port=true _soft=true",
+      "_port=true _soft=true; local setlocale = os.setlocale; os.setlocale = function (l, c) if l == nil or l == '' or l == 'C' or l == 'POSIX' then return setlocale(l, c) end return nil end",
       "nextvar.lua"
      ],
      "files": [
@@ -480,7 +484,7 @@
      "name": "file-pm",
      "args": [
       "-e",
-      "_port=true _soft=true",
+      "_port=true _soft=true; local setlocale = os.setlocale; os.setlocale = function (l, c) if l == nil or l == '' or l == 'C' or l == 'POSIX' then return setlocale(l, c) end return nil end",
       "pm.lua"
      ],
      "files": [
@@ -509,7 +513,7 @@
      "name": "file-utf8",
      "args": [
       "-e",
-      "_port=true _soft=true",
+      "_port=true _soft=true; local setlocale = os.setlocale; os.setlocale = function (l, c) if l == nil or l == '' or l == 'C' or l == 'POSIX' then return setlocale(l, c) end return nil end",
       "utf8.lua"
      ],
      "files": [
@@ -538,7 +542,7 @@
      "name": "file-api",
      "args": [
       "-e",
-      "_port=true _soft=true",
+      "_port=true _soft=true; local setlocale = os.setlocale; os.setlocale = function (l, c) if l == nil or l == '' or l == 'C' or l == 'POSIX' then return setlocale(l, c) end return nil end",
       "api.lua"
      ],
      "files": [
@@ -567,7 +571,7 @@
      "name": "file-events",
      "args": [
       "-e",
-      "_port=true _soft=true",
+      "_port=true _soft=true; local setlocale = os.setlocale; os.setlocale = function (l, c) if l == nil or l == '' or l == 'C' or l == 'POSIX' then return setlocale(l, c) end return nil end",
       "events.lua"
      ],
      "files": [
@@ -596,7 +600,7 @@
      "name": "file-vararg",
      "args": [
       "-e",
-      "_port=true _soft=true",
+      "_port=true _soft=true; local setlocale = os.setlocale; os.setlocale = function (l, c) if l == nil or l == '' or l == 'C' or l == 'POSIX' then return setlocale(l, c) end return nil end",
       "vararg.lua"
      ],
      "files": [
@@ -625,7 +629,7 @@
      "name": "file-closure",
      "args": [
       "-e",
-      "_port=true _soft=true",
+      "_port=true _soft=true; local setlocale = os.setlocale; os.setlocale = function (l, c) if l == nil or l == '' or l == 'C' or l == 'POSIX' then return setlocale(l, c) end return nil end",
       "closure.lua"
      ],
      "files": [
@@ -654,7 +658,7 @@
      "name": "file-coroutine",
      "args": [
       "-e",
-      "_port=true _soft=true",
+      "_port=true _soft=true; local setlocale = os.setlocale; os.setlocale = function (l, c) if l == nil or l == '' or l == 'C' or l == 'POSIX' then return setlocale(l, c) end return nil end",
       "coroutine.lua"
      ],
      "files": [
@@ -683,7 +687,7 @@
      "name": "file-goto",
      "args": [
       "-e",
-      "_port=true _soft=true",
+      "_port=true _soft=true; local setlocale = os.setlocale; os.setlocale = function (l, c) if l == nil or l == '' or l == 'C' or l == 'POSIX' then return setlocale(l, c) end return nil end",
       "goto.lua"
      ],
      "files": [
@@ -712,7 +716,7 @@
      "name": "file-errors",
      "args": [
       "-e",
-      "_port=true _soft=true",
+      "_port=true _soft=true; local setlocale = os.setlocale; os.setlocale = function (l, c) if l == nil or l == '' or l == 'C' or l == 'POSIX' then return setlocale(l, c) end return nil end",
       "errors.lua"
      ],
      "files": [
@@ -741,7 +745,7 @@
      "name": "file-math",
      "args": [
       "-e",
-      "_port=true _soft=true",
+      "_port=true _soft=true; local setlocale = os.setlocale; os.setlocale = function (l, c) if l == nil or l == '' or l == 'C' or l == 'POSIX' then return setlocale(l, c) end return nil end",
       "math.lua"
      ],
      "files": [
@@ -770,7 +774,7 @@
      "name": "file-sort",
      "args": [
       "-e",
-      "_port=true _soft=true",
+      "_port=true _soft=true; local setlocale = os.setlocale; os.setlocale = function (l, c) if l == nil or l == '' or l == 'C' or l == 'POSIX' then return setlocale(l, c) end return nil end",
       "sort.lua"
      ],
      "files": [
@@ -799,7 +803,7 @@
      "name": "file-bitwise",
      "args": [
       "-e",
-      "_port=true _soft=true",
+      "_port=true _soft=true; local setlocale = os.setlocale; os.setlocale = function (l, c) if l == nil or l == '' or l == 'C' or l == 'POSIX' then return setlocale(l, c) end return nil end",
       "bitwise.lua"
      ],
      "files": [
@@ -828,7 +832,7 @@
      "name": "file-verybig",
      "args": [
       "-e",
-      "_port=true _soft=true",
+      "_port=true _soft=true; local setlocale = os.setlocale; os.setlocale = function (l, c) if l == nil or l == '' or l == 'C' or l == 'POSIX' then return setlocale(l, c) end return nil end",
       "verybig.lua"
      ],
      "files": [
@@ -857,7 +861,7 @@
      "name": "file-files",
      "args": [
       "-e",
-      "_port=true _soft=true",
+      "_port=true _soft=true; local setlocale = os.setlocale; os.setlocale = function (l, c) if l == nil or l == '' or l == 'C' or l == 'POSIX' then return setlocale(l, c) end return nil end",
       "files.lua"
      ],
      "files": [
@@ -905,10 +909,11 @@
     "0/lua-5.4.9/src/llex.c",
     "0/lua-5.4.9/src/lmathlib.c",
     "0/lua-5.4.9/src/lmem.c",
-    "0/lua-5.4.9/src/loadlib.c",
+    "ours:loadlib-wasi.c",
     "0/lua-5.4.9/src/lobject.c",
     "0/lua-5.4.9/src/lopcodes.c",
-    "0/lua-5.4.9/src/loslib.c",
+    "ours:loslib-wasi.c",
+    "ours:../wasi/missing.c",
     "0/lua-5.4.9/src/lparser.c",
     "0/lua-5.4.9/src/lstate.c",
     "0/lua-5.4.9/src/lstring.c",
@@ -928,7 +933,7 @@
      "name": "suite",
      "args": [
       "-e",
-      "_port=true",
+      "_port=true; local setlocale = os.setlocale; os.setlocale = function (l, c) if l == nil or l == '' or l == 'C' or l == 'POSIX' then return setlocale(l, c) end return nil end",
       "all.lua"
      ],
      "files": [
@@ -984,10 +989,11 @@
     "0/lua-5.4.9/src/llex.c",
     "0/lua-5.4.9/src/lmathlib.c",
     "0/lua-5.4.9/src/lmem.c",
-    "0/lua-5.4.9/src/loadlib.c",
+    "ours:loadlib-wasi.c",
     "0/lua-5.4.9/src/lobject.c",
     "0/lua-5.4.9/src/lopcodes.c",
-    "0/lua-5.4.9/src/loslib.c",
+    "ours:loslib-wasi.c",
+    "ours:../wasi/missing.c",
     "0/lua-5.4.9/src/lparser.c",
     "0/lua-5.4.9/src/lstate.c",
     "0/lua-5.4.9/src/lstring.c",
@@ -1113,6 +1119,12 @@
   "On the interpreter and rv32emu the suite runs file by file with _soft=true (the whole suite in one process takes hours there): from 2 s (gengc.lua) to 519 s (locals.lua) on the interpreter; the native engine runs all.lua whole, without _soft."
  ],
  "workarounds": [
+  {"what": "loadlib.c is compiled through ours:loadlib-wasi.c, whose fopen (readable()'s, the only one in loadlib.c) refuses an empty name with ENOENT", "why": "wasi-libc gives the *at calls \".\" for an empty relative path, so fopen(\"\") opens the current directory where POSIX's fails; package.searchpath's empty template would then be found (attrib.lua asserts that it is not)"},
+  {"what": "the test suite's runs start with -e code that makes os.setlocale answer nil for any locale but C, POSIX and the native one (\"\")", "why": "musl accepts any locale name and keeps the C locale's behaviour under it, so os.setlocale(\"pt_BR\") succeeds and literals.lua's test of a decimal comma, which runs when it does, fails; the answer is glibc's for a locale that is not installed. ctk-c's old library answered so itself"},
+  {
+   "what": "loslib.c is compiled through ours:loslib-wasi.c, which gives it Lua's own POSIX lua_tmpnam (mkstemp, with the template /lua_XXXXXX in the run's directory instead of /tmp) before including it; ours:../wasi/missing.c defines mkstemp and tmpfile (a new file in the run's directory, created with O_EXCL; tmpfile's unlinked at once) and system (no command processor: os.execute() is false, a command fails with ENOSYS)",
+   "why": "wasi-libc (ctk-c's C library since CTK-018, and the reference build's) leaves out tmpnam and L_tmpnam, and declares mkstemp and tmpfile without defining them: WASI has no temporary directory. os.tmpname is used by files.lua, api.lua and verybig.lua, and io.tmpfile and os.execute must link (system is declared and undefined too). LUA_USE_POSIX is not defined: it would also ask for popen"
+  },
   {
    "define": "LUA_USER_H=\"nothrow.h\" (program lua-nothrow only)",
    "what": "Lua's error handling without setjmp: a Lua error aborts (nothrow.h)",

@@ -1,13 +1,14 @@
 // index.ts — the toolkit: tk.ir, tk.fragment and tk.frag, tk.rules, tk.pass, tk.analysis, tk.seq / fixpoint / when /
-// choose, tk.lower, tk.attr, tk.graph and tk.view, tk.std (algorithms and passes), tk.lattice. The types an IR
-// carries (ValueOf, BuilderOfIR, …) are exported alongside, for annotations.
+// choose / ifChanged, tk.lower, tk.instrument / stage / instruments, tk.attr, tk.graph and tk.view, tk.std (algorithms
+// and passes), tk.lattice. The types an IR carries (ValueOf, BuilderOfIR, …) are exported alongside, for annotations.
 
 import { strict, checks, TkError } from './diag.ts';
 import { IR, Fragment } from './ir.ts';
 import type { Fn, GraphView } from './ir.ts';
 import { cfg, ssa, edges, machine, REGS } from './frag.ts';
 import { RuleSet } from './rules.ts';
-import { Pass, Analysis, seq, fixpoint, when, choose } from './pass.ts';
+import { Pass, Analysis, seq, fixpoint, when, choose, ifChanged } from './pass.ts';
+import { instrument, stage, trace, time, verify, skip, only, fuel } from './instrument.ts';
 import { Lowering } from './lower.ts';
 import { attr } from './data.ts';
 import { StageGraph } from './stages.ts';
@@ -37,6 +38,13 @@ const tkObject = {
   fixpoint,
   when,
   choose,
+  ifChanged,
+  /** run f with instruments installed: hooks before and after every pass, rule set, lowering and stage (scoped) */
+  instrument,
+  /** run f as a named stage of a compiler that is no pass (parsing, a lowering by hand): its actor, and a step instruments see */
+  stage,
+  /** the built-in instruments */
+  instruments: named('tk.instruments', { trace, time, verify, skip, only, fuel }),
   /** a lowering from one IR to another */
   lower: <F extends Shape, T extends Shape>(from: IR<F>, to: IR<T>, name?: string): Lowering<F, T> =>
     new Lowering(from, to, name),
@@ -59,6 +67,7 @@ export type { GraphView, Loc, LogEvent, SideTable, Diff } from './ir.ts';
 export type { Pass, Analysis, Combinator } from './pass.ts';
 export type { RuleSet, Rule, Bindings, Pattern } from './rules.ts';
 export type { Lowering, LowerCase } from './lower.ts';
+export type { Instrument, PassEvent, PassDone, StepKind, TraceStep, TraceOptions, TraceInstrument, PassTime, TimeInstrument, FuelInstrument } from './instrument.ts';
 export type { StageGraph } from './stages.ts';
 export type { Dominators, Loop, Loops, DepthFirst } from './std/graph.ts';
 export type { Problem, Solution } from './std/dataflow.ts';

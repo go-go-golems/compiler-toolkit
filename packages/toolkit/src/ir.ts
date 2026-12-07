@@ -1031,13 +1031,15 @@ export class Module<S extends Shape = any> {
     if (!this.ir.hasBlocks) throw new TypeError(`${this.ir.name} has no blocks: .use(tk.frag.cfg) to define functions`);
     if (this._fns.has(name)) throw new TypeError(`module already has a function '${name}'`);
     const f = new Fn<S>(this, name, this.ir, false);
-    withBy('build', () => {
+    // built by the pass, lowering or stage running (a front end's lowering under tk.stage), else by 'build'
+    const by = currentBy() === 'user' ? 'build' : currentBy();
+    withBy(by, () => {
       f.entry = f.addBlock(opts.entry ?? 'entry');
       f.params = params.map((p, i) => {
         const v = f._create(this.ir.ops.get('param')!, [], { index: i }, { id: opts.ids?.[i] });
         return p === null ? v : v.named(p);
       });
-      if (body) body(makeBuilder(this.ir, f, f.entry, { by: 'build' }), ...f.params);
+      if (body) body(makeBuilder(this.ir, f, f.entry, { by }), ...f.params);
     });
     this._fns.set(name, f);
     return f;

@@ -800,3 +800,117 @@ apps/c's README for the new library.
 
 ### Technical details
 - Logs: `_third_party/ctk018-work/gate/affected-1.log`, `cmake-uu.log`, `tort/results.json`, `s3-{plain,checks}.log`.
+
+## Step 9: The second gate: Lua's and QuickJS's ports; the corpus minimums; Csmith's script
+
+The second affected gate (after CMake and the VLA fix) passed every suite but four: Lua and QuickJS, on both their
+real-world suites. Every run of each failed, ctk-c's and the reference's. Both had used parts of the old library
+that wasi-libc leaves out, and wasi-libc's `<setjmp.h>` stopped the reference. Their port layers now supply what is
+missing, for both compilers, each piece listed in its manifest. The corpus minimums are raised to the new native
+counts. CTK-011's Csmith script is adapted, and its campaign runs on uu.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** L4: the real-world ladder at its counts.
+**Inferred user intent:** the new library must not lose a rung.
+**Commit (code):** 43133df — "ctk-c realworld: Lua's and QuickJS's WASI ports for wasi-libc; the reference includes
+<setjmp.h> (CTK-018 L4)"; 4fc8e76 (VLA scopes walked only where there is a VLA); 9342b81 (docs); d534688 — "gate:
+c-testsuite 219 and torture 1518 natively; Csmith's script on wasi-libc (CTK-018 L4)"
+
+### What I did
+- **Second affected gate** (`affected-2.log`, run wasi-libc-20261207-072020-2392): `FAIL: 31 jobs on uu, bling, 79
+  records, 433816 passed, 9314 skipped, 8 failing verdicts; 8 min 56 s`.
+  - Passing:
+    - test/apps/c 194 in both modes; c-testsuite native 219; torture native 1518 (the VLA fix: +2); libc-test 120.
+    - spec, bench and test/apps/wasm on uu and bling.
+    - cjson 22/22, coremark 5/5, embench 19/19 (ref 19), sqlite 4 (ref 5), zlib 7/7: each at its minimum, and the same
+      again in the round-trip suites.
+  - Failing: lua and quickjs, native and round-trip, 0 runs passing on either side.
+- **The reference and `<setjmp.h>`.** wasi-libc's header is `#error Setjmp/longjmp support requires Exception
+  handling support … compile with -mllvm -wasm-enable-sjlj` unless `__wasm_exception_handling__` is defined.
+  - QuickJS's dtoa.c and Lua's ldo.c include it. Before, the reference used ctk-c's own header.
+  - `-mllvm -wasm-enable-sjlj` alone lets clang 18 compile it. For a file that only includes it, the code is the same
+    as with the macro defined by hand (`llvm-objdump -d`, compared).
+  - It is now in the reference's cflags. Lua's `lua` and `lua-T` (which call setjmp) now build, but don't load on
+    apps/wasm (`malformed section id`: the exception tag section). Their reference runs fail as before.
+- **QuickJS** (ours:quickjs-libc-wasi.c, ours:wasi/termios.h, ours:wasi/sys/wait.h).
+  - clang `-fsyntax-only` over quickjs-libc.c against wasi-libc listed everything missing at once: popen/pclose,
+    termios and `struct winsize`/`TIOCGWINSZ`, `sys/wait.h`, fork, execve, setuid, setgid, kill.
+  - The dlopen family is declared but its library isn't linked.
+  - All are stubs failing as POSIX allows; kill of the process itself raises.
+- **Temporary files** (realworld/wasi/missing.c, both projects).
+  - wasi-libc declares `mkstemp`, `tmpfile`, `tmpnam` and `system` but defines none (there is no `temp/` member, and
+    none is in `defined-symbols.txt`).
+  - ctk-c's link: `include/stdio.h:153:7: error: undefined reference to 'tmpfile'`; the reference's: `rust-lld: error:
+    … undefined symbol: tmpfile`. Lua then also gave `undefined reference to 'system'`.
+  - `mkstemp` makes the file with `O_EXCL` in the run's directory, the name a counter. `tmpfile` is `mkstemp`, `unlink`,
+    `fdopen("w+")`. `system(NULL)` is 0 (no shell), and with a command `system` fails with ENOSYS.
+- **Lua.**
+  - `loslib.c:172:13: error: use of undeclared identifier 'L_tmpnam'`: compiled through ours:loslib-wasi.c, with Lua's
+    own POSIX `lua_tmpnam` and the template `/lua_XXXXXX`.
+  - The reference: `call to undeclared function 'mkstemp'`, because Lua's `-std=c99` hides it. The wrapper declares it.
+  - The suite's first run: `literals.lua:298: assertion failed!`. musl's `setlocale("pt_BR")` succeeds (as scripts/07
+    recorded), so the decimal-comma test runs and fails. The suite's runs now start with `-e` code that makes
+    `os.setlocale` answer nil for any locale but C, POSIX and "", which is glibc's answer for a missing locale. The
+    file-by-file runs of the slow engines get it too.
+  - Then `attrib.lua:33: assertion failed!`. `fopen("")` opens the current directory: wasi-libc gives the *at calls
+    `"."` for an empty relative path (`libc-bottom-half/sources/preopens.c:301`). Checked with a C program on both
+    hosts: `fopen("") opened errno 0`. package.searchpath's empty template was found. loadlib.c is now compiled through
+    ours:loadlib-wasi.c, whose `fopen` refuses an empty name with ENOENT (its only fopen).
+  - Then `final OK !!!` for lua and lua-T.
+- Locally, natively, with the reference: QuickJS 8/8 (ref 8/8); Lua 8/8 (ref 5/35, the 30 being lua and lua-T, as
+  before). apps/c 194 of 194.
+- **Corpus minimums** (suites.ts): c-testsuite native 219; torture native 1518. The slow engines' minimums are not
+  changed: they were not run.
+  - `corpus/gcc-torture.ts --compile-only` locally gave the README's new refusal table: 97 unsupported, 21 other, 1
+    needs GCC's optimizer.
+  - Six "other" are GNU's `__real__`/`__imag__` (refused before as `_Complex`).
+  - Three are new library gaps: fprintf-2, printf-2 and user-printf `undefined reference to 'tmpnam'`. They passed
+    with the old library; clang + wasi-libc can't link them either.
+- **Csmith.** CTK-011's `scripts/40-csmith.ts` imported `libcSources`, `LIBC_DIR` and `fileResolver`'s `hosted`, all
+  gone. It now uses `hosted([runtimeDir])`, and its ILP32 arbiter is the clang reference.
+  - I changed another ticket's script because the campaign is the gate's Csmith check and has no other home. Its header
+    and the commit say so.
+  - A 3-seed laptop smoke run: `3 generated, 1 discarded, 2 agreed, 0 differed`.
+  - scripts/10 copies the tree to `~/ctk-uu/libc` and starts seeds 40000–40399 natively, 4 jobs (remote PID 473657).
+- **L5 started.**
+  - The "before" timing is `tools/bench/uu.sh libc-before libc-programs-before --workloads programs --rounds 5`, from a
+    detached worktree at b6ffacb in `_third_party/ctk018-work/before`. It runs on the reserved CPU, beside Csmith on
+    the throughput CPUs.
+  - scripts/11 measures build time and size (hello in fresh processes, hello with an empty `$CTK_THIRD_PARTY`, the
+    harness's SQLite build) on either tree.
+
+### Why
+- The ports belong to the projects, not the library. wasi-libc is what wasi-sdk users get, and a port that works with
+  clang + wasi-libc works with ctk-c + wasi-libc. ctk-c's library stays wasi-libc plus the five overlay files.
+
+### What worked
+- clang's `-fsyntax-only -ferror-limit=200` with empty placeholder headers listed a whole port's needs in one pass.
+
+### What didn't work
+- My first `mkstemp`-based plan assumed wasi-libc has `mkstemp`; it only declares it.
+
+### What I learned
+- wasi-libc's empty-path behaviour (`fopen("")` succeeds) differs from POSIX, and a wasi-sdk build of Lua's suite
+  under wasmtime would hit the same assertion.
+
+### What was tricky to build
+- Keeping the two compilers' builds equal: every port file is in the manifest's source list or include path, which
+  both builds use.
+
+### What warrants a second pair of eyes
+- The `-e` setlocale override in Lua's suite runs: a test-environment workaround, recorded in the manifest's
+  workarounds with its reason.
+- loadlib-wasi.c's `#define fopen`: it works because loadlib.c has one fopen, readable()'s.
+
+### What should be done in the future
+- Csmith's results; the full gate once; the "after" timing and scripts/11 on uu (scripts/12); the README's timing.
+
+### Code review instructions
+- apps/c/realworld/{wasi/missing.c, lua/loslib-wasi.c, lua/loadlib-wasi.c, quickjs/quickjs-libc-wasi.c,
+  quickjs/wasi/*}, the two manifests' sources and workarounds.
+- `node --conditions=ctk-source --stack-size=4000 realworld/realworld.ts all quickjs lua --engines native --offline`
+  from apps/c.
+
+### Technical details
+- Logs: `_third_party/ctk018-work/rw/{all,all2,lua}.log`, `tortc/results.json`, `gate/affected-2.log`.

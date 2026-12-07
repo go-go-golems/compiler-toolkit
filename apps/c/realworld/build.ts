@@ -44,6 +44,7 @@ export interface BuildOut {
 export interface FlagOptions {
   wrapv?: boolean;
   wrapvPointer?: boolean;
+  gcRoots?: boolean | string[];
 }
 
 /**
@@ -56,11 +57,19 @@ const SHARED_FLAGS: Record<string, { ctkc: (o: FlagOptions) => void; clang: stri
   '-fwrapv-pointer': { ctkc: o => void (o.wrapvPointer = true), clang: [] },
 };
 
+/**
+ * -fgc-roots[=F,G] (ctk-c's; MicroPython's conservative GC): clang has no such mode, so the reference build gets nothing
+ * and keeps its values in Wasm locals, which a collection cannot see (CTK-024's design doc, §3)
+ */
+const gcRootsFlag = (f: string): { ctkc: (o: FlagOptions) => void; clang: string[] } | null =>
+  f === '-fgc-roots' ? { ctkc: o => void (o.gcRoots = true), clang: [] } : f.startsWith('-fgc-roots=') ? { ctkc: o => void (o.gcRoots = f.slice(11).split(',').filter(Boolean)), clang: [] } : null;
+const sharedFlag = (f: string) => (Object.hasOwn(SHARED_FLAGS, f) ? SHARED_FLAGS[f] : gcRootsFlag(f));
+
 /** -I directories, -D definitions and the shared flags of a program: its own first (-I) or last (-D, flags), then the
    manifest's */
 export function flags(p: Project, prog: ProgramSpec): { include: string[]; defines: Record<string, string>; shared: string[] } {
   const shared = [...(p.m.flags ?? []), ...(prog.flags ?? [])];
-  for (const f of shared) if (!Object.hasOwn(SHARED_FLAGS, f)) throw new Error(`${p.m.name}: flag ${f} is not one of ${Object.keys(SHARED_FLAGS).join(', ')}`);
+  for (const f of shared) if (!sharedFlag(f)) throw new Error(`${p.m.name}: flag ${f} is not one of ${Object.keys(SHARED_FLAGS).join(', ')}, -fgc-roots[=F,G]`);
   return {
     include: [...(prog.include ?? []), ...(p.m.include ?? [])].map(i => pathOf(p, i)),
     defines: { ...(p.m.defines ?? {}), ...(prog.defines ?? {}) },
@@ -71,13 +80,13 @@ export function flags(p: Project, prog: ProgramSpec): { include: string[]; defin
 /** ctk-c's options for the shared flags */
 export function sharedOptions(shared: string[]): FlagOptions {
   const o: FlagOptions = {};
-  for (const f of shared) SHARED_FLAGS[f].ctkc(o);
+  for (const f of shared) sharedFlag(f)!.ctkc(o);
   return o;
 }
 
 /** clang's flags for the shared flags (the reference build) */
 export function clangFlags(shared: string[]): string[] {
-  return shared.flatMap(f => SHARED_FLAGS[f].clang);
+  return shared.flatMap(f => sharedFlag(f)!.clang);
 }
 
 /** build with ctk-c into `out` (a program in mid, midfile.ts) */

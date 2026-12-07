@@ -133,6 +133,15 @@ test('failure classes of compile errors', () => {
   assert.equal(classifyCompileError("a.c:1:1: error: expected ';'"), 'compile error');
 });
 
+test('judge: stdoutEquals (a stdoutFile, MicroPython\'s .exp) wants all of stdout', () => {
+  const raw = (stdout: string) => ({ code: 0, signal: null, timedOut: false, stdout: Buffer.from(stdout), stderr: Buffer.from(''), ms: 1 });
+  const run = { name: 'r', check: { exit: 0, stdoutFile: 'tests/a.py.exp', stdoutEquals: 'a\nb\n' } };
+  assert.equal(judge(run, raw('a\nb\n'), '/nonexistent', null).status, 'pass');
+  const v = judge(run, raw('a\nb\nc\n'), '/nonexistent', null);
+  assert.equal(v.status, 'fail');
+  assert.match(v.detail!, /^stdout differs from tests\/a\.py\.exp/);
+});
+
 test('judge: stderrEmpty fails a run that wrote to stderr, whatever its exit code', () => {
   const raw = (stderr: string) => ({ code: 0, signal: null, timedOut: false, stdout: Buffer.from('ok\n'), stderr: Buffer.from(stderr), ms: 1 });
   const run = { name: 'r', check: { exit: 0, stderrEmpty: true } };

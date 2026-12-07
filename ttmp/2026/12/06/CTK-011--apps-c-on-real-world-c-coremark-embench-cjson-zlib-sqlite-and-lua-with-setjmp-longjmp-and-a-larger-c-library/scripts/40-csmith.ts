@@ -26,6 +26,8 @@
 // CTK-018 (2026-12-07): ctk-c's C library is wasi-libc, and the API this script used for the old one is gone; the
 // programs now build with libc/library.ts's hosted(), and the ILP32 arbiter is clang with the same wasi-libc (the clang
 // reference, libc/reference.ts) instead of clang with the old library's sources. Nothing else changed.
+//
+// CTK-024 (2026-12-07): CTK_CSMITH_GC_ROOTS=1 compiles the programs with -fgc-roots (EXTRA below).
 
 import { execFile, execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, writeSync } from 'node:fs';
@@ -55,6 +57,12 @@ const NODE = [process.execPath, '--conditions=ctk-source', '--stack-size=4000'];
  * reason (none at the moment: see the diary, 04-diary-fuzz.md, for what each default generates and how ctk-c fares).
  */
 export const CSMITH_OPTS: string[] = [];
+
+/**
+ * CTK_CSMITH_GC_ROOTS=1 (CTK-024): compile with -fgc-roots (every call keeps its live values in the frame), so the
+ * programs check that the pass changes no program's meaning. The child processes inherit it.
+ */
+const EXTRA = process.env['CTK_CSMITH_GC_ROOTS'] === '1' ? { gcRoots: true as const } : {};
 
 const argv = process.argv.slice(2);
 const has = (f: string) => argv.includes(f);
@@ -103,7 +111,7 @@ function prepare(dir: string): void {
   const t0 = Date.now();
   let out: Record<string, unknown>;
   try {
-    const r = compileProgram([{ path: file, text: decodeSource(readFileSync(file)) }], hosted([runtimeDir]));
+    const r = compileProgram([{ path: file, text: decodeSource(readFileSync(file)) }], { ...hosted([runtimeDir]), ...EXTRA });
     writeProgram(join(dir, 'ctk.mid'), r.program);
     out = { ok: true, ms: Date.now() - t0, values: r.program.ir.size };
   } catch (e) {
@@ -409,7 +417,7 @@ async function reproduce(seed: number): Promise<void> {
 async function one(file: string, engine: string): Promise<void> {
   let prog: MidProgram;
   try {
-    prog = compileProgram([{ path: file, text: decodeSource(readFileSync(file)) }], hosted([runtimeDir])).program;
+    prog = compileProgram([{ path: file, text: decodeSource(readFileSync(file)) }], { ...hosted([runtimeDir]), ...EXTRA }).program;
   } catch (e) {
     process.stderr.write(`${e instanceof CError ? 'refused' : 'crashed'}: ${String((e as Error).message).split('\n')[0]}\n`);
     process.exitCode = 3;

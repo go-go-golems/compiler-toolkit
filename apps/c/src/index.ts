@@ -16,7 +16,7 @@ import type { Token } from './front/lex.ts';
 import { link } from './link/link.ts';
 import type { LinkInput } from './link/link.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
-import { optimizeMid, removeDeadFunctions, verifyMid } from '@go-go-golems/ctk-mid';
+import { keepGcRoots, optimizeMid, removeDeadFunctions, verifyMid } from '@go-go-golems/ctk-mid';
 import { emitModule, encode } from '@go-go-golems/ctk-backend/wasm';
 import type { MidProgram } from './lower/lower.ts';
 import { selectMembers } from './link/archive.ts';
@@ -55,6 +55,12 @@ export interface CompileOptions {
   optimizeSkip?: string[];
   /** for bisecting a miscompile: run the per-function passes only on the functions lo..hi-1 (optimizeMid's `functions`) */
   optimizeFunctions?: [number, number];
+  /**
+   * -fgc-roots[=f,g]: roots for a conservative GC that scans the shadow stack (MicroPython's): before every call that
+   * may reach one of the named collector functions (true: before every call), the values live across it are stored into
+   * the caller's frame (@go-go-golems/ctk-mid's keepGcRoots, after the optimizer). Off by default.
+   */
+  gcRoots?: boolean | string[];
   /**
    * the C library, an archive (archive.ts; libc/library.ts's wasiLibc() is wasi-libc), linked with the program the way
    * a static linker takes an archive's members (hosted: `__STDC_HOSTED__` is 1, an undefined function is an error, a
@@ -157,6 +163,10 @@ export function compileProgram(inputs: SourceFile[], opts: CompileOptions = {}):
     });
     // the functions every call of which was inlined, and the others nothing reaches
     removeDeadFunctions(program.module, program.ir);
+    if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
+  }
+  if (opts.gcRoots) {
+    keepGcRoots(program.ir, { collectors: opts.gcRoots === true ? [] : opts.gcRoots });
     if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
   }
   const first = users[0];

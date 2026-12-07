@@ -47,7 +47,7 @@ const TESTS: TestSpec[] = [
   // CTK-018: wasi-libc (tests of the archive, GNU C, the hosts with wasi-libc; the realworld test's reference); PR #16's
   // review (the compiler runs without node); CTK-019: Doom's SDL2 host (skipped without SDL2) and its V8 test; CTK-015 phase 4b: 2;
   // CTK-023: 3 (a function-like -D; manifest patches; a resumable decoder through the structurizer, natively)
-  { ws: 'apps/c', expect: { 'checks-off': at(202), 'checks-on': at(202) }, jobs: 4, minutes: 3, data: [WASI_LIBC, COMPILER_RT] },
+  { ws: 'apps/c', expect: { 'checks-off': at(212), 'checks-on': at(212) }, jobs: 4, minutes: 3, data: [WASI_LIBC, COMPILER_RT] },
   { ws: 'apps/query', expect: { 'checks-off': at(36), 'checks-on': at(4) } },
   { ws: 'apps/tensor', expect: { 'checks-on': at(31) }, minutes: 0.5 },
   { ws: 'apps/typed', expect: { 'checks-off': at(35) } },
@@ -246,6 +246,10 @@ const REALWORLD: Record<string, { minutes?: Record<string, number>; expect?: Rec
   doom: { minutes: { native: 1 }, expect: { native: 8, ref: 9 } },
   embench: { minutes: { native: 0.2, interp: 0.6, rv32emu: 0.5 }, expect: { interp: 19, native: 19, rv32emu: 19, ref: 19 } },
   lua: { minutes: { native: 0.6, interp: 28, rv32emu: 11 }, expect: { interp: 33, native: 8, rv32emu: 33, ref: 5 } },
+  // CTK-024: the release's .exp tests the gcc build passes (197, and hello) as built, and (190, and hello) with a
+  // collection before every allocation (micropython-gcstress, -fgc-roots' stress test); 2 of each fail (wasi-libc's
+  // working directory). micropython-nothrow's 2 runs are the only ones the reference build runs (clang's setjmp)
+  micropython: { minutes: { native: 8 }, expect: { native: 387, ref: 2 } },
   quickjs: { minutes: { native: 0.4, interp: 15, rv32emu: 20 }, expect: { interp: 8, native: 8, rv32emu: 8, ref: 8 } },
   sqlite: { minutes: { native: 1, interp: 6, rv32emu: 7 }, expect: { interp: 3, native: 4, rv32emu: 4, ref: 5 } },
   zlib: { minutes: { native: 0.4, interp: 1.2, rv32emu: 0.6 }, expect: { interp: 6, native: 7, rv32emu: 6, ref: 7 } },

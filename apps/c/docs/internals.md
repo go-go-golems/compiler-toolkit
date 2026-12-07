@@ -131,6 +131,24 @@ library's `setjmp.h` and `longjmp` are ctk-c's own, in `libc/overlay`. Design, c
 [CTK-011's reference](../../../ttmp/2026/12/06/CTK-011--apps-c-on-real-world-c-coremark-embench-cjson-zlib-sqlite-and-lua-with-setjmp-longjmp-and-a-larger-c-library/reference/01-setjmp-and-longjmp-in-ctk-c.md)
 and CTK-015's design doc, §4.6. Where `setjmp` may appear: [the language page](language.md#setjmp-and-longjmp).
 
+## GC roots (`-fgc-roots`)
+
+A conservative garbage collector that scans the stack (MicroPython's, Boehm's) cannot see a value in a Wasm local or a
+register; only addressable locals are on the shadow stack. With `-fgc-roots=F,G` (or `-fgc-roots`: every call)
+ctk-c runs mid's `keepGcRoots` (`packages/mid/src/opt/gcroots.ts`) after the optimizer: before each call that may
+reach a collector `F` (a direct call whose callee reaches it through the call graph, every indirect call, never an
+import), the values live across the call that may hold a pointer (`ptr`, `i32`, `i64`; not constants, static or frame
+addresses) are stored, volatile, into a slot area of a frame the pass enters around the whole function; the words a
+call does not use are cleared, so no older pointer keeps a dead object alive. A collection runs inside `F` while every
+frame is suspended at such a call, so every value a frame still needs is in memory the scan covers. Nothing is
+reloaded: the collector must not move objects.
+
+The scan's contract: from the collector's frame up to a top recorded in a function that holds nothing across its call
+into the program (the pass's frame lies above the function's own locals); a word that points into an object counts
+(the optimizer may keep only an interior pointer). MicroPython's port (`realworld/micropython/port/gccollect.c`) does
+both. Tests: `test/gcroots.test.ts` (a collector over the shadow stack that fails without the pass, a stale-root check,
+an inlined callee's frame). Design: CTK-024's design doc, §3.
+
 ## After the lowering
 
 ctk-c has no optimization passes of its own; optimization is mid's, shared with every front end. `compileProgram`

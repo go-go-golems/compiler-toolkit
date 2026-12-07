@@ -680,7 +680,8 @@ function transform(fn: Fn<any>, p: Plan): AnyBlock {
   const args = (jump.edges as EdgeOf[])[0].args;
   const params = H.params as V[];
   const entering = new Map<V, V>(params.map((q, i) => [q, args[i]]));
-  const bp = fn.builder(jump) as unknown as AnyBuilder;
+  let bp = fn.builder(jump) as unknown as AnyBuilder;
+  let jumped = false;
   const B = (b: AnyBuilder) => b as any;
   // values of the loop computed before it: invariant parameters are their entering values
   const hoisted = new Map<V, V>();
@@ -714,12 +715,28 @@ function transform(fn: Fn<any>, p: Plan): AnyBlock {
     // the iterations that certainly continue: (n - init - 1) / S, all of them when the test is lt and n > init (lt_u,
     // lt_s: no value up to n wraps), or ne (each sum (k + 1)·S up to that count is in [1, n - init - 1], so it is not
     // n - init modulo 2^32); the vector part takes a multiple of F·IL of them
+    // At least MIN_VECTOR_TRIPS vector iterations: n - init - 1 >= MIN·F·IL·S, for lt as a 64-bit difference of the
+    // operands extended as the test reads them (so n <= init fails it), for ne as the u32 difference.
     const n = num(hoist(p.n!));
-    const q = sub(bp, sub(bp, n, init), 1);
+    const qOf = (b: AnyBuilder) => sub(b, sub(b, n, init), 1);
+    let q: NV | null = null;
+    const least = MIN_VECTOR_TRIPS * per * S;
+    if (p.rel === 'ne') ok = B(bp)['i32.ge_u'](val(bp, (q = qOf(bp))), i32(bp, least));
+    else {
+      const ext = p.rel === 'lt_s' ? 'i64.extend_i32_s' : 'i64.extend_i32_u';
+      const d = B(bp)['i64.sub'](B(bp)[ext](val(bp, n)), B(bp)[ext](val(bp, init)));
+      ok = B(bp)['i64.gt_s'](d, i64(bp, least));
+    }
+    // a loop that runs too few times for the vector loop (fannkuch's copies of 10 elements) branches to the scalar loop
+    // on the count alone; the bounds and overlap tests are a block of their own after it
+    const PT = fn.addBlock(`${H.name}.vtest`, { after: H });
+    bp.br(ok!, PT.to(), H.to(...args));
+    jump.erase();
+    jumped = true;
+    bp = fn.builder(PT) as unknown as AnyBuilder;
+    ok = null;
+    q ??= qOf(bp);
     Tv = typeof q === 'number' ? (q >>> (log2(S) + log2(per))) | 0 : B(bp)['i32.shr_u'](q, i32(bp, log2(S) + log2(per)));
-    ok = B(bp)['i32.ge_u'](val(bp, Tv), i32(bp, MIN_VECTOR_TRIPS));
-    if (p.rel === 'lt_u') ok = and(ok, B(bp)['i32.gt_u'](val(bp, n), val(bp, init)));
-    if (p.rel === 'lt_s') ok = and(ok, B(bp)['i32.gt_s'](val(bp, n), val(bp, init)));
   }
   const KS = mul(bp, Tv, per * S);
   // the test: every stream in bounds, and the streams that may meet apart
@@ -764,7 +781,7 @@ function transform(fn: Fn<any>, p: Plan): AnyBlock {
   const VX = p.T === null || p.rem ? fn.addBlock(`${H.name}.vrem`, { after: VH }) : null;
   // (a loop without accesses and with an exact count needs no test)
   bp.br(ok ?? i32(bp, 1), VP.to(), H.to(...args));
-  jump.erase();
+  if (!jumped) jump.erase();
 
   // before the vector loop: splats, the carried packs' first values (the last lane is the one read), and the
   // reductions' accumulators (the entering value in lane 0, the identity elsewhere)

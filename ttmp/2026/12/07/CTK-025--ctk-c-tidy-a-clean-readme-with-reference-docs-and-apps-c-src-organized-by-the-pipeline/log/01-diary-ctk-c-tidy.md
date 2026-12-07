@@ -314,3 +314,87 @@ everywhere; the full table is `various/gate-affected-9dffe63.md`.
 
 ### Remaining requirements and next action
 - One `npm run gate -- full` on the final tree.
+
+## Step 6: The repository's framing (an addition from the coordinator)
+
+While the full gate ran, the coordinator added a task to this docs-and-cleanup branch: fix the monorepo's top-level
+framing, which still presented RV32 and the ESP32-P4 as the aim. The root README now opens with the goal and shows
+how the parts serve it; its stale rows are corrected against the code; AGENTS.md states the goal; two package
+descriptions follow. Committed as 2cf0ccf.
+
+### Prompt Context
+**User prompt (verbatim):** "the whol e project btw doesn't aim at rv32, that's a left over. [...] The goal of the
+project is a powerful compiler toolkit that can support many not just traditional compiler setups (different languages
+frontends and binary backends), but make it easy to iterate on different optimizations or different IRs or different
+new compiler architectures." (relayed by the coordinator, with the ellipsis in brackets as relayed)
+**Assistant interpretation:** Root README opens with that goal and how the monorepo's parts show it; fix stale table
+rows against the code; check AGENTS.md, packages/toolkit/README.md and package.json descriptions for RV32/P4-as-aim
+framing; leave technical P4 content alone; commit separately quoting the user.
+**Inferred user intent:** The repository should introduce itself as what it is now: a toolkit for building and
+iterating on many kinds of compiler.
+**Commit (code):** 2cf0ccf — "The repository's framing: a toolkit for many kinds of compiler and for iterating on them; RV32 is one backend"
+
+### What I did
+- README.md: a goal paragraph, then front ends / shared IR / backends / tools for iterating, each with links.
+- Checked each claim: only apps/c and apps/wasm import `@go-go-golems/ctk-mid`/`ctk-backend` (apps/typed and apps/gb
+  depend on the toolkit only: Typed has its own IR and RV32 images, gb its own SSA IR); `optimizeMid` is in
+  `packages/mid/src/opt/pipeline.ts`; the gate's realworld suites run natively by default (`tiers: ALL`, Step 5 ran them).
+- Rows fixed: apps/c ("built as wasm trees" → lowered to mid, mid's optimizer, packages/backend); packages/mid ("C and
+  Typed in CTK-015's later phases" → C and WebAssembly today, Typed has its own IR; holds the optimizer);
+  packages/backend (RV32 images "for the ESP32-P4" → they also run there); tools/gate ("the real-world ladder on
+  request" → natively by default, slow engines on request); apps/gb described as a binary translator; tools/bench
+  timed on uu.
+- AGENTS.md: a goal paragraph before the layout. `package.json` (root) and `packages/backend/package.json`
+  descriptions. packages/toolkit/README.md's opening has no RV32 framing (its rv32 mentions are an example IR and
+  QuickJS on the P4: technical), so unchanged.
+
+### Why
+- Kept apps/gb's, packages/rv32's and apps/typed's P4/RV32 descriptions: those are what those parts are.
+
+### What worked
+- N/A beyond the above; documentation only.
+
+### What didn't work
+- N/A.
+
+### What I learned
+- Of the six front ends, two (C, WebAssembly) share mid today; the README says so rather than implying all do.
+
+### What was tricky to build
+- N/A.
+
+### What warrants a second pair of eyes
+- The wording "beyond the traditional arrangement" in AGENTS.md paraphrases the user; the verbatim quote is here and
+  in the commit message.
+
+### What should be done in the future
+- When Typed or another front end lowers to mid, update the README's "shared IR" bullet.
+
+### Code review instructions
+- `git show 2cf0ccf`.
+
+### Technical details
+- The full gate (Step 7) runs on 45ed44d; 2cf0ccf and cc6b271 (the README diagram) change only Markdown and package
+  descriptions.
+
+## Step 7: The full gate
+
+One `npm run gate -- full` on the branch's tree at 45ed44d (every code change of this ticket): PASS on uu and bling,
+43 jobs, 97 records, 434,200 passed, 10 min 11 s. Native engines only (the default). The record is
+`various/gate-full-45ed44d.md`. The two later commits, cc6b271 (the README diagram) and 2cf0ccf (the repository's
+framing), change only Markdown and package.json descriptions.
+
+### Evidence and commits
+- `npm run -s gate -- full --md /tmp/ctk025/gate-full.md` →
+  `gate full: PASS: 43 jobs on uu, bling, 97 records, 434200 passed, 9316 skipped; 10 min 11 s; tree b6eb5bf0a417 (HEAD 45ed44d)`,
+  run `c-tidy-20261207-161100-ee2c`.
+- Commits of the ticket: 4001000 (moves), d43c934 (const.ts, walk), fa5f779 (index.ts without midfile), 9dffe63
+  (README and docs), 4c93b49 and 45ed44d (ticket, diary), cc6b271 (diagram), 2cf0ccf (framing), and this entry's.
+
+### Noteworthy decisions or failures
+- None failed.
+
+### Remaining requirements and next action
+- Not pushed, no PR (as briefed). After CTK-023 and CTK-024 merge: the class splits in the design doc. Expect a small
+  conflict in `apps/c/src/index.ts`'s import block with CTK-024 (`keepGcRoots`), and CTK-024's `lower.ts` setjmp edit
+  to follow the rename to `src/lower/lower.ts`.

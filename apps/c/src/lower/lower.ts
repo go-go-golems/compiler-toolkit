@@ -39,15 +39,15 @@
 import type { AnyBuilder, AnyValue, Block as TkBlock, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { Mid, SsaBuilder, WASM2 } from '@go-go-golems/ctk-mid';
 import type { Features, FuncType, MidIR, MidType, ModuleMeta, ParamFacts, ValType, WasmModule } from '@go-go-golems/ctk-mid';
-import { fail } from './diag.ts';
-import type { Pos } from './diag.ts';
-import { constValue } from './sema.ts';
-import type { ConstVal } from './sema.ts';
-import { T, alignOf, signBit, complexPart, intOf, isComplex, isFloat, isInteger, isVolatile, runtimeSized, sizeOf, wasmType } from './types.ts';
-import type { CType, Field } from './types.ts';
-import type { InitItem, StrLit, Sym, TExpr, TFunc, TStmt, TUnit } from './tast.ts';
-import { single } from './link.ts';
-import type { Program } from './link.ts';
+import { fail } from '../diag.ts';
+import type { Pos } from '../diag.ts';
+import { constValue } from '../sema/sema.ts';
+import type { ConstVal } from '../sema/sema.ts';
+import { T, alignOf, signBit, complexPart, intOf, isComplex, isFloat, isInteger, isVolatile, runtimeSized, sizeOf, wasmType } from '../sema/types.ts';
+import type { CType, Field } from '../sema/types.ts';
+import type { InitItem, StrLit, Sym, TExpr, TFunc, TStmt, TUnit } from '../sema/tast.ts';
+import { single } from '../link/link.ts';
+import type { Program } from '../link/link.ts';
 
 type Value = AnyValue;
 type Block = TkBlock<any>;

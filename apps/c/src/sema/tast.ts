@@ -3,7 +3,7 @@
 // `decay` turns an array or a function into a pointer, `addr` takes an address); every implicit conversion is a `cast`.
 // Symbols carry what codegen fills in later (`cg`).
 
-import type { Pos } from './diag.ts';
+import type { Pos } from '../diag.ts';
 import type { CType, Field } from './types.ts';
 
 export interface FnAttrs {

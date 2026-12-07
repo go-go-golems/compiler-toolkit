@@ -1,4 +1,4 @@
-// libc/library.ts — wasi-libc as ctk-c's C library: a Library (src/archive.ts) over
+// libc/library.ts — wasi-libc as ctk-c's C library: a Library (src/link/archive.ts) over
 //   - ctk-c's overlay (libc/overlay/src: setjmp and longjmp, the overflow helper, Annex G's complex products and
 //     quotients), first, so that it wins over any member of the same name;
 //   - the members of the archives a program links by default, in order: `c-printscan-long-double` (musl's printf and
@@ -11,7 +11,7 @@
 //   - `crt1-command` as the start file of every program with main;
 // with the sysroot's headers (libc/sysroot.ts) after the overlay's (libc/overlay/include) on the system include path.
 //
-// The archive's index (src/archive.ts: what each member defines and uses) takes the front end of every member, some
+// The archive's index (src/link/archive.ts: what each member defines and uses) takes the front end of every member, some
 // seconds; it is kept on disk, in a directory ctk-c-libc-<key>/ beside the headers, where <key> is a hash of all it
 // depends on (by their paths relative to the package, so the key does not depend on where ctk-c is): the pinned
 // release's name, the member list, the overlay, and ctk-c's front end (src/, include/, libc/*.ts). The directory is
@@ -22,14 +22,14 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { preprocess, decodeSource } from '../src/pp.ts';
-import type { IncludeResolver } from '../src/pp.ts';
-import { parse } from '../src/parse.ts';
-import { analyze } from '../src/sema.ts';
-import { unitSymbols } from '../src/archive.ts';
-import type { Library, MemberIndex } from '../src/archive.ts';
-import type { TUnit } from '../src/tast.ts';
-import { fileResolver, INCLUDE_DIR, searchDirs } from '../src/resolve.ts';
+import { preprocess, decodeSource } from '../src/front/pp.ts';
+import type { IncludeResolver } from '../src/front/pp.ts';
+import { parse } from '../src/front/parse.ts';
+import { analyze } from '../src/sema/sema.ts';
+import { unitSymbols } from '../src/link/archive.ts';
+import type { Library, MemberIndex } from '../src/link/archive.ts';
+import type { TUnit } from '../src/sema/tast.ts';
+import { fileResolver, INCLUDE_DIR, searchDirs } from '../src/front/resolve.ts';
 import { libcSourceDir, SHIPPED, thirdParty, WASI_LIBC } from './fetch.ts';
 import { EXCLUDED, LIBC_BUILD_DIR, memberDefines, memberList, memberResolver } from './members.ts';
 import type { MemberSpec } from './members.ts';

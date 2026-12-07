@@ -25,18 +25,19 @@ import { existsSync, fstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wr
 import { tmpdir } from 'node:os';
 import { join, resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fileResolver } from './resolve.ts';
+import { fileResolver } from './front/resolve.ts';
 import { wasiLibc } from '../libc/library.ts';
-import { memFS, runWasi } from './wasi.ts';
-import { loadDir, saveDir } from './memdir.ts';
-import type { WasiOptions } from './wasi.ts';
-import { runRv32Emu } from './rv32emu.ts';
-import { buildWasiHost, compileNative } from './native.ts';
+import { runWasi } from './run/interp.ts';
+import { memFS } from './run/wasi-host.ts';
+import { loadDir, saveDir } from './run/memdir.ts';
+import type { WasiOptions } from './run/wasi-host.ts';
+import { runRv32Emu } from './run/rv32emu.ts';
+import { buildWasiHost, compileNative } from './run/native.ts';
 import { compileProgram, optimizerBisection, preprocessOnly, wasmBinary, CError } from './index.ts';
 import type { CompileOptions } from './index.ts';
-import { decodeSource, preprocess } from './pp.ts';
-import { run } from './host.ts';
-import { typeStr } from './types.ts';
+import { decodeSource, preprocess } from './front/pp.ts';
+import { run } from './run/test-host.ts';
+import { typeStr } from './sema/types.ts';
 
 function main(argv0: string[]): number {
   let argv = argv0;

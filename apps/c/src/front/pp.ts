@@ -11,8 +11,8 @@
 //
 // Files reach the preprocessor through a resolver the host passes in, so this module uses no node APIs.
 
-import { CError, fail } from './diag.ts';
-import type { Pos } from './diag.ts';
+import { CError, fail } from '../diag.ts';
+import type { Pos } from '../diag.ts';
 import { lex, relexOne, spell } from './lex.ts';
 import type { Token } from './lex.ts';
 

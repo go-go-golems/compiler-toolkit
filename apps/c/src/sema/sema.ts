@@ -5,11 +5,11 @@
 // (offset, type, expression) items, and records what codegen needs to choose storage and control flow: which locals
 // have their address taken, and which functions need the basic-block scheme (goto, or a switch with nested cases).
 
-import { CError, fail } from './diag.ts';
-import type { Pos } from './diag.ts';
+import { CError, fail } from '../diag.ts';
+import type { Pos } from '../diag.ts';
 import type {
   Attr, Decl, DeclPart, DeclSpec, Declarator, Designator, Expr, External, FuncDef, Init, Quals, Stmt, TypeName, TypeSpec,
-} from './ast.ts';
+} from '../front/ast.ts';
 import {
   PTRDIFF_T, SIZE_T, T, WCHAR_T, alignOf, arrayOf, complexOf, complexPart, isComplex, runtimeSized, vlaOf, commonType, compatible, composite, findField, intOf, isArith,
   isComplete, isFloat, isFunc, isInteger, isPtr, isScalar, isVoid, layout, newEnum, newStruct, promote, ptr, sizeOf,

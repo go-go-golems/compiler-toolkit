@@ -29,7 +29,7 @@ import { join, resolve } from 'node:path';
 import { crc32 } from 'node:zlib';
 import { compileRv32Mid } from '@go-go-golems/ctk-backend/rv32';
 import { loadProject } from '../manifest.ts';
-import { readProgram } from '../../src/midfile.ts';
+import { readProgram } from '../../src/run/midfile.ts';
 import { buildDoom, DEFAULT_OUT } from './build.ts';
 import { Port } from '../../../wasm/p4/host/serial.ts';
 import { WASI_FUNCS } from '../../../wasm/p4/host/wasi.ts';

@@ -372,3 +372,82 @@ V8 is a fourth, independent engine at little cost, and it is the browser's engin
 
 ### Technical details
 - Times per run (native, v8): 2.4-7 s and 4-10 s, including copying the 28.8 MB WAD into the run's directory.
+
+## Step 5: D3 — the playable layer, and Doom in the browser at 35 tics/s
+
+One module for every host: `doomgeneric_ctk.c` implements the six DG functions as calls of host functions in the
+import module `ctk_dg` (init, draw_frame, sleep_ms, ticks_ms, get_key, set_title) and exports `doom_start`/`doom_tick`
+for a host that may not block, plus `doom_frame` and `doom_state` for tests. `build.ts` compiles the manifest's program
+`doom` with this layer in place of the headless one. The page runs ctk-c's module on the browser's WebAssembly with the
+same WASI host as the interpreter (`wasi-host.ts`, served type-stripped), the WAD in its MemFS, a canvas and the
+keyboard. Checked with Playwright: E1M1 at 35.0 tics/s, keys move, turn and fire, the menu opens, a timedemo runs to
+Doom's `timed` line.
+
+### Prompt Context
+**User prompt (verbatim):** (see Step 1)
+**Assistant interpretation:** D3: the browser host, verified with Playwright, not published.
+**Inferred user intent:** Doom playable in a browser, from ctk-c's output.
+**Commit (code):** see the commit after this entry
+
+### What I did
+- `apps/c/realworld/doom/doomgeneric_ctk.c`: the `ctk_dg` imports (`__attribute__((import_module("ctk_dg"),
+  import_name(…)))`), the same two exit functions as the headless layer; `doom_start()` reads its arguments with
+  WASI's `args_sizes_get`/`args_get` (as crt1.c does) and calls `doomgeneric_Create`; `doom_tick()` runs Doom's loop
+  once when `I_GetTime()` moved (else returns 0 at once); `doom_frame()` once whatever the clock; `doom_state(i)`:
+  gametic, gamestate, the player's x, y, angle, health. `main` loops forever, for blocking hosts.
+- `apps/c/realworld/doom/build.ts`: `buildDoom(out, ['wasm'|'native'])` → `apps/c/out/doom/doom.{mid,wasm,so}`. ctk-c
+  66471 lines in about 3 s; `doom.wasm` 377,921 bytes. Imports: `ctk_dg.*` and 16 WASI functions; exports `memory`,
+  `__heap_base`, `doom_start`, `doom_tick`, `doom_frame`, `doom_state`, `_start`.
+- `apps/c/realworld/doom/web/`: `serve.ts` (node `http`, 127.0.0.1:8019, serves only the page, `doom.js`,
+  `wasi-host.js` = `stripTypeScriptTypes(wasi-host.ts)`, `doom.wasm`, and the two WADs from the harness's extraction),
+  `index.html`, `doom.js` (canvas 320×200 shown at 4:3, keys → doomkeys.h codes, `requestAnimationFrame` →
+  `doom_tick`, URL options `iwad`, `warp`, `skill`, `timedemo`, `args`).
+- Playwright (MCP browser), the function now in `scripts/04-browser-check.js`:
+  - title screen: the attract demo plays, 35.0 tics/s (`various/browser-title-demo.png`);
+  - `?iwad=freedoom1.wad&warp=1+1&skill=3`: at gametic 71 the player is at x −27262976 (−416.0); ArrowUp held 1 s →
+    x −10176468; ArrowLeft 0.5 s → angle 0 → 608174080; Control 0.3 s → ammo 50 → 49 (screenshot); 35.0 tics/s;
+    Escape → the menu (`various/browser-e1m1-moved-menu.png`: start, after moving and firing, the menu);
+  - `?iwad=freedoom2.wad&timedemo=demo1`: `timed 2664 gametics in 156 realtics (597.692322 fps)`, 2703 frames in 3267
+    ms of the page's loop (827 frames/s; laptop, headless Chromium: indicative, not a benchmark).
+
+### Why
+- `doom_tick` instead of an asyncified `_start`: a browser may not block, and Doom's loop has no state to keep between
+  ticks but its globals.
+
+### What worked
+- Everything above, first time; the same WASI host on four engines now.
+
+### What didn't work
+- The first timedemo reported `exited: 4294967295`: proc_exit's code arrives unsigned; the page now shows `code & 255`
+  (255), as a process's exit status would be.
+- Rerunning the whole check with the assertions (scripts/04-browser-check.js) failed to start:
+  `Error: Browser is already in use for /home/manuel/.cache/ms-playwright-mcp/mcp-chrome-b04f4f1, use --isolated to
+  run multiple instances of the same browser` — the shared Playwright browser was taken by another session after my
+  runs; I did not close it. The checks it asserts are the ones that passed above, run without the asserts.
+- A screenshot to the scratchpad was refused (`File access denied … is outside allowed roots`); screenshots go to
+  `.playwright-mcp/` of the main repository, and are copied into `various/`.
+
+### What I learned
+- Doom's `timed` realtics count from `G_DoPlayDemo`, which runs inside `doom_start` (D_DoomLoop's first TryRunTics),
+  so they include `I_InitGraphics` and the page's 50 ms pause: 156 realtics (4.46 s) against 3.27 s of frames. The
+  page's frames per second is the better number.
+
+### What was tricky to build
+- Key repeat: the page drops `keydown` with `e.repeat`, so a held key is one press and one release, as Doom wants.
+- A key pressed and released within one tic does nothing in Doom (both events are processed before the tic's command
+  is built); the test holds keys for 300-1000 ms.
+
+### What warrants a second pair of eyes
+- `serve.ts` serves fixed paths only (no directory traversal possible); it binds 127.0.0.1.
+
+### What should be done in the future
+- Sound (`ctk_dg` has no audio import yet) and the mouse: optional, later.
+
+### Code review instructions
+- `apps/c/realworld/doom/doomgeneric_ctk.c`, `build.ts`, `web/serve.ts`, `web/doom.js`.
+- Play: `node --conditions=ctk-source --stack-size=4000 apps/c/realworld/doom/web/serve.ts`, then open
+  http://127.0.0.1:8019/ (freedoom1), `?iwad=freedoom2.wad`, `?warp=1+1&skill=3`.
+
+### Technical details
+- ctk_dg ABI: `init(i32 w, i32 h)`, `draw_frame(i32 ptr, i32 w, i32 h)` (XRGB8888 words), `sleep_ms(i32)`,
+  `ticks_ms() -> i32`, `get_key() -> i32` ((pressed << 8) | doomkey, or −1), `set_title(i32 ptr, i32 len)`.

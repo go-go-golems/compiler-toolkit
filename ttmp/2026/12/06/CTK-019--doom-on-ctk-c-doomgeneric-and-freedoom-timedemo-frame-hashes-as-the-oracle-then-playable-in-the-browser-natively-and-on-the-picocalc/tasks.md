@@ -16,10 +16,10 @@
 - [x] Frame digests equal the reference's on every engine
 
 ## D3 — browser
-- [ ] Playable layer `doomgeneric_ctk.c` with the ctk_dg imports, doom_start/doom_tick exports
+- [x] Playable layer `doomgeneric_ctk.c` with the ctk_dg imports, doom_start/doom_tick exports
 - [x] src/wasi-host.ts split from wasi.ts (node-free host for the page), jsImports
-- [ ] Page + node static server (127.0.0.1, types stripped)
-- [ ] Playwright: screenshot, keys change state, ~35 tics/s
+- [x] Page + node static server (127.0.0.1, types stripped)
+- [x] Playwright: screenshot, keys change state, ~35 tics/s
 
 ## D4 — native
 - [ ] wasi-host.c hook for extra imports; ctkc-doom with SDL2

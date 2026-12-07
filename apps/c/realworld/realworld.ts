@@ -11,7 +11,7 @@
 //
 // A program's `workload` (its timed run) is timed by tools/bench (bench.ts run --workloads programs), not here.
 //
-//   --engines interp,native,rv32emu   the engines (default: all three)
+//   --engines interp,native,rv32emu   the engines (default: native only)
 //   --jobs N           child processes at a time (default 4, at most 4)
 //   --work DIR         builds, run directories, results.json and report.md (default apps/c/out/realworld)
 //   --no-reference     no reference build (no clang or rust-lld needed; checks that need it are skipped)

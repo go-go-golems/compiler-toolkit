@@ -55,6 +55,9 @@ export interface Suite {
   tiers: Tier[];
   /** only when named (`--with NAME` or the suite's name): too slow for every full run */
   optIn?: boolean;
+  /** the engine it runs programs on (`interp`, `native`, `rv32emu`): the interpreter's and the RV32 emulator's run only
+   * when asked for (`--engines`, or the suite's exact name in `--suites`); native only by default (`select.ts`) */
+  engine?: string;
 }
 
 export interface Host {

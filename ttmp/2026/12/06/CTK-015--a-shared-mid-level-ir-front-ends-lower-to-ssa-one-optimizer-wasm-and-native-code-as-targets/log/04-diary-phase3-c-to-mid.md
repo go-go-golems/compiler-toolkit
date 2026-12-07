@@ -939,3 +939,55 @@ it is not carried around loops"
 
 ### Technical details
 - Script: `node --conditions=ctk-source --stack-size=4000 ttmp/…/scripts/15-rv32-functions.ts TREE FILE --names luaV_execute`.
+
+## Step 13: The final tree's checks (843edd1): AArch64, Csmith, timing, the gates and the ladder
+
+The declaration fix changes what ctk-c emits, and the merge brought phase 2's backend changes, so every check runs
+again on 843edd1 (later commits are diary only). The db09b12 ladder had to finish first: its child runners load
+`~/ctk-uu/mid3/apps/c/realworld/run.ts` for each run, and `gates.sh ci` would replace node_modules under them, so the
+gate copy `mid3` is synced only after it ends.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1 (the gates on the final tree) and Step 11 (the combined report).
+**Assistant interpretation:** re-gate the final tree everywhere: uu, bling, Csmith, the ladder, timing.
+**Inferred user intent:** the combined PR's numbers are the final tree's.
+**Commit (code):** 843edd1 (tree under test)
+
+### What I did
+- bling, `06-a64-suite.sh` on 843edd1 (scratchpad `a64-5`): `ok npm-test: ℹ pass 262 ℹ fail 0 ℹ pass 262 ℹ fail 0`;
+  spec-plain and spec-checked `v1: 18830 passed, 0 failed` / `v2: 52811 passed, 0 failed`; bench-check `check: 169 of
+  169 cells equal clang's results (13 workloads × 13 builds)` — the 13 builds include phase 2's `-rt` ones, so
+  `ctkc-rt` (ctk-c's Wasm output, compiled for AArch64) agrees on every kernel.
+- Csmith on 843edd1 in the copy `mid3-cs` (synced; nohup): seeds 30650–31049, 4 jobs, RV32 every 10th, work
+  `~/ctk-uu/mid3-csmith3`.
+- Kernel timing on 843edd1: `OUT=scratchpad/t/bench tools/bench/uu.sh mid3-bench mid3-final-kernels --builds
+  clang,ours,ctkc --extra ctkc-main=/home/manuel/ctk-uu/mid3-main-bench/ctkc --rounds 3`.
+- Locally, c-testsuite on the interpreter (`12-c-testsuite.ts --engines interp --jobs 4`), an early look at the
+  declaration fix before uu's corpora.
+- The db09b12 ladder finished (`~/ctk-uu/mid3-rw.out`: `== done 23:20:34`, "all gates passed"; report
+  `~/ctk-uu/gates/mid3/realworld/report.md`): CoreMark interp 0/5, native 5/5, rv32emu 5/5; Embench interp 16/19,
+  native 19/19, rv32emu 19/19; cJSON 22/22 ×3; zlib interp 6/6, native 7/7, rv32emu 6/6; SQLite 3/3, 4/4, 4/4; Lua
+  33/33, 8/8, 33/33; QuickJS 8/8 ×3. The reference's failures are the known ones (`__multi3`, `__extenddftf2`,
+  `__builtin_setjmp is not supported`). The gate passed only because the realworld stage checks the campaign's exit.
+- The eight interpreter failures were UBErrors (`stderr`: `UBError: i32.store: operand 1 is poison`, `i32.load:
+  operand 0 is poison`), reported as "wrong output … exit 1". To find the poison's source I patched facts.ts locally
+  (not committed; restored from a copy) to throw where an `nsw` op or an `inbounds` `ptr.add` makes poison:
+  - CoreMark (`run.ts --child interp …/coremark-2k-validation/ctkc.mid … coremark`): `DBG ptr.add inbounds 71663 +
+    221`, with the stack object 69668-71668 (CoreMark's 2000-byte data block) the one it is in: core_state.c:73,
+    `p+=step` in `while (p < (memblock+blksize))`, steps past the end of the block (step = calc_func's `dtype |= dtype
+    << 4`, 0xDD). C11 6.5.6p8; UBSan does not check it.
+  - Embench crc32, huffbench, wikisort: support/beebsc.c:43, `seed = (seed * 1103515245L + 12345) & ((1UL << 31) -
+    1);` with a 32-bit long. The same with `int` under gcc's UBSan: `rand32.c:4:37: runtime error: signed integer
+    overflow: 12345 * 1103515245 cannot be represented in type 'int'`.
+- The ladder now reports a UBError as its own class, `undefined behaviour` (classify.ts; the child catches UBError,
+  writes `UBError: …` and exits 70, as CTK-008's corpus runner does; run.ts's `ending` classifies it). Test "the
+  interpreter's UBError is its own class": rand_beebs's line, judged `undefined behaviour`, detail `UBError:
+  i32.store: operand 1 is poison`. Locally `realworld.ts all embench --programs crc32,nbody --engines interp,native`
+  → `| Embench-IoT | 1.0 | 2 | 1/2 (1 undefined behaviour) | 2/2 |`. README, "Real-world C", names both causes.
+- Kernel timing of 843edd1 (`scratchpad/t/bench/mid3-final-kernels.md`; CPU 15, clock 3787–3795 MHz, other reserved
+  CPUs at most 3.2 % busy), geometric means relative to clang: ours 1.126, ctkc 1.613, ctkc-main 1.174. ctkc/main
+  per kernel: fib 1.83/1.18, sieve 1.99/1.51, matmul 1.80/1.40, nbody 1.29/1.20, mandelbrot 1.06/1.06, fannkuch
+  1.13/1.08, sha256 3.02/1.13, chacha20 4.54/1.33, crc32 1.00/1.00, quicksort 1.14/0.99, xorshift64 1.02/1.00,
+  jacobi2d 2.73/1.56, binary_trees 1.13/1.01. Same as db09b12's (1.623): the declaration fix does not touch them.
+- Local c-testsuite on the interpreter with the fix: `interp: 217 pass {"pass":217,"timeout":1,"compile error":2}`
+  (00040 timeout; 00207, 00219 refused), as before.

@@ -104,6 +104,8 @@ export interface Lowered extends MidProgram {
    * program's code, the only places such an address can come from (mid's optimizer, OptOptions.wholeProgram)
    */
   addressedInData: Set<string>;
+  /** the functions in the table (their indices), the only ones an indirect call can reach */
+  tableFunctions: number[];
   stackTop: number;
   dataEnd: number;
 }
@@ -533,7 +535,7 @@ class ProgramLower {
       names: new Map(names.map((n, i) => [i, n] as const)),
       customs: [],
     };
-    return { module, ir: this.ir, features: WASM2, addresses: this.addr, addressedInData: this.addressedInData, stackTop, dataEnd };
+    return { module, ir: this.ir, features: WASM2, addresses: this.addr, addressedInData: this.addressedInData, tableFunctions: [...this.table], stackTop, dataEnd };
   }
 
   /** the value of an address constant */

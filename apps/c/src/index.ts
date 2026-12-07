@@ -153,7 +153,7 @@ export function compileProgram(inputs: SourceFile[], opts: CompileOptions = {}):
     // data (the stack and the heap are above it); the program is whole, so an object whose address the code never lets
     // escape is reached only at its own address (alias.ts)
     optimizeMid(program.ir, {
-      memoryUB: true, lowestObject: DATA_BASE, wholeProgram: { addressedInData: program.addressedInData },
+      memoryUB: true, lowestObject: DATA_BASE, wholeProgram: { addressedInData: program.addressedInData, tableFunctions: program.tableFunctions },
       skip: opts.optimizeSkip, functions: opts.optimizeFunctions,
     });
     // the functions every call of which was inlined, and the others nothing reaches

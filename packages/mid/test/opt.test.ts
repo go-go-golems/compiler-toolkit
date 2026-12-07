@@ -564,6 +564,71 @@ test('whole program: a call reaches a static object only when the callee (or its
   for (const n of [0, 1, 3]) assert.deepEqual(run(opt, n), run(mod, n));
 });
 
+/** f(p, n): for i < n: { G[1] += p[i]; if (call) k(); } then return G[1] (with `escape`, G's address is stored to p[0] first) */
+const sumsIntoG = (name: string, escape: boolean, callee: number | null): FnSpec => ({
+  name, params: ['ptr', 'i32'], results: ['i32'],
+  body: (b, p, n) => {
+    const head = b.block('head'), exit = b.block('exit');
+    const [i] = typedParams(b, head, ['i32']);
+    const z = b['i32.const'](0);
+    const G = () => b['global.addr']({ sym: 'G', addr: 2048, size: 16 });
+    if (escape) b['i32.store'](p, b['ptr.toint'](G()), { offset: 0, align: 2 });
+    b.br(b['i32.lt_s'](z, n), head.to(z), exit.to()).at(head);
+    const x = b['i32.load'](b['ptr.add'](p, b['i32.shl'](i, b['i32.const'](2)), { inbounds: true }), { offset: 0, align: 2 });
+    b['i32.store'](G(), b['i32.add'](b['i32.load'](G(), { offset: 4, align: 2 }), x), { offset: 4, align: 2 });
+    if (callee !== null) b.call({ func: callee, ty: '' });
+    const i1 = b['i32.add'](i, b['i32.const'](1));
+    b.br(b['i32.lt_s'](i1, n), head.to(i1), exit.to()).at(exit);
+    b.ret(b['i32.load'](G(), { offset: 4, align: 2 }));
+  },
+});
+/** the accesses (loads and stores) of G inside f's loops */
+const accessesOfGInLoop = (f: any): number => {
+  const body = new Set((tk.std.loops(f).all as any[]).flatMap(L => L.body));
+  return (f.values() as V[]).filter(v => /^i32\.(load|store)$/.test(v.kind) && body.has(v.block) && (v.args[0] as V).kind === 'global.addr').length;
+};
+
+test('promote: a word of a static object a loop loads and stores stays in a value; not when a call reads it or it escapes', () => {
+  // f: no call; g: calls k0, which stores to H; h: calls k1, which reads G; e (a program of its own, since G's address
+  // escapes program-wide): G's address is stored to p[0]
+  const mod = module(
+    sumsIntoG('f', false, null), sumsIntoG('g', false, 3), sumsIntoG('h', false, 4),
+    { name: 'k0', params: [], results: [], body: b => (b['i32.store'](b['global.addr']({ sym: 'H', addr: 4096, size: 16 }), b['i32.const'](5), { offset: 0, align: 2 }), b.ret()) },
+    {
+      name: 'k1', params: [], results: [],
+      body: b => {
+        const v = b['i32.load'](b['global.addr']({ sym: 'G', addr: 2048, size: 16 }), { offset: 4, align: 2 });
+        b['i32.store'](b['global.addr']({ sym: 'H', addr: 4096, size: 16 }), v, { offset: 4, align: 2 });
+        b.ret();
+      },
+    },
+  );
+  for (const k of ['k0', 'k1']) (mod.fn(k) as any).meta.noinline = true;
+  const modE = module(sumsIntoG('e', true, null));
+  const want: Record<string, number> = { f: 0, g: 0, h: 2, e: 2 };
+  const optimized = (m: ReturnType<typeof module>) => {
+    const o = m.clone() as ReturnType<typeof module>;
+    optimizeMid(o as any, { memoryUB: true, wholeProgram: { addressedInData: new Set() } });
+    o.apply(tk.seq(tk.std.verifySSA, verifyMid));
+    return o;
+  };
+  const opt = optimized(mod), optE = optimized(modE);
+  for (const [name, n] of Object.entries(want)) assert.equal(accessesOfGInLoop((name === 'e' ? optE : opt).fn(name)), n, `${name}: G's accesses in the loop`);
+  // without the whole-program rule nothing is promoted
+  const plain = mod.clone() as ReturnType<typeof module>;
+  optimizeMid(plain as any, { memoryUB: true });
+  assert.equal(accessesOfGInLoop(plain.fn('f')), 2);
+  const run = (m: ReturnType<typeof module>, name: string, n: number) => {
+    const ctx = runtime(m as any);
+    ctx.mem0().dv.setUint32(2052, 77, true);
+    for (let k = 0; k < 6; k++) ctx.mem0().dv.setUint32(8192 + 4 * k, 3 * k + 1, true);
+    const r = m.run(name, [8192, n], ctx);
+    return [r, ctx.mem0().dv.getUint32(2052, true), ctx.mem0().dv.getUint32(4100, true)];
+  };
+  for (const name of Object.keys(want))
+    for (const n of [0, 1, 4]) assert.deepEqual(run(name === 'e' ? optE : opt, name, n), run(name === 'e' ? modE : mod, name, n), `${name}(p, ${n})`);
+});
+
 test('licm: a load inside a static object moves out of a block the loop does not always run; a load through a pointer does not', () => {
   // f(p, n): for i < n: if (i & 1) s += G[2] (g: s += p[2])
   const cond = (name: string, global: boolean): FnSpec => ({

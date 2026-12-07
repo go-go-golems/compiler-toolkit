@@ -130,18 +130,50 @@ export class GlobalEscapes {
   declare byFn: Map<AnyFn, Set<string>>;
   declare count: Map<string, number>;
   declare data: ReadonlySet<string>;
-  /** by function index: the static objects it or its callees may store to at their own address; null: any */
+  /** by function index: the static objects it or its callees may store to (load from) at their own address; null: any */
   declare mods: Map<number, Set<string> | null>;
-  constructor(fns: readonly AnyFn[], addressedInData: ReadonlySet<string>) {
+  declare refs: Map<number, Set<string> | null>;
+  declare types: ModuleTypes | undefined;
+  declare table: readonly number[] | undefined;
+  /** reach's sets for indirect calls, by set and type */
+  declare indirect: Map<string, ReadonlySet<string> | null>;
+  constructor(fns: readonly AnyFn[], addressedInData: ReadonlySet<string>, meta?: ModuleTypes, tableFunctions?: readonly number[]) {
     this.byFn = new Map();
     this.count = new Map();
     this.data = addressedInData;
+    this.types = meta;
+    this.table = tableFunctions;
+    this.indirect = new Map();
     for (const f of fns) this.update(f);
-    this.mods = modSets(fns);
+    const { writes, reads } = effectSets(fns, meta, tableFunctions);
+    this.mods = writes;
+    this.refs = reads;
+  }
+  /** what a call reaches by name in `sets`: a set, or null for anything */
+  reach(v: V, sets: Map<number, Set<string> | null>): ReadonlySet<string> | null {
+    if (v.kind === 'call') return sets.has(v.attrs.func) ? sets.get(v.attrs.func)! : NONE;
+    if (v.kind === 'call_indirect' && this.table && this.types) {
+      const key = `${sets === this.mods ? 'w' : 'r'}${v.attrs.sig}`;
+      if (this.indirect.has(key)) return this.indirect.get(key)!;
+      const k = typeKey(this.types.types[v.attrs.sig as number]);
+      let out: Set<string> | null = new Set<string>();
+      for (const f of this.table) {
+        if (typeKey(this.types.funcTypes[f]) !== k || !sets.has(f)) continue;
+        const m = sets.get(f)!;
+        if (m === null) {
+          out = null;
+          break;
+        }
+        for (const x of m) out.add(x);
+      }
+      this.indirect.set(key, out);
+      return out;
+    }
+    return null;
   }
   /** v's access (accessOf), a call with what it may store to by name */
   access(v: V): Access {
-    if (v.kind === 'call') return { root: null, bytes: 0, mods: this.mods.has(v.attrs.func) ? this.mods.get(v.attrs.func)! : new Set() };
+    if (v.kind === 'call' || v.kind === 'call_indirect') return { root: null, bytes: 0, mods: this.reach(v, this.mods) };
     return accessOf(v);
   }
   update(fn: AnyFn): void {
@@ -156,52 +188,84 @@ export class GlobalEscapes {
   }
 }
 
+const NONE: ReadonlySet<string> = new Set();
+/** a function type, as a key */
+const typeKey = (t: { params: readonly string[]; results: readonly string[] } | undefined): string => (t ? `${t.params.join(',')}->${t.results.join(',')}` : '?');
+
 /**
- * What each function may store to at a static object's own address, its callees' stores included (a fixpoint over
- * the call graph). These sets only shrink while the optimizer runs (it removes stores, copies them within a function,
- * and makes none to new objects), so sets made after inlining stay valid; an object whose address escapes later is
- * reached by every call anyway. A function that is not in `fns` (an import) stores to none; an indirect call to any.
+ * What each function may store to (`writes`) and load from (`reads`) at a static object's own address, its callees'
+ * accesses included (a fixpoint over the call graph). These sets only shrink while the optimizer runs (it removes
+ * accesses, copies them within a function, and makes none to new objects), so sets made after inlining stay valid; an
+ * object whose address escapes later is reached by every call anyway. A function that is not in `fns` (an import)
+ * reaches none. An indirect call reaches what the table's functions of its type reach, given the table
+ * (`tableFunctions`), otherwise any (null).
  */
-function modSets(fns: readonly AnyFn[]): Map<number, Set<string> | null> {
-  const mods = new Map<number, Set<string> | null>();
+function effectSets(fns: readonly AnyFn[], meta: ModuleTypes | undefined, tableFunctions: readonly number[] | undefined): { writes: Map<number, Set<string> | null>; reads: Map<number, Set<string> | null> } {
+  const writes = new Map<number, Set<string> | null>();
+  const reads = new Map<number, Set<string> | null>();
   const calls = new Map<number, number[]>();
+  const byType = new Map<string, number[]>();
+  if (tableFunctions && meta)
+    for (const f of tableFunctions) {
+      const k = typeKey(meta.funcTypes[f]);
+      if (!byType.has(k)) byType.set(k, []);
+      byType.get(k)!.push(f);
+    }
   for (const f of fns) {
-    const own = new Set<string>();
+    const w = new Set<string>();
+    const r = new Set<string>();
     const callees: number[] = [];
     let any = false;
     for (const v of f.values() as V[]) {
       if (v.kind === 'call') callees.push(v.attrs.func as number);
-      else if (v.kind === 'call_indirect') any = true;
-      else if (STORE_KINDS.has(v.kind) || v.kind === 'memory.fill' || v.kind === 'memory.copy') {
-        const r = rootOf(v.args[0] as V);
-        if (r.kind === 'global') own.add(r.base.attrs.sym as string);
+      else if (v.kind === 'call_indirect') {
+        if (tableFunctions && meta) callees.push(...(byType.get(typeKey(meta.types[v.attrs.sig as number])) ?? []));
+        else any = true;
+      } else if (STORE_KINDS.has(v.kind) || v.kind === 'memory.fill' || v.kind === 'memory.copy') {
+        const root = rootOf(v.args[0] as V);
+        if (root.kind === 'global') w.add(root.base.attrs.sym as string);
+        if (v.kind === 'memory.copy') {
+          const src = rootOf(v.args[1] as V);
+          if (src.kind === 'global') r.add(src.base.attrs.sym as string);
+        }
+      } else if (accessWidth(v) !== undefined) {
+        const root = rootOf(v.args[0] as V);
+        if (root.kind === 'global') r.add(root.base.attrs.sym as string);
       }
     }
-    mods.set(f.meta.index as number, any ? null : own);
+    writes.set(f.meta.index as number, any ? null : w);
+    reads.set(f.meta.index as number, any ? null : r);
     calls.set(f.meta.index as number, callees);
   }
-  for (let changed = true; changed; ) {
-    changed = false;
-    for (const [i, cs] of calls) {
-      const m = mods.get(i)!;
-      if (m === null) continue;
-      for (const c of cs) {
-        if (!mods.has(c)) continue; // an import
-        const mc = mods.get(c)!;
-        if (mc === null) {
-          mods.set(i, null);
-          changed = true;
-          break;
-        }
-        for (const s of mc)
-          if (!m.has(s)) {
-            m.add(s);
+  for (const sets of [writes, reads])
+    for (let changed = true; changed; ) {
+      changed = false;
+      for (const [i, cs] of calls) {
+        const m = sets.get(i)!;
+        if (m === null) continue;
+        for (const c of cs) {
+          if (!sets.has(c)) continue; // an import
+          const mc = sets.get(c)!;
+          if (mc === null) {
+            sets.set(i, null);
             changed = true;
+            break;
           }
+          for (const x of mc)
+            if (!m.has(x)) {
+              m.add(x);
+              changed = true;
+            }
+        }
       }
     }
-  }
-  return mods;
+  return { writes, reads };
+}
+
+/** the parts of a module's description effectSets reads */
+export interface ModuleTypes {
+  types: readonly { params: readonly string[]; results: readonly string[] }[];
+  funcTypes: readonly { params: readonly string[]; results: readonly string[] }[];
 }
 
 /**

@@ -318,9 +318,10 @@ export interface OptOptions {
   /**
    * the module is the whole program (ctk-c): nothing outside it holds an address of a static object, so an object whose
    * address the code never lets escape is reached only at its own address (alias.ts). `addressedInData`: the symbols
-   * (`global.addr`'s sym) of the objects whose address an initializer of static data holds.
+   * (`global.addr`'s sym) of the objects whose address an initializer of static data holds; `tableFunctions`: the
+   * functions in the table (indices), which an indirect call of their type may reach (without it, any function).
    */
-  wholeProgram?: { addressedInData: ReadonlySet<string> };
+  wholeProgram?: { addressedInData: ReadonlySet<string>; tableFunctions?: readonly number[] };
   /** set by optimizeMid from wholeProgram, for the passes it runs: the static objects whose address escapes */
   globals?: GlobalEscapes;
   /** optimizeMid: passes left out (OPT_PASSES' names), to find one that miscompiles */

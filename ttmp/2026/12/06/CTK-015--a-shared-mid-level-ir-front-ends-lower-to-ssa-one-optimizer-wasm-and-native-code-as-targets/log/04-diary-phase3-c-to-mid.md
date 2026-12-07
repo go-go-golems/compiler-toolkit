@@ -599,3 +599,57 @@ places. Also wrote and validated the RV32 size/liveness script against today's m
 ### Technical details
 - Measurement on uu: `node --conditions=ctk-source --stack-size=4000 08-rv32-functions.ts ~/ctk-uu/mid3-main
   ~/ctk-uu/mid3-main-rw/lua/lua/ctkc.wasm --names luaV_execute --json main-lua.json` (and sqlite, ref).
+
+## Step 8: The coordinator's session crashed; recovery
+
+The coordinator's Claude session crashed, which stopped me; it resumed me with the state at 22:08 (uu's clock): HEAD
+776edb6, worktree clean, diary at Step 7, and my two uu jobs still running without the ssh connections that streamed
+their output to my laptop logs.
+
+### Prompt Context
+**User prompt (verbatim):** (the coordinator) "The coordinator's Claude session crashed, which stopped you. Resume
+where you left off, using the state checked at 22:08 (uu's clock). … Read their results from `~/ctk-uu/results/`, or
+from your scripts' output directories, once they finish. Find them with `ps -u manuel -o pid,etimes,args` on uu. Don't
+start duplicates. … uu's load is about 32 right now … Check the interference record of any timing you take. … Record
+the crash and the recovery in your diary."
+**Assistant interpretation:** pick up the running gates and Csmith jobs from their output directories, start nothing
+twice, and treat timing on a loaded machine with care.
+**Inferred user intent:** lose no work to the crash.
+**Commit (code):** N/A
+
+### What I did
+- `ps -u manuel -o pid,etimes,args` on uu (22:08:59): `bash tools/uu/gates.sh` in ~/ctk-uu/mid3 (pid 2901747, 791 s,
+  in the corpora stage: 13-gcc-torture.ts running) and 40-csmith.ts in ~/ctk-uu/mid3-cs (pid 2903043, 784 s). Both
+  alive; their results go to ~/ctk-uu/gates/mid3/ (results.txt, *.log) and ~/ctk-uu/mid3-csmith/ (verdicts.jsonl,
+  summary.json). The laptop logs (uu-gates-final2.log, csmith.log in the scratchpad) stopped with the ssh sessions.
+- results.txt so far: `test 1125 0` and every spec key at 18830/52811 with 0 failed.
+- Csmith so far: 208 verdicts: 166 agreed, 41 discarded, 1 differed — seed 30131: ctk-interp and ctk-native print
+  `checksum after hashing g_528.f3 : 5B993B1C` at line 830 where gcc (and clang's wasm32 build) differ. A
+  front-end bug to find (next step).
+
+### Why
+- N/A
+
+### What worked
+- The jobs survived the crash (they run under ssh's remote shell, not tied to my session).
+
+### What didn't work
+- N/A
+
+### What I learned
+- N/A
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- N/A
+
+### What should be done in the future
+- Wait on uu jobs by pid (`ps -p`), not by the ssh stream.
+
+### Code review instructions
+- N/A
+
+### Technical details
+- N/A

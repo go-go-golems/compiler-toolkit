@@ -301,3 +301,120 @@ on interp, native and rv32emu" becomes native; apps/c's own `npm test` is unchan
 ### Remaining requirements and next action
 - L2: the archive index and member selection, the overlay (setjmp, the Annex G helpers, `__ctk_overflow`), `main`
   renaming, the hosts' missing WASI calls; hello world, `printf` of floats, files and `qsort` natively.
+
+## Step 5: L2 — the archive, the overlay, and the first programs on wasi-libc
+
+ctk-c now links wasi-libc as a static archive: an index records what each member defines (strong or weak) and uses,
+and a program takes the members its undefined symbols need, transitively, by wasm-ld's rules. Hello world and the
+library's own test programs (`apps/c/test/libc`, expected outputs from gcc + glibc) run natively; 9 of 17 match glibc's
+output exactly, and every remaining difference is explained below (musl's legitimate behaviour, or a test of the old
+library's internals). Getting there found five real problems, four in ctk-c and one in how members found a header.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** phase L2: index, selection, linking, overlay, `__wasm_call_ctors`, hosts; hello world,
+`printf` of floats, files and `qsort` natively (Step 4).
+**Inferred user intent:** programs build against wasi-libc without compiling all of it each time.
+**Commit (code):** a2a44f5 — "ctk-c: wasi-libc as a static archive; programs link the members they need (CTK-018 L2)"
+
+### What I did
+- `src/archive.ts` (node-free): `unitSymbols(unit)` (defs with weakness; refs without weak references and without the
+  host's `import_module` functions), `selectMembers(lib, units, main)` (first definer in archive order, weak refs take
+  nothing, the start file when there is `main`). `compileProgram` accepts a `Library` beside the old source list
+  (which goes at L4). `link.ts` `wasiMain`: the program's `main` links as `__main_void` (no parameters) or
+  `__main_argc_argv`, as clang names it on wasm; crt1-command's `_start` calls `__main_void`.
+- `libc/library.ts`: order = overlay (`libc/overlay/src`), `c-printscan-long-double`, `c`, the four emulation libraries;
+  start file `crt1-command`. Index + sysroot cached in `$CTK_THIRD_PARTY/ctk-c-libc-<key>/` (key: hash of the pinned
+  name, members.json, the overlay, `apps/c/src/*.ts`, `apps/c/include/*.h`, `libc/*.ts`); members' front ends cached
+  per process. 879 archive members. Members taken (a count): `return 3` 9, `puts` 33, hello with `%d %.3f %s` 44,
+  `test/libc/files.c` 114, `math.c` 109, `stdlib.c` 72.
+- Overlay: `setjmp.h` and `setjmp.c` (ctk-c's longjmp runtime, copied from the old library), `overflow.c`
+  (`__ctk_overflow`, from the old `builtins.c`), `complex.c` (`__mulsc3`, `__muldc3`, `__divsc3`, `__divdc3`, written
+  from C11 Annex G.5.1's `_Cmultd`/`_Cdivd`).
+- `libc:check` now also compiles the overlay, reports names used that nothing defines (0, besides the linker's), and
+  compares defined symbols with `expected/wasm32-wasip1/defined-symbols.txt` over the objects wasi-libc's
+  `run-check-symbols.cmake` lists (every archive and start file but libsetjmp and libdl): 1389 defined, the release
+  lists 1399, missing 0 apart from 10 recorded long-double-only internals (`LONG_DOUBLE_ONLY` in members.ts:
+  `__cosl __sinl __tanl __rem_pio2l __invtrigl_R __pio2_hi __pio2_lo __polevll __p1evll __math_invalidl`, each under
+  `#if LDBL_MANT_DIG == 64 || == 113` or `!= DBL_MANT_DIG` in musl), extra 0.
+- The CLI's `--libc wasi` (temporary, until the switch). Ticket scripts: `03-compare-predefined-macros.ts`,
+  `04-libc-programs-wasi.ts` (the library's test programs, wasi-libc, native), `05-hexfloat-ldbl53.c`.
+- Tests: `test/archive.test.ts` (index, selection, a program linked with an inline archive and run, both `main`s);
+  `gnu-c.test.ts`: `__sync`, NaN signs.
+
+### Why
+- Selection per program keeps a hello world at 44 members of 879; analysed members are cached in the process, the
+  index on disk.
+- Emulation libraries by default: wasi-libc's `<signal.h>` is an `#error` without `-D_WASI_EMULATED_SIGNAL`, and ctk-c
+  has no `-l`. The old library had `signal`, `getpid`, `clock`; Lua's `lua.c` uses `signal`. libc.a references none
+  of their names, so other programs link the same members. **An open decision for the user** (wasi-sdk's default is
+  off).
+
+### What worked
+- `npm run libc:check`: 884 of 884, 0 refused, 0 undefined names, symbols equal to the release's minus the 10.
+- apps/c tests: 188 of 188, plain and `TK_CHECKS=1`.
+
+### What didn't work
+- First link of hello (interpreter, before Step 4's decision reached this point): `…/musl/src/internal/atomic.h:112:9:
+  error: undefined reference to '__sync_val_compare_and_swap'`. musl's wasm32 `a_cas` is GCC's builtin; the member
+  check had lowered it as an undefined function. Fixed by the `__sync` family in sema/lower (plain operations, one
+  thread), and the check now lists names nothing defines.
+- Hello world natively: `wasm trap: out of bounds memory access` (exit 134). Bisected: `puts`, `write`, `malloc`,
+  `%d`, `%s` fine; `%.3f` and `%g` trap. Cause: members are compiled with `-I libc-top-half/musl/arch/wasm32`, whose
+  `bits/float.h` (binary128, `LDBL_MANT_DIG 113`) was found before the sysroot's arm one, so musl's long double code
+  was built for a 16-byte long double. Fixed in `memberResolver` (`ARCH_VARIANT`: `bits/float.h` from the system
+  directories first). The only long double definitions in `arch/wasm32` are in that header.
+- I used the interpreter once to look for the trap's site (it reports none: `Trap` carries only the message); after
+  that, runs were native. Noted because of Step 4's decision.
+- `04-libc-programs-wasi.ts`, first run, 9 of 17. Fixed in ctk-c:
+  - `stdlib.c:119:14: error: expected ')' after call arguments before '__INT64_FMTd__'`: wasi-libc's `inttypes.h`
+    uses clang's predefined `__INT64_FMTd__` etc.; ctk-c now predefines clang's 115 `__*_FMT?__`, `__*_WIDTH__`,
+    `__*_HAS_*__`, `__ATOMIC_*` macros (from the release's `predefined-macros.txt`; script 03 lists the rest, all
+    header-defined).
+  - `signal.h:2:2: error: #error "wasm lacks signal support; …"` (timefmt.c, unix.c): emulation by default (above).
+  - `pow(1, -nan) = 1`, `fmax(-nan, 1)`, `strtod("nan")` → `-nan`: musl's `NAN` without `__GNUC__` is
+    `(0.0f/0.0f)`. ctk-c folded it in JS, and `0/0` on an x86 host is the hardware's default NaN, negative, written
+    as is (`f32.const -nan:0x400000` in `--mid`). The constant depended on the compiling machine. Now sema gives a
+    folded NaN its C sign (a new NaN positive, as clang; a NaN operand's sign kept; negation flips), and lower writes
+    canonical payloads with that sign. My first fix (always positive) broke `signbit(-__builtin_nan(""))`
+    (builtins.c line 4: `signbit 1 0 1 0`, want `… 1`); the explicit-sign version matches clang on 8 cases.
+- Remaining differences (`04`, final run: 9 of 17 pass), all expected behaviour or tests of the old library:
+  - `files.c`: `undefined reference to 'tmpfile'` (wasi-libc defines none); `malloc.c`: `__ctk_heap_check` (the old
+    allocator's checker); `unix.c`: `'sys/wait.h' file not found` (wasi-libc removes it).
+  - `printf.c`: the line for `%5%` is missing: musl rejects a `%` conversion with a width (C: undefined).
+  - `stdlib.c` lines 116–124: musl's `rand` is another generator (the sorted lists are of its numbers).
+  - `math.c`, `strtod.c`: `%a` of subnormals (`0x1p-1074` vs glibc's `0x0.0000000000001p-1022`, both valid);
+    ERANGE on underflow (implementation-defined); `timefmt.c`: `setlocale(LC_ALL, "xx_NOPE.UTF-8")` succeeds in musl,
+    and year 1's `%Y`/`%G` padding.
+  - `strtod("0x1.0000000000000801p0")` gives `0x1p+0`, not `0x1.0000000000001p+0`: musl's `hexfloat` keeps 13 fraction
+    digits when `LDBL_MANT_DIG` is 53 and puts its sticky tail exactly at half an ulp, so a tail just over half rounds
+    to even. Script 05 transcribes the steps with `double` and gets `0x1p+0` under gcc: musl's behaviour on any
+    target whose long double is double (decision 1's one recorded casualty so far), not a ctk-c miscompile.
+
+### What I learned
+- The member check must also check linkage (names nobody defines), or a builtin that lowers to a call slips through.
+- A wasm32 member's include path contains musl's arch directory; ctk-c's arch variant must win there too.
+
+### What was tricky to build
+- Building the index needs the sysroot, which lives in the directory being built; the index is built against the
+  temporary copy and the directory renamed into place (another process may race; the loser keeps the winner's).
+
+### What warrants a second pair of eyes
+- Emulation libraries on by default (decision for the user).
+- `user beats lib` stays (a program defining `malloc` but not `free` gets dlmalloc's `free`): wasm-ld would report a
+  duplicate when the member is pulled; ctk-c keeps its old leniency.
+
+### What should be done in the future
+- At L4 the test programs' expectations become musl's (regenerated, with each difference above recorded), and the
+  tests of the old library's internals change.
+- A clang reference of musl programs needs compiler-rt's wasm32 builtins (binary128 long double), which this laptop
+  lacks; rust-lld is there.
+
+### Code review instructions
+- `src/archive.ts`, `libc/library.ts`, `link.ts` (`wasiMain`), `index.ts` (`lib` path); `members.ts` (`ARCH_VARIANT`,
+  `LONG_DOUBLE_ONLY`); sema's `__sync` and NaN folding; `test/archive.test.ts`.
+- `npm run libc:check -w apps/c`; `node --conditions=ctk-source --stack-size=4000 <ticket>/scripts/04-libc-programs-wasi.ts`
+  from `apps/c`.
+
+### Technical details
+- `ctk-c --libc wasi --run --engine native hello.c` → `hello, world 42 3.142 !`.

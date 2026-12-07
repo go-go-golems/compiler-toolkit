@@ -10,6 +10,12 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import type { Arch, Expectation, Suite, Tier } from './types.ts';
 
 const NODE = ['node', '--conditions=ctk-source', '--stack-size=4000'];
+/** what a hosted C program needs under $CTK_THIRD_PARTY (apps/c/libc/fetch.ts's pinned names; `npm run libc:fetch -w
+ * apps/c` makes them): wasi-libc, ctk-c's C library since CTK-018; compiler-rt, for the clang reference's builtins
+ * (apps/c/libc/reference.ts); libc-test, for wasi-libc's own suite */
+const WASI_LIBC = 'wasi-libc-wasi-sdk-34',
+  COMPILER_RT = 'compiler-rt-18.1.8',
+  LIBC_TEST = 'libc-test-18e28496';
 const ALL: Tier[] = ['affected', 'full'];
 const at = (min: number): Expectation => ({ min });
 const byArch = (min: Partial<Record<Arch, number>>): Expectation => ({ min });
@@ -22,6 +28,7 @@ interface TestSpec {
   arch?: Arch[];
   jobs?: number;
   minutes?: number;
+  data?: string[];
 }
 
 /** each workspace's own `npm test` (its type-check, then its tests in the checks modes its script runs), with
@@ -33,7 +40,8 @@ const TESTS: TestSpec[] = [
   { ws: 'packages/rv32', expect: { 'checks-off': at(43) } },
   // CTK-015 phase 3 removed rules.test.ts (75 tests of the tree passes' rewrite rules) with the tree passes; their
   // successors on mid are tested in packages/mid
-  { ws: 'apps/c', expect: { 'checks-off': at(173), 'checks-on': at(173) }, jobs: 4, minutes: 3 },
+  // CTK-018: wasi-libc (tests of the archive, GNU C, the hosts with wasi-libc; the realworld test's reference)
+  { ws: 'apps/c', expect: { 'checks-off': at(193), 'checks-on': at(193) }, jobs: 4, minutes: 3, data: [WASI_LIBC, COMPILER_RT] },
   { ws: 'apps/query', expect: { 'checks-off': at(36), 'checks-on': at(4) } },
   { ws: 'apps/tensor', expect: { 'checks-on': at(31) }, minutes: 0.5 },
   { ws: 'apps/typed', expect: { 'checks-off': at(35) } },
@@ -54,6 +62,7 @@ const testSuites: Suite[] = TESTS.map(t => ({
   minutes: t.minutes ?? 0.3,
   timeout: 20,
   workspaces: [t.ws],
+  ...(t.data ? { data: t.data } : {}),
   expect: t.expect,
   tiers: ['quick', ...ALL],
 }));
@@ -156,13 +165,35 @@ const corpusSuites: Suite[] = Object.entries(CORPORA).flatMap(([corpus, c]) =>
       minutes: c.minutes[engine],
       timeout: 30,
       workspaces: ['apps/c'],
-      data: [c.dir],
+      data: [c.dir, WASI_LIBC],
       expect: { [engine]: at(c.expect[engine]), ...('knownUB' in c && c.knownUB[engine] ? { [`${engine}/known-ub`]: at(c.knownUB[engine]) } : {}) },
       failuresAllowed: 'a corpus has programs ctk-c refuses or that time out on an engine (apps/c/README.md lists them): the pass count is the gate',
       tiers: ALL,
     }),
   ),
 );
+
+// ------------------------------------------------------------------ wasi-libc's own tests (CTK-018)
+
+/** wasi-libc's wasm32-wasip1 test list (its CI's: libc-test's functional tests and wasi-libc's own, apps/c/libc/tests.json)
+ * compiled by ctk-c with wasi-libc and run natively: every one passes, as with clang in wasi-libc's CI */
+const libcTestSuite: Suite = {
+  name: 'libc-test/native',
+  what: "wasi-libc's own test suite compiled by ctk-c, run natively",
+  engine: 'native',
+  prefix: 'libc-test',
+  cwd: 'apps/c',
+  argv: [...NODE, 'libc/test.ts', '--engines', 'native', '--records', '{records}'],
+  report: 'records',
+  arch: ['x64'],
+  jobs: 1,
+  minutes: 2,
+  timeout: 15,
+  workspaces: ['apps/c'],
+  data: [WASI_LIBC, LIBC_TEST],
+  expect: { native: at(120) },
+  tiers: ALL,
+};
 
 // ------------------------------------------------------------------ the benchmarks' checksums
 
@@ -230,7 +261,7 @@ const realworld = (roundtrip: boolean) => (name: string): Suite[] => {
       minutes: r.minutes?.[engine] ?? (engine === 'native' ? 1 : 10),
       timeout: engine === 'native' ? 20 : 150,
       workspaces: ['apps/c'],
-      data: [`${m.name}-${m.version}`],
+      data: [`${m.name}-${m.version}`, WASI_LIBC, ...(engine === 'native' ? [COMPILER_RT] : [])],
       expect: Object.fromEntries(Object.entries(r.expect ?? {}).filter(([k]) => keys.includes(k)).map(([k, n]) => [`${name}/${k}`, at(n)])),
       failuresAllowed: "the ladder's failing runs are its known gaps (apps/c/realworld's report lists them by class): the pass counts are the gate",
       tiers: ALL,
@@ -244,4 +275,4 @@ const projects = readdirSync(REALWORLD_DIR)
  * --roundtrip, CTK-015 phase 2), the same counts */
 const realworldSuites: Suite[] = [...projects.flatMap(realworld(false)), ...projects.flatMap(realworld(true))];
 
-export const SUITES: Suite[] = [...testSuites, ...typecheckSuites, ...specSuites, ...corpusSuites, benchSuite, ...realworldSuites];
+export const SUITES: Suite[] = [...testSuites, ...typecheckSuites, ...specSuites, ...corpusSuites, libcTestSuite, benchSuite, ...realworldSuites];

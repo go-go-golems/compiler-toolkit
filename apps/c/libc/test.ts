@@ -4,7 +4,10 @@
 // matches the test's pattern when it has one. Every test of the list passes with clang in that CI.
 //
 //   node --conditions=ctk-source --stack-size=4000 libc/test.ts [--only REGEX] [--engines native,interp,rv32emu]
-//        [--json FILE]
+//        [--json FILE] [--records FILE]
+//
+// --json writes every outcome; --records the gate's records (tools/gate, schema ctk-records/1): one per engine, its
+// passes and failures, the failing tests in its detail.
 //
 // Engines: native (x86-64, native/wasi-host.c) by default; interp (mid's interpreter) and rv32emu only when asked.
 // How each test runs: its arguments, its environment, an empty directory as its "/" when it uses files. Its link
@@ -139,6 +142,15 @@ function main(argv: string[]): number {
   console.log(`(${((Date.now() - t0) / 1000).toFixed(0)} s)`);
   const json = arg('--json');
   if (json) writeFileSync(json, JSON.stringify(outcomes, null, 1) + '\n');
+  const records = arg('--records');
+  if (records) {
+    const recs = engines.map(engine => {
+      const mine = outcomes.filter(o => o.engine === engine);
+      const failing = mine.filter(o => !o.pass);
+      return { key: engine, passed: mine.length - failing.length, failed: failing.length, skipped: 0, detail: { failing: failing.map(o => `${o.name}: ${o.detail}`) } };
+    });
+    writeFileSync(records, JSON.stringify({ schema: 'ctk-records/1', runner: 'apps/c libc/test.ts', records: recs }) + '\n');
+  }
   return outcomes.every(o => o.pass) ? 0 : 1;
 }
 

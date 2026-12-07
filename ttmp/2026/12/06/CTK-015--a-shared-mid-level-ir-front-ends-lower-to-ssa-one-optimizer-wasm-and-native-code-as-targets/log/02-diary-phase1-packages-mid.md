@@ -326,3 +326,44 @@ None.
 
 ### Remaining requirements and next action
 The final gates on uu and the AArch64 suite on bling, both on the final commit.
+
+## Step 5: origin/main merged; the gates on the final tree
+
+The coordinator: "PR #13 (ctk-016/cleanup at b7f501e) is merged. origin/main is now ce73582, which is that tree.
+Before your final gate run, merge origin/main instead of ctk-016/cleanup; the result is the same tree. Your phase 1 PR
+will target main." I merged origin/main (060b61f); `git diff --stat d11fd0c HEAD` is empty, so 060b61f has d11fd0c's
+tree. Both gates passed on it: uu with the fixed gates.sh, and the AArch64 suite on bling.
+
+### Evidence and commits
+- `git merge origin/main` → 060b61f ("Merge origin/main into ctk-015/mid (ce73582 …)"); tree = d11fd0c's.
+- uu, `tools/uu/sync.sh mid1 bash tools/uu/gates.sh` on 060b61f: "all gates passed", exit 0.
+  `~/ctk-uu/gates/mid1/results.txt`:
+  - `test 1249 0`;
+  - `spec/{interp,native,native-checked,rv32,rv32-emu}/v1 18830 0` and `…/v2 52811 0` (all ten);
+  - `c-testsuite/interp 216`, `c-testsuite/native 217`, `c-testsuite/rv32emu 217`;
+  - `torture/interp 1455`, `torture/native 1455`, `torture/rv32emu 1455`;
+  - bench: "check: 130 of 130 cells equal clang's results (13 workloads × 10 builds)".
+  Stage times: npm test 19:23:54–19:27:40, spec –19:28:06, corpora –19:35:28, bench –19:37:02.
+  The earlier run on e81da55 (old gates.sh) had the same counts, done 19:23:47.
+- bling, `scripts/06-a64-suite.sh` on d11fd0c (same tree as 060b61f), exit 0: npm test 257/0 in both modes; spec
+  a64 v1 18830/0 and v2 52811/0, plain and `--checked`, "scripts failing: none"; bench check 130 of 130.
+- Laptop, the diagnostic `scripts/07-output-hashes.ts` on f44b48d (`git archive` into the scratchpad, node_modules
+  linked) and on this tree, for apps/wasm's 26 test modules and 4 of WAMR's standalone modules (tsf, gcc_loops,
+  brotli, HashSet): the IR text, x86-64 and AArch64 assembly (plain and checked) and the RV32 image. All 180 hashes
+  (30 modules × 6) are equal (`diff` empty, "IDENTICAL"), none an error: the move changes no generated code, as
+  expected of it; a diagnostic, not a gate.
+- packages/toolkit is unchanged (`git diff f44b48d HEAD -- packages/toolkit` is empty), so test:dist and the QuickJS
+  check were not needed.
+
+### Noteworthy decisions or failures
+- The first diagnostic run also took two csmith modules from `_fuzz/`; one failed every backend with `Set maximum
+  size exceeded` and the next ran for minutes. I stopped it, and stopping it went wrong first: `for p in $(pgrep -u
+  "$USER" -f 'node --conditions=ctk-source --stack-size=4000 mid/ttmp/2026/12/06/CTK-015'); do kill $p; done` matched
+  its own shell, whose command line contains the pattern (the tool reported "Exit code 144"), the self-match the
+  user's notes warn about. I then killed by PID (1606465, 1624019, 1624020, 1624022, found with `ps --ppid`); the
+  chain had already started the second tree, because `(…) | tail -3 && …` takes tail's exit status. Reran without
+  the csmith modules.
+- No timing: nothing changed beyond moves and the extraction of the SSA builder, whose code is the same.
+
+### Remaining requirements and next action
+The report to the coordinator. No push, no PR (the coordinator's).

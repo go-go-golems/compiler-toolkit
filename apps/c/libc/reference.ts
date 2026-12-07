@@ -69,7 +69,12 @@ export interface ClangReference {
   lib: string;
   /** compiler-rt's builtins, one object each (linked as an archive: --start-lib) */
   builtins: string[];
-  /** clang's flags for a program's sources: the target, the sysroot, the macros ctk-c's programs get */
+  /**
+   * clang's flags for a program's sources: the target, the sysroot, the macros ctk-c's programs get, and
+   * `-mllvm -wasm-enable-sjlj`, without which wasi-libc's <setjmp.h> is an #error (its documented way in; a program
+   * that only includes it compiles to the same code, and one that calls setjmp still has no reference build: it would
+   * need libsetjmp and an engine with exception handling, which apps/wasm does not implement)
+   */
   cflags: string[];
   /** rust-lld's arguments after the program's objects: the start file, the library in ctk-c's archive order, builtins */
   linkArgs: string[];
@@ -106,7 +111,7 @@ function describe(dir: string): ClangReference {
     sysroot,
     lib,
     builtins,
-    cflags: ['--target=wasm32-wasip1', `--sysroot=${sysroot}`, ...Object.entries(PROGRAM_DEFINES).map(([k, v]) => `-D${k}=${v}`)],
+    cflags: ['--target=wasm32-wasip1', `--sysroot=${sysroot}`, '-mllvm', '-wasm-enable-sjlj', ...Object.entries(PROGRAM_DEFINES).map(([k, v]) => `-D${k}=${v}`)],
     linkArgs: [join(lib, `${START}.o`), `-L${lib}`, ...ARCHIVES.map(a => `-l${a}`), '--start-lib', ...builtins, '--end-lib'],
   };
 }

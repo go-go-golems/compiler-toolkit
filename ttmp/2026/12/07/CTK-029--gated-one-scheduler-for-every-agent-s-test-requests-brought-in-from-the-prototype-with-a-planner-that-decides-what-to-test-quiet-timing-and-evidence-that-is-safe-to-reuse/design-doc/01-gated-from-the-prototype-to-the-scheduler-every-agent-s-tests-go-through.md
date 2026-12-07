@@ -210,6 +210,62 @@ Each runner takes its items from `GATED_ITEMS` and appends one line per item to 
 - **Build ordering:** the real-world harness and the corpora gain `after` ordering for their builds, so one build serves every engine. The prototype's `build-once` scenario shows why: xz compiles liblzma 19 times today.
 - **Runners that can't cheaply be itemized** report the whole suite as one item. That's correct, only coarser.
 
+**As built (phase 3, branch `ctk-029/item-records`).** `tools/gate/README.md`, "Items, records and verdicts", is the
+reference; `apps/wasm/src/items.ts` implements the contract for the runners, `tools/gate/records.ts` reads it.
+
+- **A line** (`ctk-records/2`):
+  `{"schema":"ctk-records/2","item":"v1/address","key":"v1","outcome":"pass","ms":412,"passed":95,"failed":0,"skipped":1}`.
+  - `item`: the runner's name, as its lister prints it.
+  - `key`: the record key it counts toward (the suite's expectation keys). The gate sums lines per key into today's
+    records, so its verdicts and counts are unchanged.
+  - `outcome`: `pass`, `fail`, `timeout`, `error`, `not-run`, and `skip`: an item that doesn't apply here (a torture
+    test not for wasm32), counted as skipped, never listed.
+  - `passed`/`failed`/`skipped`: present when an item has several (a spec script's assertions); otherwise the outcome
+    gives them.
+  - `error`: a failure's first lines (at most 10 lines, 2,000 characters).
+  - A runner asked for an item it doesn't have writes an `error` line for it, so it fails at once instead of waiting.
+- **The lister**, the interface the planner's catalogue calls:
+  - each itemized suite in `tools/gate/suites.ts` has `list?: string[]`, its runner's argv ending in `--list-items`,
+    with the same placeholders as `argv` (`{thirdParty}`, `{jobs}`), run in the suite's `cwd`;
+  - it prints one item per line and runs nothing; what it prints is exactly what `GATED_ITEMS` may name;
+  - `tools/gate/items.ts` exports `listItems(suite, { tree?, thirdParty?, env? }): Promise<string[] | null>`, where
+    `null` means "no lister: one item, run whole"; `node tools/gate/items.ts SUITE…` prints them.
+- **The items per runner:**
+
+  | runner | item | key | lister |
+  |---|---|---|---|
+  | spec | `v1/address` (suite, script) | `v1`, `v2` | yes, 221 scripts |
+  | c-testsuite | `native/00040` (engine, program) | the engine | yes |
+  | gcc torture | `native/20000112-1`; a known-UB entry also `interp/known-ub/loop-3b` | the engine; `<engine>/known-ub` | yes, 1,644 native |
+  | wasi-libc's tests | `native/libc_test_functional_argv.wasm` | the engine | yes, 120 |
+  | real-world harness | `zlib/native/example/run` (project, engine, program, run; `ref` is an engine) | `zlib/native`, `zlib/ref` | yes |
+  | bench check | `ours/fib` (build, kernel) | the build | yes, 169 |
+  | package tests | `checks-on/test/opt.test.ts` (mode, file) | the checks mode | **no** |
+  | type-checks, `gb/*` | none (one record `ok` from the exit status) | `ok` | **no** |
+
+- **Coarse, and why:**
+  - **package tests:** `npm test` is each workspace's own script (a type-check, then `node --test` over its globs, once
+    per checks mode). The gate can't make it run some files without rewriting fourteen scripts, so the suite is one
+    item. Its reporter still writes a line per file, as each file ends, which says which files failed.
+  - **type-checks and apps/gb's checks:** one command each, with no results of their own beyond the exit status.
+- **Selection rules that keep checks honest:**
+  - the real-world harness builds a program only when a wanted run needs it, and runs the reference when a wanted
+    engine run is compared with it, writing a line only for what was asked;
+  - bench runs the baseline's (clang's) cells for their checksums.
+- **Build once, as found:**
+  - Within one invocation, both the corpora and the real-world harness already compile each program once for every
+    engine of the invocation; item selection keeps that. The three compiles of a corpus come from the gate splitting
+    engines into separate suites, `corpus/<c>/<engine>`.
+  - Sharing one build across those suites needs a build job with `after` ordering and a build directory the engine
+    jobs can read: phase 4's executor.
+  - xz's 19 compiles of liblzma aren't a harness ordering problem: they are 19 programs, each compiled whole-program
+    (front end, link, lowering, whole-program optimization, then the backend). Compiling liblzma once needs ctk-c to
+    link separately compiled mid, or a per-function cache in the backend. That's a follow-up, not phase 3.
+- **For phase 4:** read `GATED_RESULTS` as the prototype's `local.ts` does, but accept every outcome, and map lines to
+  items by `item`. A suite without a lister is one item, whose outcome is its job's. The `failuresAllowed` suites (the
+  corpora, the real-world ladder) have items that fail on main by design (known gaps): a `pr` verdict for them needs
+  the count rule (`min` per key), or a known-failures list per item, not "every item passed".
+
 ### 6.3 A remote executor
 
 - **How a job runs:** `tools/gate/agent.ts` already takes a JSON plan on stdin and reports JSON lines.

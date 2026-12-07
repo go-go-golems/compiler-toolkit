@@ -12,7 +12,8 @@
 //        the playable module (build.ts) compiled by apps/wasm's RV32 backend: apps/c/out/doom/doom.rv32.img and .json
 //   … p4.ts put [--iwad freedoom2.wad] [--baud 4000000]
 //        the WAD and the image to the SD card's /sd/doom (skipped when the card has the same bytes)
-//   … p4.ts play [--iwad freedoom2.wad] [--no-lcd | --async] [--lcd-hz N] [--watch SECONDS] [DOOM ARG…]
+//   … p4.ts play [--iwad freedoom2.wad] [--sync | --no-lcd] [--lcd-hz N] [--watch SECONDS] [DOOM ARG…]
+//        (play pushes frames asynchronously unless --sync: 53 fps against 30 in the timedemo, CTK-019 diary Step 11)
 //        starts Doom (it keeps running after the script ends; quit from Doom's menu, or reset the board)
 //   … p4.ts timedemo [--iwad freedoom2.wad] [--demo demo1] [--no-lcd | --async] [--lcd-hz N] [--image NAME]
 //   … p4.ts gcc-timedemo [--iwad …] [--demo …] [--no-lcd | --async] [--lcd-hz N]
@@ -190,7 +191,8 @@ if (process.argv[1] && new URL(import.meta.url).pathname === resolve(process.arg
   const iwad = opt('--iwad', 'freedoom2.wad');
   const hz = Number(opt('--lcd-hz', '0')) || undefined;
   const image = opt('--image', 'doom');
-  const lcdMode = (): 'on' | 'off' | 'async' => (flag('--no-lcd') ? 'off' : flag('--async') ? 'async' : 'on');
+  const lcdMode = (dflt: 'on' | 'async' = 'on'): 'on' | 'off' | 'async' =>
+    flag('--no-lcd') ? 'off' : flag('--async') ? 'async' : flag('--sync') ? 'on' : dflt;
   if (cmd === 'build') {
     await buildImage();
   } else {
@@ -204,7 +206,7 @@ if (process.argv[1] && new URL(import.meta.url).pathname === resolve(process.arg
         for (const name of ['doom', 'doom-noopt']) if (existsSync(imageFiles(name).img)) put(p, readFileSync(imageFiles(name).img), `${name}.img`, baud);
       } else if (cmd === 'play') {
         const watch = Number(opt('--watch', '30'));
-        const lcd = lcdMode();
+        const lcd = lcdMode('async');
         start(p, ['doom', '-iwad', iwad, ...argv], { lcd, hz });
         const code = follow(p, watch * 1000, (fd, t) => process.stdout.write(t));
         process.stderr.write(code === null ? `doom: still running after ${watch} s; the board keeps playing\n` : `doom: exited with ${code}\n`);

@@ -694,3 +694,102 @@ Host-side work between board sessions, for the coordinator's order (steps 2 and 
   scheme as IDF's bt component does: the archive's `.bss+` and `COMMON` to `extern_ram`.
 - The Doom build now has its own sdkconfig (`-D SDKCONFIG=build-doom/sdkconfig`), so it no longer shares
   `firmware/sdkconfig` with the default p4wasm build.
+
+## Step 10: Merging phase 4a's optimizer (ctk-015/p4a-passes at b6ffacb); Doom's rung still equals gcc
+
+The coordinator: "Phase 4a's optimizer is ready for you to merge. Merge `ctk-015/p4a-passes` at **b6ffacb** … Not the
+newer daa8e7d, which isn't gated yet." It brings mid's optimizer (simplify, inline, TRE, GVN, LICM, strength
+reduction), `tools/gate`, and the native-only default.
+
+### Prompt Context
+**User prompt (verbatim):** (see Step 1; the merge instruction came from the coordinator)
+**Assistant interpretation:** Merge, resolve, gate my changes against b6ffacb, rerun the rung, measure on the board.
+**Inferred user intent:** Doom with the optimizer, and numbers before and after.
+**Commit (code):** af9a75d — "Merge ctk-015/p4a-passes at b6ffacb (phase 4a: the optimizer on mid, tools/gate) into CTK-019"
+
+### What I did
+- Before merging: kept the image built without the optimizer as `apps/c/out/doom/doom-noopt.rv32.img` (and .json),
+  so the board measures both (p4.ts `--image doom-noopt`).
+- `git merge --no-ff b6ffacb`: two conflicts, both about engines. `apps/c/realworld/manifest.ts`: mine added `v8` to
+  `ENGINES`, theirs made `DEFAULT_ENGINES = ['native']`; resolved to both (v8 an engine, native the default).
+  `realworld.ts`'s usage comment likewise.
+- `realworld.ts all doom --engines native,v8` with the optimizer: ctk-c 66531 lines in 10537 ms (2.2 s before: the
+  optimizer), all eight timedemos `native:pass/same  v8:pass/same`, the reference 9/9: frame hashes still equal gcc's.
+- `npm run gate -- affected --base b6ffacb` started (its result in the next step).
+- The optimized RV32 image: 976,084 bytes, code 634,028 (621,040 without the optimizer; inlining).
+- The affected gate: `npm run gate -- affected --base b6ffacb` → `gate affected: PASS: 30 jobs on uu, bling, 79 records,
+  433573 passed, 9315 skipped; 10 min 30 s; tree f16db0fb00f7 (HEAD af9a75d)` (run record
+  `tools/gate/out/runs/doom-20261207-063126-e83b.json`), including `realworld/doom/native` and `realworld-rt/doom/native`.
+
+## Step 11: Board session 2 — the gcc reference, 8-bit frames, the async push, 80 MHz, the optimizer
+
+One lease (01:33-01:54): flash the firmware with the gcc reference (`Hash of data verified.`; boot `doom: cpu
+360000000 Hz, lcd ok at 60000 kHz`), upload both images (`doom.img` with the optimizer, `doom-noopt.img` without), and
+eleven timedemos with `scripts/05-board-measure.sh` (bash arrays this time). The raw lines are in
+`various/p4-measure.log`. Then `dg lcd hz 60000000` (the panel back at 60 MHz) and the lease released.
+
+### Prompt Context
+**User prompt (verbatim):** (see Step 1; the order came through the coordinator, Step 8)
+**Assistant interpretation:** Steps 1-5 of the order, measured; a table.
+**Inferred user intent:** Know why Doom ran at 18 fps and make it faster.
+**Commit (code):** see the commit after this entry
+
+### What worked
+freedoom2 DEMO1 timedemo, 2664 tics, Doom's own `timed … fps` (its clock is the board's). ms/frame = 1000/fps; draw ms
+= time inside draw_frame per frame (sync: converting + waiting for the SPI; async: converting into a frame buffer);
+game ms = the rest. "noopt": ctk-c before phase 4a's optimizer; "opt": after (af9a75d).
+
+| configuration | fps | ms/frame | draw ms | game ms |
+|---|--:|--:|--:|--:|
+| ctk-c noopt, XRGB frames, LCD off (session 1) | 24.10 | 41.5 | 0 | 41.5 |
+| ctk-c noopt, XRGB frames, sync 60 MHz (session 1; what the user saw) | 16.86 | 59.3 | 18.28 (3.77 + 14.26) | 41.0 |
+| **gcc -O2**, LCD off | 104.65 | 9.56 | 0 | 9.56 |
+| **gcc -O2**, sync 60 MHz | 36.56 | 27.35 | 17.72 (1.49 + 16.11) | 9.63 |
+| ctk-c noopt, 8-bit, LCD off | 63.65 | 15.71 | 0 | 15.71 |
+| ctk-c noopt, 8-bit, sync 60 MHz | 29.82 | 33.54 | 17.74 (1.49 + 16.11) | 15.80 |
+| ctk-c noopt, 8-bit, async 60 MHz | 52.12 | 19.19 | 2.37 | 16.82 |
+| ctk-c opt, 8-bit, LCD off | 65.80 | 15.20 | 0 | 15.20 |
+| ctk-c opt, 8-bit, sync 60 MHz | 30.26 | 33.04 | 17.74 (1.49 + 16.11) | 15.30 |
+| ctk-c opt, 8-bit, async 60 MHz | 53.40 | 18.73 | 2.38 | 16.35 |
+| ctk-c opt, 8-bit, sync 80 MHz | 34.86 | 28.69 | 13.44 (1.49 + 11.84) | 15.25 |
+| ctk-c opt, 8-bit, async 80 MHz | 53.90 | 18.55 | 2.31 | 16.24 |
+
+Async pushes (the panel's own rate): 60 MHz 2553 of 2703 frames shown (149 replaced before they were pushed) at 17.8
+ms a push, optimizer build 2526 shown; 80 MHz 2688 shown (15 replaced) at 13.5 ms a push. The CPU runs at 360 MHz
+(`esp_clk_cpu_freq()` at boot and in every `dg`).
+
+What the numbers say:
+- **The 18 fps was mostly one conversion inside the module.** Passing XRGB8888 frames made doomgeneric's
+  `cmap_to_fb` run in ctk-c's code for all 64,000 pixels: 41.5 − 15.7 = about 26 ms a frame (about 145 cycles a
+  pixel: it reads `s_Fb`'s fields and the bitfields of `colors[]` for every pixel, with no optimizer to hoist them) plus
+  a 256 KB write to PSRAM. With 8-bit frames the host converts through a table at 1.5 ms a frame.
+- **ctk-c against gcc on the board:** 15.2 ms against 9.56 ms of game work a frame (1.59× gcc; on uu, x86-64, the
+  whole process was 1.90× clang's and 2.01× gcc's time). Phase 4a's optimizer gains 3% here (15.71 → 15.20 ms).
+- **The panel:** a synchronous push costs 17.7 ms at 60 MHz (the estimate was 17.4) and 13.4 at 80 MHz (estimate
+  13.1); asynchronous, draw_frame costs 2.3 ms and the game slows by about 1 ms (16.35 against 15.2: the other core's
+  push competes for PSRAM), for 53 fps — the panel at 60 MHz shows about 47 of them a second, at 80 MHz all but 15 of
+  2703.
+- gcc with the synchronous panel (36.6 fps) is slower than ctk-c with the asynchronous one (53.4).
+
+### What didn't work
+- No failures in this session.
+
+### What I learned
+- The XRGB path's cost was invisible natively (x86 converts 64,000 pixels in well under a millisecond) and dominant
+  on the board: a host interface that moves less data mattered more than the compiler's optimizer here.
+
+### What warrants a second pair of eyes
+- 80 MHz: gb-riscv32 recorded an unconfirmed report of ghosting at 80 MHz on this board. It stays a measured option
+  (`--lcd-hz 80000000`), not the default, until the user has looked at it.
+- `cmap_to_fb` at ~145 cycles a pixel is a compiler hotspot worth a look (RV32 backend, global loads in a loop,
+  bitfield extraction); Doom no longer runs it.
+
+### What should be done in the future
+- The game's 15.2 ms against gcc's 9.6: profile the RV32 code (rendering's inner loops: `R_DrawColumn`,
+  `R_DrawSpan`) against gcc's.
+
+### Code review instructions
+- `scripts/05-board-measure.sh`, `various/p4-measure.log`, `apps/c/realworld/doom/p4.ts` (`gcc-timedemo`, `--image`).
+
+### Technical details
+- `p4.ts play` now pushes asynchronously by default (`--sync` for the old way); the firmware's default stays sync.

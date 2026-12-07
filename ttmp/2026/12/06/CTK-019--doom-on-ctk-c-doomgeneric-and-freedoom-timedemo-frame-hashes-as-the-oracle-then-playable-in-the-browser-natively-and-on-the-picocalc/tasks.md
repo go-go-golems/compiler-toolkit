@@ -27,12 +27,12 @@
 - [x] Documented command for the user
 
 ## D5 — PicoCalc
-- [ ] Firmware: ctk_dg (LCD, keyboard, clock), WASI file calls on SD
-- [ ] WAD on SD; image loaded; frames on the LCD; keys move the player
-- [ ] fps measured on the board
+- [x] Firmware: ctk_dg (LCD, keyboard, clock), WASI file calls on SD
+- [x] WAD on SD; image loaded; frames on the LCD (keys: the firmware maps them; the user played; no scripted key test on the board)
+- [x] fps measured on the board
 
 ## Timing (reported)
-- [ ] Timedemo fps: native x86-64 (ctk-c vs gcc, uu), P4, browser
+- [x] Timedemo fps: native x86-64 (ctk-c vs gcc, uu), P4, browser
 
 ## Final
 - [ ] Full gate once on the final tree

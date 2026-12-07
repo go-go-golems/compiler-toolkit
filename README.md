@@ -14,7 +14,8 @@ A composable compiler toolkit, and compilers built on it.
 | [`packages/mid`](packages/mid) | `@go-go-golems/ctk-mid` (private): mid, the SSA IR on blocks with parameters that front ends lower into (Wasm through apps/wasm's translator today; C and Typed in CTK-015's later phases): Wasm's operations with an exact eval each, pointers, frames and symbols, facts checked by the interpreter (poison, `UBError`), a verifier, the module description, an SSA builder, the legalization to the Wasm subset, and the target-independent passes the backends run. |
 | [`packages/rv32`](packages/rv32) | `@go-go-golems/rv32`: RV32IMFC for the ESP32-P4: an encoder whose bytes equal GNU `as` + `ld`, a disassembler, an emulator, code images and a P4 cycle model. |
 | [`tools/bench`](tools/bench) | The benchmark runner: workloads (apps/wasm's kernels, apps/c's real-world workloads) × builds (clang, gcc, our backend, ctk-c, SIMD) × engines (this machine, the P4 cycle model), in rounds, into one results format. |
-| [`tools/uu`](tools/uu) | The shared machine for gates and timed runs: setup, sync, the gates (`gates.sh`) and the timing protocol (`timed.sh`). |
+| [`tools/gate`](tools/gate) | The gate: does this tree pass? Every suite (each workspace's tests, the spec suites on every engine, the C corpora, the benchmarks' checksums, the real-world ladder on request) on the laptop, uu (x86-64) and bling (AArch64), from one command, with counts as data. |
+| [`tools/uu`](tools/uu) | The shared machine for gates and timed runs: setup and the timing protocol (`timed.sh`). |
 
 The repository is an npm-workspaces monorepo. The applications depend on the toolkit through the workspace link, so
 a change to the toolkit and the application that needs it are built and tested together.
@@ -25,9 +26,9 @@ npm run spec:fetch -w apps/wasm    # once: the WebAssembly spec suite's test dat
 npm test                           # every workspace's tests
 ```
 
-The full gates (the spec suites on every engine, the C corpora, the benchmarks' checksums) run on the shared machine:
-`tools/uu/sync.sh NAME bash tools/uu/gates.sh` ([`tools/uu`](tools/uu)). Timed runs happen only there, through
-[`tools/bench`](tools/bench).
+The gates (the spec suites on every engine, the C corpora, the benchmarks' checksums) run on the shared machines, uu
+and bling, from any worktree: `npm run gate -- full` ([`tools/gate`](tools/gate)); `npm run gate` alone is the quick
+check on the laptop. Timed runs happen only on uu, through [`tools/bench`](tools/bench)'s `uu.sh`.
 
 Everything here is TypeScript, run directly by node (type stripping) in development: node 22.18 or later. The toolkit's
 package is built to JavaScript with declarations, and needs node 22 or later.

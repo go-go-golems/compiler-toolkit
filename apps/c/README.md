@@ -494,7 +494,7 @@ programs for wasm32, rust-lld links them, and apps/wasm's interpreter runs them.
 ctk-c's build and glibc give; the 14th differs in one line, `fmax(-0.0, 0.0)`, which clang folds at compile time to
 -0 (C allows either sign); with `-fno-builtin` (clang calls the library) all 14 agree.
 
-**c-testsuite** (`scripts/12-c-testsuite.ts`; 220 programs, read in place and compiled by ctk-c, never copied; a
+**c-testsuite** (`corpus/c-testsuite.ts`; 220 programs, read in place and compiled by ctk-c, never copied; a
 program passes when it exits with 0 and prints `N.c.expected`):
 
 | engine | pass | the others |
@@ -503,7 +503,7 @@ program passes when it exits with 0 and prints `N.c.expected`):
 | native (x86-64) | 218 | 00207 declares a variable-length array; 00219 asks `_Generic` to tell `const int *` from `int *` (`const` is not part of ctk-c's types). Both are refused with an error. (00213, a label inside a statement expression, passes since CTK-015 phase 3.) |
 | rv32emu (RV32) | 218 | the same two |
 
-**GCC's torture tests** (`scripts/13-gcc-torture.ts`; `gcc.c-torture/execute`, 1701 programs, read in place; a test
+**GCC's torture tests** (`corpus/gcc-torture.ts`; `gcc.c-torture/execute`, 1701 programs, read in place; a test
 passes when it exits with 0, and reports a wrong value by calling `abort`). Each test's DejaGnu directives are
 evaluated for wasm32-unknown-wasi: 57 do not apply (they require trampolines, label values, indirect jumps,
 `__builtin_return_address`, untyped assembly, `__int128`, mmap or decimal floats).
@@ -533,14 +533,14 @@ arith-rand and arith-rand-ll negate INT_MIN and loop-3b computes `1073741820 * 4
 `-fsanitize=undefined` reports all three); 20030316-1 adds `0x40000000 + 0x40000000` in `long`, which has 32 bits on
 wasm32 (UBSan reports the same sum in 32 bits); 920922-1, ptr-arith-1 and return-addr form pointers outside their
 objects (C11 6.5.6p8; return-addr's own comment says so), which UBSan does not check. The runner lists the seven with
-their evidence (`KNOWN_UB` in CTK-008's `13-gcc-torture.ts`): on the interpreter a listed test counts when it stops
+their evidence (`KNOWN_UB` in `corpus/gcc-torture.ts`): on the interpreter a listed test counts when it stops
 with a UBError, and one that does not any more is reported as stale, so the gate's 1455 on the interpreter is 1448
-passes and the seven.
+passes and the seven, and its record `interp/known-ub` must count all seven (a stale entry fails it).
 
 rv32emu passes the same tests. The two that C3 found failing there, in the RV32 backend and not in ctk-c (20021120-1's
 register pressure ended in `no register left for a value that cannot be spilled`; pr55875 made the bounds-check loop
 versioning throw; CTK-008 `scripts/26-rv32-backend-failures.ts` reproduces them on the old code), pass since. The
-counts here are the gates' (`tools/uu/gates.sh`, `tools/uu/gates.expected`).
+counts here are the gate's (`tools/gate/suites.ts`; `npm run gate -- full`).
 
 **Csmith** (CTK-011's `scripts/40-csmith.ts`): random programs without undefined behaviour, compiled by ctk-c and by
 gcc; ctk-c's build runs on interp and native (and rv32emu every tenth seed), and a run counts as a difference when its
@@ -594,7 +594,8 @@ otherwise   the program as a Wasm binary, to -o FILE (default: the first file's 
 **Real-world C** ([`realworld/`](realworld), CTK-011): `node --conditions=ctk-source --stack-size=4000
 realworld/realworld.ts all` downloads the projects of `realworld/*/manifest.json` (pinned URLs and sha256) into
 `$CTK_THIRD_PARTY` (default `_third_party` beside the repository), builds them with ctk-c and with clang (the
-reference, run by the native engine), runs them on interp, native and rv32emu, each
+reference, run by the native engine), runs them on the native engine (`--engines interp,native,rv32emu` adds the
+interpreter and the RV32 emulator, the slow engines: native only by default, the user's decision of 2026-12-07), each
 run in a fresh directory, and writes `out/realworld/report.md`. `--roundtrip` runs each program emitted as Wasm
 (`ctkc.rt.wasm`, through the structurizer) instead of its mid. On the interpreter a run that breaks one of ctk-c's
 facts stops with a UBError, failure class `undefined behaviour`. Three projects break them as their authors intend,

@@ -3,8 +3,9 @@
 // checks the pass (apps/wasm: `npm run spec -- --legalize bounds`).
 //
 //   mid      mid → the Wasm subset the backends select from and the Wasm emitter writes (design §6): `ptr` becomes
-//            i32, `global.addr` and `func.addr` constants, frames `__stack_pointer` arithmetic with each frame laid out
-//            from the slots that remain, and facts are dropped. A translated module is in the subset already.
+//            i32, `global.addr` and `func.addr` constants (a static object's address in the offset of an access at an
+//            `inbounds` index into it), frames `__stack_pointer` arithmetic with each frame laid out from the slots
+//            that remain, and facts are dropped. A translated module is in the subset already.
 //   bounds   an explicit `mem.check` before every load and store, for targets without a guard region (RV32 always,
 //            x86-64's `ours-checked` build). The access itself is unchanged: on x86-64 the guard region stays. The
 //            module is marked `meta.boundsChecked`: the interpreter then runs its accesses in strict mode (an access
@@ -107,6 +108,19 @@ export const legalizeMid = tk
       const sp = f.module?.meta.stackPointer;
       if (sp === undefined) throw new Error(`legalize-mid: ${f.name} has a frame, but the module no meta.stackPointer`);
       for (const e of enters) layoutFrame(f, e, sp);
+    }
+    // an access to a static object at an index, `ptr.add(global.addr, x) {inbounds}`: the sum stays in the object, so
+    // it does not wrap, and the object's address joins the access's offset with x the address (Wasm's memarg, which
+    // the backends fold into the instruction)
+    for (const u of f.values() as AnyValue[]) {
+      if (!LOAD_KINDS.has(u.kind) && !STORE_KINDS.has(u.kind)) continue;
+      const p = u.args[0] as AnyValue;
+      if (p.kind !== 'ptr.add' || !p.attrs.inbounds || (p.args[0] as AnyValue).kind !== 'global.addr') continue;
+      const off = (u.attrs.offset as number) + ((p.args[0] as AnyValue).attrs.addr >>> 0);
+      if (off > 0xffffffff) continue;
+      u.setArg(0, p.args[1]);
+      u.setAttr('offset', off);
+      if (!p.uses.length) p.erase();
     }
     for (const v of f.values() as AnyValue[]) {
       const k = v.kind,

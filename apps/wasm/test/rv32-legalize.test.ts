@@ -297,7 +297,7 @@ test('inlining (mid opt/inline.ts): further levels of direct recursion, same res
   const reference = outcomes(compile(bytes), calls);
   for (const [levels, self] of [[2, 2 + 4 + 1 + 1], [3, 2 + 4 + 8 + 1 + 1 + 1]] as const) {
     const c = compile(bytes);
-    assert.deepEqual(inlineCalls(c.ir, levels), { calls: 0, self });
+    assert.deepEqual(inlineCalls(c.ir, { selfLevels: levels }), { calls: 0, self });
     c.ir.apply(tk.std.verifySSA);
     assert.deepEqual(outcomes(c, calls), reference);
   }

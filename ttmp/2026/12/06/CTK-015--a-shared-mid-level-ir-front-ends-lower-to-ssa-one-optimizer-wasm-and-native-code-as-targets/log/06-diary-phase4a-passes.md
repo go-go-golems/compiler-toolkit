@@ -1,0 +1,452 @@
+---
+Title: 'Diary: phase 4a, the passes on mid'
+Ticket: CTK-015
+Status: active
+Topics:
+    - compilers
+    - ir
+    - architecture
+DocType: log
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: ""
+LastUpdated: 2026-12-06T23:52:07.402180664-05:00
+WhatFor: ""
+WhenToUse: ""
+---
+
+# Diary: phase 4a, the passes on mid
+
+## Step 1: The brief, the code to rebuild, and the gate switch-over (merge of origin/main 6ebc821)
+
+The coordinator gave me phase 4a of CTK-015 in the worktree `compiler-toolkit-wt/mid-p4a`, branch
+`ctk-015/p4a-passes`, made from phase 3's head 37eb0e8: rebuild on mid the optimizations ctk-c lost when phase 3
+deleted its tree passes, until ctk-c is at least as fast as on main again (kernels' geometric mean relative to clang
+at or below main's 1.174, today 1.613; the real-world workloads' at or below 1.912, today 2.051). Phases 2, 3 and 4a
+go to main as one PR. Before I touched a pass, the coordinator reported that PR #15 (`tools/gate`) had merged and asked
+for the gate switch-over first. docmgr named this diary `05-diary-phase-4a-the-passes-on-mid.md` (it was untracked,
+so `git mv` refused: `fatal: not under version control`); renamed with `mv` to the brief's `06-diary-phase4a-passes.md`.
+
+### Prompt Context
+**User prompt (verbatim):** (the coordinator's brief, abridged where marked) "You are implementing **phase 4a of
+CTK-015** in the compiler-toolkit monorepo: rebuild, on the shared SSA IR `mid`, the optimizations that ctk-c lost
+when phase 3 deleted its tree passes, so that **ctk-c is at least as fast as on main again**. The user decided to hold
+phases 2+3 back from main until this is done ("hold for 4a"). Phases 2, 3 and 4a go to main as one PR. … ## The target
+… **ctk-c's 13 kernels:** a geometric mean relative to clang at or below **main's 1.174**. Today it is **1.613**. …
+**The real-world workloads:** a geometric mean at or below **main's 1.912**. Today it is **2.051**. … **Per
+benchmark:** any kernel or workload more than 10 % slower than on main must be explained with its cause, and fixed
+unless the cause lies outside 4a's scope. … ## Scope - **The passes live in `packages/mid/src/opt/`.** … mid already
+has an inliner (`inline.ts`). Find out why ctk-c's x86-64 path doesn't inline `rotl`, and fix that first … **To
+rebuild,** per §7.1: tail-call elimination (TRE) …; rotate recognition …; LICM; CSE (GVN on SSA, dominator-scoped);
+strength reduction / induction-variable simplification; whatever else §7.1 maps from the deleted `opt.ts` … **Out of
+scope:** SROA; jump threading …; backend register-allocation work … **The end-results rule** (user, 2026-12-06): "we
+care about end results, not correctness or performance at each step. …" … ## Gates … **Csmith:** a batch of at least
+300 programs … 0 differences against gcc. … **Unit tests for each pass,** in both modes … ## Report when done …"
+
+Then, while I read: "PR #15 (`tools/gate`) has merged; main is now 6ebc821. Do the gate switch now, at the start,
+before your branch diverges further. … 1. **Merge origin/main** … 2. **Port into `tools/gate/suites.ts`:** phase 2's
+rt-* spec engines …; the `-rt` bench builds …; realworld `--roundtrip`; phase 3's torture known-UB counting …;
+c-testsuite's raised counts as minimums (217/218/218); the ladder's expectations with the new flags … Port anything it
+ran that `tools/gate` lacks, e.g. the a64 `--roundtrip` spec run. 3. **Prove it:** run `npm run gate -- full --with
+realworld` on the merged tree before you change any pass … 4. **Commit, and record in your diary** …"
+**Assistant interpretation:** first make the branch gate with `tools/gate` (merge, ports, a full run as the baseline
+for later regressions), then build the passes on mid and run them in ctk-c's pipeline.
+**Inferred user intent:** one PR (phases 2, 3, 4a) that is gated by the new gate and leaves ctk-c no slower than main.
+**Commit (code):** b8fa23f — "Merge origin/main (6ebc821, PR #15: tools/gate) into ctk-015/p4a-passes; phases 2 and
+3's gate additions ported"
+
+### What I did
+- Read the design doc (§4, §7.1, §7.2, §10), phase 3's diary (Steps 12-14), phase 2's notes, the timing in
+  `various/mid3-final-timing/`, AGENTS.md, tools/bench and tools/uu's READMEs, and the code: packages/mid (ir.ts,
+  facts.ts, legalize.ts, ssa.ts, opt/inline.ts, unroll.ts, retdup.ts), apps/c's pipeline (index.ts, lower.ts) and the
+  backend's (apps/wasm/src/backend/compile.ts, rv32/prepare.ts), and main's deleted tree passes (`git show
+  c4bf28f:apps/c/src/{opt,tre,inline}.ts`).
+- Why x86-64 does not inline `rotl`: mid's `inlineCalls` runs only in the RV32 pipeline (`apps/wasm/src/rv32/prepare.ts`);
+  ctk-c's pipeline (`apps/c/src/index.ts`: `lower` and nothing after it) and the x86-64/AArch64 pipeline
+  (`compileMid`: legalize, hoist, vectorize, unroll, select) run no inliner and no fold, CSE, LICM or simplification at
+  all. ctk-c's mid is the lowering's output as is (chacha20's `block` calls `rotl` 32 times; `i32.lt_s 0, 10` guards
+  its loop unfolded; jacobi2d rematerializes `global.addr A` and `i << 12` for each of its five loads).
+- `git fetch`; `git merge --no-commit --no-ff origin/main`. Conflicts: the three corpus runners (moved by #15 from
+  CTK-008's `scripts/11-13` to `apps/c/corpus/`), `apps/c/realworld/realworld.ts` (imports), `tools/uu/README.md`, and
+  modify/delete on `tools/uu/gates.sh` and `gates.expected`.
+  - The corpus runners: phase 3's versions (`git show HEAD:…/scripts/1[123]-*.ts`) with #15's changes applied by hand
+    (header names, `../src/…` and package imports, the third-party and repository roots, `--json`). gcc-torture's
+    record `passed` is phase 3's counted figure; an engine with listed tests also writes `<engine>/known-ub`
+    (passed: listed tests that raised UBError; failed: stale entries), so a stale entry fails the gate even when
+    another test starts passing.
+  - apps/c now type-checks `corpus/` (#15's tsconfig): phase 3's v8 engine used the `WebAssembly` global, which
+    es2022 has no types for (`corpus/corpus.ts(97,32): error TS2304: Cannot find name 'WebAssembly'.`); typed locally
+    as programs.test.ts does.
+  - apps/c/README.md named `KNOWN_UB in CTK-008's 13-gcc-torture.ts`; now `corpus/gcc-torture.ts`.
+- tools/gate/suites.ts: `spec/rt-interp`, `spec/rt-native` (x64 and arm64: the a64 `--roundtrip` run of
+  `09-a64-suite-copy.sh`), `spec/rt-rv32-emu`; bench builds + `ours-rt`, `ours-rt+simd`, `ctkc-rt` (13 × 13);
+  `realworld-rt/<project>` (opt-in `--with realworld-rt`, the ladder with `--roundtrip`, the same counts); torture
+  1455 ×3 plus `interp/known-ub` 7; c-testsuite 217/218/218. The gate's own tests list the arm64 suites; they gain
+  `spec/rt-native` (`tools/gate`: `ℹ tests 32 ℹ pass 32 ℹ fail 0` after; 2 failed before the change).
+- Local check of the merged torture runner: `gcc-torture.ts --engines interp,native … arith-rand loop-3b 920922-1
+  20000113-1 pr67037` → `counted interp: 5 stale 0 (1 pass + 4 listed undefined behaviour)`, records `interp` 5/1,
+  `interp/known-ub` 4/0, `native` 5/1.
+- Started `npm run gate -- full --with realworld,realworld-rt` on b8fa23f (uu: 39 suites, bling: 5).
+
+### Why
+- The coordinator's order: the gate switch before the passes, so that later failures are mine to see.
+
+### What worked
+- The corpus conflicts were mechanical once main's changes were taken as a patch onto phase 3's files.
+
+### What didn't work
+- `git mv` of the docmgr file (untracked) failed, above.
+
+### What I learned
+- The C path has no optimizer on mid at all: every pass of phase 4a is new work, and the cheapest large win is to run
+  an inliner and a simplifier in ctk-c's own pipeline, where they serve every target and the Wasm output.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- `realworld-rt/*` reuses the ladder's expectations; phase 2 measured the round trip only natively (and Lua on the
+  interpreter). The gate run says whether the counts hold on all three engines.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `git show b8fa23f -- tools/gate apps/c/corpus/gcc-torture.ts apps/c/corpus/corpus.ts`.
+
+### Technical details
+- Gate: `npm run gate -- full --with realworld,realworld-rt --md …/merge-full.md`.
+
+## Step 2: The first passes on mid (simplify, inline, tre, gvn, licm), run by ctk-c; main's program timing
+
+ctk-c's pipeline gained `optimizeMid` (packages/mid/src/opt/pipeline.ts), run by `compileProgram` after lowering,
+so every target and the Wasm output start from optimized mid. The first five passes are the ones §7.1 maps from the
+deleted tree passes, plus the inliner every target now gets (it was RV32's only). chacha20's `block` now has
+`i32.rotl` where it had 32 calls to `rotl`, `load32_le`/`store32_le` are single unaligned accesses, fib is one call
+per level, and jacobi2d's row addresses leave its inner loop.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** rebuild fold/peep, inline, tre, cse and licm on mid, in packages/mid/src/opt/, and run
+them in ctk-c's pipeline.
+**Inferred user intent:** ctk-c as fast as on main, with the optimizer shared by every front end.
+**Commit (code):** ccfc3e7 — "CTK-015 phase 4a: an optimizer on mid (simplify, inline, tre, gvn, licm) that ctk-c runs
+on every program"
+
+### What I did
+- `opt/util.ts`: constants, value copying, incoming edges, `removeUnreachable`, `removeRedundantParams` (trivial
+  parameters, and dead ones by a liveness mark through edges), `simplifyCfg` (forwarding blocks, straightening),
+  `dce` with `OptOptions.memoryUB` (an unused load may go only where an access out of bounds is undefined: C).
+- `opt/simplify.ts`: a sweep-to-fixpoint rewriter rather than `tk.rules`: the toolkit's rule driver tries every rule
+  on every value each round and stops at 10,000 firings per function (`rewriteGreedy`), too few for SQLite's
+  functions. Rules: eval-based folding (POISON and traps left alone), identities, constants right (in place with
+  `swapArgs`), reassociation, powers of two (signed `div_s`/`rem_s` too), inverted comparisons, rotates (`or` with any
+  count, `xor` only with constant counts: `x << 0 ^ x >> 0` is 0, `rotl(x, 0)` is x), `ptr.add(p, c) {inbounds}`
+  (or a static address plus c) into access offsets, little-endian word loads and stores, narrow-store masks, branch
+  folding.
+- `opt/inline.ts`: callees first over `tk.std.scc` of the call graph, copies from the callees' current bodies, an
+  `after` hook (simplify, then TRE) before a function's size is measured for its callers; `trap` terminators copied;
+  options object (RV32's prepare.ts passes `{ selfLevels: 3 }`; its tests adapted). Inlined blocks are numbered (a
+  repeated name gets primes, and `addBlock` scans every block per prime).
+- `opt/tre.ts`: self tail calls (and `X + f(args)` with an accumulator) to jumps; functions without a frame.
+- `opt/gvn.ts`: dominator-scoped value numbering; loads by memory generation, store-to-load forwarding,
+  `global.get` by its own generation; constants and other operand-less values merged within a block only; the
+  survivor keeps the facts both had.
+- `opt/alias.ts`, `opt/licm.ts`: roots (static objects, slots, parameters, `noalias`), escaping slots; preheaders;
+  hoisting of pure values (operand-less ones copied) and of loads that run whenever the loop is left.
+- `packages/mid/test/opt.test.ts`: one test per pass (happens / does not where wrong / same outcomes on the
+  interpreter), and 150 random functions (arithmetic with rotates, divisions, selects and `nsw` adds, a diamond, a
+  counted loop that loads and stores a static array, an inlined callee) through `optimizeMid`, a UBError before
+  allowing anything after. Checked that a deliberately broken pass fails it: rotates made `rotr` → 2 tests fail;
+  GVN's loads keyed without their generation → at first 0 failed, so the GVN test now stores to the address it
+  loads and the random functions store between two loads of a cell; then 2 fail.
+- Two apps/c tests that inspect the lowering's output compile at `-O0` (`CompileOptions.optimize: false`; the CLI's
+  `-O0`, which it used to accept and ignore): `provenance` (x * 7 folds) and `only calls that may unwind test the
+  flag` (thrower and leaf are inlined into middle).
+- main's real-world timing for the per-program comparison (phase 3 timed only this branch): main 6ebc821 in a detached
+  worktree `compiler-toolkit-wt/mid-p4a-main`, run detached on uu with the new script 16
+  (`16-uu-bench-detached.sh start ../mid-p4a-main mid4-main mid4-main-programs --workloads programs --builds
+  clang,ctkc --rounds 2`): geometric mean **1.922** (clock 3791–3795 MHz, interference ≤ 0.2 %);
+  `various/mid4-baselines/mid4-main-programs.md`.
+
+### Why
+- Script 16: tools/bench/uu.sh keeps ssh attached for the whole run; the brief asks for detached long jobs.
+
+### What worked
+- apps/c 173/173 (`--test-concurrency=4`, TAP), packages/mid 25/25 + 9/9; `bench.ts check --builds clang,ctkc`
+  locally: `check: 26 of 26 cells equal clang's results`.
+
+### What didn't work
+- My first division test program had undefined behaviour itself (`s = s * 3 + f(i)` in int): `UBError: call: operand 0
+  is poison` at -O2, `UBError: ret: operand 0 is poison` at -O0. Rewritten with unsigned.
+- TRE moved the function's `param` values into the new entry block: `TypeError: Cannot read properties of null
+  (reading '_values') at Value.moveTo` — `param` values belong to no block; they are only re-pointed now.
+
+### What I learned
+- In main's numbers per program (mid4-main-programs.md) phase 3's mid path was already ahead on nsichneu (1.93 vs
+  4.84), zlib, qrduino and aha-mont64, and behind on matmult-int (5.74 vs 2.91), nettle-sha256 (2.24 vs 1.36), ud,
+  minver, st, coremark.
+
+### What was tricky to build
+- Removing block parameters while iterating edges (indices shift); dead parameters that only feed each other.
+
+### What warrants a second pair of eyes
+- `dce` removes unused loads only with `memoryUB`; ctk-c passes it, a Wasm front end must not.
+- simplify's word store merges four byte stores into one at the last store's place: a word straddling the end of
+  memory now writes no byte before trapping (main's combine-stores made the same trade; C makes the access UB).
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `git show ccfc3e7 -- packages/mid/src/opt`; tests `packages/mid/test/opt.test.ts`.
+
+### Technical details
+- `node --conditions=ctk-source apps/c/src/cli.ts -nostdlib --mid apps/wasm/bench/src/chacha20.c` prints the
+  optimized mid; `-O0` the lowering's.
+
+## Step 3: Gates native only by default; the merge's full gate stopped after 33 minutes
+
+The coordinator relayed a decision of the user's: gates run native only by default, and the interpreter and the
+RV32 emulator only when someone asks for them. The user's words: "skip the rv32 emulator and interpreter unless
+explicitly requested", then "native only by default". The full gate on the merge (Step 1) was still running, mostly
+the interpreter and emulator legs of the real-world ladder; I stopped its driver as asked. The coordinator changes
+tools/gate and the harness defaults on a branch of its own off 35a7b02; I merge it when it arrives and run the
+baseline again (`npm run gate -- full --with realworld,realworld-rt`), and until then leave tools/gate/suites.ts,
+select.ts, types.ts, apps/c/realworld/manifest.ts and apps/c/corpus/*.ts alone.
+
+### Prompt Context
+**User prompt (verbatim):** (relayed by the coordinator) "skip the rv32 emulator and interpreter unless explicitly
+requested", then "native only by default".
+**Assistant interpretation:** stop the running full gate (its laptop driver, pid 288152, only); keep the Csmith batch
+and the timed run; no interp/rv32emu legs in my own checks from now on unless asked; native x86-64 on uu and AArch64
+on bling remain.
+**Inferred user intent:** gates that take minutes, spent on the targets that matter.
+**Commit (code):** N/A
+
+### What I did
+- `kill -TERM 288152` (the `node tools/gate/gate.ts full --with realworld,realworld-rt` driver, 33 min old; its
+  ssh child 288170 ended with it; no process of the run's directory left on uu).
+- Its verdict line: `gate full: FAIL: 44 jobs on uu, bling, 33 records, 215790 passed, 4626 skipped, 36 failing
+  verdicts; 33 min 08 s; tree 9c92d39866d8 (HEAD b8fa23f + changes)`. The failing verdicts are the stop: 3 suites
+  `killed by SIGTERM, and no records` (realworld/quickjs, realworld-rt/quickjs, realworld-rt/sqlite) and 33 `not run:
+  the driver is gone`. Passed before the stop: bling spec/native, spec/native-checked, spec/rt-native (v1 18830, v2
+  52811 each), bench (13 builds × 13), test/apps/wasm (262 + 262); uu realworld/sqlite (interp 3, native 4, rv32emu
+  4, ref 5), realworld/lua and realworld-rt/lua (33, 8, 33, ref 5, 30 known failures). Output in
+  `various/mid4-baselines/gate-b8fa23f-stopped.out`.
+- Note on that run: its tree was "HEAD b8fa23f + changes", i.e. the merge plus my first uncommitted pass files of the
+  time (the gate copies the worktree as it is), so it was not a clean baseline of the merge either.
+- Scripts 16 and 18: the ssh that starts a detached job stayed open (the kernel timing's start returned after
+  minutes; the Csmith start was cut by my `timeout 300`: exit 124, the job alive, pid 3723175). Both now cut that ssh
+  after 30 s and read the pid with a second one.
+
+### Why
+- The user's decision; the stop was the coordinator's instruction.
+
+### What worked
+- The Csmith batch (mid4-cs1, seeds 40000–40299 in two parts of 4 jobs, on 35a7b02) and the timed run mid4-k1 kept
+  running.
+
+### What didn't work
+- N/A
+
+### What I learned
+- With two slots on uu the gate ran the real-world ladders first; in 33 minutes most of uu's suites had not started.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- N/A
+
+### What should be done in the future
+- Merge the coordinator's branch, rerun the baseline gate (native only).
+
+### Code review instructions
+- N/A
+
+### Technical details
+- Run record: `tools/gate/out/runs/mid-p4a-20261207-045624-3dc8.json` (local, ignored).
+
+## Step 4: TRE's peeled iteration, selects, offsets; the native-only gate merged; QuickJS miscompiled by GVN (alloca)
+
+Three things in this step. First, more of what main had: TRE peels its first iteration (fib's base case without the
+accumulator, as main's tree pass did), a branch whose edges meet becomes a `select` (quicksort's median of three ran as
+branches on random data), static addresses go into access offsets (sieve's `[r15 + rax + 1024]`) and a constant is
+split off an index (`ptr.add(p, x + c)` as `(p + x) + c`, shared by sha256's and jacobi2d's neighbouring accesses).
+While testing them apps/c's passes.c showed a TRE bug of ccfc3e7. Second, the coordinator's native-only gate branch
+merged. Third, the coordinator found QuickJS natively at 3/8 on 35a7b02; I bisected it to GVN in one function,
+js_call_c_function, and to the stack pointer: fixed, 8/8.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1; the coordinator's message: "The native-only branch is ready to merge:
+`ctk-017/native-default`, commit 512c33e, made on your 35a7b02. … Merge it into `ctk-015/p4a-passes`, then run `npm run
+gate -- full` as your baseline. … **A finding for you.** … QuickJS native: 3/8, on both `realworld/quickjs/native` and
+`realworld-rt/quickjs/native` … So this is most likely a miscompile by your optimizer … **Bisect by pass:** turn passes
+off one at a time. Then add a reduced test for the pass that's wrong. Csmith didn't catch it, so the reduced case is
+worth keeping as a test. Note the merge, the finding and the fix in your diary."
+**Assistant interpretation:** merge 512c33e; find the pass and the function that break QuickJS, fix, keep a test.
+**Inferred user intent:** the optimizer must not cost correctness on the real-world ladder.
+**Commit (code):** 360f008 — "CTK-015 phase 4a: TRE peels its first iteration and fixes a parameter term; selects; static
+addresses and split constants in offsets"; 5022921 — the merge; the GVN fix in the commit after this entry.
+
+### What I did
+- Kernel timing of ccfc3e7 (`various/mid4-timing/mid4-k1.md`, uu CPU 15, 3 rounds, clock 3791–3793 MHz): geometric
+  mean vs clang ctkc **1.279** (phase 3: 1.613), main's ctk-c 1.209 in the same run, ours 1.163. Still behind main:
+  fib 1.41/1.21, sieve 2.28/1.55, sha256 1.22/1.13, quicksort 1.10/0.98; at par or ahead on the rest (chacha20
+  1.30/1.33, jacobi2d 1.52/1.51, matmul 1.50/1.49).
+- Compared the x86-64 code with main's (`scripts/17-ctkc-asm.ts FILE NAME` prints one function; main's `.s` from
+  `~/ctk-uu/mid3-main-bench/ctkc`):
+  - fib: same loop, but main's tree TRE ran the first iteration before the loop. tre.ts now peels when the function has
+    at most PEEL_MAX = 48 values (a copy of every block but the entry; its returns return their value, its sites jump
+    into the loop).
+  - sieve: main's `mov BYTE PTR [r15 + rax + 1024]` against our `lea ecx, [rax + 1024]` and `[r15 + rcx]`. legalizeMid
+    now gives an access at `ptr.add(global.addr, x) {inbounds}` the address x and the object's address in its offset
+    (inbounds keeps x in 0..size, so x + addr does not wrap).
+  - sha256: `w[i - 15]` etc. computed `rdi + (4i - 60)` per access, main `(rdi + 4i) - 60` once for four. simplify
+    splits a constant off an index; the outer sum is `nuw` (so the offset fold takes c) when the original was
+    `inbounds` and 0 < c ≤ OptOptions.lowestObject, which ctk-c sets to DATA_BASE (1024: no object below it, the
+    stack and heap are above the data). Now the schedule loop is main's instruction for instruction; jacobi2d's
+    stencil folds its ±8 into the accesses (`[r15 + r12 - 8]`).
+  - quicksort: main's median of three is `cmov`, ours was six branches. simplify's `selects`: `br c, J(a…), J(b…)` (an
+    edge may pass through a block of ≤ 3 pure values, which move before the branch) becomes `jump J(select…)`; not
+    for a branch with a hint. Main also walks pointers in the partition loops (its sr.ts); not done yet.
+- passes.c (apps/c programs test): `tri(1000) = 1000000`, expected 500500. TRE's term X of `X + f(args)` was the
+  function's parameter itself: replacing the parameters' uses by the header's parameters does not update the JS
+  reference the site held, so every iteration added the first n. Fixed; opt.test.ts's TRE test now has tri, and fails
+  without the fix (checked by removing it).
+- Merged `ctk-017/native-default` (512c33e) as 5022921 (no conflicts).
+- QuickJS: reproduced on the laptop with `node --conditions=ctk-source --stack-size=4000 realworld/realworld.ts all
+  quickjs --engines native --offline --no-reference --jobs 4 --work …` in apps/c (25 s): `3/8 (4 trap, 1 engine
+  error)`, hello `wasm trap: out of bounds memory access`, test_bigint's digits of pi wrong. By pass: without gvn and
+  licm 8/8; without licm 3/8; without gvn 8/8. By function: script 19 bisects over the module's functions with GVN on a
+  prefix (`various/mid4-baselines/quickjs-gvn-bisect.log`): `first failing prefix: 0-653 (function index 652)`,
+  `only 652: … 3/8`, function 652 = js_call_c_function (280 values, 12 slots, its alloca at quickjs.c:17620).
+- The cause: ctk-c's lowering reads the stack pointer (`global.get 0`) at the entry (to restore it after alloca) and
+  again for alloca, after the frame's slots. GVN numbered `global.get` by a generation that only `global.set` and calls
+  advanced; `stack.slot` moves the stack pointer (mid's interpreter allocates below it, legalizeMid's frame does the
+  same), so GVN merged the two reads, and alloca's block landed on the frame's slots. Fix: `stack.slot`,
+  `frame.enter` and `frame.leave` start a new generation of global reads. Test: opt.test.ts "gvn: reads of the stack
+  pointer are not merged across the frame and its slots" (before the fix: `actual: [ 0 ], expected: [ 16 ]`).
+  QuickJS natively after the fix: `| QuickJS | 2026-06-04 | 1 | 8/8 |`.
+- The bisection's hooks are now options: OptOptions.skip and OptOptions.functions, which ctk-c takes from
+  CTK_OPT_SKIP and CTK_OPT_FUNCS (script 19 uses them).
+- Csmith on 35a7b02 (mid4-cs1, seeds 40000–40299, interp+native, RV32 every 10th): `csmith: 150 generated, 25 discarded,
+  125 agreed, 0 differed, 0 UBError, 0 crashed, 0 refused, 0 timed out` and `150 generated, 21 discarded, 129 agreed, 0
+  differed, …` (`various/mid4-csmith/`). Csmith programs use no alloca, which is why they did not catch it.
+
+### Why
+- The selects and the offsets restore what main's tree passes and its Wasm form gave the backends; each change was
+  checked against main's instructions for the kernel.
+
+### What worked
+- packages/mid 35/35 (opt.test.ts 10), apps/c 173/173.
+
+### What didn't work
+- The first bisection ran from the session scratchpad, which went away mid-run; it was stopped and rerun from the
+  ticket's script 19 with work in apps/c/out.
+
+### What I learned
+- In mid the frame's ops change a global (the stack pointer) without saying so in their effect: any pass that reasons
+  about global reads must treat stack.slot, frame.enter and frame.leave as writes of it.
+
+### What was tricky to build
+- `selects` must not move a block's values when the block has other predecessors or parameters; and the join must not
+  be the branch's own block.
+
+### What warrants a second pair of eyes
+- `lowestObject` encodes ctk-c's memory layout (nothing below DATA_BASE); a front end whose objects can sit lower must
+  not pass it.
+- if-conversion turns unpredictable branches into cmov, but a predictable one now always computes both sides (at most
+  3 pure values a side).
+
+### What should be done in the future
+- Strength reduction of quicksort's partition addresses (main's sr.ts), then timing again.
+
+### Code review instructions
+- `git show 360f008`, the GVN fix commit; `packages/mid/test/opt.test.ts`.
+
+### Technical details
+- `CTK_OPT_SKIP=licm CTK_OPT_FUNCS=652-653 node … realworld/realworld.ts all quickjs --engines native --offline
+  --no-reference` reproduces the bug on a tree without the GVN fix.
+
+## Step 5: The native-only baseline gate; an inliner order bug on RV32; strength reduction
+
+The baseline gate the coordinator asked for (`npm run gate -- full`, native only, no `--with`) ran on 4fc1303 in
+5 min 16 s. Every spec, corpus, real-world (both ladders) and bench suite passed on uu and bling, QuickJS natively
+8/8 with its reference 8/8; it failed on two things: apps/c's test count (173, expected at least main's 248) and one
+apps/wasm test on both hosts, the spec suite's endianness module through RV32 legalization, an inliner bug of ccfc3e7.
+Both fixed in 1f2ac98, together with strength reduction (sr.ts), which closes quicksort's last gap to main.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1 and Step 4 (the coordinator's "run `npm run gate -- full` as your baseline").
+**Assistant interpretation:** baseline the merged tree with the native-only gate; fix what fails; go on with the passes.
+**Inferred user intent:** a green gate on the branch, and the optimizer at least as fast as main.
+**Commit (code):** 1f2ac98 — "CTK-015 phase 4a: strength reduction on mid (sr.ts); the inliner copies in reverse
+postorder; selects up to 4 values a side"
+
+### What I did
+- Gate on 4fc1303: `gate full: FAIL: 35 jobs on uu, bling, 83 records, 433333 passed, 9312 skipped, 8 failing verdicts;
+  5 min 16 s; tree 3b31746c55f1 (HEAD 4fc1303)` (`various/mid4-baselines/gate-4fc1303.{out,md}`). Passed: spec/native,
+  spec/native-checked, spec/rt-native (v1 18830, v2 52811) on both hosts; corpus/c-testsuite/native 218 (2 known
+  failures), corpus/torture/native 1455 (189 known failures, 57 skipped); bench 13 builds × 13 on both hosts;
+  realworld and realworld-rt native for cJSON 22, CoreMark 5, Embench 19 (ref 17, 2 known), Lua 8 (ref 5, 30 known),
+  QuickJS 8 (ref 8), SQLite 4 (ref 5), zlib 7.
+- The failures: `test/apps/c/checks-off on uu: 173 passed, expected at least 248` (×2: phase 3 removed rules.test.ts,
+  75 tests of the tree passes' rewrite rules; the expectation is now 173, and packages/mid's 38 with opt.test.ts), and
+  `✖ spec through rv32 legalization: v1 endianness` with `endianness:1 module: endianness.0.wasm: %3 (i32.add) belongs to
+  another function, i32_store_little` on uu and bling. Reproduced locally; it fails on 35a7b02 and 360f008 too (checked
+  by checking out their packages/mid/src), so the rewrite of inline.ts in ccfc3e7. Cause: inlineCalls makes every
+  copy of a function's calls before wiring any, each placed after its call's block, so the second call's copy ends up
+  before the first's continuation, which defines the second call's argument; the copy is valid SSA, but copying that
+  function again in block order took the argument before its definition (main copied from the translator's original
+  bodies). Fix: a snapshot is the reachable blocks in reverse postorder, and an inlined function is laid out so. Test:
+  opt.test.ts "inline: a callee that had two calls inlined is copied whole" (fails with the old order).
+- sr.ts (strength reduction, see its header): addresses `X + (i << k)` of an induction variable walked as a pointer the
+  loop header carries, only where the loop reads i nowhere else (main's rule: a counted loop keeps its index for the
+  bounds-check ranges, the vectorizer and the unroller). quicksort's scans: `lea ecx, [rcx + 4]; mov esi, DWORD PTR
+  [r15 + rcx]` as on main. Test: opt.test.ts "sr: a scan … walks a pointer; a loop that also compares i keeps its
+  index" (fails when the back edge's step is not shifted).
+- if-conversion up to 4 pure values a side: quicksort's whole median of three is branch-free (main: 5 cmov; ours
+  setb/test/cmovne, the shared comparisons kept in registers). Test: "simplify: a diamond of a few pure values becomes
+  selects; a branch with a hint stays".
+- Locally on 1f2ac98: packages/mid 38/38, apps/c 173/173, apps/wasm 262/262, tools/gate 32/32; QuickJS 8/8, SQLite
+  4/4, Lua 8/8 natively (`realworld.ts all quickjs sqlite lua --engines native --offline --no-reference`).
+- The gate on 1f2ac98: `gate full: PASS: 35 jobs on uu, bling, 85 records, 433863 passed, 9314 skipped; 5 min 23 s;
+  tree ce06539948ee (HEAD 1f2ac98)` (`various/mid4-baselines/gate-1f2ac98.{out,md}`).
+- Started on uu: kernel timing of 4fc1303 (mid4-k2), real-world timing of 1f2ac98 (mid4-p1), and Csmith on 1f2ac98
+  natively (mid4-cs2: seeds 41000–41399, two parts of 4 jobs; script 18 now runs native only unless ENGINES or
+  RV32_EVERY say otherwise).
+
+### Why
+- Counts: a minimum is a floor against losing tests by accident; these were removed on purpose with the code they
+  tested.
+
+### What worked
+- The native-only gate: 5 minutes for everything but the interpreter and the emulator.
+
+### What didn't work
+- N/A beyond the two failures above.
+
+### What I learned
+- Copying code by walking `fn.blocks` assumes the layout is a dominance order; after inlining it is not. Every copy
+  (inline, TRE's peel) now walks reverse postorder.
+
+### What was tricky to build
+- sr's use check: an index may feed only the addresses, the back edge at its own position, and edges that leave the
+  loop; a terminator's own operands (a branch condition) count as reads.
+
+### What warrants a second pair of eyes
+- sr runs on every loop that qualifies, so a pointer per (X, k) costs a register through the loop (at most 4 per loop).
+
+### What should be done in the future
+- Time it; the real-world programs next.
+
+### Code review instructions
+- `git show 1f2ac98`; `packages/mid/src/opt/sr.ts`; `packages/mid/test/opt.test.ts`.
+
+### Technical details
+- `node --conditions=ctk-source --stack-size=4000 --test --test-name-pattern=endianness test/rv32-spec.test.ts` in
+  apps/wasm reproduces the inliner bug on a tree before 1f2ac98.

@@ -1,17 +1,17 @@
-// 11-corpus.ts — the harness of the corpus runs (12-c-testsuite.ts, 13-gcc-torture.ts): compile each program with
+// corpus.ts — the harness of the corpus runs (c-testsuite.ts, gcc-torture.ts): compile each program with
 // ctk-c (hosted, the C library linked; in this process, so the library is analyzed once) to mid, written as a .mid
 // file (apps/c/src/midfile.ts; CTK-015 phase 3: there is no Wasm binary), then run every program on the engines asked
 // for, each run a child process with a timeout, at most `jobs` at a time:
 //
-//   interp   mid's interpreter (apps/wasm's): this file run as `11-corpus.ts --interp PROGRAM.mid ARGV0` (runWasi);
+//   interp   mid's interpreter (apps/wasm's): this file run as `corpus.ts --interp PROGRAM.mid ARGV0` (runWasi);
 //            it checks the facts ctk-c states, and a program that breaks one (C's undefined behaviour: signed
 //            overflow, pointer arithmetic out of its object) stops with mid's UBError: exit 70, "UBError: …" on stderr
 //   native   apps/wasm's native backend from mid (assembler text here, cc links it with the runtime), apps/c's native
 //            WASI host
 //   rv32emu  apps/wasm's RV32 backend on packages/rv32's emulator (apps/c/src/rv32emu.ts): this file run as
-//            `11-corpus.ts --rv32emu PROGRAM.mid ARGV0` (C3)
+//            `corpus.ts --rv32emu PROGRAM.mid ARGV0` (C3)
 //   v8       the program as a Wasm binary (ctk-c's wasmBinary: mid through apps/wasm's structurizer) on Node's own
-//            WebAssembly engine with node:wasi: this file run as `11-corpus.ts --v8 PROGRAM.mid DIR ARGV0`, DIR a
+//            WebAssembly engine with node:wasi: this file run as `corpus.ts --v8 PROGRAM.mid DIR ARGV0`, DIR a
 //            fresh directory. Not one of the gates' engines; it checks the Wasm output (CTK-015 phase 3).
 //
 // Each run sees an empty file system of its own (CTK-011: the C library's files go through WASI's path_open): an
@@ -28,19 +28,19 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { compileProgram, CError, decodeSource, wasmBinary } from '../../../../../../apps/c/src/index.ts';
-import { fileResolver, libcSources } from '../../../../../../apps/c/src/resolve.ts';
-import { buildWasiHost, NATIVE_OUT } from '../../../../../../apps/c/src/native.ts';
-import { memFS, runWasi } from '../../../../../../apps/c/src/wasi.ts';
-import { runRv32Emu } from '../../../../../../apps/c/src/rv32emu.ts';
-import { readProgram, writeProgram } from '../../../../../../apps/c/src/midfile.ts';
-import { compileMid } from '../../../../../../apps/wasm/src/backend/compile.ts';
-import { linkArgs } from '../../../../../../apps/wasm/src/native/build.ts';
+import { compileProgram, CError, decodeSource, wasmBinary } from '../src/index.ts';
+import { fileResolver, libcSources } from '../src/resolve.ts';
+import { buildWasiHost, NATIVE_OUT } from '../src/native.ts';
+import { memFS, runWasi } from '../src/wasi.ts';
+import { runRv32Emu } from '../src/rv32emu.ts';
+import { readProgram, writeProgram } from '../src/midfile.ts';
+import { compileMid } from '@go-go-golems/ctk-wasm';
+import { linkArgs } from '@go-go-golems/ctk-wasm/native';
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const ENGINES = ['interp', 'native', 'rv32emu', 'v8'] as const;
 /** where the corpora are: $CTK_THIRD_PARTY, or _third_party beside the repository */
-export const THIRD_PARTY = process.env['CTK_THIRD_PARTY'] || resolve(here, '../../../../../../..', '_third_party');
+export const THIRD_PARTY = process.env['CTK_THIRD_PARTY'] || resolve(here, '../../../..', '_third_party');
 export type Engine = (typeof ENGINES)[number];
 
 /** one engine's run of one program */
@@ -89,15 +89,21 @@ if (process.argv[2] === '--rv32emu') {
   process.exitCode = res.code;
 }
 
+/** Node's WebAssembly (apps/c's type-checking lib has no WebAssembly namespace) */
+interface NodeWasm {
+  instantiate(bytes: Uint8Array, imports: object): Promise<{ instance: object }>;
+  RuntimeError: new () => Error;
+}
 if (process.argv[2] === '--v8') {
   const [file, dir, ...args] = process.argv.slice(3);
+  const WA = (globalThis as unknown as { WebAssembly: NodeWasm }).WebAssembly;
   const { WASI } = await import('node:wasi');
   const wasi = new WASI({ version: 'preview1', args, env: {}, preopens: { '/': dir }, returnOnExit: true });
   try {
-    const { instance } = await WebAssembly.instantiate(wasmBinary(readProgram(file)), wasi.getImportObject() as WebAssembly.Imports);
+    const { instance } = await WA.instantiate(wasmBinary(readProgram(file)), wasi.getImportObject());
     process.exitCode = wasi.start(instance);
   } catch (e) {
-    if (!(e instanceof WebAssembly.RuntimeError)) throw e;
+    if (!(e instanceof WA.RuntimeError)) throw e;
     writeSync(2, `wasm trap: ${e.message}\n`);
     process.exitCode = 134;
   }
@@ -269,4 +275,4 @@ export function tally(outcomes: Outcome[]): Record<string, number> {
   return t;
 }
 
-export const repoRoot = resolve(here, '../../../../../..');
+export const repoRoot = resolve(here, '../../..');

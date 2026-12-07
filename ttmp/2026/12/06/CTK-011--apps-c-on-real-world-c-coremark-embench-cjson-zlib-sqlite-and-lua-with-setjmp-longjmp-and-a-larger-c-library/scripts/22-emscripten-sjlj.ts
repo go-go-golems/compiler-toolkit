@@ -26,8 +26,8 @@ import { CError, compileProgram } from '../../../../../../apps/c/src/index.ts';
 import type { CompileOptions } from '../../../../../../apps/c/src/index.ts';
 import { decodeSource } from '../../../../../../apps/c/src/pp.ts';
 import { fileResolver, libcSources } from '../../../../../../apps/c/src/resolve.ts';
-import { runEngine } from '../../../05/CTK-008--apps-c-a-c-compiler-on-the-toolkit-c-to-webassembly-run-by-our-wasm-compiler-x86-64-rv32-and-by-outside-engines/scripts/11-corpus.ts';
-import type { Compiled, Engine, RunResult } from '../../../05/CTK-008--apps-c-a-c-compiler-on-the-toolkit-c-to-webassembly-run-by-our-wasm-compiler-x86-64-rv32-and-by-outside-engines/scripts/11-corpus.ts';
+import { runEngine } from '../../../../../../apps/c/corpus/corpus.ts';
+import type { Compiled, Engine, RunResult } from '../../../../../../apps/c/corpus/corpus.ts';
 
 export const EMSCRIPTEN = {
   version: '7.0.2',

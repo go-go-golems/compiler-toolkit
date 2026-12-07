@@ -1,16 +1,19 @@
-// 12-c-testsuite.ts — c-testsuite's single-exec programs (N.c, N.c.expected) compiled by ctk-c with its C library and
-// run on the interpreter, natively and on the RV32 emulator (11-corpus.ts). The suite's rule: a program passes when it exits
+// c-testsuite.ts — c-testsuite's single-exec programs (N.c, N.c.expected) compiled by ctk-c with its C library and
+// run on the interpreter, natively and on the RV32 emulator (corpus.ts). The suite's rule: a program passes when it exits
 // with 0 and its stdout + stderr equal N.c.expected. Prints the pass counts per engine and every failure by cause;
 // writes the details as JSON. The corpus is untrusted input: read and compiled, never executed or copied.
 //
 //   node --conditions=ctk-source --stack-size=4000 <this file> [--engines interp,native,rv32emu,v8] [--jobs 4]
-//        [--dir DIR] [--work DIR] [--out FILE.json] [names…]
+//        [--dir DIR] [--work DIR] [--out FILE.json] [--json RECORDS.json] [names…]
+//
+// --json writes one record per engine for tools/gate (schema ctk-records/1): passed, failed (every other outcome),
+// and the outcomes by kind.
 
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { compileAll, outcomeOf, runEngine, tally, THIRD_PARTY } from './11-corpus.ts';
-import type { Engine, Outcome } from './11-corpus.ts';
+import { compileAll, outcomeOf, runEngine, tally, THIRD_PARTY } from './corpus.ts';
+import type { Engine, Outcome } from './corpus.ts';
 
 const argv = process.argv.slice(2);
 const opt = (f: string, d: string) => (argv.includes(f) ? argv[argv.indexOf(f) + 1] : d);
@@ -18,8 +21,10 @@ const dir = opt('--dir', join(THIRD_PARTY, 'c-testsuite/tests/single-exec'));
 const work = opt('--work', join(tmpdir(), 'ctk-c-testsuite'));
 const out = opt('--out', join(work, 'results.json'));
 const jobs = Math.min(4, Number(opt('--jobs', '4')));
-const engines = opt('--engines', 'interp,native,rv32emu').split(',') as Engine[];
-const valued = new Set(['--dir', '--work', '--out', '--jobs', '--engines']);
+// native only unless asked for (the user, 2026-12-07): the interpreter and the RV32 emulator are the slow engines
+const engines = opt('--engines', 'native').split(',') as Engine[];
+const json = opt('--json', '');
+const valued = new Set(['--dir', '--work', '--out', '--jobs', '--engines', '--json']);
 const names = argv.filter((a, i) => !a.startsWith('--') && !valued.has(argv[i - 1]));
 
 let files = readdirSync(dir).filter(f => /^\d+\.c$/.test(f)).sort();
@@ -63,4 +68,12 @@ for (const engine of engines) {
     const o = results[m.name][engine];
     if (o.kind !== 'pass') console.log(`  ${m.name}  ${o.kind}: ${o.detail.slice(0, 160)}`);
   }
+}
+if (json) {
+  const records = engines.map(engine => {
+    const outcomes = mods.map(m => results[m.name][engine]);
+    const passed = outcomes.filter(o => o.kind === 'pass').length;
+    return { key: engine, passed, failed: outcomes.length - passed, skipped: 0, detail: tally(outcomes) };
+  });
+  writeFileSync(json, JSON.stringify({ schema: 'ctk-records/1', runner: 'c-testsuite', records }, null, 1));
 }

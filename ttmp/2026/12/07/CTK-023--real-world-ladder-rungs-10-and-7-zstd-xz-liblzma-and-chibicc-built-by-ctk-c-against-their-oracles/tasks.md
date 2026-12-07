@@ -12,6 +12,6 @@
 - [x] Gate: realworld/{zstd,xz,chibicc}/native in tools/gate/suites.ts with counts; gate affected (PASS on 5f9895c)
 - [x] Backend fix: regalloc's relieve sinks a stuck reload (lzma_decode through the structurizer), test resumable.c
 - [x] Merges of origin/main 8ac0ded and e822d43; docs in apps/c/docs/testing.md
-- [ ] One gate full
-- [ ] Csmith on the final tree (the -D change is in ctk-c's preprocessor; the allocator change)
+- [x] One gate full (PASS on c6f76e1)
+- [x] Csmith on the final tree: 330 agreed, 0 differed (ctk023-cs2)
 - [ ] Later: honour always_inline in mid's inliner (zstd's 6.7x), re-time

@@ -572,3 +572,54 @@ gave `20/20`, failures "None.".
 
 ### Remaining requirements and next action
 - One `npm run gate -- full`; Csmith on the final tree (native); the final report.
+
+## Step 10: Csmith on the final tree; the full gate (a timeout for xz's round trip)
+
+Csmith (CTK-011's `40-csmith.ts`, native only, through CTK-015's `scripts/18-uu-csmith-detached.sh start . ctk023-cs
+ctk023-cs2 5230000 400 1`, tree 594aa97 plus the script fix): `csmith: 400 generated, 70 discarded, 330 agreed, 0
+differed, 0 UBError, 0 crashed, 0 refused, 0 timed out`. The first full gate on 594aa97 (run
+ladder-a-20261207-164026-80de): `gate full: FAIL: 49 jobs on uu, bling, 107 records, 434494 passed, 9316 skipped, 1
+failing verdicts; 24 min 42 s` — the one failure `realworld-rt/xz/native on uu: timed out after 1201 s`.
+
+### Prompt Context
+**User prompt (verbatim):** (see Step 1)
+**Assistant interpretation:** "at the end, one `npm run gate -- full`", and Csmith on the final tree, since the
+compiler changed.
+**Inferred user intent:** No regression anywhere from the rungs' fixes.
+**Commit (code):** 0e136fe — "CTK-011's Csmith script: imports from apps/c/src's new layout"; c6f76e1 — "gate: a
+realworld project may set its own timeout; xz's is 45 min"
+
+### What I did
+- The first Csmith start died at once: `ERR_MODULE_NOT_FOUND`, `url: 'file:///home/manuel/ctk-uu/ctk023-cs/apps/c/src/native.ts'`
+  — CTK-025 moved apps/c/src's engines to `run/` and `lower.ts` to `lower/`, and CTK-011's script still imported the
+  old paths. Fixed its imports (native, wasi → run/interp, rv32emu, midfile, lower); three seeds agreed locally, then
+  the campaign ran.
+- realworld-rt/xz/native took 14 min in the affected gate and passed 20 min under the full gate with Csmith beside
+  it (uu's load average 26). The native suites' timeout is a fixed 20 min; `REALWORLD` entries may now set their own
+  (`timeout`), xz's 45, its minutes 12.
+
+### What should be done in the future
+- xz's round-trip suite compiles liblzma 19 times (once per program), each with lzma_decode through the structurizer
+  and the native backend (about 40 s): a cache of native modules by content, or one liblzma per project, would cut
+  it to a minute.
+- Other tickets' scripts still import apps/c/src's old paths (CTK-006's 25 and 29, CTK-008's 01, 02, 04, 14, 15, 21,
+  26, CTK-011's 50); I fixed only the Csmith script I needed.
+
+## Step 11: the full gate passes on c6f76e1
+
+`npm run gate -- full` (run ladder-a-20261207-170523-c4bf, tree 30239a0ecb9d, HEAD c6f76e1): `gate full: PASS: 49
+jobs on uu, bling, 109 records, 434518 passed, 9316 skipped; 18 min 47 s`.
+
+### Evidence and commits
+- `test/apps/c checks-off 202 (1 skipped), checks-on 202 (1 skipped)`; `realworld/chibicc/native chibicc/native 52,
+  chibicc/ref 52`; `realworld/xz/native xz/native 20, xz/ref 4 (16 known failures) 7 min 32 s`; `realworld/zstd/native
+  zstd/native 14, zstd/ref 14 8 min 20 s`; the round-trip twins the same, `realworld-rt/xz/native` in 18 min 07 s
+  (within its new 45 min).
+- Csmith on the final compiler (Step 10): 330 agreed, 0 differed.
+
+### Noteworthy decisions or failures
+- Not pushed, no PR (the brief).
+
+### Remaining requirements and next action
+- Honour `always_inline` in mid's inliner (zstd's 6.7× against clang), then re-time; a faster xz round-trip suite
+  (Step 10); the old import paths in other tickets' scripts.

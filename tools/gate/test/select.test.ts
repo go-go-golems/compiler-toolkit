@@ -75,7 +75,9 @@ test('tiers: full is every native suite, on the host of each architecture; the i
   assert.deepEqual(sel.notRun, []);
   // native only by default (the user, 2026-12-07): every suite on the interpreter or the RV32 emulator is left out, and said so
   const slow = (n: string) => ['interp', 'rv32emu'].includes(SUITES.find(s => s.name === n)?.engine ?? '');
-  assert.equal(SUITES.filter(s => slow(s.name)).length, 5 + 4 + 2 * 7 * 2); // spec, the corpora, both ladders
+  const projects = new Set(SUITES.filter(s => s.name.startsWith('realworld/')).map(s => s.name.split('/')[1])).size;
+  assert.ok(projects >= 7, `${projects} real-world projects`);
+  assert.equal(SUITES.filter(s => slow(s.name)).length, 5 + 4 + 2 * projects * 2); // spec, the corpora, both ladders
   assert.deepEqual(uu.filter(slow), []);
   assert.ok(sel.onRequest.includes('corpus/torture/interp') && sel.onRequest.includes('spec/rv32-emu') && sel.onRequest.includes('realworld/lua/rv32emu'));
   assert.deepEqual(sel.onRequest.filter(n => !slow(n)), []);
@@ -87,7 +89,7 @@ test('tiers: full is every native suite, on the host of each architecture; the i
   assert.deepEqual(names(select(SUITES, { tier: 'full', affected: null, hostOf, only: ['corpus/torture/interp'] }), 'uu'), ['corpus/torture/interp']);
   assert.deepEqual(names(select(SUITES, { tier: 'full', affected: null, hostOf, only: ['corpus/torture'] }), 'uu'), ['corpus/torture/native']);
   assert.deepEqual(names(select(SUITES, { tier: 'full', affected: null, hostOf, only: ['realworld/lua'] }), 'uu'), ['realworld/lua/native']);
-  assert.equal(names(select(SUITES, { tier: 'full', affected: null, hostOf, only: ['realworld'] }), 'uu').length, 7);
+  assert.equal(names(select(SUITES, { tier: 'full', affected: null, hostOf, only: ['realworld'] }), 'uu').length, projects);
   assert.throws(() => select(SUITES, { tier: 'full', affected: null, hostOf, engines: ['v8'] }), /no suite runs on it/);
   // without an arm64 host, the arm64 runs are reported as not run
   const x64only = select(SUITES, { tier: 'full', affected: null, hostOf: { x64: HOSTS['uu']! } });

@@ -269,3 +269,15 @@ screen is hard to diagnose; a wrong hash is not).
 Gates while working (the coordinator's correction of 2026-12-07): only what a change reaches (our tests; apps/c's
 tests when `apps/c/src` or `apps/c/libc` change; c-testsuite and torture only when existing library behaviour
 changes; the Doom rung; the firmware build for D5). One full gate on the final tree.
+
+## 10. How to play (as built)
+
+The WADs come from the harness: `node --conditions=ctk-source --stack-size=4000 apps/c/realworld/realworld.ts fetch doom`.
+
+- **Browser:** `node --conditions=ctk-source --stack-size=4000 apps/c/realworld/doom/web/serve.ts`, then
+  http://127.0.0.1:8019/ (`?iwad=freedoom2.wad`, `?warp=1+1&skill=3`, `?timedemo=demo1`).
+- **Native (SDL2):** `node --conditions=ctk-source --stack-size=4000 apps/c/realworld/doom/play.ts` (a window;
+  `--iwad freedoom2.wad`, `-warp 1 1 -skill 3`).
+- **PicoCalc:** take the board lease; build and flash the Doom firmware (`apps/c/realworld/doom/p4.ts`'s header has
+  the `idf.py` lines); `p4.ts build`, `p4.ts put` (the WAD once, 4.5 minutes), `p4.ts play` (Doom keeps running on
+  the board after the script ends; Esc opens Doom's menu). `p4.ts timedemo` and `gcc-timedemo` measure.

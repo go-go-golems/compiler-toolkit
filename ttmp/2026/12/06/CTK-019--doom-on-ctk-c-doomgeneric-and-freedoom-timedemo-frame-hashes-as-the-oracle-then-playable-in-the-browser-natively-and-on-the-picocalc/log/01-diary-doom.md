@@ -817,3 +817,19 @@ set_palette, the optimizer): `serve.ts` rebuilt `doom.wasm` (441,926 bytes).
   shared browser's window is throttled (another session had used it in between; Step 5 measured 35.0 tics/s with the
   same page and loop). ArrowLeft's 0.5 s press fell between two frames, so the turn did not register. Not the page's
   doing; I left the shared browser alone.
+
+## Step 13: The full gate, and the gate's self-test that counted seven projects
+
+`npm run gate -- full` on f4631c5: `gate full: FAIL: 37 jobs on uu, bling, 89 records, 433900 passed, 9316 skipped, 2
+failing verdicts; 5 min 25 s` — every suite passed (realworld/doom/native 8 + ref 9, realworld-rt/doom/native, test/apps/c
+175 + 175, the spec suites, the corpora, bench on both machines) except `test/tools/gate`: `AssertionError
+[ERR_ASSERTION]: Expected values to be strictly equal: 41 !== 37` at `tools/gate/test/select.test.ts:78`, then (after
+the first fix) `8 !== 7` at line 92. The test hard-coded seven real-world projects (`5 + 4 + 2 * 7 * 2` suites on the
+slow engines, and `only: ['realworld']` selecting 7); Doom is the eighth. It now counts the projects from `SUITES`
+(at least 7). `tools/gate`'s `npm test`: 32 of 32. Then the full gate again on the final tree (below).
+
+### Prompt Context
+**User prompt (verbatim):** (see Step 1; "one `npm run gate -- full` on the final tree before reporting done")
+**Assistant interpretation:** The final gate.
+**Inferred user intent:** A tree that passes everything.
+**Commit (code):** see the commit after this entry

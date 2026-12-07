@@ -28,17 +28,18 @@ interface TestSpec {
  * reporter.ts counting pass, fail and skip per `node --test` run: records `checks-off` and `checks-on` */
 const TESTS: TestSpec[] = [
   { ws: 'packages/toolkit', expect: { 'checks-off': at(36), 'checks-on': at(36) } },
-  // CTK-015 phase 4a: the optimizer's tests (opt.test.ts) are here
-  { ws: 'packages/mid', expect: { 'checks-off': at(43), 'checks-on': at(43) } },
+  // CTK-015 phase 4a: the optimizer's tests (opt.test.ts) are here; phase 4b added 10
+  { ws: 'packages/mid', expect: { 'checks-off': at(53), 'checks-on': at(53) } },
   { ws: 'packages/rv32', expect: { 'checks-off': at(43) } },
   // CTK-015 phase 3 removed rules.test.ts (75 tests of the tree passes' rewrite rules) with the tree passes; their
   // successors on mid are tested in packages/mid
-  { ws: 'apps/c', expect: { 'checks-off': at(174), 'checks-on': at(174) }, jobs: 4, minutes: 3 },
+  { ws: 'apps/c', expect: { 'checks-off': at(176), 'checks-on': at(176) }, jobs: 4, minutes: 3 },
   { ws: 'apps/query', expect: { 'checks-off': at(36), 'checks-on': at(4) } },
   { ws: 'apps/tensor', expect: { 'checks-on': at(31) }, minutes: 0.5 },
   { ws: 'apps/typed', expect: { 'checks-off': at(35) } },
-  // AArch64 runs two more native tests than x86-64 does (the a64 backend's own, which need an AArch64 machine)
-  { ws: 'apps/wasm', expect: { 'checks-off': byArch({ x64: 255, arm64: 257 }), 'checks-on': byArch({ x64: 255, arm64: 257 }) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 1 },
+  // AArch64 runs two more native tests than x86-64 does (the a64 backend's own, which need an AArch64 machine);
+  // CTK-015 phase 4b added 5 (layout.test.ts)
+  { ws: 'apps/wasm', expect: { 'checks-off': byArch({ x64: 260, arm64: 262 }), 'checks-on': byArch({ x64: 260, arm64: 262 }) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 1 },
   { ws: 'tools/bench', expect: { 'checks-off': at(4) } },
   { ws: 'tools/gate', expect: { 'checks-off': at(31) }, minutes: 0.5 }, // 32 in a git checkout; a gate's copy skips the one that reads git
 ];

@@ -132,8 +132,8 @@ checksums differ from gcc's, and as `ub` when the interpreter reports a `UBError
 ## Real-world programs
 
 [`realworld/`](../realworld) builds pinned releases of real C projects with ctk-c and runs their programs and test
-suites (CTK-011, CTK-019): cJSON, CoreMark, Doom (doomgeneric, judged by the frame digests of eight Freedoom
-timedemos), Embench, Lua, QuickJS, SQLite and zlib.
+suites (CTK-011, CTK-019, CTK-024): cJSON, CoreMark, Doom (doomgeneric, judged by the frame digests of eight Freedoom
+timedemos), Embench, Lua, MicroPython, QuickJS, SQLite and zlib.
 
 ```sh
 cd apps/c
@@ -166,6 +166,7 @@ CTK-019; `ref` is the clang reference):
 | Doom | 8 | – | – | 9 |
 | Embench | 19 | 19 | 19 | 19 |
 | Lua | 8 | 33 | 33 | 5 |
+| MicroPython | 387 | – | – | 2 |
 | QuickJS | 8 | 8 | 8 | 8 |
 | SQLite | 4 | 3 | 4 | 5 |
 | zlib | 7 | 6 | 6 | 7 |
@@ -174,6 +175,18 @@ The programs with a `workload` (CoreMark, Embench, zlib's zbench) are timed by t
 [`tools/bench`](../../../tools/bench) (`--workloads programs`): built with gcc -O2 and clang -O2 natively, and with
 clang `--target=wasm32` (`ours`) and ctk-c (`ctkc`) on the x86-64 backend, timed on uu's reserved CPU. Only the
 ladder's pinned releases are built natively (the user's decision of 2026-12-06), in `$CTK_THIRD_PARTY/native/`.
+
+**MicroPython** (rung 9, CTK-024) is 1.29.0 on a WASI port of our own ([`realworld/micropython/port`](../realworld/micropython/port):
+ROM level EVERYTHING, nlr by setjmp, VfsPosix at `/`, no REPL), built with `-fgc-roots=gc_collect`
+([internals](internals.md#gc-roots--fgc-roots)). Its generated headers (qstrs, modules, root pointers) come from
+`genhdr.ts`, a manifest `generate` step that reads the sources with ctk-c's preprocessor. Its oracle is the release's
+own tests that ship a `.exp`: the harness runs the 197 that the gcc -O2 build of the same port passes (all of stdout
+against the `.exp`, a `stdoutFile` check), and again (190) as `micropython-gcstress`, with a collection before every
+allocation; the 2 failures of each are wasi-libc's working directory (`extmod/vfs_posix_enoent.py`, `vfs_posix_paths.py`).
+Upstream's `tests/run-tests.py` over all 347 such tests, run by CTK-024's `scripts/20-reproduce.sh`: gcc 211 pass, 14
+fail, 121 skip; ctk-c 210, 15, 121; every failure classified in CTK-024's `various/01-oracle-run-tests.md`. clang's
+wasm32 build compiles setjmp to Wasm exception handling, which ctk-backend does not decode, so the reference runs only
+`micropython-nothrow` (a setjmp that returns once, no automatic collection): the build all four timing builds share.
 
 ## Wrong code the corpora found
 

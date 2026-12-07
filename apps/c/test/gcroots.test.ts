@@ -14,9 +14,9 @@ import { fileURLToPath } from 'node:url';
 import { compileProgram } from '../src/index.ts';
 import type { CompileOptions, Lowered } from '../src/index.ts';
 import { hosted } from '../libc/library.ts';
-import { runWasi } from '../src/wasi.ts';
-import { runRv32Emu } from '../src/rv32emu.ts';
-import { buildWasiHost, compileNative, runNative } from '../src/native.ts';
+import { runWasi } from '../src/run/interp.ts';
+import { runRv32Emu } from '../src/run/rv32emu.ts';
+import { buildWasiHost, compileNative, runNative } from '../src/run/native.ts';
 
 const file = join(dirname(fileURLToPath(import.meta.url)), 'gcroots', 'list.c');
 const text = readFileSync(file, 'utf8');

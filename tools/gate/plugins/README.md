@@ -40,6 +40,7 @@ Then run `npm run gate -- use my-change` and `npm run gate -- test`. Local task 
 - 04-realworld: SQLite, zlib, QuickJS, chibicc, xz, zstd; optional budgeted corpus checks and prior failures.
 - 05-worktree: infer tests and workspace typechecks from actual changed files.
 - 06-backend: architecture-specific A64 verification, fragment methods, repository PR selection.
+- 07-custom-runner: a parameterized JS runner compiling real C fixtures and comparing against checked-in reference output (explicit interpreter opt-in).
 
 ## Grammar
 
@@ -47,10 +48,10 @@ Build callbacks mutate component builders, yielding serializable check/task/area
 
 Plans contain required/optional requests, selectors, conditions, mutation hooks, semantic areas, obligations and a DAG of steps. Required empty selectors fail. Optional requests are admitted according to estimated durations; this is not a hard deadline. Step dependencies default to pass; completion edges support diagnostics. Result hooks may append descendants only. Required failures remain failures even if diagnostics pass.
 
-Node checks select explicit files, regex names, and checks-mode matrices. Each file/matrix cell is a separate structured-record suite. Existing suites retain their original expectations and data requirements. Arbitrary argv commands can report exit status or structured records; no shell is necessary.
+Node checks select explicit files, regex names, and checks-mode matrices. Each file/matrix cell is a separate structured-record suite. Existing suites retain their original expectations and data requirements. Arbitrary argv commands can report exit status or structured records; no shell is necessary. Register custom JS runners with `g.runner(id, r => r.parameter(...).execute(runtime(...)))`, then call them via `.runner(id, args)`. The local worker provides `ctx.exec(command, argv)`, `ctx.observe.test({key,id,status,detail})`, `ctx.fs`, `ctx.artifacts.json`, and `ctx.temp.file`; the agent supervises the worker and checks the resulting records. Custom JS runners are laptop-only for now, including worktree-local ones.
 
 ## Prototype limits
 
-This is intentionally not a complete workflow engine. The plan is descriptive, not a portable executable serialization. Runtime hooks are trusted and unsandboxed. No typed artifact transport, custom JS runner registration, exact expected test identity catalog, automatic cross-snapshot evidence reuse, or subsumption yet. History is worktree-local, not a shared database. Runs currently disable the legacy cache and compare pre/post tree hashes; this detects ordinary concurrent edits, but does not guarantee immutable execution snapshots. History is last-result per check ID, not a complete parameter-indexed evidence ledger. Host choice explicitly restricts architectures. Budget estimates do not account for host concurrency, and the existing host runner handles process timeouts. No compatibility guarantees for this experimental grammar.
+This is intentionally not a complete workflow engine. The plan is descriptive, not a portable executable serialization. Runtime hooks are trusted and unsandboxed. No typed artifact transport, remote JS runners, exact expected test identity catalog, automatic cross-snapshot evidence reuse, or subsumption yet. History is worktree-local, not a shared database. Runs currently disable the legacy cache and compare pre/post tree hashes; this detects ordinary concurrent edits, but does not guarantee immutable execution snapshots. History is last-result per check ID, not a complete parameter-indexed evidence ledger. Host choice explicitly restricts architectures. Budget estimates do not account for host concurrency, and the existing host runner handles process timeouts. No compatibility guarantees for this experimental grammar.
 
-Run planner tests with `node --test tools/gate/test/plugins.test.mjs`.
+Run prototype tests with `node --test tools/gate/test/plugins.test.mjs`. They are also included in the gate workspace's npm test.

@@ -450,3 +450,83 @@ postorder; selects up to 4 values a side"
 ### Technical details
 - `node --conditions=ctk-source --stack-size=4000 --test --test-name-pattern=endianness test/rv32-spec.test.ts` in
   apps/wasm reproduces the inliner bug on a tree before 1f2ac98.
+
+## Step 6: Real-world timing; aha-mont64 and statemate behind main; GVN by alias; sieve's gap is code layout
+
+The first real-world timing of the branch (1f2ac98, mid4-p1) gave a geometric mean of 1.728 against clang (main 1.922,
+phase 3 2.051), but two programs ran more than 10 % slower than on main: aha-mont64 (1.23 against main's 0.73) and
+statemate (2.02 against 1.58). Both came from this phase's passes, and both are fixed in b78acc7. The kernel timing of
+4fc1303 (mid4-k2) gave 1.198 against main's 1.182 in the same run, and the remaining gap was sieve (2.23 against 1.52).
+An experiment on uu showed that gap is code layout in the x86-64 emitter, not code.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1 ("Any benchmark >10% slower than main must be explained with cause and fixed
+unless out of 4a scope.")
+**Assistant interpretation:** find why each slower program is slower; fix what is in 4a's scope; prove the rest.
+**Inferred user intent:** at least main's speed on every workload, or a cause for each one that is not.
+**Commit (code):** daa8e7d — "legalizeMid folds a static object's address into the offset of accesses through a chain
+of inbounds sums"; b78acc7 — "GVN forwards loads past writes that cannot touch them; narrow store forwarding;
+loop-carried selects stay branches; static accesses on a shared zero"
+
+### What I did
+- mid4-p1 (`various/mid4-timing/mid4-p1.md`, 2 rounds, clock 3789–3794 MHz): ctkc/clang per program, main's from
+  mid4-main-programs in brackets: coremark 1.44 (1.62), aha-mont64 1.23 (0.73), crc32 1.00 (1.03), cubic 4.52 (5.51),
+  edn 1.50 (1.70), huffbench 1.24 (1.87), matmult-int 2.97 (2.91), minver 1.40 (1.32), nbody 1.48 (1.39), nettle-aes
+  1.48 (1.58), nettle-sha256 1.11 (1.36), nsichneu 1.60 (4.84), picojpeg 2.18 (2.64), qrduino 1.50 (1.85), sglib 1.54
+  (1.87), slre 1.33 (1.65), st 1.81 (1.85), statemate 2.02 (1.58), ud 1.18 (1.10), wikisort 11.68 (12.01), zbench
+  1.19 (1.34); geometric mean **1.728**.
+- aha-mont64: modul64's `if ((x | t) >= z) { x -= z; y++; }` had become two cmovs on a setcc (the selects of Step 4):
+  a chain of dependences through the loop instead of a branch the processor predicts. simplify no longer if-converts
+  where the selected value goes back round a loop (a join passing it on a back edge); modul64 is a branch again.
+- statemate: FH_DU spilled (164 stack accesses in the program's .s) and loaded every global's address into a register
+  per access (`mov eax, 1360` then `[r15 + rax]`). legalizeMid now gives an access at a static object's address
+  address 0 (one per block) and the address in its offset (`[r15 + rax + 1360]`, main's and clang's form). GVN now
+  keys loads by address alone and checks the writes since against alias.ts, so a load survives stores to other
+  objects; narrow stores forward their value (statemate stores a flag byte and tests it at once: the test folds).
+  Stack accesses in statemate's .s: 164 → 41.
+- ud (1.18 against 1.10): ludcmp's `a[k][i]` costs imul + lea + lea + load; legalizeMid now folds a static object's
+  address through a chain of inbounds sums (daa8e7d): imul + lea + load with `[r15 + r13 + 4324]`.
+- sieve: our .s and main's differ only in layout (mix32, unused after inlining, comes first in ours). Experiment on uu
+  (`various/mid4-experiments/`): main's sieve.so, ours, and ours with the sieve function moved first, assembled and
+  linked the way tools/bench does, timed together (timed.sh, CPU 15, 3 rounds): **411, 590, 412 ms** (clang 268).
+  The 1.45× is the x86-64 emitter's code layout (it aligns functions, not loop headers); a finding for 4b, out of
+  4a's scope.
+- Tests: opt.test.ts "gvn: a load is forwarded past stores to other objects, not past one that may touch it; narrow
+  stores extend" (fails when mayAlias always answers no, as do the LICM and random tests); packages/mid 39, apps/c
+  173, apps/wasm 262; real-world natively on the laptop: CoreMark 5/5, cJSON 22/22, zlib 7/7, SQLite 4/4, Lua 8/8,
+  QuickJS 8/8, Embench 19/19.
+- Csmith on 1f2ac98 (mid4-cs2, native): `csmith: 200 generated, 33 discarded, 167 agreed, 0 differed, 0 UBError, 0
+  crashed, 0 refused, 0 timed out` and `200 generated, 31 discarded, 169 agreed, 0 differed, …`.
+- Started on uu: kernel timing (mid4-k3) and real-world timing (mid4-p2) of b78acc7, and the gate.
+
+### Why
+- A select is right for an unpredictable branch whose result the loop does not carry (quicksort's pivot), wrong for a
+  carried one; without profiles, the loop structure is the signal LLVM uses too.
+
+### What worked
+- The layout experiment: one variant of the assembler text settled the question in one timed run.
+
+### What didn't work
+- N/A
+
+### What I learned
+- Main's sieve and ours run the same instructions; 45 % of time came from where the emitter put them.
+
+### What was tricky to build
+- GVN's scoped tables: a store must overwrite the entry for its address, and the parent's entry must come back when
+  the walk leaves the child; an undo log per frame does both.
+
+### What warrants a second pair of eyes
+- `carried` uses block order as reverse postorder (simplifyCfg lays blocks out so); a join whose back edge is not
+  recognized still gets selects, which is only a cost.
+
+### What should be done in the future
+- Phase 4b: align loop headers in the x86-64 emitter (sieve), and a register allocator that coalesces a loop
+  parameter with its next value (quicksort's `mov r14, rbp` on the back edge).
+
+### Code review instructions
+- `git show daa8e7d b78acc7`; `packages/mid/src/opt/gvn.ts`.
+
+### Technical details
+- The experiment: `ssh uu 'cat ~/ctk-uu/results/exp-sieve/run.md'`; the variant is `various/mid4-experiments/
+  sieve-ctkc-reordered.s`.

@@ -303,3 +303,30 @@ interpreted play with the host's interpreter. Every frame hash agreed.
 
 ### Technical details
 - The board was left running gb's firmware with metroid2 loaded.
+
+## Step 5: The full gate on the final tree
+
+One `npm run gate -- full` on 05a9d09 (clean tree), native engines only. It passed: every suite of the repository on
+uu and bling, the four new apps/gb suites included.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Task item 7: one full gate at the end.
+**Inferred user intent:** The move leaves every gate green.
+
+### Evidence and commits
+- `npm run gate -- full --md /tmp/ctk022-full.md`: `gate full: PASS: 42 jobs on uu, bling, 95 records, 434208 passed,
+  9316 skipped; 9 min 34 s; tree ac6f04b03255 (HEAD 05a9d09)`; run record
+  `tools/gate/out/runs/gb-app-20261207-145503-53ab.json`.
+- apps/gb: `test/apps/gb` checks-off 7, checks-on 7 (4 s); `gb/cpu-test` ok (16 s); `gb/pie-test` ok (1 s);
+  `gb/image-check` ok (2 min 08 s, under the full run's load).
+- The rest at their counts, e.g. `test/apps/wasm` 265 / 265, `test/apps/c` 199 / 199, spec v1 18830 and v2 52811 on
+  `spec/native`, `corpus/torture/native` 1518, `libc-test/native` 120, `bench` 13 per build.
+
+### Noteworthy decisions or failures
+- No failures. A test merge of `ctk-021/backend-package` (c80d52f) into this branch, in a scratch worktree (aborted),
+  conflicts in one line only: `tools/gate/test/select.test.ts`'s allow-list, where CTK-021 adds `packages/backend` and
+  this branch `apps/gb`; the resolution keeps both.
+
+### Remaining requirements and next action
+- Not pushed, no PR (the brief). The follow-ups are the design doc's "Later" and `tasks.md`.

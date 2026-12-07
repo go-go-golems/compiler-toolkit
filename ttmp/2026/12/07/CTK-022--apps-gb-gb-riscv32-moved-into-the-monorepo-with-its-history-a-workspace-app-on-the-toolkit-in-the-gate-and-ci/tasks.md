@@ -11,7 +11,7 @@
 ## Open
 
 - [x] The board: firmware + images, app-flash, sml and metroid2 compiled (and sml interpreted) agree with the host
-- [ ] `npm run gate -- full` on the final tree
+- [x] `npm run gate -- full` on the final tree: PASS (run gb-app-20261207-145503-53ab)
 
 ## Later (design doc, "Later")
 

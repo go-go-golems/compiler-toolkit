@@ -41,7 +41,7 @@ export function catalogOf(registry) {
   }]));
   for(const [id,c] of registry.checks) {
     if(catalog.has(id)) throw Error('check shadows built-in suite: '+id);
-    catalog.set(id,c);
+    catalog.set(id,{...c,customRunner:registry.runners.get(c.runner?.kind)});
   }
   return catalog;
 }
@@ -54,7 +54,7 @@ function bind(value,params) {
   if(value&&typeof value==='object'&&!(value instanceof RegExp)) return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,bind(v,params)]));
   return value;
 }
-function parameters(c,provided) {
+export function parameters(c,provided) {
   const out=Object.create(null);
   for(const k of Object.keys(provided)) if(!Object.hasOwn(c.parameters,k)) throw Error('unknown parameter '+k+' for '+c.id);
   for(const [k,p] of Object.entries(c.parameters)) {
@@ -120,6 +120,12 @@ export function lower(request,catalog,repo,hosts) {
     if(o.report==='records'&&!Object.keys(b.expect.records??{}).length) throw Error('record runner needs expected keys');
     return variants(b.matrix).map((env,i)=>({...base,name:id+'/'+i,cwd:safePath(repo,o.cwd),argv:o.argv,report:o.report,env:{...b.env,...env},expect:o.report==='records'?b.expect.records:{ok:{min:1}}}));
   }
+  if(c.customRunner) {
+    if(hosts?.some(h=>h!=='laptop')) throw Error('custom JS runners are local-only in this prototype: '+c.id);
+    const args=parameters(c.customRunner,o);
+    if(!Object.keys(b.expect.records??{}).length) throw Error('custom JS runner needs expected record keys');
+    return variants(b.matrix).map((env,i)=>({...base,name:id+'/'+i,cwd:'.',argv:['node','tools/gate/plugins/js-runner.mjs','--runner',runner.kind,'--args',JSON.stringify(args),'--records','{records}','--work','{work}'],report:'records',env:{...b.env,...env},expect:b.expect.records}));
+  }
   throw Error('unknown runner '+runner.kind);
 }
 
@@ -179,21 +185,25 @@ export async function pluginMain(repo,argv,runGate) {
   const task=command==='run'?{id:'run:'+name,scope:[],concerns:[],obligations:[],events:{test:{rules:[{op:'require',requests:[check(name,opts.parameters??{})]}],steps:[]}}}:registry.tasks.get(name);
   if(!task)throw Error('unknown task '+name);
   const statePath=join(dir,digest(task.id)+'.json');
-  const state=existsSync(statePath)?JSON.parse(readFileSync(statePath,'utf8')):{history:{},events:{}};
+  const state=existsSync(statePath)?JSON.parse(readFileSync(statePath,'utf8')):{history:Object.create(null),events:{}};
   if(command==='status'){ const currentTree=treeInfo(repo).hash; print({task:name,...state,events:Object.fromEntries(Object.entries(state.events).map(([k,v])=>[k,{...v,stale:v.snapshot!==currentTree}])),currentTree});return 0; }
   const event=opts.event??(eventNames.includes(command)?command:'test');
   const ctx=context(repo,catalog,task,state,opts.base);
   const plan=await planTask(registry,task,event,ctx);
   // Validate concrete requests before running anything, including dry runs.
-  const hostNames=(s,r)=>opts.hosts??s.hosts??catalog.get(r.id).hosts??(event==='test'||event==='diagnose'?['laptop']:['uu','bling']);
+  const hostNames=(s,r)=>opts.hosts??s.hosts??catalog.get(r.id).hosts??(catalog.get(r.id).customRunner?['laptop']:undefined)??(event==='test'||event==='diagnose'?['laptop']:['uu','bling']);
   const compile=(s,r)=>{
     const hosts=hostNames(s,r);
+    if(!hosts.length||hosts.some(h=>!HOSTS[h]))throw Error('unknown or empty host selection: '+hosts.join(','));
     const suites=lower(r,catalog,repo,hosts);
     for(const suite of suites){
       // Explicit host choice restricts the architecture matrix. Missing selected
       // architectures are not treated as success by the executor.
       suite.arch=suite.arch.filter(a=>hosts.some(h=>HOSTS[h]?.arch===a));
       if(!suite.arch.length)throw Error('no compatible host for '+r.id);
+      if(suite.argv[1]==='tools/gate/plugins/js-runner.mjs') {
+        for(const p of opts.extra)suite.argv.push('--plugin',resolve(repo,p));
+      }
       suite.argv=suite.argv.map(a=>a==='REPLACE_RUNNER'?relative(join(repo,suite.cwd),join(repo,'tools/gate/plugins/node-runner.mjs')):a);
     }
     return {hosts,suites};

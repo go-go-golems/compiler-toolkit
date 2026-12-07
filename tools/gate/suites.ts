@@ -41,13 +41,13 @@ const TESTS: TestSpec[] = [
   { ws: 'packages/rv32', expect: { 'checks-off': at(43) } },
   // CTK-021: the backends of mid, out of apps/wasm; their tests that need no Wasm front end came with them
   // (rv32-riscv.test.ts's 6, a64.test.ts's 4 immediate tests)
-  { ws: 'packages/backend', expect: { 'checks-off': at(10), 'checks-on': at(10) } },
+  { ws: 'packages/backend', expect: { 'checks-off': at(12), 'checks-on': at(12) } },
   // CTK-015 phase 3 removed rules.test.ts (75 tests of the tree passes' rewrite rules) with the tree passes; their
   // successors on mid are tested in packages/mid
   // CTK-018: wasi-libc (tests of the archive, GNU C, the hosts with wasi-libc; the realworld test's reference); PR #16's
   // review (the compiler runs without node); CTK-019: Doom's SDL2 host (skipped without SDL2) and its V8 test; CTK-015 phase 4b: 2;
   // CTK-023: 3 (a function-like -D; manifest patches; a resumable decoder through the structurizer, natively)
-  { ws: 'apps/c', expect: { 'checks-off': at(212), 'checks-on': at(212) }, jobs: 4, minutes: 3, data: [WASI_LIBC, COMPILER_RT] },
+  { ws: 'apps/c', expect: { 'checks-off': at(218), 'checks-on': at(218) }, jobs: 4, minutes: 3, data: [WASI_LIBC, COMPILER_RT] },
   { ws: 'apps/query', expect: { 'checks-off': at(36), 'checks-on': at(4) } },
   { ws: 'apps/tensor', expect: { 'checks-on': at(31) }, minutes: 0.5 },
   { ws: 'apps/typed', expect: { 'checks-off': at(35) } },

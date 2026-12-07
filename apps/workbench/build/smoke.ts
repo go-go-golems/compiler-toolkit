@@ -101,6 +101,17 @@ async function session(label: string, url: (file: string) => string): Promise<vo
       await page.waitFor(`document.querySelector('.runview .term-out')?.textContent.includes('42|xyz')`, 60000).catch(() => null);
       const so = await termText(page);
       check(so.includes('42|xyz'), `${label}: SQLite answers a query: ${JSON.stringify(so.split('\n').filter(Boolean).slice(-2))}`);
+      // PR #24 review: "Run again" on a profiled, still-running session; the old session's end must not disable the new
+      // one's Stop button or write [stopped] into its terminal
+      await page.eval(`(workbench.S.project.spec.compile.profile = 'calls', workbench.S.rev.edit(), 1)`);
+      await run(page);
+      await page.waitFor(`document.querySelector('.runview .term-in input')`, 120000);
+      await page.eval(`(document.querySelector('.runview [data-run]').click(), 1)`);
+      await page.waitFor(`document.querySelector('.runview .term-out')?.textContent.includes('running sqlite') && document.querySelector('.runview .term-in input')`, 120000).catch(() => null);
+      await new Promise(r => setTimeout(r, 600)); // past the old session's 300 ms wait for its counters
+      const again = await page.eval<{ stop: boolean; text: string }>(`({ stop: !document.querySelector('.runview [data-stop]').disabled, text: document.querySelector('.runview .term-out').textContent })`);
+      check(again.stop && !again.text.includes('[stopped]'), `${label}: Run again on a profiled session: Stop ${again.stop ? 'enabled' : 'DISABLED'}${again.text.includes('[stopped]') ? ', [stopped] in the new terminal' : ''}`);
+      await page.eval(`(document.querySelector('.runview [data-stop]').click(), workbench.S.project.spec.compile.profile = '', workbench.S.rev.edit(), 1)`);
     }
     if (!skip.has('doom')) {
       // from file://, the WAD comes inside workbench-full.html; served, from beside the page

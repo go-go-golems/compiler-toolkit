@@ -77,7 +77,7 @@ export function emitModule(m: WasmModule, mir: Module<any>, layout: Layout, opts
   const fts = funcTypes(m);
   const stats: FunctionStats[] = [];
   text.push('  .text', `__ctkw_text_start:`);
-  const named = nameSymbols(m, !!opts.cExports, '%function');
+  const named = nameSymbols(m, !!opts.cExports, '%function', [opts.initSymbol]);
   m.funcs.forEach((_, j) => {
     const i = nIF + j;
     const f = mir.fns.find((g: Fn<any>) => g.meta.index === i);

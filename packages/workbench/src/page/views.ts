@@ -605,7 +605,14 @@ export function makeViews(wb: Workbench): Record<string, View> {
       const stopBtn = host.querySelector<HTMLButtonElement>('[data-stop]')!;
       runBtn.onclick = guarded(async () => {
         if (!runner) return;
-        session?.stop();
+        // the old session ends first: a profiled one waits for its counters (up to 300 ms), and its end must not reach
+        // the new session's terminal and Stop button (PR #24 review)
+        const old = session;
+        if (old) {
+          runBtn.disabled = true;
+          old.stop();
+          await old.done;
+        }
         term.clear();
         term.closePrompt();
         screen.innerHTML = '';
@@ -642,9 +649,10 @@ export function makeViews(wb: Workbench): Record<string, View> {
         s.done.then(code => {
           if (S.running === s) S.running = null;
           wb.emit('profile');
+          wb.log('run', `${p.id}: ${code === null ? 'stopped' : `exited with ${code}`}`);
+          if (session !== s) return; // a newer run owns the terminal and the Stop button
           stopBtn.disabled = true;
           term.write(code === null ? '\n[stopped]\n' : `\n[exit ${code}]\n`, 'note');
-          wb.log('run', `${p.id}: ${code === null ? 'stopped' : `exited with ${code}`}`);
         });
       });
       stopBtn.onclick = () => session?.stop();

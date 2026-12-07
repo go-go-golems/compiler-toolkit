@@ -198,7 +198,12 @@ export async function runDoom(m: DoomStart, out: (fd: number, s: string) => void
   }
   let lastStats = now();
   if (m.timedemo) {
-    // as fast as it goes: Doom runs one tic per loop; the run ends with Doom's `timed` line (I_Error: exit 255)
+    // as fast as it goes: Doom runs one tic per loop; the run ends with Doom's `timed` line (I_Error: exit 255). The split
+    // covers the timed loop only: doom_start ran a first tick, whose screen melt waited in sleep_ms for about a second
+    // outside the loop (PR #24's vault report: that wait was subtracted from a loop it was never part of)
+    S.frames = 0;
+    S.convertMs = 0;
+    S.waitMs = 0;
     const t0 = now();
     while (loop(() => x.doom_frame())) {
       if (now() - lastStats >= 500) {

@@ -6,9 +6,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { readProfile } from '@go-go-golems/ctk-mid';
 import type { Profile, ProfileMode } from '@go-go-golems/ctk-mid';
 import { compileProgram, wasmBinary } from '../src/index.ts';
@@ -124,6 +125,28 @@ test('-fprofile natively: the host writes the counters, the same counts as the i
       assert.deepEqual(calls(p), calls(ref));
       assert.deepEqual(p.blocks.map(b => [b.fn, b.block, b.count]), ref.blocks.map(b => [b.fn, b.block, b.count]));
       if (mode === 'time') assert.ok(p.functions.find(f => f.name === 'leaf')!.inclNs! > 0);
+    }
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test('-nostdlib -fprofile: the freestanding run gets the clock and writes the profile (PR #24 review)', () => {
+  // before: with time the module failed to instantiate (the test host resolved only "env"); with calls and blocks it ran
+  // but returned before the profile was read
+  const work = mkdtempSync(join(tmpdir(), 'ctk-c-prof-free-'));
+  try {
+    const src = join(work, 'free.c');
+    writeFileSync(src, 'void print_int(int);\n__attribute__((noinline)) int sq(int x) { return x * x; }\nint main(void) { int s = 0; for (int i = 0; i < 100; i++) s += sq(i); print_int(s); return 0; }\n');
+    const cli = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'cli.ts');
+    for (const mode of ['calls', 'blocks', 'time']) {
+      const out = join(work, `${mode}.json`);
+      const r = spawnSync(process.execPath, ['--conditions=ctk-source', '--stack-size=4000', cli, '-nostdlib', `-fprofile=${mode}`, `-fprofile-out`, out, '--run', src], { encoding: 'utf8' });
+      assert.equal(r.status, 0, `${mode}: ${r.stderr}`);
+      assert.equal(r.stdout, '328350', mode);
+      const prof = JSON.parse(readFileSync(out, 'utf8')) as Profile;
+      assert.equal(calls(prof)['sq'], 100, `${mode}: sq's calls`);
+      if (mode === 'time') assert.ok(prof.functions.some(f => (f.inclNs ?? 0) > 0), 'time: inclusive times');
     }
   } finally {
     rmSync(work, { recursive: true, force: true });

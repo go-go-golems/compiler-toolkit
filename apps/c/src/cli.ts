@@ -150,11 +150,6 @@ function main(argv0: string[]): number {
         for (const v of f.values()) if (v.loc) console.log(`${f.name}  ${String(v).padEnd(48)} ;; ${v.loc.where}  ${v.loc.text ?? ''}`);
       return 0;
     case 'run': {
-      if (nostdlib) {
-        const res = run(r.program);
-        process.stdout.write(res.out);
-        return res.code & 0xff;
-      }
       const args = [files[0].replace(/\.c$/, ''), ...progArgs];
       if (dir && !existsSync(dir)) {
         console.error(`ctk-c: --dir ${dir}: no such directory`);
@@ -167,6 +162,13 @@ function main(argv0: string[]): number {
         writeFileSync(file, JSON.stringify(p, null, 1) + '\n');
         process.stderr.write(`${profileText(p)}ctk-c: the profile is in ${file}\n`);
       };
+      if (nostdlib) {
+        // freestanding: the test host's "env" functions, and the profile clock and counters (PR #24 review)
+        const res = run(r.program, { profile: layout });
+        process.stdout.write(res.out);
+        profiled(res.profile);
+        return res.code & 0xff;
+      }
       if (engine === 'native') {
         const host = buildWasiHost();
         const tmp = mkdtempSync(join(tmpdir(), 'ctk-c-run-'));

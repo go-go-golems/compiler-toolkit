@@ -55,6 +55,7 @@ enum {
   W_NOSYS = 52,
   W_NOTDIR = 54,
   W_NOTEMPTY = 55,
+  W_NOTSOCK = 57,
   W_NOTSUP = 58,
   W_OVERFLOW = 61,
   W_PERM = 63,
@@ -543,6 +544,191 @@ static int32_t random_get(uint32_t p, uint32_t len) {
 
 static int32_t sched_yield_(void) { return W_SUCCESS; }
 
+// ------------------------------------------------------------------ the rest of preview 1 (CTK-018: wasi-libc's
+// nanosleep, sleep, poll and select use poll_oneoff, clock_getres clock_res_get, dup2 fd_renumber, …)
+static int32_t clock_res_get(uint32_t id, uint32_t p) {
+  clockid_t c = id == 0 ? CLOCK_REALTIME : id == 1 ? CLOCK_MONOTONIC : id == 2 ? CLOCK_PROCESS_CPUTIME_ID : CLOCK_THREAD_CPUTIME_ID;
+  struct timespec ts;
+  if (id > 3) return W_INVAL;
+  if (clock_getres(c, &ts)) return W_INVAL;
+  return put64(p, (uint64_t)ts.tv_sec * 1000000000u + (uint64_t)ts.tv_nsec) ? W_SUCCESS : W_FAULT;
+}
+
+/**
+ * Subscriptions (48 bytes: userdata, tag, then a clock's id, timeout, precision, flags, or an fd) and events (32
+ * bytes: userdata, error, type, nbytes, flags). A descriptor is always ready (its event comes at once, with 0 bytes
+ * known); with none, the call sleeps until the earliest clock's time and reports that clock.
+ */
+static int32_t poll_oneoff(uint32_t in, uint32_t out, uint32_t n, uint32_t pnevents) {
+  if (!n) return W_INVAL;
+  uint8_t *subs = mem(in, (uint64_t)n * 48), *evs = mem(out, (uint64_t)n * 32);
+  if (!subs || !evs) return W_FAULT;
+  uint32_t ne = 0;
+  for (uint32_t i = 0; i < n; i++) {
+    uint8_t *s = subs + 48 * i, tag = s[8];
+    if (tag != 1 && tag != 2) continue;
+    uint32_t fd;
+    memcpy(&fd, s + 16, 4);
+    uint8_t *e = evs + 32 * ne++;
+    memset(e, 0, 32);
+    memcpy(e, s, 8);
+    uint16_t err = getfd(fd) || fd <= 2 ? W_SUCCESS : W_BADF;
+    memcpy(e + 8, &err, 2);
+    e[10] = tag;
+  }
+  if (!ne) {
+    int best = -1;
+    struct timespec until = {0, 0};
+    for (uint32_t i = 0; i < n; i++) {
+      uint8_t *s = subs + 48 * i;
+      if (s[8] != 0) continue;
+      uint32_t id;
+      uint64_t timeout;
+      uint16_t flags;
+      memcpy(&id, s + 16, 4);
+      memcpy(&timeout, s + 24, 8);
+      memcpy(&flags, s + 40, 2);
+      if (id > 3) return W_INVAL;
+      clockid_t c = id == 0 ? CLOCK_REALTIME : CLOCK_MONOTONIC;
+      struct timespec now, t;
+      clock_gettime(c, &now);
+      uint64_t at = flags & 1 ? timeout : (uint64_t)now.tv_sec * 1000000000u + (uint64_t)now.tv_nsec + timeout;
+      // as CLOCK_MONOTONIC's time, to sleep on one clock
+      if (c == CLOCK_REALTIME) {
+        struct timespec mono;
+        clock_gettime(CLOCK_MONOTONIC, &mono);
+        uint64_t nowns = (uint64_t)now.tv_sec * 1000000000u + (uint64_t)now.tv_nsec;
+        at = (uint64_t)mono.tv_sec * 1000000000u + (uint64_t)mono.tv_nsec + (at > nowns ? at - nowns : 0);
+      }
+      t.tv_sec = (time_t)(at / 1000000000u);
+      t.tv_nsec = (long)(at % 1000000000u);
+      if (best < 0 || t.tv_sec < until.tv_sec || (t.tv_sec == until.tv_sec && t.tv_nsec < until.tv_nsec)) best = (int)i, until = t;
+    }
+    if (best < 0) return W_INVAL;
+    while (clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &until, 0) == EINTR) {
+    }
+    uint8_t *e = evs;
+    memset(e, 0, 32);
+    memcpy(e, subs + 48 * best, 8);
+    ne = 1;
+  }
+  return put32(pnevents, ne) ? W_SUCCESS : W_FAULT;
+}
+
+static int32_t fd_renumber(uint32_t from, uint32_t to) {
+  wfd *a = getfd(from), *b = getfd(to);
+  if (!a || !b || from <= 2 || to <= 2) return W_BADF;
+  if (from == to) return W_SUCCESS;
+  close(b->host);
+  *b = *a;
+  a->used = 0;
+  return W_SUCCESS;
+}
+
+static int32_t fd_advise(uint32_t fd, uint64_t off, uint64_t len, uint32_t advice) {
+  (void)off, (void)len;
+  if (advice > 5) return W_INVAL;
+  return getfd(fd) || fd <= 2 ? W_SUCCESS : W_BADF;
+}
+
+static int32_t fd_allocate(uint32_t fd, uint64_t off, uint64_t len) {
+  wfd *d = getfd(fd);
+  if (!d) return W_BADF;
+  struct stat st;
+  if (fstat(d->host, &st)) return werr(errno);
+  if (off + len > (uint64_t)st.st_size && ftruncate(d->host, (off_t)(off + len))) return werr(errno);
+  return W_SUCCESS;
+}
+
+static int32_t fd_fdstat_set_rights(uint32_t fd, uint64_t base, uint64_t inheriting) {
+  (void)base, (void)inheriting;
+  return getfd(fd) || fd <= 2 ? W_SUCCESS : W_BADF;
+}
+
+/** atim, mtim and fst_flags (1 atim, 2 atim now, 4 mtim, 8 mtim now) as utimensat's two times */
+static int set_times(struct timespec ts[2], uint64_t atim, uint64_t mtim, uint32_t flags) {
+  if (((flags & 1) && (flags & 2)) || ((flags & 4) && (flags & 8))) return W_INVAL;
+  ts[0] = flags & 2 ? (struct timespec){0, UTIME_NOW} : flags & 1 ? (struct timespec){(time_t)(atim / 1000000000u), (long)(atim % 1000000000u)} : (struct timespec){0, UTIME_OMIT};
+  ts[1] = flags & 8 ? (struct timespec){0, UTIME_NOW} : flags & 4 ? (struct timespec){(time_t)(mtim / 1000000000u), (long)(mtim % 1000000000u)} : (struct timespec){0, UTIME_OMIT};
+  return W_SUCCESS;
+}
+
+static int32_t fd_filestat_set_times(uint32_t fd, uint64_t atim, uint64_t mtim, uint32_t flags) {
+  wfd *d = getfd(fd);
+  if (!d) return W_BADF;
+  struct timespec ts[2];
+  int32_t e = set_times(ts, atim, mtim, flags);
+  if (e) return e;
+  return futimens(d->host, ts) ? werr(errno) : W_SUCCESS;
+}
+
+static int32_t path_filestat_set_times(uint32_t dirfd, uint32_t lookup, uint32_t path, uint32_t len, uint64_t atim, uint64_t mtim, uint32_t flags) {
+  (void)lookup; // symbolic links are never followed (RESOLVE_NO_SYMLINKS)
+  char buf[4096];
+  int32_t e = cpath(path, len, buf);
+  if (e) return e;
+  struct timespec ts[2];
+  if ((e = set_times(ts, atim, mtim, flags))) return e;
+  const char *name;
+  int pfd = parent_beneath(dirfd, buf, &name);
+  if (pfd < 0) return -pfd;
+  int r = utimensat(pfd, name, ts, AT_SYMLINK_NOFOLLOW);
+  int err = errno;
+  close(pfd);
+  return r ? werr(err) : W_SUCCESS;
+}
+
+static int32_t path_link(uint32_t fd1, uint32_t lookup, uint32_t p1, uint32_t l1, uint32_t fd2, uint32_t p2, uint32_t l2) {
+  (void)lookup;
+  char a[4096], b[4096];
+  int32_t e = cpath(p1, l1, a);
+  if (!e) e = cpath(p2, l2, b);
+  if (e) return e;
+  const char *na, *nb;
+  int pa = parent_beneath(fd1, a, &na);
+  if (pa < 0) return -pa;
+  int pb = parent_beneath(fd2, b, &nb);
+  if (pb < 0) {
+    close(pa);
+    return -pb;
+  }
+  int r = linkat(pa, na, pb, nb, 0);
+  int err = errno;
+  close(pa);
+  close(pb);
+  return r ? werr(err) : W_SUCCESS;
+}
+
+static int32_t path_readlink(uint32_t dirfd, uint32_t path, uint32_t len, uint32_t buf, uint32_t buflen, uint32_t pused) {
+  char p[4096], target[4096];
+  int32_t e = cpath(path, len, p);
+  if (e) return e;
+  uint8_t *d = mem(buf, buflen);
+  if (!d) return W_FAULT;
+  const char *name;
+  int pfd = parent_beneath(dirfd, p, &name);
+  if (pfd < 0) return -pfd;
+  ssize_t n = readlinkat(pfd, name, target, sizeof target);
+  int err = errno;
+  close(pfd);
+  if (n < 0) return werr(err);
+  if ((uint32_t)n > buflen) n = buflen;
+  memcpy(d, target, (size_t)n);
+  return put32(pused, (uint32_t)n) ? W_SUCCESS : W_FAULT;
+}
+
+/** a symbolic link could name anything outside the directory: the host makes none (and follows none) */
+static int32_t path_symlink(uint32_t p1, uint32_t l1, uint32_t fd, uint32_t p2, uint32_t l2) {
+  (void)p1, (void)l1, (void)fd, (void)p2, (void)l2;
+  return W_NOTSUP;
+}
+
+/** no descriptor is a socket */
+static int32_t sock_accept(uint32_t fd, uint32_t flags, uint32_t p) { (void)flags, (void)p; return getfd(fd) || fd <= 2 ? W_NOTSOCK : W_BADF; }
+static int32_t sock_recv(uint32_t fd, uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e) { (void)a, (void)b, (void)c, (void)d, (void)e; return getfd(fd) || fd <= 2 ? W_NOTSOCK : W_BADF; }
+static int32_t sock_send(uint32_t fd, uint32_t a, uint32_t b, uint32_t c, uint32_t d) { (void)a, (void)b, (void)c, (void)d; return getfd(fd) || fd <= 2 ? W_NOTSOCK : W_BADF; }
+static int32_t sock_shutdown(uint32_t fd, uint32_t how) { (void)how; return getfd(fd) || fd <= 2 ? W_NOTSOCK : W_BADF; }
+
 // ------------------------------------------------------------------ the module wasi_snapshot_preview1
 static const uint8_t I32 = CTKW_I32;
 static const uint8_t P_I[] = {CTKW_I32}, P_II[] = {CTKW_I32, CTKW_I32}, P_III[] = {CTKW_I32, CTKW_I32, CTKW_I32},
@@ -551,6 +737,9 @@ static const uint8_t P_I[] = {CTKW_I32}, P_II[] = {CTKW_I32, CTKW_I32}, P_III[] 
                      P_ILII[] = {CTKW_I32, CTKW_I64, CTKW_I32, CTKW_I32}, P_ILI[] = {CTKW_I32, CTKW_I64, CTKW_I32},
                      P_IL[] = {CTKW_I32, CTKW_I64}, P_IIILI[] = {CTKW_I32, CTKW_I32, CTKW_I32, CTKW_I64, CTKW_I32},
                      P_OPEN[] = {CTKW_I32, CTKW_I32, CTKW_I32, CTKW_I32, CTKW_I32, CTKW_I64, CTKW_I64, CTKW_I32, CTKW_I32},
+                     P_ILLI[] = {CTKW_I32, CTKW_I64, CTKW_I64, CTKW_I32},
+                     P_ILL[] = {CTKW_I32, CTKW_I64, CTKW_I64}, P_IIIILLI[] = {CTKW_I32, CTKW_I32, CTKW_I32, CTKW_I32, CTKW_I64, CTKW_I64, CTKW_I32},
+                     P_IIIIIII[] = {CTKW_I32, CTKW_I32, CTKW_I32, CTKW_I32, CTKW_I32, CTKW_I32, CTKW_I32},
                      NONE[] = {0};
 
 typedef struct {
@@ -591,6 +780,21 @@ static host_func wasi[] = {
     {"clock_time_get", (void *)clock_time_get, {3, 1, P_ILI, &I32}},
     {"random_get", (void *)random_get, {2, 1, P_II, &I32}},
     {"sched_yield", (void *)sched_yield_, {0, 1, NONE, &I32}},
+    {"clock_res_get", (void *)clock_res_get, {2, 1, P_II, &I32}},
+    {"poll_oneoff", (void *)poll_oneoff, {4, 1, P_IIII, &I32}},
+    {"fd_renumber", (void *)fd_renumber, {2, 1, P_II, &I32}},
+    {"fd_advise", (void *)fd_advise, {4, 1, P_ILLI, &I32}},
+    {"fd_allocate", (void *)fd_allocate, {3, 1, P_ILL, &I32}},
+    {"fd_fdstat_set_rights", (void *)fd_fdstat_set_rights, {3, 1, P_ILL, &I32}},
+    {"fd_filestat_set_times", (void *)fd_filestat_set_times, {4, 1, P_ILLI, &I32}},
+    {"path_filestat_set_times", (void *)path_filestat_set_times, {7, 1, P_IIIILLI, &I32}},
+    {"path_link", (void *)path_link, {7, 1, P_IIIIIII, &I32}},
+    {"path_readlink", (void *)path_readlink, {6, 1, P_IIIIII, &I32}},
+    {"path_symlink", (void *)path_symlink, {5, 1, P_IIIII, &I32}},
+    {"sock_accept", (void *)sock_accept, {3, 1, P_III, &I32}},
+    {"sock_recv", (void *)sock_recv, {6, 1, P_IIIIII, &I32}},
+    {"sock_send", (void *)sock_send, {5, 1, P_IIIII, &I32}},
+    {"sock_shutdown", (void *)sock_shutdown, {2, 1, P_II, &I32}},
 };
 
 static ctkw_func *lookup(const ctkw_import *im) {

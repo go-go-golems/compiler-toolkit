@@ -29,6 +29,9 @@ export const ERRNO = {
   nosys: 52,
   notdir: 54,
   notempty: 55,
+  notsock: 57,
+  notsup: 58,
+  perm: 63,
   spipe: 70,
   notcapable: 76,
 } as const;
@@ -649,6 +652,135 @@ export function wasiHost(opts: WasiOptions): WasiHost {
       },
     },
     sched_yield: { type: t([], [I]), f: () => [ERRNO.success] },
+    // the rest of preview 1 (CTK-018: wasi-libc's nanosleep, sleep, poll and select use poll_oneoff, clock_getres
+    // clock_res_get, dup2 fd_renumber, …); the in-memory file system has no times and no symbolic links
+    clock_res_get: {
+      type: t([I, I], [I]),
+      f: ([id, p]) => {
+        if (n(id) > 3) return [ERRNO.inval];
+        view().setBigUint64(n(p), 1000000n, true); // Date.now()'s millisecond
+        return [ERRNO.success];
+      },
+    },
+    poll_oneoff: {
+      type: t([I, I, I, I], [I]),
+      f: ([pin, pout, nsubs, pnevents]) => {
+        // subscriptions (48 bytes: userdata, tag, then a clock's id, timeout, precision, flags, or an fd) and events
+        // (32 bytes: userdata, error, type, nbytes, flags): a descriptor is always ready; with none, the call waits
+        // for the earliest clock (in real time, unless opts.now gives the time) and reports it
+        const count = n(nsubs);
+        if (!count) return [ERRNO.inval];
+        const v = view();
+        let ne = 0;
+        const event = (sub: number, err: number, type: number) => {
+          const e = n(pout) + 32 * ne++;
+          mem().u8.fill(0, e, e + 32);
+          v.setBigUint64(e, v.getBigUint64(sub, true), true);
+          v.setUint16(e + 8, err, true);
+          v.setUint8(e + 10, type);
+        };
+        for (let i = 0; i < count; i++) {
+          const s = n(pin) + 48 * i;
+          const tag = v.getUint8(s + 8);
+          if (tag === 1 || tag === 2) event(s, fds.has(v.getUint32(s + 16, true)) ? ERRNO.success : ERRNO.badf, tag);
+        }
+        if (!ne) {
+          let best = -1,
+            wait = 0n;
+          for (let i = 0; i < count; i++) {
+            const s = n(pin) + 48 * i;
+            if (v.getUint8(s + 8) !== 0) continue;
+            const id = v.getUint32(s + 16, true);
+            if (id > 3) return [ERRNO.inval];
+            const timeout = v.getBigUint64(s + 24, true);
+            const now = opts.now ? opts.now(id) : BigInt(Date.now()) * 1000000n;
+            const w = v.getUint16(s + 40, true) & 1 ? (timeout > now ? timeout - now : 0n) : timeout;
+            if (best < 0 || w < wait) (best = i), (wait = w);
+          }
+          if (best < 0) return [ERRNO.inval];
+          if (!opts.now && wait > 0n) {
+            const ms = Number(wait / 1000000n) + 1;
+            try {
+              Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+            } catch {
+              for (const end = Date.now() + ms; Date.now() < end; );
+            }
+          }
+          event(n(pin) + 48 * best, ERRNO.success, 0);
+        }
+        v.setUint32(n(pnevents), ne, true);
+        return [ERRNO.success];
+      },
+    },
+    fd_renumber: {
+      type: t([I, I], [I]),
+      f: ([from, to]) => {
+        const a = fds.get(n(from));
+        if (!a || !fds.has(n(to)) || n(from) <= 2 || n(to) <= 2) return [ERRNO.badf];
+        if (n(from) !== n(to)) {
+          fds.set(n(to), a);
+          fds.delete(n(from));
+        }
+        return [ERRNO.success];
+      },
+    },
+    fd_advise: { type: t([I, L, L, I], [I]), f: ([fd, , , advice]) => [n(advice) > 5 ? ERRNO.inval : fds.has(n(fd)) ? ERRNO.success : ERRNO.badf] },
+    fd_fdstat_set_rights: { type: t([I, L, L], [I]), f: ([fd]) => [fds.has(n(fd)) ? ERRNO.success : ERRNO.badf] },
+    fd_allocate: {
+      type: t([I, L, L], [I]),
+      f: ([fd, off, len]) => {
+        const d = fds.get(n(fd));
+        if (!d || !d.node) return [ERRNO.badf];
+        if (d.node.kind === 'dir') return [ERRNO.isdir];
+        const end = Number(BigInt.asUintN(64, off as bigint) + BigInt.asUintN(64, len as bigint));
+        const f = d.node;
+        if (end > f.size) {
+          if (end > f.data.length) {
+            const grown = new Uint8Array(Math.max(end, f.data.length * 2));
+            grown.set(f.data.subarray(0, f.size));
+            f.data = grown;
+          } else f.data.fill(0, f.size, end);
+          f.size = end;
+        }
+        return [ERRNO.success];
+      },
+    },
+    fd_filestat_set_times: { type: t([I, L, L, I], [I]), f: ([fd]) => [fds.has(n(fd)) ? ERRNO.success : ERRNO.badf] },
+    path_filestat_set_times: {
+      type: t([I, I, I, I, L, L, I], [I]),
+      f: ([dirfd, , path, len]) => {
+        const r = lookup(n(dirfd), str(n(path), n(len)));
+        if (typeof r === 'number') return [r];
+        return [r.node ? ERRNO.success : ERRNO.noent];
+      },
+    },
+    path_link: {
+      type: t([I, I, I, I, I, I, I], [I]),
+      f: ([fd1, , p1, l1, fd2, p2, l2]) => {
+        const a = lookup(n(fd1), str(n(p1), n(l1)));
+        if (typeof a === 'number') return [a];
+        const b = lookup(n(fd2), str(n(p2), n(l2)));
+        if (typeof b === 'number') return [b];
+        if (!a.node) return [ERRNO.noent];
+        if (a.node.kind === 'dir') return [ERRNO.perm];
+        if (b.node) return [ERRNO.exist];
+        b.dir.entries.set(b.name, a.node);
+        return [ERRNO.success];
+      },
+    },
+    path_readlink: {
+      type: t([I, I, I, I, I, I], [I]),
+      f: ([dirfd, path, len]) => {
+        const r = lookup(n(dirfd), str(n(path), n(len)));
+        if (typeof r === 'number') return [r];
+        return [r.node ? ERRNO.inval : ERRNO.noent]; // nothing is a symbolic link
+      },
+    },
+    path_symlink: { type: t([I, I, I, I, I], [I]), f: () => [ERRNO.notsup] },
+    sock_accept: { type: t([I, I, I], [I]), f: ([fd]) => [fds.has(n(fd)) ? ERRNO.notsock : ERRNO.badf] },
+    sock_recv: { type: t([I, I, I, I, I, I], [I]), f: ([fd]) => [fds.has(n(fd)) ? ERRNO.notsock : ERRNO.badf] },
+    sock_send: { type: t([I, I, I, I, I], [I]), f: ([fd]) => [fds.has(n(fd)) ? ERRNO.notsock : ERRNO.badf] },
+    sock_shutdown: { type: t([I, I], [I]), f: ([fd]) => [fds.has(n(fd)) ? ERRNO.notsock : ERRNO.badf] },
   };
   return { funcs, bind: i => void (bytes = () => i.mem0().u8), bindBytes: b => void (bytes = b) };
 }

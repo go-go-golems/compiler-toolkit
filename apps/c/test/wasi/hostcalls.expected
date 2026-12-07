@@ -1,0 +1,16 @@
+getres 0 1
+nanosleep 0
+slept >= 20 ms 1
+fallocate 0
+size 100
+fadvise 0
+futimens 0
+utimensat 0
+renumber 0
+g size 100
+link 0
+h size 100
+readlink -1 1
+symlink -1 1
+poll 1
+send -1 1

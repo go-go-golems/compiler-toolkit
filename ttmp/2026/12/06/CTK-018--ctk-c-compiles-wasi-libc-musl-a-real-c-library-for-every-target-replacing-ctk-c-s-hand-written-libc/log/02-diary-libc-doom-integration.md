@@ -401,3 +401,98 @@ and a play check, under the same rules. Release the lease when done."
 
 ### Technical details
 - ms/frame = 1000/fps; draw = draw_us/frames; game = the rest.
+
+## Step 6: Csmith and the timing on uu
+
+Csmith ran 400 seeds natively against gcc: 336 compared, 0 differences. The real-world programs were timed on uu's
+reserved CPU, this branch against main 0e7a9fa: ctk-c's builds are 2.1 % faster as a geometric mean. Doom's timedemo,
+natively, takes 1.20× clang's time and 1.25× gcc's. CTK-019 measured 1.90× (before phase 4a's optimizer and on the old
+library).
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Csmith ≥ 300 on the final tree; timing reported, not gated, only through
+`tools/bench/uu.sh`.
+**Inferred user intent:** progress measured as performance and coverage.
+**Commit (code):** N/A (results only; the code is 2ac88e4's)
+
+### What I did
+- **Csmith:** `scripts/13-csmith-uu-libcdoom.sh` (seeds 46000–46399, 4 jobs, `--engines native`), remote PID 759166 in
+  `~/ctk-uu/libcdoom`.
+- **Timing:** a detached worktree at 0e7a9fa (`/tmp/libcdoom/main-0e7a9fa`), then `OUT=/tmp/libcdoom/bench
+  tools/bench/uu.sh libcdoom-main libcdoom-programs-main --workloads programs --rounds 5`. Then the same from this tree as
+  `libcdoom libcdoom-programs-after` at 2ac88e4. Its program workloads include Doom (gcc, clang, ours, ctkc).
+- Results: `various/libcdoom-programs-{main,after}.{md,csv,state.txt}`, the comparison `various/13-timing-main-vs-branch.md`,
+  Csmith's `various/13-csmith-46000-46399-{summary.json,batch.log}`.
+
+### Why
+- Main is the baseline for this PR: wasi-libc's own before/after (CTK-018 Step 11) was against b6ffacb, and PR #16's
+  review changed the optimizer since.
+
+### What worked
+- Csmith (second run, PID 793245, `~/ctk-uu/libcdoom-csmith`): `csmith: 400 generated, 64 discarded, 336 agreed, 0
+  differed, 0 UBError, 0 crashed, 0 refused, 0 timed out`, discarded `{"slow":46,"sanitizer":13,"ILP32":5}`, 480 s.
+- Timing, both runs on CPU 15 at 3790–3796 MHz, the other reserved CPUs at most 0.7 % busy:
+  - ctk-c (`ctkc`), the geometric mean over the 21 cells both runs have: −2.14 %. Changes of 5 % or more:
+    - cubic 98.2 → 50.3 ms (−48.8 %): musl's `acos`, `cos`, `pow` (CTK-018 Step 11).
+    - nettle-sha256 471.8 → 524.3 ms (+11.1 %): CTK-018 saw +16 % here and suggested musl's `memcpy`, which copies
+      short blocks with a C loop. A hypothesis, still not profiled.
+    - CoreMark 6930 → 6590 ms (−4.9 %), zbench 1863 → 1950 (+4.7 %), minver and statemate +3.6 %.
+  - clang's modules (`ours`), the geometric mean over 19: +0.38 %. CoreMark +5.8 %, which CTK-018 traced to the module's
+    layout (the same functions, other indices); aha-mont64 and cubic build now (compiler-rt), and failed at main
+    (`undefined symbol: __multi3`, `__extenddftf2`).
+  - Doom (`doom/doom`, freedoom2 DEMO1 timedemo, whole process): clang 876.6 ms, gcc 839.7, ours 1050.0, ctkc 1052.2.
+    Relative to clang: gcc 0.96, ours 1.20, ctkc 1.20. CTK-019's `doom-timedemo-1` (939b312+, old library, no phase 4a
+    optimizer): ctkc 1686 ms, 1.90×.
+
+### What didn't work
+- The first Csmith run shared its uu copy, `~/ctk-uu/libcdoom`, with `tools/bench/uu.sh libcdoom …`. That script
+  rewrites the copy with `rsync --delete`, without node_modules, while Csmith spawns a node process per program. I
+  stopped the campaign's process group (`kill -- -759166`, at 375/400) before its results could be trusted, and
+  restarted it with its own copy (the script now says why).
+
+### What I learned
+- Doom is no slower in ctk-c's build than in clang's module on our backend (1052 against 1050 ms). The remaining gap
+  to native clang is the Wasm backend's.
+
+### What was tricky to build
+- N/A.
+
+### What warrants a second pair of eyes
+- nettle-sha256's +11 % (an open hypothesis since CTK-018).
+
+### What should be done in the future
+- Profile nettle-sha256's `memcpy` path.
+
+### Code review instructions
+- `various/13-timing-main-vs-branch.md`.
+
+### Technical details
+- `tools/bench/uu.sh` copies `libc/dist` when it exists (it is not excluded there), so the timed builds used the
+  shipped library; that changes how the library is found, not the programs' code.
+
+## Step 7: The full gate on the final tree
+
+One `npm run gate -- full`, native only, on 885a23c. Its code is 2ac88e4's: Csmith and the timing ran on the same
+code, and the commits after it only add docs. Every suite passed.
+
+### Evidence and commits
+- `gate full: PASS: 38 jobs on uu, bling, 90 records, 434145 passed, 9316 skipped; 6 min 43 s; tree 9065d992f817 (HEAD
+  885a23c)`, run libc-doom-20261207-110441-beb1.
+  - uu, packages: toolkit 36, mid 44, rv32 43.
+  - uu, apps: c 197 + 197 (1 skipped: Doom's SDL2 test; uu has no SDL2, the laptop ran it in Step 2), query 36/4,
+    tensor 31, typed 35, wasm 260.
+  - uu, tools: bench 4, gate 31.
+  - uu: spec v1 18830 and v2 52811 (native, native-checked, rt-native); c-testsuite native 219; torture native 1518;
+    libc-test native 120; bench, 13 kernels in every build.
+  - uu, real world and round trip: cjson 22 (ref 22), coremark 5 (5), doom 8 (9), embench 19 (19), lua 8 (5), quickjs
+    8 (8), sqlite 4 (5), zlib 7 (7).
+  - bling: test/apps/wasm 262; spec native, native-checked, rt-native; bench.
+- The interpreter's and the RV32 emulator's suites were not run (native only by default).
+
+### Noteworthy decisions or failures
+- None in this run. The earlier failures are in their steps: the Csmith copy in Step 6, the board in Step 4.
+
+### Remaining requirements and next action
+- Nothing for this branch; the coordinator opens the PR. The open decisions are in the report: emulation libraries on
+  by default, "user beats lib", 80 MHz, and publishing (the package question is decided).

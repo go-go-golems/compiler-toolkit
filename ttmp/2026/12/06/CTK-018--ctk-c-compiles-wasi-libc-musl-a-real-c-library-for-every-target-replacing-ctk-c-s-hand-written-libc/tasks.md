@@ -12,6 +12,6 @@
 - [x] Browser (Playwright) and SDL2 (dummy driver) on wasi-libc
 - [x] P4 firmware: fd_fdstat_get, fd_fdstat_set_flags; every WASI import of Doom's wasi-libc image; board timedemo 53.90 fps async (66.60 panel off)
 - [x] Decision 2 (the user: ship it): libc/pack.ts as prepack, files, licences, the shipped copy found first; `npm pack --dry-run` 1.05 MB packed
-- [ ] Csmith ≥300 on the final tree, 0 differences
-- [ ] Timing on uu: real-world programs against main 0e7a9fa; Doom against gcc and clang
-- [ ] One full gate on the final tree
+- [x] Csmith ≥300 on the final tree, 0 differences (seeds 46000-46399: 336 compared, 0 differed)
+- [x] Timing on uu: real-world programs against main 0e7a9fa (ctkc −2.1 % geomean); Doom 1.20× clang, 1.25× gcc
+- [x] One full gate on the final tree (885a23c: PASS, 38 jobs on uu and bling)

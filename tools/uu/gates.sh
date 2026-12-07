@@ -46,13 +46,18 @@ fi
 
 if has spec; then
   echo "== spec $(date +%T)"
+  engines=(interp native native-checked rv32 rv32-emu)
   pids=()
-  for e in interp native native-checked rv32 rv32-emu; do
+  for e in "${engines[@]}"; do
     case $e in interp) flags= ;; native) flags=--native ;; native-checked) flags="--native --checked" ;; *) flags=--$e ;; esac
     (cd apps/wasm && $node src/spec/main.ts $flags > "$out/spec-$e.log" 2>&1) &
     pids+=($!)
   done
-  for p in "${pids[@]}"; do wait "$p"; done
+  # main.ts exits 1 when a command fails, and a crash or missing data exits non-zero too (with no summary)
+  for i in "${!pids[@]}"; do
+    wait "${pids[$i]}"; s=$?
+    [ "$s" = 0 ] || fail "spec ${engines[$i]} (exit $s; $out/spec-${engines[$i]}.log)"
+  done
   for e in interp native native-checked rv32 rv32-emu; do
     awk -v e="$e" '/^v[12]: [0-9]+ passed, [0-9]+ failed/ { s = substr($1, 1, 2); print "spec/" e "/" s, $2, $4 }' "$out/spec-$e.log" >> "$res"
     echo "spec $e: $(grep -E '^v[12]: [0-9]+ passed' "$out/spec-$e.log" | cut -d, -f1-2 | paste -sd';')"
@@ -92,10 +97,16 @@ if has realworld; then
   tail -5 "$out/realworld.log"
 fi
 
-# every expected key that was measured: at or above its count, nothing failed (corpora report no failure count)
+# every expected key of a stage that ran: present, at or above its count, nothing failed (corpora report no failure
+# count). A key with no line means its runner printed no summary (it crashed, or its data was missing): a failure.
+stage_of() { case $1 in test) echo test ;; spec/*) echo spec ;; c-testsuite/* | torture/*) echo corpora ;; *) echo ;; esac; }
 while read -r key want; do
   case $key in '#'* | '') continue ;; esac
-  line=$(grep -E "^$key " "$res") || continue
+  st=$(stage_of "$key")
+  if ! line=$(grep -E "^$key " "$res"); then
+    if [ -z "$st" ] || has "$st"; then fail "$key: no result"; fi
+    continue
+  fi
   set -- $line
   [ "$2" -ge "$want" ] || fail "$key: $2 passed, expected at least $want"
   [ "$3" = - ] || [ "$3" = 0 ] || fail "$key: $3 failed"

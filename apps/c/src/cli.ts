@@ -14,7 +14,8 @@
 //   --dir DIR   with --run: the program's file system is DIR (its "/"; nothing outside it can be named). Without it,
 //               the program gets an empty one that is gone after the run (in memory, or a temporary directory)
 //
-//   -o FILE  -I DIR  -D NAME[=VALUE]  -U NAME  -O0 | -O1 | -O2 (accepted, ignored)  --check  --stack-size N  -nostdlib
+//   -o FILE  -I DIR  -D NAME[=VALUE]  -U NAME  -O0 | -O1 | -O2 (accepted, ignored)  -fwrapv  --check  --stack-size N
+//   -nostdlib
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, fstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -61,6 +62,7 @@ function main(argv0: string[]): number {
     } else if (a.startsWith('-U')) undefs.push(val('-U'));
     else if (a === '-O0' || a === '-O1' || a === '-O2') continue;
     else if (a === '--check') opts.check = true;
+    else if (a === '-fwrapv') opts.wrapv = true;
     else if (a === '--stack-size') opts.stackSize = Number(argv[++i]);
     else if (a === '-nostdlib') nostdlib = true;
     else if (a === '--engine') engine = argv[++i];

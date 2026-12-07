@@ -13,7 +13,7 @@ import type {
 import {
   PTRDIFF_T, SIZE_T, T, WCHAR_T, alignOf, arrayOf, commonType, compatible, composite, findField, intOf, isArith,
   isComplete, isFloat, isFunc, isInteger, isPtr, isScalar, isVoid, layout, newEnum, newStruct, promote, ptr, sizeOf,
-  typeStr,
+  qualify, typeStr, unqual,
 } from './types.ts';
 import type { CType, EnumInfo, MemberIn, StructInfo } from './types.ts';
 import type { CaseLabel, FnAttrs, InitItem, StrLit, Sym, TExpr, TFunc, TStmt, TUnit } from './tast.ts';
@@ -197,7 +197,7 @@ class Sema {
   }
 
   baseType(spec: DeclSpec): CType {
-    return this.withMode(this.baseType0(spec), spec.attrs);
+    return qualify(this.withMode(this.baseType0(spec), spec.attrs), spec.quals);
   }
 
   baseType0(spec: DeclSpec): CType {
@@ -394,7 +394,7 @@ class Sema {
   derive(p: DeclPart, t: CType, d: Declarator): CType {
     switch (p.k) {
       case 'ptr':
-        return ptr(t);
+        return qualify(ptr(t), p.quals);
       case 'array': {
         if (isFunc(t)) fail(p.pos, `'${d.name ?? 'type name'}' declared as array of functions`);
         if (isVoid(t)) fail(p.pos, `array has incomplete element type 'void'`);
@@ -1004,7 +1004,8 @@ class Sema {
       if (t.k === 'var') t.sym.tableRef = true;
       return { k: 'decay', e: t, type: ptr(t.type), pos: t.pos };
     }
-    const r: TExpr = { k: 'rval', e: t, type: t.type, pos: t.pos };
+    // the value of an lvalue has the unqualified type (6.3.2.1p2)
+    const r: TExpr = { k: 'rval', e: t, type: unqual(t.type), pos: t.pos };
     const p = this.bitFieldPromotion(t);
     return p ? this.convert(r, p) : r;
   }
@@ -1015,15 +1016,16 @@ class Sema {
    * type its value has (as an operand, and as the value of an assignment to it), or null for any other lvalue.
    */
   bitFieldPromotion(t: TExpr): CType | null {
-    if (t.k === 'member' && t.field.bits && isInteger(t.type) && t.type !== T.int && t.type !== T.bool) {
+    if (t.k === 'member' && t.field.bits && isInteger(t.type) && unqual(t.type) !== T.int && unqual(t.type) !== T.bool) {
       const w = t.field.bits.width;
       if (w < 32 || (w === 32 && intOf(t.type).signed)) return T.int;
     }
     return null;
   }
 
-  /** convert a value to type `to` (a no-op when the types agree) */
+  /** convert a value to type `to` (a no-op when the types agree); the result is unqualified */
   convert(e: TExpr, to: CType): TExpr {
+    to = unqual(to);
     if (e.type === to) return e;
     if (to.k === 'void') return { k: 'cast', e, type: to, pos: e.pos };
     if (to.k === 'struct' && e.type.k === 'struct' && e.type.s === to.s) return e;
@@ -1164,7 +1166,8 @@ class Sema {
         if (!s.complete) fail(pos, `incomplete definition of type '${typeStr(st)}'`);
         const r = findField(s, e.name);
         if (!r) return fail(pos, `no member named '${e.name}' in '${typeStr(st)}'`);
-        return { k: 'member', e: base, field: r.field, offset: r.offset, type: r.field.type, pos };
+        // a member of a volatile struct is volatile
+        return { k: 'member', e: base, field: r.field, offset: r.offset, type: qualify(r.field.type, { volatile: !!st.volatile }), pos };
       }
       case 'cast': {
         const to = this.typeName(e.type);
@@ -1377,12 +1380,13 @@ class Sema {
     if (op === '=') {
       if (l.type.k === 'struct') {
         if (r.type.k !== 'struct' || r.type.s !== l.type.s) fail(pos, `assigning to '${typeStr(l.type)}' from incompatible type '${typeStr(r.type)}'`);
-        return { k: 'assign', l, r, type: l.type, pos };
+        return { k: 'assign', l, r, type: unqual(l.type), pos };
       }
-      return value({ k: 'assign', l, r: this.assignConv(r, l.type, pos, 'assigning to'), type: l.type, pos });
+      // the value of an assignment has the lvalue's unqualified type (6.5.16p3)
+      return value({ k: 'assign', l, r: this.assignConv(r, l.type, pos, 'assigning to'), type: unqual(l.type), pos });
     }
     const bop = op.slice(0, -1);
-    const lt = l.type;
+    const lt = unqual(l.type);
     const vt = bf ?? lt;
     if (lt.k === 'ptr' && (bop === '+' || bop === '-')) {
       if (!isInteger(r.type)) fail(pos, `invalid operands to binary expression ('${typeStr(lt)}' and '${typeStr(r.type)}')`);
@@ -1402,7 +1406,7 @@ class Sema {
 
   incdec(l: TExpr, post: boolean, dir: number, pos: Pos): TExpr {
     this.checkModifiable(l, pos);
-    const t = l.type;
+    const t = unqual(l.type);
     if (!isScalar(t)) fail(pos, `cannot increment value of type '${typeStr(t)}'`);
     let delta = dir;
     if (t.k === 'ptr') delta = dir * (t.to.k === 'void' ? 1 : sizeOf(t.to, pos));

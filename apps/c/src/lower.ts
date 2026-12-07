@@ -31,7 +31,7 @@ import { fail } from './diag.ts';
 import type { Pos } from './diag.ts';
 import { constValue } from './sema.ts';
 import type { ConstVal } from './sema.ts';
-import { T, alignOf, intOf, isFloat, isInteger, sizeOf, wasmType } from './types.ts';
+import { T, alignOf, intOf, isFloat, isInteger, isVolatile, sizeOf, wasmType } from './types.ts';
 import type { CType, Field } from './types.ts';
 import type { InitItem, StrLit, Sym, TExpr, TFunc, TStmt, TUnit } from './tast.ts';
 import { single } from './link.ts';
@@ -59,6 +59,8 @@ const JB_TOKEN = 0,
 
 export interface LowerOptions {
   stackSize?: number;
+  /** -fwrapv: signed arithmetic wraps, so it gets no `nsw` */
+  wrapv?: boolean;
   /** source lines by file, for the text of provenance positions */
   sources?: Map<string, string[]>;
   /** export `main` (freestanding modules; a WASI command exports `_start` instead) */
@@ -75,6 +77,9 @@ export interface MidProgram {
   ir: ModuleOf<WasmIR>;
   features: Features;
 }
+
+/** whether a local or parameter lives in the frame: its address is taken, or it is volatile (each access is one) */
+const inFrame = (s: Sym): boolean => s.addrTaken || isVolatile(s.type);
 
 /** a lowered program */
 export interface Lowered extends MidProgram {
@@ -841,7 +846,7 @@ class FuncLower {
     for (const p of f.params) {
       const v = this.params[pi++];
       if (p.type.k === 'struct') this.storage.set(p, { k: 'mem', base: v, offset: 0 });
-      else if (p.addrTaken) {
+      else if (inFrame(p)) {
         const s = this.slot(sizeOf(p.type), alignOf(p.type));
         this.storage.set(p, { k: 'mem', ...s });
         this.storeNode(p.type, s.base, s.offset, v);
@@ -852,7 +857,7 @@ class FuncLower {
       }
     }
     for (const s of f.locals) {
-      if (s.addrTaken) this.storage.set(s, { k: 'mem', ...this.slot(sizeOf(s.type, s.pos), Math.max(alignOf(s.type), s.align, 1)) });
+      if (inFrame(s)) this.storage.set(s, { k: 'mem', ...this.slot(sizeOf(s.type, s.pos), Math.max(alignOf(s.type), s.align, 1)) });
       else this.storage.set(s, { k: 'var', x: this.newVar(wt(s.type)) });
     }
     if (this.sj) {

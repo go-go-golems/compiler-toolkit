@@ -36,7 +36,7 @@ The options are at the top of `bench.ts`. `npm test` here runs the unit tests an
 | `ours-checked` | the same with explicit bounds checks | |
 | `ours-novec` | `ours` without the loop vectorizer | |
 | `ours+simd`, `ours-checked+simd` | clang's `-msimd128` module, then our backend | |
-| `ctkc`, `ctkc-checked` | ctk-c (freestanding), then our backend | ctk-c -O1 with its C library, then our backend |
+| `ctkc`, `ctkc-checked` | ctk-c (freestanding) to mid, then our backend | ctk-c to mid with its C library, then our backend |
 | `--extra NAME=DIR` | prebuilt objects `DIR/<k>.so` (another tree's compiler: `bench.ts build --work DIR` there) | |
 
 The default kernel builds are all but `ours-novec` and `ctkc-checked`; `check` runs them all. Native program builds

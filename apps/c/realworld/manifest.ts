@@ -76,6 +76,8 @@ export interface ProgramSpec {
   defines?: Record<string, string>;
   /** clang's extra flags for the reference build */
   refFlags?: string[];
+  /** flags of the project's own build that both compilers take, after the manifest's (only -fwrapv) */
+  flags?: string[];
   stackSize?: number;
   runs: RunSpec[];
   /** the program's timed workload (tools/bench, programs.ts): built again with `defines`, run with the run's fields */
@@ -110,6 +112,8 @@ export interface Manifest {
   include?: string[];
   defines?: Record<string, string>;
   refFlags?: string[];
+  /** flags of the project's own build that both compilers take (only -fwrapv: QuickJS's Makefile builds with it) */
+  flags?: string[];
   programs: ProgramSpec[];
   workarounds?: Workaround[];
   notes?: string[];

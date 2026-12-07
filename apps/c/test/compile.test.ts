@@ -225,3 +225,19 @@ test('a dense switch is one mid switch (a jump table), also in a function with g
   assert.ok(!f.values().some((v: any) => v.kind === 'i32.eq'), 'no compare per case');
   assert.equal(run(r.program).code, 0);
 });
+
+test('volatile and restrict stay on types; a volatile local lives in the frame, each access a load or a store', () => {
+  const r = c(`int f(int *restrict p) { volatile int i = 0; i++; return i + *p; }
+    int main(void) { int x = 4; return f(&x); }`);
+  const f = r.program.ir.fn('f');
+  // i++ reads i once, `return i` reads it again, and *p
+  assert.equal(f.values('i32.load').length, 3);
+  assert.equal(f.values('i32.store').length, 2);
+  assert.equal(run(r.program).code, 5);
+  const fn = r.unit.funcs.find(g => g.sym.name === 'f')!;
+  const p = fn.params[0].type;
+  assert.ok(p.k === 'ptr' && p.restrict && !p.to.volatile);
+  assert.ok(fn.locals.find(s => s.name === 'i')!.type.volatile);
+  // qualifiers do not change compatibility (as before they were kept)
+  c('int g(volatile int *p); int g(int *p) { return *p; } int main(void) { int x = 0; return g(&x); }');
+});

@@ -10,12 +10,12 @@
 // Work directory (--work, default tools/bench/out):
 //   base/                apps/wasm/bench/build.ts's outputs: <k>.wasm, <k>.simd.wasm, <k>.so (clang), <k>.novec.so,
 //                        bench-native, and the self-tests (run there)
-//   ctkc/<k>.wasm        ctk-c's module (freestanding: bench_run exported)
+//   ctkc/<k>.mid         ctk-c's program in mid (apps/c/src/midfile.ts; freestanding: bench_run exported)
 //   <build>/<k>.so       gcc's object, or our backend's (runtime/libctkwasm.so beside them)
-//   p4/<module>/<k>.wasm the P4-sized modules (clang -D… of p4.ts, ctk-c with the same defines)
+//   p4/<module>/<k>.wasm the P4-sized modules (clang -D… of p4.ts; ctk-c's, with the same defines, are <k>.mid)
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CycleModel, P4_V1 } from '@go-go-golems/rv32';
 import { benchmarks } from '../../apps/wasm/bench/benchmarks.ts';
@@ -23,11 +23,13 @@ import type { Benchmark } from '../../apps/wasm/bench/benchmarks.ts';
 import { p4Benchmarks, p4Defines } from '../../apps/wasm/bench/p4.ts';
 import { benchDir, build as buildBase, findTools, nativeCflags, run, toolVersions, warnings, wasmCflags, wasmLdflags } from '../../apps/wasm/bench/build.ts';
 import { buildRuntime, compileToSo } from '../../apps/wasm/src/native/build.ts';
-import { compileRv32Image } from '../../apps/wasm/src/backend/rv32/compile.ts';
+import { compileRv32Image, compileRv32Module } from '../../apps/wasm/src/backend/rv32/compile.ts';
 import { EmuRuntime, P4_LAYOUT } from '../../apps/wasm/src/backend/rv32/emu.ts';
 import type { EmuLayout } from '../../apps/wasm/src/backend/rv32/emu.ts';
 import { compile as ctkc } from '../../apps/c/src/index.ts';
 import { fileResolver } from '../../apps/c/src/resolve.ts';
+import { readProgram, writeProgram } from '../../apps/c/src/midfile.ts';
+import type { MidProgram } from '../../apps/c/src/lower.ts';
 
 export const KERNELS: readonly Benchmark[] = benchmarks;
 
@@ -75,13 +77,18 @@ export function soPath(work: string, build: string, k: string, extras: readonly 
   return join(work, build, `${k}.so`);
 }
 
+// ctk-c's modules are programs in mid (apps/c/src/midfile.ts), which the backends compile with no Wasm binary in
+// between; clang's are Wasm binaries
 const modulePath = (work: string, m: ModuleKind, k: string) =>
-  m === 'ctkc' ? join(work, 'ctkc', `${k}.wasm`) : join(work, 'base', `${k}${m === 'clang-simd' ? '.simd' : ''}.wasm`);
+  m === 'ctkc' ? join(work, 'ctkc', `${k}.mid`) : join(work, 'base', `${k}${m === 'clang-simd' ? '.simd' : ''}.wasm`);
 
-function ctkcModule(k: string, defines: Record<string, string> = {}): Uint8Array {
+function ctkcModule(k: string, defines: Record<string, string> = {}): MidProgram {
   const file = join(benchDir, 'src', `${k}.c`);
-  return ctkc(readFileSync(file, 'utf8'), file, { resolve: fileResolver([]), defines }).bytes;
+  return ctkc(readFileSync(file, 'utf8'), file, { resolve: fileResolver([]), defines }).program;
 }
+
+/** a module file: a Wasm binary, or ctk-c's program in mid */
+const loadModule = (file: string): Uint8Array | MidProgram => (file.endsWith('.mid') ? readProgram(file) : new Uint8Array(readFileSync(file)));
 
 /** build what the host runs of these builds: base/ always (the driver, clang's objects, the self-tests), then the rest */
 export function buildKernels(work: string, builds: readonly string[], kernels: readonly string[], log: (s: string) => void): Record<string, string> {
@@ -90,7 +97,7 @@ export function buildKernels(work: string, builds: readonly string[], kernels: r
   const wanted = builds.map(b => [b, KERNEL_BUILDS[b]] as const).filter(([, b]) => b);
   if (wanted.some(([, b]) => b!.module === 'ctkc')) {
     mkdirSync(join(work, 'ctkc'), { recursive: true });
-    for (const k of kernels) writeFileSync(modulePath(work, 'ctkc', k), ctkcModule(k));
+    for (const k of kernels) writeProgram(modulePath(work, 'ctkc', k), ctkcModule(k));
     log(`build: ctk-c's modules of ${kernels.length} kernels`);
   }
   const lib = buildRuntime(join(work, 'runtime'));
@@ -104,8 +111,7 @@ export function buildKernels(work: string, builds: readonly string[], kernels: r
         const src = join(benchDir, 'src', `${k}.c`);
         run(process.env['GCC'] ?? 'gcc', [...nativeCflags, ...warnings, '-o', so, src]);
       } else {
-        const bytes = new Uint8Array(readFileSync(modulePath(work, b!.module!, k)));
-        compileToSo(bytes, so, lib, { checked: !!b!.checked, vectorize: b!.vectorize !== false, cExports: true, initSymbol: 'bench_init', name: `${k}-${name}` });
+        compileToSo(loadModule(modulePath(work, b!.module!, k)), so, lib, { checked: !!b!.checked, vectorize: b!.vectorize !== false, cExports: true, initSymbol: 'bench_init', name: `${k}-${name}` });
       }
     }
     log(`build: ${name}, ${kernels.length} objects, ${((performance.now() - t0) / 1000).toFixed(1)} s`);
@@ -146,12 +152,12 @@ export function runHost(work: string, so: string, k: string, calls: number, warm
 const BOARD_LAYOUT: EmuLayout = { ...P4_LAYOUT, code: [0x4b000000, 0x4c000000], mems: [0x48000000, 0x4b000000] };
 
 /** a P4-sized module of kernel `k`: clang's (with or without -msimd128) or ctk-c's, with p4.ts's size defines */
-export function p4Module(work: string, m: ModuleKind, k: string): Uint8Array {
+export function p4Module(work: string, m: ModuleKind, k: string): Uint8Array | MidProgram {
   const pb = p4Benchmarks.find(x => x.name === k)!;
   const dir = join(work, 'p4', m);
-  const file = join(dir, `${k}.wasm`);
+  const file = join(dir, `${k}.${m === 'ctkc' ? 'mid' : 'wasm'}`);
   mkdirSync(dir, { recursive: true });
-  if (m === 'ctkc') writeFileSync(file, ctkcModule(k, Object.fromEntries(Object.entries(pb.defines ?? {}).map(([d, v]) => [d, String(v)]))));
+  if (m === 'ctkc') writeProgram(file, ctkcModule(k, Object.fromEntries(Object.entries(pb.defines ?? {}).map(([d, v]) => [d, String(v)]))));
   else {
     const t = findTools();
     const obj = `${file}.o`;
@@ -159,7 +165,7 @@ export function p4Module(work: string, m: ModuleKind, k: string): Uint8Array {
     run(t.clang, [...flags, ...warnings, ...p4Defines(pb), '-c', join(benchDir, 'src', `${k}.c`), '-o', obj]);
     run(t.rustLld, [...wasmLdflags, '-o', file, obj]);
   }
-  return new Uint8Array(readFileSync(file));
+  return loadModule(file);
 }
 
 export interface ModelRun {
@@ -176,7 +182,8 @@ export function runP4Model(work: string, build: string, k: string, div: number):
   if (!b?.module) throw new Error(`${build}: p4model runs builds of a module (ours, ours+simd, ctkc …)`);
   const pb = p4Benchmarks.find(x => x.name === k)!;
   const n = Math.max(1, Math.round(pb.n / div));
-  const out = compileRv32Image(p4Module(work, b.module, k));
+  const mod = p4Module(work, b.module, k);
+  const out = mod instanceof Uint8Array ? compileRv32Image(mod) : compileRv32Module(mod);
   const rt = new EmuRuntime({ checks: false, layout: BOARD_LAYOUT });
   rt.stepLimit = 6e9;
   const cm = new CycleModel(rt.m, P4_V1);

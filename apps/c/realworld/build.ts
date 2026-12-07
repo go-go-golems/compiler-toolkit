@@ -35,12 +35,26 @@ export interface BuildOut {
   lines?: number;
 }
 
-/** -I directories and -D definitions of a program: its own first, then the manifest's */
-export function flags(p: Project, prog: ProgramSpec): { include: string[]; defines: Record<string, string> } {
+/** the flags both compilers take, and what ctk-c makes of them */
+const SHARED_FLAGS: Record<string, (o: { wrapv?: boolean }) => void> = { '-fwrapv': o => void (o.wrapv = true) };
+
+/** -I directories, -D definitions and the shared flags of a program: its own first (-I) or last (-D, flags), then the
+   manifest's */
+export function flags(p: Project, prog: ProgramSpec): { include: string[]; defines: Record<string, string>; shared: string[] } {
+  const shared = [...(p.m.flags ?? []), ...(prog.flags ?? [])];
+  for (const f of shared) if (!Object.hasOwn(SHARED_FLAGS, f)) throw new Error(`${p.m.name}: flag ${f} is not one both compilers take`);
   return {
     include: [...(prog.include ?? []), ...(p.m.include ?? [])].map(i => pathOf(p, i)),
     defines: { ...(p.m.defines ?? {}), ...(prog.defines ?? {}) },
+    shared,
   };
+}
+
+/** ctk-c's options for the shared flags */
+export function sharedOptions(shared: string[]): { wrapv?: boolean } {
+  const o: { wrapv?: boolean } = {};
+  for (const f of shared) SHARED_FLAGS[f](o);
+  return o;
 }
 
 /** build with ctk-c into `out` (a program in mid, midfile.ts) */
@@ -48,10 +62,10 @@ export function buildCtkc(p: Project, prog: ProgramSpec, out: string): BuildOut 
   const t0 = performance.now();
   try {
     const files = expandSources(p, prog.sources);
-    const { include, defines } = flags(p, prog);
+    const { include, defines, shared } = flags(p, prog);
     const r = compileProgram(
       files.map(f => ({ path: f, text: decodeSource(readFileSync(f)) })),
-      { resolve: fileResolver(include, { hosted: true }), libc: libcSources(), defines, stackSize: prog.stackSize },
+      { resolve: fileResolver(include, { hosted: true }), libc: libcSources(), defines, stackSize: prog.stackSize, ...sharedOptions(shared) },
     );
     const ms = performance.now() - t0;
     let lines = 0;
@@ -111,8 +125,8 @@ export async function buildRef(p: Project, prog: ProgramSpec, out: string, objDi
   try {
     mkdirSync(objDir, { recursive: true });
     const files = expandSources(p, prog.sources);
-    const { include, defines } = flags(p, prog);
-    const cflags = [...BASE, ...(p.m.refFlags ?? ['-O2']), ...(prog.refFlags ?? []), ...include.flatMap(i => ['-I', i]), ...Object.entries(defines).map(([k, v]) => `-D${k}=${v}`)];
+    const { include, defines, shared } = flags(p, prog);
+    const cflags = [...BASE, ...(p.m.refFlags ?? ['-O2']), ...(prog.refFlags ?? []), ...shared, ...include.flatMap(i => ['-I', i]), ...Object.entries(defines).map(([k, v]) => `-D${k}=${v}`)];
     const objs: string[] = [];
     for (const [i, f] of files.entries()) {
       const obj = join(objDir, `${i}-${basename(f, '.c')}.o`);

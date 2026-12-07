@@ -4,8 +4,8 @@
 //
 //   simplify   folding, identities, rotates, address offsets, small copies, branches on constants and diamonds as
 //              selects, CFG cleanup, dce (simplify.ts)
-//   inline     small non-recursive callees, callees first, each caller simplified after (inline.ts), and its tail
-//              recursion made a loop (tre.ts)
+//   inline     small non-recursive callees and always_inline ones, callees first, each caller simplified after
+//              (inline.ts), and its tail recursion made a loop (tre.ts)
 //   gvn        common subexpressions, loads past writes that cannot touch them, stores forwarded, global reads (gvn.ts)
 //   licm       loop-invariant values and loads to preheaders (licm.ts)
 //   idiom      a loop that stores one value at consecutive addresses becomes memory.fill (idiom.ts; memoryUB only)
@@ -57,7 +57,7 @@ export function optimizeMid(ir: ModuleOf<MidIR>, opts0: OptOptions = {}): void {
     if (!skip.has('tre') && treFunction(f)) simplify(f);
   };
   if (skip.has('inline')) for (const f of ir.fns as AnyFn[]) after(f);
-  else inlineCalls(ir, { selfLevels: 0, maxCallee: OPT_MAX_CALLEE, after: f => after(f as AnyFn) });
+  else inlineCalls(ir, { selfLevels: 0, maxCallee: OPT_MAX_CALLEE, after: f => after(f as AnyFn), log: opts.log });
   // a whole program: which static objects' addresses escape, after inlining (alias.ts)
   const wp = opts.wholeProgram;
   if (wp) opts.globals = new GlobalEscapes(ir.fns as AnyFn[], wp.addressedInData, ir.meta as unknown as ModuleTypes, wp.tableFunctions);

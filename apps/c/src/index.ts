@@ -153,13 +153,14 @@ export function compileProgram(inputs: SourceFile[], opts: CompileOptions = {}):
   for (const [p, text] of files) sources.set(p, text.split('\n'));
   const program = lower(prog, { stackSize: opts.stackSize, wrapv: opts.wrapv, wrapvPointer: opts.wrapvPointer, sources, exportMain: !hosted, allowUndefined: !hosted });
   if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
+  const warnings = users.flatMap(u => u.unit.warnings);
   if (opts.optimize !== false) {
     // C makes an access outside every object undefined, so an unused load may go; no object lies below the static
     // data (the stack and the heap are above it); the program is whole, so an object whose address the code never lets
     // escape is reached only at its own address (alias.ts)
     optimizeMid(program.ir, {
       memoryUB: true, lowestObject: DATA_BASE, wholeProgram: { addressedInData: program.addressedInData, tableFunctions: program.tableFunctions },
-      skip: opts.optimizeSkip, functions: opts.optimizeFunctions,
+      skip: opts.optimizeSkip, functions: opts.optimizeFunctions, log: m => warnings.push(`warning: ${m}`),
     });
     // the functions every call of which was inlined, and the others nothing reaches
     removeDeadFunctions(program.module, program.ir);
@@ -170,7 +171,7 @@ export function compileProgram(inputs: SourceFile[], opts: CompileOptions = {}):
     if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
   }
   const first = users[0];
-  return { tokens: first.tokens, files, ast: first.ast, unit: first.unit, program, warnings: users.flatMap(u => u.unit.warnings) };
+  return { tokens: first.tokens, files, ast: first.ast, unit: first.unit, program, warnings };
 }
 
 /** just the preprocessor's output, as text (-E) */

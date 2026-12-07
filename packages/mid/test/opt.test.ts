@@ -289,6 +289,59 @@ test('inline: a callee that had two calls inlined is copied whole (the spec suit
   assert.equal(count(fnOf(opt), 'call'), 0);
 });
 
+/** g(x): a chain of `steps` multiply-adds, `steps * 4` values or so: well above the inliner's size limit for large steps */
+const chain = (name: string, steps: number): FnSpec => ({
+  name, params: ['i32'], results: ['i32'],
+  body: (b, x) => {
+    let v = x;
+    for (let k = 1; k <= steps; k++) v = b['i32.add'](b['i32.mul'](v, b['i32.const'](2 * k + 1)), b['i32.const'](k));
+    b.ret(v);
+  },
+});
+
+test('inline: an always_inline callee is copied whatever its size; a recursive one is not, and is reported once', () => {
+  const mod = module(
+    {
+      name: 'f', params: ['i32'], results: ['i32'],
+      body: (b, x) => b.ret(b['i32.add'](b['i32.add'](b.call(x, { func: 1, ty: 'i32' }), b.call(x, { func: 2, ty: 'i32' })), b.call(x, { func: 2, ty: 'i32' }))),
+    },
+    chain('big', 20),
+    {
+      // h(x) = x <= 0 ? 0 : x + h(x - 1): recursive, never copied, always_inline or not
+      name: 'h', params: ['i32'], results: ['i32'],
+      body: (b, x) => {
+        const t = b.block('t'), e = b.block('e');
+        b.br(b['i32.le_s'](x, b['i32.const'](0)), t.to(), e.to()).at(t);
+        b.ret(b['i32.const'](0)).at(e);
+        b.ret(b['i32.add'](x, b.call(b['i32.sub'](x, b['i32.const'](1)), { func: 2, ty: 'i32' })));
+      },
+    },
+  );
+  for (const k of ['big', 'h']) fnOf(mod, k).meta.alwaysInline = true;
+  const log: string[] = [];
+  let stats: unknown;
+  const opt = differential(mod, [[0], [1], [5], [-3], [100]], m => void (stats = inlineCalls(m, { selfLevels: 0, maxCallee: 10, log: s => log.push(s) })));
+  const calls = (fnOf(opt).values() as V[]).filter(v => v.kind === 'call').map(v => v.attrs.func);
+  assert.deepEqual(calls, [2, 2]);
+  assert.deepEqual(stats, { calls: 1, self: 0, always: 1, alwaysRefused: 2 });
+  assert.deepEqual(log, ['inline: always_inline function h not inlined: it is recursive']);
+});
+
+test('inline: copies of always_inline callees stop where the caller would grow past maxAlwaysCaller, reported', () => {
+  const call = (b: AnyBuilder, x: V) => b.call(x, { func: 1, ty: 'i32' });
+  const mod = module(
+    { name: 'f', params: ['i32'], results: ['i32'], body: (b, x) => b.ret(call(b, call(b, call(b, x)))) },
+    chain('big', 20),
+  );
+  fnOf(mod, 'big').meta.alwaysInline = true;
+  const n = (fnOf(mod, 'big').values() as V[]).length;
+  const log: string[] = [];
+  // room for two copies of big in f, not three
+  const opt = differential(mod, [[0], [3], [-7]], m => void inlineCalls(m, { selfLevels: 0, maxAlwaysCaller: 2 * n + 10, log: s => log.push(s) }));
+  assert.equal(count(fnOf(opt), 'call'), 1);
+  assert.deepEqual(log, [`inline: always_inline function big not inlined: a caller (f) would grow past ${2 * n + 10} values`]);
+});
+
 // ------------------------------------------------------------------ dead functions
 
 test('dead functions: what no export, table or live call reaches goes, and the rest is renumbered', () => {

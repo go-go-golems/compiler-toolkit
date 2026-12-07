@@ -328,6 +328,8 @@ export interface OptOptions {
   skip?: readonly string[];
   /** optimizeMid: the function-level passes only on the module's functions [lo, hi), to find the one miscompiled */
   functions?: readonly [number, number];
+  /** optimizeMid: where what the optimizer could not do as asked is reported (an always_inline call left as a call) */
+  log?: (message: string) => void;
 }
 
 const LOAD_SET: ReadonlySet<string> = new Set([...LOADS, 'v128.load', 'v128.load_extend', 'v128.load_splat', 'v128.load_zero', 'v128.load_lane']);

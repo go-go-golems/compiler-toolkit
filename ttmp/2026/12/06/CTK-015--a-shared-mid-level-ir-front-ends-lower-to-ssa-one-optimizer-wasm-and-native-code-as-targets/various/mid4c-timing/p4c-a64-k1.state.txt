@@ -1,0 +1,2 @@
+before: load 0.25 0.16 0.22; governor performance; cpu7 3900000 kHz; gpu lock free; 2026-12-07T13:08:33-05:00
+after: load 2.61 1.59 0.82; governor performance; cpu7 3900000 kHz; gpu lock free; 2026-12-07T13:15:19-05:00; exit 0

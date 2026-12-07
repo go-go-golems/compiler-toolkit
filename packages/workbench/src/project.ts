@@ -19,6 +19,9 @@ export interface CompileSpec {
   trace: string[];
   /** the front end's own options (ctk-c: wrapv, wrapvPointer, stackSize, hosted) */
   options: Record<string, unknown>;
+  /** runtime profiling: counters the compiler adds to the program ('calls', 'blocks', 'time'; '' or absent: none),
+   *  read by the runners into the Profile view */
+  profile?: string;
 }
 
 /** how the compiled program is run (`kind` names one of the adapter's runners) */

@@ -153,6 +153,20 @@ into the program (the pass's frame lies above the function's own locals); a word
 both. Tests: `test/gcroots.test.ts` (a collector over the shadow stack that fails without the pass, a stale-root check,
 an inlined callee's frame, a collector small enough to inline). Design: CTK-024's design doc, §3.
 
+## Runtime profiling (`-fprofile`)
+
+`-fprofile[=calls|blocks|time]` runs mid's `profileMid` (`packages/mid/src/instrument/profile.ts`) last, after the
+optimizer and the GC-roots pass, so it measures the code the backends get, on every target. `calls` adds a 64-bit
+counter per function, `blocks` also one per basic block (with the block's C lines: inlined code keeps the callee's),
+`time` also inclusive and self time per function from an import `ctk_profile.clock() -> f64` (nanoseconds). The
+counters sit at the end of memory 0's initial pages (the heap's first segment ends below them); `program.profile` is
+their layout, and mid's `readProfile` turns the bytes into a profile. `ctk-c -fprofile=blocks --run
+--engine interp|native|rv32emu prog.c` prints the hottest functions, blocks and lines and writes `prog.profile.json` (`-fprofile-out FILE`); the
+native WASI host has the clock and `--profile-out FILE ADDR BYTES`; the workbench shows it in its Profile view. Cost
+on Doom: calls +2-3%, blocks +11-14%, time +63% natively and 20× in a browser (each clock read calls into JS). Native
+code also carries each function's C name as a symbol, for perf, callgrind and gdb. Tests: `test/profile.test.ts`.
+Design: CTK-028's design doc.
+
 ## After the lowering
 
 ctk-c has no optimization passes of its own; optimization is mid's, shared with every front end. `compileProgram`

@@ -1,0 +1,13 @@
+settings {"compile":{"optimize":true,"options":{"hosted":true,"wrapv":true,"wrapvPointer":true},"trace":["R_DrawColumn"]},"run":["-iwad","freedoom1.wad"]}
+compile: ok true, 11005 ms
+wasm: 451644 bytes in 1376 mssseconds                                              20.02
+rAF callbacks/s                                      56.6
+frames drawn/s (fps)                                 35.1
+tics/s                                               33.2
+export:doom_tick: calls/s, ms/call, ms/s, max ms     56.6, 1.516, 85.7, 1170.70; calls <1/1-5/5-17/17-50/>50 ms: 941/190/0/0/1
+import:draw_frame: calls/s, ms/call, ms/s, max ms    35.1, 0.215, 7.5, 1.20
+import:get_key: calls/s, ms/call, ms/s, max ms       33.3, 0.001, 0.0, 0.10
+import:set_palette: calls/s, ms/call, ms/s, max ms   1.0, 0.030, 0.0, 0.20
+import:sleep_ms: calls/s, ms/call, ms/s, max ms      71429.2, 0.000, 11.0, 0.10
+import:ticks_ms: calls/s, ms/call, ms/s, max ms      71730.5, 0.000, 21.8, 0.10
+putImageData: calls/s, ms/call, ms/s, max ms         35.1, 0.054, 1.9, 1.00

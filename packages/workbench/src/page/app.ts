@@ -4,7 +4,7 @@
 // trace, a value, a source line). Compiling and everything about IR go through the adapter's worker; running goes
 // through the front end's runners. A view rerenders on the events it lists (`on`).
 
-import type { CompileSummary, CompilerAdapter, FnStep, IRSnapshot, LineageResult, OutputResult, TargetInfo } from '../adapter.ts';
+import type { CompileSummary, CompilerAdapter, FnStep, IRSnapshot, LineageResult, OutputResult, RunProfile, TargetInfo } from '../adapter.ts';
 import type { OpenProject, ProjectInfo, ProjectStore, RunSpec } from '../project.ts';
 import { Revisions } from '../revisions.ts';
 import { C, Dock, R, T } from './dock.ts';
@@ -35,10 +35,16 @@ export interface RunContext {
   /** a file the run configuration names as external (Doom's WAD): from storage, beside the page, or the user */
   external(name: string): Promise<Uint8Array>;
   log(text: string, bad?: boolean): void;
+  /** the output's profile layout, when the program was compiled with profiling (OutputResult.profile) */
+  profile?: unknown;
+  /** hand a profile of the run to the Profile view (`what`: when and how it was taken) */
+  setProfile(p: RunProfile, what: string): void;
 }
 
 export interface RunSession {
   stop(): void;
+  /** ask a profiled program for its counters now (the Profile view's Snapshot); they arrive through setProfile */
+  snapshot?(): void;
   /** resolves with the exit code (null: stopped) */
   done: Promise<number | null>;
 }
@@ -98,6 +104,8 @@ export interface State {
   edit: string | null;
   console: ConsoleEntry[];
   running: RunSession | null;
+  /** the last profile a run handed over, with where it came from */
+  profile: { data: RunProfile; what: string; at: number; project: string } | null;
 }
 
 export class Workbench {
@@ -135,6 +143,7 @@ export class Workbench {
       edit: null,
       console: [],
       running: null,
+      profile: null,
     };
     this.dock = new Dock({ root: $('#dock'), views, layouts, initial: 'workbench', key: 'ctk-wb.layout.v1', onOpen: v => this.open(v), onUserChange: custom => store.set('ctk-wb.layout.custom', custom ? '1' : '0') });
   }
@@ -505,13 +514,13 @@ export const LAYOUTS: Record<string, Layout> = {
       R([
         T(['projects', 'files', 'settings'], 17),
         C([T(['source', 'editor', 'ir', 'cfg'], 56), T(['passes', 'output', 'console'], 44)], 53),
-        T(['lineage', 'run', 'about'], 30),
+        T(['lineage', 'run', 'profile', 'about'], 30),
       ]),
   },
   run: {
     title: 'Run',
     about: 'the program running wide, with its source and IR beside it',
-    make: () => R([C([T(['run'], 65), T(['console', 'passes'], 35)], 50), C([T(['source', 'ir', 'cfg', 'editor'], 60), T(['output', 'lineage', 'projects', 'files', 'settings', 'about'], 40)], 50)]),
+    make: () => R([C([T(['run'], 65), T(['profile', 'console', 'passes'], 35)], 50), C([T(['source', 'ir', 'cfg', 'editor'], 60), T(['output', 'lineage', 'projects', 'files', 'settings', 'about'], 40)], 50)]),
   },
   compiler: {
     title: 'Compiler',

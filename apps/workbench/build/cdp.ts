@@ -52,10 +52,12 @@ export class Page {
   }
   /** evaluate an expression in the page (a promise is awaited); its value, as JSON */
   async eval<T = unknown>(expr: string, timeoutMs = 600000): Promise<T> {
-    const r = await Promise.race([
+    // the time limit's timer is cleared when the evaluation settles (else it keeps node alive after the browser closes)
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const r = (await Promise.race([
       this.send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }),
-      new Promise((_, rej) => setTimeout(() => rej(new Error(`eval timed out after ${timeoutMs} ms: ${expr.slice(0, 120)}`)), timeoutMs)),
-    ]) as { result: { value: T }; exceptionDetails?: { text: string; exception?: { description?: string } } };
+      new Promise((_, rej) => (timer = setTimeout(() => rej(new Error(`eval timed out after ${timeoutMs} ms: ${expr.slice(0, 120)}`)), timeoutMs))),
+    ]).finally(() => clearTimeout(timer))) as { result: { value: T }; exceptionDetails?: { text: string; exception?: { description?: string } } };
     if (r.exceptionDetails) throw new Error(`in the page: ${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}`);
     return r.result.value;
   }

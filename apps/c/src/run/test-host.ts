@@ -5,12 +5,16 @@ import { hostFunc, instantiate } from '@go-go-golems/ctk-wasm';
 import type { MidProgram } from '../lower/lower.ts';
 import type { Extern, Instance } from '@go-go-golems/ctk-wasm';
 import type { FuncType, ValType } from '@go-go-golems/ctk-mid';
+import { profileFuncs, profileOf } from './profile.ts';
+import type { Profile, ProfileLayout } from './profile.ts';
 
 export interface RunResult {
   /** main's return value (or the exit code given to exit) */
   code: number;
   out: string;
   instance: Instance;
+  /** with `profile` (a program compiled with -fprofile): the counters at the end of the run */
+  profile?: Profile;
 }
 
 class Exit {
@@ -23,7 +27,7 @@ class Exit {
 const f64 = (bits: unknown) => new Float64Array(new BigUint64Array([bits as bigint]).buffer)[0];
 
 /** instantiate a program with the test host, call main (with argc and argv if it takes them), collect what it prints */
-export function run(prog: MidProgram, opts: { entry?: string; args?: unknown[] } = {}): RunResult {
+export function run(prog: MidProgram, opts: { entry?: string; args?: unknown[]; profile?: ProfileLayout } = {}): RunResult {
   const c = { module: prog.module, ir: prog.ir, features: prog.features };
   let out = '';
   let inst: Instance | null = null;
@@ -62,7 +66,8 @@ export function run(prog: MidProgram, opts: { entry?: string; args?: unknown[] }
     },
   };
   inst = instantiate(c, (module: string, name: string): Extern | undefined => {
-    const h = module === 'env' ? host[name] : undefined;
+    // a program compiled with -fprofile=time imports its clock (PR #24 review: the freestanding path failed to instantiate)
+    const h = module === 'env' ? host[name] : module === 'ctk_profile' && opts.profile ? profileFuncs[name] : undefined;
     return h ? { kind: 'func', value: hostFunc(h.type, h.f) } : undefined;
   });
   const entry = opts.entry ?? 'main';
@@ -78,7 +83,7 @@ export function run(prog: MidProgram, opts: { entry?: string; args?: unknown[] }
     if (x instanceof Exit) code = x.code;
     else throw x;
   }
-  return { code, out, instance: inst };
+  return { code, out, instance: inst, ...(opts.profile ? { profile: profileOf(opts.profile, inst.mem0().u8) } : {}) };
 }
 
 /** a double as %g would print it with 6 significant digits, enough for tests that print floats */

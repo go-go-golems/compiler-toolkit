@@ -1,0 +1,12 @@
+== none
+wasm: 451644 bytes in 1151 ms
+timedemo: 7156 frames in 1299 ms, 5508.9 frames/s; ms/frame: Doom 0.019, convert 0.004, wait 0.157
+== calls
+wasm: 463951 bytes in 1283 ms
+timedemo: 7156 frames in 1331 ms, 5376.8 frames/s; ms/frame: Doom 0.023, convert 0.004, wait 0.158
+== blocks
+wasm: 726335 bytes in 1495 ms
+timedemo: 7156 frames in 1484 ms, 4821.5 frames/s; ms/frame: Doom 0.045, convert 0.004, wait 0.157
+== time
+wasm: 843969 bytes in 1590 ms
+timedemo: 7156 frames in 26227 ms, 272.9 frames/s; ms/frame: Doom 3.463, convert 0.046, wait 0.155

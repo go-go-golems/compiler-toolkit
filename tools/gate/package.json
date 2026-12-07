@@ -1,0 +1,20 @@
+{
+  "name": "@go-go-golems/ctk-gate",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The gate: does this tree pass? The repository's suites on the laptop, uu (x86-64) and bling (AArch64), as structured records against expectations, a missing record failing",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "check": "tsc -p tsconfig.json",
+    "test": "npm run check && node --test test/*.test.ts",
+    "gate": "node gate.ts"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "typescript": "7.0.2"
+  }
+}

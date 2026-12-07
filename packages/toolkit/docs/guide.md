@@ -1503,7 +1503,7 @@ const perFunction = tk.seq(gvn, tk.ifChanged(licm, gvn), tk.ifChanged(sr, tk.seq
 | `verify(check)` | runs `check` (a pass such as `tk.std.verifySSA`, or a function of the target) after every step that changed something; its error names the step |
 | `skip(names)` | leaves out the passes, rule sets and module passes of these names |
 | `only([lo, hi])`, `only(fn => bool)` | function passes and rule sets only on the module's functions lo..hi-1, or on those the predicate accepts; module passes, lowerings and stages run as usual |
-| `fuel(n)` | allows the first `n` pass applications that change something, then skips every pass; `used`, `last` |
+| `fuel(n)` | allows the first `n` pass applications, counted as they start, then skips every pass; `used`, `last` |
 
 **`trace`** keeps, for each traced function (`fns`: names or a predicate; all by default), a step per step that ran on
 it: `{ seq, pass, kind, fn, changed }`, with `ir`, the function as `print(fn)` gives it (its text by default), when it
@@ -1560,8 +1560,10 @@ tk.instrument(tk.instruments.verify(tk.std.verifySSA), () => program().apply(tk.
 ```
 
 **`skip`, `only` and `fuel`** bisect a miscompile. Leave passes out until the output is right again (`skip`), then
-narrow down the functions (`only`). `fuel(n)` lets the first `n` changing pass applications run and skips every pass
-after them; the smallest `n` whose output is wrong has, as `last`, the one transformation that breaks it:
+narrow down the functions (`only`). `fuel(n)` lets the first `n` pass applications run and skips every pass after
+them, as LLVM's `-opt-bisect-limit` does; the smallest `n` whose output is wrong has, as `last`, the one application
+that breaks it. An application counts when it starts, changed or not, so an enclosing pass (an inliner that cleans up
+as it goes) counts before the passes it runs: one `n` allows it and none of them, and `last` names the innermost step:
 
 ```js
 tk.instrument(tk.instruments.skip(['peephole']), () => program().apply(O1)).fn('k').print(); // mul %a, %1 stays
@@ -1569,7 +1571,7 @@ const want = String(program().apply(tk.fixpoint(O1)).fn('k'));
 for (let n = 0; ; n++) {
   const f = tk.instruments.fuel(n);
   if (String(tk.instrument(f, () => program().apply(tk.fixpoint(O1))).fn('k')) === want) {
-    [n, f.last]; // [3, { name: 'dce', fn: 'k' }]
+    [n, f.last]; // [6, { name: 'dce', fn: 'k' }]
     break;
   }
 }
@@ -2059,7 +2061,7 @@ pass; for a lowering or stage that throws a `TkError`.
 | `verify(check)` | throws `TkError: after pass <name> on function <fn>: <the check's message>`; throws a `TypeError` for a check that is neither a pass nor a function |
 | `skip(names)` | |
 | `only([lo, hi])`, `only(fn => bool)` | throws a `TypeError` for anything else |
-| `fuel(n)` | `used`, `last` (`{ name, fn }` of the last changing step that ran) |
+| `fuel(n)` | `used`, `last` (`{ name, fn }` of the last step that ran) |
 
 ### The standard library (`tk.std`, `tk.lattice`)
 

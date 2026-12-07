@@ -35,7 +35,7 @@ interface TestSpec {
 /** each workspace's own `npm test` (its type-check, then its tests in the checks modes its script runs), with
  * reporter.ts counting pass, fail and skip per `node --test` run: records `checks-off` and `checks-on` */
 const TESTS: TestSpec[] = [
-  { ws: 'packages/toolkit', expect: { 'checks-off': at(36), 'checks-on': at(36) } },
+  { ws: 'packages/toolkit', expect: { 'checks-off': at(51), 'checks-on': at(51) } },
   // CTK-015 phase 4a: the optimizer's tests (opt.test.ts) are here; phase 4b added 10, CTK-018 one
   { ws: 'packages/mid', expect: { 'checks-off': at(55), 'checks-on': at(55) } },
   { ws: 'packages/rv32', expect: { 'checks-off': at(43) } },

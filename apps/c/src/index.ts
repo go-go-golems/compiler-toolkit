@@ -112,7 +112,7 @@ export function compile(source: string, path: string, opts: CompileOptions = {})
  * (tk.instrument(optimizerBisection(process.env), () => compileProgram(…)): the CLI, the real-world harness, the
  * corpora; CTK-015's script 19): CTK_OPT_SKIP=gvn,licm leaves those passes out (tk.instruments.skip), CTK_OPT_FUNCS=lo-hi
  * runs the function passes only on the functions lo..hi-1 (tk.instruments.only), CTK_OPT_FUEL=n lets only the first n
- * passes that change something run (tk.instruments.fuel). The compiler itself reads no environment, so it runs where
+ * pass applications run (tk.instruments.fuel). The compiler itself reads no environment, so it runs where
  * there is no `process` (PR #16 review).
  */
 export function optimizerBisection(env: Record<string, string | undefined>): Instrument[] {

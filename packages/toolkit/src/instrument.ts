@@ -226,7 +226,7 @@ export function trace<P = string>(opts: TraceOptions<P> = {}): TraceInstrument<P
     pick === undefined ? () => true : typeof pick === 'function' ? pick : (s => (fn: Fn<any>) => s.has(fn.name))(new Set(pick));
   const show = opts.print ?? ((fn: Fn<any>) => String(fn) as unknown as P);
   const same = opts.same ?? ((a: P, b: P) => a === b);
-  const last = new Map<Fn<any>, { rev: number; ir: P }>();
+  const last = new Map<Fn<any>, P>();
   /** the traced functions seen in each module, to tell when a module pass removed one */
   const members = new Map<Module<any>, Set<Fn<any>>>();
   const steps: TraceStep<P>[] = [];
@@ -238,14 +238,12 @@ export function trace<P = string>(opts: TraceOptions<P> = {}): TraceInstrument<P
       if (!s) members.set(fn.module, (s = new Set()));
       s.add(fn);
     }
+    // printed and compared at every step: not every printable change advances the revision (a value renamed with
+    // `named`), and a custom `print` may show what the revision does not track (PR #25 review)
     const prev = last.get(fn);
-    if (prev && prev.rev === fn.revision) {
-      if (!quiet) steps.push({ seq: seq++, pass, kind, fn: fn.name, changed: false });
-      return;
-    }
     const ir = show(fn);
-    const changed = !prev || !same(prev.ir, ir);
-    last.set(fn, { rev: fn.revision, ir });
+    const changed = prev === undefined || !same(prev, ir);
+    last.set(fn, ir);
     if (changed || !quiet) steps.push({ seq: seq++, pass, kind, fn: fn.name, changed, ...(changed ? { ir } : {}) });
   };
   const module = (m: Module<any>, pass: string, kind: StepKind, quiet: boolean) => {
@@ -399,19 +397,22 @@ export interface FuelInstrument extends Instrument {
 }
 
 /**
- * allow the first n pass applications that change something, then skip every pass (-opt-bisect-limit): bisecting n
- * finds the one transformation that breaks a program
+ * allow the first n pass applications, then skip every pass (LLVM's -opt-bisect-limit): bisecting n finds the one
+ * application that breaks a program. Each application is counted when it starts, whether it changes anything or not,
+ * so an enclosing pass (an inliner that cleans up as it goes) is counted before the passes it runs: some n allows it
+ * and none of them, and `last` names the step itself, never the pass around it (PR #25 review)
  */
 export function fuel(n: number): FuelInstrument {
   if (typeof n !== 'number' || !(n >= 0)) throw new TypeError(`tk.instruments.fuel(n): n is a count, got ${describe(n)}`);
   const f: FuelInstrument = {
     used: 0,
     last: null,
-    before: e => !(skippable(e.kind) && f.used >= n),
-    after(e) {
-      if (!skippable(e.kind) || !e.changed) return;
+    before(e) {
+      if (!skippable(e.kind)) return true;
+      if (f.used >= n) return false;
       f.used++;
       f.last = { name: e.name, fn: e.target instanceof Fn ? e.target.name : null };
+      return true;
     },
   };
   return f;

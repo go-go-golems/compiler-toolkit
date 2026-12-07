@@ -256,7 +256,7 @@ test('only: function passes on functions [lo, hi) or a predicate; module passes 
   assert.throws(() => tk.instruments.only([1] as never), /\[lo, hi\]/);
 });
 
-test('fuel: the first n changing pass applications, then nothing; bisecting n finds the step that matters', () => {
+test('fuel: the first n pass applications, counted as they start; bisecting n finds the step that matters', () => {
   const at = (n: number) => {
     const f = tk.instruments.fuel(n);
     const out = tk.instrument(f, () => program().apply(tk.fixpoint(O)));
@@ -267,11 +267,47 @@ test('fuel: the first n changing pass applications, then nothing; bisecting n fi
   assert.equal(none.f.used, 0);
   assert.equal(none.out, String(program()));
   assert.ok(all.f.used >= 3);
-  // the smallest n whose output is the full one: its last step is the last change that mattered
+  // the smallest n whose output is the full one: its last step is the last application that mattered
   let n = 0;
   while (at(n).out !== all.out) n++;
   assert.ok(n <= all.f.used);
-  assert.deepEqual(at(1).f.last, { name: 'fold', fn: 'g' });
+  // an application counts whether it changes anything or not (fold leaves f as it is)
+  assert.deepEqual(at(1).f.last, { name: 'fold', fn: 'f' });
+});
+
+test('fuel counts an enclosing pass before the passes it runs, and never more than n (PR #25 review)', () => {
+  // an inliner-like module pass that cleans up as it goes: its own work, then fold on every function
+  const enclosing = tk.pass('enclosing').module(m => {
+    m.apply(tk.std.fold);
+    return 1;
+  });
+  const at = (n: number) => {
+    const f = tk.instruments.fuel(n);
+    const out = tk.instrument(f, () => program().apply(enclosing));
+    return { g: String(out.fn('g')), used: f.used, last: f.last };
+  };
+  const folded = at(1e9).g;
+  const unfolded = String(program().fn('g'));
+  assert.ok(folded !== unfolded, "fold changes g");
+  // n = 1: the enclosing pass runs, none of the passes inside it; it is the one named
+  assert.deepEqual(at(1), { g: unfolded, used: 1, last: { name: 'enclosing', fn: null } });
+  // n = 2: fold on f as well (no change), so g is still as it was
+  assert.deepEqual(at(2), { g: unfolded, used: 2, last: { name: 'fold', fn: 'f' } });
+  // n = 3: fold on g, the step that changes it, is the one named
+  assert.deepEqual(at(3), { g: folded, used: 3, last: { name: 'fold', fn: 'g' } });
+});
+
+test('trace sees a change that does not advance the revision (PR #25 review)', () => {
+  const tr = tk.instruments.trace({ fns: ['g'] });
+  const rename = tk.pass('rename').module(m => {
+    m.fn('g').values()[0].named('renamed');
+    return 1;
+  });
+  tk.instrument(tr, () => program().apply(tk.seq(tk.std.fold, rename)));
+  const last = tr.steps[tr.steps.length - 1];
+  assert.equal(last.pass, 'rename');
+  assert.equal(last.changed, true);
+  assert.match(last.ir!, /renamed/);
 });
 
 test('an instrument sees PassDone with times', () => {

@@ -309,7 +309,7 @@ const gb = (name: string, what: string, argv: string[], minutes: number, data?: 
 const gbSuites: Suite[] = [
   gb('cpu-test', 'apps/gb: make cpu-test, the interpreter against the SM83 specification (1,462,272 vectors)', ['make', 'cpu-test'], 0.2),
   gb('pie-test', "apps/gb: make pie-test, the P4's PIE renderer emulated against the reference renderer", ['make', 'pie-test'], 0.1),
-  gb('image-check', "apps/gb: each game's code image placed by the C loader at three bases equals direct encoding (the ROMs)", ['npm', 'run', 'image-check', '--', '--require-roms'], 1.5, ['gb-roms']),
+  gb('image-check', "apps/gb: each game's code image placed by the C loader at three bases equals direct encoding (the ROMs)", ['npm', 'run', 'image-check', '--', '--require-roms'], 1.7, ['gb-roms']),
 ];
 
 export const SUITES: Suite[] = [...testSuites, ...typecheckSuites, ...specSuites, ...corpusSuites, libcTestSuite, benchSuite, ...realworldSuites, ...gbSuites];

@@ -6,6 +6,8 @@ RT_SRC := runtime/gb_core.c runtime/gb_ppu.c runtime/gb_interp.c runtime/gb_run.
           runtime/gb_apu.c
 RT_HDR := runtime/gb.h runtime/gb_apu.h runtime/gb_cpu.h runtime/ppu_span.h runtime/gb_script.h runtime/gen/interp_ops.inc
 B := build
+# the compiler runs on the toolkit's sources in the workspace (packages/toolkit, the ctk-source condition)
+NODE := node --conditions=ctk-source
 
 .PHONY: all host gen clean cpu-test image-tool pie-test
 all: host
@@ -13,7 +15,7 @@ all: host
 # the interpreter's cases, generated from the instruction table
 gen: runtime/gen/interp_ops.inc
 runtime/gen/interp_ops.inc: compiler/sm83/sm83.js compiler/sm83/gen-interp.js
-	node compiler/sm83/gen-interp.js
+	$(NODE) compiler/sm83/gen-interp.js
 
 host: $(B)/host/gbrv-host $(B)/host/gbrv-host-profile
 
@@ -35,7 +37,7 @@ CPU_VEC := $(B)/cpu-vectors/vectors.bin
 CPU_BINS := $(B)/cpu-test/cpu_vectors_bus $(B)/cpu-test/cpu_vectors_flat
 
 $(CPU_VEC): tests/cpu/gen-vectors.js compiler/sm83/sm83.js $(SPEC)
-	node tests/cpu/gen-vectors.js $@
+	$(NODE) tests/cpu/gen-vectors.js $@
 
 $(B)/cpu-test/cpu_vectors_bus: $(RT_SRC) $(RT_HDR) tests/cpu/cpu_vectors.c
 	@mkdir -p $(dir $@)
@@ -47,7 +49,7 @@ $(B)/cpu-test/cpu_vectors_flat: $(RT_SRC) $(RT_HDR) tests/cpu/cpu_vectors.c
 
 cpu-test: $(CPU_VEC) $(CPU_BINS)
 	@st=0; \
-	node tests/cpu/check-meta.js || st=1; \
+	$(NODE) tests/cpu/check-meta.js || st=1; \
 	$(B)/cpu-test/cpu_vectors_bus $(CPU_VEC) || st=1; \
 	$(B)/cpu-test/cpu_vectors_flat $(CPU_VEC) --show 0 || st=1; \
 	if [ $$st -eq 0 ]; then echo "cpu-test: PASS"; else echo "cpu-test: FAIL"; fi; exit $$st

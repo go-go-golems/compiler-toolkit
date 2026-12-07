@@ -203,16 +203,34 @@ def reset(seconds=6):
             sys.stdout.flush()
 
 
-# the games (games.json): ROM file under roms/ and the start keys the training runs and comparisons press
-GAMES = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'games.json')))
-ROMS = {g: os.path.join('roms', v['rom']) for g, v in GAMES.items()}
+# the games (games.json): ROM file in the ROM directory and the start keys the training runs and comparisons press
+APP = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+GAMES = json.load(open(os.path.join(APP, 'games.json')))
+
+
+def rom_dir():
+    """The ROM directory, as tools/roms.mjs finds it: $GB_ROMS, $CTK_THIRD_PARTY/gb-roms, ../_third_party/gb-roms
+    beside the repository."""
+    dirs = [os.environ.get('GB_ROMS'),
+            os.environ.get('CTK_THIRD_PARTY') and os.path.join(os.environ['CTK_THIRD_PARTY'], 'gb-roms'),
+            os.path.join(APP, '..', '..', '..', '_third_party', 'gb-roms')]
+    for d in dirs:
+        if d and os.path.isdir(d):
+            return os.path.abspath(d)
+    sys.exit('gbrv: no ROM directory (set GB_ROMS, or put the ROMs in $CTK_THIRD_PARTY/gb-roms)')
+
+
+def rom(game):
+    return os.path.join(rom_dir(), GAMES[game]['rom'])
+
+
 START = {g: v['start'] for g, v in GAMES.items()}
 
 
 def compare(game, frames, seed, every, mode):
     """Run the same scripted input on the board and on the host; compare every reported frame hash."""
     keys, monkey = START[game], f'{seed}:500'
-    host = subprocess.run(['build/host/gbrv-host', ROMS[game], '--frames', str(frames), '--keys', keys,
+    host = subprocess.run(['build/host/gbrv-host', rom(game), '--frames', str(frames), '--keys', keys,
                            '--monkey', monkey, '--hash-every', str(every)], capture_output=True, text=True, check=True)
     want = {}
     for line in host.stdout.splitlines():

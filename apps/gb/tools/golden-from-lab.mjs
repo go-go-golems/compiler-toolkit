@@ -3,7 +3,7 @@
 //
 //   GBRV_LAB=/path/to/lab node tools/golden-from-lab.mjs [GAMES]        GAMES: sml,metroid2,sml2 (default all)
 //
-// For each game it takes the lab's own inputs: the ROM (roms/ here), the training profiles
+// For each game it takes the lab's own inputs: the ROM (tools/roms.mjs), the training profiles
 // ($GBRV_LAB/build/games/GAME/prof/*.txt) and the gb_t layout for RV32 ($GBRV_LAB/build/layout-rv32.json). It makes
 // the region records as the lab does (hir/p4/records.js recordsOf, cap 32), compiles every region with the toolkit
 // compiler and encodes it alone at BASE with the lab's runtime addresses SYMS, once without compressed instructions
@@ -16,6 +16,7 @@ import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { romPath, noRom } from './roms.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, '..');
@@ -46,7 +47,9 @@ const labRev = execFileSync('git', ['-C', lab, 'rev-parse', 'HEAD'], { encoding:
 mkdirSync(join(repo, 'tests/golden'), { recursive: true });
 for (const game of games) {
   const t0 = performance.now();
-  const rom = new Uint8Array(readFileSync(join(repo, 'roms', ROMS[game])));
+  const path = romPath(game);
+  if (!path) throw new Error(`golden-from-lab: ${noRom(game)}`);
+  const rom = new Uint8Array(readFileSync(path));
   const profDir = join(lab, 'build/games', game, 'prof');
   const profFiles = readdirSync(profDir).filter((f) => f.endsWith('.txt')).sort();
   const profile = D.emptyProfile();

@@ -1,32 +1,33 @@
 // check.mjs — the compiler against the golden tables: every region of every game, machine code with and without
 // compressed instructions, size and CRC equal to tests/golden/GAME.json (made with the lab's compiler,
-// tools/golden-from-lab.mjs). Needs the ROMs (roms/) and the training profiles (tools/train.sh GAME).
+// tools/golden-from-lab.mjs). Needs the ROMs (tools/roms.mjs; a game without its ROM is skipped) and the training
+// profiles (tools/train.sh GAME, run when they are missing).
 //
-//   node tests/golden/check.mjs [GAMES] [SEL]      GAMES: sml,metroid2,sml2 (default all); SEL: all | a-b | k,k,...
+// A diagnostic, not a gate: a compiler or toolkit change may change the machine code (the monorepo's AGENTS.md, "Gates");
+// what it must keep is behaviour (npm test, make cpu-test, npm run image-check, tools/gbrv.py compare on the board).
+//
+//   npm run golden -- [GAMES] [SEL] [--require-roms] GAMES: sml,metroid2,sml2 (default all); SEL: all | a-b | k,k,...
 // Exit 1 on any difference; the first differences are printed.
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import * as D from '../../compiler/frontend/discover.js';
 import { recordsOf, crc32 } from '../../compiler/frontend/records.js';
 import { compileRegion } from '../../compiler/compile.js';
 import { encode } from '../../compiler/rv32/encode.js';
+import { gameInputs, args } from '../games.mjs';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const games = JSON.parse(readFileSync(join(repo, 'games.json'), 'utf8'));
 const hex = (x) => (x >>> 0).toString(16).padStart(8, '0');
 const sha = (s) => createHash('sha256').update(s).digest('hex');
-const [gamesArg = 'sml,metroid2,sml2', sel = 'all'] = process.argv.slice(2);
+const [gamesArg = 'sml,metroid2,sml2', sel = 'all'] = args;
 let bad = 0;
 for (const game of gamesArg.split(',')) {
   const gold = JSON.parse(readFileSync(join(repo, 'tests/golden', `${game}.json`), 'utf8'));
-  const rom = new Uint8Array(readFileSync(join(repo, 'roms', games[game].rom)));
+  const inputs = gameInputs(game, 'golden');
+  if (!inputs) continue;
+  const { rom, profile } = inputs;
   if (hex(crc32(rom)) !== gold.rom.crc32) throw new Error(`${game}: ROM CRC ${hex(crc32(rom))}, the table has ${gold.rom.crc32}`);
-  const profDir = join(repo, 'build/games', game, 'prof');
-  const profile = D.emptyProfile();
-  for (const f of readdirSync(profDir).filter((f) => f.endsWith('.txt')).sort())
-    D.mergeProfile(profile, D.parseProfile(readFileSync(join(profDir, f), 'utf8')));
   const { regions } = recordsOf(rom, profile, gold.inputs.cap);
   const recOk = sha(JSON.stringify(regions)) === gold.inputs.regionsSha256;
   let list = [...regions.keys()];

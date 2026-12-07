@@ -8,7 +8,7 @@
 //                                          firmware looks for it (and game.txt beside it, the title, if missing)
 //   gbrv inspect FILE                      an image's header, info and tables, and whether its ABI is this
 //                                          repository's runtime's (compiler/gb-layout-rv32.json)
-// GAME is a key of games.json (its ROM in roms/, its profiles in build/games/GAME/prof from tools/train.sh); --rom
+// GAME is a key of games.json (its ROM in the ROM directory, tools/roms.mjs; its profiles in build/games/GAME/prof from tools/train.sh); --rom
 // PATH and --profiles DIR override them.
 import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import * as D from '../compiler/frontend/discover.js';
 import { recordsOf, crc32 } from '../compiler/frontend/records.js';
 import { buildImage, readImage, abiString } from '../compiler/image.js';
+import { romPath, noRom } from './roms.mjs';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..');
 const hex8 = (x) => (x >>> 0).toString(16).padStart(8, '0');
@@ -34,7 +35,9 @@ function parse(argv) {
 function gameInputs(game, opt) {
   const games = JSON.parse(readFileSync(join(repo, 'games.json'), 'utf8'));
   if (!games[game] && !opt.rom) throw new Error(`gbrv: no game '${game}' in games.json (or give --rom)`);
-  const rom = new Uint8Array(readFileSync(opt.rom || join(repo, 'roms', games[game].rom)));
+  const path = opt.rom || romPath(game);
+  if (!path) throw new Error(`gbrv: ${noRom(game)}`);
+  const rom = new Uint8Array(readFileSync(path));
   const profDir = opt.profiles || join(repo, 'build/games', game, 'prof');
   if (!existsSync(profDir)) throw new Error(`gbrv: no profiles in ${profDir}: run tools/train.sh ${game}`);
   const profile = D.emptyProfile();

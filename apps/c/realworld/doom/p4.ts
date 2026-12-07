@@ -6,7 +6,7 @@
 //     -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;../../../c/realworld/doom/p4/sdkconfig.doom" build
 //   idf.py -B build-doom (the same -D options) -p PORT app-flash
 //
-// Take the board lease first (gb-riscv32's tools/board-lock.sh acquire <role>); one process on the port at a time.
+// Take the board lease first (apps/gb/tools/board-lock.sh acquire <role>); one process on the port at a time.
 //
 //   node --conditions=ctk-source --stack-size=4000 apps/c/realworld/doom/p4.ts build
 //        the playable module (build.ts) compiled by apps/wasm's RV32 backend: apps/c/out/doom/doom.rv32.img and .json

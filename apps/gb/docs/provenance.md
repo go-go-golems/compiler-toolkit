@@ -1,6 +1,6 @@
 # Provenance
 
-Every part of this repository was developed and measured in the lab,
+Every part of this app (the repository go-go-golems/gb-riscv32 until CTK-022) was developed and measured in the lab,
 [wesen/2026-12-04--gb-riscv32](https://github.com/wesen/2026-12-04--gb-riscv32), under docmgr tickets
 (`ttmp/2026/12/04/GBRV-0xx--*`) whose designs and diaries explain why things are as they are. This repository was
 made from the lab at commit 714a976 (ticket GBRV-012 here). Each source file names its origin in its header
@@ -46,6 +46,9 @@ The book's vendored graph library (irwb) is not used: liveness, loops and domina
 
 [`@go-go-golems/compiler-toolkit`](https://github.com/go-go-golems/compiler-toolkit) (npm, MIT) was split out of the
 compiler workbench (IRWB-143) for this compiler; version 0.1.0's sources are identical to the copy the lab vendored.
+Since CTK-022 the app uses the toolkit of the compiler-toolkit monorepo's workspace (`packages/toolkit`, 0.2.0 at the
+move, its TypeScript sources through the `ctk-source` condition); every region of the three games compiled to the same
+machine code on it as on 0.1.0 (`npm run golden`: 1,728 regions, 0 differ).
 
 ## What was left in the lab
 

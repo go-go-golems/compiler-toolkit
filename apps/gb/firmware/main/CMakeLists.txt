@@ -1,5 +1,6 @@
 # The firmware component: the portable runtime (../../runtime), the PicoCalc's devices, the image engine, and the
-# games. For each game in GBRV_GAMES (keys of ../../games.json) it embeds the ROM from ../../roms (never committed);
+# games. For each game in GBRV_GAMES (keys of ../../games.json) it embeds the ROM from GBRV_ROMS (a directory outside
+# git, tools/roms.mjs; tools/fw-build.sh passes it); ROMs are never committed.
 # build/gbrv_games.c lists what was embedded. Compiled code is not linked: it comes from code images on the SD card.
 set(GBRV_REQUIRES esp_driver_spi esp_driver_i2c esp_driver_i2s esp_driver_uart esp_driver_gpio esp_timer esp_psram heap
     esp_mm vfs hal esp_hw_support fatfs sdmmc esp_driver_sdspi esp_driver_sdmmc)
@@ -11,6 +12,9 @@ endif()
 set(GBRV_ROOT "${CMAKE_CURRENT_LIST_DIR}/../..")
 get_filename_component(GBRV_ROOT "${GBRV_ROOT}" ABSOLUTE)
 set(RT "${GBRV_ROOT}/runtime")
+if(NOT DEFINED GBRV_ROMS)
+  set(GBRV_ROMS "")
+endif()
 if(NOT DEFINED GBRV_GAMES)
   set(GBRV_GAMES "metroid2;sml;sml2")
 endif()
@@ -29,8 +33,8 @@ foreach(g ${GBRV_GAMES})
     message(FATAL_ERROR "gbrv: no game '${g}' in games.json")
   endif()
   string(JSON title GET "${games_json}" "${g}" "title")
-  set(path "${GBRV_ROOT}/roms/${rom}")
-  if(NOT EXISTS "${path}")
+  set(path "${GBRV_ROMS}/${rom}")
+  if(GBRV_ROMS STREQUAL "" OR NOT EXISTS "${path}")
     message(WARNING "gbrv: no ROM for ${g} at ${path}; skipped")
     continue()
   endif()

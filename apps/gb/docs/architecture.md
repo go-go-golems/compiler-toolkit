@@ -73,7 +73,8 @@ memory protection lets the CPU execute. When a game loads, it reads `<card>/gbrv
 checks it (`runtime/gb_image.c`), relocates it into the cache, writes back the data caches and invalidates the
 instruction caches, and builds the `gb_program`. Battery saves live beside it, in `<card>/gbrv/<rom crc32>/save.sav`.
 
-The ROMs are embedded in the firmware at build time from `roms/` (the `games.json` entries in `GBRV_GAMES`).
+The ROMs are embedded in the firmware at build time from the ROM directory (`tools/roms.mjs`, passed as `GBRV_ROMS` by
+`tools/fw-build.sh`; the `games.json` entries in `GBRV_GAMES`). They are never in git.
 
 ## Checks
 
@@ -81,7 +82,7 @@ The ROMs are embedded in the firmware at build time from `roms/` (the `games.jso
 |---|---|
 | the interpreter | `make cpu-test`: every opcode against the SM83 specification, 1,462,272 vectors |
 | the PIE renderer | `make pie-test`: on the host, its operations emulated, against `ppu_span_words` on random spans |
-| the compiler | `npm run golden` (all regions of the games), `npm test` (a synthetic program, pinned) |
+| the compiler | `npm test` (a synthetic program, pinned); `npm run golden` (all regions of the games against the lab's tables: a diagnostic) |
 | images and the loader | `npm run image-check`, `npm test` (relocation kinds, refusals) |
 | the firmware's layout | a static assert per `gb_abi.h` entry against `compiler/gb-layout-rv32.json` |
 | the board | `tools/gbrv.py compare GAME FRAMES compiled`: frame hashes and cycle counts against the host's interpreter |

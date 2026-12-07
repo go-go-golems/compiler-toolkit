@@ -38,7 +38,7 @@
 //        native, WAMR AOT and ours in one table: apps/wasm/bench/results/<date>-picocalc-p4-ours.{json,md}
 //
 // Run it with node --conditions=ctk-source (the ours commands compile with the toolkit's sources).
-// Take the board lease first (gb-riscv32 tools/board-lock.sh acquire <role>); one process on the port at a time.
+// Take the board lease first (apps/gb/tools/board-lock.sh acquire <role>); one process on the port at a time.
 // $P4_PORT overrides the port.
 
 import { execFileSync } from 'node:child_process';

@@ -1,4 +1,4 @@
-# gb-riscv32
+# apps/gb: gb-riscv32
 
 Game Boy games compiled to RV32 machine code on the host and run on the ESP32-P4 of a
 [PicoCalc](https://www.clockworkpi.com/picocalc) handheld. The board runs an emulator (CPU interpreter, PPU, sound,
@@ -52,32 +52,37 @@ without drawing; here SML takes 197.5 µs with sound off, and the sound unit, wh
 1.6-2.5 µs. The lab's Stage 2 code chains regions directly, which this compiler does not do. It was 10-14% faster
 than this code without drawing, and 2-4% faster with drawing and sound.
 
-The development history (four compiler generations, six engines, the measurements) is in the lab,
+This app was the repository go-go-golems/gb-riscv32 until CTK-022 moved it here with its history (`git log -- apps/gb`);
+its ticket GBRV-012 is in `ttmp/2026/12/05/`. The development history (four compiler generations, six engines, the
+measurements) is in the lab,
 [wesen/2026-12-04--gb-riscv32](https://github.com/wesen/2026-12-04--gb-riscv32); `docs/provenance.md` maps each part
 to the lab ticket that made it.
 
 ## Requirements
 
-- node ≥ 22 and npm; a C compiler and make (host emulator, tests)
+- node ≥ 22.18 and npm (`npm ci` at the repository's root: this is the workspace `apps/gb` of the compiler-toolkit
+  monorepo, on the toolkit in `packages/toolkit`); a C compiler and make (host emulator, tests)
 - for the firmware: [ESP-IDF v5.4.2](https://docs.espressif.com/projects/esp-idf/en/v5.4.2/esp32p4/) and a PicoCalc
   with the ESP32-P4 core
-- your own ROM files in `roms/` (a directory or a link), named as in `games.json`
+- your own ROM files, named as in `games.json`, in a directory outside the repository: the first of `$GB_ROMS`,
+  `$CTK_THIRD_PARTY/gb-roms` and `_third_party/gb-roms` beside the checkout (`tools/roms.mjs`; `node tools/roms.mjs dir`
+  says which). Without them the checks on the games skip, saying why.
 
 ## From a ROM to the board
 
 ```sh
-npm ci
+npm ci                             # at the repository's root; the rest in apps/gb
 make host                          # build/host/gbrv-host and gbrv-host-profile
 tools/train.sh sml                 # six seeded training runs: build/games/sml/prof/*.txt
-node tools/gbrv.mjs image sml      # compile every region: build/games/sml/sml.gbimg
-node tools/gbrv.mjs inspect build/games/sml/sml.gbimg
+npm run gbrv -- image sml         # compile every region: build/games/sml/sml.gbimg
+npm run gbrv -- inspect build/games/sml/sml.gbimg
 
 tools/fw-build.sh                  # the firmware with the ROMs of games.json embedded: build/fw/gbrv-p4.bin
 tools/gbrv.py flash                # writes only the app partition
 tools/gbrv.py put build/games/sml/sml.gbimg 2c27ec70/images/sml.gbimg   # over USB to /sd/gbrv/<rom crc32>/images/
 ```
 
-Or write the image to a mounted card: `node tools/gbrv.mjs image sml --sd /media/$USER/CARD`. On the board, loading
+Or write the image to a mounted card: `npm run gbrv -- image sml --sd /media/$USER/CARD`. On the board, loading
 a game loads its image; the console (`tools/gbrv.py cmd LINE`) has `images`, `image`, `image use NAME|none` and
 `mode compiled|interp`. `tools/gbrv.py compare sml 3000 compiled` runs the same scripted input on the board and on
 the host's interpreter and compares every frame hash.
@@ -88,11 +93,16 @@ Games are listed in `games.json` (key, title, ROM file name, start keys for trai
 
 | command | needs | checks |
 |---|---|---|
-| `npm test` | node, cc | the compiler on a synthetic program (pinned machine code), liveness, the image writer and loader (every relocation kind, refusals) |
+| `npm test` | node, cc | the compiler on a synthetic program (pinned machine code), liveness, the image writer and loader (every relocation kind, refusals); with the toolkit's checks off and on |
+| `npm run check` | node | every compiler module loads against the toolkit; the scripts parse |
 | `make cpu-test` | node, cc | the interpreter against the SM83 specification |
 | `make pie-test` | cc | the P4's PIE renderer, its SIMD operations emulated, against the reference renderer on random spans |
-| `npm run golden` | ROMs, profiles | every region of every game against `tests/golden/` (size and CRC, with and without RVC) |
-| `npm run image-check` | ROMs, profiles | each game's image, placed by the C loader at three bases, equals direct encoding |
+| `npm run golden` | ROMs | every region of every game against `tests/golden/` (size and CRC, with and without RVC): a diagnostic of which regions' code changed, not a gate |
+| `npm run image-check` | ROMs | each game's image, placed by the C loader at three bases, equals direct encoding |
+
+The checks needing ROMs train the games first when they have no profiles (`tools/train.sh`, about 15 s for all three).
+The repository's gate (`npm run gate`, `tools/gate/suites.ts`) runs `npm test`, `make cpu-test`, `make pie-test` and,
+where the ROMs are (uu), `npm run image-check`.
 | `node tools/gb-layout.mjs` | ESP-IDF toolchain | `compiler/gb-layout-rv32.json` is the firmware's `gb_t` layout |
 
 ## Documentation
@@ -100,7 +110,7 @@ Games are listed in `games.json` (key, title, ROM file name, start keys for trai
 - `docs/architecture.md`: the parts and how they fit together
 - `docs/image-format.md`: code images (the normative description is `runtime/gb_image.h`)
 - `docs/provenance.md`: where each part comes from
-- `AGENTS.md`: rules for working in this repository (diaries, ROMs, exactness, the shared board)
+- `AGENTS.md`: rules for working on this app (ROMs, the shared board), beside the repository's `AGENTS.md`
 
 ## Licence
 

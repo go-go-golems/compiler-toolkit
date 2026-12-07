@@ -261,3 +261,45 @@ still overtesting?" (with the coordinator's rule: package tests and the smoke te
   `libc-test/native: native 120`, `bench: … ctkc 13 …` (uu and bling), every `realworld` and `realworld-rt` rung
   (sqlite 4/ref 5, doom 8/ref 9, micropython 387, xz 20, zstd 14, lua 8, quickjs 8, …), `gb/cpu-test`, `gb/pie-test`,
   `gb/image-check` ok. Native only (57 interpreter and RV32-emulator suites not run, as the rule says).
+
+## Step 4: What instrumentation costs (laptop, rough; uu queued)
+
+The uu timing runs (Step 3) wait for the timing lock behind other agents' timed benchmark runs (p4c, p4cr), so I took
+rough numbers on the laptop, idle once the gate was done: 0f36cec copied with `git archive` to /tmp/ctk027-base
+(`npm ci` there), the same scripts in both trees, runs alternated base/head so drift hits both. Laptop numbers are
+rough only (AGENTS.md: timing belongs on uu).
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** "instrumentation must cost nothing when unused"; measure SQLite or Doom compile time with
+ctk-c, and the trace's overhead when on.
+**Inferred user intent:** No regression in compile speed for everyone who doesn't instrument.
+**Commit (code):** N/A (measurement; scripts 05 and 06 are in the ticket).
+
+### What I did
+- Whole compile, `scripts/03-compile-time-and-hash.ts` (4 rounds; median of rounds 2–4), alternating:
+
+  | run | sqlite/sqltest | doom |
+  |---|---|---|
+  | base 0f36cec | 16227 ms | 6386 ms |
+  | head | 13076 ms | 6733 ms |
+  | base 0f36cec | 10718 ms | 5848 ms |
+  | head | 13389 ms | 7194 ms |
+
+  The same program differs by up to 50 % between two runs of one tree: the laptop cannot resolve a few percent.
+- mid's optimizer alone, `scripts/06-optimizer-time.ts sqlite sqltest 7` (optimizeMid on clones of the -O0 mid, no
+  front end), alternating: base median 7045 ms (min 6230), head 8424 (min 7389), base 6924 (min 6220), head 6414
+  (min 6284). The second pair has head faster; the mins of the second pair are 1 % apart. No difference above the noise.
+- Instruments on, Doom, head, `--instrument trace|time`, alternating twice: none 5851 / 5595 ms, `trace` of every
+  function (14051 trace steps) 6223 / 6121 ms (+6 % / +9 %), `time` 5536 / 6190 ms (within the noise).
+- Output: base and head give the same Wasm (sqltest 4655a56701374b2c, doom 52718ef74528869b) and the same mid
+  (normalized sha 29dfaa7ba52f5492, 1c3a5a109f86e0be) in the same process sequence. The generated code is the same,
+  so the benchmark kernels' run time cannot change; I did not rerun `tools/bench`.
+
+### Why
+- Unused, a step is one `active.length` check plus the actor push mid's passes did not do before (a push and a pop per
+  pass per function: about 20,000 for SQLite). Nothing measurable is expected, and nothing measurable was seen.
+
+### What warrants a second pair of eyes
+- The precise numbers: uu's runs (`~/ctk-uu/results/ctk027-{base,head,head-trace,head-time,base-2,head-2}.txt`, with
+  timed.sh's `.state.txt`) were still queued for the timing lock when I reported.

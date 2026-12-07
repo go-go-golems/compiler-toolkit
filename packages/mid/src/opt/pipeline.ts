@@ -6,7 +6,8 @@
 //   inline     small non-recursive callees, callees first, each caller simplified after (inline.ts), and its tail
 //              recursion made a loop (tre.ts)
 //   gvn        common subexpressions, loads and global reads (gvn.ts)
-//   licm       loop-invariant values and loads to preheaders (licm.ts), then simplify again
+//   licm       loop-invariant values and loads to preheaders (licm.ts)
+//   sr         addresses of induction variables walked as pointers (sr.ts), then simplify again
 
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 import type { MidIR } from '../ir.ts';
@@ -15,6 +16,7 @@ import { inlineCalls } from './inline.ts';
 import { gvnFunction } from './gvn.ts';
 import { treFunction } from './tre.ts';
 import { licmFunction } from './licm.ts';
+import { srFunction } from './sr.ts';
 import type { AnyFn, OptOptions } from './util.ts';
 
 export type { OptOptions } from './util.ts';
@@ -23,12 +25,12 @@ export type { OptOptions } from './util.ts';
 export const OPT_MAX_CALLEE = 40;
 
 /** the passes optimizeMid runs, by the names OptOptions.skip takes */
-export const OPT_PASSES = ['inline', 'tre', 'simplify', 'gvn', 'licm'] as const;
+export const OPT_PASSES = ['inline', 'tre', 'simplify', 'gvn', 'licm', 'sr'] as const;
 
 /**
  * Optimize a module of mid in place. For finding the pass and the function that miscompile a program, `opts.skip`
- * leaves passes out and `opts.functions` [lo, hi) runs gvn, licm and the last simplify only on the module's functions
- * lo..hi-1 (ctk-c takes both from CTK_OPT_SKIP and CTK_OPT_FUNCS; CTK-015's script 19 bisects with them).
+ * leaves passes out and `opts.functions` [lo, hi) runs gvn, licm, sr and the last simplify only on the module's functions
+ * lo..hi-1 (with sr; ctk-c takes both from CTK_OPT_SKIP and CTK_OPT_FUNCS; CTK-015's script 19 bisects with them).
  */
 export function optimizeMid(ir: ModuleOf<MidIR>, opts: OptOptions = {}): void {
   const skip = new Set(opts.skip ?? []);
@@ -44,6 +46,7 @@ export function optimizeMid(ir: ModuleOf<MidIR>, opts: OptOptions = {}): void {
     if (i < lo || i >= hi) return;
     if (!skip.has('gvn')) gvnFunction(f);
     if (!skip.has('licm') && licmFunction(f, opts) && !skip.has('gvn')) gvnFunction(f);
+    if (!skip.has('sr') && srFunction(f, opts) && !skip.has('gvn')) gvnFunction(f);
     simplify(f);
   });
 }

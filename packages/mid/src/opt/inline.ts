@@ -42,12 +42,19 @@ export const MAX_CALLER = 4000;
 
 const size = (f: Fn<any>): number => f.blocks.reduce((n, b) => n + (b.values() as V[]).length, 0);
 
-/** a snapshot of a function's blocks and values, so that a function can be copied into itself */
+/**
+ * A snapshot of a function's blocks (those the entry reaches, in reverse postorder, so a value is copied before its
+ * uses: a function that had calls inlined has its copies' blocks before the blocks that continue after the calls)
+ * and values, so that a function can be copied into itself.
+ */
 interface Body {
   blocks: AnyBlock[];
   values: Map<AnyBlock, V[]>;
 }
-const snapshot = (f: Fn<any>): Body => ({ blocks: [...f.blocks], values: new Map(f.blocks.map(b => [b, [...(b.values() as V[])]])) });
+const snapshot = (f: Fn<any>): Body => {
+  const blocks = tk.std.depthFirst(f).rpo as AnyBlock[];
+  return { blocks, values: new Map(blocks.map(b => [b, [...(b.values() as V[])]])) };
+};
 
 interface Copy {
   c: V;
@@ -206,9 +213,13 @@ export function inlineCalls(ir: Module<any>, opts: InlineOptions = {}): InlineSt
     // a copy of a callee that never returns (it loops forever, or traps) leaves the block after its call unreached:
     // remove the blocks the entry no longer reaches, whose values need not be dominated by their definitions any more
     // (verifySSA rejects such uses; later passes take every block for reached)
+    // (and lay the blocks out in reverse postorder: the copies' blocks were put after the block of their call, a
+    // later call's before an earlier one's)
     if (copies.length) {
-      const reached = new Set(tk.std.depthFirst(f).rpo);
+      const rpo = tk.std.depthFirst(f).rpo as AnyBlock[];
+      const reached = new Set(rpo);
       f.removeBlocks(f.blocks.filter(b => !reached.has(b)));
+      f.orderBlocks(rpo);
     }
     opts.after?.(f);
     sizes.set(f, size(f));

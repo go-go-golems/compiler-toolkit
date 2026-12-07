@@ -412,7 +412,7 @@ function arith(v: V): V | null {
 
 /** a branch or switch to simplify: whether it changed */
 /** at most this many values (constants not counted) move into a branch's block on one side to make it a select */
-const SPECULATE_MAX = 3;
+const SPECULATE_MAX = 4;
 
 interface Arm {
   J: AnyBlock;

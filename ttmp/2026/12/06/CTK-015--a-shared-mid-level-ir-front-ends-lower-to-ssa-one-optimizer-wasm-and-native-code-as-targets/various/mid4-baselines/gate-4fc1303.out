@@ -1,0 +1,151 @@
+
+> gate
+> node tools/gate/gate.ts full --md apps/c/out/gate-4fc1303.md
+
+gate full: tree 3b31746c55f1 (HEAD 4fc1303); uu: 30 suites, bling: 5 suites; run mid-p4a-20261207-055711-a5f8
+native only: 37 suites on interp and rv32emu not run (--engines interp,rv32emu adds them)
+[         2 s] uu     copied 1436 files in 2 s to ~/ctk-uu/gate-mid-p4a-20261207-055711-a5f8/tree
+[         5 s] bling  copied 1436 files in 3 s to ~/ctk-arm64/gate-mid-p4a-20261207-055711-a5f8/tree
+[         5 s] uu     agent 3763520: node v24.18.0, Ubuntu clang version 18.1.8 (++20240731024944+3b5b5c1ec4a3-1~exp1~20240731145000.144)
+[         5 s] uu     slot 0; cores on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27
+[         5 s] uu     ready node_modules: node_modules copied from the host's cache (lockfile aae3016dfed07ad2-linux-x64-node24) (0 s)
+[         5 s] uu     ready spec data: /home/manuel/ctk-uu/_third_party/wasm-spectest-wazero-1.9.0 (0 s)
+[         5 s] uu     start  test/apps/c
+[         5 s] uu     start  corpus/torture/native
+[         5 s] uu     start  bench
+[         5 s] uu     start  realworld/sqlite/native
+[         6 s] bling  agent 2422905: node v26.8.1, Ubuntu clang version 18.1.3 (1ubuntu1)
+[         6 s] bling  slot 0; cores on CPUs 0,1,2,3
+[         6 s] bling  ready node_modules: node_modules copied from the host's cache (lockfile aae3016dfed07ad2-linux-arm64-node26) (0 s)
+[         6 s] bling  ready spec data: /home/manuel/ctk-arm64/_third_party/wasm-spectest-wazero-1.9.0 (0 s)
+[         6 s] bling  start  bench
+[         6 s] bling  start  spec/native
+[        45 s] bling  pass   spec/native: v1 18830, v2 52811 (39 s)
+[        45 s] bling  start  spec/native-checked
+[  1 min 23 s] bling  pass   spec/native-checked: v1 18830, v2 52811 (38 s)
+[  1 min 40 s] uu     pass   corpus/torture/native: native 1455 (189 known failures) (1 min 37 s)
+[  1 min 40 s] uu     start  test/apps/wasm
+[  1 min 47 s] uu     FAIL   test/apps/c: checks-off 173, checks-on 173 (1 min 43 s): test/apps/c/checks-off on uu: 173 passed, expected at least 248
+[  1 min 47 s] uu     start  realworld-rt/sqlite/native
+[  1 min 47 s] uu     start  corpus/c-testsuite/native
+[  1 min 56 s] uu     FAIL   test/apps/wasm: checks-off 259 (1 failed) (16 s): test/apps/wasm on uu: exited 1; log /home/manuel/ctk-uu/gate-mid-p4a-20261207-055711-a5f8/logs/test_apps_wasm.log
+[  1 min 56 s] uu     start  spec/native
+[  1 min 56 s] uu     start  spec/native-checked
+[  2 min 12 s] uu     pass   bench: clang 13, clang-novec 13, gcc 13, ours 13, ours-checked 13, ours-novec 13, ours+simd 13, ours-checked+simd 13, ctkc 13, ctkc-checked 13, ours-rt 13, ours-rt+simd 13, ctkc-rt 13 (2 min 09 s)
+[  2 min 12 s] uu     start  spec/rt-native
+[  2 min 15 s] uu     pass   corpus/c-testsuite/native: native 218 (2 known failures) (29 s)
+[  2 min 15 s] uu     start  realworld/lua/native
+[  2 min 21 s] bling  pass   bench: clang 13, clang-novec 13, gcc 13, ours 13, ours-checked 13, ours-novec 13, ours+simd 13, ours-checked+simd 13, ctkc 13, ctkc-checked 13, ours-rt 13, ours-rt+simd 13, ctkc-rt 13 (2 min 15 s)
+[  2 min 21 s] bling  start  test/apps/wasm
+[  2 min 37 s] uu     pass   spec/native: v1 18830, v2 52811 (41 s)
+[  2 min 37 s] uu     start  realworld-rt/lua/native
+[  2 min 37 s] uu     pass   spec/native-checked: v1 18830, v2 52811 (41 s)
+[  2 min 37 s] uu     start  test/apps/tensor
+[  2 min 43 s] bling  FAIL   test/apps/wasm: checks-off 261 (1 failed) (23 s): test/apps/wasm on bling: exited 1; log /home/manuel/ctk-arm64/gate-mid-p4a-20261207-055711-a5f8/logs/test_apps_wasm.log
+[  2 min 43 s] bling  start  spec/rt-native
+[  2 min 54 s] uu     pass   test/apps/tensor: checks-on 31 (17 s)
+[  2 min 54 s] uu     start  test/tools/gate
+[  2 min 55 s] uu     pass   spec/rt-native: v1 18830, v2 52811 (43 s)
+[  2 min 55 s] uu     start  realworld/cjson/native
+[  3 min 06 s] uu     pass   test/tools/gate: checks-off 31 (12 s)
+[  3 min 06 s] uu     start  realworld/quickjs/native
+[  3 min 10 s] uu     pass   realworld/sqlite/native: sqlite/native 4, sqlite/ref 5 (3 min 07 s)
+[  3 min 10 s] uu     start  realworld/zlib/native
+[  3 min 14 s] uu     pass   realworld/lua/native: lua/native 8, lua/ref 5 (30 known failures) (59 s)
+[  3 min 14 s] uu     start  realworld-rt/cjson/native
+[  3 min 22 s] bling  pass   spec/rt-native: v1 18830, v2 52811 (39 s)
+[  3 min 43 s] uu     pass   realworld-rt/lua/native: lua/native 8, lua/ref 5 (30 known failures) (1 min 07 s)
+[  3 min 43 s] uu     start  realworld-rt/quickjs/native
+[  3 min 45 s] uu     pass   realworld/cjson/native: cjson/native 22, cjson/ref 22 (50 s)
+[  3 min 45 s] uu     start  realworld-rt/zlib/native
+[  3 min 49 s] uu     pass   realworld/zlib/native: zlib/native 7, zlib/ref 7 (39 s)
+[  3 min 49 s] uu     start  test/packages/toolkit
+[  3 min 52 s] uu     pass   test/packages/toolkit: checks-off 36, checks-on 36 (4 s)
+[  3 min 52 s] uu     start  test/packages/mid
+[  3 min 59 s] uu     pass   test/packages/mid: checks-off 35, checks-on 35 (7 s)
+[  3 min 59 s] uu     start  test/packages/rv32
+[  4 min 04 s] uu     pass   test/packages/rv32: checks-off 43 (6 s)
+[  4 min 04 s] uu     start  test/apps/query
+[  4 min 12 s] uu     pass   realworld-rt/cjson/native: cjson/native 22, cjson/ref 22 (58 s)
+[  4 min 12 s] uu     start  test/apps/typed
+[  4 min 12 s] uu     pass   realworld/quickjs/native: quickjs/native 8, quickjs/ref 8 (1 min 07 s)
+[  4 min 12 s] uu     start  test/tools/bench
+[  4 min 18 s] uu     pass   test/tools/bench: checks-off 4 (5 s)
+[  4 min 18 s] uu     start  realworld/coremark/native
+[  4 min 18 s] uu     pass   test/apps/query: checks-off 36, checks-on 4 (14 s)
+[  4 min 18 s] uu     start  realworld/embench/native
+[  4 min 18 s] uu     pass   test/apps/typed: checks-off 35 (6 s)
+[  4 min 18 s] uu     start  realworld-rt/coremark/native
+[  4 min 29 s] uu     pass   realworld-rt/zlib/native: zlib/native 7, zlib/ref 7 (45 s)
+[  4 min 29 s] uu     start  realworld-rt/embench/native
+[  4 min 31 s] uu     pass   realworld/coremark/native: coremark/native 5, coremark/ref 5 (13 s)
+[  4 min 33 s] uu     pass   realworld-rt/coremark/native: coremark/native 5, coremark/ref 5 (14 s)
+[  4 min 37 s] uu     pass   realworld/embench/native: embench/native 19, embench/ref 17 (2 known failures) (18 s)
+[  4 min 46 s] uu     pass   realworld-rt/quickjs/native: quickjs/native 8, quickjs/ref 8 (1 min 02 s)
+[  4 min 47 s] uu     pass   realworld-rt/embench/native: embench/native 19, embench/ref 17 (2 known failures) (17 s)
+[  5 min 15 s] uu     pass   realworld-rt/sqlite/native: sqlite/native 4, sqlite/ref 5 (3 min 28 s)
+pass   uu     test/packages/toolkit         checks-off 36, checks-on 36  4 s
+pass   uu     test/packages/mid             checks-off 35, checks-on 35  7 s
+pass   uu     test/packages/rv32            checks-off 43  6 s
+FAIL   uu     test/apps/c                   checks-off 173, checks-on 173  1 min 43 s
+pass   uu     test/apps/query               checks-off 36, checks-on 4  14 s
+pass   uu     test/apps/tensor              checks-on 31  17 s
+pass   uu     test/apps/typed               checks-off 35  6 s
+FAIL   uu     test/apps/wasm                checks-off 259 (1 failed, 2 skipped)  16 s
+pass   uu     test/tools/bench              checks-off 4  5 s
+pass   uu     test/tools/gate               checks-off 31 (1 skipped)  12 s
+pass   uu     spec/native                   v1 18830 (430 skipped), v2 52811 (1112 skipped)  41 s
+pass   uu     spec/native-checked           v1 18830 (430 skipped), v2 52811 (1112 skipped)  41 s
+pass   uu     spec/rt-native                v1 18830 (430 skipped), v2 52811 (1112 skipped)  43 s
+pass   uu     corpus/c-testsuite/native     native 218 (2 known failures)  29 s
+pass   uu     corpus/torture/native         native 1455 (189 known failures, 57 skipped)  1 min 37 s
+pass   uu     bench                         clang 13, clang-novec 13, gcc 13, ours 13, ours-checked 13, ours-novec 13, ours+simd 13, ours-checked+simd 13, ctkc 13, ctkc-checked 13, ours-rt 13, ours-rt+simd 13, ctkc-rt 13  2 min 09 s
+pass   uu     realworld/cjson/native        cjson/native 22, cjson/ref 22  50 s
+pass   uu     realworld/coremark/native     coremark/native 5, coremark/ref 5  13 s
+pass   uu     realworld/embench/native      embench/native 19, embench/ref 17 (2 known failures)  18 s
+pass   uu     realworld/lua/native          lua/native 8, lua/ref 5 (30 known failures)  59 s
+pass   uu     realworld/quickjs/native      quickjs/native 8, quickjs/ref 8  1 min 07 s
+pass   uu     realworld/sqlite/native       sqlite/native 4, sqlite/ref 5  3 min 07 s
+pass   uu     realworld/zlib/native         zlib/native 7, zlib/ref 7  39 s
+pass   uu     realworld-rt/cjson/native     cjson/native 22, cjson/ref 22  58 s
+pass   uu     realworld-rt/coremark/native  coremark/native 5, coremark/ref 5  14 s
+pass   uu     realworld-rt/embench/native   embench/native 19, embench/ref 17 (2 known failures)  17 s
+pass   uu     realworld-rt/lua/native       lua/native 8, lua/ref 5 (30 known failures)  1 min 07 s
+pass   uu     realworld-rt/quickjs/native   quickjs/native 8, quickjs/ref 8  1 min 02 s
+pass   uu     realworld-rt/sqlite/native    sqlite/native 4, sqlite/ref 5  3 min 28 s
+pass   uu     realworld-rt/zlib/native      zlib/native 7, zlib/ref 7  45 s
+FAIL   bling  test/apps/wasm                checks-off 261 (1 failed)  23 s
+pass   bling  spec/native                   v1 18830 (430 skipped), v2 52811 (1112 skipped)  39 s
+pass   bling  spec/native-checked           v1 18830 (430 skipped), v2 52811 (1112 skipped)  38 s
+pass   bling  spec/rt-native                v1 18830 (430 skipped), v2 52811 (1112 skipped)  39 s
+pass   bling  bench                         clang 13, clang-novec 13, gcc 13, ours 13, ours-checked 13, ours-novec 13, ours+simd 13, ours-checked+simd 13, ctkc 13, ctkc-checked 13, ours-rt 13, ours-rt+simd 13, ctkc-rt 13  2 min 15 s
+
+failures:
+  test/apps/c/checks-off on uu: 173 passed, expected at least 248
+  test/apps/c/checks-on on uu: 173 passed, expected at least 248
+  test/apps/wasm on uu: exited 1; log /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/mid-p4a/tools/gate/out/runs/mid-p4a-20261207-055711-a5f8/uu/logs/test_apps_wasm.log
+      }
+    npm error Lifecycle script `test` failed with error:
+    npm error code 1
+    npm error path /home/manuel/ctk-uu/gate-mid-p4a-20261207-055711-a5f8/tree/apps/wasm
+    npm error workspace @go-go-golems/ctk-wasm@0.1.0
+    npm error location /home/manuel/ctk-uu/gate-mid-p4a-20261207-055711-a5f8/tree/apps/wasm
+    npm error command failed
+    npm error command sh -c npm run check && node --conditions=ctk-source --test test/*.test.ts && TK_CHECKS=1 node --conditions=ctk-source --test test/*.test.ts
+  test/apps/wasm/checks-off on uu: 1 failed (259 passed, 2 skipped)
+  test/apps/wasm/checks-on on uu: no record (expected at least 255 passed)
+  test/apps/wasm on bling: exited 1; log /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/mid-p4a/tools/gate/out/runs/mid-p4a-20261207-055711-a5f8/bling/logs/test_apps_wasm.log
+      }
+    npm error Lifecycle script `test` failed with error:
+    npm error code 1
+    npm error path /home/manuel/ctk-arm64/gate-mid-p4a-20261207-055711-a5f8/tree/apps/wasm
+    npm error workspace @go-go-golems/ctk-wasm@0.1.0
+    npm error location /home/manuel/ctk-arm64/gate-mid-p4a-20261207-055711-a5f8/tree/apps/wasm
+    npm error command failed
+    npm error command sh -c npm run check && node --conditions=ctk-source --test test/*.test.ts && TK_CHECKS=1 node --conditions=ctk-source --test test/*.test.ts
+  test/apps/wasm/checks-off on bling: 1 failed (261 passed)
+  test/apps/wasm/checks-on on bling: no record (expected at least 257 passed)
+
+gate full: FAIL: 35 jobs on uu, bling, 83 records, 433333 passed, 9312 skipped, 8 failing verdicts; 5 min 16 s; tree 3b31746c55f1 (HEAD 4fc1303)
+run record: /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/mid-p4a/tools/gate/out/runs/mid-p4a-20261207-055711-a5f8.json
+exit 1

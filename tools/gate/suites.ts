@@ -28,9 +28,12 @@ interface TestSpec {
  * reporter.ts counting pass, fail and skip per `node --test` run: records `checks-off` and `checks-on` */
 const TESTS: TestSpec[] = [
   { ws: 'packages/toolkit', expect: { 'checks-off': at(36), 'checks-on': at(36) } },
-  { ws: 'packages/mid', expect: { 'checks-off': at(9), 'checks-on': at(9) } },
+  // CTK-015 phase 4a: the optimizer's tests (opt.test.ts) are here
+  { ws: 'packages/mid', expect: { 'checks-off': at(38), 'checks-on': at(38) } },
   { ws: 'packages/rv32', expect: { 'checks-off': at(43) } },
-  { ws: 'apps/c', expect: { 'checks-off': at(248), 'checks-on': at(248) }, jobs: 4, minutes: 3 },
+  // CTK-015 phase 3 removed rules.test.ts (75 tests of the tree passes' rewrite rules) with the tree passes; their
+  // successors on mid are tested in packages/mid
+  { ws: 'apps/c', expect: { 'checks-off': at(173), 'checks-on': at(173) }, jobs: 4, minutes: 3 },
   { ws: 'apps/query', expect: { 'checks-off': at(36), 'checks-on': at(4) } },
   { ws: 'apps/tensor', expect: { 'checks-on': at(31) }, minutes: 0.5 },
   { ws: 'apps/typed', expect: { 'checks-off': at(35) } },

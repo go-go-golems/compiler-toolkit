@@ -36,7 +36,7 @@ test('the libc programs on the native engine', { skip }, async t => {
         const file = join(dir, p);
         const r = compileProgram([{ path: file, text: readFileSync(file, 'utf8') }], { resolve: fileResolver([], { hosted: true }), libc: libcSources() });
         const so = join(work, p.replace(/\.c$/, '.so'));
-        compileNative(r.bytes, so);
+        compileNative(r.program, so);
         const root = mkdtempSync(join(work, 'root-'));
         const res = runNative(host, so, testArgs(file), { stdin: testStdin(file), dir: root });
         assert.equal(res.signal, null);
@@ -45,7 +45,7 @@ test('the libc programs on the native engine', { skip }, async t => {
     await t.test('a trap exits with 134 and says so on stderr', () => {
       const r = compileProgram([{ path: 'trap.c', text: 'int main(void) { volatile int z = 0; return 1 / z; }' }], { resolve: fileResolver([], { hosted: true }), libc: libcSources() });
       const so = join(work, 'trap.so');
-      compileNative(r.bytes, so);
+      compileNative(r.program, so);
       const res = runNative(host, so, ['trap']);
       assert.deepEqual([res.code, res.stdout, res.stderr], [134, '', 'wasm trap: integer divide by zero\n']);
     });

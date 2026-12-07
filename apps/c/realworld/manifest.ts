@@ -10,8 +10,9 @@ import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ENGINES = ['interp', 'native', 'rv32emu'] as const;
-/** the engines a campaign runs unless told otherwise */
-export const DEFAULT_ENGINES: Engine[] = [...ENGINES];
+/** the engines a campaign runs unless told otherwise: native only (the user, 2026-12-07: "native only by default"; the
+ * interpreter and the RV32 emulator are the slow engines, run when asked for with --engines) */
+export const DEFAULT_ENGINES: Engine[] = ['native'];
 export type Engine = (typeof ENGINES)[number];
 
 /** a downloaded archive: where it comes from and its sha256 (an archive with another hash is refused) */
@@ -76,6 +77,8 @@ export interface ProgramSpec {
   defines?: Record<string, string>;
   /** clang's extra flags for the reference build */
   refFlags?: string[];
+  /** how the authors mean the code to be compiled, after the manifest's (-fwrapv, -fwrapv-pointer: build.ts) */
+  flags?: string[];
   stackSize?: number;
   runs: RunSpec[];
   /** the program's timed workload (tools/bench, programs.ts): built again with `defines`, run with the run's fields */
@@ -92,6 +95,8 @@ export interface Workload extends Omit<RunSpec, 'name' | 'engines'> {
 /** a change we make so that the project builds, and why (a define that avoids a refused feature, say) */
 export interface Workaround {
   define?: string;
+  /** a flag of `flags` */
+  flag?: string;
   what: string;
   why: string;
 }
@@ -110,6 +115,12 @@ export interface Manifest {
   include?: string[];
   defines?: Record<string, string>;
   refFlags?: string[];
+  /**
+   * how the authors mean the code to be compiled: -fwrapv (QuickJS's Makefile builds with it; Embench's random numbers
+   * overflow a 32-bit long), -fwrapv-pointer (CoreMark steps a pointer past its block); build.ts maps them to ctk-c's
+   * options and clang's flags
+   */
+  flags?: string[];
   programs: ProgramSpec[];
   workarounds?: Workaround[];
   notes?: string[];

@@ -20,7 +20,7 @@ import { report } from '../realworld/report.ts';
 import { classifyCompileError } from '../realworld/classify.ts';
 import { judge, runTask } from '../realworld/run.ts';
 import type { Project } from '../realworld/manifest.ts';
-import { compileProgram } from '../src/index.ts';
+import { compileProgram, writeProgram } from '../src/index.ts';
 import { fileResolver, libcSources } from '../src/resolve.ts';
 
 const here = join(dirname(fileURLToPath(import.meta.url)), 'realworld');
@@ -160,13 +160,31 @@ test('the campaign on the tiny project: fetch, build, runs on the engines, judge
   }
 });
 
+test("the interpreter's UBError is its own class: undefined behaviour", async () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'ctk-c-realworld-ub-'));
+  try {
+    // Embench's rand_beebs with a 32-bit long: the signed product overflows (an nsw multiplication), and its result is stored
+    const src = 'static long seed = 12345;\nint main(void) { seed = (seed * 1103515245L + 12345) & 0x7fffffff; return 0; }\n';
+    const module = join(tmp, 'ub.mid');
+    writeProgram(module, compileProgram([{ path: join(tmp, 'ub.c'), text: src }], { resolve: fileResolver([tmp], { hosted: true }), libc: libcSources() }).program);
+    const p = { m: {}, ours: tmp, extract: tmp, src: tmp } as unknown as Project;
+    const run = { name: 'ub', check: { exit: 0 } };
+    const raw = await runTask({ p, program: 'ub', run, engine: 'interp', module, dir: join(tmp, 'run') });
+    const v = judge(run, raw, join(tmp, 'run'), null);
+    assert.equal(v.class, 'undefined behaviour', raw.stderr.toString());
+    assert.match(v.detail!, /^UBError: i32\.store: operand 1 is poison/);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test('rv32Steps: the RV32 emulator stops a run after the given number of instructions', async () => {
   const tmp = mkdtempSync(join(tmpdir(), 'ctk-c-realworld-steps-'));
   try {
     // 100,000 iterations of a loop: far more than 1,000 instructions, far fewer than the default 2e9
     const src = 'int main(void) { volatile unsigned s = 0; for (unsigned i = 0; i < 100000; i++) s += i; return s == 704982704u ? 0 : 1; }\n';
-    const module = join(tmp, 'steps.wasm');
-    writeFileSync(module, compileProgram([{ path: join(tmp, 'steps.c'), text: src }], { resolve: fileResolver([tmp], { hosted: true }), libc: libcSources() }).bytes);
+    const module = join(tmp, 'steps.mid');
+    writeProgram(module, compileProgram([{ path: join(tmp, 'steps.c'), text: src }], { resolve: fileResolver([tmp], { hosted: true }), libc: libcSources() }).program);
     const p = { m: {}, ours: tmp, extract: tmp, src: tmp } as unknown as Project;
     const task = (rv32Steps?: number) => ({ p, program: 'steps', run: { name: 'steps', check: { exit: 0 }, rv32Steps }, engine: 'rv32emu' as const, module, dir: join(tmp, `run-${rv32Steps ?? 'default'}`) });
     const limited = await runTask(task(1000));

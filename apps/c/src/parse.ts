@@ -454,6 +454,7 @@ class Parser {
       if (!tag) fail(this.at(), `expected '{' or a tag after '${union ? 'union' : 'struct'}'`);
       return { k: 'struct', union, tag, members: null, attrs, pos };
     }
+    const pack = this.peek().pack;
     this.expect('{');
     const members: MemberDecl[] = [];
     while (!this.accept('}')) {
@@ -481,7 +482,7 @@ class Parser {
       members.push({ spec, decls, pos: mpos });
     }
     attrs.push(...this.attributes());
-    return { k: 'struct', union, tag, members, attrs, pos };
+    return { k: 'struct', union, tag, members, attrs, pos, ...(pack !== undefined ? { pack } : {}) };
   }
 
   enumSpec(): TypeSpec {

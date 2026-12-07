@@ -1,0 +1,80 @@
+// The interpreter's stack objects across calls (facts.ts): a frame that has returned leaves its slots' memory to the
+// next call, and `inbounds` must then be checked against the new slots only (CTK-015 phase 3 found a returned frame's
+// slots still listed above the stack pointer, where a later, shallower call's slot overlapped them).
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { tk } from '@go-go-golems/compiler-toolkit';
+import type { AnyBuilder } from '@go-go-golems/compiler-toolkit';
+import { Mid, UBError } from '@go-go-golems/ctk-mid';
+import type { MidGlobal, MidRuntime } from '@go-go-golems/ctk-mid';
+
+/** one page of memory, global 0 the stack pointer */
+function runtime(): MidRuntime {
+  const buf = new ArrayBuffer(65536);
+  const u8 = new Uint8Array(buf),
+    dv = new DataView(buf);
+  const globals: MidGlobal[] = [{ value: 32768 }];
+  const fail = () => {
+    throw new Error('not in this test');
+  };
+  return {
+    mem0: () => ({ u8, dv, size: buf.byteLength, pages: 1, grow: () => -1, fill: fail, copyWithin: fail }),
+    strictBounds: false,
+    globals,
+    stackPointer: globals[0],
+    tables: [],
+    funcs: [],
+    call: fail,
+    callIndirect: fail,
+    memoryInit: fail,
+    dataDrop: fail,
+    tableInit: fail,
+    elemDrop: fail,
+    tableCopy: fail,
+  };
+}
+
+test("a returned frame's slots are gone when a later call's slot takes their memory", () => {
+  const mod = Mid.module();
+  // deep(): two 16-byte slots, written, given back
+  const deep = mod.fn('deep', [], b0 => {
+    const b = b0 as unknown as AnyBuilder;
+    const fp = b['frame.enter']();
+    for (const s of [b['stack.slot'](fp, { size: 16, align: 16 }), b['stack.slot'](fp, { size: 16, align: 16 })])
+      b['i32.store'](s, b['i32.const'](1), { offset: 0, align: 2 });
+    b['frame.leave'](fp);
+    b.ret();
+  });
+  // big(k): a 64-byte slot; p = slot + 32, then p + k, both inbounds, and a load there
+  const big = mod.fn('big', [null], (b0, k) => {
+    const b = b0 as unknown as AnyBuilder;
+    const fp = b['frame.enter']();
+    const s = b['stack.slot'](fp, { size: 64, align: 16 });
+    const p = b['ptr.add'](s, b['i32.const'](32), { inbounds: true });
+    const q = b['ptr.add'](p, k, { inbounds: true });
+    const v = b['i32.load'](q, { offset: 0, align: 2 });
+    b['frame.leave'](fp);
+    b.ret(v);
+  });
+  Object.assign(deep.meta, { index: 0, params: [], results: [] });
+  Object.assign(big.meta, { index: 1, params: ['i32'], results: ['i32'] });
+  Object.assign(mod.meta, {
+    fnNames: ['deep', 'big'],
+    funcTypes: [{ params: [], results: [] }, { params: ['i32'], results: ['i32'] }],
+    types: [],
+    imports: 0,
+    globals: [{ type: 'i32', mutable: true }],
+    tables: [],
+    stackPointer: 0,
+  });
+  mod.apply(tk.std.verifySSA);
+  const ctx = runtime();
+  // deep() as if called from a frame 32 bytes down: its slots are [32720, 32736) and [32704, 32720)
+  ctx.stackPointer!.value = 32768 - 32;
+  mod.run('deep', [], ctx);
+  ctx.stackPointer!.value = 32768;
+  // big's slot is [32704, 32768): p = 32736, the end of deep's first slot; p + 8 is in big's slot
+  assert.deepEqual(mod.run('big', [8], ctx), [0]);
+  assert.throws(() => mod.run('big', [40], ctx), UBError, 'p + 40 is past the end of the 64-byte slot');
+});

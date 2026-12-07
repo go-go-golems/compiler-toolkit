@@ -1,4 +1,4 @@
-// The numeric semantics the wasm IR's eval lambdas use: NaN payloads kept by the bit operations, the canonical NaN
+// The numeric semantics mid's eval lambdas use: NaN payloads kept by the bit operations, the canonical NaN
 // from arithmetic, i64 as BigInt, conversions rounded once, traps.
 
 import { test } from 'node:test';

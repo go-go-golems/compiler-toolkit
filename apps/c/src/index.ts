@@ -1,6 +1,7 @@
-// index.ts — ctk-c's API: C source text in, a wasm module out, and every stage on the way for whoever wants to look
-// at one (the CLI's print flags, the tests). Nothing here touches node: where files come from is the caller's
-// business (`resolve`, for #include), so the compiler can run anywhere the toolkit does.
+// index.ts — ctk-c's API: C source text in, a program in mid out (lower.ts: the module description and its functions
+// in mid's SSA IR, which apps/wasm's interpreter runs and its backends compile), and every stage on the way for whoever
+// wants to look at one (the CLI's print flags, the tests). Nothing here touches node: where files come from is the
+// caller's business (`resolve`, for #include), so the compiler can run anywhere the toolkit does.
 
 import { preprocess, preprocessedText } from './pp.ts';
 import type { IncludeResolver } from './pp.ts';
@@ -8,18 +9,15 @@ import { parse } from './parse.ts';
 import type { External } from './ast.ts';
 import { analyze } from './sema.ts';
 import type { TUnit } from './tast.ts';
-import { codegen } from './codegen.ts';
-import type { ModuleOut } from './codegen.ts';
-import { checkTree, optimize } from './opt.ts';
-import type { PassOptions } from './opt.ts';
-import { emitModule } from './emit.ts';
-import type { EmittedFunc } from './emit.ts';
-import { encode } from './encode.ts';
+import { DATA_BASE, lower } from './lower.ts';
+import type { Lowered } from './lower.ts';
 import type { Token } from './lex.ts';
 import { link } from './link.ts';
 import type { LinkInput } from './link.ts';
-import { validate } from '@go-go-golems/ctk-wasm';
-import type { WasmModule } from '@go-go-golems/ctk-mid';
+import { tk } from '@go-go-golems/compiler-toolkit';
+import { optimizeMid, removeDeadFunctions, verifyMid } from '@go-go-golems/ctk-mid';
+import { emitWasmModule, encode } from '@go-go-golems/ctk-wasm';
+import type { MidProgram } from './lower.ts';
 
 import { CError } from './diag.ts';
 export { CError } from './diag.ts';
@@ -27,12 +25,9 @@ export type { IncludeResolver } from './pp.ts';
 export { decodeSource, preprocess, preprocessedText } from './pp.ts';
 export { parse } from './parse.ts';
 export { analyze } from './sema.ts';
-export { codegen } from './codegen.ts';
-export { emitModule } from './emit.ts';
-export { encode } from './encode.ts';
-export { optimize } from './opt.ts';
-export type { PassOptions } from './opt.ts';
-export { printTree } from './wir.ts';
+export { lower } from './lower.ts';
+export type { Lowered, MidProgram } from './lower.ts';
+export { readProgram, writeProgram } from './midfile.ts';
 export { link } from './link.ts';
 export type { Program } from './link.ts';
 
@@ -42,15 +37,20 @@ export interface CompileOptions {
   /** -D NAME=VALUE ('' for an empty definition) */
   defines?: Record<string, string>;
   undefs?: string[];
-  /** 0: no tree optimization; 1 (the default): constant folding and peepholes */
-  opt?: 0 | 1;
-  /** the passes after the tree optimizer's fixpoint (opt.ts PassOptions; each on by default with opt 1) */
-  passes?: PassOptions;
-  /** compile every function with the basic-block (goto) scheme */
-  gotoAll?: boolean;
-  /** check the trees' invariants after codegen and after each pass, and validate the module (apps/wasm's validator) */
+  /** check the IR after lowering: tk.std.verifySSA (dominance, block parameters' arity) and mid's verifyMid (types,
+     frames, facts) */
   check?: boolean;
   stackSize?: number;
+  /** -fwrapv: signed arithmetic wraps (no `nsw` on it); off by default, as in GCC and clang */
+  wrapv?: boolean;
+  /** -fwrapv-pointer: pointer arithmetic wraps (no `inbounds` on it); off by default, as in GCC */
+  wrapvPointer?: boolean;
+  /** mid's optimizer (@go-go-golems/ctk-mid's optimizeMid) on the lowered program: default on; false is -O0 */
+  optimize?: boolean;
+  /** for bisecting a miscompile: the optimizer's passes to leave out (`gvn`, `licm`, …; optimizeMid's `skip`) */
+  optimizeSkip?: string[];
+  /** for bisecting a miscompile: run the per-function passes only on the functions lo..hi-1 (optimizeMid's `functions`) */
+  optimizeFunctions?: [number, number];
   /**
    * the C library's sources, compiled and linked with the program (hosted: `__STDC_HOSTED__` is 1, an undefined
    * function is an error, a program with `main` is a WASI command whose `_start` is in the library's `crt1.c`).
@@ -71,16 +71,33 @@ export interface CompileResult {
   files: Map<string, string>;
   ast: External[];
   unit: TUnit;
-  out: ModuleOut;
-  module: WasmModule;
-  funcs: EmittedFunc[];
-  bytes: Uint8Array;
+  /** the program: its module description and its functions in mid */
+  program: Lowered;
   warnings: string[];
+}
+
+/**
+ * A program as a Wasm binary: its mid through apps/wasm's Wasm emitter (legalization, then the structurizer: design
+ * §5.1) into the module description, encoded. The program is not changed (its functions are copied first).
+ */
+export function wasmBinary(p: MidProgram): Uint8Array {
+  return encode(emitWasmModule(p.module, p.ir.clone()).module);
 }
 
 /** compile one translation unit (and the C library, if opts.libc); throws CError (with file:line:col) on the first error */
 export function compile(source: string, path: string, opts: CompileOptions = {}): CompileResult {
   return compileProgram([{ path, text: source }], opts);
+}
+
+/** the optimizer's bisection options from environment variables, for node entry points to pass on (the CLI, the
+ * real-world harness, the corpora; CTK-015's script 19): CTK_OPT_SKIP=gvn,licm and CTK_OPT_FUNCS=lo-hi. The compiler
+ * itself reads no environment, so it runs where there is no `process` (PR #16 review). */
+export function optimizerBisection(env: Record<string, string | undefined>): Pick<CompileOptions, 'optimizeSkip' | 'optimizeFunctions'> {
+  const funcs = env['CTK_OPT_FUNCS']?.split('-').map(Number);
+  return {
+    optimizeSkip: env['CTK_OPT_SKIP']?.split(','),
+    optimizeFunctions: funcs?.length === 2 && funcs.every(Number.isInteger) ? [funcs[0]!, funcs[1]!] : undefined,
+  };
 }
 
 /** one translation unit through the front end: preprocessed, parsed and analyzed */
@@ -129,14 +146,18 @@ export function compileProgram(inputs: SourceFile[], opts: CompileOptions = {}):
   const prog = link(parts);
   const sources = new Map<string, string[]>();
   for (const [p, text] of files) sources.set(p, text.split('\n'));
-  const out = codegen(prog, { gotoAll: opts.gotoAll, stackSize: opts.stackSize, sources, exportMain: !hosted, allowUndefined: !hosted });
-  if (opts.check) for (const f of out.funcs) checkTree(f.root, `${f.name} after codegen`);
-  if ((opts.opt ?? 1) > 0) optimize(out, { check: opts.check, passes: opts.passes });
-  const { module, funcs } = emitModule(out);
-  if (opts.check) validate(module);
-  const bytes = encode(module);
+  const program = lower(prog, { stackSize: opts.stackSize, wrapv: opts.wrapv, wrapvPointer: opts.wrapvPointer, sources, exportMain: !hosted, allowUndefined: !hosted });
+  if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
+  if (opts.optimize !== false) {
+    // C makes an access outside every object undefined, so an unused load may go; no object lies below the static
+    // data (the stack and the heap are above it)
+    optimizeMid(program.ir, { memoryUB: true, lowestObject: DATA_BASE, skip: opts.optimizeSkip, functions: opts.optimizeFunctions });
+    // the functions every call of which was inlined, and the others nothing reaches
+    removeDeadFunctions(program.module, program.ir);
+    if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
+  }
   const first = users[0];
-  return { tokens: first.tokens, files, ast: first.ast, unit: first.unit, out, module, funcs, bytes, warnings: users.flatMap(u => u.unit.warnings) };
+  return { tokens: first.tokens, files, ast: first.ast, unit: first.unit, program, warnings: users.flatMap(u => u.unit.warnings) };
 }
 
 /** just the preprocessor's output, as text (-E) */

@@ -21,8 +21,10 @@
  },
  "refFlags": [
   "-O2",
-  "-fwrapv",
   "-Wno-error=implicit-function-declaration"
+ ],
+ "flags": [
+  "-fwrapv"
  ],
  "programs": [
   {

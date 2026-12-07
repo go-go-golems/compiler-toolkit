@@ -1,7 +1,11 @@
-// legalize.ts — IR-to-IR passes on the wasm IR that a backend may ask for before selection. Each keeps the IR
+// legalize.ts — IR-to-IR passes on mid that a target asks for before selection or emission. Each keeps the IR
 // executable (every op it adds has an eval), so the reference interpreter runs the legalized module and the spec suite
 // checks the pass (apps/wasm: `npm run spec -- --legalize bounds`).
 //
+//   mid      mid → the Wasm subset the backends select from and the Wasm emitter writes (design §6): `ptr` becomes
+//            i32, `global.addr` and `func.addr` constants (a static object's address in the offset of an access at an
+//            `inbounds` index into it), frames `__stack_pointer` arithmetic with each frame laid out from the slots
+//            that remain, and facts are dropped. A translated module is in the subset already.
 //   bounds   an explicit `mem.check` before every load and store, for targets without a guard region (RV32 always,
 //            x86-64's `ours-checked` build). The access itself is unchanged: on x86-64 the guard region stays. The
 //            module is marked `meta.boundsChecked`: the interpreter then runs its accesses in strict mode (an access
@@ -13,8 +17,10 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { accessWidth } from './ir.ts';
-import type { WasmIR } from './ir.ts';
+import { ARG_TYPE, accessWidth } from './ir.ts';
+import type { MidIR, MidType } from './ir.ts';
+import { NUMERIC_FACTS } from './facts.ts';
+import { LOADS, STORES } from './opcodes.ts';
 import { checkOpt } from './opt/checks.ts';
 import { unrollLoops } from './opt/unroll.ts';
 import { vectorizeLoops } from './opt/vectorize.ts';
@@ -33,8 +39,152 @@ export const boundsChecks = tk
     }
   });
 
+/** the shadow stack keeps 16-byte alignment (the wasm32 C ABI) */
+const STACK_ALIGN = 16;
+const alignUp = (n: number, a: number): number => Math.ceil(n / a) * a;
+const LOAD_KINDS: ReadonlySet<string> = new Set(LOADS);
+const STORE_KINDS: ReadonlySet<string> = new Set(STORES);
+const legalType = (t: MidType): MidType => (t === 'ptr' ? 'i32' : t);
+const legalTy = (ty: string): string => ty.split(',').map(t => legalType(t as MidType)).join(',');
+
+/**
+ * Lay out the frame of `enter` (a frame.enter) and replace it by `__stack_pointer` arithmetic (global `sp`): the
+ * slots that remain, by falling alignment, at offsets from the frame pointer fp = sp - size, the size rounded up to
+ * the stack's alignment (fp realigned when a slot needs more); frame.leave restores sp. A frame without slots touches
+ * nothing.
+ */
+function layoutFrame(fn: any, enter: AnyValue, sp: number): void {
+  const slots: AnyValue[] = [];
+  const leaves: AnyValue[] = [];
+  for (const u of new Set<AnyValue>(enter.uses)) {
+    if (u.kind === 'stack.slot') {
+      if (u.uses.length) slots.push(u);
+      else u.erase();
+    } else if (u.kind === 'frame.leave') leaves.push(u);
+    else throw new Error(`legalize-mid: ${fn.name}: ${u.ref} (${u.kind}) uses the frame ${enter.ref}`);
+  }
+  slots.sort((a, b) => b.attrs.align - a.attrs.align);
+  const offsets = new Map<AnyValue, number>();
+  let size = 0,
+    align = STACK_ALIGN;
+  for (const s of slots) {
+    size = alignUp(size, s.attrs.align);
+    offsets.set(s, size);
+    size += s.attrs.size;
+    align = Math.max(align, s.attrs.align);
+  }
+  size = alignUp(size, STACK_ALIGN);
+  const b = fn.builder(enter) as AnyBuilder;
+  const sp0 = b['global.get']({ global: sp, ty: 'i32' });
+  let fp = sp0;
+  if (size) {
+    fp = b['i32.sub'](sp0, b['i32.const'](size));
+    if (align > STACK_ALIGN) fp = b['i32.and'](fp, b['i32.const'](-align));
+    b['global.set'](fp, sp);
+  }
+  for (const s of slots) {
+    const off = offsets.get(s)!;
+    if (off) s.replaceWith((c: AnyBuilder) => c['i32.add'](fp, c['i32.const'](off)));
+    else s.replaceWith(fp);
+  }
+  for (const l of leaves) {
+    if (size) {
+      const c = fn.builder(l) as AnyBuilder;
+      c['global.set'](align > STACK_ALIGN ? sp0 : c['i32.add'](fp, c['i32.const'](size)), sp);
+    }
+    l.erase();
+  }
+  enter.erase();
+}
+
+/** mid → the Wasm subset (the header): pointers, symbols, frames and facts */
+export const legalizeMid = tk
+  .pass('legalize-mid')
+  .about('mid to the Wasm subset: ptr to i32, symbols to constants, frames to __stack_pointer arithmetic, facts dropped')
+  .run(fn => {
+    const f = fn as any;
+    const enters = (f.values() as AnyValue[]).filter(v => v.is('frame.enter'));
+    if (enters.length) {
+      const sp = f.module?.meta.stackPointer;
+      if (sp === undefined) throw new Error(`legalize-mid: ${f.name} has a frame, but the module no meta.stackPointer`);
+      for (const e of enters) layoutFrame(f, e, sp);
+    }
+    // an access to a static object at an index, `ptr.add(global.addr, x) {inbounds}` (or a chain of such sums, a row
+    // and a column): every sum stays in the object, so x (the indices' sum) is in 0..size and does not wrap, and the
+    // object's address joins the access's offset with x the address (Wasm's memarg, which the backends fold into the
+    // instruction)
+    // An access at the object's address itself reads address 0 with the object's address in its offset, a zero
+    // shared by the block's accesses (main's form, and clang's: one register cleared instead of one address loaded
+    // per access, statemate's flags).
+    const chains: AnyValue[] = [];
+    const zeros = new Map<unknown, AnyValue>();
+    const sums = new Map<unknown, Map<string, AnyValue>>();
+    for (const u of f.values() as AnyValue[]) {
+      if (!LOAD_KINDS.has(u.kind) && !STORE_KINDS.has(u.kind)) continue;
+      let p = u.args[0] as AnyValue;
+      if (p.kind === 'global.addr') {
+        const off = (u.attrs.offset as number) + (p.attrs.addr >>> 0);
+        if (off > 0xffffffff) continue;
+        let z = zeros.get(u.block);
+        if (!z) zeros.set(u.block, (z = (f.builder(u) as AnyBuilder)['i32.const'](0)));
+        u.setArg(0, z!);
+        u.setAttr('offset', off);
+        continue;
+      }
+      const idx: AnyValue[] = [];
+      while (p.kind === 'ptr.add' && p.attrs.inbounds) {
+        chains.push(p);
+        idx.push(p.args[1] as AnyValue);
+        p = p.args[0] as AnyValue;
+      }
+      if (p.kind !== 'global.addr' || !idx.length) continue;
+      const off = (u.attrs.offset as number) + (p.attrs.addr >>> 0);
+      if (off > 0xffffffff) continue;
+      // one sum per block and indices: a load and the store back to it share their address (matmul's C[i][j] += …)
+      const key = idx.map(x => x.id).join(',');
+      let sum = sums.get(u.block)?.get(key);
+      if (!sum) {
+        const b = f.builder(u) as AnyBuilder;
+        sum = idx.reduceRight((s: AnyValue | null, x) => (s ? b['i32.add'](s, x) : x), null)!;
+        if (!sums.has(u.block)) sums.set(u.block, new Map());
+        sums.get(u.block)!.set(key, sum);
+      }
+      u.setArg(0, sum);
+      u.setAttr('offset', off);
+    }
+    for (let again = true; again; ) {
+      again = false;
+      for (const p of chains)
+        if (!p.erased && !p.uses.length) {
+          p.erase();
+          again = true;
+        }
+    }
+    for (const v of f.values() as AnyValue[]) {
+      const k = v.kind,
+        a = v.attrs;
+      if (k === 'ptr.add') v.replaceWith((b: AnyBuilder) => b['i32.add'](v.args[0], v.args[1]));
+      else if (k === 'ptr.fromint' || k === 'ptr.toint') v.replaceWith(v.args[0]);
+      else if (k === 'global.addr') v.replaceWith((b: AnyBuilder) => b['i32.const'](a.addr | 0));
+      else if (k === 'func.addr') v.replaceWith((b: AnyBuilder) => b['i32.const'](a.index));
+      else if (NUMERIC_FACTS.has(k) && (a.nsw || a.nuw || a.exact)) v.replaceWith((b: AnyBuilder) => b[k](...v.args));
+      else if (LOAD_KINDS.has(k) && (a.volatile || a.nontrap))
+        v.replaceWith((b: AnyBuilder) => b[k](v.args[0], { offset: a.offset, align: a.align }));
+      else if (STORE_KINDS.has(k) && a.volatile) {
+        (f.builder(v) as AnyBuilder)[k](v.args[0], v.args[1], { offset: a.offset, align: a.align });
+        v.erase();
+      } else if ((k === 'call' || k === 'call_indirect' || k === 'proj') && a.ty.split(',').includes('ptr'))
+        v.replaceWith((b: AnyBuilder) => b[k](...v.args, { ...a, ty: legalTy(a.ty) }));
+      else if (k === 'arg' && ARG_TYPE.get(v) === 'ptr') ARG_TYPE.set(v, 'i32');
+    }
+    if (f.meta.params) f.meta.params = f.meta.params.map(legalType);
+    if (f.meta.results) f.meta.results = f.meta.results.map(legalType);
+    delete f.meta.paramFacts;
+  });
+
 /** the legalizations, by the name the command lines use */
-export const LEGALIZATIONS: Record<string, (ir: ModuleOf<WasmIR>) => void> = {
+export const LEGALIZATIONS: Record<string, (ir: ModuleOf<MidIR>) => void> = {
+  mid: ir => void ir.apply(legalizeMid),
   bounds: ir => void ir.apply(boundsChecks),
   checks: ir => void ir.apply(checkOpt),
   unroll: ir => void ir.apply(unrollLoops),

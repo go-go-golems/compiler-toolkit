@@ -9,7 +9,8 @@
 // them: an absolute path, or a `..` that would leave the directory the path starts from, is refused with
 // ENOTCAPABLE, so a program sees nothing but the MemFS. Without a MemFS there is no preopened directory.
 
-import { compile as compileWasm, hostFunc, instantiate } from '@go-go-golems/ctk-wasm';
+import { hostFunc, instantiate } from '@go-go-golems/ctk-wasm';
+import type { MidProgram } from './lower.ts';
 import { Trap } from '@go-go-golems/ctk-mid';
 import type { FuncType, ValType } from '@go-go-golems/ctk-mid';
 import type { Extern, Instance } from '@go-go-golems/ctk-wasm';
@@ -666,7 +667,7 @@ export interface WasiResult {
 }
 
 /** run a WASI command (a module exporting `_start`) on apps/wasm's interpreter */
-export function runWasi(bytes: Uint8Array, opts: WasiOptions = {}): WasiResult {
+export function runWasi(prog: MidProgram, opts: WasiOptions = {}): WasiResult {
   let stdout = '';
   let stderr = '';
   const latin1 = (b: Uint8Array) => {
@@ -683,7 +684,7 @@ export function runWasi(bytes: Uint8Array, opts: WasiOptions = {}): WasiResult {
         else stderr += latin1(b);
       }),
   });
-  const c = compileWasm(bytes);
+  const c = { module: prog.module, ir: prog.ir, features: prog.features };
   const inst = instantiate(c, (module: string, name: string): Extern | undefined => {
     const h = module === 'wasi_snapshot_preview1' ? host.funcs[name] : undefined;
     return h ? { kind: 'func', value: hostFunc(h.type, h.f) } : undefined;

@@ -22,6 +22,8 @@ export interface Token {
   hide: Set<string> | null;
   /** an identifier that must not be expanded again (it was not expanded when it could have been) */
   noexpand?: boolean;
+  /** the `#pragma pack` value in effect where the token was read (absent: none, the natural alignments) */
+  pack?: number;
 }
 
 const PUNCTS = [

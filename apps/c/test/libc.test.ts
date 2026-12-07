@@ -23,7 +23,7 @@ for (const p of programs) {
   test(p, () => {
     assert.ok(existsSync(expFile), `${p} has no .expected file`);
     const r = compileProgram([{ path: file, text: readFileSync(file, 'utf8') }], { resolve: fileResolver([], { hosted: true }), libc: libcSources() });
-    const res = runWasi(r.bytes, { args: testArgs(file), stdin: testStdin(file), fs: memFS() });
+    const res = runWasi(r.program, { args: testArgs(file), stdin: testStdin(file), fs: memFS() });
     assert.equal(formatRun(res.stdout, res.stderr, res.code), readFileSync(expFile, 'latin1'));
   });
 }

@@ -1,5 +1,5 @@
-// The compiler's pieces: the encoder round-trips through apps/wasm's decoder, errors carry positions, provenance
-// leads from instructions back to C lines, and the folding pass computes with wasm's semantics.
+// The compiler's pieces: every test program lowers to SSA that tk.std.verifySSA accepts, errors carry positions,
+// provenance leads from mid's values back to C lines, goto is a jump (no dispatch), and a dense switch is a jump table.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,26 +9,31 @@ import { fileURLToPath } from 'node:url';
 import { compile, CError, decodeSource } from '../src/index.ts';
 import { fileResolver } from '../src/resolve.ts';
 import { run } from '../src/host.ts';
-import { decode, validate } from '@go-go-golems/ctk-wasm';
-import { MAX_HOISTS } from '../src/licm.ts';
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), 'programs');
 const c = (src: string, opts = {}) => compile(src, 't.c', { resolve: fileResolver([]), ...opts });
-const strip = (x: unknown): unknown =>
-  JSON.parse(JSON.stringify(x, (k, v) => (k === 'at' || k === 'customs' ? undefined : typeof v === 'bigint' ? `${v}n` : v instanceof Map ? [...v] : v instanceof Uint8Array ? [...v] : v)));
 
-test('the encoder round-trips through the decoder (every test program)', () => {
+test('every test program lowers to valid SSA (tk.std.verifySSA)', () => {
   for (const p of readdirSync(dir).filter(f => f.endsWith('.c'))) {
     const file = join(dir, p);
-    const r = compile(readFileSync(file, 'utf8'), file, { resolve: fileResolver([]) });
-    const back = decode(r.bytes);
-    validate(back);
-    assert.deepEqual(strip(back), strip(r.module), p);
+    compile(readFileSync(file, 'utf8'), file, { resolve: fileResolver([]), check: true });
   }
 });
 
+test('the compiler runs without node: no `process` global (PR #16 review)', () => {
+  const saved = Object.getOwnPropertyDescriptor(globalThis, 'process')!;
+  Object.defineProperty(globalThis, 'process', { value: undefined, configurable: true, writable: true });
+  let r: ReturnType<typeof c>;
+  try {
+    r = c('int main(void) { return 7; }');
+  } finally {
+    Object.defineProperty(globalThis, 'process', saved);
+  }
+  assert.equal(run(r.program).code, 7);
+});
+
 test('int main(void) { return 42; }', () => {
-  assert.equal(run(c('int main(void) { return 42; }').bytes).code, 42);
+  assert.equal(run(c('int main(void) { return 42; }').program).code, 42);
 });
 
 test('errors have file:line:col', () => {
@@ -66,7 +71,7 @@ test("old-style definitions (C11 6.9.1) and C89's implicit int", () => {
       'static int g(c, x, p) char c; float x; char *p; { return c + (int)(x * 10) + p[0]; }\n' +
       'main() { static n; register i; for (i = 0; i < 3; i++) n += f(i, 10); return n + g(300, 2.5, "A"); }',
   );
-  assert.equal(run(r.bytes).code, 33 + 44 + 25 + 65);
+  assert.equal(run(r.program).code, 33 + 44 + 25 + 65);
   assert.ok(r.warnings.some(w => /t\.c:1:1: warning: type specifier missing, defaults to 'int'/.test(w)), r.warnings.join('\n'));
 });
 
@@ -87,7 +92,7 @@ test('GCC extensions: [[…]] attributes, implicit int after attributes, mode, _
         && __builtin_classify_type(s) == 12 && __builtin_classify_type(A) == 1 + 0 * twice(1)
         ? twice(three()) : 99;
     }`);
-  assert.equal(run(r.bytes).code, 6);
+  assert.equal(run(r.program).code, 6);
   assert.throws(() => c('typedef float F __attribute__((mode(SF)));'), /mode\(SF\)\)\) is not supported/);
   assert.throws(() => c('int a; extern int b __attribute__((alias("a")));'), /__attribute__\(\(alias\)\) is not supported/);
 });
@@ -97,38 +102,66 @@ test("packed bit-fields across a boundary of their type sit in an unaligned unit
   const r1 = c(`struct __attribute__((packed)) S { unsigned a : 28; unsigned b : 12; } s;
     int main(void) { s.a = 0xabcdef1; s.b = 0x9a5; s.b += 1; s.a ^= 1;
       return sizeof(struct S) == 5 && s.a == 0xabcdef0 && s.b == 0x9a6 ? 7 : 99; }`);
-  assert.equal(run(r1.bytes).code, 7);
+  assert.equal(run(r1.program).code, 7);
   const r0 = c(`struct __attribute__((packed)) T { unsigned char a : 4; unsigned char b : 6; } t;
     int main(void) { t.a = 0xf; t.b = 0x2a; t.b += 0x11; return sizeof(struct T) == 2 && t.a == 0xf && t.b == 0x3b ? 7 : 99; }`);
-  assert.equal(run(r0.bytes).code, 7);
+  assert.equal(run(r0.program).code, 7);
   // an unsigned (4-byte) 16-bit field at bit 4 spans bytes 0..2; the 4-byte unit that would end at its last byte starts
   // before the struct, so it starts at byte 0; as an unsigned short (2-byte unit) it cannot fit at any byte and is refused
   const r2 = c(`struct __attribute__((packed)) U { unsigned char x : 4; unsigned y : 16; unsigned char z : 4; } u = { 5, 0xbeef, 3 };
     int main(void) { u.y ^= 0x0101;
       return sizeof(struct U) == 3 && u.x == 5 && u.y == 0xbfee && u.z == 3 ? 7 : 99; }`);
-  assert.equal(run(r2.bytes).code, 7);
+  assert.equal(run(r2.program).code, 7);
   // wider units than the type, as GCC: an unsigned short over 3 bytes (a 4-byte unit), an unsigned over 5 (8 bytes)
   const r3 = c(`struct __attribute__((packed)) V { unsigned char x : 4; unsigned short y : 16; unsigned w : 30; unsigned q : 30; } v = { 1, 0xfedc, 0x2aaaaaaa, 7 };
     int main(void) { v.y += 0x11; v.w ^= 0x3fffffff; v.q = v.q * 3 + v.y;
       return sizeof(struct V) == 10 && v.x == 1 && v.y == 0xfeed && v.w == 0x15555555 && v.q == 0xfeed + 21 ? 7 : 99; }`);
-  assert.equal(run(r3.bytes).code, 7);
+  assert.equal(run(r3.program).code, 7);
   assert.throws(() => c(`struct __attribute__((packed)) X { unsigned long long a : 4, b : 62; } x;`), /bit-field 'b' spans more than 8 bytes in a packed struct: not supported/);
   // c in byte 0, a in bits 8..27 and b in bits 28..31 of the same 4-byte unit, which also holds c
   const r = c(`struct __attribute__((packed)) P { char c; unsigned a : 20; unsigned b : 4; } p;
     int main(void) { p.c = 1; p.a = 0xabcde; p.b = 0xd;
       return sizeof(struct P) == 4 && p.a == 0xabcde && p.b == 0xd && p.c == 1 ? 7 : 99; }`);
-  assert.equal(run(r.bytes).code, 7);
+  assert.equal(run(r.program).code, 7);
+});
+
+test('#pragma pack: pack(N), push and pop, pack(), _Pragma; layouts as GCC and clang give them', () => {
+  // Csmith seed 30131: a union of a #pragma pack(1) struct and an int32 read the int through an unpacked layout
+  const r = c(`#include <stddef.h>
+    #pragma pack(push)
+    #pragma pack(1)
+    struct A { short a; long long b; };
+    struct Ab { char c; unsigned x : 3; unsigned y : 7; };
+    #pragma pack(2)
+    struct B { char a; int b; };
+    struct C { char a; long long b; };
+    #pragma pack(pop)
+    struct D { char a; int b; };
+    _Pragma("pack(push, 4)")
+    struct E { char a; long long b; };
+    _Pragma("pack(pop)")
+    #pragma pack(1)
+    #pragma pack()
+    struct F { char a; long long b; };
+    union U { struct A s; int i; } u = { { -1, 0x712194F5E97931CALL } };
+    int main(void) {
+      return sizeof(struct A) == 10 && offsetof(struct A, b) == 2 && sizeof(struct Ab) == 3
+        && sizeof(struct B) == 6 && offsetof(struct B, b) == 2 && sizeof(struct C) == 10 && offsetof(struct C, b) == 2
+        && sizeof(struct D) == 8 && offsetof(struct D, b) == 4 && sizeof(struct E) == 12 && offsetof(struct E, b) == 4
+        && sizeof(struct F) == 16 && offsetof(struct F, b) == 8 && (unsigned)u.i == 0x31caffffu;
+    }`);
+  assert.equal(run(r.program).code, 1);
 });
 
 test("'return;' in a non-void function returns 0 (C89), and the module is valid", () => {
   const r = c('int f(int x) { if (x) return; return 5; }\nint main(void) { return f(1) * 10 + f(0); }');
-  assert.equal(run(r.bytes).code, 5);
+  assert.equal(run(r.program).code, 5);
 });
 
 test('source bytes that are not UTF-8 stand for themselves in string literals (as in GCC)', () => {
   // "a", a raw 0xff byte, "b" and a valid UTF-8 "é" (two bytes): six bytes with the terminating null
   const src = new Uint8Array([...new TextEncoder().encode('const char s[] = "a'), 0xff, ...new TextEncoder().encode('b\u00e9";\nint main(void) { return sizeof s * 1000 + (unsigned char)s[1]; }')]);
-  assert.equal(run(compile(decodeSource(src), 't.c', { resolve: fileResolver([]) }).bytes).code, 6 * 1000 + 0xff);
+  assert.equal(run(compile(decodeSource(src), 't.c', { resolve: fileResolver([]) }).program).code, 6 * 1000 + 0xff);
 });
 
 test('const objects: pointers to const may change, the objects themselves may not', () => {
@@ -141,76 +174,62 @@ test('const objects: pointers to const may change, the objects themselves may no
     c(src);
 });
 
-test('provenance: instructions trace back to their C line', () => {
-  const r = c('int main(void) {\n  int x = 6;\n  return x * 7;\n}', { opt: 0 });
-  const f = r.funcs.find(f => f.name === 'main')!;
-  const mul = f.body.findIndex(i => i.op === 'i32.mul');
-  assert.ok(mul >= 0);
-  assert.match(f.locs[mul]!.where, /^t\.c:3:/);
-  assert.equal(f.locs[mul]!.text, 'return x * 7;');
+test('provenance: values trace back to their C line', () => {
+  // the lowering's output (-O0): the optimizer would fold x * 7
+  const r = c('int main(void) {\n  int x = 6;\n  return x * 7;\n}', { optimize: false });
+  const mul = r.program.ir.fn('main').values('i32.mul')[0];
+  assert.ok(mul);
+  assert.match(mul.loc!.where, /^t\.c:3:/);
+  assert.equal(mul.loc!.text, 'return x * 7;');
 });
 
-test('folding uses wasm semantics (wrapping, i64, floats) and leaves traps alone', () => {
+test('constant expressions are folded as the code computes them: an out-of-range float-to-int conversion saturates', () => {
+  // torture's 20031003-1: (int)2147483648.0f is INT_MAX, as trunc_sat gives it at run time and GCC folds it
   const r = c(`int main(void) {
+    volatile float big = 2147483648.0f; volatile double neg = -1.0, c300 = 300.0;
+    return (int)2147483648.0f == 2147483647 && (int)2147483648.0f == (int)big && (unsigned)-1.0 == (unsigned)neg
+      && (signed char)300.0 == (signed char)c300 && (long long)1e30 == 0x7fffffffffffffffLL;
+  }`);
+  assert.equal(run(r.program).code, 1);
+  // a 64-bit integer constant to float is rounded once, as f32.convert_i64 rounds: 2^60 + 2^36 + 1 is just above the
+  // halfway point between two floats, and exactly on it after a first rounding to double
+  const f = c(`int main(void) {
+    volatile unsigned long long x = 0x1000001000000001ULL; volatile long long y = -0x1000001000000001LL;
+    return ((float)0x1000001000000001ULL == (float)x) + ((float)-0x1000001000000001LL == (float)y) * 2;
+  }`);
+  assert.equal(run(f.program).code, 3);
+});
+
+test('arithmetic has wasm semantics (wrapping with -fwrapv, i64, floats), signed overflow is a UBError without it, and traps stay', () => {
+  const src = `int main(void) {
     int a = 2147483647 + 0 * 1; unsigned long long b = 0xffffffffffffffffull * 3ull;
     double d = 1.0 / 3.0;
     return (a + 1 < 0) + (b == 0xfffffffffffffffdull) + (d > 0.33);
-  }`);
-  assert.equal(run(r.bytes).code, 3);
+  }`;
+  assert.equal(run(c(src, { wrapv: true }).program).code, 3);
+  // a + 1 overflows: C leaves it undefined, the add has nsw, and the interpreter reports it where it is compared
+  const r = c(src);
+  assert.ok(r.program.ir.fn('main').values('i32.add').some(v => v.attrs.nsw));
+  assert.throws(() => run(r.program), (e: Error) => e.name === 'UBError');
   const trap = c('int z(void) { return 0; } int main(void) { return 1 / z(); }');
-  assert.throws(() => run(trap.bytes));
+  assert.throws(() => run(trap.program));
 });
 
-test('little-endian byte loads and stores become word accesses, unless the stored value reads memory', () => {
-  const ops = (src: string) => c(src).module.codes.flatMap(f => f.body.map(i => i.op));
+test('little-endian byte loads and stores of one word, through a pointer that aliases what is stored', () => {
   const le = `#include <stdint.h>
     static inline uint32_t ld(const uint8_t *p) { return p[0] | p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
     static inline void st(uint8_t *p, uint32_t v) { p[0] = v; p[1] = v >> 8; p[2] = v >> 16; p[3] = v >> 24; }
     uint8_t buf[8];
     int main(void) { st(buf + 1, 0x11223344u); return ld(buf + 1) == 0x11223344u && buf[1] == 0x44 && buf[4] == 0x11; }`;
-  const o = ops(le);
-  assert.equal(o.filter(x => x === 'i32.load8_u').length, 2, 'the word load is combined (two byte loads remain: buf[1], buf[4])');
-  assert.ok(!o.includes('i32.store8'), 'the word store is combined');
-  assert.ok(o.includes('i32.store') && o.includes('i32.load'));
-  assert.equal(run(c(le).bytes).code, 1);
-  // the value is re-read after each byte store: combining would change the result
+  assert.equal(run(c(le).program).code, 1);
+  // the value is re-read after each byte store
   const alias = `#include <stdint.h>
     uint32_t w = 0x01020304u;
     int main(void) { uint8_t *p = (uint8_t *)&w; p[0] = w; p[1] = w >> 8; p[2] = w >> 16; p[3] = w >> 24; return w == 0x01020304u; }`;
-  assert.ok(ops(alias).includes('i32.store8'));
-  assert.equal(run(c(alias).bytes).code, 1);
-  // other statements next to the four stores in one seq (under TK_CHECKS=1 combine-stores once asked them for a
-  // property they do not have, and the toolkit's checked mode threw; CTK-011 P3's rule checker found it)
-  const mixed = `#include <stdint.h>
-    uint8_t buf[8]; int n;
-    void put(uint8_t *p, uint32_t v) { n = 1; p[0] = v; p[1] = v >> 8; p[2] = v >> 16; p[3] = v >> 24; n = 2; }
-    int main(void) { put(buf, 0x11223344u); return buf[0] == 0x44 && buf[3] == 0x11 && n == 2; }`;
-  assert.ok(!ops(mixed).includes('i32.store8'), 'the word store is combined');
-  assert.equal(run(c(mixed).bytes).code, 1);
+  assert.equal(run(c(alias).program).code, 1);
 });
 
-test('licm hoists at most MAX_HOISTS expressions out of a loop, also out of the basic-block scheme\'s dispatch loop', () => {
-  // 40 distinct constants above an RV32 immediate, each worth a register on its own: without the bound, licm hoisted
-  // all of them, out of the dispatch loop of a function with goto as out of an ordinary loop (CTK-011 P3: 1,125 locals
-  // in one Csmith function)
-  const steps = Array.from({ length: 40 }, (_, k) => `s = (s ^ ${0x10000 + k * 0x111}u) * 3u;`).join(' ');
-  const src = `unsigned g(int n) { unsigned s = 1; int i = 0; again: ${steps} if (++i < n) goto again; return s; }
-               unsigned h(int n) { unsigned s = 1; for (int i = 0; i < n; i++) { ${steps} } return s; }
-               int main(void) { return (int)(g(3) + h(3)); }`;
-  const locals = (passes: object) => Object.fromEntries(c(src, { passes }).out.funcs.map((f: any) => [f.name, f.locals.length]));
-  const on = locals({}),
-    off = locals({ licm: false });
-  for (const f of ['g', 'h']) {
-    const hoisted = on[f] - off[f];
-    assert.ok(hoisted > 0, `${f}: licm hoisted nothing`);
-    assert.ok(hoisted <= MAX_HOISTS && hoisted < 40, `${f}: ${hoisted} of the 40 constants hoisted out of one loop`);
-  }
-});
-
-test("the basic-block scheme's dispatch enters only the entry and the targets of backward jumps", () => {
-  // `again` is the only target of a backward jump; `big`, `done` and the blocks of the ifs are reached by falling
-  // through or by forward branches. A br_table over every block made every block a successor of the loop's head for
-  // the engines (SQLite's sqlite3VdbeExec: 1602 entries, an interference graph too large for apps/wasm's allocator).
+test('goto is a jump: a loop written with goto is a loop of blocks, with no dispatch', () => {
   const src = `int f(int n) {
       int s = 0, i = 0;
     again:
@@ -225,24 +244,60 @@ test("the basic-block scheme's dispatch enters only the entry and the targets of
       return s;
     }
     int main(void) { return f(10) == 45 && f(20) == -105 && f(0) == 0; }`;
-  for (const opt of [0, 1]) {
-    const r = c(src, { opt });
-    const f = r.funcs.find(f => f.name === 'f')!;
-    const tables = f.body.filter(i => i.op === 'br_table');
-    assert.equal(tables.length, 1, `-O${opt}: one dispatch`);
-    assert.equal(tables[0].labels!.length, 2, `-O${opt}: the dispatch lists block 0 and \`again\`, not every block`);
-    assert.equal(run(r.bytes).code, 1, `-O${opt}`);
-  }
-  // with --goto-all, a function without any goto has a dispatch of one entry
-  const plain = c('int g(int x) { if (x > 2) x = x * 3; else x = -x; return x; } int main(void) { return g(3) + g(-4); }', { gotoAll: true });
-  const g = plain.funcs.find(f => f.name === 'g')!;
-  assert.ok(g.body.filter(i => i.op === 'br_table').every(t => t.labels!.length === 1));
-  assert.equal(run(plain.bytes).code, 13);
+  // the lowering (the optimizer inlines f into main, and f goes)
+  const r = c(src, { check: true, optimize: false });
+  const f = r.program.ir.fn('f');
+  assert.equal(f.values('switch').length, 0, 'no dispatch');
+  // the label `again` is the loop's header: a block with parameters for i and s, entered from the entry and from the
+  // back edge
+  const again = (f.blocks as any[]).find(b => b.name.startsWith('L_again'));
+  assert.ok(again && again.params.length === 2 && again.preds.length === 2, String(f));
+  assert.equal(run(r.program).code, 1);
 });
 
-test('a dense switch in the basic-block scheme is one br_table when its targets follow it', () => {
-  // `goto` puts vm() in the basic-block scheme; its switch dispatches 8 opcodes (as sqlite3VdbeExec and luaV_execute
-  // do), and the case `9` range and the default are targets too. Before, each case was a compare and a br_if.
+test('-fwrapv-pointer: pointer arithmetic wraps, so stepping past the end of an array is no UBError', () => {
+  // CoreMark's core_bench_state: `p+=step` until `p >= memblock+blksize` steps past the end of the block (C11 6.5.6p8)
+  const src = `static unsigned char block[100];
+    int main(void) {
+      unsigned char *p = block;
+      int n = 0;
+      while (p < block + sizeof block) { *p ^= 1; n++; p += 33; }
+      return n == 4 && block[99] == 1 ? 0 : 1;
+    }`;
+  const strict = c(src, { check: true });
+  assert.ok(strict.program.ir.fn('main').values('ptr.add').some(v => v.attrs.inbounds));
+  assert.throws(() => run(strict.program), (e: Error) => e.name === 'UBError' && /poison/.test(e.message));
+  const wraps = c(src, { check: true, wrapvPointer: true });
+  assert.ok(wraps.program.ir.fn('main').values('ptr.add').every(v => !v.attrs.inbounds));
+  assert.equal(run(wraps.program).code, 0);
+});
+
+test('a variable declared without an initializer starts anew at its declaration: it is not carried around the loop', () => {
+  // Lua's arithmetic macros declare `lua_Number n1;` in the interpreter loop and assign it on one path only (as x
+  // here). Without a definition at the declaration, the read found the previous iteration's x: x became a parameter
+  // of the loop's head, and luaV_execute's head had 59 values live in parameters, against clang's 4
+  const src = `double f(int n, const int *k, const double *d) {
+      double s = 0;
+      for (int i = 0; i < n; i++) {
+        double x;
+        if (k[i] ? (x = d[i], 1) : 0) s += x;
+      }
+      return s;
+    }
+    int main(void) { int k[4] = { 1, 0, 1, 1 }; double d[4] = { 1, 2, 4, 8 }; return f(4, k, d) == 13; }`;
+  const r = c(src, { check: true, optimize: false });
+  const f = r.program.ir.fn('f') as any;
+  const order = new Map((f.blocks as any[]).map((b, i) => [b, i]));
+  const heads = (f.blocks as any[]).filter(h => (h.preds as any[]).some(p => order.get(p)! >= order.get(h)!));
+  assert.ok(heads.length > 0, String(f));
+  // i and s; not x
+  for (const h of heads) assert.ok(h.params.length <= 2, String(f));
+  assert.equal(run(r.program).code, 1);
+});
+
+test('a dense switch is one mid switch (a jump table), also in a function with goto', () => {
+  // `goto` used to put vm() in the basic-block scheme; its switch dispatches 8 opcodes (as sqlite3VdbeExec and
+  // luaV_execute do), and the case `9` range and the default are targets too
   const src = `static int vm(const unsigned char *code) {
       int acc = 0, pc = 0;
     next:
@@ -265,12 +320,33 @@ test('a dense switch in the basic-block scheme is one br_table when its targets 
       static const unsigned char r[] = {2, 1, 6, 10};
       return vm(p) == -4 && vm(q) == -1 && vm(r) == 1007 ? 0 : 1; /* gcc: -4 -1 1007 */
     }`;
-  for (const opt of [0, 1]) {
-    const r = c(src, { opt });
-    const f = r.funcs.find(f => f.name === 'vm')!;
-    const tables = f.body.filter(i => i.op === 'br_table');
-    assert.ok(tables.some(t => t.labels!.length === 11), `-O${opt}: the switch is a br_table over 0..10`);
-    assert.ok(!f.body.some(i => i.op === 'i32.eq'), `-O${opt}: no compare per case`);
-    assert.equal(run(r.bytes).code, 0, `-O${opt}`);
-  }
+  const r = c(src, { check: true, optimize: false });
+  const f = r.program.ir.fn('vm');
+  const switches = f.values('switch');
+  assert.equal(switches.length, 1);
+  assert.deepEqual(switches[0].attrs.cases, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 'the switch is a table over 0..10');
+  assert.ok(!f.values().some((v: any) => v.kind === 'i32.eq'), 'no compare per case');
+  assert.equal(run(r.program).code, 0);
+});
+
+test('volatile and restrict stay on types; a volatile local lives in the frame, each access a load or a store', () => {
+  const src = `int f(int *restrict p) { volatile int i = 0; i++; return i + *p; }
+    int main(void) { int x = 4; return f(&x); }`;
+  const r = c(src, { optimize: false });
+  const f = r.program.ir.fn('f');
+  // i++ reads i once, `return i` reads it again, and *p
+  assert.equal(f.values('i32.load').length, 3);
+  assert.equal(f.values('i32.store').length, 2);
+  assert.equal(run(r.program).code, 5);
+  // optimized (f inlined into main): every access to i stays
+  const o = c(src).program;
+  const vol = (k: string) => (o.ir.fn('main') as any).values(k).filter((v: any) => v.attrs.volatile).length;
+  assert.deepEqual([vol('i32.load'), vol('i32.store')], [2, 2]);
+  assert.equal(run(o).code, 5);
+  const fn = r.unit.funcs.find(g => g.sym.name === 'f')!;
+  const p = fn.params[0].type;
+  assert.ok(p.k === 'ptr' && p.restrict && !p.to.volatile);
+  assert.ok(fn.locals.find(s => s.name === 'i')!.type.volatile);
+  // qualifiers do not change compatibility (as before they were kept)
+  c('int g(volatile int *p); int g(int *p) { return *p; } int main(void) { int x = 0; return g(&x); }');
 });

@@ -1,5 +1,5 @@
 /* setjmp.c — longjmp and its aliases, and the report of a longjmp whose target is not active. setjmp is the compiler's
-   builtin (setjmp.h); __builtin_longjmp records the target and the value and unwinds (apps/c/src/codegen.ts). */
+   builtin (setjmp.h); __builtin_longjmp records the target and the value and unwinds (apps/c/src/lower.ts). */
 #include <setjmp.h>
 #include <stdio.h>
 #include <stdlib.h>

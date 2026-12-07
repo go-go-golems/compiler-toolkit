@@ -1,6 +1,6 @@
-/* passes.c — shapes the C3 passes rewrite (opt.ts): accumulator recursion with a peeled first iteration (tre.ts),
- * loop-invariant addresses (licm.ts), shared address arithmetic and loads between stores (cse.ts), and pointers
- * walked in place of indexed addresses (sr.ts), each with an edge where a wrong rewrite would show: an index read
+/* passes.c — shapes that CTK-008 C3's tree passes rewrote (removed in CTK-015 phase 3; mid's optimizer meets the same
+ * shapes): accumulator recursion, loop-invariant addresses, shared address arithmetic and loads between stores, and
+ * pointers walked in place of indexed addresses, each with an edge where a wrong rewrite would show: an index read
  * after its loop, negative steps, 2- and 8-byte elements, a store between two loads of one address, and recursion
  * through a sum with a constant after the call. */
 #include "io.h"

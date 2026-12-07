@@ -64,28 +64,42 @@ test('affected: documents reach their own tests, ticket files the code that name
 const hostOf = { x64: HOSTS['uu']!, arm64: HOSTS['bling']! };
 const names = (sel: ReturnType<typeof select>, host: string) => sel.runs.find(r => r.host.name === host)?.suites.map(s => s.name) ?? [];
 
-test('tiers: full is every suite but the opt-in ones, on the host of each architecture', () => {
+test('tiers: full is every native suite, on the host of each architecture; the interpreter and the emulator on request', () => {
   const sel = select(SUITES, { tier: 'full', affected: null, hostOf });
   const uu = names(sel, 'uu');
   const bling = names(sel, 'bling');
-  assert.ok(uu.includes('test/apps/c') && uu.includes('spec/rv32-emu') && uu.includes('corpus/torture/rv32emu') && uu.includes('bench'));
-  assert.ok(!uu.some(n => n.startsWith('realworld/') || n.startsWith('typecheck/')));
-  assert.deepEqual(bling.sort(), ['bench', 'spec/native', 'spec/native-checked', 'test/apps/wasm']);
+  assert.ok(uu.includes('test/apps/c') && uu.includes('spec/native') && uu.includes('corpus/torture/native') && uu.includes('bench'));
+  assert.ok(uu.includes('realworld/sqlite/native') && uu.includes('realworld-rt/lua/native'));
+  assert.ok(!uu.some(n => n.startsWith('typecheck/')));
+  assert.deepEqual(bling.sort(), ['bench', 'spec/native', 'spec/native-checked', 'spec/rt-native', 'test/apps/wasm']);
   assert.deepEqual(sel.notRun, []);
-  // opt-in by --with or by naming it
-  assert.ok(names(select(SUITES, { tier: 'full', affected: null, hostOf, with: ['realworld'] }), 'uu').includes('realworld/sqlite'));
-  assert.deepEqual(names(select(SUITES, { tier: 'full', affected: null, hostOf, only: ['realworld/lua'] }), 'uu'), ['realworld/lua']);
-  assert.ok(names(select(SUITES, { tier: 'full', affected: null, hostOf, only: ['realworld'] }), 'uu').length >= 7);
+  // native only by default (the user, 2026-12-07): every suite on the interpreter or the RV32 emulator is left out, and said so
+  const slow = (n: string) => ['interp', 'rv32emu'].includes(SUITES.find(s => s.name === n)?.engine ?? '');
+  assert.equal(SUITES.filter(s => slow(s.name)).length, 5 + 4 + 2 * 7 * 2); // spec, the corpora, both ladders
+  assert.deepEqual(uu.filter(slow), []);
+  assert.ok(sel.onRequest.includes('corpus/torture/interp') && sel.onRequest.includes('spec/rv32-emu') && sel.onRequest.includes('realworld/lua/rv32emu'));
+  assert.deepEqual(sel.onRequest.filter(n => !slow(n)), []);
+  // asked for by --engines, one engine at a time, or by a suite's exact name (a prefix does not ask for them)
+  const interp = names(select(SUITES, { tier: 'full', affected: null, hostOf, engines: ['interp'] }), 'uu');
+  assert.ok(interp.includes('corpus/torture/interp') && interp.includes('spec/rv32') && interp.includes('realworld/lua/interp') && !interp.includes('spec/rv32-emu'));
+  const both = select(SUITES, { tier: 'full', affected: null, hostOf, engines: ['interp', 'rv32emu'] });
+  assert.deepEqual(both.onRequest, []);
+  assert.deepEqual(names(select(SUITES, { tier: 'full', affected: null, hostOf, only: ['corpus/torture/interp'] }), 'uu'), ['corpus/torture/interp']);
+  assert.deepEqual(names(select(SUITES, { tier: 'full', affected: null, hostOf, only: ['corpus/torture'] }), 'uu'), ['corpus/torture/native']);
+  assert.deepEqual(names(select(SUITES, { tier: 'full', affected: null, hostOf, only: ['realworld/lua'] }), 'uu'), ['realworld/lua/native']);
+  assert.equal(names(select(SUITES, { tier: 'full', affected: null, hostOf, only: ['realworld'] }), 'uu').length, 7);
+  assert.throws(() => select(SUITES, { tier: 'full', affected: null, hostOf, engines: ['v8'] }), /no suite runs on it/);
   // without an arm64 host, the arm64 runs are reported as not run
   const x64only = select(SUITES, { tier: 'full', affected: null, hostOf: { x64: HOSTS['uu']! } });
-  assert.deepEqual(x64only.notRun.map(n => n.suite).sort(), ['bench', 'spec/native', 'spec/native-checked', 'test/apps/wasm']);
+  assert.deepEqual(x64only.notRun.map(n => n.suite).sort(), ['bench', 'spec/native', 'spec/native-checked', 'spec/rt-native', 'test/apps/wasm']);
 });
 
 test('tiers: affected follows the workspaces; quick tests what changed and type-checks what it reaches', () => {
   const a = affected(WS, ['apps/wasm/src/x.ts']);
   const sel = select(SUITES, { tier: 'affected', affected: a, hostOf });
   const uu = names(sel, 'uu');
-  assert.ok(uu.includes('spec/interp') && uu.includes('test/apps/c') && uu.includes('corpus/c-testsuite/interp') && uu.includes('bench'));
+  assert.ok(uu.includes('spec/native') && uu.includes('test/apps/c') && uu.includes('corpus/c-testsuite/native') && uu.includes('bench'));
+  assert.ok(uu.includes('realworld/cjson/native') && !uu.includes('spec/interp') && !uu.includes('corpus/c-testsuite/interp'));
   assert.ok(!uu.includes('test/packages/toolkit') && !uu.includes('test/apps/typed'));
   assert.ok(names(sel, 'bling').includes('spec/native'));
   const q = select(SUITES, { tier: 'quick', affected: a, hostOf: { x64: HOSTS['laptop']! } });

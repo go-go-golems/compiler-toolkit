@@ -1,4 +1,4 @@
-// rv32/ir.ts — `wasm-rv32`, the legalized IR: the wasm IR's ops (the same fragments and the same eval lambdas, copied
+// rv32/ir.ts — `wasm-rv32`, the legalized IR: mid's ops (the same fragments and the same eval lambdas, copied
 // from `Wasm`), plus the target ops that RV32 legalization introduces. Every op has an eval, so a legalized module
 // runs on the toolkit's interpreter like the original, and the spec suite checks each pass.
 //
@@ -30,7 +30,7 @@
 
 import { IR, tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
-import { Wasm, trap, sameFuncType } from '@go-go-golems/ctk-mid';
+import { Mid, trap, sameFuncType } from '@go-go-golems/ctk-mid';
 import type { IrType, V128 } from '@go-go-golems/ctk-mid';
 import { FuncInst, invoke } from '../runtime.ts';
 import type { Instance } from '../runtime.ts';
@@ -63,7 +63,7 @@ const resultType = (v: AnyValue): IrType => {
   const ty: string = v.attrs.ty;
   return ty === '' ? undefined : ty.includes(',') ? 'tuple' : (ty as IrType);
 };
-/** the effective address of an access of n bytes, or a trap (as the wasm IR's loads and stores compute it) */
+/** the effective address of an access of n bytes, or a trap (as mid's loads and stores compute it) */
 function ea(ctx: Instance, p: number, offset: number, n: number): number {
   const a = (p >>> 0) + offset;
   if (a + n > ctx.mem0().size) trap('out of bounds memory access');
@@ -74,9 +74,9 @@ const memarg = (v: AnyValue) =>
 const refs = (v: AnyValue) => v.args.map((a: AnyValue) => a.ref).join(', ');
 
 const R = tk.ir('wasm-rv32') as IR<any>;
-R.use(...Wasm.fragments);
-// the wasm IR's own ops and its extensions of the fragments' ops (ret returns every operand, param and arg have types)
-for (const [name, op] of Wasm.ops) {
+R.use(...Mid.fragments);
+// mid's own ops and its extensions of the fragments' ops (ret returns every operand, param and arg have types)
+for (const [name, op] of Mid.ops) {
   if (name === 'call' || name === 'call_indirect') continue;
   if (R.ops.has(name)) R.extend(name, { ...op.spec });
   else R.op(name, { ...op.spec } as any);

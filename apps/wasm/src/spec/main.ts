@@ -5,6 +5,8 @@
 //   npm run spec -- v2 table_copy     some scripts of a suite
 //   npm run spec -- -v …              print each failure; --notes prints message mismatches and skipped commands
 //   npm run spec -- --legalize bounds  run every module after a legalization (mid's legalize.ts)
+//   npm run spec -- --roundtrip …     run every valid module after Wasm → mid → Wasm (the structurizer, backend/wasm/),
+//                                     on any engine (the interpreter, --native, --a64, --rv32, --rv32-emu)
 //   npm run spec -- --native …        compile every module to x86-64 and run the scripts natively (out/native/);
 //                                     --checked with explicit bounds checks, --jobs N links at a time (default 4),
 //                                     --no-opt without the IR optimizations (also for the RV32 engines); every compile
@@ -39,6 +41,7 @@ const target = argv.includes('--a64') ? 'a64' : argv.includes('--x64') ? 'x64' :
 const native = argv.includes('--native') || argv.includes('--a64') || argv.includes('--x64');
 const checked = argv.includes('--checked');
 const verify = !argv.includes('--no-verify');
+const roundtrip = argv.includes('--roundtrip');
 const opt = !argv.includes('--no-opt');
 const rv32emu = argv.includes('--rv32-emu');
 const rv32board = argv.includes('--rv32-board');
@@ -49,7 +52,7 @@ const json = valued('--json');
 const words = argv.filter((a, i) => !a.startsWith('-') && !['--legalize', '--jobs', '--work', '--json'].includes(argv[i - 1]));
 const work = valued('--work') ?? join(dirname(fileURLToPath(import.meta.url)), '../../out/native');
 /** where a build's shared objects go: x86-64's as before, AArch64's beside them */
-const buildDir = (checked: boolean) => join(work, `${target === 'a64' ? 'a64-' : ''}${checked ? 'checked' : 'plain'}`);
+const buildDir = (checked: boolean) => join(work, `${target === 'a64' ? 'a64-' : ''}${roundtrip ? 'rt-' : ''}${checked ? 'checked' : 'plain'}`);
 const host = native ? buildHost(work) : '';
 const engine = argv.includes('--rv32') ? rv32Engine({ opt }) : {}; // --rv32: through RV32 legalization (RV32_STAGE=i64 … stops early)
 const suites = (words.filter(w => w === 'v1' || w === 'v2') as ('v1' | 'v2')[]).concat();
@@ -64,7 +67,7 @@ for (const suite of suites) {
   const unsupported: string[] = [];
   const outside: string[] = [];
   const failing: string[] = [];
-  console.log(`== ${suite}${native ? ` (native ${target}${checked ? ', checked' : ''})` : rv32emu ? ' (rv32 emulator)' : rv32board ? ' (rv32 on the ESP32-P4)' : ''}`);
+  console.log(`== ${suite}${native ? ` (native ${target}${checked ? ', checked' : ''})` : rv32emu ? ' (rv32 emulator)' : rv32board ? ' (rv32 on the ESP32-P4)' : ''}${roundtrip ? ' (round trip through mid)' : ''}`);
   console.log(
     `${'script'.padEnd(34)} ${'passed'.padStart(7)} ${'failed'.padStart(7)} ${'skipped'.padStart(7)} ${'unsup'.padStart(7)} ${'msg≠'.padStart(5)} ${'ms'.padStart(7)}`,
   );
@@ -78,12 +81,12 @@ for (const suite of suites) {
     let r: ScriptResult;
     try {
       r = native
-        ? await runScriptNative(name, { suite, verbose, checked, work: buildDir(checked), libDir: work, host, jobs, verify, opt, target })
+        ? await runScriptNative(name, { suite, verbose, checked, work: buildDir(checked), libDir: work, host, jobs, verify, opt, target, roundtrip })
         : rv32emu
-          ? runScriptRv32Emu(name, { suite, verbose, opt })
+          ? runScriptRv32Emu(name, { suite, verbose, opt, roundtrip })
           : port
             ? runScriptRv32Board(name, { suite, verbose, port, opt })
-            : runScript(name, { suite, verbose, legalize, ...engine });
+            : runScript(name, { suite, verbose, legalize, roundtrip, ...engine });
     } catch (e) {
       r = { name, passed: 0, failed: 1, skipped: 0, unsupported: 0, mismatches: 0, failures: [`${name}: ${(e as Error).stack}`], notes: [] };
     }

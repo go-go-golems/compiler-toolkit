@@ -50,6 +50,17 @@ several targets, and freezing one target's output blocks improvements for all of
   ([`tools/gate`](tools/gate); the expected counts are in `tools/gate/suites.ts`); `npm run gate` alone is the quick
   check on the laptop. Timed runs go through `tools/bench/uu.sh` on uu's reserved CPU, never on the laptop.
   `tools/uu/README.md` is uu's protocol.
+- **How much to run:** uu and bling are shared, so test what your change reaches, not everything:
+  - native only by default: the interpreter and the RV32 emulator are the slow engines, run only when the user asks
+    for them (`npm run gate -- … --engines interp,rv32emu`; the harness and corpus scripts take `--engines` too). "skip
+    the rv32 emulator and interpreter unless explicitly requested", "native only by default" (the user, 2026-12-07);
+  - while working, run your own tests, then `npm run gate -- affected --base <the commit your branch started from>`;
+    `--base` keeps a parent branch's changes out of the selection;
+  - run the full gate once per pull request, on its final tree. Never run it after every edit, and never repeat a full
+    suite another agent is running on nearly the same tree;
+  - run long jobs on uu or bling detached (`setsid nohup`, output to files), since an ssh-attached job dies with its
+    connection;
+  - wait for them with a background notification, not a polling loop.
 - **Which outputs changed** is a diagnostic, never a requirement.
 
 ## Refactors: the end result is gated, not each step

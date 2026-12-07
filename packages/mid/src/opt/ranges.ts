@@ -1,4 +1,4 @@
-// opt/ranges.ts — unsigned ranges of the i32 values of a function of the wasm IR, with induction variables.
+// opt/ranges.ts — unsigned ranges of the i32 values of a function of mid, with induction variables.
 //
 // A range is an interval [lo, hi] of u32 values that a value takes in every execution (null: unknown). It serves two
 // clients: loop versioning of bounds checks (opt/checks.ts), which needs the largest address a loop's accesses reach,

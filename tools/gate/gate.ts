@@ -8,7 +8,8 @@
 //
 //   --hosts a,b      the hosts of this run (laptop, uu, bling): each runs the suites of its architecture
 //   --suites p,q     only these suites: names, prefixes (`spec`, `corpus/torture`) or globs; names opt-in ones too
-//   --with p,q       add opt-in suites (`realworld`, the ladder) to the tier
+//   --with p,q       add opt-in suites to the tier
+//   --engines a,b    also run the suites on these engines (interp, rv32emu): native only by default
 //   --base REF       what quick and affected compare the tree with (default origin/main, from its merge base)
 //   --changed f,g    the changed files instead of git's
 //   --no-cache       run every suite, even those that passed on this tree, definition and toolchain before
@@ -31,7 +32,7 @@ import type { TreeInfo } from './cache.ts';
 import { HOSTS, TIER_HOSTS } from './hosts.ts';
 import type { GateRecord } from './records.ts';
 import { duration, markdown, summary } from './report.ts';
-import { affected as affectedBy, changedFiles, readWorkspaces, select, ticketReaders } from './select.ts';
+import { affected as affectedBy, changedFiles, ON_REQUEST, readWorkspaces, select, ticketReaders } from './select.ts';
 import { SUITES } from './suites.ts';
 import { TIERS } from './types.ts';
 import type { AgentEvent, Arch, Host, HostRun, JobResult, JobRun, Plan, ReapRequest, Run, Suite, Tier, Verdict } from './types.ts';
@@ -48,6 +49,8 @@ export interface GateOptions {
   hostNames?: string[];
   only?: string[];
   with?: string[];
+  /** engines that run only when asked for (interp, rv32emu): `--engines` */
+  engines?: string[];
   base?: string;
   changed?: string[];
   noCache?: boolean;
@@ -302,7 +305,7 @@ export async function runGate(o: GateOptions): Promise<Run> {
   let changed: string[] | undefined = o.changed;
   if (!changed && o.tier !== 'full' && git) changed = changedFiles(o.repo, o.base ?? 'origin/main');
   const aff = changed && o.tier !== 'full' ? affectedBy(readWorkspaces(o.repo), changed, git ? ticketReaders(o.repo) : null) : null;
-  const sel = select(suites, { tier: o.tier, affected: aff, only: o.only, with: o.with, hostOf: hostMap(o.tier, hosts, o.hostNames) });
+  const sel = select(suites, { tier: o.tier, affected: aff, only: o.only, with: o.with, engines: o.engines, hostOf: hostMap(o.tier, hosts, o.hostNames) });
   const id = `${basename(o.repo).replace(/[^\w-]+/g, '_')}-${stamp(started)}-${Math.random().toString(16).slice(2, 6)}`;
   const outDir = o.out ?? join(o.repo, 'tools/gate/out');
   const local = join(outDir, 'runs', id);
@@ -316,6 +319,7 @@ export async function runGate(o: GateOptions): Promise<Run> {
   const leftOut = o.hostNames?.length ? sel.notRun.map(n => ({ suite: n.suite, arch: /no (\w+) host/.exec(n.why)?.[1] ?? '?' })) : [];
   if (leftOut.length) sel.notRun = [];
   for (const n of sel.notRun) log(`not run: ${n.suite} (${n.why})`);
+  if (sel.onRequest.length) log(`native only: ${sel.onRequest.length} suites on ${ON_REQUEST.join(' and ')} not run (--engines ${ON_REQUEST.join(',')} adds them)`);
   if (leftOut.length) log(`left out (--hosts ${o.hostNames!.join(',')}): ${leftOut.length} suite runs for ${[...new Set(leftOut.map(l => l.arch))].join(', ')}`);
   if (o.dryRun) {
     for (const r of sel.runs) for (const s of r.suites) log(`  ${r.host.name.padEnd(6)} ${s.name}  (${s.jobs} cores, ~${s.minutes} min)`);
@@ -374,6 +378,7 @@ function parseArgs(argv: string[]): GateOptions & { json?: string; md?: string }
     else if (a === '--hosts') o.hostNames = list(v());
     else if (a === '--suites') o.only = list(v());
     else if (a === '--with') o.with = list(v());
+    else if (a === '--engines') o.engines = list(v());
     else if (a === '--base') o.base = v();
     else if (a === '--changed') o.changed = list(v());
     else if (a === '--no-cache') o.noCache = true;

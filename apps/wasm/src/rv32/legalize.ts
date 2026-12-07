@@ -11,7 +11,7 @@
 //   rv32-bits  (fixups.ts)           clz/ctz/popcnt as libgcc calls (not with `zbb`: then they are instructions)
 //   dce, verifySSA, rv32-legal
 //
-// Bounds checks are not here: they are a pass of their own on the wasm IR (CTK-006's), which runs before this one,
+// Bounds checks are not here: they are a pass of their own on mid (CTK-006's), which runs before this one,
 // with the bounds-check optimization of opt/ (prepare.ts).
 
 import { tk } from '@go-go-golems/compiler-toolkit';
@@ -48,7 +48,7 @@ export function legalize(mod: AnyModule, opts: LegalizeOptions = {}): AnyModule 
   const upTo = STAGES.indexOf(opts.upTo ?? 'bits');
   if (upTo < 0) throw new Error(`no stage ${opts.upTo} (stages: ${STAGES.join(', ')})`);
   const at = (s: Stage) => upTo >= STAGES.indexOf(s);
-  // a module without v128 goes from the wasm IR straight into the i64 pass, as before the v128 pass existed
+  // a module without v128 goes from mid straight into the i64 pass, as before the v128 pass existed
   const src = at('v128') && hasV128(mod) ? v128Pass(mod) : mod;
   let m = at('i64') ? i64Pass(src) : src === mod ? copyPass(mod) : src;
   if (at('f64')) m = f64Pass(m);

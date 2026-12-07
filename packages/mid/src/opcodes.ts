@@ -1,7 +1,7 @@
 // opcodes.ts — the instruction set: each opcode's mnemonic and the kind of its immediates (what the decoder reads),
 // and the stack signature of every instruction whose types do not depend on its immediates (what the validator
 // checks and the translator builds). The numeric instructions keep their spec names, which are also the names of the
-// wasm IR's ops.
+// mid's ops.
 
 import type { NumType, ValType } from './module.ts';
 import { LANES, LANE_TYPE, SIMD_BINARY, SIMD_COMPARE, SIMD_SHIFT, SIMD_TEST, SIMD_UNARY, isShape, laneBytes } from './simd.ts';
@@ -263,7 +263,7 @@ const FD_NAMES: string[] = [
 ];
 
 /**
- * A SIMD instruction as the wasm IR has it: the op kind (ir.ts) and the attributes that the instruction itself fixes;
+ * A SIMD instruction as mid has it: the op kind (ir.ts) and the attributes that the instruction itself fixes;
  * the translator adds the immediates (offset and align, lane, lanes, value). `lanes` is the number of lanes a lane
  * index selects from (extract_lane, replace_lane, load_lane, store_lane), `bytes` the access width of a load or
  * store. See the reference document "SIMD in the IR" (CTK-009) for the families.
@@ -332,7 +332,7 @@ for (const [, table] of FAMILIES)
   for (const name of Object.keys(table)) if (!SIMD.has(name)) throw new Error(`opcodes: ${name} has semantics but no opcode`);
 
 /**
- * The Wasm name of a SIMD op of the wasm IR, from its kind and attributes: the inverse of `SIMD` (`v128.load_extend
+ * The Wasm name of a SIMD op of mid, from its kind and attributes: the inverse of `SIMD` (`v128.load_extend
  * {shape: i16x8, signed: true}` is `v128.load8x8_s`). For printing, and for a backend's table of instructions.
  */
 export function simdName(kind: string, a: { shape?: string; operation?: string; signed?: boolean }): string {

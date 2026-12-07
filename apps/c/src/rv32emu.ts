@@ -1,20 +1,21 @@
-// rv32emu.ts — the fourth engine: a WASI command compiled by apps/wasm's RV32 backend (compileRv32Image) to an RV32 code
+// rv32emu.ts — the third engine: a WASI command compiled by apps/wasm's RV32 backend (compileRv32Mid) to an RV32 code
 // image, loaded by the backend's emulator runtime (EmuRuntime) and run on packages/rv32's emulator, with the same WASI
 // host as the interpreter (wasi.ts) reading and writing the instance's linear memory in the emulator. Optionally on the
 // P4 cycle model (CycleModel(P4_V1), the board's memory map, the f64 helpers at the board's measured costs), which
 // also counts cycles and instructions. Node-free.
 
-import { CycleModel, EmuRuntime, P4_LAYOUT, P4_V1, Trap32, compileRv32Image, stubF64Helpers } from '@go-go-golems/ctk-wasm/rv32';
+import { CycleModel, EmuRuntime, P4_LAYOUT, P4_V1, Trap32, compileRv32Mid, stubF64Helpers } from '@go-go-golems/ctk-wasm/rv32';
 import type { CompileRv32Options, EmuLayout, Instance32 } from '@go-go-golems/ctk-wasm/rv32';
 import type { FuncType } from '@go-go-golems/ctk-mid';
 import { TRAP_EXIT, WasiExit, wasiHost } from './wasi.ts';
+import type { MidProgram } from './lower.ts';
 import type { WasiOptions, WasiResult } from './wasi.ts';
 
 /** the board's map as CTK-007's model scripts have it: code in PSRAM (the firmware's code arena), memories in PSRAM */
 export const BOARD_LAYOUT: EmuLayout = { ...P4_LAYOUT, code: [0x4b000000, 0x4c000000], mems: [0x48000000, 0x4b000000] };
 
 export interface Rv32EmuOptions extends WasiOptions {
-  /** options of compileRv32Image (default: its defaults, every optimization on) */
+  /** options of compileRv32Mid (default: its defaults, every optimization on) */
   compile?: CompileRv32Options;
   /** run on the P4 cycle model (slower); the result then has cycles and instret */
   model?: boolean;
@@ -34,9 +35,10 @@ export interface Rv32EmuResult extends WasiResult {
   instret?: number;
 }
 
-/** run a WASI command (a module exporting `_start`) compiled to RV32, on the emulator */
-export function runRv32Emu(bytes: Uint8Array, opts: Rv32EmuOptions = {}): Rv32EmuResult {
-  const out = compileRv32Image(bytes, opts.compile);
+/** run a WASI command (a program exporting `_start`) compiled to RV32, on the emulator */
+export function runRv32Emu(prog: MidProgram, opts: Rv32EmuOptions = {}): Rv32EmuResult {
+  // the backend optimizes and legalizes the module in place: it gets a copy, the program stays as it is
+  const out = compileRv32Mid(prog.module, prog.ir.clone(), opts.compile);
   let stdout = '';
   let stderr = '';
   const latin1 = (b: Uint8Array) => {

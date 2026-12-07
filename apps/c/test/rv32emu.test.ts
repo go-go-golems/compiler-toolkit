@@ -1,5 +1,5 @@
-// The fourth engine (src/rv32emu.ts): the C library's tests (test/libc/*.c, as libc.test.ts) compiled by ctk-c, then by
-// apps/wasm's RV32 backend, and run on packages/rv32's emulator with the interpreter's WASI host; the same expected
+// The RV32 engine (src/rv32emu.ts): the C library's tests (test/libc/*.c, as libc.test.ts) compiled by ctk-c to mid,
+// then by apps/wasm's RV32 backend, and run on packages/rv32's emulator with the interpreter's WASI host; the same expected
 // output (gcc + glibc's) as on the interpreter. Also a trap and an exit code through the emulator.
 
 import { test } from 'node:test';
@@ -14,7 +14,7 @@ import { TRAP_EXIT, memFS } from '../src/wasi.ts';
 import { formatRun, testArgs, testStdin } from './libc-format.ts';
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), 'libc');
-const hosted = (path: string, text: string) => compileProgram([{ path, text }], { resolve: fileResolver([], { hosted: true }), libc: libcSources() }).bytes;
+const hosted = (path: string, text: string) => compileProgram([{ path, text }], { resolve: fileResolver([], { hosted: true }), libc: libcSources() }).program;
 
 for (const p of readdirSync(dir).filter(f => f.endsWith('.c')).sort()) {
   const file = join(dir, p);

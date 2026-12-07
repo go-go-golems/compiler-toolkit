@@ -1,7 +1,6 @@
-// setjmp and longjmp (test/sjlj/*.c): each program compiled by ctk-c with the C library and run on the three engines:
-// the interpreter at -O1, at -O0, with every function in the basic-block scheme (--goto-all) and at -O0 with
-// --goto-all; the RV32 emulator and x86-64 at -O1 and -O0, and with CTK_SJLJ_FULL=1 also with --goto-all (the
-// whole C library in the basic-block scheme takes the RV32 and x86-64 backends 20-40 s per program); stdout, stderr and the exit code against NAME.expected, which is what clang makes of the program natively
+// setjmp and longjmp (test/sjlj/*.c): each program compiled by ctk-c to mid with the C library (its SSA checked) and run
+// on the three engines: mid's interpreter, the RV32 emulator and natively; stdout, stderr and the exit code against
+// NAME.expected, which is what clang makes of the program natively
 // with glibc (the ticket CTK-011's scripts/21-sjlj-expected.ts; -O0 and -O1 agree), or, for the programs whose first
 // line says `ctk-only`, ctk-c's own behaviour where C leaves it undefined, checked by hand. Then what ctk-c refuses,
 // and what the may-unwind analysis does to a module.
@@ -14,51 +13,40 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CError, compileProgram } from '../src/index.ts';
-import type { CompileOptions } from '../src/index.ts';
+import type { CompileOptions, Lowered } from '../src/index.ts';
 import { fileResolver, libcSources } from '../src/resolve.ts';
 import { runWasi } from '../src/wasi.ts';
 import { runRv32Emu } from '../src/rv32emu.ts';
 import { buildWasiHost, compileNative, runNative } from '../src/native.ts';
 import { formatRun, testArgs, testStdin } from './libc-format.ts';
-import { decode } from '@go-go-golems/ctk-wasm';
+import { G_JTOK } from '../src/lower.ts';
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), 'sjlj');
 const programs = readdirSync(dir).filter(f => f.endsWith('.c')).sort();
 const hosted = (path: string, text: string, o: CompileOptions = {}) =>
   compileProgram([{ path, text }], { resolve: fileResolver([], { hosted: true }), libc: libcSources(), ...o });
 
-const configs: { tag: string; o: CompileOptions }[] = [
-  { tag: '-O1', o: {} },
-  { tag: '-O0', o: { opt: 0 } },
-  { tag: '--goto-all', o: { gotoAll: true } },
-  { tag: '-O0 --goto-all', o: { opt: 0, gotoAll: true } },
-];
-/** the configurations the RV32 emulator and x86-64 run */
-const backendConfigs = configs.slice(0, process.env['CTK_SJLJ_FULL'] ? 3 : 2);
 const expected = (file: string) => readFileSync(file.replace(/\.c$/, '.expected'), 'latin1');
-// each program is compiled once per configuration (with the trees' and the module's checks) and run on every engine
-const modules = new Map<string, Uint8Array>();
-const compiled = (p: string, c: (typeof configs)[number]) => {
-  const key = `${p} ${c.tag}`;
-  if (!modules.has(key)) {
+// each program is compiled once (with the SSA check) and run on every engine
+const modules = new Map<string, Lowered>();
+const compiled = (p: string) => {
+  if (!modules.has(p)) {
     const file = join(dir, p);
-    modules.set(key, hosted(file, readFileSync(file, 'utf8'), { ...c.o, check: true }).bytes);
+    modules.set(p, hosted(file, readFileSync(file, 'utf8'), { check: true }).program);
   }
-  return modules.get(key)!;
+  return modules.get(p)!;
 };
 
 for (const p of programs) {
   const file = join(dir, p);
-  for (const c of configs)
-    test(`interp: ${p} ${c.tag}`, () => {
-      const res = runWasi(compiled(p, c), { args: testArgs(file), stdin: testStdin(file) });
-      assert.equal(formatRun(res.stdout, res.stderr, res.code), expected(file));
-    });
-  for (const c of backendConfigs)
-    test(`rv32emu: ${p} ${c.tag}`, () => {
-      const res = runRv32Emu(compiled(p, c), { args: testArgs(file), stdin: testStdin(file) });
-      assert.equal(formatRun(res.stdout, res.stderr, res.code), expected(file));
-    });
+  test(`interp: ${p}`, () => {
+    const res = runWasi(compiled(p), { args: testArgs(file), stdin: testStdin(file) });
+    assert.equal(formatRun(res.stdout, res.stderr, res.code), expected(file));
+  });
+  test(`rv32emu: ${p}`, () => {
+    const res = runRv32Emu(compiled(p), { args: testArgs(file), stdin: testStdin(file) });
+    assert.equal(formatRun(res.stdout, res.stderr, res.code), expected(file));
+  });
 }
 
 const hasCC = (() => {
@@ -76,15 +64,14 @@ test('native: the setjmp programs', { skip: nativeSkip }, async t => {
   const work = mkdtempSync(join(tmpdir(), 'ctk-c-sjlj-native-'));
   try {
     for (const p of programs)
-      for (const c of backendConfigs)
-        await t.test(`${p} ${c.tag}`, () => {
-          const file = join(dir, p);
-          const so = join(work, p.replace(/\.c$/, '.so'));
-          compileNative(compiled(p, c), so);
-          const res = runNative(host, so, testArgs(file), { stdin: testStdin(file) });
-          assert.equal(res.signal, null);
-          assert.equal(formatRun(res.stdout, res.stderr, res.code), expected(file));
-        });
+      await t.test(p, () => {
+        const file = join(dir, p);
+        const so = join(work, p.replace(/\.c$/, '.so'));
+        compileNative(compiled(p), so);
+        const res = runNative(host, so, testArgs(file), { stdin: testStdin(file) });
+        assert.equal(res.signal, null);
+        assert.equal(formatRun(res.stdout, res.stderr, res.code), expected(file));
+      });
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
@@ -112,9 +99,8 @@ test('setjmp where it is evaluated first is accepted', () => {
 // ------------------------------------------------------------------ the cost
 test('a program without longjmp or setjmp gets no globals and no tests', () => {
   const r = hosted('/plain.c', '#include <stdio.h>\nstatic int f(int x) { return x + 1; }\nint main(void) { printf("%d\\n", f(1)); return 0; }\n');
-  assert.equal(r.out.sjlj, false);
-  assert.equal(decode(r.bytes).globals.length, 2);
-  const tests = r.funcs.flatMap(f => f.body).filter(i => i.op === 'global.get' && (i as { x: number }).x === 2);
+  assert.equal(r.program.module.globals.length, 2);
+  const tests = r.program.ir.fns.flatMap(f => f.values('global.get')).filter(v => v.attrs.global === G_JTOK);
   assert.equal(tests.length, 0);
 });
 test('only calls that may unwind test the flag', () => {
@@ -127,19 +113,12 @@ static int middle(int x) { thrower(x); return leaf(x); }
 static int (*fp)(int) = leaf;
 int main(void) { if (setjmp(b)) return 0; printf("%d\\n", fp(2)); return middle(1); }
 `;
-  const r = hosted('/cost.c', src);
-  assert.equal(r.out.sjlj, true);
-  assert.equal(decode(r.bytes).globals.length, 7);
-  const unwinding = (name: string) => {
-    const f = r.out.funcs.find(g => g.name === name)!;
-    const calls: number[] = [];
-    const walk = (v: any) => {
-      if ((v.kind === 'call' || v.kind === 'call_indirect') && typeof v.attrs.unwind === 'number') calls.push(v.kind === 'call' ? v.attrs.func : -1);
-      v.args.forEach(walk);
-    };
-    walk(f.root);
-    return calls.length;
-  };
+  // the lowering's output (-O0): the optimizer inlines thrower and leaf into middle
+  const r = hosted('/cost.c', src, { optimize: false });
+  assert.equal(r.program.module.globals.length, 7);
+  // the calls followed by a test of $jtok: a branch on it to the pad
+  const unwinding = (name: string) =>
+    r.program.ir.fn(name).values('br').filter(t => t.own[0].kind === 'global.get' && t.own[0].attrs.global === G_JTOK).length;
   // thrower calls longjmp; middle calls thrower (and leaf, which cannot unwind); main calls middle, printf and fp
   // (a call_indirect of type (i32)->i32, and no function of that type that may unwind has its address taken)
   assert.equal(unwinding('thrower'), 1);

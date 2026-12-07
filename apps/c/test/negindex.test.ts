@@ -1,8 +1,8 @@
-// A global array indexed by a negative variable plus a constant (test/programs/neg-index.c, CTK-011 rung 5): the
-// peephole that folds `x + c` into a load's or store's offset must not move a global's address into the offset when x
-// may be negative, since wasm adds the offset without wrapping. The program, linked with the C library through a
-// small shim for io.h's print functions, at -O0 and -O1 (and -O1 without the reassoc rules) on the interpreter, the
-// RV32 emulator and the native engine; the expected output is clang's (neg-index.expected).
+// A global array indexed by a negative variable plus a constant (test/programs/neg-index.c, CTK-011 rung 5): no fold of
+// `x + c` into a load's or store's offset may move a global's address into the offset when x may be negative, since a
+// load adds its offset without wrapping. The program, linked with the C library through a small shim for io.h's print
+// functions, on the interpreter, the RV32 emulator and the native engine; the expected output is clang's
+// (neg-index.expected).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,7 +12,6 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compileProgram } from '../src/index.ts';
-import type { CompileOptions } from '../src/index.ts';
 import { fileResolver, libcSources } from '../src/resolve.ts';
 import { runWasi } from '../src/wasi.ts';
 import { runRv32Emu } from '../src/rv32emu.ts';
@@ -24,30 +23,23 @@ const shim = `#include <stdio.h>
 void print_int(int v) { printf("%d", v); }
 void print_u64(unsigned long long v) { printf("%llu", v); }`;
 const want = readFileSync(join(dir, 'neg-index.expected'), 'utf8').replace(/\[exit 0\]\n$/, '');
-const configs: [string, CompileOptions][] = [
-  ['-O0', { opt: 0 }],
-  ['-O1', {}],
-  ['-O1 without reassoc', { passes: { reassoc: false } }],
-];
-const build = (o: CompileOptions) =>
+const build = () =>
   compileProgram(
     [
       { path: file, text: readFileSync(file, 'utf8') },
       { path: join(dir, 'neg-index-shim.c'), text: shim },
     ],
-    { resolve: fileResolver([dir], { hosted: true }), libc: libcSources(), check: true, ...o },
-  ).bytes;
+    { resolve: fileResolver([dir], { hosted: true }), libc: libcSources(), check: true },
+  ).program;
 
-for (const [tag, o] of configs) {
-  test(`neg-index ${tag}: interp and rv32emu`, () => {
-    const bytes = build(o);
-    for (const r of [runWasi(bytes), runRv32Emu(bytes)]) {
-      assert.equal(r.stderr, '');
-      assert.equal(r.stdout, want);
-      assert.equal(r.code, 0);
-    }
-  });
-}
+test('neg-index: interp and rv32emu', () => {
+  const prog = build();
+  for (const r of [runWasi(prog), runRv32Emu(prog)]) {
+    assert.equal(r.stderr, '');
+    assert.equal(r.stdout, want);
+    assert.equal(r.code, 0);
+  }
+});
 
 const hasCC = (() => {
   try {
@@ -61,13 +53,11 @@ test('neg-index: native', { skip: process.platform !== 'linux' || process.arch !
   const host = buildWasiHost();
   const work = mkdtempSync(join(tmpdir(), 'ctk-c-negindex-'));
   try {
-    for (const [tag, o] of configs) {
-      const so = join(work, `${tag.replace(/\W+/g, '_')}.so`);
-      compileNative(build(o), so);
-      const r = runNative(host, so, ['neg-index']);
-      assert.equal(r.stdout, want, tag);
-      assert.equal(r.code, 0, tag);
-    }
+    const so = join(work, 'neg-index.so');
+    compileNative(build(), so);
+    const r = runNative(host, so, ['neg-index']);
+    assert.equal(r.stdout, want);
+    assert.equal(r.code, 0);
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

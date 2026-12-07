@@ -47,7 +47,7 @@ import { T, alignOf, signBit, complexPart, intOf, isComplex, isFloat, isInteger,
 import type { CType, Field } from '../sema/types.ts';
 import type { InitItem, StrLit, Sym, TExpr, TFunc, TStmt, TUnit } from '../sema/tast.ts';
 import { SKIP, walk } from '../sema/tast.ts';
-import { single } from '../link/link.ts';
+import { SymMap, SymSet, single } from '../link/link.ts';
 import type { Program } from '../link/link.ts';
 
 type Value = AnyValue;
@@ -140,37 +140,6 @@ function mayHaveEffects(e: TExpr): boolean {
 /** lower a whole program (link.ts), or one unit on its own */
 export function lower(prog: Program | TUnit, opts: LowerOptions = {}): Lowered {
   return new ProgramLower('canon' in prog ? prog : single(prog), opts).run();
-}
-
-/** a Map from symbols that looks every key up by its canonical symbol (link.ts) */
-class SymMap<V> extends Map<Sym, V> {
-  declare c: (s: Sym) => Sym;
-  constructor(c: (s: Sym) => Sym) {
-    super();
-    this.c = c;
-  }
-  get(k: Sym): V | undefined {
-    return super.get(this.c(k));
-  }
-  set(k: Sym, v: V): this {
-    return super.set(this.c(k), v);
-  }
-  has(k: Sym): boolean {
-    return super.has(this.c(k));
-  }
-}
-class SymSet extends Set<Sym> {
-  declare c: (s: Sym) => Sym;
-  constructor(c: (s: Sym) => Sym) {
-    super();
-    this.c = c;
-  }
-  add(k: Sym): this {
-    return super.add(this.c(k));
-  }
-  has(k: Sym): boolean {
-    return super.has(this.c(k));
-  }
 }
 
 /** symbols the linker defines: addresses at the end of the static data (as wasm-ld's) */

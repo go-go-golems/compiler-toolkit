@@ -139,6 +139,9 @@ export function quietNaN(negative: boolean): number {
 export const toF32 = (v: number): number => (Number.isNaN(v) ? quietNaN(signBit(v)) : Math.fround(v));
 
 export const ptr = (to: CType): CType => ({ k: 'ptr', to });
+export const VOIDP = ptr(T.void);
+/** a function type with a prototype */
+export const fnType = (ret: CType, params: CType[], variadic = false): CType & { k: 'func' } => ({ k: 'func', ret, params, variadic, proto: true });
 export const arrayOf = (of: CType, n: number | null): CType => ({ k: 'array', of, n });
 /** a variable length array of `len` (a size_t expression) elements */
 export const vlaOf = (of: CType, len: TExpr): CType => ({ k: 'array', of, n: null, vla: len });

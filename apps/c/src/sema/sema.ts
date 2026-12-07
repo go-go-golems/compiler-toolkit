@@ -6,7 +6,7 @@
 // flow: which locals have their address taken, and which functions need the basic-block scheme (goto, or a switch with
 // nested cases).
 
-import { CError, fail } from '../diag.ts';
+import { fail } from '../diag.ts';
 import type { Pos } from '../diag.ts';
 import type {
   Attr, Decl, DeclPart, DeclSpec, Declarator, Designator, Expr, External, FuncDef, Init, Quals, Stmt, TypeName, TypeSpec,
@@ -14,21 +14,12 @@ import type {
 import {
   PTRDIFF_T, SIZE_T, T, WCHAR_T, alignOf, arrayOf, complexOf, complexPart, isComplex, runtimeSized, vlaOf, commonType, compatible, composite, findField, intOf, isArith,
   isComplete, isFloat, isFunc, isInteger, isPtr, isScalar, isVoid, layout, newEnum, newStruct, promote, ptr, sizeOf,
-  qualify, typeStr, unqual, quietNaN, signBit, toF32,
+  qualify, typeStr, unqual, quietNaN, signBit, toF32, fnType, VOIDP, isInt,
 } from './types.ts';
 import type { CType, EnumInfo, MemberIn, StructInfo } from './types.ts';
-import type { CaseLabel, FnAttrs, InitItem, StrLit, Sym, TExpr, TFunc, TStmt, TUnit } from './tast.ts';
+import type { CaseLabel, InitItem, StrLit, Sym, TExpr, TFunc, TStmt, TUnit } from './tast.ts';
+import { newSym, symIds } from './tast.ts';
 import { bigToF32, constValue, wrapInt } from './const.ts';
-
-let symIds = 0;
-const noAttrs = (): FnAttrs => ({ exportName: null, importModule: null, importName: null, visibility: null, noinline: false, weak: false, alias: null, ctor: null });
-
-function newSym(name: string, kind: Sym['kind'], type: CType, pos: Pos, storage: Sym['storage'], linkage: Sym['linkage']): Sym {
-  return {
-    id: symIds++, name, kind, type, pos, storage, linkage, defined: false, init: null, addrTaken: false, align: 0,
-    value: 0n, attrs: noAttrs(), tableRef: false, readonly: false, cg: null,
-  };
-}
 
 interface SwitchCtx {
   cases: CaseLabel[];
@@ -60,9 +51,7 @@ export function analyze(units: External[], opts: SemaOptions = {}): TUnit {
   return new Sema(opts).run(units);
 }
 
-const fnType = (ret: CType, params: CType[], variadic = false): CType & { k: 'func' } => ({ k: 'func', ret, params, variadic, proto: true });
-const CHARP = ptr(T.char),
-  VOIDP = ptr(T.void);
+const CHARP = ptr(T.char);
 /**
  * library functions GCC also knows as __builtin_NAME: a call of the builtin calls the library's function, declared
  * with this type when the program has not declared it
@@ -2174,8 +2163,6 @@ export function isLvalue(e: TExpr): boolean {
   return e.k === 'var' || e.k === 'deref' || e.k === 'member' || e.k === 'str' || e.k === 'compound';
 }
 
-const isInt = (t: CType): t is CType & { k: 'int' } => t.k === 'int';
-
 function adjustParam(t: CType): CType {
   if (t.k === 'array') return ptr(t.of);
   if (t.k === 'func') return ptr(t);
@@ -2236,4 +2223,3 @@ function fieldPath(s: StructInfo, name: string): StructInfo['fields'] | null {
   return null;
 }
 
-export { CError };

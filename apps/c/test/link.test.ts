@@ -5,14 +5,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { compileProgram, CError } from '../src/index.ts';
+import { hosted as withLibc } from '../libc/library.ts';
 import type { SourceFile } from '../src/index.ts';
-import { fileResolver, libcSources } from '../src/resolve.ts';
+import { fileResolver } from '../src/resolve.ts';
 import { runWasi } from '../src/wasi.ts';
 import { run } from '../src/host.ts';
 
 const files = (srcs: Record<string, string>): SourceFile[] => Object.entries(srcs).map(([path, text]) => ({ path, text }));
 const hosted = (srcs: Record<string, string>) =>
-  compileProgram(files(srcs), { resolve: fileResolver([], { hosted: true }), libc: libcSources() });
+  compileProgram(files(srcs), { ...withLibc([]) });
 const runHosted = (srcs: Record<string, string>) => runWasi(hosted(srcs).program);
 
 test('functions, extern variables and statics across three units', () => {

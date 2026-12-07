@@ -142,15 +142,26 @@ export function lex(text: string, file: string): Token[] {
     else if ((c === 'L' || c === 'u' || c === 'U') && (at(i + 1) === '"' || at(i + 1) === "'")) pre = 1;
     const q = at(i + pre);
     if (q === '"' || q === "'") {
-      i += pre + 1;
-      while (i < n && chars[i] !== q) {
-        if (chars[i] === '\n') fail(pos(start), q === '"' ? 'missing terminating " character' : "missing terminating ' character");
-        if (chars[i] === '\\') i++;
-        i++;
+      let j = i + pre + 1;
+      while (j < n && chars[j] !== q && chars[j] !== '\n') {
+        if (chars[j] === '\\') j++;
+        j++;
       }
-      if (i >= n) fail(pos(start), 'unterminated literal');
+      if (j < n && chars[j] === q) {
+        i = j + 1;
+        push(q === '"' ? 'str' : 'char', start, i);
+        continue;
+      }
+      // no closing quote on the line: the quote is a token of its own (C11 6.4p3 leaves it undefined; as in GCC, it is
+      // an error only where the preprocessor's output reaches the parser, not in a skipped group or an #error line:
+      // wasi-libc's wasip1.h has `#error … doesn't …` under an #ifndef that is not taken)
+      if (pre) {
+        i += pre;
+        push('id', start, i);
+      }
+      const at0 = i;
       i++;
-      push(q === '"' ? 'str' : 'char', start, i);
+      push('other', at0, i);
       continue;
     }
     if (isIdStart(c)) {

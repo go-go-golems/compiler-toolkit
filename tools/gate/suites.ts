@@ -10,6 +10,12 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import type { Arch, Expectation, Suite, Tier } from './types.ts';
 
 const NODE = ['node', '--conditions=ctk-source', '--stack-size=4000'];
+/** what a hosted C program needs under $CTK_THIRD_PARTY (apps/c/libc/fetch.ts's pinned names; `npm run libc:fetch -w
+ * apps/c` makes them): wasi-libc, ctk-c's C library since CTK-018; compiler-rt, for the clang reference's builtins
+ * (apps/c/libc/reference.ts); libc-test, for wasi-libc's own suite */
+const WASI_LIBC = 'wasi-libc-wasi-sdk-34',
+  COMPILER_RT = 'compiler-rt-18.1.8',
+  LIBC_TEST = 'libc-test-18e28496';
 const ALL: Tier[] = ['affected', 'full'];
 const at = (min: number): Expectation => ({ min });
 const byArch = (min: Partial<Record<Arch, number>>): Expectation => ({ min });
@@ -22,6 +28,7 @@ interface TestSpec {
   arch?: Arch[];
   jobs?: number;
   minutes?: number;
+  data?: string[];
 }
 
 /** each workspace's own `npm test` (its type-check, then its tests in the checks modes its script runs), with
@@ -29,11 +36,13 @@ interface TestSpec {
 const TESTS: TestSpec[] = [
   { ws: 'packages/toolkit', expect: { 'checks-off': at(36), 'checks-on': at(36) } },
   // CTK-015 phase 4a: the optimizer's tests (opt.test.ts) are here
-  { ws: 'packages/mid', expect: { 'checks-off': at(43), 'checks-on': at(43) } },
+  { ws: 'packages/mid', expect: { 'checks-off': at(44), 'checks-on': at(44) } },
   { ws: 'packages/rv32', expect: { 'checks-off': at(43) } },
   // CTK-015 phase 3 removed rules.test.ts (75 tests of the tree passes' rewrite rules) with the tree passes; their
   // successors on mid are tested in packages/mid
-  { ws: 'apps/c', expect: { 'checks-off': at(174), 'checks-on': at(174) }, jobs: 4, minutes: 3 },
+  // CTK-018: wasi-libc (tests of the archive, GNU C, the hosts with wasi-libc; the realworld test's reference); PR #16's
+  // review (the compiler runs without node); CTK-019: Doom's SDL2 host (skipped without SDL2) and its V8 test
+  { ws: 'apps/c', expect: { 'checks-off': at(197), 'checks-on': at(197) }, jobs: 4, minutes: 3, data: [WASI_LIBC, COMPILER_RT] },
   { ws: 'apps/query', expect: { 'checks-off': at(36), 'checks-on': at(4) } },
   { ws: 'apps/tensor', expect: { 'checks-on': at(31) }, minutes: 0.5 },
   { ws: 'apps/typed', expect: { 'checks-off': at(35) } },
@@ -54,6 +63,7 @@ const testSuites: Suite[] = TESTS.map(t => ({
   minutes: t.minutes ?? 0.3,
   timeout: 20,
   workspaces: [t.ws],
+  ...(t.data ? { data: t.data } : {}),
   expect: t.expect,
   tiers: ['quick', ...ALL],
 }));
@@ -119,9 +129,9 @@ const CORPORA = {
   'c-testsuite': {
     script: 'corpus/c-testsuite.ts',
     dir: 'c-testsuite/tests/single-exec',
-    // 00040 (an 8-queens search) times out on the interpreter; 00207 and 00219 are refused everywhere (CTK-015 phase 3
-    // compiles 00213)
-    expect: { interp: 217, native: 218, rv32emu: 218 },
+    // 00040 (an 8-queens search) times out on the interpreter; 00219 is refused everywhere (CTK-015 phase 3 compiles
+    // 00213, CTK-018 00207, a VLA: native's count is CTK-018's, the slow engines' are from before it)
+    expect: { interp: 217, native: 219, rv32emu: 218 },
     // on uu, 4 jobs each, three at once (CTK-017 scripts/01): 147 s (00040's 120 s timeout), 44 s, 80 s
     minutes: { interp: 2.5, native: 0.8, rv32emu: 1.4 },
     jobs: 2,
@@ -130,7 +140,9 @@ const CORPORA = {
     script: 'corpus/gcc-torture.ts',
     dir: 'gcc-torture/gcc/testsuite/gcc.c-torture/execute',
     // passes plus the tests of gcc-torture.ts's KNOWN_UB that raised UBError on that engine (the record's `passed`)
-    expect: { interp: 1455, native: 1455, rv32emu: 1455 },
+    // native: CTK-018's (VLAs, _Complex and the empty asm compile; three tests lost tmpnam with wasi-libc); the slow
+    // engines' counts are from before it
+    expect: { interp: 1455, native: 1518, rv32emu: 1455 },
     // the KNOWN_UB entries per engine, every one of which must raise UBError there: a stale entry fails its record
     // `<engine>/known-ub` (7 on the interpreter, which checks the facts; none on the others)
     knownUB: { interp: 7, native: 0, rv32emu: 0 },
@@ -156,13 +168,35 @@ const corpusSuites: Suite[] = Object.entries(CORPORA).flatMap(([corpus, c]) =>
       minutes: c.minutes[engine],
       timeout: 30,
       workspaces: ['apps/c'],
-      data: [c.dir],
+      data: [c.dir, WASI_LIBC],
       expect: { [engine]: at(c.expect[engine]), ...('knownUB' in c && c.knownUB[engine] ? { [`${engine}/known-ub`]: at(c.knownUB[engine]) } : {}) },
       failuresAllowed: 'a corpus has programs ctk-c refuses or that time out on an engine (apps/c/README.md lists them): the pass count is the gate',
       tiers: ALL,
     }),
   ),
 );
+
+// ------------------------------------------------------------------ wasi-libc's own tests (CTK-018)
+
+/** wasi-libc's wasm32-wasip1 test list (its CI's: libc-test's functional tests and wasi-libc's own, apps/c/libc/tests.json)
+ * compiled by ctk-c with wasi-libc and run natively: every one passes, as with clang in wasi-libc's CI */
+const libcTestSuite: Suite = {
+  name: 'libc-test/native',
+  what: "wasi-libc's own test suite compiled by ctk-c, run natively",
+  engine: 'native',
+  prefix: 'libc-test',
+  cwd: 'apps/c',
+  argv: [...NODE, 'libc/test.ts', '--engines', 'native', '--records', '{records}'],
+  report: 'records',
+  arch: ['x64'],
+  jobs: 1,
+  minutes: 2,
+  timeout: 15,
+  workspaces: ['apps/c'],
+  data: [WASI_LIBC, LIBC_TEST],
+  expect: { native: at(120) },
+  tiers: ALL,
+};
 
 // ------------------------------------------------------------------ the benchmarks' checksums
 
@@ -190,14 +224,18 @@ const benchSuite: Suite = {
 /** per project: its minutes on uu per engine (the harness runs at most 4 of a project's runs at once; native: the
  * build and the runs; interp and rv32emu: their runs' total; both from CTK-015 phase 3's last ladder on uu,
  * 2026-12-07), and the counts it must keep, per engine (`ref` is the reference build, which runs with the native suite:
- * lua and lua-T have none, clang's setjmp; two of Embench's fail to build with it). The counts are CTK-011's last runs'.
+ * lua and lua-T have none, clang's setjmp). The counts are CTK-011's last runs'.
  * A project without an entry runs with the defaults and no minimum. */
 const REALWORLD: Record<string, { minutes?: Record<string, number>; expect?: Record<string, number> }> = {
   cjson: { minutes: { native: 0.4, interp: 1, rv32emu: 1 }, expect: { interp: 22, native: 22, rv32emu: 22, ref: 22 } },
   // CoreMark (-fwrapv-pointer) and Embench (-fwrapv; huffbench also -fwrapv-pointer) compiled as their authors intend,
   // so the interpreter, which checks C's facts, runs them all (CTK-015 phase 3)
   coremark: { minutes: { native: 0.2, interp: 0.2, rv32emu: 0.3 }, expect: { interp: 5, native: 5, rv32emu: 5, ref: 5 } },
-  embench: { minutes: { native: 0.2, interp: 0.6, rv32emu: 0.5 }, expect: { interp: 19, native: 19, rv32emu: 19, ref: 17 } },
+  // ref 19 since CTK-018: the reference links compiler-rt's builtins, so aha-mont64 and cubic (__multi3) build
+  // CTK-019: the eight Freedoom timedemos, each judged by gcc's frame digest; the reference runs one more (the 300-frame
+  // run for the slow engines, which ours runs only on interp and rv32emu); since CTK-018 on wasi-libc
+  doom: { minutes: { native: 1 }, expect: { native: 8, ref: 9 } },
+  embench: { minutes: { native: 0.2, interp: 0.6, rv32emu: 0.5 }, expect: { interp: 19, native: 19, rv32emu: 19, ref: 19 } },
   lua: { minutes: { native: 0.6, interp: 28, rv32emu: 11 }, expect: { interp: 33, native: 8, rv32emu: 33, ref: 5 } },
   quickjs: { minutes: { native: 0.4, interp: 15, rv32emu: 20 }, expect: { interp: 8, native: 8, rv32emu: 8, ref: 8 } },
   sqlite: { minutes: { native: 1, interp: 6, rv32emu: 7 }, expect: { interp: 3, native: 4, rv32emu: 4, ref: 5 } },
@@ -230,7 +268,7 @@ const realworld = (roundtrip: boolean) => (name: string): Suite[] => {
       minutes: r.minutes?.[engine] ?? (engine === 'native' ? 1 : 10),
       timeout: engine === 'native' ? 20 : 150,
       workspaces: ['apps/c'],
-      data: [`${m.name}-${m.version}`],
+      data: [`${m.name}-${m.version}`, WASI_LIBC, ...(engine === 'native' ? [COMPILER_RT] : [])],
       expect: Object.fromEntries(Object.entries(r.expect ?? {}).filter(([k]) => keys.includes(k)).map(([k, n]) => [`${name}/${k}`, at(n)])),
       failuresAllowed: "the ladder's failing runs are its known gaps (apps/c/realworld's report lists them by class): the pass counts are the gate",
       tiers: ALL,
@@ -244,4 +282,4 @@ const projects = readdirSync(REALWORLD_DIR)
  * --roundtrip, CTK-015 phase 2), the same counts */
 const realworldSuites: Suite[] = [...projects.flatMap(realworld(false)), ...projects.flatMap(realworld(true))];
 
-export const SUITES: Suite[] = [...testSuites, ...typecheckSuites, ...specSuites, ...corpusSuites, benchSuite, ...realworldSuites];
+export const SUITES: Suite[] = [...testSuites, ...typecheckSuites, ...specSuites, ...corpusSuites, libcTestSuite, benchSuite, ...realworldSuites];

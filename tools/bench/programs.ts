@@ -3,7 +3,7 @@
 //
 //   gcc    gcc -O2, native, with the machine's C library
 //   clang  clang -O2, native
-//   ours   clang --target=wasm32 -O2 with ctk-c's C library (the harness's reference build), on apps/wasm's backend
+//   ours   clang --target=wasm32-wasip1 -O2 with wasi-libc built by clang (the harness's reference build), on apps/wasm's backend
 //   ctkc   ctk-c (C to mid) on apps/wasm's backend, with no Wasm binary in between
 //
 // The two wasm builds run under ctk-c's native WASI host. Every run is in a fresh directory filled from the workload's
@@ -80,7 +80,7 @@ export async function buildPrograms(work: string, builds: readonly string[], onl
     return ok;
   });
   const host = buildWasiHost(NATIVE_OUT);
-  const libc = usable.includes('ours') ? await buildRefLibc(join(work, 'ref-libc')) : [];
+  const libc = usable.includes('ours') ? await buildRefLibc() : null;
   const out: Program[] = [];
   for (const name of projectNames()) {
     const p = loadProject(name, { thirdParty: tp });
@@ -103,7 +103,7 @@ export async function buildPrograms(work: string, builds: readonly string[], onl
           else P.launch.set(b, () => [bin, [...(w.args ?? [])]]);
         } else {
           const file = join(dir, `${b}.${b === 'ctkc' ? 'mid' : 'wasm'}`);
-          const r = b === 'ctkc' ? buildCtkc(p, prog, file) : await buildRef(p, prog, file, join(dir, 'ref-obj'), libc);
+          const r = b === 'ctkc' ? buildCtkc(p, prog, file) : await buildRef(p, prog, file, join(dir, 'ref-obj'), libc!); // 'ours' is usable only with the reference
           const so = join(dir, `${b}.so`);
           const err = r.ok ? nativeModule(file, so) : `build: ${String(r.error).split('\n')[0]}`;
           if (err) P.errors.set(b, err);

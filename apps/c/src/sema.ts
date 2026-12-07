@@ -11,15 +11,15 @@ import type {
   Attr, Decl, DeclPart, DeclSpec, Declarator, Designator, Expr, External, FuncDef, Init, Quals, Stmt, TypeName, TypeSpec,
 } from './ast.ts';
 import {
-  PTRDIFF_T, SIZE_T, T, WCHAR_T, alignOf, arrayOf, commonType, compatible, composite, findField, intOf, isArith,
+  PTRDIFF_T, SIZE_T, T, WCHAR_T, alignOf, arrayOf, complexOf, complexPart, isComplex, runtimeSized, vlaOf, commonType, compatible, composite, findField, intOf, isArith,
   isComplete, isFloat, isFunc, isInteger, isPtr, isScalar, isVoid, layout, newEnum, newStruct, promote, ptr, sizeOf,
-  qualify, typeStr, unqual,
+  qualify, typeStr, unqual, quietNaN, signBit, toF32,
 } from './types.ts';
 import type { CType, EnumInfo, MemberIn, StructInfo } from './types.ts';
 import type { CaseLabel, FnAttrs, InitItem, StrLit, Sym, TExpr, TFunc, TStmt, TUnit } from './tast.ts';
 
 let symIds = 0;
-const noAttrs = (): FnAttrs => ({ exportName: null, importModule: null, importName: null, visibility: null });
+const noAttrs = (): FnAttrs => ({ exportName: null, importModule: null, importName: null, visibility: null, weak: false, alias: null, ctor: null });
 
 function newSym(name: string, kind: Sym['kind'], type: CType, pos: Pos, storage: Sym['storage'], linkage: Sym['linkage']): Sym {
   return {
@@ -106,7 +106,7 @@ const LIB_BUILTINS: Record<string, CType & { k: 'func' }> = {
   puts: fnType(T.int, [CHARP]),
   putchar: fnType(T.int, [T.int]),
 };
-/** the C library's helper behind __builtin_{add,sub,mul}_overflow (libc/src/builtins.c) */
+/** the C library's helper behind __builtin_{add,sub,mul}_overflow (libc/overlay/src/overflow.c) */
 const OVERFLOW_FN = fnType(T.int, [T.int, T.ullong, T.int, T.ullong, T.int, VOIDP, T.int, T.int]);
 
 class Sema {
@@ -118,6 +118,8 @@ class Sema {
   declare caseIds: number;
   /** initializing a static object (a flexible array member may be initialized) */
   declare staticInit: boolean;
+  /** the hidden declarations that evaluate variable length arrays' lengths, to put before the statement that needs them */
+  declare vlaStmts: TStmt[];
   declare opts: SemaOptions;
   constructor(opts: SemaOptions = {}) {
     this.opts = opts;
@@ -128,6 +130,7 @@ class Sema {
     this.strings = new Map();
     this.caseIds = 0;
     this.staticInit = false;
+    this.vlaStmts = [];
     const va = newSym('__builtin_va_list', 'typedef', ptr(T.char), { file: '<built-in>', line: 0, col: 0 }, 'global', 'none');
     va.innerQuals = false;
     va.topQuals = false;
@@ -149,6 +152,16 @@ class Sema {
         s.defined = true;
         if (s.type.k === 'array' && s.type.n === null) s.type = arrayOf(s.type.of, 1);
         if (!isComplete(s.type)) fail(s.pos, `tentative definition has type '${typeStr(s.type)}' that is never completed`);
+      }
+    // an alias names a definition of this unit (GCC: "alias must point to a defined variable or function")
+    for (const s of this.scopes[0].values())
+      if (s.attrs.alias) {
+        let t = this.scopes[0].get(s.attrs.alias);
+        for (let n = 0; t && t.attrs.alias && t.aliasOf === undefined && n < 100; n++) t = this.scopes[0].get(t.attrs.alias);
+        if (t?.aliasOf) t = t.aliasOf;
+        if (!t || !t.defined || t.attrs.alias) fail(s.pos, `alias '${s.name}' must point to a defined variable or function ('${s.attrs.alias}')`);
+        if (t.kind !== s.kind) fail(s.pos, `alias '${s.name}' and its target '${t.name}' are different kinds of symbol`);
+        s.aliasOf = t;
       }
     return this.unit;
   }
@@ -204,6 +217,7 @@ class Sema {
     const ts = spec.type;
     switch (ts.k) {
       case 'base':
+        if (ts.name === 'cfloat' || ts.name === 'cdouble' || ts.name === 'cldouble') return complexOf(T[ts.name.slice(1) as 'float']);
         return T[ts.name === '_Bool' ? 'bool' : ts.name];
       case 'typedef': {
         const s = this.lookup(ts.name);
@@ -249,6 +263,8 @@ class Sema {
         for (const { decl, width } of m.decls) {
           const type = this.declType(base, decl);
           if (isFunc(type)) fail(decl.pos, `field '${decl.name}' declared as a function`);
+          // GCC lays out such a struct at run time; clang refuses it, and so does ctk-c
+          if (runtimeSized(type)) fail(decl.pos, "fields must have a constant size: 'variable length array in structure' extension will never be supported");
           let w: number | null = null;
           if (width) {
             if (!isInteger(type)) fail(decl.pos, `bit-field '${decl.name ?? ''}' has non-integral type '${typeStr(type)}'`);
@@ -402,7 +418,16 @@ class Sema {
         if (!p.size) return arrayOf(t, null);
         const te = this.value(p.size);
         const c = constValue(te);
-        if (!c || c.k !== 'int') return fail(p.pos, 'variable length arrays are not supported');
+        if (!c || c.k !== 'int') {
+          // a variable length array: its length is evaluated once, where the declaration (or the type name) is, into a
+          // hidden local that the type refers to
+          if (!this.fn) return fail(p.pos, 'variable length array declaration not allowed at file scope');
+          if (!isInteger(te.type)) fail(p.pos, `size of array has non-integer type '${typeStr(te.type)}'`);
+          const h = newSym(`__vla${symIds}`, 'var', SIZE_T, p.pos, 'local', 'none');
+          this.fn.locals.push(h);
+          this.vlaStmts.push({ k: 'decl', sym: h, init: [{ offset: 0, type: SIZE_T, e: this.convert(te, SIZE_T), bits: null }], pos: p.pos });
+          return vlaOf(t, { k: 'rval', e: { k: 'var', sym: h, type: SIZE_T, pos: p.pos }, type: SIZE_T, pos: p.pos });
+        }
         if (isInt(te.type) && te.type.signed && c.v < 0n) fail(p.pos, `'${d.name ?? 'array'}' declared as an array with a negative size`);
         return arrayOf(t, Number(c.v));
       }
@@ -436,6 +461,7 @@ class Sema {
     const align = this.alignSpec(d.spec);
     for (const id of d.decls) {
       let type = this.declType(base, id.decl);
+      if (this.vlaStmts.length) out.push(...this.vlaStmts.splice(0));
       const name = id.decl.name!;
       const pos = id.decl.pos;
       const attrs = [...d.spec.attrs, ...id.decl.attrs];
@@ -447,16 +473,30 @@ class Sema {
         this.declareLocal(s);
         continue;
       }
-      if (d.spec.threadLocal) fail(pos, '_Thread_local is not supported');
+      // _Thread_local: a module has one thread, so a thread's object is the object (as wasi-libc's single-threaded build)
       if (isFunc(type)) {
         if (!fileScope && d.spec.storage === 'static') fail(pos, 'function declared in block scope cannot have static storage class');
         this.declareFunc(name, type, pos, d.spec.storage === 'static', attrs);
         continue;
       }
       const sym = this.declareVar(name, type, pos, d.spec, fileScope, id.init !== null);
+      if (sym.storage === 'global' && sym.linkage !== 'none') {
+        this.symAttrs(sym, attrs, pos);
+        if (sym.attrs.alias) {
+          if (id.init) fail(pos, `alias '${name}' cannot have an initializer`);
+          delete (sym as Sym & { tentative?: boolean }).tentative;
+        }
+      }
       sym.align = Math.max(sym.align, align, this.attrAlign(attrs));
       if (this.topConst(d.spec, id.decl)) sym.readonly = true;
       sym.innerQuals = this.innerQuals(d.spec, id.decl);
+      if (runtimeSized(sym.type)) {
+        // a variable length array: allocated on the stack where its declaration is reached (lower.ts)
+        if (sym.storage !== 'local') fail(pos, `variable length array '${name}' must have automatic storage duration`);
+        if (id.init) fail(pos, `variable-sized object '${name}' may not be initialized`);
+        out.push({ k: 'decl', sym, init: null, pos, vlaSize: this.sizeExpr(sym.type, pos) });
+        continue;
+      }
       if (id.init) {
         if (sym.storage === 'global' && sym.defined && sym.init) fail(pos, `redefinition of '${name}'`);
         const items: InitItem[] = [];
@@ -493,14 +533,36 @@ class Sema {
       this.unit.funcSyms.push(s);
     }
     if (!this.atFile) this.scopes[this.scopes.length - 1].set(name, s);
+    this.symAttrs(s, attrs, pos);
+    return s;
+  }
+
+  /** the attributes of a function or a global variable that the linker and the start-up code read */
+  symAttrs(s: Sym, attrs: Attr[], pos: Pos): void {
     for (const a of attrs) {
       const str = typeof a.args[0] === 'string' ? (a.args[0] as string) : null;
       if (a.name === 'visibility') s.attrs.visibility = str;
       else if (a.name === 'export_name') s.attrs.exportName = str;
       else if (a.name === 'import_module') s.attrs.importModule = str;
       else if (a.name === 'import_name') s.attrs.importName = str;
+      else if (a.name === 'weak') s.attrs.weak = true;
+      else if (a.name === 'alias') {
+        if (str === null) fail(a.pos, "the argument of __attribute__((alias)) must be a string");
+        if (s.defined && !s.attrs.alias) fail(pos, `redefinition of '${s.name}'`);
+        if (s.storage !== 'global' || s.linkage === 'none') fail(pos, `alias '${s.name}' must be a function or a global variable`);
+        s.attrs.alias = str;
+        s.defined = true;
+      } else if (a.name === 'constructor') {
+        if (s.kind !== 'func') fail(a.pos, "__attribute__((constructor)) applies to functions");
+        let prio = 65535;
+        if (a.args.length) {
+          const c = typeof a.args[0] === 'string' ? null : constValue(this.value(a.args[0] as Expr));
+          if (!c || c.k !== 'int') return fail(a.pos, 'the priority of __attribute__((constructor)) must be an integer constant');
+          prio = Number(c.v);
+        }
+        s.attrs.ctor = prio;
+      }
     }
-    return s;
   }
 
   declareVar(name: string, type: CType, pos: Pos, spec: DeclSpec, fileScope: boolean, hasInit: boolean): Sym {
@@ -621,6 +683,15 @@ class Sema {
       if (t.k === 'array' && str && isCharArrayFor(t, str)) return this.stringInit(t, str, off, out);
       if (t.k === 'array') fail(init.pos, `array initializer must be an initializer list${isIntegerArray(t) ? ' or string literal' : ''}`);
       const e = this.value(init.e);
+      if (isComplex(t)) {
+        // a complex value made of two parts (a constant, at file scope) initializes them one by one
+        const v = this.assignConv(e, t, init.pos, 'initializing');
+        if (v.k === 'cplx' && v.op === 'make') {
+          const pt = complexPart(t);
+          out.push({ offset: off, type: pt, e: v.args[0], bits: null }, { offset: off + sizeOf(pt), type: pt, e: v.args[1], bits: null });
+        } else out.push({ offset: off, type: t, e: v, bits: null });
+        return t;
+      }
       if (t.k === 'struct') {
         if (e.type.k !== 'struct' || e.type.s !== t.s) fail(init.pos, `initializing '${typeStr(t)}' with an expression of incompatible type '${typeStr(e.type)}'`);
         out.push({ offset: off, type: t, e, bits: null });
@@ -628,6 +699,19 @@ class Sema {
       }
       out.push({ offset: off, type: t, e: this.assignConv(e, t, init.pos, 'initializing'), bits: null });
       return t;
+    }
+    // a character array's string literal, in braces (6.7.9p14: "optionally enclosed in braces"; musl's
+    // `static const char xdigits[17] = { "0123456789ABCDEF" };`)
+    if (t.k === 'array' && init.items.length === 1 && !init.items[0].desig.length && init.items[0].init.k === 'expr') {
+      const str = stringOf(init.items[0].init.e);
+      if (str && isCharArrayFor(t, str)) return this.stringInit(t, str, off, out);
+    }
+    // a complex object from one value in braces (a scalar's braces); two values are its parts (clang's CMPLX), no more
+    if (isComplex(t)) {
+      const d = init.items.find(x => x.desig.length);
+      if (d) fail(d.desig[0].pos, `designator into non-aggregate type '${typeStr(t)}'`);
+      if (init.items.length > 2) fail(init.items[2].init.pos, `excess elements in initializer of type '${typeStr(t)}'`);
+      if (init.items.length === 1) return this.initializer(t, init.items[0].init, off, out);
     }
     if (isScalar(t)) {
       if (!init.items.length) {
@@ -764,8 +848,13 @@ class Sema {
   fillOne(t: CType, off: number, items: { desig: Designator[]; init: Init }[], i: number, desig: Designator[] | null, out: InitItem[]): number {
     const item = items[i];
     if (desig?.length) {
-      if (t.k !== 'array' && t.k !== 'struct') fail(desig[0].pos, `designator into non-aggregate type '${typeStr(t)}'`);
+      if (t.k !== 'array' && (t.k !== 'struct' || isComplex(t))) fail(desig[0].pos, `designator into non-aggregate type '${typeStr(t)}'`);
       return this.fillAggregate(t, off, items, i, false, desig, out).i;
+    }
+    // a complex object is a scalar here (no brace elision into its parts)
+    if (isComplex(t) && item.init.k !== 'list') {
+      this.initializer(t, item.init, off, out);
+      return i + 1;
     }
     if (item.init.k === 'list') {
       const ct = this.initializer(t, item.init, off, out);
@@ -839,12 +928,46 @@ class Sema {
   }
 
   cond(e: Expr): TExpr {
-    const c = this.value(e);
+    let c = this.value(e);
+    if (isComplex(c.type)) c = this.convert(c, T.bool);
     if (!isScalar(c.type)) fail(e.pos, `statement requires expression of scalar type ('${typeStr(c.type)}' invalid)`);
     return c;
   }
 
+  /**
+   * An asm statement. ctk-c assembles nothing: it accepts the two forms wasi-libc's members use, which need no
+   * assembler. An empty template is a compiler barrier (musl's explicit_bzero: `__asm__ __volatile__ ("" : : "r"(d) :
+   * "memory")`): its inputs are evaluated and nothing is emitted, which holds as long as no pass removes the stores
+   * before it (there, the call to memset, which no pass removes). The Wasm text `global.get __stack_pointer; local.set %0` (musl's
+   * __init_tls.c) reads the stack pointer, which `__builtin_frame_address(0)` is. Anything else is refused.
+   */
+  asm(s: Stmt & { k: 'asm' }): TStmt {
+    const pos = s.pos;
+    const lines = s.template
+      .split('\n')
+      .map(l => l.trim())
+      .filter(l => l);
+    if (!lines.length && !s.outputs.length) {
+      const items: TStmt[] = s.inputs.map(o => ({ k: 'expr', e: { k: 'cast', e: this.value(o.e), type: T.void, pos }, pos }));
+      return { k: 'block', items, pos };
+    }
+    const spRead = ['.globaltype __stack_pointer, i32', 'global.get __stack_pointer', 'local.set %0'];
+    if (s.outputs.length === 1 && !s.inputs.length && (lines.join('\n') === spRead.join('\n') || lines.join('\n') === spRead.slice(1).join('\n'))) {
+      const sp: TExpr = { k: 'builtin', name: 'frame_address', args: [], type: VOIDP, pos };
+      const out = this.expr(s.outputs[0].e);
+      return { k: 'expr', e: { k: 'assign', l: out, r: this.convert(sp, out.type), type: out.type, pos }, pos };
+    }
+    return fail(pos, 'inline assembly is not supported (only an empty template, a compiler barrier, and reading __stack_pointer)');
+  }
+
   stmt(s: Stmt): TStmt {
+    const mark = this.vlaStmts.length;
+    const r = this.stmt0(s);
+    if (this.vlaStmts.length > mark) return { k: 'block', items: [...this.vlaStmts.splice(mark), r], pos: s.pos };
+    return r;
+  }
+
+  stmt0(s: Stmt): TStmt {
     const fn = this.fn!;
     const pos = s.pos;
     switch (s.k) {
@@ -852,6 +975,8 @@ class Sema {
         return this.block(s);
       case 'expr':
         return { k: 'expr', e: this.expr(s.e), pos };
+      case 'asm':
+        return this.asm(s);
       case 'empty':
         return { k: 'empty', pos };
       case 'if': {
@@ -967,7 +1092,7 @@ class Sema {
           if (e.type.k !== 'void') this.warn(pos, `void function '${fn.sym.name}' should not return a value`);
           return { k: 'return', e: { k: 'cast', e, type: T.void, pos: e.pos }, pos };
         }
-        if (fn.ret.k === 'struct') {
+        if (fn.ret.k === 'struct' && !isComplex(fn.ret)) {
           if (e.type.k !== 'struct' || e.type.s !== fn.ret.s) fail(pos, `returning '${typeStr(e.type)}' from a function with incompatible result type '${typeStr(fn.ret)}'`);
           return { k: 'return', e, pos };
         }
@@ -1029,12 +1154,25 @@ class Sema {
     to = unqual(to);
     if (e.type === to) return e;
     if (to.k === 'void') return { k: 'cast', e, type: to, pos: e.pos };
+    // complex types (C11 6.3.1.6, 6.3.1.7): a real value is the real part; a complex value converted to a real type
+    // loses its imaginary part, to _Bool it is whether either part is not zero
+    if (isComplex(to)) {
+      // (a value made of two parts converts part by part, which keeps a constant one constant)
+      if (e.k === 'cplx' && e.op === 'make') return { ...e, args: e.args.map(a => this.convert(a, complexPart(to))), type: to };
+      if (isComplex(e.type)) return { k: 'cplx', op: 'conv', args: [e], type: to, pos: e.pos };
+      const part = complexPart(to);
+      return { k: 'cplx', op: 'make', args: [this.convert(e, part), this.convert({ k: 'int', value: 0n, type: T.int, pos: e.pos }, part)], type: to, pos: e.pos };
+    }
+    if (isComplex(e.type) && isArith(to)) {
+      if (to.k === 'int' && to.kind === 'bool') return { k: 'cplx', op: 'ne', args: [e, this.convert({ k: 'int', value: 0n, type: T.int, pos: e.pos }, complexPart(e.type))], type: T.int, pos: e.pos };
+      return this.convert({ k: 'cplx', op: 'real', args: [e], type: complexPart(e.type), pos: e.pos }, to);
+    }
     if (to.k === 'struct' && e.type.k === 'struct' && e.type.s === to.s) return e;
     if (to.k === 'enum' && e.type.k === 'enum' && e.type.e === to.e) return e;
     // fold constant conversions of integer constants right away (keeps constant expressions simple)
     if (e.k === 'int' && (isInteger(to) || to.k === 'ptr')) return { k: 'int', value: wrapInt(e.value, to), type: to, pos: e.pos };
     if (e.k === 'int' && isFloat(to)) return { k: 'float', value: to.size === 4 ? bigToF32(e.value) : Number(e.value), type: to, pos: e.pos };
-    if (e.k === 'float' && isFloat(to)) return { k: 'float', value: to.size === 4 ? Math.fround(e.value) : e.value, type: to, pos: e.pos };
+    if (e.k === 'float' && isFloat(to)) return { k: 'float', value: to.size === 4 ? toF32(e.value) : e.value, type: to, pos: e.pos };
     return { k: 'cast', e, type: to, pos: e.pos };
   }
 
@@ -1049,6 +1187,7 @@ class Sema {
   /** the conversion "as if by assignment" (6.5.16.1), with the checks that matter */
   assignConv(e: TExpr, to: CType, pos: Pos, what: string): TExpr {
     const from = e.type;
+    if ((isComplex(to) || isArith(to)) && (isComplex(from) || isArith(from)) && (isComplex(to) || isComplex(from))) return this.convert(e, to);
     if (to.k === 'struct' || from.k === 'struct') {
       if (to.k === 'struct' && from.k === 'struct' && to.s === from.s) return e;
       return fail(pos, `${what} '${typeStr(to)}' with an expression of incompatible type '${typeStr(from)}'`);
@@ -1091,8 +1230,13 @@ class Sema {
         const type = intLiteralType(e);
         return { k: 'int', value: wrapInt(e.value, type), type, pos };
       }
-      case 'float':
-        return { k: 'float', value: e.value, type: e.suffix === 'f' ? T.float : e.suffix === 'l' ? T.ldouble : T.double, pos };
+      case 'float': {
+        const ft = e.suffix === 'f' ? T.float : e.suffix === 'l' ? T.ldouble : T.double;
+        const v: TExpr = { k: 'float', value: e.value, type: ft, pos };
+        // an imaginary constant: 0 + v·i
+        if (e.imag) return { k: 'cplx', op: 'make', args: [{ k: 'float', value: 0, type: ft, pos }, v], type: complexOf(ft), pos };
+        return v;
+      }
       case 'char':
         return {
           k: 'int', value: BigInt(e.value),
@@ -1175,6 +1319,7 @@ class Sema {
         const v = this.value(e.e);
         if (to.k === 'void') return { k: 'cast', e: v, type: to, pos };
         if (to.k === 'struct' && v.type.k === 'struct' && to.s === v.type.s) return v;
+        if ((isComplex(to) && (isArith(v.type) || isComplex(v.type))) || (isComplex(v.type) && isArith(to))) return this.convert(v, to);
         if (!isScalar(to)) fail(pos, `used type '${typeStr(to)}' where arithmetic or pointer type is required`);
         if (!isScalar(v.type)) fail(pos, `operand of type '${typeStr(v.type)}' where arithmetic or pointer type is required`);
         if (isFloat(to) && v.type.k === 'ptr') fail(pos, `pointer cannot be cast to type '${typeStr(to)}'`);
@@ -1193,6 +1338,7 @@ class Sema {
         }
         if (t.k === 'func') fail(pos, `invalid application of '${e.k}' to a function type`);
         if (!isComplete(t) && t.k !== 'void') fail(pos, `invalid application of '${e.k}' to an incomplete type '${typeStr(t)}'`);
+        if (e.k === 'sizeof' && runtimeSized(t)) return this.sizeExpr(t, pos);
         return { k: 'int', value: BigInt(e.k === 'sizeof' ? sizeOf(t, pos) : alignOf(t, pos)), type: SIZE_T, pos };
       }
       case 'compound':
@@ -1293,9 +1439,78 @@ class Sema {
   ptrAdd(p: TExpr, i: TExpr, neg: boolean, pos: Pos): TExpr {
     const pt = p.type as CType & { k: 'ptr' };
     if (pt.to.k === 'func') this.warn(pos, 'arithmetic on a pointer to a function type');
-    const size = pt.to.k === 'void' || pt.to.k === 'func' ? 1 : isComplete(pt.to) ? sizeOf(pt.to) : fail(pos, `arithmetic on a pointer to an incomplete type '${typeStr(pt.to)}'`);
     const idx = this.convert(i, intOf(i.type).signed ? PTRDIFF_T : SIZE_T);
+    if (runtimeSized(pt.to)) return { k: 'ptradd', p, i: idx, size: 0, neg, vsize: this.sizeExpr(pt.to, pos), type: p.type, pos };
+    const size = pt.to.k === 'void' || pt.to.k === 'func' ? 1 : isComplete(pt.to) ? sizeOf(pt.to) : fail(pos, `arithmetic on a pointer to an incomplete type '${typeStr(pt.to)}'`);
     return { k: 'ptradd', p, i: idx, size, neg, type: p.type, pos };
+  }
+
+  /** the size in bytes of a type whose size may be known only at run time (a variable length array), as a size_t */
+  sizeExpr(t: CType, pos: Pos): TExpr {
+    if (!runtimeSized(t)) return { k: 'int', value: BigInt(sizeOf(t, pos)), type: SIZE_T, pos };
+    const a = t as CType & { k: 'array' };
+    const n: TExpr = a.vla ?? { k: 'int', value: BigInt(a.n ?? 0), type: SIZE_T, pos };
+    return { k: 'bin', op: '*', l: n, r: this.sizeExpr(a.of, pos), type: SIZE_T, pos };
+  }
+
+  /**
+   * + - * / == != with a complex operand (C11 6.3.1.8, Annex G.5): the parts' type is the common real type of the two
+   * operands' real types. A real operand stays real (`x * z` multiplies both parts by x, as Annex G asks, instead of
+   * computing with a zero imaginary part, which an infinity would turn into a NaN); a product or quotient of two
+   * complex operands calls Annex G's algorithm
+   */
+  complexBinary(op: string, l: TExpr, r: TExpr, pos: Pos): TExpr {
+    const real = (t: CType): CType => (isComplex(t) ? complexPart(t) : t);
+    /** a real operand's value and no imaginary part, a complex one made of its parts, else null */
+    const parts = (x: TExpr): [TExpr, TExpr | null] | null =>
+      !isComplex(x.type) ? [x, null] : x.k === 'cplx' && x.op === 'make' ? [x.args[0], x.args[1]] : null;
+    const lt = l.type,
+      rt = r.type;
+    if (!['+', '-', '*', '/', '==', '!='].includes(op) || !(isArith(real(lt)) && isArith(real(rt))))
+      return fail(pos, `invalid operands to binary expression ('${typeStr(lt)}' and '${typeStr(rt)}')`);
+    let part = commonType(real(lt), real(rt));
+    if (!isFloat(part)) part = T.double;
+    const ct = complexOf(part);
+    const conv = (x: TExpr) => (isComplex(x.type) ? this.convert(x, ct) : this.convert(x, part));
+    let a = conv(l),
+      b = conv(r);
+    if (op === '==' || op === '!=') {
+      if (!isComplex(a.type)) a = this.convert(a, ct);
+      if (!isComplex(b.type)) b = this.convert(b, ct);
+      return { k: 'cplx', op: op === '==' ? 'eq' : 'ne', args: [a, b], type: T.int, pos };
+    }
+    const kind: 'add' | 'sub' | 'mul' | 'div' = op === '+' ? 'add' : op === '-' ? 'sub' : op === '*' ? 'mul' : 'div';
+    // a real divided by a complex: the complex quotient of (x + 0i)
+    if (kind === 'div' && !isComplex(a.type)) a = this.convert(a, ct);
+    // operands made of parts (a constant `3.0 + 4.0i`): the result's parts, part by part, as lower.ts computes them
+    const pa = parts(a),
+      pb = parts(b);
+    if (pa && pb && (kind === 'add' || kind === 'sub' || !pa[1] || !pb[1])) {
+      const bin = (o: string, x: TExpr, y: TExpr): TExpr => ({ k: 'bin', op: o, l: x, r: y, type: part, pos });
+      const o = op;
+      let re: TExpr, im: TExpr;
+      if (kind === 'add' || kind === 'sub') {
+        re = bin(o, pa[0], pb[0]);
+        im = pa[1] && pb[1] ? bin(o, pa[1], pb[1]) : pa[1] ? pa[1] : kind === 'add' ? pb[1]! : { k: 'unop', op: '-', e: pb[1]!, type: part, pos };
+      } else if (!pa[1]) {
+        re = bin(o, pa[0], pb[0]);
+        im = bin(o, pa[0], pb[1]!);
+      } else {
+        re = bin(o, pa[0], pb[0]);
+        im = bin(o, pa[1], pb[0]);
+      }
+      return { k: 'cplx', op: 'make', args: [re, im], type: ct, pos };
+    }
+    const both = isComplex(a.type) && isComplex(b.type);
+    let helper: Sym | undefined;
+    if (both && (kind === 'mul' || kind === 'div')) {
+      const f = part === T.float;
+      const name = `__${kind}${f ? 's' : 'd'}c3`;
+      const p = f ? T.float : T.double;
+      const ht = complexOf(p);
+      helper = (this.lookup(name) as Sym | null) ?? this.declareFunc(name, fnType(ht, [p, p, p, p]), pos, false, []);
+    }
+    return { k: 'cplx', op: kind, args: [a, b], type: ct, pos, ...(helper ? { helper } : {}) };
   }
 
   binary(op: string, le: Expr, re: Expr, pos: Pos): TExpr {
@@ -1308,6 +1523,7 @@ class Sema {
       r = this.value(re);
     const lt = l.type,
       rt = r.type;
+    if (isComplex(lt) || isComplex(rt)) return this.complexBinary(op, l, r, pos);
     switch (op) {
       case '+':
         if (lt.k === 'ptr' && isInteger(rt)) return this.ptrAdd(l, r, false, pos);
@@ -1316,6 +1532,7 @@ class Sema {
       case '-':
         if (lt.k === 'ptr' && isInteger(rt)) return this.ptrAdd(l, r, true, pos);
         if (lt.k === 'ptr' && rt.k === 'ptr') {
+          if (runtimeSized(lt.to)) return { k: 'ptrdiff', l, r, size: 0, vsize: this.sizeExpr(lt.to, pos), type: PTRDIFF_T, pos };
           const size = lt.to.k === 'void' ? 1 : sizeOf(lt.to, pos);
           return { k: 'ptrdiff', l, r, size, type: PTRDIFF_T, pos };
         }
@@ -1379,7 +1596,7 @@ class Sema {
     const bf = this.bitFieldPromotion(l);
     const value = (e: TExpr): TExpr => (bf ? this.convert(e, bf) : e);
     if (op === '=') {
-      if (l.type.k === 'struct') {
+      if (l.type.k === 'struct' && !isComplex(l.type)) {
         if (r.type.k !== 'struct' || r.type.s !== l.type.s) fail(pos, `assigning to '${typeStr(l.type)}' from incompatible type '${typeStr(r.type)}'`);
         return { k: 'assign', l, r, type: unqual(l.type), pos };
       }
@@ -1389,6 +1606,11 @@ class Sema {
     const bop = op.slice(0, -1);
     const lt = unqual(l.type);
     const vt = bf ?? lt;
+    if (isComplex(lt) || isComplex(r.type)) {
+      // l op= r with a complex operand: l = l op r, with l evaluated twice, so only an lvalue without side effects
+      if (!sideEffectFree(l)) fail(pos, `compound assignment to a complex lvalue that has side effects is not supported`);
+      return { k: 'assign', l, r: this.convert(this.complexBinary(bop, this.rvalue(l), r, pos), lt), type: lt, pos };
+    }
     if (lt.k === 'ptr' && (bop === '+' || bop === '-')) {
       if (!isInteger(r.type)) fail(pos, `invalid operands to binary expression ('${typeStr(lt)}' and '${typeStr(r.type)}')`);
       const size = lt.to.k === 'void' ? 1 : sizeOf(lt.to, pos);
@@ -1446,6 +1668,8 @@ class Sema {
       case '-':
       case '~': {
         const v = this.value(ee);
+        // a complex operand: +z, -z, and GNU's ~z, the conjugate
+        if (isComplex(v.type)) return op === '+' ? v : { k: 'cplx', op: op === '-' ? 'neg' : 'conj', args: [v], type: v.type, pos };
         if (!isArith(v.type) || (op === '~' && !isInteger(v.type))) fail(pos, `invalid argument type '${typeStr(v.type)}' to unary expression`);
         const t = promote(v.type);
         const c = this.convert(v, t);
@@ -1468,11 +1692,18 @@ class Sema {
     const at = a.type,
       bt = b.type;
     let t: CType;
+    const real = (x: CType): CType => (isComplex(x) ? complexPart(x) : x);
     if (isArith(at) && isArith(bt)) {
       t = commonType(at, bt);
+    } else if ((isComplex(at) || isComplex(bt)) && isArith(real(at)) && isArith(real(bt))) {
+      // the usual arithmetic conversions with a complex operand (musl's <tgmath.h> picks a function with such ?: chains)
+      t = complexOf(commonType(real(at), real(bt)));
     } else if (at.k === 'struct' && bt.k === 'struct' && at.s === bt.s) t = at;
     else if (at.k === 'void' || bt.k === 'void') t = T.void;
-    else if (at.k === 'ptr' && bt.k === 'ptr') t = at.to.k === 'void' ? at : bt.to.k === 'void' ? bt : at;
+    else if (at.k === 'ptr' && bt.k === 'ptr')
+      // 6.5.15p6: a null pointer constant takes the other operand's type (musl's <tgmath.h> selects types with
+      // `0 ? (T *)0 : (void *)!(c)`); else a pointer to void wins
+      t = this.isNullConst(b) ? at : this.isNullConst(a) ? bt : at.to.k === 'void' ? at : bt.to.k === 'void' ? bt : at;
     else if (at.k === 'ptr' && isInteger(bt)) t = at;
     else if (bt.k === 'ptr' && isInteger(at)) t = bt;
     else return fail(pos, `incompatible operand types ('${typeStr(at)}' and '${typeStr(bt)}')`);
@@ -1526,12 +1757,59 @@ class Sema {
     return v;
   }
 
+  /** __builtin_{add,sub,mul}_overflow(_p): a op b exactly, stored (converted) through res; 1 when it did not fit */
+  overflow(name: string, a: TExpr, b: TExpr, res0: TExpr | null, testType: CType | null, pos: Pos): TExpr {
+    if (!isInteger(a.type) || !isInteger(b.type)) fail(pos, `operands of ${name} must be integers`);
+    let res: TExpr, rt: CType;
+    if (testType) {
+      rt = testType;
+      res = { k: 'cast', e: { k: 'int', value: 0n, type: T.int, pos }, type: VOIDP, pos };
+    } else {
+      res = res0!;
+      if (res.type.k !== 'ptr') return fail(pos, `the third argument of ${name} must be a pointer to an integer`);
+      rt = res.type.to;
+    }
+    if (!isInteger(rt) || (rt.k === 'int' && rt.kind === 'bool') || rt.k === 'enum') fail(pos, `the result of ${name} must be a (non-bool, non-enum) integer`);
+    const op = name.includes('add') ? 0 : name.includes('sub') ? 1 : 2;
+    const int = (v: number): TExpr => ({ k: 'int', value: BigInt(v), type: T.int, pos });
+    const signed = (t: CType) => (intOf(t).signed ? 1 : 0);
+    return this.libCall(
+      '__ctk_overflow',
+      [int(op), this.convert(a, T.ullong), int(signed(a.type)), this.convert(b, T.ullong), int(signed(b.type)), res, int(sizeOf(rt)), int(signed(rt))],
+      pos,
+      OVERFLOW_FN,
+    );
+  }
+
   builtin(name: string, args: Expr[], pos: Pos): TExpr | null {
     const n = (k: number) => {
       if (args.length !== k) fail(pos, `too ${args.length < k ? 'few' : 'many'} arguments to function call, expected ${k}, have ${args.length}`);
     };
     const val = (i: number, t: CType) => this.convert(this.value(args[i]), t);
     const mk = (b: string, as: TExpr[], type: CType): TExpr => ({ k: 'builtin', name: b, args: as, type, pos });
+    // GCC's __sync builtins (musl's a_cas on wasm32): a module has one thread, so each is the plain operation, on an
+    // integer or a pointer (a pointer is operated on as unsigned long); `_N` suffixes (`__sync_fetch_and_add_4`) too
+    const sync = /^__sync_(val_compare_and_swap|bool_compare_and_swap|lock_test_and_set|lock_release|synchronize|fetch_and_(?:add|sub|or|and|xor|nand)|(?:add|sub|or|and|xor|nand)_and_fetch)(?:_[1248])?$/.exec(name);
+    if (sync) {
+      const what = sync[1];
+      if (what === 'synchronize') {
+        n(0);
+        return { k: 'cast', e: { k: 'int', value: 0n, type: T.int, pos }, type: T.void, pos };
+      }
+      n(what === 'lock_release' ? 1 : what.endsWith('compare_and_swap') ? 3 : 2);
+      const p = this.value(args[0]);
+      const to = p.type.k === 'ptr' ? unqual(p.type.to) : null;
+      if (!to || !(isInteger(to) || to.k === 'ptr')) return fail(pos, `the first argument of '${name}' must be a pointer to an integer or a pointer`);
+      const t = to.k === 'ptr' ? T.ulong : to;
+      const pp = to.k === 'ptr' ? this.convert(p, ptr(T.ulong)) : p;
+      const back = (e: TExpr): TExpr => (to.k === 'ptr' ? this.convert(e, to) : e);
+      if (what === 'lock_release') return mk('sync_release', [pp], T.void);
+      if (what === 'val_compare_and_swap') return back(mk('sync_cas', [pp, val(1, t), val(2, t)], t));
+      if (what === 'bool_compare_and_swap') return mk('sync_bool_cas', [pp, val(1, t), val(2, t)], T.int);
+      if (what === 'lock_test_and_set') return back(mk('sync_fetch_xchg', [pp, val(1, t)], t));
+      const [, fetchFirst, op] = /^(fetch_and_)?(\w+?)(?:_and_fetch)?$/.exec(what)!;
+      return back(mk(fetchFirst ? `sync_fetch_${op}` : `sync_${op}_fetch`, [pp, val(1, t)], t));
+    }
     switch (name) {
       case '__builtin_va_start': {
         if (!this.fn || !(this.fn.sym.type as CType & { k: 'func' }).variadic) fail(pos, "'va_start' used in function with fixed arguments");
@@ -1554,16 +1832,102 @@ class Sema {
       case '__builtin_rint':
         n(1);
         return mk(name.slice(10), [val(0, T.double)], T.double);
+      // long double is double
+      case '__builtin_sqrtl':
+      case '__builtin_fabsl':
+      case '__builtin_floorl':
+      case '__builtin_ceill':
+      case '__builtin_truncl':
+      case '__builtin_nearbyintl':
+      case '__builtin_rintl':
+        n(1);
+        return mk(name.slice(10, -1), [val(0, T.double)], T.double);
       case '__builtin_sqrtf':
       case '__builtin_fabsf':
       case '__builtin_floorf':
       case '__builtin_ceilf':
       case '__builtin_truncf':
+      case '__builtin_nearbyintf':
+      case '__builtin_rintf':
         n(1);
         return mk(name.slice(10, -1), [val(0, T.float)], T.float);
       case '__builtin_copysign':
+      case '__builtin_copysignl':
         n(2);
         return mk('copysign', [val(0, T.double), val(1, T.double)], T.double);
+      case '__builtin_copysignf':
+        n(2);
+        return mk('copysign', [val(0, T.float), val(1, T.float)], T.float);
+      case '__builtin_wasm_min_f32':
+      case '__builtin_wasm_max_f32':
+        // Wasm's min and max (IEEE 754-2019 minimum, maximum: NaN if either is NaN), not C's fmin and fmax
+        n(2);
+        return mk(name.slice(15, 18) === 'min' ? 'fmin' : 'fmax', [val(0, T.float), val(1, T.float)], T.float);
+      case '__builtin_wasm_min_f64':
+      case '__builtin_wasm_max_f64':
+        n(2);
+        return mk(name.slice(15, 18) === 'min' ? 'fmin' : 'fmax', [val(0, T.double), val(1, T.double)], T.double);
+      case '__builtin_isfinite':
+      case '__builtin_isnormal': {
+        // type-generic: a float is not converted to double
+        n(1);
+        const v = this.value(args[0]);
+        if (!isArith(v.type)) fail(pos, `argument of ${name} must be a floating type`);
+        const f = v.type.k === 'float' && v.type.kind === 'float';
+        return mk(name.slice(10) + (f ? 'f' : ''), [this.convert(v, f ? T.float : T.double)], T.int);
+      }
+      case '__builtin_fpclassify': {
+        // (FP_NAN, FP_INFINITE, FP_NORMAL, FP_SUBNORMAL, FP_ZERO, x): the class's value
+        n(6);
+        const v = this.value(args[5]);
+        if (!isArith(v.type)) fail(pos, `argument of ${name} must be a floating type`);
+        const f = v.type.k === 'float' && v.type.kind === 'float';
+        return mk(f ? 'fpclassifyf' : 'fpclassify', [...[0, 1, 2, 3, 4].map(i => val(i, T.int)), this.convert(v, f ? T.float : T.double)], T.int);
+      }
+      case '__builtin_isgreater':
+      case '__builtin_isgreaterequal':
+      case '__builtin_isless':
+      case '__builtin_islessequal':
+      case '__builtin_islessgreater':
+      case '__builtin_isunordered': {
+        // the comparisons that are quiet on NaN (in wasm every comparison is): in the arguments' common type
+        n(2);
+        const x = this.value(args[0]),
+          y = this.value(args[1]);
+        if (!isArith(x.type) || !isArith(y.type)) fail(pos, `arguments of ${name} must be floating types`);
+        const ct = commonType(x.type, y.type);
+        const ft = isFloat(ct) ? ct : T.double;
+        return mk(name.slice(10), [this.convert(x, ft), this.convert(y, ft)], T.int);
+      }
+      case '__builtin_creal':
+      case '__builtin_crealf':
+      case '__builtin_creall':
+      case '__builtin_cimag':
+      case '__builtin_cimagf':
+      case '__builtin_cimagl': {
+        // the part of the argument converted to the builtin's complex type (as calling creal would)
+        n(1);
+        const pt = name.endsWith('f') ? T.float : name.endsWith('l') ? T.ldouble : T.double;
+        const z = this.convert(this.value(args[0]), complexOf(pt));
+        return { k: 'cplx', op: name.includes('real') ? 'real' : 'imag', args: [z], type: pt, pos };
+      }
+      case '__builtin_complex': {
+        // GCC's: a complex value from two parts of one floating type
+        n(2);
+        const re = this.value(args[0]),
+          im = this.value(args[1]);
+        if (!isFloat(re.type) || unqual(re.type) !== unqual(im.type)) fail(pos, '__builtin_complex needs two arguments of the same floating type');
+        return { k: 'cplx', op: 'make', args: [re, im], type: complexOf(unqual(re.type)), pos };
+      }
+      case '__builtin_flt_rounds':
+        // FLT_ROUNDS: WebAssembly rounds to nearest, and has no other mode
+        n(0);
+        return { k: 'int', value: 1n, type: T.int, pos };
+      case '__builtin_assume':
+        // a fact for the optimizer, not evaluated (clang)
+        n(1);
+        this.value(args[0]);
+        return { k: 'cast', e: { k: 'int', value: 0n, type: T.int, pos }, type: T.void, pos };
       case '__builtin_fmin':
       case '__builtin_fmax':
         n(2);
@@ -1682,7 +2046,7 @@ class Sema {
         const t = this.value(args[0]).type;
         const cls =
           t.k === 'void' ? 0 : t.k === 'enum' ? 3 : t.k === 'int' ? (t.kind === 'bool' ? 4 : 1) : t.k === 'ptr' ? 5 : t.k === 'float' ? 8
-          : t.k === 'struct' ? (t.s.union ? 13 : 12) : -1;
+          : isComplex(t) ? 9 : t.k === 'struct' ? (t.s.union ? 13 : 12) : -1;
         return { k: 'int', value: BigInt(cls), type: T.int, pos };
       }
       case '__builtin_choose_expr': {
@@ -1690,6 +2054,31 @@ class Sema {
         const c = constValue(this.value(args[0]));
         if (!c || c.k !== 'int') return fail(pos, '__builtin_choose_expr needs an integer constant expression as its first argument');
         return this.expr(args[c.v !== 0n ? 1 : 2]);
+      }
+      case '__builtin_sadd_overflow':
+      case '__builtin_saddl_overflow':
+      case '__builtin_saddll_overflow':
+      case '__builtin_uadd_overflow':
+      case '__builtin_uaddl_overflow':
+      case '__builtin_uaddll_overflow':
+      case '__builtin_ssub_overflow':
+      case '__builtin_ssubl_overflow':
+      case '__builtin_ssubll_overflow':
+      case '__builtin_usub_overflow':
+      case '__builtin_usubl_overflow':
+      case '__builtin_usubll_overflow':
+      case '__builtin_smul_overflow':
+      case '__builtin_smull_overflow':
+      case '__builtin_smulll_overflow':
+      case '__builtin_umul_overflow':
+      case '__builtin_umull_overflow':
+      case '__builtin_umulll_overflow': {
+        // the typed forms: their operands converted to the type their name says, then the generic builtin
+        n(3);
+        const m = /^__builtin_([su])(add|sub|mul)(l{0,2})_overflow$/.exec(name)!;
+        const ty = m[3] === '' ? (m[1] === 's' ? 'int' : 'uint') : m[3] === 'l' ? (m[1] === 's' ? 'long' : 'ulong') : m[1] === 's' ? 'llong' : 'ullong';
+        const t = (T as unknown as Record<string, CType>)[ty];
+        return this.overflow(name, this.convert(this.value(args[0]), t), this.convert(this.value(args[1]), t), this.value(args[2]), null, pos);
       }
       case '__builtin_add_overflow':
       case '__builtin_sub_overflow':
@@ -1700,40 +2089,22 @@ class Sema {
         // the exact result of a op b, stored (converted) through the third argument; 1 when it did not fit. The _p
         // forms only test, with the third argument's type. A library helper does the arithmetic (128-bit for mul).
         n(3);
-        const a = this.value(args[0]),
-          b = this.value(args[1]);
-        if (!isInteger(a.type) || !isInteger(b.type)) fail(pos, `operands of ${name} must be integers`);
         const testOnly = name.endsWith('_p');
-        let res: TExpr, rt: CType;
-        if (testOnly) {
-          rt = this.value(args[2]).type;
-          res = { k: 'cast', e: { k: 'int', value: 0n, type: T.int, pos }, type: VOIDP, pos };
-        } else {
-          res = this.value(args[2]);
-          if (res.type.k !== 'ptr') return fail(pos, `the third argument of ${name} must be a pointer to an integer`);
-          rt = res.type.to;
-        }
-        if (!isInteger(rt) || (rt.k === 'int' && rt.kind === 'bool') || rt.k === 'enum') fail(pos, `the result of ${name} must be a (non-bool, non-enum) integer`);
-        const op = name.includes('add') ? 0 : name.includes('sub') ? 1 : 2;
-        const int = (v: number): TExpr => ({ k: 'int', value: BigInt(v), type: T.int, pos });
-        const signed = (t: CType) => (intOf(t).signed ? 1 : 0);
-        return this.libCall(
-          '__ctk_overflow',
-          [int(op), this.convert(a, T.ullong), int(signed(a.type)), this.convert(b, T.ullong), int(signed(b.type)), res, int(sizeOf(rt)), int(signed(rt))],
-          pos,
-          OVERFLOW_FN,
-        );
+        return this.overflow(name, this.value(args[0]), this.value(args[1]), testOnly ? null : this.value(args[2]), testOnly ? this.value(args[2]).type : null, pos);
       }
       case '__builtin_inf':
       case '__builtin_huge_val':
+      case '__builtin_infl':
+      case '__builtin_huge_vall':
         return { k: 'float', value: Infinity, type: T.double, pos };
       case '__builtin_inff':
       case '__builtin_huge_valf':
         return { k: 'float', value: Infinity, type: T.float, pos };
       case '__builtin_nan':
-        return { k: 'float', value: NaN, type: T.double, pos };
+      case '__builtin_nanl':
+        return { k: 'float', value: quietNaN(false), type: T.double, pos };
       case '__builtin_nanf':
-        return { k: 'float', value: NaN, type: T.float, pos };
+        return { k: 'float', value: quietNaN(false), type: T.float, pos };
       case '__builtin_memcpy':
       case '__builtin_memmove':
       case '__builtin_memset': {
@@ -1826,6 +2197,15 @@ function bigToF32(v: bigint): number {
   return v < 0n ? -r : r;
 }
 
+/**
+ * whether a constant is not zero, or null when that is not known at translation time: the address of a weak
+ * symbol that is not defined (here) is null when no unit defines it (musl's `if (&__sym)`, `if (weak_fn)`)
+ */
+function truth(c: ConstVal): boolean | null {
+  if (c.k === 'addr') return c.sym && c.sym.attrs.weak && !c.sym.defined ? null : true;
+  return c.k === 'int' ? c.v !== 0n : c.v !== 0;
+}
+
 /** the value of a constant expression (integer, float, or address constant), or null if it is not one */
 export function constValue(e: TExpr): ConstVal | null {
   switch (e.k) {
@@ -1858,7 +2238,7 @@ export function constValue(e: TExpr): ConstVal | null {
       if (isFloat(to)) {
         if (c.k === 'int' && to.size === 4) return { k: 'float', v: bigToF32(c.v) };
         const v = c.k === 'int' ? Number(c.v) : c.v;
-        return { k: 'float', v: to.size === 4 ? Math.fround(v) : v };
+        return { k: 'float', v: to.size === 4 ? toF32(v) : v };
       }
       return null;
     }
@@ -1888,7 +2268,7 @@ export function constValue(e: TExpr): ConstVal | null {
       if (l.k === 'addr' || r.k === 'addr') {
         // comparisons of an address constant with null are constant in practice (clang folds them)
         if ((e.op === '==' || e.op === '!=') && ((l.k === 'addr' && r.k === 'int' && r.v === 0n) || (r.k === 'addr' && l.k === 'int' && l.v === 0n)))
-          return { k: 'int', v: e.op === '!=' ? 1n : 0n };
+          return truth(l.k === 'addr' ? l : r) === null ? null : { k: 'int', v: e.op === '!=' ? 1n : 0n };
         return null;
       }
       return constBinary(e.op, l, r, e.l.type, e.type);
@@ -1896,31 +2276,32 @@ export function constValue(e: TExpr): ConstVal | null {
     case 'unop': {
       const c = constValue(e.e);
       if (!c || c.k === 'addr') return null;
-      if (c.k === 'float') return e.op === '-' ? { k: 'float', v: -c.v } : null;
+      if (c.k === 'float') return e.op === '-' ? { k: 'float', v: Number.isNaN(c.v) ? quietNaN(!signBit(c.v)) : -c.v } : null;
       return { k: 'int', v: wrapInt(e.op === '-' ? -c.v : ~c.v, e.type) };
     }
     case 'not': {
       const c = constValue(e.e);
       if (!c) return null;
-      if (c.k === 'addr') return { k: 'int', v: 0n };
-      return { k: 'int', v: (c.k === 'int' ? c.v === 0n : c.v === 0) ? 1n : 0n };
+      const t = truth(c);
+      return t === null ? null : { k: 'int', v: t ? 0n : 1n };
     }
     case 'logic': {
       const l = constValue(e.l);
       if (!l) return null;
-      const lt = l.k === 'addr' ? true : l.k === 'int' ? l.v !== 0n : l.v !== 0;
+      const lt = truth(l);
+      if (lt === null) return null;
       if (e.op === '&&' && !lt) return { k: 'int', v: 0n };
       if (e.op === '||' && lt) return { k: 'int', v: 1n };
       const r = constValue(e.r);
       if (!r) return null;
-      const rt = r.k === 'addr' ? true : r.k === 'int' ? r.v !== 0n : r.v !== 0;
-      return { k: 'int', v: rt ? 1n : 0n };
+      const rt = truth(r);
+      return rt === null ? null : { k: 'int', v: rt ? 1n : 0n };
     }
     case 'cond': {
       const c = constValue(e.c);
       if (!c) return null;
-      const t = c.k === 'addr' ? true : c.k === 'int' ? c.v !== 0n : c.v !== 0;
-      return constValue(t ? e.a : e.b);
+      const t = truth(c);
+      return t === null ? null : constValue(t ? e.a : e.b);
     }
     case 'comma':
       return null;
@@ -1955,7 +2336,8 @@ export function constBinary(op: string, l: ConstVal, r: ConstVal, lt: CType, rt:
     const a = l.k === 'float' ? l.v : Number((l as { v: bigint }).v),
       b = r.k === 'float' ? r.v : Number((r as { v: bigint }).v);
     const f32 = isFloat(lt) && lt.size === 4;
-    const round = (x: number) => (f32 ? Math.fround(x) : x);
+    // a NaN result: an operand's NaN (its sign kept), else a new one, positive (as clang folds `0.0/0.0`)
+    const round = (x: number) => (Number.isNaN(x) ? quietNaN(Number.isNaN(a) ? signBit(a) : Number.isNaN(b) ? signBit(b) : false) : f32 ? Math.fround(x) : x);
     switch (op) {
       case '+':
         return { k: 'float', v: round(a + b) };
@@ -2054,6 +2436,15 @@ function intLiteralType(e: Expr & { k: 'int' }): CType {
   else cands = e.long === 2 ? [T.llong, T.ullong] : e.long === 1 ? [T.long, T.ulong, T.llong, T.ullong] : [T.int, T.uint, T.long, T.ulong, T.llong, T.ullong];
   for (const t of cands) if (fits(t)) return t;
   return T.ullong;
+}
+
+/** an lvalue whose evaluation has no side effects (a variable, its members, what a variable points to) */
+function sideEffectFree(e: TExpr): boolean {
+  if (e.k === 'var') return true;
+  if (e.k === 'member') return sideEffectFree(e.e);
+  if (e.k === 'rval' || e.k === 'decay') return sideEffectFree(e.e);
+  if (e.k === 'deref') return sideEffectFree(e.e);
+  return false;
 }
 
 function stringOf(e: Expr): (Expr & { k: 'str' }) | null {

@@ -12,7 +12,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compileProgram } from '../src/index.ts';
-import { fileResolver, libcSources } from '../src/resolve.ts';
+import { hosted } from '../libc/library.ts';
+import { fileResolver } from '../src/resolve.ts';
 import { runWasi } from '../src/wasi.ts';
 import { runRv32Emu } from '../src/rv32emu.ts';
 import { buildWasiHost, compileNative, runNative } from '../src/native.ts';
@@ -29,7 +30,7 @@ const build = () =>
       { path: file, text: readFileSync(file, 'utf8') },
       { path: join(dir, 'neg-index-shim.c'), text: shim },
     ],
-    { resolve: fileResolver([dir], { hosted: true }), libc: libcSources(), check: true },
+    { ...hosted([dir]), check: true },
   ).program;
 
 test('neg-index: interp and rv32emu', () => {

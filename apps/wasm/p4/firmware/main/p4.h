@@ -42,3 +42,19 @@ extern char isa_trap_entry[];
 /* maps n 64 KB pages at vaddr to the physical PSRAM pages paddrs[] (paddrs must be in internal RAM) */
 void p4_map_pages(uint32_t vaddr, const uint32_t *paddrs, uint32_t n);
 void p4_unmap_pages(uint32_t vaddr, uint32_t n);
+/* Host modules for `w host NAME` (wasmrt.c; CTK-019): a component may define p4_host_module, which returns the
+ * functions of module NAME (and their number in *n), or NULL. A function's sig is wasmrt's ("ii:i": i32 i32 -> i32;
+ * I for i64, f, F); it receives the arguments as 64-bit slots and writes its results to r. Inside one,
+ * p4_wasm_mem gives the running command's memory (trapping when [p, p + n) is out of bounds), and p4_wasm_exit ends
+ * the command as proc_exit does. */
+typedef struct {
+  const char *name, *sig;
+  void (*fn)(const char *sig, const uint64_t *a, uint64_t *r);
+} p4_hostfn_t;
+const p4_hostfn_t *p4_host_module(const char *name, uint32_t *n);
+uint8_t *p4_wasm_mem(uint32_t p, uint32_t n);
+void p4_wasm_exit(uint32_t code);
+/* A component may also define these (weak in app_main.c): p4_extra_init runs at boot before the console starts;
+ * p4_extra_command gets every console line app_main.c does not know and returns 1 when it handled it. */
+void p4_extra_init(void);
+int p4_extra_command(int argc, char **argv);

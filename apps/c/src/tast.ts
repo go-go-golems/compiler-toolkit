@@ -11,6 +11,16 @@ export interface FnAttrs {
   importModule: string | null;
   importName: string | null;
   visibility: string | null;
+  /**
+   * __attribute__((weak)): a definition that a strong one elsewhere replaces (musl's `weak_alias` defaults), or a
+   * declaration whose symbol may stay undefined (its address is then null); and the C library's archive does not take a
+   * member to define a weak reference
+   */
+  weak: boolean;
+  /** __attribute__((alias("target"))): this definition is another name of `target`, defined in the same unit */
+  alias: string | null;
+  /** __attribute__((constructor(N))): __wasm_call_ctors calls it before main, by priority (N, default 65535) */
+  ctor: number | null;
 }
 
 export interface Sym {
@@ -52,6 +62,8 @@ export interface Sym {
    * are not checked against it (C11 6.5.2.2p6: the arguments are promoted, not converted as for a prototype)
    */
   oldStyle?: boolean;
+  /** the definition an alias names (attrs.alias), resolved at the end of its unit */
+  aliasOf?: Sym;
   /** codegen's per-symbol data (an address, a wasm local index, a frame offset, a function index) */
   cg: unknown;
 }
@@ -83,8 +95,9 @@ export type TExpr = { type: CType; pos: Pos } & (
   | { k: 'addr'; e: TExpr }
   | { k: 'cast'; e: TExpr }
   | { k: 'bin'; op: string; l: TExpr; r: TExpr }
-  | { k: 'ptradd'; p: TExpr; i: TExpr; size: number; neg: boolean }
-  | { k: 'ptrdiff'; l: TExpr; r: TExpr; size: number }
+  /** `vsize`: the element's size when it is known only at run time (a pointer to a variable length array) */
+  | { k: 'ptradd'; p: TExpr; i: TExpr; size: number; neg: boolean; vsize?: TExpr }
+  | { k: 'ptrdiff'; l: TExpr; r: TExpr; size: number; vsize?: TExpr }
   | { k: 'logic'; op: '&&' | '||'; l: TExpr; r: TExpr }
   | { k: 'not'; e: TExpr }
   | { k: 'unop'; op: '-' | '~'; e: TExpr }
@@ -101,8 +114,17 @@ export type TExpr = { type: CType; pos: Pos } & (
   | { k: 'va_arg'; ap: TExpr; of: CType }
   | { k: 'va_copy'; d: TExpr; s: TExpr }
   | { k: 'builtin'; name: string; args: TExpr[] }
+  /**
+   * complex arithmetic (lower.ts): `make` (re, im) a complex value; `real`, `imag` a part; `conv` a complex value in
+   * another complex type; `add`, `sub`, `mul`, `div` of two operands of which one at least is complex (the other one
+   * real, of the complex's part type); `neg`, `conj`; `eq`, `ne` (int). A complex product or quotient of two complex
+   * operands calls `helper` (__mulsc3, __muldc3, __divsc3, __divdc3: C11 Annex G's algorithms, in ctk-c's runtime)
+   */
+  | { k: 'cplx'; op: CplxOp; args: TExpr[]; helper?: Sym }
   | { k: 'stmtexpr'; body: TStmt[]; last: TExpr | null }
 );
+
+export type CplxOp = 'make' | 'real' | 'imag' | 'conv' | 'add' | 'sub' | 'mul' | 'div' | 'neg' | 'conj' | 'eq' | 'ne';
 
 export interface CaseLabel {
   id: number;
@@ -114,7 +136,8 @@ export interface CaseLabel {
 export type TStmt = { pos: Pos } & (
   | { k: 'block'; items: TStmt[] }
   | { k: 'expr'; e: TExpr }
-  | { k: 'decl'; sym: Sym; init: InitItem[] | null }
+  /** `vlaSize`: a variable length array's size in bytes, allocated on the stack where the declaration is reached */
+  | { k: 'decl'; sym: Sym; init: InitItem[] | null; vlaSize?: TExpr }
   | { k: 'if'; cond: TExpr; then: TStmt; else: TStmt | null }
   | { k: 'while'; cond: TExpr; body: TStmt }
   | { k: 'do'; body: TStmt; cond: TExpr }

@@ -241,6 +241,23 @@ test('goto is a jump: a loop written with goto is a loop of blocks, with no disp
   assert.equal(run(r.program).code, 1);
 });
 
+test('-fwrapv-pointer: pointer arithmetic wraps, so stepping past the end of an array is no UBError', () => {
+  // CoreMark's core_bench_state: `p+=step` until `p >= memblock+blksize` steps past the end of the block (C11 6.5.6p8)
+  const src = `static unsigned char block[100];
+    int main(void) {
+      unsigned char *p = block;
+      int n = 0;
+      while (p < block + sizeof block) { *p ^= 1; n++; p += 33; }
+      return n == 4 && block[99] == 1 ? 0 : 1;
+    }`;
+  const strict = c(src, { check: true });
+  assert.ok(strict.program.ir.fn('main').values('ptr.add').some(v => v.attrs.inbounds));
+  assert.throws(() => run(strict.program), (e: Error) => e.name === 'UBError' && /poison/.test(e.message));
+  const wraps = c(src, { check: true, wrapvPointer: true });
+  assert.ok(wraps.program.ir.fn('main').values('ptr.add').every(v => !v.attrs.inbounds));
+  assert.equal(run(wraps.program).code, 0);
+});
+
 test('a variable declared without an initializer starts anew at its declaration: it is not carried around the loop', () => {
   // Lua's arithmetic macros declare `lua_Number n1;` in the interpreter loop and assign it on one path only (as x
   // here). Without a definition at the declaration, the read found the previous iteration's x: x became a parameter

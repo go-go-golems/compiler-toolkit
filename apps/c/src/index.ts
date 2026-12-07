@@ -43,6 +43,8 @@ export interface CompileOptions {
   stackSize?: number;
   /** -fwrapv: signed arithmetic wraps (no `nsw` on it); off by default, as in GCC and clang */
   wrapv?: boolean;
+  /** -fwrapv-pointer: pointer arithmetic wraps (no `inbounds` on it); off by default, as in GCC */
+  wrapvPointer?: boolean;
   /**
    * the C library's sources, compiled and linked with the program (hosted: `__STDC_HOSTED__` is 1, an undefined
    * function is an error, a program with `main` is a WASI command whose `_start` is in the library's `crt1.c`).
@@ -127,7 +129,7 @@ export function compileProgram(inputs: SourceFile[], opts: CompileOptions = {}):
   const prog = link(parts);
   const sources = new Map<string, string[]>();
   for (const [p, text] of files) sources.set(p, text.split('\n'));
-  const program = lower(prog, { stackSize: opts.stackSize, wrapv: opts.wrapv, sources, exportMain: !hosted, allowUndefined: !hosted });
+  const program = lower(prog, { stackSize: opts.stackSize, wrapv: opts.wrapv, wrapvPointer: opts.wrapvPointer, sources, exportMain: !hosted, allowUndefined: !hosted });
   if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
   const first = users[0];
   return { tokens: first.tokens, files, ast: first.ast, unit: first.unit, program, warnings: users.flatMap(u => u.unit.warnings) };

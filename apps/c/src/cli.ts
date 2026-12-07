@@ -17,7 +17,7 @@
 // Otherwise the program is written as a Wasm binary (mid through apps/wasm's structurizer) to -o FILE, or a.c's
 // name with .wasm.
 //
-//   -o FILE  -I DIR  -D NAME[=VALUE]  -U NAME  -O0 | -O1 | -O2 (accepted, ignored)  -fwrapv  --check  --stack-size N
+//   -o FILE  -I DIR  -D NAME[=VALUE]  -U NAME  -O0 | -O1 | -O2 (accepted, ignored)  -fwrapv  -fwrapv-pointer  --check  --stack-size N
 //   -nostdlib
 
 import { spawnSync } from 'node:child_process';
@@ -66,6 +66,7 @@ function main(argv0: string[]): number {
     else if (a === '-O0' || a === '-O1' || a === '-O2') continue;
     else if (a === '--check') opts.check = true;
     else if (a === '-fwrapv') opts.wrapv = true;
+    else if (a === '-fwrapv-pointer') opts.wrapvPointer = true;
     else if (a === '--stack-size') opts.stackSize = Number(argv[++i]);
     else if (a === '-nostdlib') nostdlib = true;
     else if (a === '--engine') engine = argv[++i];

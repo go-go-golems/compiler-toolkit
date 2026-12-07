@@ -17,7 +17,7 @@
 //
 // Facts (design §4.3): `nsw` on signed `+`, `-`, `*`, unary minus and `++`/`--` (C makes their overflow undefined),
 // unless -fwrapv; not on `<<` (GCC defines signed left shifts beyond what C does); `inbounds` on pointer arithmetic and
-// on the address of a member or element; `exact` on the division of a pointer difference by the element size;
+// on the address of a member or element, unless -fwrapv-pointer; `exact` on the division of a pointer difference by the element size;
 // `volatile` on every load and store of a volatile object; `noalias` (meta.paramFacts) on a `restrict` pointer
 // parameter.
 //
@@ -73,6 +73,8 @@ export interface LowerOptions {
   stackSize?: number;
   /** -fwrapv: signed arithmetic wraps, so it gets no `nsw` */
   wrapv?: boolean;
+  /** -fwrapv-pointer (GCC's): pointer arithmetic wraps, so `ptr.add` gets no `inbounds` */
+  wrapvPointer?: boolean;
   /** source lines by file, for the text of provenance positions */
   sources?: Map<string, string[]>;
   /** export `main` (freestanding modules; a WASI command exports `_start` instead) */
@@ -738,9 +740,9 @@ class FuncLower {
     if (t === 'ptr') return this.toPtr(v);
     return t === 'i32' ? this.toInt(v) : v;
   }
-  /** pointer arithmetic: p + off (an i32), in the object p points into unless `free` */
+  /** pointer arithmetic: p + off (an i32), in the object p points into unless `free` (or -fwrapv-pointer) */
   ptrAdd(p: Value, off: Value, free = false): Value {
-    return free ? this.b['ptr.add'](this.toPtr(p), off) : this.b['ptr.add'](this.toPtr(p), off, { inbounds: true });
+    return free || this.m.opts.wrapvPointer ? this.b['ptr.add'](this.toPtr(p), off) : this.b['ptr.add'](this.toPtr(p), off, { inbounds: true });
   }
   /** the address of a static object (or a symbol the linker defines, which is no object) */
   staticAddr(s: Sym): Value {

@@ -123,8 +123,8 @@ export function report(res: Results): string {
   else L.push('None.');
   L.push('');
 
-  const wa = res.projects.flatMap(pr => (pr.manifest.workarounds ?? []).map(w => `| ${pr.manifest.title} | ${cell(w.define ? `-D${w.define}` : '')} | ${cell(w.what)} | ${cell(w.why)} |`));
-  if (wa.length) L.push('## Workarounds in the manifests', '', '| project | define | what | why |', '|---|---|---|---|', ...wa, '');
+  const wa = res.projects.flatMap(pr => (pr.manifest.workarounds ?? []).map(w => `| ${pr.manifest.title} | ${cell(w.define ? `-D${w.define}` : (w.flag ?? ''))} | ${cell(w.what)} | ${cell(w.why)} |`));
+  if (wa.length) L.push('## Workarounds in the manifests', '', '| project | define or flag | what | why |', '|---|---|---|---|', ...wa, '');
   L.push('## Projects', '');
   for (const pr of res.projects) {
     const m = pr.manifest;

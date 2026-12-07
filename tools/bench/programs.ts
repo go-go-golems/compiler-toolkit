@@ -49,7 +49,7 @@ function have(cmd: string): boolean {
 
 /** gcc or clang -O2 of the program, natively; the error's first lines when it fails */
 function buildNative(compiler: string, p: Project, prog: ProgramSpec, out: string): string | null {
-  // (the native baselines keep the flags they were timed with; the shared flags, -fwrapv, are for the two wasm32 builds)
+  // (the native baselines keep the flags they were timed with; the manifests' flags, -fwrapv and -fwrapv-pointer, are for the two wasm32 builds)
   const { include, defines } = flags(p, prog);
   try {
     execFileSync(compiler, ['-O2', '-w', '-o', out, ...include.flatMap(i => ['-I', i]), ...Object.entries(defines).map(([k, v]) => `-D${k}=${v}`), ...expandSources(p, prog.sources), '-lm'], {

@@ -288,7 +288,8 @@ rely on it and the interpreter can check it:
   makes it wrap as in GCC and clang. Not on `<<`: GCC documents that it does not treat signed left shifts beyond C90's
   rules as undefined, and gcc is the reference of the tests;
 - `inbounds` on pointer arithmetic and on the address of a member or element: the result stays within the object (or
-  one past its end). Not on `va_arg`'s pointer, which walks a buffer of the caller's;
+  one past its end). Not on `va_arg`'s pointer, which walks a buffer of the caller's; not at all with GCC's
+  `-fwrapv-pointer`, which makes pointer arithmetic wrap;
 - `exact` on the division of a pointer difference by the element size;
 - `volatile` on every load and store of a volatile object (and volatile locals live in memory, so each access is one);
 - `noalias` (the function's `meta.paramFacts`) on a `restrict` pointer parameter.
@@ -531,7 +532,10 @@ the interpreter (the harness's outcome "undefined behaviour"), where native code
 arith-rand and arith-rand-ll negate INT_MIN and loop-3b computes `1073741820 * 4` in int (gcc's
 `-fsanitize=undefined` reports all three); 20030316-1 adds `0x40000000 + 0x40000000` in `long`, which has 32 bits on
 wasm32 (UBSan reports the same sum in 32 bits); 920922-1, ptr-arith-1 and return-addr form pointers outside their
-objects (C11 6.5.6p8; return-addr's own comment says so), which UBSan does not check.
+objects (C11 6.5.6p8; return-addr's own comment says so), which UBSan does not check. The runner lists the seven with
+their evidence (`KNOWN_UB` in CTK-008's `13-gcc-torture.ts`): on the interpreter a listed test counts when it stops
+with a UBError, and one that does not any more is reported as stale, so the gate's 1455 on the interpreter is 1448
+passes and the seven.
 
 rv32emu passes the same tests. The two that C3 found failing there, in the RV32 backend and not in ctk-c (20021120-1's
 register pressure ended in `no register left for a value that cannot be spilled`; pr55875 made the bounds-check loop
@@ -584,7 +588,7 @@ ctk-c a.c b.c … -o prog.wasm   compile and link with the C library: a WASI com
             written back after the run)
 otherwise   the program as a Wasm binary, to -o FILE (default: the first file's name with .wasm)
 
--o FILE  -I DIR  -D NAME[=VALUE]  -U NAME  -fwrapv  --check  --stack-size N  (-O0, -O1, -O2: accepted, ignored)
+-o FILE  -I DIR  -D NAME[=VALUE]  -U NAME  -fwrapv  -fwrapv-pointer  --check  --stack-size N  (-O0, -O1, -O2: accepted, ignored)
 ```
 
 **Real-world C** ([`realworld/`](realworld), CTK-011): `node --conditions=ctk-source --stack-size=4000
@@ -593,11 +597,13 @@ realworld/realworld.ts all` downloads the projects of `realworld/*/manifest.json
 reference, run by the native engine), runs them on interp, native and rv32emu, each
 run in a fresh directory, and writes `out/realworld/report.md`. `--roundtrip` runs each program emitted as Wasm
 (`ctkc.rt.wasm`, through the structurizer) instead of its mid. On the interpreter a run that breaks one of ctk-c's
-facts stops with a UBError, failure class `undefined behaviour`: CoreMark's `core_bench_state` steps its pointer past
-the end of the data block (`p+=step` until `p >= memblock+blksize`, C11 6.5.6p8), and Embench's `rand_beebs` (crc32,
-huffbench, wikisort) multiplies a 32-bit `long` past `LONG_MAX` (UBSan on the same code with `int`: "signed integer
-overflow: 12345 * 1103515245 cannot be represented in type 'int'"); native code and the RV32 emulator do not check
-facts and pass them.
+facts stops with a UBError, failure class `undefined behaviour`. Three projects break them as their authors intend,
+so their manifests compile them that way (`flags`, with the evidence in their workarounds): Embench with `-fwrapv`
+(`rand_beebs` multiplies a 32-bit `long` past `LONG_MAX`; UBSan on the same code with `int`: "signed integer overflow:
+12345 * 1103515245 cannot be represented in type 'int'"), and with GCC's `-fwrapv-pointer` (no `inbounds`) CoreMark
+(`core_bench_state` steps its pointer past the end of the data block, C11 6.5.6p8) and Embench's huffbench
+(`heap_adjust`'s `--heap` points before the array, to index from 1). clang 18 has no `-fwrapv-pointer`; the
+reference build gets nothing for it.
 The programs with a `workload` (CoreMark, Embench, zlib's zbench) are timed by the repository's benchmark runner,
 [`tools/bench`](../../tools/bench) (`--workloads programs`): built with gcc -O2 and clang -O2 natively, and with clang
 --target=wasm32 (`ours`) and ctk-c (`ctkc`) on the x86-64 backend, timed on uu's reserved CPU. Only the ladder's pinned

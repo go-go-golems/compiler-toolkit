@@ -76,7 +76,7 @@ export interface ProgramSpec {
   defines?: Record<string, string>;
   /** clang's extra flags for the reference build */
   refFlags?: string[];
-  /** flags of the project's own build that both compilers take, after the manifest's (only -fwrapv) */
+  /** how the authors mean the code to be compiled, after the manifest's (-fwrapv, -fwrapv-pointer: build.ts) */
   flags?: string[];
   stackSize?: number;
   runs: RunSpec[];
@@ -94,6 +94,8 @@ export interface Workload extends Omit<RunSpec, 'name' | 'engines'> {
 /** a change we make so that the project builds, and why (a define that avoids a refused feature, say) */
 export interface Workaround {
   define?: string;
+  /** a flag of `flags` */
+  flag?: string;
   what: string;
   why: string;
 }
@@ -112,7 +114,11 @@ export interface Manifest {
   include?: string[];
   defines?: Record<string, string>;
   refFlags?: string[];
-  /** flags of the project's own build that both compilers take (only -fwrapv: QuickJS's Makefile builds with it) */
+  /**
+   * how the authors mean the code to be compiled: -fwrapv (QuickJS's Makefile builds with it; Embench's random numbers
+   * overflow a 32-bit long), -fwrapv-pointer (CoreMark steps a pointer past its block); build.ts maps them to ctk-c's
+   * options and clang's flags
+   */
   flags?: string[];
   programs: ProgramSpec[];
   workarounds?: Workaround[];

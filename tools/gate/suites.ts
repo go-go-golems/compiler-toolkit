@@ -46,6 +46,8 @@ const TESTS: TestSpec[] = [
   { ws: 'apps/query', expect: { 'checks-off': at(36), 'checks-on': at(4) } },
   { ws: 'apps/tensor', expect: { 'checks-on': at(31) }, minutes: 0.5 },
   { ws: 'apps/typed', expect: { 'checks-off': at(35) } },
+  // CTK-022: gb-riscv32 as apps/gb (the compiler on a synthetic program, liveness, the image writer and C loader)
+  { ws: 'apps/gb', expect: { 'checks-off': at(7), 'checks-on': at(7) } },
   // AArch64 runs two more native tests than x86-64 does (the a64 backend's own, which need an AArch64 machine);
   // CTK-015 phase 4b added 5 (layout.test.ts)
   { ws: 'apps/wasm', expect: { 'checks-off': byArch({ x64: 260, arm64: 262 }), 'checks-on': byArch({ x64: 260, arm64: 262 }) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 1 },
@@ -283,4 +285,31 @@ const projects = readdirSync(REALWORLD_DIR)
  * --roundtrip, CTK-015 phase 2), the same counts */
 const realworldSuites: Suite[] = [...projects.flatMap(realworld(false)), ...projects.flatMap(realworld(true))];
 
-export const SUITES: Suite[] = [...testSuites, ...typecheckSuites, ...specSuites, ...corpusSuites, libcTestSuite, benchSuite, ...realworldSuites];
+// ------------------------------------------------------------------ apps/gb (CTK-022)
+
+/** apps/gb's checks beyond npm test: the interpreter against the SM83 specification, the P4's PIE renderer (its SIMD
+ * operations emulated) against the reference renderer, and each game's code image placed by the C loader at three bases
+ * against direct encoding. The last needs the commercial ROMs, which are never in git: `gb-roms` under
+ * $CTK_THIRD_PARTY (apps/gb/tools/roms.mjs). Its golden tables (`npm run golden`) are a diagnostic, not a gate. */
+const gb = (name: string, what: string, argv: string[], minutes: number, data?: string[]): Suite => ({
+  name: `gb/${name}`,
+  what,
+  cwd: 'apps/gb',
+  argv,
+  report: 'exit',
+  arch: ['x64'],
+  jobs: 1,
+  minutes,
+  timeout: 15,
+  workspaces: ['apps/gb'],
+  ...(data ? { data } : {}),
+  expect: { ok: at(1) },
+  tiers: ALL,
+});
+const gbSuites: Suite[] = [
+  gb('cpu-test', 'apps/gb: make cpu-test, the interpreter against the SM83 specification (1,462,272 vectors)', ['make', 'cpu-test'], 0.2),
+  gb('pie-test', "apps/gb: make pie-test, the P4's PIE renderer emulated against the reference renderer", ['make', 'pie-test'], 0.1),
+  gb('image-check', "apps/gb: each game's code image placed by the C loader at three bases equals direct encoding (the ROMs)", ['npm', 'run', 'image-check', '--', '--require-roms'], 1.5, ['gb-roms']),
+];
+
+export const SUITES: Suite[] = [...testSuites, ...typecheckSuites, ...specSuites, ...corpusSuites, libcTestSuite, benchSuite, ...realworldSuites, ...gbSuites];

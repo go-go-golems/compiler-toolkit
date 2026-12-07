@@ -26,6 +26,16 @@ jobs:
         run: npm run libc:fetch -w apps/c
       - name: Tests of every workspace (the toolkit's type check, then its tests on the sources, checks off and on)
         run: npm test
+      # apps/gb (CTK-022) runs without ROMs here: its npm test above uses a synthetic program; the checks on the games
+      # (npm run image-check, npm run golden) run where the ROMs are ($CTK_THIRD_PARTY/gb-roms: the gate on uu)
+      - name: "apps/gb: the interpreter's cases are generated from the instruction table"
+        working-directory: apps/gb
+        run: |
+          node --conditions=ctk-source compiler/sm83/gen-interp.js
+          git diff --exit-code runtime/gen
+      - name: "apps/gb: the host emulator, the interpreter against the SM83 specification, the P4's PIE renderer emulated"
+        working-directory: apps/gb
+        run: make host && make cpu-test && make pie-test
       - name: The toolkit built (dist/), its declarations type-checked by the tests, the tests run on it
         working-directory: packages/toolkit
         run: npm run test:dist
@@ -44,3 +54,19 @@ jobs:
             if (need.length || bad.length) { console.error("unexpected package contents:", { missing: need, extra: bad }); process.exit(1); }
             console.log(p.name + "@" + p.version + ": " + files.length + " files, " + p.size + " bytes");
           '
+
+  gb-firmware:
+    # apps/gb's ESP32-P4 firmware in ESP-IDF's image; with no ROMs the firmware embeds no games. The build also checks
+    # apps/gb/compiler/gb-layout-rv32.json against the firmware's gb_t (one static assert per runtime/gb_abi.h entry).
+    runs-on: ubuntu-24.04
+    container: espressif/idf:v5.4.2
+    steps:
+      - uses: actions/checkout@v7
+      - name: build
+        shell: bash
+        working-directory: apps/gb
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"   # the container's user does not own the checkout
+          . "$IDF_PATH/export.sh"
+          idf.py -C firmware -B build/fw -D SDKCONFIG="$PWD/build/fw/sdkconfig" build
+          ls -la build/fw/gbrv-p4.bin

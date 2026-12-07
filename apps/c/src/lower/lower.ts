@@ -41,11 +41,12 @@ import { Mid, SsaBuilder, WASM2 } from '@go-go-golems/ctk-mid';
 import type { Features, FuncType, MidIR, MidType, ModuleMeta, ParamFacts, ValType, WasmModule } from '@go-go-golems/ctk-mid';
 import { fail } from '../diag.ts';
 import type { Pos } from '../diag.ts';
-import { constValue } from '../sema/sema.ts';
-import type { ConstVal } from '../sema/sema.ts';
+import { constValue } from '../sema/const.ts';
+import type { ConstVal } from '../sema/const.ts';
 import { T, alignOf, signBit, complexPart, intOf, isComplex, isFloat, isInteger, isVolatile, runtimeSized, sizeOf, wasmType } from '../sema/types.ts';
 import type { CType, Field } from '../sema/types.ts';
 import type { InitItem, StrLit, Sym, TExpr, TFunc, TStmt, TUnit } from '../sema/tast.ts';
+import { SKIP, walk } from '../sema/tast.ts';
 import { single } from '../link/link.ts';
 import type { Program } from '../link/link.ts';
 
@@ -193,20 +194,6 @@ function f64Bits(v: number): bigint {
   const dv = new DataView(new ArrayBuffer(8));
   dv.setFloat64(0, v, true);
   return dv.getBigUint64(0, true);
-}
-
-// ------------------------------------------------------------------ walking the typed AST
-const SKIP = new Set(['type', 'pos', 'sym', 'lit', 'field', 'label', 'ft', 'cases', 'helper']);
-/** visit every expression node under x (statements, expressions, initializer items) */
-export function walk(x: unknown, f: (e: TExpr) => boolean | void): void {
-  if (!x || typeof x !== 'object') return;
-  if (Array.isArray(x)) {
-    for (const y of x) walk(y, f);
-    return;
-  }
-  const o = x as Record<string, unknown>;
-  if (typeof o.k === 'string' && 'type' in o && 'pos' in o && f(o as unknown as TExpr) === false) return;
-  for (const k of Object.keys(o)) if (!SKIP.has(k)) walk(o[k], f);
 }
 
 const labelCache = new WeakMap<object, boolean>();

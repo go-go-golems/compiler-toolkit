@@ -715,3 +715,73 @@ and the gate run would have died the same way: their output went to the ssh conn
 
 ### Technical details
 - N/A
+
+## Step 10: Gates of db09b12; Csmith clean over 536 programs; the seven torture tests with undefined behaviour
+
+The gates of db09b12 pass everywhere except torture on the interpreter, 1448 of 1455: the seven tests whose undefined
+behaviour mid's facts expose. The coordinator relayed the gate-runner's sighting of 1454/1454/1449 on `mid3`; those
+are the counts of Step 4 (the pre-2a lowering, before orderBlocks and the fround fix), not of the final tree.
+
+### Prompt Context
+**User prompt (verbatim):** (the coordinator) "the gate-runner agent saw counts on your uu copy `mid3` that are below
+the gate. … torture 1454/1454/1449 on interp/native/rv32emu, which is down from 1,455 ×3. … list each torture test
+that now fails, per engine; give its cause: a front-end bug, a backend bug, or a test that relies on undefined
+behaviour that mid's facts now expose; fix it, or justify it with evidence (e.g. a `UBError` that gcc's own
+`-fsanitize=undefined` confirms)."
+**Assistant interpretation:** account for every torture failure on the final tree, with evidence.
+**Inferred user intent:** no silent regressions behind a gate.
+**Commit (code):** db09b12 (tree under test)
+
+### What I did
+- `~/ctk-uu/mid3-gates.out` (nohup run, tree db09b12): `npm test: exit 0, 1127 passed, 0 failed`; spec interp,
+  native, native-checked, rv32, rv32-emu `v1: 18830 passed, 0 failed;v2: 52811 passed, 0 failed`; `c-testsuite:
+  interp: 217 pass;native: 218 pass;rv32emu: 218 pass`; `torture: interp: 1448 pass;native: 1455 pass;rv32emu: 1455
+  pass`; `check: 130 of 130 cells equal clang's results (13 workloads × 10 builds)`; `gate failed: torture/interp:
+  1448 passed, expected at least 1455`.
+- torture.json, every non-pass run outcome: on all three engines the six that main fails too (20021127-1, bitfld-3,
+  pr32244-1, pr34971 abort; 20101011-1 `wasm trap: integer divide by zero`; pr67037 `wasm trap: indirect call type
+  mismatch`), and on interp only seven `undefined behaviour` (UBError). gcc's UBSan on x86-64
+  (`gcc -std=gnu89 -w -O0 -fsanitize=undefined -fno-sanitize-recover=undefined`, copies in the scratchpad):
+  - arith-rand: `arith-rand.c:86:18: runtime error: negation of -2147483648 cannot be represented in type 'int'`;
+  - arith-rand-ll: `arith-rand-ll.c:86:18: runtime error: negation of -2147483648 cannot be represented in type 'int'`;
+  - loop-3b: `loop-3b.c:18:7: runtime error: signed integer overflow: 1073741820 * 4 cannot be represented in type 'int'`;
+  - 20030316-1: clean on x86-64, where long has 64 bits; on wasm32 long has 32. No 32-bit libraries here (`gcc -m32`:
+    `cannot find Scrt1.o`), so the same sum in 32 bits (`volatile int j = 0x40000000; 0x40000000 + j`):
+    `runtime error: signed integer overflow: 1073741824 + 1073741824 cannot be represented in type 'int'`;
+  - 920922-1, ptr-arith-1, return-addr: pointer arithmetic outside its object (C11 6.5.6p8), which UBSan does not
+    check (it reports only pointer wrap-around): `p + a` with a = 128 from `&x + 1` of a single `unsigned long`;
+    `&s[i + 3 - 1]` = s + 14 of the 13-byte "abcdefghijkl"; return-addr's `p - 1`, which its own comment calls
+    undefined ("The expressions are undefined because they form an address prior to the beginning of the object").
+    The interpreter names each op: `ptr.add 1052732, 512 inbounds`, `ptr.add 1101, 14 inbounds`, `ptr.add …, -1`.
+- Csmith on db09b12 (nohup): seeds 30000–30499: `csmith: 500 generated, 90 discarded, 410 agreed, 0 differed, 0
+  UBError, 0 crashed, 0 refused, 0 timed out` (`discarded: {"slow":66,"sanitizer":17,"ILP32":7}`); seeds 30500–30649:
+  `150 generated, 24 discarded, 126 agreed, 0 differed, 0 UBError …`. 536 programs compared with gcc on interp and
+  native (and RV32 every tenth seed), no difference, no UBError.
+
+### Why
+- The gate counts passes; a UBError on a program with undefined behaviour is the interpreter doing its job, and
+  making those tests pass would mean dropping the facts or not checking them.
+
+### What worked
+- N/A (above)
+
+### What didn't work
+- N/A
+
+### What I learned
+- N/A
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- The coordinator decides the torture/interp threshold (I may not lower a gate, Step 5).
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- On uu: `~/ctk-uu/gates/mid3/torture.json`, `~/ctk-uu/mid3-csmith/` and `~/ctk-uu/mid3-csmith2/`.
+
+### Technical details
+- N/A

@@ -17,6 +17,8 @@ export const WASI_FUNCS = [
   // CTK-019: the file calls, on the directory of `w wasi-root` (none unless it is given)
   'fd_prestat_get', 'fd_prestat_dir_name', 'path_open', 'fd_close', 'fd_seek', 'path_unlink_file', 'path_create_directory',
   'path_remove_directory', 'path_rename',
+  // CTK-018: what wasi-libc's stdio (isatty) and fcntl call besides
+  'fd_fdstat_get', 'fd_fdstat_set_flags',
 ];
 
 /** the runtime's trap messages (apps/wasm/src/backend/rv32/emu.ts TRAP_MESSAGES), by code */

@@ -1303,11 +1303,19 @@ static void wasi_out(uint32_t fd, const uint8_t *b, uint32_t n) {
 }
 
 static int wasi_file(uint32_t fd); /* the VFS descriptor of WASI descriptor fd (a file), or -1 */
+#define WASI_MAXFD 16
+/* each file's mode, for fd_fdstat_get and fd_fdstat_set_flags (CTK-018: wasi-libc's isatty, fcntl and fdopen ask) */
+#define WASI_MODE_READ 1
+#define WASI_MODE_WRITE 2
+#define WASI_MODE_APPEND 4  /* fdflags.append: every write goes to the end (set at path_open or later) */
+#define WASI_MODE_NONBLOCK 8 /* fdflags.nonblock: kept for fd_fdstat_get only (files never block) */
+static uint8_t wasi_fdmode[WASI_MAXFD];
 static uint32_t wasi_errno(int e);
 static void wasi_fd_write(const char *sig, const uint64_t *a, uint64_t *r) {
   uint32_t fd = a[0], iovs = a[1], n = a[2], pn = a[3], total = 0;
   int vfd = wasi_file(fd);
   if (vfd >= 0) {
+    if (wasi_fdmode[fd - 4] & WASI_MODE_APPEND) lseek(vfd, 0, SEEK_END);
     for (uint32_t i = 0; i < n; i++) {
       uint32_t p = wasi_rd32(iovs + 8 * i), l = wasi_rd32(iovs + 8 * i + 4);
       ssize_t w = l ? write(vfd, wasi_mem(p, l), l) : 0;
@@ -1396,7 +1404,6 @@ static void wasi_clock_time_get(const char *sig, const uint64_t *a, uint64_t *r)
 /* The file system (CTK-019): `w wasi-root PATH` makes PATH the preopened directory, fd 3, named "/". A path is relative
  * to it (absolute paths and ".." components are refused with ENOTCAPABLE), so a command sees nothing else. Files are
  * the VFS's (FAT on an SD card): fds 4 and up, WASI_MAXFD of them; closed by `w wasi` and `w reset`. */
-#define WASI_MAXFD 16
 static char wasi_root[128];
 static int wasi_fds[WASI_MAXFD]; /* VFS descriptor + 1 for WASI descriptors 4..; 0 when free */
 
@@ -1492,6 +1499,7 @@ static void wasi_path_open(const char *sig, const uint64_t *a, uint64_t *r) {
     return;
   }
   wasi_fds[k] = vfd + 1;
+  wasi_fdmode[k] = (rd ? WASI_MODE_READ : 0) | (wr ? WASI_MODE_WRITE : 0) | (fdflags & 1 ? WASI_MODE_APPEND : 0) | (fdflags & 4 ? WASI_MODE_NONBLOCK : 0);
   wasi_wr32(a[8], 4 + k);
   r[0] = 0;
 }
@@ -1539,6 +1547,62 @@ static void wasi_path_remove_directory(const char *sig, const uint64_t *a, uint6
   uint32_t e = wasi_path(a[0], a[1], a[2], full, sizeof full);
   r[0] = e ? e : rmdir(full) ? wasi_errno(errno) : 0;
 }
+/* fd_fdstat_get(fd, *fdstat) (CTK-018: wasi-libc's isatty, which chooses stdio's buffering, and fcntl's F_GETFL): 24
+ * bytes, the filetype (u8), the fdflags (u16 at 2), the base and inheriting rights (u64 at 8 and 16), as wasmtime and
+ * apps/c's hosts give them: the standard streams are character devices that read (0) or write (1, 2) and poll, with
+ * no seek, so not ttys to isatty; the preopened directory has every right; a file every right but reading or writing
+ * when it was not opened for it */
+#define WASI_RIGHT_FD_READ (1ull << 1)
+#define WASI_RIGHT_FD_WRITE (1ull << 6)
+#define WASI_RIGHT_FD_READDIR (1ull << 14)
+#define WASI_RIGHT_POLL (1ull << 27)
+#define WASI_RIGHTS_ALL ((1ull << 30) - 1)
+static void wasi_fd_fdstat_get(const char *sig, const uint64_t *a, uint64_t *r) {
+  uint32_t fd = a[0];
+  uint8_t ft;
+  uint16_t flags = 0;
+  uint64_t rights;
+  if (fd <= 2) {
+    ft = 2; /* character_device */
+    rights = (fd == 0 ? WASI_RIGHT_FD_READ : WASI_RIGHT_FD_WRITE) | WASI_RIGHT_POLL;
+  } else if (fd == 3 && wasi_root[0]) {
+    ft = 3; /* directory */
+    rights = WASI_RIGHTS_ALL;
+  } else if (wasi_file(fd) >= 0) {
+    uint8_t m = wasi_fdmode[fd - 4];
+    ft = 4; /* regular_file */
+    rights = WASI_RIGHTS_ALL;
+    if (!(m & WASI_MODE_READ)) rights &= ~(WASI_RIGHT_FD_READ | WASI_RIGHT_FD_READDIR);
+    if (!(m & WASI_MODE_WRITE)) rights &= ~WASI_RIGHT_FD_WRITE;
+    flags = (m & WASI_MODE_APPEND ? 1 : 0) | (m & WASI_MODE_NONBLOCK ? 4 : 0);
+  } else {
+    r[0] = 8; /* badf */
+    return;
+  }
+  uint8_t *b = wasi_mem(a[1], 24);
+  memset(b, 0, 24);
+  b[0] = ft;
+  memcpy(b + 2, &flags, 2);
+  memcpy(b + 8, &rights, 8);
+  memcpy(b + 16, &rights, 8);
+  r[0] = 0;
+}
+/* fd_fdstat_set_flags(fd, fdflags) (fcntl's F_SETFL, fdopen(fd, "a"), ioctl FIONBIO): as wasmtime, only a file's, only
+ * append and nonblock; the sync flags are refused */
+static void wasi_fd_fdstat_set_flags(const char *sig, const uint64_t *a, uint64_t *r) {
+  uint32_t fd = a[0], fl = a[1];
+  if (wasi_file(fd) < 0) {
+    r[0] = 8;
+    return;
+  }
+  if (fl & (2 | 8 | 16)) {
+    r[0] = 28; /* inval */
+    return;
+  }
+  uint8_t *m = &wasi_fdmode[fd - 4];
+  *m = (*m & (WASI_MODE_READ | WASI_MODE_WRITE)) | (fl & 1 ? WASI_MODE_APPEND : 0) | (fl & 4 ? WASI_MODE_NONBLOCK : 0);
+  r[0] = 0;
+}
 /* path_rename(fd, old, oldlen, newfd, new, newlen) */
 static void wasi_path_rename(const char *sig, const uint64_t *a, uint64_t *r) {
   char from[300], to[300];
@@ -1569,6 +1633,9 @@ static const struct {
     {"path_create_directory", "iii:i", wasi_path_create_directory},
     {"path_remove_directory", "iii:i", wasi_path_remove_directory},
     {"path_rename", "iiiiii:i", wasi_path_rename},
+    /* CTK-018: what wasi-libc's stdio and fcntl call besides */
+    {"fd_fdstat_get", "ii:i", wasi_fd_fdstat_get},
+    {"fd_fdstat_set_flags", "ii:i", wasi_fd_fdstat_set_flags},
 };
 #define WASI_NFUNCS (sizeof WASI_FUNCS / sizeof WASI_FUNCS[0])
 

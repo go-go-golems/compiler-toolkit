@@ -93,3 +93,144 @@ e1cca0f — "Merge ctk-docs/coordinator (9a8080d) …"
 
 ### Technical details
 - Merge bases: both feature branches at b6ffacb; ctk-docs/coordinator at 61b5ca1.
+
+## Step 2: Doom on wasi-libc — one missing function, and the oracle on native and V8
+
+The first build of Doom's rung on the merged tree failed at the link on both sides, ctk-c's and the clang reference's,
+for one name: `system`. doomgeneric's `i_system.c` asks the shell whether zenity is installed before showing an error
+box. Lua had the same gap, and `realworld/wasi/missing.c` already defines `system` for it; Doom's program now compiles
+that file too, recorded in its manifest's workarounds. No Doom or doomgeneric source was edited. With that, all eight
+Freedoom demos print gcc's frame digests, natively and on V8, and the SDL2 host's test passes.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Doom's port layer on wasi-libc, like Lua's and QuickJS's; the oracle on native and V8.
+**Inferred user intent:** Doom stays a rung of the ladder on the new library.
+**Commit (code):** 73ee21f — "Doom on wasi-libc: system from realworld/wasi/missing.c; Doom's rung gated at native 8,
+ref 9"
+
+### What I did
+- `node --conditions=ctk-source --stack-size=4000 realworld/realworld.ts all doom --engines native --offline --jobs 4
+  --work /tmp/libcdoom/rw1` (apps/c): `0/9 (9 missing library function)`, ref `0/9 (9 reference build failed)`.
+- Added `"ours:../wasi/missing.c"` to the program's sources and a workaround entry (what, why, the two link errors).
+  `missing.c`'s header now names Doom.
+- Again (`rw2`): native 8/8, ref 9/9, `Failures: None.`
+- The oracle with V8: `realworld.ts all doom --engines native,v8 --offline --jobs 4 --work /tmp/libcdoom/rw3 --json
+  /tmp/libcdoom/rw3.json`: native 8/8, v8 8/8, ref 9/9. The per-demo lines are in `various/13-doom-oracle-wasi-libc.tsv`;
+  each `final FRAMES DIGEST` and `timed …` line equals CTK-019's gcc table (`CTK-019/various/oracle.tsv`), e.g.
+  freedoom2 demo1 `final 2702 a565931c`, `timed 2664 gametics in 2703 realtics (34.495007 fps)` on both engines.
+- SDL2 with the dummy driver: `node --conditions=ctk-source --stack-size=4000 --test test/doom.test.ts` → `✔ ctkc-doom:
+  a timedemo to its end, and keys that move, turn and fire (SDL dummy driver) (14619.320701ms)`.
+- `tools/gate/suites.ts`: `doom: { minutes: { native: 1.5 }, expect: { native: 8, ref: 9 } }`.
+
+### Why
+- The port belongs to the project, as with Lua and QuickJS: a WASI build of Doom with wasi-sdk would need the same
+  `system`, and the shared file already is the recorded answer.
+
+### What worked
+- One function was all. The playable layer (`doomgeneric_ctk.c`) and the headless one use only standard C and WASI, as
+  CTK-019's design doc §6 asked, so nothing else changed.
+
+### What didn't work
+- First link: `…/ctk-c-libc-2973c4796ca19fa5e929/include/stdlib.h:67:5: error: undefined reference to 'system'`
+  (ctk-c) and `rust-lld: error: /tmp/libcdoom/rw1/doom/doom/ref-obj/23-i_system.o: undefined symbol: system` (the
+  reference). Fixed as above.
+
+### What I learned
+- The rung was ungated before (Step 1); it is gated now at the counts this tree passes.
+
+### What was tricky to build
+- N/A.
+
+### What warrants a second pair of eyes
+- `system` returning -1 with ENOSYS makes `ZenityAvailable` false, which is exactly a machine without zenity; I_Error
+  then prints only.
+
+### What should be done in the future
+- N/A.
+
+### Code review instructions
+- `apps/c/realworld/doom/manifest.json` (sources, last workaround), `apps/c/realworld/wasi/missing.c`.
+- `node --conditions=ctk-source --stack-size=4000 realworld/realworld.ts all doom --engines native,v8 --offline` from
+  apps/c.
+
+### Technical details
+- The playable module's `doom_start` (the browser's entry) bypasses `_start`, so `__wasm_call_ctors` doesn't run there.
+  wasi-libc populates its preopens and environment lazily (`preopens.c` calls `__wasilibc_populate_preopens()` from its
+  lookups), so the WAD still opens; the browser check confirms it (Step 4).
+
+## Step 3: The coordinator's message — the npm package ships the C library
+
+While the oracle ran, the coordinator relayed the user's decision on CTK-018's open question 2 and asked for the
+packaging step in this PR. Built: `libc/pack.ts` as apps/c's `prepack`, a `files` list, the licence files, and a
+lookup that prefers the shipped copy. `npm pack --dry-run`: 1423 files, 1.05 MB packed, 3.89 MB unpacked. Not
+published; apps/c stays private.
+
+### Prompt Context
+**User prompt (verbatim):** the coordinator's message: "The user decided CTK-018's npm-package question: ship the built
+C library in the package. I asked "what do you recommend?" and recommended shipping it, built from the pinned wasi-libc
+source when the package is built. That means about 2.8 MB uncompressed: the member sources, the headers, and the
+prebuilt index and headers, plus their licence files (MIT, Apache-2.0 with the LLVM exception, BSD-2). The user
+answered "ok"." It asked to record the decision, add a build script (e.g. `prepack`), the `files` list and the licence
+files, make ctk-c find the shipped copy before `$CTK_THIRD_PARTY`, keep `"private": true`, and check with `npm pack
+--dry-run` without publishing.
+**Assistant interpretation:** decision 2 is "ship", implemented and measured in this PR.
+**Inferred user intent:** a ctk-c package that works without downloading or building the library on first use.
+**Commit (code):** ed4f3e3 — "ctk-c ships its C library in the npm package (CTK-018 decision 2): libc/pack.ts as
+prepack"
+
+### What I did
+- `libc/pack.ts`: fetch (sha256) if needed; the needed files of the release = licences + what `sysrootHeaders` reads
+  (it now takes an optional `used` set) + every member's source + every file its preprocessing reads under the root
+  (preprocessing only, against a sysroot laid out in a temporary directory); copy into `libc/dist/wasi-libc-wasi-sdk-34/`;
+  build the index in fresh processes from the whole extraction and from the copy (`CTK_WASI_LIBC_DIR`,
+  `CTK_THIRD_PARTY` set to temporary directories), require equal `index.json`, move the copy's
+  `ctk-c-libc-<key>/` into `libc/dist/`; compile a hello world through `src/cli.ts` with an empty `$CTK_THIRD_PARTY`
+  and require that nothing was written there.
+- `libc/fetch.ts`: `SHIPPED` and `libcSourceDir()` (`$CTK_WASI_LIBC_DIR`, then `libc/dist`, then the extraction).
+- `libc/library.ts`: `libraryMembers(root)` factored out; the key hashes member names and dependency paths relative to
+  the package; the index directory is `libc/dist`'s when it has this key's `index.json`.
+- `package.json`: `files` (bin, src, include, native, `libc/*.ts`, members.json, overlay, `libc/dist/`, README),
+  `libc:pack`, `prepack`. `"private": true` kept. `dist/` was already in the root `.gitignore`.
+- README ("Shipped in the package") and the design doc (§5's decision 2, §11) record it, quoting the "ok".
+
+### Why
+- The precise file list (what preprocessing reads) rather than whole include directories: the first version copied
+  every header under the sysroot's directories, 3,068,375 bytes in 1257 files, including headers the sysroot removes
+  (`elf.h`, the wasip2/wasip3 generated ones); the second, 2,668,284 bytes in 1168 files.
+- Relative paths in the key: with absolute ones a shipped index could never match on a user's machine.
+
+### What worked
+- `npm run libc:pack` (second version): `1168 files of wasi-libc-wasi-sdk-34 copied (2668284 bytes)`,
+  `ctk-c-libc-876ba12aec52b0da4d53 (headers and index, 508400 bytes), the same index as from the whole extraction`,
+  `hello world compiled with the shipped library; libc/dist 3176684 bytes`; 27 s.
+- `npm pack --dry-run --json` (runs prepack): `@go-go-golems/ctk-c 0.1.0 size 1051242 unpacked 3893772 files 1423`;
+  libc/dist's two directories 1168 + 206 files; the seven licence files listed.
+- apps/c tests on the library (archive, wasi-libc, libc, compile, realworld, wasi-fs): `tests 57`, `pass 57`.
+
+### What didn't work
+- No failures; the first version's size is above.
+
+### What I learned
+- CTK-018's 2.8 MB estimate measured disk usage; in bytes the library is 3.18 MB of the package's 3.89 MB unpacked.
+
+### What was tricky to build
+- `__has_include` and include probing use `existsSync`, so a subset of the release could in principle change what a
+  member compiles to. Comparing the copy's index with the full extraction's catches any such difference.
+
+### What warrants a second pair of eyes
+- A published package runs TypeScript from `node_modules`, which node's type stripping refuses
+  (`ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`, as far as I know); that is about publishing ctk-c at all, not the
+  library, and not tested here.
+- In a working tree where `npm pack` was run, `libc/dist` also serves development runs (its sources always; its index
+  while the key matches). The gate's copies on uu have no `libc/dist` (ignored), so both paths are exercised.
+
+### What should be done in the future
+- A test for `libcSourceDir`'s order, if the lookup grows.
+
+### Code review instructions
+- `apps/c/libc/pack.ts`, `libc/fetch.ts` (`libcSourceDir`), `libc/library.ts` (`cacheKey`, `wasiLibc`).
+- `cd apps/c && npm pack --dry-run`.
+
+### Technical details
+- The key changed (it hashes pack.ts and the new code too), so every cached `ctk-c-libc-*` is rebuilt once.

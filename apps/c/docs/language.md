@@ -80,7 +80,8 @@ defined.
 
 `setjmp` is accepted where it is evaluated before the rest of its statement: the places C11 7.13.1.1 allows (the
 whole controlling expression, compared with a constant, negated, or a whole expression statement), and also
-`x = setjmp(b)`, `f(setjmp(b))` and the like. It is refused after `&&`, `||` or a comma, in an arm of `?:`, in a
+`x = setjmp(b)`, `f(setjmp(b))`, and after a comma whose left operand comes first (`(f(), setjmp(b))`, MicroPython's
+`nlr_push`: the left operand runs once, before the setjmp). It is refused after `&&` or `||`, in an arm of `?:`, in a
 statement expression, and twice in one statement. Non-volatile locals of the function that called `setjmp` keep
 their latest values after a `longjmp` (C leaves them indeterminate). How it works:
 [internals](internals.md#setjmp-and-longjmp).
@@ -112,3 +113,5 @@ Each of these is an error at its line and column:
   often survives it.
 - With `-fwrapv`, signed arithmetic wraps; with GCC's `-fwrapv-pointer`, pointer arithmetic wraps. Without them, ctk-c
   tells mid that overflow does not happen ([facts](internals.md#facts)).
+- With `-fgc-roots[=F,G]`, the values live across every call that may reach a collector `F` are also stored into the
+  caller's frame on the shadow stack, for a conservative GC that scans it ([GC roots](internals.md#gc-roots--fgc-roots)).

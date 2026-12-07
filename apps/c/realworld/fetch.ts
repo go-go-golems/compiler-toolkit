@@ -1,14 +1,15 @@
 // fetch.ts — a project's archives into $CTK_THIRD_PARTY: each downloaded once into archives/ (curl, https only, or
 // file: for the tests), its sha256 checked against the manifest (a different archive is deleted and refused), and
-// extracted with tar or unzip into a new empty directory, renamed to <name>-<version>/ when complete. Nothing the
-// archive holds is run; symbolic links that point out of the extraction are removed, so that reading the tree reads
-// nothing else. An extraction that exists is reused (delete it to extract again).
+// extracted with tar or unzip into a new empty directory, the manifest's patches applied (patch -p1, in the source
+// tree), renamed to <name>-<version>/ (-patched-<hash> with patches) when complete. Nothing the archive holds is run;
+// symbolic links that point out of the extraction are removed, so that reading the tree reads nothing else. An
+// extraction that exists is reused (delete it to extract again).
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync, unlinkSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { archiveName, thirdParty } from './manifest.ts';
+import { archiveName, pathOf, thirdParty } from './manifest.ts';
 import type { Project } from './manifest.ts';
 
 export function sha256(file: string): string {
@@ -91,6 +92,17 @@ export function fetchProject(p: Project, opts: { thirdParty?: string; offline?: 
     // one archive: its contents are the extraction; several: each in its own directory 0, 1, …
     const top = files.length === 1 ? join(tmp, '0') : tmp;
     for (const r of pruneLinks(top)) log.push(`removed a symbolic link out of the tree: ${r}`);
+    for (const x of p.m.patches ?? []) {
+      const file = pathOf(p, x);
+      try {
+        // --batch: no questions; --forward: a patch that seems applied already is an error, not a reversal
+        execFileSync('patch', ['-p1', '--batch', '--forward', '--no-backup-if-mismatch', '-r', '-', '-d', join(top, p.m.root), '-i', file], { stdio: ['ignore', 'pipe', 'pipe'] });
+      } catch (e) {
+        const out = String((e as { stdout?: Buffer }).stdout ?? '').trim().split('\n').slice(-2).join(' ');
+        throw new Error(`${p.m.name}: ${x} does not apply: ${out}`);
+      }
+      log.push(`applied ${x}`);
+    }
     renameSync(top, p.extract);
   } finally {
     rmSync(tmp, { recursive: true, force: true });

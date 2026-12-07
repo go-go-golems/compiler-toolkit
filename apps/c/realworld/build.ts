@@ -44,6 +44,7 @@ export interface BuildOut {
 export interface FlagOptions {
   wrapv?: boolean;
   wrapvPointer?: boolean;
+  gcRoots?: boolean | string[];
 }
 
 /**
@@ -56,11 +57,19 @@ const SHARED_FLAGS: Record<string, { ctkc: (o: FlagOptions) => void; clang: stri
   '-fwrapv-pointer': { ctkc: o => void (o.wrapvPointer = true), clang: [] },
 };
 
+/**
+ * -fgc-roots[=F,G] (ctk-c's; MicroPython's conservative GC): clang has no such mode, so the reference build gets nothing
+ * and keeps its values in Wasm locals, which a collection cannot see (CTK-024's design doc, §3)
+ */
+const gcRootsFlag = (f: string): { ctkc: (o: FlagOptions) => void; clang: string[] } | null =>
+  f === '-fgc-roots' ? { ctkc: o => void (o.gcRoots = true), clang: [] } : f.startsWith('-fgc-roots=') ? { ctkc: o => void (o.gcRoots = f.slice(11).split(',').filter(Boolean)), clang: [] } : null;
+const sharedFlag = (f: string) => (Object.hasOwn(SHARED_FLAGS, f) ? SHARED_FLAGS[f] : gcRootsFlag(f));
+
 /** -I directories, -D definitions and the shared flags of a program: its own first (-I) or last (-D, flags), then the
    manifest's */
 export function flags(p: Project, prog: ProgramSpec): { include: string[]; defines: Record<string, string>; shared: string[] } {
   const shared = [...(p.m.flags ?? []), ...(prog.flags ?? [])];
-  for (const f of shared) if (!Object.hasOwn(SHARED_FLAGS, f)) throw new Error(`${p.m.name}: flag ${f} is not one of ${Object.keys(SHARED_FLAGS).join(', ')}`);
+  for (const f of shared) if (!sharedFlag(f)) throw new Error(`${p.m.name}: flag ${f} is not one of ${Object.keys(SHARED_FLAGS).join(', ')}, -fgc-roots[=F,G]`);
   return {
     include: [...(prog.include ?? []), ...(p.m.include ?? [])].map(i => pathOf(p, i)),
     defines: { ...(p.m.defines ?? {}), ...(prog.defines ?? {}) },
@@ -71,13 +80,13 @@ export function flags(p: Project, prog: ProgramSpec): { include: string[]; defin
 /** ctk-c's options for the shared flags */
 export function sharedOptions(shared: string[]): FlagOptions {
   const o: FlagOptions = {};
-  for (const f of shared) SHARED_FLAGS[f].ctkc(o);
+  for (const f of shared) sharedFlag(f)!.ctkc(o);
   return o;
 }
 
 /** clang's flags for the shared flags (the reference build) */
 export function clangFlags(shared: string[]): string[] {
-  return shared.flatMap(f => SHARED_FLAGS[f].clang);
+  return shared.flatMap(f => sharedFlag(f)!.clang);
 }
 
 /** build with ctk-c into `out` (a program in mid, midfile.ts) */
@@ -130,20 +139,23 @@ export async function buildRefLibc(): Promise<ClangReference> {
   return clangReference();
 }
 
-/** build the reference into `out` (a .wasm path), objects in `objDir` */
-export async function buildRef(p: Project, prog: ProgramSpec, out: string, objDir: string, libc: ClangReference): Promise<BuildOut> {
+/** build the reference into `out` (a .wasm path), objects in `objDir`, compiling `jobs` files at a time */
+export async function buildRef(p: Project, prog: ProgramSpec, out: string, objDir: string, libc: ClangReference, jobs = 1): Promise<BuildOut> {
   const t0 = performance.now();
   try {
     mkdirSync(objDir, { recursive: true });
     const files = expandSources(p, prog.sources);
     const { include, defines, shared } = flags(p, prog);
     const cflags = [...libc.cflags, '-mbulk-memory', '-w', ...(p.m.refFlags ?? ['-O2']), ...(prog.refFlags ?? []), ...clangFlags(shared), ...include.flatMap(i => ['-I', i]), ...Object.entries(defines).map(([k, v]) => `-D${k}=${v}`)];
-    const objs: string[] = [];
-    for (const [i, f] of files.entries()) {
-      const obj = join(objDir, `${i}-${basename(f, '.c')}.o`);
-      await run(clang(), [...cflags, '-c', f, '-o', obj], { maxBuffer: 1 << 24 });
-      objs.push(obj);
-    }
+    const objs = files.map((f, i) => join(objDir, `${i}-${basename(f, '.c')}.o`));
+    let next = 0;
+    const worker = async () => {
+      while (next < files.length) {
+        const i = next++;
+        await run(clang(), [...cflags, '-c', files[i], '-o', objs[i]], { maxBuffer: 1 << 24 });
+      }
+    };
+    await Promise.all(Array.from({ length: Math.max(1, Math.min(jobs, files.length)) }, worker));
     const stack = Math.max(prog.stackSize ?? 0, 1 << 20);
     // the library's archives: a member is linked only when needed, so a program may define a name the library also
     // defines (Embench's statemate has a variable `time`), as with a static libc

@@ -1,5 +1,5 @@
 /* fd.c — the POSIX file calls on WASI (CTK-011): paths are resolved against the directories the host preopens (fd 3
-   on; ctk-c's hosts and the harness's wazero preopen one, named "/"), the current directory being "/"; open, read,
+   on; ctk-c's hosts preopen one, named "/"), the current directory being "/"; open, read,
    write, lseek, close, stat, mkdir, unlink, rmdir, access, and the few process calls a WASI command can answer.
    stdio calls the __ctk_ forms, which a program cannot replace by defining a function of the POSIX name. */
 #include <errno.h>

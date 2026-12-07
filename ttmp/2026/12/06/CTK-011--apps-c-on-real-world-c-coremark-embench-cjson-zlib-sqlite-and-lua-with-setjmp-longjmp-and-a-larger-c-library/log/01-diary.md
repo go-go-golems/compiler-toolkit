@@ -614,3 +614,24 @@ The automated review on PR #11 raised three findings, all real. Each now has a f
 
 ### Technical details
 - Review comments 4819247358 (memdir), 4819247361 (stdatomic) and 4819247368 (stdio), on 60db6f6.
+
+## Step 12: PR #11 merged; the gates on its final tree
+
+The user merged PR #11 (5a721c7), whose second parent fef66eb is the tree the review-fix gates ran on. Those gates
+passed. Main therefore holds a gated tree.
+
+### Evidence and commits
+- Gates `rwfix` on fef66eb (uu, `27-pr5-review-gates-uu.sh`):
+  - `npm test`: every workspace in both modes, 0 failures (11 runs);
+  - spec v1 18,830 and v2 52,811 passed, 0 failed, on interp, native, native `--checked`, rv32 and rv32-emu;
+  - c-testsuite 216 / 217 / 217;
+  - GCC torture 1,455 on interp, native and rv32emu.
+- 316f0b6 (the review fixes) and the diary Steps 10–11 are on main.
+
+### Noteworthy decisions or failures
+The PR was merged before these gates finished. They passed, so nothing follows from it.
+
+### Remaining requirements and next action
+CTK-011's code is on main. The board's missing WASI file calls (path_open, fd_seek, fd_pread/pwrite, fd_filestat_*)
+and the 1 MiB code arena remain for a board session. Real-world speed moves to CTK-014 (the gaps) and CTK-015 (the mid
+IR).

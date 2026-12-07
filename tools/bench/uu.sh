@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# tools/bench/uu.sh — a timed benchmark run on uu, from the laptop (README.md): sync this worktree to ~/ctk-uu/NAME
+# (tools/uu/sync.sh), build there on the throughput CPUs, run under tools/uu/timed.sh on the reserved CPU, and copy the
+# results (LABEL.json, .md, .csv and timed.sh's .state.txt) from ~/ctk-uu/results/ back to OUT.
+#   tools/bench/uu.sh NAME LABEL [bench options…]     e.g. tools/bench/uu.sh cleanup kernels-1 --rounds 3
+#   OUT=DIR   where the results come back (default tools/bench/out/results)
+# Program workloads build inside the timed command (their run commands come from the build); kernels build before it.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+repo=$(cd "$here/../.." && pwd)
+name=${1:?usage: $0 NAME LABEL [bench options…]}; label=${2:?usage: $0 NAME LABEL [bench options…]}; shift 2
+UU=${UU:-manuel@uu.local}
+out=${OUT:-$repo/tools/bench/out/results}
+commit="$(git -C "$repo" rev-parse --short HEAD)$(git -C "$repo" diff --quiet HEAD -- apps packages tools || echo +)"
+"$repo/tools/uu/sync.sh" "$name" bash -c '
+  set -euo pipefail
+  label=$1 commit=$2; shift 2
+  res=$HOME/ctk-uu/results/$label
+  n="node --conditions=ctk-source --stack-size=4000"
+  npm ci --no-audit --no-fund --loglevel=error > /dev/null
+  $n tools/bench/bench.ts build "$@"
+  CTK_COMMIT=$commit bash tools/uu/timed.sh "$res" $n tools/bench/bench.ts run --no-build --label "$label" --out "$res.json" "$@"
+' uu.sh "$label" "$commit" "$@" && rc=0 || rc=$? # nonzero also when a cell failed its check: the results come back all the same
+mkdir -p "$out"
+rsync -a "$UU:ctk-uu/results/$label."{json,md,csv,state.txt} "$out/"
+echo "results: $out/$label.{json,md,csv,state.txt}"
+exit $rc

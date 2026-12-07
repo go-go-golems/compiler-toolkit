@@ -209,8 +209,7 @@
       ]
      },
      "engines": [
-      "native",
-      "wazero"
+      "native"
      ]
     }
    ]
@@ -275,7 +274,7 @@
  },
  "notes": [
   "The 15 library sources compiled with the test programs (no libz.a); -DHAVE_UNISTD_H -DHAVE_STDARG_H is what zlib's configure writes into zconf.h on Linux. zlib's configure and Makefile are not run.",
-  "Oracles: example.c's own checks (it exits with 1 on any wrong result) and its output, minigzip compressing stdin and a file, infcover.c (inflate's coverage test: assert()s), and our roundtrip.c (run small on every engine and full-size natively and under wazero: known CRC-32/Adler-32 values, deflate at levels 0\u20139 \u00d7 5 strategies \u00d7 3 wrappers inflated back, a dictionary, gzip files). The compressed bytes (stdout, foo.gz, zlib.h.gz, out.gz) must equal the reference build's: deflate is deterministic.",
+  "Oracles: example.c's own checks (it exits with 1 on any wrong result) and its output, minigzip compressing stdin and a file, infcover.c (inflate's coverage test: assert()s), and our roundtrip.c (run small on every engine and full-size natively: known CRC-32/Adler-32 values, deflate at levels 0\u20139 \u00d7 5 strategies \u00d7 3 wrappers inflated back, a dictionary, gzip files). The compressed bytes (stdout, foo.gz, zlib.h.gz, out.gz) must equal the reference build's: deflate is deterministic.",
   "Timed (the time step): our zbench.c, 8 MiB of generated text deflated at level 6 and inflated back 5 times; run small (64 KiB once) on every engine for correctness."
  ]
 }

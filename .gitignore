@@ -9,5 +9,11 @@ apps/wasm/bench/out/
 # apps/wasm: native builds of the spec suite (assembler text, shared objects, the host and runtime)
 apps/wasm/out/
 
+# tools/bench: builds and results of the runner (keep results you want elsewhere: --out)
+tools/bench/out/
+
+# docmgr's operation journals (ticket close and the like)
+ttmp/**/.docmgr-operations/
+
 # apps/c: native builds (the runtime, the WASI host, compiled programs)
 apps/c/out/

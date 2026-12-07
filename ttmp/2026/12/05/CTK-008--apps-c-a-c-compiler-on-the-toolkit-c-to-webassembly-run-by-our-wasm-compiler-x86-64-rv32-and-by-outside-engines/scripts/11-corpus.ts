@@ -4,12 +4,12 @@
 //
 //   interp   apps/wasm's interpreter: this file run as `11-corpus.ts --interp MODULE.wasm ARGV0` (runWasi)
 //   native   apps/wasm's x86-64 backend (assembler text here, cc links it with the runtime), apps/c's native WASI host
-//   wazero   apps/c/out/wazero-run (built by `npm run build:wazero` in apps/c)
 //   rv32emu  apps/wasm's RV32 backend on packages/rv32's emulator (apps/c/src/rv32emu.ts): this file run as
 //            `11-corpus.ts --rv32emu MODULE.wasm ARGV0` (C3)
 //
 // Each run sees an empty file system of its own (CTK-011: the C library's files go through WASI's path_open): an
-// in-memory one on interp and rv32emu, a fresh directory, removed afterwards, natively and under wazero.
+// in-memory one on interp and rv32emu, a fresh directory, removed afterwards, natively. (CTK-016 removed a fourth
+// engine, wazero.) The corpora's default location is $CTK_THIRD_PARTY (THIRD_PARTY below).
 //
 // Corpus files are untrusted input: they are read as text and compiled; only the modules ctk-c makes from them run,
 // and nothing is executed from their directories or written into them. Before each engine's phase the harness waits
@@ -24,14 +24,15 @@ import { execFileSync } from 'node:child_process';
 import { compileProgram, CError, decodeSource } from '../../../../../../apps/c/src/index.ts';
 import { fileResolver, libcSources } from '../../../../../../apps/c/src/resolve.ts';
 import { buildWasiHost, NATIVE_OUT } from '../../../../../../apps/c/src/native.ts';
-import { WAZERO_RUN } from '../../../../../../apps/c/src/wazero.ts';
 import { memFS, runWasi } from '../../../../../../apps/c/src/wasi.ts';
 import { runRv32Emu } from '../../../../../../apps/c/src/rv32emu.ts';
 import { compileWasm } from '../../../../../../apps/wasm/src/backend/compile.ts';
 import { linkArgs } from '../../../../../../apps/wasm/src/native/build.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
-export const ENGINES = ['interp', 'native', 'wazero', 'rv32emu'] as const;
+export const ENGINES = ['interp', 'native', 'rv32emu'] as const;
+/** where the corpora are: $CTK_THIRD_PARTY, or _third_party beside the repository */
+export const THIRD_PARTY = process.env['CTK_THIRD_PARTY'] || resolve(here, '../../../../../../..', '_third_party');
 export type Engine = (typeof ENGINES)[number];
 
 /** one engine's run of one program */
@@ -78,7 +79,7 @@ export async function waitForQuietMachine(): Promise<void> {
   const busy = () => {
     if (existsSync(marker)) return true;
     try {
-      execFileSync('pgrep', ['-f', '^(node [^ ]*bench/run\\.ts|[^ ]*/bench-(native|wazero)( |$))'], { stdio: 'ignore' });
+      execFileSync('pgrep', ['-f', '^(node [^ ]*bench/run\\.ts|[^ ]*/bench-native( |$))'], { stdio: 'ignore' });
       return true;
     } catch {
       return false;
@@ -183,10 +184,6 @@ export async function runEngine(engine: Engine, mods: Compiled[], argv0: (name: 
   if (engine === 'interp' || engine === 'rv32emu') {
     const self = fileURLToPath(import.meta.url);
     return pool(mods, o.jobs, m => (m.wasm ? run(process.execPath, ['--conditions=ctk-source', '--stack-size=4000', self, `--${engine}`, m.wasm, ...argv0(m.name)], t) : Promise.resolve(null)), progress);
-  }
-  if (engine === 'wazero') {
-    if (!existsSync(WAZERO_RUN)) throw new Error(`${WAZERO_RUN} is not built (npm run build:wazero in apps/c)`);
-    return pool(mods, o.jobs, m => (m.wasm ? inFreshDir(o.work, dir => run(WAZERO_RUN, ['-dir', dir, m.wasm!, ...argv0(m.name)], t)) : Promise.resolve(null)), progress);
   }
   // native: assembler text here (one at a time: it is this process's work), links and runs in the pool
   const host = buildWasiHost(NATIVE_OUT);

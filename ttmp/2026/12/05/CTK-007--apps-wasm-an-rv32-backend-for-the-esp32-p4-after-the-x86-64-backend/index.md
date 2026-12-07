@@ -1,7 +1,7 @@
 ---
 Title: 'apps/wasm: an RV32 backend for the ESP32-P4, after the x86-64 backend'
 Ticket: CTK-007
-Status: active
+Status: complete
 Topics:
     - compiler
     - wasm
@@ -12,7 +12,7 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: ""
-LastUpdated: 2026-12-05T21:18:03.828089168-05:00
+LastUpdated: 2026-12-06T17:38:57.747124404-05:00
 WhatFor: ""
 WhenToUse: ""
 ---

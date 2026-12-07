@@ -1,20 +1,20 @@
 // 12-c-testsuite.ts — c-testsuite's single-exec programs (N.c, N.c.expected) compiled by ctk-c with its C library and
-// run on the interpreter, natively, under wazero and on the RV32 emulator (11-corpus.ts). The suite's rule: a program passes when it exits
+// run on the interpreter, natively and on the RV32 emulator (11-corpus.ts). The suite's rule: a program passes when it exits
 // with 0 and its stdout + stderr equal N.c.expected. Prints the pass counts per engine and every failure by cause;
 // writes the details as JSON. The corpus is untrusted input: read and compiled, never executed or copied.
 //
-//   node --conditions=ctk-source --stack-size=4000 <this file> [--engines interp,native,wazero,rv32emu] [--jobs 4]
+//   node --conditions=ctk-source --stack-size=4000 <this file> [--engines interp,native,rv32emu] [--jobs 4]
 //        [--dir DIR] [--work DIR] [--out FILE.json] [names…]
 
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { compileAll, ENGINES, outcomeOf, runEngine, tally } from './11-corpus.ts';
+import { compileAll, ENGINES, outcomeOf, runEngine, tally, THIRD_PARTY } from './11-corpus.ts';
 import type { Engine, Outcome } from './11-corpus.ts';
 
 const argv = process.argv.slice(2);
 const opt = (f: string, d: string) => (argv.includes(f) ? argv[argv.indexOf(f) + 1] : d);
-const dir = opt('--dir', '/home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party/c-testsuite/tests/single-exec');
+const dir = opt('--dir', join(THIRD_PARTY, 'c-testsuite/tests/single-exec'));
 const work = opt('--work', join(tmpdir(), 'ctk-c-testsuite'));
 const out = opt('--out', join(work, 'results.json'));
 const jobs = Math.min(4, Number(opt('--jobs', '4')));
@@ -33,7 +33,7 @@ for (const m of mods) results[m.name] = {};
 
 for (const engine of engines) {
   console.error(`running on ${engine}`);
-  const runs = await runEngine(engine, mods, name => [name], { jobs, work, timeout: { interp: 120000, native: 20000, wazero: 30000, rv32emu: 120000 } });
+  const runs = await runEngine(engine, mods, name => [name], { jobs, work, timeout: { interp: 120000, native: 20000, rv32emu: 120000 } });
   mods.forEach((m, i) => {
     const r = runs[i];
     let o = outcomeOf(m, r);

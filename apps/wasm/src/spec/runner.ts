@@ -1,6 +1,6 @@
-// spec/runner.ts — runs the official spec tests, as wazero's maintainers converted them to JSON scripts with wast2json
-// (`.json` plus one `.wasm` per module), on the wasm IR interpreter. The scripts are read in place from Go's module
-// cache. Every command kind is run: module, register, action, assert_return (with the nan:canonical and
+// spec/runner.ts — runs the official spec tests, converted to JSON scripts by wabt's wast2json (`.json` plus one
+// `.wasm` per module), on the wasm IR interpreter. The scripts are read in place from the directory `npm run spec:fetch`
+// fills (spec/data.ts). Every command kind is run: module, register, action, assert_return (with the nan:canonical and
 // nan:arithmetic classes), assert_trap, assert_exhaustion, assert_invalid, assert_malformed, assert_unlinkable and
 // assert_uninstantiable. Modules given in the text format (assert_malformed/assert_invalid with module_type "text")
 // test a text parser, which we do not have: they are skipped.
@@ -18,7 +18,6 @@
 
 import { readFileSync, readdirSync } from 'node:fs';
 import { tk } from '@go-go-golems/compiler-toolkit';
-import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { CompileError, UnsupportedError, WASM1, WASM2 } from '../module.ts';
 import type { Features } from '../module.ts';
@@ -28,12 +27,9 @@ import type { Lane, Shape, V128 } from '../simd.ts';
 import { ExternRef, Global, LinkError, Memory, Table, compile, hostFunc, instantiate } from '../runtime.ts';
 import type { Compiled, Extern, Instance } from '../runtime.ts';
 import { LEGALIZATIONS } from '../backend/legalize.ts';
+import { specDir } from './data.ts';
 
-/** where wazero's converted spec suite is: $(go env GOMODCACHE)/github.com/tetratelabs/wazero@v1.9.0/… */
-export function specDir(suite: 'v1' | 'v2'): string {
-  const cache = process.env.GOMODCACHE || execFileSync('go', ['env', 'GOMODCACHE']).toString().trim();
-  return join(cache, 'github.com/tetratelabs/wazero@v1.9.0/internal/integration_test/spectest', suite, 'testdata');
-}
+export { specDir } from './data.ts';
 export const FEATURES: Record<'v1' | 'v2', Features> = { v1: WASM1, v2: WASM2 };
 
 /** the scripts of a suite that are outside the design's scope, with the reason */
@@ -75,7 +71,7 @@ export function messageMatches(actual: string, expected: string): boolean {
   return TRUNCATED.includes(e) && TRUNCATED.some(t => actual.startsWith(t));
 }
 
-/** the spectest host module (wazero's spectest.wat): globals 666, a table, a memory, print functions */
+/** the spectest host module (the spec interpreter's): globals 666, a table, a memory, print functions */
 export function spectest(): Map<string, Extern> {
   const exports = new Map<string, Extern>();
   const g = (name: string, type: 'i32' | 'i64' | 'f32' | 'f64', value: unknown) =>

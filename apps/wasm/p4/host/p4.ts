@@ -219,7 +219,7 @@ function resultPath(date: string): string {
   return freshPath(join(benchDir, 'results', `${date}-picocalc-p4.json`));
 }
 
-/** A results path that does not exist yet (nor its .md): base.json, else base-2.json, base-3.json, … (as bench/run.ts).
+/** A results path that does not exist yet (nor its .md): base.json, else base-2.json, base-3.json, ….
  *  Every results file this tool writes goes through it, so a run never overwrites a committed results file. */
 function freshPath(base: string): string {
   const taken = (p: string) => existsSync(p) || existsSync(p.replace(/\.json$/, '.md'));

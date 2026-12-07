@@ -1,7 +1,7 @@
 ---
 Title: 'apps/c: a C compiler on the toolkit, C to WebAssembly, run by our wasm compiler (x86-64, RV32) and by outside engines'
 Ticket: CTK-008
-Status: active
+Status: complete
 Topics:
     - compiler
     - c
@@ -12,7 +12,7 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: ""
-LastUpdated: 2026-12-05T23:35:36.420335592-05:00
+LastUpdated: 2026-12-06T17:38:57.876225637-05:00
 WhatFor: ""
 WhenToUse: ""
 ---

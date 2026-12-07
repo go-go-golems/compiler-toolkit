@@ -1,7 +1,7 @@
 ---
 Title: 'apps/wasm: an AArch64 backend, run and measured on an NVIDIA GB10 (Cortex-X925)'
 Ticket: CTK-012
-Status: active
+Status: complete
 Topics:
     - compiler
     - webassembly
@@ -12,7 +12,7 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: ""
-LastUpdated: 2026-12-06T11:01:04.816012002-05:00
+LastUpdated: 2026-12-06T17:38:58.145413006-05:00
 WhatFor: ""
 WhenToUse: ""
 ---

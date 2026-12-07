@@ -678,7 +678,7 @@ export class EmuRuntime {
     return inst;
   }
 
-  /** the spectest host module (wazero's spectest.wat): globals 666, a table, a memory, print functions */
+  /** the spectest host module (the spec interpreter's): globals 666, a table, a memory, print functions */
   spectest(): Map<string, Extern32> {
     const ex = new Map<string, Extern32>();
     const g = (name: string, type: ValType, v: bigint) => ex.set(name, { kind: 'global', value: this.newGlobal(type, false, v) });

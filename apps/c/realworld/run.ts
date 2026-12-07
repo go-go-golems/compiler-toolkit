@@ -6,15 +6,13 @@
 //   native   apps/wasm's x86-64 backend, the module compiled to a shared object once per program, run by
 //            native/wasi-host.c with --dir (openat2 confined)
 //   rv32emu  apps/wasm's RV32 backend on packages/rv32's emulator, in a child process, with a MemFS as interp
-//   wazero   tools/wazero-run with -dir (only when asked for: CTK-011 stopped work on wazero)
 //   ref      the reference build (clang + ctk-c's library), compiled by the native engine and run as native
 //
 // A run's directory is <work>/<project>/<program>/<run>/<engine>/root, emptied and filled from the run's `files` before
 // the run; stdout and stderr are kept beside it. Only modules run, only in these engines; nothing runs from the
-// project's tree. At most `jobs` child processes at a time; before the runs, the harness waits until no timed
-// benchmark runs on the machine (~/.cache/ctk-timing.active, CTK-008's rule).
+// project's tree. At most `jobs` child processes at a time.
 
-import { execFileSync, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import {
   cpSync,
   existsSync,
@@ -24,7 +22,6 @@ import {
   writeFileSync,
   writeSync,
 } from "node:fs";
-import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
@@ -37,7 +34,6 @@ import {
   hostFlags,
   NATIVE_OUT,
 } from "../src/native.ts";
-import { WAZERO_RUN } from "../src/wazero.ts";
 import { pathOf } from "./manifest.ts";
 import type { Engine, Project, RunSpec } from "./manifest.ts";
 import type { FailClass } from "./classify.ts";
@@ -149,41 +145,10 @@ export async function pool<T, R>(
   return results;
 }
 
-/** wait until no timed benchmark runs on the machine */
-export async function waitForQuietMachine(
-  say: (s: string) => void = () => {},
-): Promise<void> {
-  // on uu, timed runs have CPUs of their own (19-uu-timed.sh pins them; ~/ctk-uu/env keeps everything else away), so
-  // throughput work need not wait for them: CTK_NO_TIMING_WAIT=1
-  if (process.env["CTK_NO_TIMING_WAIT"]) return;
-  const marker = join(homedir(), ".cache", "ctk-timing.active");
-  const busy = () => {
-    if (existsSync(marker)) return true;
-    try {
-      execFileSync(
-        "pgrep",
-        ["-f", "^(node [^ ]*bench/run\\.ts|[^ ]*/bench-(native|wazero)( |$))"],
-        { stdio: "ignore" },
-      );
-      return true;
-    } catch {
-      return false;
-    }
-  };
-  let said = false;
-  while (busy()) {
-    if (!said)
-      say("waiting: a timed benchmark is running (~/.cache/ctk-timing.active)");
-    said = true;
-    await new Promise((r) => setTimeout(r, 15000));
-  }
-}
-
 export const DEFAULT_TIMEOUT: Record<Engine | "ref", number> = {
   interp: 600000,
   rv32emu: 600000,
   native: 120000,
-  wazero: 120000,
   ref: 120000,
 };
 
@@ -251,17 +216,10 @@ export async function runTask(t: Task): Promise<Raw> {
       null,
       { env: steps },
     );
-  } else if (t.engine === "native" || t.engine === "ref")
+  } else
     r = await exec(
       buildWasiHost(NATIVE_OUT),
       [...hostFlags({ dir: root, env }, "--"), t.module, ...argv],
-      timeout,
-      stdin ?? Buffer.alloc(0),
-    );
-  else
-    r = await exec(
-      WAZERO_RUN,
-      [...hostFlags({ dir: root, env }, "-"), t.module, ...argv],
       timeout,
       stdin ?? Buffer.alloc(0),
     );
@@ -350,7 +308,7 @@ function ending(r: Raw): Verdict | null {
       detail: err.split("\n").find((l) => l.includes("wasm trap")),
       reference: "none",
     };
-  if (r.code === 2 && /^(ctkc-wasi|wazero-run)[: ]/m.test(err))
+  if (r.code === 2 && /^ctkc-wasi[: ]/m.test(err))
     return {
       status: "fail",
       class: "engine error",

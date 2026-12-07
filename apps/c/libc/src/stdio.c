@@ -1,7 +1,7 @@
 /* stdio.c — streams on WASI file descriptors and the unformatted I/O functions. stdout is line-buffered, stderr
    unbuffered, stdin buffered (reading it flushes stdout first); a file fopen opens is fully buffered.
    Files (CTK-011): fopen opens a path through the directories the host preopens (fd.c), so files are the host's:
-   ctk-c's interpreter and RV32 emulator give an in-memory file system (src/wasi.ts), the native host and wazero a
+   ctk-c's interpreter and RV32 emulator give an in-memory file system (src/wasi.ts), the native host a
    directory the program cannot leave. Without a preopened directory, fopen fails with ENOENT.
    A stream's buffer holds input or output, never both: writing drops buffered input (seeking back over it), reading
    flushes output, as C asks a program to do with fflush or fseek between the two on an update stream. */

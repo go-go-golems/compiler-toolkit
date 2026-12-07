@@ -1,7 +1,7 @@
 ---
 Title: 'apps/wasm: a WebAssembly compiler on the toolkit, x86-64 first, measured against wazero'
 Ticket: CTK-006
-Status: active
+Status: complete
 Topics:
     - compiler
     - typescript
@@ -12,7 +12,7 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: ""
-LastUpdated: 2026-12-05T20:25:03.152268838-05:00
+LastUpdated: 2026-12-06T17:38:57.595944826-05:00
 WhatFor: ""
 WhenToUse: ""
 ---

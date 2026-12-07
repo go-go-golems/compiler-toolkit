@@ -31,15 +31,22 @@ _Static_assert(sizeof(uint64_t) == 8, "uint64_t");
  * benchmark provides them. They are hidden on the native build, so the shared object's own calls bind to these
  * definitions (not to glibc's vectorized ones) and both builds run the same code. LLVM does not turn the loop of a
  * function named memcpy or memset into a call to itself. They are not marked `used`, so the wasm linker keeps them
- * only where something calls them. */
-__attribute__((visibility("hidden"))) void *memcpy(void *dst, const void *src, size_t len) {
+ * only where something calls them. GCC does (its loop distribution turns them into calls of themselves), so with GCC
+ * these three are compiled without it. */
+#if defined(__GNUC__) && !defined(__clang__)
+#define BENCH_MEM __attribute__((visibility("hidden"), optimize("no-tree-loop-distribute-patterns")))
+#else
+#define BENCH_MEM __attribute__((visibility("hidden")))
+#endif
+
+BENCH_MEM void *memcpy(void *dst, const void *src, size_t len) {
   uint8_t *d = (uint8_t *)dst;
   const uint8_t *s = (const uint8_t *)src;
   for (size_t i = 0; i < len; i++) d[i] = s[i];
   return dst;
 }
 
-__attribute__((visibility("hidden"))) void *memmove(void *dst, const void *src, size_t len) {
+BENCH_MEM void *memmove(void *dst, const void *src, size_t len) {
   uint8_t *d = (uint8_t *)dst;
   const uint8_t *s = (const uint8_t *)src;
   if (d < s)
@@ -49,7 +56,7 @@ __attribute__((visibility("hidden"))) void *memmove(void *dst, const void *src, 
   return dst;
 }
 
-__attribute__((visibility("hidden"))) void *memset(void *dst, int c, size_t len) {
+BENCH_MEM void *memset(void *dst, int c, size_t len) {
   uint8_t *d = (uint8_t *)dst;
   for (size_t i = 0; i < len; i++) d[i] = (uint8_t)c;
   return dst;

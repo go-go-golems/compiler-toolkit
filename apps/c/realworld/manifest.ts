@@ -9,9 +9,9 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const ENGINES = ['interp', 'native', 'wazero', 'rv32emu'] as const;
-/** the engines a campaign runs unless told otherwise: wazero only on request (the user stopped work on it) */
-export const DEFAULT_ENGINES: Engine[] = ['interp', 'native', 'rv32emu'];
+export const ENGINES = ['interp', 'native', 'rv32emu'] as const;
+/** the engines a campaign runs unless told otherwise */
+export const DEFAULT_ENGINES: Engine[] = [...ENGINES];
 export type Engine = (typeof ENGINES)[number];
 
 /** a downloaded archive: where it comes from and its sha256 (an archive with another hash is refused) */
@@ -78,7 +78,7 @@ export interface ProgramSpec {
   refFlags?: string[];
   stackSize?: number;
   runs: RunSpec[];
-  /** the program's timed workload (the `time` step): built again with `defines`, run with the run's fields */
+  /** the program's timed workload (tools/bench, programs.ts): built again with `defines`, run with the run's fields */
   workload?: Workload;
 }
 

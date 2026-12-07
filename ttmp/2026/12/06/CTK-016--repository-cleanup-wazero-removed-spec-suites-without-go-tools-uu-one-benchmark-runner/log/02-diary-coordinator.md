@@ -451,3 +451,35 @@ then said "address code review issues"; both findings are fixed in 6bbb6cc.
 ### Remaining requirements and next action
 - Reply on the two review threads once the user says yes.
 - The vault report agent for PR #19 is running.
+
+## Step 10: PRs #20, #21 and #22; the instrumentation and profiling tickets; PR #21's review fixed
+
+**PRs:**
+- **PR #20** (CTK-025, the ctk-c README and the `apps/c/src` layout) opened and merged.
+- **PR #21** (CTK-026, the workbench) opened at the user's "ok, open PR". The coordinator docs branch rides along in it.
+- **PR #22** (CTK-023 and CTK-024 merged into `ctk-023-024/ladder`) opened. Its full gate failed only my own wrong minimum: apps/c 212, where uu skips one test, so 211. It was fixed in 3553905 and the suite re-run.
+
+**Tickets:**
+- **CTK-027** (pass instrumentation) from the user's "add a new ticket for instrumentation". Its design records that mid's passes are credited to "user".
+- **CTK-028** (Doom's speed in the workbench, and runtime profiling: `-fprofile`, a name section, native symbols) from "doom feels a bit slow ... can ctk add profiling instrumentation?". It was extended with the user's "it should be useful for native backends as well if possible".
+
+**The review:** the user then said "Address code review issues: https://github.com/go-go-golems/compiler-toolkit/pull/21". Three P2 findings, all fixed in 4db7041.
+
+### Evidence and commits
+- **The worker** transferred cached buffers. `test/worker.test.ts` failed before the fix with `DataCloneError: Cannot
+  transfer object of unsupported type`, and passes after.
+- **The editor** deferred both the file and the stale flag. The new smoke step "Run right after typing uses the edit"
+  printed `FAIL` on the old code (rebuilt and run), and `ok` after.
+- **The stale flag** was cleared by the compile's end. It is now `Revisions`, unit-tested in `test/revisions.test.ts`,
+  with a smoke step: "an edit made during a compile leaves the result stale", ok.
+- **Smoke** (served, `--skip sqlite,doom`): all passed. packages/workbench 10/10 and apps/workbench 16/16 in both
+  modes; tools/gate 32/32.
+
+### Noteworthy decisions or failures
+- **Gate:** the fixes touch only the two workbench workspaces, so I ran their tests and the smoke test, not the gate.
+- **The first old-code test run hung** instead of failing: the test's MessageChannel stayed open after the assertion.
+  I stopped it, restored the fixed file, and the test now closes its ports in `finally`.
+
+### Remaining requirements and next action
+- Replies on the three review threads, after the user's yes.
+- The vault reports for #21 and #22 are running.

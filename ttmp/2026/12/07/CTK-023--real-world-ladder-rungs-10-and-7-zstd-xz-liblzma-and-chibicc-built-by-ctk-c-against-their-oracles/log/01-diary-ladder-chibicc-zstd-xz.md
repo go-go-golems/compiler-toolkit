@@ -364,3 +364,127 @@ undefined behaviour (C11 7.21.6.1p9): its output would legitimately differ from 
 
 ### Technical details
 - The extraction is `_third_party/chibicc-90d1f7f-patched-<hash>/`.
+
+## Step 6: the reproduction scripts and the native oracle (gcc and clang)
+
+`scripts/01-reproduce.sh` runs fetch → build → run → report for the three rungs (`realworld.ts all zstd xz chibicc`),
+then `03-native-oracle.ts` and `02-native-tools.sh`. The native oracle builds every program with gcc -O2 and clang -O2
+from the same sources, -I and -D, runs every run in a directory filled as the harness fills it, and compares exit code,
+stdout and the `outputs` with ctk-c's native-engine run. Result: every run of the three rungs equals ctk-c's, for both
+compilers: zstd 14/14, xz 20/20, chibicc 52/52.
+
+### Prompt Context
+**User prompt (verbatim):** (see Step 1)
+**Assistant interpretation:** "one numbered script in the ticket's scripts/ reproduces fetch → build → run → report",
+and "the reference build's compressed bytes (gcc or clang, native), compared as the bytes the program writes".
+**Inferred user intent:** Reproducibility, and an oracle independent of our own Wasm toolchain.
+**Commit (code):** a66c922 — "CTK-023: rungs 10 (zstd 1.6.0, xz 5.8.4) and 7 (chibicc 90d1f7f) of the real-world
+ladder"; 68041e3 — "CTK-023: native oracle leaves WASI stub defines out; timing run 1 and oracle results"
+
+### What I did
+- `03-native-oracle.ts` (imports the harness's `flags`, `expandSources`, `prepare`, `exec`, `pool`); results in
+  `various/native-oracle-*.tsv`.
+- `02-native-tools.sh`: xz's `configure && make check`, chibicc's `make test` on the patched tree, zstd's own CLI
+  (its Makefile, multithreaded, with assembly) run with `--single-thread -19` on the harness's inputs and compared.
+
+### What worked
+- chibicc: `chibicc gcc: 52/52 the same as ctk-c's`, `chibicc clang: 52/52`.
+- xz (first run, `various/native-oracle-zstd-xz.tsv`): `xz gcc same 20`, `xz clang same 20`; zstd's roundtrip and
+  zbench the same (3 runs).
+- zstd's CLI and tests after the fix below (`various/native-oracle-zstd.tsv`): `zstd gcc: 11/11`, `zstd clang: 11/11`.
+- `02-native-tools.sh`: `xz: make check: # PASS: 19 # SKIP: 3 # FAIL: 0 # ERROR: 0`; `chibicc: make test on the
+  patched tree: 41 test programs, OK`; `zstd: the native CLI (--single-thread -19): 6/6 compressed files equal
+  ctk-c's` — zstd's own build (multithreaded library, x86-64 assembly) writes the same bytes as ctk-c's.
+
+### What didn't work
+- The first run could not build zstd's CLI and tests natively: gcc `<command-line>: error: expected identifier or '('
+  before numeric constant`, clang `/usr/include/unistd.h:493:12: error: expected identifier or '('` — the manifest's
+  `chown(f,u,g)=0` (a stub for WASI) rewrites glibc's declaration. The script now leaves function-like defines (stubs
+  for what WASI lacks) out of the native builds.
+
+### What I learned
+- zstd's and xz's compressed bytes do not depend on the word size: wasm32 (ILP32) and x86-64 (LP64) builds agree.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- The oracle compares stdout, not stderr: zstd's tests print the word size and context sizes on stderr.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `scripts/03-native-oracle.ts`, `scripts/02-native-tools.sh`, `scripts/01-reproduce.sh`.
+
+### Technical details
+- `node --conditions=ctk-source --stack-size=4000 scripts/03-native-oracle.ts [--programs a,b] zstd xz chibicc`,
+  after `realworld.ts run` has written `apps/c/out/realworld/<project>/<program>/<run>/native/`.
+
+## Step 7: timing on uu — chibicc at clang's speed, xz 2.3×, zstd 6.7×, and why zstd is slow
+
+`tools/bench/uu.sh ladder-a ctk023-ladder-1 --workloads zstd,xz,chibicc --rounds 5` on uu's reserved CPU 15 (clock
+3794-3797 MHz over the rounds, other reserved CPUs at most 0.1 % busy), commit a66c922. Results in
+`various/ctk023-ladder-1.{json,md,csv,state.txt}`.
+
+### Prompt Context
+**User prompt (verbatim):** "we do want native performance measurements" (relayed by the brief; see Step 1)
+**Assistant interpretation:** Time each rung's workload with ctk-c, gcc -O2, clang -O2 and clang→wasm32 on our backend.
+**Inferred user intent:** Progress measured as performance against native compilers.
+**Commit (code):** 68041e3 (results)
+
+### What I did
+- Workloads: zstd `zbench 8192 2` (8 MiB at levels 1, 3, 9, compressed and decompressed, twice); xz `xzbench 2048 1`
+  (2 MiB at presets 1 and 6); chibicc compiling `workload.c` (1,000 generated functions). Sized natively first:
+  zbench with level 15 on 8 MiB took 10.48 s with gcc, so level 15 went; xzbench on 4 MiB 4.46 s on the loaded laptop.
+- Median ms of 5 rounds:
+
+  | workload | clang | gcc | ours (clang→wasm32, our backend) | ctkc |
+  |---|---:|---:|---:|---:|
+  | chibicc/chibicc | 473 | 478 | 463 | 433 |
+  | xz/xzbench | 824 | 860 | 1037 | 1879 |
+  | zstd/zbench | 554 | 578 | 782 | 3691 |
+
+  Relative to clang: gcc 1.01/1.04/1.04, ours 0.98/1.26/1.41, ctkc 0.92/2.28/6.66 (geometric means 1.032, 1.203,
+  2.406).
+- Looked for zstd's gap with callgrind on the laptop (perf is not allowed: `perf_event_paranoid` 4 on the laptop, uu
+  and bling): `zbench 1024 1` runs 1,999,726,344 instructions in ctk-c's build and 606,593,439 in clang's (3.3×).
+  ctk-c's hottest functions, named from the program's `names` map: `ZSTD_RowFindBestMatch` 33.1 %, `main` 9.4 % (the
+  bitwise CRC of zbench, the same work in every build), `ZSTD_count` 7.7 %, `ZSTD_hashPtrSalted` 4.9 %,
+  `ZSTD_row_getMatchMask` 3.7 %.
+
+### Why
+The workloads are the timed part of each manifest (`tools/bench`'s programs).
+
+### What worked
+- Every cell's result equals its expected one (the workloads' checks).
+
+### What didn't work
+- N/A
+
+### What I learned
+- zstd's speed rests on inlining: `ZSTD_count`, `ZSTD_hashPtrSalted` and `ZSTD_row_getMatchMask` are small `MEM_STATIC`
+  helpers clang inlines, and `ZSTD_RowFindBestMatch` is a `FORCE_INLINE_TEMPLATE` (always_inline) that zstd
+  specializes by calling it with constant `mls` and `rowLog` from generated wrappers. ctk-c's build keeps them as calls
+  and one generic `ZSTD_RowFindBestMatch`: mid's inliner (`packages/mid/src/opt/inline.ts`) inlines by size only and
+  does not honour `always_inline` (ctk-c's preprocessor only answers `__has_attribute(always_inline)`).
+- chibicc is slightly faster from ctk-c than natively. My guess, not measured: chibicc never frees, and on wasm32 its
+  pointers, and so its 324 MB working set, are half the size.
+
+### What was tricky to build
+- Mapping callgrind's addresses to C names: `nm ctkc.so` gives `__ctkw_f<index>`, the index is the program's function
+  index, and the mid file's `module.names.$map` names it.
+
+### What warrants a second pair of eyes
+- N/A
+
+### What should be done in the future
+- Honour `always_inline` in mid's inliner (inline regardless of size, as `noinline` is honoured), then re-time zstd.
+  It is an optimizer change, gated by Csmith and the full gate, so I left it out of this rung's work.
+
+### Code review instructions
+- `various/ctk023-ladder-1.md`.
+
+### Technical details
+- `valgrind --tool=callgrind … apps/c/out/native/ctkc-wasi --dir D …/zbench/ctkc.so zbench 1024 1`, then
+  `callgrind_annotate`.

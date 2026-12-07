@@ -42,8 +42,9 @@ const TESTS: TestSpec[] = [
   // CTK-015 phase 3 removed rules.test.ts (75 tests of the tree passes' rewrite rules) with the tree passes; their
   // successors on mid are tested in packages/mid
   // CTK-018: wasi-libc (tests of the archive, GNU C, the hosts with wasi-libc; the realworld test's reference); PR #16's
-  // review (the compiler runs without node); CTK-019: Doom's SDL2 host (skipped without SDL2) and its V8 test; CTK-015 phase 4b: 2
-  { ws: 'apps/c', expect: { 'checks-off': at(199), 'checks-on': at(199) }, jobs: 4, minutes: 3, data: [WASI_LIBC, COMPILER_RT] },
+  // review (the compiler runs without node); CTK-019: Doom's SDL2 host (skipped without SDL2) and its V8 test; CTK-015 phase 4b: 2;
+  // CTK-023: 2 (a function-like -D; manifest patches)
+  { ws: 'apps/c', expect: { 'checks-off': at(201), 'checks-on': at(201) }, jobs: 4, minutes: 3, data: [WASI_LIBC, COMPILER_RT] },
   { ws: 'apps/query', expect: { 'checks-off': at(36), 'checks-on': at(4) } },
   { ws: 'apps/tensor', expect: { 'checks-on': at(31) }, minutes: 0.5 },
   { ws: 'apps/typed', expect: { 'checks-off': at(35) } },

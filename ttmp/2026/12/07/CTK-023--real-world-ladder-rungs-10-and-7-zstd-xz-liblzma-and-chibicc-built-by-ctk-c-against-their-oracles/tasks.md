@@ -8,6 +8,7 @@
 - [x] chibicc 90d1f7f: ilp32.patch, sys/ headers, workload.c, manifest; same assembler text as gcc's chibicc
 - [x] Fixes with failing tests first: ctk-c's function-like -D; manifest patches
 - [x] scripts/01-reproduce.sh (fetch → build → run → report), 02-native-tools.sh, 03-native-oracle.ts
-- [ ] Timing on uu (tools/bench/uu.sh, --workloads zstd,xz,chibicc), numbers in various/
+- [x] Timing on uu (tools/bench/uu.sh, --workloads zstd,xz,chibicc), numbers in various/ (ctk023-ladder-1)
 - [ ] Gate: realworld/{zstd,xz,chibicc}/native in tools/gate/suites.ts with counts; gate affected; one gate full
 - [ ] Csmith on the final tree (the -D change is in ctk-c's preprocessor)
+- [ ] Later: honour always_inline in mid's inliner (zstd's 6.7x), re-time

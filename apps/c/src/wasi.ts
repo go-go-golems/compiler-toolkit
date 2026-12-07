@@ -157,7 +157,7 @@ export interface WasiOptions {
   stdin?: Uint8Array;
   /** where fd 1 and 2 go; when absent, runWasi collects them */
   write?: (fd: number, bytes: Uint8Array) => void;
-  /** the time in nanoseconds for clock_time_get (default: Date.now()) */
+  /** the time in nanoseconds for clock_time_get (default: performance.now(), realtime from its origin) */
   now?: (clock: number) => bigint;
   /** the file system the program sees, preopened as fd 3 named "/" (none when absent); it is changed in place */
   fs?: MemFS;
@@ -227,6 +227,9 @@ export function wasiHost(opts: WasiOptions): WasiHost {
     return fd;
   };
   const utf8 = new TextDecoder('utf-8', { fatal: true });
+  /** a clock's time in ns: opts.now, else performance.now() (realtime from its origin, the others from the start) */
+  const clockNs = (id: number): bigint =>
+    opts.now ? opts.now(id) : BigInt(Math.round(((id === 0 ? performance.timeOrigin : 0) + performance.now()) * 1e6));
   /** the path at [p, p + len) in memory, one char per byte */
   const str = (p: number, len: number) => {
     const b = mem().u8.subarray(p, p + len);
@@ -414,8 +417,11 @@ export function wasiHost(opts: WasiOptions): WasiHost {
     fd_close: {
       type: t([I], [I]),
       f: ([fd]) => {
-        if (n(fd) <= 2) return [ERRNO.success];
-        return [fds.delete(n(fd)) ? ERRNO.success : ERRNO.badf];
+        const d = fds.get(n(fd));
+        if (!d) return [ERRNO.badf];
+        if (!d.node) return [ERRNO.success]; // the standard streams stay open
+        fds.delete(n(fd));
+        return [ERRNO.success];
       },
     },
     fd_seek: {
@@ -654,8 +660,7 @@ export function wasiHost(opts: WasiOptions): WasiHost {
     clock_time_get: {
       type: t([I, L, I], [I]),
       f: ([id, , p]) => {
-        const ns = opts.now ? opts.now(n(id)) : BigInt(Date.now()) * 1000000n;
-        view().setBigUint64(n(p), ns, true);
+        view().setBigUint64(n(p), clockNs(n(id)), true);
         return [ERRNO.success];
       },
     },
@@ -680,7 +685,7 @@ export function wasiHost(opts: WasiOptions): WasiHost {
       type: t([I, I], [I]),
       f: ([id, p]) => {
         if (n(id) > 3) return [ERRNO.inval];
-        view().setBigUint64(n(p), 1000000n, true); // Date.now()'s millisecond
+        view().setBigUint64(n(p), 1000n, true); // performance.now(): a microsecond or finer
         return [ERRNO.success];
       },
     },
@@ -715,7 +720,7 @@ export function wasiHost(opts: WasiOptions): WasiHost {
             const id = v.getUint32(s + 16, true);
             if (id > 3) return [ERRNO.inval];
             const timeout = v.getBigUint64(s + 24, true);
-            const now = opts.now ? opts.now(id) : BigInt(Date.now()) * 1000000n;
+            const now = clockNs(id);
             const w = v.getUint16(s + 40, true) & 1 ? (timeout > now ? timeout - now : 0n) : timeout;
             if (best < 0 || w < wait) (best = i), (wait = w);
           }
@@ -737,8 +742,9 @@ export function wasiHost(opts: WasiOptions): WasiHost {
     fd_renumber: {
       type: t([I, I], [I]),
       f: ([from, to]) => {
+        // as wasmtime: any two open descriptors, the standard streams too (musl's freopen of stdout: dup3 onto 1)
         const a = fds.get(n(from));
-        if (!a || !fds.has(n(to)) || n(from) <= 2 || n(to) <= 2) return [ERRNO.badf];
+        if (!a || !fds.has(n(to))) return [ERRNO.badf];
         if (n(from) !== n(to)) {
           fds.set(n(to), a);
           fds.delete(n(from));

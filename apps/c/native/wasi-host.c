@@ -149,6 +149,7 @@ typedef struct {
   int preopen;   // the preopened directory
   int read, write;
   int nonblock;  // fdflags.nonblock, kept for fd_fdstat_get (reads and writes do not change)
+  int stdio;     // one of the process's standard streams (fd_renumber may move it, or put a file in its place)
 } wfd;
 static wfd fds[MAXFD];
 
@@ -231,7 +232,7 @@ static int parent_beneath(uint32_t fd, char *path, const char **last) {
 static int newfd(int host, int dir, int read, int write) {
   for (int i = 3; i < MAXFD; i++)
     if (!fds[i].used) {
-      fds[i] = (wfd){1, host, dir, 0, read, write, 0};
+      fds[i] = (wfd){1, host, dir, 0, read, write, 0, 0};
       return i;
     }
   return -1;
@@ -320,9 +321,9 @@ static int32_t fd_pwrite(uint32_t fd, uint32_t iovs, uint32_t n, int64_t off, ui
 static int32_t fd_pread(uint32_t fd, uint32_t iovs, uint32_t n, int64_t off, uint32_t p) { return off < 0 ? W_INVAL : rw(fd, iovs, n, off, p, 0); }
 
 static int32_t fd_close(uint32_t fd) {
-  if (fd <= 2) return W_SUCCESS; // the standard streams stay open
   wfd *d = getfd(fd);
   if (!d) return W_BADF;
+  if (d->stdio) return W_SUCCESS; // the standard streams stay open
   close(d->host);
   d->used = 0;
   return W_SUCCESS;
@@ -331,7 +332,7 @@ static int32_t fd_close(uint32_t fd) {
 static int32_t fd_seek(uint32_t fd, int64_t off, uint32_t whence, uint32_t pnew) {
   wfd *d = getfd(fd);
   if (!d) return W_BADF;
-  if (fd <= 2) return W_SPIPE;
+  if (d->stdio) return W_SPIPE;
   if (d->dir) return W_ISDIR;
   if (whence > 2) return W_INVAL;
   off_t r = lseek(d->host, off, whence == 0 ? SEEK_SET : whence == 1 ? SEEK_CUR : SEEK_END);
@@ -342,7 +343,7 @@ static int32_t fd_seek(uint32_t fd, int64_t off, uint32_t whence, uint32_t pnew)
 static int32_t fd_tell(uint32_t fd, uint32_t p) {
   wfd *d = getfd(fd);
   if (!d) return W_BADF;
-  if (fd <= 2) return W_SPIPE;
+  if (d->stdio) return W_SPIPE;
   off_t r = lseek(d->host, 0, SEEK_CUR);
   if (r < 0) return werr(errno);
   return put64(p, (uint64_t)r) ? W_SUCCESS : W_FAULT;
@@ -355,13 +356,13 @@ static int32_t fd_fdstat_get(uint32_t fd, uint32_t p) {
   if (!b) return W_FAULT;
   memset(b, 0, 24);
   struct stat st;
-  b[0] = fd <= 2 ? 2 : fstat(d->host, &st) ? 0 : filetype(st.st_mode); // the standard streams: character devices
-  int fl = fd <= 2 ? 0 : fcntl(d->host, F_GETFL);
+  b[0] = d->stdio ? 2 : fstat(d->host, &st) ? 0 : filetype(st.st_mode); // the standard streams: character devices
+  int fl = d->stdio ? 0 : fcntl(d->host, F_GETFL);
   if (fl > 0 && (fl & O_APPEND)) b[2] |= 1;
   if (d->nonblock) b[2] |= 4;
-  uint64_t r = fd == 0 ? RIGHT_FD_READ | RIGHT_POLL : fd <= 2 ? RIGHT_FD_WRITE | RIGHT_POLL : RIGHTS_ALL;
-  if (fd > 2 && !d->read) r &= ~(RIGHT_FD_READ | RIGHT_FD_READDIR);
-  if (fd > 2 && !d->write && !d->preopen) r &= ~RIGHT_FD_WRITE;
+  uint64_t r = d->stdio ? (d->read ? RIGHT_FD_READ : RIGHT_FD_WRITE) | RIGHT_POLL : RIGHTS_ALL;
+  if (!d->stdio && !d->read) r &= ~(RIGHT_FD_READ | RIGHT_FD_READDIR);
+  if (!d->stdio && !d->write && !d->preopen) r &= ~RIGHT_FD_WRITE;
   memcpy(b + 8, &r, 8);
   memcpy(b + 16, &r, 8);
   return W_SUCCESS;
@@ -372,7 +373,7 @@ static int32_t fd_fdstat_set_flags(uint32_t fd, uint32_t flags) {
   if (!d) return W_BADF;
   // as wasmtime: only a file's flags change (the standard streams are the host process's own), only append and
   // nonblock (fcntl's F_SETFL, fdopen(fd, "a"), ioctl FIONBIO); the sync flags are refused
-  if (fd <= 2 || d->dir) return W_BADF;
+  if (d->stdio || d->dir) return W_BADF;
   if (flags & (2 | 8 | 16)) return W_INVAL;
   d->nonblock = (flags & 4) != 0;
   int fl = fcntl(d->host, F_GETFL);
@@ -391,14 +392,14 @@ static int32_t fd_filestat_get(uint32_t fd, uint32_t p) {
 
 static int32_t fd_filestat_set_size(uint32_t fd, int64_t size) {
   wfd *d = getfd(fd);
-  if (!d || fd <= 2) return W_BADF;
+  if (!d || d->stdio) return W_BADF;
   return ftruncate(d->host, size) ? werr(errno) : W_SUCCESS;
 }
 
 static int32_t fd_sync(uint32_t fd) {
   wfd *d = getfd(fd);
   if (!d) return W_BADF;
-  return fd <= 2 || !fsync(d->host) ? W_SUCCESS : werr(errno);
+  return d->stdio || !fsync(d->host) ? W_SUCCESS : werr(errno);
 }
 
 static int32_t fd_prestat_get(uint32_t fd, uint32_t p) {
@@ -607,7 +608,7 @@ static int32_t poll_oneoff(uint32_t in, uint32_t out, uint32_t n, uint32_t pneve
     uint8_t *e = evs + 32 * ne++;
     memset(e, 0, 32);
     memcpy(e, s, 8);
-    uint16_t err = getfd(fd) || fd <= 2 ? W_SUCCESS : W_BADF;
+    uint16_t err = getfd(fd) ? W_SUCCESS : W_BADF;
     memcpy(e + 8, &err, 2);
     e[10] = tag;
   }
@@ -650,11 +651,12 @@ static int32_t poll_oneoff(uint32_t in, uint32_t out, uint32_t n, uint32_t pneve
   return put32(pnevents, ne) ? W_SUCCESS : W_FAULT;
 }
 
+/** as wasmtime: any two open descriptors, the standard streams too (musl's freopen of stdout: dup3 onto 1) */
 static int32_t fd_renumber(uint32_t from, uint32_t to) {
   wfd *a = getfd(from), *b = getfd(to);
-  if (!a || !b || from <= 2 || to <= 2) return W_BADF;
+  if (!a || !b) return W_BADF;
   if (from == to) return W_SUCCESS;
-  close(b->host);
+  if (!b->stdio) close(b->host); // the host's own standard streams stay open
   *b = *a;
   a->used = 0;
   return W_SUCCESS;
@@ -663,7 +665,7 @@ static int32_t fd_renumber(uint32_t from, uint32_t to) {
 /** a file's descriptor (not a standard stream, not a directory): what wasmtime's fd_advise and fd_allocate take */
 static wfd *getfile(uint32_t fd) {
   wfd *d = getfd(fd);
-  return d && fd > 2 && !d->dir ? d : 0;
+  return d && !d->stdio && !d->dir ? d : 0;
 }
 
 static int32_t fd_advise(uint32_t fd, uint64_t off, uint64_t len, uint32_t advice) {
@@ -680,7 +682,7 @@ static int32_t fd_allocate(uint32_t fd, uint64_t off, uint64_t len) {
 
 static int32_t fd_fdstat_set_rights(uint32_t fd, uint64_t base, uint64_t inheriting) {
   (void)base, (void)inheriting;
-  return getfd(fd) || fd <= 2 ? W_SUCCESS : W_BADF;
+  return getfd(fd) ? W_SUCCESS : W_BADF;
 }
 
 /** atim, mtim and fst_flags (1 atim, 2 atim now, 4 mtim, 8 mtim now) as utimensat's two times */
@@ -789,10 +791,10 @@ static int32_t path_symlink(uint32_t p1, uint32_t l1, uint32_t fd, uint32_t p2, 
 }
 
 /** no descriptor is a socket */
-static int32_t sock_accept(uint32_t fd, uint32_t flags, uint32_t p) { (void)flags, (void)p; return getfd(fd) || fd <= 2 ? W_NOTSOCK : W_BADF; }
-static int32_t sock_recv(uint32_t fd, uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e) { (void)a, (void)b, (void)c, (void)d, (void)e; return getfd(fd) || fd <= 2 ? W_NOTSOCK : W_BADF; }
-static int32_t sock_send(uint32_t fd, uint32_t a, uint32_t b, uint32_t c, uint32_t d) { (void)a, (void)b, (void)c, (void)d; return getfd(fd) || fd <= 2 ? W_NOTSOCK : W_BADF; }
-static int32_t sock_shutdown(uint32_t fd, uint32_t how) { (void)how; return getfd(fd) || fd <= 2 ? W_NOTSOCK : W_BADF; }
+static int32_t sock_accept(uint32_t fd, uint32_t flags, uint32_t p) { (void)flags, (void)p; return getfd(fd) ? W_NOTSOCK : W_BADF; }
+static int32_t sock_recv(uint32_t fd, uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e) { (void)a, (void)b, (void)c, (void)d, (void)e; return getfd(fd) ? W_NOTSOCK : W_BADF; }
+static int32_t sock_send(uint32_t fd, uint32_t a, uint32_t b, uint32_t c, uint32_t d) { (void)a, (void)b, (void)c, (void)d; return getfd(fd) ? W_NOTSOCK : W_BADF; }
+static int32_t sock_shutdown(uint32_t fd, uint32_t how) { (void)how; return getfd(fd) ? W_NOTSOCK : W_BADF; }
 
 // ------------------------------------------------------------------ the module wasi_snapshot_preview1
 static const uint8_t I32 = CTKW_I32;
@@ -889,14 +891,14 @@ int main(int argc, char **argv) {
   if (argc - a < 2) return usage(argv[0]);
   nargs = argc - a - 1;
   args = argv + a + 1;
-  for (int i = 0; i <= 2; i++) fds[i] = (wfd){1, i, 0, 0, i == 0, i != 0};
+  for (int i = 0; i <= 2; i++) fds[i] = (wfd){1, i, 0, 0, i == 0, i != 0, 0, 1};
   if (dir) {
     int h = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
     if (h < 0) {
       fprintf(stderr, "ctkc-wasi: %s: %s\n", dir, strerror(errno));
       return 2;
     }
-    fds[3] = (wfd){1, h, 1, 1, 1, 0, 0};
+    fds[3] = (wfd){1, h, 1, 1, 1, 0, 0, 0};
   }
   for (size_t i = 0; i < sizeof wasi / sizeof *wasi; i++) {
     host_func *h = &wasi[i];

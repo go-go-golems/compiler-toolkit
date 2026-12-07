@@ -126,13 +126,21 @@ export function combine(all: Results[]): Results {
       const key = `${c.workload}\t${c.build}\t${c.engine}`;
       const prev = cells.get(key);
       if (!prev) cells.set(key, { ...c, samples: [...c.samples] });
-      else
+      else {
+        // only the same work with the same result is one cell: another n (P4-model runs with another --div) or unit
+        // would mix amounts of work in one median, and another checksum is a disagreement to show, not to hide
+        for (const f of ['n', 'unit', 'checksum', 'expected'] as const) {
+          const [x, y] = [prev[f], c[f]];
+          if (x !== y && (f === 'n' || f === 'unit' || (x !== null && y !== null)))
+            throw new Error(`combine: ${c.workload} ${c.build} ${c.engine}: ${f} is ${String(x)} in one file and ${String(y)} in another`);
+        }
         cells.set(key, {
           ...prev,
           samples: [...prev.samples, ...c.samples],
           ok: prev.ok && c.ok,
           ...(prev.error || c.error ? { error: prev.error ?? c.error } : {}),
         });
+      }
     }
   const first = all[0]!;
   return {

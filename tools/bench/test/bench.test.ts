@@ -63,6 +63,11 @@ test('results: ratios to the baseline with their geometric mean, CSV rows, sever
   assert.equal(fib.noisy, true);
   assert.equal(both.config.rounds, 4);
   assert.equal(both.label, 'a + b');
+  // cells of other sizes or with other results are not combined (PR #13 review)
+  const sized = (n: number, checksum = '1'): Cell => ({ ...cell('kernel/fib', 'clang', [1]), n, checksum });
+  assert.throws(() => combine([results('a', [sized(1)]), results('b', [sized(2)])]), /kernel\/fib clang host: n is 1 in one file and 2 in another/);
+  assert.throws(() => combine([results('a', [sized(1)]), results('b', [sized(1, '7')])]), /checksum is 1 in one file and 7 in another/);
+  assert.equal(combine([results('a', [sized(1)]), results('b', [{ ...sized(1), checksum: null }])]).cells[0]!.samples.length, 2);
 });
 
 const haveTools = (() => {

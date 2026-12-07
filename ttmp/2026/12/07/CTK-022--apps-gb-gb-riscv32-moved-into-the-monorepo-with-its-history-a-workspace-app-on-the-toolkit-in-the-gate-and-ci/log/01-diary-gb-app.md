@@ -330,3 +330,105 @@ uu and bling, the four new apps/gb suites included.
 
 ### Remaining requirements and next action
 - Not pushed, no PR (the brief). The follow-ups are the design doc's "Later" and `tasks.md`.
+
+## Step 6: GBRV-013 (gb-riscv32's PR #1, the TypeScript port) merged into apps/gb
+
+The coordinator found that the move had left out gb-riscv32's open PR #1, "GBRV-013: the compiler and tools in
+TypeScript (the same machine code: 1,728 golden regions, 0 differ)", branch `gbrv-013/typescript`. The user decided to
+archive gb-riscv32, so that work had to come into `apps/gb` first. It came the same way as the first import, and
+merged onto it. Then CTK-022's changes were re-applied on the TypeScript files, and `npm run check` became a real
+type-check.
+
+Every check passed on the first run after the merge: tsc, 11 + 11 tests, cpu-test, pie-test, image-check, and golden
+with 0 of 1,728 regions differing. The image sizes and the firmware are unchanged apart from comments, so no board
+session was needed.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1. This step was asked by the coordinator after the first report: bring
+gb-riscv32's PR #1 (`gbrv-013/typescript`, 27 commits) into `apps/gb` with its history, re-apply CTK-022's changes on
+the TypeScript versions, and make `npm run check` a real type-check with `customConditions: ["ctk-source"]`; don't touch
+the GitHub repository or the PR.
+**Assistant interpretation:** A second history import and a merge with conflict resolution, then the same checks and
+one full gate.
+**Inferred user intent:** Nothing of gb-riscv32 is lost when it is archived.
+**Commit (code):** 5986abe — "CTK-022: GBRV-013 (gb-riscv32 PR #1, the compiler and tools in TypeScript) merged into apps/gb, on the workspace"
+
+### What I did
+- `git clone --no-local` of the local checkout into `/tmp/ctk022-gbrv013/gb`, origin set to the checkout's origin
+  URL, `git fetch origin gbrv-013/typescript:gbrv-013/typescript`. That gave 27 commits on main, merge base 1e32fdf;
+  `git diff --stat main gbrv-013/typescript` showed `69 files changed, 4571 insertions(+), 1938 deletions(-)`.
+- `git filter-repo --to-subdirectory-filter apps/gb --force`: main → 506e996, the same commit as the first import, so
+  the branch's merge base is in this repository's history.
+- `git fetch` into `refs/ctk022/gbrv013`, `git merge --no-ff --no-commit`. Conflicts:
+  - modify/delete: `.github/workflows/ci.yml`, `package-lock.json` (deleted here), `tests/image/check.mjs` (deleted
+    there; it became `check.ts`);
+  - content: `Makefile`, `README.md`, `compiler/image.ts`, `docs/image-format.md`, `package.json`,
+    `tests/golden/check.ts`, `tools/gbrv.ts`, `tools/golden-from-lab.ts`.
+- Resolution: `git checkout --theirs` on the content conflicts, `git rm` of the three deleted files, then the CTK-022
+  changes re-applied:
+  - package.json: `ctk-gb`, toolkit `*`, `--conditions=ctk-source`, `check` = tsc (its `typecheck` renamed), and
+    `npm test` = check + tests with checks off and on;
+  - tsconfig `customConditions`; the Makefile's `NODE`; image.ts's `import.meta.resolve`;
+  - `tools/roms.mjs` → `tools/roms.ts` (typed; reads games.json through `inputs.ts readGames`);
+  - `tools/inputs.ts`: `readGame` takes the ROM from `romPath`, and the new `checkedGame` + `checkArgs` replace
+    `tests/games.mjs`;
+  - golden/image checks, golden-from-lab, train.sh, fw-build.sh, the firmware CMake comment, gbrv.py's comment;
+  - README and image-format.md edits redone on the new text;
+  - `tools/check.mjs` removed.
+- `git mv apps/gb/ttmp/2026/12/05/GBRV-013--* ttmp/2026/12/05/`.
+- Stale `.mjs` names in comments (gbrv.ts, gb-layout.ts, `runtime/gb_abi.h`, the firmware's static-assert message,
+  compile.test.ts) → `.ts`.
+- `tools/gate/suites.ts`: `test/apps/gb` at 11 per mode; `.github/workflows/test.yml`: `gen-interp.ts`.
+- `npm install` at the root (the lockfile gains apps/gb's devDependencies `@types/node`, `typescript`, already in it
+  for the other apps).
+
+### Why
+- `checkedGame` in `inputs.ts` rather than a separate test helper: GBRV-013 had made `inputs.ts` "one reader of a
+  game's ROM and profiles", and the skip belongs beside it.
+
+### What worked
+- `npm run check` (tsc): no output, exit 0.
+- `npm test`: `tests 11`, `pass 11`, `fail 0` with checks off, and the same with `TK_CHECKS=1`.
+- After `make clean`: `make -j4 host` ok; `make cpu-test`: both builds `1462272 vectors … 0 mismatching vectors`,
+  `cpu-test: PASS`; `make pie-test`: `PASS`; `node --conditions=ctk-source compiler/sm83/gen-interp.ts` leaves
+  `runtime/gen` unchanged.
+- `npm run golden` (diagnostic; the clean build meant training ran first): `sml: records equal; 265 regions, 0 differ`,
+  `metroid2: … 521 regions, 0 differ`, `sml2: … 942 regions, 0 differ` (1:39).
+- `npm run image-check -- --require-roms`: sml 806,016-byte image, metroid2 1,183,772, sml2 1,828,668 (as before the
+  merge), each `0 problems` (1:30).
+- Skips: `GB_ROMS=/tmp/ctk022-noroms` → `golden sml: SKIP: no ROM for sml (…) in /tmp/ctk022-noroms`, exit 0; with
+  `--require-roms` image-check throws `Error: image-check sml: no ROM … (--require-roms)`; `tools/roms.ts sml` exits 1.
+- `tools/fw-build.sh` (all three ROMs embedded): `gbrv-p4.bin` 1,510,384 bytes, the same size; sha256 `41312bedd6df…`
+  (Step 4's was `fd9f6fd2a113…`; the C changes are comments only).
+
+### What didn't work
+- N/A (no check failed).
+
+### What I learned
+- filter-repo's rewrite is deterministic, so a second import of the same repository maps the shared history onto the
+  commits already here, and the merge has a real base.
+
+### What was tricky to build
+- `tools/roms.ts` and `tools/inputs.ts` import each other. That is safe because both only call the other inside
+  functions. `roms.ts` run as a script still loads `inputs.ts`, and so the compiler's frontend, so it needs
+  `--conditions=ctk-source` (train.sh and fw-build.sh pass it).
+
+### What warrants a second pair of eyes
+- The firmware hash differs from Step 4's for the same C code apart from comments. I did not chase this: the comment
+  edits to `gb_abi.h` and to the CMake message are the only source changes, and IDF embeds build metadata.
+
+### What should be done in the future
+- N/A beyond the design doc's "Later" (TypeScript is now done).
+
+### Code review instructions
+- `git show 5986abe -- apps/gb/package.json apps/gb/tsconfig.json apps/gb/tools/inputs.ts apps/gb/tools/roms.ts apps/gb/compiler/image.ts`.
+- `cd apps/gb && npm test && make cpu-test pie-test`; with ROMs, `npm run image-check -- --require-roms`.
+
+### Technical details
+- GBRV-013's commits, gb-riscv32 → here (filter-repo `commit-map`): 1a3b4b6 → b990278, 8604217 → 8479b4a,
+  3597466 → f667acf, 231c70a → b655700, 8fafe49 → 4920f02, b9c8919 → 52121a7, a22e361 → 51da9c0, 128fb1d → b33c69c,
+  9b22e0f → 4bf7855, a2f3ea0 → 700967c, 8fa2160 → 56419ba, cbe7f74 → 2b047ee, f0c9b08 → ddf946a, 3c112df → 253f1aa,
+  39cad1b → f92cde0, c352b82 → fa67ed5, f7b0236 → 999aa0b, 0fe3be2 → d7b1f71, 716df60 → 38a8177, 2c43797 → d652c4c,
+  c254dbd → 3247a44, 3989dab → 77285d2, f95282e → 5b51225, 58aa819 → e1bff8d, d0b6f12 → 4b0e3ff, 8c7aa0b → f53468e,
+  e9f6bd5 → b0459f0.
+- `git log --oneline -- apps/gb | wc -l`: 40 (11 + 27 + CTK-022's 4fac303 and 5986abe).

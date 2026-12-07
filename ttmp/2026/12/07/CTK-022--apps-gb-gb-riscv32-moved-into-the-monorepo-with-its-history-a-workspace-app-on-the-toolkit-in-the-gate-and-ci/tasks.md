@@ -18,5 +18,5 @@
 - [ ] One P4 platform component shared by apps/gb, apps/wasm/p4 and Doom's P4 builds
 - [ ] gb on mid: SM83 regions lowered to mid, the shared optimizer and packages/rv32's backend
 - [ ] A host-side behavioural gate for compiled code (images on the RV32 emulator against the interpreter)
-- [ ] apps/gb in TypeScript, with a real `npm run check`
+- [x] apps/gb in TypeScript (GBRV-013 merged, 5986abe), with a real `npm run check` (tsc)
 - [ ] The user's call: archive go-go-golems/gb-riscv32 or point its README here

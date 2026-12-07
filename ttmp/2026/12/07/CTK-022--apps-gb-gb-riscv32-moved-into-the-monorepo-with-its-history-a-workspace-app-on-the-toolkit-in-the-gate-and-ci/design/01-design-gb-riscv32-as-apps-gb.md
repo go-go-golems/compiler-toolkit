@@ -44,10 +44,11 @@ P4 firmware and converting to TypeScript.
 | `ttmp/2026/12/05/GBRV-012--*` | `ttmp/2026/12/05/GBRV-012--*` (the root's docmgr tree, same date) |
 | `.ttmp.yaml`, `ttmp/_templates`, `ttmp/_guidelines`, `ttmp/vocabulary.yaml` | removed: identical to the root's |
 
-The app stays JavaScript (`.mjs`/`.js`); converting it to TypeScript is a later item. Every node invocation runs with
-`--conditions=ctk-source` (the toolkit's TypeScript sources, as the other apps): the npm scripts, and `NODE` in the
-Makefile. `npm run check` (`tools/check.mjs`) is the app's stand-in for a type-check: it loads every compiler module
-against the toolkit and parses the scripts, which is what the gate's quick tier runs on a workspace a change reaches.
+The app is TypeScript since GBRV-013 (gb-riscv32's PR #1, merged here after the first import; see "History"). Every
+node invocation runs with `--conditions=ctk-source` (the toolkit's TypeScript sources, as the other apps): the npm
+scripts, and `NODE` in the Makefile. `npm run check` is `tsc -p tsconfig.json` with `customConditions: ["ctk-source"]`,
+what the gate's `typecheck/apps/gb` runs; `npm test` runs it first. (Before GBRV-013 came in, a `tools/check.mjs` that
+loaded every module stood in for it.)
 
 ## History
 
@@ -74,7 +75,14 @@ repository's; the map (from filter-repo's `commit-map`):
 | b46ed1a | f926cfb | phase 8: validated on the board |
 | 1e32fdf | 506e996 | diary Step 11 (gb-riscv32's main) |
 
-**GBRV-012** moved to the root `ttmp/` with its date (`ttmp/2026/12/05/`), not kept under `apps/gb/ttmp`: one docmgr
+**GBRV-013**, gb-riscv32's open PR #1 (branch `gbrv-013/typescript`, 27 commits: the compiler, tests and tools in
+TypeScript, the same machine code), came second, the same way: fetched from origin into a scratch clone, rewritten with
+the same filter (main's part maps onto the commits already here: 1e32fdf → 506e996 is the merge base), and merged
+(5986abe), its conflicts resolved by re-applying CTK-022's changes on the TypeScript files. Its commits: gbrv-013's
+1a3b4b6 (its first) → b990278 here, e9f6bd5 (its head) → b0459f0; the full map is filter-repo's `commit-map`
+(the diary, Step 6). `git log -- apps/gb` shows all 38 plus CTK-022's own.
+
+**GBRV-012** and **GBRV-013** moved to the root `ttmp/` with their date (`ttmp/2026/12/05/`), not kept under `apps/gb/ttmp`: one docmgr
 root (`docmgr ticket list` finds it beside the CTK tickets), and the gate's ticket rule (`select.ts`: a file in a
 ticket folder reaches the workspaces that name it) applies to it like any other ticket. Its vocabulary and templates
 were the root's defaults, so nothing else needed merging.
@@ -85,10 +93,10 @@ The commercial ROMs never enter git: `*.gb`, `*.gbc`, `*.sav` and `roms` are in 
 tree. Nothing derived from their bytes is committed (profiles, records and images are under `apps/gb/build/`); the
 golden tables hold only CRCs, sizes and counts.
 
-Where they are: `apps/gb/tools/roms.mjs` (and the same lookup in `tools/gbrv.py`) takes the first directory of
+Where they are: `apps/gb/tools/roms.ts` (and the same lookup in `tools/gbrv.py`) takes the first directory of
 `$GB_ROMS`, `$CTK_THIRD_PARTY/gb-roms`, and `_third_party/gb-roms` beside the checkout (apps/c's default third-party
-directory) that exists. `tools/train.sh`, `tools/gbrv.mjs`, `tools/golden-from-lab.mjs`, `tests/golden/check.mjs` and
-`tests/image/check.mjs` use it; `tools/fw-build.sh` passes it to the firmware build as `GBRV_ROMS` (the firmware embeds
+directory) that exists. `tools/inputs.ts` (`readGame`, and `checkedGame` for the checks), `tools/train.sh` and `tools/golden-from-lab.ts` use
+it; `tools/fw-build.sh` passes it to the firmware build as `GBRV_ROMS` (the firmware embeds
 the ROMs; without the directory it embeds none, as in CI). The old in-tree `roms` link is gone (still ignored).
 
 The checks on the games skip a game whose ROM is missing, with a line saying why and where they looked;
@@ -102,8 +110,8 @@ gb-riscv32's `roms/` (a link to the lab's). bling has none: the ROM suite runs o
 
 `tools/gate/suites.ts`:
 
-- `test/apps/gb` (and `typecheck/apps/gb`, the quick tier's `npm run check`): `npm test`, 7 tests, with the toolkit's
-  checks off and on (gb-riscv32 ran them off only).
+- `test/apps/gb` (and `typecheck/apps/gb`, the quick tier's `npm run check`, tsc): `npm test`, 11 tests since GBRV-013
+  (7 before), with the toolkit's checks off and on (gb-riscv32 ran them off only).
 - `gb/cpu-test`, `gb/pie-test`: `make cpu-test` (1,462,272 vectors against the SM83 specification) and `make pie-test`;
   each a few seconds.
 - `gb/image-check`: `npm run image-check -- --require-roms`, data `gb-roms`: trains the three games and checks each
@@ -138,5 +146,4 @@ Notes only; none of this is in CTK-022.
   `compare`.
 - **A host-side behavioural gate** for compiled code, before mid: run images on packages/rv32's emulator against the
   host interpreter's frame hashes, so that the gate (and CI, with a free test ROM) checks compiled code without the board.
-- **TypeScript.** Convert `compiler/` to erasable TypeScript like the other apps, with a real `npm run check`.
 - **gb-riscv32 on GitHub**: archiving it or pointing its README here is the user's decision.

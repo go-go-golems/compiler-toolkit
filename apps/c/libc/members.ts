@@ -41,6 +41,16 @@ export const EXCLUDED: Record<string, string> = {
     '(__builtin_wasm_throw); ctk-c lowers setjmp and longjmp itself, its runtime is in the overlay',
 };
 
+/**
+ * the symbols of expected/wasm32-wasip1/defined-symbols.txt that ctk-c's build does not define, with the reason:
+ * musl's long double internals, compiled only where long double is wider than double (`#if LDBL_MANT_DIG == 64 ||
+ * LDBL_MANT_DIG == 113`, `#if LDBL_MANT_DIG != DBL_MANT_DIG`); with ctk-c's long double, which is double (decision
+ * 1), the long double functions are the double ones and need none of them
+ */
+export const LONG_DOUBLE_ONLY = new Set(
+  '__cosl __sinl __tanl __rem_pio2l __invtrigl_R __pio2_hi __pio2_lo __polevll __p1evll __math_invalidl'.split(' '),
+);
+
 let list: MemberList | null = null;
 export function memberList(): MemberList {
   if (!list) list = JSON.parse(readFileSync(join(LIBC_BUILD_DIR, 'members.json'), 'utf8')) as MemberList;
@@ -53,6 +63,13 @@ export function memberDefines(m: MemberSpec): Record<string, string> {
 }
 
 /**
+ * the headers of musl's arch/wasm32 that ctk-c's arch variant replaces (decision 1: long double is double, so
+ * bits/float.h is musl's arm one, which the sysroot has): a member finds them in the system directories, before its
+ * own -I directories (one of which is musl/arch/wasm32)
+ */
+const ARCH_VARIANT = new Set(['bits/float.h']);
+
+/**
  * a resolver for a member: `"x.h"` next to the including file first, then the member's -I directories, then the
  * system directories (`<x.h>` starts there): ctk-c's overlay, the sysroot, ctk-c's freestanding headers
  */
@@ -60,7 +77,7 @@ export function memberResolver(wasiLibc: string, m: MemberSpec, system: string[]
   const dirs = memberList().includeSets[m.inc].map(d => join(wasiLibc, d));
   const sys = [...system, INCLUDE_DIR];
   return (name, angled, from) => {
-    const cands = [...(angled ? [] : [dirname(from)]), ...dirs, ...sys];
+    const cands = ARCH_VARIANT.has(name) ? sys : [...(angled ? [] : [dirname(from)]), ...dirs, ...sys];
     for (const d of cands) {
       const p = join(d, name);
       if (existsSync(p)) return { path: p, text: decodeSource(readFileSync(p)) };

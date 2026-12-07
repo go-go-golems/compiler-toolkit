@@ -195,3 +195,38 @@ test("headers: stddef.h's __need_* protocol, a braced string initializer, a stra
   );
   assert.throws(() => c("int x = 'a;"), /missing terminating ' character/);
 });
+
+test("GCC's __sync builtins are the plain operations (one thread), on integers of every size and on pointers", () => {
+  const src = `
+    int main(void) {
+      int x = 5; short s = -3; long long ll = 1ll << 40; char *p = 0, *q = (char *)&x;
+      print_int(__sync_val_compare_and_swap(&x, 5, 7)); print_int(x);
+      print_int(__sync_val_compare_and_swap(&x, 5, 9)); print_int(x);
+      print_int(__sync_bool_compare_and_swap(&x, 7, 1)); print_int(x);
+      print_int(__sync_fetch_and_add(&x, 10)); print_int(__sync_add_and_fetch(&x, 10)); print_int(x);
+      print_int(__sync_fetch_and_sub(&s, 2)); print_int(s); print_int(__sync_nand_and_fetch(&x, 6));
+      print_int(__sync_lock_test_and_set(&x, 42)); print_int(x); __sync_lock_release(&x); print_int(x);
+      print_int((int)(__sync_or_and_fetch(&ll, 1) >> 32)); print_int((int)__sync_fetch_and_xor_8(&ll, 3));
+      print_int(__sync_val_compare_and_swap(&p, 0, q) == 0); print_int(p == q);
+      __sync_synchronize();
+      return 0;
+    }`;
+  // gcc's output
+  assert.equal(out(src).trim(), '5 7 7 7 1 1 1 21 21 -3 -5 -5 -5 42 0 256 1 1 1');
+});
+
+test('a NaN folded at translation time has the sign C gives it, not the host machine\'s (0.0/0.0 is positive, as clang folds it)', () => {
+  const src = `
+    static const double sd = -__builtin_nan("");
+    static const float sf = (0.0f/0.0f);
+    int main(void) {
+      double a = -__builtin_nan(""), b = 0.0 / 0.0, c = -(0.0 / 0.0), d = -(-__builtin_nan("")), e = 1.0 + (-__builtin_nan(""));
+      float f = (float)(-__builtin_nan(""));
+      print_int(__builtin_signbit(a) != 0); print_int(__builtin_signbit(b) != 0); print_int(__builtin_signbit(c) != 0);
+      print_int(__builtin_signbit(d) != 0); print_int(__builtin_signbit(e) != 0); print_int(__builtin_signbit(f) != 0);
+      print_int(__builtin_signbit(sf) != 0); print_int(__builtin_signbit(sd) != 0);
+      return 0;
+    }`;
+  // clang's output (x86-64)
+  assert.equal(out(src).trim(), '1 0 1 0 1 1 0 1');
+});

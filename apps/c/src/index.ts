@@ -18,6 +18,10 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 import { verifyMid } from '@go-go-golems/ctk-mid';
 import { emitWasmModule, encode } from '@go-go-golems/ctk-wasm';
 import type { MidProgram } from './lower.ts';
+import { selectMembers } from './archive.ts';
+import type { Library } from './archive.ts';
+export type { Library, MemberIndex } from './archive.ts';
+export { selectMembers, unitSymbols } from './archive.ts';
 
 import { CError } from './diag.ts';
 export { CError } from './diag.ts';
@@ -46,11 +50,12 @@ export interface CompileOptions {
   /** -fwrapv-pointer: pointer arithmetic wraps (no `inbounds` on it); off by default, as in GCC */
   wrapvPointer?: boolean;
   /**
-   * the C library's sources, compiled and linked with the program (hosted: `__STDC_HOSTED__` is 1, an undefined
-   * function is an error, a program with `main` is a WASI command whose `_start` is in the library's `crt1.c`).
+   * the C library, linked with the program (hosted: `__STDC_HOSTED__` is 1, an undefined function is an error, a
+   * program with `main` is a WASI command whose `_start` is the library's). A Library (archive.ts, wasi-libc) gives
+   * the members the program needs; a list of sources is compiled whole (the old library, until CTK-018 switches).
    * null or absent: freestanding (-nostdlib), undefined functions are imports from `env`, `main` is exported
    */
-  libc?: SourceFile[] | null;
+  libc?: Library | SourceFile[] | null;
 }
 
 /** a source file: its path (for #include "…" and positions) and its text */
@@ -110,14 +115,23 @@ const libCache = new Map<string, FrontEnd>();
 export function compileProgram(inputs: SourceFile[], opts: CompileOptions = {}): CompileResult {
   if (!inputs.length) throw new CError(null, 'no input files');
   const hosted = !!opts.libc;
-  const defines = { ...(hosted ? { __STDC_HOSTED__: '1' } : {}), ...opts.defines };
+  const lib = opts.libc && !Array.isArray(opts.libc) ? (opts.libc as Library) : null;
+  const defines = { ...(hosted ? { __STDC_HOSTED__: '1' } : {}), ...lib?.defines, ...opts.defines };
   const users = inputs.map(f => frontEnd(f, opts, defines));
   const parts: LinkInput[] = users.map(u => ({ unit: u.unit, lib: false }));
   const files = new Map<string, string>();
   for (const u of users) for (const [p, t] of u.files) files.set(p, t);
-  if (hosted) {
+  if (lib) {
+    // the archive's members the program needs
+    const main = users.flatMap(u => u.unit.funcs).find(f => f.sym.name === 'main' && f.sym.linkage === 'external')?.sym ?? null;
+    for (const i of selectMembers(lib, users.map(u => u.unit), main)) {
+      const m = lib.member(i);
+      parts.push({ unit: m.unit, lib: true });
+      for (const [p, t] of m.files) files.set(p, t);
+    }
+  } else if (hosted) {
     const hasMain = users.some(u => u.unit.funcs.some(f => f.sym.name === 'main' && f.sym.linkage === 'external'));
-    for (const f of opts.libc!) {
+    for (const f of opts.libc as SourceFile[]) {
       if (/(^|\/)crt1\.c$/.test(f.path) && !hasMain) continue;
       const key = `${f.path}\0${f.text}\0${JSON.stringify(defines)}\0${(opts.undefs ?? []).join(',')}`;
       let fe = libCache.get(key);
@@ -126,7 +140,7 @@ export function compileProgram(inputs: SourceFile[], opts: CompileOptions = {}):
       for (const [p, t] of fe.files) files.set(p, t);
     }
   }
-  const prog = link(parts);
+  const prog = link(parts, { wasiMain: !!lib?.wasiMain });
   const sources = new Map<string, string[]>();
   for (const [p, text] of files) sources.set(p, text.split('\n'));
   const program = lower(prog, { stackSize: opts.stackSize, wrapv: opts.wrapv, wrapvPointer: opts.wrapvPointer, sources, exportMain: !hosted, allowUndefined: !hosted });

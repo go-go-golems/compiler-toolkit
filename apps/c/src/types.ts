@@ -122,6 +122,22 @@ export const SIZE_T = T.ulong;
 export const PTRDIFF_T = T.long;
 export const WCHAR_T = T.int;
 
+// float constants computed at translation time are JS numbers. A JS NaN keeps the bits of whatever made it (`0/0` on
+// an x86 host is the hardware's default NaN, negative), so the sign of a NaN is set explicitly where C gives it one
+const BITS = new DataView(new ArrayBuffer(8));
+/** whether a number's sign bit is set (a NaN's too) */
+export function signBit(v: number): boolean {
+  BITS.setFloat64(0, v);
+  return BITS.getUint8(0) >= 0x80;
+}
+/** the quiet NaN of the given sign */
+export function quietNaN(negative: boolean): number {
+  BITS.setBigUint64(0, negative ? 0xfff8000000000000n : 0x7ff8000000000000n);
+  return BITS.getFloat64(0);
+}
+/** a float rounded to f32, a NaN's sign kept */
+export const toF32 = (v: number): number => (Number.isNaN(v) ? quietNaN(signBit(v)) : Math.fround(v));
+
 export const ptr = (to: CType): CType => ({ k: 'ptr', to });
 export const arrayOf = (of: CType, n: number | null): CType => ({ k: 'array', of, n });
 /** a variable length array of `len` (a size_t expression) elements */

@@ -13,7 +13,7 @@ import type {
 import {
   PTRDIFF_T, SIZE_T, T, WCHAR_T, alignOf, arrayOf, complexOf, complexPart, isComplex, runtimeSized, vlaOf, commonType, compatible, composite, findField, intOf, isArith,
   isComplete, isFloat, isFunc, isInteger, isPtr, isScalar, isVoid, layout, newEnum, newStruct, promote, ptr, sizeOf,
-  qualify, typeStr, unqual,
+  qualify, typeStr, unqual, quietNaN, signBit, toF32,
 } from './types.ts';
 import type { CType, EnumInfo, MemberIn, StructInfo } from './types.ts';
 import type { CaseLabel, FnAttrs, InitItem, StrLit, Sym, TExpr, TFunc, TStmt, TUnit } from './tast.ts';
@@ -1170,7 +1170,7 @@ class Sema {
     // fold constant conversions of integer constants right away (keeps constant expressions simple)
     if (e.k === 'int' && (isInteger(to) || to.k === 'ptr')) return { k: 'int', value: wrapInt(e.value, to), type: to, pos: e.pos };
     if (e.k === 'int' && isFloat(to)) return { k: 'float', value: to.size === 4 ? bigToF32(e.value) : Number(e.value), type: to, pos: e.pos };
-    if (e.k === 'float' && isFloat(to)) return { k: 'float', value: to.size === 4 ? Math.fround(e.value) : e.value, type: to, pos: e.pos };
+    if (e.k === 'float' && isFloat(to)) return { k: 'float', value: to.size === 4 ? toF32(e.value) : e.value, type: to, pos: e.pos };
     return { k: 'cast', e, type: to, pos: e.pos };
   }
 
@@ -1778,6 +1778,29 @@ class Sema {
     };
     const val = (i: number, t: CType) => this.convert(this.value(args[i]), t);
     const mk = (b: string, as: TExpr[], type: CType): TExpr => ({ k: 'builtin', name: b, args: as, type, pos });
+    // GCC's __sync builtins (musl's a_cas on wasm32): a module has one thread, so each is the plain operation, on an
+    // integer or a pointer (a pointer is operated on as unsigned long); `_N` suffixes (`__sync_fetch_and_add_4`) too
+    const sync = /^__sync_(val_compare_and_swap|bool_compare_and_swap|lock_test_and_set|lock_release|synchronize|fetch_and_(?:add|sub|or|and|xor|nand)|(?:add|sub|or|and|xor|nand)_and_fetch)(?:_[1248])?$/.exec(name);
+    if (sync) {
+      const what = sync[1];
+      if (what === 'synchronize') {
+        n(0);
+        return { k: 'cast', e: { k: 'int', value: 0n, type: T.int, pos }, type: T.void, pos };
+      }
+      n(what === 'lock_release' ? 1 : what.endsWith('compare_and_swap') ? 3 : 2);
+      const p = this.value(args[0]);
+      const to = p.type.k === 'ptr' ? unqual(p.type.to) : null;
+      if (!to || !(isInteger(to) || to.k === 'ptr')) return fail(pos, `the first argument of '${name}' must be a pointer to an integer or a pointer`);
+      const t = to.k === 'ptr' ? T.ulong : to;
+      const pp = to.k === 'ptr' ? this.convert(p, ptr(T.ulong)) : p;
+      const back = (e: TExpr): TExpr => (to.k === 'ptr' ? this.convert(e, to) : e);
+      if (what === 'lock_release') return mk('sync_release', [pp], T.void);
+      if (what === 'val_compare_and_swap') return back(mk('sync_cas', [pp, val(1, t), val(2, t)], t));
+      if (what === 'bool_compare_and_swap') return mk('sync_bool_cas', [pp, val(1, t), val(2, t)], T.int);
+      if (what === 'lock_test_and_set') return back(mk('sync_fetch_xchg', [pp, val(1, t)], t));
+      const [, fetchFirst, op] = /^(fetch_and_)?(\w+?)(?:_and_fetch)?$/.exec(what)!;
+      return back(mk(fetchFirst ? `sync_fetch_${op}` : `sync_${op}_fetch`, [pp, val(1, t)], t));
+    }
     switch (name) {
       case '__builtin_va_start': {
         if (!this.fn || !(this.fn.sym.type as CType & { k: 'func' }).variadic) fail(pos, "'va_start' used in function with fixed arguments");
@@ -2070,9 +2093,9 @@ class Sema {
         return { k: 'float', value: Infinity, type: T.float, pos };
       case '__builtin_nan':
       case '__builtin_nanl':
-        return { k: 'float', value: NaN, type: T.double, pos };
+        return { k: 'float', value: quietNaN(false), type: T.double, pos };
       case '__builtin_nanf':
-        return { k: 'float', value: NaN, type: T.float, pos };
+        return { k: 'float', value: quietNaN(false), type: T.float, pos };
       case '__builtin_memcpy':
       case '__builtin_memmove':
       case '__builtin_memset': {
@@ -2206,7 +2229,7 @@ export function constValue(e: TExpr): ConstVal | null {
       if (isFloat(to)) {
         if (c.k === 'int' && to.size === 4) return { k: 'float', v: bigToF32(c.v) };
         const v = c.k === 'int' ? Number(c.v) : c.v;
-        return { k: 'float', v: to.size === 4 ? Math.fround(v) : v };
+        return { k: 'float', v: to.size === 4 ? toF32(v) : v };
       }
       return null;
     }
@@ -2244,7 +2267,7 @@ export function constValue(e: TExpr): ConstVal | null {
     case 'unop': {
       const c = constValue(e.e);
       if (!c || c.k === 'addr') return null;
-      if (c.k === 'float') return e.op === '-' ? { k: 'float', v: -c.v } : null;
+      if (c.k === 'float') return e.op === '-' ? { k: 'float', v: Number.isNaN(c.v) ? quietNaN(!signBit(c.v)) : -c.v } : null;
       return { k: 'int', v: wrapInt(e.op === '-' ? -c.v : ~c.v, e.type) };
     }
     case 'not': {
@@ -2304,7 +2327,8 @@ export function constBinary(op: string, l: ConstVal, r: ConstVal, lt: CType, rt:
     const a = l.k === 'float' ? l.v : Number((l as { v: bigint }).v),
       b = r.k === 'float' ? r.v : Number((r as { v: bigint }).v);
     const f32 = isFloat(lt) && lt.size === 4;
-    const round = (x: number) => (f32 ? Math.fround(x) : x);
+    // a NaN result: an operand's NaN (its sign kept), else a new one, positive (as clang folds `0.0/0.0`)
+    const round = (x: number) => (Number.isNaN(x) ? quietNaN(Number.isNaN(a) ? signBit(a) : Number.isNaN(b) ? signBit(b) : false) : f32 ? Math.fround(x) : x);
     switch (op) {
       case '+':
         return { k: 'float', v: round(a + b) };

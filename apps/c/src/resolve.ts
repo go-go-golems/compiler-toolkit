@@ -16,9 +16,12 @@ export const INCLUDE_DIR = join(APP, 'include');
 export const LIBC_DIR = join(APP, 'libc');
 export const LIBC_INCLUDE = join(LIBC_DIR, 'include');
 
-/** a resolver over `dirs`, then the libc's headers (hosted), then the freestanding headers */
-export function fileResolver(dirs: string[], opts: { hosted?: boolean } = {}): IncludeResolver {
-  const sys = [...(opts.hosted ? [LIBC_INCLUDE] : []), INCLUDE_DIR];
+/**
+ * a resolver over `dirs`, then the system directories: `system` (a library's headers, as wasiLibc().include), else
+ * the old libc's headers when hosted; then the freestanding headers
+ */
+export function fileResolver(dirs: string[], opts: { hosted?: boolean; system?: string[] } = {}): IncludeResolver {
+  const sys = [...(opts.system ?? (opts.hosted ? [LIBC_INCLUDE] : [])), INCLUDE_DIR];
   return (name, angled, from) => {
     const cands = [...(angled ? [] : [dirname(from)]), ...dirs, ...sys];
     for (const d of cands) {

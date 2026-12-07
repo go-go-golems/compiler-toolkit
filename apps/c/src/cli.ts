@@ -26,6 +26,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fileResolver, libcSources } from './resolve.ts';
+import { wasiLibc } from '../libc/library.ts';
 import { memFS, runWasi } from './wasi.ts';
 import { loadDir, saveDir } from './memdir.ts';
 import type { WasiOptions } from './wasi.ts';
@@ -46,6 +47,8 @@ function main(argv0: string[]): number {
   let out: string | null = null;
   let mode = 'compile';
   let nostdlib = false;
+  /** CTK-018, until the switch: `--libc wasi` links wasi-libc instead of libc/ */
+  let wasi = false;
   let engine = 'interp';
   let dir: string | null = null;
   const files: string[] = [];
@@ -69,6 +72,7 @@ function main(argv0: string[]): number {
     else if (a === '-fwrapv-pointer') opts.wrapvPointer = true;
     else if (a === '--stack-size') opts.stackSize = Number(argv[++i]);
     else if (a === '-nostdlib') nostdlib = true;
+    else if (a === '--libc') wasi = argv[++i] === 'wasi';
     else if (a === '--engine') engine = argv[++i];
     else if (a === '--dir') dir = resolvePath(argv[++i]);
     else if (['-E', '--tokens', '--ast', '--typed', '--mid', '--trace', '--run'].includes(a)) mode = a.replace(/^-+/, '');
@@ -84,10 +88,11 @@ function main(argv0: string[]): number {
     console.error('usage: ctk-c file.c… [-o file.wasm] [-nostdlib] [-E|--tokens|--ast|--typed|--mid|--trace|--run] (ctk-c --help)');
     return 2;
   }
-  opts.resolve = fileResolver(dirs, { hosted: !nostdlib });
-  opts.defines = { ...(nostdlib ? {} : { __STDC_HOSTED__: '1' }), ...defines };
+  const lib = !nostdlib && wasi ? wasiLibc() : null;
+  opts.resolve = fileResolver(dirs, lib ? { system: lib.include } : { hosted: !nostdlib });
+  opts.defines = { ...(nostdlib ? {} : { __STDC_HOSTED__: '1' }), ...lib?.defines, ...defines };
   opts.undefs = undefs;
-  opts.libc = nostdlib ? null : libcSources();
+  opts.libc = nostdlib ? null : (lib ?? libcSources());
   const path = resolvePath(files[0]);
   const text = decodeSource(readFileSync(path));
   if (mode === 'E') {

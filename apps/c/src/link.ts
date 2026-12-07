@@ -14,8 +14,10 @@
 //     order, are what the start-up code's __wasm_call_ctors calls;
 //   - tentative definitions (`int x;`) merge with each other and with one initialized definition (as -fcommon);
 //   - a function and a variable of the same name, or two declarations with different wasm signatures, are errors
-//     (`main` excepted: _start calls it with (argc, argv) whatever it takes, see codegen's `call`), unless one is the
-//     program's and the other the library's: then they are two symbols, the library's used by the library only.
+//     (`main` excepted: _start calls it with (argc, argv) whatever it takes, see codegen's `call`; likewise
+//     `__main_argc_argv`, wasi-libc's name of a `main` with parameters), unless one is the program's and the other
+//     the library's: then they are two symbols, the library's used by the library only;
+//   - with wasi-libc (LinkOptions.wasiMain), the program's `main` is linked as `__main_void` or `__main_argc_argv`.
 //
 // The units themselves are never modified: the canonical symbols are fresh objects, so a library's analyzed units can
 // be cached and linked into many programs.
@@ -29,6 +31,21 @@ export interface LinkInput {
   unit: TUnit;
   /** a library unit: its definitions give way to a user unit's */
   lib: boolean;
+}
+
+export interface LinkOptions {
+  /**
+   * the program's `main` is linked by the name clang gives it on wasm, which wasi-libc's start file calls:
+   * `__main_void` when it takes no parameters, else `__main_argc_argv` (wasi-libc's weak `__main_void` gets the
+   * arguments and calls it)
+   */
+  wasiMain?: boolean;
+}
+
+/** the name a program's `main` is linked by under WASI (LinkOptions.wasiMain) */
+export function wasiMainName(main: Sym): string {
+  const t = main.type as CType & { k: 'func' };
+  return t.params.length ? '__main_argc_argv' : '__main_void';
 }
 
 /** a whole program: what codegen needs, and the map from each unit's symbols to the canonical ones */
@@ -59,12 +76,13 @@ interface Group {
   decls: { s: Sym; lib: boolean }[];
 }
 
-export function link(inputs: LinkInput[]): Program {
+export function link(inputs: LinkInput[], opts: LinkOptions = {}): Program {
   const groups = new Map<string, Group>();
   const add = (s: Sym, lib: boolean) => {
     if (s.linkage !== 'external') return;
-    let g = groups.get(s.name);
-    if (!g) groups.set(s.name, (g = { name: s.name, decls: [] }));
+    const name = opts.wasiMain && !lib && s.kind === 'func' && s.name === 'main' ? wasiMainName(s) : s.name;
+    let g = groups.get(name);
+    if (!g) groups.set(name, (g = { name, decls: [] }));
     if (!g.decls.some(d => d.s === s)) g.decls.push({ s, lib });
   };
   for (const { unit, lib } of inputs) {
@@ -128,7 +146,7 @@ export function link(inputs: LinkInput[]): Program {
     }
     // a weak reference stays weak only when every declaration says so
     if (!def) c.attrs.weak = g.decls.every(d => d.s.attrs.weak);
-    if (isFunc && g.name !== 'main') {
+    if (isFunc && g.name !== 'main' && g.name !== '__main_argc_argv') {
       const want = sigText(c.type);
       for (const d of g.decls) {
         // a program's own definition of a library name replaces the library's, whose declarations then do not

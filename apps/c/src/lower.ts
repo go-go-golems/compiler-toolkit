@@ -43,7 +43,7 @@ import { fail } from './diag.ts';
 import type { Pos } from './diag.ts';
 import { constValue } from './sema.ts';
 import type { ConstVal } from './sema.ts';
-import { T, alignOf, complexPart, intOf, isComplex, isFloat, isInteger, isVolatile, runtimeSized, sizeOf, wasmType } from './types.ts';
+import { T, alignOf, signBit, complexPart, intOf, isComplex, isFloat, isInteger, isVolatile, runtimeSized, sizeOf, wasmType } from './types.ts';
 import type { CType, Field } from './types.ts';
 import type { InitItem, StrLit, Sym, TExpr, TFunc, TStmt, TUnit } from './tast.ts';
 import { single } from './link.ts';
@@ -170,10 +170,28 @@ class SymSet extends Set<Sym> {
  */
 const LINKER_SYMS = new Set(['__heap_base', '__heap_end', '__data_end', '__global_base', '__stack_low', '__stack_high']);
 
+// ------------------------------------------------------------------ float constants
+/**
+ * the bits of a float constant computed at translation time. A NaN is the canonical quiet NaN with the sign sema gave
+ * it (types.ts quietNaN: positive when folding made it, as clang folds `0.0f/0.0f`, musl's NAN without __GNUC__)
+ */
+function f32Bits(v: number): number {
+  if (Number.isNaN(v)) return signBit(v) ? 0xffc00000 : 0x7fc00000;
+  const dv = new DataView(new ArrayBuffer(4));
+  dv.setFloat32(0, v, true);
+  return dv.getUint32(0, true);
+}
+function f64Bits(v: number): bigint {
+  if (Number.isNaN(v)) return signBit(v) ? 0xfff8000000000000n : 0x7ff8000000000000n;
+  const dv = new DataView(new ArrayBuffer(8));
+  dv.setFloat64(0, v, true);
+  return dv.getBigUint64(0, true);
+}
+
 // ------------------------------------------------------------------ walking the typed AST
-const SKIP = new Set(['type', 'pos', 'sym', 'lit', 'field', 'label', 'ft', 'cases']);
+const SKIP = new Set(['type', 'pos', 'sym', 'lit', 'field', 'label', 'ft', 'cases', 'helper']);
 /** visit every expression node under x (statements, expressions, initializer items) */
-function walk(x: unknown, f: (e: TExpr) => boolean | void): void {
+export function walk(x: unknown, f: (e: TExpr) => boolean | void): void {
   if (!x || typeof x !== 'object') return;
   if (Array.isArray(x)) {
     for (const y of x) walk(y, f);
@@ -585,8 +603,8 @@ class ProgramLower {
     const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     if (isFloat(t)) {
       const v = c.k === 'float' ? c.v : c.k === 'int' ? Number(c.v) : 0;
-      if (t.size === 4) dv.setFloat32(off, v, true);
-      else dv.setFloat64(off, v, true);
+      if (t.size === 4) dv.setUint32(off, f32Bits(v), true);
+      else dv.setBigUint64(off, f64Bits(v), true);
       return;
     }
     let v: bigint;
@@ -813,14 +831,7 @@ class FuncLower {
     return this.b['i64.const'](BigInt.asIntN(64, v));
   }
   floatConst(v: number, w: string): Value {
-    if (w === 'f32') {
-      const buf = new DataView(new ArrayBuffer(4));
-      buf.setFloat32(0, v, true);
-      return this.b['f32.const'](buf.getUint32(0, true));
-    }
-    const buf = new DataView(new ArrayBuffer(8));
-    buf.setFloat64(0, v, true);
-    return this.b['f64.const'](buf.getBigUint64(0, true));
+    return w === 'f32' ? this.b['f32.const'](f32Bits(v)) : this.b['f64.const'](f64Bits(v));
   }
   /** the zero of a mid type */
   zero(t: MidType): Value {
@@ -1938,6 +1949,34 @@ class FuncLower {
     return t.k === 'struct' ? cur : this.loadNode(t, cur, 0);
   }
 
+  /**
+   * GCC's __sync builtins (sema): one thread, so a load, the operation and a store. a[0] is the pointer; the value
+   * read is the old one, the one stored the new one
+   */
+  sync(e: TExpr & { k: 'builtin' }, a: Value[]): Value | null {
+    const t = (e.args[0].type as CType & { k: 'ptr' }).to;
+    const w = wt(t);
+    const p = a[0];
+    if (e.name === 'sync_release') {
+      this.storeNode(t, p, 0, w === 'i64' ? this.i64(0n) : this.i32(0));
+      return null;
+    }
+    const old = this.loadNode(t, p, 0);
+    if (e.name === 'sync_cas' || e.name === 'sync_bool_cas') {
+      const eq = this.op(`${w}.eq`, old, a[1]);
+      this.storeNode(t, p, 0, this.b.select(a[2], old, eq));
+      return e.name === 'sync_cas' ? old : eq;
+    }
+    const m = /^sync_(fetch_)?(\w+?)(_fetch)?$/.exec(e.name)!;
+    const op = m[2];
+    let nv: Value;
+    if (op === 'xchg') nv = a[1];
+    else if (op === 'nand') nv = this.op(`${w}.xor`, this.op(`${w}.and`, old, a[1]), w === 'i64' ? this.i64(-1n) : this.i32(-1));
+    else nv = this.op(`${w}.${op}`, old, a[1]);
+    this.storeNode(t, p, 0, nv);
+    return m[1] ? old : nv;
+  }
+
   builtin(e: TExpr & { k: 'builtin' }): Value | null {
     const b = this.b;
     if (e.name === 'setjmp') {
@@ -1955,6 +1994,7 @@ class FuncLower {
     }
     const a0 = e.args.map(x => this.gen(x));
     const a = a0.map(v => this.r(v));
+    if (e.name.startsWith('sync_')) return this.sync(e, a);
     switch (e.name) {
       case 'sqrt':
       case 'fabs':

@@ -69,13 +69,19 @@ C11, hosted (with the C library) or freestanding (`-nostdlib`), with the GNU ext
 
 - **Types**: `_Bool`, `char` (signed), `short`, `int`, `long` (32 bits), `long long`, their unsigned forms, `float`,
   `double`; `long double` is `double` (a documented deviation). Pointers are 32 bits (ILP32), as in clang's wasm32.
+  `float _Complex`, `double _Complex` and `long double _Complex` (laid out, passed and returned as a struct of the two
+  parts; Annex G's multiplication and division in the library's `__mulsc3`/`__muldc3`/`__divsc3`/`__divdc3`; GNU's
+  imaginary constants `2.0i` and `~z` for the conjugate). Variable length arrays (on the stack, freed at the end of
+  their block), pointers to them and `sizeof` of them at run time.
 - **Declarations**: structs and unions (nested, anonymous members, bitfields with the Itanium layout rules, flexible
   array members), enums, typedefs, arrays (multidimensional, incomplete with a size from the initializer), pointers
   to functions and to arrays, `static`/`extern`/`inline`, `const` (assigning a const object is an error;
   qualifiers of pointed-to types are not checked), `volatile` (part of the type: every access of a volatile object is
   a load or store with mid's `volatile` fact), `restrict` (part of the type: a restrict pointer parameter gets
   `noalias`), `_Alignas`, `_Alignof`, `_Static_assert`, `typeof`, `__attribute__((…))` (`aligned`, `packed`,
-  `visibility`, `export_name`, `import_module`, `import_name`; the rest is parsed and ignored), `#pragma pack` (N,
+  `visibility`, `export_name`, `import_module`, `import_name`, `weak`, `alias`, `constructor` (with a priority, run by the
+  `__wasm_call_ctors` the linker synthesizes); the rest is parsed and ignored), `_Thread_local` (an ordinary object:
+  one thread), `#pragma pack` (N,
   `push`, `pop`, also through `_Pragma`). `_Atomic`, as a
   qualifier or as the `_Atomic(T)` specifier, is dropped: a module has one thread, so every access is atomic, and
   `<stdatomic.h>`'s operations are the plain ones.
@@ -100,10 +106,11 @@ C11, hosted (with the C library) or freestanding (`-nostdlib`), with the GNU ext
   `, ## __VA_ARGS__`, `__COUNTER__`, `__has_include` and friends, and clang's predefined macros for wasm32
   (`__SIZE_TYPE__`, `__INT64_TYPE__`, `__FLT_MAX__`, …) so that headers written for clang work.
 
-Out of scope, each with an error at its line and column: variable-length arrays (ctk-c defines
-`__STDC_NO_VLA__`), `_Complex`, `_Thread_local`, inline assembly, computed `goto`, nested functions, local labels, and the GCC attributes that change what a program
-means (`vector_size`, `mode` other than the integer modes QI/HI/SI/DI/byte/word/pointer on an integer type,
-`scalar_storage_order`, `cleanup`, `constructor`, `destructor`, `transparent_union`).
+Out of scope, each with an error at its line and column: complex integer types, inline assembly (except an empty
+template, a compiler barrier, and wasi-libc's read of `__stack_pointer`), computed `goto`, nested functions, local
+labels, and the GCC attributes that change what a program means (`vector_size`, `mode` other than the integer modes
+QI/HI/SI/DI/byte/word/pointer on an integer type, `scalar_storage_order`, `cleanup`, `destructor`,
+`transparent_union`).
 `setjmp` is accepted where it is evaluated before the rest of its statement (C11 7.13.1.1's places, and
 `x = setjmp(b)`, `f(setjmp(b))`, …), not after `&&`, `||`, a comma or in an arm of `?:`; see
 [setjmp and longjmp](#setjmp-and-longjmp).
@@ -636,8 +643,8 @@ releases are built natively (the user's decision of 2026-12-06), in `$CTK_THIRD_
 
 Roughly in order of how much they limit what compiles:
 
-1. Variable-length arrays are refused (c-testsuite's 00207, 17 torture tests); so are `_Complex` (21 torture
-   tests), GCC's vector types (43) and nested functions (12), and inline assembly (69).
+1. GCC's vector types (43 torture tests), nested functions (12) and inline assembly (69) are refused. (Variable
+   length arrays and `_Complex`, refused before CTK-018, compile now; the counts in the tables above predate that.)
 2. No signals, no threads; `longjmp` cannot unwind through a host function (none calls back); one preopened
    directory, no `dirent.h` yet (the hosts have `fd_readdir`), no `poll_oneoff`.
 3. `const` is not part of types (`volatile` and `restrict` are): assigning a const object is an error, but

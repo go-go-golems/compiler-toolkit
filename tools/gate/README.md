@@ -1,5 +1,7 @@
 # tools/gate: does this tree pass?
 
+**Experimental programmable gates:** see [plugins/README.md](plugins/README.md) for the JavaScript SDK, worktree-local `.gate/*.mjs` tasks, and `gate test`, `plan`, `checkpoint`, `integrate`, and `status`. The executor described below is also used by the plugin planner.
+
 One command answers it, from any worktree, on the laptop, on uu.local (x86-64) and on bling (AArch64):
 
 ```sh

@@ -8,9 +8,23 @@ Topics:
 DocType: design-doc
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/wasm/src/compile.ts
+      Note: compileWasm, roundTrip
+    - Path: repo://apps/wasm/src/rv32/engine.ts
+      Note: LegalModule call/callIndirect
+    - Path: repo://packages/backend/src/index.ts
+      Note: native entry point
+    - Path: repo://packages/backend/src/rv32/index.ts
+      Note: RV32 entry point
+    - Path: repo://packages/backend/src/rv32/legal/ir.ts
+      Note: LegalRunner, the call split
+    - Path: repo://packages/backend/src/wasm/index.ts
+      Note: Wasm entry point
+    - Path: repo://tools/gate/suites.ts
+      Note: packages/backend suite, apps/wasm minimum
 ExternalSources: []
-Summary: "Where packages/backend (@go-go-golems/ctk-backend) ends, what it exports, who imports it, and what stays in apps/wasm"
+Summary: Where packages/backend (@go-go-golems/ctk-backend) ends, what it exports, who imports it, and what stays in apps/wasm
 LastUpdated: 2026-12-07T09:44:43.761678133-05:00
 WhatFor: ""
 WhenToUse: ""

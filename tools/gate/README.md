@@ -11,6 +11,7 @@ npm run gate -- full --md -       # … and a Markdown block for the diary or th
 npm run gate -- full --engines interp,rv32emu  # the interpreter and the RV32 emulator too (only when asked for)
 npm run gate -- full --hosts uu --suites spec  # some suites, on some hosts
 npm run gate -- full --dry-run    # what would run where
+npm run gate -- plan checkpoint   # what an event requires of this tree, by events.ts (tools/gated's planner); runs nothing
 ```
 
 It prints a line per suite as it goes, then a summary and every failure, writes the run record to

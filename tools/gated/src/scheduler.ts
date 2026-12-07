@@ -15,7 +15,7 @@
 // that cannot start reserves its start, and later jobs run only where they do not delay it.
 
 import { policy as makePolicy } from './policy.ts';
-import type { Action, Arch, Demand, Failure, HostSpec, ItemOutcome, ItemResult, Job, JobEnd, LogLine, Policy, RequestSpec, RequestView } from './types.ts';
+import type { Action, Arch, Demand, Failure, HostSpec, ItemOutcome, ItemResult, Job, JobEnd, LedgerLine, LogLine, Policy, RequestSpec, RequestView } from './types.ts';
 
 interface HostState {
   spec: HostSpec;
@@ -942,6 +942,24 @@ export class Scheduler {
       }
     }
     return { id, requester: r.spec.requester, task: r.spec.task, event: r.spec.event, tree: r.spec.tree, state: r.state, verdict: r.verdict, submittedAt: r.submittedAt, firstStartAt: r.firstStartAt, finishedAt: r.finishedAt, items, savedMs, failures };
+  }
+
+  /** every item a request asked for, with its outcome: a `pr` verdict lists them all (CTK-029 design §5). An item
+   * with no outcome yet is `pending`; one cut for the budget, `deferred`; an item a job ended without is `error` or
+   * `not-run` (jobEnded), never a pass */
+  ledger(id: string): LedgerLine[] {
+    const r = this.requests.get(id);
+    if (!r) throw new Error(`no request ${id}`);
+    const out: LedgerLine[] = [];
+    for (const ds of r.demands) {
+      const deferred = new Set(ds.deferred);
+      for (const item of ds.spec.items) {
+        const res = ds.results.get(item);
+        const outcome = res?.outcome ?? (deferred.has(item) ? 'deferred' : 'pending');
+        out.push({ family: ds.spec.family, variant: ds.spec.variant, arch: ds.spec.arch, item, strength: ds.spec.strength, outcome, ...(res ? { via: res.via } : {}), ...(res?.note ? { note: res.note } : {}) });
+      }
+    }
+    return out;
   }
 
   /** why a request is not done: one line per job it waits for */

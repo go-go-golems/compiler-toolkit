@@ -187,6 +187,32 @@ The table below is the policy, written once in code. Today it exists only in bri
 
 The prototype's `Demand` and `RequestSpec` types fit this unchanged. `strength` (required, recommended, diagnostic) and `budgetMs` are already there.
 
+**As built (phase 2, 2026-12-07).** The table is data, `tools/gate/events.ts` (open question 1, decided below);
+`tools/gated/src/plan.ts` applies it; `npm run gate -- plan EVENT [--base REV] [--head REV]` prints the demands. Where
+the table above left room, these choices were made, each recorded in the table's `why`:
+
+- **Which suites a row takes** is said by suite patterns and one of three conditions: `own` (a workspace the change
+  edits itself), `reached` (that, or a workspace it depends on), `rest` (not reached). "For a compiler change" in
+  `test` is `reached` for `spec/native` and `bench`: a change reaches them exactly when it touches what they compile
+  with. A change outside the workspaces (the lockfile, as in #21) reaches every workspace, as in `select.ts`; `own` is
+  still only where files changed.
+- **`checkpoint` adds the tests of every workspace the change reaches.** They are minutes, and without them `pr` is
+  the first to see a dependent's unit test break. Phase 4c shows the cost: the remat bug (92b3a67) broke a test of
+  apps/c; the RV32 agent's targeted gate had not run it, and the combined gate found it. The planner's checkpoint for
+  that agent runs `test/apps/c`.
+- **`test` keeps the quick tier's type-checks** of the workspaces the change reaches, dropped where the workspace's
+  own tests run.
+- **Csmith:** 440 seeds (the campaigns of 2026-12-07), as a `campaign` request of its own on the PR's tree, and only
+  when the change reaches apps/c. `integrate` takes `--parts` and `--campaigned`; it runs none when every part ran its
+  campaign.
+- **`pr`'s budget** for recommended work: 30 minutes.
+- **`integrate` names the demands whose inputs are equal on a part's tree** (the fingerprint of `src/inputs.ts`: git's
+  object ids of the family's workspace closure and of what lies outside the workspaces). They are evidence once inputs
+  are enforced (phase 6); until then they run.
+- **Enforcement:** the planner refuses a table whose `test` or `checkpoint` would select every default suite;
+  `Scheduler.ledger(request)` lists every item of a request with its outcome, and an item a job ended without is
+  `error` (or `not-run` after a failed predecessor), never a pass.
+
 ## 6. What the prototype needs before it can replace today's gate
 
 ### 6.1 A catalogue generated from `tools/gate/suites.ts`
@@ -194,6 +220,15 @@ The prototype's `Demand` and `RequestSpec` types fit this unchanged. `strength` 
 - **Today:** `sim/model.ts` transcribes the suites by hand.
 - **The change:** the real catalogue is generated from `SUITES`, so that families, variants, cores, typical minutes and data needs have one source.
 - **The simulation** reads the same catalogue, and a test checks that every suite has a family.
+
+**As built (phase 1).** `tools/gated/src/catalogue.ts`. One family per suite; a corpus's or a project's engine is the
+variant `engine=<engine>` (`corpus/torture/native` is `corpus/torture`, `engine=native`). Items are one per suite
+until a runner writes per-item records; an item lister per suite (`tools/gated/src/items.ts`) gives a suite its own,
+which is where phase 3 plugs in. Inputs are workspace closures. Four proposed families stay, each naming the section
+that wants it: `csmith` (§5), `bench/timed` (§5, §6.4), `corpus/torture-build` (§6.2), `p4/spec` (§1);
+`mid/randomized` is dropped (no such check). The simulation's items come through model listers (test files, 240 spec
+scripts, expected counts). With inputs per workspace the merge-day margin shrinks (the last pull request's verdict
+80:02 against 82:57 today, the prototype's 49 against 83 minutes); finer inputs (§6.6) are what bring it back.
 
 ### 6.2 Per-item records from every runner (`ctk-records/2`)
 
@@ -315,6 +350,11 @@ Each phase is useful on its own, and each is one PR.
    - The options: code (`tools/gated/plan.ts`), or data next to `suites.ts`.
    - Data is easier to read and review; code is easier to test.
    - Lean: data, with a test that checks it.
+   - **Decided (phase 2):** data, `tools/gate/events.ts`, next to `suites.ts`: one directory says what the gate runs
+     and when. The planner's code (`tools/gated/src/plan.ts`) only applies it, and `tools/gated/test/plan.test.ts`
+     checks it: every pattern names a suite, no row below `pr` selects every suite (a table that would is refused),
+     the slow engines only with `--engines`, Csmith only at `pr`, `integrate` and `campaign`, and the expected demand
+     sets of the pull requests of 2026-12-07.
 2. **Should `checkpoint` include one real-world round trip, such as SQLite's?** It is one of the slowest steps a backend change can break.
 3. **What should `quietCores` be?** The timing cap needs a calibration run on uu before it is set; 4 is a guess.
 4. **Is a full re-run on toolchain upgrades acceptable?** A Node or clang upgrade invalidates every fingerprint. That's correct, but it makes the day of an upgrade a full re-run.

@@ -14,13 +14,13 @@ families of items, evidence is kept per item, and a request says how urgent it i
   and 23 scenarios.
 - `src/local.ts`, `src/server.ts`, `src/client.ts`: the same core with a real clock, real processes on one machine,
   and a socket so that a request outlives the client that submitted it.
+- `src/plan.ts`: the planner (CTK-029 design §5). An event and a change become demands, by the policy table in
+  `tools/gate/events.ts`: `npm run gate -- plan EVENT [--base REV]` prints them for the worktree, with no server.
 
 **Not here:**
 
 - **No executor for uu and bling.** The scenarios run on the simulated cluster. The real executor runs processes on
   the machine it is on. Driving `tools/gate/agent.ts` over ssh is the next step (see "Wiring it in").
-- **No planner.** A request arrives as a list of demands. Deciding which checks a change needs is the gate's job
-  (areas, tasks, policy); `sim/model.ts` has a small stand-in for the scenarios.
 - **Coarse items.** Until a runner writes per-item records (CTK-029 phase 3), its suite is one item in the catalogue.
   The model gives the scenarios items through the catalogue's item listers (`src/items.ts` is where the runners'
   own listers go): a workspace's test files, 240 spec scripts, and as many items as `suites.ts` expects to pass for a
@@ -41,6 +41,24 @@ npm run report                 # writes out/SCENARIOS.md
 ```
 
 Node 22.18 or later runs the TypeScript directly. There are no runtime dependencies.
+
+## What to test: the planner
+
+`npm run gate -- plan EVENT` prints what an event requires of the worktree (`--head REV` for a commit, `--base REV`
+for what it is measured against, `--json` for the requests). The table is `tools/gate/events.ts`:
+
+| Event | Sent by | What it runs | Csmith |
+|---|---|---|---|
+| `test` | an agent, while iterating | type-checks of what the change reaches; tests of the workspaces it changed; spec natively and the benchmarks' checksums when the change reaches them | no |
+| `checkpoint` | an agent, at a milestone | `test`, the tests of every workspace the change reaches, SQLite, Lua, zstd and Doom natively, the corpora of a changed front end | no |
+| `pr` | the coordinator or the user | every suite the change reaches, required; the rest recommended within 30 minutes | 440 seeds, once, when apps/c is reached |
+| `integrate` | the coordinator, on a combined branch | as `pr`; it names the demands whose inputs are equal on a part's tree | as `pr`, none if every part ran its campaign |
+| `timing` | an agent or the coordinator | `bench/timed` on the reserved CPUs | no |
+| `sweep`, `campaign` | a schedule, or the user | what the change reaches, on the engines asked for, in pieces; a Csmith campaign | `campaign` is one |
+
+Nothing below `pr` selects every suite (the planner refuses a table that would); the slow engines only with
+`--engines`; a `pr`'s ledger (`Scheduler.ledger`) lists every required item, and one without an outcome is `error` or
+`not-run`, never a pass.
 
 ## How it decides
 
@@ -95,12 +113,13 @@ spec/rt-native @arm64, 240 items: queued 5.0 min, rank 1: bling unreachable
 
 ## The scenarios
 
-`SCENARIOS.md` has each one's story, expectations, request table, host use and timeline. 102 expectations hold.
+`npm run report` writes each one's story, expectations, request table, host use and timeline to `out/SCENARIOS.md`.
+The 24 scenarios' expectations all hold on the catalogue generated from `suites.ts`.
 
 | Scenario | What it shows |
 |---|---|
 | `evidence-reuse` | An edit outside a check's inputs runs nothing again |
-| `small-change-pr` | A pull request for a change to apps/query runs six items, not every suite |
+| `small-change-pr` | A pull request for a change to apps/query runs its test files, not every suite |
 | `same-work-twice` | Two agents on nearly the same tree: the ladder runs once, charged to both |
 | `partial-overlap` | 1,000 seeds after 100: only 900 run; a third request attaches to the running job |
 | `supersede` | Three requests six seconds apart: only the last runs to its end |
@@ -108,11 +127,11 @@ spec/rt-native @arm64, 240 items: queued 5.0 min, rank 1: bling unreachable
 | `wide-job` | An eight-core job beside a stream of two-core batches: reserved, not starved |
 | `arm64-bottleneck` | Three agents on bling's four cores: the two who iterate wait alike, the checkpoint still ends |
 | `sweep-yields` | Background work is stopped for a test and keeps the items it finished |
-| `campaign-in-the-gaps` | A campaign uses idle cores; tests take three seconds longer |
+| `campaign-in-the-gaps` | A campaign uses idle cores; tests take at most three seconds longer |
 | `no-class-starves` | The lowest rank gets its turn under a saturating stream of better-ranked work |
 | `fail-fast` | A failing check ends the request early and frees its cores |
 | `flaky` | A failure that passes when run again is a flake, not a pass |
-| `slow-not-hung` | xz's round trip under load: stopped at its timeout, the last two runs retried |
+| `slow-not-hung` | xz's round trip under load: stopped at its timeout, the runs it had not reached retried |
 | `hung` | A hung job fails as a timeout twice; nothing else waits for it |
 | `host-lost` | bling drops out: its jobs wait for it, and the interim report says what is owed |
 | `sick-host` | uu without node_modules: paused after three failures instead of failing the whole queue |
@@ -122,6 +141,7 @@ spec/rt-native @arm64, 240 items: queued 5.0 min, rank 1: bling unreachable
 | `a-machine-joins` | A second x86-64 machine without corpora takes what it can run |
 | `build-once` | The corpus compiled once for three engines; a failed build stops them |
 | `merge-day` | Five agents and a campaign, against a model of today's gate |
+| `phase-4c` | The phase 4c day of 2026-12-07, as it happened and as planned, under both policies: the planner finds the remat bug at an agent's checkpoint, runs Csmith once, and spends about 40% fewer core-minutes |
 
 ## The comparison with today's gate
 
@@ -162,6 +182,8 @@ node src/client.ts --socket /tmp/gated.sock hosts
 | `src/policy.ts` | The default policy, and `TODAY` |
 | `src/scheduler.ts` | The core: `submit`, `schedule`, `jobEnded`, `hostLost`, `hostBack`, `addHost`, `nextWake`, `view`, `explain`, `snapshot`, `restore`, `prune` |
 | `src/render.ts` | A report as bounded text |
+| `src/plan.ts`, `src/inputs.ts` | The planner (`npm run gate -- plan`), and the fingerprint of a family's inputs on a tree |
+| `../gate/events.ts` | The planner's policy table: what each event tests |
 | `src/local.ts` | A real clock and real processes on this machine |
 | `src/server.ts`, `src/client.ts` | A unix socket with JSON lines, and its command line |
 | `sim/sim.ts` | The simulated cluster: virtual clock, job behaviour, faults |
@@ -169,7 +191,7 @@ node src/client.ts --socket /tmp/gated.sock hosts
 | `sim/model.ts` | The catalogue with the scenarios' items, this repository's hosts, trees and kinds of feature work |
 | `sim/scenarios/` | The scenarios, by theme |
 | `sim/report.ts`, `sim/run.ts` | Tables, timelines, numbers; the runner |
-| `test/` | The core by hand-cranked clock; every scenario; real processes; the socket |
+| `test/` | The core by hand-cranked clock; the catalogue; every scenario; the planner on the pull requests of 2026-12-07; real processes; the socket |
 
 ## Wiring it in
 
@@ -181,4 +203,5 @@ node src/client.ts --socket /tmp/gated.sock hosts
    `ctk-017/declared-inputs` branch is that work.
 4. **Persistence.** Write `snapshot()` after each event, or keep requests, jobs and evidence in `node:sqlite` as
    CTK-020 proposes. Evidence has no expiry yet; `prune()` removes old requests and jobs only.
-5. **The planner.** `gate test X` builds the demand list from areas, the task and policy, and submits it.
+5. **The planner** (done as a library and `npm run gate -- plan`): `npm run gate` submits what it plans once the
+   server runs on uu.

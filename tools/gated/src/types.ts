@@ -219,6 +219,18 @@ export interface RequestView {
   interim?: boolean;
 }
 
+/** one item of a request and what became of it (Scheduler.ledger) */
+export interface LedgerLine {
+  family: string;
+  variant: string;
+  arch: Arch;
+  item: string;
+  strength: Strength;
+  outcome: ItemOutcome | 'pending' | 'deferred';
+  via?: ItemResult['via'];
+  note?: string;
+}
+
 export interface LogLine {
   at: number;
   kind: string;

@@ -5,6 +5,8 @@
 //   quick            (default) the laptop: type-checks of every workspace a change reaches, tests of the changed ones
 //   affected         the suites a change reaches (the workspace graph), on their hosts (uu for x64, bling for arm64)
 //   full             every suite on every host: what a pull request needs
+//   plan EVENT       what an event (test, checkpoint, pr, integrate, timing, sweep, campaign) requires of this tree,
+//                    by the planner's table (events.ts; tools/gated/src/plan.ts has its options); nothing runs
 //
 //   --hosts a,b      the hosts of this run (laptop, uu, bling): each runs the suites of its architecture
 //   --suites p,q     only these suites: names, prefixes (`spec`, `corpus/torture`) or globs; names opt-in ones too
@@ -436,7 +438,9 @@ async function main(): Promise<number> {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (!existsSync(REPO)) throw new Error(`no repository at ${REPO}`);
   try {
-    process.exitCode = await main();
+    // `plan EVENT`: the demands an event requires of this tree (tools/gated's planner; the policy is events.ts)
+    if (process.argv[2] === 'plan') process.exitCode = await (await import('../gated/src/plan.ts')).main(process.argv.slice(3));
+    else process.exitCode = await main();
   } catch (e) {
     // a usage error (an unknown host, a --suites pattern that names no suite): one line, not a stack, and a failure
     process.stderr.write(`gate: ${e instanceof Error ? e.message : String(e)}\n`);

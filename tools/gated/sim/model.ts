@@ -18,6 +18,8 @@ import { join } from 'node:path';
 import type { Suite } from '../../gate/types.ts';
 import { Catalogue, MIN, REPO } from '../src/catalogue.ts';
 import type { Family } from '../src/catalogue.ts';
+import { changeOf, plan } from '../src/plan.ts';
+import type { Change } from '../src/plan.ts';
 import type { Arch, Demand, EventClass, HostSpec, RequestSpec, Strength } from '../src/types.ts';
 
 // ------------------------------------------------------------------ items
@@ -169,6 +171,29 @@ export function everything(t: Tree, a: Ask = {}): Demand[] {
 /** the default families whose inputs differ between two trees (today's `affected`, by declared inputs) */
 export function affected(t: Tree, base: Tree, a: Ask = {}): Demand[] {
   return everything(t, a).filter(d => d.inputs !== inputsOf(family(d.family, d.variant), base));
+}
+
+// ------------------------------------------------------------------ the planner on the model's trees
+
+/** what a tree changes against a base: the workspaces whose versions differ, as if a file of each had changed */
+export function changeBetween(t: Tree, base: Tree): Change {
+  const own = CAT.workspaces.map(w => w.dir).filter(d => (t.v[d] ?? 0) !== (base.v[d] ?? 0));
+  return changeOf(CAT, own.map(d => `${d}/src/edit.ts`), new Map());
+}
+
+/** the requests the planner (src/plan.ts, tools/gate/events.ts) makes of an event on a tree */
+export function planned(agent: string, task: string, event: EventClass, t: Tree, base: Tree = MAIN, o: { parts?: { tree: Tree; campaigned: boolean }[]; seeds?: number } = {}): RequestSpec[] {
+  return plan({
+    event,
+    change: changeBetween(t, base),
+    inputs: f => inputsOf(f, t),
+    tree: t.id,
+    requester: agent,
+    task,
+    cat: CAT,
+    ...(o.parts ? { parts: o.parts.map(p => ({ name: p.tree.id, inputs: (f: Family) => inputsOf(f, p.tree), campaigned: p.campaigned })) } : {}),
+    ...(o.seeds ? { seeds: o.seeds } : {}),
+  }).requests;
 }
 
 // ------------------------------------------------------------------ feature work

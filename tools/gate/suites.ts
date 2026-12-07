@@ -66,8 +66,8 @@ const TESTS: TestSpec[] = [
   { ws: 'tools/gate', expect: { 'checks-off': at(31) }, minutes: 0.5 }, // 32 in a git checkout; a gate's copy skips the one that reads git
   // CTK-029: gated, the scheduler (its core, the simulated cluster's scenarios on the catalogue generated from this
   // file, the real-process and socket tests) and its planner (the policy table events.ts on the pull requests of
-  // 2026-12-07); its tests and scenarios
-  { ws: 'tools/gated', expect: { 'checks-off': at(61) }, minutes: 0.5 },
+  // 2026-12-07); 84 in a git checkout with those commits, 82 in a gate's copy (it skips the two that read git history)
+  { ws: 'tools/gated', expect: { 'checks-off': at(82) }, minutes: 0.5 },
 ];
 
 const testSuites: Suite[] = TESTS.map(t => ({

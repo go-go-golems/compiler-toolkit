@@ -40,16 +40,16 @@ export const OVERLAY_DEFINES = { __STDC_HOSTED__: '1', __wasi__: '1' };
 const APP = dirname(LIBC_BUILD_DIR);
 
 /** the archives a program links by default, in the order their members are searched */
-const ARCHIVES = ['c-printscan-long-double', 'c', 'wasi-emulated-signal', 'wasi-emulated-process-clocks', 'wasi-emulated-getpid', 'wasi-emulated-mman'];
+export const ARCHIVES = ['c-printscan-long-double', 'c', 'wasi-emulated-signal', 'wasi-emulated-process-clocks', 'wasi-emulated-getpid', 'wasi-emulated-mman'];
 /** what a program's units are compiled with: the target's macro, and the emulation libraries' */
-const PROGRAM_DEFINES = {
+export const PROGRAM_DEFINES = {
   __wasi__: '1',
   _WASI_EMULATED_SIGNAL: '1',
   _WASI_EMULATED_PROCESS_CLOCKS: '1',
   _WASI_EMULATED_GETPID: '1',
   _WASI_EMULATED_MMAN: '1',
 };
-const START = 'crt1-command';
+export const START = 'crt1-command';
 /** what the index file's format is; a change makes every cached index stale */
 const INDEX_FORMAT = 1;
 

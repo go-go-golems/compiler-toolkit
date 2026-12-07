@@ -1,15 +1,18 @@
-// libc/fetch.ts — the C library's pinned sources: wasi-libc (musl plus a WASI layer, with dlmalloc) and libc-test, the
-// test suite wasi-libc's CI runs a subset of. `npm run libc:fetch` downloads each archive once into
+// libc/fetch.ts — the C library's pinned sources: wasi-libc (musl plus a WASI layer, with dlmalloc), libc-test, the
+// test suite wasi-libc's CI runs a subset of, and compiler-rt, whose builtins the clang reference builds link
+// (libc/reference.ts: clang's long double on wasm32 is binary128, done in software). `npm run libc:fetch` downloads each archive once into
 // $CTK_THIRD_PARTY/archives (shared with apps/c/realworld and the spec data), checks its sha256, and extracts it into a
 // new directory renamed into place when complete; anything there that is neither a regular file nor a directory is
 // removed. Nothing in them is run: ctk-c reads the C sources, and the library build (libc/build.ts) lays the headers out
-// itself.
+// itself; the clang reference (libc/reference.ts) compiles wasi-libc with its CMake build and compiler-rt's builtins
+// with clang, for wasm32.
 //
-//   $CTK_WASI_LIBC_DIR, $CTK_LIBC_TEST_DIR    an extraction used as it is
+//   $CTK_WASI_LIBC_DIR, $CTK_LIBC_TEST_DIR,
+//   $CTK_COMPILER_RT_DIR                      an extraction used as it is
 //   $CTK_THIRD_PARTY/<name>/                  otherwise (default third-party directory: _third_party beside the
 //                                             repository)
 //
-//   npm run libc:fetch -w apps/c              download (once), check and extract both; prints the directories
+//   npm run libc:fetch -w apps/c              download (once), check and extract the three; prints the directories
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -49,6 +52,23 @@ export const LIBC_TEST: Pinned = {
   top: 'libc-test-18e28496adee3d84fefdda6efcb9c5b8996a2398',
   files: 937,
   env: 'CTK_LIBC_TEST_DIR',
+};
+
+/**
+ * compiler-rt 18.1.8 (LLVM's last 18.x; clang 18 compiles it here, on uu and on bling). GitHub gives no digest for the
+ * release's files: the archive was checked against its signature (compiler-rt-18.1.8.src.tar.xz.sig) with the keys of
+ * https://releases.llvm.org/release-keys.asc in a keyring of its own, 2026-12-07: "Good signature from Tom Stellard
+ * <tstellar@redhat.com>", key 474E 2231 6ABF 4785 A88C 6E8E A2C7 94A9 8641 9D8A (expired 2025; the signature is of
+ * 2024-06-21); the sha256 here is that archive's.
+ */
+export const COMPILER_RT: Pinned = {
+  name: 'compiler-rt-18.1.8',
+  url: 'https://github.com/llvm/llvm-project/releases/download/llvmorg-18.1.8/compiler-rt-18.1.8.src.tar.xz',
+  archive: 'compiler-rt-18.1.8.src.tar.xz',
+  sha256: 'e054e99a9c9240720616e927cb52363abbc8b4f1ef0286bad3df79ec8fdf892f',
+  top: 'compiler-rt-18.1.8.src',
+  files: 4312,
+  env: 'CTK_COMPILER_RT_DIR',
 };
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -110,7 +130,7 @@ export function fetchPinned(p: Pinned): string[] {
   try {
     mkdirSync(tmp, { recursive: true });
     // GNU tar refuses members with `..` and strips a leading `/`; no owners or permissions from the archive
-    execFileSync('tar', ['-xzf', file, '-C', tmp, '--no-same-owner', '--no-same-permissions', '--strip-components=1', p.top], {
+    execFileSync('tar', ['-xf', file, '-C', tmp, '--no-same-owner', '--no-same-permissions', '--strip-components=1', p.top], {
       stdio: ['ignore', 'ignore', 'inherit'],
     });
     const n = countFiles(tmp);
@@ -126,7 +146,7 @@ export function fetchPinned(p: Pinned): string[] {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  for (const p of [WASI_LIBC, LIBC_TEST]) {
+  for (const p of [WASI_LIBC, LIBC_TEST, COMPILER_RT]) {
     for (const line of fetchPinned(p)) console.error(line);
     console.log(pinnedDir(p));
   }

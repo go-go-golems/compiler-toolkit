@@ -1,0 +1,328 @@
+coremark: sha256 ok: coremark-v1.01.tar.gz
+coremark: extracted already: /home/manuel/ctk-uu/_third_party/coremark-1.01
+build: coremark/coremark-2k-performance clang: ok
+build: coremark/coremark-2k-performance ctkc: ok
+embench: sha256 ok: embench-iot-embench-1.0.tar.gz
+embench: extracted already: /home/manuel/ctk-uu/_third_party/embench-1.0
+build: embench/aha-mont64 clang: ok
+build: embench/aha-mont64 ctkc: ok
+build: embench/crc32 clang: ok
+build: embench/crc32 ctkc: ok
+build: embench/cubic clang: ok
+build: embench/cubic ctkc: ok
+build: embench/edn clang: ok
+build: embench/edn ctkc: ok
+build: embench/huffbench clang: ok
+build: embench/huffbench ctkc: ok
+build: embench/matmult-int clang: ok
+build: embench/matmult-int ctkc: ok
+build: embench/minver clang: ok
+build: embench/minver ctkc: ok
+build: embench/nbody clang: ok
+build: embench/nbody ctkc: ok
+build: embench/nettle-aes clang: ok
+build: embench/nettle-aes ctkc: ok
+build: embench/nettle-sha256 clang: ok
+build: embench/nettle-sha256 ctkc: ok
+build: embench/nsichneu clang: ok
+build: embench/nsichneu ctkc: ok
+build: embench/picojpeg clang: ok
+build: embench/picojpeg ctkc: ok
+build: embench/qrduino clang: ok
+build: embench/qrduino ctkc: ok
+build: embench/sglib-combined clang: ok
+build: embench/sglib-combined ctkc: ok
+build: embench/slre clang: ok
+build: embench/slre ctkc: ok
+build: embench/st clang: ok
+build: embench/st ctkc: ok
+build: embench/statemate clang: ok
+build: embench/statemate ctkc: ok
+build: embench/ud clang: ok
+build: embench/ud ctkc: ok
+build: embench/wikisort clang: ok
+build: embench/wikisort ctkc: ok
+zlib: sha256 ok: zlib-1.3.1.tar.gz
+zlib: extracted already: /home/manuel/ctk-uu/_third_party/zlib-1.3.1
+build: zlib/zbench clang: ok
+build: zlib/zbench ctkc: ok
+waiting: the reserved CPUs are busy (cpu12 50.8% cpu13 0.0% cpu14 1.0% cpu28 42.0% cpu29 0.5% cpu30 0.0% cpu31 0.0% )
+1247288  12 RN    128 apt-check
+waiting: the reserved CPUs are busy (cpu12 21.4% cpu13 25.2% cpu14 16.4% cpu28 3.5% cpu29 11.5% cpu30 15.8% cpu31 3.0% )
+waiting: the reserved CPUs are busy (cpu12 33.8% cpu13 23.4% cpu14 11.0% cpu28 6.0% cpu29 6.0% cpu30 12.9% cpu31 1.0% )
+ 934975  12 Rl   27.3 unattended-upgr
+waiting: the reserved CPUs are busy (cpu12 80.6% cpu13 0.0% cpu14 0.0% cpu28 0.0% cpu29 2.0% cpu30 11.0% cpu31 0.5% )
+1248267  12 R    23.0 apt-extracttemp
+waiting: the reserved CPUs are busy (cpu12 69.5% cpu13 0.0% cpu14 0.0% cpu28 0.0% cpu29 1.0% cpu30 4.5% cpu31 12.4% )
+1248393  15 Rs+  17.0 dpkg
+waiting: the reserved CPUs are busy (cpu12 0.0% cpu13 1.5% cpu14 57.7% cpu28 0.5% cpu29 4.0% cpu30 24.9% cpu31 1.5% )
+1248595  14 RN    0.0 apt-check
+waiting: the reserved CPUs are busy (cpu12 1.0% cpu13 2.0% cpu14 93.1% cpu28 1.5% cpu29 2.0% cpu30 0.0% cpu31 4.0% )
+1248595  14 RN    102 apt-check
+waiting: the reserved CPUs are busy (cpu12 1.0% cpu13 10.4% cpu14 40.1% cpu28 15.4% cpu29 0.0% cpu30 4.5% cpu31 5.5% )
+waiting: the reserved CPUs are busy (cpu12 18.9% cpu13 22.3% cpu14 0.0% cpu28 2.5% cpu29 7.0% cpu30 8.0% cpu31 13.9% )
+ 934975  12 Rl   27.3 unattended-upgr
+waiting: the reserved CPUs are busy (cpu12 34.7% cpu13 7.4% cpu14 0.0% cpu28 52.2% cpu29 0.0% cpu30 0.0% cpu31 0.0% )
+1249393  15 R     0.0 unattended-upgr
+waiting: the reserved CPUs are busy (cpu12 0.5% cpu13 0.0% cpu14 81.7% cpu28 1.0% cpu29 0.0% cpu30 0.5% cpu31 0.0% )
+waiting: the reserved CPUs are busy (cpu12 3.0% cpu13 1.5% cpu14 0.0% cpu28 10.9% cpu29 0.0% cpu30 4.0% cpu31 2.5% )
+1249393  15 R    40.5 unattended-upgr
+waiting: the reserved CPUs are busy (cpu12 3.4% cpu13 0.5% cpu14 0.5% cpu28 0.0% cpu29 0.0% cpu30 0.0% cpu31 3.0% )
+1249775  15 RN   86.0 apt-check
+waiting: the reserved CPUs are busy (cpu12 12.9% cpu13 9.5% cpu14 3.5% cpu28 2.0% cpu29 0.0% cpu30 3.0% cpu31 0.5% )
+waiting: the reserved CPUs are busy (cpu12 20.4% cpu13 22.3% cpu14 9.0% cpu28 24.4% cpu29 11.9% cpu30 3.5% cpu31 6.4% )
+waiting: the reserved CPUs are busy (cpu12 0.5% cpu13 0.0% cpu14 4.9% cpu28 0.5% cpu29 0.0% cpu30 87.1% cpu31 1.5% )
+ 934975  30 Rl   27.3 unattended-upgr
+waiting: the reserved CPUs are busy (cpu12 9.0% cpu13 0.0% cpu14 10.0% cpu28 0.0% cpu29 3.0% cpu30 2.5% cpu31 0.0% )
+1250415  15 R     146 apt-extracttemp
+waiting: the reserved CPUs are busy (cpu12 9.4% cpu13 11.4% cpu14 2.0% cpu28 54.7% cpu29 5.0% cpu30 0.0% cpu31 0.0% )
+1250408  28 R    46.3 unattended-upgr
+waiting: the reserved CPUs are busy (cpu12 0.0% cpu13 1.0% cpu14 71.6% cpu28 19.3% cpu29 0.0% cpu30 1.0% cpu31 0.5% )
+1250728  14 RN    146 apt-check
+waiting: the reserved CPUs are busy (cpu12 4.0% cpu13 2.0% cpu14 72.1% cpu28 5.9% cpu29 0.0% cpu30 0.0% cpu31 0.5% )
+1250960  12 RN    0.0 lsb_release
+waiting: the reserved CPUs are busy (cpu12 14.9% cpu13 19.9% cpu14 5.9% cpu28 28.5% cpu29 7.4% cpu30 5.0% cpu31 11.0% )
+1251196  28 RN    0.0 lsb_release
+waiting: the reserved CPUs are busy (cpu12 0.0% cpu13 7.4% cpu14 1.0% cpu28 6.4% cpu29 73.8% cpu30 3.4% cpu31 0.5% )
+ 934975  29 Rl   27.3 unattended-upgr
+waiting: the reserved CPUs are busy (cpu12 9.0% cpu13 0.0% cpu14 17.5% cpu28 0.0% cpu29 5.0% cpu30 10.9% cpu31 58.2% )
+1251402  31 R    59.0 apt-extracttemp
+waiting: the reserved CPUs are busy (cpu12 49.5% cpu13 4.5% cpu14 4.5% cpu28 0.0% cpu29 9.0% cpu30 0.0% cpu31 20.7% )
+1251394  12 R    28.0 unattended-upgr
+waiting: the reserved CPUs are busy (cpu12 90.1% cpu13 1.5% cpu14 1.0% cpu28 5.0% cpu29 0.5% cpu30 0.0% cpu31 0.0% )
+1251717  12 RN   63.0 apt-check
+waiting: the reserved CPUs are busy (cpu12 82.6% cpu13 6.4% cpu14 2.0% cpu28 1.5% cpu29 0.0% cpu30 0.0% cpu31 1.0% )
+1251912  29 RN    0.0 lsb_release
+waiting: the reserved CPUs are busy (cpu12 8.0% cpu13 17.9% cpu14 21.9% cpu28 16.9% cpu29 10.0% cpu30 10.4% cpu31 7.5% )
+1252142  14 RN    0.0 lsb_release
+waiting: the reserved CPUs are busy (cpu12 1.5% cpu13 8.0% cpu14 7.4% cpu28 3.0% cpu29 6.0% cpu30 66.5% cpu31 1.5% )
+ 934975  30 Rl   27.2 unattended-upgr
+waiting: the reserved CPUs are busy (cpu12 0.0% cpu13 1.5% cpu14 0.0% cpu28 9.0% cpu29 2.0% cpu30 40.6% cpu31 39.1% )
+1252346  31 R    82.0 apt-extracttemp
+waiting: the reserved CPUs are busy (cpu12 0.0% cpu13 3.5% cpu14 3.0% cpu28 10.6% cpu29 3.0% cpu30 2.5% cpu31 35.0% )
+      1  13 Rs    0.0 systemd
+waiting: the reserved CPUs are busy (cpu12 0.5% cpu13 74.9% cpu14 1.0% cpu28 3.4% cpu29 9.4% cpu30 2.0% cpu31 3.0% )
+waiting: the reserved CPUs are busy (cpu12 0.0% cpu13 0.0% cpu14 16.4% cpu28 0.0% cpu29 0.0% cpu30 0.0% cpu31 0.0% )
+1252726  14 RN   92.5 apt-check
+waiting: the reserved CPUs are busy (cpu12 0.0% cpu13 1.5% cpu14 24.4% cpu28 0.0% cpu29 0.0% cpu30 7.0% cpu31 4.5% )
+waiting: the reserved CPUs are busy (cpu12 1.0% cpu13 7.5% cpu14 8.4% cpu28 0.0% cpu29 1.0% cpu30 8.0% cpu31 6.0% )
+waiting: the reserved CPUs are busy (cpu12 0.0% cpu13 0.5% cpu14 37.3% cpu28 0.0% cpu29 0.0% cpu30 0.0% cpu31 0.0% )
+ 934975  14 Rl   27.2 unattended-upgr
+waiting: the reserved CPUs are busy (cpu12 1.5% cpu13 5.0% cpu14 70.3% cpu28 3.0% cpu29 4.0% cpu30 1.5% cpu31 5.0% )
+1253091  28 R     0.0 apt-extracttemp
+waiting: the reserved CPUs are busy (cpu12 0.5% cpu13 0.0% cpu14 0.0% cpu28 68.7% cpu29 0.0% cpu30 0.0% cpu31 0.0% )
+waiting: the reserved CPUs are busy (cpu12 0.5% cpu13 0.0% cpu14 0.0% cpu28 3.0% cpu29 0.0% cpu30 0.0% cpu31 0.0% )
+waiting: the reserved CPUs are busy (cpu12 5.9% cpu13 1.0% cpu14 0.0% cpu28 5.5% cpu29 7.9% cpu30 1.0% cpu31 1.0% )
+waiting: the reserved CPUs are busy (cpu12 0.0% cpu13 11.4% cpu14 2.5% cpu28 0.0% cpu29 0.0% cpu30 35.8% cpu31 0.0% )
+waiting: the reserved CPUs are busy (cpu12 5.5% cpu13 3.5% cpu14 0.0% cpu28 8.4% cpu29 7.5% cpu30 0.5% cpu31 7.4% )
+waiting: the reserved CPUs are busy (cpu12 0.0% cpu13 0.0% cpu14 0.0% cpu28 1.0% cpu29 72.6% cpu30 0.0% cpu31 0.0% )
+waiting: the reserved CPUs are busy (cpu12 0.0% cpu13 1.0% cpu14 0.0% cpu28 0.0% cpu29 7.5% cpu30 0.0% cpu31 0.0% )
+waiting: the reserved CPUs are busy (cpu12 3.0% cpu13 3.5% cpu14 0.0% cpu28 59.2% cpu29 0.5% cpu30 0.0% cpu31 1.5% )
+1253909  28 R    37.5 unattended-upgr
+waiting: the reserved CPUs are busy (cpu12 0.0% cpu13 0.5% cpu14 1.5% cpu28 9.5% cpu29 0.0% cpu30 0.5% cpu31 70.6% )
+1254045  31 RN   77.0 apt-check
+waiting: the reserved CPUs are busy (cpu12 0.0% cpu13 2.5% cpu14 0.0% cpu28 0.0% cpu29 0.0% cpu30 0.0% cpu31 10.0% )
+waiting: the reserved CPUs are busy (cpu12 0.5% cpu13 0.0% cpu14 7.9% cpu28 11.0% cpu29 0.0% cpu30 0.0% cpu31 12.9% )
+ 934975  15 Rl   27.1 unattended-upgr
+before: load 4.45 9.38 7.04; cpu 15 at 3796 MHz; 2026-12-07T07:19:39-05:00
+coremark: sha256 ok: coremark-v1.01.tar.gz
+coremark: extracted already: /home/manuel/ctk-uu/_third_party/coremark-1.01
+build: coremark/coremark-2k-performance clang: ok
+build: coremark/coremark-2k-performance ctkc: ok
+embench: sha256 ok: embench-iot-embench-1.0.tar.gz
+embench: extracted already: /home/manuel/ctk-uu/_third_party/embench-1.0
+build: embench/aha-mont64 clang: ok
+build: embench/aha-mont64 ctkc: ok
+build: embench/crc32 clang: ok
+build: embench/crc32 ctkc: ok
+build: embench/cubic clang: ok
+build: embench/cubic ctkc: ok
+build: embench/edn clang: ok
+build: embench/edn ctkc: ok
+build: embench/huffbench clang: ok
+build: embench/huffbench ctkc: ok
+build: embench/matmult-int clang: ok
+build: embench/matmult-int ctkc: ok
+build: embench/minver clang: ok
+build: embench/minver ctkc: ok
+build: embench/nbody clang: ok
+build: embench/nbody ctkc: ok
+build: embench/nettle-aes clang: ok
+build: embench/nettle-aes ctkc: ok
+build: embench/nettle-sha256 clang: ok
+build: embench/nettle-sha256 ctkc: ok
+build: embench/nsichneu clang: ok
+build: embench/nsichneu ctkc: ok
+build: embench/picojpeg clang: ok
+build: embench/picojpeg ctkc: ok
+build: embench/qrduino clang: ok
+build: embench/qrduino ctkc: ok
+build: embench/sglib-combined clang: ok
+build: embench/sglib-combined ctkc: ok
+build: embench/slre clang: ok
+build: embench/slre ctkc: ok
+build: embench/st clang: ok
+build: embench/st ctkc: ok
+build: embench/statemate clang: ok
+build: embench/statemate ctkc: ok
+build: embench/ud clang: ok
+build: embench/ud ctkc: ok
+build: embench/wikisort clang: ok
+build: embench/wikisort ctkc: ok
+zlib: sha256 ok: zlib-1.3.1.tar.gz
+zlib: extracted already: /home/manuel/ctk-uu/_third_party/zlib-1.3.1
+build: zlib/zbench clang: ok
+build: zlib/zbench ctkc: ok
+== round 1 of 2 (cpu at 3794 MHz)
+coremark/coremark-2k-performance clang: 4216.4 ms
+coremark/coremark-2k-performance ctkc: 5791.6 ms
+embench/aha-mont64 clang: 680.3 ms
+embench/aha-mont64 ctkc: 396.2 ms
+embench/crc32 clang: 1112.9 ms
+embench/crc32 ctkc: 733.2 ms
+embench/cubic clang: 34.7 ms
+embench/cubic ctkc: 97.6 ms
+embench/edn clang: 482.0 ms
+embench/edn ctkc: 711.7 ms
+embench/huffbench clang: 391.5 ms
+embench/huffbench ctkc: 505.3 ms
+embench/matmult-int clang: 210.2 ms
+embench/matmult-int ctkc: 629.8 ms
+embench/minver clang: 78.9 ms
+embench/minver ctkc: 102.3 ms
+embench/nbody clang: 10.7 ms
+embench/nbody ctkc: 14.9 ms
+embench/nettle-aes clang: 387.1 ms
+embench/nettle-aes ctkc: 572.3 ms
+embench/nettle-sha256 clang: 403.9 ms
+embench/nettle-sha256 ctkc: 457.1 ms
+embench/nsichneu clang: 361.2 ms
+embench/nsichneu ctkc: 671.2 ms
+embench/picojpeg clang: 349.3 ms
+embench/picojpeg ctkc: 737.4 ms
+embench/qrduino clang: 877.8 ms
+embench/qrduino ctkc: 1079.1 ms
+embench/sglib-combined clang: 583.6 ms
+embench/sglib-combined ctkc: 855.0 ms
+embench/slre clang: 446.7 ms
+embench/slre ctkc: 531.3 ms
+embench/st clang: 31.1 ms
+embench/st ctkc: 36.6 ms
+embench/statemate clang: 270.0 ms
+embench/statemate ctkc: 333.8 ms
+embench/ud clang: 427.5 ms
+embench/ud ctkc: 475.0 ms
+embench/wikisort clang: 56.0 ms
+embench/wikisort ctkc: 208.7 ms
+zlib/zbench clang: 1568.6 ms
+zlib/zbench ctkc: 1895.3 ms
+== round 2 of 2 (cpu at 3795 MHz)
+coremark/coremark-2k-performance clang: 4213.0 ms
+coremark/coremark-2k-performance ctkc: 5779.8 ms
+embench/aha-mont64 clang: 678.9 ms
+embench/aha-mont64 ctkc: 391.8 ms
+embench/crc32 clang: 1111.5 ms
+embench/crc32 ctkc: 734.0 ms
+embench/cubic clang: 34.8 ms
+embench/cubic ctkc: 97.2 ms
+embench/edn clang: 478.4 ms
+embench/edn ctkc: 712.6 ms
+embench/huffbench clang: 387.7 ms
+embench/huffbench ctkc: 504.3 ms
+embench/matmult-int clang: 210.7 ms
+embench/matmult-int ctkc: 630.7 ms
+embench/minver clang: 78.6 ms
+embench/minver ctkc: 100.8 ms
+embench/nbody clang: 11.1 ms
+embench/nbody ctkc: 14.7 ms
+embench/nettle-aes clang: 386.3 ms
+embench/nettle-aes ctkc: 572.5 ms
+embench/nettle-sha256 clang: 403.4 ms
+embench/nettle-sha256 ctkc: 457.6 ms
+embench/nsichneu clang: 360.4 ms
+embench/nsichneu ctkc: 670.6 ms
+embench/picojpeg clang: 350.1 ms
+embench/picojpeg ctkc: 740.6 ms
+embench/qrduino clang: 870.1 ms
+embench/qrduino ctkc: 1094.4 ms
+embench/sglib-combined clang: 588.1 ms
+embench/sglib-combined ctkc: 851.0 ms
+embench/slre clang: 461.8 ms
+embench/slre ctkc: 540.4 ms
+embench/st clang: 30.4 ms
+embench/st ctkc: 36.1 ms
+embench/statemate clang: 269.3 ms
+embench/statemate ctkc: 332.6 ms
+embench/ud clang: 426.0 ms
+embench/ud ctkc: 478.3 ms
+embench/wikisort clang: 55.5 ms
+embench/wikisort ctkc: 209.8 ms
+zlib/zbench clang: 1588.4 ms
+zlib/zbench ctkc: 1895.9 ms
+wrote /home/manuel/ctk-uu/results/p4b-p1.json (and .md, .csv)
+# Benchmarks: p4b-p1
+
+- **Run:** 2026-12-07 12:19 UTC, commit 72b826c; 2 round(s).
+- **Machine:** uu, AMD Ryzen 9 3950X 16-Core Processor (x64), 32 threads, 63 GiB; Ubuntu 22.04.4 LTS, kernel 6.5.0-41-generic; governor schedutil; load 4.05 9.05 6.97 → 2.81 7.78 6.66.
+- **Timing:** tools/uu/timed.sh, CPU 15; clock 3794–3795 MHz over the rounds; other reserved CPUs at most 0.3 % busy.
+- **Tools:** .
+- **Checks:** every cell's result equals its expected one.
+
+`~` marks a cell whose rounds spread over more than 10 % of its median, `!` one whose result was wrong.
+
+## host: median ms
+
+| workload | clang | ctkc |
+|---|---:|---:|
+| coremark/coremark-2k-performance | 4215 | 5786 |
+| embench/aha-mont64 | 680 | 394 |
+| embench/crc32 | 1112 | 734 |
+| embench/cubic | 34.8 | 97.4 |
+| embench/edn | 480 | 712 |
+| embench/huffbench | 390 | 505 |
+| embench/matmult-int | 210 | 630 |
+| embench/minver | 78.7 | 102 |
+| embench/nbody | 10.9 | 14.8 |
+| embench/nettle-aes | 387 | 572 |
+| embench/nettle-sha256 | 404 | 457 |
+| embench/nsichneu | 361 | 671 |
+| embench/picojpeg | 350 | 739 |
+| embench/qrduino | 874 | 1087 |
+| embench/sglib-combined | 586 | 853 |
+| embench/slre | 454 | 536 |
+| embench/st | 30.8 | 36.3 |
+| embench/statemate | 270 | 333 |
+| embench/ud | 427 | 477 |
+| embench/wikisort | 55.7 | 209 |
+| zlib/zbench | 1579 | 1896 |
+
+## host: time relative to clang (lower is faster)
+
+| workload | ctkc |
+|---|---:|
+| coremark/coremark-2k-performance | 1.37 |
+| embench/aha-mont64 | 0.58 |
+| embench/crc32 | 0.66 |
+| embench/cubic | 2.80 |
+| embench/edn | 1.48 |
+| embench/huffbench | 1.30 |
+| embench/matmult-int | 2.99 |
+| embench/minver | 1.29 |
+| embench/nbody | 1.36 |
+| embench/nettle-aes | 1.48 |
+| embench/nettle-sha256 | 1.13 |
+| embench/nsichneu | 1.86 |
+| embench/picojpeg | 2.11 |
+| embench/qrduino | 1.24 |
+| embench/sglib-combined | 1.46 |
+| embench/slre | 1.18 |
+| embench/st | 1.18 |
+| embench/statemate | 1.24 |
+| embench/ud | 1.12 |
+| embench/wikisort | 3.76 |
+| zlib/zbench | 1.20 |
+| **geometric mean** | **1.418** |
+after: load 2.81 7.78 6.66; 2026-12-07T07:20:59-05:00; 80 s; exit 0
+other reserved CPUs during the run: cpu12 0.0% cpu13 0.0% cpu14 0.0% cpu28 0.2% cpu29 0.2% cpu30 0.0% cpu31 0.0% 
+cpu 15 clock: 3796 MHz before, 3788 MHz after
+== done 07:20:59

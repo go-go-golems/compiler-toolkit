@@ -12,14 +12,12 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        node: ['22', '24']
     steps:
       - uses: actions/checkout@v7
+      # the oldest Node the packages support (engines: >=22.18); Node 24 runs every gate on the laptop, uu and bling
       - uses: actions/setup-node@v7
         with:
-          node-version: ${{ matrix.node }}
+          node-version: '22'
       - name: Install the workspaces
         run: npm ci
       - name: The WebAssembly spec suite's test data that apps/wasm tests against (a pinned download, checked by sha256)

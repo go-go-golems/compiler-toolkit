@@ -14,17 +14,6 @@ export function minimum(e: Expectation, arch: Arch): number | null {
   return typeof e.min === 'number' ? e.min : (e.min[arch] ?? null);
 }
 
-/** records with the same key summed (a workspace whose script runs `node --test` twice in one checks mode) */
-export function mergeRecords(records: RunnerRecord[]): RunnerRecord[] {
-  const out = new Map<string, RunnerRecord>();
-  for (const r of records) {
-    const p = out.get(r.key);
-    if (!p) out.set(r.key, { ...r });
-    else out.set(r.key, { ...p, passed: p.passed + r.passed, failed: p.failed + r.failed, skipped: p.skipped + r.skipped });
-  }
-  return [...out.values()];
-}
-
 const describeEnd = (j: JobResult): string | null => {
   if (j.timedOut) return `timed out after ${Math.round(j.ms / 1000)} s (its process group was killed)`;
   if (j.signal) return `killed by ${j.signal}`;
@@ -55,7 +44,7 @@ export function judge(suite: Suite, host: string, arch: Arch, j: JobResult): { r
   }
   if (end) v(suite.name, false, `${suite.name} on ${host}: ${end}; log ${j.log}${tail(j)}`);
   else v(suite.name, true, `${suite.name} on ${host}: exit 0, ${raw.length} record(s)`);
-  const merged = mergeRecords(raw);
+  const merged: RunnerRecord[] = raw;
   const records: GateRecord[] = merged.map(r => ({
     key: `${prefix}/${r.key}`,
     runnerKey: r.key,

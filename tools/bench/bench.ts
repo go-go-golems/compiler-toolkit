@@ -4,7 +4,7 @@
 //   node tools/bench/bench.ts run    [selection] [options]  build (unless --no-build), run, write FILE.json/.md/.csv
 //   node tools/bench/bench.ts check  [selection]            each build once, one call, results against the baseline's:
 //                                                           the correctness gate (tools/gate); nothing timed;
-//                                                           --json FILE writes one record per build (ctk-records/1)
+//                                                           --list-items prints its items and runs nothing
 //   node tools/bench/bench.ts report FILE.json… [--baseline B] [--md FILE] [--csv FILE]
 //                                                           the tables of results files; several: their rounds together
 // selection:
@@ -20,6 +20,11 @@
 //   --baseline B (default clang)  --label L  --out FILE.json (default WORK/results/<date>-<host>[-L].json)
 //   --div D (p4model: n = P4 n / D, default 8)  --jobs J (p4model worker processes, default 4)  --offline
 //
+// check's items (tools/gate and gated, the job contract of apps/wasm's items.ts) are its cells, `<build>/<kernel>`
+// (`ours/fib`; `<build>@<engine>/…` off the host, `<build>/<project>/<program>` for a program), keyed by the build as
+// the gate's records are; GATED_ITEMS checks only those (the baseline's cells run too, for their checksums),
+// GATED_RESULTS gets a line per cell as it is judged.
+//
 // A round runs every cell once, workload by workload and build after build, so that drift touches every build alike;
 // a cell's statistics are over its rounds. Timed runs belong on uu, under tools/uu/timed.sh (tools/bench/uu.sh does
 // it all); a run records the clock and the interference of each round when timed.sh's environment says so.
@@ -34,6 +39,7 @@ import type { Extra } from './kernels.ts';
 import { PROGRAM_BUILDS, buildPrograms, listPrograms, runProgram } from './programs.ts';
 import type { Program } from './programs.ts';
 import { SCHEMA, combine, machineInfo, renderCsv, renderMarkdown, withSummary } from './results.ts';
+import { Items, printItems } from '@go-go-golems/ctk-wasm/items';
 import type { Cell, Results, Round } from './results.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -62,15 +68,17 @@ export interface Options {
   files: string[];
   md: string | null;
   csv: string | null;
-  /** check: the records for tools/gate */
-  json: string | null;
+  /** check: the cells asked for, and where their lines go (GATED_ITEMS, GATED_RESULTS); null: every cell, no lines */
+  items: Items | null;
+  /** check: print the items and stop */
+  listItems: boolean;
 }
 
 export function parseArgs(argv: readonly string[]): Options {
   const o: Options = {
     cmd: argv[0] ?? '', kernels: [], programs: null, builds: null, engines: ['host'], extras: [], work: join(HERE, 'out'),
     rounds: 3, calls: 9, warmup: 1, baseline: 'clang', label: '', out: null, build: true, div: 8, jobs: 4, offline: false,
-    files: [], md: null, csv: null, json: null,
+    files: [], md: null, csv: null, items: null, listItems: false,
   };
   let workloads = ['kernels'];
   const int = (v: string | undefined, f: string, min: number) => {
@@ -102,7 +110,7 @@ export function parseArgs(argv: readonly string[]): Options {
       case '--out': o.out = resolve(takes() ?? ''); break;
       case '--md': o.md = resolve(takes() ?? ''); break;
       case '--csv': o.csv = resolve(takes() ?? ''); break;
-      case '--json': o.json = resolve(takes() ?? ''); break;
+      case '--list-items': o.listItems = true; break;
       case '--div': o.div = int(takes(), a, 1); break;
       case '--jobs': o.jobs = int(takes(), a, 1); break;
       case '--no-build': o.build = false; break;
@@ -199,6 +207,21 @@ interface Work {
   detail?: Cell['detail'];
 }
 
+/** a check's record key of a build on an engine, and the item of a cell */
+export const cellKey = (build: string, engine: string): string => `${build}${engine === 'host' ? '' : `@${engine}`}`;
+export const cellItem = (build: string, engine: string, workload: string): string => `${cellKey(build, engine)}/${workload.replace(/^kernel\//, '')}`;
+
+/** check's items: every kernel build × kernel, every program build × program asked for, on each engine */
+export function checkItems(o: Options): string[] {
+  const kb = o.kernels.length ? kernelBuilds(o) : [];
+  const progs = o.programs === null ? [] : listPrograms().filter(w => !o.programs!.length || o.programs!.some(p => w === p || w.startsWith(`${p}/`)));
+  const pb = progs.length ? programBuilds(o) : [];
+  return o.engines.flatMap(e => [
+    ...o.kernels.flatMap(k => kb.filter(b => e === 'host' || KERNEL_BUILDS[b]?.module).map(b => cellItem(b, e, `kernel/${k}`))),
+    ...(e === 'host' ? progs.flatMap(w => pb.map(b => cellItem(b, e, w))) : []),
+  ]);
+}
+
 /** p4model cells in worker processes, `jobs` at a time (deterministic: one run each) */
 async function p4model(o: Options, builds: string[]): Promise<Work[]> {
   const items = o.kernels.flatMap(k => builds.filter(b => KERNEL_BUILDS[b]?.module).map(b => ({ k, b })));
@@ -266,6 +289,27 @@ export async function runAll(o: Options, { kb, pb, tools, progs }: Built): Promi
     if (!w) work.push((w = { workload, build, engine, unit, n, samples: [], checksums: [] }));
     return w;
   };
+  const items = o.items ?? new Items();
+  const wants = (build: string, engine: string, workload: string) => items.wants(cellItem(build, engine, workload));
+  // expected results: a kernel's baseline checksum on the host, the native P4-size checksum on the model, a pass
+  const judgeCell = (w: Work): Cell => {
+    const base = work.find(x => x.workload === w.workload && x.engine === 'host' && x.build === o.baseline);
+    const expected = w.expected ?? (w.workload.startsWith('kernel/') ? (base?.checksums[0] ?? null) : 'pass');
+    const checksum = w.checksums[0] ?? null;
+    const consistent = w.checksums.every(c => c === checksum);
+    const ok = !w.error && checksum !== null && consistent && (expected === null || checksum === expected);
+    return withSummary({
+      workload: w.workload, build: w.build, engine: w.engine, unit: w.unit, n: w.n, samples: w.samples, checksum, expected, ok,
+      ...(w.error ? { error: w.error } : !consistent ? { error: `results differ between rounds: ${[...new Set(w.checksums)].join(', ')}` } : {}),
+      ...(w.detail ? { detail: w.detail } : {}),
+    });
+  };
+  /** a check's line for a judged cell (once: Items keeps the first) */
+  const emit = (c: Cell) => {
+    if (o.cmd !== 'check') return;
+    const ms = c.unit === 'ns' ? c.samples.reduce((a, b) => a + b, 0) / 1e6 : 0;
+    items.record({ item: cellItem(c.build, c.engine, c.workload), key: cellKey(c.build, c.engine), outcome: c.ok ? 'pass' : 'fail', ms, ...(c.ok ? {} : { error: c.error ?? `${c.checksum}, expected ${c.expected}` }) });
+  };
   const rounds: Round[] = [];
   if (host && (o.kernels.length || progs.length))
     for (let r = 1; r <= o.rounds; r++) {
@@ -276,6 +320,7 @@ export async function runAll(o: Options, { kb, pb, tools, progs }: Built): Promi
       for (const k of o.kernels) {
         const n = KERNELS.find(x => x.name === k)!.n;
         for (const b of kb) {
+          if (b !== o.baseline && !wants(b, 'host', `kernel/${k}`)) continue;
           const w = cell(`kernel/${k}`, b, 'host', 'ns', n);
           if (w.error) continue;
           try {
@@ -289,9 +334,12 @@ export async function runAll(o: Options, { kb, pb, tools, progs }: Built): Promi
             log(`${k} ${b}: ${w.error}`);
           }
         }
+        // the kernel's cells are judged once its last round ran (the baseline's first)
+        if (r === o.rounds) for (const w of work.filter(x => x.workload === `kernel/${k}` && x.engine === 'host')) emit(judgeCell(w));
       }
       for (const P of progs)
         for (const b of pb) {
+          if (b !== o.baseline && !wants(b, 'host', P.workload)) continue;
           const w = cell(P.workload, b, 'host', 'ns', null);
           if (w.error) continue;
           const res = await runProgram(o.work, P, b);
@@ -309,19 +357,8 @@ export async function runAll(o: Options, { kb, pb, tools, progs }: Built): Promi
       rounds.push({ round: r, started: new Date(t0).toISOString(), seconds: Math.round((Date.now() - t0) / 100) / 10, clock_mhz, interference });
     }
   if (o.engines.includes('p4model') && o.kernels.length) work.push(...(await p4model(o, kb)));
-  // expected results: a kernel's baseline checksum on the host, the native P4-size checksum on the model, a pass
-  const cells: Cell[] = work.map(w => {
-    const base = work.find(x => x.workload === w.workload && x.engine === 'host' && x.build === o.baseline);
-    const expected = w.expected ?? (w.workload.startsWith('kernel/') ? (base?.checksums[0] ?? null) : 'pass');
-    const checksum = w.checksums[0] ?? null;
-    const consistent = w.checksums.every(c => c === checksum);
-    const ok = !w.error && checksum !== null && consistent && (expected === null || checksum === expected);
-    return withSummary({
-      workload: w.workload, build: w.build, engine: w.engine, unit: w.unit, n: w.n, samples: w.samples, checksum, expected, ok,
-      ...(w.error ? { error: w.error } : !consistent ? { error: `results differ between rounds: ${[...new Set(w.checksums)].join(', ')}` } : {}),
-      ...(w.detail ? { detail: w.detail } : {}),
-    });
-  });
+  const cells: Cell[] = work.map(judgeCell);
+  for (const c of cells) emit(c);
   machine.loadavg_end = loadavg().map(x => Math.round(x * 100) / 100);
   return {
     schema: SCHEMA,
@@ -351,20 +388,6 @@ function write(o: Options, r: Results): void {
   log(`wrote ${json} (and .md, .csv)`);
 }
 
-/** a check's records for tools/gate (schema ctk-records/1): per build and engine, the cells equal to the expected result and the others */
-export function checkRecords(r: Results): { schema: 'ctk-records/1'; runner: string; records: { key: string; passed: number; failed: number; skipped: number; detail: Record<string, unknown> }[] } {
-  const keys = [...new Set(r.cells.map(c => `${c.build}${c.engine === 'host' ? '' : `@${c.engine}`}`))];
-  return {
-    schema: 'ctk-records/1',
-    runner: 'bench check',
-    records: keys.map(key => {
-      const cells = r.cells.filter(c => `${c.build}${c.engine === 'host' ? '' : `@${c.engine}`}` === key);
-      const bad = cells.filter(c => !c.ok);
-      return { key, passed: cells.length - bad.length, failed: bad.length, skipped: 0, detail: { wrong: bad.map(c => `${c.workload}: ${c.error ?? `${c.checksum}, expected ${c.expected}`}`) } };
-    }),
-  };
-}
-
 async function main(argv: readonly string[]): Promise<number> {
   if (argv[0] === 'p4model-worker') {
     const [, work, build, k, div] = argv;
@@ -372,6 +395,20 @@ async function main(argv: readonly string[]): Promise<number> {
     return 0;
   }
   const o = parseArgs(argv);
+  if (o.cmd === 'check' && o.listItems) {
+    printItems(checkItems(o));
+    return 0;
+  }
+  if (o.cmd === 'check') {
+    o.items = Items.fromEnv();
+    o.items.unknown(checkItems(o), i => i.split('/')[0]!);
+    // only what the items ask for is built and run (and the baseline, whose checksums the others are judged by)
+    if (o.items.wanted) {
+      const wanted = [...o.items.wanted];
+      o.kernels = o.kernels.filter(k => wanted.some(i => i.endsWith(`/${k}`)));
+      o.builds = [...new Set(wanted.map(i => i.split('/')[0]!.split('@')[0]!))];
+    }
+  }
   switch (o.cmd) {
     case 'build':
       await buildAll(o);
@@ -384,7 +421,6 @@ async function main(argv: readonly string[]): Promise<number> {
       if (o.cmd === 'check') {
         for (const c of bad) log(`WRONG: ${c.workload} ${c.build} ${c.engine}: ${c.error ?? `${c.checksum}, expected ${c.expected}`}`);
         log(`check: ${r.cells.length - bad.length} of ${r.cells.length} cells equal ${o.baseline}'s results (${r.config.workloads.length} workloads × ${r.config.builds.length} builds)`);
-        if (o.json) writeFileSync(o.json, JSON.stringify(checkRecords(r), null, 1));
       } else process.stdout.write(renderMarkdown(r));
       return bad.length ? 1 : 0;
     }

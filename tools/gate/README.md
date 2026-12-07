@@ -44,12 +44,37 @@ program with undefined behaviour stops with a `UBError`; torture's `KNOWN_UB` li
 emulator runs RV32 code before it reaches the ESP32-P4. Ask for them when a change touches those: mid's facts or
 interpreter, RV32 lowering, or a release.
 
-## Records and verdicts
+## Items, records and verdicts
 
-Every runner writes **records** (`records.ts`, schema `ctk-records/1`): one per measured thing, `{ key, passed,
-failed, skipped, detail }`, into the file the gate names with `--json` (spec, corpus, bench, real-world runners) or,
-for `npm test`, through the `node:test` reporter `reporter.ts`, which the gate adds through `NODE_OPTIONS` and which
-appends one record per `node --test` run, keyed by its checks mode. The gate never reads a count out of a log.
+Every runner reports **per item**, under the job contract gated uses too (CTK-029 §6.2; `apps/wasm/src/items.ts`
+implements it for the runners, `records.ts` reads it):
+
+- **Input:** `GATED_ITEMS`, a file with one item name per line: the job runs those items only. Unset (as the gate
+  runs them), it runs everything.
+- **Output:** one JSON line per finished item appended to `GATED_RESULTS`, schema `ctk-records/2`:
+  `{"schema":"ctk-records/2","item":"v1/address","key":"v1","outcome":"pass","ms":412,"passed":95,"failed":0,"skipped":1}`.
+  `key` is the record key it counts toward; `outcome` is `pass`, `fail`, `timeout`, `error`, `not-run` or `skip` (the
+  item does not apply here); `passed`/`failed`/`skipped` are given when an item has several (a spec script's
+  assertions), else the outcome's (pass 1 passed; fail, timeout, error 1 failed; skip 1 skipped; not-run nothing);
+  `error` has a failure's first lines. Results come from that file, never from output: a job stopped midway keeps
+  what it finished, and a line cut short by the stop is left out.
+- **Listing:** a suite's `list` (`suites.ts`) is its runner's `--list-items`, which prints the items, one per line, and
+  runs nothing; `items.ts` runs it (`listItems(suite)`, or `node tools/gate/items.ts SUITE…`). A suite without one is a
+  single item, run whole.
+
+| runner | items | example |
+|---|---|---|
+| spec (`apps/wasm/src/spec/main.ts`) | scripts, by suite | `v1/address` (key `v1`) |
+| corpora (`apps/c/corpus`) | programs, by engine; torture's known-UB entries too | `native/00040`, `interp/known-ub/loop-3b` |
+| wasi-libc's tests (`apps/c/libc/test.ts`) | tests, by engine | `native/libc_test_functional_argv.wasm` |
+| real-world harness (`apps/c/realworld`) | (project, program, run), by engine, `ref` included | `zlib/native/example/run` (key `zlib/native`) |
+| bench check (`tools/bench`) | (build, kernel) | `ours/fib` (key `ours`) |
+| package tests (`reporter.ts`) | test files, by checks mode; **no lister**: `npm test` runs them all | `checks-on/test/opt.test.ts` |
+| type-checks, `gb/*` | none: one record `ok` from the exit status | |
+
+The gate sums a job's lines per key into **records** (`{ key, passed, failed, skipped, detail }`, the detail naming
+the items that did not pass), which its expectations are about. For `npm test` the lines come from the `node:test`
+reporter `reporter.ts`, which the gate adds through `NODE_OPTIONS`. The gate never reads a count out of a log.
 
 A suite on a host **fails** (`verdict.ts`) when its job exits non-zero, is killed or times out, or could not start;
 when it wrote no records (it crashed, or its data was missing), whatever its exit status; when an expected key has no
@@ -91,7 +116,7 @@ never counted as passes.
    data directories under `$CTK_THIRD_PARTY`. A failed step fails the jobs that need it, with its message.
 7. **The jobs** (`schedule.ts`, `proc.ts`): packed into the host's budget, longest first; a later job starts early
    only when it cannot delay the first waiting one (EASY backfilling). Each runs in a process group of its own with
-   its timeout (killed as a group: SIGTERM, then SIGKILL), its output in `logs/`, its records in `records/`, its
+   its timeout (killed as a group: SIGTERM, then SIGKILL), its output in `logs/`, its item lines in `records/`, its
    temporary files in the run's `tmp/`.
 8. **The end**: the copy, `work/` and `tmp/` are removed (`--keep` keeps them); logs and records come back to
    `tools/gate/out/runs/<id>/<host>/`; run directories older than 3 days are removed from the host.

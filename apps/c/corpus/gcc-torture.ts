@@ -23,18 +23,21 @@
 // `counted` line (passes + listed tests that raised UBError, and the stale entries) is what the gates compare.
 //
 //   node --conditions=ctk-source --stack-size=4000 <this file> [--engines interp,native,rv32emu,v8] [--jobs 4] [--dir DIR]
-//        [--work DIR] [--out FILE.json] [--json RECORDS.json] [--compile-only] [--list KIND] [names…]
+//        [--work DIR] [--out FILE.json] [--compile-only] [--list KIND] [--list-items] [names…]
 //
-// --json writes one record per engine for tools/gate (schema ctk-records/1): passed (the engine's `counted`: passes
-// plus listed tests that raised UBError), failed (every other outcome of the tests for this target, compile errors and
-// stale entries included), skipped (the tests not for this target), the outcomes by kind; and, on an engine with
-// listed tests, `<engine>/known-ub`: passed the listed tests that raised UBError, failed the stale entries.
+// For tools/gate (and gated), the job contract of apps/wasm's items.ts: an item is a test on an engine,
+// `<engine>/<test>` keyed by the engine, a pass when it passes or is listed and raised UBError there (the engine's
+// `counted`), a failure otherwise (compile errors and stale entries included); a test not for this target is a `skip`
+// line (never listed). A listed test is also the item `<engine>/known-ub/<test>`, keyed `<engine>/known-ub`: a pass
+// when it raised UBError, a failure when the entry is stale. GATED_ITEMS runs only the tests those items name (each
+// compiled once for every engine), GATED_RESULTS gets the lines as the runs end; --list-items prints the items.
 
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { compileAll, outcomeOf, runEngine, tally, THIRD_PARTY } from './corpus.ts';
-import type { Engine, Outcome, Program } from './corpus.ts';
+import { Items, printItems } from '@go-go-golems/ctk-wasm/items';
+import { compileAll, itemOutcome, outcomeOf, runEngine, tally, THIRD_PARTY } from './corpus.ts';
+import type { Compiled, Engine, Outcome, Program, RunResult } from './corpus.ts';
 
 const argv = process.argv.slice(2);
 const opt = (f: string, d: string) => (argv.includes(f) ? argv[argv.indexOf(f) + 1] : d);
@@ -44,8 +47,7 @@ const out = opt('--out', join(work, 'results.json'));
 const jobs = Math.min(4, Number(opt('--jobs', '4')));
 // native only unless asked for (the user, 2026-12-07); KNOWN_UB's tests raise UBError on the interpreter alone
 const engines = (argv.includes('--compile-only') ? '' : opt('--engines', 'native')).split(',').filter(Boolean) as Engine[];
-const json = opt('--json', '');
-const valued = new Set(['--dir', '--work', '--out', '--jobs', '--engines', '--list', '--json']);
+const valued = new Set(['--dir', '--work', '--out', '--jobs', '--engines', '--list']);
 const names = argv.filter((a, i) => !a.startsWith('--') && !valued.has(argv[i - 1]));
 
 // ------------------------------------------------------------------ known undefined behaviour
@@ -187,16 +189,32 @@ function plan(text: string): Plan {
 let files = readdirSync(dir).filter(f => f.endsWith('.c')).sort();
 if (names.length) files = files.filter(f => names.some(n => f.startsWith(n)));
 const plans = new Map<string, Plan>();
-const progs: Program[] = [];
+const applicable: Program[] = [];
 const skipped: Record<string, string> = {};
 for (const f of files) {
   const name = f.replace(/\.c$/, '');
   const p = plan(readFileSync(join(dir, f), 'latin1'));
   plans.set(name, p);
   if (p.skip) skipped[name] = p.skip;
-  else progs.push({ name, file: join(dir, f), defines: p.defines, wrapv: p.wrapv });
+  else applicable.push({ name, file: join(dir, f), defines: p.defines, wrapv: p.wrapv });
 }
-console.error(`${files.length} tests, ${progs.length} for this target; compiling`);
+const listed = (name: string, engine: Engine) => !!KNOWN_UB[name]?.engines.includes(engine);
+/** an engine's items of a test: the run, and the known-UB entry of a listed one */
+const itemsOf = (engine: Engine, name: string) => [`${engine}/${name}`, ...(listed(name, engine) ? [`${engine}/known-ub/${name}`] : [])];
+if (argv.includes('--list-items')) {
+  printItems(engines.flatMap(e => applicable.flatMap(p => itemsOf(e, p.name))));
+  process.exit(0);
+}
+const items = Items.fromEnv();
+items.unknown(
+  [...engines.flatMap(e => applicable.flatMap(p => itemsOf(e, p.name))), ...engines.flatMap(e => Object.keys(skipped).map(n => `${e}/${n}`))],
+  i => (i.includes('/known-ub/') ? i.split('/').slice(0, 2).join('/') : i.split('/')[0]!),
+);
+const wants = (engine: Engine, name: string) => itemsOf(engine, name).some(i => items.wants(i));
+const progs = applicable.filter(p => engines.some(e => wants(e, p.name)));
+// the tests not for this target: skipped, on every engine
+for (const e of engines) for (const [n, why] of Object.entries(skipped)) items.record({ item: `${e}/${n}`, key: e, outcome: 'skip', ms: 0, error: `not for this target: ${why}` });
+console.error(`${files.length} tests, ${applicable.length} for this target; compiling ${progs.length}`);
 const mods = compileAll(progs, work, { stackSize: 1 << 20, progress: n => n % 200 === 0 && n && process.stderr.write(`  compiled ${n}/${progs.length}\n`) });
 
 /** compile errors by cause */
@@ -210,19 +228,38 @@ function compileKind(msg: string): Outcome {
 const results: Record<string, Record<string, Outcome>> = {};
 for (const m of mods) results[m.name] = { compile: m.error === null ? { kind: 'pass', detail: '' } : compileKind(m.error) };
 
+/** a run judged: a pass exits with 0 */
+function judge(m: Compiled, r: RunResult | null): Outcome {
+  let o = m.error !== null ? results[m.name].compile : outcomeOf(m, r);
+  if (o?.kind === 'trap' && o.detail === 'wasm trap: unreachable') o = { kind: 'abort', detail: o.detail };
+  if (o) return o;
+  if (r!.code === 0) return { kind: 'pass', detail: '' };
+  if (r!.code === 134) return { kind: 'abort', detail: (r!.stdout + r!.stderr).split('\n')[0] };
+  return { kind: 'wrong exit code', detail: `exit ${r!.code} ${(r!.stdout + r!.stderr).split('\n')[0]}` };
+}
+
 for (const engine of engines) {
   console.error(`running on ${engine}`);
-  const runs = await runEngine(engine, mods, name => [name], { jobs, work, timeout: { interp: 60000, native: 20000, rv32emu: 60000, v8: 30000 } });
-  mods.forEach((m, i) => {
-    const r = runs[i];
-    let o = m.error !== null ? results[m.name].compile : outcomeOf(m, r);
-    if (o?.kind === 'trap' && o.detail === 'wasm trap: unreachable') o = { kind: 'abort', detail: o.detail };
-    if (!o) {
-      if (r!.code === 0) o = { kind: 'pass', detail: '' };
-      else if (r!.code === 134) o = { kind: 'abort', detail: (r!.stdout + r!.stderr).split('\n')[0] };
-      else o = { kind: 'wrong exit code', detail: `exit ${r!.code} ${(r!.stdout + r!.stderr).split('\n')[0]}` };
-    }
-    results[m.name][engine] = o;
+  const mine = mods.filter(m => wants(engine, m.name));
+  await runEngine(engine, mine, name => [name], {
+    jobs,
+    work,
+    timeout: { interp: 60000, native: 20000, rv32emu: 60000, v8: 30000 },
+    onResult: (m, r, ms) => {
+      const o = judge(m, r);
+      results[m.name][engine] = o;
+      const why = `${o.kind}${o.detail ? `: ${o.detail}` : ''}`;
+      if (listed(m.name, engine)) {
+        // counted when it raised UBError there; stale otherwise, in both of its items
+        const ub = o.kind === 'undefined behaviour';
+        const stale = ub ? {} : { error: `STALE: listed as undefined behaviour on ${engine}, but ${why}` };
+        items.record({ item: `${engine}/${m.name}`, key: engine, outcome: ub ? 'pass' : 'fail', ms, ...stale });
+        items.record({ item: `${engine}/known-ub/${m.name}`, key: `${engine}/known-ub`, outcome: ub ? 'pass' : 'fail', ms, ...stale });
+      } else {
+        const outcome = itemOutcome(o);
+        items.record({ item: `${engine}/${m.name}`, key: engine, outcome, ms, ...(outcome === 'pass' ? {} : { error: why }) });
+      }
+    },
   });
 }
 
@@ -232,6 +269,7 @@ for (const engine of engines) {
   const c = { passes: 0, knownUB: [] as string[], stale: [] as string[], counted: 0 };
   for (const m of mods) {
     const o = results[m.name][engine];
+    if (!o) continue; // not asked for on this engine
     const listed = KNOWN_UB[m.name]?.engines.includes(engine);
     if (listed && o.kind === 'undefined behaviour') c.knownUB.push(m.name);
     else if (listed) c.stale.push(m.name);
@@ -251,12 +289,13 @@ const compileOutcomes = mods.map(m => results[m.name].compile);
 console.log(`\ncompile: ${compileOutcomes.filter(o => o.kind === 'pass').length} compiled  ${JSON.stringify(tally(compileOutcomes.map(o => ({ kind: cause(o) as Outcome['kind'], detail: '' }))))}`);
 const list = opt('--list', '');
 for (const engine of engines) {
-  const os = mods.map(m => results[m.name][engine]);
+  const os = mods.map(m => results[m.name][engine]).filter(o => o);
   console.log(`\n${engine}: ${os.filter(o => o.kind === 'pass').length} pass  ${JSON.stringify(tally(os.map(o => ({ kind: cause(o) as Outcome['kind'], detail: '' }))))}`);
   const c = counted[engine];
   console.log(`counted ${engine}: ${c.counted} stale ${c.stale.length} (${c.passes} pass + ${c.knownUB.length} listed undefined behaviour)`);
   for (const m of mods) {
     const o = results[m.name][engine];
+    if (!o) continue;
     const listed = KNOWN_UB[m.name]?.engines.includes(engine);
     if (listed && o.kind === 'undefined behaviour') console.log(`  ${m.name}  undefined behaviour (listed: ${KNOWN_UB[m.name].evidence.slice(0, 120)}): ${o.detail.slice(0, 100)}`);
     else if (listed) console.log(`  ${m.name}  STALE: listed as undefined behaviour on ${engine}, but ${o.kind}${o.detail ? `: ${o.detail.slice(0, 120)}` : ''}`);
@@ -269,16 +308,4 @@ if (list || !engines.length) {
     const o = results[m.name].compile;
     if (o.kind !== 'pass' && (!list || o.detail.startsWith(list))) console.log(`  ${m.name}  ${o.detail.slice(0, 200)}`);
   }
-}
-if (json) {
-  const records = engines.map(engine => {
-    const outcomes = mods.map(m => results[m.name][engine]);
-    const c = counted[engine];
-    const detail = { ...tally(outcomes.map(o => ({ kind: cause(o) as Outcome['kind'], detail: '' }))), 'listed undefined behaviour': c.knownUB.length, stale: c.stale.length };
-    const main = { key: engine, passed: c.counted, failed: outcomes.length - c.counted, skipped: Object.keys(skipped).length, detail };
-    // the listed tests that raised UBError, and the stale entries: the gate expects every listed one
-    const listed = Object.values(KNOWN_UB).filter(k => k.engines.includes(engine)).length;
-    return listed ? [main, { key: `${engine}/known-ub`, passed: c.knownUB.length, failed: c.stale.length, skipped: 0, detail: { stale: c.stale } }] : [main];
-  }).flat();
-  writeFileSync(json, JSON.stringify({ schema: 'ctk-records/1', runner: 'gcc-torture', records }, null, 1));
 }

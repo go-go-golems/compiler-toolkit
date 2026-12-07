@@ -2,10 +2,10 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseRunnerRecords } from '../records.ts';
-import { checksMode, recordOf } from '../reporter.ts';
+import { parseItems, sumItems } from '../records.ts';
+import { checksMode, fileLines } from '../reporter.ts';
 import type { JobResult, Suite } from '../types.ts';
-import { judge, mergeRecords, minimum } from '../verdict.ts';
+import { judge, minimum } from '../verdict.ts';
 
 const suite = (over: Partial<Suite> = {}): Suite => ({
   name: 'spec/native',
@@ -37,19 +37,34 @@ const job = (over: Partial<JobResult> = {}): JobResult => ({
 });
 const bad = (s: Suite, j: JobResult, arch: 'x64' | 'arm64' = 'x64') => judge(s, 'uu', arch, j).verdicts.filter(v => !v.ok).map(v => v.message);
 
-test('records: one document, one per line, and what is not records', () => {
-  const doc = { schema: 'ctk-records/1', runner: 't', records: [{ key: 'a', passed: 1, failed: 0, skipped: 0 }] };
-  assert.deepEqual(parseRunnerRecords(JSON.stringify(doc), 'f'), [{ key: 'a', passed: 1, failed: 0, skipped: 0 }]);
-  const two = `${JSON.stringify(doc)}\n${JSON.stringify({ ...doc, records: [{ key: 'b', passed: 2, failed: 1, skipped: 0, detail: { x: 1 } }] })}\n`;
+const line = (o: object) => `${JSON.stringify({ schema: 'ctk-records/2', ms: 1, ...o })}\n`;
+
+test('item records: summed per key, counts from the outcome or the line, a cut last line left out', () => {
+  const text =
+    line({ item: 'v1/a', key: 'v1', outcome: 'pass', passed: 95, failed: 0, skipped: 3 }) +
+    line({ item: 'native/1', key: 'native', outcome: 'pass' }) +
+    line({ item: 'native/2', key: 'native', outcome: 'timeout', error: 'timeout\nmore' }) +
+    line({ item: 'native/3', key: 'native', outcome: 'skip' }) +
+    line({ item: 'native/4', key: 'native', outcome: 'not-run' }) +
+    line({ item: 'v1/b', key: 'v1', outcome: 'fail', passed: 5, failed: 2, error: 'x: wrong' }) +
+    '{"schema":"ctk-records/2","item":"native/5"'; // the job was stopped while writing it
+  const items = parseItems(text, 'f');
+  assert.equal(items.length, 6);
   assert.deepEqual(
-    parseRunnerRecords(two, 'f').map(r => r.key),
-    ['a', 'b'],
+    sumItems(items).map(r => [r.key, r.passed, r.failed, r.skipped, r.detail]),
+    [
+      ['v1', 100, 2, 3, { items: 2, failing: ['v1/b: fail: x: wrong'], notRun: [] }],
+      ['native', 1, 1, 1, { items: 4, failing: ['native/2: timeout: timeout'], notRun: ['native/4'] }],
+    ],
   );
-  assert.throws(() => parseRunnerRecords('', 'f'), /f: empty/);
-  assert.throws(() => parseRunnerRecords('{"schema":"other","records":[]}', 'f'), /not a ctk-records\/1 document/);
-  assert.throws(() => parseRunnerRecords('{"schema":"ctk-records/1","records":[{"key":"a","passed":"many"}]}', 'f'), /record a: passed is not a count/);
-  assert.throws(() => parseRunnerRecords('{"schema":"ctk-records/1","records":[{"passed":1}]}', 'f'), /record 0 has no key/);
-  assert.throws(() => parseRunnerRecords(`${JSON.stringify(doc)}\nnot json\n`, 'f'), /line 2 is not JSON/);
+  assert.deepEqual(parseItems('', 'f'), []);
+  assert.throws(() => parseItems('not json\n', 'f'), /f:1: not JSON/);
+  assert.throws(() => parseItems('{"schema":"ctk-records/1","records":[]}\n', 'f'), /f:1: not a ctk-records\/2 line/);
+  assert.throws(() => parseItems(line({ key: 'a', outcome: 'pass' }), 'f'), /f:1: no item/);
+  assert.throws(() => parseItems(line({ item: 'i', outcome: 'pass' }), 'f'), /item i has no key/);
+  assert.throws(() => parseItems(line({ item: 'i', key: 'a', outcome: 'ok' }), 'f'), /outcome "ok" is not one of/);
+  assert.throws(() => parseItems(line({ item: 'i', key: 'a', outcome: 'pass', passed: 'many' }), 'f'), /passed is not a count/);
+  assert.throws(() => parseItems(line({ item: 'i', key: 'a', outcome: 'pass' }).repeat(2), 'f'), /f:2: item i is reported twice/);
 });
 
 test('verdicts: expected counts reached, skips reported, a higher count passes with a hint', () => {
@@ -105,16 +120,6 @@ test('verdicts: minimums by architecture; a type-check reports through its exit 
   assert.deepEqual(bad(tc, job({ exit: 2, records: null })), ['typecheck/x on uu: exited 2; log /l.log', 'typecheck/x/ok on uu: 0 passed, expected at least 1; 1 failed']);
 });
 
-test('records of one key are summed (two node --test runs in one checks mode)', () => {
-  assert.deepEqual(
-    mergeRecords([
-      { key: 'a', passed: 1, failed: 0, skipped: 1 },
-      { key: 'a', passed: 2, failed: 1, skipped: 0 },
-    ]),
-    [{ key: 'a', passed: 3, failed: 1, skipped: 1 }],
-  );
-});
-
 test('reporter: counts as node counts (suites are not tests; skip, todo and cancel apart); the checks mode', async () => {
   async function* events() {
     const f = '/w/test/a.test.ts';
@@ -125,16 +130,31 @@ test('reporter: counts as node counts (suites are not tests; skip, todo and canc
     yield { type: 'test:fail', data: { file: '/w/test/b.test.ts', details: { type: 'test', error: { failureType: 'testCodeFailure' } } } };
     yield { type: 'test:fail', data: { file: '/w/test/b.test.ts', details: { type: 'test', error: { failureType: 'cancelledByParent' } } } };
   }
-  const r = await recordOf(events(), '/w', { TK_CHECKS: '1' });
-  assert.deepEqual([r.key, r.passed, r.failed, r.skipped], ['checks-on', 1, 2, 2]);
-  assert.deepEqual(r.detail.files, { 'test/a.test.ts': { passed: 1, failed: 0, skipped: 2 }, 'test/b.test.ts': { passed: 0, failed: 2, skipped: 0 } });
-  // node's own summary wins when there is one
+  // no file summaries (files that did not load): a line per file from its events, at the end
+  const r = await fileLines(events(), undefined, '/w', { TK_CHECKS: '1' });
+  assert.deepEqual(
+    r.map(l => [l.item, l.key, l.outcome, l.passed, l.failed, l.skipped]),
+    [
+      ['checks-on/test/a.test.ts', 'checks-on', 'pass', 1, 0, 2],
+      ['checks-on/test/b.test.ts', 'checks-on', 'fail', 0, 2, 0],
+    ],
+  );
+  // node's summary of a file wins, and its line comes as the file ends
   async function* withSummary() {
     yield* events();
-    yield { type: 'test:summary', data: { counts: { passed: 7, failed: 0, cancelled: 0, skipped: 1, todo: 0 } } };
+    yield { type: 'test:summary', data: { file: '/w/test/a.test.ts', counts: { passed: 7, failed: 0, cancelled: 0, skipped: 1, todo: 0 } } };
+    yield { type: 'test:summary', data: { counts: { passed: 7, failed: 2, cancelled: 0, skipped: 1, todo: 0 } } };
   }
-  const s = await recordOf(withSummary(), '/w', {});
-  assert.deepEqual([s.key, s.passed, s.failed, s.skipped], ['checks-off', 7, 0, 1]);
+  const seen: string[] = [];
+  const s = await fileLines(withSummary(), l => seen.push(l.item), '/w', {});
+  assert.deepEqual(
+    s.map(l => [l.item, l.passed, l.failed, l.skipped]),
+    [
+      ['checks-off/test/a.test.ts', 7, 0, 1],
+      ['checks-off/test/b.test.ts', 0, 2, 0],
+    ],
+  );
+  assert.deepEqual(seen, ['checks-off/test/a.test.ts', 'checks-off/test/b.test.ts']);
   for (const [v, mode] of [['0', 'checks-off'], ['false', 'checks-off'], ['', 'checks-off'], ['1', 'checks-on'], ['yes', 'checks-on']] as const)
     assert.equal(checksMode({ TK_CHECKS: v }), mode);
 });

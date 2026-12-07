@@ -1,8 +1,8 @@
 // fake-runner.ts — a runner that fails on purpose, for the gate's fault-injection tests (test/faults.test.ts):
 //
-//   node fake-runner.ts MODE RECORDS [PIDFILE]
+//   GATED_RESULTS=FILE node fake-runner.ts MODE [PIDFILE]
 //
-//   ok       writes records a and b, 5 passed each
+//   ok       writes items for keys a and b, 5 passed each
 //   fail     writes records a (5 passed) and b (4 passed, 1 failed), exits 1 as a runner with a failure does
 //   below    writes record a with 4 passed (its suite expects 5)
 //   die      throws before writing anything (exit 1)
@@ -16,9 +16,18 @@
 import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 
-const [mode, records, pidfile] = process.argv.slice(2);
-const write = (rs: { key: string; passed: number; failed: number; skipped: number }[]) =>
-  writeFileSync(records!, JSON.stringify({ schema: 'ctk-records/1', runner: 'fake', records: rs }));
+const [mode, pidfile] = process.argv.slice(2);
+const records = process.env['GATED_RESULTS']!;
+/** a key's counts as item lines: one per pass, failure and skip */
+const write = (rs: { key: string; passed: number; failed: number; skipped: number }[]) => {
+  const line = (key: string, i: number, outcome: string) => JSON.stringify({ schema: 'ctk-records/2', item: `${key}/${outcome}-${i}`, key, outcome, ms: 1 });
+  const lines = rs.flatMap(r => [
+    ...Array.from({ length: r.passed }, (_, i) => line(r.key, i, 'pass')),
+    ...Array.from({ length: r.failed }, (_, i) => line(r.key, i, 'fail')),
+    ...Array.from({ length: r.skipped }, (_, i) => line(r.key, i, 'skip')),
+  ]);
+  writeFileSync(records, lines.map(l => `${l}\n`).join(''));
+};
 
 switch (mode) {
   case 'ok':
@@ -43,7 +52,7 @@ switch (mode) {
   case 'silent':
     break;
   case 'garbage':
-    writeFileSync(records!, '{"schema":"ctk-records/1","records":[{"key":"a","passed":"many"}]}');
+    writeFileSync(records, '{"schema":"ctk-records/2","item":"a/1","key":"a","outcome":"pass","ms":1,"passed":"many"}\n');
     break;
   case 'nodata':
     throw new Error('no spec test data in /nowhere/v1: run `npm run spec:fetch -w apps/wasm` (or set CTK_SPEC_DIR)');

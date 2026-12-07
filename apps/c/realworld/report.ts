@@ -60,29 +60,6 @@ function tally(pr: ProjectResult, engine: Engine | 'ref'): { pass: number; total
   return t;
 }
 
-/** the campaign as records for tools/gate (schema ctk-records/1): one per project and engine (`ref` included), its
- * runs passed and failed (a build failure counts once per run), the classes of the failures; the ladder's coverage */
-export function records(res: Results): { schema: 'ctk-records/1'; runner: string; records: { key: string; passed: number; failed: number; skipped: number; detail: Record<string, unknown> }[] } {
-  const cols: (Engine | 'ref')[] = [...res.engines, ...(res.reference ? (['ref'] as const) : [])];
-  return {
-    schema: 'ctk-records/1',
-    runner: 'realworld',
-    records: res.projects.flatMap(pr =>
-      cols.map(e => {
-        const t = tally(pr, e);
-        const built = pr.programs.filter(p => p.ctkc.ok).length;
-        return {
-          key: `${pr.manifest.name}/${e}`,
-          passed: t.pass,
-          failed: pr.fetchError ? Math.max(1, t.total - t.pass) : t.total - t.pass,
-          skipped: 0,
-          detail: { classes: t.classes, programs: pr.programs.length, built, lines: pr.programs.reduce((n, p) => n + (p.ctkc.lines ?? 0), 0), ...(pr.fetchError ? { fetchError: pr.fetchError } : {}) },
-        };
-      }),
-    ),
-  };
-}
-
 export function report(res: Results): string {
   const cols: (Engine | 'ref')[] = [...res.engines, ...(res.reference ? (['ref'] as const) : [])];
   const L: string[] = [];

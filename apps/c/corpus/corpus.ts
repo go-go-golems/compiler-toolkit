@@ -212,6 +212,8 @@ export interface EngineOptions {
   jobs: number;
   timeout: Record<Engine, number>;
   work: string;
+  /** each program's run as it ends (null: it did not compile), with its time: a runner's item line (apps/wasm items.ts) */
+  onResult?: (m: Compiled, r: RunResult | null, ms: number) => void;
 }
 
 /** run every compiled module on `engine` (programs that did not compile get null) */
@@ -221,18 +223,24 @@ export async function runEngine(engine: Engine, mods: Compiled[], argv0: (name: 
   const progress = (n: number) => {
     if (n % 50 === 0 || n === mods.length) process.stderr.write(`  ${engine}: ${n}/${mods.length}\n`);
   };
+  const timed = (f: (m: Compiled) => Promise<RunResult | null>) => async (m: Compiled) => {
+    const t0 = performance.now();
+    const r = await f(m);
+    o.onResult?.(m, r, performance.now() - t0);
+    return r;
+  };
   const self = fileURLToPath(import.meta.url);
   const node = [process.execPath, '--conditions=ctk-source', '--stack-size=4000', '--no-warnings', self] as const;
   if (engine === 'interp' || engine === 'rv32emu')
-    return pool(mods, o.jobs, m => (m.wasm ? run(node[0], [...node.slice(1), `--${engine}`, m.wasm, ...argv0(m.name)], t) : Promise.resolve(null)), progress);
+    return pool(mods, o.jobs, timed(m => (m.wasm ? run(node[0], [...node.slice(1), `--${engine}`, m.wasm, ...argv0(m.name)], t) : Promise.resolve(null))), progress);
   if (engine === 'v8')
-    return pool(mods, o.jobs, m => (m.wasm ? inFreshDir(o.work, dir => run(node[0], [...node.slice(1), '--v8', m.wasm!, dir, ...argv0(m.name)], t)) : Promise.resolve(null)), progress);
+    return pool(mods, o.jobs, timed(m => (m.wasm ? inFreshDir(o.work, dir => run(node[0], [...node.slice(1), '--v8', m.wasm!, dir, ...argv0(m.name)], t)) : Promise.resolve(null))), progress);
   // native: assembler text here (one at a time: it is this process's work), links and runs in the pool
   const host = buildWasiHost(NATIVE_OUT);
   return pool(
     mods,
     o.jobs,
-    async m => {
+    timed(async m => {
       if (!m.wasm) return null;
       const asm = m.wasm.replace(/\.mid$/, '.s');
       const so = m.wasm.replace(/\.mid$/, '.so');
@@ -244,7 +252,7 @@ export async function runEngine(engine: Engine, mods: Compiled[], argv0: (name: 
       const err = await execFileP(process.env['CC'] || 'cc', linkArgs(asm, so, NATIVE_OUT));
       if (err) return { code: null, signal: null, timedOut: false, stdout: '', stderr: `native link: ${err.split('\n')[0]}` };
       return inFreshDir(o.work, dir => run(host, ['--dir', dir, so, ...argv0(m.name)], t));
-    },
+    }),
     progress,
   );
 }
@@ -267,6 +275,11 @@ export function outcomeOf(m: Compiled, r: RunResult | null): Outcome | null {
   const ub = r.code === UB_EXIT ? /^UBError: .*$/m.exec(r.stderr) : null;
   if (ub) return { kind: 'undefined behaviour', detail: ub[0] };
   return null;
+}
+
+/** an outcome as an item's (apps/wasm items.ts): a pass, a timeout, an engine that could not run it, or a failure */
+export function itemOutcome(o: Outcome): 'pass' | 'fail' | 'timeout' | 'error' {
+  return o.kind === 'pass' ? 'pass' : o.kind === 'timeout' ? 'timeout' : o.kind === 'engine error' ? 'error' : 'fail';
 }
 
 /** counts of outcome kinds */

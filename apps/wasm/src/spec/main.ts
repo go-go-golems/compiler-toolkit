@@ -18,14 +18,17 @@
 //                                     console (apps/wasm/p4: the p4wasm firmware's runtime; take the board lease first)
 //   npm run spec -- --work DIR …      native builds in DIR (default apps/wasm/out/native): a run of its own, beside
 //                                     the tests and other runs that build there
-//   npm run spec -- --json FILE …     also write one record per suite for tools/gate (schema ctk-records/1): passed,
-//                                     failed, skipped (with the unsupported), and the failing scripts
+//   npm run spec -- --list-items …    print the items (`v1/address`: suite and script, those the words select), run nothing
+//
+// For tools/gate (and gated), the job contract of src/items.ts: GATED_ITEMS (a file of items) runs only those scripts;
+// GATED_RESULTS gets one line per script, keyed by its suite (`v1`, `v2`), with its assertions' counts: passed, failed,
+// and skipped (text-format modules and what the engine does not support).
 
 import { listScripts, outOfScope, runScript } from './runner.ts';
 import type { ScriptResult } from './runner.ts';
 import { runScriptNative } from './native.ts';
 import { buildHost, hostTarget } from '../native/build.ts';
-import { writeFileSync } from 'node:fs';
+import { Items, printItems } from '../items.ts';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { rv32Engine } from '../rv32/engine.ts';
@@ -48,21 +51,30 @@ const rv32board = argv.includes('--rv32-board');
 const port = rv32board ? openBoard() : null;
 const jobs = argv.includes('--jobs') ? Number(argv[argv.indexOf('--jobs') + 1]) : 4;
 const valued = (f: string) => (argv.includes(f) ? resolve(argv[argv.indexOf(f) + 1]) : null);
-const json = valued('--json');
-const words = argv.filter((a, i) => !a.startsWith('-') && !['--legalize', '--jobs', '--work', '--json'].includes(argv[i - 1]));
+const words = argv.filter((a, i) => !a.startsWith('-') && !['--legalize', '--jobs', '--work'].includes(argv[i - 1]));
 const work = valued('--work') ?? join(dirname(fileURLToPath(import.meta.url)), '../../out/native');
 /** where a build's shared objects go: x86-64's as before, AArch64's beside them */
 const buildDir = (checked: boolean) => join(work, `${target === 'a64' ? 'a64-' : ''}${roundtrip ? 'rt-' : ''}${checked ? 'checked' : 'plain'}`);
-const host = native ? buildHost(work) : '';
-const engine = argv.includes('--rv32') ? rv32Engine({ opt }) : {}; // --rv32: through RV32 legalization (RV32_STAGE=i64 … stops early)
 const suites = (words.filter(w => w === 'v1' || w === 'v2') as ('v1' | 'v2')[]).concat();
 const only = words.filter(w => w !== 'v1' && w !== 'v2');
 if (!suites.length) suites.push('v1', 'v2');
+/** a suite's scripts the words select, outside the scope or not */
+const selected = (suite: 'v1' | 'v2') => listScripts(suite).filter(s => !only.length || only.includes(s));
+if (argv.includes('--list-items')) {
+  printItems(suites.flatMap(suite => selected(suite).filter(s => !outOfScope(suite, s)).map(s => `${suite}/${s}`)));
+  process.exit(0);
+}
+const items = Items.fromEnv();
+items.unknown(
+  suites.flatMap(suite => selected(suite).map(s => `${suite}/${s}`)),
+  i => i.split('/')[0]!,
+);
+const host = native ? buildHost(work) : '';
+const engine = argv.includes('--rv32') ? rv32Engine({ opt }) : {}; // --rv32: through RV32 legalization (RV32_STAGE=i64 … stops early)
 
 let failedAny = false;
-const records: { key: string; passed: number; failed: number; skipped: number; detail: Record<string, unknown> }[] = [];
 for (const suite of suites) {
-  const scripts = listScripts(suite).filter(s => !only.length || only.includes(s));
+  const scripts = selected(suite).filter(s => items.wants(`${suite}/${s}`));
   const total = { passed: 0, failed: 0, skipped: 0, unsupported: 0, mismatches: 0 };
   const unsupported: string[] = [];
   const outside: string[] = [];
@@ -79,6 +91,7 @@ for (const suite of suites) {
     }
     const t0 = performance.now();
     let r: ScriptResult;
+    let crashed = false;
     try {
       r = native
         ? await runScriptNative(name, { suite, verbose, checked, work: buildDir(checked), libDir: work, host, jobs, verify, opt, target, roundtrip })
@@ -89,8 +102,19 @@ for (const suite of suites) {
             : runScript(name, { suite, verbose, legalize, roundtrip, ...engine });
     } catch (e) {
       r = { name, passed: 0, failed: 1, skipped: 0, unsupported: 0, mismatches: 0, failures: [`${name}: ${(e as Error).stack}`], notes: [] };
+      crashed = true;
     }
     const ms = Math.round(performance.now() - t0);
+    items.record({
+      item: `${suite}/${name}`,
+      key: suite,
+      outcome: crashed ? 'error' : r.failed ? 'fail' : 'pass',
+      ms,
+      passed: r.passed,
+      failed: r.failed,
+      skipped: r.skipped + r.unsupported,
+      ...(r.failed ? { error: crashed ? r.failures[0]! : r.failures.slice(0, 5).map(f => f.split('\n')[0]).join('\n') } : {}),
+    });
     console.log(
       `${name.padEnd(34)} ${String(r.passed).padStart(7)} ${String(r.failed).padStart(7)} ${String(r.skipped).padStart(7)} ${String(r.unsupported).padStart(7)} ${String(r.mismatches).padStart(5)} ${String(ms).padStart(7)}`,
     );
@@ -113,14 +137,6 @@ for (const suite of suites) {
   console.log(`${suite}: scripts failing: ${failing.length ? failing.join(' ') : 'none'}`);
   if (outside.length) console.log(`${suite}: scripts out of scope (${outside.length}): ${outside.join(' ')}`);
   if (total.failed) failedAny = true;
-  records.push({
-    key: suite,
-    passed: total.passed,
-    failed: total.failed,
-    skipped: total.skipped + total.unsupported,
-    detail: { skipped: total.skipped, unsupported: total.unsupported, mismatches: total.mismatches, failing, outOfScope: outside.length },
-  });
 }
 port?.close();
-if (json) writeFileSync(json, JSON.stringify({ schema: 'ctk-records/1', runner: 'spec', records }, null, 1));
 process.exitCode = failedAny ? 1 : 0;

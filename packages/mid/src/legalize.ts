@@ -109,18 +109,34 @@ export const legalizeMid = tk
       if (sp === undefined) throw new Error(`legalize-mid: ${f.name} has a frame, but the module no meta.stackPointer`);
       for (const e of enters) layoutFrame(f, e, sp);
     }
-    // an access to a static object at an index, `ptr.add(global.addr, x) {inbounds}`: the sum stays in the object, so
-    // it does not wrap, and the object's address joins the access's offset with x the address (Wasm's memarg, which
-    // the backends fold into the instruction)
+    // an access to a static object at an index, `ptr.add(global.addr, x) {inbounds}` (or a chain of such sums, a row
+    // and a column): every sum stays in the object, so x (the indices' sum) is in 0..size and does not wrap, and the
+    // object's address joins the access's offset with x the address (Wasm's memarg, which the backends fold into the
+    // instruction)
+    const chains: AnyValue[] = [];
     for (const u of f.values() as AnyValue[]) {
       if (!LOAD_KINDS.has(u.kind) && !STORE_KINDS.has(u.kind)) continue;
-      const p = u.args[0] as AnyValue;
-      if (p.kind !== 'ptr.add' || !p.attrs.inbounds || (p.args[0] as AnyValue).kind !== 'global.addr') continue;
-      const off = (u.attrs.offset as number) + ((p.args[0] as AnyValue).attrs.addr >>> 0);
+      let p = u.args[0] as AnyValue;
+      const idx: AnyValue[] = [];
+      while (p.kind === 'ptr.add' && p.attrs.inbounds) {
+        chains.push(p);
+        idx.push(p.args[1] as AnyValue);
+        p = p.args[0] as AnyValue;
+      }
+      if (p.kind !== 'global.addr' || !idx.length) continue;
+      const off = (u.attrs.offset as number) + (p.attrs.addr >>> 0);
       if (off > 0xffffffff) continue;
-      u.setArg(0, p.args[1]);
+      const b = f.builder(u) as AnyBuilder;
+      u.setArg(0, idx.reduceRight((sum: AnyValue | null, x) => (sum ? b['i32.add'](sum, x) : x), null)!);
       u.setAttr('offset', off);
-      if (!p.uses.length) p.erase();
+    }
+    for (let again = true; again; ) {
+      again = false;
+      for (const p of chains)
+        if (!p.erased && !p.uses.length) {
+          p.erase();
+          again = true;
+        }
     }
     for (const v of f.values() as AnyValue[]) {
       const k = v.kind,

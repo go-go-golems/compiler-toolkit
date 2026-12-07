@@ -99,6 +99,11 @@ const inFrame = (s: Sym): boolean => s.addrTaken || isVolatile(s.type);
 export interface Lowered extends MidProgram {
   /** symbol addresses, for listings */
   addresses: Map<Sym, number>;
+  /**
+   * the static objects (their `global.addr` symbol) whose address an initializer of static data holds: with the
+   * program's code, the only places such an address can come from (mid's optimizer, OptOptions.wholeProgram)
+   */
+  addressedInData: Set<string>;
   stackTop: number;
   dataEnd: number;
 }
@@ -214,6 +219,8 @@ class ProgramLower {
   declare strAddr: Map<StrLit, number>;
   /** each string literal's symbol name (`.str.N`) */
   declare strName: Map<StrLit, string>;
+  /** the objects whose address an initializer of static data holds (Lowered.addressedInData) */
+  declare addressedInData: Set<string>;
   declare reachedFuncs: SymSet;
   declare reachedVars: SymSet;
   declare reachedStrs: Set<StrLit>;
@@ -246,6 +253,7 @@ class ProgramLower {
     this.size = new SymMap(c);
     this.strAddr = new Map();
     this.strName = new Map();
+    this.addressedInData = new Set();
     this.reachedFuncs = new SymSet(c);
     this.reachedVars = new SymSet(c);
     this.reachedStrs = new Set();
@@ -525,13 +533,20 @@ class ProgramLower {
       names: new Map(names.map((n, i) => [i, n] as const)),
       customs: [],
     };
-    return { module, ir: this.ir, features: WASM2, addresses: this.addr, stackTop, dataEnd };
+    return { module, ir: this.ir, features: WASM2, addresses: this.addr, addressedInData: this.addressedInData, stackTop, dataEnd };
   }
 
   /** the value of an address constant */
   addrOf(c: ConstVal & { k: 'addr' }, pos: Pos): number {
-    if (c.str) return this.strAddr.get(c.str)! + c.offset;
+    if (c.str) {
+      this.addressedInData.add(this.strName.get(c.str)!);
+      return this.strAddr.get(c.str)! + c.offset;
+    }
     const s = c.sym!;
+    if (s.kind !== 'func') {
+      const k = this.canon(s);
+      this.addressedInData.add(`${k.name}.${k.id}`);
+    }
     if (s.kind === 'func') {
       const slot = this.tableSlot.get(s);
       if (slot === undefined) return fail(pos, `internal: no table slot for '${s.name}'`);

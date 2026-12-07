@@ -150,8 +150,12 @@ export function compileProgram(inputs: SourceFile[], opts: CompileOptions = {}):
   if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
   if (opts.optimize !== false) {
     // C makes an access outside every object undefined, so an unused load may go; no object lies below the static
-    // data (the stack and the heap are above it)
-    optimizeMid(program.ir, { memoryUB: true, lowestObject: DATA_BASE, skip: opts.optimizeSkip, functions: opts.optimizeFunctions });
+    // data (the stack and the heap are above it); the program is whole, so an object whose address the code never lets
+    // escape is reached only at its own address (alias.ts)
+    optimizeMid(program.ir, {
+      memoryUB: true, lowestObject: DATA_BASE, wholeProgram: { addressedInData: program.addressedInData },
+      skip: opts.optimizeSkip, functions: opts.optimizeFunctions,
+    });
     // the functions every call of which was inlined, and the others nothing reaches
     removeDeadFunctions(program.module, program.ir);
     if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));

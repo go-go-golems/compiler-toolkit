@@ -2,6 +2,7 @@
 // provenance leads from mid's values back to C lines, goto is a jump (no dispatch), and a dense switch is a jump table.
 
 import { test } from 'node:test';
+import { tk } from '@go-go-golems/compiler-toolkit';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -184,6 +185,63 @@ test('noinline and noipa reach the optimizer: their calls are not inlined; a pla
   const ir = r.program.ir;
   const called = ir.fn('main').values('call').map((v: any) => ir.meta.fnNames[v.attrs.func]);
   assert.deepEqual([...called].sort(), ['three', 'twice']);
+});
+
+test("whole program: doomgeneric's cmap_to_fb settles its settings once (non-escaping globals, speculative LICM, unswitching)", () => {
+  // the loop of doomgeneric's i_video.c, reduced; with ESCAPE, s_Fb's address is in static data, so the loop's stores
+  // through `out` may write it and its loads stay
+  const src = (escape: boolean) => `
+    typedef unsigned char uint8_t; typedef unsigned short uint16_t; typedef unsigned int uint32_t;
+    struct color { uint8_t b, g, r, a; };
+    struct bf { uint32_t offset, length; };
+    struct fbinfo { uint32_t xres, yres, bits_per_pixel; struct bf red, green, blue; };
+    static struct fbinfo s_Fb;
+    ${escape ? 'struct fbinfo *fbp = &s_Fb;' : ''}
+    int fb_scaling = 1;
+    struct color colors[256];
+    int errors;
+    __attribute__((noinline)) void err(int x) { errors += x; }
+    __attribute__((noinline)) void cmap_to_fb(uint8_t *out, uint8_t *in, int in_pixels) {
+      for (int i = 0; i < in_pixels; i++) {
+        struct color c = colors[*in];
+        if (s_Fb.bits_per_pixel == 16) {
+          uint16_t p = ((c.r & 0xF8) << 8) | ((c.g & 0xFC) << 3) | (c.b >> 3);
+          for (int k = 0; k < fb_scaling; k++) { *(uint16_t *)out = p; out += 2; }
+        } else if (s_Fb.bits_per_pixel == 32) {
+          uint32_t pix = (c.r << s_Fb.red.offset) | (c.g << s_Fb.green.offset) | (c.b << s_Fb.blue.offset);
+          for (int k = 0; k < fb_scaling; k++) { *(uint32_t *)out = pix; out += 4; }
+        } else err(s_Fb.bits_per_pixel);
+        in++;
+      }
+    }
+    uint8_t inb[64], outb[64 * 4 * 4];
+    int main(void) {
+      uint32_t h = 0;
+      ${escape ? 'fbp->xres = 320;' : ''}
+      for (int bpp = 8; bpp <= 32; bpp += 8) {
+        s_Fb.bits_per_pixel = bpp == 24 ? 16 : bpp; s_Fb.red.offset = 16; s_Fb.green.offset = 8; fb_scaling = bpp / 8;
+        for (int i = 0; i < 256; i++) { colors[i].r = i; colors[i].g = i ^ 0x55; colors[i].b = 255 - i; }
+        for (int i = 0; i < 64; i++) inb[i] = i * 7;
+        cmap_to_fb(outb, inb, 64);
+        for (int i = 0; i < 64 * 4 * 4; i++) h = h * 31 + outb[i];
+      }
+      return (h ^ errors) & 0x7f;
+    }`;
+  for (const escape of [false, true]) {
+    const r = c(src(escape));
+    const o = c(src(escape), { optimize: false });
+    assert.equal(run(r.program).code, run(o.program).code, 'the same exit code as unoptimized');
+    const f = r.program.ir.fn('cmap_to_fb') as any;
+    const loops = tk.std.loops(f).all as any[];
+    const body = new Set(loops.flatMap(L => L.body));
+    const root = (p: any): any => (p.kind === 'ptr.add' ? root(p.args[0]) : p);
+    const settings = (f.values() as any[]).filter(v => /load/.test(v.kind) && body.has(v.block) && root(v.args[0]).kind === 'global.addr' && root(v.args[0]).attrs.sym.startsWith('s_Fb')).length;
+    if (escape) assert.ok(settings > 0, 'with s_Fb in static data, its loads stay in the loop');
+    else {
+      assert.equal(settings, 0, "no load of s_Fb's fields in a loop");
+      assert.ok(loops.filter(L => L.depth === 1).length >= 3, 'the pixel loop unswitched on the format');
+    }
+  }
 });
 
 test('provenance: values trace back to their C line', () => {

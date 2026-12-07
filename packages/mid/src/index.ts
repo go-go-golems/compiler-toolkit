@@ -47,4 +47,5 @@ export * from './opt/alias.ts';
 export * from './opt/licm.ts';
 export * from './opt/tre.ts';
 export * from './opt/sr.ts';
+export * from './opt/unswitch.ts';
 export * from './opt/dead.ts';

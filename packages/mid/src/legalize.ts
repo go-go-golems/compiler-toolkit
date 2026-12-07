@@ -75,6 +75,12 @@ function layoutFrame(fn: any, enter: AnyValue, sp: number): void {
   }
   size = alignUp(size, STACK_ALIGN);
   const b = fn.builder(enter) as AnyBuilder;
+  if (!slots.length) {
+    // no slots remain (the optimizer removed them): the frame touches nothing
+    for (const l of leaves) l.erase();
+    enter.erase();
+    return;
+  }
   const sp0 = b['global.get']({ global: sp, ty: 'i32' });
   let fp = sp0;
   if (size) {

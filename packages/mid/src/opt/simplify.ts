@@ -22,7 +22,7 @@
 //               a branch whose two edges meet at once (or through a block of a few pure values) becomes a `select`;
 //   the CFG     blocks nothing reaches go, a jump to a block only it reaches merges the two, edges skip blocks that
 //               only forward a jump, block parameters every edge gives the same value go, and so do dead ones;
-//   dce         pure values nothing uses.
+//   dce         pure values nothing uses; frame slots only written (their stores go too).
 //
 // Facts. A value a rule makes carries a fact only where the rule shows that it holds (x - c as x + (-c) keeps `nsw`
 // for c ≠ MIN; a power-of-two multiplication keeps its facts as a shift); otherwise the new value has none, which is
@@ -34,7 +34,7 @@ import { BINARY, UNARY } from '../numeric.ts';
 import { POISON } from '../facts.ts';
 import { LOADS, STORES } from '../opcodes.ts';
 import { V128_ACCESS_KINDS } from '../ir.ts';
-import { attrsOf, constValue, dce, edgesOf, i32Of, intConst, intOf, isConst, jumpAlong, makeConst, removeRedundantParams, simplifyCfg } from './util.ts';
+import { attrsOf, constValue, dce, deadSlots, edgesOf, i32Of, intConst, intOf, isConst, jumpAlong, makeConst, removeRedundantParams, simplifyCfg } from './util.ts';
 import type { AnyBlock, AnyFn, OptOptions, V } from './util.ts';
 
 const NUMERIC: ReadonlySet<string> = new Set([...Object.keys(UNARY), ...Object.keys(BINARY)]);
@@ -610,6 +610,7 @@ export function simplifyFunction(fn: AnyFn, opts: OptOptions = {}): boolean {
     if (simplifyCfg(fn)) changed = true;
     if (removeRedundantParams(fn)) changed = true;
     if (dce(fn, opts)) changed = true;
+    if (deadSlots(fn)) changed = true;
     if (!changed) break;
     any = true;
   }

@@ -6,7 +6,16 @@
 //   - a slot whose address does not escape (it only feeds addresses of loads and stores, through `ptr.add`) is written
 //     by no call and aliases no address of unknown root;
 //   - a `noalias` parameter (C's `restrict`) aliases nothing that is not based on it;
-//   - the same root at constant offsets whose byte ranges do not overlap does not alias.
+//   - the same root at constant offsets whose byte ranges do not overlap does not alias;
+//   - in a whole program (OptOptions.wholeProgram, ctk-c), a static object whose address does not escape (in no
+//     function does it reach anything but the addresses of loads, stores and bulk ops, through `ptr.add`, and it is in
+//     no initializer of static data) aliases no access whose root is not that object: no pointer to it exists. Calls
+//     still reach it (the callee may name it). This holds for objects with external linkage too, since nothing outside
+//     the module exists; clang without LTO can only say it of `static` ones (CTK-015 phase 4b, doomgeneric's
+//     cmap_to_fb re-reading its settings after every pixel store). A call reaches such an object only when the callee
+//     or a function it calls stores to it (by name: mod sets per function, over the call graph; an indirect call
+//     may reach any; an import none, since the host reaches memory only through the pointers it is given).
+// A bulk op (memory.fill, memory.copy) writes at its destination's root, with an unknown extent.
 // Anything else may alias. TBAA is not done (design §4.3: deferred).
 
 import { accessWidth } from '../ir.ts';
@@ -67,23 +76,149 @@ export function escapingSlots(fn: AnyFn): Set<V> {
 export interface Access {
   root: Root | null;
   bytes: number;
+  /** a call in a whole program: the static objects it may store to by name (GlobalEscapes.mods), null for any */
+  mods?: ReadonlySet<string> | null;
 }
 
 export function accessOf(v: V): Access {
   const w = accessWidth(v);
+  if (v.kind === 'memory.fill' || v.kind === 'memory.copy') return { root: { ...rootOf(v.args[0] as V), offset: null }, bytes: 0 };
   if (w === undefined) return { root: null, bytes: 0 };
   const r = rootOf(v.args[0] as V);
   return { root: r.offset === null ? r : { ...r, offset: r.offset + (v.attrs.offset as number) }, bytes: w };
 }
 
-/** whether two accesses may touch a common byte; `escaping` the function's escaping slots */
-export function mayAlias(a: Access, b: Access, fn: AnyFn, escaping: Set<V>): boolean {
+/**
+ * The static objects whose address escapes in one function (see the header): the symbols of its `global.addr` values
+ * whose address, through `ptr.add`, reaches anything but the address operand of a load, store or bulk op (a block
+ * parameter, a select, a call, a store's value, a conversion, a comparison, a return).
+ */
+export function globalEscapes(fn: AnyFn): Set<string> {
+  const out = new Set<string>();
+  for (const g of fn.values('global.addr') as V[]) {
+    const sym = g.attrs.sym as string;
+    if (out.has(sym)) continue;
+    const work: V[] = [g];
+    const seen = new Set<V>();
+    while (work.length) {
+      const p = work.pop()!;
+      if (seen.has(p)) continue;
+      seen.add(p);
+      for (const u of p.uses as V[]) {
+        if (u.kind === 'ptr.add' && u.args[0] === p && u.args[1] !== p) work.push(u);
+        else if (accessWidth(u) !== undefined && u.args[0] === p && !(STORE_KINDS.has(u.kind) && u.args[1] === p)) continue;
+        else if (u.kind === 'memory.fill' && u.args[0] === p && u.args[1] !== p && u.args[2] !== p) continue;
+        else if (u.kind === 'memory.copy' && u.args[2] !== p) continue;
+        else {
+          out.add(sym);
+          work.length = 0;
+          break;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Which static objects of a whole program have escaping addresses, kept up to date while the optimizer changes one
+ * function at a time: `escaping(fn)` looks at fn afresh (a pass may have made a new block parameter of an object's
+ * address, as strength reduction does) and at the other functions as they were when last looked at, which is how they
+ * still are; it returns the test for one symbol.
+ */
+export class GlobalEscapes {
+  declare byFn: Map<AnyFn, Set<string>>;
+  declare count: Map<string, number>;
+  declare data: ReadonlySet<string>;
+  /** by function index: the static objects it or its callees may store to at their own address; null: any */
+  declare mods: Map<number, Set<string> | null>;
+  constructor(fns: readonly AnyFn[], addressedInData: ReadonlySet<string>) {
+    this.byFn = new Map();
+    this.count = new Map();
+    this.data = addressedInData;
+    for (const f of fns) this.update(f);
+    this.mods = modSets(fns);
+  }
+  /** v's access (accessOf), a call with what it may store to by name */
+  access(v: V): Access {
+    if (v.kind === 'call') return { root: null, bytes: 0, mods: this.mods.has(v.attrs.func) ? this.mods.get(v.attrs.func)! : new Set() };
+    return accessOf(v);
+  }
+  update(fn: AnyFn): void {
+    for (const s of this.byFn.get(fn) ?? []) this.count.set(s, this.count.get(s)! - 1);
+    const now = globalEscapes(fn);
+    for (const s of now) this.count.set(s, (this.count.get(s) ?? 0) + 1);
+    this.byFn.set(fn, now);
+  }
+  escaping(fn: AnyFn): (sym: string) => boolean {
+    this.update(fn);
+    return sym => this.data.has(sym) || (this.count.get(sym) ?? 0) > 0;
+  }
+}
+
+/**
+ * What each function may store to at a static object's own address, its callees' stores included (a fixpoint over
+ * the call graph). These sets only shrink while the optimizer runs (it removes stores, copies them within a function,
+ * and makes none to new objects), so sets made after inlining stay valid; an object whose address escapes later is
+ * reached by every call anyway. A function that is not in `fns` (an import) stores to none; an indirect call to any.
+ */
+function modSets(fns: readonly AnyFn[]): Map<number, Set<string> | null> {
+  const mods = new Map<number, Set<string> | null>();
+  const calls = new Map<number, number[]>();
+  for (const f of fns) {
+    const own = new Set<string>();
+    const callees: number[] = [];
+    let any = false;
+    for (const v of f.values() as V[]) {
+      if (v.kind === 'call') callees.push(v.attrs.func as number);
+      else if (v.kind === 'call_indirect') any = true;
+      else if (STORE_KINDS.has(v.kind) || v.kind === 'memory.fill' || v.kind === 'memory.copy') {
+        const r = rootOf(v.args[0] as V);
+        if (r.kind === 'global') own.add(r.base.attrs.sym as string);
+      }
+    }
+    mods.set(f.meta.index as number, any ? null : own);
+    calls.set(f.meta.index as number, callees);
+  }
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const [i, cs] of calls) {
+      const m = mods.get(i)!;
+      if (m === null) continue;
+      for (const c of cs) {
+        if (!mods.has(c)) continue; // an import
+        const mc = mods.get(c)!;
+        if (mc === null) {
+          mods.set(i, null);
+          changed = true;
+          break;
+        }
+        for (const s of mc)
+          if (!m.has(s)) {
+            m.add(s);
+            changed = true;
+          }
+      }
+    }
+  }
+  return mods;
+}
+
+/**
+ * whether two accesses may touch a common byte; `escaping` the function's escaping slots, `globalEscapes` (a whole
+ * program only) the test of whether a static object's address escapes
+ */
+export function mayAlias(a: Access, b: Access, fn: AnyFn, escaping: Set<V>, globalEscapes?: (sym: string) => boolean): boolean {
   const ra = a.root,
     rb = b.root;
   if (!ra || !rb) {
-    // a call or bulk op: it reaches every object whose address escaped
+    // a call or another write of unknown extent: it reaches every object whose address escaped, and a call those
+    // static objects it may store to by name
     const r = ra ?? rb;
-    return !(r && r.kind === 'slot' && !escaping.has(r.base));
+    const w = ra ? b : a;
+    if (r && r.kind === 'slot' && !escaping.has(r.base)) return false;
+    if (r && r.kind === 'global' && globalEscapes && w.mods && !globalEscapes(r.base.attrs.sym) && !w.mods.has(r.base.attrs.sym)) return false;
+    return true;
   }
   const object = (r: Root) => r.kind === 'global' || r.kind === 'slot';
   if (ra.base === rb.base || (ra.kind === 'global' && rb.kind === 'global' && ra.base.attrs.sym === rb.base.attrs.sym)) {
@@ -91,6 +226,8 @@ export function mayAlias(a: Access, b: Access, fn: AnyFn, escaping: Set<V>): boo
     return ra.offset < rb.offset + b.bytes && rb.offset < ra.offset + a.bytes;
   }
   if (object(ra) && object(rb)) return false;
+  // a static object no pointer reaches is accessed only at its own address
+  if (globalEscapes && ((ra.kind === 'global' && !globalEscapes(ra.base.attrs.sym)) || (rb.kind === 'global' && !globalEscapes(rb.base.attrs.sym)))) return false;
   // a slot that does not escape is reached only through its own address
   if ((ra.kind === 'slot' && !escaping.has(ra.base)) || (rb.kind === 'slot' && !escaping.has(rb.base))) return false;
   const noalias = (r: Root) => r.kind === 'param' && !!(fn.meta.paramFacts as ({ noalias?: boolean } | undefined)[] | undefined)?.[r.base.attrs.index]?.noalias;

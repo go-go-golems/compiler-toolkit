@@ -41,7 +41,7 @@ export function catalogOf(registry) {
   }]));
   for(const [id,c] of registry.checks) {
     if(catalog.has(id)) throw Error('check shadows built-in suite: '+id);
-    catalog.set(id,{...c,customRunner:registry.runners.get(c.runner?.kind)});
+    catalog.set(id,{...c,requiresParameters:Object.values(c.parameters).some(p=>p.default===undefined),customRunner:registry.runners.get(c.runner?.kind)});
   }
   return catalog;
 }
@@ -124,14 +124,14 @@ export function lower(request,catalog,repo,hosts) {
     if(hosts?.some(h=>h!=='laptop')) throw Error('custom JS runners are local-only in this prototype: '+c.id);
     const args=parameters(c.customRunner,o);
     if(!Object.keys(b.expect.records??{}).length) throw Error('custom JS runner needs expected record keys');
-    return variants(b.matrix).map((env,i)=>({...base,name:id+'/'+i,cwd:'.',argv:['node','tools/gate/plugins/js-runner.mjs','--runner',runner.kind,'--args',JSON.stringify(args),'--records','{records}','--work','{work}'],report:'records',env:{...b.env,...env},expect:b.expect.records}));
+    return variants(b.matrix).map((env,i)=>({...base,name:id+'/'+i,cwd:'.',argv:['node','--conditions=ctk-source','--stack-size=4000','tools/gate/plugins/js-runner.mjs','--runner',runner.kind,'--args',JSON.stringify(args),'--records','{records}','--work','{work}'],report:'records',env:{...b.env,...env},expect:b.expect.records}));
   }
   throw Error('unknown runner '+runner.kind);
 }
 
 export function context(repo,catalog,task,state,base) {
   const snapshot=treeInfo(repo);
-  let mergeBase; try { mergeBase=git(repo,'merge-base','HEAD',base).trim(); } catch { if(base!=='origin/main')throw Error('invalid base '+base); mergeBase=git(repo,'rev-parse','HEAD').trim(); }
+  const mergeBase=git(repo,'merge-base','HEAD',base).trim();
   const baseline=state.start??snapshot.hash;
   const previous=state.previous??baseline;
   const changed=async since=>{
@@ -201,7 +201,7 @@ export async function pluginMain(repo,argv,runGate) {
       // architectures are not treated as success by the executor.
       suite.arch=suite.arch.filter(a=>hosts.some(h=>HOSTS[h]?.arch===a));
       if(!suite.arch.length)throw Error('no compatible host for '+r.id);
-      if(suite.argv[1]==='tools/gate/plugins/js-runner.mjs') {
+      if(suite.argv.includes('tools/gate/plugins/js-runner.mjs')) {
         for(const p of opts.extra)suite.argv.push('--plugin',resolve(repo,p));
       }
       suite.argv=suite.argv.map(a=>a==='REPLACE_RUNNER'?relative(join(repo,suite.cwd),join(repo,'tools/gate/plugins/node-runner.mjs')):a);
@@ -209,7 +209,7 @@ export async function pluginMain(repo,argv,runGate) {
     return {hosts,suites};
   };
   for(const s of plan.steps)for(const r of s.requests)compile(s,r);
-  if(command==='plan'||opts.dryRun){print(plan);return 0;}
+  if(command==='plan'||opts.dryRun){print({...plan,execution:plan.steps.map(s=>({step:s.id,checks:s.requests.map(r=>({request:r,...compile(s,r)}))}))});return 0;}
   state.start??=ctx.snapshot.hash;
   const outcome=await executePlan(plan,ctx,async steps=>{
     const groups=new Map(), results=new Map();

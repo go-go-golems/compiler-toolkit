@@ -31,7 +31,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { DEFAULT_ENGINES, ENGINES, loadProject, programs as expand, projectNames, REALWORLD, REPO, thirdParty } from './manifest.ts';
+import { DEFAULT_ENGINES, ENGINES, loadProject, pathOf, programs as expand, projectNames, REALWORLD, REPO, thirdParty } from './manifest.ts';
 import type { Engine, Project } from './manifest.ts';
 import { fetchProject } from './fetch.ts';
 import { buildCtkc, buildRef, buildRefLibc, haveReference } from './build.ts';
@@ -86,11 +86,16 @@ export async function campaign(o: CampaignOptions = {}): Promise<Results> {
   // fetch
   const projects: { p: Project; r: ProjectResult }[] = [];
   for (const name of names) {
-    const p = loadProject(name, { dir: o.manifests, thirdParty: tp });
+    const p = loadProject(name, { dir: o.manifests, thirdParty: tp, work });
     const r: ProjectResult = { manifest: p.m, programs: [] };
     results.projects.push(r);
     try {
       for (const l of fetchProject(p, { thirdParty: tp, offline: o.offline }).log) log(`${name}: ${l}`);
+      // files the build needs, made from the sources (manifest.ts: generate)
+      if (p.m.generate) {
+        const mod = (await import(pathOf(p, p.m.generate))) as { generate: (p: Project) => string[] };
+        for (const l of mod.generate(p)) log(`${name}: ${l}`);
+      }
       projects.push({ p, r });
     } catch (e) {
       r.fetchError = (e as Error).message.split('\n')[0];
@@ -155,6 +160,8 @@ export async function campaign(o: CampaignOptions = {}): Promise<Results> {
         refSo = null;
       }
     }
+    // an expected stdout kept in a file (manifest.ts: stdoutFile), read once
+    for (const run of b.prog.runs) if (run.check.stdoutFile) run.check.stdoutEquals = readFileSync(pathOf(b.p, run.check.stdoutFile), 'latin1');
     b.prog.runs.forEach((run, runIndex) => {
       b.res.runs.push({ name: run.name, verdicts: {} });
       const want = engines.filter(e => !run.engines || run.engines.includes(e));

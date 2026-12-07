@@ -2,7 +2,8 @@
 // us (never taken from the project), with the files we add beside it (configuration headers, port layers, inputs).
 //
 // A path in a manifest is in the project's source tree (the archive's extraction, under `root`) unless it starts with
-// `ours:`, which is our directory (apps/c/realworld/<name>/). A source path may end in a `*` pattern in its last
+// `ours:`, which is our directory (apps/c/realworld/<name>/), or `gen:`, the directory the manifest's `generate` module
+// writes (MicroPython's generated headers: <work>/<name>/gen). A source path may end in a `*` pattern in its last
 // name. A program with `each` stands for one program per word, `{}` replaced by the word in every string.
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -34,6 +35,10 @@ export interface FileSpec {
 export interface Check {
   /** the exit code (default 0) */
   exit?: number;
+  /** stdout, all of it, equals this file's bytes (a manifest path: MicroPython's tests/*.py.exp) */
+  stdoutFile?: string;
+  /** stdout equals this text (latin1); the campaign fills it from stdoutFile */
+  stdoutEquals?: string;
   /** strings stdout must contain, and must not */
   stdoutContains?: string[];
   stdoutNotContains?: string[];
@@ -127,6 +132,9 @@ export interface Manifest {
   programs: ProgramSpec[];
   workarounds?: Workaround[];
   notes?: string[];
+  /** an `ours:` TypeScript module whose `generate(p: Project): string[]` writes files the build needs into `gen:`
+   * before the programs are built (MicroPython's genhdr/), returning what it did; it reads the sources, runs nothing */
+  generate?: string;
 }
 
 /** a manifest with its places on disk */
@@ -138,6 +146,8 @@ export interface Project {
   extract: string;
   /** the source tree: extract/root */
   src: string;
+  /** the directory `gen:` names (the campaign's <work>/<name>/gen) */
+  gen: string;
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -165,7 +175,7 @@ export function projectNames(dir: string = REALWORLD): string[] {
 }
 
 /** the manifest of `name` (in `dir`, apps/c/realworld by default), checked */
-export function loadProject(name: string, opts: { dir?: string; thirdParty?: string } = {}): Project {
+export function loadProject(name: string, opts: { dir?: string; thirdParty?: string; work?: string } = {}): Project {
   const ours = join(opts.dir ?? REALWORLD, name);
   const m = JSON.parse(readFileSync(join(ours, 'manifest.json'), 'utf8')) as Manifest;
   const need = (ok: unknown, what: string) => {
@@ -184,7 +194,8 @@ export function loadProject(name: string, opts: { dir?: string; thirdParty?: str
     for (const r of p.runs) need(r.name && r.check, `program ${p.name}: a run needs a name and a check`);
   }
   const extract = join(opts.thirdParty ?? thirdParty(), `${m.name}-${m.version}`);
-  return { m, ours, extract, src: join(extract, m.root) };
+  const gen = join(opts.work ?? join(REALWORLD, '..', 'out', 'realworld'), m.name, 'gen');
+  return { m, ours, extract, src: join(extract, m.root), gen };
 }
 
 /** `each` expanded: one program per word */
@@ -201,7 +212,7 @@ export function programs(m: Manifest): ProgramSpec[] {
 
 /** a manifest path on disk */
 export function pathOf(p: Project, path: string): string {
-  return path.startsWith('ours:') ? join(p.ours, path.slice(5)) : join(p.src, path);
+  return path.startsWith('ours:') ? join(p.ours, path.slice(5)) : path.startsWith('gen:') ? join(p.gen, path.slice(4)) : join(p.src, path);
 }
 
 /** a source list on disk, `*` patterns in the last name expanded (sorted); a pattern that matches nothing is an error */

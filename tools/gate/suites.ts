@@ -3,7 +3,7 @@
 // Raise a count when a change makes more pass; a lower count is a regression to explain in the commit that lowers it.
 //
 // Every suite is checked on the architectures it lists; `minutes` is its wall time on uu (the packing order) and
-// `jobs` the CPUs it keeps busy.
+// `jobs` the cores it keeps busy.
 
 import type { Arch, Expectation, Suite, Tier } from './types.ts';
 

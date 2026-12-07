@@ -11,14 +11,14 @@ import { fileURLToPath } from 'node:url';
 import { runGate } from '../gate.ts';
 import { HOSTS } from '../hosts.ts';
 import { summary } from '../report.ts';
-import { cpusAllowed } from './helpers.ts';
+import { coresAllowed } from './helpers.ts';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const tmp = mkdtempSync(join(tmpdir(), 'ctk-gate-e2e-'));
 after(() => rmSync(tmp, { recursive: true, force: true }));
 
 test('quick, end to end: a change to apps/typed runs its tests and passes', async () => {
-  const laptop = { ...HOSTS['laptop']!, root: join(tmp, 'host'), slots: [cpusAllowed()] };
+  const laptop = { ...HOSTS['laptop']!, root: join(tmp, 'host'), cores: coresAllowed().slice(0, 4) };
   const run = await runGate({ repo: REPO, tier: 'quick', changed: ['apps/typed/src/index.ts'], hosts: { laptop }, out: join(tmp, 'out'), noCache: true });
   assert.equal(run.verdict, 'pass', summary(run));
   assert.deepEqual(

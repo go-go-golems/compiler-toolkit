@@ -1,8 +1,9 @@
-// schedule.ts — packing jobs into a host's CPU budget (README.md, "Scheduling"). Each job declares the CPUs it keeps
-// busy and its expected minutes. Jobs are taken longest first. The first waiting job starts as soon as it fits; a later
-// one may start before it only when that cannot delay it (EASY backfilling): it ends, by its estimate, before the
-// first job's reserved start, or it fits beside the first job then. A job wider than the whole budget runs alone.
-// The same rule drives the real runs (runPacked) and the estimates (simulate), so a test of one is a test of the other.
+// schedule.ts — packing jobs into a host's budget of cores (README.md, "How a run works"). Each job declares the
+// cores it keeps busy and its expected minutes. Jobs are taken longest first. The first waiting job starts as soon as
+// it fits; a later one may start before it only when that cannot delay it (EASY backfilling): it ends, by its
+// estimate, before the first job's reserved start, or it fits beside the first job then. A job wider than the whole
+// budget runs alone. The same rule drives the real runs (runPacked) and the estimates (simulate), so a test of one is
+// a test of the other.
 
 export interface Packable {
   jobs: number;
@@ -26,7 +27,7 @@ export function order<T extends Packable>(jobs: readonly T[]): T[] {
 /** a job's width in a budget */
 export const width = (j: Packable, budget: number): number => Math.max(1, Math.min(budget, j.jobs));
 
-/** the index in `queue` (in order) of the job to start now with `free` CPUs, or -1 to wait for one to end */
+/** the index in `queue` (in order) of the job to start now with `free` cores, or -1 to wait for one to end */
 export function pick(queue: readonly Packable[], free: number, budget: number, running: readonly Running[], now: number): number {
   if (!queue.length) return -1;
   const need = width(queue[0]!, budget);
@@ -50,7 +51,7 @@ export function pick(queue: readonly Packable[], free: number, budget: number, r
   return -1;
 }
 
-/** run every job, at most `budget` CPUs' worth at once; results in the order of `jobs` */
+/** run every job, at most `budget` cores' worth at once; results in the order of `jobs` */
 export async function runPacked<T extends Packable, R>(jobs: readonly T[], budget: number, start: (job: T) => Promise<R>): Promise<R[]> {
   const queue = order(jobs);
   const results = new Map<T, R>();

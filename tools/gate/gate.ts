@@ -132,7 +132,7 @@ async function driveHost(o: GateOptions, id: string, host: Host, suites: Suite[]
     const plan: Plan = {
       schema: 'ctk-gate-plan/1',
       run: id,
-      host: { name: host.name, arch: host.arch, jobs: host.jobs, slots: host.slots, env: host.env, root: host.root, ...(host.thirdParty ? { thirdParty: host.thirdParty } : {}) },
+      host: { name: host.name, arch: host.arch, cores: host.cores, slots: host.slots, env: host.env, root: host.root, ...(host.thirdParty ? { thirdParty: host.thirdParty } : {}) },
       tree: treeDir,
       copy: host.copy,
       dir,
@@ -179,7 +179,7 @@ async function driveHost(o: GateOptions, id: string, host: Host, suites: Suite[]
           break;
         case 'slot':
           hr.slot = { index: e.index, cpus: e.cpus, waitedMs: e.waitedMs };
-          say(`slot ${e.index}, CPUs ${e.cpus}${e.waitedMs > 1000 ? ` (waited ${duration(e.waitedMs)})` : ''}`);
+          say(`slot ${e.index}; cores on CPUs ${e.cpus}${e.waitedMs > 1000 ? ` (waited ${duration(e.waitedMs)})` : ''}`);
           break;
         case 'prepare':
           hr.prepare.push({ step: e.step, ok: e.ok, ms: e.ms, detail: e.detail });
@@ -283,7 +283,7 @@ export async function runGate(o: GateOptions): Promise<Run> {
   for (const n of sel.notRun) log(`not run: ${n.suite} (${n.why})`);
   if (leftOut.length) log(`left out (--hosts ${o.hostNames!.join(',')}): ${leftOut.length} suite runs for ${[...new Set(leftOut.map(l => l.arch))].join(', ')}`);
   if (o.dryRun) {
-    for (const r of sel.runs) for (const s of r.suites) log(`  ${r.host.name.padEnd(6)} ${s.name}  (${s.jobs} CPUs, ~${s.minutes} min)`);
+    for (const r of sel.runs) for (const s of r.suites) log(`  ${r.host.name.padEnd(6)} ${s.name}  (${s.jobs} cores, ~${s.minutes} min)`);
   }
   const outcomes = o.dryRun ? [] : await Promise.all(sel.runs.map(r => driveHost(o, id, r.host, r.suites, tree, local, t0)));
   const records: GateRecord[] = [];

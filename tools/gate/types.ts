@@ -36,7 +36,7 @@ export interface Suite {
   report: Report;
   /** the architectures it is checked on; each maps to one host of the run */
   arch: Arch[];
-  /** CPUs it keeps busy (the scheduler packs jobs within a host's budget) */
+  /** cores it keeps busy (the scheduler packs jobs within a host's budget; the job runs pinned to that many) */
   jobs: number;
   /** expected wall time on uu, for the packing order */
   minutes: number;
@@ -68,10 +68,11 @@ export interface Host {
   envFile?: string;
   /** every job's environment on top of the host's (`~/` expanded there) */
   env: Record<string, string>;
-  /** the CPU budget the scheduler packs jobs into */
-  jobs: number;
-  /** CPU lists, one per gate run allowed at once on this host: the lock queue's slots (the agent pins itself to its slot's) */
-  slots: string[];
+  /** the cores jobs run on, each the CPU list of its hardware threads (`'0,16'` on uu: a core and its SMT sibling). The
+   * scheduler's budget is their number; a job runs pinned to as many of them as it is wide, its own while it runs. */
+  cores: string[];
+  /** how many gate runs may use the host at once: the lock queue's slots (another run waits for one) */
+  slots: number;
   /** run in a fresh copy of the tree (remote hosts always); otherwise in the worktree itself */
   copy: boolean;
   /** the default third-party directory of the runners there (`$CTK_THIRD_PARTY`), for data checks */
@@ -82,7 +83,7 @@ export interface Host {
 export interface Plan {
   schema: 'ctk-gate-plan/1';
   run: string;
-  host: Pick<Host, 'name' | 'arch' | 'jobs' | 'slots' | 'env' | 'root' | 'thirdParty'>;
+  host: Pick<Host, 'name' | 'arch' | 'cores' | 'slots' | 'env' | 'root' | 'thirdParty'>;
   /** the tree to run in (the copy, or the worktree) */
   tree: string;
   /** the tree is this run's copy (removed afterwards unless `keep`), not a worktree */

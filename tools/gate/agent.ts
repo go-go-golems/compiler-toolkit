@@ -14,15 +14,15 @@
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { acquireSlot, pinSelf } from './lock.ts';
+import { acquireSlot, Cores, pinSelf } from './lock.ts';
 import { killAll, spawnGroup, stopAll, tailOf } from './proc.ts';
 import { parseRunnerRecords } from './records.ts';
 import type { RunnerRecord } from './records.ts';
-import { runPacked } from './schedule.ts';
+import { runPacked, width } from './schedule.ts';
 import type { AgentEvent, JobResult, Plan, Suite, Toolchain } from './types.ts';
 import { judge } from './verdict.ts';
 
@@ -212,13 +212,17 @@ async function main(): Promise<number> {
   };
   if (!todo.length) return finish();
 
-  // 3. a slot (unless this agent runs inside a job of another gate run, which holds one already)
+  // 3. a slot (unless this agent runs inside a job of another gate run, which holds one already and whose job's cores
+  // this agent's jobs share, unpinned); the agent keeps to the host's cores, each job to cores of its own
+  let cores: Cores | null = null;
   if (!process.env['CTK_GATE_SLOT']) {
     const slot = await acquireSlot(join(root, 'gate-locks'), plan.host.slots, `run ${plan.run} (agent pid ${process.pid}, since ${new Date().toISOString()})`, holders =>
       out({ event: 'waiting', holders }),
     );
-    if (!pinSelf(slot.cpus)) process.stderr.write(`agent: could not pin to CPUs ${slot.cpus} (taskset)\n`);
-    out({ event: 'slot', index: slot.index, cpus: slot.cpus, waitedMs: slot.waitedMs });
+    const c = new Cores(plan.host.cores, Math.round((slot.index * plan.host.cores.length) / plan.host.slots));
+    if (pinSelf(c.all)) cores = c;
+    else process.stderr.write(`agent: could not pin to CPUs ${c.all} (taskset); jobs run unpinned\n`);
+    out({ event: 'slot', index: slot.index, cpus: c.all, waitedMs: slot.waitedMs });
   }
   env['CTK_GATE_SLOT'] = 'held';
 
@@ -285,8 +289,11 @@ async function main(): Promise<number> {
     }
     const cwd = join(tree, s.cwd);
     writeFileSync(log, `${HEADER}${s.name}: ${argv.join(' ')}\n${HEADER}in ${cwd}; ${new Date().toISOString()}\n`);
+    const mine = cores?.take(width(s, plan.host.cores.length));
+    if (mine) appendFileSync(log, `${HEADER}on CPUs ${mine.cpus}\n`);
     out({ event: 'start', suite: s.name });
-    const e = await spawnGroup(argv, { cwd, env: jenv, log, timeoutMs: s.timeout * 60000 }).done;
+    const e = await spawnGroup(mine ? ['taskset', '-c', mine.cpus, ...argv] : argv, { cwd, env: jenv, log, timeoutMs: s.timeout * 60000 }).done;
+    if (mine) cores!.release(mine.ids);
     let recs: RunnerRecord[] | null = null;
     let error = e.error;
     if (s.report !== 'exit') {
@@ -310,7 +317,7 @@ async function main(): Promise<number> {
     out({ event: 'end', result: r });
     return r;
   };
-  results.push(...(await runPacked(todo, plan.host.jobs, runOne)));
+  results.push(...(await runPacked(todo, plan.host.cores.length, runOne)));
   return finish();
 }
 

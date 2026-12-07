@@ -19,7 +19,7 @@ when every selected suite ran and passed. The options are at the top of `gate.ts
 ## What it checks: suites (`suites.ts`)
 
 A suite is data: a command (an argv array and a directory), how it reports, the architectures it is checked on, the
-CPUs it keeps busy and its expected minutes, its timeout, the workspaces whose code it runs, the data it reads, and
+cores it keeps busy and its expected minutes, its timeout, the workspaces whose code it runs, the data it reads, and
 its **expectations**: per record key, the minimum that must pass (by architecture where they differ). These are what
 `tools/uu/gates.expected` held. Raise a count when a change makes more pass; a lower count is a regression to explain
 in the commit that lowers it.
@@ -67,12 +67,14 @@ never counted as passes.
 4. **The cache** (`cache.ts`): a suite that passed on the same tree (its git tree hash with every uncommitted and
    untracked file), the same suite definition and the same toolchain (node, npm, cc, clang, gcc) on that host is
    reported as cached, not run. `--no-cache` runs it all the same.
-5. **The queue** (`lock.ts`): a host has slots, each a CPU list; the agent takes a free one (flock: released when the
-   agent exits, however it exits) or waits and says who holds them, then pins itself and so every job to its slot's
-   CPUs. uu has two slots of 12 CPUs (the first and the second hardware thread of cores 0-11: a lone run has 12
-   whole cores, two runs share them; 12-15/28-31 stay reserved for timing), bling one of 4 (cores 0-3), the laptop
-   one of 4. A gate run inside another's job (the gate's own tests)
-   shares that run's slot.
+5. **The queue and the cores** (`lock.ts`): a host has slots, one per gate run it allows at once; the agent takes a
+   free one (flock: released when the agent exits, however it exits) or waits and says who holds them. A host also
+   has cores, each the CPU list of its hardware threads; their number is the budget. The agent keeps to them, and each
+   job runs pinned (`taskset`) to as many whole cores as it is wide, its own while it runs: a job's helper threads (GC,
+   the C compiler, node:test's workers, whose number follows the job's CPUs) stay on its own cores, and an agent never
+   keeps more than its budget busy. On uu: 12 cores (0-11, each with its SMT sibling 16-27; 12-15/28-31 stay reserved
+   for timing) and two slots, the second run's jobs starting on the other half of the cores; bling: 4 cores, one
+   slot; the laptop: 4, one slot. A gate run inside another's job (the gate's own tests) shares that job's cores.
 6. **Preparation**: `node_modules` (in a copy: `npm ci`, whose result the host keeps per lockfile hash, platform and
    node version, so the next run copies it; in place: checked against `package-lock.json`), the spec suite's data
    (`apps/wasm/src/spec/data.ts`: the pinned archive by its sha256, the extraction's file counts), and each suite's
@@ -88,9 +90,9 @@ never counted as passes.
 
 | host | how | root | budget |
 |---|---|---|---|
-| `laptop` | this machine, in the worktree | `~/.cache/ctk-gate` (locks) | 4 CPUs (0-3), no timing |
-| `uu` | `manuel@uu.local`, `~/ctk-uu/env` sourced (tools/uu/README.md) | `~/ctk-uu` | 12 CPUs per slot (0-11, 16-27), two slots |
-| `bling` | `manuel@bling.local` | `~/ctk-arm64` | 4 CPUs (0-3), one slot |
+| `laptop` | this machine, in the worktree | `~/.cache/ctk-gate` (locks) | 4 cores (CPUs 0-3), one slot, no timing |
+| `uu` | `manuel@uu.local`, `~/ctk-uu/env` sourced (tools/uu/README.md) | `~/ctk-uu` | 12 cores (CPUs 0-11 with 16-27), two slots |
+| `bling` | `manuel@bling.local` | `~/ctk-arm64` | 4 cores (CPUs 0-3), one slot |
 
 The corpora are read from `$CTK_THIRD_PARTY` on the host (`~/ctk-uu/_third_party` on uu); a missing corpus fails its
 suites before they start, naming the path.

@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { runGate } from '../gate.ts';
 import { markdown, summary } from '../report.ts';
 import type { AgentEvent, Host, Plan, Run, Suite } from '../types.ts';
-import { cpusAllowed } from './helpers.ts';
+import { coresAllowed } from './helpers.ts';
 
 const GATE = dirname(dirname(fileURLToPath(import.meta.url)));
 const tmp = mkdtempSync(join(tmpdir(), 'ctk-gate-faults-'));
@@ -40,8 +40,8 @@ const host = (over: Partial<Host> = {}): Host => ({
   arch: 'x64',
   root: join(tmp, 'host'),
   env: { CTK_THIRD_PARTY: join(tmp, 'third-party') },
-  jobs: 4,
-  slots: [cpusAllowed()],
+  cores: coresAllowed().slice(0, 4),
+  slots: 1,
   copy: true,
   ...over,
 });
@@ -163,7 +163,7 @@ test('when the driver goes away the agent stops its jobs, process groups and all
   const plan: Plan = {
     schema: 'ctk-gate-plan/1',
     run: 'gone',
-    host: { name: 'fake', arch: 'x64', jobs: 1, slots: [cpusAllowed()], env: {}, root: join(tmp, 'host') },
+    host: { name: 'fake', arch: 'x64', cores: coresAllowed().slice(0, 1), slots: 1, env: {}, root: join(tmp, 'host') },
     tree: repo,
     copy: false,
     dir,

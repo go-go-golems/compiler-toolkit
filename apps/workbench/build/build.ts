@@ -1,9 +1,10 @@
 // build/build.ts — `npm run build -w apps/workbench`: dist/workbench.html, the whole workbench in one file (design §6):
 // the page script inline, and as gzip+base64 blobs the compiler worker, the native backends' chunk, the runner worker,
 // the C library (build/libc-pack.ts), the project index and each project group's files (build/projects.ts, from the
-// pinned third-party cache). With --full, also dist/workbench-full.html, the same with Freedoom's WAD inside.
+// pinned third-party cache). With --full, also dist/workbench-full.html, the same with Freedoom's WAD inside; with
+// --core, also dist/workbench-core.html: the compiler, the C library and the small examples only (no SQLite, no Doom).
 //
-//   node --conditions=ctk-source --stack-size=4000 build/build.ts [--full] [--out DIR] [--no-minify]
+//   node --conditions=ctk-source --stack-size=4000 build/build.ts [--full] [--core] [--out DIR] [--no-minify]
 
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -20,6 +21,7 @@ const APP = join(dirname(fileURLToPath(import.meta.url)), '..');
 export interface BuildResult {
   html: string;
   full?: string;
+  core?: string;
   /** sizes: each blob's bytes and packed (base64) length; the page script and the stylesheet, which are inline as they
    * are (`inline`: packed is their own length) */
   sizes: Record<string, { bytes: number; packed: number; inline?: boolean }>;
@@ -35,7 +37,7 @@ function commit(): string {
   }
 }
 
-export async function buildWorkbench(opts: { out?: string; full?: boolean; minify?: boolean; log?: (s: string) => void } = {}): Promise<BuildResult> {
+export async function buildWorkbench(opts: { out?: string; full?: boolean; core?: boolean; minify?: boolean; log?: (s: string) => void } = {}): Promise<BuildResult> {
   const log = opts.log ?? ((s: string) => console.error(s));
   const out = resolve(opts.out ?? join(APP, 'dist'));
   const minify = opts.minify !== false;
@@ -69,21 +71,28 @@ export async function buildWorkbench(opts: { out?: string; full?: boolean; minif
     })),
     blobs: {},
   };
-  const indexBlob = (full: boolean) => {
+  /** the index for a page: with the projects whose files it carries (core: only those inline, the examples) */
+  const indexBlob = (full: boolean, core = false) => {
     // a blob's gzip bytes are 3/4 of its base64 text; the inline script and stylesheet are in the page unpacked
-    const ix: PageIndex = { ...index, build: { ...index.build, full }, blobs: Object.fromEntries(Object.entries(sizes).map(([k, s]) => [k, { ...s, packed: s.inline ? s.bytes : Math.round((s.packed * 3) / 4), about: about[k] }])) };
+    const kept = Object.entries(sizes).filter(([k]) => !core || !k.startsWith('files-'));
+    const ix: PageIndex = {
+      ...index,
+      projects: core ? index.projects.filter(p => !p.blob) : index.projects,
+      build: { ...index.build, full },
+      blobs: Object.fromEntries(kept.map(([k, s]) => [k, { ...s, packed: s.inline ? s.bytes : Math.round((s.packed * 3) / 4), about: about[k] }])),
+    };
     return packBlob(JSON.stringify(ix));
   };
   sizes.page = { bytes: Buffer.byteLength(page.code), packed: Buffer.byteLength(page.code), inline: true };
   about.page = 'the page script (inline, unpacked)';
   sizes.css = { bytes: Buffer.byteLength(css), packed: Buffer.byteLength(css), inline: true };
   about.css = 'the stylesheet (inline, unpacked)';
-  const make = (full: boolean, extra: Record<string, string>) =>
+  const make = (full: boolean, extra: Record<string, string>, core = false) =>
     singleHtml({
       title: 'ctk workbench',
       css,
       body: '<noscript>The workbench is a script: it needs JavaScript.</noscript>',
-      blobs: { index: indexBlob(full), ...blobs, ...extra },
+      blobs: { index: indexBlob(full, core), ...(core ? Object.fromEntries(Object.entries(blobs).filter(([k]) => !k.startsWith('files-'))) : blobs), ...extra },
       scripts: [page.code],
     });
   mkdirSync(out, { recursive: true });
@@ -101,11 +110,17 @@ export async function buildWorkbench(opts: { out?: string; full?: boolean; minif
     writeFileSync(res.full, fullHtml);
     log(`workbench: ${res.full}, ${kib(Buffer.byteLength(fullHtml))} (freedoom1.wad ${kib(wad.length)}→${kib(ext.length)})`);
   }
+  if (opts.core) {
+    const coreHtml = make(false, {}, true);
+    res.core = join(out, 'workbench-core.html');
+    writeFileSync(res.core, coreHtml);
+    log(`workbench: ${res.core}, ${kib(Buffer.byteLength(coreHtml))} (the examples only)`);
+  }
   return res;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const argv = process.argv.slice(2);
   const at = argv.indexOf('--out');
-  await buildWorkbench({ full: argv.includes('--full'), minify: !argv.includes('--no-minify'), out: at >= 0 ? argv[at + 1] : undefined });
+  await buildWorkbench({ full: argv.includes('--full'), core: argv.includes('--core'), minify: !argv.includes('--no-minify'), out: at >= 0 ? argv[at + 1] : undefined });
 }

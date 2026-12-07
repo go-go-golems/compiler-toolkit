@@ -237,6 +237,7 @@ export function ctkAdapter(opts: CtkAdapterOptions): CtkAdapter {
           libc: hosted ? libc : null,
           defines: spec.defines,
           optimize: spec.optimize,
+          profile: spec.profile === 'calls' || spec.profile === 'blocks' || spec.profile === 'time' ? spec.profile : undefined,
           wrapv: o.wrapv,
           wrapvPointer: o.wrapvPointer,
           stackSize: o.stackSize,
@@ -280,7 +281,7 @@ export function ctkAdapter(opts: CtkAdapterOptions): CtkAdapter {
         tracer.event('encode', 'wasm', {}, 'wasm');
         irs.set('wasm', ir as unknown as Module<any>);
         const { text, index } = wasmListing(e.module, e.funcs, names);
-        res = { target, text, binary, trace: tracer.result(), ms: performance.now() - t0, index };
+        res = { target, text, binary, trace: tracer.result(), ms: performance.now() - t0, index, ...(p.profile ? { profile: p.profile } : {}) };
       } else if (target === 'x64' || target === 'a64' || target === 'rv32') {
         progress(`${target}: loading the backend`);
         native ??= opts.native ? opts.native() : Promise.reject(new Error('this build has no native backends'));

@@ -9,13 +9,36 @@
 //            melt between game states held the page for 1-2 s with nothing shown.
 
 import type { RunContext, Runner, RunSession } from '@go-go-golems/ctk-workbench/page';
+import { readProfile } from '@go-go-golems/ctk-mid/profile';
+import type { ProfileLayout } from '@go-go-golems/ctk-mid/profile';
 import type { RunStart } from './run-worker.ts';
 import type { DoomStart, DoomStats } from './doom-worker.ts';
 
 /** the runner worker's code (a Blob URL), made once */
 export type RunnerCode = () => Promise<string>;
 
+/** a profiled program's counters, from its worker: read into the Profile view */
+function profileFrom(ctx: RunContext): { onCounters(bytes: Uint8Array): void; snapshot(w: Worker | null): void } {
+  let snapping = false;
+  const t0 = performance.now();
+  return {
+    onCounters(bytes) {
+      const layout = ctx.profile as ProfileLayout | undefined;
+      if (!layout) return;
+      const secs = ((performance.now() - t0) / 1000).toFixed(1);
+      ctx.setProfile(readProfile(layout, bytes), `${ctx.project.id}, ${snapping ? `a snapshot after ${secs} s` : `the whole run (${secs} s)`}, ${layout.mode}`);
+      snapping = false;
+    },
+    snapshot(w) {
+      if (!w || !ctx.profile) return;
+      snapping = true;
+      w.postMessage({ snapshot: true });
+    },
+  };
+}
+
 function workerRun(code: RunnerCode, ctx: RunContext, start: Omit<RunStart, 'wasm'>, onReady?: (w: Worker) => void): RunSession {
+  const prof = profileFrom(ctx);
   let resolve!: (c: number | null) => void;
   const done = new Promise<number | null>(r => (resolve = r));
   let worker: Worker | null = null;
@@ -31,8 +54,9 @@ function workerRun(code: RunnerCode, ctx: RunContext, start: Omit<RunStart, 'was
     if (finished) return;
     worker = new Worker(url);
     worker.onmessage = (e: MessageEvent) => {
-      const m = e.data as { out?: number; text?: string; exit?: number; ready?: boolean };
-      if (m.out !== undefined) ctx.term.write(m.text ?? '', m.out === 2 ? 'err' : 'out');
+      const m = e.data as { out?: number; text?: string; exit?: number; ready?: boolean; counters?: Uint8Array };
+      if (m.counters) prof.onCounters(m.counters);
+      else if (m.out !== undefined) ctx.term.write(m.text ?? '', m.out === 2 ? 'err' : 'out');
       else if (m.exit !== undefined) finish(m.exit);
       else if (m.ready) onReady?.(worker!);
     };
@@ -41,9 +65,15 @@ function workerRun(code: RunnerCode, ctx: RunContext, start: Omit<RunStart, 'was
       finish(1);
     };
     const wasm = ctx.wasm.slice();
-    worker.postMessage({ ...start, wasm } satisfies RunStart, [wasm.buffer]);
+    worker.postMessage({ ...start, wasm, profile: ctx.profile as ProfileLayout | undefined } satisfies RunStart, [wasm.buffer]);
   });
-  return { stop: () => finish(null), done };
+  // Stop: a profiled program's counters first (a worker that is busy does not answer: then they are lost)
+  const stop = () => {
+    if (!ctx.profile || !worker) return finish(null);
+    prof.snapshot(worker);
+    setTimeout(() => finish(null), 300);
+  };
+  return { stop, done, ...(ctx.profile ? { snapshot: () => prof.snapshot(worker) } : {}) };
 }
 
 /** the run configuration's files: project files, by the name the program opens them as */
@@ -107,7 +137,7 @@ const doomKey = (e: KeyboardEvent): number | undefined => KEYS[e.key] ?? (e.key.
 
 /** what the page shows of a running Doom, and what a test reads (window.doom) */
 export interface DoomState {
-  /** frames Doom drew, the last one's FNV-1a hash, its gametic */
+  /** frames Doom drew; the FNV-1a hash of the last one shown (every frame in play; a timedemo shows 60 a second), its gametic */
   frames: number;
   hash: number;
   tics: number;
@@ -176,13 +206,14 @@ async function startDoom(ctx: RunContext, code: RunnerCode): Promise<RunSession>
   ctx.screen.appendChild(wrap);
   const c2d = canvas.getContext('2d', { alpha: false })!;
   const timedemo = isTimedemo(ctx.spec.args);
+  const prof = profileFrom(ctx);
   const state: DoomState = { frames: 0, hash: 0, tics: 0, exited: null };
   (window as unknown as { doom: DoomState }).doom = state;
   let game: Record<string, number> = {};
   state.game = () => game;
 
   const c = ctx.project.spec.compile;
-  const built = `${c.optimize ? 'optimizer on' : '-O0'} · ${c.target} ${(ctx.wasm.length / 1024).toFixed(0)} KiB · ${c.options['profile'] ? `profile ${c.options['profile']}` : 'no profile'}${c.trace.length ? ` · trace ${c.trace.length > 3 ? c.trace.length + ' fns' : c.trace.join(',')}` : ''}`;
+  const built = `${c.optimize ? 'optimizer on' : '-O0'} · ${c.target} ${(ctx.wasm.length / 1024).toFixed(0)} KiB · ${ctx.profile ? `profile ${(ctx.profile as ProfileLayout).mode}` : 'no profile'}${c.trace.length ? ` · trace ${c.trace.length > 3 ? c.trace.length + ' fns' : c.trace.join(',')}` : ''}`;
 
   let resolve!: (c: number | null) => void;
   const done = new Promise<number | null>(r => (resolve = r));
@@ -271,8 +302,9 @@ async function startDoom(ctx: RunContext, code: RunnerCode): Promise<RunSession>
   if (stopped) return { stop: () => end(null), done };
   worker = new Worker(url);
   worker.onmessage = (e: MessageEvent) => {
-    const m = e.data as { out?: number; text?: string; exit?: number; doom?: string; w?: number; h?: number; frame?: ArrayBuffer; hash?: number; n?: number; stats?: DoomStats; timedemo?: { frames: number; ms: number; loopMs: number; convertMs: number; waitMs: number } };
-    if (m.frame) {
+    const m = e.data as { out?: number; text?: string; exit?: number; doom?: string; w?: number; h?: number; frame?: ArrayBuffer; hash?: number; n?: number; stats?: DoomStats; timedemo?: { frames: number; ms: number; loopMs: number; convertMs: number; waitMs: number }; counters?: Uint8Array };
+    if (m.counters) prof.onCounters(m.counters);
+    else if (m.frame) {
       if (pending) {
         dropped++;
         giveBack(pending.buf);
@@ -302,10 +334,15 @@ async function startDoom(ctx: RunContext, code: RunnerCode): Promise<RunSession>
     end(1);
   };
   const wasm = ctx.wasm.slice();
-  const start: DoomStart = { mode: 'doom', wasm, args: [ctx.project.id, ...ctx.spec.args], stdin: '', files, timedemo };
+  const start: DoomStart = { mode: 'doom', wasm, args: [ctx.project.id, ...ctx.spec.args], stdin: '', files, timedemo, profile: ctx.profile as ProfileLayout | undefined };
   worker.postMessage(start, [wasm.buffer, ...Object.values(files).flatMap(f => (typeof f === 'string' ? [] : [f.buffer as ArrayBuffer]))]);
   canvas.focus();
   ctx.term.write(timedemo ? 'timedemo: Doom runs as fast as it can\n' : 'click the picture for the keyboard; "perf" toggles the overlay\n', 'note');
   requestAnimationFrame(paint);
-  return { stop: () => end(null), done };
+  const stop = () => {
+    if (!ctx.profile || !worker) return end(null);
+    prof.snapshot(worker);
+    setTimeout(() => end(null), 300);
+  };
+  return { stop, done, ...(ctx.profile ? { snapshot: () => prof.snapshot(worker) } : {}) };
 }

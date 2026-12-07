@@ -5,10 +5,14 @@
 //   exports   call exported functions: each call is "name arg…" with integer arguments, its result printed
 //   repl      the SQL console (sqlite_repl.c): repl_open, then each { line } through repl_buffer and repl_exec
 //   doom      Doom (doom-worker.ts): its frames posted to the page, its keys from the page
-// Messages to the page: { out: fd, text }, { exit: code }, { ready: true } (repl: waiting for lines).
+// Messages to the page: { out: fd, text }, { exit: code }, { ready: true } (repl: waiting for lines), and for a program
+// compiled with profiling (`profile`, mid's layout: its clock is ctk_profile.clock) { counters } — the bytes of its
+// counters — before its exit and when the page asks ({ snapshot }).
+
 
 import { jsImports, memFS, WasiExit, wasiHost } from '@go-go-golems/ctk-c/wasi-host';
 import { runDoom } from './doom-worker.ts';
+import { counters, profileClock } from './profile-host.ts';
 import type { DoomStart } from './doom-worker.ts';
 
 export interface RunStart {
@@ -19,7 +23,10 @@ export interface RunStart {
   files: Record<string, string | Uint8Array>;
   /** exports mode: the calls */
   calls?: string[];
+  /** the program's profile layout (compiled with profiling): where its counters are */
+  profile?: { base: number; bytes: number };
 }
+
 
 const post = (m: unknown) => (self as unknown as Worker).postMessage(m);
 const enc = new TextEncoder();
@@ -27,6 +34,16 @@ const dec = new TextDecoder();
 const out = (fd: number, s: string) => post({ out: fd, text: s });
 
 let instance: WebAssembly.Instance | null = null;
+let layout: RunStart['profile'];
+const sendCounters = () => {
+  const c = counters(instance?.exports.memory as WebAssembly.Memory | undefined, layout);
+  if (c) post({ counters: c });
+};
+/** the program ended: its counters, then its exit */
+const exit = (code: number) => {
+  sendCounters();
+  post({ exit: code });
+};
 
 /** run fn; a WASI exit or a trap ends the program */
 function guard(fn: () => void): boolean {
@@ -34,17 +51,18 @@ function guard(fn: () => void): boolean {
     fn();
     return true;
   } catch (e) {
-    if (e instanceof WasiExit) post({ exit: e.code & 255 });
+    if (e instanceof WasiExit) exit(e.code & 255);
     else {
       out(2, `wasm trap: ${(e as Error).message}\n`);
-      post({ exit: 134 });
+      exit(134);
     }
     return false;
   }
 }
 
 self.onmessage = async (e: MessageEvent) => {
-  const m = e.data as RunStart | { line: string };
+  const m = e.data as RunStart | { line: string } | { snapshot: true };
+  if ('snapshot' in m) return sendCounters();
   if (!('line' in m) && m.mode === 'doom') return runDoom(m as DoomStart, out);
   if ('line' in m) {
     if (!instance) return;
@@ -74,7 +92,8 @@ self.onmessage = async (e: MessageEvent) => {
         env[i.name] = () => {
           throw new Error(`${i.name} is not defined (an import from env)`);
         };
-    instance = await WebAssembly.instantiate(mod, { wasi_snapshot_preview1: jsImports(host), env });
+    layout = m.profile;
+    instance = await WebAssembly.instantiate(mod, { wasi_snapshot_preview1: jsImports(host), env, ctk_profile: { clock: profileClock } });
   } catch (err) {
     out(2, `cannot instantiate: ${(err as Error).message}\n`);
     post({ exit: 1 });
@@ -89,7 +108,7 @@ self.onmessage = async (e: MessageEvent) => {
       post({ exit: 1 });
       return;
     }
-    if (guard(() => x._start())) post({ exit: 0 });
+    if (guard(() => x._start())) exit(0);
   } else if (m.mode === 'exports') {
     for (const call of m.calls ?? []) {
       const [name, ...args] = call.split(/\s+/);
@@ -100,7 +119,7 @@ self.onmessage = async (e: MessageEvent) => {
       }
       if (!guard(() => out(1, `${name}(${args.join(', ')}) = ${String(f(...args.map(a => (/^-?\d+$/.test(a) ? Number(a) : a))))}\n`))) return;
     }
-    post({ exit: 0 });
+    exit(0);
   } else {
     if (typeof x.repl_open !== 'function') {
       out(2, 'the module has no repl_open (sqlite_repl.c)\n');

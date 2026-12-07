@@ -15,9 +15,11 @@
 //
 // Messages to the page: { doom: 'init', w, h }, { frame, w, h, hash, n } (frame: the RGBA ArrayBuffer, transferred),
 // { stats } (every 500 ms), { timedemo } (at the end of one), and the runner's { out, text } and { exit }.
-// From the page: { key } (doomkeys.h code | pressed << 8), { buffer } (an RGBA buffer back).
+// From the page: { key } (doomkeys.h code | pressed << 8), { buffer } (an RGBA buffer back), { snapshot } (a profiled
+// program's counters, posted as { counters }; they also go before the exit).
 
 import { jsImports, memFS, WasiExit, wasiHost } from '@go-go-golems/ctk-c/wasi-host';
+import { counters, profileClock } from './profile-host.ts';
 import type { RunStart } from './run-worker.ts';
 
 /** what the page receives every 500 ms of play: totals since the start (the page takes differences) */
@@ -64,9 +66,14 @@ export async function runDoom(m: DoomStart, out: (fd: number, s: string) => void
   let loopStart = Infinity;
   let blocked = false;
   let lastPost = 0;
+  const sendCounters = () => {
+    const c = counters(memory ?? undefined, m.profile);
+    if (c) post({ counters: c });
+  };
   self.onmessage = (e: MessageEvent) => {
-    const d = e.data as { key?: number; buffer?: ArrayBuffer };
-    if (d.key !== undefined) keys.push(d.key);
+    const d = e.data as { key?: number; buffer?: ArrayBuffer; snapshot?: true };
+    if (d.snapshot) sendCounters();
+    else if (d.key !== undefined) keys.push(d.key);
     else if (d.buffer && d.buffer.byteLength === w * h * 4 && free.length < 3) free.push(d.buffer);
   };
   const dec = new TextDecoder();
@@ -91,9 +98,6 @@ export async function runDoom(m: DoomStart, out: (fd: number, s: string) => void
       blocked = !m.timedemo && t0 - loopStart > 1000 / 35;
       const n = width * height;
       const px = new Uint8Array(memory!.buffer, ptr >>> 0, n);
-      let x = 0x811c9dc5;
-      for (let i = 0; i < n; i++) x = Math.imul(x ^ px[i], 16777619);
-      hash = x >>> 0;
       S.frames++;
       // a buffer the page gave back, else a new one: inside a melt this worker cannot receive the page's messages
       // (Doom's loop does not return), and the melt's frames must still reach the screen; a timedemo never returns
@@ -101,8 +105,15 @@ export async function runDoom(m: DoomStart, out: (fd: number, s: string) => void
       const fresh = blocked || (m.timedemo && t0 - lastPost >= 16);
       const buf = free.pop() ?? (fresh ? new ArrayBuffer(n * 4) : undefined);
       if (buf) {
+        // the frame's FNV-1a hash (what tests compare), for the frames shown
         const o = new Uint32Array(buf);
-        for (let i = 0; i < n; i++) o[i] = palette[px[i]];
+        let x = 0x811c9dc5;
+        for (let i = 0; i < n; i++) {
+          const p = px[i];
+          o[i] = palette[p];
+          x = Math.imul(x ^ p, 16777619);
+        }
+        hash = x >>> 0;
         S.posted++;
         lastPost = t0;
         post({ frame: buf, w: width, h: height, hash, n: S.frames }, [buf]);
@@ -125,7 +136,7 @@ export async function runDoom(m: DoomStart, out: (fd: number, s: string) => void
   };
   let x: Record<string, (...a: number[]) => number>;
   try {
-    const { instance } = await WebAssembly.instantiate(m.wasm as Uint8Array<ArrayBuffer>, { wasi_snapshot_preview1: jsImports(host), ctk_dg } as unknown as WebAssembly.Imports);
+    const { instance } = await WebAssembly.instantiate(m.wasm as Uint8Array<ArrayBuffer>, { wasi_snapshot_preview1: jsImports(host), ctk_dg, ctk_profile: { clock: profileClock } } as unknown as WebAssembly.Imports);
     memory = instance.exports.memory as WebAssembly.Memory;
     host.bindBytes(() => new Uint8Array(memory!.buffer));
     x = instance.exports as Record<string, (...a: number[]) => number>;
@@ -157,7 +168,10 @@ export async function runDoom(m: DoomStart, out: (fd: number, s: string) => void
         out(2, `wasm trap: ${(e as Error).message}\n`);
         exitMsg = { exit: 134 };
       }
-      if (!m.timedemo) post(exitMsg);
+      if (!m.timedemo) {
+        sendCounters();
+        post(exitMsg);
+      }
       return false;
     }
   };
@@ -176,7 +190,10 @@ export async function runDoom(m: DoomStart, out: (fd: number, s: string) => void
     return ok;
   };
   if (!guard(() => x.doom_start())) {
-    if (m.timedemo) post(exitMsg);
+    if (m.timedemo) {
+      sendCounters();
+      post(exitMsg);
+    }
     return;
   }
   let lastStats = now();
@@ -190,6 +207,7 @@ export async function runDoom(m: DoomStart, out: (fd: number, s: string) => void
       }
     }
     post({ timedemo: { frames: S.frames, ms: now() - t0, loopMs: S.loopMs, convertMs: S.convertMs, waitMs: S.waitMs } });
+    sendCounters();
     post(exitMsg);
     return;
   }

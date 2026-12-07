@@ -629,6 +629,45 @@ test('promote: a word of a static object a loop loads and stores stays in a valu
     for (const n of [0, 1, 4]) assert.deepEqual(run(name === 'e' ? optE : opt, name, n), run(name === 'e' ? modE : mod, name, n), `${name}(p, ${n})`);
 });
 
+test('idiom: a loop that stores one value at consecutive addresses becomes memory.fill; others stay loops', () => {
+  // do { p[i] = v (store, width w, at `scale`); i++ } while (i < n), entered with i = a; kinds:
+  //   b8: i32.store8 of v; z32: i32.store of 0 at p + i*4 + 8; s32: lt_s, i32.store of -1; n32: i32.store of 7 (not a
+  //   splat: stays a loop); rd: also loads p[0] (stays)
+  const kinds = { b8: ['i32.store8', 0, 'i32.lt_u'], z32: ['i32.store', 2, 'i32.lt_u'], s32: ['i32.store', 2, 'i32.lt_s'], n32: ['i32.store', 2, 'i32.lt_u'], rd: ['i32.store8', 0, 'i32.lt_u'] } as const;
+  const specs = Object.entries(kinds).map(([name, [store, sh, lt]]): FnSpec => ({
+    name, params: ['ptr', 'i32', 'i32', 'i32'], results: [],
+    body: (b, p, a, n, v) => {
+      const head = b.block('head'), exit = b.block('exit');
+      const [i] = typedParams(b, head, ['i32']);
+      b.jump(head.to(a)).at(head);
+      const at = b['ptr.add'](p, sh ? b['i32.shl'](i, b['i32.const'](sh)) : i);
+      const x = name === 'b8' ? v : name === 'z32' ? b['i32.const'](0) : name === 's32' ? b['i32.const'](-1) : name === 'n32' ? b['i32.const'](7) : b['i32.load8_u'](p, { offset: 0, align: 0 });
+      b[store](at, x, { offset: name === 'z32' ? 8 : 0, align: sh });
+      const i1 = b['i32.add'](i, b['i32.const'](1));
+      b.br(b[lt](i1, n), head.to(i1), exit.to()).at(exit);
+      b.ret();
+    },
+  }));
+  const mod = module(...specs);
+  const opt = mod.clone() as ReturnType<typeof module>;
+  optimizeMid(opt as any, { memoryUB: true, skip: ['inline'] });
+  opt.apply(tk.seq(tk.std.verifySSA, verifyMid));
+  const fills = (name: string) => (opt.fn(name).values() as V[]).filter(v => v.kind === 'memory.fill').length;
+  for (const [name, want] of [['b8', 1], ['z32', 1], ['s32', 1], ['n32', 0], ['rd', 0]] as const) assert.equal(fills(name), want, `${name}: memory.fill`);
+  const run = (m: ReturnType<typeof module>, name: string, a: number, n: number) => {
+    const ctx = runtime(m as any);
+    for (let k = 0; k < 64; k++) ctx.mem0().dv.setUint8(4096 + k, 0xa0 + k);
+    m.run(name, [4096, a, n, 0x1234], ctx);
+    return Array.from({ length: 64 }, (_, k) => ctx.mem0().dv.getUint8(4096 + k));
+  };
+  for (const name of Object.keys(kinds))
+    for (const [a, n] of [[0, 5], [2, 9], [3, 3], [4, 1], [0, 1]]) assert.deepEqual(run(opt, name, a, n), run(mod, name, a, n), `${name}(p, ${a}, ${n})`);
+  // without memoryUB (a fill checks its range before it writes; the loop stores up to the fault) nothing changes
+  const plain = mod.clone() as ReturnType<typeof module>;
+  optimizeMid(plain as any, { skip: ['inline'] });
+  assert.equal((plain.fn('b8').values() as V[]).filter(v => v.kind === 'memory.fill').length, 0);
+});
+
 test('licm: a load inside a static object moves out of a block the loop does not always run; a load through a pointer does not', () => {
   // f(p, n): for i < n: if (i & 1) s += G[2] (g: s += p[2])
   const cond = (name: string, global: boolean): FnSpec => ({

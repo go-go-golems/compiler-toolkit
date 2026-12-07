@@ -8,6 +8,7 @@
 //              recursion made a loop (tre.ts)
 //   gvn        common subexpressions, loads past writes that cannot touch them, stores forwarded, global reads (gvn.ts)
 //   licm       loop-invariant values and loads to preheaders (licm.ts)
+//   idiom      a loop that stores one value at consecutive addresses becomes memory.fill (idiom.ts; memoryUB only)
 //   promote    a word of a static object a loop loads and stores, which nothing else in the loop reaches, kept in a
 //              value through the loop (promote.ts; whole programs only), then simplify and gvn again
 //   unswitch   a loop that branches on an invariant condition as two loops, one per outcome (unswitch.ts), then
@@ -27,6 +28,7 @@ import { licmFunction } from './licm.ts';
 import { srFunction } from './sr.ts';
 import { unswitchFunction } from './unswitch.ts';
 import { promoteFunction } from './promote.ts';
+import { idiomFunction } from './idiom.ts';
 import { GlobalEscapes } from './alias.ts';
 import type { ModuleTypes } from './alias.ts';
 import type { AnyFn, OptOptions } from './util.ts';
@@ -37,7 +39,7 @@ export type { OptOptions } from './util.ts';
 export const OPT_MAX_CALLEE = 40;
 
 /** the passes optimizeMid runs, by the names OptOptions.skip takes */
-export const OPT_PASSES = ['inline', 'tre', 'simplify', 'gvn', 'licm', 'promote', 'unswitch', 'sr'] as const;
+export const OPT_PASSES = ['inline', 'tre', 'simplify', 'gvn', 'licm', 'idiom', 'promote', 'unswitch', 'sr'] as const;
 
 /**
  * Optimize a module of mid in place. For finding the pass and the function that miscompile a program, `opts.skip`
@@ -63,6 +65,7 @@ export function optimizeMid(ir: ModuleOf<MidIR>, opts0: OptOptions = {}): void {
     if (i < lo || i >= hi) return;
     if (!skip.has('gvn')) gvnFunction(f, opts);
     if (!skip.has('licm') && licmFunction(f, opts) && !skip.has('gvn')) gvnFunction(f, opts);
+    if (!skip.has('idiom') && idiomFunction(f, opts)) simplify(f);
     if (!skip.has('promote') && promoteFunction(f, opts)) {
       simplify(f);
       if (!skip.has('gvn')) gvnFunction(f, opts);

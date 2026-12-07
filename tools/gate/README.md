@@ -7,7 +7,7 @@ npm run gate                      # quick: on the laptop, what a change reaches 
 npm run gate -- affected          # the suites a change reaches, on their hosts (uu for x86-64, bling for AArch64)
 npm run gate -- full              # every suite on every host: what a pull request needs
 npm run gate -- full --md -       # … and a Markdown block for the diary or the pull request
-npm run gate -- full --with realworld          # the real-world ladder too (opt-in: about 20 minutes)
+npm run gate -- full --with realworld          # the real-world ladder too (opt-in: hours of CPU)
 npm run gate -- full --hosts uu --suites spec  # some suites, on some hosts
 npm run gate -- full --dry-run    # what would run where
 ```
@@ -32,7 +32,7 @@ in the commit that lowers it.
 | `spec/native`, `spec/native-checked` | the same compiled by the machine's own backend, plain and with bounds checks | x64 and arm64 |
 | `corpus/c-testsuite/<engine>`, `corpus/torture/<engine>` | c-testsuite and GCC's torture tests compiled by ctk-c, on interp, native and rv32emu (`apps/c/corpus`) | x64 |
 | `bench` | `tools/bench check`: every build of every kernel against clang's checksum | x64 and arm64 |
-| `realworld` | the real-world ladder (`apps/c/realworld`): one record per project and engine; opt-in | x64 |
+| `realworld/<project>` | the real-world ladder (`apps/c/realworld`), one suite per project's manifest: one record per engine and the reference build; opt-in | x64 |
 
 ## Records and verdicts
 

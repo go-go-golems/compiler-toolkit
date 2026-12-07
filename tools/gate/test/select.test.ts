@@ -65,12 +65,13 @@ test('tiers: full is every suite but the opt-in ones, on the host of each archit
   const uu = names(sel, 'uu');
   const bling = names(sel, 'bling');
   assert.ok(uu.includes('test/apps/c') && uu.includes('spec/rv32-emu') && uu.includes('corpus/torture/rv32emu') && uu.includes('bench'));
-  assert.ok(!uu.includes('realworld') && !uu.some(n => n.startsWith('typecheck/')));
+  assert.ok(!uu.some(n => n.startsWith('realworld/') || n.startsWith('typecheck/')));
   assert.deepEqual(bling.sort(), ['bench', 'spec/native', 'spec/native-checked', 'test/apps/wasm']);
   assert.deepEqual(sel.notRun, []);
   // opt-in by --with or by naming it
-  assert.ok(names(select(SUITES, { tier: 'full', affected: null, hostOf, with: ['realworld'] }), 'uu').includes('realworld'));
-  assert.deepEqual(names(select(SUITES, { tier: 'full', affected: null, hostOf, only: ['realworld'] }), 'uu'), ['realworld']);
+  assert.ok(names(select(SUITES, { tier: 'full', affected: null, hostOf, with: ['realworld'] }), 'uu').includes('realworld/sqlite'));
+  assert.deepEqual(names(select(SUITES, { tier: 'full', affected: null, hostOf, only: ['realworld/lua'] }), 'uu'), ['realworld/lua']);
+  assert.ok(names(select(SUITES, { tier: 'full', affected: null, hostOf, only: ['realworld'] }), 'uu').length >= 7);
   // without an arm64 host, the arm64 runs are reported as not run
   const x64only = select(SUITES, { tier: 'full', affected: null, hostOf: { x64: HOSTS['uu']! } });
   assert.deepEqual(x64only.notRun.map(n => n.suite).sort(), ['bench', 'spec/native', 'spec/native-checked', 'test/apps/wasm']);

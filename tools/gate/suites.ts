@@ -5,6 +5,7 @@
 // Every suite is checked on the architectures it lists; `minutes` is its wall time on uu (the packing order) and
 // `jobs` the cores it keeps busy.
 
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import type { Arch, Expectation, Suite, Tier } from './types.ts';
 
 const NODE = ['node', '--conditions=ctk-source', '--stack-size=4000'];
@@ -167,23 +168,39 @@ const benchSuite: Suite = {
 
 // ------------------------------------------------------------------ the real-world ladder (coverage)
 
-/** apps/c/realworld: the pinned releases of real C projects built by ctk-c and run on three engines and the reference
- * build; one record per project and engine. Opt-in until it is fast enough for every full run. */
-const realworldSuite: Suite = {
-  name: 'realworld',
-  what: 'the real-world ladder: ctk-c on pinned releases of real C projects, per project and engine',
-  cwd: 'apps/c',
-  argv: [...NODE, 'realworld/realworld.ts', 'all', '--jobs', '{jobs}', '--offline', '--work', '{work}', '--json', '{records}'],
-  report: 'records',
-  arch: ['x64'],
-  jobs: 4,
-  minutes: 20,
-  timeout: 90,
-  workspaces: ['apps/c'],
-  expect: {},
-  failuresAllowed: "the ladder's failing runs are its known gaps (apps/c/realworld's report lists them by class): the pass counts are the gate",
-  tiers: ['full'],
-  optIn: true,
-};
+/** per project: the cores its runs keep busy (the harness runs at most 4 at once), its minutes on uu, and the counts it
+ * must keep, per engine (`ref` is the reference build). Unmeasured projects run with the defaults and no minimum. */
+const REALWORLD: Record<string, { jobs?: number; minutes?: number; expect?: Record<string, number> }> = {};
 
-export const SUITES: Suite[] = [...testSuites, ...typecheckSuites, ...specSuites, ...corpusSuites, benchSuite, realworldSuite];
+const REALWORLD_DIR = new URL('../../apps/c/realworld/', import.meta.url);
+
+/** apps/c/realworld: pinned releases of real C projects built by ctk-c, run on three engines and the reference build;
+ * one suite per project (apps/c/realworld/<name>/manifest.json), one record per engine. Opt-in (`--with realworld`):
+ * the ladder's runs take hours of CPU. Its failing runs are its known gaps; the pass counts are the gate. */
+const realworldSuites: Suite[] = readdirSync(REALWORLD_DIR)
+  .filter(d => existsSync(new URL(`${d}/manifest.json`, REALWORLD_DIR)))
+  .sort()
+  .map((name): Suite => {
+    const m = JSON.parse(readFileSync(new URL(`${name}/manifest.json`, REALWORLD_DIR), 'utf8')) as { name: string; version: string };
+    const r = REALWORLD[name] ?? {};
+    return {
+      name: `realworld/${name}`,
+      what: `ctk-c on ${m.name} ${m.version}: its programs on interp, native, rv32emu and the reference build`,
+      prefix: 'realworld',
+      cwd: 'apps/c',
+      argv: [...NODE, 'realworld/realworld.ts', 'all', name, '--jobs', '{jobs}', '--offline', '--work', '{work}', '--json', '{records}'],
+      report: 'records',
+      arch: ['x64'],
+      jobs: r.jobs ?? 4,
+      minutes: r.minutes ?? 10,
+      timeout: 150,
+      workspaces: ['apps/c'],
+      data: [`${m.name}-${m.version}`],
+      expect: Object.fromEntries(Object.entries(r.expect ?? {}).map(([k, n]) => [`${name}/${k}`, at(n)])),
+      failuresAllowed: "the ladder's failing runs are its known gaps (apps/c/realworld's report lists them by class): the pass counts are the gate",
+      tiers: ['full'],
+      optIn: true,
+    };
+  });
+
+export const SUITES: Suite[] = [...testSuites, ...typecheckSuites, ...specSuites, ...corpusSuites, benchSuite, ...realworldSuites];

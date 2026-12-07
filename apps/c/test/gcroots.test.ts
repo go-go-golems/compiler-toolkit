@@ -1,0 +1,80 @@
+// -fgc-roots (CTK-024): roots for a conservative GC that scans the shadow stack. test/gcroots/list.c has such a
+// collector (every allocation collects, a freed block is poisoned and reused first) and keeps its objects only in
+// local variables across calls. Built with -fgc-roots=gc_collect it prints "roots kept" on every engine; built without
+// it, the values live across the calls are in Wasm locals (registers) the scan cannot see, and it prints "roots missed":
+// the test fails without the pass, which is what makes it a test of the pass.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { compileProgram } from '../src/index.ts';
+import type { CompileOptions, Lowered } from '../src/index.ts';
+import { hosted } from '../libc/library.ts';
+import { runWasi } from '../src/wasi.ts';
+import { runRv32Emu } from '../src/rv32emu.ts';
+import { buildWasiHost, compileNative, runNative } from '../src/native.ts';
+
+const file = join(dirname(fileURLToPath(import.meta.url)), 'gcroots', 'list.c');
+const text = readFileSync(file, 'utf8');
+const build = (o: CompileOptions): Lowered => compileProgram([{ path: file, text }], { ...hosted([]), check: true, ...o }).program;
+const KEPT = 'build_and_walk 780040\ntwo_lists 435\nroots kept\n';
+
+const programs = new Map<string, Lowered>();
+const prog = (name: 'without' | 'collector' | 'every call'): Lowered => {
+  if (!programs.has(name)) programs.set(name, build(name === 'without' ? {} : { gcRoots: name === 'collector' ? ['gc_collect'] : true }));
+  return programs.get(name)!;
+};
+
+/** the volatile stores the pass made (i32.store or i64.store into a frame slot) */
+const stores = (p: Lowered): number =>
+  p.ir.fns.flatMap(f => f.values()).filter(v => (v.kind === 'i32.store' || v.kind === 'i64.store') && v.attrs.volatile && v.args[0].kind === 'stack.slot').length;
+
+test('interp: roots kept with -fgc-roots=gc_collect, missed without', () => {
+  assert.equal(runWasi(prog('collector'), { args: ['list'] }).stdout, KEPT);
+  assert.equal(runWasi(prog('every call'), { args: ['list'] }).stdout, KEPT);
+  assert.match(runWasi(prog('without'), { args: ['list'] }).stdout, /roots missed/);
+});
+
+test('rv32emu: roots kept with -fgc-roots=gc_collect', () => {
+  assert.equal(runRv32Emu(prog('collector'), { args: ['list'] }).stdout, KEPT);
+});
+
+const hasCC = (() => {
+  try {
+    execFileSync(process.env['CC'] || 'cc', ['--version'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+test('native: roots kept with -fgc-roots=gc_collect, missed without', { skip: process.platform !== 'linux' || process.arch !== 'x64' || !hasCC ? 'needs x86-64 Linux and cc' : false }, () => {
+  const host = buildWasiHost();
+  const work = mkdtempSync(join(tmpdir(), 'ctk-c-gcroots-'));
+  try {
+    const run = (name: 'without' | 'collector') => {
+      const so = join(work, `${name}.so`);
+      compileNative(prog(name), so);
+      const r = runNative(host, so, ['list']);
+      assert.equal(r.signal, null);
+      return r.stdout;
+    };
+    assert.equal(run('collector'), KEPT);
+    assert.match(run('without'), /roots missed/);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test('only calls that may reach a collector store their live values', () => {
+  // the program's own volatile locals are volatile stores into slots too
+  const base = stores(prog('without'));
+  const some = stores(prog('collector')) - base;
+  const all = stores(prog('every call')) - base;
+  assert.ok(some > 0, 'the calls into gc_alloc store their live values');
+  // printf, memset and the collector's own helpers cannot reach gc_collect: fewer stores than before every call
+  assert.ok(some < all, `${some} stores with -fgc-roots=gc_collect, ${all} with every call`);
+});

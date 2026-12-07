@@ -18,6 +18,8 @@
 // name with .wasm.
 //
 //   -o FILE  -I DIR  -D NAME[=VALUE]  -U NAME  -O0 (no optimization) | -O1 | -O2 | -O3 | -Os (mid's optimizer, the default)  -fwrapv  -fwrapv-pointer  --check  --stack-size N
+//   -fgc-roots[=F,G]  keep the values live across calls that may reach F or G (any call, without names) in the frame,
+//                     for a conservative GC that scans the shadow stack (MicroPython's gc_collect)
 //   -nostdlib
 
 import { spawnSync } from 'node:child_process';
@@ -69,6 +71,8 @@ function main(argv0: string[]): number {
     else if (a === '--check') opts.check = true;
     else if (a === '-fwrapv') opts.wrapv = true;
     else if (a === '-fwrapv-pointer') opts.wrapvPointer = true;
+    else if (a === '-fgc-roots') opts.gcRoots = true;
+    else if (a.startsWith('-fgc-roots=')) opts.gcRoots = a.slice('-fgc-roots='.length).split(',').filter(Boolean);
     else if (a === '--stack-size') opts.stackSize = Number(argv[++i]);
     else if (a === '-nostdlib') nostdlib = true;
     else if (a === '--engine') engine = argv[++i];

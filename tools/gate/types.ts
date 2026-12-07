@@ -57,6 +57,8 @@ export interface Suite {
   /** why the records' failures are allowed (a corpus has programs ctk-c refuses): then `min` is the gate */
   failuresAllowed?: string;
   tiers: Tier[];
+  /** why it uses much memory: gated admits no such job on a host while a timed run holds it (CTK-029 design §6.4) */
+  memoryHeavy?: string;
   /** only when named (`--with NAME` or the suite's name): too slow for every full run */
   optIn?: boolean;
   /** the engine it runs programs on (`interp`, `native`, `rv32emu`): the interpreter's and the RV32 emulator's run only

@@ -15,7 +15,10 @@
 // that cannot start reserves its start, and later jobs run only where they do not delay it.
 
 import { policy as makePolicy } from './policy.ts';
-import type { Action, Arch, Demand, Failure, HostSpec, ItemOutcome, ItemResult, Job, JobEnd, LedgerLine, LogLine, Policy, RequestSpec, RequestView } from './types.ts';
+import type { Action, Arch, Demand, Failure, HostSpec, ItemOutcome, ItemResult, Job, JobEnd, LedgerLine, LogLine, Neighbours, Policy, RequestSpec, RequestView } from './types.ts';
+
+/** the exclusive resource of a timed run (design §6.4): while a job holds it, the host's other work is capped */
+export const TIMING = 'timing';
 
 interface HostState {
   spec: HostSpec;
@@ -34,6 +37,10 @@ interface HostState {
   addedAt: number;
   /** under a slots policy: the requests using the host */
   slotHolders: string[];
+  /** the cores it may use now, when fewer than declared: a host shared with other work (design §6.5); null: all */
+  limit: number | null;
+  /** why, for explain and hosts */
+  limitWhy?: string;
 }
 
 interface DemandState {
@@ -122,7 +129,7 @@ export class Scheduler {
   // ---------------------------------------------------------------- hosts
 
   addHost(spec: HostSpec, now: number): void {
-    this.hosts.set(spec.name, { spec, state: 'up', running: [], held: {}, infraStreak: 0, drainedUntil: 0, drainMs: this.policy.drainMs, probeAt: 0, busyCoreMs: 0, accountedAt: now, addedAt: now, slotHolders: [] });
+    this.hosts.set(spec.name, { spec, state: 'up', running: [], held: {}, infraStreak: 0, drainedUntil: 0, drainMs: this.policy.drainMs, probeAt: 0, busyCoreMs: 0, accountedAt: now, addedAt: now, slotHolders: [], limit: null });
     this.note(now, 'host', `${spec.name} joined: ${spec.arch}, ${spec.cores} cores`);
   }
 
@@ -143,6 +150,28 @@ export class Scheduler {
     this.note(now, 'host', `${name} is back`);
   }
 
+  /** the cores a host may use from now on, when it is shared with other work and that work grows or shrinks (design
+   * §6.5: bling). Running jobs keep their cores; only what starts next sees the new capacity. null: all it declares */
+  setCapacity(name: string, cores: number | null, now: number, why?: string): void {
+    const h = this.host(name);
+    const limit = cores === null ? null : Math.max(0, Math.min(h.spec.cores, Math.floor(cores)));
+    if (limit === h.limit) return;
+    this.account(h, now);
+    h.limit = limit === h.spec.cores ? null : limit;
+    h.limitWhy = h.limit === null ? undefined : why;
+    this.note(now, 'host', `${name} may use ${limit ?? h.spec.cores} of its ${h.spec.cores} cores${why ? ` (${why})` : ''}`);
+  }
+
+  /** the cores a host may use now */
+  capacity(name: string): number {
+    const h = this.host(name);
+    return this.cap(h);
+  }
+
+  private cap(h: HostState): number {
+    return Math.min(h.spec.cores, h.limit ?? h.spec.cores);
+  }
+
   /** a paused host ran a job: it takes jobs again */
   private well(h: HostState, now: number): void {
     if (h.drainedUntil) this.note(now, 'host', `${h.spec.name} takes jobs again: its probe ran`);
@@ -160,8 +189,18 @@ export class Scheduler {
 
   private busy(h: HostState): number {
     let n = 0;
-    for (const id of h.running) n += Math.min(this.jobs.get(id)!.cores, h.spec.cores);
+    for (const id of h.running) n += this.widthOf(this.jobs.get(id)!, h);
     return n;
+  }
+
+  private widthOf(j: Job, h: HostState): number {
+    return j.width ?? Math.min(j.cores, h.spec.cores);
+  }
+
+  /** the jobs on a host other than `self`: what a timed job has beside it */
+  private neighbours(h: HostState, self: string, now: number): Neighbours {
+    const others = h.running.filter(x => x !== self).map(x => this.jobs.get(x)!);
+    return { at: now, cores: others.reduce((n, x) => n + this.widthOf(x, h), 0), jobs: others.map(x => `${x.id} ${x.family}${x.variant ? ` ${x.variant}` : ''}`) };
   }
 
   private account(h: HostState, now: number): void {
@@ -304,7 +343,7 @@ export class Scheduler {
     const who = `${r.spec.requester}|${this.policy.rank[r.spec.event]}`;
     r.tag = Math.max(this.vtime, this.finishTag.get(who) ?? 0);
     r.work = work;
-    this.finishTag.set(who, r.tag + work / (this.policy.weights[r.spec.requester] ?? 1));
+    this.finishTag.set(who, r.tag + work / ((this.policy.weights[r.spec.requester] ?? 1) * (r.spec.weight ?? 1)));
   }
 
   cancel(id: string, now: number): void {
@@ -336,7 +375,8 @@ export class Scheduler {
   }
 
   private keyOf(d: Demand, tree: string): string {
-    return `${d.family}|${d.variant}|${d.arch}|${this.policy.keyBy === 'tree' ? tree : d.inputs}`;
+    const params = d.params && Object.keys(d.params).length ? `|${JSON.stringify(Object.entries(d.params).sort())}` : '';
+    return `${d.family}|${d.variant}|${d.arch}|${this.policy.keyBy === 'tree' ? tree : d.inputs}${params}`;
   }
 
   private requesterOf(request: string): string {
@@ -381,6 +421,9 @@ export class Scheduler {
       timeoutMs: d.timeoutMs,
       needs: d.needs ?? [],
       preemptible: !!d.preemptible,
+      ...(d.suite ? { suite: d.suite } : {}),
+      ...(d.params ? { params: d.params } : {}),
+      ...(d.memoryHeavy ? { memoryHeavy: true } : {}),
       state: 'queued',
       createdFor: r.id,
       dependents: [],
@@ -419,7 +462,7 @@ export class Scheduler {
 
   /** a job that takes over some items of one that ended without their outcomes */
   private continueJob(old: Job, items: string[], now: number, patch: Partial<Job>): Job {
-    const j: Job = { ...old, id: `j${++this.seq}`, items, state: 'queued', dependents: [], after: [], startedAt: undefined, endedAt: undefined, host: undefined, blocked: undefined, blockKind: undefined, stopReason: undefined, preemptAsked: false, replacedBy: undefined, avoid: [...old.avoid], ...patch };
+    const j: Job = { ...old, id: `j${++this.seq}`, items, state: 'queued', dependents: [], after: [], startedAt: undefined, endedAt: undefined, host: undefined, blocked: undefined, blockKind: undefined, stopReason: undefined, preemptAsked: false, replacedBy: undefined, width: undefined, neighbours: undefined, avoid: [...old.avoid], ...patch };
     this.jobs.set(j.id, j);
     const mine = new Set(items);
     for (const ref of old.dependents) {
@@ -539,6 +582,7 @@ export class Scheduler {
     if (!j || (j.state !== 'running' && j.state !== 'stopping')) return;
     const h = this.host(j.host!);
     const reason = j.state === 'stopping' ? j.stopReason : undefined;
+    if (j.neighbours) j.neighbours.end = this.neighbours(h, j.id, now);
     // the host: cores, resources, health
     this.account(h, now);
     h.running = h.running.filter(x => x !== id);
@@ -573,7 +617,7 @@ export class Scheduler {
     const have = new Set(Object.keys(end.results));
     const failed = [...have].filter(it => end.results[it] === 'fail');
     const rest = j.items.filter(it => !have.has(it));
-    if (failed.length || rest.length) j.bad = true;
+    if (failed.length || rest.length || [...have].some(it => end.results[it] !== 'pass')) j.bad = true;
 
     if (j.confirmOf) {
       // the second run of items that failed: a pass now is a flake, never a pass
@@ -688,8 +732,19 @@ export class Scheduler {
     return true;
   }
 
+  /** hosts with a timed job running or waiting to start, during a scheduling pass: other work there keeps to
+   * quietCores, and memory-heavy work waits (design §6.4) */
+  private quiet = new Map<string, string>();
+  /** a timed job waiting for its host to quiet: the host */
+  private quietWait = new Map<string, string>();
+
   schedule(now: number): Action[] {
     this.expire(now);
+    this.quiet.clear();
+    this.quietWait.clear();
+    for (const h of this.hosts.values())
+      if (h.spec.quietCores !== undefined)
+        for (const id of h.running) if (this.jobs.get(id)!.needs.includes(TIMING)) this.quiet.set(h.spec.name, id);
     const reserved = new Map<Arch, Reservation>();
     // what each request still has queued, in core-milliseconds: among requests with equal tags the one with the
     // least left goes first
@@ -699,7 +754,7 @@ export class Scheduler {
       let best = { tag: Number.POSITIVE_INFINITY, work: 0, first: 0 };
       for (const d of j.dependents) {
         const r = this.requests.get(d.request)!;
-        const work = left.get(r.id) ?? 0;
+        const work = (left.get(r.id) ?? 0) / (r.spec.weight ?? 1);
         if (r.tag < best.tag || (r.tag === best.tag && work < best.work)) best = { tag: r.tag, work, first: r.submittedAt };
       }
       return best;
@@ -775,13 +830,46 @@ export class Scheduler {
     const fits: { h: HostState; free: number; width: number; viaExtra: boolean }[] = [];
     const short: { h: HostState; width: number; keep: number }[] = [];
     let why = '';
+    const timed = j.needs.includes(TIMING);
     for (const h of hosts) {
-      const width = Math.min(j.cores, h.spec.cores);
+      const capH = this.cap(h);
+      if (capH === 0 && j.cores > 0) {
+        why ||= `${h.spec.name} takes no jobs now: ${h.limitWhy ?? 'its capacity is 0'}`;
+        j.blockKind = 'host';
+        continue;
+      }
+      const width = Math.min(j.cores, capH);
       const taken = j.needs.find(n => h.spec.exclusive?.[n] !== undefined && (h.held[n] ?? 0) >= h.spec.exclusive[n]!);
       if (taken) {
         why ||= `${taken} on ${h.spec.name} is held by ${h.running.filter(x => this.jobs.get(x)!.needs.includes(taken)).join(', ')}`;
         j.blockKind = 'resource';
         continue;
+      }
+      const quietBy = this.quiet.get(h.spec.name);
+      if (quietBy && quietBy !== j.id && !timed) {
+        if (j.memoryHeavy) {
+          why ||= `memory-heavy: it waits while ${quietBy} times on ${h.spec.name}`;
+          j.blockKind = 'quiet';
+          continue;
+        }
+        const others = this.busy(h) - h.running.filter(x => x === quietBy).reduce((n, x) => n + this.widthOf(this.jobs.get(x)!, h), 0);
+        if (others + width > h.spec.quietCores!) {
+          why ||= `${h.spec.name} keeps to ${h.spec.quietCores} cores of other work beside the timed ${quietBy} (${others} in use)`;
+          j.blockKind = 'quiet';
+          continue;
+        }
+      }
+      if (timed && h.spec.quietCores !== undefined) {
+        const others = this.busy(h);
+        const heavy = h.running.map(x => this.jobs.get(x)!).filter(x => x.memoryHeavy);
+        if (others > h.spec.quietCores || heavy.length) {
+          // the host quiets for it: nothing more starts there beyond the cap, and preemptible work above it is stopped
+          this.quiet.set(h.spec.name, j.id);
+          this.quietWait.set(j.id, h.spec.name);
+          why ||= `waiting for ${h.spec.name} to quiet: ${others} cores of other work running, at most ${h.spec.quietCores} beside a timed run${heavy.length ? `; memory-heavy ${heavy.map(x => `${x.id} ${x.family}`).join(', ')}` : ''}`;
+          j.blockKind = 'quiet';
+          continue;
+        }
       }
       let free: number;
       if (this.policy.slots) {
@@ -792,7 +880,7 @@ export class Scheduler {
           continue;
         }
         free = h.spec.cores - h.running.map(x => this.jobs.get(x)!).filter(x => x.createdFor === j.createdFor).reduce((n, x) => n + Math.min(x.cores, h.spec.cores), 0);
-      } else free = h.spec.cores - this.busy(h);
+      } else free = capH - this.busy(h);
       const keep = this.policy.slots ? 0 : this.headroom(h, j, width, now);
       if (free - keep < width) {
         short.push({ h, width, keep });
@@ -819,6 +907,11 @@ export class Scheduler {
       j.startedAt = now;
       j.blocked = undefined;
       j.blockKind = undefined;
+      j.width = width;
+      if (timed) {
+        j.neighbours = { start: this.neighbours(h, j.id, now) };
+        if (h.spec.quietCores !== undefined) this.quiet.set(h.spec.name, j.id);
+      }
       h.running.push(j.id);
       for (const n of j.needs) if (h.spec.exclusive?.[n] !== undefined) h.held[n] = (h.held[n] ?? 0) + 1;
       if (this.policy.slots && !h.slotHolders.includes(j.createdFor)) h.slotHolders.push(j.createdFor);
@@ -832,9 +925,9 @@ export class Scheduler {
       let best: Reservation | null = null;
       for (const { h, width: w, keep } of short) {
         const width = w + keep;
-        let free = h.spec.cores - this.busy(h);
+        let free = this.cap(h) - this.busy(h);
         let at = now;
-        const ends = h.running.map(x => this.jobs.get(x)!).map(x => ({ at: Math.max(now, x.startedAt! + this.estimate(x)), cores: Math.min(x.cores, h.spec.cores) })).sort((a, b) => a.at - b.at);
+        const ends = h.running.map(x => this.jobs.get(x)!).map(x => ({ at: Math.max(now, x.startedAt! + this.estimate(x)), cores: this.widthOf(x, h) })).sort((a, b) => a.at - b.at);
         for (const e of ends) {
           if (free >= width) break;
           free += e.cores;
@@ -844,7 +937,7 @@ export class Scheduler {
       }
       if (best) {
         if (this.policy.backfill && !this.policy.slots && !reserved.has(j.arch)) reserved.set(j.arch, best);
-        return this.block(j, 'cores', `waiting for ${Math.min(j.cores, this.host(best.host).spec.cores)} cores on ${best.host}, free in about ${seconds(best.at - now)}`);
+        return this.block(j, 'cores', `waiting for ${Math.min(j.cores, this.cap(this.host(best.host)))} cores on ${best.host}, free in about ${seconds(best.at - now)}`);
       }
     }
     return this.block(j, j.blockKind ?? 'cores', why || 'no host can take it now');
@@ -864,10 +957,10 @@ export class Scheduler {
     for (const j of waiting)
       for (const h of this.hosts.values()) {
         if (h.spec.arch !== j.arch || h.state !== 'up' || this.drained(h, now) || !j.needs.every(n => this.has(h, n))) continue;
-        const cores = Math.min(j.cores, h.spec.cores);
+        const cores = Math.min(j.cores, this.cap(h));
         const width = cores + this.headroom(h, j, cores, now); // what must be free for it to start
-        const stopping = h.running.map(x => this.jobs.get(x)!).filter(x => x.state === 'stopping').reduce((n, x) => n + x.cores, 0);
-        let got = h.spec.cores - this.busy(h) + stopping;
+        const stopping = h.running.map(x => this.jobs.get(x)!).filter(x => x.state === 'stopping').reduce((n, x) => n + this.widthOf(x, h), 0);
+        let got = this.cap(h) - this.busy(h) + stopping;
         const mine = this.baseRank(j);
         const victims = h.running
           .map(x => ({ x: this.jobs.get(x)!, rank: this.baseRank(this.jobs.get(x)!) }))
@@ -878,7 +971,7 @@ export class Scheduler {
         for (const v of victims) {
           if (got >= width) break;
           stop.push(v);
-          got += v.cores;
+          got += this.widthOf(v, h);
         }
         if (got < width) continue;
         for (const v of stop) {
@@ -891,6 +984,28 @@ export class Scheduler {
         j.preemptAsked = true;
         break;
       }
+    // a timed job waiting for its host to quiet: preemptible work above the cap is stopped, memory-heavy work first;
+    // what cannot be stopped is waited for (explain says so)
+    for (const [jid, name] of this.quietWait) {
+      const j = this.jobs.get(jid)!;
+      if (j.preemptAsked || now - j.queuedAt < p.afterMs) continue;
+      const h = this.host(name);
+      const live = h.running.map(x => this.jobs.get(x)!).filter(x => x.state === 'running');
+      let excess = live.reduce((n, x) => n + this.widthOf(x, h), 0) - h.spec.quietCores!;
+      const victims = live
+        .filter(x => x.preemptible && this.baseRank(x) >= p.victimsRankAtLeast)
+        .sort((a, b) => Number(!!b.memoryHeavy) - Number(!!a.memoryHeavy) || this.baseRank(b) - this.baseRank(a) || (a.preemptions ?? 0) - (b.preemptions ?? 0) || b.startedAt! - a.startedAt!);
+      for (const v of victims) {
+        if (excess <= 0 && !v.memoryHeavy) break;
+        v.state = 'stopping';
+        v.stopReason = 'preempted';
+        v.preemptions = (v.preemptions ?? 0) + 1;
+        this.stats.preemptions++;
+        excess -= this.widthOf(v, h);
+        this.outbox.push({ type: 'kill', job: v.id, host: h.spec.name, reason: `preempted for the timed ${j.id} (${this.requesterOf(j.createdFor)}): ${h.spec.name} keeps to ${h.spec.quietCores} cores beside it` });
+      }
+      j.preemptAsked = true;
+    }
   }
 
   /** the next time something happens by the clock alone: a timeout, a budget, a deadline, a drained host's return */

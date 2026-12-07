@@ -191,6 +191,7 @@ const corpusSuites: Suite[] = Object.entries(CORPORA).flatMap(([corpus, c]) =>
       data: [c.dir, WASI_LIBC],
       expect: { [engine]: at(c.expect[engine]), ...('knownUB' in c && c.knownUB[engine] ? { [`${engine}/known-ub`]: at(c.knownUB[engine]) } : {}) },
       failuresAllowed: 'a corpus has programs ctk-c refuses or that time out on an engine (apps/c/docs/testing.md lists them): the pass count is the gate',
+      ...(corpus === 'torture' ? { memoryHeavy: '1,644 programs compiled and run four at a time' } : {}),
       tiers: ALL,
     }),
   ),
@@ -278,6 +279,12 @@ const REALWORLD: Record<string, { minutes?: Record<string, number>; expect?: Rec
 
 const REALWORLD_DIR = new URL('../../apps/c/realworld/', import.meta.url);
 
+/** projects whose builds use much memory (CTK-029 design §6.4: not beside a timed run): each program is compiled whole */
+const MEMORY_HEAVY: Record<string, string> = {
+  xz: 'liblzma compiled whole into each of 19 programs',
+  micropython: 'the MicroPython interpreter compiled whole, several programs at once',
+};
+
 /** apps/c/realworld: pinned releases of real C projects built by ctk-c; one suite per project and engine
  * (`realworld/<project>/<engine>`, from apps/c/realworld/<name>/manifest.json). The native suite also runs the reference
  * build; the interpreter's and the emulator's run only when asked for (select.ts), being the ladder's slow part (35
@@ -313,6 +320,7 @@ const realworld = (roundtrip: boolean) => (name: string): Suite[] => {
       data: [extraction, WASI_LIBC, ...(engine === 'native' ? [COMPILER_RT] : [])],
       expect: Object.fromEntries(Object.entries(r.expect ?? {}).filter(([k]) => keys.includes(k)).map(([k, n]) => [`${name}/${k}`, at(n)])),
       failuresAllowed: "the ladder's failing runs are its known gaps (apps/c/realworld's report lists them by class): the pass counts are the gate",
+      ...(MEMORY_HEAVY[name] ? { memoryHeavy: MEMORY_HEAVY[name] } : {}),
       tiers: ALL,
     };
   });

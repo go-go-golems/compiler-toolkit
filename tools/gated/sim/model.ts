@@ -64,9 +64,9 @@ export const CAT = new Catalogue({
 const data = (arch?: Arch): string[] => CAT.needs(arch).filter(n => n.startsWith('data:'));
 
 export const HOSTS = {
-  /** AMD Ryzen 9 3950X: twelve cores for the gate; the reserved timing CPUs are the `timing` resource; the P4 board
-   * hangs off it */
-  uu: { name: 'uu', arch: 'x64', cores: 12, slots: 2, data: data(), exclusive: { timing: 1, 'board:p4': 1 } },
+  /** AMD Ryzen 9 3950X: twelve cores for the gate; the reserved timing CPUs are the `timing` resource, and while a
+   * timed run holds it the rest keeps to four cores (design §6.4); the P4 board hangs off it */
+  uu: { name: 'uu', arch: 'x64', cores: 12, slots: 2, data: data(), exclusive: { timing: 1, 'board:p4': 1 }, quietCores: 4 },
   /** NVIDIA GB10: four Cortex-A725 cores for the gate */
   bling: { name: 'bling', arch: 'arm64', cores: 4, slots: 1, data: data('arm64'), exclusive: { timing: 1 } },
   /** imagined: a second x86-64 machine without the corpora */

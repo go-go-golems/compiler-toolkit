@@ -9,6 +9,9 @@ export type Strength = 'required' | 'recommended' | 'diagnostic';
 export type EventClass = 'timing' | 'test' | 'checkpoint' | 'integrate' | 'pr' | 'sweep' | 'campaign';
 
 export type Outcome = 'pass' | 'fail';
+/** an item's end as an executor reports it: a runner's `timeout`, `error` and `not-run` (ctk-records/2) are kept as
+ * they are; `skip` (the item does not apply there) arrives as `pass` */
+export type ItemEnd = Outcome | 'timeout' | 'error' | 'not-run';
 /** an item as a request sees it: flaky failed and then passed on the same inputs; error and not-run are not verdicts
  * on the code (the job could not run it) */
 export type ItemOutcome = Outcome | 'flaky' | 'timeout' | 'error' | 'not-run';
@@ -24,6 +27,9 @@ export interface HostSpec {
   exclusive?: Record<string, number>;
   /** under a slots policy: how many requests may use the host at once (default 1) */
   slots?: number;
+  /** while a job holds `timing` here, other work is capped at this many cores and no memory-heavy job is admitted
+   * (design §6.4; absent: no cap) */
+  quietCores?: number;
 }
 
 /** one thing a request wants proven: some items of a check family, on one architecture, for one set of inputs */
@@ -53,6 +59,15 @@ export interface Demand {
   label?: string;
   /** labels of demands whose jobs must end first; if one of them fails, this one is not run */
   after?: string[];
+  /** the tools/gate suite a job of it runs (absent: a family without a runner, as in the simulation) */
+  suite?: string;
+  /** its items are the suite's name until listed on a host: the server lists them before it submits (suites.ts
+   * `list`), and the planner's `preemptible` applies once there is more than one */
+  itemize?: boolean;
+  /** what the job is given beyond its items (a timed run's command); part of what makes two jobs the same work */
+  params?: Record<string, string>;
+  /** it uses much memory (the xz and MicroPython round trips, the torture corpus): not admitted beside a timed run */
+  memoryHeavy?: boolean;
 }
 
 export interface RequestSpec {
@@ -73,6 +88,9 @@ export interface RequestSpec {
   confirmFailures?: boolean;
   /** replace this requester's unfinished request for the same task and event (default: true) */
   supersede?: boolean;
+  /** how many requests' worth it stands for among equal ranks (default 1): an `integrate` of three parts is 3. Fair
+   * queueing orders equal start tags by work / weight (Smith's rule: the least weighted completion time) */
+  weight?: number;
 }
 
 export interface Policy {
@@ -138,6 +156,9 @@ export interface Job {
   timeoutMs: number;
   needs: string[];
   preemptible: boolean;
+  suite?: string;
+  params?: Record<string, string>;
+  memoryHeavy?: boolean;
   state: JobState;
   /** the request it was made for */
   createdFor: string;
@@ -157,7 +178,7 @@ export interface Job {
   confirmOf?: string;
   /** why it is not running, as of the last scheduling pass */
   blocked?: string;
-  blockKind?: 'cores' | 'resource' | 'host' | 'budget' | 'slot';
+  blockKind?: 'cores' | 'resource' | 'host' | 'budget' | 'slot' | 'quiet';
   /** it, or a job it continues, had a failure or could not finish: jobs waiting on it are not run */
   bad?: boolean;
   /** why it is being stopped */
@@ -166,6 +187,18 @@ export interface Job {
   /** how often it, and the jobs it continues, were stopped for more urgent work */
   preemptions?: number;
   replacedBy?: string;
+  /** the cores it was given when it started (fewer than `cores` on a host whose capacity fell below them) */
+  width?: number;
+  /** a timed job: the other work on its host when it started and when it ended (design §6.4) */
+  neighbours?: { start: Neighbours; end?: Neighbours };
+}
+
+/** what ran beside a timed job: the other jobs' cores, and the host's load average as its executor sampled it */
+export interface Neighbours {
+  at: number;
+  cores: number;
+  jobs: string[];
+  load?: number[];
 }
 
 /** how a job ended, as an executor reports it */
@@ -173,7 +206,7 @@ export interface JobEnd {
   /** done: it ran to its end. stopped: the scheduler asked (see Job.stopReason). infra: it could not run. lost: its host went away */
   kind: 'done' | 'stopped' | 'infra' | 'lost';
   /** the items it has an outcome for (all of them when done; those finished before a stop) */
-  results: Record<string, Outcome>;
+  results: Record<string, ItemEnd>;
   error?: string;
   /** how long its own work took, without the wait for its tree and node_modules; default: since it was started */
   ms?: number;

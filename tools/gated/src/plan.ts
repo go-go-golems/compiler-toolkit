@@ -139,7 +139,9 @@ export function plan(o: PlanOptions): Plan {
   const requests: RequestSpec[] = [];
   if (demands.length || p.csmith !== 'campaign') {
     const recommended = demands.some(d => d.strength === 'recommended');
-    requests.push({ requester, task, event: o.event as EventClass, tree: o.tree, demands, ...(recommended && p.budgetMin ? { budgetMs: p.budgetMin * MIN } : {}) });
+    // an integrate of n parts stands for n pull requests among equal ranks (design §7 phase 4, the combined-pr scenario)
+    const weight = o.event === 'integrate' && (o.parts ?? []).length > 1 ? (o.parts ?? []).length : undefined;
+    requests.push({ requester, task, event: o.event as EventClass, tree: o.tree, demands, ...(recommended && p.budgetMin ? { budgetMs: p.budgetMin * MIN } : {}), ...(weight ? { weight } : {}) });
   }
   // Csmith: once, on this tree, as a campaign of its own (it is not a verdict's wait)
   const csmith = cat.family('csmith');

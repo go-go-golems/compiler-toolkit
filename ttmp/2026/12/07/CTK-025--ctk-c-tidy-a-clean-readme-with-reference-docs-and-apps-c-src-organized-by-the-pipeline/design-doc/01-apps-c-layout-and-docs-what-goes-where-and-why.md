@@ -153,10 +153,45 @@ check identity of the output as in this ticket (scripts/01).
 The sizes are estimates from the current line numbers. `sjlj.ts` should go last, after CTK-024's setjmp change
 (`(e, setjmp(env))`) is merged.
 
+### As done (branch ctk-025/split-sema-lower, from ba6f512)
+
+Done with the technique above, by a tool (`scripts/03-split-class.ts`, plans `03-plan-sema.json` and
+`03-plan-lower.json`), checked by `scripts/04-check-moved.ts` (every line of code of the old file is in the new ones)
+and by the output snapshot (scripts/01). Where the result differs from the tables above, and why:
+
+- **Shared helpers live where nothing imports back.** The class's module imports each module of methods (to attach
+  it), so a helper that a module of methods needs cannot stay in the class's module without a runtime import cycle.
+  `newSym` (and its counter) went to `tast.ts`, beside `Sym`; `fnType` and `VOIDP` to `types.ts`; `SymMap` and
+  `SymSet` to `link/link.ts`, beside `Program.canon` (commit 05146bf).
+- **`lower/layout.ts` (new)** holds what the table put in `lower.ts` and every module needs: `DATA_BASE`,
+  `STACK_SIZE`, the globals `G_*`, `SJLJ_GLOBALS`, the jmp_buf words `JB_*`, `wt`, `vt`, and `f32Bits`/`f64Bits`.
+  `lower.ts` imports `ProgramLower` to run it, so those could not stay there either. `index.ts` takes `DATA_BASE`, and
+  `test/sjlj.test.ts` `G_JTOK`, from `layout.ts`. `lower.ts` keeps `lower()`, `LowerOptions`, `MidProgram`, `Lowered`.
+- **`cplx` (complex arithmetic) is in `lower/expr.ts`**, not `memory.ts`: it is the lowering of an expression; a
+  reader looks for it with the other arithmetic. `memory.ts` is lvalues, loads, stores, bit-fields and copies.
+- **`fieldPath`** went to `sema/init.ts` (its only caller is `fillAggregate`), not `decl.ts`; `inFrame` to
+  `function.ts` (only `body` uses it); `ProgramLower`'s methods in `sjlj.ts` are the object `unwindMethods`.
+- Members the tables did not name went with their callers: `baseType0`, `fillAggregate` (init), `stmt0`, `get atFile`
+  (stays), `bool01`, `gen_`, `genVoid_` (expr), `lvalue_` (memory), `stmt_`, `switch_` (stmt), `at`, `i32`, `i64`,
+  `inEntry` (function), `exportName`, `reach`, `msig` (program).
+- Three commits rather than one per module: the prep (05146bf), sema (b8ab058), lower; the end result is what is
+  gated (AGENTS.md, "Refactors").
+
+| file | lines | | file | lines |
+|---|---|---|---|---|
+| `sema/sema.ts` | 165 | | `lower/lower.ts` | 97 |
+| `sema/decl.ts` | 501 | | `lower/layout.ts` | 52 |
+| `sema/init.ts` | 335 | | `lower/program.ts` | 445 |
+| `sema/stmt.ts` | 215 | | `lower/function.ts` | 481 |
+| `sema/expr.ts` | 668 | | `lower/memory.ts` | 192 |
+| `sema/builtins.ts` | 454 | | `lower/expr.ts` | 707 |
+| | | | `lower/builtins.ts` | 199 |
+| | | | `lower/stmt.ts` | 378 |
+| | | | `lower/sjlj.ts` | 248 |
+
 ## Deferred
 
-- The two class splits above.
-- Words that predate the lowering to mid: "codegen" in `sema.ts`'s header and `tast.ts`'s `cg` field.
+- Words that predate the lowering to mid: "codegen" in a few comments of sema's modules and `tast.ts`, and `tast.ts`'s `cg` field (sema.ts's header now says "the lowering"; bodies were moved unchanged).
 - Whether `run/` should become its own package (the WASI host is already reused by Doom's web page): not needed until
   a second front end runs WASI commands.
 

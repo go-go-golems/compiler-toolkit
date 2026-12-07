@@ -226,3 +226,35 @@ function callsInOrder(s: Sym, callees: Sym[]): TFunc {
 export function single(unit: TUnit): Program {
   return link([{ unit, lib: false }]);
 }
+
+/** a Map from symbols that looks every key up by its canonical symbol (Program.canon) */
+export class SymMap<V> extends Map<Sym, V> {
+  declare c: (s: Sym) => Sym;
+  constructor(c: (s: Sym) => Sym) {
+    super();
+    this.c = c;
+  }
+  get(k: Sym): V | undefined {
+    return super.get(this.c(k));
+  }
+  set(k: Sym, v: V): this {
+    return super.set(this.c(k), v);
+  }
+  has(k: Sym): boolean {
+    return super.has(this.c(k));
+  }
+}
+/** a Set of symbols that looks every key up by its canonical symbol */
+export class SymSet extends Set<Sym> {
+  declare c: (s: Sym) => Sym;
+  constructor(c: (s: Sym) => Sym) {
+    super();
+    this.c = c;
+  }
+  add(k: Sym): this {
+    return super.add(this.c(k));
+  }
+  has(k: Sym): boolean {
+    return super.has(this.c(k));
+  }
+}

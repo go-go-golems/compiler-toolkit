@@ -1,4 +1,4 @@
-// 08-rv32-functions.ts — what named functions become on RV32 (phase 3's size and liveness figures, after CTK-014's
+// 15-rv32-functions.ts — what named functions become on RV32 (phase 3's size and liveness figures, after CTK-014's
 // 41-size-breakdown.ts). The RV32 pipeline of the tree (backend/rv32/compile.ts, every optimization on, as the
 // real-world builds use it) is run stage by stage, so the machine IR can be looked at before allocation:
 //   - bytes: the function's code in the assembled image (to the next symbol);
@@ -7,9 +7,10 @@
 //     values live through it (live into the head, not its parameters)]. live parameters + live through = the values
 //     live at the head. CTK-014 counted 73 block parameters at luaV_execute's dispatch head and 69 at its opcode loop's
 //     head, against clang's 4;
+//     For the busiest head, the kinds of the values live through it (machine IR kinds; "param" a block parameter);
 //   - spill and reload values after allocation.
 //
-//   node --conditions=ctk-source --stack-size=4000 08-rv32-functions.ts TREE FILE --names a,b [--json OUT]
+//   node --conditions=ctk-source --stack-size=4000 15-rv32-functions.ts TREE FILE --names a,b [--json OUT]
 //
 // TREE is a checkout of the repository (its apps/wasm and packages/mid are loaded), so one script measures today's
 // main (FILE a Wasm binary: ctk-c's tree code generator, or clang's) and this branch (FILE a .mid program,
@@ -28,7 +29,7 @@ const names = (opt('--names') ?? '').split(',').filter(Boolean);
 const json = opt('--json');
 const [tree, file] = argv;
 if (!tree || !file || !names.length) {
-  process.stderr.write('usage: 08-rv32-functions.ts TREE FILE --names a,b [--json OUT]\n');
+  process.stderr.write('usage: 15-rv32-functions.ts TREE FILE --names a,b [--json OUT]\n');
   process.exit(2);
 }
 const load = (p: string) => import(pathToFileURL(resolve(tree, p)).href);
@@ -79,7 +80,7 @@ for (const p of [nativeBases, nativeIvs, nativeAddresses, sink, schedule, wrapSp
  * parameter reads it (the allocator prunes the others: regalloc.ts pruneParams); liveness counts an edge's argument as
  * a use only when the parameter it goes to is live.
  */
-function heads(f: F): { byPreds: number[][]; mostLive: number[] | null } {
+function heads(f: F): { byPreds: number[][]; mostLive: number[] | null; mostLiveKinds: Record<string, number> } {
   const order = new Map(f.blocks.map((b, i) => [b, i] as const));
   const preds = new Map<B, number>();
   const isHead = new Set<B>();
@@ -138,10 +139,20 @@ function heads(f: F): { byPreds: number[][]; mostLive: number[] | null } {
     }
   }
   const row = (h: B) => [preds.get(h)!, h.params.length, h.params.filter(p => live.has(p)).length, liveIn.get(h)!.size];
-  const rows = [...isHead].map(row);
+  const hs = [...isHead];
+  const rows = hs.map(row);
+  const most = rows.length ? rows.reduce((a, b, i) => (b[2] + b[3] > rows[a][2] + rows[a][3] ? i : a), 0) : -1;
+  // what the values live through the busiest head are: their kinds (a block parameter is "param")
+  const mostLiveKinds: Record<string, number> = {};
+  if (most >= 0)
+    for (const v of liveIn.get(hs[most])!) {
+      const k = isParam.has(v) ? 'param' : String(v.kind);
+      mostLiveKinds[k] = (mostLiveKinds[k] ?? 0) + 1;
+    }
   return {
     byPreds: [...rows].sort((a, b) => b[0] - a[0]).slice(0, 3),
-    mostLive: rows.length ? rows.reduce((a, b) => (b[2] + b[3] > a[2] + a[3] ? b : a)) : null,
+    mostLive: most >= 0 ? rows[most] : null,
+    mostLiveKinds,
   };
 }
 
@@ -150,7 +161,7 @@ for (const n of names) {
   const f = (mir.fns as F[]).find(g => g.name === n);
   if (f) {
     const h = heads(f);
-    before.set(n, { blocks: f.blocks.length, params: f.blocks.reduce((a, b) => a + b.params.length, 0), headsByPreds: h.byPreds, headMostLive: h.mostLive });
+    before.set(n, { blocks: f.blocks.length, params: f.blocks.reduce((a, b) => a + b.params.length, 0), headsByPreds: h.byPreds, headMostLive: h.mostLive, headMostLiveKinds: h.mostLiveKinds });
   }
 }
 const out = emitModule(m, mir, layout, mid.WASM2, { rvc: true, shareChecks: true });

@@ -107,7 +107,16 @@ export interface Allocation {
 
 /** whether a spilled node's values are one value the target recomputes (target.ts `remat`) */
 function rematerializable(t: Target, vs: AnyValue[]): boolean {
-  return vs.length === 1 && vs[0].kind !== 'arg' && !tk.regs.has(vs[0]) && !!t.remat?.(vs[0]) && !!t.rematerialize;
+  return vs.length === 1 && vs[0].kind !== 'arg' && !tk.regs.has(vs[0]) && !!t.remat?.(vs[0]);
+}
+
+/** a new instruction with v's op and attributes (and no operands: what `remat` accepts has none), built at b */
+function recompute(b: AnyBuilder, v: AnyValue): AnyValue {
+  const names = v.op.attrNames as string[];
+  if (!names.length) return (b as any)[v.kind]();
+  const attrs: Record<string, unknown> = {};
+  for (const n of names) if ((v.attrs as Record<string, unknown>)[n] !== undefined) attrs[n] = (v.attrs as Record<string, unknown>)[n];
+  return (b as any)[v.kind](attrs);
 }
 
 /**
@@ -119,7 +128,8 @@ function rematNode(fn: AnyFn, t: Target, w: AnyValue): void {
     const at = registerReads(u, w, deadParam);
     if (!at.length) continue;
     if (t.foldRemat?.(u, w)) continue;
-    const r = t.rematerialize!(fn.builder(u) as unknown as AnyBuilder, w);
+    const b = fn.builder(u) as unknown as AnyBuilder;
+    const r = t.rematerialize ? t.rematerialize(b, w) : recompute(b, w);
     NO_SPILL.set(r, true);
     for (const i of at) u.setArg(i, r);
   }

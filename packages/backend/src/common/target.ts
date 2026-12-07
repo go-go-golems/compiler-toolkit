@@ -57,7 +57,7 @@ export interface Target {
    * whose result is the same wherever v is live (a constant, the address of a fixed place). Default: none.
    */
   remat?(v: AnyValue): boolean;
-  /** a new instruction computing what v does (`remat(v)` holds), built where b is placed */
+  /** a new instruction computing what v does (`remat(v)` holds), built where b is placed (default: v's op and attributes) */
   rematerialize?(b: AnyBuilder, v: AnyValue): AnyValue;
   /**
    * rewrite u, which reads v (`remat(v)` holds) from a register, so that it reads it no more: v folded into the

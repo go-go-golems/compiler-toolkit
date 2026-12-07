@@ -38,7 +38,6 @@ function makeTarget(pinned: boolean, wide: boolean): Target {
     spill: (b: AnyBuilder, x: AnyValue, slot: number) => b.spill(x, { slot }),
     reload: (b: AnyBuilder, slot: number, cls: string) => b.reload({ slot, cls }),
     remat: v => REMAT.has(v.kind),
-    rematerialize: (b: AnyBuilder, v: AnyValue) => (b as any)[v.kind]({ ...v.attrs }),
   };
 }
 

@@ -3,7 +3,7 @@
 // subset, the IR passes
 // (legal/prepare.ts: unrolling, bounds checks — always, RV32 has no guard region — and the bounds-check optimization of
 // opt/), RV32 legalization (legal/: v128 words, i64 pairs, f64 helpers, float fixups, division traps, bit counts) and constant
-// hoisting, selection, native bases for loops (natbase.ts), native induction values (nativ.ts), shared native addresses (nataddr.ts), sinking (sink.ts), scheduling (sched.ts), live-range splitting for
+// hoisting, selection, native bases for loops (natbase.ts), native induction values (nativ.ts), shared native addresses (nataddr.ts), static-data bases (statbase.ts), sinking (sink.ts), scheduling (sched.ts), live-range splitting for
 // shrink-wrapping (wrapsplit.ts), allocation, emission, assembly. The result is bytes; loading and running an image is
 // a runtime's job (emu.ts on the host emulator). No node APIs.
 
@@ -18,6 +18,7 @@ import { stopwatch } from '../common/stopwatch.ts';
 import { funcSymbol, layout32 } from './abi.ts';
 import { makeSelect } from './select.ts';
 import { nativeAddresses } from './nataddr.ts';
+import { staticDataBases } from './statbase.ts';
 import { sink } from './sink.ts';
 import { nativeBases } from './natbase.ts';
 import { nativeIvs } from './nativ.ts';
@@ -44,6 +45,9 @@ export interface CompileRv32Options extends PrepareOptions {
   natBase?: boolean;
   /** a call-free loop's address induction value carried as a native address (nativ.ts; default: opt) */
   nativ?: boolean;
+  /** accesses at constant addresses through s11 + their upper part, shared and made before call-free loops; the
+   * allocator keeps the base or folds it back (statbase.ts; default: opt) */
+  statBase?: boolean;
   /** pure values moved into the single-predecessor successor that holds their uses (sink.ts; default: opt) */
   sink?: boolean;
   /** split entry values at the entry's branch so that a call-free path needs no frame (wrapsplit.ts; default: opt) */
@@ -81,6 +85,7 @@ export function compileRv32Mid(m: WasmModule, ir: ModuleOf<MidIR>, opts: Compile
   if (opts.natBase ?? opts.opt !== false) mir.apply(nativeBases);
   if (opts.nativ ?? opts.opt !== false) mir.apply(nativeIvs);
   if (opts.nat ?? opts.opt !== false) mir.apply(nativeAddresses);
+  if (opts.statBase ?? opts.opt !== false) mir.apply(staticDataBases);
   if (opts.sink ?? opts.opt !== false) mir.apply(sink);
   if (opts.sched ?? opts.opt !== false) mir.apply(schedule);
   if (opts.wrapSplit ?? opts.opt !== false) mir.apply(wrapSplit);

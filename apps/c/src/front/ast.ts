@@ -2,7 +2,7 @@
 // position. Types here are syntactic: declaration specifiers and declarator chains, which sema turns into semantic
 // types (types.ts). Nothing here is checked beyond the grammar.
 
-import type { Pos } from './diag.ts';
+import type { Pos } from '../diag.ts';
 
 export interface Attr {
   name: string;

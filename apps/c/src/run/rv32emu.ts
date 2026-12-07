@@ -1,6 +1,6 @@
 // rv32emu.ts — the third engine: a WASI command compiled by ctk-backend's RV32 backend (compileRv32Mid) to an RV32 code
 // image, loaded by the backend's emulator runtime (EmuRuntime) and run on packages/rv32's emulator, with the same WASI
-// host as the interpreter (wasi.ts) reading and writing the instance's linear memory in the emulator. Optionally on the
+// host as the interpreter (wasi-host.ts) reading and writing the instance's linear memory in the emulator. Optionally on the
 // P4 cycle model (CycleModel(P4_V1), the board's memory map, the f64 helpers at the board's measured costs), which
 // also counts cycles and instructions. Node-free.
 
@@ -8,9 +8,9 @@ import { EmuRuntime, P4_LAYOUT, Trap32, compileRv32Mid, stubF64Helpers } from '@
 import type { CompileRv32Options, EmuLayout, Instance32 } from '@go-go-golems/ctk-backend/rv32';
 import { CycleModel, P4_V1 } from '@go-go-golems/rv32';
 import type { FuncType } from '@go-go-golems/ctk-mid';
-import { TRAP_EXIT, WasiExit, wasiHost } from './wasi.ts';
-import type { MidProgram } from './lower.ts';
-import type { WasiOptions, WasiResult } from './wasi.ts';
+import { TRAP_EXIT, WasiExit, wasiHost } from './wasi-host.ts';
+import type { MidProgram } from '../lower/lower.ts';
+import type { WasiOptions, WasiResult } from './wasi-host.ts';
 
 /** the board's map as CTK-007's model scripts have it: code in PSRAM (the firmware's code arena), memories in PSRAM */
 export const BOARD_LAYOUT: EmuLayout = { ...P4_LAYOUT, code: [0x4b000000, 0x4c000000], mems: [0x48000000, 0x4b000000] };

@@ -20,7 +20,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameS
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { decodeSource, preprocess } from '../src/pp.ts';
+import { decodeSource, preprocess } from '../src/front/pp.ts';
 import { fetchPinned, pinnedDir, SHIPPED, WASI_LIBC } from './fetch.ts';
 import { filesUnder, libraryMembers, OVERLAY_INCLUDE } from './library.ts';
 import { memberDefines, memberResolver } from './members.ts';

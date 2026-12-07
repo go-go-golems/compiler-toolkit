@@ -177,7 +177,7 @@ const corpusSuites: Suite[] = Object.entries(CORPORA).flatMap(([corpus, c]) =>
       workspaces: ['apps/c'],
       data: [c.dir, WASI_LIBC],
       expect: { [engine]: at(c.expect[engine]), ...('knownUB' in c && c.knownUB[engine] ? { [`${engine}/known-ub`]: at(c.knownUB[engine]) } : {}) },
-      failuresAllowed: 'a corpus has programs ctk-c refuses or that time out on an engine (apps/c/README.md lists them): the pass count is the gate',
+      failuresAllowed: 'a corpus has programs ctk-c refuses or that time out on an engine (apps/c/docs/testing.md lists them): the pass count is the gate',
       tiers: ALL,
     }),
   ),

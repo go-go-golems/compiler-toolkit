@@ -9,7 +9,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compile } from '../src/index.ts';
-import { fileResolver } from '../src/resolve.ts';
+import { fileResolver } from '../src/front/resolve.ts';
 import { instantiate } from '@go-go-golems/ctk-wasm';
 
 const here = dirname(fileURLToPath(import.meta.url));

@@ -1,6 +1,6 @@
 // corpus.ts — the harness of the corpus runs (c-testsuite.ts, gcc-torture.ts): compile each program with
 // ctk-c (hosted, the C library linked; in this process, so the library is analyzed once) to mid, written as a .mid
-// file (apps/c/src/midfile.ts; CTK-015 phase 3: there is no Wasm binary), then run every program on the engines asked
+// file (apps/c/src/run/midfile.ts; CTK-015 phase 3: there is no Wasm binary), then run every program on the engines asked
 // for, each run a child process with a timeout, at most `jobs` at a time:
 //
 //   interp   mid's interpreter (apps/wasm's): this file run as `corpus.ts --interp PROGRAM.mid ARGV0` (runWasi);
@@ -8,7 +8,7 @@
 //            overflow, pointer arithmetic out of its object) stops with mid's UBError: exit 70, "UBError: …" on stderr
 //   native   ctk-backend's native backend from mid (assembler text here, cc links it with the runtime), apps/c's native
 //            WASI host
-//   rv32emu  ctk-backend's RV32 backend on packages/rv32's emulator (apps/c/src/rv32emu.ts): this file run as
+//   rv32emu  ctk-backend's RV32 backend on packages/rv32's emulator (apps/c/src/run/rv32emu.ts): this file run as
 //            `corpus.ts --rv32emu PROGRAM.mid ARGV0` (C3)
 //   v8       the program as a Wasm binary (ctk-c's wasmBinary: mid through ctk-backend's structurizer) on Node's own
 //            WebAssembly engine with node:wasi: this file run as `corpus.ts --v8 PROGRAM.mid DIR ARGV0`, DIR a
@@ -29,11 +29,12 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { compileProgram, CError, decodeSource, optimizerBisection, wasmBinary } from '../src/index.ts';
-import { buildWasiHost, NATIVE_OUT } from '../src/native.ts';
+import { buildWasiHost, NATIVE_OUT } from '../src/run/native.ts';
 import { hosted } from '../libc/library.ts';
-import { memFS, runWasi } from '../src/wasi.ts';
-import { runRv32Emu } from '../src/rv32emu.ts';
-import { readProgram, writeProgram } from '../src/midfile.ts';
+import { runWasi } from '../src/run/interp.ts';
+import { memFS } from '../src/run/wasi-host.ts';
+import { runRv32Emu } from '../src/run/rv32emu.ts';
+import { readProgram, writeProgram } from '../src/run/midfile.ts';
 import { compileMid } from '@go-go-golems/ctk-backend';
 import { linkArgs } from '@go-go-golems/ctk-wasm/native';
 

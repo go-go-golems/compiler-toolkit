@@ -3,8 +3,8 @@
 // position (of its first character, in the physical file), whether whitespace precedes it, and whether it is the first
 // token of its line (which is what makes a `#` a directive). Digraphs are read as the punctuators they stand for.
 
-import { fail } from './diag.ts';
-import type { Pos } from './diag.ts';
+import { fail } from '../diag.ts';
+import type { Pos } from '../diag.ts';
 
 export type TokKind = 'id' | 'num' | 'char' | 'str' | 'punct' | 'other' | 'eof' | 'placemarker';
 

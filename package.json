@@ -1,7 +1,7 @@
 {
   "name": "compiler-toolkit-monorepo",
   "private": true,
-  "description": "The compiler toolkit (packages/toolkit, published as @go-go-golems/compiler-toolkit) and real compilers built on it (apps/)",
+  "description": "A compiler toolkit for building many kinds of compiler and iterating on their optimizations, IRs and architectures (packages/toolkit, published as @go-go-golems/compiler-toolkit), and compilers built on it: front ends, a shared IR with its optimizer, backends (apps/, packages/)",
   "license": "MIT",
   "type": "module",
   "workspaces": [

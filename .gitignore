@@ -27,3 +27,6 @@ apps/c/out/
 *.gbc
 *.sav
 roms
+
+# Worktree-local Gate scripts, task selection and evidence history
+/.gate/

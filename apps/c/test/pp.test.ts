@@ -125,6 +125,12 @@ e
   assert.equal(toks(src, { defines: { X: '3' } }), 'a e');
 });
 
+test('a -D definition with parameters is a function-like macro, as gcc and clang make -D\'f(a)=…\'', () => {
+  // zstd's programs/util.c calls chown, which WASI does not have: the manifest defines chown(f,u,g) as 0 (CTK-023)
+  assert.equal(toks('chown(p, 1, 2) + f(3)(4) + g()', { defines: { 'chown(f,u,g)': '0', 'f(a)': '(a + 1)', 'g()': '7' } }), '0 + ( 3 + 1 ) ( 4 ) + 7');
+  assert.equal(toks('h', { defines: { 'h(x)': 'x' } }), 'h');
+});
+
 test('#error stops with a position', () => {
   assert.throws(() => toks('\n#error stop here'), (e: unknown) => e instanceof CError && /t\.c:2:\d+: error: #error stop here/.test(e.message));
 });

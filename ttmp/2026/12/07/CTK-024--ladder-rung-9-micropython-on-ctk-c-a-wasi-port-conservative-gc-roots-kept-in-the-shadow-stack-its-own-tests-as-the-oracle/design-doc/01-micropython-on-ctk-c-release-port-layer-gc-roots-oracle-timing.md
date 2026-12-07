@@ -9,7 +9,17 @@ Topics:
 DocType: design-doc
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/c/realworld/micropython/genhdr.ts
+      Note: generated headers (§2.3)
+    - Path: repo://apps/c/realworld/micropython/port/gccollect.c
+      Note: the scan (§3.4)
+    - Path: repo://apps/c/src/lower.ts
+      Note: setjmp after a comma (§2.1)
+    - Path: repo://apps/c/test/gcroots.test.ts
+      Note: the GC roots stress tests (§3.5)
+    - Path: repo://packages/mid/src/opt/gcroots.ts
+      Note: keepGcRoots (§3)
 ExternalSources: []
 Summary: ""
 LastUpdated: 2026-12-07T09:46:01.818868687-05:00
@@ -104,9 +114,18 @@ even `print("hello", 2**100, …)` (exit 1).
    hold a pointer: `ptr`, `i32`, `i64` (both words are scanned). Not constants, not static or function addresses, not
    the frame's own addresses. Floats and v128 values are left out: C code puts a pointer in one only through memory,
    which the scan covers, and the Wasm vectorizer runs later, in the backends, on loops without calls.
-3. **Where.** Into a slot area of the caller's frame (`stack.slot` of its `frame.enter`; a frame is made for a function
-   that has none, with `frame.leave` before each `ret`): word k holds the call's k-th value, written just before the
-   call by a volatile store. The collector does not move objects, so nothing is reloaded.
+3. **Where.** Into a slot area of a frame of the pass's own around the whole function (`frame.enter` before the entry
+   block's first value, `frame.leave` before each `ret`): word k holds the call's k-th value, written just before the
+   call by a volatile store, and the words the call does not use are cleared (an older call's pointer left there would
+   keep a dead object alive while the frame is suspended: safe, but finalizers and weak references would never see it
+   die; MicroPython's weakref tests notice). The collector does not move objects, so nothing is reloaded. (The first
+   version reused the entry block's first `frame.enter`; after inlining that can be a callee's frame, entered after the
+   function's first calls: diary Step 6.)
+4. **The scan's contract.** The scan covers memory from the collector's frame up to a recorded top. The pass's frame is
+   entered first, so it lies *above* the function's own locals: the top must be recorded in a function that holds
+   nothing across its call into the program (MicroPython's `main` records it and calls `main_`; list.c's `main` calls
+   `run`). The port's `gc_collect` fills its own frame (a zeroed 16-byte array, the stack's alignment) and the scan
+   starts there, so no word of an older, deeper frame is scanned (diary Step 7).
 
 Why it is correct: a collection runs inside `gc_collect`; at that moment every frame of the program is suspended at a
 call that reaches `gc_collect` (the reach analysis is conservative), and every value that frame will use again was live
@@ -134,6 +153,9 @@ what its source says) and need no such treatment.
 - `apps/c/test/gcroots.test.ts` with `test/gcroots/list.c`: a mark-and-sweep collector over the shadow stack that
   collects at every allocation and poisons and reuses freed blocks; objects held only in locals. With
   `-fgc-roots=gc_collect`: "roots kept" on interp, rv32emu and native; without: "roots missed" on interp and native.
+  It also checks that four objects dropped before a collection from a call with fewer live values are all freed
+  (fails without the clearing of unused words), and `inlined-frame.c` that a function whose only frame is an inlined
+  callee's gets one of its own (fails verifySSA without it).
 - MicroPython with `MPY_GC_STRESS` (a collection before every allocation: `gc_alloc_threshold = 0`): the whole
   `.exp` suite under upstream's run-tests.py, with and without `-fgc-roots` (§4, diary Step 5).
 

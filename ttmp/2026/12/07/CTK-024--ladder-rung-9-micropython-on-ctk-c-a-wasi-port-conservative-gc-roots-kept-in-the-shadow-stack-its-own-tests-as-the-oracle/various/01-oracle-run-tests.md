@@ -1,12 +1,12 @@
 # MicroPython 1.29.0: upstream's run-tests.py on gcc -O2 and ctk-c (CTK-024)
 
-From scripts/20-reproduce.sh (2026-12-07, laptop): 347 .py tests with a .exp in basics, micropython, misc, extmod, float, import, io, stress, unicode, cmdline. Classified by scripts/13-classify.py. Without -fgc-roots, under the stress, run-tests.py stops at its platform probe: `ValueError: cannot detect platform: b'CRASH'`.
+From scripts/20-reproduce.sh (2026-12-07, laptop, code at 08e6c30): 347 .py tests with a .exp in basics, micropython, misc, extmod, float, import, io, stress, unicode, cmdline. Classified by scripts/13-classify.py. Without -fgc-roots, under the stress, run-tests.py stops at its platform probe: `ValueError: cannot detect platform: b'CRASH'`, and the harness's micropython-gcstress runs fail 191 of 191.
 
 | build | tests | pass | fail | skip | flaky (ignored) |
 |---|---|---|---|---|---|
 | gcc -O2 (reference) | 347 | 211 | 14 | 121 | 1 |
 | ctk-c | 347 | 210 | 15 | 121 | 1 |
-| ctk-c, a collection per allocation | 347 | 208 | 17 | 121 | 1 |
+| ctk-c, a collection per allocation | 347 | 209 | 16 | 121 | 1 |
 
 ### Failures: gcc -O2 (reference)
 
@@ -68,7 +68,6 @@ Passing here, failing on gcc: basics/memoryview_slice_size.py: 64-bit: on x86-64
 | cmdline/repl_paste.py | missing port feature: a REPL (the port has none: a WASI command has no terminal) |
 | extmod/vfs_posix_enoent.py | wasi-libc: the working directory is a string; getcwd() does not fail when it was removed |
 | extmod/vfs_posix_paths.py | wasi-libc: chdir('dir/..') keeps the '..' in the working directory |
-| micropython/extreme_exc.py | TIMEOUT under a collection per allocation (it fills the heap): run alone it takes 46 s and its output equals the .exp |
 | stress/recursive_iternext.py | TIMEOUT under a collection per allocation (run-tests.py's limit): slow, not wrong |
 
 Passing here, failing on gcc: basics/memoryview_slice_size.py: 64-bit: on x86-64 slicing a memoryview past 2**56 gives no OverflowError in this port's configuration (the wasm32 builds take the test's 32-bit branch and pass)

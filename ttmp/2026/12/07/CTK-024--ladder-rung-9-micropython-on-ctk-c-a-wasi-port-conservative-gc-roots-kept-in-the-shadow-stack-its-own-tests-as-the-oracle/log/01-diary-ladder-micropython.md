@@ -358,3 +358,127 @@ the clang→wasm32 reference can run, for the timing table's fourth build.
 
 ### Technical details
 - The workload check is `stdoutContains` of gcc's lines (multi-line results excluded).
+
+## Step 6: A -fgc-roots bug found by micropython-nothrow, the affected gate, Csmith, and the merge of main
+
+The affected gate (base 8bd378d, tree 25839a36212c = 8db6d39 plus the then uncommitted port changes) passed:
+`gate affected: PASS: 35 jobs on uu, bling, 87 records, 434740 passed, 9316 skipped; 9 min 42 s`, with
+`realworld/micropython/native` at 377 and its roundtrip twin `realworld-rt/micropython/native` at 377 (5 min each on uu).
+Then the harness with the new program `micropython-nothrow` found a bug in my pass: ctk-c's build of it failed to load,
+`readMid: mp_reader_new_file_from_fd: value 16 is used before it is defined`.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1. The coordinator, mid-step: "Please merge `origin/main` (8ac0ded, PRs #18 and #19)
+into your branch at your next coherent point … Your gate base becomes 8ac0ded … Note the merge in your diary."
+**Assistant interpretation:** fix the bug with a test that fails without it; then merge main and re-validate.
+**Inferred user intent:** every compiler fix carries its regression test; the branch stays mergeable.
+**Commit (code):** 9dc67d7 — "mid: keepGcRoots makes a frame of its own instead of reusing an inlined callee's";
+b28557b — "CTK-011 40-csmith.ts: CTK_CSMITH_GC_ROOTS=1 …"; 86d9caf — "realworld/micropython: unix's -v, -O and
+compile-only, …, micropython-nothrow"; be3c46a — merge of origin/main (8ac0ded)
+
+### What I did
+- Dumped the function from the .mid: the pass's slot area (`%16`) was a `stack.slot` of the entry block's first
+  `frame.enter`, which was wasi-libc's `read` inlined *after* the first call (m_malloc) and left before the last
+  (mp_raise_OSError). Reproduced it in 8 lines of C (`test/gcroots/inlined-frame.c`): the checked build fails
+  `verify-ssa: f: 2 problems … uses %35, which does not dominate it`.
+- Fix: the pass always enters a frame of its own before the entry's first value and leaves it before each ret.
+- Test in gcroots.test.ts: fails without the fix (`# pass 4 # fail 1`), passes with it (`# pass 5`).
+- Csmith on uu (CTK-011's 40-csmith.ts, natively, `--rv32-every 0`): seeds 60000-60399 plain: `400 generated, 73
+  discarded, 327 agreed, 0 differed, 0 UBError, 0 crashed, 0 refused, 0 timed out`. A second campaign with
+  `CTK_CSMITH_GC_ROOTS=1` (seeds 61000-61399) was started with the pass before the fix; it is rerun after it.
+- Merged origin/main (8ac0ded; PR #19 moved the backends to packages/backend). One conflict, the import lines of
+  `apps/c/src/index.ts`: kept both (`keepGcRoots` and `@go-go-golems/ctk-backend/wasm`'s `emitModule`). `npm install`;
+  apps/c, packages/mid and tools/bench type-check.
+
+### Why
+- Stores into an inlined callee's frame are wrong twice: before its frame.enter (the slot is undefined) and after its
+  frame.leave (the memory is no longer the frame's and the scan may not cover it).
+
+### What worked
+- The old pass gave the right answers on the main programs (377/381) because MicroPython's own frame, when it had one,
+  came first; the nothrow build changed inlining enough to expose it.
+
+### What didn't work
+- My first Csmith launch line ended with `… > gcroots.log 2>&1 < /dev/null > /dev/null 2>&1 & disown`: the second
+  redirection sent the log to /dev/null (the campaign's summary.json is still written), and an earlier attempt failed
+  with `bash: line 1: /home/manuel/ctk-uu/results/ctk024-csmith/gcroots.log: No such file or directory`.
+
+### What I learned
+- After mid's inliner, "the first frame.enter of the entry block" is not "the function's frame".
+
+### What was tricky to build
+- Nothing beyond the diagnosis: the readMid error named the function and the value.
+
+### What warrants a second pair of eyes
+- The extra frame costs an sp adjustment per function with roots; scripts/21 measures the whole pass's cost.
+
+### What should be done in the future
+- The CTK_CSMITH_GC_ROOTS campaign on the fixed pass (next step).
+
+### Code review instructions
+- `packages/mid/src/opt/gcroots.ts` (`outerFrame`), `apps/c/test/gcroots/inlined-frame.c`.
+
+### Technical details
+- Gate run record: `tools/gate/out/runs/ladder-mpy-20261207-154406-8055.json`.
+
+## Step 7: Stale roots: the pass clears the words a call does not use, and the scan's contract
+
+After the own-frame fix (Step 6) and the merge, the harness gave native 386/391: a new failure,
+`basics_weakref_multiple_refs | native | wrong output | … line 3: got "", expected "finalize2"`. Not a miscompile
+but a stale root: a weak reference's object stayed alive because a word of a slot area still held a pointer an earlier
+call had stored. While building a test for that I also found that list.c's own scan missed a frame: the pass's frame is
+entered first, so it lies above the function's locals, and list.c recorded the stack's top as a local of `main`, which
+itself held roots after inlining (its `sink` came out `-1118077466`: objects freed while live). That was the test's
+contract, not the pass's bug, but it is now stated and followed.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1 ("It must be correct, not lucky: a stress test that fails when roots are missed.")
+**Assistant interpretation:** roots must be exact enough that collection behaviour is right, and the tests must check it.
+**Inferred user intent:** a GC-roots design whose guarantees are written down and tested.
+**Commit (code):** ff77ae6 — "mid: keepGcRoots clears the slot-area words a call does not use"; 08e6c30 —
+"realworld/micropython: the scan starts at gc_collect's filled frame; gate expects 387 native, 2 ref"
+
+### What I did
+- keepGcRoots: each call that may reach a collector writes the whole area (its values, then zeros); a call with nothing
+  to keep clears it too.
+- list.c: `dead_freed()` drops four objects (their block numbers kept in a static array, not in live values) and
+  collects from a call with fewer live values; prints `dead freed 4 (sink 10)`. `main` records the top and calls
+  `run()`; `gc_collect` fills its frame with a zeroed `uintptr_t here[16 / sizeof(uintptr_t)]`.
+- Port: `gc_collect` fills its frame the same way and passes the start to `collect_shadow_stack(start)`.
+- Gate: `micropython: { minutes: { native: 5 }, expect: { native: 387, ref: 2 } }`.
+
+### Why
+- Words left from an earlier call make the GC keep dead objects as long as the frame is suspended: safe but visible
+  (finalizers, weakref callbacks).
+
+### What worked
+- gcroots.test.ts: 5/5 with the clearing; without it `dead freed 1 (sink 10)` on interp and rv32emu (2 failures).
+- Harness: native **387/391** (the 4 are wasi-libc's cwd), ref **2/391** (micropython-nothrow's runs).
+- Module: 130929 lines of mid output for the three programs, against 113231 before the clearing (+16 %).
+
+### What didn't work
+- First versions of the dead-object check counted `freed - before`, which counts the earlier workloads' garbage too
+  (`dead freed 34`, `31`, `30` on rv32emu and native); a `printf` in the collector changed the frames and the result
+  (a heisenbug of the instrumentation). The check now looks at the four blocks only.
+- Without the restructured main, the run without clearing printed `sink -1118077466 collections 145`: the frame
+  holding `a`, `b`, `c` was above the recorded top.
+
+### What I learned
+- With the pass's frame entered first, "the address of a local of main" is not a safe top unless main holds no roots.
+- Stale words also live in the collector's own frame's padding (a callee's slot area from an earlier call).
+
+### What was tricky to build
+- A test that distinguishes clearing: the values live across the final collection must be fewer than those of an
+  earlier call, so the block numbers had to go to memory.
+
+### What warrants a second pair of eyes
+- The cost of clearing (more stores before calls in large functions such as the bytecode interpreter): scripts/21.
+
+### What should be done in the future
+- Clear only the words written since the last full write on every path (a dataflow over the area), if the cost shows.
+
+### Code review instructions
+- `packages/mid/src/opt/gcroots.ts`, `apps/c/test/gcroots/list.c`, `apps/c/realworld/micropython/port/gccollect.c`.
+
+### Technical details
+- Harness logs: `/tmp/mpy-all4.txt` (laptop, this session).

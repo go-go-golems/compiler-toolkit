@@ -25,6 +25,13 @@
 // each use, by new values that cannot be spilled again; then allocation starts over. The result is tk.regs set for
 // every value with a class, and the number of spill slots.
 //
+// A value the target can recompute anywhere (target.ts `remat`: a constant, a fixed address) is not stored when it
+// spills: each instruction that reads it gets a copy of its own right before it, or takes it into itself (`foldRemat`:
+// an address into a load's immediate), and the value goes (Chaitin's rematerialization; LLVM's greedy allocator does
+// the same). It needs no slot, and its spill weight is halved, so that under pressure a constant goes before a value
+// that would need a store and reloads. Passes before allocation may then keep such values live across a loop (hoisted
+// out of it) where registers allow, and the allocator decides: what does not fit is recomputed where it was.
+//
 // Reloads that a terminator passes to block parameters all live up to it, so a jump with more spilled arguments than
 // registers leaves some reload without a color. Such a round relieves the jump instead of failing (`relieve`): the
 // parameters those reloads go to are spilled too, and each edge store moves up to its reload. Only rounds that would
@@ -94,6 +101,40 @@ export interface Allocation {
   /** moves coalesced in the last round, and moves left */
   coalesced: number;
   moves: number;
+  /** values rematerialized instead of spilled, over all rounds (not counted in `spilled`) */
+  rematerialized: number;
+}
+
+/** whether a spilled node's values are one value the target recomputes (target.ts `remat`) */
+function rematerializable(t: Target, vs: AnyValue[]): boolean {
+  return vs.length === 1 && vs[0].kind !== 'arg' && !tk.regs.has(vs[0]) && !!t.remat?.(vs[0]);
+}
+
+/** a new instruction with v's op and attributes (and no operands: what `remat` accepts has none), built at b */
+function recompute(b: AnyBuilder, v: AnyValue): AnyValue {
+  const names = v.op.attrNames as string[];
+  if (!names.length) return (b as any)[v.kind]();
+  const attrs: Record<string, unknown> = {};
+  for (const n of names) if ((v.attrs as Record<string, unknown>)[n] !== undefined) attrs[n] = (v.attrs as Record<string, unknown>)[n];
+  return (b as any)[v.kind](attrs);
+}
+
+/**
+ * Spill w by rematerializing it: each instruction that reads it from a register takes it into itself (foldRemat) or
+ * gets a copy of its own right before it (which cannot be spilled again); w goes when nothing reads it any more.
+ */
+function rematNode(fn: AnyFn, t: Target, w: AnyValue): void {
+  for (const u of [...new Set(w.uses as AnyValue[])]) {
+    const at = registerReads(u, w, deadParam);
+    if (!at.length) continue;
+    if (t.foldRemat?.(u, w)) continue;
+    const b = fn.builder(u) as unknown as AnyBuilder;
+    const r = t.rematerialize ? t.rematerialize(b, w) : recompute(b, w);
+    NO_SPILL.set(r, true);
+    for (const i of at) u.setArg(i, r);
+  }
+  if (!w.uses.length) w.erase();
+  else NO_SPILL.set(w, true);
 }
 
 /** Allocate registers for one function of a machine IR; sets tk.regs for every value with a register class. */
@@ -101,6 +142,7 @@ export function allocate(fn: AnyFn, t: Target): Allocation {
   tieOperands(fn, t);
   let slots = 0;
   let spilled = 0;
+  let rematerialized = 0;
   for (let round = 1; ; round++) {
     if (round > 50) throw new Error(`${fn.name}: register allocation did not converge`);
     // Parameters read only as arguments of parameters nobody reads (themselves included: a chain or a cycle of them
@@ -112,7 +154,7 @@ export function allocate(fn: AnyFn, t: Target): Allocation {
     r.run();
     if (!r.spilledNodes.size && !r.stuck.size) {
       r.commit();
-      return { slots, rounds: round, spilled, coalesced: r.coalescedMoves.size, moves: r.moves.length };
+      return { slots, rounds: round, spilled, coalesced: r.coalescedMoves.size, moves: r.moves.length, rematerialized };
     }
     // the parameters spilled in this round, so that none is spilled twice
     const params = new Set<AnyValue>();
@@ -125,6 +167,11 @@ export function allocate(fn: AnyFn, t: Target): Allocation {
       spilled += relief.spilled;
     }
     for (const n of r.spilledNodes) {
+      if (rematerializable(t, r.nodeValues[n])) {
+        rematNode(fn, t, r.nodeValues[n][0]);
+        rematerialized++;
+        continue;
+      }
       spillNode(fn, t, r.nodeValues[n], slots++, params);
       spilled += r.nodeValues[n].length;
     }
@@ -369,6 +416,8 @@ class Round {
   declare degree: number[];
   declare cost: number[];
   declare noSpill: boolean[];
+  /** nodes the target can recompute instead of spilling (rematerializable): half the spill weight */
+  declare remat: boolean[];
   // moves
   declare moves: [number, number][];
   declare moveList: Set<number>[];
@@ -403,6 +452,7 @@ class Round {
     this.nodeOfValue = new Map();
     this.color = this.regs.map(r => r);
     this.buildNodes();
+    this.remat = this.nodeValues.map((vs, n) => !this.isPre(n) && rematerializable(t, vs));
     this.buildInstrs();
   }
 
@@ -740,6 +790,7 @@ class Round {
     this.alias[v] = u;
     for (const m of this.moveList[v]) this.moveList[u].add(m);
     this.noSpill[u] = this.noSpill[u] && this.noSpill[v];
+    this.remat[u] = this.remat[u] && this.remat[v];
     this.cost[u] += this.cost[v];
     this.enableMoves([v]);
     for (const t of this.adjacent(v)) {
@@ -784,7 +835,7 @@ class Round {
     let best = -1,
       bestScore = Infinity;
     for (const n of this.spillWorklist) {
-      const score = this.noSpill[n] ? Infinity : this.cost[n] / Math.max(1, this.degree[n]);
+      const score = this.noSpill[n] ? Infinity : ((this.remat[n] ? 0.5 : 1) * this.cost[n]) / Math.max(1, this.degree[n]);
       if (best < 0 || score < bestScore) (best = n), (bestScore = score);
     }
     this.spillWorklist.delete(best);

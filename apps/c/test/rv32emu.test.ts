@@ -1,4 +1,4 @@
-// The RV32 engine (src/rv32emu.ts): the C library's tests (test/libc/*.c, as libc.test.ts) compiled by ctk-c to mid,
+// The RV32 engine (src/run/rv32emu.ts): the C library's tests (test/libc/*.c, as libc.test.ts) compiled by ctk-c to mid,
 // then by apps/wasm's RV32 backend, and run on packages/rv32's emulator with the interpreter's WASI host; the same expected
 // output (the clang reference's, libc.test.ts) as on the interpreter. Also a trap and an exit code through the emulator.
 
@@ -9,9 +9,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compileProgram } from '../src/index.ts';
 import { hosted as withLibc } from '../libc/library.ts';
-import { fileResolver } from '../src/resolve.ts';
-import { runRv32Emu } from '../src/rv32emu.ts';
-import { TRAP_EXIT, memFS } from '../src/wasi.ts';
+import { fileResolver } from '../src/front/resolve.ts';
+import { runRv32Emu } from '../src/run/rv32emu.ts';
+import { TRAP_EXIT, memFS } from '../src/run/wasi-host.ts';
 import { formatRun, testArgs, testStdin } from './libc-format.ts';
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), 'libc');

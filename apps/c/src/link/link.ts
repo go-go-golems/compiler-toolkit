@@ -22,10 +22,10 @@
 // The units themselves are never modified: the canonical symbols are fresh objects, so a library's analyzed units can
 // be cached and linked into many programs.
 
-import { fail, where } from './diag.ts';
-import { ptr, sizeOf, typeStr, wasmType } from './types.ts';
-import type { CType } from './types.ts';
-import type { Sym, TExpr, TFunc, TStmt, TUnit } from './tast.ts';
+import { fail, where } from '../diag.ts';
+import { ptr, sizeOf, typeStr, wasmType } from '../sema/types.ts';
+import type { CType } from '../sema/types.ts';
+import type { Sym, TExpr, TFunc, TStmt, TUnit } from '../sema/tast.ts';
 
 export interface LinkInput {
   unit: TUnit;

@@ -4,12 +4,12 @@
 //
 //   -E          the preprocessed text            --tokens   the tokens after preprocessing
 //   --ast       the syntax tree (JSON)           --typed    the typed tree (JSON, abridged)
-//   --mid       the program in mid (lower.ts), each function as the toolkit prints it
+//   --mid       the program in mid (lower/lower.ts), each function as the toolkit prints it
 //   --trace     the same, each value with the C line it came from
 //   --run       run the program on mid's interpreter (apps/wasm's; WASI, or with -nostdlib the test host: putchar,
 //               puts, print_*), print its output and exit with its exit code; arguments after `--` go to the program
 //   --engine E  what --run runs a WASI command on: interp (default), native (ctk-backend's native backend from mid and
-//               the WASI host in native/, built with cc into apps/c/out/native), or rv32emu (apps/wasm's RV32
+//               the WASI host in native/, built with cc into apps/c/out/native), or rv32emu (ctk-backend's RV32
 //               backend from mid, on packages/rv32's emulator)
 //   --dir DIR   with --run: the program's file system is DIR (its "/"; nothing outside it can be named). Without it,
 //               the program gets an empty one that is gone after the run (in memory, or a temporary directory)
@@ -25,18 +25,19 @@ import { existsSync, fstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wr
 import { tmpdir } from 'node:os';
 import { join, resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fileResolver } from './resolve.ts';
+import { fileResolver } from './front/resolve.ts';
 import { wasiLibc } from '../libc/library.ts';
-import { memFS, runWasi } from './wasi.ts';
-import { loadDir, saveDir } from './memdir.ts';
-import type { WasiOptions } from './wasi.ts';
-import { runRv32Emu } from './rv32emu.ts';
-import { buildWasiHost, compileNative } from './native.ts';
+import { runWasi } from './run/interp.ts';
+import { memFS } from './run/wasi-host.ts';
+import { loadDir, saveDir } from './run/memdir.ts';
+import type { WasiOptions } from './run/wasi-host.ts';
+import { runRv32Emu } from './run/rv32emu.ts';
+import { buildWasiHost, compileNative } from './run/native.ts';
 import { compileProgram, optimizerBisection, preprocessOnly, wasmBinary, CError } from './index.ts';
 import type { CompileOptions } from './index.ts';
-import { decodeSource, preprocess } from './pp.ts';
-import { run } from './host.ts';
-import { typeStr } from './types.ts';
+import { decodeSource, preprocess } from './front/pp.ts';
+import { run } from './run/test-host.ts';
+import { typeStr } from './sema/types.ts';
 
 function main(argv0: string[]): number {
   let argv = argv0;

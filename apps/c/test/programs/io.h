@@ -1,4 +1,4 @@
-/* io.h — what the test host (src/host.ts) provides; libc proper is phase C2 */
+/* io.h — what the test host (src/run/test-host.ts) provides; libc proper is phase C2 */
 int putchar(int c);
 int puts(const char *s);
 void print_int(int v);

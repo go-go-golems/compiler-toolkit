@@ -3,7 +3,7 @@
 //   node --conditions=ctk-source --stack-size=4000 apps/c/realworld/doom/web/serve.ts [--port 8019] [--no-build]
 //
 //   /                the page (index.html) and its script (doom.js)
-//   /wasi-host.js    apps/c/src/wasi-host.ts, the interpreter's WASI host, with its types stripped
+//   /wasi-host.js    apps/c/src/run/wasi-host.ts, the interpreter's WASI host, with its types stripped
 //                    (module.stripTypeScriptTypes): the page runs the same host as the interpreter, V8 and rv32emu
 //   /doom.wasm       the playable Doom (build.ts), built at start unless --no-build
 //   /freedoom1.wad   the WADs, from the harness's extraction in $CTK_THIRD_PARTY (never from the repository)
@@ -31,7 +31,7 @@ const files: Record<string, { type: string; body: () => Buffer | string }> = {
   '/doom.js': { type: 'text/javascript; charset=utf-8', body: () => readFileSync(join(here, 'doom.js')) },
   '/wasi-host.js': {
     type: 'text/javascript; charset=utf-8',
-    body: () => stripTypeScriptTypes(readFileSync(join(here, '..', '..', '..', 'src', 'wasi-host.ts'), 'utf8')),
+    body: () => stripTypeScriptTypes(readFileSync(join(here, '..', '..', '..', 'src', 'run', 'wasi-host.ts'), 'utf8')),
   },
   '/doom.wasm': { type: 'application/wasm', body: () => readFileSync(wasm) },
   '/freedoom1.wad': { type: 'application/octet-stream', body: () => readFileSync(join(wads, 'freedoom1.wad')) },

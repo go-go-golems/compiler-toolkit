@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { decodeSource } from './pp.ts';
 import type { IncludeResolver } from './pp.ts';
 
-const APP = join(dirname(fileURLToPath(import.meta.url)), '..');
+const APP = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 /** the freestanding headers (stddef.h, stdint.h, stdarg.h, …) */
 export const INCLUDE_DIR = join(APP, 'include');
 

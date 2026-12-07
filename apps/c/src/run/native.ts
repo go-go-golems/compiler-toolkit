@@ -9,9 +9,9 @@ import { existsSync, mkdirSync, renameSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NATIVE_SRC, buildRuntime, compileToSo } from '@go-go-golems/ctk-wasm/native';
-import type { MidProgram } from './lower.ts';
+import type { MidProgram } from '../lower/lower.ts';
 
-const APP = join(dirname(fileURLToPath(import.meta.url)), '..');
+const APP = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 /** the native WASI host's source */
 export const WASI_HOST_SRC = join(APP, 'native', 'wasi-host.c');
 /** where builds go unless the caller says otherwise */

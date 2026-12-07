@@ -1,6 +1,6 @@
 /* setjmp.c — ctk-c's longjmp and its aliases, and the report of a longjmp whose target is not active, in place of
    wasi-libc's libsetjmp (which needs WebAssembly's exception handling). setjmp is the compiler's builtin (setjmp.h);
-   __builtin_longjmp records the target and the value and unwinds (apps/c/src/lower.ts). */
+   __builtin_longjmp records the target and the value and unwinds (apps/c/src/lower/lower.ts). */
 #include <setjmp.h>
 #include <stdio.h>
 #include <stdlib.h>

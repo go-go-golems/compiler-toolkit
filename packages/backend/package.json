@@ -2,7 +2,7 @@
   "name": "@go-go-golems/ctk-backend",
   "version": "0.1.0",
   "private": true,
-  "description": "The backends of mid, the toolkit compilers' shared SSA IR: x86-64 and AArch64 assembler text, RV32 code images for the ESP32-P4 (with the RV32 legalization and an emulator runtime), and WebAssembly (the structurizer and the encoder)",
+  "description": "The backends of mid, the toolkit compilers' shared SSA IR: x86-64 and AArch64 assembler text, RV32 code images (with the RV32 legalization and an emulator runtime; they also run on an ESP32-P4), and WebAssembly (the structurizer and the encoder)",
   "license": "MIT",
   "type": "module",
   "exports": {

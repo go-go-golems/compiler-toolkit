@@ -1,6 +1,6 @@
 // runtime.h — the native runtime of apps/wasm's compiled modules (x86-64 Linux), and the ABI between the runtime and
 // compiled code. The layout of the module descriptor, the context, the function object and the table must match
-// src/backend/abi.ts and src/backend/x64/module.ts; the reference document of ticket CTK-006 describes them in prose
+// packages/backend's src/abi.ts and src/x64/module.ts; the reference document of ticket CTK-006 describes them in prose
 // ("The native runtime ABI"). Every descriptor field is 8 bytes.
 
 #ifndef CTKW_RUNTIME_H

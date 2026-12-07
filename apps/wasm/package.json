@@ -2,7 +2,7 @@
   "name": "@go-go-golems/ctk-wasm",
   "version": "0.1.0",
   "private": true,
-  "description": "A WebAssembly compiler on the compiler toolkit: decoder, validator, SSA translation to the wasm IR (every op with an eval), spec suite runner; x86-64, AArch64 and RV32 backends",
+  "description": "A WebAssembly compiler on the compiler toolkit: decoder, validator, SSA translation to mid (every op with an eval), the interpreter runtime, spec suite runner; compiles through @go-go-golems/ctk-backend's x86-64, AArch64, RV32 and Wasm backends",
   "license": "MIT",
   "type": "module",
   "exports": {
@@ -13,10 +13,6 @@
     "./native": {
       "ctk-source": "./src/native/build.ts",
       "default": "./src/native/build.ts"
-    },
-    "./rv32": {
-      "ctk-source": "./src/index-rv32.ts",
-      "default": "./src/index-rv32.ts"
     },
     "./package.json": "./package.json"
   },
@@ -37,8 +33,8 @@
   },
   "dependencies": {
     "@go-go-golems/compiler-toolkit": "0.2.0",
-    "@go-go-golems/ctk-mid": "0.1.0",
-    "@go-go-golems/rv32": "0.1.0"
+    "@go-go-golems/ctk-backend": "0.1.0",
+    "@go-go-golems/ctk-mid": "0.1.0"
   },
   "devDependencies": {
     "@types/node": "24.19.4",

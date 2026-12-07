@@ -16,7 +16,7 @@
 // reads registers alone moves: no loads (a store after the value could change what they read), no native addresses
 // (a call after the value can move s11), no tied or effectful ops. Repeated, so that chains move together.
 //
-// The edge blocks are made first (backend/common/edges.ts' splitCriticalEdges, which module.ts runs before allocation
+// The edge blocks are made first (common/edges.ts' splitCriticalEdges, which module.ts runs before allocation
 // anyway): a back edge from a conditional branch is a critical edge, and its block is where the increment goes.
 
 import type { AnyBuilder, AnyValue, Block, Fn } from '@go-go-golems/compiler-toolkit';

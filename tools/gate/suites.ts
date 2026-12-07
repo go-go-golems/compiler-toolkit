@@ -38,6 +38,9 @@ const TESTS: TestSpec[] = [
   // CTK-015 phase 4a: the optimizer's tests (opt.test.ts) are here; phase 4b added 10, CTK-018 one
   { ws: 'packages/mid', expect: { 'checks-off': at(55), 'checks-on': at(55) } },
   { ws: 'packages/rv32', expect: { 'checks-off': at(43) } },
+  // CTK-021: the backends of mid, out of apps/wasm; their tests that need no Wasm front end came with them
+  // (rv32-riscv.test.ts's 6, a64.test.ts's 4 immediate tests)
+  { ws: 'packages/backend', expect: { 'checks-off': at(10), 'checks-on': at(10) } },
   // CTK-015 phase 3 removed rules.test.ts (75 tests of the tree passes' rewrite rules) with the tree passes; their
   // successors on mid are tested in packages/mid
   // CTK-018: wasi-libc (tests of the archive, GNU C, the hosts with wasi-libc; the realworld test's reference); PR #16's
@@ -50,8 +53,8 @@ const TESTS: TestSpec[] = [
   // checked inputs, the image writer and C loader); its typecheck/ suite is tsc
   { ws: 'apps/gb', expect: { 'checks-off': at(11), 'checks-on': at(11) } },
   // AArch64 runs two more native tests than x86-64 does (the a64 backend's own, which need an AArch64 machine);
-  // CTK-015 phase 4b added 5 (layout.test.ts)
-  { ws: 'apps/wasm', expect: { 'checks-off': byArch({ x64: 260, arm64: 262 }), 'checks-on': byArch({ x64: 260, arm64: 262 }) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 1 },
+  // CTK-015 phase 4b added 5 (layout.test.ts); CTK-021 moved 10 to packages/backend
+  { ws: 'apps/wasm', expect: { 'checks-off': byArch({ x64: 250, arm64: 252 }), 'checks-on': byArch({ x64: 250, arm64: 252 }) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 1 },
   { ws: 'tools/bench', expect: { 'checks-off': at(4) } },
   { ws: 'tools/gate', expect: { 'checks-off': at(31) }, minutes: 0.5 }, // 32 in a git checkout; a gate's copy skips the one that reads git
 ];
@@ -291,7 +294,7 @@ const realworldSuites: Suite[] = [...projects.flatMap(realworld(false)), ...proj
 /** apps/gb's checks beyond npm test: the interpreter against the SM83 specification, the P4's PIE renderer (its SIMD
  * operations emulated) against the reference renderer, and each game's code image placed by the C loader at three bases
  * against direct encoding. The last needs the commercial ROMs, which are never in git: `gb-roms` under
- * $CTK_THIRD_PARTY (apps/gb/tools/roms.mjs). Its golden tables (`npm run golden`) are a diagnostic, not a gate. */
+ * $CTK_THIRD_PARTY (apps/gb/tools/roms.ts). Its golden tables (`npm run golden`) are a diagnostic, not a gate. */
 const gb = (name: string, what: string, argv: string[], minutes: number, data?: string[]): Suite => ({
   name: `gb/${name}`,
   what,

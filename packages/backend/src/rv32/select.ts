@@ -1,4 +1,4 @@
-// rv32/select.ts — instruction selection: the legalized IR (wasm-rv32, ../../rv32/) to the RV32 machine IR, with
+// rv32/select.ts — instruction selection: the legalized IR (wasm-rv32, legal/) to the RV32 machine IR, with
 // tk.lower, one case per legal op.
 //
 // What it does beyond one op for one op:
@@ -27,7 +27,7 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block, Fn, Module } from '@go-go-golems/compiler-toolkit';
-import { WasmRv32 } from '../../rv32/ir.ts';
+import { WasmRv32 } from './legal/ir.ts';
 import type { ModuleMeta } from '@go-go-golems/ctk-mid';
 import { CTX32, RT, TRAP } from './abi.ts';
 import type { Layout32 } from './abi.ts';

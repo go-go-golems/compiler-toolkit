@@ -1,4 +1,4 @@
-// The RISC-V meanings of the legalized IR's target ops (src/rv32/riscv.ts), against the results the RISC-V
+// The RISC-V meanings of the legalized IR's target ops (src/rv32/legal/riscv.ts), against the results the RISC-V
 // unprivileged spec gives: M's division table (section "Division Operations"), F's fcvt rounding and saturation table,
 // fmin/fmax with NaNs and signed zeros, comparisons and sign injection. The differential test checks how the passes
 // compose these ops; this one checks the ops themselves, so the evals can be swapped for packages/rv32's emulator.
@@ -6,8 +6,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { f32bits } from '@go-go-golems/ctk-mid';
-import { div, divu, fcmp, fcvtSW, fcvtWS, fminmax, fsgnj, fsgnjn, fsgnjx, mulh, mulhu, rem, remu } from '../src/rv32/riscv.ts';
-import type { RoundingMode } from '../src/rv32/riscv.ts';
+import { div, divu, fcmp, fcvtSW, fcvtWS, fminmax, fsgnj, fsgnjn, fsgnjx, mulh, mulhu, rem, remu } from '../src/rv32/legal/riscv.ts';
+import type { RoundingMode } from '../src/rv32/legal/riscv.ts';
 
 const MIN = -0x80000000,
   MAX = 0x7fffffff;

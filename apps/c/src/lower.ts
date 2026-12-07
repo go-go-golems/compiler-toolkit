@@ -2,7 +2,7 @@
 // native backends and the Wasm emitter read; plus everything a module needs around its code: which functions and
 // globals are reachable, function indices, types, imports and exports, the function table, the static data area, the
 // stack. The result is a module description (a WasmModule without its code section) and a mid module, the shape
-// apps/wasm's interpreter instantiates and its backends compile.
+// apps/wasm's interpreter instantiates and ctk-backend compiles.
 //
 // Storage. A scalar local whose address is never taken (and that is not volatile) is an SSA variable of the builder
 // (mid's `SsaBuilder`, Braun et al.): reads and writes give SSA values and block parameters, with no memory. Everything
@@ -85,7 +85,7 @@ export interface LowerOptions {
   everything?: boolean;
 }
 
-/** a program in mid: what apps/wasm's interpreter instantiates and its backends compile */
+/** a program in mid: what apps/wasm's interpreter instantiates and ctk-backend compiles */
 export interface MidProgram {
   /** the module around the code: types, imports, function types, table, memory, globals, exports, data; no code */
   module: WasmModule;

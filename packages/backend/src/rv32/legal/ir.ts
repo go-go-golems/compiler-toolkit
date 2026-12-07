@@ -26,45 +26,46 @@
 //
 // `call` and `call_indirect` keep their attributes but use the legalized convention: their arguments and results are
 // the flattened legal values (an i64 or f64 argument is two i32 arguments, low word first), and `ty` lists the legal
-// result types. Calls that leave the module convert at the boundary (boundary.ts).
+// result types. Calls that leave the module convert at the boundary (boundary.ts). Their evals ask the runner that runs
+// the legalized module (`ctx.ir`, a LegalRunner: apps/wasm's rv32/engine.ts on its interpreter), as mid's own calls ask
+// the runtime (`MidRuntime.call`).
 
 import { IR, tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
-import { Mid, trap, sameFuncType } from '@go-go-golems/ctk-mid';
-import type { IrType, V128 } from '@go-go-golems/ctk-mid';
-import { FuncInst, invoke } from '../runtime.ts';
-import type { Instance } from '../runtime.ts';
-import { fromLegal, hi32, join, lo32, toLegal, v128Words, wordsV128 } from './boundary.ts';
-import type { Split } from './boundary.ts';
+import { Mid, trap } from '@go-go-golems/ctk-mid';
+import type { IrType, MidGlobal, MidRuntime, ValType, V128 } from '@go-go-golems/ctk-mid';
+import { hi32, join, lo32, v128Words, wordsV128 } from './boundary.ts';
 import { callHelper } from './helpers.ts';
 import { div, divu, fcmp, fcvtSW, fcvtWS, fminmax, fsgnj, fsgnjn, fsgnjx, mulh, mulhu, rem, remu, RM } from './riscv.ts';
 import type { RoundingMode } from './riscv.ts';
 
-/** what an instance of a legalized module has as its `ir` (engine.ts): the legalized module and the split types */
-export interface LegalRunner {
-  legal: { run(name: string, args: unknown[], ctx: unknown): unknown[] };
-  split: Split;
-}
-
 /**
- * Call a function with legalized arguments; returns the legalized results. A function of the same instance runs
- * directly; any other (an import, a host function, a function of another instance) is called through the runtime with
- * Wasm values, converted at the boundary.
+ * What an instance of a legalized module has as its `ir`: the calls, which take and return legalized values (an i64 or
+ * f64 as two words, a v128 as four). A function of the same instance runs directly; any other (an import, a host
+ * function, a function of another instance) is called with Wasm values, converted at the boundary (boundary.ts).
  */
-export function callLegal(ctx: Instance, f: FuncInst, args: unknown[]): unknown[] {
-  const self = ctx.ir as unknown as LegalRunner;
-  if (f.instance === ctx && !f.host) return self.legal.run(f.fnName, args, ctx);
-  const results = invoke(f, fromLegal(f.type.params, args, self.split));
-  return toLegal(f.type.results, results, self.split);
+export interface LegalRunner {
+  /** call function `func` of the module */
+  call(ctx: LegalContext, func: number, args: unknown[]): unknown[];
+  /** call the function at index i of table `table`, which must have the module's type `sig`; traps otherwise */
+  callIndirect(ctx: LegalContext, table: number, sig: number, i: number, args: unknown[]): unknown[];
 }
 
+/** the context the legalized IR's evals run in: mid's, whose globals know their type (a pair joins by it), with the
+ * legalized module's runner as its `ir` */
+export interface LegalContext extends MidRuntime {
+  readonly globals: readonly (MidGlobal & { readonly type: { readonly type: ValType } })[];
+  readonly ir: unknown;
+}
+
+const runner = (ctx: LegalContext): LegalRunner => ctx.ir as LegalRunner;
 const callResult = (r: unknown[]) => (r.length === 1 ? r[0] : r);
 const resultType = (v: AnyValue): IrType => {
   const ty: string = v.attrs.ty;
   return ty === '' ? undefined : ty.includes(',') ? 'tuple' : (ty as IrType);
 };
 /** the effective address of an access of n bytes, or a trap (as mid's loads and stores compute it) */
-function ea(ctx: Instance, p: number, offset: number, n: number): number {
+function ea(ctx: LegalContext, p: number, offset: number, n: number): number {
   const a = (p >>> 0) + offset;
   if (a + n > ctx.mem0().size) trap('out of bounds memory access');
   return a;
@@ -145,7 +146,7 @@ R.op('pair.load', {
   attrs: { offset: 'int', align: 'int' },
   effect: 'read',
   type: 'tuple',
-  eval: ([p], { offset }, ctx: Instance) => {
+  eval: ([p], { offset }, ctx: LegalContext) => {
     const a = ea(ctx, p, offset, 8),
       dv = ctx.mem0().dv;
     return [dv.getInt32(a, true), dv.getInt32(a + 4, true)];
@@ -157,7 +158,7 @@ R.op('pair.store', {
   attrs: { offset: 'int', align: 'int' },
   effect: 'write',
   result: false,
-  eval: ([p, lo, hi], { offset }, ctx: Instance) => {
+  eval: ([p, lo, hi], { offset }, ctx: LegalContext) => {
     const a = ea(ctx, p, offset, 8),
       dv = ctx.mem0().dv;
     dv.setInt32(a, lo, true);
@@ -169,7 +170,7 @@ R.op('global.get_pair', {
   attrs: { global: 'int' },
   effect: 'read',
   type: 'tuple',
-  eval: (_, { global }, ctx: Instance) => {
+  eval: (_, { global }, ctx: LegalContext) => {
     const x = ctx.globals[global].value as bigint;
     return [lo32(x), hi32(x)];
   },
@@ -179,7 +180,7 @@ R.op('global.set_pair', {
   attrs: { global: 'int' },
   effect: 'write',
   result: false,
-  eval: ([lo, hi], { global }, ctx: Instance) => {
+  eval: ([lo, hi], { global }, ctx: LegalContext) => {
     const g = ctx.globals[global];
     g.value = join(g.type.type, lo, hi);
   },
@@ -192,14 +193,14 @@ R.op('global.get_v128', {
   attrs: { global: 'int' },
   effect: 'read',
   type: 'tuple',
-  eval: (_, { global }, ctx: Instance) => v128Words(ctx.globals[global].value as V128),
+  eval: (_, { global }, ctx: LegalContext) => v128Words(ctx.globals[global].value as V128),
 });
 R.op('global.set_v128', {
   args: 4,
   attrs: { global: 'int' },
   effect: 'write',
   result: false,
-  eval: (ws, { global }, ctx: Instance) => {
+  eval: (ws, { global }, ctx: LegalContext) => {
     ctx.globals[global].value = wordsV128(ws as number[]);
   },
 });
@@ -211,7 +212,7 @@ R.op('call', {
   effect: 'call',
   result: a => a.ty !== '',
   type: resultType,
-  eval: (args, { func }, ctx: Instance) => callResult(callLegal(ctx, ctx.funcs[func], args)),
+  eval: (args, { func }, ctx: LegalContext) => callResult(runner(ctx).call(ctx, func, args)),
   format: (v: AnyValue) => `call ${v.fn.module?.meta.fnNames?.[v.attrs.func] ?? `f${v.attrs.func}`}(${refs(v)})`,
 });
 // call_indirect(args…, i): the function at index i of the table, which must have the module's type `sig`
@@ -221,15 +222,7 @@ R.op('call_indirect', {
   effect: 'call',
   result: a => a.ty !== '',
   type: resultType,
-  eval: (args, { sig, table }, ctx: Instance) => {
-    const t = ctx.tables[table];
-    const k = args[args.length - 1] >>> 0;
-    if (k >= t.size) trap(`undefined element ${k}`);
-    const f = t.elems[k];
-    if (f === null) trap(`uninitialized element ${k}`);
-    if (!(f instanceof FuncInst) || !sameFuncType(f.type, ctx.module.types[sig])) trap('indirect call type mismatch');
-    return callResult(callLegal(ctx, f as FuncInst, args.slice(0, -1)));
-  },
+  eval: (args, { sig, table }, ctx: LegalContext) => callResult(runner(ctx).callIndirect(ctx, table, sig, args[args.length - 1] >>> 0, args.slice(0, -1))),
 });
 
 /** The legalized IR. */

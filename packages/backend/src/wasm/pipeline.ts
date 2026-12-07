@@ -6,18 +6,14 @@
 //       ──emitTree (emit.ts)──► instructions ──encode.ts──► the binary
 //
 // `emitFunction` turns one function of a mid module into a Wasm function body; `emitModule` replaces the code of a
-// module (the WasmModule the mid module came from, or one a front end assembles) with its functions'; `roundTrip`
-// does Wasm → mid → Wasm on a binary (the structurizer's gate: the spec runner's --roundtrip, the tests). Every step
+// module (the WasmModule the mid module came from, or one a front end assembles) with its functions' (apps/wasm's `roundTrip`
+// does Wasm → mid → Wasm on a binary with it: the structurizer's gate, the spec runner's --roundtrip). Every step
 // changes the mid function it is given: clone the module first to keep it.
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block, Fn, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { WASM2, legalizeMid } from '@go-go-golems/ctk-mid';
-import type { Features, Func, Instr, MidIR, ValType, WasmModule } from '@go-go-golems/ctk-mid';
-import { decode } from '../../binary.ts';
-import { validate } from '../../validate.ts';
-import { translate } from '../../translate.ts';
-import { encode } from '../../encode.ts';
+import { legalizeMid } from '@go-go-golems/ctk-mid';
+import type { Func, Instr, MidIR, ValType, WasmModule } from '@go-go-golems/ctk-mid';
 import { splitCriticalEdges } from '../common/edges.ts';
 import { makeReducible } from './reducible.ts';
 import type { ReducibleOptions, ReducibleStats } from './reducible.ts';
@@ -147,13 +143,4 @@ export function emitModule(shell: WasmModule, ir: ModuleOf<MidIR>, opts: EmitOpt
   }
   if (codes.length !== shell.funcs.length || codes.some(c => !c)) throw new Error('emitModule: the mid module does not define every function of the module');
   return { module: { ...shell, codes }, funcs };
-}
-
-/** Wasm → mid → Wasm: a binary through translation and the structurizer, as a binary again */
-export function roundTrip(bytes: Uint8Array, features: Features = WASM2, opts: EmitOptions = {}): { bytes: Uint8Array; funcs: EmittedWasm[] } {
-  const m = decode(bytes, { features });
-  validate(m, features);
-  const ir = translate(m, features);
-  const { module, funcs } = emitModule(m, ir, opts);
-  return { bytes: encode(module), funcs };
 }

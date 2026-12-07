@@ -1,7 +1,8 @@
 // 03-native-oracle.ts — CTK-023's native oracle: every run of the given projects (default zstd, xz, chibicc) built by
 // gcc -O2 and clang -O2 natively (x86-64 Linux, glibc, LP64: the manifest's sources, -I and -D, the extraction with its
-// patches as the harness made it), run in a fresh directory filled as the harness fills it (its files, its environment,
-// TZ=UTC), and compared with ctk-c's run of the same run on the native engine
+// patches as the harness made it; the manifest's function-like defines, stubs for what WASI lacks, left out), run in a
+// fresh directory filled as the harness fills it (its files, its environment, TZ=UTC), and compared with ctk-c's run
+// of the same run on the native engine
 // (<work>/<project>/<program>/<run>/native, written by `realworld.ts run`): the exit code, stdout, and the run's
 // `outputs` byte for byte. For zstd and xz that is "the reference build's compressed bytes"; for chibicc it is "chibicc
 // built by ctk-c and by gcc emit the same assembler text". stderr is not compared (the zstd tests print the word size
@@ -34,7 +35,10 @@ const only = opt('--programs')?.split(',');
 
 /** the native build of a program: gcc or clang -O2 of its sources with its -I and -D (as tools/bench's programs.ts) */
 async function build(cc: string, p: Project, prog: ProgramSpec, out: string): Promise<string | null> {
-  const { include, defines } = flags(p, prog);
+  const { include, defines: all } = flags(p, prog);
+  // a function-like define is a stub for what WASI lacks (zstd's chown and fchown): glibc declares the real one, and
+  // the macro would break its declaration
+  const defines = Object.fromEntries(Object.entries(all).filter(([k]) => !k.includes('(')));
   try {
     await run(cc, ['-O2', '-w', '-o', out, ...include.flatMap(i => ['-I', i]), ...Object.entries(defines).map(([k, v]) => `-D${k}=${v}`), ...expandSources(p, prog.sources), '-lm'], { maxBuffer: 1 << 26 });
     return null;

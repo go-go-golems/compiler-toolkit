@@ -544,3 +544,134 @@ b1f6acd — "ctk-c hosts: wasmtime's rights, flags and file calls, symbolic link
 
 ### Technical details
 - Logs: `_third_party/ctk018-work/libc-test-{1,2}.{log,json}` (outside git).
+
+## Step 7: The merge of phase 4a; the clang reference; the switch (L4)
+
+The coordinator asked me to merge `ctk-015/p4a-passes` at b6ffacb (tools/gate and mid's optimizer). After that, L4's
+switch. First the like-for-like reference that the real-world harness and the test expectations need: wasi-libc built
+by clang, with compiler-rt's builtins. Then wasi-libc as every hosted program's library, and the deletion of the
+hand-written one. The switch found a bug in mid's interpreter facts and two more host differences from wasmtime.
+apps/c's tests pass 193 of 193 in both modes on the switched tree.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1. The coordinator, mid-step: "`tools/gate` is ready on phase 4a's branch. Merge
+`ctk-015/p4a-passes` at **b6ffacb** … use `npm run gate -- affected --base b6ffacb` while working; run `npm run gate --
+full` once, on L4's final tree; `tools/uu/gates.sh` is gone after the merge. Expect conflicts in `apps/c` … Record the
+merge in your diary."
+**Assistant interpretation:** merge, revalidate, then L4.
+**Inferred user intent:** one branch with the gate and the optimizer, then the library switch measured by that gate.
+**Commit (code):** db481d3 — the merge; e91a240 — "ctk-c libc: the clang reference, wasi-libc by clang and
+compiler-rt's builtins (CTK-018 L4)"; bc4a62c — "ctk-mid facts: moving the stack pointer down drops the objects below
+it (CTK-018)"; fdad32b — "ctk-c hosts: fd_renumber onto the standard streams, finer interpreter clocks (CTK-018 L4)";
+80d832a — "ctk-c links wasi-libc by default; the hand-written C library is deleted (CTK-018 L4)"
+
+### What I did
+- **Merge** (db481d3).
+  - One conflict, `apps/c/tsconfig.json`'s include list; both sides kept (`corpus`, `libc`). `index.ts` merged
+    cleanly: wasi-libc's members are linked, then the whole program is optimized.
+  - `npm install --offline` linked the new `tools/gate` workspace; no third-party package changed.
+  - On the merged tree: apps/c 193 of 193 in both modes; `libc:check` 884 of 884 (12.8 s), symbols as before;
+    `libc:test` 120 of 120 natively (105 s).
+- **compiler-rt** (e91a240).
+  - clang refuses `-mlong-double-64` for wasm32 (`clang-18: error: unsupported option '-mlong-double-64' for target
+    'wasm32-unknown-wasip1'`), so the reference keeps binary128. wasi-libc's `libc.a` then needs 19 helpers
+    (`__addtf3`, `__extenddftf2`, `__multi3`, …; `llvm-nm -u`).
+  - None is installed here (no `libclang_rt.builtins-wasm32*` under `/usr/lib/llvm-*`).
+  - Pinned compiler-rt 18.1.8 (uu, bling and the laptop have clang 18). GitHub gives no digest for LLVM 18.1.8's
+    assets, so I downloaded the archive, its `.sig` and `https://releases.llvm.org/release-keys.asc`, and ran
+    `gpg --verify` in a throwaway `GNUPGHOME`: `Good signature from "Tom Stellard <tstellar@redhat.com>" [expired]`,
+    key `474E 2231 6ABF 4785 A88C 6E8E A2C7 94A9 8641 9D8A`, signature of 2024-06-21. sha256 `e054e99a…892f`,
+    4312 files. Extraction now detects the compression (`tar -xf`).
+- **Reference** (`libc/reference.ts`).
+  - wasi-libc's own CMake build of the static archives and start files: script 01's targets, on a copy of the
+    extraction.
+  - compiler-rt's `GENERIC_TF_SOURCES` + `GENERIC_SOURCES`, parsed from its CMakeLists: 145 builtins, none refused.
+  - Built once per pinned source and clang version into `$CTK_THIRD_PARTY/ctk-c-libc-ref-<key>`: 9 s at -j4.
+  - It gives clang's flags (the target, the sysroot, ctk-c's `_WASI_EMULATED_*`) and rust-lld's arguments
+    (`crt1-command.o`, `-l` in ctk-c's archive order, the builtins as `--start-lib`).
+  - Check: clang's "hello" with `%Lg` and `strtod` printed `hello 3.25 2.5 0.10000000000000000555 x` on our native host.
+- **The switch** (80d832a).
+  - `hosted(dirs)` in `libc/library.ts` gives a hosted program's resolver and library. resolve.ts doesn't import the
+    library, so there's no module cycle.
+  - `compileProgram`'s `libc` is a `Library` or nothing: the source-list path and its cache are gone. `--libc wasi`,
+    `fileResolver`'s `hosted`, `libcSources`, `LIBC_DIR` and `LIBC_INCLUDE` are gone too.
+  - Callers: the CLI, the corpus runner, the real-world harness (both sides), the bench's `ours` build, 11 test files.
+  - `apps/c/libc/include` and `apps/c/libc/src` deleted: 58 files, 6569 lines.
+- **The first test run on wasi-libc: 159 of 193.** In order of what I found:
+  - `lost.c`, `unset.c` (sjlj): `wasm trap: unreachable` after the message on all three engines. wasi-libc's `abort`
+    is `__builtin_trap()`; the old library's exited with 134 quietly. The expectations now include the trap line.
+  - `builtins.c`: `UBError: i32.load8_s: operand 0 is poison` on the interpreter, also at -O0.
+    - Bisection: `strlen` of an alloca'd buffer fails only after a `printf` (al4.c variant C); my own loop works.
+    - Cause, in `packages/mid/src/facts.ts`: alloca's block is an unknown object, but the slots of `printf`'s
+      returned frames were still listed inside it. Nothing had pruned them, because alloca moves the stack pointer
+      with `global.set`, not `stack.slot`. musl's `s++` (inbounds) crossed one of their ends: POISON.
+    - Fix (bc4a62c): `global.set` of the stack pointer to a lower value prunes the objects below its old value.
+    - A new test in `frames.test.ts`: checked failing with HEAD's two sources swapped in, passing with the fix.
+      mid's tests 39 of 39 in both modes.
+  - The board test: a print-only program imports `fd_close fd_fdstat_get fd_seek` beyond the firmware's calls (musl's
+    stdio: isatty for buffering, seek and close). The test now allows those three and still requires no file system
+    call; `return 3` imports only `proc_exit`. **The firmware lacks them**: programs for the board need three stubs
+    there (open item).
+  - `test/libc`: the glibc expectations. Programs made library-agnostic:
+    - `malloc.c`: no `__ctk_heap_check`.
+    - `files.c`: no `tmpfile`.
+    - `unix.c`: no `sys/wait.h`/`waitpid`, `termios.h`, `TIOCGWINSZ`, `dlopen` (libdl, not linked by default),
+      `kill` or sigset functions. The type checker and linker named each in turn:
+      `'termios.h' file not found`, `variable has incomplete type 'struct winsize'`,
+      `undefined reference to 'dlerror'`, `'kill'`, `'sigemptyset'`.
+    - `string.c`: musl declares `ffs` under `_XOPEN_SOURCE`; the program asked for `_POSIX_C_SOURCE` only.
+  - Script 07 writes the expectations from the clang reference (`-std=gnu11 -O1 -fno-builtin`, run natively in an
+    empty directory). Its dry run is recorded in `various/07-libc-expected-wasi.txt`.
+    - `files` first ended `[exit 1]`: musl's `freopen(stdout)` dup3's onto 1, wasi-libc's `fd_renumber`, which my
+      hosts refused for 0–2. Fixed (fdad32b): any two open descriptors, as wasmtime. "Standard stream" is now a
+      property of the descriptor, not its number, and the native host never closes its own 0–2.
+    - The remaining differences from glibc are all musl's: `%a` of subnormals, the `%5%` line, `rand`, ERANGE on
+      underflow, strerror texts, gmtime's `UTC`, year 1's padding, `setlocale` of an unknown name, and the removed
+      lines.
+  - ctk-c against the new expectations:
+    - `unix.c`: `clock_getres 0 fine: 0` on the interpreter, whose clocks were `Date.now()` (1 ms). They are
+      `performance.now()` now, resolution 1 µs (fdad32b).
+    - `strtod.c`: the one line where long double = double changes musl's hexfloat rounding (Step 5). Script 07's
+      `ON_PURPOSE` table writes ctk-c's line with its reason, and strtod.c has a comment there.
+- Comments that named the old library or glibc's expectations were updated (test headers, lower.ts, sema.ts).
+- Result: apps/c 193 of 193 in both checks modes; bench and mid type-check.
+
+### Why
+- The expectations come from a reference that uses the same library, so they test ctk-c, not musl against glibc.
+  Where clang and ctk-c must differ (long double), the expectation says so with the reason.
+
+### What worked
+- Bisecting the poison with small programs at -O0 on the interpreter, then reading the facts' object model.
+
+### What didn't work
+- `git stash` to test the mid fix without it took the whole uncommitted switch with it. `git stash pop` brought
+  everything back (58 deletions now unstaged, the rest intact; checked with `git status`). I then swapped two files
+  for HEAD's in a scratch copy instead.
+- A uu `find /` for compiler-rt ran past its 2-minute timeout; I stopped it (TaskStop): not a load to leave on a
+  shared machine.
+
+### What I learned
+- The interpreter's facts had a gap that any C program with alloca after a deep call could hit. The old library's
+  frame layout hid it.
+- The P4 firmware's WASI is now too small for a ctk-c "hello, world".
+
+### What was tricky to build
+- Making the expectations reproducible while ctk-c differs on purpose in one line: the reference's output plus a
+  checked replacement (script 07 fails if the reference no longer prints the line it replaces).
+
+### What warrants a second pair of eyes
+- `packages/mid` changed (phase 3/4a's package): the facts' pruning on `global.set` of the stack pointer.
+- Emulation libraries, the three firmware calls, `ON_PURPOSE` in script 07.
+
+### What should be done in the future
+- The gates: corpus, the real-world ladder against the new reference, the affected gate, Csmith, bling, timing.
+- README and AGENTS.md.
+
+### Code review instructions
+- `libc/reference.ts`, `libc/library.ts` (`hosted`), `src/index.ts`, `realworld/build.ts`, `tools/bench/programs.ts`;
+  `packages/mid/src/facts.ts` (`stackPointerMoved`); `native/wasi-host.c` (`stdio`, `fd_renumber`); script 07.
+- `npm test -w apps/c`; `node --conditions=ctk-source libc/reference.ts`; `node --conditions=ctk-source
+  --stack-size=4000 <ticket>/scripts/07-libc-expected-wasi.ts --dry-run` from `apps/c` (all "unchanged").
+
+### Technical details
+- Logs outside git: `_third_party/ctk018-work/{s-plain,s2-plain,s2-checks}.log`.

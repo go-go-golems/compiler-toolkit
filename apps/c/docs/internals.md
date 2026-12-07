@@ -143,11 +143,15 @@ call does not use are cleared, so no older pointer keeps a dead object alive. A 
 frame is suspended at such a call, so every value a frame still needs is in memory the scan covers. Nothing is
 reloaded: the collector must not move objects.
 
+The pass finds those calls by the collectors' names, so before optimizing ctk-c marks the named collectors `noinline`
+(`keepCollectorsCalled`): a small collector, such as a wrapper around the scan, would otherwise be inlined into its
+callers and disappear, and no call would reach it. Its callers may still be inlined.
+
 The scan's contract: from the collector's frame up to a top recorded in a function that holds nothing across its call
 into the program (the pass's frame lies above the function's own locals); a word that points into an object counts
 (the optimizer may keep only an interior pointer). MicroPython's port (`realworld/micropython/port/gccollect.c`) does
 both. Tests: `test/gcroots.test.ts` (a collector over the shadow stack that fails without the pass, a stale-root check,
-an inlined callee's frame). Design: CTK-024's design doc, §3.
+an inlined callee's frame, a collector small enough to inline). Design: CTK-024's design doc, §3.
 
 ## After the lowering
 

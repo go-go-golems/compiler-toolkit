@@ -1,0 +1,16 @@
+worker 406 KiB (133 KiB gz), native 282 KiB (90 KiB gz), libc 780 KiB gz, html 10367 KiB
+
+== doom (wall 6061 ms, worker init 55 ms)
+doom: ok true, compile 4935 ms (in worker 4925), wasm 853 ms 451644 B, {"lines":66541,"units":82,"files":454,"functions":648}
+   by group: front 1623, link 1210, lower 426, mid 1657
+   renderer peak RSS: 73 MiB, 740 MiB
+
+== sqlite (wall 11421 ms, worker init 56 ms)
+sqlite: ok true, compile 8561 ms (in worker 8446), wasm 2532 ms 902980 B, {"lines":285908,"units":3,"files":265,"functions":1702}
+   by group: front 1037, link 1219, lower 1393, mid 4693
+   renderer peak RSS: 73 MiB, 921 MiB
+
+== doom-x64 (wall 8571 ms, worker init 56 ms)
+doom-x64: ok true, compile 4943 ms (in worker 4933), wasm 963 ms 451644 B, x64 2391 ms 119473 lines, {"lines":66541,"units":82,"files":454,"functions":648}
+   by group: front 1666, link 1152, lower 461, mid 1645
+   renderer peak RSS: 73 MiB, 873 MiB

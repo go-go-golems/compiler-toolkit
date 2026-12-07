@@ -85,3 +85,10 @@ test('a function whose only frame is an inlined callee\'s gets a frame of its ow
   const p = compileProgram([{ path: f, text: readFileSync(f, 'utf8') }], { ...hosted([]), check: true, gcRoots: ['gc_collect'] }).program;
   assert.equal(runWasi(p, { args: ['x'] }).stdout, '122\n');
 });
+
+test('a named collector small enough to inline keeps its calls (PR #22 review)', () => {
+  // with WRAPPED_COLLECTOR, gc_collect is a one-line wrapper around a noinline scan; optimized, the inliner would
+  // remove it, and the pass would find no call to gc_collect: every root missed
+  const p = build({ gcRoots: ['gc_collect'], defines: { WRAPPED_COLLECTOR: '1' } });
+  assert.equal(runWasi(p, { args: ['list'] }).stdout, KEPT);
+});

@@ -7,7 +7,7 @@
 
 import { WASM2, boundsChecks, checkOpt, duplicateReturns, legalizeMid, unrollLoops, vectorizeLoops } from '@go-go-golems/ctk-mid';
 import type { Features, MidIR, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
-import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
+import type { Module, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { layout } from './abi.ts';
 import { stopwatch } from './common/stopwatch.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
@@ -38,6 +38,12 @@ export interface CompileOptions {
   verify?: boolean;
   /** the target (default x64) */
   target?: NativeTarget;
+  /**
+   * called after each stage with the module it produced (mid after legalize, hoist, vectorize, unroll, retdup and
+   * checks; the machine IR after select), for tools that watch the backend (the compiler workbench). It must not change
+   * the module; the output is the same with it or without it.
+   */
+  observe?: (stage: string, ir: Module<any>) => void;
 }
 
 export interface Compiled {
@@ -51,7 +57,11 @@ export interface Compiled {
 /** a module of mid (`m` describes everything around its code: types, imports, globals, memory, data, exports) */
 export function compileMid(m: WasmModule, ir: ModuleOf<MidIR>, opts: CompileOptions = {}, times: Record<string, number> = {}): Compiled {
   const features = opts.features ?? WASM2;
-  const lap = stopwatch(times);
+  const timer = stopwatch(times);
+  const lap = (stage: string, mod: Module<any> = ir) => {
+    timer(stage);
+    opts.observe?.(stage, mod);
+  };
   const verify = () => void (opts.verify && ir.apply(tk.std.verifySSA));
   verify();
   ir.apply(legalizeMid);
@@ -91,8 +101,8 @@ export function compileMid(m: WasmModule, ir: ModuleOf<MidIR>, opts: CompileOpti
   const sel = (a64 ? makeSelectA64 : makeSelect)({ meta: ir.meta as ModuleMeta, layout: lay, sym: funcSymbol, fold: opts.opt !== false });
   const mir = sel.run(ir);
   if (opts.verify) mir.apply(tk.std.verifySSA);
-  lap('select');
+  lap('select', mir);
   const { asm, stats } = (a64 ? emitModuleA64 : emitModule)(m, mir, lay, { features, cExports: opts.cExports, initSymbol: opts.initSymbol, name: opts.name });
-  lap('allocate+emit');
+  timer('allocate+emit');
   return { asm, module: m, stats, times };
 }

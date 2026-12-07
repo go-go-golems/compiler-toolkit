@@ -16,7 +16,9 @@ import type { Token } from './front/lex.ts';
 import { link } from './link/link.ts';
 import type { LinkInput } from './link/link.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
-import { keepGcRoots, optimizeMid, removeDeadFunctions, verifyMid } from '@go-go-golems/ctk-mid';
+import type { Fn, ModuleOf } from '@go-go-golems/compiler-toolkit';
+import { keepCollectorsCalled, keepGcRoots, optimizeMid, removeDeadFunctions, verifyMid } from '@go-go-golems/ctk-mid';
+import type { MidIR } from '@go-go-golems/ctk-mid';
 import { emitModule, encode } from '@go-go-golems/ctk-backend/wasm';
 import type { MidProgram } from './lower/lower.ts';
 import { selectMembers } from './link/archive.ts';
@@ -68,7 +70,18 @@ export interface CompileOptions {
    * undefined functions are imports from `env`, `main` is exported
    */
   libc?: Library | null;
+  /**
+   * called after each stage, for tools that watch the compiler (the compiler workbench times the stages and prints
+   * the functions it traces): 'preprocess', 'parse' and 'analyze' for each input (`file`), 'libc' (the library's
+   * members, front ends made), 'link', 'lower' (`ir`, the program in mid), each pass of the optimizer on each function
+   * (optimizeMid's observe: `ir` and `fn`), and 'dead' (`ir`). It must not change the program; the output is the same
+   * with it or without it.
+   */
+  observe?: CompileObserver;
 }
+
+/** CompileOptions.observe */
+export type CompileObserver = (stage: string, at: { file?: string; ir?: ModuleOf<MidIR>; fn?: Fn<any> }) => void;
 
 /** a source file: its path (for #include "…" and positions) and its text */
 export interface SourceFile {
@@ -120,9 +133,14 @@ interface FrontEnd {
 }
 
 function frontEnd(f: SourceFile, opts: CompileOptions, defines: Record<string, string>): FrontEnd {
+  const seen = opts.observe ?? (() => {});
   const { tokens, files } = preprocess(f.text, f.path, { resolve: opts.resolve, defines, undefs: opts.undefs });
+  seen('preprocess', { file: f.path });
   const ast = parse(tokens);
-  return { tokens, files, ast, unit: analyze(ast, { hosted: !!opts.libc }) };
+  seen('parse', { file: f.path });
+  const unit = analyze(ast, { hosted: !!opts.libc });
+  seen('analyze', { file: f.path });
+  return { tokens, files, ast, unit };
 }
 
 /**
@@ -131,6 +149,7 @@ function frontEnd(f: SourceFile, opts: CompileOptions, defines: Record<string, s
  */
 export function compileProgram(inputs: SourceFile[], opts: CompileOptions = {}): CompileResult {
   if (!inputs.length) throw new CError(null, 'no input files');
+  const seen = opts.observe ?? (() => {});
   const hosted = !!opts.libc;
   const lib = opts.libc ?? null;
   const defines = { ...(hosted ? { __STDC_HOSTED__: '1' } : {}), ...lib?.defines, ...opts.defines };
@@ -147,12 +166,17 @@ export function compileProgram(inputs: SourceFile[], opts: CompileOptions = {}):
       parts.push({ unit: m.unit, lib: true });
       for (const [p, t] of m.files) files.set(p, t);
     }
+    seen('libc', {});
   }
   const prog = link(parts, { wasiMain: !!lib?.wasiMain });
+  seen('link', {});
   const sources = new Map<string, string[]>();
   for (const [p, text] of files) sources.set(p, text.split('\n'));
   const program = lower(prog, { stackSize: opts.stackSize, wrapv: opts.wrapv, wrapvPointer: opts.wrapvPointer, sources, exportMain: !hosted, allowUndefined: !hosted });
+  seen('lower', { ir: program.ir });
   if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
+  // the named collectors stay calls through the optimizer, so the gc-roots pass finds them
+  if (Array.isArray(opts.gcRoots)) keepCollectorsCalled(program.ir, opts.gcRoots);
   if (opts.optimize !== false) {
     // C makes an access outside every object undefined, so an unused load may go; no object lies below the static
     // data (the stack and the heap are above it); the program is whole, so an object whose address the code never lets
@@ -160,13 +184,16 @@ export function compileProgram(inputs: SourceFile[], opts: CompileOptions = {}):
     optimizeMid(program.ir, {
       memoryUB: true, lowestObject: DATA_BASE, wholeProgram: { addressedInData: program.addressedInData, tableFunctions: program.tableFunctions },
       skip: opts.optimizeSkip, functions: opts.optimizeFunctions,
+      observe: opts.observe && ((pass, fn) => seen(pass, { ir: program.ir, fn })),
     });
     // the functions every call of which was inlined, and the others nothing reaches
     removeDeadFunctions(program.module, program.ir);
+    seen('dead', { ir: program.ir });
     if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
   }
   if (opts.gcRoots) {
     keepGcRoots(program.ir, { collectors: opts.gcRoots === true ? [] : opts.gcRoots });
+    seen('gcroots', { ir: program.ir });
     if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
   }
   const first = users[0];

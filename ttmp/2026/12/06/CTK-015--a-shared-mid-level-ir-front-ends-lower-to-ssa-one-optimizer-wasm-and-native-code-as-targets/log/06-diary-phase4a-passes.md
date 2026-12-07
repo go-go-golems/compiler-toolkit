@@ -206,3 +206,66 @@ on every program"
 ### Technical details
 - `node --conditions=ctk-source apps/c/src/cli.ts -nostdlib --mid apps/wasm/bench/src/chacha20.c` prints the
   optimized mid; `-O0` the lowering's.
+
+## Step 3: Gates native only by default; the merge's full gate stopped after 33 minutes
+
+The coordinator relayed a decision of the user's: gates run native only by default, and the interpreter and the
+RV32 emulator only when someone asks for them. The user's words: "skip the rv32 emulator and interpreter unless
+explicitly requested", then "native only by default". The full gate on the merge (Step 1) was still running, mostly
+the interpreter and emulator legs of the real-world ladder; I stopped its driver as asked. The coordinator changes
+tools/gate and the harness defaults on a branch of its own off 35a7b02; I merge it when it arrives and run the
+baseline again (`npm run gate -- full --with realworld,realworld-rt`), and until then leave tools/gate/suites.ts,
+select.ts, types.ts, apps/c/realworld/manifest.ts and apps/c/corpus/*.ts alone.
+
+### Prompt Context
+**User prompt (verbatim):** (relayed by the coordinator) "skip the rv32 emulator and interpreter unless explicitly
+requested", then "native only by default".
+**Assistant interpretation:** stop the running full gate (its laptop driver, pid 288152, only); keep the Csmith batch
+and the timed run; no interp/rv32emu legs in my own checks from now on unless asked; native x86-64 on uu and AArch64
+on bling remain.
+**Inferred user intent:** gates that take minutes, spent on the targets that matter.
+**Commit (code):** N/A
+
+### What I did
+- `kill -TERM 288152` (the `node tools/gate/gate.ts full --with realworld,realworld-rt` driver, 33 min old; its
+  ssh child 288170 ended with it; no process of the run's directory left on uu).
+- Its verdict line: `gate full: FAIL: 44 jobs on uu, bling, 33 records, 215790 passed, 4626 skipped, 36 failing
+  verdicts; 33 min 08 s; tree 9c92d39866d8 (HEAD b8fa23f + changes)`. The failing verdicts are the stop: 3 suites
+  `killed by SIGTERM, and no records` (realworld/quickjs, realworld-rt/quickjs, realworld-rt/sqlite) and 33 `not run:
+  the driver is gone`. Passed before the stop: bling spec/native, spec/native-checked, spec/rt-native (v1 18830, v2
+  52811 each), bench (13 builds × 13), test/apps/wasm (262 + 262); uu realworld/sqlite (interp 3, native 4, rv32emu
+  4, ref 5), realworld/lua and realworld-rt/lua (33, 8, 33, ref 5, 30 known failures). Output in
+  `various/mid4-baselines/gate-b8fa23f-stopped.out`.
+- Note on that run: its tree was "HEAD b8fa23f + changes", i.e. the merge plus my first uncommitted pass files of the
+  time (the gate copies the worktree as it is), so it was not a clean baseline of the merge either.
+- Scripts 16 and 18: the ssh that starts a detached job stayed open (the kernel timing's start returned after
+  minutes; the Csmith start was cut by my `timeout 300`: exit 124, the job alive, pid 3723175). Both now cut that ssh
+  after 30 s and read the pid with a second one.
+
+### Why
+- The user's decision; the stop was the coordinator's instruction.
+
+### What worked
+- The Csmith batch (mid4-cs1, seeds 40000–40299 in two parts of 4 jobs, on 35a7b02) and the timed run mid4-k1 kept
+  running.
+
+### What didn't work
+- N/A
+
+### What I learned
+- With two slots on uu the gate ran the real-world ladders first; in 33 minutes most of uu's suites had not started.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- N/A
+
+### What should be done in the future
+- Merge the coordinator's branch, rerun the baseline gate (native only).
+
+### Code review instructions
+- N/A
+
+### Technical details
+- Run record: `tools/gate/out/runs/mid-p4a-20261207-045624-3dc8.json` (local, ignored).

@@ -36,7 +36,10 @@ start)
     echo "== done $(date +%T)"
   '
   q=$(printf '%q ' bash -c "$script" csmith "$label" "$first" "$count" "$parts")
-  ssh -o BatchMode=yes "$UU" ". ~/ctk-uu/env; cd ~/ctk-uu/$name && setsid nohup $q > ~/ctk-uu/results/$label.out 2>&1 < /dev/null & echo \$! > ~/ctk-uu/results/$label.pid; cat ~/ctk-uu/results/$label.pid"
+  # the ssh session may stay open after the start (the job keeps it, though its output is redirected):
+  # it is cut after 30 s, and the pid read separately
+  timeout 30 ssh -o BatchMode=yes "$UU" ". ~/ctk-uu/env; cd ~/ctk-uu/$name && setsid nohup $q > ~/ctk-uu/results/$label.out 2>&1 < /dev/null & echo \$! > ~/ctk-uu/results/$label.pid" || true
+  ssh -o BatchMode=yes "$UU" "cat ~/ctk-uu/results/$label.pid"
   ;;
 pid)
   label=${1:?LABEL}

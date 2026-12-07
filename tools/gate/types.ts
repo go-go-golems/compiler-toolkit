@@ -11,8 +11,9 @@ export type Tier = 'quick' | 'affected' | 'full';
 export const TIERS: readonly Tier[] = ['quick', 'affected', 'full'];
 
 /** how a job reports its results:
- *  - records:   the runner writes `ctk-records/1` to the file `{records}` names (its --json);
- *  - node-test: `npm test` with reporter.ts injected through NODE_OPTIONS, one record per `node --test` run;
+ *  - records:   the runner appends one `ctk-records/2` line per item to the file GATED_RESULTS names (README.md, "Items");
+ *  - node-test: `npm test` with reporter.ts injected through NODE_OPTIONS, which appends one such line per test file
+ *               and checks mode;
  *  - exit:      no records of its own: one record `ok` from its exit status (a type-check) */
 export type Report = 'records' | 'node-test' | 'exit';
 
@@ -30,8 +31,11 @@ export interface Suite {
   prefix?: string;
   /** relative to the repository */
   cwd: string;
-  /** argv; `{records}`, `{work}` (a fresh directory of the job's own), `{thirdParty}` and `{jobs}` are replaced */
+  /** argv; `{work}` (a fresh directory of the job's own), `{thirdParty}` and `{jobs}` are replaced */
   argv: string[];
+  /** the argv that prints its items, one per line, and runs nothing (its runner's `--list-items`; the same placeholders,
+   * in `cwd`): what GATED_ITEMS may name (items.ts, listItems). Absent: the suite is one item, run whole. */
+  list?: string[];
   env?: Record<string, string>;
   report: Report;
   /** the architectures it is checked on; each maps to one host of the run */

@@ -52,7 +52,7 @@ const fake = (name: string, mode: string, over: Partial<Suite> = {}): Suite => (
   name,
   what: name,
   cwd: '.',
-  argv: ['node', 'tools/gate/test/fixtures/fake-runner.ts', mode, '{records}', join(tmp, `${name}.pid`)],
+  argv: ['node', 'tools/gate/test/fixtures/fake-runner.ts', mode, join(tmp, `${name}.pid`)],
   report: 'records',
   arch: ['x64'],
   jobs: 1,
@@ -124,10 +124,10 @@ test('every fault fails the run, each with a message that says what happened', a
     for (const re of res) assert.match(f, re, `${suite}: ${f}`);
   };
   // a runner that dies: its exit, its missing records, its error, every expected key named
-  has('dead', /dead on fake: exited 1, and no records \(the runner wrote no records/, /expected dead\/a/, /Error: the runner died before reporting/);
+  has('dead', /dead on fake: exited 1, and no records \(the runner wrote no item records/, /expected dead\/a/, /Error: the runner died before reporting/);
   // exit 0 and nothing written is no pass
   has('silent', /silent on fake: exited 0, and no records/);
-  has('garbage', /record a: passed is not a count/);
+  has('garbage', /item a\/1: passed is not a count/);
   has('failing', /failing on fake: exited 1/, /failing\/b on fake: 1 failed \(4 passed\)/);
   has('below', /below\/a on fake: 4 passed, expected at least 5/);
   // a timeout kills the runner's whole process group, grandchildren included

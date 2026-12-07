@@ -63,7 +63,7 @@ const TESTS: TestSpec[] = [
   { ws: 'packages/workbench', expect: { 'checks-off': at(10), 'checks-on': at(10) } },
   { ws: 'apps/workbench', expect: { 'checks-off': at(16), 'checks-on': at(16) }, minutes: 6, data: [WASI_LIBC, 'sqlite-3.54.1', 'doom-e257a09-freedoom-0.13.0'] },
   { ws: 'tools/bench', expect: { 'checks-off': at(4) } },
-  { ws: 'tools/gate', expect: { 'checks-off': at(31) }, minutes: 0.5 }, // 32 in a git checkout; a gate's copy skips the one that reads git
+  { ws: 'tools/gate', expect: { 'checks-off': at(32) }, minutes: 0.5 }, // 33 in a git checkout; a gate's copy skips the one that reads git (CTK-029: two for items.ts, one fewer for the merged records)
   // CTK-029: gated, the scheduler (its core, the simulated cluster's scenarios on the catalogue generated from this
   // file, the real-process and socket tests) and its planner (the policy table events.ts on the pull requests of
   // 2026-12-07); 84 in a git checkout with those commits, 82 in a gate's copy (it skips the two that read git history)
@@ -114,7 +114,8 @@ function spec(name: string, engine: string, flags: string[], arch: Arch[], jobs 
     what: `the WebAssembly spec suites v1 and v2 on ${name}`,
     engine,
     cwd: 'apps/wasm',
-    argv: [...NODE, 'src/spec/main.ts', ...flags, '--work', '{work}', '--json', '{records}'],
+    argv: [...NODE, 'src/spec/main.ts', ...flags, '--work', '{work}'],
+    list: [...NODE, 'src/spec/main.ts', ...flags, '--list-items'],
     report: 'records',
     arch,
     jobs,
@@ -179,7 +180,8 @@ const corpusSuites: Suite[] = Object.entries(CORPORA).flatMap(([corpus, c]) =>
       engine,
       prefix: `corpus/${corpus}`,
       cwd: 'apps/c',
-      argv: [...NODE, c.script, '--engines', engine, '--jobs', '{jobs}', '--dir', `{thirdParty}/${c.dir}`, '--work', '{work}', '--out', '{work}/details.json', '--json', '{records}'],
+      argv: [...NODE, c.script, '--engines', engine, '--jobs', '{jobs}', '--dir', `{thirdParty}/${c.dir}`, '--work', '{work}', '--out', '{work}/details.json'],
+      list: [...NODE, c.script, '--engines', engine, '--dir', `{thirdParty}/${c.dir}`, '--list-items'],
       report: 'records',
       arch: ['x64'],
       jobs: c.jobs,
@@ -204,7 +206,8 @@ const libcTestSuite: Suite = {
   engine: 'native',
   prefix: 'libc-test',
   cwd: 'apps/c',
-  argv: [...NODE, 'libc/test.ts', '--engines', 'native', '--records', '{records}'],
+  argv: [...NODE, 'libc/test.ts', '--engines', 'native'],
+  list: [...NODE, 'libc/test.ts', '--engines', 'native', '--list-items'],
   report: 'records',
   arch: ['x64'],
   jobs: 1,
@@ -226,7 +229,8 @@ const benchSuite: Suite = {
   name: 'bench',
   what: "tools/bench check: every kernel build's checksum against clang's",
   cwd: '.',
-  argv: [...NODE, 'tools/bench/bench.ts', 'check', '--work', '{work}', '--json', '{records}'],
+  argv: [...NODE, 'tools/bench/bench.ts', 'check', '--work', '{work}'],
+  list: [...NODE, 'tools/bench/bench.ts', 'check', '--list-items'],
   report: 'records',
   arch: ['x64', 'arm64'],
   jobs: 2,
@@ -298,7 +302,8 @@ const realworld = (roundtrip: boolean) => (name: string): Suite[] => {
       engine,
       prefix: group,
       cwd: 'apps/c',
-      argv: [...NODE, 'realworld/realworld.ts', 'all', name, '--engines', engine, ...(engine === 'native' ? [] : ['--no-reference']), '--jobs', '{jobs}', '--offline', ...(roundtrip ? ['--roundtrip'] : []), '--work', '{work}', '--json', '{records}'],
+      argv: [...NODE, 'realworld/realworld.ts', 'all', name, '--engines', engine, ...(engine === 'native' ? [] : ['--no-reference']), '--jobs', '{jobs}', '--offline', ...(roundtrip ? ['--roundtrip'] : []), '--work', '{work}'],
+      list: [...NODE, 'realworld/realworld.ts', 'all', name, '--engines', engine, ...(engine === 'native' ? [] : ['--no-reference']), '--list-items'],
       report: 'records',
       arch: ['x64'],
       jobs: engine === 'native' ? 2 : 4,

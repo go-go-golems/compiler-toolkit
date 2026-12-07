@@ -11,6 +11,11 @@ AArch64 on bling), `interp` (mid's interpreter) and `rv32emu`. The interpreter a
 only when asked for (`--engines interp,rv32emu`); "native only by default" is the user's rule of 2026-12-07. Counts
 for the slow engines below are therefore older than the native ones, and say so.
 
+Every runner below reports per item (CTK-029; [the gate's "Items"](../../../tools/gate/README.md)): `--list-items`
+prints its items (a program on an engine, `native/00040`; a real-world run, `zlib/native/example/run`), `GATED_ITEMS`
+(a file of item names) runs only those, compiling each program once for every engine that wants it, and each item's
+result is a JSON line appended to `GATED_RESULTS` as it ends.
+
 ## The reference
 
 - **Freestanding programs and benchmarks** are compared with clang's modules (`--target=wasm32 -nostdlib`, linked by

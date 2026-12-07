@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { acquireSlot, Cores, pinSelf } from './lock.ts';
 import { killAll, onSpawn, spawnGroup, stopAll, tailOf } from './proc.ts';
 import { reap, Registration } from './reap.ts';
-import { parseRunnerRecords } from './records.ts';
+import { parseItems, sumItems } from './records.ts';
 import type { RunnerRecord } from './records.ts';
 import { runPacked, width } from './schedule.ts';
 import type { AgentEvent, JobResult, Plan, ReapRequest, Suite, Toolchain } from './types.ts';
@@ -306,7 +306,7 @@ async function main(): Promise<number> {
   const runOne = async (s: Suite): Promise<JobResult> => {
     const name = fileName(s.name);
     const log = join(dir, 'logs', `${name}.log`);
-    const records = join(dir, 'records', `${name}.json`);
+    const records = join(dir, 'records', `${name}.jsonl`);
     const work = join(dir, 'work', name);
     const why = blocked.get(s.name);
     if (why || gone) {
@@ -316,13 +316,17 @@ async function main(): Promise<number> {
     }
     rmSync(records, { force: true });
     mkdirSync(work, { recursive: true });
-    const sub = (a: string) => a.replaceAll('{records}', records).replaceAll('{work}', work).replaceAll('{thirdParty}', thirdParty).replaceAll('{jobs}', String(s.jobs));
+    const sub = (a: string) => a.replaceAll('{work}', work).replaceAll('{thirdParty}', thirdParty).replaceAll('{jobs}', String(s.jobs));
     const argv = s.argv.map(sub);
     const jenv: NodeJS.ProcessEnv = { ...env, ...Object.fromEntries(Object.entries(s.env ?? {}).map(([k, v]) => [k, sub(expand(v))])) };
+    // the job contract (README.md, "Items"): every item, its lines appended to the records file; nothing inherited
+    // from a gate or a gated job this agent runs inside
+    delete jenv['GATED_ITEMS'];
+    delete jenv['GATED_RESULTS'];
+    if (s.report !== 'exit') jenv['GATED_RESULTS'] = records;
     if (s.report === 'node-test') {
       const inherited = (env['NODE_OPTIONS'] ?? '').split(/\s+/).filter(o => o && !o.startsWith('--test-reporter'));
       jenv['NODE_OPTIONS'] = [...inherited, '--test-reporter=spec', '--test-reporter-destination=stdout', `--test-reporter=${REPORTER}`, '--test-reporter-destination=stderr'].join(' ');
-      jenv['CTK_GATE_TEST_RECORDS'] = records;
     }
     const cwd = join(tree, s.cwd);
     writeFileSync(log, `${HEADER}${s.name}: ${argv.join(' ')}\n${HEADER}in ${cwd}; ${new Date().toISOString()}\n`);
@@ -334,10 +338,11 @@ async function main(): Promise<number> {
     let recs: RunnerRecord[] | null = null;
     let error = e.error;
     if (s.report !== 'exit') {
-      if (!existsSync(records)) error ??= `the runner wrote no records to ${records}`;
+      const lines = existsSync(records) ? readFileSync(records, 'utf8') : '';
+      if (!lines.trim()) error ??= `the runner wrote no item records to ${records}`;
       else
         try {
-          recs = parseRunnerRecords(readFileSync(records, 'utf8'), records);
+          recs = sumItems(parseItems(lines, records));
         } catch (x) {
           error ??= (x as Error).message;
         }

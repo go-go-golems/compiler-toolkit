@@ -27,7 +27,8 @@ test('quick, end to end: a change to apps/typed runs its tests and passes', asyn
   );
   const r = run.records.find(x => x.key === 'test/apps/typed/checks-off')!;
   assert.ok(r.passed >= 35 && r.failed === 0, JSON.stringify(r));
-  assert.ok(Object.keys(r.detail!['files'] as object).length > 1);
+  // one item per test file
+  assert.ok((r.detail!['items'] as number) > 1, JSON.stringify(r.detail));
   assert.match(summary(run), /gate quick: PASS: 1 jobs on laptop/);
 });
 

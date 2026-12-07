@@ -21,7 +21,7 @@ import { buildWasiHost, compileNative, runNative } from '../src/native.ts';
 const file = join(dirname(fileURLToPath(import.meta.url)), 'gcroots', 'list.c');
 const text = readFileSync(file, 'utf8');
 const build = (o: CompileOptions): Lowered => compileProgram([{ path: file, text }], { ...hosted([]), check: true, ...o }).program;
-const KEPT = 'build_and_walk 780040\ntwo_lists 435\nroots kept\n';
+const KEPT = 'build_and_walk 780040\ntwo_lists 435\ndead freed 4 (sink 10)\nroots kept\n';
 
 const programs = new Map<string, Lowered>();
 const prog = (name: 'without' | 'collector' | 'every call'): Lowered => {

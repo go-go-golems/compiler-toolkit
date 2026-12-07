@@ -24,8 +24,16 @@
 //                   through memory, which the scan covers).
 //   where           the slot area of a frame of the pass's own around the whole function (frame.enter first,
 //                   frame.leave before each ret): word k of it holds the call's k-th value. Each call writes its own
-//                   values just before it, so a frame suspended at that call shows them; the words a call does not
-//                   write keep older values, which only makes the scan keep more.
+//                   values just before it, so a frame suspended at that call shows them, and clears the words it does
+//                   not use (an older value left there would keep its object alive: safe, but a finalizer or a weak
+//                   reference would never see the object die).
+//
+// The scan must cover the slot areas: from the collector's frame up to a top above every function suspended at a
+// collecting call. A frame of the pass's own is entered first, so it lies above the function's locals: a top recorded
+// as the address of a local of a function that itself holds roots would leave that function's area out. Record the
+// top in a function that calls the program and holds nothing across that call (MicroPython's main calls main_).
+// The collector's own frame lies between the scan's start and its callers' frames: words there left by older, deeper
+// frames are scanned too (safe, but they keep dead objects alive; MicroPython's port fills that frame first).
 //
 // What the scan sees are the values the code holds, which may be pointers into an object rather than to its start (an
 // address the optimizer computed early, an induction variable walking an array): the collector's scan must treat a
@@ -168,14 +176,14 @@ export function keepGcRoots(ir: ModuleOf<MidIR>, opts: GcRootsOptions = {}): GcR
     const plans: [V, V[]][] = [];
     let bytes = 0;
     for (const [c, live] of across) {
+      // (a call with nothing to keep still clears the area below, when the function has one)
       const keep = live.filter(x => BYTES[x.type as string] !== undefined && !frameOrStatic(x, memo));
-      if (!keep.length) continue;
       // i64s first, so that every value is aligned to its size
       keep.sort((a, b) => BYTES[b.type as string] - BYTES[a.type as string] || (a.id ?? 0) - (b.id ?? 0));
       plans.push([c, keep]);
       bytes = Math.max(bytes, keep.reduce((n, x) => n + BYTES[x.type as string], 0));
     }
-    if (!plans.length) continue;
+    if (!bytes) continue;
     const fp = outerFrame(fn);
     const after = (fp.block!.values() as V[])[(fp.block!.values() as V[]).indexOf(fp) + 1];
     const area = (fn.builder(after) as unknown as AnyBuilder)['stack.slot'](fp, { size: bytes, align: 8 }) as V;
@@ -188,6 +196,12 @@ export function keepGcRoots(ir: ModuleOf<MidIR>, opts: GcRootsOptions = {}): GcR
         else b['i32.store'](area, x.type === 'ptr' ? b['ptr.toint'](x) : x, { offset: off, align: 2, volatile: true });
         off += n;
         stats.stores++;
+      }
+      // the words this call does not use are cleared: an earlier call's value left there would keep its object alive
+      // as long as the frame is suspended (safe, but a finalizer or weak reference would never see it die)
+      if (off < bytes) {
+        const zero = b['i32.const']({ value: 0 }) as V;
+        for (; off < bytes; off += 4, stats.stores++) b['i32.store'](area, zero, { offset: off, align: 2, volatile: true });
       }
       stats.calls++;
     }

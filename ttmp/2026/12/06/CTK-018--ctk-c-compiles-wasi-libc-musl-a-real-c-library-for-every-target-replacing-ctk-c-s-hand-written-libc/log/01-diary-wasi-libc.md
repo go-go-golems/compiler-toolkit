@@ -914,3 +914,37 @@ c-testsuite 219 and torture 1518 natively; Csmith's script on wasi-libc (CTK-018
 
 ### Technical details
 - Logs: `_third_party/ctk018-work/rw/{all,all2,lua}.log`, `tortc/results.json`, `gate/affected-2.log`.
+
+## Step 10: L4's final tree: Csmith and the full gate
+
+Csmith first (it could have changed code), then the one full gate on the tree it left. Both pass. L4 is done, apart
+from Doom's rung, which lives on another branch.
+
+### Evidence and commits
+- **Csmith** (scripts/10; CTK-011's scripts/40 adapted in d534688). uu, natively, 4 jobs, seeds 40000–40399: `csmith:
+  400 generated, 59 discarded, 341 agreed, 0 differed, 0 UBError, 0 crashed, 0 refused, 0 timed out`, discarded
+  `{"slow":42,"sanitizer":16,"ILP32":1}`, 491 s. Summary and log: `various/10-csmith-40000-40399-*`.
+- **Full gate** (`npm run gate -- full`, tree c6006ea474a0 = HEAD 03b571e, run wasi-libc-20261207-075418-6072):
+  `gate full: PASS: 36 jobs on uu, bling, 86 records, 434095 passed, 9314 skipped; 6 min 56 s`.
+  - uu, packages: toolkit 36/36, mid 39/39, rv32 43.
+  - uu, apps: c 194/194, query 36/4, tensor 31, typed 35, wasm 260/260.
+  - uu, tools: bench 4, gate 31.
+  - uu, spec v1 18830 and v2 52811: native, native-checked, rt-native.
+  - uu, corpora: c-testsuite native 219, torture native 1518, libc-test native 120; bench: 13 kernels in each of
+    the 13 builds.
+  - uu, real world (and the same in round trip): cjson 22 (ref 22), coremark 5 (5), embench 19 (19), lua 8 (5),
+    quickjs 8 (8), sqlite 4 (5), zlib 7 (7).
+  - bling (AArch64, natively, the one run at L4 the coordinator asked for): test/apps/wasm 262/262; spec native,
+    native-checked and rt-native; bench, all 13 builds 13.
+- 26cb02b: the Embench reference's minimum 17 → 19 (compiler-rt's `__multi3`), L3 and L4 ticked, Csmith in the
+  README.
+
+### Noteworthy decisions or failures
+- bling's suites don't involve the C library (apps/wasm's tests, spec, the kernels), so AArch64 sees wasi-libc only
+  through those. The full gate has no AArch64 suite for hosted C.
+- CTK-019's Doom rung is on `ctk-019/doom`, not merged here. When the branches meet, its port layer must build
+  against wasi-libc, as Lua's and QuickJS's had to.
+
+### Remaining requirements and next action
+- L5: the "after" timing (running), scripts/12 (build time and size, before and after), the README's numbers;
+  decision 2 is reported with its sizes.

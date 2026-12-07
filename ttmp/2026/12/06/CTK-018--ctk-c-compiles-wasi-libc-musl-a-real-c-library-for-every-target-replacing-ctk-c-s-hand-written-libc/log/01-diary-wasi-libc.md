@@ -418,3 +418,129 @@ library's internals). Getting there found five real problems, four in ctk-c and 
 
 ### Technical details
 - `ctk-c --libc wasi --run --engine native hello.c` → `hello, world 42 3.142 !`.
+
+## Step 6: The rest of preview 1 in both hosts; L3 — wasi-libc's own suite, 120 of 120 natively
+
+wasi-libc reaches WASI calls the old library never made (`poll_oneoff` behind `nanosleep`/`sleep`/`poll`,
+`clock_res_get`, `fd_renumber`, the link calls, the socket calls). Both hosts — the interpreter's in `src/wasi.ts`, which
+rv32emu also uses, and the native `native/wasi-host.c` — now implement all of preview 1 that wasi-libc can import.
+Then L3: wasi-libc's own test list for wasm32-wasip1, taken from its CMake build as it evaluates it, compiled by ctk-c
+and run natively. The first run passed 112 of 120. The 8 failures were one front-end gap and seven places where our
+hosts differ from wasmtime, which wasi-libc's CI runs on. After the fixes, 120 of 120 pass, the same pass list as clang's in that CI.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1. The coordinator's merge instruction arrived during this step (Step 7).
+**Assistant interpretation:** finish L2's hosts, then L3: the libc-test CI subset with clang's pass list, natively.
+**Inferred user intent:** wasi-libc must work as it does under wasmtime, on ctk-c's own hosts.
+**Commit (code):** 590716c — "ctk-c hosts: the rest of WASI preview 1 that wasi-libc can import (CTK-018 L2)";
+b1f6acd — "ctk-c hosts: wasmtime's rights, flags and file calls, symbolic links beneath the directory (CTK-018 L3)";
+78b9839 — "ctk-c: ?: with null pointer constants and complex operands, #include_next, <tgmath.h> (CTK-018 L3)";
+7f59887 — "ctk-c libc: wasi-libc's own test suite, compiled by ctk-c, run natively (CTK-018 L3)"
+
+### What I did
+- Hosts (590716c): the 15 missing preview-1 calls in both hosts, computed by comparing wasi-libc's `__import_name__`
+  list with each host's table. `poll_oneoff`: a descriptor is ready at once; with none, the call waits for the
+  earliest clock (`clock_nanosleep` ABSTIME natively, `Atomics.wait` in the interpreter). Test:
+  `test/wasi-libc.test.ts` runs `test/wasi/*.c` linked with wasi-libc on both hosts against `.expected`.
+- Test list (script 06): a configure-only CMake run of the pinned wasi-libc with tests on (`-DBUILD_TESTS=ON
+  -DENGINE=/bin/true -DCMAKE_EXPORT_COMPILE_COMMANDS=ON`; nothing built, nothing downloaded), then
+  `ctest --test-dir test --show-only=json-v1`. Script 06 joins ctest's list, `compile_commands.json` and `build.ninja`
+  into `apps/c/libc/tests.json`. That's 119 tests: 38 from libc-test, the rest wasi-libc's own; 49 use a directory, one
+  network-flagged (`pipe_espipe`, which passes without a network), one `--invoke=entrypoint`. None is
+  expected to fail. `setjmp.c` is added by hand: CI registers it only with clang > 20 (Wasm exceptions). ctk-c lowers
+  setjmp itself, so it belongs in the list → 120.
+- Harness `apps/c/libc/test.ts` (`npm run libc:test -w apps/c`): each test is compiled with its own `-D`/`-I` and
+  libc-test's four support files, linked with wasi-libc, run natively (`--engines` for others). A test passes as
+  under ctest: exit 0, and its `PASS_REGULAR_EXPRESSION` when it has one. `--invoke=F` becomes a start unit calling
+  `F`. `-l` libraries are already in ctk-c's default set. `--stack-first`/`--initial-memory` (5 tests) have no
+  ctk-c equivalent; the result notes that they were not applied.
+- First run (`libc-test-1.log`): 112 of 120. The failures, in the harness's words:
+  - `tgmath.c:15:6: error: incompatible operand types ('long double _Complex' and 'long double')`
+  - `access.c:37: faccessat(dirfd, tmp, W_OK, 0) == -1 failed (errno = 0)`
+  - `fadvise.c:45: posix_fadvise(fd, 1, 42, POSIX_FADV_WILLNEED) == EBADF failed` (on a directory)
+  - `fallocate.c:32: posix_fallocate(fd, 6, 5) == ENOTSUP failed`
+  - `fcntl.c:26: returned_flags == O_WRONLY failed`
+  - `file_nonblocking.c:58: fcntl(1, F_SETFL, O_NONBLOCK) == -1 failed` (and the nonblock round trips)
+  - `open_relative_path.c:46: rmdir(filename4) == 0 failed (errno = 55)`: opening `"\xff\xff"` must fail, so the
+    directory stayed non-empty
+  - `readlink.c:27: symlink(tmp, tmp1) == 0 failed (errno = 58)`
+- Hosts → wasmtime's preview 1 (b1f6acd), both hosts unless noted:
+  - **Rights.** `fd_fdstat_get` returns wasmtime's rights: all, minus `fd_read`/`fd_readdir` without read and
+    `fd_write` without write, inheriting = base. A directory is read-only, except the preopen, which has both.
+    stdin has `fd_read`, stdout/stderr `fd_write`. wasi-libc's `F_GETFL` and `faccessat` read these. Its `openat` asks
+    for `max & dir.inheriting`, so a file opened through a read-only directory is read-only, as in wasmtime.
+  - **Flags.** `fd_fdstat_set_flags` works on files only (EBADF otherwise), refuses the sync flags (EINVAL), and
+    keeps nonblock.
+  - **`fd_advise`, `fd_allocate`.** `fd_advise` needs a file (EBADF on a directory). `fd_allocate` is ENOTSUP. I had
+    implemented it an hour earlier; wasmtime does not, and the test expects that.
+  - **Paths.** A path that isn't UTF-8 is EILSEQ. `path_link` with `symlink_follow` is EINVAL.
+  - **Native symbolic links.** openat2 keeps `RESOLVE_BENEATH | RESOLVE_NO_MAGICLINKS` but drops
+    `RESOLVE_NO_SYMLINKS`: links inside are followed, a link that leads out is still refused (EXDEV →
+    ENOTCAPABLE; `wasi-fs.test.ts`'s escape test still sees 76 for both of its links).
+    - Without `symlink_follow`, `O_NOFOLLOW`: `path_filestat_get` stats the link.
+    - `path_symlink` makes links but refuses an absolute target.
+    - `path_filestat_set_times` with follow resolves with openat2 and changes the times through
+      `/proc/self/fd/N` of that descriptor. `utimensat(pfd, name, …, 0)` would follow a link anywhere.
+    - ELOOP is now `W_LOOP`. It was ENOTCAPABLE, when every link was refused. The in-memory host still has no links.
+  - `test/wasi/hostcalls.c` prints only what both hosts agree on.
+- Front end (78b9839), from `tgmath.c`:
+  - `?:` with a complex operand takes the usual arithmetic conversions' complex type.
+  - `?:` with a null pointer constant takes the other pointer's type (6.5.15p6). ctk-c chose `void *`; `isNullConst`
+    existed and wasn't used there.
+  - After both, `sizeof pow(2.0,0.5)` was still 16: musl's `<tgmath.h>` casts to the right type only `#ifdef
+    __GNUC__`, which ctk-c doesn't define. clang defines it, but the release's `predefined-macros.txt` leaves out
+    compiler-identity macros, so script 03 couldn't show it.
+    - The overlay's `tgmath.h` includes `math.h` and `complex.h`, then musl's header with `__GNUC__` defined for that
+      header only.
+    - That needed a real `#include_next`, which pp.ts treated as `#include`. It now searches after the directory of
+      the including file (`resolve.ts searchDirs`, used by all three resolvers); `__has_include_next` likewise.
+  - Tests: `gnu-c.test.ts` (`?:` types against gcc's `8 8 1 8 16 3.5`; `#include_next` with two directories) and
+    `test/wasi/tgmath.c` (gcc's output, both hosts).
+- Second run (`libc-test-2.log`): `native: 120 of 120 pass` (92 s on the laptop, one process). apps/c tests:
+  193 of 193 in both modes.
+
+### Why
+- The gate is clang's pass list in wasi-libc's CI, which runs on wasmtime. Matching wasmtime where our hosts differed
+  is cheaper and more useful than a clang reference on our hosts. That reference would need compiler-rt's wasm32
+  builtins, which this laptop lacks.
+
+### What worked
+- Taking the test list from CMake's own evaluation: no hand-transcription of `test/CMakeLists.txt`'s conditions.
+
+### What didn't work
+- Script 06's first runs: `a source outside both trees` (I passed relative paths; CMake's are absolute), then
+  `pipe_espipe.wasm: engine option -Sinherit-network,allow-ip-name-lookup`, and `utf8.c` missing from the support files
+  (the pattern was `[a-z]+`).
+- `test/wasi/hostcalls.c`: I wrote `dup2` to test `fd_renumber`. musl's `dup2` uses `SYS_dup3`, which isn't
+  `fd_renumber`, so I switched to `__wasilibc_fd_renumber`. After that, `send(fd)` on the renumbered descriptor was
+  rightly EBADF.
+- `gnu-c.test.ts`: `t.c:11:31: error: expected ')' after call arguments before 'z'`. `__real__` (GNU) isn't
+  supported; I used `__builtin_creal`.
+
+### What I learned
+- wasi-libc's tests assert wasmtime's choices (ENOTSUP for `posix_fallocate`, EBADF for `fcntl(1, F_SETFL, …)`, rights
+  inherited = base), not POSIX's.
+- musl's headers branch on `__GNUC__` in a dozen places. ctk-c doesn't define it, so musl programs see the non-GNU
+  forms (`NAN` as `0.0f/0.0f`, Step 5), and `<tgmath.h>` needed the overlay.
+
+### What was tricky to build
+- Symbolic links without losing confinement: every call that resolves a path either goes through openat2
+  (`RESOLVE_BENEATH`) or acts on one name in an openat2-opened parent without following it (`unlinkat`, `mkdirat`,
+  `renameat`, `linkat(…, 0)`, `readlinkat`, `utimensat(…, AT_SYMLINK_NOFOLLOW)`, `symlinkat`).
+
+### What warrants a second pair of eyes
+- The native host follows symbolic links now (beneath the directory only). It was "never follows a link" since
+  CTK-011. The kernel enforces the confinement either way, but this changes a security property's wording.
+- Not defining `__GNUC__` while musl's headers expect it: a corpus-wide question beyond this ticket.
+
+### What should be done in the future
+- At L4 the harness may join the gate (a suite of `tools/gate`). For the record, its run time is 92 s for 120 tests.
+
+### Code review instructions
+- `native/wasi-host.c` (rights in `fd_fdstat_get`, `open_beneath`, `path_symlink`, `path_filestat_set_times`),
+  `src/wasi.ts` (the same), `src/sema.ts` `conditional`, `src/pp.ts`/`src/resolve.ts` (`next`),
+  `libc/overlay/include/tgmath.h`, `libc/test.ts`, script 06.
+- `npm run libc:test -w apps/c` (needs `npm run libc:fetch -w apps/c`); `node --test test/wasi-libc.test.ts`.
+
+### Technical details
+- Logs: `_third_party/ctk018-work/libc-test-{1,2}.{log,json}` (outside git).

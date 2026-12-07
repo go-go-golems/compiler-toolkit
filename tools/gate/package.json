@@ -10,7 +10,7 @@
   },
   "scripts": {
     "check": "tsc -p tsconfig.json",
-    "test": "npm run check && node --test test/*.test.ts",
+    "test": "npm run check && node --test test/*.test.ts test/*.test.mjs",
     "gate": "node gate.ts"
   },
   "devDependencies": {

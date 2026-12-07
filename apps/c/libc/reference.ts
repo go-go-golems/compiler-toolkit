@@ -7,7 +7,9 @@
 //
 // Built once per pinned source and clang version into $CTK_THIRD_PARTY/ctk-c-libc-ref-<key>/ (sysroot/, builtins/),
 // in a directory of its own renamed into place. Needs clang with the wasm32 target, llvm-ar/llvm-nm/llvm-ranlib beside
-// it (clang -print-prog-name), cmake and ninja (or make). Nothing of the downloads is run: CMake reads wasi-libc's build
+// it (clang -print-prog-name), CMake 3.26 or newer (wasi-libc's CMakeLists asks for it: $CMAKE, else the PATH's cmake
+// when new enough, else $CTK_THIRD_PARTY/cmake-3.28.3, which CTK-018's scripts/09 builds from pinned source on a host
+// whose cmake is older, such as uu) and ninja (or make). Nothing of the downloads is run: CMake reads wasi-libc's build
 // files and clang compiles C.
 //
 //   node --conditions=ctk-source libc/reference.ts [--jobs N]     build (once) and print the directory
@@ -35,6 +37,29 @@ export function clang(): string {
       /* next */
     }
   throw new Error('no clang (clang-18 or clang; or set CLANG)');
+}
+
+/** the version of a cmake, or null when it does not run */
+function cmakeVersion(cmd: string): number[] | null {
+  try {
+    const m = /cmake version (\d+)\.(\d+)/.exec(execFileSync(cmd, ['--version'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
+    return m ? [Number(m[1]), Number(m[2])] : null;
+  } catch {
+    return null;
+  }
+}
+
+/** CMake 3.26 or newer: $CMAKE, else cmake on the PATH, else the pinned build in $CTK_THIRD_PARTY (scripts/09) */
+export function cmake(): string {
+  if (process.env['CMAKE']) return process.env['CMAKE'];
+  const ok = (v: number[] | null) => v !== null && (v[0] > 3 || (v[0] === 3 && v[1] >= 26));
+  const path = cmakeVersion('cmake');
+  if (ok(path)) return 'cmake';
+  const pinned = join(thirdParty(), 'cmake-3.28.3', 'bin', 'cmake');
+  if (ok(cmakeVersion(pinned))) return pinned;
+  throw new Error(
+    `wasi-libc's build needs CMake 3.26 or newer; the PATH's is ${path ? path.join('.') : 'missing'}: set CMAKE, or build ${pinned} (CTK-018 scripts/09-cmake-for-the-reference.sh)`,
+  );
 }
 
 export interface ClangReference {
@@ -118,7 +143,7 @@ export async function clangReference(opts: { jobs?: number; log?: (s: string) =>
       ninja = false;
     }
     log(`wasi-libc: cmake (${ninja ? 'ninja' : 'make'}, -j${jobs})`);
-    await run('cmake', ['-S', src, '-B', build, '-G', ninja ? 'Ninja' : 'Unix Makefiles', `-DCMAKE_C_COMPILER=${cc}`, `-DCMAKE_AR=${tool('llvm-ar')}`,
+    await run(cmake(), ['-S', src, '-B', build, '-G', ninja ? 'Ninja' : 'Unix Makefiles', `-DCMAKE_C_COMPILER=${cc}`, `-DCMAKE_AR=${tool('llvm-ar')}`,
       `-DCMAKE_NM=${tool('llvm-nm')}`, `-DCMAKE_RANLIB=${tool('llvm-ranlib')}`, '-DTARGET_TRIPLE=wasm32-wasip1', '-DBUILD_SHARED=OFF', '-DBINDINGS_TARGET=OFF'], { maxBuffer: 1 << 26 });
     // the static archives and start files only (the shared and component targets download tools: never built)
     const targets = ['sysroot_inc', 'sysroot-c-static', 'sysroot-c-printscan-long-double', 'sysroot-c-printscan-no-floating-point', 'sysroot-wasi-emulated-signal-static',

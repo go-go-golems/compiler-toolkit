@@ -529,3 +529,73 @@ hand the backends worse shapes than Wasm's translation did.
 
 ### Technical details
 - N/A
+
+## Step 7: Gates of 9dcba5a; constant folding's two consequences; the RV32 measurement script on main
+
+The gates of 9dcba5a (folding and straightening in) passed everything but torture: 20031003-1 now aborted on all
+three engines. Folding made sema's constant evaluation the code's semantics, and it differed from the code in two
+places. Also wrote and validated the RV32 size/liveness script against today's main.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** the corpora gates; "size of sqlite3VdbeExec and luaV_execute on RV32 (today 200 KB and
+85 KB); live values at loop head (CTK-014: 73 in luaV_execute vs clang's 4)".
+**Inferred user intent:** see Step 1
+**Commit (code):** cf948ba — "constant float-to-integer conversions saturate, as the code does"; the next commit —
+"a 64-bit integer constant converted to float is rounded once"
+
+### What I did
+- uu, gates of 7c559fe: `npm test: exit 0, 1123 passed, 0 failed`; spec 18830/52811 on all five engines; `c-testsuite:
+  interp: 217 pass;native: 218 pass;rv32emu: 218 pass`; `torture: interp: 1447 pass;native: 1455 pass;rv32emu: 1455
+  pass`; `check: 130 of 130 cells equal clang's results`; `gate failed: torture/interp: 1447 passed, expected at
+  least 1455` (the 8 of Step 5).
+- uu, gates of 9dcba5a: the same, except `torture: interp: 1447 pass;native: 1454 pass;rv32emu: 1454 pass`. 920730-1
+  passes now (folded), and 20031003-1 aborts everywhere: `(int)2147483648.0f` must be 2147483647 (GCC folds it
+  saturated; the code's `trunc_sat` saturates), and sema's constValue wrapped it to INT_MIN. Fix: saturate as
+  lower.ts's `convert` does (to i32, signed for types narrower than int, or i64, then narrow). Test in compile.test.
+- Looking for other differences between constValue and the code: a 64-bit integer constant to float went through a
+  double (`Math.fround(Number(v))`), two roundings. 2^60 + 2^36 + 1: the interpreter's `f32.convert_i64_u` (mid's
+  numeric.ts `bigToF32`) and gcc give 2^60 + 2^37, the double route 2^60. A program comparing the constant with the
+  converted variable returned 2 instead of gcc's 3 (exit codes). Both of sema's routes (the literal conversion in
+  `convert`, and `constValue`'s cast) now round the BigInt once. Test in compile.test.
+- 08-rv32-functions.ts (ticket scripts): runs the tree's RV32 pipeline stage by stage, measures the selected machine
+  IR before allocation (loop heads by predecessors: parameters and values live through, by a liveness fixpoint),
+  then allocates and assembles (bytes, spill and reload values). Its first version measured after allocation, where
+  spilled parameters are gone (main's luaV_execute showed 10 parameters at its 78-predecessor head); rewritten.
+- Main (618c13f, ctk-c's tree path), built on uu with main's realworld harness (`build --offline --programs
+  lua,speedtest1`): luaV_execute `{"bytes":81900,"blocks":2001,"params":1336,"loopHeadsPredsParamsThrough":[[104,0,1],
+  [78,69,11],[9,73,8]],"spill":806,"reload":4411}`; sqlite3VdbeExec `{"bytes":200228,…,"params":3838,…[[156,98,14],
+  [103,71,41],[92,102,11]],"spill":2506,"reload":9195}`; the reference (clang) sqlite3VdbeExec `{"bytes":129780,…,
+  "params":586,…[[274,8,13],[134,7,3],[58,2,19]],"spill":110,"reload":3852}`. These are CTK-014's figures (73 at the
+  dispatch head, 69 at the opcode loop's head with 78 predecessors; 806/4,410; 102 and 98 for SQLite; the
+  reference's 8 at 274 predecessors), so the script measures what CTK-014 measured. Lua's reference build fails in
+  main's harness (`__builtin_setjmp is not supported for the current target`), so there is no clang luaV_execute.
+
+### Why
+- With folding, every constant expression's value is decided by sema, so sema must compute what the code computes.
+
+### What worked
+- apps/c 169/169 in both modes after each fix; each new test fails without its fix (15 pass, 1 fail).
+
+### What didn't work
+- The first version of 08 (after allocation), above.
+
+### What I learned
+- Constant folding moves semantics into the front end's evaluator; differential tests (constant vs volatile
+  operand) are the cheap way to find where they disagree.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- `bigToF32` in sema.ts duplicates mid's numeric.ts one; sema has no dependency on packages/mid's internals.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `git show cf948ba` and the next commit; the tests named "constant expressions are folded as the code computes them".
+
+### Technical details
+- Measurement on uu: `node --conditions=ctk-source --stack-size=4000 08-rv32-functions.ts ~/ctk-uu/mid3-main
+  ~/ctk-uu/mid3-main-rw/lua/lua/ctkc.wasm --names luaV_execute --json main-lua.json` (and sqlite, ref).

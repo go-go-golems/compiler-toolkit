@@ -37,7 +37,7 @@ import type { MidProgram } from '../../../../../../apps/c/src/lower.ts';
 import { INCLUDE_DIR, LIBC_DIR } from '../../../../../../apps/c/src/resolve.ts';
 import { compile as compileWasmBinary } from '../../../../../../apps/wasm/src/runtime.ts';
 import { findRustLld } from '../../../../../../apps/wasm/bench/build.ts';
-import { pool, waitForQuietMachine } from '../../../05/CTK-008--apps-c-a-c-compiler-on-the-toolkit-c-to-webassembly-run-by-our-wasm-compiler-x86-64-rv32-and-by-outside-engines/scripts/11-corpus.ts';
+import { pool, waitForQuietMachine } from '../../../../../../apps/c/corpus/corpus.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const self = fileURLToPath(import.meta.url);

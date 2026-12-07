@@ -12,6 +12,9 @@ apps/wasm/out/
 # tools/bench: builds and results of the runner (keep results you want elsewhere: --out)
 tools/bench/out/
 
+# tools/gate: run records, logs and work directories of the gate's runs
+tools/gate/out/
+
 # docmgr's operation journals (ticket close and the like)
 ttmp/**/.docmgr-operations/
 

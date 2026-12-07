@@ -63,8 +63,13 @@ The agent checks every point here against the pinned release before relying on i
 - **`dlmalloc/`:** `malloc` on `sbrk`, which grows memory with `memory.grow`. `emmalloc/` is the alternative.
 - **Emulation libraries:** `libwasi-emulated-mman`, `-signal`, `-process-clocks`, `-getpid`. These are opt-in, by a
   `-D_WASI_EMULATED_…` define and a link flag.
-- **The build:** a Makefile, or CMake in newer releases (check). It lists the sources, generates the sysroot's
-  headers, and has check files under `expected/<target>/`:
+- **The build:** CMake in the pinned wasi-sdk-34 (no Makefile). It lists the sources, generates the sysroot's
+  headers, and has check files under `expected/<target>/`. For wasm32-wasip1 its evaluated build (CMake's
+  `compile_commands.json`, read by the ticket's `scripts/02-member-list.ts`) compiles 886 objects: 862 for `libc.a`
+  (one of them assembly, `__cabi_realloc_wrapper.S`); musl's six `printf`/`scanf` members twice more, into
+  `libc-printscan-long-double.a` and `libc-printscan-no-floating-point.a`; the two start files; the emulation
+  libraries (8); `libdl` and `libsetjmp` (1 each). That list is `apps/c/libc/members.json`.
+  The check files:
   - `defined-symbols.txt`: every symbol the built library defines;
   - `predefined-macros.txt`: the compiler's predefined macros it was built with;
   - `include-all.c`.
@@ -94,6 +99,7 @@ front-end change, made in ctk-c itself, never by editing wasi-libc's files:
 | `#include_next`, `__has_include`, `_Pragma` | as musl's headers use them | check |
 | Linkage | tentative definitions; `extern inline`; `static inline` in headers; symbols defined in several members (archive rules: first member wins, weak loses to strong) | `link.ts` unifies by name; weak and alias semantics: new |
 | Start-up | `__wasm_call_ctors` (wasm-ld creates it in clang's world): ctk-c must generate it from the constructors the program contains | ctk-c's own `crt1.c` does this today; reconcile |
+| Found in L1 | `_Complex` (63 members: musl's `src/complex`, `complex-builtins.c`); variable length arrays (`pselect`, `ppoll`, a pointer to one in `lsearch`); `asm` (an empty barrier in `explicit_bzero`, reading `__stack_pointer` in `__init_tls`); `__builtin_wasm_throw` (`libsetjmp`'s `rt.c`, Wasm exception handling) | all but the last added to ctk-c (diary Step 3); `libsetjmp` is not built (ctk-c's setjmp is its own) |
 
 **Decision 1 (`long double`).** I recommend keeping `long double` as `double`, and giving the build an arch variant
 whose headers say so:
@@ -178,18 +184,25 @@ Implement what is missing in every host the gates use, and test each new call.
    - every source file of the wasip1 build compiles with ctk-c, with 0 refused;
    - the archive's defined symbols equal `expected/wasm32-wasip1/defined-symbols.txt`, minus a recorded list of
      exclusions with reasons (e.g. `setjmp`).
-2. **Works:** wasi-libc's libc-test subset passes with ctk-c, on interp, native and rv32emu, with the same pass list
-   as wasi-libc's own CI with clang (`test/`).
+2. **Works:** wasi-libc's libc-test subset passes with ctk-c, on native x86-64, with the same pass list as wasi-libc's
+   own CI with clang (`test/`).
 3. **Nothing regresses:** with wasi-libc as the library, every existing gate keeps its counts or better:
    - `npm run gate -- full` once this branch has `tools/gate` (see §10), or `tools/uu/gates.sh` before that: npm test,
      spec, c-testsuite, GCC torture with its known-UB list, bench;
-   - the real-world ladder: `--with realworld`, all seven projects on interp, native and rv32emu;
+   - the real-world ladder: `--with realworld`, all seven projects on native x86-64;
    - the AArch64 suites on bling;
    - CTK-011's Csmith campaign, at least 300 programs, with 0 differences against gcc.
 4. **A like-for-like reference:**
    - the real-world harness's clang reference builds should link the same wasi-libc, compiled by clang from the same
      pinned source (a native build of a vetted release, allowed);
    - both sides then use one library, and the comparison measures the compilers only.
+   - **Engines (the user's decision, 2026-12-07):** "native only by default". libc-test, c-testsuite, GCC torture and
+     the real-world ladder run on native x86-64 (`--engines native`); mid's interpreter and rv32emu only when the user
+     asks; AArch64 natively on bling, once, at L4. apps/c's own tests (`npm test`) are unchanged.
+   - **What that gives up:** mid's interpreter is the engine that raises `UBError` (signed overflow, out-of-bounds
+     and misaligned accesses it can see). Native runs do not, so undefined behaviour in musl's or wasi-libc's code, as
+     ctk-c compiles it, is not looked for. Accepted: musl is the C library of every `wasm32-wasi` clang program, and
+     the gates compare outputs, which still catch UB that changes a result.
 5. **Timing (reported, not gated):** `tools/bench/uu.sh`, kernels and real-world, before and after the switch. dlmalloc
    against our `malloc`, and musl's `printf` and `memcpy` against ours, may move the numbers either way. Explain any
    change over 5 %.
@@ -199,7 +212,7 @@ Implement what is missing in every host the gates use, and test each new call.
 | Phase | Content | Done when |
 |---|---|---|
 | L1 | pinned fetch; the source list from the release's build files; a driver that compiles each member with ctk-c; front-end gaps fixed one by one | every member compiles, 0 refused |
-| L2 | the archive: index, member selection, linking; the overlay; `__wasm_call_ctors`; hosts' missing calls | "hello, world", `printf` of floats, files and `qsort` run on interp, native and rv32emu |
+| L2 | the archive: index, member selection, linking; the overlay; `__wasm_call_ctors`; hosts' missing calls | "hello, world", `printf` of floats, files and `qsort` run natively (§8.3, engines) |
 | L3 | libc-test | the CI subset passes as with clang |
 | L4 | the switch: ctk-c links wasi-libc by default; `apps/c/libc` deleted except the overlay; README, AGENTS.md and the reference builds updated | every gate in §8.3 at its counts |
 | L5 | timing, size, build time; the npm package's contents (decision 2) | numbers recorded; package builds |

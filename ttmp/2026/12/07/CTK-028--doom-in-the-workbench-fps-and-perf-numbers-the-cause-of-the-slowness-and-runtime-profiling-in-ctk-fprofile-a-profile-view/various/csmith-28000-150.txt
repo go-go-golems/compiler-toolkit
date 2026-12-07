@@ -1,0 +1,10 @@
+csmith batch: seeds 28000..28149, 3 jobs, engines interp,native, rv32emu every 10, work /tmp/ctk028-csmith
+  25/150 (94 s)
+  50/150 (218 s)
+  75/150 (334 s)
+  100/150 (435 s)
+  125/150 (544 s)
+  150/150 (661 s)
+
+csmith: 150 generated, 21 discarded, 129 agreed, 0 differed, 0 UBError, 0 crashed, 0 refused, 0 timed out (/tmp/ctk028-csmith)
+  discarded: {"slow":16,"sanitizer":4,"ILP32":1}

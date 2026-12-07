@@ -157,8 +157,25 @@ local alias with its name from the name section (`nameSymbols`, packages/backend
 
 ## 7. Measured comparison (laptop, rough; uu for timing)
 
-See the diary's Step 5 for the tables: the in-page timedemo, CTK-019's standalone page with ctk-c's and clang's
-wasm32 builds, native ctk-c, and uu's timed native builds.
+Doom, freedoom1 DEMO1, 7156 frames, 7117 gametics. Doom's own "realtics" (1/35 s each) time the demo inside the
+program; "ms" is the loop's or process's wall time.
+
+| where | build | result | machine |
+|---|---|---|---|
+| the workbench page, worker timedemo (after the fix) | ctk-c wasm32 | 93-133 realtics; 1299-2656 ms of loop (incl. ~1.1 s of melts in real time) | laptop, loaded |
+| CTK-019's standalone page, `?timedemo=demo1`, 3 rounds | ctk-c wasm32 | 110, 113, 125 realtics (0.276-0.336 ms/frame) | laptop |
+| the same | clang wasm32 (-O2) | 111, 114, 117 realtics (0.279-0.302 ms/frame) | laptop |
+| native, ctkc-doom (SDL dummy), process | ctk-c x86-64 | 188-197 realtics, 5.4-5.5 s | laptop |
+| native, `tools/bench/uu.sh` (doom workload, 5 rounds, CPU 15) | clang -O2 | 922 ms | uu |
+| | gcc -O2 | 871 ms | uu |
+| | ours (apps/wasm from clang's Wasm) | 1093 ms (1.19× clang) | uu |
+| | ctk-c | 1039 ms (1.13× clang; CTK-019 measured 1686) | uu |
+
+In the browser ctk-c's Wasm runs as fast as clang's: V8's optimizing tier does what our native backend would have to.
+Natively ctk-c is 1.13× clang on uu. On the laptop the native build's timedemo is slower than the browser's (about
+190 against 110-130 realtics). Probably not the compiled code: ctkc-doom pushes each frame through SDL's palette
+conversion and present (`I_FinishUpdate`, the largest self time in the native timed profile: 3.6 s of 8.9 s), which
+the browser's demo loop skips, and uu's bench workload is the headless program. Not measured separately. Raw outputs: the ticket's `various/`.
 
 ## 8. Future work
 

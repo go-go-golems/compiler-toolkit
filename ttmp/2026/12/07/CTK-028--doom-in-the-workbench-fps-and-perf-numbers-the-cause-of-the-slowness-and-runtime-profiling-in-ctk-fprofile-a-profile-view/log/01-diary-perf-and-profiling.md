@@ -476,3 +476,65 @@ with its C name from the module's name section, skipping names that clash with C
 
 ### Technical details
 - N/A
+
+## Step 8: Commits, main merged, workbench-core.html, the comparison on uu, the gate and Csmith
+
+The work went in as four commits (52506ff -fprofile; e06f6a3 native symbols; 57ce7e1 the Profile view and
+workbench-core.html; cd97d83 the ticket), then `origin/main` (0f36cec, PR #21 merged with #22 and the gc-roots fix)
+was merged in (8e28791), then apps/c's docs (two commits, c7c2754 last). The coordinator asked for
+`workbench-core.html` on this branch: `build.ts --core` writes it; it is **1502 KiB** (the compiler, libc 1040 KiB
+packed, the six examples), and the smoke test opens it from file:// and compiles and runs hello.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1. The coordinator, relaying the user ("you can work as you want, and merge PRs
+once you address their code review comments"): merge origin/main; keep -fprofile a plain pass CTK-027 can wrap; add
+workbench-core.html; one gate on the final tree.
+**Assistant interpretation:** finish, merge, gate once.
+**Inferred user intent:** a PR against main the coordinator can open and merge.
+**Commit (code):** 52506ff, e06f6a3, 57ce7e1, cd97d83, 8e28791 (merge), c7c2754.
+
+### What I did
+- Merge conflicts in `apps/c/src/index.ts` and `packages/mid/src/index.ts` (main's gc-roots pass beside the profile
+  pass): kept both; the profile pass runs after `keepGcRoots`, last.
+- uu: `OUT=/tmp/ctk028-uu tools/bench/uu.sh perf doom-ctk028-1 --workloads doom --builds gcc,clang,ours,ctkc --rounds 5`
+  (commit 7aa156b+, CPU 15, 3791-3794 MHz): clang 922 ms, gcc 871, ours 1093, ctkc 1039 (1.13× clang).
+- Smoke, all passed (`various/smoke-c7c2754.txt`), the flaky "Run then compiles the edit" of Step 6 included.
+- Csmith (CTK-011's 40-csmith.ts), seeds 28000-28149 without profiling: `150 generated, 21 discarded, 129 agreed, 0
+  differed, 0 UBError, 0 crashed, 0 refused, 0 timed out`. With `CTK_CSMITH_PROFILE=blocks` (added to the script),
+  seeds 28200-28299: `100 generated, 11 discarded, 89 agreed, 0 differed, 0 UBError, 0 crashed`.
+- Gate: `npm run gate -- affected --base origin/main --dry-run` selected 43 of the full gate's 53 suites (all
+  workspaces touched reach apps/wasm and tools/bench), so that run is the final gate:
+  `gate affected: PASS: 43 jobs on uu, bling, 104 records, 435107 passed, 9315 skipped; 43 min 45 s; tree
+  e85f63cdfbd5 (HEAD c7c2754)`.
+
+### Why
+- The coordinator's gate rule: one gate selecting everything, on the final tree; later changes are ticket documents
+  only (this diary, the design doc's tables, the Csmith script's env variable).
+
+### What worked
+- Everything above.
+
+### What didn't work
+- `ctk-c -fprofile=time --run native p.c`: "ENOENT ... open '/tmp/ctk028-t/native'" — the engine is `--engine native`;
+  the docs said `--run native`, fixed in c7c2754.
+- A monitor of mine used `pgrep -f` with the gate's command line in its own command: it would have matched itself;
+  stopped and replaced by the gate's own completion notice.
+
+### What I learned
+- ctk-c's native Doom on uu went from 1686 ms (CTK-019) to 1039 ms: the optimizer work since.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- workbench-core.html leaves out the SQLite and Doom projects entirely; CTK-026's task also wanted them loadable from
+  beside the page, which is not done (noted on the ticked task).
+
+### What should be done in the future
+- See the design doc §8: DWARF lines, a P4 cycle profile, the standalone page's melt freeze.
+
+### Code review instructions
+- `git log 7aa156b^..HEAD`; the gate record `tools/gate/out/runs/perf-20261207-184701-ea34.json`.
+
+### Technical details
+- Raw: `various/doom-ctk028-1.{md,csv,state.txt}`, `various/csmith-*.txt`, `various/gate-affected-c7c2754.txt`.

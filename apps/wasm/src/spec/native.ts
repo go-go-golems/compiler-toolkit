@@ -1,5 +1,5 @@
 // spec/native.ts — the spec scripts on native code: every module of a script compiled to x86-64 or AArch64 (the
-// machine's own target unless `target` says otherwise; backend/compile.ts),
+// machine's own target unless `target` says otherwise; src/compile.ts),
 // linked into a shared object against the runtime, and the script's commands run by the native host (native/host.c),
 // one host process per script. Results are compared bit for bit, as the interpreter runner does (a v128 lane by lane,
 // with the NaN classes per float lane); malformed and invalid modules are refused by the front end, as there. A module
@@ -8,11 +8,11 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { compileWasm } from '../backend/compile.ts';
+import { compileWasm } from '../compile.ts';
 import { CompileError, UnsupportedError, v128 } from '@go-go-golems/ctk-mid';
 import type { V128 } from '@go-go-golems/ctk-mid';
 import { hostTarget, linkAll } from '../native/build.ts';
-import type { NativeTarget } from '../backend/compile.ts';
+import type { NativeTarget } from '@go-go-golems/ctk-backend';
 import { FEATURES, messageMatches, parseValue, specDir, v128Matches } from './runner.ts';
 import type { Command, JsonValue, ScriptResult } from './runner.ts';
 import { readModule } from './modules.ts';
@@ -32,7 +32,7 @@ export interface NativeOptions {
   host: string;
   /** links at a time */
   jobs?: number;
-  /** tk.std.verifySSA in compileWasm (backend/compile.ts) */
+  /** tk.std.verifySSA in compileWasm (src/compile.ts) */
   verify?: boolean;
   /** the IR optimizations (default on) */
   opt?: boolean;

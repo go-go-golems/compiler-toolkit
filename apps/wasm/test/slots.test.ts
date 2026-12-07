@@ -8,9 +8,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { compile } from '../src/runtime.ts';
-import { compileWasm } from '../src/backend/compile.ts';
-import { compileRv32Image } from '../src/backend/rv32/compile.ts';
-import { EmuRuntime } from '../src/backend/rv32/emu.ts';
+import { compileWasm } from '../src/compile.ts';
+import { compileRv32Image } from '../src/rv32/compile.ts';
+import { EmuRuntime } from '@go-go-golems/ctk-backend/rv32';
 import { I, wasm } from './asm.ts';
 import { outcomes, scriptAgrees } from './differential.ts';
 import type { Calls } from './differential.ts';
@@ -62,7 +62,7 @@ test('slot coalescing: the rounds give distinct values, and the loop shares slot
 
 test('slot coalescing: same outcomes natively, both builds', () => scriptAgrees('slots', bytes, calls, reference));
 
-// RV32 coalesces too (rv32/module.ts; it did not before 2026-12-06). With 31 registers the double round above does not
+// RV32 coalesces too (ctk-backend's rv32/module.ts; it did not before 2026-12-06). With 31 registers the double round above does not
 // spill on RV32; a loop that carries 40 words does: the spilled loop parameters are copied slot to slot on the back
 // edge, and coalescing gives each copy's two slots one. Fewer slots, the same outcomes on the emulator.
 const W = 40;

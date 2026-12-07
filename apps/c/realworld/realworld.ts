@@ -17,7 +17,7 @@
 //   --work DIR         builds, run directories, results.json and report.md (default apps/c/out/realworld)
 //   --no-reference     no reference build (no clang or rust-lld needed; checks that need it are skipped)
 //   --offline          fail instead of downloading
-//   --roundtrip        run ctk-c's programs emitted as Wasm (mid → Wasm, apps/wasm's structurizer): ctkc.rt.wasm
+//   --roundtrip        run ctk-c's programs emitted as Wasm (mid → Wasm, ctk-backend's structurizer): ctkc.rt.wasm
 //                      beside ctkc.mid, on every engine (the reference stays clang's module)
 //   --programs a,b     only these programs
 //   --manifests DIR    the projects' directory (default apps/c/realworld; the tests use their own)

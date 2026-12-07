@@ -1,0 +1,5 @@
+# build outputs, including everything derived from a ROM (profiles, records, code images); the ROM rules themselves
+# (*.gb, *.gbc, *.sav, roms) are in the repository's .gitignore, for the whole tree
+build/
+__pycache__/
+backups/

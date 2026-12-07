@@ -21,7 +21,7 @@ export const WASI_FUNCS = [
   'fd_fdstat_get', 'fd_fdstat_set_flags',
 ];
 
-/** the runtime's trap messages (apps/wasm/src/backend/rv32/emu.ts TRAP_MESSAGES), by code */
+/** the runtime's trap messages (packages/backend/src/rv32/emu.ts TRAP_MESSAGES), by code */
 export const TRAP_MESSAGES: Record<number, string> = {
   1: 'unreachable', 2: 'integer divide by zero', 3: 'integer overflow', 4: 'invalid conversion to integer',
   5: 'out of bounds memory access', 6: 'undefined element', 7: 'uninitialized element', 8: 'indirect call type mismatch',

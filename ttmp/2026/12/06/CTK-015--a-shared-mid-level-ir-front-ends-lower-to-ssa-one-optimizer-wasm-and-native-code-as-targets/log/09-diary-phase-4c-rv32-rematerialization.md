@@ -346,3 +346,80 @@ board session, with the frame hashes equal.
 
 ### Technical details
 - `node --conditions=ctk-source --stack-size=4000 ttmp/…/scripts/26-p4-doom-hashes.ts run /tmp/p4c-remat/img/hlnew2`
+
+## Step 5: Validation — targeted gate, Csmith, x86-64 kernels, x86-64 and AArch64 spill counts
+
+The shared allocator change (Step 1) reaches x86-64 and AArch64, so they were checked and measured: the native spec
+suites, the bench checksums and Doom's rung pass on uu (and the bling part of an affected gate on AArch64), Csmith
+agrees 337/337 natively against gcc, and the kernel timing on uu shows no slowdown (ctkc 1.132 → 1.128 × clang, ours
+1.105 → 1.103, in the same run). Doom's spill slots drop on x86-64 (643 → 536) and AArch64 (262 → 181).
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1. The coordinator, mid-task: "A correction to your brief, after the user asked
+"are we overtesting again?". Yes, we were. … phase 4c is ONE PR built from three branches. … If you have one running,
+let it finish and keep its result. … Don't start another unrestricted `gate affected` or `gate full`. … Run only what
+your change reaches: packages/backend's tests; targeted suites via `npm run gate -- full --hosts uu --suites <...>`: the
+spec native suites and the bench checksums, since the shared allocator affects x86-64; Doom's rung natively; Csmith on
+your final tree; the board session. The coordinator runs the single full gate on the combined 4c branch."
+**Assistant interpretation:** stop the full-scope gate, run the targeted suites on uu instead.
+**Inferred user intent:** no duplicate full gates across the three 4c branches.
+**Commit (code):** N/A
+
+### What I did
+- `npm run gate -- affected --base cd43b1d` (started before the correction, on d028039): its bling half ran and passed
+  (spec/native, spec/native-checked, spec/rt-native: v1 18830, v2 52811; bench: every build 13; test/apps/wasm 266/266);
+  its uu half waited 45 minutes for a slot (other agents' full gates held both) and had not started when the
+  correction came, so I stopped it (verdict `gate affected: FAIL: … 35 failing verdicts` — all `not run: interrupted`
+  on uu) and ran the targeted suites instead:
+  `npm run gate -- full --hosts uu --suites spec/native,spec/native-checked,spec/rt-native,bench,realworld/doom/native,
+  test/packages/backend,test/apps/wasm` →
+  `gate full: PASS: 7 jobs on uu, 25 records, 215657 passed, 4630 skipped; 10 min 52 s; tree f57c012f2ea4 (HEAD 25f3ccb)`
+  (log `various/mid4c-timing/p4cr-gate-uu-targeted.log`; Doom: `doom/native 8, doom/ref 9`).
+- Csmith: `scripts/18-uu-csmith-detached.sh start . p4cr-cs p4cr-cs1 4500000 200 2` (results in
+  `~/ctk-uu/results/p4cr-cs1-p{0,1}`, private): `200 generated, 28 discarded, 172 agreed, 0 differed, 0 UBError, 0
+  crashed, 0 refused, 0 timed out` and `200 generated, 35 discarded, 165 agreed, 0 differed, …` — 337 agreed, 0 differed.
+- Kernels: base objects built by `scripts/16-uu-bench-detached.sh start ../p4c-remat-base p4cr-base p4cr-k0 --builds
+  clang,ours,ctkc --rounds 1 …` and copied to `~/ctk-uu/results/p4cr-k0-objs`; then `… start . p4cr p4cr-k1 --builds
+  clang,ours,ctkc --rounds 3 --work /home/manuel/ctk-uu/results/p4cr-k1-work --extra ours-base=…/p4cr-k0-objs/ours
+  --extra ctkc-base=…/p4cr-k0-objs/ctkc`. CPU 15 at 3782-3796 MHz, other reserved CPUs at most 1.1 % busy. Record
+  `various/mid4c-timing/p4cr-k1.{md,json,csv,state.txt}`.
+
+  | geometric mean × clang | ours | ctkc |
+  |---|--:|--:|
+  | base cd43b1d | 1.105 | 1.132 |
+  | d028039 | 1.103 | 1.128 |
+
+  Per kernel the two agree within 1 % except jacobi2d (ours 1.29 → 1.25) and binary_trees (ctkc 0.79 → 0.76, a noisy
+  cell); none slower by more than 1 %.
+- Doom's mid through each tree's native backends (a scratch script summing `stats`): x86-64 643 → 536 spill slots
+  (751 → 640 values spilled; 113 rematerialized), AArch64 262 → 181 (264 → 182; 70 rematerialized).
+
+### Why
+- The allocator is shared; RV32's gate is the board (Step 4), x86-64's and AArch64's are these.
+
+### What worked
+- All of the above.
+
+### What didn't work
+- The first base kernel run passed `--work '~/ctk-uu/results/p4cr-k0-work'` quoted: script 16 quotes its arguments
+  with `printf %q`, so the run made a directory literally named `~` inside its copy
+  (`/home/manuel/ctk-uu/p4cr-base/~/ctk-uu/results/p4cr-k0-work`); I copied the objects out and used absolute paths.
+
+### What I learned
+- The gate's two uu slots are not first come, first served in practice: runs started after mine took them.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- N/A
+
+### What should be done in the future
+- The program timing (p4cr-p0 base, p4cr-p1 this branch: `--workloads programs --builds clang,ctkc --rounds 2`) is
+  queued behind other timed runs; see the next step.
+
+### Code review instructions
+- `various/mid4c-timing/p4cr-k1.md`, `p4cr-gate-uu-targeted.log`.
+
+### Technical details
+- `ssh manuel@uu.local 'grep "^csmith:" ~/ctk-uu/results/p4cr-cs1-p*.log'`

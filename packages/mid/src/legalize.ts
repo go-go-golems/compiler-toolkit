@@ -113,10 +113,23 @@ export const legalizeMid = tk
     // and a column): every sum stays in the object, so x (the indices' sum) is in 0..size and does not wrap, and the
     // object's address joins the access's offset with x the address (Wasm's memarg, which the backends fold into the
     // instruction)
+    // An access at the object's address itself reads address 0 with the object's address in its offset, a zero
+    // shared by the block's accesses (main's form, and clang's: one register cleared instead of one address loaded
+    // per access, statemate's flags).
     const chains: AnyValue[] = [];
+    const zeros = new Map<unknown, AnyValue>();
     for (const u of f.values() as AnyValue[]) {
       if (!LOAD_KINDS.has(u.kind) && !STORE_KINDS.has(u.kind)) continue;
       let p = u.args[0] as AnyValue;
+      if (p.kind === 'global.addr') {
+        const off = (u.attrs.offset as number) + (p.attrs.addr >>> 0);
+        if (off > 0xffffffff) continue;
+        let z = zeros.get(u.block);
+        if (!z) zeros.set(u.block, (z = (f.builder(u) as AnyBuilder)['i32.const'](0)));
+        u.setArg(0, z!);
+        u.setAttr('offset', off);
+        continue;
+      }
       const idx: AnyValue[] = [];
       while (p.kind === 'ptr.add' && p.attrs.inbounds) {
         chains.push(p);

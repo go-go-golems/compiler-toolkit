@@ -29,7 +29,7 @@ interface TestSpec {
 const TESTS: TestSpec[] = [
   { ws: 'packages/toolkit', expect: { 'checks-off': at(36), 'checks-on': at(36) } },
   // CTK-015 phase 4a: the optimizer's tests (opt.test.ts) are here
-  { ws: 'packages/mid', expect: { 'checks-off': at(38), 'checks-on': at(38) } },
+  { ws: 'packages/mid', expect: { 'checks-off': at(39), 'checks-on': at(39) } },
   { ws: 'packages/rv32', expect: { 'checks-off': at(43) } },
   // CTK-015 phase 3 removed rules.test.ts (75 tests of the tree passes' rewrite rules) with the tree passes; their
   // successors on mid are tested in packages/mid

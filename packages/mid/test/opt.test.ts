@@ -321,6 +321,36 @@ test('gvn: equal values merge keeping only common facts; loads merge only with n
   assert.equal(count(f, 'i32.load'), 2);
 });
 
+test('gvn: a load is forwarded past stores to other objects, not past one that may touch it; narrow stores extend', () => {
+  // A, B distinct static objects; p a pointer of unknown root
+  const mod = module({
+    name: 'f', params: ['i32', 'i32', 'ptr'], results: ['i32', 'i32', 'i32', 'i32'],
+    body: (b, x, i, p) => {
+      const A = b['global.addr']({ sym: 'A', addr: 1024, size: 64 });
+      const B = b['global.addr']({ sym: 'B', addr: 2048, size: 64 });
+      const at = (G: V) => b['ptr.add'](G, b['i32.shl'](b['i32.and'](i, b['i32.const'](7)), b['i32.const'](2)), { inbounds: true });
+      b['i32.store8'](A, x, { offset: 0, align: 0 });
+      b['i32.store'](B, x, { offset: 4, align: 2 }); // another object: A's byte survives
+      const r1 = b['i32.load8_s'](A, { offset: 0, align: 0 }); // x's low byte, sign-extended
+      b['i32.store'](A, b['i32.const'](5), { offset: 8, align: 2 });
+      b['i32.store'](at(A), b['i32.const'](9), { offset: 0, align: 2 }); // A at an unknown index: may touch A+8
+      const r2 = b['i32.load'](A, { offset: 8, align: 2 });
+      b['i32.store'](A, b['i32.const'](6), { offset: 12, align: 2 });
+      b['i32.store'](p, b['i32.const'](1), { offset: 0, align: 2 }); // unknown root: may be A
+      const r3 = b['i32.load'](A, { offset: 12, align: 2 });
+      const r4 = b['i32.load16_u'](B, { offset: 4, align: 1 }); // not forwarded: the store was 4 bytes
+      b.ret(r1, r2, r3, r4);
+    },
+  });
+  const calls = [[0x1ff, 2, 1024 + 12], [0x80, 3, 4096], [-1, 0, 2048 + 4], [0x7f, 2, 1024 + 8]];
+  const opt = differential(mod, calls, m => void gvnFunction(m.fn('f') as any));
+  const f = fnOf(opt);
+  // r1 forwarded (an extend8_s of x); r2, r3, r4 still loads
+  assert.equal(count(f, 'i32.load8_s'), 0);
+  assert.equal(count(f, 'i32.extend8_s'), 1);
+  assert.equal(count(f, 'i32.load') + count(f, 'i32.load16_u'), 3);
+});
+
 test('gvn: reads of the stack pointer are not merged across the frame and its slots, which move it (alloca)', () => {
   // QuickJS's JS_CallInternal: the stack pointer read at the entry (to restore it) and again after the frame's slots
   // (alloca's block goes below them) are different values; merged, alloca's block overlapped the frame

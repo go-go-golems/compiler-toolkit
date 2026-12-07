@@ -445,7 +445,7 @@ function selects(t: V): boolean {
   const es = edgesOf(t);
   for (const a of arms(es[0]!, from))
     for (const b of arms(es[1]!, from)) {
-      if (a.J !== b.J || a.J === from) continue;
+      if (a.J !== b.J || a.J === from || carried(a.J, a.args.map((x, i) => x !== b.args[i]))) continue;
       for (const v of [...a.moved, ...b.moved]) v.moveTo(from);
       const bb = t.fn.builder(t) as unknown as AnyBuilder;
       const c = t.args[0] as V;
@@ -455,6 +455,21 @@ function selects(t: V): boolean {
       return true;
     }
   return false;
+}
+
+/**
+ * Whether a join's parameters that would be selects (`which`) go round a loop: J passes one on an edge back to a block
+ * laid out before it (the CFG cleanup lays blocks out in reverse postorder, so that is a back edge). A select there is
+ * on the loop's chain of dependences, where a branch the processor predicts costs nothing (aha-mont64's modul64,
+ * `if ((x | t) >= z) { x -= z; y++; }`, ran 1.9 times slower as cmov); LLVM's x86 backend turns such cmovs back into
+ * branches for the same reason.
+ */
+function carried(J: AnyBlock, which: boolean[]): boolean {
+  const ps = (J.params as V[]).filter((_, i) => which[i]);
+  if (!ps.length) return false;
+  const blocks = J.fn.blocks as AnyBlock[];
+  const at = blocks.indexOf(J);
+  return edgesOf(J.terminator as V).some(e => blocks.indexOf(e.block) <= at && e.args.some(x => ps.includes(x)));
 }
 
 function branch(t: V): boolean {

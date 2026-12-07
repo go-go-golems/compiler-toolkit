@@ -973,6 +973,37 @@ class FuncLower {
     for (const blk of this.lateSeal) this.ssa.seal(blk);
     this.orderBlocks();
     this.finishFrame();
+    this.straighten();
+  }
+
+  /**
+   * A block that jumps to a block it alone reaches becomes one block with it: a loop's body and its `cont` block (the
+   * step and the test), an inner loop's exit and the outer loop's `cont`, a call's unwind test and what follows. A loop
+   * without `continue` is then one block, as Wasm's translation makes it, which mid's loop passes take (unroll.ts and
+   * vectorize.ts: counted loops of one block). The jump's values replace the second block's parameters. Reverse
+   * postorder stays: the merged block takes the place of the first.
+   */
+  straighten(): void {
+    const fn = this.ssa.entry.fn;
+    const incoming = new Map<Block, number>();
+    for (const blk of fn.blocks as Block[])
+      for (const e of (blk.terminator?.edges ?? []) as { block: Block }[]) incoming.set(e.block, (incoming.get(e.block) ?? 0) + 1);
+    const gone: Block[] = [];
+    for (const blk of fn.blocks as Block[]) {
+      if (gone.includes(blk)) continue;
+      for (;;) {
+        const t = blk.terminator as Value | null;
+        if (!t || t.kind !== 'jump') break;
+        const { block: next, args } = (t.edges as { block: Block; args: Value[] }[])[0];
+        if (next === blk || next === fn.entry || incoming.get(next) !== 1) break;
+        const passed = [...args];
+        t.erase();
+        (next.params as Value[]).forEach((p, i) => p.replaceWith(passed[i]));
+        for (const v of next.values() as Value[]) v.moveTo(blk);
+        gone.push(next);
+      }
+    }
+    if (gone.length) fn.removeBlocks(gone);
   }
 
   /**

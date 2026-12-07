@@ -5,7 +5,7 @@
 // can show which C line each instruction implements (the CLI's --trace).
 
 import type { Loc } from '@go-go-golems/compiler-toolkit';
-import type { BlockType, Instr, ValType, WasmModule } from '@go-go-golems/ctk-wasm';
+import type { BlockType, Instr, ValType, WasmModule } from '@go-go-golems/ctk-mid';
 import { G_JTOK, SJLJ_GLOBALS } from './codegen.ts';
 import type { FuncOut, ModuleOut } from './codegen.ts';
 import type { Node } from './wir.ts';

@@ -11,7 +11,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { addImm, fmovImm, logicalImm, movImm } from '../src/backend/a64/imm.ts';
 import { compileWasm } from '../src/backend/compile.ts';
-import { UnsupportedError } from '../src/module.ts';
+import { UnsupportedError } from '@go-go-golems/ctk-mid';
 import { compile } from '../src/runtime.ts';
 import { I, simd, wasm } from './asm.ts';
 import { outcomes, scriptAgrees } from './differential.ts';

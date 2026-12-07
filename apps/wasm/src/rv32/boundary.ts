@@ -21,9 +21,8 @@
 // four consecutive argument or result places (GPRs while they last, then stack words, no alignment), 16 bytes in the
 // instance for a global, word 0 at the lowest address. Outside the legalized IR it is simd.ts's frozen 16-byte array.
 
-import type { ValType } from '../module.ts';
-import { v128 } from '../simd.ts';
-import type { V128 } from '../simd.ts';
+import { v128 } from '@go-go-golems/ctk-mid';
+import type { ValType, V128 } from '@go-go-golems/ctk-mid';
 
 /** the types that are split at a stage of legalization ('v128' after the v128 pass, 'i64' after the i64 pass, 'f64' too
  * after the f64 pass) */

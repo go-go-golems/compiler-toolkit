@@ -1,8 +1,13 @@
 // ir.ts — the wasm IR: SSA on blocks with parameters (tk.frag.edges), one op per Wasm instruction that computes,
 // named as Wasm names it (`i32.add`, `f64.convert_i64_u`, `i64.load32_u`). Every op has an eval with exact Wasm
-// semantics (numeric.ts for the numbers, runtime.ts for memory, tables, globals and calls), so the toolkit's
-// interpreter, `module.run`, runs a translated module: that is the reference interpreter, and every later stage
-// (passes, selection) is checked against it.
+// semantics (numeric.ts for the numbers; memory, tables, globals and calls through the context, `MidRuntime`, which
+// runtime.ts declares and apps/wasm's Instance implements), so the toolkit's interpreter, `module.run`, runs a
+// translated module: that is the reference interpreter, and every later stage (passes, selection) is checked against
+// it.
+//
+// Around the code: a function's `meta` holds `index` (its index in the module's function index space, which `call`
+// names), `params` and `results` (its value types; a `param` value's type comes from `params`) and `locals` (the types
+// of its declared locals); the module's `meta` is a `ModuleMeta`.
 //
 // What the backend sees:
 //   - the op's name says the operation and the operand type (i32.add vs i64.add) at the cost of a string compare;
@@ -28,8 +33,8 @@ import { LOADS, STORES, SIGS, SIMD, accessBytes, simdName, typeOf } from './opco
 import * as S from './simd.ts';
 import type { Shape } from './simd.ts';
 import { BINARY, TRAPPING, UNARY, formatF32, formatF64, trap } from './numeric.ts';
-import type { ValType } from './module.ts';
-import type { Instance } from './runtime.ts';
+import type { FuncType, GlobalType, TableType, ValType } from './module.ts';
+import type { MidRuntime } from './runtime.ts';
 
 /** the type of a value: a Wasm value type, 'tuple' (a call with several results), or undefined (no result) */
 export type IrType = ValType | 'tuple' | undefined;
@@ -81,17 +86,17 @@ const numeric = tk.fragment('wasm-numeric').define<Ops<Unary, 1> & Ops<Binary, 2
 });
 
 /** the effective address of an access of n bytes, or a trap */
-function ea(ctx: Instance, p: number, offset: number, n: number): number {
+function ea(ctx: MidRuntime, p: number, offset: number, n: number): number {
   const a = (p >>> 0) + offset;
   if (a + n > ctx.mem0().size) trap('out of bounds memory access');
   return a;
 }
 /**
  * The effective address of a load or store. In a module whose accesses are covered by explicit checks (the bounds
- * legalization sets `meta.boundsChecked`; `Instance.strictBounds`), an access out of bounds means a check was wrongly
+ * legalization sets `meta.boundsChecked`; `MidRuntime.strictBounds`), an access out of bounds means a check was wrongly
  * removed: it fails with an error that is not a trap, so the spec suite on the interpreter sees it.
  */
-function accessEa(ctx: Instance, p: number, offset: number, n: number): number {
+function accessEa(ctx: MidRuntime, p: number, offset: number, n: number): number {
   const a = (p >>> 0) + offset;
   if (a + n > ctx.mem0().size) {
     if (ctx.strictBounds) throw new Error(`out-of-bounds access at ${a} (${n} bytes) that no mem.check covered`);
@@ -151,7 +156,7 @@ const memory = tk
         attrs: { offset: 'int', align: 'int' },
         effect: 'read',
         type: typeOf(name),
-        eval: ([p], { offset }, ctx: Instance) => load(ctx.mem0().dv, accessEa(ctx, p, offset, n)),
+        eval: ([p], { offset }, ctx: MidRuntime) => load(ctx.mem0().dv, accessEa(ctx, p, offset, n)),
         format: (v: AnyValue) => `${name} ${v.args[0].ref}${memarg(v)}`,
       });
     }
@@ -163,32 +168,32 @@ const memory = tk
         attrs: { offset: 'int', align: 'int' },
         effect: 'write',
         result: false,
-        eval: ([p, x], { offset }, ctx: Instance) => store(ctx.mem0().dv, accessEa(ctx, p, offset, n), x),
+        eval: ([p, x], { offset }, ctx: MidRuntime) => store(ctx.mem0().dv, accessEa(ctx, p, offset, n), x),
         format: (v: AnyValue) => `${name} ${v.args[0].ref}, ${v.args[1].ref}${memarg(v)}`,
       });
     }
-    ir.op('memory.size', { effect: 'read', type: 'i32', eval: (_, __, ctx: Instance) => ctx.mem0().pages });
-    ir.op('memory.grow', { args: 1, effect: 'write', type: 'i32', eval: ([n], _, ctx: Instance) => ctx.mem0().grow(n >>> 0) });
+    ir.op('memory.size', { effect: 'read', type: 'i32', eval: (_, __, ctx: MidRuntime) => ctx.mem0().pages });
+    ir.op('memory.grow', { args: 1, effect: 'write', type: 'i32', eval: ([n], _, ctx: MidRuntime) => ctx.mem0().grow(n >>> 0) });
     ir.op('memory.fill', {
       args: 3,
       effect: 'write',
       result: false,
-      eval: ([d, x, n], _, ctx: Instance) => ctx.mem0().fill(d >>> 0, x, n >>> 0),
+      eval: ([d, x, n], _, ctx: MidRuntime) => ctx.mem0().fill(d >>> 0, x, n >>> 0),
     });
     ir.op('memory.copy', {
       args: 3,
       effect: 'write',
       result: false,
-      eval: ([d, s, n], _, ctx: Instance) => ctx.mem0().copyWithin(d >>> 0, s >>> 0, n >>> 0),
+      eval: ([d, s, n], _, ctx: MidRuntime) => ctx.mem0().copyWithin(d >>> 0, s >>> 0, n >>> 0),
     });
     ir.op('memory.init', {
       args: 3,
       attrs: { data: 'int' },
       effect: 'write',
       result: false,
-      eval: ([d, s, n], { data }, ctx: Instance) => ctx.memoryInit(data, d >>> 0, s >>> 0, n >>> 0),
+      eval: ([d, s, n], { data }, ctx: MidRuntime) => ctx.memoryInit(data, d >>> 0, s >>> 0, n >>> 0),
     });
-    ir.op('data.drop', { attrs: { data: 'int' }, effect: 'write', result: false, eval: (_, { data }, ctx: Instance) => ctx.dataDrop(data) });
+    ir.op('data.drop', { attrs: { data: 'int' }, effect: 'write', result: false, eval: (_, { data }, ctx: MidRuntime) => ctx.dataDrop(data) });
   });
 
 /** the access width in bytes of a load or store of the wasm IR (scalar or SIMD); undefined for any other value */
@@ -255,7 +260,7 @@ const simd = tk
     'v128.test': { args: 1; attrs: Fam };
   }>(ir => {
     const mem = { offset: 'int', align: 'int' } as const;
-    const u8 = (ctx: Instance) => ctx.mem0().u8;
+    const u8 = (ctx: MidRuntime) => ctx.mem0().u8;
     const width = (shape: string) => S.laneBytes(shape as Shape);
     const sh = (shape: string) => shape as Shape;
     const f = simdFormat;
@@ -265,7 +270,7 @@ const simd = tk
       attrs: mem,
       effect: 'read',
       type: 'v128',
-      eval: ([p], { offset }, ctx: Instance) => S.load(u8(ctx), accessEa(ctx, p, offset, 16)),
+      eval: ([p], { offset }, ctx: MidRuntime) => S.load(u8(ctx), accessEa(ctx, p, offset, 16)),
       format: f,
     });
     ir.op('v128.load_extend', {
@@ -273,7 +278,7 @@ const simd = tk
       attrs: { ...mem, shape: 'str', signed: 'bool' },
       effect: 'read',
       type: 'v128',
-      eval: ([p], { offset, shape, signed }, ctx: Instance) => S.loadExtend(u8(ctx), accessEa(ctx, p, offset, 8), shape as 'i16x8' | 'i32x4' | 'i64x2', signed),
+      eval: ([p], { offset, shape, signed }, ctx: MidRuntime) => S.loadExtend(u8(ctx), accessEa(ctx, p, offset, 8), shape as 'i16x8' | 'i32x4' | 'i64x2', signed),
       format: f,
     });
     ir.op('v128.load_splat', {
@@ -281,7 +286,7 @@ const simd = tk
       attrs: { ...mem, shape: 'str' },
       effect: 'read',
       type: 'v128',
-      eval: ([p], { offset, shape }, ctx: Instance) => S.loadSplat(u8(ctx), accessEa(ctx, p, offset, width(shape)), sh(shape)),
+      eval: ([p], { offset, shape }, ctx: MidRuntime) => S.loadSplat(u8(ctx), accessEa(ctx, p, offset, width(shape)), sh(shape)),
       format: f,
     });
     ir.op('v128.load_zero', {
@@ -289,7 +294,7 @@ const simd = tk
       attrs: { ...mem, shape: 'str' },
       effect: 'read',
       type: 'v128',
-      eval: ([p], { offset, shape }, ctx: Instance) => S.loadZero(u8(ctx), accessEa(ctx, p, offset, width(shape)), sh(shape)),
+      eval: ([p], { offset, shape }, ctx: MidRuntime) => S.loadZero(u8(ctx), accessEa(ctx, p, offset, width(shape)), sh(shape)),
       format: f,
     });
     ir.op('v128.load_lane', {
@@ -297,7 +302,7 @@ const simd = tk
       attrs: { ...mem, shape: 'str', lane: 'int' },
       effect: 'read',
       type: 'v128',
-      eval: ([p, v], { offset, shape, lane }, ctx: Instance) =>
+      eval: ([p, v], { offset, shape, lane }, ctx: MidRuntime) =>
         S.loadLane(u8(ctx), accessEa(ctx, p, offset, width(shape)), v, sh(shape), lane),
       format: f,
     });
@@ -306,7 +311,7 @@ const simd = tk
       attrs: mem,
       effect: 'write',
       result: false,
-      eval: ([p, v], { offset }, ctx: Instance) => S.store(u8(ctx), accessEa(ctx, p, offset, 16), v),
+      eval: ([p, v], { offset }, ctx: MidRuntime) => S.store(u8(ctx), accessEa(ctx, p, offset, 16), v),
       format: f,
     });
     ir.op('v128.store_lane', {
@@ -314,7 +319,7 @@ const simd = tk
       attrs: { ...mem, shape: 'str', lane: 'int' },
       effect: 'write',
       result: false,
-      eval: ([p, v], { offset, shape, lane }, ctx: Instance) => S.storeLane(u8(ctx), accessEa(ctx, p, offset, width(shape)), v, sh(shape), lane),
+      eval: ([p, v], { offset, shape, lane }, ctx: MidRuntime) => S.storeLane(u8(ctx), accessEa(ctx, p, offset, width(shape)), v, sh(shape), lane),
       format: f,
     });
     ir.op('v128.splat', { args: 1, attrs: { shape: 'str' }, type: 'v128', eval: ([x], { shape }) => S.splat(sh(shape), x), format: f });
@@ -363,48 +368,48 @@ const tables = tk
       attrs: { table: 'int', ty: 'str' },
       effect: 'read',
       type: (v: AnyValue) => v.attrs.ty,
-      eval: ([i], { table }, ctx: Instance) => ctx.tables[table].get(i >>> 0),
+      eval: ([i], { table }, ctx: MidRuntime) => ctx.tables[table].get(i >>> 0),
     });
     ir.op('table.set', {
       args: 2,
       attrs: { table: 'int' },
       effect: 'write',
       result: false,
-      eval: ([i, r], { table }, ctx: Instance) => ctx.tables[table].set(i >>> 0, r),
+      eval: ([i, r], { table }, ctx: MidRuntime) => ctx.tables[table].set(i >>> 0, r),
     });
-    ir.op('table.size', { attrs: { table: 'int' }, effect: 'read', type: 'i32', eval: (_, { table }, ctx: Instance) => ctx.tables[table].size });
+    ir.op('table.size', { attrs: { table: 'int' }, effect: 'read', type: 'i32', eval: (_, { table }, ctx: MidRuntime) => ctx.tables[table].size });
     ir.op('table.grow', {
       args: 2,
       attrs: { table: 'int' },
       effect: 'write',
       type: 'i32',
-      eval: ([r, n], { table }, ctx: Instance) => ctx.tables[table].grow(n >>> 0, r),
+      eval: ([r, n], { table }, ctx: MidRuntime) => ctx.tables[table].grow(n >>> 0, r),
     });
     ir.op('table.fill', {
       args: 3,
       attrs: { table: 'int' },
       effect: 'write',
       result: false,
-      eval: ([i, r, n], { table }, ctx: Instance) => ctx.tables[table].fill(i >>> 0, r, n >>> 0),
+      eval: ([i, r, n], { table }, ctx: MidRuntime) => ctx.tables[table].fill(i >>> 0, r, n >>> 0),
     });
     ir.op('table.copy', {
       args: 3,
       attrs: { dst: 'int', src: 'int' },
       effect: 'write',
       result: false,
-      eval: ([d, s, n], { dst, src }, ctx: Instance) => ctx.tableCopy(dst, src, d >>> 0, s >>> 0, n >>> 0),
+      eval: ([d, s, n], { dst, src }, ctx: MidRuntime) => ctx.tableCopy(dst, src, d >>> 0, s >>> 0, n >>> 0),
     });
     ir.op('table.init', {
       args: 3,
       attrs: { table: 'int', elem: 'int' },
       effect: 'write',
       result: false,
-      eval: ([d, s, n], { table, elem }, ctx: Instance) => ctx.tableInit(table, elem, d >>> 0, s >>> 0, n >>> 0),
+      eval: ([d, s, n], { table, elem }, ctx: MidRuntime) => ctx.tableInit(table, elem, d >>> 0, s >>> 0, n >>> 0),
     });
-    ir.op('elem.drop', { attrs: { elem: 'int' }, effect: 'write', result: false, eval: (_, { elem }, ctx: Instance) => ctx.elemDrop(elem) });
+    ir.op('elem.drop', { attrs: { elem: 'int' }, effect: 'write', result: false, eval: (_, { elem }, ctx: MidRuntime) => ctx.elemDrop(elem) });
     ir.op('ref.null', { attrs: { ty: 'str' }, type: (v: AnyValue) => v.attrs.ty, eval: () => null });
     ir.op('ref.is_null', { args: 1, type: 'i32', eval: ([r]) => (r === null ? 1 : 0) });
-    ir.op('ref.func', { attrs: { func: 'int' }, type: 'funcref', eval: (_, { func }, ctx: Instance) => ctx.funcs[func] });
+    ir.op('ref.func', { attrs: { func: 'int' }, type: 'funcref', eval: (_, { func }, ctx: MidRuntime) => ctx.funcs[func] });
   });
 
 /** a call's results: one value, or an array that `proj` takes apart */
@@ -438,14 +443,14 @@ export const Wasm = tk
     attrs: { global: 'int', ty: 'str' },
     effect: 'read',
     type: (v: AnyValue) => v.attrs.ty,
-    eval: (_, { global }, ctx: Instance) => ctx.globals[global].value,
+    eval: (_, { global }, ctx: MidRuntime) => ctx.globals[global].value,
   })
   .op('global.set', {
     args: 1,
     attrs: { global: 'int' },
     effect: 'write',
     result: false,
-    eval: ([x], { global }, ctx: Instance) => {
+    eval: ([x], { global }, ctx: MidRuntime) => {
       ctx.globals[global].value = x;
     },
   })
@@ -456,7 +461,7 @@ export const Wasm = tk
     effect: 'call',
     result: a => a.ty !== '',
     type: resultType,
-    eval: (args, { func }, ctx: Instance) => callResult(ctx.call(func, args)),
+    eval: (args, { func }, ctx: MidRuntime) => callResult(ctx.call(func, args)),
     format: (v: AnyValue) => `call ${funcName(v, v.attrs.func)}(${v.args.map((a: AnyValue) => a.ref).join(', ')})`,
   })
   // call_indirect(args…, i): the function at index i of the table, which must have type `sig`
@@ -466,20 +471,20 @@ export const Wasm = tk
     effect: 'call',
     result: a => a.ty !== '',
     type: resultType,
-    eval: (args, { sig, table }, ctx: Instance) =>
+    eval: (args, { sig, table }, ctx: MidRuntime) =>
       callResult(ctx.callIndirect(table, sig, args[args.length - 1], args.slice(0, -1))),
   })
   .op('proj', { args: 1, attrs: { index: 'int', ty: 'str' }, type: (v: AnyValue) => v.attrs.ty, eval: ([t], { index }) => t[index] })
   // mem.check(p): traps with "out of bounds memory access" unless the `bytes` bytes at the effective address
   // u32(p) + offset (computed in 64 bits, as an access computes it) are inside linear memory 0; else does nothing.
-  // Translation never makes it: the bounds-check legalization (backend/legalize.ts) puts one before each load and
+  // Translation never makes it: the bounds-check legalization (legalize.ts) puts one before each load and
   // store, for targets without a guard region. Its name, operand and attributes are a contract with the backends.
   .op('mem.check', {
     args: 1,
     attrs: { offset: 'int', bytes: 'int' },
     effect: 'trap',
     result: false,
-    eval: ([p], { offset, bytes }, ctx: Instance) => void ea(ctx, p, offset, bytes),
+    eval: ([p], { offset, bytes }, ctx: MidRuntime) => void ea(ctx, p, offset, bytes),
     format: (v: AnyValue) => `mem.check ${v.args[0].ref}, offset=${v.attrs.offset}, bytes=${v.attrs.bytes}`,
   })
   // mem.checks(p) {items: [[c, end], …]}: exactly the checks mem.check(i32.add(p, c)) with offset + bytes = end, one
@@ -492,7 +497,7 @@ export const Wasm = tk
     attrs: { items: 'any' },
     effect: 'trap',
     result: false,
-    eval: ([p], { items }, ctx: Instance) => {
+    eval: ([p], { items }, ctx: MidRuntime) => {
       for (const [c, end] of items as [number, number][]) ea(ctx, (p + c) | 0, 0, end);
     },
     format: (v: AnyValue) => `mem.checks ${v.args[0].ref}, [${(v.attrs.items as number[][]).map(([c, e]) => `${c}+${e}`).join(' ')}]`,
@@ -504,7 +509,7 @@ export const Wasm = tk
     attrs: { end: 'int' },
     effect: 'read',
     type: 'i32',
-    eval: ([p], { end }, ctx: Instance) => ((p >>> 0) + end <= ctx.mem0().size ? 1 : 0),
+    eval: ([p], { end }, ctx: MidRuntime) => ((p >>> 0) + end <= ctx.mem0().size ? 1 : 0),
     format: (v: AnyValue) => `mem.inbounds ${v.args[0].ref}, end=${v.attrs.end}`,
   })
   .op('unreachable', {
@@ -520,6 +525,17 @@ export const Wasm = tk
 
 export type WasmIR = typeof Wasm;
 export type WasmValue = ValueOf<WasmIR>;
+
+/** what a module of the IR knows about its surroundings (`module.meta`): what the backends and printing read */
+export interface ModuleMeta {
+  /** the IR function name of each function index (imports have names too, but no IR function) */
+  fnNames: string[];
+  funcTypes: FuncType[];
+  types: FuncType[];
+  imports: number;
+  globals: GlobalType[];
+  tables: TableType[];
+}
 
 /** a function's name in the IR module, for printing a call */
 function funcName(v: AnyValue, func: number): string {

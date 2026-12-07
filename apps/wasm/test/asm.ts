@@ -1,7 +1,7 @@
 // asm.ts — a few helpers that write Wasm binaries by hand for the tests: LEB128, sections, and a module from types,
 // functions (raw code bytes) and exports. Enough for small, exact test cases without a text-format assembler.
 
-import { FD_OPS } from '../src/opcodes.ts';
+import { FD_OPS } from '@go-go-golems/ctk-mid';
 
 export const T = { i32: 0x7f, i64: 0x7e, f32: 0x7d, f64: 0x7c, v128: 0x7b, funcref: 0x70, externref: 0x6f } as const;
 export type TypeName = keyof typeof T;

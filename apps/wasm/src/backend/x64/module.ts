@@ -5,8 +5,8 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue, Fn, Module } from '@go-go-golems/compiler-toolkit';
-import type { Features, FuncType, Instr, ValType, WasmModule } from '../../module.ts';
-import { funcTypes, importCount } from '../../module.ts';
+import { funcTypes, importCount } from '@go-go-golems/ctk-mid';
+import type { Features, FuncType, Instr, ValType, WasmModule } from '@go-go-golems/ctk-mid';
 import { ABI_VERSION, CTX } from '../abi.ts';
 import type { Layout } from '../abi.ts';
 import { allocate } from '../common/regalloc.ts';

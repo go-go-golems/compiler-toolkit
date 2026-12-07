@@ -14,13 +14,10 @@
 import { readFileSync } from 'node:fs';
 import { decode } from './binary.ts';
 import { validate } from './validate.ts';
-import { WASM1, WASM2, funcTypeText, funcTypes } from './module.ts';
-import type { ValType, WasmModule } from './module.ts';
+import { WASM1, WASM2, funcTypeText, funcTypes, f32bits, f64bits, formatF32, formatF64, formatV128, fromLanes, isShape } from '@go-go-golems/ctk-mid';
+import type { ValType, WasmModule, V128 } from '@go-go-golems/ctk-mid';
 import { compile, instantiate } from './runtime.ts';
 import { spectest } from './spec/runner.ts';
-import { f32bits, f64bits, formatF32, formatF64 } from './numeric.ts';
-import { formatV128, fromLanes, isShape } from './simd.ts';
-import type { V128 } from './simd.ts';
 import { compileWasm } from './backend/compile.ts';
 import { writeFileSync } from 'node:fs';
 

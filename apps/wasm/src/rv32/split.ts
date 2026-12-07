@@ -22,8 +22,8 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Module } from '@go-go-golems/compiler-toolkit';
-import { ARG_TYPE, typedParams } from '../ir.ts';
-import type { ValType } from '../module.ts';
+import { ARG_TYPE, typedParams } from '@go-go-golems/ctk-mid';
+import type { ValType } from '@go-go-golems/ctk-mid';
 import { flatTypes, hi32, lo32, wordsOf } from './boundary.ts';
 import { WasmRv32 } from './ir.ts';
 

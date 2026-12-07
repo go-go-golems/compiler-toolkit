@@ -19,15 +19,32 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block, Fn, Module, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { Wasm } from '../../ir.ts';
-import type { WasmIR } from '../../ir.ts';
-import { ARG_TYPE } from '../../ir.ts';
-import { CONVERSIONS, F32_BIN, F32_REL, F32_UN, F64_BIN, F64_REL, F64_UN, I32_BIN, I32_REL, I32_UN, I64_BIN, I64_REL, I64_UN, LOADS, SAT_TRUNC, SIGN_EXT, STORES, simdName } from '../../opcodes.ts';
-import type { FuncType, ValType } from '../../module.ts';
-import type { ModuleMeta } from '../../translate.ts';
+import {
+  Wasm,
+  ARG_TYPE,
+  CONVERSIONS,
+  F32_BIN,
+  F32_REL,
+  F32_UN,
+  F64_BIN,
+  F64_REL,
+  F64_UN,
+  I32_BIN,
+  I32_REL,
+  I32_UN,
+  I64_BIN,
+  I64_REL,
+  I64_UN,
+  LOADS,
+  SAT_TRUNC,
+  SIGN_EXT,
+  STORES,
+  simdName,
+  analyzeRanges,
+  analyzeSignedRanges,
+} from '@go-go-golems/ctk-mid';
+import type { WasmIR, FuncType, ModuleMeta, ValType, Range } from '@go-go-golems/ctk-mid';
 import { CTX, TRAP } from '../abi.ts';
-import { analyzeRanges, analyzeSignedRanges } from '../../opt/ranges.ts';
-import type { Range } from '../../opt/ranges.ts';
 import { chooseForms, isAccess } from './forms.ts';
 import type { Forms } from './forms.ts';
 import type { Layout } from '../abi.ts';

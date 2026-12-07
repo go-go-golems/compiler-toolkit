@@ -4,7 +4,7 @@
 //   npm run spec -- v1                one suite
 //   npm run spec -- v2 table_copy     some scripts of a suite
 //   npm run spec -- -v …              print each failure; --notes prints message mismatches and skipped commands
-//   npm run spec -- --legalize bounds  run every module after a legalization (backend/legalize.ts)
+//   npm run spec -- --legalize bounds  run every module after a legalization (mid's legalize.ts)
 //   npm run spec -- --native …        compile every module to x86-64 and run the scripts natively (out/native/);
 //                                     --checked with explicit bounds checks, --jobs N links at a time (default 4),
 //                                     --no-opt without the IR optimizations (also for the RV32 engines); every compile

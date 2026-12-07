@@ -3,7 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BINARY, Trap, UNARY, f32bits, f64bits } from '../src/numeric.ts';
+import { BINARY, Trap, UNARY, f32bits, f64bits } from '@go-go-golems/ctk-mid';
 
 const traps = (f: () => unknown, message: string) =>
   assert.throws(f, (e: unknown) => e instanceof Trap && e.message === message);

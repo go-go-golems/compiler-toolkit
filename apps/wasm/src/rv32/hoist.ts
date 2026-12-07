@@ -13,7 +13,7 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block, Fn, Loop } from '@go-go-golems/compiler-toolkit';
-import { ensurePreheader } from '../opt/clone.ts';
+import { ensurePreheader } from '@go-go-golems/ctk-mid';
 
 type V = AnyValue;
 type AnyBlock = Block<any>;

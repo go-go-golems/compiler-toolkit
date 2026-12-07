@@ -10,10 +10,9 @@ import { join } from 'node:path';
 import { compileRv32Image } from '../backend/rv32/compile.ts';
 import { EmuRuntime, LinkError32, Trap32 } from '../backend/rv32/emu.ts';
 import type { Extern32, Instance32 } from '../backend/rv32/emu.ts';
-import { CompileError, UnsupportedError } from '../module.ts';
+import { CompileError, UnsupportedError, v128 } from '@go-go-golems/ctk-mid';
+import type { V128 } from '@go-go-golems/ctk-mid';
 import { FEATURES, messageMatches, parseValue, specDir, v128Matches } from './runner.ts';
-import { v128 } from '../simd.ts';
-import type { V128 } from '../simd.ts';
 import type { Command, JsonValue, ScriptResult } from './runner.ts';
 
 export interface Rv32EmuOptions {

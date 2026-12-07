@@ -6,8 +6,8 @@
 // external symbol CTX_SYMBOL, which the loader binds to the context the runtime allocated. Compiled code keeps the
 // context's address in s9, linear memory 0's base in s11 and its bounds limit (memsize - 7, or 0) in s10.
 
-import type { WasmModule } from '../../module.ts';
-import { funcTypes, globalTypes, importCount, tableTypes } from '../../module.ts';
+import { funcTypes, globalTypes, importCount, tableTypes } from '@go-go-golems/ctk-mid';
+import type { WasmModule } from '@go-go-golems/ctk-mid';
 export { ABI_VERSION, TRAP } from '../abi.ts';
 
 /** the RV32 ABI's own version, which the image's ABI hash includes (bump on any change to this file's layouts) */

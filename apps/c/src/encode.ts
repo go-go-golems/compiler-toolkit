@@ -3,8 +3,8 @@
 // tests check that decode(encode(m)) gives m back. Active segments use the Wasm 1.0 forms (flags 0), and a custom
 // "name" section carries the C names of the functions.
 
-import { FC_OPS, OPS } from '@go-go-golems/ctk-wasm';
-import type { BlockType, Imm, Instr, ValType, WasmModule } from '@go-go-golems/ctk-wasm';
+import { FC_OPS, OPS } from '@go-go-golems/ctk-mid';
+import type { BlockType, Imm, Instr, ValType, WasmModule } from '@go-go-golems/ctk-mid';
 
 const BY_NAME = new Map<string, { code: number; fc: boolean; imm: Imm }>();
 OPS.forEach((o, code) => {

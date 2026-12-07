@@ -1,10 +1,32 @@
-// opt/index.ts — the IR passes of the optimizer, by name, for the pipeline (backend/compile.ts) and for the spec
-// runner, which runs the whole suite on the interpreter after any of them (`npm run spec -- --legalize bounds,checks`).
-// Every pass here keeps the wasm IR executable: the ops it makes have an eval.
+// index.ts — the API of @go-go-golems/ctk-mid: mid, the SSA IR on blocks with parameters that front ends lower into
+// (Wasm modules through apps/wasm's translator today), its passes, and what the backends select from.
+//
+//   ir.ts        the IR: Wasm's operations as ops with an exact eval each, `mem.check`/`mem.checks`/`mem.inbounds`,
+//                block parameter types, `ModuleMeta`
+//   numeric.ts   the scalar semantics (the eval tables), `Trap`
+//   simd.ts      the v128 semantics
+//   opcodes.ts   the instruction set: names, signatures, the binary opcodes, the SIMD families
+//   module.ts    the module description: types, imports, exports, globals, tables, memories, segments
+//   runtime.ts   `MidRuntime`, the context the evals read memory, tables, globals and calls from
+//   ssa.ts       `SsaBuilder`, SSA construction for front ends (Braun et al.)
+//   legalize.ts  the bounds legalization (`mem.check` before every access), and the IR passes by command-line name
+//   opt/         ranges (unsigned, signed), unroll, checks (the bounds-check optimization), clone (loop versioning),
+//                vectorize, inline, retdup (tail duplication of return blocks)
+//
+// Every pass keeps the IR executable: the ops it makes have an eval, so `module.run` checks it.
 
-export { mergeChecks, dominatedChecks, versionLoops, checkOpt, CHECK_OPT_OPS, splitAddress } from './checks.ts';
-export { analyzeRanges } from './ranges.ts';
-export { unrollLoops, unrollFactor } from './unroll.ts';
-export { vectorizeLoops, vectorizeFn } from './vectorize.ts';
-export type { VectorizeDecision } from './vectorize.ts';
-export type { Range, Ranges } from './ranges.ts';
+export * from './ir.ts';
+export * from './numeric.ts';
+export * from './simd.ts';
+export * from './opcodes.ts';
+export * from './module.ts';
+export * from './runtime.ts';
+export * from './ssa.ts';
+export * from './legalize.ts';
+export * from './opt/ranges.ts';
+export * from './opt/clone.ts';
+export * from './opt/unroll.ts';
+export * from './opt/checks.ts';
+export * from './opt/vectorize.ts';
+export * from './opt/inline.ts';
+export * from './opt/retdup.ts';

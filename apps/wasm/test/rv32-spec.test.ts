@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { runScript } from '../src/spec/runner.ts';
-import { Trap, f64bits } from '../src/numeric.ts';
+import { Trap, f64bits } from '@go-go-golems/ctk-mid';
 import { instantiate } from '../src/runtime.ts';
 import { compileRv32 } from '../src/rv32/engine.ts';
 import { I, uleb, wasm } from './asm.ts';

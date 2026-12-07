@@ -6,8 +6,8 @@
 import type { Fn, Module } from '@go-go-golems/compiler-toolkit';
 import { X, abiHash, assemble, imageOf, utf8 } from '@go-go-golems/rv32';
 import type { Assembled, Func } from '@go-go-golems/rv32';
-import type { Features, Instr, Limits, ValType, WasmModule } from '../../module.ts';
-import { funcTypes, importCount } from '../../module.ts';
+import { funcTypes, importCount } from '@go-go-golems/ctk-mid';
+import type { Features, Instr, Limits, ValType, WasmModule } from '@go-go-golems/ctk-mid';
 import { RV32_ABI_VERSION, funcSymbol } from './abi.ts';
 import type { Layout32 } from './abi.ts';
 import { allocate } from '../common/regalloc.ts';

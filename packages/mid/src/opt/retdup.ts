@@ -1,4 +1,5 @@
-// rv32/retdup.ts — small return blocks copied per incoming edge (tail duplication), on the wasm IR (CTK-007 R4).
+// opt/retdup.ts — small return blocks copied per incoming edge (tail duplication), on the wasm IR (CTK-007 R4; the RV32
+// pipeline runs it).
 //
 // A function's paths often meet in one small block that returns (`end: %r = add %a, %b; ret %r`). Its parameters
 // then live on every path into it, and when one path calls, the allocator gives them callee-saved registers, which

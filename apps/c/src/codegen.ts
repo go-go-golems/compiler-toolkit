@@ -19,7 +19,7 @@ import { single } from './link.ts';
 import type { Program } from './link.ts';
 import { W } from './wir.ts';
 import type { Node } from './wir.ts';
-import type { FuncType, ValType } from '@go-go-golems/ctk-wasm';
+import type { FuncType, ValType } from '@go-go-golems/ctk-mid';
 
 export const DATA_BASE = 1024;
 

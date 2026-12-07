@@ -8,9 +8,8 @@
 import { decode } from '../../binary.ts';
 import { validate } from '../../validate.ts';
 import { translate } from '../../translate.ts';
-import type { ModuleMeta } from '../../translate.ts';
-import { WASM2 } from '../../module.ts';
-import type { Features, WasmModule } from '../../module.ts';
+import { WASM2 } from '@go-go-golems/ctk-mid';
+import type { Features, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { Module } from '@go-go-golems/compiler-toolkit';
 import { legalize } from '../../rv32/legalize.ts';

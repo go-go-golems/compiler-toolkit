@@ -30,7 +30,7 @@
 
 import type { FuncOut, ModuleOut } from './codegen.ts';
 import { locOf } from './emit.ts';
-import { LOADS, STORES } from '@go-go-golems/ctk-wasm';
+import { LOADS, STORES } from '@go-go-golems/ctk-mid';
 import { resultType } from './wir.ts';
 import type { Node } from './wir.ts';
 import { OPS, eraseOrphans, keyOf, writesOf } from './cse.ts';

@@ -5,8 +5,8 @@
 // One compiled module is one instance: its context is a static data object of the module (the symbol CTX_SYMBOL),
 // which the runtime fills when it instantiates the module. Every slot is 8 bytes.
 
-import type { WasmModule } from '../module.ts';
-import { funcTypes, globalTypes, importCount, tableTypes } from '../module.ts';
+import { funcTypes, globalTypes, importCount, tableTypes } from '@go-go-golems/ctk-mid';
+import type { WasmModule } from '@go-go-golems/ctk-mid';
 
 export const ABI_VERSION = 1;
 

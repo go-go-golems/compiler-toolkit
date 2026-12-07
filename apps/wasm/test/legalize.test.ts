@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { runScript } from '../src/spec/runner.ts';
 import { compile } from '../src/runtime.ts';
-import { boundsChecks } from '../src/backend/legalize.ts';
+import { boundsChecks } from '@go-go-golems/ctk-mid';
 
 for (const [suite, name] of [
   ['v1', 'address'],

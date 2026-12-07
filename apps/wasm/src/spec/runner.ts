@@ -19,14 +19,10 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { join } from 'node:path';
-import { CompileError, UnsupportedError, WASM1, WASM2 } from '../module.ts';
-import type { Features } from '../module.ts';
-import { Trap, isNaN32, isNaN64 } from '../numeric.ts';
-import { fromLanes, isV128, lanes } from '../simd.ts';
-import type { Lane, Shape, V128 } from '../simd.ts';
+import { CompileError, UnsupportedError, WASM1, WASM2, Trap, isNaN32, isNaN64, fromLanes, isV128, lanes, LEGALIZATIONS } from '@go-go-golems/ctk-mid';
+import type { Features, Lane, Shape, V128 } from '@go-go-golems/ctk-mid';
 import { ExternRef, Global, LinkError, Memory, Table, compile, hostFunc, instantiate } from '../runtime.ts';
 import type { Compiled, Extern, Instance } from '../runtime.ts';
-import { LEGALIZATIONS } from '../backend/legalize.ts';
 import { specDir } from './data.ts';
 
 export { specDir } from './data.ts';
@@ -211,7 +207,7 @@ export interface RunOptions {
   verbose?: boolean;
   /** check every translated module with tk.std.verifySSA (default on) */
   verify?: boolean;
-  /** legalizations (backend/legalize.ts) to apply to every module before it runs, so the interpreter checks them */
+  /** legalizations (mid's legalize.ts) to apply to every module before it runs, so the interpreter checks them */
   legalize?: readonly string[];
   /** how a module is compiled: runtime.ts's compile (the IR interpreter) unless an engine gives its own */
   compile?: (bytes: Uint8Array, features: Features) => Compiled;

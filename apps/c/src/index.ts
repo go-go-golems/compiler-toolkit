@@ -19,7 +19,7 @@ import type { Token } from './lex.ts';
 import { link } from './link.ts';
 import type { LinkInput } from './link.ts';
 import { validate } from '@go-go-golems/ctk-wasm';
-import type { WasmModule } from '@go-go-golems/ctk-wasm';
+import type { WasmModule } from '@go-go-golems/ctk-mid';
 
 import { CError } from './diag.ts';
 export { CError } from './diag.ts';

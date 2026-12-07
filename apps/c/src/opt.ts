@@ -5,7 +5,7 @@
 // typed constants, so the fold here is a small .each pass instead (README: where the toolkit did not fit).
 
 import { tk } from '@go-go-golems/compiler-toolkit';
-import { LOADS, STORES } from '@go-go-golems/ctk-wasm';
+import { LOADS, STORES } from '@go-go-golems/ctk-mid';
 import type { ModuleOut } from './codegen.ts';
 import { W, constOf, isConst, resultType } from './wir.ts';
 import { inlineCalls, pruneFunctions, quiet } from './inline.ts';

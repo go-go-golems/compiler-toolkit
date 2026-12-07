@@ -11,10 +11,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
-import { Wasm } from '../src/ir.ts';
-import { BINARY, Trap, UNARY, f32bits, f64bits, isNaN32, isNaN64 } from '../src/numeric.ts';
-import { SIGS } from '../src/opcodes.ts';
-import type { FuncType, ValType } from '../src/module.ts';
+import { Wasm, BINARY, Trap, UNARY, f32bits, f64bits, isNaN32, isNaN64, SIGS, CHECK_OPT_OPS } from '@go-go-golems/ctk-mid';
+import type { FuncType, ValType } from '@go-go-golems/ctk-mid';
 import { LegalModule } from '../src/rv32/engine.ts';
 import { LEGAL_OPS, legalize } from '../src/rv32/legalize.ts';
 import { WasmRv32 } from '../src/rv32/ir.ts';
@@ -23,7 +21,6 @@ import { V128_CASES } from '../src/rv32/v128.ts';
 import { F64_CASES } from '../src/rv32/f64.ts';
 import { BIT_FIXES, DIV_FIXES, F32_FIXES } from '../src/rv32/fixups.ts';
 import { HELPERS } from '../src/rv32/helpers.ts';
-import { CHECK_OPT_OPS } from '../src/opt/index.ts';
 
 // a deterministic generator (xorshift32), so a failure is reproducible
 let seed = 0x9e3779b9;
@@ -238,9 +235,9 @@ test('constants that need lui leave call-free loops for the preheader; small one
   assert.deepEqual(where({ hoist: true }), { big: [false], small: [true] });
 });
 
-test('inlining (rv32/inline.ts): small calls and one level of recursion, same results and traps', async () => {
+test('inlining (mid opt/inline.ts): small calls and one level of recursion, same results and traps', async () => {
   const { compile } = await import('../src/runtime.ts');
-  const { inlineCalls } = await import('../src/rv32/inline.ts');
+  const { inlineCalls } = await import('@go-go-golems/ctk-mid');
   const { outcomes } = await import('./differential.ts');
   const { I, wasm } = await import('./asm.ts');
   const bytes = wasm({
@@ -272,9 +269,9 @@ test('inlining (rv32/inline.ts): small calls and one level of recursion, same re
   assert.equal(c.ir.fns.find(f => f.name.includes('use') || f.meta.index === 2)!.values().filter(v => v.kind === 'call').length, 0);
 });
 
-test('inlining (rv32/inline.ts): further levels of direct recursion, same results and traps', async () => {
+test('inlining (mid opt/inline.ts): further levels of direct recursion, same results and traps', async () => {
   const { compile } = await import('../src/runtime.ts');
-  const { inlineCalls } = await import('../src/rv32/inline.ts');
+  const { inlineCalls } = await import('@go-go-golems/ctk-mid');
   const { outcomes } = await import('./differential.ts');
   const { I, wasm } = await import('./asm.ts');
   // fib(n) = n < 2 ? n : fib(n - 1) + fib(n - 2) (two calls to itself), and f(n) = n == 0 ? 0 : 100 / n + f(n - 1)

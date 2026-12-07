@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compile, instantiate } from '../src/runtime.ts';
-import { Trap } from '../src/numeric.ts';
+import { Trap } from '@go-go-golems/ctk-mid';
 import { runScript } from '../src/spec/runner.ts';
 import { runScriptNative } from '../src/spec/native.ts';
 import { buildHost } from '../src/native/build.ts';

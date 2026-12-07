@@ -1,10 +1,11 @@
 // prepare.ts — the passes on the wasm IR that run before RV32 legalization, in order:
 //
-//   inline     small direct calls, and three levels of direct recursion (inline.ts)
-//   retdup     small return blocks copied per incoming edge, so a path without calls needs no frame (retdup.ts)
-//   unroll     counted loops of one block unrolled (opt/unroll.ts), as the x86-64 pipeline does
-//   bounds     a mem.check before every load and store (backend/legalize.ts): RV32 has no guard region
-//   checks     the bounds-check optimization (opt/checks.ts): merging, dominated checks, loop versioning
+//   inline     small direct calls, and three levels of direct recursion (mid's opt/inline.ts)
+//   retdup     small return blocks copied per incoming edge, so a path without calls needs no frame (mid's
+//              opt/retdup.ts)
+//   unroll     counted loops of one block unrolled (mid's opt/unroll.ts), as the x86-64 pipeline does
+//   bounds     a mem.check before every load and store (mid's legalize.ts): RV32 has no guard region
+//   checks     the bounds-check optimization (mid's opt/checks.ts): merging, dominated checks, loop versioning
 //
 // and, after legalization (`afterLegalize`), on the legalized IR:
 //
@@ -17,11 +18,8 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { Module } from '@go-go-golems/compiler-toolkit';
-import { boundsChecks } from '../backend/legalize.ts';
-import { checkOpt, unrollLoops } from '../opt/index.ts';
+import { boundsChecks, checkOpt, unrollLoops, inlineCalls, duplicateReturns } from '@go-go-golems/ctk-mid';
 import { hoistConstants } from './hoist.ts';
-import { inlineCalls } from './inline.ts';
-import { duplicateReturns } from './retdup.ts';
 
 export interface PrepareOptions {
   /** the IR optimizations (default true); false: bounds checks only, as R2/R3 compiled */

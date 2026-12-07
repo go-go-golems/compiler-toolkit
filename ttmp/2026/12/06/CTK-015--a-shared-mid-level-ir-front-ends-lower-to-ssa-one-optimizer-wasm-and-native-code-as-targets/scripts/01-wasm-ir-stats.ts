@@ -13,12 +13,11 @@
 import { readFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { tk } from '@go-go-golems/compiler-toolkit';
-import { decode, funcTypes, validate } from '@go-go-golems/ctk-wasm';
-import type { Instr } from '@go-go-golems/ctk-wasm';
+import { decode, validate } from '@go-go-golems/ctk-wasm';
+import { Wasm, funcTypes, globalTypes, importCount, tableTypes } from '@go-go-golems/ctk-mid';
+import type { Instr } from '@go-go-golems/ctk-mid';
 // a spike may reach inside apps/wasm: one function at a time, to time each (translate() does all of them)
 import { translateFunc } from '../../../../../../apps/wasm/src/translate.ts';
-import { Wasm } from '../../../../../../apps/wasm/src/ir.ts';
-import { globalTypes, importCount, tableTypes } from '../../../../../../apps/wasm/src/module.ts';
 
 const [file, topArg, ...names] = process.argv.slice(2);
 if (!file) {

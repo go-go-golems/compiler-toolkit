@@ -9,12 +9,11 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { compileWasm } from '../backend/compile.ts';
-import { CompileError, UnsupportedError } from '../module.ts';
+import { CompileError, UnsupportedError, v128 } from '@go-go-golems/ctk-mid';
+import type { V128 } from '@go-go-golems/ctk-mid';
 import { hostTarget, linkAll } from '../native/build.ts';
 import type { NativeTarget } from '../backend/compile.ts';
 import { FEATURES, messageMatches, parseValue, specDir, v128Matches } from './runner.ts';
-import { v128 } from '../simd.ts';
-import type { V128 } from '../simd.ts';
 import type { Command, JsonValue, ScriptResult } from './runner.ts';
 
 export interface NativeOptions {

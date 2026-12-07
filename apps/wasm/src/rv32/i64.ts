@@ -7,7 +7,7 @@
 // splits later (convert, trunc), or the bridges f64.split / f64.join (reinterpret).
 
 import type { AnyBuilder, AnyValue } from '@go-go-golems/compiler-toolkit';
-import { f64bits } from '../numeric.ts';
+import { f64bits } from '@go-go-golems/ctk-mid';
 import { helperCall, k32, splitPass } from './split.ts';
 import type { Case, Cx } from './split.ts';
 

@@ -6,15 +6,23 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as S from '../src/simd.ts';
-import type { Shape, V128 } from '../src/simd.ts';
-import { Trap, f32bits, f64bits, isNaN64 } from '../src/numeric.ts';
-import { SIMD, simdName } from '../src/opcodes.ts';
-import { CompileError, UnsupportedError, WASM1, usesSimd } from '../src/module.ts';
-import type { Features } from '../src/module.ts';
+import * as S from '@go-go-golems/ctk-mid';
+import {
+  Trap,
+  f32bits,
+  f64bits,
+  isNaN64,
+  SIMD,
+  simdName,
+  CompileError,
+  UnsupportedError,
+  WASM1,
+  usesSimd,
+  boundsChecks,
+} from '@go-go-golems/ctk-mid';
+import type { Shape, V128, Features } from '@go-go-golems/ctk-mid';
 import { decode } from '../src/binary.ts';
 import { compile, instantiate } from '../src/runtime.ts';
-import { boundsChecks } from '../src/backend/legalize.ts';
 import { compileWasm } from '../src/backend/compile.ts';
 import { compileRv32 } from '../src/rv32/engine.ts';
 import { runScript } from '../src/spec/runner.ts';

@@ -2,7 +2,8 @@
 // import from "env" (putchar and friends: libc proper is phase C2). Output is collected in a string. Node-free.
 
 import { compile as compileWasm, hostFunc, instantiate } from '@go-go-golems/ctk-wasm';
-import type { Extern, FuncType, Instance, ValType } from '@go-go-golems/ctk-wasm';
+import type { Extern, Instance } from '@go-go-golems/ctk-wasm';
+import type { FuncType, ValType } from '@go-go-golems/ctk-mid';
 
 export interface RunResult {
   /** main's return value (or the exit code given to exit) */

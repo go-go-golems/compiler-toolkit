@@ -21,7 +21,7 @@ import type { FuncOut, ModuleOut } from './codegen.ts';
 import { locOf } from './emit.ts';
 import { resultType } from './wir.ts';
 import type { Node } from './wir.ts';
-import { LOADS, STORES } from '@go-go-golems/ctk-wasm';
+import { LOADS, STORES } from '@go-go-golems/ctk-mid';
 
 export const OPS = new Set<string>();
 for (const w of ['i32', 'i64']) for (const o of ['add', 'sub', 'mul', 'and', 'or', 'xor', 'shl', 'shr_s', 'shr_u', 'rotl', 'rotr']) OPS.add(`${w}.${o}`);

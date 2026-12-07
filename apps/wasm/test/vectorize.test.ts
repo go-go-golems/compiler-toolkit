@@ -166,6 +166,8 @@ const funcs: [name: string, locals: string[], body: number[]][] = [
   ['x64', ['i32', 'i64'], [...loop(4096, [...I.get(2), ...i, ...i64load(4096), ...I['i64.xor'], ...I.set(2)]), ...I.get(2), ...I.get(2), ...I.i64(32n), ...I['i64.shr_u'], ...I['i64.xor'], ...I['i32.wrap_i64']]],
   // a store and a reduction in one loop: B[i] = 2 A[i]; s += A[i] (i32, 1000 iterations)
   ['mapsum', ['i32', 'i32'], [...loop(4000, [...i, ...i, ...I.load(1024), ...I.i32(2), ...I['i32.mul'], ...I.store(8192), ...I.get(2), ...i, ...I.load(1024), ...I['i32.add'], ...I.set(2)], 4), ...I.get(2)]],
+  // a reduction without accesses: s += x, 100 times (no test before the loop)
+  ['csum', ['i32', 'i32'], [...loop(100, [...I.get(2), ...x, ...I['i32.add'], ...I.set(2)], 1), ...I.get(2)]],
   // an interleaved recurrence (jacobi2d's shape, 63 iterations): the carried pack passes from copy to copy
   ['recurlong', ['i32', 'f64', 'f64'], [
     ...I.i32(0), ...I.f64load(2048), ...I.set(2),
@@ -220,6 +222,7 @@ const calls: Calls = [
   ['initf', 0], ['x64', 0],
   ['initf', 0], ['mapsum', 0], S(8192),
   ['initf', 0], ['recurlong', 0], S(8192),
+  ['csum', 7], ['csum', -3],
 ];
 const reference = outcomes(compile(bytes), calls);
 
@@ -273,6 +276,7 @@ const EXPECT: [name: string, verdict: VectorizeDecision['verdict'], reason: RegE
   ['scan32', 'refused', /a cycle through a carried value/],
   ['x64', 'vectorized', /2 lanes.*1 reduced/],
   ['mapsum', 'vectorized', /4 lanes.*0 carried, 1 reduced/],
+  ['csum', 'vectorized', /4 lanes.*1 reduced, 0 test\(s\) before the loop/],
   ['recurlong', 'vectorized', /\(4 interleaved\), 7 vector \+ 7 scalar iterations, 1 carried/],
 ];
 /** functions with more than one loop: the inner loop's verdict */

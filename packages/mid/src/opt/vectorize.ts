@@ -762,7 +762,8 @@ function transform(fn: Fn<any>, p: Plan): AnyBlock {
   const VP = fn.addBlock(`${H.name}.vpre`, { after: H });
   const VH = fn.addBlock(`${H.name}.vec`, { after: VP });
   const VX = p.T === null || p.rem ? fn.addBlock(`${H.name}.vrem`, { after: VH }) : null;
-  bp.br(ok!, VP.to(), H.to(...args));
+  // (a loop without accesses and with an exact count needs no test)
+  bp.br(ok ?? i32(bp, 1), VP.to(), H.to(...args));
   jump.erase();
 
   // before the vector loop: splats, the carried packs' first values (the last lane is the one read), and the

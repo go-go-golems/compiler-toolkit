@@ -548,3 +548,49 @@ Gate (added after the run): `gate affected: PASS: 53 jobs on uu, bling, 117 reco
 ### Remaining requirements and next action
 - **Phase 4c:** RV32 is done (Doom on the P4 12.46 → 12.21 ms, MicroPython +3% on x86-64 not explained). Vectorization and inline/AArch64 are still running; both were told to merge main (ba6f512).
 - **Then:** combine the three branches, run one full gate, and open the PR.
+
+## Step 13: Phase 4c combined and opened (PR #27), the sema/lower split (PR #26), CTK-029 for gated
+
+Phase 4c's three branches were merged into `ctk-015-4c/combined`. Its first full gate found a real bug: rematerialization blocked `relieve` at jumps. I fixed it, the second gate passed, and PR #27 was opened. CTK-025's split agent finished with byte-identical output, and PR #26 was opened. The user's gated prototype was reviewed and became CTK-029. Both PRs got vault reports.
+
+### Evidence and commits
+- **User prompts (verbatim):**
+  - "are we overtesting? what's up"
+  - "what would __GNUC__ do?"
+  - "so now we're waiting on uu and then we open the 4c PR? Wht's next?"
+  - "can you start the splitting? In fact actually, we implemented a prototype version of a better scriptable / pluginable gate tool, in ~/Downloads/gated.zip and ~/Downloads/SCENARIOS.md . Look at it and tell me what you think."
+  - "what's declared-inputs branch?"
+  - "create a new docmgr ticket + design doc for the new gated."
+- **The combined branch:** f2a085a merged `ctk-015-4c/vectorize` with no conflicts.
+- **First gate (failed):** `gate affected: FAIL: 42 jobs on uu, bling, 101 records, 434898 passed, 9314 skipped, 4 failing verdicts; 15 min 53 s; tree babd84def538 (HEAD f2a085a)`. It failed in test/apps/c (checks-off) and realworld-rt/xz/native with `no register left for a value that cannot be spilled`.
+  - The failing test, run in each worktree: rv32-remat fails alone; vectorize and inline-a64 pass.
+  - **The fix, 92b3a67:** `rematerializable` refuses a value that a terminator passes as an edge argument.
+  - **Second gate (passed):** `gate affected: PASS: 42 jobs on uu, bling, 102 records, 435139 passed, 9315 skipped; 25 min 38 s; tree afb73938dd22 (HEAD 92b3a67)`.
+- **MicroPython, timed on uu (5 rounds, load about 1), ctk-c:**
+  - micropython: 3948 → 4059 ms (+2.8%);
+  - micropython-nothrow: 1016 → 1043 ms;
+  - clang: 1985 vs 1978 ms.
+  - Records committed in a476dcc.
+- **PR #27** (phase 4c) is https://github.com/go-go-golems/compiler-toolkit/pull/27; vault report 4576eb5.
+- **PR #26** (the split; agent's diary `CTK-025 log/02-diary-the-sema-and-lower-split.md`) is https://github.com/go-go-golems/compiler-toolkit/pull/26.
+  - Snapshot identical for 706 programs.
+  - `gate affected: PASS: 32 jobs on uu, bling, 82 records, 4079 passed, 59 skipped; 21 min 13 s`.
+  - Vault report bc26c61.
+- **CTK-029:** the ticket, design doc and tasks are in 817fe21 and e079c2f.
+  - gated.zip sha256 84e6f133…; SCENARIOS.md sha256 192e5555….
+  - The prototype was unzipped into a fresh job tmp directory and only read; none of it was run.
+- **Memory:** how-work-is-gated gained "Csmith once, on the final tree".
+
+### Noteworthy decisions or failures
+- **The narrowed per-agent testing missed the allocator bug.** The RV32 agent's targeted list omitted test/apps/c and xz. The one full gate on the combined branch caught it, which is the rule's purpose. CTK-029's planner should bring in an allocator's special-case suites when the allocator changes.
+- **Two shell mistakes, both mine:**
+  - the first combined gate didn't start, because `tools/gate/out` was missing in the new worktree;
+  - the first design-doc write failed, because a quoted glob wasn't expanded.
+- **No extra Csmith on the combined branch.**
+- **Not re-checked:** the RV32 board was not checked again after 92b3a67.
+
+### Remaining requirements and next action
+- **PRs #26 and #27:** address the review comments, then merge (authorized).
+- **`__GNUC__`:** waiting on the user's decision.
+- **CTK-029:** phase 1 waiting on the user's go-ahead.
+- **MicroPython +2.8%:** a follow-up.

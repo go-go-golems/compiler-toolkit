@@ -358,7 +358,8 @@ tokens) and branches to its function's *pad*, which returns. Each call to a func
 back. A function containing `setjmp` takes a token on entry; its `setjmp` stores the token, the site number and the
 stack pointer into the `jmp_buf`, and the rest of the setjmp's statement is a block that takes the setjmp's value as a
 parameter. Its pad, when the token is its own, restores the stack pointer and switches on the site to that block with
-the value. In `_start` the pad reports a longjmp whose setjmp is no longer active (stderr, exit 134).
+the value. In `_start` the pad reports a longjmp whose setjmp is no longer active (a message on stderr, then
+`abort`, which in wasi-libc traps: `wasm trap: unreachable`, exit 134).
 
 Which functions may unwind is decided on the whole program: those that call `longjmp`, call a function that may
 unwind, or make an indirect call whose signature some address-taken function that may unwind has. Only their calls

@@ -26,7 +26,7 @@ import { analyze } from '../src/sema.ts';
 import { unitSymbols } from '../src/archive.ts';
 import type { Library, MemberIndex } from '../src/archive.ts';
 import type { TUnit } from '../src/tast.ts';
-import { INCLUDE_DIR, searchDirs } from '../src/resolve.ts';
+import { fileResolver, INCLUDE_DIR, searchDirs } from '../src/resolve.ts';
 import { sourceDir, thirdParty, WASI_LIBC } from './fetch.ts';
 import { EXCLUDED, LIBC_BUILD_DIR, memberDefines, memberList, memberResolver } from './members.ts';
 import type { MemberSpec } from './members.ts';
@@ -175,4 +175,13 @@ export function wasiLibc(): WasiLibc {
     dir,
   };
   return instance;
+}
+
+/**
+ * a hosted program's options for compileProgram: #include from `dirs`, then wasi-libc's headers (the overlay's first),
+ * then ctk-c's freestanding ones; and the library. What `ctk-c` does without -nostdlib.
+ */
+export function hosted(dirs: string[] = []): { resolve: IncludeResolver; libc: WasiLibc } {
+  const lib = wasiLibc();
+  return { resolve: fileResolver(dirs, { system: lib.include }), libc: lib };
 }

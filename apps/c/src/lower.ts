@@ -64,7 +64,7 @@ export const G_JVAL = 4; // the value setjmp returns there (never 0)
 export const G_JSP = 5; // the stack pointer when the target's setjmp was called
 export const G_JCTR = 6; // the last token given to an activation of a function with setjmp
 export const SJLJ_GLOBALS = 5;
-/** a jmp_buf's words (libc/include/setjmp.h): the activation's token, the site, the stack pointer */
+/** a jmp_buf's words (libc/overlay/include/setjmp.h): the activation's token, the site, the stack pointer */
 const JB_TOKEN = 0,
   JB_SITE = 4,
   JB_SP = 8;
@@ -325,7 +325,7 @@ class ProgramLower {
         return false;
       }
       // a longjmp whose target is not active anywhere unwinds up to an entry point, which reports it with the library's
-      // __ctk_longjmp_lost (libc/src/setjmp.c)
+      // __ctk_longjmp_lost (libc/overlay/src/setjmp.c)
       if (e.k === 'builtin' && e.name === 'longjmp' && !this.lostSym) {
         const lost = this.unit.funcSyms.find(s => s.name === '__ctk_longjmp_lost' && s.linkage === 'external' && s.defined);
         if (lost) reachSym((this.lostSym = this.canon(lost)));

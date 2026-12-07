@@ -9,7 +9,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { compile, compileProgram } from '../src/index.ts';
-import { fileResolver, libcSources } from '../src/resolve.ts';
+import { hosted } from '../libc/library.ts';
+import { fileResolver } from '../src/resolve.ts';
 import { run } from '../src/host.ts';
 import { runWasi } from '../src/wasi.ts';
 
@@ -177,7 +178,7 @@ test("the typed overflow builtins (the library's __ctk_overflow)", () => {
         printf("%d %u %d %lu %d %lld %d %d\\n", a, u, b, ul, c, ll, d, i);
         return 0;
       }` }],
-    { resolve: fileResolver([], { hosted: true }), libc: libcSources() },
+    { ...hosted([]) },
   );
   // gcc's output
   assert.equal(runWasi(r.program).stdout, '1 0 0 15 1 -9223372036854775808 0 -12\n');

@@ -42,7 +42,7 @@
   51 [Fri Dec 31 23:59:59 9999] [12/31/99] [23:59:59]
 	.
   asctime Fri Dec 31 23:59:59 9999
-year 1: 37 [1 01 1 01 01 001 Mon 1-01-01 01/01/01]
+year 1: 46 [0001 01 0001 01 01 001 Mon 0001-01-01 01/01/01]
 small 0 exact 10 [2023-11-14] empty 0
 empty
 ctime Fri Feb 13 23:31:30 2009
@@ -59,7 +59,7 @@ mktime(2020,-14,400,25,61,3600) = 1575601260 -> 2019-12-06 03:01:00 wday 5 yday 
 setlocale(LC_ALL, NULL) = C
 setlocale(LC_ALL, "C") = C
 setlocale(LC_NUMERIC, "POSIX") = C
-setlocale(LC_ALL, "xx_NOPE.UTF-8") = null
+setlocale(LC_ALL, "xx_NOPE.UTF-8") = non-null
 lconv [.] [] [] [] 1 1 1
 signal 1
 raise 0 got 10

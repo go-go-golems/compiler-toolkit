@@ -1,4 +1,4 @@
-// cli.ts — `ctk-c a.c b.c … -o prog.wasm`: the files are compiled and linked with the C library (libc/) into one
+// cli.ts — `ctk-c a.c b.c … -o prog.wasm`: the files are compiled and linked with the C library (wasi-libc, libc/) into one
 // module, a WASI command when one of them defines `main`; -nostdlib makes a freestanding module instead (undefined
 // functions are imports from `env`, `main` is exported). A flag for each stage prints it instead (of the first file):
 //
@@ -25,7 +25,7 @@ import { existsSync, fstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wr
 import { tmpdir } from 'node:os';
 import { join, resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fileResolver, libcSources } from './resolve.ts';
+import { fileResolver } from './resolve.ts';
 import { wasiLibc } from '../libc/library.ts';
 import { memFS, runWasi } from './wasi.ts';
 import { loadDir, saveDir } from './memdir.ts';
@@ -47,8 +47,6 @@ function main(argv0: string[]): number {
   let out: string | null = null;
   let mode = 'compile';
   let nostdlib = false;
-  /** CTK-018, until the switch: `--libc wasi` links wasi-libc instead of libc/ */
-  let wasi = false;
   let engine = 'interp';
   let dir: string | null = null;
   const files: string[] = [];
@@ -73,7 +71,6 @@ function main(argv0: string[]): number {
     else if (a === '-fwrapv-pointer') opts.wrapvPointer = true;
     else if (a === '--stack-size') opts.stackSize = Number(argv[++i]);
     else if (a === '-nostdlib') nostdlib = true;
-    else if (a === '--libc') wasi = argv[++i] === 'wasi';
     else if (a === '--engine') engine = argv[++i];
     else if (a === '--dir') dir = resolvePath(argv[++i]);
     else if (['-E', '--tokens', '--ast', '--typed', '--mid', '--trace', '--run'].includes(a)) mode = a.replace(/^-+/, '');
@@ -89,11 +86,12 @@ function main(argv0: string[]): number {
     console.error('usage: ctk-c file.c… [-o file.wasm] [-nostdlib] [-E|--tokens|--ast|--typed|--mid|--trace|--run] (ctk-c --help)');
     return 2;
   }
-  const lib = !nostdlib && wasi ? wasiLibc() : null;
-  opts.resolve = fileResolver(dirs, lib ? { system: lib.include } : { hosted: !nostdlib });
+  // hosted: wasi-libc (libc/library.ts), its headers after the -I directories; -nostdlib: the freestanding headers only
+  const lib = nostdlib ? null : wasiLibc();
+  opts.resolve = fileResolver(dirs, lib ? { system: lib.include } : {});
   opts.defines = { ...(nostdlib ? {} : { __STDC_HOSTED__: '1' }), ...lib?.defines, ...defines };
   opts.undefs = undefs;
-  opts.libc = nostdlib ? null : (lib ?? libcSources());
+  opts.libc = lib;
   const path = resolvePath(files[0]);
   const text = decodeSource(readFileSync(path));
   if (mode === 'E') {

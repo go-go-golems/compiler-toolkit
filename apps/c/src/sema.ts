@@ -106,7 +106,7 @@ const LIB_BUILTINS: Record<string, CType & { k: 'func' }> = {
   puts: fnType(T.int, [CHARP]),
   putchar: fnType(T.int, [T.int]),
 };
-/** the C library's helper behind __builtin_{add,sub,mul}_overflow (libc/src/builtins.c) */
+/** the C library's helper behind __builtin_{add,sub,mul}_overflow (libc/overlay/src/overflow.c) */
 const OVERFLOW_FN = fnType(T.int, [T.int, T.ullong, T.int, T.ullong, T.int, VOIDP, T.int, T.int]);
 
 class Sema {

@@ -52,12 +52,12 @@ export interface CompileOptions {
   /** mid's optimizer (@go-go-golems/ctk-mid's optimizeMid) on the lowered program: default on; false is -O0 */
   optimize?: boolean;
   /**
-   * the C library, linked with the program (hosted: `__STDC_HOSTED__` is 1, an undefined function is an error, a
-   * program with `main` is a WASI command whose `_start` is the library's). A Library (archive.ts, wasi-libc) gives
-   * the members the program needs; a list of sources is compiled whole (the old library, until CTK-018 switches).
-   * null or absent: freestanding (-nostdlib), undefined functions are imports from `env`, `main` is exported
+   * the C library, an archive (archive.ts; libc/library.ts's wasiLibc() is wasi-libc), linked with the program the way
+   * a static linker takes an archive's members (hosted: `__STDC_HOSTED__` is 1, an undefined function is an error, a
+   * program with `main` is a WASI command whose `_start` is the library's). null or absent: freestanding (-nostdlib),
+   * undefined functions are imports from `env`, `main` is exported
    */
-  libc?: Library | SourceFile[] | null;
+  libc?: Library | null;
 }
 
 /** a source file: its path (for #include "…" and positions) and its text */
@@ -105,41 +105,26 @@ function frontEnd(f: SourceFile, opts: CompileOptions, defines: Record<string, s
 }
 
 /**
- * the C library's units after the front end, by path, text and defines: analyzed units are never modified by linking
- * or code generation, so one analysis serves every program a process compiles (a corpus run analyzes the library once)
- */
-const libCache = new Map<string, FrontEnd>();
-
-/**
  * compile translation units into one module, linked as a static linker would (link.ts), with the C library when
  * opts.libc is given. The result's tokens, files, ast and unit are the first unit's; `files` has every file read.
  */
 export function compileProgram(inputs: SourceFile[], opts: CompileOptions = {}): CompileResult {
   if (!inputs.length) throw new CError(null, 'no input files');
   const hosted = !!opts.libc;
-  const lib = opts.libc && !Array.isArray(opts.libc) ? (opts.libc as Library) : null;
+  const lib = opts.libc ?? null;
   const defines = { ...(hosted ? { __STDC_HOSTED__: '1' } : {}), ...lib?.defines, ...opts.defines };
   const users = inputs.map(f => frontEnd(f, opts, defines));
   const parts: LinkInput[] = users.map(u => ({ unit: u.unit, lib: false }));
   const files = new Map<string, string>();
   for (const u of users) for (const [p, t] of u.files) files.set(p, t);
   if (lib) {
-    // the archive's members the program needs
+    // the archive's members the program needs (each analyzed once per process: a unit is never modified by linking
+    // or code generation, so one analysis serves every program a process compiles)
     const main = users.flatMap(u => u.unit.funcs).find(f => f.sym.name === 'main' && f.sym.linkage === 'external')?.sym ?? null;
     for (const i of selectMembers(lib, users.map(u => u.unit), main)) {
       const m = lib.member(i);
       parts.push({ unit: m.unit, lib: true });
       for (const [p, t] of m.files) files.set(p, t);
-    }
-  } else if (hosted) {
-    const hasMain = users.some(u => u.unit.funcs.some(f => f.sym.name === 'main' && f.sym.linkage === 'external'));
-    for (const f of opts.libc as SourceFile[]) {
-      if (/(^|\/)crt1\.c$/.test(f.path) && !hasMain) continue;
-      const key = `${f.path}\0${f.text}\0${JSON.stringify(defines)}\0${(opts.undefs ?? []).join(',')}`;
-      let fe = libCache.get(key);
-      if (!fe) libCache.set(key, (fe = frontEnd(f, opts, defines)));
-      parts.push({ unit: fe.unit, lib: true });
-      for (const [p, t] of fe.files) files.set(p, t);
     }
   }
   const prog = link(parts, { wasiMain: !!lib?.wasiMain });

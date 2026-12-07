@@ -99,7 +99,7 @@ export async function campaign(o: CampaignOptions = {}): Promise<Results> {
   if (o.until === 'fetch') return results;
 
   // build
-  const libc = reference ? await buildRefLibc(join(work, 'ref-libc')) : [];
+  const libc = reference ? await buildRefLibc() : null;
   const built: { p: Project; prog: ReturnType<typeof expand>[number]; res: ProgramResult; dir: string }[] = [];
   for (const { p, r } of projects)
     for (const prog of expand(p.m)) {
@@ -115,7 +115,7 @@ export async function campaign(o: CampaignOptions = {}): Promise<Results> {
         writeFileSync(ctkc.wasm, rt);
         log(`${p.m.name}/${prog.name}: emitted as Wasm ${rt.length} bytes, ${Math.round(performance.now() - t0)} ms`);
       }
-      const ref = reference ? await buildRef(p, prog, join(dir, 'ref.wasm'), join(dir, 'ref-obj'), libc) : null;
+      const ref = libc ? await buildRef(p, prog, join(dir, 'ref.wasm'), join(dir, 'ref-obj'), libc) : null;
       if (ref) log(`${p.m.name}/${prog.name}: reference ${ref.ok ? `${ref.bytes} bytes` : `${ref.class}: ${ref.error}`}`);
       const res: ProgramResult = { program: prog.name, ctkc, ref, runs: [] };
       r.programs.push(res);

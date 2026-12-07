@@ -152,15 +152,22 @@ with the value numbers kept, since the toolkit keeps a value's number through pa
 `npm run build -w apps/workbench` writes `apps/workbench/dist/workbench.html` (and, with `--full`,
 `workbench-full.html` with Freedoom's WAD inside). Inside the one file:
 
-| part | how | size (measured, gzip) |
+| part | how | size: raw → in the page (base64 of gzip -9) |
 |---|---|---|
-| the page script (shell, views, runners, WASI host) | inline `<script>`, allowed by hash | FILLED IN BY THE BUILD (§11) |
-| the compiler worker (ctk-c, toolkit, mid, Wasm backend) | blob, unpacked to a `Blob` URL, `new Worker` | 133 KiB (406 KiB minified) |
-| the native backends (x86-64, AArch64, RV32) | blob, unpacked and loaded by the worker on first use (`importScripts` of a Blob URL), sharing the worker's toolkit and mid (`globalThis.__ctkShared`) | 90 KiB (282 KiB) |
-| ctk-c's C library (wasi-libc's members' files, the headers, the index) | blob, unpacked in the worker | 780 KiB (2.7 MB of text) |
-| the examples | inline in the project list | small |
-| SQLite | blob | ~2.5 MiB |
-| Doom (doomgeneric) | blob | ~420 KiB |
+| the page script (shell, views, runners) | inline `<script>`, allowed by hash | 87 KiB (minified, not packed) |
+| the compiler worker (ctk-c, toolkit, mid, Wasm backend) | blob, unpacked to a `Blob` URL, `new Worker` | 406 KiB → 177 KiB |
+| the native backends (x86-64, AArch64, RV32) | blob, unpacked and loaded by the worker on first use (`importScripts` of a Blob URL), sharing the worker's toolkit and mid (`globalThis.__ctkShared`) | 282 KiB → 120 KiB |
+| the runner worker (apps/c's WASI host) | blob, a `Blob` URL per run | 15 KiB → 7 KiB |
+| ctk-c's C library (wasi-libc's members' files, the headers, the index) | blob, unpacked in the worker | 3,536 KiB (JSON) → 1,040 KiB |
+| the examples | inline in the project index | small |
+| SQLite (amalgamation, shell.c, speedtest1.c, our REPL and VFS) | blob `files-sqlite` | 11,818 KiB → 3,956 KiB |
+| Doom (doomgeneric, 82 files, our platform layer) | blob `files-doom` | 1,803 KiB → 558 KiB |
+| **`workbench.html`** | | **6,015 KiB** |
+| Freedoom's WAD (`workbench-full.html` only) | blob `external-freedoom1.wad` | 28,120 KiB → 13,615 KiB; the full page 19,630 KiB |
+
+Measured by `npm run build -w apps/workbench -- --full` on 2026-12-07 (the build prints these). Base64 costs a third
+over the gzip size; the page could hold the gzip bytes more compactly, but base64 inside an inert `<script>` element is
+the simplest form a `file://` page can read without a fetch.
 
 Sources come from the pinned third-party cache (`$CTK_THIRD_PARTY`, fetched and sha256-checked by apps/c's realworld
 harness), never from the repository. Licences, shown in the about box and each project's info: doomgeneric is GPL-2.0

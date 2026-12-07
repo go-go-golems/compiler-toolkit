@@ -199,3 +199,125 @@ N/A
 ### Technical details
 - The libc pack is 2.7 MB of text because it holds every header of the sysroot (a program may include any) besides the
   files the members read.
+
+## Step 3: The page: runners, the build, the smoke test, the tests; two commits
+
+With the adapter and the shell in place, I wrote ctk-c's page half: the runner worker, the four runners, the page
+script, the About text, the build of `dist/workbench.html` (and `--full`), a static server and a headless-Chromium
+smoke test, then the unit tests of both workspaces and their gate suites. The built page works served and from
+`file://`: hello compiles and runs, the freestanding example's exports answer, SQLite compiles in the page and answers
+a query in its console, Doom compiles and runs frames in a canvas, the x86-64 output loads the native chunk.
+
+The hooks went in as their own commit (579bcaa), then the two workspaces (a606b5a).
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Phases 3–5: the app, the single-file page, its smoke test, tests in both modes, the gate.
+**Inferred user intent:** A page one can open from disk and use for real: compile, inspect, run.
+**Commit (code):** 579bcaa — "CTK-026: observe hooks for pass tracing in ctk-c, mid's optimizer and the backends;
+ctk-c's exports map"; a606b5a — "CTK-026: packages/workbench (the shell, ported from IR Workbench) and apps/workbench
+(ctk-c's workbench page)"
+
+### What I did
+- `apps/workbench/src/run-worker.ts`: runs a module in a worker with apps/c's WASI host (`wasiHost`, `jsImports`,
+  `memFS`, `WasiExit`); modes `command` (`_start`), `exports` (calls "name arg…"), `repl` (`repl_open`, then each line
+  through `repl_buffer`/`repl_exec`). A freestanding module's `env` imports are stubbed to throw if called.
+- `src/runners.ts`: `wasi`, `exports`, `sqlite` (the terminal's prompt; a statement goes when a line ends in `;` or is a
+  dot command), `doom` (doom.js's host ported: `ctk_dg` imports, the palette as ABGR, doomkeys, `requestAnimationFrame`
+  ticks, `window.doom` with frames and a frame hash for tests; the WAD via `ctx.external`).
+- `src/page.ts`, `src/about.ts`: the blobs → built-in projects (each group unpacked once, on first open), `connect()`
+  (a Blob worker, `WorkerClient`, `init` with the packed library and the native chunk), the About text with the
+  licences and a table of the build's blobs.
+- `build/build.ts`, `build/serve.ts` (127.0.0.1 only: the page, the full page, the WAD from the cache), `build/smoke.ts`.
+- `build/cdp.ts`: `Log.enable` (CSP violations come as log entries); Chromium spawned `detached` and killed by process
+  group.
+- Tests: `packages/workbench/test/{project,diff,build,worker}.test.ts` (8), `apps/workbench/test/{trace,libc,build}.test.ts`
+  (16). `tools/gate/suites.ts`: `test/packages/workbench` and `test/apps/workbench` (data: wasi-libc, sqlite-3.54.1,
+  doom-e257a09-freedoom-0.13.0), and the two workspaces allowed in `tools/gate/test/select.test.ts`'s check.
+- READMEs for both workspaces.
+
+### Why
+The smoke test is the acceptance test the brief asks for (served and `file://`; hello, Doom frames, a SQLite query); it
+needs Chromium, so it is not in the gate, while the unit tests (trace changes nothing, the browser library, the page's
+build round trip) are.
+
+### What worked
+- `npm run build -w apps/workbench -- --full`: `workbench.html, 6015 KiB (worker 406 KiB→177 KiB, native 282 KiB→120 KiB,
+  runner 15 KiB→7 KiB, libc 3536 KiB→1040 KiB, files-sqlite 11818 KiB→3956 KiB, files-doom 1803 KiB→558 KiB, page 87 KiB→87 KiB) in 1042 ms`;
+  `workbench-full.html, 19630 KiB (freedoom1.wad 28120 KiB→13615 KiB)`.
+- `node --conditions=ctk-source build/smoke.ts` (laptop, rough timings): all passed, both sessions. Served: hello
+  897 ms / 31 functions and runs ("hello from ctk-c, 2 arguments"), trace 22 steps, x86-64 10,911 lines, freestanding
+  `add(2, 3) = 5`, SQLite 8,352 ms / 1,702 functions and `42|xyz` for `SELECT sum(a), group_concat(b, '')`, Doom
+  4,030 ms / 648 functions and `{"frames":20,"hash":3867676485,"exited":null}`, no console errors; renderer peak RSS
+  1,581 MiB (all of it in one page). `file://`: the same, SQLite 9,122 ms, Doom 5,989 ms (in workbench-full.html), same
+  frame hash; peak 1,136 MiB.
+- Screenshots (not committed): the IR view with a step, the diff of `sqlite3VdbeExec` (8,369 lines) at mid/simplify
+  against the previous change (+68 −203), the CFG with its back edge, Doom's Freedoom title screen beside the
+  `R_DrawColumn` source and Wasm output. The IR view of `sqlite3VdbeExec` renders in 30 ms, its diff in 46 ms (virtual list).
+- Tests: packages/workbench 8/8 and apps/workbench 16/16 in both checks modes (apps/workbench: 30 s off, 67 s on);
+  tools/gate 32/32.
+
+### What didn't work
+- The first CDP try printed its results and then hung (`timeout 120` → exit 124): after `close()`, node still had two
+  sockets open — Chromium's zygote and renderers inherited the stderr pipe and outlived the SIGKILL of the main process.
+  Fixed: spawn `detached`, kill the process group (`process.kill(-pid)`), destroy the pipe.
+- packages/workbench's CSP test failed on my own regex: `The input was expected to not match the regular expression
+  /unsafe-inline'[^;]*script|…/` — it matched `style-src 'unsafe-inline'; img-src … script`. Now
+  `/script-src[^;]*'unsafe-(inline|eval)'/`.
+- tools/gate's suites check: `AssertionError [ERR_ASSERTION]: test/packages/workbench: packages/workbench` — the test's
+  fixed workspace list did not know the new workspaces; added them as the earlier new ones were.
+
+### What I learned
+- Chromium reports CSP violations through the Log domain, not as exceptions: the smoke test enables it, and the
+  console stayed clean.
+- From `file://` there is no fetch of the WAD (opaque origin); the full page carries it, and once loaded either way it
+  is kept in IndexedDB.
+
+### What was tricky to build
+- The SQL console in a non-blocking page: SQLite's shell blocks on stdin, so `sqlite_repl.c` exports `repl_open`,
+  `repl_buffer` and `repl_exec`, and the runner worker stays alive between lines; the terminal sends a statement when a
+  line ends in `;`.
+
+### What warrants a second pair of eyes
+- The full smoke session's renderer peak (1.6 GB) is the sum of SQLite's compile, Doom's compile and the running game in
+  one page; a phone would not manage it, a laptop does.
+- `apps/workbench`'s gate suite reads SQLite's and Doom's sources from `$CTK_THIRD_PARTY` (the build test); the gate
+  checks they are there before the job starts.
+
+### What should be done in the future
+- A precompiled-output cache per project (so Doom runs before it is compiled) and per-unit recompiles; not needed for
+  speed now (§11).
+
+### Code review instructions
+- `npm run build -w apps/workbench -- --full && npm run smoke -w apps/workbench`; open
+  `apps/workbench/dist/workbench.html` from disk, or `node --conditions=ctk-source apps/workbench/build/serve.ts`.
+- `npm test -w packages/workbench -w apps/workbench`.
+
+### Technical details
+- The page's CSP: `default-src 'none'; script-src 'sha256-…' 'wasm-unsafe-eval' blob:; worker-src blob:; style-src
+  'unsafe-inline'; img-src data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'`.
+
+## Step 4: The gate passes; it counts as the final gate
+
+`npm run gate -- affected --base e822d43` on a606b5a passed: 45 jobs on uu and bling, 434,248 passed, 12 min 22 s. Because
+the root lockfile changed (two new workspaces) and the hooks touch packages/mid, packages/backend and apps/c, "affected"
+selected every native suite: `gate full --dry-run` selects the same 40 suites on uu and 5 on bling. The coordinator
+decided (message during the run): "Count it as your final gate if it passes and you don't change mid, backend or
+apps/c/src afterwards. Don't run `gate full` on top of it. … For later changes confined to packages/workbench and
+apps/workbench, run only those two workspaces' tests and the smoke test." So no `gate full` was run.
+
+### Evidence and commits
+- `gate affected: PASS: 45 jobs on uu, bling, 101 records, 434248 passed, 9316 skipped; 12 min 22 s; tree d7487060d9c5
+  (HEAD a606b5a)`; run record `tools/gate/out/runs/workbench-20261207-171337-2148.json`.
+- Among them: `test/packages/workbench: checks-off 8, checks-on 8`, `test/apps/workbench: checks-off 16, checks-on 16
+  (5 min 37 s)`, `test/apps/c: 199/199`, `test/packages/mid: 55/55`, `test/packages/backend: 10/10`, `test/tools/gate: 31`,
+  corpora, realworld (lua, sqlite, zlib), spec on bling, bench, gb.
+- `npm run gate -- full --dry-run`: `uu: 40 suites, bling: 5 suites` — the same selection.
+
+### Noteworthy decisions or failures
+- apps/workbench's suite took 5 min 37 s on uu (97 s on the laptop, both modes): its tests build the C library pack
+  and the page, which share the host with the corpora. `minutes` in suites.ts raised from 2 to 6 so the packer starts it
+  early (tools/gate tests 32/32 after the change). That edit is to tools/gate only, not to mid, backend or apps/c.
+
+### Remaining requirements and next action
+- Commit the docs (design §6 sizes, diary, tasks, changelog) and the suites.ts timing; report to the coordinator.

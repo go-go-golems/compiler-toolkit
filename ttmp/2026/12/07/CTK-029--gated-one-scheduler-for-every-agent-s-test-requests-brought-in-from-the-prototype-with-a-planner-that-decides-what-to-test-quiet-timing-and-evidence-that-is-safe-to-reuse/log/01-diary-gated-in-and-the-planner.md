@@ -98,3 +98,112 @@ N/A
 ### Technical details
 - The zip's layout: `gated/{src,sim,test,examples}`, `package.json` (`@go-go-golems/ctk-gated`, private),
   `tsconfig.json` (includes `src sim test`).
+
+## Step 2: Phase 1, the catalogue from suites.ts and the scenarios on it
+
+The prototype went in unchanged as 5b812c4 (`tools/gated: the gated prototype as received`). Then the catalogue:
+`src/catalogue.ts` builds gated's families from `SUITES`, and `sim/model.ts` lost its hand transcription and reads the
+same catalogue. All 102 expectations of the 23 scenarios hold on it; eleven expectations or stories had to change,
+each for a reason below. Committed as 23aa547.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Phase 1 of the brief: generate the catalogue, keep the scenarios true on it, add
+`test/tools/gated` to the gate.
+**Inferred user intent:** One source for what the checks are, so that the scheduler's simulation argues from the
+repository's real suites rather than a copy that drifts.
+**Commit (code):** 23aa547 — "tools/gated: the catalogue generated from tools/gate/suites.ts; the scenarios on it
+(CTK-029 phase 1)"
+
+### What I did
+- `src/catalogue.ts`: one family per suite; a suite with an `engine` and a `prefix` whose name ends in `/<engine>`
+  (`corpus/torture/native`, `realworld/sqlite/interp`, `libc-test/native`) is the family without the engine and the
+  variant `engine=<engine>`, which is the prototype's naming; every other suite is its own family. Cores, minutes,
+  timeout, architectures, tiers and workspaces are the suite's; `data` becomes `data:<name>`, `specData`
+  `data:spec`; `onRequest` is select.ts's ON_REQUEST engines or `optIn`. Inputs: the suite's workspaces and,
+  transitively, their package.json dependencies (`closure`). `demand()` makes a Demand with the prototype's estimate
+  (15% fixed, at most 8 s).
+- Items: one per suite (the suite's name) until per-item records land. `CatalogueOptions.listers` (by suite pattern,
+  select.ts `matches`) gives a suite its own items; the default registry is `src/items.ts`, empty, which is where
+  phase 3's listers go. A lister returning null keeps the suite coarse; an empty list is an error.
+- Proposed families kept, each with the design section that wants it: `csmith` (§5, Csmith once at `pr`; its items
+  are seeds), `bench/timed` (§5/§6.4, the `timing` event), `corpus/torture-build` (§6.2, build-once ordering),
+  `p4/spec` (§1, the board as an exclusive resource). **Dropped:** `mid/randomized`: no such check exists (the
+  optimizer's random functions are one test inside `packages/mid/test/opt.test.ts`) and the design does not ask for
+  one.
+- `sim/model.ts`: `CAT = new Catalogue({ listers: MODEL_LISTERS, proposedItems })`. The model's items: a workspace's
+  test files as the repository has them; 240 scripts per spec suite (the spec data is not in the repository); for a
+  suite with records, as many items as `suites.ts` expects to pass (bench 169 cells, xz's round trips 24 runs);
+  otherwise one. Trees are versions of workspaces (units were `backend/a64`, `rw/zstd`, … in the prototype). Hosts:
+  uu has every `data:` need, bling the arm64 suites', vv `data:spec` and wasi-libc.
+- `tools/gated/package.json` depends on `@go-go-golems/ctk-gate` (a workspace, not a new dependency; npm install
+  changed only the lockfile's workspace entry). The prototype's tsconfig type-checks the imported tools/gate files
+  under `noUncheckedIndexedAccess` without an error, so it stays as it is.
+- `tools/gate/suites.ts`: `test/tools/gated` (minimum 61, minutes 0.5); `tools/gate/test/select.test.ts`'s list of
+  known workspaces gained `tools/gated`.
+- `npm run report` writes `out/SCENARIOS.md` (ignored), so the generated report never drifts in git.
+- Validation of the commit alone: `git stash push --keep-index --include-untracked`, then `npm test` in tools/gated →
+  `tests 61, pass 61, fail 0`; `npm test` in tools/gate → `tests 32, pass 32, fail 0`; `node sim/run.ts` → `102 of 102
+  expectations hold`.
+
+### Why
+- The variant naming keeps the scenarios' `family('corpus/torture', 'engine=interp')` calls as they were.
+- Coarse items are honest: a runner that reports one record per suite proves one thing.
+
+### What worked
+- 90 of 102 expectations held on the first run on the real catalogue; the rest were transcription numbers.
+
+### What didn't work
+- First run on the catalogue: `90 of 102 expectations hold; 12 do not` (evidence-reuse ×3, partial-overlap ×4,
+  campaign-in-the-gaps, build-once, merge-day ×3). The fixes and their reasons are below.
+- `git stash pop` after the commit: `CONFLICT (content): Merge conflict in tools/gated/sim/scenarios/sharing.ts`; the
+  stashed copy was the pre-fix one, so I took the committed file (`git checkout HEAD -- …`) and restored the full
+  `sim/model.ts` from a copy I had made before splitting the commit.
+
+### What I learned
+- With inputs at workspace granularity, a change to mid, the backends or apps/c reaches most of the ladder, so most
+  pull requests are large. That changes merge-day's numbers (below) and is the strongest argument for phase 6.
+- Under fair queueing the largest request goes last among equals: in merge-day ada's integrate (everything mid
+  reaches) takes 51 min under gated against 32 under today's FIFO, and her pr comes at 80:02 against 59:52.
+
+### What was tricky to build
+- **Expectation changes, each justified:**
+  1. *evidence-reuse:* "301 items" → computed, 261 = 1 test file + 60 c-testsuite programs + 200 torture programs.
+     The feature `gvn-loads` no longer asks for `mid/randomized` (dropped) nor for Csmith at `test` (design §5: no
+     Csmith below `pr`); c-testsuite stands in.
+  2. *partial-overlap:* its seeds are Csmith's (0.9 s each, not 20 ms). The checkpoint moves from 1:00 to 3:00 so
+     that ada's 100-seed test has finished (otherwise its seeds are shared from the running job instead of taken from
+     evidence). bo's request is a `checkpoint`, not a `test`: as a test it outranks ada's running 900-seed job, and the
+     scheduler, correctly, runs its 400 seeds itself rather than wait about 13 minutes for them (the attach rule
+     waits only when that is about as quick).
+  3. *small-change-pr:* "6 test files of apps/query" → computed from the catalogue (still 6).
+  4. *same-work-twice:* "7 test files of tools/gate" → the items of every check that reads tools/gate (now
+     test/tools/gate and test/tools/gated, 12); "one more job" → one more per such check.
+  5. *campaign-in-the-gaps:* failed once with Csmith in ada's test (tests 23 s with the campaign against 19 s
+     without, over the 3 s allowed); fixed by 1, the expectation unchanged.
+  6. *merge-day:* the bug's item was `mid/randomized seed42`, now `corpus/c-testsuite prog7`. "Today the last pull
+     request's verdict comes more than 10 minutes later" → "today's last verdict is later, and at least four of the
+     five pull requests come earlier under gated". Numbers now: last verdict 80:02 against 82:57; core-minutes 880
+     against 1,074; a test's mean wait 0:02 against 1:39. The prototype's 49 against 83 minutes relied on units finer
+     than a workspace (`backend/a64`, `rw/zstd`), which made bo's and dax's pull requests small.
+  7. *build-once:* "3 × 1,644 not run" → the sum of the three torture engines' items.
+  8. *hung*, *nowhere-to-run:* "8 items" → test/apps/gb's test files + 3.
+  9. *slow-not-hung:* "not all 20" → computed (24: 20 native runs and 4 of the reference); the story no longer says
+     "18 runs".
+
+### What warrants a second pair of eyes
+- `familyName`'s rule (engine + prefix + name suffix) against future suites: a suite named outside that pattern is
+  its own family, which is safe but would split a family.
+- Whether the model's "items = expected passes" is a fair stand-in for programs per corpus engine.
+
+### What should be done in the future
+- Phase 3 registers real listers in `src/items.ts`.
+- Phase 6: inputs finer than a workspace; merge-day's margin should come back then.
+
+### Code review instructions
+- `git diff 5b812c4 23aa547 -- tools/gated/sim` for the scenario changes; `tools/gated/src/catalogue.ts`;
+  `tools/gated/test/catalogue.test.ts`.
+- `cd tools/gated && npm test`; `node sim/run.ts`.
+
+### Technical details
+- `catalogue()` builds the repository's catalogue once (readWorkspaces at import of the repository root).

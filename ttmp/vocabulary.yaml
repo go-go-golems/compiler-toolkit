@@ -5,6 +5,12 @@ topics:
       description: Backend services
     - slug: websocket
       description: WebSocket lifecycle & events
+    - slug: tooling
+      description: 'Repository tooling: gates, benches, scripts'
+    - slug: testing
+      description: How changes are tested
+    - slug: ci
+      description: Continuous integration and gates
 docTypes:
     - slug: design-doc
       description: Structured rationale and architecture notes

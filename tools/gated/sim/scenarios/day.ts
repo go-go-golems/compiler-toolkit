@@ -13,7 +13,7 @@ export const mergeDay: Scenario = {
   name: 'merge-day',
   title: 'Five agents, five kinds of work, one day',
   story:
-    'ada works on load forwarding in mid (six iterations, a checkpoint every three, then `integrate` and `pr`); her third and fourth trees have a bug that breaks one randomized seed and 2% of the torture programs. ' +
+    'ada works on load forwarding in mid (six iterations, a checkpoint every three, then `integrate` and `pr`); her third and fourth trees have a bug that breaks one c-testsuite program and 2% of the torture programs. ' +
     'bo works on AArch64 addressing modes, cy on VLAs in the C front end, dax on the zstd rung of the ladder, eve on join ordering in apps/query; each iterates, checkpoints and ends with `pr`. A Csmith campaign of 2,000 seeds waits in the background. ' +
     'Each agent thinks for a while after a verdict and then asks again, so a slow verdict delays everything after it. The same script runs under a model of today\'s gate.',
   run() {
@@ -23,7 +23,7 @@ export const mergeDay: Scenario = {
       const sim = cluster(policy, {
         outcome: (job, item) => {
           if (!buggy.has(job.tree)) return 'pass';
-          if (job.family === 'mid/randomized') return item === 'seed42' ? 'fail' : 'pass';
+          if (job.family === 'corpus/c-testsuite') return item === 'prog7' ? 'fail' : 'pass';
           if (job.family === 'corpus/torture') return hash(item) % 50 === 0 ? 'fail' : 'pass';
           return 'pass';
         },
@@ -49,11 +49,14 @@ export const mergeDay: Scenario = {
     const verdicts = (r: typeof old): string => Object.entries(r.agents).map(([who, a]) => `${who} ${a.tests.map(v => (v.verdict === 'pass' ? '.' : 'F')).join('')}`).join('  ');
     c.expect(Object.values(agents).every(a => pr(a)?.verdict === 'pass'), `all five pull requests pass; the last verdict comes at ${clock(lastPr({ sim, agents, fuzz }))}`);
     c.expect(verdicts({ sim, agents, fuzz }) === verdicts(old), `every test gets the same verdict under both: ${verdicts({ sim, agents, fuzz })}`);
-    c.expect(agents['ada']!.tests[2]!.verdict === 'fail' && agents['ada']!.tests[2]!.failures.some(f => f.item === 'seed42'), `ada's bug shows in her third test, ${clock(took(agents['ada']!.tests[2]!))} after she asked: mid/randomized seed42, and ${agents['ada']!.tests[2]!.failures.filter(f => f.family === 'corpus/torture').length} of the 200 torture programs`);
+    c.expect(agents['ada']!.tests[2]!.verdict === 'fail' && agents['ada']!.tests[2]!.failures.some(f => f.item === 'prog7'), `ada's bug shows in her third test, ${clock(took(agents['ada']!.tests[2]!))} after she asked: c-testsuite prog7, and ${agents['ada']!.tests[2]!.failures.filter(f => f.family === 'corpus/torture').length} of the 200 torture programs`);
     const wait = (r: typeof old): number => mean(tests(r).map(waited));
     const mine = { sim, agents, fuzz };
     c.expect(wait(mine) < 5_000 && wait(old) > 10 * wait(mine), `a test waits ${(wait(mine) / 1000).toFixed(1)} s for a core on average and takes ${clock(mean(tests(mine).map(took)))} in all; today it waits ${clock(wait(old))} and takes ${clock(mean(tests(old).map(took)))}`);
-    c.expect(lastPr(old) > lastPr({ sim, agents, fuzz }) + 10 * 60_000, `today the last pull request's verdict comes at ${clock(lastPr(old))}`);
+    // with inputs declared per workspace (design §6.6 makes them finer), a change to mid, the backends or apps/c reaches
+    // most of the ladder, so four of the five pull requests are large; fair queueing serves the smaller ones first
+    const earlier = Object.keys(agents).filter(who => (pr(agents[who]!)?.finishedAt ?? Infinity) < (pr(old.agents[who]!)?.finishedAt ?? Infinity));
+    c.expect(lastPr(old) > lastPr({ sim, agents, fuzz }) && earlier.length >= 4, `today the last pull request's verdict comes at ${clock(lastPr(old))}; ${earlier.length} of the five come earlier under gated (${earlier.join(', ')})`);
     c.expect(numbers(sim).coreMin < numbers(old.sim).coreMin, `${numbers(sim).coreMin.toFixed(0)} core-minutes of work instead of ${numbers(old.sim).coreMin.toFixed(0)}, the campaign's ${fuzz ? fuzz.items.run : 0} seeds included in both`);
     return {
       sim,

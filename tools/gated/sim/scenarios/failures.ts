@@ -4,7 +4,7 @@
 import type { RequestView } from '../../src/types.ts';
 import { Checks, cluster, proveMain, took } from '../kit.ts';
 import type { Scenario } from '../kit.ts';
-import { HOSTS, MAIN, MIN, ask, edit, request } from '../model.ts';
+import { HOSTS, MAIN, MIN, ask, edit, family, request } from '../model.ts';
 import { clock } from '../report.ts';
 
 export const failFast: Scenario = {
@@ -17,8 +17,8 @@ export const failFast: Scenario = {
     const c = new Checks();
     const sim = cluster({}, { outcome: (job, item) => (job.tree === 'cy.1' && job.family === 'corpus/c-testsuite' && item === 'prog7' ? 'fail' : 'pass') });
     proveMain(sim);
-    const t1 = edit(MAIN, ['c'], 'cy.1');
-    const t2 = edit(t1, ['c'], 'cy.2');
+    const t1 = edit(MAIN, ['apps/c'], 'cy.1');
+    const t2 = edit(t1, ['apps/c'], 'cy.2');
     let bad: RequestView | undefined;
     let good: RequestView | undefined;
     sim.at(0, () => sim.submit(request('cy', 'c-vla', 'test', t1, MAIN, { stopOnFail: true }), v => (bad = v)));
@@ -51,7 +51,7 @@ export const flaky: Scenario = {
       },
     });
     proveMain(sim);
-    const t = edit(MAIN, ['backend/a64'], 'bo.1');
+    const t = edit(MAIN, ['packages/backend'], 'bo.1');
     let first: RequestView | undefined;
     let second: RequestView | undefined;
     sim.at(0, () => sim.submit(request('bo', 'a64-addr', 'pr', t, MAIN, { confirmFailures: true }), v => (first = v)));
@@ -71,18 +71,18 @@ export const slowNotHung: Scenario = {
   title: 'A job that times out under load is given one more, longer run',
   story:
     'suites.ts notes that xz\'s round-trip suite takes 14 minutes on a busy uu and over 20 beside Csmith; its timeout is 45. Here it runs four times slower than declared. ' +
-    'The scheduler stops it at 45 minutes, keeps the 18 runs it had finished, and gives the other two one more job with twice the time.',
+    'The scheduler stops it at 45 minutes, keeps the runs it had finished, and gives the rest one more job with twice the time.',
   run() {
     const c = new Checks();
     const sim = cluster({}, { factor: job => (job.family === 'realworld-rt/xz' && job.attempt === 1 ? 4 : 1) });
     proveMain(sim);
-    const t = edit(MAIN, ['rw/xz'], 'dax.1');
+    const t = edit(MAIN, ['apps/c'], 'dax.1');
     let view: RequestView | undefined;
     sim.at(0, () => sim.submit({ requester: 'dax', task: 'ladder-xz', event: 'checkpoint', tree: t.id, demands: [...ask(t, 'realworld/xz'), ...ask(t, 'realworld-rt/xz')] }, v => (view = v)));
     sim.run();
     const retry = sim.runs.filter(r => r.family === 'realworld-rt/xz')[1];
     c.expect(sim.sched.stats.timeouts === 1 && sim.sched.stats.retries === 1, 'one timeout, one retry');
-    c.expect(!!retry && retry.items === 2, `the retry runs the ${retry?.items} runs the first attempt had not reached, not all 20`);
+    c.expect(!!retry && retry.items === 2, `the retry runs the ${retry?.items} runs the first attempt had not reached, not all ${family('realworld-rt/xz').items.length}`);
     c.expect(view!.verdict === 'pass', `the request passes after ${clock(took(view!))}`);
     const again = cluster({ retryTimeout: false }, { factor: job => (job.family === 'realworld-rt/xz' ? 4 : 1) });
     proveMain(again);
@@ -105,12 +105,12 @@ export const hung: Scenario = {
     const sim = cluster({}, { hangs: job => job.family === 'gb/image-check' });
     proveMain(sim);
     let view: RequestView | undefined;
-    sim.at(0, () => sim.submit(request('eve', 'gb-audio', 'checkpoint', edit(MAIN, ['gb'], 'eve.1')), v => (view = v)));
+    sim.at(0, () => sim.submit(request('eve', 'gb-audio', 'checkpoint', edit(MAIN, ['apps/gb'], 'eve.1')), v => (view = v)));
     sim.run();
     const f = view!.failures;
     c.expect(view!.verdict === 'fail' && f.length === 1 && f[0]!.outcome === 'timeout', `the verdict is fail: ${f[0]?.family} ${f[0]?.outcome} (${f[0]?.note})`);
     c.expect(took(view!) > 45 * MIN && took(view!) < 46 * MIN, `it comes after ${clock(took(view!))}: 15 minutes, then 30`);
-    c.expect(view!.items.run === 8 && sim.runs.filter(r => r.family !== 'gb/image-check').every(r => r.how === 'done' && r.end! < MIN), 'the other three checks passed within the first minute');
+    c.expect(view!.items.run === family('test/apps/gb').items.length + 3 && sim.runs.filter(r => r.family !== 'gb/image-check').every(r => r.how === 'done' && r.end! < MIN), 'the other three checks passed within the first minute');
     return { sim, checks: c.list, notes: ['timeout'] };
   },
 };
@@ -128,7 +128,7 @@ export const hostLost: Scenario = {
     let view: RequestView | undefined;
     let why: string[] = [];
     const id = { v: '' };
-    sim.at(0, () => (id.v = sim.submit(request('ada', 'a64-addr', 'checkpoint', edit(MAIN, ['backend/a64'], 'ada.1'), MAIN, { deadlineMs: 3 * MIN }), v => (view = v))));
+    sim.at(0, () => (id.v = sim.submit(request('ada', 'a64-addr', 'checkpoint', edit(MAIN, ['packages/backend'], 'ada.1'), MAIN, { deadlineMs: 3 * MIN }), v => (view = v))));
     sim.at(150_000, () => sim.loseHost('bling'));
     sim.at(5 * MIN, () => (why = sim.sched.explain(id.v, sim.now)));
     sim.at(8 * MIN, () => sim.returnHost('bling'));
@@ -158,8 +158,8 @@ export const sickHost: Scenario = {
       const sim = cluster({ suspectAfter }, { infra: (_job, host, now) => (host === 'uu' && now < 5 * MIN ? 'ERR_MODULE_NOT_FOUND: node_modules is missing in the copy' : null) }, [HOSTS.uu, HOSTS.vv, HOSTS.bling]);
       proveMain(sim);
       const views: RequestView[] = [];
-      sim.at(0, () => sim.submit(request('ada', 'gvn-loads', 'integrate', edit(MAIN, ['mid'], 'ada.1')), v => views.push(v)));
-      sim.at(5_000, () => sim.submit(request('cy', 'c-vla', 'integrate', edit(MAIN, ['c'], 'cy.1')), v => views.push(v)));
+      sim.at(0, () => sim.submit(request('ada', 'gvn-loads', 'integrate', edit(MAIN, ['packages/mid'], 'ada.1')), v => views.push(v)));
+      sim.at(5_000, () => sim.submit(request('cy', 'c-vla', 'integrate', edit(MAIN, ['apps/c'], 'cy.1')), v => views.push(v)));
       sim.run();
       return { sim, views };
     };
@@ -187,11 +187,11 @@ export const nowhereToRun: Scenario = {
     proveMain(sim);
     let eve: RequestView | undefined;
     let bo: RequestView | undefined;
-    sim.at(0, () => sim.submit(request('eve', 'gb-audio', 'checkpoint', edit(MAIN, ['gb'], 'eve.1')), v => (eve = v)));
-    sim.at(0, () => sim.submit(request('bo', 'a64-addr', 'test', edit(MAIN, ['backend/a64'], 'bo.1')), v => (bo = v)));
+    sim.at(0, () => sim.submit(request('eve', 'gb-audio', 'checkpoint', edit(MAIN, ['apps/gb'], 'eve.1')), v => (eve = v)));
+    sim.at(0, () => sim.submit(request('bo', 'a64-addr', 'test', edit(MAIN, ['packages/backend'], 'bo.1')), v => (bo = v)));
     sim.run();
     c.expect(eve!.verdict === 'incomplete' && eve!.failures.length === 1, `eve's verdict is incomplete, not pass: ${eve!.failures[0]?.family}: ${eve!.failures[0]?.note}`);
-    c.expect(eve!.items.run === 8, 'her other three checks ran and passed');
+    c.expect(eve!.items.run === family('test/apps/gb').items.length + 3, 'her other three checks ran and passed');
     c.expect(bo!.verdict === 'incomplete' && bo!.failures.every(f => f.note === 'no arm64 host') && took(bo!) < 30_000, `bo's is incomplete after ${clock(took(bo!))}: ${bo!.failures.length} items, "${bo!.failures[0]?.note}"; his x86-64 test file ran`);
     return { sim, checks: c.list, notes: ['unrunnable'] };
   },
@@ -209,14 +209,14 @@ export const restart: Scenario = {
       const sim = cluster();
       proveMain(sim);
       const views: Record<string, RequestView> = {};
-      const t = edit(MAIN, ['mid'], 'ada.1');
+      const t = edit(MAIN, ['packages/mid'], 'ada.1');
       sim.at(0, () =>
         sim.submit(request('ada', 'gvn-loads', 'integrate', t), v => {
           views['ada integrate'] = v;
           sim.after(MIN, () => sim.submit(request('ada', 'gvn-loads', 'pr', t), p => (views['ada pr'] = p)));
         }),
       );
-      sim.at(5_000, () => sim.submit(request('cy', 'c-vla', 'integrate', edit(MAIN, ['c'], 'cy.1')), v => (views['cy integrate'] = v)));
+      sim.at(5_000, () => sim.submit(request('cy', 'c-vla', 'integrate', edit(MAIN, ['apps/c'], 'cy.1')), v => (views['cy integrate'] = v)));
       if (restartAt !== null) sim.at(restartAt, () => sim.restartScheduler());
       sim.run();
       return { sim, views };

@@ -9,7 +9,9 @@ families of items, evidence is kept per item, and a request says how urgent it i
 **Here, and tested:**
 
 - `src/scheduler.ts`: the scheduler core. A state machine with no clock and no processes of its own.
-- `sim/`: a simulated cluster with a virtual clock, a model of this repository's suites and hosts, and 23 scenarios.
+- `src/catalogue.ts`: the check families, generated from `tools/gate/suites.ts` (CTK-029 design §6.1).
+- `sim/`: a simulated cluster with a virtual clock, a model of this repository's hosts and items on that catalogue,
+  and 23 scenarios.
 - `src/local.ts`, `src/server.ts`, `src/client.ts`: the same core with a real clock, real processes on one machine,
   and a socket so that a request outlives the client that submitted it.
 
@@ -19,20 +21,23 @@ families of items, evidence is kept per item, and a request says how urgent it i
   the machine it is on. Driving `tools/gate/agent.ts` over ssh is the next step (see "Wiring it in").
 - **No planner.** A request arrives as a list of demands. Deciding which checks a change needs is the gate's job
   (areas, tasks, policy); `sim/model.ts` has a small stand-in for the scenarios.
-- **The model is a model.** Families, cores, minutes and data are transcribed from `tools/gate/suites.ts` and
-  `hosts.ts` at commit 0f36cec. Spec scripts are 240 items per suite; five families are proposed and marked so;
-  `vv` is an imagined second x86-64 machine.
+- **Coarse items.** Until a runner writes per-item records (CTK-029 phase 3), its suite is one item in the catalogue.
+  The model gives the scenarios items through the catalogue's item listers (`src/items.ts` is where the runners'
+  own listers go): a workspace's test files, 240 spec scripts, and as many items as `suites.ts` expects to pass for a
+  suite with records. Inputs are workspaces (their package.json dependencies); finer ones are CTK-029 phase 6. Four
+  families are proposed and marked so, each with the part of the design that wants it; `vv` is an imagined second
+  x86-64 machine.
 - **"Today" is an approximation.** See "The comparison with today's gate".
 
 ## Try it
 
 ```sh
 npm install
-npm test                       # type check, 25 core tests, 23 scenarios, real-process and socket tests
+npm test                       # type check, core tests, the catalogue, every scenario, real-process and socket tests
 npm run scenarios              # every scenario: story, expectations, requests, hosts, timeline
 node sim/run.ts --list
 node sim/run.ts merge-day sick-host
-npm run report                 # writes SCENARIOS.md
+npm run report                 # writes out/SCENARIOS.md
 ```
 
 Node 22.18 or later runs the TypeScript directly. There are no runtime dependencies.
@@ -160,15 +165,16 @@ node src/client.ts --socket /tmp/gated.sock hosts
 | `src/local.ts` | A real clock and real processes on this machine |
 | `src/server.ts`, `src/client.ts` | A unix socket with JSON lines, and its command line |
 | `sim/sim.ts` | The simulated cluster: virtual clock, job behaviour, faults |
-| `sim/model.ts` | This repository's hosts, families, inputs and kinds of feature work |
+| `src/catalogue.ts`, `src/items.ts` | The families, generated from `tools/gate/suites.ts`; where runners' item listers go |
+| `sim/model.ts` | The catalogue with the scenarios' items, this repository's hosts, trees and kinds of feature work |
 | `sim/scenarios/` | The scenarios, by theme |
 | `sim/report.ts`, `sim/run.ts` | Tables, timelines, numbers; the runner |
 | `test/` | The core by hand-cranked clock; every scenario; real processes; the socket |
 
 ## Wiring it in
 
-1. **Generate the catalogue.** Replace `sim/model.ts`'s transcription with families built from `SUITES`, and give
-   each runner an items argument and per-item records (`ctk-records/2`).
+1. **Per-item records.** The catalogue is generated from `SUITES` (done); each runner still needs an items argument
+   and per-item records (`ctk-records/2`), with a lister in `src/items.ts`.
 2. **A remote executor.** `tools/gate/agent.ts` already takes a JSON plan on stdin and reports JSON lines. It needs
    one job per plan entry with the items file and streamed item results; `reap.ts` covers what a killed agent leaves.
 3. **Enforced inputs.** Sharing and evidence are as sound as the input fingerprints. The set-aside

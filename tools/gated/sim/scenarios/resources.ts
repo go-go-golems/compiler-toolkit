@@ -20,11 +20,11 @@ export const exclusive: Scenario = {
     const views: Record<string, RequestView> = {};
     let why: string[] = [];
     const ids: Record<string, string> = {};
-    sim.at(0, () => sim.submit(request('dax', 'pass-api', 'pr', edit(MAIN, ['toolkit'], 'dax.1')), v => (views['dax'] = v)));
+    sim.at(0, () => sim.submit(request('dax', 'pass-api', 'pr', edit(MAIN, ['packages/toolkit'], 'dax.1')), v => (views['dax'] = v)));
     for (const [who, at] of [['gus', 0], ['hal', 10_000]] as const)
-      sim.at(at, () => (ids[who] = sim.submit(request(who, 'rv32-sched', 'checkpoint', edit(MAIN, ['backend/rv32'], `${who}.1`)), v => (views[who] = v))));
+      sim.at(at, () => (ids[who] = sim.submit(request(who, 'rv32-sched', 'checkpoint', edit(MAIN, ['packages/backend'], `${who}.1`)), v => (views[who] = v))));
     for (const [who, at] of [['ivy', 0], ['jon', 5_000]] as const) {
-      const t = edit(MAIN, ['bench'], `${who}.1`);
+      const t = edit(MAIN, ['tools/bench'], `${who}.1`);
       sim.at(at, () => sim.submit({ requester: who, task: 'timing', event: 'timing', tree: t.id, demands: ask(t, 'bench/timed', { arch: 'x64' }) }, v => (views[who] = v)));
     }
     sim.at(MIN, () => (why = sim.sched.explain(ids['hal']!, sim.now)));
@@ -54,8 +54,8 @@ export const secondHost: Scenario = {
       const sim = cluster();
       proveMain(sim);
       const views: RequestView[] = [];
-      sim.at(0, () => sim.submit(request('ada', 'gvn-loads', 'integrate', edit(MAIN, ['mid'], 'ada.1')), v => views.push(v)));
-      sim.at(5_000, () => sim.submit(request('cy', 'c-vla', 'integrate', edit(MAIN, ['c'], 'cy.1')), v => views.push(v)));
+      sim.at(0, () => sim.submit(request('ada', 'gvn-loads', 'integrate', edit(MAIN, ['packages/mid'], 'ada.1')), v => views.push(v)));
+      sim.at(5_000, () => sim.submit(request('cy', 'c-vla', 'integrate', edit(MAIN, ['apps/c'], 'cy.1')), v => views.push(v)));
       if (join) sim.at(3 * MIN, () => sim.addHost(HOSTS.vv));
       sim.run();
       return { sim, views };
@@ -84,7 +84,7 @@ export const buildOnce: Scenario = {
     const script = (broken: boolean) => {
       const sim = cluster({}, { outcome: (job, item) => (broken && job.family === 'corpus/torture-build' && ['prog3', 'prog40', 'prog41'].includes(item) ? 'fail' : 'pass') });
       proveMain(sim);
-      const t = edit(MAIN, ['c'], 'cy.1');
+      const t = edit(MAIN, ['apps/c'], 'cy.1');
       let view: RequestView | undefined;
       const engines = ['native', 'interp', 'rv32emu'].flatMap(e => ask(t, 'corpus/torture', { variant: `engine=${e}`, after: ['build'] }));
       sim.at(0, () => sim.submit({ requester: 'cy', task: 'c-vla', event: 'checkpoint', tree: t.id, demands: [...ask(t, 'corpus/torture-build', { label: 'build' }), ...engines] }, v => (view = v)));
@@ -99,7 +99,7 @@ export const buildOnce: Scenario = {
     c.expect(view.verdict === 'pass', `the request passes after ${clock(took(view))}`);
     c.expect(bad.sim.runs.length === 1, 'when the build fails, no engine job runs');
     const f = bad.view.failures;
-    c.expect(bad.view.verdict === 'fail' && f.filter(x => x.outcome === 'fail').length === 3 && f.filter(x => x.outcome === 'not-run').length === 3 * 1644, `the verdict is fail after ${clock(took(bad.view))}: 3 programs failed to compile, ${f.filter(x => x.outcome === 'not-run').length} runs are reported as not run ("${f.find(x => x.outcome === 'not-run')?.note}")`);
+    c.expect(bad.view.verdict === 'fail' && f.filter(x => x.outcome === 'fail').length === 3 && f.filter(x => x.outcome === 'not-run').length === ['native', 'interp', 'rv32emu'].reduce((n, e) => n + family('corpus/torture', `engine=${e}`).items.length, 0), `the verdict is fail after ${clock(took(bad.view))}: 3 programs failed to compile, ${f.filter(x => x.outcome === 'not-run').length} runs are reported as not run ("${f.find(x => x.outcome === 'not-run')?.note}")`);
     return { sim, checks: c.list };
   },
 };

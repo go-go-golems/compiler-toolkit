@@ -20,8 +20,8 @@ export const waitingOnAnAnswer: Scenario = {
       const sim = cluster(policy);
       proveMain(sim);
       const views: Record<string, RequestView> = {};
-      sim.at(0, () => sim.submit(request('dax', 'pass-api', 'pr', edit(MAIN, ['toolkit'], 'dax.1')), v => (views['dax'] = v)));
-      sim.at(20_000, () => sim.submit(request('fay', 'c-vla', 'integrate', edit(MAIN, ['c'], 'fay.1')), v => (views['fay'] = v)));
+      sim.at(0, () => sim.submit(request('dax', 'pass-api', 'pr', edit(MAIN, ['packages/toolkit'], 'dax.1')), v => (views['dax'] = v)));
+      sim.at(20_000, () => sim.submit(request('fay', 'c-vla', 'integrate', edit(MAIN, ['apps/c'], 'fay.1')), v => (views['fay'] = v)));
       const eve = loop(sim, 'eve', 'query-joins', { start: 60_000, iterations: 12, thinkMs: 40_000 });
       sim.run();
       return { sim, views, eve };
@@ -51,7 +51,7 @@ export const wideJob: Scenario = {
     const script = (backfill: boolean) => {
       const sim = cluster({ backfill });
       proveMain(sim);
-      const t = edit(MAIN, ['c'], 'gil.1');
+      const t = edit(MAIN, ['apps/c'], 'gil.1');
       let wide: RequestView | undefined;
       let fuzz: RequestView | undefined;
       sim.at(0, () => sim.submit({ requester: 'fuzz', task: 'csmith', event: 'campaign', tree: t.id, demands: ask(t, 'csmith', { maxItems: 50 }) }, v => (fuzz = v)));
@@ -81,7 +81,7 @@ export const armBottleneck: Scenario = {
     const sim = cluster();
     proveMain(sim);
     let cp: RequestView | undefined;
-    sim.at(0, () => sim.submit(request('ada', 'a64-addr', 'checkpoint', edit(MAIN, ['backend/a64'], 'ada.1')), v => (cp = v)));
+    sim.at(0, () => sim.submit(request('ada', 'a64-addr', 'checkpoint', edit(MAIN, ['packages/backend'], 'ada.1')), v => (cp = v)));
     const bo = loop(sim, 'bo', 'a64-addr', { start: 5_000, iterations: 10, thinkMs: 15_000 });
     const cy = loop(sim, 'cy', 'a64-addr', { start: 8_000, iterations: 10, thinkMs: 15_000 });
     sim.run();
@@ -109,9 +109,9 @@ export const sweepYields: Scenario = {
       proveMain(sim);
       let test: RequestView | undefined;
       let sweep: RequestView | undefined;
-      const t = edit(MAIN, ['mid'], 'ada.1');
+      const t = edit(MAIN, ['packages/mid'], 'ada.1');
       sim.at(0, () => sim.submit({ requester: 'ada', task: 'gvn-loads', event: 'sweep', tree: t.id, demands: affected(t, MAIN, { preemptible: true }) }, v => (sweep = v)));
-      sim.at(4 * MIN, () => sim.submit(request('bo', 'query-joins', 'test', edit(MAIN, ['query'], 'bo.1')), v => (test = v)));
+      sim.at(4 * MIN, () => sim.submit(request('bo', 'query-joins', 'test', edit(MAIN, ['apps/query'], 'bo.1')), v => (test = v)));
       sim.run();
       return { sim, test: test!, sweep: sweep! };
     };
@@ -170,7 +170,7 @@ export const noClassStarves: Scenario = {
     const script = (agingMs: number) => {
       const sim = cluster({ agingMs });
       proveMain(sim);
-      for (const [who, feature, unit] of [['ada', 'gvn-loads', 'mid'], ['cy', 'c-vla', 'c'], ['dax', 'pass-api', 'toolkit']] as const) {
+      for (const [who, feature, unit] of [['ada', 'gvn-loads', 'packages/mid'], ['cy', 'c-vla', 'apps/c'], ['dax', 'pass-api', 'packages/toolkit']] as const) {
         let n = 0;
         const again = (): void => {
           if (sim.now > 40 * MIN) return;

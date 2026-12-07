@@ -12,11 +12,14 @@
     "check": "tsc -p tsconfig.json",
     "test": "npm run check && node --test test/*.test.ts",
     "scenarios": "node sim/run.ts",
-    "report": "node sim/run.ts --md SCENARIOS.md",
+    "report": "mkdir -p out && node sim/run.ts --md out/SCENARIOS.md",
     "serve": "node src/server.ts"
   },
   "devDependencies": {
     "@types/node": "24.19.4",
     "typescript": "7.0.2"
+  },
+  "dependencies": {
+    "@go-go-golems/ctk-gate": "0.1.0"
   }
 }

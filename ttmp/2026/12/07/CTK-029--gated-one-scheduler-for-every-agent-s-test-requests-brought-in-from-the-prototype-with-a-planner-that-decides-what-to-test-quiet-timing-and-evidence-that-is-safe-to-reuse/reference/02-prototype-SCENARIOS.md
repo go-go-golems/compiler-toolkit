@@ -1,3 +1,22 @@
+---
+Title: "The gated prototype's scenario report (as received)"
+Ticket: CTK-029
+Status: active
+Topics:
+    - tooling
+    - testing
+    - ci
+DocType: reference
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: "A copy of the prototype's own document, unchanged below this header (from ~/Downloads, 2026-12-07)"
+LastUpdated: 2026-12-07T17:30:00-05:00
+WhatFor: ""
+WhenToUse: ""
+---
+
 # gated: the scenarios
 
 Written by `node sim/run.ts --md`. Times are minutes:seconds on the simulated clock. In a timeline, `.` is a request waiting and `#` a request with at least one job running; the host rows show how many of a host's cores were busy.

@@ -26,6 +26,30 @@ export const DESC_SYMBOL = 'ctkw_module_desc';
 export const funcSymbol = (i: number): string => `__ctkw_f${i}`;
 export const arraySymbol = (i: number): string => `__ctkw_a${i}`;
 
+/**
+ * The symbols a profiler or debugger names a function by (CTK-028): each defined function's name from the module's
+ * name section (ctk-c: its C name) as a local alias of funcSymbol(i), with an ELF type and size, so that perf, callgrind
+ * and gdb show `R_DrawColumn` rather than `__ctkw_f412`. A name the module's C entry points or the runtime use, a
+ * duplicate, or one that is not an assembler identifier gets no alias. `type` is the target's `.type` form.
+ */
+export function nameSymbols(m: WasmModule, cExports: boolean, type: string): (i: number) => { pre: string[]; post: string[] } {
+  const taken = new Set<string>(cExports ? m.exports.filter(e => e.kind === 'func').map(e => e.name) : []);
+  const alias = new Map<number, string>();
+  for (const [i, n] of [...m.names].sort((a, b) => a[0] - b[0])) {
+    if (!/^[A-Za-z_][A-Za-z0-9_.]*$/.test(n) || /^(__ctkw|ctkw_)/.test(n) || taken.has(n)) continue;
+    taken.add(n);
+    alias.set(i, n);
+  }
+  return i => {
+    const sym = funcSymbol(i);
+    const a = alias.get(i);
+    return {
+      pre: [`  .type ${sym}, ${type}`, ...(a ? [`  .type ${a}, ${type}`, `  .set ${a}, ${sym}`] : [])],
+      post: [`  .size ${sym}, . - ${sym}`, ...(a ? [`  .size ${a}, . - ${sym}`] : [])],
+    };
+  };
+}
+
 export interface EmitOptions {
   features: Features;
   /** SysV symbols for exported functions whose names are C identifiers (register arguments, at most one result) */
@@ -184,6 +208,7 @@ export function emitModule(m: WasmModule, x64: Module<any>, layout: Layout, opts
   const nIF = importCount(m, 'func');
   const fts = funcTypes(m);
   const stats: FunctionStats[] = [];
+  const named = nameSymbols(m, !!opts.cExports, '@function');
   text.push('  .intel_syntax noprefix', '  .text', `__ctkw_text_start:`);
   m.funcs.forEach((_, j) => {
     const i = nIF + j;
@@ -197,7 +222,8 @@ export function emitModule(m: WasmModule, x64: Module<any>, layout: Layout, opts
     const alloc = allocate(f, targetOf(pinMemsize, wide));
     const { slots } = coalesceSlots(f, alloc.slots);
     stats.push({ name: f.name, values: n, alloc, slots });
-    text.push(...emitFunction(f, funcSymbol(i), slots, ctx, wide ? { pinMemsize, wide } : { pinMemsize }).lines);
+    const { pre, post } = named(i);
+    text.push(...pre, ...emitFunction(f, funcSymbol(i), slots, ctx, wide ? { pinMemsize, wide } : { pinMemsize }).lines, ...post);
   });
 
   // array entries of exported functions, and the C symbols

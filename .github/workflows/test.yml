@@ -24,6 +24,8 @@ jobs:
         run: npm ci
       - name: The WebAssembly spec suite's test data that apps/wasm tests against (a pinned download, checked by sha256)
         run: npm run spec:fetch -w apps/wasm
+      - name: The C library's pinned sources that ctk-c builds wasi-libc from, and libc-test (pinned downloads, checked by sha256)
+        run: npm run libc:fetch -w apps/c
       - name: Tests of every workspace (the toolkit's type check, then its tests on the sources, checks off and on)
         run: npm test
       - name: The toolkit built (dist/), its declarations type-checked by the tests, the tests run on it

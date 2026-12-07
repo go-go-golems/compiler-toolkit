@@ -7,7 +7,7 @@
 
 import { WASM2, boundsChecks, checkOpt, duplicateReturns, legalizeMid, unrollLoops, vectorizeLoops } from '@go-go-golems/ctk-mid';
 import type { Features, MidIR, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
-import type { Module, ModuleOf } from '@go-go-golems/compiler-toolkit';
+import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { layout } from './abi.ts';
 import { stopwatch } from './common/stopwatch.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
@@ -17,6 +17,9 @@ import { emitModule, funcSymbol } from './x64/module.ts';
 import type { FunctionStats } from './x64/module.ts';
 import { makeSelect as makeSelectA64 } from './a64/select.ts';
 import { emitModule as emitModuleA64 } from './a64/module.ts';
+
+/** small return blocks once per incoming edge (mid's duplicateReturns), as a module pass */
+const retdup = tk.pass('retdup').module(m => duplicateReturns(m));
 
 /** the native targets: x86-64 (System V) and AArch64 (AAPCS64), both Linux */
 export type NativeTarget = 'x64' | 'a64';
@@ -38,12 +41,6 @@ export interface CompileOptions {
   verify?: boolean;
   /** the target (default x64) */
   target?: NativeTarget;
-  /**
-   * called after each stage with the module it produced (mid after legalize, hoist, vectorize, unroll, retdup and
-   * checks; the machine IR after select), for tools that watch the backend (the compiler workbench). It must not change
-   * the module; the output is the same with it or without it.
-   */
-  observe?: (stage: string, ir: Module<any>) => void;
 }
 
 export interface Compiled {
@@ -54,14 +51,14 @@ export interface Compiled {
   times: Record<string, number>;
 }
 
-/** a module of mid (`m` describes everything around its code: types, imports, globals, memory, data, exports) */
+/**
+ * a module of mid (`m` describes everything around its code: types, imports, globals, memory, data, exports). Each step
+ * is a toolkit pass, lowering or stage (retdup, the emitter), so the toolkit's instruments (tk.instrument) see them all.
+ */
 export function compileMid(m: WasmModule, ir: ModuleOf<MidIR>, opts: CompileOptions = {}, times: Record<string, number> = {}): Compiled {
   const features = opts.features ?? WASM2;
   const timer = stopwatch(times);
-  const lap = (stage: string, mod: Module<any> = ir) => {
-    timer(stage);
-    opts.observe?.(stage, mod);
-  };
+  const lap = (stage: string) => timer(stage);
   const verify = () => void (opts.verify && ir.apply(tk.std.verifySSA));
   verify();
   ir.apply(legalizeMid);
@@ -82,7 +79,7 @@ export function compileMid(m: WasmModule, ir: ModuleOf<MidIR>, opts: CompileOpti
     // small return blocks once per incoming edge, so that a path without calls can return without the frame (x86-64's
     // shrink-wrapping, x64/shrink.ts; RV32's prepare.ts runs the same pass)
     if (opts.target !== 'a64') {
-      duplicateReturns(ir);
+      ir.apply(retdup);
       verify();
       lap('retdup');
     }
@@ -101,8 +98,8 @@ export function compileMid(m: WasmModule, ir: ModuleOf<MidIR>, opts: CompileOpti
   const sel = (a64 ? makeSelectA64 : makeSelect)({ meta: ir.meta as ModuleMeta, layout: lay, sym: funcSymbol, fold: opts.opt !== false });
   const mir = sel.run(ir);
   if (opts.verify) mir.apply(tk.std.verifySSA);
-  lap('select', mir);
-  const { asm, stats } = (a64 ? emitModuleA64 : emitModule)(m, mir, lay, { features, cExports: opts.cExports, initSymbol: opts.initSymbol, name: opts.name });
+  lap('select');
+  const { asm, stats } = tk.stage('allocate+emit', () => (a64 ? emitModuleA64 : emitModule)(m, mir, lay, { features, cExports: opts.cExports, initSymbol: opts.initSymbol, name: opts.name }), mir);
   timer('allocate+emit');
   return { asm, module: m, stats, times };
 }

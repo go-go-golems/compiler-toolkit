@@ -42,7 +42,7 @@ them; replace `optimizeSkip`/`optimizeFunctions`/`observe` with instruments (no 
 instrumentation; measure that it costs nothing unused. Commit, don't push.
 **Inferred user intent:** Make observing, timing, verifying and bisecting passes a toolkit feature every compiler gets,
 instead of callbacks threaded by hand, and make lineage name the pass that made each value.
-**Commit (code):** see Step 2 (the toolkit commit).
+**Commit (code):** 2591d78 — "CTK-027: tk.instrument, tk.stage, tk.ifChanged and the built-in instruments in the toolkit"
 
 ### What I did
 - `npm install` in the worktree (no node_modules; exit 0).
@@ -114,3 +114,107 @@ instead of callbacks threaded by hand, and make lineage name the pass that made 
 ### Technical details
 - Event: `{ name, kind: 'pass'|'rules'|'module'|'lowering'|'stage', target, depth, parent }`, completed for `after`
   with `{ changed, ms, self, result }`.
+
+## Step 2: mid's optimizer, ctk-c, the backends and the workbench on instrumentation
+
+With the toolkit half committed (2591d78), the users moved over, replacing the ad-hoc hooks directly (AGENTS.md
+"Refactors": no shims). mid's `optimizeMid` is now a pipeline of toolkit passes (`tk.pass(name).run(…)`, the
+conditional reruns as `tk.ifChanged`), so each change is credited to its pass; ctk-c's front-end stages, link and lowering
+run under `tk.stage`, the dead-function removal and gc-roots as module passes; the backends' non-pass steps are stages
+or passes; and the workbench's tracer is a pair of instruments (`tk.instruments.trace` plus a self-time aggregator).
+`OptOptions.skip/functions/observe`, `CompileOptions.optimizeSkip/optimizeFunctions/observe`, `CompileObserver`, and
+the backends' `observe` options are gone.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Steps 2–3 of the brief: mid and ctk-c as toolkit passes with provenance, then replace the
+observe options; keep the workbench's trace, diff, lineage and smoke test working.
+**Inferred user intent:** One mechanism instead of three, and a lineage view that names passes.
+**Commit (code):** see the commit after this entry ("CTK-027: mid, ctk-c, the backends and the workbench on the toolkit's instruments").
+
+### What I did
+- `packages/mid/src/opt/pipeline.ts`: the passes as `tk.pass` values inside `optimizeMid` (they read `opts` when they
+  run, since `opts.globals` is set after inlining); `cleanup = seq(simplify, ifChanged(tre, simplify))` runs inside
+  `inline` (a module pass) on each caller; `perFunction = seq(gvn, ifChanged(licm, gvn), ifChanged(idiom, simplify),
+  ifChanged(promote, seq(simplify, gvn)), ifChanged(unswitch, seq(simplify, gvn)), ifChanged(sr, gvn), simplify)` on
+  each function in module order, as before. With `inline` skipped, each function still gets `cleanup` (as the old
+  `skip: ['inline']` did): a flag set by inline's body tells. `OptOptions.skip`, `.functions`, `.observe` deleted;
+  opt.test.ts's two `skip: ['inline']` cases use `tk.instrument(tk.instruments.skip(['inline']), …)`.
+- A new mid test, "provenance: optimizeMid's changes name their passes": a loop calling a small callee, optimized; the
+  module log of `f` names inline, simplify, gvn and licm and never `user`; a value's history has `licm: moved to entry`.
+- apps/c `src/index.ts`: `tk.stage` for preprocess, parse, analyze, libc, link, lower (the stage returns the program's
+  module, so a trace sees the functions after `lower`); `tk.pass('dead').module(…)`, `tk.pass('gcroots').module(…)`.
+  `optimizerBisection(env)` now returns instruments: `CTK_OPT_SKIP` → skip, `CTK_OPT_FUNCS` → only, and a new
+  `CTK_OPT_FUEL` → fuel. Its callers (cli.ts, realworld/build.ts, corpus/corpus.ts) compile under
+  `tk.instrument(optimizerBisection(process.env), …)`. The CLI got `--time-passes` (report on stderr) and
+  `--verify-each` (verifySSA + verifyMid after each changing step). docs/internals.md says so.
+- packages/backend: `observe` removed from `compileMid`, `compileRv32Mid` and `emitModule`/`emitFunction`;
+  `duplicateReturns` and RV32's `inlineCalls` run as module passes (`retdup`, `inline`); the RV32 legalization and
+  both emitters run as stages (`legalize`, `allocate+emit`); the Wasm emitter's `prepare`, `reducible`, `split-edges`
+  are stages on each function. The selections already were lowerings (`select-x64`, `select-a64`, `select-rv32`).
+- apps/workbench `src/ctk.ts`: `Tracer(names, group, irOf)` gives `instruments()`: a timing instrument (self time per
+  step, by group) and `tk.instruments.trace({ fns, print: printFunction, same: by text })`; `result()` maps the trace's
+  steps to the page's `FnStep`s. Progress comes from a third instrument (`analyze`, `libc`, `link`, `lower`, `dead`).
+  The selected machine IR for the lineage comes from the lowering's `after` (`e.result`). The trace test's backend
+  stage is now `select-rv32` (the lowering's own name) instead of `select`.
+- Task 7: Typed (`passes/pass.ts` wraps its passes as `tk.pass`), Q1 (rules and strategies as `tk.pass`, a `tk.graph`)
+  and Tix (`tk.pass`, rules, `tk.seq`) already run as toolkit passes: instrumentation reaches them with no change.
+
+### Why
+- Keeping the per-function loop in module order (not `perFunction.applyTo(module)`, which would run gvn on every
+  function before licm on any) keeps the pipeline exactly as it was, which is why the output is identical.
+- The workbench's old tracer timed the gap between observe calls; self time per step is what the instruments give and
+  it adds up to the whole.
+
+### What worked
+- `npm test` in packages/mid: `ℹ tests 56 … pass 56 … fail 0` (both modes). packages/backend: check, then
+  `node --conditions=ctk-source --test --test-concurrency=2 test/*.test.ts`: `tests 10, pass 10, fail 0`. apps/c:
+  `tsc` clean; compile, programs and gcroots tests: `tests 46, pass 46, fail 0`. apps/workbench: trace.test.ts
+  `pass 9, fail 0`; `npm run build -- --full` then `node --conditions=ctk-source build/smoke.ts --skip sqlite,doom`:
+  `smoke: all passed` (served and file://; "the trace has 26 steps").
+- Same output: `scripts/03-compile-time-and-hash.ts sqlite doom` before (at 2591d78) and after: the Wasm hashes are
+  identical (speedtest1 a36acc850db664e0, sqltest 4655a56701374b2c, doom 52718ef74528869b), and the mid text is
+  identical once two process-global name counters are normalized (below).
+- Provenance, `scripts/01-provenance-histogram.ts`: before `20 created by build, 15 created by user, 6 user: …`;
+  after `20 created by lower, 14 created by inline, 4 simplify: …, 2 inline: …, 1 created by simplify` (no `user`, no
+  `build`). E.g. `%18 = i32.const 0`: before `created by user; user: moved to entry`, after `created by inline;
+  simplify: moved to entry`. The workbench's lineage (`scripts/04-workbench-lineage.ts loops main`): `created by
+  lower`, `created by simplify`, `lower: moved to loop1` — before, every line said `created by build`.
+- `ctk-c /tmp/ctk027-t.c --time-passes --verify-each` prints the table (libc 441 ms, link 25, lower 25, simplify 13 in 14
+  runs, inline 5.1 self / 18.3 total, …); `CTK_OPT_SKIP=inline,gvn … --run` exits 29 as without.
+
+### What didn't work
+- The mid text hashes differed (`mid 46634aac30442afd` → `d55e65fb22fe755b` for speedtest1) though the Wasm did not. A
+  diff of the JSON showed only names: global symbols' suffixes (`stderr.42915` vs `stderr.269107`, sema's process-global
+  `symIds`) and, in sqltest, tre's peeled block names (`then1.p17` vs `then1.p7`, tre.ts's module-level `peeled`
+  counter). Both count what the process compiled before (my baseline ran 3 rounds per program, the check 1), not
+  this change. With both normalized the three programs' mid is identical. The script now normalizes the symbol suffixes.
+- My first probe of sum_squares' lineage failed: `Error: sum_squares is not in the mid IR` — it is inlined everywhere
+  and removed by `dead` (its last trace step); `main` has the lineage to show.
+
+### What I learned
+- The trace's attribution works for the inliner: `mid/inline*` is a step of `main` before `mid/simplify*`, the cleanup
+  inline runs inside itself.
+
+### What was tricky to build
+- ctk-c's `lower` returns a `Lowered` (module description + IR), not a module; the stage returns `program.ir` (the
+  program is assigned in the closure) so instruments see the module the stage made.
+
+### What warrants a second pair of eyes
+- `only([lo, hi])` now restricts every function pass, including the cleanup inside inline, where `CTK_OPT_FUNCS` used
+  to restrict only the per-function passes. It is still a bisection of the functions, just a stricter one.
+- The workbench's stage names for the backends are now the passes' own (`legalize-mid`, `hoist-constants`, …,
+  `select-x64`) rather than the hand-picked ones of the observe calls.
+
+### What should be done in the future
+- tre's `peeled` and sema's `symIds` make names depend on what a process compiled before; harmless for correctness, but
+  output hashes across processes need normalizing until they are per-module.
+
+### Code review instructions
+- `packages/mid/src/opt/pipeline.ts` (the pipeline), `apps/c/src/index.ts` (stages, `optimizerBisection`),
+  `apps/workbench/src/ctk.ts` (`Tracer`). Run `npm test -w packages/mid`, `node --conditions=ctk-source --stack-size=4000
+  --test apps/workbench/test/trace.test.ts`.
+
+### Technical details
+- Hash runs: /tmp/ctk027-base-time.txt (before), /tmp/ctk027-after-hash.txt (after); mid files in /tmp/ctk027-IVXFNf and
+  /tmp/ctk027-RxAxUB.

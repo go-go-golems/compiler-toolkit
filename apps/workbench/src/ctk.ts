@@ -1,15 +1,16 @@
 // ctk.ts — ctk-c's adapter for the workbench (the compiler half, in the worker): compile a project with ctk-c against
-// the packed C library, watching every stage through the compiler's observe hooks (apps/c's compileProgram, mid's
-// optimizeMid, ctk-backend's emitters); outputs per target (Wasm, which the page runs, and x86-64, AArch64 and RV32
-// assembly to read); the lineage of a value through the toolkit's provenance. Node-free.
+// the packed C library, watching every step through the toolkit's instruments (tk.instrument: ctk-c's stages, mid's
+// optimizer passes, the backends' passes, lowerings and stages); outputs per target (Wasm, which the page runs, and
+// x86-64, AArch64 and RV32 assembly to read); the lineage of a value through the toolkit's provenance. Node-free.
 //
-// The trace keeps, for the functions the project names (all of them for a small program), the IR after every stage
-// that changed them, printed by printFunction (below). Watching changes nothing: the output is the same with a trace
-// or without one (test/trace.test.ts).
+// The trace keeps, for the functions the project names (all of them for a small program), the IR after every step
+// that changed them (tk.instruments.trace), printed by printFunction (below), and each step's time. Watching changes
+// nothing: the output is the same with a trace or without one (test/trace.test.ts).
 
 import { CError, compileProgram } from '@go-go-golems/ctk-c';
-import type { CompileObserver, MidProgram, SourceFile } from '@go-go-golems/ctk-c';
-import type { Fn, Module } from '@go-go-golems/compiler-toolkit';
+import type { MidProgram, SourceFile } from '@go-go-golems/ctk-c';
+import { tk } from '@go-go-golems/compiler-toolkit';
+import type { Fn, Instrument, Module, TraceInstrument } from '@go-go-golems/compiler-toolkit';
 import { emitModule, encode, instrText } from '@go-go-golems/ctk-backend/wasm';
 import type { EmittedWasm } from '@go-go-golems/ctk-backend/wasm';
 import type { WasmModule } from '@go-go-golems/ctk-mid';
@@ -25,8 +26,8 @@ export const TRACE_ALL_MAX = 400;
 
 /** the native backends, loaded when their output is first asked for (a separate chunk in the page) */
 export interface NativeBackends {
-  compileMid(m: WasmModule, ir: any, opts: { target: 'x64' | 'a64'; observe?: (stage: string, ir: Module<any>) => void }): { asm: string };
-  compileRv32(m: WasmModule, ir: any, opts: { observe?: (stage: string, ir: Module<any>) => void }): { asm: string; image: Uint8Array };
+  compileMid(m: WasmModule, ir: any, opts: { target: 'x64' | 'a64' }): { asm: string };
+  compileRv32(m: WasmModule, ir: any, opts: {}): { asm: string; image: Uint8Array };
 }
 
 export const TARGETS: TargetInfo[] = [
@@ -60,76 +61,63 @@ const snapshotText = (s: IRSnapshot): string => s.lines.map(l => l.text).join('\
 
 // ------------------------------------------------------------------ the tracer
 
-/** records the stages of a compile and the traced functions' IR after each */
+/** where a step of ctk-c's compile belongs: its front end, the link, the lowering, or mid (the optimizer) */
+export const compileGroup = (step: string): string =>
+  step === 'preprocess' || step === 'parse' || step === 'analyze' ? 'front' : step === 'libc' || step === 'link' ? 'link' : step === 'lower' ? 'lower' : 'mid';
+
+/**
+ * The instruments of one compile or one output: the steps' times by group (self time, so they add up to the whole) and
+ * the traced functions' IR after each step (tk.instruments.trace). `group` names a step's group; `irOf` labels a
+ * function's IR by the module it is in (the lineage's key: 'mid', or a target's id).
+ */
 export class Tracer {
   declare stages: Map<string, Stage>;
-  declare functions: Map<string, FnStep[]>;
-  declare last: Map<string, string>;
-  declare names: Set<string> | null;
-  declare t: number;
-  declare seq: number;
-  constructor(trace: string[]) {
+  declare trace: TraceInstrument<IRSnapshot>;
+  declare group: (step: string) => string;
+  constructor(names: string[], group: (step: string) => string, irOf: (fn: Fn<any>) => string) {
     this.stages = new Map();
-    this.functions = new Map();
-    this.last = new Map();
-    this.names = trace.includes('*') ? null : new Set(trace);
-    this.t = performance.now();
-    this.seq = 0;
+    this.group = group;
+    const all = names.includes('*');
+    const wanted = new Set(names);
+    const seen = new Set<string>();
+    // '*': every function, up to TRACE_ALL_MAX of them
+    const traced = (fn: Fn<any>) => {
+      if (!all) return wanted.has(fn.name);
+      if (seen.has(fn.name)) return true;
+      if (seen.size >= TRACE_ALL_MAX) return false;
+      seen.add(fn.name);
+      return true;
+    };
+    this.trace = tk.instruments.trace({ fns: traced, print: fn => printFunction(fn, irOf(fn)), same: (a, b) => snapshotText(a) === snapshotText(b) });
   }
-  traced(name: string): boolean {
-    return this.names ? this.names.has(name) : this.functions.size < TRACE_ALL_MAX || this.functions.has(name);
-  }
-  /** restart the clock (time between compiles, or spent elsewhere, is no stage's) */
-  start(): void {
-    this.t = performance.now();
-  }
-  /** a stage has run (on `fn`, or on all of `module`'s functions) */
-  event(stage: string, group: string, at: { fn?: Fn<any>; module?: Module<any> }, ir: string): void {
-    const ms = performance.now() - this.t;
-    const key = `${group}\0${stage}`;
-    const s = this.stages.get(key);
-    if (s) {
-      s.ms += ms;
-      s.runs++;
-    } else this.stages.set(key, { name: stage, group, ms, runs: 1 });
-    if (at.fn) {
-      if (this.traced(at.fn.name)) this.snap(at.fn, stage, group, ir);
-    } else if (at.module) {
-      const present = new Set<string>();
-      for (const f of at.module.fns) {
-        present.add(f.name);
-        if (this.traced(f.name)) this.snap(f, stage, group, ir);
-      }
-      // a traced function the stage removed (inlined everywhere, then dead)
-      for (const [name, steps] of this.functions) {
-        if (present.has(name) || steps[steps.length - 1].removed) continue;
-        steps.push({ seq: this.seq++, stage, group, changed: true, removed: true });
-        this.last.delete(name);
-      }
-    }
-    this.t = performance.now();
-  }
-  snap(fn: Fn<any>, stage: string, group: string, ir: string): void {
-    const snap = printFunction(fn, ir);
-    const text = snapshotText(snap);
-    const prev = this.last.get(fn.name);
-    const changed = text !== prev;
-    let steps = this.functions.get(fn.name);
-    if (!steps) this.functions.set(fn.name, (steps = []));
-    steps.push({ seq: this.seq++, stage, group, changed, ...(changed ? { ir: snap } : {}) });
-    this.last.set(fn.name, text);
+  /** the instruments to compile under */
+  instruments(): Instrument[] {
+    const timing: Instrument = {
+      after: e => {
+        const group = this.group(e.name);
+        const key = `${group}\0${e.name}`;
+        const s = this.stages.get(key);
+        if (s) {
+          s.ms += e.self;
+          s.runs++;
+        } else this.stages.set(key, { name: e.name, group, ms: e.self, runs: 1 });
+      },
+    };
+    return [timing, this.trace];
   }
   result(): CompileTrace {
-    return { stages: [...this.stages.values()], functions: Object.fromEntries(this.functions) };
+    const functions: Record<string, FnStep[]> = {};
+    for (const s of this.trace.steps)
+      (functions[s.fn] ??= []).push({
+        seq: s.seq,
+        stage: s.pass,
+        group: this.group(s.pass),
+        changed: s.changed,
+        ...(s.ir ? { ir: s.ir } : {}),
+        ...(s.removed ? { removed: true } : {}),
+      });
+    return { stages: [...this.stages.values()], functions };
   }
-}
-
-/** compileProgram's observe, feeding a tracer */
-export function observer(t: Tracer): CompileObserver {
-  return (stage, at) => {
-    const group = stage === 'preprocess' || stage === 'parse' || stage === 'analyze' ? 'front' : stage === 'libc' || stage === 'link' ? 'link' : stage === 'lower' ? 'lower' : 'mid';
-    t.event(stage, group, { fn: at.fn, module: at.fn ? undefined : at.ir }, 'mid');
-  };
 }
 
 // ------------------------------------------------------------------ the Wasm listing
@@ -209,7 +197,7 @@ export function ctkAdapter(opts: CtkAdapterOptions): CtkAdapter {
       outputs.clear();
       irs.clear();
       traced = spec.trace;
-      const tracer = new Tracer(spec.trace);
+      const tracer = new Tracer(spec.trace, compileGroup, () => 'mid');
       const project = new Map(Object.entries(files).map(([p, t]) => [toAbs(p), t]));
       const all: FileMap = layered(project, libc.files);
       const o = spec.options as { hosted?: boolean; wrapv?: boolean; wrapvPointer?: boolean; stackSize?: number };
@@ -223,25 +211,25 @@ export function ctkAdapter(opts: CtkAdapterOptions): CtkAdapter {
         else inputs.push({ path: toAbs(s), text });
       }
       if (diagnostics.length) return { ok: false, ms: 0, diagnostics, trace: tracer.result(), functions: [], files: [], stats: {} };
-      const watch = observer(tracer);
       let units = 0;
-      const seen: CompileObserver = (stage, at) => {
-        watch(stage, at);
-        if (stage === 'analyze') progress(`${++units}/${inputs.length} ${at.file?.slice(1)}`);
-        else if (stage === 'libc' || stage === 'link' || stage === 'lower' || stage === 'dead') progress(stage);
+      const progressOf: Instrument = {
+        after: e => {
+          if (e.name === 'analyze') progress(`${++units}/${inputs.length} ${inputs[units - 1]?.path.slice(1)}`);
+          else if (e.depth === 0 && (e.name === 'libc' || e.name === 'link' || e.name === 'lower' || e.name === 'dead')) progress(e.name);
+        },
       };
       try {
-        tracer.start();
-        const r = compileProgram(inputs, {
-          resolve: (name, angled, from, next) => searchFiles(all, name, angled, from, next, dirs),
-          libc: hosted ? libc : null,
-          defines: spec.defines,
-          optimize: spec.optimize,
-          wrapv: o.wrapv,
-          wrapvPointer: o.wrapvPointer,
-          stackSize: o.stackSize,
-          observe: seen,
-        });
+        const r = tk.instrument([...tracer.instruments(), progressOf], () =>
+          compileProgram(inputs, {
+            resolve: (name, angled, from, next) => searchFiles(all, name, angled, from, next, dirs),
+            libc: hosted ? libc : null,
+            defines: spec.defines,
+            optimize: spec.optimize,
+            wrapv: o.wrapv,
+            wrapvPointer: o.wrapvPointer,
+            stackSize: o.stackSize,
+          }),
+        );
         program = r.program;
         read = r.files;
         irs.set('mid', program.ir as unknown as Module<any>);
@@ -267,17 +255,17 @@ export function ctkAdapter(opts: CtkAdapterOptions): CtkAdapter {
       const done = outputs.get(target);
       if (done) return done;
       const t0 = performance.now();
-      const tracer = new Tracer(traced);
       const p = program;
       const names = (p.ir.meta as { fnNames: string[] }).fnNames;
       let res: OutputResult;
       if (target === 'wasm') {
         progress('wasm: structurizing and encoding');
-        tracer.start();
         const ir = p.ir.clone();
-        const e = emitModule(p.module, ir, { observe: (stage, fn) => tracer.event(stage, 'wasm', { fn }, 'mid') });
-        const binary = encode(e.module);
-        tracer.event('encode', 'wasm', {}, 'wasm');
+        const tracer = new Tracer(traced, () => 'wasm', () => 'mid');
+        const { e, binary } = tk.instrument(tracer.instruments(), () => {
+          const e = emitModule(p.module, ir);
+          return { e, binary: tk.stage('encode', () => encode(e.module)) };
+        });
         irs.set('wasm', ir as unknown as Module<any>);
         const { text, index } = wasmListing(e.module, e.funcs, names);
         res = { target, text, binary, trace: tracer.result(), ms: performance.now() - t0, index };
@@ -286,15 +274,14 @@ export function ctkAdapter(opts: CtkAdapterOptions): CtkAdapter {
         native ??= opts.native ? opts.native() : Promise.reject(new Error('this build has no native backends'));
         const nb = await native;
         progress(`${target}: compiling`);
-        tracer.start();
-        const ir = p.ir.clone();
-        const observe = (stage: string, mod: Module<any>) => {
-          tracer.event(stage, target, { module: mod }, mod === (ir as unknown) ? 'mid' : target);
-          if (stage === 'select') irs.set(target, mod);
-        };
-        const out = target === 'rv32' ? nb.compileRv32(p.module, ir, { observe }) : nb.compileMid(p.module, ir, { target, observe });
-        tracer.event('allocate+emit', target, {}, target);
-        irs.set(`${target}-mid`, ir as unknown as Module<any>);
+        const ir = p.ir.clone() as unknown as Module<any>;
+        const tracer = new Tracer(traced, () => target, fn => (fn.module === ir ? 'mid' : target));
+        // the selected machine IR, for the lineage
+        const selected: Instrument = { after: e => void (e.kind === 'lowering' && e.result && irs.set(target, e.result as Module<any>)) };
+        const out = tk.instrument([...tracer.instruments(), selected], () =>
+          target === 'rv32' ? nb.compileRv32(p.module, ir, {}) : nb.compileMid(p.module, ir, { target }),
+        );
+        irs.set(`${target}-mid`, ir);
         const text = out.asm;
         const index: Record<string, number> = {};
         const lines = text.split('\n');

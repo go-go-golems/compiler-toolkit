@@ -12,8 +12,9 @@ npm run smoke -w apps/workbench             # the built page in headless Chromiu
 npm test -w apps/workbench
 ```
 
-- `src/ctk.ts`: the adapter (the compiler half, in the worker): ctk-c with the observe hooks of apps/c, mid and
-  ctk-backend; the `Tracer`; outputs (Wasm with its text listing; x86-64, AArch64 and RV32 assembly from the native
+- `src/ctk.ts`: the adapter (the compiler half, in the worker): ctk-c under the toolkit's instruments
+  (`tk.instrument`: every stage of apps/c, every pass of mid and of ctk-backend); the `Tracer` (time per step, and
+  `tk.instruments.trace`); outputs (Wasm with its text listing; x86-64, AArch64 and RV32 assembly from the native
   chunk, `src/native.ts`, loaded on first use); lineage through the toolkit's provenance.
 - `src/libc.ts`, `build/libc-pack.ts`: ctk-c's C library (wasi-libc) as data the browser compiles against.
 - `src/page.ts`, `src/runners.ts`, `src/run-worker.ts`: the page, its runners (a WASI terminal, exported functions,

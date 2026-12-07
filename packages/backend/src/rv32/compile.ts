@@ -48,12 +48,6 @@ export interface CompileRv32Options extends PrepareOptions {
   sink?: boolean;
   /** split entry values at the entry's branch so that a call-free path needs no frame (wrapsplit.ts; default: opt) */
   wrapSplit?: boolean;
-  /**
-   * called after each stage with the module it produced (mid after the IR passes, the `wasm-rv32` IR after
-   * legalization, the machine IR after select), for tools that watch the backend (the compiler workbench). It must not
-   * change the module; the output is the same with it or without it.
-   */
-  observe?: (stage: string, ir: Module<any>) => void;
 }
 
 export interface CompiledRv32 extends EmittedModule {
@@ -75,16 +69,14 @@ function minBytes(m: WasmModule): number {
 export function compileRv32Mid(m: WasmModule, ir: ModuleOf<MidIR>, opts: CompileRv32Options = {}, times: Record<string, number> = {}): CompiledRv32 {
   const features = opts.features ?? WASM2;
   const timer = stopwatch(times);
-  const lap = (stage: string, mod: Module<any>) => {
-    timer(stage);
-    opts.observe?.(stage, mod);
-  };
+  // each step a toolkit pass, lowering or stage, so the toolkit's instruments (tk.instrument) see them all
+  const lap = (stage: string) => timer(stage);
   ir.apply(legalizeMid);
   const prep = prepareRv32(ir, opts);
-  lap('ir-passes', ir);
-  const legal = legalize(ir, { verify: opts.verify ?? false });
+  lap('ir-passes');
+  const legal = tk.stage('legalize', () => legalize(ir, { verify: opts.verify ?? false }));
   afterLegalize(legal, opts);
-  lap('legalize', legal);
+  lap('legalize');
   const layout = layout32(m);
   const sel = makeSelect({ meta: ir.meta as ModuleMeta, layout, sym: funcSymbol, minBytes: minBytes(m), checkOpt: prep.checkOpt, fold: opts.fold ?? opts.opt !== false });
   const mir = sel.run(legal);
@@ -95,8 +87,8 @@ export function compileRv32Mid(m: WasmModule, ir: ModuleOf<MidIR>, opts: Compile
   if (opts.sched ?? opts.opt !== false) mir.apply(schedule);
   if (opts.wrapSplit ?? opts.opt !== false) mir.apply(wrapSplit);
   if (opts.verify) mir.apply(tk.std.verifySSA);
-  lap('select', mir);
-  const out = emitModule(m, mir, layout, features, { rvc: opts.rvc, shareChecks: opts.shareChecks ?? opts.opt !== false });
+  lap('select');
+  const out = tk.stage('allocate+emit', () => emitModule(m, mir, layout, features, { rvc: opts.rvc, shareChecks: opts.shareChecks ?? opts.opt !== false }), mir);
   timer('allocate+emit');
   return { ...out, module: m, mir, times };
 }

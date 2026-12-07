@@ -28,6 +28,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
+import { tk } from '@go-go-golems/compiler-toolkit';
 import { compileProgram, CError, decodeSource, optimizerBisection, wasmBinary } from '../src/index.ts';
 import { buildWasiHost, NATIVE_OUT } from '../src/run/native.ts';
 import { hosted } from '../libc/library.ts';
@@ -141,7 +142,7 @@ export function compileAll(progs: Program[], work: string, opts: { defines?: Rec
     opts.progress?.(i);
     try {
       const defines = p.defines ? { ...opts.defines, ...p.defines } : opts.defines;
-      const r = compileProgram([{ path: p.file, text: decodeSource(readFileSync(p.file)) }], { resolve: resolveInc, libc, defines, stackSize: opts.stackSize, wrapv: p.wrapv, ...optimizerBisection(process.env) });
+      const r = tk.instrument(optimizerBisection(process.env), () => compileProgram([{ path: p.file, text: decodeSource(readFileSync(p.file)) }], { resolve: resolveInc, libc, defines, stackSize: opts.stackSize, wrapv: p.wrapv }));
       const file = join(work, `${p.name}.mid`);
       writeProgram(file, r.program);
       return { name: p.name, wasm: file, error: null };

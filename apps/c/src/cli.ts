@@ -21,6 +21,9 @@
 //   -fgc-roots[=F,G]  keep the values live across calls that may reach F or G (any call, without names) in the frame,
 //                     for a conservative GC that scans the shadow stack (MicroPython's gc_collect)
 //   -nostdlib
+//   --time-passes    print each pass's and stage's time to stderr (tk.instruments.time)
+//   --verify-each    check the IR (verifySSA, verifyMid) after every pass that changed it, naming the one that broke it
+//   CTK_OPT_SKIP=gvn,licm, CTK_OPT_FUNCS=lo-hi, CTK_OPT_FUEL=n in the environment bisect a miscompile (optimizerBisection)
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, fstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -36,6 +39,9 @@ import type { WasiOptions } from './run/wasi-host.ts';
 import { runRv32Emu } from './run/rv32emu.ts';
 import { buildWasiHost, compileNative } from './run/native.ts';
 import { compileProgram, optimizerBisection, preprocessOnly, wasmBinary, CError } from './index.ts';
+import { tk } from '@go-go-golems/compiler-toolkit';
+import type { Instrument } from '@go-go-golems/compiler-toolkit';
+import { verifyMid } from '@go-go-golems/ctk-mid';
 import type { CompileOptions } from './index.ts';
 import { decodeSource, preprocess } from './front/pp.ts';
 import { run } from './run/test-host.ts';
@@ -43,7 +49,9 @@ import { typeStr } from './sema/types.ts';
 
 function main(argv0: string[]): number {
   let argv = argv0;
-  const opts: CompileOptions = { ...optimizerBisection(process.env) };
+  const opts: CompileOptions = {};
+  const instruments: Instrument[] = optimizerBisection(process.env);
+  let timer: ReturnType<typeof tk.instruments.time> | null = null;
   const dirs: string[] = [];
   const defines: Record<string, string> = {};
   const undefs: string[] = [];
@@ -76,6 +84,8 @@ function main(argv0: string[]): number {
     else if (a.startsWith('-fgc-roots=')) opts.gcRoots = a.slice('-fgc-roots='.length).split(',').filter(Boolean);
     else if (a === '--stack-size') opts.stackSize = Number(argv[++i]);
     else if (a === '-nostdlib') nostdlib = true;
+    else if (a === '--time-passes') instruments.push((timer = tk.instruments.time()));
+    else if (a === '--verify-each') instruments.push(tk.instruments.verify(tk.seq(tk.std.verifySSA, verifyMid)));
     else if (a === '--engine') engine = argv[++i];
     else if (a === '--dir') dir = resolvePath(argv[++i]);
     else if (['-E', '--tokens', '--ast', '--typed', '--mid', '--trace', '--run'].includes(a)) mode = a.replace(/^-+/, '');
@@ -107,7 +117,8 @@ function main(argv0: string[]): number {
     for (const t of preprocess(text, files[0], opts).tokens) console.log(`${t.file}:${t.line}:${t.col}\t${t.kind}\t${t.text}`);
     return 0;
   }
-  const r = compileProgram(files.map((f, i) => ({ path: f, text: i ? decodeSource(readFileSync(resolvePath(f))) : text })), opts);
+  const r = tk.instrument(instruments, () => compileProgram(files.map((f, i) => ({ path: f, text: i ? decodeSource(readFileSync(resolvePath(f))) : text })), opts));
+  if (timer) console.error(timer.report());
   for (const w of r.warnings) console.error(w);
   const json = (x: unknown) =>
     JSON.stringify(

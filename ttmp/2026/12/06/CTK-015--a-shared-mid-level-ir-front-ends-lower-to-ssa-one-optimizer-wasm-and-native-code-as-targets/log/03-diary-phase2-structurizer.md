@@ -525,3 +525,112 @@ so it stays a gate."
 
 ### Technical details
 - Random graph sizes: 3 + rand(8) computation blocks, each with its decision block, plus entry and exit.
+
+## Step 6: First full gates, timings that showed slowdowns, QuickJS breaking the allocator, and the fixes
+
+The gates at fd0cd2a all passed on uu and on bling, and the Lua programs ran round-tripped. But the timed run showed the
+round trip costing speed (jacobi2d 1.23 → 2.22 of clang, fib 1.20 → 1.36), and the size script found that QuickJS's
+module could not be round-tripped at all: the interference graph of JS_CallInternal overflowed a JS Set. This step
+fixes the allocator's scaling for unlimited classes and makes the structurizer write what a C compiler writes for
+the two patterns behind the slowdowns: a value carried around a loop and a counter copied on the back edge.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** the gates and the reported measurements; a slowdown is a finding to explain.
+**Inferred user intent:** a structurizer whose output is as good as what it was given, so that C → mid → Wasm
+(phase 3) loses nothing.
+**Commit (code):** the commit after this entry.
+
+### What I did
+- Gates at fd0cd2a: `tools/uu/sync.sh mid2 bash tools/uu/gates.sh` — "all gates passed": test 1283/0; spec v1
+  18,830 and v2 52,811, 0 failed, on interp, native, native-checked, rv32, rv32-emu and the new rt-interp, rt-native,
+  rt-rv32-emu; c-testsuite 216/217/217; torture 1,455 ×3; `check: 169 of 169 cells equal clang's results (13
+  workloads × 13 builds)`.
+- bling, `scripts/09-a64-suite-copy.sh mid2 …` (copy ~/ctk-arm64/mid2, taskset 0-3): npm test 262/0 twice; spec:a64
+  plain, `--checked` and `--roundtrip` each v1 18,830 / v2 52,811, 0 failed; bench check `169 of 169 cells`.
+- Lua with `realworld.ts all lua --engines native,interp --roundtrip` (laptop, -j4): native 8/8, interp 33/33 (the
+  test suite's "final OK !!!" for lua and lua-T natively, on ctk-c's module round-tripped); the reference column's 30
+  failures are the known `__builtin_setjmp is not supported for the current target` of clang --target=wasm32.
+- `scripts/10-run-wasi.ts` (run a WASI module natively with ctk-c's host): 08's `thread` variant of lua-nothrow prints
+  the same as ctk-c's module for fib.lua 20, spectral.lua 50, tables.lua 5000, strings.lua 2000.
+- `scripts/11-roundtrip-sizes.ts` (code bytes, locals, instructions, loops before and after): crashed on QuickJS —
+  `RangeError: Set maximum size exceeded` at `Round.addEdge` ← `combine` ← `coalesce` (regalloc.ts:536).
+- regalloc.ts: (1) `combine` drops the merged node's adjSet entries, removes it from its neighbours' adjacency (those
+  not yet on the select stack) and clears its own; (2) for an unlimited class the Briggs/George tests are skipped
+  (always true) and the node with more neighbours is kept, so a merge moves the smaller adjacency. After (1) alone
+  JS_CallInternal took 93 s and 4 GB; after (2) 9.4 s.
+- timing at fd0cd2a: `tools/bench/uu.sh mid2t mid2-rt-kernels --builds clang,ours,ours-rt,ours+simd,ours-rt+simd,ctkc,ctkc-rt --rounds 3`.
+- fib: the round trip wrote `if (n < 2) { l1 = 0; br } l1 = 0; loop …` where clang had `l1 = 0; br_if`, and ended
+  with a `return`. structure.ts now hoists a copy every way out of a branch makes; a final `return` is the body's end;
+  a forward `br` to the code that follows is left out (the fall-through block is passed down the recursion).
+- jacobi2d: the stencil's carried load was `local.set 10` at the top of the body (a value with two uses was a
+  statement, so it was defined before the old value's last read: they interfered, and the back edge needed
+  `if (c) { l11 = l10; br 1 }`). stackify.ts now does LLVM's tee stackification; with it the inner loop is clang's,
+  `local.tee` and `br_if 0`. The middle loops' back edges copied the next counter (`if (i != 511) { l3 = l4; br 2 }`):
+  a two-way branch now makes a jump-only way's copies before the branch when their locals are dead on the other way
+  (a liveness of locals over the code as written), so it is `br_if` as in clang's.
+- Ticket scripts 12 (one function before and after the round trip) and 13 (the random-CFG hunt without the test runner,
+  smallest failing graph first). The random graphs moved to `apps/wasm/test/random-cfg.ts`, so scripts can import them.
+- `packages/mid/test/ssa.test.ts`: a test of `SsaBuilder.updater` (a second definition, read where the old was).
+
+### Why
+- The allocator's fix is in the shared code because nothing else would do: the Wasm locals are its unlimited classes,
+  where every non-interfering move coalesces, and IRC's combine keeps the merged node's edges; with tens of thousands
+  of merges the set grows with every one. The cleanup is correct for every class (adjSet is only asked about
+  representatives); the union-by-size choice is limited to unlimited classes so the native backends' coalescing order
+  is unchanged.
+- Tee stackification and the copy hoisting are what LLVM's WebAssembly backend and clang's output do; without them the
+  round trip turns rotated loops into loops whose latch is a separate block, and the native backends' loop passes
+  (unrolling, the bounds-check work, the vectorizer) see a different loop.
+
+### What worked
+- `node 13-random-cfg-hunt.ts 5000`: 0 failing after the fixes; structurize tests both modes pass; spec `--roundtrip`
+  on the interpreter v1 18,830 / v2 52,811, 0 failed; apps/wasm tests 262/262 both modes (laptop, concurrency 4).
+- jacobi2d's bench_run: 375 instructions against clang's 373, no `if`, every back edge a `br_if`; fib's function 27
+  instructions against 29.
+
+### What didn't work
+- First tee version: random test `AssertionError [ERR_ASSERTION]: seed 1` — every use of a tee value was written as
+  `local.tee(tree)`, recomputing it (`i32.const 12; local.get 8; i32.sub; local.tee 4` again in d1). Fixed: the tee
+  records its user and operand; only that operand writes the tree.
+- Second: `seed 679` (and 2323, 1448 of 3000): `local.get 7 … local.tee 7` — the value's other use was an earlier
+  operand of an ancestor in the tree (shr_u's first operand, read before the tee in its second). Fixed: the walk passes
+  the path from the tree's root, and a use in an earlier operand of any ancestor rules the tee out.
+- The first hoisting version keyed its maps by `Edge` objects, which `t.edges` makes afresh on every call: nothing
+  was ever found. Keyed by block now.
+- The speculative hoist first never fired on jacobi2d: `computes` called the counter "computed in the condition"
+  because it walked into operands read from locals; then the exit way, a block with code, was not a "way". Both fixed.
+
+### What I learned
+- Translation, not the structurizer, dominates QuickJS's round trip: `translate 77574 ms`, `emit total 14038 ms over
+  2026` functions (JS_CallInternal 9.8 s of it). Phase 4 should look at the SSA builder on functions of 30,000 values.
+- The measurements of the goto-heavy functions are in Step 7 (rerun with this code).
+
+### What was tricky to build
+- The order of evaluation inside a tree is not the block order: a use "after" the tee in the block can still be read
+  before it, when it is an earlier operand of an ancestor.
+- Hoisting before the condition: the condition's tree may read the destination, set it (a tee), or compute the copy's
+  source; all three rule a copy out.
+
+### What warrants a second pair of eyes
+- `liveAt` in structure.ts is computed on the code before hoisting; hoisting only adds earlier writes of dead locals
+  and earlier reads of sources, which I argue cannot make a dead local live, but it is the subtle part.
+- regalloc.ts's `combine` cleanup runs for the native backends too (gated by the uu run in Step 7).
+
+### What should be done in the future
+- The SSA builder's time on huge functions (above).
+
+### Code review instructions
+- structure.ts: `moves`, `liveAt`, the hoisting loop (`early`, `common`, the speculative part), `inTree`, `use`,
+  `branch` with `next`; stackify.ts: `candidate` and `walk`'s path; regalloc.ts: `coalesce` and `combine`.
+- Validate: `node 13-random-cfg-hunt.ts 5000`, `npm run spec -- --roundtrip` in apps/wasm, `npm test`.
+
+### Technical details
+- Sizes (laptop; code bytes are the code section's function bodies with their local declarations):
+
+| modules | code bytes before | after | ratio |
+|---|--:|--:|--:|
+| clang's 13 kernels, Lua, SQLite speedtest1 | 1,278,202 | 1,311,652 | 1.026 |
+| ctk-c's QuickJS, SQLite speedtest1, Lua | 1,413,903 | 1,470,239 | 1.040 |
+
+  (before the fixes of this step; Step 7 has the final numbers).

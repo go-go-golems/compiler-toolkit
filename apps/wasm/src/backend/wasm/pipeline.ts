@@ -1,7 +1,7 @@
 // pipeline.ts — mid to Wasm (design §5.1), the Wasm emitter of mid: a target beside x64, a64 and rv32.
 //
 //   mid ──legalizeMid──► the Wasm subset ──prepare──► one entry, no unreachable blocks, results beside their call
-//       ──makeReducible (reducible.ts)──► splitCriticalEdges ──stackify (stackify.ts)──► the stack values
+//       ──makeReducible (reducible.ts)──► splitCriticalEdges ──stackify (stackify.ts)──► the stack and tee values
 //       ──assignLocals (locals.ts)──► locals, coalesced ──structure (structure.ts)──► wtree
 //       ──emitTree (emit.ts)──► instructions ──encode.ts──► the binary
 //
@@ -49,8 +49,9 @@ export interface EmittedWasm {
 export interface WasmFuncStats {
   blocks: number;
   reducible: ReducibleStats;
-  /** values written as stack operands, and values given a local */
+  /** values written as stack operands, those also set to their local where first read (tees), values given a local */
   stackValues: number;
+  teeValues: number;
   localValues: number;
   locals: number;
   /** edge copies coalesced away by the allocator, and those left */
@@ -94,9 +95,9 @@ export function emitFunction(fn: AnyFn, opts: EmitOptions = {}): EmittedWasm {
   prepare(fn);
   const reducible = makeReducible(fn, opts.reducible);
   splitCriticalEdges(fn);
-  const stack = stackify(fn);
+  const { stack, tee } = stackify(fn);
   const locals = assignLocals(fn, stack, params);
-  const tree = structure({ fn, stack, local: locals.of, results: results.length });
+  const tree = structure({ fn, stack, tee, local: locals.of, results: results.length });
   const { body } = emitTree(fn.name, tree);
   return {
     name: fn.name,
@@ -107,6 +108,7 @@ export function emitFunction(fn: AnyFn, opts: EmitOptions = {}): EmittedWasm {
       blocks: fn.blocks.length,
       reducible,
       stackValues: stack.size,
+      teeValues: tee.size,
       localValues: locals.of.size,
       locals: params.length + locals.decls.length,
       coalesced: locals.coalesced,

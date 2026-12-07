@@ -6,6 +6,12 @@
 // past pure values, and past values that only read when neither writes and their traps are alike (two loads), so
 // writes, calls and the order of different traps stay as they were.
 //
+// A value with several uses joins the tree of its first one the same way, as a `local.tee` (LLVM's tee
+// stackification): it is computed where it is first read, which keeps its local's live range from starting early (a
+// load a loop carries to its next iteration, read after the old value's last read, can then share the old value's
+// local, and the back edge needs no copy). Its other uses must all come later: in later operands of the same user, in
+// later instructions or the terminator of the block, or in other blocks.
+//
 // Each block is walked from its last instruction up: a root's operands are taken right to left, and each one that can
 // move joins the tree (its own operands are then looked at the same way). A block's values are then in emission
 // order: each tree is contiguous and in postorder, just before its root, so the liveness the locals' allocation computes
@@ -58,17 +64,24 @@ export function stackOperands(u: AnyValue): AnyValue[] {
   return u.own as AnyValue[];
 }
 
-/**
- * Decide the stack values of a function and put each block's values in emission order. Returns the set of values
- * written as operands (constants are not in it: they are never in a local).
- */
-export function stackify(fn: AnyFn): Set<AnyValue> {
-  const stack = new Set<AnyValue>();
-  for (const blk of fn.blocks) stackifyBlock(blk, stack);
-  return stack;
+/** the values written as operands: on the stack only, or also set to their local where first read (`local.tee`) */
+export interface Stackified {
+  stack: Set<AnyValue>;
+  /** each tee value, and the operand it is computed in (its user's stack operand `slot`) */
+  tee: Map<AnyValue, { user: AnyValue; slot: number }>;
 }
 
-function stackifyBlock(blk: Block<any>, stack: Set<AnyValue>): void {
+/**
+ * Decide the stack values of a function and put each block's values in emission order. Constants are in neither set:
+ * they are never in a local.
+ */
+export function stackify(fn: AnyFn): Stackified {
+  const out: Stackified = { stack: new Set(), tee: new Map() };
+  for (const blk of fn.blocks) stackifyBlock(blk, out);
+  return out;
+}
+
+function stackifyBlock(blk: Block<any>, { stack, tee }: Stackified): void {
   const vals = (blk.values() as AnyValue[]).filter(v => v.kind !== 'arg');
   const pos = () => new Map(vals.map((v, i) => [v, i]));
   let at = pos();
@@ -78,22 +91,27 @@ function stackifyBlock(blk: Block<any>, stack: Set<AnyValue>): void {
     for (let j = i + 1; j < to; j++) if (!commute(a, vals[j])) return false;
     return true;
   };
-  const candidate = (a: AnyValue, u: AnyValue): boolean =>
-    a.block === blk &&
-    a.kind !== 'arg' &&
-    a.kind !== 'proj' &&
-    !REMAT.has(a.kind) &&
-    a.hasResult &&
-    typeof a.type === 'string' &&
-    a.type !== 'tuple' &&
-    a.uses.length === 1 &&
-    a.uses[0] === u;
+  /**
+   * how a, operand k of u, can join u's tree (which starts at index `start`; `path` is the tree's root to u, each with
+   * the operand it is entered by): alone ('stack'), as a tee, or not at all. A tee's other uses must all be read
+   * after it: not in an earlier operand of u or of a tree above u, nor in a value that is not in the tree yet
+   */
+  const candidate = (a: AnyValue, u: AnyValue, k: number, start: number, path: readonly [AnyValue, number][]): 'stack' | 'tee' | null => {
+    if (a.block !== blk || a.kind === 'arg' || a.kind === 'proj' || REMAT.has(a.kind) || !a.hasResult) return null;
+    if (typeof a.type !== 'string' || a.type === 'tuple' || stack.has(a) || tee.has(a)) return null;
+    if (a.uses.length === 1) return a.uses[0] === u ? 'stack' : null;
+    const earlier = (w: AnyValue, slot: number) => stackOperands(w).some((o, j) => j < slot && o === a);
+    if (earlier(u, k) || path.some(([w, slot]) => earlier(w, slot))) return null;
+    for (const w of a.uses as AnyValue[]) if (w.block === blk && at.get(w)! < start) return null;
+    return 'tee';
+  };
   /** take u's operands into its tree, right to left; `start` is the index of the tree's first value; returns the new one */
-  const walk = (u: AnyValue, start: number): number => {
+  const walk = (u: AnyValue, start: number, path: readonly [AnyValue, number][]): number => {
     const ops = stackOperands(u);
     for (let k = ops.length - 1; k >= 0; k--) {
       const a = ops[k];
-      if (!candidate(a, u) || stack.has(a)) continue;
+      const how = candidate(a, u, k, start, path);
+      if (!how) continue;
       const i = at.get(a)!;
       if (i === undefined || i >= start || !movable(a, i, start)) continue;
       if (i !== start - 1) {
@@ -102,14 +120,15 @@ function stackifyBlock(blk: Block<any>, stack: Set<AnyValue>): void {
         vals.splice(start - 1, 0, a);
         at = pos();
       }
-      stack.add(a);
-      start = walk(a, start - 1);
+      if (how === 'stack') stack.add(a);
+      else tee.set(a, { user: u, slot: k });
+      start = walk(a, start - 1, [...path, [u, k]]);
     }
     return start;
   };
   for (let k = vals.length - 1; k >= 0; k--) {
     const v = vals[k];
     if (stack.has(v)) continue;
-    k = walk(v, k);
+    k = walk(v, k, []);
   }
 }

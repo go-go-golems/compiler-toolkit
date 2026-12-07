@@ -692,7 +692,9 @@ class Round {
     this.worklistMoves.delete(m);
     const x = this.getAlias(this.moves[m][0]),
       y = this.getAlias(this.moves[m][1]);
-    const [u, v] = this.isPre(y) ? [y, x] : [x, y];
+    // the node kept is the precolored one; in an unlimited class (where every move coalesces and merged nodes merge
+    // again) otherwise the one with more neighbours, so each merge moves the smaller adjacency
+    const [u, v] = this.isPre(y) || (!this.isPre(x) && this.k(x) === Infinity && this.adjList[y].size > this.adjList[x].size) ? [y, x] : [x, y];
     if (u === v) {
       this.coalescedMoves.add(m);
       this.addWorkList(u);
@@ -701,6 +703,9 @@ class Round {
       this.addWorkList(u);
       this.addWorkList(v);
     } else if (
+      // an unlimited class coalesces every move whose ends do not interfere (both tests always pass; skipping them
+      // saves building neighbour sets of thousands for every move of a large function)
+      this.k(u) === Infinity ||
       (this.isPre(u) && this.adjacent(v).every(t => this.ok(t, u))) ||
       (!this.isPre(u) && this.conservative(new Set([...this.adjacent(u), ...this.adjacent(v)]), this.k(u)))
     ) {
@@ -721,7 +726,18 @@ class Round {
     for (const t of this.adjacent(v)) {
       this.addEdge(t, u);
       this.decrementDegree(t);
+      this.adjList[t].delete(v);
     }
+    // v is gone. Its edges now end at u, except those to nodes already on the select stack, which keep v in their
+    // adjacency (their colors are chosen after u's and look v up through its alias). Every query of adjSet names
+    // representatives, so v's entries go, and so does v's own adjacency: the graph keeps the size of what is left.
+    // (With an unlimited class every move coalesces, and each merge would otherwise copy the merged node's edges once
+    // more: QuickJS's JS_CallInternal passed the 2^24 entries a Set can hold, then the heap.)
+    for (const t of this.adjList[v]) {
+      this.adjSet.delete(v * KEY + t);
+      this.adjSet.delete(t * KEY + v);
+    }
+    this.adjList[v] = new Set();
     if (!this.isPre(u) && this.degree[u] >= this.k(u) && this.freezeWorklist.has(u)) {
       this.freezeWorklist.delete(u);
       this.spillWorklist.add(u);

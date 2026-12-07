@@ -94,3 +94,31 @@ test('a join of two different values is a parameter; of the same value, none', (
   assert.deepEqual(mod.run('f', [1]), [8]);
   assert.deepEqual(mod.run('f', [0]), [9]);
 });
+
+test('as an updater on a finished function: a second definition of a value, read where the value was used', () => {
+  // f(x, c): if (c) { y = x + 1 } ; return x * 2      — then y becomes a second definition of x on the `then` path
+  const mod = Mid.module();
+  const fn = mod.fn('f', [null, null], (b0, x, c) => {
+    const b = b0 as unknown as AnyBuilder & Record<string, any>;
+    const fnv = b.fn;
+    const [then, join] = [fnv.addBlock('then'), fnv.addBlock('join')];
+    b.br(c, then.to(), join.to());
+    b.at(then);
+    b['i32.add'](x, b['i32.const'](1));
+    b.jump(join.to());
+    b.at(join);
+    b.ret(b['i32.mul'](x, b['i32.const'](2)));
+  });
+  Object.assign(fn.meta, { index: 0, params: ['i32', 'i32'], results: ['i32'] });
+  const x = fn.params[0];
+  const y = fn.block('then').values()[1];
+  const ssa = SsaBuilder.updater(fn);
+  const v = ssa.addVar('i32');
+  ssa.writeVar(v, fn.entry, x);
+  ssa.writeVar(v, fn.block('then'), y);
+  const mul = fn.block('join').values().find(u => u.kind === 'i32.mul')!;
+  mul.setArg(0, ssa.readVar(v, fn.block('join')));
+  fn.apply(tk.std.verifySSA);
+  assert.equal(fn.block('join').params.length, 1);
+  assert.deepEqual([mod.run('f', [5, 0]), mod.run('f', [5, 1])], [[10], [12]]);
+});

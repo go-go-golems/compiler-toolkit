@@ -42,6 +42,9 @@ import type { FailClass } from "./classify.ts";
 
 const self = fileURLToPath(import.meta.url);
 
+/** the child's exit status for mid's UBError (as CTK-008's corpus runner) */
+export const UB_EXIT = 70;
+
 // ------------------------------------------------------------------ the child process of interp and rv32emu
 //   run.ts --child interp|rv32emu PROGRAM.mid ROOT STDIN|- ENV.json ARGV0 [ARG…]
 // CTK_RV32_STEPS in the child's environment: the RV32 emulator's instruction budget (a run's `rv32Steps`)
@@ -58,12 +61,18 @@ if (process.argv[2] === "--child" && resolve(process.argv[1] ?? "") === self) {
   };
   const prog = readProgram(file);
   const stepLimit = Number(process.env["CTK_RV32_STEPS"] ?? "") || undefined;
-  const r =
-    engine === "rv32emu"
-      ? runRv32Emu(prog, { ...opts, stepLimit })
-      : runWasi(prog, opts);
+  try {
+    const r =
+      engine === "rv32emu"
+        ? runRv32Emu(prog, { ...opts, stepLimit })
+        : runWasi(prog, opts);
+    process.exitCode = r.code;
+  } catch (e) {
+    if ((e as Error).name !== "UBError") throw e;
+    writeSync(2, `UBError: ${(e as Error).message}\n`);
+    process.exitCode = UB_EXIT;
+  }
   saveDir(fs, root);
-  process.exitCode = r.code;
 }
 
 /** what a process did */
@@ -309,6 +318,13 @@ function ending(r: Raw): Verdict | null {
       status: "fail",
       class: "trap",
       detail: err.split("\n").find((l) => l.includes("wasm trap")),
+      reference: "none",
+    };
+  if (r.code === UB_EXIT && /^UBError: /m.test(err))
+    return {
+      status: "fail",
+      class: "undefined behaviour",
+      detail: err.split("\n").find((l) => l.startsWith("UBError: ")),
       reference: "none",
     };
   if (r.code === 2 && /^ctkc-wasi[: ]/m.test(err))

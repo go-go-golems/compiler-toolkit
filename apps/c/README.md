@@ -591,7 +591,13 @@ otherwise   the program as a Wasm binary, to -o FILE (default: the first file's 
 realworld/realworld.ts all` downloads the projects of `realworld/*/manifest.json` (pinned URLs and sha256) into
 `$CTK_THIRD_PARTY` (default `_third_party` beside the repository), builds them with ctk-c and with clang (the
 reference, run by the native engine), runs them on interp, native and rv32emu, each
-run in a fresh directory, and writes `out/realworld/report.md`.
+run in a fresh directory, and writes `out/realworld/report.md`. `--roundtrip` runs each program emitted as Wasm
+(`ctkc.rt.wasm`, through the structurizer) instead of its mid. On the interpreter a run that breaks one of ctk-c's
+facts stops with a UBError, failure class `undefined behaviour`: CoreMark's `core_bench_state` steps its pointer past
+the end of the data block (`p+=step` until `p >= memblock+blksize`, C11 6.5.6p8), and Embench's `rand_beebs` (crc32,
+huffbench, wikisort) multiplies a 32-bit `long` past `LONG_MAX` (UBSan on the same code with `int`: "signed integer
+overflow: 12345 * 1103515245 cannot be represented in type 'int'"); native code and the RV32 emulator do not check
+facts and pass them.
 The programs with a `workload` (CoreMark, Embench, zlib's zbench) are timed by the repository's benchmark runner,
 [`tools/bench`](../../tools/bench) (`--workloads programs`): built with gcc -O2 and clang -O2 natively, and with clang
 --target=wasm32 (`ours`) and ctk-c (`ctkc`) on the x86-64 backend, timed on uu's reserved CPU. Only the ladder's pinned

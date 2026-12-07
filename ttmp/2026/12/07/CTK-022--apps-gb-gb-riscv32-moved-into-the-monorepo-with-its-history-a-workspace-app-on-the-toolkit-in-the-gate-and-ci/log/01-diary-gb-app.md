@@ -432,3 +432,24 @@ one full gate.
   c254dbd → 3247a44, 3989dab → 77285d2, f95282e → 5b51225, 58aa819 → e1bff8d, d0b6f12 → 4b0e3ff, 8c7aa0b → f53468e,
   e9f6bd5 → b0459f0.
 - `git log --oneline -- apps/gb | wc -l`: 40 (11 + 27 + CTK-022's 4fac303 and 5986abe).
+
+## Step 7: The full gate after GBRV-013
+
+I ran one `npm run gate -- full` on 0ea0b71, a clean tree with GBRV-013 merged, native engines only. It passed.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1 (the coordinator's GBRV-013 request: Step 6).
+**Assistant interpretation:** The full gate on the result.
+**Inferred user intent:** The merged TypeScript port keeps every gate green.
+
+### Evidence and commits
+- `gate full: PASS: 42 jobs on uu, bling, 95 records, 434216 passed, 9316 skipped; 6 min 56 s; tree 3bb3b8979c2e (HEAD
+  0ea0b71)`; run record `tools/gate/out/runs/gb-app-20261207-151434-d722.json`.
+- `test/apps/gb`: checks-off 11, checks-on 11; `gb/cpu-test`, `gb/pie-test`, `gb/image-check`: ok. Each other suite is
+  at its count, 8 more passes than Step 5's run: apps/gb's 4 new tests in each of the two modes.
+
+### Noteworthy decisions or failures
+- None.
+
+### Remaining requirements and next action
+- Not pushed; the coordinator archives gb-riscv32.

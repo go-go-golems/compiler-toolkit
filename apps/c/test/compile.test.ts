@@ -150,6 +150,13 @@ test('constant expressions are folded as the code computes them: an out-of-range
       && (signed char)300.0 == (signed char)c300 && (long long)1e30 == 0x7fffffffffffffffLL;
   }`);
   assert.equal(run(r.program).code, 1);
+  // a 64-bit integer constant to float is rounded once, as f32.convert_i64 rounds: 2^60 + 2^36 + 1 is just above the
+  // halfway point between two floats, and exactly on it after a first rounding to double
+  const f = c(`int main(void) {
+    volatile unsigned long long x = 0x1000001000000001ULL; volatile long long y = -0x1000001000000001LL;
+    return ((float)0x1000001000000001ULL == (float)x) + ((float)-0x1000001000000001LL == (float)y) * 2;
+  }`);
+  assert.equal(run(f.program).code, 3);
 });
 
 test('arithmetic has wasm semantics (wrapping with -fwrapv, i64, floats), signed overflow is a UBError without it, and traps stay', () => {

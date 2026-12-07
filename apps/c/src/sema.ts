@@ -1032,7 +1032,7 @@ class Sema {
     if (to.k === 'enum' && e.type.k === 'enum' && e.type.e === to.e) return e;
     // fold constant conversions of integer constants right away (keeps constant expressions simple)
     if (e.k === 'int' && (isInteger(to) || to.k === 'ptr')) return { k: 'int', value: wrapInt(e.value, to), type: to, pos: e.pos };
-    if (e.k === 'int' && isFloat(to)) return { k: 'float', value: to.size === 4 ? Math.fround(Number(e.value)) : Number(e.value), type: to, pos: e.pos };
+    if (e.k === 'int' && isFloat(to)) return { k: 'float', value: to.size === 4 ? bigToF32(e.value) : Number(e.value), type: to, pos: e.pos };
     if (e.k === 'float' && isFloat(to)) return { k: 'float', value: to.size === 4 ? Math.fround(e.value) : e.value, type: to, pos: e.pos };
     return { k: 'cast', e, type: to, pos: e.pos };
   }
@@ -1809,6 +1809,22 @@ function flattenStatic(items: InitItem[]): InitItem[] {
 }
 
 // ------------------------------------------------------------------ constant evaluation
+/**
+ * an integer as the nearest float (ties to even), rounded once, as f32.convert_i64 does: through a double first, an
+ * integer beyond 2^53 would be rounded twice
+ */
+function bigToF32(v: bigint): number {
+  const a = v < 0n ? -v : v;
+  if (a <= 1n << 53n) return Math.fround(Number(v));
+  const drop = BigInt(a.toString(2).length - 24);
+  let m = a >> drop;
+  const rem = a - (m << drop),
+    half = 1n << (drop - 1n);
+  if (rem > half || (rem === half && m & 1n)) m += 1n;
+  const r = Number(m) * 2 ** Number(drop);
+  return v < 0n ? -r : r;
+}
+
 /** the value of a constant expression (integer, float, or address constant), or null if it is not one */
 export function constValue(e: TExpr): ConstVal | null {
   switch (e.k) {
@@ -1839,6 +1855,7 @@ export function constValue(e: TExpr): ConstVal | null {
         return { k: 'int', v: wrapInt(c.v, to) };
       }
       if (isFloat(to)) {
+        if (c.k === 'int' && to.size === 4) return { k: 'float', v: bigToF32(c.v) };
         const v = c.k === 'int' ? Number(c.v) : c.v;
         return { k: 'float', v: to.size === 4 ? Math.fround(v) : v };
       }

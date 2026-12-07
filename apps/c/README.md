@@ -125,16 +125,28 @@ src/
     ast.ts         the syntax tree
     resolve.ts     #include from the file system (the only part of the front end that uses node)
   sema/          the syntax tree to a typed tree
-    sema.ts        semantic analysis: scopes, types of expressions, conversions, initializers, builtins
+    sema.ts        semantic analysis: the Sema class, its scopes, and a map of the modules below
+    decl.ts        declarations, and types from their syntax
+    init.ts        initializers, string literals, compound literals
+    stmt.ts        statements
+    expr.ts        expressions and their conversions
+    builtins.ts    GCC's builtins and the library functions they stand for
     types.ts       C's types on wasm32: sizes, alignments, conversions, struct and bit-field layout
-    tast.ts        the typed tree, and a walker over it
+    tast.ts        the typed tree, its symbols, and a walker over it
     const.ts       constant expressions and their values
   link/          typed units to one program
     link.ts        a static linker's rules: one symbol per external name, weak, alias, constructors
     archive.ts     the C library as a static archive: the members a program takes
   lower/         the program to mid
-    lower.ts       functions (SSA values, frames, control flow, calls, setjmp/longjmp, facts) and the module
-                   around them (reachability, table, imports, exports, static data, stack)
+    lower.ts       the entry point, its options and result, and a map of the modules below
+    layout.ts      the module's layout (static data, stack, globals, a jmp_buf) and the mid type of a C type
+    program.ts     the whole program: reachability, indices, the table, imports, exports, static data
+    function.ts    one function: SSA variables, the frame, blocks and edges, its body
+    memory.ts      lvalues, loads and stores, bit-fields, copies
+    expr.ts        conversions and expressions, with their facts; calls
+    builtins.ts    the builtins sema leaves to the lowering
+    stmt.ts        statements and local initializers
+    sjlj.ts        setjmp and longjmp
   run/           running a compiled program
     interp.ts      a WASI command on mid's interpreter
     native.ts      the native engine: ctk-backend's x86-64 or AArch64 code with native/wasi-host.c

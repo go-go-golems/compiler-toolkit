@@ -29,6 +29,14 @@ of (offset, type, value) items, from which both the data segments and the code f
 carry `volatile` and `restrict` (`qualify` interns qualified types, so that two equal qualified types are one object);
 the type of an rvalue has no qualifiers, and `compatible` ignores them at the top level.
 
+The analysis is one class, `Sema`, whose methods call each other through `this`. `sema.ts` holds the class (its state,
+the walk's entry, the scopes); the rest of its methods are grouped by the part of the language they handle, one module
+each: declarations and the types written in them (`decl.ts`), initializers (`init.ts`), statements (`stmt.ts`),
+expressions (`expr.ts`), builtins (`builtins.ts`). Each module is an object of methods, which `sema.ts` attaches to the
+class (`Object.assign(Sema.prototype, …)`) and declares on it (`interface Sema extends Methods<typeof declMethods>, …`);
+a module imports the class only as a type, so the modules form no import cycle. The lowering's two classes are split
+the same way.
+
 **Linking** (`src/link/link.ts`) happens on typed trees: each translation unit is analyzed on its own, then their
 external symbols are unified by name, as a static linker would ([the rules](libc.md#linking)). The C library is an
 archive (`src/link/archive.ts`) whose members are taken only when the program needs them.
@@ -59,25 +67,27 @@ by pointer, and float-to-integer conversions saturate.
 
 ## Lowering to mid
 
-`src/lower/lower.ts` walks the typed tree of each reachable function and builds it in mid
+`src/lower/` walks the typed tree of each reachable function and builds it in mid
 ([`packages/mid`](../../../packages/mid)) with the toolkit's builder and mid's `SsaBuilder`. The `SsaBuilder` is Braun
 et al.'s construction: a variable read in a block whose predecessors are not all known yet gets a block parameter, and
 trivial parameters are removed. A declaration without an initializer defines its variable as zero (C makes the value
 indeterminate each time the declaration is reached), so that a variable assigned on some paths of a loop body is not
 carried around the loop. Before each C expression or statement the lowering calls `b.loc(file:line:col, source
-line)`, so every value records where it came from (`--trace` prints it).
+line)`, so every value records where it came from (`--trace` prints it). The program's lowering is `ProgramLower`
+(`program.ts`), one function's `FuncLower` (`function.ts`), whose methods are grouped by concern in the modules named
+below; `lower.ts` is the entry point and lists them.
 
-**Values.** Every value has the mid type of its C type: `i32`, `i64`, `f32`, `f64`, or `ptr` for a pointer and for
+**Values** (`expr.ts`, the types in `layout.ts`). Every value has the mid type of its C type: `i32`, `i64`, `f32`, `f64`, or `ptr` for a pointer and for
 whatever is handled by its address (an array, a struct, a function). Pointer arithmetic is `ptr.add`; a pointer used
 as a number (compared, subtracted, masked, stored) goes through `ptr.toint`, and a number used as a pointer through
 `ptr.fromint`. A static object's address is `global.addr` with its symbol, address and size, so that the interpreter
 knows the object. Values of 8- and 16-bit types are kept normalized (sign- or zero-extended) in their `i32`.
 
-**Lvalues** are described, not generated, until they are used: an SSA variable, or memory as a base plus a constant
+**Lvalues** (`memory.ts`) are described, not generated, until they are used: an SSA variable, or memory as a base plus a constant
 offset (and a bit-field's position), so that `p->a.b[3]` is one load with an offset when the index is constant. A
 store into a bit-field is a read-modify-write.
 
-**Control flow** is blocks and jumps. `if`, loops, `switch`, `break`, `continue`, `&&`, `||` and `?:` are branches;
+**Control flow** (`stmt.ts`, and `expr.ts` for `&&`, `||` and `?:`) is blocks and jumps. `if`, loops, `switch`, `break`, `continue`, `&&`, `||` and `?:` are branches;
 where two arms meet, the value is a parameter of the joining block. Loops are rotated: the test is at the bottom, and
 a copy of it guards the entry. A dense `switch` is a mid `switch` (a jump table), a sparse one a chain of compares. A
 label is a block, so a `goto` is a jump, any jump, into or out of loops, with no dispatch: it is the Wasm emitter's
@@ -85,7 +95,7 @@ structurizer, not the front end, that deals with what Wasm cannot express (an ir
 node splitting, or by a dispatch block). At the end the blocks of a function are put in reverse postorder, and
 unreachable ones are dropped.
 
-**The module** around the code is the lowering's too: which functions and globals are reachable, the function
+**The module** around the code is the lowering's too (`program.ts`): which functions and globals are reachable, the function
 indices and types, imports and exports, the function table, the static data and its segments, and the stack.
 
 ## Facts
@@ -127,7 +137,8 @@ then `abort`, which in wasi-libc traps: `wasm trap: unreachable`, exit status 13
 Which functions may unwind is decided over the whole program, the C library included: those that call `longjmp`,
 call a function that may unwind, or make an indirect call whose signature matches an address-taken function that may
 unwind. Only their calls are tested, and a program that never reaches a `longjmp` gets no globals and no tests. The
-library's `setjmp.h` and `longjmp` are ctk-c's own, in `libc/overlay`. Design, costs and limits:
+library's `setjmp.h` and `longjmp` are ctk-c's own, in `libc/overlay`; the lowering's part is `src/lower/sjlj.ts`.
+Design, costs and limits:
 [CTK-011's reference](../../../ttmp/2026/12/06/CTK-011--apps-c-on-real-world-c-coremark-embench-cjson-zlib-sqlite-and-lua-with-setjmp-longjmp-and-a-larger-c-library/reference/01-setjmp-and-longjmp-in-ctk-c.md)
 and CTK-015's design doc, §4.6. Where `setjmp` may appear: [the language page](language.md#setjmp-and-longjmp).
 
@@ -190,9 +201,9 @@ frames are laid out on the shadow stack. Then:
 
 | Toolkit feature | Where ctk-c uses it |
 |---|---|
-| `tk.ir` (mid's dialect), blocks with parameters, the builder, `b.loc` | `src/lower/lower.ts`: one mid function per C function, a source position per value |
-| mid's `SsaBuilder` | `src/lower/lower.ts`: scalar locals as SSA values |
-| `fn.orderBlocks`, `removeBlocks` | `src/lower/lower.ts`: reverse postorder, unreachable blocks dropped |
+| `tk.ir` (mid's dialect), blocks with parameters, the builder, `b.loc` | `src/lower/function.ts`: one mid function per C function, a source position per value |
+| mid's `SsaBuilder` | `src/lower/function.ts`: scalar locals as SSA values |
+| `fn.orderBlocks`, `removeBlocks` | `src/lower/function.ts`: reverse postorder, unreachable blocks dropped |
 | `tk.std.verifySSA`, mid's `verifyMid` | `--check`, and every test program |
 | `tk.stage`, `tk.instrument`, `tk.instruments` | `src/index.ts`: each stage a step; `src/cli.ts`: `--time-passes`, `--verify-each`, the bisection variables |
 | `TK_CHECKS=1` | the second run of `npm test` |

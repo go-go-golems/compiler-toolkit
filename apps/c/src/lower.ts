@@ -2129,8 +2129,17 @@ class FuncLower {
 
   decl(s: TStmt & { k: 'decl' }): void {
     const sym = s.sym;
-    if (!s.init) return;
     const st = this.storage.get(sym);
+    if (!s.init) {
+      // C11 6.2.4p6: without an initializer the value "becomes indeterminate each time the declaration is reached". A
+      // variable in SSA gets a zero there; otherwise a read on a path that never assigned it would find the value of
+      // the loop's previous iteration, and the variable would become a parameter of every loop head around it
+      if (st?.k === 'var') {
+        this.ensureOpen();
+        this.writeVar(st.x, this.zero(wt(sym.type)));
+      }
+      return;
+    }
     if (!st) return fail(s.pos, `internal: no storage for '${sym.name}'`);
     if (st.k === 'var') {
       const it = s.init[0];

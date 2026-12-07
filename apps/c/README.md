@@ -257,7 +257,9 @@ saturating instructions (`trunc_sat`) where clang, without that feature enabled,
 
 `lower.ts` walks the typed tree of each reachable function and builds it with the toolkit's builder and mid's
 `SsaBuilder` (Braun et al.'s construction: a variable read in a block whose predecessors are not all known yet gets a
-block parameter, trivial ones are removed). Before each C expression or statement it calls `b.loc(file:line:col,
+block parameter, trivial ones are removed). A declaration without an initializer defines its SSA variable as zero
+(C makes the value indeterminate each time the declaration is reached), so a variable assigned on some paths of a
+loop body is not carried around the loop. Before each C expression or statement it calls `b.loc(file:line:col,
 source line)`, so every value records where it came from.
 
 **Values.** Every value has the mid type of its C type: `i32`, `i64`, `f32`, `f64`, or `ptr` for a pointer (and for

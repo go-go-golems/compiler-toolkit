@@ -241,6 +241,29 @@ test('goto is a jump: a loop written with goto is a loop of blocks, with no disp
   assert.equal(run(r.program).code, 1);
 });
 
+test('a variable declared without an initializer starts anew at its declaration: it is not carried around the loop', () => {
+  // Lua's arithmetic macros declare `lua_Number n1;` in the interpreter loop and assign it on one path only (as x
+  // here). Without a definition at the declaration, the read found the previous iteration's x: x became a parameter
+  // of the loop's head, and luaV_execute's head had 59 values live in parameters, against clang's 4
+  const src = `double f(int n, const int *k, const double *d) {
+      double s = 0;
+      for (int i = 0; i < n; i++) {
+        double x;
+        if (k[i] ? (x = d[i], 1) : 0) s += x;
+      }
+      return s;
+    }
+    int main(void) { int k[4] = { 1, 0, 1, 1 }; double d[4] = { 1, 2, 4, 8 }; return f(4, k, d) == 13; }`;
+  const r = c(src, { check: true });
+  const f = r.program.ir.fn('f') as any;
+  const order = new Map((f.blocks as any[]).map((b, i) => [b, i]));
+  const heads = (f.blocks as any[]).filter(h => (h.preds as any[]).some(p => order.get(p)! >= order.get(h)!));
+  assert.ok(heads.length > 0, String(f));
+  // i and s; not x
+  for (const h of heads) assert.ok(h.params.length <= 2, String(f));
+  assert.equal(run(r.program).code, 1);
+});
+
 test('a dense switch is one mid switch (a jump table), also in a function with goto', () => {
   // `goto` used to put vm() in the basic-block scheme; its switch dispatches 8 opcodes (as sqlite3VdbeExec and
   // luaV_execute do), and the case `9` range and the default are targets too

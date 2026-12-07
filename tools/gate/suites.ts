@@ -1,5 +1,5 @@
 // suites.ts — what the gate runs, and what each must report (README.md, "Suites"). This file is the gate's
-// definition: the counts here are the expectations (what tools/uu/gates.expected held), the minimum a key must pass.
+// definition: the counts here are the expectations (they replaced tools/uu/gates.expected), the minimum a key must pass.
 // Raise a count when a change makes more pass; a lower count is a regression to explain in the commit that lowers it.
 //
 // Every suite is checked on the architectures it lists; `minutes` is its wall time on uu (the packing order) and

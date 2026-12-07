@@ -22,7 +22,7 @@ when every selected suite ran and passed. The options are at the top of `gate.ts
 A suite is data: a command (an argv array and a directory), how it reports, the architectures it is checked on, the
 cores it keeps busy and its expected minutes, its timeout, the workspaces whose code it runs, the data it reads, and
 its **expectations**: per record key, the minimum that must pass (by architecture where they differ). These are what
-`tools/uu/gates.expected` held. Raise a count when a change makes more pass; a lower count is a regression to explain
+`tools/uu/gates.expected` held before the gate replaced it. Raise a count when a change makes more pass; a lower count is a regression to explain
 in the commit that lowers it.
 
 | suite | what | where |

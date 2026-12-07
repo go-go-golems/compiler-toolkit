@@ -587,7 +587,7 @@ indirect call type mismatch`). The pass count stayed at 1455 with every C3 pass 
 rv32emu passes the same tests. The two that C3 found failing there, in the RV32 backend and not in ctk-c (20021120-1's
 register pressure ended in `no register left for a value that cannot be spilled`; pr55875 made the bounds-check loop
 versioning throw; CTK-008 `scripts/26-rv32-backend-failures.ts` reproduces them on the old code), pass since. The
-counts here are the gates' (`tools/uu/gates.sh`, `tools/uu/gates.expected`).
+counts here are the gate's (`tools/gate/suites.ts`; `npm run gate -- full`).
 
 Wrong code these corpora found in ctk-c, all fixed with a regression test: a register-allocation failure in apps/wasm's
 backend on jumps that pass many spilled values, `va_arg` of structs, unsigned enums, falling off the end of a

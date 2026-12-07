@@ -58,7 +58,7 @@ test('affected: documents reach their own tests, ticket files the code that name
   assert.equal(all.all, true);
   assert.deepEqual(all.outside, ['package-lock.json']);
   assert.equal(all.dirs.size, WS.length);
-  assert.equal(affected(WS, ['tools/uu/gates.sh']).all, true);
+  assert.equal(affected(WS, ['tools/uu/timed.sh']).all, true);
 });
 
 const hostOf = { x64: HOSTS['uu']!, arm64: HOSTS['bling']! };

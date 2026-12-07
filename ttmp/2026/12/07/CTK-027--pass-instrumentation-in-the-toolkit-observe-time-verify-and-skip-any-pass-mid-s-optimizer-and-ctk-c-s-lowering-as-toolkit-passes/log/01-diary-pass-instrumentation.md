@@ -218,3 +218,46 @@ observe options; keep the workbench's trace, diff, lineage and smoke test workin
 ### Technical details
 - Hash runs: /tmp/ctk027-base-time.txt (before), /tmp/ctk027-after-hash.txt (after); mid files in /tmp/ctk027-IVXFNf and
   /tmp/ctk027-RxAxUB.
+
+## Step 3: The one gate on the final tree, the full smoke test, and timing on uu
+
+The code is final at 1f2dcf6 (the scripts' commit c0be906 after it changes only ttmp/): no API or pass changes are to come, so the
+gate I started is the PR's one gate. `npm run gate -- affected --base 0f36cec --dry-run` had shown that it selects
+nearly everything (uu: 45 suites, bling: 5; mid and the toolkit reach every app), so I ran it once, detached on the
+laptop (`setsid nohup npm run gate -- affected --base 0f36cec > /tmp/ctk027-gate.log`), uu run
+`gate-instrument-20261207-190952-3ab4`. The coordinator relayed the user's "are we still overtesting?" while it ran:
+the tree is final, so I let it run (their instruction for that case) and run nothing on top of it.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1; and, relayed while the gate ran: "are we overtesting again?", then "are we
+still overtesting?" (with the coordinator's rule: package tests and the smoke test while working, one gate at the end).
+**Assistant interpretation:** One gate on the final tree; no second full run; timing reported, not gated.
+**Inferred user intent:** Keep uu free for the other agents' work.
+**Commit (code):** N/A (no code change in this step).
+
+### What I did
+- Full smoke test on the laptop after `npm run build -- --full`: `node --conditions=ctk-source build/smoke.ts`:
+  `smoke: all passed` — served and file://: hello, "the trace has 26 steps", x86-64 output 10911 lines, SQLite compiles
+  (11105 ms, 1702 functions) and answers `42|xyz`, Doom compiles (6039 ms, 648 functions) and runs 20 frames
+  (hash 3867676485).
+- Timing: `scripts/05-uu-compile-time.sh 0f36cec 5` copies 0f36cec (git archive) and this worktree to uu
+  (`~/ctk-uu/ctk027-base`, `ctk027-head`) and runs `scripts/03-compile-time-and-hash.ts sqlite doom --rounds 5` under
+  `tools/uu/timed.sh` (the reserved CPU, the timing lock): base, head, head with `trace` (every function), head with
+  `time`, then base and head again. Detached (`setsid nohup`) on uu; results in `~/ctk-uu/results/ctk027-*.txt`.
+
+### What didn't work
+- My first wait loop for the gate used `pgrep -f "tools/gate/gate.ts affected --base 0f36cec"`, which matches its own
+  command line (the memory note warns about exactly this); I stopped it before it could spin and wait on the gate's
+  PID (`kill -0 2334998`) instead.
+
+### What worked
+- The gate: `gate affected: PASS: 50 jobs on uu, bling, 113 records, 435302 passed, 9315 skipped; 31 min 59 s; tree
+  e39cb8f53b1d (HEAD c0be906)` (run record `tools/gate/out/runs/instrument-20261207-190952-3ab4.json`). Among its lines:
+  `test/packages/toolkit: checks-off 49, checks-on 49`, `test/packages/mid: checks-off 56, checks-on 56`,
+  `test/packages/backend: checks-off 10, checks-on 10`, `test/apps/c: checks-off 212, checks-on 212`,
+  `test/apps/workbench: checks-off 16, checks-on 16`, `test/apps/wasm: checks-off 255, checks-on 255` (bling 257),
+  `spec/native: v1 18830, v2 52811` (uu and bling; native-checked and rt-native the same),
+  `corpus/c-testsuite/native: native 219 (1 known failures)`, `corpus/torture/native: native 1518 (126 known failures)`,
+  `libc-test/native: native 120`, `bench: … ctkc 13 …` (uu and bling), every `realworld` and `realworld-rt` rung
+  (sqlite 4/ref 5, doom 8/ref 9, micropython 387, xz 20, zstd 14, lua 8, quickjs 8, …), `gb/cpu-test`, `gb/pie-test`,
+  `gb/image-check` ok. Native only (57 interpreter and RV32-emulator suites not run, as the rule says).

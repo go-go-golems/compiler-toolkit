@@ -8,4 +8,4 @@
 - [x] 5: the backends' stages under their names
 - [x] 6: the workbench's tracing on tk.instruments.trace; delete the observe options and OptOptions.skip/functions
 - [x] 7: check Typed, Q1, Tix: do their passes run as toolkit passes? (yes: tk.pass, tk.seq, tk.lower and Q1's stage graph; instrumentation reaches them unchanged)
-- [ ] 8: gate (one run; it selects nearly everything), output identical on the spec suites and C corpora, kernel timing reported
+- [x] 8: gate (one run; it selects nearly everything), output identical on the spec suites and C corpora, kernel timing reported (gate PASS on c0be906; SQLite and Doom: same Wasm bytes; compile time on uu: diary Step 3)

@@ -1,0 +1,19 @@
+== part pid 3071633 exit 0
+== part pid 3071634 exit 0
+== done 14:52:01
+-- /home/manuel/ctk-uu/results/p4c-ia-cs1-p0.log
+  25/150 (43 s)
+  50/150 (88 s)
+  75/150 (128 s)
+  100/150 (169 s)
+  125/150 (213 s)
+  150/150 (245 s)
+csmith: 150 generated, 23 discarded, 127 agreed, 0 differed, 0 UBError, 0 crashed, 0 refused, 0 timed out (/home/manuel/ctk-uu/results/p4c-ia-cs1-p0)
+-- /home/manuel/ctk-uu/results/p4c-ia-cs1-p1.log
+  25/150 (43 s)
+  50/150 (86 s)
+  75/150 (127 s)
+  100/150 (166 s)
+  125/150 (202 s)
+  150/150 (238 s)
+csmith: 150 generated, 23 discarded, 127 agreed, 0 differed, 0 UBError, 0 crashed, 0 refused, 0 timed out (/home/manuel/ctk-uu/results/p4c-ia-cs1-p1)

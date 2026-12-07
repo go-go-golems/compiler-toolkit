@@ -164,3 +164,115 @@ to the vector loop's address arithmetic.
 ### Technical details
 - The guard of the vector path: `movz x16, #0xc10; movk x16, #0x10, lsl #16; add x16, x16, x6; cmp x16, x27; cset
   w9, ls` (end of C's row within memory) and the same for B's row; `cbnz w8, .L__ctkw_f1_29` enters the vector loop.
+
+## Step 3: always_inline reaches mid's inliner — and zstd never spelled it for ctk-c, because ctk-c does not define `__GNUC__`
+
+ctk-c parsed `__attribute__((always_inline))` and dropped it; `__has_attribute(always_inline)` (and
+`__always_inline__`) already answered 1. Now sema records it, the lowering sets `meta.alwaysInline`, and mid's
+inliner copies such a callee whatever its size, refusing recursion and capping a caller's growth, reporting both as ctk-c
+warnings. Then the surprise: zstd's `FORCE_INLINE_ATTR` is `__attribute__((always_inline))` only `#if
+defined(__GNUC__) || defined(__IAR_SYSTEMS_ICC__)`, and ctk-c defines neither, so `ZSTD_RowFindBestMatch` reached ctk-c
+as plain `static inline` and the change alone does nothing for zstd. A one-line port patch gives zstd the attribute;
+with it, callgrind counts 5.6 % fewer instructions. The big lever turned out to be `__GNUC__` itself (2.3×).
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** honour always_inline in ctk-c and mid; test it; measure zstd.
+**Inferred user intent:** close zstd's 6.66× gap where it comes from.
+**Commit (code):** fbc69d4 — "always_inline reaches mid's inliner (meta.alwaysInline); zstd's FORCE_INLINE_ATTR under
+ctk-c"
+
+### What I did
+- ctk-c: `FnAttrs.alwaysInline` (tast.ts), set by `symAttrs` for `always_inline` in any spelling and on any declaration
+  (sema.ts), `fnv.meta.alwaysInline` (lower.ts), as afdb82f did for noinline.
+- mid (`opt/inline.ts`): a non-self call of an always_inline callee skips the size limit (`maxCallee`) and the
+  caller's normal growth limit (`maxCaller`, 4000 values); instead the caller may grow to `MAX_ALWAYS_CALLER` (40000)
+  values by such copies. A recursive callee (in a cycle of the call graph) is never copied. Either refusal goes to
+  `InlineOptions.log` once per callee and reason; `InlineStats` counts `always` and `alwaysRefused`.
+- The report path: mid's sources have no `console` (`npm test` in packages/mid failed its `check`: `src/opt/inline.ts
+  (190,43): error TS2584: Cannot find name 'console'`), so `OptOptions.log` carries it from optimizeMid to the inliner,
+  and ctk-c's `compileProgram` adds each message to its `warnings` (the CLI prints them).
+- Tests, each checked to fail without the change (inline.ts or the lowering line put back):
+  - packages/mid `opt.test.ts`: "an always_inline callee is copied whatever its size; a recursive one is not, and is
+    reported once" (without: `actual: [ 1, 2, 2 ], expected: [ 2, 2 ]`); "copies of always_inline callees stop where the
+    caller would grow past maxAlwaysCaller, reported" (without: `actual: 3, expected: 1`).
+  - apps/c `compile.test.ts`: "always_inline reaches the optimizer: a callee too large to inline otherwise is copied
+    into its callers" (two spellings, one on a declaration; without the lowering line: `actual: [ 'forced', 'plain',
+    'forced' ]`), and "always_inline on a recursive function: its calls stay calls, with a warning".
+  - apps/wasm `rv32-legalize.test.ts`: two `deepEqual`s of `InlineStats` get the new fields.
+- zstd: `ctk-c -E` of `lib/compress/zstd_lazy.c` shows `static inline size_t ZSTD_RowFindBestMatch(` with no
+  attribute. `MEM_STATIC` is `static __inline` under every compiler (a hint, not always_inline: clang inlines
+  `ZSTD_count` by its cost model).
+- The port patch `apps/c/realworld/zstd/ctkc-force-inline.patch`: `#if defined(__GNUC__) ||
+  defined(__IAR_SYSTEMS_ICC__) || defined(__ctk_c__)` for FORCE_INLINE_ATTR only, with a note in the manifest. The
+  extraction becomes `zstd-1.6.0-patched-711ef05399f9`.
+- callgrind, `zbench 1024 1`, laptop, every run printing the same `crc32 546d622d; level 1 207292 fb09c12c; level 3
+  200514 d262f877; level 9 183618 20a95be8`:
+
+  | build | instructions | vs base |
+  |---|--:|--:|
+  | ctk-c, cd43b1d (base) | 1,999,725,978 | 1.000 |
+  | ctk-c, always_inline honoured, patch | 1,888,644,439 | 0.944 |
+  | ctk-c, `-D__GNUC__=4` (experiment), always_inline not honoured | 858,910,638 | 0.430 |
+  | ctk-c, `-D__GNUC__=4` (experiment), always_inline honoured | 746,434,282 | 0.373 |
+  | clang → wasm32 → ours | 606,592,888 | 0.303 |
+  | clang -O2 native | 424,748,908 | 0.212 |
+
+  The `__GNUC__` builds were made with the define added to the manifest for the build only (then restored), with
+  `--baseline ctkc` so that no shared native build was touched.
+- Script 25 (`25-callgrind-names.py`) names callgrind's addresses: nm's `__ctkw_f<i>`, the .mid's `names.$map` (or
+  a .wasm's name section for `ours`). Top of the profiles: base `ZSTD_RowFindBestMatch` 662.7M, `ZSTD_count` 153.4M,
+  `ZSTD_hashPtrSalted` 97.5M, `ZSTD_row_getMatchMask` 73.8M; with always_inline `ZSTD_RowFindBestMatch_noDict_5_4`
+  810.3M (the three helpers' cost moved into it; `ZSTD_count` still a call, 153.4M); with `__GNUC__` as well 305.3M
+  and `ZSTD_count` 14.7M; ours 263.3M (count inlined).
+
+### Why
+- The brief: always_inline as `noinline` was done, tested, and measured on zstd.
+- The patch rather than a define: a define of FORCE_INLINE_ATTR is overwritten by compiler.h's own `#define`, and
+  defining `__GNUC__` for zstd alone would also reach gcc's and clang's builds (and glibc's headers in them).
+
+### What worked
+- The attribute path end to end; the growth limit never hit in zstd (the only report is a recursion, below).
+
+### What didn't work
+- always_inline alone does not move zstd (0 % without the patch, 5.6 % with it): the design's premise ("mid's inliner
+  never sees always_inline") was right, but the larger cause of the gap is elsewhere.
+
+### What I learned
+- CTK-023's "606,593,439 in clang's" was the clang → wasm32 → ours build (606,592,888 here), not clang native (425M).
+- zstd is written for `__GNUC__`: without it, `ZSTD_memcpy` is a call of `memcpy` instead of `__builtin_memcpy`
+  (every `MEM_read32/64`), the bit scans are software fallbacks instead of `__builtin_ctzll`, `LIKELY`/`PREFETCH` are
+  empty, and FORCE_INLINE_ATTR is empty. Defining `__GNUC__` takes zstd from 2.00G to 0.86G instructions, more than
+  anything in the inliner could. Whether ctk-c should define `__GNUC__` (clang does, as 4.2.1) is a corpus-wide
+  question: CTK-018 already flagged it for musl's headers ("Not defining `__GNUC__` while musl's headers expect it: a
+  corpus-wide question beyond this ticket").
+- zstd's `FSE_readNCount_body` is always_inline and indirectly recursive (it calls `FSE_readNCount` for a header
+  shorter than 8 bytes): ctk-c now warns `inline: always_inline function FSE_readNCount_body not inlined: it is
+  recursive`. clang inlines it into its two wrappers and keeps the cycle through a call; ours keeps all calls.
+
+### What was tricky to build
+- Keeping a warning out of a library that has no console: the message travels as data (OptOptions.log → ctk-c's
+  warnings), the inliner's default is to drop it.
+
+### What warrants a second pair of eyes
+- MAX_ALWAYS_CALLER = 40000 values is a guess (10× the normal caller limit). zstd's .so grew from 364,872 to 959,728
+  bytes with the patch.
+- Refusing every call of an always_inline function in a call-graph cycle is stricter than clang, which inlines
+  across a cycle except into itself.
+
+### What should be done in the future
+- Decide whether ctk-c defines `__GNUC__` (and `__GNUC_MINOR__`, `__GNUC_PATCHLEVEL__`), with the full gate and the
+  ladder: for zstd it is worth 2.3×, and SQLite's `SQLITE_INLINE`, musl's headers and others branch on it too.
+
+### Code review instructions
+- `packages/mid/src/opt/inline.ts` (the loop over call sites in `inlineCalls`), `opt/util.ts` (`OptOptions.log`),
+  `opt/pipeline.ts`, `apps/c/src/index.ts` (warnings), `sema/sema.ts`, `lower/lower.ts`; the tests named above;
+  `apps/c/realworld/zstd/ctkc-force-inline.patch`.
+- `node --conditions=ctk-source --test --test-name-pattern=always_inline test/opt.test.ts` in packages/mid, and the
+  same pattern on `test/compile.test.ts` in apps/c.
+
+### Technical details
+- callgrind: `valgrind --tool=callgrind --callgrind-out-file=OUT apps/c/out/native/ctkc-wasi --dir D
+  WORK/programs/zstd/zbench/ctkc.so zbench 1024 1`; names: `python3 -I scripts/25-callgrind-names.py OUT SO MID`.
+- Builds: `node --conditions=ctk-source --stack-size=4000 tools/bench/bench.ts build --workloads zstd/zbench --builds
+  ctkc --work /tmp/p4c-ia/<variant>`.

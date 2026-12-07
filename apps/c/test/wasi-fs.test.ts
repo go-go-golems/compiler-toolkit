@@ -1,5 +1,6 @@
 // The WASI hosts' file system (CTK-011): the in-memory one (src/wasi.ts, for the interpreter and the RV32 emulator),
-// and the native host's confined directory (native/wasi-host.c, openat2 with RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS).
+// and the native host's confined directory (native/wasi-host.c, openat2 with RESOLVE_BENEATH | RESOLVE_NO_MAGICLINKS: links that
+// lead out are refused, links inside followed, as wasmtime does since CTK-018).
 // test/fs/escape.c calls the WASI file calls directly with paths that try to leave the directory:
 // every engine must refuse them (ENOTCAPABLE, 76, where the host decides the errno) and leave what is outside alone.
 // The C library's use of the calls is tested by test/libc/files.c and posix.c on every engine.

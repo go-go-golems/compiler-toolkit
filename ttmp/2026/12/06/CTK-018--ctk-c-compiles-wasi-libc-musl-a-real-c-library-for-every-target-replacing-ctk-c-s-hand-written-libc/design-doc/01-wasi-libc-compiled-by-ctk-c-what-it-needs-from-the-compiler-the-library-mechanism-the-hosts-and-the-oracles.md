@@ -122,7 +122,9 @@ static archive:
 2. **Per program:** start from the program's undefined symbols, take the member that defines each, add that member's
    own undefined symbols, and repeat until nothing is missing.
    - A strong definition beats a weak one.
-   - Two strong definitions are an error, as now.
+   - Two strong definitions are an error, as now. (As built: a program's own definition still beats a member's, even
+     in a member taken for another name, where wasm-ld would report a duplicate: ctk-c's old leniency, kept and
+     recorded as an open point.)
    - A symbol nobody defines is an error, except for WASI imports.
 3. **Link the selected members with the program,** exactly as `link.ts` links translation units today, and lower the
    whole program to mid.
@@ -131,6 +133,13 @@ static archive:
 and re-linked. Phase 3 writes `.mid` program files (`midfile.ts`); check whether that format can hold one member.
 Choose the simplest form that makes a program build fast, measure it (a "hello, world" and SQLite, against today's
 build time), and record the choice.
+
+> **Chosen at L2 (2026-12-07):** the index (each member's definitions, strong or weak, and uses) is built from the
+> members' front ends once and kept on disk, in `$CTK_THIRD_PARTY/ctk-c-libc-<key>/` beside the laid-out headers; the
+> key hashes the pinned release, the member list, the overlay and ctk-c's front end. A member's analysed unit (its
+> front end) is made when a program first needs it and kept for the life of the process; the selected members are
+> linked and lowered with the program, so mid's optimizer sees both. Members are not stored as mid. A hello world takes
+> 44 of 879 members. Build times: L5.
 
 **Inlining across the boundary:** whole-program optimization over program plus library, i.e. inlining `memcpy` or
 `strlen`, is the point of lowering everything to mid together. Keep it.
@@ -151,6 +160,14 @@ build time), and record the choice.
 - **Delete everything else in `apps/c/libc/` when the switch is made,** in the same work (the end-results rule), with
   no flag that keeps the old library alive.
 
+> **As built (L2–L4):** the overlay is `libc/overlay/include/{setjmp.h,tgmath.h}` and
+> `libc/overlay/src/{setjmp.c,overflow.c,complex.c}`. `tgmath.h` defines `__GNUC__` around musl's (`#include_next`),
+> which selects its macros by `__GNUC__` and ctk-c defines none; `overflow.c` is `__builtin_*_overflow`'s helper;
+> `complex.c` holds Annex G's `__mulsc3`/`__muldc3`/`__divsc3`/`__divdc3`, which clang takes from compiler-rt. Nothing
+> was kept for `dlfcn`, `termios` or `pthread`: wasi-libc's emulation libraries (signal, process clocks, getpid, mman)
+> are linked by default, and the test programs that used `waitpid`, `kill`, signal sets, `termios`, `TIOCGWINSZ`,
+> `dlopen` or `tmpfile` no longer do. The old library (58 files, 6569 lines) was deleted with the switch (80d832a).
+
 ## 7. The hosts
 
 wasi-libc calls more WASI functions than our library did. Enumerate the imports a linked "hello, world", Lua and
@@ -162,7 +179,7 @@ SQLite need, then check each host:
 | `ctkc-wasi` (C; native x86-64 and AArch64) | `apps/c/native/wasi-host.c` |
 | rv32emu | `packages/rv32` and `apps/wasm` |
 | the browser | the showcase page, if any |
-| the P4 firmware | CTK-007; it still lacks file calls: a backlog item, not this ticket's gate |
+| the P4 firmware | CTK-007; it still lacks file calls: a backlog item, not this ticket's gate. **As found at L4:** with wasi-libc, a program that prints imports `fd_fdstat_get`, `fd_seek` and `fd_close` as well (musl's stdio: `isatty` to choose buffering, the seek and close of `stdout`), which the firmware lacks; until it has them, ctk-c's hosted programs do not link there |
 
 Expect at least these:
 - `fd_prestat_get` and `fd_prestat_dir_name` (preopens);
@@ -196,6 +213,13 @@ Implement what is missing in every host the gates use, and test each new call.
    - the real-world harness's clang reference builds should link the same wasi-libc, compiled by clang from the same
      pinned source (a native build of a vetted release, allowed);
    - both sides then use one library, and the comparison measures the compilers only.
+   - **As built (L4, `libc/reference.ts`):** wasi-libc built by clang with its own CMake build (the static archives and
+     start files), plus compiler-rt 18.1.8's builtins (145, `GENERIC_TF_SOURCES` and `GENERIC_SOURCES`): clang's
+     `long double` on wasm32 is binary128 in software, `-mlong-double-64` is refused for wasm32, and musl's `strtod`
+     and `printf` use `long double`. compiler-rt is pinned by sha256, checked first against the LLVM release's GPG
+     signature. Linked by rust-lld in ctk-c's archive order. The test programs' expectations (`apps/c/test/libc`) are
+     this reference's output; where ctk-c's `long double` makes it differ (one `strtod` line), the expectation is
+     ctk-c's, with the reason in the generating script (scripts/07).
    - **Engines (the user's decision, 2026-12-07):** "native only by default". libc-test, c-testsuite, GCC torture and
      the real-world ladder run on native x86-64 (`--engines native`); mid's interpreter and rv32emu only when the user
      asks; AArch64 natively on bling, once, at L4. apps/c's own tests (`npm test`) are unchanged.
@@ -221,7 +245,10 @@ Implement what is missing in every host the gates use, and test each new call.
 
 - **Base:** `ctk-015/p3-c-to-mid` at 37eb0e8 (C → mid). Phase 4a (`ctk-015/p4a-passes`) changes mid's passes and
   merges main, i.e. `tools/gate` (PR #15). When the coordinator says so, merge `ctk-015/p4a-passes` to take both;
-  until then, gate with this branch's `tools/uu/gates.sh`.
+  until then, gate with this branch's `tools/uu/gates.sh`. **Done:** merged at b6ffacb (db481d3, 2026-12-07); gated
+  since with `npm run gate -- affected --base b6ffacb`, and `npm run gate -- full` once on L4's final tree. The gate
+  has a suite for wasi-libc's own tests (`libc-test/native`, 120), and every suite that compiles hosted C names the
+  pinned wasi-libc as its data.
 - **This ticket's PR** follows the PR of CTK-015's phases 2+3+4a.
 - **CTK-019 (Doom)** runs at the same time on today's library. Once this ticket switches libraries, Doom's
   rung must still pass: it becomes part of the ladder.

@@ -1,13 +1,15 @@
 // wasi-host.c — runs a WASI command natively: a module compiled by apps/wasm's x86-64 backend into a shared object
 // (ctkw_module_desc), linked with apps/wasm's runtime (libctkwasm). It provides the functions of
-// wasi_snapshot_preview1 that ctk-c's C library imports, instantiates the module and calls its `_start`.
+// wasi_snapshot_preview1 that ctk-c's C library (wasi-libc) imports, instantiates the module and calls its `_start`.
+// Where wasi-libc depends on how a host answers (rights, flags, renumbering, errors), it answers as wasmtime does.
 //
 //   ctkc-wasi [--dir DIR] [--env NAME=VALUE]… MODULE.so ARGV0 [ARG…]
 //
 // The program's argv is ARGV0 ARG…; its environment is the --env strings (none by default). With --dir, DIR is the
 // program's file system: preopened as fd 3 under the name "/", and every path the program names is resolved inside
-// it by openat2(2) with RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS, so an absolute path, a `..` that leaves DIR and any
-// symbolic link are refused (the kernel checks it, not this file). The calls that take a path and are not opens
+// it by openat2(2) with RESOLVE_BENEATH | RESOLVE_NO_MAGICLINKS, so an absolute path and a `..` that leaves DIR are
+// refused, and a symbolic link is followed only while what it names stays inside (the kernel checks it, not this
+// file); a link the program makes may not name an absolute path. The calls that take a path and are not opens
 // (unlink, rename, mkdir, rmdir, stat) open the path's directory that way and act on its last name, which must be a
 // plain name. Without --dir there is no preopened directory.
 //

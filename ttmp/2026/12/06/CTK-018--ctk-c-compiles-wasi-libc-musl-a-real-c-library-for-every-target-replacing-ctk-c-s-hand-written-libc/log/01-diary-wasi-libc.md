@@ -675,3 +675,128 @@ it (CTK-018)"; fdad32b — "ctk-c hosts: fd_renumber onto the standard streams, 
 
 ### Technical details
 - Logs outside git: `_third_party/ctk018-work/{s-plain,s2-plain,s2-checks}.log`.
+
+## Step 8: The gate on wasi-libc; CMake for uu; VLA bugs it found
+
+I gave the gate wasi-libc's data and suite, and ran `npm run gate -- affected --base b6ffacb`. It failed in two ways.
+Every native real-world suite failed in the clang reference's build: uu's CMake is too old for wasi-libc. And GCC's
+torture tests found that L1's variable length arrays had turned refusals into wrong results. I built a pinned CMake on
+uu, fixed VLA scopes, and refused what clang refuses. Along the way I measured the math functions again and rewrote
+apps/c's README for the new library.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1 (and the coordinator's gate instructions, Step 7).
+**Assistant interpretation:** L4: every gate at its counts on the switched tree.
+**Inferred user intent:** the switch must not lose anything the gates measure.
+**Commit (code):** aef90fe — "gate: wasi-libc's data for hosted C, and wasi-libc's own suite as a gate (CTK-018 L4)";
+715e463 — scripts/08; fdb346f — "ctk-c: a jump out of a VLA's scope gives its stack back; VLAs in structs are refused
+(CTK-018 L4)"; 8b15cde — "ctk-c libc: the clang reference finds a CMake new enough for wasi-libc (CTK-018 L4)"
+
+### What I did
+- **Gate suites** (`tools/gate/suites.ts`, aef90fe).
+  - Every suite that compiles hosted C names `wasi-libc-wasi-sdk-34` as data. The native real-world suites and
+    test/apps/c also name `compiler-rt-18.1.8`.
+  - New suite `libc-test/native`: `libc/test.ts --records`, 120 must pass.
+  - test/apps/c's minimum is now 193, later 194 with this step's test.
+  - Copied the three extractions and their archives to uu's `$CTK_THIRD_PARTY` (rsync). File counts there: 5491, 4312,
+    937. The archives' sha256 equal the pins.
+- **First affected gate** (`affected-1.log`; run wasi-libc-20261207-070339-724d): `FAIL: 31 jobs on uu, bling, 50
+  records, 433388 passed, 9314 skipped, 17 failing verdicts; 4 min 10 s`.
+  - Passing:
+    - spec: native, native-checked and rt-native on uu and bling.
+    - test/apps/wasm and bench on both hosts; mid, bench and gate's own tests.
+    - corpus/c-testsuite/native **219**: the minimum is 218; 00207, a VLA, compiles since L1.
+    - corpus/torture/native **1516**: the minimum is 1455.
+    - libc-test/native 120.
+  - Failing: all 14 native real-world suites, and test/apps/c's realworld test, each with
+    `CMake Error at CMakeLists.txt:1 (cmake_minimum_required): CMake 3.26 or higher is required.  You are running
+    version 3.22.1`.
+- **CMake on uu** (8b15cde, script 09).
+  - uu's cmake is Ubuntu 22.04's package, and there is no sudo.
+  - Script 09 builds CMake 3.28.3 (the laptop's version) from source into `$CTK_THIRD_PARTY/cmake-3.28.3`, the uu
+    protocol's allowance for well-known tools.
+  - The archive's sha256 `72b7570e…5c1` is the one in Kitware's `cmake-3.28.3-SHA-256.txt`. I verified that list in a
+    throwaway `GNUPGHOME` with the key fetched from keys.openpgp.org: `Good signature from "Brad King
+    <brad.king@kitware.com>"`, primary key `CBA2 3971 357C 2E65 90D9 EFD3 EC8F EF3A 7BFB 4EDA`.
+  - Built with 8 jobs, no OpenSSL; `cmake version 3.28.3`.
+  - `reference.ts` takes `$CMAKE`, else the PATH's cmake if ≥ 3.26, else that build, else an error naming script 09.
+    `~/ctk-uu/env` and `~/ctk-uu/bin` are unchanged: other agents keep their cmake.
+- **Torture's new failures.** Natively the run had 13 traps against the README's six aborts or traps. The new ones
+  were 20020412-1, 20040423-1, 20040811-1, 20041218-2, 20070919-1, bitfld-5 and vla-dealloc-1. All of them compile
+  only since L1.
+  - 20040811-1 and vla-dealloc-1 `goto` back before a VLA's declaration a million times: `wasm trap: out of bounds
+    memory access`. The stack was given back only where a block ended, and a break or continue restored the value
+    saved when the block started. A goto restored nothing.
+    - Fix: each declaration saves the stack pointer before it allocates. The chain of declarations in scope replaces
+      the per-block values. A block or statement expression gives the stack back where it ends; goto, break and
+      continue restore it for every declaration they leave.
+    - A pre-pass (`vlaScopes`) records the chain at each label. It refuses a goto into a VLA's scope (C11 6.8.6.1p1)
+      and a case label inside one that its switch is outside (6.8.4.2p2), as clang does.
+    - The check is static, so unlowered dead code cannot make it refuse a valid program.
+  - 20020412-1, 20040423-1, 20041218-2, 20070919-1: structs with VLA members (GNU). ctk-c laid them out as flexible
+    array members, so `sizeof` was 0: `test(123) != 123`, then abort. clang refuses them ("fields must have a constant
+    size: 'variable length array in structure' extension will never be supported"), and so does ctk-c now.
+  - bitfld-5 has `asm("")` (accepted since L1) and 40-bit `unsigned long long` bit-fields: known gap 6, as bitfld-3.
+    clang computes in the declared type too.
+  - The torture runner now counts the refusal as unsupported. It also counts `wasm trap: unreachable` as abort, since
+    wasi-libc's `abort` is `__builtin_trap()`.
+  - A new gnu-c test covers a backward goto, a goto to an inner label, a break out of an inner VLA block, a statement
+    expression in a loop, and the three refusals. With HEAD's `lower.ts` swapped in it fails (the trap); with the fix it
+    passes. apps/c 194 of 194 in both modes.
+- **Math accuracy** (scripts/08, 715e463).
+  - CTK-008's measurement program compiled by ctk-c with wasi-libc, run natively, against x87 references and glibc.
+  - musl's functions are within 1.507 ulp (sinh). atan2 is at 1.104, as the old library's was; asin, acos, tan, cbrt
+    and others improve.
+  - The same program built by clang against the same wasi-libc prints the same 92001 lines (0 differ). So the table
+    measures musl, and ctk-c compiled musl's math exactly as clang does.
+- **Docs.**
+  - apps/c/README.md:
+    - the library section rewritten: the pin, the members, the archive, the headers, what wasi-libc leaves out, the
+      hosts as wasmtime, the files, the P4's three missing calls;
+    - the math table replaced;
+    - the oracles: clang for both;
+    - the libc test paragraphs and the source layout; known gaps 2 and 9.
+  - The native host's header comment (`RESOLVE_NO_MAGICLINKS`, links followed inside) and wasi-fs.test.ts's header.
+  - Design doc corrections: what a member holds (§5), the leniency, the overlay as built (§6), the P4 (§7), compiler-rt
+    in the reference (§8), the merge and the gate (§10).
+
+### Why
+- A refusal that becomes a wrong answer is a regression even when the pass count rises. The VLA bugs came from this
+  ticket's L1, which no gate had run until now.
+
+### What worked
+- The gate's per-test log lines (`corpus_torture_native.log`) named every failure. Running eight tests locally with
+  `corpus/gcc-torture.ts … NAME…` reproduced them in seconds.
+
+### What didn't work
+- First runs of script 08: an import depth one level short (`Cannot find module '…/ttmp/apps/c/src/index.ts'`), then
+  the ttmp path (`ENOENT: … scandir '…/ttmp/2026/2026/12/05'`). Fixed both.
+- `grep` for Kitware's fingerprint in cmake.org's download page found nothing (the page doesn't print it). The key came
+  from keys.openpgp.org by the signature's issuer fingerprint; the signature's uid and primary key are recorded above.
+
+### What I learned
+- uu's toolchain is older than the laptop's in ways that only show when a suite builds with the host's tools.
+- wasi-libc's abort traps, so every harness that classified `abort` by a quiet exit 134 needs a look (torture's did).
+
+### What was tricky to build
+- VLA scopes against the lowering's habit of skipping unreachable statements: the runtime chain can lack a
+  declaration the static one has. The jump-into-scope check is therefore static, and a goto restores to the first
+  runtime entry that the label's chain lacks.
+
+### What warrants a second pair of eyes
+- `vlaScopes` walks the typed tree generically (as `hasLabels` does). It must see blocks, statement expressions and
+  declarations exactly where `stmt_` and `gen` handle them.
+- A statement expression's VLAs are freed where it ends, after its last value is computed. A struct value that lives
+  in such a VLA would be read after that (GCC frees there too).
+
+### What should be done in the future
+- The second affected gate; then raise the corpus minimums; the full gate once; bling AArch64; Csmith; timing.
+
+### Code review instructions
+- `src/lower.ts`: `vlaScopes`, `endVlaScope`, the `goto`/`break`/`continue` cases, `decl`, both `stmtexpr` cases.
+  `src/sema.ts` (struct members). `test/gnu-c.test.ts` (the new VLA test). `libc/reference.ts` (`cmake()`).
+- `node --conditions=ctk-source --stack-size=4000 corpus/gcc-torture.ts --engines native --dir <torture> --work <w>
+  20040811-1 vla-dealloc-1 20041218-2` from apps/c.
+
+### Technical details
+- Logs: `_third_party/ctk018-work/gate/affected-1.log`, `cmake-uu.log`, `tort/results.json`, `s3-{plain,checks}.log`.

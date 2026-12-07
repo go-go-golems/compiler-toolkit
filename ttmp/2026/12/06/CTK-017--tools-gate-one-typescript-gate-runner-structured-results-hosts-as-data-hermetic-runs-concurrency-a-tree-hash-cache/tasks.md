@@ -11,3 +11,10 @@
 - [x] Tests: unit tests, fault injection with fake runners, an end-to-end quick run
 - [x] Prove parity: same counts as gates.sh and bling's suite on the same tree; faults fail with clear messages
 - [ ] Switch-over after CTK-015 phases 2 and 3 merge: delete tools/uu/{gates.sh,gates.expected,sync.sh}; update AGENTS.md, tools/uu/README.md, READMEs
+  - [ ] Merge origin/main; keep phase 3's behaviour in the corpus runners (apps/c/corpus/) and the CTK-011 fuzz scripts
+  - [ ] Expectations to the merged tree's counts (on mid3 the agent saw c-testsuite 217/218/218 and torture 1454/1454/1449; phase 3 must explain any drop below 1455 before it merges)
+  - [ ] Re-prove parity with gates.sh and the bling suite on the merged tree
+  - [ ] Delete tools/uu/gates.sh, gates.expected, sync.sh
+  - [ ] tools/bench/uu.sh gets its own rsync (it uses sync.sh today)
+  - [ ] AGENTS.md "Where" line, tools/uu/README.md, the root README, apps/c/README; pointers to the gate in CTK-012's and CTK-015's suite scripts
+  - [ ] A clean full timing with whole cores per job on a quiet uu (the design's ~7 min target is still open)

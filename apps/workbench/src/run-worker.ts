@@ -4,13 +4,16 @@
 //   command   _start (a WASI command), then { exit }
 //   exports   call exported functions: each call is "name arg…" with integer arguments, its result printed
 //   repl      the SQL console (sqlite_repl.c): repl_open, then each { line } through repl_buffer and repl_exec
+//   doom      Doom (doom-worker.ts): its frames posted to the page, its keys from the page
 // Messages to the page: { out: fd, text }, { exit: code }, { ready: true } (repl: waiting for lines).
 
 import { jsImports, memFS, WasiExit, wasiHost } from '@go-go-golems/ctk-c/wasi-host';
+import { runDoom } from './doom-worker.ts';
+import type { DoomStart } from './doom-worker.ts';
 
 export interface RunStart {
   wasm: Uint8Array;
-  mode: 'command' | 'exports' | 'repl';
+  mode: 'command' | 'exports' | 'repl' | 'doom';
   args: string[];
   stdin: string;
   files: Record<string, string | Uint8Array>;
@@ -42,6 +45,7 @@ function guard(fn: () => void): boolean {
 
 self.onmessage = async (e: MessageEvent) => {
   const m = e.data as RunStart | { line: string };
+  if (!('line' in m) && m.mode === 'doom') return runDoom(m as DoomStart, out);
   if ('line' in m) {
     if (!instance) return;
     const x = instance.exports as Record<string, (...a: number[]) => number>;

@@ -20,8 +20,9 @@ const APP = join(dirname(fileURLToPath(import.meta.url)), '..');
 export interface BuildResult {
   html: string;
   full?: string;
-  /** sizes: each blob's bytes and packed (base64) length, the page script's, the HTML's */
-  sizes: Record<string, { bytes: number; packed: number }>;
+  /** sizes: each blob's bytes and packed (base64) length; the page script and the stylesheet, which are inline as they
+   * are (`inline`: packed is their own length) */
+  sizes: Record<string, { bytes: number; packed: number; inline?: boolean }>;
 }
 
 function commit(): string {
@@ -69,11 +70,14 @@ export async function buildWorkbench(opts: { out?: string; full?: boolean; minif
     blobs: {},
   };
   const indexBlob = (full: boolean) => {
-    const ix: PageIndex = { ...index, build: { ...index.build, full }, blobs: Object.fromEntries(Object.entries(sizes).map(([k, s]) => [k, { ...s, packed: Math.round((s.packed * 3) / 4), about: about[k] }])) };
+    // a blob's gzip bytes are 3/4 of its base64 text; the inline script and stylesheet are in the page unpacked
+    const ix: PageIndex = { ...index, build: { ...index.build, full }, blobs: Object.fromEntries(Object.entries(sizes).map(([k, s]) => [k, { ...s, packed: s.inline ? s.bytes : Math.round((s.packed * 3) / 4), about: about[k] }])) };
     return packBlob(JSON.stringify(ix));
   };
-  sizes.page = { bytes: Buffer.byteLength(page.code), packed: Buffer.byteLength(page.code) };
-  about.page = 'the page script (inline)';
+  sizes.page = { bytes: Buffer.byteLength(page.code), packed: Buffer.byteLength(page.code), inline: true };
+  about.page = 'the page script (inline, unpacked)';
+  sizes.css = { bytes: Buffer.byteLength(css), packed: Buffer.byteLength(css), inline: true };
+  about.css = 'the stylesheet (inline, unpacked)';
   const make = (full: boolean, extra: Record<string, string>) =>
     singleHtml({
       title: 'ctk workbench',

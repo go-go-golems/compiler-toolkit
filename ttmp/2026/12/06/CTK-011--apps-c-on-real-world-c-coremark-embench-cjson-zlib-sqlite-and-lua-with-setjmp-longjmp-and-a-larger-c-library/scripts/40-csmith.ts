@@ -2,7 +2,7 @@
 // without undefined behaviour that prints a checksum of its globals; gcc builds it natively at -O0 and at -O2 and,
 // separately, at -O0 with -fsanitize=undefined,address. The two plain builds must print the same, and the sanitized
 // one must run clean, else the program is discarded as suspect. That output is the reference. ctk-c then compiles it to
-// mid (CTK-015 phase 3: one pipeline, no -O levels; the program is a .mid file, apps/c/src/midfile.ts) and runs it on
+// mid (CTK-015 phase 3: one pipeline, no -O levels; the program is a .mid file, apps/c/src/run/midfile.ts) and runs it on
 // mid's interpreter and natively (apps/wasm's native backend from mid with apps/c's WASI host), and every K-th seed also
 // on the RV32 emulator; each run must print the reference. A run that stops with mid's UBError is a finding of its own
 // (status `ub`): the program has no undefined behaviour, so the front end gave mid a fact the program does not keep.
@@ -34,11 +34,11 @@ import { fileURLToPath } from 'node:url';
 import { compileProgram, CError, decodeSource } from '../../../../../../apps/c/src/index.ts';
 import { hosted } from '../../../../../../apps/c/libc/library.ts';
 import { clang, clangReference } from '../../../../../../apps/c/libc/reference.ts';
-import { buildWasiHost, compileNative, NATIVE_OUT } from '../../../../../../apps/c/src/native.ts';
-import { runWasi } from '../../../../../../apps/c/src/wasi.ts';
-import { runRv32Emu } from '../../../../../../apps/c/src/rv32emu.ts';
-import { readProgram, writeProgram } from '../../../../../../apps/c/src/midfile.ts';
-import type { MidProgram } from '../../../../../../apps/c/src/lower.ts';
+import { buildWasiHost, compileNative, NATIVE_OUT } from '../../../../../../apps/c/src/run/native.ts';
+import { runWasi } from '../../../../../../apps/c/src/run/interp.ts';
+import { runRv32Emu } from '../../../../../../apps/c/src/run/rv32emu.ts';
+import { readProgram, writeProgram } from '../../../../../../apps/c/src/run/midfile.ts';
+import type { MidProgram } from '../../../../../../apps/c/src/lower/lower.ts';
 import { compile as compileWasmBinary } from '../../../../../../apps/wasm/src/runtime.ts';
 import { findRustLld } from '../../../../../../apps/wasm/bench/build.ts';
 import { pool, waitForQuietMachine } from '../../../../../../apps/c/corpus/corpus.ts';

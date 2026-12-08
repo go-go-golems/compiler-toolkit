@@ -86,6 +86,7 @@ export class RuntimeModule {
       imports: [],
       funcs,
       tables: [],
+      tags: [],
       mems: [{ limits: { min: 1, max: 1 } }],
       globals,
       exports: [...names.map((n, i) => ({ name: n, kind: 'func', index: i })), { name: 'memory', kind: 'memory', index: 0 }],

@@ -126,6 +126,7 @@ export function lowerTjs(tjs: ModuleOf<TjsIR>): { ir: ModuleOf<MidIR>; shell: Wa
     imports: [],
     funcs: names.map(n => arities.indexOf(arity(n))),
     tables: [],
+    tags: [],
     mems: [],
     globals: [],
     exports: names.map((n, i) => ({ name: n, kind: 'func', index: i })),

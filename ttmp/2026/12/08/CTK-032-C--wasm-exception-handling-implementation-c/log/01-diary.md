@@ -335,3 +335,38 @@ the three type-checks, `spec/native` and `bench` on both architectures, and the 
 `checkpoint` r617 (on the native-backend commit, before the legacy work) was still running its realworld/corpus
 programs when the session ended; its failing items are the allowed, pre-existing ones of §9 above. `npm run gate -- wait
 r617` gets its verdict.
+
+## 10. Report turn: the gate-use review, and a correction
+
+The implementation turns' feedback on how I used the gate (7 requests: 6 `test`, 1 `checkpoint`; 2 pass, 2 fail, 3
+none/superseded) came with a reviewer's findings. This turn changes no code; it wrote three documents and corrected one
+statement.
+
+**Correction to §9 above.** §9 says `r617` "was still running its realworld/corpus programs when the session ended". My
+last observation of it was a `status` snapshot (`ACTIVE … 3287 items run, 29 still owed`) a few minutes before I wrote
+that; I never asked again, so it is a snapshot reported as a fact about the session's end. The record says it ended at
+about 06:38:53, which I do not dispute. The command I should have run is `npm run gate -- wait r617`; I am leaving §9 as
+written (a diary is not rewritten) and recording the correction here.
+
+What the turn produced, all in this ticket:
+
+- `various/gate-review-response.md` — finding by finding: agreement or dispute, the evidence from this session, and what
+  the gate or its docs should have said. The short answer: I agree with all four "gate's fault" problems and with five of
+  the six things the review says I should change; the one correction is the amount of time left when I stopped (~25
+  minutes to the continuation's 09:21 UTC end, not 2.6 h — but the substantive point stands: I should have `--detach`ed
+  a `checkpoint` of the final state, and should have checkpointed the interpreter milestone at `r580`).
+- `various/gate-friction.md` — completed with three entries met during the implementation turn and logged late, each
+  marked "(added in the report turn)": the linked script's relative-import depth (`05:28`), no failure detail through the
+  CLI and the ssh it drove (`08:4x`, the isolation finding), and `status` being a snapshot with no pointer to `wait`
+  (`08:4x`).
+- `various/gate-friction-summary.md` — the five changes that would have helped most, ranked by cost: a fetch creating its
+  own data (the scheduler probe bug, ~40 min and two request items); `npm run gate -- log ID` and failure detail in the
+  verdict (~15 min, five ssh round trips — and it is what would have kept me out of `server.log`); `status`/`ledger`
+  saying "allowed" and a `--help`-worthy `wait` hint (~25 min, one phantom regression, one wrong sentence in a summary);
+  documented ticket-script numbering/imports/`inputs` (~25 min, one wasted request item); and a single-suite,
+  single-host request as a middle gear between a hand run and an event (~18 hand spec runs).
+
+Also owed, from the workaround in finding 1 of that summary: point `ehDir()` back at
+`join(thirdParty(), EH_DATA.name)` once a fetch name is schedulable, name `wasm-spectest-eh-wazero-1.12.0` in the suite's
+`fetch` again, and pin it (the exception-handling scripts currently live as `eh/` under the v1/v2 spec data's root, which
+is a change to a committed data set's layout that I would rather not leave).

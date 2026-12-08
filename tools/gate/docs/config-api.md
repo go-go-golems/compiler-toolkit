@@ -400,7 +400,9 @@ inputs, needs, engine) and add their own.
 <!-- /fields:campaign -->
 
 An event's `campaigns` decides when a campaign runs: at `once` (this repository's `pr`), each campaign whose
-`workspaces` the change reaches is planned as a `campaign` request of its own, with `campaignItems` items. Without
+`workspaces` the change reaches is planned as a `campaign` request of its own, with `campaignItems` items. With
+`argv`, each job runs that command in the tree's root on at most `maxItems` items, by the job contract: `GATED_ITEMS`
+names its items, and it appends one `ctk-records/2` line per item to `GATED_RESULTS` (user guide §3.1). Without
 `argv`, the client prints `csmith: no runner in the configuration (g.campaign's argv), not submitted`.
 
 ```ts

@@ -438,3 +438,63 @@ With D0 and B1 built, R1 became text only: `AGENTS.md`'s ticket-configuration bu
 
 ### Remaining requirements and next action
 - Next: B2 (a fetch's failure is the demand's error, not a host fault).
+
+## Step 8: B2 — a failing fetch is the demand's error, not a host fault
+
+A fetch that exits non-zero used to end its job `infra`: retried, counted toward the host's streak, and after three in
+a row the host was drained for everyone (r941). It now ends `setup`, a new `JobEnd` kind: the items get `error` with
+the fetch's message at once, nothing is retried, and the host's health is untouched. Checking the old behaviour showed
+something worse than the plan's account on a one-host cluster: the request never ends.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Item B2 of the revised order, with tests, docs, task, As-built.
+**Inferred user intent:** A branch's broken script costs that branch a clear error, not every requester a drained host.
+**Commit (code):** 7fa47bf — "gate: a failing fetch is the demand's error, not a host fault (CTK-033 B2)"
+
+### What I did
+- `src/types.ts` `JobEnd.kind` gains `'setup'`; `job.ts` `JobEndFile.setup`, and the fetch loop ends with
+  `setup: "fetch NAME failed on HOST (…): <errorLine>"` (after checking `stopped`); `src/remote.ts` `EndFile.setup` and
+  the end mapping; `src/scheduler.ts`: no `well()` for setup, and `unfinished` delivers `error` with a `setup` note;
+  `src/verdict.ts` treats a setup end like infra (not final, its message the reason).
+- Tests: `test/scheduler.test.ts` (three setup ends; host takes the next job; three infra ends still drain), and
+  `test/remote.test.ts` (a fetch printing `Error: ENOTEMPTY …` and exiting 1), now with `{ timeout: 60_000 }`.
+- Docs: config-api §8.5 "The contract a fetch keeps"; `docs/scheduler.md` failure table (setup row; `data` vs `fetch`).
+
+### Why
+- The plan's choice (a new kind rather than a flag on `infra`) keeps every `infra` path unchanged and makes "no host is
+  blamed" a property of the kind.
+
+### What worked
+- `npm test`: `ℹ tests 165 … ℹ pass 165 ℹ fail 0`.
+
+### What didn't work
+- First version of the scheduler test: `AssertionError … actual: 2, expected: 3` running jobs: a checkpoint keeps
+  `floor(6 × 0.17) = 1` core of six for `test` work, leaving room for two 2-core jobs. Gave the demands one core each.
+- The without-the-change check ran in the background (moved there after 180 s): with
+  `job.ts src/{types,remote,scheduler,verdict}.ts` at HEAD, `✖ a setup end … AssertionError … actual: 0, expected: 3`
+  (no `setup` notes) at once, and `test/remote.test.ts` did not finish: after 19 minutes (`etime 19:04`) I stopped its
+  two node processes by pid (`kill 4188399 4188389`), which let the chained restore run (`restored`). The output:
+  `✖ test/remote.test.ts (1150316.693937ms)`.
+
+### What I learned
+- On a one-host cluster the old path never ends: an `infra` retry puts the host in the job's `avoid` list, and with no
+  other host the retried job waits forever. CTK-031 had two hosts per architecture only for x64+arm64 pairs; any
+  single-host architecture (bling for arm64) had the same exposure. Hence the 60 s test timeout.
+
+### What was tricky to build
+- A job stopped while its fetch ran must end `stopped`, not `setup`, or a preempted job would turn its items into
+  errors; the fetch loop checks `stopped` before judging the exit code.
+
+### What warrants a second pair of eyes
+- `setup` ends are not counted in `Scheduler.stats` (no field was added); the log notes them (`kind: 'setup'`).
+
+### What should be done in the future
+- The `avoid` list on a single-host architecture deserves its own look: a retried `infra` job that avoids every host of
+  its architecture should either ignore `avoid` or end in `error`.
+
+### Code review instructions
+- `git show 7fa47bf -- tools/gate/job.ts tools/gate/src/scheduler.ts`; `node --test --test-name-pattern="setup end|fetch fails" test/scheduler.test.ts test/remote.test.ts`.
+
+### Technical details
+- Note form: `fetch broken-data failed on here (exit 1): Error: ENOTEMPTY: directory not empty, rename`.

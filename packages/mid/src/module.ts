@@ -132,7 +132,7 @@ export interface WasmModule {
   customs: { name: string; bytes: Uint8Array }[];
 }
 
-/** The proposals a module may use beyond Wasm 1.0. The v1 spec suite runs with none of them, the v2 suite with all. */
+/** Proposals a module may use. WASM2 intentionally excludes final-form exception handling for its pinned pre-EH spec suite. */
 export interface Features {
   signExtension: boolean;
   saturatingFloatToInt: boolean;
@@ -159,8 +159,9 @@ export const WASM2: Features = {
   bulkMemory: true,
   referenceTypes: true,
   simd: true,
-  exceptionHandling: true,
+  exceptionHandling: false,
 };
+export const WASM3: Features = { ...WASM2, exceptionHandling: true };
 
 /** A malformed binary (assert_malformed), an invalid module (assert_invalid), or a failed link (assert_unlinkable). */
 export class CompileError extends Error {

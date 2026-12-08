@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { decode } from '../src/binary.ts';
 import { validate } from '../src/validate.ts';
-import { CompileError, WASM1, WASM2 } from '@go-go-golems/ctk-mid';
+import { CompileError, WASM1, WASM2, WASM3 } from '@go-go-golems/ctk-mid';
 import { I, wasm } from './asm.ts';
 
 const refuses = (f: () => unknown, kind: 'malformed' | 'invalid', message: string) =>
@@ -83,15 +83,15 @@ test('decodes exception tags, exnref and try_table clauses', () => {
     tags: [0],
     funcs: [{ type: 1, body: [I.get(0)] }],
   });
-  const m = decode(bytes);
+  const m = decode(bytes, { features: WASM3 });
   assert.deepEqual(m.tags, [0]);
   assert.equal(m.types[1].params[0], 'exnref');
   const tryBody = [0x1f, 0x40, 1, 0, 0, 0, 0x08, 0, 0x0b];
   const body = wasm({ types: [[[], []]], tags: [0], funcs: [{ type: 0, body: [tryBody] }] });
-  const decoded = decode(body);
+  const decoded = decode(body, { features: WASM3 });
   assert.equal(decoded.codes[0].body[0].op, 'try_table');
   assert.deepEqual(decoded.codes[0].body[0].catches, [{ kind: 'catch', tag: 0, label: 0 }]);
-  validate(decoded);
+  validate(decoded, WASM3);
   const badTag = wasm({ types: [[[], ['i32']]], tags: [0], funcs: [] });
-  refuses(() => validate(decode(badTag)), 'invalid', 'tag type must not have results');
+  refuses(() => validate(decode(badTag, { features: WASM3 }), WASM3), 'invalid', 'tag type must not have results');
 });

@@ -20,3 +20,10 @@
 - **What I expected:** Git to write its index and lock in the worktree's linked metadata.
 - **Cost:** required elevated Git commands; a prior alternate-index workaround created a malformed commit, repaired by follow-up commits.
 - **Severity:** slowed
+
+## 2026-12-08 Checkpoint caught pre-EH suite regression and model literal omission
+- **Command:** `npm run gate -- checkpoint --base d02bca240a9a` (request `r1195`)
+- **What happened:** completed `FAIL`; the app Wasm suite failed because binary 113 expected `illegal opcode` but got `unexpected end of section or function` after `WASM2` enabled 0x1f. apps/c, workbench and bench typechecks failed because `WasmModule.tags` was required but the synthetic C module did not initialize it. Overall 1,291 passed, 30 known failures, 5 failures.
+- **What I expected:** pinned pre-EH v2 tests and downstream module constructors to remain valid under the new feature model.
+- **Cost:** 11:45 gate wait; fixed by introducing a distinct `WASM3` preset and initializing tags in the C module literal. Requesting a fresh `test` event.
+- **Severity:** slowed

@@ -14,8 +14,9 @@
 // both archives pinned by sha256. wast2json's output is deterministic, so every host converts the same bytes.
 //
 //   $CTK_EH_SPEC_DIR                 a directory with the four scripts' .json and .wasm, used as it is
-//   $CTK_THIRD_PARTY/wasm-eh-spectest/{tag,throw,throw_ref,try_table}.*   otherwise (default: _third_party beside
-//                                    the repository, as apps/c/realworld)
+//   $CTK_THIRD_PARTY/eh-spec         otherwise (default: _third_party beside the repository, as apps/c/realworld);
+//                                    the directory is the fetch's name, which is what a gate host's data probe
+//                                    looks for
 //
 //   node apps/wasm/src/spec/ehdata.ts   download (once), check, convert; prints the directory
 
@@ -54,7 +55,9 @@ function thirdParty(): string {
 }
 
 export function ehSpecRoot(): string {
-  return process.env['CTK_EH_SPEC_DIR'] || join(thirdParty(), EH_SPEC.name);
+  // the fetch's name (`eh-spec`) is also the directory a gate host's data probe checks, so the fetched data lives
+  // there rather than under the archive's long name
+  return process.env['CTK_EH_SPEC_DIR'] || join(thirdParty(), 'eh-spec');
 }
 
 /** the machine the fetch runs on: wabt's archive for it */
@@ -170,11 +173,12 @@ export function fetchEhSpecData(): string[] {
     const wast2json = join(wabtDir, `wabt-${EH_SPEC.wabt.version}`, 'bin', 'wast2json');
     for (const name of Object.keys(EH_SPEC.scripts) as (keyof typeof EH_SPEC.scripts)[]) {
       const prepared = prepare(name, readFileSync(join(src, EH_SPEC.spec.dir, `${name}.wast`), 'utf8'));
-      const w = join(tmp, `${name}.wast`);
-      writeText(w, prepared);
+      // the .wast goes beside the output under its plain name, so wast2json's `source_filename` (the only host-
+      // dependent part of its output) is the same everywhere
+      writeText(join(tmp, `${name}.wast`), prepared);
       const out = join(tmp, name);
       mkdirSync(out, { recursive: true });
-      execFileSync(wast2json, [w, '-o', join(out, `${name}.json`)], { stdio: ['ignore', 'ignore', 'inherit'] });
+      execFileSync(wast2json, [`${name}.wast`, '-o', join(out, `${name}.json`)], { cwd: tmp, stdio: ['ignore', 'ignore', 'inherit'] });
       const n = readdirSync(out).length;
       if (n !== EH_SPEC.scripts[name]) throw new Error(`${name}: ${n} files, expected ${EH_SPEC.scripts[name]}`);
       log.push(`${name}: ${n} files`);

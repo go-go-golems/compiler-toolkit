@@ -147,10 +147,66 @@ exports, so a module with tags and no exception instructions instantiates.
 - `packages/mid/test/opt.test.ts` and `packages/mid/test/profile.test.ts` build a `WasmModule` literal and needed
   `tags: []`; `apps/wasm/test/random-cfg.ts` the same. (Found by `npx tsc --noEmit`.)
 
+## The first gate run found a real mistake: exceptions do not belong in `WASM2`
+
+`npm run -s gate -- test --base d02bca240a9a --detach` submitted as `r1150`; `npm run gate -- wait r1150` failed:
+
+```
+fail     test/apps/wasm @x64
+  test at test/spec.test.ts:35:5
+  ✖ spec v2 binary
+    actual: [
+      'binary:113 assert_malformed: expected "illegal opcode", got "unexpected end of section or function"',
+      'binary:652 assert_malformed: expected "malformed import kind", got "unexpected end of section or function"',
+      'binary:662 assert_malformed: expected "malformed import kind", got "unexpected end of section or function"'
+    ]
+```
+
+and, from the same run, `typecheck/tools/bench @x64` failed with
+`apps/c/src/lower/program.ts(318,11): error TS2741: Property 'tags' is missing in type …` (the bench jobs then had no
+outcome, because the binary they need was never built).
+
+Both are mine:
+
+1. I had set `exceptions: true` in `WASM2`. But the `v2` suite (`apps/wasm/src/spec/data.ts`) is the *2.0 draft* of
+   March 2024, in which opcode 0x08 and import kind 4 are illegal, and its `assert_malformed` cases say `illegal
+   opcode` and `malformed import kind`. With exceptions on, 0x08 is `throw` (which then wants a tag index and runs out
+   of bytes: "unexpected end of section or function") and kind 4 is a tag import. **Fix:** `WASM2.exceptions` stays
+   `false`, and `WASM2_EH = { ...WASM2, exceptions: true }` is the set a 3.0 engine decodes with; the exception tests use
+   it. This also matches the brief: the spec tests to pin are the proposal's own scripts, run with a feature set that
+   has exception handling — not the v2 suite's.
+2. `apps/c/src/lower/program.ts` builds a `WasmModule` literal and needed `tags: []`. (`npx tsc --noEmit -p <workspace>`
+   per workspace found it; the typecheck of `apps/wasm` alone did not, because apps/c is a separate workspace that
+   `apps/wasm`'s tsconfig does not include.) Lesson for the next round: after changing a type in `packages/mid`, run
+   `tsc --noEmit` for every workspace, not just `npm test` of the app being edited.
+
+`apps/wasm/test/decode.test.ts` now records this: the tag section is malformed in 1.0 *and* in the 2.0 draft, and
+decodes with `WASM2_EH`.
+
 ## Commits
 
 - `1f901ba` CTK-032-F: decode and validate WebAssembly exception handling
+- `c5ec054` CTK-032-F: diary, design note and friction log
+- `e40bb86` CTK-032-F: exception handling is a 3.0 feature set (WASM2_EH), not part of the 2.0 draft
 
 ## Gate requests
 
-- `r1150`: `npm run -s gate -- test --base d02bca240a9a --detach` — while iterating.
+- `r1150`: `npm run -s gate -- test --base d02bca240a9a --detach` — **failed**: `test/apps/wasm @x64` (the v2 spec
+  suite's three messages) and `typecheck/tools/bench @x64` (`tags` missing in apps/c). Diagnosed and fixed above.
+- `r1162`: `npm run -s gate -- test --base d02bca240a9a --detach` after the fix — **PASS** after 4:18, 787 items:
+
+```
+pass  test/packages/mid @x64               uu        checks-off 63, checks-on 63
+pass  test/packages/backend @x64           uu        checks-off 12, checks-on 12
+pass  test/apps/c @x64                     uu        checks-off 221 (1 skipped), checks-on 221 (1 skipped)
+pass  test/apps/wasm @x64                  uu        checks-off 276 (2 skipped), checks-on 276 (2 skipped)
+pass  test/apps/wasm @arm64                bling     checks-off 278, checks-on 278
+pass  typecheck/apps/workbench @x64        uu        ok 1
+pass  typecheck/tools/bench @x64           uu        ok 1
+pass  spec/native @x64                     uu        v1 18830 (430 skipped), v2 52811 (1112 skipped)
+pass  spec/native @arm64                   bling     v1 18830 (430 skipped), v2 52811 (1112 skipped)
+pass  bench @x64, bench @arm64             (13 programs each, the same counts as before)
+```
+
+  The spec counts are the pinned expectations (`v1: 18830`, `v2: 52811`), unchanged: nothing in the 2.0 suites uses
+  exception handling, and a module that does is reported *unsupported* by the translator rather than run.

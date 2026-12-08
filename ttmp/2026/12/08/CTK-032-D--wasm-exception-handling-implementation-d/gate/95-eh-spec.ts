@@ -11,7 +11,8 @@ const NODE = ['node', '--conditions=ctk-source', '--stack-size=4000'];
 const ALL: ('affected' | 'full')[] = ['affected', 'full'];
 const at = (min: number) => ({ min });
 
-const EH_SPEC = { tag: at(6), throw: at(13), throw_ref: at(22), try_table: at(57) };
+// the runner's key is the suite word (`eh`); the four scripts' assertions: tag 6, throw 13, throw_ref 22, try_table 57
+const EH_SPEC = { eh: at(98) };
 
 /** the eh suite on one way of running the modules */
 function eh(name: string, engine: string, flags: string[], arch: string[], jobs = 1) {

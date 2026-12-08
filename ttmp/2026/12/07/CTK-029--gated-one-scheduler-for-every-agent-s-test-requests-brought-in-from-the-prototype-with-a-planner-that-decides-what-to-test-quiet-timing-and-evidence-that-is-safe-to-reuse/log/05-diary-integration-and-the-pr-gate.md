@@ -469,3 +469,69 @@ The full table:
 
 ### Technical details
 - r62's JSON: `/tmp/ctk029-pr-r62.json` on the laptop (not committed).
+
+## Step 6: Reuse across trees, live; teardown; what is left
+
+One more request showed reuse across trees with the audit: after the Step 5 diary commit (a ticket file only, a new
+tree), the same three suites took two items from r122's tree and the audit re-ran the third. Then I stopped the server
+and the executors and removed what r1's crashed jobs had left.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** stop the server and executors after the gate; say what is left on uu and bling.
+**Inferred user intent:** nothing left running; the next user of gated knows the state.
+**Commit (code):** N/A (this diary step and the changelog).
+
+### What I did
+- `npm run -s gate -- pr --suites check/ticket-references,test/tools/gate,test/tools/gated` on the new tree →
+  `PASS  pr ctk-029/gated (r127) on tree b4832c6bfa880938 after 0:24: 3 items, 1 run, 0 shared, 2 already proven`.
+  The tree differs from r122's (d940393b7bf78641) by a diary file: every fingerprint is equal, two items came from
+  r122's evidence, and the audit (5% at `pr`, at least one item) re-ran the third, which agreed.
+- `npm run -s gate -- server down` → `stopped the server (pid 3935316); its state is in ~/ctk-uu/gated/state`; server
+  log `SIGTERM: saving state and stopping`. bling's executor (the server's ssh child) saw its input end, kept its 30 s
+  grace and exited: `pgrep -af "gated/src/[h]ostd|agent.ts [-][-]job"` is empty on both hosts, and so is uu's for the
+  server.
+- r1's five crashed jobs had left their traces and sparse copies (the agent died before its cleanup): 1.2 GB in
+  `~/ctk-uu/gated/jobs` (`0cfb9f-j39/trace` 377M, `j51/trace` 376M, …). Removed their `trace`, `enforce`, `work`, `tmp`
+  directories: `jobs` is 4.4 MB now. A normal job removes them at its end; an agent killed outright leaves them until
+  the executor prunes collected job directories after 3 days.
+
+### Why
+- See the prompt.
+
+### What worked
+- Reuse and the audit, as designed, on real trees.
+
+### What didn't work
+- N/A
+
+### What I learned
+- An enforced job's trace can be hundreds of MB while it runs (xz: 377 MB of failed calls).
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- N/A
+
+### What should be done in the future
+- **The old driver's deletion** (`npm run gate -- --local`, gate.ts's main, the per-run copies): a week after gated is
+  in use (tasks.md).
+- **Late results** of jobs that end in the executor's grace (tasks.md).
+- **Agreement with the old driver on two more trees** (tasks.md); r62's counts against main's records (Step 5) are
+  50 of 53 equal, the three differences explained.
+- **sqlite:** not needed; revisit if `scheduler.json` (2.4 MB after one full `pr`) grows slow to write.
+- **bling's trust:** done (uu's `id_ed25519_gated`, `from="192.168.0.200",restrict` on bling).
+- An agent killed outright leaves its trace in its job directory until the 3-day prune; reap.ts could take it.
+
+### Code review instructions
+- N/A
+
+### Technical details
+- **Left on uu** (`~/ctk-uu/gated/`): `app/` (984K, tools/gate and tools/gated of this branch), `state/` (3.7M: the
+  scheduler's snapshot with r62's evidence, under REUSE; the next `server up` resumes from it), `state.phase4-20261207/`
+  (744K: phase 4's snapshot, moved aside in Step 4; delete at will), `jobs/` (4.4M), `trees/` (725M: the uploaded
+  trees, pruned by the executor a day after their last use when it runs), `server.log`, `server.pid`, `server.lock`,
+  `hostd.owner`. Nothing running.
+- **Left on bling** (`~/ctk-arm64/gated/`): `app/` (984K), `jobs/` (1.1M), `trees/` (349M), `hostd.owner`. Nothing
+  running.

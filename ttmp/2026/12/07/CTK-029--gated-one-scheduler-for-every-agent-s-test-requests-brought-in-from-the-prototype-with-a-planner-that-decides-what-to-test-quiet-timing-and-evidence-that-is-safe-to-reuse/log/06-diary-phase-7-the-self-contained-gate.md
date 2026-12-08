@@ -344,3 +344,91 @@ imports nothing of the repository"
 - `Demand.run` / `Job.run` (src/types.ts) = `JobRun {tool, suite?, inputs?, fetch?}`; `RequestSpec.config` =
   `{hash, files: [{name, local, sha256}]}` (logged by the server).
 - `deploy.json` = `{schema: 'ctk-gate-deploy/1', server, hosts, fetches, config, tool}`.
+
+## Step 5: link, unlink, config, --here, and a toy repository end to end
+
+This step gives the configuration its commands and proves the gate is generic. `npm run gate -- link FILE…|DIR`
+creates `.local` symlinks in `.gate.d/` (relative, for files inside the worktree only; a directory means its `gate/`
+files). `unlink` removes them. `config` prints the loaded files and what each declared. `EVENT --here` runs a request
+on this machine through the same planner, scheduler (`Remote`) and executor (`Hostd`, `agent.ts --job`) as a server
+request, joined in-process, with the worktree itself as the tree. A toy repository test drives all of it through a copy
+of the gate placed at `vendor/gate`.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1 ("make it so that the worktree specific overrides are symlinked as
+....local.js (which is git ignored) … gate link is nice.").
+**Assistant interpretation:** the link/unlink commands, the refusal at `pr`, and a test on a repository that is not
+this one; a local run without the old driver.
+**Inferred user intent:** an agent links its ticket's overrides for the life of its branch; the merge brings the
+ticket's files but never the link.
+**Commit (code):** 33efe5b — "CTK-029 phase 7: gate link, unlink and config; a toy repository end to end; the
+loader's and API's tests"
+
+### What I did
+- src/cli.ts: `link` and `unlink` before loading (a stale link must still be removable), `config` (text, or
+  `--json`); bin/gate.ts's usage lists them and `--here`.
+- test/toy.test.ts (4 tests): a git repository in a temp dir with `.gate.d/01-hosts.mjs`, `10-suites.ts`,
+  `90-events.ts`, a `lib.ts` helper and a README; workspaces a and b (b depends on a); a runner that passes when its
+  `src/answer.txt` says 42; node_modules as npm leaves it for two linked workspaces; the gate copied to `vendor/gate`.
+- test/config.test.ts (5 tests): declare/replace/remove and origins, fifteen refusals each naming the file, the
+  order and ignored files, a broken link, `localHash` and reloading a changed file, and `tsc -p .gate.d/tsconfig.json`.
+- config.ts: dropped the event-name rule (below).
+- test/selfcontained.test.ts allows the package's own name.
+- `.gate.d/10-suites-packages.ts`: test/tools/gate at 139.
+
+### Why
+- The user's `.local`/`gate link` design; the brief's "a toy repository end to end (its own .gate.d/, two
+  workspaces, a fake runner)"; a local run (laptop or CI) "through the same planner and executor with an in-process
+  scheduler".
+
+### What worked
+- `node --test test/toy.test.ts`: the four tests pass; `test --here` printed `here: here, 2 cores; every job enforced
+  (strace)` and `PASS`, its job.json says `"tool": "vendor/gate"`, and with b's answer changed to 41 it exits 1 with
+  `FAIL` naming test/b.
+- With the ticket's override linked, every command's first line is
+  `config: .gate.d/ 01-hosts.mjs, 10-suites.ts, 50-only-a.local.ts -> ticket/gate/50-only-a.ts, 90-events.ts (1 .local:
+  this worktree's own)`, the fingerprint of test/a changes, and `plan pr` exits 2 with `pr: the configuration loads
+  .gate.d/50-only-a.local.ts, a worktree's own`.
+- Full run: `tests 140, pass 139, fail 1` (the import scan, below), then 140/140 after the fix; tsc clean.
+- `npm run -s gate -- config` on this repository: `10-suites-packages.ts: 29 suites`, `36-suites-realworld.ts: 72
+  suites`, `50-campaigns.ts: 1 campaign, 1 timing, 2 proposals`, `90-events.ts: 7 events`, `not loaded: lib.ts`,
+  `… server: uu (hosts uu, bling); data pins: 18`.
+
+### What didn't work
+- First toy run: three of four failed. Plans exited 2 with
+  `gate: policy: test selects every suite, which only pr and above may (.gate.d/, the event table)`. In a repository
+  of two suites a change to a reaches both. The guard is right as `mayTakeEverything: false`; what was wrong is that
+  config.ts also refused `mayTakeEverything: true` for test, checkpoint and timing by name, which is this
+  repository's policy, not the tool's. Removed that rule; the toy sets `mayTakeEverything: true`.
+- The same run warned `[MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///tmp/…/.gate.d/10-suites.ts … is
+  not specified`: Node takes a `.ts` file's module type from the nearest package.json. The toy's package.json now says
+  `"type": "module"`; the README says to use `.mts` in a CommonJS repository.
+- My link assertion expected the `.local` file last in the line; it is in its numbered place (between 10 and 90),
+  which is the intended order. Asserted the whole line.
+- The import scan then flagged `test/toy.test.ts: @go-go-golems/ctk-gate (not a node built-in)` three times (the
+  toy's scripts, as strings). Allowed the package's own name.
+
+### What I learned
+- `--here` needed nothing new in the scheduler or executor: `Hostd` takes a `trees` map (tree id → worktree path)
+  and treats a mapped tree as complete, so the worktree is never copied or touched (no `.complete` stamp).
+
+### What was tricky to build
+- `link` must accept any file inside the worktree (decision 2), resolve symlinks before checking (a worktree reached
+  through a symlinked path), and write a relative link so the worktree can move.
+
+### What warrants a second pair of eyes
+- `--here` runs jobs in the worktree itself; `prepareTree` provisions node_modules there only when
+  `checkNodeModules` fails (it would run `npm ci`, as CI does first anyway).
+- A family a `.local` file touched counts as reached (its definition is not main's), so `test` takes it.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `tools/gate/test/toy.test.ts` first (it reads as the user's view), then `src/here.ts`, `load.ts` `link`/`unlink`.
+- `cd tools/gate && node --test test/toy.test.ts test/config.test.ts`.
+
+### Technical details
+- Commands: `npm run gate -- link ttmp/…/gate` (a directory: its `gate/` files, or the directory's own numbered
+  files), `npm run gate -- unlink [NAME…]`, `npm run gate -- config [--json]`, `npm run gate -- EVENT --here
+  [--host NAME]`.

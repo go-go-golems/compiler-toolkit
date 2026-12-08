@@ -28,6 +28,8 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
+import { Recorder } from './db.ts';
+import type { Usage } from './db.ts';
 import { Cores } from '../lock.ts';
 import { sourceLine } from './render.ts';
 import type { ToolVersions } from '../inputs.ts';
@@ -64,6 +66,9 @@ export interface RemoteOptions {
    * trees without declarations) */
   enforce?: boolean;
   log?: (line: string) => void;
+  /** the job database (db.ts, CTK-037): a SQLite file the server records every request, job, wait, item, end and
+   * sample in; absent: nothing is recorded */
+  db?: string;
 }
 
 /** a job's end as job.ts writes it */
@@ -85,6 +90,8 @@ export interface EndFile {
   unenforced?: string;
   /** the runner failed as a process: the first line of its output that looks like an error (job.ts, CTK-035) */
   firstError?: string;
+  /** what its host measured of its process tree (hostd.ts, CTK-037): added by the executor, not by job.ts */
+  usage?: Usage;
 }
 
 /** `gate log` (CTK-033 C1): one job's part of a request's failures, or of a demand asked for by name: the items that did
@@ -162,6 +169,8 @@ export class Remote {
   private re = 0;
   private closed = false;
   private log: (line: string) => void;
+  /** the job database's writer (db.ts), or null */
+  readonly db: Recorder | null;
 
   constructor(o: RemoteOptions) {
     this.o = o;
@@ -203,6 +212,12 @@ export class Remote {
     }
     this.pruneTimer = setInterval(() => this.prune(), 3_600_000);
     this.pruneTimer.unref();
+    this.db = o.db ? new Recorder(o.db, { log: this.log }) : null;
+    if (this.db?.active) {
+      const t0 = Date.now();
+      this.db.begin(this.serverId, this.sched, join(o.state, 'lines'), id => this.coresHeld.get(id), now);
+      this.log(`db: recording into ${o.db} (${Date.now() - t0} ms to begin)`);
+    }
     this.save();
   }
 
@@ -274,6 +289,7 @@ export class Remote {
         if (seen.has(item)) return; // the first line per item counts; a reconnecting executor sends them again
         seen.set(item, rec);
         appendFileSync(join(this.o.state, 'lines', `${j.id}.jsonl`), `${JSON.stringify(rec)}\n`);
+        this.db?.item(j.id, rec, Date.now());
         const minute = Math.floor(Date.now() / 60_000);
         this.perMinute.set(minute, (this.perMinute.get(minute) ?? 0) + 1);
         this.emit('job', { id: j.id, what: 'item' });
@@ -298,8 +314,18 @@ export class Remote {
       case 'load': {
         h.load = { load: m['load'] as number[], nproc: Number(m['nproc']), at: Number(m['at']) };
         this.sampleOthers(name, h);
+        if (this.db) {
+          const running = this.sched.hosts.get(name)?.running ?? [];
+          this.db.load(name, h.load.at, h.load.load, h.load.nproc, running.reduce((n, id) => n + (this.sched.jobs.get(id)?.width ?? 0), 0), running.length);
+        }
         if (h.cfg.shared && h.link) this.follow(name, h);
         this.emit('host', { name, what: 'load' });
+        return;
+      }
+      case 'usage': {
+        // a running job's samples of its process tree (hostd.ts): CPU, resident memory, processes
+        const j = this.jobOf(String(m['id']));
+        if (j && Array.isArray(m['samples'])) this.db?.usage(j.id, m['samples'] as Usage['samples']);
         return;
       }
       case 'listed':
@@ -470,6 +496,7 @@ export class Remote {
     }
     this.sched.jobEnded(j.id, { kind: e.kind, results, ...(e.ms !== undefined ? { ms: e.ms } : {}), ...(e.error ? { error: e.error } : {}), ...(e.firstError ? { firstError: e.firstError } : {}), ...(this.evidence(j, end) ? {} : { evidence: false }) }, Date.now());
     if (j.neighbours?.end && host?.load) j.neighbours.end.load = host.load.load;
+    this.db?.end(j, { kind: e.kind, ...(e.error ? { error: e.error } : {}), ...(end ? { exit: end.exit, signal: end.signal, timedOut: end.timedOut, ms: end.ms, ...(end.usage ? { usage: end.usage } : {}) } : {}) }, this.coresHeld.get(j.id));
     this.emit('job', { id: j.id, what: 'ended', kind: e.kind });
   }
 
@@ -797,6 +824,7 @@ export class Remote {
     const f = join(this.o.state, 'scheduler.json');
     writeFileSync(`${f}.tmp`, JSON.stringify({ serverId: this.serverId, savedAt: new Date().toISOString(), scheduler: this.sched.snapshot(), cores: Object.fromEntries(this.coresHeld) }));
     renameSync(`${f}.tmp`, f);
+    this.db?.sync(this.sched, id => this.coresHeld.get(id), Date.now());
   }
 
   /** requests and jobs that ended two days ago, and their lines; evidence older than the policy allows (seven days),
@@ -828,5 +856,6 @@ export class Remote {
       clearTimeout(h.lostTimer);
       h.link?.close();
     }
+    this.db?.close();
   }
 }

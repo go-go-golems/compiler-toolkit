@@ -30,7 +30,7 @@ This ticket adds a **job database**: one SQLite file beside the state (`state/ga
 - every request, demand, job, attempt, item and end;
 - every change of a waiting job's reason, with its time;
 - each host's load samples;
-- for every job, the CPU time and resident memory of its process tree, sampled every 2 s on its host by the executor.
+- for every job, the CPU time and resident memory of its process tree, sampled every second on its host by the executor.
 
 The past is imported from the saved state and the job directories. `npm run gate -- db` reads it, with a query, canned
 reports, or a copy of the file to analyse locally.
@@ -158,7 +158,7 @@ CREATE TABLE job_samples  (server TEXT, job TEXT, at INTEGER, cpu_ms INTEGER, rs
 CREATE TABLE items    (server TEXT, job TEXT, item TEXT, outcome TEXT, ms INTEGER, passed INTEGER, failed INTEGER,
                        skipped INTEGER, at INTEGER, PRIMARY KEY (server, job, item));
 CREATE TABLE host_samples (server TEXT, host TEXT, at INTEGER, load1 REAL, load5 REAL, load15 REAL, nproc INTEGER,
-                       others REAL /*cores of other work, as the driver estimates*/);
+                       allotted INTEGER /*the cores gated's running jobs were given*/, running INTEGER);
 CREATE TABLE events   (server TEXT, at INTEGER, kind TEXT, text TEXT);                    -- the scheduler's log
 CREATE TABLE imports  (source TEXT, at INTEGER, server TEXT, rows INTEGER);
 ```
@@ -183,7 +183,7 @@ A `Recorder` (`src/db.ts`) is given to `Remote` (`RemoteOptions.db`). It is call
 | the same pass, queued jobs | `job_blocks`: a row when a queued job's `blockKind` changes, or its `blocked` text changes in more than its numbers ("free in about 79 s" → "… 61 s" is no change) | the same walk |
 | `event` `item` | `items`, with the time it arrived | the line's fields |
 | `event` `end` | `jobs` end columns and usage totals; `job_samples` from the end's `usage.samples` | `EndFile` and its new `usage` |
-| `event` `load` | `host_samples`, with the driver's estimate of other work (`h.others`) | as received |
+| `event` `load` | `host_samples`, with the cores gated's running jobs were given then and how many ran | as received |
 | `event` `usage` | `job_samples` while the job runs | as received |
 | the scheduler's `log` (in the save pass) | `events` since the last one written | by position and time |
 
@@ -200,7 +200,7 @@ deployment fills the database with everything the state still holds, without a s
 
 ### 5.4 CPU and memory: the executor's sampler
 
-`Hostd` (`src/hostd.ts`) gains `usage()` on a 2-second timer, which runs only while it tracks a running job. Each pass:
+`Hostd` (`src/hostd.ts`) gains `measure()` on a 1-second timer, which does nothing unless it tracks a running job (the parsing and summing are `src/usage.ts`). Each pass:
 
 1. reads `/proc/[0-9]*/stat` once, giving each process's pid, ppid, `utime`, `stime`, `cutime`, `cstime` and `rss`;
 2. for each tracked job, takes the agent's pid from `status.json`, collects the agent and its descendants by ppid, and
@@ -222,12 +222,14 @@ What the sum includes:
 - **Included:** the agent (`job.ts`), `strace` and the traced runner of an enforced job, every compiler and test
   process, and the timed command.
 - **Partly missed:** the time of a process re-parented to init (a daemon a test starts and does not wait for), and at
-  most the last 2 s of a job's CPU, since it is not sampled after the last pass.
+  most about the last second of a job's CPU, since it is not sampled after the last pass (a last pass runs when the
+  job's end appears, but the agent has usually exited by then).
 - **RSS:** the tree's resident set at the sample. It counts shared pages once per process, so it is an upper bound of
   the memory the job used. VmHWM per process is not summed: the peaks of different processes are at different times.
 
-The pass costs one `readdir` of `/proc` and one small read per process: about 600–1,000 processes on uu, a few ms every
-2 s.
+The pass costs one `readdir` of `/proc` and one small read per process: about 600–1,000 processes on uu, a few ms a
+second. A first draft sampled every 2 s; one second halves what a short job's last moments lose, for about 0.5 % of a
+core while jobs run.
 
 ### 5.5 Backfill
 
@@ -269,8 +271,8 @@ the server for `{"op":"db-snapshot"}`, which writes `state/gate.snapshot.db`, an
 
 ### 5.7 Size and cost
 
-From the first 1.5 days: about 1,400 jobs, 2,300 line files and roughly 400,000 item lines. With samples every 2 s over
-about 1,900 job-minutes, that is about 57,000 sample rows. A week is a few million rows, a few hundred MB. Nothing is
+From the first 1.5 days: about 1,400 jobs and 130,000 item lines (the import of 2026-12-08: a 15 MB file). With samples
+every second over about 1,900 job-minutes, about 114,000 sample rows. A week is a few million rows, a few hundred MB. Nothing is
 pruned. If size matters later, the per-item rows of old jobs are the ones to drop, keeping their counts on `jobs`.
 
 Writes happen on the server's event loop, in about one transaction a second. A burst of item lines (torture: 1,600
@@ -306,9 +308,10 @@ All in `tools/gate/test/db.test.ts` unless noted.
 - **Idempotence:** a second import adds no rows.
 - **Isolation:** a recorder whose file becomes unwritable logs once and stops; the requests still end with their
   verdicts.
-- **The sampler** (Linux only, `test/hostd-usage.test.ts`). A tracked job whose agent starts a child that spins for
-  about 400 ms, and a grandchild that holds 50 MB, reports CPU ≥ 300 ms, peak RSS ≥ 50 MB and at least 3 processes;
-  its end carries `usage`, and `usage.json` is written.
+- **The sampler.** `usage.ts`'s parsing of a stat line whose command holds spaces and parentheses, its sum over a
+  synthetic tree, and its monotonic CPU (`test/db.test.ts`). On Linux, a real executor runs a job of twenty 120-ms busy
+  loops: the database has its CPU (≥ 1 s), memory, processes and samples, and `usage.json` agrees
+  (`test/remote.test.ts`).
 - **The CLI:** `db` formats rows; refuses a statement that writes (the read-only connection's error); `db report`
   renders the reports of a fixture database.
 
@@ -342,8 +345,8 @@ server's start and in `db report`.
 | the recorder slows the server's event loop | batched transactions; the time per save in the log; `--no-db` turns it off |
 | the database grows without bound | measured in `db report`; per-item rows are the ones to drop first |
 | `node:sqlite` changes (it is still marked as in development in Node 24) | the code uses only `DatabaseSync`, `exec`, `prepare`, `run`, `all`, `get`: the stable core |
-| a job's CPU is undercounted (re-parented processes, the last 2 s) | documented in docs/db.md; the order of magnitude, not the last per cent, is what the questions need |
-| a bling job's samples cost bling CPU | 2 s passes only while jobs run; bling has 20 cores and runs at most 4 jobs |
+| a job's CPU is undercounted (re-parented processes, the last second) | documented in docs/db.md; the order of magnitude, not the last per cent, is what the questions need |
+| a bling job's samples cost bling CPU | passes only while jobs run; bling has 20 cores and runs at most 4 jobs |
 
 ## 9. The analysis
 

@@ -423,3 +423,84 @@ who may send `timing`; `hosts` shows everyone's jobs; reading a failure when a j
 ### Technical details
 
 - Toy outputs: `/tmp/ctk034/toy-1.txt` … `toy-5.txt`, `toy-seeds-1.txt`, `toy-seeds-2.txt` (not committed).
+
+## Step 5: The first draft, and the second request
+
+I wrote the guide in place, chapter by chapter in the order of the design, with every output taken from the captures
+of Steps 2–4. Checking the draft against the code before sending anything found three claims that were wrong, which I
+fixed; then I recaptured the task-setup plans so that each command shown matches its output exactly, and sent the
+second of the three allowed requests, built to give real output for three things at once.
+
+### Prompt Context
+
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Draft the guide; capture the remaining real output.
+**Inferred user intent:** A complete, true guide.
+**Commit (code):** 594089f — "gate: the user guide overhauled into a generic, textbook-style guide (first draft)"
+
+### What I did
+
+- Wrote `tools/gate/docs/user-guide.md` (chapters 1–14 and a glossary).
+- Checked against the code and corrected: (1) "the verdict asks you to raise the minimum": the hint (`verdict.ts:66`)
+  is in a *passing* verdict, and `renderVerdict` (`src/verdict.ts:115-121`) prints only failing messages; the count is
+  on the demand's line, the hint only in `--json FILE`. (2) "sending the event again starts its jobs over": a new
+  request attaches to running jobs with the same key before it supersedes the old one (`src/scheduler.ts:340-355`);
+  reworded. (3) "a Markdown file reaches its workspace's own tests only": `select.ts:159-163` reaches every suite whose
+  inputs hold the file; dependents and type-checks exclude Markdown, so "usually".
+- Recaptured with only `gate/45-task.ts` linked (`link …/gate/45-task.ts`): `config`, `plan test --changed ttmp/x.md`,
+  `plan test --changed apps/wasm/src/spec/main.ts --also task/spec-memory-interp`, `plan pr --changed
+  packages/mid/src/opt/sccp.ts` (my earlier capture had used `packages/mid/src/opt.ts`, which is not a file); then
+  with `95-task-checkpoint.ts` too, `plan checkpoint … --suites task`; `unlink`.
+- Request 2: a deliberate type error in `apps/typed/test/example.test.ts`, then `npm run -s gate -- test --base
+  0f28126 --also test/packages/mid` → r1293, FAIL after 0:38: `3 items, 2 run, 0 shared, 1 already proven`;
+  `test/apps/typed … suite 0 (1 failed)`; `pass test/tools/gate … checks-off 184 (5 skipped)` (the draft guide passed
+  the doc-pointer test on the server); `pass test/packages/mid … checks-off 63, checks-on 63` from evidence. Then `log
+  r1293 test/apps/typed --tail 12` (only npm's error lines), `--tail 30` (the `TS2322` line), `status` (both requests,
+  each with `this checkout is tree 04c2959871419fb8`), and `checkpoint --dry-run` (`on tree 04c2959871419fb8`, the same
+  hash). Removed the test file.
+- Filled the guide's three placeholders with that output (§6.2, §8.7, §8.9).
+
+### Why
+
+- One request gave the dead job's form, cross-tree reuse and a server-side run of the gate's own tests on the draft.
+
+### What worked
+
+- `test/packages/mid`'s fingerprint was `3d21efb3df31da4b?` in the plan on this branch and on main's tree, and the
+  server took it from evidence.
+
+### What didn't work
+
+- My first scripted fill of the placeholders raised `ValueError: substring not found` (it looked for a sentence I had
+  worded differently); nothing was written, and the second script used the next heading as the anchor.
+
+### What I learned
+
+- `status` adds `(judged by the expectations it was submitted with, config …; this checkout is tree …)` only to an
+  ended request whose tree is not the current one (`src/cli.ts:393-405`, `judgedNote`). That is the check for "done"
+  the coordinator asked for, with today's commands: a passing checkpoint in `status` without that note ran exactly the
+  current tree; `EVENT --dry-run` prints the current tree's hash without contacting the server.
+- `status` also reports reuse: `2 items run, 1 already proven; about 18 s of job time not spent`.
+
+### What was tricky to build
+
+- Keeping the guide's own outputs true while the guide is part of the tree they describe: every request changes the
+  tree hash the next output prints. Outputs are quoted from the moment they were captured, and §8.9's dry run and
+  `status` were captured back to back so that their hashes agree.
+
+### What warrants a second pair of eyes
+
+- The guide quotes real outputs that contain this branch's name (`ctk-034/user-guide`, the default task) and this
+  worktree's path. They are values in real output, not references to history; I left them rather than edit output.
+
+### What should be done in the future
+
+- N/A.
+
+### Code review instructions
+
+- Read `tools/gate/docs/user-guide.md`; `node --test tools/gate/test/selfcontained.test.ts` checks its section pointers.
+
+### Technical details
+
+- r1293: job `j1294` (test/apps/typed); tools/gate counted 184 passed, 5 skipped, against a minimum of 137.

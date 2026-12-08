@@ -85,3 +85,10 @@ No gate friction encountered yet.
 - **What I expected:** locate any supported remote-log retrieval command.
 - **Cost:** one failed search; corrected by searching the existing `tools/gate/` tree and reading its README. No remote log download command was found.
 - **Severity:** annoyed
+
+## 2026-12-08 Gate failure details required reading request-owned remote logs
+- **Command:** `ssh -o BatchMode=yes manuel@uu.local 'tail -n 100 ~/ctk-uu/gated/jobs/0cfb9f-j767/log'` and the corresponding `manuel@bling.local` log for `j768`
+- **What happened:** `r766`'s gate summary exposed remote paths but not test names. Reading only those logs belonging to my request identified the same two failures on both hosts: the Wasm 2 binary suite's malformed tag import error and the RV32 op inventory's unexpected internal exception ops.
+- **What I expected:** the gate report itself to include actionable failure output.
+- **Cost:** two read-only SSH log reads; no other request logs were accessed. Both failures now have focused local reproductions and fixes.
+- **Severity:** slowed

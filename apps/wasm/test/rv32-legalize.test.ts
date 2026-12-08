@@ -178,6 +178,8 @@ test('every op of wasm-rv32 is legal, or legalized by a pass', () => {
     ...Object.keys(V128_CASES),
     // mid's own ops (pointers, symbols, frames): legalizeMid removes them before the RV32 pipeline starts
     ...MID_ONLY_OPS,
+    // exception ops are translator internals for the Wasm 3 interpreter; RV32 compilation defaults to Wasm 2
+    'eh.throw', 'eh.throw_ref', 'eh.pending', 'eh.matches', 'eh.payload', 'eh.ref', 'eh.clear',
   ]);
   const forgotten = WasmRv32.opNames.filter(n => !LEGAL_OPS.has(n) && !replaced.has(n));
   assert.deepEqual(forgotten, []);

@@ -344,6 +344,7 @@ class Decoder {
       case 3:
         return { module, name, desc: { kind: 'global', global: this.globalType() } };
       case 4:
+        if (!this.f.exceptionHandling) throw malformed('malformed import kind');
         if (this.r.u8() !== 0) throw malformed('malformed tag attribute');
         return { module, name, desc: { kind: 'tag', tag: { type: this.r.u32() } } };
     }
@@ -353,6 +354,7 @@ class Decoder {
     const name = this.r.name();
     const k = this.r.u8();
     const kinds: ExternKind[] = ['func', 'table', 'memory', 'global', 'tag'];
+    if (k === 4 && !this.f.exceptionHandling) throw malformed('malformed export kind');
     if (k > 4) throw malformed('malformed export kind');
     return { name, kind: kinds[k], index: this.r.u32() };
   }

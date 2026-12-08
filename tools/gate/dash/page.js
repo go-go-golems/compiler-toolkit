@@ -35,6 +35,8 @@ const ui = {
   hits: [],
   es: null,
   dirty: true,
+  sort: { key: 'id', dir: -1 },
+  show: localStorage.getItem('gated-dash-show') ?? 'all',
 };
 if (!M.WINDOWS[ui.window]) ui.window = '1h';
 
@@ -96,7 +98,10 @@ const FONT = 'Arial, "Liberation Sans", "Helvetica Neue", Helvetica, sans-serif'
 
 function drawLanes(v) {
   const cv = $('lanes');
-  const C = { paper: css('--sheet'), ink: css('--ink'), mut: css('--ink-2'), hair: css('--hair'), rule: css('--rule'), fill: css('--fill'), fill2: css('--fill-2'), acc: css('--accent'), sel: css('--sel'), bg: css('--bg') };
+  const C = { paper: css('--sheet'), ink: css('--ink'), mut: css('--ink-2'), hair: css('--hair'), rule: css('--rule'), fill: css('--fill'), fill2: css('--fill-2'), acc: css('--accent'), sel: css('--sel'), bg: css('--bg'), good: css('--st-good'), warn: css('--st-warn'), tintRun: Number(css('--tint-run')) || 0.3, tintEnd: Number(css('--tint-end')) || 0.15 };
+  C.ev = { test: css('--ev-test'), checkpoint: css('--ev-checkpoint'), pr: css('--ev-pr') };
+  C.rq = Array.from({ length: M.REQUESTER_SLOTS + 1 }, (_, i) => css(`--rq-${i}`));
+  const order = shown().state.requesters;
   const w = cv.parentElement.clientWidth - 32;
   const blocks = v.hosts.map(host => ({ host, placed: M.placeLanes(v.jobs, host, v.t), band: host.shared ? 22 : 0 }));
   const height = 8 + blocks.reduce((n, b) => n + 22 + b.host.cores * RH + b.band + 10, 0) + 22;
@@ -154,25 +159,45 @@ function drawLanes(v) {
       const xe = Math.min(x0 + gw, X(j.endedAt ?? v.t));
       if (xe < x0 || xs > x0 + gw) continue;
       const wid = Math.max(1.5, xe - xs);
-      const failed = j.failed > 0 || j.outcome === 'failed';
+      const st = M.jobStatus(j);
+      const ev = M.eventClass(j.event);
+      const running = j.state === 'running' || j.state === 'stopping';
       const selected = ui.sel?.kind === 'job' && ui.sel.id === j.id;
-      const color = j.timed ? C.ink : j.preemptible ? C.sel : C.fill2;
+      const rq = C.rq[M.requesterSlot(order, j.requesters[0])];
       for (const r of rows) {
         const ry = top + r * RH;
-        ctx.fillStyle = color;
+        // the event's tint over paper: solid while it runs, lighter once it ended; background work grey and hatched,
+        // a timed run ink
+        ctx.fillStyle = C.paper;
         ctx.fillRect(xs, ry + 0.5, wid, RH - 1);
-        if (j.preemptible && !j.timed) {
-          ctx.fillStyle = C.fill2;
-          ctx.globalAlpha = 0.6;
+        if (ev === 'timing') {
+          ctx.fillStyle = C.ink;
+          ctx.globalAlpha = running ? 1 : 0.55;
           ctx.fillRect(xs, ry + 0.5, wid, RH - 1);
-          ctx.globalAlpha = 1;
+        } else if (ev === 'bg') {
+          ctx.fillStyle = C.fill2;
+          ctx.globalAlpha = running ? 1 : 0.6;
+          ctx.fillRect(xs, ry + 0.5, wid, RH - 1);
+          ctx.globalAlpha = running ? 0.5 : 0.3;
+          hatch(ctx, xs, ry + 0.5, wid, RH - 1, C.mut);
+        } else {
+          ctx.fillStyle = C.ev[ev];
+          ctx.globalAlpha = running ? C.tintRun : C.tintEnd;
+          ctx.fillRect(xs, ry + 0.5, wid, RH - 1);
+        }
+        ctx.globalAlpha = 1;
+        // the requester's hue as the left edge
+        if (wid > 4) {
+          ctx.fillStyle = rq;
+          ctx.fillRect(xs, ry + 0.5, 2.5, RH - 1);
         }
         ctx.strokeStyle = C.paper;
         ctx.lineWidth = 0.5;
         ctx.strokeRect(xs + 0.25, ry + 0.75, wid - 0.5, RH - 1.5);
         ui.hits.push({ x: xs, y: ry, w: wid, h: RH, kind: 'job', id: j.id });
       }
-      // one outline round its rows: red when an item failed, dashed when it was stopped, ink when selected
+      // one outline round its rows: red when an item failed, amber dashed when preempted, grey dashed when cancelled,
+      // red when selected
       const rmin = Math.min(...rows);
       const rmax = Math.max(...rows);
       const contiguous = rmax - rmin + 1 === rows.length;
@@ -184,24 +209,31 @@ function drawLanes(v) {
         else for (const r of rows) ctx.strokeRect(xs + lw / 2, top + r * RH + lw / 2, wid - lw, RH - lw);
         ctx.setLineDash([]);
       };
-      if (j.outcome === 'stopped') outline(C.mut, 1, [4, 3]);
-      if (failed) outline(C.acc, 1.5);
+      if (st.key === 'preempted') outline(C.warn, 1.2, [4, 3]);
+      if (st.key === 'cancelled') outline(C.mut, 1, [2, 2]);
+      if (st.key === 'fail') outline(C.acc, 1.5);
       if (selected) outline(C.acc, 2);
-      // the label on its first row, and a running job's progress as a rule along its bottom
+      // the label on its first row; its end mark: a check (green; grey with known failures), a red cross
+      const mark = st.key === 'pass' || st.key === 'known' || st.key === 'fail';
       const lab = `${j.timed ? 'T ' : ''}${M.jobName(j)}${j.items > 1 ? ` ${j.done}/${j.items}` : ''}`;
-      const room = wid - 8 - (failed ? 12 : 0);
-      if (room > 24) label(cut(lab, room), xs + 4, top + rmin * RH + RH / 2 + 0.5, { size: 10, color: j.timed ? C.bg : C.ink, base: 'middle' });
-      if (failed && wid > 14) {
+      const room = wid - 8 - (mark ? 12 : 0);
+      if (room > 24) label(cut(lab, room), xs + 5, top + rmin * RH + RH / 2 + 0.5, { size: 10, color: ev === 'timing' ? C.bg : C.ink, base: 'middle' });
+      if (mark && wid > 14) {
         const cx = xe - 7;
         const cy = top + rmin * RH + RH / 2;
-        ctx.strokeStyle = C.acc;
         ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.moveTo(cx - 3, cy - 3); ctx.lineTo(cx + 3, cy + 3); ctx.moveTo(cx - 3, cy + 3); ctx.lineTo(cx + 3, cy - 3);
+        if (st.key === 'fail') {
+          ctx.strokeStyle = C.acc;
+          ctx.moveTo(cx - 3, cy - 3); ctx.lineTo(cx + 3, cy + 3); ctx.moveTo(cx - 3, cy + 3); ctx.lineTo(cx + 3, cy - 3);
+        } else {
+          ctx.strokeStyle = ev === 'timing' ? C.bg : st.key === 'pass' ? C.good : C.mut;
+          ctx.moveTo(cx - 3.5, cy); ctx.lineTo(cx - 1, cy + 2.5); ctx.lineTo(cx + 3.5, cy - 3);
+        }
         ctx.stroke();
       }
-      if (j.state === 'running' && j.items > 1) {
-        ctx.fillStyle = j.timed ? C.bg : C.ink;
+      if (running && j.items > 1) {
+        ctx.fillStyle = ev === 'timing' ? C.bg : C.ink;
         ctx.fillRect(xs, top + rmax * RH + RH - 2.5, wid * Math.min(1, j.done / j.items), 1.5);
       }
     }
@@ -263,46 +295,129 @@ function hitAt(ev) {
   return ui.hits.find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
 }
 
+/** diagonal hatching (background work), clipped to the rectangle */
+function hatch(ctx, x, y, w, hgt, color) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, hgt);
+  ctx.clip();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let k = x - hgt; k < x + w; k += 5) {
+    ctx.moveTo(k, y + hgt);
+    ctx.lineTo(k + hgt, y);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
 // ---------------------------------------------------------------- queue, requests, notes
+
+/** a state marker: its shape says the state, its title the word */
+const marker = st => h('span', { class: `st st-${st.key}`, title: st.word, role: 'img' }, h('span', { class: 'sr' }, st.word));
+/** an event chip: its hue on the left edge, the word in ink */
+const evChip = e => h('span', { class: `chip ev ev-${M.eventClass(e)}`, title: `event ${e}: ${M.EVENT_LABEL[M.eventClass(e)]}` }, e ?? '?');
+/** a requester: the name after its hue stripe */
+function who(name) {
+  const el = h('span', { class: 'who', title: `requester ${name}` }, name);
+  el.style.setProperty('--rq', `var(--rq-${M.requesterSlot(shown().state.requesters, name)})`);
+  return el;
+}
+const num = (n, cls = '') => h('td', { class: `num ${n === 0 ? 'zero' : ''} ${cls}` }, String(n));
 
 function drawQueue(v) {
   $('qcount').textContent = v.queue.length ? `${v.queue.length} waiting` : '';
-  if (!v.queue.length) return fill($('queue'), h('li', { class: 'empty' }, 'nothing waits'));
+  const t = tShown();
+  const head = h('thead', {}, h('tr', {}, ...['', 'job', 'what (edge: event)', 'why', 'items', 'waited'].map((x, i) => h('th', { scope: 'col', class: i >= 4 ? 'num' : '' }, x))));
+  if (!v.queue.length) return fill($('queue'), head, h('tbody', {}, h('tr', { class: 'muted' }, h('td', { colspan: 6 }, 'nothing waits'))));
   fill(
     $('queue'),
-    v.queue.slice(0, 300).map(j =>
-      h(
-        'li',
-        { class: ui.sel?.kind === 'job' && ui.sel.id === j.id ? 'sel' : '', on: { click: () => select('job', j.id) } },
-        h('div', { class: 'q1' }, h('span', { class: 'mono mut' }, j.id), h('span', { class: 'name', title: M.jobName(j) }, M.jobName(j)), h('span', { class: 'mut' }, M.duration(tShown() - j.queuedAt))),
-        h('div', { class: 'chips' }, ...M.reasons(j).map(c => chip(c.text, c.acc ? 'acc' : '')), h('span', { class: 'mut' }, `${j.items} items · ${j.width} cores · ${j.requesters.join(', ')}`)),
-      ),
+    head,
+    h(
+      'tbody',
+      {},
+      v.queue.slice(0, 400).map(j => {
+        const st = M.jobStatus(j);
+        const tr = h(
+          'tr',
+          { class: `muted ${ui.sel?.kind === 'job' && ui.sel.id === j.id ? 'sel' : ''}`, title: `${j.id} ${M.jobName(j)}, ${j.event ?? '?'}, ${j.width} cores, for ${j.requesters.join(', ')}: ${j.blocked ?? st.word}`, on: { click: () => select('job', j.id) } },
+          h('td', {}, marker(st)),
+          h('td', { class: 'mono' }, j.id),
+          h('td', { class: `name ev-${M.eventClass(j.event)}` }, M.jobName(j)),
+          h('td', {}, h('span', { class: 'chips' }, ...M.reasons(j).slice(0, 2).map(c => chip(c.text, c.acc ? 'acc' : '')))),
+          num(j.items),
+          h('td', { class: 'num' }, M.duration(t - j.queuedAt)),
+        );
+        return tr;
+      }),
     ),
   );
 }
 
 function ledgerEl(l, cls = '') {
   const cell = (dt, dd, bad = false) => h('div', { class: bad ? 'bad' : '' }, h('dt', {}, dt), h('dd', {}, String(dd)));
-  return h('dl', { class: `ledger ${cls}` }, cell('passed', l.passed), cell('known failures', l.known), cell('failed', l.failed, l.failed > 0), cell('pending', l.pending + (l.deferred ? 0 : 0)));
+  return h('dl', { class: `ledger ${cls}` }, cell('passed', l.passed), cell('known failures', l.known), cell('failed', l.failed, l.failed > 0), cell('pending', l.pending));
 }
 
 function drawRequests(v) {
-  $('rcount').textContent = `${v.requests.filter(r => r.state === 'active').length} active · ${v.requests.length} in the window`;
-  if (!v.requests.length) return fill($('requests'), h('div', { class: 'empty' }, 'no requests in this window'));
+  const t = tShown();
+  const rows = M.requestRows(v.requests, ui.sort, ui.show);
+  $('rcount').textContent = `${v.requests.filter(r => r.state === 'active').length} open · ${v.requests.length} in the window${rows.length !== v.requests.length ? ` · ${rows.length} shown` : ''}`;
+  const sortable = { id: 'id', took: 'took', failed: 'failed' };
+  const cols = [['', ''], ['id', 'id'], ['event', ''], ['task', ''], ['requester', ''], ['tree', ''], ['submitted', 'num'], ['took', 'num'], ['items', ''], ['passed', 'num'], ['known', 'num'], ['failed', 'num'], ['pending', 'num'], ['proven', 'num'], ['verdict', '']];
+  const head = h(
+    'thead',
+    {},
+    h(
+      'tr',
+      {},
+      ...cols.map(([name, cls]) => {
+        const key = sortable[name];
+        const th = h('th', { scope: 'col', class: `${cls} ${key ? 'sort' : ''} ${ui.sort.key === key ? 'sorted' : ''}`, title: key ? `sort by ${name}` : name === 'known' ? 'known failures: in suites that allow them, judged by count' : name === 'proven' ? 'items whose evidence was reused' : null }, name, key && ui.sort.key === key ? (ui.sort.dir < 0 ? ' ↓' : ' ↑') : '');
+        if (key) th.addEventListener('click', () => {
+          ui.sort = { key, dir: ui.sort.key === key ? -ui.sort.dir : -1 };
+          ui.dirty = true;
+          render();
+        });
+        return th;
+      }),
+    ),
+  );
+  if (!rows.length) return fill($('requests'), head, h('tbody', {}, h('tr', { class: 'muted' }, h('td', { colspan: cols.length }, ui.show === 'all' ? 'no requests in this window' : `no ${ui.show} requests in this window`))));
   fill(
     $('requests'),
-    v.requests.slice(0, 60).map(r => {
-      const p = M.progress(r);
-      const word = M.verdictWord(r);
-      const took = r.finishedAt !== null ? `took ${M.duration(r.finishedAt - r.submittedAt)}` : `${M.duration(tShown() - r.submittedAt)} so far`;
-      const cfg = r.config ? `config ${r.config.hash.slice(0, 8)} · ${r.config.files} files · ${r.config.local.length ? `.local: ${r.config.local.join(', ')}` : 'no .local'}` : 'no configuration stamp';
-      return h(
-        'article',
-        { class: `req${ui.sel?.kind === 'request' && ui.sel.id === r.id ? ' sel' : ''}`, on: { click: () => select('request', r.id) } },
-        h('div', { class: 'rhead' }, h('b', { class: 'mono' }, r.id), chip(r.event, 'ink'), h('span', { class: 'task' }, r.task), h('span', { class: 'mut' }, r.requester), h('span', { class: 'mono mut' }, `tree ${r.tree.slice(0, 8)}`), h('span', { class: 'mut' }, `${M.clock(r.submittedAt, mode())} · ${took}`), h('span', { class: `verdict ${word === 'FAIL' ? 'fail' : ''}` }, word)),
-        h('div', { class: 'rbody' }, ledgerEl(r.ledger), h('div', { class: 'side' }, h('div', { class: 'meter', title: `${p.done} of ${p.total}` }, meterBar(p.share, r.ledger.failed > 0)), h('span', {}, `${p.done} / ${p.total} items${r.items.cached ? ` · ${r.items.cached} already proven` : ''}${r.items.shared ? ` · ${r.items.shared} shared` : ''}${r.ledger.deferred ? ` · ${r.ledger.deferred} deferred` : ''}`), h('span', { class: 'mut' }, cfg))),
-      );
-    }),
+    head,
+    h(
+      'tbody',
+      {},
+      rows.slice(0, 300).map(r => {
+        const st = M.requestStatus(r);
+        const p = M.progress(r);
+        const word = M.verdictWord(r);
+        const cls = [st.open ? (st.key === 'waiting' ? 'muted' : '') : st.key === 'fail' ? 'failrow' : 'closed', st.key === 'cancelled' ? 'struck' : '', ui.sel?.kind === 'request' && ui.sel.id === r.id ? 'sel' : ''].join(' ');
+        const mini = h('span', { class: 'mini', title: `${p.done} of ${p.total} items have an outcome` }, meterBar(p.share, r.ledger.failed > 0));
+        return h(
+          'tr',
+          { class: cls, title: `${r.id}: ${st.word}`, on: { click: () => select('request', r.id) } },
+          h('td', {}, marker(st)),
+          h('td', { class: 'mono' }, r.id),
+          h('td', {}, evChip(r.event)),
+          h('td', { class: 'name', title: r.task }, r.task),
+          h('td', {}, who(r.requester)),
+          h('td', { class: 'mono' }, r.tree.slice(0, 8)),
+          h('td', { class: 'num', title: M.clock(r.submittedAt, mode(), true) }, M.ago(r.submittedAt, t)),
+          h('td', { class: 'num', title: r.finishedAt !== null ? 'took' : 'so far' }, r.finishedAt !== null ? M.duration(r.finishedAt - r.submittedAt) : `${M.duration(t - r.submittedAt)}…`),
+          h('td', {}, mini),
+          num(r.ledger.passed),
+          num(r.ledger.known),
+          num(r.ledger.failed, r.ledger.failed ? 'bad' : ''),
+          num(r.ledger.pending),
+          num(r.items.cached),
+          h('td', { class: `verdict ${word === 'FAIL' ? 'fail' : ''}` }, st.open ? '' : word),
+        );
+      }),
+    ),
   );
 }
 
@@ -310,6 +425,19 @@ function meterBar(share, bad) {
   const i = h('i', { class: bad ? 'bad' : '' });
   i.style.width = `${Math.round(share * 1000) / 10}%`;
   return i;
+}
+
+/** the legend under the bar: events, requesters, states */
+function drawLegend() {
+  const order = shown().state.requesters ?? [];
+  const sw = cls => h('span', { class: `sw ${cls}` });
+  const states = [['waiting', 'waiting'], ['running', 'running'], ['requeued', 'preempted / requeued'], ['pass', 'passed'], ['known', 'passed, known failures'], ['fail', 'failed'], ['cancelled', 'cancelled / lost']];
+  fill(
+    $('legendbar'),
+    h('span', { class: 'grp' }, h('b', {}, 'event'), ...['test', 'checkpoint', 'pr', 'bg', 'timing'].map(e => h('span', { class: 'it' }, sw(`ev-${e}`), M.EVENT_LABEL[e]))),
+    h('span', { class: 'grp' }, h('b', {}, 'state'), ...states.map(([k, word]) => h('span', { class: 'it' }, marker({ key: k, word }), word))),
+    order.length ? h('span', { class: 'grp' }, h('b', {}, 'requester (left edge)'), ...order.slice(0, M.REQUESTER_SLOTS).map(w => who(w)), order.length > M.REQUESTER_SLOTS ? h('span', { class: 'it' }, who('others')) : null) : null,
+  );
 }
 
 function drawNotes() {
@@ -369,7 +497,7 @@ function jobSheet(j) {
   const t = tShown();
   const stateLine = j.state === 'queued' ? `waiting ${M.duration(t - j.queuedAt)}` : j.state === 'running' || j.state === 'stopping' ? `${j.state} ${M.duration(t - j.startedAt)}${j.stopReason ? ` (${j.stopReason})` : ''}` : `${j.outcome ?? j.state}${j.stopReason ? `: ${j.stopReason}` : ''}`;
   return [
-    sheetHead(j.id, M.jobName(j), chip(j.state, j.outcome === 'failed' ? 'acc' : 'ink'), j.timed ? chip('timed') : null, j.preemptible ? chip('preemptible') : null, j.memoryHeavy ? chip('memory-heavy') : null),
+    sheetHead(j.id, `${M.jobName(j)} · ${M.jobStatus(j).word}`, marker(M.jobStatus(j)), evChip(j.event), j.requesters[0] ? who(j.requesters[0]) : null, j.timed ? chip('timed') : null, j.preemptible ? chip('preemptible') : null, j.memoryHeavy ? chip('memory-heavy') : null),
     h(
       'div',
       { class: 'params' },
@@ -382,7 +510,8 @@ function jobSheet(j) {
         ['host', j.host],
         ['cores', j.cores ? `${j.cores.join(', ')} (${j.width} wide)` : `${j.width}`],
         ['CPUs', cpus],
-        ['items', `${j.done} of ${j.items} have a line${j.estimated ? ' (estimated from its times)' : ''}${j.failed ? `, ${j.failed} did not pass` : ''}`],
+        ['items', `${j.done} of ${j.items} have a line${j.estimated ? ' (estimated from its times)' : ''}${j.failed ? `, ${j.failed} did not pass` : ''}${j.known ? `, ${j.known} known failures` : ''}`],
+        ['event', j.event],
         ['queued', M.clock(j.queuedAt, mode(), true)],
         ['started', j.startedAt !== undefined ? `${M.clock(j.startedAt, mode(), true)} (waited ${M.duration(j.startedAt - j.queuedAt)})` : null],
         ['ended', j.endedAt !== undefined ? `${M.clock(j.endedAt, mode(), true)}${j.startedAt !== undefined ? ` (ran ${M.duration(j.endedAt - j.startedAt)})` : ''}` : null],
@@ -404,7 +533,7 @@ function requestSheet() {
   const rq = d?.request ?? r;
   const word = M.verdictWord(rq);
   const out = [
-    sheetHead(rq.id, `${rq.event} ${rq.task} for ${rq.requester} · tree ${rq.tree}`, chip(word, word === 'FAIL' ? 'acc' : 'ink')),
+    sheetHead(rq.id, `${rq.event} ${rq.task} for ${rq.requester} · tree ${rq.tree} · ${M.requestStatus(rq).word}`, marker(M.requestStatus(rq)), evChip(rq.event), who(rq.requester), chip(word, word === 'FAIL' ? 'acc' : 'ink')),
     h(
       'div',
       { class: 'params' },
@@ -514,6 +643,7 @@ function render() {
     drawBar(v);
     drawQueue(v);
     drawRequests(v);
+    drawLegend();
     drawNotes();
     drawSheet();
     ui.dirty = false;
@@ -551,6 +681,16 @@ async function setWindow(w) {
 
 for (const b of $('window').children) b.addEventListener('click', () => setWindow(b.dataset.w));
 for (const b of $('theme').children) b.addEventListener('click', () => setTheme(b.dataset.t));
+for (const b of $('rshow').children) {
+  b.classList.toggle('on', b.dataset.s === ui.show);
+  b.addEventListener('click', () => {
+    ui.show = b.dataset.s;
+    localStorage.setItem('gated-dash-show', ui.show);
+    for (const x of $('rshow').children) x.classList.toggle('on', x === b);
+    ui.dirty = true;
+    render();
+  });
+}
 $('scrub').addEventListener('input', onScrub);
 $('live').addEventListener('click', goLive);
 $('lanes').addEventListener('click', ev => {
@@ -561,7 +701,7 @@ $('lanes').addEventListener('mousemove', ev => {
   const hit = hitAt(ev);
   const j = hit ? shown().jobs.get(hit.id) : null;
   $('lanes').style.cursor = j ? 'pointer' : 'crosshair';
-  $('hover').textContent = j ? `${j.id} · ${M.jobName(j)} · ${j.host} cores ${(j.cores ?? []).join(',') || j.width} · ${j.done}/${j.items} items${j.failed ? ` · ${j.failed} failed` : ''} · ${j.outcome ?? j.state} · for ${j.requesters.join(', ')}` : '';
+  $('hover').textContent = j ? `${j.id} · ${M.jobName(j)} · ${M.jobStatus(j).word} · ${j.event ?? '?'} · ${j.host} cores ${(j.cores ?? []).join(',') || j.width} · ${j.done}/${j.items} items${j.failed ? ` · ${j.failed} failed` : ''}${j.known ? ` · ${j.known} known` : ''} · for ${j.requesters.join(', ')}` : '';
 });
 document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape' && ui.sel) select(ui.sel.kind, ui.sel.id);

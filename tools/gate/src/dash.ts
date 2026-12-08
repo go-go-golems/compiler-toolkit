@@ -30,7 +30,7 @@ import type { Suite } from '../types.ts';
 import type { DemandRecords } from './remote.ts';
 import type { Scheduler } from './scheduler.ts';
 import { judgeDemand } from './verdict.ts';
-import type { Job, LedgerLine, RequestView } from './types.ts';
+import type { EventClass, Job, LedgerLine, RequestView } from './types.ts';
 
 // ---------------------------------------------------------------- what the dashboard reads
 
@@ -108,7 +108,12 @@ export interface DashJob {
   endedAt?: number;
   items: number;
   done: number;
+  /** items that did not pass, in a suite that does not allow failures */
   failed: number;
+  /** items that did not pass, in a suite that allows them (`failuresAllowed`) */
+  known: number;
+  /** the event of the most urgent request it works for */
+  event?: EventClass;
   /** `done` is estimated from its times (a slice of the past) */
   estimated?: boolean;
   /** why it waits (the scheduler's last word on it) */
@@ -201,6 +206,8 @@ export interface DashState {
   jobs: DashJob[];
   requests: DashRequest[];
   notes: { at: number; kind: string; text: string }[];
+  /** every requester the server remembers, in the order they first asked: the page gives each a hue by this order */
+  requesters: string[];
 }
 
 export const WINDOWS: Record<string, number> = { '15m': 15 * 60_000, '1h': 3_600_000, '6h': 6 * 3_600_000, '24h': 24 * 3_600_000 };
@@ -271,6 +278,12 @@ function jobOf(src: DashSource, j: Job, t: number, live: boolean, outs: ReturnTy
     if (who) requesters.push(who);
   }
   const started = state !== 'queued' && j.startedAt !== undefined;
+  // a suite whose failures are allowed: they are known failures, judged by count
+  const allowed = !!j.run?.suite?.failuresAllowed;
+  // the event it works for: the most urgent of the requests waiting for it (its colour on the page)
+  const rank = sched.policy.rank;
+  const events = [...new Set([j.createdFor, ...j.dependents.map(d => d.request)])].map(id => sched.requests.get(id)?.spec.event).filter((e): e is EventClass => !!e);
+  const event = events.sort((a, b) => rank[a] - rank[b])[0];
   return {
     id: j.id,
     family: j.family,
@@ -286,7 +299,9 @@ function jobOf(src: DashSource, j: Job, t: number, live: boolean, outs: ReturnTy
     ...(ended && j.endedAt !== undefined ? { endedAt: j.endedAt } : {}),
     items: j.items.length,
     done,
-    failed,
+    failed: allowed ? 0 : failed,
+    known: allowed ? failed : 0,
+    ...(event ? { event } : {}),
     ...(estimated ? { estimated } : {}),
     // why it waits: now, the scheduler's last pass; in the past, the last reason it recorded before it started
     ...(state === 'queued' && (live ? j.blockKind : j.lastBlock) ? { blockKind: live ? j.blockKind : j.lastBlock!.kind, blocked: live ? j.blocked : j.lastBlock!.why } : {}),
@@ -298,7 +313,7 @@ function jobOf(src: DashSource, j: Job, t: number, live: boolean, outs: ReturnTy
     ...(j.stopReason && (ended || state === 'stopping') ? { stopReason: j.stopReason } : {}),
     ...(j.preemptions ? { preemptions: j.preemptions } : {}),
     attempt: j.attempt,
-    ...(ended ? { outcome: state === 'cancelled' ? 'cancelled' : j.stopReason ? 'stopped' : failed ? 'failed' : 'done' } : {}),
+    ...(ended ? { outcome: state === 'cancelled' ? 'cancelled' : j.stopReason ? 'stopped' : failed && !allowed ? 'failed' : 'done' } : {}),
     requests: [...new Set(j.dependents.map(d => d.request))],
     requesters,
     createdFor: j.createdFor,
@@ -463,7 +478,18 @@ export function dashState(src: DashSource, meta: DashMeta, o: { windowMs?: numbe
     jobs,
     requests,
     notes: sched.log.filter(l => l.at <= t && l.at >= from).slice(-40),
+    requesters: requesterOrder(sched),
   };
+}
+
+/** requesters by their first request the scheduler still has (stable while the history is) */
+function requesterOrder(sched: Scheduler): string[] {
+  const first = new Map<string, number>();
+  for (const r of sched.requests.values()) {
+    const w = r.spec.requester;
+    if (!first.has(w) || first.get(w)! > r.submittedAt) first.set(w, r.submittedAt);
+  }
+  return [...first].sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : 1)).map(([w]) => w);
 }
 
 /** the items that ended over the last ten minutes of the window, a minute */
@@ -606,7 +632,12 @@ export interface Dashboard {
 export async function serveDashboard(src: DashSource, meta: DashMeta, o: { host?: string; port: number; log?: (l: string) => void }): Promise<Dashboard> {
   const host = o.host ?? '127.0.0.1';
   if (!/^(127\.\d+\.\d+\.\d+|::1|localhost)$/.test(host)) throw new Error(`the dashboard listens on a loopback address only (ssh is its access control), not ${host}`);
-  const files = new Map(Object.entries(FILES).map(([p, f]) => [p, { body: readFileSync(join(PAGE_DIR, f.file)), type: f.type }]));
+  // the page's files, read on each request (they are small): a page edited on disk is served at its next load
+  const page = (path: string): { body: Buffer; type: string } | undefined => {
+    const f = FILES[path];
+    return f ? { body: readFileSync(join(PAGE_DIR, f.file)), type: f.type } : undefined;
+  };
+  for (const f of Object.values(FILES)) readFileSync(join(PAGE_DIR, f.file)); // missing files: an error now, not later
   const clients = new Set<{ res: ServerResponse; windowMs: number }>();
   const last = new Map<string, string>();
 
@@ -676,7 +707,7 @@ export async function serveDashboard(src: DashSource, meta: DashMeta, o: { host?
       return void res.end(JSON.stringify({ error: 'the dashboard is read-only' }));
     }
     const url = new URL(req.url ?? '/', 'http://localhost');
-    const f = files.get(url.pathname);
+    const f = Object.hasOwn(FILES, url.pathname) ? page(url.pathname) : undefined;
     if (f) {
       res.writeHead(200, { ...HEADERS, 'content-type': f.type, 'content-length': f.body.length });
       return void res.end(req.method === 'HEAD' ? undefined : f.body);

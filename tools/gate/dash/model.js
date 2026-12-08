@@ -106,8 +106,13 @@ export function reasons(j) {
   const why = j.blocked ?? '';
   switch (j.blockKind) {
     case 'cores': {
-      const m = /(\d+) cores?/.exec(why);
-      out.push({ text: `cores ${m ? m[1] : j.width}`, acc: false });
+      // EASY backfilling: it would fit, but would delay the job that holds the reservation
+      const behind = /would delay (j\d+)/.exec(why);
+      if (behind) out.push({ text: `behind ${behind[1]}`, acc: false });
+      else {
+        const m = /(\d+) cores?/.exec(why);
+        out.push({ text: `cores ${m ? m[1] : j.width}`, acc: false });
+      }
       break;
     }
     case 'resource':
@@ -184,3 +189,54 @@ export function verdictWord(r) {
   if (r.state !== 'done') return r.state;
   return (r.judged ?? r.verdict ?? '?').toUpperCase();
 }
+
+// ---------------------------------------------------------------- colour and state (docs/dashboard.md, "Colour")
+
+/** an event's colour class: three validated hues for the events agents wait on, grey hatching for background work,
+ * ink for a timed run */
+export const EVENT_CLASS = { timing: 'timing', test: 'test', checkpoint: 'checkpoint', pr: 'pr', integrate: 'pr', sweep: 'bg', campaign: 'bg' };
+export const EVENT_LABEL = { test: 'test', checkpoint: 'checkpoint', pr: 'pr · integrate', bg: 'sweep · campaign', timing: 'timing' };
+export const eventClass = e => EVENT_CLASS[e] ?? 'bg';
+
+/** a requester's hue slot (1-7, in the order the server first saw them), 0: past the seventh, grey */
+export const REQUESTER_SLOTS = 7;
+export function requesterSlot(order, name) {
+  const i = (order ?? []).indexOf(name);
+  return i >= 0 && i < REQUESTER_SLOTS ? i + 1 : 0;
+}
+
+/** a job's state for its marker: { key, word } — waiting, requeued, running, stopping, pass, known, fail, preempted,
+ * cancelled */
+export function jobStatus(j) {
+  if (j.state === 'queued') return j.attempt > 1 || j.preemptions ? { key: 'requeued', word: `waiting again (attempt ${j.attempt}${j.preemptions ? `, preempted ${j.preemptions}×` : ''})` } : { key: 'waiting', word: 'waiting' };
+  if (j.state === 'running') return { key: 'running', word: 'running' };
+  if (j.state === 'stopping') return { key: 'preempted', word: `stopping (${j.stopReason ?? 'asked'})` };
+  if (j.state === 'cancelled' || j.outcome === 'cancelled') return { key: 'cancelled', word: 'cancelled' };
+  if (j.outcome === 'failed' || j.failed > 0 || j.stopReason === 'timeout') return { key: 'fail', word: j.stopReason === 'timeout' ? 'timed out' : `failed: ${j.failed} item(s) did not pass` };
+  if (j.stopReason === 'preempted') return { key: 'preempted', word: 'preempted: the rest runs in a new job' };
+  if (j.stopReason === 'unneeded') return { key: 'cancelled', word: 'stopped: nobody needs it any more' };
+  if (j.known > 0) return { key: 'known', word: `passed, with ${j.known} known failure(s)` };
+  return { key: 'pass', word: 'passed' };
+}
+
+/** a request's state for its marker and row */
+export function requestStatus(r) {
+  if (r.state === 'active') return r.firstStartAt !== null ? { key: 'running', word: 'running', open: true } : { key: 'waiting', word: 'waiting for its first job', open: true };
+  if (r.state === 'cancelled' || r.state === 'superseded') return { key: 'cancelled', word: r.state, open: false };
+  const v = r.judged ?? r.verdict;
+  if (v === 'pass') return r.ledger?.known ? { key: 'known', word: `PASS, with ${r.ledger.known} known failures`, open: false } : { key: 'pass', word: 'PASS', open: false };
+  if (v === 'incomplete') return { key: 'requeued', word: 'INCOMPLETE: some items could not be run', open: false };
+  return { key: 'fail', word: 'FAIL', open: false };
+}
+
+/** the requests table: open ones first, then by the chosen column; `show` open | all | failed */
+export function requestRows(list, sort = { key: 'id', dir: -1 }, show = 'all') {
+  const num = id => Number(String(id).replace(/\D/g, '')) || 0;
+  const took = r => (r.finishedAt ?? Number.MAX_SAFE_INTEGER) - r.submittedAt;
+  const key = { id: r => num(r.id), took: r => (r.finishedAt === null ? -1 : took(r)), failed: r => r.ledger?.failed ?? 0 }[sort.key] ?? (r => num(r.id));
+  const rows = list.filter(r => (show === 'open' ? r.state === 'active' : show === 'failed' ? requestStatus(r).key === 'fail' || (r.ledger?.failed ?? 0) > 0 : true));
+  return rows.sort((a, b) => (a.state === 'active' ? 0 : 1) - (b.state === 'active' ? 0 : 1) || sort.dir * (key(a) - key(b)) || num(b.id) - num(a.id));
+}
+
+/** a time before `now`, short: `12 s`, `4 min`, `2 h 05` */
+export const ago = (t, now) => duration(Math.max(0, now - t));

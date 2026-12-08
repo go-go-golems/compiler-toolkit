@@ -92,6 +92,8 @@ test('dash: the state, events, the model and a read-only API over an in-process 
     const v = M.view(store, s.now, s.window);
     assert.deepEqual(M.placeLanes(v.jobs, s.hosts[0], s.now).map((p: { job: DashJob; rows: number[] }) => [p.job.family, p.rows]), [['first', [0, 1]]]);
     assert.deepEqual(v.queue.map((j: DashJob) => [j.family, M.reasons(j).map((c: { text: string }) => c.text)[0]]), [['second', 'cores 2']]);
+    assert.deepEqual([M.jobStatus(running).key, M.jobStatus(queued).key, running.event], ['running', 'waiting', 'checkpoint']);
+    assert.deepEqual(s.requesters, ['ada']);
 
     // the first job ends (one item fails: its suite allows it), the second starts: both arrive as events
     const es = events(dash.port, '/api/events?window=15m');
@@ -103,7 +105,8 @@ test('dash: the state, events, the model and a read-only API over an in-process 
     await until('job events', () => jobEv('first', 'done') && jobEv('second', 'running'));
     let st = M.fromState(es.got.find(e => e.kind === 'state')!.data, 0);
     for (const e of es.got) st = M.applyEvent(st, e.kind, e.data, 0);
-    assert.equal(st.jobs.get(running.id).outcome, 'failed');
+    // its one failed item is a known failure (its suite allows them): it passed, with known failures
+    assert.deepEqual([st.jobs.get(running.id).known, M.jobStatus(st.jobs.get(running.id)).key], [1, 'known']);
     assert.deepEqual(st.requests.get(id).ledger, { total: 3, passed: 1, known: 1, failed: 0, pending: 1, deferred: 0 });
     es.close();
 

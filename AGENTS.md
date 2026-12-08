@@ -56,12 +56,15 @@ several targets, and freezing one target's output blocks improvements for all of
   submits it and waits for the verdict; uu (x86-64) and bling (AArch64) run the jobs. What the gate checks (suites,
   their expected counts, hosts, the event table) is the repository's configuration, the numbered scripts in
   [`.gate.d/`](.gate.d) (`npm run gate -- config` lists them). Timed runs are `tools/bench/uu.sh LABEL …` (a `timing` request: uu's reserved CPU, the rest
-  of uu kept quiet), never on the laptop. `tools/uu/README.md` is uu's protocol.
+  of uu kept quiet), never on the laptop. `tools/uu/README.md` is uu's protocol. How to use the gate (the working
+  loop, reading a failure, writing suites, task-specific setups) is its user guide,
+  [`tools/gate/docs/user-guide.md`](tools/gate/docs/user-guide.md): read chapters 1 and 8 before your first request.
 - **How much to run** is policy in code, the planner's table [`.gate.d/90-events.ts`](.gate.d/90-events.ts) (`npm run
   gate -- plan EVENT` prints what an event would run, nothing runs). Ask for the event, not for suites:
   - **agents:** `npm run gate -- test --base <the commit your branch started from>` while working, and `npm run
-    gate -- checkpoint --base …` at a milestone. Nothing else: neither selects every suite, however far a change
-    reaches (`--base` keeps a parent branch's changes out);
+    gate -- checkpoint --base …` at a milestone. No other verdict event: neither selects every suite, however far a
+    change reaches (`--base` keeps a parent branch's changes out). A `timing` request (`tools/bench/uu.sh`) is a
+    measurement, not a verdict: send one when the work needs a number;
   - **the coordinator:** `npm run gate -- pr` once per pull request, on its final tree, and `npm run gate --
     integrate --parts A,B,…` on a combined branch. A `pr` verdict lists every required item; one that was not run is
     `not-run`, never a pass;

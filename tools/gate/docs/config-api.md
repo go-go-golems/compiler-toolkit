@@ -42,8 +42,7 @@ export default (g: GateConfig) => {
 ### 1.1 How a configuration is composed
 
 A configuration is many small files, some shared (`.gate.d/`), some a worktree's own (a ticket's `gate/` folder,
-linked as `.local`). Three principles keep them composable; every change to the API keeps them (CTK-033
-design-doc/01 §6.0, which also says what was considered instead).
+linked as `.local`). Three principles keep them composable; every change to the API keeps them.
 
 1. **A file's number is only precedence between definitions of the same name.** A `replace` or `remove` sees what
    earlier files declared, and of two the later wins: a ticket's `.local` file numbered above a shared one overrides it
@@ -647,7 +646,7 @@ A script imports only types from it. A program that wants a repository's configu
 ## 11. A suite of your own
 
 A branch that adds data or expectations adds a suite for them, from its ticket's folder: a script there, linked into
-`.gate.d/` for the life of the branch (user guide §9). Everything it needs is in the script below; the sections it
+`.gate.d/` for the life of the branch (user guide §9.2). Everything it needs is in the script below; the sections it
 cites have the details. This is the script `test/suite-of-your-own.test.ts` loads, from this page, into a copy of this
 repository's configuration, and plans.
 
@@ -698,7 +697,7 @@ export default (g: GateConfig) => {
 links its `gate/` files as `.gate.d/NN-name.local.EXT` (git-ignored), and every command's `config:` line lists the link.
 Its number does not matter here: it declares new names and joins events, which works from any number (§1.1). A number
 matters only for a `replace` of a definition from another file, which must load after that file. `pr` and `integrate`
-refuse `.local` files; to keep the suite, move the script into `.gate.d/` in the pull request (user guide §9).
+refuse `.local` files; to keep the suite, move the script into `.gate.d/` in the pull request (user guide §9.2).
 
 **Imports.** `#gate/lib.ts` is `.gate.d/lib.ts`, through the root `package.json`'s `"imports"` (§1.1). A relative
 `../../../…/.gate.d/lib.ts` would have to count the ticket's depth, and `./lib.ts` resolves in the ticket's folder; an
@@ -734,7 +733,7 @@ row's `why` in the plan. To run a suite once without joining an event, or one th
 suite needs no row there once it is in `.gate.d/`.
 
 **Check it before a request.** `config` lists what the file declares, and `plan` shows the joined row with its file.
-As printed for a copy of this repository's configuration with the script linked (CTK-033 diary, Step 13; abridged):
+As printed for a copy of this repository's configuration with the script linked (abridged):
 
 ```
 $ npm run gate -- config

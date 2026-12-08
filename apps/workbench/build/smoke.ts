@@ -44,6 +44,13 @@ async function session(label: string, url: (file: string) => string): Promise<vo
     await page.goto(url('workbench.html') + '#hello');
     await page.waitFor('window.workbench && workbench.S.project && workbench.targets.length', 60000);
     console.log(`${label}: page up in ${Math.round(performance.now() - t0)} ms`);
+    // the header's menus: the target menu is filled, and the project menu opens on top (not clipped by the header)
+    const sel = await page.eval<{ n: number; disabled: boolean }>(`(() => { const s = document.getElementById('targetSel'); return { n: s.options.length, disabled: s.disabled }; })()`);
+    check(sel.n >= 2 && !sel.disabled, `${label}: the target menu has ${sel.n} targets before any compile`);
+    const menu = await page.eval<{ shown: boolean; onTop: boolean; items: number }>(
+      `(() => { document.getElementById('projBtn').click(); const m = document.getElementById('projMenu'); const r = m.getBoundingClientRect(); const at = document.elementFromPoint(r.x + 30, r.y + Math.min(60, r.height / 2)); const o = { shown: !m.hidden && r.height > 50, onTop: !!at && m.contains(at), items: m.querySelectorAll('[data-project]').length }; document.getElementById('projBtn').click(); return o; })()`,
+    );
+    check(menu.shown && menu.onTop && menu.items >= 6, `${label}: the project menu opens on top of the page (${menu.items} projects)`);
     const h = await compile(page, 'hello');
     check(h.ok && h.fns > 10, `${label}: hello compiles (${Math.round(h.ms)} ms, ${h.fns} functions)${h.err ? ` ${h.err}` : ''}`);
     await run(page);

@@ -15,3 +15,17 @@ Problems with the gate, its output or its documentation, written when they happe
   one `node --test` of `apps/wasm/test/*.test.ts`. I have not waited for the verdict yet; if it is slow I will report
   the total time in the diary.
 - **Severity:** slowed
+
+## ~01:05 300+ "error … (the runner reported no outcome for it)" under one real failure
+
+- **Command:** `npm run -s gate -- wait r1150`
+- **What happened:** the verdict listed `error  bench @x64  clang/fib  [j1160]  (the runner reported no outcome for it)`
+  for the bench items — "… and 323 more" — beside the two genuine failures. The real cause was one line in
+  `typecheck/tools/bench @x64`: `apps/c/src/lower/program.ts(318,11): error TS2741: Property 'tags' is missing …`, and
+  the bench job could not build its binaries without it.
+- **What I expected:** the summary to say that the bench job could not start because a typecheck it depends on failed,
+  or at least to rank the causes above their consequences (the first lines I read were 20 identical bench errors).
+- **Cost:** a few minutes of `npm run gate -- log r1150 <suite>` fishing for the first real error; I also had to
+  notice on my own that `test/apps/wasm`, the only item I cared about, was fine in the *other* direction (its failure
+  was real and separate).
+- **Severity:** slowed

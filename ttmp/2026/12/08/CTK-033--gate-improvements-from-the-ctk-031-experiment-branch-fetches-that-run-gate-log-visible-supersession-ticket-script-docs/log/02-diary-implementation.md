@@ -558,3 +558,54 @@ it by default, and `wait --as-configured` keeps the old behaviour on request.
 ### Technical details
 - Note forms: `(judged by the expectations it was submitted with, config …; this checkout is tree …)`, `(judged by this
   checkout's configuration, as --as-configured asks, tree …; the request ran tree … with config …)`.
+
+## Step 10: C3 — one verdict vocabulary
+
+`status` printed the scheduler's per-item failures as `fail` even for a suite whose failures are allowed and whose
+verdict passed; `explain` printed the per-item `fail` for an ended request that passed. `status` now renders from the
+judged demands (B3's suites), and `explain` on an ended request leaves the verdict to `status`.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Item C3, with tests and docs.
+**Inferred user intent:** No agent chases a regression that the verdict says is not there.
+**Commit (code):** 89a8ba0 — "gate: one verdict vocabulary; status shows allowed failures as known failures, explain defers to status (CTK-033 C3)"
+
+### What I did
+- `src/render.ts`: `Allowed` map option; known-failures lines after the causes; `(allowed)` on active failures.
+- `src/cli.ts`: `allowedOf(judged, active)`; `status` judges every shown request. `src/scheduler.ts` `explain` for an
+  ended request.
+- Tests: `test/cli.test.ts` (new case), `test/remote.test.ts` (the C1 log case renders the real `known` request),
+  `test/scheduler.test.ts` (new case). Docs: cli.md `status`, `explain`.
+
+### Why
+- Rendering from the judged demands keeps one source of truth (verdict.ts) for what "allowed" means.
+
+### What worked
+- New tests `✔`; with `src/{render,scheduler,cli}.ts` at HEAD: `SyntaxError: The requested module '../src/cli.ts' does
+  not provide an export named 'allowedOf'` and `✖ explain on an ended request …`. `npm test`: `ℹ tests 168 … ℹ pass
+  168 ℹ fail 0`.
+
+### What didn't work
+- My first `explain` wording, `known failures among them, which their suites allow`, claimed every non-passing item was
+  allowed; the test's own request had a real failure. Reworded to `known failures included: status judges them by their
+  suites`.
+
+### What I learned
+- The plan's `items: P passed, F failed` cannot satisfy its own test ("does not print `fail`"); "did not pass" does.
+
+### What was tricky to build
+- An active request has no verdict yet, so its allowed demands cannot be summarised; they keep their failure lines with
+  `(allowed)`.
+
+### What warrants a second pair of eyes
+- `status` without ids now fetches records for every listed request (active ones too): one more round trip per request.
+
+### What should be done in the future
+- N/A.
+
+### Code review instructions
+- `git show 89a8ba0 -- tools/gate/src`.
+
+### Technical details
+- Line form: `realworld/lua engine=native @x64: 2 known failures (allowed; 28 passed, at least 20 required)`.

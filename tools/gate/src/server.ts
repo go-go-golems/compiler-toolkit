@@ -20,6 +20,7 @@
 //   {"re":8,"op":"records","id":"r7"}              -> {"re":8,"records":[…]}  per demand: lines and job ends
 //   {"re":9,"op":"requests"}                       -> {"re":9,"views":[…]}    the active requests, the last ended
 //   {"re":10,"op":"toolchains"}                    -> {"re":10,"toolchains":{"x64":{…},…}}  what the planner fingerprints
+//   {"re":11,"op":"log","id":"r7","opts":{…}}      -> {"re":11,"parts":[…]}   failing items and their jobs' logs (remote.ts logOf)
 //
 // A host's executor dials in on the same socket: its first line is {"op":"host","name":"bling"}; from then on the
 // connection carries its events in and the server's commands out (remote.ts).
@@ -46,6 +47,7 @@ interface Message {
   id?: string;
   name?: string;
   spec?: RequestSpec;
+  opts?: Record<string, unknown>;
 }
 
 /** what the server serves: Local (one machine) or Remote (executors on hosts) */
@@ -56,6 +58,7 @@ export interface Backend {
   cancel(id: string): void;
   close(): Promise<void>;
   records?(id: string): unknown;
+  logOf?(id: string, o: Record<string, unknown>): Promise<unknown>;
   hostsView?(): unknown[];
   toolchains?(): unknown;
   attach?(name: string, link: Link): void;
@@ -125,6 +128,10 @@ export class Server {
         else if (m.op === 'ledger') say({ re, ledger: sched.ledger(m.id!) });
         else if (m.op === 'toolchains') say({ re, toolchains: this.local.toolchains ? this.local.toolchains() : {} });
         else if (m.op === 'records') say({ re, records: this.local.records ? this.local.records(m.id!) : null });
+        else if (m.op === 'log') {
+          if (!this.local.logOf) say({ re, error: 'this server reads no job logs (a local scheduler: its jobs log on this machine)' });
+          else this.local.logOf(m.id!, m.opts ?? {}).then(parts => say({ re, parts }), e => say({ re, error: (e as Error).message }));
+        }
         else if (m.op === 'requests') {
           const all = [...sched.requests.keys()].map(id => sched.view(id));
           say({ re, views: [...all.filter(v => v.state === 'active'), ...all.filter(v => v.state !== 'active').slice(-10)] });

@@ -10,7 +10,7 @@ import { resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { render } from './render.ts';
-import type { DemandRecords } from './remote.ts';
+import type { DemandRecords, LogPart } from './remote.ts';
 import type { ToolVersions } from '../inputs.ts';
 import type { Arch, LedgerLine, RequestSpec, RequestView } from './types.ts';
 
@@ -20,6 +20,8 @@ export interface Client {
   submitNoted(spec: RequestSpec): Promise<{ id: string; notes: string[] }>;
   ledger(id: string): Promise<LedgerLine[]>;
   records(id: string): Promise<DemandRecords[] | null>;
+  /** a request's failing items and the end of their jobs' logs (remote.ts log) */
+  log(id: string, o?: { suite?: string; arch?: string; item?: string; job?: string; tail?: number }): Promise<LogPart[]>;
   requests(): Promise<RequestView[]>;
   /** the request's final report */
   wait(id: string): Promise<RequestView>;
@@ -63,6 +65,7 @@ export function connect(path: string): Promise<Client> {
         },
         ledger: async id => (await ask({ op: 'ledger', id }))['ledger'] as LedgerLine[],
         records: async id => (await ask({ op: 'records', id }))['records'] as DemandRecords[] | null,
+        log: async (id, o = {}) => (await ask({ op: 'log', id, opts: o }))['parts'] as LogPart[],
         requests: async () => (await ask({ op: 'requests' }))['views'] as RequestView[],
         wait: async id => (await ask({ op: 'wait', id }))['view'] as RequestView,
         status: async id => (await ask({ op: 'status', id }))['view'] as RequestView,

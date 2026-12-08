@@ -26,7 +26,8 @@ Progress and diagnostics go to stderr; verdicts, tables and JSON go to stdout.
 | `wait ID…` | waits for requests submitted earlier and judges them | yes |
 | `status [ID…]` | the active and recently ended requests, or the named ones | yes |
 | `explain ID…` | why a request's jobs are not running | yes |
-| `ledger ID…` | a request's items that did not pass, with the counts | yes |
+| `ledger ID…` | a request's items that did not pass, failures first, each with its job, and the counts | yes |
+| `log ID [SUITE[@ARCH]]` | why items failed: each failing job's items with their errors, and the end of its log, read on its host by the server | yes |
 | `cancel ID…` | cancels requests | yes |
 | `hosts` | each host's cores, capacity, load and jobs | yes |
 | `server up\|down\|status\|attach HOST` | deploys, stops and inspects the server | (it is the server) |
@@ -40,7 +41,7 @@ Progress and diagnostics go to stderr; verdicts, tables and JSON go to stdout.
 
 | code | meaning |
 |---|---|
-| 0 | success: every request passed; or a command that reports (`plan`, `config`, `status`, `explain`, `ledger`, `hosts`, `cancel`, `link`, `unlink`, `--detach`, `--dry-run`, "nothing to submit"); `help` |
+| 0 | success: every request passed; or a command that reports (`plan`, `config`, `status`, `explain`, `ledger`, `log`, `hosts`, `cancel`, `link`, `unlink`, `--detach`, `--dry-run`, "nothing to submit"); `help` |
 | 1 | a request failed (`test`, `checkpoint`, `pr`, `integrate`, `sweep`, `campaign`, `timing`, `wait`); `server up` could not start the server; `server status` found it not running; `server attach` lost its ssh or its connection |
 | 2 | a usage or configuration error: no command, an unknown command or argument, a missing value, a configuration that does not load, a refused plan (a `.local` file at `pr`, an event that would take every suite), `link` without arguments or refused, no `g.server` for a command that needs the server, no git worktree |
 
@@ -49,7 +50,7 @@ Errors of kind 2 print one line, `gate: <message>`, never a stack trace. Example
 ```
 $ node vendor/gate/bin/gate.ts frobnicate
 config: .gate.d/ 01-hosts.ts, 10-suites.ts, 90-events.ts
-gate: unknown command frobnicate: plan, test, checkpoint, pr, integrate, timing, sweep, campaign, wait, status, explain, ledger, cancel, hosts, server, link, unlink, config
+gate: unknown command frobnicate: plan, test, checkpoint, pr, integrate, timing, sweep, campaign, wait, status, explain, ledger, log, cancel, hosts, server, dashboard, link, unlink, config
 $ node vendor/gate/bin/gate.ts plan
 gate plan: an event first: test, checkpoint, pr, integrate, timing, sweep, campaign
 $ node vendor/gate/bin/gate.ts plan test --base main --changed b/src/answer.txt --with test/b
@@ -197,7 +198,7 @@ timed job j37: at its end 0 cores of other work (none), load 8.70 6.00 3.45
 (CTK-029 `log/03`, Step 6, through `tools/bench/uu.sh ctk029-check --workloads fib,sieve --builds clang --rounds 2`,
 which calls `gate timing --label ctk029-check -- …`.)
 
-## `wait ID…`, `status [ID…]`, `explain ID…`, `ledger ID…`, `cancel ID…`, `hosts`
+## `wait ID…`, `status [ID…]`, `explain ID…`, `ledger ID…`, `log ID`, `cancel ID…`, `hosts`
 
 These talk to the server through its socket (§ "The server's socket" below).
 
@@ -215,7 +216,30 @@ These talk to the server through its socket (§ "The server's socket" below).
   ```
 
   (CTK-029 `log/03`, Step 4, after bling's executor was stopped.)
-- **`ledger ID…`** prints the required items by outcome, and up to 50 that did not pass, each with its note.
+- **`ledger ID…`** prints the required items by outcome, and up to 50 that did not pass: failures (`fail`, `flaky`,
+  `timeout`) first, then what could not run (`error`, `not-run`), then what has no outcome yet (`pending`,
+  `deferred`), each with the job that gave its outcome (`[j421]`) and its note. When some failed it ends with `why they
+  failed: npm run gate -- log ID (a job's log: --job J)`.
+- **`log ID [SUITE[@ARCH]] [--tail N] [--item ITEM] [--job J]`** says why a request's items failed, without ssh: for
+  each job that gave a failing outcome, its demand, host and items with the error each item's record carries, then the
+  last N lines of the job's log (default 40), which the server reads from the host's executor. A demand whose failures
+  its suite allows is one line (`N known failures (the suite allows them; …)`) unless it is named. Naming a demand
+  (`spec/eh-interp@x64`) shows its jobs even when they passed; `--item` one item, `--job` one job. It serves only the
+  jobs whose outcomes the request has (its own, those it shared, those whose evidence it took): another request's job
+  is refused (`j12 is not a job of r5: …`), as is a demand the request does not have (exit 2). A failing `wait` ends
+  with one `log:` line per failing demand.
+
+  Its form, as `test/cli.test.ts` checks it (one failing item, a one-line log):
+
+  ```
+  r7 spec/x @x64 (job j3 on uu): 1 item did not pass
+    tag: fail: expected 6
+    uu:~/ctk-uu/gated/jobs/ab-j3/log, its last 1 lines:
+      | boom
+  ```
+
+  A log is kept on its host until three days after its job's end; after that `log` says `(no log: its directory is
+  gone from uu (pruned three days after its end))`.
 - **`cancel ID…`** cancels the requests. Their jobs stop unless another request waits for them.
 - **`hosts`** prints each host's state, how many cores gated may use there and why, its load, and its jobs:
 

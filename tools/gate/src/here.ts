@@ -71,6 +71,7 @@ export async function startHere(config: Config, repo: string, tree: string, o: {
     submitNoted: spec => remote.submit(spec),
     ledger: async id => remote.sched.ledger(id),
     records: async id => remote.records(id),
+    log: (id, o) => remote.logOf(id, o),
     requests: async () => [...remote.sched.requests.keys()].map(id => remote.sched.view(id)),
     wait: id => remote.report(id),
     status: async id => remote.sched.view(id),

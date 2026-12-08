@@ -281,3 +281,32 @@ test('remote: a suite\'s own fetch runs in its job: data no host has yet reaches
     await remote.close();
   }
 });
+
+test('remote: log gives a request\'s failing items by job, with their errors and the end of the job\'s log, read by the executor; another request\'s job is refused (CTK-033 C1)', async () => {
+  const root = hostRoot('log');
+  const { remote, join: attach } = cluster(root);
+  const ex = attach();
+  try {
+    const a = await remote.submit(request('checkpoint', [demand('listed'), demand('known', { items: ['bad1', 'bad2', ...Array.from({ length: 18 }, (_, i) => `i${i + 1}`)], itemize: false })]));
+    await remote.report(a.id);
+    const parts = await remote.logOf(a.id);
+    assert.deepEqual(parts.map(p => [p.suite, p.host, p.items.map(i => `${i.item} ${i.outcome}`)]), [['known', 'here', ['bad1 fail', 'bad2 fail']]]);
+    const [p] = parts;
+    assert.match(p!.dir!, new RegExp(`^gated/jobs/${remote.serverId}-j\\d+$`));
+    assert.ok(p!.log!.some(l => /^#gate known: node .*items-runner\.mjs run 40$/.test(l)), p!.log!.join('\n'));
+    assert.ok((await remote.logOf(a.id, { tail: 1 }))[0]!.log!.length === 1);
+    // a demand named: its jobs, though they passed
+    const listed = await remote.logOf(a.id, { suite: 'listed' });
+    assert.ok(listed.length >= 1 && listed.every(x => x.suite === 'listed' && x.items.length === 0 && x.log?.length), JSON.stringify(listed));
+    await assert.rejects(remote.logOf(a.id, { suite: 'nothing' }), /r\d+ has no demand nothing \(listed@x64, known@x64\)/);
+    // another request's job is not this one's to read
+    const b = await remote.submit(request('checkpoint', [demand('whole', { itemize: false })], 'bo'));
+    await remote.report(b.id);
+    const theirs = remote.records(b.id)[0]!.jobs[0]!.id;
+    await assert.rejects(remote.logOf(a.id, { job: theirs }), new RegExp(`${theirs} is not a job of ${a.id}`));
+    assert.equal((await remote.logOf(b.id, { job: theirs, suite: 'whole' }))[0]!.job, theirs);
+  } finally {
+    ex.d.stop();
+    await remote.close();
+  }
+});

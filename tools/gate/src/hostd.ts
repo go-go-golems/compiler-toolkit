@@ -27,6 +27,7 @@
 //   {"op":"list","re","tree","tool","suites"}  the suites' items   {"ev":"listed","re","items","errors"}
 //   {"op":"has","re","paths"}     which data paths exist           {"ev":"has","re","present"}
 //   {"op":"trees","re","trees"}   which trees are here             {"ev":"trees","re","present"}
+//   {"op":"tail","re","id","lines"}  a job's log, its last lines    {"ev":"tail","re","lines"|null,"why"?}
 //   {"op":"sample"}               the load now                     {"ev":"load","load","nproc","at"}  also every 10 s
 
 import { spawn } from 'node:child_process';
@@ -162,6 +163,8 @@ export class Hostd {
         }
         case 'trees':
           return this.out({ ev: 'trees', re: m['re'], present: (m['trees'] as string[]).filter(t => /^[0-9a-f]+$/.test(t) && existsSync(join(this.treesDir, t, '.complete'))) });
+        case 'tail':
+          return this.out({ ev: 'tail', re: m['re'], ...this.tail(String(m['id']), Number(m['lines'] ?? 40)) });
         case 'sample':
           return this.sample();
         default:
@@ -170,6 +173,27 @@ export class Hostd {
     } catch (e) {
       this.out({ ev: 'error', error: (e as Error).message, ...(m['re'] !== undefined ? { re: m['re'] } : {}) });
     }
+  }
+
+  /** the last lines of a job's log (`gate log`, CTK-033 C1): what its runner printed, and the gate's own `#gate` lines */
+  tail(id: string, lines: number): { lines: string[] | null; why?: string } {
+    if (!/^[\w.-]+$/.test(id)) throw new Error(`not a job id: ${id}`);
+    const dir = join(this.jobsDir, id);
+    const f = join(dir, 'log');
+    if (!existsSync(f)) return { lines: null, why: existsSync(dir) ? 'it wrote no log' : `its directory is gone from ${this.host.name} (pruned three days after its end)` };
+    // the end of a long log is what matters: at most its last megabyte
+    const size = statSync(f).size;
+    const want = Math.min(size, 1 << 20);
+    const buf = Buffer.alloc(want);
+    const fd = openSync(f, 'r');
+    try {
+      readSync(fd, buf, 0, want, size - want);
+    } finally {
+      closeSync(fd);
+    }
+    const all = buf.toString('utf8').split('\n');
+    if (all[all.length - 1] === '') all.pop();
+    return { lines: all.slice(-Math.max(1, Math.min(lines, 5000))) };
   }
 
   private treePath(tree: string): string {

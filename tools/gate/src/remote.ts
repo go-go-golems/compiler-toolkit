@@ -81,6 +81,23 @@ export interface EndFile {
   unenforced?: string;
 }
 
+/** `gate log` (CTK-033 C1): one job's part of a request's failures, or of a demand asked for by name: the items that did
+ * not pass with what their records say, and the end of the job's log, read by its host's executor */
+export interface LogPart {
+  suite: string;
+  arch: string;
+  strength: string;
+  /** null: no job ran them (the demand could not run anywhere, or they are still pending) */
+  job: string | null;
+  host: string | null;
+  /** the job's directory under its host's root (`gated/jobs/<server id>-<job>`) */
+  dir: string | null;
+  items: { item: string; outcome: string; error?: string }[];
+  /** its log's last lines (null: none to show, `why` says why) */
+  log: string[] | null;
+  why?: string;
+}
+
 /** what a client needs to judge a request (verdict.ts): per demand, its items' lines and its jobs' ends */
 export interface DemandRecords {
   family: string;
@@ -277,6 +294,7 @@ export class Remote {
       case 'listed':
       case 'has':
       case 'trees':
+      case 'tail':
       case 'error': {
         const fn = h.pending.get(m['re'] as number);
         if (fn) {
@@ -593,6 +611,50 @@ export class Remote {
         }),
       };
     });
+  }
+
+  /** a request's failing items, by job, with the end of each job's log (`gate log`, CTK-033 C1). Only jobs whose outcomes
+   * the request has (its own, those it shared, those whose evidence it took): another request's job is refused.
+   * `suite` (and `arch`) names one demand, which then shows its jobs even when they passed; `item`, one item; `job`,
+   * one of its jobs; `tail`, how many lines of each log (default 40) */
+  async logOf(id: string, o: { suite?: string; arch?: string; item?: string; job?: string; tail?: number } = {}): Promise<LogPart[]> {
+    const r = this.sched.requests.get(id);
+    if (!r) throw new Error(`no request ${id}`);
+    const mine = new Set<string>();
+    for (const ds of r.demands) for (const res of ds.results.values()) if (res.job) mine.add(res.job);
+    if (o.job && !mine.has(o.job)) throw new Error(`${o.job} is not a job of ${id}: log shows the jobs whose outcomes ${id} has (${[...mine].join(', ') || 'none yet'})`);
+    const named = (ds: (typeof r.demands)[number]) => (!o.suite || ds.spec.suite === o.suite || ds.spec.family === o.suite) && (!o.arch || ds.spec.arch === o.arch);
+    if ((o.suite || o.arch) && !r.demands.some(named)) throw new Error(`${id} has no demand ${o.suite ?? ''}${o.arch ? `@${o.arch}` : ''} (${r.demands.map(ds => `${ds.spec.suite ?? ds.spec.family}@${ds.spec.arch}`).join(', ')})`);
+    const parts: LogPart[] = [];
+    for (const ds of r.demands) {
+      if (!named(ds)) continue;
+      const byJob = new Map<string, LogPart['items']>();
+      for (const [item, res] of ds.results) {
+        if (o.item ? item !== o.item : res.outcome === 'pass') continue;
+        if (o.job && res.job !== o.job) continue;
+        const rec = res.job ? this.reload(res.job).get(item) : undefined;
+        const error = typeof rec?.['error'] === 'string' ? rec['error'] : res.note;
+        byJob.set(res.job ?? '', [...(byJob.get(res.job ?? '') ?? []), { item, outcome: res.outcome, ...(error ? { error } : {}) }]);
+      }
+      if (o.item) for (const item of ds.awaiting.keys()) if (item === o.item) byJob.set('', [...(byJob.get('') ?? []), { item, outcome: 'pending' }]);
+      // a demand asked for by name with nothing failing: its jobs, to read what they printed
+      if (o.suite && !o.item && !byJob.size) for (const res of ds.results.values()) if (res.job && (!o.job || res.job === o.job) && !byJob.has(res.job)) byJob.set(res.job, []);
+      for (const [job, items] of byJob) {
+        const j = job ? this.sched.jobs.get(job) : undefined;
+        const part: LogPart = { suite: ds.spec.suite ?? ds.spec.family, arch: ds.spec.arch, strength: ds.spec.strength, job: job || null, host: j?.host ?? null, dir: j ? `gated/jobs/${this.hostId(j)}` : null, items, log: null };
+        if (!j?.host) part.why = job ? `${job} never started` : 'no job ran them';
+        else
+          try {
+            const a = await this.ask(j.host, { op: 'tail', id: this.hostId(j), lines: o.tail ?? 40 }, 30_000);
+            part.log = (a['lines'] as string[] | null) ?? null;
+            if (a['why']) part.why = String(a['why']);
+          } catch (e) {
+            part.why = `its log could not be read: ${(e as Error).message}`;
+          }
+        parts.push(part);
+      }
+    }
+    return parts;
   }
 
   private endOf(id: string): Partial<EndFile> & { host?: string } {

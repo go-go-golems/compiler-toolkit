@@ -556,8 +556,10 @@ The verdict names the files read outside. They are also on the last line of the 
 
 Two things to know about this output:
 
-- **The log is where the verdict says:** `HOST:<the host's root>/gated/jobs/<server id>-<job>/log`, on that host (here
-  `/tmp/gate-guide/toy-host/gated/jobs/d41d4a-j2/log`).
+- **The log is one command away:** `npm run gate -- log ID` prints each failing job's items with their errors and the
+  end of its log, which the server reads on the host (no ssh). The verdict also names where the log is,
+  `HOST:<the host's root>/gated/jobs/<server id>-<job>/log` (here `/tmp/gate-guide/toy-host/gated/jobs/d41d4a-j2/log`);
+  a `--here` run's state is gone when it ends, so read that path directly.
 - **The runner itself may fail first.** The undeclared file is not in the job's copy, so here the runner crashed with
   `ENOENT … open '…/enforce/b/src/answer.txt'` and the job exited 1. A runner that copes with a missing file (an
   `existsSync` check) exits 0, and the job fails on the trace alone.
@@ -727,7 +729,8 @@ npm run gate -- pr --detach       # submit and return the request ids
 npm run gate -- wait r62          # wait for a request and judge it
 npm run gate -- status            # the active and recent requests
 npm run gate -- explain r21       # why its jobs are not running
-npm run gate -- ledger r62        # its items that did not pass
+npm run gate -- ledger r62        # its items that did not pass, failures first, each with its job
+npm run gate -- log r62           # why they failed: the failing jobs' items, errors and logs' ends
 npm run gate -- cancel r1
 npm run gate -- hosts             # each host's cores, capacity, load, jobs
 npm run gate -- dashboard         # all of it as a live page, forwarded from uu (docs/dashboard.md)
@@ -890,9 +893,9 @@ This repository's CI (`.github/workflows/test.yml`) runs `npm test` in every wor
 
 Each entry is a failure that happened, with what it looked like.
 
-**A job fails with "exited 1" and no reason.** Look at the end of the job's log, at the path the verdict names
-(`HOST:<host root>/gated/jobs/<server id>-<job>/log`), or run with `--json FILE` and read the demand's
-`detail.failing`. A read outside its inputs is named in the verdict itself (§5.3).
+**A job fails with "exited 1" and no reason.** `npm run gate -- log ID` prints the end of each failing job's log and
+its items' errors, read by the server on the host; `log ID SUITE@ARCH --tail 200` shows more of one demand's. Do not
+ssh to the gate's hosts for it. A read outside its inputs is named in the verdict itself (§5.3).
 
 **`read outside its inputs: <files>`.** A suite read a file it does not declare. Declare it (§5.3's table) and rerun
 that suite alone (`--suites NAME`). Do not mark the suite `unenforced` to make the message go away.

@@ -403,6 +403,26 @@ request prints the runner's failure lines and the items' `error`; `log` for a jo
 
 **Size.** M.
 
+**As built (2026-12-08).**
+
+- The executor's new op is `tail` (`src/hostd.ts`: `{op:'tail', re, id, lines}` → `{ev:'tail', re, lines|null, why?}`),
+  reading at most the log's last megabyte; a pruned job directory gives `why`, not an error. The server's driver method
+  is `Remote.logOf` (`Remote` already has a private `log`, its logger); the socket op is `log` with `opts`, and the
+  client's method is `log`. `--here` serves it in-process.
+- Beyond the plan's options, `--job J` names one job: the ledger now prints job ids, and it is how "a job of another
+  request is refused" is enforced (`j12 is not a job of r5: log shows the jobs whose outcomes r5 has (…)`). A demand the
+  request does not have is refused too, listing the ones it has.
+- Naming a demand (`log ID SUITE[@ARCH]`) shows its jobs even when they passed, so an agent can read what a passing run
+  printed; without a name, a demand whose failures its suite allows (judged by the client) is one line, `N known
+  failures (the suite allows them; …)`, so `log` agrees with C3's vocabulary.
+- The ledger's order is `fail`/`flaky`/`timeout`, then `error`/`not-run`, then `pending`/`deferred`; each line carries
+  `[jN]`, and a ledger with failures ends `why they failed: npm run gate -- log ID (a job's log: --job J)`. A failing
+  `wait` prints `log: npm run gate -- log ID SUITE@ARCH` per failing demand.
+- Tests: `test/remote.test.ts` "log gives a request's failing items by job …" (the `known` suite's `bad1`, `bad2`, the
+  `#gate known: …` line of its log, `--tail 1`, a named passing demand, an unknown demand, another request's job);
+  `test/cli.test.ts` (new) for the ledger order and `log`'s arguments and text. With the C1 sources at HEAD:
+  `TypeError: remote.logOf is not a function` and `SyntaxError: … does not provide an export named 'logLines'`.
+
 ### 5.2 C2 — Supersession announced, optional, and not worked around (rank 3)
 
 **Problem.** Eight requests were superseded, and no agent knew the rule when it submitted. B, friction log: "What I

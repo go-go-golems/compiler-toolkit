@@ -24,7 +24,10 @@
 //   npm run gate -- wait ID…        the verdict of requests submitted earlier (judged with this tree's configuration)
 //   npm run gate -- status [ID]     the active requests and the last ended ones, or one
 //   npm run gate -- explain ID      why a request's jobs are not running
-//   npm run gate -- ledger ID       a request's items that did not pass, with the counts
+//   npm run gate -- ledger ID       a request's items that did not pass, failures first, each with its job, and the counts
+//   npm run gate -- log ID [SUITE[@ARCH]] [--tail N] [--item ITEM] [--job J]
+//                                   why its items failed: each failing job's items with their errors, and the end of
+//                                   its log, read on its host by the server (no ssh)
 //   npm run gate -- cancel ID
 //   npm run gate -- hosts           each host: its cores, what it may use now and why, its load, its jobs
 //   npm run gate -- server up|down|status|attach HOST      the deployment (deploy.ts)
@@ -47,7 +50,7 @@ import type { Deployment } from './hostd.ts';
 import { startHere } from './here.ts';
 import { planTree } from './plan.ts';
 import type { TreePlanOptions } from './plan.ts';
-import type { DemandRecords } from './remote.ts';
+import type { DemandRecords, LogPart } from './remote.ts';
 import { render } from './render.ts';
 import type { Arch, LedgerLine, RequestSpec, RequestView } from './types.ts';
 import { judgeRequest, renderVerdict } from './verdict.ts';
@@ -66,8 +69,8 @@ export async function main(argv: string[]): Promise<number> {
   if (cmd === 'server') return serverCommand(argv.slice(1), config);
   if (cmd === 'dashboard') return dashboardCommand(deployment(config, toolIn(config.root)), argv.slice(1));
   if ((EVENTS as readonly string[]).includes(cmd)) return submitEvent(config, cmd as Event, argv.slice(1));
-  if (!['wait', 'status', 'explain', 'ledger', 'cancel', 'hosts'].includes(cmd)) {
-    log(`gate: ${cmd ? `unknown command ${cmd}` : 'a command'}: plan, ${EVENTS.join(', ')}, wait, status, explain, ledger, cancel, hosts, server, dashboard, link, unlink, config`);
+  if (!['wait', 'status', 'explain', 'ledger', 'log', 'cancel', 'hosts'].includes(cmd)) {
+    log(`gate: ${cmd ? `unknown command ${cmd}` : 'a command'}: plan, ${EVENTS.join(', ')}, wait, status, explain, ledger, log, cancel, hosts, server, dashboard, link, unlink, config`);
     return 2;
   }
   const d = deployment(config, toolIn(config.root));
@@ -108,9 +111,16 @@ export async function main(argv: string[]): Promise<number> {
         for (const id of ids) {
           const recs = await c.records(id);
           const judged = recs ? judgeRequest(recs, suites, rootsOf(config)).demands : [];
-          process.stdout.write(`${id}:\n${ledgerLines(await c.ledger(id), judged, suites, 50).join('\n')}\n`);
+          process.stdout.write(`${id}:\n${ledgerLines(await c.ledger(id), judged, suites, 50, id).join('\n')}\n`);
         }
         return 0;
+      case 'log': {
+        const o = logOptions(argv.slice(1));
+        const recs = await c.records(o.id);
+        const judged = recs ? judgeRequest(recs, suites, rootsOf(config)).demands : [];
+        process.stdout.write(`${logLines(o.id, await c.log(o.id, o.opts), judged, suites, rootsOf(config), !!o.opts.suite).join('\n')}\n`);
+        return 0;
+      }
       case 'cancel':
         for (const id of ids) await c.cancel(id);
         return 0;
@@ -399,7 +409,9 @@ export async function waitFor(c: Client, ids: string[], config: Pick<Config, 'su
     const other = otherTree(config as Config, v);
     if (other) process.stdout.write(`${other}\n`);
     process.stdout.write(`${renderVerdict(judged.demands).join('\n')}\n`);
-    if (v.event === 'pr' || v.event === 'integrate' || !pass) process.stdout.write(`${ledgerLines(ledger, judged.demands, config.suites, pass ? 0 : 20).join('\n')}\n`);
+    if (v.event === 'pr' || v.event === 'integrate' || !pass) process.stdout.write(`${ledgerLines(ledger, judged.demands, config.suites, pass ? 0 : 20, v.id).join('\n')}\n`);
+    // where to read why: each failing demand's jobs' logs, through the server
+    for (const x of judged.demands) if (!x.ok && x.d.strength !== 'diagnostic') process.stdout.write(`  log: npm run gate -- log ${v.id} ${x.d.suite ?? x.d.family}@${x.d.arch}\n`);
     for (const d of recs) for (const j of d.jobs) if (j.neighbours) process.stdout.write(`${neighbourLines(j.id, j.neighbours).join('\n')}\n`);
     dump.push({ view: v, verdicts: judged.demands.map(x => ({ suite: x.d.suite ?? x.d.family, arch: x.d.arch, hosts: x.hosts, ok: x.ok, records: x.records, verdicts: x.verdicts, missing: x.missing, deferred: x.deferred, jobs: x.d.jobs })), ledger });
   }
@@ -407,17 +419,77 @@ export async function waitFor(c: Client, ids: string[], config: Pick<Config, 'su
   return ok ? 0 : 1;
 }
 
-/** a request's ledger in a few lines: the required items by outcome, known failures apart, and those that did not pass */
-export function ledgerLines(ledger: LedgerLine[], judged: DemandVerdict[], suites: Suite[], max: number): string[] {
+/** the order the ledger lists what did not pass: failures, then what could not run, then what has no outcome yet */
+const LEDGER_ORDER: Record<string, number> = { fail: 0, flaky: 0, timeout: 0, error: 1, 'not-run': 1, pending: 2, deferred: 2 };
+
+/** a request's ledger in a few lines: the required items by outcome, known failures apart, and those that did not pass,
+ * failures first, each with the job that gave its outcome (`gate log ID --job J` shows its log) */
+export function ledgerLines(ledger: LedgerLine[], judged: DemandVerdict[], suites: Suite[], max: number, id = 'ID'): string[] {
   const allowed = new Set(judged.filter(x => x.ok && suites.find(s => s.name === x.d.suite)?.failuresAllowed).map(x => `${x.d.family}|${x.d.variant}|${x.d.arch}`));
   const req = ledger.filter(l => l.strength === 'required');
   const known = req.filter(l => l.outcome !== 'pass' && allowed.has(`${l.family}|${l.variant}|${l.arch}`));
-  const bad = req.filter(l => l.outcome !== 'pass' && !allowed.has(`${l.family}|${l.variant}|${l.arch}`));
+  const bad = req.filter(l => l.outcome !== 'pass' && !allowed.has(`${l.family}|${l.variant}|${l.arch}`)).sort((a, b) => (LEDGER_ORDER[a.outcome] ?? 1) - (LEDGER_ORDER[b.outcome] ?? 1));
   const by = new Map<string, number>();
   for (const l of bad) by.set(l.outcome, (by.get(l.outcome) ?? 0) + 1);
   const out = [`ledger: ${req.length} required items: ${req.length - known.length - bad.length} passed, ${known.length} known failures (suites that allow them)${bad.length ? `, ${[...by].map(([k, n]) => `${n} ${k}`).join(', ')}` : ''}; ${ledger.length - req.length} recommended or diagnostic`];
-  for (const l of bad.slice(0, max)) out.push(`  ${l.outcome.padEnd(8)} ${l.family}${l.variant ? ` ${l.variant}` : ''} @${l.arch}  ${l.item}${l.note ? `  (${l.note})` : ''}`);
-  if (bad.length > max && max) out.push(`  … and ${bad.length - max} more (npm run gate -- ledger ID)`);
+  for (const l of bad.slice(0, max)) out.push(`  ${l.outcome.padEnd(8)} ${l.family}${l.variant ? ` ${l.variant}` : ''} @${l.arch}  ${l.item}${l.job ? `  [${l.job}]` : ''}${l.note ? `  (${l.note})` : ''}`);
+  if (bad.length > max && max) out.push(`  … and ${bad.length - max} more (npm run gate -- ledger ${id})`);
+  if (bad.some(l => (LEDGER_ORDER[l.outcome] ?? 1) < 2)) out.push(`  why they failed: npm run gate -- log ${id} (a job's log: --job J)`);
+  return out;
+}
+
+/** `gate log`'s arguments: the request, a demand (SUITE[@ARCH]), and its options */
+export function logOptions(args: string[]): { id: string; opts: { suite?: string; arch?: string; item?: string; job?: string; tail?: number } } {
+  const pos: string[] = [];
+  const opts: { suite?: string; arch?: string; item?: string; job?: string; tail?: number } = {};
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]!;
+    const v = () => {
+      const x = args[++i];
+      if (x === undefined) throw new Error(`log: ${a} needs a value`);
+      return x;
+    };
+    if (a === '--tail') {
+      opts.tail = Number(v());
+      if (!Number.isInteger(opts.tail) || opts.tail < 1) throw new Error('log: --tail takes a number of lines');
+    } else if (a === '--item') opts.item = v();
+    else if (a === '--job') opts.job = v();
+    else if (a.startsWith('--')) throw new Error(`log: unknown option ${a} (log ID [SUITE[@ARCH]] [--tail N] [--item ITEM] [--job J])`);
+    else pos.push(a);
+  }
+  if (!pos.length || pos.length > 2) throw new Error('log: a request id, and at most one demand: log ID [SUITE[@ARCH]] [--tail N] [--item ITEM] [--job J]');
+  if (pos[1]) {
+    const at = pos[1].lastIndexOf('@');
+    opts.suite = at > 0 ? pos[1].slice(0, at) : pos[1];
+    if (at > 0) opts.arch = pos[1].slice(at + 1);
+  }
+  return { id: pos[0]!, opts };
+}
+
+/** `gate log`'s text: per job, its demand, host and failing items (with their errors), then the end of its log. A demand
+ * whose failures its suite allows is one line unless it was named */
+export function logLines(id: string, parts: LogPart[], judged: DemandVerdict[], suites: Suite[], roots: Record<string, string>, named: boolean): string[] {
+  const allowed = new Set(judged.filter(x => x.ok && suites.find(s => s.name === x.d.suite)?.failuresAllowed).map(x => `${x.d.suite ?? x.d.family}@${x.d.arch}`));
+  const out: string[] = [];
+  const known = new Map<string, number>();
+  for (const p of parts) {
+    const what = `${p.suite}@${p.arch}`;
+    if (!named && allowed.has(what)) {
+      known.set(what, (known.get(what) ?? 0) + p.items.length);
+      continue;
+    }
+    const where = p.job ? `job ${p.job}${p.host ? ` on ${p.host}` : ''}` : 'no job';
+    out.push(`${id} ${p.suite} @${p.arch} (${where}${p.strength !== 'required' ? `, ${p.strength}` : ''}): ${p.items.length ? `${p.items.length} item${p.items.length === 1 ? '' : 's'} did not pass${allowed.has(what) ? ' (known failures: the suite allows them)' : ''}` : 'its items passed'}`);
+    for (const it of p.items.slice(0, 20)) out.push(`  ${it.item}: ${it.outcome}${it.error ? `: ${it.error.split('\n').slice(0, 3).join(' / ').slice(0, 400)}` : ''}`);
+    if (p.items.length > 20) out.push(`  … and ${p.items.length - 20} more (npm run gate -- log ${id} ${what} --item ITEM)`);
+    if (p.log) {
+      const root = p.host ? roots[p.host] : undefined;
+      out.push(`  ${p.host}:${root ? `${root.replace(/\/+$/, '')}/` : ''}${p.dir}/log, its last ${p.log.length} lines:`);
+      for (const l of p.log) out.push(`    | ${l}`);
+    } else if (p.why) out.push(`  (no log: ${p.why})`);
+  }
+  for (const [what, n] of known) out.push(`${id} ${what.replace('@', ' @')}: ${n} known failures (the suite allows them; npm run gate -- log ${id} ${what} shows them)`);
+  if (!parts.length) out.push(`${id}: no item that has an outcome failed (npm run gate -- log ${id} SUITE: a demand's jobs anyway; status ${id}: what is pending)`);
   return out;
 }
 

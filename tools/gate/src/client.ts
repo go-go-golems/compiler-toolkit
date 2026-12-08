@@ -28,7 +28,8 @@ export interface Client {
   wait(id: string): Promise<RequestView>;
   status(id: string): Promise<RequestView>;
   explain(id: string): Promise<string[]>;
-  cancel(id: string): Promise<void>;
+  /** `by`: who cancels (requester and worktree); a request of another requester and worktree needs `force` */
+  cancel(id: string, o?: { by?: { requester: string; worktree: string }; force?: boolean }): Promise<void>;
   hosts(): Promise<unknown[]>;
   /** the versions each architecture's jobs run with (remote.ts toolchains), for the planner's fingerprints */
   toolchains(): Promise<Partial<Record<Arch, ToolVersions>>>;
@@ -73,7 +74,7 @@ export function connect(path: string): Promise<Client> {
         wait: async id => (await ask({ op: 'wait', id }))['view'] as RequestView,
         status: async id => (await ask({ op: 'status', id }))['view'] as RequestView,
         explain: async id => (await ask({ op: 'explain', id }))['lines'] as string[],
-        cancel: async id => void (await ask({ op: 'cancel', id })),
+        cancel: async (id, o = {}) => void (await ask({ op: 'cancel', id, ...(o.by ? { by: o.by } : {}), ...(o.force ? { force: true } : {}) })),
         hosts: async () => (await ask({ op: 'hosts' }))['hosts'] as unknown[],
         toolchains: async () => ((await ask({ op: 'toolchains' }))['toolchains'] ?? {}) as Partial<Record<Arch, ToolVersions>>,
         serverCode: () => ask({ op: 'code' }).then(

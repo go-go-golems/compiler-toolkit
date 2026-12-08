@@ -14,7 +14,9 @@
 //   {"re":2,"op":"wait","id":"r7"}                 -> {"re":2,"view":{…}}     when the request ends
 //   {"re":3,"op":"status","id":"r7"}               -> {"re":3,"view":{…}}     now
 //   {"re":4,"op":"explain","id":"r7"}              -> {"re":4,"lines":[…]}
-//   {"re":5,"op":"cancel","id":"r7"}               -> {"re":5,"ok":true}
+//   {"re":5,"op":"cancel","id":"r7","by":{…},"force":false} -> {"re":5,"ok":true}   `by`: the caller's requester and
+//                                                    worktree; a request of another requester and another worktree is
+//                                                    refused unless `force` (CTK-033 §8.3); every cancel is logged
 //   {"re":6,"op":"hosts"}                          -> {"re":6,"hosts":[…]}
 //   {"re":7,"op":"ledger","id":"r7"}               -> {"re":7,"ledger":[…]}   every item and its outcome
 //   {"re":8,"op":"records","id":"r7"}              -> {"re":8,"records":[…]}  per demand: lines and job ends
@@ -54,6 +56,9 @@ interface Message {
   spec?: RequestSpec;
   opts?: Record<string, unknown>;
   filter?: RequestFilter;
+  /** who cancels: the caller's requester name and worktree (a client from before CTK-033 §8.3 sends none) */
+  by?: { requester: string; worktree: string };
+  force?: boolean;
 }
 
 /** what the server serves: Local (one machine) or Remote (executors on hosts) */
@@ -76,13 +81,15 @@ export class Server {
   local: Backend;
   /** the gate code this server runs (code.ts gateCode): what every request it takes records (CTK-033 B4) */
   readonly code: string | null;
+  private log: (l: string) => void;
   private path: string;
   private net: NetServer;
   private sockets = new Set<Socket>();
 
-  constructor(local: Backend, path: string, o: { code?: string } = {}) {
+  constructor(local: Backend, path: string, o: { code?: string; log?: (l: string) => void } = {}) {
     this.local = local;
     this.code = o.code ?? null;
+    this.log = o.log ?? (() => {});
     this.path = path;
     this.net = createServer(s => this.serve(s));
   }
@@ -96,6 +103,24 @@ export class Server {
     for (const s of this.sockets) s.destroy();
     await new Promise<void>(r => this.net.close(() => r()));
     await this.local.close();
+  }
+
+  /** a cancel, guarded (CTK-033 §8.3, the user's decision): a request of another requester and from another worktree
+   * is refused unless `force`; one's own (by requester name, or sent from the same worktree under another) is cancelled
+   * as before. A seatbelt against a mistaken id, not access control: the caller says who it is. Every cancel is logged,
+   * refused or not, with who asked */
+  private cancel(id: string, by: Message['by'], force: boolean): true {
+    const v = this.local.sched.view(id); // throws `no request rN`
+    const whose = `${v.requester}'s, from ${v.source ? `worktree ${v.source.worktree}` : 'a worktree it did not name'}`;
+    const asker = by ? `${by.requester} (worktree ${by.worktree})` : 'a client that did not say who it is';
+    const mine = !by || v.requester === by.requester || (!!v.source && v.source.worktree === by.worktree);
+    if (!mine && !force) {
+      this.log(`cancel ${id} by ${asker}: refused, the request is ${whose}`);
+      throw new Error(`${id} is ${whose}, not yours (${by!.requester}, worktree ${by!.worktree}): npm run gate -- cancel ${id} --force cancels it anyway`);
+    }
+    this.local.cancel(id);
+    this.log(`cancel ${id} by ${asker}${force ? ' with --force' : ''}: the request was ${whose}`);
+    return true;
   }
 
   private serve(socket: Socket): void {
@@ -134,7 +159,7 @@ export class Server {
         } else if (m.op === 'wait') this.local.report(m.id!).then(view => say({ re, view }), e => say({ re, error: (e as Error).message }));
         else if (m.op === 'status') say({ re, view: sched.view(m.id!) });
         else if (m.op === 'explain') say({ re, lines: sched.explain(m.id!, Date.now()) });
-        else if (m.op === 'cancel') say({ re, ok: (this.local.cancel(m.id!), true) });
+        else if (m.op === 'cancel') say({ re, ok: this.cancel(m.id!, m.by, !!m.force) });
         else if (m.op === 'ledger') say({ re, ledger: sched.ledger(m.id!) });
         else if (m.op === 'toolchains') say({ re, toolchains: this.local.toolchains ? this.local.toolchains() : {} });
         else if (m.op === 'code') say({ re, code: this.code });
@@ -236,7 +261,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   // an executor it starts again later runs (CTK-033 B4)
   const { gateCode } = await import('./code.ts');
   const code = gateCode(dirname(dirname(fileURLToPath(import.meta.url))));
-  const server = new Server(backend, arg('--socket'), { code });
+  const server = new Server(backend, arg('--socket'), { code, log });
   await server.listen();
   if (opt('--pidfile')) writeFileSync(resolve(arg('--pidfile')), `${process.pid}\n`);
   log(`gated: listening on ${arg('--socket')} (pid ${process.pid}, gate code ${code.slice(0, 12)})`);

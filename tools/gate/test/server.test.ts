@@ -88,3 +88,33 @@ test('requests lists one requester\'s (or worktree\'s) requests when asked, ever
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('cancel: another requester\'s request from another worktree is refused unless --force; one\'s own is cancelled as before; every cancel is logged with who asked (CTK-033 §8.3)', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'gated-test-'));
+  const lines: string[] = [];
+  const server = new Server(new Local({ command: () => ({ argv: [process.execPath, WORKER, '10'] }), host: { name: 'here', arch: 'x64', cores: 1 } }), join(dir, 'sock'), { log: l => lines.push(l) });
+  await server.listen();
+  try {
+    const c = await connect(join(dir, 'sock'));
+    const spec = (requester: string, worktree: string, task: string) => ({ requester, task, event: 'test' as const, tree: 'T', source: { head: 'abc1234', dirty: false, branch: 'b', worktree }, demands: [demand('suite', items(50), { fixedMs: 10_000, perItemMs: 1_000, cores: 1, inputs: task })] });
+    const adas = await c.submit(spec('ada', '/w/ada', 'one'));
+    const bo = { requester: 'bo', worktree: '/w/bo' };
+    await assert.rejects(c.cancel(adas, { by: bo }), { message: `${adas} is ada's, from worktree /w/ada, not yours (bo, worktree /w/bo): npm run gate -- cancel ${adas} --force cancels it anyway` });
+    assert.equal((await c.status(adas)).state, 'active');
+    assert.ok(lines.includes(`cancel ${adas} by bo (worktree /w/bo): refused, the request is ada's, from worktree /w/ada`), lines.join('\n'));
+    await c.cancel(adas, { by: bo, force: true });
+    assert.equal((await c.status(adas)).state, 'cancelled');
+    assert.ok(lines.includes(`cancel ${adas} by bo (worktree /w/bo) with --force: the request was ada's, from worktree /w/ada`), lines.join('\n'));
+    // one's own: by requester name, or from the same worktree under another name
+    const own = await c.submit(spec('ada', '/w/ada', 'two'));
+    await c.cancel(own, { by: { requester: 'ada', worktree: '/elsewhere' } });
+    const alias = await c.submit(spec('ada-2', '/w/ada', 'three'));
+    await c.cancel(alias, { by: { requester: 'ada', worktree: '/w/ada' } });
+    assert.deepEqual([(await c.status(own)).state, (await c.status(alias)).state], ['cancelled', 'cancelled']);
+    assert.ok(lines.includes(`cancel ${alias} by ada (worktree /w/ada): the request was ada-2's, from worktree /w/ada`), lines.join('\n'));
+    c.close();
+  } finally {
+    await server.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -32,7 +32,7 @@
 //   npm run gate -- log ID [SUITE[@ARCH]] [--tail N] [--item ITEM] [--job J]
 //                                   why its items failed: each failing job's items with their errors, and the end of
 //                                   its log, read on its host by the server (no ssh)
-//   npm run gate -- cancel ID
+//   npm run gate -- cancel ID… [--force]   another requester's request from another worktree needs --force
 //   npm run gate -- hosts           each host: its cores, what it may use now and why, its load, its jobs
 //   npm run gate -- server up|down|status|attach HOST      the deployment (deploy.ts)
 //   npm run gate -- dashboard [--port N]   the server's dashboard, forwarded to http://127.0.0.1:N/ (docs/dashboard.md)
@@ -138,7 +138,8 @@ export async function main(argv: string[]): Promise<number> {
         return 0;
       }
       case 'cancel':
-        for (const id of ids) await c.cancel(id);
+        // who asks, so the server can refuse another requester's request from another worktree (CTK-033 §8.3)
+        for (const id of ids) await c.cancel(id, { by: { requester: basename(config.root), worktree: config.root }, ...(a.force ? { force: true } : {}) });
         return 0;
       case 'hosts':
         process.stdout.write(`${hostLines((await c.hosts()) as HostView[]).join('\n')}\n`);
@@ -496,20 +497,20 @@ const SERVER_OPTIONS: Record<string, { flags: string[]; values: string[]; ids: b
   status: { flags: ['--all'], values: [], ids: true },
   explain: { flags: [], values: [], ids: true },
   ledger: { flags: [], values: [], ids: true, hint: { '--verbose': "a job's log and its failing items' errors: npm run gate -- log ID" } },
-  cancel: { flags: [], values: [], ids: true },
+  cancel: { flags: ['--force'], values: [], ids: true },
   hosts: { flags: [], values: [], ids: false },
 };
 
 /** a server command's arguments, checked: an option it does not take, an option without its value, or an argument
  * `hosts` does not take throws (exit 2), naming what it does take (CTK-033 C5) */
-export function serverArgs(cmd: string, args: string[]): { ids: string[]; json?: string; asConfigured: boolean; all?: boolean; log?: ReturnType<typeof logOptions> } {
+export function serverArgs(cmd: string, args: string[]): { ids: string[]; json?: string; asConfigured: boolean; all?: boolean; force?: boolean; log?: ReturnType<typeof logOptions> } {
   if (cmd === 'log') return { ids: [], asConfigured: false, log: logOptions(args) };
   const spec = SERVER_OPTIONS[cmd];
   if (!spec) throw new Error(`${cmd}: not a server command`);
   const takes = [...spec.values.map(v => `${v} ${v === '--json' ? 'FILE' : 'VALUE'}`), ...spec.flags];
   const what = takes.length ? `${cmd} takes ${takes.join(', ')}` : `${cmd} takes no options`;
   const ids: string[] = [];
-  const out: { ids: string[]; json?: string; asConfigured: boolean; all?: boolean } = { ids, asConfigured: false };
+  const out: { ids: string[]; json?: string; asConfigured: boolean; all?: boolean; force?: boolean } = { ids, asConfigured: false };
   for (let i = 0; i < args.length; i++) {
     const x = args[i]!;
     if (spec.values.includes(x)) {
@@ -519,6 +520,7 @@ export function serverArgs(cmd: string, args: string[]): { ids: string[]; json?:
     } else if (spec.flags.includes(x)) {
       if (x === '--as-configured') out.asConfigured = true;
       if (x === '--all') out.all = true;
+      if (x === '--force') out.force = true;
     } else if (x.startsWith('-')) {
       throw new Error(`${cmd}: unknown option ${x} (${what}${spec.hint?.[x] ? `; ${spec.hint[x]}` : ''})`);
     } else if (!spec.ids) throw new Error(`${cmd}: takes no arguments, not ${x}`);

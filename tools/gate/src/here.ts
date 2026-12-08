@@ -77,6 +77,7 @@ export async function startHere(config: Config, repo: string, tree: string, o: {
     wait: id => remote.report(id),
     status: async id => remote.sched.view(id),
     explain: async id => remote.sched.explain(id, Date.now()),
+    // one process, one worktree: every request is this one's
     cancel: async id => remote.cancel(id),
     hosts: async () => remote.hostsView(),
     toolchains: async () => remote.toolchains() as Partial<Record<Arch, ToolVersions>>,

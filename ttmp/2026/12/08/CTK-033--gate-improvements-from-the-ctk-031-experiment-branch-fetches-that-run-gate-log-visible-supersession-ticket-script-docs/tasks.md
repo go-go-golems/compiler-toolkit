@@ -19,5 +19,6 @@
 - [x] 16. C8: status without ids shows the caller's requester; status --all (§5.8) <!-- t:rqg1 -->
 - [x] 17. C9: explain's cores estimate names headroom and jobs past their estimates (§5.9) <!-- t:n64l -->
 - [x] 18. C10: link DIR skips links that already point to the same file (§5.10) <!-- t:rz8t -->
-- [ ] 19. Design questions §8.1-8.3 (job directories, visibility of others' work, requester identity): decide with the user before any isolation change <!-- t:a1lk -->
+- [ ] Design questions §8.1-8.2 (job directories, visibility of others' work): not decided; the round runs without (recommendations in §8.1, §8.2) <!-- t:a1lk -->
 - [x] 0. D0: how a configuration is composed: #gate/* subpath imports; g.join(event, take) applied after the last file; numbers only order same-name definitions; config/plan show a join's file; docs (config-api, README); this repo's .gate.d on #gate/* (design-doc/01 §6.0) <!-- t:26ka -->
+- [x] §8.3 decided by the user (the cancel guard, in CTK-033): cancel sends who asks; another requester's request from another worktree needs --force; every cancel logged (§8.3 As built) <!-- t:ic6c -->

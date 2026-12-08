@@ -765,11 +765,11 @@ when they change the gate (cli.md, "The server's gate code"). On 2026-12-08 a `p
 npm run gate -- test              # plan, upload, submit, wait, judge
 npm run gate -- pr --detach       # submit and return the request ids
 npm run gate -- wait r62          # wait for a request and judge it
-npm run gate -- status            # the active and recent requests
+npm run gate -- status            # this worktree's active and recent requests (--all: everyone's)
 npm run gate -- explain r21       # why its jobs are not running
 npm run gate -- ledger r62        # its items that did not pass, failures first, each with its job
 npm run gate -- log r62           # why they failed: the failing jobs' items, errors and logs' ends
-npm run gate -- cancel r1
+npm run gate -- cancel r1         # your own; another requester's from another worktree needs --force
 npm run gate -- hosts             # each host's cores, capacity, load, jobs
 npm run gate -- dashboard         # all of it as a live page, forwarded from uu (docs/dashboard.md)
 ```

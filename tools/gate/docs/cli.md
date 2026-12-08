@@ -28,7 +28,7 @@ Progress and diagnostics go to stderr; verdicts, tables and JSON go to stdout.
 | `explain ID…` | why a request's jobs are not running | yes |
 | `ledger ID…` | a request's items that did not pass, failures first, each with its job, and the counts | yes |
 | `log ID [SUITE[@ARCH]]` | why items failed: each failing job's items with their errors, and the end of its log, read on its host by the server | yes |
-| `cancel ID…` | cancels requests | yes |
+| `cancel ID… [--force]` | cancels requests (another requester's from another worktree: `--force`) | yes |
 | `hosts` | each host's cores, capacity, load and jobs | yes |
 | `server up\|down\|status\|attach HOST` | deploys, stops and inspects the server | (it is the server) |
 | `dashboard [--port N]` | forwards the server's read-only dashboard to `http://127.0.0.1:N/` until Ctrl-C ([dashboard.md](dashboard.md)) | yes |
@@ -246,7 +246,7 @@ timed job j37: at its end 0 cores of other work (none), load 8.70 6.00 3.45
 (CTK-029 `log/03`, Step 6, through `tools/bench/uu.sh ctk029-check --workloads fib,sieve --builds clang --rounds 2`,
 which calls `gate timing --label ctk029-check -- …`.)
 
-## `wait ID…`, `status [ID…]`, `explain ID…`, `ledger ID…`, `log ID`, `cancel ID…`, `hosts`
+## `wait ID…`, `status [ID…]`, `explain ID…`, `ledger ID…`, `log ID`, `cancel ID… [--force]`, `hosts`
 
 These talk to the server through its socket (§ "The server's socket" below). Each takes only the options listed
 here; anything else exits 2 before the server is asked, naming what the command takes:
@@ -315,7 +315,19 @@ every minute)`.
 
   A log is kept on its host until three days after its job's end; after that `log` says `(no log: its directory is
   gone from uu (pruned three days after its end))`.
-- **`cancel ID…`** cancels the requests. Their jobs stop unless another request waits for them.
+- **`cancel ID… [--force]`** cancels the requests. Their jobs stop unless another request waits for them. The client
+  says who asks (this worktree's directory name as the requester, and the worktree), and the server refuses a request
+  of another requester that came from another worktree, exit 2 (the form `test/server.test.ts` checks):
+
+  ```
+  gate: r7 is ada's, from worktree /w/ada, not yours (bo, worktree /w/bo): npm run gate -- cancel r7 --force cancels it anyway
+  ```
+
+  Your own requests (your requester name, or sent from this worktree under another `--requester`) are cancelled as
+  before; `--force` cancels anyone's. This is a seatbelt against a mistaken id, not access control: the server takes
+  the client's word for who it is (CTK-033 design-doc/01 §8.3). Every cancel is in the server's log, refused or not, with
+  who asked and whether `--force` was given: `cancel r7 by bo (worktree /w/bo) with --force: the request was ada's,
+  from worktree /w/ada`.
 - **`hosts`** prints each host's state, how many cores gated may use there and why, its load, and its jobs:
 
   ```

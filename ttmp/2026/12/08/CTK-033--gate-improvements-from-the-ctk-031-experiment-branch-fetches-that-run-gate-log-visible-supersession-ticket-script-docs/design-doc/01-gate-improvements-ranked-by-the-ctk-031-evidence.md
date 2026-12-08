@@ -1061,6 +1061,8 @@ uses. C grepped `server.log` and looped over all job directories; D listed and g
 documenting that agents do not ssh to gate hosts, through an ssh key for agents that can only run the gate's client, to
 one Unix user per requester.
 
+**Status: not decided; the round runs without.** The recommendation below stands for the user to take up later.
+
 **Recommendation (the implementer, 2026-12-08; the decision is the user's).** No technical boundary now: state the rule
 and rely on C1. Every requester's client already needs ssh and rsync to each host, as the user it runs as, to upload
 its tree (`src/deploy.ts` `upload`) and to forward the server's socket (`forward`), so a key that cannot read job
@@ -1081,6 +1083,9 @@ report turn that it had read other requesters' rows. Some of this is what makes 
 eh-a's checkpoint"). The question is whether the default shows other requesters by name, by an anonymous label, or only
 in aggregate, and whether `status --all` (C8) needs a privilege.
 
+**Status: not decided; the round runs without** (beyond C8's default, which lists one's own requests). The
+recommendation below stands for the user to take up later.
+
 **Recommendation (the implementer, 2026-12-08; the decision is the user's).** Keep names visible where they explain a
 wait (`hosts`, `explain`'s `shared: made for …`, `status --all`), with `status` defaulting to one's own (C8, built), and
 no privilege for `--all`. Among one user's agents the names are not sensitive, and an anonymous label would make
@@ -1100,7 +1105,10 @@ supersession (C2). Any client can `cancel` any request (`src/cli.ts:114-115`, `s
 records the worktree); refuse `cancel` from another requester without `--force`; derive the requester on the server
 and treat `--requester` as a label.
 
-**Recommendation (the implementer, 2026-12-08; the decision is the user's).** Keep the requester a label the client
+**Decided (the user, 2026-12-08, relayed by the coordinator):** "Add the small `cancel` guard … Yes, in CTK-033". The
+recommendation it took, as written before the decision:
+
+**Recommendation (the implementer, 2026-12-08).** Keep the requester a label the client
 states, and add a seatbelt to the one destructive query. The server cannot tell agents apart: every client forwards the
 socket over ssh as the same login (`manuel@uu`), so the connecting process's credentials (`SO_PEERCRED`) are the same
 user for all, and an "ssh user" would always read the same. What can be recorded cheaply is what the client says, and
@@ -1109,6 +1117,21 @@ worktree, and the server refuse a request of another requester and another workt
 cancel with who asked; that catches the mistaken id, which is the realistic failure, without pretending to be access
 control. Logging the read-only queries is not worth the log volume. A server-derived identity needs a transport that
 carries one (per-agent ssh keys with a forced command, or per-agent Unix users), which is §8.1's larger change.
+
+**As built (2026-12-08).** The client sends `by: { requester, worktree }` with `cancel` (the requester is the
+worktree's directory name, the default of every submit command; the worktree its root), and `--force` when given
+(`cancel ID… [--force]`, declared in C5's option table). The server (`Server.cancel` in `src/server.ts`, so a local
+server and the remote one alike) cancels as before when the request is the caller's: the same requester, or a request
+whose `source.worktree` (B5) is the caller's worktree. Otherwise it refuses unless `force`: `r7 is ada's, from worktree
+/w/ada, not yours (bo, worktree /w/bo): npm run gate -- cancel r7 --force cancels it anyway` (exit 2 at the CLI). Every
+cancel goes to the server log, refused or done: `cancel r7 by bo (worktree /w/bo): refused, the request is ada's, from
+worktree /w/ada` and `cancel r7 by bo (worktree /w/bo) with --force: the request was ada's, from worktree /w/ada`. A
+client from before this change sends no `by`; its cancel is allowed and logged as `by a client that did not say who it
+is`, so an older checkout is not locked out (the guard is a seatbelt, not access control). `--here` has one worktree
+and no guard. Test: `test/server.test.ts` "cancel: another requester's request from another worktree is refused …"
+(refusal and its log line, `--force` and its log line, one's own by name and by worktree); without the server change:
+`AssertionError [ERR_ASSERTION]: Missing expected rejection.` `test/cli.test.ts` checks that `cancel` takes `--force`.
+Docs: cli.md `cancel`, user guide §7.3.
 
 ## 9. Not the gate
 

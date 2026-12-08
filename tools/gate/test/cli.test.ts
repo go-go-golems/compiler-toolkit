@@ -57,6 +57,7 @@ test('server commands take only their own options: anything else is a usage erro
   assert.deepEqual(serverArgs('wait', ['r1', '--json', 'f.json', 'r2', '--as-configured']), { ids: ['r1', 'r2'], json: 'f.json', asConfigured: true });
   assert.deepEqual(serverArgs('explain', ['r859']).ids, ['r859']);
   assert.throws(() => serverArgs('log', ['r1', '--verbose']), /log: unknown option --verbose/);
+  assert.deepEqual(serverArgs('cancel', ['r7', '--force']), { ids: ['r7'], asConfigured: false, force: true });
 });
 
 test('an active request\'s status names wait; an ended one does not (CTK-033 C7)', () => {

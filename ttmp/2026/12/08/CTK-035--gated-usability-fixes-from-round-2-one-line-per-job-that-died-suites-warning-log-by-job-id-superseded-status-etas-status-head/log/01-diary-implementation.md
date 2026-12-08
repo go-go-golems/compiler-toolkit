@@ -199,3 +199,31 @@ report" instead of `suite 0 (1 failed)`, and folds `log`'s repeated items. Built
 ### Technical details
 - The note text is `did not report: exited 1: <line>`; the ledger line is `  <family>[ <variant>] @<arch>: did not report
   (N items): <how>: <line>  [jN] npm run gate -- log rM --job jN` (whole: `did not report: <how>: <line>`).
+
+## Step 3: Item 2 — `--suites` names the own tests it leaves out
+
+The planner now records each pick's event row (`Choice.when`) and, once `--suites` has filtered and `--also` has added,
+names the suites of `own` rows that are not in the selection. Built as design §3 says; the note reaches the submission
+because the event commands print the plan's notes.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Item 2: design §3.
+**Inferred user intent:** An agent narrowing `test` to its own suite learns, in the plan, that the tests of what it
+changed are not running.
+**Commit (code):** 68b1501 — "gate: --suites names the tests of what the change edits that it leaves out (CTK-035 item 2)"
+
+### Evidence and commits
+- `node --test --test-name-pattern="CTK-035 item 2" test/plan.test.ts` → pass 1; with `src/plan.ts` stashed → `ℹ pass 0
+  ℹ fail 1`, `actual: false` (the note is absent); popped.
+- In this repository, `npm run -s gate -- plan test --changed apps/wasm/src/spec/main.ts --suites spec/native` ends
+  with `  --suites leaves out test/apps/wasm: the tests of what you changed; add them, or use --also`.
+- `npm test` in `tools/gate` → `ℹ tests 195 ℹ pass 195 ℹ fail 0`.
+
+### Noteworthy decisions or failures
+- Only `own` rows are named (design §3.4): at `test` the `reached` rows (type-checks, spec, bench) are what `--suites`
+  narrows. At `checkpoint`, the `own` rows include the conformance corpora of a changed front end, which are named too.
+- The left-out set is computed against the final selection, so a suite added back with `--also` is not named.
+
+### Remaining requirements and next action
+- Item 3 (`log` takes a job id).

@@ -2,13 +2,15 @@
 Title: Wasm exception handling, implementation A
 Ticket: CTK-032-A
 Status: active
-Topics: []
+Topics:
+    - backend
+    - testing
 DocType: index
 Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: ""
+Summary: Final-form exception handling for the interpreter and the x86-64 and AArch64 native backends.
 LastUpdated: 2026-12-08T00:21:16.185651163-05:00
 WhatFor: ""
 WhenToUse: ""
@@ -18,16 +20,20 @@ WhenToUse: ""
 
 ## Overview
 
-<!-- Provide a brief overview of the ticket, its goals, and current status -->
+Implements tag definitions, imports and exports, nullable exception references, and final-form exception control flow. The same SSA lowering drives the interpreter and both native backends.
+
+The ticket's gate configuration adds pinned exception-handling fixtures to the native checkpoint. Request the ticket's interpreter suite with `--engines eh-interp`.
 
 ## Key Links
 
-- **Related Files**: See frontmatter RelatedFiles field
-- **External Sources**: See frontmatter ExternalSources field
+- [Implementation design and data pins](./design-doc/01-exception-handling.md)
+- [Implementation diary](./log/01-diary.md)
+- [Gate friction log](./various/gate-friction.md)
+- [Ticket gate configuration](./gate/91-eh-spec.ts)
 
 ## Status
 
-Current status: **active**
+Implementation passed gate checkpoint **r554** on commit `93d3dd9`. See the diary for the counts and scope of the pinned suite.
 
 ## Topics
 

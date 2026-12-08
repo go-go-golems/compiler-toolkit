@@ -1,85 +1,89 @@
-## Initial orientation — Guide paths in AGENTS.md
+# Gate friction
+
+“By” timestamps give the commit time of the recorded entry.
+
+## By 2026-12-08T00:22:11-05:00 — Initial orientation — Guide paths in AGENTS.md
 - **Command:** `wc -l packages/toolkit/README.md docs/{guide,design}.md`
 - **What happened:** `wc: docs/guide.md: No such file or directory` and `wc: docs/design.md: No such file or directory`
 - **What I expected:** The paths named by AGENTS.md to exist at the repository root.
 - **Cost:** One path discovery command.
 - **Severity:** annoyed
-## Spec source lookup — browser could not open raw fixtures
+## By 2026-12-08T00:22:11-05:00 — Spec source lookup — browser could not open raw fixtures
 - **Command:** web open for https://raw.githubusercontent.com/WebAssembly/spec/main/test/core/try_table.wast and https://raw.githubusercontent.com/WebAssembly/spec/main/test/core/throw_ref.wast
 - **What happened:** `URL ... is not accessible via this tool.` for both files.
 - **What I expected:** Read upstream fixture syntax.
 - **Cost:** Retrying via curl.
 - **Severity:** annoyed
-## Upstream fixture URL returned 404
+## By 2026-12-08T00:22:11-05:00 — Upstream fixture URL returned 404
 - **Command:** `curl -fsSL https://raw.githubusercontent.com/WebAssembly/spec/main/test/core/throw_ref.wast -o /tmp/ctk032a-throw-ref.wast`
 - **What happened:** `curl: (22) The requested URL returned error: 404`
 - **What I expected:** The final-form fixture at the path in the brief.
 - **Cost:** Looking up the exception-handling proposal repository.
 - **Severity:** slowed
-## Git index is read-only under the sandbox
+## By 2026-12-08T00:22:11-05:00 — Git index is read-only under the sandbox
 - **Command:** `git add "$p" && git commit -m "Open exception handling implementation ticket and record baseline"`
 - **What happened:** `fatal: Unable to create '/home/manuel/code/wesen/go-go-golems/compiler-toolkit/.git/worktrees/eh-a/index.lock': Read-only file system`
 - **What I expected:** Stage the ticket on my branch.
 - **Cost:** Retrying with sandbox escalation.
 - **Severity:** slowed
 
-## Native runner path differs from guess
+## By 2026-12-08T00:32:01-05:00 — Native runner path differs from guess
 - **Command:** `rg -n 'ctkw_|trap|global|import' apps/wasm/src/native/{runner.ts,runtime.h,build.ts}`
 - **What happened:** `rg: apps/wasm/src/native/runner.ts: No such file or directory (os error 2)`
 - **What I expected:** The runner beside the native build and runtime.
 - **Cost:** Locate the native spec driver by searching for ctkw_call.
 - **Severity:** annoyed
 
-## Type-check identified decoder integration gaps
+## By 2026-12-08T00:32:01-05:00 — Type-check identified decoder integration gaps
 - **Command:** `npm run check -w apps/wasm`
 - **What happened:** `src/validate.ts(197,7): error TS7029: Fallthrough case in switch.` Native metadata writers also reported `error TS2339: Property 'global' does not exist on type ... { kind: "tag"; type: number; }` and `Property 'tag' does not exist on type '{ func: number; table: number; memory: number; global: number; }'.`
 - **What I expected:** The new tag switch cases would cover shared module consumers.
 - **Cost:** Updating each native module descriptor writer and the validator's block case.
 - **Severity:** slowed
 
-## WABT 1.0.40 npm artifact missing
+## By 2026-12-08T00:32:01-05:00 — WABT 1.0.40 npm artifact missing
 - **Command:** `curl -fsSL https://registry.npmjs.org/wabt/-/wabt-1.0.40.tgz -o /tmp/ctk032a-wabt.tgz`
 - **What happened:** `curl: (22) The requested URL returned error: 404`
 - **What I expected:** A portable npm package containing wast2json.
 - **Cost:** Checking the prior release and wasm-tools as alternatives.
 - **Severity:** slowed
 
-## File discovery commands assumed incorrect paths
+## By 2026-12-08T00:32:01-05:00 — File discovery commands assumed incorrect paths
 - **Command:** `rg -n 'fetch\.argv|fetches\.get|needFetch|CTK_THIRD_PARTY' tools/gate/{executor*,run*,*submit*}.ts` and `rg -n 'spec/native' docs apps/wasm/README.md --glob '*.md'`
 - **What happened:** `zsh:1: no matches found: tools/gate/executor*.ts` and `rg: docs: No such file or directory (os error 2)`.
 - **What I expected:** Those paths would resolve to executor implementation files and manuals.
 - **Cost:** Search by content in verified directories.
 - **Severity:** annoyed
 
-## r418 rejected the new fetch before dispatch
+## By 2026-12-08T00:37:55-05:00 — r418 rejected the new fetch before dispatch
 - **Command:** `npm run gate -- test --base 203187b76a1b --engines interp --detach` (r418), observed with `npm run gate -- status r418`
 - **What happened:** `spec/eh-interp @x64: error (no x64 host has data:wasm-exceptions-4be0857b2e01-wasm-tools-1.264.0): tag, throw, throw_ref, try_table`; the same error hit the four native demands on x64 and arm64.
 - **What I expected:** A declared fetch hook would make the data available before suite execution.
 - **Cost:** All 20 EH items were rejected at scheduling. Inspecting how fetches interact with host data capabilities.
 - **Severity:** blocked
 
-## r443 status omitted the failing assertion diagnostics
+## By 2026-12-08T00:37:55-05:00 — r443 status omitted the failing assertion diagnostics
 - **Command:** `npm run gate -- status r443` and `npm run gate -- ledger r443`
 - **What happened:** Status printed `spec/eh-interp @x64: fail: throw` and likewise for both x64 native suites. The ledger's first page lists pending regular suites and hides the exception item details.
 - **What I expected:** See the failing assertion or error while unrelated jobs were queued.
 - **Cost:** Inspected the pinned converted fixture and compared its exact diagnostic text with the validator.
 - **Severity:** slowed
 
-## Gate diagnostic source discovery used stale paths
+## By 2026-12-08T00:37:55-05:00 — Gate diagnostic source discovery used stale paths
 - **Command:** `rg -n 'export .*forward|export .*load' tools/gate/src/{remote,load}.ts tools/gate/config.ts` and `rg -n 'interface LedgerLine|interface JobResult|job.*log' tools/gate/src/{protocol,client}.ts tools/gate/types.ts`
 - **What happened:** `rg: tools/gate/src/load.ts: No such file or directory (os error 2)` and `rg: tools/gate/src/protocol.ts: No such file or directory (os error 2)`.
 - **What I expected:** Source names corresponding to the imports I was looking for.
 - **Cost:** Read the CLI imports and queried only our request via its client.
 - **Severity:** annoyed
 
-## rg is missing on the gate worker's SSH PATH
+## By 2026-12-08T00:37:55-05:00 — rg is missing on the gate worker's SSH PATH
 - **Command:** `ssh manuel@uu.local "rg -m 22 '^✖ |has no attr .eh.|select: .*exn' /home/manuel/ctk-uu/gated/jobs/0cfb9f-j447/log"`
 - **What happened:** `bash: line 1: rg: command not found`
 - **What I expected:** Filter our job log on the worker.
 - **Cost:** Use awk for the same read-only filter.
 - **Severity:** annoyed
 
-## r484 selected unrelated interpreter workloads
+## By 2026-12-08T00:37:55-05:00 — r484 selected unrelated interpreter workloads
 - **Command:** `npm run gate -- checkpoint --base 203187b76a1b --engines interp --detach` (r484)
 - **What happened:** Alongside `spec/eh-interp`, it selected `corpus/c-testsuite/interp`, `corpus/torture/interp`, and the Doom, Lua, SQLite, and zstd interpreter runs.
 - **What I expected:** The required EH interpreter checks alongside the native checkpoint.

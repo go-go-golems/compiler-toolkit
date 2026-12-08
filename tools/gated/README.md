@@ -11,7 +11,7 @@ families of items, evidence is kept per item, and a request says how urgent it i
 - `src/scheduler.ts`: the scheduler core. A state machine with no clock and no processes of its own.
 - `src/catalogue.ts`: the check families, generated from `tools/gate/suites.ts` (CTK-029 design §6.1).
 - `sim/`: a simulated cluster with a virtual clock, a model of this repository's hosts and items on that catalogue,
-  and 23 scenarios.
+  and 26 scenarios.
 - `src/local.ts`, `src/server.ts`, `src/client.ts`: the same core with a real clock, real processes on one machine,
   and a socket so that a request outlives the client that submitted it.
 - `src/plan.ts`: the planner (CTK-029 design §5). An event and a change become demands, by the policy table in
@@ -65,7 +65,9 @@ Nothing below `pr` selects every suite (the planner refuses a table that would);
 | Question | Rule |
 |---|---|
 | Does this need to run at all? | Not if every item already passed on the same inputs (evidence), and not if a queued or running job covers it (the request attaches). Otherwise a job for the remainder only. |
-| What is "the same work"? | Family, variant, architecture, and the fingerprint of the check's declared inputs on the request's tree. Two branches that differ in unrelated files share work. |
+| What is "the same work"? | Family, variant, architecture, and the fingerprint of the check's declared inputs on the request's tree (`tools/gate/inputs.ts`), or the tree itself: the policy's `keyBy`. `SERVING` (what the server runs now) keys by tree; `REUSE` keys by inputs, so two branches that differ in unrelated files share work. A fingerprint ending in `?` (unpinned data, unknown toolchain) is always keyed by tree. |
+| How old may evidence be? | Seven days (`evidenceMaxAgeMs`); older evidence is not used. |
+| Is evidence from another tree trusted? | Under `REUSE`, a `pr` request re-runs a random 5% (at least one) of the required items it would take from another tree's evidence (`audit`). An item that does not pass fails the request, with a note naming who proved it on which tree (`view.audit.disagreed`), and drops that work's evidence. |
 | Who goes first? | The rank of the most urgent request waiting for a job: `timing`, `test`, `checkpoint`, `integrate`/`pr`, `sweep`, `campaign`. |
 | Among equal ranks? | Start-time fair queueing over requests. Of two that arrive together the one with less left goes first; a requester's next request queues behind other requesters'. |
 | Can a class starve? | No. Each five minutes a job waits raises it one rank. |
@@ -114,7 +116,7 @@ spec/rt-native @arm64, 240 items: queued 5.0 min, rank 1: bling unreachable
 ## The scenarios
 
 `npm run report` writes each one's story, expectations, request table, host use and timeline to `out/SCENARIOS.md`.
-The 24 scenarios' expectations all hold on the catalogue generated from `suites.ts`.
+The 26 scenarios' expectations all hold on the catalogue generated from `suites.ts`.
 
 | Scenario | What it shows |
 |---|---|
@@ -140,6 +142,8 @@ The 24 scenarios' expectations all hold on the catalogue generated from `suites.
 | `one-at-a-time` | The P4 board and the timing CPUs serialize; the gate's cores are not held up |
 | `a-machine-joins` | A second x86-64 machine without corpora takes what it can run |
 | `build-once` | The corpus compiled once for three engines; a failed build stops them |
+| `audit` | Reuse across trees with the 5% audit at `pr`: a planted failure behind another tree's evidence is caught, the evidence dropped |
+| `undeclared-input` | A check that reads an undeclared input: a false green in the whole tree, a failure at once when enforced |
 | `merge-day` | Five agents and a campaign, against a model of today's gate |
 | `phase-4c` | The phase 4c day of 2026-12-07, as it happened and as planned, under both policies: the planner finds the remat bug at an agent's checkpoint, runs Csmith once, and spends about 40% fewer core-minutes |
 
@@ -179,7 +183,7 @@ node src/client.ts --socket /tmp/gated.sock hosts
 | Path | What it is |
 |---|---|
 | `src/types.ts` | Hosts, demands, requests, policy, jobs, reports |
-| `src/policy.ts` | The default policy, and `TODAY` |
+| `src/policy.ts` | The default policy, `TODAY`, and `SERVING` / `REUSE` (evidence by tree, or by inputs with the audit) |
 | `src/scheduler.ts` | The core: `submit`, `schedule`, `jobEnded`, `hostLost`, `hostBack`, `addHost`, `nextWake`, `view`, `explain`, `snapshot`, `restore`, `prune` |
 | `src/render.ts` | A report as bounded text |
 | `src/plan.ts`, `src/inputs.ts` | The planner (`npm run gate -- plan`), and the fingerprint of a family's inputs on a tree |
@@ -199,9 +203,12 @@ node src/client.ts --socket /tmp/gated.sock hosts
    and per-item records (`ctk-records/2`), with a lister in `src/items.ts`.
 2. **A remote executor.** `tools/gate/agent.ts` already takes a JSON plan on stdin and reports JSON lines. It needs
    one job per plan entry with the items file and streamed item results; `reap.ts` covers what a killed agent leaves.
-3. **Enforced inputs.** Sharing and evidence are as sound as the input fingerprints. The set-aside
-   `ctk-017/declared-inputs` branch is that work.
+3. **Enforced inputs** (done, CTK-029 phase 6): every suite declares its inputs, and `npm run gate -- full --enforce`
+   runs each job in a copy of them (`tools/gate/README.md`, "Declared inputs"). Reuse across trees is ready and off.
+   To switch it on: construct the scheduler with `REUSE` instead of `SERVING`; give the planner the hosts' toolchains
+   (`fingerprinter(repo, tree, toolchains)`, from the agents' hello), or every fingerprint ends in `?` and stays keyed
+   by tree; and run every job enforced (`plan.enforce`), so that a pass is evidence only for what the job could read.
 4. **Persistence.** Write `snapshot()` after each event, or keep requests, jobs and evidence in `node:sqlite` as
-   CTK-020 proposes. Evidence has no expiry yet; `prune()` removes old requests and jobs only.
+   CTK-020 proposes. Evidence expires after seven days; `prune()` removes old requests and jobs.
 5. **The planner** (done as a library and `npm run gate -- plan`): `npm run gate` submits what it plans once the
    server runs on uu.

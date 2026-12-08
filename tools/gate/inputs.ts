@@ -38,8 +38,8 @@ export const LIB_DEFAULT = ['**', '!test/**', '!tests/**', '!docs/**', '!**/*.md
 export const LIB: Record<string, string[]> = {
   // the corpora's runners are not part of the compiler its dependents import
   'apps/c': [...LIB_DEFAULT, '!corpus/**'],
-  // the benchmark results and the P4 firmware are apps/wasm's own
-  'apps/wasm': [...LIB_DEFAULT, '!bench/results/**', '!p4/**'],
+  // the benchmark results and the P4 firmware are apps/wasm's own (its sources import p4/host, the board's host side)
+  'apps/wasm': [...LIB_DEFAULT, '!bench/results/**', '!p4/firmware/**'],
 };
 
 /** a changed file that stands for "the workspace list changed" (a workspace added, removed or renamed, or a package.json

@@ -167,8 +167,9 @@ function spec(name: string, engine: string, flags: string[], arch: Arch[], jobs 
     minutes: 0.6,
     timeout: 20,
     workspaces: ['apps/wasm'],
-    // the runner and the compiler it drives, not apps/wasm's tests, benchmarks or P4 firmware
-    inputs: { own: ['package.json', 'src/**'], tools: engine === 'native' ? ['node', 'cc'] : ['node'] },
+    // the runner and the compiler it drives (and the P4 board's host side, which the runner imports for --rv32-board),
+    // not apps/wasm's tests, benchmarks or P4 firmware
+    inputs: { own: ['package.json', 'src/**', 'p4/host/**'], tools: engine === 'native' ? ['node', 'cc'] : ['node'] },
     specData: true,
     expect: SPEC,
     tiers: ALL,
@@ -360,8 +361,9 @@ const realworld = (roundtrip: boolean) => (name: string): Suite[] => {
       minutes: r.minutes?.[engine] ?? (engine === 'native' ? 1 : 10),
       timeout: r.timeout ?? (engine === 'native' ? 20 : 150),
       workspaces: ['apps/c'],
-      // ctk-c, the harness, and this project's directory: not the other projects'
-      inputs: { own: [...C_CORE, 'realworld/*.ts', `realworld/${name}/**`], tools: engine === 'native' ? ['node', 'cc', 'clang'] : ['node'] },
+      // ctk-c, the harness, this project's directory and the projects' shared sources (realworld/wasi, `ours:../wasi/…`):
+      // not the other projects'
+      inputs: { own: [...C_CORE, 'realworld/*.ts', 'realworld/wasi/**', `realworld/${name}/**`], tools: engine === 'native' ? ['node', 'cc', 'clang'] : ['node'] },
       data: [extraction, WASI_LIBC, ...(engine === 'native' ? [COMPILER_RT] : [])],
       expect: Object.fromEntries(Object.entries(r.expect ?? {}).filter(([k]) => keys.includes(k)).map(([k, n]) => [`${name}/${k}`, at(n)])),
       failuresAllowed: "the ladder's failing runs are its known gaps (apps/c/realworld's report lists them by class): the pass counts are the gate",

@@ -64,3 +64,10 @@ No gate friction encountered yet.
 - **What I expected:** the earlier checkpoint to finish before the replacement milestone was submitted.
 - **Cost:** r717 is not a valid final verdict for its tree; r766 is the replacement request for the updated tree.
 - **Severity:** slowed
+
+## 2026-12-08 Checkpoint waits on executor capacity
+- **Command:** `npm run gate -- checkpoint --base 203187b76a1b` (request `r766`), followed by `npm run gate -- explain r766` and `npm run gate -- hosts`
+- **What happened:** the checkpoint planned 3310 items; after 6 minutes only 611 had outcomes. `explain` showed most Wasm and x64 demands queued for capacity; `hosts` showed the executors connected and active.
+- **What I expected:** the focused app suite to start soon after submission.
+- **Cost:** qualification is delayed; the request remains active and I have not replaced it.
+- **Severity:** slowed

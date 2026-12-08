@@ -5,6 +5,8 @@
 // thrown `Trap`s (numeric.ts), from mid's evals and from the runtime alike.
 
 /** linear memory: what loads, stores, memory.size/grow/fill/copy and the bounds checks use */
+import type { FuncType } from './module.ts';
+
 export interface MidMemory {
   readonly u8: Uint8Array;
   readonly dv: DataView;
@@ -34,6 +36,40 @@ export interface MidGlobal {
   value: unknown;
 }
 
+/** a tag of a running instance: its process-global id (what an exception carries) and its type */
+export interface MidTag {
+  readonly id: number;
+  readonly type: FuncType;
+}
+
+/**
+ * The exception handling of a runtime (MidRuntime.eh): one pending-exception slot per engine process, the tag index
+ * space of one instance, and the exceptions. An exception carries its tag and its payload as raw words (the IR's own
+ * values: f32 and f64 are their bits, a v128 its two i64 halves). exnref is the exception object, or null.
+ */
+export interface EhRuntime {
+  /** the instance's tags, by index (imported tags first) */
+  readonly tags: readonly MidTag[];
+  /** allocate an exception of the module's tag `tag` (payload words unset), make it pending, and return it */
+  alloc(tag: number): unknown;
+  /** write payload word `index` of e */
+  store(e: unknown, index: number, v: unknown): void;
+  /** e must not be null: make e pending and return it */
+  throwRef(e: unknown): unknown;
+  /** whether an exception is pending */
+  check(): boolean;
+  /** the pending exception, or null */
+  current(): unknown;
+  /** the process-global id of the instance's tag `tag` */
+  tag(tag: number): number;
+  /** the id of e's tag */
+  tagOf(e: unknown): number;
+  /** e's payload as the words of the module's tag `tag`: one value for a one-word payload, else the array of words */
+  payload(tag: number, e: unknown): unknown;
+  /** the pending exception is handled: clear the slot */
+  clear(): void;
+}
+
 /**
  * The interpreter's context. Indices are those of the module description (module.ts): functions, tables, globals,
  * data and element segments. Values are in the IR's representation (numeric.ts: i32 a signed number, i64 a BigInt,
@@ -50,6 +86,8 @@ export interface MidRuntime {
    * `stack.slot` and `frame.leave` move; null in a module without one (a translated module) */
   readonly stackPointer: MidGlobal | null;
   readonly tables: readonly MidTable[];
+  /** the exception handling, in a module that uses it (features.exceptions); else undefined */
+  readonly eh?: EhRuntime;
   /** the function references `ref.func` makes, by function index */
   readonly funcs: readonly unknown[];
   /** call function `func` with arguments; its results as an array */

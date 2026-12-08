@@ -520,6 +520,59 @@ export const MID_ONLY_OPS: ReadonlySet<string> = new Set([
   'ptr.add', 'ptr.fromint', 'ptr.toint', 'global.addr', 'func.addr', 'frame.enter', 'stack.slot', 'frame.leave',
 ]);
 
+/**
+ * Exception handling (the final proposal), as mid ops over a pending-exception slot of the runtime (apps/wasm's
+ * Instance and, in the native runtime, a thread-local of runtime.c; one per engine process, so a throw in an imported
+ * function reaches the caller's check). An exception is an opaque reference (type `exnref`, null or an object that
+ * holds its tag and its payload as raw words: the IR's own f32/f64 values are bits already); the translator splits a
+ * v128 payload into two i64 words. See the design in ticket CTK-032-D.
+ *
+ *   eh.new {tag}          allocate an exception of the module's tag (its payload words, unset), make it pending,
+ *                         and give it back (a throw then stores its payload and branches to its handler's
+ *                         dispatch block)
+ *   eh.store {index} (e, v)  write payload word index of e (floats as their bits, the IR's own representation)
+ *   eh.throw_ref (e)      e must not be null: make e pending, and give it back
+ *   eh.check              1 if an exception is pending (read after a call that may unwind)
+ *   eh.current            the pending exception, or null
+ *   eh.tag {tag}          the process-global id of the module's tag (what eh.tag_of gives for an exception of it)
+ *   eh.tag_of (e)         the id of e's tag
+ *   eh.payload {tag, ty} (e)  e's payload words as a tuple of the tag's parameter types (`ty`, comma separated)
+ *   eh.clear              the exception is handled: clear the pending slot
+ */
+const eh = tk
+  .fragment('mid-eh')
+  .define<{
+    'eh.new': { args: 0; attrs: { tag: 'int' } };
+    'eh.store': { args: 2; attrs: { index: 'int' } };
+    'eh.throw_ref': { args: 1; attrs: {} };
+    'eh.check': { args: 0; attrs: {} };
+    'eh.current': { args: 0; attrs: {} };
+    'eh.tag': { args: 0; attrs: { tag: 'int' } };
+    'eh.tag_of': { args: 1; attrs: {} };
+    'eh.payload': { args: 1; attrs: { tag: 'int'; ty: 'str' } };
+    'eh.clear': { args: 0; attrs: {} };
+  }>(ir => {
+    const E = (ctx: MidRuntime) => {
+      if (!ctx.eh) throw new Error('no exception runtime');
+      return ctx.eh;
+    };
+    ir.op('eh.new', { attrs: { tag: 'int' }, effect: 'write', type: 'exnref', eval: (_, { tag }, ctx: MidRuntime) => E(ctx).alloc(tag) });
+    ir.op('eh.store', { args: 2, attrs: { index: 'int' }, effect: 'write', result: false, eval: ([e, v], { index }, ctx: MidRuntime) => E(ctx).store(e, index, v) });
+    ir.op('eh.throw_ref', { args: 1, effect: 'trap', type: 'exnref', eval: ([e], _, ctx: MidRuntime) => E(ctx).throwRef(e) });
+    ir.op('eh.check', { effect: 'read', type: 'i32', eval: (_, __, ctx: MidRuntime) => (E(ctx).check() ? 1 : 0) });
+    ir.op('eh.current', { effect: 'read', type: 'exnref', eval: (_, __, ctx: MidRuntime) => E(ctx).current() });
+    ir.op('eh.tag', { attrs: { tag: 'int' }, effect: 'read', type: 'i32', eval: (_, { tag }, ctx: MidRuntime) => E(ctx).tag(tag) });
+    ir.op('eh.tag_of', { args: 1, effect: 'read', type: 'i32', eval: ([e], _, ctx: MidRuntime) => E(ctx).tagOf(e) });
+    ir.op('eh.payload', {
+      args: 1,
+      attrs: { tag: 'int', ty: 'str' },
+      effect: 'read',
+      type: (v: AnyValue) => (v.attrs.ty.includes(',') ? 'tuple' : (v.attrs.ty as MidType)),
+      eval: ([e], { tag }, ctx: MidRuntime) => E(ctx).payload(tag, e),
+    });
+    ir.op('eh.clear', { effect: 'write', result: false, eval: (_, __, ctx: MidRuntime) => E(ctx).clear() });
+  });
+
 /** a call's results: one value, or an array that `proj` takes apart */
 const callResult = (r: unknown[]) => (r.length === 1 ? r[0] : r);
 const resultType = (v: AnyValue): IrType => {
@@ -530,7 +583,7 @@ const resultType = (v: AnyValue): IrType => {
 /** mid: the IR, its ops, and their evals */
 export const Mid = tk
   .ir('mid')
-  .use(tk.frag.edges, typeMember, numeric, memory, tables, simd, pointers)
+  .use(tk.frag.edges, typeMember, numeric, memory, tables, simd, pointers, eh)
   .op('i32.const', { attrs: { value: 'i32' }, type: 'i32', eval: (_, { value }) => value })
   .op('i64.const', { attrs: { value: 'any' }, type: 'i64', eval: (_, { value }) => value })
   .op('f32.const', {
@@ -665,6 +718,8 @@ export interface ModuleMeta {
   imports: number;
   globals: GlobalType[];
   tables: TableType[];
+  /** the module's tag types (the tag index space, imported tags first), in a module that uses exception handling */
+  tags?: FuncType[];
   /** the global that is the shadow stack's pointer (`__stack_pointer`), which the frame ops use; a translated module
    * has none */
   stackPointer?: number;

@@ -35,10 +35,12 @@ export type Imm =
   | 'v128' // v128.const: 16 bytes
   | 'shuffle' // i8x16.shuffle: 16 lane indices, a byte each
   | 'lane' // extract_lane, replace_lane: a lane index, one byte
-  | 'memarg_lane'; // load_lane, store_lane: a memarg, then a lane index
+  | 'memarg_lane' // load_lane, store_lane: a memarg, then a lane index
+  | 'tag' // throw: a tag index
+  | 'try_table'; // try_table: a block type, then a vector of catch clauses
 
 /** the proposal an opcode belongs to, if it is not Wasm 1.0 */
-export type Proposal = 'signExtension' | 'saturatingFloatToInt' | 'bulkMemory' | 'referenceTypes' | 'simd';
+export type Proposal = 'signExtension' | 'saturatingFloatToInt' | 'bulkMemory' | 'referenceTypes' | 'simd' | 'exceptions';
 
 export interface OpInfo {
   name: string;
@@ -76,6 +78,11 @@ def(0x11, 'call_indirect', 'call_indirect');
 def(0x1a, 'drop');
 def(0x1b, 'select');
 def(0x1c, 'select', 'select_t', 'referenceTypes');
+// exception handling (final form): throw, throw_ref, try_table. The legacy instructions (try 0x06, catch 0x07,
+// catch_all 0x19, rethrow 0x09, delegate 0x18) stay undefined.
+def(0x08, 'throw', 'tag', 'exceptions');
+def(0x0a, 'throw_ref', 'none', 'exceptions');
+def(0x1f, 'try_table', 'try_table', 'exceptions');
 def(0x20, 'local.get', 'local');
 def(0x21, 'local.set', 'local');
 def(0x22, 'local.tee', 'local');

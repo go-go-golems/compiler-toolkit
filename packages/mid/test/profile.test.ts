@@ -28,7 +28,7 @@ function program(...fns: FnSpec[]) {
   Object.assign(mod.meta, { fnNames: fns.map(s => s.name), funcTypes, types: [], imports: 0, globals: [], tables: [] } satisfies ModuleMeta);
   mod.apply(tk.seq(tk.std.verifySSA, verifyMid));
   const desc: WasmModule = {
-    types: [], imports: [], funcs: fns.map(() => 0), tables: [], mems: [{ limits: { min: 1 } }], globals: [],
+    types: [], imports: [], funcs: fns.map(() => 0), tables: [], tags: [], mems: [{ limits: { min: 1 } }], globals: [],
     exports: [{ name: 'f', kind: 'func', index: 0 }], start: null,
     elems: [{ type: 'funcref', mode: 'active', table: 0, offset: [{ op: 'i32.const', value: 1 }], init: [[{ op: 'ref.func', x: 1 }]] }],
     dataCount: null, codes: [], datas: [], names: new Map(fns.map((s, i) => [i, s.name])), customs: [],

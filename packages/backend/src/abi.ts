@@ -5,10 +5,10 @@
 // One compiled module is one instance: its context is a static data object of the module (the symbol CTX_SYMBOL),
 // which the runtime fills when it instantiates the module. Every slot is 8 bytes.
 
-import { funcTypes, globalTypes, importCount, tableTypes } from '@go-go-golems/ctk-mid';
+import { funcTypes, globalTypes, importCount, tableTypes, tagTypes } from '@go-go-golems/ctk-mid';
 import type { WasmModule } from '@go-go-golems/ctk-mid';
 
-export const ABI_VERSION = 1;
+export const ABI_VERSION = 2;
 
 /** the context's header */
 export const CTX = {
@@ -76,23 +76,29 @@ export interface Layout {
   globalImported(i: number): boolean;
   /** slot of type i's canonical id */
   typeid(i: number): number;
+  /** slot of tag i: a ctkw_tag* (the tag index space, imported tags first) */
+  tag(i: number): number;
   /** the function object of defined function i (index in the function index space) */
   funcObj(i: number): number;
   nImportFuncs: number;
   nImportGlobals: number;
+  nImportTags: number;
 }
 
 export function layout(m: WasmModule): Layout {
   const nIF = importCount(m, 'func');
   const nIG = importCount(m, 'global');
+  const nIT = importCount(m, 'tag');
   const nFuncs = funcTypes(m).length;
   const nTables = tableTypes(m).length;
   const nGlobals = globalTypes(m).length;
+  const nTags = tagTypes(m).length;
   const funcs = CTX.header;
   const tables = funcs + 8 * nIF;
   const globals = tables + 8 * nTables;
   const types = globals + 8 * nGlobals;
-  const objs = types + 8 * m.types.length;
+  const tags = types + 8 * m.types.length;
+  const objs = tags + 8 * nTags;
   const size = objs + FUNC.size * (nFuncs - nIF);
   return {
     size,
@@ -101,8 +107,10 @@ export function layout(m: WasmModule): Layout {
     global: i => globals + 8 * i,
     globalImported: i => i < nIG,
     typeid: i => types + 8 * i,
+    tag: i => tags + 8 * i,
     funcObj: i => objs + FUNC.size * (i - nIF),
     nImportFuncs: nIF,
     nImportGlobals: nIG,
+    nImportTags: nIT,
   };
 }

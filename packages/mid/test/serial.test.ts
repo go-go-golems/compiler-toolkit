@@ -55,7 +55,7 @@ test('a module survives writeMid and readMid', () => {
   mod.fn('v', [], b => b.ret(b['v128.const'](V128_ZERO)));
   Object.assign(mod.meta, { fnNames: ['f', 'v'] });
   fn.apply(tk.std.verifySSA);
-  const module = { types: [], imports: [], funcs: [0, 0], tables: [], mems: [], globals: [], exports: [], elems: [], datas: [{ mode: 'active', offset: 1024, bytes: new Uint8Array([1, 2, 255]) }], codes: [], names: new Map([[0, 'f']]) } as unknown as WasmModule;
+  const module = { types: [], imports: [], funcs: [0, 0], tables: [], mems: [], tags: [], globals: [], exports: [], elems: [], datas: [{ mode: 'active', offset: 1024, bytes: new Uint8Array([1, 2, 255]) }], codes: [], names: new Map([[0, 'f']]) } as unknown as WasmModule;
 
   const text = writeMid(module, mod);
   const back = readMid(text);

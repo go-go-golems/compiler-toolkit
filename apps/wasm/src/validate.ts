@@ -16,8 +16,9 @@ import {
   isRef,
   memTypes,
   tableTypes,
+  tagTypes,
 } from '@go-go-golems/ctk-mid';
-import type { BlockType, Features, FuncType, GlobalType, Instr, Limits, TableType, ValType, WasmModule } from '@go-go-golems/ctk-mid';
+import type { BlockType, Catch, Features, FuncType, GlobalType, Instr, Limits, TableType, ValType, WasmModule } from '@go-go-golems/ctk-mid';
 
 type VT = ValType | 'unknown';
 interface Ctrl {
@@ -33,6 +34,8 @@ export interface Context {
   types: FuncType[];
   funcs: FuncType[];
   tables: TableType[];
+  /** the tag index space's types (imported tags first); a tag's type has no results */
+  tags: FuncType[];
   mems: number;
   globals: GlobalType[];
   elems: ValType[];
@@ -136,6 +139,10 @@ class CodeValidator {
   elem(x: number): ValType {
     if (x >= this.c.elems.length) throw invalid(`unknown elem segment ${x}`);
     return this.c.elems[x];
+  }
+  tag(x: number): FuncType {
+    if (x >= this.c.tags.length) throw invalid(`unknown tag ${x}`);
+    return this.c.tags[x];
   }
   data(x: number): void {
     if (this.c.datas === null || x >= this.c.datas) throw invalid(`unknown data segment ${x}`);
@@ -339,8 +346,44 @@ class CodeValidator {
         if (!this.c.refs.has(ins.x!)) throw invalid('undeclared function reference');
         this.push('funcref');
         return;
+      case 'throw': {
+        const t = this.tag(ins.x!);
+        this.popVals(t.params);
+        this.unreachable();
+        return;
+      }
+      case 'throw_ref':
+        this.popExpect('exnref');
+        this.unreachable();
+        return;
+      case 'try_table': {
+        const t = blockSig(this.c.types, ins.bt, this.c.features);
+        this.validateCatches(ins.catches ?? []);
+        this.popVals(t.params);
+        this.pushCtrl('try_table', t.params, t.results);
+        return;
+      }
     }
     throw invalid(`unknown instruction ${op}`);
+  }
+
+  /** a try_table's catch clauses: the tags exist and have no results, each label takes the clause's types, and a
+   * catch_all is last */
+  validateCatches(catches: Catch[]): void {
+    for (let i = 0; i < catches.length; i++) {
+      const cl = catches[i];
+      const lt = this.labelTypes(this.label(cl.label));
+      if (cl.kind === 'catch' || cl.kind === 'catch_ref') {
+        const t = this.tag(cl.tag!);
+        if (t.results.length) throw invalid('type mismatch');
+        const want = [...t.params];
+        if (cl.kind === 'catch_ref') want.push('exnref');
+        if (!sameTypes(lt, want)) throw invalid('type mismatch');
+      } else {
+        if (i !== catches.length - 1) throw invalid('catch_all must be last');
+        if (!sameTypes(lt, cl.kind === 'catch_all_ref' ? ['exnref'] : [])) throw invalid('type mismatch');
+      }
+    }
   }
 }
 
@@ -385,6 +428,9 @@ export function validate(m: WasmModule, features: Features = WASM2): void {
   for (const t of m.funcs) if (t >= m.types.length) throw invalid(`unknown type ${t}`);
   for (const t of m.tables) validateLimits(t.limits, 0xffffffff, 'table size');
   for (const mt of m.mems) validateLimits(mt.limits, 65536, 'memory size must be at most 65536 pages (4GiB)');
+  for (const im of m.imports)
+    if (im.desc.kind === 'tag' && im.desc.type >= m.types.length) throw invalid(`unknown type ${im.desc.type}`);
+  for (const t of m.tags) if (t >= m.types.length) throw invalid(`unknown type ${t}`);
   if (!features.referenceTypes && tables.length > 1) throw invalid('multiple tables');
   if (mems.length > 1) throw invalid('multiple memories');
 
@@ -398,6 +444,10 @@ export function validate(m: WasmModule, features: Features = WASM2): void {
   const c: Context = {
     types: m.types,
     funcs,
+    tags: tagTypes(m).map(t => {
+      if (t.results.length) throw invalid('invalid tag type');
+      return t;
+    }),
     tables,
     mems: mems.length,
     globals,
@@ -446,7 +496,7 @@ export function validate(m: WasmModule, features: Features = WASM2): void {
   for (const e of m.exports) {
     if (names.has(e.name)) throw invalid('duplicate export name');
     names.add(e.name);
-    const n = { func: funcs.length, table: tables.length, memory: mems.length, global: globals.length }[e.kind];
+    const n = { func: funcs.length, table: tables.length, memory: mems.length, global: globals.length, tag: c.tags.length }[e.kind];
     if (e.index >= n) throw invalid(`unknown ${e.kind === 'func' ? 'function' : e.kind} ${e.index}`);
   }
 }

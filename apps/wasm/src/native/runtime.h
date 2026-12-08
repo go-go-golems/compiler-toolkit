@@ -9,9 +9,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define CTKW_ABI_VERSION 1
+#define CTKW_ABI_VERSION 2
 
-enum { CTKW_FUNC = 0, CTKW_TABLE = 1, CTKW_MEMORY = 2, CTKW_GLOBAL = 3 };
+enum { CTKW_FUNC = 0, CTKW_TABLE = 1, CTKW_MEMORY = 2, CTKW_GLOBAL = 3, CTKW_TAG = 4 };
 enum {
   CTKW_TRAP_UNREACHABLE = 1,
   CTKW_TRAP_DIV_BY_ZERO = 2,
@@ -23,15 +23,22 @@ enum {
   CTKW_TRAP_INDIRECT_TYPE = 8,
   CTKW_TRAP_STACK = 9,
   CTKW_TRAP_TABLE_OOB = 10,
+  CTKW_TRAP_NULL_THROW = 11,
 };
 /** value type codes, as in the binary format */
-enum { CTKW_I32 = 0x7f, CTKW_I64 = 0x7e, CTKW_F32 = 0x7d, CTKW_F64 = 0x7c, CTKW_V128 = 0x7b, CTKW_FUNCREF = 0x70, CTKW_EXTERNREF = 0x6f };
+enum { CTKW_I32 = 0x7f, CTKW_I64 = 0x7e, CTKW_F32 = 0x7d, CTKW_F64 = 0x7c, CTKW_V128 = 0x7b, CTKW_FUNCREF = 0x70, CTKW_EXTERNREF = 0x6f, CTKW_EXNREF = 0x69 };
 /** constant expression opcodes; CTKW_C_V128's value is the address of the constant's 16 bytes */
 enum { CTKW_C_I32 = 0x41, CTKW_C_I64 = 0x42, CTKW_C_F32 = 0x43, CTKW_C_F64 = 0x44, CTKW_C_REF_NULL = 0xd0, CTKW_C_REF_FUNC = 0xd2, CTKW_C_GLOBAL_GET = 0x23, CTKW_C_V128 = 0xfd };
 
 // ------------------------------------------------------------------ the descriptor (static data of a compiled module)
 typedef struct { uint64_t op, value; } ctkw_const;
 typedef struct { uint64_t nparams, nresults; const uint8_t *params, *results; } ctkw_type;
+/** a tag declaration of the module (a defined tag): its type index, whose type has no results */
+typedef struct { uint64_t type; } ctkw_tagdecl;
+/** a tag: its process-global id (what an exception carries), and its payload's type codes for import checking */
+typedef struct ctkw_tag { uint64_t id, nparams; const uint8_t *types; } ctkw_tag;
+/** an exception: its tag and its payload as raw words (f32/f64 their bits, a v128 its two i64 halves) */
+typedef struct ctkw_exn { struct ctkw_tag *tag; uint64_t n; uint64_t v[]; } ctkw_exn;
 typedef struct {
   uint64_t module_len;
   const char *module;
@@ -75,6 +82,10 @@ typedef struct ctkw_module {
   uint64_t off_import_funcs, off_tables, off_globals, off_typeids, off_funcobjs;
   void *text_start, *text_end;
   uint64_t nimport_funcs, nimport_tables, nimport_mems, nimport_globals;
+  uint64_t nimport_tags; // the tag index space: imported tags first, then ntags defined ones
+  uint64_t ntags;
+  const ctkw_tagdecl *tags;
+  uint64_t off_tags;
   const char *name;
 } ctkw_module;
 
@@ -121,13 +132,17 @@ typedef struct ctkw_instance {
   ctkw_table **tables; // the table index space
   ctkw_global *globals; // the global index space
   ctkw_func **funcs;    // the function index space
+  ctkw_tag **tags;      // the tag index space
   uint64_t **elem_refs;
   uint64_t *elem_len;
   int *data_dropped;
 } ctkw_instance;
 
 // ------------------------------------------------------------------ the API for hosts
-enum { CTKW_OK = 0, CTKW_LINK_ERROR = 1, CTKW_TRAPPED = 2, CTKW_ERROR = 3 };
+enum { CTKW_OK = 0, CTKW_LINK_ERROR = 1, CTKW_TRAPPED = 2, CTKW_ERROR = 3, CTKW_EXCEPTION = 4 };
+/** the exception that escaped the last ctkw_call that returned CTKW_EXCEPTION (the runtime then cleared the pending
+ * slot; the object itself is not freed) */
+ctkw_exn *ctkw_eh_last(void);
 int ctkw_instantiate(const ctkw_module *m, const ctkw_extern *imports, ctkw_instance **out, char *err, size_t errlen);
 int ctkw_export(ctkw_instance *inst, const char *name, size_t len, ctkw_extern *out);
 /** call f with arguments in slots (results written back); returns 0 or a trap code */
@@ -154,5 +169,16 @@ void ctkw_table_fill(uint8_t *ctx, uint32_t t, uint32_t i, uint64_t r, uint32_t 
 void ctkw_table_copy(uint8_t *ctx, uint32_t dst, uint32_t src, uint32_t d, uint32_t s, uint32_t n);
 void ctkw_table_init(uint8_t *ctx, uint32_t t, uint32_t seg, uint32_t d, uint32_t s, uint32_t n);
 void ctkw_elem_drop(uint8_t *ctx, uint32_t seg);
+
+// exception handling (the final proposal), over one pending-exception slot per thread
+uint64_t ctkw_eh_new(uint8_t *ctx, uint32_t tag);
+void ctkw_eh_store(uint8_t *ctx, uint64_t e, uint32_t i, uint64_t v);
+uint64_t ctkw_eh_throw_ref(uint64_t e);
+uint32_t ctkw_eh_check(void);
+uint64_t ctkw_eh_current(void);
+uint32_t ctkw_eh_tag(uint8_t *ctx, uint32_t tag);
+uint32_t ctkw_eh_tag_of(uint64_t e);
+void ctkw_eh_payload(uint64_t *out, uint8_t *ctx, uint64_t e);
+void ctkw_eh_clear(void);
 
 #endif

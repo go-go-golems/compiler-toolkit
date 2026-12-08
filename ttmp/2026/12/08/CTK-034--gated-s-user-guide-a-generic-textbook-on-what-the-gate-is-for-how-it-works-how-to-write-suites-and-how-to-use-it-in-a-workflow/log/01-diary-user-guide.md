@@ -1,0 +1,305 @@
+---
+Title: 'Diary: user guide'
+Ticket: CTK-034
+Status: active
+Topics: []
+DocType: log
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: "The diary of the overhaul of tools/gate/docs/user-guide.md into a generic, textbook-style user guide."
+LastUpdated: 2026-12-08T11:10:11.019450194-05:00
+WhatFor: "What was done, what was run for real output, and where the docs and the code disagree."
+WhenToUse: "Reviewing the guide's overhaul, or resuming it."
+---
+
+# Diary: user guide
+
+Chronological, oldest first. Worktree `/home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/user-guide`, branch
+`ctk-034/user-guide`, from main `0f28126`.
+
+## Step 1: The request, and reading the gate
+
+The coordinator asked for a new, generic user guide for the gate, in a textbook style, that replaces
+`tools/gate/docs/user-guide.md`. I read the repository's `AGENTS.md`, loaded the `textbook-authoring` and `diary`
+skills, then read the gate's README, all five docs and the source that decides what the docs describe (the CLI, the
+planner, the scheduler's policy, the verdict, records, inputs, selection, enforcement, `--here`, the server-code
+check), and this repository's `.gate.d/`.
+
+Two constraints came out of the reading before any drafting. The gate's code points into the guide by section number,
+and a test checks those pointers; and changing any of the gate's code, even a comment, has a cost far beyond this
+pull request. So the guide keeps the section numbers the code names, with the same meaning, and no code changes.
+
+### Prompt Context
+
+**User prompt (verbatim):** "you should write a "generic" user guide, in a textbook authoring style, so that a new
+developer or new agent learns what gate is for, how it works, how to write tests, where to look for proper reference and
+more info, and how to use it in its workflow. don't index it on our test runs and all that. Just make a good user guide
+documentation."
+
+Two additions from the user, relayed verbatim by the coordinator while I worked:
+
+- "and also how agents should not hesitate to create "task specific" gate setups / scripts to really benefit from its
+  power and JS API and stochastic capabilities etc..."
+- "i guess we already had a user guide, so i hope we're overhauling it, not creating more documents"
+
+**Assistant interpretation:** Overhaul `tools/gate/docs/user-guide.md` in place into a generic guide (no ticket
+numbers, dates or stories of past runs) that builds the model first, then teaches the daily workflow, writing suites,
+task-specific gate setups (including campaigns, timing and proposals), sharing the machines, running without the
+server, and where the reference is. Move reference-grade material into the existing reference docs; create no new file
+under `tools/gate/`. Drop history anecdotes from all the gate's docs and README.
+
+**Inferred user intent:** A new developer or agent should be able to read one document and use the gate correctly
+tomorrow, and should treat a task-specific gate configuration as the normal way to work, not an exception.
+
+**Commit (code):** N/A (no code change in this step)
+
+### What I did
+
+- Read `tools/gate/README.md`, `docs/user-guide.md` (1,017 lines), `docs/cli.md`, `docs/config-api.md`,
+  `docs/scheduler.md`, `docs/dashboard.md`.
+- Read `bin/gate.ts`, `src/cli.ts`, `src/plan.ts`, `src/code.ts`, `src/policy.ts`, parts of `src/scheduler.ts`
+  (supersession, confirmation, retries), `src/remote.ts` (submission notes), `src/server.ts` (cancel), `src/here.ts`,
+  `types.ts`, `config.ts`, `records.ts`, `verdict.ts`, `inputs.ts`, `select.ts`, `roots.ts`, `enforce.ts`,
+  `reporter.ts`, and `test/selfcontained.test.ts`.
+- Read `.gate.d/` (`01-hosts.ts`, `02-data.ts`, `10-suites-packages.ts`, `20-suites-wasm.ts`, `30-suites-c.ts`,
+  `50-campaigns.ts`, `60-inputs.ts`, `90-events.ts`, `lib.ts`).
+- Created this diary with `docmgr doc add --ticket CTK-034 --doc-type log --title "Diary: user guide"`.
+
+### Why
+
+- The code is the authority; the docs are inputs to verify.
+
+### What worked
+
+- `npm run -s gate -- --help`, `config` and `plan` run in the worktree with no `npm install` (the gate has no runtime
+  dependencies).
+
+### What didn't work
+
+- My first loop of `plan` commands passed the arguments as one zsh word:
+  `for args in "test --changed packages/mid/test/opt.test.ts" …; do npm run -s gate -- plan $args; done` printed
+  `gate plan: an event first: test, checkpoint, pr, integrate, timing, sweep, campaign` (exit 2) three times, because
+  zsh does not split an unquoted `$args`. Rerun under `bash -c`.
+
+### What I learned
+
+- `test/selfcontained.test.ts` ("the gate points at documentation that exists") checks every `user-guide.md §N` in the
+  gate's files against the guide's headings. The pointers: `load.ts:46` (§2, in a user-facing error), `verdict.ts:37`
+  (§5.3, in the verdict a reader sees on a read outside the declared inputs), `items.ts:1` and `records.ts:1` (§3),
+  `types.ts:14` (§3), `types.ts:28` and `inputs.ts:1`, `enforce.ts:1` (§5), `verdict.ts:1` (§3.3), `reporter.ts:1`
+  (§3.2), `roots.ts:1` (§4.2), and `test/plan-snapshot.ts:10` (§5).
+- Changing any of those files is costly: `inputs.ts:81` puts `verdict.ts`, `types.ts`, `records.ts`, `reporter.ts`,
+  `roots.ts`, `select.ts`, `items.ts`, `enforce.ts` … into `HARNESS_FILES`, part of every suite's fingerprint, so a
+  comment change there makes every item's evidence unusable; and `src/code.ts` counts every file of the gate but
+  `test/`, `docs/`, `examples/`, `sim/` and Markdown as gate code, so `pr` would refuse this branch until the server is
+  restarted from it. Decision: no code change; the guide keeps §2 (the configuration), §3 (suites, items, records),
+  §3.2 (how a suite reports), §3.3 (verdicts), §4.2 (what a change reaches), §5 (declared inputs) and §5.3 (a read
+  outside the declared inputs, and its fix), with those meanings.
+- `confirmFailures`, `stopOnFail` and `deadlineMs` are fields of a request (`src/types.ts:116-120`) that the scheduler
+  honours, but no client sets them: `src/cli.ts` and `src/plan.ts` have no option for them (only `sim/` and
+  `test/scheduler.test.ts` do). So a real request never gets a `flaky` outcome from a confirming run today.
+
+### What was tricky to build
+
+- N/A (reading only).
+
+### What warrants a second pair of eyes
+
+- The decision to keep the old section numbers for §2–§5 constrains the guide's chapter order. The alternative,
+  renumbering and editing the pointers, changes the harness fingerprint of every suite.
+
+### What should be done in the future
+
+- Doc/code disagreements found so far (the code wins; the docs are fixed in this ticket where they are docs):
+  1. `tools/gate/docs/scheduler.md:95-96` describes `stopOnFail` and `flaky` as behaviour of a request; the client never
+     asks for either (`src/cli.ts:226-310`, `src/plan.ts:341-378` have no option), so they are the scheduler core's
+     capabilities, not what a real request gets.
+  2. `tools/gate/roots.ts:2-3` says "a changed file outside the workspaces reaches everything"; `select.ts:116-121`
+     reaches only the suites that declare such a file (it is `all` only for a root file `roots.ts` cannot read
+     precisely, or a `.gitignore` without git). The header of `select.ts:14` agrees with the code. A code comment: not
+     changed here (see above).
+  3. `.gate.d/10-suites-packages.ts:7` points at `tools/gate's README, "Declared inputs"`, a section the README does not
+     have. Not changed here (a `.gate.d/` change reaches the suites the file declares).
+  4. `ttmp/2026/12/07/CTK-029--*/scripts/07-toy-repository.sh` writes `.gate.d/10-suites.ts` with `import { ARCH } from
+     './lib.ts'` and a root `package.json` without `"imports"`, while the old guide (§2.2) says the toy imports
+     `#gate/lib.ts` through that entry (as `test/toy.test.ts` does).
+  5. `docs/cli.md`'s option table for the event commands omits `--dashboard` and `--dashboard-port`
+     (`src/cli.ts:17-18, 264-265`), which only `docs/dashboard.md` mentions.
+  6. `plan`'s default requester is `$USER` (`src/plan.ts:293`); an event command's is the worktree's directory name
+     (`src/cli.ts:277`). `docs/cli.md`'s `plan` table says "default: the worktree's directory, the branch".
+
+### Code review instructions
+
+- N/A.
+
+### Technical details
+
+- Gate code hash of the running server at the time: `6996fbb3986b` (from `status r1265`, Step 2).
+
+## Step 2: Real output: plans, hosts, and one failing request
+
+Before designing the guide I captured the real output its examples will use, so that no example is reconstructed. The
+planner commands touch nothing. One request to the shared server (the first of the three allowed) gave a real failing
+verdict and its ledger and logs: I added a deliberately failing test file to `apps/typed`, uncommitted, sent `test`
+detached, waited, inspected, and removed the file.
+
+### Prompt Context
+
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Capture real command output for the guide's examples.
+**Inferred user intent:** Examples the reader can trust and reproduce.
+**Commit (code):** N/A
+
+### What I did
+
+- `npm run -s gate -- plan test --changed packages/mid/test/opt.test.ts` (1 demand), `plan test --changed
+  packages/backend/src/x64/emit.ts` (9 demands), `plan checkpoint --changed packages/backend/src/x64/emit.ts` (14),
+  `plan pr --changed apps/c/src/sema/decl.ts` (54 demands and a Csmith campaign request of 440 items), `plan test
+  --changed tools/gate/docs/user-guide.md` (1: `test/tools/gate`, "documents of tools/gate"), `plan test --changed
+  ttmp/2026/12/08/notes.md` (0 demands), and the selection options on `apps/wasm/src/spec/main.ts`: `--also
+  spec/interp` (10 demands, the last "asked for with --also"), `--engines interp` (9: `test` takes no interpreter
+  suite), `--suites spec/interp` (0, with the note `spec/interp: named in --suites, but test does not take it for this
+  change (the event table)`), `--suites spec` (2). Refusals, exit 2: `plan pr … --also spec/interp`, `plan test --also
+  spec/interpp`. Saved under `/tmp/ctk034/plans-1.txt`, `plans-2.txt`.
+- `npm run -s gate -- hosts`: both hosts up, uu "may use 12 of 12 cores", bling "4 of 4".
+- `npm run -s gate -- status`: `no requests of user-guide or from this worktree (npm run gate -- status --all:
+  everyone's)`.
+- Wrote `apps/typed/test/example.test.ts` (one test, `assert.equal(2 + 2, 5)`), `plan test` (1 demand,
+  `test/apps/typed`), then `npm run -s gate -- test --base 0f28126 --detach` → `submitted r1265`; `explain r1265`
+  (`running on uu for 3 s, about 6 s left` / `nothing blocked: its jobs are running`), `status` (ACTIVE, with the
+  `wait` hint), `wait r1265` (FAIL after 0:07, exit 1), `status r1265`, `ledger r1265`, `log r1265`, `log r1265 --job
+  j1266 --tail 15`. Saved under `/tmp/ctk034/req1-*.txt`. Removed the test file; `git status` shows only the ticket.
+
+### Why
+
+- The workflow chapter teaches `status → ledger → log → --job` on a failure; it needs a real failing request.
+
+### What worked
+
+- The whole sequence; the log names the failing test (`test at test/example.test.ts:5:1`, `✖ two and two`).
+
+### What didn't work
+
+- Nothing failed that was not meant to.
+
+### What I learned
+
+- A package suite is one item to the scheduler: the ledger line is `fail test/apps/typed @x64 test/apps/typed
+  [j1266]`, and the failing file and test are in the log, not the ledger. A suite with a lister (the spec suites, the
+  corpora) gets one ledger line per script or program. This is the guide's example for "items fine enough that a
+  failure names the test".
+- `wait` prints a `log:` line per failing demand, ready to paste.
+
+### What was tricky to build
+
+- N/A.
+
+### What warrants a second pair of eyes
+
+- N/A.
+
+### What should be done in the future
+
+- N/A.
+
+### Code review instructions
+
+- N/A.
+
+### Technical details
+
+- Request r1265: tree `732674303ffde7c3`, job `j1266` on uu, `checks-off 35 (1 failed)`.
+
+## Step 3: Task-specific setups, verified; the design written
+
+The user's addition asks for a real chapter on task-specific gate setups. Before writing its outline I checked each
+thing it would teach against the planner, with a real ticket script linked into this worktree: `gate/45-task.ts` (a
+regression suite of one test file, a spec subset computed in a loop over engines, a `g.join` to `test`, and a seeded
+campaign) and `gate/95-task-checkpoint.ts` (this task's checkpoints run the campaign once with 50 seeds). Then I wrote
+the design doc, folding in the addition and the second rule from the user (overhaul in place, no new documents).
+
+### Prompt Context
+
+**User prompt (verbatim):** see Step 1 (both additions are quoted there).
+**Assistant interpretation:** Design first: outline, principles, chapter order, guide vs reference, where each piece of
+the old guide goes; with the task-specific chapter verified before it is outlined.
+**Inferred user intent:** A guide whose every example is true of the code.
+**Commit (code):** see Step 4.
+
+### What I did
+
+- Wrote `gate/45-task.ts`; `npm run -s gate -- link ttmp/…/CTK-034…` → `.gate.d/45-task.local.ts -> …/gate/45-task.ts`;
+  `config` → `45-task.local.ts -> … (this worktree's own): 3 suites, 1 join, 1 campaign` and `(1 row joined: test
+  task/mid-opt,task/spec-memory-native by 45-task.local.ts)`.
+- `plan test --changed packages/mid/src/opt.ts` (13 demands; the joined row's `why` ends `(g.join in
+  45-task.local.ts)`), `plan test --changed apps/wasm/src/spec/main.ts --also task/spec-memory-interp`, `plan campaign
+  --seeds 100` (two campaign requests: `task/fuzz-mid` and `csmith`, 100 items each), `plan pr …` (refused, exit 2:
+  `gate: pr: the configuration loads .gate.d/45-task.local.ts, a worktree's own; …`).
+- Wrote `gate/95-task-checkpoint.ts` (`g.event.replace('checkpoint', p => ({ ...p, campaigns: 'once', campaignItems:
+  50 }))`), linked it; `plan test --changed ttmp/x.md` and `plan checkpoint --changed packages/mid/src/opt/sccp.ts
+  --suites task` (request 2: `campaign worktree/task/fuzz-mid: 1 demands, 50 items`, why `a campaign the change reaches
+  (packages/mid), once at checkpoint`).
+- A throw-away probe, `gate/46-probe.ts` (deleted after): a `g.fetch` with a `g.dataPins` pin and one without, and a
+  second `g.timing`. `plan … --toolchains /tmp/ctk034/tc.json` (`{"x64": {"node": "v24.18.0"}}`): the pinned suite's
+  fingerprint `8bcadc547b9a30ba`, the unpinned one's `c10f32dccb1f8f91?`. `plan timing` → `gate: timing: a timed run
+  needs one timing family (g.timing), and the configuration has 2`.
+- `npm run -s gate -- unlink` → `removed .gate.d/45-task.local.ts, .gate.d/46-probe.local.ts,
+  .gate.d/95-task-checkpoint.local.ts`.
+- Created the design doc with `docmgr doc add --ticket CTK-034 --doc-type design-doc --title "The user guide: outline
+  and principles"` and wrote it: `design-doc/01-the-user-guide-outline-and-principles.md`.
+
+### Why
+
+- Each task-specific capability the chapter teaches had to be shown working in the planner before it is promised.
+
+### What worked
+
+- Every example loaded and planned as expected; the outputs are in `/tmp/ctk034/plans-task.txt` and
+  `plans-task2.txt`.
+
+### What didn't work
+
+- `plan … --toolchains /tmp/ctk034/tc.json` before the file existed: `gate: ENOENT: no such file or directory, open
+  '/tmp/ctk034/tc.json'` (my mistake; wrote the file and reran).
+
+### What I learned
+
+- **A suite a `.local` file declares is reached by every change while it is linked** (`src/plan.ts:132-135`: "a family
+  … a `.local` file of this worktree touched, is reached: its definition is not main's"). With `--changed ttmp/x.md`
+  (an inert path) the plan still took the three joined demands. So a ticket's joined suites run on every `test` of the
+  worktree, which is what a task wants.
+- `--changed` accepts a path that does not exist (`packages/mid/src/opt.ts` is a directory's name); the plan said
+  `changed: packages/mid` all the same. The guide's examples use real files.
+- `--suites` filters campaign requests too (`kept(f)` in `src/plan.ts:214`): with `--suites task`, Csmith's request
+  was left out.
+- A campaign's demand has no suite: `src/verdict.ts:76-80` passes it only when every item passed, and names the first
+  three that did not (`seedN fail: …`). A seed as the item is what makes a randomized failure name its seed.
+- `--also` takes suites only (`cat.ofSuite`, `src/plan.ts:123`); a campaign runs at `pr` (`campaigns: 'once'`), at
+  `integrate`, at the `campaign` event, or at an event a ticket script changes. The guide teaches the seeded suite (a
+  lister that prints seeds) as the way to run seeds while working.
+- There is exactly one timing family (`src/plan.ts:195`): a task that needs a different timed command replaces it.
+
+### What was tricky to build
+
+- N/A.
+
+### What warrants a second pair of eyes
+
+- The chapter's advice to replace `checkpoint` in a ticket script so it runs a campaign: it is a legal configuration and
+  `pr` refuses it anyway, but it changes how much a checkpoint costs on the shared hosts. The guide pairs it with
+  `--seeds`/`campaignItems` to keep it small.
+
+### What should be done in the future
+
+- N/A.
+
+### Code review instructions
+
+- `gate/45-task.ts` and `gate/95-task-checkpoint.ts` are the scripts behind chapter 10's examples; link them with
+  `npm run gate -- link ttmp/2026/12/08/CTK-034--…` and rerun the `plan`s above.
+
+### Technical details
+
+- The design keeps §2, §3, §3.2, §3.3, §4.2, §5, §5.3 at their meanings (Step 1).

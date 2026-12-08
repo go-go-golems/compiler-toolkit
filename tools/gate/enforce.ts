@@ -143,10 +143,12 @@ export function outsideReads(missed: string[], root: string, all: string[], decl
   return [...found].sort();
 }
 
-/** what a traced job missed: every `<prefix>.<tid>` file's failed calls */
+/** what a traced job missed: every `<prefix>.<tid>` file's failed calls, each path once (a build's traces miss
+ * hundreds of thousands of paths, mostly the same include directories: no spread into push, whose arguments are on the
+ * stack) */
 export function readTraces(dir: string, base: string, cwd: string): string[] {
-  const out: string[] = [];
-  if (!existsSync(dir)) return out;
-  for (const f of readdirSync(dir)) if (f.startsWith(`${base}.`)) out.push(...missedPaths(readFileSync(join(dir, f), 'utf8'), cwd));
-  return out;
+  const out = new Set<string>();
+  if (!existsSync(dir)) return [];
+  for (const f of readdirSync(dir)) if (f.startsWith(`${base}.`)) for (const p of missedPaths(readFileSync(join(dir, f), 'utf8'), cwd)) out.add(p);
+  return [...out];
 }

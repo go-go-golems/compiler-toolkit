@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test, { after } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { haveStrace, missedPaths, outsideReads } from '../enforce.ts';
+import { haveStrace, missedPaths, outsideReads, readTraces } from '../enforce.ts';
 import { runGate } from '../gate.ts';
 import { fingerprint, globRe, matcher, resolve } from '../inputs.ts';
 import { SUITES } from '../suites.ts';
@@ -136,4 +136,18 @@ test('an enforced run: a declared read passes; a read outside the inputs fails b
   // every job carries its fingerprint, with the host's toolchain
   assert.ok(run.jobs.every(j => /^[0-9a-f]{16}$/.test(j.inputs ?? '')), JSON.stringify(run.jobs.map(j => j.inputs)));
   assert.equal(run.verdict, 'fail');
+});
+
+test("a build's traces: hundreds of thousands of failed calls, each path once (no spread onto the stack)", () => {
+  const dir = mkdtempSync(join(tmpdir(), 'gate-traces-'));
+  try {
+    const line = (i: number) => `openat(AT_FDCWD, "/s/inc${i % 50}/stdio.h", O_RDONLY) = -1 ENOENT (No such file or directory)`;
+    writeFileSync(join(dir, 't.1'), Array.from({ length: 300_000 }, (_, i) => line(i)).join('\n'));
+    writeFileSync(join(dir, 't.2'), line(7));
+    const got = readTraces(dir, 't', '/s');
+    assert.equal(got.length, 50);
+    assert.ok(got.includes('/s/inc7/stdio.h'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

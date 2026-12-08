@@ -586,6 +586,8 @@ export class Scheduler {
     r.state = state;
     r.finishedAt = now;
     this.releaseSlots(r.id);
+    // whoever waits for it gets its end (a cancelled request's wait would otherwise never return)
+    this.onReport?.(this.view(r.id));
   }
 
   private releaseSlots(request: string): void {

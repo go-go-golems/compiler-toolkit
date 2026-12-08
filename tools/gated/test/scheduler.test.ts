@@ -387,6 +387,16 @@ test('the state is data: a scheduler restored from a snapshot goes on as the old
   assert.deepEqual(copy.view(a), d.sched.view(a));
 });
 
+test('a cancelled request is reported: whoever waits for it gets its end', () => {
+  const d = new Driver();
+  const a = d.submit({ demands: [demand('one', 10)] });
+  const before = d.reports.length;
+  d.sched.cancel(a, d.now);
+  assert.equal(d.reports.length, before + 1);
+  assert.equal(d.reports.at(-1)!.id, a);
+  assert.equal(d.reports.at(-1)!.state, 'cancelled');
+});
+
 test('prune: old requests go; a job that proved evidence stays until the evidence expires', () => {
   const d = new Driver();
   d.submit({ demands: [demand('one', 10)] });

@@ -246,7 +246,12 @@ export async function runJob(dirArg: string): Promise<number> {
   if (e.error) return infra(e.error);
   let outside: string[] = [];
   if (enforced) {
-    outside = outsideReads(readTraces(enforced.trace, 't', cwd), enforced.root, enforced.all, new Set(enforced.files), enforced.links);
+    try {
+      outside = outsideReads(readTraces(enforced.trace, 't', cwd), enforced.root, enforced.all, new Set(enforced.files), enforced.links);
+    } catch (x) {
+      // what it read is unknown: no enforced end, so its items are not taken (remote.ts vet)
+      return infra(`its trace could not be read: ${(x as Error).message}`);
+    }
     rmSync(enforced.trace, { recursive: true, force: true });
     rmSync(enforced.root, { recursive: true, force: true });
     if (outside.length) say(`read outside its inputs: ${outside.join(', ')}`);

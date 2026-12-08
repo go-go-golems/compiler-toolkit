@@ -155,3 +155,10 @@ No gate friction encountered yet.
 - **What I expected:** commit the passing catch_all_ref test.
 - **Cost:** one failed attempt; test and diary remain in the worktree; retrying through the authorized Git metadata write path.
 - **Severity:** slowed
+
+## 2026-12-08 r894 request diary commit hit read-only index
+- **Command:** `git add ttmp/.../log/01-diary.md && git diff --cached --check && git commit -m "Record catch_all_ref checkpoint request"`
+- **What happened:** `fatal: Unable to create '/home/manuel/code/wesen/go-go-golems/compiler-toolkit/.git/worktrees/eh-b/index.lock': Read-only file system`.
+- **What I expected:** commit the r894 request identifier and tree.
+- **Cost:** one failed attempt; diary entry remains saved; retrying with authorized metadata write.
+- **Severity:** slowed

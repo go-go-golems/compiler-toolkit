@@ -96,3 +96,10 @@
 - **What I expected:** Docmgr would add code links to the design.
 - **Cost:** Added ticket document metadata and retried.
 - **Severity:** annoyed
+
+## 2026-12-08T06:27:35Z Directory linking rejects already linked files
+- **Command:** `npm run gate -- link ttmp/2026/12/08/CTK-032-A--wasm-exception-handling-implementation-a/gate`
+- **What happened:** `gate: .gate.d/91-eh-spec.local.ts exists already (gate unlink 91-eh-spec.local.ts first)`.
+- **What I expected:** Link the newly added numbered script while keeping the existing link.
+- **Cost:** Linked only the new file.
+- **Severity:** annoyed

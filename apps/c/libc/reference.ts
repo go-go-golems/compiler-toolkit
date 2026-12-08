@@ -72,8 +72,8 @@ export interface ClangReference {
   /**
    * clang's flags for a program's sources: the target, the sysroot, the macros ctk-c's programs get, and
    * `-mllvm -wasm-enable-sjlj`, without which wasi-libc's <setjmp.h> is an #error (its documented way in; a program
-   * that only includes it compiles to the same code, and one that calls setjmp still has no reference build: it would
-   * need libsetjmp and an engine with exception handling, which apps/wasm does not implement)
+   * that only includes it compiles to the same code. Programs that use setjmp link wasi-libc's libsetjmp,
+   * which uses the legacy exception instructions emitted by clang 18.)
    */
   cflags: string[];
   /** rust-lld's arguments after the program's objects: the start file, the library in ctk-c's archive order, builtins */
@@ -112,7 +112,7 @@ function describe(dir: string): ClangReference {
     lib,
     builtins,
     cflags: ['--target=wasm32-wasip1', `--sysroot=${sysroot}`, '-mllvm', '-wasm-enable-sjlj', ...Object.entries(PROGRAM_DEFINES).map(([k, v]) => `-D${k}=${v}`)],
-    linkArgs: [join(lib, `${START}.o`), `-L${lib}`, ...ARCHIVES.map(a => `-l${a}`), '--start-lib', ...builtins, '--end-lib'],
+    linkArgs: [join(lib, `${START}.o`), `-L${lib}`, ...ARCHIVES.map(a => `-l${a}`), '-lsetjmp', '--start-lib', ...builtins, '--end-lib'],
   };
 }
 
@@ -152,7 +152,7 @@ export async function clangReference(opts: { jobs?: number; log?: (s: string) =>
       `-DCMAKE_NM=${tool('llvm-nm')}`, `-DCMAKE_RANLIB=${tool('llvm-ranlib')}`, '-DTARGET_TRIPLE=wasm32-wasip1', '-DBUILD_SHARED=OFF', '-DBINDINGS_TARGET=OFF'], { maxBuffer: 1 << 26 });
     // the static archives and start files only (the shared and component targets download tools: never built)
     const targets = ['sysroot_inc', 'sysroot-c-static', 'sysroot-c-printscan-long-double', 'sysroot-c-printscan-no-floating-point', 'sysroot-wasi-emulated-signal-static',
-      'sysroot-wasi-emulated-mman-static', 'sysroot-wasi-emulated-process-clocks-static', 'sysroot-wasi-emulated-getpid-static', 'sysroot-startup-objects'];
+      'sysroot-wasi-emulated-mman-static', 'sysroot-wasi-emulated-process-clocks-static', 'sysroot-wasi-emulated-getpid-static', 'sysroot-startup-objects', 'sysroot-setjmp-static'];
     await run(ninja ? 'ninja' : 'make', ['-C', build, `-j${jobs}`, ...targets], { maxBuffer: 1 << 28 });
     renameSync(join(build, 'sysroot'), join(tmp, 'sysroot'));
     rmSync(src, { recursive: true, force: true });

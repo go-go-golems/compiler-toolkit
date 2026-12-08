@@ -52,7 +52,8 @@ interface TestSpec {
 }
 
 /** each workspace's own `npm test` (its type-check, then its tests in the checks modes its script runs), with
- * reporter.ts counting pass, fail and skip per `node --test` run: records `checks-off` and `checks-on` */
+ * reporter.ts counting pass, fail and skip per `node --test` run: records `checks-off` and `checks-on`. npm itself
+ * reads every workspace's package.json for the workspace list: every suite run through npm declares `npm` */
 const TESTS: TestSpec[] = [
   { ws: 'packages/toolkit', expect: { 'checks-off': at(51), 'checks-on': at(51) } },
   // CTK-015 phase 4a: the optimizer's tests (opt.test.ts) are here; phase 4b added 10, CTK-018 one
@@ -82,14 +83,15 @@ const TESTS: TestSpec[] = [
   { ws: 'packages/workbench', expect: { 'checks-off': at(10), 'checks-on': at(10) } },
   { ws: 'apps/workbench', expect: { 'checks-off': at(16), 'checks-on': at(16) }, minutes: 6, data: [WASI_LIBC, 'sqlite-3.54.1', 'doom-e257a09-freedoom-0.13.0'], inputs: { tools: NATIVE_TOOLS } },
   { ws: 'tools/bench', expect: { 'checks-off': at(4) }, inputs: { tools: NATIVE_TOOLS } },
-  // CTK-029 phase 6: 42 (refs.ts 3, roots.ts 3, enforce.ts 4, declared selection; the test that read git's ticket
-  // readers is gone); 41 in an enforced run, which skips the enforced run inside it (strace does not nest). Its
+  // CTK-029 phase 6: 43 (refs.ts 3, roots.ts 4, enforce.ts 4, declared selection; the test that read git's ticket
+  // readers is gone); 42 in an enforced run, which skips the enforced run inside it (strace does not nest). Its
   // type-check follows gate.ts's import of gated's planner (`gate plan`) into tools/gated/src
-  { ws: 'tools/gate', expect: { 'checks-off': at(41) }, minutes: 0.5, inputs: { paths: [...GATE_READS, ...WORKSPACE_PACKAGES, 'tools/gated/src/**', ...E2E] }, typecheck: { paths: ['tools/gated/package.json', 'tools/gated/src/**'] } },
+  { ws: 'tools/gate', expect: { 'checks-off': at(42) }, minutes: 0.5, inputs: { paths: [...GATE_READS, ...WORKSPACE_PACKAGES, 'tools/gated/src/**', ...E2E] }, typecheck: { paths: ['tools/gated/package.json', 'tools/gated/src/**'] } },
   // CTK-029: gated, the scheduler (its core, the simulated cluster's scenarios on the catalogue generated from this
   // file, the real-process and socket tests) and its planner (the policy table events.ts on the pull requests of
-  // 2026-12-07); 84 in a git checkout with those commits, 82 in a gate's copy (it skips the two that read git history)
-  { ws: 'tools/gated', expect: { 'checks-off': at(82) }, minutes: 0.5, inputs: { paths: [...GATE_READS, ...WORKSPACE_PACKAGES] }, typecheck: {} },
+  // 2026-12-07); phase 6 added the audit, the expiry, keying by tree or inputs, and two scenarios: 89 in a git checkout
+  // with those commits, 87 in a gate's copy (it skips the two that read git history)
+  { ws: 'tools/gated', expect: { 'checks-off': at(87) }, minutes: 0.5, inputs: { paths: [...GATE_READS, ...WORKSPACE_PACKAGES] }, typecheck: {} },
 ];
 
 const testSuites: Suite[] = TESTS.map(t => ({
@@ -104,7 +106,7 @@ const testSuites: Suite[] = TESTS.map(t => ({
   timeout: 20,
   workspaces: [t.ws],
   ...(t.data ? { data: t.data } : {}),
-  ...(t.inputs ? { inputs: t.inputs } : {}),
+  inputs: { ...t.inputs, npm: true },
   expect: t.expect,
   tiers: ['quick', ...ALL],
 }));
@@ -122,7 +124,7 @@ const typecheckSuites: Suite[] = TESTS.map(t => ({
   timeout: 10,
   workspaces: [t.ws],
   // its sources and configuration, not its documents
-  inputs: { ...(t.typecheck ?? t.inputs), own: ['**', '!**/*.md'] },
+  inputs: { ...(t.typecheck ?? t.inputs), own: ['**', '!**/*.md'], npm: true },
   expect: { ok: at(1) },
   tiers: ['quick'],
 }));
@@ -260,7 +262,7 @@ const libcTestSuite: Suite = {
   minutes: 2,
   timeout: 15,
   workspaces: ['apps/c'],
-  inputs: { own: [...C_CORE, 'corpus/**'], tools: ['node', 'cc'] },
+  inputs: { own: C_CORE, tools: ['node', 'cc'] },
   data: [WASI_LIBC, LIBC_TEST],
   expect: { native: at(120) },
   tiers: ALL,
@@ -359,7 +361,7 @@ const realworld = (roundtrip: boolean) => (name: string): Suite[] => {
       timeout: r.timeout ?? (engine === 'native' ? 20 : 150),
       workspaces: ['apps/c'],
       // ctk-c, the harness, and this project's directory: not the other projects'
-      inputs: { own: [...C_CORE, 'corpus/**', 'realworld/*.ts', `realworld/${name}/**`], tools: engine === 'native' ? ['node', 'cc', 'clang'] : ['node'] },
+      inputs: { own: [...C_CORE, 'realworld/*.ts', `realworld/${name}/**`], tools: engine === 'native' ? ['node', 'cc', 'clang'] : ['node'] },
       data: [extraction, WASI_LIBC, ...(engine === 'native' ? [COMPILER_RT] : [])],
       expect: Object.fromEntries(Object.entries(r.expect ?? {}).filter(([k]) => keys.includes(k)).map(([k, n]) => [`${name}/${k}`, at(n)])),
       failuresAllowed: "the ladder's failing runs are its known gaps (apps/c/realworld's report lists them by class): the pass counts are the gate",
@@ -391,7 +393,7 @@ const gb = (name: string, what: string, argv: string[], minutes: number, data?: 
   minutes,
   timeout: 15,
   workspaces: ['apps/gb'],
-  inputs: { own: ['**', '!**/*.md', '!docs/**'], tools: ['node', 'cc', 'make'] },
+  inputs: { own: ['**', '!**/*.md', '!docs/**'], tools: ['node', 'cc', 'make'], ...(argv[0] === 'npm' ? { npm: true } : {}) },
   ...(data ? { data } : {}),
   expect: { ok: at(1) },
   tiers: ALL,

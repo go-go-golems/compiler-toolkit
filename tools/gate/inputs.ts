@@ -11,7 +11,11 @@
 //   3. the root files every suite reads (ROOTS: npm's package.json and package-lock.json), and other paths of the tree
 //      it names in `inputs.paths` (globs from the repository's root);
 //   4. third-party data (Suite.data, Suite.specData), by its pinned sha256 (DATA_PINS: the manifests);
-//   5. toolchains (`inputs.tools`, default node), by the host's versions (agent.ts toolchain()).
+//   5. toolchains (`inputs.tools`, default node), by the host's versions (agent.ts toolchain());
+//   6. for a suite run through npm (`inputs.npm`): the workspace list. npm reads every workspace's package.json to find
+//      the workspaces; the files are in its copy, but what it depends on is the list (each workspace's directory and
+//      name, NPM): another workspace's package.json reaches it only when that changes (select.ts, changeAgainst), as
+//      roots.ts reads the root files.
 //
 // Globs: `*` is any run of characters within a path segment, `**` any number of segments; a pattern starting with `!`
 // takes paths away. A directory pattern without a glob (`src`) is the directory and everything in it.
@@ -38,6 +42,10 @@ export const LIB: Record<string, string[]> = {
   'apps/wasm': [...LIB_DEFAULT, '!bench/results/**', '!p4/**'],
 };
 
+/** a changed file that stands for "the workspace list changed" (a workspace added, removed or renamed, or a package.json
+ * that does not parse): what npm's suites read of the other workspaces' package.json (select.ts) */
+export const NPM = 'npm:workspaces';
+
 /** the tools a suite reads by default */
 export const TOOLS_DEFAULT: Tool[] = ['node'];
 
@@ -53,6 +61,9 @@ export interface Resolved {
   /** third-party data by name (`spec` for the spec suites' data) */
   data: string[];
   tools: Tool[];
+  /** run through npm: every workspace's package.json is in its copy, and the workspace list (`dir=name`, sorted) is an
+   * input (NPM) */
+  npm?: string[];
   /** why it is not run in a copy of its inputs (its selection then takes every change but ticket files) */
   unenforced?: string;
 }
@@ -118,6 +129,7 @@ export function resolve(s: Pick<Suite, 'name' | 'workspaces' | 'data' | 'specDat
     workspaces: [...seen].sort(),
     data: [...(s.specData ? ['spec'] : []), ...(s.data ?? [])],
     tools: s.inputs?.tools ?? TOOLS_DEFAULT,
+    ...(s.inputs?.npm ? { npm: ws.map(w => `${w.dir}=${w.name}`).sort() } : {}),
     ...(s.inputs?.unenforced ? { unenforced: s.inputs.unenforced } : {}),
   };
 }
@@ -126,14 +138,18 @@ const matchers = new Map<string, (p: string) => boolean>();
 /** whether a suite reads a path of the tree (an unenforced suite: every path but ticket files) */
 export function reads(r: Resolved, path: string): boolean {
   if (r.unenforced) return !path.startsWith('ttmp/');
+  if (path === NPM) return !!r.npm;
   const k = r.globs.join('\0');
   let m = matchers.get(k);
   if (!m) matchers.set(k, (m = matcher(r.globs)));
   return m(path);
 }
 
-/** the files of a tree a suite reads */
-export const filesOf = (r: Resolved, files: Iterable<string>): string[] => [...files].filter(f => reads(r, f));
+/** the files of a tree a suite's copy holds: what it reads, and for npm every workspace's package.json */
+export function filesOf(r: Resolved, files: Iterable<string>): string[] {
+  const npm = new Set((r.npm ?? []).map(x => `${x.slice(0, x.indexOf('='))}/package.json`));
+  return [...files].filter(f => reads(r, f) || npm.has(f));
+}
 
 // ------------------------------------------------------------------ data
 
@@ -187,6 +203,8 @@ export function fingerprint(r: Resolved, tree: TreeIndex, pins: Record<string, s
   const h = createHash('sha256').update('ctk-inputs/2\0');
   let unknown = false;
   for (const [path, id] of [...tree].filter(([p]) => reads(r, p)).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) h.update(`f ${path}\0${id}\0`);
+  // npm: the workspace list, not the package.json files' other contents
+  for (const w of r.npm ?? []) h.update(`n ${w}\0`);
   for (const d of [...r.data].sort()) {
     const pin = pins[d];
     if (!pin) unknown = true;

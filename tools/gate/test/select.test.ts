@@ -87,6 +87,10 @@ test('affected: ttmp/ reaches nothing; root files what roots.ts finds; other fil
   ]);
   assert.deepEqual(reached(['package.json', 'package-lock.json', '.gitignore'], roots), ['test/packages/mid', 'test/apps/c', 'realworld/zlib', 'bench', 'test/tools/gate', 'timed']);
   assert.deepEqual(reached(['.gitignore'], roots), []);
+  // npm reads every workspace's package.json for the workspace list: a suite run through npm is reached by another
+  // workspace's package.json only when the list changed (roots.ts rule 4), or when that is not known (no git)
+  const npm = suite('npm/apps/typed', ['apps/typed'], { npm: true });
+  assert.deepEqual([false, true, true].map((_, i) => reach(affected(WS, ['apps/c/package.json'], [new Map([['npm:workspaces', { dirs: [] }]]), new Map([['npm:workspaces', { all: 'renamed' }]]), new Map()][i]), npm).reached), [false, true, true]);
   const all = affected(WS, ['package-lock.json'], new Map([['package-lock.json', { all: 'node_modules/x changed' }]]));
   assert.deepEqual([all.all, all.outside], [true, ['package-lock.json (node_modules/x changed)']]);
   assert.ok(S.every(s => reach(all, s).reached));

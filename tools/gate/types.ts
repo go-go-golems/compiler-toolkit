@@ -34,6 +34,9 @@ export interface InputDecl {
   paths?: string[];
   /** toolchains its results depend on (default: node) */
   tools?: Tool[];
+  /** it runs through npm, which reads every workspace's package.json for the workspace list: the list (each
+   * workspace's directory and name) is an input, not the files' other contents (inputs.ts, NPM) */
+  npm?: boolean;
   /** why it cannot run with only its inputs: it runs in the whole tree, and every change but ticket files selects it */
   unenforced?: string;
 }

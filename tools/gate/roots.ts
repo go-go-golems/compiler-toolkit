@@ -11,6 +11,9 @@
 //   3. a .gitignore (any): the untracked files whose ignore status differs between the two versions, since that changes
 //      what a remote copy holds; they are classified as changed files themselves (usually there are none). A commit
 //      (`head`) has no untracked files: there a .gitignore reaches nothing.
+//   4. the workspace list npm reads (inputs.ts NPM): it changed when a workspace's package.json was added or removed, no
+//      longer parses, or names the workspace differently, or when the root package.json added workspaces. Reach under
+//      the key NPM: `{ all }` when it changed, `{ dirs: [] }` when it did not.
 
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -175,8 +178,22 @@ export function ignoreChanges(repo: string, base: string): string[] {
   return differ.sort();
 }
 
+/** rule 4: whether the workspace list changed, from the changed workspace package.json files (`dir/package.json`, old
+ * and new text) and the root package.json's reach */
+export function workspaceListReach(changed: { dir: string; base: string | null; head: string | null }[], root: Reach | undefined): Reach {
+  if (root && 'dirs' in root && root.dirs.length) return { all: `package.json: workspaces added (${root.dirs.join(', ')})` };
+  for (const c of changed) {
+    const b = parse(c.base);
+    const h = parse(c.head);
+    if (!b || !h) return { all: `${c.dir}/package.json ${c.base === null ? 'added' : c.head === null ? 'removed' : 'does not parse'}` };
+    if (b['name'] !== h['name']) return { all: `${c.dir}/package.json: the workspace is named ${String(h['name'])}, not ${String(b['name'])}` };
+  }
+  return { dirs: [] };
+}
+
 /** what the changed root files among `files` reach, and the paths whose ignore status changed (to classify as changes);
- * the new side is the worktree, or the commit `head` */
+ * the new side is the worktree, or the commit `head`. The key `npm:workspaces` (inputs.ts NPM) says whether the
+ * workspace list changed (rule 4) */
 export function rootReach(
   repo: string,
   base: string,
@@ -205,6 +222,8 @@ export function rootReach(
   let extra: string[] = [];
   if (files.includes('package.json')) reach.set('package.json', packageJsonReach(show('package.json'), read('package.json'), expand));
   if (files.includes('package-lock.json')) reach.set('package-lock.json', lockReach(show('package-lock.json'), read('package-lock.json'), dirs));
+  const pkgs = files.filter(f => dirs.includes(f.slice(0, -'/package.json'.length)) && f.endsWith('/package.json'));
+  reach.set('npm:workspaces', workspaceListReach(pkgs.map(f => ({ dir: f.slice(0, -'/package.json'.length), base: show(f), head: read(f) })), reach.get('package.json')));
   const ignores = files.filter(f => f === '.gitignore' || f.endsWith('/.gitignore'));
   if (ignores.length) {
     if (!head) extra = ignoreChanges(repo, base);

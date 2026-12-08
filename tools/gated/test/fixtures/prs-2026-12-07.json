@@ -80,6 +80,9 @@
   "roots": {
    "package-lock.json": {
     "all": "package-lock.json: node_modules/@esbuild/aix-ppc64 changed (not a workspace's own entry or link)"
+   },
+   "npm:workspaces": {
+    "all": "apps/workbench/package.json added"
    }
   }
  },
@@ -164,7 +167,11 @@
    "tools/gate/suites.ts"
   ],
   "ticketFiles": 39,
-  "roots": {}
+  "roots": {
+   "npm:workspaces": {
+    "dirs": []
+   }
+  }
  },
  {
   "name": "#24",
@@ -211,7 +218,11 @@
    "tools/gate/suites.ts"
   ],
   "ticketFiles": 36,
-  "roots": {}
+  "roots": {
+   "npm:workspaces": {
+    "dirs": []
+   }
+  }
  },
  {
   "name": "#25",
@@ -250,7 +261,11 @@
    "tools/gate/suites.ts"
   ],
   "ticketFiles": 13,
-  "roots": {}
+  "roots": {
+   "npm:workspaces": {
+    "dirs": []
+   }
+  }
  },
  {
   "name": "#26",
@@ -282,7 +297,11 @@
    "apps/c/test/sjlj.test.ts"
   ],
   "ticketFiles": 12,
-  "roots": {}
+  "roots": {
+   "npm:workspaces": {
+    "dirs": []
+   }
+  }
  },
  {
   "name": "#27",
@@ -323,7 +342,11 @@
    "packages/mid/test/opt.test.ts"
   ],
   "ticketFiles": 103,
-  "roots": {}
+  "roots": {
+   "npm:workspaces": {
+    "dirs": []
+   }
+  }
  },
  {
   "name": "#27 inline-a64",
@@ -345,7 +368,11 @@
    "packages/mid/test/opt.test.ts"
   ],
   "ticketFiles": 33,
-  "roots": {}
+  "roots": {
+   "npm:workspaces": {
+    "dirs": []
+   }
+  }
  },
  {
   "name": "#27 rv32-remat",
@@ -368,7 +395,11 @@
    "packages/backend/src/x64/target.ts"
   ],
   "ticketFiles": 20,
-  "roots": {}
+  "roots": {
+   "npm:workspaces": {
+    "dirs": []
+   }
+  }
  },
  {
   "name": "#27 vectorize",
@@ -384,6 +415,10 @@
    "packages/mid/src/opt/vectorize.ts"
   ],
   "ticketFiles": 46,
-  "roots": {}
+  "roots": {
+   "npm:workspaces": {
+    "dirs": []
+   }
+  }
  }
 ]

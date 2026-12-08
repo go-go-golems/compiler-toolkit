@@ -12,6 +12,8 @@
 //   - the root package.json, package-lock.json and any .gitignore: what roots.ts finds they reach (a workspace's entry:
 //     as a change to its package.json; anything else: every suite);
 //   - any other file outside the workspaces reaches the suites that declare it (tools/uu, .github … : none);
+//   - the workspace list (a workspace added, removed or renamed): every suite run through npm (inputs.ts NPM; roots.ts
+//     rule 4; without git, any workspace's package.json changes it);
 //   - quick: the type-check of every affected workspace, and the tests of the workspaces changed themselves, on the
 //     laptop; affected: every suite a change reaches, on its hosts; full: every suite but the opt-in ones.
 //
@@ -23,7 +25,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { reads, resolve } from './inputs.ts';
+import { NPM, reads, resolve } from './inputs.ts';
 import type { Resolved } from './inputs.ts';
 import { rootReach } from './roots.ts';
 import type { Reach } from './roots.ts';
@@ -107,7 +109,7 @@ export function affected(ws: Workspace[], files: string[], roots: Map<string, Re
   for (const f of files) {
     if (f.startsWith('ttmp/')) continue;
     const w = wsOf(f);
-    const r = roots.get(f);
+    const r = f === NPM ? undefined : roots.get(f);
     if (w) (f.endsWith('.md') ? docs : direct).add(w.dir);
     if (r && 'all' in r) {
       outside.push(`${f} (${r.all})`);
@@ -126,6 +128,12 @@ export function affected(ws: Workspace[], files: string[], roots: Map<string, Re
       } else outside.push(f);
     }
     out.add(f);
+  }
+  // the workspace list npm reads: roots.ts says whether it changed; without it, any workspace's package.json may have
+  const npm = roots.get(NPM);
+  if (npm ? 'all' in npm : files.some(f => ws.some(w => f === `${w.dir}/package.json`))) {
+    out.add(NPM);
+    reached.push(`the workspace list: ${npm && 'all' in npm ? npm.all : 'a workspace package.json changed (not compared without git)'}`);
   }
   return { all, files: [...out].sort(), direct, docs, outside, roots: reached, ws };
 }

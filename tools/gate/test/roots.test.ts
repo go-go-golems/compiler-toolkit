@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { after } from 'node:test';
-import { ignoreChanges, lockReach, packageJsonReach, rootReach } from '../roots.ts';
+import { ignoreChanges, lockReach, packageJsonReach, rootReach, workspaceListReach } from '../roots.ts';
 import { affected, expandWorkspaces, readWorkspaces } from '../select.ts';
 
 const tmp = mkdtempSync(join(tmpdir(), 'ctk-gate-roots-'));
@@ -104,4 +104,14 @@ test('.gitignore: a line that hides an untracked file a workspace reads selects 
   const { reach, extra } = rootReach(repo, base, ['.gitignore'], ['apps/c', 'apps/typed'], e => expandWorkspaces(repo, e));
   const a = affected(readWorkspaces(repo), ['.gitignore', ...extra], reach);
   assert.deepEqual([[...a.direct], a.all], [['apps/typed'], false]);
+});
+
+test('the workspace list npm reads: changed by a workspace added, removed, renamed or unparseable, or added to the root', () => {
+  const pkg = (name: string, version = '1.0.0') => json({ name, version });
+  assert.deepEqual(workspaceListReach([{ dir: 'apps/c', base: pkg('c'), head: pkg('c', '1.1.0') }], undefined), { dirs: [] });
+  assert.deepEqual(workspaceListReach([], { dirs: [] }), { dirs: [] });
+  assert.match((workspaceListReach([{ dir: 'apps/c', base: pkg('c'), head: pkg('c2') }], undefined) as { all: string }).all, /named c2, not c/);
+  assert.match((workspaceListReach([{ dir: 'apps/n', base: null, head: pkg('n') }], undefined) as { all: string }).all, /added/);
+  assert.match((workspaceListReach([{ dir: 'apps/c', base: pkg('c'), head: '{' }], undefined) as { all: string }).all, /does not parse/);
+  assert.match((workspaceListReach([], { dirs: ['tools/gate'] }) as { all: string }).all, /workspaces added \(tools\/gate\)/);
 });

@@ -504,3 +504,101 @@ second of the three allowed requests, built to give real output for three things
 ### Technical details
 
 - r1293: job `j1294` (test/apps/typed); tools/gate counted 184 passed, 5 skipped, against a minimum of 137.
+
+## Step 6: The second reading, and the reference pages without history
+
+I reread the draft as its only reader would, from the top, noting what a newcomer could not follow and checking each
+message the guide quotes against the source. Then I carried out the design's table for the other pages: history out
+of `cli.md`, `config-api.md`, `scheduler.md`, `dashboard.md` and the README, and the old guide's reference material
+(the runners' items, the server's state files) moved where the design said.
+
+### Prompt Context
+
+**User prompt (verbatim):** see Step 1, and the additions quoted in Steps 2–3.
+**Assistant interpretation:** Finish the overhaul: revise the guide, update the other docs, lose nothing true.
+**Inferred user intent:** One guide to read first, and reference pages that are reference, not a history.
+**Commit (code):** a59bf56 — "gate user guide: the second reading's revisions"; 143d66f — "gate docs: history out of
+the reference pages and the README; what the old guide held kept"; 5546712 — "gate user guide: the quiet-timing
+setting explained, the toy ticket's script shown, the host-lost entry completed"
+
+### What I did
+
+- Comprehension gaps found on rereading, and fixed: the toy's files were shown but not how to build one (added: the
+  workspaces' `package.json`s, `npm install`, git, a branch, `--base main`); the records' `ms` field was not explained;
+  `own` was defined loosely ("a workspace the change edits"; now: a changed file lies in one of the suite's own
+  workspaces, per `select.ts:159-163`); the seeds example used `src/rev.mjs` without showing it; §9.2's toy ticket
+  script was not shown; the supersession example used an old run's ids and a ticket branch (now the message's form,
+  from `src/remote.ts:587`).
+- Checked against the source every message the guide quotes: the policy refusals (`src/plan.ts:170,179`), the
+  config refusal (`config.ts:224`), `same inputs on` (`src/plan.ts:328`), the cancel refusal (`src/server.ts:119`),
+  the audit note (`src/scheduler.ts:542`), the fetch failure (`job.ts:207`), the no-data note (`src/remote.ts:572`), the
+  no-runner note (`src/cli.ts:343`), the progress line (`src/cli.ts:424`), `no strace here` (`src/cli.ts:291`), the
+  timing placeholders (`types.ts:199`, `src/cli.ts:339`), the sweep's 200-item pieces (`.gate.d/90-events.ts:105`),
+  bling's 10-second load sample (`src/hostd.ts:31`), the three-day log pruning (`src/hostd.ts:183`). Reproduced the two
+  Node troubleshooting entries in `/tmp`: `class A { private declare(): number … }` → `SyntaxError: Unexpected
+  identifier 'declare'`; a `.ts` module under a `package.json` without `"type"` → `[MODULE_TYPELESS_PACKAGE_JSON]
+  Warning: Module type of file:///tmp/ctk034/nodecheck/d/10-s.ts is not specified …`. Checked that `npm install` builds
+  the toy's `node_modules/a -> ../a`, `node_modules/b -> ../b` and lock file.
+- `cli.md`: dropped every ticket, PR and diary reference; `plan`'s `--requester`/`--task` defaults corrected to
+  `$USER` and `worktree` (`src/plan.ts:293-294`); `--dashboard` and `--dashboard-port` added (`src/cli.ts:17,264-273`,
+  port 8731 from `src/deploy.ts:126`); the empty fence removed; examples recaptured where I could run the command
+  (`plan`, `hosts`, `config`, `status`'s forms, r1293's verdict); `hosts`' purpose stated; the server's state files
+  added from the old guide §7.2.
+- `config-api.md`: the CTK-033 prose references dropped; "user guide §9" → "§9.2" (twice); §3.1 pointers unchanged;
+  the generated field tables and the tested §11 example unchanged.
+- `scheduler.md`: CTK and phase references dropped; `stopOnFail`, `confirmFailures` and `deadlineMs` now said to be
+  request fields that no client sets; the `phase-4c` scenario described without its date; "What is left" item 3 (the
+  deleted driver) removed.
+- `dashboard.md`: the CTK-030 design pointer dropped.
+- README: the doc map; "Who sends what" settles `timing` (a measurement, sent through `tools/bench/uu.sh` by an agent
+  or the coordinator; `test` and `checkpoint` the only events an agent sends for a verdict); the runners' items table
+  moved in from the old guide §3.2; "Native only by default" without the dated quotation, and with `--also`; History
+  dropped; the plan example recaptured.
+- `node --test test/selfcontained.test.ts test/suite-of-your-own.test.ts test/refs.test.ts` in `tools/gate`: 8 pass,
+  0 fail.
+
+### Why
+
+- The design's table (design-doc §6) assigns every piece of the old guide; the user's second addition forbids new
+  files under `tools/gate/`, so everything moved into existing pages.
+
+### What worked
+
+- Every section pointer in the guide resolves to a heading (a script compared each `§N.N` against the headings).
+
+### What didn't work
+
+- N/A.
+
+### What I learned
+
+- `plan` defaults the requester to `$USER` and the task to `worktree`, unlike the event commands; that is why every
+  plan's request line reads `request 1: test worktree`.
+
+### What was tricky to build
+
+- Moving the old guide's material without losing any: the quiet-timing calibration's conclusion is now in the guide
+  §7.5 and `scheduler.md` (its history stays in `.gate.d/01-hosts.ts`'s comment), the host-loss grace in `scheduler.md`
+  "What is left", the server's state files in `cli.md`.
+
+### What warrants a second pair of eyes
+
+- Two generated field descriptions in `config-api.md` still name CTK-029 (`memoryHeavy`, line 160; `timing`, line 290).
+  They mirror `types.ts` doc comments; changing them means changing gate code, which would change every fingerprint and
+  the gate code hash, so I left them.
+- The guide's real outputs name this branch (`ctk-034/user-guide`) and worktree, as any real request's output does.
+
+### What should be done in the future
+
+- AGENTS.md's gate section says agents send `test` and `checkpoint` "and nothing else", while `.gate.d/90-events.ts`
+  names `timing`'s sender as "an agent or the coordinator"; the README and guide now say `timing` is a measurement an
+  agent may send. AGENTS.md is the coordinator's to reconcile.
+
+### Code review instructions
+
+- `git diff 0f28126 -- tools/gate/README.md tools/gate/docs/`; the guide whole; `node --test
+  tools/gate/test/selfcontained.test.ts tools/gate/test/suite-of-your-own.test.ts`.
+
+### Technical details
+
+- The guide is 2,050 lines; reference pages: `cli.md` 457, `config-api.md` 755, `scheduler.md` 273, `dashboard.md` 127; README 145.

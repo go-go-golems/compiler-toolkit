@@ -141,7 +141,7 @@ export const OPS: Record<string, OpDesc> = {
   gget: { args: 0, attrs: { off: 'int', ty: 'str', ind: 'bool' }, cls: v => LOAD_KINDS[v.attrs.ty].cls, effect: true },
   gset: { args: 1, attrs: { off: 'int', ty: 'str', ind: 'bool' }, cls: null, effect: true },
   exnload: { args: 1, attrs: { ty: 'str', disp: 'int', base: 'str' }, cls: v => LOAD_KINDS[v.attrs.ty].cls, effect: true },
-  exnstore: { args: 2, attrs: { ty: 'str', disp: 'int', base: 'str' }, cls: null, effect: true },
+  hoststore: { args: 2, attrs: { ty: 'str', disp: 'int', base: 'str' }, cls: null, effect: true },
   ctxaddr: { args: 0, attrs: { off: 'int' }, cls: 'g' }, // the context's address + off
   // floating point
   fop: { args: 2, attrs: { w: 'int', o: 'str' }, cls: 'v' }, // add sub mul div min max copysign

@@ -12,7 +12,7 @@ import type { Layout } from '../abi.ts';
 import { allocate } from '../common/regalloc.ts';
 import { splitCriticalEdges } from '../common/edges.ts';
 import { coalesceSlots } from '../common/slots.ts';
-import { CHECKS, CTX_SYMBOL, arraySymbol, checksInLoops, cloneFn, descriptor, entryFunctions, funcSymbol, nameSymbols, spillCost, weight } from '../x64/module.ts';
+import { CHECKS, CTX_SYMBOL, arraySymbol, checksInLoops, cloneFn, descriptor, entryFunctions, funcSymbol, nameSymbols, spillCost, tailBodySymbol, tailEntries, weight } from '../x64/module.ts';
 import type { EmitOptions, FunctionStats } from '../x64/module.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
@@ -75,6 +75,7 @@ export function emitModule(m: WasmModule, mir: Module<any>, layout: Layout, opts
 
   const nIF = importCount(m, 'func');
   const fts = funcTypes(m);
+  const tails = tailEntries(m, nIF);
   const stats: FunctionStats[] = [];
   text.push('  .text', `__ctkw_text_start:`);
   const named = nameSymbols(m, !!opts.cExports, '%function', [opts.initSymbol]);
@@ -90,11 +91,14 @@ export function emitModule(m: WasmModule, mir: Module<any>, layout: Layout, opts
     const { slots } = coalesceSlots(f, alloc.slots);
     stats.push({ name: f.name, values: n, alloc, slots });
     const { pre, post } = named(i);
-    text.push(...pre, ...emitFunction(f, funcSymbol(i), slots, ctx, { pinMemsize, wide }).lines, ...post);
+    const tail = tails.has(i);
+    if (tail) text.push(...pre, ...tailEntry(i, fts[i], layout.funcObj(i)), ...post);
+    const body = emitFunction(f, tail ? tailBodySymbol(i) : funcSymbol(i), slots, ctx, { pinMemsize, wide }).lines;
+    text.push(...(tail ? body : [...pre, ...body, ...post]));
   });
 
   const exported = entryFunctions(m, nIF);
-  for (const i of [...exported].sort((a, b) => a - b)) text.push(...arrayEntry(i, fts[i]));
+  for (const i of [...exported].sort((a, b) => a - b)) text.push(...arrayEntry(i, fts[i], tails.has(i)));
   if (opts.cExports)
     for (const e of m.exports)
       if (e.kind === 'func' && e.index >= nIF && /^[A-Za-z_][A-Za-z0-9_]*$/.test(e.name) && !e.name.startsWith('__ctkw'))
@@ -125,7 +129,7 @@ const ctxLoad = (d: string, off: number): string[] => {
 };
 
 /** void entry(uint64_t *slots): arguments from the slots, results back into them (a v128 takes two slots, low first) */
-function arrayEntry(i: number, t: FuncType): string[] {
+function arrayEntry(i: number, t: FuncType, tail: boolean): string[] {
   const o: string[] = ['  .p2align 4', `${arraySymbol(i)}:`];
   const e = (s: string) => o.push(`  ${s}`);
   e('stp x29, x30, [sp, #-32]!');
@@ -167,13 +171,85 @@ function arrayEntry(i: number, t: FuncType): string[] {
     e(`str x16, [sp, #${8 * j}]`);
   });
   for (const l of loads) e(l);
-  e(`bl ${funcSymbol(i)}`);
+  e(`bl ${tail ? tailBodySymbol(i) : funcSymbol(i)}`);
   if (t.results.length === 1) e(t.results[0] === 'v128' ? 'str q0, [x19]' : clsOfType(t.results[0]) === 'v' ? 'str d0, [x19]' : 'str x0, [x19]');
   e('mov sp, x29');
   e(`ldp x19, ${MEMBASE}, [sp, #16]`);
   e('ldp x29, x30, [sp], #32');
   e('ret');
   return o;
+}
+
+/** Invert arrayEntry at an ordinary Wasm entry whose body can request a tail call. */
+function tailEntry(i: number, type: FuncType, funcOffset: number): string[] {
+  const out = ['  .p2align 4', `${funcSymbol(i)}:`];
+  const emit = (line: string) => out.push(`  ${line}`);
+  const access = (op: 'ldr' | 'str', reg: string, base: string, off: number, size = 8) => {
+    const mode = memImm(off, size);
+    if (mode === 'scaled') emit(`${op} ${reg}, [${base}, #${off}]`);
+    else if (mode === 'unscaled') emit(`${op === 'ldr' ? 'ldur' : 'stur'} ${reg}, [${base}, #${off}]`);
+    else {
+      movImm('x17', off, 64).forEach(emit);
+      emit(`add x17, ${base}, x17`);
+      emit(`${op} ${reg}, [x17]`);
+    }
+  };
+  const args = type.params.reduce((n, t) => n + wordsOf(t), 0);
+  const results = type.results.reduce((n, t) => n + wordsOf(t), 0);
+  const bytes = 16 * Math.ceil(Math.max(args, results) / 2);
+
+  emit('stp x29, x30, [sp, #-32]!');
+  emit('mov x29, sp');
+  emit('stp x19, x20, [sp, #16]');
+  if (bytes) {
+    movImm('x16', bytes, 64).forEach(emit);
+    emit('sub sp, sp, x16');
+  }
+  emit('mov x19, sp');
+  if (resultsInMemory(type)) emit(`mov x20, ${SRET}`);
+
+  let gi = 0;
+  let vi = 0;
+  let stack = 32;
+  let slot = 0;
+  for (const ty of type.params) {
+    const cls = clsOfType(ty);
+    if (cls === 'g' && gi < INT_ARGS.length) {
+      access('str', INT_ARGS[gi++], 'x19', slot);
+      slot += 8;
+    } else if (cls === 'v' && vi < FLOAT_ARGS.length) {
+      const vector = ty === 'v128';
+      access('str', `${vector ? 'q' : 'd'}${FLOAT_ARGS[vi++].slice(1)}`, 'x19', slot, vector ? 16 : 8);
+      slot += vector ? 16 : 8;
+    } else {
+      for (let w = 0; w < wordsOf(ty); w++) {
+        access('ldr', 'x16', 'x29', stack);
+        access('str', 'x16', 'x19', slot);
+        stack += 8;
+        slot += 8;
+      }
+    }
+  }
+  const sym = `${CTX_SYMBOL}+${funcOffset}`;
+  emit(`adrp x0, ${sym}`);
+  emit(`add x0, x0, :lo12:${sym}`);
+  emit('mov x1, x19');
+  emit('bl ctkw_tail_invoke');
+
+  if (resultsInMemory(type)) {
+    for (let w = 0; w < results; w++) {
+      access('ldr', 'x16', 'x19', 8 * w);
+      access('str', 'x16', 'x20', 8 * w);
+    }
+  } else if (type.results.length) {
+    const t = type.results[0];
+    emit(t === 'v128' ? 'ldr q0, [x19]' : clsOfType(t) === 'v' ? 'ldr d0, [x19]' : 'ldr x0, [x19]');
+  }
+  emit('mov sp, x29');
+  emit('ldp x19, x20, [sp, #16]');
+  emit('ldp x29, x30, [sp], #32');
+  emit('ret');
+  return out;
 }
 
 /** an AAPCS64 entry `name` for an export with register arguments and at most one result; none otherwise */

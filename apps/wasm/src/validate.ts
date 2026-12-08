@@ -291,19 +291,31 @@ class CodeValidator {
         this.popVals(this.c.results);
         this.unreachable();
         return;
+      case 'return_call':
       case 'call': {
         const t = this.func(ins.x!);
         this.popVals(t.params);
-        this.pushVals(t.results);
+        if (op.startsWith('return_')) {
+          if (!sameTypes(t.results, this.c.results)) throw invalid('type mismatch');
+          this.unreachable();
+        } else {
+          this.pushVals(t.results);
+        }
         return;
       }
+      case 'return_call_indirect':
       case 'call_indirect': {
         const tt = this.table(ins.y!);
         if (tt.elem !== 'funcref') throw invalid('type mismatch');
         const t = this.type(ins.x!);
         this.popExpect('i32');
         this.popVals(t.params);
-        this.pushVals(t.results);
+        if (op.startsWith('return_')) {
+          if (!sameTypes(t.results, this.c.results)) throw invalid('type mismatch');
+          this.unreachable();
+        } else {
+          this.pushVals(t.results);
+        }
         return;
       }
       case 'drop':

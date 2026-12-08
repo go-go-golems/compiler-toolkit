@@ -215,18 +215,91 @@ static void install(void) {
   sigaction(SIGFPE, &sa, 0);
 }
 
+// A normal entry drives a sequence of raw array entries. Each tail call returns its request through the regular
+// epilogue, so the driver invokes the replacement body after the old native activation is gone.
+typedef struct tail_request {
+  struct tail_request *outer;
+  ctkw_func *func;
+  uint64_t slots[];
+} tail_request;
+static __thread tail_request *tail_pending, *tail_active;
+
+static size_t slot_count(uint64_t n, const uint8_t *types) {
+  size_t count = 0;
+  for (uint64_t i = 0; i < n; i++) count += types[i] == CTKW_V128 ? 2 : 1;
+  return count;
+}
+
+static uint64_t *prepare_tail(ctkw_func *func) {
+  const ctkw_type *type = func->type;
+  size_t n = slot_count(type->nparams, type->params);
+  size_t results = slot_count(type->nresults, type->results);
+  if (results > n) n = results;
+  tail_request *request = calloc(1, sizeof *request + n * sizeof(uint64_t));
+  if (!request) ctkw_trap(CTKW_TRAP_ALLOCATION);
+  request->func = func;
+  tail_pending = request;
+  return request->slots;
+}
+
+uint64_t *ctkw_tail_direct(uint8_t *ctx, uint32_t func) {
+  return prepare_tail(inst_of(ctx)->funcs[func]);
+}
+
+uint64_t *ctkw_tail_indirect(uint8_t *ctx, uint32_t table, uint32_t sig, uint32_t index) {
+  ctkw_instance *in = inst_of(ctx);
+  const ctkw_table *t = in->tables[table];
+  if (index >= t->size) ctkw_trap(CTKW_TRAP_UNDEFINED_ELEMENT);
+  ctkw_func *func = (ctkw_func *)(uintptr_t)t->elems[index];
+  if (!func) ctkw_trap(CTKW_TRAP_UNINITIALIZED_ELEMENT);
+  if (func->typeid != *slot(ctx, in->mod->off_typeids + 8 * sig)) ctkw_trap(CTKW_TRAP_INDIRECT_TYPE);
+  return prepare_tail(func);
+}
+
+static void discard_tail_frames(tail_request *outer) {
+  while (tail_active != outer) {
+    tail_request *done = tail_active;
+    tail_active = done->outer;
+    free(done);
+  }
+}
+
+void ctkw_tail_invoke(ctkw_func *func, uint64_t *slots) {
+  tail_request *outer = tail_active;
+  func->array(slots);
+  while (tail_pending) {
+    tail_request *next = tail_pending;
+    tail_pending = NULL;
+    discard_tail_frames(outer);
+    next->outer = outer;
+    tail_active = next;
+    next->func->array(next->slots);
+  }
+  if (tail_active != outer) {
+    const ctkw_type *type = func->type;
+    memcpy(slots, tail_active->slots, slot_count(type->nresults, type->results) * sizeof(uint64_t));
+    discard_tail_frames(outer);
+  }
+}
+
 int ctkw_call(ctkw_func *f, uint64_t *slots) {
   install();
   sigjmp_buf jb;
   sigjmp_buf *saved = current_jmp;
   ctkw_exception *saved_exception = pending_exception;
+  tail_request *saved_tail = tail_active;
+  tail_request *saved_request = tail_pending;
+  tail_pending = NULL;
   pending_exception = NULL;
   int code = sigsetjmp(jb, 1);
   if (!code) {
     current_jmp = &jb;
-    f->array(slots);
+    ctkw_tail_invoke(f, slots);
     if (pending_exception) code = CTKW_UNCAUGHT;
   }
+  free(tail_pending);
+  tail_pending = saved_request;
+  discard_tail_frames(saved_tail);
   clear_exception(0);
   pending_exception = saved_exception;
   current_jmp = saved;

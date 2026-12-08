@@ -478,7 +478,7 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
         const k = LOAD_KINDS[a.ty];
         return memAccess(v, k.asm, k.cls === 'v' ? F(d(), 8 * k.size) : R(d(), k.w), k.size);
       }
-      case 'exnstore': {
+      case 'hoststore': {
         const k = LOAD_KINDS[a.ty];
         return memAccess(v, 'str', k.cls === 'v' ? F(x(1), 8 * k.size) : R(x(1), k.w), k.size);
       }

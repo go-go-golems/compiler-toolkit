@@ -74,6 +74,8 @@ export interface MidRuntime {
   call(func: number, args: unknown[]): unknown[];
   /** call the function at index i of the table, which must have type `sig`; traps otherwise */
   callIndirect(table: number, sig: number, i: number, args: unknown[]): unknown[];
+  tailCall?(func: number, args: unknown[]): never;
+  tailCallIndirect?(table: number, sig: number, i: number, args: unknown[]): never;
   memoryInit(data: number, d: number, s: number, n: number): void;
   dataDrop(data: number): void;
   tableInit(table: number, elem: number, d: number, s: number, n: number): void;

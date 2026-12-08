@@ -61,8 +61,8 @@ function throwingFunctions(m: WasmModule, imports: number): Set<number> {
   m.codes.forEach((code, i) => {
     const func = i + imports;
     for (const ins of code.body) {
-      if (ins.op === 'call') callers[ins.x!].push(func);
-      else if (ins.op === 'call_indirect' || ins.op === 'throw' || ins.op === 'throw_ref' || ins.op === 'rethrow') work.push(func);
+      if (ins.op === 'call' || ins.op === 'return_call') callers[ins.x!].push(func);
+      else if (ins.op === 'call_indirect' || ins.op === 'return_call_indirect' || ins.op === 'throw' || ins.op === 'throw_ref' || ins.op === 'rethrow') work.push(func);
     }
   });
   const result = new Set<number>();
@@ -78,6 +78,8 @@ function throwingFunctions(m: WasmModule, imports: number): Set<number> {
 /** Translate a decoded, validated module to mid. */
 export function translate(m: WasmModule, features: Features = WASM3, unwind = true): ModuleOf<MidIR> {
   if (!unwind && usesExceptionHandling(m)) throw new UnsupportedError('this backend does not support Wasm exception handling');
+  if (!unwind && m.codes.some(f => f.body.some(i => i.op === 'return_call' || i.op === 'return_call_indirect')))
+    throw new UnsupportedError('this backend does not support Wasm tail calls');
   const mod = Mid.module();
   const fts = funcTypes(m);
   const meta: ModuleMeta = {
@@ -108,6 +110,7 @@ function translateFunc(mod: ModuleOf<MidIR>, meta: ModuleMeta, index: number, co
   fn.meta.params = type.params;
   fn.meta.results = type.results;
   fn.meta.locals = code.locals;
+  if (code.body.some(i => i.op === 'return_call' || i.op === 'return_call_indirect')) fn.meta.noinline = true;
   return fn;
 }
 
@@ -450,6 +453,21 @@ class FuncTranslator {
         b.ret(...this.popN(this.type.results.length));
         this.setUnreachable();
         return;
+      case 'return_call': {
+        const t = this.meta.funcTypes[ins.x!];
+        b['tail.call'](...this.popN(t.params.length), { func: ins.x! });
+        b.ret(...this.type.results.map(ty => constOf(b, ty)));
+        this.setUnreachable();
+        return;
+      }
+      case 'return_call_indirect': {
+        const t = this.meta.types[ins.x!];
+        const index = this.pop();
+        b['tail.call_indirect'](...this.popN(t.params.length), index, { sig: ins.x!, table: ins.y! });
+        b.ret(...this.type.results.map(ty => constOf(b, ty)));
+        this.setUnreachable();
+        return;
+      }
       case 'call': {
         const t = this.meta.funcTypes[ins.x!];
         const args = this.popN(t.params.length);

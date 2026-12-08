@@ -24,6 +24,9 @@ import { clsOfType, resultsInMemory, wordsOf } from './select.ts';
 export const CTX_SYMBOL = '__ctkw_ctx';
 export const DESC_SYMBOL = 'ctkw_module_desc';
 export const funcSymbol = (i: number): string => `__ctkw_f${i}`;
+export const tailBodySymbol = (i: number): string => `__ctkw_tail_body${i}`;
+export const tailEntries = (m: WasmModule, nImportFuncs: number): Set<number> =>
+  new Set(m.codes.flatMap((f, j) => f.body.some(i => i.op === 'return_call' || i.op === 'return_call_indirect') ? [nImportFuncs + j] : []));
 export const arraySymbol = (i: number): string => `__ctkw_a${i}`;
 
 /**
@@ -208,6 +211,7 @@ export function emitModule(m: WasmModule, x64: Module<any>, layout: Layout, opts
 
   const nIF = importCount(m, 'func');
   const fts = funcTypes(m);
+  const tails = tailEntries(m, nIF);
   const stats: FunctionStats[] = [];
   const named = nameSymbols(m, !!opts.cExports, '@function', [opts.initSymbol]);
   text.push('  .intel_syntax noprefix', '  .text', `__ctkw_text_start:`);
@@ -224,12 +228,15 @@ export function emitModule(m: WasmModule, x64: Module<any>, layout: Layout, opts
     const { slots } = coalesceSlots(f, alloc.slots);
     stats.push({ name: f.name, values: n, alloc, slots });
     const { pre, post } = named(i);
-    text.push(...pre, ...emitFunction(f, funcSymbol(i), slots, ctx, wide ? { pinMemsize, wide } : { pinMemsize }).lines, ...post);
+    const tail = tails.has(i);
+    if (tail) text.push(...pre, ...tailEntry(i, fts[i], layout.funcObj(i)), ...post);
+    const body = emitFunction(f, tail ? tailBodySymbol(i) : funcSymbol(i), slots, ctx, wide ? { pinMemsize, wide } : { pinMemsize }).lines;
+    text.push(...(tail ? body : [...pre, ...body, ...post]));
   });
 
   // array entries of exported functions, and the C symbols
   const exported = entryFunctions(m, nIF);
-  for (const i of [...exported].sort((a, b) => a - b)) text.push(...arrayEntry(i, fts[i]));
+  for (const i of [...exported].sort((a, b) => a - b)) text.push(...arrayEntry(i, fts[i], tails.has(i)));
   if (opts.cExports)
     for (const e of m.exports)
       if (e.kind === 'func' && e.index >= nIF && /^[A-Za-z_][A-Za-z0-9_]*$/.test(e.name) && !e.name.startsWith('__ctkw'))
@@ -252,16 +259,24 @@ export function emitModule(m: WasmModule, x64: Module<any>, layout: Layout, opts
   return { asm: out.join('\n'), stats };
 }
 
-/** the defined functions that get an array entry: the exported ones and the start function */
+/** Raw array entries for host calls and potential targets of a direct or indirect tail call. */
 export function entryFunctions(m: WasmModule, nIF: number): Set<number> {
   const s = new Set<number>();
   for (const e of m.exports) if (e.kind === 'func' && e.index >= nIF) s.add(e.index);
   if (m.start !== null && m.start >= nIF) s.add(m.start);
+  for (const i of tailEntries(m, nIF)) s.add(i);
+  const scan = (body: Instr[]) => {
+    for (const i of body)
+      if ((i.op === 'ref.func' || i.op === 'return_call') && i.x! >= nIF) s.add(i.x!);
+  };
+  for (const f of m.codes) scan(f.body);
+  for (const e of m.elems) e.init.forEach(scan);
+  for (const g of m.globals) scan(g.init);
   return s;
 }
 
 /** void entry(uint64_t *slots): arguments from the slots, results back into them (a v128 takes two slots, low first) */
-function arrayEntry(i: number, t: FuncType): string[] {
+function arrayEntry(i: number, t: FuncType, tail: boolean): string[] {
   const o: string[] = ['  .p2align 4', `${arraySymbol(i)}:`];
   const e = (s: string) => o.push(`  ${s}`);
   e('push rbp');
@@ -292,7 +307,7 @@ function arrayEntry(i: number, t: FuncType): string[] {
     e(`mov QWORD PTR [rsp + ${8 * j}], rax`);
   });
   for (const l of loads.reverse()) e(l);
-  e(`call ${funcSymbol(i)}`);
+  e(`call ${tail ? tailBodySymbol(i) : funcSymbol(i)}`);
   if (t.results.length === 1)
     e(t.results[0] === 'v128' ? 'movdqu XMMWORD PTR [rbx], xmm0' : clsOfType(t.results[0]) === 'x' ? 'movsd QWORD PTR [rbx], xmm0' : 'mov QWORD PTR [rbx], rax');
   e('lea rsp, [rbp - 16]');
@@ -301,6 +316,65 @@ function arrayEntry(i: number, t: FuncType): string[] {
   e('pop rbp');
   e('ret');
   return o;
+}
+
+/** Invert arrayEntry at an ordinary Wasm entry whose body can request a tail call. */
+function tailEntry(i: number, type: FuncType, funcOffset: number): string[] {
+  const out = [`  .p2align 4`, `${funcSymbol(i)}:`];
+  const emit = (line: string) => out.push(`  ${line}`);
+  const args = type.params.reduce((n, t) => n + wordsOf(t), 0);
+  const results = type.results.reduce((n, t) => n + wordsOf(t), 0);
+  const bytes = 16 * Math.ceil(Math.max(args, results) / 2);
+
+  emit('push rbp');
+  emit('mov rbp, rsp');
+  emit('push rbx');
+  emit('push r12');
+  if (bytes) emit(`sub rsp, ${bytes}`);
+  emit('mov rbx, rsp');
+  if (resultsInMemory(type)) emit('mov r12, rdi');
+
+  let gi = resultsInMemory(type) ? 1 : 0;
+  let xi = 0;
+  let stack = 16;
+  let slot = 0;
+  for (const ty of type.params) {
+    const cls = clsOfType(ty);
+    if (cls === 'g' && gi < INT_ARGS.length) {
+      emit(`mov QWORD PTR [rbx + ${slot}], ${INT_ARGS[gi++]}`);
+      slot += 8;
+    } else if (cls === 'x' && xi < FLOAT_ARGS.length) {
+      const vector = ty === 'v128';
+      emit(`${vector ? 'movdqu XMMWORD' : 'movsd QWORD'} PTR [rbx + ${slot}], ${FLOAT_ARGS[xi++]}`);
+      slot += vector ? 16 : 8;
+    } else {
+      for (let w = 0; w < wordsOf(ty); w++) {
+        emit(`mov rax, QWORD PTR [rbp + ${stack}]`);
+        emit(`mov QWORD PTR [rbx + ${slot}], rax`);
+        stack += 8;
+        slot += 8;
+      }
+    }
+  }
+  emit(`lea rdi, [rip + ${CTX_SYMBOL} + ${funcOffset}]`);
+  emit('mov rsi, rbx');
+  emit('call ctkw_tail_invoke@PLT');
+
+  if (resultsInMemory(type)) {
+    for (let w = 0; w < results; w++) {
+      emit(`mov rax, QWORD PTR [rbx + ${8 * w}]`);
+      emit(`mov QWORD PTR [r12 + ${8 * w}], rax`);
+    }
+  } else if (type.results.length) {
+    const t = type.results[0];
+    emit(t === 'v128' ? 'movdqu xmm0, XMMWORD PTR [rbx]' : clsOfType(t) === 'x' ? 'movsd xmm0, QWORD PTR [rbx]' : 'mov rax, QWORD PTR [rbx]');
+  }
+  emit('lea rsp, [rbp - 16]');
+  emit('pop r12');
+  emit('pop rbx');
+  emit('pop rbp');
+  emit('ret');
+  return out;
 }
 
 /** a SysV entry `name` for an export with register arguments and at most one result; null when it has neither */

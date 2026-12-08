@@ -40,7 +40,7 @@ export type Imm =
   | 'memarg_lane'; // load_lane, store_lane: a memarg, then a lane index
 
 /** the proposal an opcode belongs to, if it is not Wasm 1.0 */
-export type Proposal = 'signExtension' | 'saturatingFloatToInt' | 'bulkMemory' | 'referenceTypes' | 'simd' | 'exceptionHandling';
+export type Proposal = 'signExtension' | 'saturatingFloatToInt' | 'bulkMemory' | 'referenceTypes' | 'simd' | 'exceptionHandling' | 'tailCalls';
 
 export interface OpInfo {
   name: string;
@@ -82,6 +82,8 @@ def(0x10, 'call', 'func');
 def(0x11, 'call_indirect', 'call_indirect');
 def(0x18, 'delegate', 'label', 'exceptionHandling');
 def(0x19, 'catch_all', 'none', 'exceptionHandling');
+def(0x12, 'return_call', 'func', 'tailCalls');
+def(0x13, 'return_call_indirect', 'call_indirect', 'tailCalls');
 def(0x1a, 'drop');
 def(0x1b, 'select');
 def(0x1c, 'select', 'select_t', 'referenceTypes');

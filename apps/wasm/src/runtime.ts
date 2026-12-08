@@ -176,14 +176,32 @@ export type Resolver = (module: string, name: string) => Extern | undefined;
 export const limits = { maxDepth: 100000 };
 let depth = 0;
 
+class TailCall {
+  declare readonly func: FuncInst;
+  declare readonly args: unknown[];
+  constructor(func: FuncInst, args: unknown[]) {
+    this.func = func;
+    this.args = args;
+  }
+}
+
 /** call a function with arguments in the IR's representation; returns its results as an array */
 export function invoke(f: FuncInst, args: unknown[]): unknown[] {
   if (f.host) return f.host(args);
   if (depth >= limits.maxDepth) trap('call stack exhausted');
   depth++;
   try {
-    if (f.facts) checkParamFacts(f.fnName, f.facts, args, f.instance!);
-    return f.instance!.ir.run(f.fnName, args, f.instance!) as unknown[];
+    for (;;) {
+      if (f.host) return f.host(args);
+      try {
+        if (f.facts) checkParamFacts(f.fnName, f.facts, args, f.instance!);
+        return f.instance!.ir.run(f.fnName, args, f.instance!) as unknown[];
+      } catch (e) {
+        if (!(e instanceof TailCall)) throw e;
+        f = e.func;
+        args = e.args;
+      }
+    }
   } catch (e) {
     // The JavaScript stack ran out before maxDepth did. Other RangeErrors are bugs and pass through. Reading the
     // message can overflow the stack again (a regexp test did: "Invalid regular expression: /call stack/i: Maximum
@@ -251,13 +269,22 @@ export class Instance implements MidRuntime {
     return invoke(this.funcs[func], args);
   }
   callIndirect(table: number, sig: number, i: number, args: unknown[]): unknown[] {
+    return invoke(this.indirectTarget(table, sig, i), args);
+  }
+  tailCall(func: number, args: unknown[]): never {
+    throw new TailCall(this.funcs[func], args);
+  }
+  tailCallIndirect(table: number, sig: number, i: number, args: unknown[]): never {
+    throw new TailCall(this.indirectTarget(table, sig, i), args);
+  }
+  private indirectTarget(table: number, sig: number, i: number): FuncInst {
     const t = this.tables[table];
     const k = i >>> 0;
     if (k >= t.size) trap(`undefined element ${k}`);
     const f = t.elems[k];
     if (f === null) trap(`uninitialized element ${k}`);
     if (!(f instanceof FuncInst) || !sameFuncType(f.type, this.module.types[sig])) trap('indirect call type mismatch');
-    return invoke(f as FuncInst, args);
+    return f as FuncInst;
   }
   memoryInit(data: number, d: number, s: number, n: number): void {
     const bytes = this.datas[data] ?? new Uint8Array(0);

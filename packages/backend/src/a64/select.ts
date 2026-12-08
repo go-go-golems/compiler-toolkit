@@ -515,7 +515,7 @@ export function makeSelect(ctx: SelectContext) {
   const payload = (index: number, type: string) => ({ ty: GLOBAL_KIND[type], disp: exnPayloadOffset(index), base: 'ea' });
   op('exn.new', (v, b, args) => {
     const exn = rtcall(b, 'ctkw_exn_new', [imm32(b, v.attrs.tag)], 'g');
-    args.forEach((arg, index) => b.exnstore(exn, arg, payload(index, v.args[index].type)));
+    args.forEach((arg, index) => b.hoststore(exn, arg, payload(index, v.args[index].type)));
     return exn;
   });
   op('exn.pending', (_v, b) => rtcall(b, 'ctkw_exn_pending', [], 'g'));
@@ -524,6 +524,23 @@ export function makeSelect(ctx: SelectContext) {
   op('exn.match', (v, b, [exn]) => rtcall(b, 'ctkw_exn_match', [exn, imm32(b, v.attrs.tag)], 'g'));
   op('exn.payload', (v, b, [exn]) => b.exnload(exn, payload(v.attrs.index, v.attrs.ty)));
   op('exn.propagate', () => undefined);
+  const tailArgs = (b: B, slots: V, args: V[], types: readonly ValType[]) => {
+    let disp = 0;
+    args.forEach((arg, index) => {
+      b.hoststore(slots, arg, { ty: GLOBAL_KIND[types[index]], disp, base: 'ea' });
+      disp += 8 * wordsOf(types[index]);
+    });
+  };
+  op('tail.call', (v, b, args) => {
+    const func = v.attrs.func;
+    const slots = rtcall(b, 'ctkw_tail_direct', [imm32(b, func)], 'g')!;
+    tailArgs(b, slots, args, meta.funcTypes[func].params);
+  });
+  op('tail.call_indirect', (v, b, args) => {
+    const { sig, table } = v.attrs;
+    const slots = rtcall(b, 'ctkw_tail_indirect', [imm32(b, table), imm32(b, sig), args[args.length - 1]], 'g')!;
+    tailArgs(b, slots, args.slice(0, -1), meta.types[sig].params);
+  });
   op('table.get', (v, b, [i]) => rtcall(b, 'ctkw_table_get', [imm32(b, v.attrs.table), i], 'g'));
   op('table.set', (v, b, [i, r]) => void rtcall(b, 'ctkw_table_set', [imm32(b, v.attrs.table), i, r], ''));
   op('table.size', (v, b) => rtcall(b, 'ctkw_table_size', [imm32(b, v.attrs.table)], 'g'));

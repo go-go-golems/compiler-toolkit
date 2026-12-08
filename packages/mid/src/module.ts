@@ -149,6 +149,7 @@ export interface Features {
   /** 128-bit SIMD: the v128 type and the 0xFD instructions */
   simd: boolean;
   exceptionHandling: boolean;
+  tailCalls: boolean;
 }
 export const WASM1: Features = {
   signExtension: false,
@@ -158,6 +159,7 @@ export const WASM1: Features = {
   referenceTypes: false,
   simd: false,
   exceptionHandling: false,
+  tailCalls: false,
 };
 export const WASM2: Features = {
   signExtension: true,
@@ -167,9 +169,10 @@ export const WASM2: Features = {
   referenceTypes: true,
   simd: true,
   exceptionHandling: false,
+  tailCalls: false,
 };
 /** The Wasm 3.0 features implemented by this toolkit. */
-export const WASM3: Features = { ...WASM2, exceptionHandling: true };
+export const WASM3: Features = { ...WASM2, exceptionHandling: true, tailCalls: true };
 
 /** A malformed binary (assert_malformed), an invalid module (assert_invalid), or a failed link (assert_unlinkable). */
 export class CompileError extends Error {

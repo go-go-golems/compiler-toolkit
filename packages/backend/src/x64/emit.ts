@@ -396,7 +396,7 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
         const k = LOAD_KINDS[a.ty];
         return emit(`${k.asm} ${k.cls === 'x' ? d() : R(d(), k.w)}, ${k.size} PTR [${x(0)}${plus(a.disp)}]`);
       }
-      case 'exnstore': {
+      case 'hoststore': {
         const k = LOAD_KINDS[a.ty];
         return emit(`${k.asm} ${k.size} PTR [${x(0)}${plus(a.disp)}], ${k.cls === 'x' ? x(1) : R(x(1), k.w)}`);
       }

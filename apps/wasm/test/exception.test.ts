@@ -52,6 +52,23 @@ test('exceptions unwind calls, preserve local state and can be rethrown', () => 
 });
 
 
+async function compareEngines(data: Uint8Array, commands: Command[]): Promise<void> {
+  const dir = mkdtempSync(join(tmpdir(), 'ctkw-exception-'));
+  try {
+    writeFileSync(join(dir, 'exception.wasm'), data);
+    writeFileSync(join(dir, 'exception.json'), JSON.stringify({ commands }));
+    const interp = runScript('exception', { suite: 'v2', features: WASM3, dir });
+    assert.deepEqual(interp.failures, []);
+    assert.equal(interp.passed, commands.length);
+    const host = buildHost(dir);
+    const native = await runScriptNative('exception', { suite: 'v2', features: WASM3, dir, work: dir, libDir: dir, host, verify: true });
+    assert.deepEqual(native.failures, []);
+    assert.equal(native.passed, commands.length);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 test('mixed payloads and saved exception references agree across the interpreter and native engine', async () => {
   const bytes = Array.from({ length: 16 }, (_, i) => i * 13);
   const m = decode(wasm({
@@ -110,20 +127,7 @@ test('mixed payloads and saved exception references agree across the interpreter
     call(308, 'unwrap', 'assert_return', [{ type: 'i32', value: '42' }]),
     call(309, 'null_ref', 'assert_return', [{ type: 'exnref', value: 'null' }]),
   ];
-  const dir = mkdtempSync(join(tmpdir(), 'ctkw-exception-'));
-  try {
-    writeFileSync(join(dir, 'exception.wasm'), encode(m));
-    writeFileSync(join(dir, 'exception.json'), JSON.stringify({ commands }));
-    const interp = runScript('exception', { suite: 'v2', features: WASM3, dir });
-    assert.deepEqual(interp.failures, []);
-    assert.equal(interp.passed, commands.length);
-    const host = buildHost(dir);
-    const native = await runScriptNative('exception', { suite: 'v2', features: WASM3, dir, work: dir, libDir: dir, host, verify: true });
-    assert.deepEqual(native.failures, []);
-    assert.equal(native.passed, commands.length);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  await compareEngines(encode(m), commands);
 });
 
 test('legacy catches, rethrow and delegate use the same exception edges', () => {
@@ -156,4 +160,44 @@ test('legacy catches, rethrow and delegate use the same exception edges', () => 
   for (const name of ['payload', 'delegate', 'rethrow', 'plain']) assert.deepEqual(inst.invoke(name, []), [42], name);
   const bad = wasm({ types: [[[], []]], funcs: [{ type: 0, body: [[0x09, 0]] }] });
   assert.throws(() => compile(bad), /rethrow requires a catch label/);
+});
+
+
+test('tail calls run at constant call depth and discard the replaced frame handlers', async () => {
+  const params = [...Array.from({ length: 9 }, () => 'i32' as const), ...Array.from({ length: 9 }, () => 'f64' as const)];
+  const results = ['i32', 'f64', 'v128'] as const;
+  const vec = Array.from({ length: 16 }, (_, i) => i * 11);
+  const data = wasm({
+    types: [[params, [...results]], [[], [...results]], [[], ['i32']], [['i32'], []]],
+    tags: [{ type: 3 }],
+    table: [1],
+    funcs: [
+      { type: 0, body: [
+        I.get(0), I.if(), I.get(0), I.i32(1), I['i32.sub'],
+        ...params.slice(1).map((_, i) => I.get(i + 1)), I.i32(0), [0x13, 0, 0],
+        I.end, I.get(8), I.get(17), v128const(vec),
+      ] },
+      { type: 0, body: [...params.map((_, i) => I.get(i)), [0x12, 0]] },
+      { type: 1, body: [
+        I.i32(20000), ...Array.from({ length: 8 }, (_, i) => I.i32(i + 9)),
+        ...Array.from({ length: 9 }, (_, i) => I.f64bits(i - 8.5)), I.call(0),
+      ], export: 'recurse' },
+      { type: 2, body: [I.i32(42), [0x08, 0]] },
+      { type: 2, body: [[0x1f, 0x7f, 1, 0, 0, 0], [0x12, 3], I.end], export: 'discard_handler' },
+      { type: 2, body: [[0x1f, 0x7f, 1, 0, 0, 0], I.call(4), I.end], export: 'outer_handler' },
+    ],
+  });
+  await compareEngines(data, [
+    { line: 1, type: 'module', filename: 'exception.wasm' },
+    {
+      line: 2, type: 'assert_return', action: { type: 'invoke', field: 'recurse' },
+      expected: [
+        { type: 'i32', value: '16' },
+        { type: 'f64', value: '13826050856027422720' },
+        { type: 'v128', lane_type: 'i8', value: vec.map(String) },
+      ],
+    },
+    { line: 3, type: 'assert_exception', action: { type: 'invoke', field: 'discard_handler' } },
+    { line: 4, type: 'assert_return', action: { type: 'invoke', field: 'outer_handler' }, expected: [{ type: 'i32', value: '42' }] },
+  ]);
 });

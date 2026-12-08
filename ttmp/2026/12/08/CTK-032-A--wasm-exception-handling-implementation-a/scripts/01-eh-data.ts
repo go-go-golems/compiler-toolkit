@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 
 const revision = '4be0857b2e017869ed4c1e7e834a08bdada5caf8';
 const converter = '1.264.0';
-export const dataName = `wasm-exceptions-${revision.slice(0, 12)}-wasm-tools-${converter}`;
+export const dataName = `wasm-exceptions-${revision.slice(0, 12)}-wasm-tools-${converter}-scope2`;
 const upstream = {
   tag: '5a81ade592600c64ccadd7b43725222cb717f9d4d0e07034cc96993146635914',
   throw: 'a0deb9073850b6b3fe2b6e8928fdf32a83a2d00b3e77744c9a81b10aa30f3bf8',
@@ -27,14 +27,13 @@ function fetchPinned(url: string, path: string, sha256: string): Buffer {
   return bytes;
 }
 
-// Preserve source line numbers. These suites exercise EH without the tail-call, typed function-reference,
+// Preserve source line numbers. These suites exercise EH without the typed function-reference
 // or recursive/subtyped tag-type proposals. Ranges are against the exact source hashes above.
 function scope(name: string, text: string): string {
   const lines = text.split('\n');
   if (name === 'tag') return lines.slice(0, 27).join('\n') + '\n';
   if (name === 'try_table') {
-    for (const [first, last] of [[235, 252], [417, 418], [511, 586]])
-      lines.fill('', first - 1, last);
+    lines.fill('', 510, 586);
   }
   return lines.join('\n');
 }

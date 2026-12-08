@@ -643,6 +643,21 @@ export const Mid = tk
       return eh ? catchingCall(ctx, () => ctx.callIndirect(table, sig, index, params)) : callResult(ctx.callIndirect(table, sig, index, params));
     },
   })
+  .op('tail.call', {
+    args: '*',
+    attrs: { func: 'int' },
+    effect: 'call',
+    result: false,
+    eval: (args, { func }, ctx: MidRuntime) => ctx.tailCall!(func, args),
+  })
+  .op('tail.call_indirect', {
+    args: '*',
+    attrs: { sig: 'int', table: 'int' },
+    effect: 'call',
+    result: false,
+    eval: (args, { sig, table }, ctx: MidRuntime) =>
+      ctx.tailCallIndirect!(table, sig, args[args.length - 1], args.slice(0, -1)),
+  })
   .op('proj', { args: 1, attrs: { index: 'int', ty: 'str' }, type: (v: AnyValue) => v.attrs.ty, eval: ([t], { index }) => t[index] })
   // mem.check(p): traps with "out of bounds memory access" unless the `bytes` bytes at the effective address
   // u32(p) + offset (computed in 64 bits, as an access computes it) are inside linear memory 0; else does nothing.

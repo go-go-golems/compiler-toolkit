@@ -66,7 +66,9 @@ export function translate(m: WasmModule, features: Features = WASM2): ModuleOf<M
     tags: tagTypes(m),
   };
   Object.assign(mod.meta, meta);
-  const mu = mayUnwindSet(m);
+  // the pending-exception checks exist only in a module compiled with exception handling: without the feature no
+  // exception can be pending, and the other backends (RV32) and the Wasm backend see no eh ops at all
+  const mu = features.exceptions ? mayUnwindSet(m) : new Array<boolean>(fts.length).fill(false);
   m.codes.forEach((code, i) => translateFunc(mod, meta, meta.imports + i, code, features, mu));
   return mod;
 }
@@ -137,8 +139,10 @@ class FuncTranslator {
   declare dead: number;
   /** the locals as SSA variables, numbered as Wasm numbers them */
   declare ssa: SsaBuilder;
-  /** the function indices whose frames an exception may unwind (imports first); undefined: no EH anywhere */
+  /** the function indices whose frames an exception may unwind (imports first); empty: no EH anywhere */
   declare mu: boolean[];
+  /** whether this module uses exception handling: only then are there checks and dispatch blocks */
+  declare eh: boolean;
   /** the block an unwinding out of the function returns from: made when first needed */
   declare unwind: Block | null;
 
@@ -154,6 +158,7 @@ class FuncTranslator {
     this.reachable = true;
     this.dead = 0;
     this.mu = mu ?? [];
+    this.eh = features.exceptions;
     this.unwind = null;
     this.ssa = new SsaBuilder(b, [...type.params, ...code.locals]);
     params.forEach((p, i) => this.ssa.writeVar(i, this.ssa.entry, p));
@@ -487,7 +492,7 @@ class FuncTranslator {
         const t = this.meta.funcTypes[ins.x!];
         const args = this.popN(t.params.length);
         this.results(b.call(...args, { func: ins.x!, ty: t.results.join(',') }), t.results);
-        if (this.mu[ins.x!]) this.unwindCheck();
+        if (this.eh && this.mu[ins.x!]) this.unwindCheck();
         return;
       }
       case 'call_indirect': {
@@ -495,7 +500,7 @@ class FuncTranslator {
         const i = this.pop();
         const args = this.popN(t.params.length);
         this.results(b.call_indirect(...args, i, { sig: ins.x!, table: ins.y!, ty: t.results.join(',') }), t.results);
-        this.unwindCheck(); // the callee is unknown: it may unwind
+        if (this.eh) this.unwindCheck(); // the callee is unknown: it may unwind
         return;
       }
       case 'throw': {

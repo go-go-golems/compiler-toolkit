@@ -314,6 +314,8 @@ void ctkw_eh_payload(uint64_t *out, uint8_t *ctx, uint64_t e) {
 void ctkw_eh_clear(void) { eh_pending = 0; }
 ctkw_exn *ctkw_eh_last(void) { return eh_last; }
 
+uint64_t ctkw_eh_payload1(uint8_t *ctx, uint64_t e) { return exn_of(e)->v[0]; }
+
 // ------------------------------------------------------------------ instantiation
 static uint64_t eval_const(ctkw_instance *in, ctkw_const c) {
   switch (c.op) {

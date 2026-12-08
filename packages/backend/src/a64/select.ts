@@ -527,6 +527,24 @@ export function makeSelect(ctx: SelectContext) {
     return b.ctxaddr({ off: layout.funcObj(f) });
   });
 
+  // ------------------------------------------------------------------ exception handling
+  // One pending-exception slot per thread (runtime.c): see x64/select.ts, which has the same cases.
+  op('eh.new', (v, b) => rtcall(b, 'ctkw_eh_new', [imm32(b, v.attrs.tag)], 'g'));
+  op('eh.store', (v, b, [e, x]) => void rtcall(b, 'ctkw_eh_store', [e, imm32(b, v.attrs.index), x], ''));
+  op('eh.throw_ref', (v, b, [e]) => rtcall(b, 'ctkw_eh_throw_ref', [e], 'g'));
+  op('eh.check', (v, b) => rtcall(b, 'ctkw_eh_check', [], 'g'));
+  op('eh.current', (v, b) => rtcall(b, 'ctkw_eh_current', [], 'g'));
+  op('eh.tag', (v, b) => rtcall(b, 'ctkw_eh_tag', [imm32(b, v.attrs.tag)], 'g'));
+  op('eh.tag_of', (v, b, [e]) => rtcall(b, 'ctkw_eh_tag_of', [e], 'g'));
+  op('eh.clear', (v, b) => void rtcall(b, 'ctkw_eh_clear', [], ''));
+  op('eh.payload', (v, b, [e]) => {
+    const tys = (v.attrs.ty as string).split(',');
+    if (tys.length === 1) return rtcall(b, 'ctkw_eh_payload1', [e], 'g');
+    // several words: the runtime writes them into the call's results area, which the proj ops read
+    const regs = [b.resaddr({ n: resultWords(tys) }), b.ctxaddr({ off: 0 }), e].map((x, i) => fixed(b, x, INT_ARGS[i]));
+    return b.rtcall(...regs, { func: 'ctkw_eh_payload', res: 'm' });
+  });
+
   // ------------------------------------------------------------------ SIMD (a64/simd.ts has the code of each instruction)
   const vop = (b: B, simd: string, args: V[], at: Record<string, unknown> = {}): V => {
     simdRule(simd);

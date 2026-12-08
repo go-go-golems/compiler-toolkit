@@ -11,7 +11,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
-import { Mid, BINARY, Trap, UNARY, f32bits, f64bits, isNaN32, isNaN64, SIGS, CHECK_OPT_OPS, MID_ONLY_OPS } from '@go-go-golems/ctk-mid';
+import { Mid, BINARY, Trap, UNARY, f32bits, f64bits, isNaN32, isNaN64, SIGS, CHECK_OPT_OPS, MID_ONLY_OPS, EH_OPS } from '@go-go-golems/ctk-mid';
 import type { FuncType, ValType } from '@go-go-golems/ctk-mid';
 import { LegalModule } from '../src/rv32/engine.ts';
 import { LEGAL_OPS, legalize, WasmRv32, I64_CASES, V128_CASES, F64_CASES, BIT_FIXES, DIV_FIXES, F32_FIXES, HELPERS } from '@go-go-golems/ctk-backend/rv32';
@@ -178,6 +178,7 @@ test('every op of wasm-rv32 is legal, or legalized by a pass', () => {
     ...Object.keys(V128_CASES),
     // mid's own ops (pointers, symbols, frames): legalizeMid removes them before the RV32 pipeline starts
     ...MID_ONLY_OPS,
+    ...EH_OPS,
   ]);
   const forgotten = WasmRv32.opNames.filter(n => !LEGAL_OPS.has(n) && !replaced.has(n));
   assert.deepEqual(forgotten, []);

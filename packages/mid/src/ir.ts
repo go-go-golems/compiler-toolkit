@@ -520,6 +520,12 @@ export const MID_ONLY_OPS: ReadonlySet<string> = new Set([
   'ptr.add', 'ptr.fromint', 'ptr.toint', 'global.addr', 'func.addr', 'frame.enter', 'stack.slot', 'frame.leave',
 ]);
 
+/** the exception-handling ops: a target without them (RV32, the Wasm backend) refuses a module that uses them, and
+ * a module compiled without features.exceptions has none */
+export const EH_OPS: ReadonlySet<string> = new Set([
+  'eh.new', 'eh.store', 'eh.throw_ref', 'eh.check', 'eh.current', 'eh.tag', 'eh.tag_of', 'eh.payload', 'eh.clear',
+]);
+
 /**
  * Exception handling (the final proposal), as mid ops over a pending-exception slot of the runtime (apps/wasm's
  * Instance and, in the native runtime, a thread-local of runtime.c; one per engine process, so a throw in an imported

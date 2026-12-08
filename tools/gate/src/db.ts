@@ -301,7 +301,10 @@ export class Recorder {
   private seen = new Map<string, string>();
   /** the last waiting reason recorded of each queued job */
   private reasons = new Map<string, string>();
+  /** rows that arrived between saves (items, samples, load): written by the next save, or within a second by flush,
+   * whichever comes first, so an idle server keeps nothing unwritten for long */
   private queue: (() => void)[] = [];
+  private flushTimer: ReturnType<typeof setTimeout> | null = null;
   /** time spent writing, for the server's log */
   spentMs = 0;
   writes = 0;
@@ -355,7 +358,7 @@ export class Recorder {
   sync(sched: Scheduler, held: (job: string) => number[] | undefined, now: number): void {
     this.guard('sync', w =>
       w.tx(() => {
-        for (const fn of this.queue.splice(0)) fn();
+        this.drain();
         for (const r of sched.requests.values()) {
           const sig = `${r.state}|${r.firstStartAt}|${r.finishedAt}|${r.verdict}|${r.supersededBy ?? ''}`;
           const k = `r:${r.id}`;
@@ -385,14 +388,35 @@ export class Recorder {
     );
   }
 
+  private enqueue(fn: () => void): void {
+    if (!this.w) return;
+    this.queue.push(fn);
+    if (!this.flushTimer) {
+      this.flushTimer = setTimeout(() => this.flush(), 1_000);
+      this.flushTimer.unref?.();
+    }
+  }
+
+  /** the queued rows, in one transaction (a save does the same before its own rows) */
+  flush(): void {
+    if (this.flushTimer) clearTimeout(this.flushTimer);
+    this.flushTimer = null;
+    if (!this.queue.length) return;
+    this.guard('flush', w => w.tx(() => this.drain()));
+  }
+
+  private drain(): void {
+    for (const fn of this.queue.splice(0)) fn();
+  }
+
   /** a finished item's line, as it arrived */
   item(job: string, rec: Record<string, unknown>, at: number): void {
-    this.queue.push(() => this.w?.put(itemRow(this.server, job, rec, at), 'ignore'));
+    this.enqueue(() => this.w?.put(itemRow(this.server, job, rec, at), 'ignore'));
   }
 
   /** samples of a running job's usage (hostd's `usage` event) */
   usage(job: string, samples: Usage['samples']): void {
-    this.queue.push(() => {
+    this.enqueue(() => {
       for (const s of sampleRows(this.server, job, samples)) this.w?.put(s, 'ignore');
     });
   }
@@ -401,7 +425,7 @@ export class Recorder {
   end(j: Job, e: EndFacts, held: number[] | undefined): void {
     this.guard('end', w =>
       w.tx(() => {
-        for (const fn of this.queue.splice(0)) fn();
+        this.drain();
         w.put(jobRow(this.server, j, held), 'upsert');
         const u = endUpdate(this.server, j.id, e);
         if (u.values.length > 2) w.exec(u.sql, u.values);
@@ -413,10 +437,11 @@ export class Recorder {
   /** a host's load sample, with the cores its running jobs were given and how many ran, and its busy CPUs since the
    * last sample (/proc/stat: all of them, and the gate's) */
   load(host: string, at: number, load: number[], nproc: number, allotted: number, running: number, cpu?: { busy?: number; busyGate?: number; gateCpus?: number; slots?: number }): void {
-    this.queue.push(() => this.w?.put(row('host_samples', { server: this.server, host, at, load1: load[0], load5: load[1], load15: load[2], nproc, allotted, running, busy: cpu?.busy, busy_gate: cpu?.busyGate, gate_cpus: cpu?.gateCpus, slots: cpu?.slots }), 'ignore'));
+    this.enqueue(() => this.w?.put(row('host_samples', { server: this.server, host, at, load1: load[0], load5: load[1], load15: load[2], nproc, allotted, running, busy: cpu?.busy, busy_gate: cpu?.busyGate, gate_cpus: cpu?.gateCpus, slots: cpu?.slots }), 'ignore'));
   }
 
   close(): void {
+    this.flush();
     try {
       this.w?.db.close();
     } catch {

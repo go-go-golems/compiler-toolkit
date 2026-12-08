@@ -243,3 +243,19 @@ test('usage: the host\'s busy CPUs between two readings of /proc/stat, all and t
   assert.deepEqual(cpuList('5,21'), [5, 21]);
   if (process.platform === 'linux') assert.ok(readCpuTimes().size > 0);
 });
+
+test('db: an idle server writes what arrives within a second, with no save to carry it', async () => {
+  const dbFile = join(tmp, 'idle.db');
+  const remote = new Remote({ hosts: [{ spec: { name: 'here', arch: 'x64', cores: 2 }, cpus: ['0', '1'] }], state: join(tmp, 'idle'), enforce: false, lostAfterMs: 60_000, db: dbFile });
+  remote.attach('here', { send: () => {}, close: () => {} });
+  remote.event('here', { ev: 'hello', jobs: [], nproc: 2 });
+  try {
+    await new Promise(r => setTimeout(r, 1_200)); // the hello's own save has passed
+    const before = one(dbFile, 'SELECT count(*) FROM host_samples') as number;
+    // nothing is submitted, so nothing saves: the load sample must reach the file by itself
+    remote.event('here', { ev: 'load', load: [0.1, 0.1, 0.1], nproc: 2, at: Date.now(), busy: 0.2, busyGate: 0.1, gateCpus: 2, slots: 2 });
+    await until('the sample written', () => one(dbFile, 'SELECT count(*) FROM host_samples') === before + 1, () => '', 5_000);
+  } finally {
+    await remote.close();
+  }
+});

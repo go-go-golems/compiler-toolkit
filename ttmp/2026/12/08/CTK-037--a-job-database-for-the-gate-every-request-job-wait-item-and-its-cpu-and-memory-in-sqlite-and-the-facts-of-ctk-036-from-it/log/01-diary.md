@@ -188,3 +188,16 @@ jobs used 34 % of the threads they were given (138.6 of 413.7 thread-minutes). E
 whether given 4 or 8. The host's /proc/stat agrees: 24–29 % of the gate threads busy against 62–83 % of slots given,
 and the jobs account for 97 % of the busy time. Peak RSS is 2.4–3.3 GiB a real-world job. Written into the design doc
 §9.6, with the two options (one slot for single-threaded suites, or parallel runners) left to a decision.
+
+## 7. A recorder that wrote nothing while the gate was idle
+
+The Claude session crashed after §6 (the user: "we crashed btw"). The server on uu kept running. Afterwards,
+`db "SELECT count(*), max(at) FROM host_samples"` gave a newest sample 1,299 s old, while `hosts` said both executors
+had sampled 8 s before. The cause was mine: the recorder queued items, CPU samples and load samples and wrote them only
+in `sync()`, at the driver's save. The driver saves only after a pump, and a pump needs activity. After the last
+request ended (about 22:44 UTC) the samples piled up in memory; a crash of the server would have lost them.
+
+Fix: `Recorder.enqueue` arms a one-second timer at the first queued row, and `flush()` writes the queue in one
+transaction. A save still drains it first, and `close()` flushes. The new test sends a load sample to an idle `Remote`
+and waits for the row without calling `save()`. Against the previous db.ts it fails (`✖ … (6229 ms)`); with the fix it
+passes. `npm test`: 228 of 228.

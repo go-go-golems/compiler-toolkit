@@ -257,3 +257,69 @@ command. Built as design §4 says.
 
 ### Remaining requirements and next action
 - Item 4 (superseded requests).
+
+## Step 5: Item 4 — a superseded request is SUPERSEDED, never FAIL
+
+The scheduler records who superseded a request; `status`, `wait`, `explain` and `ledger` now say `SUPERSEDED by rN`
+with the counts when it ended, count the items it never ran as not run (not passed, not pending), and never print FAIL
+for it. Built as design §5 says, with `statusLines` and `verdictLines` taken out of `main` and `waitFor` so the text is
+testable without a server.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Item 4: design §5, including the brief's "Check `wait` and `ledger` for the same mistake".
+**Inferred user intent:** A superseded request reads as what it is, so nobody chases a failure that did not happen.
+**Commit (code):** 0dc9162 — "gate: a superseded request is SUPERSEDED, never FAIL, in status, wait, explain and ledger
+(CTK-035 item 4)". Item 3's code commit (Step 4) is bdf441f.
+
+### What I did
+- `src/scheduler.ts`: `RequestState.supersededBy`, set where `submit` supersedes; `view` returns it (or finds the
+  successor by its `supersedes`); `explain` on an ended request counts passes by outcome and names the successor;
+  `ledger` gives an ended request's items without an outcome `not-run` with note `superseded by rN` / `the request was
+  cancelled`.
+- `src/types.ts`: `RequestView.supersededBy`. `src/render.ts`: the head `SUPERSEDED by rN after …` / `CANCELLED after
+  …`, `notRun(v)`, `N not run (superseded)`.
+- `src/cli.ts`: `statusLines` (PASS/FAIL only for `done`), `verdictLines` (the superseded/cancelled branch; `waitFor`
+  calls it).
+- Tests: `scheduler.test.ts` (successor, explain, ledger, render, cancelled), `cli.test.ts` (statusLines, verdictLines),
+  `toy.test.ts` (the real `status`, `wait`, `ledger` against a socket server).
+- `docs/cli.md`: `wait`, `status`, `explain`, `ledger`.
+
+### Why
+- Design §5.4: exit 1 at `wait` (the request proves nothing about its tree), with a word that is not FAIL.
+
+### What worked
+- `node --test --test-name-pattern="CTK-035 item 4" test/scheduler.test.ts test/cli.test.ts test/toy.test.ts` → pass 3;
+  `npm test` → `ℹ tests 201 ℹ pass 201 ℹ fail 0`.
+
+### What didn't work
+- With `src/scheduler.ts src/types.ts src/render.ts src/cli.ts` stashed: the scheduler test → `actual: [ 'superseded',
+  undefined, null ]`, `expected: [ 'superseded', 'r4', null ]`; the cli test fails only because `statusLines` is not
+  exported yet, which shows nothing about behaviour, so I added the toy test. Without the fix it reproduces the
+  coordinator's observation exactly: `actual: "FAIL  checkpoint t on T (r1)\n  0 items run\n  (by its suites'
+  expectations; the scheduler's item verdict is null)\n  (judged by the expectations it was submitted with; this
+  checkout is tree 459bf8d0f7e59b93)\n"`. Popped; all pass.
+- A first `docs/cli.md` edit script stopped at an assertion (`AssertionError: status`): the status paragraph's line
+  breaks were not where I assumed; re-read the lines and redid the four replacements.
+
+### What I learned
+- `RequestView.items.pending` is 0 for a superseded request, so anything computed as `total - pending` treats its
+  never-run items as having outcomes; `notRun` is `total - cached - shared - run - deferred - pending`.
+
+### What was tricky to build
+- `wait` for a superseded request that had a failure before it ended: the full ledger would also list its never-run
+  items (one folded line per demand); `verdictLines` passes only the lines that have an outcome (`via`) under `before it
+  ended:`.
+
+### What warrants a second pair of eyes
+- `wait` keeps exit 1 for a superseded request (design §5.4).
+
+### What should be done in the future
+- N/A.
+
+### Code review instructions
+- `git show 0dc9162`; `node --test --test-name-pattern="CTK-035 item 4" test/*.test.ts` in `tools/gate`.
+
+### Technical details
+- `wait`'s text: `SUPERSEDED by r1221  checkpoint ctk-032/g (r1174) on tree T after 8:08: 3310 items, 1 run, 0 shared,
+  0 already proven, 3309 not run` / `  its verdict is r1221's: npm run gate -- wait r1221`.

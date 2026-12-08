@@ -1,6 +1,6 @@
-# gate improvements from the CTK-031 experiment: branch fetches that run, gate log, visible supersession, ticket-script docs, …
+# Wasm exception handling: tags, try_table, throw, throw_ref and exnref in the decoder, the interpreter and the native backends
 
-This is the document workspace for ticket CTK-033.
+This is the document workspace for ticket CTK-032.
 
 ## Structure
 
@@ -16,6 +16,6 @@ This is the document workspace for ticket CTK-033.
 
 Use docmgr commands to manage this workspace:
 
-- Add documents: `docmgr doc add --ticket CTK-033 --doc-type design-doc --title "My Design"`
-- Import sources: `docmgr import file --ticket CTK-033 --file /path/to/doc.md`
-- Update metadata: `docmgr meta update --ticket CTK-033 --field Status --value review`
+- Add documents: `docmgr doc add --ticket CTK-032 --doc-type design-doc --title "My Design"`
+- Import sources: `docmgr import file --ticket CTK-032 --file /path/to/doc.md`
+- Update metadata: `docmgr meta update --ticket CTK-032 --field Status --value review`

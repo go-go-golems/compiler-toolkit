@@ -139,7 +139,35 @@ host's whole gate CPU list (`h.cores.all`; uu's CPUs 0–11 and 16–27, the tim
 kernel's load balancer, which prefers idle cores to SMT siblings, spreads the threads. The driver still takes nominal
 slots with `Cores.take` for the dashboard's lanes and the database's `held`; they no longer restrict the job.
 
-### 3.6 The policy
+### 3.6 Quiet timing follows the measurement, not the timed job
+
+The user, after r1526's memory-heavy jobs waited for j1539, a timed run of CTK-039 that kept one core busy: "so it's
+blocking everything but just using one core, why is that, and why is it expected?", then "yes" to keeping the
+memory-heavy exclusion to the measurement.
+
+A timed job (`bench/timed`, `.gate.d/50-campaigns.ts`) runs two phases. It first builds the benchmarks with `bench.ts
+build`, one at a time, on one gate core: about 6 minutes per run (CTK-036 §8.1). Then `tools/uu/timed.sh` takes uu's
+timing lock (`~/ctk-uu/.timing.lock`, flock), waits at least 2 s for the reserved CPUs to be idle, and measures on CPU 15.
+The quiet rule (`quietCores`, no memory-heavy job, preemptible work above the cap stopped) held for the whole job, so the
+build phase, in which nothing is timed, kept memory-heavy work off uu too.
+
+The lock marks the measurement exactly: `timed.sh` takes it after the build and holds it until it exits. The executor
+reads `/proc/locks` every second (it does not touch the lock: `timed.sh` tries `flock -n` first and would print a wait)
+and reports a change at once (`{ev: 'timing', held}`, and `timingLock` in every load sample). The scheduler then
+distinguishes:
+
+| phase of the host's timed job | what the quiet rule does |
+|---|---|
+| building (the executor reports the lock free) | preemptible work runs as usual, memory-heavy included; a memory-heavy job that is **not** preemptible (`test`, `checkpoint`) does not start, since it could not be stopped when the measurement begins |
+| measuring (lock held), or an executor that does not report the lock | today's rule: at most `quietCores` of other work, no memory-heavy job starts, running preemptible memory-heavy work and preemptible work above the cap are stopped |
+| waiting to start | the timed job waits only for what could not be stopped later: non-preemptible memory-heavy jobs and non-preemptible work above the cap |
+
+The guarantee is unchanged: no memory-heavy job runs beside a measurement. What changes is that preemptible memory-heavy
+work (`pr`, `integrate`, `sweep`, `campaign`) uses the build phase; at the measurement's start it is stopped like any
+preemption (finished items kept, a new job continues them). Whether the exclusion is needed at all is CTK-036's D6
+(the calibration of CTK-029 found torture beside a timed run within uu's drift); this change does not decide it.
+
+### 3.7 The policy
 
 ```ts
 overcommit: { enabled: true, margin: 1.1, minCharge: 0.25, window: 5, memShare: 0.8, memReserveKb: 4 GiB,
@@ -196,3 +224,4 @@ A family whose run time grows more than its requests' waits shrink is the findin
 4. Driver: the use table from the database and job ends; host signals; floating CPUs.
 5. Display: `explain`, dashboard, `hosts`; `docs/` (scheduler, user guide, db.md).
 6. Tests for each; deploy; measure (§6) into this ticket.
+7. Quiet timing by phase (§3.6): the executor's lock watch, `setMeasuring`, the building/measuring rules, tests.

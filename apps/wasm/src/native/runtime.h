@@ -173,5 +173,7 @@ typedef void (*ctkw_tail_adapter)(uint64_t *slots, const ctkw_func *func);
 uint64_t *ctkw_tail_direct(uint8_t *ctx, uint32_t func, ctkw_tail_adapter adapter);
 uint64_t *ctkw_tail_indirect(uint8_t *ctx, uint32_t table, uint32_t sig, uint32_t index, ctkw_tail_adapter adapter);
 void ctkw_tail_invoke(ctkw_func *func, uint64_t *slots);
+/** this thread's retained exception records (references compiled code may hold) now, and at most so far */
+void ctkw_exn_stats(uint64_t *retained, uint64_t *peak);
 
 #endif

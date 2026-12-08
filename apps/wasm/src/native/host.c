@@ -3,10 +3,11 @@
 // Names are 'x' and their bytes in hex (they may hold any bytes, or none); values are u64 bit patterns in hex, a v128
 // one token of 32 hex digits (byte 15 first: the 128-bit little-endian number).
 //
-//   instantiate <id> <path.so>          → ok | link <msg> | trap <code> <msg> | error <msg>
+//   instantiate <id> <path.so>          → ok | link <msg> | trap <code> <msg> | exception | error <msg>
 //   register <id> <hexname>             → ok
-//   invoke <id> <hexfield> <bits>…      → ok <bits>… | trap <code> <msg> | error <msg>
+//   invoke <id> <hexfield> <bits>…      → ok <bits>… | trap <code> <msg> | exception | error <msg>
 //   get <id> <hexfield>                 → ok <bits> | error <msg>
+//   exnstats                            → ok <retained> <peak>: the runtime's retained exception records (tests)
 //
 // A crash of the host (a fault outside compiled code) ends the script: the commands not answered fail.
 
@@ -222,7 +223,11 @@ int main(void) {
   while (fgets(line, sizeof line, stdin)) {
     char cmd[32], a[4096];
     int id, off = 0;
-    if (sscanf(line, "%31s %d %4095s %n", cmd, &id, a, &off) < 3 || id < 0 || id >= MAX_INST) {
+    if (!strcmp(line, "exnstats\n")) {
+      uint64_t retained, peak;
+      ctkw_exn_stats(&retained, &peak);
+      printf("ok %llu %llu\n", (unsigned long long)retained, (unsigned long long)peak);
+    } else if (sscanf(line, "%31s %d %4095s %n", cmd, &id, a, &off) < 3 || id < 0 || id >= MAX_INST) {
       printf("error bad command\n");
     } else if (!strcmp(cmd, "instantiate"))
       instantiate(id, a);

@@ -45,7 +45,25 @@ const char *ctkw_trap_message(int code) {
 
 static __thread sigjmp_buf *current_jmp;
 
-// The backends access the payload directly. Every field has a 16-byte slot, including all v128 bits.
+// ------------------------------------------------------------------ exceptions
+// An exception is a heap record: its tag, then its payload, one 16-byte slot per field (a v128 fills one), which the
+// backends read and write directly (packages/backend's exnPayloadOffset). Most records live only while pending: a throw
+// makes one, a catch by value reads its payload and frees it, an uncaught one is freed when ctkw_call returns. A catch
+// that keeps a reference (catch_ref, catch_all_ref, a legacy catch whose arm can rethrow) hands the record to compiled
+// code, which may keep it anywhere: in a local, a global, a table, another exception's payload. Such a record is
+// *retained* (on the thread's retained list) until a collection finds it unreachable.
+//
+// A collection marks from the roots and frees the unmarked retained records. The roots are the globals, tables and
+// element segments of every instance, the records returned to the host (kept for the process lifetime: the host
+// cannot say when it lets go), the pending exception, and, while compiled code is running, the thread's native stack
+// from the collection's frame up to the outermost ctkw_call (its registers saved there first) and the tail calls'
+// argument slots, scanned conservatively: a word equal to a retained record's address keeps it. Compiled code keeps
+// a reference only in those places (across the runtime call that collects, a live value is in a callee-saved register
+// or a stack slot), so nothing live is freed; a stale word can keep a dead record until a later collection.
+// A collection runs when the records retained since the last one reach a threshold (twice the survivors, at least
+// 256), either inside a call (at the catch that retains) or when the outermost call returns. None runs while
+// references may be held where the runtime cannot see them: a raw C export, an exnref table or global handed to the
+// host, a C import that takes an exnref (`unmanaged_roots`).
 struct ctkw_exception {
   ctkw_tag *tag;
   ctkw_exception *next, *work;
@@ -54,27 +72,27 @@ struct ctkw_exception {
 };
 _Static_assert(offsetof(ctkw_exception, fields) == 32, "exception payload offset");
 
+// A normal entry drives a sequence of raw array entries. Each tail call returns its request through the regular
+// epilogue, so the driver invokes the replacement body after the old native activation is gone.
+typedef struct tail_request {
+  struct tail_request *outer;
+  ctkw_func *func;
+  ctkw_tail_adapter adapter;
+  size_t nslots;
+  uint64_t slots[];
+} tail_request;
+static __thread tail_request *tail_pending, *tail_active;
+
 enum { EXN_RETAINED = 1, EXN_HOST_ROOT = 2, EXN_MARKED = 4 };
+enum { COLLECT_MIN = 256 };
 static __thread ctkw_exception *pending_exception;
-static ctkw_exception *retained_exceptions;
+static __thread ctkw_exception *retained_exceptions;
+static __thread size_t retained_count, retained_peak, collection_debt, collection_threshold = COLLECT_MIN;
+// the frame of the outermost ctkw_call on this thread (0 outside one): the top of the stack a collection scans
+static __thread uintptr_t stack_top;
 static ctkw_instance *instances;
-static size_t collection_debt;
 // Raw C exports and tables/globals handed to C can leave references in memory outside the runtime's root set.
 static int unmanaged_roots;
-
-static void clear_exception(uint32_t retain) {
-  ctkw_exception *exn = pending_exception;
-  pending_exception = NULL;
-  if (!exn || (exn->flags & EXN_RETAINED)) return;
-  if (!retain) {
-    free(exn);
-    return;
-  }
-  exn->flags |= EXN_RETAINED;
-  exn->next = retained_exceptions;
-  retained_exceptions = exn;
-  collection_debt++;
-}
 
 static void mark_exception(ctkw_exception **work, uint64_t ref) {
   ctkw_exception *exn = (ctkw_exception *)(uintptr_t)ref;
@@ -84,11 +102,51 @@ static void mark_exception(ctkw_exception **work, uint64_t ref) {
   *work = exn;
 }
 
-// Run at the outermost array entry's return, when no compiled activation has live register or stack roots.
-static void collect_exceptions(void) {
+static int by_address(const void *a, const void *b) {
+  uintptr_t x = *(const uintptr_t *)a, y = *(const uintptr_t *)b;
+  return x < y ? -1 : x > y;
+}
+
+/** mark the retained records whose address is one of the words in [lo, hi) */
+static void scan_words(ctkw_exception **work, const uintptr_t *sorted, size_t n, const uint64_t *lo, const uint64_t *hi) {
+  for (const uint64_t *p = lo; p < hi; p++) {
+    uintptr_t w = (uintptr_t)*p;
+    if (w < sorted[0] || w > sorted[n - 1]) continue;
+    if (bsearch(&w, sorted, n, sizeof *sorted, by_address)) mark_exception(work, w);
+  }
+}
+
+/** the stack from this frame up to the outermost ctkw_call's; a callee of collect_exceptions, so that its whole frame,
+ * the registers it saved included, lies above this one on both targets (AArch64 saves registers below its locals) */
+static __attribute__((noinline)) void scan_stack(ctkw_exception **work, const uintptr_t *sorted, size_t n) {
+  uintptr_t lo = (uintptr_t)__builtin_frame_address(0) & ~(uintptr_t)7;
+  scan_words(work, sorted, n, (const uint64_t *)lo, (const uint64_t *)stack_top);
+}
+
+/** a collection; with `stack`, compiled code is running below (scan the stack and the tail slots); `extra` is a root */
+static __attribute__((noinline)) void collect_exceptions(int stack, ctkw_exception *extra) {
+  // every callee-saved register into this frame, where scan_stack sees it (Boehm's GC does the same)
+  __builtin_unwind_init();
   ctkw_exception *work = NULL;
   for (ctkw_exception *exn = retained_exceptions; exn; exn = exn->next)
     if (exn->flags & EXN_HOST_ROOT) mark_exception(&work, (uintptr_t)exn);
+  mark_exception(&work, (uintptr_t)pending_exception);
+  mark_exception(&work, (uintptr_t)extra);
+  if (stack && retained_count) {
+    uintptr_t *sorted = malloc(retained_count * sizeof *sorted);
+    if (sorted) {
+      size_t n = 0;
+      for (ctkw_exception *exn = retained_exceptions; exn; exn = exn->next) sorted[n++] = (uintptr_t)exn;
+      qsort(sorted, n, sizeof *sorted, by_address);
+      scan_stack(&work, sorted, n);
+      for (tail_request *t = tail_pending; t; t = t->outer) scan_words(&work, sorted, n, t->slots, t->slots + t->nslots);
+      for (tail_request *t = tail_active; t; t = t->outer) scan_words(&work, sorted, n, t->slots, t->slots + t->nslots);
+      free(sorted);
+    } else {
+      // no memory to sort with: keep everything this time
+      for (ctkw_exception *exn = retained_exceptions; exn; exn = exn->next) mark_exception(&work, (uintptr_t)exn);
+    }
+  }
   for (const ctkw_instance *in = instances; in; in = in->next) {
     const ctkw_module *m = in->mod;
     for (uint64_t i = 0; i < m->nimport_globals + m->nglobals; i++)
@@ -109,18 +167,45 @@ static void collect_exceptions(void) {
     for (uint64_t i = 0; i < type->nparams; i++)
       if (type->params[i] == CTKW_EXNREF) mark_exception(&work, exn->fields[i][0]);
   }
+  size_t live = 0;
   ctkw_exception **link = &retained_exceptions;
   while (*link) {
     ctkw_exception *exn = *link;
     if (exn->flags & EXN_MARKED) {
       exn->flags &= ~EXN_MARKED;
       link = &exn->next;
+      live++;
     } else {
       *link = exn->next;
       free(exn);
     }
   }
+  // a pending exception that is not retained was marked as a root, not freed: clear its mark
+  if (pending_exception) pending_exception->flags &= ~EXN_MARKED;
+  retained_count = live;
   collection_debt = 0;
+  collection_threshold = live * 2 > COLLECT_MIN ? live * 2 : COLLECT_MIN;
+}
+
+static void clear_exception(uint32_t retain) {
+  ctkw_exception *exn = pending_exception;
+  pending_exception = NULL;
+  if (!exn || (exn->flags & EXN_RETAINED)) return;
+  if (!retain) {
+    free(exn);
+    return;
+  }
+  exn->flags |= EXN_RETAINED;
+  exn->next = retained_exceptions;
+  retained_exceptions = exn;
+  if (++retained_count > retained_peak) retained_peak = retained_count;
+  // `exn` is the catch's value, which compiled code holds next: a root of this collection
+  if (++collection_debt >= collection_threshold && stack_top && !unmanaged_roots) collect_exceptions(1, exn);
+}
+
+void ctkw_exn_stats(uint64_t *retained, uint64_t *peak) {
+  *retained = retained_count;
+  *peak = retained_peak;
 }
 
 ctkw_exception *ctkw_exn_new(uint8_t *ctx, uint32_t index) {
@@ -215,16 +300,6 @@ static void install(void) {
   sigaction(SIGFPE, &sa, 0);
 }
 
-// A normal entry drives a sequence of raw array entries. Each tail call returns its request through the regular
-// epilogue, so the driver invokes the replacement body after the old native activation is gone.
-typedef struct tail_request {
-  struct tail_request *outer;
-  ctkw_func *func;
-  ctkw_tail_adapter adapter;
-  uint64_t slots[];
-} tail_request;
-static __thread tail_request *tail_pending, *tail_active;
-
 static size_t slot_count(uint64_t n, const uint8_t *types) {
   size_t count = 0;
   for (uint64_t i = 0; i < n; i++) count += types[i] == CTKW_V128 ? 2 : 1;
@@ -238,6 +313,7 @@ static uint64_t *prepare_tail(ctkw_func *func, ctkw_tail_adapter adapter) {
   if (results > n) n = results;
   tail_request *request = calloc(1, sizeof *request + n * sizeof(uint64_t));
   if (!request) ctkw_trap(CTKW_TRAP_ALLOCATION);
+  request->nslots = n;
   request->func = func;
   request->adapter = adapter;
   tail_pending = request;
@@ -287,6 +363,8 @@ void ctkw_tail_invoke(ctkw_func *func, uint64_t *slots) {
 
 int ctkw_call(ctkw_func *f, uint64_t *slots) {
   install();
+  uintptr_t saved_top = stack_top;
+  if (!stack_top) stack_top = (uintptr_t)__builtin_frame_address(0);
   sigjmp_buf jb;
   sigjmp_buf *saved = current_jmp;
   ctkw_exception *saved_exception = pending_exception;
@@ -306,6 +384,7 @@ int ctkw_call(ctkw_func *f, uint64_t *slots) {
   clear_exception(0);
   pending_exception = saved_exception;
   current_jmp = saved;
+  stack_top = saved_top;
   if (!code && retained_exceptions) {
     for (uint64_t i = 0, slot_index = 0; i < f->type->nresults; i++) {
       uint8_t type = f->type->results[i];
@@ -314,7 +393,8 @@ int ctkw_call(ctkw_func *f, uint64_t *slots) {
       slot_index += type == CTKW_V128 ? 2 : 1;
     }
   }
-  if (!saved && !unmanaged_roots && collection_debt >= 256) collect_exceptions();
+  // the outermost return: no compiled code runs, so the roots are the runtime's own
+  if (!saved && !unmanaged_roots && collection_debt >= collection_threshold) collect_exceptions(0, NULL);
   return code;
 }
 

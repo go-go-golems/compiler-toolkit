@@ -28,7 +28,7 @@ function eh(name: string, engine: string, flags: string[], arch: string[], jobs 
     minutes: 0.3,
     timeout: 10,
     workspaces: ['apps/wasm'],
-    inputs: { own: ['package.json', 'src/**'], tools: engine === 'native' ? ['node', 'cc'] : ['node'] },
+    inputs: { own: ['package.json', 'src/**', 'p4/host/**'], tools: engine === 'native' ? ['node', 'cc'] : ['node'] },
     fetch: ['eh-spec'],
     expect: EH_SPEC,
     tiers: ALL,

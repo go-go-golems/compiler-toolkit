@@ -26,3 +26,15 @@
 - **What I expected:** the same pinned inputs to convert to the same bytes on every host (my ehdata.ts comment claimed determinism).
 - **Cost:** a comparison round across three hosts (~3 minutes); fixed by converting with a relative filename (cwd + plain name), which makes `source_filename` the same everywhere.
 - **Severity:** slowed
+## 04:50 The fetch's fast path is a file-count check, and wast2json's extra files broke it
+- **Command:** `npm run gate -- test --base 203187b76a1b` (r941)
+- **What happened:** every eh job errored: `ENOTEMPTY: directory not empty, rename '.../eh-spec.tmp-…' -> '.../eh-spec' (3 attempts)` — my per-script file counts were wrong (wast2json also emits the `.wat` text modules and my prepared `.wast` stayed behind), so the "extracted already" fast path never matched and the full fetch kept trying to rename onto the populated directory.
+- **What I expected:** the fetch mechanism to tolerate a re-fetch over existing data (the existing data.ts's fast path says "remove X and fetch again" instead — that behavior is the better one, and my first version plowed through).
+- **Cost:** one wasted request (r941); fixed with the exact 31-file check, the copy of data.ts's "remove and fetch again" message, and re-fetching the hosts.
+- **Severity:** slowed
+## 05:05 A suite's enforced job fails with a read the 20-suites' inputs already allow
+- **Command:** `npm run gate -- test --base 203187b76a1b` (r959)
+- **What happened:** every eh item failed with `read outside its inputs: apps/wasm/p4/host/serial.ts` — the spec runner imports the P4 board's host side (for `--rv32-board`), which the committed spec suites declare in their inputs (`own: ['package.json', 'src/**', 'p4/host/**']`) but my new suite's declaration dropped.
+- **What I expected:** nothing — the failure message is exact and helpful; this one is on me. Recorded because the inputs rule (declaration completeness) is easy to get wrong when copying a suite's shape by memory.
+- **Cost:** one request (r959, which otherwise ran everything: 795 passed).
+- **Severity:** slowed

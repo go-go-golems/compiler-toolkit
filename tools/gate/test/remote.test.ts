@@ -79,14 +79,15 @@ function hostRoot(name: string): string {
 
 const HOST = (root: string): Host => ({ name: 'here', arch: 'x64', root, env: {}, cores: ['0', '1', '2', '3']});
 
-/** a Remote and an executor joined by a link, as the server joins them (asynchronously, as a pipe would) */
-function cluster(root: string, lostAfterMs = 60_000) {
+/** a Remote and an executor joined by a link, as the server joins them (asynchronously, as a pipe would); `node`: the
+ * executor's node for its jobs and listers */
+function cluster(root: string, lostAfterMs = 60_000, node?: string) {
   // enforced where strace runs: not inside an enforced gate's job, which is traced already (strace does not nest)
   const remote = new Remote({ hosts: [{ spec: { name: 'here', arch: 'x64', cores: 4, data: ['data:spec'] }, cpus: [] }], state: join(root, 'state'), lostAfterMs, enforce: haveStrace() });
   const join_ = () => {
     let d: Hostd | null = null;
     const link: Link = { send: o => setImmediate(() => d?.handle(o as Record<string, unknown>)), close: () => d?.stop() };
-    d = new Hostd(HOST(root), o => setImmediate(() => remote.event('here', o as Record<string, unknown>)));
+    d = new Hostd(HOST(root), o => setImmediate(() => remote.event('here', o as Record<string, unknown>)), node ? { node } : {});
     remote.attach('here', link);
     d.start();
     return { d, link };
@@ -529,4 +530,36 @@ test('firstErrorLine: the first line of the runner\'s output that looks like an 
   writeFileSync(f, 'all fine\nnpm error code 1\n');
   assert.equal(firstErrorLine(f), null);
   assert.equal(firstErrorLine(join(tmp, 'no-such.log')), null);
+});
+
+test('remote: a job stopped while its agent starts ends stopped at once, not after the SIGKILL (CTK-035 design §7c)', async () => {
+  const root = hostRoot('stop-early');
+  // the executor's node for jobs starts them 2 s late, as on a loaded machine; listing is not delayed
+  const slowNode = join(root, 'slow-node.sh');
+  writeFileSync(slowNode, `#!/bin/sh\ncase "$*" in *--job*) sleep 2;; esac\nexec ${JSON.stringify(process.execPath)} "$@"\n`, { mode: 0o755 });
+  const { remote, join: attach } = cluster(root, 60_000, slowNode);
+  const ex = attach();
+  try {
+    const { id } = await remote.submit(request('checkpoint', [demand('slow')]));
+    const job = () => [...remote.sched.jobs.values()].find(j => j.family === 'slow');
+    const dir = () => {
+      const jobs = join(root, 'gated', 'jobs');
+      const d = existsSync(jobs) && job() ? readdirSync(jobs).find(x => x === job()!.id || x.endsWith(`-${job()!.id}`)) : undefined;
+      return d ? join(jobs, d) : undefined;
+    };
+    await until("the slow job's directory on the host", () => job()?.state === 'running' && !!dir() && existsSync(join(dir()!, 'job.json')), () => jobsOf(remote, root));
+    // its agent is not up yet: no status.json, so no pid to signal
+    assert.ok(!existsSync(join(dir()!, 'status.json')), 'the stop comes before the agent has a pid');
+    const t0 = Date.now();
+    remote.cancel(id);
+    await until('the job to end', () => existsSync(join(dir()!, 'end.json')), () => jobsOf(remote, root), 20_000);
+    const ms = Date.now() - t0;
+    const end = JSON.parse(readFileSync(join(dir()!, 'end.json'), 'utf8')) as { stopped?: boolean; infra?: string };
+    assert.equal(end.stopped, true, `its end: ${JSON.stringify(end)}`);
+    assert.ok(ms < 6_000, `it ended ${ms} ms after the stop (the SIGKILL comes after 10 s)`);
+    assert.equal(linesOf(root, job()!.id), 0, 'it ran nothing');
+  } finally {
+    ex.d.stop();
+    await remote.close();
+  }
 });

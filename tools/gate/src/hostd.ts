@@ -86,6 +86,8 @@ export interface Tracked {
   rest: string;
   ended: boolean;
   killAt?: number;
+  /** its process group has had the SIGTERM of a stop (a stop asked before the agent's pid was known is sent by poll) */
+  stopSent?: boolean;
 }
 
 const ORPHAN_GRACE_MS = 30_000;
@@ -231,12 +233,23 @@ export class Hostd {
     this.out({ ev: 'started', id: j.id, pid: child.pid ?? null });
   }
 
-  /** SIGTERM to the job's process group; SIGKILL 10 s later if it has not ended */
+  /** SIGTERM to the job's process group; SIGKILL 10 s later if it has not ended. The stop is written to the job's
+   * directory first (`stop`): an agent that has no pid yet reads it once it writes its pid, and poll sends the SIGTERM
+   * when the pid appears (a tree whose job.ts does not read the file) */
   kill(id: string, sig: NodeJS.Signals = 'SIGTERM'): void {
     const t = this.tracked.get(id);
     const dir = join(this.jobsDir, id);
+    if (sig !== 'SIGKILL')
+      try {
+        writeFileSync(join(dir, 'stop'), JSON.stringify({ at: new Date().toISOString(), signal: sig }));
+      } catch {
+        // no directory: nothing runs there
+      }
     const pid = this.pidOf(dir);
-    if (pid) signal(-pid, sig);
+    if (pid) {
+      signal(-pid, sig);
+      if (t && sig !== 'SIGKILL') t.stopSent = true;
+    }
     if (sig === 'SIGKILL') {
       // what the agent started in groups of their own (it registered them for reap.ts)
       const reg = join(this.root, 'gate-agents', `gated-${id}.json`);
@@ -273,6 +286,14 @@ export class Hostd {
         }
         this.out({ ev: 'end', id: t.id, end });
         continue;
+      }
+      // a stop asked before the agent had a pid: sent once the pid is there
+      if (!t.stopSent && existsSync(join(t.dir, 'stop'))) {
+        const pid = this.pidOf(t.dir);
+        if (pid) {
+          signal(-pid, 'SIGTERM');
+          t.stopSent = true;
+        }
       }
       if (t.killAt && Date.now() > t.killAt) {
         t.killAt = undefined;

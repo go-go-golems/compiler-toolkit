@@ -11,6 +11,9 @@
 //                  job then writes one line for the suite's one item, judged by verdict.ts with its records attached
 //   log            the runner's output;  agent.log  this process's own
 //   status.json    {pid, started}: the executor signals the process group of `pid` to stop the job
+//   stop           {at, signal}: the executor's request to stop it, written before it signals; a stop asked before the
+//                  agent wrote status.json is found here (the agent reads it after writing status.json) or delivered
+//                  by the executor once the pid appears
 //   end.json       how it ended: {exit, signal, timedOut, ms, stopped?, infra?, setup?, enforced?, outside?, unenforced?};
 //                  absent while it runs, or when the agent was killed outright (then reap.ts, run by the next agent
 //                  on the host, cleans up)
@@ -163,16 +166,20 @@ export async function runJob(dirArg: string): Promise<number> {
   const results = join(dir, 'results.jsonl');
   const inner = join(dir, 'inner.jsonl');
   const t0 = Date.now();
-  writeFileSync(join(dir, 'status.json'), JSON.stringify({ pid: process.pid, started: new Date().toISOString() }));
-  const run = `gated-${j.id}`;
-  const registration = new Registration(root, { run, pid: process.pid, dir, tree, tmp, copy: false, groups: [], started: new Date().toISOString() });
-  onSpawn(pgid => registration.add(pgid));
+  // a stop is a SIGTERM once the pid is known, or the executor's stop file before: the handlers are in place before the
+  // pid is written, and the file is read after it, so a stop asked at any moment is seen (the executor writes its file,
+  // then reads the pid)
   let stopped = false;
   for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const)
     process.on(sig, () => {
       stopped = true;
       stopAll();
     });
+  writeFileSync(join(dir, 'status.json'), JSON.stringify({ pid: process.pid, started: new Date().toISOString() }));
+  if (existsSync(join(dir, 'stop'))) stopped = true;
+  const run = `gated-${j.id}`;
+  const registration = new Registration(root, { run, pid: process.pid, dir, tree, tmp, copy: false, groups: [], started: new Date().toISOString() });
+  onSpawn(pgid => registration.add(pgid));
   const finish = (end: JobEndFile): number => {
     rmSync(work, { recursive: true, force: true });
     rmSync(tmp, { recursive: true, force: true });
@@ -183,6 +190,8 @@ export async function runJob(dirArg: string): Promise<number> {
     return 0;
   };
   const infra = (why: string): number => finish({ exit: null, signal: null, timedOut: false, ms: Date.now() - t0, infra: why });
+  // stopped before it began: nothing to prepare or run
+  if (stopped) return finish({ exit: null, signal: null, timedOut: false, ms: Date.now() - t0, stopped: true });
   mkdirSync(tmp, { recursive: true });
   mkdirSync(work, { recursive: true });
   const say = (m: string) => appendFileSync(log, `${HEADER}${m}\n`);

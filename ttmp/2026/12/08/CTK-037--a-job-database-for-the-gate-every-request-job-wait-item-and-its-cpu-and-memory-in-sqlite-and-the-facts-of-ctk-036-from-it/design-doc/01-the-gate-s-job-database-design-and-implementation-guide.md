@@ -521,3 +521,46 @@ Three questions need the server to record live:
 
 Recording live needs the server redeployed from this branch, which is the user's decision. After a day of ordinary
 work, `npm run gate -- db report --since 24h` answers all three; this section will be extended with that day's numbers.
+
+### 9.6 The live record's first answer: the cores given are a third used
+
+The server has recorded live since its redeployment from this branch at 2026-12-08 22:00 UTC. The figures come from
+`db pull` and `scripts/02-utilization.py` (output: `scripts/02-utilization.out.md`). They cover the first 25 minutes,
+in which two `pr` gates ran on uu: r1465 (`ctk-032/eh`, 4,232 items run) and r1502 (this branch). That is 43 jobs on
+uu, every one sampled, across 37 families.
+
+- **The jobs used 34 % of the hardware threads they were given.**
+  - uu's jobs held 206.9 slot-minutes, which is 413.7 thread-minutes, since a slot on uu is a core and its SMT
+    sibling. Their process trees used 138.6 CPU-minutes.
+  - Per job, that is 0.67 threads per slot.
+- **Every family behaves the same.**
+  - Jobs given 2 slots (4 threads) used 1.2–1.7 threads on average: realworld and realworld-rt (xz, zstd, MicroPython,
+    sqlite, lua, quickjs, doom, …), c-testsuite, spec/native, workbench and the gate's own tests.
+  - The torture corpus, given 4 slots (8 threads), used 1.75 (22 %).
+  - Jobs given 1 slot used 1.2–1.3 threads (59–64 %).
+
+  That is one Node main thread plus V8's helper threads (compilation, GC): the runners work one item at a time.
+  §9.3 item 4's proxy guessed it from item times; the CPU confirms it.
+- **The host agrees, and nothing else used the gate's CPUs.**
+  - In each 10-minute window, the scheduler had 62–83 % of uu's slots given out, and `/proc/stat` saw 24–29 % of the
+    gate's 24 threads busy.
+  - The jobs' sampled CPU accounts for 97 % of that busy time (137.9 of 142.5 thread-minutes). No escaped processes
+    and no executor overhead worth mentioning.
+  - Outside the gate's CPUs, uu was idle (`busy − busy_gate` ≈ 0).
+- **Memory is what bounds more concurrency.** The peak resident memory of a job's tree (an upper bound: shared pages
+  count per process):
+  - 2.4–3.3 GiB for the real-world suites (zstd 3.2, MicroPython 3.3, sqlite 3.2, xz 2.4–2.7);
+  - 1.7 GiB for torture;
+  - 0.2–1.0 GiB for the spec suites and the gate's tests.
+
+  uu has 62 GiB. Twelve real-world jobs at once peak at about 40 GiB; twenty-four would not fit.
+
+**What follows**, for a decision, not done here:
+- **Give single-threaded suites one slot.** Their `jobs:` in `.gate.d/` goes from 2 to 1. uu then runs up to twice
+  the jobs at once, which attacks the queueing of §9.3 item 1. The memory-heavy ones need a cap, through the existing
+  `memoryHeavy` or a per-host memory budget.
+- **Or make the long runners parallel inside a job.** The realworld runner already has a pool (`apps/c/realworld/run.ts`
+  `pool`), but these jobs keep about one thread busy. A long job's wall time is a request's critical path, so this
+  shortens requests, not only the queue.
+- **Either way, the database measures the result.** Re-run `02-utilization.py`; `db report`'s "Slots given against
+  CPUs busy" table shows the gap closing.

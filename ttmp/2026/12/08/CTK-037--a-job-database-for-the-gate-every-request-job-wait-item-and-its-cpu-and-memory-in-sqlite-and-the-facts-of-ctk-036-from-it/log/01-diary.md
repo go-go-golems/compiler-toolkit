@@ -176,3 +176,15 @@ To get utilization numbers at once, I sent two `pr` gates that were due anyway:
 `scripts/02-utilization.py` (on a `db pull` copy) compares slots given with threads used per family and per host, and
 the jobs' CPU with /proc/stat's. Its first 10 minutes: uu had 10 of 12 slots given and 28 % of its 24 gate threads
 busy.
+
+## 6. The first live numbers
+
+- r1465 (`pr`, `ctk-032/eh` tree c8b5366508b8a798): PASS after 21:25: 5,989 items, 4,232 run, 1,757 already proven.
+- r1502 (`pr`, `ctk-037/gate-db` tree 4e14d0a07dc181dd): PASS after 14:04: 5,957 items, 2,745 run, 3,212 already
+  proven.
+
+Then `npm run gate -- db pull …/live.db` (15.1 MiB) and `scripts/02-utilization.py`: 43 uu jobs, all sampled. uu's
+jobs used 34 % of the threads they were given (138.6 of 413.7 thread-minutes). Every family was at 1.2–1.7 threads,
+whether given 4 or 8. The host's /proc/stat agrees: 24–29 % of the gate threads busy against 62–83 % of slots given,
+and the jobs account for 97 % of the busy time. Peak RSS is 2.4–3.3 GiB a real-world job. Written into the design doc
+§9.6, with the two options (one slot for single-threaded suites, or parallel runners) left to a decision.

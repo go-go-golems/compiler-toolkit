@@ -10,9 +10,9 @@
 // gated keys such a demand by tree (scheduler.ts), so evidence is never reused across trees on a guess.
 
 import { execFileSync } from 'node:child_process';
-import { treeInfo } from '../../gate/cache.ts';
+import { treeIndex, treeInfo } from '../../gate/cache.ts';
 import { dataPins, fingerprint } from '../../gate/inputs.ts';
-import type { ToolVersions, TreeIndex } from '../../gate/inputs.ts';
+import type { ToolVersions } from '../../gate/inputs.ts';
 import type { Family } from './catalogue.ts';
 import type { Arch } from './types.ts';
 
@@ -21,18 +21,6 @@ const git = (repo: string, args: string[]): string => execFileSync('git', ['-C',
 /** the git tree of a revision, or of the worktree with its uncommitted and untracked files (rev null) */
 export function treeOf(repo: string, rev: string | null): string {
   return rev ? git(repo, ['rev-parse', `${rev}^{tree}`]).trim() : treeInfo(repo).hash;
-}
-
-/** the files of a git tree and their object ids (ticket folders left out: no suite reads them, refs.ts) */
-export function treeIndex(repo: string, tree: string): TreeIndex {
-  const out: TreeIndex = new Map();
-  for (const e of git(repo, ['ls-tree', '-r', '-z', '--full-tree', tree]).split('\0')) {
-    if (!e) continue;
-    const tab = e.indexOf('\t');
-    const path = e.slice(tab + 1);
-    if (!path.startsWith('ttmp/')) out.set(path, e.slice(e.lastIndexOf(' ', tab) + 1, tab));
-  }
-  return out;
 }
 
 /** a function from a family and an architecture to its fingerprint on the tree `tree`; `toolchains`: the versions on

@@ -24,10 +24,13 @@ const WASI_LIBC = 'wasi-libc-wasi-sdk-34',
 const ALL: Tier[] = ['affected', 'full'];
 /** the toolchains of a suite that compiles or links native code (a C compiler, the clang reference, gcc's builds, make) */
 const NATIVE_TOOLS: Tool[] = ['node', 'cc', 'clang', 'gcc', 'make'];
-/** what the gate's own definition reads beyond tools/gate: the real-world manifests and patches (the suites and the
- * data's pins) and the two files that pin the other data (inputs.ts dataPins) */
-const GATE_TS = ['apps/c/libc/fetch.ts', 'apps/wasm/src/spec/data.ts'];
-const GATE_READS = ['apps/c/realworld/*/manifest.json', 'apps/c/realworld/*/patches/**', ...GATE_TS];
+/** what the gate's own definition reads beyond tools/gate, when it runs: the real-world manifests and patches (the
+ * suites and the data's pins) and the two files that pin the other data (inputs.ts dataPins) */
+const GATE_READS = ['apps/c/realworld/*/manifest.json', 'apps/c/realworld/*/**/*.patch', 'apps/c/libc/fetch.ts', 'apps/wasm/src/spec/data.ts'];
+/** what the gate's end-to-end test runs: apps/typed's tests, on the toolkit (test/e2e.test.ts) */
+const E2E = ['apps/typed/**', 'packages/toolkit/package.json', 'packages/toolkit/src/**'];
+/** every workspace's package.json: the gate and gated read the workspace graph (select.ts readWorkspaces) */
+const WORKSPACE_PACKAGES = ['apps/*/package.json', 'packages/*/package.json', 'tools/*/package.json'];
 /** ctk-c as its runners read it: the compiler, its headers, its C library and native runtime */
 const C_CORE = ['package.json', 'src/**', 'include/**', 'libc/**', 'native/**'];
 const at = (min: number): Expectation => ({ min });
@@ -79,14 +82,14 @@ const TESTS: TestSpec[] = [
   { ws: 'packages/workbench', expect: { 'checks-off': at(10), 'checks-on': at(10) } },
   { ws: 'apps/workbench', expect: { 'checks-off': at(16), 'checks-on': at(16) }, minutes: 6, data: [WASI_LIBC, 'sqlite-3.54.1', 'doom-e257a09-freedoom-0.13.0'], inputs: { tools: NATIVE_TOOLS } },
   { ws: 'tools/bench', expect: { 'checks-off': at(4) }, inputs: { tools: NATIVE_TOOLS } },
-  // CTK-029 phase 6: 38 (refs.ts 3, roots.ts 3, declared selection; the test that read git's ticket readers is gone, so
-  // a gate's copy runs them all). Its type-check follows gate.ts's import of gated's planner (`gate plan`) into
-  // tools/gated/src
-  { ws: 'tools/gate', expect: { 'checks-off': at(38) }, minutes: 0.5, inputs: { paths: [...GATE_READS, 'tools/gated/package.json', 'tools/gated/src/**'] }, typecheck: { paths: [...GATE_TS, 'tools/gated/package.json', 'tools/gated/src/**'] } },
+  // CTK-029 phase 6: 42 (refs.ts 3, roots.ts 3, enforce.ts 4, declared selection; the test that read git's ticket
+  // readers is gone); 41 in an enforced run, which skips the enforced run inside it (strace does not nest). Its
+  // type-check follows gate.ts's import of gated's planner (`gate plan`) into tools/gated/src
+  { ws: 'tools/gate', expect: { 'checks-off': at(41) }, minutes: 0.5, inputs: { paths: [...GATE_READS, ...WORKSPACE_PACKAGES, 'tools/gated/src/**', ...E2E] }, typecheck: { paths: ['tools/gated/package.json', 'tools/gated/src/**'] } },
   // CTK-029: gated, the scheduler (its core, the simulated cluster's scenarios on the catalogue generated from this
   // file, the real-process and socket tests) and its planner (the policy table events.ts on the pull requests of
   // 2026-12-07); 84 in a git checkout with those commits, 82 in a gate's copy (it skips the two that read git history)
-  { ws: 'tools/gated', expect: { 'checks-off': at(82) }, minutes: 0.5, inputs: { paths: [...GATE_READS, 'apps/*/package.json', 'packages/*/package.json', 'tools/*/package.json'] }, typecheck: { paths: GATE_TS } },
+  { ws: 'tools/gated', expect: { 'checks-off': at(82) }, minutes: 0.5, inputs: { paths: [...GATE_READS, ...WORKSPACE_PACKAGES] }, typecheck: {} },
 ];
 
 const testSuites: Suite[] = TESTS.map(t => ({

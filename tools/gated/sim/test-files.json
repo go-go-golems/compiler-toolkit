@@ -1,0 +1,144 @@
+{
+ "packages/backend": [
+  "test/a64-imm.test.ts",
+  "test/names.test.ts",
+  "test/rv32-riscv.test.ts"
+ ],
+ "packages/mid": [
+  "test/frames.test.ts",
+  "test/mid.test.ts",
+  "test/numeric.test.ts",
+  "test/opt.test.ts",
+  "test/profile.test.ts",
+  "test/serial.test.ts",
+  "test/ssa.test.ts"
+ ],
+ "packages/rv32": [
+  "test/cycles.test.ts",
+  "test/decode.test.ts",
+  "test/emu.test.ts",
+  "test/encode.test.ts",
+  "test/f32.test.ts",
+  "test/far.test.ts",
+  "test/image.test.ts",
+  "test/pie.test.ts",
+  "test/softfloat.test.ts"
+ ],
+ "packages/toolkit": [
+  "test/blocks.test.ts",
+  "test/examples.test.ts",
+  "test/instrument.test.ts",
+  "test/more.test.ts",
+  "test/types.test.ts"
+ ],
+ "packages/workbench": [
+  "test/build.test.ts",
+  "test/diff.test.ts",
+  "test/project.test.ts",
+  "test/revisions.test.ts",
+  "test/worker.test.ts"
+ ],
+ "apps/c": [
+  "test/archive.test.ts",
+  "test/bench.test.ts",
+  "test/compile.test.ts",
+  "test/doom.test.ts",
+  "test/gcroots.test.ts",
+  "test/gnu-c.test.ts",
+  "test/libc.test.ts",
+  "test/link.test.ts",
+  "test/native.test.ts",
+  "test/negindex.test.ts",
+  "test/pp.test.ts",
+  "test/profile.test.ts",
+  "test/programs.test.ts",
+  "test/realworld.test.ts",
+  "test/rv32emu.test.ts",
+  "test/sjlj.test.ts",
+  "test/wasi-fs.test.ts",
+  "test/wasi-libc.test.ts"
+ ],
+ "apps/gb": [
+  "tests/compiler/compile.test.ts",
+  "tests/compiler/inputs.test.ts",
+  "tests/compiler/liveness.test.ts",
+  "tests/compiler/rom0.test.ts",
+  "tests/image/image.test.ts"
+ ],
+ "apps/query": [
+  "test/checks.test.ts",
+  "test/differential.test.ts",
+  "test/language.test.ts",
+  "test/normal-form.test.ts",
+  "test/readme.test.ts",
+  "test/reference.test.ts"
+ ],
+ "apps/tensor": [
+  "test/gpu/corpus.test.ts",
+  "test/language.test.ts",
+  "test/passes.test.ts",
+  "test/reference.test.ts",
+  "test/schedule.test.ts"
+ ],
+ "apps/typed": [
+  "test/backend.test.ts",
+  "test/frontend.test.ts",
+  "test/named.test.ts",
+  "test/passes.test.ts",
+  "test/speed.test.ts"
+ ],
+ "apps/wasm": [
+  "test/a64.test.ts",
+  "test/checks.test.ts",
+  "test/decode.test.ts",
+  "test/encode.test.ts",
+  "test/fold.test.ts",
+  "test/layout.test.ts",
+  "test/legalize.test.ts",
+  "test/native.test.ts",
+  "test/node-differential.test.ts",
+  "test/regalloc-edges.test.ts",
+  "test/rv32-emu.test.ts",
+  "test/rv32-legalize.test.ts",
+  "test/rv32-simd.test.ts",
+  "test/rv32-spec.test.ts",
+  "test/signed.test.ts",
+  "test/simd-x64.test.ts",
+  "test/simd.test.ts",
+  "test/slots.test.ts",
+  "test/spec.test.ts",
+  "test/structurize.test.ts",
+  "test/translate.test.ts",
+  "test/unroll.test.ts",
+  "test/vectorize.test.ts"
+ ],
+ "apps/workbench": [
+  "test/build.test.ts",
+  "test/libc.test.ts",
+  "test/trace.test.ts"
+ ],
+ "tools/bench": [
+  "test/bench.test.ts"
+ ],
+ "tools/gate": [
+  "test/cache.test.ts",
+  "test/e2e.test.ts",
+  "test/enforce.test.ts",
+  "test/faults.test.ts",
+  "test/items.test.ts",
+  "test/lock.test.ts",
+  "test/refs.test.ts",
+  "test/roots.test.ts",
+  "test/schedule.test.ts",
+  "test/select.test.ts",
+  "test/verdict.test.ts"
+ ],
+ "tools/gated": [
+  "test/catalogue.test.ts",
+  "test/local.test.ts",
+  "test/plan.test.ts",
+  "test/scenarios.test.ts",
+  "test/scheduler.test.ts",
+  "test/server.test.ts"
+ ]
+}

@@ -21,9 +21,8 @@
 // known) ends in `?`: it is not comparable across trees, and gated keys such a demand by tree.
 
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync, existsSync } from 'node:fs';
-import { COMPILER_RT, LIBC_TEST, WASI_LIBC } from '../../apps/c/libc/fetch.ts';
-import { SPEC_DATA } from '../../apps/wasm/src/spec/data.ts';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import type { Workspace } from './select.ts';
 import type { Suite, Tool } from './types.ts';
 
@@ -138,15 +137,24 @@ export const filesOf = (r: Resolved, files: Iterable<string>): string[] => [...f
 
 // ------------------------------------------------------------------ data
 
+interface Pin {
+  name: string;
+  sha256: string;
+}
+
 /** third-party data by name → its pinned sha256 (several archives: their sha256s joined), from the manifests that
- * fetch them: apps/c/libc/fetch.ts, apps/wasm/src/spec/data.ts, apps/c/realworld/<project>/manifest.json */
+ * fetch them: apps/c/libc/fetch.ts, apps/wasm/src/spec/data.ts, apps/c/realworld/<project>/manifest.json. They are read
+ * from `repo` when asked for (not imported: the agent, and a gate's test repository, have no apps/) */
 export function dataPins(repo: string): Record<string, string> {
-  const pins: Record<string, string> = {
-    [WASI_LIBC.name]: WASI_LIBC.sha256,
-    [LIBC_TEST.name]: LIBC_TEST.sha256,
-    [COMPILER_RT.name]: COMPILER_RT.sha256,
-    spec: SPEC_DATA.sha256,
-  };
+  const pins: Record<string, string> = {};
+  const load = (f: string): Record<string, unknown> => (existsSync(`${repo}/${f}`) ? (createRequire(import.meta.url)(`${repo}/${f}`) as Record<string, unknown>) : {});
+  const libc = load('apps/c/libc/fetch.ts');
+  for (const k of ['WASI_LIBC', 'LIBC_TEST', 'COMPILER_RT']) {
+    const p = libc[k] as Pin | undefined;
+    if (p) pins[p.name] = p.sha256;
+  }
+  const spec = load('apps/wasm/src/spec/data.ts')['SPEC_DATA'] as Pin | undefined;
+  if (spec) pins['spec'] = spec.sha256;
   const dir = `${repo}/apps/c/realworld`;
   if (existsSync(dir))
     for (const p of readdirSync(dir).sort()) {

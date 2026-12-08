@@ -223,7 +223,7 @@ test('npm run gate -- plan: the table for a change; an unknown event is a usage 
   assert.match(out, /^plan checkpoint on tree /);
   assert.match(out, /changed: apps\/query\n/);
   // without the hosts' toolchains (--toolchains) a fingerprint misses a part: `?`
-  assert.match(out, /required\s+test\/apps\/query\s+x64\s+1 item .* [0-9a-f]{16}\?\n/);
+  assert.match(out, /required\s+test\/apps\/query\s+x64\s+1 item .* (?:[0-9a-f]{16}|no-git:\S+)\?\n/);
   assert.doesNotMatch(out, /csmith|spec\/native/);
   const json = JSON.parse(execFileSync(process.execPath, [gate, 'plan', 'pr', '--changed', 'apps/query/src/q1.ts', '--json'], { encoding: 'utf8' })) as RequestSpec[];
   assert.deepEqual(json.map(r => r.event), ['pr']);

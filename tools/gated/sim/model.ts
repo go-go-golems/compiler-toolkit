@@ -5,7 +5,8 @@
 // architectures, data and workspaces are the suites'. What the model adds is items, through the catalogue's item
 // listers, because a scenario is about items and today's runners report whole suites (design §6.2):
 //
-//   - test/<ws>: the workspace's test files, as they are in the repository;
+//   - test/<ws>: the workspace's test files, from a snapshot of the repository (test-files.json, written by CTK-029's
+//     scripts/02-sim-test-files.ts: gated's tests do not read every workspace's test directory);
 //   - spec/*: 240 scripts (a model: the spec data is not in the repository);
 //   - a suite with records: as many items as suites.ts expects to pass (corpus programs, ladder runs, bench cells);
 //   - anything else (a type-check, apps/gb's checks): one item.
@@ -13,10 +14,9 @@
 // A tree is a version of each workspace (a unit) that differs from main. The hosts are tools/gate/hosts.ts's, with the
 // data every suite of their architecture needs; `vv` is an imagined second x86-64 machine.
 
-import { readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import type { Suite } from '../../gate/types.ts';
-import { Catalogue, MIN, REPO } from '../src/catalogue.ts';
+import { Catalogue, MIN } from '../src/catalogue.ts';
 import type { Family } from '../src/catalogue.ts';
 import { changeOf, plan } from '../src/plan.ts';
 import type { Change } from '../src/plan.ts';
@@ -26,20 +26,9 @@ import type { Arch, Demand, EventClass, HostSpec, RequestSpec, Strength } from '
 
 const named = (n: number, prefix: string): string[] => Array.from({ length: Math.max(1, n) }, (_, i) => `${prefix}${i + 1}`);
 
-/** the test files of a workspace, as the repository has them */
-function testFiles(ws: string): string[] {
-  const out: string[] = [];
-  const walk = (dir: string): void => {
-    for (const e of readdirSync(join(REPO, dir), { withFileTypes: true })) {
-      if (e.name === 'node_modules' || e.name === 'out' || e.name.startsWith('.')) continue;
-      const p = `${dir}/${e.name}`;
-      if (e.isDirectory()) walk(p);
-      else if (/\.test\.(ts|mjs|js)$/.test(e.name)) out.push(p.slice(ws.length + 1));
-    }
-  };
-  walk(ws);
-  return out.sort();
-}
+/** the test files of each workspace, a snapshot (see the header) */
+const TEST_FILES = JSON.parse(readFileSync(new URL('./test-files.json', import.meta.url), 'utf8')) as Record<string, string[]>;
+const testFiles = (ws: string): string[] => TEST_FILES[ws] ?? [];
 
 /** what a suite expects to pass on x86-64, in all */
 const expected = (s: Suite): number => Object.values(s.expect).reduce((n, e) => n + (typeof e.min === 'number' ? e.min : (e.min.x64 ?? e.min.arm64 ?? 0)), 0);

@@ -10,7 +10,8 @@
 //   4. preparation: node_modules (npm ci, cached by the lockfile's hash; or checked, in place), the spec data (fetched
 //      by its pinned sha256), every suite's data directories;
 //   5. the jobs, packed into the host's budget (schedule.ts), each in a process group of its own with a timeout, its
-//      output in logs/, its records in records/;
+//      output in logs/, its records in records/; with `enforce`, each in a copy of the tree that holds only its
+//      declared inputs, traced, failing by name when it reads another file of the tree (enforce.ts);
 //   6. done: the copy and the work directories are removed (logs and records stay; runs older than 3 days go).
 
 import { execFileSync } from 'node:child_process';
@@ -19,12 +20,15 @@ import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSyn
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { haveStrace, outsideReads, readTraces, sparseTree, traceArgv, treeList } from './enforce.ts';
+import { filesOf, resolve as resolveInputs } from './inputs.ts';
 import { acquireSlot, Cores, pinSelf } from './lock.ts';
 import { killAll, onSpawn, spawnGroup, stopAll, tailOf } from './proc.ts';
 import { reap, Registration } from './reap.ts';
 import { parseItems, sumItems } from './records.ts';
 import type { RunnerRecord } from './records.ts';
 import { runPacked, width } from './schedule.ts';
+import { readWorkspaces } from './select.ts';
 import type { AgentEvent, JobResult, Plan, ReapRequest, Suite, Toolchain } from './types.ts';
 import { judge } from './verdict.ts';
 
@@ -64,13 +68,17 @@ export function toolchain(env: NodeJS.ProcessEnv): Toolchain {
       cc: firstLine(env['CC'] || 'cc', ['--version'], env),
       clang: firstLine(clang, ['--version'], env),
       gcc: firstLine('gcc', ['-dumpfullversion'], env),
+      make: firstLine('make', ['--version'], env),
+      // wasi-sdk where one is installed (its VERSION file's first line); no suite uses one today
+      'wasi-sdk': env['WASI_SDK_PATH'] && existsSync(join(env['WASI_SDK_PATH'], 'VERSION')) ? readFileSync(join(env['WASI_SDK_PATH'], 'VERSION'), 'utf8').split('\n')[0]!.trim() : null,
     },
   };
 }
 
-/** the cache key of a suite on a tree with a toolchain */
-export function cacheKey(tree: string, suite: Suite, tc: Toolchain): string {
-  return createHash('sha256').update(JSON.stringify({ tree, suite, tc })).digest('hex');
+/** the cache key of a suite on a tree with a toolchain; an enforced pass is its own (a pass in the whole tree does
+ * not show that the suite keeps to its inputs) */
+export function cacheKey(tree: string, suite: Suite, tc: Toolchain, enforce = false): string {
+  return createHash('sha256').update(JSON.stringify({ tree, suite, tc, ...(enforce ? { enforce } : {}) })).digest('hex');
 }
 
 /** the workspaces of the repository at `tree` (directories), from its package.json */
@@ -167,6 +175,8 @@ async function main(): Promise<number> {
   // the jobs' temporary files: in the run's directory beside a copy; outside the tree for a run in place (the laptop's
   // run directory is under tools/gate/out/: a TMPDIR there put the gate's own tests' temporary copies inside the tree)
   const tmp = plan.copy ? join(dir, 'tmp') : join(root, 'tmp', plan.run);
+  // the enforced jobs' copies of their inputs: outside every tree, so that no module resolution climbs into one
+  const enforceDir = plan.copy ? join(dir, 'enforce') : join(root, 'enforce', plan.run);
   // the end of the run, however it ends: its copy and its work and temporary directories go (logs and records stay),
   // and so does its entry for the reaper
   let registration: Registration | null = null;
@@ -175,6 +185,7 @@ async function main(): Promise<number> {
       if (plan.copy) rmSync(tree, { recursive: true, force: true });
       rmSync(join(dir, 'work'), { recursive: true, force: true });
       rmSync(tmp, { recursive: true, force: true });
+      rmSync(enforceDir, { recursive: true, force: true });
     }
     registration?.remove();
   };
@@ -232,7 +243,7 @@ async function main(): Promise<number> {
   if (plan.treeHash && !plan.noCache) {
     todo = [];
     for (const s of plan.suites) {
-      const f = join(cacheDir, `${cacheKey(plan.treeHash, s, tc)}.json`);
+      const f = join(cacheDir, `${cacheKey(plan.treeHash, s, tc, !!plan.enforce && !s.inputs?.unenforced)}.json`);
       if (existsSync(f)) {
         const hit = JSON.parse(readFileSync(f, 'utf8')) as JobResult & { run: string; date: string };
         const r: JobResult = { ...hit, cached: { run: hit.run, date: hit.date } };
@@ -302,7 +313,11 @@ async function main(): Promise<number> {
       if (!existsSync(p) && !blocked.has(s.name)) blocked.set(s.name, `missing data: ${p} (the corpora are read from $CTK_THIRD_PARTY; copy them there)`);
     }
 
-  // 5. the jobs
+  // 5. the jobs (enforced: the tree's files and workspaces, read once)
+  let all: string[] | null = null;
+  let ws: ReturnType<typeof readWorkspaces> | null = null;
+  const traced = !!plan.enforce && haveStrace();
+  if (plan.enforce) step('enforce', true, 0, traced ? 'each job in a copy of its declared inputs, traced (strace)' : 'each job in a copy of its declared inputs; strace is not here: a read outside them fails, unnamed');
   const runOne = async (s: Suite): Promise<JobResult> => {
     const name = fileName(s.name);
     const log = join(dir, 'logs', `${name}.log`);
@@ -328,13 +343,36 @@ async function main(): Promise<number> {
       const inherited = (env['NODE_OPTIONS'] ?? '').split(/\s+/).filter(o => o && !o.startsWith('--test-reporter'));
       jenv['NODE_OPTIONS'] = [...inherited, '--test-reporter=spec', '--test-reporter-destination=stdout', `--test-reporter=${REPORTER}`, '--test-reporter-destination=stderr'].join(' ');
     }
-    const cwd = join(tree, s.cwd);
+    let cwd = join(tree, s.cwd);
+    // enforced: a copy of its declared inputs, its own node_modules, the data where the host has it
+    let enforced: { root: string; files: string[]; links: Map<string, string>; trace: string } | null = null;
+    if (plan.enforce && !s.inputs?.unenforced) {
+      all ??= treeList(tree);
+      ws ??= readWorkspaces(tree);
+      const files = filesOf(resolveInputs(s, ws), all);
+      const sparse = join(enforceDir, name);
+      rmSync(sparse, { recursive: true, force: true });
+      const links = sparseTree(tree, sparse, files);
+      enforced = { root: sparse, files, links, trace: join(enforceDir, `${name}.trace`) };
+      cwd = join(sparse, s.cwd);
+      jenv['CTK_THIRD_PARTY'] = thirdParty;
+      mkdirSync(enforced.trace, { recursive: true });
+    }
+    const command = enforced && traced ? [...traceArgv(join(enforced.trace, 't')), ...argv] : argv;
     writeFileSync(log, `${HEADER}${s.name}: ${argv.join(' ')}\n${HEADER}in ${cwd}; ${new Date().toISOString()}\n`);
+    if (enforced) appendFileSync(log, `${HEADER}enforced: ${enforced.files.length} of the tree's ${all!.length} files (its declared inputs)${traced ? ', traced' : ''}\n`);
+    else if (plan.enforce) appendFileSync(log, `${HEADER}not enforced: ${s.inputs!.unenforced}\n`);
     const mine = cores?.take(width(s, plan.host.cores.length));
     if (mine) appendFileSync(log, `${HEADER}on CPUs ${mine.cpus}\n`);
     out({ event: 'start', suite: s.name });
-    const e = await spawnGroup(mine ? ['taskset', '-c', mine.cpus, ...argv] : argv, { cwd, env: jenv, log, timeoutMs: s.timeout * 60000 }).done;
+    const e = await spawnGroup(mine ? ['taskset', '-c', mine.cpus, ...command] : command, { cwd, env: jenv, log, timeoutMs: s.timeout * 60000 }).done;
     if (mine) cores!.release(mine.ids);
+    let outside: string[] = [];
+    if (enforced && traced) {
+      outside = outsideReads(readTraces(enforced.trace, 't', cwd), enforced.root, all!, new Set(enforced.files), enforced.links);
+      if (!plan.keep) rmSync(enforced.trace, { recursive: true, force: true });
+      if (outside.length) appendFileSync(log, `${HEADER}read outside its inputs: ${outside.join(', ')}\n`);
+    }
     let recs: RunnerRecord[] | null = null;
     let error = e.error;
     if (s.report !== 'exit') {
@@ -347,12 +385,24 @@ async function main(): Promise<number> {
           error ??= (x as Error).message;
         }
     }
-    const r: JobResult = { suite: s.name, exit: e.code, signal: e.signal, timedOut: e.timedOut, ms: e.ms, log, records: recs, ...(error ? { error } : {}) };
+    const r: JobResult = {
+      suite: s.name,
+      exit: e.code,
+      signal: e.signal,
+      timedOut: e.timedOut,
+      ms: e.ms,
+      log,
+      records: recs,
+      ...(error ? { error } : {}),
+      ...(enforced ? { enforced: { files: enforced.files.length, traced } } : {}),
+      ...(outside.length ? { outside } : {}),
+    };
+    if (enforced && !plan.keep) rmSync(enforced.root, { recursive: true, force: true });
     const verdict = judge(s, plan.host.name, plan.host.arch, r);
     if (verdict.verdicts.some(v => !v.ok)) r.tail = tailOf(log, 22).filter(l => !l.startsWith(HEADER));
     else if (plan.treeHash) {
       mkdirSync(cacheDir, { recursive: true });
-      const f = join(cacheDir, `${cacheKey(plan.treeHash, s, tc)}.json`);
+      const f = join(cacheDir, `${cacheKey(plan.treeHash, s, tc, !!plan.enforce && !s.inputs?.unenforced)}.json`);
       // a name of its own: two agents may pass the same key at once
       writeFileSync(`${f}.${process.pid}.tmp`, JSON.stringify({ ...r, run: plan.run, date: new Date().toISOString() }));
       renameSync(`${f}.${process.pid}.tmp`, f);

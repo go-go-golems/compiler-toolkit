@@ -4,7 +4,8 @@
 //   - an expected key with no record fails;
 //   - a key that passed fewer than its expectation fails;
 //   - a key with a failure fails, unless the suite says why its failures are allowed (a corpus);
-//   - skips are reported with the counts, never counted as passes.
+//   - skips are reported with the counts, never counted as passes;
+//   - an enforced job that read a file of the tree outside its declared inputs fails, naming the files (enforce.ts).
 
 import type { GateRecord, RunnerRecord } from './records.ts';
 import type { Arch, Expectation, JobResult, Suite, Verdict } from './types.ts';
@@ -32,6 +33,8 @@ export function judge(suite: Suite, host: string, arch: Arch, j: JobResult): { r
   let raw = j.records;
   if (suite.report === 'exit') raw = j.exit === 0 ? [{ key: 'ok', passed: 1, failed: 0, skipped: 0 }] : j.exit === null && !j.timedOut && !j.signal ? null : [{ key: 'ok', passed: 0, failed: 1, skipped: 0 }];
   const end = describeEnd(j);
+  if (j.outside?.length)
+    v(`${suite.name}#inputs`, false, `${suite.name} on ${host}: read outside its inputs: ${j.outside.slice(0, 8).join(', ')}${j.outside.length > 8 ? `, and ${j.outside.length - 8} more` : ''} (declare them in suites.ts, inputs; README.md "Declared inputs")`);
   const expected = Object.entries(suite.expect)
     .filter(([, e]) => minimum(e, arch) !== null)
     .map(([k]) => k);

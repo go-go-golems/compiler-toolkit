@@ -689,3 +689,97 @@ CTK-038, Phase A, with the list of tasks done and next).
 ### Code review instructions
 - `apps/js/test/rng.ts`, the end of `apps/js/test/tjs.test.ts`.
 - `CTK_JS_RANDOM_STATS=1 node --conditions=ctk-source --test --test-name-pattern='random arguments' test/tjs.test.ts`.
+
+## Step 10: tjs task 3, the gate (task 9), a test per kind of refusal, and the open questions of §11.5
+
+Speculation became a table, with the tjs of every corpus program identical before and after. `apps/js` is registered in
+the gate on both architectures, and the gate's `test` event passes on uu and bling. Getting there exposed that the gate's
+own tests pin this repository's workspaces, so registering one means teaching them about it; one of those was a real
+error (the simulation model listed no test files for the new workspace), the rest were expectations. The refusal test now
+covers each kind of refusal real input can reach. Each open question of the guide's §11.5 has an entry below.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 2.
+**Assistant interpretation:** tjs §10.2 task 3; guide §10.4 task 9; the checklist of guide §10.5.
+**Inferred user intent:** Phase A finished and verified on the shared machines.
+**Commits (code):** a36d8d9 (tjs task 3), a8c96cd (gate registration, README), 7f132d4 (refusal tests), 49a1499
+(tools/gate's tests).
+
+### What I did
+- `src/speculate.ts`: `SPECULATIONS` (ign op → builder of the tjs op, given an `Sx`), `SKIPPED`; exported with `Sx`
+  and `OpSpeculation`.
+- `.gate.d/10-suites-packages.ts`: `apps/js`, `at(106)` in both modes, `arch: ['x64', 'arm64']`, `minutes: 1`,
+  `NATIVE_TOOLS`. `README.md`: apps/js among the front ends and in the table. `tools/gate/README.md`: 31 package
+  suites, `test/apps/js` on arm64.
+- `test/interp.test.ts`: the refusal test checks four more kinds, with whole messages.
+- `tools/gate`: `sim/test-files.json` (apps/js's seven test files), `test/plan.test.ts` (8 cases' plans),
+  `test/same-plans.test.ts` (difference 5).
+- Gate: `npm run gate -- test --base 7f56903` twice (r1547 failed, r1564 passed), then `checkpoint` (Step 11).
+
+### Why
+- **Gate counts at 106**: the hosts run node 24.18.0 (uu: `~/ctk-uu/bin/node`, `v24.18.0`); bling's login shell has
+  v26.8.1 and its executor sets only `CTK_THIRD_PARTY`. The run reported 106 on both, so one count for both.
+- **`test`, not `affected`**: AGENTS.md names `npm run gate -- affected` and `-- full`; this gate's commands are events
+  (`test`, `checkpoint`, `pr`, …; `pr` is the coordinator's). `affected` printed `gate: unknown command affected: plan,
+  test, checkpoint, pr, integrate, timing, sweep, campaign, wait, status, …`. The gate guide's §8.2 maps them: `test`
+  while working, `checkpoint` on a milestone's tree.
+
+### What worked
+- tjs task 3: `npm run js -- tjs` on all 24 listings, raw and after elimination, 2,420 lines, `cmp` identical with and
+  without the change.
+- r1564: `PASS test ctk-038/js … 16 items`; `test/apps/js @x64 uu checks-off 106 (24 skipped), checks-on 106 (24
+  skipped)`, the same `@arm64 bling`; `test/tools/gate @x64 checks-off 211 (5 skipped)`; 13 type-checks `ok 1`.
+- `tools/gate` `npm test` on the laptop: `ℹ tests 216 / ℹ pass 216 / ℹ fail 0`.
+
+### What didn't work
+- r1547: `FAIL test/tools/gate @x64 uu checks-off 161 (13 failed)`. Locally, `Error: the item lister of test/apps/js
+  listed no items` at `sim/model.ts:50` (the simulation model's catalogue; `catalogue.test.ts`, `dash.test.ts` and
+  `scenarios.test.ts` failed while loading it), eight `#2x …: test and checkpoint as expected` cases (`+ … tc:apps/js
+  …`), and both `same-plans.test.ts` tests (`+ 'apps/js=@go-go-golems/ctk-js'` in `test/packages/toolkit`'s npm list;
+  `+ [ 'test/apps/js', 'typecheck/apps/js' ]` new families).
+- To tell which failures were mine, I ran the gate's tests with `.gate.d/10-suites-packages.ts` reverted to 7f56903:
+  2 still failed. `same-plans` because the workspace exists in the tree even unregistered (npm's list), and
+  `remote: a preempted job keeps what it finished` (`the slow suite ran in 1 jobs`), a timing test that passed on the
+  next run on the laptop and passes on uu: not mine.
+- Plan expectations: computed with a throwaway copy of the test printing the planner's output, compared set-wise with
+  the old strings: each of the 8 cases adds exactly `tc:apps/js` at `test` and `t:apps/js` at `checkpoint`.
+
+### What I learned
+- The gate's tests are a second place a new workspace must be registered: `sim/test-files.json`, the plan cases, and
+  the phase-7 snapshot's list of differences. apps/js is the first workspace added since that snapshot.
+
+### What was tricky to build
+- Telling an expectation change from a defect in a 13-failure report: the baseline run and the set comparison of plans
+  made each difference explicit before any expectation was edited.
+
+### What warrants a second pair of eyes
+- `same-plans.test.ts` difference 5 removes apps/js's families, npm entry and demands before comparing; a later workspace
+  will need the same treatment, or the snapshot regenerated.
+- The gate server runs gate code 6ac8f26dc2cf (deployed from another branch); this tree's is 4aa6b882bab3. The verdicts
+  above are the server's code on this tree's configuration.
+
+### Decisions on the guide's open questions (§11.5), and on §10.4's
+- **Strict and sloppy** — decided (Step 4): read from the capture, kept in the listing, honoured by the runtime; the
+  guide's proposal (`'use strict'` everywhere) set aside, since it makes `DeletePropertySloppy` untestable.
+- **The full argument list** — decided (Step 4): only functions whose bytecode reads it get `argv`.
+- **Construct** — decided (Step 4): `IgnRuntime.construct`; compiled code is never entered by `new`.
+- **Which bytecodes stay untranslated** — decided (Step 4): three of the guide's 37 cannot occur in a capture.
+- **The source of exact constants (§11.2)** — not decided here: it is for before step 5, outside this ticket's Phase
+  A. New evidence for it: one-byte strings, Latin-1 included, are now exact (Step 5), so the string part of the
+  restriction is two-byte strings only; numbers, BigInts and literals' contents remain.
+- **How an op that can throw leaves its block (§11.3)** — not decided: exceptions are outside milestone 1, and handler
+  tables are refused by name. The verifier now checks handler ranges (Step 6), which either design needs.
+- **How a frame resumes in the interpreter (§11.4)** — not decided: it belongs to step 10. The bailout bound (Step 7)
+  limits restarting's cost meanwhile.
+- **Upgrading V8** — not done. The hosts already run newer nodes (24 on uu, likely 26 on bling), on which captures are
+  skipped; an upgrade experiment would start from `scripts/02-regenerate-bytecode-table.sh` with V8 13.6.
+- **Checks mid's optimizer leaves (§9.6)** — not addressed: it is tjs task 6, a change to `packages/mid` and
+  `packages/backend`, out of scope for this ticket without asking.
+
+### What should be done in the future
+- The checkpoint on Phase A's tree; the PR; Phase B.
+
+### Code review instructions
+- `apps/js/src/speculate.ts` (`SPECULATIONS`), `.gate.d/10-suites-packages.ts`, `tools/gate/test/same-plans.test.ts`
+  (difference 5), `tools/gate/test/plan.test.ts` (the comment above `EXPECTED`).
+- `npm run gate -- test --base 7f56903`.

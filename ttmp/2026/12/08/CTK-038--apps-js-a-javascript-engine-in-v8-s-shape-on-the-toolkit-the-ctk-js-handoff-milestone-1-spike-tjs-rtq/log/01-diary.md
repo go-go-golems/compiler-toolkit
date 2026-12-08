@@ -354,3 +354,78 @@ their actual arguments, how `new` meets compiled code, and how block coverage is
   `DefineKeyedOwnProperty`), the exception forms (3), the generator forms (3), `CallRuntimeForPair`, `CallJSRuntime`,
   `InvokeIntrinsic`, `CreateArrayLiteral`, `GetTemplateObject`, `CreateMappedArguments`, `Abort`, `CallAnyReceiver`,
   `JumpIfJSReceiverConstant`, `GetEnumeratedKeyedProperty`.
+
+## Step 5: Task 6 — one-byte strings decoded exactly, checked against V8's printer
+
+The spike refused every string with a backslash in its printed form. V8's printer turns out to be fully reversible for
+one-byte strings: each character is either itself, one of three named escapes, or `\x` with exactly two hex digits.
+The importer now decodes that form exactly and refuses anything V8 would not print, so a mistake in my model of the
+printer shows up as a refusal, not a wrong string. A new corpus program with a tab, a backslash, CR LF, a NUL and Latin-1
+letters prints what node printed.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 2. Mid-step the user repeated: "commit at appropriate intervals and keep a detailed
+diary as you work (using the diary format from the skill) btw".
+**Assistant interpretation:** Guide §10.4 task 6; keep the per-task commit and diary rhythm of Steps 2–4.
+**Inferred user intent:** Same as Step 2; a reviewable trail of commits and diary steps.
+**Commit (code):** fea0b90 — "apps/js: guide task 6, one-byte strings decoded exactly from V8's escapes"
+
+### What I did
+- Downloaded V8 12.4.254.21's `src/objects/string.cc` into `~/.cache/ctk-js/v8-12.4.254.21/` (sha256
+  `3c148a50fd837740a9a330ef051fa96c55d5ed90e9700990fbe3e254e917d0ff`) and read `String::StringShortPrint` and
+  `String::PrintUC16`.
+- `src/program.ts`: `oneByteString(text)`, used by `parseConstant` for `<String[N]: #…>`; its result's length must be
+  N. Two-byte strings (`u#…`) get their own inexact reason. The header comment's exact/not-exact list was updated.
+  Exported from `src/index.ts`.
+- `corpus/strings.js`, captured under node 22.23.5. The other 19 listings re-captured with only addresses changed
+  (compared with addresses replaced by a placeholder) and were restored.
+- `test/import.test.ts`: a test of six exact forms and eight refused ones.
+
+### Why
+- Rejecting non-canonical escapes (`\x41`, `\x0a`, `\x5c`, a lone `\q`, `\x7`, an unescaped `é`) makes the decoder a
+  check on the printer as well as a reader of it.
+- Two-byte strings: `PrintUC16` prints `\x%02x` for a code over 0xff with as many digits as it needs, so `\x2713`
+  followed by text could be one character or two; the guide's rule (leave them inexact) stands.
+
+### What worked
+- The capture printed exactly the forms the source predicts: `#one\r\ntwo`, `#x\x00y`, `#caf\xe9 cr\xe8me`, `#\\`,
+  `#\n`, and the tab as `#\x09`.
+- `npm test`: node 22.23.5, `# pass 104 / # fail 0 / # skipped 0` in both modes; node 24.18.0, `ℹ pass 84 / ℹ fail 0 /
+  ℹ skipped 20` in both. `strings.js: interpreted from node's bytecode, it prints what node printed` passes.
+
+### What didn't work
+- Nothing failed. The first check of the re-captured listings (counting changed lines with addresses blanked) was
+  inconclusive; a per-file `diff` with addresses normalized showed no file differed beyond addresses.
+
+### What I learned
+- The guide's list of escapes (§6.5: `\x09`, `\n`, `\x00`, `\\`) leaves out `\r`; the source has it.
+- Latin-1 letters are exact too: in a one-byte string they print as `\xNN`, which the guide's restriction "a string
+  outside printable ASCII" did not distinguish from two-byte strings.
+- `std::isprint` runs in the C locale in node: `é` (0xe9) printed as `\xe9`.
+
+### What was tricky to build
+- Nothing beyond reading the printer exactly; the decoder is twenty lines.
+
+### What warrants a second pair of eyes
+- `std::isprint` depends on the process locale. If node ever called `setlocale(LC_ALL, "")` under a Latin-1 locale,
+  0xe9 would print raw and the decoder would refuse it (a refusal, not a wrong value).
+
+### What should be done in the future
+- Task 7 (import verifiers), 8 (bailout bound), 9 (gate registration), 10 (corpus programs: now 20; the guide's list
+  of shapes still needs growing arrays, three-deep closures and string building checked off).
+
+### Code review instructions
+- `apps/js/src/program.ts` (`oneByteString`, `parseConstant`), `apps/js/test/import.test.ts` (the new test),
+  `apps/js/corpus/strings.*`.
+
+### Technical details
+- `String::PrintUC16` (V8 12.4.254.21):
+  ```cpp
+  if (c == '\n') accumulator->Add("\\n");
+  else if (c == '\r') accumulator->Add("\\r");
+  else if (c == '\\') accumulator->Add("\\\\");
+  else if (!std::isprint(c)) accumulator->Add("\\x%02x", c);
+  else accumulator->Put(static_cast<char>(c));
+  ```
+  `StringShortPrint` prints `<String[len]: ` + `#` (one-byte, internalized) or `u#` (two-byte), and `...<truncated>`
+  for a length over `kMaxShortPrintLength` (1024).

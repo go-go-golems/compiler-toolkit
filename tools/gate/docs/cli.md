@@ -203,8 +203,8 @@ ada has 2 other active checkpoints (r2 milestone-1, r3 milestone-2: 4 items to g
 eh-a-2 has 1 other active checkpoint (r1 milestone-1 as ada, from this worktree: 20 items to go): each runs to its own end
 ```
 
-(The forms of both notes are what `test/remote.test.ts` checks; the first uses ids from CTK-031, where r591 was
-superseded unannounced, the second the test's own.)
+(The forms of these notes are what `test/remote.test.ts` checks; the first uses ids from CTK-031, where r591 was
+superseded unannounced, the others the tests' own, with the item counts filled in.)
 
 ### `--here`
 

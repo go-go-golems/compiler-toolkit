@@ -858,3 +858,50 @@ code (CTK-033 B4)"
 ### Technical details
 - Refusal: `gate: pr: this branch changes vendor/gate and the server runs other gate code <12 hex>; this tree's is <12
   hex>: npm run gate -- server down, then server up from this tree`.
+
+## Step 15: B5 — where a request came from
+
+The client now tells the server the HEAD, whether the tree has changes beyond it, the branch and the worktree; the
+server logs it and `status` prints it. With the worktree known, C2's note on parallel requests also counts the same
+worktree under another requester name, as C2's plan intended.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Item B5, and the C2 refinement it unblocks.
+**Inferred user intent:** A request can be tied to a commit and an agent without guessing.
+**Commit (code):** 7fb8689 — "gate: a request carries its HEAD, branch and worktree; status and the server log print them (CTK-033 B5)"
+
+### What I did
+- `src/types.ts` `RequestSource`, `RequestSpec.source`, `RequestView.source`; `src/scheduler.ts` view;
+  `src/render.ts` `sourceLine`; `src/remote.ts` log line and `supersession` (same requester or same worktree);
+  `src/cli.ts` (the source on every request; the `status` line).
+- Tests: `test/remote.test.ts`, `test/toy.test.ts` (one case each). Docs: cli.md `status` and Supersession.
+- Also corrected the comment above B2's remote test, which still blamed `avoid` (Step 8's correction).
+
+### Why
+- `sourceLine` lives in `render.ts`, not `remote.ts`, so `cli.ts` does not load the driver for one string function.
+
+### What worked
+- Both tests `✔`; with B5's five sources at HEAD both `✖`. `npm test`: `ℹ tests 183 … ℹ pass 183 ℹ fail 0`.
+
+### What didn't work
+- N/A.
+
+### What I learned
+- `gate wait --json` already dumps the whole view, so the toy test could read the client's source from there.
+
+### What was tricky to build
+- The C2 filter: a request of another requester from the same worktree with the same task is not superseded
+  (supersession is by requester), so the "others" condition needed `o.spec.requester !== s.requester` beside the task.
+
+### What warrants a second pair of eyes
+- `worktree` is the client's absolute path, so the server log now contains paths of the client machine.
+
+### What should be done in the future
+- §8.3's question (should the server know who connects) is the user's; B5 records only what the client says.
+
+### Code review instructions
+- `git show 7fb8689 -- tools/gate/src/remote.ts tools/gate/src/cli.ts`.
+
+### Technical details
+- Log form: `r1: ada checkpoint milestone-1 on <tree> (HEAD 1a2b3c4 (+changes) on ctk-032/a, worktree /w/eh-a) …`.

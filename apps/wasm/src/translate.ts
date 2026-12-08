@@ -61,9 +61,10 @@ export interface TranslateOptions {
   /** false: the target has no exception handling or tail calls (RV32, the structurizer); a module using them is refused */
   unwind?: boolean;
   /**
-   * false: no import of the module can throw, which its embedder states (natively, only host functions may be linked to
-   * it: the runtime checks, ModuleMeta.importsThrow). Calls are then tested for a pending exception only where the
-   * module's own throws can reach; a module that throws nothing gets no test at all. Default true.
+   * false: no import of the module can throw, which its embedder states. Calls are then tested for a pending exception
+   * only where the module's own throws can reach; a module that throws nothing gets no test at all. Natively the
+   * runtime checks the statement when it links (only host functions, which cannot throw: ModuleMeta.importsThrow); the
+   * interpreter, whose host functions are JavaScript and can throw, takes the embedder's word. Default true.
    */
   importsThrow?: boolean;
 }

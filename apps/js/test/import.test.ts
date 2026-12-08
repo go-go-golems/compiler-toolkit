@@ -3,7 +3,7 @@
 // are a free corpus: several thousand instructions the importer has to read without one mismatch.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BYTECODES, V8_VERSION, checkVersion, decodeAll, importProgram, parseConstant, parseListing, printInstr, programListing, VersionError } from '../src/index.ts';
+import { BYTECODES, V8_VERSION, checkVersion, decodeAll, importFunction, importProgram, parseConstant, parseListing, printInstr, programListing, VersionError } from '../src/index.ts';
 import { NO_CAPTURE, PROGRAMS, captured, fixture } from './corpus.ts';
 
 test('the bytecode table is V8 12.4.254.21\'s: 203 bytecodes, the ones a listing shows at their bytes', () => {
@@ -46,6 +46,8 @@ for (const program of PROGRAMS) {
     const c = captured(program);
     const { functions, instructions } = roundTrip(c.listing);
     assert.ok(functions >= 2 && instructions > 100, `${functions} functions, ${instructions} instructions`);
+    // node's own functions pass the import's checks too (verify.ts): handler tables, switches, prefixed jumps
+    for (const raw of parseListing(c.listing).functions) importFunction(raw, raw.name || 'anonymous');
     const stable = (text: string) => text.replace(/^#.*\n/, '').replace(/0x[0-9a-f]+/g, '0x');
     assert.equal(stable(programListing(c.listing)), stable(fixture(program).listing), 'run `npm run corpus`');
     assert.equal(c.stdout, fixture(program).stdout, 'run `npm run corpus`');

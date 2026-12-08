@@ -22,6 +22,7 @@ import { decodeAll, printInstr } from './decode.ts';
 import type { Instr } from './decode.ts';
 import { parseListing } from './listing.ts';
 import type { RawFunction, RawHandler } from './listing.ts';
+import { verifyFunction } from './verify.ts';
 
 export type Constant =
   | { kind: 'number'; value: number }
@@ -117,7 +118,8 @@ export function parseConstant(text: string): Constant {
   return { kind: 'inexact', what: 'a constant V8 prints only the kind of', text: body };
 }
 
-function importFunction(raw: RawFunction, id: string): BytecodeFunction {
+/** One function of a listing, decoded, cross-checked with V8's text and verified (verify.ts); `id` names it. */
+export function importFunction(raw: RawFunction, id: string): BytecodeFunction {
   const bytes = raw.instrs.flatMap(i => i.bytes);
   const instrs = decodeAll(bytes);
   if (instrs.length !== raw.instrs.length) throw new ImportError(`${id}: ${instrs.length} instructions decoded, ${raw.instrs.length} listed`);
@@ -139,7 +141,11 @@ function importFunction(raw: RawFunction, id: string): BytecodeFunction {
     if (got !== want) throw new ImportError(`${id} @${ins.offset}: decoded as «${got}», V8 printed «${want}»`);
     if (line.pos !== null) positions.set(ins.offset, line.pos);
   });
-  return { id, name: raw.name, address: raw.address, parameterCount: raw.parameterCount, registerCount: raw.registerCount, instrs, positions, constants: raw.constants.map(c => parseConstant(c.text)), handlers: raw.handlers };
+  const f: BytecodeFunction = { id, name: raw.name, address: raw.address, parameterCount: raw.parameterCount, registerCount: raw.registerCount, instrs, positions, constants: raw.constants.map(c => parseConstant(c.text)), handlers: raw.handlers };
+  // the instructions fit together: jumps, registers, constants and handlers (verify.ts)
+  const problems = verifyFunction(f, raw.instrs.map(i => i.text));
+  if (problems.length) throw new ImportError(`${id} ${problems[0]}${problems.length > 1 ? ` (and ${problems.length - 1} more)` : ''}`);
+  return f;
 }
 
 /**

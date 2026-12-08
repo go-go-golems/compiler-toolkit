@@ -11,7 +11,7 @@ export { parseListing, ListingError } from './listing.ts';
 export type { LanguageMode, Listing, RawConstant, RawFunction, RawHandler, RawInstr } from './listing.ts';
 export { decodeAll, decodeAt, jumpTarget, printInstr, regName, regRef, DecodeError } from './decode.ts';
 export type { Instr, RegRef } from './decode.ts';
-export { importProgram, oneByteString, parseConstant, programListing, ImportError } from './program.ts';
+export { importFunction, importProgram, oneByteString, parseConstant, programListing, ImportError } from './program.ts';
 export type { BytecodeFunction, Constant, Program } from './program.ts';
 export { Ign, HOLE } from './ir.ts';
 export type { IgnIR } from './ir.ts';
@@ -34,3 +34,4 @@ export { FIELD, HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, HeapView, InstanceType, LAYOUT
 export { GLOBAL, Rt, RuntimeModule, interpreterContext } from './rtq/lib.ts';
 export type { Label } from './rtq/lib.ts';
 export { defineNumberAdd } from './rtq/number.ts';
+export { CONSTANT_OPERAND, booleanBranchProblems, constantIndices, jumpDestination, registerOperands, switchTable, verifyFunction } from './verify.ts';

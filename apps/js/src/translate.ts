@@ -22,11 +22,13 @@
 
 import type { AnyBuilder, AnyValue, Block as TkBlock, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { SsaBuilder } from '@go-go-golems/ctk-mid';
-import { jumpBy, jumpTarget, printInstr, regAfter, regRef } from './decode.ts';
+import { printInstr, regAfter, regRef } from './decode.ts';
 import type { Instr } from './decode.ts';
 import { Ign, RUNTIME_FUNCTIONS, regexpFlags } from './ir.ts';
 import type { IgnIR } from './ir.ts';
+import { ImportError } from './program.ts';
 import type { BytecodeFunction, Constant, Program } from './program.ts';
+import { booleanBranchProblems, jumpDestination, switchTable } from './verify.ts';
 
 type V = AnyValue;
 type Block = TkBlock<any>;
@@ -93,16 +95,10 @@ const JUMP_IF: Record<string, [string, boolean]> = {
 /** a jump's form without `Constant`: JumpIfNullConstant is JumpIfNull with its distance in the constant pool */
 const immediate = (name: string): string => (name.startsWith('Jump') && name.endsWith('Constant') ? name.slice(0, -'Constant'.length) : name);
 
-/** where a jump goes: its distance is its operand, or (a `…Constant` form) the Smi in the constant pool it names */
-function target(t: Tx): number {
-  return t.i.name.endsWith('Constant') ? jumpBy(t.i, t.smi(t.i.operands[0])) : jumpTarget(t.i)!;
-}
-
-/** SwitchOnSmiNoFeedback [table start], [table length], [case base]: the case value and the target of each entry */
-function switchCases(t: Tx): [number, number][] {
-  const [start, length, base] = t.i.operands;
-  return Array.from({ length }, (_, k) => [base + k, jumpBy(t.i, t.smi(start + k))]);
-}
+/** where a jump goes (importProgram verified that it is an instruction's offset, the one V8 printed) */
+const target = (t: Tx): number => jumpDestination(t.i, t.f.constants)!;
+/** a switch's cases: each value and where it goes */
+const switchCases = (t: Tx): [number, number][] => switchTable(t.i, t.f.constants);
 
 /**
  * Where control goes after an instruction: null when it continues with the next instruction like any other, else the
@@ -138,10 +134,9 @@ export interface Tx {
   /** the current context */
   ctx(): V;
   setCtx(v: V): void;
-  /** constant pool entry `index`; the same as a string (a property's or a variable's name), as a Smi */
+  /** constant pool entry `index`, and the same as a string (a property's or a variable's name) */
   constant(index: number): Constant;
   name(index: number): string;
-  smi(index: number): number;
   /** the call's actual arguments (the IR function's `argv` parameter, which only functions that read it have) */
   argv(): V;
   /** the offset of the next instruction */
@@ -417,10 +412,6 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
           const c = t.constant(index);
           return c.kind === 'string' ? c.value : t.unsupported(`its name is ${c.kind === 'inexact' ? c.what : 'not a string'}`);
         },
-        smi: index => {
-          const c = t.constant(index);
-          return c.kind === 'smi' ? c.value : t.unsupported(`constant ${index} is not a small integer`);
-        },
         argv: () => argv ?? t.unsupported('the function has no argv parameter'),
         next: () => f.instrs[k + 1]?.offset ?? t.unsupported('the function ends without a return'),
         jump: offset => {
@@ -507,4 +498,7 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
   fn.meta.name = f.name;
   fn.meta.address = f.address;
   if (readsArgv) fn.meta.argv = true;
+  // JumpIfTrue and JumpIfFalse branch on the accumulator as it is: V8 emits them only where it holds a boolean
+  const problems = booleanBranchProblems(fn);
+  if (problems.length) throw new ImportError(problems[0]);
 }

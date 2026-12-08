@@ -283,13 +283,13 @@ export class Scheduler {
   predict(j: Job, h: HostState, width: number): { charge: number; memKb?: number; measured: boolean } {
     const o = this.policy.overcommit;
     const u = o.enabled ? this.use?.(j.family, j.variant, h.spec.name) : undefined;
-    let charge = width;
-    let measured = false;
+    // what the family was measured to use here, in cores: it may exceed the width (a runner that sizes itself from the
+    // CPUs it sees uses more than it was given once jobs float, design §3.1), never the host
+    const m = u?.threads !== undefined ? Math.min(h.spec.cores, Math.max(o.minCharge, Math.round(((o.margin * u.threads) / (h.spec.threadsPerCore ?? 1)) * 100) / 100)) : undefined;
     const timed = j.needs.includes(TIMING);
-    if (u?.threads !== undefined && !timed && !h.paused && !this.quiet.has(h.spec.name)) {
-      charge = Math.min(width, Math.max(o.minCharge, Math.round(((o.margin * u.threads) / (h.spec.threadsPerCore ?? 1)) * 100) / 100));
-      measured = charge < width;
-    }
+    // a paused or quiet host does not overcommit, and never charges less than a job was measured to use
+    const charge = m === undefined || timed ? width : h.paused || this.quiet.has(h.spec.name) ? Math.max(width, m) : m;
+    const measured = charge !== width;
     const budget = this.memBudget(h);
     const memKb = u?.memKb !== undefined ? Math.round(o.margin * u.memKb) : budget !== null ? Math.round((budget / h.spec.cores) * width) : undefined;
     return { charge, ...(memKb !== undefined ? { memKb } : {}), measured };
@@ -1151,8 +1151,8 @@ export class Scheduler {
       }
       if (best) {
         if (this.policy.backfill && !this.policy.slots && !reserved.has(j.arch)) reserved.set(j.arch, best);
-        const charged = shortBy.charge < shortBy.width ? ` (charged ${num(shortBy.charge)} of ${shortBy.width}, as measured)` : '';
-        const cores = `${shortBy.charge < shortBy.width ? num(shortBy.charge) : Math.min(j.cores, this.cap(this.host(best.host)))} cores on ${best.host}${charged}${said.keep ? ` (and ${said.keep} kept for test work)` : ''}`;
+        const charged = shortBy.charge !== shortBy.width ? ` (charged ${num(shortBy.charge)}, given ${shortBy.width}, as measured)` : '';
+        const cores = `${shortBy.charge !== shortBy.width ? num(shortBy.charge) : Math.min(j.cores, this.cap(this.host(best.host)))} cores on ${best.host}${charged}${said.keep ? ` (and ${said.keep} kept for test work)` : ''}`;
         return this.block(j, 'cores', `waiting for ${cores}${said.overrun ? '; the jobs holding them have run past their estimates' : `, free in about ${seconds(best.at - now)}`}`);
       }
     }

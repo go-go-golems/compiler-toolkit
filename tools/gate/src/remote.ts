@@ -799,7 +799,7 @@ export class Remote {
           const j = this.sched.jobs.get(id)!;
           const who = [...new Set(j.dependents.map(d => this.sched.requests.get(d.request)?.spec.requester ?? '?'))];
           const w = j.width ?? j.cores;
-          return `${j.id} ${j.family}${j.variant ? ` ${j.variant}` : ''} @${j.arch}, ${j.items.length} items, ${w} cores${j.charge !== undefined && j.charge < w ? ` (charged ${j.charge}, as measured)` : ''}, ${Math.round((now - j.startedAt!) / 1000)} s, for ${who.join(', ')}`;
+          return `${j.id} ${j.family}${j.variant ? ` ${j.variant}` : ''} @${j.arch}, ${j.items.length} items, ${w} cores${j.charge !== undefined && j.charge !== w ? ` (charged ${j.charge}, as measured)` : ''}, ${Math.round((now - j.startedAt!) / 1000)} s, for ${who.join(', ')}`;
         }),
       };
     });

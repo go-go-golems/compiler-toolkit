@@ -99,3 +99,47 @@ with `Error: no host j54 (uu, bling)` until fixed.
 Three tests added: the two phases, the start rule with and without the lock reported, and the lock reader against a real
 `flock -x FILE sleep 30`. With `setMeasuring` made a no-op both phase tests fail; restored, they pass. `npm test`: 240
 of 240.
+
+## 3. A charge above the width, and the docs
+
+r1526 passed: `PASS pr ctk-040/overcommit (r1526) on tree a1f4927731d61783 after 16:00: 5957 items, 2745 run, 0 shared,
+3212 already proven`. Quiet timing by phase was deployed at 23:31:33 UTC (pid 1605587, gate code 0d7839af49f6) after
+another agent's `test` r1564 ended. server.log: `db: measured use of 26 families on their hosts (2 ms)`. The final
+`pr` r1583 was submitted.
+
+The user, verbatim:
+
+> so r1564 also just seems to use one core, is that expected / is that something the requester could update, and
+> also, can we have jobs that say "hey, i want 2, but if you have more free, i can start some more process" and then
+> depending on we can kill those when we again need more, or somehow wind them down / let them run out (with a
+> timeout or so), so that we can benefit from an empty machine when we have access
+
+r1564's jobs, from the database:
+- `test/apps/js` on uu: 1.86 threads on average, p90 2.9;
+- `test/apps/js` on bling: 1.08, p90 1.16;
+- `test/tools/gate` on uu: 2.17, p90 5.2.
+
+`node --test` runs `os.availableParallelism() - 1` files at once, and that number follows the CPU affinity
+(`taskset -c 0,1 node -e …availableParallelism()` prints 2). On bling, pinned to 2 CPUs, that means one test file at a
+time. On uu, floating over 24, up to 23 at once.
+
+That exposed a flaw of mine: the charge was clamped to the width, so `test/tools/gate`, measured at 2.9 cores, was
+charged 2. The user: "yes. and make sure the docs and user guide and all that are up to date". Cancelled r1583 (its tree
+was stale).
+
+Design doc §3.1 first: the charge is measured use, at most the host's cores, and on a paused or quiet host the larger of
+width and measured. Then `predict`, the displays (`!==` instead of `<`), and the tests (5.2 threads on a 4-core SMT host
+is charged 2.86; 80 threads, 4; paused, 2.86 still).
+
+Docs audit, updated to match:
+- `scheduler.md` (charges);
+- `config-api.md` (`jobs`, host `cores`: no longer "runs pinned");
+- the user guide: what a suite declares; `explain`'s reasons; the `hosts` example from r1526's real output; §9.3, "take
+  your parallelism from `{jobs}`";
+- `cli.md` (`hosts`);
+- `dashboard.md` (lanes are the cores given);
+- the README.
+
+`npm test`: 240 of 240.
+
+The elastic-jobs part of the request is CTK-041, on a branch of its own after this one.

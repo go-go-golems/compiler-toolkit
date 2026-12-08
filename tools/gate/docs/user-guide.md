@@ -270,7 +270,7 @@ export default (g: GateConfig) => {
 ```
 
 A suite is data: the command to run (`argv` in `cwd`), the command that lists its items (`list`), how it reports
-(`report`), the architectures it runs on, the cores it keeps busy (`jobs`), its expected and maximum minutes, the
+(`report`), the architectures it runs on, the cores it is given and its runner's parallelism (`jobs`), its expected and maximum minutes, the
 workspaces whose code it runs, and what it must pass (`expect`: the record `k` must count at least three passes).
 A helper such as `suite(ws)` is ordinary TypeScript: a configuration is a program. The `import type` lines are erased
 when Node strips the types, so the scripts need no installed package to run.
@@ -1003,8 +1003,10 @@ The full rules are in [`scheduler.md`](scheduler.md). In short:
 | **charges** (CTK-040): a job counts the cores its suite was measured to use at its bursts, not its width; CPU pressure pauses this, memory is planned per job | more jobs run at once where suites leave cores idle; `hosts` shows what is charged, the CPU pressure and the free memory, `explain` a wait for `memory` |
 | **preemption**: a `test`, `checkpoint`, `pr` or `integrate` job that has waited two seconds for cores stops preemptible jobs of a worse rank | stopped jobs keep their finished items; a new job continues them |
 
-`npm run gate -- explain ID` says, for each job of a request that is not running, why: the cores it waits for, the
-host it waits for, the resource another job holds.
+`npm run gate -- explain ID` says, for each job of a request that is not running, why: the cores it waits for (with
+its charge, when it was measured: `waiting for 0.94 cores on uu (charged 0.94, given 2, as measured)`), the memory it
+waits for (`waiting for memory on uu: …`), the host it waits for, the resource another job holds, a timed run it waits
+behind.
 
 ### 7.3 Supersession
 
@@ -1266,10 +1268,16 @@ r1310:
   expected to end in under a minute (measured times), if nothing more urgent arrives
   nothing blocked: its jobs are running; npm run gate -- wait r1310
 $ npm run -s gate -- hosts
-uu (x64): up, executor connected; may use 12 of 12 cores; load 0.12 0.03 0.47 of 32 CPUs, sampled 9 s ago; 12 cores beside a timed run
-bling (arm64): up, executor connected; may use 4 of 4 cores; load 0.33 0.21 0.26 of 20 CPUs, sampled 9 s ago
+uu (x64): up, executor connected; may use 12 of 12 cores, 9.53 charged; load 2.63 0.68 0.87 of 32 CPUs, sampled 3 s ago; CPU pressure 8 %; 56.9 of 62.7 GiB free; 12 cores beside a timed run
+  j1535 realworld-rt/micropython engine=native @x64, 393 items, 2 cores (charged 1.01, as measured), 9 s, for overcommit
+  j1530 corpus/torture engine=native @x64, 1644 items, 4 cores (charged 1.24, as measured), 9 s, for overcommit
+  j1527 test/tools/gate @x64, 1 items, 2 cores (charged 1.54, as measured), 9 s, for overcommit
+  …
+bling (arm64): up, executor connected; may use 4 of 4 cores, 0 charged; load 0.21 0.25 0.2 of 20 CPUs, sampled 2 s ago; CPU pressure 0 %; 84.2 of 121.7 GiB free
 ```
 
+(Nine jobs of one `pr` on uu, during CTK-040's first live minutes; three are shown.) A job's cores are what it was
+given, its charge what its suite was measured to use, and the host's `charged` the sum the scheduler admits against.
 `hosts` lists every requester's running jobs under each host. It is for understanding capacity and why your job waits;
 what you read and act on are your own requests (`status`, `explain`, `ledger`, `log`).
 
@@ -1609,6 +1617,12 @@ A runner of your own keeps the contract of §3.1. In practice:
 - **Choose record keys for the expectations you want.** One key per suite variant (`v1`, `v2`; `native`), not per
   test.
 - **Put the failure's first lines in `error`.** They appear in the ledger and in `log`.
+- **Take your parallelism from `{jobs}`, not from the CPU count.** On uu a job may run on every gate CPU (CTK-040), so a
+  runner that sizes itself from what it sees runs as wide as the machine: `node --test` runs
+  `os.availableParallelism() - 1` test files at once unless given `--test-concurrency`. On bling a job is pinned to its
+  cores, and the same runner runs one file at a time. Pass `--jobs {jobs}` (or `--test-concurrency={jobs}`) so the
+  suite's `jobs:` says what it uses everywhere. The scheduler charges what a suite was measured to use either way, so a
+  runner that goes wider than its `jobs:` is not a fault, only a suite whose `jobs:` says less than it does.
 - **Write the lines only from the runner's command line.** Library code that a package test calls inside a gated job
   must not write to `GATED_RESULTS`; this repository's runners read the two variables in one place
   (`apps/wasm/src/items.ts`, `Items.fromEnv`) for that reason.
@@ -1619,7 +1633,8 @@ A runner of your own keeps the contract of §3.1. In practice:
   counts by record key, and names its known failures.
 - A new suite starts as a ticket script, linked with `gate link`, checked with `config` and `plan`, run with `test`
   (`--also` when no row takes it), and moves into `.gate.d/` or is dropped before the pull request.
-- A runner lists without fetched data, runs what `GATED_ITEMS` names, and appends a line per item as it goes.
+- A runner lists without fetched data, runs what `GATED_ITEMS` names, appends a line per item as it goes, and takes its
+  parallelism from `{jobs}`.
 
 ## 10. Task-specific gate setups
 

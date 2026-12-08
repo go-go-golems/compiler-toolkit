@@ -45,7 +45,7 @@ test('overcommit: a job is charged its measured threads at its bursts, as cores 
     d.running().map(j => [j.width, j.charge]),
     Array.from({ length: 4 }, () => [2, 0.94]),
   );
-  assert.match(d.queued()[0]!.blocked!, /waiting for 0\.94 cores on uu \(charged 0\.94 of 2, as measured\)/);
+  assert.match(d.queued()[0]!.blocked!, /waiting for 0\.94 cores on uu \(charged 0\.94, given 2, as measured\)/);
   // a family the model does not know is charged its width
   const unknown = new Driver([SMT]);
   unknown.sched.use = (family: string) => (family === 'rw/p0' ? { threads: 1.7, n: 5 } : undefined);
@@ -54,12 +54,15 @@ test('overcommit: a job is charged its measured threads at its bursts, as cores 
     unknown.running().map(j => j.charge).sort(),
     [0.94, 2],
   );
-  // never more than the width, never less than minCharge
-  const busy = measured(8);
+  // more than the width when it was measured so (a runner that sizes itself from the CPUs it sees), never more than the
+  // host and never less than minCharge
+  const wide = measured(5.2);
+  wide.submit({ demands: families(1) });
+  const busy = measured(80);
   busy.submit({ demands: families(1) });
   const idle = measured(0.01);
   idle.submit({ demands: families(1) });
-  assert.deepEqual([busy.running()[0]!.charge, idle.running()[0]!.charge], [2, 0.25]);
+  assert.deepEqual([wide.running()[0]!.charge, busy.running()[0]!.charge, idle.running()[0]!.charge], [2.86, 4, 0.25]);
 });
 
 test('overcommit: CPU pressure pauses it (new jobs are charged their width) until it falls below the low mark', () => {
@@ -83,6 +86,11 @@ test('overcommit: CPU pressure pauses it (new jobs are charged their width) unti
     [0.94, 2],
   );
   assert.ok(d.sched.log.some(l => /CPU pressure 25 %/.test(l.text)));
+  // paused, a job measured above its width is charged what it uses, not less
+  const w = measured(5.2);
+  w.sched.setSignals('uu', { cpuSome: 0.5 }, w.now);
+  w.submit({ demands: families(1) });
+  assert.equal(w.running()[0]!.charge, 2.86);
 });
 
 test('overcommit: nothing is overcommitted on a host while a timed run is there', () => {

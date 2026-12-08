@@ -5,7 +5,8 @@ The gate (`@go-go-golems/ctk-gate`) decides what a tree must pass at a given mom
 - **A planner.** It turns an *event* (`test` while iterating, `checkpoint` at a milestone, `pr` on a pull request's
   final tree, and a few more) and the tree's change into the checks that event requires.
 - **gated, one scheduler** for every agent's requests, on a server with executors on the test machines. Identical
-  work runs once, an agent's short test is not stuck behind a long run, and a timed benchmark gets a quiet machine.
+  work runs once, an agent's short test is not stuck behind a long run, a job counts the cores its suite was measured
+  to use rather than those it declares (CTK-040), and a timed benchmark gets a quiet machine while it measures.
 - **Evidence that is safe to reuse.** Every check declares what it reads, every job runs in a copy of only those files
   under `strace`, and an item proven on the same inputs is not run again.
 
@@ -72,7 +73,7 @@ below `pr` selects every suite; the planner refuses a plan that would.
 | [`docs/user-guide.md`](docs/user-guide.md) | the guide, to read first: what the gate is for and its model (`.gate.d/`, suites and records, events and the planner, declared inputs, evidence, the server), the working loop, writing suites, task-specific gate setups (seeded suites, campaigns, data), sharing the machines, `--here`, troubleshooting, a glossary |
 | [`docs/cli.md`](docs/cli.md) | every command, option and exit code |
 | [`docs/config-api.md`](docs/config-api.md) | every `g.*` function of a `.gate.d/` script and every field it takes, with types, defaults and checks |
-| [`docs/scheduler.md`](docs/scheduler.md) | how gated decides: ranks, fair share, backfilling, preemption, failures, evidence across trees; the simulation and its scenarios |
+| [`docs/scheduler.md`](docs/scheduler.md) | how gated decides: ranks, fair share, backfilling, preemption, charges by measured use, memory planning, CPU pressure, quiet timing, failures, evidence across trees; the simulation and its scenarios |
 | [`docs/dashboard.md`](docs/dashboard.md) | the dashboard: a read-only page of what gated runs and why jobs wait |
 | [`docs/db.md`](docs/db.md) | the job database: every request, job, wait, item and each job's CPU and memory, in SQLite (`gate db`) |
 
@@ -141,6 +142,7 @@ jobs (on the laptop, uu and bling). gated's server and executors use `ssh`, `rsy
 
 `npm test` here runs the type-check and the tests: the records, verdicts and reporter; root files, ticket references,
 globs and fingerprints; the configuration and its loader; the scheduler's core and the simulated cluster's 28 scenarios;
-the server and executor with real processes; the planner on recorded pull requests' changes; the plans of
+the server and executor with real processes; charges, memory planning, CPU pressure and quiet timing by phase
+(`test/overcommit.test.ts`); the planner on recorded pull requests' changes; the plans of
 `.gate.d/` against a snapshot; the import scan; and a toy repository end to end (`test/toy.test.ts`). `npm run
 scenarios` prints the scenarios; `npm run report` writes them to `out/SCENARIOS.md`.

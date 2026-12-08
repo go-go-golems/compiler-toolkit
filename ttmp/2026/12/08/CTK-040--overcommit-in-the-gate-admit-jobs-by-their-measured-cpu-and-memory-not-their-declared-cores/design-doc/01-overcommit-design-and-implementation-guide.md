@@ -79,10 +79,20 @@ A job keeps its **width**, the slots it is given (`j.width`, as today), and gain
 the host's capacity, in the same unit (slots):
 
 ```text
-charge(j, h) = width                                          if overcommit is off, the host is quiet (timed run),
-                                                              the host is paused (§3.4), or the family is unmeasured
-             = clamp(margin × p90threads(family, h) / threadsPerSlot(h), minCharge, width)   otherwise
+measured(j, h) = clamp(margin × p90threads(family, h) / threadsPerSlot(h), minCharge, cores(h))
+
+charge(j, h)   = width                         if overcommit is off, the job is timed, or the family is unmeasured
+               = max(width, measured(j, h))    if the host is quiet (timed run) or paused (§3.4)
+               = measured(j, h)                otherwise
 ```
+
+The charge may exceed the width. A runner that sizes itself from the CPUs it can see (`node --test` runs
+`os.availableParallelism() - 1` test files at once unless told `--test-concurrency`) uses more than it was given once
+jobs float (§3.5): r1564's `test/tools/gate` job, given 2 slots on uu, burst to 5.2 threads, 2.9 slots. A first version
+clamped the charge to the width and so undercharged such jobs; the pressure guard alone would have caught them. The
+charge is now what was measured, at most the host's cores, and a paused or quiet host never charges less than either.
+The suite's own fix is to take its parallelism from `{jobs}` (`--test-concurrency {jobs}`); the user guide says so
+(§9.3 there).
 
 - `p90threads` is the largest of the last 5 measured jobs' 90th percentiles of 10-second windows (§3.3): the bursts of
   the recent past, conservative against a single quiet run.

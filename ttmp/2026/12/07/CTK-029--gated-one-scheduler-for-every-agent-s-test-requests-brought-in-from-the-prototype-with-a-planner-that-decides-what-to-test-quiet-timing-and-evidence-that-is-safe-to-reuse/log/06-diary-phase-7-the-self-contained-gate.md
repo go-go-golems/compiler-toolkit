@@ -432,3 +432,26 @@ loader's and API's tests"
 - Commands: `npm run gate -- link ttmp/…/gate` (a directory: its `gate/` files, or the directory's own numbered
   files), `npm run gate -- unlink [NAME…]`, `npm run gate -- config [--json]`, `npm run gate -- EVENT --here
   [--host NAME]`.
+
+## Step 6: The docs
+
+The gate's README now describes the tool and how a repository configures it: the loader's rules, the API table, `.local`
+links, and why the server never runs a script. The old driver's usage, slots, copies and cache are gone from it.
+docs/scheduler.md, AGENTS.md, tools/uu/README.md, apps/c/docs/testing.md and apps/gb/README.md now point at
+`.gate.d/` instead of suites.ts, events.ts and hosts.ts. Design-doc/02's open questions became §9 decisions, and a
+new §10 "As built" records where the work departs from the design. tasks.md and the changelog are updated.
+
+### Evidence and commits
+- 9244ae1 — "CTK-029 phase 7 docs: configuring a repository with .gate.d/, link/unlink/config, --here;
+  design-doc/02 decisions and as-built".
+- `git grep -nE "tools/gated|gate/suites\.ts|gate/hosts\.ts|gate/events\.ts|gate/gate\.ts" -- ':!ttmp'` leaves only
+  the same-plans test's stated exceptions, a history line in the README and a comment on the old count.
+
+### Noteworthy decisions or failures
+- AGENTS.md tells an agent to keep its overrides in `ttmp/…/<ticket>/gate/NN-name.ts`, run `npm run gate -- link` on
+  that directory, and before the PR move whatever main needs into `.gate.d/` as a regular file, then `unlink`.
+- tools/uu/README.md: the old driver's `~/ctk-uu/gate-<run>/` and `gate-locks/` are unused and may be deleted;
+  `gate-cache/node_modules` and `gate-agents/` are still used (prepare.ts, reap.ts, hostd.ts).
+
+### Remaining requirements and next action
+- The final gate: `server up` with this tree's code and `deploy.json`, then one `pr` request (Step 7).

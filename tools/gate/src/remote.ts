@@ -563,10 +563,25 @@ export class Remote {
       for (const [name, f] of fetches)
         if (!fetched.has(name)) notes.push(`${[...f.suites].join(', ')}: fetch ${name} (${f.what}) runs before its jobs, on each host that runs one: no host has its data yet`);
     const id = this.sched.submit(spec, Date.now());
+    notes.push(...this.supersession(id));
     this.emit('request', { id, what: 'submitted' });
     this.log(`${id}: ${spec.requester} ${spec.event} ${spec.task} on ${spec.tree}${spec.config ? ` (config ${spec.config.hash}: ${spec.config.files.map(f => `${f.name}${f.local ? ' (local)' : ''}`).join(', ')})` : ''}${notes.length ? `; ${notes.join('; ')}` : ''}`);
     this.pump();
     return { id, notes };
+  }
+
+  /** what a submission did to the requester's other requests (CTK-033 C2): the ones it superseded (same requester, task
+   * and event), and the ones of the same event under other tasks that stay active beside it */
+  private supersession(id: string): string[] {
+    const r = this.sched.requests.get(id)!;
+    const s = r.spec;
+    const notes = (r.supersedes ?? []).map(o => `supersedes ${o} (${s.requester}, ${s.task}, ${s.event}): its queued jobs are cancelled and its running jobs stopped, unless this request shares them (--no-supersede keeps it)`);
+    const others = [...this.sched.requests.values()].filter(o => o.id !== id && o.state === 'active' && o.spec.requester === s.requester && o.spec.event === s.event && (o.spec.task !== s.task || s.supersede === false));
+    if (others.length) {
+      const left = others.reduce((n, o) => n + this.sched.view(o.id).items.pending, 0);
+      notes.push(`${s.requester} has ${others.length} other active ${s.event}${others.length === 1 ? '' : 's'} (${others.map(o => `${o.id} ${o.spec.task}`).join(', ')}: ${left} items to go): each runs to its own end`);
+    }
+    return notes;
   }
 
   report(id: string): Promise<RequestView> {

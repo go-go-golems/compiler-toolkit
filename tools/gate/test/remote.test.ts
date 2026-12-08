@@ -310,3 +310,27 @@ test('remote: log gives a request\'s failing items by job, with their errors and
     await remote.close();
   }
 });
+
+test('remote: a submission names the request it supersedes, and the requester\'s other active requests of the event (CTK-033 C2)', async () => {
+  const root = hostRoot('supersede');
+  const { remote, join: attach } = cluster(root);
+  const ex = attach();
+  try {
+    const slow = () => demand('slow', { itemize: false, items: ['s1', 's2'] });
+    const a = await remote.submit({ ...request('checkpoint', [slow()]), task: 'milestone-1' });
+    assert.deepEqual(a.notes.filter(n => /supersede|other active/.test(n)), []);
+    const b = await remote.submit({ ...request('checkpoint', [slow()]), task: 'milestone-1' });
+    assert.ok(b.notes.includes(`supersedes ${a.id} (ada, milestone-1, checkpoint): its queued jobs are cancelled and its running jobs stopped, unless this request shares them (--no-supersede keeps it)`), b.notes.join('\n'));
+    assert.equal(remote.sched.view(a.id).state, 'superseded');
+    // another task, or --no-supersede: no supersession, and a note on what else runs
+    const c = await remote.submit({ ...request('checkpoint', [slow()]), task: 'milestone-2' });
+    assert.match(c.notes.join('\n'), new RegExp(`ada has 1 other active checkpoint \\(${b.id} milestone-1: \\d+ items to go\\): each runs to its own end`));
+    const d = await remote.submit({ ...request('checkpoint', [slow()]), task: 'milestone-2', supersede: false });
+    assert.match(d.notes.join('\n'), new RegExp(`ada has 2 other active checkpoints \\(${b.id} milestone-1, ${c.id} milestone-2: `));
+    assert.equal(remote.sched.view(c.id).state, 'active');
+    for (const id of [b.id, c.id, d.id]) remote.cancel(id);
+  } finally {
+    ex.d.stop();
+    await remote.close();
+  }
+});

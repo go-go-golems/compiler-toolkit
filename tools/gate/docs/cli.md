@@ -126,6 +126,7 @@ server, waits for them, and judges each with this worktree's configuration. The 
 | `--here` | | run on this machine, in-process: the same planner, scheduler and executor, no server (see below) |
 | `--host NAME` | a host | with `--here`: which host without `ssh` this machine is (default: the first) |
 | `--detach` | | submit, print the request ids on stdout, return |
+| `--no-supersede` | | keep this requester's active request of the same task and event: both run to their ends (see "Supersession" below) |
 | `--dry-run` | | print the plan and where the tree would go, then stop |
 | `--json FILE` | a path | also write the views, verdicts and ledgers as JSON |
 
@@ -157,6 +158,27 @@ would upload the tree to uu and submit 1 request(s) to the server on uu
 
 Without `--engines interp` the same command plans the same demand: `spec/interp` is named exactly in `--suites`, which
 asks for it. `--suites 'spec/*'` (a glob) or `--suites spec` (a prefix) only filters, and leaves it out.
+
+### Supersession
+
+A new request from the same requester for the same task and event **supersedes** the older one if it is still
+active: the older one ends as `superseded`, its queued jobs are cancelled and its running jobs stopped, unless the new
+request needs the same work (then it keeps it). The submission says so under `submitted rN`:
+
+```
+supersedes r591 (eh-a, ctk-032/a, checkpoint): its queued jobs are cancelled and its running jobs stopped, unless this request shares them (--no-supersede keeps it)
+```
+
+A milestone that must keep its own verdict is sent with `--no-supersede`; then both run to their ends. Giving each
+request its own `--task` label has the same effect, and the same cost: every such request runs in full beside the
+others. The submission names the requester's other active requests of the event, so that is never silent:
+
+```
+ada has 2 other active checkpoints (r2 milestone-1, r3 milestone-2: 4 items to go): each runs to its own end
+```
+
+(The forms of both notes are what `test/remote.test.ts` checks; the first uses ids from CTK-031, where r591 was
+superseded unannounced, the second the test's own.)
 
 ### `--here`
 

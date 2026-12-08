@@ -176,7 +176,8 @@ test('toy: plan by the toy\'s table; b depends on a; a changed .gate.d/ script r
 test('toy: test --here runs the plan in-process, in the worktree, through vendor/gate; a failing item fails it', { timeout: 240_000 }, () => {
   const repo = toy('here');
   writeFileSync(join(repo, 'a/src/answer.txt'), '42\n\n');
-  const r = gate(repo, ['test', '--here', '--base', 'main']);
+  // --no-supersede: a milestone that keeps its own verdict (CTK-033 C2)
+  const r = gate(repo, ['test', '--here', '--base', 'main', '--no-supersede']);
   assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
   assert.match(r.stderr, /^config: \.gate\.d\/ 01-hosts\.mjs, 10-suites\.ts, 90-events\.ts\n/);
   assert.match(r.stderr, new RegExp(`here: here, 2 cores; ${haveStrace() ? 'every job enforced' : 'no strace here'}`));

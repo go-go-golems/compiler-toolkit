@@ -17,6 +17,7 @@
 //     --detach         submit, print the request ids, return; `wait` picks them up
 //     --dry-run        print the plan and where the tree would go, and stop
 //     --requester W    who asks (default: this worktree's directory); --task T (default: the branch)
+//     --no-supersede   keep this requester's active request of the same task and event (by default a new one ends it)
 //     --json FILE      the views, the verdicts and the ledgers as JSON
 //   npm run gate -- timing --label L [--out DIR] [--arch x64] -- ARGS…
 //                    a timed run (the configuration's timing family, g.timing) on a reserved CPU, kept quiet (§6.4);
@@ -225,6 +226,7 @@ async function submitEvent(config: Config, event: Event, argv: string[]): Promis
   let json: string | undefined;
   let label: string | undefined;
   let out: string | undefined;
+  let keep = false;
   for (let i = 0; i < args.length; i++) {
     const a = args[i]!;
     const v = () => {
@@ -243,6 +245,7 @@ async function submitEvent(config: Config, event: Event, argv: string[]): Promis
     else if (a === '--task') o.task = v();
     else if (a === '--suites') o.suites = list(v());
     else if (a === '--detach') detach = true;
+    else if (a === '--no-supersede') keep = true;
     else if (a === '--dry-run') dry = true;
     else if (a === '--here') here = true;
     else if (a === '--dashboard') dashboard ??= DASHBOARD_PORT;
@@ -273,7 +276,7 @@ async function submitEvent(config: Config, event: Event, argv: string[]): Promis
       o.toolchains = await h.client.toolchains();
       o.env = { [h.host.arch]: [h.host.env] };
       log(`here: ${h.host.name}, ${h.host.cores.length} cores; ${h.enforced ? 'every job enforced (strace)' : 'no strace here: jobs run in the worktree, not enforced'}`);
-      return await submitPlanned(event, o, { c: h.client, info, tree, detach: false, dry, json, label, out, extra, here: h.host.arch });
+      return await submitPlanned(event, o, { c: h.client, info, tree, detach: false, dry, json, label, out, extra, keep, here: h.host.arch });
     } finally {
       await dash?.close();
       await h.close();
@@ -285,7 +288,7 @@ async function submitEvent(config: Config, event: Event, argv: string[]): Promis
   const c = fwd ? await connect(fwd.path) : null;
   try {
     if (c) o.toolchains = await c.toolchains();
-    return await submitPlanned(event, o, { c, d, info, tree, detach, dry, json, label, out, extra });
+    return await submitPlanned(event, o, { c, d, info, tree, detach, dry, json, label, out, extra, keep });
   } finally {
     c?.close();
     fwd?.close();
@@ -295,7 +298,7 @@ async function submitEvent(config: Config, event: Event, argv: string[]): Promis
 async function submitPlanned(
   event: Event,
   o: TreePlanOptions,
-  a: { c: Client | null; d?: Deployment; info: ReturnType<typeof treeInfo>; tree: string; detach: boolean; dry: boolean; json: string | undefined; label: string | undefined; out: string | undefined; extra: string[]; here?: Arch },
+  a: { c: Client | null; d?: Deployment; info: ReturnType<typeof treeInfo>; tree: string; detach: boolean; dry: boolean; json: string | undefined; label: string | undefined; out: string | undefined; extra: string[]; keep?: boolean; here?: Arch },
 ): Promise<number> {
   const { c, d, info, tree, detach, dry, json, label, extra } = a;
   const config = o.config;
@@ -304,7 +307,7 @@ async function submitPlanned(
   const known = Object.keys(o.toolchains ?? {});
   if (!dry) notes.push(known.length ? `fingerprints with the toolchains of ${known.join(', ')} (from ${a.here ? 'this machine' : "the server's executors"})` : "no host's toolchain is known: every fingerprint ends in `?`, and evidence is reused on this tree only");
   const stamp = { hash: config.hash, files: config.files.map(f => ({ name: f.name, local: f.local, sha256: f.sha256 })) };
-  let requests: RequestSpec[] = pl.requests.map(r => ({ ...r, tree, config: stamp }));
+  let requests: RequestSpec[] = pl.requests.map(r => ({ ...r, tree, config: stamp, ...(a.keep ? { supersede: false } : {}) }));
   const timing = catalogueOf(config).timings()[0];
   if (event === 'timing') {
     if (!label || !/^[\w.-]+$/.test(label)) throw new Error('timing needs --label NAME (letters, digits, . _ -): it names the results');

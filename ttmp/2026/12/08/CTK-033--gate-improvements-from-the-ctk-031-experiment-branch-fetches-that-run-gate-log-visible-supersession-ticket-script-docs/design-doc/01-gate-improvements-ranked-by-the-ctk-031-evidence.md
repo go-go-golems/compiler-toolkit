@@ -457,6 +457,20 @@ case for the other-task note.
 
 **Size.** S.
 
+**As built (2026-12-08).**
+
+- The scheduler records the requests a submission superseded on the new request (`RequestState.supersedes`), and the
+  server turns them into the note, in the plan's form plus `(--no-supersede keeps it)`.
+- The other-requests note is built before B5, so it groups by **requester** rather than worktree: the requester
+  defaults to the worktree's directory name (`src/cli.ts`), which is the worktree in every CTK-031 case. It names each
+  other active request of the same event with its task and the items they still have to go, and appears for other
+  tasks and for a `--no-supersede` request beside its own task's: `ada has 2 other active checkpoints (r2 milestone-1,
+  r3 milestone-2: 4 items to go): each runs to its own end`. Core-hours were left out: pending items are what the
+  scheduler knows without estimates.
+- Tests: `test/scheduler.test.ts` (the supersede case now checks `supersedes`; a new case for `supersede: false`, which
+  the scheduler already honoured), `test/remote.test.ts` "a submission names the request it supersedes …", and
+  `test/toy.test.ts`'s `--here` run passes `--no-supersede` (without the change: `unknown argument --no-supersede`).
+
 ### 5.3 C3 — One verdict vocabulary (rank 8)
 
 **Problem.** The gate prints the same request's outcome in words that disagree. C, friction log on `status r617`:

@@ -233,6 +233,18 @@ test('supersede: a new request for the same task and event replaces the old one'
   const c = d.submit({ event: 'test', task: 'other', tree: 'T3', demands: [demand('one', 1, { inputs: 'c' })] });
   const e = d.submit({ event: 'test', task: 'another', tree: 'T4', demands: [demand('one', 1, { inputs: 'd' })] });
   assert.deepEqual([d.view(c).state, d.view(e).state], ['active', 'active']);
+  // the new request knows whom it superseded (the server's submit note names them, CTK-033 C2)
+  assert.deepEqual(d.sched.requests.get(b)!.supersedes, [a]);
+  assert.equal(d.sched.requests.get(e)!.supersedes, undefined);
+});
+
+test('supersede: false keeps the older request of the same task and event; both run to their ends (CTK-033 C2)', () => {
+  const d = new Driver([{ ...UU, cores: 4 }]);
+  const a = d.submit({ event: 'checkpoint', tree: 'T1', demands: [demand('one', 3, { inputs: 'a' })] });
+  const b = d.submit({ event: 'checkpoint', tree: 'T2', supersede: false, demands: [demand('one', 3, { inputs: 'b' })] });
+  assert.deepEqual([d.view(a).state, d.view(b).state], ['active', 'active']);
+  for (let k = 0; k < 10 && d.running().length; k++) d.end(d.running()[0]!);
+  assert.deepEqual([d.view(a).verdict, d.view(b).verdict], ['pass', 'pass']);
 });
 
 test('budget: recommended work is cut to fit, required work never', () => {

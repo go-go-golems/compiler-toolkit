@@ -736,6 +736,13 @@ npm run gate -- hosts             # each host's cores, capacity, load, jobs
 npm run gate -- dashboard         # all of it as a live page, forwarded from uu (docs/dashboard.md)
 ```
 
+**Supersession.** A new request with the same requester, task and event ends the older one if it is still active (it
+reports `the request was superseded`); the submission says `supersedes rN (…)`. That is what you want while iterating
+with `test`. A checkpoint that must keep its own verdict goes with `--no-supersede`. Do not invent a new `--task` per
+milestone to escape the rule: each such request runs in full beside the others (CTK-031's A had four checkpoints of
+about 4,150 items running at once); the submission names the requester's other active requests of the event and how
+many items they still have to go. `docs/cli.md`, "Supersession".
+
 `hosts`, as recorded in CTK-029 `log/03`, Step 4 (uu's `quietCores` was 4 then; it is 12 now):
 
 ```

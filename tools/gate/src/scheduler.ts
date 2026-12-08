@@ -71,6 +71,8 @@ interface RequestState {
   tag: number;
   /** the core-milliseconds its own jobs were expected to take when it was submitted */
   work: number;
+  /** the requests it superseded when it was submitted (the server's submit notes name them, CTK-033 C2) */
+  supersedes?: string[];
 }
 
 interface Reservation {
@@ -349,6 +351,7 @@ export class Scheduler {
           this.stats.superseded++;
           this.endRequest(o, 'superseded', now);
           this.note(now, 'supersede', `${o.id} superseded by ${id}`);
+          r.supersedes = [...(r.supersedes ?? []), o.id];
         }
     this.settle(r, now);
     return id;

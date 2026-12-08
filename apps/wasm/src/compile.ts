@@ -7,7 +7,7 @@
 import { decode } from './binary.ts';
 import { validate } from './validate.ts';
 import { translate } from './translate.ts';
-import { WASM3 } from '@go-go-golems/ctk-mid';
+import { UnsupportedError, WASM3 } from '@go-go-golems/ctk-mid';
 import type { Features } from '@go-go-golems/ctk-mid';
 import { compileMid, stopwatch } from '@go-go-golems/ctk-backend';
 import type { CompileOptions, Compiled } from '@go-go-golems/ctk-backend';
@@ -24,6 +24,7 @@ export function compileWasm(bytes: Uint8Array, opts: CompileOptions = {}): Compi
   lap('decode');
   const ir = translate(m, features);
   lap('translate');
+  if (ir.meta.exceptionHandling) throw new UnsupportedError('x64/AArch64 exception instruction lowering is not implemented');
   return compileMid(m, ir, opts, times);
 }
 
@@ -32,6 +33,7 @@ export function roundTrip(bytes: Uint8Array, features: Features = WASM3, opts: E
   const m = decode(bytes, { features });
   validate(m, features);
   const ir = translate(m, features);
+  if (ir.meta.exceptionHandling) throw new UnsupportedError('Wasm exception round-trip lowering is not implemented');
   const { module, funcs } = emitModule(m, ir, opts);
   return { bytes: encode(module), funcs };
 }

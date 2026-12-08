@@ -195,7 +195,7 @@ class CodeValidator {
         this.popVals(t.params);
         for (const clause of ins.catches ?? []) {
           if (clause.tag !== undefined && !this.c.tags[clause.tag]) throw invalid(`unknown tag ${clause.tag}`);
-          const payload: ValType[] = clause.tag === undefined ? [] : this.type(this.c.tags[clause.tag].type).params;
+          const payload: ValType[] = clause.tag === undefined ? [] : this.type(this.c.tags[clause.tag].type).params.slice();
           if (clause.kind === 'catch_ref' || clause.kind === 'catch_all_ref') payload.push('exnref');
           const target = this.label(clause.label);
           if (!sameTypes(payload, this.labelTypes(target))) throw invalid('type mismatch');

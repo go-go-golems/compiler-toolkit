@@ -7,7 +7,7 @@ import { decode } from './binary.ts';
 import { validate } from './validate.ts';
 import { translate } from './translate.ts';
 import { Trap, trap, WASM3, checkParamFacts, funcTypes, funcTypeText, sameFuncType } from '@go-go-golems/ctk-mid';
-import type { Features, FuncType, GlobalType, Instr, Limits, MidRuntime, ParamFacts, RefType, ValType, WasmModule, MidIR } from '@go-go-golems/ctk-mid';
+import type { Features, FuncType, GlobalType, Instr, Limits, MidExceptions, MidRuntime, ParamFacts, RefType, ValType, WasmModule, MidIR } from '@go-go-golems/ctk-mid';
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 
 export const PAGE = 65536;
@@ -140,6 +140,16 @@ export class WasmException extends Error {
   }
 }
 
+function defaultValues(type: FuncType): unknown[] {
+  return type.results.map(t => {
+    if (t === 'i64') return 0n;
+    if (t === 'f32' || t === 'i32') return 0;
+    if (t === 'f64') return 0n;
+    if (t === 'v128') return new Array(16).fill(0);
+    return null;
+  });
+}
+
 /** a host function: arguments and results in the IR's representation (see numeric.ts) */
 export type HostFn = (args: unknown[]) => unknown[];
 
@@ -193,9 +203,17 @@ export function invoke(f: FuncInst, args: unknown[]): unknown[] {
   if (f.host) return f.host(args);
   if (depth >= limits.maxDepth) trap('call stack exhausted');
   depth++;
+  const instance = f.instance!;
+  instance.callDepth++;
   try {
     if (f.facts) checkParamFacts(f.fnName, f.facts, args, f.instance!);
-    return f.instance!.ir.run(f.fnName, args, f.instance!) as unknown[];
+    const results = instance.ir.run(f.fnName, args, instance) as unknown[];
+    if (instance.callDepth === 1 && instance.exception) {
+      const exception = instance.exception;
+      instance.exception = null;
+      throw exception;
+    }
+    return results;
   } catch (e) {
     // The JavaScript stack ran out before maxDepth did. Other RangeErrors are bugs and pass through. Reading the
     // message can overflow the stack again (a regexp test did: "Invalid regular expression: /call stack/i: Maximum
@@ -203,6 +221,7 @@ export function invoke(f: FuncInst, args: unknown[]): unknown[] {
     if (e instanceof RangeError && e.message.includes('call stack')) throw new Trap('call stack exhausted');
     throw e;
   } finally {
+    instance.callDepth--;
     depth--;
   }
 }
@@ -229,6 +248,9 @@ export class Instance implements MidRuntime {
   declare mems: Memory[];
   declare globals: Global[];
   declare tags: TagInst[];
+  declare exceptions: MidExceptions;
+  declare exception: WasmException | null;
+  declare callDepth: number;
   declare elems: (Ref[] | null)[];
   declare datas: (Uint8Array | null)[];
   declare exports: Map<string, Extern>;
@@ -245,6 +267,32 @@ export class Instance implements MidRuntime {
     this.mems = [];
     this.globals = [];
     this.tags = [];
+    this.exception = null;
+    this.callDepth = 0;
+    this.exceptions = {
+      setTag: (tag, args) => {
+        const t = this.tags[tag];
+        if (!t) throw new Error(`unknown exception tag ${tag}`);
+        this.exception = new WasmException(t, args);
+      },
+      setRef: value => {
+        if (!(value instanceof WasmException)) trap('null exception reference');
+        this.exception = value as WasmException;
+      },
+      pending: () => this.exception !== null,
+      matches: tag => this.exception !== null && this.exception.tag === this.tags[tag],
+      payload: index => {
+        if (!this.exception) throw new Error('no pending WebAssembly exception');
+        return this.exception.args[index];
+      },
+      ref: () => {
+        if (!this.exception) throw new Error('no pending WebAssembly exception');
+        return this.exception;
+      },
+      clear: () => {
+        this.exception = null;
+      },
+    };
     this.elems = [];
     this.datas = [];
     this.exports = new Map();
@@ -260,7 +308,14 @@ export class Instance implements MidRuntime {
     return i === undefined ? null : this.globals[i];
   }
   call(func: number, args: unknown[]): unknown[] {
-    return invoke(this.funcs[func], args);
+    try {
+      return invoke(this.funcs[func], args);
+    } catch (e) {
+      if (!(e instanceof WasmException)) throw e;
+      if (!this.ir.meta.exceptionHandling) throw e;
+      this.exception = e;
+      return defaultValues(funcTypes(this.module)[func]);
+    }
   }
   callIndirect(table: number, sig: number, i: number, args: unknown[]): unknown[] {
     const t = this.tables[table];
@@ -269,7 +324,14 @@ export class Instance implements MidRuntime {
     const f = t.elems[k];
     if (f === null) trap(`uninitialized element ${k}`);
     if (!(f instanceof FuncInst) || !sameFuncType(f.type, this.module.types[sig])) trap('indirect call type mismatch');
-    return invoke(f as FuncInst, args);
+    try {
+      return invoke(f as FuncInst, args);
+    } catch (e) {
+      if (!(e instanceof WasmException)) throw e;
+      if (!this.ir.meta.exceptionHandling) throw e;
+      this.exception = e;
+      return defaultValues(this.module.types[sig]);
+    }
   }
   memoryInit(data: number, d: number, s: number, n: number): void {
     const bytes = this.datas[data] ?? new Uint8Array(0);

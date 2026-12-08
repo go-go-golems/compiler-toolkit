@@ -34,6 +34,17 @@ export interface MidGlobal {
   value: unknown;
 }
 
+/** Exception state used by the Wasm interpreter while exception instructions execute. */
+export interface MidExceptions {
+  setTag(tag: number, args: unknown[]): void;
+  setRef(value: unknown): void;
+  pending(): boolean;
+  matches(tag: number): boolean;
+  payload(index: number): unknown;
+  ref(): unknown;
+  clear(): void;
+}
+
 /**
  * The interpreter's context. Indices are those of the module description (module.ts): functions, tables, globals,
  * data and element segments. Values are in the IR's representation (numeric.ts: i32 a signed number, i64 a BigInt,
@@ -52,6 +63,8 @@ export interface MidRuntime {
   readonly tables: readonly MidTable[];
   /** the function references `ref.func` makes, by function index */
   readonly funcs: readonly unknown[];
+  /** Present in the Wasm interpreter; other mid runtimes need not support exception instructions. */
+  readonly exceptions?: MidExceptions;
   /** call function `func` with arguments; its results as an array */
   call(func: number, args: unknown[]): unknown[];
   /** call the function at index i of the table, which must have type `sig`; traps otherwise */

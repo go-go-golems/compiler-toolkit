@@ -17,14 +17,14 @@
 // the `else` or `end` that closes the construct, counting nested constructs.
 
 import type { AnyBuilder, AnyValue, Block as TkBlock, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { SIGS, SIMD, SsaBuilder, WASM3, Mid, funcTypes, globalTypes, importCount, tableTypes } from '@go-go-golems/ctk-mid';
+import { SIGS, SIMD, SsaBuilder, WASM3, Mid, funcTypes, globalTypes, importCount, tableTypes, tagTypes } from '@go-go-golems/ctk-mid';
 import type { Features, Func, FuncType, Instr, ModuleMeta, ValType, MidIR, WasmModule } from '@go-go-golems/ctk-mid';
 import { blockSig } from './validate.ts';
 
 type Value = AnyValue;
 type Block = TkBlock<any>;
 interface Frame {
-  kind: 'block' | 'loop' | 'if' | 'func';
+  kind: 'block' | 'loop' | 'if' | 'try_table' | 'func';
   sig: FuncType;
   /** the operand stack's height below the construct's parameters */
   height: number;
@@ -34,6 +34,12 @@ interface Frame {
   elseBlock: Block | null;
   /** an `if`: its parameters, which the else arm starts with again */
   params: Value[];
+  catches?: CatchTarget[];
+}
+interface CatchTarget {
+  clause: NonNullable<Instr['catches']>[number];
+  target: Frame;
+  payload: ValType[];
 }
 
 /** the IR functions' names: from the name section when unique, else f<index> */
@@ -60,6 +66,8 @@ export function translate(m: WasmModule, features: Features = WASM3): ModuleOf<M
     imports: importCount(m, 'func'),
     globals: globalTypes(m),
     tables: tableTypes(m),
+    tags: tagTypes(m),
+    exceptionHandling: features.exceptionHandling && hasExceptionHandling(m),
   };
   Object.assign(mod.meta, meta);
   m.codes.forEach((code, i) => translateFunc(mod, meta, meta.imports + i, code, features));
@@ -97,6 +105,7 @@ class FuncTranslator {
   declare dead: number;
   /** the locals as SSA variables, numbered as Wasm numbers them */
   declare ssa: SsaBuilder;
+  declare handlers: CatchTarget[][];
 
   constructor(b: AnyBuilder, meta: ModuleMeta, type: FuncType, code: Func, params: Value[], name: string, features: Features) {
     this.b = b;
@@ -110,6 +119,7 @@ class FuncTranslator {
     this.reachable = true;
     this.dead = 0;
     this.ssa = new SsaBuilder(b, [...type.params, ...code.locals]);
+    this.handlers = [];
     params.forEach((p, i) => this.ssa.writeVar(i, this.ssa.entry, p));
   }
 
@@ -156,7 +166,7 @@ class FuncTranslator {
       const ins = body[i];
       if (!this.reachable) {
         // skipped code: only the structure matters
-        if (ins.op === 'block' || ins.op === 'loop' || ins.op === 'if') this.dead++;
+        if (ins.op === 'block' || ins.op === 'loop' || ins.op === 'if' || ins.op === 'try_table') this.dead++;
         else if (ins.op === 'end' && this.dead > 0) this.dead--;
         else if ((ins.op === 'else' || ins.op === 'end') && this.dead === 0) this.control(ins, hasElse.has(i));
         continue;
@@ -181,6 +191,7 @@ class FuncTranslator {
       return;
     }
     this.ctrls.pop();
+    if (f.kind === 'try_table') this.handlers.pop();
     this.end(f);
   }
 
@@ -253,6 +264,18 @@ class FuncTranslator {
         this.ctrls.push(f);
         return;
       }
+      case 'try_table': {
+        const sig = blockSig(this.meta.types, ins.bt, this.features);
+        const clauses: CatchTarget[] = (ins.catches ?? []).map(clause => {
+          const target = this.ctrls[this.ctrls.length - 1 - clause.label];
+          const payload = clause.tag === undefined ? [] : this.meta.types[this.meta.tags![clause.tag].type].params.slice();
+          if (clause.kind === 'catch_ref' || clause.kind === 'catch_all_ref') payload.push('exnref');
+          return { clause, target, payload };
+        });
+        this.ctrls.push({ kind: 'try_table', sig, height: this.stack.length - sig.params.length, label: null, elseBlock: null, params: [], catches: clauses });
+        this.handlers.push(clauses);
+        return;
+      }
       case 'else':
       case 'end':
         this.control(ins, hasElse);
@@ -294,6 +317,7 @@ class FuncTranslator {
         const t = this.meta.funcTypes[ins.x!];
         const args = this.popN(t.params.length);
         this.results(b.call(...args, { func: ins.x!, ty: t.results.join(',') }), t.results);
+        if (this.meta.exceptionHandling) this.routeException(false);
         return;
       }
       case 'call_indirect': {
@@ -301,6 +325,22 @@ class FuncTranslator {
         const i = this.pop();
         const args = this.popN(t.params.length);
         this.results(b.call_indirect(...args, i, { sig: ins.x!, table: ins.y!, ty: t.results.join(',') }), t.results);
+        if (this.meta.exceptionHandling) this.routeException(false);
+        return;
+      }
+      case 'throw': {
+        const tag = this.meta.tags?.[ins.x!];
+        if (!tag) throw new Error(`translate: unknown tag ${ins.x}`);
+        const args = this.popN(this.meta.types[tag.type].params.length);
+        b['eh.throw'](...args, { tag: ins.x! });
+        this.routeException(true);
+        this.setUnreachable();
+        return;
+      }
+      case 'throw_ref': {
+        b['eh.throw_ref'](this.pop());
+        this.routeException(true);
+        this.setUnreachable();
         return;
       }
       case 'drop':
@@ -412,6 +452,76 @@ class FuncTranslator {
     if (results.length === 1) this.push(v);
     else results.forEach((t, i) => this.push(this.b.proj(v, { index: i, ty: t })));
   }
+
+  /** Split after a call and route a pending Wasm exception to the nearest matching try_table. */
+  routeException(always: boolean): void {
+    const stackValues = this.peekN(this.stack.length);
+    const stackTypes = stackValues.map(v => v.type as ValType);
+    const dispatch = this.ssa.newBlock('eh.dispatch');
+    let continuation: Block | null = null;
+    if (always) this.jump(dispatch, []);
+    else {
+      continuation = this.ssa.newBlock('eh.cont', stackTypes);
+      const pending = this.b['eh.pending']();
+      this.b.br(pending, dispatch.to(), continuation.to(...stackValues));
+      this.ssa.edgesOut();
+    }
+    this.ssa.seal(dispatch);
+    this.b.at(dispatch);
+    this.emitExceptionHandlers(this.handlers.length - 1);
+    if (continuation) {
+      this.ssa.seal(continuation);
+      this.b.at(continuation);
+      this.stack = continuation.params as Value[];
+    }
+  }
+
+  emitExceptionHandlers(handlerIndex: number): void {
+    if (handlerIndex < 0) {
+      this.b.ret(...this.type.results.map(t => this.defaultValue(t)));
+      return;
+    }
+    const clauses = this.handlers[handlerIndex];
+    for (const { clause, target, payload } of clauses) {
+      if (clause.kind === 'catch_all' || clause.kind === 'catch_all_ref') {
+        const values = this.exceptionPayload(payload, clause.kind === 'catch_all_ref');
+        this.b['eh.clear']();
+        this.jump(this.target(target), values);
+        return;
+      }
+      const test = this.b['eh.matches']({ tag: clause.tag! });
+      const matched = this.ssa.newBlock('eh.matched');
+      const next = this.ssa.newBlock('eh.next');
+      this.b.br(test, matched.to(), next.to());
+      this.ssa.edgesOut();
+      this.ssa.seal(matched);
+      this.b.at(matched);
+      const values = this.exceptionPayload(payload, clause.kind === 'catch_ref');
+      this.b['eh.clear']();
+      this.jump(this.target(target), values);
+      this.ssa.seal(next);
+      this.b.at(next);
+    }
+    this.emitExceptionHandlers(handlerIndex - 1);
+  }
+
+  exceptionPayload(types: ValType[], withRef: boolean): Value[] {
+    const payloadTypes = withRef ? types.slice(0, -1) : types;
+    const values = payloadTypes.map((type, index) => this.b['eh.payload']({ index, ty: type }));
+    if (withRef) values.push(this.b['eh.ref']());
+    return values;
+  }
+
+  defaultValue(type: ValType): Value {
+    switch (type) {
+      case 'i32': return this.b['i32.const'](0);
+      case 'i64': return this.b['i64.const'](0n);
+      case 'f32': return this.b['f32.const'](0);
+      case 'f64': return this.b['f64.const'](0n);
+      case 'v128': return this.b['v128.const']({ value: new Array(16).fill(0) });
+      default: return this.b['ref.null'](type);
+    }
+  }
 }
 
 /** the positions of the `if`s that have an `else` */
@@ -419,9 +529,18 @@ function elsePositions(body: Instr[]): Set<number> {
   const out = new Set<number>();
   const open: number[] = [];
   body.forEach((ins, i) => {
-    if (ins.op === 'block' || ins.op === 'loop' || ins.op === 'if') open.push(i);
+    if (ins.op === 'block' || ins.op === 'loop' || ins.op === 'if' || ins.op === 'try_table') open.push(i);
     else if (ins.op === 'else') out.add(open[open.length - 1]);
     else if (ins.op === 'end') open.pop();
   });
   return out;
+}
+
+function hasExceptionHandling(m: WasmModule): boolean {
+  const ehInstr = (body: readonly Instr[] | undefined) => !!body?.some(i => i.op === 'throw' || i.op === 'throw_ref' || i.op === 'try_table' || i.ref === 'exnref');
+  const exnref = (types: readonly ValType[]) => types.includes('exnref');
+  return m.tags.length > 0 || m.imports.some(i => i.desc.kind === 'tag') ||
+    m.types.some(t => exnref(t.params) || exnref(t.results)) ||
+    m.codes.some(c => exnref(c.locals) || ehInstr(c.body)) ||
+    m.globals.some(g => g.type.type === 'exnref' || ehInstr(g.init));
 }

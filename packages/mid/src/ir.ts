@@ -588,6 +588,50 @@ export const Mid = tk
     eval: (args, { sig, table }, ctx: MidRuntime) =>
       callResult(ctx.callIndirect(table, sig, args[args.length - 1], args.slice(0, -1))),
   })
+  // Wasm exception operations are interpreted by apps/wasm's runtime. Native backends must lower these before selection.
+  .op('eh.throw', {
+    args: '*', attrs: { tag: 'int' }, effect: 'call', result: false,
+    eval: (args, { tag }, ctx: MidRuntime) => {
+      if (!ctx.exceptions) throw new Error('Wasm exceptions are unavailable in this runtime');
+      ctx.exceptions.setTag(tag, args);
+    },
+  })
+  .op('eh.throw_ref', {
+    args: 1, effect: 'call', result: false,
+    eval: ([value], _, ctx: MidRuntime) => {
+      if (!ctx.exceptions) throw new Error('Wasm exceptions are unavailable in this runtime');
+      ctx.exceptions.setRef(value);
+    },
+  })
+  .op('eh.pending', {
+    type: 'i32', effect: 'read',
+    eval: (_, __, ctx: MidRuntime) => (ctx.exceptions?.pending() ? 1 : 0),
+  })
+  .op('eh.matches', {
+    attrs: { tag: 'int' }, type: 'i32', effect: 'read',
+    eval: (_, { tag }, ctx: MidRuntime) => (ctx.exceptions?.matches(tag) ? 1 : 0),
+  })
+  .op('eh.payload', {
+    attrs: { index: 'int', ty: 'str' }, type: (v: AnyValue) => v.attrs.ty,
+    eval: (_, { index }, ctx: MidRuntime) => {
+      if (!ctx.exceptions) throw new Error('Wasm exceptions are unavailable in this runtime');
+      return ctx.exceptions.payload(index);
+    },
+  })
+  .op('eh.ref', {
+    type: 'exnref', effect: 'read',
+    eval: (_, __, ctx: MidRuntime) => {
+      if (!ctx.exceptions) throw new Error('Wasm exceptions are unavailable in this runtime');
+      return ctx.exceptions.ref();
+    },
+  })
+  .op('eh.clear', {
+    effect: 'write', result: false,
+    eval: (_, __, ctx: MidRuntime) => {
+      if (!ctx.exceptions) throw new Error('Wasm exceptions are unavailable in this runtime');
+      ctx.exceptions.clear();
+    },
+  })
   .op('proj', { args: 1, attrs: { index: 'int', ty: 'str' }, type: (v: AnyValue) => v.attrs.ty, eval: ([t], { index }) => t[index] })
   // mem.check(p): traps with "out of bounds memory access" unless the `bytes` bytes at the effective address
   // u32(p) + offset (computed in 64 bits, as an access computes it) are inside linear memory 0; else does nothing.
@@ -665,6 +709,10 @@ export interface ModuleMeta {
   imports: number;
   globals: GlobalType[];
   tables: TableType[];
+  /** tags are optional for front ends that do not use exception handling */
+  tags?: { type: number }[];
+  /** true when this module has EH values or instructions and its feature set enables them */
+  exceptionHandling?: boolean;
   /** the global that is the shadow stack's pointer (`__stack_pointer`), which the frame ops use; a translated module
    * has none */
   stackPointer?: number;

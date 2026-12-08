@@ -292,6 +292,14 @@ test("remote: the executor samples a job's CPU and memory, its end carries them,
     const usage = JSON.parse(readFileSync(join(root, 'gated', 'jobs', `${remote.serverId}-${job.id}`, 'usage.json'), 'utf8')) as { cpuMs: number; samples: unknown[] };
     assert.equal(usage.cpuMs, cpu);
     assert.equal(query(db, `SELECT count(*) FROM job_samples WHERE job = '${job.id}'`).rows[0]![0], usage.samples.length);
+    // a second load sample has the host's busy CPUs since the first (the executor sent one when it started)
+    d.sample();
+    await until('the second load sample', () => {
+      remote.save();
+      return Number(query(db, 'SELECT count(*) FROM host_samples WHERE busy IS NOT NULL').rows[0]![0]) > 0;
+    });
+    const [busy, gateCpus, slots] = query(db, 'SELECT busy, gate_cpus, slots FROM host_samples WHERE busy IS NOT NULL').rows[0] as number[];
+    assert.ok(busy! >= 0 && gateCpus! >= 1 && slots === 4, `busy ${busy}, ${gateCpus} gate CPUs, ${slots} slots`);
   } finally {
     d.stop();
     await remote.close();

@@ -316,7 +316,8 @@ export class Remote {
         this.sampleOthers(name, h);
         if (this.db) {
           const running = this.sched.hosts.get(name)?.running ?? [];
-          this.db.load(name, h.load.at, h.load.load, h.load.nproc, running.reduce((n, id) => n + (this.sched.jobs.get(id)?.width ?? 0), 0), running.length);
+          const num = (k: string): number | undefined => (typeof m[k] === 'number' ? (m[k] as number) : undefined);
+          this.db.load(name, h.load.at, h.load.load, h.load.nproc, running.reduce((n, id) => n + (this.sched.jobs.get(id)?.width ?? 0), 0), running.length, { busy: num('busy'), busyGate: num('busyGate'), gateCpus: num('gateCpus'), slots: num('slots') });
         }
         if (h.cfg.shared && h.link) this.follow(name, h);
         this.emit('host', { name, what: 'load' });

@@ -125,3 +125,65 @@ export class JobUsage {
     return { cpuMs: this.cpuMs, peakRssKb: this.peakRssKb, peakProcs: this.peakProcs, samples: this.samples };
   }
 }
+
+// ------------------------------------------------------------------ the host's CPUs (design §5.4b)
+
+/** each CPU's busy and total jiffies from the text of /proc/stat: busy is user + nice + system + irq + softirq + steal
+ * (guest time is inside user already), total adds idle and iowait */
+export function parseCpuStat(text: string): Map<number, { busy: number; total: number }> {
+  const out = new Map<number, { busy: number; total: number }>();
+  for (const line of text.split('\n')) {
+    const m = /^cpu(\d+)\s+(.*)$/.exec(line);
+    if (!m) continue;
+    const [user = 0, nice = 0, system = 0, idle = 0, iowait = 0, irq = 0, softirq = 0, steal = 0] = m[2]!.trim().split(/\s+/).map(Number);
+    const busy = user + nice + system + irq + softirq + steal;
+    out.set(Number(m[1]), { busy, total: busy + idle + iowait });
+  }
+  return out;
+}
+
+export function readCpuTimes(proc = '/proc'): Map<number, { busy: number; total: number }> {
+  try {
+    return parseCpuStat(readFileSync(`${proc}/stat`, 'utf8'));
+  } catch {
+    return new Map();
+  }
+}
+
+/** the CPUs of a list: `0,16`, `0-3`, `0-3,16-19` */
+export function cpuList(spec: string): number[] {
+  const out: number[] = [];
+  for (const part of spec.split(',').map(s => s.trim()).filter(Boolean)) {
+    const [a, b] = part.split('-').map(Number);
+    if (b === undefined) out.push(a!);
+    else for (let c = a!; c <= b; c++) out.push(c);
+  }
+  return out;
+}
+
+/** a host's busy CPUs between two readings of /proc/stat: over all its CPUs, and over the gate's (the host's `cores`) */
+export class HostCpu {
+  private prev: Map<number, { busy: number; total: number }> | null = null;
+  readonly gate: Set<number>;
+  constructor(gateCpus: number[]) {
+    this.gate = new Set(gateCpus);
+  }
+
+  /** the average number of busy hardware threads since the last call (null the first time, or without /proc/stat) */
+  sample(now: Map<number, { busy: number; total: number }>): { busy: number; busyGate: number; gateCpus: number; cpus: number } | null {
+    const prev = this.prev;
+    this.prev = now;
+    if (!prev || !now.size) return null;
+    let busy = 0;
+    let busyGate = 0;
+    for (const [cpu, t] of now) {
+      const p = prev.get(cpu);
+      if (!p || t.total <= p.total) continue;
+      const f = Math.min(1, Math.max(0, (t.busy - p.busy) / (t.total - p.total)));
+      busy += f;
+      if (this.gate.has(cpu)) busyGate += f;
+    }
+    const r = (x: number) => Math.round(x * 100) / 100;
+    return { busy: r(busy), busyGate: r(busyGate), gateCpus: [...this.gate].filter(c => now.has(c)).length, cpus: now.size };
+  }
+}

@@ -28,7 +28,9 @@
 //   {"op":"has","re","paths"}     which data paths exist           {"ev":"has","re","present"}
 //   {"op":"trees","re","trees"}   which trees are here             {"ev":"trees","re","present"}
 //   {"op":"tail","re","id","lines"}  a job's log, its last lines    {"ev":"tail","re","lines"|null,"why"?}
-//   {"op":"sample"}               the load now                     {"ev":"load","load","nproc","at"}  also every 10 s
+//   {"op":"sample"}               the load now                     {"ev":"load","load","nproc","at","busy","busyGate","gateCpus","slots"}
+//                                                                  also every 10 s; busy: CPUs busy since the last sample
+//                                                                  (/proc/stat), all and the gate's (usage.ts HostCpu)
 //                                                                  {"ev":"usage","id","samples"}  every 10 s, a running job's
 //                                                                  new samples of its process tree (usage.ts, CTK-037)
 //
@@ -45,7 +47,7 @@ import { toolchain } from '../agent.ts';
 import type { ServerDef } from '../config.ts';
 import type { Host, Suite } from '../types.ts';
 import type { JobRun } from './types.ts';
-import { JobUsage, machine, readProcs, treeUsage } from './usage.ts';
+import { cpuList, HostCpu, JobUsage, machine, readCpuTimes, readProcs, treeUsage } from './usage.ts';
 
 /** what `server up` writes beside the server's code (deploy.ts): the hosts and the server from the client's
  * configuration */
@@ -116,6 +118,8 @@ export class Hostd {
   private trees: Record<string, string>;
   /** clock ticks a second and the page size, for the samples */
   private mach = machine();
+  /** the host's CPUs between load samples: all, and the gate's (its `cores`), design §5.4b */
+  private hostCpu: HostCpu | null = null;
 
   constructor(host: Host, out: (o: object) => void, o: { root?: string; node?: string; trees?: Record<string, string> } = {}) {
     this.host = host;
@@ -374,7 +378,9 @@ export class Hostd {
     } catch {
       // not Linux
     }
-    this.out({ ev: 'load', load, nproc: cpus().length, at: Date.now() });
+    this.hostCpu ??= new HostCpu(this.host.cores.flatMap(cpuList));
+    const c = this.hostCpu.sample(readCpuTimes());
+    this.out({ ev: 'load', load, nproc: cpus().length, at: Date.now(), ...(c ? { busy: c.busy, busyGate: c.busyGate, gateCpus: c.gateCpus, slots: this.host.cores.length } : {}) });
   }
 
   private list(re: number, tree: string, tool: string, suites: Suite[]): void {

@@ -49,7 +49,8 @@ The reports, in `src/db-cli.ts` `REPORTS`, are plain SQL over the views below:
 | The longest waits | the jobs that waited longest, for which request, and why |
 | The longest requests | the requests that took longest, and whether the job that ended last was waiting or running |
 | Timed runs | the jobs that held `timing`, how they ended, and the jobs whose last wait was for them |
-| Given and used cores by hour | per host and hour: cores given, CPU used, load average |
+| Slots given against CPUs busy, by hour | per host and hour: the share of the gate's slots given to jobs, and the share of its hardware threads `/proc/stat` says were busy; the gap is capacity reserved but idle |
+| Given and used cores by hour | per host and hour: slots given, the CPU its sampled jobs used, load average |
 
 ## The tables
 
@@ -66,7 +67,7 @@ server's id (the prefix of its job directories, `0cfb9f`), because request and j
 | `job_blocks` | change of a queued job's waiting reason: `at`, `kind` (`cores`, `resource`, `host`, `budget`, `slot`, `quiet`, `none`), `why` (the scheduler's text). A change of a number in the text ("free in about 79 s" → "61 s") is not a change | at every save while it is queued; `at` is NULL for an imported job (only its last reason is known) |
 | `job_samples` | sample of a running job's process tree: `cpu_ms` (cumulative), `rss_kb`, `procs` | from the host's `usage` events (every 10 s) and its end |
 | `items` | item outcome: `outcome`, `ms`, `passed`, `failed`, `skipped`, `at` (when it arrived; NULL when imported) | as each line arrives |
-| `host_samples` | load sample of a host (every 10 s): `load1/5/15`, `nproc`, `allotted` (the cores gated's running jobs were given then), `running` (how many) | as it arrives |
+| `host_samples` | sample of a host (every 10 s): `load1/5/15`, `nproc`, `allotted` (the slots gated's running jobs were given then), `running` (how many), and from `/proc/stat` since the last sample: `busy` (the host's busy hardware threads, averaged over the 10 s), `busy_gate` (the same over the gate's CPUs), `gate_cpus` and `slots` (the sizes of the gate's CPU set and slot list) | as it arrives |
 | `events` | line of the scheduler's log: `kind` (submit, done, retry, timeout, preempt, supersede, attach, audit, drain, host, …), `text` | at every save |
 | `imports` | import: its source, when, how many rows it wrote | at an import |
 
@@ -127,6 +128,17 @@ The host's executor (`src/hostd.ts`) reads `/proc/<pid>/stat` of every process e
 A job shorter than about a second may have no sample: its CPU is NULL (unknown), not zero. The executor sends a running
 job's new samples every 10 s (`{"ev":"usage"}`). At the job's end it adds the totals and every sample to the end it
 sends (`usage`), and writes them to the job's directory as `usage.json`.
+
+The host figures come from `/proc/stat`, read by the executor with each load sample (`HostCpu` in `src/usage.ts`). For
+each CPU, `busy` is `user + nice + system + irq + softirq + steal`, and idle is `idle + iowait`. The busy fractions
+are summed over the host's CPUs (`busy`) and over the gate's (`busy_gate`: the union of the host's `cores` lists, on uu
+CPUs 0–11 and 16–27).
+
+They count everything on those CPUs: jobs, processes that escaped a job's tree, the executor, other users. So
+`busy_gate` minus the running jobs' `used_cores` is the CPU no job accounts for.
+
+On uu a slot is a core with its SMT sibling. A slot running one thread is 50 % busy in hardware threads, though most of
+its core is in use.
 
 ## Importing the past
 

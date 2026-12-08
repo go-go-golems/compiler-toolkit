@@ -12,7 +12,7 @@ import type { Suite } from '../types.ts';
 import { DB_VERSION, importState, openDb, query, reasonOf, Recorder, snapshot } from '../src/db.ts';
 import { Remote } from '../src/remote.ts';
 import type { Demand, RequestSpec } from '../src/types.ts';
-import { JobUsage, parseStat, readProcs, treeUsage } from '../src/usage.ts';
+import { cpuList, HostCpu, JobUsage, parseCpuStat, parseStat, readCpuTimes, readProcs, treeUsage } from '../src/usage.ts';
 import { dbCommand, REPORTS, report, since, table } from '../src/db-cli.ts';
 import { until } from './sched-helpers.ts';
 
@@ -75,11 +75,13 @@ test('db: a Remote records requests, demands, jobs, who they served, waits, item
     const c = await remote.submit(spec('carol', [demand('third', ['c1'], { inputs: 'other' })]));
     remote.cancel(c.id);
     remote.save();
-    remote.event('here', { ev: 'load', load: [1.5, 1.2, 1.0], nproc: 4, at: Date.now() });
+    remote.event('here', { ev: 'load', load: [1.5, 1.2, 1.0], nproc: 4, at: Date.now(), busy: 1.25, busyGate: 0.75, gateCpus: 4, slots: 2 });
     remote.event('here', { ev: 'item', id: started[0]!.id, line: line('a1') });
-    remote.event('here', { ev: 'usage', id: started[0]!.id, samples: [[Date.now() - 2_000, 900, 51_200, 3]] });
+    const t = Date.now();
+    remote.event('here', { ev: 'usage', id: started[0]!.id, samples: [[t - 2_000, 900, 51_200, 3]] });
     remote.event('here', { ev: 'item', id: started[0]!.id, line: line('a2', 'fail') });
-    const usage = { cpuMs: 1_800, peakRssKb: 61_440, peakProcs: 4, samples: [[Date.now() - 2_000, 900, 51_200, 3], [Date.now() - 1_000, 1_800, 61_440, 4]] };
+    // the end repeats the sample already sent: it is kept once
+    const usage = { cpuMs: 1_800, peakRssKb: 61_440, peakProcs: 4, samples: [[t - 2_000, 900, 51_200, 3], [t - 1_000, 1_800, 61_440, 4]] };
     remote.event('here', { ev: 'end', id: started[0]!.id, end: { exit: 1, signal: null, timedOut: false, ms: 2_500, usage } });
     await until('the second start', () => started.length === 2);
     remote.event('here', { ev: 'item', id: started[1]!.id, line: line('b1') });
@@ -111,7 +113,7 @@ test('db: a Remote records requests, demands, jobs, who they served, waits, item
     const [given, used, use] = rows(dbFile, `SELECT given, used_cores, use FROM job_times WHERE family = 'first'`)[0] as number[];
     assert.equal(given, 2);
     assert.ok(used! > 0 && Math.abs(use! - used! / 2) < 1e-9);
-    assert.deepEqual(rows(dbFile, `SELECT host, load1, nproc, allotted, running FROM host_samples`), [['here', 1.5, 4, 2, 1]]);
+    assert.deepEqual(rows(dbFile, `SELECT host, load1, nproc, allotted, running, busy, busy_gate, gate_cpus, slots FROM host_samples`), [['here', 1.5, 4, 2, 1, 1.25, 0.75, 4, 2]]);
     assert.ok((one(dbFile, `SELECT count(*) FROM events WHERE kind = 'submit'`) as number) >= 3);
     assert.equal(one(dbFile, `SELECT source FROM servers WHERE server = '${server}'`), 'live');
 
@@ -197,7 +199,7 @@ test('db command: a query as a table or JSON, every report on a small database, 
       VALUES ('s', 'j2', 'r1', 'spec/native', 'uu', 2, 2, 3, 60000, '["timing"]', 0, 120000, 600000, 470000, 480000, 'cores', 'waiting for 2 cores on uu, free in about 9 s', 'done');
     INSERT INTO job_requests VALUES ('s', 'j2', 'r1', 0);
     INSERT INTO job_blocks VALUES ('s', 'j2', 1000, 'cores', 'waiting for 2 cores');
-    INSERT INTO host_samples VALUES ('s', 'uu', 130000, 2.5, 2, 1, 32, 2, 1);`);
+    INSERT INTO host_samples (server, host, at, load1, load5, load15, nproc, allotted, running, busy, busy_gate, gate_cpus, slots) VALUES ('s', 'uu', 130000, 2.5, 2, 1, 32, 2, 1, 3.5, 3, 24, 12);`);
   db.close();
   const ask = async (sql: string) => query(f, sql);
   // one 8-minute run on 2 cores that used 8 CPU-minutes: half the cores it was given
@@ -205,6 +207,8 @@ test('db command: a query as a table or JSON, every report on a small database, 
   const text = await report(ask, null);
   for (const r of REPORTS) assert.ok(text.includes(r.title), r.title);
   assert.match(text, /spec\/native\s+uu\s+1\s+8\s+2/);
+  // 2 of 12 slots given, 3 of 24 gate threads busy
+  assert.match(text, /01-01 00:00\s+uu\s+17\s+13\s+2\s+12\s+3\s+24\s+0.5\s+2.5\s+1/);
   const md = await report(ask, null, true);
   assert.match(md, /^## Requests by event$/m);
   assert.match(md, /^\| event \| requests \|/m);
@@ -224,4 +228,18 @@ test('db command: a query as a table or JSON, every report on a small database, 
   assert.equal(since('2h', 10_000_000), 10_000_000 - 7_200_000);
   assert.equal(since('2026-12-08T00:00:00Z'), Date.parse('2026-12-08T00:00:00Z'));
   assert.throws(() => since('soon'), /not a duration/);
+});
+
+test('usage: the host\'s busy CPUs between two readings of /proc/stat, all and the gate\'s', () => {
+  // cpuN user nice system idle iowait irq softirq steal guest guest_nice
+  const a = parseCpuStat('cpu  0 0 0 0 0 0 0 0 0 0\ncpu0 100 0 0 100 0 0 0 0 0 0\ncpu1 0 0 0 200 0 0 0 0 0 0\ncpu2 50 0 50 100 0 0 0 0 0 0\nintr 1 2 3\n');
+  assert.deepEqual(a.get(2), { busy: 100, total: 200 });
+  const b = parseCpuStat('cpu0 200 0 0 100 0 0 0 0 0 0\ncpu1 0 0 0 250 50 0 0 0 0 0\ncpu2 100 0 75 125 0 0 0 0 0 0\n');
+  const h = new HostCpu(cpuList('0,2'));
+  assert.equal(h.sample(a), null);
+  // cpu0 busy all 100 jiffies, cpu1 idle (iowait is not busy), cpu2 75 of 100
+  assert.deepEqual(h.sample(b), { busy: 1.75, busyGate: 1.75, gateCpus: 2, cpus: 3 });
+  assert.deepEqual(cpuList('0-3,16-17'), [0, 1, 2, 3, 16, 17]);
+  assert.deepEqual(cpuList('5,21'), [5, 21]);
+  if (process.platform === 'linux') assert.ok(readCpuTimes().size > 0);
 });

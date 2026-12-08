@@ -118,6 +118,17 @@ SELECT t.id, t.created_for AS request, t.attempt, round(t.run_ms / ${MIN}, 1) AS
 FROM job_times t WHERE t.needs LIKE '%"timing"%' AND t.started_at >= ${from} ORDER BY t.started_at`,
   },
   {
+    title: 'Slots given against CPUs busy, by hour',
+    what: "per host and hour, from the executor's 10-s samples: the share of the gate's slots the scheduler had given to jobs, and the share of the gate's hardware threads (on uu two a slot, a core and its SMT sibling) /proc/stat says were busy; the gap is reserved but idle capacity",
+    sql: from => `
+SELECT strftime('%m-%d %H:00', (at / 3600000) * 3600, 'unixepoch') AS hour_utc, host,
+  round(avg(allotted) * 100.0 / max(slots)) AS given_pct, round(avg(busy_gate) * 100.0 / max(gate_cpus)) AS busy_pct,
+  round(avg(allotted), 1) AS given_slots, max(slots) AS slots, round(avg(busy_gate), 1) AS busy_threads, max(gate_cpus) AS threads,
+  round(avg(busy - busy_gate), 1) AS busy_outside, round(avg(load1), 1) AS load1, count(*) AS samples
+FROM host_samples WHERE at >= ${from} AND busy IS NOT NULL
+GROUP BY at / 3600000, host ORDER BY at / 3600000, host`,
+  },
+  {
     title: 'Given and used cores by hour',
     what: 'per host and hour: the cores the gate gave its jobs (average over the hour), the CPU its sampled jobs used, and the load average',
     sql: from => `

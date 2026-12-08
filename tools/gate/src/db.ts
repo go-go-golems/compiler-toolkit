@@ -65,7 +65,8 @@ CREATE TABLE IF NOT EXISTS items (
   PRIMARY KEY (server, job, item));
 CREATE TABLE IF NOT EXISTS host_samples (
   server TEXT NOT NULL, host TEXT NOT NULL, at INTEGER NOT NULL, load1 REAL, load5 REAL, load15 REAL, nproc INTEGER,
-  allotted INTEGER, running INTEGER, PRIMARY KEY (server, host, at));
+  allotted INTEGER, running INTEGER, busy REAL, busy_gate REAL, gate_cpus INTEGER, slots INTEGER,
+  PRIMARY KEY (server, host, at));
 CREATE TABLE IF NOT EXISTS events (
   server TEXT NOT NULL, at INTEGER NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL,
   PRIMARY KEY (server, at, kind, text));
@@ -409,9 +410,10 @@ export class Recorder {
     );
   }
 
-  /** a host's load sample, with the cores its running jobs were given and how many ran */
-  load(host: string, at: number, load: number[], nproc: number, allotted: number, running: number): void {
-    this.queue.push(() => this.w?.put(row('host_samples', { server: this.server, host, at, load1: load[0], load5: load[1], load15: load[2], nproc, allotted, running }), 'ignore'));
+  /** a host's load sample, with the cores its running jobs were given and how many ran, and its busy CPUs since the
+   * last sample (/proc/stat: all of them, and the gate's) */
+  load(host: string, at: number, load: number[], nproc: number, allotted: number, running: number, cpu?: { busy?: number; busyGate?: number; gateCpus?: number; slots?: number }): void {
+    this.queue.push(() => this.w?.put(row('host_samples', { server: this.server, host, at, load1: load[0], load5: load[1], load15: load[2], nproc, allotted, running, busy: cpu?.busy, busy_gate: cpu?.busyGate, gate_cpus: cpu?.gateCpus, slots: cpu?.slots }), 'ignore'));
   }
 
   close(): void {

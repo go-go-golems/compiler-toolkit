@@ -158,7 +158,8 @@ CREATE TABLE job_samples  (server TEXT, job TEXT, at INTEGER, cpu_ms INTEGER, rs
 CREATE TABLE items    (server TEXT, job TEXT, item TEXT, outcome TEXT, ms INTEGER, passed INTEGER, failed INTEGER,
                        skipped INTEGER, at INTEGER, PRIMARY KEY (server, job, item));
 CREATE TABLE host_samples (server TEXT, host TEXT, at INTEGER, load1 REAL, load5 REAL, load15 REAL, nproc INTEGER,
-                       allotted INTEGER /*the cores gated's running jobs were given*/, running INTEGER);
+                       allotted INTEGER /*the cores gated's running jobs were given*/, running INTEGER,
+                       busy REAL, busy_gate REAL, gate_cpus INTEGER, slots INTEGER /*§5.4b: /proc/stat*/);
 CREATE TABLE events   (server TEXT, at INTEGER, kind TEXT, text TEXT);                    -- the scheduler's log
 CREATE TABLE imports  (source TEXT, at INTEGER, server TEXT, rows INTEGER);
 ```
@@ -230,6 +231,38 @@ What the sum includes:
 The pass costs one `readdir` of `/proc` and one small read per process: about 600–1,000 processes on uu, a few ms a
 second. A first draft sampled every 2 s; one second halves what a short job's last moments lose, for about 0.5 % of a
 core while jobs run.
+
+### 5.4b The hosts' CPU: given against busy (added after the first analysis)
+
+The per-job samples say what each job's process tree used. They do not say:
+- what the host's gate CPUs did in all, including processes that escaped a job's tree and the executor itself;
+- how busy the CPUs were outside the gate.
+
+The user's question after the first analysis was exactly this, put as "the cores were handed out but the actual cpu was
+apparently idle: do you record real core utilization?" The load average, the only host figure recorded until then, is
+not utilization: it counts runnable and uninterruptible tasks, not busy CPUs.
+
+So with each 10-second load sample, the executor also reads `/proc/stat`. Per CPU:
+- `busy = user + nice + system + irq + softirq + steal` (guest time is already inside user);
+- `total = busy + idle + iowait`.
+
+From the change since the last sample it reports:
+- `busy`: the host's busy hardware threads, summed over all CPUs: the average number of CPUs kept busy over the
+  10 s;
+- `busyGate`: the same over the gate's CPUs (the union of the host's `cores` lists: on uu 0–11 and 16–27, 24 threads
+  in 12 slots);
+- `gateCpus`, `slots`: the size of those sets, so that a reader can turn both into percentages.
+
+`host_samples` gains `busy`, `busy_gate`, `gate_cpus` and `slots`. A report compares, hour by hour:
+- the slots the scheduler had given (`allotted / slots`);
+- the gate's CPUs actually busy (`busy_gate / gate_cpus`).
+
+The gap between the two is reserved but idle capacity. The sum of the running jobs' `used_cores` against `busy_gate`
+says how much of the busy time the jobs account for.
+
+On uu a slot is two hardware threads (a core and its SMT sibling). A job that runs one thread on its slot keeps it
+50 % "busy" in hardware threads, though the core is mostly in use: SMT siblings share one core's execution units. The
+reports show both the threads and the slots, and say so.
 
 ### 5.5 Backfill
 

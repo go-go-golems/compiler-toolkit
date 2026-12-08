@@ -134,7 +134,8 @@ export async function main(argv: string[]): Promise<number> {
         const o = a.log!;
         const recs = await c.records(o.id);
         const judged = recs ? judgeRequest(recs, suites, rootsOf(config)).demands : [];
-        process.stdout.write(`${logLines(o.id, await c.log(o.id, o.opts), judged, rootsOf(config), !!o.opts.suite).join('\n')}\n`);
+        // a demand or a job named: shown in full, even when its suite allows its failures
+        process.stdout.write(`${logLines(o.id, await c.log(o.id, o.opts), judged, rootsOf(config), !!(o.opts.suite || o.opts.job)).join('\n')}\n`);
         return 0;
       }
       case 'cancel':

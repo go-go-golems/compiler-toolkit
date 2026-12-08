@@ -298,8 +298,9 @@ every minute)`.
 - **`log ID [SUITE[@ARCH]] [--tail N] [--item ITEM] [--job J]`** says why a request's items failed, without ssh: for
   each job that gave a failing outcome, its demand, host and items with the error each item's record carries, then the
   last N lines of the job's log (default 40), which the server reads from the host's executor. A demand whose failures
-  its suite allows is one line (`N known failures (the suite allows them; …)`) unless it is named. Naming a demand
-  (`spec/eh-interp@x64`) shows its jobs even when they passed; `--item` one item, `--job` one job. It serves only the
+  its suite allows is one line (`N known failures (the suite allows them; …)`) unless it or its job is named. Naming a
+  demand (`spec/eh-interp@x64`) shows every one of its jobs, those that passed after those with failures; `--job J`
+  shows that job whether or not it passed; `--item` one item (the jobs that ran it). It serves only the
   jobs whose outcomes the request has (its own, those it shared, those whose evidence it took): another request's job
   is refused (`j12 is not a job of r5: …`), as is a demand the request does not have (exit 2). A failing `wait` ends
   with one `log:` line per failing demand.

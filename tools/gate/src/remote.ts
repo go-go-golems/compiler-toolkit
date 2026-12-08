@@ -641,8 +641,9 @@ export class Remote {
 
   /** a request's failing items, by job, with the end of each job's log (`gate log`, CTK-033 C1). Only jobs whose outcomes
    * the request has (its own, those it shared, those whose evidence it took): another request's job is refused.
-   * `suite` (and `arch`) names one demand, which then shows its jobs even when they passed; `item`, one item; `job`,
-   * one of its jobs; `tail`, how many lines of each log (default 40) */
+   * `suite` (and `arch`) names one demand, which then shows every one of its jobs, the passing ones after those with
+   * failures; `job` names one job, shown whether or not it passed; `item`, one item; `tail`, how many lines of each log
+   * (default 40). Unnamed, only the jobs with failing items */
   async logOf(id: string, o: { suite?: string; arch?: string; item?: string; job?: string; tail?: number } = {}): Promise<LogPart[]> {
     const r = this.sched.requests.get(id);
     if (!r) throw new Error(`no request ${id}`);
@@ -663,8 +664,9 @@ export class Remote {
         byJob.set(res.job ?? '', [...(byJob.get(res.job ?? '') ?? []), { item, outcome: res.outcome, ...(error ? { error } : {}) }]);
       }
       if (o.item) for (const item of ds.awaiting.keys()) if (item === o.item) byJob.set('', [...(byJob.get('') ?? []), { item, outcome: 'pending' }]);
-      // a demand asked for by name with nothing failing: its jobs, to read what they printed
-      if (o.suite && !o.item && !byJob.size) for (const res of ds.results.values()) if (res.job && (!o.job || res.job === o.job) && !byJob.has(res.job)) byJob.set(res.job, []);
+      // a demand or a job asked for by name: all its jobs, those that passed too, to read what they printed (after the
+      // jobs with failures, which the loop above added); an item asked for shows only the jobs that ran it
+      if ((o.suite || o.job) && !o.item) for (const res of ds.results.values()) if (res.job && (!o.job || res.job === o.job) && !byJob.has(res.job)) byJob.set(res.job, []);
       for (const [job, items] of byJob) {
         const j = job ? this.sched.jobs.get(job) : undefined;
         const part: LogPart = { suite: ds.spec.suite ?? ds.spec.family, arch: ds.spec.arch, strength: ds.spec.strength, job: job || null, host: j?.host ?? null, dir: j ? `gated/jobs/${this.hostId(j)}` : null, items, log: null };

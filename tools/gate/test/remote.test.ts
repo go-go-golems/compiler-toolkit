@@ -425,3 +425,29 @@ test('remote: a request carries where it came from (HEAD, branch, worktree) into
     await remote.close();
   }
 });
+
+test('remote: log of a named demand shows every one of its jobs, the passing ones beside the failing; --job names a passing job alone (PR #31 review)', async () => {
+  const root = hostRoot('log-passing');
+  const { remote, join: attach } = cluster(root);
+  const ex = attach();
+  try {
+    // two jobs of one demand: the first has the failures, the second passes whole
+    const items = ['bad1', 'bad2', ...Array.from({ length: 18 }, (_, i) => `i${i + 1}`)];
+    const a = await remote.submit(request('checkpoint', [demand('known', { items, itemize: false, maxItems: 10 })]));
+    await remote.report(a.id);
+    const jobs = remote.records(a.id)[0]!.jobs.map(j => j.id);
+    assert.equal(jobs.length, 2, JSON.stringify(jobs));
+    const failing = (await remote.logOf(a.id)).map(p => p.job);
+    assert.equal(failing.length, 1, 'unnamed: the failing job only');
+    const passing = jobs.find(j => !failing.includes(j))!;
+    const named = await remote.logOf(a.id, { suite: 'known' });
+    assert.deepEqual(named.map(p => [p.job, p.items.length > 0]), [[failing[0], true], [passing, false]]);
+    assert.ok(named.every(p => p.log?.length), JSON.stringify(named));
+    const one = await remote.logOf(a.id, { job: passing });
+    assert.deepEqual(one.map(p => [p.job, p.suite, p.items.length]), [[passing, 'known', 0]]);
+    assert.ok(one[0]!.log?.length);
+  } finally {
+    ex.d.stop();
+    await remote.close();
+  }
+});

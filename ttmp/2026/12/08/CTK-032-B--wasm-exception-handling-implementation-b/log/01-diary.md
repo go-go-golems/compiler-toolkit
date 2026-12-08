@@ -111,3 +111,5 @@ The diary commit attempt for request `r859` failed exactly with `fatal: Unable t
 Revised the ticket's design note to match the implemented boundary: `WASM3` enables exception handling while `WASM2` remains unchanged; tag import/export feature gating is explicit; the interpreter's try_table, catch and cross-frame behavior is implemented; native lowering and round-trip remain unavailable. This fixes stale statements from the early design slice.
 
 The design-note commit attempt `git add ttmp/.../design/01-module-and-decoder.md ... && git diff --cached --check && git commit -m "Refresh exception design note for current implementation"` failed exactly with `fatal: Unable to create '/home/manuel/code/wesen/go-go-golems/compiler-toolkit/.git/worktrees/eh-b/index.lock': Read-only file system`; the updates remain saved and I will retry through the authorized Git metadata path.
+
+At five minutes, `r859` remains at 1415 outcomes. `npm run gate -- explain r859` shows the x64 Wasm suite and other long items waiting for executor capacity. The AArch64 app test has completed without a failure in the ledger; I am waiting on the x64 run.

@@ -134,3 +134,10 @@ No gate friction encountered yet.
 - **What I expected:** commit the correction of stale design statements.
 - **Cost:** one failed attempt; updates remain in the worktree; retrying with authorized metadata write.
 - **Severity:** slowed
+
+## 2026-12-08 Official-vector checkpoint waiting for x64 capacity
+- **Command:** `npm run gate -- checkpoint --base 203187b76a1b` (request `r859`), followed by `npm run gate -- explain r859`
+- **What happened:** after 5 minutes, 1415 of 3310 items had outcomes; the x64 Wasm suite remained queued for four cores. The AArch64 suite was no longer queued and had no ledger failure.
+- **What I expected:** the x64 suite to start soon after the AArch64 run completed.
+- **Cost:** delayed final qualification; request remains active.
+- **Severity:** slowed

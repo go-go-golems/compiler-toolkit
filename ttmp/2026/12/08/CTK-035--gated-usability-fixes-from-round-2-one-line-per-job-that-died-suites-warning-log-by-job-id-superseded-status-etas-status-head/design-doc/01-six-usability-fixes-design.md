@@ -676,6 +676,70 @@ executor's `node` is a wrapper that starts job agents 2 s late (listing is not d
 as soon as its job is started. The job's `end.json` must say `stopped`, come within 6 s of the cancel, and have no
 item lines. Without the fix, the end comes after 10 s (the SIGKILL, an infra end) or never says `stopped`.
 
+## 7d. A ninth item: the tree hash could miss a same-size edit (git's racily clean entries)
+
+This is a correctness fix for fingerprints. The bug predates this PR; the new `status --head` toy test exposed it.
+
+### 7d.1 Problem and evidence
+
+- CI (GitHub run 48125799418, git 2.56.1): `not ok 204 - toy: status --head lists the requests on this tree …`, at
+  `test/toy.test.ts:608`, `assert.equal(new Set([before, elsewhere, now]).size, 3)`: `2 !== 3`. The only difference
+  between `before` and `elsewhere` is a same-size edit of `a/src/answer.txt` (`42\n` to `43\n`), and `treeInfo` gave
+  both the same hash. The test passes on this machine (git 2.43.0).
+- What a missed edit costs: the tree hash names a tree without the edit.
+  - Fingerprints are computed from that tree (`treeIndex`, `inputs.ts`), so evidence of the unedited tree is reused for
+    the edited one.
+  - The upload skips a tree whose directory is already complete on the host, so the host runs the old files.
+  - The edit is then never checked, and a request reports a pass for a tree nobody ran.
+
+### 7d.2 Cause
+
+- `treeInfo` (`cache.ts`) copies the worktree's index (`copyFileSync`) and runs `git add -A` and `git write-tree` on the
+  copy (`GIT_INDEX_FILE`). Starting from the real index lets git skip files whose stat data is unchanged.
+- **git's racily clean check.** git trusts an entry's recorded stat data (mtime, ctime, size, inode) only for an entry
+  older than the index file itself. An entry whose file time is not older than the index file's modification time may
+  have been changed in the same timestamp tick after git recorded it. git compares such an entry by content
+  (git's `Documentation/technical/racy-git.txt`; `is_racy_timestamp` in `read-cache.c`).
+- **What the copy breaks.** `copyFileSync` gives the copy the time of the copy, later than every entry, so git treats no
+  entry as racy. An edit that keeps the size and falls in the tick in which git recorded the file leaves the stat data
+  equal, and passes as unchanged. Linux file times come from a coarse clock (a few ms), and are compared to the second
+  by a git that ignores sub-second times.
+- **Verified** (§7d.4):
+  - A committed file and the index are given the same mtime, and the file then gets a same-size edit that keeps that
+    mtime.
+  - `git diff-files` on the real index lists the file, so git's racy check catches it there.
+  - `treeInfo` before the fix returned the unedited tree's hash.
+- **Not established:** the exact timing in CI. This machine's git 2.43.0 compares nanoseconds: a change of mtime by
+  0.3 s within the same second is seen. The CI job runs git 2.56.1. Whatever the resolution, the copy's later time
+  disables the check that would catch the edit.
+- **Other copies:** no other index copy in the repository (`GIT_INDEX_FILE` and `--git-path index` appear only in
+  `treeInfo`).
+
+### 7d.3 Fix
+
+The copy gets the real index's modification time, rounded down to the whole second (`statSync` of the real index
+before the copy, `utimesSync` on the copy after it).
+- **Why rounded down.** An earlier index time makes more entries racy, never fewer. Every entry git would re-read
+  against the real index, it re-reads against the copy.
+- **Why to the second.** A whole second is exact in a JavaScript number, so the time cannot round up past the real
+  one. A git that compares whole seconds then sees exactly the real index's time.
+- **The cost:** files recorded within the same second before the index was written are compared by content. That is a
+  few files at most.
+- **Order:** the stat comes before the copy. If another git process rewrites the index in between, the copy holds the
+  newer entries under an older time, which again only makes more entries racy.
+
+### 7d.4 Test
+
+`test/cache.test.ts`, "tree hash: a same-size edit in the index's own tick is seen". It is deterministic and needs no
+timing:
+- The repository sets `core.trustctime false`: ctime cannot be set by a test, and this leaves mtime and size, which the
+  test places.
+- The file's mtime and the index's are both set to the same whole second T (`utimesSync`).
+- The file is then edited to the same size, and its mtime is put back to T.
+- The real index sees the edit (`git diff-files --name-only` lists it), and `treeInfo` must give the hash of the edited
+  tree. The expected hash comes from an index built from nothing, which has no stat data to trust.
+- Without the fix it returns the unedited tree's hash.
+
 ## 8. Order of work and commits
 
 One commit per item, items 1 to 6 in order (§2 to §7), each with its test (checked to fail with the fix reverted), its `docs/cli.md` change, and its diary step. `docs/user-guide.md` is another branch's

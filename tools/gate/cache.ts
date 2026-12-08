@@ -4,7 +4,7 @@
 // so the hash names exactly what ran; `treeIndex` gives each file's git object id, which fingerprints read (inputs.ts).
 
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, lstatSync, mkdtempSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, lstatSync, mkdtempSync, rmSync, statSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -35,8 +35,15 @@ export function treeInfo(repo: string): TreeInfo {
   try {
     const index = join(dir, 'index');
     const real = resolve(repo, git(repo, ['rev-parse', '--git-path', 'index']).trim());
-    // start from the real index: its stat information makes `add -A` fast
-    if (existsSync(real)) copyFileSync(real, index);
+    // start from the real index: its stat information makes `add -A` fast. The copy keeps the real index's time
+    // (rounded down to the second, never later): git compares by content every entry not older than its index, which
+    // a same-size edit in the tick git recorded the file in would otherwise pass (racy-git.txt). A copy dated now would
+    // make no entry that old, and the hash would miss such an edit (CTK-035)
+    if (existsSync(real)) {
+      const t = Math.floor(statSync(real).mtimeMs / 1000);
+      copyFileSync(real, index);
+      utimesSync(index, t, t);
+    }
     const env = { ...process.env, GIT_INDEX_FILE: index };
     git(repo, ['add', '-A'], env);
     const hash = git(repo, ['write-tree'], env).trim();

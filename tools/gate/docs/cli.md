@@ -23,8 +23,8 @@ Progress and diagnostics go to stderr; verdicts, tables and JSON go to stdout.
 | `plan EVENT` | prints what an event requires of this tree; runs nothing | no |
 | `test`, `checkpoint`, `pr`, `integrate`, `sweep`, `campaign` | plans, uploads the tree, submits, waits, judges | yes, or `--here` |
 | `timing --label L -- ARGS…` | a timed run on a reserved CPU | yes |
-| `wait ID…` | waits for requests submitted earlier and judges them | yes |
-| `status [ID…]` | the active and recently ended requests, or the named ones | yes |
+| `wait ID… [--as-configured]` | waits for requests submitted earlier and judges them | yes |
+| `status [ID…] [--all]` | this worktree's active and recently ended requests (`--all`: everyone's), or the named ones | yes |
 | `explain ID…` | why a request's jobs are not running | yes |
 | `ledger ID…` | a request's items that did not pass, failures first, each with its job, and the counts | yes |
 | `log ID [SUITE[@ARCH]]` | why items failed: each failing job's items with their errors, and the end of its log, read on its host by the server | yes |

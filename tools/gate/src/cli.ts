@@ -26,7 +26,7 @@
 //                    its results come back to DIR (default: the family's `results.to`)
 //   npm run gate -- wait ID… [--json FILE] [--as-configured]   the verdict of requests submitted earlier (judged by the
 //                                   expectations they were submitted with; --as-configured: by this checkout's)
-//   npm run gate -- status [ID]     the active requests and the last ended ones, or one
+//   npm run gate -- status [ID] [--all]   this worktree's active requests and last ended ones (--all: everyone's), or one
 //   npm run gate -- explain ID      why a request's jobs are not running
 //   npm run gate -- ledger ID       a request's items that did not pass, failures first, each with its job, and the counts
 //   npm run gate -- log ID [SUITE[@ARCH]] [--tail N] [--item ITEM] [--job J]

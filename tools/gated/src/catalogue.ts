@@ -59,6 +59,8 @@ export interface Family {
   onRequest: boolean;
   /** not a suite of tools/gate: why the design wants it */
   proposed?: string;
+  /** not admitted beside a timed run (suites.ts `memoryHeavy`) */
+  memoryHeavy?: boolean;
 }
 
 export const keyOf = (name: string, variant: string): string => (variant ? `${name}#${variant}` : name);
@@ -104,7 +106,7 @@ const PROPOSED: Omit<Family, 'itemized'>[] = [
     needs: ['timing'],
     tiers: [],
     onRequest: true,
-    proposed: 'design §5 and §6.4: the `timing` event, a run of tools/uu/timed.sh holding the reserved CPUs (today tools/bench/uu.sh)',
+    proposed: 'design §5 and §6.4: the `timing` event, a run of tools/uu/timed.sh holding the reserved CPUs; not a suite: tools/bench/uu.sh submits it, its command in the demand\'s params (CTK-029 phase 5)',
   },
   {
     name: 'corpus/torture-build',
@@ -183,6 +185,7 @@ export class Catalogue {
         ...(s.engine ? { engine: s.engine } : {}),
         tiers: [...s.tiers],
         onRequest: !!s.optIn || (!!s.engine && ON_REQUEST.includes(s.engine)),
+        ...(s.memoryHeavy ? { memoryHeavy: true } : {}),
       };
       if (this.byKey.has(keyOf(name, variant))) throw new Error(`two suites make the family ${keyOf(name, variant)}`);
       out.push(f);
@@ -247,6 +250,10 @@ export class Catalogue {
       ...(o.preemptible && f.items.length > 1 && !f.name.startsWith('test/') ? { preemptible: true } : {}),
       ...(o.label ? { label: o.label } : {}),
       ...(o.after ? { after: o.after } : {}),
+      ...(f.suite ? { suite: f.suite.name } : {}),
+      // a suite with a lister whose items are not listed here: the server lists them on a host before it submits
+      ...(f.suite?.list && !f.itemized && !o.items ? { itemize: true } : {}),
+      ...(f.memoryHeavy ? { memoryHeavy: true } : {}),
     };
   }
 

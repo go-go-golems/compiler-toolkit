@@ -57,6 +57,8 @@ export interface Suite {
   /** why the records' failures are allowed (a corpus has programs ctk-c refuses): then `min` is the gate */
   failuresAllowed?: string;
   tiers: Tier[];
+  /** why it uses much memory: gated admits no such job on a host while a timed run holds it (CTK-029 design §6.4) */
+  memoryHeavy?: string;
   /** only when named (`--with NAME` or the suite's name): too slow for every full run */
   optIn?: boolean;
   /** the engine it runs programs on (`interp`, `native`, `rv32emu`): the interpreter's and the RV32 emulator's run only
@@ -84,6 +86,14 @@ export interface Host {
   copy: boolean;
   /** the default third-party directory of the runners there (`$CTK_THIRD_PARTY`), for data checks */
   thirdParty?: string;
+  /** gated (CTK-029): it has CPUs reserved for timed runs (tools/uu/timed.sh), the `timing` resource */
+  timing?: boolean;
+  /** gated: while a timed run holds `timing`, other work keeps to this many cores (design §6.4) */
+  quietCores?: number;
+  /** gated: other projects share it, so the cores it may use follow its load (design §6.5) */
+  shared?: boolean;
+  /** gated: the node to run its executor and agents with (default `node` on its PATH) */
+  node?: string;
 }
 
 /** what the driver sends the agent, one JSON line on stdin (stdin stays open: its end means the driver is gone) */

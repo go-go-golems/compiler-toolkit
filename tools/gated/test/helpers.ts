@@ -1,7 +1,7 @@
 // helpers.ts — a hand-cranked driver for the scheduler: the test says what time it is and how each job ends.
 
 import { Scheduler } from '../src/scheduler.ts';
-import type { Demand, HostSpec, Job, JobEnd, Outcome, Policy, RequestSpec, RequestView } from '../src/types.ts';
+import type { Demand, HostSpec, ItemEnd, Job, JobEnd, Policy, RequestSpec, RequestView } from '../src/types.ts';
 
 export const UU: HostSpec = { name: 'uu', arch: 'x64', cores: 12, data: ['data:corpora'], exclusive: { board: 1 } };
 export const BLING: HostSpec = { name: 'bling', arch: 'arm64', cores: 4 };
@@ -36,7 +36,7 @@ export class Driver {
   }
 
   /** a job ends; `results`: an outcome for every item by default, or the ones given */
-  end(job: Job | string, results?: Record<string, Outcome> | ((item: string) => Outcome), kind: JobEnd['kind'] = 'done', error?: string): void {
+  end(job: Job | string, results?: Record<string, ItemEnd> | ((item: string) => ItemEnd), kind: JobEnd['kind'] = 'done', error?: string): void {
     const j = typeof job === 'string' ? this.sched.jobs.get(job)! : job;
     const r = typeof results === 'function' ? Object.fromEntries(j.items.map(it => [it, results(it)])) : (results ?? Object.fromEntries(j.items.map(it => [it, 'pass' as const])));
     this.sched.jobEnded(j.id, { kind, results: r, ...(error ? { error } : {}) }, this.now);

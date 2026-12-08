@@ -13,7 +13,9 @@
 #   - every process of this user that is not a timed one (CTK_UU_TIMING in its environment) is re-pinned to the
 #     throughput CPUs before the run and every 5 s during it, so jobs started without the env file move away too;
 #   - one lock for every timed run, ~/ctk-uu/.timing.lock (flock), held for the whole run (the same lock as CTK-011's
-#     scripts/19-uu-timed.sh, so the two never time at once);
+#     scripts/19-uu-timed.sh, so the two never time at once). Timed runs go through gated (tools/bench/uu.sh submits a
+#     `timing` request, CTK-029 phase 5), whose `timing` resource already serializes them and keeps the rest of uu to
+#     quietCores; the lock stays as the guard against a timed run started outside gated, and says when one holds it;
 #   - before the run, wait until the reserved CPUs are idle (under 3 % busy over 2 s), at most 2 minutes;
 #   - OUT_STEM.state.txt records the load, how busy the other reserved CPUs were during the run (interference), and
 #     the timed CPU's effective clock before and after (calib.c; acpi-cpufreq reports only P-states, and the 3950X
@@ -27,7 +29,10 @@ cpu=${TIMING_CPU:-15}
 reserved="12 13 14 15 28 29 30 31"
 mkdir -p "$(dirname "$stem")" "$HOME/ctk-uu/tools"
 exec 9> "$HOME/ctk-uu/.timing.lock"
-flock 9
+if ! flock -n 9; then
+  echo "waiting for ~/ctk-uu/.timing.lock: a timed run outside gated holds it"
+  flock 9
+fi
 # busy and total jiffies of one CPU
 jif() { awk -v c="cpu$1" '$1 == c { b = $2 + $3 + $4 + $7 + $8 + $9; print b, b + $5 + $6 }' /proc/stat; }
 snap() { for c in $reserved; do echo "$c $(jif "$c")"; done; }

@@ -11,6 +11,9 @@
 //   helper threads.)
 // - bling.local (NVIDIA GB10, AArch64): only ~/ctk-arm64, at most 4 cores (0-3, Cortex-A725), one gate at a time.
 // - the laptop: in the worktree itself, at most 4 jobs, no timing.
+//
+// gated (tools/gated, CTK-029) reads the same hosts: uu has the `timing` resource and keeps other work to quietCores
+// beside a timed run; bling is shared with the user's other projects, so the cores it may use follow its load.
 
 import type { Arch, Host } from './types.ts';
 
@@ -35,6 +38,11 @@ export const HOSTS: Record<string, Host> = {
     slots: 2,
     copy: true,
     thirdParty: '~/ctk-uu/_third_party',
+    timing: true,
+    // CTK-029 phase 5's calibration (ttmp/2026/12/07/CTK-029--*/scripts/02-quiet-calibration.sh): clang kernels on the
+    // reserved CPU moved by no more than the machine's own drift (<= 2.7 %) beside 4 or 12 cores of gate work, the
+    // torture corpus included. So all 12 of gated's cores may run beside a timed run; memory-heavy jobs still wait.
+    quietCores: 12,
   },
   bling: {
     name: 'bling',
@@ -46,6 +54,7 @@ export const HOSTS: Record<string, Host> = {
     slots: 1,
     copy: true,
     thirdParty: '~/ctk-arm64/_third_party',
+    shared: true,
   },
 };
 

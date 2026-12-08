@@ -10,10 +10,16 @@ import { resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { render } from './render.ts';
-import type { RequestSpec, RequestView } from './types.ts';
+import type { DemandRecords } from './remote.ts';
+import type { LedgerLine, RequestSpec, RequestView } from './types.ts';
 
 export interface Client {
   submit(spec: RequestSpec): Promise<string>;
+  /** submit, with what the server noted while preparing it (items listed, data checked) */
+  submitNoted(spec: RequestSpec): Promise<{ id: string; notes: string[] }>;
+  ledger(id: string): Promise<LedgerLine[]>;
+  records(id: string): Promise<DemandRecords[] | null>;
+  requests(): Promise<RequestView[]>;
   /** the request's final report */
   wait(id: string): Promise<RequestView>;
   status(id: string): Promise<RequestView>;
@@ -48,6 +54,13 @@ export function connect(path: string): Promise<Client> {
     socket.once('connect', () =>
       ok({
         submit: async spec => (await ask({ op: 'submit', spec }))['id'] as string,
+        submitNoted: async spec => {
+          const r = await ask({ op: 'submit', spec });
+          return { id: r['id'] as string, notes: (r['notes'] as string[] | undefined) ?? [] };
+        },
+        ledger: async id => (await ask({ op: 'ledger', id }))['ledger'] as LedgerLine[],
+        records: async id => (await ask({ op: 'records', id }))['records'] as DemandRecords[] | null,
+        requests: async () => (await ask({ op: 'requests' }))['views'] as RequestView[],
         wait: async id => (await ask({ op: 'wait', id }))['view'] as RequestView,
         status: async id => (await ask({ op: 'status', id }))['view'] as RequestView,
         explain: async id => (await ask({ op: 'explain', id }))['lines'] as string[],

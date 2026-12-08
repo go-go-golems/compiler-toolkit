@@ -11,22 +11,26 @@ families of items, evidence is kept per item, and a request says how urgent it i
 - `src/scheduler.ts`: the scheduler core. A state machine with no clock and no processes of its own.
 - `src/catalogue.ts`: the check families, generated from `tools/gate/suites.ts` (CTK-029 design §6.1).
 - `sim/`: a simulated cluster with a virtual clock, a model of this repository's hosts and items on that catalogue,
-  and 23 scenarios.
+  and 26 scenarios.
 - `src/local.ts`, `src/server.ts`, `src/client.ts`: the same core with a real clock, real processes on one machine,
   and a socket so that a request outlives the client that submitted it.
 - `src/plan.ts`: the planner (CTK-029 design §5). An event and a change become demands, by the policy table in
   `tools/gate/events.ts`: `npm run gate -- plan EVENT [--base REV]` prints them for the worktree, with no server.
+- **The service (CTK-029 phase 4)**: the server on uu (`src/server.ts` with `src/remote.ts`), one executor per host
+  (`src/hostd.ts`) running one `tools/gate/agent.ts --job` per job (`tools/gate/job.ts`), and `npm run gate --
+  EVENT` as its client (`src/cli.ts`, judging with `src/verdict.ts`). "Running it on uu and bling" below.
+- **Quiet timing (phase 5)**: while a timed job holds `timing` on a host, other work there keeps to `quietCores` and
+  memory-heavy jobs wait (scenario `quiet-timing`); `tools/bench/uu.sh` submits `timing` requests.
 
 **Not here:**
 
-- **No executor for uu and bling.** The scenarios run on the simulated cluster. The real executor runs processes on
-  the machine it is on. Driving `tools/gate/agent.ts` over ssh is the next step (see "Wiring it in").
-- **Coarse items.** Until a runner writes per-item records (CTK-029 phase 3), its suite is one item in the catalogue.
-  The model gives the scenarios items through the catalogue's item listers (`src/items.ts` is where the runners'
-  own listers go): a workspace's test files, 240 spec scripts, and as many items as `suites.ts` expects to pass for a
-  suite with records. Inputs are workspaces (their package.json dependencies); finer ones are CTK-029 phase 6. Four
-  families are proposed and marked so, each with the part of the design that wants it; `vv` is an imagined second
-  x86-64 machine.
+- **Evidence across trees.** Results are keyed by tree (`keyBy: 'tree'`) until inputs are declared and enforced
+  (CTK-029 phase 6). In the scenarios the model keys by inputs, as the design will.
+- **Some families have no runner**: Csmith (CTK-011's ticket script), the corpus build of `build-once`, the P4 board.
+  The client reports them and does not submit them.
+- **The simulation's items** come from model listers (a workspace's test files, 240 spec scripts, as many items as
+  `suites.ts` expects to pass); the real ones are listed on uu before a request is submitted. `vv` is an imagined
+  second x86-64 machine.
 - **"Today" is an approximation.** See "The comparison with today's gate".
 
 ## Try it
@@ -67,13 +71,15 @@ Nothing below `pr` selects every suite (the planner refuses a table that would);
 | Does this need to run at all? | Not if every item already passed on the same inputs (evidence), and not if a queued or running job covers it (the request attaches). Otherwise a job for the remainder only. |
 | What is "the same work"? | Family, variant, architecture, and the fingerprint of the check's declared inputs on the request's tree. Two branches that differ in unrelated files share work. |
 | Who goes first? | The rank of the most urgent request waiting for a job: `timing`, `test`, `checkpoint`, `integrate`/`pr`, `sweep`, `campaign`. |
-| Among equal ranks? | Start-time fair queueing over requests. Of two that arrive together the one with less left goes first; a requester's next request queues behind other requesters'. |
+| Among equal ranks? | Start-time fair queueing over requests. Of two that arrive together the one with less work left per unit of weight goes first (an `integrate` of n parts weighs n); a requester's next request queues behind other requesters'. |
 | Can a class starve? | No. Each five minutes a job waits raises it one rank. |
 | Can a wide job starve? | No. The first job that cannot start reserves its start; later jobs run only where they do not delay it (EASY backfilling). |
 | Does an agent wait behind long runs? | Long work leaves a sixth of a large host's cores free (two of uu's twelve, none of bling's four). Work that can be stopped at once may use them. |
 | When is running work stopped? | A `test`, `checkpoint`, `integrate` or `pr` job that has waited two seconds for cores stops preemptible jobs of a worse rank: lowest rank first, then least often stopped, then latest started. Finished items are kept; a new job takes the rest. |
 | What if a request is replaced? | A new request for the same requester, task and event supersedes the old one. Its queued jobs are cancelled and its running jobs stopped, unless another request waits for them. |
 | What about a budget? | Recommended work is cut to fit and the rest reported as deferred. Required work is never cut. |
+| What runs beside a timed run? | On its host, at most `quietCores` cores of other work and no memory-heavy job (on uu `quietCores` is 12, all of gated's cores there: a calibration found no effect of 4 or 12 cores beside the reserved CPU; the scenarios model 4); preemptible work above that is stopped, the rest waited for, and `explain` says so. The timed job records the jobs and load beside it at its start and end. |
+| What may a shared host use? | bling's cores follow its load: what the user's other projects leave, sampled every 10 s. |
 | What about devices and data? | A job names what it needs. Data limits which hosts can take it; an exclusive resource (the P4 board, the timing CPUs) is held by one job at a time. |
 
 ## What goes wrong, and what happens
@@ -114,7 +120,7 @@ spec/rt-native @arm64, 240 items: queued 5.0 min, rank 1: bling unreachable
 ## The scenarios
 
 `npm run report` writes each one's story, expectations, request table, host use and timeline to `out/SCENARIOS.md`.
-The 24 scenarios' expectations all hold on the catalogue generated from `suites.ts`.
+The 26 scenarios' expectations all hold on the catalogue generated from `suites.ts`.
 
 | Scenario | What it shows |
 |---|---|
@@ -129,6 +135,7 @@ The 24 scenarios' expectations all hold on the catalogue generated from `suites.
 | `sweep-yields` | Background work is stopped for a test and keeps the items it finished |
 | `campaign-in-the-gaps` | A campaign uses idle cores; tests take at most three seconds longer |
 | `no-class-starves` | The lowest rank gets its turn under a saturating stream of better-ranked work |
+| `combined-pr` | An `integrate` of three parts among large pull requests: weighted by its parts, its verdict at 27:45 instead of 53:23, 30 instead of 37 minutes per pull request merged |
 | `fail-fast` | A failing check ends the request early and frees its cores |
 | `flaky` | A failure that passes when run again is a flake, not a pass |
 | `slow-not-hung` | xz's round trip under load: stopped at its timeout, the runs it had not reached retried |
@@ -138,6 +145,7 @@ The 24 scenarios' expectations all hold on the catalogue generated from `suites.
 | `nowhere-to-run` | Missing ROMs, no AArch64 host: incomplete at once, with the reason |
 | `scheduler-restart` | A restart in the middle: nothing runs twice, nothing is lost |
 | `one-at-a-time` | The P4 board and the timing CPUs serialize; the gate's cores are not held up |
+| `quiet-timing` | A timed run beside a full gate: the rest of uu keeps to four cores (ten without the cap), no memory-heavy job beside it, its neighbours recorded |
 | `a-machine-joins` | A second x86-64 machine without corpora takes what it can run |
 | `build-once` | The corpus compiled once for three engines; a failed build stops them |
 | `merge-day` | Five agents and a campaign, against a model of today's gate |
@@ -159,20 +167,38 @@ Read these numbers as directions, not measurements:
 What does not depend on those approximations: a third run waits for a slot; two runs on different trees share
 nothing; a pull request for a small change runs every suite.
 
-## Running it for real
-
-A job is an argv array in a process group of its own. It reads `GATED_ITEMS` (a file, one item per line) and appends
-one JSON line per finished item to `GATED_RESULTS`. Results come from that file, never from output, so a stopped
-job keeps what it finished.
+## Running it on uu and bling
 
 ```sh
-node src/server.ts --socket /tmp/gated.sock --config examples/local.config.ts &
-node src/client.ts --socket /tmp/gated.sock submit examples/request.json            # waits; exit 0 on pass
-node src/client.ts --socket /tmp/gated.sock submit examples/request.json --detach   # prints the request id
-node src/client.ts --socket /tmp/gated.sock wait r3
-node src/client.ts --socket /tmp/gated.sock explain r3
-node src/client.ts --socket /tmp/gated.sock hosts
+npm run gate -- server up             # copy tools/gate and tools/gated to uu and bling; start the server on uu
+npm run gate -- server attach bling   # bling's executor, joined to the server (uu cannot ssh to bling: bling dials in)
+npm run gate -- hosts                 # each host: cores, what it may use now and why, load, jobs
+npm run gate -- test --base REV       # plan, upload the worktree, submit, wait, judge
+npm run gate -- pr --detach           # submit and return; then wait ID, explain ID, ledger ID, status, cancel ID
+npm run gate -- server down           # stop it (it saves its state)
 ```
+
+- **The server** (`src/server.ts --state DIR --hosts uu,bling --here uu`) is a user process under `~/ctk-uu/gated/`
+  (no systemd, no sudo); clients reach its unix socket through `ssh -L` (`src/deploy.ts`; `CTK_GATED_SOCKET=PATH` for
+  a socket on this machine). Its state is the scheduler's `snapshot()`, written after every change (at most once a
+  second), and each job's item lines in a file of their own; a restarted server resumes from them, and its
+  executors report the jobs that ran on meanwhile.
+- **An executor** (`src/hostd.ts`) per host speaks JSON lines to the server: uu's is the server's child, bling's is
+  started by `server attach bling` from a machine that reaches both. It starts each job as `node
+  TREE/tools/gate/agent.ts --job DIR`, detached (setsid), in a directory of its own, follows the job's results file
+  and streams each item's line as it is written. A preemption is SIGTERM to the job's process group; reap.ts cleans
+  up after an agent killed outright. A host whose executor is gone takes no new jobs; 45 s later it is lost and its
+  jobs' remaining items wait for it (or another host).
+- **Before submitting**, the server lists the items of each suite on uu in the request's tree (the suites'
+  `--list-items`), so jobs are per item: preemptible where the event says, and continued where they stopped.
+- **bling's capacity** follows its load: every 10 s its executor samples the load, and the server lets gated use what
+  the user's other projects leave of bling's 4 cores.
+- **The verdict** is the client's, with the tree's own `tools/gate/suites.ts`: a suite's lines summed per key and
+  judged by the gate's `judge()`, so suites with known failures (the corpora, the ladder) pass on their per-key
+  minimums and any other suite needs every item; an item with no outcome fails. A `pr` or `integrate` prints its
+  ledger: every required item by outcome.
+- **One machine** (`examples/local.config.ts`): `node src/server.ts --socket PATH --config FILE` runs `src/local.ts`
+  instead, jobs as plain processes, as the tests do.
 
 ## Files
 
@@ -185,7 +211,12 @@ node src/client.ts --socket /tmp/gated.sock hosts
 | `src/plan.ts`, `src/inputs.ts` | The planner (`npm run gate -- plan`), and the fingerprint of a family's inputs on a tree |
 | `../gate/events.ts` | The planner's policy table: what each event tests |
 | `src/local.ts` | A real clock and real processes on this machine |
+| `src/remote.ts` | The server's driver: executors on hosts, listing, persistence, bling's capacity |
+| `src/hostd.ts` | A host's executor: one detached agent per job, its lines streamed |
 | `src/server.ts`, `src/client.ts` | A unix socket with JSON lines, and its command line |
+| `src/deploy.ts` | Where it runs: hosts from `tools/gate/hosts.ts`, the forwarded socket, uploads, `server up/down/attach` |
+| `src/cli.ts`, `src/verdict.ts` | `npm run gate -- EVENT`, and its verdict by `suites.ts` |
+| `../gate/job.ts` | One job on a host (`agent.ts --job DIR`, `--list`) |
 | `sim/sim.ts` | The simulated cluster: virtual clock, job behaviour, faults |
 | `src/catalogue.ts`, `src/items.ts` | The families, generated from `tools/gate/suites.ts`; where runners' item listers go |
 | `sim/model.ts` | The catalogue with the scenarios' items, this repository's hosts, trees and kinds of feature work |
@@ -193,15 +224,9 @@ node src/client.ts --socket /tmp/gated.sock hosts
 | `sim/report.ts`, `sim/run.ts` | Tables, timelines, numbers; the runner |
 | `test/` | The core by hand-cranked clock; the catalogue; every scenario; the planner on the pull requests of 2026-12-07; real processes; the socket |
 
-## Wiring it in
+## What is left
 
-1. **Per-item records.** The catalogue is generated from `SUITES` (done); each runner still needs an items argument
-   and per-item records (`ctk-records/2`), with a lister in `src/items.ts`.
-2. **A remote executor.** `tools/gate/agent.ts` already takes a JSON plan on stdin and reports JSON lines. It needs
-   one job per plan entry with the items file and streamed item results; `reap.ts` covers what a killed agent leaves.
-3. **Enforced inputs.** Sharing and evidence are as sound as the input fingerprints. The set-aside
-   `ctk-017/declared-inputs` branch is that work.
-4. **Persistence.** Write `snapshot()` after each event, or keep requests, jobs and evidence in `node:sqlite` as
-   CTK-020 proposes. Evidence has no expiry yet; `prune()` removes old requests and jobs only.
-5. **The planner** (done as a library and `npm run gate -- plan`): `npm run gate` submits what it plans once the
-   server runs on uu.
+1. **Enforced inputs** (CTK-029 phase 6): sharing and evidence across trees are as sound as the input fingerprints.
+   Then `keyBy: 'inputs'`, with a 5% audit on `pr` and a 7-day expiry.
+2. **Build once** across the per-engine corpus suites: a build job whose output the engine jobs read.
+3. **The old driver** (`npm run gate -- --local`) is deleted once gated has been in use for a while.

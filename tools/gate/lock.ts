@@ -29,6 +29,30 @@ export function trySlot(dir: string, i: number): number | null {
   return null;
 }
 
+/** lock `file` (flock, exclusive) now: its descriptor, or null when another process holds it. Close the descriptor to
+ * release it, or exit: the lock goes with the process however it ends */
+export function tryLockFile(file: string): number | null {
+  const fd = openSync(file, 'a');
+  const r = spawnSync('flock', ['-n', '-x', '3'], { stdio: ['ignore', 'ignore', 'pipe', fd] });
+  if (r.error) {
+    closeSync(fd);
+    throw new Error(`flock: ${r.error.message}`);
+  }
+  if (r.status === 0) return fd;
+  closeSync(fd);
+  if (r.status !== 1) throw new Error(`flock exited ${r.status}: ${r.stderr.toString().trim()}`);
+  return null;
+}
+
+/** lock `file`, waiting while another process holds it */
+export async function lockFile(file: string, pollMs = 500): Promise<number> {
+  for (;;) {
+    const fd = tryLockFile(file);
+    if (fd !== null) return fd;
+    await new Promise(res => setTimeout(res, pollMs));
+  }
+}
+
 /** who holds the slots (what each holder wrote when it took its slot) */
 export function holders(dir: string, n: number): string[] {
   const out: string[] = [];

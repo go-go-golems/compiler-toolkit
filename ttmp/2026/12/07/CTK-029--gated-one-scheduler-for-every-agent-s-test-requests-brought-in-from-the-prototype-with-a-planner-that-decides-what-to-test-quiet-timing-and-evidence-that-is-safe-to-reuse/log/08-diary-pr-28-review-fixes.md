@@ -361,3 +361,77 @@ planned `test/apps/c` and `test/tools/gate` (x64) and passed.
 
 ### Remaining requirements and next action
 - The coordinator pushes the branch and opens the follow-up PR against main; nothing pushed here.
+
+## Step 7: PR #30's review: campaign runners enforced, evidence only from enforced jobs (comment 4835871357)
+
+The branch became PR #30 (gate r228 PASS, CI passed). The reviewer found that d7849af's campaign runners ran
+unenforced, but their passes were still stored as evidence under the campaign's declared-input fingerprint. I applied
+both fixes the coordinator offered. The general one: no job that ran without enforcement leaves evidence. The better
+one: a campaign runner carries its resolved inputs and runs enforced like a suite.
+
+### Prompt Context
+**User prompt (verbatim):** the coordinator: "your branch is now PR #30 … chatgpt-codex-connector left one P2
+comment. **`tools/gate/src/catalogue.ts:270` (id 4835871357), "Enforce campaign inputs before reusing their seed
+results":** "For a configured campaign whose runner reads a file omitted from its declared inputs, the newly enabled
+execution path can produce stale cross-tree passes. `Catalogue.run()` supplies only `{ tool }` for campaigns, while
+`Remote.enforced()` excludes jobs without a suite, so these commands bypass both input isolation and read validation.
+Nevertheless, `Scheduler.jobEnded()` stores their passing seed results as reusable evidence keyed by the declared-input
+fingerprint. Changing the omitted file can therefore reuse the old passes without rerunning the campaign; campaign
+requests also fall outside the configured `pr` audit. Carry and enforce the campaign's resolved inputs, or restrict its
+evidence…" … the minimum fix is to store no evidence from a job that didn't run enforced. - **Check the rule in
+general** … - **Better, if it's small:** carry the campaign's resolved inputs and enforce them like a suite's. …
+Choose, and say why in the commit. … push `ctk-029/review` yourself"
+**Assistant interpretation:** make evidence come only from enforced runs, everywhere; enforce campaign runners if
+cheap; test, diary, push.
+**Inferred user intent:** reused passes always stand for the inputs they are keyed by.
+**Commit (code):** b1ed7b3 — "gate: campaign runners run enforced, and only enforced jobs leave evidence"
+
+### What I did
+- Reproduced first with two remote.test.ts tests, written to the fixed behaviour and run before the fix:
+  - a campaign demand as the planner makes it, whose runner (`items-runner.mjs peek`) looks for `secret.txt`, which
+    its inputs (workspace `w`) do not declare. Before: `actual: true, expected: false`: the campaign passed;
+  - a suite (`listed`) and a campaign run twice with `enforce: false`. Before: `listed: nothing already proven`,
+    `actual: 20`: the second request took all 20 items from the first job's unenforced passes.
+- `JobEnd.evidence` (src/types.ts). The scheduler stores proofs only when it is not `false`. Remote's `evidence(j,
+  end)` holds when the job ran enforced, its end says `traced` or `unenforced` (a declared-unenforced suite's
+  fingerprint covers the whole tree), and nothing was read outside.
+- Catalogue.run(): a campaign with `argv` carries `inputs: f.inputs`. Remote.enforced(): a suite's job, or any job
+  whose run carries inputs. job.ts enforces a job without a suite when its run has inputs, with cwd the copy's root.
+- toy.test.ts: the planned campaign's `run.inputs.own` is `['a']`, and its jobs' `enforce` equals `haveStrace()`.
+- Docs: scheduler.md (which jobs are enforced, and only such passes are evidence), config-api.md (a campaign's argv
+  runs enforced), user-guide §6.2 and §10.
+
+### Why
+- Both fixes, because each is small and they cover different cases. The general rule closes every path that is not
+  enforced (a timed run, a server or `--here` without strace), not only campaigns. Enforcing campaigns makes their
+  passes real evidence, and makes a read outside fail by name.
+
+### What worked
+- After the fix both new tests pass. With catalogue.ts, job.ts and `enforced()` reverted, the campaign test and the toy
+  campaign test fail. With scheduler.ts reverted, the enforcement-off test fails (`actual: 20`).
+- tools/gate `npm test`: `ℹ tests 148`, `ℹ pass 148`, `ℹ fail 0`, `ℹ skipped 0`.
+
+### What didn't work
+- My first toy assertion used `workspaces.some(w => w.dir === 'a')`, but `Resolved.workspaces` is a list of strings.
+  It now checks `own`, which is `['a']`.
+
+### What I learned
+- A declared-`unenforced` suite may stay evidence: `reads()` takes every path but the inert ones, so its fingerprint
+  changes with any change it could see.
+
+### What was tricky to build
+- Keeping the scheduler policy-free: it is told whether a job's end proves anything; Remote decides from the end.
+
+### What warrants a second pair of eyes
+- Campaign requests are still outside the audit (`AUDIT.events` is `['pr']`); their evidence is now enforced, so it
+  is as safe as a suite's, not audited.
+- A timed run no longer leaves evidence; a timing request always runs (it had a per-label key anyway).
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `git show b1ed7b3`; `node --test test/remote.test.ts test/toy.test.ts` in tools/gate.
+
+### Technical details
+- N/A

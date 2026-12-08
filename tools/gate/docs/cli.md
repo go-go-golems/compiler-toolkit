@@ -58,10 +58,7 @@ config: .gate.d/ 01-hosts.ts, 10-suites.ts, 50-b-on-request.local.ts -> ttmp/T-1
 gate: unknown argument --with
 ```
 
-(There is no `--with`: an opt-in suite is asked for by its exact name in `--suites`.)
-
-```
-```
+(There is no `--with`: an opt-in suite is asked for by its exact name in `--suites`, or with `--also`.)
 
 ## `plan EVENT [options]`
 
@@ -81,7 +78,7 @@ each campaign the event's table asks for. Nothing runs and no server is contacte
 | `--seeds N` | number | a campaign's items (default: the event's `campaignItems`) |
 | `--arch A` | `x64`, `arm64` | `timing`: the architecture (default `x64`) |
 | `--toolchains FILE` | JSON | the hosts' tool versions by architecture (`{"x64": {"node": "v24…", "cc": …}}`); without it every fingerprint ends in `?` |
-| `--requester W`, `--task T` | strings | who asks, and for what (default: the worktree's directory, the branch) |
+| `--requester W`, `--task T` | strings | who asks, and for what, as the plan's requests name them (default: `$USER` and `worktree`, or the `--head` revision; an event command's defaults are the worktree's directory and the branch) |
 | `--json` | | print the requests as JSON (`RequestSpec[]`) instead of the table |
 
 Example, in this repository (a change to one test file of `packages/mid`):
@@ -89,11 +86,11 @@ Example, in this repository (a change to one test file of `packages/mid`):
 ```
 $ npm run -s gate -- plan test --changed packages/mid/test/opt.test.ts
 config: .gate.d/ 01-hosts.ts, 02-data.ts, …, 90-events.ts
-plan test on tree 77a9965f1112 against origin/main: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, and for a compiler change spec native and the bench checksums
+plan test on tree 2d165a7ab0fe against origin/main: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, and for a compiler change spec native and the bench checksums
   changed: packages/mid
   request 1: test worktree: 1 demands, 1 items, about 1 core-minutes
     why: the tests of the workspaces it changed, checks off and on
-    required    test/packages/mid                       x64        1 item       18 s on 2  f184858c6232cbf0?
+    required    test/packages/mid                       x64        1 item       18 s on 2  3d21efb3df31da4b?
 ```
 
 A `why:` line gives the event row's reason (its `why`) for the demands under it; `--json` has it as each demand's
@@ -131,12 +128,14 @@ server, waits for them, and judges each by the suites it submitted (this worktre
 | `--no-supersede` | | keep this requester's active request of the same task and event: both run to their ends (see "Supersession" below) |
 | `--dry-run` | | print the plan and where the tree would go, then stop |
 | `--json FILE` | a path | also write the views, verdicts and ledgers as JSON |
+| `--dashboard` | | with `--here`: serve the run's dashboard on `127.0.0.1:8731` while it runs (without `--here`, exit 2: the server's is `gate dashboard`) |
+| `--dashboard-port N` | a port | with `--here`: the same, on port `N` |
 
 What it prints, in order: the requests and their demands; notes (`fingerprints with the toolchains of x64, arm64 (from
 the server's executors)`, campaigns without a runner); the upload; `submitted rN`; a progress line each minute; then
 one verdict line per request, one line per demand, and for `pr`, `integrate` or a failure the ledger.
 
-The final gate of PR #28, recorded in CTK-029's diary (`log/06`, Step 8):
+A `pr` verdict of this repository, shortened:
 
 ```
 PASS  pr ctk-029/gated (r184) on tree fba289379364074a after 5:38: 5957 items, 2905 run, 0 shared, 3052 already proven
@@ -146,7 +145,17 @@ ledger: 5957 required items: 4952 passed, 1005 known failures (suites that allow
 
 The verdict line's counts: `items` is every item of the request; `run` ran for it; `shared` came from another
 request's job running at the same time; `already proven` came from evidence; `deferred (budget)` was recommended work
-cut to fit the budget.
+cut to fit the budget. A `test` that took one of its three items from evidence:
+
+```
+FAIL  test ctk-034/user-guide (r1293) on tree e919e05bcece337d after 0:38: 3 items, 2 run, 0 shared, 1 already proven
+FAIL  test/apps/typed @x64                 uu        suite 0 (1 failed)
+      test/apps/typed on uu: exited 1; log uu:~/ctk-uu/gated/jobs/0cfb9f-j1294/log
+      test/apps/typed/checks-off on uu: no record with key "checks-off" (expected at least 35 passed); the records have keys: suite
+      test/apps/typed/suite on uu: 1 failed (0 passed; no expectation)
+pass  test/tools/gate @x64                 uu        checks-off 184 (5 skipped)
+pass  test/packages/mid @x64               uu        checks-off 63, checks-on 63
+```
 
 `--dry-run` in this repository (the plan, then where the tree would go):
 
@@ -179,7 +188,8 @@ other than the branch's:
 gate: pr: this branch changes tools/gate and the server runs other gate code 9f2c4e0b1a7d; this tree's is 3b81d0c94e22: npm run gate -- server down, then server up from this tree
 ```
 
-A server from before CTK-033 does not name its code; the same messages then say `gate code it does not name`. Every
+A server that does not name its code (one older than the check) makes the same messages say `gate code it does not
+name`. Every
 request records the code of the server that took it (`RequestSpec.serverCode`, set by the server), which the server's
 log line for the request and `status` print. `--here` runs this tree's code by construction and checks nothing.
 
@@ -190,7 +200,7 @@ active: the older one ends as `superseded`, its queued jobs are cancelled and it
 request needs the same work (then it keeps it). The submission says so under `submitted rN`:
 
 ```
-supersedes r591 (eh-a, ctk-032/a, checkpoint): its queued jobs are cancelled and its running jobs stopped, unless this request shares them (--no-supersede keeps it)
+supersedes r1 (ada, milestone-1, checkpoint): its queued jobs are cancelled and its running jobs stopped, unless this request shares them (--no-supersede keeps it)
 ```
 
 A milestone that must keep its own verdict is sent with `--no-supersede`; then both run to their ends. Giving each
@@ -203,8 +213,8 @@ ada has 2 other active checkpoints (r2 milestone-1, r3 milestone-2: 4 items to g
 eh-a-2 has 1 other active checkpoint (r1 milestone-1 as ada, from this worktree: 20 items to go): each runs to its own end
 ```
 
-(The forms of these notes are what `test/remote.test.ts` checks; the first uses ids from CTK-031, where r591 was
-superseded unannounced, the others the tests' own, with the item counts filled in.)
+(The forms of these notes are what `test/remote.test.ts` checks, with the tests' requesters, tasks and ids, and the item
+counts filled in.)
 
 ### `--here`
 
@@ -243,8 +253,8 @@ timed job j37: at its start 0 cores of other work (none), load 8.99 5.75 3.29
 timed job j37: at its end 0 cores of other work (none), load 8.70 6.00 3.45
 ```
 
-(CTK-029 `log/03`, Step 6, through `tools/bench/uu.sh ctk029-check --workloads fib,sieve --builds clang --rounds 2`,
-which calls `gate timing --label ctk029-check -- …`.)
+(A run through `tools/bench/uu.sh LABEL --workloads fib,sieve --builds clang --rounds 2`, which calls `gate timing
+--label LABEL -- …`.)
 
 ## `wait ID…`, `status [ID…]`, `explain ID…`, `ledger ID…`, `log ID`, `cancel ID… [--force]`, `hosts`
 
@@ -264,33 +274,34 @@ every minute)`.
   command does. Exit 0 when every one passed, 1 otherwise. A request is judged by the expectations of the suites it
   was submitted with (each demand carries its suite, and the server keeps it across restarts), so `wait` gives the
   same verdict from any checkout. When this checkout's tree is not the request's, it says so: `(judged by the
-  expectations it was submitted with, config 09e93ed9a2c8; this checkout is tree …)`. `--as-configured` judges by this
+  expectations it was submitted with, config 4c5465a6fc81; this checkout is tree 04c2959871419fb8)`. `--as-configured` judges by this
   checkout's suites instead, for the question "does an old request meet a minimum raised since?": `(judged by this
   checkout's configuration, as --as-configured asks, tree …; the request ran tree … with config …)`. A request
-  submitted before CTK-033 carries no suites and is judged by this checkout's, with a note saying so.
+  that carries no suites (one submitted by an older client) is judged by this checkout's, with a note saying so.
 - **`status [ID…] [--all]`** prints this worktree's active requests and its last ten ended ones (those of the
   requester name it submits under by default, the worktree's directory name, and any it sent under another
   `--requester`), or the named ones; `--all` lists everyone's. Without any: `no requests of NAME or from this worktree
   (npm run gate -- status --all: everyone's)`. An ended request is judged
   as `wait` judges it (by its submitted suites); when that differs from the scheduler's per-item verdict, it says so:
   `(by its suites' expectations; the scheduler's item verdict is fail)`. `no requests` when there are none. A request
-  names where it came from, as its client said, `from HEAD 1a2b3c4 (+changes) on ctk-032/a, worktree /…/eh-a` (the
-  server's log line for the request says the same), and the gate code of the server that took it, `gate code 9f2c4e0b1a7d (the server's)`, and this checkout's when
-  it differs. Its
+  names where it came from, as its client said, `from HEAD 0f28126 (+changes) on ctk-034/user-guide, worktree
+  /…/user-guide` (the server's log line for the request says the same), and the gate code of the server that took it,
+  `gate code 6996fbb3986b (the server's)`, and this checkout's when it differs. A request whose tree is not this
+  checkout's says so: `(judged by the expectations it was submitted with, config …; this checkout is tree …)`; one
+  without that note ran exactly this checkout's tree. Its
   failure lines speak the verdict's language: a demand whose suite allows failures (`failuresAllowed`) and meets its
   minimums is one line, `realworld/lua engine=native @x64: 27 known failures (allowed; 45 passed, at least 40
   required)`, never `fail`; while the request runs, such a demand's failures print as `fail (allowed): …`. A demand
   that misses its minimums prints its failures as failures.
 - **`explain ID…`** prints why each job a request waits for is not running (for an ended request it does not judge:
-  `r283 ended (done); its verdict: npm run gate -- status r283`, then `items: P passed, F did not pass (known failures
-  included: status judges them by their suites)`; when every job it waits for is running, `nothing blocked: its jobs
-  are running; npm run gate -- wait r859`):
+  `r1265 ended (done); its verdict: npm run gate -- status r1265`, then `items: 0 passed, 1 did not pass (known
+  failures included: status judges them by their suites)`; when every job it waits for is running, `nothing blocked:
+  its jobs are running; npm run gate -- wait r1265`). A job that waits says what for, for example while bling's
+  executor was stopped:
 
   ```
   spec/native @arm64, 163 items: queued 63 s, rank 3: bling unreachable
   ```
-
-  (CTK-029 `log/03`, Step 4, after bling's executor was stopped.)
 - **`ledger ID…`** prints the required items by outcome, and up to 50 that did not pass: failures (`fail`, `flaky`,
   `timeout`) first, then what could not run (`error`, `not-run`), then what has no outcome yet (`pending`,
   `deferred`), each with the job that gave its outcome (`[j421]`) and its note. When some failed it ends with `why they
@@ -325,18 +336,19 @@ every minute)`.
   ```
 
   Your own requests (your requester name, or sent from this worktree under another `--requester`) are cancelled as
-  before; `--force` cancels anyone's. This is a seatbelt against a mistaken id, not access control: the server takes
-  the client's word for who it is (CTK-033 design-doc/01 §8.3). Every cancel is in the server's log, refused or not, with
+  before; `--force` cancels anyone's. This is a guard against a mistaken id, not access control: the server takes
+  the client's word for who it is. Every cancel is in the server's log, refused or not, with
   who asked and whether `--force` was given: `cancel r7 by bo (worktree /w/bo) with --force: the request was ada's,
   from worktree /w/ada`.
 - **`hosts`** prints each host's state, how many cores gated may use there and why, its load, and its jobs:
 
   ```
-  uu (x64): up, executor connected; may use 12 of 12 cores; load 0.15 0.06 0.17 of 32 CPUs, sampled 4 s ago; 4 cores beside a timed run
-  bling (arm64): up, executor connected; may use 4 of 4 cores; load 0.12 0.09 0.09 of 20 CPUs, sampled 6 s ago
+  uu (x64): up, executor connected; may use 12 of 12 cores; load 0.12 0.03 0.47 of 32 CPUs, sampled 9 s ago; 12 cores beside a timed run
+  bling (arm64): up, executor connected; may use 4 of 4 cores; load 0.33 0.21 0.26 of 20 CPUs, sampled 9 s ago
   ```
 
-  (CTK-029 `log/03`, Step 4, when uu's `quietCores` was still 4; it is 12 now.)
+  Under each host it lists the jobs running there, everyone's. It is for seeing capacity and why work waits; your own
+  requests are read with `status`, `explain`, `ledger` and `log`.
 
 All of them exit 0, except `wait` as above, and 2 when the server cannot be reached.
 
@@ -350,7 +362,9 @@ The deployment named by the configuration's `g.server` and `g.host`s.
   it runs, 1 when it did not start (the log's last lines are printed), 2 when copying to a host failed. When the server
   already runs, `up` copies nothing, so `gated/app/` is always the code the server runs (an executor it starts again
   later runs that copy): `the server runs (pid N); server up copied nothing, so uu:~/ctk-uu/gated/app is the code it
-  runs (…). To run this tree's code: server down, then server up`. The server hashes the gate's code it runs at start
+  runs (…). To run this tree's code: server down, then server up`. The server's state is the scheduler's snapshot
+  (`state/scheduler.json`, written whole at most once a second) and each job's item lines (`state/lines/`); a
+  restarted server resumes from them. The server hashes the gate's code it runs at start
   (`src/code.ts`: every file of the gate's directory but `test/`, `docs/`, `examples/`, `sim/` and Markdown) and logs
   it: `gated: listening on … (pid N, gate code 9f2c4e…)`.
 
@@ -370,15 +384,13 @@ The deployment named by the configuration's `g.server` and `g.host`s.
   this process gets SIGINT, SIGTERM or SIGHUP (exit 0 for a signal, 1 otherwise). It refuses a host the server
   starts itself (one of `sshHosts`), since two executors of one host would displace each other.
 
-(The `up` and `down` lines are from CTK-029 `log/06`, Steps 7 and 8.)
-
 ## `config [--json]`
 
 Lists the loaded files in order, each with what it declared, the files it did not load, and totals:
 
 ```
 $ npm run -s gate -- config
-.gate.d/ of /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/gated-a (config 09e93ed9a2c8):
+.gate.d/ of /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/user-guide (config 4c5465a6fc81):
   01-hosts.ts: 3 hosts
   02-data.ts: 1 fetch
   10-suites-packages.ts: 29 suites
@@ -392,9 +404,9 @@ $ npm run -s gate -- config
   on request: interp, rv32emu; inert: ttmp/; server: uu (hosts uu, bling); data pins: 18
 ```
 
-A file that adds rows to events with `g.join` counts them (`45-eh.local.ts -> ttmp/…/gate/45-eh.ts (this worktree's own):
-1 suite, 1 join`), and the summary line names each joined row with its file (`events test, …, campaign (1 row joined:
-test spec/eh by 45-eh.local.ts)`).
+A file that adds rows to events with `g.join` counts them (`45-task.local.ts -> ttmp/…/gate/45-task.ts (this worktree's
+own): 3 suites, 1 join, 1 campaign`), and the summary line names each joined row with its file (`events test, …,
+campaign (1 row joined: test task/mid-opt,task/spec-memory-native by 45-task.local.ts)`).
 
 `--json` prints the same as an object: `root`, `hash`, `localHash`, `files` (each with `declares`), `ignored`, the
 names of the suites, campaigns, timing families, proposals, hosts and events, `joins` (each `{ event, suites, when,

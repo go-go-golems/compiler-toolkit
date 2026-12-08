@@ -2,8 +2,7 @@
 
 A read-only page that shows what gated is doing: each host's cores over time with the jobs on them, the queue and why
 each job waits, the requests with their ledgers, and, for a job or a request you select, everything the server knows
-about it. The server serves it on its host's loopback interface; you reach it through ssh. The design is CTK-030's
-(`ttmp/2026/12/07/CTK-030--*/design-doc/01-*.md`).
+about it. The server serves it on its host's loopback interface; you reach it through ssh.
 
 ```sh
 npm run gate -- dashboard             # forward the server's dashboard to this machine; prints http://127.0.0.1:8731/

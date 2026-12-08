@@ -227,3 +227,33 @@ changed are not running.
 
 ### Remaining requirements and next action
 - Item 3 (`log` takes a job id).
+
+## Step 4: Item 3 — `log` takes a job id
+
+`log j1226` now asks the server which request has the job's outcomes (a new `job` operation over
+`Scheduler.requestsOf`), prints `j1226 is a job of r1221: npm run gate -- log r1221 --job j1226`, and continues as that
+command. Built as design §4 says.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Item 3: design §4.
+**Inferred user intent:** The id the ledger prints is enough to read the log.
+**Commit (code):** see the commit "gate: log takes a job id (CTK-035 item 3)" (the hash is in Step 5's evidence).
+
+### Evidence and commits
+- `node --test --test-name-pattern="CTK-035 item 3" test/server.test.ts test/cli.test.ts test/toy.test.ts` → pass 3.
+  With `src/scheduler.ts src/server.ts src/client.ts src/here.ts src/cli.ts` stashed → `ℹ pass 0 ℹ fail 3`: the
+  `logOptions` test `actual: undefined` (no throw for `j1226 --job j1225`), the server test `TypeError: c.job is not a
+  function`, the toy test `actual: ''` (stdout empty: the old client exits with `gate: no request jN`). Popped.
+- `npm test` → `ℹ tests 198 ℹ pass 198 ℹ fail 0`.
+
+### Noteworthy decisions or failures
+- The server picks the request, not the client: it knows whose each request is (requester, worktree), and the client
+  would otherwise need one ledger call per request.
+- Only requests that have the job's outcomes count (its results name it), which is what `logOf` serves; a job still
+  queued or running gets `jN has no outcomes yet (running): its request is rM (npm run gate -- explain rM)`.
+- The test server (`Local`) reads no logs, so the toy test checks the first line and that the old `no request jN` is
+  gone; the log itself is `remote.ts logOf`, unchanged and tested by CTK-033's tests.
+
+### Remaining requirements and next action
+- Item 4 (superseded requests).

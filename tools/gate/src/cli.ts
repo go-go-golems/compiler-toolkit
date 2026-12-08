@@ -56,9 +56,9 @@ import { planTree } from './plan.ts';
 import type { TreePlanOptions } from './plan.ts';
 import type { DemandRecords, LogPart } from './remote.ts';
 import { codeCheck, gateCode, isGateCode } from './code.ts';
-import { render } from './render.ts';
+import { render, sourceLine } from './render.ts';
 import type { Allowed } from './render.ts';
-import type { Arch, LedgerLine, RequestSpec, RequestView } from './types.ts';
+import type { Arch, LedgerLine, RequestSource, RequestSpec, RequestView } from './types.ts';
 import { judgeRequest, renderVerdict } from './verdict.ts';
 import type { DemandVerdict } from './verdict.ts';
 
@@ -107,6 +107,7 @@ export async function main(argv: string[]): Promise<number> {
             const how = judgedNote(config, v, judged.by, false);
             if (how) lines.push(how);
           }
+          if (v.source) lines.push(`  from ${sourceLine(v.source)}`);
           if (v.serverCode) {
             const mine = gateCode(join(config.root, toolIn(config.root)));
             lines.push(`  gate code ${v.serverCode.slice(0, 12)} (the server's)${v.serverCode === mine ? '' : `; this checkout's tools/gate is ${mine.slice(0, 12)}`}`);
@@ -323,7 +324,9 @@ async function submitPlanned(
   const known = Object.keys(o.toolchains ?? {});
   if (!dry) notes.push(known.length ? `fingerprints with the toolchains of ${known.join(', ')} (from ${a.here ? 'this machine' : "the server's executors"})` : "no host's toolchain is known: every fingerprint ends in `?`, and evidence is reused on this tree only");
   const stamp = { hash: config.hash, files: config.files.map(f => ({ name: f.name, local: f.local, sha256: f.sha256 })) };
-  let requests: RequestSpec[] = pl.requests.map(r => ({ ...r, tree, config: stamp, ...(a.keep ? { supersede: false } : {}) }));
+  // where it comes from (CTK-033 B5): the server knows the tree by its hash only
+  const source: RequestSource = { head: info.head, dirty: info.dirty, branch: branch(config.root), worktree: config.root };
+  let requests: RequestSpec[] = pl.requests.map(r => ({ ...r, tree, config: stamp, source, ...(a.keep ? { supersede: false } : {}) }));
   const timing = catalogueOf(config).timings()[0];
   if (event === 'timing') {
     if (!label || !/^[\w.-]+$/.test(label)) throw new Error('timing needs --label NAME (letters, digits, . _ -): it names the results');

@@ -468,3 +468,13 @@ test('toy: a pr that changes the gate is refused while the server runs other gat
     await s.close();
   }
 });
+
+test('toy: the client sends where a request comes from, and --json carries it (CTK-033 B5)', { timeout: 240_000 }, () => {
+  const repo = toy('source');
+  writeFileSync(join(repo, 'a/src/answer.txt'), '42\n\n');
+  const out = join(tmp, 'source.json');
+  const r = gate(repo, ['test', '--here', '--base', 'main', '--json', out]);
+  assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
+  const head = git(repo, 'rev-parse', '--short', 'HEAD').trim();
+  assert.deepEqual((JSON.parse(readFileSync(out, 'utf8')) as { view: { source?: unknown } }[])[0]!.view.source, { head, dirty: true, branch: 'work', worktree: repo });
+});

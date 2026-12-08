@@ -15,7 +15,7 @@
 - [x] 12. C7: status of an active request and explain point at wait (§5.7) <!-- t:d4gi -->
 - [x] 13. D2: user guide "Which event, when" and the quick-unit-test boundary (§6.2) <!-- t:tic2 -->
 - [x] 14. B4: serverCode on every request; warn on mismatch at test/checkpoint, refuse at pr/integrate when tools/gate changed; server up copies nothing under a running server; user guide §7.2 (§4.4) <!-- t:bkd7 -->
-- [ ] 15. B5: RequestSpec.source (head, dirty, branch, worktree) in the server log and status (§4.5) <!-- t:gql1 -->
+- [x] 15. B5: RequestSpec.source (head, dirty, branch, worktree) in the server log and status (§4.5) <!-- t:gql1 -->
 - [ ] 16. C8: status without ids shows the caller's requester; status --all (§5.8) <!-- t:rqg1 -->
 - [ ] 17. C9: explain's cores estimate names headroom and jobs past their estimates (§5.9) <!-- t:n64l -->
 - [ ] 18. C10: link DIR skips links that already point to the same file (§5.10) <!-- t:rz8t -->

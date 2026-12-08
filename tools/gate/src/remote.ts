@@ -29,6 +29,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renam
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { Cores } from '../lock.ts';
+import { sourceLine } from './render.ts';
 import type { ToolVersions } from '../inputs.ts';
 import { ITEM_SCHEMA } from '../records.ts';
 import { policy as makePolicy, REUSE } from './policy.ts';
@@ -571,21 +572,23 @@ export class Remote {
     const id = this.sched.submit(spec, Date.now());
     notes.push(...this.supersession(id));
     this.emit('request', { id, what: 'submitted' });
-    this.log(`${id}: ${spec.requester} ${spec.event} ${spec.task} on ${spec.tree}${spec.config ? ` (config ${spec.config.hash}: ${spec.config.files.map(f => `${f.name}${f.local ? ' (local)' : ''}`).join(', ')})` : ''}${spec.serverCode ? `, gate code ${spec.serverCode.slice(0, 12)}` : ''}${notes.length ? `; ${notes.join('; ')}` : ''}`);
+    this.log(`${id}: ${spec.requester} ${spec.event} ${spec.task} on ${spec.tree}${spec.source ? ` (${sourceLine(spec.source)})` : ''}${spec.config ? ` (config ${spec.config.hash}: ${spec.config.files.map(f => `${f.name}${f.local ? ' (local)' : ''}`).join(', ')})` : ''}${spec.serverCode ? `, gate code ${spec.serverCode.slice(0, 12)}` : ''}${notes.length ? `; ${notes.join('; ')}` : ''}`);
     this.pump();
     return { id, notes };
   }
 
   /** what a submission did to the requester's other requests (CTK-033 C2): the ones it superseded (same requester, task
-   * and event), and the ones of the same event under other tasks that stay active beside it */
+   * and event), and the ones of the same event under other tasks that stay active beside it: the same requester's, or
+   * (B5) the same worktree's under another requester name */
   private supersession(id: string): string[] {
     const r = this.sched.requests.get(id)!;
     const s = r.spec;
     const notes = (r.supersedes ?? []).map(o => `supersedes ${o} (${s.requester}, ${s.task}, ${s.event}): its queued jobs are cancelled and its running jobs stopped, unless this request shares them (--no-supersede keeps it)`);
-    const others = [...this.sched.requests.values()].filter(o => o.id !== id && o.state === 'active' && o.spec.requester === s.requester && o.spec.event === s.event && (o.spec.task !== s.task || s.supersede === false));
+    const mine = (o: RequestSpec): boolean => o.requester === s.requester || (!!s.source && o.source?.worktree === s.source.worktree);
+    const others = [...this.sched.requests.values()].filter(o => o.id !== id && o.state === 'active' && mine(o.spec) && o.spec.event === s.event && (o.spec.task !== s.task || o.spec.requester !== s.requester || s.supersede === false));
     if (others.length) {
       const left = others.reduce((n, o) => n + this.sched.view(o.id).items.pending, 0);
-      notes.push(`${s.requester} has ${others.length} other active ${s.event}${others.length === 1 ? '' : 's'} (${others.map(o => `${o.id} ${o.spec.task}`).join(', ')}: ${left} items to go): each runs to its own end`);
+      notes.push(`${s.requester} has ${others.length} other active ${s.event}${others.length === 1 ? '' : 's'} (${others.map(o => `${o.id} ${o.spec.task}${o.spec.requester === s.requester ? '' : ` as ${o.spec.requester}, from this worktree`}`).join(', ')}: ${left} items to go): each runs to its own end`);
     }
     return notes;
   }

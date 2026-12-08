@@ -126,6 +126,21 @@ export interface RequestSpec {
   /** the gate code the server that took it runs (code.ts gateCode of its copy): set by the server at submission, never
    * by the client; absent under --here and on a server from before CTK-033 B4 */
   serverCode?: string;
+  /** where the client planned it (CTK-033 B5): the tree is its hash; this is the commit, branch and worktree it came
+   * from, as the client says. Absent on a request from before */
+  source?: RequestSource;
+}
+
+/** a request's origin, as its client describes it */
+export interface RequestSource {
+  /** the HEAD commit, abbreviated */
+  head: string;
+  /** the tree has changes HEAD does not (the tree submitted is HEAD plus the worktree's changes) */
+  dirty: boolean;
+  /** the checked-out branch, or null (a detached HEAD) */
+  branch: string | null;
+  /** the worktree's absolute path on the client's machine */
+  worktree: string;
 }
 
 export interface Policy {
@@ -300,6 +315,8 @@ export interface RequestView {
   config?: string;
   /** the gate code of the server that took it (RequestSpec.serverCode) */
   serverCode?: string;
+  /** where it came from (RequestSpec.source) */
+  source?: RequestSource;
   state: 'active' | 'done' | 'superseded' | 'cancelled';
   /** pass: every required and recommended item passed. fail: one failed, timed out or flaked. incomplete: none
    * failed but some could not be run. null while active */

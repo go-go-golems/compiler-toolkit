@@ -195,10 +195,12 @@ supersedes r591 (eh-a, ctk-032/a, checkpoint): its queued jobs are cancelled and
 
 A milestone that must keep its own verdict is sent with `--no-supersede`; then both run to their ends. Giving each
 request its own `--task` label has the same effect, and the same cost: every such request runs in full beside the
-others. The submission names the requester's other active requests of the event, so that is never silent:
+others. The submission names the requester's other active requests of the event, and those from the same worktree
+under another `--requester` name, so that is never silent:
 
 ```
 ada has 2 other active checkpoints (r2 milestone-1, r3 milestone-2: 4 items to go): each runs to its own end
+eh-a-2 has 1 other active checkpoint (r1 milestone-1 as ada, from this worktree: 20 items to go): each runs to its own end
 ```
 
 (The forms of both notes are what `test/remote.test.ts` checks; the first uses ids from CTK-031, where r591 was
@@ -269,7 +271,8 @@ every minute)`.
 - **`status [ID…]`** prints the active requests and the last ended ones, or the named ones. An ended request is judged
   as `wait` judges it (by its submitted suites); when that differs from the scheduler's per-item verdict, it says so:
   `(by its suites' expectations; the scheduler's item verdict is fail)`. `no requests` when there are none. A request
-  names the gate code of the server that took it, `gate code 9f2c4e0b1a7d (the server's)`, and this checkout's when
+  names where it came from, as its client said, `from HEAD 1a2b3c4 (+changes) on ctk-032/a, worktree /…/eh-a` (the
+  server's log line for the request says the same), and the gate code of the server that took it, `gate code 9f2c4e0b1a7d (the server's)`, and this checkout's when
   it differs. Its
   failure lines speak the verdict's language: a demand whose suite allows failures (`failuresAllowed`) and meets its
   minimums is one line, `realworld/lua engine=native @x64: 27 known failures (allowed; 45 passed, at least 40

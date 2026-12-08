@@ -342,7 +342,8 @@ test('remote: a submission names the request it supersedes, and the requester\'s
   }
 });
 
-// without B2 the failing fetch is retried on a host it is to avoid, and the request never ends: a timeout, not a hang
+// without B2 the failing fetch drains the only host and is retried there for free once it is drained (src/scheduler.ts
+// unfinished, hostsFault): the request never ends; a timeout, not a hang
 test('remote: a suite whose fetch fails ends its demand in error at once, not retried, and the host takes the next job (CTK-033 B2)', { timeout: 60_000 }, async () => {
   const root = hostRoot('broken-fetch');
   const { remote, join: attach } = cluster(root);
@@ -395,5 +396,26 @@ test('remote: an ended request is judged by the suites it was submitted with, fr
     assert.equal(again.sched.view(id).config, undefined, 'this request carried no configuration stamp');
   } finally {
     await again.close();
+  }
+});
+
+test('remote: a request carries where it came from (HEAD, branch, worktree) into its view and the server log; the other-requests note counts the same worktree under another name (CTK-033 B5)', async () => {
+  const root = hostRoot('source');
+  const lines: string[] = [];
+  const remote = new Remote({ hosts: [{ spec: { name: 'here', arch: 'x64', cores: 4 }, cpus: [] }], state: join(root, 'state'), log: l => lines.push(l) });
+  try {
+    const source = { head: '1a2b3c4', dirty: true, branch: 'ctk-032/a', worktree: '/w/eh-a' };
+    const a = await remote.submit({ ...request('checkpoint', [demand('listed')]), task: 'milestone-1', source });
+    assert.deepEqual(remote.sched.view(a.id).source, source);
+    assert.ok(lines.some(l => l.startsWith(`${a.id}: ada checkpoint milestone-1 on ${TREE} (HEAD 1a2b3c4 (+changes) on ctk-032/a, worktree /w/eh-a)`)), lines.join('\n'));
+    // another requester name from the same worktree: not superseded (that is by requester), but named
+    const b = await remote.submit({ ...request('checkpoint', [demand('listed')], 'eh-a-2'), task: 'milestone-1', source });
+    assert.match(b.notes.join('\n'), new RegExp(`eh-a-2 has 1 other active checkpoint \\(${a.id} milestone-1 as ada, from this worktree: \\d+ items to go\\)`));
+    // without a source (a client from before), only the requester counts
+    const c = await remote.submit({ ...request('checkpoint', [demand('listed')], 'eh-a-3'), task: 'milestone-1' });
+    assert.deepEqual(c.notes.filter(n => /other active/.test(n)), []);
+    for (const id of [a.id, b.id, c.id]) remote.cancel(id);
+  } finally {
+    await remote.close();
   }
 });

@@ -3,7 +3,7 @@
 // One vocabulary with the verdict (CTK-033 C3): a demand whose suite allows failures (`failuresAllowed`) and passes
 // its minimums is one line of known failures, never `fail`; while its request runs, its failures are marked allowed.
 
-import type { Failure, RequestView } from './types.ts';
+import type { Failure, RequestSource, RequestView } from './types.ts';
 
 const seconds = (ms: number): string => (ms < 10_000 ? `${(ms / 1000).toFixed(1)} s` : ms < 90_000 ? `${Math.round(ms / 1000)} s` : `${(ms / 60_000).toFixed(1)} min`);
 
@@ -50,4 +50,9 @@ export function render(v: RequestView, o: { causes?: number; itemsPerCause?: num
 /** real failures first, then what could not be run */
 function rank(f: Failure): number {
   return ['fail', 'flaky', 'timeout', 'error', 'not-run'].indexOf(f.outcome);
+}
+
+/** a request's origin in one line: `HEAD 1a2b3c4 (+changes) on ctk-032/a, worktree /…/eh-a` (CTK-033 B5) */
+export function sourceLine(s: RequestSource): string {
+  return `HEAD ${s.head}${s.dirty ? ' (+changes)' : ''} on ${s.branch ?? 'a detached HEAD'}, worktree ${s.worktree}`;
 }

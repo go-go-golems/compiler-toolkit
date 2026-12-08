@@ -407,6 +407,16 @@ Section 8.3 asks whether the server should also record who connected.
 
 **Size.** XS.
 
+**As built (2026-12-08).** `RequestSpec.source` (`RequestSource`: `head` abbreviated, `dirty`, `branch` or null,
+`worktree` the client's absolute root), set in `submitPlanned` for every event command, `--here` included;
+`RequestView.source`; `sourceLine` in `src/render.ts` gives `HEAD 1a2b3c4 (+changes) on ctk-032/a, worktree /w/eh-a`
+(`on a detached HEAD` without a branch), used by the server's per-request log line and a `status` line (`from …`). C2's
+other-requests note now also counts requests from the same worktree under another requester name (`r1 milestone-1 as
+ada, from this worktree`), which is what C2's plan asked for once B5 gave the worktree; supersession itself stays by
+requester. Tests: `test/remote.test.ts` (view, log line, the worktree in the note; a request without a source counts
+by requester only) and `test/toy.test.ts` (`test --here --json` carries `{ head, dirty: true, branch: 'work', worktree
+}`). Both fail with B5's sources at HEAD.
+
 ## 5. CLI
 
 ### 5.1 C1 — `gate log`, and a ledger that leads with failures (rank 2)

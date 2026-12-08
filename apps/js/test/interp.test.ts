@@ -41,7 +41,7 @@ test('sum.js: registers are gone, the loop is two block parameters', () => {
   assert.deepEqual(sum.values().map(v => v.kind).filter(k => !['arg', 'jump'].includes(k)), ['context', 'smi', 'smi', 'lt', 'br', 'add', 'inc', 'ret']);
 });
 
-test('what cannot be translated is refused by name: a handler table, an inexact constant', () => {
+test('what cannot be translated is refused by function, offset and reason: each kind of refusal', () => {
   const sum = [...importProgram(fixture('sum.js').listing).functions.values()][1];
   const withTry = { ...sum, handlers: [{ from: 3, to: 17, handler: 17, prediction: 1, data: 0 }] };
   assert.throws(() => translateFunction(Ign.module(), withTry, { strict: false, root: withTry, functions: new Map() }), (e: unknown) => e instanceof UnsupportedError && /sum @3: its handler table: try, catch and finally/.test(e.message));
@@ -58,6 +58,19 @@ test('what cannot be translated is refused by name: a handler table, an inexact 
   const literal = { ...sum.instrs[0], name: 'CreateObjectLiteral', types: ['Idx' as const, 'Idx' as const, 'Flag8' as const], operands: [0, 0, 41] };
   const withLiteral = { ...sum, instrs: [literal, sum.instrs[sum.instrs.length - 1]], constants: [parseConstant('0x1 <ObjectBoilerplateDescription[4]>')] };
   assert.throws(() => translateFunction(Ign.module(), withLiteral, { strict: false, root: withLiteral, functions: new Map() }), /CreateObjectLiteral \[0\], \[0\], #41: the literal's boilerplate/);
+  // one instruction before the function's Return, with these constants: refused with this message
+  const refused = (instr: Partial<(typeof sum.instrs)[0]>, constants: (typeof sum.constants)[0][], message: RegExp): void => {
+    const f = { ...sum, instrs: [{ ...sum.instrs[0], ...instr }, sum.instrs[sum.instrs.length - 1]], constants };
+    assert.throws(() => translateFunction(Ign.module(), f, { strict: false, root: f, functions: new Map() }), (e: unknown) => e instanceof UnsupportedError && message.test(e.message));
+  };
+  const twoByte = parseConstant('0x1 <String[2]: u#\\x2713x>');
+  // a bytecode with no translation
+  refused({ name: 'CreateMappedArguments', types: [], operands: [] }, [], /^sum @0: CreateMappedArguments: no translation yet$/);
+  // a property name, and a regular expression's pattern, that the listing does not give exactly
+  refused({ name: 'GetNamedProperty', types: ['Reg', 'Idx', 'Idx'], operands: [3, 0, 0] }, [twoByte], /^sum @0: GetNamedProperty a0, \[0\], \[0\]: its name is a two-byte string/);
+  refused({ name: 'CreateRegExpLiteral', types: ['Idx', 'Idx', 'Flag16'], operands: [0, 0, 0] }, [twoByte], /^sum @0: CreateRegExpLiteral \[0\], \[0\], #0: its pattern is a two-byte string/);
+  // a transfer of control the translator does not know: a generator's resumption switch
+  refused({ name: 'SwitchOnGeneratorState', types: ['Reg', 'Idx', 'UImm'], operands: [-7, 0, 0] }, [], /^sum @0: SwitchOnGeneratorState r0, \[0\], \[0\]: a jump the translator does not know$/);
 });
 
 test('a listing that does not show whether the program is strict code is refused', () => {

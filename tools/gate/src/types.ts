@@ -33,6 +33,9 @@ export interface HostSpec {
   /** while a job holds `timing` here, other work is capped at this many cores and no memory-heavy job is admitted
    * (design §6.4; absent: no cap) */
   quietCores?: number;
+  /** hardware threads per core (2 where a core is a CPU and its SMT sibling): measured threads are charged as
+   * threads / threadsPerCore cores (CTK-040 design §3.1). Absent: 1 */
+  threadsPerCore?: number;
 }
 
 /** one thing a request wants proven: some items of a check family, on one architecture, for one set of inputs */
@@ -207,6 +210,10 @@ export interface Policy {
   probeMs: number;
   /** recommended work is planned into this share of a budget */
   budgetFill: number;
+  /** admission by measured use (CTK-040): a job is charged `margin` × its family's measured threads at its bursts,
+   * between `minCharge` and its width; memory is planned against `memShare` of the host's and `memReserveKb` stays
+   * free; CPU pressure (PSI some avg10) above `pressureHigh` pauses the overcommit on a host until below `pressureLow` */
+  overcommit: { enabled: boolean; margin: number; minCharge: number; memShare: number; memReserveKb: number; pressureHigh: number; pressureLow: number };
 }
 
 export type JobState = 'queued' | 'running' | 'stopping' | 'done' | 'cancelled';
@@ -251,7 +258,12 @@ export interface Job {
   confirmOf?: string;
   /** why it is not running, as of the last scheduling pass */
   blocked?: string;
-  blockKind?: 'cores' | 'resource' | 'host' | 'budget' | 'slot' | 'quiet';
+  blockKind?: 'cores' | 'resource' | 'host' | 'budget' | 'slot' | 'quiet' | 'memory';
+  /** what it counts against its host's cores while it runs: its width, or less when its family was measured to use
+   * less (CTK-040 design §3.1). Absent: its width */
+  charge?: number;
+  /** the memory it is predicted to reach, KiB (design §3.2) */
+  memKb?: number;
   /** the last reason it waited, kept after it started (the dashboard's history: why it had waited) */
   lastBlock?: { kind: NonNullable<Job['blockKind']>; why: string };
   /** it, or a job it continues, had a failure or could not finish: jobs waiting on it are not run */

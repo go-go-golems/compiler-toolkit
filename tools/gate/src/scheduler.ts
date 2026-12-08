@@ -16,6 +16,7 @@
 
 import { policy as makePolicy } from './policy.ts';
 import { etaText } from './render.ts';
+import type { Use } from './use.ts';
 import type { Action, Arch, Demand, Failure, ForecastResult, HostSpec, ItemOutcome, ItemResult, Job, JobEnd, LedgerLine, LogLine, Neighbours, Policy, Proof, RequestSpec, RequestView, Unreported } from './types.ts';
 
 /** the exclusive resource of a timed run (design §6.4): while a job holds it, the host's other work is capped */
@@ -42,6 +43,18 @@ interface HostState {
   limit: number | null;
   /** why, for explain and hosts */
   limitWhy?: string;
+  /** its CPU pressure and memory as its executor last reported them (CTK-040 design §3.4) */
+  signals?: HostSignals;
+  /** CPU pressure was high: new jobs here are charged their width until it falls (design §3.4) */
+  paused: boolean;
+}
+
+export interface HostSignals {
+  /** the share of the last 10 s in which some runnable task waited for a CPU (PSI); null: not available */
+  cpuSome: number | null;
+  memTotalKb?: number;
+  memAvailKb?: number;
+  at: number;
 }
 
 interface DemandState {
@@ -105,6 +118,9 @@ export interface Stats {
 
 const estimateOf = (j: Pick<Job, 'fixedMs' | 'perItemMs' | 'items'>): number => j.fixedMs + j.perItemMs * j.items.length;
 const seconds = (ms: number): string => (ms < 90_000 ? `${Math.round(ms / 1000)} s` : `${(ms / 60_000).toFixed(1)} min`);
+const pct = (x: number): string => `${Math.round(x * 100)} %`;
+const num = (x: number): string => String(Math.round(x * 100) / 100);
+const gib = (kb: number): string => `${(kb / 1024 / 1024).toFixed(1)} GiB`;
 
 export class Scheduler {
   policy: Policy;
@@ -130,6 +146,8 @@ export class Scheduler {
   lastUrgent = new Map<Arch, number>();
   seq = 0;
   private outbox: Action[] = [];
+  /** what a family was measured to use on a host (use.ts): the driver's model; null, or no figure, charges the width */
+  use: ((family: string, variant: string, host: string) => Use | undefined) | null = null;
   /** a request reached its end, or its deadline (view.interim) */
   onReport: ((view: RequestView) => void) | null = null;
 
@@ -141,7 +159,7 @@ export class Scheduler {
   // ---------------------------------------------------------------- hosts
 
   addHost(spec: HostSpec, now: number): void {
-    this.hosts.set(spec.name, { spec, state: 'up', running: [], held: {}, infraStreak: 0, drainedUntil: 0, drainMs: this.policy.drainMs, probeAt: 0, busyCoreMs: 0, accountedAt: now, addedAt: now, slotHolders: [], limit: null });
+    this.hosts.set(spec.name, { spec, state: 'up', running: [], held: {}, infraStreak: 0, drainedUntil: 0, drainMs: this.policy.drainMs, probeAt: 0, busyCoreMs: 0, accountedAt: now, addedAt: now, slotHolders: [], limit: null, paused: false });
     this.note(now, 'host', `${spec.name} joined: ${spec.arch}, ${spec.cores} cores`);
   }
 
@@ -199,7 +217,15 @@ export class Scheduler {
     return h;
   }
 
+  /** the cores the host's running jobs are charged (CTK-040): what admission counts */
   private busy(h: HostState): number {
+    let n = 0;
+    for (const id of h.running) n += this.chargeOf(this.jobs.get(id)!, h);
+    return n;
+  }
+
+  /** the cores the host's running jobs were given: what the quiet rule beside a timed run counts */
+  private declared(h: HostState): number {
     let n = 0;
     for (const id of h.running) n += this.widthOf(this.jobs.get(id)!, h);
     return n;
@@ -207,6 +233,76 @@ export class Scheduler {
 
   private widthOf(j: Job, h: HostState): number {
     return j.width ?? Math.min(j.cores, h.spec.cores);
+  }
+
+  private chargeOf(j: Job, h: HostState): number {
+    return j.charge ?? this.widthOf(j, h);
+  }
+
+  // ---------------------------------------------------------------- measured use (CTK-040)
+
+  /** a host's CPU pressure and memory, from its executor's load sample: pressure above the policy's high mark pauses
+   * the overcommit there, below its low mark resumes it (hysteresis) */
+  setSignals(name: string, s: Omit<HostSignals, 'at'>, now: number): void {
+    const h = this.hosts.get(name);
+    if (!h) return;
+    h.signals = { ...s, at: now };
+    const o = this.policy.overcommit;
+    if (s.cpuSome === null) return;
+    if (!h.paused && s.cpuSome >= o.pressureHigh) {
+      h.paused = true;
+      this.note(now, 'host', `${name}: CPU pressure ${pct(s.cpuSome)}, new jobs are charged their width until it is below ${pct(o.pressureLow)}`);
+    } else if (h.paused && s.cpuSome <= o.pressureLow) {
+      h.paused = false;
+      this.note(now, 'host', `${name}: CPU pressure ${pct(s.cpuSome)}, new jobs are charged what they were measured to use`);
+    }
+  }
+
+  /** the memory the host's jobs may plan to use, KiB; null while the host has not reported its memory */
+  private memBudget(h: HostState): number | null {
+    const t = h.signals?.memTotalKb;
+    return t ? Math.round(this.policy.overcommit.memShare * t) : null;
+  }
+
+  /** what a job would count on a host: its charge in cores (design §3.1), its predicted memory (§3.2), and whether the
+   * charge comes from a measurement */
+  predict(j: Job, h: HostState, width: number): { charge: number; memKb?: number; measured: boolean } {
+    const o = this.policy.overcommit;
+    const u = o.enabled ? this.use?.(j.family, j.variant, h.spec.name) : undefined;
+    let charge = width;
+    let measured = false;
+    const timed = j.needs.includes(TIMING);
+    if (u?.threads !== undefined && !timed && !h.paused && !this.quiet.has(h.spec.name)) {
+      charge = Math.min(width, Math.max(o.minCharge, Math.round(((o.margin * u.threads) / (h.spec.threadsPerCore ?? 1)) * 100) / 100));
+      measured = charge < width;
+    }
+    const budget = this.memBudget(h);
+    const memKb = u?.memKb !== undefined ? Math.round(o.margin * u.memKb) : budget !== null ? Math.round((budget / h.spec.cores) * width) : undefined;
+    return { charge, ...(memKb !== undefined ? { memKb } : {}), measured };
+  }
+
+  /** the memory the host's running jobs are predicted to reach, KiB */
+  private memPlanned(h: HostState): number {
+    const budget = this.memBudget(h);
+    let n = 0;
+    for (const id of h.running) {
+      const x = this.jobs.get(id)!;
+      n += x.memKb ?? (budget !== null ? (budget / h.spec.cores) * this.widthOf(x, h) : 0);
+    }
+    return n;
+  }
+
+  /** why the job cannot have the memory it is predicted to need on the host now, or null */
+  private memoryShort(j: Job, h: HostState, memKb: number | undefined): string | null {
+    if (!this.policy.overcommit.enabled || memKb === undefined) return null;
+    const budget = this.memBudget(h);
+    if (budget === null) return null;
+    const planned = this.memPlanned(h);
+    if (h.running.length && planned + memKb > budget) return `waiting for memory on ${h.spec.name}: ${gib(memKb)} predicted, ${gib(planned)} of ${gib(budget)} planned`;
+    const avail = h.signals?.memAvailKb;
+    const reserve = this.policy.overcommit.memReserveKb;
+    if (avail !== undefined && h.running.length && avail - memKb < reserve) return `waiting for memory on ${h.spec.name}: ${gib(avail)} free, ${gib(memKb)} predicted, ${gib(reserve)} kept free`;
+    return null;
   }
 
   /** the jobs on a host other than `self`: what a timed job has beside it */
@@ -658,7 +754,7 @@ export class Scheduler {
     // who pays: the requesters waiting for it, in equal parts
     const ran = now - j.startedAt!;
     const payers = [...new Set((j.dependents.length ? j.dependents.map(d => d.request) : [j.createdFor]).map(x => this.requesterOf(x)))];
-    for (const p of payers) this.charge(p, (j.cores * ran) / payers.length, now);
+    for (const p of payers) this.charge(p, ((j.charge ?? j.cores) * ran) / payers.length, now);
     if (end.kind === 'done' && j.items.length && !j.confirmOf) {
       const key = `${j.family}|${j.variant}|${j.arch}`;
       const seen = this.history.get(key);
@@ -896,8 +992,8 @@ export class Scheduler {
     const fresh = open.filter(h => !j.avoid.includes(h.spec.name));
     const hosts = fresh.length ? fresh : open;
 
-    const fits: { h: HostState; free: number; width: number; viaExtra: boolean }[] = [];
-    const short: { h: HostState; width: number; keep: number }[] = [];
+    const fits: { h: HostState; free: number; width: number; charge: number; memKb: number | undefined; viaExtra: boolean }[] = [];
+    const short: { h: HostState; width: number; charge: number; keep: number }[] = [];
     let why = '';
     const timed = j.needs.includes(TIMING);
     for (const h of hosts) {
@@ -921,7 +1017,7 @@ export class Scheduler {
           j.blockKind = 'quiet';
           continue;
         }
-        const others = this.busy(h) - h.running.filter(x => x === quietBy).reduce((n, x) => n + this.widthOf(this.jobs.get(x)!, h), 0);
+        const others = this.declared(h) - h.running.filter(x => x === quietBy).reduce((n, x) => n + this.widthOf(this.jobs.get(x)!, h), 0);
         if (others + width > h.spec.quietCores!) {
           why ||= `${h.spec.name} keeps to ${h.spec.quietCores} cores of other work beside the timed ${quietBy} (${others} in use)`;
           j.blockKind = 'quiet';
@@ -929,7 +1025,7 @@ export class Scheduler {
         }
       }
       if (timed && h.spec.quietCores !== undefined) {
-        const others = this.busy(h);
+        const others = this.declared(h);
         const heavy = h.running.map(x => this.jobs.get(x)!).filter(x => x.memoryHeavy);
         if (others > h.spec.quietCores || heavy.length) {
           // the host quiets for it: nothing more starts there beyond the cap, and preemptible work above it is stopped
@@ -950,25 +1046,32 @@ export class Scheduler {
         }
         free = h.spec.cores - h.running.map(x => this.jobs.get(x)!).filter(x => x.createdFor === j.createdFor).reduce((n, x) => n + Math.min(x.cores, h.spec.cores), 0);
       } else free = capH - this.busy(h);
-      const keep = this.policy.slots ? 0 : this.headroom(h, j, width, now);
-      if (free - keep < width) {
-        short.push({ h, width, keep });
+      const { charge, memKb } = this.policy.slots ? { charge: width, memKb: undefined } : this.predict(j, h, width);
+      const keep = this.policy.slots ? 0 : this.headroom(h, j, charge, now);
+      if (free - keep < charge) {
+        short.push({ h, width, charge, keep });
+        continue;
+      }
+      const mem = this.memoryShort(j, h, memKb);
+      if (mem) {
+        why ||= mem;
+        j.blockKind = 'memory';
         continue;
       }
       const res = reserved.get(j.arch);
       if (res && res.host === h.spec.name && res.job !== j.id && now + est > res.at) {
-        if (width > res.extra) {
+        if (charge > res.extra) {
           why ||= `would delay ${res.job}, which starts on ${h.spec.name} in about ${seconds(res.at - now)}`;
           j.blockKind = 'cores';
           continue;
         }
-        fits.push({ h, free, width, viaExtra: true });
-      } else fits.push({ h, free, width, viaExtra: false });
+        fits.push({ h, free, width, charge, memKb, viaExtra: true });
+      } else fits.push({ h, free, width, charge, memKb, viaExtra: false });
     }
     if (fits.length) {
-      fits.sort((a, b) => b.free - a.free || (a.h.spec.name < b.h.spec.name ? -1 : 1));
-      const { h, width, viaExtra } = fits[0]!;
-      if (viaExtra) reserved.get(j.arch)!.extra -= width;
+      fits.sort((a, b) => b.free - b.charge - (a.free - a.charge) || (a.h.spec.name < b.h.spec.name ? -1 : 1));
+      const { h, width, charge, memKb, viaExtra } = fits[0]!;
+      if (viaExtra) reserved.get(j.arch)!.extra -= charge;
       this.account(h, now);
       if (h.drainedUntil) h.probeAt = now;
       j.state = 'running';
@@ -977,6 +1080,9 @@ export class Scheduler {
       j.blocked = undefined;
       j.blockKind = undefined;
       j.width = width;
+      j.charge = charge;
+      if (memKb !== undefined) j.memKb = memKb;
+      else delete j.memKb;
       if (timed) {
         j.neighbours = { start: this.neighbours(h, j.id, now) };
         if (h.spec.quietCores !== undefined) this.quiet.set(h.spec.name, j.id);
@@ -995,12 +1101,14 @@ export class Scheduler {
       // what the message says of the best: the cores kept for test work beside the job's own, and whether the estimate
       // is "now" only because the jobs it waits for have run past their estimates (CTK-033 C9)
       let said = { keep: 0, overrun: false };
-      for (const { h, width: w, keep } of short) {
+      let shortBy = short[0]!;
+      for (const s of short) {
+        const { h, charge: w, keep } = s;
         const width = w + keep;
         let free = this.cap(h) - this.busy(h);
         let at = now;
         let overrun = false;
-        const ends = h.running.map(x => this.jobs.get(x)!).map(x => ({ due: x.startedAt! + this.estimate(x), cores: this.widthOf(x, h) })).map(e => ({ ...e, at: Math.max(now, e.due) })).sort((a, b) => a.at - b.at);
+        const ends = h.running.map(x => this.jobs.get(x)!).map(x => ({ due: x.startedAt! + this.estimate(x), cores: this.chargeOf(x, h) })).map(e => ({ ...e, at: Math.max(now, e.due) })).sort((a, b) => a.at - b.at);
         for (const e of ends) {
           if (free >= width) break;
           free += e.cores;
@@ -1010,11 +1118,13 @@ export class Scheduler {
         if (free >= width && (!best || at < best.at)) {
           best = { job: j.id, host: h.spec.name, at, extra: free - width };
           said = { keep, overrun: overrun && at === now };
+          shortBy = s;
         }
       }
       if (best) {
         if (this.policy.backfill && !this.policy.slots && !reserved.has(j.arch)) reserved.set(j.arch, best);
-        const cores = `${Math.min(j.cores, this.cap(this.host(best.host)))} cores on ${best.host}${said.keep ? ` (and ${said.keep} kept for test work)` : ''}`;
+        const charged = shortBy.charge < shortBy.width ? ` (charged ${num(shortBy.charge)} of ${shortBy.width}, as measured)` : '';
+        const cores = `${shortBy.charge < shortBy.width ? num(shortBy.charge) : Math.min(j.cores, this.cap(this.host(best.host)))} cores on ${best.host}${charged}${said.keep ? ` (and ${said.keep} kept for test work)` : ''}`;
         return this.block(j, 'cores', `waiting for ${cores}${said.overrun ? '; the jobs holding them have run past their estimates' : `, free in about ${seconds(best.at - now)}`}`);
       }
     }
@@ -1036,9 +1146,9 @@ export class Scheduler {
     for (const j of waiting)
       for (const h of this.hosts.values()) {
         if (h.spec.arch !== j.arch || h.state !== 'up' || this.drained(h, now) || !j.needs.every(n => this.has(h, n))) continue;
-        const cores = Math.min(j.cores, this.cap(h));
+        const cores = this.predict(j, h, Math.min(j.cores, this.cap(h))).charge;
         const width = cores + this.headroom(h, j, cores, now); // what must be free for it to start
-        const stopping = h.running.map(x => this.jobs.get(x)!).filter(x => x.state === 'stopping').reduce((n, x) => n + this.widthOf(x, h), 0);
+        const stopping = h.running.map(x => this.jobs.get(x)!).filter(x => x.state === 'stopping').reduce((n, x) => n + this.chargeOf(x, h), 0);
         let got = this.cap(h) - this.busy(h) + stopping;
         const mine = this.baseRank(j);
         const victims = h.running
@@ -1050,7 +1160,7 @@ export class Scheduler {
         for (const v of victims) {
           if (got >= width) break;
           stop.push(v);
-          got += this.widthOf(v, h);
+          got += this.chargeOf(v, h);
         }
         if (got < width) continue;
         for (const v of stop) {

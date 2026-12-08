@@ -23,11 +23,23 @@ import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { SQLInputValue } from 'node:sqlite';
+import { p90Threads } from './usage.ts';
 import { fileURLToPath } from 'node:url';
 import { Scheduler } from './scheduler.ts';
 import type { Job, LogLine } from './types.ts';
 
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
+
+/** columns added after version 1 (CTK-040): a version-1 file gains them when it opens */
+const ADDED: [table: string, column: string, type: string][] = [
+  ['jobs', 'cpu_p90', 'REAL'],
+  ['jobs', 'charge', 'REAL'],
+  ['jobs', 'mem_kb', 'INTEGER'],
+  ['host_samples', 'cpu_some', 'REAL'],
+  ['host_samples', 'mem_avail_kb', 'INTEGER'],
+  ['host_samples', 'mem_total_kb', 'INTEGER'],
+  ['host_samples', 'charged', 'REAL'],
+];
 
 const TABLES = `
 CREATE TABLE IF NOT EXISTS servers (server TEXT PRIMARY KEY, first_seen INTEGER, source TEXT);
@@ -51,6 +63,7 @@ CREATE TABLE IF NOT EXISTS jobs (
   end_kind TEXT, exit INTEGER, signal TEXT, timed_out INTEGER, stop_reason TEXT, own_ms INTEGER, error TEXT,
   bad INTEGER, preemptions INTEGER, replaced_by TEXT, last_block_kind TEXT, last_block_why TEXT, neighbours TEXT,
   argv TEXT, cpus TEXT, cpu_ms INTEGER, peak_rss_kb INTEGER, peak_procs INTEGER, samples INTEGER,
+  cpu_p90 REAL, charge REAL, mem_kb INTEGER,
   PRIMARY KEY (server, id));
 CREATE TABLE IF NOT EXISTS job_requests (
   server TEXT NOT NULL, job TEXT NOT NULL, request TEXT NOT NULL, demand INTEGER NOT NULL,
@@ -66,6 +79,7 @@ CREATE TABLE IF NOT EXISTS items (
 CREATE TABLE IF NOT EXISTS host_samples (
   server TEXT NOT NULL, host TEXT NOT NULL, at INTEGER NOT NULL, load1 REAL, load5 REAL, load15 REAL, nproc INTEGER,
   allotted INTEGER, running INTEGER, busy REAL, busy_gate REAL, gate_cpus INTEGER, slots INTEGER,
+  cpu_some REAL, mem_avail_kb INTEGER, mem_total_kb INTEGER, charged REAL,
   PRIMARY KEY (server, host, at));
 CREATE TABLE IF NOT EXISTS events (
   server TEXT NOT NULL, at INTEGER NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL,
@@ -113,10 +127,27 @@ export function openDb(path: string, o: { readOnly?: boolean } = {}): DatabaseSy
   }
   db.exec('BEGIN');
   db.exec(TABLES);
+  for (const [t, c, type] of ADDED) {
+    const cols = (db.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[]).map(r => r.name);
+    if (!cols.includes(c)) db.exec(`ALTER TABLE ${t} ADD COLUMN ${c} ${type}`);
+  }
+  if (v === 1) backfillP90(db);
   db.exec(VIEWS);
   db.exec(`PRAGMA user_version = ${DB_VERSION}`);
   db.exec('COMMIT');
   return db;
+}
+
+/** version 1 → 2: each sampled job's 90th-percentile threads, from its samples */
+function backfillP90(db: DatabaseSync): void {
+  const jobs = db.prepare(`SELECT server, id FROM jobs WHERE cpu_p90 IS NULL AND samples > 0`).all() as { server: string; id: string }[];
+  const get = db.prepare(`SELECT at, cpu_ms FROM job_samples WHERE server = ? AND job = ? ORDER BY at`);
+  get.setReturnArrays(true);
+  const set = db.prepare(`UPDATE jobs SET cpu_p90 = ? WHERE server = ? AND id = ?`);
+  for (const j of jobs) {
+    const p = p90Threads(get.all(j.server, j.id) as unknown as number[][]);
+    if (p !== null) set.run(p, j.server, j.id);
+  }
 }
 
 // ------------------------------------------------------------------ row builders (the recorder's and the importer's)
@@ -172,7 +203,7 @@ export function jobRow(server: string, j: Job, held?: number[]): Row {
     confirm_of: j.confirmOf, after: json(j.after.length ? j.after : undefined), state: j.state, host: j.host,
     queued_at: j.queuedAt, started_at: j.startedAt, ended_at: j.endedAt, stop_reason: j.stopReason, bad: j.bad,
     preemptions: j.preemptions, replaced_by: j.replacedBy, last_block_kind: j.lastBlock?.kind ?? j.blockKind,
-    last_block_why: j.lastBlock?.why ?? j.blocked, neighbours: json(j.neighbours),
+    last_block_why: j.lastBlock?.why ?? j.blocked, neighbours: json(j.neighbours), charge: j.charge, mem_kb: j.memKb,
   });
 }
 
@@ -209,6 +240,8 @@ function endUpdate(server: string, job: string, e: EndFacts): { sql: string; val
     set['peak_rss_kb'] = Math.round(e.usage.peakRssKb);
     set['peak_procs'] = e.usage.peakProcs;
     set['samples'] = e.usage.samples.length;
+    const p = p90Threads(e.usage.samples);
+    if (p !== null) set['cpu_p90'] = p;
   }
   const cols = Object.keys(set);
   return { sql: `UPDATE jobs SET ${cols.map(c => `${c} = ?`).join(', ')} WHERE server = ? AND id = ?`, values: [...Object.values(set).map(v), server, job] };
@@ -436,8 +469,8 @@ export class Recorder {
 
   /** a host's load sample, with the cores its running jobs were given and how many ran, and its busy CPUs since the
    * last sample (/proc/stat: all of them, and the gate's) */
-  load(host: string, at: number, load: number[], nproc: number, allotted: number, running: number, cpu?: { busy?: number; busyGate?: number; gateCpus?: number; slots?: number }): void {
-    this.enqueue(() => this.w?.put(row('host_samples', { server: this.server, host, at, load1: load[0], load5: load[1], load15: load[2], nproc, allotted, running, busy: cpu?.busy, busy_gate: cpu?.busyGate, gate_cpus: cpu?.gateCpus, slots: cpu?.slots }), 'ignore'));
+  load(host: string, at: number, load: number[], nproc: number, allotted: number, running: number, cpu?: { busy?: number; busyGate?: number; gateCpus?: number; slots?: number; cpuSome?: number | null; memAvailKb?: number; memTotalKb?: number; charged?: number }): void {
+    this.enqueue(() => this.w?.put(row('host_samples', { server: this.server, host, at, load1: load[0], load5: load[1], load15: load[2], nproc, allotted, running, busy: cpu?.busy, busy_gate: cpu?.busyGate, gate_cpus: cpu?.gateCpus, slots: cpu?.slots, cpu_some: cpu?.cpuSome ?? undefined, mem_avail_kb: cpu?.memAvailKb, mem_total_kb: cpu?.memTotalKb, charged: cpu?.charged }), 'ignore'));
   }
 
   close(): void {

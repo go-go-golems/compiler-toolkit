@@ -1000,6 +1000,7 @@ The full rules are in [`scheduler.md`](scheduler.md). In short:
 | **fair share** among equal ranks | another requester's long queue does not hold up yours |
 | **backfilling**: the first job that cannot start reserves its start; smaller jobs fill gaps only if they do not delay it | a wide job is not starved by a stream of narrow ones |
 | **headroom**: about a sixth of a large host's cores (two of uu's twelve) is kept for `test` work | a short `test` rarely waits behind long runs |
+| **charges** (CTK-040): a job counts the cores its suite was measured to use at its bursts, not its width; CPU pressure pauses this, memory is planned per job | more jobs run at once where suites leave cores idle; `hosts` shows what is charged, the CPU pressure and the free memory, `explain` a wait for `memory` |
 | **preemption**: a `test`, `checkpoint`, `pr` or `integrate` job that has waited two seconds for cores stops preemptible jobs of a worse rank | stopped jobs keep their finished items; a new job continues them |
 
 `npm run gate -- explain ID` says, for each job of a request that is not running, why: the cores it waits for, the

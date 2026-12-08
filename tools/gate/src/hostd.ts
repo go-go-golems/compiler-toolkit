@@ -47,7 +47,7 @@ import { toolchain } from '../agent.ts';
 import type { ServerDef } from '../config.ts';
 import type { Host, Suite } from '../types.ts';
 import type { JobRun } from './types.ts';
-import { cpuList, HostCpu, JobUsage, machine, readCpuTimes, readProcs, treeUsage } from './usage.ts';
+import { cpuList, HostCpu, JobUsage, machine, readCpuTimes, readHostSignals, readProcs, treeUsage } from './usage.ts';
 
 /** what `server up` writes beside the server's code (deploy.ts): the hosts and the server from the client's
  * configuration */
@@ -380,7 +380,9 @@ export class Hostd {
     }
     this.hostCpu ??= new HostCpu(this.host.cores.flatMap(cpuList));
     const c = this.hostCpu.sample(readCpuTimes());
-    this.out({ ev: 'load', load, nproc: cpus().length, at: Date.now(), ...(c ? { busy: c.busy, busyGate: c.busyGate, gateCpus: c.gateCpus, slots: this.host.cores.length } : {}) });
+    // CPU pressure and memory (CTK-040 design §3.4): what pauses the overcommit and plans memory
+    const sig = readHostSignals();
+    this.out({ ev: 'load', load, nproc: cpus().length, at: Date.now(), ...(c ? { busy: c.busy, busyGate: c.busyGate, gateCpus: c.gateCpus, slots: this.host.cores.length } : {}), ...(sig.cpuSome !== null ? { cpuSome: sig.cpuSome } : {}), ...(sig.memTotalKb !== undefined ? { memTotalKb: sig.memTotalKb } : {}), ...(sig.memAvailKb !== undefined ? { memAvailKb: sig.memAvailKb } : {}) });
   }
 
   private list(re: number, tree: string, tool: string, suites: Suite[]): void {

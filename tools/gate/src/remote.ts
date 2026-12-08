@@ -36,6 +36,8 @@ import type { ToolVersions } from '../inputs.ts';
 import { ITEM_SCHEMA } from '../records.ts';
 import { policy as makePolicy, REUSE } from './policy.ts';
 import { Scheduler } from './scheduler.ts';
+import { UseModel } from './use.ts';
+import { p90Threads } from './usage.ts';
 import type { Arch, Demand, HostSpec, ItemEnd, Job, JobEnd, Policy, RequestSpec, RequestView } from './types.ts';
 import type { HostFacts, JobFacts } from './dash.ts';
 import type { Suite } from '../types.ts';
@@ -161,6 +163,8 @@ export class Remote {
   private watchers = new Set<(kind: string, payload: unknown) => void>();
   readonly startedAt = Date.now();
   private killAsked = new Set<string>();
+  /** what each family was measured to use on each host: from the database at the start, then from each job's end */
+  private measured = new UseModel();
   private waiting = new Map<string, ((v: RequestView) => void)[]>();
   private done = new Map<string, RequestView>();
   private timer: NodeJS.Timeout | null = null;
@@ -217,7 +221,16 @@ export class Remote {
       const t0 = Date.now();
       this.db.begin(this.serverId, this.sched, join(o.state, 'lines'), id => this.coresHeld.get(id), now);
       this.log(`db: recording into ${o.db} (${Date.now() - t0} ms to begin)`);
+      // what each family was measured to use (CTK-040 design §3.3): the scheduler's charges
+      try {
+        const t1 = Date.now();
+        this.measured = UseModel.fromDb(o.db!);
+        this.log(`db: measured use of ${this.measured.size} families on their hosts (${Date.now() - t1} ms)`);
+      } catch (e) {
+        this.log(`db: no measured use (${(e as Error).message}): every job is charged its width`);
+      }
     }
+    this.sched.use = (family, variant, host) => this.measured.get(family, variant, host);
     this.save();
   }
 
@@ -314,11 +327,17 @@ export class Remote {
       case 'load': {
         h.load = { load: m['load'] as number[], nproc: Number(m['nproc']), at: Number(m['at']) };
         this.sampleOthers(name, h);
+        const num = (k: string): number | undefined => (typeof m[k] === 'number' ? (m[k] as number) : undefined);
+        const cpuSome = num('cpuSome') ?? null;
+        const wasPaused = this.sched.hosts.get(name)?.paused;
+        this.sched.setSignals(name, { cpuSome, ...(num('memTotalKb') !== undefined ? { memTotalKb: num('memTotalKb')! } : {}), ...(num('memAvailKb') !== undefined ? { memAvailKb: num('memAvailKb')! } : {}) }, Date.now());
         if (this.db) {
-          const running = this.sched.hosts.get(name)?.running ?? [];
-          const num = (k: string): number | undefined => (typeof m[k] === 'number' ? (m[k] as number) : undefined);
-          this.db.load(name, h.load.at, h.load.load, h.load.nproc, running.reduce((n, id) => n + (this.sched.jobs.get(id)?.width ?? 0), 0), running.length, { busy: num('busy'), busyGate: num('busyGate'), gateCpus: num('gateCpus'), slots: num('slots') });
+          const running = (this.sched.hosts.get(name)?.running ?? []).map(id => this.sched.jobs.get(id)).filter((j): j is Job => !!j);
+          const charged = Math.round(running.reduce((n, j) => n + (j.charge ?? j.width ?? 0), 0) * 100) / 100;
+          this.db.load(name, h.load.at, h.load.load, h.load.nproc, running.reduce((n, j) => n + (j.width ?? 0), 0), running.length, { busy: num('busy'), busyGate: num('busyGate'), gateCpus: num('gateCpus'), slots: num('slots'), cpuSome, memAvailKb: num('memAvailKb'), memTotalKb: num('memTotalKb'), charged });
         }
+        // the pressure fell, or memory was freed: queued jobs may fit now
+        if (wasPaused !== this.sched.hosts.get(name)?.paused || num('memAvailKb') !== undefined) this.pump();
         if (h.cfg.shared && h.link) this.follow(name, h);
         this.emit('host', { name, what: 'load' });
         return;
@@ -439,7 +458,10 @@ export class Remote {
     const argv = j.params?.['argv'] ? (JSON.parse(j.params['argv']) as string[]) : undefined;
     // a command runs whole (a timed run), unless it is a runner of the job contract (a campaign's: `runner: items`)
     const coarse = argv ? j.params?.['runner'] !== 'items' : !j.suite || (j.items.length === 1 && j.items[0] === j.suite);
-    h.link.send({ op: 'start', job: { id: this.hostId(j), tree: j.tree, run: j.run, ...(j.suite && !argv ? { suite: j.suite } : {}), ...(argv ? { argv } : {}), items: j.items, coarse, cpus: got.cpus, timeoutMs: j.timeoutMs, ...(j.params?.['commit'] ? { commit: j.params['commit'] } : {}), ...(this.enforced(j) ? { enforce: true } : {}) } });
+    // with overcommit, a job floats over the host's gate CPUs and the kernel spreads its threads (CTK-040 design §3.5);
+    // the cores taken stay its lanes on the dashboard. A shared host keeps jobs on their cores: its other work is beside
+    const float = this.sched.policy.overcommit.enabled && !h.cfg.shared;
+    h.link.send({ op: 'start', job: { id: this.hostId(j), tree: j.tree, run: j.run, ...(j.suite && !argv ? { suite: j.suite } : {}), ...(argv ? { argv } : {}), items: j.items, coarse, cpus: float ? h.cores.all : got.cpus, timeoutMs: j.timeoutMs, ...(j.params?.['commit'] ? { commit: j.params['commit'] } : {}), ...(this.enforced(j) ? { enforce: true } : {}) } });
     if (j.neighbours) {
       // a timed job: the host's load at its start, as fresh as the last sample
       h.link.send({ op: 'sample' });
@@ -498,6 +520,9 @@ export class Remote {
     this.sched.jobEnded(j.id, { kind: e.kind, results, ...(e.ms !== undefined ? { ms: e.ms } : {}), ...(e.error ? { error: e.error } : {}), ...(e.firstError ? { firstError: e.firstError } : {}), ...(this.evidence(j, end) ? {} : { evidence: false }) }, Date.now());
     if (j.neighbours?.end && host?.load) j.neighbours.end.load = host.load.load;
     this.db?.end(j, { kind: e.kind, ...(e.error ? { error: e.error } : {}), ...(end ? { exit: end.exit, signal: end.signal, timedOut: end.timedOut, ms: end.ms, ...(end.usage ? { usage: end.usage } : {}) } : {}) }, this.coresHeld.get(j.id));
+    // what it used joins its family's measurement (CTK-040 design §3.3): jobs of 30 s and more
+    if (end?.usage && j.host && j.startedAt !== undefined && (j.endedAt ?? Date.now()) - j.startedAt >= 30_000)
+      this.measured.add(j.family, j.variant, j.host, j.endedAt ?? Date.now(), p90Threads(end.usage.samples), end.usage.peakRssKb || null);
     this.emit('job', { id: j.id, what: 'ended', kind: e.kind });
   }
 
@@ -754,10 +779,17 @@ export class Remote {
         executor: h?.link ? 'connected' : 'not connected',
         ...(h?.load ? { load: h.load.load, nproc: h.load.nproc, sampled: `${Math.round((now - h.load.at) / 1000)} s ago` } : {}),
         ...(st.spec.quietCores !== undefined ? { quietCores: st.spec.quietCores } : {}),
+        // admission by measured use (CTK-040): what the running jobs are charged, and the signals that guard it
+        charged: Math.round(st.running.reduce((n, id) => n + (this.sched.jobs.get(id)!.charge ?? this.sched.jobs.get(id)!.width ?? 0), 0) * 100) / 100,
+        ...(st.signals?.cpuSome !== null && st.signals?.cpuSome !== undefined ? { pressure: st.signals.cpuSome } : {}),
+        ...(st.signals?.memAvailKb !== undefined ? { memAvailKb: st.signals.memAvailKb } : {}),
+        ...(st.signals?.memTotalKb !== undefined ? { memTotalKb: st.signals.memTotalKb } : {}),
+        ...(st.paused ? { paused: true } : {}),
         running: st.running.map(id => {
           const j = this.sched.jobs.get(id)!;
           const who = [...new Set(j.dependents.map(d => this.sched.requests.get(d.request)?.spec.requester ?? '?'))];
-          return `${j.id} ${j.family}${j.variant ? ` ${j.variant}` : ''} @${j.arch}, ${j.items.length} items, ${j.width ?? j.cores} cores, ${Math.round((now - j.startedAt!) / 1000)} s, for ${who.join(', ')}`;
+          const w = j.width ?? j.cores;
+          return `${j.id} ${j.family}${j.variant ? ` ${j.variant}` : ''} @${j.arch}, ${j.items.length} items, ${w} cores${j.charge !== undefined && j.charge < w ? ` (charged ${j.charge}, as measured)` : ''}, ${Math.round((now - j.startedAt!) / 1000)} s, for ${who.join(', ')}`;
         }),
       };
     });

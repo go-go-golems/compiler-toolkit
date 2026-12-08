@@ -187,3 +187,61 @@ export class HostCpu {
     return { busy: r(busy), busyGate: r(busyGate), gateCpus: [...this.gate].filter(c => now.has(c)).length, cpus: now.size };
   }
 }
+
+// ------------------------------------------------------------------ what the scheduler charges (CTK-040 design §3)
+
+/** a job's busy hardware threads in each window of `windowMs` ending at each sample (sliding), from its cumulative CPU
+ * samples `[at, cpuMs, …]`; a window shorter than 90 % of `windowMs` (the job's first seconds) is left out */
+export function windowThreads(samples: readonly (readonly number[])[], windowMs = 10_000): number[] {
+  const out: number[] = [];
+  let i = 0;
+  for (let k = 0; k < samples.length; k++) {
+    const at = samples[k]![0]!;
+    while (at - samples[i]![0]! > windowMs) i++;
+    const span = at - samples[i]![0]!;
+    if (span >= 0.9 * windowMs) out.push(Math.max(0, samples[k]![1]! - samples[i]![1]!) / span);
+  }
+  return out;
+}
+
+/** the 90th percentile of a job's windowed threads: its bursts, without the rare spike. Null with fewer than 5 windows
+ * (a job of a few seconds says nothing about its bursts) */
+export function p90Threads(samples: readonly (readonly number[])[], windowMs = 10_000): number | null {
+  const w = windowThreads(samples, windowMs).sort((a, b) => a - b);
+  if (w.length < 5) return null;
+  return Math.round(w[Math.floor(0.9 * (w.length - 1))]! * 100) / 100;
+}
+
+/** /proc/pressure/cpu: the share of the last 10 s in which some runnable task waited for a CPU (0–1); null without PSI */
+export function parsePressure(text: string): number | null {
+  const m = /^some\s.*\bavg10=([\d.]+)/m.exec(text);
+  return m ? Number(m[1]) / 100 : null;
+}
+
+/** /proc/meminfo's MemTotal and MemAvailable, KiB */
+export function parseMeminfo(text: string): { totalKb?: number; availKb?: number } {
+  const get = (k: string) => {
+    const m = new RegExp(`^${k}:\\s+(\\d+)\\s*kB`, 'm').exec(text);
+    return m ? Number(m[1]) : undefined;
+  };
+  const totalKb = get('MemTotal');
+  const availKb = get('MemAvailable');
+  return { ...(totalKb !== undefined ? { totalKb } : {}), ...(availKb !== undefined ? { availKb } : {}) };
+}
+
+/** the host's CPU pressure and memory now (null fields: not available on this host) */
+export function readHostSignals(proc = '/proc'): { cpuSome: number | null; memTotalKb?: number; memAvailKb?: number } {
+  let cpuSome: number | null = null;
+  try {
+    cpuSome = parsePressure(readFileSync(`${proc}/pressure/cpu`, 'utf8'));
+  } catch {
+    /* no PSI */
+  }
+  let mem: { totalKb?: number; availKb?: number } = {};
+  try {
+    mem = parseMeminfo(readFileSync(`${proc}/meminfo`, 'utf8'));
+  } catch {
+    /* not Linux */
+  }
+  return { cpuSome, ...(mem.totalKb !== undefined ? { memTotalKb: mem.totalKb } : {}), ...(mem.availKb !== undefined ? { memAvailKb: mem.availKb } : {}) };
+}

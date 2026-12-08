@@ -614,8 +614,10 @@ test('toy: status --head lists the requests on this tree, anyone\'s, and this wo
     const { connect } = await import('../src/client.ts');
     const c = await connect(sock);
     const { demand, items } = await import('./sched-helpers.ts');
+    // planned with the toy's configuration, as a client stamps it (status --head counts a request only under the same)
+    const stamp = { hash: (await loadConfig(repo)).hash, files: [] };
     const send = async (requester: string, task: string, event: 'test' | 'checkpoint', t: string) => {
-      const id = await c.submit({ requester, task, event, tree: t, demands: [demand('f', items(3), { fixedMs: 10, perItemMs: 5, cores: 1, inputs: `${task}-${t}` })] });
+      const id = await c.submit({ requester, task, event, tree: t, config: stamp, demands: [demand('f', items(3), { fixedMs: 10, perItemMs: 5, cores: 1, inputs: `${task}-${t}` })] });
       await c.wait(id);
       return id;
     };
@@ -640,6 +642,54 @@ test('toy: status --head lists the requests on this tree, anyone\'s, and this wo
     assert.doesNotMatch(r.out, new RegExp(`${notNear}|${notMine}`));
     // the toy declares test and pr (no checkpoint): pr is next, sent by the coordinator
     assert.deepEqual(lines.slice(-2), [`proven on this tree: test (${exact}), checkpoint (${near})`, 'missing: no passing pr on this tree (npm run gate -- pr; sent by the coordinator)']);
+  } finally {
+    await server.close();
+  }
+});
+
+test("toy: status --head counts a request only under this checkout's configuration: a .local script under ttmp/ edited after the test is not proven by it (CTK-035 item 6)", { timeout: 120_000 }, async () => {
+  const repo = toy('head-config');
+  writeFileSync(join(repo, '.gate.d/02-server.mjs'), "export default g => { g.host.replace('here', h => ({ ...h, ssh: 'nobody@nowhere.invalid' })); g.server({ host: 'here', hosts: ['here'], sshHosts: [], dir: '/tmp/none', socket: '/tmp/none.sock' }); g.inert(['ttmp/']); };\n");
+  // a ticket's own script, linked into .gate.d/ as a .local file: part of the configuration, under the inert ttmp/
+  mkdirSync(join(repo, 'ttmp/T-1/gate'), { recursive: true });
+  const script = (timeout: number) => `export default g => { g.suite.replace('test/b', s => ({ ...s, timeout: ${timeout} })); };\n`;
+  writeFileSync(join(repo, 'ttmp/T-1/gate/50-slow-b.mjs'), script(10));
+  assert.equal(gate(repo, ['link', 'ttmp/T-1']).status, 0);
+  const { treeInfo } = await import('../cache.ts');
+  const tree = () => treeInfo(repo).hash.slice(0, 16);
+  const sock = join(tmp, 'head-config.sock');
+  const WORKER = fileURLToPath(new URL('./fixtures/worker.mjs', import.meta.url));
+  const server = new Server(new Local({ command: () => ({ argv: [process.execPath, WORKER, '1'] }), host: { name: 'here', arch: 'x64', cores: 2 } }), sock);
+  await server.listen();
+  const head = () =>
+    new Promise<{ out: string; err: string; code: number | null }>(res => {
+      const p = spawn(process.execPath, [join(repo, 'vendor/gate/bin/gate.ts'), 'status', '--head'], { cwd: repo, env: { ...process.env, NODE_TEST_CONTEXT: '', CTK_GATED_SOCKET: sock } });
+      let out = '';
+      let err = '';
+      p.stdout.on('data', (d: Buffer) => (out += d.toString()));
+      p.stderr.on('data', (d: Buffer) => (err += d.toString()));
+      p.on('close', code => res({ out, err, code }));
+    });
+  try {
+    const { connect } = await import('../src/client.ts');
+    const c = await connect(sock);
+    const { demand, items } = await import('./sched-helpers.ts');
+    // a test planned with the script as it is
+    const before = (await loadConfig(repo)).hash;
+    const id = await c.submit({ requester: 'head-config', task: 't', event: 'test', tree: tree(), config: { hash: before, files: [] }, demands: [demand('f', items(3), { fixedMs: 10, perItemMs: 5, cores: 1 })] });
+    await c.wait(id);
+    c.close();
+    const counted = await head();
+    assert.equal(counted.code, 0, `${counted.out}\n${counted.err}`);
+    assert.match(counted.out, /^proven on this tree: test \(r\d+\)$/m, counted.out);
+    // the script is edited: the tree differs only in ttmp/, the configuration does not
+    writeFileSync(join(repo, 'ttmp/T-1/gate/50-slow-b.mjs'), script(20));
+    const after = (await loadConfig(repo)).hash;
+    assert.notEqual(after, before);
+    const r = await head();
+    assert.equal(r.code, 0, `${r.out}\n${r.err}`);
+    assert.match(r.out, new RegExp(`^ {2}test {8}PASS {8}${id} .*\\(its tree differs only in ttmp/; its configuration differs: config ${before.slice(0, 12)}, this checkout's ${after.slice(0, 12)}\\)$`, 'm'), r.out);
+    assert.deepEqual(r.out.trimEnd().split('\n').slice(-2), ['proven on this tree: nothing', 'missing: no passing test on this tree (npm run gate -- test; sent by an agent)']);
   } finally {
     await server.close();
   }

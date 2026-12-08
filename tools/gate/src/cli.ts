@@ -478,6 +478,9 @@ export interface HeadEntry {
   eta?: ForecastResult | null;
   /** its tree differs from this one only in these inert directories (`ttmp/`) */
   differs?: string;
+  /** why the configuration it was planned with is not this checkout's (`its configuration differs: …`): it is listed,
+   * and proves nothing. Absent: the same configuration */
+  configNote?: string;
   /** sent by this worktree (its requester name, or from it under another) */
   mine: boolean;
 }
@@ -507,6 +510,8 @@ export function headLines(tree: { hash: string; head: string; dirty: boolean; br
   const rank = (e: string) => (EVENT_ORDER.includes(e) ? EVENT_ORDER.indexOf(e) : EVENT_ORDER.length);
   const sorted = [...entries].sort((a, b) => rank(a.v.event) - rank(b.v.event) || b.v.submittedAt - a.v.submittedAt);
   const passed = (e: HeadEntry) => e.v.state === 'done' && !!e.judged?.ok;
+  // evidence rests on fingerprints, and the configuration is part of every one: another configuration proves nothing
+  const proves = (e: HeadEntry) => passed(e) && whole(e) && !e.configNote;
   const whole = (e: HeadEntry) => !e.v.selection?.suites?.length;
   for (const e of sorted) {
     const v = e.v;
@@ -528,6 +533,7 @@ export function headLines(tree: { hash: string; head: string; dirty: boolean; br
     const notes = [
       ...(!whole(e) ? [`--suites ${v.selection!.suites!.join(',')}: not the event's whole plan`] : []),
       ...(e.differs ? [`its tree differs only in ${e.differs}`] : []),
+      ...(e.configNote ? [e.configNote] : []),
       ...(!e.mine ? [`sent by ${v.requester}`] : []),
     ];
     out.push(`  ${v.event.padEnd(11)} ${word.padEnd(11)} ${v.id.padEnd(6)} ${what}${notes.length ? ` (${notes.join('; ')})` : ''}`);
@@ -535,7 +541,7 @@ export function headLines(tree: { hash: string; head: string; dirty: boolean; br
   if (!entries.length) out.push('  no request ran this tree (the server keeps requests two days after they end)');
   // proven: each event with a passing request of its whole plan, the newest (in the order of events)
   const proof = new Map<string, HeadEntry>();
-  for (const e of sorted) if (passed(e) && whole(e) && !proof.has(e.v.event)) proof.set(e.v.event, e);
+  for (const e of sorted) if (proves(e) && !proof.has(e.v.event)) proof.set(e.v.event, e);
   out.push(`proven on this tree: ${proof.size ? [...proof].map(([ev, e]) => `${ev} (${e.v.id})`).join(', ') : 'nothing'}`);
   // missing: the event above the highest one of the ladder proven, and who sends it
   if (!ladder.length) return out;
@@ -579,7 +585,10 @@ async function headStatus(c: Client, config: Config): Promise<string[]> {
     const judged = v.state === 'done' ? judgeRequest((await c.records(v.id)) ?? [], config.suites, rootsOf(config)) : undefined;
     const eta = v.state === 'active' ? await c.estimate(v.id) : null;
     const differs = near.get(v.tree);
-    entries.push({ v, ...(judged ? { judged } : {}), eta, ...(differs ? { differs } : {}), mine: v.requester === me.requester || v.source?.worktree === me.worktree });
+    // the configuration it was planned with: a `.local` script is git-ignored and may live in an inert directory, so
+    // neither an equal tree nor an inert-only difference says the configuration is the same (design-doc/01 §7.3a)
+    const configNote = v.config === undefined ? 'its configuration is not recorded' : v.config === config.hash ? undefined : `its configuration differs: config ${v.config.slice(0, 12)}, this checkout's ${config.hash.slice(0, 12)}`;
+    entries.push({ v, ...(judged ? { judged } : {}), eta, ...(differs ? { differs } : {}), ...(configNote ? { configNote } : {}), mine: v.requester === me.requester || v.source?.worktree === me.worktree });
   }
   return headLines({ hash: tree, head: info.head, dirty: info.dirty, branch: branch(config.root) }, entries, Date.now(), ladderOf(config.events));
 }

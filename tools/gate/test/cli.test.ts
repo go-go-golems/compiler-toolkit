@@ -216,6 +216,10 @@ test('status --head: the requests on this tree by event, newest first; what is p
   const pr = headLines(tree, [{ v: view('r5', 'pr', { requester: 'coordinator' }), judged: pass, mine: false }], now, ladder);
   assert.match(pr[1]!, /^ {2}pr {10}PASS {8}r5 +after 1:00, 787 items; 1 min ago \(sent by coordinator\)$/);
   assert.deepEqual(pr.slice(-2), ['proven on this tree: pr (r5)', 'missing: nothing: pr passed on this tree (r5)']);
+  // planned with another configuration: listed with why, and proves nothing
+  const other = headLines(tree, [{ v: view('r8', 'test'), judged: pass, mine: true, differs: 'ttmp/', configNote: "its configuration differs: config 975c76909102, this checkout's 369d821f354b" }], now, ladder);
+  assert.match(other[1]!, /\(its tree differs only in ttmp\/; its configuration differs: config 975c76909102, this checkout's 369d821f354b\)$/);
+  assert.equal(other.at(-2), 'proven on this tree: nothing');
   // a FAIL names three failing demands, then how many more
   const many = headLines(tree, [{ v: view('r6', 'test', { verdict: 'fail' }), judged: { ok: false, demands: fail('a @x64', 'b @x64', 'c @x64', 'd @x64', 'e @arm64') }, mine: true }], now, ladder);
   assert.match(many[1]!, /: a @x64, b @x64, c @x64, and 2 more$/);

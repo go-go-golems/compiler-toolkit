@@ -350,7 +350,12 @@ every minute)`.
   newest first, each with its word as `status` judges it, how long it took, how long ago it ended, and for a FAIL its
   failing demands (three, then `and N more`); a running one, its progress and estimate. Notes follow on the line:
   `(sent by NAME)` for another requester's, `(its tree differs only in ttmp/)`, and `(--suites …: not the event's whole
-  plan)` for a request sent with `--suites`, which proves nothing (`--also` narrows nothing: it counts). Then `proven on
+  plan)` for a request sent with `--suites`, which proves nothing (`--also` narrows nothing: it counts). A request
+  counts only when it was planned with this checkout's configuration (the hash of every loaded `.gate.d/` file,
+  `.local` ones included, which enters every fingerprint); one planned with another is listed with `(its configuration
+  differs: config X, this checkout's Y)` and proves nothing. A `.local` script is git-ignored and often lives in an
+  inert directory, so linking, unlinking or editing one changes the configuration without changing the tree, or
+  changes it only in `ttmp/`. Then `proven on
   this tree:` (each event with a passing request of its whole plan, the newest) and `missing:`, the next event up the
   ladder test → checkpoint → pr, of those the configuration declares, with who sends it (its `sentBy`): `no passing
   test on this tree (npm run gate -- test; sent by …)`, `(rN is running: npm run gate -- wait rN; …)` when one runs,

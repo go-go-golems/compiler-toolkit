@@ -1445,8 +1445,12 @@ Files that no suite reads do not change what is proven. The configuration names 
 repository's `ttmp/`, where tickets and diaries live). No suite reads them, so a change there leaves the fingerprint of
 every suite as it was (§6.1), and the fingerprints are what evidence rests on: a checkpoint of the tree before the
 change proves the same about the tree after it. `status --head` therefore also lists your requests on a tree that
-differs from this one only in inert directories, marked, and counts them. After writing notes under `ttmp/`, the toy's
-test still counts:
+differs from this one only in inert directories, marked, and counts them. The configuration is part of every
+fingerprint too, so a request counts only when it was planned with this checkout's configuration. A `.local` script
+(§9.2) usually lives in a ticket under `ttmp/`, so editing it after a checkpoint changes the tree only in an inert
+directory, yet changes what the suites are. `status --head` then lists the checkpoint with `its configuration differs:
+config …, this checkout's …` and does not count it; linking or unlinking a script, which leaves the tree as it was,
+does the same. After writing notes under `ttmp/`, with the configuration unchanged, the toy's test still counts:
 
 ```
 $ node vendor/gate/bin/gate.ts status --head

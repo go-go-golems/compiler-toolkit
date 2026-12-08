@@ -568,7 +568,8 @@ export function requestDetail(src: DashSource, id: string, o: { at?: number } = 
   return {
     request,
     demands,
-    explain: live ? sched.explain(id, now) : ['(explain is of the present only; this is the history)'],
+    // explain is of the present; of the past, only an ended request's end is known
+    explain: live ? sched.explain(id, now) : r.finishedAt !== null && r.finishedAt <= t ? sched.explain(id, t) : ['(why it waits is known for the present only; this is the history)'],
     failed: failed.slice(0, CAP),
     pending: pending.slice(0, CAP),
     more: { failed: Math.max(0, failed.length - CAP), pending: Math.max(0, pending.length - CAP) },

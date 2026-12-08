@@ -94,14 +94,11 @@ button { font: inherit; cursor: pointer; }
 
 /* ---- the page ---- */
 main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; align-items: start; }
-main > section, main > aside { min-width: 0; }
+main > div, main > aside { min-width: 0; }
 .panel { border-bottom: 1px solid var(--hair); }
 .phead { display: flex; align-items: baseline; gap: 10px; padding: 12px 16px 8px; }
 .phead .grow { flex: 1; }
-#hosts { grid-column: 1; }
-#queuep { grid-column: 2; grid-row: 1 / span 3; border-left: 1px solid var(--hair); position: sticky; top: 52px; max-height: calc(100vh - 52px); overflow-y: auto; }
-#requestsp { grid-column: 1; }
-#notesp { grid-column: 1; }
+#queuep { border-left: 1px solid var(--hair); position: sticky; top: 52px; max-height: calc(100vh - 52px); overflow-y: auto; }
 .stage { padding: 0 16px 12px; }
 .stage canvas { display: block; width: 100%; background: var(--sheet); border: 1px solid var(--hair); cursor: crosshair; }
 .stage canvas:focus { outline: none; }
@@ -161,7 +158,7 @@ ul.lines li { border-bottom: 1px solid var(--rule); padding: 3px 0; overflow-wra
 
 @media (max-width: 1000px) {
   main { grid-template-columns: minmax(0, 1fr); }
-  #queuep { grid-column: 1; grid-row: auto; position: static; max-height: none; border-left: 0; }
+  #queuep { position: static; max-height: none; border-left: 0; }
   .req .rbody { grid-template-columns: minmax(0, 1fr); }
   .bar .pills .pill:nth-child(n+4) { display: none; }
 }
@@ -188,16 +185,13 @@ ul.lines li { border-bottom: 1px solid var(--rule); padding: 3px 0; overflow-wra
 </div>
 <div id="callouts"></div>
 <main>
+  <div id="left">
   <section class="panel" id="hosts">
     <div class="phead"><p class="eyebrow">Hosts · cores over time</p><span class="grow"></span><span class="mut" id="legend"></span></div>
     <div class="stage"><canvas id="lanes" tabindex="0" aria-label="each host's cores over time, with the jobs on them; the table below says the same"></canvas></div>
     <div class="hover" id="hover"></div>
     <details class="table"><summary>the lanes as a table</summary><table id="lanetable"></table></details>
   </section>
-  <aside class="panel" id="queuep">
-    <div class="phead"><p class="eyebrow">Queue</p><span class="grow"></span><span class="mut" id="qcount"></span></div>
-    <ol class="queue" id="queue"></ol>
-  </aside>
   <section class="panel" id="requestsp">
     <div class="phead"><p class="eyebrow">Requests</p><span class="grow"></span><span class="mut" id="rcount"></span></div>
     <div id="requests"></div>
@@ -206,6 +200,11 @@ ul.lines li { border-bottom: 1px solid var(--rule); padding: 3px 0; overflow-wra
     <div class="phead"><p class="eyebrow">What the scheduler noted</p></div>
     <ol class="notes" id="notes"></ol>
   </section>
+  </div>
+  <aside class="panel" id="queuep">
+    <div class="phead"><p class="eyebrow">Queue</p><span class="grow"></span><span class="mut" id="qcount"></span></div>
+    <ol class="queue" id="queue"></ol>
+  </aside>
 </main>
 <aside class="sheet" id="sheet" hidden aria-live="polite"></aside>
 <script type="module" src="page.js"></script>

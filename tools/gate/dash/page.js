@@ -59,6 +59,7 @@ function connect() {
     if (kind === 'request' && ui.sel?.kind === 'request' && ui.sel.id === JSON.parse(ev.data).id) loadDetail();
     ui.dirty = true;
     setConn(true);
+    soon();
   });
   for (const k of ['state', 'job', 'request', 'host', 'tick']) on(k);
   es.onerror = () => setConn(false);
@@ -438,7 +439,7 @@ function requestSheet() {
         h(
           'tr',
           {},
-          h('td', {}, dm.suite ?? `${dm.family}${dm.variant ? ` ${dm.variant}` : ''}`, dm.failuresAllowed ? h('div', { class: 'mut' }, `failures allowed: ${dm.failuresAllowed}`) : null, dm.messages.length ? h('div', { class: 'acc' }, dm.messages.slice(0, 3).join('; ')) : null),
+          h('td', {}, dm.suite ?? `${dm.family}${dm.variant ? ` ${dm.variant}` : ''}`, dm.failuresAllowed ? [' ', h('span', { class: 'chip', title: dm.failuresAllowed }, 'failures allowed')] : null, dm.messages.length ? h('div', { class: 'acc' }, dm.messages.slice(0, 3).join('; ')) : null),
           h('td', {}, dm.arch),
           h('td', {}, chip(dm.strength, dm.strength === 'required' ? 'ink' : '')),
           h('td', { class: 'num' }, `${dm.counts.total - dm.counts.pending - dm.counts.deferred}/${dm.counts.total}${dm.counts.failed ? ` · ${dm.counts.failed} failed` : ''}${dm.counts.known ? ` · ${dm.counts.known} known` : ''}`),
@@ -518,6 +519,15 @@ function render() {
     ui.dirty = false;
   }
   drawScrub();
+}
+
+/** a render at the next frame (events come in bursts) */
+let frame = 0;
+function soon() {
+  if (!frame) frame = requestAnimationFrame(() => {
+    frame = 0;
+    render();
+  });
 }
 
 function setTheme(t) {

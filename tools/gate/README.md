@@ -17,6 +17,7 @@ npm run gate -- link ttmp/…/gate  # a ticket's own .gate.d/ scripts for this w
 npm run gate -- unlink            # remove them
 npm run gate -- wait ID | status | explain ID | ledger ID | cancel ID | hosts
 npm run gate -- server up | down | status | attach HOST
+npm run gate -- dashboard         # the server's read-only dashboard, forwarded over ssh (docs/dashboard.md)
 ```
 
 Every command prints the configuration it loaded first:

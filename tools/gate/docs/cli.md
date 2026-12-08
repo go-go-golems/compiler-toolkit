@@ -1,0 +1,309 @@
+# The `gate` command
+
+Every command, its options and its exit codes. The user guide ([`user-guide.md`](user-guide.md)) explains when to use
+each; this page is the reference.
+
+The command is `tools/gate/bin/gate.ts`. In this repository it is `npm run gate -- COMMAND …` (`-s` silences npm's own
+lines); in another repository it is `node <where the gate is>/bin/gate.ts COMMAND …`. It finds the repository by
+walking up from the current directory to the nearest `.gate.d/`.
+
+Every command but `link`, `unlink` and `plan`'s usage errors first loads the configuration and prints, on stderr, the
+files it loaded:
+
+```
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 40-suites-gb.ts, 50-campaigns.ts, 60-inputs.ts, 90-events.ts
+```
+
+Progress and diagnostics go to stderr; verdicts, tables and JSON go to stdout.
+
+## Summary
+
+| command | what it does | needs the server |
+|---|---|:-:|
+| `plan EVENT` | prints what an event requires of this tree; runs nothing | no |
+| `test`, `checkpoint`, `pr`, `integrate`, `sweep`, `campaign` | plans, uploads the tree, submits, waits, judges | yes, or `--here` |
+| `timing --label L -- ARGS…` | a timed run on a reserved CPU | yes |
+| `wait ID…` | waits for requests submitted earlier and judges them | yes |
+| `status [ID…]` | the active and recently ended requests, or the named ones | yes |
+| `explain ID…` | why a request's jobs are not running | yes |
+| `ledger ID…` | a request's items that did not pass, with the counts | yes |
+| `cancel ID…` | cancels requests | yes |
+| `hosts` | each host's cores, capacity, load and jobs | yes |
+| `server up\|down\|status\|attach HOST` | deploys, stops and inspects the server | (it is the server) |
+| `dashboard [--port N]` | forwards the server's read-only dashboard to `http://127.0.0.1:N/` until Ctrl-C ([dashboard.md](dashboard.md)) | yes |
+| `config [--json]` | the loaded `.gate.d/` files and what each declared | no |
+| `link FILE…\|DIR` | links a worktree's own scripts into `.gate.d/` as `.local` | no |
+| `unlink [NAME…]` | removes `.local` links | no |
+| `help`, `-h`, `--help` | the usage | no |
+
+## Exit codes
+
+| code | meaning |
+|---|---|
+| 0 | success: every request passed; or a command that reports (`plan`, `config`, `status`, `explain`, `ledger`, `hosts`, `cancel`, `link`, `unlink`, `--detach`, `--dry-run`, "nothing to submit"); `help` |
+| 1 | a request failed (`test`, `checkpoint`, `pr`, `integrate`, `sweep`, `campaign`, `timing`, `wait`); `server up` could not start the server; `server status` found it not running; `server attach` lost its ssh or its connection |
+| 2 | a usage or configuration error: no command, an unknown command or argument, a missing value, a configuration that does not load, a refused plan (a `.local` file at `pr`, an event that would take every suite), `link` without arguments or refused, no `g.server` for a command that needs the server, no git worktree |
+
+Errors of kind 2 print one line, `gate: <message>`, never a stack trace. Examples, as printed:
+
+```
+$ node vendor/gate/bin/gate.ts frobnicate
+config: .gate.d/ 01-hosts.ts, 10-suites.ts, 90-events.ts
+gate: unknown command frobnicate: plan, test, checkpoint, pr, integrate, timing, sweep, campaign, wait, status, explain, ledger, cancel, hosts, server, link, unlink, config
+$ node vendor/gate/bin/gate.ts plan
+gate plan: an event first: test, checkpoint, pr, integrate, timing, sweep, campaign
+$ node vendor/gate/bin/gate.ts plan test --base main --changed b/src/answer.txt --with test/b
+config: .gate.d/ 01-hosts.ts, 10-suites.ts, 50-b-on-request.local.ts -> ttmp/T-1/gate/50-b-on-request.ts, 90-events.ts (1 .local: this worktree's own)
+gate: unknown argument --with
+```
+
+## `plan EVENT [options]`
+
+Prints the requests an event would submit for this tree: one request for the event, and one `campaign` request for
+each campaign the event's table asks for. Nothing runs and no server is contacted.
+
+| option | value | meaning |
+|---|---|---|
+| `--base REV` | a revision | what the change is measured against (default `origin/main`, from the merge base) |
+| `--head REV` | a revision | plan for this commit instead of the worktree |
+| `--changed f,g` | paths | these changed files instead of git's |
+| `--engines a,b` | engines | also the suites on these on-request engines (`interp`, `rv32emu`) |
+| `--parts r,s` | revisions | `integrate`: the parts' trees |
+| `--campaigned r,s` | revisions | `integrate`: the parts that ran their campaign on their final tree |
+| `--seeds N` | number | a campaign's items (default: the event's `campaignItems`) |
+| `--arch A` | `x64`, `arm64` | `timing`: the architecture (default `x64`) |
+| `--toolchains FILE` | JSON | the hosts' tool versions by architecture (`{"x64": {"node": "v24…", "cc": …}}`); without it every fingerprint ends in `?` |
+| `--requester W`, `--task T` | strings | who asks, and for what (default: the worktree's directory, the branch) |
+| `--json` | | print the requests as JSON (`RequestSpec[]`) instead of the table |
+
+Example, in this repository (a change to one test file of `packages/mid`):
+
+```
+$ npm run -s gate -- plan test --changed packages/mid/test/opt.test.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, …, 90-events.ts
+plan test on tree 77a9965f1112 against origin/main: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, and for a compiler change spec native and the bench checksums
+  changed: packages/mid
+  request 1: test worktree: 1 demands, 1 items, about 1 core-minutes
+    required    test/packages/mid                       x64        1 item       18 s on 2  f184858c6232cbf0?
+```
+
+Each demand line gives its strength, its suite (or family and variant), the architecture, the items known before
+listing, the estimated time and cores, and its fingerprint. A suite with a lister shows one item here; the server
+lists its real items before it submits.
+
+The last line may be `left out for their engine (--engines …): N suites`. The list after `--engines` is built from
+the last segment of each suite's name, not from its engine, so it can name things that are not engines (this
+repository's `plan pr` prints `--engines interp,rv32,rv32-emu,rt-interp,rt-rv32-emu,rv32emu`; only `interp` and
+`rv32emu` are engines).
+
+Exit 2 for a refused plan:
+
+```
+$ node vendor/gate/bin/gate.ts plan pr --base main
+config: .gate.d/ 01-hosts.ts, 10-suites.ts, 50-b-on-request.local.ts -> ttmp/T-1/gate/50-b-on-request.ts, 90-events.ts (1 .local: this worktree's own)
+gate: pr: the configuration loads .gate.d/50-b-on-request.local.ts, a worktree's own; a pull request's gate is the tracked configuration (npm run gate -- unlink, or move the file into .gate.d/ as a regular numbered file)
+```
+
+## `test`, `checkpoint`, `pr`, `integrate`, `sweep`, `campaign` [options]
+
+Plans the event as `plan` does, uploads the worktree to the hosts that will run it, submits the requests to the
+server, waits for them, and judges each with this worktree's configuration. The planning options of `plan` apply
+(`--base`, `--changed`, `--engines`, `--parts`, `--campaigned`, `--seeds`, `--arch`, `--requester`, `--task`; not
+`--head`, `--toolchains`, `--json`), and:
+
+| option | value | meaning |
+|---|---|---|
+| `--suites p,q` | patterns | keep only these suites of the plan (names, prefixes up to a slash, globs); it does not add suites the plan left out |
+| `--here` | | run on this machine, in-process: the same planner, scheduler and executor, no server (see below) |
+| `--host NAME` | a host | with `--here`: which host without `ssh` this machine is (default: the first) |
+| `--detach` | | submit, print the request ids on stdout, return |
+| `--dry-run` | | print the plan and where the tree would go, then stop |
+| `--json FILE` | a path | also write the views, verdicts and ledgers as JSON |
+
+What it prints, in order: the requests and their demands; notes (`fingerprints with the toolchains of x64, arm64 (from
+the server's executors)`, campaigns without a runner); the upload; `submitted rN`; a progress line each minute; then
+one verdict line per request, one line per demand, and for `pr`, `integrate` or a failure the ledger.
+
+The final gate of PR #28, recorded in CTK-029's diary (`log/06`, Step 8):
+
+```
+PASS  pr ctk-029/gated (r184) on tree fba289379364074a after 5:38: 5957 items, 2905 run, 0 shared, 3052 already proven
+…
+ledger: 5957 required items: 4952 passed, 1005 known failures (suites that allow them); 0 recommended or diagnostic
+```
+
+The verdict line's counts: `items` is every item of the request; `run` ran for it; `shared` came from another
+request's job running at the same time; `already proven` came from evidence; `deferred (budget)` was recommended work
+cut to fit the budget.
+
+`--dry-run` in this repository (the plan, then where the tree would go):
+
+```
+$ npm run -s gate -- pr --dry-run --changed apps/wasm/src/spec/main.ts --engines interp --suites spec/interp
+config: .gate.d/ …
+pr ctk-029/gated for gated-a on tree 74a077a98f85ed72 (HEAD 3c5034f + changes): 1 demands, 1 items before listing
+  required    spec/interp                         x64
+would upload the tree to uu and submit 1 request(s) to the server on uu
+```
+
+Without `--engines interp` the same command prints `nothing to submit`: `--suites` keeps suites of the plan and cannot
+add an on-request one.
+
+### `--here`
+
+Runs the request on this machine: the planner, the server's scheduler driver and the executor joined in one process,
+the worktree itself as the tree (nothing is copied), the scheduler's state in a temporary directory (no evidence
+outlives the run). The host is a configuration host without `ssh` whose `arch` is this machine's. Every job runs
+enforced when `strace` works here; otherwise jobs run in the worktree, unenforced, and the first line says so. Demands
+of other architectures are left out, with a note.
+
+```
+$ npm run -s gate -- test --here --changed packages/mid/test/opt.test.ts
+config: .gate.d/ …
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-029/gated for gated-a on tree dcf72d5a83ffd677 (HEAD 3c5034f + changes): 1 demands, 1 items before listing
+  required    test/packages/mid                   x64
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-029/gated
+PASS  test ctk-029/gated (r1) on tree dcf72d5a83ffd677 after 0:09: 1 items, 1 run, 0 shared, 0 already proven
+pass  test/packages/mid @x64               laptop    checks-off 63, checks-on 63
+```
+
+### `--detach`, then `wait`
+
+`--detach` prints the request ids on stdout and, on stderr, `npm run gate -- wait ID   (explain ID: why one waits)`.
+The request keeps running on the server.
+
+## `timing --label L [--out DIR] [--arch A] -- ARGS…`
+
+Submits a `timing` request: the configuration's timing family (`g.timing`), its `{label}` replaced by `L`, `{commit}`
+by the worktree's HEAD (with `+` when it has changes), and its `{args}` element by `ARGS…`. `L` may contain letters,
+digits, `.`, `_`, `-`. When the request ends, the family's `results.files` are copied from the server's host into
+`DIR` (default: the family's `results.to`). The verdict is followed by what ran beside the timed job:
+
+```
+timed job j37: at its start 0 cores of other work (none), load 8.99 5.75 3.29
+timed job j37: at its end 0 cores of other work (none), load 8.70 6.00 3.45
+```
+
+(CTK-029 `log/03`, Step 6, through `tools/bench/uu.sh ctk029-check --workloads fib,sieve --builds clang --rounds 2`,
+which calls `gate timing --label ctk029-check -- …`.)
+
+## `wait ID…`, `status [ID…]`, `explain ID…`, `ledger ID…`, `cancel ID…`, `hosts`
+
+These talk to the server through its socket (§ "The server's socket" below).
+
+- **`wait ID… [--json FILE]`** waits until the requests end, then prints and judges them as an event command does.
+  Exit 0 when every one passed, 1 otherwise. When this checkout's tree is not the request's, it adds `(judged with
+  this checkout's configuration, tree …; the request ran tree …: wait from that tree's checkout for its own
+  expectations)`.
+- **`status [ID…]`** prints the active requests and the last ended ones, or the named ones. An ended request is judged
+  with this checkout's suites, as `wait` does; when that differs from the scheduler's per-item verdict, it says so.
+  `no requests` when there are none.
+- **`explain ID…`** prints why each job a request waits for is not running:
+
+  ```
+  spec/native @arm64, 163 items: queued 63 s, rank 3: bling unreachable
+  ```
+
+  (CTK-029 `log/03`, Step 4, after bling's executor was stopped.)
+- **`ledger ID…`** prints the required items by outcome, and up to 50 that did not pass, each with its note.
+- **`cancel ID…`** cancels the requests. Their jobs stop unless another request waits for them.
+- **`hosts`** prints each host's state, how many cores gated may use there and why, its load, and its jobs:
+
+  ```
+  uu (x64): up, executor connected; may use 12 of 12 cores; load 0.15 0.06 0.17 of 32 CPUs, sampled 4 s ago; 4 cores beside a timed run
+  bling (arm64): up, executor connected; may use 4 of 4 cores; load 0.12 0.09 0.09 of 20 CPUs, sampled 6 s ago
+  ```
+
+  (CTK-029 `log/03`, Step 4, when uu's `quietCores` was still 4; it is 12 now.)
+
+All of them exit 0, except `wait` as above, and 2 when the server cannot be reached.
+
+## `server up | down | status | attach HOST`
+
+The deployment named by the configuration's `g.server` and `g.host`s.
+
+- **`up`** copies the root `package.json`, the gate's directory and `deploy.json` (the configuration's server and
+  hosts) to `ROOT/gated/app/` of every host of the server, then starts the server on its host unless it runs. The
+  server starts its host's executor, and the executors of `sshHosts` over ssh. Exit 0 when it runs, 1 when it did not
+  start (the log's last lines are printed), 2 when copying to a host failed. When it already runs: `the server runs (pid N); \`server down\` then
+  \`server up\` to restart it with the new code`.
+
+  ```
+  uu: the code and deploy.json (config 919e5c23a43fc157) are in ~/ctk-uu/gated/app
+  bling: the code and deploy.json (config 919e5c23a43fc157) are in ~/ctk-arm64/gated/app
+  …
+  the server runs on uu (pid 4006277); it starts the executors of bling over ssh
+  ```
+
+- **`down`** sends SIGTERM (the server saves its state first) and waits up to 10 s: `stopped the server (pid
+  4006277); its state is in ~/ctk-uu/gated/state`, or `the server is not running`. Exit 0. The executors outlive it
+  for their 30-second grace.
+- **`status`** prints whether it runs and its log's last 15 lines. Exit 0 when it runs, 1 when not.
+- **`attach HOST`** runs HOST's executor over ssh from this machine and joins it to the server, until either ends or
+  this process gets SIGINT, SIGTERM or SIGHUP (exit 0 for a signal, 1 otherwise). It refuses a host the server
+  starts itself (one of `sshHosts`), since two executors of one host would displace each other.
+
+(The `up` and `down` lines are from CTK-029 `log/06`, Steps 7 and 8.)
+
+## `config [--json]`
+
+Lists the loaded files in order, each with what it declared, the files it did not load, and totals:
+
+```
+$ npm run -s gate -- config
+.gate.d/ of /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/gated-a (config 09e93ed9a2c8):
+  01-hosts.ts: 3 hosts
+  02-data.ts: 1 fetch
+  10-suites-packages.ts: 29 suites
+  …
+  50-campaigns.ts: 1 campaign, 1 timing, 2 proposals
+  60-inputs.ts: 2 inputRules
+  90-events.ts: 7 events
+  not loaded: lib.ts (not NN-name.{js,ts,mjs,mts})
+  not loaded: tsconfig.json (not NN-name.{js,ts,mjs,mts})
+  120 suites, 1 campaigns, 1 timing families, 2 proposals; hosts laptop, uu, bling; events test, checkpoint, pr, integrate, timing, sweep, campaign
+  on request: interp, rv32emu; inert: ttmp/; server: uu (hosts uu, bling); data pins: 18
+```
+
+`--json` prints the same as an object: `root`, `hash`, `localHash`, `files` (each with `declares`), `ignored`, the
+names of the suites, campaigns, timing families, proposals, hosts and events, `inputRules`, `onRequest`, `inert`,
+`server` and `pins`.
+
+## `link FILE…|DIR` and `unlink [NAME…]`
+
+`link` makes a relative symlink `.gate.d/NN-name.local.EXT` for each `NN-name.EXT` file it is given; a directory means
+its `gate/` files (or, without a `gate/` subdirectory, its own numbered files). It refuses a file outside the worktree,
+a file not named `NN-name.{js,ts,mjs,mts}`, and a name that is already in `.gate.d/` (exit 2). `unlink` removes the
+named `.local` links (by their name or the linked file's), or all of them. Both work even when the configuration does
+not load, so a stale link can always be removed.
+
+```
+$ node vendor/gate/bin/gate.ts link ttmp/T-1
+.gate.d/50-b-on-request.local.ts -> ttmp/T-1/gate/50-b-on-request.ts
+$ node vendor/gate/bin/gate.ts link ttmp/T-1/gate/50-b-on-request.ts
+gate: .gate.d/50-b-on-request.local.ts exists already (gate unlink 50-b-on-request.local.ts first)
+$ node vendor/gate/bin/gate.ts unlink
+removed .gate.d/50-b-on-request.local.ts
+$ node vendor/gate/bin/gate.ts unlink
+no .local links in .gate.d/
+```
+
+## Environment
+
+| variable | meaning |
+|---|---|
+| `CTK_GATED_SOCKET=PATH` | talk to a server socket on this machine (on the server's host, or a test's server) instead of forwarding the configured one over ssh |
+| `CTK_GATED_REMOTE_SOCKET=PATH` | the server's socket path to forward, instead of `g.server`'s `socket` |
+| `CTK_THIRD_PARTY=DIR` | the third-party directory of jobs on this machine (`--here`), when the host does not set `thirdParty` |
+
+### The server's socket
+
+A client reaches the server through an `ssh -L` forward of the server's unix socket to a temporary local socket,
+opened for each command and closed after it. `CTK_GATED_SOCKET` replaces the forward with a local socket. The
+commands that need the server refuse a configuration without `g.server`, even with `CTK_GATED_SOCKET` set:
+
+```
+gate: the configuration declares no server (g.server in .gate.d/): gated has nowhere to run
+```

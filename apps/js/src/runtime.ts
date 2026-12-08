@@ -68,6 +68,16 @@ export class HostRuntime implements IgnRuntime {
     return (this.newClosure('main', this.top) as Closure).call(undefined);
   }
 
+  /** Run the program as the capture's driver runs it (driver.cjs): an exception the program does not catch ends it and
+   * is written to its output as `uncaught <value>`, through `write`, after everything the program printed. */
+  runMain(write: (text: string) => void): void {
+    try {
+      this.main();
+    } catch (e) {
+      write(`uncaught ${String(e)}\n`);
+    }
+  }
+
   globalGet(name: string, insideTypeof: boolean): unknown {
     if (!(name in this.global)) {
       if (insideTypeof) return undefined;

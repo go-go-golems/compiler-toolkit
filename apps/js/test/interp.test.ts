@@ -22,7 +22,7 @@ export function interpret(listing: string, compiled = false): { out: string; run
   });
   const runtime = new HostRuntime(module, Object.create(globalThis, { console: { value: new Console(sink) } }));
   if (compiled) runtime.compiled = compileIntegers(module);
-  runtime.main();
+  runtime.runMain(text => (out += text));
   return { out, runtime };
 }
 

@@ -70,7 +70,7 @@ if (cmd === 'bytecode') {
     const rt = new HostRuntime(module);
     if (flag('--compiled')) rt.compiled = compileIntegers(module);
     try {
-      rt.main();
+      rt.runMain(text => process.stdout.write(text));
     } finally {
       process.stdout.write = write;
     }

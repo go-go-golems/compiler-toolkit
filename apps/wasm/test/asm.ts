@@ -114,6 +114,12 @@ export const E = {
     }),
   ],
   return_call: (x: number) => [0x12, ...uleb(x)],
+  // the legacy form (what clang 18 emits for setjmp/longjmp): try … catch tag … catch_all … delegate l … end
+  try: (bt: number | TypeName | null = null) => [0x06, ...blockType(bt)],
+  catch: (tag: number) => [0x07, ...uleb(tag)],
+  catch_all: [0x19],
+  rethrow: (l: number) => [0x09, ...uleb(l)],
+  delegate: (l: number) => [0x18, ...uleb(l)],
   return_call_indirect: (type: number) => [0x13, ...uleb(type), 0x00],
 };
 

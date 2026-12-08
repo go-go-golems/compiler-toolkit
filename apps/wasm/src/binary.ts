@@ -491,7 +491,8 @@ class Decoder {
     const r = this.r;
     for (;;) {
       const b = r.peek();
-      if (b === 0x0b || b === 0x05) return;
+      // end, else, and the legacy try's clause markers (catch, catch_all, delegate) end the instruction list they are in
+      if (b === 0x0b || b === 0x05 || b === 0x07 || b === 0x18 || b === 0x19) return;
       const at = r.pos;
       r.pos++;
       let info = OPS[b];
@@ -516,9 +517,30 @@ class Decoder {
             r.pos++;
             this.instrs(out, depth + 1);
           }
-          const endAt = r.pos;
-          this.expectEnd();
-          out.push({ op: 'end', at: endAt });
+          // the legacy try: catch (tag), catch_all and delegate clauses, each with its body (delegate has none)
+          let delegateClosed = false;
+          while (info.name === 'try' && (r.peek() === 0x07 || r.peek() === 0x19 || r.peek() === 0x18)) {
+            const at2 = r.pos;
+            const kind = r.u8();
+            if (kind === 0x07) {
+              out.push({ op: 'catch', x: r.u32(), at: at2 });
+              this.instrs(out, depth + 1);
+            } else if (kind === 0x19) {
+              out.push({ op: 'catch_all', at: at2 });
+              this.instrs(out, depth + 1);
+            } else {
+              // `delegate l` closes the try itself: the `end` that follows is consumed here (as a function's own `end` is)
+              out.push({ op: 'delegate', x: r.u32(), at: at2 });
+              this.expectEnd();
+              delegateClosed = true;
+              break;
+            }
+          }
+          if (!delegateClosed) {
+            const endAt = r.pos;
+            this.expectEnd();
+            out.push({ op: 'end', at: endAt });
+          }
           continue;
         }
         case 'label':

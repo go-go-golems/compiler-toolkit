@@ -81,6 +81,8 @@ test('native: exception handling — a payload, catch_ref, throw_ref, and an unc
         body: [I.block(3), E.try_table(null, [{ kind: 'catch_ref', tag: 0, label: 0 }]), I.i32(7), E.throw(0), I.end, I.unreachable, I.end, I.drop],
         export: 'ref',
       },
+      // legacy: (result i32) (try (result i32) (call $throw) (catch $e)) — the form clang emits for setjmp/longjmp
+      { type: 2, body: [E.try('i32'), I.call(0), E.catch(0), I.end], export: 'legacy' },
       // rethrow: (block (result exnref) (try_table (catch_all_ref 0) (throw $e (i32.const 9)) …)) (throw_ref)
       {
         type: 0,
@@ -95,6 +97,7 @@ test('native: exception handling — a payload, catch_ref, throw_ref, and an unc
     { type: 'assert_return', line: 2, action: { type: 'invoke', field: 'caught', args: [] }, expected: [{ type: 'i32', value: '42' }] },
     { type: 'assert_exception', line: 3, action: { type: 'invoke', field: 'uncaught', args: [] } },
     { type: 'assert_return', line: 4, action: { type: 'invoke', field: 'ref', args: [] }, expected: [{ type: 'i32', value: '7' }] },
+    { type: 'assert_return', line: 4.5, action: { type: 'invoke', field: 'legacy', args: [] }, expected: [{ type: 'i32', value: '42' }] },
     { type: 'assert_exception', line: 5, action: { type: 'invoke', field: 'rethrow', args: [] } },
     // a second call after an exception left the module: the state is clean
     { type: 'assert_return', line: 6, action: { type: 'invoke', field: 'caught', args: [] }, expected: [{ type: 'i32', value: '42' }] },
@@ -102,7 +105,7 @@ test('native: exception handling — a payload, catch_ref, throw_ref, and an unc
   writeFileSync(join(dir, 'eh.json'), JSON.stringify({ commands }));
   const r = await runScriptNative('eh', { suite: 'eh', dir, work: join(dir, 'plain'), libDir: work, host, verify: true });
   assert.deepEqual(r.failures, []);
-  assert.equal(r.passed, 6);
+  assert.equal(r.passed, 7);
 });
 
 test('an assert_return whose call traps is a failure of that assertion; the script goes on (PR #5 review)', async () => {

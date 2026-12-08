@@ -215,9 +215,46 @@ class CodeValidator {
         this.pushCtrl('else', f.start, f.end);
         return;
       }
+      // the legacy exception form: try (catch $tag body)* (catch_all body)? end, and try … delegate l end
+      case 'try': {
+        const t = blockSig(this.c.types, ins.bt, this.c.features);
+        this.popVals(t.params);
+        this.pushCtrl('try', t.params, t.results);
+        return;
+      }
+      case 'catch':
+      case 'catch_all': {
+        const f = this.popCtrl();
+        if (f.op !== 'try' && f.op !== 'catch' && f.op !== 'catch_all') throw invalid(`${op} without try`);
+        // a catch body starts with the tag's parameters on the stack
+        const tag = op === 'catch' ? this.tag(ins.x!) : null;
+        this.pushCtrl(op, [], f.end);
+        if (tag) this.pushVals(tag.params);
+        return;
+      }
+      case 'rethrow': {
+        // the label counts the enclosing catch blocks only
+        let depth = 0;
+        for (let i = this.ctrls.length - 1; i >= 0; i--) if (this.ctrls[i].op === 'catch' || this.ctrls[i].op === 'catch_all') depth++;
+        if (ins.x! >= depth) throw invalid(`unknown label ${ins.x}`);
+        this.unreachable();
+        return;
+      }
+      case 'delegate': {
+        // `delegate l` closes the try it is in (the decoder consumes the `end` that follows), and its label is resolved
+        // outside that try: it names another try, or the function
+        const f = this.popCtrl();
+        if (f.op !== 'try') throw invalid('delegate without try');
+        const target = this.label(ins.x!);
+        if (target.op !== 'try' && target.op !== 'catch' && target.op !== 'catch_all' && target.op !== 'func') throw invalid('type mismatch');
+        this.pushVals(f.end);
+        return;
+      }
       case 'end': {
         const f = this.popCtrl();
         if (f.op === 'if' && !sameTypes(f.start, f.end)) throw invalid('type mismatch');
+        // a try needs a catch, a catch_all or a delegate
+        if (f.op === 'try') throw invalid('type mismatch');
         this.pushVals(f.end);
         return;
       }

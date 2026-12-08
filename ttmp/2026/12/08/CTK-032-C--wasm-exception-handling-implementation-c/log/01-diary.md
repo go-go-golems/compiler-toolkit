@@ -252,3 +252,60 @@ The same with `--checked` (explicit bounds checks), and the interpreter unchange
 every other suite uses (`--native v1 func table linking call_indirect`) still passes (359 passed, 0 failed).
 
 Commits: `… wasm: exception handling in the native backends …`.
+
+## 8. The optional stretch: the legacy exception instructions (brief §1 item 3)
+
+After the native backends and the `checkpoint` (r617), with about an hour left, I did the stretch: `try` (0x06),
+`catch` (0x07), `catch_all` (0x19), `rethrow` (0x09) and `delegate` (0x18) — the pre-3.0 form, which is what clang 18
+emits. Checked first that clang does emit it (the probe below), and only then wrote it.
+
+**Decoding and validation.** `try bt` opens a construct like `if`; `catch $tag`, `catch_all` and `delegate l` are clause
+markers that end the instruction list they are in (the decoder's `instrs` stops at 0x07/0x18/0x19 as it stops at 0x05
+else). `delegate l` *closes* its try, so the decoder consumes the `end` that follows (as a function's own `end` is) and
+emits no `end` — that keeps the validator and the translator straightforward: `delegate` pops the try frame like `end`
+does. Validation: a `catch` body starts with the tag's parameters on the stack; `rethrow l` counts *catch* frames only
+(`unknown label l`); `delegate l` resolves its label outside the try and requires a try or the function; a `try` with no
+clause is `type mismatch`.
+
+**Translation.** Same machinery as `try_table`: a lazy dispatch block for the legacy try, one block per catch clause whose
+parameters are [the tag's parameters, `exnref`] — the clause body sees the parameters (as Wasm says) and the exception
+stays as the block's last parameter for `rethrow`. The dispatch compares the tag, enters the clause with the payload read
+from the exception plus the exception, and a `catch_all` clause ends the chain; nothing matching, the exception goes to
+the handler outside the try. `rethrow l`: `eh.throw_ref` of the l-th enclosing catch's exception, then a jump to the
+handler outside *that* try. `delegate l`: the try gets no dispatch at all — `handlerFrom` follows `f.delegate` when it
+looks for the handler of a throw or a call check inside the body, so a delegated try's exceptions land on its
+delegate's dispatch (or leave the function).
+
+Two bugs found by the tests, both worth knowing: (1) `handlerFrom` started *below* the delegate frame
+(`indexOf(f.delegate) - 1`), so a delegate went out of the function instead of to the outer try's handler — the
+`delegate` test's "outer" case caught it; (2) the clause body's stack must be the tag's parameters *only*, not the
+`exnref` too: pushing every block parameter left the exception on the Wasm stack and the function returned it (an `Exn`
+object) instead of the payload.
+
+Tests (`apps/wasm/test/eh.test.ts`, both checks modes): legacy `try`/`catch` with the tag compared and the clause body
+running, `catch_all`, a tag that is not the clause's (the exception leaves), the try's own value when nothing throws, the
+tag's parameters on the clause's stack, `rethrow 0` caught by an outer try, `rethrow 0` with no catch around it invalid,
+`delegate 0` to an outer try, and `delegate 0` out of the function. `apps/wasm/test/native.test.ts`'s script grew a
+legacy `try`/`catch` function, so the compiled engine runs the form too. All green: 14/14 of `eh.test.ts` in both modes,
+18/18 of `native.test.ts`.
+
+**What the real-world builds still need — a finding, not a guess.** I compiled a four-line setjmp/longjmp probe the way
+the reference compiler does (`clang-18 --target=wasm32-wasip1 --sysroot=…/sysroot -O1 -mllvm -wasm-enable-sjlj`, linked
+by rust-lld) and decoded the result. It does have the **tag section** and `try`/`catch` — and it also imports
+`env.malloc`, `env.saveSetjmp`, `env.getTempRet0`, `env.testSetjmp`, `env.free` and `env.__wasm_longjmp`. Those six are
+emscripten's JavaScript SJLJ runtime, not wasi-libc: neither `compiler-rt-18.1.8/builtins` (145 objects) nor the
+reference sysroot's `libc.a` has a `setjmp`/`longjmp`/`saveSetjmp` definition (`ar t … | grep -i jmp` finds nothing), and
+the reference build links no `libsetjmp`. So the tag section and the legacy instructions are necessary but, by this
+probe, not sufficient for the Lua/xz/MicroPython reference builds: an engine that runs them needs a host that provides
+those six functions (which is emscripten's `library_sjlj.js` logic: a per-thread table of setjmp buffers with their
+frames). I did not implement that, and I did not touch the realworld manifests' reference counts
+(`.gate.d/36-suites-realworld.ts`: Lua `ref: 5`, xz `ref: 4`, MicroPython `ref: 2`), which stay as they are until
+someone checks it against a full reference build and a host for those imports.
+
+The exact commands of the probe, for the next person:
+
+```
+clang-18 --target=wasm32-wasip1 --sysroot=$CTK_THIRD_PARTY/ctk-c-libc-ref-*/sysroot -O1 -mllvm -wasm-enable-sjlj -c sjlj.c -o sjlj.o
+rust-lld -flavor wasm --no-entry --export=run --export=__heap_base --allow-undefined -o sjlj.wasm sjlj.o
+llvm-objdump-18 -d sjlj.o          # try at 0x8e, catch 0 at 0x96
+```

@@ -77,6 +77,12 @@ def(0x12, 'return_call', 'func', 'tailCall');
 def(0x13, 'return_call_indirect', 'call_indirect', 'tailCall');
 // exception handling (3.0)
 def(0x08, 'throw', 'tag', 'exceptionHandling');
+// the legacy (pre-3.0) form, which clang 18 emits for setjmp/longjmp: try, catch, catch_all, rethrow, delegate
+def(0x06, 'try', 'blocktype', 'exceptionHandling');
+def(0x07, 'catch', 'tag', 'exceptionHandling');
+def(0x09, 'rethrow', 'label', 'exceptionHandling');
+def(0x18, 'delegate', 'label', 'exceptionHandling');
+def(0x19, 'catch_all', 'none', 'exceptionHandling');
 def(0x0a, 'throw_ref', 'none', 'exceptionHandling');
 def(0x1f, 'try_table', 'try_table', 'exceptionHandling');
 def(0x10, 'call', 'func');

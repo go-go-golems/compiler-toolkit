@@ -262,3 +262,94 @@ test('a module without exception handling translates no pending check', () => {
   const ehKinds = new Set([...compile(withEh, WASM_EH).ir.fn('f1').values()].map((v: { kind: string }) => v.kind));
   assert.equal([...ehKinds].some(k => k.startsWith('eh.')), true);
 });
+
+// ------------------------------------------------------------------ the legacy form (try, catch, catch_all, rethrow,
+// delegate): the one clang 18 emits for setjmp/longjmp. apps/wasm/test/asm.ts E has the encodings.
+
+test('legacy try/catch: the tag is compared and the clause body runs', () => {
+  // (func (result i32) (try (result i32) (call $throw) (i32.const 1) (catch $e) (i32.const 42)))
+  const m = wasm({
+    types: [[[], []], [[], ['i32']]],
+    tags: [{ type: 0 }, { type: 0 }],
+    funcs: [
+      { type: 1, body: [E.throw(0)] },
+      { type: 1, body: [E.try('i32'), I.call(0), E.catch(0), I.i32(42), I.end], export: 'caught' },
+      // the same with catch_all
+      { type: 1, body: [E.try('i32'), I.call(0), E.catch_all, I.i32(43), I.end], export: 'all' },
+      // another tag than the clause's: the exception leaves
+      { type: 1, body: [E.try('i32'), E.throw(0), E.catch(1), I.i32(44), I.end], export: 'other' },
+      // nothing thrown: the try's own value
+      { type: 1, body: [E.try('i32'), I.i32(45), E.catch(0), I.i32(46), I.end], export: 'none' },
+    ],
+  });
+  const inst = run(m);
+  assert.deepEqual(inst.invoke('caught', []), [42]);
+  assert.deepEqual(inst.invoke('all', []), [43]);
+  assert.deepEqual(inst.invoke('none', []), [45]);
+  assert.throws(() => inst.invoke('other', []), isException);
+});
+
+test('legacy catch: the tag’s parameters are on the stack of the clause body', () => {
+  // (tag $e (param i32)); (func (result i32) (try (result i32) (throw $e (i32.const 7)) (catch $e) ))
+  const m = wasm({
+    types: [[['i32'], []], [[], ['i32']]],
+    tags: [{ type: 0 }],
+    funcs: [{ type: 1, body: [E.try('i32'), I.i32(7), E.throw(0), E.catch(0), I.end], export: 'payload' }],
+  });
+  assert.deepEqual(run(m).invoke('payload', []), [7]);
+});
+
+test('legacy rethrow: the clause rethrows the exception it caught, and an outer try catches it', () => {
+  // (func (result i32) (try (result i32)
+  //    (try (call $throw) (i32.const 1) (catch_all) (rethrow 0))
+  //    (catch $e) (i32.const 5)))
+  const m = wasm({
+    types: [[[], []], [[], ['i32']]],
+    tags: [{ type: 0 }],
+    funcs: [
+      { type: 1, body: [E.throw(0)] },
+      {
+        type: 1,
+        body: [E.try('i32'), E.try(), I.call(0), I.drop, E.catch_all, E.rethrow(0), I.end, I.i32(2), E.catch(0), I.i32(5), I.end],
+        export: 'rethrow',
+      },
+    ],
+  });
+  assert.deepEqual(run(m).invoke('rethrow', []), [5]);
+  // rethrow 0 with no catch body around it: invalid
+  refuses(
+    () =>
+      validate(
+        decode(
+          wasm({ types: [[[], []], [[], ['i32']]], tags: [{ type: 0 }], funcs: [{ type: 1, body: [E.try('i32'), E.rethrow(0), E.catch_all, I.i32(5), I.end] }] }),
+          { features: WASM_EH },
+        ),
+        WASM_EH,
+      ),
+    'invalid',
+    'unknown label',
+  );
+});
+
+test('legacy delegate: the body’s exceptions go to the handler the label names', () => {
+  // (func (result i32) (try (result i32)
+  //    (try (call $throw) (i32.const 1) delegate 0)
+  //    (catch $e) (i32.const 9)))
+  // and one that delegates out of the function
+  const m = wasm({
+    types: [[[], []], [[], ['i32']]],
+    tags: [{ type: 0 }],
+    funcs: [
+      { type: 1, body: [E.throw(0)] },
+      {
+        type: 1,
+        body: [E.try('i32'), E.try(), I.call(0), I.drop, E.delegate(0), I.end, I.i32(2), E.catch(0), I.i32(9), I.end],
+        export: 'outer',
+      },
+      { type: 1, body: [E.try('i32'), I.call(0), E.delegate(0), I.end], export: 'out' },
+    ],
+  });
+  const inst = run(m);
+  assert.deepEqual(inst.invoke('outer', []), [9]);
+  assert.throws(() => inst.invoke('out', []), isException);
+});

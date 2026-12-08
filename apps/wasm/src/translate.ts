@@ -40,8 +40,20 @@ interface Frame {
   params: Value[];
   /** a `try_table`: its catch clauses */
   clauses?: Clause[];
-  /** a `try_table`: the block that dispatches an exception to the clauses (made when something throws inside) */
+  /** a `try_table`, or a legacy `try`: the block that dispatches an exception to the clauses (made on a throw) */
   dispatch?: Block | null;
+  /** a legacy `try` with `delegate`: where its body's exceptions go instead of a dispatch of its own */
+  delegate?: Frame | null;
+  /** a legacy `try`: its catch clause bodies (the block and the tag, null for catch_all) */
+  catchBlocks?: { block: Block; tag: number | null }[];
+  /** a legacy `try`: made by the `try` instruction, not by `try_table` */
+  legacy?: boolean;
+}
+
+/** a legacy `catch` body: the exception it caught (for rethrow) and the try it belongs to */
+interface Catching {
+  exn: Value;
+  tryFrame: Frame;
 }
 
 /** the IR functions' names: from the name section when unique, else f<index> */
@@ -111,6 +123,10 @@ class FuncTranslator {
   declare eh: boolean;
   /** the function's block that returns dummy results when an exception leaves it (made when one does) */
   declare unwind: Block | null;
+  /** the legacy `catch` bodies being translated, innermost last (what `rethrow n` counts) */
+  declare catching: Catching[];
+  /** the legacy `try` instruction (by its index in the body) to its `delegate` label */
+  declare delegates: Map<number, number>;
 
   constructor(b: AnyBuilder, meta: ModuleMeta, type: FuncType, code: Func, params: Value[], name: string, features: Features) {
     this.b = b;
@@ -125,6 +141,7 @@ class FuncTranslator {
     this.dead = 0;
     this.eh = !!meta.usesEh;
     this.unwind = null;
+    this.catching = [];
     this.ssa = new SsaBuilder(b, [...type.params, ...code.locals]);
     params.forEach((p, i) => this.ssa.writeVar(i, this.ssa.entry, p));
   }
@@ -168,17 +185,19 @@ class FuncTranslator {
     this.ctrls.push({ kind: 'func', sig: this.type, height: 0, label: null, elseBlock: null, params: [] });
     const body = this.code.body;
     const hasElse = elsePositions(body);
+    this.delegates = delegateLabels(body);
     for (let i = 0; i < body.length; i++) {
       const ins = body[i];
       if (!this.reachable) {
         // skipped code: only the structure matters
-        if (ins.op === 'block' || ins.op === 'loop' || ins.op === 'if' || ins.op === 'try_table') this.dead++;
-        else if (ins.op === 'end' && this.dead > 0) this.dead--;
-        else if ((ins.op === 'else' || ins.op === 'end') && this.dead === 0) this.control(ins, hasElse.has(i));
+        if (ins.op === 'block' || ins.op === 'loop' || ins.op === 'if' || ins.op === 'try_table' || ins.op === 'try') this.dead++;
+        else if ((ins.op === 'end' || ins.op === 'delegate') && this.dead > 0) this.dead--;
+        else if ((ins.op === 'else' || ins.op === 'end' || ins.op === 'catch' || ins.op === 'catch_all' || ins.op === 'delegate') && this.dead === 0)
+          this.control(ins, hasElse.has(i));
         continue;
       }
       b.loc(`${this.name}@0x${(ins.at ?? 0).toString(16)}`, ins.op);
-      this.instr(ins, hasElse.has(i));
+      this.instr(ins, hasElse.has(i), i);
     }
     // the function's own end
     b.loc(null);
@@ -208,9 +227,13 @@ class FuncTranslator {
     }
   }
 
-  /** else and end, whether or not the code before them is reachable */
+  /** else, catch, catch_all, delegate and end, whether or not the code before them is reachable */
   control(ins: Instr, _hasElse: boolean): void {
     const f = this.ctrls[this.ctrls.length - 1];
+    if (ins.op === 'catch' || ins.op === 'catch_all') {
+      this.openCatch(f, ins);
+      return;
+    }
     if (ins.op === 'else') {
       if (this.reachable) this.jump(this.target(f), this.popN(f.sig.results.length));
       this.b.at(f.elseBlock!);
@@ -226,6 +249,8 @@ class FuncTranslator {
   end(f: Frame): void {
     const b = this.b;
     const results = f.sig.results.length;
+    // a legacy try's catch bodies are over: rethrow cannot see them any more
+    if (f.kind === 'try') while (this.catching.length && this.catching[this.catching.length - 1].tryFrame === f) this.catching.pop();
     if (f.kind === 'loop') {
       this.ssa.seal(f.label!);
       return; // the results, if reachable, are on the stack already
@@ -254,14 +279,84 @@ class FuncTranslator {
   }
 
   // ---------------------------------------------------------------- exception handling
-  /** the block an exception goes to here: the innermost enclosing try_table's dispatch, or the function's unwind */
+  /** the block an exception goes to here: the innermost enclosing handler, or the function's unwind */
   throwTarget(): Block {
-    for (let i = this.ctrls.length - 1; i >= 0; i--) {
+    return this.handlerFrom(this.ctrls.length - 1);
+  }
+  /** the handler an exception from frame i outward goes to: a try's dispatch, a delegated try's delegate, or the
+   * function's unwind (which returns, the exception still pending) */
+  handlerFrom(i: number): Block {
+    for (; i >= 0; i--) {
       const f = this.ctrls[i];
-      if (f.kind === 'try') return (f.dispatch ??= this.ssa.newBlock('dispatch'));
+      if (f.kind === 'try') {
+        // a delegated try has no dispatch of its own: the exception goes to the delegate's handler
+        if (f.delegate) return this.handlerFrom(this.ctrls.indexOf(f.delegate));
+        return (f.dispatch ??= this.ssa.newBlock('dispatch'));
+      }
       if (f.kind === 'func') break;
     }
     return (this.unwind ??= this.ssa.newBlock('unwind'));
+  }
+  /** the handler an exception goes to when it leaves frame f (rethrow, and a try nothing catches) */
+  outerHandler(f: Frame): Block {
+    return this.handlerFrom(this.ctrls.indexOf(f) - 1);
+  }
+  /** a legacy `catch` or `catch_all`: the body before it ends, and the clause's body starts with the tag's parameters
+   * and the exception itself */
+  openCatch(f: Frame, ins: Instr): void {
+    if (f.kind !== 'try' || !f.legacy) throw new Error(`translate: ${ins.op} in a ${f.kind}`);
+    const b = this.b;
+    if (this.reachable) this.jump(this.target(f), this.popN(f.sig.results.length));
+    const tag = ins.op === 'catch' ? this.meta.tags![ins.x!] : null;
+    const params: ValType[] = [...(tag ? tag.params : []), 'exnref'];
+    const block = this.ssa.newBlock(ins.op === 'catch' ? 'catch' : 'catchall', params);
+    (f.catchBlocks ??= []).push({ block, tag: ins.x ?? null });
+    b.at(block);
+    this.stack.length = f.height;
+    // the clause body's stack is the tag's parameters; the exception itself is the block's last parameter, which only
+    // `rethrow` reads
+    for (const p of block.params.slice(0, -1)) this.push(p);
+    // the exception this body caught: the last parameter, which `rethrow` names
+    this.catching.push({ exn: block.params[block.params.length - 1], tryFrame: f });
+    this.reachable = true;
+  }
+  /** the clause's arguments: the tag's parameters, read from the exception, then the exception itself */
+  legacyArgs(c: { block: Block; tag: number | null }, exn: Value): Value[] {
+    const params = c.tag === null ? [] : this.meta.tags![c.tag].params;
+    return [...params.map((t, i) => this.payload(t, exn, i)), exn];
+  }
+  /** the dispatch of a legacy try, at its end: take the exception, find the clause whose tag it is, and enter that
+   * clause's body; nothing matching, it goes to the handler outside the try */
+  emitLegacyDispatch(f: Frame): void {
+    const d = f.dispatch;
+    const clauses = f.catchBlocks;
+    if (!d || !clauses?.length) return;
+    const b = this.b;
+    const cur = this.reachable ? b.current : null;
+    this.ssa.seal(d);
+    for (const c of clauses) this.ssa.seal(c.block);
+    b.at(d);
+    const exn = b['eh.take']();
+    const tag = b['eh.tag_of'](exn);
+    let all = false;
+    for (const c of clauses) {
+      if (c.tag === null) {
+        all = true;
+        this.jump(c.block, this.legacyArgs(c, exn));
+        break;
+      }
+      const next = this.ssa.newBlock('clause');
+      const cond = b['i32.eq'](tag, b['eh.tag_id']({ tag: c.tag }));
+      b.br(cond, c.block.to(...this.legacyArgs(c, exn)), next.to());
+      this.ssa.edgesOut();
+      this.ssa.seal(next);
+      b.at(next);
+    }
+    if (!all) {
+      b['eh.throw_ref'](exn);
+      this.jump(this.outerHandler(f), []);
+    }
+    if (cur) b.at(cur);
   }
   /** a call may leave an exception pending: if one is, go to the handler — or, after a tail call, out of the
    * function: the callee replaced this frame, and with it this frame's handlers */
@@ -325,6 +420,10 @@ class FuncTranslator {
   /** the dispatch of a try_table, at its end: take the pending exception, compare its tag with each clause's in order,
    * and branch to the clause's label; no clause matching, it is pending again and goes to the enclosing handler */
   endTry(f: Frame): void {
+    if (f.legacy) {
+      this.emitLegacyDispatch(f);
+      return;
+    }
     const d = f.dispatch;
     if (!d) return;
     const b = this.b;
@@ -351,7 +450,7 @@ class FuncTranslator {
     if (cur) b.at(cur);
   }
 
-  instr(ins: Instr, hasElse: boolean): void {
+  instr(ins: Instr, hasElse: boolean, at = -1): void {
     const b = this.b;
     const op = ins.op;
     switch (op) {
@@ -460,6 +559,27 @@ class FuncTranslator {
         this.results(call, t.results);
         if (this.eh) this.checkThrow(true);
         b.ret(...this.popN(this.type.results.length));
+        this.setUnreachable();
+        return;
+      }
+      case 'try': {
+        const sig = blockSig(this.meta.types, ins.bt, this.features);
+        const f: Frame = { kind: 'try', sig, height: this.stack.length - sig.params.length, label: null, elseBlock: null, params: [], dispatch: null, legacy: true };
+        // `delegate l`: the body's exceptions go to the handler at label l, resolved outside the try; no dispatch
+        const dl = this.delegates.get(at);
+        if (dl !== undefined) f.delegate = this.ctrls[this.ctrls.length - 1 - dl] ?? null;
+        this.ctrls.push(f);
+        return;
+      }
+      case 'catch':
+      case 'catch_all':
+      case 'delegate':
+        this.control(ins, false);
+        return;
+      case 'rethrow': {
+        const c = this.catching[this.catching.length - 1 - ins.x!];
+        b['eh.throw_ref'](c.exn);
+        this.jump(this.outerHandler(c.tryFrame), []);
         this.setUnreachable();
         return;
       }
@@ -596,6 +716,20 @@ class FuncTranslator {
     if (results.length === 1) this.push(v);
     else results.forEach((t, i) => this.push(this.b.proj(v, { index: i, ty: t })));
   }
+}
+
+/** the legacy `try` instructions (by index) that have a `delegate` clause, and the label it names */
+function delegateLabels(body: Instr[]): Map<number, number> {
+  const out = new Map<number, number>();
+  const open: number[] = [];
+  body.forEach((ins, i) => {
+    if (ins.op === 'block' || ins.op === 'loop' || ins.op === 'if' || ins.op === 'try_table' || ins.op === 'try') open.push(i);
+    else if (ins.op === 'delegate') {
+      const t = open[open.length - 1];
+      if (t !== undefined && body[t].op === 'try') out.set(t, ins.x!);
+    } else if (ins.op === 'end') open.pop();
+  });
+  return out;
 }
 
 /** the positions of the `if`s that have an `else` */

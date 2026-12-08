@@ -13,3 +13,16 @@
 - **What I expected:** the config-api doc says "A later file sees what earlier ones declared" — it does not say that a script that wants to *replace* an event must be numbered after the file that declares it; a ticket adding a suite naturally numbers its file in the 40s, next to the other suite scripts, and then cannot join an event's take.
 - **Cost:** one failed plan (~1 minute); fixed by renaming the ticket script to `95-eh-spec.ts` (after 90-events.ts).
 - **Severity:** annoyed
+## 04:20 A new `fetch` is refused until the data exists under the fetch's name on the hosts
+- **Command:** `npm run gate -- test --base 203187b76a1b` (r929), then `ledger r929`
+- **What happened:** `error spec/native-eh @x64 (no x64 host has data:eh-spec)` — the scheduler's `has` probe asks each host whether `$CTK_THIRD_PARTY/<fetch name>` exists, and a fetch whose data has never been fetched fails the whole demand. The existing `spec` fetch is exempt from the probe (`data:spec` is filtered out in remote.ts), which is why this never bit before.
+- **What I expected:** a declared fetch to be runnable everywhere (the deployment says "the data jobs fetch into their tree themselves: every host has it"); instead the data must exist *before* the first request, at a path equal to the fetch's name, and neither the user guide nor the config API says so.
+- **Cost:** one wasted request (r929: the eh suites errored); fixed by naming the data directory after the fetch (`eh-spec`) and running the fetch once on uu and bling over ssh.
+- **Severity:** slowed
+
+## 04:30 wast2json's JSON embeds the absolute source path, so per-host conversions differed
+- **Command:** the fetch of `eh-spec` on the laptop, uu and bling; compared sha256s
+- **What happened:** the `.wasm` and `.wast` files were identical, but every `.json` differed: wast2json writes `source_filename` as the *absolute path* of its input.
+- **What I expected:** the same pinned inputs to convert to the same bytes on every host (my ehdata.ts comment claimed determinism).
+- **Cost:** a comparison round across three hosts (~3 minutes); fixed by converting with a relative filename (cwd + plain name), which makes `source_filename` the same everywhere.
+- **Severity:** slowed

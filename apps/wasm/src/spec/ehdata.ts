@@ -149,6 +149,12 @@ function prepare(name: 'tag' | 'throw' | 'throw_ref' | 'try_table', text: string
 export function fetchEhSpecData(): string[] {
   const log: string[] = [];
   const root = ehSpecRoot();
+  if (existsSync(root)) {
+    const n = readdirSync(root).length;
+    if (n !== 31 && !process.env['CTK_EH_SPEC_DIR'])
+      throw new Error(`${root}: ${n} files, expected 31: remove ${root} and fetch again`);
+    return [`extracted already: ${root}`];
+  }
   const archives = join(thirdParty(), 'archives');
   mkdirSync(archives, { recursive: true });
   const specFile = join(archives, EH_SPEC.spec.archive);
@@ -184,12 +190,16 @@ export function fetchEhSpecData(): string[] {
       log.push(`${name}: ${n} files`);
     }
     mkdirSync(dirname(root), { recursive: true });
-    // the four scripts' files into one flat directory, as the v1/v2 suites read theirs
+    // the four scripts' files into one flat directory, as the v1/v2 suites read theirs (nothing else stays: the
+    // prepared .wast files and the working directories go, so the extraction is exactly the 31 files)
     for (const name of Object.keys(EH_SPEC.scripts))
       for (const f of readdirSync(join(tmp, name))) renameSync(join(tmp, name, f), join(tmp, f));
     for (const name of Object.keys(EH_SPEC.scripts)) rmSync(join(tmp, name), { recursive: true, force: true });
+    for (const name of Object.keys(EH_SPEC.scripts)) rmSync(join(tmp, `${name}.wast`), { force: true });
     rmSync(join(tmp, 'src'), { recursive: true, force: true });
     rmSync(wabtDir, { recursive: true, force: true });
+    const total = readdirSync(tmp).length;
+    if (total !== 31) throw new Error(`${tmp}: ${total} files after the assembly, expected 31`);
     renameSync(tmp, root);
   } finally {
     rmSync(tmp, { recursive: true, force: true });

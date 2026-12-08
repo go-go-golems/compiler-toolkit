@@ -11,6 +11,7 @@ import type { Shape } from './simd.ts';
 export type Imm =
   | 'none'
   | 'blocktype'
+  | 'try_table'
   | 'label'
   | 'br_table'
   | 'func'
@@ -38,7 +39,7 @@ export type Imm =
   | 'memarg_lane'; // load_lane, store_lane: a memarg, then a lane index
 
 /** the proposal an opcode belongs to, if it is not Wasm 1.0 */
-export type Proposal = 'signExtension' | 'saturatingFloatToInt' | 'bulkMemory' | 'referenceTypes' | 'simd';
+export type Proposal = 'signExtension' | 'saturatingFloatToInt' | 'bulkMemory' | 'referenceTypes' | 'simd' | 'exceptionHandling';
 
 export interface OpInfo {
   name: string;
@@ -65,6 +66,9 @@ def(0x01, 'nop');
 def(0x02, 'block', 'blocktype');
 def(0x03, 'loop', 'blocktype');
 def(0x04, 'if', 'blocktype');
+def(0x1f, 'try_table', 'try_table', 'exceptionHandling');
+def(0x08, 'throw', 'func', 'exceptionHandling');
+def(0x0a, 'throw_ref', 'none', 'exceptionHandling');
 def(0x05, 'else');
 def(0x0b, 'end');
 def(0x0c, 'br', 'label');

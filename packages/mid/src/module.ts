@@ -6,7 +6,7 @@
 import type { V128 } from './simd.ts';
 
 export type NumType = 'i32' | 'i64' | 'f32' | 'f64';
-export type RefType = 'funcref' | 'externref';
+export type RefType = 'funcref' | 'externref' | 'exnref';
 export type ValType = NumType | 'v128' | RefType;
 
 export interface FuncType {
@@ -29,17 +29,19 @@ export interface GlobalType {
   mutable: boolean;
 }
 
+export type TagType = { type: number };
 export type ImportDesc =
   | { kind: 'func'; type: number }
   | { kind: 'table'; table: TableType }
   | { kind: 'memory'; mem: MemType }
-  | { kind: 'global'; global: GlobalType };
+  | { kind: 'global'; global: GlobalType }
+  | { kind: 'tag'; tag: TagType };
 export interface Import {
   module: string;
   name: string;
   desc: ImportDesc;
 }
-export type ExternKind = 'func' | 'table' | 'memory' | 'global';
+export type ExternKind = 'func' | 'table' | 'memory' | 'global' | 'tag';
 export interface Export {
   name: string;
   kind: ExternKind;
@@ -64,6 +66,7 @@ export interface Instr {
   y?: number;
   /** br_table's labels, without the default (which is `x`) */
   labels?: number[];
+  catches?: { kind: 'catch' | 'catch_ref' | 'catch_all' | 'catch_all_ref'; tag?: number; label: number }[];
   /** memarg: log2 of the alignment, and the offset */
   align?: number;
   offset?: number;
@@ -116,6 +119,7 @@ export interface WasmModule {
   tables: TableType[];
   mems: MemType[];
   globals: Global[];
+  tags: TagType[];
   exports: Export[];
   start: number | null;
   elems: Elem[];
@@ -137,6 +141,7 @@ export interface Features {
   referenceTypes: boolean;
   /** 128-bit SIMD: the v128 type and the 0xFD instructions */
   simd: boolean;
+  exceptionHandling: boolean;
 }
 export const WASM1: Features = {
   signExtension: false,
@@ -145,6 +150,7 @@ export const WASM1: Features = {
   bulkMemory: false,
   referenceTypes: false,
   simd: false,
+  exceptionHandling: false,
 };
 export const WASM2: Features = {
   signExtension: true,
@@ -153,6 +159,7 @@ export const WASM2: Features = {
   bulkMemory: true,
   referenceTypes: true,
   simd: true,
+  exceptionHandling: true,
 };
 
 /** A malformed binary (assert_malformed), an invalid module (assert_invalid), or a failed link (assert_unlinkable). */
@@ -187,6 +194,11 @@ export function funcTypes(m: WasmModule): FuncType[] {
 export function importCount(m: WasmModule, kind: ExternKind): number {
   return m.imports.filter(i => i.desc.kind === kind).length;
 }
+export function tagTypes(m: WasmModule): TagType[] {
+  const out: TagType[] = [];
+  for (const im of m.imports) if (im.desc.kind === 'tag') out.push(im.desc.tag);
+  return out.concat(m.tags);
+}
 export function tableTypes(m: WasmModule): TableType[] {
   const out: TableType[] = [];
   for (const im of m.imports) if (im.desc.kind === 'table') out.push(im.desc.table);
@@ -203,7 +215,7 @@ export function globalTypes(m: WasmModule): GlobalType[] {
   return out.concat(m.globals.map(g => g.type));
 }
 export const isNum = (t: ValType): t is NumType => t === 'i32' || t === 'i64' || t === 'f32' || t === 'f64';
-export const isRef = (t: ValType): t is RefType => t === 'funcref' || t === 'externref';
+export const isRef = (t: ValType): t is RefType => t === 'funcref' || t === 'externref' || t === 'exnref';
 export const sameFuncType = (a: FuncType, b: FuncType): boolean =>
   a.params.length === b.params.length &&
   a.results.length === b.results.length &&

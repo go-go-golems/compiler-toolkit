@@ -114,6 +114,7 @@ export function moduleMeta(m: WasmModule, layout: Layout32, features: Features):
       if (d.kind === 'func') return { ...base, type: d.type };
       if (d.kind === 'table') return { ...base, elem: d.table.elem, limits: d.table.limits };
       if (d.kind === 'memory') return { ...base, limits: d.mem.limits };
+      if (d.kind === 'tag') throw new Error('RV32 does not support WebAssembly exception tags');
       return { ...base, global: d.global };
     }),
     funcs: [...funcIdx.map(type => ({ type })), ...m.funcs.map((type, j) => ({ type, sym: funcSymbol(nIF + j) }))],

@@ -40,6 +40,28 @@ test('constants: i64 as a signed BigInt, f32 as its bits', () => {
   assert.equal(m.codes[1].body[0].value, 0x7fa00001);
 });
 
+test('decodes a tag section and validates the tag type and throw operands', () => {
+  const bytes = new Uint8Array([
+    0, 97, 115, 109, 1, 0, 0, 0,
+    1, 5, 1, 0x60, 1, 0x7f, 0,       // (i32) -> ()
+    3, 2, 1, 0,                      // one function of type 0
+    13, 3, 1, 0, 0,                  // one tag of type 0
+    10, 8, 1, 6, 0, 0x41, 0, 0x08, 0, 0x0b, // i32.const 0; throw 0
+  ]);
+  const m = decode(bytes);
+  assert.deepEqual(m.tags, [{ type: 0 }]);
+  assert.equal(m.codes[0].body[1].op, 'throw');
+  validate(m);
+  refuses(() => decode(bytes, { features: WASM1 }), 'malformed', 'malformed section id');
+
+  const invalidTag = decode(new Uint8Array([
+    0, 97, 115, 109, 1, 0, 0, 0,
+    1, 5, 1, 0x60, 0, 1, 0x7f,
+    13, 3, 1, 0, 0,
+  ]));
+  refuses(() => validate(invalidTag), 'invalid', 'tag type must not have results');
+});
+
 test('malformed binaries', () => {
   refuses(() => decode(new Uint8Array([0x00, 0x61])), 'malformed', 'unexpected end');
   refuses(() => decode(new Uint8Array([0x00, 0x61, 0x73, 0x6e, 1, 0, 0, 0])), 'malformed', 'magic header not detected');
@@ -51,8 +73,8 @@ test('malformed binaries', () => {
     'malformed',
     'integer representation too long',
   );
-  // a section id past the last one
-  refuses(() => decode(new Uint8Array([...head, 0x0d, 0x00])), 'malformed', 'malformed section id');
+  // a section id past the tag section
+  refuses(() => decode(new Uint8Array([...head, 0x0e, 0x00])), 'malformed', 'malformed section id');
   // the data count section is 2.0 (bulk memory)
   refuses(() => decode(new Uint8Array([...head, 0x0c, 0x01, 0x00]), { features: WASM1 }), 'malformed', 'malformed section id');
   decode(new Uint8Array([...head, 0x0c, 0x01, 0x00]), { features: WASM2 });

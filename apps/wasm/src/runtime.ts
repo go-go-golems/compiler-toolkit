@@ -373,7 +373,7 @@ export function instantiate(c: Compiled, resolve: Resolver = () => undefined): I
   for (const mt of m.mems) inst.mems.push(new Memory(mt.limits));
   for (const g of m.globals) inst.globals.push(new Global(g.type, inst.evalConst(g.init)));
   for (const e of m.exports) {
-    const space = { func: inst.funcs, table: inst.tables, memory: inst.mems, global: inst.globals }[e.kind];
+    const space = { func: inst.funcs, table: inst.tables, memory: inst.mems, global: inst.globals, tag: [] as unknown[] }[e.kind];
     inst.exports.set(e.name, { kind: e.kind, value: space[e.index] } as Extern);
   }
   inst.elems = m.elems.map(e => e.init.map(x => inst.evalConst(x) as Ref));

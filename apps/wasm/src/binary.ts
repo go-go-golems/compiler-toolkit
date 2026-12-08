@@ -142,6 +142,7 @@ export function decode(bytes: Uint8Array, opts: DecodeOptions = {}): WasmModule 
     tables: [],
     mems: [],
     globals: [],
+    tags: [],
     exports: [],
     start: null,
     elems: [],
@@ -153,12 +154,12 @@ export function decode(bytes: Uint8Array, opts: DecodeOptions = {}): WasmModule 
   };
   const d = new Decoder(r, m, features);
   // the order of the sections that are not custom (the data count section, 12, comes between 9 and 10)
-  const ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 10, 11];
+  const ORDER = [0, 1, 2, 3, 4, 5, 13, 6, 7, 8, 9, 12, 10, 11];
   let last = 0;
   let sawCode = false;
   while (r.pos < bytes.length) {
     const id = r.u8();
-    if (id > 12 || (id === 12 && !features.bulkMemory)) throw malformed('malformed section id');
+    if (id > 13 || (id === 12 && !features.bulkMemory) || (id === 13 && !features.exceptionHandling)) throw malformed('malformed section id');
     const size = r.len();
     const start = r.pos;
     const end = start + size;
@@ -234,6 +235,12 @@ class Decoder {
       case 6:
         m.globals = this.vec(() => this.global());
         return;
+      case 13:
+        m.tags = this.vec(() => {
+          if (r.u8() !== 0) throw malformed('malformed tag attribute');
+          return { type: r.u32() };
+        });
+        return;
       case 7:
         m.exports = this.vec(() => this.export());
         return;
@@ -286,6 +293,9 @@ class Decoder {
       case 0x6f:
         if (this.f.referenceTypes) return 'externref';
         break;
+      case 0x69:
+        if (this.f.exceptionHandling) return 'exnref';
+        break;
     }
     throw malformed('malformed value type');
   }
@@ -293,6 +303,7 @@ class Decoder {
     const b = this.typeCode();
     if (b === 0x70) return 'funcref';
     if (b === 0x6f && this.f.referenceTypes) return 'externref';
+    if (b === 0x69 && this.f.exceptionHandling) return 'exnref';
     throw malformed('malformed reference type');
   }
   funcType(): FuncType {
@@ -332,14 +343,17 @@ class Decoder {
         return { module, name, desc: { kind: 'memory', mem: this.memType() } };
       case 3:
         return { module, name, desc: { kind: 'global', global: this.globalType() } };
+      case 4:
+        if (this.r.u8() !== 0) throw malformed('malformed tag attribute');
+        return { module, name, desc: { kind: 'tag', tag: { type: this.r.u32() } } };
     }
     throw malformed('malformed import kind');
   }
   export(): Export {
     const name = this.r.name();
     const k = this.r.u8();
-    const kinds: ExternKind[] = ['func', 'table', 'memory', 'global'];
-    if (k > 3) throw malformed('malformed export kind');
+    const kinds: ExternKind[] = ['func', 'table', 'memory', 'global', 'tag'];
+    if (k > 4) throw malformed('malformed export kind');
     return { name, kind: kinds[k], index: this.r.u32() };
   }
   global(): Global {
@@ -473,6 +487,24 @@ class Decoder {
             r.pos++;
             this.instrs(out, depth + 1);
           }
+          const endAt = r.pos;
+          this.expectEnd();
+          out.push({ op: 'end', at: endAt });
+          continue;
+        }
+        case 'try_table': {
+          ins.bt = this.blockType();
+          ins.catches = this.vec(() => {
+            const kind = this.r.u8();
+            if (kind > 3) throw malformed('malformed catch clause');
+            const names = ['catch', 'catch_ref', 'catch_all', 'catch_all_ref'] as const;
+            const clause = { kind: names[kind], label: 0 } as { kind: 'catch' | 'catch_ref' | 'catch_all' | 'catch_all_ref'; tag?: number; label: number };
+            if (kind < 2) clause.tag = this.r.u32();
+            clause.label = this.r.u32();
+            return clause;
+          });
+          out.push(ins);
+          this.instrs(out, depth + 1);
           const endAt = r.pos;
           this.expectEnd();
           out.push({ op: 'end', at: endAt });

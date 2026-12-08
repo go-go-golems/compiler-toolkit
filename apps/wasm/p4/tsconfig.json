@@ -1,4 +1,0 @@
-{
-  "extends": "../bench/tsconfig.json",
-  "include": ["host/*.ts", "../bench/*.ts"]
-}

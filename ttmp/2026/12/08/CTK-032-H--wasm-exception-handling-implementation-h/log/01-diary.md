@@ -1,0 +1,38 @@
+---
+Title: Diary
+Ticket: CTK-032-H
+Status: active
+Topics: []
+DocType: log
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: ""
+LastUpdated: 2026-12-08T10:03:55.813425028-05:00
+WhatFor: ""
+WhenToUse: ""
+---
+
+# Diary
+
+<!-- Log entries in reverse chronological order (newest first) -->
+
+## 2026-12-08 - Entry Title
+
+<!-- Log entry content -->
+
+## 2026-12-08 - Entry Title
+
+<!-- Previous log entry -->
+
+## 2026-12-08 — Kickoff
+- Request: implement WebAssembly exception handling per CTK-032 brief; first create CTK-032-H, read brief and landscape; base gate requests on `d02bca240a9a`; commit working states.
+- Created ticket with `docmgr ticket create-ticket --ticket CTK-032-H --title "Wasm exception handling, implementation H"`.
+- Read CTK-032 brief and landscape. Read toolkit README. The brief's `docs/guide.md` and `docs/design.md` were at `packages/toolkit/docs/`; read them after locating.
+- A root-relative docs-path mismatch was recorded in `various/gate-friction.md`.
+- Design decision: represent tags in a separate index space, `try_table` catches inline in the flat `Instr`, and `exnref` as an ordinary reference value type. Native cross-frame exception transport requires backend/runtime support and is not safely emulated via existing trap unwinding.
+- Gate request: `npm run gate -- test --base d02bca240a9a`; submitted as `r1138` (`test ctk-032/h`), listed 2 of 2 suites' items on uu; verdict pending at diary update.
+- Local `npm run check` in apps/wasm failed with missing `Instr.catches` and non-exhaustive tag kind consumers in runtime/validator/backends. Recorded in friction log; fixing.
+- A combined edit/test command was mistakenly run from `apps/wasm` with root-relative paths. Exact errors: `zsh:1: no such file or directory: ttmp/2026/12/08/CTK-032-H--wasm-exception-handling-implementation-h/log/01-diary.md` and `FileNotFoundError: [Errno 2] No such file or directory: 'apps/wasm/test/decode.test.ts'`; no intended edits occurred.
+- A validation inspection command again used root-relative paths while running in `apps/wasm`: `sed: can't read apps/wasm/src/validate.ts: No such file or directory` and `rg: apps/wasm/src/validate.ts: IO error: No such file or directory`. The subsequent app `npm run check` succeeded. I will use repository-root paths only from the root.

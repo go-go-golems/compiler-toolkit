@@ -6,7 +6,7 @@
 import type { V128 } from './simd.ts';
 
 export type NumType = 'i32' | 'i64' | 'f32' | 'f64';
-export type RefType = 'funcref' | 'externref';
+export type RefType = 'funcref' | 'externref' | 'exnref';
 export type ValType = NumType | 'v128' | RefType;
 
 export interface FuncType {
@@ -33,13 +33,14 @@ export type ImportDesc =
   | { kind: 'func'; type: number }
   | { kind: 'table'; table: TableType }
   | { kind: 'memory'; mem: MemType }
-  | { kind: 'global'; global: GlobalType };
+  | { kind: 'global'; global: GlobalType }
+  | { kind: 'tag'; type: number };
 export interface Import {
   module: string;
   name: string;
   desc: ImportDesc;
 }
-export type ExternKind = 'func' | 'table' | 'memory' | 'global';
+export type ExternKind = 'func' | 'table' | 'memory' | 'global' | 'tag';
 export interface Export {
   name: string;
   kind: ExternKind;
@@ -77,6 +78,8 @@ export interface Instr {
   /** select's explicit result types; ref.null's type */
   types?: ValType[];
   ref?: RefType;
+  /** try_table catch clauses */
+  catches?: { kind: 'catch' | 'catch_ref' | 'catch_all' | 'catch_all_ref'; tag?: number; label: number }[];
   /** the byte offset in the module, for messages */
   at?: number;
 }
@@ -116,6 +119,7 @@ export interface WasmModule {
   tables: TableType[];
   mems: MemType[];
   globals: Global[];
+  tags: number[];
   exports: Export[];
   start: number | null;
   elems: Elem[];
@@ -137,6 +141,7 @@ export interface Features {
   referenceTypes: boolean;
   /** 128-bit SIMD: the v128 type and the 0xFD instructions */
   simd: boolean;
+  exceptionHandling: boolean;
 }
 export const WASM1: Features = {
   signExtension: false,
@@ -145,6 +150,7 @@ export const WASM1: Features = {
   bulkMemory: false,
   referenceTypes: false,
   simd: false,
+  exceptionHandling: false,
 };
 export const WASM2: Features = {
   signExtension: true,
@@ -153,6 +159,7 @@ export const WASM2: Features = {
   bulkMemory: true,
   referenceTypes: true,
   simd: true,
+  exceptionHandling: true,
 };
 
 /** A malformed binary (assert_malformed), an invalid module (assert_invalid), or a failed link (assert_unlinkable). */
@@ -203,7 +210,7 @@ export function globalTypes(m: WasmModule): GlobalType[] {
   return out.concat(m.globals.map(g => g.type));
 }
 export const isNum = (t: ValType): t is NumType => t === 'i32' || t === 'i64' || t === 'f32' || t === 'f64';
-export const isRef = (t: ValType): t is RefType => t === 'funcref' || t === 'externref';
+export const isRef = (t: ValType): t is RefType => t === 'funcref' || t === 'externref' || t === 'exnref';
 export const sameFuncType = (a: FuncType, b: FuncType): boolean =>
   a.params.length === b.params.length &&
   a.results.length === b.results.length &&

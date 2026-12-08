@@ -378,10 +378,13 @@ export function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF
       kind = 2;
       b = BigInt(d.mem.limits.min);
       c = d.mem.limits.max === undefined ? U64_MAX : BigInt(d.mem.limits.max);
-    } else {
+    } else if (d.kind === 'global') {
       kind = 3;
       a = BigInt(TYPE_CODE[d.global.type]);
       b = d.global.mutable ? 1n : 0n;
+    } else {
+      kind = 4;
+      a = BigInt(d.type);
     }
     importData.push(q(ml), q(mp), q(nl), q(np), q(kind), q(a), q(b), q(c));
   }
@@ -416,7 +419,7 @@ export function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF
   const exportData: string[] = [`${exports}:`];
   for (const e of m.exports) {
     const [l, p] = str(e.name);
-    exportData.push(q(l), q(p), q({ func: 0, table: 1, memory: 2, global: 3 }[e.kind]), q(e.index));
+    exportData.push(q(l), q(p), q({ func: 0, table: 1, memory: 2, global: 3, tag: 4 }[e.kind]), q(e.index));
   }
   // element segments
   const elems = lbl('elems');

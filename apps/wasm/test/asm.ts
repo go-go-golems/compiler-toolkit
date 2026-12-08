@@ -3,7 +3,7 @@
 
 import { FD_OPS } from '@go-go-golems/ctk-mid';
 
-export const T = { i32: 0x7f, i64: 0x7e, f32: 0x7d, f64: 0x7c, v128: 0x7b, funcref: 0x70, externref: 0x6f } as const;
+export const T = { i32: 0x7f, i64: 0x7e, f32: 0x7d, f64: 0x7c, v128: 0x7b, funcref: 0x70, externref: 0x6f, exnref: 0x69 } as const;
 export type TypeName = keyof typeof T;
 
 export function uleb(n: number | bigint): number[] {
@@ -134,6 +134,7 @@ export interface ModuleDef {
   /** imported globals (they come first in the global index space) */
   importGlobals?: { module: string; name: string; type: TypeName; mutable?: boolean }[];
   globals?: GlobalDef[];
+  tags?: number[];
   /** table 0, a funcref table: these functions from index 0 (an array), or this many empty entries (a number) */
   table?: number[] | number;
   /** active element segments of table 0 when `table` is a number: [offset, function indices] */
@@ -153,6 +154,7 @@ export function wasm(m: ModuleDef): Uint8Array {
   if (Array.isArray(m.table)) bytes.push(...section(4, vec([[0x70, 0x01, ...uleb(m.table.length), ...uleb(m.table.length)]])));
   else if (m.table !== undefined) bytes.push(...section(4, vec([[T.funcref, 0x00, ...uleb(m.table)]])));
   if (m.memory !== undefined) bytes.push(...section(5, vec([[0x00, ...uleb(m.memory)]])));
+  if (m.tags?.length) bytes.push(...section(13, vec(m.tags.map(type => [0x00, ...uleb(type)]))));
   if (m.globals?.length) bytes.push(...section(6, vec(m.globals.map(g => [T[g.type], g.mutable ? 1 : 0, ...g.init, 0x0b]))));
   const nIG = m.importGlobals?.length ?? 0;
   const nimp = m.imports?.length ?? 0;

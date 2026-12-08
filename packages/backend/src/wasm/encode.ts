@@ -268,10 +268,14 @@ export function encode(m: WasmModule): Uint8Array {
         } else if (d.kind === 'memory') {
           o.byte(2);
           limits(o, d.mem.limits);
-        } else {
+        } else if (d.kind === 'global') {
           o.byte(3);
           valType(o, d.global.type);
           o.byte(d.global.mutable ? 1 : 0);
+        } else {
+          o.byte(4);
+          o.byte(0);
+          o.u32(d.type);
         }
       }),
     );
@@ -296,7 +300,7 @@ export function encode(m: WasmModule): Uint8Array {
     section(out, 7, o =>
       o.vec(m.exports, e => {
         o.name(e.name);
-        o.byte({ func: 0, table: 1, memory: 2, global: 3 }[e.kind]);
+        o.byte({ func: 0, table: 1, memory: 2, global: 3, tag: 4 }[e.kind]);
         o.u32(e.index);
       }),
     );

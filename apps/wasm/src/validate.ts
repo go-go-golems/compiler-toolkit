@@ -35,6 +35,7 @@ export interface Context {
   tables: TableType[];
   mems: number;
   globals: GlobalType[];
+  tags: number[];
   elems: ValType[];
   datas: number | null;
   locals: ValType[];
@@ -137,6 +138,12 @@ class CodeValidator {
     if (x >= this.c.elems.length) throw invalid(`unknown elem segment ${x}`);
     return this.c.elems[x];
   }
+  tag(x: number): FuncType {
+    if (x >= this.c.tags.length) throw invalid(`unknown tag ${x}`);
+    const t = this.type(this.c.tags[x]);
+    if (t.results.length) throw invalid('tag type must not have results');
+    return t;
+  }
   data(x: number): void {
     if (this.c.datas === null || x >= this.c.datas) throw invalid(`unknown data segment ${x}`);
   }
@@ -182,10 +189,19 @@ class CodeValidator {
         this.unreachable();
         return;
       case 'block':
-      case 'loop': {
+      case 'loop':
+      case 'try_table': {
         const t = blockSig(this.c.types, ins.bt, this.c.features);
         this.popVals(t.params);
         this.pushCtrl(op, t.params, t.results);
+        if (op === 'try_table') {
+          for (const clause of ins.catches ?? []) {
+            const payload: ValType[] = clause.tag === undefined ? [] : this.tag(clause.tag).params;
+            if (clause.kind === 'catch_ref' || clause.kind === 'catch_all_ref') payload.push('exnref');
+            const target = this.label(clause.label);
+            if (!sameTypes(payload, this.labelTypes(target))) throw invalid('type mismatch');
+          }
+        }
         return;
       }
       case 'if': {
@@ -233,6 +249,16 @@ class CodeValidator {
         this.unreachable();
         return;
       }
+      case 'throw': {
+        const tag = this.tag(ins.x!);
+        this.popVals(tag.params);
+        this.unreachable();
+        return;
+      }
+      case 'throw_ref':
+        this.popExpect('exnref');
+        this.unreachable();
+        return;
       case 'return':
         this.popVals(this.c.results);
         this.unreachable();
@@ -376,6 +402,11 @@ export function validate(m: WasmModule, features: Features = WASM2): void {
   const importedGlobals = globals.slice(0, importCount(m, 'global'));
 
   for (const t of m.types) if (!features.multiValue && t.results.length > 1) throw invalid('invalid result arity');
+  const tagTypes = [...m.imports.flatMap(im => im.desc.kind === 'tag' ? [im.desc.type] : []), ...m.tags];
+  for (const index of tagTypes) {
+    if (index >= m.types.length) throw invalid(`unknown type ${index}`);
+    if (m.types[index].results.length) throw invalid('tag type must not have results');
+  }
   for (const im of m.imports) {
     if (im.desc.kind === 'func' && im.desc.type >= m.types.length) throw invalid(`unknown type ${im.desc.type}`);
     if (im.desc.kind === 'table') validateLimits(im.desc.table.limits, 0xffffffff, 'table size');
@@ -401,6 +432,7 @@ export function validate(m: WasmModule, features: Features = WASM2): void {
     tables,
     mems: mems.length,
     globals,
+    tags: [...m.imports.flatMap(im => im.desc.kind === 'tag' ? [im.desc.type] : []), ...m.tags],
     elems: m.elems.map(e => e.type),
     datas: m.dataCount ?? (features.bulkMemory ? null : m.datas.length),
     locals: [],
@@ -446,7 +478,7 @@ export function validate(m: WasmModule, features: Features = WASM2): void {
   for (const e of m.exports) {
     if (names.has(e.name)) throw invalid('duplicate export name');
     names.add(e.name);
-    const n = { func: funcs.length, table: tables.length, memory: mems.length, global: globals.length }[e.kind];
+    const n = { func: funcs.length, table: tables.length, memory: mems.length, global: globals.length, tag: m.tags.length + importCount(m, 'tag') }[e.kind];
     if (e.index >= n) throw invalid(`unknown ${e.kind === 'func' ? 'function' : e.kind} ${e.index}`);
   }
 }

@@ -114,7 +114,8 @@ export function moduleMeta(m: WasmModule, layout: Layout32, features: Features):
       if (d.kind === 'func') return { ...base, type: d.type };
       if (d.kind === 'table') return { ...base, elem: d.table.elem, limits: d.table.limits };
       if (d.kind === 'memory') return { ...base, limits: d.mem.limits };
-      return { ...base, global: d.global };
+      if (d.kind === 'global') return { ...base, global: d.global };
+      throw new Error('RV32 does not support tag imports');
     }),
     funcs: [...funcIdx.map(type => ({ type })), ...m.funcs.map((type, j) => ({ type, sym: funcSymbol(nIF + j) }))],
     tables: m.tables.map(t => ({ elem: t.elem, limits: t.limits })),

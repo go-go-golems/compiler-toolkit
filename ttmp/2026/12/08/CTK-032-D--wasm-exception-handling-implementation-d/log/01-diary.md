@@ -54,3 +54,16 @@ new unwinding mechanism.
   the interpreter holds them in JS.
 - Next: run one EH module end-to-end on the native engine (build path), then pin the spec tests (wabt wast2json)
   and wire the `eh` suite into the gate via the ticket's gate/ scripts; then AArch64 spec run.
+- Pinned the spec EH tests (spec repo at 4be0857, wabt 1.0.42, both sha256-pinned; the conversion adjustments are in
+  ehdata.ts's header comment) and wired the `eh` suite into the runner; commit e693b3d. Interpreter: 98 passed,
+  0 failed (2 message mismatches on throw.wast's detailed type-mismatch texts, which the runner tolerates).
+- Native x64 debugging (the long part): the suite initially crashed the host. Root cause, found after bisecting with
+  hand-built scenarios (apps/wasm/scratch-eh.ts, since removed): the `rtcall` helper in select prepends the context
+  register to every runtime call, but the EH runtime functions that take no context (eh_check, eh_current, eh_clear,
+  eh_tag_of, eh_throw_ref, eh_payload1) were declared without one, so `ctkw_eh_tag_of` received the context *as the
+  exception*. One more instance of the same shape: ctkw_eh_payload1's C declaration still had a ctx parameter. Fixed
+  in x64 and a64 (commit 3b40ae0). Along the way: CTKW_EXCEPTION (4) collided with CTKW_TRAP_INVALID_CONVERSION
+  (4), turning trapping float truncations into exceptions in the host — moved to 100.
+- Result on x64: tag, throw, throw_ref, try_table all pass natively (98 passed, 0 failed); the whole monorepo's
+  `npm test` is green in both modes.
+- Next: the a64 engine through the gate (bling), the gate suite wiring, and the final gate requests.

@@ -626,7 +626,8 @@ export const Mid = tk
     effect: 'call',
     result: a => a.ty !== '',
     type: resultType,
-    eval: (args, { func, eh }, ctx: MidRuntime) => catchingCall(ctx, eh, () => ctx.call(func, args)),
+    eval: (args, { func, eh }, ctx: MidRuntime) =>
+      eh ? catchingCall(ctx, () => ctx.call(func, args)) : callResult(ctx.call(func, args)),
     format: (v: AnyValue) => `call ${funcName(v, v.attrs.func)}(${v.args.map((a: AnyValue) => a.ref).join(', ')})`,
   })
   // call_indirect(args…, i): the function at index i of the table, which must have type `sig`
@@ -636,8 +637,11 @@ export const Mid = tk
     effect: 'call',
     result: a => a.ty !== '',
     type: resultType,
-    eval: (args, { sig, table, eh }, ctx: MidRuntime) =>
-      catchingCall(ctx, eh, () => ctx.callIndirect(table, sig, args[args.length - 1], args.slice(0, -1))),
+    eval: (args, { sig, table, eh }, ctx: MidRuntime) => {
+      const index = args[args.length - 1];
+      const params = args.slice(0, -1);
+      return eh ? catchingCall(ctx, () => ctx.callIndirect(table, sig, index, params)) : callResult(ctx.callIndirect(table, sig, index, params));
+    },
   })
   .op('proj', { args: 1, attrs: { index: 'int', ty: 'str' }, type: (v: AnyValue) => v.attrs.ty, eval: ([t], { index }) => t[index] })
   // mem.check(p): traps with "out of bounds memory access" unless the `bytes` bytes at the effective address
@@ -723,8 +727,7 @@ export interface ModuleMeta {
   stackPointer?: number;
 }
 
-function catchingCall(ctx: MidRuntime, eh: boolean | undefined, call: () => unknown[]): unknown {
-  if (!eh) return callResult(call());
+function catchingCall(ctx: MidRuntime, call: () => unknown[]): unknown {
   try {
     return callResult(call());
   } catch (error) {

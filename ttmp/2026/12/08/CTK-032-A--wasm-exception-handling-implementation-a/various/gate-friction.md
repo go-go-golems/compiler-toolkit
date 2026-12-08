@@ -85,3 +85,10 @@
 - **What I expected:** The required EH interpreter checks alongside the native checkpoint.
 - **Cost:** Cancelled my own overbroad request and assigned the EH interpreter suite its own engine selector.
 - **Severity:** slowed
+
+## 2026-12-08T00:38:43-05:00 Docmgr relation requires YAML frontmatter
+- **Command:** `docmgr doc relate --doc "ttmp/2026/12/08/CTK-032-A--wasm-exception-handling-implementation-a/design-doc/01-exception-handling.md" --file-note "/home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/eh-a/apps/wasm/src/translate.ts:Builds exceptional control-flow edges and handler dispatch" --file-note "/home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/eh-a/apps/wasm/src/native/runtime.c:Owns native tag identity and pending exceptions" --file-note "/home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/eh-a/apps/wasm/test/exception.test.ts:Checks native and interpreter agreement" --file-note "/home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/eh-a/ttmp/2026/12/08/CTK-032-A--wasm-exception-handling-implementation-a/gate/91-eh-spec.ts:Registers the conformance suites"`
+- **What happened:** `Error: document has invalid frontmatter (fix before relating files)`, with `frontmatter delimiters '---' not found`.
+- **What I expected:** Docmgr would add code links to the design.
+- **Cost:** Added ticket document metadata and retried.
+- **Severity:** annoyed

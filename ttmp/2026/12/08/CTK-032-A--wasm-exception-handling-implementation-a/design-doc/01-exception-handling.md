@@ -1,3 +1,29 @@
+---
+Title: Exception handling implementation
+Ticket: CTK-032-A
+Status: active
+Topics:
+    - backend
+    - testing
+DocType: design-doc
+Intent: long-term
+Owners: []
+RelatedFiles:
+    - Path: repo://apps/wasm/src/native/runtime.c
+      Note: Owns native tag identity and pending exceptions
+    - Path: repo://apps/wasm/src/translate.ts
+      Note: Builds exceptional control-flow edges and handler dispatch
+    - Path: repo://apps/wasm/test/exception.test.ts
+      Note: Checks native and interpreter agreement
+    - Path: repo://ttmp/2026/12/08/CTK-032-A--wasm-exception-handling-implementation-a/gate/91-eh-spec.ts
+      Note: Registers the conformance suites
+ExternalSources: []
+Summary: Exception dispatch, tag identity, native ABI, and conformance inputs.
+LastUpdated: 2026-12-08T00:38:43.861701-05:00
+WhatFor: Describe the exception handling implementation.
+WhenToUse: When reviewing exception lowering or the native runtime ABI.
+---
+
 # Exception handling implementation
 
 The translator represents exception paths as ordinary SSA edges. Each active try_table owns a lazily created dispatch block. A throw, or a call with an exceptional result, jumps to the innermost dispatch block. A matching clause clears the pending exception and jumps to its surrounding label with the original payload and optional exception reference. A miss forwards to the next outer dispatch block. Locals use the existing SSA builder and therefore carry the values at the throwing instruction or call.

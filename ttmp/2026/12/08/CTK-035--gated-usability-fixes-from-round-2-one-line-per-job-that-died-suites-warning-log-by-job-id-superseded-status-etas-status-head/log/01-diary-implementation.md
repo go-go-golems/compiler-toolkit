@@ -323,3 +323,97 @@ testable without a server.
 ### Technical details
 - `wait`'s text: `SUPERSEDED by r1221  checkpoint ctk-032/g (r1174) on tree T after 8:08: 3310 items, 1 run, 0 shared,
   0 already proven, 3309 not run` / `  its verdict is r1221's: npm run gate -- wait r1221`.
+
+## Step 6: Item 5 — expected durations, and a dashboard follow-up to item 4
+
+`Scheduler.forecast` runs the scheduler forward on a copy of its live state (design §6.3), and its answer is printed
+in four places: `plan` (on idle hosts, configured times), the `submitted rN` line (the server's, after listing),
+`wait`'s progress line, and `explain`. Writing the tests for it showed that item 4 had changed what the dashboard's
+request sheet lists as failed; that got its own commit and test.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Item 5: design §6; "design how the estimate is computed … before coding" was done in
+Step 1.
+**Inferred user intent:** An agent knows how long to wait, and waits instead of polling.
+**Commit (code):** 5c028ae — "gate: expected durations in plan, the submission, wait and explain (CTK-035 item 5)";
+4b02534 — "gate dashboard: a superseded request's never-run items are not failures (CTK-035 item 4)".
+
+### What I did
+- `src/scheduler.ts`: `forecast(id, now)`, `forecastSpec(spec, now)`, `fork(spec?)`, `runTo(id, now)`; `explain`'s
+  line. `src/types.ts`: `Forecast`, `ForecastResult`. `src/render.ts`: `about`, `basisOf`, `etaText(f, after)`.
+- `src/server.ts`: `expected(id)` in the submit reply (`items`, `eta`), op `estimate`. `src/client.ts`:
+  `submitNoted` returns them, `estimate(id)` (null from an old server). `src/here.ts`: the same in-process.
+- `src/cli.ts`: `submittedLine`, `progressLine`; `waitFor`'s tick asks `estimate`.
+- `src/plan.ts`: `idleForecast(config, spec)` (a fresh `Scheduler` of the server's hosts with REUSE, every `data:` need
+  given to them), `Plan.expected` filled by `planTree`, `render` prints it. `src/deploy.ts`: `hostSpec(h)`, which
+  `remoteHosts` now uses.
+- Tests: `scheduler.test.ts` (two, one of them the timing), `cli.test.ts`, `plan.test.ts`, `server.test.ts`, and an
+  assertion in the toy's `test --here` test.
+- Docs: `docs/cli.md` (plan, the event commands, explain), `README.md` (the plan example, rerun), `docs/scheduler.md`
+  (a paragraph on forecasts), design §6.5a "As built".
+- `src/dash.ts` (`requestDetail`): items without an outcome (`!via`, `pending` or `not-run`) are not done, not failed;
+  `test/dash.test.ts`.
+
+### Why
+- Design §6.3: the packer, ranks and fair queueing are the scheduler's code; a formula would be a second scheduler.
+
+### What worked
+- `node --test --test-name-pattern="CTK-035 item 5" test/scheduler.test.ts test/cli.test.ts test/plan.test.ts
+  test/server.test.ts` → pass 5; `npm test` → `ℹ tests 206 ℹ pass 206 ℹ fail 0` (then 207 with the dashboard test).
+- `CTK_TIMES=1 node --test --test-name-pattern="few hundred" test/scheduler.test.ts` → `forecast of the last of 300
+  requests: 98.2 ms, 1140 s ahead`.
+- This repository's plans (`npm run -s gate -- plan EVENT --changed apps/wasm/src/spec/main.ts`):
+
+  ```
+  request 1: test worktree: 9 demands, 9 items, about 17 core-minutes; expected about 3 min on idle hosts (configured times)
+  request 1: checkpoint worktree: 15 demands, 15 items, about 63 core-minutes; expected about 7 min on idle hosts (configured times)
+  request 1: pr worktree: 54 demands, 54 items, about 199 core-minutes; expected about 20 min on idle hosts (configured times); recommended work within 30.0 min
+  request 2: campaign worktree/csmith: 1 demands, 440 items, about 13 core-minutes; expected about 2 min on idle hosts (configured times)
+  ```
+- The toy's `test --here`: `submitted r1: test work: 6 items, expected under a minute (configured times: no run of these
+  suites measured yet)`.
+
+### What didn't work
+- With the nine changed sources stashed, the five item-5 tests → `ℹ pass 0 ℹ fail 5` (`TypeError:
+  d.sched.forecast is not a function`, `TypeError: idleForecast is not a function`, the server test `actual: undefined,
+  expected: 30` for the reply's items). Popped.
+- My first toy assertion expected `3 items`; the run said `6 items` (two suites of three): corrected the test, not the
+  code.
+- `npm test` stopped at the type-check: `test/plan.test.ts(339,43): error TS2322: Type '{ remainingMs: number;
+  configured: string[]; }' is not assignable to type 'ForecastResult'` (a cast in my test); replaced the cast with an
+  assertion that it is not `blocked`.
+- The dashboard test, written before its fix, failed as expected (`+ actual - expected` on `detail.failed`), and passed
+  after.
+
+### What I learned
+- The scheduler's `random` is seeded in the simulator; a fork that shared it would have shifted the scenarios'
+  audits whenever something asked for a forecast. The fork uses its own.
+- `submit` reads only the evidence of its own demands' keys, so `forecastSpec` copies only those.
+
+### What was tricky to build
+- Ending jobs in the fork: running ones `done` with every item passing at their estimate; ones the scheduler is
+  stopping (preemption, a timeout) `stopped` with the share of their items their run covers, so the continuation job
+  the real scheduler would queue is queued; jobs already past their estimate given a tenth of it, and `overrun` set
+  only when the request waits for one of them.
+- Deciding "blocked": a lost host never ends, but aging and a drained host's return are clock events (`nextWake`) that
+  can start things; 50 steps with nothing running ends the run with the first queued job's `blocked` reason.
+
+### What warrants a second pair of eyes
+- `fork()` shares the demands' specs and the jobs' item arrays with the real scheduler; it is safe only while the
+  scheduler replaces those arrays rather than mutating them (it does today: `trim`, `carve`, `continueJob` assign new
+  arrays). The test checks the snapshot is equal before and after a forecast.
+- The idle estimate counts an unlisted suite as one item of its whole configured time, so it is the configured total,
+  not a measured one; the submission's estimate is the one to trust.
+
+### What should be done in the future
+- The dashboard could show each active request's forecast (`Scheduler.forecast` is cheap enough per request).
+
+### Code review instructions
+- `git show 5c028ae -- tools/gate/src/scheduler.ts` (the forecast is one block, `// forecasts`), then `src/cli.ts`,
+  `src/plan.ts`; `git show 4b02534`.
+
+### Technical details
+- Wording: `about(ms)`: `under a minute`; to the minute up to 10; to 5 minutes up to an hour; to a quarter hour beyond.
+  Basis: `measured times` / `configured times: no run of these suites measured yet` / `measured, and configured for N of
+  M demands not measured yet`; `; some of its jobs have run past their estimates`; `no estimate: <job> @<arch>: <why>`.

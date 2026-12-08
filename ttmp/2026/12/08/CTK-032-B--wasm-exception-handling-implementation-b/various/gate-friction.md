@@ -71,3 +71,10 @@ No gate friction encountered yet.
 - **What I expected:** the focused app suite to start soon after submission.
 - **Cost:** qualification is delayed; the request remains active and I have not replaced it.
 - **Severity:** slowed
+
+## 2026-12-08 AArch64 Wasm gate suite failure lacks test detail
+- **Command:** `npm run gate -- ledger r766`
+- **What happened:** after 13 minutes, ledger reported `734 passed, 0 known failures, 2575 pending, 1 fail`, identifying `test/apps/wasm @arm64` only. The ledger summary does not show failed test names or output.
+- **What I expected:** the remote full app suite to pass after the focused local exception tests passed.
+- **Cost:** the checkpoint is not clean; I will collect its final report and inspect the permitted request's details before changing code.
+- **Severity:** blocked

@@ -296,3 +296,64 @@ fail without the change and pass with it.
 - Error texts: `45-j.mjs: join test: no file declares event test (events: none)`; `45-j.mjs: join test: nothing/* names
   no suite`; `45-r.mjs: event test: replace of an event no file before this one declared (files load by number; to add
   a suite to an event from a file of any number: g.join('test', row))`.
+
+## Step 5: C1 — `gate log`, and a ledger that leads with failures
+
+Every agent had to ssh into gated's directories to learn why an item failed. The server already talks to each host's
+executor, so `log` asks the executor for the end of a job's log (a new `tail` op beside `has`) and combines it with the
+failing items' record errors. The ledger now sorts failures before errors before pending items and prints each item's
+job id; a failing `wait` names the `log` command per failing demand.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Item C1 of the revised §10 order, with tests that fail without it and docs.
+**Inferred user intent:** No agent needs ssh to a gate host to diagnose its own request.
+**Commit (code):** 12b9ef3 — "gate log: why a request's items failed, through the server; the ledger leads with failures (CTK-033 C1)"
+
+### What I did
+- `src/hostd.ts`: `tail(id, lines)` (job id checked against `[\w.-]+`, at most the last 1 MiB read, `why` when the log or
+  the directory is gone) and the `tail` op.
+- `src/remote.ts`: `LogPart`, `Remote.logOf(id, {suite, arch, item, job, tail})`; `tail` answers routed like `has`.
+- `src/server.ts` op `log` (`Backend.logOf?`), `src/client.ts` `Client.log`, `src/here.ts` in-process.
+- `src/cli.ts`: `log` command (`logOptions`, `logLines`), `ledgerLines` order and job ids and the `log` pointer,
+  `waitFor`'s `log:` lines. `bin/gate.ts` usage.
+- Tests: `test/remote.test.ts` new case; `test/cli.test.ts` new file (two cases).
+- Docs: `docs/cli.md` summary, exit codes, unknown-command list, `ledger`, `log`; user guide §5.3 bullet, §7.3, §11.
+
+### Why
+- Through the executor, not ssh from the client: the server already reaches every host, and only it knows which jobs
+  belong to a request; that is what makes "another request's job is refused" enforceable.
+
+### What worked
+- `node --test --test-name-pattern="log|ledger" test/remote.test.ts test/cli.test.ts`: three `✔`.
+- With `src/{remote,hostd,cli,server,client,here}.ts` at HEAD (copies in `/tmp/c1bak`): `SyntaxError: The requested
+  module '../src/cli.ts' does not provide an export named 'logLines'` and `TypeError: remote.logOf is not a function`.
+- `npm test`: `ℹ tests 161 … ℹ pass 161 ℹ fail 0`.
+
+### What didn't work
+- `npx tsc`: `src/remote.ts(154,11): error TS2300: Duplicate identifier 'log'` (and `Property 'log' is private …` in
+  here.ts and server.ts): `Remote` has a private `log` (its logger). The method became `logOf`; the socket op and the
+  client method stay `log`.
+- I first wrote cli.md's example as if it were a recorded `log r617` run; it was not one, so it now shows the exact
+  lines `test/cli.test.ts` asserts, labelled as such.
+
+### What I learned
+- The scheduler's `ItemResult.job` is set for evidence taken from another tree's job too, so "the request's jobs" is
+  exactly the set of `res.job` over its demands: its own, shared, and evidence jobs.
+
+### What was tricky to build
+- A demand named by the user with nothing failing must still show something useful: its jobs (from `results`) with no
+  items, so `log r5 spec/x` reads a passing run's output.
+
+### What warrants a second pair of eyes
+- `logOf` awaits each job's tail one after another; a request with many failing jobs on a slow host takes as many
+  round trips (30 s timeout each). Fine for the sizes seen (a handful of failing jobs), not for hundreds.
+
+### What should be done in the future
+- N/A.
+
+### Code review instructions
+- `git show 12b9ef3 -- tools/gate/src/remote.ts tools/gate/src/hostd.ts tools/gate/src/cli.ts`.
+
+### Technical details
+- Socket: `{"re":11,"op":"log","id":"r7","opts":{"suite":"spec/x","arch":"x64","tail":40}}` → `{"re":11,"parts":[…]}`.

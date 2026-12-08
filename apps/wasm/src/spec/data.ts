@@ -19,6 +19,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ehSpecRoot } from './ehdata.ts';
 
 export const SPEC_DATA = {
   name: 'wasm-spectest-wazero-1.9.0',
@@ -47,7 +48,12 @@ export function specRoot(): string {
 }
 
 /** the directory of a suite's scripts and modules; throws, saying how to fetch them, when they are not there */
-export function specDir(suite: 'v1' | 'v2'): string {
+export function specDir(suite: 'v1' | 'v2' | 'eh'): string {
+  if (suite === 'eh') {
+    const dir = ehSpecRoot();
+    if (!existsSync(dir)) throw new Error(`no exception-handling spec test data in ${dir}: run \`node apps/wasm/src/spec/ehdata.ts\` (or set CTK_EH_SPEC_DIR)`);
+    return dir;
+  }
   const dir = join(specRoot(), suite);
   if (!existsSync(dir)) throw new Error(`no spec test data in ${dir}: run \`npm run spec:fetch -w apps/wasm\` (or set CTK_SPEC_DIR)`);
   return dir;

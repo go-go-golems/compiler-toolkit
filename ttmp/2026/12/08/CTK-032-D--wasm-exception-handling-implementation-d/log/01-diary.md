@@ -32,3 +32,25 @@ new unwinding mechanism.
 
 ## Log
 
+
+## Session log
+
+- Read the brief and landscape doc; designed the pending-flag EH lowering (see the design decisions above).
+- Implemented types + decoder + validator + mid EH ops + translation + interpreter: commit bdfca2b. All 6 hand
+  tests in apps/wasm/test/eh.test.ts pass (catch across a call, catch_all_ref + throw_ref rethrow with a saved
+  exnref, nested try_tables, throw_ref null trap, exnref locals/globals/params).
+  Wrong turns, kept here so they are not repeated: the tag section's order is [.. 5, 13, 6 ..] (between memory and
+  global; I first put it after the data count section); a tag *import* is `0x04 <attribute byte> <type index>` and
+  also needs the features.exceptions gate; asm.ts's `blockType` treats a number argument as a *type index* (sleb),
+  so tests must pass the string 'i32'.
+- Implemented the native side: ABI v2 (tags in ctx + descriptor), runtime.c EH state and functions, eh.* select
+  cases for x64 and a64: commit 7d32054. apps/wasm full local suite green (both modes), npm test green at root.
+- Decision: the may-unwind checks (eh.check after calls) are emitted only when features.exceptions — a module
+  compiled without EH cannot have a pending exception, and this keeps RV32, the Wasm backend, benches and the
+  round-trip suites untouched. Known limitation (noted): a non-EH module calling an imported function that throws
+  loses the exception at that boundary; no existing suite does that, and the EH suite compiles every module with
+  the feature.
+- Decision: exception objects are malloc'd and never freed (native) — a leak, acceptable for the spec tests;
+  the interpreter holds them in JS.
+- Next: run one EH module end-to-end on the native engine (build path), then pin the spec tests (wabt wast2json)
+  and wire the `eh` suite into the gate via the ticket's gate/ scripts; then AArch64 spec run.

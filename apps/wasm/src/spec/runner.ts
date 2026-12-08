@@ -21,20 +21,23 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 import { join } from 'node:path';
 import { CompileError, UnsupportedError, WASM1, WASM2, Trap, isNaN32, isNaN64, fromLanes, isV128, lanes, LEGALIZATIONS, Mid, verifyMid } from '@go-go-golems/ctk-mid';
 import type { Features, Lane, Shape, V128 } from '@go-go-golems/ctk-mid';
-import { ExternRef, Global, LinkError, Memory, Table, compile, hostFunc, instantiate } from '../runtime.ts';
+import { ExternRef, Global, LinkError, Memory, Table, compile, hostFunc, instantiate, WasmException } from '../runtime.ts';
 import type { Compiled, Extern, Instance } from '../runtime.ts';
 import { specDir } from './data.ts';
 import { readModule } from './modules.ts';
 
 export { specDir } from './data.ts';
-export const FEATURES: Record<'v1' | 'v2', Features> = { v1: WASM1, v2: WASM2 };
+/** the suites: v1 (Wasm 1.0), v2 (the 2.0 draft), eh (exception handling, the final proposal) */
+export type SpecSuite = 'v1' | 'v2' | 'eh';
+export const EH: Features = { ...WASM2, exceptions: true };
+export const FEATURES: Record<SpecSuite, Features> = { v1: WASM1, v2: WASM2, eh: EH };
 
 /** the scripts of a suite that are outside the design's scope, with the reason */
-export function outOfScope(_suite: 'v1' | 'v2', _file: string): string | null {
+export function outOfScope(_suite: SpecSuite, _file: string): string | null {
   return null; // none since SIMD (CTK-009 S1)
 }
 
-export function listScripts(suite: 'v1' | 'v2'): string[] {
+export function listScripts(suite: SpecSuite): string[] {
   return readdirSync(specDir(suite))
     .filter(f => f.endsWith('.json'))
     .map(f => f.slice(0, -5))
@@ -203,7 +206,7 @@ function valueMatches(actual: unknown, e: JsonValue): boolean {
 }
 
 export interface RunOptions {
-  suite: 'v1' | 'v2';
+  suite: SpecSuite;
   /** print each failure as it happens */
   verbose?: boolean;
   /** check every translated module with tk.std.verifySSA, and a module of mid with mid's verifier (default on) */
@@ -308,6 +311,18 @@ export function runScript(name: string, opts: RunOptions): ScriptResult {
               c,
               `${c.action!.field}(${(c.action!.args ?? []).map(showExpected).join(', ')}) = [${got.map((g, i) => show(g, exp[i])).join(', ')}], expected [${exp.map(showExpected).join(', ')}]`,
             );
+          break;
+        }
+        case 'assert_exception': {
+          // an uncaught exception: not a trap, and the action's own error is the failure
+          try {
+            act(c.action!);
+            fail(c, `${c.action!.field} returned [${'ok'}], expected an exception`);
+          } catch (e) {
+            if (e instanceof WasmException) r.passed++;
+            else if (e instanceof Unsupported || e instanceof UnsupportedError) throw e;
+            else fail(c, `${c.action!.field} threw ${(e as Error).stack}, expected an exception`);
+          }
           break;
         }
         case 'assert_trap':

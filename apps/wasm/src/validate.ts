@@ -380,7 +380,7 @@ class CodeValidator {
         if (cl.kind === 'catch_ref') want.push('exnref');
         if (!sameTypes(lt, want)) throw invalid('type mismatch');
       } else {
-        if (i !== catches.length - 1) throw invalid('catch_all must be last');
+        // catch_all matches everything (a later clause would be dead, but it is valid)
         if (!sameTypes(lt, cl.kind === 'catch_all_ref' ? ['exnref'] : [])) throw invalid('type mismatch');
       }
     }
@@ -445,7 +445,7 @@ export function validate(m: WasmModule, features: Features = WASM2): void {
     types: m.types,
     funcs,
     tags: tagTypes(m).map(t => {
-      if (t.results.length) throw invalid('invalid tag type');
+      if (t.results.length) throw invalid('non-empty tag result type');
       return t;
     }),
     tables,

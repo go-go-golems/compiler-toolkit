@@ -55,11 +55,12 @@ const words = argv.filter((a, i) => !a.startsWith('-') && !['--legalize', '--job
 const work = valued('--work') ?? join(dirname(fileURLToPath(import.meta.url)), '../../out/native');
 /** where a build's shared objects go: x86-64's as before, AArch64's beside them */
 const buildDir = (checked: boolean) => join(work, `${target === 'a64' ? 'a64-' : ''}${roundtrip ? 'rt-' : ''}${checked ? 'checked' : 'plain'}`);
-const suites = (words.filter(w => w === 'v1' || w === 'v2') as ('v1' | 'v2')[]).concat();
-const only = words.filter(w => w !== 'v1' && w !== 'v2');
-if (!suites.length) suites.push('v1', 'v2');
+const isSuite = (w: string): w is 'v1' | 'v2' | 'eh' => w === 'v1' || w === 'v2' || w === 'eh';
+const suites = (words.filter(isSuite) as ('v1' | 'v2' | 'eh')[]).concat();
+const only = words.filter(w => !isSuite(w));
+if (!suites.length) suites.push('v1', 'v2', 'eh');
 /** a suite's scripts the words select, outside the scope or not */
-const selected = (suite: 'v1' | 'v2') => listScripts(suite).filter(s => !only.length || only.includes(s));
+const selected = (suite: 'v1' | 'v2' | 'eh') => listScripts(suite).filter(s => !only.length || only.includes(s));
 if (argv.includes('--list-items')) {
   printItems(suites.flatMap(suite => selected(suite).filter(s => !outOfScope(suite, s)).map(s => `${suite}/${s}`)));
   process.exit(0);

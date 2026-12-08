@@ -69,12 +69,16 @@ export interface Suite {
   workspaces: string[];
   /** what it reads beyond its workspaces' defaults, checked by an enforced run (inputs.ts) */
   inputs?: InputDecl;
-  /** paths under the host's third-party directory it reads: when one is missing the job fails before it starts */
+  /** paths under the host's third-party directory it reads that must be there already: only a host that has them runs
+   * it, and with none the demand fails at submission */
   data?: string[];
-  /** data fetched in the tree before it runs, by name (`g.fetch`: a command of the repository, e.g. the spec suite's
-   * pinned archive); each name is also a data pin of its fingerprint */
+  /** data its job fetches before it runs, by name (`g.fetch`: a command of the repository, e.g. the spec suite's
+   * pinned archive), on whichever host runs the job: no host needs it beforehand; each name is also a data pin of its
+   * fingerprint */
   fetch?: string[];
-  /** by runner key; a key with no record fails, and so does a passed count below `min` */
+  /** by runner key (a record's `key`, which the runner chooses: not a script's or a test's name); a key with no record
+   * fails, naming the keys the records have (`no record with key "tag" (expected at least 6 passed); the records have
+   * keys: eh`), and so does a passed count below `min` */
   expect: Record<string, Expectation>;
   /** why the records' failures are allowed (a corpus has programs ctk-c refuses): then `min` is the gate */
   failuresAllowed?: string;
@@ -210,6 +214,9 @@ export interface Fetch {
   argv: string[];
   /** its timeout in minutes (default 10) */
   timeout?: number;
+  /** where its data is under the host's third-party directory, when that is not its name: what a submission looks
+   * for to say whether any host has the data yet (default: the name) */
+  dir?: string;
 }
 
 /** where gated runs (src/deploy.ts): the server's host, the hosts it schedules on, those whose executors it starts over

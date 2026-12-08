@@ -14,11 +14,14 @@ import { fileURLToPath } from 'node:url';
 import type { Host, Suite } from '../types.ts';
 import { haveStrace } from '../enforce.ts';
 import { resolve as resolveInputs } from '../inputs.ts';
+import { needsOf } from '../src/catalogue.ts';
 import { Hostd } from '../src/hostd.ts';
 import { Remote } from '../src/remote.ts';
 import type { Link } from '../src/remote.ts';
 import type { Demand, RequestSpec } from '../src/types.ts';
 import { judgeRequest } from '../src/verdict.ts';
+import { allowedOf } from '../src/cli.ts';
+import { render } from '../src/render.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const GATE = join(HERE, '..');
@@ -49,7 +52,11 @@ const SUITES: Suite[] = [
   suite('known', 'run', { expect: { k: { min: 18 } }, failuresAllowed: 'two programs it refuses' }),
   suite('peeker', 'peek'),
   suite('declared', 'peek', { inputs: { paths: ['secret.txt'] } }),
+  // its fetch makes $CTK_THIRD_PARTY/new-data (FETCH); it fails unless that is there
+  suite('fetching', 'run', { fetch: ['new-data'], env: { CHECK: '{thirdParty}/new-data' }, argv: ['node', '-e', "if (!require('fs').existsSync(process.env.CHECK)) process.exit(3); require('child_process').execFileSync(process.execPath, [process.argv[1], 'run', '1'], { stdio: 'inherit' })", RUNNER] }),
 ];
+const BROKEN = { name: 'broken-data', what: 'data whose fetch fails', argv: ['node', '-e', "console.error('Error: ENOTEMPTY: directory not empty, rename'); process.exit(1)"] };
+const FETCH = { name: 'new-data', what: "a branch's new data", argv: ['node', '-e', "require('fs').mkdirSync(process.env.CTK_THIRD_PARTY + '/new-data', { recursive: true })"] };
 
 const TREE = 'abc123';
 /** a host root with one tree: tools/gate, and node_modules as npm would leave it for no packages */
@@ -246,6 +253,201 @@ test('remote: a job that did not run enforced leaves no evidence: the same work 
     assert.equal(proven(remote), 0);
   } finally {
     d.stop();
+    await remote.close();
+  }
+});
+
+test('remote: a suite\'s own fetch runs in its job: data no host has yet reaches the first request, and the note says so (CTK-033 B1)', async () => {
+  const root = hostRoot('fetch');
+  const tp = join(root, 'third-party');
+  mkdirSync(tp, { recursive: true });
+  const s = SUITES.find(x => x.name === 'fetching')!;
+  const remote = new Remote({ hosts: [{ spec: { name: 'here', arch: 'x64', cores: 4 }, cpus: [] }], state: join(root, 'state'), enforce: false });
+  let d: Hostd | null = null;
+  const link: Link = { send: o => setImmediate(() => d?.handle(o as Record<string, unknown>)), close: () => d?.stop() };
+  d = new Hostd({ ...HOST(root), env: { CTK_THIRD_PARTY: tp }, thirdParty: tp }, o => setImmediate(() => remote.event('here', o as Record<string, unknown>)));
+  remote.attach('here', link);
+  d.start();
+  try {
+    const dm = demand('fetching', { needs: needsOf(s), itemize: false, run: { ...run('fetching')!, fetch: [FETCH] } });
+    const { id, notes } = await remote.submit(request('test', [dm]));
+    assert.match(notes.join('\n'), /fetching: fetch new-data \(a branch's new data\) runs before its jobs, on each host that runs one: no host has its data yet/);
+    const v = await remote.report(id);
+    assert.equal(v.verdict, 'pass', JSON.stringify(v.failures));
+    assert.ok(existsSync(join(tp, 'new-data')));
+    // the data is there now: no note
+    const again = await remote.submit({ ...request('test', [dm], 'bob'), tree: TREE });
+    assert.doesNotMatch(again.notes.join('\n'), /no host has its data yet/);
+    await remote.report(again.id);
+    // a fetch whose data is not under its name says where it is (Fetch.dir, as the spec fetch's
+    // wasm-spectest-wazero-1.9.0): present there, no note; under its name only, the note
+    const named = { ...FETCH, name: 'named-otherwise', dir: 'new-data' };
+    const dir = await remote.submit({ ...request('test', [demand('fetching', { needs: needsOf(s), itemize: false, run: { ...run('fetching')!, fetch: [named] } })], 'cy'), tree: TREE });
+    assert.doesNotMatch(dir.notes.join('\n'), /no host has its data yet/);
+    remote.cancel(dir.id);
+  } finally {
+    d.stop();
+    await remote.close();
+  }
+});
+
+test('remote: log gives a request\'s failing items by job, with their errors and the end of the job\'s log, read by the executor; another request\'s job is refused (CTK-033 C1)', async () => {
+  const root = hostRoot('log');
+  const { remote, join: attach } = cluster(root);
+  const ex = attach();
+  try {
+    const a = await remote.submit(request('checkpoint', [demand('listed'), demand('known', { items: ['bad1', 'bad2', ...Array.from({ length: 18 }, (_, i) => `i${i + 1}`)], itemize: false })]));
+    await remote.report(a.id);
+    // status's text agrees with the verdict: the allowed failures are known failures, not `fail` (CTK-033 C3)
+    const text = render(remote.sched.view(a.id), { allowed: allowedOf(judgeRequest(remote.records(a.id), SUITES).demands, false) }).join('\n');
+    assert.doesNotMatch(text, /: fail/);
+    assert.match(text, /known @x64: 2 known failures \(allowed; 18 passed, at least 18 required\)/);
+    const parts = await remote.logOf(a.id);
+    assert.deepEqual(parts.map(p => [p.suite, p.host, p.items.map(i => `${i.item} ${i.outcome}`)]), [['known', 'here', ['bad1 fail', 'bad2 fail']]]);
+    const [p] = parts;
+    assert.match(p!.dir!, new RegExp(`^gated/jobs/${remote.serverId}-j\\d+$`));
+    assert.ok(p!.log!.some(l => /^#gate known: node .*items-runner\.mjs run 40$/.test(l)), p!.log!.join('\n'));
+    assert.ok((await remote.logOf(a.id, { tail: 1 }))[0]!.log!.length === 1);
+    // a demand named: its jobs, though they passed
+    const listed = await remote.logOf(a.id, { suite: 'listed' });
+    assert.ok(listed.length >= 1 && listed.every(x => x.suite === 'listed' && x.items.length === 0 && x.log?.length), JSON.stringify(listed));
+    await assert.rejects(remote.logOf(a.id, { suite: 'nothing' }), /r\d+ has no demand nothing \(listed@x64, known@x64\)/);
+    // another request's job is not this one's to read
+    const b = await remote.submit(request('checkpoint', [demand('whole', { itemize: false })], 'bo'));
+    await remote.report(b.id);
+    const theirs = remote.records(b.id)[0]!.jobs[0]!.id;
+    await assert.rejects(remote.logOf(a.id, { job: theirs }), new RegExp(`${theirs} is not a job of ${a.id}`));
+    assert.equal((await remote.logOf(b.id, { job: theirs, suite: 'whole' }))[0]!.job, theirs);
+  } finally {
+    ex.d.stop();
+    await remote.close();
+  }
+});
+
+test('remote: a submission names the request it supersedes, and the requester\'s other active requests of the event (CTK-033 C2)', async () => {
+  const root = hostRoot('supersede');
+  const { remote, join: attach } = cluster(root);
+  const ex = attach();
+  try {
+    const slow = () => demand('slow', { itemize: false, items: ['s1', 's2'] });
+    const a = await remote.submit({ ...request('checkpoint', [slow()]), task: 'milestone-1' });
+    assert.deepEqual(a.notes.filter(n => /supersede|other active/.test(n)), []);
+    const b = await remote.submit({ ...request('checkpoint', [slow()]), task: 'milestone-1' });
+    assert.ok(b.notes.includes(`supersedes ${a.id} (ada, milestone-1, checkpoint): its queued jobs are cancelled and its running jobs stopped, unless this request shares them (--no-supersede keeps it)`), b.notes.join('\n'));
+    assert.equal(remote.sched.view(a.id).state, 'superseded');
+    // another task, or --no-supersede: no supersession, and a note on what else runs
+    const c = await remote.submit({ ...request('checkpoint', [slow()]), task: 'milestone-2' });
+    assert.match(c.notes.join('\n'), new RegExp(`ada has 1 other active checkpoint \\(${b.id} milestone-1: \\d+ items to go\\): each runs to its own end`));
+    const d = await remote.submit({ ...request('checkpoint', [slow()]), task: 'milestone-2', supersede: false });
+    assert.match(d.notes.join('\n'), new RegExp(`ada has 2 other active checkpoints \\(${b.id} milestone-1, ${c.id} milestone-2: `));
+    assert.equal(remote.sched.view(c.id).state, 'active');
+    for (const id of [b.id, c.id, d.id]) remote.cancel(id);
+  } finally {
+    ex.d.stop();
+    await remote.close();
+  }
+});
+
+// without B2 the failing fetch drains the only host and is retried there for free once it is drained (src/scheduler.ts
+// unfinished, hostsFault): the request never ends; a timeout, not a hang
+test('remote: a suite whose fetch fails ends its demand in error at once, not retried, and the host takes the next job (CTK-033 B2)', { timeout: 60_000 }, async () => {
+  const root = hostRoot('broken-fetch');
+  const { remote, join: attach } = cluster(root);
+  const ex = attach();
+  try {
+    const { id } = await remote.submit(request('checkpoint', [demand('listed', { itemize: false, run: { ...run('listed')!, fetch: [BROKEN] } })]));
+    const v = await remote.report(id);
+    assert.equal(v.verdict, 'incomplete');
+    assert.deepEqual(v.failures.map(f => f.outcome), ['error']);
+    assert.match(v.failures[0]!.note!, /^fetch broken-data failed on here \(exit 1\): Error: ENOTEMPTY/);
+    const kinds = remote.sched.log.map(l => l.kind);
+    assert.ok(!kinds.includes('retry') && !kinds.includes('drain'), kinds.join(' '));
+    assert.equal(remote.sched.hosts.get('here')!.infraStreak, 0);
+    // the client's judge names it too
+    const [d] = judgeRequest(remote.records(id), SUITES).demands;
+    assert.match(d!.verdicts.filter(x => !x.ok).map(x => x.message).join('\n'), /fetch broken-data failed on here/);
+    // the host is healthy: the next request runs
+    assert.equal((await remote.report((await remote.submit(request('checkpoint', [demand('listed', { inputs: 'y' })], 'bo'))).id)).verdict, 'pass');
+  } finally {
+    ex.d.stop();
+    await remote.close();
+  }
+});
+
+test('remote: an ended request is judged by the suites it was submitted with, from any configuration and after a restart; asConfigured by the given ones (CTK-033 B3)', async () => {
+  const root = hostRoot('as-submitted');
+  const { remote, join: attach } = cluster(root);
+  const ex = attach();
+  let id: string;
+  try {
+    id = (await remote.submit(request('checkpoint', [demand('listed')]))).id;
+    await remote.report(id);
+  } finally {
+    ex.d.stop();
+    await remote.close();
+  }
+  // the configuration moved on: `listed` now expects a key its runner never writes
+  const now = SUITES.map(s => (s.name === 'listed' ? { ...s, expect: { k: { min: 20 }, v2: { min: 1 } } } : s));
+  const again = new Remote({ hosts: [{ spec: { name: 'here', arch: 'x64', cores: 4 }, cpus: [] }], state: join(root, 'state') });
+  try {
+    const recs = again.records(id);
+    assert.deepEqual(recs[0]!.submitted?.expect, { k: { min: 20 } }, 'the snapshot keeps the submitted suite');
+    const judged = judgeRequest(recs, now);
+    assert.equal(judged.ok, true, judged.demands.flatMap(x => x.verdicts.filter(v => !v.ok).map(v => v.message)).join('\n'));
+    assert.deepEqual([judged.by, judged.demands[0]!.by], ['submitted', 'submitted']);
+    const asConfigured = judgeRequest(recs, now, {}, { asConfigured: true });
+    assert.equal(asConfigured.ok, false);
+    assert.equal(asConfigured.by, 'configured');
+    assert.match(asConfigured.demands[0]!.verdicts.filter(v => !v.ok).map(v => v.message).join('\n'), /listed\/v2 on here: no record/);
+    assert.equal(again.sched.view(id).config, undefined, 'this request carried no configuration stamp');
+  } finally {
+    await again.close();
+  }
+});
+
+test('remote: a request carries where it came from (HEAD, branch, worktree) into its view and the server log; the other-requests note counts the same worktree under another name (CTK-033 B5)', async () => {
+  const root = hostRoot('source');
+  const lines: string[] = [];
+  const remote = new Remote({ hosts: [{ spec: { name: 'here', arch: 'x64', cores: 4 }, cpus: [] }], state: join(root, 'state'), log: l => lines.push(l) });
+  try {
+    const source = { head: '1a2b3c4', dirty: true, branch: 'ctk-032/a', worktree: '/w/eh-a' };
+    const a = await remote.submit({ ...request('checkpoint', [demand('listed')]), task: 'milestone-1', source });
+    assert.deepEqual(remote.sched.view(a.id).source, source);
+    assert.ok(lines.some(l => l.startsWith(`${a.id}: ada checkpoint milestone-1 on ${TREE} (HEAD 1a2b3c4 (+changes) on ctk-032/a, worktree /w/eh-a)`)), lines.join('\n'));
+    // another requester name from the same worktree: not superseded (that is by requester), but named
+    const b = await remote.submit({ ...request('checkpoint', [demand('listed')], 'eh-a-2'), task: 'milestone-1', source });
+    assert.match(b.notes.join('\n'), new RegExp(`eh-a-2 has 1 other active checkpoint \\(${a.id} milestone-1 as ada, from this worktree: \\d+ items to go\\)`));
+    // without a source (a client from before), only the requester counts
+    const c = await remote.submit({ ...request('checkpoint', [demand('listed')], 'eh-a-3'), task: 'milestone-1' });
+    assert.deepEqual(c.notes.filter(n => /other active/.test(n)), []);
+    for (const id of [a.id, b.id, c.id]) remote.cancel(id);
+  } finally {
+    await remote.close();
+  }
+});
+
+test('remote: log of a named demand shows every one of its jobs, the passing ones beside the failing; --job names a passing job alone (PR #31 review)', async () => {
+  const root = hostRoot('log-passing');
+  const { remote, join: attach } = cluster(root);
+  const ex = attach();
+  try {
+    // two jobs of one demand: the first has the failures, the second passes whole
+    const items = ['bad1', 'bad2', ...Array.from({ length: 18 }, (_, i) => `i${i + 1}`)];
+    const a = await remote.submit(request('checkpoint', [demand('known', { items, itemize: false, maxItems: 10 })]));
+    await remote.report(a.id);
+    const jobs = remote.records(a.id)[0]!.jobs.map(j => j.id);
+    assert.equal(jobs.length, 2, JSON.stringify(jobs));
+    const failing = (await remote.logOf(a.id)).map(p => p.job);
+    assert.equal(failing.length, 1, 'unnamed: the failing job only');
+    const passing = jobs.find(j => !failing.includes(j))!;
+    const named = await remote.logOf(a.id, { suite: 'known' });
+    assert.deepEqual(named.map(p => [p.job, p.items.length > 0]), [[failing[0], true], [passing, false]]);
+    assert.ok(named.every(p => p.log?.length), JSON.stringify(named));
+    const one = await remote.logOf(a.id, { job: passing });
+    assert.deepEqual(one.map(p => [p.job, p.suite, p.items.length]), [[passing, 'known', 0]]);
+    assert.ok(one[0]!.log?.length);
+  } finally {
+    ex.d.stop();
     await remote.close();
   }
 });

@@ -71,6 +71,8 @@ interface RequestState {
   tag: number;
   /** the core-milliseconds its own jobs were expected to take when it was submitted */
   work: number;
+  /** the requests it superseded when it was submitted (the server's submit notes name them, CTK-033 C2) */
+  supersedes?: string[];
 }
 
 interface Reservation {
@@ -349,6 +351,7 @@ export class Scheduler {
           this.stats.superseded++;
           this.endRequest(o, 'superseded', now);
           this.note(now, 'supersede', `${o.id} superseded by ${id}`);
+          r.supersedes = [...(r.supersedes ?? []), o.id];
         }
     this.settle(r, now);
     return id;
@@ -644,7 +647,8 @@ export class Scheduler {
         this.note(now, 'drain', `${h.spec.name} takes no jobs for ${seconds(h.drainMs)}: ${h.infraStreak} infrastructure failures in a row (${end.error ?? 'no reason given'})`);
         h.drainMs *= 2;
       }
-    } else if (end.kind !== 'lost') {
+    } else if (end.kind !== 'lost' && end.kind !== 'setup') {
+      // a setup end (a fetch of the tree failed) says nothing about the host either way
       this.well(h, now);
     }
     // who pays: the requesters waiting for it, in equal parts
@@ -722,6 +726,12 @@ export class Scheduler {
       }
       this.note(now, 'timeout', `${j.id} ${j.family} @${j.arch} timed out on ${h.spec.name} after ${seconds(j.timeoutMs)}`);
       this.deliver(j, rest, () => ({ outcome: 'timeout', note: `timed out after ${seconds(j.timeoutMs)} on ${h.spec.name}${j.attempt > 1 ? `, attempt ${j.attempt}` : ''}` }));
+      return;
+    }
+    if (end.kind === 'setup') {
+      // the tree's fault (a fetch failed): the same tree fails the same way anywhere, so no retry, and no host is blamed
+      this.note(now, 'setup', `${j.id} ${j.family} @${j.arch} could not start on ${h.spec.name}: ${end.error ?? 'its setup failed'}`);
+      this.deliver(j, rest, () => ({ outcome: 'error', note: end.error ?? `its setup failed on ${h.spec.name}` }));
       return;
     }
     if (end.kind === 'lost' || end.kind === 'infra') {
@@ -973,21 +983,30 @@ export class Scheduler {
     if (short.length) {
       // when would enough cores be free, going by the estimates of what runs
       let best: Reservation | null = null;
+      // what the message says of the best: the cores kept for test work beside the job's own, and whether the estimate
+      // is "now" only because the jobs it waits for have run past their estimates (CTK-033 C9)
+      let said = { keep: 0, overrun: false };
       for (const { h, width: w, keep } of short) {
         const width = w + keep;
         let free = this.cap(h) - this.busy(h);
         let at = now;
-        const ends = h.running.map(x => this.jobs.get(x)!).map(x => ({ at: Math.max(now, x.startedAt! + this.estimate(x)), cores: this.widthOf(x, h) })).sort((a, b) => a.at - b.at);
+        let overrun = false;
+        const ends = h.running.map(x => this.jobs.get(x)!).map(x => ({ due: x.startedAt! + this.estimate(x), cores: this.widthOf(x, h) })).map(e => ({ ...e, at: Math.max(now, e.due) })).sort((a, b) => a.at - b.at);
         for (const e of ends) {
           if (free >= width) break;
           free += e.cores;
           at = e.at;
+          overrun ||= e.due <= now;
         }
-        if (free >= width && (!best || at < best.at)) best = { job: j.id, host: h.spec.name, at, extra: free - width };
+        if (free >= width && (!best || at < best.at)) {
+          best = { job: j.id, host: h.spec.name, at, extra: free - width };
+          said = { keep, overrun: overrun && at === now };
+        }
       }
       if (best) {
         if (this.policy.backfill && !this.policy.slots && !reserved.has(j.arch)) reserved.set(j.arch, best);
-        return this.block(j, 'cores', `waiting for ${Math.min(j.cores, this.cap(this.host(best.host)))} cores on ${best.host}, free in about ${seconds(best.at - now)}`);
+        const cores = `${Math.min(j.cores, this.cap(this.host(best.host)))} cores on ${best.host}${said.keep ? ` (and ${said.keep} kept for test work)` : ''}`;
+        return this.block(j, 'cores', `waiting for ${cores}${said.overrun ? '; the jobs holding them have run past their estimates' : `, free in about ${seconds(best.at - now)}`}`);
       }
     }
     return this.block(j, j.blockKind ?? 'cores', why || 'no host can take it now');
@@ -1116,6 +1135,9 @@ export class Scheduler {
       task: r.spec.task,
       event: r.spec.event,
       tree: r.spec.tree,
+      ...(r.spec.config ? { config: r.spec.config.hash } : {}),
+      ...(r.spec.serverCode ? { serverCode: r.spec.serverCode } : {}),
+      ...(r.spec.source ? { source: r.spec.source } : {}),
       state: r.state,
       verdict: r.verdict,
       submittedAt: r.submittedAt,
@@ -1150,7 +1172,13 @@ export class Scheduler {
   explain(id: string, now: number): string[] {
     const r = this.requests.get(id);
     if (!r) throw new Error(`no request ${id}`);
-    if (r.state !== 'active') return [`${id} is ${r.state}${r.verdict ? `: ${r.verdict}` : ''}`];
+    if (r.state !== 'active') {
+      // its verdict is the suites' (known failures pass by their counts), which only `status` and `wait` judge: the
+      // scheduler's per-item word would contradict them (CTK-033 C3)
+      const v = this.view(id);
+      const counted = v.items.total - v.items.pending - v.items.deferred;
+      return [`${id} ended (${r.state}); its verdict: npm run gate -- status ${id}`, `items: ${counted - v.failures.length} passed, ${v.failures.length} did not pass (known failures included: status judges them by their suites)`];
+    }
     const lines: string[] = [];
     const seen = new Set<string>();
     for (const ds of r.demands)
@@ -1164,6 +1192,9 @@ export class Scheduler {
         else if (!this.depsReady(j)) lines.push(`${what}${whose}: after ${j.after.map(a => this.jobs.get(a)!.family).join(', ')}`);
         else lines.push(`${what}${whose}: queued ${seconds(now - j.queuedAt)}, rank ${this.rankOf(j, now)}${j.blocked ? `: ${j.blocked}` : ''}`);
       }
+    // nothing to explain: say so, and name the command that waits (CTK-033 C7)
+    const waiting = [...seen].some(jid => !['running', 'stopping'].includes(this.jobs.get(jid)!.state));
+    if (!waiting) lines.push(`nothing blocked: ${seen.size ? 'its jobs are running' : 'its last results are being recorded'}; npm run gate -- wait ${id}`);
     return lines;
   }
 

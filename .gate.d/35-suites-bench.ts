@@ -1,7 +1,7 @@
 // 35-suites-bench.ts — the benchmarks' checksums.
 
 import type { GateConfig, Suite } from '@go-go-golems/ctk-gate';
-import { ALL, at, NATIVE_TOOLS, NODE } from './lib.ts';
+import { ALL, at, NATIVE_TOOLS, NODE } from '#gate/lib.ts';
 
 /** tools/bench check: every build of every kernel once, its checksum against clang's (13 kernels per build) */
 const BENCH_BUILDS = ['clang', 'clang-novec', 'gcc', 'ours', 'ours-checked', 'ours-novec', 'ours+simd', 'ours-checked+simd', 'ctkc', 'ctkc-checked',

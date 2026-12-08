@@ -32,6 +32,9 @@ function files(dir: string): string[] {
 
 /** files that hold such an import as data, in a string: the tests of refs.ts and of this scan */
 const DATA = ['test/refs.test.ts', 'test/selfcontained.test.ts'];
+/** specifiers a file holds as data, in the text of scripts it writes into another repository: the toy's .gate.d/ and
+ * ticket scripts import their helper by the toy's own subpath import (CTK-033 D0) */
+const DATA_SPECS: Record<string, string[]> = { 'test/toy.test.ts': ['#gate/lib.ts'] };
 
 const SPEC = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|new URL\(\s*)(['"])([^'"]+)\1/g;
 
@@ -47,7 +50,7 @@ test('the gate imports nothing outside its package: relative imports stay in it,
       if (spec.startsWith('.')) {
         const to = relative(HERE, resolve(dirname(f), spec));
         if (to.startsWith('..')) bad.push(`${relative(HERE, f)}: ${spec}`);
-      } else if (!spec.startsWith('node:') && spec !== SELF && !/^https?:/.test(spec)) bad.push(`${relative(HERE, f)}: ${spec} (not a node built-in)`);
+      } else if (!spec.startsWith('node:') && spec !== SELF && !/^https?:/.test(spec) && !DATA_SPECS[relative(HERE, f)]?.includes(spec)) bad.push(`${relative(HERE, f)}: ${spec} (not a node built-in)`);
     }
   }
   assert.ok(n > 100, `found ${n} imports: the scan sees them`);

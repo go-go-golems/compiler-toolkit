@@ -55,10 +55,10 @@ const safe = (s: string, what: string): string => {
 };
 
 /** the deployment of a configuration: its server and the hosts it names */
-export function deployment(c: Pick<Config, 'server' | 'hosts' | 'fetches' | 'hash'>, tool: string): Deployment {
+export function deployment(c: Pick<Config, 'server' | 'hosts' | 'hash'>, tool: string): Deployment {
   if (!c.server) throw new Error('the configuration declares no server (g.server in .gate.d/): gated has nowhere to run');
   const names = [...new Set([c.server.host, ...c.server.hosts])];
-  return { schema: 'ctk-gate-deploy/1', server: c.server, hosts: Object.fromEntries(names.map(n => [n, c.hosts[n]!])), fetches: Object.keys(c.fetches), config: c.hash, tool };
+  return { schema: 'ctk-gate-deploy/1', server: c.server, hosts: Object.fromEntries(names.map(n => [n, c.hosts[n]!])), config: c.hash, tool };
 }
 
 const host = (d: Deployment, name: string): Host => {
@@ -82,8 +82,6 @@ export function remoteHosts(d: Deployment, names: string[]): RemoteHost[] {
         name: h.name,
         arch: h.arch,
         cores: h.cores.length,
-        // the data a job fetches into its tree itself (the spec suite's) is everywhere
-        data: d.fetches.map(f => `data:${f}`),
         ...(h.timing || h.exclusive ? { exclusive: { ...(h.timing ? { [TIMING]: 1 } : {}), ...h.exclusive } } : {}),
         ...(h.quietCores !== undefined ? { quietCores: h.quietCores } : {}),
       },
@@ -213,22 +211,39 @@ function run(argv: string[], input?: string): Promise<{ code: number | null; err
 
 // ---------------------------------------------------------------- the server
 
+/** how `server` reaches the hosts: ssh commands and rsync (a test passes its own) */
+export interface ServerExec {
+  ssh(target: string, cmd: string, timeout: number): { stdout: string; stderr: string; status: number | null };
+  run(argv: string[], input?: string): Promise<{ code: number | null; err: string }>;
+}
+
+const EXEC: ServerExec = {
+  ssh: (target, cmd, timeout) => spawnSync(SSH[0]!, [...SSH.slice(1), target, cmd], { encoding: 'utf8', timeout }),
+  run,
+};
+
 /** `server up|down|status|attach HOST`, for the repository's configuration; returns the exit code */
-export async function serverCommand(args: string[], config: Config): Promise<number> {
-  const say = (l: string) => process.stderr.write(`${l}\n`);
+export async function serverCommand(args: string[], config: Config, exec: ServerExec = EXEC, say: (l: string) => void = l => process.stderr.write(`${l}\n`)): Promise<number> {
   const tool = toolIn(config.root);
   const d = deployment(config, tool);
   const sv = host(d, d.server.host);
   // absolute on the server's host: its commands change directory into the app
   const rel = safe(remote(d.server.dir), 'the server\'s dir');
   const dir = rel.startsWith('/') ? rel : `"$HOME"/${rel}`;
-  const ssh = (cmd: string, timeout = 60_000) => spawnSync(SSH[0]!, [...SSH.slice(1), sv.ssh!, cmd], { encoding: 'utf8', timeout });
+  const ssh = (cmd: string, timeout = 60_000) => exec.ssh(sv.ssh!, cmd, timeout);
   const pid = () => {
     const r = ssh(`p=$(cat ${dir}/server.pid 2>/dev/null) && kill -0 "$p" 2>/dev/null && echo "$p"`);
     return r.stdout.trim() || null;
   };
   switch (args[0]) {
     case 'up': {
+      // a running server keeps its code: copying now would leave gated/app newer than the server and the executors it
+      // has running, and an executor it starts again later would run the copy (CTK-033 B4)
+      const already = pid();
+      if (already) {
+        say(`the server runs (pid ${already}); server up copied nothing, so ${d.server.host}:${d.server.dir}/app is the code it runs (\`npm run gate -- server status\` names it). To run this tree's code: server down, then server up`);
+        return 0;
+      }
       // the app: the root package.json and the gate's directory, then deploy.json (the server's and hosts' view of the
       // configuration) beside them
       const parts = tool.split('/');
@@ -239,19 +254,14 @@ export async function serverCommand(args: string[], config: Config): Promise<num
         for (const n of [...new Set([d.server.host, ...d.server.hosts])]) {
           const h = host(d, n);
           const app = `${h.ssh}:${remote(h.root)}/gated/app/`;
-          const r = await run(['rsync', '-a', '--delete', '--mkpath', '--exclude=node_modules/', '--exclude=out/', '--exclude=/deploy.json', '--include=/package.json', ...filter, '--exclude=*', '-e', SSH.join(' '), `${config.root}/`, app]);
+          const r = await exec.run(['rsync', '-a', '--delete', '--mkpath', '--exclude=node_modules/', '--exclude=out/', '--exclude=/deploy.json', '--include=/package.json', ...filter, '--exclude=*', '-e', SSH.join(' '), `${config.root}/`, app]);
           if (r.code !== 0) throw new Error(`copying the server's code to ${n} failed: ${r.err.trim()}`);
-          const c = await run(['rsync', '-a', '-e', SSH.join(' '), join(tmp, 'deploy.json'), app]);
+          const c = await exec.run(['rsync', '-a', '-e', SSH.join(' '), join(tmp, 'deploy.json'), app]);
           if (c.code !== 0) throw new Error(`copying deploy.json to ${n} failed: ${c.err.trim()}`);
           say(`${n}: the code and deploy.json (config ${d.config}) are in ${h.root}/gated/app`);
         }
       } finally {
         rmSync(tmp, { recursive: true, force: true });
-      }
-      const running = pid();
-      if (running) {
-        say(`the server runs (pid ${running}); \`server down\` then \`server up\` to restart it with the new code`);
-        return 0;
       }
       // one constant command line: no data crosses ssh in a shell string (the hosts are in deploy.json)
       const env = sv.envFile ? `. ${safe(sv.envFile, 'env file')} && ` : '';
@@ -278,8 +288,10 @@ export async function serverCommand(args: string[], config: Config): Promise<num
     }
     case 'status': {
       const p = pid();
+      // the line the server wrote when it started names its gate code (CTK-033 B4); then the log's end
+      const started = p ? ssh(`grep -h 'gated: listening' ${dir}/server.log 2>/dev/null | tail -n 1`).stdout.trim() : '';
       const r = ssh(`tail -n 15 ${dir}/server.log 2>/dev/null`);
-      say(`${p ? `the server runs on ${d.server.host} (pid ${p})` : 'the server is not running'}\n${r.stdout.trimEnd()}`);
+      say(`${p ? `the server runs on ${d.server.host} (pid ${p})${started ? `, since: ${started}` : ''}` : 'the server is not running'}\n${r.stdout.trimEnd()}`);
       return p ? 0 : 1;
     }
     case 'attach':

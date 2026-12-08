@@ -16,7 +16,8 @@ test('every suite of the configuration has a family, and no two suites the same 
     assert.equal(f.suite, s);
     assert.deepEqual([f.cores, f.minutes, f.timeoutMin, f.archs, f.workspaces, f.tiers], [s.jobs, s.minutes, s.timeout, s.arch, s.workspaces, s.tiers], s.name);
     for (const d of s.data ?? []) assert.ok(f.needs.includes(`data:${d}`), `${s.name} needs ${d}`);
-    for (const d of s.fetch ?? []) assert.ok(f.needs.includes(`data:${d}`), `${s.name} fetches ${d}`);
+    // a fetch is the job's to run, on any host: not a need (CTK-033 B1)
+    for (const d of s.fetch ?? []) if (!s.data?.includes(d)) assert.ok(!f.needs.includes(`data:${d}`), `${s.name} fetches ${d}: no host need`);
     assert.equal(cat.run(f)?.suite, s);
     assert.equal(cat.family(f.name, f.variant), f);
   }

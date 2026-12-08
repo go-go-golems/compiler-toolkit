@@ -56,7 +56,8 @@ export interface Family {
   workspaces: string[];
   /** what it reads (inputs.ts): its declaration resolved against the workspaces and the input rules */
   inputs: Resolved;
-  /** host data (`data:<name>` under the host's third-party directory, `data:spec`) and exclusive resources it needs */
+  /** host data (`data:<name>` under the host's third-party directory: the suite's `data`) and exclusive resources it
+   * needs. A suite's `fetch` is not one: the job runs it, on whichever host runs the job (CTK-033 B1) */
   needs: string[];
   engine?: string;
   tiers: Tier[];
@@ -78,8 +79,10 @@ export function familyName(s: Suite): { name: string; variant: string } {
   return { name: s.name, variant: '' };
 }
 
-/** what a suite needs on a host, as the scheduler names it */
-export const needsOf = (s: Suite): string[] => [...(s.fetch ?? []).map(f => `data:${f}`), ...(s.data ?? []).map(d => `data:${d}`)];
+/** what a suite needs on a host, as the scheduler names it: the data it reads that must be there already (`data`). Its
+ * fetches are not needs: a job runs them before the suite, on any host, so data a branch's new fetch makes reaches its
+ * first request (CTK-033 B1) */
+export const needsOf = (s: Suite): string[] => (s.data ?? []).map(d => `data:${d}`);
 
 /** where the gate is in a repository's tree: the executor runs the tree's own copy of it (hostd.ts) */
 export function toolIn(root: string): string {

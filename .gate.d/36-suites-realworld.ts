@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { GateConfig, Suite } from '@go-go-golems/ctk-gate';
-import { ALL, at, C_CORE, COMPILER_RT, NODE, WASI_LIBC } from './lib.ts';
+import { ALL, at, C_CORE, COMPILER_RT, NODE, WASI_LIBC } from '#gate/lib.ts';
 
 /** per project: its minutes on uu per engine (the harness runs at most 4 of a project's runs at once; native: the
  * build and the runs; interp and rv32emu: their runs' total; both from CTK-015 phase 3's last ladder on uu,

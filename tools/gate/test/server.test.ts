@@ -36,3 +36,85 @@ test('a request outlives the client that submitted it; another client waits for 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('a server names the gate code it runs, and every request it takes records that code, whatever the client sent (CTK-033 B4)', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'gated-test-'));
+  const X = 'c0de'.repeat(16);
+  const server = new Server(new Local({ command: () => ({ argv: [process.execPath, WORKER, '10'] }), host: { name: 'here', arch: 'x64', cores: 2 } }), join(dir, 'sock'), { code: X });
+  await server.listen();
+  try {
+    const c = await connect(join(dir, 'sock'));
+    assert.equal(await c.serverCode(), X);
+    const id = await c.submit({ requester: 'ada', task: 't', event: 'test', tree: 'T', serverCode: 'forged', demands: [demand('suite', items(2), { fixedMs: 10, perItemMs: 5, cores: 1 })] });
+    assert.equal((await c.status(id)).serverCode, X);
+    assert.equal((await c.wait(id)).serverCode, X);
+    c.close();
+  } finally {
+    await server.close();
+  }
+  // a server that does not know its code (constructed without one) says null, and records nothing
+  const plain = new Server(new Local({ command: () => ({ argv: [process.execPath, WORKER, '10'] }), host: { name: 'here', arch: 'x64', cores: 2 } }), join(dir, 'sock2'));
+  await plain.listen();
+  try {
+    const c = await connect(join(dir, 'sock2'));
+    assert.equal(await c.serverCode(), null);
+    const id = await c.submit({ requester: 'ada', task: 't', event: 'test', tree: 'T', serverCode: 'forged', demands: [demand('suite', items(2), { fixedMs: 10, perItemMs: 5, cores: 1 })] });
+    assert.equal((await c.status(id)).serverCode, undefined);
+    c.close();
+  } finally {
+    await plain.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('requests lists one requester\'s (or worktree\'s) requests when asked, everyone\'s otherwise (CTK-033 C8)', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'gated-test-'));
+  const server = new Server(new Local({ command: () => ({ argv: [process.execPath, WORKER, '10'] }), host: { name: 'here', arch: 'x64', cores: 2 } }), join(dir, 'sock'));
+  await server.listen();
+  try {
+    const c = await connect(join(dir, 'sock'));
+    const spec = (requester: string, worktree?: string) => ({ requester, task: 't', event: 'test' as const, tree: 'T', ...(worktree ? { source: { head: 'abc1234', dirty: false, branch: 'b', worktree } } : {}), demands: [demand('suite', items(2), { fixedMs: 10, perItemMs: 5, cores: 1 })] });
+    const ada = await c.submit(spec('ada', '/w/ada'));
+    const bo = await c.submit(spec('bo', '/w/bo'));
+    const alias = await c.submit(spec('ada-2', '/w/ada'));
+    await Promise.all([ada, bo, alias].map(id => c.wait(id)));
+    const ids = async (f?: { requester?: string; worktree?: string }) => (await c.requests(f)).map(v => v.id).sort();
+    assert.deepEqual(await ids({ requester: 'ada', worktree: '/w/ada' }), [ada, alias].sort());
+    assert.deepEqual(await ids({ requester: 'bo' }), [bo]);
+    assert.deepEqual(await ids(), [ada, bo, alias].sort());
+    c.close();
+  } finally {
+    await server.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('cancel: another requester\'s request from another worktree is refused unless --force; one\'s own is cancelled as before; every cancel is logged with who asked (CTK-033 §8.3)', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'gated-test-'));
+  const lines: string[] = [];
+  const server = new Server(new Local({ command: () => ({ argv: [process.execPath, WORKER, '10'] }), host: { name: 'here', arch: 'x64', cores: 1 } }), join(dir, 'sock'), { log: l => lines.push(l) });
+  await server.listen();
+  try {
+    const c = await connect(join(dir, 'sock'));
+    const spec = (requester: string, worktree: string, task: string) => ({ requester, task, event: 'test' as const, tree: 'T', source: { head: 'abc1234', dirty: false, branch: 'b', worktree }, demands: [demand('suite', items(50), { fixedMs: 10_000, perItemMs: 1_000, cores: 1, inputs: task })] });
+    const adas = await c.submit(spec('ada', '/w/ada', 'one'));
+    const bo = { requester: 'bo', worktree: '/w/bo' };
+    await assert.rejects(c.cancel(adas, { by: bo }), { message: `${adas} is ada's, from worktree /w/ada, not yours (bo, worktree /w/bo): npm run gate -- cancel ${adas} --force cancels it anyway` });
+    assert.equal((await c.status(adas)).state, 'active');
+    assert.ok(lines.includes(`cancel ${adas} by bo (worktree /w/bo): refused, the request is ada's, from worktree /w/ada`), lines.join('\n'));
+    await c.cancel(adas, { by: bo, force: true });
+    assert.equal((await c.status(adas)).state, 'cancelled');
+    assert.ok(lines.includes(`cancel ${adas} by bo (worktree /w/bo) with --force: the request was ada's, from worktree /w/ada`), lines.join('\n'));
+    // one's own: by requester name, or from the same worktree under another name
+    const own = await c.submit(spec('ada', '/w/ada', 'two'));
+    await c.cancel(own, { by: { requester: 'ada', worktree: '/elsewhere' } });
+    const alias = await c.submit(spec('ada-2', '/w/ada', 'three'));
+    await c.cancel(alias, { by: { requester: 'ada', worktree: '/w/ada' } });
+    assert.deepEqual([(await c.status(own)).state, (await c.status(alias)).state], ['cancelled', 'cancelled']);
+    assert.ok(lines.includes(`cancel ${alias} by ada (worktree /w/ada): the request was ada-2's, from worktree /w/ada`), lines.join('\n'));
+    c.close();
+  } finally {
+    await server.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -1,5 +1,7 @@
 // 02-data.ts — third-party data: the pins of what suites read (a fingerprint's data part), the spec suite's data as a
-// fetch, and the folders no suite reads.
+// fetch, and the folders no suite reads. A fetch runs before every job of a suite that names it, on whichever host runs
+// the job, so a branch's new fetch (in its ticket's script) makes its data on the first request with nothing prepared
+// on the hosts; it must exit 0 when its data is already in place. Data that nothing here can make is a suite's `data`.
 
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -14,9 +16,11 @@ interface Pin {
 
 /** third-party data by name → its pinned sha256 (several archives: their sha256s joined), from the manifests that fetch
  * them: apps/c/libc/fetch.ts, apps/wasm/src/spec/data.ts, apps/c/realworld/<project>/manifest.json */
+const loadIn = async (root: string, f: string): Promise<Record<string, unknown>> => (existsSync(join(root, f)) ? ((await import(pathToFileURL(join(root, f)).href)) as Record<string, unknown>) : {});
+
 async function pins(root: string): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
-  const load = async (f: string): Promise<Record<string, unknown>> => (existsSync(join(root, f)) ? ((await import(pathToFileURL(join(root, f)).href)) as Record<string, unknown>) : {});
+  const load = (f: string) => loadIn(root, f);
   const libc = await load('apps/c/libc/fetch.ts');
   for (const k of ['WASI_LIBC', 'LIBC_TEST', 'COMPILER_RT']) {
     const p = libc[k] as Pin | undefined;
@@ -42,11 +46,13 @@ async function pins(root: string): Promise<Record<string, string>> {
   return out;
 }
 
-export default (g: GateConfig) => {
+export default async (g: GateConfig) => {
   g.dataPins(pins);
   // the WebAssembly spec suite's test data: the pinned archive, fetched by its sha256 and extracted into the tree; two
-  // jobs fetching at once are safe (it extracts into a new directory and renames it into place)
-  g.fetch({ name: 'spec', what: "the WebAssembly spec suite's test data (apps/wasm/src/spec/data.ts)", argv: ['node', 'apps/wasm/src/spec/data.ts'] });
+  // jobs fetching at once are safe (it extracts into a new directory and renames it into place). Its data is
+  // $CTK_THIRD_PARTY/<SPEC_DATA.name>, which a submission looks for to say whether a host has it yet
+  const spec = (await loadIn(g.root, 'apps/wasm/src/spec/data.ts'))['SPEC_DATA'] as Pin | undefined;
+  g.fetch({ name: 'spec', what: "the WebAssembly spec suite's test data (apps/wasm/src/spec/data.ts)", argv: ['node', 'apps/wasm/src/spec/data.ts'], ...(spec ? { dir: spec.name } : {}) });
   // ticket folders hold history (designs, diaries, one-off scripts): no workspace's code names one (refs.ts, the suite
   // check/ticket-references), so a change there reaches nothing
   g.inert(['ttmp/']);

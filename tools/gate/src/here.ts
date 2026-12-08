@@ -19,6 +19,7 @@ import type { Client } from './client.ts';
 import { Hostd } from './hostd.ts';
 import { Remote } from './remote.ts';
 import type { Link } from './remote.ts';
+import { listRequests } from './render.ts';
 import type { Arch } from './types.ts';
 
 const expand = (p: string): string => (p === '~' ? homedir() : p.startsWith('~/') ? join(homedir(), p.slice(2)) : p);
@@ -52,7 +53,7 @@ export async function startHere(config: Config, repo: string, tree: string, o: {
   const state = mkdtempSync(join(root, 'gated', `here-${process.pid}-`));
   const enforced = haveStrace();
   const remote = new Remote({
-    hosts: [{ spec: { name: host.name, arch: host.arch, cores: host.cores.length, data: Object.keys(config.fetches).map(f => `data:${f}`) }, cpus: host.cores }],
+    hosts: [{ spec: { name: host.name, arch: host.arch, cores: host.cores.length }, cpus: host.cores }],
     state,
     lister: host.name,
     enforce: enforced,
@@ -71,13 +72,17 @@ export async function startHere(config: Config, repo: string, tree: string, o: {
     submitNoted: spec => remote.submit(spec),
     ledger: async id => remote.sched.ledger(id),
     records: async id => remote.records(id),
-    requests: async () => [...remote.sched.requests.keys()].map(id => remote.sched.view(id)),
+    log: (id, o) => remote.logOf(id, o),
+    requests: async filter => listRequests([...remote.sched.requests.keys()].map(id => remote.sched.view(id)), filter),
     wait: id => remote.report(id),
     status: async id => remote.sched.view(id),
     explain: async id => remote.sched.explain(id, Date.now()),
+    // one process, one worktree: every request is this one's
     cancel: async id => remote.cancel(id),
     hosts: async () => remote.hostsView(),
     toolchains: async () => remote.toolchains() as Partial<Record<Arch, ToolVersions>>,
+    // the scheduler and the executor are this process: this tree's code by construction, nothing to compare
+    serverCode: async () => null,
     close: () => {},
   };
   return {

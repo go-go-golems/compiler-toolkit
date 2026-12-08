@@ -10,6 +10,9 @@
     "tools/bench",
     "tools/gate"
   ],
+  "imports": {
+    "#gate/*": "./.gate.d/*"
+  },
   "engines": {
     "node": ">=22.18"
   },

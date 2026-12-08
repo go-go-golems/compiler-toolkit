@@ -2,7 +2,7 @@
 // the modules apps/wasm has.
 
 import type { Arch, GateConfig, Suite } from '@go-go-golems/ctk-gate';
-import { ALL, at, NODE } from './lib.ts';
+import { ALL, at, NODE } from '#gate/lib.ts';
 
 const SPEC = { v1: at(18830), v2: at(52811) };
 

@@ -10,9 +10,9 @@ import { resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { render } from './render.ts';
-import type { DemandRecords } from './remote.ts';
+import type { DemandRecords, LogPart } from './remote.ts';
 import type { ToolVersions } from '../inputs.ts';
-import type { Arch, LedgerLine, RequestSpec, RequestView } from './types.ts';
+import type { Arch, LedgerLine, RequestFilter, RequestSpec, RequestView } from './types.ts';
 
 export interface Client {
   submit(spec: RequestSpec): Promise<string>;
@@ -20,15 +20,21 @@ export interface Client {
   submitNoted(spec: RequestSpec): Promise<{ id: string; notes: string[] }>;
   ledger(id: string): Promise<LedgerLine[]>;
   records(id: string): Promise<DemandRecords[] | null>;
-  requests(): Promise<RequestView[]>;
+  /** a request's failing items and the end of their jobs' logs (remote.ts log) */
+  log(id: string, o?: { suite?: string; arch?: string; item?: string; job?: string; tail?: number }): Promise<LogPart[]>;
+  /** the active requests and the last ended, of the filter's requester or worktree (none: everyone's) */
+  requests(filter?: RequestFilter): Promise<RequestView[]>;
   /** the request's final report */
   wait(id: string): Promise<RequestView>;
   status(id: string): Promise<RequestView>;
   explain(id: string): Promise<string[]>;
-  cancel(id: string): Promise<void>;
+  /** `by`: who cancels (requester and worktree); a request of another requester and worktree needs `force` */
+  cancel(id: string, o?: { by?: { requester: string; worktree: string }; force?: boolean }): Promise<void>;
   hosts(): Promise<unknown[]>;
   /** the versions each architecture's jobs run with (remote.ts toolchains), for the planner's fingerprints */
   toolchains(): Promise<Partial<Record<Arch, ToolVersions>>>;
+  /** the gate code the server runs (code.ts), or null when it does not say (a server from before CTK-033 B4) */
+  serverCode(): Promise<string | null>;
   close(): void;
 }
 
@@ -63,13 +69,18 @@ export function connect(path: string): Promise<Client> {
         },
         ledger: async id => (await ask({ op: 'ledger', id }))['ledger'] as LedgerLine[],
         records: async id => (await ask({ op: 'records', id }))['records'] as DemandRecords[] | null,
-        requests: async () => (await ask({ op: 'requests' }))['views'] as RequestView[],
+        log: async (id, o = {}) => (await ask({ op: 'log', id, opts: o }))['parts'] as LogPart[],
+        requests: async filter => (await ask({ op: 'requests', ...(filter ? { filter } : {}) }))['views'] as RequestView[],
         wait: async id => (await ask({ op: 'wait', id }))['view'] as RequestView,
         status: async id => (await ask({ op: 'status', id }))['view'] as RequestView,
         explain: async id => (await ask({ op: 'explain', id }))['lines'] as string[],
-        cancel: async id => void (await ask({ op: 'cancel', id })),
+        cancel: async (id, o = {}) => void (await ask({ op: 'cancel', id, ...(o.by ? { by: o.by } : {}), ...(o.force ? { force: true } : {}) })),
         hosts: async () => (await ask({ op: 'hosts' }))['hosts'] as unknown[],
         toolchains: async () => ((await ask({ op: 'toolchains' }))['toolchains'] ?? {}) as Partial<Record<Arch, ToolVersions>>,
+        serverCode: () => ask({ op: 'code' }).then(
+          m => (typeof m['code'] === 'string' ? m['code'] : null),
+          () => null, // `unknown op code`: an older server
+        ),
         close: () => socket.end(),
       }),
     );

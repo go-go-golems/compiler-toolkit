@@ -1,0 +1,741 @@
+---
+Title: Gate improvements ranked by the CTK-031 evidence
+Ticket: CTK-033
+Status: active
+Topics:
+    - gate
+DocType: design-doc
+Intent: long-term
+Owners: []
+RelatedFiles:
+    - Path: tools/gate/src/remote.ts
+      Note: the submit-time data probe (515-532), records (551), hostsView (602-624)
+    - Path: tools/gate/src/scheduler.ts
+      Note: supersession (346-351), unrunnable (422-428), drains (637-645), retries (727-741), the cores estimate (973-990), explain (1150-1167)
+    - Path: tools/gate/job.ts
+      Note: a fetch failure returned as infra (197-201)
+    - Path: tools/gate/src/cli.ts
+      Note: option parsing of server commands (79), status (83-102), requester and task defaults (250-251), ledger lines (410-420)
+    - Path: tools/gate/src/render.ts
+      Note: status lines; failures grouped without regard to failuresAllowed (13-28)
+    - Path: tools/gate/src/verdict.ts
+      Note: the judge takes the suite from the local checkout (59)
+    - Path: tools/gate/src/plan.ts
+      Note: --suites asks for and filters at once (116-159)
+    - Path: tools/gate/docs/config-api.md
+      Note: fetch (114, 513-528), event ordering (29, 306)
+    - Path: tools/gate/docs/user-guide.md
+      Note: logs on the host (556-557, 885-887), .local links (802-853)
+ExternalSources: []
+Summary: "Eighteen gate improvements, ranked by how many of CTK-031's four agents hit each and what it cost them, each with its verified cause at 203187b (identical on origin/main 1d3adfc), the proposed interface, the test that shows it fixed, and its size; the isolation gaps as design questions."
+LastUpdated: 2026-12-08T06:00:00-05:00
+WhatFor: "The gate's backlog after CTK-031: what to change, in what order, and how to know it is done."
+WhenToUse: "Before working on tools/gate, its docs or .gate.d/ after the EH experiment."
+---
+
+# Gate improvements ranked by the CTK-031 evidence
+
+## 1. What this ticket is for
+
+The gate is how every test in this repository runs: `npm run gate -- EVENT` in a worktree plans what the event needs,
+uploads the tree, submits it to one shared server (gated, on uu), and judges the verdict. CTK-031 put four coding
+agents (A, B, C, D) on one real task, WebAssembly exception handling, against that server at the same time, to find out
+where the gate fails the people and agents who use it. The user's words: "we judge if `gate` has been used effectively,
+the actual work done doesn't really matter all that much, it's more to check if gate needs to be improved (or its
+documentation, its behavior, or the gate scripts, etc...)", and "write down everything that doesn't work well, so that
+we can improve gate".
+
+This document turns that experiment's evidence into a ranked backlog. Each improvement states the problem with the
+evidence quoted (request ids, friction-log entries), the cause verified in the source at `file:line`, the proposed
+change with its interface, the test that would show it fixed, and its size. The experiment's own write-up, with every
+count this document cites, is CTK-031 `design-doc/02-results-what-four-agents-showed-about-the-gate.md` on branch
+`ctk-031/experiment`. The agents' friction logs are in their worktrees, `compiler-toolkit-wt/eh-<l>/ttmp/2026/12/08/
+CTK-032-<L>--*/various/gate-friction.md`.
+
+All `file:line` references are at 203187b, the agents' base. `git diff --stat origin/main 203187b -- tools/gate
+.gate.d` is empty and `origin/main` is 1d3adfc, so every reference holds on current `origin/main` as well. Paths under
+`tools/gate/` are written from that directory (`src/remote.ts` is `tools/gate/src/remote.ts`); others from the
+repository root.
+
+## 2. The gate in brief
+
+Seven terms carry the rest of the document.
+
+- A **request** is one submission: a requester (by default the worktree's directory name, `eh-a`), a task (by default
+  the branch, `ctk-032/a`), an event, and the tree's hash. The server numbers requests: `r418`.
+- An **event** is what the requester asks for: `test` while iterating, `checkpoint` at a milestone, `pr` for a pull
+  request. The planner's table in `.gate.d/90-events.ts` says which suites each event takes.
+- A **demand** is one suite on one architecture that the request needs proven, such as `spec/eh-interp @x64`. The
+  server turns demands into **jobs** that run on a **host** (uu for x64, bling for arm64). Each job runs **items**, and
+  each item ends `pass`, `fail`, `error` or `not-run`.
+- A **fetch** (`g.fetch` in `.gate.d/`) is a repository command that downloads and checks the data a suite reads. A
+  suite names its fetches; the job runs them in the tree before the suite.
+- A **`.local` link** is a worktree's own configuration file: a numbered script in the ticket's `gate/` directory,
+  linked into `.gate.d/` by `npm run gate -- link`. Files load in filename order, shared and `.local` together.
+- **Supersession**: a new request from the same requester for the same task and event ends the older one, which then
+  reports `the request was superseded`.
+- A **drain**: after three infrastructure failures in a row on one host, the scheduler gives that host no jobs for two
+  minutes, for every requester.
+
+One request from the experiment shows how these fit, and where the first problem lies. Agent A added a suite
+`spec/eh-interp` that names a new fetch, and submitted a `test`:
+
+```
+npm run gate -- test --base 203187b76a1b --engines interp --detach            → r418
+05:31:38 unrunnable r418 spec/eh-interp @x64: no x64 host has data:wasm-exceptions-4be0857b2e01-wasm-tools-1.264.0
+spec/eh-interp @x64: error (no x64 host has data:wasm-exceptions-…): tag, throw, throw_ref, try_table
+```
+
+The fetch would have created that data, but it never ran: the server decided at submission that no host could run the
+demand, because no host already had a directory of that name. All 20 EH items of r418 ended in `error` before a job
+started. Section 4.1 explains why.
+
+## 3. The ranking
+
+### 3.1 How the order was decided
+
+Each improvement is ordered by how many of the four agents hit the problem, weighted by what it measurably cost
+(requests lost, minutes, workarounds, harm to other users), as the blind judge ranked its findings. The order was then
+checked against each agent's own list of the three to five changes that would have helped it most, written after it
+saw its feedback. The two orders agree at the top: each of the first three improvements is the first, second or third
+entry in every agent list that mentions it. The coordinator's friction entries count as evidence from a fifth user;
+items supported only by them rank below items the agents hit, and section 4.4 says why one of them is still urgent.
+
+The columns: **agents** lists who hit it ("coord." is the coordinator); **judge** is the judge's finding number in
+CTK-031 `results/judge/findings.md` (18 findings), "—" when it is not a judge finding; **agents' lists** gives the rank
+in each agent's `gate-friction-summary.md` ("A1" is A's first). Sizes: XS under two hours, S under a day, M one to
+three days.
+
+### 3.2 The list
+
+| rank | id | improvement | agents | measured cost | judge | agents' lists | size |
+|---:|---|---|---|---|:-:|---|:-:|
+| 1 | B1 | a branch's own fetch runs instead of making its suite unrunnable | A, C, D | 4 requests (r418, r394, r406, r929); 3 different workarounds; D's led to writes on both hosts | 1 | A1, C1, D1, D5 | S |
+| 2 | C1 | `gate log`: a failing job's log through the CLI; the ledger leads with failures | A, B, C, D | B's r542 sent on a guess; 36 ssh calls into gated's directories (A 4, B 1, C 15, D 16) | 2 | A2, B1, C2, D4 | M |
+| 3 | C2 | supersession announced at submit; `--no-supersede`; a note on parallel checkpoints | A, B, C | 8 superseded requests, 2 lost milestone verdicts (r591, r717); A's workaround ran 4 checkpoints at once | 3 | A3, B3 | S |
+| 4 | D1 | docs: "A suite of your own" (event numbering, import base, inputs, record keys, fetch rules), and errors that say so | C, D | C about 25 min, D about 35 min (their estimates); 7 failed or empty `plan` runs; r430, r959, r971, r985 | 4, 9, 15 | C4, D3 | S |
+| 5 | R1 | AGENTS.md and `.gate.d/` comments: a branch's suite joins an event from a file numbered above 90; a new fetch's data | C, D | part of D1's cost; `AGENTS.md:76` shows `45-name.ts` | 4 | D5 | XS |
+| 6 | B2 | a fetch's failure is the demand's error, not a host fault | D (and every requester) | r941 incomplete; uu and bling drained 2 min each, the window's only drains | 5 | D2 | S |
+| 7 | B3 | an ended request is judged by the expectations it was submitted with | A, B, coord. | A about 10 min and a hand-built judge on gate internals | 6 | A4 | S |
+| 8 | C3 | one verdict vocabulary: allowed failures marked in `status`; `explain` does not contradict it | C, coord. | C about 15 min on a regression that was not there; the coordinator's r216 and r283 | 7 | C3 | S |
+| 9 | C4 | `--also SUITE`: one more suite without filtering the event's plan | A, C, D | r484 cancelled (5,252 items planned); D's interpreter suite never ran; C's 18 hand spec runs | 8 | A5, C5 | S |
+| 10 | C5 | server commands reject unknown options (exit 2) | B, D | B's `wait r766 --detach` blocked 1,117 s; D's `ledger --verbose` led to ssh | 10 | B2, D4 | XS |
+| 11 | C6 | `no record` names the key it looked for and the keys the records have | D | 2 requests (r971, r985); D about 25 min | 9 | D3 | XS |
+| 12 | C7 | `wait` made discoverable from `status` and `explain` | A, B, C | A about 20 `status r554`; B 42 `explain`, 14 `ledger`; C 13 `status`, 3 `sleep` loops | 11 | B4, C3 | XS |
+| 13 | D2 | docs: which event, when; what a quick unit test is | A, B, D | A 9 checkpoints and 0 `test` in its continuation; D 0 checkpoints | 12, 13 | B4 | XS |
+| 14 | B4 | a request records the gate code it ran under; a mismatch with the tree's `tools/gate` is refused or warned | coord. | one 20-minute PR gate (r228) rerun; a correctness risk for any PR that changes the scheduler or executor | — | — | S |
+| 15 | B5 | a request records its HEAD commit, branch and worktree | coord. | the coordinator could not tell which commit r283 covered | — | — | XS |
+| 16 | C8 | `status` without ids shows the caller's own requests; `--all` for everyone's | coord., D | two extra commands per lookup; D's call exposed other requesters | — | — | XS |
+| 17 | C9 | `explain`'s estimate names the headroom and overrun jobs | A | small | 18 | — | XS |
+| 18 | C10 | `link DIR` links what is new and skips what is linked already | A | under a minute | 17 | — | XS |
+
+The ids name the groups: **B** gate behaviour (section 4), **C** CLI (section 5), **D** documentation (section 6),
+**R** this repository's `.gate.d/` and agent instructions (section 7). Section 8 states the isolation gaps as design
+questions; section 9 lists what the experiment found that is not the gate.
+
+### 3.3 What the evidence does not call for
+
+Two parts of the gate behaved as designed under four agents' load, and the plan leaves them alone. There were no
+preemptions, and `explain` named the reason for every wait it was asked about ("queued for four cores", "shared: made
+for eh-a"). The queue waits, though long for checkpoints on x64 (median 771 s), follow from two documented rules: two
+of uu's twelve cores are kept for `test` work (`src/policy.ts:22`, `headroom.share: 0.17`), and a wide job reserves its
+start (`src/scheduler.ts:973-990`). In the 136 minutes in which some x64 job was queued, uu had on average 10.17 of its
+12 cores busy.
+
+## 4. Gate behaviour
+
+### 4.1 B1 — A branch's own fetch runs (rank 1)
+
+**Problem.** Three of four agents added a suite with a new fetch, as the brief and AGENTS.md tell them to, and each
+suite was unrunnable on its first request. A: r418, `no x64 host has data:wasm-exceptions-4be0857b2e01-wasm-tools-1.264.0`
+on all five EH demands. C: r394 (`no x64 host has data:spec-eh`), then r406 (`…data:wasm-spectest-eh-wazero-1.12.0`).
+D: r929 (`no x64 host has data:eh-spec`). C's friction log, 03:40: "a *new* data set can never start … Severity:
+blocked". D's, 04:20: "the data must exist *before* the first request, at a path equal to the fetch's name, and
+neither the user guide nor the config API says so."
+
+The three workarounds moved data outside the gate's mechanism. A made its runner download and verify the data itself.
+C extracted the EH scripts under the committed `spec` fetch's directory and pinned `spec` as the two archives' sha256s
+joined. D created the directory on uu and bling by hand over ssh (six host-write commands, 08:40:54 to 08:53:42),
+which set up the drains of B2. The agents' own estimates: A 10 to 20 minutes, C about 40, D about 45.
+
+**Cause.**
+
+- `src/catalogue.ts:82`: `needsOf` turns every fetch name into a host need, `data:<name>`, beside the suite's `data`
+  entries.
+- `src/remote.ts:515-528`: at submission the server asks each host whether a directory of each needed name exists under
+  its third-party directory. Only `data:spec` is left out of the question, by name.
+- `src/deploy.ts:86` and `src/hostd.ts:49`: the fetches of the configuration that `server up` deployed are assumed
+  present on every host ("the data jobs fetch into their tree themselves … every host has it"). A fetch that a branch
+  adds is not in that deployment.
+- `src/scheduler.ts:422-428`: a demand whose need no host has is unrunnable, before any job.
+- `job.ts:197-201`: the job runs every fetch of its suite in the tree before the suite, which is what would have
+  created the data.
+- `docs/config-api.md:114` ("data fetched in the tree before it runs") and `:524-525` ("run in the tree's root before a
+  job of a suite that names it") promise that the fetch runs. Nothing says the data must exist first.
+
+**Change.** A fetch is something the job does, not something the host must already have. `needsOf` returns only the
+suite's `data` entries; fetch names stay what `config-api.md` says they are, data pins of the fingerprint. The
+`data:spec` exception in `src/remote.ts:515` goes with it, since `spec` is then a fetch like any other. Host data that
+only some hosts have (the Game Boy ROMs, `data:gb-roms` in `test/scheduler.test.ts:310`) stays a need, declared with
+`data`. The submit note says what will happen:
+
+```
+submitted r418: test ctk-032/a
+  spec/eh-interp: fetch wasm-exceptions-4be0857b2e01-wasm-tools-1.264.0 (.gate.d/91-eh-spec.local.ts) runs before its jobs
+```
+
+`config-api.md` §8.5 gains two sentences: a fetch runs before every job of a suite that names it, on whichever host
+runs the job; a suite whose data must already be on a host declares it in `data`, not `fetch`.
+
+**Test.** In `test/remote.test.ts`, a host with no data and a suite with `fetch: ['new-data']` whose command creates
+`$CTK_THIRD_PARTY/new-data`: the request passes, and the submit note names the fetch. The existing test at
+`test/scheduler.test.ts:310` (`no x64 host has data:gb-roms`) still passes.
+
+**Size.** S.
+
+### 4.2 B2 — A fetch's failure is the demand's error, not a host fault (rank 6)
+
+**Problem.** D's r941 ran its fetch on both hosts; the fetch failed, and the scheduler took both shared hosts out of
+service:
+
+```
+08:45:46 retry j951 spec/native-eh @x64 did not run on uu (the exception-handling spec suite's test data
+         (apps/wasm/src/spec/ehdata.ts) could not be fetched or checked (exit 1): Error: ENOTEMPTY: directory not
+         empty, rename '…/_third_party/eh-spec.tmp-681226' -> '…/_third_party/eh-spec'); queued again as j953
+08:45:47 uu takes no jobs for 2.0 min: 3 infrastructure failures in a row (…)
+08:45:50 bling takes no jobs for 2.0 min: 3 infrastructure failures in a row (…)
+```
+
+These were the window's only two drains, and r941 ended `incomplete`. D's friction summary, item 2: "A fetch whose exit
+is 1 with a message naming my script is a *job* error (the demand fails, the item is `error`, the host is healthy)." D
+had not noticed the drain until its feedback told it.
+
+The fetch failed because its target directory already existed (D had made it by hand) and the script at D's commit
+75c5f8d renamed onto it without checking; the retries ran one after another and each failed the same way (CTK-031
+results §5.4). Whatever the script's fault, a branch's own command failing deterministically is evidence about the
+branch, not about the host.
+
+**Cause.**
+
+- `job.ts:199-201`: a fetch that exits non-zero returns `infra(…)`.
+- `src/scheduler.ts:637-645`: every `infra` end counts toward the host's streak; at three (`src/policy.ts:32`,
+  `suspectAfter: 3`) the host is drained, and the next drain lasts twice as long (`:645`).
+- `src/scheduler.ts:727-741`: an `infra` end is retried before the demand gets `error`.
+- `job.ts:197`, a comment: the fetch "must be safe to run twice at once (two jobs of a tree)". The documentation
+  (`docs/config-api.md:513-528`) states neither this nor that a fetch must succeed when its data is already present.
+
+**Change.** A new end kind for a job whose setup failed for a reason in the tree: `JobEnd.kind: 'setup'`
+(`src/types.ts:250`), returned by `job.ts` for a failing fetch, with the fetch's error line. The scheduler delivers
+`error` to the job's items at once, with the note `fetch <name> failed on <host>: <line>`; it does not retry, and does
+not touch the host's streak (neither `infraStreak` nor `well()`). `infra` stays for what is the host's: the tree
+missing from the host, `node_modules` that cannot be prepared, a dead agent. `config-api.md` §8.5 states the fetch
+contract: it may run before every job, on every host, and at the same time as itself; it must exit 0 when its data is
+already in place and correct, and say "remove X and fetch again" when it is not, as `apps/wasm/src/spec/data.ts` does.
+
+**Test.** `test/scheduler.test.ts`: three jobs on one host ending `{ kind: 'setup', error: 'fetch x failed' }` produce
+no `drain` note and no `retry` note, and items with outcome `error`; the request is `incomplete`.
+`test/remote.test.ts`: a suite whose fetch command exits 1 gives the same, and the host takes the next job.
+
+**Size.** S.
+
+### 4.3 B3 — An ended request is judged by the expectations it was submitted with (rank 7)
+
+**Problem.** `wait`, `status` and `ledger` judge a request with the suites of the checkout they run in. When that
+checkout has moved on, an old request is judged against expectations it never had. A, friction log 06:54: `wait r644`
+→ `spec/eh-checked/legacy_try_delegate on bling: no record (expected at least 26 passed)`, and "The suite was added
+after r644 was submitted." At 07:28 A read `src/verdict.ts` and wrote a script that imports `loadConfig` and
+`judgeRequest` and judges r644 and r738 with the expectations from `git show <commit>:…/91-eh-spec.ts`; it printed
+`r644 PASS 27 demands 4152 items` and `r738 PASS 27 demands 4152 items`. B saw the same note on r371. The CTK-031
+collection agent hit it too: `status r350` from the experiment's worktree printed "(judged with this checkout's
+configuration, tree 2eb439ff8683852f; the request ran tree a4878babdf95daa3 …)", so it could not use the gate to judge
+the agents' requests at all.
+
+**Cause.**
+
+- `src/verdict.ts:59`: `judgeDemand` finds the suite by name in the local configuration's suites.
+- `src/cli.ts:356`: the note "(judged with this checkout's configuration …: wait from that tree's checkout for its own
+  expectations)"; documented at `docs/cli.md:204-209`.
+- The submitted suite is already on the server: each demand carries `run: JobRun` (`src/types.ts:73`), whose `suite`
+  is "the suite, as the configuration declared it" (`:89`), expectations included. `records` (`src/remote.ts:551`)
+  returns only the suite's name.
+
+**Change.** `records` returns each demand's submitted suite (`ds.spec.run?.suite`); `judgeDemand` uses it, and falls
+back to the local suite only for a request that carries none (one from before the change). The verdict line says
+which: `PASS checkpoint ctk-032/a (r644) … (judged by the expectations it was submitted with, config 09e93ed9a2c8)`.
+`wait --as-configured` judges by this checkout's suites instead, for the case where a minimum was raised and the
+question is whether an old request meets it.
+
+**Test.** `test/remote.test.ts`: submit a request whose suite expects `{ v1: at(5) }`; judge it with a local
+configuration expecting `{ v1: at(9), v2: at(1) }`; `wait` passes and names the submitted configuration;
+`wait --as-configured` fails with `no record` for `v2`. A restart from the snapshot keeps `run.suite` (it is part of the
+demand the snapshot stores).
+
+**Size.** S.
+
+### 4.4 B4 — A request records the gate code it ran under (rank 14; a correctness risk)
+
+**Problem.** The coordinator's friction log, 2026-12-08: `npm run gate -- pr` in `gated-review` (PR #30, which changes
+`tools/gate/src/remote.ts`) passed as r228, but "its jobs ran on the dashboard branch's server and executor, not on
+#30's", because the server had been started earlier from the `dashboard` worktree. "Cost: one wasted 20-minute PR gate
+(r228) … Unnoticed, a PR that changes the executor would be gated by the old executor." The same gap means CTK-031
+cannot say which version of gated ran the agents' jobs. Only the coordinator hit it, because only the coordinator
+sends `pr`; it ranks low on evidence, but a PR that passes on code other than its own is a wrong verdict, which none of
+the other items produces.
+
+**Cause.**
+
+- `src/deploy.ts:233-249`: `server up` copies the client's `tools/gate` and `deploy.json` to each host's `gated/app/`
+  with `rsync --delete`, and only then (`:251-254`) checks whether a server runs; if one does, it prints "the server
+  runs (pid N); `server down` then `server up` to restart it with the new code" and returns 0. The code on disk is then
+  the new code while the running server runs the old, and an executor the server starts later (after a host comes
+  back) starts from the new code on disk.
+- No message of the submit protocol carries a version of the gate (`src/types.ts:103-126`, `RequestSpec`), and the
+  server's log line for a request (`src/remote.ts:532`) names requester, event, task, tree and configuration only.
+- The job's own runner is the tree's (`src/types.ts:86`, "the job runs the tree's own `agent.ts --job`"); the scheduler
+  and the executors are the server's.
+
+**Change.**
+
+- At start, the server computes a hash of its own `tools/gate` sources (`serverCode`) and returns it with the
+  toolchains, which the client already asks for before planning (`src/cli.ts:276`).
+- The client computes the same hash of its tree's `tools/gate`. When they differ, `test` and `checkpoint` print
+  `the server runs gate code <hash>; this tree's tools/gate is <hash>: its scheduler and executors are not this
+  tree's`; `pr` and `integrate` exit 2 when the branch changes `tools/gate`: `gate: pr: this branch changes tools/gate
+  and the server runs other gate code (<hash>): npm run gate -- server down, then server up from this tree`.
+- The request records `serverCode`; `status` and the server log print it.
+- `server up` with a server running copies nothing and says so, so the code on disk always matches the running server.
+- User guide §7.2 says that `server up` keeps whatever code already runs.
+
+**Test.** `test/server.test.ts`: a server started with code hash X; a client whose `tools/gate` hashes to Y gets the
+warning at `test` and exit 2 at `pr` on a change to `tools/gate`; the request view carries X. A deploy test on a
+temporary directory: `server up` leaves `gated/app` unchanged while a pid is alive.
+
+**Size.** S.
+
+### 4.5 B5 — A request records its HEAD commit, branch and worktree (rank 15)
+
+**Problem.** The coordinator's friction log: "the server knows a request's tree hash, not its commit. The vault-report
+agent could not tell from the server whether r283 covered a given commit." CTK-031's design (design-doc/01 §6, "Gaps
+in per-agent attribution") lists the same gap for attributing requests to agents; its collector had to match by
+requester or task and flag mismatches.
+
+**Cause.** The client knows the HEAD and prints it (`src/cli.ts:322`, `… on tree ${tree} (HEAD ${info.head} +
+changes)`), but the request carries only the tree and the configuration stamp (`src/cli.ts:295`;
+`src/types.ts:98-126`).
+
+**Change.** `RequestSpec.source?: { head: string; dirty: boolean; branch: string | null; worktree: string }`, set by
+the client. The server's log line (`src/remote.ts:532`) and `status` print `HEAD 1a2b3c4 (+changes) on ctk-032/a`.
+Section 8.3 asks whether the server should also record who connected.
+
+**Test.** `test/server.test.ts`: a submitted request's view and the server log carry the client's head and branch.
+
+**Size.** XS.
+
+## 5. CLI
+
+### 5.1 C1 — `gate log`, and a ledger that leads with failures (rank 2)
+
+**Problem.** Every agent had to leave the CLI to see why an item failed. B, friction log: `ledger r383` and `wait r383
+--json` gave "remote paths (`uu:~/ctk-uu/gated/jobs/0cfb9f-j386/log`, …); the JSON likewise contains counts and paths,
+not test output". B guessed a fix (splitting WASM2/WASM3) and sent r542, which failed identically; its first session
+ended with the failure unexplained, and B read the log over ssh only after r766, at 07:02:05. A read its job log over
+ssh at 05:35:54-05:36:23 (and found `rg` missing on uu's ssh PATH). C made 15 ssh calls, including `grep` over the
+server's `server.log` and a loop over every job directory to find its own. D made 16, ending in
+`~/ctk-uu/gated/state/lines/j969.jsonl`. C's friction summary: "with `gate log r617` neither would have crossed my mind,
+because the answer would have been one command away." A also found the ledger unhelpful while a request ran: "The
+ledger's first page lists pending regular suites and hides the exception item details."
+
+**Cause.**
+
+- `docs/user-guide.md:556-557` and `:885-887` tell the reader to read the log "at the path the verdict names
+  (`HOST:<host root>/gated/jobs/<server id>-<job>/log`)", on the host. `docs/cli.md:21-37` has no command for it.
+- `src/verdict.ts:49-52` builds that path; nothing fetches it.
+- `src/cli.ts:410-420`, `ledgerLines`: everything that did not pass, pending included, in demand order, first 50 lines;
+  the job id each ledger line carries (`src/scheduler.ts:1143`, `job`) is not printed.
+- The executor already answers small questions from the server (`src/hostd.ts:161-163`, the `has` op), so the server
+  can reach a host's files without the client's ssh.
+
+**Change.**
+
+```
+npm run gate -- log ID [SUITE[@ARCH]] [--tail N] [--item ITEM]
+```
+
+For each failing demand of request ID (or the one named), it prints the job id, the host, the failing items' `error`
+fields from their records, and the last N lines (default 40) of the job's log, which the server fetches from the
+executor through a new `tail` op beside `has`. It serves only jobs the request has (its own, or ones it shared or took
+evidence from). `ledger` lists failures first, then errors, then pending items, and prints each line's job id. A `wait`
+whose verdict fails ends with `npm run gate -- log ID` for each failing demand. The user guide's §5.3 and §11 name
+`gate log` in place of the host path.
+
+**Test.** `test/remote.test.ts` (its fixture has a failing suite: "known failures by count"): `log` on a failing
+request prints the runner's failure lines and the items' `error`; `log` for a job of another request is refused. A
+`ledgerLines` unit test: with pending and failed lines mixed, failed come first and carry their job ids.
+
+**Size.** M.
+
+### 5.2 C2 — Supersession announced, optional, and not worked around (rank 3)
+
+**Problem.** Eight requests were superseded, and no agent knew the rule when it submitted. B, friction log: "What I
+expected: the earlier checkpoint to finish before the replacement milestone was submitted" (r717, which ran 264 s
+before r766 ended it). A, 06:31: `wait r591` → `3330 items, 12 run, 0 shared, 0 already proven; the request was
+superseded`, and "The first checkpoint lost its independent verdict." A then gave each later checkpoint its own
+`--task` label (seven labels, `ctk-032/a-tail-calls` to `ctk-032/a-final-counts`); at 06:55 r689, r738, r771 and r799
+were active together, about 4,150 items each, and A's requests used 60,941 core-seconds in all, 2.9 times the next
+agent. A's summary, item 3: "warn when a new task label creates a second active checkpoint in the same worktree."
+
+**Cause.**
+
+- `src/scheduler.ts:346-351`: a new request ends every active request with the same requester, task and event, and
+  writes a `supersede` note to the server's log, which the client does not show.
+- `src/types.ts:122`: `supersede?: boolean` exists (default true); no CLI flag sets it (`src/cli.ts:217-243`).
+- `docs/scheduler.md:85` is the only statement of the rule; `docs/cli.md` and `docs/user-guide.md` do not mention it.
+- `src/cli.ts:333` prints the server's submit notes, so a note is the natural place to say it.
+
+**Change.**
+
+- The server adds a note when a submission supersedes, in this form: `supersedes r591 (eh-a, ctk-032/a, checkpoint):
+  its queued jobs are cancelled and its running jobs stopped, unless this request shares them`.
+- `--no-supersede` sets `supersede: false`, for a milestone that must keep its own verdict.
+- When the requester has other active requests of the same event under other tasks from the same worktree (B5 gives
+  the worktree), a note names them with their unfinished items and core-hours, for example `eh-a has 3 other active
+  checkpoints (r689, r738, r771: 12,450 items to go)`.
+- `docs/cli.md` (the submit options) and the user guide §7.3 state the rule and the flag.
+
+**Test.** `test/scheduler.test.ts` has a `supersede` case ("three requests six seconds apart"): add that the second
+submission's notes name the first, and that with `supersede: false` both run to their ends. A `test/remote.test.ts`
+case for the other-task note.
+
+**Size.** S.
+
+### 5.3 C3 — One verdict vocabulary (rank 8)
+
+**Problem.** The gate prints the same request's outcome in words that disagree. C, friction log on `status r617`:
+`realworld/lua engine=native @x64: fail: lua/ref/lua/hello, … and 26 more`, for a suite whose failures are allowed:
+"Nothing in the line says the failures are allowed … I went looking for a regression in the native runtime that was not
+there … about 15 minutes of ssh". The coordinator saw the same on `status r216`, and on r283 `explain` printed "r283 is
+done: fail" while `status` printed `PASS after 20.6 min pr ctk-029/review …`: "An agent reading `explain` would think
+its request failed."
+
+**Cause.**
+
+- `src/render.ts:22-28`: `status` groups the scheduler's item failures by cause and prints them as `fail`, whatever the
+  suite's `failuresAllowed`.
+- `src/cli.ts:89-95`: for an ended request, `status` rewrites only the first word of the head line from the suites'
+  judgement and adds "(by this configuration's suites; the scheduler's item verdict is fail)".
+- `src/scheduler.ts:1153`: `explain` on an ended request prints the item-level verdict.
+- `src/cli.ts:410-416`: `ledger` already separates "known failures (suites that allow them)"; `status` does not.
+
+**Change.** `status` renders failures from the judged demands. A demand that fails the gate prints as now; a demand
+that passes with allowed failures prints one line of the form `realworld/lua engine=native @x64: N known failures
+(allowed; P passed, at least M required)`. While a request is active, the same lines carry `(allowed)`. `explain` on an
+ended request prints `r283 ended; its verdict: npm run gate -- status r283`, and labels any item counts as
+`items: P passed, F failed (known failures included)`.
+
+**Test.** `render` and `status` tests with a `failuresAllowed` suite whose records have failures and pass their
+minimum: no line contains `: fail:`; one contains `known failures (allowed`. `explain` on an ended request does not
+print `fail`.
+
+**Size.** S.
+
+### 5.4 C4 — `--also SUITE`: one more suite without filtering the plan (rank 9)
+
+**Problem.** An agent that adds an interpreter suite has two ways to run it, and neither is what it wants. A's r484,
+`checkpoint --engines interp`, planned 5,252 items, including `corpus/c-testsuite/interp`, `corpus/torture/interp` and
+the Doom, Lua, SQLite and zstd interpreter runs; A cancelled it after 16 s and declared a private engine `eh-interp`.
+C named its engine `eh` "so that `g.onRequest(['interp','rv32emu'])` does not keep it out". D declared `spec/interp-eh`
+with `engine: 'interp'` and never passed the flag in six requests, so the suite never ran through the gate. C's
+summary, item 5, asks for "one suite, one arch, one host … *adding* to what the event takes": "with a 2–3 minute
+single-suite request I would have used the gate 15 times instead of the shell" (C ran 18 spec suites by hand).
+
+**Cause.**
+
+- `.gate.d/60-inputs.ts:17`: `g.onRequest(['interp', 'rv32emu'])`, so interpreter suites run only on request.
+- `src/plan.ts:116-120`, `:139`, `:158`: `--engines E` takes every on-request suite of engine E that the event takes;
+  `--suites NAME` asks for an on-request suite by its exact name but also keeps only what it matches, dropping the rest
+  of the event's plan. `docs/cli.md:75-76` documents both.
+- `src/plan.ts:137`: a suite runs only if a row of the event table takes it, which is why a branch's new suite also
+  needs an event row (D1).
+
+**Change.** `--also p,q` (on submit and on `plan`): each named suite is added to the event's plan as `required`, with
+`why: asked for with --also`, whether or not it is on request and whether or not a row takes it; nothing else is
+filtered. Refused at `pr` and `integrate`, whose plan is the tracked table's. `plan` prints the added suites under their
+own heading.
+
+**Test.** `test/plan.test.ts`: `test --also spec/x` (an on-request suite no row takes) plans the event's demands plus
+`spec/x`; `--suites spec/x` still plans only `spec/x`; `pr --also spec/x` throws. A `test/toy.test.ts` case runs it
+with `--here`.
+
+**Size.** S.
+
+### 5.5 C5 — Server commands reject unknown options (rank 10)
+
+**Problem.** B ran `npm run gate -- wait r766 --detach` at 07:01:48; the flag was ignored and the command blocked for
+1,117 s, until r766 ended. D ran `ledger r929 --verbose` at 08:30:40, got the same four lines as without it, and "went
+reading server state over ssh instead of asking why the flag did nothing" (friction 05:40, about 10 minutes).
+
+**Cause.** `src/cli.ts:79` collects the request ids as every argument that does not start with `--` and never looks at
+the rest. `docs/cli.md:45` promises exit 2 for "an unknown command or argument"; submit commands keep the promise
+(`src/cli.ts:243`), server commands do not.
+
+**Change.** Each of `wait`, `status`, `explain`, `ledger`, `cancel`, `hosts` and `log` declares its options (`wait`:
+`--json FILE`, `--as-configured`; `status`: `--all`; `log`: `--tail N`, `--item ITEM`); anything else exits 2 before
+contacting the server: `gate: wait: unknown option --detach (wait takes --json FILE; to submit without waiting, pass
+--detach to the event)`.
+
+**Test.** A CLI test: `wait r1 --detach` exits 2 with that message and opens no connection; `wait r1 --json f` is
+accepted.
+
+**Size.** XS.
+
+### 5.6 C6 — `no record` names the keys (rank 11)
+
+**Problem.** D's r971 and r985 failed with `spec/native-eh/tag on uu: no record (expected at least 6 passed)` while the
+demand showed `eh 98`. D had keyed its expectations by script name; a record's key is the runner's key, here the suite
+word `eh`. D, friction 05:35: "neither doc shows the records' shape next to it (it is in apps/wasm/src/spec/main.ts's
+comment …)". Two requests and about 25 minutes, by D's estimate.
+
+**Cause.** `verdict.ts:64-72`: the judge builds `byKey` from the records and, for an expected key without one, prints
+only that key and its minimum. `docs/config-api.md:115` says "by runner key" without showing a record.
+
+**Change.** `spec/native-eh/tag on uu: no record with key "tag" (expected at least 6 passed); the records have keys:
+eh`. The record shape goes into D1's documentation.
+
+**Test.** `test/verdict.test.ts`: an expectation `{ tag: at(6) }` against records keyed `eh` gives a message naming
+both.
+
+**Size.** XS.
+
+### 5.7 C7 — `wait`, discoverable from `status` and `explain` (rank 12)
+
+**Problem.** Three agents polled instead of waiting. A ran `status r554` about 20 times from 05:41 to 05:54. B made 42
+`explain` and 14 `ledger` calls, for example `explain r859` eight times from 07:28 to 07:40. C ran 13 `status` calls,
+three in `sleep N; status` loops, and reported r617 as "still running when the session ended" from a snapshot taken
+minutes before it ended. C, friction log: every call printed `ACTIVE  checkpoint ctk-032/c on <tree> (r617)`, "which
+reads like 'in progress, ask again' and never like 'there is a command that returns when the verdict is in'". The judge
+classed this as agent error; two agents' lists (B4, C3) ask for the output to point at `wait`.
+
+**Cause.** `src/render.ts:13-14` prints the head line of an active request with no hint; `src/cli.ts:104-105` prints
+`nothing to wait for` from `explain` when nothing is blocked. `wait` already reports progress every minute
+(`src/cli.ts:377-381`); `docs/cli.md:180-183` mentions it only under `--detach`.
+
+**Change.** An active request's `status` ends with `(npm run gate -- wait r617: returns with the verdict; progress
+every minute)`. `explain` on a request with nothing blocked says `nothing blocked: its jobs are running; npm run gate
+-- wait r859`. The user guide §7.3 says to wait rather than poll.
+
+**Test.** A `render` test: an active view's lines contain `wait r…`.
+
+**Size.** XS.
+
+### 5.8 C8 — `status` shows the caller's own requests by default (rank 16)
+
+**Problem.** The coordinator's friction log: `status` without an id "listed CTK-029's old requests (r1, r62, r118,
+r122, …), each 'judged with this checkout's configuration' and several shown as FAIL. Finding my own request meant
+grepping for the branch name." D ran `status` without ids during a diagnosis and, by its own account, saw other
+requesters' requests it did not need.
+
+**Cause.** `src/cli.ts:84` asks the server for `requests`; `src/server.ts:128-130` returns every active request and the
+last ten ended ones, of all requesters.
+
+**Change.** `status` without ids lists the requests of this worktree's requester (active, then its last ten ended);
+`status --all` lists everyone's. The `requests` op takes an optional `requester`. Whether others' requests should be
+visible at all is design question 8.2.
+
+**Test.** `test/server.test.ts`: two requesters; `status` from one lists only its own; `--all` lists both.
+
+**Size.** XS.
+
+### 5.9 C9 — `explain`'s estimate names the headroom and overrun jobs (rank 17)
+
+**Problem.** A, friction log 07:07, on `explain r845`: jobs "remained held with `waiting for 4 cores on uu, free in
+about 0 s`". The judge marked the finding low confidence; the code explains it.
+
+**Cause.** `src/scheduler.ts:976-990`: the time at which enough cores would be free is computed from each running
+job's start plus its estimated duration, floored at now (`:980-981`), so jobs that have overrun their estimates give
+"0 s". The cores the waiting job needs include the headroom kept for `test` work (`width = w + keep`, `:978-979`), but
+the message prints only the job's own cores (`:990`).
+
+**Change.** `waiting for 4 cores on uu (and 2 kept for test work); the jobs holding them have run past their estimates`
+when the estimate is now; `… free in about N min` otherwise.
+
+**Test.** `test/scheduler.test.ts`: a running job whose estimate has passed; the blocked text names the headroom and
+says `past their estimates`.
+
+**Size.** XS.
+
+### 5.10 C10 — `link DIR` links what is new (rank 18)
+
+**Problem.** A, friction log 06:27:35: `npm run gate -- link ttmp/…/CTK-032-A--…/gate` → `gate: .gate.d/91-eh-spec.local.ts
+exists already (gate unlink 91-eh-spec.local.ts first)`, when it wanted to link a second file beside the first.
+
+**Cause.** `load.ts:150` refuses any name already in `.gate.d/`; documented at `docs/cli.md:284-287`.
+
+**Change.** For a directory, a link that already points to the same file is reported (`… (linked already)`) and
+skipped; a name taken by another file is still refused.
+
+**Test.** `test/toy.test.ts` ("link and unlink a ticket's script"): link a directory, add a file, link it again; the new
+file is linked and the old one reported.
+
+**Size.** XS.
+
+## 6. Documentation
+
+### 6.1 D1 — "A suite of your own" (rank 4)
+
+**Problem.** Adding a suite from a ticket, which the brief and AGENTS.md ask every implementer to do for new data or
+expectations, depends on five facts that live only in code or comments. C and D found them by failing; A avoided two of
+them by luck (it numbered its files 91 and 92 and imported nothing from `.gate.d/`).
+
+- **The file number.** C, friction 03:15: with `45-…local.ts`, `g.event.replace` fails, "and the numbering that works
+  (95) is not documented anywhere I found"; about 15 minutes. D, 03:50: `gate: 45-eh-spec.local.ts: event test:
+  replace of an event nobody declared`.
+- **The import base.** C, 05:28: `Cannot find module '…/eh-c/ttmp/.gate.d/lib.ts'`; "five `../` … land in `ttmp/`, not
+  in the repository root; it is six". D, 03:40: it inlined the constants instead.
+- **Inputs.** C's r430 and D's r959: `read outside its inputs: apps/wasm/p4/host/serial.ts`, after each had shortened
+  `inputs.own` while copying a committed suite. D: "the failure message is exact and helpful; this one is on me."
+- **Record keys.** D's r971 and r985 (C6).
+- **Fetch rules.** B1 and B2: where the data goes, and that a fetch must succeed when its data is already there.
+
+The judge counted 7 failed or empty `plan` runs between C and D for the first two alone. C estimates about 25 minutes
+and D about 35 for the documentation part.
+
+**Cause.**
+
+- `docs/config-api.md:29` ("A later file sees what earlier ones declared") and `:306` are the only lines on ordering;
+  `docs/user-guide.md:802-853` (§9) shows only a `suite.replace` at number 50, never a branch's new suite joining an
+  event.
+- `load.ts:14-16`: "A file is imported by its real path (a `.local` link's target) … so that its own relative imports
+  resolve where it lives" is a code comment only.
+- `src/plan.ts:137`: a suite runs only if an event row takes it; `.gate.d/90-events.ts:24` takes `spec/native` by its
+  exact name.
+- `config.ts:279`: the error `event test: replace of an event nobody declared` does not say that the event is declared
+  later, nor by which file.
+- `docs/config-api.md:115`: "by runner key", with no record shown.
+
+**Change.** A new section in `docs/config-api.md` §8, with a pointer from user guide §9, "A suite of your own", built
+around one complete ticket script that a test loads:
+
+```ts
+// ttmp/2026/12/08/CTK-NNN--…/gate/95-eh-spec.ts: numbered above 90-events.ts, so it can add the suite to events
+import { ALL, at, NODE } from '../../../../../../.gate.d/lib.ts'; // six levels: gate/, the ticket, DD, MM, YYYY, ttmp/
+// …then g.fetch (name, what, argv); g.suite (workspaces, fetch, expect keyed by the runner's record key, inputs left
+// out or covering every import); g.event.replace('test', …) adding a take row
+```
+
+Beside `expect`, a record line as a runner writes it (abridged: `{"key":"eh","passed":98,"failed":0,"skipped":2}`),
+and the fetch contract from B2. Two error messages change with it:
+
+- `config.ts:279`: `45-eh-spec.local.ts: event test: replace of an event that is declared later, by 90-events.ts:
+  number this file above 90`.
+- `load.ts`: a `.local` file whose import fails with `ERR_MODULE_NOT_FOUND` gets `(a linked file's relative imports
+  resolve from its own directory, ttmp/2026/12/08/CTK-…/gate/; the repository root is ../../../../../../)`.
+
+With C4 (`--also`), an event row is needed only for a suite that should join `test` or `checkpoint` for good; the
+section says so.
+
+**Test.** The example file is loaded by a test (as `test/toy.test.ts` loads its fixtures) and plans its suite under
+`test`; `test/config.test.ts` checks the new error text for a file numbered 45 that replaces an event.
+
+**Size.** S.
+
+### 6.2 D2 — Which event, when (rank 13)
+
+**Problem.** The judge's findings 12 and 13 are agent errors, but both show the docs leave the choice of event to
+inference. A sent r350, a checkpoint, 2.5 minutes into its turn on a tree with six failing package tests, and 9
+checkpoints and no `test` in its continuation. B's r766, r826, r859 and r894 were checkpoints for fixes and single
+added tests (66 minutes of request time). D sent no checkpoint and ran the spec runner by hand 46 times; D's response:
+"a line in tools/gate/docs/user-guide.md … repeating the brief's rule would have given me something to violate
+knowingly rather than absent-mindedly." (The continuation prompt's request for checkpoints at milestones confounds A's
+and B's counts; CTK-031 results §7.2.)
+
+**Cause.** The rule is in a comment (`.gate.d/90-events.ts:1-3`) and in `AGENTS.md:62-63`; the user guide's §4 explains
+events and rows but not when to send which, and nothing in the gate's docs says what counts as a quick unit test
+outside the gate.
+
+**Change.** A short user-guide section, "Which event, when": `test` while iterating; `checkpoint` on an integrated,
+working milestone, one active at a time (with C2's note); a quick unit test by hand is one test file while editing it,
+and a workspace's suite, a spec suite or a real-world build goes through the gate.
+
+**Test.** None beyond review.
+
+**Size.** XS.
+
+## 7. This repository's `.gate.d/` and agent instructions
+
+### 7.1 R1 — Event numbering and new fetches, where agents look first (rank 5)
+
+**Problem.** The number 45 that failed for C and D came from the instructions: `AGENTS.md:76-77` gives a ticket's
+script as `ttmp/…/<ticket>/gate/45-name.ts` (linked as `.gate.d/45-name.local.ts`), and the CTK-032 brief copied it
+(`gate/45-eh-spec.ts`). A suite in a file numbered 45 can be declared but cannot join an event. D's summary, item 5:
+neither `02-data.ts` nor `20-suites-wasm.ts` "says that the data must exist on the gate hosts under the fetch's name
+before the first request".
+
+**Cause.** `AGENTS.md:76-77`; `.gate.d/90-events.ts:1-14` (the header explains rows, not how a branch adds to them);
+`.gate.d/02-data.ts:1-2`.
+
+**Change.** `AGENTS.md:76-77`: the example becomes `95-name.ts`, "numbered above 90 when it adds the suite to an event
+(`.gate.d/90-events.ts` declares the events)". The header of `90-events.ts` gains one line on how a branch's script
+adds a take row. Until B1 lands, `02-data.ts` gains: "a new fetch's data must be present at `$CTK_THIRD_PARTY/<name>` on
+every host that runs a suite naming it (CTK-033 B1)"; B1 removes the line. The CTK-032 brief on `ctk-032/base` gets the
+same correction if the experiment is run again.
+
+**Test.** `npm run gate -- config` still loads; review.
+
+**Size.** XS.
+
+## 8. Isolation: design questions
+
+The experiment's brief forbade agents to inspect other requesters' requests, and CTK-031 could only observe whether
+they did. The gate enforces no boundary between requesters. These are stated as questions because each answer depends
+on what the gate should be: a tool shared by trusted users, or a service that keeps them apart.
+
+### 8.1 Should a requester be able to read other requesters' job directories?
+
+Every job's directory, log and records live under one Unix user's home on each host (`~/ctk-uu/gated/jobs/<server
+id>-j<N>/`, `~/ctk-uu/gated/state/lines/`), and the agents reached them with the same `ssh manuel@uu.local` the gate
+uses. C grepped `server.log` and looped over all job directories; D listed and grepped all of `jobs/0cfb9f-j*` and
+`state/lines`, and wrote to both hosts' third-party directories. The user guide sends readers to the host for logs
+(`docs/user-guide.md:556-557`). C1 removes the reason to ssh; it does not remove the ability. The options range from
+documenting that agents do not ssh to gate hosts, through an ssh key for agents that can only run the gate's client, to
+one Unix user per requester.
+
+### 8.2 What should a requester see of others' work?
+
+`status` without ids lists every requester's requests with task, tree and failures (`src/server.ts:128-130`); `hosts`
+lists every running job with its requester (`src/remote.ts:618-619`, `… for eh-a`); `explain` names the requester a
+shared job was made for (`src/scheduler.ts:1162`, `shared: made for eh-a`). B ran `hosts` three times and wrote in its
+report turn that it had read other requesters' rows. Some of this is what makes a wait explainable ("queued behind
+eh-a's checkpoint"). The question is whether the default shows other requesters by name, by an anonymous label, or only
+in aggregate, and whether `status --all` (C8) needs a privilege.
+
+### 8.3 Should the server know who is asking?
+
+The requester is any string: `basename(repo)` by default, overridden by `--requester` (`src/cli.ts:231`, `:250`), and
+the task by `--task` (`:232`, `:251`). A used seven `--task` labels, which also took its checkpoints out of
+supersession (C2). Any client can `cancel` any request (`src/cli.ts:114-115`, `src/server.ts:124`; the brief's "never
+`cancel` a request that is not yours" is policy only). Queries (`status`, `explain`, `ledger`, `wait`, `cancel`,
+`hosts`) leave no record of who asked (`src/server.ts:116-131` logs nothing; only submissions reach the server log,
+`src/remote.ts:532`). The options: record the ssh user and the client's worktree with every request and query (B5
+records the worktree); refuse `cancel` from another requester without `--force`; derive the requester on the server
+and treat `--requester` as a label.
+
+## 9. Not the gate
+
+Two problems the experiment met belong elsewhere.
+
+- **`package-lock.json` lacks the gate's `bin` entry.** `tools/gate/package.json:14` declares `bin` (`ctk-gate`); the
+  lock's `packages["tools/gate"]` entry has none, so `npm install` in a fresh worktree rewrites the lock. All four
+  experiment worktrees started with `M package-lock.json`, restored by hand (the coordinator's friction log). The fix
+  is to commit the lock as npm writes it.
+- **Codex keeps the git metadata read-only.** In the Codex cells every `git commit` failed with `fatal: Unable to
+  create '…/.git/worktrees/eh-a/index.lock': Read-only file system` and was retried with an escalation: A 21
+  escalations (19 for git), B 27 (25 for git), with `--add-dir <repo>/.git` in the first turn and
+  `sandbox_workspace_write.writable_roots` in the continuation. This is the harness's sandbox, for the next experiment
+  to solve (CTK-031 results §9).
+
+## 10. Order of work
+
+`tasks.md` lists one task per improvement in the rank order of section 3.2. Three dependencies cut across it: C2's
+other-task note needs B5's worktree; D1's text should follow B1, B2 and C4, whose contracts it documents; R1's
+`02-data.ts` line is removed when B1 lands. B1, C1 and C2 together answer the problems that every agent that met them
+ranked first, second or third.

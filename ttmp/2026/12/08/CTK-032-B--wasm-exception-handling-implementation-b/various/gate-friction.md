@@ -176,3 +176,10 @@ No gate friction encountered yet.
 - **What I expected:** record the r894 pass result in a commit.
 - **Cost:** one failed attempt; diary entry saved; retrying with authorized metadata writes.
 - **Severity:** slowed
+
+## 2026-12-08 Scope diary commit hit read-only index
+- **Command:** `git add ttmp/.../log/01-diary.md && git diff --cached --check && git commit -m "Clarify remaining exception success criteria"`
+- **What happened:** `fatal: Unable to create '/home/manuel/code/wesen/go-go-golems/compiler-toolkit/.git/worktrees/eh-b/index.lock': Read-only file system`.
+- **What I expected:** commit the clarified success-criteria status.
+- **Cost:** one failed attempt; entry remains saved; retrying with authorized metadata write.
+- **Severity:** slowed

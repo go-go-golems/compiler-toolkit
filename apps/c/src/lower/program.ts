@@ -320,6 +320,7 @@ export class ProgramLower {
       imports: imports.map(i => ({ module: i.module, name: i.name, desc: { kind: 'func' as const, type: i.type } })),
       funcs,
       tables,
+      tags: [],
       mems: [{ limits: { min: memPages } }],
       globals,
       exports,

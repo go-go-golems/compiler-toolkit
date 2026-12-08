@@ -14,11 +14,11 @@ import type { V128 } from '@go-go-golems/ctk-mid';
 import { hostTarget, linkAll } from '../native/build.ts';
 import type { NativeTarget } from '@go-go-golems/ctk-backend';
 import { FEATURES, messageMatches, parseValue, specDir, v128Matches } from './runner.ts';
-import type { Command, JsonValue, ScriptResult } from './runner.ts';
+import type { Command, JsonValue, ScriptResult, SpecSuite } from './runner.ts';
 import { readModule } from './modules.ts';
 
 export interface NativeOptions {
-  suite: 'v1' | 'v2';
+  suite: SpecSuite;
   /** run every valid module after Wasm → mid → Wasm (spec/modules.ts) */
   roundtrip?: boolean;
   verbose?: boolean;
@@ -229,6 +229,10 @@ export async function runScriptNative(name: string, opts: NativeOptions): Promis
           });
           break;
         }
+        case 'assert_exception':
+          if (onUnsupported(c)) break;
+          action(c, reply => (reply === 'exception' ? r.passed++ : fail(c, `${call(c)}: ${reply}, expected an exception`)));
+          break;
         case 'assert_trap':
         case 'assert_exhaustion':
           if (onUnsupported(c)) break;

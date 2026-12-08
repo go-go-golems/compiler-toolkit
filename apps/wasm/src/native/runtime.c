@@ -288,6 +288,7 @@ uint64_t ctkw_eh_new(uint8_t *ctx, uint32_t tag) {
   e->n = t->nparams;
   for (uint64_t i = 0; i < e->n; i++) e->v[i] = 0;
   eh_pending = e;
+  if (getenv("CTK_EH_DEBUG")) fprintf(stderr, "eh_new: e=%p tag=%p n=%llu pending=%p\n", (void*)e, (void*)t, (unsigned long long)e->n, (void*)eh_pending);
   return (uint64_t)(uintptr_t)e;
 }
 
@@ -303,9 +304,14 @@ uint64_t ctkw_eh_throw_ref(uint64_t e) {
 }
 
 uint32_t ctkw_eh_check(void) { return eh_pending != 0; }
-uint64_t ctkw_eh_current(void) { return (uint64_t)(uintptr_t)eh_pending; }
+uint64_t ctkw_eh_current(void) { if (getenv("CTK_EH_DEBUG")) fprintf(stderr, "eh_current: pending=%p from %p\n", (void*)eh_pending, __builtin_return_address(0)); return (uint64_t)(uintptr_t)eh_pending; }
 uint32_t ctkw_eh_tag(uint8_t *ctx, uint32_t tag) { return (uint32_t)inst_of(ctx)->tags[tag]->id; }
-uint32_t ctkw_eh_tag_of(uint64_t e) { return (uint32_t)exn_of(e)->tag->id; }
+uint32_t ctkw_eh_tag_of(uint64_t e) {
+  if (getenv("CTK_EH_DEBUG")) fprintf(stderr, "tag_of e=%llx -> reading\n", (unsigned long long)e);
+  uint32_t r = (uint32_t)exn_of(e)->tag->id;
+  if (getenv("CTK_EH_DEBUG")) fprintf(stderr, "tag_of e=%llx = %u\n", (unsigned long long)e, r);
+  return r;
+}
 void ctkw_eh_payload(uint64_t *out, uint8_t *ctx, uint64_t e) {
   (void)ctx;
   ctkw_exn *x = exn_of(e);
@@ -314,7 +320,7 @@ void ctkw_eh_payload(uint64_t *out, uint8_t *ctx, uint64_t e) {
 void ctkw_eh_clear(void) { eh_pending = 0; }
 ctkw_exn *ctkw_eh_last(void) { return eh_last; }
 
-uint64_t ctkw_eh_payload1(uint8_t *ctx, uint64_t e) { return exn_of(e)->v[0]; }
+uint64_t ctkw_eh_payload1(uint64_t e) { return exn_of(e)->v[0]; }
 
 // ------------------------------------------------------------------ instantiation
 static uint64_t eval_const(ctkw_instance *in, ctkw_const c) {
@@ -557,6 +563,9 @@ int ctkw_export(ctkw_instance *in, const char *name, size_t len, ctkw_extern *ou
       break;
     case CTKW_GLOBAL:
       out->ptr = &in->globals[e->index];
+      break;
+    case CTKW_TAG:
+      out->ptr = in->tags[e->index];
       break;
     }
     return 1;

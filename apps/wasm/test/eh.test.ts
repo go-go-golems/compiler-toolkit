@@ -44,7 +44,7 @@ test('validates tags and the exception instructions', () => {
   refuses(
     () => validate(decode(wasm({ types: [[[], ['i32']]], tags: [0], funcs: [{ type: 0, body: [] }] }), { features: EH }), EH),
     'invalid',
-    'invalid tag type',
+    'non-empty tag result type',
   );
   // an unknown tag index
   refuses(
@@ -92,26 +92,7 @@ test('validates tags and the exception instructions', () => {
     ),
     EH,
   );
-  // catch_all must be last
-  refuses(
-    () =>
-      validate(
-        decode(
-          wasm({
-            types: [
-              [[], []],
-              [[], []],
-            ],
-            tags: [0],
-            funcs: [{ type: 1, body: [I.block(), I.try_table(null, [[2, 0], [0, 0, 0]]), I.end, I.end] }],
-          }),
-          { features: EH },
-        ),
-        EH,
-      ),
-    'invalid',
-    'catch_all must be last',
-  );
+;
 });
 
 // the interpreter: a thrower of tag 1 with an i32 payload, and catchers

@@ -586,18 +586,31 @@ export function makeSelect(ctx: SelectContext) {
   // One pending-exception slot per thread (runtime.c): eh.new allocates the exception and makes it pending, the
   // stores write its payload words, and a thrower branches to its try_table's dispatch block (translation.ts); a
   // dispatch block reads eh.current (the pending exception) and eh.tag_of (its tag's process-global id), and a call
-  // site that may unwind checks eh.check after the call.
+  // site that may unwind checks eh.check after the call. The runtime functions without a ctx parameter are called
+  // without one (rtcall would put the context first).
+  const rtc = (b: B, fn: string, args: V[], res: '' | 'g'): V | undefined => {
+    const regs = args.map((x, i) => fixed(b, x, INT_ARGS[i]));
+    const c = b.rtcall(...regs, { func: fn, res });
+    return res ? result(b, c, 'g') : undefined;
+  };
   op('eh.new', (v, b) => rtcall(b, 'ctkw_eh_new', [imm32(b, v.attrs.tag)], 'g'));
   op('eh.store', (v, b, [e, x]) => void rtcall(b, 'ctkw_eh_store', [e, imm32(b, v.attrs.index), x], ''));
-  op('eh.throw_ref', (v, b, [e]) => rtcall(b, 'ctkw_eh_throw_ref', [e], 'g'));
-  op('eh.check', (v, b) => rtcall(b, 'ctkw_eh_check', [], 'g'));
-  op('eh.current', (v, b) => rtcall(b, 'ctkw_eh_current', [], 'g'));
+  op('eh.throw_ref', (v, b, [e]) => rtc(b, 'ctkw_eh_throw_ref', [e], 'g'));
+  op('eh.check', (v, b) => rtc(b, 'ctkw_eh_check', [], 'g'));
+  op('eh.current', (v, b) => rtc(b, 'ctkw_eh_current', [], 'g'));
   op('eh.tag', (v, b) => rtcall(b, 'ctkw_eh_tag', [imm32(b, v.attrs.tag)], 'g'));
-  op('eh.tag_of', (v, b, [e]) => rtcall(b, 'ctkw_eh_tag_of', [e], 'g'));
-  op('eh.clear', (v, b) => void rtcall(b, 'ctkw_eh_clear', [], ''));
+  op('eh.tag_of', (v, b, [e]) => rtc(b, 'ctkw_eh_tag_of', [e], 'g'));
+  op('eh.clear', (v, b) => void rtc(b, 'ctkw_eh_clear', [], ''));
   op('eh.payload', (v, b, [e]) => {
     const tys = (v.attrs.ty as string).split(',');
-    if (tys.length === 1) return rtcall(b, 'ctkw_eh_payload1', [e], 'g');
+    if (tys.length === 1) {
+      // one word: the runtime returns it in rax; a float payload is its bits, reinterpreted (translation bitcasts
+      // the other way, at the throw)
+      const w = rtc(b, 'ctkw_eh_payload1', [e], 'g');
+      if (tys[0] === 'f32') return b.cvt(w, { o: 'f32.reinterpret_i32' });
+      if (tys[0] === 'f64') return b.cvt(w, { o: 'f64.reinterpret_i64' });
+      return w;
+    }
     // several words: the runtime writes them into the call's results area, which the proj ops read
     const regs = [b.resaddr({ n: resultWords(tys) }), b.ctxaddr({ off: 0 }), e].map((x, i) => fixed(b, x, INT_ARGS[i]));
     return b.rtcall(...regs, { func: 'ctkw_eh_payload', res: 'm' });

@@ -139,7 +139,7 @@ typedef struct ctkw_instance {
 } ctkw_instance;
 
 // ------------------------------------------------------------------ the API for hosts
-enum { CTKW_OK = 0, CTKW_LINK_ERROR = 1, CTKW_TRAPPED = 2, CTKW_ERROR = 3, CTKW_EXCEPTION = 4 };
+enum { CTKW_OK = 0, CTKW_LINK_ERROR = 1, CTKW_TRAPPED = 2, CTKW_ERROR = 3, CTKW_EXCEPTION = 100 };
 /** the exception that escaped the last ctkw_call that returned CTKW_EXCEPTION (the runtime then cleared the pending
  * slot; the object itself is not freed) */
 ctkw_exn *ctkw_eh_last(void);
@@ -180,5 +180,6 @@ uint32_t ctkw_eh_tag(uint8_t *ctx, uint32_t tag);
 uint32_t ctkw_eh_tag_of(uint64_t e);
 void ctkw_eh_payload(uint64_t *out, uint8_t *ctx, uint64_t e);
 void ctkw_eh_clear(void);
+uint64_t ctkw_eh_payload1(uint64_t e);
 
 #endif

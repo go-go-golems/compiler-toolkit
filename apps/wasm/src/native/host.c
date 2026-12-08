@@ -176,6 +176,10 @@ static void invoke(int id, const char *hexfield, char *rest) {
     return;
   }
   int code = ctkw_call(f, slots);
+  if (code == CTKW_EXCEPTION) {
+    printf("exception\n");
+    return;
+  }
   if (code) {
     printf("trap %d %s\n", code, ctkw_trap_message(code));
     return;

@@ -303,3 +303,123 @@ the old guide goes; with the task-specific chapter verified before it is outline
 ### Technical details
 
 - The design keeps §2, §3, §3.2, §3.3, §4.2, §5, §5.3 at their meanings (Step 1).
+
+## Step 4: The toy repository, and the coordinator's nine points checked
+
+I built the guide's toy repository with a numbered script in the ticket (`scripts/01-toy-repository.sh`, adapted from
+the earlier ticket's script so that the toy imports `#gate/lib.ts` through the root `package.json`'s `imports`, as the
+guide will show), and captured every toy output the guide needs with `--here` on the laptop: `config`, `plan`, a
+passing and a failing `test`, a read outside the declared inputs with its job log and its fix, a configuration typo, a
+`.local` link and `pr`'s refusal, and, for the randomized-testing section, a seeded suite and a campaign with a planted
+bug. Meanwhile the coordinator relayed nine gaps from an independent review of how agents used the gate; I checked
+each against the code before writing.
+
+### Prompt Context
+
+**User prompt (verbatim):** see Step 1. The coordinator's nine points (relayed, not the user's words): checkpoint only
+after a passing `test`; "done" is a passing checkpoint on exactly the final tree, and how to check it; `--suites`
+replaces the selection, `--also` adds; one `wait`, no polling; `g.fetch`'s contract; listing happens before the fetch;
+who may send `timing`; `hosts` shows everyone's jobs; reading a failure when a job died before reporting.
+**Assistant interpretation:** Capture the toy's output; verify each point in the source.
+**Inferred user intent:** Guidance that matches the code, so agents need not read `tools/gate/src`.
+**Commit (code):** see Step 5.
+
+### What I did
+
+- `bash scripts/01-toy-repository.sh /tmp/ctk034/toy`, then, through a helper that prints each command, its output and
+  `[exit N]` (`/tmp/ctk034/run.sh`): `config`; `plan test --base main --changed a/src/answer.txt`; `plan pr --base
+  main --changed b/src/answer.txt`; `test --here --base main` (→ `nothing to submit`: no change against `main`);
+  `printf "42\n\n" > a/src/answer.txt` then `test --here --base main` (PASS, 6 items); `echo 41 > b/src/answer.txt` and
+  again (FAIL, `test/b/k on here: 0 passed, expected at least 3; 3 failed`, exit 1).
+- A read outside: `a/run.mjs` also reads `../b/src/answer.txt` → FAIL `test/a on here: read outside its inputs:
+  b/src/answer.txt (… docs/user-guide.md §5.3)`; the job log `/tmp/ctk034/toy-host/gated/jobs/1280d8-j2/log` (`#gate
+  enforced: 5 of the tree's 81 files …`, the runner's `ENOENT`, `#gate read outside its inputs: b/src/answer.txt`);
+  the fix `.gate.d/20-a-reads-b.ts` (`g.suite.replace('test/a', s => ({ ...s, inputs: { paths: ['b/src/answer.txt']
+  } }))`) → PASS, and `plan test --changed b/src/answer.txt` now takes `test/a`.
+- `.gate.d/30-typo.ts` with `timout` → `gate: 30-typo.ts: suite test/b: unknown key `timout` (…)`, exit 2.
+- `link ttmp/T-1` (a `50-slow-b.ts` override), `plan test … --changed ttmp/T-1/gate/50-slow-b.ts` (takes `test/b`:
+  its definition is the worktree's), `plan pr` (refused, exit 2), `unlink`.
+- Seeds: `a/src/rev.mjs` (a planted bug: a list of 7 loses an element) and `a/seeds.mjs` (a lister `list N`; one
+  deterministic list per seed); `ttmp/T-2/gate/60-seeds.ts` (a suite `seeds/a-rev` of 40 seeds joined to `test`, a
+  campaign `fuzz/a-rev` of `{ prefix: 'seed', count: 1000 }`, and a `campaign` event, which the toy did not declare).
+  `test --here --base main` → `FAIL seeds/a-rev … seeds 37 (3 failed)`, ledger `seed7`, `seed9`, `seed11`; one seed by
+  hand: `echo seed7 > /tmp/items; GATED_ITEMS=/tmp/items GATED_RESULTS=/dev/stdout node a/seeds.mjs` → its line with
+  `rev(rev([29,54,98,67,52,86,91])) is not the list`; `plan campaign --base main --seeds 200`; `campaign --here --base
+  main --seeds 200` → `182 of 200 items passed; seed7 fail: …`, 18 seeds in the ledger.
+- In this repository: `npm run -s gate -- test --here --dry-run --changed apps/wasm/src/spec/main.ts` → `--here runs
+  x64 only: 3 demands of other architectures left out (test/apps/wasm, spec/native, bench)`; `explain r1265` (ended),
+  `wait r1265 --detach` and `ledger r1265 --verbose` (both exit 2, naming the right option or command).
+
+### Why
+
+- The toy is the only place to break things safely and show the whole of a configuration; `--here` keeps it off the
+  shared hosts.
+
+### What worked
+
+- Everything above; outputs in `/tmp/ctk034/toy-*.txt`.
+
+### What didn't work
+
+- `G="node vendor/gate/bin/gate.ts"; $G config` under zsh: `(eval):1: no such file or directory: node
+  vendor/gate/bin/gate.ts` (exit 127), zsh does not split `$G`; moved to a bash helper.
+- `plan campaign --seeds 200` and `campaign --here --seeds 200` in the toy: `gate: no merge base with origin/main:
+  give the changed files (--changed)` (exit 2): the toy has no `origin`; `--base main` fixed it. Kept as a
+  troubleshooting entry.
+
+### What I learned
+
+- The nine points, against the code:
+  1. and 2. are workflow guidance; the tree a request ran is in `status` (`on <tree>`, `from HEAD … (+changes)`) and the
+     current tree's hash is printed by `EVENT --dry-run` (`on tree <16 hex> (HEAD … + changes)`, no server contacted:
+     `src/cli.ts:300` forwards only when not `dry`).
+  3. `src/plan.ts:172`: `selected = only.length ? chosen.filter(x => kept(x.family)) : chosen` — `--suites` keeps only
+     what it matches, dropping the event's other demands (the changed workspace's tests too); `--also` is added after
+     (`:174-178`). Real: `plan test --changed apps/wasm/src/spec/main.ts --suites spec` → 2 demands, no
+     `test/apps/wasm`.
+  4. `src/server.ts:1`: the server "outlives the ones who ask it"; nothing cancels a request when its client's socket
+     closes (`:128` only forgets the socket).
+  5. `job.ts:200-207`: each `fetch` runs `spawnGroup(f.argv, { cwd: tree, env, … })`: in the tree's root (the host's
+     copy of the whole tree, not the enforced copy), with the job's environment (`jobEnv`, `job.ts:107-114`: the
+     executor's environment, `TMPDIR`, `CTK_COMMIT`, and the host's configured `env`, which sets `CTK_THIRD_PARTY` on
+     uu and bling), no placeholder substitution, timeout `fetch.timeout` minutes (default 10); a non-zero exit is a
+     `setup` end. The data goes where the fetch puts it; the convention (`apps/wasm/src/spec/data.ts:39-46`) is
+     `$CTK_THIRD_PARTY/<name>`, else `_third_party` beside the tree, which is also where a job's `{thirdParty}`
+     points (`job.ts:200`), and what the submission's `has` check looks for (`src/remote.ts:559`, the fetch's `dir`
+     or name). An enforced runner gets `CTK_THIRD_PARTY` set (`job.ts:243`).
+  6. `job.ts:285-311` (`listMode`): listing prepares `node_modules` and runs the listers; it runs no fetch. A lister
+     that fails is not fatal: `src/remote.ts:533` notes `NAME: not listed, it runs whole (…)`. This repository's spec
+     lister reads the fetched data (`apps/wasm/src/spec/runner.ts:37-41`, `readdirSync(specDir(suite))`), which works
+     because the lister host (uu) has it.
+  7. `timing`: `.gate.d/90-events.ts` `sentBy: 'an agent or the coordinator'`; `AGENTS.md` "Timed runs are
+     `tools/bench/uu.sh LABEL …` (a `timing` request …)" and, for agents, "`test` … and `checkpoint` … Nothing
+     else"; the README "Agents send test … and checkpoint …, and nothing else". Settled in the guide: `test` and
+     `checkpoint` are the only events an agent sends for a verdict; `timing` is a measurement, not a verdict, sent by an
+     agent or the coordinator through `tools/bench/uu.sh` when the work calls for numbers.
+  8. `src/cli.ts:607-613` prints each host's running jobs, whoever's they are.
+  9. A suite run whole whose job left no records: the client sums its one `suite` line (`src/verdict.ts:84-85`) into a
+     record `suite` with one failure: the `suite 0 (1 failed)` form; a listed suite whose job ended without a line for
+     some items: `the runner reported no outcome for it` per item (`src/scheduler.ts:751`).
+- A `--here` run prints `npm run gate -- log r1 …` hints, but its scheduler state is gone when it ends; the job
+  directories under the host's root stay (`/tmp/ctk034/toy-host/gated/jobs/…/log`). The guide says to read those.
+
+### What was tricky to build
+
+- N/A.
+
+### What warrants a second pair of eyes
+
+- The `timing` rule as settled (point 7).
+
+### What should be done in the future
+
+- Doc/code disagreement 7: `--here` prints `log` hints it cannot serve (`src/cli.ts:446-448` print the ledger and
+  `log:` lines whatever the client); documented, not changed.
+
+### Code review instructions
+
+- `scripts/01-toy-repository.sh /tmp/x` rebuilds the toy; the seeded suite and campaign are in this step's commands.
+
+### Technical details
+
+- Toy outputs: `/tmp/ctk034/toy-1.txt` … `toy-5.txt`, `toy-seeds-1.txt`, `toy-seeds-2.txt` (not committed).

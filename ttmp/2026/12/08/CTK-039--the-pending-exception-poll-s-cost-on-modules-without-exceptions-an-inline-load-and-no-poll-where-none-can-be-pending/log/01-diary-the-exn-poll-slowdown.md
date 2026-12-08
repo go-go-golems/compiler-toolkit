@@ -224,3 +224,30 @@ apps/wasm's `npm test` on the branch (both modes): `tests 278, pass 278, fail 0`
 
 - a9f96c6 CTK-039: no pending-exception test where no exception can be pending
 - 6232b43 CTK-039: micropython-nothrow without GC root stores: it never collects
+
+## 10. The gate's `test` event (r1595)
+
+The brief's `npm run gate -- affected` does not exist in this tree's gate (its events: test, checkpoint, pr,
+integrate, timing, sweep, campaign); AGENTS.md's agent event while working is `test --base`. The plan
+(`npm run gate -- plan test --base 7f56903`): 11 demands, the package tests of mid, backend, apps/c, apps/wasm (x64,
+arm64), tools/bench, the workbench's type-check, spec/native and bench on both hosts.
+
+```
+PASS  test ctk-039/exn-poll (r1595) on tree 2d43017eb1a4c9f4 after 6:41: 803 items, 803 run, 0 shared, 0 already proven
+pass  test/packages/mid @x64               uu        checks-off 63, checks-on 63
+pass  test/packages/backend @x64           uu        checks-off 12, checks-on 12
+pass  test/apps/c @x64                     uu        checks-off 223 (1 skipped), checks-on 223 (1 skipped)
+pass  test/apps/wasm @x64                  uu        checks-off 276 (2 skipped), checks-on 276 (2 skipped)
+pass  test/apps/wasm @arm64                bling     checks-off 278, checks-on 278
+pass  test/tools/bench @x64                uu        checks-off 4
+pass  typecheck/apps/workbench @x64        uu        ok 1
+pass  spec/native @x64                     uu        v1 18830 (430 skipped), v2 52811 (1112 skipped), eh 205 (9 skipped)
+pass  spec/native @arm64                   bling     v1 18830 (430 skipped), v2 52811 (1112 skipped), eh 205 (9 skipped)
+pass  bench @x64                           uu        clang 13, … ours 13, … ctkc-rt 13
+pass  bench @arm64                         bling     clang 13, … ours 13, … ctkc-rt 13
+```
+
+(I started a second `wait r1595` beside the submitting client by mistake; both returned the same verdict.)
+
+Then f311346: the `TranslateOptions` comment says who checks the statement (the native runtime; the interpreter,
+whose host functions can throw, takes the embedder's word). Comment only.

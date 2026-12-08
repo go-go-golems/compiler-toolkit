@@ -66,7 +66,8 @@ export async function main(argv: string[]): Promise<number> {
   const fwd = await forward();
   const c = await connect(fwd.path);
   try {
-    const ids = argv.slice(1).filter(a => !a.startsWith('--'));
+    // request ids: the arguments that are neither options nor their values
+    const ids = argv.slice(1).filter((a, i, all) => !a.startsWith('--') && all[i - 1] !== '--json');
     switch (cmd) {
       case 'wait':
         return await waitFor(c, ids, { json: opt(argv, '--json') });

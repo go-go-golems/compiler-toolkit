@@ -78,3 +78,10 @@ No gate friction encountered yet.
 - **What I expected:** the remote full app suite to pass after the focused local exception tests passed.
 - **Cost:** the checkpoint is not clean; I will collect its final report and inspect the permitted request's details before changing code.
 - **Severity:** blocked
+
+## 2026-12-08 Gate CLI source path was wrong
+- **Command:** `rg -n "ledger|wait|log" tools/gate/README.md tools/gate/cli.ts tools/gate/*.ts | head -n 100`
+- **What happened:** `rg: tools/gate/cli.ts: No such file or directory (os error 2)`; the CLI source was not at the guessed path.
+- **What I expected:** locate any supported remote-log retrieval command.
+- **Cost:** one failed search; corrected by searching the existing `tools/gate/` tree and reading its README. No remote log download command was found.
+- **Severity:** annoyed

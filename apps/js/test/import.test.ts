@@ -66,6 +66,37 @@ test('constants: what the text gives exactly and what it does not', () => {
   assert.deepEqual(parseConstant('0x1 <HeapNumber 2147483648.0>'), { kind: 'number', value: 2147483648 });
   assert.deepEqual(parseConstant('0x297d039bc251 <SharedFunctionInfo fib>'), { kind: 'function', address: '0x297d039bc251', name: 'fib' });
   assert.equal(parseConstant('0x1 <HeapNumber 0.333333>').kind, 'inexact');
-  assert.equal(parseConstant('0x1 <String[3]: #a\\x00b>').kind, 'inexact');
   assert.equal(parseConstant('0x1 <ArrayBoilerplateDescription PACKED_SMI_ELEMENTS, 0x2 <FixedArray[3]>>').kind, 'inexact');
+});
+
+test('one-byte strings are decoded exactly from the escapes V8 prints, two-byte strings are not', () => {
+  // the escapes of String::PrintUC16, as strings.listing shows them
+  const exact: [string, string][] = [
+    ['<String[3]: #a\\x00b>', 'a\0b'],
+    ['<String[1]: #\\x09>', '\t'],
+    ['<String[8]: #one\\r\\ntwo>', 'one\r\ntwo'],
+    ['<String[3]: #a\\\\b>', 'a\\b'],
+    ['<String[10]: #caf\\xe9 cr\\xe8me>', 'caf\u00e9 cr\u00e8me'],
+    ['<String[0]: #>', ''],
+  ];
+  for (const [text, value] of exact) assert.deepEqual(parseConstant(`0x1 ${text}`), { kind: 'string', value }, text);
+  const inexact: [string, RegExp][] = [
+    // a length that does not match: V8 cuts a string over 1024 characters short
+    ['<String[2000]: #...<truncated>>', /cut short/],
+    // forms V8 does not print: a printable character, a newline or a backslash escaped by its code, a lone backslash,
+    // a three-digit escape, an unescaped character outside printable ASCII
+    ['<String[1]: #\\x41>', /not understood/],
+    ['<String[1]: #\\x0a>', /not understood/],
+    ['<String[1]: #\\x5c>', /not understood/],
+    ['<String[1]: #\\q>', /not understood/],
+    ['<String[2]: #\\x7>', /not understood/],
+    ['<String[1]: #\u00e9>', /not understood/],
+    // a two-byte string: `\x2713 ` is ✓ and a space, but `\x2713` alone could be two characters
+    ['<String[2]: u#\\x2713x>', /two-byte/],
+  ];
+  for (const [text, what] of inexact) {
+    const c = parseConstant(`0x1 ${text}`);
+    assert.equal(c.kind, 'inexact', text);
+    assert.match(c.kind === 'inexact' ? c.what : '', what, text);
+  }
 });

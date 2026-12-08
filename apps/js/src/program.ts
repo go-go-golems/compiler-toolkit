@@ -9,10 +9,12 @@
 //
 // What the text gives exactly, and what it does not (V8 prints constants in their short form):
 //   exact      small integers (they are operands, not constants), integral numbers (`<HeapNumber 2147483648.0>`),
-//              strings of printable ASCII (`<String[3]: #log>`), functions, the kind of a scope
-//   not exact  other numbers (printed with six significant digits: `<HeapNumber 0.333333>`), strings with other
-//              characters (escaped ambiguously), BigInts (`<BigInt ...618>`), and the contents of array and object
-//              literals, class boilerplates and scopes (`<ArrayBoilerplateDescription PACKED_SMI_ELEMENTS, …>`)
+//              one-byte strings (`<String[3]: #log>`, `<String[3]: #a\x09b>`: see oneByteString), functions, the kind
+//              of a scope
+//   not exact  other numbers (printed with six significant digits: `<HeapNumber 0.333333>`), two-byte strings (their
+//              escapes have no fixed length: `u#\x2713` may be one character or two), strings over 1024 characters
+//              (cut short), BigInts (`<BigInt ...618>`), and the contents of array and object literals, class
+//              boilerplates and scopes (`<ArrayBoilerplateDescription PACKED_SMI_ELEMENTS, …>`)
 // A constant that is not exact is kept as `{ kind: 'inexact' }` with its text; the translator refuses an instruction
 // that needs its value.
 
@@ -63,7 +65,37 @@ export class ImportError extends Error {
 }
 
 const ADDRESS = /^(0x[0-9a-f]+) (.*)$/;
-const PRINTABLE = /^[\x20-\x5b\x5d-\x7e]*$/; // printable ASCII without the backslash
+const printable = (code: number): boolean => code >= 0x20 && code <= 0x7e;
+
+/**
+ * The value of a one-byte string from the text V8 prints for it (String::PrintUC16): a printable ASCII character stands
+ * for itself; `\n`, `\r` and `\\` for a newline, a carriage return and a backslash; `\xNN` for any other character, all
+ * of which are below 256 in a one-byte string, so two digits always suffice. Null when the text is not what V8 prints
+ * for any string, including an escape V8 does not use (`\x41` for `A`, `\x0a` for a newline): the decoding is checked
+ * against the printer, not merely made to work.
+ */
+export function oneByteString(text: string): string | null {
+  let out = '';
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (c !== 0x5c) {
+      if (!printable(c)) return null;
+      out += text[i];
+      continue;
+    }
+    const e = text[++i];
+    if (e === 'n') out += '\n';
+    else if (e === 'r') out += '\r';
+    else if (e === '\\') out += '\\';
+    else if (e === 'x' && /^[0-9a-f]{2}$/.test(text.slice(i + 1, i + 3))) {
+      const code = parseInt(text.slice(i + 1, i + 3), 16);
+      if (printable(code) || code === 0x0a || code === 0x0d) return null;
+      out += String.fromCharCode(code);
+      i += 2;
+    } else return null;
+  }
+  return out;
+}
 
 /** One constant pool entry, from V8's short form. */
 export function parseConstant(text: string): Constant {
@@ -77,9 +109,11 @@ export function parseConstant(text: string): Constant {
   if ((k = /^<HeapNumber (-?\d+)\.0>$/.exec(body))) return { kind: 'number', value: Number(k[1]) };
   if ((k = /^<HeapNumber (.*)>$/.exec(body))) return { kind: 'inexact', what: 'a number that is not integral (V8 prints six digits)', text: body };
   if ((k = /^<String\[(\d+)\]: #(.*)>$/.exec(body))) {
-    if (PRINTABLE.test(k[2]) && k[2].length === Number(k[1])) return { kind: 'string', value: k[2] };
-    return { kind: 'inexact', what: 'a string with characters V8 escapes', text: body };
+    const value = oneByteString(k[2]);
+    if (value !== null && value.length === Number(k[1])) return { kind: 'string', value };
+    return { kind: 'inexact', what: value === null ? 'a string printed in a form not understood' : 'a string V8 prints cut short', text: body };
   }
+  if (/^<String\[\d+\]: u#/.test(body)) return { kind: 'inexact', what: 'a two-byte string (its escapes have no fixed length)', text: body };
   return { kind: 'inexact', what: 'a constant V8 prints only the kind of', text: body };
 }
 

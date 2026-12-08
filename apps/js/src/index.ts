@@ -11,7 +11,7 @@ export { parseListing, ListingError } from './listing.ts';
 export type { LanguageMode, Listing, RawConstant, RawFunction, RawHandler, RawInstr } from './listing.ts';
 export { decodeAll, decodeAt, jumpTarget, printInstr, regName, regRef, DecodeError } from './decode.ts';
 export type { Instr, RegRef } from './decode.ts';
-export { importProgram, parseConstant, programListing, ImportError } from './program.ts';
+export { importProgram, oneByteString, parseConstant, programListing, ImportError } from './program.ts';
 export type { BytecodeFunction, Constant, Program } from './program.ts';
 export { Ign, HOLE } from './ir.ts';
 export type { IgnIR } from './ir.ts';

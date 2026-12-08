@@ -7,8 +7,8 @@ correctness gate.
 
 ```sh
 node --conditions=ctk-source tools/bench/bench.ts check                       # every kernel build, one call each: checksums
-tools/bench/uu.sh NAME LABEL                                                  # a timed run on uu; results back in tools/bench/out/results
-tools/bench/uu.sh NAME LABEL --workloads programs --rounds 5                   # the real-world workloads
+tools/bench/uu.sh LABEL                                                       # a timed run on uu (a gated `timing` request); results back in tools/bench/out/results
+tools/bench/uu.sh LABEL --workloads programs --rounds 5                        # the real-world workloads
 node --conditions=ctk-source tools/bench/bench.ts run --engines p4model --jobs 8   # the P4 cycle model (deterministic, untimed)
 node --conditions=ctk-source tools/bench/bench.ts report A.json B.json --csv all.csv   # several runs as one table
 node --conditions=ctk-source tools/bench/bench.ts list                        # the workloads

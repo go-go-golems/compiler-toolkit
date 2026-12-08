@@ -3,8 +3,9 @@
 `uu.local` (an AMD Ryzen 9 3950X: 16 cores, 32 threads, 62 GiB, Ubuntu 22.04) runs this repository's gates, corpora,
 fuzzing campaigns and timed benchmark runs. It is shared by several agents at once, so it has a protocol: everything
 runs in user space under `~/ctk-uu/`, throughput work stays off the CPUs reserved for timing, and timed runs take one
-lock. These scripts are that protocol, with [`tools/gate`](../gate) (the gates) and [`tools/bench`](../bench)'s
-`uu.sh` (timed benchmark runs), which make their own copies of a worktree there.
+lock. These scripts are that protocol, with [`tools/gated`](../gated), the scheduler every test request and timed run
+goes through (its server runs here, under `~/ctk-uu/gated/`), and [`tools/bench`](../bench)'s `uu.sh` (timed benchmark
+runs, submitted to gated).
 
 | Script | Where | What it does |
 |---|---|---|
@@ -14,9 +15,9 @@ lock. These scripts are that protocol, with [`tools/gate`](../gate) (the gates) 
 
 ```sh
 tools/uu/setup.sh                                  # once, and after changing it
-npm run gate -- full                               # the gates of this worktree, on uu and bling (tools/gate)
-npm run gate -- full --hosts uu --suites spec      # some suites, on uu only
-tools/bench/uu.sh NAME LABEL [bench options…]      # a timed benchmark run (tools/bench)
+npm run gate -- test                               # a test request of this worktree, through gated (tools/gated)
+npm run gate -- hosts                              # what uu and bling are doing
+tools/bench/uu.sh LABEL [bench options…]           # a timed benchmark run (tools/bench): a `timing` request
 ```
 
 ## The machine and `~/ctk-uu`
@@ -28,7 +29,8 @@ owner installed; node is `setup.sh`'s, in `~/ctk-uu/opt`. Well-known tools may b
 | Path | What it is |
 |---|---|
 | `~/ctk-uu/env` | sourced by every command (the gate's and `tools/bench/uu.sh`'s): `PATH` with `~/ctk-uu/bin`, `CTK_THIRD_PARTY`, `CLANG=clang-18`, `RUST_LLD`, the CPU pinning below, `CTK_NO_TIMING_WAIT=1`. It must stay safe to source under `set -e` |
-| `~/ctk-uu/NAME/` | a copy of a worktree for a timed run (`tools/bench/uu.sh`); `rsync --delete` rewrites it, so keep results outside it |
+| `~/ctk-uu/gated/` | gated: its code (`app/`), socket, log and state, the trees clients uploaded (`trees/`), each job's directory (`jobs/`); `tools/gated/src/deploy.ts` says what is where |
+| `~/ctk-uu/NAME/` | a copy of a worktree for a timed run by the old `tools/bench/uu.sh NAME LABEL` (before gated); no longer made |
 | `~/ctk-uu/gate-<run>/` | a gate run: its copy, work and temporary files while it runs, then its logs and records (removed after 3 days) |
 | `~/ctk-uu/gate-cache/`, `gate-locks/`, `gate-agents/` | the gate's results by input and node_modules by lockfile, its two slots, its running agents |
 | `~/ctk-uu/_third_party/` | `$CTK_THIRD_PARTY`: corpora, downloaded archives and their extractions, native builds of the pinned real-world releases, the spec test data |
@@ -54,7 +56,11 @@ owner installed; node is `setup.sh`'s, in `~/ctk-uu/opt`. Well-known tools may b
 `timed.sh OUT_STEM CMD…` runs one command on the reserved group:
 
 1. It takes the lock `~/ctk-uu/.timing.lock` (flock) for the whole run, so timed runs never overlap. CTK-011's
-   `19-uu-timed.sh` takes the same lock.
+   `19-uu-timed.sh` takes the same lock. Timed runs go through gated (`tools/bench/uu.sh` submits a `timing`
+   request), whose `timing` resource is the queue and the lock's real holder; while a timed run holds it, the rest of
+   uu keeps to `quietCores` (4, `tools/gate/hosts.ts`, calibrated by CTK-029's `scripts/02-quiet-calibration.sh`) and
+   no memory-heavy job (`suites.ts` `memoryHeavy`) starts. The flock stays as the guard against a timed run started
+   outside gated, and timed.sh says when one holds it.
 2. It re-pins every process of this user that is not a timed one to the throughput CPUs, before the run and every 5 s
    during it: jobs started without the env file move away too.
 3. It waits until the reserved CPUs are idle (under 3 % busy over 2 s), at most 2 minutes.

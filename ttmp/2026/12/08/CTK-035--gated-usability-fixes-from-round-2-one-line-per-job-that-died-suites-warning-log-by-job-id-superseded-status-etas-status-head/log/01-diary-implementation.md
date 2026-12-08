@@ -638,3 +638,241 @@ All seven items are committed, each with tests that fail without its fix. `npm t
 ### Remaining requirements and next action
 - The report to the coordinator (SubagentHandback). The coordinator restarts the server from this branch and runs the
   PR's gate.
+
+## Step 10: Merge main (the user guide rewrite) into the branch
+
+The coordinator asked for three more steps on the same branch. The first is merging main, which now has the rewritten
+user guide (PR #33). There were conflicts in `tools/gate/README.md` and `docs/cli.md`. The merge keeps both sides'
+content, in main's history-free wording.
+
+### Prompt Context
+**User prompt (verbatim, from the coordinator):** "good work. Three more steps on `ctk-035/gate-usability`, for the
+same PR. 1. **Merge main into the branch.** Main now has PR #33 (CTK-034), which rewrote
+`tools/gate/docs/user-guide.md` as a new 14-chapter textbook (chapter 8 is the working loop, 13 troubleshooting, 7 the
+server, 4 events and the planner, 9 writing suites, 10 task-specific setups) and changed `cli.md`, `README.md` and
+`scheduler.md`. Expect conflicts in those three files; keep both sides' content; #33 removed history (ticket numbers,
+dates, run anecdotes) from all gate docs: keep it removed, and add none in your text. 2. **Update the new
+`user-guide.md` for your seven items,** in its current structure. Your diary Step 9 list used the old guide's section
+numbers; map each point to the new chapter where it belongs: the dead-job line and causes first in the ledger: reading
+a failure (ch. 8) and troubleshooting (ch. 13); the `--suites` warning: ch. 4, where `--also` vs `--suites` is
+explained; `log jN`; what `status`, `wait` and `ledger` say for a superseded request; the ETAs in `plan`, the
+submission, `wait` and `explain` (measured vs configured); `status --head` as the way to check "done" in ch. 8; every
+plan example whose request line now ends with the expected time. Real output only, captured from your branch. Keep the
+guide's style: textbook, generic, no history. 3. **Fix the hostd bug you found** (design §7b.4): a stop that arrives
+while a job's agent is still starting signals nothing, so a preempted, cancelled or superseded job can run for up to 10 s
+and finish. Fix it at the cause, with a test that fails without the fix (your slow-agent setup should reproduce it).
+Commit it separately, and add it to the design doc as an item (design first: write the section, then the code). Then
+`npm test` in tools/gate, the type-check, the doc tests, a diary step, and push. Don't touch the server; I restart it
+from your branch and run the PR gate. Report the merge conflicts and how you resolved them, the guide sections you
+changed, and the hostd fix's commit and test."
+**Assistant interpretation:** Merge main and resolve conflicts with no history added; update the new guide from real
+output; fix the executor's late stop, design first.
+**Inferred user intent:** One PR with this branch's behaviour documented in the guide everyone reads, and the stop
+race closed.
+**Commit (code):** f86a467 — "Merge origin/main (PR #33, the gate user guide rewrite) into ctk-035/gate-usability".
+
+### What I did
+- `git fetch origin && git merge origin/main --no-edit`. The conflicts were in `README.md` (one) and `docs/cli.md`
+  (five). `scheduler.md` merged cleanly.
+- Resolved region by region with a small helper (`/tmp/ctk035/resolve.py FILE N`, which replaces conflict N with
+  stdin):
+  - The plan example's fingerprint (README, cli.md): main's value for the moment; rerun later (Step 12).
+  - The `wait` paragraph: main's "one submitted by an older client" sentence, then this branch's superseded paragraph.
+  - The `status` paragraph: main's text (its `from HEAD …` example and the "this checkout is tree" sentence), with
+    this branch's `SUPERSEDED by rN` / `CANCELLED` sentence added.
+  - `explain`: main's example ids and its "A job that waits says what for" sentence, with this branch's superseded
+    form added.
+  - After the `bling unreachable` block: main dropped the run anecdote. This branch's `explain` estimate sentence, the
+    new `ledger` bullet and the dead-job paragraph are kept, without ticket numbers ("from before CTK-035" became "an
+    older copy of the gate").
+- `npm test` on the merged tree → `ℹ tests 210 ℹ pass 210 ℹ fail 0`, then the merge commit.
+
+### Why
+- Main's rewrite is the newer text; this branch adds behaviour main's text does not know.
+
+### What worked
+- Main changed no gate code, only docs (`git diff 0f28126 origin/main --stat -- tools/gate`), so the merge needed no
+  code resolution.
+
+### What didn't work
+- N/A
+
+### What I learned
+- #33's doc tests (`test/selfcontained.test.ts`, which checks the guide's `§N` references, and
+  `test/suite-of-your-own.test.ts`) run inside `npm test`.
+
+### What was tricky to build
+- Keeping examples honest through the merge: the provisional examples written in the merge commit were replaced in
+  Step 12 with output captured on this branch.
+
+### What warrants a second pair of eyes
+- `git show f86a467 -- tools/gate/docs/cli.md` against both parents.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `git show --remerge-diff f86a467`.
+
+### Technical details
+- N/A
+
+## Step 11: The executor's late stop (design §7c)
+
+The design was written first: §7c, in commit 7508033. Then the test, which reproduced the bug. Then the fix: the stop
+is kept in the job's directory, and both the executor and the agent read it after writing their own file.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 10.
+**Assistant interpretation:** Fix §7b.4 at its cause, design first, with a failing-then-passing test.
+**Inferred user intent:** A preempted or cancelled job stops when it is asked to.
+**Commit (code):** b3ce163 — "gate executor: a stop asked while a job's agent starts is delivered, not lost for 10 s
+(CTK-035 design §7c)".
+
+### What I did
+- Design §7c: the problem, the design, the interface (`DIR/stop`), the alternatives and the test. Committed 7508033.
+- `test/remote.test.ts`: `cluster()` takes the executor's `node`. The new test, "a job stopped while its agent starts
+  ends stopped at once, not after the SIGKILL", uses a wrapper that delays job agents by 2 s. It waits for the job's
+  directory, checks that `status.json` is not there yet, cancels, and waits for `end.json`. Its assertions are on
+  `stopped: true`, the time (under 6 s), and zero item lines.
+- `src/hostd.ts`:
+  - `kill` writes `DIR/stop` before it reads the pid, and records `stopSent`.
+  - `poll` sends the SIGTERM once the pid appears, if `stop` exists and nothing was sent.
+- `job.ts`:
+  - The handlers are installed before `status.json` is written.
+  - `DIR/stop` is read after writing it, and the agent ends `stopped` before it prepares anything.
+  - The header documents `stop`.
+
+### Why
+- Design §7c.2: each side writes before it reads the other's file, so one of them sees the other.
+
+### What worked
+- Before the fix: `✖ … AssertionError [ERR_ASSERTION]: its end:
+  {"exit":null,"signal":"SIGKILL","timedOut":false,"ms":0,"infra":"the job's agent (pid 589975) died without an end"}`
+  after 10.6 s.
+- After the fix: `✔ … (2318.509762ms)`.
+- Half-checks:
+  - with the old `job.ts` and the new `hostd.ts` it passes (2.5 s), so `poll` covers trees whose own `job.ts`
+    predates the file;
+  - with the old `hostd.ts` it fails (10.6 s).
+- `npm test` → `ℹ tests 211 ℹ pass 211 ℹ fail 0`.
+
+### What didn't work
+- My first test looked for the job directory as soon as the scheduler said `running`: `AssertionError
+  [ERR_ASSERTION]: the stop comes before the agent has a pid`. The directory did not exist yet; the start reaches the
+  executor asynchronously. The test now waits for `job.json` in the directory.
+- `remote.cancel(id, by)`: `error TS2554: Expected 1 arguments, but got 2`. The Remote's `cancel` takes only the id.
+
+### What I learned
+- Jobs run the tree's own `job.ts`, so an executor-side delivery (`poll`) is needed for older trees as well as the
+  agent's own check.
+
+### What was tricky to build
+- The order of operations on each side, so that no interleaving loses the stop (§7c.2).
+
+### What warrants a second pair of eyes
+- `job.ts` installs its signal handlers before `status.json` exists. A SIGTERM before that point cannot arrive, since
+  the executor has no pid to send it to; it finds the `stop` file instead.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `git show 7508033 b3ce163`.
+
+### Technical details
+- The SIGKILL escalation is unchanged: 10 s after the stop is asked.
+
+## Step 12: The user guide, from output captured on this branch; the ladder from the configuration
+
+The guide's examples come from two scripts in the ticket's `scripts/`.
+- `01-guide-plan-examples.sh` reruns every `plan` example of the guide, cli.md and README, each in its setup: this
+  repository, with the guide's task files linked, or the guide's toy repository.
+- `02-guide-server-examples.sh` gives the guide's toy repository a gated server of its own, on a temporary socket,
+  and captures the outputs of the estimates, supersession, a dead job, `log JOB` and `status --head`.
+
+The shared server was not touched. Capturing showed three defects, now fixed in 2e82407:
+- `status --head` named a `checkpoint` to a configuration without one;
+- `ledger` of a superseded request pointed at `log`;
+- `log` folded exactly three items with an ellipsis.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 10.
+**Assistant interpretation:** Map each item to the new guide's chapters, with real output only.
+**Inferred user intent:** The guide teaches what the gate now does.
+**Commit (code):** 2e82407 — "gate: status --head climbs the configuration's events; two output fixes (CTK-035 items 1,
+4, 6)"; d7fb806 — "gate docs: the user guide, cli.md and README for CTK-035's items, from output captured on this
+branch".
+
+### What I did
+- `scripts/01-guide-plan-examples.sh /tmp/ctk035/plans`: 15 examples. Every request line's prefix (demands, items,
+  core-minutes) matched the guide's, and only the expected time was new.
+  - A patcher (`/tmp/ctk035/patch_plans.py`) replaced the header tree, the request lines and the demand lines
+    (matched by everything before the fingerprint), and inserted the `--suites leaves out` lines where the output has
+    them.
+  - Two examples run through several commands on one tree: the first session (§1.3) and the toy's §5.3. Those keep
+    their tree and fingerprints, and only their request lines are from this branch.
+- `scripts/02-guide-server-examples.sh /tmp/guide`:
+  - The server is `node vendor/gate/src/server.ts --socket … --state … --deploy …`, with `deploy.json` from
+    `deployment()`.
+  - Two `.local` scripts declare the server with `ssh: 'localhost'` and `ttmp/` inert, and make test/b's runner take
+    70 s.
+  - Part 2 breaks `a/run.mjs` (`process.env.TOY_PARTS.split`); part 3 also has no lister.
+  - The run is in `/tmp/guide`, so that no ticket number appears in the output's paths.
+- Guide sections changed:
+  - §1.3 (the plan's estimate);
+  - §4.4 (the `--suites` warning, in prose and in both `--suites` examples);
+  - §7.3 (the superseded request's `status`/`wait`/`ledger`/`explain`, and how the toy's server was set up);
+  - §8.6 (the estimates: submission, `explain`, `wait`; measured vs configured);
+  - §8.7 (the ledger's order, the dead-job form listed and whole, `log j2`);
+  - §8.9 (`status --head` as the done check, inert directories);
+  - §13 (did not report, SUPERSEDED, the `--suites` warning);
+  - the ch. 8 summary and the glossary;
+  - all 15 plan examples.
+- `docs/cli.md`: the examples replaced with the captured ones, and the `status --head` bullet rewritten. README: the plan
+  example. `scheduler.md`: the ticket reference removed.
+- `src/cli.ts`: `ladderOf(config.events)`, `headLines(…, ladder)`, the `log` hint and the fold. Tests in
+  `cli.test.ts` and `toy.test.ts`.
+
+### Why
+- Real output only, and the guide is generic: its toy has no `checkpoint` event, which is how the ladder defect showed.
+
+### What worked
+- `npm test` → `ℹ tests 212 ℹ pass 212 ℹ fail 0`; `npx tsc -p tsconfig.json` clean. The doc tests (`node --test
+  test/selfcontained.test.ts test/suite-of-your-own.test.ts`) → `ℹ tests 5 ℹ pass 5`.
+- With the old `src/cli.ts`, the toy test fails: `- 'missing: no passing pr on this tree (npm run gate -- pr; sent by
+  the coordinator)'`, against the old `missing: no passing checkpoint …`.
+
+### What didn't work
+- `ConfigError: 03-slow-b.local.mjs: suite test/b: replace of a suite nobody declared`: 03 loads before 10-suites.
+  Renamed it to 15.
+- `gate: no request r2`: job ids share the request counter (r1, then j2, then r3). The script now reads the ids from
+  the submissions.
+- The first full capture ran in `/tmp/ctk035/server`, a path with the ticket number. I reran all of it in `/tmp/guide`.
+
+### What I learned
+- A plain `.local` file (not a symlink) shows as `NAME -> ?` in the config line.
+
+### What was tricky to build
+- Keeping blocks consistent: a block is one run's output. The two narratives that run through several commands keep
+  their tree.
+
+### What warrants a second pair of eyes
+- **Guide §8.9** now says that a checkpoint whose tree differs only in inert directories (`ttmp/`) still counts.
+  That is how `status --head` works (design §7.2). The old text said to resend a checkpoint after a diary entry. It is a
+  policy statement for the coordinator to confirm.
+- Some examples in §1.3 and §8 come from the shared server running the old code, and so lack the estimates:
+  - the `submitted r1265` line;
+  - the `explain r1265` output.
+
+  They can be refreshed once the server runs this branch.
+
+### What should be done in the future
+- Refresh §1.3's session from the shared server after the restart.
+
+### Code review instructions
+- `git show 2e82407`, then `git show d7fb806 -- tools/gate/docs/user-guide.md`.
+
+### Technical details
+- Real outputs are kept in `/tmp/guide/out/NN-*.txt` (not committed). The scripts reproduce them; the ids and trees in
+  the guide are from that run.

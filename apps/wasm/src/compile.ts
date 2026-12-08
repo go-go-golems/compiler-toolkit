@@ -31,7 +31,7 @@ export function compileWasm(bytes: Uint8Array, opts: CompileOptions = {}): Compi
 export function roundTrip(bytes: Uint8Array, features: Features = WASM2, opts: EmitOptions = {}): { bytes: Uint8Array; funcs: EmittedWasm[] } {
   const m = decode(bytes, { features });
   validate(m, features);
-  const ir = translate(m, features);
+  const ir = translate(m, features, false);
   const { module, funcs } = emitModule(m, ir, opts);
   return { bytes: encode(module), funcs };
 }

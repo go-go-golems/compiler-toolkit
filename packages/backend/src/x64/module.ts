@@ -69,7 +69,7 @@ export interface FunctionStats {
   slots: number;
 }
 
-const TYPE_CODE: Record<string, number> = { i32: 0x7f, i64: 0x7e, f32: 0x7d, f64: 0x7c, v128: 0x7b, funcref: 0x70, externref: 0x6f };
+const TYPE_CODE: Record<string, number> = { i32: 0x7f, i64: 0x7e, f32: 0x7d, f64: 0x7c, v128: 0x7b, funcref: 0x70, externref: 0x6f, exnref: 0x69 };
 const CONST_OP: Record<string, number> = {
   'i32.const': 0x41, 'i64.const': 0x42, 'f32.const': 0x43, 'f64.const': 0x44, 'ref.null': 0xd0, 'ref.func': 0xd2, 'global.get': 0x23,
 };
@@ -378,6 +378,9 @@ export function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF
       kind = 2;
       b = BigInt(d.mem.limits.min);
       c = d.mem.limits.max === undefined ? U64_MAX : BigInt(d.mem.limits.max);
+    } else if (d.kind === 'tag') {
+      kind = 4;
+      a = BigInt(d.type);
     } else {
       kind = 3;
       a = BigInt(TYPE_CODE[d.global.type]);
@@ -411,12 +414,14 @@ export function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF
     const [op, v] = constExpr(g.init);
     data.push(q(TYPE_CODE[g.type.type]), q(g.type.mutable ? 1 : 0), q(op), q(v));
   }
+  const tags = lbl('tags');
+  data.push(`${tags}:`, ...m.tags.map(q));
   // exports
   const exports = lbl('exports');
   const exportData: string[] = [`${exports}:`];
   for (const e of m.exports) {
     const [l, p] = str(e.name);
-    exportData.push(q(l), q(p), q({ func: 0, table: 1, memory: 2, global: 3 }[e.kind]), q(e.index));
+    exportData.push(q(l), q(p), q({ func: 0, table: 1, memory: 2, global: 3, tag: 4 }[e.kind]), q(e.index));
   }
   // element segments
   const elems = lbl('elems');
@@ -487,6 +492,9 @@ export function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF
     q(importCount(m, 'memory')),
     q(importCount(m, 'global')),
     q(name),
+    q(m.tags.length),
+    q(tags),
+    q(importCount(m, 'tag')),
   );
   return [...o, ...typeData, ...importData, ...exportData, ...elemData, ...dataData, ...data, ...v128s];
 }

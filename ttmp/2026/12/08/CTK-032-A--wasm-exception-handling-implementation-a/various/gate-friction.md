@@ -22,3 +22,31 @@
 - **What I expected:** Stage the ticket on my branch.
 - **Cost:** Retrying with sandbox escalation.
 - **Severity:** slowed
+
+## Native runner path differs from guess
+- **Command:** `rg -n 'ctkw_|trap|global|import' apps/wasm/src/native/{runner.ts,runtime.h,build.ts}`
+- **What happened:** `rg: apps/wasm/src/native/runner.ts: No such file or directory (os error 2)`
+- **What I expected:** The runner beside the native build and runtime.
+- **Cost:** Locate the native spec driver by searching for ctkw_call.
+- **Severity:** annoyed
+
+## Type-check identified decoder integration gaps
+- **Command:** `npm run check -w apps/wasm`
+- **What happened:** `src/validate.ts(197,7): error TS7029: Fallthrough case in switch.` Native metadata writers also reported `error TS2339: Property 'global' does not exist on type ... { kind: "tag"; type: number; }` and `Property 'tag' does not exist on type '{ func: number; table: number; memory: number; global: number; }'.`
+- **What I expected:** The new tag switch cases would cover shared module consumers.
+- **Cost:** Updating each native module descriptor writer and the validator's block case.
+- **Severity:** slowed
+
+## WABT 1.0.40 npm artifact missing
+- **Command:** `curl -fsSL https://registry.npmjs.org/wabt/-/wabt-1.0.40.tgz -o /tmp/ctk032a-wabt.tgz`
+- **What happened:** `curl: (22) The requested URL returned error: 404`
+- **What I expected:** A portable npm package containing wast2json.
+- **Cost:** Checking the prior release and wasm-tools as alternatives.
+- **Severity:** slowed
+
+## File discovery commands assumed incorrect paths
+- **Command:** `rg -n 'fetch\.argv|fetches\.get|needFetch|CTK_THIRD_PARTY' tools/gate/{executor*,run*,*submit*}.ts` and `rg -n 'spec/native' docs apps/wasm/README.md --glob '*.md'`
+- **What happened:** `zsh:1: no matches found: tools/gate/executor*.ts` and `rg: docs: No such file or directory (os error 2)`.
+- **What I expected:** Those paths would resolve to executor implementation files and manuals.
+- **Cost:** Search by content in verified directories.
+- **Severity:** annoyed

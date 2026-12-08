@@ -474,6 +474,14 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
         emit(`dup v31.2d, x16`);
         emit(`bsl v31.16b, ${VA(x(0), '16b')}, ${VA(x(1), '16b')}`);
         return emit(`mov ${VA(d(), '16b')}, v31.16b`);
+      case 'exnload': {
+        const k = LOAD_KINDS[a.ty];
+        return memAccess(v, k.asm, k.cls === 'v' ? F(d(), 8 * k.size) : R(d(), k.w), k.size);
+      }
+      case 'exnstore': {
+        const k = LOAD_KINDS[a.ty];
+        return memAccess(v, 'str', k.cls === 'v' ? F(x(1), 8 * k.size) : R(x(1), k.w), k.size);
+      }
       case 'load': {
         const k = LOAD_KINDS[a.ty];
         return memAccess(v, k.asm, k.cls === 'v' ? F(d(), 8 * k.size) : R(d(), k.w), k.size);

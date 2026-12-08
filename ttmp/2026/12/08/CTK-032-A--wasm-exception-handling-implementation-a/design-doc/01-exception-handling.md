@@ -1,0 +1,7 @@
+# Exception handling implementation
+
+The translator represents exception paths as ordinary SSA edges. Each active try_table owns a lazily created dispatch block. A throw, or a call with an exceptional result, jumps to the innermost dispatch block. A matching clause clears the pending exception and jumps to its surrounding label with the original payload and optional exception reference. A miss forwards to the next outer dispatch block. Locals use the existing SSA builder and therefore carry the values at the throwing instruction or call.
+
+Exception references preserve identity and contain a tag identity plus typed payload fields. Tag identity belongs to the instance. Linking a tag import shares the exported instance's identity. Traps use the existing runtime path and bypass the dispatch blocks.
+
+Native frames propagate a pending thread-local exception by returning through the usual epilogue. The compiled caller tests the pending state before using the call's results. A host entry reports an uncaught exception separately from traps. This keeps the same CFG in both engines and leaves register restoration to the existing epilogue. Native unwind tables and private setjmp buffers would avoid polling but would require a second control-flow representation and target-specific register restoration. The interpreter uses an exception object at the invocation boundary and an instance-local pending slot when executing an explicit dispatch edge.

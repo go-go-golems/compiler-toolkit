@@ -89,7 +89,7 @@ const STORE_KIND: Record<string, string> = {
   'i32.store': '32', 'i64.store': '64', 'f32.store': 'f32', 'f64.store': 'f64',
   'i32.store8': '8', 'i32.store16': '16', 'i64.store8': '8', 'i64.store16': '16', 'i64.store32': '32',
 };
-const GLOBAL_KIND: Record<string, string> = { i32: 'i32', i64: 'i64', f32: 'f32', f64: 'f64', funcref: 'i64', externref: 'i64', v128: 'v128' };
+const GLOBAL_KIND: Record<string, string> = { i32: 'i32', i64: 'i64', f32: 'f32', f64: 'f64', funcref: 'i64', externref: 'i64', exnref: 'i64', v128: 'v128' };
 
 /** a precolored copy of x in register r */
 export function fixed(b: B, x: V, r: string): V {
@@ -566,6 +566,19 @@ export function makeSelect(ctx: SelectContext) {
 
   // ------------------------------------------------------------------ tables and references
   const imm32 = (b: B, x: number) => b.imm({ w: 32, value: x });
+  // The runtime header is followed by one 16-byte slot per payload field.
+  const payload = (index: number, type: string) => ({ ty: GLOBAL_KIND[type], disp: 16 * (1 + index), base: 'ea' });
+  op('exn.new', (v, b, args) => {
+    const exn = rtcall(b, 'ctkw_exn_new', [imm32(b, v.attrs.tag)], 'g');
+    args.forEach((arg, index) => b.exnstore(exn, arg, payload(index, v.args[index].type)));
+    return exn;
+  });
+  op('exn.pending', (_v, b) => rtcall(b, 'ctkw_exn_pending', [], 'g'));
+  op('exn.raise', (_v, b, args) => void rtcall(b, 'ctkw_exn_raise', args, ''));
+  op('exn.clear', (v, b) => void rtcall(b, 'ctkw_exn_clear', [imm32(b, Number(v.attrs.retain))], ''));
+  op('exn.match', (v, b, [exn]) => rtcall(b, 'ctkw_exn_match', [exn, imm32(b, v.attrs.tag)], 'g'));
+  op('exn.payload', (v, b, [exn]) => b.exnload(exn, payload(v.attrs.index, v.attrs.ty)));
+  op('exn.propagate', () => undefined);
   op('table.get', (v, b, [i]) => rtcall(b, 'ctkw_table_get', [imm32(b, v.attrs.table), i], 'g'));
   op('table.set', (v, b, [i, r]) => void rtcall(b, 'ctkw_table_set', [imm32(b, v.attrs.table), i, r], ''));
   op('table.size', (v, b) => rtcall(b, 'ctkw_table_size', [imm32(b, v.attrs.table)], 'g'));

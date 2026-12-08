@@ -1,0 +1,45 @@
+import type { GateConfig } from '@go-go-golems/ctk-gate';
+import { relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { dataName, pins } from '../scripts/01-eh-data.ts';
+
+export default (g: GateConfig) => {
+  const path = (name: string) => relative(g.root, fileURLToPath(new URL(`../scripts/${name}`, import.meta.url)));
+  const fetch = path('01-eh-data.ts');
+  const run = path('02-eh-spec.ts');
+  const script = ['node', '--conditions=ctk-source', '--stack-size=4000', run];
+  g.dataPins(() => ({ [dataName]: pins }));
+  g.fetch({ name: dataName, what: 'pinned WebAssembly exception-handling fixtures', argv: ['node', fetch, '--fetch'] });
+  const suites = ['interp', 'native', 'checked'];
+  for (const name of suites) {
+    const interp = name === 'interp';
+    g.suite({
+      name: `spec/eh-${name}`,
+      what: `WebAssembly exception handling on ${name}`,
+      cwd: '.',
+      argv: [...script, name, '{thirdParty}', '{work}'],
+      list: [...script, '--list-items'],
+      report: 'records',
+      arch: interp ? ['x64'] : ['x64', 'arm64'],
+      engine: interp ? 'interp' : 'native',
+      jobs: 1,
+      minutes: 0.15,
+      timeout: 5,
+      workspaces: ['apps/wasm'],
+      inputs: { own: ['package.json', 'src/**'], paths: [fetch, run], tools: interp ? ['node'] : ['node', 'cc'] },
+      fetch: [dataName],
+      expect: { tag: { min: 4 }, throw: { min: 13 }, throw_ref: { min: 22 }, try_table: { min: 62 } },
+      tiers: ['full'],
+    });
+  }
+  for (const event of ['test', 'checkpoint'] as const)
+    g.event.replace(event, old => ({
+      ...old,
+      take: [...old.take, {
+        suites: suites.map(name => `spec/eh-${name}`),
+        when: 'reached',
+        strength: 'required',
+        why: 'exception handling fixtures on the selected engines',
+      }],
+    }));
+};

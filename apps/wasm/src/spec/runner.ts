@@ -19,7 +19,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { join } from 'node:path';
-import { CompileError, UnsupportedError, WASM1, WASM2, Trap, isNaN32, isNaN64, fromLanes, isV128, lanes, LEGALIZATIONS, Mid, verifyMid } from '@go-go-golems/ctk-mid';
+import { CompileError, UnsupportedError, WASM1, WASM2, Trap, WasmException, isNaN32, isNaN64, fromLanes, isV128, lanes, LEGALIZATIONS, Mid, verifyMid } from '@go-go-golems/ctk-mid';
 import type { Features, Lane, Shape, V128 } from '@go-go-golems/ctk-mid';
 import { ExternRef, Global, LinkError, Memory, Table, compile, hostFunc, instantiate } from '../runtime.ts';
 import type { Compiled, Extern, Instance } from '../runtime.ts';
@@ -310,6 +310,16 @@ export function runScript(name: string, opts: RunOptions): ScriptResult {
             );
           break;
         }
+        case 'assert_exception':
+          try {
+            act(c.action!);
+            fail(c, `${c.action!.field} returned, expected an exception`);
+          } catch (e) {
+            if (e instanceof WasmException) r.passed++;
+            else if (e instanceof Unsupported || e instanceof UnsupportedError) throw e;
+            else fail(c, `${c.action!.field} threw ${String(e)}, expected an exception`);
+          }
+          break;
         case 'assert_trap':
         case 'assert_exhaustion':
           try {

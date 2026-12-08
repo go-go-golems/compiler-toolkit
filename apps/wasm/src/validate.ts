@@ -16,6 +16,7 @@ import {
   isRef,
   memTypes,
   tableTypes,
+  tagTypeIndices,
 } from '@go-go-golems/ctk-mid';
 import type { BlockType, Features, FuncType, GlobalType, Instr, Limits, TableType, ValType, WasmModule } from '@go-go-golems/ctk-mid';
 
@@ -32,6 +33,7 @@ interface Ctrl {
 export interface Context {
   types: FuncType[];
   funcs: FuncType[];
+  tags: FuncType[];
   tables: TableType[];
   mems: number;
   globals: GlobalType[];
@@ -181,8 +183,31 @@ class CodeValidator {
       case 'unreachable':
         this.unreachable();
         return;
+      case 'throw': {
+        const tag = this.c.tags[ins.x!];
+        if (!tag) throw invalid(`unknown tag ${ins.x}`);
+        this.popVals(tag.params);
+        this.unreachable();
+        return;
+      }
+      case 'throw_ref':
+        this.popExpect('exnref');
+        this.unreachable();
+        return;
+      case 'try_table':
       case 'block':
       case 'loop': {
+        for (const clause of ins.catches ?? []) {
+          const payload: ValType[] = [];
+          if (clause.tag !== undefined) {
+            const tag = this.c.tags[clause.tag];
+            if (!tag) throw invalid(`unknown tag ${clause.tag}`);
+            payload.push(...tag.params);
+          }
+          if (clause.kind === 'catch_ref' || clause.kind === 'catch_all_ref') payload.push('exnref');
+          if (!sameTypes(payload, this.labelTypes(this.label(clause.label)))) throw invalid('type mismatch');
+        }
+        // The body has its own label. Catch depths refer to the surrounding labels.
         const t = blockSig(this.c.types, ins.bt, this.c.features);
         this.popVals(t.params);
         this.pushCtrl(op, t.params, t.results);
@@ -370,6 +395,12 @@ function validateLimits(l: Limits, bound: number, what: string): void {
 /** Validate a decoded module; throws a CompileError ('invalid'). */
 export function validate(m: WasmModule, features: Features = WASM2): void {
   const funcs = funcTypes(m);
+  const tags = tagTypeIndices(m).map(i => {
+    const t = m.types[i];
+    if (!t) throw invalid(`unknown type ${i}`);
+    if (t.results.length) throw invalid('non-empty tag result type');
+    return t;
+  });
   const tables = tableTypes(m);
   const mems = memTypes(m);
   const globals = globalTypes(m);
@@ -398,6 +429,7 @@ export function validate(m: WasmModule, features: Features = WASM2): void {
   const c: Context = {
     types: m.types,
     funcs,
+    tags,
     tables,
     mems: mems.length,
     globals,
@@ -446,7 +478,7 @@ export function validate(m: WasmModule, features: Features = WASM2): void {
   for (const e of m.exports) {
     if (names.has(e.name)) throw invalid('duplicate export name');
     names.add(e.name);
-    const n = { func: funcs.length, table: tables.length, memory: mems.length, global: globals.length }[e.kind];
+    const n = { func: funcs.length, table: tables.length, memory: mems.length, global: globals.length, tag: tags.length }[e.kind];
     if (e.index >= n) throw invalid(`unknown ${e.kind === 'func' ? 'function' : e.kind} ${e.index}`);
   }
 }

@@ -229,6 +229,10 @@ export async function runScriptNative(name: string, opts: NativeOptions): Promis
           });
           break;
         }
+        case 'assert_exception':
+          if (onUnsupported(c)) break;
+          action(c, reply => (reply === 'exception' ? r.passed++ : fail(c, `${call(c)}: ${reply}, expected an exception`)));
+          break;
         case 'assert_trap':
         case 'assert_exhaustion':
           if (onUnsupported(c)) break;

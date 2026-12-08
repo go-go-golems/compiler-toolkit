@@ -75,3 +75,76 @@ repository and `--here`, one `test --here --base origin/main` at the end, nothin
 ### Technical details
 - During this step the coordinator relayed a design change from the user for D1/R1 (subpath imports `#gate/*` and
   order-independent event joins); it is recorded where D1 is built.
+
+## Step 2: B1 — a suite's fetch is the job's work, not a host need
+
+The first item: a branch's new fetch made its suite unrunnable on its first request, because `needsOf` turned each
+fetch name into a host need `data:<name>` and the server asked the hosts for that directory before any job could make
+it. I took the plan's first alternative (the job runs the request's own fetch) over refusing at plan time, dropped the
+need, and added a server note for a fetch whose data no host has yet. The remote test fails exactly as r418 did with the
+old `needsOf`.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Item 1 of §10: B1, with a test that fails without it, docs, task, As-built note; the
+coordinator's brief adds that a data set added by a `.local` script must reach its first run with no manual step, shown
+in the toy repository with `test --here`.
+**Inferred user intent:** Agents adding data the gate's way stop being blocked on their first request.
+**Commit (code):** b017981 — "gate: a suite's fetch is the job's work, not a host need (CTK-033 B1)"
+
+### What I did
+- `src/catalogue.ts` `needsOf`: only `(s.data ?? []).map(d => `data:${d}`)`.
+- `src/remote.ts` `submit`: the data question no longer excludes `data:spec`; it also asks each host (the existing
+  `has` op, one round trip) for the request's fetch names, without recording them as host data; a fetch no host has gets
+  the note `SUITES: fetch NAME (WHAT) runs before its jobs, on each host that runs one: no host has its data yet`.
+- Removed what existed only to satisfy the old need: `Deployment.fetches` (`src/hostd.ts`), its writer and the hosts'
+  `data` from it (`src/deploy.ts`), and `--here`'s host data from the configuration's fetches (`src/here.ts`).
+- Docs: `types.ts` comments of `data`/`fetch`, the matching rows of `docs/config-api.md` §6, and §8.5's paragraph.
+- Tests: `test/remote.test.ts` new case and a `fetching` suite in its `SUITES`; `test/toy.test.ts` new case;
+  `test/catalogue.test.ts` now asserts a fetch is not a need; `test/same-plans.test.ts` difference 3.
+- Design doc §4.1: "Decision and as built"; `docmgr task check --ticket CTK-033 --id 1`.
+
+### Why
+- Refusing at plan time would only move the dead end earlier; agents would still create data by hand on every host
+  (D did, and that set up B2's drains). The job already runs the fetch (`job.ts`), so the need was the only obstacle.
+
+### What worked
+- `node --test --test-name-pattern="fetch" test/remote.test.ts` → `✔ remote: a suite's own fetch runs in its job …`.
+- Reverting only `needsOf` to the old line: `✖ … AssertionError [ERR_ASSERTION]:
+  [{"family":"fetching",…,"outcome":"error","note":"no x64 host has data:new-data"}] … actual: 'incomplete', expected:
+  'pass'` — r418's failure. Restored from `/tmp/cat.bak`.
+- Toy: `✔ toy: a ticket script's new fetch runs in the first job …` (1.9 s): first `test --here` prints the note and
+  `PASS … 3 items, 3 run`, the second prints no note.
+- `npm test` after the fix of same-plans: see below; `npm run check` clean.
+
+### What didn't work
+- First version of the remote test: `TypeError: Cannot read properties of undefined (reading 'workspaces')` — the
+  helper `demand(name, over)` evaluates `run(name)` (a lookup in `SUITES`) before `over` replaces it. Moved the suite
+  into `SUITES` instead of building it in the test.
+- `npm test` after the code change: `✖ the plans before and after the move are the same …` (`tests 155, pass 154,
+  fail 1`): the phase-7 snapshot's spec families and demands carry `data:spec` in `needs`. Added difference 3 to the
+  test's header and a `needs()` filter in `normal()`; both same-plans tests pass.
+
+### What I learned
+- `job.ts` takes the third-party directory as `CTK_THIRD_PARTY` or `<tree>/../_third_party`, while hostd's `has` takes
+  `host.thirdParty` or `<root>/_third_party`. Without `CTK_THIRD_PARTY` set they are different directories; both tests
+  set it. Not changed (real hosts set it in their env), but it means the note can be wrong on a host configured without
+  it.
+
+### What was tricky to build
+- Keeping the fetch question from polluting the scheduler's host data: the `has` answer for fetch names is collected in
+  a local set and never added to `st.spec.data`, so a fetch never turns back into a need.
+
+### What warrants a second pair of eyes
+- The note is only printed when every connected host answered (`asked`) and none has the data; a host that did not
+  answer is noted separately.
+
+### What should be done in the future
+- Unify the third-party directory default of `job.ts` and `hostd.ts`.
+
+### Code review instructions
+- `git show b017981 -- tools/gate/src`; then `cd tools/gate && node --test --test-name-pattern="fetch" test/remote.test.ts test/toy.test.ts`.
+
+### Technical details
+- The toy case runs `vendor/gate/bin/gate.ts test --here --base main --suites test/a-data` with
+  `CTK_THIRD_PARTY=<tmp>/fetch-third-party`.

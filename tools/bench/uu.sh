@@ -15,4 +15,4 @@ label=${1:?usage: $0 LABEL [bench options…]}; shift
 case $label in */* | .* | '' | *[!A-Za-z0-9._-]*) echo "$0: LABEL '$label' is not a name for results" >&2; exit 2 ;; esac
 out=${OUT:-$repo/tools/bench/out/results}
 cd "$repo"
-exec node tools/gate/gate.ts timing --label "$label" --out "$out" -- "$@"
+exec node tools/gate/bin/gate.ts timing --label "$label" --out "$out" -- "$@"

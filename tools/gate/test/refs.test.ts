@@ -27,9 +27,9 @@ test('a planted reference fails the check; a comment or a document does not', ()
   writeFileSync(join(repo, 'apps/q/package.json'), JSON.stringify({ name: 'q' }));
   writeFileSync(join(repo, 'apps/q/README.md'), 'See ttmp/2026/12/05/CTK-003--q/design.md\n');
   writeFileSync(join(repo, 'apps/q/test/a.test.ts'), '// written for ttmp/2026/12/05/CTK-003--q (history)\nexport const x = 1;\n');
-  assert.deepEqual(ticketReferences(repo), []);
+  assert.deepEqual(ticketReferences(repo, 'ttmp/'), []);
   writeFileSync(join(repo, 'apps/q/test/b.test.ts'), "const script = new URL('../../../ttmp/2026/12/05/CTK-003--q/scripts/03.mjs', import.meta.url);\n");
-  assert.deepEqual(ticketReferences(repo), ["apps/q/test/b.test.ts:1: const script = new URL('../../../ttmp/2026/12/05/CTK-003--q/scripts/03.mjs', import.meta.url);"]);
+  assert.deepEqual(ticketReferences(repo, 'ttmp/'), ["apps/q/test/b.test.ts:1: const script = new URL('../../../ttmp/2026/12/05/CTK-003--q/scripts/03.mjs', import.meta.url);"]);
 });
 
 test('a line declared in NAMES passes; a declaration that matches nothing is stale', () => {
@@ -39,10 +39,10 @@ test('a line declared in NAMES passes; a declaration that matches nothing is sta
   writeFileSync(join(repo, 'tools/b/package.json'), JSON.stringify({ name: 'b' }));
   writeFileSync(join(repo, 'tools/b/copy.sh'), "rsync --exclude 'ttmp/**/sources' a b\n");
   const names = [{ file: 'tools/b/copy.sh', text: "--exclude 'ttmp/**/sources'", why: 'an exclude' }];
-  assert.deepEqual(ticketReferences(repo, undefined, names), []);
-  assert.match(ticketReferences(repo)[0]!, /^tools\/b\/copy.sh:1: /);
+  assert.deepEqual(ticketReferences(repo, 'ttmp/', undefined, names), []);
+  assert.match(ticketReferences(repo, 'ttmp/')[0]!, /^tools\/b\/copy.sh:1: /);
   writeFileSync(join(repo, 'tools/b/copy.sh'), 'rsync a b\n');
-  assert.deepEqual(ticketReferences(repo, undefined, names), ['stale: tools/b/copy.sh no longer has "--exclude \'ttmp/**/sources\'" (refs.ts NAMES)']);
+  assert.deepEqual(ticketReferences(repo, 'ttmp/', undefined, names), ['stale: tools/b/copy.sh no longer has "--exclude \'ttmp/**/sources\'" (refs.ts NAMES)']);
 });
 
 // this repository's own check is the suite check/ticket-references (it reads every workspace's code: not a unit test's input)

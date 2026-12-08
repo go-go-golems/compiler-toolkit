@@ -12,11 +12,12 @@ apps/wasm/out/
 # tools/bench: builds and results of the runner (keep results you want elsewhere: --out)
 tools/bench/out/
 
-# tools/gate: run records, logs and work directories of the gate's runs
+# tools/gate: the scenario report (npm run report)
 tools/gate/out/
 
-# tools/gated: the scenario report (npm run report)
-tools/gated/out/
+# .gate.d/: a worktree's own configuration files are `.local` symlinks into it (npm run gate -- link), never committed:
+# merging a branch brings its ticket's files, not the links, so main's gate never loads them
+.gate.d/*.local.*
 
 # docmgr's operation journals (ticket close and the like)
 ttmp/**/.docmgr-operations/

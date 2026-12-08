@@ -15,6 +15,8 @@
 // data every suite of their architecture needs; `vv` is an imagined second x86-64 machine.
 
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { findRoot, loadConfig } from '../load.ts';
 import type { Suite } from '../types.ts';
 import { Catalogue, MIN } from '../src/catalogue.ts';
 import type { Family } from '../src/catalogue.ts';
@@ -42,7 +44,11 @@ export const MODEL_LISTERS = {
   '*': (s: Suite) => (s.report === 'records' ? named(expected(s), PREFIX.find(([p]) => s.name.startsWith(p))?.[1] ?? 'item') : ['ok']),
 };
 
+/** the configuration of the repository this copy of the gate is in (.gate.d/) */
+export const CONFIG = await loadConfig(findRoot(fileURLToPath(new URL('.', import.meta.url))));
+
 export const CAT = new Catalogue({
+  config: CONFIG,
   listers: MODEL_LISTERS,
   // the corpus build compiles the programs of the torture corpus's native run
   proposedItems: { 'corpus/torture-build': named(1518, 'prog') },
@@ -170,7 +176,7 @@ export function changeBetween(t: Tree, base: Tree): Change {
   return changeOf(CAT, own.map(d => `${d}/src/edit.ts`), new Map());
 }
 
-/** the requests the planner (src/plan.ts, tools/gate/events.ts) makes of an event on a tree */
+/** the requests the planner (src/plan.ts, the configuration's event table) makes of an event on a tree */
 export function planned(agent: string, task: string, event: EventClass, t: Tree, base: Tree = MAIN, o: { parts?: { tree: Tree; campaigned: boolean }[]; seeds?: number } = {}): RequestSpec[] {
   return plan({
     event,

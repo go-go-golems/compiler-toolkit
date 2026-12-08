@@ -1,26 +1,19 @@
-// select.ts — which suites a run takes, and where (README.md, "Tiers"). Affected selection follows declared facts only:
-// each suite's declared inputs (inputs.ts: its workspaces, the parts of them it reads, what they depend on, root files),
-// three root files read precisely (roots.ts), and the rule that no workspace reads a ticket folder (refs.ts); never a
-// trace of which files a run happened to read (a wrong impact graph would be a new source of false greens). The
-// declarations are checked: an enforced run (`--enforce`) fails a suite that reads a file of the tree outside them.
+// select.ts — what a change reaches (the planner's reading of a change: src/plan.ts). Selection follows declared facts
+// only: each suite's declared inputs (inputs.ts: its workspaces, the parts of them it reads, what they depend on, root
+// files), three root files read precisely (roots.ts), and the configuration's inert paths (`g.inert`: in this
+// repository ttmp/, which no workspace's code names, checked by refs.ts); never a trace of which files a run happened to
+// read (a wrong impact graph would be a new source of false greens). The declarations are checked: every job of gated
+// runs enforced, and fails when it reads a file of the tree outside them.
 //
 //   - a changed file reaches the suites whose declared inputs hold it (a workspace's file reaches the suites of that
 //     workspace and of the workspaces that depend on it, unless they declare they read less of it: tests and documents
 //     are their own workspace's, a real-world project's directory is its own suites');
-//   - a change under ttmp/ reaches nothing: no workspace's code names a ticket folder, checked by refs.ts (the suite
-//     check/ticket-references);
+//   - a change under an inert path reaches nothing;
 //   - the root package.json, package-lock.json and any .gitignore: what roots.ts finds they reach (a workspace's entry:
 //     as a change to its package.json; anything else: every suite);
-//   - any other file outside the workspaces reaches the suites that declare it (tools/uu, .github … : none);
+//   - any other file outside the workspaces reaches the suites that declare it;
 //   - the workspace list (a workspace added, removed or renamed): every suite run through npm (inputs.ts NPM; roots.ts
-//     rule 4; without git, any workspace's package.json changes it);
-//   - quick: the type-check of every affected workspace, and the tests of the workspaces changed themselves, on the
-//     laptop; affected: every suite a change reaches, on its hosts; full: every suite but the opt-in ones.
-//
-// Native only by default (the user, 2026-12-07: "skip the rv32 emulator and interpreter unless explicitly requested",
-// "native only by default"): a suite whose engine is the interpreter or the RV32 emulator runs only when asked for,
-// with `--engines interp,rv32emu` or by its exact name in `--suites`. Their runs are the slow ones (the real-world
-// ladder's took 35 minutes of a full run; its native runs take about three).
+//     rule 4; without git, any workspace's package.json changes it).
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -77,8 +70,8 @@ export function changedFiles(repo: string, mb: string): string[] {
 export interface Affected {
   /** a root file's change reaches every suite */
   all: boolean;
-  /** the changed files that count: not ticket files; a root file read precisely as the package.json of each workspace it
-   * reaches; the paths whose ignore status a .gitignore changed */
+  /** the changed files that count: not under an inert path; a root file read precisely as the package.json of each
+   * workspace it reaches; the paths whose ignore status a .gitignore changed */
   files: string[];
   /** workspaces with a changed file (not Markdown) */
   direct: Set<string>;
@@ -95,7 +88,7 @@ export interface Affected {
 /** what a set of changed files affects; `roots`: what the root files read precisely reach (roots.ts). A changed root
  * file roots does not say about is read by every suite (package.json, package-lock.json), or reaches everything
  * (.gitignore: which untracked files a copy holds) */
-export function affected(ws: Workspace[], files: string[], roots: Map<string, Reach> = new Map()): Affected {
+export function affected(ws: Workspace[], files: string[], roots: Map<string, Reach> = new Map(), inert: string[] = []): Affected {
   const direct = new Set<string>();
   const docs = new Set<string>();
   const outside: string[] = [];
@@ -106,7 +99,7 @@ export function affected(ws: Workspace[], files: string[], roots: Map<string, Re
   const wsOf = (f: string) => byDepth.find(x => f.startsWith(`${x.dir}/`));
   const isIgnore = (f: string) => f === '.gitignore' || f.endsWith('/.gitignore');
   for (const f of files) {
-    if (f.startsWith('ttmp/')) continue;
+    if (inert.some(p => f.startsWith(p))) continue;
     const w = wsOf(f);
     const r = f === NPM ? undefined : roots.get(f);
     if (w) (f.endsWith('.md') ? docs : direct).add(w.dir);
@@ -168,9 +161,6 @@ export function reachOf(a: Affected, r: Resolved): { reached: boolean; own: bool
   const hit = a.files.filter(f => reads(r, f));
   return { reached: hit.length > 0, own: hit.some(f => r.own.some(w => f.startsWith(`${w}/`))) };
 }
-
-/** the engines whose suites run only when asked for */
-export const ON_REQUEST = ['interp', 'rv32emu'];
 
 /** a suite name against a pattern: equal, a prefix up to a slash (`spec` takes `spec/native`), or a `*` glob */
 export function matches(name: string, pattern: string): boolean {

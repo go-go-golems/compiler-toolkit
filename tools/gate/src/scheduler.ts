@@ -458,6 +458,7 @@ export class Scheduler {
       preemptible: !!d.preemptible,
       ...(d.suite ? { suite: d.suite } : {}),
       ...(d.params ? { params: d.params } : {}),
+      ...(d.run ? { run: d.run } : {}),
       ...(d.memoryHeavy ? { memoryHeavy: true } : {}),
       state: 'queued',
       createdFor: r.id,

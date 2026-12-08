@@ -1,0 +1,87 @@
+// same-plans.test.ts — moving this repository's setup from the gate's own modules (suites.ts, hosts.ts, events.ts, the
+// exclusions in inputs.ts, ON_REQUEST in select.ts, the Csmith special case in plan.ts) into .gate.d/ changed nothing
+// about what runs (CTK-029 design-doc/02 §7). fixtures/plans-phase7.json is the planner's decisions before the move
+// (90bc440, the ticket's scripts/06): every family with its resolved inputs, and for the nine pull-request cases of
+// 2026-12-07 and phase 6's ten single changed files, every event's requests. This test makes the same snapshot from
+// .gate.d/ and compares, with the differences the move meant, each said:
+//
+//   1. tools/gated merged into tools/gate (decision 1): its two families are gone, and the npm workspace list (what a
+//      suite run through npm reads of the other workspaces) no longer names it;
+//   2. tools/gate's own families read what the gate is now (its configuration, .gate.d/, besides the manifests its
+//      tests read) and take the merged package's minutes; check/ticket-references runs `refs.ts --inert ttmp/` over
+//      the workspaces without tools/gated. For these three, the plans must still pick them in the same places, with the
+//      same strength, on the same architectures: only their definition, inputs and estimate differ.
+
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { changeOf, plan } from '../src/plan.ts';
+import { ONE_FILE, snapshot } from './plan-snapshot.ts';
+import type { FamilyLike, PlanLike } from './plan-snapshot.ts';
+import { catalogue } from './repo.ts';
+
+interface Snap {
+  families: Record<string, unknown>[];
+  demands: string[];
+  plans: { case: string; event: string; onRequest?: string[]; error?: string; requests?: { demands: number[] }[] }[];
+}
+
+const BEFORE = JSON.parse(readFileSync(new URL('./fixtures/plans-phase7.json', import.meta.url), 'utf8')) as Snap & { before: string };
+const PRS = JSON.parse(readFileSync(new URL('./fixtures/prs-2026-12-07.json', import.meta.url), 'utf8')) as { name: string; files: string[]; roots: Record<string, unknown> }[];
+
+const GONE = ['test/tools/gated', 'typecheck/tools/gated'];
+const CHANGED = ['test/tools/gate', 'typecheck/tools/gate', 'check/ticket-references'];
+const GATED_NPM = 'tools/gated=@go-go-golems/ctk-gated';
+
+function after(): Snap {
+  const cat = catalogue();
+  const cases = [...PRS.map(p => ({ name: p.name, files: p.files, roots: p.roots })), ...ONE_FILE.map(f => ({ name: f, files: [f], roots: {} }))];
+  return snapshot(cat.families as unknown as FamilyLike[], cases, (event, c) =>
+    plan({ event, change: changeOf(cat, c.files, new Map(Object.entries(c.roots)) as never), inputs: (f, arch) => `${f.name}|${f.variant}|${arch}`, tree: 'T', requester: 'agent', task: 'case', cat }) as unknown as PlanLike,
+  ) as Snap;
+}
+
+/** a snapshot with the move's differences taken out (see the header) */
+function normal(s: Snap): { families: Record<string, unknown>[]; plans: unknown[] } {
+  const families = s.families
+    .filter(f => !GONE.includes(f['key'] as string))
+    .map(f => {
+      if (CHANGED.includes(f['key'] as string)) return { key: f['key'], suite: f['suite'], archs: f['archs'], tiers: f['tiers'], onRequest: f['onRequest'] };
+      const i = f['inputs'] as { npm: string[] | null };
+      return { ...f, inputs: { ...i, npm: i.npm?.filter(w => w !== GATED_NPM) ?? null } };
+    });
+  const demand = (j: number) => {
+    const d = JSON.parse(s.demands[j]!) as Record<string, unknown>;
+    return CHANGED.includes(d['family'] as string) ? { family: d['family'], variant: d['variant'], arch: d['arch'], strength: d['strength'], items: d['items'], suite: d['suite'] } : d;
+  };
+  const plans = s.plans.map(p => ({
+    ...p,
+    ...(p.onRequest ? { onRequest: p.onRequest.filter(n => !GONE.includes(n)) } : {}),
+    ...(p.requests ? { requests: p.requests.map(r => ({ ...r, demands: r.demands.map(demand).filter(d => !GONE.includes(d['family'] as string)) })) } : {}),
+  }));
+  return { families, plans };
+}
+
+test('the plans before and after the move are the same: every family, and every event of the 19 cases', () => {
+  const a = normal(after());
+  const b = normal(BEFORE);
+  assert.equal(BEFORE.plans.length, 19 * 7);
+  assert.deepEqual(a.families.map(f => f['key']), b.families.map(f => f['key']), 'the same families, in the same order');
+  for (let i = 0; i < b.families.length; i++) assert.deepEqual(a.families[i], b.families[i], String(b.families[i]!['key']));
+  for (let i = 0; i < b.plans.length; i++) {
+    const p = b.plans[i] as { case: string; event: string };
+    assert.deepEqual(a.plans[i], b.plans[i], `${p.case} ${p.event}`);
+  }
+});
+
+test('the differences the move meant are the only ones', () => {
+  const a = after();
+  const keys = (s: Snap) => s.families.map(f => f['key'] as string);
+  assert.deepEqual(keys(BEFORE).filter(k => !keys(a).includes(k)), GONE);
+  assert.deepEqual(keys(a).filter(k => !keys(BEFORE).includes(k)), []);
+  const def = (s: Snap, k: string) => (s.families.find(f => f['key'] === k)!['inputs'] as { definition: string }).definition;
+  // ticket-references' command names the inert directory now (refs.ts --inert ttmp/)
+  assert.notEqual(def(a, 'check/ticket-references'), def(BEFORE, 'check/ticket-references'));
+  const globs = (s: Snap, k: string) => (s.families.find(f => f['key'] === k)!['inputs'] as { globs: string[] }).globs;
+  assert.ok(globs(a, 'test/tools/gate').includes('.gate.d/**'), 'the gate tests read the configuration');
+});

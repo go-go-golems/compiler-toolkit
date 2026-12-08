@@ -1,31 +1,25 @@
-// hosts.ts — where suites run (README.md, "Hosts"). Each architecture a suite is checked on maps to one host of a
-// run: x64 to uu, arm64 to bling; the quick tier runs on the laptop.
+// 01-hosts.ts — where this repository's suites run, and where gated runs (README.md of tools/gate, "Hosts").
 //
 // - uu.local (AMD Ryzen 9 3950X, Ubuntu 22.04): tools/uu/README.md is the protocol. Everything in ~/ctk-uu; the env
 //   file puts node on PATH, sets CTK_THIRD_PARTY and pins to the throughput CPUs. CPUs 12-15 and 28-31 are reserved
 //   for timed runs. The gate's budget is the other 12 cores (CPUs 0-11 with their SMT siblings 16-27): a job runs on
-//   as many whole cores as it is wide (both threads: the second takes its GC, compiler and worker threads), so an
-//   agent keeps at most 12 jobs' worth busy. Two gate runs may share the host (the second starts on the other half of
-//   the cores); a third waits. (Fixed halves of the cores gave a lone run 6 cores: apps/c's tests took 4 min 47 s;
-//   the first threads of all 12 cores as one mask gave 10 min 10 s for the full tier, every job slowed by its own
-//   helper threads.)
-// - bling.local (NVIDIA GB10, AArch64): only ~/ctk-arm64, at most 4 cores (0-3, Cortex-A725), one gate at a time.
-// - the laptop: in the worktree itself, at most 4 jobs, no timing.
-//
-// gated (tools/gated, CTK-029) reads the same hosts: uu has the `timing` resource and keeps other work to quietCores
-// beside a timed run; bling is shared with the user's other projects, so the cores it may use follow its load.
+//   as many whole cores as it is wide (both threads: the second takes its GC, compiler and worker threads). gated's
+//   server runs here, and starts bling's executor over ssh.
+// - bling.local (NVIDIA GB10, AArch64): only ~/ctk-arm64, at most 4 cores (0-3, Cortex-A725). Shared with the user's
+//   other projects, so the cores gated may use follow its load.
+// - the laptop: `--here` runs a request on this machine, at most 4 jobs, no timing.
 
-import type { Host } from './types.ts';
+import type { GateConfig } from '@go-go-golems/ctk-gate';
 
-export const HOSTS: Record<string, Host> = {
-  laptop: {
+export default (g: GateConfig) => {
+  g.host({
     name: 'laptop',
     arch: 'x64',
     root: '~/.cache/ctk-gate',
     env: {},
     cores: ['0', '1', '2', '3'],
-  },
-  uu: {
+  });
+  g.host({
     name: 'uu',
     arch: 'x64',
     ssh: 'manuel@uu.local',
@@ -39,8 +33,8 @@ export const HOSTS: Record<string, Host> = {
     // reserved CPU moved by no more than the machine's own drift (<= 2.7 %) beside 4 or 12 cores of gate work, the
     // torture corpus included. So all 12 of gated's cores may run beside a timed run; memory-heavy jobs still wait.
     quietCores: 12,
-  },
-  bling: {
+  });
+  g.host({
     name: 'bling',
     arch: 'arm64',
     ssh: 'manuel@bling.local',
@@ -49,5 +43,8 @@ export const HOSTS: Record<string, Host> = {
     cores: ['0', '1', '2', '3'],
     thirdParty: '~/ctk-arm64/_third_party',
     shared: true,
-  },
+  });
+  // gated: the server on uu, scheduling on uu and bling; uu reaches bling with a key of its own (~/.ssh/id_ed25519_gated,
+  // which bling accepts only from uu's address, with `restrict`), so the server starts bling's executor itself
+  g.server({ host: 'uu', hosts: ['uu', 'bling'], sshHosts: ['bling'], dir: '~/ctk-uu/gated', socket: '/home/manuel/ctk-uu/gated/gated.sock' });
 };

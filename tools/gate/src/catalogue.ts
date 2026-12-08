@@ -1,5 +1,5 @@
-// catalogue.ts — the check families gated schedules, generated from tools/gate/suites.ts (design §6.1), so that
-// families, variants, cores, typical minutes and data needs have one source.
+// catalogue.ts — the check families gated schedules, generated from the repository's configuration (.gate.d/, design
+// §6.1 and design-doc/02), so that families, variants, cores, typical minutes and data needs have one source.
 //
 // One suite is one family on each of its architectures:
 //
@@ -8,62 +8,66 @@
 //     the engine (`corpus/torture`, `realworld/sqlite`, `libc-test`) and the variant `engine=<engine>`;
 //   - any other suite is the family of its own name, variant ''.
 //
-// A family's items stay coarse, one item per suite (the suite's name), until its runner writes per-item records
-// (design §6.2, phase 3). An item lister given for a suite replaces that one item with the suite's own items; phase 3
-// registers its listers in items.ts, and nothing else of the catalogue changes when it does.
+// A suite's items are its one coarse item (its name) here; the server lists the items of a suite with a lister on a
+// host before it submits (remote.ts). An item lister given to the catalogue (the simulation's) replaces that item.
 //
-// A family's inputs are its suite's declared inputs (tools/gate/inputs.ts, design §6.6): its workspaces or the parts of
-// them it reads, what they depend on, root files, data and toolchains. A proposed family declares its own.
+// A family's inputs are its suite's declared inputs (inputs.ts, design §6.6), resolved with the configuration's input
+// rules: its workspaces or the parts of them it reads, what they depend on, root files, data and toolchains.
 //
-// Four families are not suites of tools/gate and are marked `proposed`, each with the part of the design that wants it.
+// The families that are not suites are declared too: campaigns (`g.campaign`: Csmith), timing families (`g.timing`:
+// the timed benchmark run) and proposed ones (`g.proposal`: what the design wants and nothing runs yet).
 
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { relative } from 'node:path';
+import type { Config, Origin } from '../config.ts';
+import { itemsOf } from '../config.ts';
 import { resolve as resolveInputs } from '../inputs.ts';
 import type { Resolved } from '../inputs.ts';
-import { matches, ON_REQUEST, readWorkspaces } from '../select.ts';
+import { TOOL_DIR } from '../load.ts';
+import { matches } from '../select.ts';
 import type { Workspace } from '../select.ts';
-import { SUITES } from '../suites.ts';
-import type { InputDecl, Suite, Tier } from '../types.ts';
-import { LISTERS } from './items.ts';
-import type { Arch, Demand, Strength } from './types.ts';
+import type { Campaign, FamilyDecl, Fetch, Suite, Tier, Timing } from '../types.ts';
+import type { Arch, Demand, JobRun, Strength } from './types.ts';
 
 export const MIN = 60_000;
 
-/** the repository this file is in */
-export const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
-
-/** a suite's own items, or null: it reports as one item (the default until its runner writes per-item records) */
+/** a suite's own items, or null: it reports as one item */
 export type ItemLister = (suite: Suite) => string[] | null;
 
 export interface Family {
   name: string;
   variant: string;
-  /** the suite it is (null: a proposed family) */
+  /** a suite, a campaign, a timing family or a proposed one */
+  kind: 'suite' | 'campaign' | 'timing' | 'proposal';
+  /** the suite it is (null: not a suite) */
   suite: Suite | null;
+  /** a campaign's or a timing family's declaration */
+  campaign?: Campaign;
+  timing?: Timing;
   archs: Arch[];
-  /** cores a job of it keeps busy (suites.ts `jobs`) */
+  /** cores a job of it keeps busy (the suite's `jobs`) */
   cores: number;
-  /** wall time of all its items on those cores, on uu (suites.ts `minutes`) */
+  /** wall time of all its items on those cores, on the reference host (the suite's `minutes`) */
   minutes: number;
   timeoutMin: number;
   items: string[];
-  /** whether `items` came from a lister (false: the one coarse item) */
+  /** whether `items` came from a lister or its declaration (false: the one coarse item) */
   itemized: boolean;
   /** the workspaces it declares */
   workspaces: string[];
-  /** what it reads (tools/gate/inputs.ts): its suite's declaration resolved, or a proposed family's own */
+  /** what it reads (inputs.ts): its declaration resolved against the workspaces and the input rules */
   inputs: Resolved;
   /** host data (`data:<name>` under the host's third-party directory, `data:spec`) and exclusive resources it needs */
   needs: string[];
   engine?: string;
   tiers: Tier[];
-  /** runs only when asked for: a slow engine (`--engines`), or an opt-in suite */
+  /** runs only when asked for: a slow engine (`--engines`), an opt-in suite, a family that is not a suite */
   onRequest: boolean;
-  /** not a suite of tools/gate: why the design wants it */
+  /** a proposed family: why the design wants it */
   proposed?: string;
-  /** not admitted beside a timed run (suites.ts `memoryHeavy`) */
+  /** not admitted beside a timed run (the suite's `memoryHeavy`) */
   memoryHeavy?: boolean;
+  /** the .gate.d/ files that declared it (the last, and every one that touched it) */
+  origin?: Origin;
 }
 
 export const keyOf = (name: string, variant: string): string => (variant ? `${name}#${variant}` : name);
@@ -75,108 +79,65 @@ export function familyName(s: Suite): { name: string; variant: string } {
 }
 
 /** what a suite needs on a host, as the scheduler names it */
-export const needsOf = (s: Suite): string[] => [...(s.specData ? ['data:spec'] : []), ...(s.data ?? []).map(d => `data:${d}`)];
+export const needsOf = (s: Suite): string[] => [...(s.fetch ?? []).map(f => `data:${f}`), ...(s.data ?? []).map(d => `data:${d}`)];
 
-/** the families gated proposes beyond tools/gate's suites (design §5, §6.2, §1); `proposed` says which part wants each */
-const PROPOSED: (Omit<Family, 'itemized' | 'inputs'> & { declare?: InputDecl })[] = [
-  {
-    name: 'csmith',
-    variant: 'engine=native',
-    suite: null,
-    archs: ['x64'],
-    cores: 2,
-    minutes: (2_000 * 0.9) / 60,
-    timeoutMin: 60,
-    items: Array.from({ length: 2_000 }, (_, i) => `seed${i + 1}`),
-    workspaces: ['apps/c'],
-    needs: ['data:wasi-libc-wasi-sdk-34'],
-    engine: 'native',
-    tiers: [],
-    onRequest: true,
-    proposed: "design §5: Csmith once at `pr`, on the final tree, as a campaign (today CTK-011's scripts/40-csmith.ts; its items are seeds)",
-  },
-  {
-    name: 'bench/timed',
-    variant: '',
-    suite: null,
-    archs: ['x64', 'arm64'],
-    // its cores are the reserved timing CPUs, which the `timing` resource stands for: it takes none of the gate's
-    cores: 0,
-    minutes: 6,
-    timeoutMin: 20,
-    items: ['timed'],
-    workspaces: ['tools/bench'],
-    declare: { paths: ['tools/uu/timed.sh', 'tools/uu/calib.c'], tools: ['node', 'cc', 'clang', 'gcc', 'make'] },
-    needs: ['timing'],
-    tiers: [],
-    onRequest: true,
-    proposed: 'design §5 and §6.4: the `timing` event, a run of tools/uu/timed.sh holding the reserved CPUs; not a suite: tools/bench/uu.sh submits it, its command in the demand\'s params (CTK-029 phase 5)',
-  },
-  {
-    name: 'corpus/torture-build',
-    variant: '',
-    suite: null,
-    archs: ['x64'],
-    cores: 4,
-    minutes: 55 / 60,
-    timeoutMin: 20,
-    items: ['build'],
-    workspaces: ['apps/c'],
-    needs: ['data:gcc-torture/gcc/testsuite/gcc.c-torture/execute', 'data:wasi-libc-wasi-sdk-34'],
-    tiers: [],
-    onRequest: true,
-    proposed: "design §6.2: the corpus compiled once, before every engine's run (`after` ordering); today each engine's suite compiles it itself",
-  },
-  {
-    name: 'p4/spec',
-    variant: '',
-    suite: null,
-    archs: ['x64'],
-    cores: 1,
-    minutes: 9,
-    timeoutMin: 30,
-    items: ['spec'],
-    workspaces: ['apps/wasm'],
-    needs: ['board:p4', 'data:spec'],
-    tiers: [],
-    onRequest: true,
-    proposed: 'design §1: the ESP32-P4 board as an exclusive resource of uu; the spec suite on the board is its first user',
-  },
-];
+/** where the gate is in a repository's tree: the executor runs the tree's own copy of it (hostd.ts) */
+export function toolIn(root: string): string {
+  const r = relative(root, TOOL_DIR);
+  if (r.startsWith('..')) throw new Error(`the gate (${TOOL_DIR}) is not inside the repository (${root}): a job runs the gate of the tree it tests, so it must be in the tree`);
+  return r;
+}
 
 export interface CatalogueOptions {
-  /** default: tools/gate's SUITES */
-  suites?: Suite[];
-  /** by suite pattern (select.ts `matches`: a name, a prefix up to a slash, or a glob); default: items.ts's LISTERS */
+  config: Config;
+  /** by suite pattern (select.ts `matches`: a name, a prefix up to a slash, or a glob): the simulation's items */
   listers?: Record<string, ItemLister>;
-  /** default: the repository's (tools/gate/select.ts readWorkspaces) */
-  workspaces?: Workspace[];
-  /** include the proposed families (default true) */
-  proposed?: boolean;
-  /** items of proposed families, by family key, instead of their own (they have no runner to list them yet) */
+  /** items of families that are not suites, by family key, instead of their own */
   proposedItems?: Record<string, string[]>;
+  /** where the gate is in the tree (default: where this copy of it is, when that is inside the repository) */
+  tool?: string;
 }
 
 export class Catalogue {
   readonly families: Family[];
   readonly workspaces: Workspace[];
+  readonly config: Config;
+  /** where the gate is in the tree (`tools/gate`), or '' when it is not in it (a catalogue for planning only) */
+  readonly tool: string;
   private byKey = new Map<string, Family>();
   private bySuite = new Map<string, Family>();
   private deps = new Map<string, string[]>();
 
-  constructor(o: CatalogueOptions = {}) {
-    const suites = o.suites ?? SUITES;
-    const listers = o.listers ?? LISTERS;
-    this.workspaces = o.workspaces ?? readWorkspaces(REPO);
+  constructor(o: CatalogueOptions) {
+    const c = o.config;
+    this.config = c;
+    let tool = o.tool ?? '';
+    if (o.tool === undefined)
+      try {
+        tool = toolIn(c.root);
+      } catch {
+        // a repository the gate is not in (a test's toy repository): its plans, without a job's run
+      }
+    this.tool = tool;
+    const listers = o.listers ?? {};
+    this.workspaces = c.workspaces;
+    const resolveOpts = { rules: c.inputRules, inert: c.inert };
     const out: Family[] = [];
-    for (const s of suites) {
+    const add = (f: Family) => {
+      if (this.byKey.has(keyOf(f.name, f.variant))) throw new Error(`two declarations make the family ${keyOf(f.name, f.variant)}`);
+      out.push(f);
+      this.byKey.set(keyOf(f.name, f.variant), f);
+    };
+    for (const s of c.suites) {
       const { name, variant } = familyName(s);
       const lister = Object.entries(listers).find(([p]) => matches(s.name, p))?.[1];
       const listed = lister?.(s) ?? null;
       if (listed && !listed.length) throw new Error(`the item lister of ${s.name} listed no items`);
+      const origin = c.origin.get(`suite:${s.name}`);
       const f: Family = {
         name,
         variant,
+        kind: 'suite',
         suite: s,
         archs: [...s.arch],
         cores: s.jobs,
@@ -185,27 +146,47 @@ export class Catalogue {
         items: listed ?? [s.name],
         itemized: !!listed,
         workspaces: [...s.workspaces],
-        inputs: resolveInputs(s, this.workspaces),
+        inputs: resolveInputs(s, this.workspaces, resolveOpts),
         needs: needsOf(s),
         ...(s.engine ? { engine: s.engine } : {}),
         tiers: [...s.tiers],
-        onRequest: !!s.optIn || (!!s.engine && ON_REQUEST.includes(s.engine)),
+        onRequest: !!s.optIn || (!!s.engine && c.onRequest.includes(s.engine)),
         ...(s.memoryHeavy ? { memoryHeavy: true } : {}),
+        ...(origin ? { origin } : {}),
       };
-      if (this.byKey.has(keyOf(name, variant))) throw new Error(`two suites make the family ${keyOf(name, variant)}`);
-      out.push(f);
-      this.byKey.set(keyOf(name, variant), f);
+      add(f);
       this.bySuite.set(s.name, f);
     }
-    if (o.proposed ?? true)
-      for (const { declare, ...p } of PROPOSED) {
-        const items = o.proposedItems?.[keyOf(p.name, p.variant)];
-        const data = p.needs.filter(n => n.startsWith('data:')).map(n => n.slice(5));
-        const inputs = resolveInputs({ name: p.name, workspaces: p.workspaces, data, ...(declare ? { inputs: declare } : {}) }, this.workspaces);
-        const f: Family = { ...p, inputs, ...(items ? { items } : {}), itemized: true };
-        out.push(f);
-        this.byKey.set(keyOf(f.name, f.variant), f);
-      }
+    const other = (kind: 'campaign' | 'timing' | 'proposal', d: FamilyDecl, extra: Partial<Family>) => {
+      const variant = d.variant ?? '';
+      const items = o.proposedItems?.[keyOf(d.name, variant)];
+      const data = (d.needs ?? []).filter(n => n.startsWith('data:')).map(n => n.slice(5));
+      const origin = c.origin.get(`${kind}:${d.name}`);
+      add({
+        name: d.name,
+        variant,
+        kind,
+        suite: null,
+        archs: [...d.arch],
+        cores: d.jobs,
+        minutes: d.minutes,
+        timeoutMin: d.timeout,
+        items: items ?? itemsOf(d.items),
+        itemized: true,
+        workspaces: [...d.workspaces],
+        // not its command: a campaign's items and a timed run's parameters say what it runs
+        inputs: resolveInputs({ name: d.name, workspaces: d.workspaces, data, ...(d.inputs ? { inputs: d.inputs } : {}) }, this.workspaces, resolveOpts),
+        needs: [...(d.needs ?? [])],
+        ...(d.engine ? { engine: d.engine } : {}),
+        tiers: [],
+        onRequest: true,
+        ...(origin ? { origin } : {}),
+        ...extra,
+      });
+    };
+    for (const d of c.campaigns) other('campaign', d, { campaign: d });
+    for (const d of c.timings) other('timing', d, { timing: d });
+    for (const d of c.proposals) other('proposal', d, { proposed: d.why });
     this.families = out;
     const byName = new Map(this.workspaces.map(w => [w.name, w.dir]));
     for (const w of this.workspaces) this.deps.set(w.dir, w.deps.map(d => byName.get(d)!).filter(Boolean));
@@ -218,9 +199,18 @@ export class Catalogue {
     return f;
   }
 
-  /** the family a suite of tools/gate is */
+  /** the family a suite is */
   ofSuite(suite: string): Family | undefined {
     return this.bySuite.get(suite);
+  }
+
+  /** the campaigns, the timing families */
+  campaigns(): Family[] {
+    return this.families.filter(f => f.kind === 'campaign');
+  }
+
+  timings(): Family[] {
+    return this.families.filter(f => f.kind === 'timing');
   }
 
   /** the workspaces a family's result depends on: its own, and every workspace they depend on, transitively */
@@ -235,11 +225,24 @@ export class Catalogue {
     return [...seen].sort();
   }
 
+  /** what a job of a family needs to run on a host: its suite as resolved here, its inputs (an enforced job's copy),
+   * the data it fetches, and where the gate is in the tree. Absent when the gate is not in the tree. */
+  run(f: Family): JobRun | undefined {
+    if (!this.tool) return undefined;
+    if (!f.suite) return { tool: this.tool };
+    const fetch: Fetch[] = (f.suite.fetch ?? []).map(n => this.config.fetches[n]!).filter(Boolean);
+    return { tool: this.tool, suite: f.suite, inputs: f.inputs, ...(fetch.length ? { fetch } : {}) };
+  }
+
   /** what a request asks of a family on one architecture. `inputs` is the fingerprint of the family's inputs on the
    * request's tree; the time estimate is the family's minutes over its items (a fixed part of 15%, at most 8 s) */
   demand(f: Family, arch: Arch, o: { inputs: string; items?: string[]; strength?: Strength; cores?: number; maxItems?: number; preemptible?: boolean; label?: string; after?: string[] }): Demand {
     const total = f.minutes * MIN;
     const fixedMs = Math.min(total * 0.15, 8_000);
+    // stopping a job and continuing it with the rest needs items that run independently: not one coarse item, nor a
+    // workspace's test files (npm test runs them all)
+    const splittable = f.suite?.report !== 'node-test';
+    const run = this.run(f);
     return {
       family: f.name,
       variant: f.variant,
@@ -253,14 +256,15 @@ export class Catalogue {
       timeoutMs: f.timeoutMin * MIN,
       ...(f.needs.length ? { needs: f.needs } : {}),
       ...(o.maxItems ? { maxItems: o.maxItems } : {}),
-      // stopping a job and continuing it with the rest needs items that run independently: not one coarse item
-      ...(o.preemptible && f.items.length > 1 && !f.name.startsWith('test/') ? { preemptible: true } : {}),
+      ...(o.preemptible && f.items.length > 1 && splittable ? { preemptible: true } : {}),
       ...(o.label ? { label: o.label } : {}),
       ...(o.after ? { after: o.after } : {}),
       ...(f.suite ? { suite: f.suite.name } : {}),
-      // a suite with a lister whose items are not listed here: the server lists them on a host before it submits
-      ...(f.suite?.list && !f.itemized && !o.items ? { itemize: true } : {}),
+      // a suite with a lister whose items are not listed here: the server lists them on a host before it submits, and
+      // the event's preemptibility applies once there is more than one
+      ...(f.suite?.list && !f.itemized && !o.items ? { itemize: true, ...(o.preemptible && splittable ? { preemptibleListed: true } : {}) } : {}),
       ...(f.memoryHeavy ? { memoryHeavy: true } : {}),
+      ...(run ? { run } : {}),
     };
   }
 
@@ -270,6 +274,10 @@ export class Catalogue {
   }
 }
 
-let shared: Catalogue | null = null;
-/** the repository's catalogue, built once */
-export const catalogue = (): Catalogue => (shared ??= new Catalogue());
+const built = new WeakMap<Config, Catalogue>();
+/** a configuration's catalogue, built once */
+export const catalogueOf = (config: Config): Catalogue => {
+  let c = built.get(config);
+  if (!c) built.set(config, (c = new Catalogue({ config })));
+  return c;
+};

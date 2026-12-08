@@ -1,6 +1,6 @@
 // remote.test.ts — the server's driver (remote.ts) with a host executor (hostd.ts) on this machine and real agents
-// (tools/gate/agent.ts --job) in a tree of their own: a copy of tools/gate whose suites.ts is a stub naming fake
-// suites (fixtures/items-runner.mjs). Items are listed on the host before submission, lines stream back as each item
+// (tools/gate/agent.ts --job) in a tree of their own: a copy of tools/gate, and fake suites (fixtures/items-runner.mjs)
+// that each demand carries as the client resolved them (`run`: the tree has no .gate.d/, and no job reads one). Items are listed on the host before submission, lines stream back as each item
 // ends, a suite run whole reports one line with its records, a preempted job keeps what it finished, and a host whose
 // executor goes away is lost, then reconciled when one is back. Every suite's job runs enforced where strace runs: one that reads a file
 // of the tree it does not declare fails every item, naming the file.
@@ -13,6 +13,7 @@ import test, { after } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type { Host, Suite } from '../types.ts';
 import { haveStrace } from '../enforce.ts';
+import { resolve as resolveInputs } from '../inputs.ts';
 import { Hostd } from '../src/hostd.ts';
 import { Remote } from '../src/remote.ts';
 import type { Link } from '../src/remote.ts';
@@ -51,12 +52,11 @@ const SUITES: Suite[] = [
 ];
 
 const TREE = 'abc123';
-/** a host root with one tree: tools/gate, a stub suites.ts, and node_modules as npm would leave it for no packages */
+/** a host root with one tree: tools/gate, and node_modules as npm would leave it for no packages */
 function hostRoot(name: string): string {
   const root = join(tmp, name);
   const tree = join(root, 'gated', 'trees', TREE);
   for (const e of readdirSync(GATE)) if (e !== 'out' && e !== 'node_modules' && e !== 'test') cpSync(join(GATE, e), join(tree, 'tools/gate', e), { recursive: true });
-  writeFileSync(join(tree, 'tools/gate/suites.ts'), `export const SUITES = ${JSON.stringify(SUITES)};\n`);
   writeFileSync(join(tree, 'package.json'), JSON.stringify({ name: 'fake', private: true }));
   writeFileSync(join(tree, 'package-lock.json'), JSON.stringify({ lockfileVersion: 3, packages: {} }));
   mkdirSync(join(tree, 'node_modules'), { recursive: true });
@@ -83,7 +83,11 @@ function cluster(root: string, lostAfterMs = 60_000) {
   return { remote, join: join_ };
 }
 
-const demand = (name: string, over: Partial<Demand> = {}): Demand => ({ family: name, variant: '', arch: 'x64', items: [name], inputs: 'x', strength: 'required', cores: 1, fixedMs: 100, perItemMs: 100, timeoutMs: 60_000, suite: name, itemize: true, ...over });
+const run = (name: string): Demand['run'] => {
+  const s = SUITES.find(x => x.name === name)!;
+  return { tool: 'tools/gate', suite: s, inputs: resolveInputs(s, []) };
+};
+const demand = (name: string, over: Partial<Demand> = {}): Demand => ({ family: name, variant: '', arch: 'x64', items: [name], inputs: 'x', strength: 'required', cores: 1, fixedMs: 100, perItemMs: 100, timeoutMs: 60_000, suite: name, itemize: true, run: run(name), ...over });
 const request = (event: RequestSpec['event'], demands: Demand[], requester = 'ada'): RequestSpec => ({ requester, task: event, event, tree: TREE, demands });
 
 test('remote: items listed on the host, lines streamed per item, a suite run whole, known failures by count', async () => {

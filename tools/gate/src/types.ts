@@ -1,5 +1,8 @@
 // types.ts — gated's data: hosts, what a requester asks for, the jobs the scheduler makes of it, and what it reports.
 
+import type { Resolved } from '../inputs.ts';
+import type { Fetch, Suite } from '../types.ts';
+
 export type Arch = 'x64' | 'arm64';
 
 /** required: must pass. recommended: fills a budget, and a failure still fails. diagnostic: never changes a verdict */
@@ -61,13 +64,37 @@ export interface Demand {
   after?: string[];
   /** the tools/gate suite a job of it runs (absent: a family without a runner, as in the simulation) */
   suite?: string;
-  /** its items are the suite's name until listed on a host: the server lists them before it submits (suites.ts
-   * `list`), and the planner's `preemptible` applies once there is more than one */
+  /** its items are the suite's name until listed on a host: the server lists them before it submits (the suite's
+   * `list`) */
   itemize?: boolean;
+  /** an itemized demand of a preemptible event: preemptible once its listing gives it more than one item */
+  preemptibleListed?: boolean;
+  /** what its job runs: the configuration the client loaded, resolved (the executor and the job never read a .gate.d/) */
+  run?: JobRun;
   /** what the job is given beyond its items (a timed run's command); part of what makes two jobs the same work */
   params?: Record<string, string>;
   /** it uses much memory (the xz and MicroPython round trips, the torture corpus): not admitted beside a timed run */
   memoryHeavy?: boolean;
+}
+
+/** what a job needs to run on a host, as the client's configuration resolved it (CTK-029 design-doc/02 §5): the job
+ * file carries it (hostd.ts, job.ts), so that neither the executor nor the job reads the tree's .gate.d/ */
+export interface JobRun {
+  /** where the gate is in the tree (`tools/gate`): the job runs the tree's own `agent.ts --job` */
+  tool: string;
+  /** the suite, as the configuration declared it (absent: a command of its own, a timed run) */
+  suite?: Suite;
+  /** its declared inputs, resolved: an enforced job's copy holds these files */
+  inputs?: Resolved;
+  /** the data it fetches into the tree first */
+  fetch?: Fetch[];
+}
+
+/** the configuration a request was planned with: its files' names and hashes (the content stays with the client;
+ * `status` and the server's log name them) */
+export interface ConfigStamp {
+  hash: string;
+  files: { name: string; local: boolean; sha256: string }[];
 }
 
 export interface RequestSpec {
@@ -78,6 +105,8 @@ export interface RequestSpec {
   /** the snapshot the jobs run in */
   tree: string;
   demands: Demand[];
+  /** the configuration (.gate.d/) it was planned with */
+  config?: ConfigStamp;
   /** recommended work must end within this long of the submission; what does not fit is deferred */
   budgetMs?: number;
   /** report what is known after this long (the request stays active and reports again at its end) */
@@ -165,6 +194,8 @@ export interface Job {
   preemptible: boolean;
   suite?: string;
   params?: Record<string, string>;
+  /** what it runs (Demand.run), from the request it was made for */
+  run?: JobRun;
   memoryHeavy?: boolean;
   state: JobState;
   /** the request it was made for */

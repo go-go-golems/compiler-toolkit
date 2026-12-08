@@ -1,4 +1,6 @@
-// types.ts — the gate's data: suites, hosts, and what a job reports (README.md).
+// types.ts — the gate's data: what a repository declares in .gate.d/ (suites, hosts, events, campaigns, timing and
+// proposed families, data to fetch, the server's deployment: README.md, "Configuring a repository"), and what a job
+// reports.
 
 import type { RunnerRecord } from './records.ts';
 
@@ -69,8 +71,9 @@ export interface Suite {
   inputs?: InputDecl;
   /** paths under the host's third-party directory it reads: when one is missing the job fails before it starts */
   data?: string[];
-  /** needs the spec suite's test data (fetched by its pinned sha256 before the jobs start) */
-  specData?: boolean;
+  /** data fetched in the tree before it runs, by name (`g.fetch`: a command of the repository, e.g. the spec suite's
+   * pinned archive); each name is also a data pin of its fingerprint */
+  fetch?: string[];
   /** by runner key; a key with no record fails, and so does a passed count below `min` */
   expect: Record<string, Expectation>;
   /** why the records' failures are allowed (a corpus has programs ctk-c refuses): then `min` is the gate */
@@ -81,7 +84,7 @@ export interface Suite {
   /** only when named (`--with NAME` or the suite's name): too slow for every full run */
   optIn?: boolean;
   /** the engine it runs programs on (`interp`, `native`, `rv32emu`): the interpreter's and the RV32 emulator's run only
-   * when asked for (`--engines`, or the suite's exact name in `--suites`); native only by default (`select.ts`) */
+   * when asked for (`--engines`, or the suite's exact name in `--suites`); native only by default (`g.onRequest`) */
   engine?: string;
 }
 
@@ -109,6 +112,113 @@ export interface Host {
   shared?: boolean;
   /** gated: the node to run its executor and agents with (default `node` on its PATH) */
   node?: string;
+  /** gated: resources only one job at a time may hold there, and how many (a device: `board:p4`) */
+  exclusive?: Record<string, number>;
+}
+
+// ------------------------------------------------------------------ events: how much each one tests
+
+/** the events, in the order of their rank (src/policy.ts) */
+export type Event = 'timing' | 'test' | 'checkpoint' | 'integrate' | 'pr' | 'sweep' | 'campaign';
+export const EVENTS: readonly Event[] = ['test', 'checkpoint', 'pr', 'integrate', 'timing', 'sweep', 'campaign'];
+
+/** what a row of the event table takes: suites matching `suites` (names, prefixes up to a slash, globs) that
+ *  own: a workspace the change edits itself holds (a workspace's own tests also when one of its Markdown files changed);
+ *  reached: the change reaches (it reads a changed file);
+ *  rest: the change does not reach */
+export interface Take {
+  suites: string[];
+  when: 'own' | 'reached' | 'rest';
+  strength: 'required' | 'recommended';
+  why: string;
+}
+
+export interface EventPolicy {
+  sentBy: string;
+  /** what it runs, in a sentence */
+  runs: string;
+  take: Take[];
+  /** only suites of this tier (null: the patterns alone decide) */
+  tier: 'full' | null;
+  /** may it select every suite (false below `pr`) */
+  mayTakeEverything: boolean;
+  /** the campaigns (`g.campaign`): none; once: on this tree, each whose workspaces the change reaches; unless-parts: as
+   * once, unless every part ran its own; all: it is a campaign, every one of them */
+  campaigns: 'none' | 'once' | 'unless-parts' | 'all';
+  /** a campaign's items at this event (its seeds; default: the campaign's own count) */
+  campaignItems?: number;
+  /** a timed run (a timing family, `g.timing`) */
+  timing: boolean;
+  /** recommended work is cut to fit this many minutes; required work never is */
+  budgetMin?: number;
+  /** its long jobs may be stopped for more urgent work and continued */
+  preemptible: boolean;
+  /** at most this many items in one job */
+  maxItems?: number;
+}
+
+// ------------------------------------------------------------------ families that are not suites
+
+/** what a family that is not a suite declares (a campaign, a timing family, a proposed one) */
+export interface FamilyDecl {
+  name: string;
+  /** the dimensions other than the architecture (`engine=native`) */
+  variant?: string;
+  what: string;
+  arch: Arch[];
+  /** cores a job of it keeps busy (0: none of the gate's, a timed run's reserved CPU) */
+  jobs: number;
+  /** wall time of all its items, on the reference host */
+  minutes: number;
+  timeout: number;
+  /** its items: a list, or `prefix` 1 … `count` (a campaign's seeds) */
+  items: string[] | { prefix: string; count: number };
+  /** the workspaces it reads, and what beyond them (inputs.ts) */
+  workspaces: string[];
+  inputs?: InputDecl;
+  /** host data (`data:NAME` under the third-party directory) and exclusive resources (`timing`, `board:p4`) it needs */
+  needs?: string[];
+  engine?: string;
+}
+
+/** a campaign: long fuzzing, run once at `pr` when the change reaches its workspaces (the event's `campaigns`) */
+export interface Campaign extends FamilyDecl {
+  /** its runner, run in the tree's root with GATED_ITEMS; absent: it has none yet, and is planned but not submitted */
+  argv?: string[];
+  /** at most this many items in one job */
+  maxItems?: number;
+}
+
+/** a timed run (the `timing` event): its command, run in the tree's root on a host's reserved CPU */
+export interface Timing extends FamilyDecl {
+  /** the command; `{label}`, `{commit}` are replaced, and an element `{args}` becomes the arguments after `--` */
+  argv: string[];
+  /** where its results are on the server's host, and where the client copies them */
+  results?: { dir: string; files: string[]; to: string };
+}
+
+/** a family the design wants and nothing runs yet (the simulation's scenarios use it): never planned */
+export interface Proposal extends FamilyDecl {
+  why: string;
+}
+
+/** data a suite's job fetches into its tree before it runs (Suite.fetch): a command of the repository, in its root */
+export interface Fetch {
+  name: string;
+  what: string;
+  argv: string[];
+  /** its timeout in minutes (default 10) */
+  timeout?: number;
+}
+
+/** where gated runs (src/deploy.ts): the server's host, the hosts it schedules on, those whose executors it starts over
+ * ssh, its directory there (app/, state/, the socket) and the socket's absolute path for ssh's -L */
+export interface ServerConfig {
+  host: string;
+  hosts: string[];
+  sshHosts: string[];
+  dir: string;
+  socket: string;
 }
 
 export interface Toolchain {

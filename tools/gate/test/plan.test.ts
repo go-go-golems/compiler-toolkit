@@ -8,11 +8,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { isGit } from '../cache.ts';
-import { EVENTS, POLICY } from '../events.ts';
-import type { Event, EventPolicy } from '../events.ts';
 import { matches, reachOf } from '../select.ts';
-import { SUITES } from '../suites.ts';
-import { catalogue, REPO } from '../src/catalogue.ts';
+import { EVENTS } from '../types.ts';
+import type { Event, EventPolicy } from '../types.ts';
+import { catalogue, CONFIG, REPO, SUITES } from './repo.ts';
 import { fingerprinter, treeOf } from '../src/inputs.ts';
 import { changeOf, defaultFamilies, plan, planTree } from '../src/plan.ts';
 import type { Change } from '../src/plan.ts';
@@ -22,6 +21,7 @@ import { PR_CASES, pullRequestChanges } from './prs.ts';
 import type { PrChanges } from './prs.ts';
 
 const cat = catalogue();
+const POLICY = CONFIG.events as Record<Event, EventPolicy>;
 const PRS = JSON.parse(readFileSync(new URL('./fixtures/prs-2026-12-07.json', import.meta.url), 'utf8')) as PrChanges[];
 const changeFor = (files: string[], roots: PrChanges['roots'] = {}): Change => changeOf(cat, files, new Map(Object.entries(roots)));
 const reaches = (change: Change, f: { inputs: Parameters<typeof reachOf>[1] }) => reachOf(change.affected, f.inputs).reached;
@@ -47,7 +47,7 @@ test('nothing below pr selects every suite, even when the change reaches everyth
   }
   // `pr` on the same change takes all of them, required
   assert.equal(planFor('pr', EVERYTHING).picks.filter(x => x.strength === 'required').length, all);
-  const greedy: Record<Event, EventPolicy> = { ...POLICY, checkpoint: { ...POLICY.checkpoint, take: [...POLICY.checkpoint.take, { suites: ['*'], when: 'reached', strength: 'required', why: 'everything' }] } };
+  const greedy: Partial<Record<Event, EventPolicy>> = { ...POLICY, checkpoint: { ...POLICY.checkpoint, take: [...POLICY.checkpoint.take, { suites: ['*'], when: 'reached', strength: 'required', why: 'everything' }] } };
   assert.throws(() => planFor('checkpoint', EVERYTHING, { table: greedy }), /checkpoint selects every suite/);
 });
 
@@ -205,8 +205,8 @@ test('the fixture is what git says the pull requests changed', { skip: !hasCommi
 
 test("fingerprints: equal for a family whose inputs a change did not touch, different where it did (#26: apps/c only)", { skip: !hasCommits && 'not a git checkout with these commits' }, () => {
   const c = PR_CASES.find(x => x.name === '#26')!;
-  const before = fingerprinter(REPO, treeOf(REPO, c.base));
-  const after = fingerprinter(REPO, treeOf(REPO, c.head));
+  const before = fingerprinter(cat, treeOf(REPO, c.base));
+  const after = fingerprinter(cat, treeOf(REPO, c.head));
   assert.equal(before(cat.family('test/apps/query')), after(cat.family('test/apps/query')));
   assert.equal(before(cat.family('spec/native')), after(cat.family('spec/native')));
   assert.notEqual(before(cat.family('test/apps/c')), after(cat.family('test/apps/c')));
@@ -215,15 +215,18 @@ test("fingerprints: equal for a family whose inputs a change did not touch, diff
 
 test('npm run gate -- plan: the table for a change; an unknown event is a usage error', () => {
   const gate = new URL('../bin/gate.ts', import.meta.url).pathname;
-  const out = execFileSync(process.execPath, [gate, 'plan', 'checkpoint', '--changed', 'apps/query/src/q1.ts'], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [gate, 'plan', 'checkpoint', '--changed', 'apps/query/src/q1.ts'], { encoding: 'utf8', cwd: REPO });
+  const out = r.stdout;
+  // the files it loaded, first
+  assert.match(r.stderr, /^config: \.gate\.d\/ 01-hosts\.ts, /);
   assert.match(out, /^plan checkpoint on tree /);
   assert.match(out, /changed: apps\/query\n/);
   // without the hosts' toolchains (--toolchains) a fingerprint misses a part: `?`
   assert.match(out, /required\s+test\/apps\/query\s+x64\s+1 item .* (?:[0-9a-f]{16}|no-git:\S+)\?\n/);
   assert.doesNotMatch(out, /csmith|spec\/native/);
-  const json = JSON.parse(execFileSync(process.execPath, [gate, 'plan', 'pr', '--changed', 'apps/query/src/q1.ts', '--json'], { encoding: 'utf8' })) as RequestSpec[];
+  const json = JSON.parse(execFileSync(process.execPath, [gate, 'plan', 'pr', '--changed', 'apps/query/src/q1.ts', '--json'], { encoding: 'utf8', cwd: REPO, stdio: ['ignore', 'pipe', 'ignore'] })) as RequestSpec[];
   assert.deepEqual(json.map(r => r.event), ['pr']);
-  const bad = spawnSync(process.execPath, [gate, 'plan', 'everything'], { encoding: 'utf8' });
+  const bad = spawnSync(process.execPath, [gate, 'plan', 'everything'], { encoding: 'utf8', cwd: REPO });
   assert.equal(bad.status, 2);
   assert.match(bad.stderr, /an event first/);
 });
@@ -231,10 +234,11 @@ test('npm run gate -- plan: the table for a change; an unknown event is a usage 
 test("outside a git checkout (a gate's copy): the changed files must be given; no fingerprints", () => {
   const dir = mkdtempSync(join(tmpdir(), 'gated-plan-'));
   try {
-    const p = planTree({ event: 'test', repo: dir, changed: ['apps/query/src/q1.ts'] });
+    const config = { ...CONFIG, root: dir };
+    const p = planTree({ event: 'test', config, changed: ['apps/query/src/q1.ts'] });
     assert.deepEqual([p.tree, suitesOf(p)], ['no-git', ['test/apps/query']]);
     assert.equal(p.requests[0]!.demands[0]!.inputs, 'no-git:test/apps/query?');
-    assert.throws(() => planTree({ event: 'test', repo: dir }), /not a git checkout/);
+    assert.throws(() => planTree({ event: 'test', config }), /not a git checkout/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

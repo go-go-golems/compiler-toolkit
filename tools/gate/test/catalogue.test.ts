@@ -1,14 +1,14 @@
-// catalogue.test.ts — the catalogue is tools/gate/suites.ts: every suite is a family, with the suite's cores, minutes,
-// timeout, architectures, data and workspaces; items stay one per suite unless a lister gives them; the simulation
-// reads the same catalogue.
+// catalogue.test.ts — the catalogue is the configuration's (.gate.d/): every suite is a family, with the suite's cores,
+// minutes, timeout, architectures, data and workspaces; campaigns, timing families and proposals are families too;
+// items stay one per suite unless a lister gives them; the simulation reads the same catalogue.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SUITES } from '../suites.ts';
-import { Catalogue, catalogue, familyName } from '../src/catalogue.ts';
+import { Catalogue, familyName } from '../src/catalogue.ts';
+import { catalogue, CONFIG, SUITES } from './repo.ts';
 import { CAT, CLUSTER, HOSTS } from '../sim/model.ts';
 
-test('every suite of tools/gate has a family, and no two suites the same one', () => {
+test('every suite of the configuration has a family, and no two suites the same one', () => {
   const cat = catalogue();
   for (const s of SUITES) {
     const f = cat.ofSuite(s.name);
@@ -16,7 +16,8 @@ test('every suite of tools/gate has a family, and no two suites the same one', (
     assert.equal(f.suite, s);
     assert.deepEqual([f.cores, f.minutes, f.timeoutMin, f.archs, f.workspaces, f.tiers], [s.jobs, s.minutes, s.timeout, s.arch, s.workspaces, s.tiers], s.name);
     for (const d of s.data ?? []) assert.ok(f.needs.includes(`data:${d}`), `${s.name} needs ${d}`);
-    if (s.specData) assert.ok(f.needs.includes('data:spec'));
+    for (const d of s.fetch ?? []) assert.ok(f.needs.includes(`data:${d}`), `${s.name} fetches ${d}`);
+    assert.equal(cat.run(f)?.suite, s);
     assert.equal(cat.family(f.name, f.variant), f);
   }
   const keys = cat.families.filter(f => f.suite).map(f => `${f.name}#${f.variant}`);
@@ -35,29 +36,36 @@ test('families and variants: an engine of a corpus or a project is a variant; an
   assert.equal(cat.family('corpus/torture').variant, 'engine=native');
   assert.equal(cat.family('corpus/torture', 'engine=interp').engine, 'interp');
   assert.throws(() => cat.family('corpus/nothing'), /no family/);
-  // the slow engines run on request only, as select.ts has it
+  // the slow engines run on request only, as the configuration has it (g.onRequest)
   assert.equal(cat.family('corpus/torture', 'engine=interp').onRequest, true);
   assert.equal(cat.family('spec/rv32-emu').onRequest, true);
   assert.equal(cat.family('spec/native').onRequest, false);
 });
 
-test('the proposed families are the four the design still wants, each saying where', () => {
-  const proposed = catalogue().families.filter(f => f.proposed);
-  assert.deepEqual(proposed.map(f => f.name).sort(), ['bench/timed', 'corpus/torture-build', 'csmith', 'p4/spec']);
+test('families that are not suites: a campaign (Csmith), a timing family (the timed run), proposals the design wants', () => {
+  const cat = catalogue();
+  assert.deepEqual(cat.campaigns().map(f => f.name), ['csmith']);
+  assert.deepEqual(cat.timings().map(f => f.name), ['bench/timed']);
+  const proposed = cat.families.filter(f => f.proposed);
+  assert.deepEqual(proposed.map(f => f.name).sort(), ['corpus/torture-build', 'p4/spec']);
   for (const f of proposed) assert.match(f.proposed!, /design §/);
-  assert.ok(proposed.every(f => f.onRequest && !f.suite));
-  assert.deepEqual(catalogue().family('bench/timed').needs, ['timing']);
+  assert.ok(cat.families.filter(f => f.kind !== 'suite').every(f => f.onRequest && !f.suite));
+  assert.deepEqual(cat.family('bench/timed').needs, ['timing']);
+  assert.equal(cat.family('csmith').items.length, 2000);
+  // each says which .gate.d/ file declared it
+  assert.equal(cat.family('csmith').origin?.file, '50-campaigns.ts');
+  assert.equal(cat.family('test/apps/c').origin?.file, '10-suites-packages.ts');
 });
 
 test('items: one per suite, until a lister gives a suite its own; phase 3 plugs in without changing the shape', () => {
   const cat = catalogue();
   for (const f of cat.families.filter(x => x.suite)) assert.deepEqual([f.items, f.itemized], [[f.suite!.name], false]);
-  const listed = new Catalogue({ listers: { 'spec/*': s => [`${s.name}:a.wast`, `${s.name}:b.wast`], 'corpus/torture': () => null } });
+  const listed = new Catalogue({ config: CONFIG, listers: { 'spec/*': s => [`${s.name}:a.wast`, `${s.name}:b.wast`], 'corpus/torture': () => null } });
   assert.deepEqual(listed.family('spec/native').items, ['spec/native:a.wast', 'spec/native:b.wast']);
   assert.equal(listed.family('spec/native').itemized, true);
   // a lister that cannot list (its data is elsewhere) leaves the suite one item
   assert.deepEqual(listed.family('corpus/torture').items, ['corpus/torture/native']);
-  assert.throws(() => new Catalogue({ listers: { bench: () => [] } }), /listed no items/);
+  assert.throws(() => new Catalogue({ config: CONFIG, listers: { bench: () => [] } }), /listed no items/);
   // a demand's estimate spreads the family's minutes over its items
   const d = listed.demand(listed.family('spec/native'), 'x64', { inputs: 'i' });
   assert.equal(Math.round(d.fixedMs + d.perItemMs * d.items.length), 0.6 * 60_000);

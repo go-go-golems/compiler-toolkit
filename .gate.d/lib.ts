@@ -1,0 +1,33 @@
+// lib.ts — what several of this repository's gate scripts share. Not a numbered script, so the gate does not load it as
+// one (load.ts): the scripts import it.
+
+import type { Arch, Expectation, Tier, Tool } from '@go-go-golems/ctk-gate';
+
+/** node as the runners need it: the sources through the `ctk-source` condition, and a deep stack for the compilers */
+export const NODE = ['node', '--conditions=ctk-source', '--stack-size=4000'];
+
+/** what a hosted C program needs under $CTK_THIRD_PARTY (apps/c/libc/fetch.ts's pinned names; `npm run libc:fetch -w
+ * apps/c` makes them): wasi-libc, ctk-c's C library since CTK-018; compiler-rt, for the clang reference's builtins
+ * (apps/c/libc/reference.ts); libc-test, for wasi-libc's own suite */
+export const WASI_LIBC = 'wasi-libc-wasi-sdk-34',
+  COMPILER_RT = 'compiler-rt-18.1.8',
+  LIBC_TEST = 'libc-test-18e28496';
+
+/** the tiers of a suite every gate takes (a type-check is `quick` only: a workspace's tests type-check first) */
+export const ALL: Tier[] = ['affected', 'full'];
+
+/** the toolchains of a suite that compiles or links native code (a C compiler, the clang reference, gcc's builds, make) */
+export const NATIVE_TOOLS: Tool[] = ['node', 'cc', 'clang', 'gcc', 'make'];
+
+/** what reading this repository's gate configuration reads beyond .gate.d/: the real-world manifests and patches (the
+ * suites and the data's pins) and the two files that pin the other data (02-data.ts) */
+export const GATE_READS = ['apps/c/realworld/*/manifest.json', 'apps/c/realworld/*/**/*.patch', 'apps/c/libc/fetch.ts', 'apps/wasm/src/spec/data.ts'];
+
+/** every workspace's package.json: the gate reads the workspace graph */
+export const WORKSPACE_PACKAGES = ['apps/*/package.json', 'packages/*/package.json', 'tools/*/package.json'];
+
+/** ctk-c as its runners read it: the compiler, its headers, its C library and native runtime */
+export const C_CORE = ['package.json', 'src/**', 'include/**', 'libc/**', 'native/**'];
+
+export const at = (min: number): Expectation => ({ min });
+export const byArch = (min: Partial<Record<Arch, number>>): Expectation => ({ min });

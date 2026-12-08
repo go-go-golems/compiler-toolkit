@@ -1,0 +1,53 @@
+// 02-data.ts — third-party data: the pins of what suites read (a fingerprint's data part), the spec suite's data as a
+// fetch, and the folders no suite reads.
+
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import type { GateConfig } from '@go-go-golems/ctk-gate';
+
+interface Pin {
+  name: string;
+  sha256: string;
+}
+
+/** third-party data by name → its pinned sha256 (several archives: their sha256s joined), from the manifests that fetch
+ * them: apps/c/libc/fetch.ts, apps/wasm/src/spec/data.ts, apps/c/realworld/<project>/manifest.json */
+async function pins(root: string): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  const load = async (f: string): Promise<Record<string, unknown>> => (existsSync(join(root, f)) ? ((await import(pathToFileURL(join(root, f)).href)) as Record<string, unknown>) : {});
+  const libc = await load('apps/c/libc/fetch.ts');
+  for (const k of ['WASI_LIBC', 'LIBC_TEST', 'COMPILER_RT']) {
+    const p = libc[k] as Pin | undefined;
+    if (p) out[p.name] = p.sha256;
+  }
+  const spec = (await load('apps/wasm/src/spec/data.ts'))['SPEC_DATA'] as Pin | undefined;
+  if (spec) out['spec'] = spec.sha256;
+  const dir = join(root, 'apps/c/realworld');
+  if (existsSync(dir))
+    for (const p of readdirSync(dir).sort()) {
+      const f = join(dir, p, 'manifest.json');
+      if (!existsSync(f)) continue;
+      const m = JSON.parse(readFileSync(f, 'utf8')) as { name: string; version: string; archives?: { sha256: string }[]; patches?: string[] };
+      const sums = (m.archives ?? []).map(a => a.sha256).join('+');
+      // the extraction's name (36-suites-realworld.ts): with patches, their hash is in the name already
+      out[`${m.name}-${m.version}`] = sums;
+      if (m.patches?.length) {
+        const h = createHash('sha256');
+        for (const x of m.patches) h.update(readFileSync(join(dir, p, x.slice(5)))).update('\0');
+        out[`${m.name}-${m.version}-patched-${h.digest('hex').slice(0, 12)}`] = sums;
+      }
+    }
+  return out;
+}
+
+export default (g: GateConfig) => {
+  g.dataPins(pins);
+  // the WebAssembly spec suite's test data: the pinned archive, fetched by its sha256 and extracted into the tree; two
+  // jobs fetching at once are safe (it extracts into a new directory and renames it into place)
+  g.fetch({ name: 'spec', what: "the WebAssembly spec suite's test data (apps/wasm/src/spec/data.ts)", argv: ['node', 'apps/wasm/src/spec/data.ts'] });
+  // ticket folders hold history (designs, diaries, one-off scripts): no workspace's code names one (refs.ts, the suite
+  // check/ticket-references), so a change there reaches nothing
+  g.inert(['ttmp/']);
+};

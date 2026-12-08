@@ -1,8 +1,9 @@
-// job.ts — one job of gated on this host (CTK-029 design §6.3): `node tools/gate/agent.ts --job DIR`, started detached
-// (a session of its own) by the host's executor, tools/gated/src/hostd.ts, in the tree under test, so that the tree's
-// own suites.ts, runners and reporter run. Everything it needs and everything it leaves is in DIR:
+// job.ts — one job of gated on this host (CTK-029 design §6.3): `node <gate>/agent.ts --job DIR`, started detached
+// (a session of its own) by the host's executor, src/hostd.ts, in the tree under test, so that the tree's own job
+// code, runners and reporter run. Everything it needs and everything it leaves is in DIR:
 //
-//   job.json       what to run (GatedJob): a suite of this tree's suites.ts, or a command of its own (a timed run)
+//   job.json       what to run (GatedJob): a suite as the client's configuration resolved it (`run`: never the tree's
+//                  .gate.d/), or a command of its own (a timed run)
 //   items          the items, one per line (GATED_ITEMS), unless the suite runs whole
 //   results.jsonl  one ctk-records/2 line per finished item (GATED_RESULTS): the executor follows this file and streams
 //                  the lines to the server as they come, so a stopped job keeps what it finished
@@ -16,7 +17,7 @@
 //   enforce/       an enforced job's copy of its declared inputs (enforce.ts), removed at its end; trace/ its strace
 //
 // Enforced (`enforce` in job.json; gated sends it for every suite): the runner runs in a copy of the tree that holds
-// only the suite's declared inputs (inputs.ts), under strace; end.json says `enforced: {files, traced}` and lists the
+// only the suite's declared inputs (`run.inputs`, resolved by the client: inputs.ts), under strace; end.json says `enforced: {files, traced}` and lists the
 // files of the tree it read outside them (`outside`). The server takes a job's items as evidence only from such an end
 // with nothing outside (remote.ts); a suite declared `unenforced` runs in the tree and says why. A host without strace
 // cannot run an enforced job: it ends `infra`.
@@ -24,16 +25,17 @@
 // SIGTERM (preemption, a timeout, a request nobody waits for) stops the runner's process group, then writes end.json
 // with `stopped`. The job's work/ and tmp/ go at its end; its log and results stay until the executor prunes them.
 //
-// `node tools/gate/agent.ts --list` reads {tree, root, env, suites} on stdin and prints {items, errors}: each suite's
-// items by its lister (items.ts), after node_modules is ready in the tree. The server lists a request's suites so
-// before it submits.
+// `node <gate>/agent.ts --list` reads {tree, root, env, suites} on stdin (the suites as the client's configuration
+// resolved them) and prints {items, errors}: each suite's items by its lister (items.ts), after node_modules is ready in
+// the tree. The server lists a request's suites so before it submits.
 
 import { appendFileSync, closeSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { haveStrace, outsideReads, readTraces, sparseTree, traceArgv, treeList } from './enforce.ts';
-import { filesOf, resolve as resolveInputs } from './inputs.ts';
+import { filesOf } from './inputs.ts';
+import type { Resolved } from './inputs.ts';
 import { checkNodeModules, errorLine, provision } from './prepare.ts';
 import { listItems } from './items.ts';
 import { lockFile } from './lock.ts';
@@ -41,9 +43,7 @@ import { onSpawn, spawnGroup, stopAll, tailOf } from './proc.ts';
 import { reap, Registration } from './reap.ts';
 import { ITEM_SCHEMA, parseItems, sumItems } from './records.ts';
 import type { RunnerRecord } from './records.ts';
-import { readWorkspaces } from './select.ts';
-import { SUITES } from './suites.ts';
-import type { Arch, JobResult, Suite } from './types.ts';
+import type { Arch, Fetch, JobResult, Suite } from './types.ts';
 import { judge } from './verdict.ts';
 
 export interface GatedJob {
@@ -52,8 +52,10 @@ export interface GatedJob {
   id: string;
   host: string;
   arch: Arch;
-  /** a suite of this tree's suites.ts */
+  /** a suite's name (the suite itself is `run.suite`) */
   suite?: string;
+  /** what the client's configuration resolved for it: the suite, its inputs, the data it fetches, where the gate is */
+  run?: { tool: string; suite?: Suite; inputs?: Resolved; fetch?: Fetch[] };
   /** or a command of its own, run in the tree's root (a timed run: tools/uu/timed.sh) */
   argv?: string[];
   items: string[];
@@ -97,12 +99,6 @@ const REPORTER = join(dirname(fileURLToPath(import.meta.url)), 'reporter.ts');
 const HEADER = '#gate ';
 
 const expand = (p: string): string => (p === '~' ? homedir() : p.startsWith('~/') ? join(homedir(), p.slice(2)) : p);
-
-function suiteOf(name: string): Suite {
-  const s = SUITES.find(x => x.name === name);
-  if (!s) throw new Error(`this tree's suites.ts has no suite ${name}`);
-  return s;
-}
 
 /** the environment of a job: the host's, the job's own temporary directory, nothing inherited from a gate */
 function jobEnv(j: Pick<GatedJob, 'env' | 'commit'>, tmp: string): NodeJS.ProcessEnv {
@@ -190,7 +186,8 @@ export async function runJob(dirArg: string): Promise<number> {
   }
   if (!existsSync(join(tree, 'package.json'))) return infra(`the tree ${tree} is not on ${j.host}`);
   const env = jobEnv(j, tmp);
-  const suite = j.suite ? suiteOf(j.suite) : null;
+  const suite = j.run?.suite ?? null;
+  if (j.suite && suite?.name !== j.suite) return infra(`the job names the suite ${j.suite}, and its job file does not carry it (a server from before .gate.d/)`);
   try {
     say(await prepareTree(tree, root, env, join(dir, 'npm-ci.log')));
   } catch (e) {
@@ -198,10 +195,10 @@ export async function runJob(dirArg: string): Promise<number> {
   }
   if (stopped) return finish({ exit: null, signal: null, timedOut: false, ms: Date.now() - t0, stopped: true });
   const thirdParty = env['CTK_THIRD_PARTY'] || join(tree, '..', '_third_party');
-  if (suite?.specData) {
-    // the spec data is extracted into a new directory and renamed into place: two jobs fetching at once are safe
-    const e = await spawnGroup(['node', 'apps/wasm/src/spec/data.ts'], { cwd: tree, env, log, timeoutMs: 10 * 60000 }).done;
-    if (e.code !== 0) return infra(`the spec data could not be fetched or checked (${e.error ?? `exit ${e.code}`}): ${errorLine(log)}`);
+  for (const f of j.run?.fetch ?? []) {
+    // the repository's command for it, in the tree's root: it must be safe to run twice at once (two jobs of a tree)
+    const e = await spawnGroup(f.argv, { cwd: tree, env, log, timeoutMs: (f.timeout ?? 10) * 60000 }).done;
+    if (e.code !== 0) return infra(`${f.what} could not be fetched or checked (${e.error ?? `exit ${e.code}`}): ${errorLine(log)}`);
   }
   for (const d of suite?.data ?? []) if (!existsSync(join(thirdParty, d))) return infra(`missing data on ${j.host}: ${join(thirdParty, d)}`);
 
@@ -225,8 +222,9 @@ export async function runJob(dirArg: string): Promise<number> {
   const unenforced = j.enforce && suite?.inputs?.unenforced ? suite.inputs.unenforced : undefined;
   if (j.enforce && suite && !unenforced) {
     if (!haveStrace()) return infra(`an enforced job needs strace, and ${j.host} has none that runs`);
+    if (!j.run?.inputs) return infra(`an enforced job needs its suite's resolved inputs (run.inputs), and its job file has none`);
     const all = treeList(tree);
-    const files = filesOf(resolveInputs(suite, readWorkspaces(tree)), all);
+    const files = filesOf(j.run.inputs, all);
     const root = join(dir, 'enforce');
     rmSync(root, { recursive: true, force: true });
     const links = sparseTree(tree, root, files);
@@ -284,7 +282,7 @@ export async function listMode(): Promise<number> {
     process.stdin.on('data', (d: Buffer) => (buf += d.toString('utf8')));
     process.stdin.on('end', () => res(buf));
   });
-  const o = JSON.parse(input) as { tree: string; root: string; env: Record<string, string>; suites: string[]; log: string };
+  const o = JSON.parse(input) as { tree: string; root: string; env: Record<string, string>; suites: Suite[]; log: string };
   const tree = expand(o.tree);
   const env = jobEnv({ env: o.env }, join(expand(o.root), 'tmp'));
   mkdirSync(join(expand(o.root), 'tmp'), { recursive: true });
@@ -292,7 +290,7 @@ export async function listMode(): Promise<number> {
   try {
     await prepareTree(tree, expand(o.root), env, expand(o.log));
   } catch (e) {
-    for (const s of o.suites) out.errors[s] = `node_modules: ${(e as Error).message}`;
+    for (const s of o.suites) out.errors[s.name] = `node_modules: ${(e as Error).message}`;
     process.stdout.write(`${JSON.stringify(out)}\n`);
     return 0;
   }
@@ -301,11 +299,11 @@ export async function listMode(): Promise<number> {
   const queue = [...o.suites];
   await Promise.all(
     Array.from({ length: Math.min(8, queue.length) }, async () => {
-      for (let name = queue.shift(); name !== undefined; name = queue.shift())
+      for (let s = queue.shift(); s !== undefined; s = queue.shift())
         try {
-          out.items[name] = await listItems(suiteOf(name), { tree, thirdParty, env });
+          out.items[s.name] = await listItems(s, { tree, thirdParty, env });
         } catch (e) {
-          out.errors[name] = ((e as Error).message ?? String(e)).split('\n').slice(0, 3).join(' / ');
+          out.errors[s.name] = ((e as Error).message ?? String(e)).split('\n').slice(0, 3).join(' / ');
         }
     }),
   );

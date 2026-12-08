@@ -25,14 +25,12 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
-import { POLICY } from '../events.ts';
-import type { Event } from '../events.ts';
 import { Cores } from '../lock.ts';
 import type { ToolVersions } from '../inputs.ts';
 import { ITEM_SCHEMA } from '../records.ts';
 import { policy as makePolicy, REUSE } from './policy.ts';
 import { Scheduler } from './scheduler.ts';
-import type { Arch, HostSpec, ItemEnd, Job, JobEnd, Policy, RequestSpec, RequestView } from './types.ts';
+import type { Arch, Demand, HostSpec, ItemEnd, Job, JobEnd, Policy, RequestSpec, RequestView } from './types.ts';
 
 export interface Link {
   send(o: object): void;
@@ -338,11 +336,15 @@ export class Remote {
       this.endJob(j, { kind: 'lost', error: `${host}'s executor is not connected` });
       return;
     }
+    if (!j.run) {
+      this.endJob(j, { kind: 'infra', error: 'the job carries no run (the gate in the tree, its suite as configured): a client from before .gate.d/' });
+      return;
+    }
     const got = h.cores.take(Math.max(1, j.width ?? j.cores));
     this.cpusOf.set(j.id, got.ids);
     const argv = j.params?.['argv'] ? (JSON.parse(j.params['argv']) as string[]) : undefined;
     const coarse = !!argv || !j.suite || (j.items.length === 1 && j.items[0] === j.suite);
-    h.link.send({ op: 'start', job: { id: this.hostId(j), tree: j.tree, ...(j.suite && !argv ? { suite: j.suite } : {}), ...(argv ? { argv } : {}), items: j.items, coarse, cpus: got.cpus, timeoutMs: j.timeoutMs, ...(j.params?.['commit'] ? { commit: j.params['commit'] } : {}), ...(this.enforced(j) ? { enforce: true } : {}) } });
+    h.link.send({ op: 'start', job: { id: this.hostId(j), tree: j.tree, run: j.run, ...(j.suite && !argv ? { suite: j.suite } : {}), ...(argv ? { argv } : {}), items: j.items, coarse, cpus: got.cpus, timeoutMs: j.timeoutMs, ...(j.params?.['commit'] ? { commit: j.params['commit'] } : {}), ...(this.enforced(j) ? { enforce: true } : {}) } });
     if (j.neighbours) {
       // a timed job: the host's load at its start, as fresh as the last sample
       h.link.send({ op: 'sample' });
@@ -437,25 +439,27 @@ export class Remote {
    * needs, then submit it */
   async submit(spec: RequestSpec): Promise<{ id: string; notes: string[] }> {
     const notes: string[] = [];
-    const want = [...new Set(spec.demands.filter(d => d.itemize && d.suite).map(d => d.suite!))];
-    if (want.length) {
+    // the suites to list, as the client's configuration resolved them (the lister never reads the tree's .gate.d/)
+    const want = new Map<string, { suite: NonNullable<Demand['run']>['suite']; tool: string }>();
+    for (const d of spec.demands) if (d.itemize && d.suite && d.run?.suite && !want.has(d.suite)) want.set(d.suite, { suite: d.run.suite, tool: d.run.tool });
+    if (want.size) {
       const lister = this.o.lister ?? this.o.hosts[0]!.spec.name;
       const t = Date.now();
       try {
-        const r = (await this.ask(lister, { op: 'list', tree: spec.tree, suites: want })) as { items: Record<string, string[] | null>; errors: Record<string, string> };
-        const policy = POLICY[spec.event as Event];
+        const tool = [...want.values()][0]!.tool;
+        const r = (await this.ask(lister, { op: 'list', tree: spec.tree, tool, suites: [...want.values()].map(w => w.suite) })) as { items: Record<string, string[] | null>; errors: Record<string, string> };
         spec = {
           ...spec,
           demands: spec.demands.map(d => {
             const items = d.itemize && d.suite ? r.items[d.suite] : null;
             if (!items?.length) return d;
             const total = d.fixedMs + d.perItemMs * d.items.length;
-            const { itemize: _, ...rest } = d;
-            return { ...rest, items, perItemMs: (total - d.fixedMs) / items.length, ...(policy?.preemptible && items.length > 1 && !d.family.startsWith('test/') ? { preemptible: true } : {}) };
+            const { itemize: _, preemptibleListed: __, ...rest } = d;
+            return { ...rest, items, perItemMs: (total - d.fixedMs) / items.length, ...(d.preemptibleListed && items.length > 1 ? { preemptible: true } : {}) };
           }),
         };
         for (const [s, e] of Object.entries(r.errors ?? {})) notes.push(`${s}: not listed, it runs whole (${e})`);
-        notes.push(`listed ${Object.values(r.items ?? {}).filter(Boolean).length} of ${want.length} suites' items on ${lister} in ${((Date.now() - t) / 1000).toFixed(1)} s`);
+        notes.push(`listed ${Object.values(r.items ?? {}).filter(Boolean).length} of ${want.size} suites' items on ${lister} in ${((Date.now() - t) / 1000).toFixed(1)} s`);
       } catch (e) {
         notes.push(`items not listed, the suites run whole: ${(e as Error).message}`);
       }
@@ -477,7 +481,7 @@ export class Remote {
       }),
     );
     const id = this.sched.submit(spec, Date.now());
-    this.log(`${id}: ${spec.requester} ${spec.event} ${spec.task} on ${spec.tree}${notes.length ? `; ${notes.join('; ')}` : ''}`);
+    this.log(`${id}: ${spec.requester} ${spec.event} ${spec.task} on ${spec.tree}${spec.config ? ` (config ${spec.config.hash}: ${spec.config.files.map(f => `${f.name}${f.local ? ' (local)' : ''}`).join(', ')})` : ''}${notes.length ? `; ${notes.join('; ')}` : ''}`);
     this.pump();
     return { id, notes };
   }

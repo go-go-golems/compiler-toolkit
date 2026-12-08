@@ -1,10 +1,10 @@
 // server.ts — the scheduler as a process that outlives the ones who ask it: a unix socket, JSON lines.
 //
 //   node src/server.ts --socket PATH --config FILE     FILE's default export: LocalOptions (src/local.ts): this machine
-//   node src/server.ts --socket PATH --state DIR --hosts uu,bling --here uu [--ssh-hosts bling] [--lock FILE]
-//                                                      the deployment (deploy.ts): hosts from tools/gate/hosts.ts, the
-//                                                      executor of --here started as a child, those of --ssh-hosts
-//                                                      over ssh (hosts.ts `ssh`), the others dialling in
+//   node src/server.ts --socket PATH --state DIR --deploy deploy.json [--lock FILE]
+//                                                      the deployment (deploy.ts: what `server up` wrote from the
+//                                                      client's configuration): the server's host's executor started as
+//                                                      a child, those of sshHosts over ssh, the others dialling in
 //
 // A client writes one JSON object per line and gets one line back for each, with the same `re`:
 //
@@ -137,13 +137,13 @@ export class Server {
 
 /** a host's executor as a child process whose stdio is its link, started again if it exits: this machine's (`argv`
  * absent), or another's over ssh (`argv`: the ssh command, deploy.ts sshExecutor) */
-export function childExecutor(backend: Backend, name: string, log: (l: string) => void, argv?: string[]): { stop(): void } {
+export function childExecutor(backend: Backend, name: string, log: (l: string) => void, argv?: string[], deploy?: string): { stop(): void } {
   const hostd = join(dirname(fileURLToPath(import.meta.url)), 'hostd.ts');
   let stopped = false;
   let fails = 0;
   const run = (): void => {
     const started = Date.now();
-    const child = argv ? spawn(argv[0]!, argv.slice(1), { stdio: ['pipe', 'pipe', 'inherit'] }) : spawn(process.execPath, [hostd, '--name', name], { stdio: ['pipe', 'pipe', 'inherit'] });
+    const child = argv ? spawn(argv[0]!, argv.slice(1), { stdio: ['pipe', 'pipe', 'inherit'] }) : spawn(process.execPath, [hostd, '--name', name, ...(deploy ? ['--deploy', deploy] : [])], { stdio: ['pipe', 'pipe', 'inherit'] });
     const link: Link = { send: o => void (child.stdin.writable && child.stdin.write(`${JSON.stringify(o)}\n`)), close: () => child.stdin.end() };
     child.stdin.on('error', () => {});
     backend.attach!(name, link);
@@ -179,7 +179,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   };
   const arg = (name: string): string => {
     const v = opt(name);
-    if (!v) throw new Error(`${name} needs a value (node src/server.ts --socket PATH (--config FILE | --state DIR --hosts a,b --here a))`);
+    if (!v) throw new Error(`${name} needs a value (node src/server.ts --socket PATH (--config FILE | --state DIR --deploy FILE))`);
     return v;
   };
   const log = (l: string) => process.stderr.write(`${new Date().toISOString()} ${l}\n`);
@@ -196,12 +196,15 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         process.exit(3);
       }
     }
-    const { remoteHosts } = await import('./deploy.ts');
+    const { remoteHosts, sshExecutor } = await import('./deploy.ts');
+    const { readDeploy } = await import('./hostd.ts');
     const { Remote } = await import('./remote.ts');
-    backend = new Remote({ hosts: remoteHosts(arg('--hosts').split(',')), state: resolve(arg('--state')), lister: arg('--here'), log });
-    children.push(childExecutor(backend, arg('--here'), log));
-    const { sshExecutor } = await import('./deploy.ts');
-    for (const h of (opt('--ssh-hosts') ?? '').split(',').filter(Boolean)) children.push(childExecutor(backend, h, log, sshExecutor(h)));
+    const deploy = resolve(arg('--deploy'));
+    const d = readDeploy(deploy);
+    log(`deployment from config ${d.config}: the server on ${d.server.host}, hosts ${d.server.hosts.join(', ')}`);
+    backend = new Remote({ hosts: remoteHosts(d, d.server.hosts), state: resolve(arg('--state')), lister: d.server.host, log });
+    children.push(childExecutor(backend, d.server.host, log, undefined, deploy));
+    for (const h of d.server.sshHosts) children.push(childExecutor(backend, h, log, sshExecutor(d, h)));
   }
   const server = new Server(backend, arg('--socket'));
   await server.listen();

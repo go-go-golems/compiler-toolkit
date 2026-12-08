@@ -1,81 +1,88 @@
-// deploy.ts — where gated runs, and how a client reaches it (CTK-029 design §4.4, §7 phase 4). The server is a user
-// process on uu (no systemd, no sudo); clients reach it over ssh through a forwarded unix socket; uu's executor is the
-// server's child, and bling's is started by the server over ssh (GATED.sshHosts: uu reaches bling with a key of its
-// own, ~/.ssh/id_ed25519_gated, which bling accepts only from uu's address and with `restrict`: no forwarding, no
-// pty; the executor needs neither, only stdin and stdout). `server attach HOST` joins a host's executor from a machine
-// that reaches both, for a host the server cannot reach itself (not one of sshHosts: two executors of one host would
-// take each other's place).
+// deploy.ts — where gated runs, and how a client reaches it (CTK-029 design §4.4, §7 phase 4), as the repository's
+// configuration says (`g.server`, `g.host`: .gate.d/). The server is a user process on the server's host (no systemd,
+// no sudo); clients reach it over ssh through a forwarded unix socket; the server's host's executor is the server's
+// child, and the executors of `sshHosts` are started by the server over ssh (in this repository: bling, from uu, with a
+// key of its own that bling accepts only from uu's address and with `restrict`: no forwarding, no pty; the executor
+// needs neither, only stdin and stdout). `server attach HOST` joins a host's executor from a machine that reaches both,
+// for a host the server cannot reach itself (not one of sshHosts: two executors of one host would take each other's
+// place).
 //
-//   npm run gate -- server up             copy the server's code to uu and bling, start the server on uu unless it runs
+//   npm run gate -- server up             copy the gate and the deployment (deploy.json: the configuration's server and
+//                                         hosts) to every host, start the server unless it runs
 //   npm run gate -- server down           stop it (SIGTERM: it saves its state first)
 //   npm run gate -- server status         whether it runs, its log's last lines
-//   npm run gate -- server attach HOST    run HOST's executor and join it to the server, until stopped (a host the
-//                                         server does not start itself)
+//   npm run gate -- server attach HOST    run HOST's executor and join it to the server, until stopped
 //
-// What is where (HOST_ROOT is hosts.ts's root: ~/ctk-uu on uu, ~/ctk-arm64 on bling):
-//   HOST_ROOT/gated/app/          tools/gate, tools/gated and the root package.json: the server's and executors' code
-//   HOST_ROOT/gated/trees/<t>/    the trees clients uploaded (removed a day after their last job)
-//   HOST_ROOT/gated/jobs/<id>/    each job's directory: job.json, items, results.jsonl, log, end.json (removed 3 days
-//                                 after the server collected its end)
-//   uu: ~/ctk-uu/gated/gated.sock the socket; server.pid, server.log, server.lock beside it
-//   uu: ~/ctk-uu/gated/state/     scheduler.json (the scheduler's snapshot), lines/ (each job's item lines and end)
+// What is where (ROOT is a host's root, `g.host`; DIR the server's `dir`, its host's ROOT/gated):
+//   ROOT/gated/app/            the root package.json, the gate, and deploy.json: the server's and executors' code; they
+//                              read their hosts from deploy.json, never from a .gate.d/
+//   ROOT/gated/trees/<t>/      the trees clients uploaded (removed a day after their last job)
+//   ROOT/gated/jobs/<id>/      each job's directory: job.json, items, results.jsonl, log, end.json (removed 3 days after
+//                              the server collected its end)
+//   DIR/gated.sock             the socket (the configuration's `socket`, absolute); server.pid, server.log, server.lock
+//   DIR/state/                 scheduler.json (the scheduler's snapshot), lines/ (each job's item lines and end)
 //
-// A client's settings: CTK_GATED_SOCKET=PATH talks to a socket on this machine (on uu, or a test's server) instead
-// of forwarding uu's.
+// A client's settings: CTK_GATED_SOCKET=PATH talks to a socket on this machine (on the server's host, or a test's
+// server) instead of forwarding the server's.
 
 import { spawn, spawnSync } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { treeFiles } from '../cache.ts';
-import { HOSTS } from '../hosts.ts';
+import type { Config } from '../config.ts';
 import type { Host } from '../types.ts';
+import type { Deployment } from './hostd.ts';
+import { toolIn } from './catalogue.ts';
 import { TIMING } from './scheduler.ts';
 import type { RemoteHost } from './remote.ts';
-
-export const GATED = {
-  /** the host the server runs on */
-  server: 'uu',
-  /** the hosts it schedules on */
-  hosts: ['uu', 'bling'],
-  /** the hosts whose executors the server starts over ssh (the others but the server's own dial in: `server attach`) */
-  sshHosts: ['bling'],
-  /** the socket on the server's host, absolute (ssh's -L needs it so) */
-  remoteSocket: process.env['CTK_GATED_REMOTE_SOCKET'] ?? '/home/manuel/ctk-uu/gated/gated.sock',
-};
 
 export const SSH = ['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', '-o', 'ServerAliveInterval=30', '-o', 'ServerAliveCountMax=4'];
 
 /** a path under `~/` as ssh and rsync take it (relative to the home directory) */
 const remote = (p: string): string => (p.startsWith('~/') ? p.slice(2) : p);
 
-const host = (name: string): Host => {
-  const h = HOSTS[name];
-  if (!h?.ssh) throw new Error(`no remote host ${name} in tools/gate/hosts.ts (${Object.keys(HOSTS).filter(n => HOSTS[n]!.ssh).join(', ')})`);
+/** a path or a command word that may go into the one constant shell line of an ssh call */
+const SAFE = /^[\w~./@:,-]+$/;
+const safe = (s: string, what: string): string => {
+  if (!SAFE.test(s)) throw new Error(`${what} ${JSON.stringify(s)} has characters the gate will not put on an ssh command line`);
+  return s;
+};
+
+/** the deployment of a configuration: its server and the hosts it names */
+export function deployment(c: Pick<Config, 'server' | 'hosts' | 'fetches' | 'hash'>, tool: string): Deployment {
+  if (!c.server) throw new Error('the configuration declares no server (g.server in .gate.d/): gated has nowhere to run');
+  const names = [...new Set([c.server.host, ...c.server.hosts])];
+  return { schema: 'ctk-gate-deploy/1', server: c.server, hosts: Object.fromEntries(names.map(n => [n, c.hosts[n]!])), fetches: Object.keys(c.fetches), config: c.hash, tool };
+}
+
+const host = (d: Deployment, name: string): Host => {
+  const h = d.hosts[name];
+  if (!h?.ssh) throw new Error(`no remote host ${name} in the deployment (${Object.keys(d.hosts).join(', ')})`);
   return h;
 };
 
 /** the command that runs HOST's executor over ssh, from the server's host: its stdio is the executor's link */
-export function sshExecutor(name: string): string[] {
-  const h = host(name);
-  return [...SSH, h.ssh!, `cd ${remote(h.root)}/gated/app && exec ${h.node ?? 'node'} tools/gate/src/hostd.ts --name ${name}`];
+export function sshExecutor(d: Deployment, name: string): string[] {
+  const h = host(d, name);
+  return [...SSH, h.ssh!, `cd ${safe(remote(h.root), 'root')}/gated/app && exec ${safe(h.node ?? 'node', 'node')} ${safe(d.tool, 'path')}/src/hostd.ts --name ${safe(name, 'host')} --deploy deploy.json`];
 }
 
-/** the scheduler's view of hosts.ts's hosts */
-export function remoteHosts(names: string[]): RemoteHost[] {
+/** the scheduler's view of the deployment's hosts */
+export function remoteHosts(d: Deployment, names: string[]): RemoteHost[] {
   return names.map(n => {
-    const h = host(n);
+    const h = host(d, n);
     return {
       spec: {
         name: h.name,
         arch: h.arch,
         cores: h.cores.length,
-        // the spec data is fetched on a host when a job needs it
-        data: ['data:spec'],
-        ...(h.timing ? { exclusive: { [TIMING]: 1 } } : {}),
+        // the data a job fetches into its tree itself (the spec suite's) is everywhere
+        data: d.fetches.map(f => `data:${f}`),
+        ...(h.timing || h.exclusive ? { exclusive: { ...(h.timing ? { [TIMING]: 1 } : {}), ...h.exclusive } } : {}),
         ...(h.quietCores !== undefined ? { quietCores: h.quietCores } : {}),
       },
       cpus: h.cores,
@@ -86,13 +93,14 @@ export function remoteHosts(names: string[]): RemoteHost[] {
 
 // ---------------------------------------------------------------- reaching the server
 
-/** a socket on this machine that reaches the server: CTK_GATED_SOCKET, or uu's forwarded by ssh */
-export async function forward(): Promise<{ path: string; close(): void }> {
+/** a socket on this machine that reaches the server: CTK_GATED_SOCKET, or the server's forwarded by ssh */
+export async function forward(d: Deployment): Promise<{ path: string; close(): void }> {
   const direct = process.env['CTK_GATED_SOCKET'];
   if (direct) return { path: direct, close: () => {} };
-  const h = host(GATED.server);
+  const h = host(d, d.server.host);
+  const socket = process.env['CTK_GATED_REMOTE_SOCKET'] ?? d.server.socket;
   const path = join(tmpdir(), `ctk-gated-${process.pid}-${randomBytes(3).toString('hex')}.sock`);
-  const ssh: ChildProcess = spawn(SSH[0]!, [...SSH.slice(1), '-N', '-o', 'ExitOnForwardFailure=yes', '-o', 'StreamLocalBindUnlink=yes', '-L', `${path}:${GATED.remoteSocket}`, h.ssh!], { stdio: ['ignore', 'ignore', 'pipe'] });
+  const ssh: ChildProcess = spawn(SSH[0]!, [...SSH.slice(1), '-N', '-o', 'ExitOnForwardFailure=yes', '-o', 'StreamLocalBindUnlink=yes', '-L', `${path}:${socket}`, h.ssh!], { stdio: ['ignore', 'ignore', 'pipe'] });
   let err = '';
   ssh.stderr!.on('data', (d: Buffer) => (err += d.toString()));
   const close = () => {
@@ -114,11 +122,11 @@ export async function forward(): Promise<{ path: string; close(): void }> {
 
 /** copy the worktree's files (tracked and untracked, not ignored: the tree hash's files) to `<root>/gated/trees/<tree>/`
  * on each host, unless they are there; a file `.complete` marks a finished copy */
-export async function upload(repo: string, tree: string, names: string[], log: (l: string) => void): Promise<void> {
+export async function upload(d: Deployment, repo: string, tree: string, names: string[], log: (l: string) => void): Promise<void> {
   const files = treeFiles(repo);
   await Promise.all(
     names.map(async n => {
-      const h = host(n);
+      const h = host(d, n);
       const dir = `${remote(h.root)}/gated/trees/${tree}`;
       if (!/^[0-9a-f]+$/.test(tree)) throw new Error(`not a tree name: ${tree}`);
       const t = Date.now();
@@ -147,37 +155,52 @@ function run(argv: string[], input?: string): Promise<{ code: number | null; err
 
 // ---------------------------------------------------------------- the server
 
-const UU_DIR = '~/ctk-uu/gated';
-
-/** `server up|down|status|attach HOST`; returns the exit code */
-export async function serverCommand(args: string[], repo: string): Promise<number> {
+/** `server up|down|status|attach HOST`, for the repository's configuration; returns the exit code */
+export async function serverCommand(args: string[], config: Config): Promise<number> {
   const say = (l: string) => process.stderr.write(`${l}\n`);
-  const sv = host(GATED.server);
+  const tool = toolIn(config.root);
+  const d = deployment(config, tool);
+  const sv = host(d, d.server.host);
+  const dir = safe(remote(d.server.dir), 'the server\'s dir');
   const ssh = (cmd: string, timeout = 60_000) => spawnSync(SSH[0]!, [...SSH.slice(1), sv.ssh!, cmd], { encoding: 'utf8', timeout });
   const pid = () => {
-    const r = ssh(`p=$(cat ${UU_DIR}/server.pid 2>/dev/null) && kill -0 "$p" 2>/dev/null && echo "$p"`);
+    const r = ssh(`p=$(cat ${dir}/server.pid 2>/dev/null) && kill -0 "$p" 2>/dev/null && echo "$p"`);
     return r.stdout.trim() || null;
   };
   switch (args[0]) {
     case 'up': {
-      for (const n of GATED.hosts) {
-        const h = host(n);
-        const r = await run(['rsync', '-a', '--delete', '--mkpath', '--exclude=node_modules/', '--exclude=out/', '--include=/package.json', '--include=/tools/', '--include=/tools/gate/***', '--exclude=*', '-e', SSH.join(' '), `${repo}/`, `${h.ssh}:${remote(h.root)}/gated/app/`]);
-        if (r.code !== 0) throw new Error(`copying the server's code to ${n} failed: ${r.err.trim()}`);
-        say(`${n}: the code is in ${h.root}/gated/app`);
+      // the app: the root package.json and the gate's directory, then deploy.json (the server's and hosts' view of the
+      // configuration) beside them
+      const parts = tool.split('/');
+      const filter = [...parts.slice(0, -1).map((_, i) => `--include=/${parts.slice(0, i + 1).join('/')}/`), `--include=/${tool}/***`];
+      const tmp = mkdtempSync(join(tmpdir(), 'ctk-gate-deploy-'));
+      try {
+        writeFileSync(join(tmp, 'deploy.json'), `${JSON.stringify(d, null, 1)}\n`);
+        for (const n of [...new Set([d.server.host, ...d.server.hosts])]) {
+          const h = host(d, n);
+          const app = `${h.ssh}:${remote(h.root)}/gated/app/`;
+          const r = await run(['rsync', '-a', '--delete', '--mkpath', '--exclude=node_modules/', '--exclude=out/', '--exclude=/deploy.json', '--include=/package.json', ...filter, '--exclude=*', '-e', SSH.join(' '), `${config.root}/`, app]);
+          if (r.code !== 0) throw new Error(`copying the server's code to ${n} failed: ${r.err.trim()}`);
+          const c = await run(['rsync', '-a', '-e', SSH.join(' '), join(tmp, 'deploy.json'), app]);
+          if (c.code !== 0) throw new Error(`copying deploy.json to ${n} failed: ${c.err.trim()}`);
+          say(`${n}: the code and deploy.json (config ${d.config}) are in ${h.root}/gated/app`);
+        }
+      } finally {
+        rmSync(tmp, { recursive: true, force: true });
       }
       const running = pid();
       if (running) {
         say(`the server runs (pid ${running}); \`server down\` then \`server up\` to restart it with the new code`);
         return 0;
       }
-      // one constant command line: no data crosses ssh in a shell string
+      // one constant command line: no data crosses ssh in a shell string (the hosts are in deploy.json)
+      const env = sv.envFile ? `. ${safe(sv.envFile, 'env file')} && ` : '';
       const r = ssh(
-        `. ~/ctk-uu/env && cd ${UU_DIR}/app && (setsid nohup node tools/gate/src/server.ts --socket ${UU_DIR}/gated.sock --state ${UU_DIR}/state --hosts ${GATED.hosts.join(',')} --here ${GATED.server} --ssh-hosts ${GATED.sshHosts.join(',')} --lock ${UU_DIR}/server.lock --pidfile ${UU_DIR}/server.pid >> ${UU_DIR}/server.log 2>&1 < /dev/null &) && sleep 3 && tail -n 5 ${UU_DIR}/server.log`,
+        `${env}cd ${dir}/app && (setsid nohup ${safe(sv.node ?? 'node', 'node')} ${safe(tool, 'path')}/src/server.ts --socket ${safe(d.server.socket, 'socket')} --state ${dir}/state --deploy deploy.json --lock ${dir}/server.lock --pidfile ${dir}/server.pid >> ${dir}/server.log 2>&1 < /dev/null &) && sleep 3 && tail -n 5 ${dir}/server.log`,
       );
       say(r.stdout.trim() || r.stderr.trim());
       const p = pid();
-      say(p ? `the server runs on ${GATED.server} (pid ${p}); it starts the executors of ${GATED.sshHosts.join(', ')} over ssh` : 'the server did not start: see the log above');
+      say(p ? `the server runs on ${d.server.host} (pid ${p}); it starts the executors of ${d.server.sshHosts.join(', ') || 'no other host'} over ssh` : 'the server did not start: see the log above');
       return p ? 0 : 1;
     }
     case 'down': {
@@ -188,17 +211,17 @@ export async function serverCommand(args: string[], repo: string): Promise<numbe
       }
       ssh(`kill -TERM ${Number(p)}`);
       for (let i = 0; i < 20 && pid(); i++) await new Promise(r => setTimeout(r, 500));
-      say(pid() ? `pid ${p} is still running` : `stopped the server (pid ${p}); its state is in ${UU_DIR}/state`);
+      say(pid() ? `pid ${p} is still running` : `stopped the server (pid ${p}); its state is in ${d.server.dir}/state`);
       return 0;
     }
     case 'status': {
       const p = pid();
-      const r = ssh(`tail -n 15 ${UU_DIR}/server.log 2>/dev/null`);
-      say(`${p ? `the server runs on ${GATED.server} (pid ${p})` : 'the server is not running'}\n${r.stdout.trimEnd()}`);
+      const r = ssh(`tail -n 15 ${dir}/server.log 2>/dev/null`);
+      say(`${p ? `the server runs on ${d.server.host} (pid ${p})` : 'the server is not running'}\n${r.stdout.trimEnd()}`);
       return p ? 0 : 1;
     }
     case 'attach':
-      return attach(args[1] ?? '');
+      return attach(d, args[1] ?? '');
     default:
       say('server up | down | status | attach HOST');
       return 2;
@@ -206,14 +229,14 @@ export async function serverCommand(args: string[], repo: string): Promise<numbe
 }
 
 /** run HOST's executor over ssh and join its stdio to the server's socket, until either ends */
-export async function attach(name: string): Promise<number> {
-  const h = host(name);
-  const fwd = await forward();
+export async function attach(d: Deployment, name: string): Promise<number> {
+  host(d, name);
+  if (d.server.sshHosts.includes(name)) throw new Error(`the server starts ${name}'s executor itself (sshHosts): a second one would take its place`);
+  const fwd = await forward(d);
   const sock = connect(fwd.path);
   await new Promise<void>((ok, fail) => sock.once('connect', ok).once('error', fail));
   sock.write(`${JSON.stringify({ op: 'host', name })}\n`);
-  if (GATED.sshHosts.includes(name)) throw new Error(`the server starts ${name}'s executor itself (GATED.sshHosts): a second one would take its place`);
-  const [cmd, ...rest] = sshExecutor(name);
+  const [cmd, ...rest] = sshExecutor(d, name);
   const child = spawn(cmd!, rest, { stdio: ['pipe', 'pipe', 'inherit'] });
   child.stdout!.pipe(sock);
   sock.pipe(child.stdin!);

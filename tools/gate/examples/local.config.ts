@@ -1,5 +1,5 @@
 // local.config.ts — a configuration for `node src/server.ts`: this machine as the only host, and a stand-in runner.
-// In the repository, `command` would return a suite's argv from tools/gate/suites.ts with the job's items.
+// In the repository, `command` would return a suite's argv from the repository's configuration (.gate.d/) with the job's items.
 
 import { fileURLToPath } from 'node:url';
 import type { LocalOptions } from '../src/local.ts';

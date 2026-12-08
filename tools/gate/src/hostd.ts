@@ -3,9 +3,13 @@
 // stdio is joined to the server's socket: the server starts it over ssh (server.ts --ssh-hosts; bling from uu, with a
 // key of its own), or `npm run gate -- server attach HOST` joins it from a machine that reaches both (deploy.ts).
 //
-//   node tools/gated/src/hostd.ts --name HOST [--root DIR]      HOST as in tools/gate/hosts.ts
+//   node <gate>/src/hostd.ts --name HOST [--deploy FILE] [--root DIR]
 //
-// Each job is one `node TREE/tools/gate/agent.ts --job DIR` (tools/gate/job.ts), started detached (a session of its
+// HOST is one of the hosts of FILE (default deploy.json in the current directory): what `server up` wrote beside the
+// server's code from the client's configuration (deploy.ts), never a .gate.d/ of its own.
+//
+// Each job is one `node TREE/<gate>/agent.ts --job DIR` (job.ts; <gate> is where the gate is in the tree, the job's
+// `run.tool`: the tree's own job code), started detached (a session of its
 // own, setsid) in its own directory <root>/gated/jobs/<id>/, so it outlives this process and its connection. hostd
 // follows the job's results file and streams each finished item's line as it is written, then the job's end. It
 // stops a job by signalling the job's process group (SIGTERM, SIGKILL after 10 s, then the runner groups the job
@@ -20,7 +24,7 @@
 //   {"op":"start","job":{…}}      start a job                     {"ev":"hello","name","arch","pid","nproc","jobs":[{id,state}],"toolchain"}
 //   {"op":"kill","id"}            stop it                         {"ev":"item","id","line"}       a finished item (ctk-records/2)
 //   {"op":"forget","id"}          its end was received            {"ev":"end","id","end"}         job.ts's end.json
-//   {"op":"list","re","tree","suites"}  the suites' items          {"ev":"listed","re","items","errors"}
+//   {"op":"list","re","tree","tool","suites"}  the suites' items   {"ev":"listed","re","items","errors"}
 //   {"op":"has","re","paths"}     which data paths exist           {"ev":"has","re","present"}
 //   {"op":"trees","re","trees"}   which trees are here             {"ev":"trees","re","present"}
 //   {"op":"sample"}               the load now                     {"ev":"load","load","nproc","at"}  also every 10 s
@@ -32,8 +36,28 @@ import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { toolchain } from '../agent.ts';
-import { HOSTS } from '../hosts.ts';
-import type { Host } from '../types.ts';
+import type { Host, ServerConfig, Suite } from '../types.ts';
+import type { JobRun } from './types.ts';
+
+/** what `server up` writes beside the server's code (deploy.ts): the hosts and the server from the client's
+ * configuration */
+export interface Deployment {
+  schema: 'ctk-gate-deploy/1';
+  server: ServerConfig;
+  hosts: Record<string, Host>;
+  /** the data jobs fetch into their tree themselves (the configuration's fetches): every host has it */
+  fetches: string[];
+  /** the configuration it came from */
+  config: string;
+  /** where the gate is in the app (as in the repository: `tools/gate`) */
+  tool: string;
+}
+
+export function readDeploy(file: string): Deployment {
+  const d = JSON.parse(readFileSync(file, 'utf8')) as Deployment;
+  if (d.schema !== 'ctk-gate-deploy/1') throw new Error(`${file}: not a ctk-gate-deploy/1 (npm run gate -- server up writes it)`);
+  return d;
+}
 
 const expand = (p: string): string => (p === '~' ? homedir() : p.startsWith('~/') ? join(homedir(), p.slice(2)) : p);
 
@@ -41,6 +65,8 @@ const expand = (p: string): string => (p === '~' ? homedir() : p.startsWith('~/'
 export interface StartJob {
   id: string;
   tree: string;
+  /** the gate in the tree, the suite as the client's configuration resolved it */
+  run: JobRun;
   suite?: string;
   argv?: string[];
   items: string[];
@@ -74,9 +100,12 @@ export class Hostd {
   private tracked = new Map<string, Tracked>();
   private out: (o: object) => void;
   private timers: NodeJS.Timeout[] = [];
+  /** trees that are directories of their own (a local run's worktree), not uploads */
+  private trees: Record<string, string>;
 
-  constructor(host: Host, out: (o: object) => void, o: { root?: string; node?: string } = {}) {
+  constructor(host: Host, out: (o: object) => void, o: { root?: string; node?: string; trees?: Record<string, string> } = {}) {
     this.host = host;
+    this.trees = o.trees ?? {};
     this.root = expand(o.root ?? host.root);
     this.jobsDir = join(this.root, 'gated', 'jobs');
     this.treesDir = join(this.root, 'gated', 'trees');
@@ -127,7 +156,7 @@ export class Hostd {
           return;
         }
         case 'list':
-          return this.list(m['re'] as number, String(m['tree']), m['suites'] as string[]);
+          return this.list(m['re'] as number, String(m['tree']), String(m['tool']), m['suites'] as Suite[]);
         case 'has': {
           const tp = expand(this.host.thirdParty ?? join(this.root, '_third_party'));
           return this.out({ ev: 'has', re: m['re'], present: (m['paths'] as string[]).filter(p => !p.includes('..') && existsSync(join(tp, p))) });
@@ -145,8 +174,14 @@ export class Hostd {
   }
 
   private treePath(tree: string): string {
+    if (this.trees[tree]) return this.trees[tree];
     if (!/^[0-9a-f]+$/.test(tree)) throw new Error(`not a tree name: ${tree}`);
     return join(this.treesDir, tree);
+  }
+
+  /** an upload is complete when it says so; a tree of its own (a worktree) always is */
+  private complete(tree: string, path: string): boolean {
+    return !!this.trees[tree] || existsSync(join(path, '.complete'));
   }
 
   startJob(j: StartJob): void {
@@ -158,13 +193,14 @@ export class Hostd {
       writeFileSync(join(dir, 'end.json'), JSON.stringify({ exit: null, signal: null, timedOut: false, ms: 0, infra }));
       this.tracked.set(j.id, { id: j.id, dir, offset: 0, rest: '', ended: false });
     };
-    if (!existsSync(join(tree, '.complete')) || !existsSync(join(tree, 'tools/gate/job.ts'))) return end(`the tree ${j.tree} is not on ${this.host.name}${existsSync(tree) ? ' (incomplete, or from before gated jobs)' : ''}`);
+    if (!j.run || !/^[\w./-]*$/.test(j.run.tool) || j.run.tool.split('/').includes('..')) return end(`the job does not say where the gate is in its tree (run.tool)`);
+    if (!this.complete(j.tree, tree) || !existsSync(join(tree, j.run.tool, 'job.ts'))) return end(`the tree ${j.tree} is not on ${this.host.name}${existsSync(tree) ? ` (incomplete, or without ${j.run.tool}/job.ts)` : ''}`);
     const now = new Date();
-    utimesSync(join(tree, '.complete'), now, now); // in use: not pruned
+    if (!this.trees[j.tree]) utimesSync(join(tree, '.complete'), now, now); // in use: not pruned
     writeFileSync(join(dir, 'job.json'), JSON.stringify({ schema: 'ctk-gated-job/1', ...j, host: this.host.name, arch: this.host.arch, tree, root: this.root, env: this.host.env }));
     const log = openSync(join(dir, 'agent.log'), 'a');
     // detached: a session of its own (setsid), so it outlives this process and the connection
-    const child = spawn(this.node, [join(tree, 'tools/gate/agent.ts'), '--job', dir], { cwd: tree, detached: true, stdio: ['ignore', log, log] });
+    const child = spawn(this.node, [join(tree, j.run.tool, 'agent.ts'), '--job', dir], { cwd: tree, detached: true, stdio: ['ignore', log, log] });
     closeSync(log);
     child.on('error', e => end(`${this.node}: ${e.message}`));
     child.unref();
@@ -256,21 +292,23 @@ export class Hostd {
     this.out({ ev: 'load', load, nproc: cpus().length, at: Date.now() });
   }
 
-  private list(re: number, tree: string, suites: string[]): void {
+  private list(re: number, tree: string, tool: string, suites: Suite[]): void {
     const path = this.treePath(tree);
-    if (!existsSync(join(path, '.complete'))) return this.out({ ev: 'listed', re, items: {}, errors: Object.fromEntries(suites.map(s => [s, `the tree ${tree} is not on ${this.host.name}`])) });
-    const child = spawn(this.node, [join(path, 'tools/gate/agent.ts'), '--list'], { cwd: path, stdio: ['pipe', 'pipe', 'pipe'] });
+    const fail = (why: string) => this.out({ ev: 'listed', re, items: {}, errors: Object.fromEntries(suites.map(s => [s.name, why])) });
+    if (!/^[\w./-]*$/.test(tool) || tool.split('/').includes('..')) return fail(`not a path in the tree: ${tool}`);
+    if (!this.complete(tree, path)) return fail(`the tree ${tree} is not on ${this.host.name}`);
+    const child = spawn(this.node, [join(path, tool, 'agent.ts'), '--list'], { cwd: path, stdio: ['pipe', 'pipe', 'pipe'] });
     let out = '';
     let err = '';
     child.stdout.on('data', (d: Buffer) => (out += d.toString()));
     child.stderr.on('data', (d: Buffer) => (err = (err + d.toString()).slice(-2000)));
-    child.on('error', e => this.out({ ev: 'listed', re, items: {}, errors: Object.fromEntries(suites.map(s => [s, e.message])) }));
+    child.on('error', e => fail(e.message));
     child.on('close', code => {
       try {
         const r = JSON.parse(out.trim().split('\n').pop() ?? '') as { items: unknown; errors: unknown };
         this.out({ ev: 'listed', re, items: r.items, errors: r.errors });
       } catch {
-        this.out({ ev: 'listed', re, items: {}, errors: Object.fromEntries(suites.map(s => [s, `the lister exited ${code}: ${err.trim().split('\n').pop() ?? ''}`])) });
+        fail(`the lister exited ${code}: ${err.trim().split('\n').pop() ?? ''}`);
       }
     });
     child.stdin.end(JSON.stringify({ tree: path, root: this.root, env: this.host.env, suites, log: join(this.root, 'gated', 'list-npm-ci.log') }));
@@ -350,8 +388,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     return i >= 0 ? process.argv[i + 1] : undefined;
   };
   const name = arg('--name');
-  const host = name ? HOSTS[name] : undefined;
-  if (!host) throw new Error(`--name HOST: one of ${Object.keys(HOSTS).join(', ')}`);
+  const hosts = readDeploy(arg('--deploy') ?? 'deploy.json').hosts;
+  const host = name ? hosts[name] : undefined;
+  if (!host) throw new Error(`--name HOST: one of ${Object.keys(hosts).join(', ')}`);
   const d = new Hostd(host, o => process.stdout.write(`${JSON.stringify(o)}\n`), { ...(arg('--root') ? { root: arg('--root')! } : {}) });
   createInterface({ input: process.stdin })
     .on('line', line => {

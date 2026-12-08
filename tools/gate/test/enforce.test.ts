@@ -11,7 +11,7 @@ import test, { after } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { haveStrace, missedPaths, outsideReads, readTraces } from '../enforce.ts';
 import { fingerprint, globRe, HARNESS_FILES, matcher, resolve } from '../inputs.ts';
-import { SUITES } from '../suites.ts';
+import { resolveOpts, SUITES } from './repo.ts';
 
 const tmp = mkdtempSync(join(tmpdir(), 'ctk-gate-enforce-'));
 after(() => { if (!process.env.KEEP) rmSync(tmp, { recursive: true, force: true }); });
@@ -30,36 +30,42 @@ test('declarations: every suite resolves; its own workspace and the root files a
     { dir: 'apps/c', name: 'c', deps: ['@go-go-golems/compiler-toolkit'] },
   ];
   for (const s of SUITES) {
-    const r = resolve(s, ws);
+    const r = resolve(s, ws, resolveOpts);
     assert.ok(r.globs.includes('package-lock.json') && r.tools.includes('node'), s.name);
     assert.ok(!r.globs.some(g => g.startsWith('ttmp')), s.name);
     if (s.inputs?.unenforced) assert.ok(s.inputs.unenforced.length > 20, `${s.name}: why it cannot be enforced`);
   }
-  const zlib = resolve(SUITES.find(s => s.name === 'realworld/zlib/native')!, ws);
+  const zlib = resolve(SUITES.find(s => s.name === 'realworld/zlib/native')!, ws, resolveOpts);
+  const T = { tool: 'tools/gate' };
   const files = ['apps/c/src/a.ts', 'apps/c/realworld/zlib/manifest.json', 'apps/c/realworld/lua/manifest.json', 'apps/c/test/a.test.ts', 'packages/toolkit/src/x.ts', 'packages/toolkit/test/x.test.ts', 'ttmp/x/a.md'];
   const index = new Map(files.map(f => [f, `id-${f}`]));
-  const reads = files.filter(f => fingerprint({ ...zlib, globs: zlib.globs }, new Map([[f, 'a']]), {}, null) !== fingerprint(zlib, new Map([[f, 'b']]), {}, null));
+  const reads = files.filter(f => fingerprint({ ...zlib, globs: zlib.globs }, new Map([[f, 'a']]), {}, null, T) !== fingerprint(zlib, new Map([[f, 'b']]), {}, null, T));
   assert.deepEqual(reads, ['apps/c/src/a.ts', 'apps/c/realworld/zlib/manifest.json', 'packages/toolkit/src/x.ts']);
   // a known toolchain and pinned data make a fingerprint comparable; without either it ends in `?`
   const pins = Object.fromEntries(zlib.data.map(d => [d, 'sha']));
   const tc = { node: 'v24', cc: 'cc 13', clang: 'clang 18' };
-  assert.match(fingerprint(zlib, index, pins, tc), /^[0-9a-f]{16}$/);
-  assert.match(fingerprint(zlib, index, {}, tc), /\?$/);
-  assert.match(fingerprint(zlib, index, pins, null), /\?$/);
+  assert.match(fingerprint(zlib, index, pins, tc, T), /^[0-9a-f]{16}$/);
+  assert.match(fingerprint(zlib, index, {}, tc, T), /\?$/);
+  assert.match(fingerprint(zlib, index, pins, null, T), /\?$/);
   // a version only the suite does not declare leaves its fingerprint alone; one it declares changes it
-  assert.equal(fingerprint(zlib, index, pins, { ...tc, gcc: 'gcc 12' }), fingerprint(zlib, index, pins, { ...tc, gcc: 'gcc 13' }));
-  assert.notEqual(fingerprint(zlib, index, pins, tc), fingerprint(zlib, index, pins, { ...tc, clang: 'clang 19' }));
-  // how it runs is part of it: its definition (not its expectations) and the harness (tools/gate's code but the suite
-  // table and the events)
+  assert.equal(fingerprint(zlib, index, pins, { ...tc, gcc: 'gcc 12' }, T), fingerprint(zlib, index, pins, { ...tc, gcc: 'gcc 13' }, T));
+  assert.notEqual(fingerprint(zlib, index, pins, tc, T), fingerprint(zlib, index, pins, { ...tc, clang: 'clang 19' }, T));
+  // how it runs is part of it: its definition (not its expectations), the harness (the gate's job code where the gate
+  // is in the tree: not its planner, its server, its tests), and what the caller adds
   const def = SUITES.find(s => s.name === 'realworld/zlib/native')!;
-  const fp = (s: typeof def, idx = index) => fingerprint(resolve(s, ws), idx, pins, tc);
+  const fp = (s: typeof def, idx = index, o: { tool: string; extra?: string[] } = T) => fingerprint(resolve(s, ws, resolveOpts), idx, pins, tc, o);
   assert.notEqual(fp(def), fp({ ...def, argv: [...def.argv, '--opt'] }));
   assert.equal(fp(def), fp({ ...def, expect: {}, minutes: 99, tiers: [] }));
   assert.notEqual(fp(def), fp(def, new Map([...index, ['tools/gate/job.ts', 'a']])));
-  assert.equal(fp(def), fp(def, new Map([...index, ['tools/gate/suites.ts', 'a'], ['tools/gate/events.ts', 'b'], ['tools/gate/refs.ts', 'c'], ['tools/gate/test/x.test.ts', 'd']])));
+  assert.equal(fp(def), fp(def, new Map([...index, ['tools/gate/src/plan.ts', 'a'], ['tools/gate/config.ts', 'b'], ['tools/gate/refs.ts', 'c'], ['tools/gate/test/x.test.ts', 'd']])));
+  // the harness is where the gate is: elsewhere in a tree, its files there count, and those under tools/gate do not
+  assert.equal(fp(def, new Map([...index, ['vendor/gate/job.ts', 'a']]), T), fp(def));
+  assert.notEqual(fp(def, new Map([...index, ['vendor/gate/job.ts', 'a']]), { tool: 'vendor/gate' }), fp(def, new Map([...index, ['vendor/gate/job.ts', 'b']]), { tool: 'vendor/gate' }));
+  // the caller's lines (the hosts' environment, a worktree's .local files) are part of it
+  assert.notEqual(fp(def, index, { ...T, extra: ['local abc'] }), fp(def));
 });
 
-test('the harness in the fingerprint is what a job runs: the import closure of agent.ts and job.ts, the reporter, hosts.ts', () => {
+test('the harness in the fingerprint is what a job runs: the import closure of agent.ts and job.ts, and the reporter', () => {
   const dir = join(dirname(fileURLToPath(import.meta.url)), '..');
   const seen = new Set<string>();
   const todo = ['agent.ts', 'job.ts'];
@@ -68,8 +74,7 @@ test('the harness in the fingerprint is what a job runs: the import closure of a
     seen.add(f);
     for (const m of readFileSync(join(dir, f), 'utf8').matchAll(/(?:from|import\()\s*'\.\/([\w.-]+\.ts)'/g)) todo.push(m[1]!);
   }
-  seen.delete('suites.ts'); // each suite's definition stands for it
-  const want = [...seen, 'reporter.ts', 'hosts.ts'].map(f => `tools/gate/${f}`).sort();
+  const want = [...seen, 'reporter.ts'].sort();
   assert.deepEqual([...HARNESS_FILES].sort(), want);
 });
 

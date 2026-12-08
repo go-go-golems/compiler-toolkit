@@ -62,15 +62,15 @@ export function treeFiles(repo: string): string[] {
     });
 }
 
-/** the files of a git tree (`treeInfo().hash`, or a commit's tree) and their object ids, ticket folders left out (no
- * suite reads them, refs.ts): what a fingerprint hashes (inputs.ts) */
-export function treeIndex(repo: string, tree: string): Map<string, string> {
+/** the files of a git tree (`treeInfo().hash`, or a commit's tree) and their object ids, the configuration's inert
+ * directories left out (no suite reads them, refs.ts): what a fingerprint hashes (inputs.ts) */
+export function treeIndex(repo: string, tree: string, inert: string[] = []): Map<string, string> {
   const out = new Map<string, string>();
   for (const e of git(repo, ['ls-tree', '-r', '-z', '--full-tree', tree]).split('\0')) {
     if (!e) continue;
     const tab = e.indexOf('\t');
     const path = e.slice(tab + 1);
-    if (!path.startsWith('ttmp/')) out.set(path, e.slice(e.lastIndexOf(' ', tab) + 1, tab));
+    if (!inert.some(d => path.startsWith(d))) out.set(path, e.slice(e.lastIndexOf(' ', tab) + 1, tab));
   }
   return out;
 }

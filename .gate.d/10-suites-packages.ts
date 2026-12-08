@@ -1,0 +1,123 @@
+// 10-suites-packages.ts — each workspace's own tests and type-check, and the rule that keeps ticket folders inert.
+//
+// A suite is data: a command (an argv array and a directory), how it reports, the architectures it is checked on, the
+// cores it keeps busy and its expected minutes, its timeout, the workspaces whose code it runs, the data it reads, and
+// its expectations: per record key, the minimum that must pass (by architecture where they differ). Raise a count when
+// a change makes more pass; a lower count is a regression to explain in the commit that lowers it. What a suite reads
+// is declared (tools/gate's README, "Declared inputs"): its workspaces, the parts of them it reads (`inputs.own`), other
+// paths (`inputs.paths`), its data and its toolchains; selection follows the declarations, and every job of gated runs
+// enforced: a job that reads a file of the tree outside them fails, naming it.
+
+import type { Arch, Expectation, GateConfig, InputDecl } from '@go-go-golems/ctk-gate';
+import { ALL, at, byArch, COMPILER_RT, GATE_READS, NATIVE_TOOLS, NODE, WASI_LIBC, WORKSPACE_PACKAGES } from './lib.ts';
+
+interface TestSpec {
+  ws: string;
+  expect: Record<string, Expectation>;
+  arch?: Arch[];
+  jobs?: number;
+  minutes?: number;
+  data?: string[];
+  /** beyond the workspace, what it depends on and the root files (inputs.ts) */
+  inputs?: InputDecl;
+  /** what its type-check reads beyond the workspace's sources, when that differs (tsc reads modules, not data) */
+  typecheck?: InputDecl;
+}
+
+/** each workspace's own `npm test` (its type-check, then its tests in the checks modes its script runs), with
+ * reporter.ts counting pass, fail and skip per `node --test` run: records `checks-off` and `checks-on`. npm itself
+ * reads every workspace's package.json for the workspace list: every suite run through npm declares `npm` */
+const TESTS: TestSpec[] = [
+  { ws: 'packages/toolkit', expect: { 'checks-off': at(51), 'checks-on': at(51) } },
+  // CTK-015 phase 4a: the optimizer's tests (opt.test.ts) are here; phase 4b added 10, CTK-018 one
+  { ws: 'packages/mid', expect: { 'checks-off': at(55), 'checks-on': at(55) } },
+  { ws: 'packages/rv32', expect: { 'checks-off': at(43) } },
+  // CTK-021: the backends of mid, out of apps/wasm; their tests that need no Wasm front end came with them
+  // (rv32-riscv.test.ts's 6, a64.test.ts's 4 immediate tests)
+  { ws: 'packages/backend', expect: { 'checks-off': at(12), 'checks-on': at(12) }, inputs: { tools: NATIVE_TOOLS } },
+  // CTK-015 phase 3 removed rules.test.ts (75 tests of the tree passes' rewrite rules) with the tree passes; their
+  // successors on mid are tested in packages/mid
+  // CTK-018: wasi-libc (tests of the archive, GNU C, the hosts with wasi-libc; the realworld test's reference); PR #16's
+  // review (the compiler runs without node); CTK-019: Doom's SDL2 host (skipped without SDL2) and its V8 test; CTK-015 phase 4b: 2;
+  // CTK-023: 3 (a function-like -D; manifest patches; a resumable decoder through the structurizer, natively)
+  { ws: 'apps/c', expect: { 'checks-off': at(218), 'checks-on': at(218) }, jobs: 4, minutes: 3, data: [WASI_LIBC, COMPILER_RT], inputs: { tools: NATIVE_TOOLS } },
+  { ws: 'apps/query', expect: { 'checks-off': at(36), 'checks-on': at(4) } },
+  { ws: 'apps/tensor', expect: { 'checks-on': at(31) }, minutes: 0.5 },
+  { ws: 'apps/typed', expect: { 'checks-off': at(35) } },
+  // CTK-022: gb-riscv32 as apps/gb, in TypeScript since GBRV-013 (the compiler on a synthetic program, liveness, the
+  // checked inputs, the image writer and C loader); its typecheck/ suite is tsc
+  { ws: 'apps/gb', expect: { 'checks-off': at(13), 'checks-on': at(13) }, inputs: { tools: NATIVE_TOOLS } },
+  // AArch64 runs two more native tests than x86-64 does (the a64 backend's own, which need an AArch64 machine);
+  // CTK-015 phase 4b added 5 (layout.test.ts); CTK-021 moved 10 to packages/backend
+  { ws: 'apps/wasm', expect: { 'checks-off': byArch({ x64: 250, arm64: 252 }), 'checks-on': byArch({ x64: 250, arm64: 252 }) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 1, inputs: { tools: NATIVE_TOOLS } },
+  // CTK-026: the compiler workbench's shell (projects, the diff, the page's blobs and policy, the worker protocol) and
+  // ctk-c's workbench (tracing changes no output on any target, the browser's C library, the page's build); the page's
+  // build reads SQLite's and Doom's sources from the third-party cache
+  { ws: 'packages/workbench', expect: { 'checks-off': at(10), 'checks-on': at(10) } },
+  { ws: 'apps/workbench', expect: { 'checks-off': at(16), 'checks-on': at(16) }, minutes: 6, data: [WASI_LIBC, 'sqlite-3.54.1', 'doom-e257a09-freedoom-0.13.0'], inputs: { tools: NATIVE_TOOLS } },
+  { ws: 'tools/bench', expect: { 'checks-off': at(4) }, inputs: { tools: NATIVE_TOOLS } },
+  // tools/gate: the gate and gated, the scheduler (one workspace since CTK-029 phase 7): the gate's units (refs.ts,
+  // roots.ts, enforce.ts, declared selection), the configuration and its loader, the scheduler's core, the simulated
+  // cluster's scenarios on the catalogue, the real-process and socket tests, a toy repository end to end, and the
+  // planner on the pull requests of 2026-12-07 with this repository's .gate.d/. Before the merge: tools/gate 44 and
+  // tools/gated 97 in an enforced run (the enforced tests skip there: strace does not nest)
+  { ws: 'tools/gate', expect: { 'checks-off': at(141) }, minutes: 1, inputs: { paths: ['.gate.d/**', ...GATE_READS, ...WORKSPACE_PACKAGES] }, typecheck: {} },
+];
+
+export default (g: GateConfig) => {
+  // each workspace's own `npm test` (its type-check, then its tests in the checks modes its script runs), with the
+  // gate's reporter counting pass, fail and skip per `node --test` run: records `checks-off` and `checks-on`. npm
+  // itself reads every workspace's package.json for the workspace list: every suite run through npm declares `npm`
+  for (const t of TESTS)
+    g.suite({
+      name: `test/${t.ws}`,
+      what: `npm test in ${t.ws}`,
+      cwd: t.ws,
+      argv: ['npm', 'test'],
+      report: 'node-test',
+      arch: t.arch ?? ['x64'],
+      jobs: t.jobs ?? 2,
+      minutes: t.minutes ?? 0.3,
+      timeout: 20,
+      workspaces: [t.ws],
+      ...(t.data ? { data: t.data } : {}),
+      inputs: { ...t.inputs, npm: true },
+      expect: t.expect,
+      tiers: ['quick', ...ALL],
+    });
+  // the type-check of a workspace a change reaches (its tests run only when it changed itself: they type-check first)
+  for (const t of TESTS)
+    g.suite({
+      name: `typecheck/${t.ws}`,
+      what: `npm run check in ${t.ws}`,
+      cwd: t.ws,
+      argv: ['npm', 'run', 'check'],
+      report: 'exit',
+      arch: ['x64'],
+      jobs: 1,
+      minutes: 0.2,
+      timeout: 10,
+      workspaces: [t.ws],
+      // its sources and configuration, not its documents
+      inputs: { ...(t.typecheck ?? t.inputs), own: ['**', '!**/*.md'], npm: true },
+      expect: { ok: at(1) },
+      tiers: ['quick'],
+    });
+  // the rule that makes ticket folders inert (02-data.ts, g.inert): no workspace's code names a path under ttmp/. It
+  // reads every workspace's code, so a change to any selects it (a tenth of a minute)
+  g.suite({
+    name: 'check/ticket-references',
+    what: "no workspace's code names a path under ttmp/ (so a change there selects nothing)",
+    cwd: '.',
+    argv: [...NODE, 'tools/gate/refs.ts', '--inert', 'ttmp/'],
+    report: 'exit',
+    arch: ['x64'],
+    jobs: 1,
+    minutes: 0.1,
+    timeout: 5,
+    workspaces: TESTS.map(t => t.ws),
+    inputs: { own: ['**', '!**/*.md'], paths: GATE_READS },
+    expect: { ok: at(1) },
+    tiers: ['quick', 'affected', 'full'],
+  });
+};

@@ -14,7 +14,7 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test, { after } from 'node:test';
@@ -205,6 +205,42 @@ test('toy: a suite that runs only on request runs when --suites names it exactly
   assert.deepEqual(planned([]), []);
   assert.deepEqual(planned(['--suites', 'test/*']), []);
   assert.deepEqual(planned(['--suites', 'test/b']), ['test/b']);
+});
+
+const FUZZ = `// fuzz.mjs — the toy's campaign runner: each GATED_ITEMS seed, one line per seed in GATED_RESULTS
+import { appendFileSync, readFileSync } from 'node:fs';
+const seeds = readFileSync(process.env.GATED_ITEMS, 'utf8').split('\\n').filter(Boolean);
+for (const item of seeds) appendFileSync(process.env.GATED_RESULTS, JSON.stringify({ schema: 'ctk-records/2', item, key: 'seed', outcome: 'pass', ms: 1 }) + '\\n');
+`;
+
+test('toy: a campaign with a runner (g.campaign argv) is submitted at pr and runs its seeds, by the job contract', { timeout: 240_000 }, () => {
+  const repo = toy('campaign');
+  writeFileSync(join(repo, 'a/fuzz.mjs'), FUZZ);
+  git(repo, 'add', '-A');
+  git(repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'fuzz');
+  // a changed .gate.d/ script reaches what it declares: the campaign, at pr
+  writeFileSync(
+    join(repo, '.gate.d/95-fuzz.ts'),
+    `import type { GateConfig } from '@go-go-golems/ctk-gate';
+import { ARCH } from './lib.ts';
+export default (g: GateConfig) => {
+  g.campaign({ name: 'fuzz', what: 'the toy fuzzer', arch: [ARCH], jobs: 1, minutes: 0.05, timeout: 2, items: { prefix: 'seed', count: 100 }, workspaces: ['a'], argv: ['node', 'a/fuzz.mjs'], maxItems: 2 });
+  g.event.replace('pr', p => ({ ...p, campaigns: 'once', campaignItems: 5 }));
+};
+`,
+  );
+  const p = gate(repo, ['plan', 'pr', '--base', 'main', '--json']);
+  assert.equal(p.status, 0, p.stderr);
+  const fuzz = (JSON.parse(p.stdout) as RequestSpec[]).find(q => q.event === 'campaign')!.demands[0]!;
+  assert.deepEqual([fuzz.family, fuzz.items.length, fuzz.params], ['fuzz', 5, { argv: JSON.stringify(['node', 'a/fuzz.mjs']), runner: 'items' }]);
+  const r = gate(repo, ['pr', '--here', '--base', 'main', '--suites', 'fuzz']);
+  assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
+  assert.doesNotMatch(r.stderr, /no runner/);
+  // five seeds in jobs of at most two, every one with its own line
+  assert.match(r.stdout, /^PASS +campaign work\/fuzz .*: 5 items, 5 run/m);
+  const jobs = join(tmp, 'campaign-host', 'gated', 'jobs');
+  const runs = readdirSync(jobs).map(j => JSON.parse(readFileSync(join(jobs, j, 'job.json'), 'utf8')) as { argv?: string[]; coarse: boolean; items: string[] });
+  assert.ok(runs.length >= 3 && runs.every(j => !j.coarse && j.argv?.join(' ') === 'node a/fuzz.mjs' && j.items.length <= 2), JSON.stringify(runs));
 });
 
 test('toy: link and unlink a ticket\'s script; .local changes what runs and the fingerprints, pr refuses it', () => {

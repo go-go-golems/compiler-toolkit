@@ -264,6 +264,9 @@ export class Catalogue {
       // the event's preemptibility applies once there is more than one
       ...(f.suite?.list && !f.itemized && !o.items ? { itemize: true, ...(o.preemptible && splittable ? { preemptibleListed: true } : {}) } : {}),
       ...(f.memoryHeavy ? { memoryHeavy: true } : {}),
+      // a campaign's runner (g.campaign's argv), run in the tree's root on its items by the job contract (GATED_ITEMS
+      // in, a line per item in GATED_RESULTS); without one it is planned, not submitted (cli.ts)
+      ...(f.campaign?.argv ? { params: { argv: JSON.stringify(f.campaign.argv), runner: 'items' } } : {}),
       ...(run ? { run } : {}),
     };
   }

@@ -343,7 +343,8 @@ export class Remote {
     const got = h.cores.take(Math.max(1, j.width ?? j.cores));
     this.cpusOf.set(j.id, got.ids);
     const argv = j.params?.['argv'] ? (JSON.parse(j.params['argv']) as string[]) : undefined;
-    const coarse = !!argv || !j.suite || (j.items.length === 1 && j.items[0] === j.suite);
+    // a command runs whole (a timed run), unless it is a runner of the job contract (a campaign's: `runner: items`)
+    const coarse = argv ? j.params?.['runner'] !== 'items' : !j.suite || (j.items.length === 1 && j.items[0] === j.suite);
     h.link.send({ op: 'start', job: { id: this.hostId(j), tree: j.tree, run: j.run, ...(j.suite && !argv ? { suite: j.suite } : {}), ...(argv ? { argv } : {}), items: j.items, coarse, cpus: got.cpus, timeoutMs: j.timeoutMs, ...(j.params?.['commit'] ? { commit: j.params['commit'] } : {}), ...(this.enforced(j) ? { enforce: true } : {}) } });
     if (j.neighbours) {
       // a timed job: the host's load at its start, as fresh as the last sample

@@ -1128,7 +1128,7 @@
   {
    "define": "LUA_USER_H=\"nothrow.h\" (program lua-nothrow only)",
    "what": "Lua's error handling without setjmp: a Lua error aborts (nothrow.h)",
-   "why": "clang --target=wasm32 has no setjmp without WebAssembly's exception handling, which apps/wasm does not implement, so the program lua (Lua's own setjmp, the test suite) has no reference build; lua-nothrow is built by both compilers and runs only error-free scripts (hello and the benchmark scripts) against the reference, and is the wasm-clang build of the timing"
+   "why": "lua-nothrow is the shared timing build and runs error-free scripts (hello and the benchmark scripts) against the reference. The regular lua and lua-T reference builds use clang 18's Wasm setjmp lowering for the test suite."
   }
  ]
 }

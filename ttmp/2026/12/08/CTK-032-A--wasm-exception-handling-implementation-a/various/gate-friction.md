@@ -215,3 +215,10 @@
 - **What I expected:** The value to reflect only the restored setjmp result.
 - **Cost:** Correct the unit expectation to include the volatile loop index of six, which is live across longjmp.
 - **Severity:** annoyed
+
+## 2026-12-08T07:34:00Z MicroPython reference with clang's uninstrumented Wasm locals fails GC stress
+- **Command:** `npm run gate -- checkpoint --base 203187b76a1b --engines eh-interp --task ctk-032/a-legacy-spec --detach` (r771).
+- **What happened:** The EH-capable default reference passed 195 items. The GC-stress reference passed zero. Its hello item exited 1 without the expected stdout. Default `extmod_re_stack_overflow` reported `trap: wasm trap: call stack exhausted`.
+- **What I expected:** Clang's setjmp helpers would unlock normal exception-using runs. The root instrumentation is needed for stress, but I needed an integration result to identify the independent issues.
+- **Cost:** Waiting for the r845 rerun with root instrumentation. The uninstrumented run isolates the root visibility issue from EH.
+- **Severity:** slowed

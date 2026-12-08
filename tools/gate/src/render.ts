@@ -3,7 +3,7 @@
 // One vocabulary with the verdict (CTK-033 C3): a demand whose suite allows failures (`failuresAllowed`) and passes
 // its minimums is one line of known failures, never `fail`; while its request runs, its failures are marked allowed.
 
-import type { Failure, RequestSource, RequestView } from './types.ts';
+import type { Failure, RequestFilter, RequestSource, RequestView } from './types.ts';
 
 const seconds = (ms: number): string => (ms < 10_000 ? `${(ms / 1000).toFixed(1)} s` : ms < 90_000 ? `${Math.round(ms / 1000)} s` : `${(ms / 60_000).toFixed(1)} min`);
 
@@ -55,4 +55,11 @@ function rank(f: Failure): number {
 /** a request's origin in one line: `HEAD 1a2b3c4 (+changes) on ctk-032/a, worktree /…/eh-a` (CTK-033 B5) */
 export function sourceLine(s: RequestSource): string {
   return `HEAD ${s.head}${s.dirty ? ' (+changes)' : ''} on ${s.branch ?? 'a detached HEAD'}, worktree ${s.worktree}`;
+}
+
+/** the requests a listing shows: the active ones, then the last ten that ended; of those that match the filter */
+export function listRequests(views: RequestView[], f: RequestFilter = {}): RequestView[] {
+  const any = f.requester !== undefined || f.worktree !== undefined;
+  const mine = any ? views.filter(v => v.requester === f.requester || (f.worktree !== undefined && v.source?.worktree === f.worktree)) : views;
+  return [...mine.filter(v => v.state === 'active'), ...mine.filter(v => v.state !== 'active').slice(-10)];
 }

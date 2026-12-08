@@ -704,6 +704,15 @@ visible at all is design question 8.2.
 
 **Size.** XS.
 
+**As built (2026-12-08).** The `requests` op takes `filter: { requester?, worktree? }` (`RequestFilter`); a request
+matches by requester or, with B5, by `source.worktree`, so `status` also lists what this worktree sent under another
+`--requester`. `status` without ids sends `{ requester: basename(root), worktree: root }`; `--all` sends none, and is
+the one option C5's table gives `status`. The listing (`listRequests`, active then the last ten ended of the matching
+ones) moved to `src/render.ts`, shared by the server and `--here`. An empty listing says how to see everyone's. Tests:
+`test/server.test.ts` (three requests, two requesters, one under another name from the same worktree) and
+`test/toy.test.ts` (the real `status` and `status --all` against an in-process server). §8.2 stays the user's
+question.
+
 ### 5.9 C9 — `explain`'s estimate names the headroom and overrun jobs (rank 17)
 
 **Problem.** A, friction log 07:07, on `explain r845`: jobs "remained held with `waiting for 4 cores on uu, free in
@@ -722,6 +731,12 @@ says `past their estimates`.
 
 **Size.** XS.
 
+**As built (2026-12-08).** As planned: the reservation loop keeps, for the best host, its `keep` and whether the time
+is "now" only because a job it counted on is past its estimate (`startedAt + estimate <= now`). Test:
+`test/scheduler.test.ts` (8 of uu's 12 cores busy for about 20 s; a 4-core checkpoint job waits with `(and 2 kept for
+test work), free in about 20 s`; 60 s later the same job says `the jobs holding them have run past their
+estimates`). User guide §7.4's headroom bullet quotes both forms.
+
 ### 5.10 C10 — `link DIR` links what is new (rank 18)
 
 **Problem.** A, friction log 06:27:35: `npm run gate -- link ttmp/…/CTK-032-A--…/gate` → `gate: .gate.d/91-eh-spec.local.ts
@@ -736,6 +751,12 @@ skipped; a name taken by another file is still refused.
 file is linked and the old one reported.
 
 **Size.** XS.
+
+**As built (2026-12-08).** For a named file as well as a directory: linking the same file again is idempotent either
+way, and refusing it ("exists already … unlink first") was the misleading part. A name taken by another file is
+refused and now says what it is linked to (`… exists already, linked to ../ticket/gate/50-only-a.ts (gate unlink …
+first)`). `link` returns `already: true` for such files; the CLI prints `(linked already)`. The existing toy test's
+"a name already taken is refused" check now uses another directory's file of the same name.
 
 ## 6. Documentation
 

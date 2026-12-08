@@ -16,8 +16,8 @@
 - [x] 13. D2: user guide "Which event, when" and the quick-unit-test boundary (§6.2) <!-- t:tic2 -->
 - [x] 14. B4: serverCode on every request; warn on mismatch at test/checkpoint, refuse at pr/integrate when tools/gate changed; server up copies nothing under a running server; user guide §7.2 (§4.4) <!-- t:bkd7 -->
 - [x] 15. B5: RequestSpec.source (head, dirty, branch, worktree) in the server log and status (§4.5) <!-- t:gql1 -->
-- [ ] 16. C8: status without ids shows the caller's requester; status --all (§5.8) <!-- t:rqg1 -->
-- [ ] 17. C9: explain's cores estimate names headroom and jobs past their estimates (§5.9) <!-- t:n64l -->
-- [ ] 18. C10: link DIR skips links that already point to the same file (§5.10) <!-- t:rz8t -->
+- [x] 16. C8: status without ids shows the caller's requester; status --all (§5.8) <!-- t:rqg1 -->
+- [x] 17. C9: explain's cores estimate names headroom and jobs past their estimates (§5.9) <!-- t:n64l -->
+- [x] 18. C10: link DIR skips links that already point to the same file (§5.10) <!-- t:rz8t -->
 - [ ] 19. Design questions §8.1-8.3 (job directories, visibility of others' work, requester identity): decide with the user before any isolation change <!-- t:a1lk -->
 - [x] 0. D0: how a configuration is composed: #gate/* subpath imports; g.join(event, take) applied after the last file; numbers only order same-name definitions; config/plan show a join's file; docs (config-api, README); this repo's .gate.d on #gate/* (design-doc/01 §6.0) <!-- t:26ka -->

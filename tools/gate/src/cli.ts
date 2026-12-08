@@ -91,7 +91,10 @@ export async function main(argv: string[]): Promise<number> {
       case 'wait':
         return await waitFor(c, ids, config, { json: a.json, asConfigured: a.asConfigured });
       case 'status': {
-        const views = ids.length ? await Promise.all(ids.map(id => c.status(id))) : await c.requests();
+        // without ids: this worktree's requests (its default requester name, or sent from here under another), unless
+        // --all (CTK-033 C8)
+        const mine = { requester: basename(config.root), worktree: config.root };
+        const views = ids.length ? await Promise.all(ids.map(id => c.status(id))) : await c.requests(a.all ? undefined : mine);
         for (const v of views) {
           const recs = (await c.records(v.id)) ?? [];
           const judged = judgeRequest(recs, suites, rootsOf(config));
@@ -114,7 +117,7 @@ export async function main(argv: string[]): Promise<number> {
           }
           process.stdout.write(`${lines.join('\n')}\n`);
         }
-        if (!views.length) process.stdout.write('no requests\n');
+        if (!views.length) process.stdout.write(ids.length || a.all ? 'no requests\n' : `no requests of ${mine.requester} or from this worktree (npm run gate -- status --all: everyone's)\n`);
         return 0;
       }
       case 'explain':
@@ -156,7 +159,7 @@ function configLinks(cmd: 'link' | 'unlink', args: string[]): number {
       log(`gate link FILE…|DIR: link a worktree's NN-name.{js,ts,mjs,mts} files (a directory: its gate/ files) into ${CONFIG_DIR}/ as .local`);
       return 2;
     }
-    for (const m of link(root, args)) log(`${CONFIG_DIR}/${m.name} -> ${m.target}`);
+    for (const m of link(root, args)) log(`${CONFIG_DIR}/${m.name} -> ${m.target}${m.already ? ' (linked already)' : ''}`);
   } else {
     const gone = unlink(root, args);
     log(gone.length ? `removed ${gone.map(n => `${CONFIG_DIR}/${n}`).join(', ')}` : `no .local links in ${CONFIG_DIR}/`);
@@ -490,7 +493,7 @@ export function ledgerLines(ledger: LedgerLine[], judged: DemandVerdict[], max: 
 /** what each server command takes besides request ids (`log` parses its own: logOptions) */
 const SERVER_OPTIONS: Record<string, { flags: string[]; values: string[]; ids: boolean; hint?: Record<string, string> }> = {
   wait: { flags: ['--as-configured'], values: ['--json'], ids: true, hint: { '--detach': 'to submit without waiting, pass --detach to the event' } },
-  status: { flags: [], values: [], ids: true },
+  status: { flags: ['--all'], values: [], ids: true },
   explain: { flags: [], values: [], ids: true },
   ledger: { flags: [], values: [], ids: true, hint: { '--verbose': "a job's log and its failing items' errors: npm run gate -- log ID" } },
   cancel: { flags: [], values: [], ids: true },
@@ -499,14 +502,14 @@ const SERVER_OPTIONS: Record<string, { flags: string[]; values: string[]; ids: b
 
 /** a server command's arguments, checked: an option it does not take, an option without its value, or an argument
  * `hosts` does not take throws (exit 2), naming what it does take (CTK-033 C5) */
-export function serverArgs(cmd: string, args: string[]): { ids: string[]; json?: string; asConfigured: boolean; log?: ReturnType<typeof logOptions> } {
+export function serverArgs(cmd: string, args: string[]): { ids: string[]; json?: string; asConfigured: boolean; all?: boolean; log?: ReturnType<typeof logOptions> } {
   if (cmd === 'log') return { ids: [], asConfigured: false, log: logOptions(args) };
   const spec = SERVER_OPTIONS[cmd];
   if (!spec) throw new Error(`${cmd}: not a server command`);
   const takes = [...spec.values.map(v => `${v} ${v === '--json' ? 'FILE' : 'VALUE'}`), ...spec.flags];
   const what = takes.length ? `${cmd} takes ${takes.join(', ')}` : `${cmd} takes no options`;
   const ids: string[] = [];
-  const out: { ids: string[]; json?: string; asConfigured: boolean } = { ids, asConfigured: false };
+  const out: { ids: string[]; json?: string; asConfigured: boolean; all?: boolean } = { ids, asConfigured: false };
   for (let i = 0; i < args.length; i++) {
     const x = args[i]!;
     if (spec.values.includes(x)) {
@@ -515,6 +518,7 @@ export function serverArgs(cmd: string, args: string[]): { ids: string[]; json?:
       if (x === '--json') out.json = v;
     } else if (spec.flags.includes(x)) {
       if (x === '--as-configured') out.asConfigured = true;
+      if (x === '--all') out.all = true;
     } else if (x.startsWith('-')) {
       throw new Error(`${cmd}: unknown option ${x} (${what}${spec.hint?.[x] ? `; ${spec.hint[x]}` : ''})`);
     } else if (!spec.ids) throw new Error(`${cmd}: takes no arguments, not ${x}`);

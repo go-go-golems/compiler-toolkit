@@ -320,13 +320,23 @@ test('toy: link and unlink a ticket\'s script; .local changes what runs and the 
   const pr = gate(repo, ['plan', 'pr', '--base', 'main']);
   assert.equal(pr.status, 2);
   assert.match(pr.stderr, /pr: the configuration loads \.gate\.d\/50-only-a\.local\.ts, a worktree's own/);
-  // a file outside the worktree, or a name already taken, is refused
+  // a file outside the worktree, or a name taken by another file, is refused
   writeFileSync(join(tmp, '50-outside.ts'), 'export default () => {};\n');
   assert.match(gate(repo, ['link', join(tmp, '50-outside.ts')]).stderr, /outside the worktree/);
-  assert.match(gate(repo, ['link', 'ticket/gate/50-only-a.ts']).stderr, /exists already/);
+  mkdirSync(join(repo, 'other/gate'), { recursive: true });
+  writeFileSync(join(repo, 'other/gate/50-only-a.ts'), 'export default () => {};\n');
+  const taken = gate(repo, ['link', 'other']);
+  assert.equal(taken.status, 2);
+  assert.match(taken.stderr, /\.gate\.d\/50-only-a\.local\.ts exists already, linked to \.\.\/ticket\/gate\/50-only-a\.ts \(gate unlink 50-only-a\.local\.ts first\)/);
+  // the ticket's directory again, with a second file: the new one is linked, the old one reported (CTK-033 C10)
+  writeFileSync(join(repo, 'ticket/gate/60-more.ts'), 'export default () => {};\n');
+  const again = gate(repo, ['link', 'ticket']);
+  assert.equal(again.status, 0, again.stderr);
+  assert.match(again.stderr, /\.gate\.d\/50-only-a\.local\.ts -> ticket\/gate\/50-only-a\.ts \(linked already\)\n\.gate\.d\/60-more\.local\.ts -> ticket\/gate\/60-more\.ts\n/);
+  assert.equal(readlinkSync(join(repo, '.gate.d/60-more.local.ts')), '../ticket/gate/60-more.ts');
   const u = gate(repo, ['unlink']);
   assert.equal(u.status, 0, u.stderr);
-  assert.match(u.stderr, /removed \.gate\.d\/50-only-a\.local\.ts/);
+  assert.match(u.stderr, /removed \.gate\.d\/50-only-a\.local\.ts, \.gate\.d\/60-more\.local\.ts/);
   assert.equal(gate(repo, ['plan', 'pr', '--base', 'main']).status, 0);
 });
 
@@ -477,4 +487,38 @@ test('toy: the client sends where a request comes from, and --json carries it (C
   assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
   const head = git(repo, 'rev-parse', '--short', 'HEAD').trim();
   assert.deepEqual((JSON.parse(readFileSync(out, 'utf8')) as { view: { source?: unknown } }[])[0]!.view.source, { head, dirty: true, branch: 'work', worktree: repo });
+});
+
+test('toy: status without ids lists this worktree\'s requests; --all lists everyone\'s (CTK-033 C8)', { timeout: 240_000 }, async () => {
+  const repo = toy('status-mine');
+  writeFileSync(join(repo, '.gate.d/02-server.mjs'), "export default g => { g.host.replace('here', h => ({ ...h, ssh: 'nobody@nowhere.invalid' })); g.server({ host: 'here', hosts: ['here'], sshHosts: [], dir: '/tmp/none', socket: '/tmp/none.sock' }); };\n");
+  const sock = join(tmp, 'status-mine.sock');
+  const server = new Server(new Local({ command: () => ({ argv: ['true'] }), host: { name: 'here', arch: 'x64', cores: 2 } }), sock);
+  await server.listen();
+  try {
+    const { connect } = await import('../src/client.ts');
+    const c = await connect(sock);
+    const { demand, items } = await import('./sched-helpers.ts');
+    const spec = (requester: string, task: string) => ({ requester, task, event: 'test' as const, tree: 'T', demands: [demand('f', items(1), { fixedMs: 10, perItemMs: 5, cores: 1, inputs: `in-${task}` })] });
+    const own = await c.submit(spec('status-mine', 'my-task'));
+    const other = await c.submit(spec('someone-else', 'their-task'));
+    await Promise.all([c.wait(own), c.wait(other)]);
+    c.close();
+    const run = (args: string[]) =>
+      new Promise<string>(res => {
+        const p = spawn(process.execPath, [join(repo, 'vendor/gate/bin/gate.ts'), ...args], { cwd: repo, env: { ...process.env, NODE_TEST_CONTEXT: '', CTK_GATED_SOCKET: sock } });
+        let out = '';
+        p.stdout.on('data', (d: Buffer) => (out += d.toString()));
+        p.stderr.resume();
+        p.on('close', () => res(out));
+      });
+    const mine = await run(['status']);
+    assert.match(mine, new RegExp(`my-task on T \\(${own}\\)`));
+    assert.doesNotMatch(mine, /their-task/);
+    const all = await run(['status', '--all']);
+    assert.match(all, /my-task/);
+    assert.match(all, /their-task/);
+  } finally {
+    await server.close();
+  }
 });

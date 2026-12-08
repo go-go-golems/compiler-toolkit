@@ -807,7 +807,10 @@ The full rules are in [`scheduler.md`](scheduler.md). In short:
   waiting raises a job one rank.
 - **Fair share** among equal ranks, with an `integrate` of *n* parts weighted *n*.
 - **Backfilling:** a wide job reserves its start; narrower jobs fill the gap only if they do not delay it.
-- **Headroom:** about a sixth of a large host (two of uu's twelve cores) is kept for `test` work.
+- **Headroom:** about a sixth of a large host (two of uu's twelve cores) is kept for `test` work. A job of a less
+  urgent event that waits for cores counts them: `waiting for 4 cores on uu (and 2 kept for test work), free in about
+  20 s`, or, when the jobs holding the cores have run past their estimates, `…; the jobs holding them have run past
+  their estimates` (the estimate is then no guide to when they end).
 - **Preemption:** a `test`, `checkpoint`, `integrate` or `pr` job that has waited 2 s for cores stops preemptible jobs
   of a worse rank; they keep their finished items.
 

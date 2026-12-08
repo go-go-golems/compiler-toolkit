@@ -139,8 +139,9 @@ export function localName(file: string): string {
 }
 
 /** `gate link FILE…|DIR`: a `.local` symlink in .gate.d/ for each file (a directory: its gate/ files), relative, so the
- * worktree can move. A file must be inside the worktree; a name already taken is refused. */
-export function link(root: string, args: string[]): { name: string; target: string }[] {
+ * worktree can move. A file must be inside the worktree; a file linked already is reported (`already`) and left as it
+ * is, so linking a directory again links what is new in it (CTK-033 C10); a name taken by another file is refused. */
+export function link(root: string, args: string[]): { name: string; target: string; already?: true }[] {
   const files: string[] = [];
   for (const a of args) {
     const abs = resolve(a);
@@ -154,19 +155,28 @@ export function link(root: string, args: string[]): { name: string; target: stri
   }
   const real = realpathSync(root);
   const dir = join(root, CONFIG_DIR);
-  const made: { name: string; target: string }[] = [];
+  const made: { name: string; target: string; already?: true }[] = [];
   const plan = files.map(f => {
     const r = relative(real, realpathSync(f));
     if (r.startsWith('..') || isAbsolute(r)) throw new ConfigError(`${f}: outside the worktree (${root}): gate link takes files inside it, so that they are committed with the branch`);
     if (r.startsWith(`${CONFIG_DIR}/`)) throw new ConfigError(`${f}: already in ${CONFIG_DIR}/`);
     const name = localName(f);
-    if (existsSync(join(dir, name)) || lstatSync(join(dir, name), { throwIfNoEntry: false })) throw new ConfigError(`${CONFIG_DIR}/${name} exists already (gate unlink ${name} first)`);
-    return { name, target: relative(dir, join(real, r)), rel: r };
+    const there = lstatSync(join(dir, name), { throwIfNoEntry: false });
+    if (there) {
+      // the same file, linked before: nothing to do
+      const same = there.isSymbolicLink() && existsSync(join(dir, name)) && realpathSync(join(dir, name)) === realpathSync(f);
+      if (!same) throw new ConfigError(`${CONFIG_DIR}/${name} exists already${there.isSymbolicLink() ? `, linked to ${readlinkSync(join(dir, name))}` : ''} (gate unlink ${name} first)`);
+    }
+    return { name, target: relative(dir, join(real, r)), rel: r, already: !!there };
   });
   const names = plan.map(p => p.name);
   const dup = names.find((n, i) => names.indexOf(n) !== i);
   if (dup) throw new ConfigError(`two files would be linked as ${dup}`);
   for (const p of plan) {
+    if (p.already) {
+      made.push({ name: p.name, target: p.rel, already: true });
+      continue;
+    }
     symlinkSync(p.target, join(dir, p.name));
     made.push({ name: p.name, target: p.rel });
   }

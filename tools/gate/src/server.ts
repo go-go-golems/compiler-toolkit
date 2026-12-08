@@ -18,7 +18,8 @@
 //   {"re":6,"op":"hosts"}                          -> {"re":6,"hosts":[…]}
 //   {"re":7,"op":"ledger","id":"r7"}               -> {"re":7,"ledger":[…]}   every item and its outcome
 //   {"re":8,"op":"records","id":"r7"}              -> {"re":8,"records":[…]}  per demand: lines and job ends
-//   {"re":9,"op":"requests"}                       -> {"re":9,"views":[…]}    the active requests, the last ended
+//   {"re":9,"op":"requests","filter":{…}}          -> {"re":9,"views":[…]}    the active requests, the last ended: of a
+//                                                                             requester or worktree (types.ts RequestFilter), or everyone's
 //   {"re":10,"op":"toolchains"}                    -> {"re":10,"toolchains":{"x64":{…},…}}  what the planner fingerprints
 //   {"re":11,"op":"log","id":"r7","opts":{…}}      -> {"re":11,"parts":[…]}   failing items and their jobs' logs (remote.ts logOf)
 //   {"re":12,"op":"code"}                          -> {"re":12,"code":"9f2c…"}  the gate code it runs (code.ts; null: not known)
@@ -42,7 +43,8 @@ import type { LocalOptions } from './local.ts';
 import type { Dashboard, DashMeta, DashSource } from './dash.ts';
 import type { Link } from './remote.ts';
 import type { Scheduler } from './scheduler.ts';
-import type { RequestSpec, RequestView } from './types.ts';
+import { listRequests } from './render.ts';
+import type { RequestFilter, RequestSpec, RequestView } from './types.ts';
 
 interface Message {
   re?: number;
@@ -51,6 +53,7 @@ interface Message {
   name?: string;
   spec?: RequestSpec;
   opts?: Record<string, unknown>;
+  filter?: RequestFilter;
 }
 
 /** what the server serves: Local (one machine) or Remote (executors on hosts) */
@@ -140,10 +143,8 @@ export class Server {
           if (!this.local.logOf) say({ re, error: 'this server reads no job logs (a local scheduler: its jobs log on this machine)' });
           else this.local.logOf(m.id!, m.opts ?? {}).then(parts => say({ re, parts }), e => say({ re, error: (e as Error).message }));
         }
-        else if (m.op === 'requests') {
-          const all = [...sched.requests.keys()].map(id => sched.view(id));
-          say({ re, views: [...all.filter(v => v.state === 'active'), ...all.filter(v => v.state !== 'active').slice(-10)] });
-        } else if (m.op === 'hosts')
+        else if (m.op === 'requests') say({ re, views: listRequests([...sched.requests.keys()].map(id => sched.view(id)), m.filter ?? {}) });
+        else if (m.op === 'hosts')
           say({ re, hosts: this.local.hostsView ? this.local.hostsView() : [...sched.hosts.values()].map(h => ({ name: h.spec.name, arch: h.spec.arch, cores: h.spec.cores, state: h.state, running: h.running.length, busy: sched.utilization(h.spec.name, Date.now()).share })) });
         else say({ re, error: `unknown op ${String(m.op)}` });
       } catch (e) {

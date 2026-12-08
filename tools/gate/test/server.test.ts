@@ -66,3 +66,25 @@ test('a server names the gate code it runs, and every request it takes records t
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('requests lists one requester\'s (or worktree\'s) requests when asked, everyone\'s otherwise (CTK-033 C8)', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'gated-test-'));
+  const server = new Server(new Local({ command: () => ({ argv: [process.execPath, WORKER, '10'] }), host: { name: 'here', arch: 'x64', cores: 2 } }), join(dir, 'sock'));
+  await server.listen();
+  try {
+    const c = await connect(join(dir, 'sock'));
+    const spec = (requester: string, worktree?: string) => ({ requester, task: 't', event: 'test' as const, tree: 'T', ...(worktree ? { source: { head: 'abc1234', dirty: false, branch: 'b', worktree } } : {}), demands: [demand('suite', items(2), { fixedMs: 10, perItemMs: 5, cores: 1 })] });
+    const ada = await c.submit(spec('ada', '/w/ada'));
+    const bo = await c.submit(spec('bo', '/w/bo'));
+    const alias = await c.submit(spec('ada-2', '/w/ada'));
+    await Promise.all([ada, bo, alias].map(id => c.wait(id)));
+    const ids = async (f?: { requester?: string; worktree?: string }) => (await c.requests(f)).map(v => v.id).sort();
+    assert.deepEqual(await ids({ requester: 'ada', worktree: '/w/ada' }), [ada, alias].sort());
+    assert.deepEqual(await ids({ requester: 'bo' }), [bo]);
+    assert.deepEqual(await ids(), [ada, bo, alias].sort());
+    c.close();
+  } finally {
+    await server.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

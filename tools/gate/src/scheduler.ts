@@ -983,21 +983,30 @@ export class Scheduler {
     if (short.length) {
       // when would enough cores be free, going by the estimates of what runs
       let best: Reservation | null = null;
+      // what the message says of the best: the cores kept for test work beside the job's own, and whether the estimate
+      // is "now" only because the jobs it waits for have run past their estimates (CTK-033 C9)
+      let said = { keep: 0, overrun: false };
       for (const { h, width: w, keep } of short) {
         const width = w + keep;
         let free = this.cap(h) - this.busy(h);
         let at = now;
-        const ends = h.running.map(x => this.jobs.get(x)!).map(x => ({ at: Math.max(now, x.startedAt! + this.estimate(x)), cores: this.widthOf(x, h) })).sort((a, b) => a.at - b.at);
+        let overrun = false;
+        const ends = h.running.map(x => this.jobs.get(x)!).map(x => ({ due: x.startedAt! + this.estimate(x), cores: this.widthOf(x, h) })).map(e => ({ ...e, at: Math.max(now, e.due) })).sort((a, b) => a.at - b.at);
         for (const e of ends) {
           if (free >= width) break;
           free += e.cores;
           at = e.at;
+          overrun ||= e.due <= now;
         }
-        if (free >= width && (!best || at < best.at)) best = { job: j.id, host: h.spec.name, at, extra: free - width };
+        if (free >= width && (!best || at < best.at)) {
+          best = { job: j.id, host: h.spec.name, at, extra: free - width };
+          said = { keep, overrun: overrun && at === now };
+        }
       }
       if (best) {
         if (this.policy.backfill && !this.policy.slots && !reserved.has(j.arch)) reserved.set(j.arch, best);
-        return this.block(j, 'cores', `waiting for ${Math.min(j.cores, this.cap(this.host(best.host)))} cores on ${best.host}, free in about ${seconds(best.at - now)}`);
+        const cores = `${Math.min(j.cores, this.cap(this.host(best.host)))} cores on ${best.host}${said.keep ? ` (and ${said.keep} kept for test work)` : ''}`;
+        return this.block(j, 'cores', `waiting for ${cores}${said.overrun ? '; the jobs holding them have run past their estimates' : `, free in about ${seconds(best.at - now)}`}`);
       }
     }
     return this.block(j, j.blockKind ?? 'cores', why || 'no host can take it now');

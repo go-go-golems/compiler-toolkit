@@ -353,3 +353,10 @@ export interface LogLine {
   kind: string;
   text: string;
 }
+
+/** whose requests `status` lists (CTK-033 C8): a request matches when its requester is `requester` or it came from
+ * `worktree` (RequestSource); no filter: everyone's */
+export interface RequestFilter {
+  requester?: string;
+  worktree?: string;
+}

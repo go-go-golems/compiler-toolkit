@@ -268,7 +268,10 @@ every minute)`.
   checkout's suites instead, for the question "does an old request meet a minimum raised since?": `(judged by this
   checkout's configuration, as --as-configured asks, tree …; the request ran tree … with config …)`. A request
   submitted before CTK-033 carries no suites and is judged by this checkout's, with a note saying so.
-- **`status [ID…]`** prints the active requests and the last ended ones, or the named ones. An ended request is judged
+- **`status [ID…] [--all]`** prints this worktree's active requests and its last ten ended ones (those of the
+  requester name it submits under by default, the worktree's directory name, and any it sent under another
+  `--requester`), or the named ones; `--all` lists everyone's. Without any: `no requests of NAME or from this worktree
+  (npm run gate -- status --all: everyone's)`. An ended request is judged
   as `wait` judges it (by its submitted suites); when that differs from the scheduler's per-item verdict, it says so:
   `(by its suites' expectations; the scheduler's item verdict is fail)`. `no requests` when there are none. A request
   names where it came from, as its client said, `from HEAD 1a2b3c4 (+changes) on ctk-032/a, worktree /…/eh-a` (the
@@ -387,21 +390,28 @@ strength, file }`), `inputRules`, `onRequest`, `inert`, `server` and `pins`.
 ## `link FILE…|DIR` and `unlink [NAME…]`
 
 `link` makes a relative symlink `.gate.d/NN-name.local.EXT` for each `NN-name.EXT` file it is given; a directory means
-its `gate/` files (or, without a `gate/` subdirectory, its own numbered files). It refuses a file outside the worktree,
-a file not named `NN-name.{js,ts,mjs,mts}`, and a name that is already in `.gate.d/` (exit 2). `unlink` removes the
+its `gate/` files (or, without a `gate/` subdirectory, its own numbered files). A file linked already is reported
+`(linked already)` and left as it is, so linking a ticket's directory again links only what is new in it. It refuses a
+file outside the worktree, a file not named `NN-name.{js,ts,mjs,mts}`, and a name in `.gate.d/` taken by another file
+(exit 2). `unlink` removes the
 named `.local` links (by their name or the linked file's), or all of them. Both work even when the configuration does
 not load, so a stale link can always be removed.
 
 ```
 $ node vendor/gate/bin/gate.ts link ttmp/T-1
 .gate.d/50-b-on-request.local.ts -> ttmp/T-1/gate/50-b-on-request.ts
-$ node vendor/gate/bin/gate.ts link ttmp/T-1/gate/50-b-on-request.ts
-gate: .gate.d/50-b-on-request.local.ts exists already (gate unlink 50-b-on-request.local.ts first)
+$ node vendor/gate/bin/gate.ts link ttmp/T-1          # after adding 60-more.ts to ttmp/T-1/gate/
+.gate.d/50-b-on-request.local.ts -> ttmp/T-1/gate/50-b-on-request.ts (linked already)
+.gate.d/60-more.local.ts -> ttmp/T-1/gate/60-more.ts
+$ node vendor/gate/bin/gate.ts link ttmp/T-2          # another ticket's file of the same name
+gate: .gate.d/50-b-on-request.local.ts exists already, linked to ../ttmp/T-1/gate/50-b-on-request.ts (gate unlink 50-b-on-request.local.ts first)
 $ node vendor/gate/bin/gate.ts unlink
-removed .gate.d/50-b-on-request.local.ts
+removed .gate.d/50-b-on-request.local.ts, .gate.d/60-more.local.ts
 $ node vendor/gate/bin/gate.ts unlink
 no .local links in .gate.d/
 ```
+
+(The second and third commands' lines are in the form `test/toy.test.ts` checks, "link and unlink a ticket's script".)
 
 ## Environment
 

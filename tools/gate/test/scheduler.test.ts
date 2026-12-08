@@ -482,3 +482,13 @@ test('explain on a request whose jobs all run says nothing is blocked and names 
   assert.equal(text.at(-1), `nothing blocked: its jobs are running; npm run gate -- wait ${a}`);
   assert.match(text[0]!, /running on /);
 });
+
+test('a job waiting for cores names the cores kept for test work, and says when the jobs holding them have run past their estimates (CTK-033 C9)', () => {
+  const d = new Driver([UU]);
+  d.submit({ requester: 'x', demands: [demand('a', 10, { cores: 8 })] }); // a checkpoint: 8 of uu's 12, about 20 s
+  d.submit({ requester: 'y', tree: 'Y', demands: [demand('wide', 10, { cores: 4 })] }); // 4, and 2 kept for test work
+  assert.deepEqual(d.running().map(j => j.family), ['a']);
+  assert.match(d.queued()[0]!.blocked!, /^waiting for 4 cores on uu \(and 2 kept for test work\), free in about 20 s$/);
+  d.tick(60_000); // a runs on, 40 s past its estimate
+  assert.equal(d.queued()[0]!.blocked, 'waiting for 4 cores on uu (and 2 kept for test work); the jobs holding them have run past their estimates');
+});

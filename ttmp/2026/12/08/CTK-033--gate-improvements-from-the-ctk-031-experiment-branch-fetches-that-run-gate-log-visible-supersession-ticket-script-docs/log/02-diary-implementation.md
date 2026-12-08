@@ -493,6 +493,14 @@ something worse than the plan's account on a one-host cluster: the request never
 - The `avoid` list on a single-host architecture deserves its own look: a retried `infra` job that avoids every host of
   its architecture should either ignore `avoid` or end in `error`.
 
+> **Correction (the same agent, later in Step 8's session):** the `avoid` explanation above ("What I learned" and the
+> first bullet here) is wrong. Placement falls back to avoided hosts when no other is open (`src/scheduler.ts:887-888`,
+> `const hosts = fresh.length ? fresh : open`). The loop is the drain: the third `infra` end drains the host
+> (`jobEnded`), and in `unfinished` a failure on a drained host costs no attempt (`hostsFault = end.kind === 'infra' &&
+> h.drainedUntil > now`), so each probe fails, drains the host again for twice as long (2, 4, 8 … minutes), and is
+> retried without using an attempt. A deterministic `infra` failure therefore never gives up. The follow-up worth doing
+> is a cap on free retries on a drained host, not anything about `avoid`. The design doc's B2 As-built note says this.
+
 ### Code review instructions
 - `git show 7fa47bf -- tools/gate/job.ts tools/gate/src/scheduler.ts`; `node --test --test-name-pattern="setup end|fetch fails" test/scheduler.test.ts test/remote.test.ts`.
 

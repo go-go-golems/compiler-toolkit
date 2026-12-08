@@ -276,8 +276,10 @@ reason). The fetch contract is in config-api §8.5 and the failure table of `doc
 `test/scheduler.test.ts` "a setup end … no retry, no drain, the host stays well" (three setup ends on one host, then the
 host takes the next job; three infra ends still drain it) and `test/remote.test.ts` "a suite whose fetch fails …" (a
 fetch printing D's `ENOTEMPTY` message and exiting 1). Without the change the scheduler test fails at once (no `setup` note), and the
-remote one never ends: its one host is in the retried job's `avoid` list, so the request waited (19 minutes, then
-stopped by hand; diary Step 8). The remote test now has a 60 s timeout so a regression fails instead of hanging.
+remote one never ends (19 minutes, then stopped by hand; diary Step 8): the third `infra` end drains the host, a
+failure on a drained host costs no attempt (`src/scheduler.ts` `unfinished`, `hostsFault`), so each probe fails, drains
+the host again for twice as long, and is retried for free. A deterministic failure of the tree thus never ends under
+`infra`; `setup` removes that path for fetches. The remote test now has a 60 s timeout so a regression fails instead of hanging.
 
 ### 4.3 B3 — An ended request is judged by the expectations it was submitted with (rank 7)
 

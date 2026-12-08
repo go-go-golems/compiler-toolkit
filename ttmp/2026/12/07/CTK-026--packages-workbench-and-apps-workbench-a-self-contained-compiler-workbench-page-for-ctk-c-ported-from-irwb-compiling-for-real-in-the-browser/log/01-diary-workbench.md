@@ -321,3 +321,104 @@ apps/workbench, run only those two workspaces' tests and the smoke test." So no 
 
 ### Remaining requirements and next action
 - Commit the docs (design §6 sizes, diary, tasks, changelog) and the suites.ts timing; report to the coordinator.
+
+## Step 5: The project menu never opened (it was clipped), and the target menu was empty until the first compile
+
+The user rebuilt `workbench-full.html` from main (1d3adfc) and reported: "thedropdown for presets doesn't work it seems". The "presets" are the header's project menu, which was IRWB's preset picker; its element is `#projMenu`, class `menu presets`.
+
+The menu does open: clicking the button sets `hidden=false` once, and the menu gets `display: flex` at 380×483 px below the button. But `.bar .proj` has `overflow: hidden` (workbench.css:818). That rule was added so the project title could shrink in a narrow header, and it clips the absolutely positioned menu to the button's box. What shows at the menu's place is the dock's tab row, so the click looks like it does nothing. The bug has been there since CTK-026 landed (a606b5a). The smoke test switches projects through the URL hash, so it never used the menu.
+
+A second, smaller defect: the target `<select>` was empty, with 0 options, until the first compile. The worker connects at boot and sets `targets`, but nothing redraws the header until something else does.
+
+### Prompt Context
+**User prompt (verbatim):** "where''s workbench-full.html and can we recreate it with all the new stuff?", then "thedropdown for presets doesn't work it seems"
+**Assistant interpretation:** Rebuild the full workbench from current main, then find and fix the broken header dropdown.
+**Inferred user intent:** A working workbench page with the phase 4c compiler changes in it.
+**Commit (code):** see below — "workbench: the project menu opens on top (the header no longer clips it); the target menu fills when the worker starts"
+
+### What I did
+- Built from main in a fresh worktree, `compiler-toolkit-wt/wb-main`: `CTK_THIRD_PARTY=…/_third_party npm run build -w apps/workbench -- --full`. It took 22 s: `workbench-full.html` is 19,641 KiB, and `workbench.html` 6,026 KiB. `npm run smoke -w apps/workbench` passed every check.
+- Reproduced the bug in Chromium with the Playwright MCP tools on `serve.ts`'s page. After clicking `#projBtn`, `#projMenu` was not `hidden` and was `display: flex`, but `document.elementFromPoint` inside the menu's rectangle returned `tabact`, a dock tab. Its parent `.proj` had `overflow: hidden`. Injecting `.bar .proj{overflow:visible} .bar .projbtn{overflow:hidden}` made the menu the element on top.
+- The fix:
+  - workbench.css: `.bar .proj` no longer clips, and `.bar .projbtn` does, so the title still truncates in a narrow header.
+  - app.ts: the target `<select>` starts disabled with a `target` placeholder; `renderBar()` runs when the worker connects; the menu is enabled once the targets are known.
+- smoke.ts gained two checks in both sessions: "the target menu has N targets before any compile", and "the project menu opens on top of the page (N projects)". The second clicks `#projBtn` and requires `elementFromPoint` inside the menu to be inside the menu.
+
+### Why
+The project menu is the main way to switch projects in the page. A smoke check that only uses the URL hash cannot see a menu that is clipped.
+
+### What worked
+- **With the fix:** smoke all passed, including `ok served: the target menu has 4 targets before any compile` and `ok served: the project menu opens on top of the page (9 projects)`, and the same for `file:`. Tests: packages/workbench 10/10, apps/workbench 16/16.
+- **Without the fix** (app.ts and workbench.css stashed, rebuilt): `FAIL served: the target menu has 0 targets before any compile`, `FAIL served: the project menu opens on top of the page (9 projects)`, the same two for `file:`, and `smoke: 5 failed`.
+
+### What didn't work
+N/A
+
+### What I learned
+`overflow: hidden` on a positioned container clips its absolutely positioned descendants, menus included. Truncation belongs on the element whose text is truncated.
+
+### What was tricky to build
+Nothing. The first look was misleading because the menu's state was correct (not hidden, `display: flex`) while nothing appeared on screen. `elementFromPoint` is the test that shows it.
+
+### What warrants a second pair of eyes
+- The narrow-screen rules (`@media (max-width: 640px)` and `1060px`) still truncate the title. Check the header at about 600 px wide.
+- The fifth failure in the no-fix run was not identified. It is presumably knock-on from the same bug; with the fix every check passes.
+
+### What should be done in the future
+N/A
+
+### Code review instructions
+`packages/workbench/src/page/workbench.css` (the `.bar .proj` rule), `packages/workbench/src/page/app.ts` (`connection()`, `renderBar()` and the header markup), `apps/workbench/build/smoke.ts` (the two header checks). Run `npm run build -w apps/workbench -- --full && npm run smoke -w apps/workbench`.
+
+### Technical details
+- The cause line, before: `.bar .proj { flex: 0 1 auto; min-width: 120px; overflow: hidden; }`.
+- The page's `#projMenu` is `position: absolute; top: calc(100% + 6px)` inside `.proj`, which has `position: relative`, so `.proj` is its containing block and its overflow clips the menu.
+
+## Step 6: PR #32's review: a one-target adapter never got its target
+
+The automated review of PR #32 (comment 4842443847, `packages/workbench/src/page/app.ts:507`) found a real bug in Step 5's fix. The target `<select>` starts with one placeholder option. `renderBar()` rebuilt the options only when their count differed from the number of targets, so an adapter with exactly one target matched the placeholder's count and never got its option: the menu stayed on the placeholder, enabled. The comparison is now by ids, in a helper with a unit test.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 5 (standing authorization to address review comments and merge)
+**Assistant interpretation:** Fix the review finding at its cause, with a test that fails without the fix.
+**Inferred user intent:** A working target menu for every adapter, not only for apps/workbench's four targets.
+**Commit (code):** see below — "workbench: the target menu compares target ids, not counts, so a one-target adapter replaces the placeholder (PR #32 review)"
+
+### What I did
+- **`targetOptions(shown, targets)`** in `src/page/ui.ts` returns the options' HTML, or null when the select already shows exactly those ids in order, or when there are no targets. `renderBar()` uses it.
+- **`test/ui.test.ts`:**
+  - a one-target adapter replaces the placeholder;
+  - four targets do too;
+  - no rebuild when the ids already match, or when there are no targets;
+  - a rebuild when the targets change;
+  - escaping.
+- **With the old count comparison put back into the helper:** `✖ the target menu replaces its placeholder, even for a one-target adapter`, and `ℹ pass 1 ℹ fail 3`. Restored: `ℹ pass 4 ℹ fail 0`.
+
+### Why
+The smoke test's page has four targets, so it cannot see a one-target adapter. A helper that needs no DOM can be tested in node.
+
+### What worked
+- packages/workbench: `npm test`, 14/14 in both modes.
+- apps/workbench: 16/16.
+- The full build, then `npm run smoke -w apps/workbench`: "smoke: all passed", including the two header checks in both sessions.
+
+### What didn't work
+N/A
+
+### What I learned
+A count is not an identity. A placeholder makes "same number of options" true for the wrong options.
+
+### What was tricky to build
+N/A
+
+### What warrants a second pair of eyes
+N/A
+
+### What should be done in the future
+N/A
+
+### Code review instructions
+`packages/workbench/src/page/ui.ts` (`targetOptions`), `app.ts` (`renderBar`), `test/ui.test.ts`.
+
+### Technical details
+PR gate before this change: `PASS  pr ctk-026/project-menu (r1267) on tree 62424285e6b13e4e after 4:38: 5957 items, 2746 run, 0 shared, 3211 already proven`.

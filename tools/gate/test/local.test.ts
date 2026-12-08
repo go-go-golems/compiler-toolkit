@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { Local } from '../src/local.ts';
 import { render } from '../src/render.ts';
-import { demand, items } from './sched-helpers.ts';
+import { demand, items, until } from './sched-helpers.ts';
 
 const WORKER = fileURLToPath(new URL('./fixtures/worker.mjs', import.meta.url));
 const worker = (perMs: number) => () => ({ argv: [process.execPath, WORKER, String(perMs)] });
@@ -68,15 +68,17 @@ test('real processes: a superseded request\'s process is stopped', async () => {
   const local = new Local({ command: worker(50), host, graceMs: 200 });
   try {
     const a = local.submit({ requester: 'ada', task: 't', event: 'test', tree: 'T1', demands: [demand('suite', items(200), { ...quick, inputs: 'one' })] });
-    await new Promise(r => setTimeout(r, 150));
+    // conditions, not times: its process runs; once superseded, the process ends (SIGTERM, SIGKILL after graceMs)
+    const old = () => [...local.sched.jobs.values()].find(j => j.tree === 'T1');
+    const jobs = () => [...local.sched.jobs.values()].map(j => `${j.id} ${j.tree} ${j.state}`).join(', ');
+    await until("the first request's job to run", () => old()?.state === 'running', jobs);
     const b = local.submit({ requester: 'ada', task: 't', event: 'test', tree: 'T2', demands: [demand('suite', items(3), { ...quick, inputs: 'two' })] });
     const v = await b.report;
     assert.equal(v.verdict, 'pass');
     assert.equal(local.sched.view(a.id).state, 'superseded');
-    await new Promise(r => setTimeout(r, 400));
-    const old = [...local.sched.jobs.values()].find(j => j.tree === 'T1')!;
-    assert.equal(old.state, 'done');
-    assert.ok(old.endedAt! - old.startedAt! < 2_000, 'it did not run its ten seconds');
+    await until('the superseded job to end', () => !['running', 'stopping'].includes(old()!.state), jobs);
+    assert.equal(old()!.state, 'done');
+    assert.ok(old()!.endedAt! - old()!.startedAt! < 2_000, 'it did not run its ten seconds');
   } finally {
     await local.close();
   }

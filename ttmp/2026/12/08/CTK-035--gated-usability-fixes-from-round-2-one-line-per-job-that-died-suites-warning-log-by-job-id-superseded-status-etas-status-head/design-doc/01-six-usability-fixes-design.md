@@ -533,6 +533,45 @@ missing: no passing checkpoint on this tree (r1263 is running: npm run gate -- w
   one on another tree), `status --head` lists the first two and not the third.
 - `server.test.ts`: `requests({ tree })` returns every request on it, more than ten.
 
+## 7b. A seventh item, added by the coordinator: the flaky preemption test
+
+### 7b.1 Problem and evidence
+
+GitHub CI run 48110414908 (a docs-only branch) failed `test/remote.test.ts` "remote: a preempted job keeps what it
+finished; the rest runs in a new job" with `AssertionError: the slow suite ran in 1 jobs` (remote.test.ts:135). It
+passed on main's CI before: it depends on timing.
+
+### 7b.2 Cause
+
+The test submitted the preemptible `pr` job (20 items of 400 ms), slept a fixed 1.5 s, then submitted the `test` that
+preempts it after `preempt.afterMs` (2 s) of waiting. The scheduler counts the job running as soon as it starts it, but
+its process exists only once the job's agent has started and written `status.json` (job.ts:166), which is where the
+executor reads the pid it signals (hostd.ts:250, `kill`). A stop asked before then signals nothing; the executor's
+SIGKILL follows 10 s later (`killAt`). Where an agent takes long to start, the preemption came before the process
+existed and the job ran all its items before the SIGKILL: one job, no continuation. Reproduced here with a wrapper
+for the executor's `node` that sleeps 4 s before a job agent (`--job`) and not before a lister: the unchanged test
+fails with exactly that message; the probe shows the job `stopping` from 4.0 s to 12.5 s and then `done` with 20 of 20
+items.
+
+### 7b.3 Fix
+
+Wait for the condition the sleep stood for, not a time: the `slow` job is running and has sent at least one item line
+and not all twenty (its lines file under the Remote's state; the scheduler counts items only when a job ends). Then
+its agent is up, and it has at least 19 × 400 ms left against the test's 2 s wait. A shared helper,
+`until(what, ok, state, ms = 60 s)` in `test/sched-helpers.ts`, fails with what it waited for and what it saw (the
+jobs, their states and line counts, the host). The same pattern elsewhere: in `remote.test.ts`, the lost-host test (a
+sleep before dropping the executor, and one before asserting the host is lost) and the toolchain test (a sleep for the
+hello); in `local.test.ts`, the superseded-process test (a sleep for the job to run, one for it to end). Two sleeps
+stay, because no slow machine can make them fail: `lock.test.ts` checks that a waiter is still waiting after 60 ms,
+and `dash.test.ts` sleeps 30 ms only so that two clock readings differ.
+
+### 7b.4 Not fixed here
+
+The executor's late stop is a behaviour of `hostd.ts`, not only of the test: a job stopped (preempted, cancelled,
+superseded) while its agent starts runs on for up to 10 s and is then killed with SIGKILL. A fix would keep the stop
+and deliver it once `status.json` appears (or have `job.ts` check a stop marker after writing it). It is outside this
+item's scope and is reported to the coordinator.
+
 ## 8. Order of work and commits
 
 One commit per item, items 1 to 6 in order (§2 to §7), each with its test (checked to fail with the fix reverted), its `docs/cli.md` change, and its diary step. `docs/user-guide.md` is another branch's

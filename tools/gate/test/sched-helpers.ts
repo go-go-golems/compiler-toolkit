@@ -62,3 +62,9 @@ export const items = (n: number, from = 1, prefix = 'i'): string[] => Array.from
 export function demand(family: string, its: string[] | number, over: Partial<Demand> = {}): Demand {
   return { family, variant: '', arch: 'x64', items: typeof its === 'number' ? items(its) : its, inputs: 'in1', strength: 'required', cores: 2, fixedMs: 10_000, perItemMs: 1_000, timeoutMs: 600_000, ...over };
 }
+
+/** wait for a condition, not for a time (CTK-035): a loaded machine takes longer, never differently. Fails after `ms`
+ * naming what it waited for and, from `state`, what it saw */
+export async function until(what: string, ok: () => boolean, state: () => string = () => '', ms = 60_000): Promise<void> {
+  for (const t0 = Date.now(); !ok(); await new Promise(r => setTimeout(r, 20))) if (Date.now() - t0 > ms) throw new Error(`waited ${ms / 1000} s for ${what}${state() ? `; ${state()}` : ''}`);
+}

@@ -6,7 +6,7 @@
 // of the tree it does not declare fails every item, naming the file.
 
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test, { after } from 'node:test';
@@ -22,6 +22,7 @@ import type { Demand, RequestSpec } from '../src/types.ts';
 import { judgeRequest, renderVerdict } from '../src/verdict.ts';
 import { allowedOf, ledgerLines } from '../src/cli.ts';
 import { render } from '../src/render.ts';
+import { until } from './sched-helpers.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const GATE = join(HERE, '..');
@@ -93,6 +94,18 @@ function cluster(root: string, lostAfterMs = 60_000) {
   return { remote, join: join_ };
 }
 
+/** the item lines a job has sent so far (the scheduler counts its items when it ends) */
+const linesOf = (root: string, job: string): number => {
+  try {
+    return readFileSync(join(root, 'state', 'lines', `${job}.jsonl`), 'utf8').split('\n').filter(Boolean).length;
+  } catch {
+    return 0;
+  }
+};
+
+/** the jobs of a remote, for a failure message */
+const jobsOf = (remote: Remote, root: string): string => `jobs: ${[...remote.sched.jobs.values()].map(j => `${j.id} ${j.family} ${j.state} (${linesOf(root, j.id)} item lines)`).join(', ') || 'none'}; host ${remote.sched.hosts.get('here')?.state}`;
+
 const run = (name: string): Demand['run'] => {
   const s = SUITES.find(x => x.name === name)!;
   return { tool: 'tools/gate', suite: s, inputs: resolveInputs(s, []) };
@@ -130,7 +143,19 @@ test('remote: a preempted job keeps what it finished; the rest runs in a new job
   try {
     // a preemptible pr job on all four cores, then a test that needs one
     const pr = await remote.submit(request('pr', [demand('slow', { cores: 4, preemptible: true, itemize: true })], 'bo'));
-    await new Promise(r => setTimeout(r, 1_500));
+    // once the pr job runs and has finished some of its 20 items (400 ms each): its agent is up and can be stopped, and
+    // the test, which preempts after waiting preempt.afterMs (2 s), has items left to take. (A fixed 1.5 s was not
+    // enough where a job's agent took longer to start: the stop came before it had a process, and it ran to the end.)
+    const slowJob = () => [...remote.sched.jobs.values()].find(j => j.family === 'slow');
+    await until(
+      'the slow job to run and finish some, not all, of its items',
+      () => {
+        const j = slowJob();
+        const n = j ? linesOf(root, j.id) : 0;
+        return j?.state === 'running' && n >= 1 && n < 20;
+      },
+      () => jobsOf(remote, root),
+    );
     const t = await remote.submit(request('test', [demand('listed', { inputs: 'y' })]));
     const [vt, vp] = await Promise.all([remote.report(t.id), remote.report(pr.id)]);
     assert.deepEqual([vt.verdict, vp.verdict], ['pass', 'pass']);
@@ -153,12 +178,16 @@ test('remote: a host whose executor goes away is lost; its jobs run again when o
   let ex = attach();
   try {
     const { id } = await remote.submit(request('checkpoint', [demand('slow')]));
-    await new Promise(r => setTimeout(r, 800));
-    // the executor's link drops: no new jobs meanwhile, and after lostAfterMs the host is lost
+    // its job runs on the host (an item line came back), then the executor's link drops: no new jobs meanwhile, and
+    // after lostAfterMs the host is lost
+    await until(
+      'the slow job to run and send an item line',
+      () => [...remote.sched.jobs.values()].some(j => j.family === 'slow' && j.state === 'running' && linesOf(root, j.id) >= 1),
+      () => jobsOf(remote, root),
+    );
     ex.d.stop();
     remote.detach('here', ex.link);
-    await new Promise(r => setTimeout(r, 1_000));
-    assert.equal(remote.sched.hosts.get('here')!.state, 'lost');
+    await until('the host to be lost', () => remote.sched.hosts.get('here')!.state === 'lost', () => jobsOf(remote, root));
     assert.match(remote.sched.explain(id, Date.now()).join('\n'), /here unreachable/);
     // a new executor: the old job (still running on the host) is stopped, its unfinished items run again
     ex = attach();
@@ -177,7 +206,7 @@ test('remote: every job enforced; a read outside the declared inputs fails each 
   const { remote, join: attach } = cluster(root);
   const ex = attach();
   try {
-    await new Promise(r => setTimeout(r, 200));
+    await until("the executor's hello", () => remote.toolchains().x64 !== undefined, () => jobsOf(remote, root));
     const tc = remote.toolchains();
     assert.equal(tc.x64?.node, process.version, 'the executor says which node its jobs run with');
     const { id } = await remote.submit(request('checkpoint', [demand('peeker'), demand('declared')]));

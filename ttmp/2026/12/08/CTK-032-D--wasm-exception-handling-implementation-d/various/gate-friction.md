@@ -38,3 +38,9 @@
 - **What I expected:** nothing — the failure message is exact and helpful; this one is on me. Recorded because the inputs rule (declaration completeness) is easy to get wrong when copying a suite's shape by memory.
 - **Cost:** one request (r959, which otherwise ran everything: 795 passed).
 - **Severity:** slowed
+## 05:35 `expect` is keyed by the runner key, not by script
+- **Command:** `npm run gate -- wait r971` / `r985`
+- **What happened:** `spec/native-eh/tag on uu: no record (expected at least 6 passed)` although the suite itself reported `eh 98 (2 skipped)` — my `expect` used the script names as keys, but a record's key is the runner's `key` (the committed spec runners key by the suite word: `v1`, `v2`), and "a key with no record fails" (config-api §3).
+- **What I expected:** per-script expectations; the doc says "by runner key", which is unambiguous once you know what a runner key is — but neither doc shows the records' shape next to it (it is in apps/wasm/src/spec/main.ts's comment: "GATED_RESULTS gets one line per script, keyed by its suite").
+- **Cost:** two requests (r971, r985) — r971 also caught the default-suites regression (`main.ts` ran `eh` in every spec suite). Fixed: expect `{ eh: at(98) }`, and the default spec suites stay v1 and v2.
+- **Severity:** slowed

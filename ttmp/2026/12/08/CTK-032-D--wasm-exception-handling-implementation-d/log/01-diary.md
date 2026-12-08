@@ -67,3 +67,42 @@ new unwinding mechanism.
 - Result on x64: tag, throw, throw_ref, try_table all pass natively (98 passed, 0 failed); the whole monorepo's
   `npm test` is green in both modes.
 - Next: the a64 engine through the gate (bling), the gate suite wiring, and the final gate requests.
+
+## Gate requests (all `test --base 203187b76a1b`, server, no `--here`)
+
+- **r929**: submitted before the data was on the hosts: the eh suites errored ("no x64 host has data:eh-spec"); the
+  rest passed. Also caught: the spec suites' `--list-items` needed the data before the first fetch (fixed: the eh
+  scripts are a fixed list, the list needs no data).
+- **r941**: the fetch's fast path (file counts) was wrong → ENOTEMPTY on every eh job; fixed the counts (31 files) and
+  the "remove and fetch again" behavior.
+- **r959**: everything ran (795 passed) except the eh suites, refused with "read outside its inputs:
+  apps/wasm/p4/host/serial.ts" — the runner imports the P4 board's host side; my suite's inputs dropped it. Fixed.
+- **r971**: 803 items passed at the ledger, but the eh *items* said "no record": (a) my `expect` was keyed by script
+  instead of the runner key (`eh`), and (b) `main.ts`'s default suites had become v1, v2 *and* eh, so the committed
+  spec suites ran eh too. Fixed both.
+- **r985**: eh items still "no record" until the expect key was fixed (r985 ran after the main.ts fix, before the
+  expect fix landed in the tree).
+- **r997 PASS**: 795 items, 795 run, 0 shared. **spec/native-eh @x64 (uu): eh 98 (2 skipped); @arm64 (bling): eh 98
+  (2 skipped)** — the exception-handling spec suite passes on the native x86-64 and AArch64 engines. All existing
+  suites at their current counts (spec/native: v1 18830, v2 52811), the package tests in both modes, benches on both
+  hosts.
+
+## What is done and what is not
+
+Done: the proposal's decoder, validator, mid ops, translation, interpreter, x64 and AArch64 native backends and
+runtime; the pinned spec suite (tag, throw, throw_ref, try_table) passing on the interpreter and both native engines;
+the gate suite wired through the ticket's gate/95-eh-spec.ts (link `.gate.d/95-eh-spec.local.ts`).
+
+Not done (with reasons):
+- **The stretch (legacy EH)**: not attempted. The final form alone consumed the session; clang's legacy-form output
+  would need the legacy instructions (try/catch/catch_all/rethrow/delegate) through decoder, validator, translation
+  and a distinct lowering, and its payoff (the setjmp/longjmp reference builds) belongs with CTK-032's coordinator.
+- **`cast.wast`, tag.wast's identity/subtyping tests, try_table.wast's typed-reference and tail-call parts**: cut at
+  pin time (documented in ehdata.ts's header); they test proposals this engine does not implement (GC subtyping,
+  function references, tail calls).
+- **Two message mismatches** on throw.wast (the reference's detailed "type mismatch: instruction requires…" texts);
+  the runner counts them as passed-with-note, as it already does across v1/v2.
+- **Instantiation that throws from a start function** is reported as an exception by the interpreter and (untested)
+  a trap-flavored failure natively; no spec test covers it in the pinned set.
+- The exception objects are never freed (a leak, both engines) — acceptable for the spec suite, a decision to revisit
+  with a real consumer (ctk-c's setjmp lowering).

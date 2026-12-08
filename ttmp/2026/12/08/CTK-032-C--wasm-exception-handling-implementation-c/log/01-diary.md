@@ -327,4 +327,11 @@ so a failure there is a known gap, not a gate failure, as long as the pass count
 against the base commit — that is the coordinator's `checkpoint` on `203187b76a1b` to compare with, and I say so here
 rather than claim these suites are green.
 
-Final `test` request on the legacy commit: r672 (see the summary; the verdict arrived after the session's work).
+Final `test` request on the legacy commit: **r672 PASS after 9.6 min, 792 items run** — the whole `test` event on the
+tree with the native backends and the legacy instructions: packages mid/backend, apps/wasm x64+arm64 both checks modes,
+the three type-checks, `spec/native` and `bench` on both architectures, and the three exception-handling suites
+(`spec/eh-interp`, `spec/eh-native`, `spec/eh-native-checked`).
+
+`checkpoint` r617 (on the native-backend commit, before the legacy work) was still running its realworld/corpus
+programs when the session ended; its failing items are the allowed, pre-existing ones of §9 above. `npm run gate -- wait
+r617` gets its verdict.

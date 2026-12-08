@@ -209,3 +209,25 @@ A direct stats read from `keepGcRoots` on that same linked input confirmed `{ ca
 r845 passed 386 of 391 clang reference items: 196 default, 188 GC-stress, and 2 no-throw. The stack-overflow oracle that failed in the uninstrumented default build now passes. The reference retains the four VFS path mismatches also present in the ctk-c build. Its only additional failing item is `micropython/ref/micropython-gcstress/extmod_vfs_fat_finaliser`, which reports `wrong output: stdout differs from tests/extmod/vfs_fat_finaliser.py.exp, line 2: got "", expected "x0"`. The regular reference build passes that case. Checking the pinned upstream test to characterize the remaining difference without loosening the oracle.
 
 The upstream FAT finalizer test creates files without closing them, forces collection, and reads four back to check that the finalizers flushed them. Its setup attempts to avoid stale C-stack values, and deliberately omits the last file because conservative stack scanning can retain it. The clang stress case's missing first file contents are consistent with retention under a different allocation schedule. The current evidence establishes the output difference but does not isolate the retained value. Kept the oracle and raised the reference minimum from 197 to the 386 observed with root stores. [MicroPython v1.29.0 test](https://github.com/micropython/micropython/blob/v1.29.0/tests/extmod/vfs_fat_finaliser.py)
+
+Commit ced78dc sets the observed reference floor. `npm run gate -- checkpoint --base 203187b76a1b --engines eh-interp --task ctk-032/a-final-counts --detach` submitted r900 on tree 74b52206bf64f38b. The only production-code changes since r845 are comment corrections in the shared timing fixtures. The new gate also carries the new exact reference count requirements.
+
+r845 finished with PASS after 47:59 (4,172 items, 3,124 run, 571 shared, 477 already proven). `npm run gate -- wait r845 --json /tmp/ctk032a-r845-strict.json` repeated that PASS against the updated reference floors of Lua 35, xz 20 and MicroPython 386. The C workspace passed 222 tests per mode with one skip. All historical specs, compiler corpora, benchmark checksums and the 214 EH assertions per configuration kept their counts. r900 remains in flight on the stricter final checkout.
+
+At 07:54 UTC, cancelled my r865 with `npm run gate -- cancel r865` because r900 covers the same compiler code, corrected documentation and the higher MicroPython reference minimum. The remaining r865 jobs would duplicate the stricter final checkpoint.
+
+The official MicroPython 1.29.0 archive subsequently matched the manifest SHA-256. The extracted FAT test and its .exp confirm the same fixture as the tagged source and the expected lines `MemoryError`, `x0`, `x1`, `x2`, `x3`.
+
+At 08:03 UTC, r900 repeated the 386 of 391 MicroPython clang reference passes and all 20 xz references. The same five MicroPython reference differences recurred. r900 also passed the gate package's 148 tests, selected because the ticket's expectations changed.
+
+## 8. Final verdict
+
+`npm run gate -- wait r900 --json /tmp/ctk032a-r900.json` returned `PASS  checkpoint ctk-032/a-final-counts (r900) on tree 74b52206bf64f38b after 17:37: 4173 items, 4173 run, 0 shared, 0 already proven`. The tested commit is ced78dc. All 28 demands met their minima.
+
+- All 119 final assertions and 95 legacy assertions passed on the interpreter and in both native modes on x86-64 and AArch64.
+- Historical specs kept 18,830 v1 and 52,811 v2 checks in each native configuration. All 13 benchmark variants passed their checksum checks on both architectures. The C conformance suites kept 219 c-testsuite, 1,518 torture and 120 libc-test passes.
+- Wasm package tests passed 271 per mode on x86-64 and 273 on AArch64. The C package passed 222 per mode. The gate package passed 148.
+- Lua passed all 35 clang reference checks. xz passed all 20. MicroPython passed 386 of 391 reference checks. The remaining reference differences were four known WASI working-directory cases and one FAT finalizer case specific to the clang GC-stress variant.
+- Native exception reference collection runs at an outermost host-call return. Live host handles and unmanaged C escapes may retain references for the process lifetime. Reserved-core timings were outside the continuation's correctness runs.
+
+Continuation requests r644 and r738 passed when judged against their submission-era expectations. r771, r845 and r900 printed PASS directly. r591 was superseded by r644. I cancelled r689, r799 and r865 after later requests covered their pending work. Every request used base 203187b76a1b.

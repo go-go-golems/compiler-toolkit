@@ -33,7 +33,7 @@ The ticket's gate configuration adds pinned exception-handling fixtures to the n
 
 ## Status
 
-The continuation restored the complete final EH fixtures and added the legacy fixtures. Checkpoint **r738** passed all 119 final-form assertions on the interpreter and in both native modes on x86-64 and AArch64. The diary records the subsequent checkpoints and previous regression verdicts.
+Final checkpoint **r900** passed all 28 demands on implementation commit `ced78dc`. Each interpreter and native configuration passed all 214 pinned assertions, including 119 final-form and 95 legacy assertions. The clang reference runs passed 35 Lua, 20 xz and 386 MicroPython checks. The diary records the remaining MicroPython failures and the earlier checkpoints.
 
 ## Topics
 

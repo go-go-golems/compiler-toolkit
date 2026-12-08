@@ -148,6 +148,11 @@ const funcs: [name: string, locals: string[], body: number[]][] = [
   ['sbytes', ['i32', 'i32'], [...loopRt(x, [...I.get(2), ...i, ...load8s(1024), ...I['i32.add'], ...I.set(2)], 1), ...I.get(2)]],
   // s ^= halves[i] (16-bit, signed), i stepping by 2 bytes while i != x: a run-time count of the `ne` kind
   ['bytes16s', ['i32', 'i32'], [...loopRt(x, [...I.get(2), ...i, ...load16s(2048), ...I['i32.xor'], ...I.set(2)], 2, I['i32.ne']), ...I.get(2)]],
+  // s++ while i != x, i stepping by 2^26 (PR #27 review): the least vector advance before the loop, 4·4·IL·2^26, must fit
+  // in 32 bits (at IL 4 it is 2^32, whose i32 constant wraps to 0 and let x = 2^26 into the vector loop): IL 2
+  ['bigstep', ['i32', 'i32'], [...loopRt(x, [...I.get(2), ...I.i32(1), ...I['i32.add'], ...I.set(2)], 1 << 26, I['i32.ne']), ...I.get(2)]],
+  // the same stepping by 2^28: 4·4·1·2^28 is 2^32 already, so no count could reach the vector loop: refused
+  ['hugestep', ['i32', 'i32'], [...loopRt(x, [...I.get(2), ...I.i32(1), ...I['i32.add'], ...I.set(2)], 1 << 28, I['i32.ne']), ...I.get(2)]],
   // Y[i] = X[i] + 1.5 for i < x (signed), ctk-c's element counter: a run-time count, bounds tested at run time
   ['rtaxpy', ['i32'], [...loopRt(x, st(8192, [...ld(1024, i8), ...f64(1.5), ...I['f64.add']], i8), 1, I['i32.lt_s']), ...ret0]],
   // B32[i] = 3 A8[i]: streams with different m (i and i << 2), 256 iterations
@@ -213,6 +218,7 @@ const calls: Calls = [
   ['initf', 0], ['outerk', 0], S(8192),
   ['initf', 0], ['bytes', 0], ['bytes', 5], ['bytes', 63], ['bytes', 64], ['bytes', 65], ['bytes', 66], ['bytes', 1000], ['bytes', 4097], ['bytes', 20000],
   ['sbytes', 0], ['sbytes', 77], ['sbytes', 4099],
+  ['bigstep', 1 << 26], ['bigstep', 0], ['bigstep', 1 << 30], ['bigstep', 1 << 31], ['hugestep', 0], ['hugestep', 1 << 28],
   ['bytes16s', 202], ['bytes16s', 128], ['bytes16s', 130], ['bytes16s', 1000], ['bytes16s', 4096], ['bytes16s', 0],
   ['initf', 0], ['rtaxpy', 7], S(8192), ['rtaxpy', 32], S(8192), ['rtaxpy', 33], S(8192), ['rtaxpy', 100], S(8192), ['rtaxpy', -5], S(8192), ['rtaxpy', 1001], S(8192), ['rtaxpy', 20000], S(8192), S(65536),
   ['initf', 0], ['widen', 0], S(8192),
@@ -270,6 +276,8 @@ const EXPECT: [name: string, verdict: VectorizeDecision['verdict'], reason: RegE
   ['sbytes', 'vectorized', /4 lanes, 16 iteration.*a run-time count \(lt_u\), 0 carried, 1 reduced/],
   ['bytes16s', 'vectorized', /4 lanes.*a run-time count \(ne\), 0 carried, 1 reduced/],
   ['rtaxpy', 'vectorized', /2 lanes.*a run-time count \(lt_s\)/],
+  ['bigstep', 'vectorized', /\(2 interleaved\).*a run-time count \(ne\)/],
+  ['hugestep', 'refused', /least vector advance \(4·4·1·268435456\) does not fit in 32 bits/],
   ['widen', 'vectorized', /4 lanes, 16 iteration.*16 vector \+ 0 scalar/],
   ['rlive', 'vectorized', /\(4 interleaved\), 14 vector \+ 8 scalar iterations, 1 carried/],
   ['fsum', 'refused', /a float reduction \(f64\.add/],

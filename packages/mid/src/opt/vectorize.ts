@@ -586,9 +586,14 @@ function plan(fn: Fn<any>, L: Loop<AnyBlock>, R: Ranges): Plan | string {
   for (const [q, x] of rec)
     if ((q.uses as V[]).length && !laneOf.has(`${id(x)}@${F - 1}`) && (last || (q.uses as V[]).some(u => u.block !== H))) refuse(`a carried value the vector loop does not compute (${q.ref})`);
 
-  // interleaving: IL copies of the vector body per iteration of the vector loop, while enough iterations remain
+  // interleaving: IL copies of the vector body per iteration of the vector loop, while enough iterations remain. A
+  // run-time count is guarded by its counter advancing at least MIN_VECTOR_TRIPS·F·IL·S before the loop; that advance
+  // must fit in 32 bits, or the guard's constant would wrap (to 0 for 2^32: every count would pass it, and the vector
+  // loop run with no vector iterations) and no count could reach it anyway: take fewer copies, or none.
   const size = order.length + reds.length;
-  const IL = INTERLEAVE.find(k => (T === null || Math.floor((T - lastN) / (F * k)) >= MIN_VECTOR_TRIPS) && size * k <= MAX_INTERLEAVED) ?? 1;
+  const fits = (k: number) => T !== null || MIN_VECTOR_TRIPS * F * k * S < 2 ** 32;
+  const IL = INTERLEAVE.find(k => (T === null || Math.floor((T - lastN) / (F * k)) >= MIN_VECTOR_TRIPS) && size * k <= MAX_INTERLEAVED && fits(k)) ?? 1;
+  if (!fits(IL)) refuse(`a run-time count whose least vector advance (${MIN_VECTOR_TRIPS}·${F}·${IL}·${S}) does not fit in 32 bits`);
   const Tv = T === null ? null : Math.floor((T - lastN) / (F * IL)),
     rem = T === null ? null : T - Tv! * F * IL;
 

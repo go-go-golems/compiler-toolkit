@@ -76,8 +76,13 @@ several targets, and freezing one target's output blocks improvements for all of
   goes into a numbered script in your ticket (`ttmp/…/<ticket>/gate/45-name.ts`, committed with the ticket), linked for
   your worktree with `npm run gate -- link ttmp/…/<ticket>/gate`. The link (`.gate.d/45-name.local.ts`) is git-ignored,
   so merging brings the file but never the link; every command prints the loaded files first, `.local` ones marked.
-  `npm run gate -- pr` refuses a configuration with a `.local` file: before the pull request, move what main needs into
-  `.gate.d/` as a regular numbered file and `npm run gate -- unlink`. The gate's README, "Configuring a repository".
+  The number only matters when the script replaces a shared definition (it must load after it). Import `.gate.d/`'s
+  shared code by name, `import { ALL, at, NODE } from '#gate/lib.ts'` (a relative `./lib.ts` resolves in the ticket's
+  folder); add your suite to an event with `g.join('test', { suites: ['spec/eh'], when: 'reached', strength:
+  'required', why: '…' })`, not `g.event.replace`; give new data a `g.fetch` (its job makes the data on whichever host
+  runs it: nothing to prepare on the hosts). `npm run gate -- pr` refuses a configuration with a `.local` file: before
+  the pull request, move what main needs into `.gate.d/` as a regular numbered file and `npm run gate -- unlink`. The
+  gate's `docs/config-api.md` §1.1, "How a configuration is composed".
 - **Which outputs changed** is a diagnostic, never a requirement.
 
 ## Refactors: the end result is gated, not each step

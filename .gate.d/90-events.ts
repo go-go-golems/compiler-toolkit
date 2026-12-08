@@ -15,6 +15,9 @@
 // Markdown files changed); `reached`, suites of a workspace the change reaches (it, or a workspace it depends on,
 // changed; a change outside the workspaces reaches the suites that declare it); `rest`, the suites it does not reach.
 // A type-check is dropped where the same workspace's tests run (they type-check first).
+//
+// A branch adds its own suite to an event with g.join('test', row) from its ticket's script, whatever that file's number:
+// joined rows come after these, so they add suites and never change what this table decides (docs/config-api.md §6).
 
 import type { Event, EventPolicy, GateConfig, Take } from '@go-go-golems/ctk-gate';
 

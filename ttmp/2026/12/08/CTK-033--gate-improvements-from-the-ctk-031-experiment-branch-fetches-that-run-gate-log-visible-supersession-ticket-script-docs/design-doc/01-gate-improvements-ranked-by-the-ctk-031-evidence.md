@@ -888,6 +888,16 @@ same correction if the experiment is run again.
 
 **Size.** XS.
 
+**As built (2026-12-08), after D0.** `AGENTS.md`'s example stays `45-name.ts`; the bullet now says the number matters
+only for a `replace` of a shared definition, shows `import { ALL, at, NODE } from '#gate/lib.ts'` and
+`g.join('test', { … })`, says a new fetch needs nothing prepared on the hosts, and points at config-api §1.1.
+`.gate.d/90-events.ts`'s header says how a branch adds a row (`g.join`, any number, after the table's rows);
+`.gate.d/lib.ts`'s header says it is imported as `#gate/lib.ts`; `.gate.d/02-data.ts`'s header states B1's and B2's
+fetch rule (runs before every job on any host; exits 0 when its data is in place; data nothing can make is `data`)
+instead of the interim "must be present on every host" line, which B1 made unnecessary. No test can fail for comments:
+`npm run gate -- config` loads, and `test/config.test.ts` (the `.gate.d/` type-check) and `test/same-plans.test.ts`
+pass. The CTK-032 brief on `ctk-032/base` is not changed here (only if the experiment runs again).
+
 ## 8. Isolation: design questions
 
 The experiment's brief forbade agents to inspect other requesters' requests, and CTK-031 could only observe whether

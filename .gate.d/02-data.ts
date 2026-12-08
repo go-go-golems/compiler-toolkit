@@ -1,5 +1,7 @@
 // 02-data.ts — third-party data: the pins of what suites read (a fingerprint's data part), the spec suite's data as a
-// fetch, and the folders no suite reads.
+// fetch, and the folders no suite reads. A fetch runs before every job of a suite that names it, on whichever host runs
+// the job, so a branch's new fetch (in its ticket's script) makes its data on the first request with nothing prepared
+// on the hosts; it must exit 0 when its data is already in place. Data that nothing here can make is a suite's `data`.
 
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';

@@ -251,3 +251,34 @@ pass  bench @arm64                         bling     clang 13, … ours 13, … 
 
 Then f311346: the `TranslateOptions` comment says who checks the statement (the native runtime; the interpreter,
 whose host functions can throw, takes the embedder's word). Comment only.
+
+## 11. The `pr` gate (r1607) and the full timings
+
+`npm run gate -- pr --base 7f56903 --detach` on 57ed1bf (tree 289c6c148605abbd):
+
+```
+PASS  pr ctk-039/exn-poll (r1607) on tree 289c6c148605abbd after 19:13: 5989 items, 5979 run, 0 shared, 10 already proven
+pass  spec/native @x64            v1 18830 (430 skipped), v2 52811 (1112 skipped), eh 205 (9 skipped)
+pass  spec/native @arm64          v1 18830 (430 skipped), v2 52811 (1112 skipped), eh 205 (9 skipped)
+pass  spec/native-checked @x64    … eh 205 (9 skipped)        (and @arm64 the same)
+pass  corpus/c-testsuite/native @x64       native 219 (1 known failures)
+pass  corpus/torture/native @x64           native 1518 (126 known failures)
+pass  libc-test/native @x64                native 120
+pass  realworld/lua/native @x64            lua/native 8, lua/ref 35
+pass  realworld/micropython/native @x64    micropython/native 387 (4 known failures), micropython/ref 386 (5 known failures)
+pass  realworld/xz/native @x64             xz/native 20, xz/ref 20
+… (every realworld and realworld-rt project, bench on both hosts, every package test in both modes: pass)
+ledger: 5979 required items: 5834 passed, 145 known failures (suites that allow them); 10 recommended or diagnostic
+```
+
+The counts are CTK-032's (its r1421: 5,989 items, 145 known failures; Lua ref 35, xz ref 20, MicroPython ref 386).
+I ran a second `wait` beside one already running twice by mistake and stopped the extra one each time; one wait
+timed out at its own `timeout 580` (exit 124) and was started again.
+
+The full timings, submitted back to back with `--detach -- --workloads kernels,programs --builds clang,ours,ctkc
+--rounds 5` (r1379's configuration: 40 workloads): r1661 `ctk039-full-base-9f3b7f5` (worktree exn-poll-base),
+r1663 `ctk039-full-branch-57ed1bf` (this worktree), r1665 `ctk039-full-main-7f56903` (a worktree of main,
+exn-poll-main). (A first loop over them in zsh failed: `cd: no such file or directory: …/exn-poll-base
+ctk039-full-base-9f3b7f5`; zsh does not split `$spec`; run again under `bash -c`.) The branch's upload had one
+untracked file, `scripts/05-table.py` (ttmp, inert), so its tree is 003c0219330d70da, not the `pr` gate's 289c6c14;
+the code is the same.

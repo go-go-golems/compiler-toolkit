@@ -37,13 +37,119 @@ static inline ctkw_instance *inst_of(uint8_t *ctx) { return (ctkw_instance *)*sl
 static const char *const MESSAGES[] = {
     "", "unreachable", "integer divide by zero", "integer overflow", "invalid conversion to integer",
     "out of bounds memory access", "undefined element", "uninitialized element", "indirect call type mismatch",
-    "call stack exhausted", "out of bounds table access",
+    "call stack exhausted", "out of bounds table access", "null exception reference", "out of memory",
 };
 const char *ctkw_trap_message(int code) {
   return code > 0 && code < (int)(sizeof MESSAGES / sizeof *MESSAGES) ? MESSAGES[code] : "trap";
 }
 
 static __thread sigjmp_buf *current_jmp;
+
+// The backends access the payload directly. Every field has a 16-byte slot, including all v128 bits.
+struct ctkw_exception {
+  ctkw_tag *tag;
+  ctkw_exception *next, *work;
+  uint64_t flags;
+  uint64_t fields[][2];
+};
+_Static_assert(offsetof(ctkw_exception, fields) == 32, "exception payload offset");
+
+enum { EXN_RETAINED = 1, EXN_HOST_ROOT = 2, EXN_MARKED = 4 };
+static __thread ctkw_exception *pending_exception;
+static ctkw_exception *retained_exceptions;
+static ctkw_instance *instances;
+static size_t collection_debt;
+// Raw C exports and tables/globals handed to C can leave references in memory outside the runtime's root set.
+static int unmanaged_roots;
+
+static void clear_exception(uint32_t retain) {
+  ctkw_exception *exn = pending_exception;
+  pending_exception = NULL;
+  if (!exn || (exn->flags & EXN_RETAINED)) return;
+  if (!retain) {
+    free(exn);
+    return;
+  }
+  exn->flags |= EXN_RETAINED;
+  exn->next = retained_exceptions;
+  retained_exceptions = exn;
+  collection_debt++;
+}
+
+static void mark_exception(ctkw_exception **work, uint64_t ref) {
+  ctkw_exception *exn = (ctkw_exception *)(uintptr_t)ref;
+  if (!exn || (exn->flags & EXN_MARKED)) return;
+  exn->flags |= EXN_MARKED;
+  exn->work = *work;
+  *work = exn;
+}
+
+// Run at the outermost array entry's return, when no compiled activation has live register or stack roots.
+static void collect_exceptions(void) {
+  ctkw_exception *work = NULL;
+  for (ctkw_exception *exn = retained_exceptions; exn; exn = exn->next)
+    if (exn->flags & EXN_HOST_ROOT) mark_exception(&work, (uintptr_t)exn);
+  for (const ctkw_instance *in = instances; in; in = in->next) {
+    const ctkw_module *m = in->mod;
+    for (uint64_t i = 0; i < m->nimport_globals + m->nglobals; i++)
+      if (in->globals[i].type == CTKW_EXNREF) mark_exception(&work, *in->globals[i].ptr);
+    for (uint64_t i = 0; i < m->nimport_tables + m->ntables; i++) {
+      const ctkw_table *table = in->tables[i];
+      if (table->elemtype == CTKW_EXNREF)
+        for (uint32_t j = 0; j < table->size; j++) mark_exception(&work, table->elems[j]);
+    }
+    for (uint64_t i = 0; i < m->nelems; i++)
+      if (m->elems[i].elemtype == CTKW_EXNREF && in->elem_refs[i])
+        for (uint64_t j = 0; j < in->elem_len[i]; j++) mark_exception(&work, in->elem_refs[i][j]);
+  }
+  while (work) {
+    ctkw_exception *exn = work;
+    work = exn->work;
+    const ctkw_type *type = exn->tag->type;
+    for (uint64_t i = 0; i < type->nparams; i++)
+      if (type->params[i] == CTKW_EXNREF) mark_exception(&work, exn->fields[i][0]);
+  }
+  ctkw_exception **link = &retained_exceptions;
+  while (*link) {
+    ctkw_exception *exn = *link;
+    if (exn->flags & EXN_MARKED) {
+      exn->flags &= ~EXN_MARKED;
+      link = &exn->next;
+    } else {
+      *link = exn->next;
+      free(exn);
+    }
+  }
+  collection_debt = 0;
+}
+
+ctkw_exception *ctkw_exn_new(uint8_t *ctx, uint32_t index) {
+  ctkw_tag *tag = inst_of(ctx)->tags[index];
+  ctkw_exception *exception = calloc(1, sizeof *exception + sizeof exception->fields[0] * tag->type->nparams);
+  if (!exception) ctkw_trap(CTKW_TRAP_ALLOCATION);
+  exception->tag = tag;
+  return exception;
+}
+
+ctkw_exception *ctkw_exn_pending(uint8_t *ctx) {
+  (void)ctx;
+  return pending_exception;
+}
+
+void ctkw_exn_raise(uint8_t *ctx, ctkw_exception *exception) {
+  (void)ctx;
+  if (!exception) ctkw_trap(CTKW_TRAP_NULL_EXCEPTION);
+  pending_exception = exception;
+}
+
+void ctkw_exn_clear(uint8_t *ctx, uint32_t retain) {
+  (void)ctx;
+  clear_exception(retain);
+}
+
+uint32_t ctkw_exn_match(uint8_t *ctx, ctkw_exception *exception, uint32_t tag) {
+  return exception->tag == inst_of(ctx)->tags[tag];
+}
 
 void ctkw_trap(int code) {
   if (!current_jmp) {
@@ -109,35 +215,128 @@ static void install(void) {
   sigaction(SIGFPE, &sa, 0);
 }
 
+// A normal entry drives a sequence of raw array entries. Each tail call returns its request through the regular
+// epilogue, so the driver invokes the replacement body after the old native activation is gone.
+typedef struct tail_request {
+  struct tail_request *outer;
+  ctkw_func *func;
+  ctkw_tail_adapter adapter;
+  uint64_t slots[];
+} tail_request;
+static __thread tail_request *tail_pending, *tail_active;
+
+static size_t slot_count(uint64_t n, const uint8_t *types) {
+  size_t count = 0;
+  for (uint64_t i = 0; i < n; i++) count += types[i] == CTKW_V128 ? 2 : 1;
+  return count;
+}
+
+static uint64_t *prepare_tail(ctkw_func *func, ctkw_tail_adapter adapter) {
+  const ctkw_type *type = func->type;
+  size_t n = slot_count(type->nparams, type->params);
+  size_t results = slot_count(type->nresults, type->results);
+  if (results > n) n = results;
+  tail_request *request = calloc(1, sizeof *request + n * sizeof(uint64_t));
+  if (!request) ctkw_trap(CTKW_TRAP_ALLOCATION);
+  request->func = func;
+  request->adapter = adapter;
+  tail_pending = request;
+  return request->slots;
+}
+
+uint64_t *ctkw_tail_direct(uint8_t *ctx, uint32_t func, ctkw_tail_adapter adapter) {
+  return prepare_tail(inst_of(ctx)->funcs[func], adapter);
+}
+
+uint64_t *ctkw_tail_indirect(uint8_t *ctx, uint32_t table, uint32_t sig, uint32_t index, ctkw_tail_adapter adapter) {
+  ctkw_instance *in = inst_of(ctx);
+  const ctkw_table *t = in->tables[table];
+  if (index >= t->size) ctkw_trap(CTKW_TRAP_UNDEFINED_ELEMENT);
+  ctkw_func *func = (ctkw_func *)(uintptr_t)t->elems[index];
+  if (!func) ctkw_trap(CTKW_TRAP_UNINITIALIZED_ELEMENT);
+  if (func->typeid != *slot(ctx, in->mod->off_typeids + 8 * sig)) ctkw_trap(CTKW_TRAP_INDIRECT_TYPE);
+  return prepare_tail(func, adapter);
+}
+
+static void discard_tail_frames(tail_request *outer) {
+  while (tail_active != outer) {
+    tail_request *done = tail_active;
+    tail_active = done->outer;
+    free(done);
+  }
+}
+
+void ctkw_tail_invoke(ctkw_func *func, uint64_t *slots) {
+  tail_request *outer = tail_active;
+  func->array(slots);
+  while (tail_pending) {
+    tail_request *next = tail_pending;
+    tail_pending = NULL;
+    discard_tail_frames(outer);
+    next->outer = outer;
+    tail_active = next;
+    if (next->func->array) next->func->array(next->slots);
+    else next->adapter(next->slots, next->func);
+  }
+  if (tail_active != outer) {
+    const ctkw_type *type = func->type;
+    memcpy(slots, tail_active->slots, slot_count(type->nresults, type->results) * sizeof(uint64_t));
+    discard_tail_frames(outer);
+  }
+}
+
 int ctkw_call(ctkw_func *f, uint64_t *slots) {
   install();
   sigjmp_buf jb;
   sigjmp_buf *saved = current_jmp;
+  ctkw_exception *saved_exception = pending_exception;
+  tail_request *saved_tail = tail_active;
+  tail_request *saved_request = tail_pending;
+  tail_pending = NULL;
+  pending_exception = NULL;
   int code = sigsetjmp(jb, 1);
-  if (code) {
-    current_jmp = saved;
-    return code;
+  if (!code) {
+    current_jmp = &jb;
+    ctkw_tail_invoke(f, slots);
+    if (pending_exception) code = CTKW_UNCAUGHT;
   }
-  current_jmp = &jb;
-  f->array(slots);
+  free(tail_pending);
+  tail_pending = saved_request;
+  discard_tail_frames(saved_tail);
+  clear_exception(0);
+  pending_exception = saved_exception;
   current_jmp = saved;
-  return 0;
+  if (!code && retained_exceptions) {
+    for (uint64_t i = 0, slot_index = 0; i < f->type->nresults; i++) {
+      uint8_t type = f->type->results[i];
+      if (type == CTKW_EXNREF && slots[slot_index])
+        ((ctkw_exception *)(uintptr_t)slots[slot_index])->flags |= EXN_HOST_ROOT;
+      slot_index += type == CTKW_V128 ? 2 : 1;
+    }
+  }
+  if (!saved && !unmanaged_roots && collection_debt >= 256) collect_exceptions();
+  return code;
 }
 
 // ------------------------------------------------------------------ canonical types
-static struct { uint64_t np, nr; const uint8_t *p, *r; } types[1 << 16];
+static struct { uint64_t np, nr; const uint8_t *p, *r; const char *canonical; } types[1 << 16];
 static uint64_t ntypes;
 
 uint64_t ctkw_type_id(const ctkw_type *t) {
-  for (uint64_t i = 0; i < ntypes; i++)
-    if (types[i].np == t->nparams && types[i].nr == t->nresults && !memcmp(types[i].p, t->params, t->nparams) &&
-        !memcmp(types[i].r, t->results, t->nresults))
+  for (uint64_t i = 0; i < ntypes; i++) {
+    if (types[i].canonical || t->canonical) {
+      if (types[i].canonical && t->canonical && !strcmp(types[i].canonical, t->canonical)) return i + 1;
+    } else if (types[i].np == t->nparams && types[i].nr == t->nresults &&
+        !memcmp(types[i].p, t->params, t->nparams) && !memcmp(types[i].r, t->results, t->nresults)) {
       return i + 1;
+    }
+  }
   if (ntypes == sizeof types / sizeof *types) abort();
   types[ntypes].np = t->nparams;
   types[ntypes].nr = t->nresults;
   types[ntypes].p = t->params;
   types[ntypes].r = t->results;
+  types[ntypes].canonical = t->canonical;
   return ++ntypes;
 }
 
@@ -312,12 +511,16 @@ int ctkw_instantiate(const ctkw_module *m, const ctkw_extern *imports, ctkw_inst
   in->tables = calloc(ntab + 1, sizeof *in->tables);
   in->globals = calloc(nglob + 1, sizeof *in->globals);
   in->funcs = calloc(nfun + 1, sizeof *in->funcs);
+  if (m->nimport_tags || m->ntags) {
+    in->tags = calloc(m->nimport_tags + m->ntags, sizeof *in->tags);
+    if (!in->tags) FAIL(CTKW_ERROR, "out of memory");
+  }
   in->elem_refs = calloc(m->nelems + 1, sizeof *in->elem_refs);
   in->elem_len = calloc(m->nelems + 1, sizeof *in->elem_len);
   in->data_dropped = calloc(m->ndatas + 1, sizeof *in->data_dropped);
 
   // imports
-  uint64_t fi = 0, ti = 0, gi = 0;
+  uint64_t fi = 0, ti = 0, gi = 0, ei = 0;
   for (uint64_t i = 0; i < m->nimports; i++) {
     const ctkw_import *im = &m->imports[i];
     const ctkw_extern *ex = &imports[i];
@@ -326,7 +529,11 @@ int ctkw_instantiate(const ctkw_module *m, const ctkw_extern *imports, ctkw_inst
     switch (im->kind) {
     case CTKW_FUNC: {
       ctkw_func *f = ex->ptr;
-      if (f->typeid != ctkw_type_id(&m->types[im->a])) FAIL(CTKW_LINK_ERROR, "incompatible import type: function %.*s", (int)im->name_len, im->name);
+      const ctkw_type *type = &m->types[im->a];
+      if (f->typeid != ctkw_type_id(type)) FAIL(CTKW_LINK_ERROR, "incompatible import type: function %.*s", (int)im->name_len, im->name);
+      if (!f->inst)
+        for (uint64_t j = 0; j < type->nparams; j++)
+          if (type->params[j] == CTKW_EXNREF) unmanaged_roots = 1;
       in->funcs[fi] = f;
       *slot(ctx, m->off_import_funcs + 8 * fi) = (uint64_t)(uintptr_t)f;
       fi++;
@@ -336,6 +543,7 @@ int ctkw_instantiate(const ctkw_module *m, const ctkw_extern *imports, ctkw_inst
       ctkw_table *t = ex->ptr;
       if (t->elemtype != im->a || !limits_match(t->size, t->max, t->max != UINT32_MAX, im->b, im->c))
         FAIL(CTKW_LINK_ERROR, "incompatible import type: table %.*s", (int)im->name_len, im->name);
+      if (t->elemtype == CTKW_EXNREF) unmanaged_roots = 1;
       in->tables[ti] = t;
       *slot(ctx, m->off_tables + 8 * ti) = (uint64_t)(uintptr_t)t;
       ti++;
@@ -348,15 +556,30 @@ int ctkw_instantiate(const ctkw_module *m, const ctkw_extern *imports, ctkw_inst
       in->memory = mem;
       break;
     }
+    case CTKW_TAG: {
+      ctkw_tag *tag = ex->ptr;
+      if (tag->typeid != ctkw_type_id(&m->types[im->a]))
+        FAIL(CTKW_LINK_ERROR, "incompatible import type: tag %.*s", (int)im->name_len, im->name);
+      in->tags[ei++] = tag;
+      break;
+    }
     case CTKW_GLOBAL: {
       ctkw_global *g = ex->ptr;
       if (g->type != im->a || g->mutable_ != im->b) FAIL(CTKW_LINK_ERROR, "incompatible import type: global %.*s", (int)im->name_len, im->name);
+      if (g->type == CTKW_EXNREF) unmanaged_roots = 1;
       in->globals[gi] = *g;
       *slot(ctx, m->off_globals + 8 * gi) = (uint64_t)(uintptr_t)g->ptr;
       gi++;
       break;
     }
     }
+  }
+  for (uint64_t i = 0; i < m->ntags; i++) {
+    const ctkw_type *type = &m->types[m->tag_types[i]];
+    ctkw_tag *tag = malloc(sizeof *tag);
+    if (!tag) FAIL(CTKW_ERROR, "out of memory");
+    *tag = (ctkw_tag){ ctkw_type_id(type), type };
+    in->tags[ei++] = tag;
   }
   // the instance is committed from here: imported tables and memories may be written by segments
   *slot(ctx, CTX_INSTANCE) = (uint64_t)(uintptr_t)in;
@@ -455,9 +678,13 @@ int ctkw_instantiate(const ctkw_module *m, const ctkw_extern *imports, ctkw_inst
     texts[ntexts].lo = (uintptr_t)m->text_start;
     texts[ntexts++].hi = (uintptr_t)m->text_end;
   }
+  if (m->features & 2) unmanaged_roots = 1;
+  in->next = instances;
+  instances = in;
   *out = in;
   if (m->start >= 0) {
     int code = run_start(in, (uint64_t)m->start);
+    if (code == CTKW_UNCAUGHT) FAIL(CTKW_EXCEPTION, "uncaught WebAssembly exception");
     if (code) FAIL(CTKW_TRAPPED, "%s", ctkw_trap_message(code));
   }
   return CTKW_OK;
@@ -475,12 +702,17 @@ int ctkw_export(ctkw_instance *in, const char *name, size_t len, ctkw_extern *ou
       break;
     case CTKW_TABLE:
       out->ptr = in->tables[e->index];
+      if (in->tables[e->index]->elemtype == CTKW_EXNREF) unmanaged_roots = 1;
       break;
     case CTKW_MEMORY:
       out->ptr = in->memory;
       break;
+    case CTKW_TAG:
+      out->ptr = in->tags[e->index];
+      break;
     case CTKW_GLOBAL:
       out->ptr = &in->globals[e->index];
+      if (in->globals[e->index].type == CTKW_EXNREF) unmanaged_roots = 1;
       break;
     }
     return 1;

@@ -1,8 +1,5 @@
-// setjmp.h — the setjmp of micropython-nothrow (CTK-024): it returns once and longjmp stops the program, so MicroPython's
-// nlr (MICROPY_NLR_SETJMP) builds without setjmp. That program exists for one comparison: clang --target=wasm32
-// compiles a real setjmp to Wasm exception handling, which apps/wasm does not implement, so this is the build all four
-// timed builds (gcc, clang, clang→wasm32→ours, ctk-c) can share. Its workload raises no exception; one that did would
-// stop with the message below and fail its check.
+// The setjmp of micropython-nothrow (CTK-024), the timing build shared by all four compilers.
+// It returns once. The timed workload raises no exceptions, and a longjmp aborts.
 #ifndef CTK_MPY_NOTHROW_SETJMP_H
 #define CTK_MPY_NOTHROW_SETJMP_H
 #include <stdio.h>

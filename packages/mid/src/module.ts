@@ -6,12 +6,17 @@
 import type { V128 } from './simd.ts';
 
 export type NumType = 'i32' | 'i64' | 'f32' | 'f64';
-export type RefType = 'funcref' | 'externref';
+export type HeapType = 'func' | 'extern' | 'exn' | number;
+export type BasicRefType = 'funcref' | 'externref' | 'exnref';
+export type RefType = BasicRefType | `(ref ${HeapType})` | `(ref null ${number})`;
 export type ValType = NumType | 'v128' | RefType;
 
 export interface FuncType {
   params: ValType[];
   results: ValType[];
+  declaration?: { size: number; final: boolean; supers: number[] };
+  /** Identity of the closed function type, assigned after validation when its shape needs more than the simple signature. */
+  canonical?: string;
 }
 export interface Limits {
   min: number;
@@ -33,13 +38,14 @@ export type ImportDesc =
   | { kind: 'func'; type: number }
   | { kind: 'table'; table: TableType }
   | { kind: 'memory'; mem: MemType }
-  | { kind: 'global'; global: GlobalType };
+  | { kind: 'global'; global: GlobalType }
+  | { kind: 'tag'; type: number };
 export interface Import {
   module: string;
   name: string;
   desc: ImportDesc;
 }
-export type ExternKind = 'func' | 'table' | 'memory' | 'global';
+export type ExternKind = ImportDesc['kind'];
 export interface Export {
   name: string;
   kind: ExternKind;
@@ -54,7 +60,15 @@ export type BlockType = null | ValType | number;
  * are in the fields below, named for what they hold. Structured instructions are flat: `block`, `loop` and `if` are
  * followed by their body, then `else` (for an `if`) and `end`.
  */
+export interface CatchClause {
+  kind: 'catch' | 'catch_ref' | 'catch_all' | 'catch_all_ref';
+  tag?: number;
+  label: number;
+}
+
 export interface Instr {
+  /** try_table's handlers, in matching order */
+  catches?: CatchClause[];
   op: string;
   /** block, loop, if */
   bt?: BlockType;
@@ -116,6 +130,8 @@ export interface WasmModule {
   tables: TableType[];
   mems: MemType[];
   globals: Global[];
+  /** type indices of the defined tags, after any imported tags */
+  tags: number[];
   exports: Export[];
   start: number | null;
   elems: Elem[];
@@ -137,6 +153,9 @@ export interface Features {
   referenceTypes: boolean;
   /** 128-bit SIMD: the v128 type and the 0xFD instructions */
   simd: boolean;
+  exceptionHandling: boolean;
+  tailCalls: boolean;
+  typedFunctionReferences: boolean;
 }
 export const WASM1: Features = {
   signExtension: false,
@@ -145,6 +164,9 @@ export const WASM1: Features = {
   bulkMemory: false,
   referenceTypes: false,
   simd: false,
+  exceptionHandling: false,
+  tailCalls: false,
+  typedFunctionReferences: false,
 };
 export const WASM2: Features = {
   signExtension: true,
@@ -153,7 +175,12 @@ export const WASM2: Features = {
   bulkMemory: true,
   referenceTypes: true,
   simd: true,
+  exceptionHandling: false,
+  tailCalls: false,
+  typedFunctionReferences: false,
 };
+/** The Wasm 3.0 features implemented by this toolkit. */
+export const WASM3: Features = { ...WASM2, exceptionHandling: true, tailCalls: true, typedFunctionReferences: true };
 
 /** A malformed binary (assert_malformed), an invalid module (assert_invalid), or a failed link (assert_unlinkable). */
 export class CompileError extends Error {
@@ -202,13 +229,38 @@ export function globalTypes(m: WasmModule): GlobalType[] {
   for (const im of m.imports) if (im.desc.kind === 'global') out.push(im.desc.global);
   return out.concat(m.globals.map(g => g.type));
 }
+export function tagTypeIndices(m: WasmModule): number[] {
+  const out: number[] = [];
+  for (const im of m.imports) if (im.desc.kind === 'tag') out.push(im.desc.type);
+  return out.concat(m.tags);
+}
 export const isNum = (t: ValType): t is NumType => t === 'i32' || t === 'i64' || t === 'f32' || t === 'f64';
-export const isRef = (t: ValType): t is RefType => t === 'funcref' || t === 'externref';
+export const isRef = (t: ValType): t is RefType =>
+  t === 'funcref' || t === 'externref' || t === 'exnref' || t.startsWith('(ref ');
+
+export function refType(heap: HeapType, nullable: boolean): RefType {
+  if (!nullable) return `(ref ${heap})`;
+  return typeof heap === 'number' ? `(ref null ${heap})` : `${heap}ref`;
+}
+export function refParts(type: RefType): { heap: HeapType; nullable: boolean } {
+  if (!type.startsWith('(ref ')) return { heap: type.slice(0, -3) as HeapType, nullable: true };
+  const x = type.slice(5, -1);
+  if (x.startsWith('null ')) return { heap: Number(x.slice(5)), nullable: true };
+  return { heap: x === 'func' || x === 'extern' || x === 'exn' ? x : Number(x), nullable: false };
+}
+/** The pointer representations used in SSA and by native array entries. */
+export function eraseRefinement(type: ValType): NumType | 'v128' | BasicRefType {
+  if (!type.startsWith('(ref ')) return type as NumType | 'v128' | BasicRefType;
+  const { heap } = refParts(type as RefType);
+  return typeof heap === 'number' ? 'funcref' : `${heap}ref`;
+}
 export const sameFuncType = (a: FuncType, b: FuncType): boolean =>
-  a.params.length === b.params.length &&
-  a.results.length === b.results.length &&
-  a.params.every((t, i) => t === b.params[i]) &&
-  a.results.every((t, i) => t === b.results[i]);
+  a.canonical !== undefined || b.canonical !== undefined
+    ? a.canonical === b.canonical
+    : a.params.length === b.params.length &&
+      a.results.length === b.results.length &&
+      a.params.every((t, i) => t === b.params[i]) &&
+      a.results.every((t, i) => t === b.results[i]);
 export const funcTypeText = (t: FuncType): string => `[${t.params.join(' ')}] -> [${t.results.join(' ')}]`;
 
 /** whether a module uses SIMD: a v128 anywhere in its types, imports, globals or locals, or a 0xFD instruction */
@@ -223,4 +275,21 @@ export function usesSimd(m: WasmModule): boolean {
     m.elems.some(e => code(e.offset) || e.init.some(code)) ||
     m.datas.some(d => code(d.offset))
   );
+}
+
+/** Whether a decoded module uses the exception-handling proposal. */
+export function usesExceptionHandling(m: WasmModule): boolean {
+  const ref = (types: ValType[]) => types.includes('exnref');
+  const code = (body: Instr[]) => body.some(i =>
+    i.op === 'throw' || i.op === 'throw_ref' || i.op === 'try_table' || i.op === 'try' || i.bt === 'exnref' ||
+    i.ref === 'exnref' || i.types?.includes('exnref'));
+  return m.tags.length > 0 ||
+    m.types.some(t => ref(t.params) || ref(t.results)) ||
+    m.imports.some(i => i.desc.kind === 'tag' ||
+      (i.desc.kind === 'table' && i.desc.table.elem === 'exnref') ||
+      (i.desc.kind === 'global' && i.desc.global.type === 'exnref')) ||
+    m.tables.some(t => t.elem === 'exnref') ||
+    m.globals.some(g => g.type.type === 'exnref' || code(g.init)) ||
+    m.elems.some(e => e.type === 'exnref' || e.init.some(code)) ||
+    m.codes.some(c => ref(c.locals) || code(c.body));
 }

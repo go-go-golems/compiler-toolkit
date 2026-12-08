@@ -19,7 +19,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { join } from 'node:path';
-import { CompileError, UnsupportedError, WASM1, WASM2, Trap, isNaN32, isNaN64, fromLanes, isV128, lanes, LEGALIZATIONS, Mid, verifyMid } from '@go-go-golems/ctk-mid';
+import { CompileError, UnsupportedError, WASM1, WASM2, Trap, WasmException, isNaN32, isNaN64, fromLanes, isV128, lanes, LEGALIZATIONS, Mid, verifyMid } from '@go-go-golems/ctk-mid';
 import type { Features, Lane, Shape, V128 } from '@go-go-golems/ctk-mid';
 import { ExternRef, Global, LinkError, Memory, Table, compile, hostFunc, instantiate } from '../runtime.ts';
 import type { Compiled, Extern, Instance } from '../runtime.ts';
@@ -147,6 +147,7 @@ export function parseValue(v: JsonValue): unknown {
     case 'externref':
       return s === 'null' ? null : ExternRef.of(s);
     case 'funcref':
+    case 'exnref':
       if (s === 'null') return null;
   }
   throw new Unsupported(`values of type ${v.type}`);
@@ -198,12 +199,16 @@ function valueMatches(actual: unknown, e: JsonValue): boolean {
       return s === 'null' ? actual === null : actual instanceof ExternRef && actual.value === s;
     case 'funcref':
       return s === 'null' ? actual === null : actual !== null && typeof actual === 'object';
+    case 'exnref':
+      return s === 'null' ? actual === null : actual instanceof WasmException;
   }
   return actual === parseValue(e);
 }
 
 export interface RunOptions {
   suite: 'v1' | 'v2';
+  /** Features for supplemental fixtures. The original suites use their historical presets. */
+  features?: Features;
   /** print each failure as it happens */
   verbose?: boolean;
   /** check every translated module with tk.std.verifySSA, and a module of mid with mid's verifier (default on) */
@@ -221,7 +226,7 @@ export interface RunOptions {
 /** Run one script; never throws for a failing assertion. */
 export function runScript(name: string, opts: RunOptions): ScriptResult {
   const dir = opts.dir ?? specDir(opts.suite);
-  const features = FEATURES[opts.suite];
+  const features = opts.features ?? FEATURES[opts.suite];
   const script = JSON.parse(readFileSync(join(dir, `${name}.json`), 'utf8')) as { commands: Command[] };
   const r: ScriptResult = { name, passed: 0, failed: 0, skipped: 0, unsupported: 0, mismatches: 0, failures: [], notes: [] };
   const registered = new Map<string, Map<string, Extern> | typeof UNSUPPORTED>([['spectest', spectest()]]);
@@ -310,6 +315,16 @@ export function runScript(name: string, opts: RunOptions): ScriptResult {
             );
           break;
         }
+        case 'assert_exception':
+          try {
+            act(c.action!);
+            fail(c, `${c.action!.field} returned, expected an exception`);
+          } catch (e) {
+            if (e instanceof WasmException) r.passed++;
+            else if (e instanceof Unsupported || e instanceof UnsupportedError) throw e;
+            else fail(c, `${c.action!.field} threw ${String(e)}, expected an exception`);
+          }
+          break;
         case 'assert_trap':
         case 'assert_exhaustion':
           try {

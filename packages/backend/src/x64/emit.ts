@@ -392,6 +392,14 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
         emit(`movaps ${d()}, ${x(1)}`);
         return out.push(`${l}:`);
       }
+      case 'exnload': {
+        const k = LOAD_KINDS[a.ty];
+        return emit(`${k.asm} ${k.cls === 'x' ? d() : R(d(), k.w)}, ${k.size} PTR [${x(0)}${plus(a.disp)}]`);
+      }
+      case 'hoststore': {
+        const k = LOAD_KINDS[a.ty];
+        return emit(`${k.asm} ${k.size} PTR [${x(0)}${plus(a.disp)}], ${k.cls === 'x' ? x(1) : R(x(1), k.w)}`);
+      }
       case 'load': {
         const k = LOAD_KINDS[a.ty];
         return emit(`${k.asm} ${k.cls === 'x' ? d() : R(d(), k.w)}, ${k.size} PTR [r15 + ${indexed(x(0), a.scale)}${plus(a.disp)}]`);
@@ -440,6 +448,8 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
         }
         return emit(`${k.asm} ${mem}, ${k.cls === 'x' ? x(0) : R(x(0), k.w)}`);
       }
+      case 'symaddr':
+        return emit(`lea ${d()}, [rip + ${a.sym}]`);
       case 'ctxaddr':
         return emit(`lea ${d()}, [rip + ${m.ctx} + ${a.off}]`);
       case 'fop':

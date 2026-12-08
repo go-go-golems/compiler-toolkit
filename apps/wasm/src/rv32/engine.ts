@@ -80,7 +80,7 @@ export class LegalModule implements LegalRunner {
 
 /** compile for the RV32-legalization engine: the `compile` of runtime.ts, the IR passes, then legalize */
 export function compileRv32(bytes: Uint8Array, features: Features = WASM2, opts: LegalizeOptions & { prepare?: PrepareOptions } = {}): Compiled {
-  const c = compile(bytes, features);
+  const c = compile(bytes, features, false);
   prepareRv32(c.ir, opts.prepare);
   const legal = legalize(c.ir, opts);
   if (!opts.upTo) afterLegalize(legal, opts.prepare);

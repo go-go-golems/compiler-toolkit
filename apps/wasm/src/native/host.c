@@ -137,6 +137,8 @@ static void instantiate(int id, const char *path) {
     printf("link %s\n", err);
   else if (r == CTKW_TRAPPED)
     printf("trap 0 %s\n", err);
+  else if (r == CTKW_EXCEPTION)
+    printf("exception\n");
   else
     printf("error %s\n", err);
 }
@@ -176,6 +178,10 @@ static void invoke(int id, const char *hexfield, char *rest) {
     return;
   }
   int code = ctkw_call(f, slots);
+  if (code == CTKW_UNCAUGHT) {
+    printf("exception\n");
+    return;
+  }
   if (code) {
     printf("trap %d %s\n", code, ctkw_trap_message(code));
     return;

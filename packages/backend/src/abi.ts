@@ -8,7 +8,7 @@
 import { funcTypes, globalTypes, importCount, tableTypes } from '@go-go-golems/ctk-mid';
 import type { WasmModule } from '@go-go-golems/ctk-mid';
 
-export const ABI_VERSION = 1;
+export const ABI_VERSION = 3;
 
 /** the context's header */
 export const CTX = {
@@ -22,6 +22,9 @@ export const CTX = {
   instance: 24,
   header: 64,
 } as const;
+
+/** Adapters for native function objects supplied without an array entry. */
+export const tailAdapterSymbol = (kind: 'func' | 'type', index: number): string => `__ctkw_tail_${kind}${index}`;
 
 /** a function object (ctkw_func): what an import slot, a table element and a funcref point to */
 export const FUNC = {
@@ -106,3 +109,7 @@ export function layout(m: WasmModule): Layout {
     nImportGlobals: nIG,
   };
 }
+
+
+/** Native exception payload layout, matching ctkw_exception in apps/wasm/src/native/runtime.c. */
+export const exnPayloadOffset = (index: number): number => 32 + 16 * index;

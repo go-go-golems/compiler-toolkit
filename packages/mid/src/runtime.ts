@@ -34,6 +34,23 @@ export interface MidGlobal {
   value: unknown;
 }
 
+/** A tag's type describes its payload. Each definition creates a distinct tag object. */
+export class WasmException extends Error {
+  declare readonly tag: object;
+  declare readonly payload: readonly unknown[];
+  constructor(tag: object, payload: readonly unknown[]) {
+    super('uncaught WebAssembly exception');
+    this.name = 'WasmException';
+    this.tag = tag;
+    this.payload = payload;
+  }
+}
+
+export interface MidExceptions {
+  readonly tags: readonly object[];
+  pending: WasmException | null;
+}
+
 /**
  * The interpreter's context. Indices are those of the module description (module.ts): functions, tables, globals,
  * data and element segments. Values are in the IR's representation (numeric.ts: i32 a signed number, i64 a BigInt,
@@ -52,10 +69,13 @@ export interface MidRuntime {
   readonly tables: readonly MidTable[];
   /** the function references `ref.func` makes, by function index */
   readonly funcs: readonly unknown[];
+  readonly exceptions?: MidExceptions;
   /** call function `func` with arguments; its results as an array */
   call(func: number, args: unknown[]): unknown[];
   /** call the function at index i of the table, which must have type `sig`; traps otherwise */
   callIndirect(table: number, sig: number, i: number, args: unknown[]): unknown[];
+  tailCall?(func: number, args: unknown[]): never;
+  tailCallIndirect?(table: number, sig: number, i: number, args: unknown[]): never;
   memoryInit(data: number, d: number, s: number, n: number): void;
   dataDrop(data: number): void;
   tableInit(table: number, elem: number, d: number, s: number, n: number): void;

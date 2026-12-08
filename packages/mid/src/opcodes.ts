@@ -11,6 +11,8 @@ import type { Shape } from './simd.ts';
 export type Imm =
   | 'none'
   | 'blocktype'
+  | 'try_table'
+  | 'tag'
   | 'label'
   | 'br_table'
   | 'func'
@@ -38,7 +40,7 @@ export type Imm =
   | 'memarg_lane'; // load_lane, store_lane: a memarg, then a lane index
 
 /** the proposal an opcode belongs to, if it is not Wasm 1.0 */
-export type Proposal = 'signExtension' | 'saturatingFloatToInt' | 'bulkMemory' | 'referenceTypes' | 'simd';
+export type Proposal = 'signExtension' | 'saturatingFloatToInt' | 'bulkMemory' | 'referenceTypes' | 'simd' | 'exceptionHandling' | 'tailCalls';
 
 export interface OpInfo {
   name: string;
@@ -66,6 +68,11 @@ def(0x02, 'block', 'blocktype');
 def(0x03, 'loop', 'blocktype');
 def(0x04, 'if', 'blocktype');
 def(0x05, 'else');
+def(0x06, 'try', 'blocktype', 'exceptionHandling');
+def(0x07, 'catch', 'tag', 'exceptionHandling');
+def(0x08, 'throw', 'tag', 'exceptionHandling');
+def(0x09, 'rethrow', 'label', 'exceptionHandling');
+def(0x0a, 'throw_ref', 'none', 'exceptionHandling');
 def(0x0b, 'end');
 def(0x0c, 'br', 'label');
 def(0x0d, 'br_if', 'label');
@@ -73,9 +80,14 @@ def(0x0e, 'br_table', 'br_table');
 def(0x0f, 'return');
 def(0x10, 'call', 'func');
 def(0x11, 'call_indirect', 'call_indirect');
+def(0x18, 'delegate', 'label', 'exceptionHandling');
+def(0x19, 'catch_all', 'none', 'exceptionHandling');
+def(0x12, 'return_call', 'func', 'tailCalls');
+def(0x13, 'return_call_indirect', 'call_indirect', 'tailCalls');
 def(0x1a, 'drop');
 def(0x1b, 'select');
 def(0x1c, 'select', 'select_t', 'referenceTypes');
+def(0x1f, 'try_table', 'try_table', 'exceptionHandling');
 def(0x20, 'local.get', 'local');
 def(0x21, 'local.set', 'local');
 def(0x22, 'local.tee', 'local');

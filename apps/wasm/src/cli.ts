@@ -1,7 +1,7 @@
 // cli.ts — `npm run wasm -- <command> …`: look at a module and run it on the IR interpreter.
 //
-//   decode   <file.wasm>                   the sections: types, imports, functions, tables, memories, globals, exports
-//   validate <file.wasm> [--v1]            decode and validate (Wasm 2.0 features unless --v1)
+//   decode   <file.wasm>                   the sections: types, imports, functions, tables, memories, tags, globals, exports
+//   validate <file.wasm> [--v1]            decode and validate with the default feature set or Wasm 1.0 (--v1)
 //   ir       <file.wasm> [function]        mid of every function, or of one (index, export or IR name)
 //   run      <file.wasm> <export> [args…]  call an export on the interpreter; arguments are read by the parameter
 //                                          types (i64 as integers, f32/f64 as decimals, a v128 as shape:lanes,
@@ -14,7 +14,7 @@
 import { readFileSync } from 'node:fs';
 import { decode } from './binary.ts';
 import { validate } from './validate.ts';
-import { WASM1, WASM2, funcTypeText, funcTypes, f32bits, f64bits, formatF32, formatF64, formatV128, fromLanes, isShape } from '@go-go-golems/ctk-mid';
+import { WASM1, WASM3, tagTypeIndices, funcTypeText, funcTypes, f32bits, f64bits, formatF32, formatF64, formatV128, fromLanes, isShape } from '@go-go-golems/ctk-mid';
 import type { ValType, WasmModule, V128 } from '@go-go-golems/ctk-mid';
 import { compile, instantiate } from './runtime.ts';
 import { spectest } from './spec/runner.ts';
@@ -27,7 +27,7 @@ function usage(): never {
 }
 
 const argv = process.argv.slice(2);
-const features = argv.includes('--v1') ? WASM1 : WASM2;
+const features = argv.includes('--v1') ? WASM1 : WASM3;
 const flag = (f: string) => argv.includes(f);
 const option = (f: string) => (argv.includes(f) ? argv[argv.indexOf(f) + 1] : undefined);
 const [cmd, file, ...rest] = argv.filter((a, i) => !a.startsWith('-') && !['-o', '--init'].includes(argv[i - 1]));
@@ -40,7 +40,7 @@ function summary(m: WasmModule): string {
   out.push(`types (${m.types.length})`);
   m.types.forEach((t, i) => out.push(`  ${i}: ${funcTypeText(t)}`));
   if (m.imports.length) out.push(`imports (${m.imports.length})`);
-  for (const im of m.imports) out.push(`  ${im.module}.${im.name}: ${im.desc.kind}${im.desc.kind === 'func' ? ` ${funcTypeText(m.types[im.desc.type])}` : ''}`);
+  for (const im of m.imports) out.push(`  ${im.module}.${im.name}: ${im.desc.kind}${im.desc.kind === 'func' || im.desc.kind === 'tag' ? ` ${funcTypeText(m.types[im.desc.type])}` : ''}`);
   const nImp = fts.length - m.funcs.length;
   out.push(`functions (${m.funcs.length} defined, ${nImp} imported)`);
   m.codes.forEach((c, i) => {
@@ -49,6 +49,9 @@ function summary(m: WasmModule): string {
   });
   for (const t of m.tables) out.push(`table ${t.elem} ${t.limits.min}..${t.limits.max ?? ''}`);
   for (const mem of m.mems) out.push(`memory ${mem.limits.min}..${mem.limits.max ?? ''} pages`);
+  const tags = tagTypeIndices(m);
+  const importedTags = tags.length - m.tags.length;
+  m.tags.forEach((t, i) => out.push(`tag ${importedTags + i}: ${funcTypeText(m.types[t])}`));
   m.globals.forEach((g, i) => out.push(`global ${i}: ${g.type.mutable ? 'mut ' : ''}${g.type.type}`));
   for (const e of m.exports) out.push(`export "${e.name}": ${e.kind} ${e.index}`);
   if (m.start !== null) out.push(`start: ${m.start}`);
@@ -60,6 +63,9 @@ function summary(m: WasmModule): string {
 
 function parseArg(s: string, t: ValType): unknown {
   switch (t) {
+    case 'exnref':
+      if (s === 'null') return null;
+      break;
     case 'i32':
       return Number(s) | 0;
     case 'i64':

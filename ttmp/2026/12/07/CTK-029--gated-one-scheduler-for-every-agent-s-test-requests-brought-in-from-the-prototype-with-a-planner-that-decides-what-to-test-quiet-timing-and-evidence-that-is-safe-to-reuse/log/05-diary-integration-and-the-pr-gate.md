@@ -94,3 +94,53 @@ through the scheduler the PR brings in.
 
 ### Technical details
 - N/A
+
+## Step 2: origin/main (PR #27) merged in
+
+The coordinator relayed that PR #27 (phase 4c) had merged into main (eb32b09) and asked for `origin/main` in the
+branch before the gate, keeping main's `tools/gate/suites.ts` minimums for apps/c. The merge was clean, and #27 does
+not touch `suites.ts` at all, so there was nothing to keep.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1. Relayed by the coordinator: "PR #27 (phase 4c) just merged into main (eb32b09).
+Before you run the PR's one gate, merge `origin/main` into `ctk-029/gated` (after `git fetch`), so the gate runs on the
+tree the PR will merge. #27 changed `tools/gate/suites.ts` minimums for apps/c. Keep main's values for those, together
+with CTK-029's own changes."
+**Assistant interpretation:** merge main now, so that the gate's tree is the PR's.
+**Inferred user intent:** the gate verifies what will actually land.
+**Commit (code):** d4a14de — "Merge origin/main (PR #27, phase 4c, eb32b09) into the CTK-029 branch"
+
+### What I did
+- `git fetch -q origin && git merge --no-ff --no-commit origin/main`: no conflict; 134 files.
+- `git diff 6e334e71 origin/main -- tools/gate/suites.ts`: empty; `git log --oneline -3 origin/main --
+  tools/gate/suites.ts` → `14af02f PR #25 review: …` as its last change. #27's new tests (apps/c `compile.test.ts`,
+  apps/wasm `remat`, `statbase`, `rv32-mulh`) raise counts above the `at()` minimums, which are minimums.
+- `npm ci` (exit 0) for #27's tree.
+
+### Why
+- See the prompt.
+
+### What worked
+- A clean merge.
+
+### What didn't work
+- N/A
+
+### What I learned
+- #27 changed no gate minimum; the coordinator's expectation that it had was checked rather than assumed.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- #27 adds `apps/c/realworld/zstd/ctkc-force-inline.patch` and changes zstd's manifest: the real-world suites'
+  declared inputs include `apps/c/realworld/*/**/*.patch` (GATE_READS), and the enforced gate will say if not enough.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `git show d4a14de --stat`.
+
+### Technical details
+- N/A

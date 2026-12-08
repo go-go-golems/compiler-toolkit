@@ -59,7 +59,7 @@ import { codeCheck, gateCode, isGateCode } from './code.ts';
 import { render, sourceLine } from './render.ts';
 import type { Allowed } from './render.ts';
 import type { Arch, LedgerLine, RequestSource, RequestSpec, RequestView } from './types.ts';
-import { judgeRequest, renderVerdict } from './verdict.ts';
+import { judgeRequest, renderVerdict, unreportedText } from './verdict.ts';
 import type { DemandVerdict } from './verdict.ts';
 
 const log = (l: string) => process.stderr.write(`${l}\n`);
@@ -472,22 +472,51 @@ export function allowedOf(judged: DemandVerdict[], active: boolean): Allowed {
   return out;
 }
 
-/** the order the ledger lists what did not pass: failures, then what could not run, then what has no outcome yet */
-const LEDGER_ORDER: Record<string, number> = { fail: 0, flaky: 0, timeout: 0, error: 1, 'not-run': 1, pending: 2, deferred: 2 };
+/** the order the ledger lists what did not pass: root causes first (failures, item by item; then each job that did not
+ * report, one line), then what could not run for other reasons, then the consequences (`not-run`: work after a job that
+ * did not pass, a superseded request's items), then what has no outcome yet (CTK-035) */
+const LEDGER_ORDER: Record<string, number> = { fail: 0, flaky: 0, timeout: 0, unreported: 1, error: 2, 'not-run': 3, pending: 4, deferred: 4 };
+const rankOf = (outcome: string): number => LEDGER_ORDER[outcome] ?? 2;
 
 /** a request's ledger in a few lines: the required items by outcome, known failures apart, and those that did not pass,
- * failures first, each with the job that gave its outcome (`gate log ID --job J` shows its log) */
+ * root causes first. A failure is a line of its own, with the job that gave it (`gate log ID --job J` shows its log);
+ * a job that ended without reporting its items is one line with how it ended and the first error line of its output
+ * (CTK-035); other items that share a demand, job, outcome and note are one line with their count. `max` counts lines */
 export function ledgerLines(ledger: LedgerLine[], judged: DemandVerdict[], max: number, id = 'ID'): string[] {
   const allowed = new Set(judged.filter(x => x.ok && x.suite?.failuresAllowed).map(x => `${x.d.family}|${x.d.variant}|${x.d.arch}`));
+  // a demand run whole whose runner wrote no records: its one line is a job that did not report
+  const silent = new Map(judged.filter(x => x.unreported?.whole).map(x => [`${x.d.family}|${x.d.variant}|${x.d.arch}`, x.unreported!]));
   const req = ledger.filter(l => l.strength === 'required');
   const known = req.filter(l => l.outcome !== 'pass' && allowed.has(`${l.family}|${l.variant}|${l.arch}`));
-  const bad = req.filter(l => l.outcome !== 'pass' && !allowed.has(`${l.family}|${l.variant}|${l.arch}`)).sort((a, b) => (LEDGER_ORDER[a.outcome] ?? 1) - (LEDGER_ORDER[b.outcome] ?? 1));
+  const bad = req.filter(l => l.outcome !== 'pass' && !allowed.has(`${l.family}|${l.variant}|${l.arch}`)).sort((a, b) => rankOf(a.outcome) - rankOf(b.outcome));
   const by = new Map<string, number>();
   for (const l of bad) by.set(l.outcome, (by.get(l.outcome) ?? 0) + 1);
   const out = [`ledger: ${req.length} required items: ${req.length - known.length - bad.length} passed, ${known.length} known failures (suites that allow them)${bad.length ? `, ${[...by].map(([k, n]) => `${n} ${k}`).join(', ')}` : ''}; ${ledger.length - req.length} recommended or diagnostic`];
-  for (const l of bad.slice(0, max)) out.push(`  ${l.outcome.padEnd(8)} ${l.family}${l.variant ? ` ${l.variant}` : ''} @${l.arch}  ${l.item}${l.job ? `  [${l.job}]` : ''}${l.note ? `  (${l.note})` : ''}`);
-  if (bad.length > max && max) out.push(`  … and ${bad.length - max} more (npm run gate -- ledger ${id})`);
-  if (bad.some(l => (LEDGER_ORDER[l.outcome] ?? 1) < 2)) out.push(`  why they failed: npm run gate -- log ${id} (a job's log: --job J)`);
+  // the printed lines: one per failure, one per group of items with one cause
+  const groups = new Map<string, { rank: number; lines: LedgerLine[] }>();
+  for (const l of bad) {
+    const demand = `${l.family}|${l.variant}|${l.arch}`;
+    const dead = !!l.unreported || silent.has(demand);
+    const single = !dead && (l.outcome === 'fail' || l.outcome === 'flaky');
+    const key = single ? `item|${demand}|${l.item}` : `${dead ? 'unreported' : l.outcome}|${demand}|${l.job ?? ''}|${dead ? '' : (l.note ?? '')}`;
+    const g = groups.get(key) ?? { rank: rankOf(dead ? 'unreported' : l.outcome), lines: [] };
+    g.lines.push(l);
+    groups.set(key, g);
+  }
+  const entries = [...groups.values()].sort((a, b) => a.rank - b.rank);
+  const lineOf = ({ lines }: { lines: LedgerLine[] }): string => {
+    const l = lines[0]!;
+    const what = `${l.family}${l.variant ? ` ${l.variant}` : ''} @${l.arch}`;
+    const s = silent.get(`${l.family}|${l.variant}|${l.arch}`);
+    const log = l.job ? `  [${l.job}] npm run gate -- log ${id} --job ${l.job}` : '';
+    if (s) return `  ${what}: ${unreportedText(s)}${log}`;
+    if (l.unreported) return `  ${what}: did not report (${lines.length} item${lines.length === 1 ? '' : 's'}): ${l.unreported.how}${l.unreported.line ? `: ${l.unreported.line}` : ''}${log}`;
+    const items = lines.length === 1 ? l.item : `${lines.length} items (${lines.slice(0, 3).map(x => x.item).join(', ')}${lines.length > 3 ? ', …' : ''})`;
+    return `  ${l.outcome.padEnd(8)} ${what}  ${items}${l.job ? `  [${l.job}]` : ''}${l.note ? `  (${l.note})` : ''}`;
+  };
+  for (const e of entries.slice(0, max)) out.push(lineOf(e));
+  if (entries.length > max && max) out.push(`  … and ${entries.slice(max).reduce((n, e) => n + e.lines.length, 0)} more items (npm run gate -- ledger ${id})`);
+  if (bad.some(l => rankOf(l.outcome) < 4)) out.push(`  why they failed: npm run gate -- log ${id} (a job's log: --job J)`);
   return out;
 }
 
@@ -571,8 +600,14 @@ export function logLines(id: string, parts: LogPart[], judged: DemandVerdict[], 
     }
     const where = p.job ? `job ${p.job}${p.host ? ` on ${p.host}` : ''}` : 'no job';
     out.push(`${id} ${p.suite} @${p.arch} (${where}${p.strength !== 'required' ? `, ${p.strength}` : ''}): ${p.items.length ? `${p.items.length} item${p.items.length === 1 ? '' : 's'} did not pass${allowed.has(what) ? ' (known failures: the suite allows them)' : ''}` : 'its items passed'}`);
-    for (const it of p.items.slice(0, 20)) out.push(`  ${it.item}: ${it.outcome}${it.error ? `: ${it.error.split('\n').slice(0, 3).join(' / ').slice(0, 400)}` : ''}`);
-    if (p.items.length > 20) out.push(`  … and ${p.items.length - 20} more (npm run gate -- log ${id} ${what} --item ITEM)`);
+    // items that share an outcome and an error (a job that did not report them) are one line when there are three or
+    // more; every other item is a line of its own (CTK-035)
+    const err = (e: string | undefined): string => (e ? `: ${e.split('\n').slice(0, 3).join(' / ').slice(0, 400)}` : '');
+    const same = new Map<string, LogPart['items']>();
+    for (const it of p.items) same.set(`${it.outcome}|${it.error ?? ''}`, [...(same.get(`${it.outcome}|${it.error ?? ''}`) ?? []), it]);
+    const rows = [...same.values()].flatMap(g => (g.length >= 3 ? [`  ${g.length} items (${g.slice(0, 3).map(x => x.item).join(', ')}, …): ${g[0]!.outcome}${err(g[0]!.error)}`] : g.map(it => `  ${it.item}: ${it.outcome}${err(it.error)}`)));
+    for (const r of rows.slice(0, 20)) out.push(r);
+    if (rows.length > 20) out.push(`  … and ${rows.length - 20} more (npm run gate -- log ${id} ${what} --item ITEM)`);
     if (p.log) {
       const root = p.host ? roots[p.host] : undefined;
       out.push(`  ${p.host}:${root ? `${root.replace(/\/+$/, '')}/` : ''}${p.dir}/log, its last ${p.log.length} lines:`);

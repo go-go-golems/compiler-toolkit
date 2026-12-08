@@ -291,10 +291,29 @@ every minute)`.
   ```
 
   (CTK-029 `log/03`, Step 4, after bling's executor was stopped.)
-- **`ledger ID…`** prints the required items by outcome, and up to 50 that did not pass: failures (`fail`, `flaky`,
-  `timeout`) first, then what could not run (`error`, `not-run`), then what has no outcome yet (`pending`,
-  `deferred`), each with the job that gave its outcome (`[j421]`) and its note. When some failed it ends with `why they
-  failed: npm run gate -- log ID (a job's log: --job J)`.
+- **`ledger ID…`** prints the required items by outcome, then up to 50 lines of what did not pass, root causes first:
+  failures (`fail`, `flaky` one line per item; `timeout`), then each job that did not report (below), then what could
+  not run for another reason (`error`), then the consequences (`not-run`: work that runs after a job that did not
+  pass), then what has no outcome yet (`pending`, `deferred`). A failure is a line of its own with the job that gave it
+  (`[j421]`) and its note; other items that share a demand, a job, an outcome and a note are one line with their count
+  and first three items (`not-run  spec/eh @x64  20 items (t0, t1, t2, …)  (bench, which it runs after, did not
+  pass)`). When some failed it ends with `why they failed: npm run gate -- log ID (a job's log: --job J)`. A failing
+  `wait` prints the same ledger with up to 20 lines.
+
+  **A job that did not report** ran to its end without an outcome for its items: its runner died before its first
+  line (a type error before the first test, an exception at import). The job looks in its output for the first line
+  that says what went wrong (a TypeScript diagnostic, an exception, `error:`; the gate's own lines and npm's epilogue
+  are skipped) and the job is one line, with how it ended, that line, and the command that shows its log (the form
+  `test/cli.test.ts` checks):
+
+  ```
+    bench @x64: did not report (169 items): exited 1: TypeError: Cannot read properties of undefined (reading 'tags')  [j1160] npm run gate -- log r1150 --job j1160
+  ```
+
+  A suite run whole whose runner wrote no records (`npm test` stopped by its type-check) is the same case, `did not
+  report: exited 1: src/wasm.ts(41,7): error TS2741: …`, and its demand line in the verdict says so instead of counts
+  it does not have. Each such item's note is `did not report: exited 1: …`, which `status` groups by. A job run by a
+  tree from before CTK-035 gives no first line: the line then says how it ended (`exited 1`).
 - **`log ID [SUITE[@ARCH]] [--tail N] [--item ITEM] [--job J]`** says why a request's items failed, without ssh: for
   each job that gave a failing outcome, its demand, host and items with the error each item's record carries, then the
   last N lines of the job's log (default 40), which the server reads from the host's executor. A demand whose failures
@@ -313,6 +332,9 @@ every minute)`.
     uu:~/ctk-uu/gated/jobs/ab-j3/log, its last 1 lines:
       | boom
   ```
+
+  A job's items that share an outcome and an error are one line when there are three or more (`169 items (clang/fib,
+  clang/sieve, clang/nbody, …): error: did not report: exited 1: TypeError: …`); the 20-line limit counts lines.
 
   A log is kept on its host until three days after its job's end; after that `log` says `(no log: its directory is
   gone from uu (pruned three days after its end))`.

@@ -15,7 +15,7 @@
 // that cannot start reserves its start, and later jobs run only where they do not delay it.
 
 import { policy as makePolicy } from './policy.ts';
-import type { Action, Arch, Demand, Failure, HostSpec, ItemOutcome, ItemResult, Job, JobEnd, LedgerLine, LogLine, Neighbours, Policy, Proof, RequestSpec, RequestView } from './types.ts';
+import type { Action, Arch, Demand, Failure, HostSpec, ItemOutcome, ItemResult, Job, JobEnd, LedgerLine, LogLine, Neighbours, Policy, Proof, RequestSpec, RequestView, Unreported } from './types.ts';
 
 /** the exclusive resource of a timed run (design §6.4): while a job holds it, the host's other work is capped */
 export const TIMING = 'timing';
@@ -748,7 +748,12 @@ export class Scheduler {
       this.deliver(j, rest, () => ({ outcome: 'error', note: `could not be run: ${end.error ?? end.kind} (${j.attempt} attempts)` }));
       return;
     }
-    this.deliver(j, rest, () => ({ outcome: 'error', note: 'the runner reported no outcome for it' }));
+    // it ran to its end and left these without an outcome: its runner died before reporting them (a crash at import, a
+    // type-check before the first test). How it ended and the first error line of its output are the cause; the client
+    // prints them once per job, not once per item (CTK-035)
+    const u: Unreported = { how: end.error ?? 'exited 0', ...(end.firstError ? { line: end.firstError } : {}) };
+    this.note(now, 'unreported', `${j.id} ${j.family} @${j.arch} ended without an outcome for ${rest.length} of its ${j.items.length} items: ${u.how}${u.line ? `: ${u.line}` : ''}`);
+    this.deliver(j, rest, () => ({ outcome: 'error', note: `did not report: ${u.how}${u.line ? `: ${u.line}` : ''}`, unreported: u }));
   }
 
   private charge(requester: string, coreMs: number, now: number): void {
@@ -1162,7 +1167,7 @@ export class Scheduler {
       for (const item of ds.spec.items) {
         const res = ds.results.get(item);
         const outcome = res?.outcome ?? (deferred.has(item) ? 'deferred' : 'pending');
-        out.push({ family: ds.spec.family, variant: ds.spec.variant, arch: ds.spec.arch, item, strength: ds.spec.strength, outcome, ...(res ? { via: res.via } : {}), ...(res?.job ? { job: res.job } : {}), ...(res?.note ? { note: res.note } : {}) });
+        out.push({ family: ds.spec.family, variant: ds.spec.variant, arch: ds.spec.arch, item, strength: ds.spec.strength, outcome, ...(res ? { via: res.via } : {}), ...(res?.job ? { job: res.job } : {}), ...(res?.note ? { note: res.note } : {}), ...(res?.unreported ? { unreported: res.unreported } : {}) });
       }
     }
     return out;

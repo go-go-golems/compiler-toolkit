@@ -277,6 +277,9 @@ export interface JobEnd {
   /** false: its passes are outcomes for the requests waiting for it, not evidence for others (it did not run
    * enforced: remote.ts); default true */
   evidence?: boolean;
+  /** its runner failed as a process: the first line of its output that looks like an error (job.ts): why, when it
+   * ended without the outcomes of some items (CTK-035) */
+  firstError?: string;
 }
 
 export type Action = { type: 'start'; job: Job; host: string } | { type: 'kill'; job: string; host: string; reason: string };
@@ -288,12 +291,21 @@ export interface Proof {
   tree: string;
 }
 
+/** a job ran to its end without an outcome for an item (CTK-035): how it ended (`exited 1`, `killed by SIGSEGV`), and the
+ * first line of its output that looks like an error, when there is one */
+export interface Unreported {
+  how: string;
+  line?: string;
+}
+
 export interface ItemResult {
   outcome: ItemOutcome;
   /** cache: evidence existed. shared: a job made for another request proved it. run: a job made for this one did */
   via: 'cache' | 'shared' | 'run';
   job?: string;
   note?: string;
+  /** its job ended without reporting it (an `error`): the client prints such items one line per job */
+  unreported?: Unreported;
 }
 
 export interface Failure {
@@ -346,6 +358,8 @@ export interface LedgerLine {
   /** the job that gave its outcome (or the evidence's) */
   job?: string;
   note?: string;
+  /** its job ended without reporting it (ItemResult.unreported) */
+  unreported?: Unreported;
 }
 
 export interface LogLine {

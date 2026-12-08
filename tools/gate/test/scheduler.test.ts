@@ -492,3 +492,22 @@ test('a job waiting for cores names the cores kept for test work, and says when 
   d.tick(60_000); // a runs on, 40 s past its estimate
   assert.equal(d.queued()[0]!.blocked, 'waiting for 4 cores on uu (and 2 kept for test work); the jobs holding them have run past their estimates');
 });
+
+test('a job that ran to its end without reporting its items: each is an error that says how it ended and its first error line, once per job in the log (CTK-035 item 1)', () => {
+  const d = new Driver();
+  const a = d.submit({ demands: [demand('bench', 5)] });
+  const [j] = d.running();
+  d.sched.jobEnded(j!.id, { kind: 'done', results: { i1: 'pass' }, error: 'exited 1', firstError: "TypeError: Cannot read properties of undefined (reading 'tags')" }, d.now);
+  const left = d.sched.ledger(a).filter(l => l.outcome !== 'pass');
+  assert.equal(left.length, 4);
+  for (const l of left) {
+    assert.equal(l.outcome, 'error');
+    assert.equal(l.note, "did not report: exited 1: TypeError: Cannot read properties of undefined (reading 'tags')");
+    assert.deepEqual(l.unreported, { how: 'exited 1', line: "TypeError: Cannot read properties of undefined (reading 'tags')" });
+  }
+  assert.deepEqual(d.sched.log.filter(l => l.kind === 'unreported').map(l => l.text), [`${j!.id} bench @x64 ended without an outcome for 4 of its 5 items: exited 1: TypeError: Cannot read properties of undefined (reading 'tags')`]);
+  // no first line (a tree from before CTK-035, or nothing in the log looks like an error): how it ended
+  const b = d.submit({ task: 'b', demands: [demand('other', 2, { inputs: 'b' })] });
+  d.sched.jobEnded(d.running()[0]!.id, { kind: 'done', results: {}, error: 'exited 3' }, d.now);
+  assert.deepEqual(d.sched.ledger(b).map(l => l.note), ['did not report: exited 3', 'did not report: exited 3']);
+});

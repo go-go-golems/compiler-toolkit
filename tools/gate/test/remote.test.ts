@@ -19,8 +19,8 @@ import { Hostd } from '../src/hostd.ts';
 import { Remote } from '../src/remote.ts';
 import type { Link } from '../src/remote.ts';
 import type { Demand, RequestSpec } from '../src/types.ts';
-import { judgeRequest } from '../src/verdict.ts';
-import { allowedOf } from '../src/cli.ts';
+import { judgeRequest, renderVerdict } from '../src/verdict.ts';
+import { allowedOf, ledgerLines } from '../src/cli.ts';
 import { render } from '../src/render.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -52,6 +52,9 @@ const SUITES: Suite[] = [
   suite('known', 'run', { expect: { k: { min: 18 } }, failuresAllowed: 'two programs it refuses' }),
   suite('peeker', 'peek'),
   suite('declared', 'peek', { inputs: { paths: ['secret.txt'] } }),
+  // runners that die before their first line: listed, and run whole (CTK-035)
+  suite('crashing', 'crash'),
+  suite('crashing-whole', 'crash', { list: undefined }),
   // its fetch makes $CTK_THIRD_PARTY/new-data (FETCH); it fails unless that is there
   suite('fetching', 'run', { fetch: ['new-data'], env: { CHECK: '{thirdParty}/new-data' }, argv: ['node', '-e', "if (!require('fs').existsSync(process.env.CHECK)) process.exit(3); require('child_process').execFileSync(process.execPath, [process.argv[1], 'run', '1'], { stdio: 'inherit' })", RUNNER] }),
 ];
@@ -450,4 +453,51 @@ test('remote: log of a named demand shows every one of its jobs, the passing one
     ex.d.stop();
     await remote.close();
   }
+});
+
+test('remote: a runner that dies before reporting: its job finds the first error line of its output, each item says it, and the client prints one line per job (CTK-035 item 1)', async () => {
+  const root = hostRoot('crash');
+  const { remote, join: attach } = cluster(root);
+  const ex = attach();
+  try {
+    const { id } = await remote.submit(request('checkpoint', [demand('crashing'), demand('crashing-whole', { itemize: false })]));
+    await remote.report(id);
+    const line = "TypeError: Cannot read properties of undefined (reading 'tags')";
+    const recs = remote.records(id);
+    const [listed, whole] = recs;
+    assert.equal(listed!.jobs[0]!.firstError, line, JSON.stringify(listed!.jobs[0]));
+    assert.equal(listed!.jobs[0]!.unreported, 20);
+    assert.equal(whole!.jobs[0]!.firstError, line);
+    const notes = new Set(remote.sched.ledger(id).filter(l => l.family === 'crashing').map(l => l.note));
+    assert.deepEqual([...notes], [`did not report: exited 1: ${line}`]);
+    const judged = judgeRequest(recs, SUITES).demands;
+    const text = renderVerdict(judged);
+    assert.match(text.join('\n'), new RegExp(`FAIL  crashing @x64 +here +did not report \\(20 items\\): exited 1: TypeError: Cannot read properties of undefined \\(reading 'tags'\\)`));
+    assert.match(text.join('\n'), /FAIL  crashing-whole @x64 +here +did not report: exited 1: TypeError: Cannot read/);
+    const ledger = ledgerLines(remote.sched.ledger(id), judged, 20, id);
+    const jobs = recs.map(r => r.jobs[0]!.id);
+    assert.deepEqual(ledger.slice(1, 3), [
+      `  crashing-whole @x64: did not report: exited 1: ${line}  [${jobs[1]}] npm run gate -- log ${id} --job ${jobs[1]}`,
+      `  crashing @x64: did not report (20 items): exited 1: ${line}  [${jobs[0]}] npm run gate -- log ${id} --job ${jobs[0]}`,
+    ]);
+  } finally {
+    ex.d.stop();
+    await remote.close();
+  }
+});
+
+test('firstErrorLine: the first line of the runner\'s output that looks like an error; the gate\'s lines, the setup before `from` and npm\'s epilogue are not the runner\'s (CTK-035 item 1)', async () => {
+  const { firstErrorLine } = await import('../prepare.ts');
+  const f = join(tmp, 'first-error.log');
+  const setup = '#gate test/apps/c: npm test\nfetch: error: a retry that worked\n';
+  writeFileSync(f, `${setup}> c@0.1.0 test\n> tsc && node --test\n\nsrc/wasm.ts(41,7): error TS2741: Property 'tags' is missing.\nsrc/wasm.ts(52,1): error TS2322: Type 'x' is not assignable.\nnpm error Lifecycle script \`test\` failed with error:\nnpm error code 2\n`);
+  assert.equal(firstErrorLine(f, Buffer.byteLength(setup)), "src/wasm.ts(41,7): error TS2741: Property 'tags' is missing.");
+  assert.equal(firstErrorLine(f), 'fetch: error: a retry that worked', 'from 0, the setup is read too');
+  writeFileSync(f, 'file:///t/run.mjs:3\n  m.tags.length;\n    ^\n\nTypeError: Cannot read properties of undefined (reading \'tags\')\n    at file:///t/run.mjs:3:5\n');
+  assert.equal(firstErrorLine(f), "TypeError: Cannot read properties of undefined (reading 'tags')");
+  writeFileSync(f, "node:internal/modules/esm/resolve:1\nError [ERR_MODULE_NOT_FOUND]: Cannot find package 'x'\n");
+  assert.equal(firstErrorLine(f), "Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'x'");
+  writeFileSync(f, 'all fine\nnpm error code 1\n');
+  assert.equal(firstErrorLine(f), null);
+  assert.equal(firstErrorLine(join(tmp, 'no-such.log')), null);
 });

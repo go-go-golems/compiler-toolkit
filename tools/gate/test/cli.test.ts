@@ -68,3 +68,29 @@ test('an active request\'s status names wait; an ended one does not (CTK-033 C7)
   assert.equal(render(v('active')).at(-1), '  (npm run gate -- wait r617: returns with the verdict; progress every minute)');
   assert.ok(!render(v('done')).some(l => l.includes('gate -- wait')));
 });
+
+test('ledger: a job that did not report is one line with its cause and its log; root causes before consequences; the limit counts lines (CTK-035 item 1)', () => {
+  const u = { how: 'exited 1', line: "TypeError: Cannot read properties of undefined (reading 'tags')" };
+  const dead = (arch: 'x64' | 'arm64', job: string): LedgerLine[] => Array.from({ length: 169 }, (_, k) => ({ family: 'bench', variant: '', arch, item: `clang/k${k}`, strength: 'required', outcome: 'error', job, note: `did not report: ${u.how}: ${u.line}`, unreported: u }));
+  const ledger: LedgerLine[] = [
+    ...Array.from({ length: 20 }, (_, k): LedgerLine => ({ family: 'spec/eh', variant: '', arch: 'x64', item: `t${k}`, strength: 'required', outcome: 'not-run', note: 'bench, which it runs after, did not pass' })),
+    ...dead('x64', 'j1160'),
+    ...dead('arm64', 'j1161'),
+    ...Array.from({ length: 5 }, (_, k) => line(`v2/binary.wast#${k}`, 'fail', 'j1155')),
+    line('ok', 'pass', 'j1155'),
+  ];
+  const out = ledgerLines(ledger, [], 20, 'r1150');
+  assert.deepEqual(out, [
+    'ledger: 364 required items: 1 passed, 0 known failures (suites that allow them), 5 fail, 338 error, 20 not-run; 0 recommended or diagnostic',
+    ...[0, 1, 2, 3, 4].map(k => `  fail     spec/x @x64  v2/binary.wast#${k}  [j1155]`),
+    "  bench @x64: did not report (169 items): exited 1: TypeError: Cannot read properties of undefined (reading 'tags')  [j1160] npm run gate -- log r1150 --job j1160",
+    "  bench @arm64: did not report (169 items): exited 1: TypeError: Cannot read properties of undefined (reading 'tags')  [j1161] npm run gate -- log r1150 --job j1161",
+    '  not-run  spec/eh @x64  20 items (t0, t1, t2, …)  (bench, which it runs after, did not pass)',
+    '  why they failed: npm run gate -- log r1150 (a job\'s log: --job J)',
+  ]);
+  // the limit counts lines: what is left is counted in items
+  assert.equal(ledgerLines(ledger, [], 6, 'r1150').at(-2), '  … and 189 more items (npm run gate -- ledger r1150)');
+  // log: a job's items with one cause are one line, then the end of its log
+  const parts = logLines('r1150', [{ suite: 'bench', arch: 'x64', strength: 'required', job: 'j1160', host: 'uu', dir: 'gated/jobs/ab-j1160', items: dead('x64', 'j1160').map(l => ({ item: l.item, outcome: l.outcome, error: l.note! })), log: ["TypeError: Cannot read properties of undefined (reading 'tags')"] }], [], { uu: '~/ctk-uu' }, false);
+  assert.deepEqual(parts.slice(0, 2), ['r1150 bench @x64 (job j1160 on uu): 169 items did not pass', "  169 items (clang/k0, clang/k1, clang/k2, …): error: did not report: exited 1: TypeError: Cannot read properties of undefined (reading 'tags')"]);
+});

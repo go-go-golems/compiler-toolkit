@@ -1,7 +1,7 @@
 // prepare.ts — getting a tree ready to run suites in: node_modules for its lockfile (from the host's cache, or npm ci),
 // and the line of a log that says what went wrong. The gate's agent (agent.ts) and gated's jobs (job.ts) share them.
 
-import { cpSync, existsSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, cpSync, existsSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { spawnGroup, tailOf } from './proc.ts';
@@ -10,6 +10,38 @@ import { spawnGroup, tailOf } from './proc.ts';
 export function errorLine(log: string): string {
   const lines = tailOf(log, 40);
   return [...lines].reverse().find(l => /\b\w*Error\b|error:|ERR_/.test(l))?.trim() ?? lines.at(-1) ?? '(empty log)';
+}
+
+/** what a line of a runner's output looks like when it says what went wrong first: a TypeScript diagnostic, an
+ * exception (`TypeError: …`, `Error [ERR_MODULE_NOT_FOUND]: …`), a compiler's or a tool's `error:`, V8's `FATAL
+ * ERROR`, a crash the shell reports */
+const FIRST_ERROR = /\berror TS\d+:|^\s*(?:Uncaught )?(?:[A-Z]\w*)?Error\b(?: \[[A-Z_]+\])?:|\berror:|^\s*FATAL ERROR\b|Segmentation fault|core dumped|out of memory/i;
+/** lines that are not the runner's: the gate's own (job.ts writes them with `#gate `) and npm's epilogue, which says
+ * only that the script failed */
+const NOT_THE_RUNNERS = /^#gate |^npm (?:error|ERR!|warn)\b/;
+
+/** the first line of a runner's output that says what went wrong (CTK-035): the log from byte `from` (where the runner's
+ * output starts; what came before is the job's setup), at most its first MiB, trimmed to 300 characters; null when no
+ * line looks like an error. For a job that died before it reported, this is the cause: the type error before the
+ * first test, the exception at import. (`errorLine` takes the last such line, which for `npm test` is npm's epilogue.) */
+export function firstErrorLine(log: string, from = 0): string | null {
+  let text: string;
+  try {
+    const size = statSync(log).size;
+    const len = Math.max(0, Math.min(size - from, 1 << 20));
+    const buf = Buffer.alloc(len);
+    const fd = openSync(log, 'r');
+    try {
+      readSync(fd, buf, 0, len, from);
+    } finally {
+      closeSync(fd);
+    }
+    text = buf.toString('utf8');
+  } catch {
+    return null;
+  }
+  for (const l of text.split('\n')) if (!NOT_THE_RUNNERS.test(l) && FIRST_ERROR.test(l)) return l.trim().slice(0, 300);
+  return null;
 }
 
 /** the workspaces of the repository at `tree` (directories), from its package.json */

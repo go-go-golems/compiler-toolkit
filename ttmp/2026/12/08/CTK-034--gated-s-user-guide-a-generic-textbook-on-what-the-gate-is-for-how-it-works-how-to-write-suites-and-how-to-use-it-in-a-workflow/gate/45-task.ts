@@ -1,5 +1,5 @@
-// 45-task.ts — an example of a task-specific gate setup (the user guide's chapter on them), linked as .local while
-// the guide's examples were captured. Nothing here runs unless a request takes it.
+// 45-task.ts — a task-specific gate setup, linked as .local: a regression suite, a conformance subset computed per
+// engine, a join to `test`, and a campaign (its runner, scripts/fuzz.ts, is one the task would add)
 import type { Arch, GateConfig, Suite } from '@go-go-golems/ctk-gate';
 import { ALL, at, NODE } from '#gate/lib.ts';
 

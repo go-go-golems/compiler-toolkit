@@ -205,3 +205,18 @@ passes. `npm test`: 228 of 228.
 Redeployed at 22:46:08 UTC (pid 1535064, gate code dc0bfc2aadee) after `status --all` showed no active request. The
 old server's shutdown save wrote the queued rows (`host_samples` 266 → 556), and 25 s after the start the newest sample
 was 5 s old with the gate idle.
+
+## 8. The final tree's gate, and the reports
+
+The vault report's writer noticed that PR #36's description still said later commits change only `ttmp/`, which 2a22f06
+had made false. Corrected the description and design doc §9.6, which had three errors:
+- the family count: 34 on uu, not 37;
+- the range of threads used: the gate's own tests used 1.89, outside the 1.2–1.7 given;
+- the units: in cores, the slots given were in use at most 67 % of the time, so packing by use gains about 1.5×,
+  not 3×.
+
+§9.6 also gained the long real-world jobs' time outside their items (zstd's items sum to 6 % of its run).
+
+- r1514 (`pr`, tree 47c8549cea3de84b): PASS after 4:03: 5,957 items, 2,745 run, 3,212 already proven.
+
+The vault reports on PR #35 (0afdc9b) and PR #36 are in go-go-parc, committed and pushed.

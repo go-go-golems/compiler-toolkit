@@ -148,3 +148,77 @@ in the toy repository with `test --here`.
 ### Technical details
 - The toy case runs `vendor/gate/bin/gate.ts test --here --base main --suites test/a-data` with
   `CTK_THIRD_PARTY=<tmp>/fetch-third-party`.
+
+## Step 3: D0 — the design of how a configuration is composed, before any code
+
+While B1 was being built the coordinator relayed two messages from the user about D1 and R1. The plan had D1 document
+the file-number rule ("number above 90") and the six-`../` import base; the user asked for a design that removes both
+instead, and for the design to be written down first. This step writes design-doc/01 §6.0 (D0), marks D1 and R1 as
+depending on it, revises §10's order, adds an attributed note to CTK-029's phase-7 design, and adds a D0 task. No code
+for D0 is in this commit; the gate's own docs get the section with the code, so that they describe what exists.
+
+### Prompt Context
+**User prompt (verbatim):** "maybe there is a better solution to the 090 thing? it looks like we now use the numbering
+to have "includes" for like a standard library, instead of making it easier to define things? maybe we should support
+importing?" and then "update the design doc or so to make sure we keep proper design" (both relayed verbatim by the
+coordinator, with its diagnosis and a requested design: `#gate/*` subpath imports, order-independent event membership
+by `g.join` or a suite-side `in:`, numbers meaning only precedence, a toy test with `45-x.local.ts`, the design section
+committed before any code, the principles in the gate's user-facing docs, and a note in CTK-029 design-doc/02).
+**Assistant interpretation:** Replace "numbering as include order and event order" with imports by name and an additive
+join declaration; write the design with principles, interfaces, alternatives, invariants and migration first.
+**Inferred user intent:** The configuration stays composable as more agents write ticket scripts, by principle rather
+than by documented accident.
+**Commit (code):** N/A (design only; commit below).
+
+### What I did
+- Verified before writing the design (`/tmp/subpath-probe`, a throwaway repository with
+  `"imports": { "#gate/*": "./.gate.d/*" }`, a `.gate.d/lib.ts` and a ticket script under `ttmp/2026/12/08/T/gate/45-x.ts`
+  importing `#gate/lib.ts`, linked as `.gate.d/45-x.local.ts`):
+  - Node v24.18.0, importing the real path with `?sha256=abc` as `load.ts` does: `node probe.mjs r/.gate.d/45-x.local.ts`
+    → `ok x64`; the ticket path directly → `ok x64`.
+  - TypeScript 7.0.2 (`node_modules/.bin/tsc`, `module`/`moduleResolution: nodenext`, `allowImportingTsExtensions`):
+    exit 0; with `#gate/nope.ts`: `error TS2307: Cannot find module '#gate/nope.ts' or its corresponding type
+    declarations.` for both the link and the target.
+  - `tools/gate/inputs.ts:150`: a family's `definition` hashes the resolved suite's fields, not a file's text, so
+    switching `.gate.d/`'s imports cannot change a fingerprint.
+- design-doc/01: §6.0 D0 (problem with C's and D's evidence, three principles, `#gate/*`, `g.join` with type, checks,
+  application time, planner meaning and display, `replace`/`remove`, five alternatives, invariants and tests,
+  migration), a D0 row in §3.2 with a note, "depends on D0" under D1 and R1, and the revised order in §10.
+- CTK-029 design-doc/02 §2: a "Note (CTK-033, 2026-12-08)" under the order rules; its text left as it was.
+- `docmgr task add --ticket CTK-033 --text "0. D0: …"` (task `26ka`).
+
+### Why
+- `g.join` over a suite-side `in:`: the suite is carried to its job and fingerprinted, a row needs `when` and `why`,
+  and `in:` could not join one of main's suites without a `replace`. Appending joins after the event's own rows keeps
+  the planner's first-match rule and makes a join additive: it never changes a strength the table gives.
+- Deferring only joins (not two-phase loading) leaves `replace`/`get` semantics untouched for existing ticket scripts.
+
+### What worked
+- Both resolution probes, as above.
+
+### What didn't work
+- N/A.
+
+### What I learned
+- Node resolves `#` imports from the package scope of the importing file's real path, so a `.local` symlink's target
+  under `ttmp/` resolves against the root `package.json`; the loader's query string does not interfere.
+
+### What was tricky to build
+- Where joined rows go relative to the event's own rows. First-match means appending makes joins additive (they only
+  take a suite the table does not take for this change); prepending would let a ticket script raise or lower a strength
+  main's table decides, which is what `replace` is for.
+
+### What warrants a second pair of eyes
+- Whether a joined row should also make its suites "reached" when the joining file changes (the planner's
+  `configured`); the design keeps today's rule (a changed file reaches the families it declares, not those it joins),
+  which matches how a changed `90-events.ts` reaches nothing.
+
+### What should be done in the future
+- N/A.
+
+### Code review instructions
+- Read design-doc/01 §6.0 and the revised §10; CTK-029 design-doc/02 §2's note.
+
+### Technical details
+- The gate's docs section ("How a configuration is composed", config-api.md, linked from the README) is written with the
+  code in the next step, so the docs never describe an interface that does not exist yet.

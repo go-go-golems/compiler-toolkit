@@ -85,6 +85,14 @@ The file names and their split are illustrative. The rules are:
   - Files load by number, compared as numbers, so shared and `.local` files form one sequence.
   - A tie is broken by the rest of the name, alphabetically.
   - A later file builds on or overrides what earlier ones set.
+
+  > **Note (CTK-033, 2026-12-08):** the number's role is narrowed by CTK-033 design-doc/01 §6.0 (D0, "How a
+  > configuration is composed"). As built here, the order also decided whether a script could add a suite to an event
+  > (only after the file that declares the event) and whether a ticket script's relative import of a shared helper
+  > resolved; both tripped CTK-031's agents. From CTK-033 on, a suite joins an event with `g.join(event, take)` from a
+  > file of any number (joins are applied after the last file), shared code is imported by name (`#gate/lib.ts`, a
+  > subpath import of the repository's `package.json`), and the number only orders definitions of the same name
+  > (`replace`, `remove`). The text above is kept as phase 7 designed it.
 - **TypeScript needs no build step:** Node 22.18 or later strips types natively. Types for authors come from the tool's own exported declarations.
 - **`.gitignore`:** `.gate.d/*.local.*`.
 

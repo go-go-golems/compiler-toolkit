@@ -128,6 +128,10 @@ three days.
 | 16 | C8 | `status` without ids shows the caller's own requests; `--all` for everyone's | coord., D | two extra commands per lookup; D's call exposed other requesters | — | — | XS |
 | 17 | C9 | `explain`'s estimate names the headroom and overrun jobs | A | small | 18 | — | XS |
 | 18 | C10 | `link DIR` links what is new and skips what is linked already | A | under a minute | 17 | — | XS |
+| — | D0 | how a configuration is composed: shared code imported by name (`#gate/*`), suites joined to events by `g.join` whatever the file's number; D1 and R1 depend on it | C, D (the user's design request) | as D1 and R1 | 4 | C4, D3 | S |
+
+D0 was added after the ranking, at the user's request during implementation (section 6.0); it is not ranked by evidence
+of its own, since it removes the cause of D1's first two facts rather than documenting them.
 
 The ids name the groups: **B** gate behaviour (section 4), **C** CLI (section 5), **D** documentation (section 6),
 **R** this repository's `.gate.d/` and agent instructions (section 7). Section 8 states the isolation gaps as design
@@ -605,7 +609,129 @@ file is linked and the old one reported.
 
 ## 6. Documentation
 
+### 6.0 D0 — How a configuration is composed (added during implementation; D1 and R1 depend on it)
+
+This section was added on 2026-12-08, while CTK-033 was being built, at the user's request. The user, on reading D1 and
+R1: "maybe there is a better solution to the 090 thing? it looks like we now use the numbering to have "includes" for
+like a standard library, instead of making it easier to define things? maybe we should support importing?", and then:
+"update the design doc or so to make sure we keep proper design". It replaces D1's first two facts (the file number and
+the import base) with a design that makes them unnecessary; D1 then documents that design, and R1 points agents at it.
+
+**The problem.** A configuration is a set of numbered scripts, and the number does two jobs that have nothing to do with
+each other.
+
+- **Joining an event.** A script adds a suite to an event only by `g.event.replace(name, fn)` on the table that
+  `.gate.d/90-events.ts` declares, so it must load after 90. C, friction 03:15: with `45-…local.ts`, `g.event.replace`
+  fails, "and the numbering that works (95) is not documented anywhere I found". D, 03:50: `gate: 45-eh-spec.local.ts:
+  event test: replace of an event nobody declared`. The number 45 came from the instructions (`AGENTS.md:76`,
+  `ttmp/…/<ticket>/gate/45-name.ts`) and the CTK-032 brief copied it (`gate/45-eh-spec.ts`).
+- **Sharing helpers.** `.gate.d/lib.ts` (the constants `ALL`, `NODE`, `at(…)`) is reached by a path relative to the
+  importing file, and `load.ts:14-16` imports a `.local` link's target by its real path, so a ticket script's `./lib.ts`
+  resolves in the ticket's folder. C, 05:28: `Cannot find module '…/eh-c/ttmp/.gate.d/lib.ts'`; "five `../` … land in
+  `ttmp/`, not in the repository root; it is six". D, 03:40, inlined the constants instead.
+
+The judge counted 7 failed or empty `plan` runs between C and D for these two alone (finding 4).
+
+**Principles.** The configuration keeps these from now on; each later change to `.gate.d/` or the loader is checked
+against them.
+
+1. **A file's meaning does not depend on its number,** except for precedence between definitions of the same name: a
+   `replace` or `remove` sees what earlier files declared, and of two the later wins. A `.local` file overrides a shared
+   one of a lower number that way.
+2. **Shared code is imported by name,** never by a path relative to where a file happens to live: the same import works
+   in `.gate.d/` and in a ticket's folder.
+3. **Adding to something never requires replacing it.** A suite joins an event by saying so; the event's table is not
+   rewritten to do it.
+
+**The interfaces.**
+
+- **`#gate/*`, a subpath import of the repository's package.** The repository's root `package.json` declares
+  `"imports": { "#gate/*": "./.gate.d/*" }`, and every script imports shared code as `import { ALL } from
+  '#gate/lib.ts'`. Node resolves a `#` specifier from the package scope of the importing file's real path (the nearest
+  `package.json` above it), so it resolves the same from `.gate.d/` and from `ttmp/…/<ticket>/gate/` (no `package.json`
+  between them and the root), through the loader's `?sha256=` cache-busting URL, and with Node's type stripping;
+  TypeScript (`moduleResolution: nodenext`) resolves it for the type-check. Both were verified before building (diary
+  Step 3). The gate does not implement the mapping: it is Node's, declared by the repository, and the name `#gate/` is
+  this repository's convention, which the gate's docs recommend. The gate's part is an error that says what to do: an
+  import that fails in a `.local` file names its own directory and suggests `#gate/…`; an import of `#gate/…` in a
+  repository whose `package.json` has no such entry says which entry to add.
+- **`g.join(event, take)`, a declaration that adds a row to an event.**
+
+  ```ts
+  interface GateConfig {
+    /** add a take row to an event, whichever file declares the event and whatever this file's number: joins are
+     * collected while the files load and appended to the event's own rows after the last file */
+    join(event: Event, take: Take): void;
+  }
+  // a ticket's script, any number:
+  g.join('test', { suites: ['spec/eh'], when: 'reached', strength: 'required', why: 'the EH spec suites (CTK-032)' });
+  ```
+
+  - *Checked at the call:* the event is one of the gate's events (`45-x.ts: join tset: no event tset (test,
+    checkpoint, …)`), and the take has exactly the keys of an event's row (`suites`, `when`, `strength`, `why`), as
+    `g.event`'s rows do.
+  - *Applied after every file has run* (`Builder.finish`): each join's row is appended to its event's `take`, after the
+    event's own rows as the last `replace` left them, in the order the joins were declared. A join to an event that no
+    file declares (or one a later file removed) is an error naming the event and the file: `45-x.ts: join test: no file
+    declares event test (events: checkpoint, pr)`. A join's pattern that names no suite, or a `*` row in an event that
+    may not take everything, fails with the same messages as an event's own rows, naming the joining file.
+  - *What it means to the planner:* the planner takes, for each suite, the first row that takes it (`src/plan.ts`).
+    Appended rows therefore add a suite where the event's own rows do not take it for this change, and never change
+    the strength the event's own rows give it. That is principle 3: a join adds and never overrides.
+  - *Where it shows:* `config` counts joins per file (`45-x.local.ts -> …: 1 suite, 1 join`) and lists them in
+    `--json` (`joins: [{ event, suites, when, strength, file }]`); `plan` prints a joined row's reason with its file
+    (`why: the EH spec suites (CTK-032) (g.join in 45-x.local.ts)`), and the demands carry it in `why`.
+  - `g.event.get(name)` during loading returns the event's own rows: joins are not visible until every file has run.
+- **What `replace` and `remove` still mean.** Unchanged: `g.event.replace(name, fn)` rewrites an event's own
+  definition (its rows, its budget, its campaigns) as earlier files left it; `g.suite.replace` and the other
+  declarations' `replace`/`remove` likewise. They are the one place where order matters, and that order is precedence
+  between definitions of the same name (principle 1). A `replace` of an event no earlier file declared still fails, and
+  its message now says what to do: `45-x.ts: event test: replace of an event no file before this one declared (files
+  load by number; to add a suite to an event from a file of any number: g.join('test', row))`.
+
+**Alternatives considered.**
+
+- *Keep the numbering and document it* ("number your file above 90; import with six `../`"). This was D1 as planned.
+  It leaves two unrelated jobs on one mechanism, makes every ticket script depend on the number of a shared file it
+  does not otherwise know, and breaks again whenever the shared files are renumbered. Rejected: documentation of an
+  accident.
+- *Pass helpers on the `g` object* (`g.lib.ALL`). The helpers are the repository's, not the gate's; the gate would
+  need a hook to load them, its types would not know them, and a script could not use them at module top level or in
+  types. Rejected.
+- *A package export from `@go-go-golems/ctk-gate`.* The gate's package knows no repository (CTK-029 phase 7), and a
+  package's exports are paths inside that package: it cannot point at a repository's `.gate.d/lib.ts`. Rejected.
+- *`g.join` or a suite-side `in: { test: 'required', … }`.* A suite's declaration is carried to its job (`run.suite`)
+  and hashed into its fingerprint (`inputs.ts` `definition` excludes expectations and hints, but a new field would need
+  excluding too); event membership in it would tie what a job runs to which events take it. A row also needs `when`
+  and `why`, which `in:` would have to repeat per event, and `in:` could not join an existing suite of main's to an
+  event without a `suite.replace`. `g.join` reuses the row type, the row checks and the planner's first-match rule
+  unchanged. Chosen: `g.join`.
+- *Two-phase loading of everything* (run every file's declarations, then every file's changes) *or deferring only
+  joins.* Two phases would change what `replace` and `get` see, which ticket scripts already rely on, and would need
+  every script split in two. Deferring only joins changes nothing that exists. Chosen: defer only joins.
+
+**Invariants and tests.**
+
+- *Order independence:* in `test/config.test.ts`, the same configuration with a joining file numbered `05` and `95`
+  loads to the same events (the same rows in the same order) and the same plans.
+- *This repository:* `test/same-plans.test.ts` shows the same plans after `.gate.d/` switches to `#gate/*` imports, and
+  `.gate.d/`'s type-check (`test/config.test.ts`) passes.
+- *The toy:* a ticket script `ticket/gate/45-x.ts`, linked as `.gate.d/45-x.local.ts`, imports `#gate/lib.ts` and
+  joins a new suite to `test`; `test --here` runs it. Before the change the same script fails (`g.join is not a
+  function`; written the old way, with `event.replace`, it fails with `replace of an event nobody declared`).
+- *Errors:* a join to an undeclared event, and a join whose pattern names no suite, each name the event and the file.
+
+**Migration.** This repository's root `package.json` gains the `imports` entry and its `.gate.d/*.ts` import
+`#gate/lib.ts`. Nothing is removed: a ticket script written for the old rule (numbered above 90, adding rows with
+`event.replace`, importing with `../`) loads as before. `AGENTS.md`'s example `45-name.ts` becomes correct as it stands
+(R1).
+
+**Size.** S.
+
 ### 6.1 D1 — "A suite of your own" (rank 4)
+
+*Depends on D0 (section 6.0): the section is written around imports by name and `g.join`, not around numbering; the
+file-number and import-base facts below are what D0 removes.*
 
 **Problem.** Adding a suite from a ticket, which the brief and AGENTS.md ask every implementer to do for new data or
 expectations, depends on five facts that live only in code or comments. C and D found them by failing; A avoided two of
@@ -689,6 +815,9 @@ and a workspace's suite, a spec suite or a real-world build goes through the gat
 
 ### 7.1 R1 — Event numbering and new fetches, where agents look first (rank 5)
 
+*Depends on D0 (section 6.0): with `g.join` and `#gate/*`, `AGENTS.md`'s `45-name.ts` is correct as it stands; R1
+becomes `AGENTS.md` and the `.gate.d/` comments describing `#gate/*` and `g.join`.*
+
 **Problem.** The number 45 that failed for C and D came from the instructions: `AGENTS.md:76-77` gives a ticket's
 script as `ttmp/…/<ticket>/gate/45-name.ts` (linked as `.gate.d/45-name.local.ts`), and the CTK-032 brief copied it
 (`gate/45-eh-spec.ts`). A suite in a file numbered 45 can be declared but cannot join an event. D's summary, item 5:
@@ -764,3 +893,8 @@ Two problems the experiment met belong elsewhere.
 other-task note needs B5's worktree; D1's text should follow B1, B2 and C4, whose contracts it documents; R1's
 `02-data.ts` line is removed when B1 lands. B1, C1 and C2 together answer the problems that every agent that met them
 ranked first, second or third.
+
+*Revised order (2026-12-08, with D0):* B1, **D0**, C1, C2, R1, B2, B3, C3, C4, C5, C6, C7, **D1**, D2, B4, B5, C8, C9,
+C10. D0 comes right after B1 because D1 and R1 depend on it and its design was asked for first; D1 moves after C7 so
+that it documents D0, B1, B2, C4 and C6 as built (C6 gives it the record shape). B1 had already landed when D0 was
+added.

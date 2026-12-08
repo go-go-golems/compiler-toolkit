@@ -500,6 +500,20 @@ missing: no passing checkpoint on this tree (r1263 is running: npm run gate -- w
   them and returns the usual list; the client filters by tree anyway, so the answer is a subset, never wrong.
 - `RequestSpec.selection` and `RequestView.selection`: what `--suites` and `--also` asked for.
 
+### 7.3a As built
+
+- **The example's order**: §7.2 lists the superseded checkpoint r1174 above the running r1263, against its own rule
+  (newest first within an event). The rule is kept: `test/cli.test.ts` checks the example with r1263 first.
+- **`headLines(tree, entries, now)`** takes entries (`{ v, judged?, eta?, differs?, mine }`) rather than views and
+  verdicts side by side, so a test gives each request its verdict, estimate, inert difference and sender in one place.
+- **The refusal** covers both: `status: --head takes no request ids and no --all: it lists the requests on this tree,
+  whoever sent them` (exit 2).
+- **`missing:` names a command** for test and checkpoint alike when nothing of that event runs: `(npm run gate --
+  checkpoint --base REV)`.
+- **Inert-only trees are compared** with `git diff --name-only -z <their tree> <this tree>`; the configuration's
+  inert list empty or git failing (a tree the repository lacks) means "not listed".
+- The help (`bin/gate.ts`) gains a `status --head` line.
+
 ### 7.4 Alternatives
 
 - **Exact tree only**: every diary edit after a checkpoint would make the agent's evidence disappear, and the "missing"

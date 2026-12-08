@@ -27,6 +27,7 @@
 //   npm run gate -- wait ID… [--json FILE] [--as-configured]   the verdict of requests submitted earlier (judged by the
 //                                   expectations they were submitted with; --as-configured: by this checkout's)
 //   npm run gate -- status [ID] [--all]   this worktree's active requests and last ended ones (--all: everyone's), or one
+//   npm run gate -- status --head   what is proven about this tree: the requests on it by event, and what the next event lacks
 //   npm run gate -- explain ID      why a request's jobs are not running
 //   npm run gate -- ledger ID       a request's items that did not pass, failures first, each with its job, and the counts
 //   npm run gate -- log ID [SUITE[@ARCH]] [--tail N] [--item ITEM] [--job J]
@@ -92,6 +93,11 @@ export async function main(argv: string[]): Promise<number> {
       case 'wait':
         return await waitFor(c, ids, config, { json: a.json, asConfigured: a.asConfigured });
       case 'status': {
+        // what is proven about this tree (CTK-035)
+        if (a.head) {
+          process.stdout.write(`${(await headStatus(c, config)).join('\n')}\n`);
+          return 0;
+        }
         // without ids: this worktree's requests (its default requester name, or sent from here under another), unless
         // --all (CTK-033 C8)
         const mine = { requester: basename(config.root), worktree: config.root };
@@ -340,7 +346,9 @@ async function submitPlanned(
   const stamp = { hash: config.hash, files: config.files.map(f => ({ name: f.name, local: f.local, sha256: f.sha256 })) };
   // where it comes from (CTK-033 B5): the server knows the tree by its hash only
   const source: RequestSource = { head: info.head, dirty: info.dirty, branch: branch(config.root), worktree: config.root };
-  let requests: RequestSpec[] = pl.requests.map(r => ({ ...r, tree, config: stamp, source, ...(a.keep ? { supersede: false } : {}) }));
+  // what it narrowed or added (CTK-035): `status --head` does not count a request sent with --suites as its event's plan
+  const selection = o.suites?.length || o.also?.length ? { selection: { ...(o.suites?.length ? { suites: o.suites } : {}), ...(o.also?.length ? { also: o.also } : {}) } } : {};
+  let requests: RequestSpec[] = pl.requests.map(r => ({ ...r, tree, config: stamp, source, ...selection, ...(a.keep ? { supersede: false } : {}) }));
   const timing = catalogueOf(config).timings()[0];
   if (event === 'timing') {
     if (!label || !/^[\w.-]+$/.test(label)) throw new Error('timing needs --label NAME (letters, digits, . _ -): it names the results');
@@ -458,6 +466,113 @@ export async function waitFor(c: Client, ids: string[], config: Pick<Config, 'su
   }
   if (o.json) writeFileSync(o.json, `${JSON.stringify(dump, null, 1)}\n`);
   return ok ? 0 : 1;
+}
+
+// ------------------------------------------------------------------ status --head (CTK-035, design-doc/01 §7)
+
+/** one request on this tree, as `status --head` shows it: how its client judged it (a request that ended `done`), when it
+ * is expected to end (an active one), and whether its tree is this one but for the configuration's inert directories */
+export interface HeadEntry {
+  v: RequestView;
+  judged?: { ok: boolean; demands: DemandVerdict[] };
+  eta?: ForecastResult | null;
+  /** its tree differs from this one only in these inert directories (`ttmp/`) */
+  differs?: string;
+  /** sent by this worktree (its requester name, or from it under another) */
+  mine: boolean;
+}
+
+/** the events an agent and the coordinator climb, in order: what `missing:` names the next of */
+const LADDER = ['test', 'checkpoint', 'pr'] as const;
+const EVENT_ORDER = ['test', 'checkpoint', 'pr', 'integrate', 'timing', 'sweep', 'campaign'];
+
+const ago = (ms: number): string => {
+  const min = Math.floor(ms / 60_000);
+  return min < 1 ? 'under a minute ago' : min < 60 ? `${min} min ago` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min ago`;
+};
+
+/** `status --head`'s text: the tree, each request on it by event (newest first), what is proven, and what is missing
+ * for the next event up test → checkpoint → pr */
+export function headLines(tree: { hash: string; head: string; dirty: boolean; branch: string | null }, entries: HeadEntry[], now: number): string[] {
+  const out = [`tree ${tree.hash}: HEAD ${tree.head}${tree.dirty ? ' with changes' : ''}, on ${tree.branch ?? 'a detached HEAD'}`];
+  const rank = (e: string) => (EVENT_ORDER.includes(e) ? EVENT_ORDER.indexOf(e) : EVENT_ORDER.length);
+  const sorted = [...entries].sort((a, b) => rank(a.v.event) - rank(b.v.event) || b.v.submittedAt - a.v.submittedAt);
+  const passed = (e: HeadEntry) => e.v.state === 'done' && !!e.judged?.ok;
+  const whole = (e: HeadEntry) => !e.v.selection?.suites?.length;
+  for (const e of sorted) {
+    const v = e.v;
+    const took = v.finishedAt !== null ? `after ${clock(v.finishedAt - v.submittedAt)}, ${v.items.total} items; ${ago(now - v.finishedAt)}` : '';
+    let word: string;
+    let what: string;
+    if (v.state === 'active') {
+      word = 'RUNNING';
+      what = `${v.items.total - v.items.pending} of ${v.items.total} items have an outcome${e.eta ? `; ${etaText(e.eta, ' more')}` : ''}`;
+    } else if (v.state === 'superseded' || v.state === 'cancelled') {
+      word = v.state.toUpperCase();
+      const ran = v.items.cached + v.items.shared + v.items.run;
+      what = `${v.state === 'superseded' && v.supersededBy ? `by ${v.supersededBy}; ` : ''}${v.finishedAt !== null ? ago(now - v.finishedAt) : ''}: ${ran} of ${v.items.total} items run`;
+    } else {
+      word = passed(e) ? 'PASS' : 'FAIL';
+      const bad = (e.judged?.demands ?? []).filter(x => !x.ok && x.d.strength !== 'diagnostic').map(x => `${x.d.suite ?? x.d.family} @${x.d.arch}`);
+      what = `${took}${bad.length ? `: ${bad.slice(0, 3).join(', ')}${bad.length > 3 ? `, and ${bad.length - 3} more` : ''}` : ''}`;
+    }
+    const notes = [
+      ...(!whole(e) ? [`--suites ${v.selection!.suites!.join(',')}: not the event's whole plan`] : []),
+      ...(e.differs ? [`its tree differs only in ${e.differs}`] : []),
+      ...(!e.mine ? [`sent by ${v.requester}`] : []),
+    ];
+    out.push(`  ${v.event.padEnd(11)} ${word.padEnd(11)} ${v.id.padEnd(6)} ${what}${notes.length ? ` (${notes.join('; ')})` : ''}`);
+  }
+  if (!entries.length) out.push('  no request ran this tree (the server keeps requests two days after they end)');
+  // proven: each event of the ladder with a passing request of its whole plan, the newest
+  const proof = new Map<string, HeadEntry>();
+  for (const e of sorted) if (passed(e) && whole(e) && !proof.has(e.v.event)) proof.set(e.v.event, e);
+  const proven = LADDER.filter(ev => proof.has(ev));
+  out.push(`proven on this tree: ${proven.length ? proven.map(ev => `${ev} (${proof.get(ev)!.v.id})`).join(', ') : 'nothing'}`);
+  const top = Math.max(-1, ...proven.map(ev => LADDER.indexOf(ev)));
+  if (top === LADDER.length - 1) out.push(`missing: nothing: pr passed on this tree (${proof.get('pr')!.v.id})`);
+  else {
+    const next = LADDER[top + 1]!;
+    const running = sorted.find(e => e.v.event === next && e.v.state === 'active');
+    const also = running ? ` (${running.v.id} is running: npm run gate -- wait ${running.v.id})` : '';
+    if (next === 'pr') out.push(`missing: nothing an agent sends: a checkpoint passed on this tree (${proof.get('checkpoint')!.v.id}); pr is the coordinator's${also}`);
+    else out.push(`missing: no passing ${next} on this tree${also || ` (npm run gate -- ${next} --base REV)`}`);
+  }
+  return out;
+}
+
+/** the configuration's inert directories that are all two trees differ in, or null when they differ elsewhere too (or
+ * git cannot compare them: a tree this repository does not have) */
+function inertOnly(repo: string, a: string, b: string, inert: string[]): string | null {
+  if (!inert.length) return null;
+  try {
+    const files = execFileSync('git', ['-C', repo, 'diff', '--name-only', '-z', a, b], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 26 }).split('\0').filter(Boolean);
+    if (!files.length || !files.every(f => inert.some(d => f.startsWith(d)))) return null;
+    return inert.filter(d => files.some(f => f.startsWith(d))).join(', ');
+  } catch {
+    return null;
+  }
+}
+
+/** `status --head`: the requests on this worktree's tree (HEAD and its changes), anyone's, and this worktree's on a tree
+ * that differs from it only in inert directories; each judged as `status` judges it */
+async function headStatus(c: Client, config: Config): Promise<string[]> {
+  const info = treeInfo(config.root);
+  const tree = info.hash.slice(0, 16);
+  const me = { requester: basename(config.root), worktree: config.root };
+  // a server from before CTK-035 ignores the filters it does not know: filter here too
+  const exact = (await c.requests({ tree })).filter(v => v.tree === tree);
+  const others = (await c.requests({ ...me, every: true })).filter(v => v.tree !== tree && !exact.some(x => x.id === v.id));
+  const near = new Map<string, string | null>();
+  for (const v of others) if (!near.has(v.tree)) near.set(v.tree, inertOnly(config.root, v.tree, info.hash, config.inert));
+  const entries: HeadEntry[] = [];
+  for (const v of [...exact, ...others.filter(v => near.get(v.tree))]) {
+    const judged = v.state === 'done' ? judgeRequest((await c.records(v.id)) ?? [], config.suites, rootsOf(config)) : undefined;
+    const eta = v.state === 'active' ? await c.estimate(v.id) : null;
+    const differs = near.get(v.tree);
+    entries.push({ v, ...(judged ? { judged } : {}), eta, ...(differs ? { differs } : {}), mine: v.requester === me.requester || v.source?.worktree === me.worktree });
+  }
+  return headLines({ hash: tree, head: info.head, dirty: info.dirty, branch: branch(config.root) }, entries, Date.now());
 }
 
 /** the line after a submission: its id, event and task, and once the server says so, its items and when it is expected
@@ -584,7 +699,7 @@ export function ledgerLines(ledger: LedgerLine[], judged: DemandVerdict[], max: 
 /** what each server command takes besides request ids (`log` parses its own: logOptions) */
 const SERVER_OPTIONS: Record<string, { flags: string[]; values: string[]; ids: boolean; hint?: Record<string, string> }> = {
   wait: { flags: ['--as-configured'], values: ['--json'], ids: true, hint: { '--detach': 'to submit without waiting, pass --detach to the event' } },
-  status: { flags: ['--all'], values: [], ids: true },
+  status: { flags: ['--all', '--head'], values: [], ids: true },
   explain: { flags: [], values: [], ids: true },
   ledger: { flags: [], values: [], ids: true, hint: { '--verbose': "a job's log and its failing items' errors: npm run gate -- log ID" } },
   cancel: { flags: ['--force'], values: [], ids: true },
@@ -593,14 +708,14 @@ const SERVER_OPTIONS: Record<string, { flags: string[]; values: string[]; ids: b
 
 /** a server command's arguments, checked: an option it does not take, an option without its value, or an argument
  * `hosts` does not take throws (exit 2), naming what it does take (CTK-033 C5) */
-export function serverArgs(cmd: string, args: string[]): { ids: string[]; json?: string; asConfigured: boolean; all?: boolean; force?: boolean; log?: ReturnType<typeof logOptions> } {
+export function serverArgs(cmd: string, args: string[]): { ids: string[]; json?: string; asConfigured: boolean; all?: boolean; head?: boolean; force?: boolean; log?: ReturnType<typeof logOptions> } {
   if (cmd === 'log') return { ids: [], asConfigured: false, log: logOptions(args) };
   const spec = SERVER_OPTIONS[cmd];
   if (!spec) throw new Error(`${cmd}: not a server command`);
   const takes = [...spec.values.map(v => `${v} ${v === '--json' ? 'FILE' : 'VALUE'}`), ...spec.flags];
   const what = takes.length ? `${cmd} takes ${takes.join(', ')}` : `${cmd} takes no options`;
   const ids: string[] = [];
-  const out: { ids: string[]; json?: string; asConfigured: boolean; all?: boolean; force?: boolean } = { ids, asConfigured: false };
+  const out: { ids: string[]; json?: string; asConfigured: boolean; all?: boolean; head?: boolean; force?: boolean } = { ids, asConfigured: false };
   for (let i = 0; i < args.length; i++) {
     const x = args[i]!;
     if (spec.values.includes(x)) {
@@ -610,12 +725,14 @@ export function serverArgs(cmd: string, args: string[]): { ids: string[]; json?:
     } else if (spec.flags.includes(x)) {
       if (x === '--as-configured') out.asConfigured = true;
       if (x === '--all') out.all = true;
+      if (x === '--head') out.head = true;
       if (x === '--force') out.force = true;
     } else if (x.startsWith('-')) {
       throw new Error(`${cmd}: unknown option ${x} (${what}${spec.hint?.[x] ? `; ${spec.hint[x]}` : ''})`);
     } else if (!spec.ids) throw new Error(`${cmd}: takes no arguments, not ${x}`);
     else ids.push(x);
   }
+  if (out.head && (ids.length || out.all)) throw new Error(`status: --head takes no request ids and no --all: it lists the requests on this tree, whoever sent them`);
   return out;
 }
 

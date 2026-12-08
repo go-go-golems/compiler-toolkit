@@ -91,9 +91,12 @@ export function sourceLine(s: RequestSource): string {
   return `HEAD ${s.head}${s.dirty ? ' (+changes)' : ''} on ${s.branch ?? 'a detached HEAD'}, worktree ${s.worktree}`;
 }
 
-/** the requests a listing shows: the active ones, then the last ten that ended; of those that match the filter */
+/** the requests a listing shows: the active ones, then the last ten that ended (`every`: all of them); of those that
+ * match the filter. A tree: every request on it, whoever sent it (CTK-035) */
 export function listRequests(views: RequestView[], f: RequestFilter = {}): RequestView[] {
+  if (f.tree !== undefined) return views.filter(v => v.tree === f.tree);
   const any = f.requester !== undefined || f.worktree !== undefined;
   const mine = any ? views.filter(v => v.requester === f.requester || (f.worktree !== undefined && v.source?.worktree === f.worktree)) : views;
-  return [...mine.filter(v => v.state === 'active'), ...mine.filter(v => v.state !== 'active').slice(-10)];
+  const ended = mine.filter(v => v.state !== 'active');
+  return [...mine.filter(v => v.state === 'active'), ...(f.every ? ended : ended.slice(-10))];
 }

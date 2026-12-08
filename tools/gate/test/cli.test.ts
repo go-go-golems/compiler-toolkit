@@ -140,3 +140,69 @@ test('estimates in words: rounded, "about", and what they come from; the submiss
   assert.equal(progressLine(120_000, v, { ...measured, remainingMs: 2 * 60_000 }), '[2:00] r1150: 444 of 787 items have an outcome; about 2 min more (measured times)');
   assert.equal(progressLine(120_000, v, null), '[2:00] r1150: 444 of 787 items have an outcome');
 });
+
+test('status --head: the requests on this tree by event, newest first; what is proven; what the next event lacks (CTK-035 item 6)', async () => {
+  const { headLines } = await import('../src/cli.ts');
+  const MIN = 60_000;
+  const now = 1_000 * MIN;
+  const tree = { hash: '77a9965f1112abcd', head: '3c5034f', dirty: true, branch: 'ctk-035/gate-usability' };
+  const view = (id: string, event: string, o: Partial<RequestView> & { took?: number; ago?: number; total?: number } = {}): RequestView => {
+    const { took = MIN, ago = MIN, total = 787, ...over } = o;
+    const finishedAt = over.state === 'active' ? null : now - ago;
+    return { id, requester: 'f', task: 't', event: event as RequestView['event'], tree: tree.hash, state: 'done', verdict: 'pass', submittedAt: (finishedAt ?? now) - took, firstStartAt: 0, finishedAt, items: { total, cached: 0, shared: 0, run: total, pending: 0, deferred: 0 }, savedMs: 0, failures: [], ...over };
+  };
+  const fail = (...names: string[]) => names.map(n => ({ ok: false, d: { suite: n.split(' @')[0], family: n.split(' @')[0], arch: n.split(' @')[1], strength: 'required' } })) as unknown as DemandVerdict[];
+  const pass = { ok: true, demands: [] };
+  // the design's example (design-doc/01 §7.2), but for the order of the two checkpoints: newest first, as it says
+  const lines = headLines(
+    tree,
+    [
+      { v: view('r1162', 'test', { took: 4 * MIN + 18_000, ago: 12 * MIN }), judged: pass, mine: true },
+      { v: view('r1150', 'test', { took: 2 * MIN + 7_000, ago: 20 * MIN, verdict: 'fail' }), judged: { ok: false, demands: fail('typecheck/tools/bench @x64', 'bench @x64', 'bench @arm64') }, mine: true },
+      { v: view('r1217', 'test', { took: 41_000, ago: 25 * MIN, total: 15, selection: { suites: ['spec/native-eh-g'] } }), judged: pass, mine: true },
+      { v: view('r1174', 'checkpoint', { ago: 18 * MIN, total: 3310, state: 'superseded', verdict: null, supersededBy: 'r1221', items: { total: 3310, cached: 0, shared: 0, run: 1, pending: 0, deferred: 0 } }), mine: true },
+      { v: view('r1263', 'checkpoint', { took: 3 * MIN, state: 'active', verdict: null, items: { total: 1351, cached: 0, shared: 0, run: 1200, pending: 151, deferred: 0 } }), eta: { remainingMs: 2 * MIN, measured: 4, configured: [], overrun: false }, mine: true },
+    ],
+    now,
+  );
+  assert.equal(
+    lines.join('\n'),
+    [
+      'tree 77a9965f1112abcd: HEAD 3c5034f with changes, on ctk-035/gate-usability',
+      '  test        PASS        r1162  after 4:18, 787 items; 12 min ago',
+      '  test        FAIL        r1150  after 2:07, 787 items; 20 min ago: typecheck/tools/bench @x64, bench @x64, bench @arm64',
+      "  test        PASS        r1217  after 0:41, 15 items; 25 min ago (--suites spec/native-eh-g: not the event's whole plan)",
+      '  checkpoint  RUNNING     r1263  1200 of 1351 items have an outcome; about 2 min more (measured times)',
+      '  checkpoint  SUPERSEDED  r1174  by r1221; 18 min ago: 1 of 3310 items run',
+      'proven on this tree: test (r1162)',
+      'missing: no passing checkpoint on this tree (r1263 is running: npm run gate -- wait r1263)',
+    ].join('\n'),
+  );
+  // nothing on this tree
+  assert.deepEqual(headLines({ ...tree, dirty: false, branch: null }, [], now), [
+    'tree 77a9965f1112abcd: HEAD 3c5034f, on a detached HEAD',
+    '  no request ran this tree (the server keeps requests two days after they end)',
+    'proven on this tree: nothing',
+    'missing: no passing test on this tree (npm run gate -- test --base REV)',
+  ]);
+  // a narrowed test proves nothing; a test whose tree differs only in ttmp/ does
+  const narrowed = headLines(tree, [{ v: view('r1', 'test', { selection: { suites: ['a'] } }), judged: pass, mine: true }], now);
+  assert.deepEqual(narrowed.slice(-2), ['proven on this tree: nothing', 'missing: no passing test on this tree (npm run gate -- test --base REV)']);
+  const near = headLines(tree, [{ v: view('r2', 'test', { selection: { also: ['x'] } }), judged: pass, mine: true, differs: 'ttmp/' }], now);
+  assert.match(near[1]!, /r2 +after 1:00, 787 items; 1 min ago \(its tree differs only in ttmp\/\)$/);
+  assert.equal(near[2], 'proven on this tree: test (r2)', '--also narrows nothing');
+  // a passing checkpoint: nothing more an agent sends
+  const cp = headLines(tree, [{ v: view('r3', 'test'), judged: pass, mine: true }, { v: view('r4', 'checkpoint'), judged: pass, mine: true }], now);
+  assert.deepEqual(cp.slice(-2), ['proven on this tree: test (r3), checkpoint (r4)', "missing: nothing an agent sends: a checkpoint passed on this tree (r4); pr is the coordinator's"]);
+  // another requester's pr: named, and it is the top of the ladder
+  const pr = headLines(tree, [{ v: view('r5', 'pr', { requester: 'coordinator' }), judged: pass, mine: false }], now);
+  assert.match(pr[1]!, /^ {2}pr {10}PASS {8}r5 +after 1:00, 787 items; 1 min ago \(sent by coordinator\)$/);
+  assert.deepEqual(pr.slice(-2), ['proven on this tree: pr (r5)', 'missing: nothing: pr passed on this tree (r5)']);
+  // a FAIL names three failing demands, then how many more
+  const many = headLines(tree, [{ v: view('r6', 'test', { verdict: 'fail' }), judged: { ok: false, demands: fail('a @x64', 'b @x64', 'c @x64', 'd @x64', 'e @arm64') }, mine: true }], now);
+  assert.match(many[1]!, /: a @x64, b @x64, c @x64, and 2 more$/);
+  // --head takes no ids and no --all
+  assert.throws(() => serverArgs('status', ['--head', 'r1']), /--head takes no request ids and no --all/);
+  assert.throws(() => serverArgs('status', ['--head', '--all']), /--head takes no request ids/);
+  assert.equal(serverArgs('status', ['--head']).head, true);
+});

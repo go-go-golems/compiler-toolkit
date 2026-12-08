@@ -17,6 +17,7 @@ const USAGE = `gate: a command:
   npm run gate -- EVENT --here  run it on this machine, in-process (CI, the laptop)
   npm run gate -- plan EVENT    what an event would run; nothing runs
   npm run gate -- wait ID | status | explain ID | ledger ID | log ID | cancel ID | hosts | server up|down|status
+  npm run gate -- status --head  what is proven about this tree, and what the next event lacks
   npm run gate -- config        the loaded .gate.d/ files and what each declares
   npm run gate -- link FILE…|DIR    a worktree's own .gate.d/ files, as .local symlinks (git-ignored)
   npm run gate -- unlink [NAME…]    remove them

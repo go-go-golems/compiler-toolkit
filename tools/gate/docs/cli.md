@@ -25,6 +25,7 @@ Progress and diagnostics go to stderr; verdicts, tables and JSON go to stdout.
 | `timing --label L -- ARGS…` | a timed run on a reserved CPU | yes |
 | `wait ID… [--as-configured]` | waits for requests submitted earlier and judges them | yes |
 | `status [ID…] [--all]` | this worktree's active and recently ended requests (`--all`: everyone's), or the named ones | yes |
+| `status --head` | what is proven about this tree (HEAD and its changes): the requests on it by event, and what the next event lacks | yes |
 | `explain ID…` | why a request's jobs are not running | yes |
 | `ledger ID…` | a request's items that did not pass, failures first, each with its job, and the counts | yes |
 | `log ID [SUITE[@ARCH]]` | why items failed: each failing job's items with their errors, and the end of its log, read on its host by the server; ID may be a job's (`log j1226`) | yes |
@@ -283,7 +284,7 @@ timed job j37: at its end 0 cores of other work (none), load 8.70 6.00 3.45
 (CTK-029 `log/03`, Step 6, through `tools/bench/uu.sh ctk029-check --workloads fib,sieve --builds clang --rounds 2`,
 which calls `gate timing --label ctk029-check -- …`.)
 
-## `wait ID…`, `status [ID…]`, `explain ID…`, `ledger ID…`, `log ID|JOB`, `cancel ID… [--force]`, `hosts`
+## `wait ID…`, `status [ID…]`, `status --head`, `explain ID…`, `ledger ID…`, `log ID|JOB`, `cancel ID… [--force]`, `hosts`
 
 These talk to the server through its socket (§ "The server's socket" below). Each takes only the options listed
 here; anything else exits 2 before the server is asked, naming what the command takes:
@@ -330,6 +331,45 @@ every minute)`.
   minimums is one line, `realworld/lua engine=native @x64: 27 known failures (allowed; 45 passed, at least 40
   required)`, never `fail`; while the request runs, such a demand's failures print as `fail (allowed): …`. A demand
   that misses its minimums prints its failures as failures.
+- **`status --head`** answers "what has the gate said about the tree I am about to hand over?". The tree is the one an
+  event command would submit now (HEAD and its uncommitted and untracked files, one hash). It lists every request on
+  that tree, whoever sent it, and this worktree's requests on a tree that differs from it only in the configuration's
+  inert directories (`ttmp/`: a diary written after a checkpoint does not hide the checkpoint; the client compares the
+  trees with `git diff`, so a tree this repository does not have is not listed). They are sorted by event (test,
+  checkpoint, pr, then the rest), newest first, each with its word as `status` judges it, how long it took, how long
+  ago it ended, and for a FAIL its failing demands; a running one, its progress and estimate. Then `proven on this
+  tree:` (each event with a passing request of its whole plan) and `missing:`, the next event up test → checkpoint → pr.
+  A request sent with `--suites` ran part of its event's plan: it is marked and proves nothing; `--also` narrows
+  nothing. The form (`test/cli.test.ts` checks this text; `test/toy.test.ts` the selection of requests):
+
+  ```
+  $ npm run gate -- status --head
+  tree 77a9965f1112abcd: HEAD 3c5034f with changes, on ctk-035/gate-usability
+    test        PASS        r1162  after 4:18, 787 items; 12 min ago
+    test        FAIL        r1150  after 2:07, 787 items; 20 min ago: typecheck/tools/bench @x64, bench @x64, bench @arm64
+    test        PASS        r1217  after 0:41, 15 items; 25 min ago (--suites spec/native-eh-g: not the event's whole plan)
+    checkpoint  RUNNING     r1263  1200 of 1351 items have an outcome; about 2 min more (measured times)
+    checkpoint  SUPERSEDED  r1174  by r1221; 18 min ago: 1 of 3310 items run
+  proven on this tree: test (r1162)
+  missing: no passing checkpoint on this tree (r1263 is running: npm run gate -- wait r1263)
+  ```
+
+  Other notes on a line: `(sent by coordinator)`, `(its tree differs only in ttmp/)`. The other `missing:` lines: `no
+  passing test on this tree (npm run gate -- test --base REV)`; `nothing an agent sends: a checkpoint passed on this
+  tree (r1263); pr is the coordinator's`; `nothing: pr passed on this tree (r1300)`. With nothing on the tree: `no
+  request ran this tree (the server keeps requests two days after they end)`. It takes no ids and no `--all` (exit 2).
+  The toy repository, a test by the coordinator on the tree and this worktree's checkpoint from before its diary:
+
+  ```
+  tree 4518b64e5316afa5: HEAD 0bec31a with changes, on work
+    test        PASS        r1     after 0:00, 3 items; under a minute ago (sent by coordinator)
+    checkpoint  PASS        r3     after 0:00, 3 items; under a minute ago (its tree differs only in ttmp/)
+  proven on this tree: test (r1), checkpoint (r3)
+  missing: nothing an agent sends: a checkpoint passed on this tree (r3); pr is the coordinator's
+  ```
+
+  A server from before CTK-035 ignores the tree filter: the client filters what it returns (the active requests and
+  the last ten ended), so the list may be short, never wrong.
 - **`explain ID…`** prints why each job a request waits for is not running (for an ended request it does not judge:
   `r283 ended (done); its verdict: npm run gate -- status r283`, then `items: P passed, F did not pass (known failures
   included: status judges them by their suites)`; for a superseded one, `r1174 was superseded by r1221: its verdict is

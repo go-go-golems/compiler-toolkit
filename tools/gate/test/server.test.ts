@@ -170,3 +170,31 @@ test('a submission\'s answer carries its items and when it is expected to end; e
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('requests by tree: every request on it, anyone\'s, ended or not, more than ten; `every`: all of a requester\'s ended ones; the selection is kept (CTK-035 item 6)', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'gated-test-'));
+  const server = new Server(new Local({ command: () => ({ argv: ['sleep', '30'] }), host: { name: 'here', arch: 'x64', cores: 1 } }), join(dir, 'sock'));
+  await server.listen();
+  try {
+    const c = await connect(join(dir, 'sock'));
+    const ids: string[] = [];
+    for (let k = 0; k < 12; k++) {
+      const id = await c.submit({ requester: k % 2 ? 'ada' : 'bo', task: `t${k}`, event: 'test', tree: 'T', demands: [demand('f', items(2), { inputs: `i${k}` })], ...(k === 0 ? { selection: { suites: ['f'] } } : {}) });
+      await c.cancel(id);
+      ids.push(id);
+    }
+    const other = await c.submit({ requester: 'ada', task: 'u', event: 'test', tree: 'U', demands: [demand('g', items(2))] });
+    const onT = await c.requests({ tree: 'T' });
+    assert.deepEqual(onT.map(v => v.id), ids);
+    assert.deepEqual(onT[0]!.selection, { suites: ['f'] });
+    assert.ok(!onT.some(v => v.id === other));
+    // a requester's: the active ones and the last ten ended, or every ended one
+    assert.equal((await c.requests({ requester: 'ada' })).length, 1 + 6);
+    assert.equal((await c.requests({ requester: 'bo', every: true })).length, 6);
+    await c.cancel(other);
+    c.close();
+  } finally {
+    await server.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

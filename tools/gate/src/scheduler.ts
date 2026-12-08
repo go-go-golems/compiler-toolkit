@@ -1149,6 +1149,7 @@ export class Scheduler {
       ...(r.spec.config ? { config: r.spec.config.hash } : {}),
       ...(r.spec.serverCode ? { serverCode: r.spec.serverCode } : {}),
       ...(r.spec.source ? { source: r.spec.source } : {}),
+      ...(r.spec.selection ? { selection: r.spec.selection } : {}),
       state: r.state,
       ...(by ? { supersededBy: by } : {}),
       verdict: r.verdict,

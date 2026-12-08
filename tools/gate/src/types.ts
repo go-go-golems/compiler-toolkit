@@ -129,6 +129,9 @@ export interface RequestSpec {
   /** where the client planned it (CTK-033 B5): the tree is its hash; this is the commit, branch and worktree it came
    * from, as the client says. Absent on a request from before */
   source?: RequestSource;
+  /** what `--suites` (only these of the plan) and `--also` (these too) asked for, as the client says (CTK-035): a request
+   * sent with `--suites` ran part of its event's plan */
+  selection?: { suites?: string[]; also?: string[] };
 }
 
 /** a request's origin, as its client describes it */
@@ -329,6 +332,8 @@ export interface RequestView {
   serverCode?: string;
   /** where it came from (RequestSpec.source) */
   source?: RequestSource;
+  /** what --suites and --also asked for (RequestSpec.selection) */
+  selection?: RequestSpec['selection'];
   state: 'active' | 'done' | 'superseded' | 'cancelled';
   /** superseded: the request that superseded it, whose verdict stands for it (CTK-035) */
   supersededBy?: string;
@@ -391,4 +396,8 @@ export interface LogLine {
 export interface RequestFilter {
   requester?: string;
   worktree?: string;
+  /** every request on this tree, anyone's, ended or not (`status --head`, CTK-035); the others are then ignored */
+  tree?: string;
+  /** with requester or worktree: every ended request, not the last ten */
+  every?: boolean;
 }

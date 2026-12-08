@@ -591,3 +591,55 @@ test('toy: status and wait of a superseded request say SUPERSEDED by its success
     await server.close();
   }
 });
+
+test('toy: status --head lists the requests on this tree, anyone\'s, and this worktree\'s on a tree that differs only in ttmp/; not the others (CTK-035 item 6)', { timeout: 120_000 }, async () => {
+  const repo = toy('head');
+  writeFileSync(join(repo, '.gate.d/02-server.mjs'), "export default g => { g.host.replace('here', h => ({ ...h, ssh: 'nobody@nowhere.invalid' })); g.server({ host: 'here', hosts: ['here'], sshHosts: [], dir: '/tmp/none', socket: '/tmp/none.sock' }); g.inert(['ttmp/']); };\n");
+  const { treeInfo } = await import('../cache.ts');
+  const tree = () => treeInfo(repo).hash.slice(0, 16);
+  // before the diary; with a source change (then undone); now, with the diary written
+  const before = tree();
+  writeFileSync(join(repo, 'a/src/answer.txt'), '43\n');
+  const elsewhere = tree();
+  writeFileSync(join(repo, 'a/src/answer.txt'), '42\n');
+  mkdirSync(join(repo, 'ttmp'));
+  writeFileSync(join(repo, 'ttmp/diary.md'), 'Step 9: the checkpoint passed\n');
+  const now = tree();
+  assert.equal(new Set([before, elsewhere, now]).size, 3);
+  const sock = join(tmp, 'head.sock');
+  const WORKER = fileURLToPath(new URL('./fixtures/worker.mjs', import.meta.url));
+  const server = new Server(new Local({ command: () => ({ argv: [process.execPath, WORKER, '1'] }), host: { name: 'here', arch: 'x64', cores: 2 } }), sock);
+  await server.listen();
+  try {
+    const { connect } = await import('../src/client.ts');
+    const c = await connect(sock);
+    const { demand, items } = await import('./sched-helpers.ts');
+    const send = async (requester: string, task: string, event: 'test' | 'checkpoint', t: string) => {
+      const id = await c.submit({ requester, task, event, tree: t, demands: [demand('f', items(3), { fixedMs: 10, perItemMs: 5, cores: 1, inputs: `${task}-${t}` })] });
+      await c.wait(id);
+      return id;
+    };
+    const exact = await send('coordinator', 'pr-check', 'test', now);
+    const near = await send('head', 'mine', 'checkpoint', before);
+    const notNear = await send('head', 'other', 'test', elsewhere);
+    const notMine = await send('coordinator', 'theirs', 'checkpoint', before);
+    c.close();
+    const r = await new Promise<{ out: string; err: string; code: number | null }>(res => {
+      const p = spawn(process.execPath, [join(repo, 'vendor/gate/bin/gate.ts'), 'status', '--head'], { cwd: repo, env: { ...process.env, NODE_TEST_CONTEXT: '', CTK_GATED_SOCKET: sock } });
+      let out = '';
+      let err = '';
+      p.stdout.on('data', (d: Buffer) => (out += d.toString()));
+      p.stderr.on('data', (d: Buffer) => (err += d.toString()));
+      p.on('close', code => res({ out, err, code }));
+    });
+    assert.equal(r.code, 0, `${r.out}\n${r.err}`);
+    const lines = r.out.trimEnd().split('\n');
+    assert.match(lines[0]!, new RegExp(`^tree ${now}: HEAD [0-9a-f]{7} with changes, on work$`));
+    assert.match(r.out, new RegExp(`^ {2}test {8}PASS {8}${exact} .*\\(sent by coordinator\\)$`, 'm'));
+    assert.match(r.out, new RegExp(`^ {2}checkpoint {2}PASS {8}${near} .*\\(its tree differs only in ttmp/\\)$`, 'm'));
+    assert.doesNotMatch(r.out, new RegExp(`${notNear}|${notMine}`));
+    assert.deepEqual(lines.slice(-2), [`proven on this tree: test (${exact}), checkpoint (${near})`, `missing: nothing an agent sends: a checkpoint passed on this tree (${near}); pr is the coordinator's`]);
+  } finally {
+    await server.close();
+  }
+});

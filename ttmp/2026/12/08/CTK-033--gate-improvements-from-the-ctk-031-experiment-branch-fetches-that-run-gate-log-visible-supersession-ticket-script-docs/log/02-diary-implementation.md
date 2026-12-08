@@ -787,3 +787,74 @@ ticket script from `ctk-032/d`, rewritten the way D0 makes possible, and a test 
 - `plan test --changed apps/wasm/src/spec/main.ts`: `why: the exception-handling spec suite (CTK-123) (g.join in
   45-eh-spec.local.ts)`, `required    spec/native-eh    x64    1 item    18 s on 2  no-git:spec/native-eh?` (and arm64);
   with `--also spec/interp-eh`: `why: asked for with --also`, `required    spec/interp-eh    x64    1 item    18 s on 1`.
+
+## Step 14: D2 and B4 — which event when; the server's gate code
+
+D2 is a user-guide section (§4.1.1) with no test beyond review; commit 8e8921c. B4 is the one item whose failure is a
+wrong verdict: a `pr` that passes on scheduler and executor code other than the branch's. The server now hashes the
+code it runs and records it on every request; event commands compare it with their tree's; `server up` no longer
+copies under a running server.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Items D2 and B4 of the revised order.
+**Inferred user intent:** A verdict is the branch's own; the next agent knows which event to send.
+**Commit (code):** 8e8921c — "gate docs: user guide 'Which event, when' …(CTK-033 D2)"; 4a74236 — "gate: a request
+records the server's gate code; pr refuses a gate change the server does not run; server up keeps a running server's
+code (CTK-033 B4)"
+
+### What I did
+- D2: user guide §4.1.1; design-doc As-built.
+- B4: new `src/code.ts` (`gateCode`, `isGateCode`, `codeCheck`); `src/server.ts` (`Server` `{ code }`, op `code`,
+  `serverCode` set on submit, start log line); `src/client.ts` `serverCode()` (null on `unknown op`); `src/here.ts`
+  (null); `src/types.ts`/`src/scheduler.ts` `serverCode` on spec and view; `src/remote.ts` log line; `src/cli.ts` (the
+  check in `submitPlanned`, the `status` line); `src/deploy.ts` (`ServerExec` seam, pid first in `up`, start line in
+  `status`).
+- Tests: `test/code.test.ts` (new), `test/server.test.ts`, `test/toy.test.ts` (an in-process `Server` and the toy's
+  CLI spawned asynchronously, `CTK_GATED_SOCKET` pointing at it). Docs: cli.md ("The server's gate code", `status`,
+  `server up`/`status`), user guide §7.2.
+
+### Why
+- A separate `code` op rather than a field in the `toolchains` reply: an old server's `unknown op code` is a clean
+  "does not say".
+- The server sets `serverCode` itself: a client could otherwise claim any code.
+
+### What worked
+- `npm test`: `ℹ tests 181 … ℹ pass 181 ℹ fail 0`.
+- The toy test: the refusal at `pr`, the warning at `test`, and with the server running the branch's code the `pr`
+  reaches the upload (`here unreachable`/`the copy to here failed`, the host's ssh being `nobody@nowhere.invalid`), in
+  0.6 s.
+
+### What didn't work
+- `TypeError: CONFIG.hosts.find is not a function` in my first `server up` test: `Config.hosts` is a record by name.
+- Without the change: `Error [ERR_MODULE_NOT_FOUND]: Cannot find module '…/src/code.ts'` (code and toy tests), and with
+  only `src/server.ts src/client.ts` at HEAD, `TypeError: c.serverCode is not a function`. I did not run the `server up`
+  test against the old `deploy.ts`: it has no seam, and would have run real `ssh` and `rsync` to uu and bling, which
+  the brief forbids.
+
+### What I learned
+- The toy's spawned CLI must not be `spawnSync`ed when the test process is the server: the event loop would block and
+  the client would never get an answer. `spawn` with a promise.
+
+### What was tricky to build
+- What the hash covers: the server's copy (`gated/app/tools/gate`) includes `test/` and `docs/`, and a branch's docs
+  change must not make its `pr` refuse. Both sides skip the same directories, and the refusal counts only changed
+  files that `isGateCode` covers.
+
+### What warrants a second pair of eyes
+- A `pr` that changes the gate is refused also when the server does not name its code (an old server). That is
+  deliberate (nothing shows its code runs) but means the first `pr` after this lands needs a server restarted from a
+  tree with B4.
+- After `server down`/`server up` from a PR's tree, every requester's jobs run that PR's scheduler until the next
+  restart. That was already so; B4 makes it visible, not avoidable.
+
+### What should be done in the future
+- N/A.
+
+### Code review instructions
+- `git show 4a74236 -- tools/gate/src/code.ts tools/gate/src/server.ts tools/gate/src/cli.ts tools/gate/src/deploy.ts`;
+  `node --test test/code.test.ts test/server.test.ts` and `node --test --test-name-pattern="other gate code" test/toy.test.ts`.
+
+### Technical details
+- Refusal: `gate: pr: this branch changes vendor/gate and the server runs other gate code <12 hex>; this tree's is <12
+  hex>: npm run gate -- server down, then server up from this tree`.

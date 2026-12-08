@@ -74,7 +74,7 @@ each campaign the event's table asks for. Nothing runs and no server is contacte
 | `--head REV` | a revision | plan for this commit instead of the worktree |
 | `--changed f,g` | paths | these changed files instead of git's |
 | `--engines a,b` | engines | also the suites on these on-request engines (`interp`, `rv32emu`) |
-| `--suites p,q` | patterns | only these suites of the plan (names, prefixes up to a slash, globs; a family's name matches too); a name without `*` also asks for that suite when it runs only on request (a slow engine's, an `optIn` one) |
+| `--suites p,q` | patterns | only these suites of the plan (names, prefixes up to a slash, globs; a family's name matches too); a name without `*` also asks for that suite when it runs only on request (a slow engine's, an `optIn` one). The plan names the tests of the changed workspaces it leaves out (below) |
 | `--also p,q` | exact suite names | these suites too, `required`, beside what the event takes (`why: asked for with --also`): whether or not they run on request, whether or not a row takes them; nothing is filtered, and `--suites` does not filter them. Refused at `pr` and `integrate` (exit 2), for a name that is no suite, and when the plan with them would select every suite of an event that may not (`policy: test with --also selects every suite, …`) |
 | `--parts r,s` | revisions | `integrate`: the parts' trees |
 | `--campaigned r,s` | revisions | `integrate`: the parts that ran their campaign on their final tree |
@@ -105,6 +105,18 @@ The last lines may say what the plan left out because it runs only on request, a
 their engine (--engines interp,rv32emu): N suites` (the engines of those suites), and `left out until named (by exact
 name in --suites): NAME, …` (`optIn` suites). A suite named exactly in `--suites` that the event's table does not take
 for the change gets a note: `NAME: named in --suites, but EVENT does not take it for this change (the event table)`.
+
+When `--suites` leaves out suites the event takes by an `own` row (the tests of the workspaces the change edits), the
+plan names them, and the event commands print the same note before they submit. It is a warning; the plan is submitted
+as asked. In this repository, a change to apps/wasm tested on one suite:
+
+```
+$ npm run -s gate -- plan test --changed apps/wasm/src/spec/main.ts --suites spec/native
+…
+  --suites leaves out test/apps/wasm: the tests of what you changed; add them, or use --also
+```
+
+The suites of other rows it leaves out (type-checks, spec, bench, which `--suites` is meant to narrow) are not named.
 
 Exit 2 for a refused plan:
 

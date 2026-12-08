@@ -37,7 +37,7 @@ import type { Reach } from '../roots.ts';
 import { affected as affectedBy, changeAgainst, matches, reachOf } from '../select.ts';
 import type { Affected } from '../select.ts';
 import { EVENTS } from '../types.ts';
-import type { Event, EventPolicy } from '../types.ts';
+import type { Event, EventPolicy, Take } from '../types.ts';
 import { catalogueOf, MIN } from './catalogue.ts';
 import type { Catalogue, Family } from './catalogue.ts';
 import { fingerprinter, treeOf } from './inputs.ts';
@@ -58,6 +58,8 @@ export interface Choice {
   family: Family;
   strength: Strength;
   why: string;
+  /** the event row that took it (`own`: the tests of a workspace the change edits); absent: added with --also */
+  when?: Take['when'];
 }
 
 export interface PartPlan {
@@ -155,7 +157,7 @@ export function plan(o: PlanOptions): Plan {
       continue;
     }
     const by = joinedBy.get(take);
-    picks.push({ family: f, strength: take.strength, why: by ? `${take.why} (g.join in ${by})` : take.why });
+    picks.push({ family: f, strength: take.strength, why: by ? `${take.why} (g.join in ${by})` : take.why, when: take.when });
   }
   // a type-check is redundant where the workspace's tests run: they type-check first
   const tested = new Set(picks.filter(x => x.family.name.startsWith('test/')).flatMap(x => x.family.workspaces));
@@ -177,6 +179,12 @@ export function plan(o: PlanOptions): Plan {
     else selected.push({ family: f, strength: 'required', why: 'asked for with --also' });
   }
   if (also.length && everything(selected)) throw new Error(`policy: ${o.event} with --also selects every suite, which only pr and above may: ask for fewer, or send pr`);
+  // what --suites removed of the event's `own` rows, the tests of the workspaces the change edits: named, so that
+  // narrowing to one suite never silently drops them (CTK-035). A warning: the plan stays as asked
+  if (only.length) {
+    const left = [...new Set(chosen.filter(x => x.when === 'own' && !selected.some(y => y.family === x.family)).map(x => x.family.suite?.name ?? x.family.name))].sort();
+    if (left.length) notes.push(`--suites leaves out ${left.slice(0, 6).join(', ')}${left.length > 6 ? `, and ${left.length - 6} more` : ''}: the tests of what you changed; add them, or use --also`);
+  }
   for (const n of named) if (cat.ofSuite(n) && !selected.some(x => x.family.suite?.name === n)) notes.push(`${n}: named in --suites, but ${o.event} does not take it for this change (the event table)`);
   const requester = o.requester ?? 'agent';
   const task = o.task ?? o.event;

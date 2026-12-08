@@ -36,7 +36,8 @@
 import type { RuntimeModule } from './lib.ts';
 
 export function defineNumberAdd(m: RuntimeModule): void {
-  m.define('NumberAdd', ['i32', 'i32'], ['i32'], (rt, a, b) => {
+  const T = m.tagged;
+  m.define('NumberAdd', [T, T], [T], (rt, a, b) => {
     const float64s = rt.label('Float64s', ['f64', 'f64']);
 
     // typeswitch (a)

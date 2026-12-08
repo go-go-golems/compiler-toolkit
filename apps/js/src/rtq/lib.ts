@@ -8,12 +8,15 @@
 //   Rt              one function being built: tagged values, Smis, heap fields, allocation, labels
 //   Label           a mid block with typed parameters: rtq's labels, typeswitch cases and the join after an if
 //
-// Values are mid values: a tagged value is an i32, an rtq `bool` an i32 that is 0 or 1, `float64` an f64.
+// Values are mid values: a tagged value is an i32 or an i64 by the module's Tagging (heap.ts), an rtq `bool` an i32 that
+// is 0 or 1, `float64` an f64. The tag helpers below (the Smi section, field addresses, the map and the tagged pointer
+// allocation returns) are the only code that knows which.
 
 import type { AnyBuilder, AnyValue, Block, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { Mid, typedParams } from '@go-go-golems/ctk-mid';
 import type { FuncType, MidIR, MidRuntime, MidType, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
-import { FIELD, HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, LAYOUT, SIZE } from './heap.ts';
+import { HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, LAYOUT, SIZE, TAGGING, fieldsOf } from './heap.ts';
+import type { Tagging } from './heap.ts';
 
 type V = AnyValue;
 type B = AnyBuilder & Record<string, any>;
@@ -36,6 +39,13 @@ export class RuntimeModule {
   readonly ir: ModuleOf<MidIR> = Mid.module();
   private readonly sigs = new Map<string, Sig>();
   private readonly order: string[] = [];
+  /** how wide a tagged value is; `tagged` is its mid type, for signatures */
+  readonly tagging: Tagging;
+  readonly tagged: MidType;
+  constructor(tagging: Tagging = TAGGING) {
+    this.tagging = tagging;
+    this.tagged = tagging.type;
+  }
 
   /** declare a function, so that calls to it can be built before its body */
   declare(name: string, params: MidType[], results: MidType[]): number {
@@ -134,9 +144,14 @@ export class Rt {
   private labels = 0;
   readonly b: B;
   readonly module: RuntimeModule;
+  readonly tagging: Tagging;
+  /** the prefix of the mid ops on tagged values: `i32.` or `i64.` */
+  private readonly t: string;
   constructor(b: B, module: RuntimeModule) {
     this.b = b;
     this.module = module;
+    this.tagging = module.tagging;
+    this.t = `${module.tagging.type}.`;
   }
 
   // ---------------------------------------------------------------- constants and machine values
@@ -149,40 +164,80 @@ export class Rt {
     return this.b['f64.const']({ bits: dv.getBigUint64(0, true) });
   }
 
-  // ---------------------------------------------------------------- Smis
+  // ---------------------------------------------------------------- tagged values (the tag helpers)
+  /** a constant of the tagged width */
+  taggedConst(n: number): V {
+    return this.tagging.type === 'i32' ? this.int32(n) : this.b['i64.const'](BigInt(n));
+  }
+  /** an op on tagged values: `add` is i32.add or i64.add */
+  private op(name: string, ...args: V[]): V {
+    return this.b[`${this.t}${name}`](...args);
+  }
   /** 1 when t is a Smi */
   isSmi(t: V): V {
-    return this.b['i32.eqz'](this.b['i32.and'](t, this.int32(1)));
+    return this.op('eqz', this.op('and', t, this.taggedConst(1)));
   }
+  /** a Smi's integer value, an i32 */
   smiUntag(t: V): V {
-    return this.b['i32.shr_s'](t, this.int32(1));
+    return this.tagging.type === 'i32' ? this.b['i32.shr_s'](t, this.int32(1)) : this.b['i32.wrap_i64'](this.b['i64.shr_s'](t, this.b['i64.const'](32n)));
   }
   smiToFloat64(t: V): V {
     return this.b['f64.convert_i32_s'](this.smiUntag(t));
   }
-  /** the Smi sum of two Smis; leaves for `overflow` when the sum is outside the Smi range. Two tagged Smis add to
-   * the tagged sum, and the 31-bit range overflows exactly when the 32-bit addition does. */
+  /** the Smi sum of two Smis; leaves for `overflow` when the sum is outside the Smi range. Two tagged Smis add to the
+   * tagged sum (their tag bits are zero), and the Smi range overflows exactly when the addition of the tagged width
+   * does: a sign change that neither operand has. */
   trySmiAdd(a: V, c: V, overflow: Label): V {
-    const b = this.b;
-    const r = b['i32.add'](a, c);
-    const failed = b['i32.lt_s'](b['i32.and'](b['i32.xor'](a, r), b['i32.xor'](c, r)), this.int32(0));
+    const r = this.op('add', a, c);
+    const failed = this.op('lt_s', this.op('and', this.op('xor', a, r), this.op('xor', c, r)), this.taggedConst(0));
     this.branchOut(failed, overflow);
     return r;
+  }
+  /** the Smi of an i32 that the caller knows is in the Smi range */
+  smiTag(x: V): V {
+    return this.tagging.type === 'i32' ? this.b['i32.shl'](x, this.int32(1)) : this.b['i64.shl'](this.b['i64.extend_i32_s'](x), this.b['i64.const'](32n));
+  }
+  /** an int32 as a Number: a Smi when the Smi range holds it (always, with an i64 tagging), else a new HeapNumber */
+  numberFromInt32(x: V): V {
+    if (this.tagging.type === 'i64') return this.smiTag(x);
+    const b = this.b;
+    const smi = this.smiTag(x);
+    const done = this.label('Number', [this.module.tagged]);
+    const boxed = this.label('boxed');
+    // x fits 31 bits when shifting it left and back gives it again
+    this.branchOut(b['i32.ne'](b['i32.shr_s'](smi, this.int32(1)), x), boxed);
+    this.goto(done, smi);
+    this.bind(boxed);
+    this.goto(done, this.allocateHeapNumber(b['f64.convert_i32_s'](x)));
+    return this.bind(done)[0];
+  }
+  /** the address of the object a tagged pointer points to, as memory takes it (an i32) */
+  address(o: V): V {
+    return this.tagging.type === 'i32' ? o : this.b['i32.wrap_i64'](o);
+  }
+  /** the tagged pointer of the object at an (i32) address */
+  tagPointer(at: V): V {
+    const tagged = this.tagging.type === 'i32' ? at : this.b['i64.extend_i32_u'](at);
+    return this.op('add', tagged, this.taggedConst(HEAP_OBJECT_TAG));
   }
 
   // ---------------------------------------------------------------- heap objects
   /** the i32 field at byte offset k of the object at tagged pointer o */
   loadInt32Field(o: V, k: number): V {
-    return this.b['i32.load'](o, { offset: k - HEAP_OBJECT_TAG, align: 2 });
+    return this.b['i32.load'](this.address(o), { offset: k - HEAP_OBJECT_TAG, align: 2 });
   }
   loadFloat64Field(o: V, k: number): V {
-    return this.b['f64.load'](o, { offset: k - HEAP_OBJECT_TAG, align: 3 });
+    return this.b['f64.load'](this.address(o), { offset: k - HEAP_OBJECT_TAG, align: 3 });
+  }
+  /** the tagged field at byte offset k */
+  loadTaggedField(o: V, k: number): V {
+    return this.b[`${this.t}load`](this.address(o), { offset: k - HEAP_OBJECT_TAG, align: this.tagging.type === 'i32' ? 2 : 3 });
   }
   loadMap(o: V): V {
-    return this.loadInt32Field(o, FIELD.map);
+    return this.loadTaggedField(o, fieldsOf(this.tagging).map);
   }
   heapNumberValue(o: V): V {
-    return this.loadFloat64Field(o, FIELD.heapNumberValue);
+    return this.loadFloat64Field(o, fieldsOf(this.tagging).heapNumberValue);
   }
 
   /** `size` bytes from the allocation space: their address, untagged. The prototype traps when the space is used up;
@@ -204,10 +259,11 @@ export class Rt {
   /** a new HeapNumber holding the f64 x: its tagged pointer */
   allocateHeapNumber(x: V): V {
     const b = this.b;
+    const f = fieldsOf(this.tagging);
     const at = this.allocateRaw(SIZE.heapNumber);
-    b['i32.store'](at, this.int32(HEAP_NUMBER_MAP), { offset: FIELD.map, align: 2 });
-    b['f64.store'](at, x, { offset: FIELD.heapNumberValue, align: 3 });
-    return b['i32.add'](at, this.int32(HEAP_OBJECT_TAG));
+    b[`${this.t}store`](at, this.taggedConst(HEAP_NUMBER_MAP), { offset: f.map, align: this.tagging.type === 'i32' ? 2 : 3 });
+    b['f64.store'](at, x, { offset: f.heapNumberValue, align: 3 });
+    return this.tagPointer(at);
   }
 
   // ---------------------------------------------------------------- control

@@ -1,0 +1,139 @@
+// runtime.ts — what ign's evals ask of a running program (the context of `module.run`), and the host runtime: the one
+// that answers with the values, objects and library of the process running the toolkit. Every part of it is borrowed;
+// the later steps replace it piece by piece with a runtime of our own, behind this same interface.
+
+import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
+import type { IgnIR } from './ir.ts';
+
+export interface IgnRuntime {
+  /** read a global variable; a missing one is a ReferenceError unless the read is the operand of `typeof` */
+  globalGet(name: string, insideTypeof: boolean): unknown;
+  globalSet(name: string, value: unknown): void;
+  /** the context a closure was made in */
+  contextOf(closure: unknown): unknown;
+  /** a new context with `slots` variable slots, inside `parent` */
+  newContext(parent: unknown, slots: number): unknown;
+  /** slot `slot` of the context `depth` levels out from `context` */
+  contextGet(context: unknown, depth: number, slot: number): unknown;
+  contextSet(context: unknown, depth: number, slot: number, value: unknown): void;
+  /** a function object for the IR function `fn`, closed over `context` */
+  newClosure(fn: string, context: unknown): unknown;
+  /** assign a property, as sloppy-mode code does (a failed assignment is ignored) */
+  set(object: unknown, key: unknown, value: unknown): void;
+  call(callee: unknown, receiver: unknown, args: unknown[]): unknown;
+}
+
+/** a context: the variables of one scope that closures share. V8's slot numbers are kept (its first two are its own). */
+export interface HostContext {
+  parent: HostContext | null;
+  slots: unknown[];
+}
+
+const isInt32 = (a: unknown): a is number => typeof a === 'number' && (a | 0) === a && !Object.is(a, -0);
+/** whether an exception is a trap of compiled code (WebAssembly's RuntimeError; mid's interpreter throws a Trap) */
+const isTrap = (e: unknown): boolean => e instanceof Error && (e.name === 'RuntimeError' || e.name === 'Trap');
+
+const FN = Symbol('ign.fn');
+const CONTEXT = Symbol('ign.context');
+type Closure = ((...args: unknown[]) => unknown) & { [FN]: string; [CONTEXT]: HostContext };
+
+export class HostRuntime implements IgnRuntime {
+  declare module: ModuleOf<IgnIR>;
+  declare global: object;
+  /** the context of the program's own function: V8's native context, which holds nothing a program's bytecode reads */
+  declare top: HostContext;
+  /** calls of IR functions made so far, by function (the tests and the tiering experiments read it) */
+  declare calls: Map<string, number>;
+  /** `module.run` stops after this many values (the toolkit's default is ten million, which a real program passes) */
+  declare fuel: number;
+  /** compiled code by function (tier.ts): tried first when every argument is an int32; a trap falls back to the IR */
+  declare compiled: Map<string, (...args: number[]) => number>;
+  /** calls that ran compiled code to the end, and calls whose compiled code bailed out */
+  declare compiledCalls: number;
+  declare bailouts: number;
+
+  constructor(module: ModuleOf<IgnIR>, global: object = globalThis) {
+    this.module = module;
+    this.global = global;
+    this.fuel = Infinity;
+    this.compiled = new Map();
+    this.compiledCalls = 0;
+    this.bailouts = 0;
+    this.top = { parent: null, slots: [] };
+    this.calls = new Map();
+  }
+
+  /** Run the program: call its root function with an undefined receiver. */
+  main(): unknown {
+    return (this.newClosure('main', this.top) as Closure).call(undefined);
+  }
+
+  globalGet(name: string, insideTypeof: boolean): unknown {
+    if (!(name in this.global)) {
+      if (insideTypeof) return undefined;
+      throw new ReferenceError(`${name} is not defined`);
+    }
+    return (this.global as Record<string, unknown>)[name];
+  }
+  globalSet(name: string, value: unknown): void {
+    (this.global as Record<string, unknown>)[name] = value;
+  }
+  contextOf(closure: unknown): unknown {
+    return (closure as Closure)[CONTEXT];
+  }
+  newContext(parent: unknown, _slots: number): unknown {
+    return { parent: parent as HostContext, slots: [] } satisfies HostContext;
+  }
+  contextGet(context: unknown, depth: number, slot: number): unknown {
+    let c = context as HostContext;
+    for (let d = 0; d < depth; d++) c = c.parent!;
+    return c.slots[slot];
+  }
+  contextSet(context: unknown, depth: number, slot: number, value: unknown): void {
+    let c = context as HostContext;
+    for (let d = 0; d < depth; d++) c = c.parent!;
+    c.slots[slot] = value;
+  }
+  newClosure(fn: string, context: unknown): unknown {
+    const f = this.module.fns.find(g => g.name === fn);
+    // a function node never called has no listing: making its closure is fine, calling it is the error
+    if (!f)
+      return () => {
+        throw new Error(`function ${fn} has no IR: node never called it during the capture, or it uses a bytecode the translator does not support`);
+      };
+    const declared = f.params.length - 2; // without the closure and the receiver
+    const rt = this;
+    const closure = function (this: unknown, ...args: unknown[]): unknown {
+      // compiled code first, under its one assumption: every declared argument is an int32 (and not -0)
+      const fast = rt.compiled.get(fn);
+      if (fast && args.length >= declared && args.every((a, i) => i >= declared || isInt32(a))) {
+        try {
+          const r = fast(...(args.slice(0, declared) as number[]));
+          rt.compiledCalls++;
+          return r;
+        } catch (e) {
+          // a trap is a bailout: the call starts again on the interpreter (sound: compiled code has no effects)
+          if (!isTrap(e)) throw e;
+          rt.bailouts++;
+        }
+      }
+      rt.calls.set(fn, (rt.calls.get(fn) ?? 0) + 1);
+      const actual: unknown[] = [closure, this];
+      for (let i = 0; i < declared; i++) actual.push(args[i]);
+      return rt.module.run(fn, actual, rt);
+    } as Closure;
+    closure[FN] = fn;
+    closure[CONTEXT] = context as HostContext;
+    Object.defineProperty(closure, 'name', { value: (f.meta.name as string | undefined) ?? '', configurable: true });
+    Object.defineProperty(closure, 'length', { value: declared, configurable: true });
+    return closure;
+  }
+  set(object: unknown, key: unknown, value: unknown): void {
+    if (object === null || object === undefined) throw new TypeError(`Cannot set properties of ${object} (setting '${String(key)}')`);
+    Reflect.set(Object(object), key as PropertyKey, value, object);
+  }
+  call(callee: unknown, receiver: unknown, args: unknown[]): unknown {
+    if (typeof callee !== 'function') throw new TypeError(`${typeof callee === 'object' ? 'object' : String(callee)} is not a function`);
+    return Reflect.apply(callee, receiver, args);
+  }
+}

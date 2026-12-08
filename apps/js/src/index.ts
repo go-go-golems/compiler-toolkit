@@ -1,0 +1,36 @@
+// index.ts — the API of @go-go-golems/ctk-js, milestone 1: node's bytecode listing to a program (capture, listing,
+// decode, program), the program to ign (ir, translate), ign interpreted with the host's values (runtime), and its
+// integer functions translated to tjs (speculate, checks) and lowered to mid (lower). rtq/ is the runtime language's
+// library layer (step 4): mid builders for tagged values and the heap, and NumberAdd written against them.
+
+export { BYTECODES, V8_VERSION } from './bytecodes.ts';
+export type { BytecodeRow, Implicit, OperandType } from './bytecodes.ts';
+export { capture, checkVersion, VersionError } from './capture.ts';
+export type { Capture } from './capture.ts';
+export { parseListing, ListingError } from './listing.ts';
+export type { Listing, RawConstant, RawFunction, RawHandler, RawInstr } from './listing.ts';
+export { decodeAll, decodeAt, jumpTarget, printInstr, regName, regRef, DecodeError } from './decode.ts';
+export type { Instr, RegRef } from './decode.ts';
+export { importProgram, parseConstant, programListing, ImportError } from './program.ts';
+export type { BytecodeFunction, Constant, Program } from './program.ts';
+export { Ign, HOLE } from './ir.ts';
+export type { IgnIR } from './ir.ts';
+export { HostRuntime } from './runtime.ts';
+export type { HostContext, IgnRuntime } from './runtime.ts';
+export { translate, translateFunction, UnsupportedError } from './translate.ts';
+export type { Translation } from './translate.ts';
+export { Tjs, ARG_REP, ARITH, CHECK_KINDS, Deopt, Trap, checksOf } from './tjs.ts';
+export type { CheckKind, FrameState, Rep, TjsContext, TjsIR } from './tjs.ts';
+export { integerFunctions, speculate } from './speculate.ts';
+export type { IntegerFunctions, Speculation } from './speculate.ts';
+export { checkElimination, eliminateChecks } from './checks.ts';
+export type { CheckStats } from './checks.ts';
+export { lowerIntegers, lowerTjs } from './lower.ts';
+export type { Lowered, LowerOptions } from './lower.ts';
+export { nativeModule } from './native.ts';
+export type { NativeModule } from './native.ts';
+export { compileIntegers } from './tier.ts';
+export { FIELD, HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, HeapView, InstanceType, LAYOUT, META_MAP, SIZE, SMI_MAX, SMI_MIN } from './rtq/heap.ts';
+export { GLOBAL, Rt, RuntimeModule, interpreterContext } from './rtq/lib.ts';
+export type { Label } from './rtq/lib.ts';
+export { defineNumberAdd } from './rtq/number.ts';

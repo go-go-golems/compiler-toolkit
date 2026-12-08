@@ -1,0 +1,162 @@
+// program.ts — a listing to a program: the function the capture marked as the program's own, and every function reachable
+// from it through constant pools, each with decoded instructions and typed constants. The listing also holds node's
+// internal functions that happened to be compiled during the run; they are not reachable from the root and are dropped.
+//
+// A constant pool entry names a function by the address of its SharedFunctionInfo, and each listing's header carries
+// the same address, so the functions of a program form a tree: the root makes closures of its children with
+// CreateClosure [constant index], and so on down. A function that never ran has no listing (V8 compiles lazily, when a
+// function is first called): its entry stays `compiled: false`, and running it is an error that says so.
+//
+// What the text gives exactly, and what it does not (V8 prints constants in their short form):
+//   exact      small integers (they are operands, not constants), integral numbers (`<HeapNumber 2147483648.0>`),
+//              strings of printable ASCII (`<String[3]: #log>`), functions, the kind of a scope
+//   not exact  other numbers (printed with six significant digits: `<HeapNumber 0.333333>`), strings with other
+//              characters (escaped ambiguously), BigInts (`<BigInt ...618>`), and the contents of array and object
+//              literals, class boilerplates and scopes (`<ArrayBoilerplateDescription PACKED_SMI_ELEMENTS, …>`)
+// A constant that is not exact is kept as `{ kind: 'inexact' }` with its text; the translator refuses an instruction
+// that needs its value.
+
+import { decodeAll, printInstr } from './decode.ts';
+import type { Instr } from './decode.ts';
+import { parseListing } from './listing.ts';
+import type { RawFunction, RawHandler } from './listing.ts';
+
+export type Constant =
+  | { kind: 'number'; value: number }
+  | { kind: 'string'; value: string }
+  | { kind: 'function'; address: string; name: string }
+  | { kind: 'scope'; scope: string }
+  | { kind: 'smi'; value: number }
+  | { kind: 'inexact'; what: string; text: string };
+
+export interface BytecodeFunction {
+  /** a name unique in the program: the function's own name, or `f<n>` for an anonymous one, `#2`… added on a clash */
+  id: string;
+  name: string;
+  address: string;
+  /** the number of parameters, the receiver included (V8's "Parameter count") */
+  parameterCount: number;
+  registerCount: number;
+  instrs: Instr[];
+  /** source positions by instruction offset */
+  positions: Map<number, number>;
+  constants: Constant[];
+  handlers: RawHandler[];
+}
+
+export interface Program {
+  root: BytecodeFunction;
+  /** every compiled function of the program, the root first, by SharedFunctionInfo address */
+  functions: Map<string, BytecodeFunction>;
+}
+
+export class ImportError extends Error {
+  constructor(msg: string) {
+    super(msg);
+    this.name = 'ImportError';
+  }
+}
+
+const ADDRESS = /^(0x[0-9a-f]+) (.*)$/;
+const PRINTABLE = /^[\x20-\x5b\x5d-\x7e]*$/; // printable ASCII without the backslash
+
+/** One constant pool entry, from V8's short form. */
+export function parseConstant(text: string): Constant {
+  if (/^-?\d+$/.test(text)) return { kind: 'smi', value: Number(text) };
+  const m = ADDRESS.exec(text);
+  const body = m ? m[2] : text;
+  let k: RegExpExecArray | null;
+  if ((k = /^<SharedFunctionInfo(?: (.*))?>$/.exec(body))) return { kind: 'function', address: m![1], name: k[1] ?? '' };
+  if ((k = /^<ScopeInfo (\w+)>$/.exec(body))) return { kind: 'scope', scope: k[1] };
+  if ((k = /^<HeapNumber (-?\d+)\.0>$/.exec(body))) return { kind: 'number', value: Number(k[1]) };
+  if ((k = /^<HeapNumber (.*)>$/.exec(body))) return { kind: 'inexact', what: 'a number that is not integral (V8 prints six digits)', text: body };
+  if ((k = /^<String\[(\d+)\]: #(.*)>$/.exec(body))) {
+    if (PRINTABLE.test(k[2]) && k[2].length === Number(k[1])) return { kind: 'string', value: k[2] };
+    return { kind: 'inexact', what: 'a string with characters V8 escapes', text: body };
+  }
+  return { kind: 'inexact', what: 'a constant V8 prints only the kind of', text: body };
+}
+
+function importFunction(raw: RawFunction, id: string): BytecodeFunction {
+  const bytes = raw.instrs.flatMap(i => i.bytes);
+  const instrs = decodeAll(bytes);
+  if (instrs.length !== raw.instrs.length) throw new ImportError(`${id}: ${instrs.length} instructions decoded, ${raw.instrs.length} listed`);
+  const positions = new Map<number, number>();
+  instrs.forEach((ins, k) => {
+    const line = raw.instrs[k];
+    if (ins.offset !== line.offset) throw new ImportError(`${id}: instruction ${k} decodes at offset ${ins.offset}, the listing has ${line.offset}`);
+    // the names of runtime functions, intrinsics and native context slots are only in the text
+    const want = line.text.replace(/ \(0x[0-9a-f]+ @ \d+\)$/, '').replace(/ \{.*\}$/, '');
+    const texts = want.includes(' ') ? want.slice(want.indexOf(' ') + 1).split(', ') : [];
+    let t = 0;
+    ins.types.forEach((ty, j) => {
+      if (ty === 'RegCount') return;
+      if (ty === 'IntrinsicId' || ty === 'RuntimeId' || ty === 'NativeContextIndex') ins.symbols[j] = texts[t]?.slice(1, -1);
+      t++;
+    });
+    // the cross-check: what we decode from the bytes prints as V8 printed it
+    const got = printInstr(ins);
+    if (got !== want) throw new ImportError(`${id} @${ins.offset}: decoded as «${got}», V8 printed «${want}»`);
+    if (line.pos !== null) positions.set(ins.offset, line.pos);
+  });
+  return { id, name: raw.name, address: raw.address, parameterCount: raw.parameterCount, registerCount: raw.registerCount, instrs, positions, constants: raw.constants.map(c => parseConstant(c.text)), handlers: raw.handlers };
+}
+
+/**
+ * The part of a capture's listing that is the program: the line that marks its root, and the listings of the root and
+ * of every function reachable from it, as V8 printed them. A capture also holds the listings of node's internal
+ * functions (a hundred of them, several hundred kilobytes); this is what a repository keeps beside a corpus program.
+ */
+export function programListing(listing: string, note = ''): string {
+  const { functions: raws, marked } = parseListing(listing);
+  if (marked.length !== 1) throw new ImportError(`expected one function marked by %DebugPrint, found ${marked.length}`);
+  const byAddress = new Map<string, RawFunction>();
+  for (const r of raws) byAddress.set(r.address, r);
+  const lines = listing.split('\n');
+  const out: string[] = [...(note ? [`# ${note}`] : []), ` - shared_info: ${marked[0]} <SharedFunctionInfo>`];
+  const seen = new Set<string>();
+  const visit = (address: string): void => {
+    const raw = byAddress.get(address);
+    if (!raw || seen.has(address)) return;
+    seen.add(address);
+    out.push(...lines.slice(raw.line - 1, raw.endLine - 1));
+    for (const c of raw.constants) {
+      const k = parseConstant(c.text);
+      if (k.kind === 'function') visit(k.address);
+    }
+  };
+  visit(marked[0]);
+  return out.join('\n') + '\n';
+}
+
+/** The program of a capture's listing. */
+export function importProgram(listing: string): Program {
+  const { functions: raws, marked } = parseListing(listing);
+  if (marked.length !== 1) throw new ImportError(`expected one function marked by %DebugPrint, found ${marked.length}`);
+  // V8 prints a function again when it compiles it again (after flushing its bytecode): the last listing stands
+  const byAddress = new Map<string, RawFunction>();
+  for (const r of raws) byAddress.set(r.address, r);
+  const rootRaw = byAddress.get(marked[0]);
+  if (!rootRaw) throw new ImportError(`the marked function ${marked[0]} has no listing`);
+  const functions = new Map<string, BytecodeFunction>();
+  const ids = new Set<string>();
+  let anonymous = 0;
+  const idOf = (name: string): string => {
+    let id = name || `f${anonymous++}`;
+    for (let n = 2; ids.has(id); n++) id = `${name || 'f'}#${n}`;
+    ids.add(id);
+    return id;
+  };
+  const visit = (raw: RawFunction, id: string): BytecodeFunction => {
+    const f = importFunction(raw, id);
+    functions.set(f.address, f);
+    for (const c of f.constants) {
+      if (c.kind !== 'function' || functions.has(c.address)) continue;
+      const child = byAddress.get(c.address);
+      if (child) visit(child, idOf(child.name));
+    }
+    return f;
+  };
+  const root = visit(rootRaw, 'main');
+  return { root, functions };
+}

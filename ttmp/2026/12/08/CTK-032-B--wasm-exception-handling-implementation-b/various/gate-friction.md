@@ -141,3 +141,10 @@ No gate friction encountered yet.
 - **What I expected:** the x64 suite to start soon after the AArch64 run completed.
 - **Cost:** delayed final qualification; request remains active.
 - **Severity:** slowed
+
+## 2026-12-08 Passing r859 diary commit hit read-only index
+- **Command:** `git add ttmp/.../log/01-diary.md && git diff --cached --check && git commit -m "Record passing exception payload checkpoint"`
+- **What happened:** `fatal: Unable to create '/home/manuel/code/wesen/go-go-golems/compiler-toolkit/.git/worktrees/eh-b/index.lock': Read-only file system`.
+- **What I expected:** record the full r859 pass in a commit.
+- **Cost:** one failed attempt; diary update remains saved; retrying with authorized metadata write.
+- **Severity:** slowed

@@ -17,7 +17,7 @@
 // the `else` or `end` that closes the construct, counting nested constructs.
 
 import type { AnyBuilder, AnyValue, Block as TkBlock, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { SIGS, SIMD, SsaBuilder, WASM2, Mid, funcTypes, globalTypes, importCount, tableTypes } from '@go-go-golems/ctk-mid';
+import { SIGS, SIMD, SsaBuilder, WASM3, Mid, funcTypes, globalTypes, importCount, tableTypes } from '@go-go-golems/ctk-mid';
 import type { Features, Func, FuncType, Instr, ModuleMeta, ValType, MidIR, WasmModule } from '@go-go-golems/ctk-mid';
 import { blockSig } from './validate.ts';
 
@@ -50,7 +50,7 @@ function functionNames(m: WasmModule): string[] {
 }
 
 /** Translate a decoded, validated module to mid. */
-export function translate(m: WasmModule, features: Features = WASM2): ModuleOf<MidIR> {
+export function translate(m: WasmModule, features: Features = WASM3): ModuleOf<MidIR> {
   const mod = Mid.module();
   const fts = funcTypes(m);
   const meta: ModuleMeta = {
@@ -67,7 +67,7 @@ export function translate(m: WasmModule, features: Features = WASM2): ModuleOf<M
 }
 
 /** Translate one function (its index in the function index space) into `mod`. */
-export function translateFunc(mod: ModuleOf<MidIR>, meta: ModuleMeta, index: number, code: Func, features: Features = WASM2) {
+export function translateFunc(mod: ModuleOf<MidIR>, meta: ModuleMeta, index: number, code: Func, features: Features = WASM3) {
   const type = meta.types[code.type];
   const name = meta.fnNames[index];
   const fn = mod.fn(

@@ -7,7 +7,7 @@ import {
   SIGS,
   SIMD,
   accessBytes,
-  WASM2,
+  WASM3,
   funcTypes,
   globalTypes,
   importCount,
@@ -47,7 +47,7 @@ export interface Context {
 }
 
 /** the parameter and result types of a block type */
-export function blockSig(types: FuncType[], bt: BlockType | undefined, features: Features = WASM2): FuncType {
+export function blockSig(types: FuncType[], bt: BlockType | undefined, features: Features = WASM3): FuncType {
   if (bt === null || bt === undefined) return { params: [], results: [] };
   if (typeof bt === 'string') return { params: [], results: [bt] };
   if (!features.multiValue) throw invalid('invalid result arity');
@@ -400,7 +400,7 @@ function validateTag(types: FuncType[], tag: { type: number }): void {
 }
 
 /** Validate a decoded module; throws a CompileError ('invalid'). */
-export function validate(m: WasmModule, features: Features = WASM2): void {
+export function validate(m: WasmModule, features: Features = WASM3): void {
   const funcs = funcTypes(m);
   const tables = tableTypes(m);
   const tags = tagTypes(m);

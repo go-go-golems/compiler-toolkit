@@ -10,6 +10,11 @@ interpreter passes all of Wasm 2.0, the 57 `simd_*` scripts included; since phas
 both builds (an SSE4.1 lowering). RV32 legalization still refuses SIMD modules, which its spec run counts as
 "unsupported".
 
+WebAssembly 3.0 is selected by the default compile/decode path (`WASM3` in `@go-go-golems/ctk-mid`); `WASM2` stays
+the Wasm 2 feature set for the pinned v2 spec suite. The current exception-handling work decodes and validates tags,
+`throw`, `throw_ref`, `try_table` and `exnref`, and preserves tag identity through interpreter linking. Execution and
+unwinding of exception instructions are not implemented yet; the native backends do not run exception modules.
+
 ## Running it
 
 From this directory, or from the repository root (`npm test` there runs every workspace):

@@ -3,7 +3,7 @@
 // for assert_malformed ("unexpected end", "integer too large", "section size mismatch", …). Validity (types,
 // indices) is the validator's job, except where the binary format itself decides it.
 
-import { FC_OPS, FD_OPS, OPS, v128, WASM2, malformed } from '@go-go-golems/ctk-mid';
+import { FC_OPS, FD_OPS, OPS, v128, WASM3, malformed } from '@go-go-golems/ctk-mid';
 import type {
   BlockType,
   Data,
@@ -123,7 +123,7 @@ export interface DecodeOptions {
 
 /** Decode a module; throws a CompileError ('malformed') with the spec's message. */
 export function decode(bytes: Uint8Array, opts: DecodeOptions = {}): WasmModule {
-  const features = opts.features ?? WASM2;
+  const features = opts.features ?? WASM3;
   const r = new Reader(bytes);
   if (bytes.length < 4) throw malformed('unexpected end');
   const magic = bytes.subarray(0, 4);

@@ -55,6 +55,7 @@ test('decodes a tag section and validates the tag type and throw operands', () =
   assert.equal(m.codes[0].body[1].op, 'throw');
   validate(m);
   refuses(() => decode(bytes, { features: WASM1 }), 'malformed', 'malformed section id');
+  refuses(() => decode(bytes, { features: WASM2 }), 'malformed', 'malformed section id');
 
   const invalidTag = decode(new Uint8Array([
     0, 97, 115, 109, 1, 0, 0, 0,

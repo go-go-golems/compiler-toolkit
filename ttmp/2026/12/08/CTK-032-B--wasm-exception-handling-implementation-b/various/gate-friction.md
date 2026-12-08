@@ -29,3 +29,10 @@ No gate friction encountered yet.
 - **What I expected:** identify the failing test from my own request's result so I can reproduce it narrowly.
 - **Cost:** two read-only gate queries; I can only narrow via allowed focused tests in this checkout, and will repeat the suite through the gate after fixes.
 - **Severity:** slowed
+
+## 2026-12-08 Wasm suites failed without per-test output
+- **Command:** `npm run gate -- test --base 203187b76a1b` (request `r383`)
+- **What happened:** final output: `FAIL test/apps/wasm @x64 checks-off 265 (1 failed) (2 skipped)` and `FAIL test/apps/wasm @arm64 checks-off 267 (1 failed)`; gate gave only the remote log paths. The JSON ledger gave the same totals and paths.
+- **What I expected:** all unaffected Wasm regression tests to pass.
+- **Cost:** one full request (~4:52); investigation found the EH flag had been enabled in the WASM2 preset, so I split it into WASM2 and WASM3. Focused decoder tests pass; the next gate request will check whether this resolves the suite failures.
+- **Severity:** slowed

@@ -159,8 +159,10 @@ export const WASM2: Features = {
   bulkMemory: true,
   referenceTypes: true,
   simd: true,
-  exceptionHandling: true,
+  exceptionHandling: false,
 };
+/** WebAssembly 3.0: WebAssembly 2.0 plus standardized exception handling. */
+export const WASM3: Features = { ...WASM2, exceptionHandling: true };
 
 /** A malformed binary (assert_malformed), an invalid module (assert_invalid), or a failed link (assert_unlinkable). */
 export class CompileError extends Error {

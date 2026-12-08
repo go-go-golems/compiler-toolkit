@@ -14,7 +14,7 @@
 import { readFileSync } from 'node:fs';
 import { decode } from './binary.ts';
 import { validate } from './validate.ts';
-import { WASM1, WASM2, funcTypeText, funcTypes, f32bits, f64bits, formatF32, formatF64, formatV128, fromLanes, isShape } from '@go-go-golems/ctk-mid';
+import { WASM1, WASM3, funcTypeText, funcTypes, f32bits, f64bits, formatF32, formatF64, formatV128, fromLanes, isShape } from '@go-go-golems/ctk-mid';
 import type { ValType, WasmModule, V128 } from '@go-go-golems/ctk-mid';
 import { compile, instantiate } from './runtime.ts';
 import { spectest } from './spec/runner.ts';
@@ -27,7 +27,7 @@ function usage(): never {
 }
 
 const argv = process.argv.slice(2);
-const features = argv.includes('--v1') ? WASM1 : WASM2;
+const features = argv.includes('--v1') ? WASM1 : WASM3;
 const flag = (f: string) => argv.includes(f);
 const option = (f: string) => (argv.includes(f) ? argv[argv.indexOf(f) + 1] : undefined);
 const [cmd, file, ...rest] = argv.filter((a, i) => !a.startsWith('-') && !['-o', '--init'].includes(argv[i - 1]));

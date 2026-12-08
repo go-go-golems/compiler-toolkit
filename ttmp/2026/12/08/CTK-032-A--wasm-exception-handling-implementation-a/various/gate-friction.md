@@ -236,3 +236,24 @@
 - **What I expected:** The existing root-store pass would preserve the test's expected finalizer behavior under both collection schedules.
 - **Cost:** One reference run remains below the ctk-c passing count. Reviewing the source of the oracle while preserving the existing check.
 - **Severity:** slowed
+
+## Initial implementation, r443 — Request-scoped job log unavailable in the CLI (added in the report turn)
+- **Command:** `npm run gate -- status r443` and `npm run gate -- ledger r443`.
+- **What happened:** Status identified the failing item. The available output lacked the package job's assertion lines. I queried my request with the client library and read its job log over SSH. The worker lacked `rg`, so I retried with `awk`.
+- **What I expected:** A documented command to read the failed job's diagnostic excerpt by request and suite without direct worker access.
+- **Cost:** Several source reads and a remote retry. The session does not give an isolated elapsed time for log retrieval.
+- **Severity:** slowed
+
+## Continuation, r644 and r738 — Raw status and judged verdict are easy to conflate (added in the report turn)
+- **Command:** `npm run gate -- wait r644 --json /tmp/ctk032a-r644.json` and `npm run gate -- wait r738 --json /tmp/ctk032a-r738.json`.
+- **What happened:** The server status and the CLI judgment answer different questions. The historical waits also applied new legacy minima. Applying the gate's judge to the original item records and submission-era expectations printed `r644 PASS 27 demands 4152 items` and `r738 PASS 27 demands 4152 items`.
+- **What I expected:** A request view that identifies the execution status, the policy judgment, and which expectations produced it.
+- **Cost:** Retrieved records, recovered the minima from the submitted revisions, and reran the judgment. Diary §7 records the result at 07:29 UTC.
+- **Severity:** slowed
+
+## Continuation, r689 through r900 — New task labels obscure overlapping checkpoint work (added in the report turn)
+- **Command:** `npm run gate -- checkpoint --base 203187b76a1b --engines eh-interp --task ctk-032/a-tail-calls --detach` (r689), followed by checkpoints with new task labels.
+- **What happened:** New labels preserved an independent verdict after r591 was superseded, but let broad requests overlap. The supplied audit reports up to four active checkpoints. I later cancelled three after newer requests covered their work.
+- **What I expected:** An indication at submission of my other active checkpoints for the same worktree and the size of the overlapping plan.
+- **Cost:** Shared queue contention and extra monitoring. The audit attributes about 60,900 core-seconds to my requests in total, which includes useful work and is not a measure of avoidable cost alone.
+- **Severity:** slowed

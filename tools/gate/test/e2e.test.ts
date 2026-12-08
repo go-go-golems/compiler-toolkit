@@ -23,13 +23,13 @@ test('quick, end to end: a change to apps/typed runs its tests and passes', asyn
   assert.equal(run.verdict, 'pass', summary(run));
   assert.deepEqual(
     run.jobs.map(j => j.suite),
-    ['test/apps/typed'],
+    ['test/apps/typed', 'check/ticket-references'],
   );
   const r = run.records.find(x => x.key === 'test/apps/typed/checks-off')!;
   assert.ok(r.passed >= 35 && r.failed === 0, JSON.stringify(r));
   // one item per test file
   assert.ok((r.detail!['items'] as number) > 1, JSON.stringify(r.detail));
-  assert.match(summary(run), /gate quick: PASS: 1 jobs on laptop/);
+  assert.match(summary(run), /gate quick: PASS: 2 jobs on laptop/);
 });
 
 test('--hosts leaves out the suites of the other architectures without failing; without it they fail', async () => {

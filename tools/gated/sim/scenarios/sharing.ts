@@ -60,8 +60,9 @@ export const smallChangePr: Scenario = {
     const old = script(TODAY);
     const bo = views['bo']!;
     const ada = views['ada']!;
-    const query = family('test/apps/query').items.length;
-    c.expect(bo.verdict === 'pass' && bo.items.run === query, `bo's pull request runs the ${query} test files of apps/query and takes ${bo.items.cached} items from main's evidence`);
+    // what reads apps/query: its tests, and the check that no workspace reads a ticket folder (it reads them all)
+    const query = everything(MAIN).filter(d => unitsOf(family(d.family, d.variant)).includes('apps/query')).reduce((n, d) => n + d.items.length, 0);
+    c.expect(bo.verdict === 'pass' && bo.items.run === query, `bo's pull request runs the ${query} items of what reads apps/query (its test files, the ticket-reference check) and takes ${bo.items.cached} items from main's evidence`);
     c.expect(took(bo) < 60_000, `bo has a verdict in ${clock(took(bo))}`);
     const apart = everything(MAIN).filter(d => !unitsOf(family(d.family, d.variant)).includes('packages/mid')).reduce((n, d) => n + d.items.length, 0);
     c.expect(ada.items.cached === apart && ada.verdict === 'pass', `ada's change to mid reaches almost everything; the ${ada.items.cached} items of suites that do not depend on mid come from evidence`);
@@ -96,8 +97,9 @@ export const sameWorkTwice: Scenario = {
     alone.at(0, () => alone.submit(request('ada', 'gvn-loads', 'integrate', edit(MAIN, ['packages/mid'], 'ada.alone'))));
     alone.run();
     const cy = views['cy']!;
-    // what reads tools/gate and not mid: its own tests, and the tests of what depends on it
-    const own = everything(MAIN).filter(d => { const u = unitsOf(family(d.family, d.variant)); return u.includes('tools/gate') && !u.includes('packages/mid'); });
+    // what reads tools/gate, whose inputs on cy's tree differ from ada's: its own tests, the tests of what depends on it,
+    // and the check that reads every workspace
+    const own = everything(MAIN).filter(d => unitsOf(family(d.family, d.variant)).includes('tools/gate'));
     const mine = own.reduce((n, d) => n + d.items.length, 0);
     c.expect(cy.items.run === mine, `cy runs only the ${mine} items of what reads tools/gate: ${own.map(d => d.family).join(', ')}`);
     c.expect(cy.items.shared + cy.items.cached === cy.items.total - mine && cy.items.shared > 3000, `everything else comes from ada's jobs (${cy.items.shared} items shared) or from what they had already proven (${cy.items.cached})`);

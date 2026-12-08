@@ -22,6 +22,22 @@ export interface Expectation {
   min: number | Partial<Record<Arch, number>>;
 }
 
+/** a toolchain whose version a suite's results depend on (agent.ts toolchain(): the host's) */
+export type Tool = 'node' | 'cc' | 'clang' | 'gcc' | 'make' | 'wasi-sdk';
+
+/** what a suite reads beyond the defaults (inputs.ts; README.md, "Declared inputs") */
+export interface InputDecl {
+  /** the paths it reads inside each of its own workspaces, relative to it (globs; default: all of it) */
+  own?: string[];
+  /** other paths of the tree it reads, from the repository's root (globs): another workspace's files it reads without
+   * importing the workspace, a file outside the workspaces */
+  paths?: string[];
+  /** toolchains its results depend on (default: node) */
+  tools?: Tool[];
+  /** why it cannot run with only its inputs: it runs in the whole tree, and every change but ticket files selects it */
+  unenforced?: string;
+}
+
 export interface Suite {
   /** e.g. `spec/native`, `test/apps/c`, `corpus/torture/interp` */
   name: string;
@@ -46,8 +62,10 @@ export interface Suite {
   minutes: number;
   /** killed (its process group) after this long */
   timeout: number;
-  /** the workspaces (directories) whose code it runs: affected selection follows the dependency graph from them */
+  /** the workspaces (directories) whose code it runs: its inputs are these and what they depend on (inputs.ts) */
   workspaces: string[];
+  /** what it reads beyond its workspaces' defaults, checked by an enforced run (inputs.ts) */
+  inputs?: InputDecl;
   /** paths under the host's third-party directory it reads: when one is missing the job fails before it starts */
   data?: string[];
   /** needs the spec suite's test data (fetched by its pinned sha256 before the jobs start) */
@@ -114,6 +132,9 @@ export interface Plan {
   commit: string;
   /** keep the copy and the work directories */
   keep: boolean;
+  /** run each job in a copy of the tree holding only its declared inputs, and fail it, naming the file, when it reads
+   * another file of the tree (inputs.ts, enforce.ts); absent: in the tree itself */
+  enforce?: boolean;
 }
 
 export interface Toolchain {
@@ -140,6 +161,10 @@ export interface JobResult {
   tail?: string[];
   /** passed already on this tree, suite definition and toolchain: answered from the host's cache, not run */
   cached?: { run: string; date: string };
+  /** an enforced run: the files of the tree it tried to read outside its declared inputs */
+  outside?: string[];
+  /** an enforced run: where it ran (its copy of its inputs), and how many files that holds */
+  enforced?: { files: number; traced: boolean };
 }
 
 /** what an agent writes on stdout, one JSON line each */
@@ -177,6 +202,8 @@ export interface HostRun {
 
 export interface JobRun extends JobResult {
   host: string;
+  /** the fingerprint of its declared inputs on this tree with the host's toolchain (inputs.ts) */
+  inputs?: string;
   /** its suite allows failures (a corpus): its records' failures are known non-passes */
   failuresAllowed?: boolean;
 }

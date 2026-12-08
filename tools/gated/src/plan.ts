@@ -12,14 +12,20 @@
 //   --campaigned r,s integrate: the parts that ran their Csmith campaign on their final tree
 //   --seeds N        Csmith's seeds (default: the table's)
 //   --arch A         timing: the architecture (default x64)
+//   --toolchains F   the hosts' toolchain versions by architecture (JSON: {"x64": {"node": "v24…", "cc": …}, …}): the
+//                    fingerprints' toolchain part; without it they end in `?` (not comparable across trees)
 //   --json           print the requests as JSON (gated's RequestSpec) instead of the table
 //
 // It prints what it would submit: one request for the event, and one `campaign` request for Csmith when the table
 // asks for it. Nothing runs.
 
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { isGit } from '../../gate/cache.ts';
-import { changedFiles, affected as affectedBy, matches, ticketReaders } from '../../gate/select.ts';
+import type { ToolVersions } from '../../gate/inputs.ts';
+import type { Reach } from '../../gate/roots.ts';
+import { affected as affectedBy, changeAgainst, matches, reachOf } from '../../gate/select.ts';
+import type { Affected } from '../../gate/select.ts';
 import { EVENTS, POLICY } from '../../gate/events.ts';
 import type { Event, EventPolicy } from '../../gate/events.ts';
 import { catalogue, MIN, REPO } from './catalogue.ts';
@@ -27,18 +33,12 @@ import type { Catalogue, Family } from './catalogue.ts';
 import { fingerprinter, treeOf } from './inputs.ts';
 import type { Arch, Demand, EventClass, RequestSpec, Strength } from './types.ts';
 
-/** what a change touches, by workspace directory */
+/** what a change touches: select.ts's reading of the changed files, against which each family's declared inputs are
+ * matched (a family is reached when it reads a changed file, its own when that file is in its own workspace) */
 export interface Change {
-  /** a file outside every workspace changed: the change reaches all of them */
-  all: boolean;
+  affected: Affected;
   /** workspaces with a changed file (not Markdown) */
   own: Set<string>;
-  /** workspaces with a changed Markdown file: their own tests run */
-  docs: Set<string>;
-  /** the own ones and every workspace that depends on one, transitively (all of them when `all`) */
-  reached: Set<string>;
-  /** what made `all` true */
-  outside: string[];
 }
 
 export interface Choice {
@@ -50,15 +50,15 @@ export interface Choice {
 export interface PartPlan {
   name: string;
   /** the part's fingerprint of a family (null: unknown) */
-  inputs: ((f: Family) => string) | null;
+  inputs: ((f: Family, arch: Arch) => string) | null;
   campaigned: boolean;
 }
 
 export interface PlanOptions {
   event: Event;
   change: Change;
-  /** a family's fingerprint on the request's tree */
-  inputs: (f: Family) => string;
+  /** a family's fingerprint on the request's tree, on an architecture */
+  inputs: (f: Family, arch: Arch) => string;
   tree: string;
   requester?: string;
   task?: string;
@@ -95,8 +95,8 @@ export function plan(o: PlanOptions): Plan {
   if (!p) throw new Error(`no event ${o.event} (${EVENTS.join(', ')})`);
   const engines = o.engines ?? [];
   const c = o.change;
-  const own = (f: Family) => f.workspaces.some(w => c.own.has(w)) || (f.suite?.report === 'node-test' && f.workspaces.some(w => c.docs.has(w)));
-  const reached = (f: Family) => own(f) || f.workspaces.some(w => c.reached.has(w));
+  const own = (f: Family) => reachOf(c.affected, f.inputs).own;
+  const reached = (f: Family) => reachOf(c.affected, f.inputs).reached;
   const holds = { own, reached, rest: (f: Family) => !reached(f) };
   const picks: Choice[] = [];
   const onRequest: string[] = [];
@@ -126,15 +126,16 @@ export function plan(o: PlanOptions): Plan {
   const fromParts = new Map<number, string[]>();
   for (const x of chosen)
     for (const arch of x.family.archs) {
-      const inputs = o.inputs(x.family);
-      const same = (o.parts ?? []).filter(pt => pt.inputs && pt.inputs(x.family) === inputs).map(pt => pt.name);
+      const inputs = o.inputs(x.family, arch);
+      // a fingerprint that misses a part (`?`) says nothing about another tree
+      const same = inputs.endsWith('?') ? [] : (o.parts ?? []).filter(pt => pt.inputs && pt.inputs(x.family, arch) === inputs).map(pt => pt.name);
       if (o.event === 'integrate' && same.length) fromParts.set(demands.length, same);
       demands.push(cat.demand(x.family, arch, { inputs, strength: x.strength, ...(p.preemptible ? { preemptible: true } : {}), ...(p.maxItems ? { maxItems: p.maxItems } : {}) }));
     }
   const notes: string[] = [];
   if (p.timing) {
     const f = cat.family('bench/timed');
-    demands.push(cat.demand(f, o.arch ?? 'x64', { inputs: o.inputs(f) }));
+    demands.push(cat.demand(f, o.arch ?? 'x64', { inputs: o.inputs(f, o.arch ?? 'x64') }));
   }
   const requests: RequestSpec[] = [];
   if (demands.length || p.csmith !== 'campaign') {
@@ -155,7 +156,7 @@ export function plan(o: PlanOptions): Plan {
       task: `${task}/csmith`,
       event: 'campaign',
       tree: o.tree,
-      demands: [cat.demand(csmith, 'x64', { inputs: o.inputs(csmith), items: seedsOf(n), preemptible: true, maxItems: 50 })],
+      demands: [cat.demand(csmith, 'x64', { inputs: o.inputs(csmith, 'x64'), items: seedsOf(n), preemptible: true, maxItems: 50 })],
     });
   }
   return { event: o.event, tree: o.tree, change: c, picks: chosen, requests, onRequest, fromParts, notes };
@@ -163,13 +164,10 @@ export function plan(o: PlanOptions): Plan {
 
 // ------------------------------------------------------------------ the repository
 
-/** what a list of changed files touches */
-export function changeOf(cat: Catalogue, files: string[], readers: Map<string, string[]> | null): Change {
-  const a = affectedBy(cat.workspaces, files, readers);
-  const byDepth = [...cat.workspaces].sort((x, y) => y.dir.length - x.dir.length);
-  // `direct` is every workspace when something outside them changed; `own` is only where files changed
-  const own = new Set(a.all ? files.filter(f => !f.endsWith('.md')).flatMap(f => byDepth.find(w => f.startsWith(`${w.dir}/`))?.dir ?? []) : a.direct);
-  return { all: a.all, own, docs: a.docs, reached: a.dirs, outside: a.outside };
+/** what a list of changed files touches; `roots`: what the root files among them reach (roots.ts) */
+export function changeOf(cat: Catalogue, files: string[], roots: Map<string, Reach> = new Map()): Change {
+  const a = affectedBy(cat.workspaces, files, roots);
+  return { affected: a, own: a.direct };
 }
 
 const git = (repo: string, args: string[]): string => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28 });
@@ -194,6 +192,8 @@ export interface TreePlanOptions {
   arch?: Arch;
   requester?: string;
   task?: string;
+  /** the hosts' toolchain versions by architecture: the fingerprints' toolchain part (absent: `?` fingerprints) */
+  toolchains?: Partial<Record<Arch, ToolVersions>>;
 }
 
 /** the plan for a tree of the repository */
@@ -204,15 +204,15 @@ export function planTree(o: TreePlanOptions): Plan & { base: string } {
   // outside a git checkout (a gate's copy) the changed files must be given, and there are no fingerprints
   const git = isGit(repo);
   if (!git && (!o.changed || o.head || o.parts?.length)) throw new Error('not a git checkout: give the changed files (--changed), and no --head or --parts');
-  const files = o.changed ?? (o.head ? changedBetween(repo, base, o.head) : changedFiles(repo, base));
+  const ch = changeAgainst(repo, { base, ...(o.head ? { head: o.head } : {}), ...(o.changed ? { changed: o.changed } : {}), git });
   const tree = git ? treeOf(repo, o.head ?? null) : 'no-git';
-  const inputs = git ? fingerprinter(repo, tree, cat) : (f: Family) => `no-git:${cat.closure(f).join(',')}`;
-  const parts: PartPlan[] = (o.parts ?? []).map(r => ({ name: r, inputs: fingerprinter(repo, treeOf(repo, r), cat), campaigned: (o.campaigned ?? []).includes(r) }));
+  const inputs = git ? fingerprinter(repo, tree, o.toolchains) : (f: Family) => `no-git:${f.inputs.suite}?`;
+  const parts: PartPlan[] = (o.parts ?? []).map(r => ({ name: r, inputs: fingerprinter(repo, treeOf(repo, r), o.toolchains), campaigned: (o.campaigned ?? []).includes(r) }));
   for (const r of o.campaigned ?? []) if (!(o.parts ?? []).includes(r)) throw new Error(`--campaigned ${r} is not one of --parts`);
   return {
     ...plan({
       event: o.event,
-      change: changeOf(cat, files, git ? ticketReaders(repo) : null),
+      change: changeOf(cat, ch.files, ch.roots),
       inputs,
       tree: tree.slice(0, 12),
       requester: o.requester ?? process.env.USER ?? 'agent',
@@ -232,11 +232,12 @@ export function planTree(o: TreePlanOptions): Plan & { base: string } {
 const minutes = (ms: number): string => (ms < 60_000 ? `${Math.round(ms / 1000)} s` : `${(ms / 60_000).toFixed(1)} min`);
 
 export function render(pl: Plan & { base?: string }): string[] {
-  const c = pl.change;
+  const a = pl.change.affected;
   const list = (s: Set<string>) => [...s].sort().join(', ') || 'none';
   const out = [
     `plan ${pl.event} on tree ${pl.tree}${pl.base ? ` against ${pl.base}` : ''}: ${POLICY[pl.event].runs}`,
-    `  changed: ${list(c.own)}${c.docs.size ? `; documents of ${list(c.docs)}` : ''}${c.all ? `; outside the workspaces (${c.outside.slice(0, 3).join(', ')}${c.outside.length > 3 ? ', …' : ''}): reaches every workspace` : `; reaches ${list(c.reached)}`}`,
+    `  changed: ${list(pl.change.own)}${a.docs.size ? `; documents of ${list(a.docs)}` : ''}${a.outside.length ? `; outside the workspaces ${a.outside.slice(0, 3).join(', ')}${a.outside.length > 3 ? ', …' : ''}` : ''}${a.all ? ': reaches every suite' : ''}`,
+    ...a.roots.map(r => `  ${r}`),
   ];
   for (const [i, r] of pl.requests.entries()) {
     const items = r.demands.reduce((n, d) => n + d.items.length, 0);
@@ -279,6 +280,7 @@ export async function main(argv: string[]): Promise<number> {
     else if (a === '--campaigned') o.campaigned = list(v());
     else if (a === '--seeds') o.seeds = Number(v());
     else if (a === '--arch') o.arch = v() as Arch;
+    else if (a === '--toolchains') o.toolchains = JSON.parse(readFileSync(v(), 'utf8')) as Partial<Record<Arch, ToolVersions>>;
     else if (a === '--requester') o.requester = v();
     else if (a === '--task') o.task = v();
     else if (a === '--json') json = true;

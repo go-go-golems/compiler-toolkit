@@ -34,7 +34,7 @@ import type { TreeInfo } from './cache.ts';
 import { HOSTS, TIER_HOSTS } from './hosts.ts';
 import type { GateRecord } from './records.ts';
 import { duration, markdown, summary } from './report.ts';
-import { affected as affectedBy, changedFiles, ON_REQUEST, readWorkspaces, select, ticketReaders } from './select.ts';
+import { affected as affectedBy, changeAgainst, ON_REQUEST, readWorkspaces, select } from './select.ts';
 import { SUITES } from './suites.ts';
 import { TIERS } from './types.ts';
 import type { AgentEvent, Arch, Host, HostRun, JobResult, JobRun, Plan, ReapRequest, Run, Suite, Tier, Verdict } from './types.ts';
@@ -305,15 +305,19 @@ export async function runGate(o: GateOptions): Promise<Run> {
       log(`no tree hash (${(e as Error).message.split('\n')[0]}): nothing is cached`);
     }
   let changed: string[] | undefined = o.changed;
-  if (!changed && o.tier !== 'full' && git) changed = changedFiles(o.repo, o.base ?? 'origin/main');
-  const aff = changed && o.tier !== 'full' ? affectedBy(readWorkspaces(o.repo), changed, git ? ticketReaders(o.repo) : null) : null;
+  let aff: ReturnType<typeof affectedBy> | null = null;
+  if (o.tier !== 'full' && (changed || git)) {
+    const c = changeAgainst(o.repo, { base: o.base ?? 'origin/main', changed, git });
+    changed = c.files;
+    aff = affectedBy(readWorkspaces(o.repo), c.files, c.roots);
+  }
   const sel = select(suites, { tier: o.tier, affected: aff, only: o.only, with: o.with, engines: o.engines, hostOf: hostMap(o.tier, hosts, o.hostNames) });
   const id = `${basename(o.repo).replace(/[^\w-]+/g, '_')}-${stamp(started)}-${Math.random().toString(16).slice(2, 6)}`;
   const outDir = o.out ?? join(o.repo, 'tools/gate/out');
   const local = join(outDir, 'runs', id);
   if (aff) {
-    log(`changed: ${changed!.length} files${aff.all ? ` (outside the workspaces: ${aff.outside.slice(0, 3).join(', ')}${aff.outside.length > 3 ? ', …' : ''}: everything)` : `; workspaces ${[...aff.direct].join(', ') || 'none'}, reaching ${[...aff.dirs].join(', ') || 'none'}${aff.docs.size ? `; documents of ${[...aff.docs].join(', ')} (their tests)` : ''}`}`);
-    for (const t of aff.tickets.slice(0, 3)) log(`  ticket file ${t}`);
+    log(`changed: ${changed!.length} files; workspaces ${[...aff.direct].join(', ') || 'none'}${aff.docs.size ? `; documents of ${[...aff.docs].join(', ')}` : ''}${aff.all ? `; everything (${aff.outside.filter(x => x.includes(' (')).slice(0, 2).join(', ')})` : aff.outside.length ? `; outside the workspaces ${aff.outside.slice(0, 3).join(', ')}${aff.outside.length > 3 ? ', …' : ''} (what declares them)` : ''}`);
+    for (const r of aff.roots) log(`  ${r}`);
   }
   log(`gate ${o.tier}: tree ${tree?.hash.slice(0, 12) ?? '(no git)'}${tree ? ` (HEAD ${tree.head}${tree.dirty ? ' + changes' : ''})` : ''}; ${sel.runs.map(r => `${r.host.name}: ${r.suites.length} suites`).join(', ') || 'nothing to run'}; run ${id}`);
   // with --hosts, suites of an architecture none of the named hosts has are left out, as asked; otherwise a suite

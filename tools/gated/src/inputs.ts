@@ -1,19 +1,20 @@
-// inputs.ts — the fingerprint of a family's inputs on a tree (design §5: each demand carries it).
+// inputs.ts — the fingerprint of a family's inputs on a tree (design §5: each demand carries it; §6.6: declared inputs).
 //
-// A family's inputs are the workspaces of its closure (catalogue.ts) and everything outside the workspaces that a
-// change to would reach every suite (select.ts: the root package.json and lockfile, tools/uu, .gitignore …): the
-// fingerprint hashes git's object ids of those files on the tree. Two trees that differ only in files outside a
-// family's inputs give it the same fingerprint. Ticket folders (ttmp/) and Markdown outside the workspaces are left
-// out, as select.ts leaves them out of a change's reach.
+// A family's inputs are its suite's declared inputs (tools/gate/inputs.ts): the files of the tree it reads, its data by
+// pinned sha256, and the versions of its toolchains on the hosts of its architecture. The fingerprint is
+// tools/gate/inputs.ts's `fingerprint`, the one function the gate uses too. Two trees that differ only in files outside a
+// family's inputs give it the same fingerprint.
 //
-// Until inputs are declared and enforced (phase 6), the scheduler keys evidence by tree (design §4.3); the fingerprint
-// is computed already so that the planner's output has its final shape, and so that `integrate` can say which items
-// the parts' trees would prove.
+// A host's toolchain is known only to whoever runs there (the gate's agents say it in their hello; gated's server, which
+// holds its hosts, passes it as `toolchains`). Without it, or for data without a pin, the fingerprint ends in `?`:
+// gated keys such a demand by tree (scheduler.ts), so evidence is never reused across trees on a guess.
 
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { treeInfo } from '../../gate/cache.ts';
-import type { Catalogue, Family } from './catalogue.ts';
+import { dataPins, fingerprint } from '../../gate/inputs.ts';
+import type { ToolVersions, TreeIndex } from '../../gate/inputs.ts';
+import type { Family } from './catalogue.ts';
+import type { Arch } from './types.ts';
 
 const git = (repo: string, args: string[]): string => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28 });
 
@@ -22,30 +23,27 @@ export function treeOf(repo: string, rev: string | null): string {
   return rev ? git(repo, ['rev-parse', `${rev}^{tree}`]).trim() : treeInfo(repo).hash;
 }
 
-/** a function from a family to its fingerprint on the tree `tree` */
-export function fingerprinter(repo: string, tree: string, cat: Catalogue): (f: Pick<Family, 'workspaces'>) => string {
-  const dirs = cat.workspaces.map(w => w.dir).sort((a, b) => b.length - a.length);
-  const parts = new Map<string, ReturnType<typeof createHash>>();
-  const part = (k: string) => parts.get(k) ?? parts.set(k, createHash('sha256')).get(k)!;
+/** the files of a git tree and their object ids (ticket folders left out: no suite reads them, refs.ts) */
+export function treeIndex(repo: string, tree: string): TreeIndex {
+  const out: TreeIndex = new Map();
   for (const e of git(repo, ['ls-tree', '-r', '-z', '--full-tree', tree]).split('\0')) {
     if (!e) continue;
     const tab = e.indexOf('\t');
     const path = e.slice(tab + 1);
-    const id = e.slice(0, tab);
-    const ws = dirs.find(d => path.startsWith(`${d}/`));
-    if (!ws && (path.startsWith('ttmp/') || path.endsWith('.md'))) continue;
-    part(ws ?? '').update(`${path}\0${id}\0`);
+    if (!path.startsWith('ttmp/')) out.set(path, e.slice(e.lastIndexOf(' ', tab) + 1, tab));
   }
-  const digest = new Map([...parts].map(([k, h]) => [k, h.digest('hex')]));
+  return out;
+}
+
+/** a function from a family and an architecture to its fingerprint on the tree `tree`; `toolchains`: the versions on
+ * the hosts of each architecture (absent: `?` fingerprints) */
+export function fingerprinter(repo: string, tree: string, toolchains: Partial<Record<Arch, ToolVersions>> = {}): (f: Pick<Family, 'inputs'>, arch?: Arch) => string {
+  const index = treeIndex(repo, tree);
+  const pins = dataPins(repo);
   const memo = new Map<string, string>();
-  return f => {
-    const closure = cat.closure(f);
-    const k = closure.join(',');
-    if (!memo.has(k)) {
-      const h = createHash('sha256').update('ctk-inputs/1\0').update(`outside:${digest.get('') ?? ''}\0`);
-      for (const d of closure) h.update(`${d}:${digest.get(d) ?? ''}\0`);
-      memo.set(k, h.digest('hex').slice(0, 16));
-    }
+  return (f, arch = 'x64') => {
+    const k = `${f.inputs.suite}\0${arch}`;
+    if (!memo.has(k)) memo.set(k, fingerprint(f.inputs, index, pins, toolchains[arch] ?? null));
     return memo.get(k)!;
   };
 }

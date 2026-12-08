@@ -3,7 +3,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { allowedOf, ledgerLines, logLines, logOptions } from '../src/cli.ts';
+import { allowedOf, ledgerLines, logLines, logOptions, serverArgs } from '../src/cli.ts';
 import { render } from '../src/render.ts';
 import type { LedgerLine, RequestView } from '../src/types.ts';
 import type { Suite } from '../types.ts';
@@ -47,4 +47,23 @@ test('status: a demand whose suite allows its failures is known failures, never 
   assert.ok(ended.includes('  spec/x @x64: fail: z'), 'a suite that allows nothing still fails');
   const active = render(view('active'), { allowed: allowedOf(judged, true) });
   assert.ok(active.includes('  realworld/lua engine=native @x64: fail (allowed): a, b'), active.join('\n'));
+});
+
+test('server commands take only their own options: anything else is a usage error that names what they take (CTK-033 C5)', () => {
+  assert.throws(() => serverArgs('wait', ['r766', '--detach']), { message: 'wait: unknown option --detach (wait takes --json FILE, --as-configured; to submit without waiting, pass --detach to the event)' });
+  assert.throws(() => serverArgs('ledger', ['r929', '--verbose']), /^Error: ledger: unknown option --verbose \(ledger takes no options; a job's log and its failing items' errors: npm run gate -- log ID\)$/);
+  assert.throws(() => serverArgs('wait', ['r1', '--json']), /wait: --json needs a value/);
+  assert.throws(() => serverArgs('hosts', ['uu']), /hosts: takes no arguments, not uu/);
+  assert.deepEqual(serverArgs('wait', ['r1', '--json', 'f.json', 'r2', '--as-configured']), { ids: ['r1', 'r2'], json: 'f.json', asConfigured: true });
+  assert.deepEqual(serverArgs('explain', ['r859']).ids, ['r859']);
+  assert.throws(() => serverArgs('log', ['r1', '--verbose']), /log: unknown option --verbose/);
+});
+
+test('an active request\'s status names wait; an ended one does not (CTK-033 C7)', () => {
+  const v = (state: RequestView['state']): RequestView => ({
+    id: 'r617', requester: 'c', task: 't', event: 'checkpoint', tree: 'T', state, verdict: state === 'done' ? 'pass' : null, submittedAt: 0, firstStartAt: 0, finishedAt: state === 'done' ? 1 : null,
+    items: { total: 3, cached: 0, shared: 0, run: 3, pending: state === 'done' ? 0 : 3, deferred: 0 }, savedMs: 0, failures: [],
+  });
+  assert.equal(render(v('active')).at(-1), '  (npm run gate -- wait r617: returns with the verdict; progress every minute)');
+  assert.ok(!render(v('done')).some(l => l.includes('gate -- wait')));
 });

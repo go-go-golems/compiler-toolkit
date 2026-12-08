@@ -42,6 +42,8 @@ export function render(v: RequestView, o: { causes?: number; itemsPerCause?: num
   for (const [k, fs] of sorted.slice(0, causes)) out.push(`  ${k}: ${fs.slice(0, per).map(f => f.item).join(', ')}${fs.length > per ? `, and ${fs.length - per} more` : ''}`);
   if (sorted.length > causes) out.push(`  … and ${sorted.length - causes} more causes`);
   for (const k of known) out.push(`  ${k}`);
+  // polling status is what agents did instead (CTK-033 C7): name the command that returns when the verdict is in
+  if (v.state === 'active') out.push(`  (npm run gate -- wait ${v.id}: returns with the verdict; progress every minute)`);
   return out;
 }
 

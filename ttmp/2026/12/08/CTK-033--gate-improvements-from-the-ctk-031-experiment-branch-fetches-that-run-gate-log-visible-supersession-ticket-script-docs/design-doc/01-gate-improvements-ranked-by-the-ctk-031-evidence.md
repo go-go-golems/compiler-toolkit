@@ -598,6 +598,14 @@ accepted.
 
 **Size.** XS.
 
+**As built (2026-12-08).** `serverArgs(cmd, args)` in `src/cli.ts` runs before the deployment is resolved, so a bad
+option exits 2 before anything is contacted; `log` keeps its own parser (`logOptions`, which already refused unknown
+options) and is called from there. `status` takes no options yet (C8 adds `--all`). Two hints: `--detach` on `wait`
+(the plan's) and `--verbose` on `ledger` (pointing at `log`). `hosts` also refuses a positional argument. Tests:
+`test/cli.test.ts` "server commands take only their own options …" and `test/toy.test.ts` "a server command with an
+option it does not take exits 2 before it connects": the toy declares no server, so `wait r766 --json f` fails on that
+while `wait r766 --detach` exits 2 with the usage line and no word of the server.
+
 ### 5.6 C6 — `no record` names the keys (rank 11)
 
 **Problem.** D's r971 and r985 failed with `spec/native-eh/tag on uu: no record (expected at least 6 passed)` while the
@@ -615,6 +623,10 @@ eh`. The record shape goes into D1's documentation.
 both.
 
 **Size.** XS.
+
+**As built (2026-12-08).** As planned; with no records at all the message ends `the runner wrote no records`, and more
+than eight keys are cut to eight and a count. The user guide's enforced-run example (§5.3) shows the new line, now
+checked by the toy test it came from. Test: `test/verdict.test.ts` "an expected key with no record names the key …".
 
 ### 5.7 C7 — `wait`, discoverable from `status` and `explain` (rank 12)
 
@@ -636,6 +648,12 @@ every minute)`. `explain` on a request with nothing blocked says `nothing blocke
 **Test.** A `render` test: an active view's lines contain `wait r…`.
 
 **Size.** XS.
+
+**As built (2026-12-08).** The `wait` line is added by `render` for any active view (so `status` and the old client's
+`status` both carry it). `explain` adds `nothing blocked: its jobs are running; npm run gate -- wait rN` when no job it
+waits for is queued or behind another, and `… its last results are being recorded …` when it waits for none. Tests:
+`test/cli.test.ts` "an active request's status names wait …", `test/scheduler.test.ts` "explain on a request whose
+jobs all run …". Docs: cli.md's server-commands section and user guide §7.3 ("Wait, do not poll").
 
 ### 5.8 C8 — `status` shows the caller's own requests by default (rank 16)
 

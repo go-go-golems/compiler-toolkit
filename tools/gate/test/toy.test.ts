@@ -283,6 +283,8 @@ test('toy: a read outside the declared inputs is named in the text verdict, with
   const r = gate(repo, ['test', '--here', '--base', 'main', '--suites', 'test/a']);
   assert.equal(r.status, 1, `${r.stdout}\n${r.stderr}`);
   assert.match(r.stdout, /test\/a on here: read outside its inputs: b\/src\/answer\.txt \(declare them in the suite's inputs in \.gate\.d\//);
+  // the user guide's example (§5.3): the expected key, and the keys the records have (CTK-033 C6)
+  assert.match(r.stdout, /test\/a\/k on here: no record with key "k" \(expected at least 3 passed\); the records have keys: suite$/m);
   const log = /; log here:(\S+\/log)/.exec(r.stdout)?.[1];
   assert.ok(log, r.stdout);
   assert.ok(existsSync(log), `${log} does not exist`);
@@ -404,4 +406,18 @@ test('toy: --also runs an opt-in suite beside the event\'s plan, which it does n
   assert.match(r.stderr, /required +test\/a[\s\S]*required +test\/b/);
   assert.match(r.stdout, /^PASS .*: 6 items, 6 run/m);
   assert.equal(gate(repo, ['plan', 'pr', '--base', 'main', '--also', 'test/b']).status, 2);
+});
+
+test('toy: a server command with an option it does not take exits 2 before it connects; its own options pass (CTK-033 C5)', () => {
+  const repo = toy('server-args');
+  // the toy declares no server (and the socket is one nobody listens on): a command that gets past its arguments fails
+  // there instead
+  const run = (args: string[]) => spawnSync(process.execPath, [join(repo, 'vendor/gate/bin/gate.ts'), ...args], { cwd: repo, encoding: 'utf8', timeout: 60_000, env: { ...process.env, NODE_TEST_CONTEXT: '', CTK_GATED_SOCKET: join(repo, 'nobody.sock') } });
+  const bad = run(['wait', 'r766', '--detach']);
+  assert.equal(bad.status, 2, bad.stderr);
+  assert.match(bad.stderr, /^gate: wait: unknown option --detach \(wait takes --json FILE, --as-configured; to submit without waiting, pass --detach to the event\)$/m);
+  assert.doesNotMatch(bad.stderr, /declares no server|nobody\.sock|ENOENT|ECONNREFUSED/);
+  const good = run(['wait', 'r766', '--json', join(repo, 'v.json')]);
+  assert.doesNotMatch(good.stderr, /unknown option/);
+  assert.match(good.stderr, /declares no server|nobody\.sock|ENOENT|ECONNREFUSED/, 'it went on toward the server');
 });

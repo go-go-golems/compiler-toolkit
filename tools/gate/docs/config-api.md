@@ -155,7 +155,7 @@ A suite is one command the gate runs on a tree: its argv, how it reports, where 
 | `inputs` | `InputDecl` |  | what it reads beyond its workspaces' defaults, checked by an enforced run (inputs.ts) |
 | `data` | `string[]` |  | paths under the host's third-party directory it reads that must be there already: only a host that has them runs it, and with none the demand fails at submission |
 | `fetch` | `string[]` |  | data its job fetches before it runs, by name (`g.fetch`: a command of the repository, e.g. the spec suite's pinned archive), on whichever host runs the job: no host needs it beforehand; each name is also a data pin of its fingerprint |
-| `expect` | `Record<string, Expectation>` | yes | by runner key; a key with no record fails, and so does a passed count below `min` |
+| `expect` | `Record<string, Expectation>` | yes | by runner key (a record's `key`, which the runner chooses: not a script's or a test's name); a key with no record fails, naming the keys the records have (`no record with key "tag" (expected at least 6 passed); the records have keys: eh`), and so does a passed count below `min` |
 | `failuresAllowed` | `string` |  | why the records' failures are allowed (a corpus has programs ctk-c refuses): then `min` is the gate |
 | `tiers` | `Tier[]` | yes |  |
 | `memoryHeavy` | `string` |  | why it uses much memory: gated admits no such job on a host while a timed run holds it (CTK-029 design §6.4) |

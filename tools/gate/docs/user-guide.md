@@ -537,7 +537,7 @@ FAIL  test work (r1) on tree de08628c842f41dc after 0:00: 6 items, 6 run, 0 shar
 FAIL  test/a @x64                          here      suite 0 (3 failed)
       test/a on here: read outside its inputs: b/src/answer.txt (declare them in the suite's inputs in .gate.d/, the file `npm run gate -- config` names; docs/user-guide.md §5.3)
       test/a on here: exited 1; log here:/tmp/gate-guide/toy-host/gated/jobs/d41d4a-j2/log
-      test/a/k on here: no record (expected at least 3 passed)
+      test/a/k on here: no record with key "k" (expected at least 3 passed); the records have keys: suite
       test/a/suite on here: 3 failed (0 passed; no expectation)
 pass  test/b @x64                          here      k 3
 ledger: 6 required items: 3 passed, 0 known failures (suites that allow them), 3 fail; 0 recommended or diagnostic
@@ -742,6 +742,11 @@ npm run gate -- cancel r1
 npm run gate -- hosts             # each host's cores, capacity, load, jobs
 npm run gate -- dashboard         # all of it as a live page, forwarded from uu (docs/dashboard.md)
 ```
+
+**Wait, do not poll.** `wait` returns when the verdict is in and prints progress every minute meanwhile; a loop of
+`status` (or `sleep N; status`) costs calls and reports a snapshot that is stale by the time you read it. An active
+request's `status` says so (`(npm run gate -- wait r617: returns with the verdict; progress every minute)`), and
+`explain` on a request whose jobs all run says `nothing blocked: its jobs are running; npm run gate -- wait r859`.
 
 **Supersession.** A new request with the same requester, task and event ends the older one if it is still active (it
 reports `the request was superseded`); the submission says `supersedes rN (…)`. That is what you want while iterating

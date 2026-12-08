@@ -1181,6 +1181,9 @@ export class Scheduler {
         else if (!this.depsReady(j)) lines.push(`${what}${whose}: after ${j.after.map(a => this.jobs.get(a)!.family).join(', ')}`);
         else lines.push(`${what}${whose}: queued ${seconds(now - j.queuedAt)}, rank ${this.rankOf(j, now)}${j.blocked ? `: ${j.blocked}` : ''}`);
       }
+    // nothing to explain: say so, and name the command that waits (CTK-033 C7)
+    const waiting = [...seen].some(jid => !['running', 'stopping'].includes(this.jobs.get(jid)!.state));
+    if (!waiting) lines.push(`nothing blocked: ${seen.size ? 'its jobs are running' : 'its last results are being recorded'}; npm run gate -- wait ${id}`);
     return lines;
   }
 

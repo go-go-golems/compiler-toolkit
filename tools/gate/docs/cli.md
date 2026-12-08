@@ -224,7 +224,17 @@ which calls `gate timing --label ctk029-check -- …`.)
 
 ## `wait ID…`, `status [ID…]`, `explain ID…`, `ledger ID…`, `log ID`, `cancel ID…`, `hosts`
 
-These talk to the server through its socket (§ "The server's socket" below).
+These talk to the server through its socket (§ "The server's socket" below). Each takes only the options listed
+here; anything else exits 2 before the server is asked, naming what the command takes:
+
+```
+gate: wait: unknown option --detach (wait takes --json FILE, --as-configured; to submit without waiting, pass --detach to the event)
+gate: ledger: unknown option --verbose (ledger takes no options; a job's log and its failing items' errors: npm run gate -- log ID)
+```
+
+`wait` rather than a loop of `status` or `explain`: it returns when the verdict is in and prints progress every minute
+while it waits. An active request's `status` ends with `(npm run gate -- wait rN: returns with the verdict; progress
+every minute)`.
 
 - **`wait ID… [--json FILE] [--as-configured]`** waits until the requests end, then prints and judges them as an event
   command does. Exit 0 when every one passed, 1 otherwise. A request is judged by the expectations of the suites it
@@ -243,7 +253,8 @@ These talk to the server through its socket (§ "The server's socket" below).
   that misses its minimums prints its failures as failures.
 - **`explain ID…`** prints why each job a request waits for is not running (for an ended request it does not judge:
   `r283 ended (done); its verdict: npm run gate -- status r283`, then `items: P passed, F did not pass (known failures
-  included: status judges them by their suites)`):
+  included: status judges them by their suites)`; when every job it waits for is running, `nothing blocked: its jobs
+  are running; npm run gate -- wait r859`):
 
   ```
   spec/native @arm64, 163 items: queued 63 s, rank 3: bling unreachable

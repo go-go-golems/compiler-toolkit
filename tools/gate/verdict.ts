@@ -68,7 +68,10 @@ export function judge(suite: Suite, host: string, arch: Arch, j: JobResult): { r
     const full = `${prefix}/${key}`;
     const r = byKey.get(key);
     if (!r) {
-      v(full, false, `${full} on ${host}: no record (expected at least ${min} passed)`);
+      // the key is the runner's (a record's `key`), not a script's or a test's name: show the keys there are (CTK-033 C6)
+      const keys = merged.map(x => x.key);
+      const have = keys.length ? `the records have keys: ${keys.slice(0, 8).join(', ')}${keys.length > 8 ? `, and ${keys.length - 8} more` : ''}` : 'the runner wrote no records';
+      v(full, false, `${full} on ${host}: no record with key "${key}" (expected at least ${min} passed); ${have}`);
       continue;
     }
     const skipped = r.skipped ? `, ${r.skipped} skipped` : '';

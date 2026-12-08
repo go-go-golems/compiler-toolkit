@@ -473,3 +473,12 @@ test('explain on an ended request points at status for its verdict and never pri
   assert.deepEqual(text, [`${a} ended (done); its verdict: npm run gate -- status ${a}`, 'items: 2 passed, 1 did not pass (known failures included: status judges them by their suites)']);
   assert.ok(!text.some(l => /\bfail\b/.test(l)));
 });
+
+test('explain on a request whose jobs all run says nothing is blocked and names wait (CTK-033 C7)', () => {
+  const d = new Driver();
+  const a = d.submit({ demands: [demand('one', 2)] });
+  assert.equal(d.running().length, 1);
+  const text = d.sched.explain(a, d.now);
+  assert.equal(text.at(-1), `nothing blocked: its jobs are running; npm run gate -- wait ${a}`);
+  assert.match(text[0]!, /running on /);
+});

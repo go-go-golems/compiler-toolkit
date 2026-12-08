@@ -78,16 +78,17 @@ export async function main(argv: string[]): Promise<number> {
     log(`gate: ${cmd ? `unknown command ${cmd}` : 'a command'}: plan, ${EVENTS.join(', ')}, wait, status, explain, ledger, log, cancel, hosts, server, dashboard, link, unlink, config`);
     return 2;
   }
+  // the arguments first: an option the command does not take exits 2 before the server is asked (CTK-033 C5)
+  const a = serverArgs(cmd, argv.slice(1));
   const d = deployment(config, toolIn(config.root));
   const fwd = await forward(d);
   const c = await connect(fwd.path);
   const suites = config.suites;
   try {
-    // request ids: the arguments that are neither options nor their values
-    const ids = argv.slice(1).filter((a, i, all) => !a.startsWith('--') && all[i - 1] !== '--json');
+    const ids = a.ids;
     switch (cmd) {
       case 'wait':
-        return await waitFor(c, ids, config, { json: opt(argv, '--json'), asConfigured: argv.includes('--as-configured') });
+        return await waitFor(c, ids, config, { json: a.json, asConfigured: a.asConfigured });
       case 'status': {
         const views = ids.length ? await Promise.all(ids.map(id => c.status(id))) : await c.requests();
         for (const v of views) {
@@ -121,7 +122,7 @@ export async function main(argv: string[]): Promise<number> {
         }
         return 0;
       case 'log': {
-        const o = logOptions(argv.slice(1));
+        const o = a.log!;
         const recs = await c.records(o.id);
         const judged = recs ? judgeRequest(recs, suites, rootsOf(config)).demands : [];
         process.stdout.write(`${logLines(o.id, await c.log(o.id, o.opts), judged, rootsOf(config), !!o.opts.suite).join('\n')}\n`);
@@ -209,11 +210,6 @@ function showConfig(c: Config, args: string[]): number {
   );
   process.stdout.write(`${out.join('\n')}\n`);
   return 0;
-}
-
-function opt(argv: string[], name: string): string | undefined {
-  const i = argv.indexOf(name);
-  return i >= 0 ? argv[i + 1] : undefined;
 }
 
 async function submitEvent(config: Config, event: Event, argv: string[]): Promise<number> {
@@ -474,6 +470,42 @@ export function ledgerLines(ledger: LedgerLine[], judged: DemandVerdict[], max: 
 }
 
 /** `gate log`'s arguments: the request, a demand (SUITE[@ARCH]), and its options */
+/** what each server command takes besides request ids (`log` parses its own: logOptions) */
+const SERVER_OPTIONS: Record<string, { flags: string[]; values: string[]; ids: boolean; hint?: Record<string, string> }> = {
+  wait: { flags: ['--as-configured'], values: ['--json'], ids: true, hint: { '--detach': 'to submit without waiting, pass --detach to the event' } },
+  status: { flags: [], values: [], ids: true },
+  explain: { flags: [], values: [], ids: true },
+  ledger: { flags: [], values: [], ids: true, hint: { '--verbose': "a job's log and its failing items' errors: npm run gate -- log ID" } },
+  cancel: { flags: [], values: [], ids: true },
+  hosts: { flags: [], values: [], ids: false },
+};
+
+/** a server command's arguments, checked: an option it does not take, an option without its value, or an argument
+ * `hosts` does not take throws (exit 2), naming what it does take (CTK-033 C5) */
+export function serverArgs(cmd: string, args: string[]): { ids: string[]; json?: string; asConfigured: boolean; log?: ReturnType<typeof logOptions> } {
+  if (cmd === 'log') return { ids: [], asConfigured: false, log: logOptions(args) };
+  const spec = SERVER_OPTIONS[cmd];
+  if (!spec) throw new Error(`${cmd}: not a server command`);
+  const takes = [...spec.values.map(v => `${v} ${v === '--json' ? 'FILE' : 'VALUE'}`), ...spec.flags];
+  const what = takes.length ? `${cmd} takes ${takes.join(', ')}` : `${cmd} takes no options`;
+  const ids: string[] = [];
+  const out: { ids: string[]; json?: string; asConfigured: boolean } = { ids, asConfigured: false };
+  for (let i = 0; i < args.length; i++) {
+    const x = args[i]!;
+    if (spec.values.includes(x)) {
+      const v = args[++i];
+      if (v === undefined || v.startsWith('-')) throw new Error(`${cmd}: ${x} needs a value (${what})`);
+      if (x === '--json') out.json = v;
+    } else if (spec.flags.includes(x)) {
+      if (x === '--as-configured') out.asConfigured = true;
+    } else if (x.startsWith('-')) {
+      throw new Error(`${cmd}: unknown option ${x} (${what}${spec.hint?.[x] ? `; ${spec.hint[x]}` : ''})`);
+    } else if (!spec.ids) throw new Error(`${cmd}: takes no arguments, not ${x}`);
+    else ids.push(x);
+  }
+  return out;
+}
+
 export function logOptions(args: string[]): { id: string; opts: { suite?: string; arch?: string; item?: string; job?: string; tail?: number } } {
   const pos: string[] = [];
   const opts: { suite?: string; arch?: string; item?: string; job?: string; tail?: number } = {};

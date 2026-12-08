@@ -23,7 +23,7 @@ export const EXEMPT = ['tools/gate', 'tools/gated'];
 
 /** lines of code that name ttmp/ without reading it: the file, the text the line contains, and why */
 export const NAMES: { file: string; text: string; why: string }[] = [
-  { file: 'tools/bench/uu.sh', text: "--exclude 'ttmp/**/sources'", why: "an rsync exclude: uu's copy leaves the tickets' imported sources out" },
+  // (tools/bench/uu.sh's rsync exclude of ttmp/**/sources was one until CTK-029 phase 5: uu.sh submits to gated now)
 ];
 
 const C_LIKE = /\.(m|c)?(t|j)s$|\.(c|h)$/;

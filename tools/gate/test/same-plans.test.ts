@@ -13,6 +13,10 @@
 //      same strength, on the same architectures: only their definition, inputs and estimate differ;
 //   3. a suite's fetch is no host need (CTK-033 B1): its job runs it on whichever host runs it, so `data:spec`, the
 //      spec suites' fetch, left their needs. Every other need is the same.
+//   4. CTK-032 (Wasm exception handling) redefined suites on purpose: spec/interp, spec/native and spec/native-checked
+//      also run the eh scripts (another fetch, another definition), and the clang references of Lua, xz and
+//      MicroPython pass, so their native suites expect more runs (more items). These must still be picked in the same
+//      places, with the same strength, on the same architectures.
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -34,6 +38,8 @@ const PRS = JSON.parse(readFileSync(new URL('./fixtures/prs-2026-12-07.json', im
 const GONE = ['test/tools/gated', 'typecheck/tools/gated'];
 const CHANGED = ['test/tools/gate', 'typecheck/tools/gate', 'check/ticket-references'];
 const GATED_NPM = 'tools/gated=@go-go-golems/ctk-gated';
+/** difference 4: redefined by CTK-032 */
+const REDEFINED = ['spec/interp', 'spec/native', 'spec/native-checked', ...['lua', 'xz', 'micropython'].flatMap(p => [`realworld/${p}/native`, `realworld-rt/${p}/native`])];
 /** the fetches of the snapshot's time, which were needs then (difference 3) */
 const FETCHED = ['data:spec'];
 const needs = (n: unknown) => (n as string[]).filter(x => !FETCHED.includes(x));
@@ -51,12 +57,13 @@ function normal(s: Snap): { families: Record<string, unknown>[]; plans: unknown[
   const families = s.families
     .filter(f => !GONE.includes(f['key'] as string))
     .map(f => {
-      if (CHANGED.includes(f['key'] as string)) return { key: f['key'], suite: f['suite'], archs: f['archs'], tiers: f['tiers'], onRequest: f['onRequest'] };
+      if (CHANGED.includes(f['key'] as string) || REDEFINED.includes(f['key'] as string)) return { key: f['key'], suite: f['suite'], archs: f['archs'], tiers: f['tiers'], onRequest: f['onRequest'] };
       const i = f['inputs'] as { npm: string[] | null };
       return { ...f, needs: needs(f['needs']), inputs: { ...i, npm: i.npm?.filter(w => w !== GATED_NPM) ?? null } };
     });
   const demand = (j: number) => {
     const d = JSON.parse(s.demands[j]!) as Record<string, unknown>;
+    if (REDEFINED.includes(d['family'] as string)) return { family: d['family'], variant: d['variant'], arch: d['arch'], strength: d['strength'], suite: d['suite'] };
     return CHANGED.includes(d['family'] as string) ? { family: d['family'], variant: d['variant'], arch: d['arch'], strength: d['strength'], items: d['items'], suite: d['suite'] } : { ...d, needs: needs(d['needs']) };
   };
   const plans = s.plans.map(p => ({

@@ -253,9 +253,13 @@ async function submitEvent(config: Config, event: Event, argv: string[]): Promis
   if (here) {
     // this machine, in-process: its own toolchain and environment are the fingerprints'
     const h = await startHere(config, repo, tree, { ...(hostName ? { host: hostName } : {}) });
-    const { serveDashboard } = await import('./dash.ts');
-    const dash = dashboard === null ? null : await serveDashboard(h.remote, { name: `gate --here · ${h.host.name}`, mode: 'here', pid: process.pid, config: config.hash.slice(0, 12) }, { port: dashboard, log });
+    let dash: { close(): Promise<void> } | null = null;
     try {
+      // inside the try: a dashboard that cannot listen (its port taken) still stops the executor and its state
+      if (dashboard !== null) {
+        const { serveDashboard } = await import('./dash.ts');
+        dash = await serveDashboard(h.remote, { name: `gate --here · ${h.host.name}`, mode: 'here', pid: process.pid, config: config.hash.slice(0, 12) }, { port: dashboard, log });
+      }
       o.toolchains = await h.client.toolchains();
       o.env = { [h.host.arch]: [h.host.env] };
       log(`here: ${h.host.name}, ${h.host.cores.length} cores; ${h.enforced ? 'every job enforced (strace)' : 'no strace here: jobs run in the worktree, not enforced'}`);

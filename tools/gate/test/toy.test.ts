@@ -14,6 +14,8 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { createServer } from 'node:net';
+import type { AddressInfo } from 'node:net';
 import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -186,6 +188,24 @@ test('toy: test --here runs the plan in-process, in the worktree, through vendor
   assert.equal(bad.status, 1, `${bad.stdout}\n${bad.stderr}`);
   assert.match(bad.stdout, /^FAIL/m);
   assert.match(bad.stdout, /test\/b/);
+});
+
+test('toy: test --here --dashboard on a port that is taken fails and exits, its executor and state stopped', { timeout: 120_000 }, async () => {
+  const repo = toy('here-dash');
+  // the port is taken: the dashboard cannot listen, and the run must not be left running without one
+  const taken = createServer();
+  await new Promise<void>(ok => taken.listen(0, '127.0.0.1', () => ok()));
+  const port = (taken.address() as AddressInfo).port;
+  try {
+    const r = spawnSync(process.execPath, [join(repo, 'vendor/gate/bin/gate.ts'), 'test', '--here', '--base', 'main', '--dashboard', '--dashboard-port', String(port)], { cwd: repo, encoding: 'utf8', timeout: 30_000, env: { ...process.env, NODE_TEST_CONTEXT: '' } });
+    assert.notEqual(r.signal, 'SIGTERM', `it did not exit within 30 s: ${r.stderr}`);
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /EADDRINUSE/);
+    // its temporary state is gone with it
+    assert.deepEqual(readdirSync(join(tmp, 'here-dash-host', 'gated')).filter(n => n.startsWith('here-')), []);
+  } finally {
+    taken.close();
+  }
 });
 
 test('toy: link and unlink a ticket\'s script; .local changes what runs and the fingerprints, pr refuses it', () => {

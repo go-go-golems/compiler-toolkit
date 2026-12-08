@@ -576,3 +576,65 @@ sleep was supposed to let happen. Note it in your diary and design doc."
 ### Technical details
 - The sleeps kept: `lock.test.ts:21` (60 ms, then the waiter must still be waiting: a slower machine cannot break it);
   `dash.test.ts:206` (30 ms between two clock readings).
+
+## Step 9: Push, and what the user guide should say
+
+All seven items are committed, each with tests that fail without its fix. `npm test` in `tools/gate` went from 189 to
+210 tests, all passing, and the type-check is clean. This step pushes the branch and lists, item by item, what
+`docs/user-guide.md` should say. That file is CTK-034's to rewrite, so this branch does not edit it.
+
+### Evidence and commits
+- `cd tools/gate && npx tsc -p tsconfig.json` → no output (`TYPECHECK-OK`). `npm test` → `ℹ tests 210 ℹ pass 210 ℹ
+  fail 0` (baseline at 0f28126: 189 of 189).
+- Branch `ctk-035/gate-usability`, from main 0f28126. Code: fce6ca9 (1), 68b1501 (2), bdf441f (3), 0dc9162 and 4b02534
+  (4), 5c028ae (5), 18a7697 (6), 6dea7ba (7). Design 42d6bba, with "As built" notes added in the item commits.
+- `git push -u origin ctk-035/gate-usability`; no PR (the coordinator opens it).
+
+### Noteworthy decisions or failures
+- The design changed while building. Each change is recorded in the design doc:
+  - §2: which jobs "did not report" is decided per job on the server;
+  - §6.5a: what the fork copies; blocked detection; the idle estimate's data;
+  - §7.3a: the example's order; the refusal text.
+- Item 7 found a real executor behaviour: a stop asked while a job's agent starts waits up to 10 s for SIGKILL.
+  It is reported in §7b.4 and not fixed here.
+
+### What `docs/user-guide.md` should say (for CTK-034)
+
+1. **Item 1, a job that died.**
+   - §11 "A job fails with 'exited 1' and no reason" and §5.3 ("The runner itself may fail first") should show the
+     new line. A job that dies before reporting is one line in the verdict and the ledger: `crashing @x64: did not
+     report (20 items): exited 1: TypeError: Cannot read properties of undefined (reading 'tags')  [jK] npm run gate
+     -- log rM --job jK`. The cause is the first error line of the runner's own output, not npm's epilogue.
+   - The ledger puts causes before their consequences and folds three or more items with the same outcome and error
+     into one line.
+2. **Item 2, `--suites` warns.** §4.3 (where `--suites` is introduced) and §11 "`nothing to submit`" should say that
+   `--suites` names the changed workspaces' own tests it leaves out. The warning is `--suites leaves out test/apps/wasm:
+   the tests of what you changed; add them, or use --also`. It is a warning, not a refusal.
+3. **Item 3, `log jN`.** §7.3's command list and §5.3's bullet "The log is one command away" should add `npm run gate
+   -- log j1226`. It prints first `j1226 is a job of r1220: npm run gate -- log r1220 --job j1226`, then that log. An
+   older server answers with how to use `log REQUEST --job jN`.
+4. **Item 4, superseded is not FAIL.** §7.3 "Supersession" still says `the request was superseded`; replace that.
+   - `status` shows `SUPERSEDED by rN after …`, with `N not run (superseded)`.
+   - `wait` prints `SUPERSEDED by rN …` and `its verdict is rN's: npm run gate -- wait rN`, and exits 1.
+   - `explain` counts `N not run (it was superseded)`.
+   - `ledger` lists the never-run items as `not-run … (superseded by rN)`.
+   - A cancelled request is `CANCELLED`.
+5. **Item 5, estimates.**
+   - Rerun every `plan` example (§2.4, §4.4, §5.3, §9): each request line now ends `; expected about N min on idle
+     hosts (configured times)`.
+   - In §7.3 "Wait, do not poll", show the submission line `submitted rN: test …: 787 items, expected about 4 min
+     (measured times)`, `wait`'s line `[2:00] rN: 444 of 787 items have an outcome; about 2 min more (measured times)`,
+     and `explain`'s `expected to end in about 3 min (…), if nothing more urgent arrives`.
+   - Say what the basis means: measured is the suite's recorded time per item on that architecture, configured is
+     `minutes`. Say that the estimate assumes nothing more urgent arrives, and what `no estimate: …` means.
+6. **Item 6, `status --head`.**
+   - §7.3's command list: `npm run gate -- status --head  # what is proven about this tree, and what is missing`.
+   - §4.1.1 "Which event, when": check `status --head` before saying "done".
+   - Explain that a diary written after a checkpoint (`ttmp/`, an inert directory) does not hide it, that a request
+     sent with `--suites` does not count as proof, and the `missing:` ladder test → checkpoint → pr (pr is the
+     coordinator's).
+7. **Item 7:** nothing; the change is to tests only.
+
+### Remaining requirements and next action
+- The report to the coordinator (SubagentHandback). The coordinator restarts the server from this branch and runs the
+  PR's gate.

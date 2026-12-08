@@ -8,5 +8,5 @@
 - [x] Item 4: a superseded request is SUPERSEDED, never FAIL, in status, wait, explain, ledger (design §5) <!-- t:jwgs -->
 - [x] Item 5: expected durations in plan, the submission, wait, explain (design §6) <!-- t:dnc3 -->
 - [x] Item 6: status --head (design §7) <!-- t:5gkc -->
-- [ ] Push ctk-035/gate-usability; list for the user guide in the diary <!-- t:652p -->
+- [x] Push ctk-035/gate-usability; list for the user guide in the diary <!-- t:652p -->
 - [x] Item 7 (from the coordinator): the flaky preemption test; conditions, not sleeps (design §7b) <!-- t:r2gt -->

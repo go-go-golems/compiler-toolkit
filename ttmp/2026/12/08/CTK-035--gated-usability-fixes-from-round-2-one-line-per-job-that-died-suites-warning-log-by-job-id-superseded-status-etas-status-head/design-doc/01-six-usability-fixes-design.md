@@ -519,6 +519,27 @@ missing: no passing checkpoint on this tree (r1263 is running: npm run gate -- w
   this repository's wording: `no passing pr on this tree (npm run gate -- pr; sent by the coordinator)`, not `nothing an
   agent sends: …; pr is the coordinator's`. `proven on this tree:` lists every event with a passing request, not only
   the ladder's.
+- **A request counts only under this checkout's configuration** (PR #34 review). The gap: a worktree's `.local` scripts
+  usually link into its ticket under `ttmp/`. They are part of the configuration, so they enter every fingerprint.
+  Editing one after a checkpoint changes the tree only in `ttmp/`, yet the checkpoint no longer proves the tree, and
+  the inert-only rule would still count it.
+  - **The rule:** a listed request is counted as proof only when the configuration it was planned with (its
+    `RequestSpec.config.hash`, the hash of every loaded file with its name, whether `.local`, and its content;
+    `RequestView.config`) equals this checkout's `config.hash`.
+  - **Exact-tree matches too.** `.local` links are git-ignored, so linking, unlinking or re-pointing one leaves the tree
+    hash as it was, and a link's target may be outside the tree. An exact tree match is therefore no more proof of the
+    same configuration than an inert-only one.
+  - A request whose configuration differs is still listed, with the note `its configuration differs: config X, this
+    checkout's Y`. One without a recorded configuration (from a client older than its stamp) gets `its configuration is
+    not recorded`. Neither proves anything.
+  - **Why this rule and not a narrower one.** The fingerprint of a demand covers its suite's definition, the inputs and
+    the toolchain. The configuration hash is coarser: a `.local` file that touches one suite changes it for every
+    request. That costs at most a re-run after a configuration edit, and it never counts a request whose suites were
+    defined differently. A per-suite comparison would need each request's resolved suites matched against the
+    checkout's, which the records carry but `status --head` does not need for its question.
+  - Tests: `test/toy.test.ts`. A checkpoint planned with a `.local` script linked from `ttmp/` is counted. After the
+    script is edited, `status --head` lists the checkpoint with both notes and counts nothing. The existing toy test's
+    requests now carry the toy's configuration stamp, as a client's do.
 
 ### 7.4 Alternatives
 
@@ -620,6 +641,24 @@ side's write:
   counts. `job.ts`'s header documents it beside `status.json`.
 - No change to the link, the scheduler or the end file: a job stopped this way ends `stopped`, exactly like one
   signalled while it runs.
+
+### 7c.3a Known limit: trees whose `job.ts` predates the stop file
+
+Jobs run the tree's own `job.ts`. One from before this change (`git show 0f28126:tools/gate/job.ts`, lines 163–172):
+- it writes `status.json` (line 163);
+- then synchronously writes its registration (`new Registration`, one `mkdirSync` and one `writeFileSync`);
+- only then installs its SIGTERM handler (line 169).
+
+The executor's `poll` sends a pending stop as soon as `status.json` appears. If that SIGTERM lands inside this window,
+Node has no handler yet, the signal's default action ends the agent with no `end.json`, and the executor records `the
+job's agent (pid …) died without an end`.
+- **How the job ends:** `infra`, not `stopped`. The scheduler retries its unfinished items elsewhere (`unfinished`,
+  the lost/infra branch) and counts one infrastructure failure against the host (`infraStreak`).
+- **How likely:** the window is a few synchronous file operations, and `poll` looks every 300 ms, so it is rare.
+- **No worse than before:** without the fix, such a stop waited for the SIGKILL 10 s later, which ends the same way
+  (`died without an end`) unless the job had finished first.
+
+No fix is needed in the executor: trees with this change install their handlers before they write `status.json`.
 
 ### 7c.4 Alternatives
 

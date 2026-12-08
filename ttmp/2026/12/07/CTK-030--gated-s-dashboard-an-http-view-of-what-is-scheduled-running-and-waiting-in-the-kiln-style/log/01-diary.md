@@ -497,3 +497,71 @@ A routine check after the merge: the planner selected one demand and it passed.
 
 ### Remaining requirements and next action
 - The live check on uu (`server up`, `dashboard`, one `test`, `server down`).
+
+## Step 8: The live check on uu
+
+The brief's one live check: the branch's gate deployed to uu and bling, the dashboard forwarded to the laptop, one
+small `test` request watched in the browser from submission to PASS, then the server stopped. Everything worked as
+it did against the replay; the job appeared on uu's cores 0 and 1 with the requester's hue and a check.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 2.
+**Assistant interpretation:** `server up` on uu, `npm run gate -- dashboard` from the laptop, one small `test`
+watched, then `server down`; stop anything started on uu and bling.
+**Inferred user intent:** the dashboard works on the real deployment, not only in the simulator.
+**Commit (code):** N/A (no code change; the commit of this diary step)
+
+### What I did
+- `npm run -s gate -- server status`: "the server is not running" (stopped at 02:52:25 after CTK-029's r184).
+- `npm run -s gate -- server up`: the code and deploy.json (config 09e93ed9a2c8b7cc) to `~/ctk-uu/gated/app` and
+  `~/ctk-arm64/gated/app`; the log: `gated: listening on /home/manuel/ctk-uu/gated/gated.sock (pid 4087661)`,
+  `dashboard: http://127.0.0.1:8731/`, `uu: executor ready`, `bling: executor ready`; the command's last line:
+  "the server runs on uu (pid 4087661); it starts the executors of bling over ssh; its dashboard: npm run gate --
+  dashboard".
+- `npm run -s gate -- dashboard` (background): `http://127.0.0.1:8731/`, "the dashboard of the server on uu,
+  forwarded through ssh; Ctrl-C ends the forward". `curl /api/state`: `gated · uu live`, uu and bling `connected`,
+  76 jobs and 2 requests of the last hour (restored history: CTK-029's last requests).
+- `npm run -s gate -- test`: `1 demands` (`required test/tools/gate x64`), "fingerprints with the toolchains of
+  x64, arm64 (from the server's executors)", `uu: copied 2272 files of tree 6d74095d05c68763 in 3.4 s`, `submitted
+  r214` → `PASS test ctk-030/dashboard (r214) … after 0:26: 1 items, 1 run` · `pass test/tools/gate @x64 uu
+  checks-off 139 (3 skipped)`.
+- In Chromium on the forwarded page: r214 `running` with its sheet (explain: "test/tools/gate @x64, 1 items: running
+  on uu for 7 s, about 16 s left"; pending 1; the configuration's 11 files with their hashes), then `PASS`; the lane
+  job j215 on uu cores [0, 1], event `test`, requester `dashboard`, outcome `done`; notes "r214 dashboard test …:
+  pass after 26 s". Screenshot `various/05-live-uu.webp`.
+- `npm run -s gate -- server down`: "stopped the server (pid 4087661); its state is in ~/ctk-uu/gated/state".
+  `kill -INT` the forward's node process (its ssh ended with it). The executors exited after their 30 s grace:
+  `pgrep -u manuel -fa "tools/gate/src/[h]ostd.ts|src/[s]erver.ts"` → "uu: none", and on bling "bling: none"; `ss
+  -ltn` on uu: 8731 closed.
+
+### Why
+- The brief's live check.
+
+### What worked
+- All of it, first time.
+
+### What didn't work
+- My first wait for the executors to exit counted with `pgrep -u manuel -f "…hostd.ts"` over ssh and never reached 0:
+  the pattern matched the remote shell running pgrep itself (the self-matching loop the memory warns about). With the
+  `[h]ostd` form it reported none.
+- The forward's log ends "ssh ended (0): channel 1: open failed: connect failed: Connection refused": the page's
+  event stream reconnecting after `server down`, before the forward was stopped. Harmless.
+
+### What I learned
+- The dashboard's history across a server restart works as designed: the restored scheduler's last hour showed at
+  once.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- N/A
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `various/05-live-uu.webp`.
+
+### Technical details
+- N/A

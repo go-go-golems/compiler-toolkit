@@ -9,4 +9,4 @@
 - [x] Phase 5: docs (`tools/gate/docs/dashboard.md`; one-line pointers in the gate's README, docs/scheduler.md, tools/uu/README.md) (Step 4)
 - [x] The user's requests: subtle colour, dense tables, state markers; screenshots in various/ (Step 5)
 - [x] Merge origin/main (PR #28) (Step 6)
-- [ ] The live check: `server up` on uu, `dashboard` from the laptop, one small `test` watched, `server down`
+- [x] The live check: `server up` on uu, `dashboard` from the laptop, one small `test` watched (r214 PASS), `server down` (Step 8)

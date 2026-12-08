@@ -347,6 +347,30 @@ every suite and each agent decided for itself how much to test (CTK-029 design �
 from agents. An agent says *why* it is asking (`test` while iterating, `checkpoint` at a milestone); the repository's
 event table says what that event runs. The table is policy written once, in `.gate.d/90-events.ts`.
 
+### 4.1.1 Which event, when
+
+The rule an agent keeps (`AGENTS.md` gives the first two points):
+
+- **`test` while iterating.** After each change you want checked: a fix, a new test, a refactor step. It runs the
+  checks of what you changed and nothing far away, and a newer `test` of yours replaces the older one
+  (supersession, §7.3). A failing `test` is the normal state of work in progress.
+- **`checkpoint` at a milestone**: a working, integrated state you would hand to someone, not the first tree after a
+  change and not a fix of a single test. It adds the tests of every workspace the change reaches, the representative
+  real-world programs and a changed front end's corpora, minutes more than `test`. One active at a time: a new one
+  supersedes the older (keep the older with `--no-supersede`), and the submission names any other of yours still
+  running.
+- **`pr` and `integrate` are the coordinator's**, once per pull request on its final tree, and once per combined
+  branch.
+- **By hand, outside the gate**, only one test file while you edit it (`node --test test/x.test.ts`, a single
+  `vitest` file). A workspace's whole suite, a spec suite, a corpus or a real-world build goes through the gate:
+  `test` runs them on the hosts that are configured for them, records the evidence, and shares it with every other
+  request of the same tree. To run one suite more than the event takes, ask for it: `test --also NAME` (§4.3).
+
+In CTK-031 one agent sent a checkpoint 2.5 minutes into a turn, on a tree with six failing package tests; another
+sent checkpoints for single fixes and added tests (66 minutes of request time); a third ran a spec runner by hand 46
+times and sent no checkpoint (CTK-033 design-doc/01 §6.2). By this rule the first two were `test`s, and the third's
+runs were `test`s with its suite joined or asked for with `--also`.
+
 ### 4.2 Rows: `own`, `reached`, `rest`
 
 An event is a list of rows (`take`). Each row has suite patterns, a condition and a strength. For each suite, the

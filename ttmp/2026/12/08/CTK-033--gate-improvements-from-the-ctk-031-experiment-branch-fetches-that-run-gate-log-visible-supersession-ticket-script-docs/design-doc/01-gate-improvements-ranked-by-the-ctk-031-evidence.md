@@ -943,6 +943,11 @@ and a workspace's suite, a spec suite or a real-world build goes through the gat
 
 **Size.** XS.
 
+**As built (2026-12-08).** User guide §4.1.1 "Which event, when", after §4.1 "Why events": four points (`test` while
+iterating, `checkpoint` at a working milestone with C2's supersession and note, `pr`/`integrate` the coordinator's, and
+by hand only one test file while editing it, with `--also` for one more suite), then the three CTK-031 cases and what
+the rule makes of them. `AGENTS.md` is unchanged: it already gives the first two points.
+
 ## 7. This repository's `.gate.d/` and agent instructions
 
 ### 7.1 R1 — Event numbering and new fetches, where agents look first (rank 5)

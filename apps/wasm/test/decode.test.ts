@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { decode } from '../src/binary.ts';
 import { validate } from '../src/validate.ts';
-import { CompileError, WASM1, WASM2 } from '@go-go-golems/ctk-mid';
+import { CompileError, WASM1, WASM2, WASM2_EH } from '@go-go-golems/ctk-mid';
 import { I, wasm } from './asm.ts';
 
 const refuses = (f: () => unknown, kind: 'malformed' | 'invalid', message: string) =>
@@ -53,8 +53,10 @@ test('malformed binaries', () => {
   );
   // a section id past the last one (14; 13 is the tag section, exception handling)
   refuses(() => decode(new Uint8Array([...head, 0x0e, 0x00])), 'malformed', 'malformed section id');
+  // the tag section is 3.0 (exception handling): neither 1.0 nor the 2.0 draft has it
   refuses(() => decode(new Uint8Array([...head, 0x0d, 0x00]), { features: WASM1 }), 'malformed', 'malformed section id');
-  decode(new Uint8Array([...head, 0x0d, 0x01, 0x00]), { features: WASM2 });
+  refuses(() => decode(new Uint8Array([...head, 0x0d, 0x00]), { features: WASM2 }), 'malformed', 'malformed section id');
+  decode(new Uint8Array([...head, 0x0d, 0x01, 0x00]), { features: WASM2_EH });
   // the data count section is 2.0 (bulk memory)
   refuses(() => decode(new Uint8Array([...head, 0x0c, 0x01, 0x00]), { features: WASM1 }), 'malformed', 'malformed section id');
   decode(new Uint8Array([...head, 0x0c, 0x01, 0x00]), { features: WASM2 });

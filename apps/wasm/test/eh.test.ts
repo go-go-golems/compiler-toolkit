@@ -5,9 +5,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { decode } from '../src/binary.ts';
 import { validate } from '../src/validate.ts';
-import { CompileError, WASM1, WASM2 } from '@go-go-golems/ctk-mid';
+import { CompileError, WASM1, WASM2, WASM2_EH } from '@go-go-golems/ctk-mid';
+import type { Features } from '@go-go-golems/ctk-mid';
 import type { ModuleDef } from './asm.ts';
 import { I, T, wasm } from './asm.ts';
+
+/** decode with exception handling on (Wasm 3.0's features; WASM2, the v2 suite's draft, has no exception handling) */
+const decodeEH = (bytes: Uint8Array, opts: { features?: Features } = {}) => decode(bytes, { features: WASM2_EH, ...opts });
 
 const refuses = (f: () => unknown, kind: 'malformed' | 'invalid', message: string) =>
   assert.throws(f, (e: unknown) => e instanceof CompileError && e.kind === kind && e.message.startsWith(message));
@@ -25,7 +29,7 @@ const withTag = (funcs: ModuleDef['funcs'], extra: Partial<ModuleDef> = {}) =>
   });
 
 test('the tag section decodes, and a tag exports with kind 4', () => {
-  const m = decode(withTag([{ type: 0, body: [] }]));
+  const m = decodeEH(withTag([{ type: 0, body: [] }]));
   assert.deepEqual(m.tags, [{ type: 0 }]);
   assert.deepEqual(m.exports, [{ name: 'e', kind: 'tag', index: 0 }]);
   validate(m);
@@ -38,14 +42,14 @@ test('a tag import precedes the tag section in the tag index space', () => {
     tags: [{ type: 0 }],
     funcs: [{ type: 0, body: [I.throw(1)] }],
   });
-  const m = decode(bytes);
+  const m = decodeEH(bytes);
   assert.equal(m.imports[0].desc.kind, 'tag');
   assert.deepEqual(m.tags, [{ type: 0 }]);
   validate(m);
 });
 
 test('exnref is a value type: in a function type, a local and ref.null', () => {
-  const m = decode(
+  const m = decodeEH(
     wasm({
       types: [[[], ['exnref']]],
       funcs: [{ type: 0, locals: ['exnref'], body: [I.get(0), [0x1a], [0xd0, 0x69]] }],
@@ -58,7 +62,7 @@ test('exnref is a value type: in a function type, a local and ref.null', () => {
 });
 
 test('try_table decodes its block type, its catch clauses and its body, kept flat', () => {
-  const m = decode(
+  const m = decodeEH(
     withTag([
       {
         type: 0,
@@ -83,7 +87,7 @@ test('try_table decodes its block type, its catch clauses and its body, kept fla
 
 test('a catch clause with an unknown attribute byte is malformed', () => {
   const bytes = withTag([{ type: 0, body: [I.try_table(null, [[0x04, 0x00, 0x00]]), I.end] }]);
-  refuses(() => decode(bytes), 'malformed', 'malformed catch clause');
+  refuses(() => decodeEH(bytes), 'malformed', 'malformed catch clause');
 });
 
 test('a tag attribute other than 0 is malformed', () => {
@@ -111,19 +115,19 @@ test('a tag attribute other than 0 is malformed', () => {
   assert.ok(at > 0, 'the tag section is in the module');
   const copy = bytes.slice();
   copy[at] = 0x01;
-  refuses(() => decode(copy), 'malformed', 'malformed tag attribute');
+  refuses(() => decodeEH(copy), 'malformed', 'malformed tag attribute');
 });
 
 test('Wasm 1.0 refuses the tag section, throw and exnref', () => {
   const bytes = wasm({ types: [[[], []]], tags: [{ type: 0 }], funcs: [{ type: 0, body: [] }] });
-  refuses(() => decode(bytes, { features: WASM1 }), 'malformed', 'malformed section id');
+  refuses(() => decodeEH(bytes, { features: WASM1 }), 'malformed', 'malformed section id');
   refuses(
-    () => decode(wasm({ types: [[[], []]], funcs: [{ type: 0, body: [I.throw(0)] }] }), { features: WASM1 }),
+    () => decodeEH(wasm({ types: [[[], []]], funcs: [{ type: 0, body: [I.throw(0)] }] }), { features: WASM1 }),
     'malformed',
     'illegal opcode',
   );
   refuses(
-    () => decode(wasm({ types: [[[], ['exnref']]], funcs: [{ type: 0, body: [[0xd0, 0x69]] }] }), { features: WASM1 }),
+    () => decodeEH(wasm({ types: [[[], ['exnref']]], funcs: [{ type: 0, body: [[0xd0, 0x69]] }] }), { features: WASM1 }),
     'malformed',
     'malformed value type',
   );
@@ -133,18 +137,18 @@ test('the validator: throw takes the tag type parameters', () => {
   // tag 0 carries an i32 (type 1), so throw 0 needs an i32 on the stack
   const body = (vals: number[]): number[] => [...I.try_table(null, []), ...vals, ...I.throw(0), ...I.end];
   const good = wasm({ types: [[[], []], [['i32'], []]], tags: [{ type: 1 }], funcs: [{ type: 0, body: [body(I.i32(7))] }] });
-  validate(decode(good));
+  validate(decodeEH(good));
   const bad = wasm({ types: [[[], []], [['i32'], []]], tags: [{ type: 1 }], funcs: [{ type: 0, body: [body([])] }] });
-  refuses(() => validate(decode(bad)), 'invalid', 'type mismatch');
+  refuses(() => validate(decodeEH(bad)), 'invalid', 'type mismatch');
   // a tag whose type has results is not a tag type
   const badTag = wasm({ types: [[[], []], [[], ['i32']]], tags: [{ type: 1 }], funcs: [{ type: 0, body: [] }] });
-  refuses(() => validate(decode(badTag)), 'invalid', 'non-empty tag result type');
+  refuses(() => validate(decodeEH(badTag)), 'invalid', 'non-empty tag result type');
 });
 
 test('the validator: a throw_ref takes an exnref and is unreachable after', () => {
-  const good = decode(withTag([{ type: 0, body: [[0xd0, 0x69, ...I.throw_ref]] }]));
+  const good = decodeEH(withTag([{ type: 0, body: [[0xd0, 0x69, ...I.throw_ref]] }]));
   validate(good);
-  const bad = decode(withTag([{ type: 0, body: [[...I.i32(1), ...I.throw_ref]] }]));
+  const bad = decodeEH(withTag([{ type: 0, body: [[...I.i32(1), ...I.throw_ref]] }]));
   refuses(() => validate(bad), 'invalid', 'type mismatch');
 });
 
@@ -157,14 +161,14 @@ test('the validator: a catch clause label must have the tag parameters (and the 
       tags: [{ type: 0 }],
       funcs: [{ type: 0, body: [[...I.try_table(null, [clause]), ...I.throw(0), ...I.end]] }],
     });
-  validate(decode(mk(I.catch(0, 0))));
-  validate(decode(mk(I.catch_all(0))));
+  validate(decodeEH(mk(I.catch(0, 0))));
+  validate(decodeEH(mk(I.catch_all(0))));
   // catch_ref needs [exnref] at the label, and the function's label has [] results
-  refuses(() => validate(decode(mk(I.catch_ref(0, 0)))), 'invalid', 'type mismatch');
-  refuses(() => validate(decode(mk(I.catch_all_ref(0)))), 'invalid', 'type mismatch');
+  refuses(() => validate(decodeEH(mk(I.catch_ref(0, 0)))), 'invalid', 'type mismatch');
+  refuses(() => validate(decodeEH(mk(I.catch_all_ref(0)))), 'invalid', 'type mismatch');
   // an unknown label and an unknown tag
-  refuses(() => validate(decode(mk(I.catch_all(9)))), 'invalid', 'unknown label 9');
-  refuses(() => validate(decode(mk(I.catch(4, 0)))), 'invalid', 'unknown tag 4');
+  refuses(() => validate(decodeEH(mk(I.catch_all(9)))), 'invalid', 'unknown label 9');
+  refuses(() => validate(decodeEH(mk(I.catch(4, 0)))), 'invalid', 'unknown tag 4');
 });
 
 test('the validator: try_table is a block whose results are its label types', () => {
@@ -176,14 +180,14 @@ test('the validator: try_table is a block whose results are its label types', ()
       { type: 1, body: [[...I.block('i32'), ...I.try_table('i32', []), ...I.i32(1), ...I.end, ...I.end]] },
     ],
   });
-  validate(decode(bytes));
+  validate(decodeEH(bytes));
   // without the try_table's result the block is short one value
   const short = wasm({
     types: [[[], []], [[], ['i32']]],
     tags: [{ type: 0 }],
     funcs: [{ type: 1, body: [[...I.block('i32'), ...I.try_table(null, [I.catch_all(0)]), ...I.end, ...I.end]] }],
   });
-  refuses(() => validate(decode(short)), 'invalid', 'type mismatch');
+  refuses(() => validate(decodeEH(short)), 'invalid', 'type mismatch');
 });
 
 test('the validator: catch_all_ref passes the exception to an enclosing label of type [exnref]', () => {
@@ -210,7 +214,7 @@ test('the validator: catch_all_ref passes the exception to an enclosing label of
     ],
   });
   // the block's end expects an exnref (pushed only on the catch path); the fallthrough pushes 0 (i32): type mismatch
-  refuses(() => validate(decode(bytes)), 'invalid', 'type mismatch');
+  refuses(() => validate(decodeEH(bytes)), 'invalid', 'type mismatch');
   // with an exnref on the fallthrough instead, it validates
   const good = wasm({
     types: [[[], []], [[], ['exnref']]],
@@ -234,5 +238,5 @@ test('the validator: catch_all_ref passes the exception to an enclosing label of
       },
     ],
   });
-  validate(decode(good));
+  validate(decodeEH(good));
 });

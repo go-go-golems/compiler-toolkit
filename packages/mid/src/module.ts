@@ -177,8 +177,11 @@ export const WASM2: Features = {
   bulkMemory: true,
   referenceTypes: true,
   simd: true,
-  exceptions: true,
+  // the v2 suite is the 2.0 draft, which has no exception handling: WASM2_EH adds it, as WebAssembly 3.0 does
+  exceptions: false,
 };
+/** WebAssembly 3.0's exception handling on top of the 2.0 features the v2 suite runs with */
+export const WASM2_EH: Features = { ...WASM2, exceptions: true };
 
 /** A malformed binary (assert_malformed), an invalid module (assert_invalid), or a failed link (assert_unlinkable). */
 export class CompileError extends Error {

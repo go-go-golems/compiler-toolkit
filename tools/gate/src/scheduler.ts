@@ -1161,7 +1161,13 @@ export class Scheduler {
   explain(id: string, now: number): string[] {
     const r = this.requests.get(id);
     if (!r) throw new Error(`no request ${id}`);
-    if (r.state !== 'active') return [`${id} is ${r.state}${r.verdict ? `: ${r.verdict}` : ''}`];
+    if (r.state !== 'active') {
+      // its verdict is the suites' (known failures pass by their counts), which only `status` and `wait` judge: the
+      // scheduler's per-item word would contradict them (CTK-033 C3)
+      const v = this.view(id);
+      const counted = v.items.total - v.items.pending - v.items.deferred;
+      return [`${id} ended (${r.state}); its verdict: npm run gate -- status ${id}`, `items: ${counted - v.failures.length} passed, ${v.failures.length} did not pass (known failures included: status judges them by their suites)`];
+    }
     const lines: string[] = [];
     const seen = new Set<string>();
     for (const ds of r.demands)

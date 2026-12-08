@@ -234,8 +234,14 @@ These talk to the server through its socket (§ "The server's socket" below).
   submitted before CTK-033 carries no suites and is judged by this checkout's, with a note saying so.
 - **`status [ID…]`** prints the active requests and the last ended ones, or the named ones. An ended request is judged
   as `wait` judges it (by its submitted suites); when that differs from the scheduler's per-item verdict, it says so:
-  `(by its suites' expectations; the scheduler's item verdict is fail)`. `no requests` when there are none.
-- **`explain ID…`** prints why each job a request waits for is not running:
+  `(by its suites' expectations; the scheduler's item verdict is fail)`. `no requests` when there are none. Its
+  failure lines speak the verdict's language: a demand whose suite allows failures (`failuresAllowed`) and meets its
+  minimums is one line, `realworld/lua engine=native @x64: 27 known failures (allowed; 45 passed, at least 40
+  required)`, never `fail`; while the request runs, such a demand's failures print as `fail (allowed): …`. A demand
+  that misses its minimums prints its failures as failures.
+- **`explain ID…`** prints why each job a request waits for is not running (for an ended request it does not judge:
+  `r283 ended (done); its verdict: npm run gate -- status r283`, then `items: P passed, F did not pass (known failures
+  included: status judges them by their suites)`):
 
   ```
   spec/native @arm64, 163 items: queued 63 s, rank 3: bling unreachable

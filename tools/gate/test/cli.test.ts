@@ -3,8 +3,11 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ledgerLines, logLines, logOptions } from '../src/cli.ts';
-import type { LedgerLine } from '../src/types.ts';
+import { allowedOf, ledgerLines, logLines, logOptions } from '../src/cli.ts';
+import { render } from '../src/render.ts';
+import type { LedgerLine, RequestView } from '../src/types.ts';
+import type { Suite } from '../types.ts';
+import type { DemandVerdict } from '../src/verdict.ts';
 
 const line = (item: string, outcome: LedgerLine['outcome'], job?: string): LedgerLine => ({ family: 'spec/x', variant: '', arch: 'x64', item, strength: 'required', outcome, ...(job ? { job } : {}) });
 
@@ -25,4 +28,23 @@ test('log: arguments; a demand by SUITE@ARCH; unknown options refused (CTK-033 C
   assert.throws(() => logOptions(['r7', '--tail', 'x']), /--tail takes a number/);
   const out = logLines('r7', [{ suite: 'spec/x', arch: 'x64', strength: 'required', job: 'j3', host: 'uu', dir: 'gated/jobs/ab-j3', items: [{ item: 'tag', outcome: 'fail', error: 'expected 6' }], log: ['boom'] }], [], { uu: '~/ctk-uu' }, false);
   assert.deepEqual(out, ['r7 spec/x @x64 (job j3 on uu): 1 item did not pass', '  tag: fail: expected 6', '  uu:~/ctk-uu/gated/jobs/ab-j3/log, its last 1 lines:', '    | boom']);
+});
+
+test('status: a demand whose suite allows its failures is known failures, never fail; while active they are marked allowed (CTK-033 C3)', () => {
+  const view = (state: RequestView['state']): RequestView => ({
+    id: 'r9', requester: 'c', task: 't', event: 'checkpoint', tree: 'T', state, verdict: state === 'done' ? 'fail' : null, submittedAt: 0, firstStartAt: 0, finishedAt: state === 'done' ? 1 : null,
+    items: { total: 30, cached: 0, shared: 0, run: 30, pending: 0, deferred: 0 }, savedMs: 0,
+    failures: [
+      ...['a', 'b'].map(item => ({ family: 'realworld/lua', variant: 'engine=native', arch: 'x64' as const, item, outcome: 'fail' as const })),
+      { family: 'spec/x', variant: '', arch: 'x64', item: 'z', outcome: 'fail' },
+    ],
+  });
+  const lua = { name: 'realworld/lua/native', failuresAllowed: 'programs it refuses', expect: { k: { min: { x64: 20 } } } } as unknown as Suite;
+  const judged = [{ d: { family: 'realworld/lua', variant: 'engine=native', arch: 'x64', suite: lua.name, strength: 'required', items: 30, lines: [], jobs: [] }, suite: lua, by: 'submitted', ok: true, hosts: ['uu'], records: [{ runnerKey: 'k', passed: 28, failed: 2, skipped: 0 }], verdicts: [], missing: 0, deferred: 0 }] as unknown as DemandVerdict[];
+  const ended = render(view('done'), { allowed: allowedOf(judged, false) });
+  assert.ok(!ended.some(l => l.includes('realworld/lua') && /: fail/.test(l)), ended.join('\n'));
+  assert.ok(ended.includes('  realworld/lua engine=native @x64: 2 known failures (allowed; 28 passed, at least 20 required)'), ended.join('\n'));
+  assert.ok(ended.includes('  spec/x @x64: fail: z'), 'a suite that allows nothing still fails');
+  const active = render(view('active'), { allowed: allowedOf(judged, true) });
+  assert.ok(active.includes('  realworld/lua engine=native @x64: fail (allowed): a, b'), active.join('\n'));
 });

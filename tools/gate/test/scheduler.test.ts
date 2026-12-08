@@ -463,3 +463,13 @@ test('a setup end (a fetch of the tree failed) is the demand\'s error at once: n
   for (let k = 0; k < 2; k++) for (const j of [...d.running()]) d.end(j, {}, 'infra', 'no tree');
   assert.ok(d.sched.log.some(l => l.kind === 'drain'));
 });
+
+test('explain on an ended request points at status for its verdict and never prints the per-item fail (CTK-033 C3)', () => {
+  const d = new Driver();
+  const a = d.submit({ demands: [demand('known', 3)] });
+  d.end(d.running()[0]!, it => (it === 'i1' ? 'fail' : 'pass'));
+  assert.equal(d.view(a).verdict, 'fail');
+  const text = d.sched.explain(a, d.now);
+  assert.deepEqual(text, [`${a} ended (done); its verdict: npm run gate -- status ${a}`, 'items: 2 passed, 1 did not pass (known failures included: status judges them by their suites)']);
+  assert.ok(!text.some(l => /\bfail\b/.test(l)));
+});

@@ -527,6 +527,18 @@ print `fail`.
 
 **Size.** S.
 
+**As built (2026-12-08).** `render` (`src/render.ts`) takes `allowed`, a map from demand to its known-failures line
+(ended and judged to pass) or null (active); `src/cli.ts` `allowedOf` builds it from the judged demands (B3: the
+submitted suite's `failuresAllowed`), and `status` now judges every request it shows, active ones included, to know
+which suites allow failures. The known-failures line sums the passed counts and the suite's minimums for the demand's
+architecture. `explain` on an ended request prints two lines and no outcome word: `rN ended (done); its verdict: npm run
+gate -- status rN` and `items: P passed, F did not pass (known failures included: status judges them by their
+suites)` ("failed" would contain the word the test forbids). Tests: `test/cli.test.ts` "a demand whose suite allows its
+failures is known failures, never fail" (ended, active, and a suite that allows nothing); `test/remote.test.ts`'s log
+case renders the real `known` request (`known @x64: 2 known failures (allowed; 18 passed, at least 18 required)`);
+`test/scheduler.test.ts` "explain on an ended request …". Without the change: `SyntaxError: … no export named
+'allowedOf'` and the explain test fails.
+
 ### 5.4 C4 — `--also SUITE`: one more suite without filtering the plan (rank 9)
 
 **Problem.** An agent that adds an interpreter suite has two ways to run it, and neither is what it wants. A's r484,

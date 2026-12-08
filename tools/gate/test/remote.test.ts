@@ -20,6 +20,8 @@ import { Remote } from '../src/remote.ts';
 import type { Link } from '../src/remote.ts';
 import type { Demand, RequestSpec } from '../src/types.ts';
 import { judgeRequest } from '../src/verdict.ts';
+import { allowedOf } from '../src/cli.ts';
+import { render } from '../src/render.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const GATE = join(HERE, '..');
@@ -290,6 +292,10 @@ test('remote: log gives a request\'s failing items by job, with their errors and
   try {
     const a = await remote.submit(request('checkpoint', [demand('listed'), demand('known', { items: ['bad1', 'bad2', ...Array.from({ length: 18 }, (_, i) => `i${i + 1}`)], itemize: false })]));
     await remote.report(a.id);
+    // status's text agrees with the verdict: the allowed failures are known failures, not `fail` (CTK-033 C3)
+    const text = render(remote.sched.view(a.id), { allowed: allowedOf(judgeRequest(remote.records(a.id), SUITES).demands, false) }).join('\n');
+    assert.doesNotMatch(text, /: fail/);
+    assert.match(text, /known @x64: 2 known failures \(allowed; 18 passed, at least 18 required\)/);
     const parts = await remote.logOf(a.id);
     assert.deepEqual(parts.map(p => [p.suite, p.host, p.items.map(i => `${i.item} ${i.outcome}`)]), [['known', 'here', ['bad1 fail', 'bad2 fail']]]);
     const [p] = parts;

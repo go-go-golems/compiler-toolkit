@@ -55,6 +55,7 @@ import { planTree } from './plan.ts';
 import type { TreePlanOptions } from './plan.ts';
 import type { DemandRecords, LogPart } from './remote.ts';
 import { render } from './render.ts';
+import type { Allowed } from './render.ts';
 import type { Arch, LedgerLine, RequestSpec, RequestView } from './types.ts';
 import { judgeRequest, renderVerdict } from './verdict.ts';
 import type { DemandVerdict } from './verdict.ts';
@@ -89,11 +90,12 @@ export async function main(argv: string[]): Promise<number> {
       case 'status': {
         const views = ids.length ? await Promise.all(ids.map(id => c.status(id))) : await c.requests();
         for (const v of views) {
-          const lines = render(v);
+          const recs = (await c.records(v.id)) ?? [];
+          const judged = judgeRequest(recs, suites, rootsOf(config));
+          const lines = render(v, { allowed: allowedOf(judged.demands, v.state === 'active') });
           // the scheduler's verdict is per item; an ended request's verdict is the configuration's suites', as wait
           // prints it (known failures pass by their counts)
           if (v.state !== 'active') {
-            const judged = judgeRequest((await c.records(v.id)) ?? [], suites, rootsOf(config));
             const word = v.state === 'done' && judged.ok ? 'PASS' : 'FAIL';
             if (!lines[0]!.startsWith(word)) {
               lines[0] = lines[0]!.replace(/^\S+/, word);
@@ -429,6 +431,25 @@ export async function waitFor(c: Client, ids: string[], config: Pick<Config, 'su
   }
   if (o.json) writeFileSync(o.json, `${JSON.stringify(dump, null, 1)}\n`);
   return ok ? 0 : 1;
+}
+
+/** the demands whose suites allow failures, for `status` (render.ts Allowed): once judged to pass, the line that stands
+ * for their failures (`N known failures (allowed; P passed, at least M required)`); while the request runs, null (its
+ * failures are marked allowed). A demand judged to fail is left out: its failures are failures (CTK-033 C3) */
+export function allowedOf(judged: DemandVerdict[], active: boolean): Allowed {
+  const out: Allowed = new Map();
+  for (const x of judged) {
+    if (!x.suite?.failuresAllowed) continue;
+    const key = `${x.d.family}|${x.d.variant}|${x.d.arch}`;
+    if (active) out.set(key, null);
+    else if (x.ok) {
+      const failed = x.records.reduce((n, r) => n + r.failed, 0);
+      const passed = x.records.reduce((n, r) => n + r.passed, 0);
+      const min = Object.values(x.suite.expect).reduce((n, e) => n + (typeof e.min === 'number' ? e.min : (e.min[x.d.arch as Arch] ?? 0)), 0);
+      out.set(key, `${failed} known failures (allowed; ${passed} passed, at least ${min} required)`);
+    }
+  }
+  return out;
 }
 
 /** the order the ledger lists what did not pass: failures, then what could not run, then what has no outcome yet */

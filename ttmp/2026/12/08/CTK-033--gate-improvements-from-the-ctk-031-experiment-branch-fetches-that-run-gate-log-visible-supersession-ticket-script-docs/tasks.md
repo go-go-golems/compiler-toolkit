@@ -8,7 +8,7 @@
 - [x] 5. R1: AGENTS.md:76-77 example to 95-name.ts; 90-events.ts header line; interim 02-data.ts note until B1 (§7.1) <!-- t:5pl1 -->
 - [x] 6. B2: JobEnd kind 'setup' for a failing fetch: demand error, no retry, no drain streak; fetch contract in config-api §8.5 (§4.2) <!-- t:njjs -->
 - [x] 7. B3: records return the submitted suite; wait/status/ledger judge by it; wait --as-configured (§4.3) <!-- t:f00a -->
-- [ ] 8. C3: status marks allowed failures as known failures; explain on an ended request points at status (§5.3) <!-- t:w9op -->
+- [x] 8. C3: status marks allowed failures as known failures; explain on an ended request points at status (§5.3) <!-- t:w9op -->
 - [ ] 9. C4: --also SUITE adds suites to the event's plan without filtering; refused at pr/integrate (§5.4) <!-- t:3zca -->
 - [ ] 10. C5: wait/status/explain/ledger/cancel/hosts/log reject unknown options with exit 2 (§5.5) <!-- t:w4gg -->
 - [ ] 11. C6: no record names the key and the keys the records have (§5.6) <!-- t:samp -->

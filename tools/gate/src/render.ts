@@ -1,11 +1,18 @@
 // render.ts — a request's report as text an agent can read at a glance: a verdict line, what ran and what did not
 // have to, and the failures grouped by cause with a few items each. Bounded: a thousand failing items are one line.
+// One vocabulary with the verdict (CTK-033 C3): a demand whose suite allows failures (`failuresAllowed`) and passes
+// its minimums is one line of known failures, never `fail`; while its request runs, its failures are marked allowed.
 
 import type { Failure, RequestView } from './types.ts';
 
 const seconds = (ms: number): string => (ms < 10_000 ? `${(ms / 1000).toFixed(1)} s` : ms < 90_000 ? `${Math.round(ms / 1000)} s` : `${(ms / 60_000).toFixed(1)} min`);
 
-export function render(v: RequestView, o: { causes?: number; itemsPerCause?: number } = {}): string[] {
+/** a demand whose suite allows failures, by `family|variant|arch`: the line that stands for its failures once it is
+ * judged to pass (`N known failures (allowed; …)`), or null while it may still pass or fail (its failures are marked
+ * `(allowed)`). A demand judged to fail is not here: its failures print as failures */
+export type Allowed = Map<string, string | null>;
+
+export function render(v: RequestView, o: { causes?: number; itemsPerCause?: number; allowed?: Allowed } = {}): string[] {
   const causes = o.causes ?? 6;
   const per = o.itemsPerCause ?? 4;
   const out: string[] = [];
@@ -20,13 +27,21 @@ export function render(v: RequestView, o: { causes?: number; itemsPerCause?: num
   out.push(`  ${parts.join(', ')}${v.savedMs > 1000 ? `; about ${seconds(v.savedMs)} of job time not spent` : ''}`);
   // one line per cause: the same check, outcome and reason
   const groups = new Map<string, Failure[]>();
+  const known = new Set<string>();
   for (const f of v.failures) {
-    const k = `${f.family}${f.variant ? ` ${f.variant}` : ''} @${f.arch}: ${f.outcome}${f.note ? ` (${f.note})` : ''}`;
+    const demand = `${f.family}|${f.variant}|${f.arch}`;
+    const allowed = o.allowed?.get(demand);
+    if (allowed) {
+      known.add(`${f.family}${f.variant ? ` ${f.variant}` : ''} @${f.arch}: ${allowed}`);
+      continue;
+    }
+    const k = `${f.family}${f.variant ? ` ${f.variant}` : ''} @${f.arch}: ${f.outcome}${allowed === null ? ' (allowed)' : ''}${f.note ? ` (${f.note})` : ''}`;
     groups.set(k, [...(groups.get(k) ?? []), f]);
   }
   const sorted = [...groups].sort((a, b) => rank(a[1][0]!) - rank(b[1][0]!) || a[1].length - b[1].length);
   for (const [k, fs] of sorted.slice(0, causes)) out.push(`  ${k}: ${fs.slice(0, per).map(f => f.item).join(', ')}${fs.length > per ? `, and ${fs.length - per} more` : ''}`);
   if (sorted.length > causes) out.push(`  … and ${sorted.length - causes} more causes`);
+  for (const k of known) out.push(`  ${k}`);
   return out;
 }
 

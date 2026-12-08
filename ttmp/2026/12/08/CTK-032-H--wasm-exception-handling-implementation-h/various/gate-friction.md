@@ -13,3 +13,10 @@
 - **What I expected:** the decode model additions to typecheck locally before the gate completed.
 - **Cost:** several minutes to identify all consumers; gate request `r1138` is independently running. Fixing the model consumers next.
 - **Severity:** slowed
+
+## 2026-12-08 Git worktree metadata needs elevated writes
+- **Command:** `git add ttmp/2026/12/08/CTK-032-H--wasm-exception-handling-implementation-h/log/01-diary.md && git commit -m "docs: record CTK-032-H recovery and commits"`
+- **What happened:** `fatal: Unable to create '/home/manuel/code/wesen/go-go-golems/compiler-toolkit/.git/worktrees/eh-h/index.lock': Read-only file system`.
+- **What I expected:** Git to write its index and lock in the worktree's linked metadata.
+- **Cost:** required elevated Git commands; a prior alternate-index workaround created a malformed commit, repaired by follow-up commits.
+- **Severity:** slowed

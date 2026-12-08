@@ -1,4 +1,4 @@
-// records.ts — what runners write and what the gate keeps (README.md, "Records" and "Items").
+// records.ts — what runners write and what the gate keeps (docs/user-guide.md §3).
 //
 // A runner (the spec runner, the corpus runners, wasi-libc's tests, tools/bench check, the real-world harness, npm test
 // through reporter.ts) appends one line per finished item to the file the gate names in GATED_RESULTS: schema

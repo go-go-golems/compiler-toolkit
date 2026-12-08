@@ -116,7 +116,7 @@ A suite is one command the gate runs on a tree: its argv, how it reports, where 
 | `failuresAllowed` | `string` |  | why the records' failures are allowed (a corpus has programs ctk-c refuses): then `min` is the gate |
 | `tiers` | `Tier[]` | yes |  |
 | `memoryHeavy` | `string` |  | why it uses much memory: gated admits no such job on a host while a timed run holds it (CTK-029 design §6.4) |
-| `optIn` | `boolean` |  | only when named (`--with NAME` or the suite's name): too slow for every full run |
+| `optIn` | `boolean` |  | only when named: its exact name in `--suites` (the planner takes it then; `--engines` does not): too slow for every full run |
 | `engine` | `string` |  | the engine it runs programs on (`interp`, `native`, `rv32emu`): the interpreter's and the RV32 emulator's run only when asked for (`--engines`, or the suite's exact name in `--suites`); native only by default (`g.onRequest`) |
 <!-- /fields:suite -->
 
@@ -136,7 +136,10 @@ A suite is one command the gate runs on a tree: its argv, how it reports, where 
 - **`env`** is added to the job's environment.
 - **Placeholders in `argv` and `list`:** `{work}` (a fresh directory of the job's own), `{thirdParty}` (the host's
   third-party directory, `$CTK_THIRD_PARTY`), `{jobs}` (the suite's `jobs`).
-- **`engine` and `optIn`.** See the note at the end of this section before relying on either.
+- **`engine` and `optIn`: asking for a suite that runs only on request.** A suite on an engine listed in
+  `g.onRequest` runs with `--engines ENGINE`, or when `--suites` names it exactly. An `optIn` suite runs only when
+  `--suites` names it exactly (with or without an `engine`). A prefix or a glob in `--suites` never asks for one: it
+  only filters the plan. `plan` says how to ask for what it left out.
 
 **Defaults:** `prefix` is the name; `list` absent makes the suite one item, run whole; `inputs` absent means all of
 each workspace in `workspaces` and the defaults of §4; `inputs.tools` absent means `['node']`.
@@ -193,11 +196,6 @@ export default (g: GateConfig) => {
 };
 ```
 
-> **Note: `optIn`, and on-request suites by name.** The planner admits an on-request suite only when `--engines`
-> names its `engine` (`src/plan.ts`). A suite with `optIn: true` and no `engine` therefore cannot be planned at all.
-> The doc comments above mention `--with NAME` and "the suite's exact name in `--suites`": neither selects a suite
-> today (`--with` is refused as an unknown argument, and `--suites` filters what the planner already chose). Give a
-> slow suite an `engine` listed in `g.onRequest` instead.
 
 ## 4. `inputs`: what a suite reads
 
@@ -341,7 +339,8 @@ does not declare is refused when planned. `g.event.replace`, `.remove` and `.get
   Markdown files changed); `reached` takes suites that read a changed file; `rest` takes suites the change does not
   reach.
 - `strength`: `required` work is never cut; `recommended` work is cut to fit `budgetMin`.
-- `why`: the reason, for whoever reads the table. (`plan` does not print it today.)
+- `why`: the reason, for whoever reads the table. `plan` prints it above the demands it chose (`why: …`), and each
+  demand carries it in `--json`.
 
 For each suite, the planner uses the **first** row whose patterns match it and whose condition holds. A type-check
 (`typecheck/<ws>`) is dropped where that workspace's tests (`test/<ws>`) run, because they type-check first.
@@ -401,7 +400,10 @@ inputs, needs, engine) and add their own.
 <!-- /fields:campaign -->
 
 An event's `campaigns` decides when a campaign runs: at `once` (this repository's `pr`), each campaign whose
-`workspaces` the change reaches is planned as a `campaign` request of its own, with `campaignItems` items. Without
+`workspaces` the change reaches is planned as a `campaign` request of its own, with `campaignItems` items. With
+`argv`, each job runs that command in the tree's root (enforced, in a copy of the campaign's declared inputs, as a
+suite's job) on at most `maxItems` items, by the job contract: `GATED_ITEMS`
+names its items, and it appends one `ctk-records/2` line per item to `GATED_RESULTS` (user guide §3.1). Without
 `argv`, the client prints `csmith: no runner in the configuration (g.campaign's argv), not submitted`.
 
 ```ts

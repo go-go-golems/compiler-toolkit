@@ -13,7 +13,7 @@ import { EVENTS } from '../types.ts';
 import type { Event, EventPolicy } from '../types.ts';
 import { catalogue, CONFIG, REPO, SUITES } from './repo.ts';
 import { fingerprinter, treeOf } from '../src/inputs.ts';
-import { changeOf, defaultFamilies, plan, planTree } from '../src/plan.ts';
+import { changeOf, defaultFamilies, plan, planTree, render } from '../src/plan.ts';
 import type { Change } from '../src/plan.ts';
 import { Scheduler } from '../src/scheduler.ts';
 import type { HostSpec, RequestSpec } from '../src/types.ts';
@@ -59,6 +59,39 @@ test('slow engines only with --engines', () => {
   const interp = slow(planFor('pr', EVERYTHING, { engines: ['interp'] }));
   assert.ok(interp.length > 0 && interp.every(x => x.family.engine === 'interp'));
   assert.ok(slow(planFor('sweep', EVERYTHING, { engines: ['rv32emu'] })).some(x => x.family.name === 'spec/rv32-emu'));
+});
+
+test('--suites: a suite on request named exactly is taken; a prefix or a glob only filters', () => {
+  const c = changeFor(['apps/c/src/x.ts']);
+  const torture = (suites: string[], event: Event = 'checkpoint') => suitesOf(planFor(event, c, { suites })).filter(n => n.startsWith('corpus/torture/'));
+  // the reviewer's case (PR #28): the interpreter's torture run, by its name, at pr and at checkpoint
+  for (const event of ['pr', 'checkpoint'] as const) assert.deepEqual(suitesOf(planFor(event, c, { suites: ['corpus/torture/interp'] })), ['corpus/torture/interp'], event);
+  assert.deepEqual(torture(['corpus/torture']), ['corpus/torture/native']);
+  assert.deepEqual(torture(['corpus/torture/*']), ['corpus/torture/native']);
+  assert.deepEqual(torture(['corpus/torture/interp', 'corpus/torture/rv32emu']), ['corpus/torture/interp', 'corpus/torture/rv32emu']);
+  // a name the event's table does not take stays out, and the plan says why
+  const t = planFor('test', c, { suites: ['corpus/torture/interp'] });
+  assert.deepEqual(suitesOf(t), []);
+  assert.ok(t.notes.some(n => n.includes('corpus/torture/interp: named in --suites, but test does not take it')), t.notes.join('\n'));
+  // the hint names engines, not the last part of the suites' names (spec/rv32, spec/rt-interp, …)
+  const hint = render(planFor('pr', EVERYTHING), POLICY).filter(l => l.includes('left out'));
+  assert.deepEqual(hint, [`  left out for their engine (--engines interp,rv32emu): ${planFor('pr', EVERYTHING).onRequest.length} suites`]);
+  // what --suites filters out is not counted as left out for its engine
+  assert.deepEqual(planFor('checkpoint', c, { suites: ['corpus/torture'] }).onRequest.sort(), ['corpus/torture/interp', 'corpus/torture/rv32emu']);
+});
+
+test('each demand says why the planner chose it, in the JSON and in the table', () => {
+  const p = planFor('checkpoint', changeFor(['apps/c/src/x.ts']));
+  const why = (suite: string) => p.requests[0]!.demands.find(d => d.suite === suite)?.why;
+  const rows = POLICY.checkpoint.take;
+  assert.equal(why('test/apps/c'), rows.find(t => t.suites.includes('test/*') && t.when === 'own')!.why);
+  assert.equal(why('corpus/torture/native'), rows.find(t => t.suites.includes('corpus/*'))!.why);
+  const text = render(p, POLICY);
+  for (const d of p.requests[0]!.demands) assert.ok(text.includes(`    why: ${d.why}`), d.suite);
+  // once per run of demands with the same reason
+  assert.equal(text.filter(l => l.startsWith('    why: ')).length, new Set(p.requests[0]!.demands.map(d => d.why)).size);
+  const pr = planFor('pr', changeFor(['apps/c/src/x.ts']));
+  assert.match(pr.requests.find(r => r.event === 'campaign')!.demands[0]!.why!, /^a campaign the change reaches \(apps\/c\), once at pr$/);
 });
 
 test('Csmith once, at pr, on the final tree; none extra at integrate when every part ran its campaign', () => {
@@ -131,7 +164,7 @@ const EXPECTED: Record<string, { test: string; checkpoint: string }> = {
     test: 'bench t:apps/c tc:apps/workbench tc:tools/bench',
     checkpoint: 'bench corpus/c-testsuite/native corpus/torture/native libc-test/native realworld/doom/native realworld/lua/native realworld/sqlite/native realworld/zstd/native t:apps/c t:apps/workbench t:tools/bench',
   },
-  // zstd's manifest changed: the gate's and gated's tests read the manifests (suites.ts); apps/wasm's changes are tests,
+  // zstd's manifest changed: the gate's and gated's tests read the manifests (.gate.d/); apps/wasm's changes are tests,
   // which the spec runner does not read (declared inputs): no spec/native-checked
   '#27': {
     test: 'bench spec/native t:apps/c t:apps/wasm t:packages/backend t:packages/mid tc:apps/workbench tc:tools/bench',

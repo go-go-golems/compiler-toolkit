@@ -192,6 +192,7 @@ config: .gate.d/ 01-hosts.ts, 10-suites.ts, 90-events.ts
 plan test on tree 70c26392e694 against main: what the change reaches
   changed: a
   request 1: test worktree: 2 demands, 2 items, about 0 core-minutes
+    why: reached
     required    test/a                                  x64        1 item        3 s on 1  350953ffaea0ffbd?
     required    test/b                                  x64        1 item        3 s on 1  459f75535fa00684?
 ```
@@ -204,11 +205,14 @@ config: .gate.d/ 01-hosts.ts, 10-suites.ts, 90-events.ts
 plan pr on tree 70c26392e694 against main: everything
   changed: b
   request 1: pr worktree: 2 demands, 2 items, about 0 core-minutes
+    why: the rest
     recommended test/a                                  x64        1 item        3 s on 1  350953ffaea0ffbd?
+    why: reached
     required    test/b                                  x64        1 item        3 s on 1  459f75535fa00684?
 ```
 
-The last column is each demand's fingerprint. It ends in `?` because `plan` does not know the hosts' tool versions
+Each `why:` line is the reason of the event's row that chose the demands under it (the toy's rows say `reached` and
+`the rest`). The last column is each demand's fingerprint. It ends in `?` because `plan` does not know the hosts' tool versions
 (§6). Each suite shows one item: its real items are listed when the request runs.
 
 ### 2.5 Running it: `test --here`
@@ -369,7 +373,7 @@ Two rules hold for every row:
   refuses a plan that would take every suite of such an event (`gate: policy: test selects every suite, which only pr
   and above may (.gate.d/, the event table)`), and the configuration refuses a row that would always do so.
 - **The slow engines only on request.** Suites on the interpreter and the RV32 emulator run only with `--engines
-  interp,rv32emu` (`g.onRequest` in `.gate.d/60-inputs.ts`).
+  interp,rv32emu`, or when `--suites` names one exactly (`g.onRequest` in `.gate.d/60-inputs.ts`).
 
 ### 4.4 What the planner chooses, for real changes
 
@@ -380,6 +384,7 @@ $ npm run -s gate -- plan test --changed packages/mid/test/opt.test.ts
 plan test on tree 77a9965f1112 against origin/main: the checks of the workspaces it changed, …
   changed: packages/mid
   request 1: test worktree: 1 demands, 1 items, about 1 core-minutes
+    why: the tests of the workspaces it changed, checks off and on
     required    test/packages/mid                       x64        1 item       18 s on 2  f184858c6232cbf0?
 ```
 
@@ -393,16 +398,20 @@ $ npm run -s gate -- plan checkpoint --changed packages/backend/src/x64/emit.ts
 plan checkpoint on tree 77a9965f1112 against origin/main: everything in test, the tests of the workspaces it reaches, …
   changed: packages/backend
   request 1: checkpoint worktree: 14 demands, 14 items, about 61 core-minutes
+    why: the tests of the workspaces it changed, checks off and on
     required    test/packages/backend                   x64        1 item       18 s on 2  69e24e3313fa312e?
+    why: the tests of the workspaces that depend on it: minutes, and otherwise `pr` is the first to see a dependent's unit test break
     required    test/apps/c                             x64        1 item    3.0 min on 4  053346670d54042e?
     required    test/apps/wasm                          x64        1 item    1.0 min on 4  97304f80846dda08?
     required    test/apps/wasm                          arm64      1 item    1.0 min on 4  9d92728958348d6f?
     required    test/apps/workbench                     x64        1 item    6.0 min on 2  ea831ec2869fb41c?
     required    test/tools/bench                        x64        1 item       18 s on 2  4e5f7b13bfadef6e?
+    why: for a compiler change: the spec suites natively and the benchmarks' checksums
     required    spec/native                             x64        1 item       36 s on 2  1b701b1b90846e6a?
     required    spec/native                             arm64      1 item       36 s on 2  101b58830dc421a3?
     required    bench                                   x64        1 item    1.6 min on 2  efc638a0eee82a11?
     required    bench                                   arm64      1 item    1.6 min on 2  bc756cc76df496c7?
+    why: the representative real-world programs, natively, not round-tripped
     required    realworld/doom engine=native            x64        1 item    1.0 min on 2  0d7f7765789dea45?
     required    realworld/lua engine=native             x64        1 item       36 s on 2  5b393dce32e2a452?
     required    realworld/sqlite engine=native          x64        1 item    1.0 min on 2  d2f2c2b5d1a865e2?
@@ -417,8 +426,10 @@ because the row for them is `own`:
 $ npm run -s gate -- plan checkpoint --changed apps/c/src/sema/decl.ts
   changed: apps/c
   request 1: checkpoint worktree: 12 demands, 12 items, about 64 core-minutes
+    why: the tests of the workspaces it changed, checks off and on
     required    test/apps/c                             x64        1 item    3.0 min on 4  053346670d54042e?
     …
+    why: the conformance corpora of a changed front end (apps/c: c-testsuite, torture, libc-test; apps/wasm: the spec suite checked)
     required    corpus/c-testsuite engine=native        x64        1 item       48 s on 2  511238c8a2128c33?
     required    corpus/torture engine=native            x64        1 item    2.6 min on 4  e97dc9be1b1f1bb9?
     required    libc-test engine=native                 x64        1 item    2.0 min on 1  1d5949058320d197?
@@ -432,11 +443,14 @@ Csmith campaign request:
 $ npm run -s gate -- plan pr --changed apps/c/src/sema/decl.ts
   changed: apps/c
   request 1: pr worktree: 54 demands, 54 items, about 199 core-minutes; recommended work within 30.0 min
+    why: the others, as far as the budget goes (their inputs did not change)
     recommended test/packages/toolkit                   x64        1 item       18 s on 2  eef61a9feeb75f0a?
     …
+    why: every suite the change reaches
     required    test/apps/c                             x64        1 item    3.0 min on 4  053346670d54042e?
     …
   request 2: campaign worktree/csmith: 1 demands, 440 items, about 13 core-minutes
+    why: a campaign the change reaches (apps/c), once at pr
     required    csmith engine=native                    x64      440 items   6.7 min on 2  9c5ff7cae50e0d20?
 ```
 
@@ -511,7 +525,8 @@ $ node vendor/gate/bin/gate.ts test --here --base main
 …
 FAIL  test work (r1) on tree de08628c842f41dc after 0:00: 6 items, 6 run, 0 shared, 0 already proven
 FAIL  test/a @x64                          here      suite 0 (3 failed)
-      test/a on here: exited 1; log here:gated/jobs/j2/log
+      test/a on here: read outside its inputs: b/src/answer.txt (declare them in the suite's inputs in .gate.d/, the file `npm run gate -- config` names; docs/user-guide.md §5.3)
+      test/a on here: exited 1; log here:/tmp/gate-guide/toy-host/gated/jobs/d41d4a-j2/log
       test/a/k on here: no record (expected at least 3 passed)
       test/a/suite on here: 3 failed (0 passed; no expectation)
 pass  test/b @x64                          here      k 3
@@ -520,8 +535,8 @@ ledger: 6 required items: 3 passed, 0 known failures (suites that allow them), 3
   …
 ```
 
-The text verdict does not say why. The reason is on the last line of the job's log, and in the run's JSON (`--json
-FILE`), as each item's failure and the job's `outside` list:
+The verdict names the files read outside. They are also on the last line of the job's log, and in the run's JSON
+(`--json FILE`), as each item's failure and the job's `outside` list:
 
 ```
 #gate read outside its inputs: b/src/answer.txt
@@ -538,8 +553,8 @@ FILE`), as each item's failure and the job's `outside` list:
 
 Two things to know about this output:
 
-- **Find the log under the host's root, not where the verdict says.** The verdict names `here:gated/jobs/j2/log`; the
-  job's directory is `<root>/gated/jobs/<server id>-j2/` (here `/tmp/gate-guide/toy-host/gated/jobs/d41d4a-j2/log`).
+- **The log is where the verdict says:** `HOST:<the host's root>/gated/jobs/<server id>-<job>/log`, on that host (here
+  `/tmp/gate-guide/toy-host/gated/jobs/d41d4a-j2/log`).
 - **The runner itself may fail first.** The undeclared file is not in the job's copy, so here the runner crashed with
   `ENOENT … open '…/enforce/b/src/answer.txt'` and the job exited 1. A runner that copes with a missing file (an
   `existsSync` check) exits 0, and the job fails on the trace alone.
@@ -569,6 +584,7 @@ The declaration also changes selection: a change to `b/src/answer.txt` now reach
 ```
 $ node vendor/gate/bin/gate.ts plan test --base main --changed b/src/answer.txt
   request 1: test worktree: 2 demands, 2 items, about 0 core-minutes
+    why: reached
     required    test/a                                  x64        1 item        3 s on 1  a20a01c46c26974e?
     required    test/b                                  x64        1 item        3 s on 1  1cb0b933dc64684e?
 ```
@@ -617,8 +633,10 @@ It is 16 hex digits. **A trailing `?`** means a part is unknown: data without a 
 
 ### 6.2 Evidence and reuse
 
-When an item passes in an enforced job, the server records it as evidence for its demand's key: family, variant,
-architecture and fingerprint. A later request whose demand has the same key takes the item from evidence, counted as
+When an item passes in an enforced job (a suite's or a campaign runner's, with nothing read outside), the server
+records it as evidence for its demand's key: family, variant, architecture and fingerprint. A job that did not run
+enforced (a timed run, a host without `strace`) proves nothing for other requests; a suite that declares
+`inputs.unenforced` does, since its fingerprint covers the whole tree. A later request whose demand has the same key takes the item from evidence, counted as
 `already proven`. Work that is running for another request with the same key is attached to, counted as `shared`.
 
 Two trees that differ only in files a suite does not read have the same fingerprint for that suite, so they share its
@@ -810,6 +828,7 @@ config: .gate.d/ 01-hosts.ts, 10-suites.ts, 50-slow-b.local.ts -> ttmp/T-1/gate/
 plan test on tree 02322d780e1d against main: what the change reaches
   changed: none; outside the workspaces ttmp/T-1/gate/50-slow-b.ts
   request 1: test worktree: 1 demands, 1 items, about 0 core-minutes
+    why: reached
     required    test/b                                  x64        1 item        3 s on 1  f614ec7d266a589f?
 ```
 
@@ -853,7 +872,7 @@ pass  test/packages/mid @x64               laptop    checks-off 63, checks-on 63
 ```
 
 Jobs run enforced when `strace` works on the machine; otherwise they run in the worktree and the `here:` line says `no
-strace here: jobs run in the worktree, not enforced`. `--here` needs a git worktree, because a tree is identified by
+strace here: jobs run in the worktree, not enforced`, and their passes are not evidence (§6.2). `--here` needs a git worktree, because a tree is identified by
 its hash.
 
 This repository's CI (`.github/workflows/test.yml`) runs `npm test` in every workspace and does not call the gate.
@@ -862,9 +881,9 @@ This repository's CI (`.github/workflows/test.yml`) runs `npm test` in every wor
 
 Each entry is a failure that happened, with what it looked like.
 
-**A job fails with "exited 1" and no reason.** It may be a read outside its inputs (§5.3). Look at the last line of the
-job's log, under `<host root>/gated/jobs/<server id>-<job>/log` (the path in the verdict lacks the server id), or run
-with `--json FILE` and read the demand's `detail.failing` and `jobs[].outside`.
+**A job fails with "exited 1" and no reason.** Look at the end of the job's log, at the path the verdict names
+(`HOST:<host root>/gated/jobs/<server id>-<job>/log`), or run with `--json FILE` and read the demand's
+`detail.failing`. A read outside its inputs is named in the verdict itself (§5.3).
 
 **`read outside its inputs: <files>`.** A suite read a file it does not declare. Declare it (§5.3's table) and rerun
 that suite alone (`--suites NAME`). Do not mark the suite `unenforced` to make the message go away.
@@ -881,20 +900,20 @@ toy repository sets it).
 commands (`hosts`, `status`, `wait`, a submission without `--here`) need `g.server`, even with `CTK_GATED_SOCKET` set.
 Use `--here`, or declare a server.
 
-**`nothing to submit`.** The plan is empty after `--suites` filtered it, or the change reaches nothing. `--suites`
-only keeps suites the plan chose; it cannot add one. An on-request suite needs `--engines` with its engine:
+**`nothing to submit`.** The plan is empty after `--suites` filtered it, or the change reaches nothing. A pattern in
+`--suites` (a prefix, a glob) only keeps suites the plan chose; a name without `*` also asks for a suite that runs only
+on request (a slow engine's, an `optIn` one), as `--engines` asks for an engine's:
 
 ```
-$ npm run -s gate -- pr --dry-run --changed apps/wasm/src/spec/main.ts --suites spec/interp
-nothing to submit
-$ npm run -s gate -- pr --dry-run --changed apps/wasm/src/spec/main.ts --engines interp --suites spec/interp
-pr ctk-029/gated for gated-a on tree 74a077a98f85ed72 (HEAD 3c5034f + changes): 1 demands, 1 items before listing
-  required    spec/interp                         x64
+$ npm run -s gate -- pr --dry-run --changed apps/c/src/index.ts --suites corpus/torture/interp
+pr ctk-029/review for gated-review on tree e9f128a4485af09c (HEAD e9157d1 + changes): 1 demands, 1 items before listing
+  required    corpus/torture/interp               x64
 would upload the tree to uu and submit 1 request(s) to the server on uu
 ```
 
-A suite marked `optIn: true` without an `engine` cannot be selected by any flag today (`config-api.md`, §3); the hint
-`left out for their engine (--engines …)` then names the suite's last segment, which is not an engine.
+A name the event's table does not take for the change still stays out, and the plan says so (at `test`, which takes
+no corpus: `corpus/torture/interp: named in --suites, but test does not take it for this change (the event table)`).
+`plan` lists what it left out and how to ask for it (`--engines interp,rv32emu`, or by exact name).
 
 **A suite passes alone but fails its minimum in a gated job.** Count the tests that skip inside a gated job. In PR #28
 the gate's own tests counted 137 there, not 139: three tests skip in a job (the enforced test, because `strace` does not

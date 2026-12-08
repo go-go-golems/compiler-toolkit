@@ -1,4 +1,4 @@
-// verdict.ts — a job's records against its suite's expectations (README.md, "Verdicts"):
+// verdict.ts — a job's records against its suite's expectations (docs/user-guide.md §3.3):
 //   - a job that exits non-zero, is killed, times out or could not start fails;
 //   - a job that wrote no records fails (it crashed, or its data was missing), whatever its exit status;
 //   - an expected key with no record fails;
@@ -34,7 +34,7 @@ export function judge(suite: Suite, host: string, arch: Arch, j: JobResult): { r
   if (suite.report === 'exit') raw = j.exit === 0 ? [{ key: 'ok', passed: 1, failed: 0, skipped: 0 }] : j.exit === null && !j.timedOut && !j.signal ? null : [{ key: 'ok', passed: 0, failed: 1, skipped: 0 }];
   const end = describeEnd(j);
   if (j.outside?.length)
-    v(`${suite.name}#inputs`, false, `${suite.name} on ${host}: read outside its inputs: ${j.outside.slice(0, 8).join(', ')}${j.outside.length > 8 ? `, and ${j.outside.length - 8} more` : ''} (declare them in suites.ts, inputs; README.md "Declared inputs")`);
+    v(`${suite.name}#inputs`, false, `${suite.name} on ${host}: read outside its inputs: ${j.outside.slice(0, 8).join(', ')}${j.outside.length > 8 ? `, and ${j.outside.length - 8} more` : ''} (declare them in the suite's inputs in .gate.d/, the file \`npm run gate -- config\` names; docs/user-guide.md §5.3)`);
   const expected = Object.entries(suite.expect)
     .filter(([, e]) => minimum(e, arch) !== null)
     .map(([k]) => k);
@@ -74,7 +74,7 @@ export function judge(suite: Suite, host: string, arch: Arch, j: JobResult): { r
     const skipped = r.skipped ? `, ${r.skipped} skipped` : '';
     if (r.passed < min) v(full, false, `${full} on ${host}: ${r.passed} passed, expected at least ${min}${r.failed ? `; ${r.failed} failed` : ''}${skipped}`);
     else if (r.failed && !suite.failuresAllowed) v(full, false, `${full} on ${host}: ${r.failed} failed (${r.passed} passed${skipped})`);
-    else v(full, true, `${full} on ${host}: ${r.passed} passed${r.failed ? `, ${r.failed} known failures` : ''}${skipped}${r.passed > min ? ` (expected ${min}: raise it in suites.ts)` : ''}`);
+    else v(full, true, `${full} on ${host}: ${r.passed} passed${r.failed ? `, ${r.failed} known failures` : ''}${skipped}${r.passed > min ? ` (expected ${min}: raise the suite's expect in .gate.d/, the file \`npm run gate -- config\` names)` : ''}`);
   }
   for (const r of merged) {
     if (r.key in suite.expect && minimum(suite.expect[r.key]!, arch) !== null) continue;

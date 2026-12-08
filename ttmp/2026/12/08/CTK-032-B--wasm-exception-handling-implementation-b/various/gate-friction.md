@@ -43,3 +43,17 @@ No gate friction encountered yet.
 - **What I expected:** the older request to complete independently.
 - **Cost:** one request superseded; its replacement `r542` ran the full 787-item plan.
 - **Severity:** slowed
+
+## 2026-12-08 Exception fixture type mismatch
+- **Command:** `npm run check && node --conditions=ctk-source --test test/exception.test.ts` from `apps/wasm`
+- **What happened:** typecheck passed, then two new tests failed with `ValidationError: type mismatch (in function 0)` during module validation. The catch_all fixture targeted an i32 label despite catch_all carrying no values; the nested fixture also had an invalid label/control-stack arrangement.
+- **What I expected:** the added fixtures to validate and exercise the dispatch paths.
+- **Cost:** one focused test run; I am revising only the fixtures before rerunning.
+- **Severity:** slowed
+
+## 2026-12-08 Repeated read-only Git index
+- **Command:** `git add apps/wasm/test/exception.test.ts ... && git diff --cached --check && git commit -m "Test nested Wasm exception dispatch"`
+- **What happened:** `fatal: Unable to create '/home/manuel/code/wesen/go-go-golems/compiler-toolkit/.git/worktrees/eh-b/index.lock': Read-only file system`.
+- **What I expected:** stage the focused tests and diary update.
+- **Cost:** one failed commit attempt; content remains in the worktree. I will retry with the approved Git metadata write path, as on the earlier ticket commits.
+- **Severity:** slowed

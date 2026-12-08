@@ -29,6 +29,34 @@ test('catches a local throw in try_table and branches with the tag payload', () 
   assert.deepEqual(instantiate(compile(module)).invoke('catch', []), [7]);
 });
 
+test('catch_all receives control for any tag and preserves the enclosing label values', () => {
+  const module = bytes(
+    [{ params: [], results: [] }, { params: ['i32'], results: [] }],
+    [{ type: 1 }],
+    [{ type: 0, locals: [], body: [
+      ins('try_table', { catches: [{ kind: 'catch_all', label: 0 }] }),
+      ins('i32.const', { value: 41 }), ins('throw', { x: 0 }), ins('end'),
+    ] }],
+    [{ name: 'catch_all', kind: 'func', index: 0 }],
+  );
+  assert.deepEqual(instantiate(compile(module)).invoke('catch_all', []), []);
+});
+
+test('a mismatched inner handler continues dispatching at the enclosing try_table', () => {
+  const module = bytes(
+    [{ params: [], results: ['i32'] }, { params: ['i32'], results: [] }],
+    [{ type: 1 }, { type: 1 }],
+    [{ type: 0, locals: [], body: [
+      ins('try_table', { bt: 'i32', catches: [{ kind: 'catch', tag: 1, label: 0 }] }),
+      ins('try_table', { catches: [{ kind: 'catch', tag: 0, label: 0 }] }),
+      ins('i32.const', { value: 73 }), ins('throw', { x: 1 }), ins('end'),
+      ins('i32.const', { value: 1 }), ins('end'),
+    ] }],
+    [{ name: 'outer', kind: 'func', index: 0 }],
+  );
+  assert.deepEqual(instantiate(compile(module)).invoke('outer', []), [73]);
+});
+
 test('catches an exception propagated across a Wasm call frame', () => {
   const module = bytes(
     [{ params: [], results: ['i32'] }, { params: [], results: ['i32'] }, { params: ['i32'], results: [] }],

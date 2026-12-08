@@ -17,6 +17,20 @@ One entry per problem, written when it happened.
   `checkpoint` with `g.event.replace`.
 - **Severity:** slowed
 
+## 03:45 A suite's inputs are enforced by tracing, and a trimmed `own` glob kills the job
+
+- **Command:** `npm run gate -- test --base 203187b76a1b` (request `r430`, item `spec/eh-interp`)
+- **What happened:** the job died with
+  `Error [ERR_MODULE_NOT_FOUND]: Cannot find module '…/enforce/apps/wasm/p4/host/serial.ts' imported from
+  …/src/spec/rv32board.ts` and `#gate read outside its inputs: apps/wasm/p4/host/serial.ts`, because I copied
+  `20-suites-wasm.ts`'s suite but shortened `inputs.own` to `['package.json', 'src/**']`. `config-api.md` §4 says
+  "`inputs` absent means all of each workspace in `workspaces` and the defaults of §4" — so the *safe* thing is to
+  leave `inputs` out, and the docs do not warn that trimming it means the enforced copy is missing files.
+- **What I expected:** a hint in §4's table that a short `own` list must still cover what the runner imports, or that
+  omitting `inputs` is the default worth copying.
+- **Cost:** one request's item (r430, ~40 s from listing to the error) and its log-reading.
+- **Severity:** slowed
+
 ## 03:40 A suite's data name must be the third-party *directory* name, or the job never runs
 
 - **Command:** `npm run gate -- test --base 203187b76a1b` (request `r394`)
@@ -27,6 +41,10 @@ One entry per problem, written when it happened.
   `data:spec` is special-cased (`remote.ts:517`), so a new name has to be spelled exactly like the directory the fetch
   extracts into.
 - **What I expected:** a fetch name is a pin name; the directory it extracts into is the fetch command's business.
-- **Cost:** one wasted item of one request (r394's `spec/eh-interp`), and a resubmission (r406). I renamed the fetch
-  and the pin to `wasm-spectest-eh-wazero-1.12.0`, the directory the extraction makes.
-- **Severity:** slowed
+- **Cost:** one wasted item of one request (r394's `spec/eh-interp`), and a resubmission (r406), which failed the same
+  way for the same reason: the probe runs at submit and nothing in my request would ever fetch a name the host does not
+  have yet, so a *new* data set can never start (r406's item, `error (no x64 host has data:…1.12.0)`). The workaround:
+  extract the EH scripts under the spec data's root as `eh/`, fetched by the existing `spec` fetch, and pin `spec` as
+  both archives' sha256s. That needs the pin naming a directory that is *already* on the hosts, which is not something
+  a suite can arrange on its own.
+- **Severity:** blocked (for a suite with data of its own; two requests)

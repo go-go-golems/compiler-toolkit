@@ -29,7 +29,9 @@ function ehSuite(name: string, engine: string, flags: string[], arch: Arch[], mi
     minutes: 0.5,
     timeout: 15,
     workspaces: ['apps/wasm'],
-    inputs: { own: ['package.json', 'src/**'], tools: engine === 'native' ? ['node', 'cc'] : ['node'] },
+    // as 20-suites-wasm.ts: the runner imports p4/host/serial.ts through src/spec/rv32board.ts even when it is not
+    // asked for the board, so it is part of the suite's inputs
+    inputs: { own: ['package.json', 'src/**', 'p4/host/**'], tools: engine === 'native' ? ['node', 'cc'] : ['node'] },
     fetch: ['spec'],
     expect: { eh: at(min) },
     tiers: ALL,

@@ -658,3 +658,58 @@ nothing else changes.
 ### Technical details
 - Refusal: `--also: pr's plan is the tracked event table; a suite main should run at pr joins it (g.join('pr', row) in
   .gate.d/), and a suite of your own runs with test --also or checkpoint --also`.
+
+## Step 12: C5, C6, C7 — options, record keys, wait
+
+Three small CLI items in one commit, as the brief allows. Server commands now check their arguments before anything is
+contacted; a missing record names the keys there are; and `status`/`explain` name `wait`.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Items C5, C6, C7, with tests and docs; one shared commit.
+**Inferred user intent:** Each message says what to do next, so an agent neither waits 18 minutes on an ignored flag
+nor polls.
+**Commit (code):** edbe205 — "gate: server commands refuse unknown options; no record names the keys; status and explain point at wait (CTK-033 C5, C6, C7)"
+
+### What I did
+- `src/cli.ts`: `SERVER_OPTIONS`, `serverArgs` (before `deployment()`); `log` parsed there by `logOptions`; the unused
+  `opt` helper removed. `verdict.ts`: the no-record message. `src/render.ts`: the `wait` line for active views.
+  `src/scheduler.ts` `explain`: the `nothing blocked` line.
+- Tests: `test/cli.test.ts` (C5 unit, C7 render), `test/toy.test.ts` (C5 end to end; C6 line added to the strace-enforced
+  toy run that the user guide's example comes from), `test/verdict.test.ts` (C6; the existing missing-record case
+  updated to the new text), `test/scheduler.test.ts` (C7 explain).
+- Docs: cli.md server-commands section (usage lines, wait-not-poll, explain's new line); user guide §7.3 "Wait, do not
+  poll" and §5.3's example line; config-api's `expect` row.
+
+### Why
+- Parsing before `deployment()` is what makes "before it connects" true even where no server is declared.
+
+### What worked
+- New tests `✔`; with `src/cli.ts src/render.ts src/scheduler.ts verdict.ts` at HEAD: `SyntaxError: … no export named
+  'serverArgs'`, `✖ explain on a request whose jobs all run …`, `✖ toy: a server command … (C5)`, both verdict cases `✖`.
+  `npm test`: `ℹ tests 175 … ℹ pass 175 ℹ fail 0`.
+
+### What didn't work
+- The toy C5 test first expected the good case to fail at the socket; it failed earlier, `gate: the configuration
+  declares no server (g.server in .gate.d/): gated has nowhere to run`. That is past argument parsing too; the
+  assertion accepts either.
+
+### What I learned
+- `log` already refused unknown options, but only after the connection was open; it now goes through the same early path.
+
+### What was tricky to build
+- N/A.
+
+### What warrants a second pair of eyes
+- A request id that begins with `-` would now be refused; ids are `rN`.
+
+### What should be done in the future
+- N/A.
+
+### Code review instructions
+- `git show edbe205 -- tools/gate/src/cli.ts tools/gate/verdict.ts`.
+
+### Technical details
+- `gate: wait: unknown option --detach (wait takes --json FILE, --as-configured; to submit without waiting, pass
+  --detach to the event)`; `spec/native-eh/tag on uu: no record with key "tag" (expected at least 6 passed); the
+  records have keys: eh`.

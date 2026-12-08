@@ -970,7 +970,7 @@ under the fetch's name, and the spec fetch's data has another name. Fixed with a
 **User prompt (verbatim):** see Step 1 ("Once at the end: `npm run gate -- test --here --base origin/main` …").
 **Assistant interpretation:** Run the final check and report what it selected and its verdict line.
 **Inferred user intent:** The branch's own gate passes on its own tree.
-**Commit (code):** see Step 18 for the fix's commit.
+**Commit (code):** d793989 — "gate: a fetch may name its data's directory; the no-data note looks there (CTK-033 B1 fix)"
 
 ### What I did
 - `plan test --base origin/main` (tree e87f5c52e7d4): 18 demands: `test/tools/gate`, 13 type-checks (every workspace,
@@ -1017,7 +1017,30 @@ under the fetch's name, and the spec fetch's data has another name. Fixed with a
 - N/A.
 
 ### Code review instructions
-- `git show <Step 18's commit> -- tools/gate/src/remote.ts .gate.d/02-data.ts tools/gate/types.ts`.
+- `git show d793989 -- tools/gate/src/remote.ts .gate.d/02-data.ts tools/gate/types.ts`.
 
 ### Technical details
 - N/A.
+
+## Step 18: The final `test --here`, on the committed tree
+
+The first run (tree e87f5c52e7d4, while I edited the worktree) ended `PASS … 404 items, 404 run` with exit 0, but its
+jobs read a worktree that changed under them, so it does not count. After committing the fix (d793989) and running
+`npm test` (`ℹ tests 186 … ℹ pass 186 ℹ fail 0`), I ran the check again and left the worktree alone.
+
+### Evidence and commits
+- `CTK_THIRD_PARTY=…/compiler-toolkit-wt/_third_party npm run -s gate -- test --here --base origin/main` (origin/main
+  1d3adfc), exit 0. Selected: `test ctk-033/gate-improve for gate-improve on tree a01842dcbbe742a7 (HEAD d793989): 16
+  demands` — `test/tools/gate`, 13 type-checks (`.gate.d/` and the root `package.json` changed: every workspace is
+  reached), `spec/native` and `bench` on x64; `--here runs x64 only: 2 demands of other architectures left out
+  (spec/native, bench)`. No fetch note this time (the spec data is found under `wasm-spectest-wazero-1.9.0`).
+- Verdict: `PASS  test ctk-033/gate-improve (r1) on tree a01842dcbbe742a7 after 2:30: 404 items, 404 run, 0 shared, 0
+  already proven`; `test/tools/gate … checks-off 181 (5 skipped)`, `spec/native @x64 … v1 18830 (430 skipped), v2 52811
+  (1112 skipped)`, `bench @x64 … 13` each.
+
+### Noteworthy decisions or failures
+- The first run's lesson: `--here` uses the worktree as the tree, so a final check must run with no edits under way.
+
+### Remaining requirements and next action
+- Task 19 (§8.1-8.3) is the user's decision; the design doc has a recommendation under each question. Report to the
+  coordinator.

@@ -206,3 +206,49 @@ new file; two of these four were "green locally, red in the gate" for that reaso
   function references (unsupported), the legacy EH instructions (the brief's optional stretch — not attempted, reason in
   design §6), the round trip through mid, and the `checkpoint` event (the session ran out; `test` was re-sent after the
   last fix).
+
+## 7. Continuation: the native backends (the design's §7, implemented)
+
+Time box: about 2 h 56 min from 06:25 UTC. Plan, in order: the native backends (brief §1 item 1's other half), then a
+`checkpoint`, then the optional legacy-instruction stretch if there is time.
+
+Done, in this order:
+
+1. **The tag in the module descriptor.** `native/runtime.h`: `CTKW_TAG = 4`, `CTKW_TRAP_NULL_EXN = 11` ("null
+   exception"), `CTKW_EXNREF = 0x69`, `ctkw_tag { uint32_t id; const ctkw_type *type; uint64_t typeid, reckey; }`,
+   `ctkw_tagdecl { uint64_t type, reckey; }`, `ctkw_module.ntags/.tags` (appended after `name`, so every other field's
+   offset is unchanged), and `ctkw_instance.tags`.
+2. **The runtime's exception state** (`native/runtime.c`): `ctkw_exn { ctkw_tag *tag; uint32_t nargs; uint64_t args[]; }`
+   and two thread-locals (`eh_building`, `eh_pending`), with `ctkw_eh_begin/arg/go/pending/take/throw_ref/tag_of/tag_id/
+   get_i32/get_i64` and the host's `ctkw_eh_has_pending`/`ctkw_eh_clear`. Exceptions are never freed (an exnref may
+   outlive the handler that took it). Instantiation allocates the tag index space (imported tags are the exporter's
+   `ctkw_tag`, so identity is kept), links a tag import by `typeid` **and** `reckey` (the rec-group key, so `tag.wast`'s
+   two `assert_unlinkable`s behave), and an exception that escapes the start function fails the instantiation.
+3. **The descriptor emitter** (`x64/module.ts`, shared by a64): import kind 4 with the type index and the rec key, a
+   `ctkw_tagdecl` table for the tag section, and the two new fields at the end of the descriptor. `abi.ts` gained
+   `recKey()` (FNV-1a 64 of `FuncType.rec`, 0 for a standalone type) and `TRAP.nullException`.
+4. **Selection** (`x64/select.ts`, `a64/select.ts`): thirteen `eh.*` ops, each a `ctkw_eh_*` `rtcall`; `GLOBAL_KIND`
+   learned `exnref: 'i64'`. Nothing else in either backend changed — no calling convention, no terminator, no register
+   allocator change, as the design predicted.
+5. **The host** (`native/host.c`): `invoke` clears the exception state, answers `exception` when one is left pending,
+   and clears it after a trap; `ctkw_export` answers tag exports (so `register` and tag imports work).
+6. **The runner** (`spec/native.ts`): `assert_exception` expects the `exception` reply; an `UnsupportedError` in the
+   `assert_malformed`/`assert_invalid` path (and in the outer catch) counts as *unsupported*, as in the interpreter's
+   runner. The interpreter got the same null-exnref trap (`throw_ref` of null traps, "null exception").
+
+Result, `cd apps/wasm && node --conditions=ctk-source --stack-size=4000 src/spec/main.ts eh --native`:
+
+```
+script                              passed  failed skipped   unsup  msg≠      ms
+tag                                      8       0       0       0     0      184
+throw                                   13       0       0       0     2     176
+throw_ref                               15       0       0       0     0     227
+try_table                               56       0       2       8     0     269
+eh: 92 passed, 0 failed, 2 skipped …, 2 refused with another message
+eh: 8 unsupported by this engine …, in 1 scripts
+```
+
+The same with `--checked` (explicit bounds checks), and the interpreter unchanged. A regression check on the modules
+every other suite uses (`--native v1 func table linking call_indirect`) still passes (359 passed, 0 failed).
+
+Commits: `… wasm: exception handling in the native backends …`.

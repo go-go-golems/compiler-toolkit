@@ -11,7 +11,7 @@
 
 #define CTKW_ABI_VERSION 1
 
-enum { CTKW_FUNC = 0, CTKW_TABLE = 1, CTKW_MEMORY = 2, CTKW_GLOBAL = 3 };
+enum { CTKW_FUNC = 0, CTKW_TABLE = 1, CTKW_MEMORY = 2, CTKW_GLOBAL = 3, CTKW_TAG = 4 };
 enum {
   CTKW_TRAP_UNREACHABLE = 1,
   CTKW_TRAP_DIV_BY_ZERO = 2,
@@ -23,15 +23,25 @@ enum {
   CTKW_TRAP_INDIRECT_TYPE = 8,
   CTKW_TRAP_STACK = 9,
   CTKW_TRAP_TABLE_OOB = 10,
+  CTKW_TRAP_NULL_EXN = 11,
 };
 /** value type codes, as in the binary format */
-enum { CTKW_I32 = 0x7f, CTKW_I64 = 0x7e, CTKW_F32 = 0x7d, CTKW_F64 = 0x7c, CTKW_V128 = 0x7b, CTKW_FUNCREF = 0x70, CTKW_EXTERNREF = 0x6f };
+enum { CTKW_I32 = 0x7f, CTKW_I64 = 0x7e, CTKW_F32 = 0x7d, CTKW_F64 = 0x7c, CTKW_V128 = 0x7b, CTKW_FUNCREF = 0x70, CTKW_EXTERNREF = 0x6f, CTKW_EXNREF = 0x69 };
 /** constant expression opcodes; CTKW_C_V128's value is the address of the constant's 16 bytes */
 enum { CTKW_C_I32 = 0x41, CTKW_C_I64 = 0x42, CTKW_C_F32 = 0x43, CTKW_C_F64 = 0x44, CTKW_C_REF_NULL = 0xd0, CTKW_C_REF_FUNC = 0xd2, CTKW_C_GLOBAL_GET = 0x23, CTKW_C_V128 = 0xfd };
 
 // ------------------------------------------------------------------ the descriptor (static data of a compiled module)
 typedef struct { uint64_t op, value; } ctkw_const;
 typedef struct { uint64_t nparams, nresults; const uint8_t *params, *results; } ctkw_type;
+/** a tag (exception handling): its type and its identity. An imported tag is the exporter's ctkw_tag. */
+typedef struct ctkw_tag {
+  uint32_t id;           /* process-wide: two exceptions' tags are the same tag iff their ids are */
+  const ctkw_type *type; /* its function type (no results): an exception's payload has nparams values */
+  uint64_t typeid;       /* ctkw_type_id of the type ... */
+  uint64_t reckey;       /* ... and the key of the rec group it came from (0: a standalone type) */
+} ctkw_tag;
+/** a defined tag: its type index and that key (the tag section of a compiled module) */
+typedef struct { uint64_t type, reckey; } ctkw_tagdecl;
 typedef struct {
   uint64_t module_len;
   const char *module;
@@ -76,6 +86,8 @@ typedef struct ctkw_module {
   void *text_start, *text_end;
   uint64_t nimport_funcs, nimport_tables, nimport_mems, nimport_globals;
   const char *name;
+  uint64_t ntags; // defined (the tag section, exception handling)
+  const ctkw_tagdecl *tags;
 } ctkw_module;
 
 // ------------------------------------------------------------------ runtime objects
@@ -124,6 +136,7 @@ typedef struct ctkw_instance {
   uint64_t **elem_refs;
   uint64_t *elem_len;
   int *data_dropped;
+  ctkw_tag **tags; // the tag index space: imported tags first
 } ctkw_instance;
 
 // ------------------------------------------------------------------ the API for hosts
@@ -154,5 +167,20 @@ void ctkw_table_fill(uint8_t *ctx, uint32_t t, uint32_t i, uint64_t r, uint32_t 
 void ctkw_table_copy(uint8_t *ctx, uint32_t dst, uint32_t src, uint32_t d, uint32_t s, uint32_t n);
 void ctkw_table_init(uint8_t *ctx, uint32_t t, uint32_t seg, uint32_t d, uint32_t s, uint32_t n);
 void ctkw_elem_drop(uint8_t *ctx, uint32_t seg);
+
+/** exception handling: an exception is a tag and a payload of values, either being built or pending (in flight) */
+void ctkw_eh_begin(uint8_t *ctx, uint32_t tag);
+void ctkw_eh_arg(uint8_t *ctx, uint32_t slot, uint64_t v);
+void ctkw_eh_go(uint8_t *ctx);
+uint32_t ctkw_eh_pending(uint8_t *ctx);
+uint64_t ctkw_eh_take(uint8_t *ctx);
+void ctkw_eh_throw_ref(uint8_t *ctx, uint64_t exn);
+uint32_t ctkw_eh_tag_of(uint8_t *ctx, uint64_t exn);
+uint32_t ctkw_eh_tag_id(uint8_t *ctx, uint32_t tag);
+uint32_t ctkw_eh_get_i32(uint8_t *ctx, uint64_t exn, uint32_t slot);
+uint64_t ctkw_eh_get_i64(uint8_t *ctx, uint64_t exn, uint32_t slot);
+/** the host's side of it: is an exception in flight, and forget it (a fresh call into compiled code starts clean) */
+uint32_t ctkw_eh_has_pending(void);
+void ctkw_eh_clear(void);
 
 #endif

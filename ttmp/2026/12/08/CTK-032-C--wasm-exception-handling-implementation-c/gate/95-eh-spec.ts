@@ -12,7 +12,7 @@ import type { Arch, GateConfig, Suite, Take } from '@go-go-golems/ctk-gate';
 import { ALL, at, NODE } from '../../../../../../.gate.d/lib.ts';
 import { EH_DATA, SPEC_DATA } from '../../../../../../apps/wasm/src/spec/data.ts';
 
-/** what the interpreter passes today: 8 + 13 + 15 + 56 of the scripts' 100 commands, 2 text-format modules skipped,
+/** what every engine passes today: 8 + 13 + 15 + 56 of the scripts' 100 commands, 2 text-format modules skipped,
  * 8 unsupported (one module of try_table.wast uses typed function references, a proposal the engine does not have) */
 const PASSED = 92;
 
@@ -43,10 +43,18 @@ export default (g: GateConfig) => {
   // provider wins on a name (config-api.md §8.2).
   g.dataPins(() => ({ spec: `${SPEC_DATA.sha256}+${EH_DATA.sha256}` }));
   g.suite(ehSuite('spec/eh-interp', 'eh', [], ['x64'], PASSED));
+  // the native engines: x86-64 on uu, AArch64 on bling (`--native` is the machine's own backend)
+  g.suite(ehSuite('spec/eh-native', 'native', ['--native', '--jobs', '{jobs}'], ['x64', 'arm64'], PASSED, 2));
+  g.suite(ehSuite('spec/eh-native-checked', 'native', ['--native', '--checked', '--jobs', '{jobs}'], ['x64', 'arm64'], PASSED, 2));
   // this is an agent's ticket file, loaded after 90-events.ts: `test` and `checkpoint` take the new suite when apps/wasm
   // changed (its workspace). The coordinator moves these lines into 90-events.ts (or 20-suites-wasm.ts's takes) when
   // the branch lands, so that the repository's own policy runs it.
-  const own: Take = { suites: ['spec/eh-interp'], when: 'own', strength: 'required', why: 'the exception-handling scripts of the changed front end' };
+  const own: Take = {
+    suites: ['spec/eh-interp', 'spec/eh-native', 'spec/eh-native-checked'],
+    when: 'own',
+    strength: 'required',
+    why: 'the exception-handling scripts of the changed front end',
+  };
   g.event.replace('test', e => ({ ...e, take: [...e.take, own] }));
   g.event.replace('checkpoint', e => ({ ...e, take: [...e.take, own] }));
   // the native engines: not implemented on this branch (the backends select no eh op yet), so the suites are declared

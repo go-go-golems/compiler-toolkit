@@ -5,7 +5,7 @@
 //
 //   instantiate <id> <path.so>          → ok | link <msg> | trap <code> <msg> | error <msg>
 //   register <id> <hexname>             → ok
-//   invoke <id> <hexfield> <bits>…      → ok <bits>… | trap <code> <msg> | error <msg>
+//   invoke <id> <hexfield> <bits>…      → ok <bits>… | trap <code> <msg> | exception | error <msg>
 //   get <id> <hexfield>                 → ok <bits> | error <msg>
 //
 // A crash of the host (a fault outside compiled code) ends the script: the commands not answered fail.
@@ -175,9 +175,18 @@ static void invoke(int id, const char *hexfield, char *rest) {
     printf("error %zu arguments for %llu parameters\n", n, (unsigned long long)f->type->nparams);
     return;
   }
+  // every invocation starts with no exception in flight, and leaves none behind: an exception that nobody caught is
+  // this call's outcome (assert_exception), not the next call's
+  ctkw_eh_clear();
   int code = ctkw_call(f, slots);
   if (code) {
+    ctkw_eh_clear();
     printf("trap %d %s\n", code, ctkw_trap_message(code));
+    return;
+  }
+  if (ctkw_eh_has_pending()) {
+    ctkw_eh_clear();
+    printf("exception\n");
     return;
   }
   printf("ok");

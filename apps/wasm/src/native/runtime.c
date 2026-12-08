@@ -37,7 +37,7 @@ static inline ctkw_instance *inst_of(uint8_t *ctx) { return (ctkw_instance *)*sl
 static const char *const MESSAGES[] = {
     "", "unreachable", "integer divide by zero", "integer overflow", "invalid conversion to integer",
     "out of bounds memory access", "undefined element", "uninitialized element", "indirect call type mismatch",
-    "call stack exhausted", "out of bounds table access",
+    "call stack exhausted", "out of bounds table access", "null exception",
 };
 const char *ctkw_trap_message(int code) {
   return code > 0 && code < (int)(sizeof MESSAGES / sizeof *MESSAGES) ? MESSAGES[code] : "trap";
@@ -122,6 +122,98 @@ int ctkw_call(ctkw_func *f, uint64_t *slots) {
   f->array(slots);
   current_jmp = saved;
   return 0;
+}
+
+// ------------------------------------------------------------------ exception handling
+//
+// An exception is a tag and a payload of n values (n = the tag type's parameter count), either being built (begin,
+// arg…, go) or pending. A throw makes it pending and jumps to a handler in the same function, or returns: a caller
+// tests ctkw_eh_pending after every call (the translator emits that test). So an exception crosses frames by returning,
+// exactly as apps/c's setjmp/longjmp does — no unwind tables and no shadow stack. The state is the thread's, so an
+// exception crosses instances (a module throws, its importer catches), and an exnref may outlive the handler that took
+// it: exceptions are never freed.
+typedef struct ctkw_exn {
+  ctkw_tag *tag;
+  uint32_t nargs;
+  uint64_t args[];
+} ctkw_exn;
+
+static uint32_t ntag_ids = 1;
+static __thread ctkw_exn *eh_building;
+static __thread ctkw_exn *eh_pending;
+
+/** a fresh tag: the id is what two tags are compared by (an import is the exporter's tag, so it keeps its id) */
+static ctkw_tag *tag_new(const ctkw_type *type, uint64_t typeid, uint64_t reckey) {
+  ctkw_tag *t = calloc(1, sizeof *t);
+  if (!t) abort();
+  t->id = ntag_ids++;
+  t->type = type;
+  t->typeid = typeid;
+  t->reckey = reckey;
+  return t;
+}
+
+void ctkw_eh_begin(uint8_t *ctx, uint32_t tag) {
+  ctkw_tag *t = inst_of(ctx)->tags[tag];
+  uint64_t n = t->type->nparams ? t->type->nparams : 1;
+  ctkw_exn *e = calloc(1, sizeof *e + n * sizeof *e->args);
+  if (!e) abort();
+  e->tag = t;
+  e->nargs = (uint32_t)t->type->nparams;
+  eh_building = e;
+}
+
+void ctkw_eh_arg(uint8_t *ctx, uint32_t slot, uint64_t v) {
+  (void)ctx;
+  if (eh_building && slot < eh_building->nargs) eh_building->args[slot] = v;
+}
+
+void ctkw_eh_go(uint8_t *ctx) {
+  (void)ctx;
+  eh_pending = eh_building;
+  eh_building = 0;
+}
+
+uint32_t ctkw_eh_pending(uint8_t *ctx) {
+  (void)ctx;
+  return eh_pending != 0;
+}
+
+uint64_t ctkw_eh_take(uint8_t *ctx) {
+  (void)ctx;
+  ctkw_exn *e = eh_pending;
+  eh_pending = 0;
+  return (uint64_t)(uintptr_t)e;
+}
+
+void ctkw_eh_throw_ref(uint8_t *ctx, uint64_t exn) {
+  (void)ctx;
+  if (!exn) ctkw_trap(CTKW_TRAP_NULL_EXN);
+  eh_pending = (ctkw_exn *)(uintptr_t)exn;
+}
+
+uint32_t ctkw_eh_tag_of(uint8_t *ctx, uint64_t exn) {
+  (void)ctx;
+  if (!exn) ctkw_trap(CTKW_TRAP_NULL_EXN);
+  return ((ctkw_exn *)(uintptr_t)exn)->tag->id;
+}
+
+uint32_t ctkw_eh_tag_id(uint8_t *ctx, uint32_t tag) { return inst_of(ctx)->tags[tag]->id; }
+
+uint32_t ctkw_eh_get_i32(uint8_t *ctx, uint64_t exn, uint32_t slot) {
+  (void)ctx;
+  return (uint32_t)((ctkw_exn *)(uintptr_t)exn)->args[slot];
+}
+
+uint64_t ctkw_eh_get_i64(uint8_t *ctx, uint64_t exn, uint32_t slot) {
+  (void)ctx;
+  return ((ctkw_exn *)(uintptr_t)exn)->args[slot];
+}
+
+uint32_t ctkw_eh_has_pending(void) { return eh_pending != 0; }
+void ctkw_eh_clear(void) {
+  eh_building = 0;
+  eh_pending = 0;
 }
 
 // ------------------------------------------------------------------ canonical types
@@ -315,9 +407,13 @@ int ctkw_instantiate(const ctkw_module *m, const ctkw_extern *imports, ctkw_inst
   in->elem_refs = calloc(m->nelems + 1, sizeof *in->elem_refs);
   in->elem_len = calloc(m->nelems + 1, sizeof *in->elem_len);
   in->data_dropped = calloc(m->ndatas + 1, sizeof *in->data_dropped);
+  uint64_t nimport_tags = 0;
+  for (uint64_t i = 0; i < m->nimports; i++)
+    if (m->imports[i].kind == CTKW_TAG) nimport_tags++;
+  in->tags = calloc(nimport_tags + m->ntags + 1, sizeof *in->tags);
 
   // imports
-  uint64_t fi = 0, ti = 0, gi = 0;
+  uint64_t fi = 0, ti = 0, gi = 0, tgi = 0;
   for (uint64_t i = 0; i < m->nimports; i++) {
     const ctkw_import *im = &m->imports[i];
     const ctkw_extern *ex = &imports[i];
@@ -356,6 +452,14 @@ int ctkw_instantiate(const ctkw_module *m, const ctkw_extern *imports, ctkw_inst
       gi++;
       break;
     }
+    case CTKW_TAG: {
+      // a tag is compared by its type: its shape and the rec group it came from (module.ts FuncType.rec)
+      ctkw_tag *t = ex->ptr;
+      if (t->typeid != ctkw_type_id(&m->types[im->a]) || t->reckey != im->c)
+        FAIL(CTKW_LINK_ERROR, "incompatible import type: tag %.*s", (int)im->name_len, im->name);
+      in->tags[tgi++] = t;
+      break;
+    }
     }
   }
   // the instance is committed from here: imported tables and memories may be written by segments
@@ -377,6 +481,10 @@ int ctkw_instantiate(const ctkw_module *m, const ctkw_extern *imports, ctkw_inst
     ti++;
   }
   for (uint64_t i = 0; i < m->ntypes; i++) *slot(ctx, m->off_typeids + 8 * i) = ctkw_type_id(&m->types[i]);
+  for (uint64_t i = 0; i < m->ntags; i++) {
+    const ctkw_tagdecl *d = &m->tags[i];
+    in->tags[tgi++] = tag_new(&m->types[d->type], ctkw_type_id(&m->types[d->type]), d->reckey);
+  }
   for (uint64_t j = 0; j < m->nfuncs; j++) {
     ctkw_func *f = (ctkw_func *)(ctx + m->off_funcobjs + sizeof(ctkw_func) * j);
     f->code = m->code[j];
@@ -459,6 +567,12 @@ int ctkw_instantiate(const ctkw_module *m, const ctkw_extern *imports, ctkw_inst
   if (m->start >= 0) {
     int code = run_start(in, (uint64_t)m->start);
     if (code) FAIL(CTKW_TRAPPED, "%s", ctkw_trap_message(code));
+    // an exception nobody caught in the start function fails the instantiation
+    if (ctkw_eh_has_pending()) {
+      uint32_t tag = ctkw_eh_tag_of(0, ctkw_eh_take(0));
+      ctkw_eh_clear();
+      FAIL(CTKW_TRAPPED, "uncaught exception (tag %u)", tag);
+    }
   }
   return CTKW_OK;
 }
@@ -481,6 +595,9 @@ int ctkw_export(ctkw_instance *in, const char *name, size_t len, ctkw_extern *ou
       break;
     case CTKW_GLOBAL:
       out->ptr = &in->globals[e->index];
+      break;
+    case CTKW_TAG:
+      out->ptr = in->tags[e->index];
       break;
     }
     return 1;

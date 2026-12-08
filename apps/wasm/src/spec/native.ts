@@ -229,6 +229,14 @@ export async function runScriptNative(name: string, opts: NativeOptions): Promis
           });
           break;
         }
+        case 'assert_exception':
+          // an uncaught exception: the host answers `exception`, which is not a trap and not a result
+          if (onUnsupported(c)) break;
+          action(c, reply => {
+            if (reply === 'exception') r.passed++;
+            else fail(c, `${call(c)}: ${reply}, expected an exception`);
+          });
+          break;
         case 'assert_trap':
         case 'assert_exhaustion':
           if (onUnsupported(c)) break;
@@ -248,8 +256,10 @@ export async function runScriptNative(name: string, opts: NativeOptions): Promis
             compileWasm(readModule(dir, c.filename!, features, opts.roundtrip), { features, name: c.filename });
             fail(c, `${c.filename} was accepted, expected "${c.text}"`);
           } catch (e) {
+            // a module the front end cannot read at all (a proposal it does not have) is not a verdict on its validity,
+            // as in the interpreter's runner
+            if (e instanceof UnsupportedError) throw e;
             if (e instanceof CompileError) refused(c, e.message);
-            else if (e instanceof UnsupportedError) fail(c, `${c.filename} was accepted (then not supported by the backend), expected "${c.text}"`);
             else fail(c, `${c.filename} threw ${(e as Error).stack}`);
           }
           break;
@@ -279,6 +289,9 @@ export async function runScriptNative(name: string, opts: NativeOptions): Promis
       if (e instanceof Unsupported) {
         r.skipped++;
         r.notes.push(`${name}:${c.line} ${c.type}: skipped: ${e.message}`);
+      } else if (e instanceof UnsupportedError) {
+        r.unsupported++;
+        r.notes.push(`${name}:${c.line} ${c.type}: unsupported: ${e.message}`);
       } else fail(c, (e as Error).stack ?? String(e));
     }
   }

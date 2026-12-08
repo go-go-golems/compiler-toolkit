@@ -7,7 +7,7 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue, Fn, Module } from '@go-go-golems/compiler-toolkit';
 import { funcTypes, importCount } from '@go-go-golems/ctk-mid';
 import type { Features, FuncType, Instr, ValType, WasmModule } from '@go-go-golems/ctk-mid';
-import { ABI_VERSION, CTX } from '../abi.ts';
+import { ABI_VERSION, CTX, recKey } from '../abi.ts';
 import type { Layout } from '../abi.ts';
 import { allocate } from '../common/regalloc.ts';
 import type { Allocation } from '../common/regalloc.ts';
@@ -379,7 +379,10 @@ export function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF
       b = BigInt(d.mem.limits.min);
       c = d.mem.limits.max === undefined ? U64_MAX : BigInt(d.mem.limits.max);
     } else if (d.kind === 'tag') {
-      throw new Error('x64: a tag import is not supported yet (no exception handling in the native backends)');
+      // a tag import: its type index in `a`, the key of the rec group it came from in `c` (abi.ts recKey)
+      kind = 4;
+      a = BigInt(d.type);
+      c = recKey(m, d.type);
     } else {
       kind = 3;
       a = BigInt(TYPE_CODE[d.global.type]);
@@ -420,6 +423,9 @@ export function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF
     const [l, p] = str(e.name);
     exportData.push(q(l), q(p), q({ func: 0, table: 1, memory: 2, global: 3, tag: 4 }[e.kind]!), q(e.index));
   }
+  // tags (exception handling): the type index of each and the key of its rec group
+  const tags = lbl('tags');
+  const tagData: string[] = [`${tags}:`, ...m.tags.flatMap(t => [q(t), q(recKey(m, t))])];
   // element segments
   const elems = lbl('elems');
   const elemData: string[] = [`${elems}:`];
@@ -489,8 +495,10 @@ export function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF
     q(importCount(m, 'memory')),
     q(importCount(m, 'global')),
     q(name),
+    q(m.tags.length),
+    q(tags),
   );
-  return [...o, ...typeData, ...importData, ...exportData, ...elemData, ...dataData, ...data, ...v128s];
+  return [...o, ...typeData, ...importData, ...exportData, ...elemData, ...dataData, ...tagData, ...data, ...v128s];
 }
 
 export type { ValType };

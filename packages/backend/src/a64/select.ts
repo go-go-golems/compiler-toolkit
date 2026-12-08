@@ -83,7 +83,7 @@ const STORE_KIND: Record<string, string> = {
   'i32.store': '32', 'i64.store': '64', 'f32.store': 'f32', 'f64.store': 'f64',
   'i32.store8': '8', 'i32.store16': '16', 'i64.store8': '8', 'i64.store16': '16', 'i64.store32': '32',
 };
-const GLOBAL_KIND: Record<string, string> = { i32: 'i32', i64: 'i64', f32: 'f32', f64: 'f64', funcref: 'i64', externref: 'i64', v128: 'v128' };
+const GLOBAL_KIND: Record<string, string> = { i32: 'i32', i64: 'i64', f32: 'f32', f64: 'f64', funcref: 'i64', externref: 'i64', exnref: 'i64', v128: 'v128' };
 
 /** a precolored copy of x in register r */
 export function fixed(b: B, x: V, r: string): V {
@@ -519,6 +519,22 @@ export function makeSelect(ctx: SelectContext) {
   op('table.copy', (v, b, args) => void rtcall(b, 'ctkw_table_copy', [imm32(b, v.attrs.dst), imm32(b, v.attrs.src), ...args], ''));
   op('table.init', (v, b, args) => void rtcall(b, 'ctkw_table_init', [imm32(b, v.attrs.table), imm32(b, v.attrs.elem), ...args], ''));
   op('elem.drop', (v, b) => void rtcall(b, 'ctkw_elem_drop', [imm32(b, v.attrs.elem)], ''));
+  // exception handling (CTK-032): the runtime's exception state, a thread-local in native/runtime.c. A throw makes an
+  // exception pending and jumps to a handler in this function, or returns; the caller tests ctkw_eh_pending after
+  // every call (apps/wasm's translate.ts emits that test), so no frame unwinding is involved.
+  op('eh.begin', (v, b) => void rtcall(b, 'ctkw_eh_begin', [imm32(b, v.attrs.tag)], ''));
+  op('eh.arg_i32', (v, b, [x]) => void rtcall(b, 'ctkw_eh_arg', [imm32(b, v.attrs.slot), x], ''));
+  op('eh.arg_i64', (v, b, [x]) => void rtcall(b, 'ctkw_eh_arg', [imm32(b, v.attrs.slot), x], ''));
+  op('eh.arg_ref', (v, b, [x]) => void rtcall(b, 'ctkw_eh_arg', [imm32(b, v.attrs.slot), x], ''));
+  op('eh.go', (v, b) => void rtcall(b, 'ctkw_eh_go', [], ''));
+  op('eh.throw_ref', (v, b, [x]) => void rtcall(b, 'ctkw_eh_throw_ref', [x], ''));
+  op('eh.pending', (v, b) => rtcall(b, 'ctkw_eh_pending', [], 'g'));
+  op('eh.take', (v, b) => rtcall(b, 'ctkw_eh_take', [], 'g'));
+  op('eh.tag_of', (v, b, [x]) => rtcall(b, 'ctkw_eh_tag_of', [x], 'g'));
+  op('eh.tag_id', (v, b) => rtcall(b, 'ctkw_eh_tag_id', [imm32(b, v.attrs.tag)], 'g'));
+  op('eh.get_i32', (v, b, [x]) => rtcall(b, 'ctkw_eh_get_i32', [x, imm32(b, v.attrs.slot)], 'g'));
+  op('eh.get_i64', (v, b, [x]) => rtcall(b, 'ctkw_eh_get_i64', [x, imm32(b, v.attrs.slot)], 'g'));
+  op('eh.get_ref', (v, b, [x]) => rtcall(b, 'ctkw_eh_get_i64', [x, imm32(b, v.attrs.slot)], 'g'));
   op('ref.null', (v, b) => b.imm({ w: 64, value: 0n }));
   op('ref.is_null', (v, b, [x]) => b.setcci(x, { w: 64, cc: 'eq', imm: 0 }));
   op('ref.func', (v, b) => {

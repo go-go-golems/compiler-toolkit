@@ -303,9 +303,11 @@ export class Instance implements MidRuntime {
         return exn;
       },
       ehThrowRef(exn) {
+        if (!exn) trap('null exception');
         ehState.pending = exn as Exn;
       },
       ehTagOf(exn) {
+        if (!exn) trap('null exception');
         return (exn as Exn).tag.id;
       },
       ehTagId(tag) {

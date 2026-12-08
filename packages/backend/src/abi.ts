@@ -61,6 +61,8 @@ export const TRAP = {
   indirectCallTypeMismatch: 8,
   stackExhausted: 9,
   tableOutOfBounds: 10,
+  /** throw_ref of a null exnref */
+  nullException: 11,
 } as const;
 
 /** where everything is in a module's context */
@@ -80,6 +82,22 @@ export interface Layout {
   funcObj(i: number): number;
   nImportFuncs: number;
   nImportGlobals: number;
+}
+
+/**
+ * The identity of a type beyond its shape: the rec group it came from (module.ts `FuncType.rec`), as a 64-bit FNV-1a
+ * hash, or 0 for a standalone type. A tag is linked by its type *and* this key, because the spec's type identity tells a
+ * rec group's member from a standalone type of the same shape (apps/wasm's tag.wast asserts exactly that).
+ */
+export function recKey(m: WasmModule, typeIndex: number): bigint {
+  const k = m.types[typeIndex]?.rec;
+  if (!k) return 0n;
+  let h = 0xcbf29ce484222325n;
+  for (let i = 0; i < k.length; i++) {
+    h ^= BigInt(k.charCodeAt(i) & 0xff);
+    h = BigInt.asUintN(64, h * 0x100000001b3n);
+  }
+  return h === 0n ? 1n : h;
 }
 
 export function layout(m: WasmModule): Layout {

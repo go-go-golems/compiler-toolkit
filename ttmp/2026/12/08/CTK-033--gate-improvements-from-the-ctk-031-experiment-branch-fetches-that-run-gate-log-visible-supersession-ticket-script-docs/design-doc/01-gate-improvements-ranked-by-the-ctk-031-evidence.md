@@ -569,6 +569,15 @@ with `--here`.
 
 **Size.** S.
 
+**As built (2026-12-08).** As planned, with exact names only (a glob would make `--also` a filter's cousin; an unknown
+name is refused: `--also spec/nowhere: no such suite`). Added suites come after `--suites`' selection, so `--suites`
+never filters them; a suite the event takes already gets a note instead of a second demand. `plan` shows them under
+their own `why: asked for with --also` line. The refusal at `pr`/`integrate` names `g.join` as the way to make a suite
+part of the tracked table. Tests: `test/plan.test.ts` (an interpreter suite no `test` row takes: added required;
+`--suites` with the same name plans nothing and says why; `--suites` plus `--also`; `pr` refused; an unknown name) and
+`test/toy.test.ts` (`test --here --also test/b` for an opt-in `test/b`: 6 items instead of 3; `plan pr --also` exits 2).
+With `src/{plan,cli}.ts` at HEAD both fail (`actual: [ 'test/packages/mid' ]`).
+
 ### 5.5 C5 — Server commands reject unknown options (rank 10)
 
 **Problem.** B ran `npm run gate -- wait r766 --detach` at 07:01:48; the flag was ignored and the command blocked for

@@ -391,3 +391,17 @@ export default (g: GateConfig) => {
   writeFileSync(join(repo, 'package.json'), `${JSON.stringify({ name: 'toy', private: true, type: 'module', workspaces: ['a', 'b'] })}\n`);
   assert.match(plan().stderr, /10-suites\.ts: .*#gate\/lib\.ts.* \(the repository's package\.json declares no such subpath import: "imports": \{ "#gate\/\*": "\.\/\.gate\.d\/\*" \}/);
 });
+
+test('toy: --also runs an opt-in suite beside the event\'s plan, which it does not filter (CTK-033 C4)', { timeout: 240_000 }, () => {
+  const repo = toy('also');
+  writeFileSync(join(repo, '.gate.d/50-b-on-request.mjs'), "export default g => { g.suite.replace('test/b', s => ({ ...s, optIn: true })); };\n");
+  writeFileSync(join(repo, 'a/src/answer.txt'), '42\n\n');
+  // without it: test/a only; test/b is opt-in
+  const plain = gate(repo, ['plan', 'test', '--base', 'main', '--json']);
+  assert.deepEqual((JSON.parse(plain.stdout) as RequestSpec[]).flatMap(q => q.demands.map(d => d.suite)), ['test/a']);
+  const r = gate(repo, ['test', '--here', '--base', 'main', '--also', 'test/b']);
+  assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
+  assert.match(r.stderr, /required +test\/a[\s\S]*required +test\/b/);
+  assert.match(r.stdout, /^PASS .*: 6 items, 6 run/m);
+  assert.equal(gate(repo, ['plan', 'pr', '--base', 'main', '--also', 'test/b']).status, 2);
+});

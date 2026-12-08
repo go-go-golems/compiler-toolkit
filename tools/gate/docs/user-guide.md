@@ -379,6 +379,11 @@ Two rules hold for every row:
   and above may (.gate.d/, the event table)`), and the configuration refuses a row that would always do so.
 - **The slow engines only on request.** Suites on the interpreter and the RV32 emulator run only with `--engines
   interp,rv32emu`, or when `--suites` names one exactly (`g.onRequest` in `.gate.d/60-inputs.ts`).
+- **One more suite, without changing the plan: `--also NAME`.** `test --also spec/eh-interp` runs the event's plan and
+  that suite too, required (`why: asked for with --also`), whether or not it runs on request and whether or not a row
+  of the event takes it; nothing is filtered. `--engines interp` would take every interpreter suite the event takes,
+  and `--suites` keeps only what it names. `pr` and `integrate` refuse `--also`: their plan is the tracked table (a
+  suite main should run there joins the event with `g.join`).
 
 ### 4.4 What the planner chooses, for real changes
 
@@ -934,7 +939,8 @@ would upload the tree to uu and submit 1 request(s) to the server on uu
 
 A name the event's table does not take for the change still stays out, and the plan says so (at `test`, which takes
 no corpus: `corpus/torture/interp: named in --suites, but test does not take it for this change (the event table)`).
-`plan` lists what it left out and how to ask for it (`--engines interp,rv32emu`, or by exact name).
+`plan` lists what it left out and how to ask for it (`--engines interp,rv32emu`, or by exact name). To run such a suite
+beside the event's plan, ask for it with `--also NAME` (§4.3).
 
 **A suite passes alone but fails its minimum in a gated job.** Count the tests that skip inside a gated job. In PR #28
 the gate's own tests counted 137 there, not 139: three tests skip in a job (the enforced test, because `strace` does not

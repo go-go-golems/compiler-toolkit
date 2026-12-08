@@ -75,6 +75,7 @@ each campaign the event's table asks for. Nothing runs and no server is contacte
 | `--changed f,g` | paths | these changed files instead of git's |
 | `--engines a,b` | engines | also the suites on these on-request engines (`interp`, `rv32emu`) |
 | `--suites p,q` | patterns | only these suites of the plan (names, prefixes up to a slash, globs; a family's name matches too); a name without `*` also asks for that suite when it runs only on request (a slow engine's, an `optIn` one) |
+| `--also p,q` | exact suite names | these suites too, `required`, beside what the event takes (`why: asked for with --also`): whether or not they run on request, whether or not a row takes them; nothing is filtered, and `--suites` does not filter them. Refused at `pr` and `integrate` (exit 2), and for a name that is no suite |
 | `--parts r,s` | revisions | `integrate`: the parts' trees |
 | `--campaigned r,s` | revisions | `integrate`: the parts that ran their campaign on their final tree |
 | `--seeds N` | number | a campaign's items (default: the event's `campaignItems`) |
@@ -123,6 +124,7 @@ server, waits for them, and judges each by the suites it submitted (this worktre
 | option | value | meaning |
 |---|---|---|
 | `--suites p,q` | patterns | as for `plan`: only these suites of the plan; a name without `*` also asks for a suite that runs only on request |
+| `--also p,q` | exact suite names | as for `plan`: these suites too, beside the event's plan; not at `pr`, `integrate` |
 | `--here` | | run on this machine, in-process: the same planner, scheduler and executor, no server (see below) |
 | `--host NAME` | a host | with `--here`: which host without `ssh` this machine is (default: the first) |
 | `--detach` | | submit, print the request ids on stdout, return |

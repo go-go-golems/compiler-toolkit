@@ -12,6 +12,7 @@
 //     --base REV --changed f,g --engines a,b --parts r,s --campaigned r,s --seeds N    as for `plan`
 //     --suites p,q     only these suites of the plan (names, prefixes up to a slash, or globs); one named exactly
 //                      runs even when it is on request only (a slow engine's): the planner takes it (plan.ts)
+//     --also p,q       these suites too, by exact name, required, beside what the event takes (not at pr, integrate)
 //     --here [--host NAME]  run it on this machine, in-process (the same scheduler and executor; a host without ssh)
 //     --dashboard [--dashboard-port N]  with --here: serve the dashboard of the run (src/dash.ts) on 127.0.0.1:N
 //                      (default 8731) while it runs
@@ -248,6 +249,7 @@ async function submitEvent(config: Config, event: Event, argv: string[]): Promis
     else if (a === '--requester') o.requester = v();
     else if (a === '--task') o.task = v();
     else if (a === '--suites') o.suites = list(v());
+    else if (a === '--also') o.also = list(v());
     else if (a === '--detach') detach = true;
     else if (a === '--no-supersede') keep = true;
     else if (a === '--dry-run') dry = true;

@@ -276,3 +276,23 @@ test("outside a git checkout (a gate's copy): the changed files must be given; n
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('--also adds a suite to the event\'s plan, filtering nothing; --suites alone would plan nothing; pr refuses it (CTK-033 C4)', () => {
+  const change = changeFor(['packages/mid/test/opt.test.ts']);
+  const base = suitesOf(planFor('test', change));
+  // an on-request suite (a slow engine's) that no test row takes: D's spec/interp-eh, A's eh-interp
+  const extra = cat.families.find(f => f.onRequest && f.suite && f.suite.engine === 'interp' && !base.includes(f.suite.name))!.suite!.name;
+  const p = planFor('test', change, { also: [extra] });
+  assert.deepEqual(suitesOf(p), [...base, extra].sort());
+  assert.equal(p.picks.find(x => x.family.suite?.name === extra)!.why, 'asked for with --also');
+  assert.ok(p.requests[0]!.demands.filter(d => d.suite === extra).every(d => d.strength === 'required' && d.why === 'asked for with --also'));
+  assert.match(render(p, POLICY).join('\n'), /why: asked for with --also\n +required +spec\//);
+  // --suites names it, but test takes no row for it: nothing to run, and a note says why
+  const only = planFor('test', change, { suites: [extra] });
+  assert.deepEqual(suitesOf(only), []);
+  assert.match(only.notes.join('\n'), /named in --suites, but test does not take it/);
+  // with --suites as well, --also is not filtered out
+  assert.deepEqual(suitesOf(planFor('test', change, { suites: ['test/packages/mid'], also: [extra] })), ['test/packages/mid', extra].sort());
+  assert.throws(() => planFor('pr', change, { also: [extra] }), /--also: pr's plan is the tracked event table/);
+  assert.throws(() => planFor('test', change, { also: ['spec/nowhere'] }), /--also spec\/nowhere: no such suite/);
+});

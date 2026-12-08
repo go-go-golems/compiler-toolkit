@@ -271,6 +271,13 @@ workspaces whose code it runs, and what it must pass (`expect`: the record `k` m
 A helper such as `suite(ws)` is ordinary TypeScript: a configuration is a program. The `import type` lines are erased
 when Node strips the types, so the scripts need no installed package to run.
 
+To build the toy yourself, add `a/package.json` (`{ "name": "a" }`) and `b/package.json` (`{ "name": "b",
+"dependencies": { "a": "*" } }`), each workspace's `run.mjs` (§3.1) and `src/answer.txt`, a `.gitignore` with
+`node_modules/`, and a copy of this repository's `tools/gate` at `vendor/gate`. Then run `npm install` (it writes
+`package-lock.json` and links the two workspaces under `node_modules/`, which the gate reads), `git init -b main`, commit
+everything, and create a branch to work on (`git checkout -b work`). A toy has no `origin/main`, so its commands
+take `--base main`.
+
 ### 2.3 Loading it: `config`
 
 `config` loads the scripts and says what each one declared:
@@ -375,6 +382,7 @@ A line has the schema `ctk-records/2`. One written by a runner for a failing ite
   target; it is counted as skipped, never as a pass.
 - `passed`, `failed`, `skipped` are counts, when one item has several results (a specification script's assertions);
   without them the outcome counts one.
+- `ms` is the time the item took, in milliseconds.
 - `error` holds a failure's first lines.
 
 The gate takes results from that file and never from the job's output. A job stopped midway, because something more
@@ -508,7 +516,7 @@ A changed file *reaches* a suite when the suite reads it, by the suite's declare
 Each row of an event names suite patterns (a name, a prefix up to a slash, or a glob such as `test/*`), a condition, a
 strength and a reason. The condition is one of:
 
-- **`own`**: the suite belongs to a workspace the change edits itself;
+- **`own`**: a changed file lies in one of the suite's own workspaces (not merely in one they depend on);
 - **`reached`**: the change reaches the suite;
 - **`rest`**: the change does not reach it.
 
@@ -989,14 +997,17 @@ host it waits for, the resource another job holds.
 A new request from the same requester for the same task and event **supersedes** the older one if it is still active:
 the older one ends as `superseded`, its queued jobs are cancelled and its running jobs stopped, unless the new request
 needs the same work, which it then keeps. The requester is the worktree's directory name and the task is the branch,
-so while you iterate, each `test` replaces your previous one. The submission says so under `submitted rN`:
+so while you iterate, each `test` replaces your previous one. The submission says so under `submitted rN`, in this
+form (`src/remote.ts` writes it; the old request's id, then the requester, task and event):
 
 ```
-supersedes r591 (eh-a, ctk-032/a, checkpoint): its queued jobs are cancelled and its running jobs stopped, unless this request shares them (--no-supersede keeps it)
+supersedes rOLD (REQUESTER, TASK, EVENT): its queued jobs are cancelled and its running jobs stopped, unless this request shares them (--no-supersede keeps it)
 ```
 
-A request that must keep its own verdict is sent with `--no-supersede`; then both run to their ends, and the submission
-names your other active requests of the event and how many items they have left. §8.5 says when to use it.
+A request that must keep its own verdict is sent with `--no-supersede`; then both run to their ends. A request that
+supersedes nothing, because it was sent with `--no-supersede` or under another task, says instead how many other active
+requests of the event the requester has and how many items they have left (`… has 1 other active test (…: N items to
+go): each runs to its own end`). §8.5 says when to use it.
 
 ### 7.4 When something goes wrong
 
@@ -1614,7 +1625,13 @@ tree. From a probe script with one of each (`plan … --toolchains FILE` supplie
 
 A randomized test is reproducible when **the seed is the item**. Each item names a seed (`seed1`, `seed2`, …), the
 runner derives everything random from it, and a failure in the ledger names the seed that reproduces it. The toy shows
-it with a property of a list-reversing function that has a planted bug (a list of exactly seven elements loses one):
+it with a property of a list-reversing function in workspace `a`, which has a planted bug (a list of exactly seven
+elements loses one). The toy is back at its state of §2.2, with two files added to `a`:
+
+```js
+// rev.mjs — reverse a list (with a planted bug: a list of exactly 7 loses its last element)
+export const rev = xs => (xs.length === 7 ? xs.slice(1) : xs.slice()).reverse();
+```
 
 ```js
 // seeds.mjs — a property test, one seed per item: reversing a list twice gives the list back. `list N` prints seed1 …

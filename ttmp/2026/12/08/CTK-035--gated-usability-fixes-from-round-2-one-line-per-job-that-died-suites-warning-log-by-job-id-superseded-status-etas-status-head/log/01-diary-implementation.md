@@ -1003,3 +1003,137 @@ item 6, PR #34 review)"; design 94c77aa.
 ### Technical details
 - Files changed by this review fix: `src/cli.ts`, `test/cli.test.ts`, `test/toy.test.ts`, `docs/cli.md`,
   `docs/user-guide.md`; not `types.ts`, not `job.ts`.
+
+## Step 15: PR #34: the tree hash and git's racily clean entries (CI); status --head and a command's campaigns (review)
+
+Two more fixes for the PR, each designed first in the design doc, committed with a test that fails without it. A: CI
+run 48125799418 failed in the `status --head` toy test because `treeInfo` gave two trees the same hash. It runs `git add
+-A` on a copy of the index, and the copy's new modification time turned off git's racy-entry check. That is a
+fingerprint correctness bug from before this PR. B: review comment 4845376918. `status --head` counted a passing `pr`
+request while the campaign sent with it was running or had failed. Now each request records the command it came with,
+and an event is proven only by all of a command's requests.
+
+### Prompt Context
+**User prompt (verbatim, from the coordinator):** "two more things for PR #34, on top of the `.local`-config item I
+sent. All three go in this PR. **A. CI failure (GitHub run 48125799418).** `not ok 204 - toy: status --head lists the
+requests on this tree …` at `test/toy.test.ts:608`: `assert.equal(new Set([before, elsewhere, now]).size, 3)` got `2
+!== 3`. It passes locally. My hypothesis, to verify, not assume: `cache.ts:33` `treeInfo()` copies the real index with
+`copyFileSync` and runs `git add -A` on the copy. Git's racy-clean protection re-hashes an entry whose mtime is not older
+than the index file's own mtime; the copy gets a new mtime, so that protection is lost, and a same-size edit (`42\n` →
+`43\n`) made within the same filesystem timestamp tick as the index write (Linux file times are coarse, a few ms) is
+taken as clean: the tree hash is stale, and in principle evidence is reused for a tree that was never checked. If
+confirmed, fix it at the cause (keep the index's atime/mtime on the copy, e.g. `utimesSync` from the real index's stat,
+or another way git's racy check stays intact). The test must be deterministic, not timing-dependent: set the edited
+file's mtime equal to the index's mtime with `utimesSync`, then show that `treeInfo` sees the edit with the fix and
+misses it without it. Check `cache.ts` for any other index copy with the same problem. Note in the design doc that this
+bug predates the PR and was exposed by the new toy test. This is a correctness fix for fingerprints; say so plainly.
+**B. Review comment 4845376918 (`src/cli.ts:543`, "Include required campaigns before declaring the PR gate
+complete").** Verbatim: "For a C-front-end change, `plan()` in `src/plan.ts` creates both a `pr` request and a separate
+required `campaign` request for Csmith, and `submitPlanned()` waits for both when determining the command's exit status.
+Here, however, a passing `pr` request alone produces `missing: nothing`, even if its campaign is still running or has
+failed. This makes the new handover check report completion when the original PR command would not pass. Track the
+requests belonging to the complete PR submission and require its mandatory campaigns to pass before reporting that
+nothing is missing." Verify it, and fix it so that `status --head` counts an event as proven only when every request
+its submission required passed: its campaigns count too (if one is still running, the line says `running`; if one
+failed, it says what failed). Add a test that fails without the fix. Then draft a one-paragraph reply for the thread
+(I post it). For A, B and the `.local` item: design first (amend the design doc, then code), one commit each, with a
+test that fails without its fix. Then `npm test` in tools/gate, the type-check, a diary step, and push. Report: the
+commits, each test's failure before its fix, the reply text for B, and which of `job.ts`/`types.ts`/`verdict.ts`/
+`cache.ts`/`inputs.ts` changed (that decides how much the PR gate reruns)."
+**Assistant interpretation:** Verify A's mechanism, fix it in `treeInfo` with a deterministic test. Verify B, record
+each request's submission, and group by it in `status --head`. Design first, one commit each.
+**Inferred user intent:** The handover check and the tree hash never claim more than the gate has checked.
+**Commit (code):** ecd5fbd: "gate: the tree hash sees a same-size edit made in the index's own tick (git's racily clean
+entries)"; d67b99a: "gate: status --head proves an event only when every request its command sent passed (PR #34
+review 4845376918)".
+
+### What I did
+- **A, verifying the mechanism.** A scratch script (`/tmp/racy/check.ts`, outside the repository):
+  - a commit, the file's and the index's mtime set to the same second, a same-size edit that keeps that mtime;
+  - `git diff-files` printed `"a.txt\n"`;
+  - `treeInfo` printed the same hash before and after the edit (`0dbab03f…` twice: `MISSED THE EDIT`).
+- **A, the clock in CI.** This machine's git 2.43.0 compares nanoseconds: with ctime off, a change of mtime from T.3 to
+  T.6 within one second is listed by `git diff-files`. The CI test job's git is 2.56.1
+  (`gh run view 48125799418 --log`: `git version 2.56.1`), and the test took 146.6 ms there. I did not establish the
+  exact timing in CI; the design doc says so.
+- **A, other copies:** the only index copy in the repository is `treeInfo`.
+- **A, the fix:** `statSync(real)` before the copy, then `utimesSync(copy, t, t)` with `t =
+  floor(mtimeMs / 1000)`. That is never later than the real time, so git treats as racy at least the entries it would
+  treat as racy against the real index.
+- **A, the test:** `cache.test.ts`, deterministic.
+  - It sets `core.trustctime false`, since a test cannot set ctime, and sets the file and index mtimes to one whole
+    second.
+  - The expected hash comes from an index built from nothing.
+  - Design §7d.
+- **B, verified by reading the code:** `plan.ts` 232–256 (the campaign requests), `submitPlanned` → `waitFor`
+  (`pass = v.state === 'done' && judged.ok` for each), and `headLines` grouping by `v.event`.
+- **B, the record:** `RequestSpec.submission` (`event`, `size`, `first?`) and `RequestView.submission`
+  (`scheduler.ts` view).
+  - `submitAll` in `cli.ts` stamps them; `submitPlanned` uses it.
+  - `headLines` groups by `submission.first ?? id`; a group proves its event when complete and every member counts.
+  - `headStatus` sets `submissionNote` for a request without a record whose event's `campaigns` is not `none`.
+- **B, tests:**
+  - `toy.test.ts`: the toy server's `Local` executor gets a `records` function, because Local keeps none and status
+    --head judges by records. The campaign job holds on a release file, so the test needs no timing.
+  - `cli.test.ts`: four `headLines` cases and a `submitAll` test.
+  - Design §7e. Docs: cli.md and guide §8.9.
+
+### Why
+- A: the copy must keep git's guarantee that any edit after the index was written is seen. A time that is never later
+  than the real one keeps it; an exact copy is not needed.
+- B: `status --head` answers the question the command's exit status answers. The submission record is the client's
+  knowledge, so the reader does not have to guess it from task names and times (design §7e.4).
+
+### What worked
+- A before the fix:
+  `✖ tree hash: a same-size edit in the index's own tick is seen …`, `actual:
+  '0dbab03f1ef78d7501283de309b160d31af8d599'`, `expected: 'ccf556f329ddf6486eddd3106e70ec3cfba58d44'`. After: `✔`.
+- B before the fix (`src/cli.ts` stashed, types and view kept):
+
+  ```
+  pr          PASS        r3     after 0:00, 3 items; under a minute ago
+  campaign    RUNNING     r4     0 of 2 items have an outcome; …
+  proven on this tree: test (r1), pr (r3)
+  missing: nothing: pr passed on this tree (r3)
+  ```
+
+  After: `✔`.
+- `npm test` → `ℹ tests 216 ℹ pass 216 ℹ fail 0`. The type-check is clean, and the doc tests give `ℹ pass 5`.
+
+### What didn't work
+- The first toy server config put `g.event.replace('pr', …)` in `02-server.mjs`:
+  `Error: 02-server.mjs: event pr: replace of an event no file before this one declared (files load by number; …)`.
+  I moved it to `95-campaigns.mjs`.
+- The first B toy run showed the campaign as PASS although the server's verdict was `fail`. `c.records(r4)` was
+  `null`, because Local keeps no records, and `judgeRequest([])` is ok. The test now gives the toy server records.
+- The first incomplete-submission unit case expected `missing: no passing pr`, but the ladder had a checkpoint. I gave
+  the case a test-and-pr ladder.
+
+### What I learned
+- `status --head` (and `waitFor`) judge a request by its records, not by the server's verdict. A request without
+  records is judged ok, which only an in-process `Local` executor produces.
+
+### What was tricky to build
+- A deterministic racy-git test: ctime cannot be set, so `core.trustctime false`. Whole-second times are exact for
+  both nanosecond and second builds of git.
+
+### What warrants a second pair of eyes
+- B's rule for requests without a record. A `pr` sent by an older client, including the PR gate's own request until
+  the coordinator's client has this change, is not counted where `pr` plans campaigns. That is sound but stricter
+  than before.
+- A: rounding down to the second makes git compare by content the files recorded in the index's last second. That is
+  a small cost.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `git show ecd5fbd d67b99a`.
+- Run `node --test test/cache.test.ts` and `node --test --test-name-pattern="status --head|submitAll" test/toy.test.ts
+  test/cli.test.ts`.
+
+### Technical details
+- Files changed by A: `cache.ts`, `test/cache.test.ts`.
+- Files changed by B: `src/types.ts`, `src/scheduler.ts`, `src/cli.ts`, `test/toy.test.ts`, `test/cli.test.ts`,
+  `docs/cli.md`, `docs/user-guide.md`.
+- Unchanged by all three fixes: `job.ts`, `verdict.ts`, `inputs.ts`.

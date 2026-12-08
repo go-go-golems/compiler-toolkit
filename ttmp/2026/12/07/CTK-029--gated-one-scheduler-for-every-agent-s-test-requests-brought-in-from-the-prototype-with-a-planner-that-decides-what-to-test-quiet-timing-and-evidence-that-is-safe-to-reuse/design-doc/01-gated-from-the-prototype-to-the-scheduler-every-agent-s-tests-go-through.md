@@ -390,7 +390,7 @@ Evidence and sharing are only as sound as the input fingerprints.
 **As built (phase 6, branch `ctk-029/inputs`):**
 - `tools/gate/refs.ts` and `roots.ts` from c7d6541. Ticket folders reach nothing; a new suite,
   `check/ticket-references`, fails when a workspace's code names `ttmp/` (the declared exception: `tools/bench/uu.sh`'s
-  rsync exclude). The CTK-003 reader moved into apps/query (`scripts/readme-blocks.mjs`); CTK-007 needed nothing.
+  rsync exclude, gone at the integration: phase 5's uu.sh no longer names ttmp/). The CTK-003 reader moved into apps/query (`scripts/readme-blocks.mjs`); CTK-007 needed nothing.
   roots.ts gained rule 4: the workspace list npm reads (a workspace added, removed, renamed or unparseable).
 - **Declarations** (`Suite.inputs` in `suites.ts`, resolved by `tools/gate/inputs.ts`): own workspaces with paths
   inside them (`own`), dependency workspaces by what dependents read of them (`LIB`), root files, other paths
@@ -410,7 +410,7 @@ Evidence and sharing are only as sound as the input fingerprints.
   requests of 2026-12-07 select about as much as before (they change shared code), while a change to one test file, a
   manifest, the benchmark results or `tools/uu` now selects a few suites instead of 31-49
   (`scripts/04-selection-before-after.ts`).
-- **The switch** (gated `policy.ts`): `SERVING` keys evidence by tree (what the server runs now); `REUSE` keys it by
+- **The switch** (gated `policy.ts`): `SERVING` keys evidence by tree (what the server ran until the integration; it runs `REUSE` now, §7); `REUSE` keys it by
   inputs, with the audit (`AUDIT`: 5% at `pr`). Every policy has the 7-day expiry. Scenarios `audit` and
   `undeclared-input` (§8).
 
@@ -433,6 +433,28 @@ Each phase is useful on its own, and each is one PR.
 5. **Quiet timing (§6.4).** `tools/bench/uu.sh` submits a `timing` request instead of taking the lock with `flock` itself.
 6. **Declared inputs, enforced (§6.6).**
    - Then evidence reuse and sharing across trees are switched on (`keyBy: 'inputs'`), together with the audit.
+
+**As built: all six phases in one PR** (the user: "we just need one PR for all of CTK-029 once it's all done"). Phases
+1-3 on `ctk-029/gated`, 4-5 on `ctk-029/server`, 6 on `ctk-029/inputs`, merged together with main (PR #27) and wired
+(diary `log/05-…`, Steps 1-3):
+- **Enforced through gated:** gated's jobs are `tools/gate/job.ts` (one agent per job), so the enforced run is there
+  as well as in the old driver's `runOne`. The server sends `enforce` with every suite's job and takes a job's items
+  only from an end that says it ran enforced and read nothing outside (`remote.ts vet`): a read outside fails every
+  item, naming the files; a job without such an end (killed outright, its host lost) runs again.
+- **Toolchains:** each executor's hello carries the versions its jobs run with; the client asks the server
+  (`toolchains`) before it plans.
+- **Reuse is on:** the server runs `REUSE` (inputs, the 5% audit at `pr`, 7-day expiry).
+- **The fingerprint covers how a suite runs** (`ctk-inputs/3`): its definition in `suites.ts` without expectations,
+  and tools/gate's harness (`HARNESS_FILES`: the code a job imports, its reporter, `hosts.ts`). Without these, a changed argv or
+  reporter would have reused another tree's passes; found while wiring.
+- **Persistence:** the snapshot (not node:sqlite): `prune()` drops evidence past 7 days and keeps the jobs whose item
+  lines live evidence needs (it dropped them after 2 days before, which would have failed verdicts that reuse).
+- **Verdicts** stay the client's, by its tree's `suites.ts`: the client submits the worktree it runs in.
+- **bling** is started by uu's server over ssh (uu's `id_ed25519_gated`, accepted by bling from uu only, `restrict`).
+
+**What is left** (tasks.md): the old driver's deletion a week after gated is in use; agreement with it on two more
+trees; late results of jobs that end in the executor's grace; build-once across the per-engine corpus suites;
+runners for Csmith and the P4 board; the laptop as a host (question 5).
 
 **Out of scope:** the scheduler's internals beyond what these phases need. The prototype's policy constants (`agingMs`, the headroom share, the preemption delay) start as they are, and are tuned from records afterwards.
 
@@ -481,7 +503,19 @@ Each phase is useful on its own, and each is one PR.
 4. **Is a full re-run on toolchain upgrades acceptable?** A Node or clang upgrade invalidates every fingerprint. That's correct, but it makes the day of an upgrade a full re-run.
    - Phase 6: a suite's fingerprint holds only the tools it declares (`inputs.tools`; most suites only `node`), so a
      clang upgrade re-runs the native suites, not apps/query's tests. A Node upgrade still re-runs everything.
+   - Integration: the fingerprint also holds the suite's definition and tools/gate's harness, so a change to
+     the harness (the tools/gate code a job imports, its reporter, `hosts.ts`) re-runs every suite under reuse, as a
+     toolchain upgrade does; a change to the driver, the planner's events or the reference check does not.
 5. **Should the laptop be a host?**
    - For: it's useful for an agent's `test` events, at most `-j4`.
    - Against: it sleeps, and its toolchain differs from uu's.
    - Lean: `test` events only, never evidence for `pr`.
+6. **Whose `suites.ts` judges a verdict?** (phase 4 left it open)
+   - **Decided (integration): the client's,** which is the request's tree's: the client submits the worktree it runs
+     in, and evidence from other trees is judged by the requesting tree's expectations (they are not in the
+     fingerprint, and they apply to the records). A server-side judge would load each tree's `suites.ts` into the
+     long-lived server for no case that occurs; `wait`/`status` from a checkout of another tree say so.
+7. **Where does evidence live?** (phase 4: SQLite "becomes worth it for phase 6's evidence")
+   - **Decided (integration): the snapshot,** with `prune()` keeping 7 days of evidence and the jobs it names. Its
+     size after the PR's gate is in diary `log/05-…`; node:sqlite becomes worth it if the snapshot's whole-file write
+     (at most once a second) grows slow.

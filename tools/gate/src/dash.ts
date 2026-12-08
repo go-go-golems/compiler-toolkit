@@ -29,7 +29,7 @@ import { fileURLToPath } from 'node:url';
 import type { Suite } from '../types.ts';
 import type { DemandRecords } from './remote.ts';
 import type { Scheduler } from './scheduler.ts';
-import { judgeDemand } from './verdict.ts';
+import { judgeDemand, judgeRequest } from './verdict.ts';
 import type { EventClass, Job, LedgerLine, RequestView } from './types.ts';
 
 // ---------------------------------------------------------------- what the dashboard reads
@@ -351,7 +351,8 @@ function countsAt(src: DashSource, id: string, t: number, live: boolean, only?: 
 
 const judgedCache = new WeakMap<Scheduler, Map<string, 'pass' | 'fail'>>();
 
-/** an ended request by its suites (the demands carry them as the client's configuration resolved them) */
+/** an ended request by its suites (the demands carry them as the client's configuration resolved them), as `gate wait`
+ * judges it */
 function judgedOf(src: DashSource, id: string): 'pass' | 'fail' | undefined {
   if (!src.records) return undefined;
   const cache = judgedCache.get(src.sched) ?? new Map<string, 'pass' | 'fail'>();
@@ -362,7 +363,8 @@ function judgedOf(src: DashSource, id: string): 'pass' | 'fail' | undefined {
   const suites = r.demands.map(ds => ds.spec.run?.suite).filter((x): x is Suite => !!x);
   try {
     const recs = src.records(id);
-    const ok = r.state === 'done' && recs.every(d => judgeDemand(d, suites).ok);
+    // the request-level judgement `gate wait` prints (verdict.ts): a diagnostic demand never fails a request
+    const ok = r.state === 'done' && judgeRequest(recs, suites).ok;
     cache.set(id, ok ? 'pass' : 'fail');
     return ok ? 'pass' : 'fail';
   } catch {

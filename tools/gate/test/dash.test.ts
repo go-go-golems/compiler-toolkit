@@ -14,6 +14,7 @@ import type { Suite } from '../types.ts';
 import { dashState, serveDashboard } from '../src/dash.ts';
 import type { DashJob, DashState, RequestDetail } from '../src/dash.ts';
 import { Remote } from '../src/remote.ts';
+import { judgeRequest } from '../src/verdict.ts';
 import type { Demand } from '../src/types.ts';
 import { replay } from '../sim/replay.ts';
 import { SCENARIOS } from '../sim/scenarios/index.ts';
@@ -160,4 +161,39 @@ test('dash: a replay is the finished scenario sliced at a moving time; a slice h
   const fin = dashState(replay(r.sim, { atEnd: true }), { name: 'replay', mode: 'replay' }, { windowMs: 86_400_000 });
   assert.equal(fin.bar.running, 0);
   assert.ok(fin.requests.every(q => q.state !== 'active'));
+});
+
+/** a Remote on state directory `dir` whose fake executor ends every job at once: each item passes unless `fails`
+ * names it */
+function quickRemote(dir: string, fails: Set<string>): Remote {
+  const remote = new Remote({ hosts: [{ spec: { name: 'here', arch: 'x64', cores: 4 }, cpus: ['0', '1', '2', '3'] }], state: join(tmp, dir), enforce: false, lostAfterMs: 60_000 });
+  remote.attach('here', {
+    send: o => {
+      const m = o as { op: string; job?: { id: string; items: string[] } };
+      if (m.op !== 'start' || !m.job) return;
+      const job = m.job;
+      setImmediate(() => {
+        for (const item of job.items) remote.event('here', { ev: 'item', id: job.id, line: JSON.stringify({ schema: 'ctk-records/2', item, key: 'k', outcome: fails.has(item) ? 'fail' : 'pass', ms: 1 }) });
+        remote.event('here', { ev: 'end', id: job.id, end: { exit: 0, signal: null, timedOut: false, ms: 1 } });
+      });
+    },
+    close: () => {},
+  });
+  remote.event('here', { ev: 'hello', jobs: [], nproc: 4 });
+  return remote;
+}
+
+test('dash: a request whose only failure is a diagnostic demand is PASS, as `gate wait` judges it', async () => {
+  const strict = { name: 'strict', report: 'records', arch: ['x64'], expect: { k: { min: 1 } } } as unknown as Suite;
+  const remote = quickRemote('diag', new Set(['d1']));
+  try {
+    const { id } = await remote.submit({ requester: 'ada', task: 't', event: 'checkpoint', tree: 'T', demands: [demand('main', ['m1']), demand('diag', ['d1'], { strength: 'diagnostic', suite: 'strict', run: { tool: 'tools/gate', suite: strict } })] });
+    const v = await remote.report(id);
+    assert.equal(v.verdict, 'pass', 'the scheduler does not count a diagnostic failure');
+    assert.equal(judgeRequest(remote.records(id), [SUITE, strict]).ok, true, 'neither does `gate wait`');
+    const r = dashState(remote, { name: 't', mode: 'live' }).requests.find(x => x.id === id)!;
+    assert.equal(r.judged, 'pass', 'nor the dashboard');
+  } finally {
+    await remote.close();
+  }
 });

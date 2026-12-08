@@ -15,8 +15,8 @@
 import type { AnyBuilder, AnyValue, Block, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { Mid, typedParams } from '@go-go-golems/ctk-mid';
 import type { FuncType, MidIR, MidRuntime, MidType, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
-import { HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, LAYOUT, SIZE, TAGGING, fieldsOf } from './heap.ts';
-import type { Tagging } from './heap.ts';
+import { HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, LAYOUT, ODDBALL, SIZE, TAGGING, fieldsOf, fixedObjects } from './heap.ts';
+import type { OddballName, Tagging } from './heap.ts';
 
 type V = AnyValue;
 type B = AnyBuilder & Record<string, any>;
@@ -211,6 +211,57 @@ export class Rt {
     this.goto(done, this.allocateHeapNumber(b['f64.convert_i32_s'](x)));
     return this.bind(done)[0];
   }
+  /** the Smi difference of two Smis; leaves for `overflow` when it is outside the Smi range: the operands' signs differ
+   * and the result's differs from the first's */
+  trySmiSub(a: V, c: V, overflow: Label): V {
+    const r = this.op('sub', a, c);
+    const failed = this.op('lt_s', this.op('and', this.op('xor', a, c), this.op('xor', a, r)), this.taggedConst(0));
+    this.branchOut(failed, overflow);
+    return r;
+  }
+  /** 1 when an i64 holds a value of the Smi range (it survives a round trip through the Smi's width) */
+  private fitsSmi(p: V): V {
+    const b = this.b;
+    const k = b['i64.const'](BigInt(64 - (this.tagging.smiShift === 1 ? 31 : 32)));
+    return b['i64.eq'](b['i64.shr_s'](b['i64.shl'](p, k), k), p);
+  }
+  /** the Smi product of two Smis; leaves for `overflow` when it is outside the Smi range, or -0 (a zero product with a
+   * negative operand), which no Smi holds. The product of two int32s is exact in an i64. */
+  trySmiMul(a: V, c: V, overflow: Label): V {
+    const b = this.b;
+    const x = this.smiUntag(a);
+    const y = this.smiUntag(c);
+    const p = b['i64.mul'](b['i64.extend_i32_s'](x), b['i64.extend_i32_s'](y));
+    this.branchOut(b['i32.eqz'](this.fitsSmi(p)), overflow);
+    const r = b['i32.wrap_i64'](p);
+    this.branchOut(b['i32.and'](b['i32.eqz'](r), b['i32.lt_s'](b['i32.or'](x, y), this.int32(0))), overflow);
+    return this.smiTag(r);
+  }
+  /** the Smi quotient of two Smis when it is one; leaves for `zero` on a zero divisor, for `minusZero` when the quotient
+   * is -0 (a zero dividend, a negative divisor), for `notSmi` when it is not an integer or leaves the Smi range (only
+   * the smallest Smi divided by -1 does, on which i32.div_s would trap with an i64 tagging) */
+  smiDiv(a: V, c: V, labels: { zero: Label; minusZero: Label; notSmi: Label }): V {
+    const b = this.b;
+    const x = this.smiUntag(a);
+    const y = this.smiUntag(c);
+    this.branchOut(b['i32.eqz'](y), labels.zero);
+    this.branchOut(b['i32.and'](b['i32.eqz'](x), b['i32.lt_s'](y, this.int32(0))), labels.minusZero);
+    this.branchOut(b['i32.and'](b['i32.eq'](x, this.int32(this.tagging.smiMin)), b['i32.eq'](y, this.int32(-1))), labels.notSmi);
+    const q = b['i32.div_s'](x, y);
+    this.branchOut(b['i32.ne'](b['i32.mul'](q, y), x), labels.notSmi);
+    return this.smiTag(q);
+  }
+  /** the Smi remainder of two Smis; leaves for `zero` on a zero divisor (NaN), for `minusZero` when the remainder is 0
+   * and the dividend negative (-0). |remainder| < |divisor|, so it is a Smi. */
+  smiMod(a: V, c: V, labels: { zero: Label; minusZero: Label }): V {
+    const b = this.b;
+    const x = this.smiUntag(a);
+    const y = this.smiUntag(c);
+    this.branchOut(b['i32.eqz'](y), labels.zero);
+    const r = b['i32.rem_s'](x, y);
+    this.branchOut(b['i32.and'](b['i32.eqz'](r), b['i32.lt_s'](x, this.int32(0))), labels.minusZero);
+    return this.smiTag(r);
+  }
   /** the address of the object a tagged pointer points to, as memory takes it (an i32) */
   address(o: V): V {
     return this.tagging.type === 'i32' ? o : this.b['i32.wrap_i64'](o);
@@ -222,16 +273,99 @@ export class Rt {
   }
 
   // ---------------------------------------------------------------- heap objects
+  /** where field k of the object at tagged pointer o is: the pointer as the address and k - 1 as the constant offset,
+   * or, for the field at 0 (the map), the address less one (a memory offset is never negative) */
+  private fieldAt(o: V, k: number): { addr: V; offset: number } {
+    const offset = k - HEAP_OBJECT_TAG;
+    const addr = this.address(o);
+    return offset >= 0 ? { addr, offset } : { addr: this.b['i32.add'](addr, this.int32(offset)), offset: 0 };
+  }
   /** the i32 field at byte offset k of the object at tagged pointer o */
   loadInt32Field(o: V, k: number): V {
-    return this.b['i32.load'](this.address(o), { offset: k - HEAP_OBJECT_TAG, align: 2 });
+    const { addr, offset } = this.fieldAt(o, k);
+    return this.b['i32.load'](addr, { offset, align: 2 });
   }
   loadFloat64Field(o: V, k: number): V {
-    return this.b['f64.load'](this.address(o), { offset: k - HEAP_OBJECT_TAG, align: 3 });
+    const { addr, offset } = this.fieldAt(o, k);
+    return this.b['f64.load'](addr, { offset, align: 3 });
   }
   /** the tagged field at byte offset k */
   loadTaggedField(o: V, k: number): V {
-    return this.b[`${this.t}load`](this.address(o), { offset: k - HEAP_OBJECT_TAG, align: this.tagging.type === 'i32' ? 2 : 3 });
+    const { addr, offset } = this.fieldAt(o, k);
+    return this.b[`${this.t}load`](addr, { offset, align: this.tagging.type === 'i32' ? 2 : 3 });
+  }
+  /** an Oddball, a constant */
+  oddball(name: OddballName): V {
+    return this.taggedConst(ODDBALL[name]);
+  }
+  /** true or false (the Oddballs) from an rtq bool, an i32 0 or 1 */
+  booleanFrom(c: V): V {
+    return this.b.select(this.oddball('true'), this.oddball('false'), c);
+  }
+  /** a comparison of two tagged values as signed integers: for two Smis, the comparison of their values (the tag
+   * shifts them, which keeps the order) */
+  compareTagged(op: 'lt_s' | 'le_s' | 'gt_s' | 'ge_s' | 'eq', a: V, c: V): V {
+    return this.op(op, a, c);
+  }
+
+  // ---------------------------------------------------------------- numbers from machine values
+  /** a double as a Number: a Smi when it is an integer in the Smi range and not -0, else a new HeapNumber */
+  float64ToNumber(x: V): V {
+    const b = this.b;
+    const i = b['i32.trunc_sat_f64_s'](x);
+    const done = this.label('Number', [this.module.tagged]);
+    const box = this.label('box');
+    // an int32 exactly (NaN fails the test, and the infinities, which truncation saturates)
+    this.branchOut(b['f64.ne'](b['f64.convert_i32_s'](i), x), box);
+    // -0: zero with the sign bit
+    this.branchOut(b['i32.and'](b['i32.eqz'](i), b['i64.lt_s'](b['i64.reinterpret_f64'](x), b['i64.const'](0n))), box);
+    // the Smi range: all of int32 with an i64 tagging
+    if (this.tagging.type === 'i32') this.branchOut(b['i32.ne'](b['i32.shr_s'](b['i32.shl'](i, this.int32(1)), this.int32(1)), i), box);
+    this.goto(done, this.smiTag(i));
+    this.bind(box);
+    this.goto(done, this.allocateHeapNumber(x));
+    return this.bind(done)[0];
+  }
+  /** ToInt32 of a double: 0 for NaN and the infinities; otherwise the value truncated, modulo 2^32, as a signed int32.
+   * Every step is exact: t / 2^32 (a power of two), its floor, that times 2^32, and the difference, which is
+   * t mod 2^32 in [0, 2^32), an integer a double holds. */
+  float64ToInt32(x: V): V {
+    const b = this.b;
+    const done = this.label('int32', ['i32']);
+    const nonfinite = this.label('nonfinite');
+    this.branchOut(b['f64.ne'](b['f64.sub'](x, x), this.float64(0)), nonfinite);
+    const t = b['f64.trunc'](x);
+    const two32 = this.float64(2 ** 32);
+    const r = b['f64.sub'](t, b['f64.mul'](b['f64.floor'](b['f64.div'](t, two32)), two32));
+    this.goto(done, b['i32.wrap_i64'](b['i64.trunc_sat_f64_s'](r)));
+    this.bind(nonfinite);
+    this.goto(done, this.int32(0));
+    return this.bind(done)[0];
+  }
+  /** ToInt32 of a Number: a Smi's value, or a HeapNumber's value through float64ToInt32 */
+  numberToInt32(t: V): V {
+    const done = this.label('int32', ['i32']);
+    const smi = this.label('Smi');
+    const heapNumber = this.label('HeapNumber');
+    this.branch(this.isSmi(t), smi, heapNumber);
+    this.bind(smi);
+    this.goto(done, this.smiUntag(t));
+    this.bind(heapNumber);
+    this.goto(done, this.float64ToInt32(this.heapNumberValue(t)));
+    return this.bind(done)[0];
+  }
+
+  /** write the objects at fixed addresses (heap.ts, fixedObjects): what a module's memory needs before any runtime
+   * function reads a map or an Oddball */
+  initHeap(): void {
+    const b = this.b;
+    for (const { at, fields } of fixedObjects(this.tagging))
+      for (const [offset, kind, value] of fields) {
+        const addr = this.int32(at);
+        if (kind === 'tagged') b[`${this.t}store`](addr, this.taggedConst(value), { offset, align: this.tagging.type === 'i32' ? 2 : 3 });
+        else if (kind === 'i32') b['i32.store'](addr, this.int32(value), { offset, align: 2 });
+        else b['f64.store'](addr, this.float64(value), { offset, align: 3 });
+      }
   }
   loadMap(o: V): V {
     return this.loadTaggedField(o, fieldsOf(this.tagging).map);

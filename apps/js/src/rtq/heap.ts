@@ -9,9 +9,13 @@
 //   heap object    8-byte aligned; its first field is its map, a tagged pointer to a Map object.
 //   Map            [map: the meta map][instance type: i32]
 //   HeapNumber     [map: HEAP_NUMBER_MAP][4 bytes unused, i32 only][value: f64]   16 bytes either way
+//   Oddball        [map: ODDBALL_MAP][padding][to_number: f64][kind: i32]          24 bytes; undefined, null, true
+//                  and false, at fixed addresses (their ToNumber at the HeapNumber's value offset)
 //
-// Memory (one 64 KiB page): two fixed maps at 16 and 32, host-made objects from 1024 (test inputs), and the runtime's
-// allocation space from 4096 to the end, given out by a bump pointer in global 0 (`top`) up to global 1 (`limit`).
+// Memory (one 64 KiB page): the fixed objects from 16 (three maps, the four Oddballs), host-made objects from 1024 (test
+// inputs), and the runtime's allocation space from 4096 to the end, given out by a bump pointer in global 0 (`top`) up
+// to global 1 (`limit`). The fixed objects are one table (fixedObjects), which the host's view and the runtime's
+// InitHeap (lib.ts) both write.
 //
 // Field offsets follow V8's convention: a field at byte offset k of an object at tagged pointer o is at o + k - 1, so
 // a load can take the tagged pointer as its address and k - 1 as its constant offset.
@@ -47,7 +51,10 @@ export const SMI_MIN = TAGGING.smiMin;
 export const SMI_MAX = TAGGING.smiMax;
 export const HEAP_OBJECT_TAG = 1;
 
-export const InstanceType = { Map: 1, HeapNumber: 2 } as const;
+export const InstanceType = { Map: 1, HeapNumber: 2, Oddball: 3 } as const;
+/** an Oddball's kind field */
+export const OddballKind = { undefined: 0, null: 1, true: 2, false: 3 } as const;
+export type OddballName = keyof typeof OddballKind;
 
 /** byte offsets of fields, from the object's address, for a tagging */
 export const fieldsOf = (t: Tagging) =>
@@ -55,14 +62,21 @@ export const fieldsOf = (t: Tagging) =>
     map: 0,
     mapInstanceType: t.fieldSize,
     heapNumberValue: 8,
+    oddballToNumber: 8,
+    oddballKind: 16,
   }) as const;
 export const FIELD = fieldsOf(TAGGING);
 
-export const SIZE = { heapNumber: 16 } as const;
+export const SIZE = { heapNumber: 16, oddball: 24 } as const;
 
 export const LAYOUT = {
   metaMap: 16,
   heapNumberMap: 32,
+  oddballMap: 48,
+  undefined: 64,
+  null: 96,
+  true: 128,
+  false: 160,
   hostSpace: 1024,
   allocationStart: 4096,
   allocationLimit: 65536,
@@ -70,6 +84,37 @@ export const LAYOUT = {
 
 export const META_MAP = LAYOUT.metaMap + HEAP_OBJECT_TAG;
 export const HEAP_NUMBER_MAP = LAYOUT.heapNumberMap + HEAP_OBJECT_TAG;
+export const ODDBALL_MAP = LAYOUT.oddballMap + HEAP_OBJECT_TAG;
+/** the tagged pointer of each Oddball */
+export const ODDBALL: Readonly<Record<OddballName, number>> = {
+  undefined: LAYOUT.undefined + HEAP_OBJECT_TAG,
+  null: LAYOUT.null + HEAP_OBJECT_TAG,
+  true: LAYOUT.true + HEAP_OBJECT_TAG,
+  false: LAYOUT.false + HEAP_OBJECT_TAG,
+};
+const ODDBALL_TO_NUMBER: Readonly<Record<OddballName, number>> = { undefined: NaN, null: 0, true: 1, false: 0 };
+const ODDBALL_VALUE: Readonly<Record<OddballName, unknown>> = { undefined: undefined, null: null, true: true, false: false };
+
+/** a field of a fixed object: its byte offset, how it is stored, its value (a tagged field holds a tagged pointer) */
+export type FixedField = [offset: number, kind: 'tagged' | 'i32' | 'f64', value: number];
+/** the objects at fixed addresses, field by field: the maps and the Oddballs */
+export function fixedObjects(t: Tagging): { at: number; fields: FixedField[] }[] {
+  const f = fieldsOf(t);
+  const map = (at: number, type: number) => ({ at, fields: [[f.map, 'tagged', META_MAP], [f.mapInstanceType, 'i32', type]] as FixedField[] });
+  return [
+    map(LAYOUT.metaMap, InstanceType.Map),
+    map(LAYOUT.heapNumberMap, InstanceType.HeapNumber),
+    map(LAYOUT.oddballMap, InstanceType.Oddball),
+    ...(Object.keys(OddballKind) as OddballName[]).map(name => ({
+      at: LAYOUT[name],
+      fields: [
+        [f.map, 'tagged', ODDBALL_MAP],
+        [f.oddballToNumber, 'f64', ODDBALL_TO_NUMBER[name]],
+        [f.oddballKind, 'i32', OddballKind[name]],
+      ] as FixedField[],
+    })),
+  ];
+}
 
 /** a tagged value on the host: a number for an i32 tagging, a BigInt for an i64 one (as mid and WebAssembly hold them) */
 export type Tagged = number | bigint;
@@ -100,17 +145,31 @@ export class HeapView {
     return this.tagging.type === 'i32' ? at + HEAP_OBJECT_TAG : BigInt(at + HEAP_OBJECT_TAG);
   }
 
-  /** write the two fixed maps */
+  /** write the fixed objects: the maps and the Oddballs */
   init(): this {
-    const f = fieldsOf(this.tagging);
-    for (const [at, type] of [
-      [LAYOUT.metaMap, InstanceType.Map],
-      [LAYOUT.heapNumberMap, InstanceType.HeapNumber],
-    ] as const) {
-      this.setField(at + f.map, META_MAP);
-      this.dv.setInt32(at + f.mapInstanceType, type, true);
-    }
+    for (const { at, fields } of fixedObjects(this.tagging))
+      for (const [offset, kind, value] of fields)
+        if (kind === 'tagged') this.setField(at + offset, value);
+        else if (kind === 'i32') this.dv.setInt32(at + offset, value, true);
+        else this.dv.setFloat64(at + offset, value, true);
     return this;
+  }
+
+  /** an Oddball as a tagged value */
+  oddball(name: OddballName): Tagged {
+    return this.tagging.type === 'i32' ? ODDBALL[name] : BigInt(ODDBALL[name]);
+  }
+
+  /** the JavaScript value a tagged Number or Oddball holds */
+  value(t: Tagged): unknown {
+    if (this.isSmi(t)) return this.read(t);
+    const at = this.address(t);
+    const f = fieldsOf(this.tagging);
+    if (this.field(at + f.map) !== ODDBALL_MAP) return this.read(t);
+    const kind = this.dv.getInt32(at + f.oddballKind, true);
+    const name = (Object.keys(OddballKind) as OddballName[]).find(n => OddballKind[n] === kind);
+    if (!name) throw new Error(`${t} is an Oddball of no kind (${kind})`);
+    return ODDBALL_VALUE[name];
   }
 
   /** x as a tagged value: a Smi when it is an integer in the Smi range and not -0, else a new HeapNumber */

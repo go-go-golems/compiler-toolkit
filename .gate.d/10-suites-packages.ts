@@ -51,9 +51,10 @@ const TESTS: TestSpec[] = [
   // CTK-015 phase 4b added 5 (layout.test.ts); CTK-021 moved 10 to packages/backend
   { ws: 'apps/wasm', expect: { 'checks-off': byArch({ x64: 250, arm64: 252 }), 'checks-on': byArch({ x64: 250, arm64: 252 }) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 1, inputs: { tools: NATIVE_TOOLS } },
   // CTK-038: apps/js, a JavaScript engine in V8's shape (milestone 1): the importer of node 22's bytecode, ign and its
-  // interpreter on the corpus, tjs and its check elimination, the lowering to mid, Wasm and native code (the native test
-  // runs on both architectures). Its capturing tests need node 22's V8 and are skipped on the hosts' node (24 of them)
-  { ws: 'apps/js', expect: { 'checks-off': at(106), 'checks-on': at(106) }, arch: ['x64', 'arm64'], minutes: 1, inputs: { tools: NATIVE_TOOLS } },
+  // interpreter on the corpus, tjs and its check elimination, the lowering to mid, Wasm and native code, the rtq Number
+  // builtins against the host on the interpreter, Wasm and native code (the native tests run on both architectures). Its
+  // capturing tests need node 22's V8 and are skipped on the hosts' node (24 of them)
+  { ws: 'apps/js', expect: { 'checks-off': at(118), 'checks-on': at(118) }, arch: ['x64', 'arm64'], minutes: 1, inputs: { tools: NATIVE_TOOLS } },
   // CTK-026: the compiler workbench's shell (projects, the diff, the page's blobs and policy, the worker protocol) and
   // ctk-c's workbench (tracing changes no output on any target, the browser's C library, the page's build); the page's
   // build reads SQLite's and Doom's sources from the third-party cache

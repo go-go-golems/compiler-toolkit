@@ -713,3 +713,77 @@ nor polls.
 - `gate: wait: unknown option --detach (wait takes --json FILE, --as-configured; to submit without waiting, pass
   --detach to the event)`; `spec/native-eh/tag on uu: no record with key "tag" (expected at least 6 passed); the
   records have keys: eh`.
+
+## Step 13: D1 — config-api §11, a suite of your own
+
+The documentation item, written after D0, B1, B2, C4 and C6 so that it describes them as built. Its example is D's own
+ticket script from `ctk-032/d`, rewritten the way D0 makes possible, and a test reads it from the page and plans it.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1; the coordinator's relay of "maybe there is a better solution to the 090 thing?
+…" (Step 3) asked that D1 be rewritten around imports and joins.
+**Assistant interpretation:** Item D1 as rewritten after D0: one tested ticket script and the facts around it.
+**Inferred user intent:** The next agent that adds a suite from a ticket succeeds the first time.
+**Commit (code):** ac88e61 — "gate docs: config-api §11, a suite of your own, around a tested ticket script (CTK-033 D1)"
+
+### What I did
+- Read D's script: `git show ctk-032/d:ttmp/2026/12/08/CTK-032-D--wasm-exception-handling-implementation-d/gate/95-eh-spec.ts`
+  (inlined `NODE`/`ALL`/`at` "the ticket's gate/ directory is linked, not relative to it", two `g.event.replace`).
+- `docs/config-api.md` §11 with the example between `<!-- example:suite-of-your-own -->` markers; user guide §9 pointer.
+- `test/suite-of-your-own.test.ts`: a temporary copy of the tracked `.gate.d/` and `package.json`, the other top-level
+  entries symlinked, the page's script written to `ttmp/2026/12/08/CTK-123--wasm-eh/gate/45-eh-spec.ts` and linked with
+  `link()`; load, then plan `test`/`checkpoint` and `--also`.
+- The `config`/`plan` output in the page: printed for real in such a copy, built by a scratch script
+  (`/tmp/d1-check/make.ts`, not committed), with `node <worktree>/tools/gate/bin/gate.ts link …`, `config`, `plan test
+  --changed apps/wasm/src/spec/main.ts [--also spec/interp-eh]` (output in Technical details).
+- `types.ts`: the `expect` doc comment, so the generated table row matches C6's (I had edited only the table in
+  edbe205).
+
+### Why
+- Reading the example from the page is the only way to keep a doc example and its test from drifting.
+- §11 rather than §8.n: no existing section number moves.
+
+### What worked
+- `✔ config-api §11: the page's own script loads …`; with the page at HEAD it fails at once (no example between the
+  markers). `npm test`: `ℹ tests 176 … ℹ pass 176 ℹ fail 0`.
+- `08-config-api-fields.ts --write` on the page changed only one row, which shows every other table, `expect`
+  included, matches the code.
+
+### What didn't work
+- The first scratch run printed nothing and exited 0: `node tools/gate/bin/gate.ts …` through the scratch copy's
+  `tools` symlink. `bin/gate.ts` runs `main` only when `resolve(process.argv[1])` equals its own real path, and the
+  symlinked path differs. Running the worktree's real `bin/gate.ts` with the scratch copy as cwd worked.
+- First test run: `actual: [ [ 'spec/native-eh', 'required', 'the exception-handling spec suite (CTK-123)' ] ]` without
+  `(g.join in …)`: I passed `table: config.events`, and the planner names a join's file only with the catalogue's own
+  table. Dropped the option.
+- The generator (`ttmp/2026/12/07/CTK-029--*/scripts/08-config-api-fields.ts --write`) also removed the server table's
+  `dashboard` row (`note: KEYS.server.dashboard: not a field of ServerConfig`): that row was written by hand before
+  this ticket. I restored the page from my copy taken before the run.
+
+### What I learned
+- The page's first draft said the fetch note lists `spec/native-eh, spec/interp-eh`; B1's note names only the
+  request's suites that name the fetch (`src/remote.ts:570`), so a `test` names `spec/native-eh`. Corrected.
+
+### What was tricky to build
+- Loading the real configuration with one extra file without touching the worktree: other test processes read the
+  real `.gate.d/` at the same time, so the link had to go into a copy.
+
+### What warrants a second pair of eyes
+- The record line in §11 is in the runner's form with illustrative numbers, and says so.
+- `ServerConfig` lacks `dashboard` while `KEYS.server` has it: the generator and the page disagree on that row (not
+  this ticket's change).
+
+### What should be done in the future
+- Add `dashboard` to `ServerConfig` in `types.ts` so the generator keeps the row.
+
+### Code review instructions
+- `git show ac88e61 -- tools/gate/docs/config-api.md tools/gate/test/suite-of-your-own.test.ts`;
+  `node --test test/suite-of-your-own.test.ts` in `tools/gate`.
+
+### Technical details
+- `config`: `45-eh-spec.local.ts -> ttmp/2026/12/08/CTK-123--wasm-eh/gate/45-eh-spec.ts (this worktree's own): 1 fetch,
+  2 suites, 2 joins` and `(2 rows joined: test spec/native-eh by 45-eh-spec.local.ts; checkpoint spec/native-eh by
+  45-eh-spec.local.ts)`.
+- `plan test --changed apps/wasm/src/spec/main.ts`: `why: the exception-handling spec suite (CTK-123) (g.join in
+  45-eh-spec.local.ts)`, `required    spec/native-eh    x64    1 item    18 s on 2  no-git:spec/native-eh?` (and arm64);
+  with `--also spec/interp-eh`: `why: asked for with --also`, `required    spec/interp-eh    x64    1 item    18 s on 1`.

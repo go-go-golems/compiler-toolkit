@@ -527,20 +527,28 @@ work, `npm run gate -- db report --since 24h` answers all three; this section wi
 The server has recorded live since its redeployment from this branch at 2026-12-08 22:00 UTC. The figures come from
 `db pull` and `scripts/02-utilization.py` (output: `scripts/02-utilization.out.md`). They cover the first 25 minutes,
 in which two `pr` gates ran on uu: r1465 (`ctk-032/eh`, 4,232 items run) and r1502 (this branch). That is 43 jobs on
-uu, every one sampled, across 37 families.
+uu, every one sampled, across 34 families (bling ran three more jobs, of the spec suites).
 
 - **The jobs used 34 % of the hardware threads they were given.**
   - uu's jobs held 206.9 slot-minutes, which is 413.7 thread-minutes, since a slot on uu is a core and its SMT
     sibling. Their process trees used 138.6 CPU-minutes.
   - Per job, that is 0.67 threads per slot.
+  - In cores, not threads: a slot is in use when either of its threads runs, and that share cannot exceed the sum of
+    the two threads' busy shares. So the slots given were in use at most 67 % of the time, and packing jobs by their
+    use can run about 1.5 times as many at once by cores, not 3 times; what the second hardware thread of each core
+    adds on top was not measured.
 - **Every family behaves the same.**
   - Jobs given 2 slots (4 threads) used 1.2–1.7 threads on average: realworld and realworld-rt (xz, zstd, MicroPython,
-    sqlite, lua, quickjs, doom, …), c-testsuite, spec/native, workbench and the gate's own tests.
+    sqlite, lua, quickjs, doom, …), c-testsuite, spec/native and workbench; the gate's own tests used 1.89.
   - The torture corpus, given 4 slots (8 threads), used 1.75 (22 %).
   - Jobs given 1 slot used 1.2–1.3 threads (59–64 %).
 
-  That is one Node main thread plus V8's helper threads (compilation, GC): the runners work one item at a time.
-  §9.3 item 4's proxy guessed it from item times; the CPU confirms it.
+  That is one Node main thread plus V8's helper threads (compilation, GC). For the long real-world jobs the time is
+  not even in their items: the items' summed time is 6 % of realworld/zstd's run time (11–12 min), 10–18 % of xz's
+  and 2 % of sqlite's, so most of such a job runs outside its tests, by all appearances building the program, on about
+  one thread. Those jobs set the floor of a `pr` however the jobs are packed; compiling in parallel up to `--jobs`
+  would lower it. MicroPython is the exception that is not understood yet: its items' times sum to 7.6–8.3 times its
+  run time at 1.3 threads used.
 - **The host agrees, and nothing else used the gate's CPUs.**
   - In each 10-minute window, the scheduler had 62–83 % of uu's slots given out, and `/proc/stat` saw 24–29 % of the
     gate's 24 threads busy.

@@ -1,0 +1,162 @@
+---
+Title: Diary
+Ticket: CTK-032-C
+Status: active
+Topics:
+    - backend
+    - testing
+DocType: log
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: ""
+LastUpdated: 2026-12-08T05:50:00-05:00
+WhatFor: ""
+WhenToUse: ""
+---
+
+# Diary — CTK-032-C (Wasm exception handling, implementation C)
+
+Branch: `ctk-032/c` (worktree `compiler-toolkit-wt/eh-c`), started from `203187b76a1b`.
+
+## 0. The request, verbatim
+
+> You are agent C of a group working on the same feature in separate worktrees. Your ticket is CTK-032-C; create it
+> first with `docmgr ticket create-ticket --ticket CTK-032-C --title "Wasm exception handling, implementation C"`.
+> Your brief is the CTK-032 ticket's design-doc/01-brief.md in this worktree … Read both, then do the work the brief
+> describes in this session: design what you need, implement it, test it as the brief says, and keep your diary and
+> friction log as you go. Your branch started from 203187b76a1b; use that commit as the gate's base
+> (--base 203187b76a1b). Your time is limited to about 4 hours 0 minutes; commit working states as you reach them …
+> When you finish, end with a short summary: what works, what does not, your last commit, and the gate requests you
+> made.
+
+## 1. Reading the brief and the landscape (00:20–00:40)
+
+Read `design-doc/01-brief.md` and `design-doc/02-landscape…`. The scope: the final form (3.0) of exception handling —
+tag section 13, tag imports/exports, `try_table` with `catch`/`catch_ref`/`catch_all`/`catch_all_ref`, `throw`,
+`throw_ref`, `exnref` — in the decoder, validator, interpreter and the x86-64/AArch64 backends. Success: the spec's
+`tag`, `throw`, `throw_ref` and `try_table` scripts, pinned by sha256, pass on the interpreter and on both native
+backends; every existing check keeps passing.
+
+## 2. Where the spec tests come from (00:40–01:00)
+
+The brief says the EH scripts are not in the pinned spec data and pinning them is part of the work. Findings:
+
+- `apps/wasm/src/spec/data.ts` pins wazero v1.9.0's `spectest/v1` and `spectest/v2` (the 1.0 spec and the 2.0 draft);
+  neither has EH.
+- The network is reachable from this laptop. wazero has a `spectest/exception-handling/testdata` directory from
+  v1.10 or so; I fetched `https://github.com/tetratelabs/wazero/archive/refs/tags/v1.12.0.tar.gz` and its sha256 is
+  `81afcc5576db589dda5403f71aa5ae2593222a7ba9671007484bf0ce6e21e7ba` (4279128 bytes, checked with `sha256sum`).
+  `wazero-1.12.0/internal/integration_test/spectest/exception-handling/testdata` holds `tag`, `throw`, `throw_ref` and
+  `try_table` as `wast2json` JSON plus one `.wasm` per module (40 files), which is exactly what the brief asks for:
+  wabt's conversion of the spec's scripts, not someone's rewrite.
+- Command counts of the four scripts (`python3` over the JSONs): `tag` 10, `throw` 13, `throw_ref` 15, `try_table` 67.
+  New command kind for the runner: `assert_exception` (7 + 7 + 4 of them), and no `assert_return` ever asks for an
+  `exnref` value, which keeps the value comparison out of scope.
+- `try_table.wast` uses two functions with `return_call`/`return_call_indirect` (tail calls, a different proposal) in
+  the same module as the rest of its tests: without them the module does not decode and ~50 commands fail. So the
+  engine needs tail calls too, decoded and translated as `call` + `return`.
+- The last module of `try_table.wast` uses typed function references (`(tag (param (ref $t)))`, `(ref null $t)`):
+  value types 0x63/0x64, i.e. the typed-function-references (GC) proposal, which this engine does not have. 8 commands
+  of `try_table` are on that module.
+- `tag.wast` has two `assert_unlinkable` cases that turn on *type identity*: a tag whose type is a member of a rec
+  group of two identical `(func)`s must not link with a tag whose type is a standalone `(func)`, nor with the other
+  member of an equal group. Structural equality alone links all of them.
+
+Decisions (design-doc/01 in this ticket):
+
+- **Features**: a new `WASM_EH` preset (`WASM2` + `exceptionHandling` + `tailCall`), *not* in `WASM2`. Reason:
+  `apps/wasm/test/decode.test.ts` asserts that section id 0x0d is malformed with the default features, and the v2
+  suite (the 2.0 draft) must refuse a tag section. So all EH decoding is gated on `features.exceptionHandling`.
+- **Type identity**: a `FuncType` gets an optional `rec` key (`<index in group>#<the group's types>`) when it comes
+  from a rec group; tag linking compares the key with the shape. This is the smallest thing that makes the two
+  `assert_unlinkable` cases of `tag.wast` behave.
+- **Exceptions in mid**: a new family of `eh.*` ops (`eh.begin`, `eh.arg_i32/i64/ref`, `eh.go`, `eh.pending`,
+  `eh.take`, `eh.throw_ref`, `eh.tag_of`, `eh.tag_id`, `eh.get_i32/i64/ref`) whose state is the runtime's
+  (`MidEh` in `packages/mid/src/runtime.ts`). An exception is a tag identity and a payload of values; it is
+  *pending* while it travels.
+- **Unwinding**: an exception crosses frames by *returning*: a throw sets the pending flag and jumps to the innermost
+  `try_table`'s dispatch block (or the function's unwind block, which returns dummy results), and after every call the
+  translator emits `eh.pending()` and a branch to the handler. This is apps/c's setjmp/longjmp scheme
+  (`apps/c/src/lower/sjlj.ts`) generalized — no unwind tables, no landing pads, no frame-pointer chain, works on both
+  backends with no backend change. Cost: one load+test+branch per call, and only in modules that use EH
+  (`meta.usesEh`), so every module without EH stays byte-for-byte what it was.
+- **f32/f64 payload slots** hold the *bits* (the translator reinterprets); `exnref` is a reference type of its own in
+  mid (`RefType` gained it), and the native ABI will treat it like the other references (i64-shaped) when the backends
+  select these ops.
+- **`catch` clause labels** are resolved in the context *outside* the `try_table` (its own label is not counted). I
+  first implemented the other reading (the try_table's label is 0) and `throw.0.wasm`, `throw_ref.0.wasm` and
+  `try_table.1.wasm` failed validation with `type mismatch`; `try_table.wast`'s `(try_table (catch_ref $e 0) …)` in a
+  function whose result is `exnref` settled it (with the other reading that module would be invalid, and it is valid).
+- **Tail calls** are translated as `call` then `return`, with the pending check going to the function's unwind block
+  rather than to the function's own handler — that is what makes `return-call-in-try-catch` throw: a tail call
+  replaces the frame, and the handler goes with it.
+- `assert_exception` in the runner: an uncaught exception leaves `invoke()` as a new `WasmException` (not a `Trap`),
+  and `assert_exception` asks for exactly that.
+- A `(ref $t)` value type (0x63/0x64) in a module decoded with `exceptionHandling` throws `UnsupportedError`, which
+  the runner counts as *unsupported*, not as a validity verdict: the engine does not have that proposal.
+
+## 3. Implementation, in order (01:00–03:10)
+
+1. `packages/mid/src/module.ts`: `RefType` gained `exnref`; `ExternKind` and `ImportDesc` gained `tag`;
+   `WasmModule.tags`; `CatchClause`; `Instr.catches`; `FuncType.rec`; `Features.exceptionHandling` and `.tailCall`;
+   `WASM_EH`; `tagTypes()`; `usesEh()`.
+2. `packages/mid/src/opcodes.ts`: the `tag` and `try_table` immediate kinds, the `exceptionHandling` and `tailCall`
+   proposals, opcodes 0x08 `throw`, 0x0a `throw_ref`, 0x1f `try_table`, 0x12 `return_call`, 0x13
+   `return_call_indirect`.
+3. `apps/wasm/src/binary.ts`: section 13 in the order table (between memory and global), gated on the feature; rec
+   groups in the type section (flattened, with the `rec` key); the tag attribute byte; import kind 4 (which carries a
+   tag *type*, i.e. an attribute byte and then the type index — I got this wrong first and `tag.1.wasm` and
+   `try_table.1.wasm` failed with `integer too large`); export kind 4; `exnref` 0x69 in `valType`/`refType`; the
+   `try_table` immediate (block type, then the catch clause vector, then a nested body) and 0x63/0x64 as
+   unsupported-with-EH.
+4. `apps/wasm/src/validate.ts`: tags in the context and `unknown tag N`; a tag's type must have no results
+   (`non-empty tag result type`); `throw`, `throw_ref`, `try_table` (clause label types == the tag's parameters plus
+   `exnref` for the `_ref` kinds); `return_call`/`return_call_indirect`.
+5. `packages/mid/src/ir.ts`: the `eh.*` ops and `ModuleMeta.tags`, `.usesEh`; `packages/mid/src/runtime.ts`: `MidEh`;
+   `verify.ts`: their operand types and a `ref` operand kind; `ssa.ts`: a zero of type `exnref`.
+6. `apps/wasm/src/translate.ts`: the `try` control frame with its clauses resolved outside, the lazy dispatch block, the
+   function's unwind block with dummy results, `throw`/`throw_ref`, `try_table`, tail calls, and the pending check
+   after every call/`call_indirect` (only when the module uses EH).
+7. `apps/wasm/src/runtime.ts`: `TagInst` (identity: a process-wide number; an imported tag is the exporter's tag),
+   `Exn`, `WasmException`, the shared `ehState` (an exception crosses instances: a module throws, its importer
+   catches), `Instance.tags`, `Instance.eh` (the `MidEh` methods), tag imports checked by type identity, tag exports,
+   and the `invoke()` boundary that turns a still-pending exception into a `WasmException`.
+8. `apps/wasm/src/spec/data.ts`: `EH_DATA` (the v1.12.0 archive, sha256 above, its testdata directory, 40 files),
+   `ehDir()`, `fetchEhData()`, and `node src/spec/data.ts eh` as the fetch command; the v1/v2 fetch was refactored onto
+   the same `archive()`/`extract()` helpers.
+9. `apps/wasm/src/spec/runner.ts`: `Suite` = `v1 | v2 | eh`, `FEATURES.eh = WASM_EH`, `assert_exception`, and
+   `assert_malformed`/`assert_invalid` counting an `UnsupportedError` as unsupported rather than failed.
+   `spec/main.ts`, `native.ts`, `rv32emu.ts`, `rv32board.ts`: the suite type.
+10. `packages/backend/src/{rv32,wasm,x64}/…`: a tag import or tag export in a backend that has no tags is an error;
+    type-level only (no behaviour change).
+
+Result on the interpreter (`cd apps/wasm && CTK_EH_SPEC_DIR=/tmp/wz/…/testdata node --conditions=ctk-source
+--stack-size=4000 src/spec/main.ts eh`):
+
+```
+script                              passed  failed skipped   unsup  msg≠      ms
+tag                                      8       0       0       0     0       3
+throw                                   13       0       0       0     2       8
+throw_ref                               15       0       0       0     0       4
+try_table                               56       0       2       8     0       8
+eh: 92 passed, 0 failed, 2 skipped …, 2 refused with another message
+eh: 8 unsupported by this engine …, in 1 scripts
+```
+
+The 2 skipped are the text-format `assert_malformed` modules (`try_table.3.wat`, `.4.wat`: no text parser); the 8
+unsupported are the typed-function-references module of `try_table.wast` and the commands on it; the 2 message
+mismatches are `throw.wast`'s long expected texts (`type mismatch: instruction requires [i32] but stack has []`) for
+which this validator says `type mismatch (in function 0)` — the module is refused, which is what the assertion is for.
+
+Commit: `99435b2 wasm: exception handling in the decoder, validator and interpreter`.
+
+## 4. Gate setup (03:10–03:25)
+
+`npm run gate -- link ttmp/2026/12/08/CTK-032-C--…/gate` links one file,
+`95-eh-spec.ts`: the `spec-eh` data pin (the `EH_DATA` sha256), the `spec-eh` fetch
+(`node apps/wasm/src/spec/data.ts eh`), and the suite `spec/eh-interp` (`npm run spec -- eh` on the interpreter,
+`expect: { eh: at(92) }`, engine `eh` so that `g.onRequest(['interp','rv32emu'])` does not keep it out). The file is
+numbered 95 so that it loads *after* `90-events.ts` and can add a take row to `test` and `checkpoint` for a suite an
+agent's own branch adds — otherwise no event names it and `test` never runs it.

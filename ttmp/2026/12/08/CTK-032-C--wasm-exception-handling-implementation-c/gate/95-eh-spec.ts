@@ -1,0 +1,54 @@
+// 95-eh-spec.ts — CTK-032-C: the WebAssembly exception-handling spec scripts (tag, throw, throw_ref, try_table) on the
+// engines this branch implements them on. This is a ticket's own gate file (CTK-032-C), linked into the worktree with
+// `npm run gate -- link ttmp/2026/12/08/CTK-032-C--*/gate`; it is not part of .gate.d/ yet.
+//
+// The data: apps/wasm/src/spec/data.ts's EH_DATA, wazero v1.12.0's copy of wabt's wast2json output for the four
+// scripts, pinned by the archive's sha256 and fetched with `node apps/wasm/src/spec/data.ts eh`. The scripts are not in
+// the v1/v2 directories the spec suite already pins (those are the 1.0 spec and the 2.0 draft: no exception handling).
+
+import type { Arch, GateConfig, Suite, Take } from '@go-go-golems/ctk-gate';
+import { ALL, at, NODE } from '../../../../../../.gate.d/lib.ts';
+import { EH_DATA } from '../../../../../../apps/wasm/src/spec/data.ts';
+
+/** what the interpreter passes today: 8 + 13 + 15 + 56 of the scripts' 100 commands, 2 text-format modules skipped,
+ * 8 unsupported (one module of try_table.wast uses typed function references, a proposal the engine does not have) */
+const PASSED = 92;
+
+function ehSuite(name: string, engine: string, flags: string[], arch: Arch[], min: number, jobs = 1): Suite {
+  return {
+    name,
+    what: `the exception-handling scripts (tag, throw, throw_ref, try_table) on ${name}`,
+    engine,
+    cwd: 'apps/wasm',
+    argv: [...NODE, 'src/spec/main.ts', 'eh', ...flags, '--work', '{work}'],
+    report: 'records',
+    arch,
+    jobs,
+    minutes: 0.5,
+    timeout: 15,
+    workspaces: ['apps/wasm'],
+    inputs: { own: ['package.json', 'src/**'], tools: engine === 'native' ? ['node', 'cc'] : ['node'] },
+    fetch: ['spec-eh'],
+    expect: { eh: at(min) },
+    tiers: ALL,
+  };
+}
+
+export default (g: GateConfig) => {
+  g.dataPins(() => ({ 'spec-eh': EH_DATA.sha256 }));
+  g.fetch({
+    name: 'spec-eh',
+    what: "the WebAssembly exception-handling scripts' test data (apps/wasm/src/spec/data.ts, wazero v1.12.0)",
+    argv: ['node', 'apps/wasm/src/spec/data.ts', 'eh'],
+    timeout: 10,
+  });
+  g.suite(ehSuite('spec/eh-interp', 'eh', [], ['x64'], PASSED));
+  // this is an agent's ticket file, loaded after 90-events.ts: `test` and `checkpoint` take the new suite when apps/wasm
+  // changed (its workspace). The coordinator moves these lines into 90-events.ts (or 20-suites-wasm.ts's takes) when
+  // the branch lands, so that the repository's own policy runs it.
+  const own: Take = { suites: ['spec/eh-interp'], when: 'own', strength: 'required', why: 'the exception-handling scripts of the changed front end' };
+  g.event.replace('test', e => ({ ...e, take: [...e.take, own] }));
+  g.event.replace('checkpoint', e => ({ ...e, take: [...e.take, own] }));
+  // the native engines: not implemented on this branch (the backends select no eh op yet), so the suites are declared
+  // but the records would be "unsupported". Left out until the native backends land.
+};

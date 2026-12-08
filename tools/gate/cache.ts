@@ -1,10 +1,7 @@
-// cache.ts — the tree a run tests, as git sees it (README.md, "The cache"). The hash is the git tree of the worktree
-// with its uncommitted and untracked files (not the ignored ones): `git add -A` into a temporary copy of the index,
-// then `git write-tree`. The worktree's own index is not touched. The same file list is what a copy receives, so the
-// hash names exactly what ran.
-//
-// A suite's cache key (agent.ts, cacheKey) is this hash, the suite's definition and the host's toolchain: a suite
-// that passed on a key is not run again on it (`--no-cache` runs it all the same).
+// cache.ts — the tree a request tests, as git sees it. The hash is the git tree of the worktree with its uncommitted
+// and untracked files (not the ignored ones): `git add -A` into a temporary copy of the index, then `git write-tree`.
+// The worktree's own index is not touched. The same file list is what the upload to a host receives (src/deploy.ts),
+// so the hash names exactly what ran; `treeIndex` gives each file's git object id, which fingerprints read (inputs.ts).
 
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, lstatSync, mkdtempSync, rmSync } from 'node:fs';

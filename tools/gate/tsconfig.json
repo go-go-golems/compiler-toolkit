@@ -16,5 +16,5 @@
     "skipLibCheck": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["*.ts", "src", "sim", "test"]
+  "include": ["*.ts", "bin", "src", "sim", "test"]
 }

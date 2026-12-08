@@ -10,8 +10,7 @@ import { test } from 'node:test';
 import { isGit } from '../cache.ts';
 import { EVENTS, POLICY } from '../events.ts';
 import type { Event, EventPolicy } from '../events.ts';
-import { HOSTS as GATE_HOSTS } from '../hosts.ts';
-import { affected, matches, reachOf, select } from '../select.ts';
+import { matches, reachOf } from '../select.ts';
 import { SUITES } from '../suites.ts';
 import { catalogue, REPO } from '../src/catalogue.ts';
 import { fingerprinter, treeOf } from '../src/inputs.ts';
@@ -175,16 +174,13 @@ for (const pr of PRS)
     assert.deepEqual(p.requests.slice(1).map(r => [r.event, r.demands.length]), [['campaign', 1]]);
   });
 
-test("phase 4c's agents: today's affected took every suite the change reached (37 of 49 and 190 core-minutes); test and checkpoint take a fraction", () => {
+test("phase 4c's agents: pr requires every suite the change reaches (the old driver's affected tier: 37 of 49); test and checkpoint take a fraction", () => {
   for (const name of ['#27 inline-a64', '#27 rv32-remat', '#27 vectorize']) {
     const { files, roots } = PRS.find(p => p.name === name)!;
-    const sel = select(SUITES, { tier: 'affected', affected: affected(cat.workspaces, files, new Map(Object.entries(roots))), hostOf: { x64: GATE_HOSTS['uu']!, arm64: GATE_HOSTS['bling']! } });
-    const today = new Set(sel.runs.flatMap(r => r.suites.map(s => s.name)));
     const change = changeFor(files, roots);
-    const pr = planFor('pr', change).picks.filter(x => x.strength === 'required').map(x => x.family.suite!.name);
-    assert.deepEqual([...today].sort(), pr.sort(), `${name}: affected is the pr's required set`);
-    assert.ok(planFor('test', change).picks.length <= today.size / 4, `${name}: test`);
-    assert.ok(planFor('checkpoint', change).picks.length <= today.size / 2, `${name}: checkpoint`);
+    const pr = planFor('pr', change).picks.filter(x => x.strength === 'required').length;
+    assert.ok(planFor('test', change).picks.length <= pr / 4, `${name}: test`);
+    assert.ok(planFor('checkpoint', change).picks.length <= pr / 2, `${name}: checkpoint`);
   }
 });
 
@@ -218,7 +214,7 @@ test("fingerprints: equal for a family whose inputs a change did not touch, diff
 });
 
 test('npm run gate -- plan: the table for a change; an unknown event is a usage error', () => {
-  const gate = new URL('../gate.ts', import.meta.url).pathname;
+  const gate = new URL('../bin/gate.ts', import.meta.url).pathname;
   const out = execFileSync(process.execPath, [gate, 'plan', 'checkpoint', '--changed', 'apps/query/src/q1.ts'], { encoding: 'utf8' });
   assert.match(out, /^plan checkpoint on tree /);
   assert.match(out, /changed: apps\/query\n/);

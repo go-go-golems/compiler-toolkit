@@ -80,7 +80,7 @@ const DEFINITION = ['cwd', 'argv', 'list', 'env', 'report', 'jobs', 'timeout', '
  * reporter they load, and hosts.ts (the hosts' environment for jobs). Not suites.ts (each suite's definition stands
  * for it), nor the driver, the planner's events, the ticket-reference check or the reports. A test keeps this list
  * equal to the import closure (test/enforce.test.ts). */
-export const HARNESS_FILES = ['agent', 'enforce', 'hosts', 'inputs', 'items', 'job', 'lock', 'prepare', 'proc', 'reap', 'records', 'reporter', 'roots', 'schedule', 'select', 'types', 'verdict'].map(f => `tools/gate/${f}.ts`);
+export const HARNESS_FILES = ['agent', 'enforce', 'hosts', 'inputs', 'items', 'job', 'lock', 'prepare', 'proc', 'reap', 'records', 'reporter', 'roots', 'select', 'types', 'verdict'].map(f => `tools/gate/${f}.ts`);
 const HARNESS_SET = new Set(HARNESS_FILES);
 export const HARNESS = (path: string): boolean => HARNESS_SET.has(path);
 

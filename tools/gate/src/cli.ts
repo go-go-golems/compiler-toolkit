@@ -22,9 +22,6 @@
 //   npm run gate -- cancel ID
 //   npm run gate -- hosts           each host: its cores, what it may use now and why, its load, its jobs
 //   npm run gate -- server up|down|status|attach HOST      the deployment (deploy.ts)
-//
-// The old in-process driver stays reachable as `npm run gate -- --local quick|affected|full …` until it is deleted
-// (tasks.md).
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -63,7 +60,7 @@ export async function main(argv: string[]): Promise<number> {
   if (cmd === 'server') return serverCommand(argv.slice(1), REPO);
   if ((EVENTS as readonly string[]).includes(cmd)) return submitEvent(cmd as Event, argv.slice(1));
   if (!['wait', 'status', 'explain', 'ledger', 'cancel', 'hosts'].includes(cmd)) {
-    log(`gate: ${cmd ? `unknown command ${cmd}` : 'a command'}: ${EVENTS.join(', ')}, wait, status, explain, ledger, cancel, hosts, server; or --local quick|affected|full for the old driver`);
+    log(`gate: ${cmd ? `unknown command ${cmd}` : 'a command'}: plan, ${EVENTS.join(', ')}, wait, status, explain, ledger, cancel, hosts, server`);
     return 2;
   }
   const fwd = await forward();

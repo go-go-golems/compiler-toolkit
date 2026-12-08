@@ -15,7 +15,7 @@
 // gated (tools/gated, CTK-029) reads the same hosts: uu has the `timing` resource and keeps other work to quietCores
 // beside a timed run; bling is shared with the user's other projects, so the cores it may use follow its load.
 
-import type { Arch, Host } from './types.ts';
+import type { Host } from './types.ts';
 
 export const HOSTS: Record<string, Host> = {
   laptop: {
@@ -24,8 +24,6 @@ export const HOSTS: Record<string, Host> = {
     root: '~/.cache/ctk-gate',
     env: {},
     cores: ['0', '1', '2', '3'],
-    slots: 1,
-    copy: false,
   },
   uu: {
     name: 'uu',
@@ -35,8 +33,6 @@ export const HOSTS: Record<string, Host> = {
     envFile: '~/ctk-uu/env',
     env: { CTK_THIRD_PARTY: '~/ctk-uu/_third_party', CTK_NO_TIMING_WAIT: '1' },
     cores: Array.from({ length: 12 }, (_, c) => `${c},${c + 16}`),
-    slots: 2,
-    copy: true,
     thirdParty: '~/ctk-uu/_third_party',
     timing: true,
     // CTK-029 phase 5's calibration (ttmp/2026/12/07/CTK-029--*/scripts/02-quiet-calibration.sh): clang kernels on the
@@ -51,15 +47,7 @@ export const HOSTS: Record<string, Host> = {
     root: '~/ctk-arm64',
     env: { CTK_THIRD_PARTY: '~/ctk-arm64/_third_party' },
     cores: ['0', '1', '2', '3'],
-    slots: 1,
-    copy: true,
     thirdParty: '~/ctk-arm64/_third_party',
     shared: true,
   },
-};
-
-/** the hosts of a tier: the laptop for quick; otherwise one per architecture */
-export const TIER_HOSTS: Record<'quick' | 'remote', Partial<Record<Arch, string>>> = {
-  quick: { x64: 'laptop' },
-  remote: { x64: 'uu', arm64: 'bling' },
 };

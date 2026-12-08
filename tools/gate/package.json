@@ -8,12 +8,15 @@
   "engines": {
     "node": ">=22.18"
   },
+  "bin": {
+    "gate": "bin/gate.ts"
+  },
   "scripts": {
     "check": "tsc -p tsconfig.json",
     "test": "npm run check && node --test test/*.test.ts",
     "scenarios": "node sim/run.ts",
     "report": "mkdir -p out && node sim/run.ts --md out/SCENARIOS.md",
-    "gate": "node gate.ts"
+    "gate": "node bin/gate.ts"
   },
   "devDependencies": {
     "@types/node": "24.19.4",

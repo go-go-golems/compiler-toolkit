@@ -1,4 +1,4 @@
-// The tree hash (untracked files in, ignored ones out, the real index untouched) and the cache key.
+// The tree hash: untracked files in, ignored ones out, the real index untouched.
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -6,9 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { cacheKey } from '../agent.ts';
 import { treeFiles, treeInfo } from '../cache.ts';
-import { SUITES } from '../suites.ts';
 
 const git = (dir: string, ...args: string[]) =>
   execFileSync('git', ['-C', dir, '-c', 'user.email=gate@test', '-c', 'user.name=gate', ...args], { encoding: 'utf8' });
@@ -43,15 +41,4 @@ test('tree hash: the worktree as git add -A sees it, without touching the index'
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-});
-
-test('cache key: the tree, the suite definition and the toolchain each change it', () => {
-  const s = SUITES.find(x => x.name === 'spec/native')!;
-  const tc = { node: 'v24.18.0', arch: 'x64', platform: 'linux', tools: { clang: 'clang 18' } };
-  const k = cacheKey('t1', s, tc);
-  assert.equal(cacheKey('t1', s, tc), k);
-  assert.notEqual(cacheKey('t2', s, tc), k);
-  assert.notEqual(cacheKey('t1', { ...s, expect: { v1: { min: 1 } } }, tc), k);
-  assert.notEqual(cacheKey('t1', s, { ...tc, node: 'v26.8.1' }), k);
-  assert.notEqual(cacheKey('t1', s, { ...tc, tools: { clang: 'clang 19' } }), k);
 });

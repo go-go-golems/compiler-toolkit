@@ -25,11 +25,10 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { NPM, reads, resolve } from './inputs.ts';
+import { NPM, reads } from './inputs.ts';
 import type { Resolved } from './inputs.ts';
 import { rootReach } from './roots.ts';
 import type { Reach } from './roots.ts';
-import type { Arch, Host, Suite, Tier } from './types.ts';
 
 export interface Workspace {
   dir: string;
@@ -162,23 +161,8 @@ export function changeAgainst(repo: string, o: { base: string; head?: string; ch
   return { files, roots, mergeBase: mb };
 }
 
-const resolved = new WeakMap<Workspace[], Map<string, Resolved>>();
-/** a suite's inputs, resolved once per workspace list */
-export function inputsOf(s: Suite, ws: Workspace[]): Resolved {
-  let m = resolved.get(ws);
-  if (!m) resolved.set(ws, (m = new Map()));
-  let r = m.get(s.name);
-  if (!r) m.set(s.name, (r = resolve(s, ws)));
-  return r;
-}
-
-/** whether a change reaches a suite (it reads a changed file), and whether it changed one of the suite's own workspaces
- * (the quick tier tests only those) */
-export function reach(a: Affected, s: Suite): { reached: boolean; own: boolean } {
-  return reachOf(a, inputsOf(s, a.ws));
-}
-
-/** the same for resolved inputs (gated's proposed families have no suite) */
+/** whether a change reaches a family (it reads a changed file), and whether it changed one of the family's own
+ * workspaces */
 export function reachOf(a: Affected, r: Resolved): { reached: boolean; own: boolean } {
   if (a.all) return { reached: true, own: r.own.some(w => a.direct.has(w) || a.docs.has(w)) };
   const hit = a.files.filter(f => reads(r, f));
@@ -188,71 +172,8 @@ export function reachOf(a: Affected, r: Resolved): { reached: boolean; own: bool
 /** the engines whose suites run only when asked for */
 export const ON_REQUEST = ['interp', 'rv32emu'];
 
-export interface Selection {
-  /** what runs where */
-  runs: { host: Host; suites: Suite[] }[];
-  notRun: { suite: string; why: string }[];
-  /** suites the tier would take but left out for their engine (not asked for) */
-  onRequest: string[];
-}
-
 /** a suite name against a pattern: equal, a prefix up to a slash (`spec` takes `spec/native`), or a `*` glob */
 export function matches(name: string, pattern: string): boolean {
   if (pattern.includes('*')) return new RegExp(`^${pattern.replace(/[.+^$()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`).test(name);
   return name === pattern || name.startsWith(`${pattern}/`);
-}
-
-export interface SelectOptions {
-  tier: Tier;
-  /** null: no change information (everything is affected) */
-  affected: Affected | null;
-  /** suite patterns: only these (naming an opt-in suite selects it) */
-  only?: string[];
-  /** opt-in suites to add (patterns) */
-  with?: string[];
-  /** engines of ON_REQUEST to run as well (`--engines`) */
-  engines?: string[];
-  /** architecture → host for this run */
-  hostOf: Partial<Record<Arch, Host>>;
-}
-
-/** the suites a tier takes, each on the host of each of its architectures */
-export function select(suites: Suite[], o: SelectOptions): Selection {
-  const a = o.affected;
-  // a pattern that names no suite at all is a mistake, not an empty selection that passes
-  for (const p of o.only ?? []) if (!suites.some(s => matches(s.name, p))) throw new Error(`--suites ${p}: no such suite`);
-  for (const e of o.engines ?? []) if (!suites.some(s => s.engine === e)) throw new Error(`--engines ${e}: no suite runs on it`);
-  const asked = (s: Suite) => !s.engine || !ON_REQUEST.includes(s.engine) || (o.engines ?? []).includes(s.engine) || (o.only ?? []).includes(s.name);
-  const reaches = (s: Suite) => !a || reach(a, s).reached;
-  const changedItself = (s: Suite) => !a || reach(a, s).own;
-  let chosen = suites.filter(s => {
-    if (!s.tiers.includes(o.tier)) return false;
-    if (s.optIn && !(o.with ?? []).some(p => matches(s.name, p)) && !(o.only ?? []).some(p => matches(s.name, p))) return false;
-    if (o.tier === 'full') return true;
-    if (o.tier === 'affected') return reaches(s);
-    // quick: tests of the workspaces changed themselves, type-checks of the others a change reaches
-    return s.report === 'exit' ? reaches(s) : changedItself(s);
-  });
-  // --suites first: only a test that will run may make a workspace's type-check redundant (PR #15 review)
-  if (o.only?.length) chosen = chosen.filter(s => o.only!.some(p => matches(s.name, p)));
-  const onRequest = chosen.filter(s => !asked(s)).map(s => s.name);
-  chosen = chosen.filter(asked);
-  if (o.tier === 'quick') {
-    const tested = new Set(chosen.filter(s => s.report !== 'exit').flatMap(s => s.workspaces));
-    chosen = chosen.filter(s => s.report !== 'exit' || !s.workspaces.every(w => tested.has(w)));
-  }
-  const runs = new Map<string, { host: Host; suites: Suite[] }>();
-  const notRun: { suite: string; why: string }[] = [];
-  for (const s of chosen)
-    for (const arch of s.arch) {
-      if (o.tier === 'quick' && arch !== 'x64') continue;
-      const host = o.hostOf[arch];
-      if (!host) {
-        notRun.push({ suite: s.name, why: `no ${arch} host in this run` });
-        continue;
-      }
-      if (!runs.has(host.name)) runs.set(host.name, { host, suites: [] });
-      runs.get(host.name)!.suites.push(s);
-    }
-  return { runs: [...runs.values()], notRun, onRequest };
 }

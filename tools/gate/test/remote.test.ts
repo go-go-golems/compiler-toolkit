@@ -66,7 +66,7 @@ function hostRoot(name: string): string {
   return root;
 }
 
-const HOST = (root: string): Host => ({ name: 'here', arch: 'x64', root, env: {}, cores: ['0', '1', '2', '3'], slots: 1, copy: false });
+const HOST = (root: string): Host => ({ name: 'here', arch: 'x64', root, env: {}, cores: ['0', '1', '2', '3']});
 
 /** a Remote and an executor joined by a link, as the server joins them (asynchronously, as a pipe would) */
 function cluster(root: string, lostAfterMs = 60_000) {

@@ -1,14 +1,12 @@
-// types.ts — the gate's data: suites, hosts, the plan the driver sends an agent, the events an agent sends back, and
-// the run record (README.md).
+// types.ts — the gate's data: suites, hosts, and what a job reports (README.md).
 
-import type { GateRecord, RunnerRecord } from './records.ts';
+import type { RunnerRecord } from './records.ts';
 
 export type Arch = 'x64' | 'arm64';
 
-/** quick: the laptop, type-checks and the tests of changed workspaces; affected: the suites whose workspaces a change
- * reaches, on their hosts; full: every suite on every host (what a PR needs) */
+/** the tiers a suite belongs to: `full` is what a pull request's gate takes (the planner's `tier` of an event, events in
+ * .gate.d/); `quick` and `affected` were the old driver's (a type-check is `quick` only) */
 export type Tier = 'quick' | 'affected' | 'full';
-export const TIERS: readonly Tier[] = ['quick', 'affected', 'full'];
 
 /** how a job reports its results:
  *  - records:   the runner appends one `ctk-records/2` line per item to the file GATED_RESULTS names (README.md, "Items");
@@ -101,10 +99,6 @@ export interface Host {
   /** the cores jobs run on, each the CPU list of its hardware threads (`'0,16'` on uu: a core and its SMT sibling). The
    * scheduler's budget is their number; a job runs pinned to as many of them as it is wide, its own while it runs. */
   cores: string[];
-  /** how many gate runs may use the host at once: the lock queue's slots (another run waits for one) */
-  slots: number;
-  /** run in a fresh copy of the tree (remote hosts always); otherwise in the worktree itself */
-  copy: boolean;
   /** the default third-party directory of the runners there (`$CTK_THIRD_PARTY`), for data checks */
   thirdParty?: string;
   /** gated (CTK-029): it has CPUs reserved for timed runs (tools/uu/timed.sh), the `timing` resource */
@@ -115,39 +109,6 @@ export interface Host {
   shared?: boolean;
   /** gated: the node to run its executor and agents with (default `node` on its PATH) */
   node?: string;
-}
-
-/** what the driver sends the agent, one JSON line on stdin (stdin stays open: its end means the driver is gone) */
-/** what the driver asks an agent after losing one: reap the dead agents' leftovers on the host and say what remained */
-export interface ReapRequest {
-  schema: 'ctk-gate-reap/1';
-  root: string;
-}
-
-export interface Plan {
-  schema: 'ctk-gate-plan/1';
-  run: string;
-  host: Pick<Host, 'name' | 'arch' | 'cores' | 'slots' | 'env' | 'root' | 'thirdParty'>;
-  /** the tree to run in (the copy, or the worktree) */
-  tree: string;
-  /** the tree is this run's copy (removed afterwards unless `keep`), not a worktree */
-  copy: boolean;
-  /** the run's directory on the host: logs/, records/, work/ */
-  dir: string;
-  /** npm-ci: provision node_modules (cached by the lockfile's hash); check: require it; none: neither (tests) */
-  deps: 'npm-ci' | 'check' | 'none';
-  suites: Suite[];
-  /** the tree's hash (cache.ts), or null: no cache */
-  treeHash: string | null;
-  /** run every suite even when it passed on this tree before */
-  noCache: boolean;
-  /** CTK_COMMIT for runners that record a commit (a copy has no .git) */
-  commit: string;
-  /** keep the copy and the work directories */
-  keep: boolean;
-  /** run each job in a copy of the tree holding only its declared inputs, and fail it, naming the file, when it reads
-   * another file of the tree (inputs.ts, enforce.ts); absent: in the tree itself */
-  enforce?: boolean;
 }
 
 export interface Toolchain {
@@ -172,25 +133,11 @@ export interface JobResult {
   error?: string;
   /** the log's last lines, when it failed */
   tail?: string[];
-  /** passed already on this tree, suite definition and toolchain: answered from the host's cache, not run */
-  cached?: { run: string; date: string };
   /** an enforced run: the files of the tree it tried to read outside its declared inputs */
   outside?: string[];
   /** an enforced run: where it ran (its copy of its inputs), and how many files that holds */
   enforced?: { files: number; traced: boolean };
 }
-
-/** what an agent writes on stdout, one JSON line each */
-export type AgentEvent =
-  | { event: 'hello'; host: string; pid: number; toolchain: Toolchain }
-  | { event: 'waiting'; holders: string[] }
-  | { event: 'slot'; index: number; cpus: string; waitedMs: number }
-  | { event: 'leftovers'; reaped: string[]; running: string[] }
-  | { event: 'prepare'; step: string; ok: boolean; ms: number; detail: string }
-  | { event: 'start'; suite: string }
-  | { event: 'end'; result: JobResult }
-  | { event: 'done'; ms: number }
-  | { event: 'fatal'; error: string };
 
 export interface Verdict {
   suite: string;
@@ -200,43 +147,4 @@ export interface Verdict {
   ok: boolean;
   /** why it failed, or what it passed with */
   message: string;
-}
-
-export interface HostRun {
-  host: string;
-  toolchain: Toolchain | null;
-  slot: { index: number; cpus: string; waitedMs: number } | null;
-  prepare: { step: string; ok: boolean; ms: number; detail: string }[];
-  /** why the host could not run its jobs (unreachable, the copy failed, the agent died) */
-  error?: string;
-  copyMs?: number;
-  ms: number;
-}
-
-export interface JobRun extends JobResult {
-  host: string;
-  /** the fingerprint of its declared inputs on this tree with the host's toolchain (inputs.ts) */
-  inputs?: string;
-  /** its suite allows failures (a corpus): its records' failures are known non-passes */
-  failuresAllowed?: boolean;
-}
-
-/** the run record: tools/gate/out/runs/<id>.json */
-export interface Run {
-  schema: 'ctk-gate-run/1';
-  id: string;
-  tier: Tier;
-  started: string;
-  finished: string;
-  ms: number;
-  tree: { hash: string | null; head: string | null; dirty: boolean; worktree: string; changed?: string[] };
-  /** the suites the tier takes that had no host in this run (a failure), and why */
-  notRun: { suite: string; why: string }[];
-  /** the suites left out because --hosts named no host of their architecture (not a failure) */
-  leftOut?: { suite: string; arch: string }[];
-  hosts: HostRun[];
-  jobs: JobRun[];
-  records: GateRecord[];
-  verdicts: Verdict[];
-  verdict: 'pass' | 'fail';
 }

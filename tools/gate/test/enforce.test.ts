@@ -10,13 +10,9 @@ import { dirname, join } from 'node:path';
 import test, { after } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { haveStrace, missedPaths, outsideReads, readTraces } from '../enforce.ts';
-import { runGate } from '../gate.ts';
 import { fingerprint, globRe, HARNESS_FILES, matcher, resolve } from '../inputs.ts';
 import { SUITES } from '../suites.ts';
-import type { Host, Suite } from '../types.ts';
-import { coresAllowed } from './helpers.ts';
 
-const GATE = dirname(dirname(fileURLToPath(import.meta.url)));
 const tmp = mkdtempSync(join(tmpdir(), 'ctk-gate-enforce-'));
 after(() => { if (!process.env.KEEP) rmSync(tmp, { recursive: true, force: true }); });
 
@@ -95,61 +91,6 @@ test("strace's failed calls: absolute, relative to a directory descriptor or to 
     'apps/c/test/data.txt',
     'packages/mid/src/m.ts',
   ]);
-});
-
-/** a git repository with this gate in tools/gate and two data files outside it */
-function repo(): string {
-  const dir = join(tmp, 'repo');
-  for (const e of readdirSync(GATE)) if (e !== 'out' && e !== 'node_modules') cpSync(join(GATE, e), join(dir, 'tools/gate', e), { recursive: true });
-  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'fake', private: true, workspaces: ['tools/gate'] }));
-  mkdirSync(join(dir, 'w'));
-  writeFileSync(join(dir, 'w', 'declared.txt'), 'declared\n');
-  writeFileSync(join(dir, 'w', 'other.txt'), 'other\n');
-  const git = (...a: string[]) => execFileSync('git', ['-C', dir, '-c', 'user.email=gate@test', '-c', 'user.name=gate', ...a], { stdio: 'ignore' });
-  git('init', '-q');
-  git('add', '-A');
-  git('commit', '-q', '-m', 'fake');
-  return dir;
-}
-
-const node = (name: string, js: string, over: Partial<Suite> = {}): Suite => ({
-  name,
-  what: name,
-  cwd: '.',
-  argv: [process.execPath, '-e', js],
-  report: 'exit',
-  arch: ['x64'],
-  jobs: 1,
-  minutes: 0.1,
-  timeout: 1,
-  workspaces: ['tools/gate'],
-  inputs: { paths: ['w/declared.txt'] },
-  expect: { ok: { min: 1 } },
-  tiers: ['full'],
-  ...over,
-});
-
-test('an enforced run: a declared read passes; a read outside the inputs fails by name, even one the job copes with', { skip: !haveStrace() && 'no strace here' }, async () => {
-  const dir = repo();
-  const host: Host = { name: 'fake', arch: 'x64', root: join(tmp, 'host'), env: {}, cores: coresAllowed().slice(0, 2), slots: 1, copy: true };
-  const suites = [
-    node('declared', "require('fs').readFileSync('w/declared.txt')"),
-    node('outside', "require('fs').readFileSync('w/other.txt')"),
-    node('copes', "require('fs').existsSync('w/other.txt')"),
-    node('unenforced', "require('fs').readFileSync('w/other.txt')", { inputs: { paths: ['w/declared.txt'], unenforced: 'a test of a suite that says why it runs in the whole tree' } }),
-  ];
-  const run = await runGate({ repo: dir, tier: 'full', suites, hosts: { fake: host }, hostNames: ['fake'], out: join(tmp, 'out'), deps: 'none', noCache: true, enforce: true });
-  const bad = (s: string) => run.verdicts.filter(v => v.suite === s && !v.ok).map(v => v.message);
-  assert.deepEqual(bad('declared'), []);
-  assert.deepEqual(bad('unenforced'), []);
-  assert.ok(bad('outside').some(m => /read outside its inputs: w\/other\.txt/.test(m)), bad('outside').join('\n'));
-  assert.deepEqual(bad('copes').length, 1);
-  assert.match(bad('copes')[0]!, /^copes on fake: read outside its inputs: w\/other\.txt \(declare them/);
-  const job = (s: string) => run.jobs.find(j => j.suite === s)!;
-  assert.deepEqual([job('declared').enforced?.traced, job('outside').outside, job('unenforced').enforced], [true, ['w/other.txt'], undefined]);
-  // every job carries its fingerprint, with the host's toolchain
-  assert.ok(run.jobs.every(j => /^[0-9a-f]{16}$/.test(j.inputs ?? '')), JSON.stringify(run.jobs.map(j => j.inputs)));
-  assert.equal(run.verdict, 'fail');
 });
 
 test("a build's traces: hundreds of thousands of failed calls, each path once (no spread onto the stack)", () => {

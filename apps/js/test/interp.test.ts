@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Console } from 'node:console';
 import { Writable } from 'node:stream';
 import { tk } from '@go-go-golems/compiler-toolkit';
-import { HostRuntime, Ign, compileIntegers, importProgram, parseListing, translate, translateFunction, UnsupportedError } from '../src/index.ts';
+import { HostRuntime, Ign, compileIntegers, importProgram, parseConstant, parseListing, translate, translateFunction, UnsupportedError } from '../src/index.ts';
 import { PROGRAMS, fixture } from './corpus.ts';
 
 /** run a translated program with a console that collects what it prints */
@@ -43,12 +43,27 @@ test('sum.js: registers are gone, the loop is two block parameters', () => {
 test('what cannot be translated is refused by name: a handler table, an inexact constant', () => {
   const sum = [...importProgram(fixture('sum.js').listing).functions.values()][1];
   const withTry = { ...sum, handlers: [{ from: 3, to: 17, handler: 17, prediction: 1, data: 0 }] };
-  assert.throws(() => translateFunction(Ign.module(), withTry, { root: withTry, functions: new Map() }), (e: unknown) => e instanceof UnsupportedError && /sum @3: its handler table: try, catch and finally/.test(e.message));
+  assert.throws(() => translateFunction(Ign.module(), withTry, { strict: false, root: withTry, functions: new Map() }), (e: unknown) => e instanceof UnsupportedError && /sum @3: its handler table: try, catch and finally/.test(e.message));
   // LdaConstant [0] of a number V8 printed with six digits
   const load = { ...sum.instrs[0], name: 'LdaConstant', types: ['Idx' as const], operands: [0] };
   const withConstant = { ...sum, instrs: [load, sum.instrs[sum.instrs.length - 1]], constants: [{ kind: 'inexact' as const, what: 'a number that is not integral (V8 prints six digits)', text: '<HeapNumber 0.333333>' }] };
-  assert.throws(() => translateFunction(Ign.module(), withConstant, { root: withConstant, functions: new Map() }), /LdaConstant \[0\]: the constant is a number that is not integral/);
+  assert.throws(() => translateFunction(Ign.module(), withConstant, { strict: false, root: withConstant, functions: new Map() }), /LdaConstant \[0\]: the constant is a number that is not integral/);
   assert.equal(parseListing('no listing here').functions.length, 0);
+  // CallRuntime of a runtime function this runtime does not implement
+  const runtime = { ...sum.instrs[0], name: 'CallRuntime', types: ['RuntimeId' as const, 'RegList' as const, 'RegCount' as const], operands: [0, -7, 1], symbols: ['DefineClass'] };
+  const withRuntime = { ...sum, instrs: [runtime, sum.instrs[sum.instrs.length - 1]] };
+  assert.throws(() => translateFunction(Ign.module(), withRuntime, { strict: false, root: withRuntime, functions: new Map() }), /CallRuntime \[DefineClass\], r0-r0: the runtime function DefineClass is not implemented/);
+  // an object literal whose boilerplate has properties: their values are not in the listing
+  const literal = { ...sum.instrs[0], name: 'CreateObjectLiteral', types: ['Idx' as const, 'Idx' as const, 'Flag8' as const], operands: [0, 0, 41] };
+  const withLiteral = { ...sum, instrs: [literal, sum.instrs[sum.instrs.length - 1]], constants: [parseConstant('0x1 <ObjectBoilerplateDescription[4]>')] };
+  assert.throws(() => translateFunction(Ign.module(), withLiteral, { strict: false, root: withLiteral, functions: new Map() }), /CreateObjectLiteral \[0\], \[0\], #41: the literal's boilerplate/);
+});
+
+test('a listing that does not show whether the program is strict code is refused', () => {
+  const listing = fixture('sum.js').listing;
+  assert.equal(importProgram(listing).strict, false);
+  assert.equal(importProgram(fixture('strict.js').listing).strict, true);
+  assert.throws(() => importProgram(listing.replace(/^ - language_mode: .*\n/m, '')), /does not show whether the program is strict code/);
 });
 
 for (const program of PROGRAMS)

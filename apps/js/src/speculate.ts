@@ -17,6 +17,7 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block as TkBlock, Fn, ModuleOf } from '@go-go-golems/compiler-toolkit';
+import { declaredParams } from './ir.ts';
 import type { IgnIR } from './ir.ts';
 import { ARG_REP, ARITH as CHECKED, Tjs } from './tjs.ts';
 import type { Rep, TjsIR } from './tjs.ts';
@@ -76,8 +77,8 @@ function typeFunction(f: AnyFn, candidates: Set<string>, sites: Map<string, { pa
   const no = (v: V, why: string): never => {
     throw new Reject(`${v.loc ? `${v.loc.where} ${v.loc.text}: ` : ''}${why}`);
   };
-  const [closure, receiver, ...params] = f.params as V[];
-  for (const p of params) ty.set(p, 'int');
+  const [closure, receiver] = f.params as V[];
+  for (const p of declaredParams(f) as V[]) ty.set(p, 'int');
   if (receiver.uses.length) no(receiver.uses[0], 'uses `this`');
   const { rpo } = tk.std.depthFirst(f);
   const want = (v: V, a: V, t: Ty): void => {
@@ -194,7 +195,7 @@ export function speculate(module: ModuleOf<IgnIR>): Speculation {
 const repOf = (t: Ty): Rep => (t === 'int' ? 'int32' : 'bit');
 
 function speculateFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, ty: Map<V, Ty>, callees: Map<V, string>): void {
-  const declared = f.params.slice(2) as V[];
+  const declared = declaredParams(f) as V[];
   const fn = tjs.fn(f.name, declared.map(p => p.name ?? null), (b0: unknown, ...params: V[]) => {
     const b = b0 as B;
     const out = new Map<V, V>();

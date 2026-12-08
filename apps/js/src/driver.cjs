@@ -13,6 +13,14 @@ const vm = require('node:vm');
 const source = fs.readFileSync(process.env.CTK_PROGRAM, 'utf8');
 const out = fs.openSync(process.env.CTK_OUT, 'w');
 process.stdout.write = chunk => (fs.writeSync(out, typeof chunk === 'string' ? chunk : Buffer.from(chunk)), true);
+// A program whose first line is `// ctk-js: block-coverage` is captured with V8's block coverage on, as node turns it on
+// for its own coverage tools: functions compiled from then on count the blocks they run (the IncBlockCounter bytecode).
+if (/^\/\/ ctk-js: block-coverage\b/.test(source)) {
+  const session = new (require('node:inspector').Session)();
+  session.connect();
+  session.post('Profiler.enable');
+  session.post('Profiler.startPreciseCoverage', { callCount: true, detailed: true });
+}
 const main = vm.compileFunction(source, [], { filename: process.env.CTK_PROGRAM });
 %DebugPrint(main);
 try {

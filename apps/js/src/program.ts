@@ -27,6 +27,8 @@ export type Constant =
   | { kind: 'function'; address: string; name: string }
   | { kind: 'scope'; scope: string }
   | { kind: 'smi'; value: number }
+  /** the boilerplate of an object literal without properties in it (`{[k]: v}`: its properties are defined after) */
+  | { kind: 'empty-object' }
   | { kind: 'inexact'; what: string; text: string };
 
 export interface BytecodeFunction {
@@ -45,6 +47,9 @@ export interface BytecodeFunction {
 }
 
 export interface Program {
+  /** whether the program is strict code (a sloppy program's functions see the global object as `this` when called
+   * without a receiver, and ignore failed assignments) */
+  strict: boolean;
   root: BytecodeFunction;
   /** every compiled function of the program, the root first, by SharedFunctionInfo address */
   functions: Map<string, BytecodeFunction>;
@@ -68,6 +73,7 @@ export function parseConstant(text: string): Constant {
   let k: RegExpExecArray | null;
   if ((k = /^<SharedFunctionInfo(?: (.*))?>$/.exec(body))) return { kind: 'function', address: m![1], name: k[1] ?? '' };
   if ((k = /^<ScopeInfo (\w+)>$/.exec(body))) return { kind: 'scope', scope: k[1] };
+  if (body === '<ObjectBoilerplateDescription[0]>') return { kind: 'empty-object' };
   if ((k = /^<HeapNumber (-?\d+)\.0>$/.exec(body))) return { kind: 'number', value: Number(k[1]) };
   if ((k = /^<HeapNumber (.*)>$/.exec(body))) return { kind: 'inexact', what: 'a number that is not integral (V8 prints six digits)', text: body };
   if ((k = /^<String\[(\d+)\]: #(.*)>$/.exec(body))) {
@@ -108,12 +114,13 @@ function importFunction(raw: RawFunction, id: string): BytecodeFunction {
  * functions (a hundred of them, several hundred kilobytes); this is what a repository keeps beside a corpus program.
  */
 export function programListing(listing: string, note = ''): string {
-  const { functions: raws, marked } = parseListing(listing);
+  const { functions: raws, marked, modes } = parseListing(listing);
   if (marked.length !== 1) throw new ImportError(`expected one function marked by %DebugPrint, found ${marked.length}`);
+  if (!modes[0]) throw new ImportError('the listing does not show whether the program is strict code');
   const byAddress = new Map<string, RawFunction>();
   for (const r of raws) byAddress.set(r.address, r);
   const lines = listing.split('\n');
-  const out: string[] = [...(note ? [`# ${note}`] : []), ` - shared_info: ${marked[0]} <SharedFunctionInfo>`];
+  const out: string[] = [...(note ? [`# ${note}`] : []), ` - shared_info: ${marked[0]} <SharedFunctionInfo>`, ` - language_mode: ${modes[0]}`];
   const seen = new Set<string>();
   const visit = (address: string): void => {
     const raw = byAddress.get(address);
@@ -131,8 +138,9 @@ export function programListing(listing: string, note = ''): string {
 
 /** The program of a capture's listing. */
 export function importProgram(listing: string): Program {
-  const { functions: raws, marked } = parseListing(listing);
+  const { functions: raws, marked, modes } = parseListing(listing);
   if (marked.length !== 1) throw new ImportError(`expected one function marked by %DebugPrint, found ${marked.length}`);
+  if (!modes[0]) throw new ImportError('the listing does not show whether the program is strict code (capture it again)');
   // V8 prints a function again when it compiles it again (after flushing its bytecode): the last listing stands
   const byAddress = new Map<string, RawFunction>();
   for (const r of raws) byAddress.set(r.address, r);
@@ -158,5 +166,5 @@ export function importProgram(listing: string): Program {
     return f;
   };
   const root = visit(rootRaw, 'main');
-  return { root, functions };
+  return { strict: modes[0] === 'strict', root, functions };
 }

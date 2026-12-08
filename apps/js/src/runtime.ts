@@ -3,6 +3,7 @@
 // the later steps replace it piece by piece with a runtime of our own, behind this same interface.
 
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
+import { declaredParams } from './ir.ts';
 import type { IgnIR } from './ir.ts';
 
 export interface IgnRuntime {
@@ -18,9 +19,11 @@ export interface IgnRuntime {
   contextSet(context: unknown, depth: number, slot: number, value: unknown): void;
   /** a function object for the IR function `fn`, closed over `context` */
   newClosure(fn: string, context: unknown): unknown;
-  /** assign a property, as sloppy-mode code does (a failed assignment is ignored) */
+  /** assign a property; a failed assignment throws in strict code and is ignored in sloppy code */
   set(object: unknown, key: unknown, value: unknown): void;
   call(callee: unknown, receiver: unknown, args: unknown[]): unknown;
+  /** `new callee(...args)`, with `newTarget` as new.target */
+  construct(callee: unknown, args: unknown[], newTarget: unknown): unknown;
 }
 
 /** a context: the variables of one scope that closures share. V8's slot numbers are kept (its first two are its own). */
@@ -29,6 +32,7 @@ export interface HostContext {
   slots: unknown[];
 }
 
+const isObject = (a: unknown): boolean => (typeof a === 'object' && a !== null) || typeof a === 'function';
 const isInt32 = (a: unknown): a is number => typeof a === 'number' && (a | 0) === a && !Object.is(a, -0);
 /** whether an exception is a trap of compiled code (WebAssembly's RuntimeError; mid's interpreter throws a Trap) */
 const isTrap = (e: unknown): boolean => e instanceof Error && (e.name === 'RuntimeError' || e.name === 'Trap');
@@ -51,10 +55,15 @@ export class HostRuntime implements IgnRuntime {
   /** calls that ran compiled code to the end, and calls whose compiled code bailed out */
   declare compiledCalls: number;
   declare bailouts: number;
+  /** whether the program is strict code (translate.ts records it in the module's meta): a strict function sees its
+   * receiver as it is passed, and a failed assignment throws; a sloppy one sees the global object for undefined or
+   * null and an object for a primitive, and a failed assignment is ignored */
+  declare strict: boolean;
 
   constructor(module: ModuleOf<IgnIR>, global: object = globalThis) {
     this.module = module;
     this.global = global;
+    this.strict = !!module.meta.strict;
     this.fuel = Infinity;
     this.compiled = new Map();
     this.compiledCalls = 0;
@@ -86,6 +95,7 @@ export class HostRuntime implements IgnRuntime {
     return (this.global as Record<string, unknown>)[name];
   }
   globalSet(name: string, value: unknown): void {
+    if (this.strict && !(name in this.global)) throw new ReferenceError(`${name} is not defined`);
     (this.global as Record<string, unknown>)[name] = value;
   }
   contextOf(closure: unknown): unknown {
@@ -111,11 +121,13 @@ export class HostRuntime implements IgnRuntime {
       return () => {
         throw new Error(`function ${fn} has no IR: node never called it during the capture, or it uses a bytecode the translator does not support`);
       };
-    const declared = f.params.length - 2; // without the closure and the receiver
+    const declared = declaredParams(f).length;
+    const argv = !!f.meta.argv;
     const rt = this;
     const closure = function (this: unknown, ...args: unknown[]): unknown {
-      // compiled code first, under its one assumption: every declared argument is an int32 (and not -0)
-      const fast = rt.compiled.get(fn);
+      // compiled code first, under its one assumption: every declared argument is an int32 (and not -0); not for `new`,
+      // which ignores a number the function returns
+      const fast = new.target === undefined ? rt.compiled.get(fn) : undefined;
       if (fast && args.length >= declared && args.every((a, i) => i >= declared || isInt32(a))) {
         try {
           const r = fast(...(args.slice(0, declared) as number[]));
@@ -128,8 +140,10 @@ export class HostRuntime implements IgnRuntime {
         }
       }
       rt.calls.set(fn, (rt.calls.get(fn) ?? 0) + 1);
-      const actual: unknown[] = [closure, this];
+      const receiver = rt.strict || isObject(this) ? this : this === undefined || this === null ? rt.global : Object(this);
+      const actual: unknown[] = [closure, receiver];
       for (let i = 0; i < declared; i++) actual.push(args[i]);
+      if (argv) actual.push(args);
       return rt.module.run(fn, actual, rt);
     } as Closure;
     closure[FN] = fn;
@@ -140,10 +154,14 @@ export class HostRuntime implements IgnRuntime {
   }
   set(object: unknown, key: unknown, value: unknown): void {
     if (object === null || object === undefined) throw new TypeError(`Cannot set properties of ${object} (setting '${String(key)}')`);
-    Reflect.set(Object(object), key as PropertyKey, value, object);
+    if (!Reflect.set(Object(object), key as PropertyKey, value, object) && this.strict) throw new TypeError(`Cannot assign to read only property '${String(key)}' of ${typeof object}`);
   }
   call(callee: unknown, receiver: unknown, args: unknown[]): unknown {
     if (typeof callee !== 'function') throw new TypeError(`${typeof callee === 'object' ? 'object' : String(callee)} is not a function`);
     return Reflect.apply(callee, receiver, args);
+  }
+  construct(callee: unknown, args: unknown[], newTarget: unknown): unknown {
+    if (typeof callee !== 'function') throw new TypeError(`${typeof callee === 'object' ? 'object' : String(callee)} is not a constructor`);
+    return Reflect.construct(callee, args, newTarget as Function);
   }
 }

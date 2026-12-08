@@ -22,9 +22,9 @@
 
 import type { AnyBuilder, AnyValue, Block as TkBlock, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { SsaBuilder } from '@go-go-golems/ctk-mid';
-import { jumpTarget, printInstr, regAfter, regRef } from './decode.ts';
+import { jumpBy, jumpTarget, printInstr, regAfter, regRef } from './decode.ts';
 import type { Instr } from './decode.ts';
-import { Ign } from './ir.ts';
+import { Ign, RUNTIME_FUNCTIONS, regexpFlags } from './ir.ts';
 import type { IgnIR } from './ir.ts';
 import type { BytecodeFunction, Constant, Program } from './program.ts';
 
@@ -90,16 +90,32 @@ const JUMP_IF: Record<string, [string, boolean]> = {
   JumpIfJSReceiver: ['receiver', true],
 };
 
+/** a jump's form without `Constant`: JumpIfNullConstant is JumpIfNull with its distance in the constant pool */
+const immediate = (name: string): string => (name.startsWith('Jump') && name.endsWith('Constant') ? name.slice(0, -'Constant'.length) : name);
+
+/** where a jump goes: its distance is its operand, or (a `…Constant` form) the Smi in the constant pool it names */
+function target(t: Tx): number {
+  return t.i.name.endsWith('Constant') ? jumpBy(t.i, t.smi(t.i.operands[0])) : jumpTarget(t.i)!;
+}
+
+/** SwitchOnSmiNoFeedback [table start], [table length], [case base]: the case value and the target of each entry */
+function switchCases(t: Tx): [number, number][] {
+  const [start, length, base] = t.i.operands;
+  return Array.from({ length }, (_, k) => [base + k, jumpBy(t.i, t.smi(start + k))]);
+}
+
 /**
  * Where control goes after an instruction: null when it continues with the next instruction like any other, else the
- * offsets it may continue at (none for Return and Throw; for a conditional jump, the target, then the next instruction).
+ * offsets it may continue at (none for Return and Throw; for a conditional jump, the target, then the next instruction;
+ * for a switch, each case's target, then the next instruction).
  */
 function successors(t: Tx): number[] | null {
-  const n = t.i.name;
+  const n = immediate(t.i.name);
   if (n === 'Return' || n === 'Throw' || n === 'ReThrow') return [];
-  if (n === 'Jump' || n === 'JumpLoop') return [jumpTarget(t.i)!];
-  if (n in JUMP_IF) return [jumpTarget(t.i)!, t.next()];
-  if (n.startsWith('Jump') || n.startsWith('Switch')) return t.unsupported('a jump through the constant pool or a switch');
+  if (n === 'Jump' || n === 'JumpLoop') return [target(t)];
+  if (n in JUMP_IF) return [target(t), t.next()];
+  if (n === 'SwitchOnSmiNoFeedback') return [...switchCases(t).map(([, o]) => o), t.next()];
+  if (n.startsWith('Jump') || n.startsWith('Switch')) return t.unsupported('a jump the translator does not know');
   return null;
 }
 
@@ -122,14 +138,19 @@ export interface Tx {
   /** the current context */
   ctx(): V;
   setCtx(v: V): void;
-  /** constant pool entry `index`, and the same as a string (a property's or a variable's name) */
+  /** constant pool entry `index`; the same as a string (a property's or a variable's name), as a Smi */
   constant(index: number): Constant;
   name(index: number): string;
+  smi(index: number): number;
+  /** the call's actual arguments (the IR function's `argv` parameter, which only functions that read it have) */
+  argv(): V;
   /** the offset of the next instruction */
   next(): number;
   /** end the block: to the block at `offset`; to one of two by a condition */
   jump(offset: number): void;
   branch(cond: V, ifTrue: number, ifFalse: number): void;
+  /** to the block of the first case whose value is `value`'s, else to `dflt` */
+  switchOn(value: V, cases: [number, number][], dflt: number): void;
   /** this instruction cannot be translated, because… */
   unsupported(why: string): never;
 }
@@ -140,6 +161,13 @@ const BINARY: Record<string, string> = { Add: 'add', Sub: 'sub', Mul: 'mul', Div
 const COMPARE: Record<string, string> = { TestEqual: 'eq', TestEqualStrict: 'strict_eq', TestLessThan: 'lt', TestGreaterThan: 'gt', TestLessThanOrEqual: 'le', TestGreaterThanOrEqual: 'ge' };
 const UNARY: Record<string, string> = { Inc: 'inc', Dec: 'dec', Negate: 'neg', BitwiseNot: 'bitnot', ToNumeric: 'to_numeric' };
 const ODDBALL: Record<string, string> = { LdaUndefined: 'undefined', LdaNull: 'null', LdaTheHole: 'hole', LdaTrue: 'true', LdaFalse: 'false' };
+/** TestTypeOf's flag: the typeof literal compared with, in the order of V8's TYPEOF_LITERAL_LIST; `other` stands for a
+ * literal no value's typeof is, so the test is false */
+const TYPEOF_LITERALS = ['number', 'string', 'symbol', 'boolean', 'bigint', 'undefined', 'function', 'object', 'other'];
+/** ObjectLiteral::kHasNullPrototype, among CreateObjectLiteral's and CloneObject's flags (src/ast/ast.h) */
+const NULL_PROTOTYPE = 1 << 4;
+/** the bytecodes that read the call's actual arguments: a function with one gets the `argv` parameter */
+const READS_ARGV = new Set(['CreateRestParameter', 'CreateUnmappedArguments']);
 
 /** a call: the callee, the receiver, the arguments, the feedback slot */
 const call = (t: Tx, callee: V, receiver: V, args: V[], slot: number): void => t.setAcc(t.b.call(callee, receiver, ...args, { slot }));
@@ -176,6 +204,16 @@ export const TRANSLATIONS: Record<string, Translation1> = {
   TestNull: t => t.setAcc(t.b.is(t.acc(), 'null')),
   TestUndefined: t => t.setAcc(t.b.is(t.acc(), 'undefined')),
   TestUndetectable: t => t.setAcc(t.b.is(t.acc(), 'nullish')),
+  TestTypeOf: (t, o) => t.setAcc(t.b.ref_eq(t.b.typeof(t.acc()), t.b.str(TYPEOF_LITERALS[o[0]] ?? t.unsupported(`typeof literal ${o[0]}`)))),
+  // `register instanceof accumulator`, `register in accumulator`
+  TestInstanceOf: (t, o) => t.setAcc(t.b.instance_of(t.get(o[0]), t.acc(), { slot: o[1] })),
+  TestIn: (t, o) => t.setAcc(t.b.has(t.get(o[0]), t.acc(), { slot: o[1] })),
+  // ---- conversions of the accumulator
+  ToBoolean: t => t.setAcc(t.b.to_boolean(t.acc())),
+  ToName: t => t.setAcc(t.b.to_name(t.acc())),
+  ToNumber: (t, o) => t.setAcc(t.b.to_number(t.acc(), { slot: o[0] })),
+  ToString: t => t.setAcc(t.b.to_string(t.acc())),
+  ToObject: (t, o) => t.set(o[0], t.b.to_object(t.acc())),
   // ---- the global object
   LdaGlobal: (t, o) => t.setAcc(t.b.global_get({ key: t.name(o[0]), slot: o[1] })),
   LdaGlobalInsideTypeof: (t, o) => t.setAcc(t.b.global_get({ key: t.name(o[0]), slot: o[1], inside_typeof: true })),
@@ -202,6 +240,41 @@ export const TRANSLATIONS: Record<string, Translation1> = {
   },
   // ---- objects
   CreateEmptyObjectLiteral: t => t.setAcc(t.b.new_object()),
+  // an object literal whose boilerplate is empty (its properties are all defined after it, `{[k]: v}`); any other
+  // boilerplate's contents are not in the listing
+  CreateObjectLiteral: (t, o) => {
+    if (t.constant(o[0]).kind !== 'empty-object') t.unsupported('the literal\'s boilerplate: its contents are not in the listing');
+    t.setAcc(t.b.new_object({ null_proto: (o[2] & NULL_PROTOTYPE) !== 0 }));
+  },
+  CloneObject: (t, o) => t.setAcc(t.b.clone_object(t.get(o[0]), { flags: o[1], slot: o[2] })),
+  DefineNamedOwnProperty: (t, o) => t.b.define_own(t.get(o[0]), t.acc(), { key: t.name(o[1]), slot: o[2] }),
+  // flag 1 of DefineKeyedOwnPropertyInLiteral is kSetFunctionName: an anonymous function defined under a computed key
+  // takes the key as its name
+  DefineKeyedOwnPropertyInLiteral: (t, o) => t.b.define_own_keyed(t.get(o[0]), t.get(o[1]), t.acc(), { set_name: (o[2] & 1) !== 0, slot: o[3] }),
+  StaInArrayLiteral: (t, o) => t.b.define_own_keyed(t.get(o[0]), t.get(o[1]), t.acc(), { slot: o[2] }),
+  DeletePropertyStrict: (t, o) => t.setAcc(t.b.delete(t.get(o[0]), t.acc(), { strict: true })),
+  DeletePropertySloppy: (t, o) => t.setAcc(t.b.delete(t.get(o[0]), t.acc(), { strict: false })),
+  CreateRegExpLiteral: (t, o) => {
+    const c = t.constant(o[0]);
+    if (c.kind !== 'string') t.unsupported(`its pattern is ${c.kind === 'inexact' ? c.what : 'not a string'}`);
+    else t.setAcc(t.b.regexp({ pattern: c.value, flags: regexpFlags(o[2]) }));
+  },
+  CreateArrayFromIterable: t => t.setAcc(t.b.array_from(t.acc())),
+  GetIterator: (t, o) => t.setAcc(t.b.get_iterator(t.get(o[0]), { slot: o[1] })),
+  // ---- for-in: the keys (ForInEnumerate), the loop's state in three registers (ForInPrepare: the keys twice, V8's cache
+  // type and cache array, and their number), the test, the next key that is still there, the step
+  ForInEnumerate: (t, o) => t.setAcc(t.b.for_in_keys(t.get(o[0]))),
+  ForInPrepare: (t, o) => {
+    const keys = t.acc();
+    t.set(o[0], keys);
+    t.set(regAfter(o[0], 1), keys);
+    t.set(regAfter(o[0], 2), t.b.for_in_length(keys));
+  },
+  ForInContinue: (t, o) => t.setAcc(t.b.for_in_continue(t.get(o[0]), t.get(o[1]))),
+  ForInNext: (t, o) => t.setAcc(t.b.for_in_next(t.get(o[0]), t.get(o[1]), t.get(regAfter(o[2], 1)))),
+  ForInStep: (t, o) => t.setAcc(t.b.for_in_step(t.get(o[0]))),
+  // (GetEnumeratedKeyedProperty, `o[k]` in a for-in over o, is emitted only with --enable-enumerated-keyed-access-bytecode,
+  // which node 22 leaves off: inside for-in, `o[k]` is GetKeyedProperty)
   CreateEmptyArrayLiteral: (t, o) => t.setAcc(t.b.new_array({ slot: o[0] })),
   GetNamedProperty: (t, o) => t.setAcc(t.b.get_named(t.get(o[0]), { key: t.name(o[1]), slot: o[2] })),
   SetNamedProperty: (t, o) => t.b.set_named(t.get(o[0]), t.acc(), { key: t.name(o[1]), slot: o[2] }),
@@ -222,17 +295,46 @@ export const TRANSLATIONS: Record<string, Translation1> = {
     const [receiver, ...args] = t.list(o[1], o[2]);
     call(t, t.get(o[0]), receiver, args, o[3]);
   },
+  // the call with a spread last argument; `new` with new.target in the accumulator
+  CallWithSpread: (t, o) => {
+    const [receiver, ...args] = t.list(o[1], o[2]);
+    t.setAcc(t.b.call_spread(t.get(o[0]), receiver, ...args, { slot: o[3] }));
+  },
+  Construct: (t, o) => t.setAcc(t.b.construct(t.get(o[0]), t.acc(), ...t.list(o[1], o[2]), { slot: o[3] })),
+  ConstructWithSpread: (t, o) => t.setAcc(t.b.construct_spread(t.get(o[0]), t.acc(), ...t.list(o[1], o[2]), { slot: o[3] })),
+  // V8's runtime functions that this runtime implements (ir.ts, RUNTIME_FUNCTIONS); the others are refused by name
+  CallRuntime: (t, o) => {
+    const fn = t.i.symbols[0] ?? '';
+    if (!(fn in RUNTIME_FUNCTIONS)) t.unsupported(`the runtime function ${fn} is not implemented`);
+    t.setAcc(t.b.runtime(...t.list(o[1], o[2]), { target: fn }));
+  },
+  // ---- the arguments of the call
+  CreateRestParameter: t => t.setAcc(t.b.rest_args(t.argv(), { from: t.f.parameterCount - 1 })),
+  CreateUnmappedArguments: t => t.setAcc(t.b.arguments_object(t.argv())),
+  // ---- no operation on the program's values: a debugger statement (no debugger is attached), and a block coverage
+  // counter (no coverage is collected)
+  Debugger: () => {},
+  IncBlockCounter: () => {},
   // ---- control
   Return: t => t.b.ret(t.acc()),
   Throw: t => t.b.branch('throw', [t.acc()], []),
-  Jump: t => t.jump(jumpTarget(t.i)!),
-  JumpLoop: t => t.jump(jumpTarget(t.i)!),
-  ...each(JUMP_IF, (n, [test, when]) => [n, t => {
-    const target = jumpTarget(t.i)!;
-    const a = t.acc();
-    const cond = test === '' ? a : test === 'to_boolean' ? t.b.to_boolean(a) : t.b.is(a, test);
-    t.branch(cond, when ? target : t.next(), when ? t.next() : target);
-  }]),
+  Jump: t => t.jump(target(t)),
+  JumpConstant: t => t.jump(target(t)),
+  JumpLoop: t => t.jump(target(t)),
+  ...Object.fromEntries(
+    Object.entries(JUMP_IF).flatMap(([n, [test, when]]) => {
+      const jumpIf: Translation1 = t => {
+        const to = target(t);
+        const a = t.acc();
+        const cond = test === '' ? a : test === 'to_boolean' ? t.b.to_boolean(a) : t.b.is(a, test);
+        t.branch(cond, when ? to : t.next(), when ? t.next() : to);
+      };
+      // JumpIfJSReceiverConstant would need a jump over 255 bytes after the iterator protocol's test, which V8 never makes
+      return n === 'JumpIfJSReceiver' ? [[n, jumpIf]] : [[n, jumpIf], [`${n}Constant`, jumpIf]];
+    }),
+  ),
+  // V8 emits it behind tests that make the accumulator an integer; a value outside the table falls through
+  SwitchOnSmiNoFeedback: t => t.switchOn(t.acc(), switchCases(t), t.next()),
 };
 
 /** the bytecodes this translator supports */
@@ -248,6 +350,7 @@ export interface Translation {
 /** Translate every function of the program; one that uses an unsupported bytecode is left out and reported. */
 export function translate(program: Program): Translation {
   const module = Ign.module();
+  module.meta.strict = program.strict;
   const skipped: Translation['skipped'] = [];
   for (const f of program.functions.values()) {
     try {
@@ -266,9 +369,11 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
   // no way to say yet
   if (f.handlers.length) throw new UnsupportedError(f.id, f.handlers[0].from, 'its handler table', 'try, catch and finally are not translated yet');
   const P = f.parameterCount;
-  const names = ['closure', 'this', ...Array.from({ length: P - 1 }, (_, i) => `a${i}`)];
+  const readsArgv = f.instrs.some(i => READS_ARGV.has(i.name));
+  const names = ['closure', 'this', ...Array.from({ length: P - 1 }, (_, i) => `a${i}`), ...(readsArgv ? ['argv'] : [])];
   const fn = module.fn(f.id, names, (b0: unknown, closure: V, ...params: V[]) => {
     const b = b0 as B;
+    const argv = readsArgv ? params.pop() : undefined;
     const ssa = new RegSsa(b as AnyBuilder, new Array(FIRST_PARAM + P + f.registerCount).fill('i32'));
     let cur = b.current as Block;
     const at = new Map<number, number>(f.instrs.map((i, k) => [i.offset, k]));
@@ -312,6 +417,11 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
           const c = t.constant(index);
           return c.kind === 'string' ? c.value : t.unsupported(`its name is ${c.kind === 'inexact' ? c.what : 'not a string'}`);
         },
+        smi: index => {
+          const c = t.constant(index);
+          return c.kind === 'smi' ? c.value : t.unsupported(`constant ${index} is not a small integer`);
+        },
+        argv: () => argv ?? t.unsupported('the function has no argv parameter'),
         next: () => f.instrs[k + 1]?.offset ?? t.unsupported('the function ends without a return'),
         jump: offset => {
           b.jump(edge(offset));
@@ -320,6 +430,10 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
         branch: (cond, ifTrue, ifFalse) => {
           b.br(cond, edge(ifTrue), edge(ifFalse));
           ended([ifTrue, ifFalse]);
+        },
+        switchOn: (value, cases, dflt) => {
+          b.switch(value, cases.map(([k, o]) => [k, edge(o)]), edge(dflt));
+          ended([...cases.map(([, o]) => o), dflt]);
         },
         unsupported: why => {
           throw new UnsupportedError(f.id, i.offset, printInstr(i), why);
@@ -392,4 +506,5 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
   });
   fn.meta.name = f.name;
   fn.meta.address = f.address;
+  if (readsArgv) fn.meta.argv = true;
 }

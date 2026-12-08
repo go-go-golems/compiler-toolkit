@@ -168,9 +168,17 @@ function lastOfEmpty(first: number): string {
   return regName(first);
 }
 
-/** where a jump goes, for the bytecodes whose target is in their first operand; null for the others */
+/**
+ * The offset a jump of `distance` bytes from instruction `i` goes to. V8 measures it from the bytecode after the prefix
+ * (BytecodeArrayIterator::GetAbsoluteOffset: the instruction's offset + the distance + the prefix's size), so a jump
+ * with a Wide or ExtraWide prefix lands one byte further than its offset plus the distance.
+ */
+export const jumpBy = (i: Instr, distance: number): number => i.offset + (i.scale === 1 ? 0 : 1) + distance;
+
+/** where a jump goes, for the bytecodes whose distance is their first operand (backward for JumpLoop); null for the
+ * others, which take it from the constant pool (`…Constant`, SwitchOnSmiNoFeedback) or do not jump */
 export function jumpTarget(i: Instr): number | null {
-  if (i.name === 'JumpLoop') return i.offset - i.operands[0];
-  if (i.name.startsWith('Jump') && !i.name.endsWith('Constant')) return i.offset + i.operands[0];
+  if (i.name === 'JumpLoop') return jumpBy(i, -i.operands[0]);
+  if (i.name.startsWith('Jump') && !i.name.endsWith('Constant')) return jumpBy(i, i.operands[0]);
   return null;
 }

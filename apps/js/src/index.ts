@@ -8,7 +8,7 @@ export type { BytecodeRow, Implicit, OperandType } from './bytecodes.ts';
 export { capture, checkVersion, VersionError } from './capture.ts';
 export type { Capture } from './capture.ts';
 export { parseListing, ListingError } from './listing.ts';
-export type { Listing, RawConstant, RawFunction, RawHandler, RawInstr } from './listing.ts';
+export type { LanguageMode, Listing, RawConstant, RawFunction, RawHandler, RawInstr } from './listing.ts';
 export { decodeAll, decodeAt, jumpTarget, printInstr, regName, regRef, DecodeError } from './decode.ts';
 export type { Instr, RegRef } from './decode.ts';
 export { importProgram, parseConstant, programListing, ImportError } from './program.ts';

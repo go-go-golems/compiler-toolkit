@@ -20,11 +20,7 @@ export function corpusBytecodes(): Map<string, string[]> {
   return seen;
 }
 
-/** translated bytecodes no corpus program executes yet, and why: V8 emits JumpIfJSReceiver only in the iteration
- * protocol's code, after GetIterator, which is not translated yet */
-const PENDING = ['JumpIfJSReceiver'];
-
 test('every bytecode with a translation is in a corpus program', () => {
   const seen = corpusBytecodes();
-  assert.deepEqual([...TRANSLATED].filter(n => !seen.has(n)).sort(), PENDING);
+  assert.deepEqual([...TRANSLATED].filter(n => !seen.has(n)).sort(), []);
 });

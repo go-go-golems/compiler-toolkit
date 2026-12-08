@@ -25,7 +25,10 @@
 //   0x3e55ced41fa9 <Other heap object (TRUSTED_BYTE_ARRAY_TYPE)>
 //
 // The capture driver (capture.ts) also makes V8 print `DebugPrint: … - shared_info: 0x… <SharedFunctionInfo>` for the
-// program's own function: that address names the listing the program starts in.
+// program's own function: that address names the listing the program starts in. The same DebugPrint says whether the
+// program is strict code: a sloppy function has own `arguments` and `caller` accessors (`#caller:` among its own
+// properties), a strict one has not. The listing a repository keeps (programListing) states it in a line of its own,
+// ` - language_mode: strict` or `sloppy`, after the mark.
 
 /** one instruction line */
 export interface RawInstr {
@@ -68,10 +71,14 @@ export interface RawFunction {
   endLine: number;
 }
 
+export type LanguageMode = 'strict' | 'sloppy';
+
 export interface Listing {
   functions: RawFunction[];
   /** the SharedFunctionInfo addresses the driver had V8 print with %DebugPrint, in order */
   marked: string[];
+  /** the language mode of each marked function; null when the listing does not show it */
+  modes: (LanguageMode | null)[];
 }
 
 export class ListingError extends Error {
@@ -92,19 +99,37 @@ const TABLE = /^Handler Table \(size = (\d+)\)$/;
 const ROW = /^\s*\(\s*(\d+),\s*(\d+)\)\s+->\s+(\d+) \(prediction=(\d+), data=(\d+)\)$/;
 const POSITIONS = /^Source Position Table \(size = (\d+)\)$/;
 const MARK = /^ - shared_info: (0x[0-9a-f]+) <SharedFunctionInfo/;
+const MODE = /^ - language_mode: (strict|sloppy)$/;
+/** the end of a function's DebugPrint: the last field V8 prints for it */
+const DEBUG_PRINT_END = /^ - feedback vector:/;
 
 /** Parse the whole text; lines that belong to no function listing (V8's other output) are skipped. */
 export function parseListing(text: string): Listing {
   const lines = text.split('\n');
   const functions: RawFunction[] = [];
   const marked: string[] = [];
+  const modes: (LanguageMode | null)[] = [];
+  /** the marked function whose DebugPrint is being read (-1: none), and whether it showed `#caller` */
+  let open = -1;
+  let caller = false;
   let i = 0;
   const fail = (msg: string): never => {
     throw new ListingError(i + 1, `${msg}: ${JSON.stringify(lines[i] ?? '<end of text>')}`);
   };
   while (i < lines.length) {
     const mark = MARK.exec(lines[i]);
-    if (mark) marked.push(mark[1]);
+    if (mark) {
+      marked.push(mark[1]);
+      modes.push(null);
+      open = marked.length - 1;
+      caller = false;
+    }
+    if (open >= 0) {
+      const m = MODE.exec(lines[i]);
+      if (m) (modes[open] = m[1] as LanguageMode), (open = -1);
+      else if (lines[i].includes('#caller:')) caller = true;
+      else if (DEBUG_PRINT_END.test(lines[i])) (modes[open] = caller ? 'sloppy' : 'strict'), (open = -1);
+    }
     const h = HEADER.exec(lines[i]);
     if (!h) {
       i++;
@@ -156,5 +181,5 @@ export function parseListing(text: string): Listing {
     if (size !== f.length) fail(`function ${f.name || '(anonymous)'}: its instructions have ${size} bytes, its header says ${f.length}`);
     functions.push(f);
   }
-  return { functions, marked };
+  return { functions, marked, modes };
 }

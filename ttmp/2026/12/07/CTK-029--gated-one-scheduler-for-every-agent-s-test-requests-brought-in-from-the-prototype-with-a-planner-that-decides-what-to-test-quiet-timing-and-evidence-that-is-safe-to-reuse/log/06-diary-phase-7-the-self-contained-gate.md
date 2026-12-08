@@ -19,17 +19,6 @@ WhenToUse: ""
 
 # Diary: phase 7, the self-contained gate
 
-<!-- Log entries in reverse chronological order (newest first) -->
-
-## 2026-12-07 - Entry Title
-
-<!-- Log entry content -->
-
-## 2026-12-07 - Entry Title
-
-<!-- Previous log entry -->
-# Diary: phase 7, the self-contained gate
-
 CTK-029's last phase (design-doc/02): `tools/gate` and `tools/gated` become one self-contained tool configured by
 numbered `.gate.d/` scripts, with a worktree's own scripts linked in as git-ignored `.local` symlinks; this repository's
 facts move into `.gate.d/`; the legacy in-process runner goes. Worktree `compiler-toolkit-wt/gated-a`, branch

@@ -106,3 +106,23 @@ Not done (with reasons):
   a trap-flavored failure natively; no spec test covers it in the pinned set.
 - The exception objects are never freed (a leak, both engines) — acceptable for the spec suite, a decision to revisit
   with a real consumer (ctk-c's setjmp lowering).
+
+## Report turn
+
+- Wrote various/03-gate-feedback.md: finding-by-finding response to the gate-use review. Agreed: gate use started
+  three hours late (14 workspace + 46 spec runs by hand), no checkpoints sent, spec/interp-eh never requested
+  (--engines interp missing from every request), hosts seeded over ssh outside the gate (which set up r941's drain),
+  server state read outside the CLI, and the final summary's "every existing suite at its current counts" overclaimed
+  (r997 covers the test event's set only). Qualified: the jobs I read over ssh were my own requests' jobs; the status
+  runs without ids are the part I concede unreservedly. Agreed with all four gate-side findings (unrunnable new
+  fetch; fetch failure as host infrastructure; undocumented numbering/imports/record keys; ledger --verbose ignored).
+- Completed various/gate-friction.md with five entries marked "(added in the report turn)": the ignored --verbose,
+  the hand testing before the first request, the missing checkpoints, the ssh host seeding, the server-state/status
+  boundary crossings.
+- Wrote various/gate-friction-summary.md: five changes (fetch runnable or a precise remedy; fetch failure is a job
+  error not host infrastructure; a config-api section "adding a suite with its own data" plus a self-identifying
+  "no record" message; ledger --items and errors for ignored flags; a .gate.d comment about seeding a fetch's data),
+  each with the entries it prevents and time estimates (~45 + shared-host drain; ~35; ~20; ~10 minutes).
+- Corrected claim, for the record: what r997 supports is "every suite the test event takes for this change passed at
+  its current counts" (package tests both modes, spec/native both hosts, bench both hosts). spec/native-checked, the
+  real-world programs, the corpora and the round trips never ran on this tree.

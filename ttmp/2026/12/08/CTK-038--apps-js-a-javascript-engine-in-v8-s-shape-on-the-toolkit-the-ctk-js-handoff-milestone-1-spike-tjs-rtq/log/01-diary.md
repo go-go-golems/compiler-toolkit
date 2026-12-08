@@ -569,3 +569,53 @@ capture and the run matched them exactly.
 ### Code review instructions
 - `apps/js/src/runtime.ts` (the closure in `newClosure`), `apps/js/test/interp.test.ts` (the new test),
   `npm run js -- run corpus/bailouts.listing --compiled --stats --check`.
+
+## Step 8: Task 10 — 24 corpus programs, the guide's shapes covered
+
+The guide asked for at least twenty programs with five shapes a later step will care about. Three of the shapes
+already had programs (closures three deep, an interpreter of its own, partly string building); three new programs add
+objects built in different orders, growing arrays, and string building as the main work. The corpus now has 24
+programs, each printing what node printed both interpreted and compiled.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 2. During this step the user added: "once finished,  write a detailed project
+report for the obsidian vault as a deep dive technical analysis blog post using a textbook writing style (no analogies,
+see skill). Commit and push the bsidian vault when done (go-go-parc vault)."
+**Assistant interpretation:** Guide §10.4 task 10; the vault report is due when the work is finished.
+**Inferred user intent:** A corpus later steps can measure against; at the end, a written account of the project.
+**Commit (code):** d3fb765 — "apps/js: guide task 10, 24 corpus programs"
+
+### What I did
+- `corpus/shapes.js`, `corpus/arrays.js`, `corpus/text.js`, captured under node 22.23.5 (the other listings re-captured
+  with only addresses changed, checked file by file and restored).
+- Ran each with `npm run js -- run corpus/<name>.listing --compiled --stats --check`.
+
+### Why
+- The programs use only `{}`, `[]`, `new`, assignments and pushes, so no constant is inexact (§6.5's restriction).
+- `shapes.js` reads `.x` at one site from objects of four layouts: the polymorphic site an inline cache will meet.
+
+### What worked
+- All three: `same output as node`. None has an integer function (`compiled calls: 0`), so they test the interpreter.
+- `npm test`: node 22.23.5, `# pass 129 / # fail 0 / # skipped 0` in both modes; node 24.18.0, `ℹ pass 105 / ℹ fail 0
+  / ℹ skipped 24` in both.
+
+### What didn't work
+- My first combined run piped the three `run --check` outputs through `grep -v`, which matched nothing for the last
+  program and made the command exit 1; run one by one, each exited 0.
+
+### What I learned
+- `for (const k in new Vec(…))` lists `dot`: a method assigned to `Vec.prototype` is enumerable (`xydot` in the
+  output), which the interpreter reproduces.
+
+### What was tricky to build
+- Nothing.
+
+### What warrants a second pair of eyes
+- The corpus has no program with floating-point values: non-integral literals are inexact in the listing (§6.5).
+  `arrays.js` and `text.js` stay in integers on purpose.
+
+### What should be done in the future
+- The tjs tasks, then the gate registration (task 9) with the final tree's count, then the gates and the PR.
+
+### Code review instructions
+- `apps/js/corpus/{shapes,arrays,text}.{js,listing,stdout}`.

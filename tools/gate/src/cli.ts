@@ -9,8 +9,11 @@
 //
 //   npm run gate -- test|checkpoint|pr|integrate|sweep|campaign [options]
 //     --base REV --changed f,g --engines a,b --parts r,s --campaigned r,s --seeds N    as for `plan`
-//     --suites p,q     only these suites of the plan (names, prefixes up to a slash, or globs)
+//     --suites p,q     only these suites of the plan (names, prefixes up to a slash, or globs); one named exactly
+//                      runs even when it is on request only (a slow engine's): the planner takes it (plan.ts)
 //     --here [--host NAME]  run it on this machine, in-process (the same scheduler and executor; a host without ssh)
+//     --dashboard [--dashboard-port N]  with --here: serve the dashboard of the run (src/dash.ts) on 127.0.0.1:N
+//                      (default 8731) while it runs
 //     --detach         submit, print the request ids, return; `wait` picks them up
 //     --dry-run        print the plan and where the tree would go, and stop
 //     --requester W    who asks (default: this worktree's directory); --task T (default: the branch)
@@ -25,6 +28,7 @@
 //   npm run gate -- cancel ID
 //   npm run gate -- hosts           each host: its cores, what it may use now and why, its load, its jobs
 //   npm run gate -- server up|down|status|attach HOST      the deployment (deploy.ts)
+//   npm run gate -- dashboard [--port N]   the server's dashboard, forwarded to http://127.0.0.1:N/ (docs/dashboard.md)
 //   npm run gate -- link FILE…|DIR, unlink [NAME…], config   the configuration (config-cmd.ts)
 
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -33,13 +37,12 @@ import { basename, join, resolve } from 'node:path';
 import { isGit, treeInfo } from '../cache.ts';
 import type { Config } from '../config.ts';
 import { CONFIG_DIR, describeConfig, findRoot, link, loadConfig, unlink } from '../load.ts';
-import { matches } from '../select.ts';
 import { EVENTS } from '../types.ts';
 import type { Event, Suite } from '../types.ts';
 import { catalogueOf, toolIn } from './catalogue.ts';
 import { connect } from './client.ts';
 import type { Client } from './client.ts';
-import { deployment, forward, serverCommand, SSH, upload } from './deploy.ts';
+import { DASHBOARD_PORT, dashboardCommand, deployment, forward, serverCommand, SSH, upload } from './deploy.ts';
 import type { Deployment } from './hostd.ts';
 import { startHere } from './here.ts';
 import { planTree } from './plan.ts';
@@ -61,9 +64,10 @@ export async function main(argv: string[]): Promise<number> {
   if (cmd === 'config') return showConfig(config, argv.slice(1));
   for (const l of describeConfig(config)) log(l);
   if (cmd === 'server') return serverCommand(argv.slice(1), config);
+  if (cmd === 'dashboard') return dashboardCommand(deployment(config, toolIn(config.root)), argv.slice(1));
   if ((EVENTS as readonly string[]).includes(cmd)) return submitEvent(config, cmd as Event, argv.slice(1));
   if (!['wait', 'status', 'explain', 'ledger', 'cancel', 'hosts'].includes(cmd)) {
-    log(`gate: ${cmd ? `unknown command ${cmd}` : 'a command'}: plan, ${EVENTS.join(', ')}, wait, status, explain, ledger, cancel, hosts, server, link, unlink, config`);
+    log(`gate: ${cmd ? `unknown command ${cmd}` : 'a command'}: plan, ${EVENTS.join(', ')}, wait, status, explain, ledger, cancel, hosts, server, dashboard, link, unlink, config`);
     return 2;
   }
   const d = deployment(config, toolIn(config.root));
@@ -83,7 +87,7 @@ export async function main(argv: string[]): Promise<number> {
           // the scheduler's verdict is per item; an ended request's verdict is the configuration's suites', as wait
           // prints it (known failures pass by their counts)
           if (v.state !== 'active') {
-            const judged = judgeRequest((await c.records(v.id)) ?? [], suites);
+            const judged = judgeRequest((await c.records(v.id)) ?? [], suites, rootsOf(config));
             const word = v.state === 'done' && judged.ok ? 'PASS' : 'FAIL';
             if (!lines[0]!.startsWith(word)) {
               lines[0] = lines[0]!.replace(/^\S+/, word);
@@ -103,7 +107,7 @@ export async function main(argv: string[]): Promise<number> {
       case 'ledger':
         for (const id of ids) {
           const recs = await c.records(id);
-          const judged = recs ? judgeRequest(recs, suites).demands : [];
+          const judged = recs ? judgeRequest(recs, suites, rootsOf(config)).demands : [];
           process.stdout.write(`${id}:\n${ledgerLines(await c.ledger(id), judged, suites, 50).join('\n')}\n`);
         }
         return 0;
@@ -202,10 +206,10 @@ async function submitEvent(config: Config, event: Event, argv: string[]): Promis
   const args = dash >= 0 ? argv.slice(0, dash) : argv;
   const repo = config.root;
   const o: TreePlanOptions = { event, config };
-  let only: string[] = [];
   let detach = false;
   let dry = false;
   let here = false;
+  let dashboard: number | null = null;
   let hostName: string | undefined;
   let json: string | undefined;
   let label: string | undefined;
@@ -226,16 +230,20 @@ async function submitEvent(config: Config, event: Event, argv: string[]): Promis
     else if (a === '--arch') o.arch = v() as Arch;
     else if (a === '--requester') o.requester = v();
     else if (a === '--task') o.task = v();
-    else if (a === '--suites') only = list(v());
+    else if (a === '--suites') o.suites = list(v());
     else if (a === '--detach') detach = true;
     else if (a === '--dry-run') dry = true;
     else if (a === '--here') here = true;
+    else if (a === '--dashboard') dashboard ??= DASHBOARD_PORT;
+    else if (a === '--dashboard-port') dashboard = Number(v());
     else if (a === '--host') hostName = v();
     else if (a === '--json') json = resolve(v());
     else if (a === '--label') label = v();
     else if (a === '--out') out = resolve(v());
     else throw new Error(`unknown argument ${a}`);
   }
+  if (dashboard !== null && !here) throw new Error("--dashboard serves a --here run's dashboard; the server's: npm run gate -- dashboard");
+  if (dashboard !== null && !(Number.isInteger(dashboard) && dashboard >= 0 && dashboard < 65536)) throw new Error('--dashboard-port takes a port number');
   if (!isGit(repo)) throw new Error('gated needs a git worktree: the tree it uploads is its hash');
   const info = treeInfo(repo);
   const tree = info.hash.slice(0, 16);
@@ -244,12 +252,19 @@ async function submitEvent(config: Config, event: Event, argv: string[]): Promis
   if (here) {
     // this machine, in-process: its own toolchain and environment are the fingerprints'
     const h = await startHere(config, repo, tree, { ...(hostName ? { host: hostName } : {}) });
+    let dash: { close(): Promise<void> } | null = null;
     try {
+      // inside the try: a dashboard that cannot listen (its port taken) still stops the executor and its state
+      if (dashboard !== null) {
+        const { serveDashboard } = await import('./dash.ts');
+        dash = await serveDashboard(h.remote, { name: `gate --here · ${h.host.name}`, mode: 'here', pid: process.pid, config: config.hash.slice(0, 12) }, { port: dashboard, log });
+      }
       o.toolchains = await h.client.toolchains();
       o.env = { [h.host.arch]: [h.host.env] };
       log(`here: ${h.host.name}, ${h.host.cores.length} cores; ${h.enforced ? 'every job enforced (strace)' : 'no strace here: jobs run in the worktree, not enforced'}`);
-      return await submitPlanned(event, o, { c: h.client, info, tree, only, detach: false, dry, json, label, out, extra, here: h.host.arch });
+      return await submitPlanned(event, o, { c: h.client, info, tree, detach: false, dry, json, label, out, extra, here: h.host.arch });
     } finally {
+      await dash?.close();
       await h.close();
     }
   }
@@ -259,7 +274,7 @@ async function submitEvent(config: Config, event: Event, argv: string[]): Promis
   const c = fwd ? await connect(fwd.path) : null;
   try {
     if (c) o.toolchains = await c.toolchains();
-    return await submitPlanned(event, o, { c, d, info, tree, only, detach, dry, json, label, out, extra });
+    return await submitPlanned(event, o, { c, d, info, tree, detach, dry, json, label, out, extra });
   } finally {
     c?.close();
     fwd?.close();
@@ -269,9 +284,9 @@ async function submitEvent(config: Config, event: Event, argv: string[]): Promis
 async function submitPlanned(
   event: Event,
   o: TreePlanOptions,
-  a: { c: Client | null; d?: Deployment; info: ReturnType<typeof treeInfo>; tree: string; only: string[]; detach: boolean; dry: boolean; json: string | undefined; label: string | undefined; out: string | undefined; extra: string[]; here?: Arch },
+  a: { c: Client | null; d?: Deployment; info: ReturnType<typeof treeInfo>; tree: string; detach: boolean; dry: boolean; json: string | undefined; label: string | undefined; out: string | undefined; extra: string[]; here?: Arch },
 ): Promise<number> {
-  const { c, d, info, tree, only, detach, dry, json, label, extra } = a;
+  const { c, d, info, tree, detach, dry, json, label, extra } = a;
   const config = o.config;
   const pl = planTree(o);
   const notes: string[] = [...pl.notes];
@@ -286,7 +301,6 @@ async function submitPlanned(
     const argv = timing!.timing!.argv.flatMap(x => (x === '{args}' ? extra : [x.replaceAll('{label}', label).replaceAll('{commit}', commit)]));
     requests = requests.map(r => ({ ...r, task: `timing/${label}`, demands: r.demands.map(dm => (dm.family === timing!.name ? { ...dm, params: { argv: JSON.stringify(argv), label, commit } } : dm)) }));
   }
-  if (only.length) requests = requests.map(r => ({ ...r, demands: r.demands.filter(dm => only.some(p => matches(dm.suite ?? dm.family, p) || matches(dm.family, p))) }));
   // what gated cannot run: a campaign without a runner (Csmith's is still CTK-011's ticket script)
   for (const r of requests) for (const dm of r.demands) if (!dm.suite && !dm.params?.['argv']) notes.push(`${dm.family}: no runner in the configuration (g.campaign's argv), not submitted`);
   requests = requests.map(r => ({ ...r, demands: r.demands.filter(dm => dm.suite || dm.params?.['argv']) })).filter(r => r.demands.length);
@@ -355,7 +369,10 @@ function branch(repo: string): string | null {
 }
 
 /** wait for requests, then judge each with this tree's configuration's suites; 0 when every one passed */
-export async function waitFor(c: Client, ids: string[], config: Pick<Config, 'suites' | 'root'>, o: { json?: string | undefined } = {}): Promise<number> {
+/** each host's root, by name: where a job's directory is (`<root>/gated/jobs/…`) */
+const rootsOf = (config: Pick<Config, 'hosts'>): Record<string, string> => Object.fromEntries(Object.values(config.hosts).map(h => [h.name, h.root]));
+
+export async function waitFor(c: Client, ids: string[], config: Pick<Config, 'suites' | 'root' | 'hosts'>, o: { json?: string | undefined } = {}): Promise<number> {
   const t0 = Date.now();
   const tick = setInterval(() => {
     void Promise.all(ids.map(id => c.status(id).catch(() => null))).then(vs => {
@@ -373,7 +390,7 @@ export async function waitFor(c: Client, ids: string[], config: Pick<Config, 'su
   for (const v of views) {
     const recs = (await c.records(v.id)) ?? [];
     const ledger = await c.ledger(v.id);
-    const judged = judgeRequest(recs, config.suites);
+    const judged = judgeRequest(recs, config.suites, rootsOf(config));
     const pass = v.state === 'done' && judged.ok;
     ok &&= pass;
     const took = v.finishedAt !== null ? clock(v.finishedAt - v.submittedAt) : '?';

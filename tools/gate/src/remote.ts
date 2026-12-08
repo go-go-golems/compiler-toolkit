@@ -13,7 +13,10 @@
 //   - calls a host lost 45 s after its link closed (it takes no new jobs meanwhile), and when it is back, reconciles
 //     what its executor reports with what the scheduler thinks runs there;
 //   - persists its state: the scheduler's snapshot() after every change (at most once a second), each job's item
-//     lines in a file of their own.
+//     lines in a file of their own;
+//   - tells the dashboard (dash.ts) what changed, through `emit`: a job queued, started, a line, ended; a request
+//     submitted or ended; a host connected, lost, a load sample. It keeps, for the dashboard's history, the cores each
+//     job held (with the snapshot, until the job is pruned) and each host's load from other work (two days).
 //
 // Evidence reuse across trees (design §6.6, §7 phase 6) is on: the scheduler runs REUSE (keyed by the demands' input
 // fingerprints, a 5% audit at `pr`, a 7-day expiry), and every suite's job runs enforced (in a copy of its declared
@@ -31,6 +34,7 @@ import { ITEM_SCHEMA } from '../records.ts';
 import { policy as makePolicy, REUSE } from './policy.ts';
 import { Scheduler } from './scheduler.ts';
 import type { Arch, Demand, HostSpec, ItemEnd, Job, JobEnd, Policy, RequestSpec, RequestView } from './types.ts';
+import type { HostFacts, JobFacts } from './dash.ts';
 
 export interface Link {
   send(o: object): void;
@@ -89,7 +93,8 @@ export interface DemandRecords {
   deferred?: number;
   /** each item's ctk-records/2 line, from the job that proved or ran it (absent: no outcome) */
   lines: Record<string, unknown>[];
-  jobs: ({ id: string } & Partial<EndFile> & { host?: string; neighbours?: Job['neighbours'] })[];
+  /** `dir`: the job's directory on its host, under the host's root (`gated/jobs/<server id>-<job>`, hostd.ts) */
+  jobs: ({ id: string } & Partial<EndFile> & { host?: string; dir?: string; neighbours?: Job['neighbours'] })[];
 }
 
 interface HostRt {
@@ -97,6 +102,8 @@ interface HostRt {
   link: Link | null;
   cores: Cores;
   load?: { load: number[]; nproc: number; at: number };
+  /** the cores other work used, sampled at most every 30 s, two days (the dashboard's band under a shared host) */
+  others: { at: number; cores: number }[];
   /** the versions its jobs run with, from its executor's hello */
   toolchain?: ToolVersions;
   lostTimer?: NodeJS.Timeout;
@@ -113,6 +120,12 @@ export class Remote {
   private lines = new Map<string, Map<string, Record<string, unknown>>>();
   private ends = new Map<string, EndFile & { host: string }>();
   private cpusOf = new Map<string, number[]>();
+  /** the host's cores each job held, kept after its end for the dashboard's lanes (until the job is pruned) */
+  private coresHeld = new Map<string, number[]>();
+  /** item lines a minute: minute -> lines */
+  private perMinute = new Map<number, number>();
+  private watchers = new Set<(kind: string, payload: unknown) => void>();
+  readonly startedAt = Date.now();
   private killAsked = new Set<string>();
   private waiting = new Map<string, ((v: RequestView) => void)[]>();
   private done = new Map<string, RequestView>();
@@ -133,6 +146,7 @@ export class Remote {
       const s = JSON.parse(readFileSync(snap, 'utf8')) as { serverId: string; scheduler: unknown };
       this.serverId = s.serverId;
       this.sched = Scheduler.restore(s.scheduler);
+      for (const [id, c] of Object.entries((s as { cores?: Record<string, number[]> }).cores ?? {})) this.coresHeld.set(id, c);
       // the policy is the code's, not the snapshot's
       this.sched.policy = makePolicy({ ...REUSE, ...o.policy });
       this.log(`restored ${this.sched.requests.size} requests and ${this.sched.jobs.size} jobs from ${snap}`);
@@ -145,12 +159,13 @@ export class Remote {
       this.done.set(v.id, v);
       for (const fn of this.waiting.get(v.id) ?? []) fn(v);
       this.waiting.delete(v.id);
+      this.emit('request', { id: v.id, what: 'ended', verdict: v.verdict });
     };
     for (const h of o.hosts) {
       const old = this.sched.hosts.get(h.spec.name);
       if (old) old.spec = { ...h.spec, data: [...new Set([...(h.spec.data ?? []), ...(old.spec.data ?? [])])] };
       else this.sched.addHost(h.spec, now);
-      this.hosts.set(h.spec.name, { cfg: h, link: null, cores: new Cores(h.cpus), pending: new Map() });
+      this.hosts.set(h.spec.name, { cfg: h, link: null, cores: new Cores(h.cpus), pending: new Map(), others: [] });
       // no executor yet: running jobs (from before a restart) keep their place until it reports or the time is up
       const st = this.sched.hosts.get(h.spec.name)!;
       this.sched.setCapacity(h.spec.name, 0, now, 'its executor is not connected');
@@ -173,6 +188,7 @@ export class Remote {
     if (h.link && h.link !== link) h.link.close();
     h.link = link;
     this.log(`${name}: executor connected`);
+    this.emit('host', { name, what: 'connected' });
   }
 
   detach(name: string, link: Link): void {
@@ -184,6 +200,7 @@ export class Remote {
     this.log(`${name}: executor gone; lost in ${Math.round((this.o.lostAfterMs ?? 45_000) / 1000)} s unless it is back`);
     this.sched.setCapacity(name, 0, Date.now(), 'its executor is not connected');
     this.armLost(name);
+    this.emit('host', { name, what: 'gone' });
     this.pump();
   }
 
@@ -203,6 +220,7 @@ export class Remote {
     for (const id of [...st.running]) this.endJob(this.sched.jobs.get(id)!, { kind: 'lost', error: `${name} was lost (its executor did not come back)` });
     this.sched.hostLost(name, now);
     this.log(`${name}: lost`);
+    this.emit('host', { name, what: 'lost' });
     this.pump();
   }
 
@@ -229,6 +247,9 @@ export class Remote {
         if (seen.has(item)) return; // the first line per item counts; a reconnecting executor sends them again
         seen.set(item, rec);
         appendFileSync(join(this.o.state, 'lines', `${j.id}.jsonl`), `${JSON.stringify(rec)}\n`);
+        const minute = Math.floor(Date.now() / 60_000);
+        this.perMinute.set(minute, (this.perMinute.get(minute) ?? 0) + 1);
+        this.emit('job', { id: j.id, what: 'item' });
         return;
       }
       case 'end': {
@@ -248,7 +269,9 @@ export class Remote {
       }
       case 'load': {
         h.load = { load: m['load'] as number[], nproc: Number(m['nproc']), at: Number(m['at']) };
+        this.sampleOthers(name, h);
         if (h.cfg.shared && h.link) this.follow(name, h);
+        this.emit('host', { name, what: 'load' });
         return;
       }
       case 'listed':
@@ -286,7 +309,20 @@ export class Remote {
     this.sched.setCapacity(name, null, now);
     if (h.cfg.shared && h.load) this.follow(name, h);
     this.log(`${name}: executor ready (${m.jobs.length} job directories, ${reported.size} still ours)`);
+    this.emit('host', { name, what: 'ready' });
     this.pump();
+  }
+
+  /** the cores other work used: the load average beyond the cores of our running jobs, kept for the dashboard */
+  private sampleOthers(name: string, h: HostRt): void {
+    const st = this.sched.hosts.get(name)!;
+    const ours = st.running.reduce((n, id) => n + (this.sched.jobs.get(id)!.width ?? 0), 0);
+    const at = Date.now();
+    const cores = Math.round(Math.max(0, (h.load!.load[0] ?? 0) - ours) * 10) / 10;
+    const lastAt = h.others[h.others.length - 1]?.at ?? 0;
+    if (at - lastAt < 30_000) return;
+    h.others.push({ at, cores });
+    while (h.others.length && h.others[0]!.at < at - 2 * 86_400_000) h.others.shift();
   }
 
   /** a shared host: what its other work leaves, from its last load sample (at most 10 s old) */
@@ -342,8 +378,11 @@ export class Remote {
     }
     const got = h.cores.take(Math.max(1, j.width ?? j.cores));
     this.cpusOf.set(j.id, got.ids);
+    this.coresHeld.set(j.id, got.ids);
+    this.emit('job', { id: j.id, what: 'started', host });
     const argv = j.params?.['argv'] ? (JSON.parse(j.params['argv']) as string[]) : undefined;
-    const coarse = !!argv || !j.suite || (j.items.length === 1 && j.items[0] === j.suite);
+    // a command runs whole (a timed run), unless it is a runner of the job contract (a campaign's: `runner: items`)
+    const coarse = argv ? j.params?.['runner'] !== 'items' : !j.suite || (j.items.length === 1 && j.items[0] === j.suite);
     h.link.send({ op: 'start', job: { id: this.hostId(j), tree: j.tree, run: j.run, ...(j.suite && !argv ? { suite: j.suite } : {}), ...(argv ? { argv } : {}), items: j.items, coarse, cpus: got.cpus, timeoutMs: j.timeoutMs, ...(j.params?.['commit'] ? { commit: j.params['commit'] } : {}), ...(this.enforced(j) ? { enforce: true } : {}) } });
     if (j.neighbours) {
       // a timed job: the host's load at its start, as fresh as the last sample
@@ -352,9 +391,16 @@ export class Remote {
     }
   }
 
-  /** a suite's job, run enforced (a timed run's command is not a suite: it runs in its tree) */
+  /** a job run enforced: a suite's, and a campaign runner's (its run carries its declared inputs); a timed run's
+   * command declares none and runs in its tree */
   private enforced(j: Job): boolean {
-    return this.o.enforce !== false && !!j.suite && !j.params?.['argv'];
+    return this.o.enforce !== false && ((!!j.suite && !j.params?.['argv']) || !!j.run?.inputs);
+  }
+
+  /** whether a job's passes are evidence other requests may take: only when it ran enforced and read nothing outside
+   * its inputs, or its suite declares why it cannot be enforced (its fingerprint then covers the whole tree) */
+  private evidence(j: Job, end: EndFile | undefined): boolean {
+    return this.enforced(j) && !!end && !end.outside?.length && (!!end.enforced?.traced || !!end.unenforced);
   }
 
   /** an enforced job's lines as its end allows: all of them when it ran enforced (or its suite declares why it
@@ -393,8 +439,9 @@ export class Remote {
       const out = rec ? OUTCOME[String(rec['outcome'])] : undefined;
       if (out) results[it] = out;
     }
-    this.sched.jobEnded(j.id, { kind: e.kind, results, ...(e.ms !== undefined ? { ms: e.ms } : {}), ...(e.error ? { error: e.error } : {}) }, Date.now());
+    this.sched.jobEnded(j.id, { kind: e.kind, results, ...(e.ms !== undefined ? { ms: e.ms } : {}), ...(e.error ? { error: e.error } : {}), ...(this.evidence(j, end) ? {} : { evidence: false }) }, Date.now());
     if (j.neighbours?.end && host?.load) j.neighbours.end.load = host.load.load;
+    this.emit('job', { id: j.id, what: 'ended', kind: e.kind });
   }
 
   /** a job's lines from its file (after a restart) */
@@ -481,6 +528,7 @@ export class Remote {
       }),
     );
     const id = this.sched.submit(spec, Date.now());
+    this.emit('request', { id, what: 'submitted' });
     this.log(`${id}: ${spec.requester} ${spec.event} ${spec.task} on ${spec.tree}${spec.config ? ` (config ${spec.config.hash}: ${spec.config.files.map(f => `${f.name}${f.local ? ' (local)' : ''}`).join(', ')})` : ''}${notes.length ? `; ${notes.join('; ')}` : ''}`);
     this.pump();
     return { id, notes };
@@ -495,6 +543,7 @@ export class Remote {
 
   cancel(id: string): void {
     this.sched.cancel(id, Date.now());
+    this.emit('request', { id, what: 'cancelled' });
     this.pump();
   }
 
@@ -523,7 +572,7 @@ export class Remote {
         lines,
         jobs: [...jobs].map(j => {
           const job = this.sched.jobs.get(j);
-          return { id: j, ...(job?.host ? { host: job.host } : {}), ...this.endOf(j), ...(job?.neighbours ? { neighbours: job.neighbours } : {}) };
+          return { id: j, ...(job?.host ? { host: job.host } : {}), dir: `gated/jobs/${this.serverId}-${j}`, ...this.endOf(j), ...(job?.neighbours ? { neighbours: job.neighbours } : {}) };
         }),
       };
     });
@@ -573,6 +622,53 @@ export class Remote {
     });
   }
 
+  // ---------------------------------------------------------------- the dashboard (dash.ts)
+
+  /** a change the dashboard may show: its HTTP side pushes what changed to the pages watching */
+  emit(kind: string, payload: unknown): void {
+    for (const fn of this.watchers)
+      try {
+        fn(kind, payload);
+      } catch (e) {
+        this.log(`dashboard: ${(e as Error).message}`);
+      }
+  }
+
+  watch(fn: (kind: string, payload: unknown) => void): () => void {
+    this.watchers.add(fn);
+    return () => this.watchers.delete(fn);
+  }
+
+  hostFacts(name: string): HostFacts {
+    const h = this.hosts.get(name);
+    if (!h) return {};
+    return {
+      executor: h.link ? 'connected' : 'not connected',
+      ...(h.load ? { load: h.load.load, nproc: h.load.nproc, sampledAt: h.load.at } : {}),
+      cpus: h.cfg.cpus,
+      ...(h.cfg.shared ? { shared: true } : {}),
+      others: h.others,
+    };
+  }
+
+  jobFacts(id: string): JobFacts {
+    const cores = this.coresHeld.get(id);
+    const seen = this.lines.get(id);
+    let failed = 0;
+    if (seen) for (const r of seen.values()) if (r['outcome'] !== 'pass' && r['outcome'] !== 'skip') failed++;
+    return { ...(cores ? { cores } : {}), ...(seen ? { done: seen.size, failed } : {}) };
+  }
+
+  /** item lines a minute over the last five whole minutes and this one */
+  itemsPerMinute(): number {
+    const now = Date.now() / 60_000;
+    const m = Math.floor(now);
+    let n = 0;
+    for (const [k, c] of this.perMinute) if (k < m - 5) this.perMinute.delete(k);
+    else n += c;
+    return n / (5 + (now - m));
+  }
+
   // ---------------------------------------------------------------- state
 
   private saveSoon(): void {
@@ -586,7 +682,7 @@ export class Remote {
   /** the scheduler's snapshot, written whole and renamed into place */
   save(): void {
     const f = join(this.o.state, 'scheduler.json');
-    writeFileSync(`${f}.tmp`, JSON.stringify({ serverId: this.serverId, savedAt: new Date().toISOString(), scheduler: this.sched.snapshot() }));
+    writeFileSync(`${f}.tmp`, JSON.stringify({ serverId: this.serverId, savedAt: new Date().toISOString(), scheduler: this.sched.snapshot(), cores: Object.fromEntries(this.coresHeld) }));
     renameSync(`${f}.tmp`, f);
   }
 
@@ -599,10 +695,12 @@ export class Remote {
       const id = f.replace(/\.(jsonl|end\.json)$/, '');
       if (!this.sched.jobs.has(id)) {
         rmSync(join(this.o.state, 'lines', f), { force: true });
+
         this.lines.delete(id);
         this.ends.delete(id);
       }
     }
+    for (const id of this.coresHeld.keys()) if (!this.sched.jobs.has(id)) this.coresHeld.delete(id);
     this.save();
   }
 

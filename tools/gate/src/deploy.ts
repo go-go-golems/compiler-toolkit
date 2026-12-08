@@ -12,6 +12,8 @@
 //   npm run gate -- server down           stop it (SIGTERM: it saves its state first)
 //   npm run gate -- server status         whether it runs, its log's last lines
 //   npm run gate -- server attach HOST    run HOST's executor and join it to the server, until stopped
+//   npm run gate -- dashboard [--port N]  forward the server's dashboard (src/dash.ts) to this machine, print its
+//                                         address, and keep the forward until interrupted
 //
 // What is where (ROOT is a host's root, `g.host`; DIR the server's `dir`, its host's ROOT/gated):
 //   ROOT/gated/app/            the root package.json, the gate, and deploy.json: the server's and executors' code; they
@@ -118,6 +120,62 @@ export async function forward(d: Deployment): Promise<{ path: string; close(): v
   return { path, close };
 }
 
+/** the port of the server's dashboard on its host's loopback interface, or null when the configuration has none */
+export function dashboardPort(d: Pick<Deployment, 'server'>): number | null {
+  const o = d.server.dashboard;
+  return o === false ? null : (o?.port ?? DASHBOARD_PORT);
+}
+export const DASHBOARD_PORT = 8731;
+
+/** `gate dashboard [--port N]`: ssh -L from a local port (default the server's) to the dashboard, until interrupted */
+export async function dashboardCommand(d: Deployment, args: string[]): Promise<number> {
+  const say = (l: string) => process.stderr.write(`${l}\n`);
+  const port = dashboardPort(d);
+  if (port === null) {
+    say("the configuration's server has no dashboard (g.server({ dashboard: false }))");
+    return 1;
+  }
+  const i = args.indexOf('--port');
+  const local = i >= 0 ? Number(args[i + 1]) : port;
+  if (!Number.isInteger(local) || local <= 0 || local > 65535) throw new Error(`--port takes a port number, not ${args[i + 1]}`);
+  if (process.env['CTK_GATED_SOCKET']) {
+    // on the server's host: nothing to forward
+    process.stdout.write(`http://127.0.0.1:${port}/\n`);
+    return 0;
+  }
+  const h = host(d, d.server.host);
+  const ssh = spawn(SSH[0]!, [...SSH.slice(1), '-N', '-o', 'ExitOnForwardFailure=yes', '-L', `127.0.0.1:${local}:127.0.0.1:${port}`, h.ssh!], { stdio: ['ignore', 'ignore', 'pipe'] });
+  let err = '';
+  ssh.stderr.on('data', (b: Buffer) => (err += b.toString()));
+  // the forward is up when the local port answers
+  for (let k = 0; k < 150; k++) {
+    if (ssh.exitCode !== null) {
+      say(`ssh -L to ${h.ssh} failed (exit ${ssh.exitCode}): ${err.trim().split('\n').pop() ?? ''}`);
+      return 1;
+    }
+    const up = await new Promise<boolean>(res => {
+      const c = connect(local, '127.0.0.1');
+      c.once('connect', () => (c.destroy(), res(true)));
+      c.once('error', () => res(false));
+    });
+    if (up) break;
+    await new Promise(r => setTimeout(r, 100));
+  }
+  process.stdout.write(`http://127.0.0.1:${local}/\n`);
+  say(`the dashboard of the server on ${d.server.host}, forwarded through ssh; Ctrl-C ends the forward`);
+  return new Promise(res => {
+    const stop = (c: number) => {
+      ssh.kill();
+      res(c);
+    };
+    ssh.on('close', c => {
+      say(`ssh ended (${c}): ${err.trim().split('\n').pop() ?? ''}`);
+      res(1);
+    });
+    for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.once(sig, () => stop(0));
+  });
+}
+
 // ---------------------------------------------------------------- trees
 
 /** copy the worktree's files (tracked and untracked, not ignored: the tree hash's files) to `<root>/gated/trees/<tree>/`
@@ -197,12 +255,14 @@ export async function serverCommand(args: string[], config: Config): Promise<num
       }
       // one constant command line: no data crosses ssh in a shell string (the hosts are in deploy.json)
       const env = sv.envFile ? `. ${safe(sv.envFile, 'env file')} && ` : '';
+      const port = dashboardPort(d);
+      const http = port === null ? '' : ` --http 127.0.0.1:${port}`;
       const r = ssh(
-        `${env}cd ${dir}/app && (setsid nohup ${safe(sv.node ?? 'node', 'node')} ${safe(tool, 'path')}/src/server.ts --socket ${safe(d.server.socket, 'socket')} --state ${dir}/state --deploy deploy.json --lock ${dir}/server.lock --pidfile ${dir}/server.pid >> ${dir}/server.log 2>&1 < /dev/null &) && sleep 3 && tail -n 5 ${dir}/server.log`,
+        `${env}cd ${dir}/app && (setsid nohup ${safe(sv.node ?? 'node', 'node')} ${safe(tool, 'path')}/src/server.ts --socket ${safe(d.server.socket, 'socket')} --state ${dir}/state --deploy deploy.json --lock ${dir}/server.lock --pidfile ${dir}/server.pid${http} >> ${dir}/server.log 2>&1 < /dev/null &) && sleep 3 && tail -n 5 ${dir}/server.log`,
       );
       say(r.stdout.trim() || r.stderr.trim());
       const p = pid();
-      say(p ? `the server runs on ${d.server.host} (pid ${p}); it starts the executors of ${d.server.sshHosts.join(', ') || 'no other host'} over ssh` : 'the server did not start: see the log above');
+      say(p ? `the server runs on ${d.server.host} (pid ${p}); it starts the executors of ${d.server.sshHosts.join(', ') || 'no other host'} over ssh${port === null ? '' : `; its dashboard: npm run gate -- dashboard`}` : 'the server did not start: see the log above');
       return p ? 0 : 1;
     }
     case 'down': {

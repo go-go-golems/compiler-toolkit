@@ -220,7 +220,8 @@ export async function runJob(dirArg: string): Promise<number> {
   // enforced: a copy of its declared inputs (outside every tree: the job's directory), node_modules linked, traced
   let enforced: { root: string; all: string[]; files: string[]; links: Map<string, string>; trace: string } | null = null;
   const unenforced = j.enforce && suite?.inputs?.unenforced ? suite.inputs.unenforced : undefined;
-  if (j.enforce && suite && !unenforced) {
+  // a suite's job, or a campaign runner's (no suite: its run carries its inputs, and it runs in the tree's root)
+  if (j.enforce && (suite || j.run?.inputs) && !unenforced) {
     if (!haveStrace()) return infra(`an enforced job needs strace, and ${j.host} has none that runs`);
     if (!j.run?.inputs) return infra(`an enforced job needs its suite's resolved inputs (run.inputs), and its job file has none`);
     const all = treeList(tree);
@@ -231,7 +232,7 @@ export async function runJob(dirArg: string): Promise<number> {
     enforced = { root, all, files, links, trace: join(dir, 'trace') };
     rmSync(enforced.trace, { recursive: true, force: true });
     mkdirSync(enforced.trace, { recursive: true });
-    cwd = join(root, suite.cwd);
+    cwd = join(root, suite?.cwd ?? '.');
     jenv['CTK_THIRD_PARTY'] = thirdParty;
   }
   const command = enforced ? [...traceArgv(join(enforced.trace, 't')), ...argv] : argv;

@@ -229,7 +229,8 @@ export class Catalogue {
    * the data it fetches, and where the gate is in the tree. Absent when the gate is not in the tree. */
   run(f: Family): JobRun | undefined {
     if (!this.tool) return undefined;
-    if (!f.suite) return { tool: this.tool };
+    // a campaign's runner runs enforced on its declared inputs, as a suite does: its passes may then be evidence
+    if (!f.suite) return { tool: this.tool, ...(f.campaign?.argv ? { inputs: f.inputs } : {}) };
     const fetch: Fetch[] = (f.suite.fetch ?? []).map(n => this.config.fetches[n]!).filter(Boolean);
     return { tool: this.tool, suite: f.suite, inputs: f.inputs, ...(fetch.length ? { fetch } : {}) };
   }
@@ -264,6 +265,9 @@ export class Catalogue {
       // the event's preemptibility applies once there is more than one
       ...(f.suite?.list && !f.itemized && !o.items ? { itemize: true, ...(o.preemptible && splittable ? { preemptibleListed: true } : {}) } : {}),
       ...(f.memoryHeavy ? { memoryHeavy: true } : {}),
+      // a campaign's runner (g.campaign's argv), run in the tree's root on its items by the job contract (GATED_ITEMS
+      // in, a line per item in GATED_RESULTS); without one it is planned, not submitted (cli.ts)
+      ...(f.campaign?.argv ? { params: { argv: JSON.stringify(f.campaign.argv), runner: 'items' } } : {}),
       ...(run ? { run } : {}),
     };
   }

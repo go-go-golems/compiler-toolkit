@@ -25,6 +25,7 @@ npm run -s gate -- test                    # the same through gated on uu and bl
 npm run -s gate -- checkpoint              # at a milestone (agents)
 npm run -s gate -- pr                      # a pull request's final tree (the coordinator)
 npm run -s gate -- server up               # deploy and start gated on uu (once; `server down` stops it)
+npm run -s gate -- dashboard               # watch it: gated's read-only dashboard, forwarded over ssh (docs/dashboard.md)
 ```
 
 `config` and `plan` need nothing but the worktree:
@@ -35,6 +36,7 @@ config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.
 plan test on tree 77a9965f1112 against origin/main: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, and for a compiler change spec native and the bench checksums
   changed: packages/mid
   request 1: test worktree: 1 demands, 1 items, about 1 core-minutes
+    why: the tests of the workspaces it changed, checks off and on
     required    test/packages/mid                       x64        1 item       18 s on 2  f184858c6232cbf0?
 ```
 
@@ -63,16 +65,9 @@ sends `pr` on a pull request's final tree and `integrate` on a combined branch. 
 | [`docs/cli.md`](docs/cli.md) | every command, option and exit code |
 | [`docs/config-api.md`](docs/config-api.md) | every `g.*` function of a `.gate.d/` script and every field it takes, with types, defaults and checks |
 | [`docs/scheduler.md`](docs/scheduler.md) | how gated decides: ranks, fair share, backfilling, preemption, failures, evidence across trees; the simulation and its scenarios |
-| `docs/dashboard.md` | the dashboard (CTK-030, coming) |
+| `docs/dashboard.md` | the dashboard: a read-only page of what gated runs and why jobs wait |
 
 The design and its history are CTK-029's: `ttmp/2026/12/07/CTK-029--*/design-doc/` and the diaries in `log/`.
-
-Some messages and code comments name sections of this README that are now in the guide:
-
-- **"Configuring a repository"**: the user guide, §2 (a worked example), and `docs/config-api.md`.
-- **"Declared inputs"**: the user guide, §5, which also shows what a `read outside its inputs` failure looks like and
-  where to declare the file. (The message says "declare them in suites.ts"; the declarations are in `.gate.d/` now.)
-- **"Items"** and **"Records"**: the user guide, §3.
 
 ## This repository's configuration
 
@@ -111,7 +106,7 @@ Some messages and code comments name sections of this README that are now in the
 
 **Native only by default.** The user, 2026-12-07: "skip the rv32 emulator and interpreter unless explicitly
 requested", then "native only by default". Suites on the `interp` and `rv32emu` engines run only with `--engines
-interp,rv32emu`. The interpreter is where C's facts are checked (undefined behaviour stops with a `UBError`), and the
+interp,rv32emu`, or when `--suites` names one exactly. The interpreter is where C's facts are checked (undefined behaviour stops with a `UBError`), and the
 emulator runs RV32 code before it reaches the ESP32-P4: ask for them when a change touches those.
 
 **The hosts:**

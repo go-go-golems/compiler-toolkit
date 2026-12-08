@@ -4,6 +4,9 @@
 //   node sim/run.ts NAME…           some of them
 //   node sim/run.ts --list          their names
 //   node sim/run.ts --md FILE       also write the report as Markdown
+//   node sim/run.ts NAME --serve [--port 8731] [--speed 60] [--start MIN] [--at-end]
+//                                   run one scenario, then play it back through the dashboard (sim/replay.ts) on
+//                                   http://127.0.0.1:PORT/ until interrupted
 //
 // Exits 1 when an expectation does not hold.
 
@@ -16,10 +19,27 @@ if (args.includes('--list')) {
   for (const s of SCENARIOS) console.log(`${s.name.padEnd(24)}${s.title}`);
   process.exit(0);
 }
-const mdAt = args.indexOf('--md');
-const mdFile = mdAt >= 0 ? args[mdAt + 1] : undefined;
-const only = args.filter((a, i) => !a.startsWith('--') && (mdAt < 0 || i !== mdAt + 1));
+const valued = ['--md', '--port', '--speed', '--start'];
+const value = (name: string): string | undefined => {
+  const i = args.indexOf(name);
+  return i >= 0 ? args[i + 1] : undefined;
+};
+const mdFile = value('--md');
+const only = args.filter((a, i) => !a.startsWith('--') && !valued.includes(args[i - 1] ?? ''));
 for (const n of only) if (!SCENARIOS.some(s => s.name === n)) throw new Error(`no scenario ${n} (--list)`);
+if (args.includes('--serve')) {
+  if (only.length !== 1) throw new Error('--serve plays one scenario: node sim/run.ts NAME --serve');
+  const s = SCENARIOS.find(x => x.name === only[0])!;
+  const r = s.run();
+  console.log(`${s.name}: ${s.title}\n  ${r.checks.filter(c => c.ok).length} of ${r.checks.length} expectations hold`);
+  const { replay } = await import('./replay.ts');
+  const { serveDashboard } = await import('../src/dash.ts');
+  const src = replay(r.sim, { speed: Number(value('--speed') ?? 60), atEnd: args.includes('--at-end'), fromMs: Number(value('--start') ?? 0) * 60_000 });
+  const dash = await serveDashboard(src, { name: `replay · ${s.name}`, mode: 'replay', scenario: s.title }, { port: Number(value('--port') ?? 8731) });
+  console.log(`  ${(src.end / 60_000).toFixed(1)} simulated minutes at ${args.includes('--at-end') ? 'its end' : `${value('--speed') ?? 60}x`}: ${dash.url}  (Ctrl-C stops)`);
+  await new Promise<void>(res => process.once('SIGINT', () => void dash.close().then(res)));
+  process.exit(0);
+}
 
 const md: string[] = ['# gated: the scenarios', '', 'Written by `node sim/run.ts --md`. Times are minutes:seconds on the simulated clock. In a timeline, `.` is a request waiting and `#` a request with at least one job running; the host rows show how many of a host\'s cores were busy.', ''];
 let failed = 0;

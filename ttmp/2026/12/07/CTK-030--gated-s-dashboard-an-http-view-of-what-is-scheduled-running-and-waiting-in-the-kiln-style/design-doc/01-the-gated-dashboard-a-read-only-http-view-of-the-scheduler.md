@@ -173,13 +173,17 @@ The page needs what `status`, `hosts`, `explain` and `ledger` print, as data, an
 - **A framework (React, a chart library)**: the gate has no runtime dependencies and the page is small; the Kiln
   widgets are plain CSS.
 
-## 9. Open questions
+## 9. Decisions (were: open questions)
 
-1. The port (8731 proposed) and whether `server up` enables the dashboard by default.
-2. Should the page offer `cancel` for one's own requests, or stay strictly read-only (proposed: read-only)?
-3. How far back the history goes (proposed: the 2 days the server keeps; windows 15 m, 1 h, 6 h, 24 h).
-4. bling is shared: show its load from other projects as a grey band under its lanes (proposed: yes, from the load
-   samples the executor already sends).
+Decided when CTK-030 started (the brief of 2026-12-07 that said "start CTK-030"):
+
+1. **Port 8731, on by default.** `server up` starts the server with `--http 127.0.0.1:8731` unless the configuration
+   says `g.server({ …, dashboard: false })` (or another port, `dashboard: { port }`). It listens on 127.0.0.1 only;
+   access is ssh: `npm run gate -- dashboard` forwards it.
+2. **Strictly read-only.** GET only, no cancel or submit. Every request-derived string goes onto the page as text
+   (`textContent`), never as HTML.
+3. **History:** the 2 days the server keeps; windows of 15 m, 1 h, 6 h and 24 h.
+4. **bling's other load:** a grey band under its lanes, from the executor's load samples.
 
 ## 10. References
 

@@ -1,5 +1,5 @@
-// config.ts — a repository's configuration of the gate, as its .gate.d/ scripts declare it (README.md, "Configuring a
-// repository"; CTK-029 design-doc/02 §3). Each script's default export is a function that receives a GateConfig and
+// config.ts — a repository's configuration of the gate, as its .gate.d/ scripts declare it (docs/config-api.md,
+// docs/user-guide.md §2; CTK-029 design-doc/02 §3). Each script's default export is a function that receives a GateConfig and
 // declares through it, in the order of the files (load.ts):
 //
 //   export default (g: GateConfig) => {
@@ -27,6 +27,11 @@ import { matches, readWorkspaces } from './select.ts';
 import type { Workspace } from './select.ts';
 import { EVENTS } from './types.ts';
 import type { Campaign, Event, EventPolicy, Fetch, Host, Proposal, ServerConfig, Suite, Timing } from './types.ts';
+
+/** g.server's definition: where gated runs (ServerConfig, types.ts), and its dashboard (src/dash.ts): the port it
+ * listens on, on the server host's loopback interface (default 8731), or false for none. The dashboard is declared here
+ * rather than in types.ts, which is part of every job's harness (inputs.ts HARNESS_FILES): no job reads it */
+export type ServerDef = ServerConfig & { dashboard?: { port: number } | false };
 
 /** one loaded file of .gate.d/ (load.ts): what the client sends with each request */
 export interface ConfigFile {
@@ -82,7 +87,7 @@ export interface GateConfig {
   /** paths (prefixes from the root) no suite reads: a change there reaches nothing (checked by refs.ts) */
   inert(paths: string[]): void;
   /** where gated runs (src/deploy.ts) */
-  server(s: ServerConfig): void;
+  server(s: ServerDef): void;
 }
 
 /** the configuration once every script has run */
@@ -102,7 +107,7 @@ export interface Config {
   inputRules: Record<string, string[]>;
   onRequest: string[];
   inert: string[];
-  server: ServerConfig | null;
+  server: ServerDef | null;
   /** third-party data by name → its pinned sha256 (the providers' answers, merged in order) */
   pins: Record<string, string>;
   /** by `kind:name` (`suite:spec/native`, `event:pr`, `inputRule:apps/c`) */
@@ -125,7 +130,7 @@ const KEYS = {
   proposal: { required: ['name', 'what', 'arch', 'jobs', 'minutes', 'timeout', 'items', 'workspaces', 'why'], optional: ['variant', 'inputs', 'needs', 'engine'] },
   fetch: { required: ['name', 'what', 'argv'], optional: ['timeout'] },
   event: { required: ['sentBy', 'runs', 'take', 'tier', 'mayTakeEverything', 'campaigns', 'timing', 'preemptible'], optional: ['campaignItems', 'budgetMin', 'maxItems'] },
-  server: { required: ['host', 'hosts', 'sshHosts', 'dir', 'socket'], optional: [] },
+  server: { required: ['host', 'hosts', 'sshHosts', 'dir', 'socket'], optional: ['dashboard'] },
   inputs: { required: [], optional: ['own', 'paths', 'tools', 'npm', 'unenforced'] },
   take: { required: ['suites', 'when', 'strength', 'why'], optional: [] },
 } as const;
@@ -216,7 +221,7 @@ export class Builder {
   private providers: { file: string; fn: (root: string) => Record<string, string> | Promise<Record<string, string>> }[] = [];
   private slow: string[] = [];
   private inertPaths: string[] = [];
-  private srv: ServerConfig | null = null;
+  private srv: ServerDef | null = null;
   readonly origin = new Map<string, Origin>();
 
   constructor(root: string) {
@@ -327,6 +332,9 @@ export class Builder {
       },
       server(s) {
         checkKeys('server', s, `${b.file}: server`);
+        const dash = s.dashboard;
+        if (dash !== undefined && dash !== false && !(dash && typeof dash === 'object' && Object.keys(dash).join() === 'port' && Number.isInteger(dash.port) && dash.port > 0 && dash.port < 65536))
+          throw new ConfigError(`${b.file}: server: dashboard is { port } (1-65535) or false`);
         b.srv = structuredClone(s);
         b.touch('server:');
       },

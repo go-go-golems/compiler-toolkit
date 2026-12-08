@@ -47,7 +47,7 @@ import { toolchain } from '../agent.ts';
 import type { ServerDef } from '../config.ts';
 import type { Host, Suite } from '../types.ts';
 import type { JobRun } from './types.ts';
-import { cpuList, HostCpu, JobUsage, machine, readCpuTimes, readHostSignals, readProcs, treeUsage } from './usage.ts';
+import { cpuList, HostCpu, JobUsage, machine, readCpuTimes, readHostSignals, readLockHolder, readProcs, treeUsage } from './usage.ts';
 
 /** what `server up` writes beside the server's code (deploy.ts): the hosts and the server from the client's
  * configuration */
@@ -121,8 +121,14 @@ export class Hostd {
   /** the host's CPUs between load samples: all, and the gate's (its `cores`), design §5.4b */
   private hostCpu: HostCpu | null = null;
 
-  constructor(host: Host, out: (o: object) => void, o: { root?: string; node?: string; trees?: Record<string, string> } = {}) {
+  /** the timing lock of a host with `timing` (tools/uu/timed.sh holds it while it measures), and whether it was held at
+   * the last look: the scheduler keeps the host quiet only then (CTK-040 design §3.6) */
+  private readonly lockPath: string | null;
+  private lockHeld: boolean | null = null;
+
+  constructor(host: Host, out: (o: object) => void, o: { root?: string; node?: string; trees?: Record<string, string>; timingLock?: string } = {}) {
     this.host = host;
+    this.lockPath = o.timingLock ?? (host.timing ? join(homedir(), 'ctk-uu', '.timing.lock') : null);
     this.trees = o.trees ?? {};
     this.root = expand(o.root ?? host.root);
     this.jobsDir = join(this.root, 'gated', 'jobs');
@@ -154,6 +160,10 @@ export class Hostd {
     this.timers.push(setInterval(() => this.sample(), 10_000));
     this.timers.push(setInterval(() => this.measure(), 1_000));
     this.timers.push(setInterval(() => this.prune(), 3_600_000));
+    if (this.lockPath) {
+      this.watchLock();
+      this.timers.push(setInterval(() => this.watchLock(), 1_000));
+    }
     this.sample();
   }
 
@@ -354,6 +364,16 @@ export class Hostd {
   }
 
   /** a sample of each running job's process tree (usage.ts): one read of /proc for all of them */
+  /** a change of the timing lock, reported at once */
+  watchLock(): void {
+    if (!this.lockPath) return;
+    const pid = readLockHolder(this.lockPath);
+    const held = pid !== null;
+    if (held === this.lockHeld) return;
+    this.lockHeld = held;
+    this.out({ ev: 'timing', held, ...(pid !== null ? { pid } : {}) });
+  }
+
   measure(which?: Tracked[]): void {
     const live = (which ?? [...this.tracked.values()]).filter(t => !t.ended || which);
     if (!live.length) return;
@@ -382,7 +402,7 @@ export class Hostd {
     const c = this.hostCpu.sample(readCpuTimes());
     // CPU pressure and memory (CTK-040 design §3.4): what pauses the overcommit and plans memory
     const sig = readHostSignals();
-    this.out({ ev: 'load', load, nproc: cpus().length, at: Date.now(), ...(c ? { busy: c.busy, busyGate: c.busyGate, gateCpus: c.gateCpus, slots: this.host.cores.length } : {}), ...(sig.cpuSome !== null ? { cpuSome: sig.cpuSome } : {}), ...(sig.memTotalKb !== undefined ? { memTotalKb: sig.memTotalKb } : {}), ...(sig.memAvailKb !== undefined ? { memAvailKb: sig.memAvailKb } : {}) });
+    this.out({ ev: 'load', load, nproc: cpus().length, at: Date.now(), ...(c ? { busy: c.busy, busyGate: c.busyGate, gateCpus: c.gateCpus, slots: this.host.cores.length } : {}), ...(sig.cpuSome !== null ? { cpuSome: sig.cpuSome } : {}), ...(sig.memTotalKb !== undefined ? { memTotalKb: sig.memTotalKb } : {}), ...(sig.memAvailKb !== undefined ? { memAvailKb: sig.memAvailKb } : {}), ...(this.lockHeld !== null ? { timingLock: this.lockHeld } : {}) });
   }
 
   private list(re: number, tree: string, tool: string, suites: Suite[]): void {

@@ -1,7 +1,8 @@
 // overcommit.test.ts — admission by measured use (CTK-040): charges, memory, pressure, the quiet rule, and the model.
 
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
@@ -12,7 +13,7 @@ import { TIMING } from '../src/scheduler.ts';
 import type { Demand, HostSpec, RequestSpec } from '../src/types.ts';
 import type { Suite } from '../types.ts';
 import { UseModel } from '../src/use.ts';
-import { p90Threads, parseMeminfo, parsePressure, windowThreads } from '../src/usage.ts';
+import { lockHolder, p90Threads, parseMeminfo, parsePressure, readLockHolder, windowThreads } from '../src/usage.ts';
 import { Driver, demand, until } from './sched-helpers.ts';
 
 const tmp = mkdtempSync(join(tmpdir(), 'gate-overcommit-'));
@@ -236,4 +237,68 @@ test('remote: the model comes from the database at the start and from ends; jobs
   } finally {
     await remote.close();
   }
+});
+
+test('quiet timing follows the measurement: preemptible memory-heavy work runs while the timed job builds and stops when the lock is taken', () => {
+  const d = new Driver([SMT]);
+  d.sched.setMeasuring('uu', false, d.now); // the executor reports the lock, free
+  d.submit({ event: 'timing', demands: [demand('timing/bench', 1, { cores: 1, needs: [TIMING] })] });
+  const timed = d.running()[0]!;
+  // a pr's memory-heavy job is preemptible: it runs during the build. A checkpoint's is not: it could not be stopped
+  // when the measurement begins, so it waits
+  d.submit({ event: 'pr', demands: [demand('torture', 5, { memoryHeavy: true, preemptible: true })] });
+  d.submit({ event: 'checkpoint', requester: 'bob', demands: [demand('micropython', 5, { memoryHeavy: true })] });
+  const [heavyPr] = d.running().filter(j => j.family === 'torture');
+  assert.ok(heavyPr, 'the preemptible memory-heavy job runs beside the build');
+  const waiting = d.queued().find(j => j.family === 'micropython')!;
+  assert.match(waiting.blocked!, /memory-heavy and not preemptible: it waits while j\d+ builds to time on uu/);
+  // the lock is taken: the preemptible one is stopped at once, the other keeps waiting, now for the measurement
+  d.sched.setMeasuring('uu', true, d.now);
+  d.tick();
+  assert.deepEqual(d.killed, [heavyPr.id]);
+  assert.match(d.queued().find(j => j.family === 'micropython')!.blocked!, /memory-heavy: it waits while j\d+ times on uu/);
+  assert.ok(d.sched.log.some(l => /the timing lock is held \(j\d+ measures\): memory-heavy work stops there/.test(l.text)));
+  // the timed job ends: memory-heavy work starts again
+  d.sched.setMeasuring('uu', false, d.now);
+  d.end(timed);
+  assert.ok(d.running().some(j => j.family === 'micropython'));
+});
+
+test('quiet timing: a timed job waits only for what could not be stopped later; an executor that does not report the lock keeps the whole job quiet', () => {
+  // phased: a preemptible memory-heavy job runs; the timed job starts at once, beside it
+  const d = new Driver([SMT]);
+  d.sched.setMeasuring('uu', false, d.now);
+  d.submit({ event: 'pr', demands: [demand('torture', 5, { memoryHeavy: true, preemptible: true })] });
+  d.submit({ event: 'timing', demands: [demand('timing/bench', 1, { cores: 1, needs: [TIMING] })] });
+  assert.equal(d.running().length, 2);
+  assert.deepEqual(d.killed, []);
+  // phased, but the memory-heavy job is not preemptible: the timed job waits for it
+  const c = new Driver([SMT]);
+  c.sched.setMeasuring('uu', false, c.now);
+  c.submit({ event: 'checkpoint', demands: [demand('torture', 5, { memoryHeavy: true })] });
+  c.submit({ event: 'timing', demands: [demand('timing/bench', 1, { cores: 1, needs: [TIMING] })] });
+  assert.match(c.queued()[0]!.blocked!, /waiting for uu to quiet: .*memory-heavy j\d+ torture/);
+  // not reported (an executor from before): today's rule, the timed job's whole run is quiet
+  const old = new Driver([SMT]);
+  old.submit({ event: 'timing', demands: [demand('timing/bench', 1, { cores: 1, needs: [TIMING] })] });
+  old.submit({ event: 'pr', demands: [demand('torture', 5, { memoryHeavy: true, preemptible: true })] });
+  assert.match(old.queued()[0]!.blocked!, /memory-heavy: it waits while j\d+ times on uu/);
+});
+
+test('the timing lock: its holder from /proc/locks, waiters left out; a real flock is seen and its release too', async () => {
+  const locks = '1: FLOCK  ADVISORY  WRITE 4242 08:02:777 0 EOF\n1: -> FLOCK  ADVISORY  WRITE 4343 08:02:777 0 EOF\n2: POSIX  ADVISORY  WRITE 99 08:02:888 0 EOF\n';
+  assert.equal(lockHolder(locks, 777), 4242);
+  assert.equal(lockHolder(locks, 888), null, 'a POSIX lock is not the flock timed.sh takes');
+  assert.equal(lockHolder('1: -> FLOCK  ADVISORY  WRITE 4343 08:02:777 0 EOF\n', 777), null, 'a waiter does not hold it');
+  const lock = join(tmp, '.timing.lock');
+  writeFileSync(lock, '');
+  assert.equal(readLockHolder(lock), null);
+  const holder = spawn('flock', ['-x', lock, 'sleep', '30'], { stdio: 'ignore' });
+  try {
+    await until('the flock seen', () => readLockHolder(lock) !== null);
+  } finally {
+    holder.kill();
+  }
+  await until('its release seen', () => readLockHolder(lock) === null);
+  assert.equal(readLockHolder(join(tmp, 'no-such-lock')), null);
 });

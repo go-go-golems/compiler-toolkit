@@ -56,3 +56,46 @@ The measurement that changed the design: mean threads against 10-second windows 
 nothing. The design charges the 90th percentile of windows in hardware threads, so the capacity comes from SMT siblings
 and from bursts not coinciding; that cost is to be measured, not assumed. Written as the design doc before any code; the
 per-job cgroups are deferred there (§5), with the reason.
+
+## 2. Implementation, deployment, and quiet timing by phase
+
+Implemented as designed (af32476): schema 2 with a migration and the p90 backfill, PSI and meminfo in the executor's
+load sample, `use.ts`, charges and memory planning in the scheduler, floating CPUs, display and docs, and
+`test/overcommit.test.ts` (9 tests). The existing 125 scheduler, scenario, driver and database tests passed unchanged:
+without a model every charge is the width. `npm test`: 237 of 237.
+
+Deployed at 23:11:12 UTC (pid 1554237, gate code 6ac8f26dc2cf) after `hosts` showed nothing running. The version-1
+database was copied first to `~/ctk-uu/gate-history/gate.v1-20261209.db` (17.3 MB): older gate code refuses a
+version-2 file (it records nothing; the gate goes on). server.log: `db: measured use of 23 families on their hosts (1 ms)`.
+
+This branch's `pr` (r1526) a minute later; `hosts`:
+
+```text
+uu (x64): up, executor connected; may use 12 of 12 cores, 9.53 charged; load 2.63 0.68 0.87 of 32 CPUs, sampled 3 s ago; CPU pressure 8 %; 56.9 of 62.7 GiB free; 12 cores beside a timed run
+  j1535 realworld-rt/micropython engine=native @x64, 393 items, 2 cores (charged 1.01, as measured), 9 s, for overcommit
+  …
+  j1530 corpus/torture engine=native @x64, 1644 items, 4 cores (charged 1.24, as measured), 9 s, for overcommit
+```
+
+Nine jobs declaring 19 cores ran, charged 9.53. Then CTK-039's timed baseline (j1539, `exn-poll-base`) started, and
+r1526's three memory-heavy jobs were stopped and queued (`explain`: "memory-heavy: it waits while j1539 times on uu").
+The user: "so it's blocking everything but just using one core, why is that, and why is it expected?" Answer: the quiet
+rule held for the whole timed job, including its ~6-minute sequential build (CTK-036 §8.1), and CTK-029's calibration had
+found torture beside a timed run within uu's drift. The user then: "j1544 started actualy. yes." (j1544: CTK-039's
+second timed run.)
+
+Design doc §3.6 first (ae4819d), then the code. `timed.sh` holds `~/ctk-uu/.timing.lock` from after the build to its end,
+and tries `flock -n` first, so the executor reads `/proc/locks` and never touches the lock (`usage.ts` lockHolder,
+readLockHolder; `hostd.ts` watchLock every second, `{ev:'timing', held}` on a change, `timingLock` in load samples).
+The scheduler (`setMeasuring`, a `preparing` map):
+- while the timed job builds, preemptible work runs, memory-heavy included, and non-preemptible memory-heavy work waits;
+- when the lock is taken, the quiet rule applies and `quietDown` stops preemptible memory-heavy work;
+- a timed job waits to start only for non-preemptible work;
+- an executor that does not report the lock keeps today's whole-job rule.
+
+A mistake on the way: the preempt loop destructured `this.quiet` as job→host, but it is host→job. Three tests failed
+with `Error: no host j54 (uu, bling)` until fixed.
+
+Three tests added: the two phases, the start rule with and without the lock reported, and the lock reader against a real
+`flock -x FILE sleep 30`. With `setMeasuring` made a no-op both phase tests fail; restored, they pass. `npm test`: 240
+of 240.

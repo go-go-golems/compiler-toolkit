@@ -1070,7 +1070,10 @@ ended, `wait` lists them under `before it ended:`.
 
 A timed benchmark needs a quiet machine. The `timing` event therefore has the best rank and holds a host's `timing`
 resource, uu's reserved CPUs. While a timed job holds it, other work on that host keeps to the host's `quietCores`,
-no job of a `memoryHeavy` suite starts there, and preemptible jobs above the cap are stopped. The verdict is followed by
+no job of a `memoryHeavy` suite starts there, and preemptible jobs above the cap are stopped. These rules hold while the
+run measures, from when `tools/uu/timed.sh` takes uu's timing lock to its end, not while the timed job builds its
+benchmarks before it: then preemptible work runs, memory-heavy included, and is stopped when the lock is taken
+(CTK-040; `hosts` says "a timed run measures"). The verdict is followed by
 what ran beside the timed job at its start and end, so a noisy result can be explained afterwards. On uu, `quietCores`
 is 12, all of the gate's cores there: the timed CPU sits in a reserved L3 group, and a calibration found that gate work
 beside it moved the timings no more than uu drifts on its own. The memory-heavy exclusion stays.

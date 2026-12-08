@@ -330,6 +330,8 @@ export class Remote {
         const num = (k: string): number | undefined => (typeof m[k] === 'number' ? (m[k] as number) : undefined);
         const cpuSome = num('cpuSome') ?? null;
         const wasPaused = this.sched.hosts.get(name)?.paused;
+        const wasMeasuring = this.sched.hosts.get(name)?.measuring;
+        if (typeof m['timingLock'] === 'boolean') this.sched.setMeasuring(name, m['timingLock'], Date.now());
         this.sched.setSignals(name, { cpuSome, ...(num('memTotalKb') !== undefined ? { memTotalKb: num('memTotalKb')! } : {}), ...(num('memAvailKb') !== undefined ? { memAvailKb: num('memAvailKb')! } : {}) }, Date.now());
         if (this.db) {
           const running = (this.sched.hosts.get(name)?.running ?? []).map(id => this.sched.jobs.get(id)).filter((j): j is Job => !!j);
@@ -337,9 +339,16 @@ export class Remote {
           this.db.load(name, h.load.at, h.load.load, h.load.nproc, running.reduce((n, j) => n + (j.width ?? 0), 0), running.length, { busy: num('busy'), busyGate: num('busyGate'), gateCpus: num('gateCpus'), slots: num('slots'), cpuSome, memAvailKb: num('memAvailKb'), memTotalKb: num('memTotalKb'), charged });
         }
         // the pressure fell, or memory was freed: queued jobs may fit now
-        if (wasPaused !== this.sched.hosts.get(name)?.paused || num('memAvailKb') !== undefined) this.pump();
+        if (wasPaused !== this.sched.hosts.get(name)?.paused || wasMeasuring !== this.sched.hosts.get(name)?.measuring || num('memAvailKb') !== undefined) this.pump();
         if (h.cfg.shared && h.link) this.follow(name, h);
         this.emit('host', { name, what: 'load' });
+        return;
+      }
+      case 'timing': {
+        // the host's timing lock changed (hostd.ts watchLock): the quiet rule follows the measurement (CTK-040 §3.6)
+        this.sched.setMeasuring(name, m['held'] === true, Date.now());
+        this.pump();
+        this.emit('host', { name, what: 'timing' });
         return;
       }
       case 'usage': {
@@ -785,6 +794,7 @@ export class Remote {
         ...(st.signals?.memAvailKb !== undefined ? { memAvailKb: st.signals.memAvailKb } : {}),
         ...(st.signals?.memTotalKb !== undefined ? { memTotalKb: st.signals.memTotalKb } : {}),
         ...(st.paused ? { paused: true } : {}),
+        ...(st.measuring ? { measuring: true } : {}),
         running: st.running.map(id => {
           const j = this.sched.jobs.get(id)!;
           const who = [...new Set(j.dependents.map(d => this.sched.requests.get(d.request)?.spec.requester ?? '?'))];

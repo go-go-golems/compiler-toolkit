@@ -47,6 +47,9 @@ interface HostState {
   signals?: HostSignals;
   /** CPU pressure was high: new jobs here are charged their width until it falls (design §3.4) */
   paused: boolean;
+  /** its timing lock is held: a timed run measures (CTK-040 design §3.6). Undefined: its executor does not say, and a
+   * timed job keeps the host quiet from its start to its end */
+  measuring?: boolean;
 }
 
 export interface HostSignals {
@@ -256,6 +259,17 @@ export class Scheduler {
       h.paused = false;
       this.note(now, 'host', `${name}: CPU pressure ${pct(s.cpuSome)}, new jobs are charged what they were measured to use`);
     }
+  }
+
+  /** whether a host's timing lock is held (its executor reports each change): the quiet rule follows the measurement,
+   * not the whole timed job (CTK-040 design §3.6) */
+  setMeasuring(name: string, held: boolean, now: number): void {
+    const h = this.hosts.get(name);
+    if (!h || h.measuring === held) return;
+    const was = h.measuring;
+    h.measuring = held;
+    const timed = h.running.find(id => this.jobs.get(id)!.needs.includes(TIMING));
+    if (was !== undefined || held) this.note(now, 'host', held ? `${name}: the timing lock is held${timed ? ` (${timed} measures)` : ''}: memory-heavy work stops there` : `${name}: the timing lock is free${timed ? ` (${timed} builds or ends)` : ''}`);
   }
 
   /** the memory the host's jobs may plan to use, KiB; null while the host has not reported its memory */
@@ -902,14 +916,18 @@ export class Scheduler {
   private quiet = new Map<string, string>();
   /** a timed job waiting for its host to quiet: the host */
   private quietWait = new Map<string, string>();
+  /** host -> the timed job that runs there but does not measure yet (its executor reports the lock free): memory-heavy
+   * work that could not be stopped when it begins does not start (CTK-040 design §3.6) */
+  private preparing = new Map<string, string>();
 
   schedule(now: number): Action[] {
     this.expire(now);
     this.quiet.clear();
     this.quietWait.clear();
+    this.preparing.clear();
     for (const h of this.hosts.values())
       if (h.spec.quietCores !== undefined)
-        for (const id of h.running) if (this.jobs.get(id)!.needs.includes(TIMING)) this.quiet.set(h.spec.name, id);
+        for (const id of h.running) if (this.jobs.get(id)!.needs.includes(TIMING)) (h.measuring === false ? this.preparing : this.quiet).set(h.spec.name, id);
     const reserved = new Map<Arch, Reservation>();
     // what each request still has queued, in core-milliseconds: among requests with equal tags the one with the
     // least left goes first
@@ -1010,6 +1028,12 @@ export class Scheduler {
         j.blockKind = 'resource';
         continue;
       }
+      const prepBy = this.preparing.get(h.spec.name);
+      if (prepBy && !timed && j.memoryHeavy && !j.preemptible) {
+        why ||= `memory-heavy and not preemptible: it waits while ${prepBy} builds to time on ${h.spec.name} (it could not be stopped when the timing starts)`;
+        j.blockKind = 'quiet';
+        continue;
+      }
       const quietBy = this.quiet.get(h.spec.name);
       if (quietBy && quietBy !== j.id && !timed) {
         if (j.memoryHeavy) {
@@ -1025,8 +1049,12 @@ export class Scheduler {
         }
       }
       if (timed && h.spec.quietCores !== undefined) {
-        const others = this.declared(h);
-        const heavy = h.running.map(x => this.jobs.get(x)!).filter(x => x.memoryHeavy);
+        // a host whose executor reports its timing lock quiets when the measurement begins: the timed job waits only for
+        // what could not be stopped then (CTK-040 design §3.6)
+        const phased = h.measuring !== undefined;
+        const live = h.running.map(x => this.jobs.get(x)!).filter(x => !phased || !x.preemptible);
+        const others = live.reduce((n, x) => n + this.widthOf(x, h), 0);
+        const heavy = live.filter(x => x.memoryHeavy);
         if (others > h.spec.quietCores || heavy.length) {
           // the host quiets for it: nothing more starts there beyond the cap, and preemptible work above it is stopped
           this.quiet.set(h.spec.name, j.id);
@@ -1085,7 +1113,7 @@ export class Scheduler {
       else delete j.memKb;
       if (timed) {
         j.neighbours = { start: this.neighbours(h, j.id, now) };
-        if (h.spec.quietCores !== undefined) this.quiet.set(h.spec.name, j.id);
+        if (h.spec.quietCores !== undefined) (h.measuring === false ? this.preparing : this.quiet).set(h.spec.name, j.id);
       }
       h.running.push(j.id);
       for (const n of j.needs) if (h.spec.exclusive?.[n] !== undefined) h.held[n] = (h.held[n] ?? 0) + 1;
@@ -1178,24 +1206,38 @@ export class Scheduler {
     for (const [jid, name] of this.quietWait) {
       const j = this.jobs.get(jid)!;
       if (j.preemptAsked || now - j.queuedAt < p.afterMs) continue;
-      const h = this.host(name);
-      const live = h.running.map(x => this.jobs.get(x)!).filter(x => x.state === 'running');
-      let excess = live.reduce((n, x) => n + this.widthOf(x, h), 0) - h.spec.quietCores!;
-      const victims = live
-        .filter(x => x.preemptible && this.baseRank(x) >= p.victimsRankAtLeast)
-        .sort((a, b) => Number(!!b.memoryHeavy) - Number(!!a.memoryHeavy) || this.baseRank(b) - this.baseRank(a) || (a.preemptions ?? 0) - (b.preemptions ?? 0) || b.startedAt! - a.startedAt!);
-      for (const v of victims) {
-        if (excess <= 0 && !v.memoryHeavy) break;
-        v.state = 'stopping';
-        v.stopReason = 'preempted';
-        v.preemptions = (v.preemptions ?? 0) + 1;
-        this.stats.preemptions++;
-        excess -= this.widthOf(v, h);
-        this.outbox.push({ type: 'kill', job: v.id, host: h.spec.name, reason: `preempted for the timed ${j.id} (${this.requesterOf(j.createdFor)}): ${h.spec.name} keeps to ${h.spec.quietCores} cores beside it` });
-      }
+      this.quietDown(j, this.host(name));
       j.preemptAsked = true;
     }
+    // a timed job that began to measure (its host's timing lock is held): what started while it built is stopped
+    for (const [name, jid] of this.quiet) {
+      const j = this.jobs.get(jid)!;
+      const h = this.host(name);
+      if (j.state === 'running' && h.measuring === true) this.quietDown(j, h);
+    }
   }
+
+  /** stop what the quiet rule beside the timed job `j` does not allow on `h`: preemptible memory-heavy work, and
+   * preemptible work above `quietCores` */
+  private quietDown(j: Job, h: HostState): void {
+    const p = this.policy.preempt;
+    const name = h.spec.name;
+    const live = h.running.map(x => this.jobs.get(x)!).filter(x => x.state === 'running' && x.id !== j.id);
+    let excess = live.reduce((n, x) => n + this.widthOf(x, h), 0) - h.spec.quietCores!;
+    const victims = live
+      .filter(x => x.preemptible && this.baseRank(x) >= p.victimsRankAtLeast)
+      .sort((a, b) => Number(!!b.memoryHeavy) - Number(!!a.memoryHeavy) || this.baseRank(b) - this.baseRank(a) || (a.preemptions ?? 0) - (b.preemptions ?? 0) || b.startedAt! - a.startedAt!);
+    for (const v of victims) {
+      if (excess <= 0 && !v.memoryHeavy) break;
+      v.state = 'stopping';
+      v.stopReason = 'preempted';
+      v.preemptions = (v.preemptions ?? 0) + 1;
+      this.stats.preemptions++;
+      excess -= this.widthOf(v, h);
+      this.outbox.push({ type: 'kill', job: v.id, host: name, reason: `preempted for the timed ${j.id} (${this.requesterOf(j.createdFor)}): ${name} keeps to ${h.spec.quietCores} cores${v.memoryHeavy ? ' and no memory-heavy work' : ''} beside it` });
+    }
+  }
+
 
   /** the next time something happens by the clock alone: a timeout, a budget, a deadline, a drained host's return */
   nextWake(now: number): number | null {

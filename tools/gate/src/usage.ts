@@ -14,7 +14,7 @@
 // Linux only; elsewhere a pass finds no processes and records nothing.
 
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 
 export interface ProcStat {
   pid: number;
@@ -244,4 +244,29 @@ export function readHostSignals(proc = '/proc'): { cpuSome: number | null; memTo
     /* not Linux */
   }
   return { cpuSome, ...(mem.totalKb !== undefined ? { memTotalKb: mem.totalKb } : {}), ...(mem.availKb !== undefined ? { memAvailKb: mem.availKb } : {}) };
+}
+
+// ------------------------------------------------------------------ the timing lock (CTK-040 design §3.6)
+
+/** the pid holding an flock on the file of inode `ino`, from the text of /proc/locks; null when none holds it. A line
+ * is `1: FLOCK  ADVISORY  WRITE 1234 08:02:5678 0 EOF` (pid, then major:minor:inode); a waiter's line has `->` */
+export function lockHolder(locks: string, ino: number): number | null {
+  for (const line of locks.split('\n')) {
+    if (line.includes('->')) continue;
+    const f = line.trim().split(/\s+/);
+    if (f[1] !== 'FLOCK') continue;
+    const id = f[5]?.split(':')[2];
+    if (id !== undefined && Number(id) === ino) return Number(f[4]);
+  }
+  return null;
+}
+
+/** who holds the lock file now, read from /proc/locks without touching the lock (timed.sh tries `flock -n` first and
+ * would report a wait); null when nobody does, the file does not exist, or there is no /proc */
+export function readLockHolder(path: string, proc = '/proc'): number | null {
+  try {
+    return lockHolder(readFileSync(`${proc}/locks`, 'utf8'), statSync(path).ino);
+  } catch {
+    return null;
+  }
 }

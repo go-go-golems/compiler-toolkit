@@ -1,3 +1,17 @@
+---
+Title: WebAssembly exception handling design
+Ticket: CTK-032-G
+Status: active
+Topics: []
+DocType: design-doc
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources:
+  - https://github.com/WebAssembly/spec/tree/123ac59cb650e9537ce129bb2977243bcbe9a773/test/core
+Summary: Lowering and runtime design for final-form WebAssembly exception handling.
+---
+
 # Exception handling design
 
 The decoder keeps tags as indices into the function type section. Instantiation assigns one identity to every defined tag and preserves identity through imports and re-exports. The validator checks handlers against labels surrounding the try, before pushing the try's own control frame.

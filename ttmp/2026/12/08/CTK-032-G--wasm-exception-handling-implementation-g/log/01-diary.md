@@ -93,3 +93,17 @@ The RV32 legalization path probe failed with `rg: packages/backend/src/rv32/lega
 ### RV32 inventory correction
 
 The RV32 legality inventory now checks the operations that can occur in its feature set. Its internal dialect inherits all of Mid, including the EH-only `exn.*` family. All other operations remain subject to the existing legality inventory. The exact focused check `node --conditions=ctk-source --test --test-name-pattern 'every op of wasm-rv32 is legal' apps/wasm/test/rv32-legalize.test.ts` passed. Submitted r1248 for test/apps/wasm on x86-64 and AArch64.
+
+The x86-64 Wasm package job on r1221 hit the same RV32 inventory assertion (264 passed, two skipped and one failed in checks-off). r1248 passed on both hosts after the correction, with 265 passes per mode on uu (two host-specific skips) and 267 per mode on bling.
+
+Committed f670472 and submitted the corrected checkpoint r1263 against d02bca240a9a on tree 4c2bbf877b136d73. Used `--no-supersede` so r1221's independent jobs could finish. The corrected checkpoint has 22 demands.
+
+## 7. Final verdict
+
+r1221 finished with all demands at their required expectations except the two Wasm package jobs with the RV32 coverage inventory error. All five EH demands passed there, as did the old specification, checksum and real-world requirements.
+
+r1263 passed all 22 demands on the corrected tree at f670472. Of 1,351 items, 1,066 reused previously proven outcomes, 255 were shared with the active earlier checkpoint, and 30 ran for this request. The old native suites kept 18,830 v1 and 52,811 v2 passes on each architecture in both modes. Every benchmark build kept all 13 checksums on both hosts. Wasm package tests passed both checks modes, at 265 per mode on uu and 267 per mode on bling. The pinned EH and integration suites recorded 90 passes and two text-only skips per configuration on the interpreter and both native hosts, including checked native. Doom, Lua, SQLite and zstd met their existing counts.
+
+The 30 allowed Lua reference failures still use clang's legacy EH opcodes. Their current diagnostic is illegal opcode after the decoder accepts the tag section. Legacy EH was left as a separate feature because it requires its own control and unwinding rules. RV32 execution and EH through the Wasm structurizer are outside this implementation. Captured native exception references currently live for the native process lifetime.
+
+Gate receipts: r1174 initial checkpoint superseded, r1213 upstream EH pass, r1217 upstream plus integration pass, r1221 checkpoint with the inventory failure, r1244 timing pass, r1246 old interpreter pass, r1248 corrected Wasm package pass, and r1263 final checkpoint pass.

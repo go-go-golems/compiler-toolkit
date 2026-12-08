@@ -565,3 +565,70 @@ watched, then `server down`; stop anything started on uu and bling.
 
 ### Technical details
 - N/A
+
+## Step 9: PR #29's review: three fixes, each with a test that failed first
+
+CTK-030 is PR #29 (CI passed; the coordinator's PR gate r216 PASS). chatgpt-codex-connector left three P2 comments.
+Each was reproduced by a new test before the fix, fixed at its cause, and committed on its own.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 2. The coordinator relayed the three review comments (ids 4835722393,
+4835722397, 4835722401) and asked: reproduce, fix at the cause ("for 1, reuse the shared judging rather than
+duplicating it"), a test that fails without the fix, one commit per comment, a diary step; `npm test`, the type check
+and `npm run gate -- test --here` once; no `pr`, nothing on uu, no push.
+**Assistant interpretation:** as written.
+**Inferred user intent:** the PR's review addressed before it merges.
+**Commit (code):** 6e40895, 23df1b8, 0c098f0 (below)
+
+### What I did
+- **4835722397 (`src/cli.ts`, `--here --dashboard`):** a toy test runs `test --here --base main --dashboard
+  --dashboard-port P` with P held by the test. Before the fix:
+  `AssertionError [ERR_ASSERTION]: it did not exit within 30 s` (`serveDashboard` rejected before the `try`, so
+  `h.close()` never stopped the executor's intervals). The dashboard now starts inside the `try` whose `finally`
+  closes it and the executor. After: the run exits non-zero, its stderr says `EADDRINUSE`, and no `here-*` state
+  directory is left. Commit 6e40895 — "gate: --here --dashboard on a taken port fails and exits (PR #29 review)".
+- **4835722393 (`src/dash.ts`, diagnostic demands):** a `dash.test.ts` test submits a passing required demand and a
+  failing diagnostic one through a fake executor that ends jobs at once. The scheduler's verdict is `pass` and
+  `judgeRequest(...).ok` is true; the dashboard's `judged` was `fail` (`AssertionError [ERR_ASSERTION]: nor the
+  dashboard`), because `judgedOf` required every demand's `judgeDemand(...).ok`. It now calls `judgeRequest` (the
+  function `gate wait` uses). Commit 23df1b8.
+- **4835722401 (`src/dash.ts`, the history after a restart):** a test runs a request on one `Remote`, closes it,
+  starts a second `Remote` on the same state 30 ms later, and asks for the state at the request's submission. Before:
+  `the history starts at 1796703226379, after the restored request (1796703226347)` (`since` was the later of
+  `startedAt` and the oldest retained time, so the restart clamped every earlier `at`). `since` is now the oldest time
+  the scheduler retained; `startedAt` is only shown. Commit 0c098f0.
+- `npm test` in tools/gate (the type check first): `ℹ tests 145`, `ℹ pass 145`.
+- `npm run -s gate -- test --here`: `test/tools/gate` selected; `PASS … (r1) on tree 8ddbb6c46c45dcfd after 0:39` ·
+  `pass test/tools/gate @x64 laptop checks-off 142 (3 skipped)`.
+
+### Why
+- The review comments are right: the dashboard disagreed with `gate wait`, `--here --dashboard` could hang, and a
+  restart hid the restored history.
+
+### What worked
+- Each test failed on the old code with the comment's symptom and passes on the fix.
+
+### What didn't work
+- N/A beyond the reproductions above.
+
+### What I learned
+- The dashboard's request verdict and the CLI's must come from the same function; I had copied the per-demand part
+  and missed the request-level rule.
+
+### What was tricky to build
+- One commit per comment while two of the tests share a helper in one file: the restart test was set aside, the
+  diagnostic fix committed with the helper, then the restart test put back and committed with its fix.
+
+### What warrants a second pair of eyes
+- `src/cli.ts` is also changed by the coming follow-up PR (gate fixes in `plan.ts`, `cli.ts`, `verdict.ts`); this
+  change is limited to the `--here` block's start of the dashboard.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `git show 6e40895 23df1b8 0c098f0`; `cd tools/gate && node --test test/dash.test.ts` and
+  `node --test --test-name-pattern="dashboard on a port" test/toy.test.ts`.
+
+### Technical details
+- N/A

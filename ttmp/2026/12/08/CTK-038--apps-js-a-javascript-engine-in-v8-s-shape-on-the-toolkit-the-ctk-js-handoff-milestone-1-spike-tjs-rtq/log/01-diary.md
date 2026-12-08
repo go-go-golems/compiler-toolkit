@@ -619,3 +619,73 @@ see skill). Commit and push the bsidian vault when done (go-go-parc vault)."
 
 ### Code review instructions
 - `apps/js/corpus/{shapes,arrays,text}.{js,listing,stdout}`.
+
+## Step 9: tjs tasks 1 and 2 — predictions that held check for check, and random arguments that found nothing
+
+tjs task 1 asks for a review in which, before running the pass, one predicts which checks it removes from two corpus
+functions; a wrong prediction is a gap in the document or a bug. Both predictions held, down to which op keeps which
+check. tjs task 2 adds a generated test: 300 argument lists for each of the corpus's 26 integer functions, through the
+reference interpreter, tjs before and after check elimination, and mid. It found no disagreement. Its first version
+took 14.8 s because the reference spent its time on inputs it then skipped; a tighter bound brought it to 3.0 s.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 2. During this step the user asked: "which icket aare we working on?" (answered:
+CTK-038, Phase A, with the list of tasks done and next).
+**Assistant interpretation:** The tjs document's §10.2 tasks 1 and 2 (the handoff's Phase A).
+**Inferred user intent:** Same as Step 2.
+**Commit (code):** 5bfcbfa — "apps/js: tjs task 2, random arguments for every integer function" (task 1 changed no code)
+
+### What I did
+- Task 1: read `tjs.ts`, `speculate.ts`, `checks.ts`, `lower.ts` with the document's §4.2, §7.1 and §7.2; chose `abs`
+  (coverage.js) and `ifFalse` (longjumps.js), which the document does not discuss; wrote the predictions to
+  `/tmp/claude-1000/s/183685462892/scratchpad/tjs-predictions.txt` before running `npm run js -- tjs … --stats`.
+- Task 2: `test/rng.ts` (mulberry32 and `int32Argument`); in `test/tjs.test.ts`, `bounded()` (the reference with a
+  bound on values per call and calls per input) and the test `random arguments: …`.
+
+### Why
+- The two functions exercise rules the document's examples do not: `checked_int32_neg` under a branch fact, and a
+  long chain of mul/add/mod where constants and divisors decide some checks and nothing decides the others.
+- The random test also runs mid (the document's §9.4 asks for the first two assertions); the third is cheap and is the
+  stricter oracle.
+- A bound on calls as well as on values: `rt.fuel` bounds one `module.run`, and each interpreted call starts its own,
+  so recursion (`fib`) would escape it.
+
+### What worked
+- Predictions (written first): `abs` 2 checks → 1, `overflow` kept on `checked_int32_neg` (`x < 0` gives `x ≤ −1`, but
+  `x.lo` stays −2³¹). `ifFalse` 120 → 71: statement 1's mul plain (two constants), then 24 adds keeping `overflow`, 24
+  mods keeping `minus_zero`, 23 muls keeping `overflow`. Output: `abs: 2 checks, 1 after check elimination`,
+  `ifFalse: 120 checks, 71 after check elimination`, and by op `24 checked_int32_add, checks=overflow`, `24
+  checked_int32_mod, checks=minus_zero`, `23 checked_int32_mul, checks=overflow`, `1 int32_mul`.
+- Random test: `random arguments: 26 functions, 7390 inputs ran, 410 skipped`; 3.0 s checks off, 14.0 s checks on.
+- `npm test`: node 22.23.5, `# pass 130 / # fail 0 / # skipped 0` in both modes; node 24.18.0, `ℹ pass 106 / ℹ fail 0
+  / ℹ skipped 24` in both.
+
+### What didn't work
+- First run: `AssertionError [ERR_ASSERTION]: 26 integer functions` — my assertion said `>= 27`; I had mis-added the
+  per-program list (2+2+2+2+1+2+5+6+3+1 = 26). The count is now pinned at exactly 26.
+- First run took 14,781 ms. Profiling per function: `collatz 6586 ms (reference 6510), skipped 152`, `sum 5917 ms
+  (reference 5554), skipped 87`, `countdown 3111 ms (reference 3064), skipped 78`: the time went to inputs that ran to
+  the 200,000-value bound and were then skipped (about 43 ms each). At 20,000 values: `collatz 915 ms`, `sum 630 ms`,
+  skips almost unchanged (sum 87 → 89), whole test 3.0 s.
+
+### What I learned
+- Every check the pass leaves in `ifFalse` is there only because an op's result has no range (§7.1's stated weakness).
+  With result ranges (tjs task 4), `s % 1009` from a non-negative `s` is in [0, 1008], the chain stays non-negative and
+  bounded, and all 120 checks would go. A concrete target for task 4.
+- tjs has no constant folding: `1 * 31` survives as `int32_mul` of two constants (mid's optimizer folds it later).
+
+### What was tricky to build
+- Choosing the bounds so that the skipped inputs are the non-terminating or exponential ones and not the boundary
+  cases; the boundary cases with long loops (`sum(65537)`) stay in the hand-picked test.
+
+### What warrants a second pair of eyes
+- In checks mode the random test takes 14 s; the gate runs both modes. If the suite's time matters, the number of lists
+  per function could depend on `TK_CHECKS`.
+
+### What should be done in the future
+- tjs task 3 (speculation as a table), then task 9 (the gate) with the final count, the gates, the PR.
+- tjs task 4 (result ranges) with `ifFalse` as its first measurement.
+
+### Code review instructions
+- `apps/js/test/rng.ts`, the end of `apps/js/test/tjs.test.ts`.
+- `CTK_JS_RANDOM_STATS=1 node --conditions=ctk-source --test --test-name-pattern='random arguments' test/tjs.test.ts`.

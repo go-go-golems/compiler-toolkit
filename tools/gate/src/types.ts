@@ -251,6 +251,9 @@ export interface JobEnd {
   error?: string;
   /** how long its own work took, without the wait for its tree and node_modules; default: since it was started */
   ms?: number;
+  /** false: its passes are outcomes for the requests waiting for it, not evidence for others (it did not run
+   * enforced: remote.ts); default true */
+  evidence?: boolean;
 }
 
 export type Action = { type: 'start'; job: Job; host: string } | { type: 'kill'; job: string; host: string; reason: string };

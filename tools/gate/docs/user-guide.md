@@ -633,8 +633,10 @@ It is 16 hex digits. **A trailing `?`** means a part is unknown: data without a 
 
 ### 6.2 Evidence and reuse
 
-When an item passes in an enforced job, the server records it as evidence for its demand's key: family, variant,
-architecture and fingerprint. A later request whose demand has the same key takes the item from evidence, counted as
+When an item passes in an enforced job (a suite's or a campaign runner's, with nothing read outside), the server
+records it as evidence for its demand's key: family, variant, architecture and fingerprint. A job that did not run
+enforced (a timed run, a host without `strace`) proves nothing for other requests; a suite that declares
+`inputs.unenforced` does, since its fingerprint covers the whole tree. A later request whose demand has the same key takes the item from evidence, counted as
 `already proven`. Work that is running for another request with the same key is attached to, counted as `shared`.
 
 Two trees that differ only in files a suite does not read have the same fingerprint for that suite, so they share its
@@ -870,7 +872,7 @@ pass  test/packages/mid @x64               laptop    checks-off 63, checks-on 63
 ```
 
 Jobs run enforced when `strace` works on the machine; otherwise they run in the worktree and the `here:` line says `no
-strace here: jobs run in the worktree, not enforced`. `--here` needs a git worktree, because a tree is identified by
+strace here: jobs run in the worktree, not enforced`, and their passes are not evidence (§6.2). `--here` needs a git worktree, because a tree is identified by
 its hash.
 
 This repository's CI (`.github/workflows/test.yml`) runs `npm test` in every workspace and does not call the gate.

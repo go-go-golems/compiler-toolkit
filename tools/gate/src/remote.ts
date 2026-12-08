@@ -354,9 +354,16 @@ export class Remote {
     }
   }
 
-  /** a suite's job, run enforced (a timed run's command is not a suite: it runs in its tree) */
+  /** a job run enforced: a suite's, and a campaign runner's (its run carries its declared inputs); a timed run's
+   * command declares none and runs in its tree */
   private enforced(j: Job): boolean {
-    return this.o.enforce !== false && !!j.suite && !j.params?.['argv'];
+    return this.o.enforce !== false && ((!!j.suite && !j.params?.['argv']) || !!j.run?.inputs);
+  }
+
+  /** whether a job's passes are evidence other requests may take: only when it ran enforced and read nothing outside
+   * its inputs, or its suite declares why it cannot be enforced (its fingerprint then covers the whole tree) */
+  private evidence(j: Job, end: EndFile | undefined): boolean {
+    return this.enforced(j) && !!end && !end.outside?.length && (!!end.enforced?.traced || !!end.unenforced);
   }
 
   /** an enforced job's lines as its end allows: all of them when it ran enforced (or its suite declares why it
@@ -395,7 +402,7 @@ export class Remote {
       const out = rec ? OUTCOME[String(rec['outcome'])] : undefined;
       if (out) results[it] = out;
     }
-    this.sched.jobEnded(j.id, { kind: e.kind, results, ...(e.ms !== undefined ? { ms: e.ms } : {}), ...(e.error ? { error: e.error } : {}) }, Date.now());
+    this.sched.jobEnded(j.id, { kind: e.kind, results, ...(e.ms !== undefined ? { ms: e.ms } : {}), ...(e.error ? { error: e.error } : {}), ...(this.evidence(j, end) ? {} : { evidence: false }) }, Date.now());
     if (j.neighbours?.end && host?.load) j.neighbours.end.load = host.load.load;
   }
 

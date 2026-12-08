@@ -188,3 +188,64 @@ test('remote: every job enforced; a read outside the declared inputs fails each 
     await remote.close();
   }
 });
+
+/** a campaign's demand as the planner makes it (Catalogue.demand, Catalogue.run): its runner reads secret.txt, which
+ * its inputs (the workspace w) do not declare */
+const campaign = (inputs: boolean): Demand => ({
+  family: 'fuzz',
+  variant: '',
+  arch: 'x64',
+  items: ['seed1', 'seed2', 'seed3'],
+  inputs: 'fuzz-fp',
+  strength: 'required',
+  cores: 1,
+  fixedMs: 100,
+  perItemMs: 100,
+  timeoutMs: 60_000,
+  params: { argv: JSON.stringify(['node', RUNNER, 'peek', '10']), runner: 'items' },
+  run: { tool: 'tools/gate', ...(inputs ? { inputs: resolveInputs({ name: 'fuzz', workspaces: ['w'] }, []) } : {}) },
+});
+const proven = (remote: Remote) => [...remote.sched.evidence.values()].reduce((n, m) => n + m.size, 0);
+
+test('remote: a campaign runs enforced, on its declared inputs: a read outside fails its seeds, and is no evidence', { skip: !haveStrace() && 'no strace here (inside an enforced gate: strace does not nest)' }, async () => {
+  const root = hostRoot('campaign');
+  const { remote, join: attach } = cluster(root);
+  const ex = attach();
+  try {
+    const { id } = await remote.submit(request('campaign', [campaign(true)]));
+    const v = await remote.report(id);
+    const [d] = judgeRequest(remote.records(id), SUITES).demands;
+    assert.equal(d!.ok, false);
+    assert.ok(d!.d.lines.length === 3 && d!.d.lines.every(l => l['outcome'] === 'fail' && /read outside its inputs: secret\.txt/.test(String(l['error']))), JSON.stringify(d!.d.lines));
+    assert.equal(d!.d.jobs[0]!.enforced?.traced, true);
+    assert.equal(v.items.run, 3);
+    assert.equal(proven(remote), 0);
+  } finally {
+    ex.d.stop();
+    await remote.close();
+  }
+});
+
+test('remote: a job that did not run enforced leaves no evidence: the same work runs again', async () => {
+  const root = hostRoot('unenforced');
+  // enforcement off (a host without strace, `--here`): its passes are outcomes for the request, not evidence
+  const remote = new Remote({ hosts: [{ spec: { name: 'here', arch: 'x64', cores: 4, data: [] }, cpus: [] }], state: join(root, 'state'), enforce: false });
+  let d: Hostd | null = null;
+  const link: Link = { send: o => setImmediate(() => d?.handle(o as Record<string, unknown>)), close: () => d?.stop() };
+  d = new Hostd(HOST(root), o => setImmediate(() => remote.event('here', o as Record<string, unknown>)));
+  remote.attach('here', link);
+  d.start();
+  try {
+    for (const dm of [demand('listed'), campaign(false)]) {
+      const first = await remote.report((await remote.submit(request('checkpoint', [dm]))).id);
+      assert.equal(first.verdict, 'pass', dm.family);
+      const again = await remote.report((await remote.submit(request('checkpoint', [dm], 'bob'))).id);
+      assert.equal(again.items.cached, 0, `${dm.family}: nothing already proven`);
+      assert.equal(again.items.run, again.items.total, dm.family);
+    }
+    assert.equal(proven(remote), 0);
+  } finally {
+    d.stop();
+    await remote.close();
+  }
+});

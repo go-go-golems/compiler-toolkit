@@ -242,14 +242,16 @@ export default (g: GateConfig) => {
   assert.equal(p.status, 0, p.stderr);
   const fuzz = (JSON.parse(p.stdout) as RequestSpec[]).find(q => q.event === 'campaign')!.demands[0]!;
   assert.deepEqual([fuzz.family, fuzz.items.length, fuzz.params], ['fuzz', 5, { argv: JSON.stringify(['node', 'a/fuzz.mjs']), runner: 'items' }]);
+  // its runner runs enforced on its declared inputs, as a suite does
+  assert.deepEqual(fuzz.run?.inputs?.own, ['a'], JSON.stringify(fuzz.run));
   const r = gate(repo, ['pr', '--here', '--base', 'main', '--suites', 'fuzz']);
   assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
   assert.doesNotMatch(r.stderr, /no runner/);
   // five seeds in jobs of at most two, every one with its own line
   assert.match(r.stdout, /^PASS +campaign work\/fuzz .*: 5 items, 5 run/m);
   const jobs = join(tmp, 'campaign-host', 'gated', 'jobs');
-  const runs = readdirSync(jobs).map(j => JSON.parse(readFileSync(join(jobs, j, 'job.json'), 'utf8')) as { argv?: string[]; coarse: boolean; items: string[] });
-  assert.ok(runs.length >= 3 && runs.every(j => !j.coarse && j.argv?.join(' ') === 'node a/fuzz.mjs' && j.items.length <= 2), JSON.stringify(runs));
+  const runs = readdirSync(jobs).map(j => JSON.parse(readFileSync(join(jobs, j, 'job.json'), 'utf8')) as { argv?: string[]; coarse: boolean; items: string[]; enforce?: boolean });
+  assert.ok(runs.length >= 3 && runs.every(j => !j.coarse && j.argv?.join(' ') === 'node a/fuzz.mjs' && j.items.length <= 2 && !!j.enforce === haveStrace()), JSON.stringify(runs));
 });
 
 test('toy: a read outside the declared inputs is named in the text verdict, with the job\'s log where it is', { timeout: 240_000, skip: haveStrace() ? false : 'needs strace' }, () => {

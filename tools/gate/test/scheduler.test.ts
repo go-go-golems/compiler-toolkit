@@ -441,3 +441,25 @@ test('render: a verdict, what ran, and failures by cause, in a few lines however
     '  spec/native @arm64: error (no arm64 host has data:nowhere): i1, i2, i3, i4, and 1 more',
   ]);
 });
+
+test('a setup end (a fetch of the tree failed) is the demand\'s error at once: no retry, no drain, the host stays well (CTK-033 B2)', () => {
+  const d = new Driver([{ ...UU, cores: 6 }]);
+  const a = d.submit({ demands: [demand('x', 1, { inputs: 'a', cores: 1 }), demand('y', 1, { inputs: 'a', cores: 1 }), demand('z', 1, { inputs: 'a', cores: 1 })] });
+  const jobs = d.running();
+  assert.equal(jobs.length, 3);
+  for (const j of jobs) d.end(j, {}, 'setup', `fetch x-data failed on uu (exit 1): Error: ENOTEMPTY`);
+  const kinds = d.sched.log.map(l => l.kind);
+  assert.ok(!kinds.includes('drain') && !kinds.includes('retry'), kinds.join(' '));
+  assert.equal(kinds.filter(k => k === 'setup').length, 3);
+  assert.deepEqual(d.view(a).failures.map(f => [f.outcome, f.note]), [0, 1, 2].map(() => ['error', 'fetch x-data failed on uu (exit 1): Error: ENOTEMPTY']));
+  assert.equal(d.view(a).verdict, 'incomplete');
+  const h = d.sched.hosts.get('uu')!;
+  assert.deepEqual([h.infraStreak, h.drainedUntil], [0, 0]);
+  // the host takes the next job at once
+  d.submit({ task: 'next', demands: [demand('w', 1, { inputs: 'b' })] });
+  assert.equal(d.running().length, 1);
+  // three infra ends, by contrast, drain it
+  for (const j of [...d.running()]) d.end(j, {}, 'infra', 'no tree');
+  for (let k = 0; k < 2; k++) for (const j of [...d.running()]) d.end(j, {}, 'infra', 'no tree');
+  assert.ok(d.sched.log.some(l => l.kind === 'drain'));
+});

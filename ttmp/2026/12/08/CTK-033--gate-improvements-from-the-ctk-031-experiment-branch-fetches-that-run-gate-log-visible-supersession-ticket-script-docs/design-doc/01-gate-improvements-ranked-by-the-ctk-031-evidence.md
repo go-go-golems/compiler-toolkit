@@ -267,6 +267,18 @@ no `drain` note and no `retry` note, and items with outcome `error`; the request
 
 **Size.** S.
 
+**As built (2026-12-08).** As planned. `job.ts` ends a job whose fetch exits non-zero with `setup: "fetch NAME failed on
+HOST (exit N): <the log's last error line>"` in `end.json` (and checks for a stop before judging the fetch, so a job
+stopped during its fetch ends `stopped`, not `setup`); the driver maps it to `JobEnd.kind: 'setup'`; the scheduler
+notes `setup`, delivers `error` with that message to the job's items, retries nothing, and calls neither `well()` nor
+the drain; the client's judge treats a setup end like an infra end (not a final run; its message is the demand's
+reason). The fetch contract is in config-api §8.5 and the failure table of `docs/scheduler.md`. Tests:
+`test/scheduler.test.ts` "a setup end … no retry, no drain, the host stays well" (three setup ends on one host, then the
+host takes the next job; three infra ends still drain it) and `test/remote.test.ts` "a suite whose fetch fails …" (a
+fetch printing D's `ENOTEMPTY` message and exiting 1). Without the change the scheduler test fails at once (no `setup` note), and the
+remote one never ends: its one host is in the retried job's `avoid` list, so the request waited (19 minutes, then
+stopped by hand; diary Step 8). The remote test now has a 60 s timeout so a regression fails instead of hanging.
+
 ### 4.3 B3 — An ended request is judged by the expectations it was submitted with (rank 7)
 
 **Problem.** `wait`, `status` and `ledger` judge a request with the suites of the checkout they run in. When that

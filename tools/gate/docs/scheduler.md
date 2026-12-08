@@ -98,7 +98,8 @@ Nothing below `pr` selects every suite (`mayTakeEverything: false`: the planner 
 | A host is lost | Its running jobs are queued again and wait for it. A request with a deadline gets an interim report: no verdict, what is known, what is owed. |
 | A host fails every job | After three infrastructure failures in a row it gets no jobs for two minutes, then one job as a probe, then four minutes, and so on. Failures on a paused host cost a job none of its attempts. |
 | A job fails on healthy hosts | Retried twice, then reported as `error`: the request is `incomplete`, never `pass`. |
-| No host has the data, or the architecture | `error` at submission, naming what is missing. |
+| A fetch of the job's suite fails (`setup`) | The tree's fault, not the host's: its items are `error` at once with the fetch's message (`fetch NAME failed on HOST (exit 1): …`), it is not retried, and the host's failure streak is untouched. The request is `incomplete`. |
+| No host has the data (`data`), or the architecture | `error` at submission, naming what is missing. A suite's `fetch` is no host need: its job makes the data. |
 | A job it runs after did not pass | `not-run`, naming the job. |
 | The scheduler restarts | Its state is JSON (`snapshot()` / `Scheduler.restore()`). Jobs that were running report to the new one. |
 

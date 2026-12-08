@@ -53,6 +53,7 @@ const SUITES: Suite[] = [
   // its fetch makes $CTK_THIRD_PARTY/new-data (FETCH); it fails unless that is there
   suite('fetching', 'run', { fetch: ['new-data'], env: { CHECK: '{thirdParty}/new-data' }, argv: ['node', '-e', "if (!require('fs').existsSync(process.env.CHECK)) process.exit(3); require('child_process').execFileSync(process.execPath, [process.argv[1], 'run', '1'], { stdio: 'inherit' })", RUNNER] }),
 ];
+const BROKEN = { name: 'broken-data', what: 'data whose fetch fails', argv: ['node', '-e', "console.error('Error: ENOTEMPTY: directory not empty, rename'); process.exit(1)"] };
 const FETCH = { name: 'new-data', what: "a branch's new data", argv: ['node', '-e', "require('fs').mkdirSync(process.env.CTK_THIRD_PARTY + '/new-data', { recursive: true })"] };
 
 const TREE = 'abc123';
@@ -329,6 +330,31 @@ test('remote: a submission names the request it supersedes, and the requester\'s
     assert.match(d.notes.join('\n'), new RegExp(`ada has 2 other active checkpoints \\(${b.id} milestone-1, ${c.id} milestone-2: `));
     assert.equal(remote.sched.view(c.id).state, 'active');
     for (const id of [b.id, c.id, d.id]) remote.cancel(id);
+  } finally {
+    ex.d.stop();
+    await remote.close();
+  }
+});
+
+// without B2 the failing fetch is retried on a host it is to avoid, and the request never ends: a timeout, not a hang
+test('remote: a suite whose fetch fails ends its demand in error at once, not retried, and the host takes the next job (CTK-033 B2)', { timeout: 60_000 }, async () => {
+  const root = hostRoot('broken-fetch');
+  const { remote, join: attach } = cluster(root);
+  const ex = attach();
+  try {
+    const { id } = await remote.submit(request('checkpoint', [demand('listed', { itemize: false, run: { ...run('listed')!, fetch: [BROKEN] } })]));
+    const v = await remote.report(id);
+    assert.equal(v.verdict, 'incomplete');
+    assert.deepEqual(v.failures.map(f => f.outcome), ['error']);
+    assert.match(v.failures[0]!.note!, /^fetch broken-data failed on here \(exit 1\): Error: ENOTEMPTY/);
+    const kinds = remote.sched.log.map(l => l.kind);
+    assert.ok(!kinds.includes('retry') && !kinds.includes('drain'), kinds.join(' '));
+    assert.equal(remote.sched.hosts.get('here')!.infraStreak, 0);
+    // the client's judge names it too
+    const [d] = judgeRequest(remote.records(id), SUITES).demands;
+    assert.match(d!.verdicts.filter(x => !x.ok).map(x => x.message).join('\n'), /fetch broken-data failed on here/);
+    // the host is healthy: the next request runs
+    assert.equal((await remote.report((await remote.submit(request('checkpoint', [demand('listed', { inputs: 'y' })], 'bo'))).id)).verdict, 'pass');
   } finally {
     ex.d.stop();
     await remote.close();

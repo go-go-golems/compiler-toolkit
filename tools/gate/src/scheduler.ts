@@ -647,7 +647,8 @@ export class Scheduler {
         this.note(now, 'drain', `${h.spec.name} takes no jobs for ${seconds(h.drainMs)}: ${h.infraStreak} infrastructure failures in a row (${end.error ?? 'no reason given'})`);
         h.drainMs *= 2;
       }
-    } else if (end.kind !== 'lost') {
+    } else if (end.kind !== 'lost' && end.kind !== 'setup') {
+      // a setup end (a fetch of the tree failed) says nothing about the host either way
       this.well(h, now);
     }
     // who pays: the requesters waiting for it, in equal parts
@@ -725,6 +726,12 @@ export class Scheduler {
       }
       this.note(now, 'timeout', `${j.id} ${j.family} @${j.arch} timed out on ${h.spec.name} after ${seconds(j.timeoutMs)}`);
       this.deliver(j, rest, () => ({ outcome: 'timeout', note: `timed out after ${seconds(j.timeoutMs)} on ${h.spec.name}${j.attempt > 1 ? `, attempt ${j.attempt}` : ''}` }));
+      return;
+    }
+    if (end.kind === 'setup') {
+      // the tree's fault (a fetch failed): the same tree fails the same way anywhere, so no retry, and no host is blamed
+      this.note(now, 'setup', `${j.id} ${j.family} @${j.arch} could not start on ${h.spec.name}: ${end.error ?? 'its setup failed'}`);
+      this.deliver(j, rest, () => ({ outcome: 'error', note: end.error ?? `its setup failed on ${h.spec.name}` }));
       return;
     }
     if (end.kind === 'lost' || end.kind === 'infra') {

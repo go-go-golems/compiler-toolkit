@@ -246,8 +246,11 @@ export interface Neighbours {
 
 /** how a job ended, as an executor reports it */
 export interface JobEnd {
-  /** done: it ran to its end. stopped: the scheduler asked (see Job.stopReason). infra: it could not run. lost: its host went away */
-  kind: 'done' | 'stopped' | 'infra' | 'lost';
+  /** done: it ran to its end. stopped: the scheduler asked (see Job.stopReason). infra: it could not run, for a reason
+   * of its host's (no tree, no node_modules): retried, and counted against the host. setup: it could not run, for a
+   * reason in its tree (a fetch of its suite failed): its items are `error` at once, no retry, and the host is not
+   * blamed (CTK-033 B2). lost: its host went away */
+  kind: 'done' | 'stopped' | 'infra' | 'setup' | 'lost';
   /** the items it has an outcome for (all of them when done; those finished before a stop) */
   results: Record<string, ItemEnd>;
   error?: string;

@@ -11,7 +11,7 @@
 //                  job then writes one line for the suite's one item, judged by verdict.ts with its records attached
 //   log            the runner's output;  agent.log  this process's own
 //   status.json    {pid, started}: the executor signals the process group of `pid` to stop the job
-//   end.json       how it ended: {exit, signal, timedOut, ms, stopped?, infra?, enforced?, outside?, unenforced?};
+//   end.json       how it ended: {exit, signal, timedOut, ms, stopped?, infra?, setup?, enforced?, outside?, unenforced?};
 //                  absent while it runs, or when the agent was killed outright (then reap.ts, run by the next agent
 //                  on the host, cleans up)
 //   enforce/       an enforced job's copy of its declared inputs (enforce.ts), removed at its end; trace/ its strace
@@ -85,6 +85,9 @@ export interface JobEndFile {
   stopped?: boolean;
   /** it could not run on this host (no tree, node_modules, data): the scheduler retries it, elsewhere when it can */
   infra?: string;
+  /** it could not run for a reason in its tree, not its host's: a fetch of its suite failed. Its items are `error`, it
+   * is not retried, and the host is not blamed (CTK-033 B2) */
+  setup?: string;
   error?: string;
   /** enforced: how many files its copy of its inputs held, and whether strace watched it */
   enforced?: { files: number; traced: boolean };
@@ -196,9 +199,12 @@ export async function runJob(dirArg: string): Promise<number> {
   if (stopped) return finish({ exit: null, signal: null, timedOut: false, ms: Date.now() - t0, stopped: true });
   const thirdParty = env['CTK_THIRD_PARTY'] || join(tree, '..', '_third_party');
   for (const f of j.run?.fetch ?? []) {
-    // the repository's command for it, in the tree's root: it must be safe to run twice at once (two jobs of a tree)
+    // the repository's command for it, in the tree's root, before every job of the suite on whichever host runs it: it
+    // must be safe to run twice at once (two jobs of a tree) and exit 0 when its data is already in place
+    // (docs/config-api.md §8.5). Its failure is the tree's, not the host's: a setup end, not infra
     const e = await spawnGroup(f.argv, { cwd: tree, env, log, timeoutMs: (f.timeout ?? 10) * 60000 }).done;
-    if (e.code !== 0) return infra(`${f.what} could not be fetched or checked (${e.error ?? `exit ${e.code}`}): ${errorLine(log)}`);
+    if (stopped) return finish({ exit: null, signal: null, timedOut: false, ms: Date.now() - t0, stopped: true });
+    if (e.code !== 0) return finish({ exit: null, signal: null, timedOut: false, ms: Date.now() - t0, setup: `fetch ${f.name} failed on ${j.host} (${e.error ?? `exit ${e.code}`}): ${errorLine(log)}` });
   }
   for (const d of suite?.data ?? []) if (!existsSync(join(thirdParty, d))) return infra(`missing data on ${j.host}: ${join(thirdParty, d)}`);
 

@@ -588,7 +588,15 @@ declares; this repository's is `check/ticket-references` (`node tools/gate/refs.
 <!-- /fields:fetch -->
 
 A command of the repository, run in the tree's root before every job of a suite that names it in `fetch`, on whichever
-host runs the job. Its name is also a data pin of those suites' fingerprints. A fetch is the job's work, not something a
+host runs the job. Its name is also a data pin of those suites' fingerprints.
+
+**The contract a fetch keeps.** It may run before every job, on every host, and at the same time as itself (two jobs of
+one tree). It must exit 0 when its data is already in place and correct, and when it is not (a partial directory, a
+different version), fail with a message that says what to do, such as "remove X and fetch again", as
+`apps/wasm/src/spec/data.ts` does. A fetch that exits non-zero is the job's **setup** failure: the suite's items on
+that job are `error` with the message `fetch NAME failed on HOST (exit N): <its last error line>`, the job is not
+retried, and the host is not blamed (no drain). `npm run gate -- log ID` shows the fetch's output, at the top of the
+job's log. A fetch is the job's work, not something a
 host must have: a fetch a branch adds (in a `.local` script, say) makes its data on the first request, and the submission
 says so (`spec/eh: fetch eh-data (…) runs before its jobs, on each host that runs one: no host has its data yet`). Data
 that must already be on a host, because nothing in the repository can make it (the Game Boy ROMs), is a suite's `data`,

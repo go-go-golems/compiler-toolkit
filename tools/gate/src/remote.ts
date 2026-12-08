@@ -72,6 +72,8 @@ export interface EndFile {
   ms: number;
   stopped?: boolean;
   infra?: string;
+  /** it could not run for a reason in its tree (a fetch failed): CTK-033 B2 */
+  setup?: string;
   error?: string;
   /** enforced (tools/gate/job.ts): its copy's size, traced */
   enforced?: { files: number; traced: boolean };
@@ -278,8 +280,8 @@ export class Remote {
         this.ends.set(j.id, { ...end, host: name });
         writeFileSync(join(this.o.state, 'lines', `${j.id}.end.json`), JSON.stringify({ ...end, host: name }));
         const asked = this.killAsked.has(j.id);
-        const kind: JobEnd['kind'] = end.infra ? 'infra' : end.stopped ? (asked ? 'stopped' : 'lost') : 'done';
-        const error = end.infra ?? end.error ?? (end.outside?.length ? `read outside its inputs: ${end.outside.slice(0, 5).join(', ')}` : undefined) ?? (end.exit !== 0 && end.exit !== null ? `exit ${end.exit}` : end.signal && !asked ? `killed by ${end.signal}` : undefined);
+        const kind: JobEnd['kind'] = end.infra ? 'infra' : end.setup ? 'setup' : end.stopped ? (asked ? 'stopped' : 'lost') : 'done';
+        const error = end.infra ?? end.setup ?? end.error ?? (end.outside?.length ? `read outside its inputs: ${end.outside.slice(0, 5).join(', ')}` : undefined) ?? (end.exit !== 0 && end.exit !== null ? `exit ${end.exit}` : end.signal && !asked ? `killed by ${end.signal}` : undefined);
         this.endJob(j, { kind, ms: end.ms, ...(error ? { error } : {}) }, end);
         this.pump();
         return;

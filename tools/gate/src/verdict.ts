@@ -67,11 +67,11 @@ export function judgeDemand(d: DemandRecords, suites: Suite[], roots: Record<str
     return { d, ok: verdicts.every(x => x.ok), hosts, records: [], verdicts, missing, deferred };
   }
   // the jobs that ran to their end (not those stopped for more urgent work, lost, or unable to run)
-  const final = d.jobs.filter(j => j.exit !== undefined && !j.stopped && !j.infra);
+  const final = d.jobs.filter(j => j.exit !== undefined && !j.stopped && !j.infra && !j.setup);
   const exit = final.find(j => j.exit !== 0)?.exit ?? (final.length ? 0 : null);
   const coarse = items.length === 1 && items[0]!.key === 'suite' ? (d.lines[0]!['records'] as RunnerRecord[] | undefined) : undefined;
   const raw: RunnerRecord[] | null = coarse ?? (items.length ? sumItems(items) : null);
-  const ends = d.jobs.filter(j => j.infra).map(j => j.infra!);
+  const ends = d.jobs.filter(j => j.infra || j.setup).map(j => (j.setup ?? j.infra)!);
   const r: JobResult = {
     suite: suite.name,
     exit: exit ?? (raw ? 0 : null),

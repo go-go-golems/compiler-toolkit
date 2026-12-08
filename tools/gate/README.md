@@ -39,11 +39,11 @@ npm run -s gate -- dashboard               # watch it: gated's read-only dashboa
 ```
 $ npm run -s gate -- plan test --changed packages/mid/test/opt.test.ts
 config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 40-suites-gb.ts, 50-campaigns.ts, 60-inputs.ts, 90-events.ts
-plan test on tree 77a9965f1112 against origin/main: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, and for a compiler change spec native and the bench checksums
+plan test on tree 2d165a7ab0fe against origin/main: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, and for a compiler change spec native and the bench checksums
   changed: packages/mid
   request 1: test worktree: 1 demands, 1 items, about 1 core-minutes
     why: the tests of the workspaces it changed, checks off and on
-    required    test/packages/mid                       x64        1 item       18 s on 2  f184858c6232cbf0?
+    required    test/packages/mid                       x64        1 item       18 s on 2  3d21efb3df31da4b?
 ```
 
 `--here` runs the plan on this machine, every job enforced where `strace` works:
@@ -59,21 +59,21 @@ pass  test/packages/mid @x64               laptop    checks-off 63, checks-on 63
 
 The exit code is 0 when every request passed, 1 when one failed, 2 for a usage or configuration error.
 
-**Who sends what.** Agents send `test` while working and `checkpoint` at milestones, and nothing else. The coordinator
-sends `pr` on a pull request's final tree and `integrate` on a combined branch. Timed runs go through `timing`
-(`tools/bench/uu.sh`). Nothing below `pr` selects every suite; the planner refuses a plan that would.
+**Who sends what.** Agents send `test` while working and `checkpoint` at milestones; those are the only events an
+agent sends for a verdict. The coordinator sends `pr` on a pull request's final tree and `integrate` on a combined
+branch; `sweep` and `campaign` come from a schedule or the user. A timed run is a measurement, not a verdict: an agent or
+the coordinator sends one through `tools/bench/uu.sh` (a `timing` request) when the work needs speed numbers. Nothing
+below `pr` selects every suite; the planner refuses a plan that would.
 
 ## The documentation
 
 | document | what it is |
 |---|---|
-| [`docs/user-guide.md`](docs/user-guide.md) | the guide, by task: configuring a repository from nothing (a worked example), suites and records, events and the planner, declared inputs and enforcement, evidence and the audit, the server, quiet timing, worktree overrides, `--here`, troubleshooting |
+| [`docs/user-guide.md`](docs/user-guide.md) | the guide, to read first: what the gate is for and its model (`.gate.d/`, suites and records, events and the planner, declared inputs, evidence, the server), the working loop, writing suites, task-specific gate setups (seeded suites, campaigns, data), sharing the machines, `--here`, troubleshooting, a glossary |
 | [`docs/cli.md`](docs/cli.md) | every command, option and exit code |
 | [`docs/config-api.md`](docs/config-api.md) | every `g.*` function of a `.gate.d/` script and every field it takes, with types, defaults and checks |
 | [`docs/scheduler.md`](docs/scheduler.md) | how gated decides: ranks, fair share, backfilling, preemption, failures, evidence across trees; the simulation and its scenarios |
-| `docs/dashboard.md` | the dashboard: a read-only page of what gated runs and why jobs wait |
-
-The design and its history are CTK-029's: `ttmp/2026/12/07/CTK-029--*/design-doc/` and the diaries in `log/`.
+| [`docs/dashboard.md`](docs/dashboard.md) | the dashboard: a read-only page of what gated runs and why jobs wait |
 
 ## This repository's configuration
 
@@ -110,10 +110,20 @@ The design and its history are CTK-029's: `ttmp/2026/12/07/CTK-029--*/design-doc
 | `realworld/<project>/<engine>`, `realworld-rt/<project>/<engine>` | the real-world ladder (`apps/c/realworld`), one suite per project and engine | x64 |
 | `gb/cpu-test`, `gb/pie-test`, `gb/image-check` | apps/gb: the interpreter against the SM83 specification, the P4's PIE renderer, each game's code image | x64 |
 
-**Native only by default.** The user, 2026-12-07: "skip the rv32 emulator and interpreter unless explicitly
-requested", then "native only by default". Suites on the `interp` and `rv32emu` engines run only with `--engines
-interp,rv32emu`, or when `--suites` names one exactly. The interpreter is where C's facts are checked (undefined behaviour stops with a `UBError`), and the
+**Native only by default.** Suites on the `interp` and `rv32emu` engines run only when asked for: with `--engines
+interp,rv32emu`, by exact name in `--suites`, or with `--also NAME`. The interpreter is where C's facts are checked (undefined behaviour stops with a `UBError`), and the
 emulator runs RV32 code before it reaches the ESP32-P4: ask for them when a change touches those.
+
+**The runners and their items.** A failure in the ledger names an item; this is what an item is for each runner:
+
+| runner | item | example |
+|---|---|---|
+| spec (`apps/wasm/src/spec/main.ts`) | (suite, script) | `v1/address`, key `v1` |
+| corpora (`apps/c/corpus`) | (engine, program) | `native/00040` |
+| wasi-libc's tests | (engine, test) | `native/libc_test_functional_argv.wasm` |
+| real-world harness (`apps/c/realworld`) | (project, engine, program, run) | `zlib/native/example/run`, key `zlib/native` |
+| bench check (`tools/bench`) | (build, kernel) | `ours/fib`, key `ours` |
+| package tests | none: `npm test` runs every file, one item | |
 
 **The hosts:**
 
@@ -130,14 +140,6 @@ jobs (on the laptop, uu and bling). gated's server and executors use `ssh`, `rsy
 
 `npm test` here runs the type-check and the tests: the records, verdicts and reporter; root files, ticket references,
 globs and fingerprints; the configuration and its loader; the scheduler's core and the simulated cluster's 28 scenarios;
-the server and executor with real processes; the planner on the pull requests of 2026-12-07; the same plans before and
-after the move into `.gate.d/`; the import scan; and a toy repository end to end (`test/toy.test.ts`). `npm run
+the server and executor with real processes; the planner on recorded pull requests' changes; the plans of
+`.gate.d/` against a snapshot; the import scan; and a toy repository end to end (`test/toy.test.ts`). `npm run
 scenarios` prints the scenarios; `npm run report` writes them to `out/SCENARIOS.md`.
-
-## History
-
-The gate replaced `tools/uu/gates.sh`, `gates.expected` and `sync.sh` (CTK-016) and the ticket suite scripts (CTK-017).
-CTK-029 brought in gated (the user's prototype), the planner, per-item records, the server on uu, quiet timing, and
-declared, enforced inputs with evidence reuse. In its phase 7 gated merged into the gate, the old in-process driver
-(`--local quick|affected|full`, its slots, copies and cache) was removed, and this repository's setup (`suites.ts`,
-`hosts.ts`, `events.ts`) moved into `.gate.d/`.

@@ -82,7 +82,7 @@ test('verdicts: expected counts reached, skips reported, a higher count passes w
 });
 
 test('verdicts: a missing record, a count below expectation and a failure each fail', () => {
-  assert.deepEqual(bad(suite(), job({ records: [{ key: 'v1', passed: 10, failed: 0, skipped: 0 }] })), ['spec/native/v2 on uu: no record (expected at least 20 passed)']);
+  assert.deepEqual(bad(suite(), job({ records: [{ key: 'v1', passed: 10, failed: 0, skipped: 0 }] })), ['spec/native/v2 on uu: no record with key "v2" (expected at least 20 passed); the records have keys: v1']);
   assert.deepEqual(bad(suite(), job({ records: [{ key: 'v1', passed: 9, failed: 0, skipped: 0 }, { key: 'v2', passed: 20, failed: 0, skipped: 0 }] })), [
     'spec/native/v1 on uu: 9 passed, expected at least 10',
   ]);
@@ -157,4 +157,11 @@ test('reporter: counts as node counts (suites are not tests; skip, todo and canc
   assert.deepEqual(seen, ['checks-off/test/a.test.ts', 'checks-off/test/b.test.ts']);
   for (const [v, mode] of [['0', 'checks-off'], ['false', 'checks-off'], ['', 'checks-off'], ['1', 'checks-on'], ['yes', 'checks-on']] as const)
     assert.equal(checksMode({ TK_CHECKS: v }), mode);
+});
+
+test('verdicts: an expected key with no record names the key and the keys the records have (CTK-033 C6)', () => {
+  // D's spec/native-eh: expectations keyed by script name, records by the runner's suite word
+  const s = suite({ name: 'spec/native-eh', expect: { tag: { min: 6 } } });
+  assert.deepEqual(bad(s, job({ records: [{ key: 'eh', passed: 98, failed: 0, skipped: 0 }] })), ['spec/native-eh/tag on uu: no record with key "tag" (expected at least 6 passed); the records have keys: eh']);
+  assert.match(bad(s, job({ records: [] }))[0]!, /no record with key "tag" \(expected at least 6 passed\); the runner wrote no records/);
 });

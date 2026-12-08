@@ -14,12 +14,19 @@
 //   {"re":2,"op":"wait","id":"r7"}                 -> {"re":2,"view":{…}}     when the request ends
 //   {"re":3,"op":"status","id":"r7"}               -> {"re":3,"view":{…}}     now
 //   {"re":4,"op":"explain","id":"r7"}              -> {"re":4,"lines":[…]}
-//   {"re":5,"op":"cancel","id":"r7"}               -> {"re":5,"ok":true}
+//   {"re":5,"op":"cancel","id":"r7","by":{…},"force":false} -> {"re":5,"ok":true}   `by`: the caller's requester and
+//                                                    worktree; a request of another requester and another worktree is
+//                                                    refused unless `force` (CTK-033 §8.3); every cancel is logged
 //   {"re":6,"op":"hosts"}                          -> {"re":6,"hosts":[…]}
 //   {"re":7,"op":"ledger","id":"r7"}               -> {"re":7,"ledger":[…]}   every item and its outcome
 //   {"re":8,"op":"records","id":"r7"}              -> {"re":8,"records":[…]}  per demand: lines and job ends
-//   {"re":9,"op":"requests"}                       -> {"re":9,"views":[…]}    the active requests, the last ended
+//   {"re":9,"op":"requests","filter":{…}}          -> {"re":9,"views":[…]}    the active requests, the last ended: of a
+//                                                                             requester or worktree (types.ts RequestFilter), or everyone's
 //   {"re":10,"op":"toolchains"}                    -> {"re":10,"toolchains":{"x64":{…},…}}  what the planner fingerprints
+//   {"re":11,"op":"log","id":"r7","opts":{…}}      -> {"re":11,"parts":[…]}   failing items and their jobs' logs (remote.ts logOf)
+//   {"re":12,"op":"code"}                          -> {"re":12,"code":"9f2c…"}  the gate code it runs (code.ts; null: not known)
+//
+// A submitted request records the server's gate code (RequestSpec.serverCode), whatever the client sent.
 //
 // A host's executor dials in on the same socket: its first line is {"op":"host","name":"bling"}; from then on the
 // connection carries its events in and the server's commands out (remote.ts).
@@ -38,7 +45,8 @@ import type { LocalOptions } from './local.ts';
 import type { Dashboard, DashMeta, DashSource } from './dash.ts';
 import type { Link } from './remote.ts';
 import type { Scheduler } from './scheduler.ts';
-import type { RequestSpec, RequestView } from './types.ts';
+import { listRequests } from './render.ts';
+import type { RequestFilter, RequestSpec, RequestView } from './types.ts';
 
 interface Message {
   re?: number;
@@ -46,6 +54,11 @@ interface Message {
   id?: string;
   name?: string;
   spec?: RequestSpec;
+  opts?: Record<string, unknown>;
+  filter?: RequestFilter;
+  /** who cancels: the caller's requester name and worktree (a client from before CTK-033 §8.3 sends none) */
+  by?: { requester: string; worktree: string };
+  force?: boolean;
 }
 
 /** what the server serves: Local (one machine) or Remote (executors on hosts) */
@@ -56,6 +69,7 @@ export interface Backend {
   cancel(id: string): void;
   close(): Promise<void>;
   records?(id: string): unknown;
+  logOf?(id: string, o: Record<string, unknown>): Promise<unknown>;
   hostsView?(): unknown[];
   toolchains?(): unknown;
   attach?(name: string, link: Link): void;
@@ -65,12 +79,17 @@ export interface Backend {
 
 export class Server {
   local: Backend;
+  /** the gate code this server runs (code.ts gateCode): what every request it takes records (CTK-033 B4) */
+  readonly code: string | null;
+  private log: (l: string) => void;
   private path: string;
   private net: NetServer;
   private sockets = new Set<Socket>();
 
-  constructor(local: Backend, path: string) {
+  constructor(local: Backend, path: string, o: { code?: string; log?: (l: string) => void } = {}) {
     this.local = local;
+    this.code = o.code ?? null;
+    this.log = o.log ?? (() => {});
     this.path = path;
     this.net = createServer(s => this.serve(s));
   }
@@ -84,6 +103,24 @@ export class Server {
     for (const s of this.sockets) s.destroy();
     await new Promise<void>(r => this.net.close(() => r()));
     await this.local.close();
+  }
+
+  /** a cancel, guarded (CTK-033 §8.3, the user's decision): a request of another requester and from another worktree
+   * is refused unless `force`; one's own (by requester name, or sent from the same worktree under another) is cancelled
+   * as before. A seatbelt against a mistaken id, not access control: the caller says who it is. Every cancel is logged,
+   * refused or not, with who asked */
+  private cancel(id: string, by: Message['by'], force: boolean): true {
+    const v = this.local.sched.view(id); // throws `no request rN`
+    const whose = `${v.requester}'s, from ${v.source ? `worktree ${v.source.worktree}` : 'a worktree it did not name'}`;
+    const asker = by ? `${by.requester} (worktree ${by.worktree})` : 'a client that did not say who it is';
+    const mine = !by || v.requester === by.requester || (!!v.source && v.source.worktree === by.worktree);
+    if (!mine && !force) {
+      this.log(`cancel ${id} by ${asker}: refused, the request is ${whose}`);
+      throw new Error(`${id} is ${whose}, not yours (${by!.requester}, worktree ${by!.worktree}): npm run gate -- cancel ${id} --force cancels it anyway`);
+    }
+    this.local.cancel(id);
+    this.log(`cancel ${id} by ${asker}${force ? ' with --force' : ''}: the request was ${whose}`);
+    return true;
   }
 
   private serve(socket: Socket): void {
@@ -113,22 +150,26 @@ export class Server {
           const me = { name: m.name!, link };
           host = me;
           socket.on('close', () => this.local.detach?.(me.name, me.link));
-        } else if (m.op === 'submit')
-          Promise.resolve(this.local.submit(m.spec!)).then(
+        } else if (m.op === 'submit') {
+          const { serverCode: _, ...spec } = m.spec!;
+          Promise.resolve(this.local.submit(this.code ? { ...spec, serverCode: this.code } : spec)).then(
             r => say({ re, id: r.id, notes: 'notes' in r ? (r.notes ?? []) : [] }),
             e => say({ re, error: (e as Error).message }),
           );
-        else if (m.op === 'wait') this.local.report(m.id!).then(view => say({ re, view }), e => say({ re, error: (e as Error).message }));
+        } else if (m.op === 'wait') this.local.report(m.id!).then(view => say({ re, view }), e => say({ re, error: (e as Error).message }));
         else if (m.op === 'status') say({ re, view: sched.view(m.id!) });
         else if (m.op === 'explain') say({ re, lines: sched.explain(m.id!, Date.now()) });
-        else if (m.op === 'cancel') say({ re, ok: (this.local.cancel(m.id!), true) });
+        else if (m.op === 'cancel') say({ re, ok: this.cancel(m.id!, m.by, !!m.force) });
         else if (m.op === 'ledger') say({ re, ledger: sched.ledger(m.id!) });
         else if (m.op === 'toolchains') say({ re, toolchains: this.local.toolchains ? this.local.toolchains() : {} });
+        else if (m.op === 'code') say({ re, code: this.code });
         else if (m.op === 'records') say({ re, records: this.local.records ? this.local.records(m.id!) : null });
-        else if (m.op === 'requests') {
-          const all = [...sched.requests.keys()].map(id => sched.view(id));
-          say({ re, views: [...all.filter(v => v.state === 'active'), ...all.filter(v => v.state !== 'active').slice(-10)] });
-        } else if (m.op === 'hosts')
+        else if (m.op === 'log') {
+          if (!this.local.logOf) say({ re, error: 'this server reads no job logs (a local scheduler: its jobs log on this machine)' });
+          else this.local.logOf(m.id!, m.opts ?? {}).then(parts => say({ re, parts }), e => say({ re, error: (e as Error).message }));
+        }
+        else if (m.op === 'requests') say({ re, views: listRequests([...sched.requests.keys()].map(id => sched.view(id)), m.filter ?? {}) });
+        else if (m.op === 'hosts')
           say({ re, hosts: this.local.hostsView ? this.local.hostsView() : [...sched.hosts.values()].map(h => ({ name: h.spec.name, arch: h.spec.arch, cores: h.spec.cores, state: h.state, running: h.running.length, busy: sched.utilization(h.spec.name, Date.now()).share })) });
         else say({ re, error: `unknown op ${String(m.op)}` });
       } catch (e) {
@@ -216,10 +257,14 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     children.push(childExecutor(backend, d.server.host, log, undefined, deploy));
     for (const h of d.server.sshHosts) children.push(childExecutor(backend, h, log, sshExecutor(d, h)));
   }
-  const server = new Server(backend, arg('--socket'));
+  // the code it runs, from the copy it runs from: `server up` copies nothing while a server runs, so this is also what
+  // an executor it starts again later runs (CTK-033 B4)
+  const { gateCode } = await import('./code.ts');
+  const code = gateCode(dirname(dirname(fileURLToPath(import.meta.url))));
+  const server = new Server(backend, arg('--socket'), { code, log });
   await server.listen();
   if (opt('--pidfile')) writeFileSync(resolve(arg('--pidfile')), `${process.pid}\n`);
-  log(`gated: listening on ${arg('--socket')} (pid ${process.pid})`);
+  log(`gated: listening on ${arg('--socket')} (pid ${process.pid}, gate code ${code.slice(0, 12)})`);
   let dash: Dashboard | null = null;
   if (opt('--http')) {
     const { serveDashboard, parseListen } = await import('./dash.ts');

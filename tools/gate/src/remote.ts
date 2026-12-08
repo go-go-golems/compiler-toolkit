@@ -29,12 +29,14 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renam
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { Cores } from '../lock.ts';
+import { sourceLine } from './render.ts';
 import type { ToolVersions } from '../inputs.ts';
 import { ITEM_SCHEMA } from '../records.ts';
 import { policy as makePolicy, REUSE } from './policy.ts';
 import { Scheduler } from './scheduler.ts';
 import type { Arch, Demand, HostSpec, ItemEnd, Job, JobEnd, Policy, RequestSpec, RequestView } from './types.ts';
 import type { HostFacts, JobFacts } from './dash.ts';
+import type { Suite } from '../types.ts';
 
 export interface Link {
   send(o: object): void;
@@ -72,6 +74,8 @@ export interface EndFile {
   ms: number;
   stopped?: boolean;
   infra?: string;
+  /** it could not run for a reason in its tree (a fetch failed): CTK-033 B2 */
+  setup?: string;
   error?: string;
   /** enforced (tools/gate/job.ts): its copy's size, traced */
   enforced?: { files: number; traced: boolean };
@@ -81,12 +85,32 @@ export interface EndFile {
   unenforced?: string;
 }
 
+/** `gate log` (CTK-033 C1): one job's part of a request's failures, or of a demand asked for by name: the items that did
+ * not pass with what their records say, and the end of the job's log, read by its host's executor */
+export interface LogPart {
+  suite: string;
+  arch: string;
+  strength: string;
+  /** null: no job ran them (the demand could not run anywhere, or they are still pending) */
+  job: string | null;
+  host: string | null;
+  /** the job's directory under its host's root (`gated/jobs/<server id>-<job>`) */
+  dir: string | null;
+  items: { item: string; outcome: string; error?: string }[];
+  /** its log's last lines (null: none to show, `why` says why) */
+  log: string[] | null;
+  why?: string;
+}
+
 /** what a client needs to judge a request (verdict.ts): per demand, its items' lines and its jobs' ends */
 export interface DemandRecords {
   family: string;
   variant: string;
   arch: string;
   suite?: string;
+  /** the suite as the request was submitted with it (its demand's `run.suite`): what it is judged by, whatever the
+   * judging checkout's configuration says now (CTK-033 B3); absent for a request from before */
+  submitted?: Suite;
   strength: string;
   items: number;
   /** items the budget left out (recommended work) */
@@ -261,8 +285,8 @@ export class Remote {
         this.ends.set(j.id, { ...end, host: name });
         writeFileSync(join(this.o.state, 'lines', `${j.id}.end.json`), JSON.stringify({ ...end, host: name }));
         const asked = this.killAsked.has(j.id);
-        const kind: JobEnd['kind'] = end.infra ? 'infra' : end.stopped ? (asked ? 'stopped' : 'lost') : 'done';
-        const error = end.infra ?? end.error ?? (end.outside?.length ? `read outside its inputs: ${end.outside.slice(0, 5).join(', ')}` : undefined) ?? (end.exit !== 0 && end.exit !== null ? `exit ${end.exit}` : end.signal && !asked ? `killed by ${end.signal}` : undefined);
+        const kind: JobEnd['kind'] = end.infra ? 'infra' : end.setup ? 'setup' : end.stopped ? (asked ? 'stopped' : 'lost') : 'done';
+        const error = end.infra ?? end.setup ?? end.error ?? (end.outside?.length ? `read outside its inputs: ${end.outside.slice(0, 5).join(', ')}` : undefined) ?? (end.exit !== 0 && end.exit !== null ? `exit ${end.exit}` : end.signal && !asked ? `killed by ${end.signal}` : undefined);
         this.endJob(j, { kind, ms: end.ms, ...(error ? { error } : {}) }, end);
         this.pump();
         return;
@@ -277,6 +301,7 @@ export class Remote {
       case 'listed':
       case 'has':
       case 'trees':
+      case 'tail':
       case 'error': {
         const fn = h.pending.get(m['re'] as number);
         if (fn) {
@@ -511,27 +536,62 @@ export class Remote {
         notes.push(`items not listed, the suites run whole: ${(e as Error).message}`);
       }
     }
-    // which data the hosts have (positive answers stay known)
-    const needs = [...new Set(spec.demands.flatMap(d => d.needs ?? []).filter(n => n.startsWith('data:') && n !== 'data:spec'))];
+    // which data the hosts have (positive answers stay known): a suite's `data` must be on a host already; its fetches
+    // are no need, since its job runs them on whichever host runs it (CTK-033 B1), but a note says when one makes data
+    // that no host has yet
+    const needs = [...new Set(spec.demands.flatMap(d => d.needs ?? []).filter(n => n.startsWith('data:')))];
+    const fetches = new Map<string, { what: string; dir: string; suites: Set<string> }>();
+    for (const d of spec.demands)
+      for (const f of d.run?.fetch ?? []) {
+        // its data's directory: the fetch's `dir`, or its name (the spec fetch's data is wasm-spectest-wazero-1.9.0)
+        const e = fetches.get(f.name) ?? { what: f.what, dir: f.dir ?? f.name, suites: new Set<string>() };
+        e.suites.add(d.suite ?? d.family);
+        fetches.set(f.name, e);
+      }
+    const fetched = new Set<string>();
+    let asked = false;
     await Promise.all(
       [...this.hosts.entries()].map(async ([name, h]) => {
         const st = this.sched.hosts.get(name)!;
         const unknown = needs.filter(n => !st.spec.data?.includes(n));
-        if (!unknown.length || !h.link) return;
+        if ((!unknown.length && !fetches.size) || !h.link) return;
         try {
-          const r = await this.ask(name, { op: 'has', paths: unknown.map(n => n.slice(5)) }, 30_000);
-          const present = (r['present'] as string[]).map(p => `data:${p}`);
-          st.spec = { ...st.spec, data: [...(st.spec.data ?? []), ...present] };
+          const r = await this.ask(name, { op: 'has', paths: [...new Set([...unknown.map(n => n.slice(5)), ...[...fetches.values()].map(f => f.dir)])] }, 30_000);
+          const present = r['present'] as string[];
+          const data = present.map(p => `data:${p}`).filter(n => unknown.includes(n));
+          if (data.length) st.spec = { ...st.spec, data: [...(st.spec.data ?? []), ...data] };
+          for (const p of present) fetched.add(p);
+          asked = true;
         } catch (e) {
           notes.push(`${name}: its data could not be checked (${(e as Error).message})`);
         }
       }),
     );
+    if (asked)
+      for (const [name, f] of fetches)
+        if (!fetched.has(f.dir)) notes.push(`${[...f.suites].join(', ')}: fetch ${name} (${f.what}) runs before its jobs, on each host that runs one: no host has its data yet`);
     const id = this.sched.submit(spec, Date.now());
+    notes.push(...this.supersession(id));
     this.emit('request', { id, what: 'submitted' });
-    this.log(`${id}: ${spec.requester} ${spec.event} ${spec.task} on ${spec.tree}${spec.config ? ` (config ${spec.config.hash}: ${spec.config.files.map(f => `${f.name}${f.local ? ' (local)' : ''}`).join(', ')})` : ''}${notes.length ? `; ${notes.join('; ')}` : ''}`);
+    this.log(`${id}: ${spec.requester} ${spec.event} ${spec.task} on ${spec.tree}${spec.source ? ` (${sourceLine(spec.source)})` : ''}${spec.config ? ` (config ${spec.config.hash}: ${spec.config.files.map(f => `${f.name}${f.local ? ' (local)' : ''}`).join(', ')})` : ''}${spec.serverCode ? `, gate code ${spec.serverCode.slice(0, 12)}` : ''}${notes.length ? `; ${notes.join('; ')}` : ''}`);
     this.pump();
     return { id, notes };
+  }
+
+  /** what a submission did to the requester's other requests (CTK-033 C2): the ones it superseded (same requester, task
+   * and event), and the ones of the same event under other tasks that stay active beside it: the same requester's, or
+   * (B5) the same worktree's under another requester name */
+  private supersession(id: string): string[] {
+    const r = this.sched.requests.get(id)!;
+    const s = r.spec;
+    const notes = (r.supersedes ?? []).map(o => `supersedes ${o} (${s.requester}, ${s.task}, ${s.event}): its queued jobs are cancelled and its running jobs stopped, unless this request shares them (--no-supersede keeps it)`);
+    const mine = (o: RequestSpec): boolean => o.requester === s.requester || (!!s.source && o.source?.worktree === s.source.worktree);
+    const others = [...this.sched.requests.values()].filter(o => o.id !== id && o.state === 'active' && mine(o.spec) && o.spec.event === s.event && (o.spec.task !== s.task || o.spec.requester !== s.requester || s.supersede === false));
+    if (others.length) {
+      const left = others.reduce((n, o) => n + this.sched.view(o.id).items.pending, 0);
+      notes.push(`${s.requester} has ${others.length} other active ${s.event}${others.length === 1 ? '' : 's'} (${others.map(o => `${o.id} ${o.spec.task}${o.spec.requester === s.requester ? '' : ` as ${o.spec.requester}, from this worktree`}`).join(', ')}: ${left} items to go): each runs to its own end`);
+    }
+    return notes;
   }
 
   report(id: string): Promise<RequestView> {
@@ -566,6 +626,7 @@ export class Remote {
         variant: ds.spec.variant,
         arch: ds.spec.arch,
         ...(ds.spec.suite ? { suite: ds.spec.suite } : {}),
+        ...(ds.spec.run?.suite ? { submitted: ds.spec.run.suite } : {}),
         strength: ds.spec.strength,
         items: ds.spec.items.length,
         ...(ds.deferred.length ? { deferred: ds.deferred.length } : {}),
@@ -576,6 +637,52 @@ export class Remote {
         }),
       };
     });
+  }
+
+  /** a request's failing items, by job, with the end of each job's log (`gate log`, CTK-033 C1). Only jobs whose outcomes
+   * the request has (its own, those it shared, those whose evidence it took): another request's job is refused.
+   * `suite` (and `arch`) names one demand, which then shows every one of its jobs, the passing ones after those with
+   * failures; `job` names one job, shown whether or not it passed; `item`, one item; `tail`, how many lines of each log
+   * (default 40). Unnamed, only the jobs with failing items */
+  async logOf(id: string, o: { suite?: string; arch?: string; item?: string; job?: string; tail?: number } = {}): Promise<LogPart[]> {
+    const r = this.sched.requests.get(id);
+    if (!r) throw new Error(`no request ${id}`);
+    const mine = new Set<string>();
+    for (const ds of r.demands) for (const res of ds.results.values()) if (res.job) mine.add(res.job);
+    if (o.job && !mine.has(o.job)) throw new Error(`${o.job} is not a job of ${id}: log shows the jobs whose outcomes ${id} has (${[...mine].join(', ') || 'none yet'})`);
+    const named = (ds: (typeof r.demands)[number]) => (!o.suite || ds.spec.suite === o.suite || ds.spec.family === o.suite) && (!o.arch || ds.spec.arch === o.arch);
+    if ((o.suite || o.arch) && !r.demands.some(named)) throw new Error(`${id} has no demand ${o.suite ?? ''}${o.arch ? `@${o.arch}` : ''} (${r.demands.map(ds => `${ds.spec.suite ?? ds.spec.family}@${ds.spec.arch}`).join(', ')})`);
+    const parts: LogPart[] = [];
+    for (const ds of r.demands) {
+      if (!named(ds)) continue;
+      const byJob = new Map<string, LogPart['items']>();
+      for (const [item, res] of ds.results) {
+        if (o.item ? item !== o.item : res.outcome === 'pass') continue;
+        if (o.job && res.job !== o.job) continue;
+        const rec = res.job ? this.reload(res.job).get(item) : undefined;
+        const error = typeof rec?.['error'] === 'string' ? rec['error'] : res.note;
+        byJob.set(res.job ?? '', [...(byJob.get(res.job ?? '') ?? []), { item, outcome: res.outcome, ...(error ? { error } : {}) }]);
+      }
+      if (o.item) for (const item of ds.awaiting.keys()) if (item === o.item) byJob.set('', [...(byJob.get('') ?? []), { item, outcome: 'pending' }]);
+      // a demand or a job asked for by name: all its jobs, those that passed too, to read what they printed (after the
+      // jobs with failures, which the loop above added); an item asked for shows only the jobs that ran it
+      if ((o.suite || o.job) && !o.item) for (const res of ds.results.values()) if (res.job && (!o.job || res.job === o.job) && !byJob.has(res.job)) byJob.set(res.job, []);
+      for (const [job, items] of byJob) {
+        const j = job ? this.sched.jobs.get(job) : undefined;
+        const part: LogPart = { suite: ds.spec.suite ?? ds.spec.family, arch: ds.spec.arch, strength: ds.spec.strength, job: job || null, host: j?.host ?? null, dir: j ? `gated/jobs/${this.hostId(j)}` : null, items, log: null };
+        if (!j?.host) part.why = job ? `${job} never started` : 'no job ran them';
+        else
+          try {
+            const a = await this.ask(j.host, { op: 'tail', id: this.hostId(j), lines: o.tail ?? 40 }, 30_000);
+            part.log = (a['lines'] as string[] | null) ?? null;
+            if (a['why']) part.why = String(a['why']);
+          } catch (e) {
+            part.why = `its log could not be read: ${(e as Error).message}`;
+          }
+        parts.push(part);
+      }
+    }
+    return parts;
   }
 
   private endOf(id: string): Partial<EndFile> & { host?: string } {

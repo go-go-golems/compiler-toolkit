@@ -52,13 +52,15 @@ flowchart LR
   B --> J2["job: agent.ts --job"]
   J1 -->|"one line per item"| S
   J2 -->|"one line per item"| S
-  S -->|"records, ledger"| V["client: verdict,<br/>judged with the worktree's configuration"]
+  S -->|"records, ledger"| V["client: verdict,<br/>judged by the suites it submitted"]
 ```
 
 The client plans, because the plan depends on the worktree's configuration and its changed files. The server
 schedules every agent's requests together, so identical work runs once and an agent's short test is not stuck behind
-someone's long run. The executors start one job per piece of work. The client judges the result with its own
-configuration's expectations. `--here` (§10) joins all four in one process on this machine.
+someone's long run. The executors start one job per piece of work. The client judges the result by the expectations
+of the suites the request was submitted with (each demand carries its suite), so the same request gets the same
+verdict from any checkout, however its configuration moved on since. `--here` (§10) joins all four in one process on
+this machine.
 
 ## 2. Configuring a repository from nothing
 
@@ -97,7 +99,9 @@ That is the whole contract between the gate and a runner (§3).
 
 ### 2.2 The configuration
 
-Three scripts and a helper. The numbers order them; a file not named `NN-name.{js,ts,mjs,mts}` is not loaded.
+Three scripts and a helper. The numbers order them; a file not named `NN-name.{js,ts,mjs,mts}` is not loaded. A number
+only matters between definitions of the same name (a later `replace` wins); the helper is imported by name,
+`#gate/lib.ts`, which the repository's `package.json` maps to `.gate.d/` (config-api §1.1).
 
 ```ts
 // .gate.d/01-hosts.ts — one host: this machine (no ssh), two cores, its scratch space under root
@@ -111,7 +115,7 @@ export default (g: GateConfig) => {
 ```ts
 // .gate.d/10-suites.ts — one suite per workspace: its runner, its items, what it must pass
 import type { GateConfig, Suite } from '@go-go-golems/ctk-gate';
-import { ARCH } from './lib.ts';
+import { ARCH } from '#gate/lib.ts';
 
 const suite = (ws: string): Suite => ({
   name: `test/${ws}`,
@@ -156,7 +160,8 @@ export default (g: GateConfig) => {
 
 `lib.ts` exports `ARCH`. (The script writes this machine's architecture into `01-hosts.ts` and `lib.ts`, and `DIR-host`,
 beside the repository, into `root`.) The repository's `package.json` says `"type": "module"`, which makes the `.ts` files ES
-modules; in a CommonJS repository name them `.mts`.
+modules (in a CommonJS repository name them `.mts`), and declares `"imports": { "#gate/*": "./.gate.d/*" }`, which lets
+any script, in `.gate.d/` or in a ticket's folder, import the helper as `#gate/lib.ts`.
 
 Every suite declares `workspaces`, and with them what it reads (§5). `expect: { k: { min: 3 } }` says that the record
 key `k` must count at least three passes.
@@ -342,6 +347,30 @@ every suite and each agent decided for itself how much to test (CTK-029 design �
 from agents. An agent says *why* it is asking (`test` while iterating, `checkpoint` at a milestone); the repository's
 event table says what that event runs. The table is policy written once, in `.gate.d/90-events.ts`.
 
+### 4.1.1 Which event, when
+
+The rule an agent keeps (`AGENTS.md` gives the first two points):
+
+- **`test` while iterating.** After each change you want checked: a fix, a new test, a refactor step. It runs the
+  checks of what you changed and nothing far away, and a newer `test` of yours replaces the older one
+  (supersession, §7.3). A failing `test` is the normal state of work in progress.
+- **`checkpoint` at a milestone**: a working, integrated state you would hand to someone, not the first tree after a
+  change and not a fix of a single test. It adds the tests of every workspace the change reaches, the representative
+  real-world programs and a changed front end's corpora, minutes more than `test`. One active at a time: a new one
+  supersedes the older (keep the older with `--no-supersede`), and the submission names any other of yours still
+  running.
+- **`pr` and `integrate` are the coordinator's**, once per pull request on its final tree, and once per combined
+  branch.
+- **By hand, outside the gate**, only one test file while you edit it (`node --test test/x.test.ts`, a single
+  `vitest` file). A workspace's whole suite, a spec suite, a corpus or a real-world build goes through the gate:
+  `test` runs them on the hosts that are configured for them, records the evidence, and shares it with every other
+  request of the same tree. To run one suite more than the event takes, ask for it: `test --also NAME` (§4.3).
+
+In CTK-031 one agent sent a checkpoint 2.5 minutes into a turn, on a tree with six failing package tests; another
+sent checkpoints for single fixes and added tests (66 minutes of request time); a third ran a spec runner by hand 46
+times and sent no checkpoint (CTK-033 design-doc/01 §6.2). By this rule the first two were `test`s, and the third's
+runs were `test`s with its suite joined or asked for with `--also`.
+
 ### 4.2 Rows: `own`, `reached`, `rest`
 
 An event is a list of rows (`take`). Each row has suite patterns, a condition and a strength. For each suite, the
@@ -371,9 +400,16 @@ Two rules hold for every row:
 
 - **Nothing below `pr` selects every suite.** `test` and `checkpoint` have `mayTakeEverything: false`. The planner
   refuses a plan that would take every suite of such an event (`gate: policy: test selects every suite, which only pr
-  and above may (.gate.d/, the event table)`), and the configuration refuses a row that would always do so.
+  and above may (.gate.d/, the event table)`), and the configuration refuses a row that would always do so. Suites
+  added with `--also` count too: `gate: policy: test with --also selects every suite, which only pr and above may:
+  ask for fewer, or send pr`.
 - **The slow engines only on request.** Suites on the interpreter and the RV32 emulator run only with `--engines
   interp,rv32emu`, or when `--suites` names one exactly (`g.onRequest` in `.gate.d/60-inputs.ts`).
+- **One more suite, without changing the plan: `--also NAME`.** `test --also spec/eh-interp` runs the event's plan and
+  that suite too, required (`why: asked for with --also`), whether or not it runs on request and whether or not a row
+  of the event takes it; nothing is filtered. `--engines interp` would take every interpreter suite the event takes,
+  and `--suites` keeps only what it names. `pr` and `integrate` refuse `--also`: their plan is the tracked table (a
+  suite main should run there joins the event with `g.join`).
 
 ### 4.4 What the planner chooses, for real changes
 
@@ -527,7 +563,7 @@ FAIL  test work (r1) on tree de08628c842f41dc after 0:00: 6 items, 6 run, 0 shar
 FAIL  test/a @x64                          here      suite 0 (3 failed)
       test/a on here: read outside its inputs: b/src/answer.txt (declare them in the suite's inputs in .gate.d/, the file `npm run gate -- config` names; docs/user-guide.md §5.3)
       test/a on here: exited 1; log here:/tmp/gate-guide/toy-host/gated/jobs/d41d4a-j2/log
-      test/a/k on here: no record (expected at least 3 passed)
+      test/a/k on here: no record with key "k" (expected at least 3 passed); the records have keys: suite
       test/a/suite on here: 3 failed (0 passed; no expectation)
 pass  test/b @x64                          here      k 3
 ledger: 6 required items: 3 passed, 0 known failures (suites that allow them), 3 fail; 0 recommended or diagnostic
@@ -553,8 +589,10 @@ The verdict names the files read outside. They are also on the last line of the 
 
 Two things to know about this output:
 
-- **The log is where the verdict says:** `HOST:<the host's root>/gated/jobs/<server id>-<job>/log`, on that host (here
-  `/tmp/gate-guide/toy-host/gated/jobs/d41d4a-j2/log`).
+- **The log is one command away:** `npm run gate -- log ID` prints each failing job's items with their errors and the
+  end of its log, which the server reads on the host (no ssh). The verdict also names where the log is,
+  `HOST:<the host's root>/gated/jobs/<server id>-<job>/log` (here `/tmp/gate-guide/toy-host/gated/jobs/d41d4a-j2/log`);
+  a `--here` run's state is gone when it ends, so read that path directly.
 - **The runner itself may fail first.** The undeclared file is not in the job's copy, so here the runner crashed with
   `ENOENT … open '…/enforce/b/src/answer.txt'` and the job exited 1. A runner that copes with a missing file (an
   `existsSync` check) exits 0, and the job fails on the trace alone.
@@ -716,19 +754,39 @@ must not run there. Each demand carries its suite as the client resolved it.
 The server's state is the scheduler's snapshot (`state/scheduler.json`, written whole at most once a second) and each
 job's item lines (`state/lines/`). A restarted server resumes from them.
 
+**`server up` keeps whatever code already runs.** With a server running it copies nothing and says so; the code in
+`gated/app/` is then still the code the server and its executors run. To run a tree's gate code (a pull request that
+changes the scheduler or the executor), `server down`, then `server up` from that tree. Every request records the gate
+code of the server that took it, and an event command says when that is not its tree's: `pr` and `integrate` refuse
+when they change the gate (cli.md, "The server's gate code"). On 2026-12-08 a `pr` of a pull request that changed
+`src/remote.ts` passed (r228) on the server and executors another worktree had started.
+
 ### 7.3 Submitting and following
 
 ```sh
 npm run gate -- test              # plan, upload, submit, wait, judge
 npm run gate -- pr --detach       # submit and return the request ids
 npm run gate -- wait r62          # wait for a request and judge it
-npm run gate -- status            # the active and recent requests
+npm run gate -- status            # this worktree's active and recent requests (--all: everyone's)
 npm run gate -- explain r21       # why its jobs are not running
-npm run gate -- ledger r62        # its items that did not pass
-npm run gate -- cancel r1
+npm run gate -- ledger r62        # its items that did not pass, failures first, each with its job
+npm run gate -- log r62           # why they failed: the failing jobs' items, errors and logs' ends
+npm run gate -- cancel r1         # your own; another requester's from another worktree needs --force
 npm run gate -- hosts             # each host's cores, capacity, load, jobs
 npm run gate -- dashboard         # all of it as a live page, forwarded from uu (docs/dashboard.md)
 ```
+
+**Wait, do not poll.** `wait` returns when the verdict is in and prints progress every minute meanwhile; a loop of
+`status` (or `sleep N; status`) costs calls and reports a snapshot that is stale by the time you read it. An active
+request's `status` says so (`(npm run gate -- wait r617: returns with the verdict; progress every minute)`), and
+`explain` on a request whose jobs all run says `nothing blocked: its jobs are running; npm run gate -- wait r859`.
+
+**Supersession.** A new request with the same requester, task and event ends the older one if it is still active (it
+reports `the request was superseded`); the submission says `supersedes rN (…)`. That is what you want while iterating
+with `test`. A checkpoint that must keep its own verdict goes with `--no-supersede`. Do not invent a new `--task` per
+milestone to escape the rule: each such request runs in full beside the others (CTK-031's A had four checkpoints of
+about 4,150 items running at once); the submission names the requester's other active requests of the event and how
+many items they still have to go. `docs/cli.md`, "Supersession".
 
 `hosts`, as recorded in CTK-029 `log/03`, Step 4 (uu's `quietCores` was 4 then; it is 12 now):
 
@@ -751,7 +809,10 @@ The full rules are in [`scheduler.md`](scheduler.md). In short:
   waiting raises a job one rank.
 - **Fair share** among equal ranks, with an `integrate` of *n* parts weighted *n*.
 - **Backfilling:** a wide job reserves its start; narrower jobs fill the gap only if they do not delay it.
-- **Headroom:** about a sixth of a large host (two of uu's twelve cores) is kept for `test` work.
+- **Headroom:** about a sixth of a large host (two of uu's twelve cores) is kept for `test` work. A job of a less
+  urgent event that waits for cores counts them: `waiting for 4 cores on uu (and 2 kept for test work), free in about
+  20 s`, or, when the jobs holding the cores have run past their estimates, `…; the jobs holding them have run past
+  their estimates` (the estimate is then no guide to when they end).
 - **Preemption:** a `test`, `checkpoint`, `integrate` or `pr` job that has waited 2 s for cores stops preemptible jobs
   of a worse rank; they keep their finished items.
 
@@ -852,6 +913,15 @@ Three rules keep overrides contained:
 `unlink` removes the links (`removed .gate.d/50-slow-b.local.ts`). `link` refuses a file outside the worktree and a name
 that is already taken.
 
+A ticket's script imports `.gate.d/`'s shared code by name (`import { ARCH } from '#gate/lib.ts'`: a relative
+`./lib.ts` would resolve in the ticket's folder, where the file lives), and adds its own suite to an event with
+`g.join('test', row)`, from a file of any number; only an override of a shared definition (`replace`) needs a number
+above that definition's file (config-api §1.1, §6).
+
+**A suite of your own**, with its data fetched, its inputs, its expectations keyed by the runner's record key and its
+rows in `test` and `checkpoint`: config-api §11 has a complete ticket script for this repository (the
+exception-handling spec suite), which a test loads from that page, and what each part of it must get right.
+
 ## 10. `--here`: CI and the laptop
 
 `npm run gate -- EVENT --here` runs a request without a server. The planner, the server's scheduler driver and the
@@ -882,9 +952,9 @@ This repository's CI (`.github/workflows/test.yml`) runs `npm test` in every wor
 
 Each entry is a failure that happened, with what it looked like.
 
-**A job fails with "exited 1" and no reason.** Look at the end of the job's log, at the path the verdict names
-(`HOST:<host root>/gated/jobs/<server id>-<job>/log`), or run with `--json FILE` and read the demand's
-`detail.failing`. A read outside its inputs is named in the verdict itself (§5.3).
+**A job fails with "exited 1" and no reason.** `npm run gate -- log ID` prints the end of each failing job's log and
+its items' errors, read by the server on the host; `log ID SUITE@ARCH --tail 200` shows more of one demand's. Do not
+ssh to the gate's hosts for it. A read outside its inputs is named in the verdict itself (§5.3).
 
 **`read outside its inputs: <files>`.** A suite read a file it does not declare. Declare it (§5.3's table) and rerun
 that suite alone (`--suites NAME`). Do not mark the suite `unenforced` to make the message go away.
@@ -914,7 +984,8 @@ would upload the tree to uu and submit 1 request(s) to the server on uu
 
 A name the event's table does not take for the change still stays out, and the plan says so (at `test`, which takes
 no corpus: `corpus/torture/interp: named in --suites, but test does not take it for this change (the event table)`).
-`plan` lists what it left out and how to ask for it (`--engines interp,rv32emu`, or by exact name).
+`plan` lists what it left out and how to ask for it (`--engines interp,rv32emu`, or by exact name). To run such a suite
+beside the event's plan, ask for it with `--also NAME` (§4.3).
 
 **A suite passes alone but fails its minimum in a gated job.** Count the tests that skip inside a gated job. In PR #28
 the gate's own tests counted 137 there, not 139: three tests skip in a job (the enforced test, because `strace` does not

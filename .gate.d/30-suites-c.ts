@@ -2,7 +2,7 @@
 // wasi-libc's own test suite (CTK-018).
 
 import type { GateConfig, Suite } from '@go-go-golems/ctk-gate';
-import { ALL, at, C_CORE, LIBC_TEST, NODE, WASI_LIBC } from './lib.ts';
+import { ALL, at, C_CORE, LIBC_TEST, NODE, WASI_LIBC } from '#gate/lib.ts';
 
 const CORPORA = {
   'c-testsuite': {

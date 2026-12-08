@@ -123,6 +123,24 @@ export interface RequestSpec {
   /** how many requests' worth it stands for among equal ranks (default 1): an `integrate` of three parts is 3. Fair
    * queueing orders equal start tags by work / weight (Smith's rule: the least weighted completion time) */
   weight?: number;
+  /** the gate code the server that took it runs (code.ts gateCode of its copy): set by the server at submission, never
+   * by the client; absent under --here and on a server from before CTK-033 B4 */
+  serverCode?: string;
+  /** where the client planned it (CTK-033 B5): the tree is its hash; this is the commit, branch and worktree it came
+   * from, as the client says. Absent on a request from before */
+  source?: RequestSource;
+}
+
+/** a request's origin, as its client describes it */
+export interface RequestSource {
+  /** the HEAD commit, abbreviated */
+  head: string;
+  /** the tree has changes HEAD does not (the tree submitted is HEAD plus the worktree's changes) */
+  dirty: boolean;
+  /** the checked-out branch, or null (a detached HEAD) */
+  branch: string | null;
+  /** the worktree's absolute path on the client's machine */
+  worktree: string;
 }
 
 export interface Policy {
@@ -246,8 +264,11 @@ export interface Neighbours {
 
 /** how a job ended, as an executor reports it */
 export interface JobEnd {
-  /** done: it ran to its end. stopped: the scheduler asked (see Job.stopReason). infra: it could not run. lost: its host went away */
-  kind: 'done' | 'stopped' | 'infra' | 'lost';
+  /** done: it ran to its end. stopped: the scheduler asked (see Job.stopReason). infra: it could not run, for a reason
+   * of its host's (no tree, no node_modules): retried, and counted against the host. setup: it could not run, for a
+   * reason in its tree (a fetch of its suite failed): its items are `error` at once, no retry, and the host is not
+   * blamed (CTK-033 B2). lost: its host went away */
+  kind: 'done' | 'stopped' | 'infra' | 'setup' | 'lost';
   /** the items it has an outcome for (all of them when done; those finished before a stop) */
   results: Record<string, ItemEnd>;
   error?: string;
@@ -290,6 +311,12 @@ export interface RequestView {
   task: string;
   event: EventClass;
   tree: string;
+  /** the hash of the configuration it was planned with (RequestSpec.config) */
+  config?: string;
+  /** the gate code of the server that took it (RequestSpec.serverCode) */
+  serverCode?: string;
+  /** where it came from (RequestSpec.source) */
+  source?: RequestSource;
   state: 'active' | 'done' | 'superseded' | 'cancelled';
   /** pass: every required and recommended item passed. fail: one failed, timed out or flaked. incomplete: none
    * failed but some could not be run. null while active */
@@ -325,4 +352,11 @@ export interface LogLine {
   at: number;
   kind: string;
   text: string;
+}
+
+/** whose requests `status` lists (CTK-033 C8): a request matches when its requester is `requester` or it came from
+ * `worktree` (RequestSource); no filter: everyone's */
+export interface RequestFilter {
+  requester?: string;
+  worktree?: string;
 }

@@ -27,7 +27,7 @@ export default (g: GateConfig) => {
 
 - **Order.** Files load by `NN` compared as a number (`2-x` before `10-y`), a tie broken by the rest of the name.
   Shared and `.local` files form one sequence. A later file sees what earlier ones declared and may replace or remove
-  it.
+  it. That is all a number means (§1.1).
 - **Types.** The `import type` line is erased when Node strips the types, so it needs no installed package at run
   time (the toy repository of the user guide has none). To type-check the scripts, `@go-go-golems/ctk-gate` must
   resolve: in this repository it is a workspace, linked in `node_modules`, and `.gate.d/tsconfig.json` extends the
@@ -39,6 +39,48 @@ export default (g: GateConfig) => {
 - **Errors.** Every check below throws a `ConfigError` whose message starts with the file being loaded. The command
   prints it as one line, `gate: <file>: …`, and exits 2.
 
+### 1.1 How a configuration is composed
+
+A configuration is many small files, some shared (`.gate.d/`), some a worktree's own (a ticket's `gate/` folder,
+linked as `.local`). Three principles keep them composable; every change to the API keeps them (CTK-033
+design-doc/01 §6.0, which also says what was considered instead).
+
+1. **A file's number is only precedence between definitions of the same name.** A `replace` or `remove` sees what
+   earlier files declared, and of two the later wins: a ticket's `.local` file numbered above a shared one overrides it
+   that way. Nothing else depends on a number.
+2. **Shared code is imported by name**, never by a path relative to where a file happens to live. The repository's
+   root `package.json` declares a subpath import, and every script uses it:
+
+   ```json
+   "imports": { "#gate/*": "./.gate.d/*" }
+   ```
+
+   ```ts
+   import { ALL, at, NODE } from '#gate/lib.ts';   // in .gate.d/10-suites.ts and in ttmp/…/CTK-123/gate/45-mine.ts alike
+   ```
+
+   Node resolves `#gate/…` from the importing file's real path, and a `.local` link is loaded by its target's real
+   path, so the line works in a ticket's folder too (a relative `./lib.ts` there would look in the ticket's folder). The
+   mapping is the repository's, not the gate's; `#gate/` is the name this repository and these docs use. An import
+   that fails says what to do: a `.local` file's relative import names the folder it resolved in and suggests
+   `#gate/…`; a `#gate/…` import in a repository without the entry names the entry to add.
+3. **Adding to something never requires replacing it.** A suite joins an event with `g.join(event, row)` (§6), from a
+   file of any number: joins are collected while the files load and appended to the event's own rows after the last
+   file. `g.event.replace` is for changing an event itself.
+
+So a ticket's script needs no particular number unless it overrides a shared definition:
+
+```ts
+// ttmp/2026/12/08/CTK-123--…/gate/45-eh.ts, linked as .gate.d/45-eh.local.ts
+import type { GateConfig } from '@go-go-golems/ctk-gate';
+import { at, NODE } from '#gate/lib.ts';
+
+export default (g: GateConfig) => {
+  g.suite({ name: 'spec/eh', … });
+  g.join('test', { suites: ['spec/eh'], when: 'reached', strength: 'required', why: 'the EH spec suites (CTK-123)' });
+};
+```
+
 ### `GateConfig`
 
 | member | type | what it is |
@@ -47,6 +89,7 @@ export default (g: GateConfig) => {
 | `file` | `string` (read-only) | the name of the file being loaded |
 | `suite`, `host`, `campaign`, `timing`, `proposal`, `fetch` | `Declare<T>` | named declarations (§2) |
 | `event` | like `Declare<EventPolicy>`, keyed by event name | the event table (§6) |
+| `join(event, take)` | `void` | add a row to an event from a file of any number (§6) |
 | `inputRule(workspace, globs)` | `void` | what dependents read of a workspace (§8.1) |
 | `dataPins(provider)` | `void` | third-party data pins (§8.2) |
 | `onRequest(engines)` | `void` | engines whose suites run only when asked for (§8.3) |
@@ -110,9 +153,9 @@ A suite is one command the gate runs on a tree: its argv, how it reports, where 
 | `timeout` | `number` | yes | killed (its process group) after this long |
 | `workspaces` | `string[]` | yes | the workspaces (directories) whose code it runs: its inputs are these and what they depend on (inputs.ts) |
 | `inputs` | `InputDecl` |  | what it reads beyond its workspaces' defaults, checked by an enforced run (inputs.ts) |
-| `data` | `string[]` |  | paths under the host's third-party directory it reads: when one is missing the job fails before it starts |
-| `fetch` | `string[]` |  | data fetched in the tree before it runs, by name (`g.fetch`: a command of the repository, e.g. the spec suite's pinned archive); each name is also a data pin of its fingerprint |
-| `expect` | `Record<string, Expectation>` | yes | by runner key; a key with no record fails, and so does a passed count below `min` |
+| `data` | `string[]` |  | paths under the host's third-party directory it reads that must be there already: only a host that has them runs it, and with none the demand fails at submission |
+| `fetch` | `string[]` |  | data its job fetches before it runs, by name (`g.fetch`: a command of the repository, e.g. the spec suite's pinned archive), on whichever host runs the job: no host needs it beforehand; each name is also a data pin of its fingerprint |
+| `expect` | `Record<string, Expectation>` | yes | by runner key (a record's `key`, which the runner chooses: not a script's or a test's name); a key with no record fails, naming the keys the records have (`no record with key "tag" (expected at least 6 passed); the records have keys: eh`), and so does a passed count below `min` |
 | `failuresAllowed` | `string` |  | why the records' failures are allowed (a corpus has programs ctk-c refuses): then `min` is the gate |
 | `tiers` | `Tier[]` | yes |  |
 | `memoryHeavy` | `string` |  | why it uses much memory: gated admits no such job on a host while a timed run holds it (CTK-029 design §6.4) |
@@ -357,6 +400,29 @@ For each suite, the planner uses the **first** row whose patterns match it and w
 At plan time, the planner also refuses a plan that takes every default suite of an event with `mayTakeEverything:
 false`, and refuses `pr` and `integrate` when a `.local` file is loaded.
 
+### `g.join(event, take)`: a row added to an event
+
+```ts
+g.join('test', { suites: ['spec/eh'], when: 'reached', strength: 'required', why: 'the EH spec suites (CTK-123)' });
+```
+
+Adds one `Take` to an event without replacing the event, whichever file declares the event and whatever the joining
+file's number (§1.1). Joins are collected while the files load; after the last file each is appended to its event's
+own rows (as the last `g.event.replace` left them), in the order the joins were declared. Since the planner uses the
+first row that takes a suite, a join adds a suite where the event's own rows do not take it for the change, and never
+changes the strength they give it. `g.event.get` during loading returns the event's own rows, without joins.
+
+`plan` prints a joined row's reason with its file (`why: the EH spec suites (CTK-123) (g.join in 45-eh.local.ts)`, also
+in each demand's `why`); `config` counts joins per file (`45-eh.local.ts -> …: 1 suite, 1 join`), names them in its
+summary, and lists them in `--json` (`joins`). A changed file reaches the suites it declares, not those it joins (as a
+changed event table reaches none).
+
+**Checks:** at the call, an event the gate knows (`join tset: no event tset (test, checkpoint, …)`) and a row with the
+keys and values of a `Take` (`join test, its row: \`why\` is required`); after every script ran, an event some file
+declares (`45-eh.local.ts: join test: no file declares event test (events: checkpoint, pr)`, also when a later file
+removed it), patterns that name a suite (`join test: spec/eh names no suite`), and no `*` row in an event that may not
+take everything. Each error names the joining file.
+
 ### Example: the `test` event of this repository
 
 ```ts
@@ -519,10 +585,25 @@ declares; this repository's is `check/ticket-references` (`node tools/gate/refs.
 | `what` | `string` | yes |  |
 | `argv` | `string[]` | yes |  |
 | `timeout` | `number` |  | its timeout in minutes (default 10) |
+| `dir` | `string` |  | where its data is under the host's third-party directory, when that is not its name: what a submission looks for to say whether any host has the data yet (default: the name) |
 <!-- /fields:fetch -->
 
-A command of the repository, run in the tree's root before a job of a suite that names it in `fetch`. Its name is also
-a data pin of those suites' fingerprints.
+A command of the repository, run in the tree's root before every job of a suite that names it in `fetch`, on whichever
+host runs the job. Its name is also a data pin of those suites' fingerprints.
+
+**The contract a fetch keeps.** It may run before every job, on every host, and at the same time as itself (two jobs of
+one tree). It must exit 0 when its data is already in place and correct, and when it is not (a partial directory, a
+different version), fail with a message that says what to do, such as "remove X and fetch again", as
+`apps/wasm/src/spec/data.ts` does. A fetch that exits non-zero is the job's **setup** failure: the suite's items on
+that job are `error` with the message `fetch NAME failed on HOST (exit N): <its last error line>`, the job is not
+retried, and the host is not blamed (no drain). `npm run gate -- log ID` shows the fetch's output, at the top of the
+job's log. A fetch is the job's work, not something a
+host must have: a fetch a branch adds (in a `.local` script, say) makes its data on the first request, and the submission
+says so (`spec/eh: fetch eh-data (…) runs before its jobs, on each host that runs one: no host has its data yet`); it
+looks for the data under the host's third-party directory by the fetch's `dir`, or its name. This repository's `spec`
+fetch sets `dir` to `wasm-spectest-wazero-1.9.0`, read from `apps/wasm/src/spec/data.ts` (`.gate.d/02-data.ts`). Data
+that must already be on a host, because nothing in the repository can make it (the Game Boy ROMs), is a suite's `data`,
+not a `fetch`.
 
 ```ts
 g.fetch({ name: 'spec', what: "the WebAssembly spec suite's test data (apps/wasm/src/spec/data.ts)", argv: ['node', 'apps/wasm/src/spec/data.ts'] });
@@ -536,6 +617,8 @@ Once every file has loaded, `Builder.finish` checks what depends on all of them,
 - each campaign's, timing family's and proposal's `workspaces` exist;
 - each `inputRule`'s workspace exists;
 - each event pattern names at least one suite;
+- each `g.join` is to an event some file declares, and its patterns name suites; then the joins are appended to their
+  events' rows;
 - the server's hosts exist and have `ssh`, and its `sshHosts` are among its other hosts.
 
 These errors name the file that last declared the thing (`10-suites.ts: suite test/a: c is not a workspace (a, b)`).
@@ -546,7 +629,7 @@ These errors name the file that last declared the thing (`10-suites.ts: suite te
 
 | export | kind | what it is |
 |---|---|---|
-| `GateConfig`, `Declare`, `Config`, `ConfigFile`, `Origin` | types | the API above; the loaded configuration |
+| `GateConfig`, `Declare`, `Config`, `ConfigFile`, `Origin`, `Join` | types | the API above; the loaded configuration (`Config.joins`: the rows `g.join` added, each with its file) |
 | every type of `types.ts` | types | `Suite`, `Host`, `EventPolicy`, `Take`, `Campaign`, `Timing`, `Proposal`, `Fetch`, `ServerConfig`, `InputDecl`, `Expectation`, `Arch`, `Tool`, `Report`, `Tier`, `Event`, … |
 | `ConfigError` | class | what every check throws |
 | `itemsOf(items, count?)` | function | a family's items from a list or `{ prefix, count }` (`seed1` … `seedN`) |
@@ -560,3 +643,114 @@ These errors name the file that last declared the thing (`10-suites.ts: suite te
 | `Resolved` | type | a suite's inputs, resolved to globs from the root |
 
 A script imports only types from it. A program that wants a repository's configuration calls `loadConfig(findRoot())`.
+
+## 11. A suite of your own
+
+A branch that adds data or expectations adds a suite for them, from its ticket's folder: a script there, linked into
+`.gate.d/` for the life of the branch (user guide §9). Everything it needs is in the script below; the sections it
+cites have the details. This is the script `test/suite-of-your-own.test.ts` loads, from this page, into a copy of this
+repository's configuration, and plans.
+
+<!-- example:suite-of-your-own -->
+```ts
+// ttmp/2026/12/08/CTK-123--wasm-eh/gate/45-eh-spec.ts, linked as .gate.d/45-eh-spec.local.ts
+// The WebAssembly exception-handling spec suite this branch adds, on the native engine and the interpreter.
+import type { Arch, GateConfig, Suite } from '@go-go-golems/ctk-gate';
+import { ALL, at, NODE } from '#gate/lib.ts'; // .gate.d/lib.ts, by name: a relative path would resolve in this folder
+
+function eh(name: string, engine: string, flags: string[], arch: Arch[], jobs = 1): Suite {
+  return {
+    name: `spec/${name}`,
+    what: `the WebAssembly exception-handling spec suite on ${name}`,
+    engine,
+    cwd: 'apps/wasm',
+    argv: [...NODE, 'src/spec/main.ts', 'eh', ...flags, '--work', '{work}'],
+    list: [...NODE, 'src/spec/main.ts', 'eh', ...flags, '--list-items'],
+    report: 'records',
+    arch,
+    jobs,
+    minutes: 0.3,
+    timeout: 10,
+    workspaces: ['apps/wasm'],
+    // copied from spec/native whole: a shorter list fails the enforced run (`read outside its inputs: …`)
+    inputs: { own: ['package.json', 'src/**', 'p4/host/**'], tools: engine === 'native' ? ['node', 'cc'] : ['node'] },
+    fetch: ['eh-spec'],
+    // by the runner's record key: main.ts writes "key":"eh" for every script of the suite, so not tag, throw, …
+    expect: { eh: at(98) },
+    tiers: ALL,
+  };
+}
+
+export default (g: GateConfig) => {
+  // run before every job of the suites that name it, on whichever host runs the job: nothing to prepare on the hosts
+  g.fetch({ name: 'eh-spec', what: "the exception-handling spec suite's test data", argv: ['node', 'apps/wasm/src/spec/ehdata.ts'] });
+  g.suite(eh('native-eh', 'native', ['--native', '--jobs', '{jobs}'], ['x64', 'arm64'], 2));
+  g.suite(eh('interp-eh', 'interp', [], ['x64'])); // the interpreter's: only on request (--engines interp, --also)
+  // added to the events' rows, from a file of any number
+  const row = { suites: ['spec/native-eh'], when: 'reached', strength: 'required', why: 'the exception-handling spec suite (CTK-123)' } as const;
+  g.join('test', row);
+  g.join('checkpoint', row);
+};
+```
+<!-- /example:suite-of-your-own -->
+
+**Where it lives and how it loads.** The file is the ticket's, committed; `npm run gate -- link ttmp/…/CTK-123--wasm-eh`
+links its `gate/` files as `.gate.d/NN-name.local.EXT` (git-ignored), and every command's `config:` line lists the link.
+Its number does not matter here: it declares new names and joins events, which works from any number (§1.1). A number
+matters only for a `replace` of a definition from another file, which must load after that file. `pr` and `integrate`
+refuse `.local` files; to keep the suite, move the script into `.gate.d/` in the pull request (user guide §9).
+
+**Imports.** `#gate/lib.ts` is `.gate.d/lib.ts`, through the root `package.json`'s `"imports"` (§1.1). A relative
+`../../../…/.gate.d/lib.ts` would have to count the ticket's depth, and `./lib.ts` resolves in the ticket's folder; an
+import that fails there says so.
+
+**The fetch (§8.5).** `argv` runs in the tree's root, so the fetch script can be part of the branch. It runs before
+every job of a suite that names it, possibly on two jobs at once: it exits 0 when its data is in place, and otherwise
+makes it or fails with a message that says what to do. When it fails, the suite's items on that job are `error` with
+`fetch eh-spec failed on HOST (exit N): …`; nothing is retried and no host is blamed. A request that runs the suite
+before any host has the data says so, for the suites of the request that name the fetch: `spec/native-eh: fetch
+eh-spec (…) runs before its jobs, on each host that runs one: no host has its data yet`. To share evidence across
+trees, pin the data's version with `g.dataPins` (§8.2); without a pin the suite's fingerprint ends in `?`.
+
+**Inputs (§4).** Left out, `inputs` is all of each workspace in `workspaces` and what it depends on. A list must cover
+every file the runner reads: the enforced run fails the suite with `read outside its inputs: apps/wasm/p4/host/serial.ts
+(declare them in the suite's inputs in .gate.d/, …)` otherwise. Copy a working suite's `inputs` whole.
+
+**Expectations and records.** A runner appends one line per item to `GATED_RESULTS` (user guide §3.1); for one of
+this suite's scripts, in the form the spec runner writes (the numbers are illustrative):
+
+```json
+{"schema":"ctk-records/2","item":"eh/throw","key":"eh","outcome":"pass","ms":31,"passed":13,"failed":0,"skipped":0}
+```
+
+The gate sums the lines by `key` into records, and `expect` is keyed by that `key`, which the runner chooses (the spec
+runner uses the suite's word: `v1`, `v2`, `eh`). An expectation keyed by anything else names what there is: `spec/native-eh/tag
+on uu: no record with key "tag" (expected at least 6 passed); the records have keys: eh`.
+
+**Which events run it.** A suite runs only when an event's row takes it. `g.join('test', row)` adds a row after the
+event's own (§6): `spec/native-eh` then runs in `test` and `checkpoint` when the change reaches `apps/wasm`, with the
+row's `why` in the plan. To run a suite once without joining an event, or one that runs only on request, ask for it:
+`npm run gate -- test --also spec/interp-eh` (cli.md, `--also`). `pr` takes every suite the change reaches, so the
+suite needs no row there once it is in `.gate.d/`.
+
+**Check it before a request.** `config` lists what the file declares, and `plan` shows the joined row with its file.
+As printed for a copy of this repository's configuration with the script linked (CTK-033 diary, Step 13; abridged):
+
+```
+$ npm run gate -- config
+  …
+  45-eh-spec.local.ts -> ttmp/2026/12/08/CTK-123--wasm-eh/gate/45-eh-spec.ts (this worktree's own): 1 fetch, 2 suites, 2 joins
+  …
+  122 suites, … (2 rows joined: test spec/native-eh by 45-eh-spec.local.ts; checkpoint spec/native-eh by 45-eh-spec.local.ts)
+$ npm run gate -- plan test --changed apps/wasm/src/spec/main.ts
+  …
+    why: the exception-handling spec suite (CTK-123) (g.join in 45-eh-spec.local.ts)
+    required    spec/native-eh                          x64        1 item       18 s on 2  …
+    required    spec/native-eh                          arm64      1 item       18 s on 2  …
+$ npm run gate -- plan test --changed apps/wasm/src/spec/main.ts --also spec/interp-eh
+  …
+    why: asked for with --also
+    required    spec/interp-eh                          x64        1 item       18 s on 1  …
+```
+
+Then `npm run gate -- test` (with `--also spec/interp-eh` for the interpreter's run).

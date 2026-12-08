@@ -1,5 +1,8 @@
-// verdict.ts — a finished request judged as the gate judges a run (CTK-029 design §5, §6.2), by the client, with its
-// own tree's configuration's suites (.gate.d/): the tree the request ran.
+// verdict.ts — a finished request judged as the gate judges a run (CTK-029 design §5, §6.2), by the client, with the
+// suites the request was submitted with (each demand carries its suite as the submitting checkout's configuration
+// resolved it: DemandRecords.submitted), so a request is judged the same from any checkout, however its configuration
+// moved on (CTK-033 B3). `asConfigured` judges by the given suites instead (`wait --as-configured`: does an old request
+// meet a minimum raised since?); a request from before B3 carries no suites and is judged by the given ones.
 //
 // Per demand (a suite on an architecture), from its items' ctk-records/2 lines and its jobs' ends (the server's
 // `records`):
@@ -20,6 +23,9 @@ import type { DemandRecords } from './remote.ts';
 
 export interface DemandVerdict {
   d: DemandRecords;
+  /** the suite it was judged by (absent: a demand without one), and whose it is */
+  suite?: Suite;
+  by: 'submitted' | 'configured';
   ok: boolean;
   hosts: string[];
   records: GateRecord[];
@@ -51,12 +57,18 @@ const logOf = (j: DemandRecords['jobs'][number], roots: Record<string, string>):
   return `${j.host ?? '?'}:${root ? `${root.replace(/\/+$/, '')}/` : ''}${j.dir ?? `gated/jobs/${j.id}`}/log`;
 };
 
-export function judgeDemand(d: DemandRecords, suites: Suite[], roots: Record<string, string> = {}): DemandVerdict {
+export interface JudgeOptions {
+  /** judge by `suites` (this checkout's configuration), not by the suites the request was submitted with */
+  asConfigured?: boolean;
+}
+
+export function judgeDemand(d: DemandRecords, suites: Suite[], roots: Record<string, string> = {}, o: JudgeOptions = {}): DemandVerdict {
   const hosts = [...new Set(d.jobs.map(j => j.host).filter((h): h is string => !!h))];
   const where = hosts.join('+') || '?';
   const deferred = d.deferred ?? 0;
   const missing = Math.max(0, d.items - d.lines.length - deferred);
-  const suite = d.suite ? suites.find(s => s.name === d.suite) : undefined;
+  const by: DemandVerdict['by'] = d.submitted && !o.asConfigured ? 'submitted' : 'configured';
+  const suite = d.suite ? (by === 'submitted' ? d.submitted : suites.find(s => s.name === d.suite)) : undefined;
   const items = d.lines.map(asItem).filter((x): x is ItemRecord => !!x);
   const verdicts: Verdict[] = [];
   const name = d.suite ?? `${d.family}${d.variant ? ` ${d.variant}` : ''}`;
@@ -64,14 +76,14 @@ export function judgeDemand(d: DemandRecords, suites: Suite[], roots: Record<str
   if (!suite) {
     const bad = items.filter(i => i.outcome !== 'pass' && i.outcome !== 'skip');
     v(name, !bad.length && !missing, `${name} @${d.arch} on ${where}: ${items.length - bad.length} of ${d.items} items passed${bad.length ? `; ${bad.slice(0, 3).map(i => `${i.item} ${i.outcome}${i.error ? `: ${i.error.split('\n')[0]}` : ''}`).join(', ')}` : ''}${missing ? `; ${missing} not run` : ''}`);
-    return { d, ok: verdicts.every(x => x.ok), hosts, records: [], verdicts, missing, deferred };
+    return { d, by, ok: verdicts.every(x => x.ok), hosts, records: [], verdicts, missing, deferred };
   }
   // the jobs that ran to their end (not those stopped for more urgent work, lost, or unable to run)
-  const final = d.jobs.filter(j => j.exit !== undefined && !j.stopped && !j.infra);
+  const final = d.jobs.filter(j => j.exit !== undefined && !j.stopped && !j.infra && !j.setup);
   const exit = final.find(j => j.exit !== 0)?.exit ?? (final.length ? 0 : null);
   const coarse = items.length === 1 && items[0]!.key === 'suite' ? (d.lines[0]!['records'] as RunnerRecord[] | undefined) : undefined;
   const raw: RunnerRecord[] | null = coarse ?? (items.length ? sumItems(items) : null);
-  const ends = d.jobs.filter(j => j.infra).map(j => j.infra!);
+  const ends = d.jobs.filter(j => j.infra || j.setup).map(j => (j.setup ?? j.infra)!);
   const r: JobResult = {
     suite: suite.name,
     exit: exit ?? (raw ? 0 : null),
@@ -88,13 +100,14 @@ export function judgeDemand(d: DemandRecords, suites: Suite[], roots: Record<str
   verdicts.push(...(deferred ? j.verdicts.map(x => (x.ok || !/passed, expected at least|no record/.test(x.message) ? x : { ...x, ok: true, message: `${x.message} (${deferred} items deferred by the budget)` })) : j.verdicts));
   if (coarse && items[0]!.outcome !== 'pass' && !verdicts.some(x => !x.ok)) v(suite.name, false, `${suite.name} on ${where}: its job judged it a failure: ${items[0]!.error ?? ''}`);
   if (missing) v(suite.name, false, `${suite.name} @${d.arch} on ${where}: ${missing} of ${d.items} items not run${ends.length ? ` (${ends[0]})` : ''}`);
-  return { d, ok: verdicts.every(x => x.ok), hosts, records: j.records, verdicts, missing, deferred };
+  return { d, suite, by, ok: verdicts.every(x => x.ok), hosts, records: j.records, verdicts, missing, deferred };
 }
 
 /** every demand judged; the request passes when every demand that is not diagnostic does */
-export function judgeRequest(recs: DemandRecords[], suites: Suite[], roots: Record<string, string> = {}): { ok: boolean; demands: DemandVerdict[] } {
-  const demands = recs.map(d => judgeDemand(d, suites, roots));
-  return { ok: demands.every(x => x.ok || x.d.strength === 'diagnostic'), demands };
+export function judgeRequest(recs: DemandRecords[], suites: Suite[], roots: Record<string, string> = {}, o: JudgeOptions = {}): { ok: boolean; demands: DemandVerdict[]; by: 'submitted' | 'configured' | 'mixed' } {
+  const demands = recs.map(d => judgeDemand(d, suites, roots, o));
+  const bys = new Set(demands.filter(x => x.d.suite).map(x => x.by));
+  return { ok: demands.every(x => x.ok || x.d.strength === 'diagnostic'), demands, by: bys.size > 1 ? 'mixed' : bys.has('configured') ? 'configured' : 'submitted' };
 }
 
 /** one line per demand, as the gate prints a suite; failing verdicts' messages after it */

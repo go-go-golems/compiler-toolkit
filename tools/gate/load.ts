@@ -13,7 +13,10 @@
 //
 // Each file's default export is a function of a GateConfig (config.ts); it may be async. A file is imported by its
 // real path (a `.local` link's target), with its content's hash in the URL, so that its own relative imports resolve
-// where it lives and a changed file is loaded again in the same process.
+// where it lives and a changed file is loaded again in the same process. Shared code is imported by name, not by a
+// relative path: `import { ALL } from '#gate/lib.ts'`, a subpath import the repository's package.json declares
+// (`"imports": { "#gate/*": "./.gate.d/*" }`), which Node resolves from the importing file's real path, so the same
+// line works in .gate.d/ and in a ticket's folder (docs/config-api.md §1.1). A failed import says so.
 
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync, statSync, symlinkSync, unlinkSync } from 'node:fs';
@@ -96,7 +99,7 @@ export async function loadConfig(root: string, o: LoadOptions = {}): Promise<Con
     try {
       mod = (await import(`${pathToFileURL(f.path).href}?sha256=${f.sha256.slice(0, 16)}`)) as { default?: unknown };
     } catch (e) {
-      throw new ConfigError(`${CONFIG_DIR}/${f.name}: ${(e as Error).message.split('\n')[0]}`);
+      throw new ConfigError(`${CONFIG_DIR}/${f.name}: ${(e as Error).message.split('\n')[0]}${importHint(f, e as Error & { code?: string })}`);
     }
     if (typeof mod.default !== 'function') throw new ConfigError(`${CONFIG_DIR}/${f.name}: its default export is not a function of the configuration (export default (g: GateConfig) => { … })`);
     try {
@@ -114,6 +117,16 @@ export async function loadConfig(root: string, o: LoadOptions = {}): Promise<Con
   );
 }
 
+/** what to do about an import that failed: a `#` import the repository's package.json does not declare, or a `.local`
+ * file's relative import (it resolves from the file's own directory, the ticket's, not from .gate.d/) */
+function importHint(f: ConfigFile, e: Error & { code?: string }): string {
+  if (e.code === 'ERR_PACKAGE_IMPORT_NOT_DEFINED')
+    return ` (the repository's package.json declares no such subpath import: "imports": { "#gate/*": "./${CONFIG_DIR}/*" } lets every script import ${CONFIG_DIR}/'s shared code as #gate/NAME)`;
+  if (e.code === 'ERR_MODULE_NOT_FOUND' && f.local && !/Cannot find (module|package) '#/.test(e.message))
+    return ` (a linked file's relative imports resolve from its own directory, ${f.target ? `${dirname(f.target)}/` : 'where it lives'}, not from ${CONFIG_DIR}/: import ${CONFIG_DIR}/'s shared code by name, as '#gate/lib.ts')`;
+  return '';
+}
+
 // ------------------------------------------------------------------ link and unlink
 
 /** what `gate link` makes of a file: `NN-name.local.EXT` */
@@ -126,8 +139,9 @@ export function localName(file: string): string {
 }
 
 /** `gate link FILE…|DIR`: a `.local` symlink in .gate.d/ for each file (a directory: its gate/ files), relative, so the
- * worktree can move. A file must be inside the worktree; a name already taken is refused. */
-export function link(root: string, args: string[]): { name: string; target: string }[] {
+ * worktree can move. A file must be inside the worktree; a file linked already is reported (`already`) and left as it
+ * is, so linking a directory again links what is new in it (CTK-033 C10); a name taken by another file is refused. */
+export function link(root: string, args: string[]): { name: string; target: string; already?: true }[] {
   const files: string[] = [];
   for (const a of args) {
     const abs = resolve(a);
@@ -141,19 +155,28 @@ export function link(root: string, args: string[]): { name: string; target: stri
   }
   const real = realpathSync(root);
   const dir = join(root, CONFIG_DIR);
-  const made: { name: string; target: string }[] = [];
+  const made: { name: string; target: string; already?: true }[] = [];
   const plan = files.map(f => {
     const r = relative(real, realpathSync(f));
     if (r.startsWith('..') || isAbsolute(r)) throw new ConfigError(`${f}: outside the worktree (${root}): gate link takes files inside it, so that they are committed with the branch`);
     if (r.startsWith(`${CONFIG_DIR}/`)) throw new ConfigError(`${f}: already in ${CONFIG_DIR}/`);
     const name = localName(f);
-    if (existsSync(join(dir, name)) || lstatSync(join(dir, name), { throwIfNoEntry: false })) throw new ConfigError(`${CONFIG_DIR}/${name} exists already (gate unlink ${name} first)`);
-    return { name, target: relative(dir, join(real, r)), rel: r };
+    const there = lstatSync(join(dir, name), { throwIfNoEntry: false });
+    if (there) {
+      // the same file, linked before: nothing to do
+      const same = there.isSymbolicLink() && existsSync(join(dir, name)) && realpathSync(join(dir, name)) === realpathSync(f);
+      if (!same) throw new ConfigError(`${CONFIG_DIR}/${name} exists already${there.isSymbolicLink() ? `, linked to ${readlinkSync(join(dir, name))}` : ''} (gate unlink ${name} first)`);
+    }
+    return { name, target: relative(dir, join(real, r)), rel: r, already: !!there };
   });
   const names = plan.map(p => p.name);
   const dup = names.find((n, i) => names.indexOf(n) !== i);
   if (dup) throw new ConfigError(`two files would be linked as ${dup}`);
   for (const p of plan) {
+    if (p.already) {
+      made.push({ name: p.name, target: p.rel, already: true });
+      continue;
+    }
     symlinkSync(p.target, join(dir, p.name));
     made.push({ name: p.name, target: p.rel });
   }

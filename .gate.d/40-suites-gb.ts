@@ -1,7 +1,7 @@
 // 40-suites-gb.ts — apps/gb (CTK-022): checks beyond its npm test.
 
 import type { GateConfig, Suite } from '@go-go-golems/ctk-gate';
-import { ALL, at } from './lib.ts';
+import { ALL, at } from '#gate/lib.ts';
 
 /** apps/gb's checks beyond npm test: the interpreter against the SM83 specification, the P4's PIE renderer (its SIMD
  * operations emulated) against the reference renderer, and each game's code image placed by the C loader at three bases

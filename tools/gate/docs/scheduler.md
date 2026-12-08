@@ -98,7 +98,8 @@ Nothing below `pr` selects every suite (`mayTakeEverything: false`: the planner 
 | A host is lost | Its running jobs are queued again and wait for it. A request with a deadline gets an interim report: no verdict, what is known, what is owed. |
 | A host fails every job | After three infrastructure failures in a row it gets no jobs for two minutes, then one job as a probe, then four minutes, and so on. Failures on a paused host cost a job none of its attempts. |
 | A job fails on healthy hosts | Retried twice, then reported as `error`: the request is `incomplete`, never `pass`. |
-| No host has the data, or the architecture | `error` at submission, naming what is missing. |
+| A fetch of the job's suite fails (`setup`) | The tree's fault, not the host's: its items are `error` at once with the fetch's message (`fetch NAME failed on HOST (exit 1): …`), it is not retried, and the host's failure streak is untouched. The request is `incomplete`. |
+| No host has the data (`data`), or the architecture | `error` at submission, naming what is missing. A suite's `fetch` is no host need: its job makes the data. |
 | A job it runs after did not pass | `not-run`, naming the job. |
 | The scheduler restarts | Its state is JSON (`snapshot()` / `Scheduler.restore()`). Jobs that were running report to the new one. |
 
@@ -182,6 +183,7 @@ nothing; a pull request for a small change runs every suite.
 ```sh
 npm run gate -- server up             # copy tools/gate and deploy.json (the configuration's server and hosts) to uu and
                                       # bling; start the server on uu, which starts uu's executor and, over ssh, bling's
+                                      # (with a server running it copies nothing: gated/app is the code it runs)
 npm run gate -- hosts                 # each host: cores, what it may use now and why, load, jobs
 npm run gate -- test --base REV       # plan, upload the worktree, submit, wait, judge
 npm run gate -- pr --detach           # submit and return; then wait ID, explain ID, ledger ID, status, cancel ID
@@ -206,8 +208,9 @@ npm run gate -- dashboard             # watch it: a read-only page on uu's loopb
   `--list-items`), so jobs are per item: preemptible where the event says, and continued where they stopped.
 - **bling's capacity** follows its load: every 10 s its executor samples the load, and the server lets gated use what
   the user's other projects leave of bling's 4 cores.
-- **The verdict** is the client's, with the configuration's suites (the client submits the worktree it
-  runs in; `wait` or `status` from a checkout of another tree say so, since its expectations may differ): a suite's lines summed per key and
+- **The verdict** is the client's, by the suites the request was submitted with (each demand carries its suite, so
+  `wait` and `status` give the same verdict from any checkout; `wait --as-configured` judges by this checkout's): a
+  suite's lines summed per key and
   judged by the gate's `judge()`, so suites with known failures (the corpora, the ladder) pass on their per-key
   minimums and any other suite needs every item; an item with no outcome fails. A `pr` or `integrate` prints its
   ledger: every required item by outcome.
@@ -250,6 +253,7 @@ npm run gate -- dashboard             # watch it: a read-only page on uu's loopb
 | `src/remote.ts` | The server's driver: executors on hosts, listing, persistence, bling's capacity |
 | `src/hostd.ts` | A host's executor: one detached agent per job, its lines streamed |
 | `src/server.ts`, `src/client.ts` | A unix socket with JSON lines, and its command line |
+| `src/code.ts` | The gate's code as a hash: what a request records of the server that took it, and the check at submission |
 | `src/deploy.ts` | Where it runs: the configuration's server and hosts as `deploy.json`, the forwarded socket, uploads, `server up/down/attach` |
 | `src/here.ts` | `--here`: the scheduler and this machine's executor joined in-process, the worktree as the tree |
 | `src/cli.ts`, `src/verdict.ts` | `npm run gate -- EVENT`, `link`, `unlink`, `config`, and the verdict by the configuration's suites |

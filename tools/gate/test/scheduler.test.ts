@@ -233,6 +233,18 @@ test('supersede: a new request for the same task and event replaces the old one'
   const c = d.submit({ event: 'test', task: 'other', tree: 'T3', demands: [demand('one', 1, { inputs: 'c' })] });
   const e = d.submit({ event: 'test', task: 'another', tree: 'T4', demands: [demand('one', 1, { inputs: 'd' })] });
   assert.deepEqual([d.view(c).state, d.view(e).state], ['active', 'active']);
+  // the new request knows whom it superseded (the server's submit note names them, CTK-033 C2)
+  assert.deepEqual(d.sched.requests.get(b)!.supersedes, [a]);
+  assert.equal(d.sched.requests.get(e)!.supersedes, undefined);
+});
+
+test('supersede: false keeps the older request of the same task and event; both run to their ends (CTK-033 C2)', () => {
+  const d = new Driver([{ ...UU, cores: 4 }]);
+  const a = d.submit({ event: 'checkpoint', tree: 'T1', demands: [demand('one', 3, { inputs: 'a' })] });
+  const b = d.submit({ event: 'checkpoint', tree: 'T2', supersede: false, demands: [demand('one', 3, { inputs: 'b' })] });
+  assert.deepEqual([d.view(a).state, d.view(b).state], ['active', 'active']);
+  for (let k = 0; k < 10 && d.running().length; k++) d.end(d.running()[0]!);
+  assert.deepEqual([d.view(a).verdict, d.view(b).verdict], ['pass', 'pass']);
 });
 
 test('budget: recommended work is cut to fit, required work never', () => {
@@ -428,4 +440,55 @@ test('render: a verdict, what ran, and failures by cause, in a few lines however
     '  corpus/torture @x64: fail: i5, i10, i15, i20, and 96 more',
     '  spec/native @arm64: error (no arm64 host has data:nowhere): i1, i2, i3, i4, and 1 more',
   ]);
+});
+
+test('a setup end (a fetch of the tree failed) is the demand\'s error at once: no retry, no drain, the host stays well (CTK-033 B2)', () => {
+  const d = new Driver([{ ...UU, cores: 6 }]);
+  const a = d.submit({ demands: [demand('x', 1, { inputs: 'a', cores: 1 }), demand('y', 1, { inputs: 'a', cores: 1 }), demand('z', 1, { inputs: 'a', cores: 1 })] });
+  const jobs = d.running();
+  assert.equal(jobs.length, 3);
+  for (const j of jobs) d.end(j, {}, 'setup', `fetch x-data failed on uu (exit 1): Error: ENOTEMPTY`);
+  const kinds = d.sched.log.map(l => l.kind);
+  assert.ok(!kinds.includes('drain') && !kinds.includes('retry'), kinds.join(' '));
+  assert.equal(kinds.filter(k => k === 'setup').length, 3);
+  assert.deepEqual(d.view(a).failures.map(f => [f.outcome, f.note]), [0, 1, 2].map(() => ['error', 'fetch x-data failed on uu (exit 1): Error: ENOTEMPTY']));
+  assert.equal(d.view(a).verdict, 'incomplete');
+  const h = d.sched.hosts.get('uu')!;
+  assert.deepEqual([h.infraStreak, h.drainedUntil], [0, 0]);
+  // the host takes the next job at once
+  d.submit({ task: 'next', demands: [demand('w', 1, { inputs: 'b' })] });
+  assert.equal(d.running().length, 1);
+  // three infra ends, by contrast, drain it
+  for (const j of [...d.running()]) d.end(j, {}, 'infra', 'no tree');
+  for (let k = 0; k < 2; k++) for (const j of [...d.running()]) d.end(j, {}, 'infra', 'no tree');
+  assert.ok(d.sched.log.some(l => l.kind === 'drain'));
+});
+
+test('explain on an ended request points at status for its verdict and never prints the per-item fail (CTK-033 C3)', () => {
+  const d = new Driver();
+  const a = d.submit({ demands: [demand('known', 3)] });
+  d.end(d.running()[0]!, it => (it === 'i1' ? 'fail' : 'pass'));
+  assert.equal(d.view(a).verdict, 'fail');
+  const text = d.sched.explain(a, d.now);
+  assert.deepEqual(text, [`${a} ended (done); its verdict: npm run gate -- status ${a}`, 'items: 2 passed, 1 did not pass (known failures included: status judges them by their suites)']);
+  assert.ok(!text.some(l => /\bfail\b/.test(l)));
+});
+
+test('explain on a request whose jobs all run says nothing is blocked and names wait (CTK-033 C7)', () => {
+  const d = new Driver();
+  const a = d.submit({ demands: [demand('one', 2)] });
+  assert.equal(d.running().length, 1);
+  const text = d.sched.explain(a, d.now);
+  assert.equal(text.at(-1), `nothing blocked: its jobs are running; npm run gate -- wait ${a}`);
+  assert.match(text[0]!, /running on /);
+});
+
+test('a job waiting for cores names the cores kept for test work, and says when the jobs holding them have run past their estimates (CTK-033 C9)', () => {
+  const d = new Driver([UU]);
+  d.submit({ requester: 'x', demands: [demand('a', 10, { cores: 8 })] }); // a checkpoint: 8 of uu's 12, about 20 s
+  d.submit({ requester: 'y', tree: 'Y', demands: [demand('wide', 10, { cores: 4 })] }); // 4, and 2 kept for test work
+  assert.deepEqual(d.running().map(j => j.family), ['a']);
+  assert.match(d.queued()[0]!.blocked!, /^waiting for 4 cores on uu \(and 2 kept for test work\), free in about 20 s$/);
+  d.tick(60_000); // a runs on, 40 s past its estimate
+  assert.equal(d.queued()[0]!.blocked, 'waiting for 4 cores on uu (and 2 kept for test work); the jobs holding them have run past their estimates');
 });

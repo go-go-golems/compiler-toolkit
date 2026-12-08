@@ -1,5 +1,6 @@
 // lib.ts — what several of this repository's gate scripts share. Not a numbered script, so the gate does not load it as
-// one (load.ts): the scripts import it.
+// one (load.ts): the scripts import it by name, `import { … } from '#gate/lib.ts'` (the root package.json maps #gate/*
+// to .gate.d/*), so the same line works in a ticket's script linked as .local (tools/gate/docs/config-api.md §1.1).
 
 import type { Arch, Expectation, Tier, Tool } from '@go-go-golems/ctk-gate';
 

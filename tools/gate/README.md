@@ -13,6 +13,12 @@ The gate knows nothing about the repository it tests. A repository describes its
 campaigns, data) in numbered scripts in **`.gate.d/`** at its root, and the gate loads them. `test/selfcontained.test.ts`
 checks that the gate's code imports nothing outside its package.
 
+**How a configuration is composed** ([`docs/config-api.md` §1.1](docs/config-api.md#11-how-a-configuration-is-composed)):
+a file's number is only precedence between definitions of the same name; shared code is imported by name
+(`import { … } from '#gate/lib.ts'`, a subpath import of the repository's `package.json`), never by a relative path;
+and adding to something never requires replacing it (`g.join('test', row)` adds a suite to an event from a file of any
+number).
+
 ## Quick start
 
 From anywhere in this repository (`-s` silences npm's own lines):
@@ -86,7 +92,7 @@ The design and its history are CTK-029's: `ttmp/2026/12/07/CTK-029--*/design-doc
 | `50-campaigns.ts` | Csmith as a campaign, the timed run, two proposed families |
 | `60-inputs.ts` | what dependents read of apps/c and apps/wasm; the on-request engines |
 | `90-events.ts` | the event table |
-| `lib.ts` | constants the scripts share (not loaded) |
+| `lib.ts` | constants the scripts share (not loaded), imported as `#gate/lib.ts` (the root `package.json`'s `imports`) |
 
 `.gate.d/tsconfig.json` type-checks them against the gate's types (`test/config.test.ts` runs it).
 

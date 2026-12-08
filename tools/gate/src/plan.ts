@@ -11,6 +11,8 @@
 //   --engines a,b    also the suites on these slow engines (interp, rv32emu): native only by default
 //   --suites p,q     only these suites of the plan (names, prefixes up to a slash, or globs); a suite named exactly
 //                    is taken even when it runs only on request (a slow engine's, an opt-in one)
+//   --also p,q       these suites too, by exact name, required, beside what the event takes (filters nothing; whether
+//                    or not they run on request or a row takes them); refused at pr and integrate (CTK-033 C4)
 //   --parts r,s      integrate: the parts' trees (their merge commits or branch heads)
 //   --campaigned r,s integrate: the parts that ran their Csmith campaign on their final tree
 //   --seeds N        a campaign's items (Csmith's seeds; default: the table's)
@@ -78,6 +80,9 @@ export interface PlanOptions {
   /** only these suites (names, prefixes up to a slash, or globs; a family's name matches too); one named exactly
    * (no `*`) is taken even when it runs only on request */
   suites?: string[];
+  /** these suites too (exact names), required, beside what the event takes: nothing is filtered, and they are taken
+   * whether or not they run on request and whether or not a row takes them. Refused at pr and integrate */
+  also?: string[];
   parts?: PartPlan[];
   seeds?: number;
   arch?: Arch;
@@ -113,6 +118,9 @@ export function plan(o: PlanOptions): Plan {
   const local = cat.config.files.filter(f => f.local);
   if ((o.event === 'pr' || o.event === 'integrate') && local.length)
     throw new Error(`${o.event}: the configuration loads ${local.map(f => `${CONFIG_DIR}/${f.name}`).join(', ')}, a worktree's own; a pull request's gate is the tracked configuration (npm run gate -- unlink, or move the file into ${CONFIG_DIR}/ as a regular numbered file)`);
+  const also = o.also ?? [];
+  if (also.length && (o.event === 'pr' || o.event === 'integrate')) throw new Error(`--also: ${o.event}'s plan is the tracked event table; a suite main should run at ${o.event} joins it (g.join('${o.event}', row) in .gate.d/), and a suite of your own runs with test --also or checkpoint --also`);
+  for (const n of also) if (!cat.ofSuite(n)) throw new Error(`--also ${n}: no such suite (an exact name: npm run gate -- config --json lists them)`);
   const engines = o.engines ?? [];
   const only = o.suites ?? [];
   // `--suites` keeps what it matches; a suite named exactly is asked for, as `--engines` asks for an engine's
@@ -126,6 +134,8 @@ export function plan(o: PlanOptions): Plan {
   const own = (f: Family) => reachOf(c.affected, f.inputs).own;
   const reached = (f: Family) => reachOf(c.affected, f.inputs).reached || configured(f);
   const holds = { own, reached, rest: (f: Family) => !reached(f) };
+  // a row g.join added names its file in the reason it gives (config.joins holds the same row objects)
+  const joinedBy = new Map((o.table ? [] : (cat.config.joins ?? [])).map(j => [j.take, j.file]));
   const picks: Choice[] = [];
   const onRequest: string[] = [];
   const askFor = { engines: new Set<string>(), named: new Set<string>() };
@@ -144,18 +154,29 @@ export function plan(o: PlanOptions): Plan {
       }
       continue;
     }
-    picks.push({ family: f, strength: take.strength, why: take.why });
+    const by = joinedBy.get(take);
+    picks.push({ family: f, strength: take.strength, why: by ? `${take.why} (g.join in ${by})` : take.why });
   }
   // a type-check is redundant where the workspace's tests run: they type-check first
   const tested = new Set(picks.filter(x => x.family.name.startsWith('test/')).flatMap(x => x.family.workspaces));
   const chosen = picks.filter(x => !(x.family.name.startsWith('typecheck/') && x.family.workspaces.every(w => tested.has(w))));
-  if (!p.mayTakeEverything) {
+  // an event that may not take every suite: neither its table (checked here, before --suites narrows it) nor its final
+  // selection with --also's additions (checked below) may select them all
+  const everything = (xs: Choice[]): boolean => {
     const all = defaultFamilies(cat);
-    const taken = new Set(chosen.map(x => x.family));
-    if (all.length && all.every(f => taken.has(f))) throw new Error(`policy: ${o.event} selects every suite, which only pr and above may (.gate.d/, the event table)`);
-  }
+    const taken = new Set(xs.map(x => x.family));
+    return !p.mayTakeEverything && all.length > 0 && all.every(f => taken.has(f));
+  };
+  if (everything(chosen)) throw new Error(`policy: ${o.event} selects every suite, which only pr and above may (.gate.d/, the event table)`);
   const notes: string[] = [];
   const selected = only.length ? chosen.filter(x => kept(x.family)) : chosen;
+  // --also: added after the selection, so --suites never filters them out
+  for (const n of also) {
+    const f = cat.ofSuite(n)!;
+    if (selected.some(x => x.family === f)) notes.push(`--also ${n}: ${o.event} takes it already`);
+    else selected.push({ family: f, strength: 'required', why: 'asked for with --also' });
+  }
+  if (also.length && everything(selected)) throw new Error(`policy: ${o.event} with --also selects every suite, which only pr and above may: ask for fewer, or send pr`);
   for (const n of named) if (cat.ofSuite(n) && !selected.some(x => x.family.suite?.name === n)) notes.push(`${n}: named in --suites, but ${o.event} does not take it for this change (the event table)`);
   const requester = o.requester ?? 'agent';
   const task = o.task ?? o.event;
@@ -235,6 +256,8 @@ export interface TreePlanOptions {
   engines?: string[];
   /** only these suites; one named exactly is taken even when it runs only on request (PlanOptions.suites) */
   suites?: string[];
+  /** these suites too (PlanOptions.also) */
+  also?: string[];
   parts?: string[];
   campaigned?: string[];
   seeds?: number;
@@ -271,6 +294,7 @@ export function planTree(o: TreePlanOptions): Plan & { base: string } {
       task: o.task ?? o.head ?? 'worktree',
       ...(o.engines ? { engines: o.engines } : {}),
       ...(o.suites?.length ? { suites: o.suites } : {}),
+      ...(o.also?.length ? { also: o.also } : {}),
       parts,
       ...(o.seeds ? { seeds: o.seeds } : {}),
       ...(o.arch ? { arch: o.arch } : {}),
@@ -337,6 +361,7 @@ export async function main(argv: string[]): Promise<number> {
     else if (a === '--changed') o.changed = list(v());
     else if (a === '--engines') o.engines = list(v());
     else if (a === '--suites') o.suites = list(v());
+    else if (a === '--also') o.also = list(v());
     else if (a === '--parts') o.parts = list(v());
     else if (a === '--campaigned') o.campaigned = list(v());
     else if (a === '--seeds') o.seeds = Number(v());

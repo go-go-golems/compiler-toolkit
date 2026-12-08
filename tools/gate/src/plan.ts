@@ -9,6 +9,8 @@
 //   --head REV       plan for this commit instead of the worktree (its uncommitted and untracked files included)
 //   --changed f,g    the changed files instead of git's
 //   --engines a,b    also the suites on these slow engines (interp, rv32emu): native only by default
+//   --suites p,q     only these suites of the plan (names, prefixes up to a slash, or globs); a suite named exactly
+//                    is taken even when it runs only on request (a slow engine's, an opt-in one)
 //   --parts r,s      integrate: the parts' trees (their merge commits or branch heads)
 //   --campaigned r,s integrate: the parts that ran their Csmith campaign on their final tree
 //   --seeds N        a campaign's items (Csmith's seeds; default: the table's)
@@ -73,6 +75,9 @@ export interface PlanOptions {
   requester?: string;
   task?: string;
   engines?: string[];
+  /** only these suites (names, prefixes up to a slash, or globs; a family's name matches too); one named exactly
+   * (no `*`) is taken even when it runs only on request */
+  suites?: string[];
   parts?: PartPlan[];
   seeds?: number;
   arch?: Arch;
@@ -106,6 +111,10 @@ export function plan(o: PlanOptions): Plan {
   if ((o.event === 'pr' || o.event === 'integrate') && local.length)
     throw new Error(`${o.event}: the configuration loads ${local.map(f => `${CONFIG_DIR}/${f.name}`).join(', ')}, a worktree's own; a pull request's gate is the tracked configuration (npm run gate -- unlink, or move the file into ${CONFIG_DIR}/ as a regular numbered file)`);
   const engines = o.engines ?? [];
+  const only = o.suites ?? [];
+  // `--suites` keeps what it matches; a suite named exactly is asked for, as `--engines` asks for an engine's
+  const named = new Set(only.filter(x => !x.includes('*')));
+  const kept = (f: Family) => !only.length || only.some(pat => matches(f.suite?.name ?? f.name, pat) || matches(f.name, pat));
   const c = o.change;
   // a family a changed .gate.d/ file declared, or one a `.local` file of this worktree touched, is reached: its
   // definition is not main's
@@ -122,8 +131,8 @@ export function plan(o: PlanOptions): Plan {
     if (p.tier && !s.tiers.includes(p.tier)) continue;
     const take = p.take.find(t => t.suites.some(pat => matches(s.name, pat)) && holds[t.when](f));
     if (!take) continue;
-    if (f.onRequest && !(f.engine && engines.includes(f.engine))) {
-      onRequest.push(s.name);
+    if (f.onRequest && !(f.engine && engines.includes(f.engine)) && !named.has(s.name)) {
+      if (kept(f)) onRequest.push(s.name);
       continue;
     }
     picks.push({ family: f, strength: take.strength, why: take.why });
@@ -136,11 +145,14 @@ export function plan(o: PlanOptions): Plan {
     const taken = new Set(chosen.map(x => x.family));
     if (all.length && all.every(f => taken.has(f))) throw new Error(`policy: ${o.event} selects every suite, which only pr and above may (.gate.d/, the event table)`);
   }
+  const notes: string[] = [];
+  const selected = only.length ? chosen.filter(x => kept(x.family)) : chosen;
+  for (const n of named) if (cat.ofSuite(n) && !selected.some(x => x.family.suite?.name === n)) notes.push(`${n}: named in --suites, but ${o.event} does not take it for this change (the event table)`);
   const requester = o.requester ?? 'agent';
   const task = o.task ?? o.event;
   const demands: Demand[] = [];
   const fromParts = new Map<number, string[]>();
-  for (const x of chosen)
+  for (const x of selected)
     for (const arch of x.family.archs) {
       const inputs = o.inputs(x.family, arch);
       // a fingerprint that misses a part (`?`) says nothing about another tree
@@ -148,12 +160,11 @@ export function plan(o: PlanOptions): Plan {
       if (o.event === 'integrate' && same.length) fromParts.set(demands.length, same);
       demands.push(cat.demand(x.family, arch, { inputs, strength: x.strength, ...(p.preemptible ? { preemptible: true } : {}), ...(p.maxItems ? { maxItems: p.maxItems } : {}) }));
     }
-  const notes: string[] = [];
   if (p.timing) {
     const timings = cat.timings();
     if (timings.length !== 1) throw new Error(`${o.event}: a timed run needs one timing family (g.timing), and the configuration has ${timings.length}`);
     const f = timings[0]!;
-    demands.push(cat.demand(f, o.arch ?? 'x64', { inputs: o.inputs(f, o.arch ?? 'x64') }));
+    if (kept(f)) demands.push(cat.demand(f, o.arch ?? 'x64', { inputs: o.inputs(f, o.arch ?? 'x64') }));
   }
   const requests: RequestSpec[] = [];
   if (demands.length || p.campaigns !== 'all') {
@@ -170,7 +181,7 @@ export function plan(o: PlanOptions): Plan {
     const want = p.campaigns === 'all' || ((p.campaigns === 'once' || (p.campaigns === 'unless-parts' && !partsRan)) && hit);
     if (p.campaigns === 'unless-parts' && partsRan && hit) notes.push(`${f.name}: none extra, every part ran its campaign on its final tree`);
     if ((p.campaigns === 'once' || p.campaigns === 'unless-parts') && !hit) notes.push(`${f.name}: not needed, the change does not reach it (${f.workspaces.join(', ')})`);
-    if (!want) continue;
+    if (!want || !kept(f)) continue;
     const decl = f.campaign!;
     const n = o.seeds ?? p.campaignItems;
     requests.push({
@@ -181,7 +192,7 @@ export function plan(o: PlanOptions): Plan {
       demands: f.archs.map(arch => cat.demand(f, arch, { inputs: o.inputs(f, arch), items: itemsOf(decl.items, n), preemptible: true, ...(decl.maxItems ? { maxItems: decl.maxItems } : {}) })),
     });
   }
-  return { event: o.event, tree: o.tree, change: c, picks: chosen, requests, onRequest, fromParts, notes };
+  return { event: o.event, tree: o.tree, change: c, picks: selected, requests, onRequest, fromParts, notes };
 }
 
 // ------------------------------------------------------------------ the repository
@@ -210,6 +221,8 @@ export interface TreePlanOptions {
   head?: string;
   changed?: string[];
   engines?: string[];
+  /** only these suites; one named exactly is taken even when it runs only on request (PlanOptions.suites) */
+  suites?: string[];
   parts?: string[];
   campaigned?: string[];
   seeds?: number;
@@ -245,6 +258,7 @@ export function planTree(o: TreePlanOptions): Plan & { base: string } {
       requester: o.requester ?? process.env.USER ?? 'agent',
       task: o.task ?? o.head ?? 'worktree',
       ...(o.engines ? { engines: o.engines } : {}),
+      ...(o.suites?.length ? { suites: o.suites } : {}),
       parts,
       ...(o.seeds ? { seeds: o.seeds } : {}),
       ...(o.arch ? { arch: o.arch } : {}),
@@ -305,6 +319,7 @@ export async function main(argv: string[]): Promise<number> {
     else if (a === '--head') o.head = v();
     else if (a === '--changed') o.changed = list(v());
     else if (a === '--engines') o.engines = list(v());
+    else if (a === '--suites') o.suites = list(v());
     else if (a === '--parts') o.parts = list(v());
     else if (a === '--campaigned') o.campaigned = list(v());
     else if (a === '--seeds') o.seeds = Number(v());

@@ -188,6 +188,25 @@ test('toy: test --here runs the plan in-process, in the worktree, through vendor
   assert.match(bad.stdout, /test\/b/);
 });
 
+test('toy: a suite that runs only on request runs when --suites names it exactly (plan, test --here)', { timeout: 240_000 }, () => {
+  const repo = toy('opt-in');
+  writeFileSync(join(repo, '.gate.d/50-b-on-request.mjs'), "export default g => { g.suite.replace('test/b', s => ({ ...s, optIn: true })); };\n");
+  // the client: the planner takes it before the selection filters the plan, and it runs
+  const r = gate(repo, ['test', '--here', '--base', 'main', '--suites', 'test/b']);
+  assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
+  assert.match(r.stderr, /required +test\/b/);
+  assert.match(r.stdout, /^PASS .*: 3 items, 3 run/m);
+  // `plan` takes the same option
+  const planned = (args: string[]) => {
+    const p = gate(repo, ['plan', 'test', '--base', 'main', '--changed', 'b/src/answer.txt', '--json', ...args]);
+    assert.equal(p.status, 0, p.stderr);
+    return (JSON.parse(p.stdout) as RequestSpec[]).flatMap(q => q.demands.map(d => d.suite));
+  };
+  assert.deepEqual(planned([]), []);
+  assert.deepEqual(planned(['--suites', 'test/*']), []);
+  assert.deepEqual(planned(['--suites', 'test/b']), ['test/b']);
+});
+
 test('toy: link and unlink a ticket\'s script; .local changes what runs and the fingerprints, pr refuses it', () => {
   const repo = toy('link');
   mkdirSync(join(repo, 'ticket/gate'), { recursive: true });

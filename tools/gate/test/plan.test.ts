@@ -61,6 +61,22 @@ test('slow engines only with --engines', () => {
   assert.ok(slow(planFor('sweep', EVERYTHING, { engines: ['rv32emu'] })).some(x => x.family.name === 'spec/rv32-emu'));
 });
 
+test('--suites: a suite on request named exactly is taken; a prefix or a glob only filters', () => {
+  const c = changeFor(['apps/c/src/x.ts']);
+  const torture = (suites: string[], event: Event = 'checkpoint') => suitesOf(planFor(event, c, { suites })).filter(n => n.startsWith('corpus/torture/'));
+  // the reviewer's case (PR #28): the interpreter's torture run, by its name, at pr and at checkpoint
+  for (const event of ['pr', 'checkpoint'] as const) assert.deepEqual(suitesOf(planFor(event, c, { suites: ['corpus/torture/interp'] })), ['corpus/torture/interp'], event);
+  assert.deepEqual(torture(['corpus/torture']), ['corpus/torture/native']);
+  assert.deepEqual(torture(['corpus/torture/*']), ['corpus/torture/native']);
+  assert.deepEqual(torture(['corpus/torture/interp', 'corpus/torture/rv32emu']), ['corpus/torture/interp', 'corpus/torture/rv32emu']);
+  // a name the event's table does not take stays out, and the plan says why
+  const t = planFor('test', c, { suites: ['corpus/torture/interp'] });
+  assert.deepEqual(suitesOf(t), []);
+  assert.ok(t.notes.some(n => n.includes('corpus/torture/interp: named in --suites, but test does not take it')), t.notes.join('\n'));
+  // what --suites filters out is not counted as left out for its engine
+  assert.deepEqual(planFor('checkpoint', c, { suites: ['corpus/torture'] }).onRequest.sort(), ['corpus/torture/interp', 'corpus/torture/rv32emu']);
+});
+
 test('Csmith once, at pr, on the final tree; none extra at integrate when every part ran its campaign', () => {
   const c = changeFor(['apps/c/src/x.ts']);
   const campaigns = (p: ReturnType<typeof plan>) => p.requests.filter(r => r.demands.some(d => d.family === 'csmith'));

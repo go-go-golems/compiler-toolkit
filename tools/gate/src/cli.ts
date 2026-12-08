@@ -9,7 +9,8 @@
 //
 //   npm run gate -- test|checkpoint|pr|integrate|sweep|campaign [options]
 //     --base REV --changed f,g --engines a,b --parts r,s --campaigned r,s --seeds N    as for `plan`
-//     --suites p,q     only these suites of the plan (names, prefixes up to a slash, or globs)
+//     --suites p,q     only these suites of the plan (names, prefixes up to a slash, or globs); one named exactly
+//                      runs even when it is on request only (a slow engine's): the planner takes it (plan.ts)
 //     --here [--host NAME]  run it on this machine, in-process (the same scheduler and executor; a host without ssh)
 //     --detach         submit, print the request ids, return; `wait` picks them up
 //     --dry-run        print the plan and where the tree would go, and stop
@@ -33,7 +34,6 @@ import { basename, join, resolve } from 'node:path';
 import { isGit, treeInfo } from '../cache.ts';
 import type { Config } from '../config.ts';
 import { CONFIG_DIR, describeConfig, findRoot, link, loadConfig, unlink } from '../load.ts';
-import { matches } from '../select.ts';
 import { EVENTS } from '../types.ts';
 import type { Event, Suite } from '../types.ts';
 import { catalogueOf, toolIn } from './catalogue.ts';
@@ -202,7 +202,6 @@ async function submitEvent(config: Config, event: Event, argv: string[]): Promis
   const args = dash >= 0 ? argv.slice(0, dash) : argv;
   const repo = config.root;
   const o: TreePlanOptions = { event, config };
-  let only: string[] = [];
   let detach = false;
   let dry = false;
   let here = false;
@@ -226,7 +225,7 @@ async function submitEvent(config: Config, event: Event, argv: string[]): Promis
     else if (a === '--arch') o.arch = v() as Arch;
     else if (a === '--requester') o.requester = v();
     else if (a === '--task') o.task = v();
-    else if (a === '--suites') only = list(v());
+    else if (a === '--suites') o.suites = list(v());
     else if (a === '--detach') detach = true;
     else if (a === '--dry-run') dry = true;
     else if (a === '--here') here = true;
@@ -248,7 +247,7 @@ async function submitEvent(config: Config, event: Event, argv: string[]): Promis
       o.toolchains = await h.client.toolchains();
       o.env = { [h.host.arch]: [h.host.env] };
       log(`here: ${h.host.name}, ${h.host.cores.length} cores; ${h.enforced ? 'every job enforced (strace)' : 'no strace here: jobs run in the worktree, not enforced'}`);
-      return await submitPlanned(event, o, { c: h.client, info, tree, only, detach: false, dry, json, label, out, extra, here: h.host.arch });
+      return await submitPlanned(event, o, { c: h.client, info, tree, detach: false, dry, json, label, out, extra, here: h.host.arch });
     } finally {
       await h.close();
     }
@@ -259,7 +258,7 @@ async function submitEvent(config: Config, event: Event, argv: string[]): Promis
   const c = fwd ? await connect(fwd.path) : null;
   try {
     if (c) o.toolchains = await c.toolchains();
-    return await submitPlanned(event, o, { c, d, info, tree, only, detach, dry, json, label, out, extra });
+    return await submitPlanned(event, o, { c, d, info, tree, detach, dry, json, label, out, extra });
   } finally {
     c?.close();
     fwd?.close();
@@ -269,9 +268,9 @@ async function submitEvent(config: Config, event: Event, argv: string[]): Promis
 async function submitPlanned(
   event: Event,
   o: TreePlanOptions,
-  a: { c: Client | null; d?: Deployment; info: ReturnType<typeof treeInfo>; tree: string; only: string[]; detach: boolean; dry: boolean; json: string | undefined; label: string | undefined; out: string | undefined; extra: string[]; here?: Arch },
+  a: { c: Client | null; d?: Deployment; info: ReturnType<typeof treeInfo>; tree: string; detach: boolean; dry: boolean; json: string | undefined; label: string | undefined; out: string | undefined; extra: string[]; here?: Arch },
 ): Promise<number> {
-  const { c, d, info, tree, only, detach, dry, json, label, extra } = a;
+  const { c, d, info, tree, detach, dry, json, label, extra } = a;
   const config = o.config;
   const pl = planTree(o);
   const notes: string[] = [...pl.notes];
@@ -286,7 +285,6 @@ async function submitPlanned(
     const argv = timing!.timing!.argv.flatMap(x => (x === '{args}' ? extra : [x.replaceAll('{label}', label).replaceAll('{commit}', commit)]));
     requests = requests.map(r => ({ ...r, task: `timing/${label}`, demands: r.demands.map(dm => (dm.family === timing!.name ? { ...dm, params: { argv: JSON.stringify(argv), label, commit } } : dm)) }));
   }
-  if (only.length) requests = requests.map(r => ({ ...r, demands: r.demands.filter(dm => only.some(p => matches(dm.suite ?? dm.family, p) || matches(dm.family, p))) }));
   // what gated cannot run: a campaign without a runner (Csmith's is still CTK-011's ticket script)
   for (const r of requests) for (const dm of r.demands) if (!dm.suite && !dm.params?.['argv']) notes.push(`${dm.family}: no runner in the configuration (g.campaign's argv), not submitted`);
   requests = requests.map(r => ({ ...r, demands: r.demands.filter(dm => dm.suite || dm.params?.['argv']) })).filter(r => r.demands.length);

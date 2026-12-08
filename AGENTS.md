@@ -52,11 +52,12 @@ several targets, and freezing one target's output blocks improvements for all of
 - **Reported, not gated:** speed and size, measured with the app's documented protocol and recorded in the diary. A
   slowdown is a finding to explain.
 - **Where:** every test request goes through **gated**, one scheduler on uu for every agent and the user
-  ([`tools/gated`](tools/gated)). `npm run gate -- EVENT` plans what the event needs of your worktree, uploads it,
-  submits it and waits for the verdict; uu (x86-64) and bling (AArch64) run the jobs. The expected counts are in
-  `tools/gate/suites.ts`. Timed runs are `tools/bench/uu.sh LABEL …` (a `timing` request: uu's reserved CPU, the rest
+  ([`tools/gate`](tools/gate)). `npm run gate -- EVENT` plans what the event needs of your worktree, uploads it,
+  submits it and waits for the verdict; uu (x86-64) and bling (AArch64) run the jobs. What the gate checks (suites,
+  their expected counts, hosts, the event table) is the repository's configuration, the numbered scripts in
+  [`.gate.d/`](.gate.d) (`npm run gate -- config` lists them). Timed runs are `tools/bench/uu.sh LABEL …` (a `timing` request: uu's reserved CPU, the rest
   of uu kept quiet), never on the laptop. `tools/uu/README.md` is uu's protocol.
-- **How much to run** is policy in code, the planner's table [`tools/gate/events.ts`](tools/gate/events.ts) (`npm run
+- **How much to run** is policy in code, the planner's table [`.gate.d/90-events.ts`](.gate.d/90-events.ts) (`npm run
   gate -- plan EVENT` prints what an event would run, nothing runs). Ask for the event, not for suites:
   - **agents:** `npm run gate -- test --base <the commit your branch started from>` while working, and `npm run
     gate -- checkpoint --base …` at a milestone. Nothing else: neither selects every suite, however far a change
@@ -69,7 +70,14 @@ several targets, and freezing one target's output blocks improvements for all of
     default" (the user, 2026-12-07);
   - a request outlives its client: `--detach` returns at once, `npm run gate -- wait ID` gets the verdict later,
     `explain ID` says why it waits, `hosts` what uu and bling are doing;
-  - the old in-process driver is `npm run gate -- --local quick|affected|full …`, until it is deleted.
+  - without the server (CI, or the laptop): `npm run gate -- EVENT --here` runs the same plan on this machine,
+    in-process, through the same scheduler and executor.
+- **Your ticket's own gate configuration:** a suite your branch adds, a minimum it changes, an engine it is working on
+  goes into a numbered script in your ticket (`ttmp/…/<ticket>/gate/45-name.ts`, committed with the ticket), linked for
+  your worktree with `npm run gate -- link ttmp/…/<ticket>/gate`. The link (`.gate.d/45-name.local.ts`) is git-ignored,
+  so merging brings the file but never the link; every command prints the loaded files first, `.local` ones marked.
+  `npm run gate -- pr` refuses a configuration with a `.local` file: before the pull request, move what main needs into
+  `.gate.d/` as a regular numbered file and `npm run gate -- unlink`. The gate's README, "Configuring a repository".
 - **Which outputs changed** is a diagnostic, never a requirement.
 
 ## Refactors: the end result is gated, not each step

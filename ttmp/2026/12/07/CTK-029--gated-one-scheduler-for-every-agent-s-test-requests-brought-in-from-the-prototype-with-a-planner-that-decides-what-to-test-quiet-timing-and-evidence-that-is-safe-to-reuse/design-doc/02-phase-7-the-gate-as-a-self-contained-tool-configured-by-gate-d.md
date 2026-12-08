@@ -208,8 +208,47 @@ The server runs jobs in a copy of the tree on uu and bling, and a git-ignored sy
 - **The import scan** (§6).
 - **The gate's own scenarios and unit tests,** unchanged in what they check.
 
-## 9. Open questions
+## 9. Decisions (were open questions)
 
-1. **The package's name and place:** keep `tools/gate`, or `packages/gate`, since it becomes a reusable package?
-2. **Should `link` also take a single file from anywhere,** or only from the worktree's `ttmp/`? Proposed: any file inside the worktree; refuse files outside it.
-3. **Is a `.local` file allowed to remove a required suite** (`g.suite.remove`) at `pr`? Proposed: at `test` and `checkpoint` yes; at `pr` the planner refuses a configuration with any `.local` file, so a PR's gate is always main's configuration plus the branch's tracked changes.
+1. **The package's name and place:** it stays at `tools/gate`; `tools/gated` merged into it as one workspace,
+   `@go-go-golems/ctk-gate` (decided 2026-12-08, the coordinator's brief).
+2. **What `link` takes:** any file inside the worktree (a directory: its `gate/` files); a file outside it is refused,
+   and so is a name already in `.gate.d/`.
+3. **`.local` files at `pr` and `integrate`:** the planner refuses a configuration that loads any `.local` file, so a
+   pull request's gate is always the tracked configuration (main's plus the branch's committed `.gate.d/` changes). At
+   `test` and `checkpoint` a `.local` file may change or remove anything.
+
+## 10. As built (CTK-029 phase 7, log/06)
+
+What was built differs from §1-§8 where the work showed a better way; each difference and why:
+
+- **The server never runs configuration code** (§5 had the server load the configuration from the sent files). The
+  client loads `.gate.d/`, and each demand carries what its job needs, resolved: `run: {tool, suite, inputs, fetch}`
+  (the suite's definition, its declared inputs as globs, the commands that fetch its data, and where the gate is in the
+  tree). The executor starts that tree's `<tool>/agent.ts --job`; job.ts runs from the job file; the server lists items
+  with the sent suite definitions. The request carries the configuration's identity (`config: {hash, files: [{name,
+  local, sha256}]}`), which the server logs. Why: the server is shared by every worktree, so a worktree's script
+  (`.local` or a branch's change) must never run there, and the result is the same: the executors run what the client
+  planned, never their copy's `.gate.d/`. Hosts and the server's own settings reach uu and bling as `deploy.json`,
+  written by `server up` from the client's configuration.
+- **Fingerprints** (`ctk-inputs/4`): the declared files, the suite's definition, the harness (`HARNESS_FILES` relative
+  to where the gate is in the tree), plus two lines the caller adds: the jobs' environment on the hosts of the
+  architecture, and the hash of the `.local` files when there are any. The configuration as a whole is not in every
+  fingerprint (§5 said it would be): a suite's definition is, and a tracked `.gate.d/` change reaches the suites it
+  declared through selection (each family knows the files that declared or touched it; a non-numbered helper such as
+  `lib.ts` reaches everything). Putting the whole configuration in every fingerprint would make a change to one
+  suite's minimum rerun every suite, with no change to any job's work.
+- **The event table's rules** are the tool's, not this repository's: config.ts no longer refuses `mayTakeEverything`
+  for `test`, `checkpoint` and `timing` by name (a two-suite repository's `test` may take both); this repository's
+  `90-events.ts` sets it false for them, and the planner refuses a plan that takes every suite without it.
+- **A local run** is `npm run gate -- EVENT --here`: the planner, `Remote` (the server's scheduler driver) and
+  `Hostd` (the executor) joined in-process, the worktree as the tree (no upload), the state in a temporary directory.
+  The toy repository's test covers it; the in-process socket server keeps its own test (server.test.ts).
+- **Layout of this repository's `.gate.d/`:** `01-hosts.ts`, `02-data.ts` (pins, the spec fetch, `ttmp/` inert),
+  `10-suites-packages.ts`, `20-suites-wasm.ts`, `30-suites-c.ts`, `35-suites-bench.ts`, `36-suites-realworld.ts`,
+  `40-suites-gb.ts`, `50-campaigns.ts`, `60-inputs.ts`, `90-events.ts`, the helper `lib.ts`, and a `tsconfig.json`
+  that type-checks them against the package's types.
+- **Same plans:** every family and all 133 plans (the nine PR cases of 2026-12-07 and phase 6's ten single files, × 7
+  events) equal the snapshot taken before the move, except tools/gated's families (merged), the npm workspace list
+  without tools/gated, and tools/gate's and check/ticket-references' inputs and definitions (picked in the same places
+  with the same strength). `tools/gate/test/same-plans.test.ts`.

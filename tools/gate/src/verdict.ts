@@ -1,5 +1,5 @@
 // verdict.ts — a finished request judged as the gate judges a run (CTK-029 design §5, §6.2), by the client, with its
-// own tree's tools/gate/suites.ts: the tree the request ran.
+// own tree's configuration's suites (.gate.d/): the tree the request ran.
 //
 // Per demand (a suite on an architecture), from its items' ctk-records/2 lines and its jobs' ends (the server's
 // `records`):

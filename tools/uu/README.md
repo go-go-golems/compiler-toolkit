@@ -3,8 +3,8 @@
 `uu.local` (an AMD Ryzen 9 3950X: 16 cores, 32 threads, 62 GiB, Ubuntu 22.04) runs this repository's gates, corpora,
 fuzzing campaigns and timed benchmark runs. It is shared by several agents at once, so it has a protocol: everything
 runs in user space under `~/ctk-uu/`, throughput work stays off the CPUs reserved for timing, and timed runs take one
-lock. These scripts are that protocol, with [`tools/gated`](../gated), the scheduler every test request and timed run
-goes through (its server runs here, under `~/ctk-uu/gated/`), and [`tools/bench`](../bench)'s `uu.sh` (timed benchmark
+lock. These scripts are that protocol, with [`tools/gate`](../gate)'s gated, the scheduler every test request and timed
+run goes through (its server runs here, under `~/ctk-uu/gated/`), and [`tools/bench`](../bench)'s `uu.sh` (timed benchmark
 runs, submitted to gated).
 
 | Script | Where | What it does |
@@ -15,7 +15,7 @@ runs, submitted to gated).
 
 ```sh
 tools/uu/setup.sh                                  # once, and after changing it
-npm run gate -- test                               # a test request of this worktree, through gated (tools/gated)
+npm run gate -- test                               # a test request of this worktree, through gated (tools/gate)
 npm run gate -- hosts                              # what uu and bling are doing
 tools/bench/uu.sh LABEL [bench options…]           # a timed benchmark run (tools/bench): a `timing` request
 ```
@@ -29,10 +29,10 @@ owner installed; node is `setup.sh`'s, in `~/ctk-uu/opt`. Well-known tools may b
 | Path | What it is |
 |---|---|
 | `~/ctk-uu/env` | sourced by every command (the gate's and `tools/bench/uu.sh`'s): `PATH` with `~/ctk-uu/bin`, `CTK_THIRD_PARTY`, `CLANG=clang-18`, `RUST_LLD`, the CPU pinning below, `CTK_NO_TIMING_WAIT=1`. It must stay safe to source under `set -e` |
-| `~/ctk-uu/gated/` | gated: its code (`app/`), socket, log and state, the trees clients uploaded (`trees/`), each job's directory (`jobs/`); `tools/gated/src/deploy.ts` says what is where |
+| `~/ctk-uu/gated/` | gated: its code and `deploy.json` (`app/`: the configuration's server and hosts, written by `server up`), socket, log and state, the trees clients uploaded (`trees/`), each job's directory (`jobs/`); `tools/gate/src/deploy.ts` says what is where |
 | `~/ctk-uu/NAME/` | a copy of a worktree for a timed run by the old `tools/bench/uu.sh NAME LABEL` (before gated); no longer made |
-| `~/ctk-uu/gate-<run>/` | a gate run: its copy, work and temporary files while it runs, then its logs and records (removed after 3 days) |
-| `~/ctk-uu/gate-cache/`, `gate-locks/`, `gate-agents/` | the gate's results by input and node_modules by lockfile, its two slots, its running agents |
+| `~/ctk-uu/gate-<run>/`, `gate-locks/` | the old in-process driver's runs and slots (removed in CTK-029 phase 7); nothing writes them now, and they may be deleted |
+| `~/ctk-uu/gate-cache/`, `gate-agents/` | node_modules by lockfile (a job's tree copies it), the running jobs' agents (reap.ts); the old driver's result cache in `gate-cache/results/` is no longer read |
 | `~/ctk-uu/_third_party/` | `$CTK_THIRD_PARTY`: corpora, downloaded archives and their extractions, native builds of the pinned real-world releases, the spec test data |
 | `~/ctk-uu/results/` | timed runs' results and state files, by convention |
 | `~/ctk-uu/tools/` | built helpers (`calib`) |
@@ -58,9 +58,9 @@ owner installed; node is `setup.sh`'s, in `~/ctk-uu/opt`. Well-known tools may b
 1. It takes the lock `~/ctk-uu/.timing.lock` (flock) for the whole run, so timed runs never overlap. CTK-011's
    `19-uu-timed.sh` takes the same lock. Timed runs go through gated (`tools/bench/uu.sh` submits a `timing`
    request), whose `timing` resource is the queue and the lock's real holder; while a timed run holds it, the rest of
-   uu keeps to `quietCores` (`tools/gate/hosts.ts`; 12, gated's whole share of uu: CTK-029's
+   uu keeps to `quietCores` (`.gate.d/01-hosts.ts`; 12, gated's whole share of uu: CTK-029's
    `scripts/02-quiet-calibration.sh` measured no effect of 4 or 12 cores of gate work on the reserved CPU) and no
-   memory-heavy job (`suites.ts` `memoryHeavy`) starts. The flock stays as the guard against a timed run started
+   memory-heavy job (a suite's `memoryHeavy`, in `.gate.d/`) starts. The flock stays as the guard against a timed run started
    outside gated, and timed.sh says when one holds it.
 2. It re-pins every process of this user that is not a timed one to the throughput CPUs, before the run and every 5 s
    during it: jobs started without the env file move away too.
@@ -77,8 +77,8 @@ record the clock and the interference of each round itself; `tools/bench` does.
 
 ## Gates
 
-The gates run through [`tools/gate`](../gate) (`npm run gate -- full`): its README says what runs where, how a run
-works, and what each suite must count; `tools/gate/suites.ts` holds the counts. The corpora (c-testsuite,
+The gates run through [`tools/gate`](../gate) (`npm run gate -- EVENT`, submitted to gated): its README says what
+runs where and how a request runs; the repository's [`.gate.d/`](../../.gate.d) holds the suites and their counts. The corpora (c-testsuite,
 `gcc.c-torture/execute`) and the real-world projects' archives are read from `$CTK_THIRD_PARTY`,
 `~/ctk-uu/_third_party`.
 

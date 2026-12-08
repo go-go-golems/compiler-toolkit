@@ -9,15 +9,16 @@ families of items, evidence is kept per item, and a request says how urgent it i
 **Here, and tested:**
 
 - `src/scheduler.ts`: the scheduler core. A state machine with no clock and no processes of its own.
-- `src/catalogue.ts`: the check families, generated from `tools/gate/suites.ts` (CTK-029 design §6.1).
+- `src/catalogue.ts`: the check families, generated from the repository's configuration (`.gate.d/`: suites,
+  campaigns, the timing family, proposals; CTK-029 design §6.1 and design-doc/02).
 - `sim/`: a simulated cluster with a virtual clock, a model of this repository's hosts and items on that catalogue,
   and 26 scenarios.
 - `src/local.ts`, `src/server.ts`, `src/client.ts`: the same core with a real clock, real processes on one machine,
   and a socket so that a request outlives the client that submitted it.
-- `src/plan.ts`: the planner (CTK-029 design §5). An event and a change become demands, by the policy table in
-  `tools/gate/events.ts`: `npm run gate -- plan EVENT [--base REV]` prints them for the worktree, with no server.
+- `src/plan.ts`: the planner (CTK-029 design §5). An event and a change become demands, by the configuration's event
+  table (this repository's `.gate.d/90-events.ts`): `npm run gate -- plan EVENT [--base REV]` prints them for the worktree, with no server.
 - **The service (CTK-029 phase 4)**: the server on uu (`src/server.ts` with `src/remote.ts`), one executor per host
-  (`src/hostd.ts`) running one `tools/gate/agent.ts --job` per job (`tools/gate/job.ts`), and `npm run gate --
+  (`src/hostd.ts`) running one `<gate>/agent.ts --job` per job (`job.ts`) in the tree, and `npm run gate --
   EVENT` as its client (`src/cli.ts`, judging with `src/verdict.ts`). "Running it on uu and bling" below.
 - **Quiet timing (phase 5)**: while a timed job holds `timing` on a host, other work there keeps to `quietCores` and
   memory-heavy jobs wait (scenario `quiet-timing`); `tools/bench/uu.sh` submits `timing` requests.
@@ -30,7 +31,7 @@ families of items, evidence is kept per item, and a request says how urgent it i
 - **Some families have no runner**: Csmith (CTK-011's ticket script), the corpus build of `build-once`, the P4 board.
   The client reports them and does not submit them.
 - **The simulation's items** come from model listers (a workspace's test files, 240 spec scripts, as many items as
-  `suites.ts` expects to pass); the real ones are listed on uu before a request is submitted. `vv` is an imagined
+  the configuration's suites expect to pass); the real ones are listed on uu before a request is submitted. `vv` is an imagined
   second x86-64 machine.
 - **"Today" is an approximation.** See "The comparison with today's gate".
 
@@ -50,18 +51,18 @@ Node 22.18 or later runs the TypeScript directly. There are no runtime dependenc
 ## What to test: the planner
 
 `npm run gate -- plan EVENT` prints what an event requires of the worktree (`--head REV` for a commit, `--base REV`
-for what it is measured against, `--json` for the requests). The table is `tools/gate/events.ts`:
+for what it is measured against, `--json` for the requests). The table is the configuration's (`g.event`; this repository's `.gate.d/90-events.ts`):
 
 | Event | Sent by | What it runs | Csmith |
 |---|---|---|---|
 | `test` | an agent, while iterating | type-checks of what the change reaches; tests of the workspaces it changed; spec natively and the benchmarks' checksums when the change reaches them | no |
 | `checkpoint` | an agent, at a milestone | `test`, the tests of every workspace the change reaches, SQLite, Lua, zstd and Doom natively, the corpora of a changed front end | no |
-| `pr` | the coordinator or the user | every suite the change reaches, required; the rest recommended within 30 minutes | 440 seeds, once, when apps/c is reached |
+| `pr` | the coordinator or the user | every suite the change reaches, required; the rest recommended within 30 minutes | 440 seeds, once, when apps/c is reached (each declared campaign whose workspaces the change reaches) |
 | `integrate` | the coordinator, on a combined branch | as `pr`; it names the demands whose inputs are equal on a part's tree | as `pr`, none if every part ran its campaign |
 | `timing` | an agent or the coordinator | `bench/timed` on the reserved CPUs | no |
 | `sweep`, `campaign` | a schedule, or the user | what the change reaches, on the engines asked for, in pieces; a Csmith campaign | `campaign` is one |
 
-Nothing below `pr` selects every suite (the planner refuses a table that would); the slow engines only with
+Nothing below `pr` selects every suite (`mayTakeEverything: false`: the planner refuses a plan that would); the slow engines only with
 `--engines`; a `pr`'s ledger (`Scheduler.ledger`) lists every required item, and one without an outcome is `error` or
 `not-run`, never a pass.
 
@@ -123,7 +124,7 @@ spec/rt-native @arm64, 240 items: queued 5.0 min, rank 1: bling unreachable
 ## The scenarios
 
 `npm run report` writes each one's story, expectations, request table, host use and timeline to `out/SCENARIOS.md`.
-The 28 scenarios' expectations all hold on the catalogue generated from `suites.ts`.
+The 28 scenarios' expectations all hold on the catalogue generated from this repository's `.gate.d/`.
 
 | Scenario | What it shows |
 |---|---|
@@ -167,7 +168,7 @@ Read these numbers as directions, not measurements:
 - When more jobs' worth of cores is asked of a host than it has, the simulation slows each job by the load **at its
   start**. Real slowdown changes as neighbours come and go.
 - Both policies get the same demand lists. Today's `affected` selects by workspace and would ask for more.
-- Durations are the declared minutes of `suites.ts` with a 3% deterministic jitter.
+- Durations are the suites' declared minutes with a 3% deterministic jitter.
 
 What does not depend on those approximations: a third run waits for a slot; two runs on different trees share
 nothing; a pull request for a small change runs every suite.
@@ -175,24 +176,24 @@ nothing; a pull request for a small change runs every suite.
 ## Running it on uu and bling
 
 ```sh
-npm run gate -- server up             # copy tools/gate and tools/gated to uu and bling; start the server on uu,
-                                      # which starts uu's executor and, over ssh, bling's
+npm run gate -- server up             # copy tools/gate and deploy.json (the configuration's server and hosts) to uu and
+                                      # bling; start the server on uu, which starts uu's executor and, over ssh, bling's
 npm run gate -- hosts                 # each host: cores, what it may use now and why, load, jobs
 npm run gate -- test --base REV       # plan, upload the worktree, submit, wait, judge
 npm run gate -- pr --detach           # submit and return; then wait ID, explain ID, ledger ID, status, cancel ID
 npm run gate -- server down           # stop it (it saves its state)
 ```
 
-- **The server** (`src/server.ts --state DIR --hosts uu,bling --here uu`) is a user process under `~/ctk-uu/gated/`
+- **The server** (`src/server.ts --state DIR --deploy deploy.json`; `g.server` in `.gate.d/01-hosts.ts`) is a user process under `~/ctk-uu/gated/`
   (no systemd, no sudo); clients reach its unix socket through `ssh -L` (`src/deploy.ts`; `CTK_GATED_SOCKET=PATH` for
   a socket on this machine). Its state is the scheduler's `snapshot()`, written after every change (at most once a
   second), and each job's item lines in a file of their own; a restarted server resumes from them, and its
   executors report the jobs that ran on meanwhile.
 - **An executor** (`src/hostd.ts`) per host speaks JSON lines to the server: uu's is the server's child, bling's the
-  server's ssh child (`--ssh-hosts bling`: uu's key `~/.ssh/id_ed25519_gated`, which bling accepts only from uu's
+  server's ssh child (the server's `sshHosts`: uu's key `~/.ssh/id_ed25519_gated`, which bling accepts only from uu's
   address and with `restrict`; the executor needs only stdin and stdout). A host the server cannot reach joins with
   `npm run gate -- server attach HOST` from a machine that reaches both. It starts each job as `node
-  TREE/tools/gate/agent.ts --job DIR`, detached (setsid), in a directory of its own, follows the job's results file
+  TREE/<gate>/agent.ts --job DIR` (the demand's `run.tool`: where the gate is in the tree), detached (setsid), in a directory of its own, follows the job's results file
   and streams each item's line as it is written. A preemption is SIGTERM to the job's process group; reap.ts cleans
   up after an agent killed outright. A host whose executor is gone takes no new jobs; 45 s later it is lost and its
   jobs' remaining items wait for it (or another host).
@@ -200,7 +201,7 @@ npm run gate -- server down           # stop it (it saves its state)
   `--list-items`), so jobs are per item: preemptible where the event says, and continued where they stopped.
 - **bling's capacity** follows its load: every 10 s its executor samples the load, and the server lets gated use what
   the user's other projects leave of bling's 4 cores.
-- **The verdict** is the client's, with the tree's own `tools/gate/suites.ts` (the client submits the worktree it
+- **The verdict** is the client's, with the configuration's suites (the client submits the worktree it
   runs in; `wait` or `status` from a checkout of another tree say so, since its expectations may differ): a suite's lines summed per key and
   judged by the gate's `judge()`, so suites with known failures (the corpora, the ladder) pass on their per-key
   minimums and any other suite needs every item; an item with no outcome fails. A `pr` or `integrate` prints its
@@ -211,14 +212,15 @@ npm run gate -- server down           # stop it (it saves its state)
 ## Evidence across trees
 
 - **What is the same work:** a demand's key is its family, variant, architecture, parameters and the fingerprint of
-  its suite's declared inputs on the request's tree (`tools/gate/inputs.ts fingerprint`): the git ids of the files it
-  reads, the workspace list for npm's suites, the data's pins, the toolchain versions it declares, its definition in
-  `suites.ts` (argv, lister, environment; not its expectations) and the harness every job runs through (`HARNESS_FILES`:
-  the tools/gate code a job imports, its node:test reporter, `hosts.ts`). A fingerprint with an unknown part ends in `?` and is keyed by tree.
+  its suite's declared inputs on the request's tree (`inputs.ts fingerprint`): the git ids of the files it
+  reads, the workspace list for npm's suites, the data's pins, the toolchain versions it declares, its definition as the
+  configuration resolved it (argv, lister, environment; not its expectations), the harness every job runs through
+  (`HARNESS_FILES`: the gate's job code where the gate is in the tree, its node:test reporter), the hosts' job
+  environment and the worktree's `.local` files. A fingerprint with an unknown part ends in `?` and is keyed by tree.
 - **Toolchains:** each executor's hello carries the versions its jobs run with; the client asks the server for them
   (`toolchains`: per architecture, when every host of it is connected and they agree) before it plans.
-- **Enforced:** the server sends `enforce` with every suite's job; `tools/gate/job.ts` runs it in a copy of its
-  declared inputs under strace. Only an end that says it ran enforced, with nothing read outside, makes its items count
+- **Enforced:** the server sends `enforce` with every suite's job; `job.ts` runs it in a copy of its
+  declared inputs (resolved by the client, in the job file) under strace. Only an end that says it ran enforced, with nothing read outside, makes its items count
   (`remote.ts vet`): a read outside fails every item of the job, naming the files; lines of a job without such an end
   (an agent killed outright, a host lost) are dropped and the items run again. A timed run's command is not a suite and
   runs in its tree.
@@ -236,16 +238,17 @@ npm run gate -- server down           # stop it (it saves its state)
 | `src/scheduler.ts` | The core: `submit`, `schedule`, `jobEnded`, `hostLost`, `hostBack`, `addHost`, `nextWake`, `view`, `explain`, `snapshot`, `restore`, `prune` |
 | `src/render.ts` | A report as bounded text |
 | `src/plan.ts`, `src/inputs.ts` | The planner (`npm run gate -- plan`), and the fingerprint of a family's inputs on a tree |
-| `../gate/events.ts` | The planner's policy table: what each event tests |
 | `src/local.ts` | A real clock and real processes on this machine |
 | `src/remote.ts` | The server's driver: executors on hosts, listing, persistence, bling's capacity |
 | `src/hostd.ts` | A host's executor: one detached agent per job, its lines streamed |
 | `src/server.ts`, `src/client.ts` | A unix socket with JSON lines, and its command line |
-| `src/deploy.ts` | Where it runs: hosts from `tools/gate/hosts.ts`, the forwarded socket, uploads, `server up/down/attach` |
-| `src/cli.ts`, `src/verdict.ts` | `npm run gate -- EVENT`, and its verdict by `suites.ts` |
-| `../gate/job.ts` | One job on a host (`agent.ts --job DIR`, `--list`) |
+| `src/deploy.ts` | Where it runs: the configuration's server and hosts as `deploy.json`, the forwarded socket, uploads, `server up/down/attach` |
+| `src/here.ts` | `--here`: the scheduler and this machine's executor joined in-process, the worktree as the tree |
+| `src/cli.ts`, `src/verdict.ts` | `npm run gate -- EVENT`, `link`, `unlink`, `config`, and the verdict by the configuration's suites |
+| `job.ts` | One job on a host (`agent.ts --job DIR`, `--list`), from its job file |
+| `config.ts`, `load.ts` | The configuration's API and checks; loading `.gate.d/`, `link`, `unlink` |
 | `sim/sim.ts` | The simulated cluster: virtual clock, job behaviour, faults |
-| `src/catalogue.ts`, `src/items.ts` | The families, generated from `tools/gate/suites.ts`; where runners' item listers go |
+| `src/catalogue.ts` | The families, generated from the configuration |
 | `sim/model.ts` | The catalogue with the scenarios' items, this repository's hosts, trees and kinds of feature work |
 | `sim/scenarios/` | The scenarios, by theme |
 | `sim/report.ts`, `sim/run.ts` | Tables, timelines, numbers; the runner |
@@ -256,4 +259,4 @@ npm run gate -- server down           # stop it (it saves its state)
 1. **Results of jobs that ended while their host was lost** are run again (the executor's 30 s grace, then the
    server's 45 s): harvesting them when the executor comes back needs the scheduler to take late results.
 2. **Build once** across the per-engine corpus suites: a build job whose output the engine jobs read.
-3. **The old driver** (`npm run gate -- --local`) is deleted once gated has been in use for a while.
+3. ~~The old driver~~: deleted in CTK-029 phase 7; a local run is `--here`.

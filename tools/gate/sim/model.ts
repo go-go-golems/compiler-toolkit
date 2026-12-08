@@ -1,17 +1,17 @@
 // model.ts — the compiler-toolkit repository as the scenarios see it: its hosts, its check families with their cost,
 // what each family's result depends on, and a few kinds of feature work with the checks an agent would ask for.
 //
-// The families are the catalogue's (src/catalogue.ts), generated from tools/gate/suites.ts: their cores, minutes,
+// The families are the catalogue's (src/catalogue.ts), generated from this repository's .gate.d/: their cores, minutes,
 // architectures, data and workspaces are the suites'. What the model adds is items, through the catalogue's item
 // listers, because a scenario is about items and today's runners report whole suites (design §6.2):
 //
 //   - test/<ws>: the workspace's test files, from a snapshot of the repository (test-files.json, written by CTK-029's
 //     scripts/03-sim-test-files.ts: gated's tests do not read every workspace's test directory);
 //   - spec/*: 240 scripts (a model: the spec data is not in the repository);
-//   - a suite with records: as many items as suites.ts expects to pass (corpus programs, ladder runs, bench cells);
+//   - a suite with records: as many items as the suite expects to pass (corpus programs, ladder runs, bench cells);
 //   - anything else (a type-check, apps/gb's checks): one item.
 //
-// A tree is a version of each workspace (a unit) that differs from main. The hosts are tools/gate/hosts.ts's, with the
+// A tree is a version of each workspace (a unit) that differs from main. The hosts are .gate.d/01-hosts.ts's, with the
 // data every suite of their architecture needs; `vv` is an imagined second x86-64 machine.
 
 import { readFileSync } from 'node:fs';

@@ -1150,6 +1150,7 @@ export class Scheduler {
       ...(r.spec.serverCode ? { serverCode: r.spec.serverCode } : {}),
       ...(r.spec.source ? { source: r.spec.source } : {}),
       ...(r.spec.selection ? { selection: r.spec.selection } : {}),
+      ...(r.spec.submission ? { submission: r.spec.submission } : {}),
       state: r.state,
       ...(by ? { supersededBy: by } : {}),
       verdict: r.verdict,

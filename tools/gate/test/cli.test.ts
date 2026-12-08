@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { allowedOf, ledgerLines, logLines, logOptions, serverArgs } from '../src/cli.ts';
 import { render } from '../src/render.ts';
-import type { LedgerLine, RequestView } from '../src/types.ts';
+import type { LedgerLine, RequestSpec, RequestView } from '../src/types.ts';
 import type { Suite } from '../types.ts';
 import type { DemandVerdict } from '../src/verdict.ts';
 
@@ -220,6 +220,24 @@ test('status --head: the requests on this tree by event, newest first; what is p
   const other = headLines(tree, [{ v: view('r8', 'test'), judged: pass, mine: true, differs: 'ttmp/', configNote: "its configuration differs: config 975c76909102, this checkout's 369d821f354b" }], now, ladder);
   assert.match(other[1]!, /\(its tree differs only in ttmp\/; its configuration differs: config 975c76909102, this checkout's 369d821f354b\)$/);
   assert.equal(other.at(-2), 'proven on this tree: nothing');
+  // one command's requests (RequestSpec.submission): a pr and the campaign its change reaches prove the pr together
+  const sub = (size: number, first?: string): Partial<RequestView> => ({ submission: { event: 'pr', size, ...(first ? { first } : {}) } });
+  const both = headLines(tree, [{ v: view('r9', 'test'), judged: pass, mine: true }, { v: view('r10', 'pr', { ...sub(2), took: 2 * MIN }), judged: pass, mine: true }, { v: view('r11', 'campaign', sub(2, 'r10')), judged: pass, mine: true }], now, ladder);
+  assert.match(both[2]!, /^ {2}pr {10}PASS {8}r10 .*\(with campaign r11\)$/);
+  assert.match(both[3]!, /^ {2}campaign {4}PASS {8}r11 .*\(sent with pr r10\)$/);
+  assert.deepEqual(both.slice(-2), ['proven on this tree: test (r9), pr (r10, r11)', 'missing: nothing: pr passed on this tree (r10, r11)']);
+  // a submission of two of which one is listed proves nothing (a configuration whose ladder is test, pr)
+  const part = headLines(tree, [{ v: view('r9', 'test'), judged: pass, mine: true }, { v: view('r10', 'pr', sub(2)), judged: pass, mine: true }], now, ladderOf({ test: { sentBy: 'an agent' }, pr: { sentBy: 'the coordinator' } }));
+  assert.match(part[2]!, /\(1 of its requests not found\)$/);
+  assert.deepEqual(part.slice(-2), ['proven on this tree: test (r9)', 'missing: no passing pr on this tree (npm run gate -- pr; sent by the coordinator)']);
+  // a pr whose own request had nothing to run: its campaign alone is the submission
+  const alone = headLines(tree, [{ v: view('r12', 'campaign', sub(1)), judged: pass, mine: true }], now, ladder);
+  assert.match(alone[1]!, /^ {2}campaign {4}PASS {8}r12 .*\(sent as pr\)$/);
+  assert.deepEqual(alone.slice(-2), ['proven on this tree: pr (r12)', 'missing: nothing: pr passed on this tree (r12)']);
+  // a request without a submission record whose event plans campaigns (headStatus says so): listed, proves nothing
+  const unknown = headLines(tree, [{ v: view('r13', 'pr'), judged: pass, mine: true, submissionNote: 'its submission is not recorded: its campaigns are not known' }], now, ladder);
+  assert.match(unknown[1]!, /\(its submission is not recorded: its campaigns are not known\)$/);
+  assert.equal(unknown.at(-2), 'proven on this tree: nothing');
   // a FAIL names three failing demands, then how many more
   const many = headLines(tree, [{ v: view('r6', 'test', { verdict: 'fail' }), judged: { ok: false, demands: fail('a @x64', 'b @x64', 'c @x64', 'd @x64', 'e @arm64') }, mine: true }], now, ladder);
   assert.match(many[1]!, /: a @x64, b @x64, c @x64, and 2 more$/);
@@ -227,4 +245,24 @@ test('status --head: the requests on this tree by event, newest first; what is p
   assert.throws(() => serverArgs('status', ['--head', 'r1']), /--head takes no request ids and no --all/);
   assert.throws(() => serverArgs('status', ['--head', '--all']), /--head takes no request ids/);
   assert.equal(serverArgs('status', ['--head']).head, true);
+});
+
+test("submitAll: one command's requests in order, each with its submission: the command's event, how many, the first one's id (CTK-035 item 6)", async () => {
+  const { submitAll } = await import('../src/cli.ts');
+  const got: RequestSpec[] = [];
+  let n = 40;
+  const fake = { submitNoted: async (r: RequestSpec) => (got.push(r), { id: `r${++n}`, notes: [] }) };
+  const spec = (event: RequestSpec['event'], task: string): RequestSpec => ({ requester: 'a', task, event, tree: '77a9965f1112abcd', demands: [] });
+  const seen: string[] = [];
+  const ids = await submitAll(fake, 'pr', [spec('pr', 't'), spec('campaign', 't/csmith'), spec('campaign', 't/other')], (r, s) => seen.push(`${s.id} ${r.task}`));
+  assert.deepEqual(ids, ['r41', 'r42', 'r43']);
+  assert.deepEqual(seen, ['r41 t', 'r42 t/csmith', 'r43 t/other']);
+  assert.deepEqual(
+    got.map(r => r.submission),
+    [
+      { event: 'pr', size: 3 },
+      { event: 'pr', size: 3, first: 'r41' },
+      { event: 'pr', size: 3, first: 'r41' },
+    ],
+  );
 });

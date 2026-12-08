@@ -694,3 +694,84 @@ test("toy: status --head counts a request only under this checkout's configurati
     await server.close();
   }
 });
+
+test("toy: status --head proves an event only when every request of its submission passed: a pr's campaign running, then failed; a request without a record (CTK-035 item 6)", { timeout: 120_000 }, async () => {
+  const repo = toy('head-submission');
+  writeFileSync(join(repo, '.gate.d/02-server.mjs'), "export default g => { g.host.replace('here', h => ({ ...h, ssh: 'nobody@nowhere.invalid' })); g.server({ host: 'here', hosts: ['here'], sshHosts: [], dir: '/tmp/none', socket: '/tmp/none.sock' }); };\n");
+  // pr plans the campaigns its change reaches
+  writeFileSync(join(repo, '.gate.d/95-campaigns.mjs'), "export default g => { g.event.replace('pr', p => ({ ...p, campaigns: 'once' })); };\n");
+  const { treeInfo } = await import('../cache.ts');
+  const tree = treeInfo(repo).hash.slice(0, 16);
+  // the campaign's runner holds until the test lets it go, then fails every item named bad…
+  const release = join(tmp, 'head-submission.release');
+  const hold = join(tmp, 'head-submission-hold.mjs');
+  writeFileSync(
+    hold,
+    "import { appendFileSync, existsSync, readFileSync } from 'node:fs';\nwhile (!existsSync(process.argv[2])) await new Promise(r => setTimeout(r, 20));\nfor (const item of readFileSync(process.env.GATED_ITEMS, 'utf8').split('\\n').filter(Boolean)) appendFileSync(process.env.GATED_RESULTS, JSON.stringify({ item, outcome: item.startsWith('bad') ? 'fail' : 'pass' }) + '\\n');\n",
+  );
+  const sock = join(tmp, 'head-submission.sock');
+  const WORKER = fileURLToPath(new URL('./fixtures/worker.mjs', import.meta.url));
+  const ex = new Local({ command: job => ({ argv: job.family === 'fuzz' ? [process.execPath, hold, release] : [process.execPath, WORKER, '1'] }), host: { name: 'here', arch: 'x64', cores: 2 } });
+  // each item's outcome as a record, as a remote executor keeps them: status --head judges a request by its records, and
+  // Local keeps none
+  const sent = new Map<string, RequestSpec['demands']>();
+  Object.assign(ex, {
+    records: (id: string) => {
+      const failed = new Set(ex.sched.view(id).failures.map(x => `${x.family}#${x.item}`));
+      return (sent.get(id) ?? []).map(d => ({ family: d.family, variant: d.variant, arch: d.arch, strength: d.strength, items: d.items.length, jobs: [], lines: d.items.map(item => ({ schema: 'ctk-records/2', item, key: 'seed', outcome: failed.has(`${d.family}#${item}`) ? 'fail' : 'pass', ms: 1 })) }));
+    },
+  });
+  const server = new Server(ex, sock);
+  await server.listen();
+  const head = () =>
+    new Promise<string>((res, rej) => {
+      const p = spawn(process.execPath, [join(repo, 'vendor/gate/bin/gate.ts'), 'status', '--head'], { cwd: repo, env: { ...process.env, NODE_TEST_CONTEXT: '', CTK_GATED_SOCKET: sock } });
+      let out = '';
+      let err = '';
+      p.stdout.on('data', (d: Buffer) => (out += d.toString()));
+      p.stderr.on('data', (d: Buffer) => (err += d.toString()));
+      p.on('close', code => (code === 0 ? res(out) : rej(new Error(`status --head exited ${code}: ${out}\n${err}`))));
+    });
+  try {
+    const { connect } = await import('../src/client.ts');
+    const c = await connect(sock);
+    const submit = async (spec: RequestSpec) => {
+      const id = await c.submit(spec);
+      sent.set(id, spec.demands);
+      return id;
+    };
+    const { demand, items } = await import('./sched-helpers.ts');
+    const config = { hash: (await loadConfig(repo)).hash, files: [] };
+    const base = { requester: 'head-submission', tree, config };
+    const f = (inputs: string) => demand('f', items(3), { fixedMs: 10, perItemMs: 5, cores: 1, inputs });
+    // as the client sends them (submitAll): a test; then a pr and the campaign its change reaches
+    const t = await submit({ ...base, task: 't', event: 'test', demands: [f('t')], submission: { event: 'test', size: 1 } });
+    await c.wait(t);
+    const p = await submit({ ...base, task: 't', event: 'pr', demands: [f('p')], submission: { event: 'pr', size: 2 } });
+    const k = await submit({ ...base, task: 't/fuzz', event: 'campaign', demands: [demand('fuzz', ['bad1', 'bad2'], { fixedMs: 10, perItemMs: 5, cores: 1, inputs: 'k', preemptible: true })], submission: { event: 'pr', size: 2, first: p } });
+    await c.wait(p);
+    // it cannot end before the test lets it go
+    assert.equal((await c.status(k))?.state, 'active');
+    // the pr's own request passed; its campaign runs: the pr is not proven
+    const running = await head();
+    assert.match(running, new RegExp(`^ {2}pr {10}PASS {8}${p} .*\\(with campaign ${k}: running\\)$`, 'm'), running);
+    assert.match(running, new RegExp(`^ {2}campaign {4}RUNNING {5}${k} .*\\(sent with pr ${p}\\)$`, 'm'), running);
+    assert.deepEqual(running.trimEnd().split('\n').slice(-2), [`proven on this tree: test (${t})`, `missing: no passing pr on this tree (${k} is running: npm run gate -- wait ${k}; sent by the coordinator)`], running);
+    // the campaign fails: the line says what failed
+    writeFileSync(release, '');
+    await c.wait(k);
+    const failed = await head();
+    assert.match(failed, new RegExp(`^ {2}pr {10}PASS {8}${p} .*\\(with campaign ${k}: failed\\)$`, 'm'), failed);
+    assert.match(failed, new RegExp(`^ {2}campaign {4}FAIL {8}${k} .*: fuzz @x64 \\(sent with pr ${p}\\)$`, 'm'), failed);
+    assert.deepEqual(failed.trimEnd().split('\n').slice(-2), [`proven on this tree: test (${t})`, `missing: no passing pr on this tree (campaign ${k} failed: fuzz @x64; npm run gate -- pr; sent by the coordinator)`], failed);
+    // a pr from a client that recorded no submission, where the configuration plans campaigns: its campaigns are not known
+    const q = await submit({ ...base, task: 't', event: 'pr', demands: [f('q')] });
+    await c.wait(q);
+    c.close();
+    const legacy = await head();
+    assert.match(legacy, new RegExp(`^ {2}pr {10}PASS {8}${q} .*\\(its submission is not recorded: its campaigns are not known\\)$`, 'm'), legacy);
+    assert.deepEqual(legacy.trimEnd().split('\n').slice(-2), [`proven on this tree: test (${t})`, 'missing: no passing pr on this tree (npm run gate -- pr; sent by the coordinator)'], legacy);
+  } finally {
+    await server.close();
+  }
+});

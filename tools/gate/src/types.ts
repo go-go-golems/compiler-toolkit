@@ -132,6 +132,17 @@ export interface RequestSpec {
   /** what `--suites` (only these of the plan) and `--also` (these too) asked for, as the client says (CTK-035): a request
    * sent with `--suites` ran part of its event's plan */
   selection?: { suites?: string[]; also?: string[] };
+  /** the command it was sent by, as the client says (CTK-035): its event (`pr` for a pr's campaign requests too), how
+   * many requests it sent, and the id of its first (absent on the first itself). `status --head` counts the event only
+   * when every request of the submission passed, as the command's own exit status does */
+  submission?: Submission;
+}
+
+/** one command's requests: `event` is the command's, `size` how many it sent, `first` the first one's id */
+export interface Submission {
+  event: EventClass;
+  size: number;
+  first?: string;
 }
 
 /** a request's origin, as its client describes it */
@@ -334,6 +345,8 @@ export interface RequestView {
   source?: RequestSource;
   /** what --suites and --also asked for (RequestSpec.selection) */
   selection?: RequestSpec['selection'];
+  /** the command it was sent with (RequestSpec.submission) */
+  submission?: Submission;
   state: 'active' | 'done' | 'superseded' | 'cancelled';
   /** superseded: the request that superseded it, whose verdict stands for it (CTK-035) */
   supersededBy?: string;

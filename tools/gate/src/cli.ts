@@ -381,12 +381,7 @@ async function submitPlanned(
     return 0;
   }
   if (d) await upload(d, o.config.root, tree, hosts, log);
-  const ids: string[] = [];
-  for (const r of requests) {
-    const s = await c.submitNoted(r);
-    ids.push(s.id);
-    log(`${submittedLine(s.id, r, s)}${s.notes.length ? `\n  ${s.notes.join('\n  ')}` : ''}`);
-  }
+  const ids = await submitAll(c, event, requests, (r, s) => log(`${submittedLine(s.id, r, s)}${s.notes.length ? `\n  ${s.notes.join('\n  ')}` : ''}`));
   if (detach) {
     process.stdout.write(`${ids.join(' ')}\n`);
     log(`npm run gate -- wait ${ids.join(' ')}   (explain ID: why one waits)`);
@@ -402,6 +397,20 @@ async function submitPlanned(
     log(r.status === 0 ? `results: ${to}/${results.files.map(f => f.replaceAll('{label}', label)).join(', ')}` : `the results could not be fetched: ${r.stderr.trim()}`);
   }
   return code;
+}
+
+/** one command's requests, submitted in order, each with its submission (RequestSpec.submission): the command's event,
+ * how many requests it sends, and the first one's id. The command passes only when every one passes (`waitFor`), and
+ * `status --head` proves its event on the same terms */
+export async function submitAll(c: Pick<Client, 'submitNoted'>, event: Event, requests: RequestSpec[], each: (r: RequestSpec, s: Awaited<ReturnType<Client['submitNoted']>>) => void = () => {}): Promise<string[]> {
+  const ids: string[] = [];
+  for (const r of requests) {
+    const spec: RequestSpec = { ...r, submission: { event, size: requests.length, ...(ids[0] ? { first: ids[0] } : {}) } };
+    const s = await c.submitNoted(spec);
+    ids.push(s.id);
+    each(spec, s);
+  }
+  return ids;
 }
 
 /** how a request of another tree was judged (CTK-033 B3): by the expectations it was submitted with, or by this
@@ -481,6 +490,9 @@ export interface HeadEntry {
   /** why the configuration it was planned with is not this checkout's (`its configuration differs: …`): it is listed,
    * and proves nothing. Absent: the same configuration */
   configNote?: string;
+  /** why it cannot stand for its submission: a request from a client that recorded none, of an event that plans
+   * campaigns (its campaigns are not known). It is listed, and proves nothing */
+  submissionNote?: string;
   /** sent by this worktree (its requester name, or from it under another) */
   mine: boolean;
 }
@@ -511,8 +523,23 @@ export function headLines(tree: { hash: string; head: string; dirty: boolean; br
   const sorted = [...entries].sort((a, b) => rank(a.v.event) - rank(b.v.event) || b.v.submittedAt - a.v.submittedAt);
   const passed = (e: HeadEntry) => e.v.state === 'done' && !!e.judged?.ok;
   // evidence rests on fingerprints, and the configuration is part of every one: another configuration proves nothing
-  const proves = (e: HeadEntry) => passed(e) && whole(e) && !e.configNote;
+  const proves = (e: HeadEntry) => passed(e) && whole(e) && !e.configNote && !e.submissionNote;
   const whole = (e: HeadEntry) => !e.v.selection?.suites?.length;
+  const bad = (e: HeadEntry) => {
+    const b = (e.judged?.demands ?? []).filter(x => !x.ok && x.d.strength !== 'diagnostic').map(x => `${x.d.suite ?? x.d.family} @${x.d.arch}`);
+    return b.length ? `${b.slice(0, 3).join(', ')}${b.length > 3 ? `, and ${b.length - 3} more` : ''}` : '';
+  };
+  // one command's requests (RequestSpec.submission): a pr and the campaigns its change reaches. The command passes only
+  // when every one passes, and so its event is proven only then (design-doc/01 §7e)
+  const keyOf = (e: HeadEntry) => e.v.submission?.first ?? e.v.id;
+  const groups = new Map<string, HeadEntry[]>();
+  for (const e of sorted) groups.set(keyOf(e), [...(groups.get(keyOf(e)) ?? []), e]);
+  for (const [k, g] of groups) groups.set(k, g.sort((a, b) => a.v.submittedAt - b.v.submittedAt));
+  const eventOf = (g: HeadEntry[]) => g[0]!.v.submission?.event ?? g[0]!.v.event;
+  const sizeOf = (g: HeadEntry[]) => g[0]!.v.submission?.size ?? 1;
+  const leadOf = (g: HeadEntry[]) => g.find(x => x.v.id === keyOf(x)) ?? g[0]!;
+  const ids = (g: HeadEntry[]) => g.map(x => x.v.id).join(', ');
+  const stateOf = (x: HeadEntry) => (x.v.state === 'active' ? ': running' : x.v.state === 'done' ? (passed(x) ? '' : ': failed') : `: ${x.v.state}`);
   for (const e of sorted) {
     const v = e.v;
     const took = v.finishedAt !== null ? `after ${clock(v.finishedAt - v.submittedAt)}, ${v.items.total} items; ${ago(now - v.finishedAt)}` : '';
@@ -527,10 +554,16 @@ export function headLines(tree: { hash: string; head: string; dirty: boolean; br
       what = `${v.state === 'superseded' && v.supersededBy ? `by ${v.supersededBy}; ` : ''}${v.finishedAt !== null ? ago(now - v.finishedAt) : ''}: ${ran} of ${v.items.total} items run`;
     } else {
       word = passed(e) ? 'PASS' : 'FAIL';
-      const bad = (e.judged?.demands ?? []).filter(x => !x.ok && x.d.strength !== 'diagnostic').map(x => `${x.d.suite ?? x.d.family} @${x.d.arch}`);
-      what = `${took}${bad.length ? `: ${bad.slice(0, 3).join(', ')}${bad.length > 3 ? `, and ${bad.length - 3} more` : ''}` : ''}`;
+      what = `${took}${bad(e) ? `: ${bad(e)}` : ''}`;
     }
+    const g = groups.get(keyOf(e))!;
+    const lead = leadOf(g) === e;
     const notes = [
+      ...(v.submission && !v.submission.first && v.submission.event !== v.event ? [`sent as ${v.submission.event}`] : []),
+      ...(lead ? g.filter(x => x !== e).map(x => `with ${x.v.event} ${x.v.id}${stateOf(x)}`) : []),
+      ...(lead && g.length < sizeOf(g) ? [`${sizeOf(g) - g.length} of its requests not found`] : []),
+      ...(!lead && v.submission?.first ? [`sent with ${v.submission.event} ${v.submission.first}`] : []),
+      ...(e.submissionNote ? [e.submissionNote] : []),
       ...(!whole(e) ? [`--suites ${v.selection!.suites!.join(',')}: not the event's whole plan`] : []),
       ...(e.differs ? [`its tree differs only in ${e.differs}`] : []),
       ...(e.configNote ? [e.configNote] : []),
@@ -539,18 +572,25 @@ export function headLines(tree: { hash: string; head: string; dirty: boolean; br
     out.push(`  ${v.event.padEnd(11)} ${word.padEnd(11)} ${v.id.padEnd(6)} ${what}${notes.length ? ` (${notes.join('; ')})` : ''}`);
   }
   if (!entries.length) out.push('  no request ran this tree (the server keeps requests two days after they end)');
-  // proven: each event with a passing request of its whole plan, the newest (in the order of events)
-  const proof = new Map<string, HeadEntry>();
-  for (const e of sorted) if (proves(e) && !proof.has(e.v.event)) proof.set(e.v.event, e);
-  out.push(`proven on this tree: ${proof.size ? [...proof].map(([ev, e]) => `${ev} (${e.v.id})`).join(', ') : 'nothing'}`);
+  // proven: each event whose newest complete submission counts in every request (in the order of events)
+  const newest = (g: HeadEntry[]) => Math.max(...g.map(x => x.v.submittedAt));
+  const ordered = [...groups.values()].sort((a, b) => rank(eventOf(a)) - rank(eventOf(b)) || newest(b) - newest(a));
+  const proof = new Map<string, HeadEntry[]>();
+  for (const g of ordered) if (g.length >= sizeOf(g) && g.every(proves) && !proof.has(eventOf(g))) proof.set(eventOf(g), g);
+  out.push(`proven on this tree: ${proof.size ? [...proof].map(([ev, g]) => `${ev} (${ids(g)})`).join(', ') : 'nothing'}`);
   // missing: the event above the highest one of the ladder proven, and who sends it
   if (!ladder.length) return out;
   const top = Math.max(-1, ...ladder.map((r, i) => (proof.has(r.event) ? i : -1)));
-  if (top === ladder.length - 1) out.push(`missing: nothing: ${ladder[top]!.event} passed on this tree (${proof.get(ladder[top]!.event)!.v.id})`);
+  if (top === ladder.length - 1) out.push(`missing: nothing: ${ladder[top]!.event} passed on this tree (${ids(proof.get(ladder[top]!.event)!)})`);
   else {
     const next = ladder[top + 1]!;
-    const running = sorted.find(e => e.v.event === next.event && e.v.state === 'active');
-    const how = running ? `${running.v.id} is running: npm run gate -- wait ${running.v.id}` : `npm run gate -- ${next.event}`;
+    const its = ordered.filter(g => eventOf(g) === next.event);
+    // the newest submission still running; else what the newest one failed in
+    const running = its.find(g => g.some(x => x.v.state === 'active'))?.filter(x => x.v.state === 'active');
+    const failed = running ? [] : (its[0] ?? []).filter(x => x.v.state === 'done' && !passed(x));
+    const how = running
+      ? `${ids(running)} ${running.length > 1 ? 'are' : 'is'} running: npm run gate -- wait ${running.map(x => x.v.id).join(' ')}`
+      : `${failed.map(x => `${x.v.event} ${x.v.id} failed${bad(x) ? `: ${bad(x)}` : ''}; `).join('')}npm run gate -- ${next.event}`;
     out.push(`missing: no passing ${next.event} on this tree (${how}; sent by ${next.sentBy})`);
   }
   return out;
@@ -588,7 +628,9 @@ async function headStatus(c: Client, config: Config): Promise<string[]> {
     // the configuration it was planned with: a `.local` script is git-ignored and may live in an inert directory, so
     // neither an equal tree nor an inert-only difference says the configuration is the same (design-doc/01 §7.3a)
     const configNote = v.config === undefined ? 'its configuration is not recorded' : v.config === config.hash ? undefined : `its configuration differs: config ${v.config.slice(0, 12)}, this checkout's ${config.hash.slice(0, 12)}`;
-    entries.push({ v, ...(judged ? { judged } : {}), eta, ...(differs ? { differs } : {}), ...(configNote ? { configNote } : {}), mine: v.requester === me.requester || v.source?.worktree === me.worktree });
+    // a request from a client that recorded no submission stands alone only for an event that plans no campaigns
+    const submissionNote = v.submission || (config.events[v.event]?.campaigns ?? 'none') === 'none' ? undefined : 'its submission is not recorded: its campaigns are not known';
+    entries.push({ v, ...(judged ? { judged } : {}), eta, ...(differs ? { differs } : {}), ...(configNote ? { configNote } : {}), ...(submissionNote ? { submissionNote } : {}), mine: v.requester === me.requester || v.source?.worktree === me.worktree });
   }
   return headLines({ hash: tree, head: info.head, dirty: info.dirty, branch: branch(config.root) }, entries, Date.now(), ladderOf(config.events));
 }

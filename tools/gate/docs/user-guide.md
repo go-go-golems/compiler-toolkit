@@ -1441,6 +1441,12 @@ sent by the coordinator: when `missing:` names an event someone else sends, your
 that is still running is named with its `wait` command, and its line shows its progress and estimate. A request sent
 with `--suites` is marked `not the event's whole plan` and proves nothing; one sent with `--also` counts.
 
+An event is proven only by everything its command sent. A `pr` whose change reaches a campaign (§10.4) sends the
+campaign as a request of its own, and the `pr` command passes only when both pass. `status --head` judges the same way:
+- until the campaign has passed, the pr's line says `with campaign rN: running` or `with campaign rN: failed`;
+- the campaign's line says `sent with pr rM`;
+- `missing:` names the campaign that runs or what it failed.
+
 Files that no suite reads do not change what is proven. The configuration names such *inert* directories (this
 repository's `ttmp/`, where tickets and diaries live). No suite reads them, so a change there leaves the fingerprint of
 every suite as it was (§6.1), and the fingerprints are what evidence rests on: a checkpoint of the tree before the

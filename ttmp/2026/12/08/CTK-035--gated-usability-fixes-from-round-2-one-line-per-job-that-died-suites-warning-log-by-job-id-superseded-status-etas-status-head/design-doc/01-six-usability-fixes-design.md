@@ -740,6 +740,88 @@ timing:
   tree. The expected hash comes from an index built from nothing, which has no stat data to trust.
 - Without the fix it returns the unedited tree's hash.
 
+## 7e. A tenth item: an event is proven only when every request of its submission passed
+
+### 7e.1 Problem and evidence
+
+Review comment 4845376918 on PR #34 (`src/cli.ts:543`):
+- `plan()` (`src/plan.ts`) makes one request for the event, and one `campaign` request for each campaign the change
+  reaches. For `pr` that is once, when the change reaches the campaign's workspaces: Csmith for a change to the C
+  front end.
+- `submitPlanned` submits them all and `waitFor` waits for every one. The command passes only when each ended `done`
+  and its verdict passed.
+- `status --head` (§7) judged each request on its own and counted the event's request alone. A passing `pr` request
+  gave `missing: nothing` while its campaign was still running or had failed. The handover check then reported
+  completion where the command it stands for would not pass.
+
+Verified by reading the code:
+- `plan.ts` 232–255 pushes the campaign requests (event `campaign`, task `TASK/NAME`) after the event's request.
+- `cli.ts` `submitPlanned` submits each and calls `waitFor(c, ids)`, and `waitFor` returns 1 unless every request is
+  `done` and passed.
+- `headLines` grouped by `v.event` only.
+
+### 7e.2 Design
+
+- **The client records each request's submission.** `submitPlanned` sends the requests of one command in order, each
+  with `submission: { event, size, first? }`:
+  - `event`: the command's event (`pr` on its campaign requests too);
+  - `size`: how many requests the command sent;
+  - `first`: the id of the command's first request, absent on the first itself.
+- **Why not a random id or a server-made group:** the first request's id is the server's own name for the
+  submission. `size` lets a reader see a submission that is incomplete in its listing: a request the server no longer
+  keeps, or one whose submission failed. A missing member never proves anything.
+- **`status --head` groups by submission.** A request's group is its `submission.first`, or its own id. The group
+  proves its `submission.event` when it has all `size` members and every member counts: `done`, judged passing, its
+  event's whole plan, and this checkout's configuration (§7.3a).
+- **A campaign sent with a `pr` proves the `pr`, not `campaign`.** `gate campaign` runs every campaign, a `pr` only
+  those its change reaches.
+- **What it prints:**
+  - The event's own request lists the others: `(with campaign r3)`, `(with campaign r3: running)`, `(with campaign r3:
+    failed)`, or the request's state when it was superseded or cancelled.
+  - A member lists the request it was sent with: `(sent with pr r2)`.
+  - A first request whose event is not the submission's says `(sent as pr)`. That is a `pr` whose own request had
+    nothing to run, so that only its campaign was submitted.
+  - `proven on this tree:` names the group's requests: `pr (r2, r3)`. `missing: nothing: pr passed on this tree (r2,
+    r3)`.
+  - `missing:` for the next event looks at that event's newest submission. Requests still running: `r3 is running: npm
+    run gate -- wait r3`. Failed ones: `campaign r3 failed: fuzz @x64; npm run gate -- pr`.
+  - An incomplete submission: `(N of its requests not found)` on its first request's line.
+- **Requests without a submission record** (sent by a client from before this change) count alone, as before, only
+  for an event whose configuration plans no campaigns (`campaigns: 'none'`). Otherwise they are listed with `(its
+  submission is not recorded: its campaigns are not known)` and prove nothing. The server keeps requests two days.
+
+### 7e.3 Interface
+
+- `RequestSpec.submission?: { event: EventClass; size: number; first?: string }`, set by the client.
+  `RequestView.submission` carries it. Neither the scheduler nor the executor reads it.
+- `cli.ts` `submitAll(c, event, requests, each)` submits one command's requests in order and stamps each. It is
+  exported for its test.
+- `HeadEntry.submissionNote` is set by `headStatus` for a request without a record whose event plans campaigns.
+  `headLines` groups the entries.
+
+### 7e.4 Alternatives
+
+- **Match campaigns to their pr by task (`TASK/NAME`), requester and tree:** the same task is sent again and again, and
+  telling one submission from the next would rest on submission times. This is a guess where the client knows the
+  answer.
+- **Make the campaign part of the pr request** (its demands in the same request): the campaign would share the
+  request's budget, deadline and preemption. `plan.ts` keeps it apart on purpose ("it is not a verdict's wait"), and
+  `wait` reports it on its own.
+- **Count legacy requests alone, as before:** this keeps the gap the review found for two days. Not counting is the
+  sound choice, and its note says why.
+
+### 7e.5 Tests
+
+- `test/toy.test.ts`: a `pr` submission (the pr request, and a campaign request whose job holds until the test lets it
+  go) sent to a toy server as the client sends them.
+  - While the campaign runs: `missing:` names it as running, and nothing claims the pr.
+  - After it fails: `missing:` says `campaign rN failed: …`.
+  - Without the fix, the first `status --head` already prints `missing: nothing: pr passed on this tree`.
+- `test/cli.test.ts`:
+  - `headLines` with a submission of two whose second passes: `pr (r2, r3)`, `missing: nothing`;
+  - an incomplete submission proves nothing;
+  - `submitAll` stamps `event`, `size` and `first` (a fake client).
+
 ## 8. Order of work and commits
 
 One commit per item, items 1 to 6 in order (§2 to §7), each with its test (checked to fail with the fix reverted), its `docs/cli.md` change, and its diary step. `docs/user-guide.md` is another branch's

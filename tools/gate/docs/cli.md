@@ -355,11 +355,26 @@ every minute)`.
   `.local` ones included, which enters every fingerprint); one planned with another is listed with `(its configuration
   differs: config X, this checkout's Y)` and proves nothing. A `.local` script is git-ignored and often lives in an
   inert directory, so linking, unlinking or editing one changes the configuration without changing the tree, or
-  changes it only in `ttmp/`. Then `proven on
-  this tree:` (each event with a passing request of its whole plan, the newest) and `missing:`, the next event up the
-  ladder test → checkpoint → pr, of those the configuration declares, with who sends it (its `sentBy`): `no passing
-  test on this tree (npm run gate -- test; sent by …)`, `(rN is running: npm run gate -- wait rN; …)` when one runs,
-  `nothing: pr passed on this tree (rN)` at the top. With nothing on the tree: `no request ran this tree (the server
+  changes it only in `ttmp/`.
+
+  An event is proven by everything its command sent. A command sends one request for its event and, at `pr`, one
+  `campaign` request for each campaign its change reaches. It passes only when every one passes, and `status --head`
+  counts the event on the same terms.
+  - The event's request lists the others: `(with campaign rN)`, `(with campaign rN: running)`, `(with campaign rN:
+    failed)`.
+  - Each of the others names the request it was sent with: `(sent with pr rN)`.
+  - A campaign sent alone because the pr's own request had nothing to run says `(sent as pr)`.
+  - A command's request the server no longer lists makes the rest prove nothing: `(N of its requests not found)`.
+  - A request from a client that did not record its command counts alone only for an event whose configuration plans
+    no campaigns. Otherwise it is listed with `(its submission is not recorded: its campaigns are not known)`.
+
+  Then `proven on this tree:` lists each event whose newest command passed in every request, with their ids. `missing:`
+  names the next event up the ladder test → checkpoint → pr, of those the configuration declares, with who sends it
+  (its `sentBy`):
+  - `no passing test on this tree (npm run gate -- test; sent by …)`;
+  - `(rN is running: npm run gate -- wait rN; …)` while one of the newest command's requests runs;
+  - `(campaign rN failed: NAME @ARCH; npm run gate -- pr; …)` when one failed;
+  - `nothing: pr passed on this tree (rN, rM)` at the top. With nothing on the tree: `no request ran this tree (the server
   keeps requests two days after they end)`. It takes no ids and no `--all` (exit 2). In a repository that declares
   test and pr, after a passing test, and again once a file under the inert `ttmp/` was written:
 

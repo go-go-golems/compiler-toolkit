@@ -14,7 +14,8 @@ import { fileURLToPath } from 'node:url';
 import { compileProgram, wasmBinary } from '../src/index.ts';
 import type { CompileOptions, Lowered } from '../src/index.ts';
 import { hosted } from '../libc/library.ts';
-import { nativeModule } from '../realworld/run.ts';
+import { nativeModule, referenceModule } from '../realworld/run.ts';
+import type { ProgramSpec, Project } from '../realworld/manifest.ts';
 import { runWasi } from '../src/run/interp.ts';
 import { runRv32Emu } from '../src/run/rv32emu.ts';
 import { buildWasiHost, compileNative, runNative } from '../src/run/native.ts';
@@ -65,6 +66,30 @@ test('native: roots kept with -fgc-roots=gc_collect, missed without', { skip: pr
     };
     assert.equal(run('collector'), KEPT);
     assert.match(run('without'), /roots missed/);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test("a program's reference module follows its manifest's -fgc-roots, in every runner", { skip: process.platform !== 'linux' || !hasCC ? 'needs Linux and cc' : false }, () => {
+  // tools/bench compiled clang's MicroPython without the manifest's -fgc-roots=gc_collect, so its collector freed
+  // live objects (gc_free's assertion, then a trap); the ladder and the benchmarks now both compile through referenceModule
+  const host = buildWasiHost();
+  const work = mkdtempSync(join(tmpdir(), 'ctk-c-ref-manifest-'));
+  try {
+    const input = prog('without');
+    const stack = Number(input.ir.meta.stackPointer);
+    const module = { ...input.module, exports: [...input.module.exports, { name: '__stack_pointer', kind: 'global' as const, index: stack }] };
+    const bytes = join(work, 'ref.wasm');
+    writeFileSync(bytes, wasmBinary({ ...input, module }));
+    const run = (flags: string[]) => {
+      const p = { m: { name: 'list', flags } } as unknown as Project;
+      const so = join(work, `ref${flags.length}.so`);
+      assert.equal(referenceModule(p, { name: 'list', sources: [] } as unknown as ProgramSpec, bytes, so), null);
+      return runNative(host, so, ['list']).stdout;
+    };
+    assert.equal(run(['-fgc-roots=gc_collect']), KEPT);
+    assert.match(run([]), /roots missed/);
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

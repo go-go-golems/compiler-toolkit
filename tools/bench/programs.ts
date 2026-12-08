@@ -18,7 +18,7 @@ import { buildCtkc, buildRef, buildRefLibc, flags, haveReference } from '../../a
 import { fetchProject } from '../../apps/c/realworld/fetch.ts';
 import { expandSources, loadProject, pathOf, programs, projectNames, thirdParty } from '../../apps/c/realworld/manifest.ts';
 import type { Project, ProgramSpec, RunSpec, Workload } from '../../apps/c/realworld/manifest.ts';
-import { exec, judge, nativeModule, prepare } from '../../apps/c/realworld/run.ts';
+import { exec, judge, nativeModule, prepare, referenceModule } from '../../apps/c/realworld/run.ts';
 import { buildWasiHost, hostFlags, NATIVE_OUT } from '../../apps/c/src/run/native.ts';
 
 export const PROGRAM_BUILDS = ['gcc', 'clang', 'ours', 'ctkc'] as const;
@@ -110,7 +110,7 @@ export async function buildPrograms(work: string, builds: readonly string[], onl
           const file = join(dir, `${b}.${b === 'ctkc' ? 'mid' : 'wasm'}`);
           const r = b === 'ctkc' ? buildCtkc(p, prog, file) : await buildRef(p, prog, file, join(dir, 'ref-obj'), libc!); // 'ours' is usable only with the reference
           const so = join(dir, `${b}.so`);
-          const err = r.ok ? nativeModule(file, so) : `build: ${String(r.error).split('\n')[0]}`;
+          const err = !r.ok ? `build: ${String(r.error).split('\n')[0]}` : b === 'ctkc' ? nativeModule(file, so) : referenceModule(p, prog, file, so);
           if (err) P.errors.set(b, err);
           else P.launch.set(b, root => [host, [...hostFlags({ dir: root, env: w.env }, '--'), so, prog.name, ...(w.args ?? [])]]);
         }

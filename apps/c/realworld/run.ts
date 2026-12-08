@@ -43,8 +43,9 @@ import {
   hostFlags,
   NATIVE_OUT,
 } from "../src/run/native.ts";
+import { flags, sharedOptions } from "./build.ts";
 import { pathOf } from "./manifest.ts";
-import type { Engine, Project, RunSpec } from "./manifest.ts";
+import type { Engine, ProgramSpec, Project, RunSpec } from "./manifest.ts";
 import type { FailClass } from "./classify.ts";
 
 const self = fileURLToPath(import.meta.url);
@@ -314,6 +315,13 @@ export function nativeModule(file: string, so: string, gcRoots?: boolean | strin
   } catch (e) {
     return String((e as Error).message).split("\n")[0];
   }
+}
+
+/** the native engine's shared object for a program's reference build (clang's .wasm), compiled as the program's
+   manifest says: with -fgc-roots, the values live across a call that may collect are stored where its collector scans.
+   Every runner of the reference (the ladder, tools/bench) compiles it through here, so none can leave the roots out */
+export function referenceModule(p: Project, prog: ProgramSpec, wasm: string, so: string): string | null {
+  return nativeModule(wasm, so, sharedOptions(flags(p, prog).shared).gcRoots);
 }
 
 // ------------------------------------------------------------------ judging

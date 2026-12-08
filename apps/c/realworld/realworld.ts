@@ -40,8 +40,8 @@ import { join, resolve } from 'node:path';
 import { DEFAULT_ENGINES, ENGINES, loadProject, pathOf, programs as expand, projectNames, REALWORLD, REPO, thirdParty } from './manifest.ts';
 import type { Engine, Project } from './manifest.ts';
 import { fetchProject } from './fetch.ts';
-import { buildCtkc, buildRef, buildRefLibc, flags, haveReference, sharedOptions } from './build.ts';
-import { judge, nativeModule, pool, runTask } from './run.ts';
+import { buildCtkc, buildRef, buildRefLibc, haveReference } from './build.ts';
+import { judge, nativeModule, pool, referenceModule, runTask } from './run.ts';
 import type { Raw, Task } from './run.ts';
 import { report } from './report.ts';
 import { Items, printItems } from '@go-go-golems/ctk-wasm/items';
@@ -210,8 +210,7 @@ export async function campaign(o: CampaignOptions = {}): Promise<Results> {
     let refSo: string | null = null;
     if (b.res.ref?.ok) {
       refSo = join(b.dir, 'ref.so');
-      const gcRoots = sharedOptions(flags(b.p, b.prog).shared).gcRoots;
-      const err = nativeModule(b.res.ref.wasm!, refSo, gcRoots);
+      const err = referenceModule(b.p, b.prog, b.res.ref.wasm!, refSo);
       if (err) {
         b.res.ref = { ...b.res.ref, ok: false, error: `the native engine on the reference: ${err}`, class: 'reference build failed' };
         refSo = null;

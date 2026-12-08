@@ -17,7 +17,7 @@
 // the `else` or `end` that closes the construct, counting nested constructs.
 
 import type { AnyBuilder, AnyValue, Block as TkBlock, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { SIGS, SIMD, SsaBuilder, WASM2, Mid, funcTypes, globalTypes, importCount, tableTypes, tagTypeIndices, constOf } from '@go-go-golems/ctk-mid';
+import { SIGS, SIMD, SsaBuilder, WASM3, Mid, funcTypes, globalTypes, importCount, tableTypes, tagTypeIndices, constOf, UnsupportedError, usesExceptionHandling } from '@go-go-golems/ctk-mid';
 import type { CatchClause, Features, Func, FuncType, Instr, ModuleMeta, ValType, MidIR, WasmModule } from '@go-go-golems/ctk-mid';
 import { blockSig } from './validate.ts';
 
@@ -73,7 +73,8 @@ function throwingFunctions(m: WasmModule, imports: number): Set<number> {
 }
 
 /** Translate a decoded, validated module to mid. */
-export function translate(m: WasmModule, features: Features = WASM2, unwind = features.exceptionHandling): ModuleOf<MidIR> {
+export function translate(m: WasmModule, features: Features = WASM3, unwind = true): ModuleOf<MidIR> {
+  if (!unwind && usesExceptionHandling(m)) throw new UnsupportedError('this backend does not support Wasm exception handling');
   const mod = Mid.module();
   const fts = funcTypes(m);
   const meta: ModuleMeta = {
@@ -84,23 +85,21 @@ export function translate(m: WasmModule, features: Features = WASM2, unwind = fe
     globals: globalTypes(m),
     tables: tableTypes(m),
   };
-  if (unwind) {
-    meta.tags = tagTypeIndices(m).map(i => m.types[i]);
-    meta.mayThrow = throwingFunctions(m, meta.imports);
-  }
+  const mayThrow = unwind ? throwingFunctions(m, meta.imports) : undefined;
+  if (unwind) meta.tags = tagTypeIndices(m).map(i => m.types[i]);
   Object.assign(mod.meta, meta);
-  m.codes.forEach((code, i) => translateFunc(mod, meta, meta.imports + i, code, features));
+  m.codes.forEach((code, i) => translateFunc(mod, meta, meta.imports + i, code, features, mayThrow));
   return mod;
 }
 
 /** Translate one function (its index in the function index space) into `mod`. */
-export function translateFunc(mod: ModuleOf<MidIR>, meta: ModuleMeta, index: number, code: Func, features: Features = WASM2) {
+function translateFunc(mod: ModuleOf<MidIR>, meta: ModuleMeta, index: number, code: Func, features: Features, mayThrow: Set<number> | undefined) {
   const type = meta.types[code.type];
   const name = meta.fnNames[index];
   const fn = mod.fn(
     name,
     type.params.map(() => null),
-    (b, ...params) => new FuncTranslator(b as unknown as AnyBuilder, meta, type, code, params, name, features).run(),
+    (b, ...params) => new FuncTranslator(b as unknown as AnyBuilder, meta, type, code, params, name, features, mayThrow).run(),
   );
   fn.meta.index = index;
   fn.meta.params = type.params;
@@ -116,6 +115,7 @@ class FuncTranslator {
   declare code: Func;
   declare name: string;
   declare features: Features;
+  declare mayThrow: Set<number> | undefined;
   declare stack: Value[];
   declare ctrls: Frame[];
   /** false after br, br_table, return, unreachable: code is skipped until the construct ends */
@@ -126,13 +126,14 @@ class FuncTranslator {
   /** the locals as SSA variables, numbered as Wasm numbers them */
   declare ssa: SsaBuilder;
 
-  constructor(b: AnyBuilder, meta: ModuleMeta, type: FuncType, code: Func, params: Value[], name: string, features: Features) {
+  constructor(b: AnyBuilder, meta: ModuleMeta, type: FuncType, code: Func, params: Value[], name: string, features: Features, mayThrow: Set<number> | undefined) {
     this.b = b;
     this.meta = meta;
     this.type = type;
     this.code = code;
     this.name = name;
     this.features = features;
+    this.mayThrow = mayThrow;
     this.stack = [];
     this.ctrls = [];
     this.reachable = true;
@@ -395,7 +396,7 @@ class FuncTranslator {
       case 'call': {
         const t = this.meta.funcTypes[ins.x!];
         const args = this.popN(t.params.length);
-        const eh = this.meta.mayThrow?.has(ins.x!);
+        const eh = this.mayThrow?.has(ins.x!);
         const call = b.call(...args, { func: ins.x!, ty: t.results.join(','), ...(eh ? { eh } : {}) });
         if (eh) this.checkCall();
         this.results(call, t.results);
@@ -405,7 +406,7 @@ class FuncTranslator {
         const t = this.meta.types[ins.x!];
         const i = this.pop();
         const args = this.popN(t.params.length);
-        const eh = this.meta.mayThrow !== undefined;
+        const eh = this.mayThrow !== undefined;
         const call = b.call_indirect(...args, i, { sig: ins.x!, table: ins.y!, ty: t.results.join(','), ...(eh ? { eh } : {}) });
         if (eh) this.checkCall();
         this.results(call, t.results);

@@ -9,7 +9,7 @@ export default (g: GateConfig) => {
   const run = path('02-eh-spec.ts');
   const script = ['node', '--conditions=ctk-source', '--stack-size=4000', run];
   g.dataPins(() => ({ [dataName]: pins }));
-  g.fetch({ name: dataName, what: 'pinned WebAssembly exception-handling fixtures', argv: ['node', fetch, '--fetch'] });
+  g.onRequest(['eh-interp']);
   const suites = ['interp', 'native', 'checked'];
   for (const name of suites) {
     const interp = name === 'interp';
@@ -21,13 +21,14 @@ export default (g: GateConfig) => {
       list: [...script, '--list-items'],
       report: 'records',
       arch: interp ? ['x64'] : ['x64', 'arm64'],
-      engine: interp ? 'interp' : 'native',
+      engine: interp ? 'eh-interp' : 'native',
       jobs: 1,
       minutes: 0.15,
       timeout: 5,
       workspaces: ['apps/wasm'],
       inputs: { own: ['package.json', 'src/**'], paths: [fetch, run], tools: interp ? ['node'] : ['node', 'cc'] },
-      fetch: [dataName],
+      // A branch-local fetch is absent from the shared server deployment's data capabilities.
+      // The runner fetches and verifies the pins before execution. The pin script is an explicit input.
       expect: { tag: { min: 4 }, throw: { min: 13 }, throw_ref: { min: 22 }, try_table: { min: 62 } },
       tiers: ['full'],
     });

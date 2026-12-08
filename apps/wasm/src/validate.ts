@@ -7,7 +7,7 @@ import {
   SIGS,
   SIMD,
   accessBytes,
-  WASM2,
+  WASM3,
   funcTypes,
   globalTypes,
   importCount,
@@ -47,7 +47,7 @@ export interface Context {
 }
 
 /** the parameter and result types of a block type */
-export function blockSig(types: FuncType[], bt: BlockType | undefined, features: Features = WASM2): FuncType {
+export function blockSig(types: FuncType[], bt: BlockType | undefined, features: Features = WASM3): FuncType {
   if (bt === null || bt === undefined) return { params: [], results: [] };
   if (typeof bt === 'string') return { params: [], results: [bt] };
   if (!features.multiValue) throw invalid('invalid result arity');
@@ -186,7 +186,13 @@ class CodeValidator {
       case 'throw': {
         const tag = this.c.tags[ins.x!];
         if (!tag) throw invalid(`unknown tag ${ins.x}`);
-        this.popVals(tag.params);
+        const frame = this.ctrls[this.ctrls.length - 1];
+        const stack = this.vals.slice(frame.height);
+        try {
+          this.popVals(tag.params);
+        } catch {
+          throw invalid(`type mismatch: instruction requires [${tag.params.join(' ')}] but stack has [${stack.join(' ')}]`);
+        }
         this.unreachable();
         return;
       }
@@ -393,7 +399,7 @@ function validateLimits(l: Limits, bound: number, what: string): void {
 }
 
 /** Validate a decoded module; throws a CompileError ('invalid'). */
-export function validate(m: WasmModule, features: Features = WASM2): void {
+export function validate(m: WasmModule, features: Features = WASM3): void {
   const funcs = funcTypes(m);
   const tags = tagTypeIndices(m).map(i => {
     const t = m.types[i];

@@ -718,8 +718,6 @@ export interface ModuleMeta {
   tables: TableType[];
   /** tag signatures, in tag index order, for Wasm exception handling */
   tags?: FuncType[];
-  /** functions whose calls require an exceptional result check */
-  mayThrow?: Set<number>;
   /** the global that is the shadow stack's pointer (`__stack_pointer`), which the frame ops use; a translated module
    * has none */
   stackPointer?: number;

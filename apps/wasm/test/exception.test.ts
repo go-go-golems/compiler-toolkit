@@ -1,9 +1,18 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { encode } from '@go-go-golems/ctk-backend/wasm';
 import { tk } from '@go-go-golems/compiler-toolkit';
-import { WasmException, verifyMid } from '@go-go-golems/ctk-mid';
+import { WASM3, WasmException, verifyMid } from '@go-go-golems/ctk-mid';
+import { decode } from '../src/binary.ts';
+import { buildHost } from '../src/native/build.ts';
 import { compile, instantiate } from '../src/runtime.ts';
-import { I, wasm } from './asm.ts';
+import { runScriptNative } from '../src/spec/native.ts';
+import { runScript } from '../src/spec/runner.ts';
+import type { Command, JsonValue } from '../src/spec/runner.ts';
+import { I, v128const, wasm } from './asm.ts';
 
 test('exceptions unwind calls, preserve local state and can be rethrown', () => {
   const data = wasm({
@@ -40,4 +49,61 @@ test('exceptions unwind calls, preserve local state and can be rethrown', () => 
       error instanceof WasmException && error.tag === tag && error.payload.length === 1 && error.payload[0] === 13);
   assert.throws(() => inst.invoke('null', []), { name: 'Trap', message: 'null exception reference' });
   assert.deepEqual(inst.invoke('catch', []), [42]);
+});
+
+
+test('mixed payloads and saved exception references agree across the interpreter and native engine', async () => {
+  const bytes = Array.from({ length: 16 }, (_, i) => i * 13);
+  const m = decode(wasm({
+    types: [[['v128', 'i64', 'f64'], []], [[], ['v128', 'i64', 'f64']], [[], []], [[], ['exnref']]],
+    tags: [{ type: 0 }, { type: 2 }],
+    funcs: [
+      { type: 0, body: [I.get(0), I.get(1), I.get(2), [0x08, 0]] },
+      { type: 1, body: [
+        I.block(1),
+        [0x1f, 0x40, 1, 0, 0, 0],
+        v128const(bytes), I.i64(-9n), I.f64bits(-0.5), I.call(0), I.end, I.unreachable,
+        I.end,
+      ] },
+      { type: 1, body: [I.call(1)], export: 'payload' },
+      { type: 2, locals: ['exnref'], body: [
+        I.block('exnref'),
+        [0x1f, 0x40, 1, 3, 0], [0x08, 1], I.end, I.unreachable,
+        I.end, I.set(0), I.i32(0), I.get(0), [0x26, 0],
+      ], export: 'save' },
+      { type: 2, body: [I.i32(0), [0x25, 0], [0x0a]], export: 'rethrow' },
+      { type: 3, body: [[0xd0, 0x69]], export: 'null_ref' },
+    ],
+  }));
+  m.tables.push({ elem: 'exnref', limits: { min: 1 } });
+  const call = (line: number, field: string, type: string, expected?: JsonValue[], text?: string): Command => ({
+    line, type, action: { type: 'invoke', field, args: [] }, expected, text,
+  });
+  const commands: Command[] = [
+    { line: 1, type: 'module', filename: 'exception.wasm' },
+    call(2, 'rethrow', 'assert_trap', undefined, 'null exception reference'),
+    call(3, 'payload', 'assert_return', [
+      { type: 'v128', lane_type: 'i8', value: bytes.map(String) },
+      { type: 'i64', value: '-9' },
+      { type: 'f64', value: '13826050856027422720' },
+    ]),
+    call(4, 'save', 'assert_return', []),
+    call(5, 'rethrow', 'assert_exception'),
+    call(6, 'rethrow', 'assert_exception'),
+    call(7, 'null_ref', 'assert_return', [{ type: 'exnref', value: 'null' }]),
+  ];
+  const dir = mkdtempSync(join(tmpdir(), 'ctkw-exception-'));
+  try {
+    writeFileSync(join(dir, 'exception.wasm'), encode(m));
+    writeFileSync(join(dir, 'exception.json'), JSON.stringify({ commands }));
+    const interp = runScript('exception', { suite: 'v2', features: WASM3, dir });
+    assert.deepEqual(interp.failures, []);
+    assert.equal(interp.passed, commands.length);
+    const host = buildHost(dir);
+    const native = await runScriptNative('exception', { suite: 'v2', features: WASM3, dir, work: dir, libDir: dir, host, verify: true });
+    assert.deepEqual(native.failures, []);
+    assert.equal(native.passed, commands.length);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

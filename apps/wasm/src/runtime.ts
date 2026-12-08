@@ -6,7 +6,7 @@
 import { decode } from './binary.ts';
 import { validate } from './validate.ts';
 import { translate } from './translate.ts';
-import { Trap, trap, WASM2, checkParamFacts, funcTypes, funcTypeText, sameFuncType, WasmException } from '@go-go-golems/ctk-mid';
+import { Trap, trap, WASM3, checkParamFacts, funcTypes, funcTypeText, sameFuncType, WasmException } from '@go-go-golems/ctk-mid';
 import type { Features, FuncType, GlobalType, Instr, Limits, MidRuntime, ParamFacts, RefType, ValType, WasmModule, MidIR } from '@go-go-golems/ctk-mid';
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 
@@ -202,10 +202,10 @@ export interface Compiled {
   features: Features;
 }
 
-export function compile(bytes: Uint8Array, features: Features = WASM2): Compiled {
+export function compile(bytes: Uint8Array, features: Features = WASM3, unwind = true): Compiled {
   const module = decode(bytes, { features });
   validate(module, features);
-  return { module, ir: translate(module, features), features };
+  return { module, ir: translate(module, features, unwind), features };
 }
 
 export class Instance implements MidRuntime {

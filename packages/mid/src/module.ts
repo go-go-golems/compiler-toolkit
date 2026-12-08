@@ -166,8 +166,10 @@ export const WASM2: Features = {
   bulkMemory: true,
   referenceTypes: true,
   simd: true,
-  exceptionHandling: true,
+  exceptionHandling: false,
 };
+/** The Wasm 3.0 features implemented by this toolkit. */
+export const WASM3: Features = { ...WASM2, exceptionHandling: true };
 
 /** A malformed binary (assert_malformed), an invalid module (assert_invalid), or a failed link (assert_unlinkable). */
 export class CompileError extends Error {
@@ -242,4 +244,21 @@ export function usesSimd(m: WasmModule): boolean {
     m.elems.some(e => code(e.offset) || e.init.some(code)) ||
     m.datas.some(d => code(d.offset))
   );
+}
+
+/** Whether a decoded module uses the exception-handling proposal. */
+export function usesExceptionHandling(m: WasmModule): boolean {
+  const ref = (types: ValType[]) => types.includes('exnref');
+  const code = (body: Instr[]) => body.some(i =>
+    i.op === 'throw' || i.op === 'throw_ref' || i.op === 'try_table' || i.bt === 'exnref' ||
+    i.ref === 'exnref' || i.types?.includes('exnref'));
+  return m.tags.length > 0 ||
+    m.types.some(t => ref(t.params) || ref(t.results)) ||
+    m.imports.some(i => i.desc.kind === 'tag' ||
+      (i.desc.kind === 'table' && i.desc.table.elem === 'exnref') ||
+      (i.desc.kind === 'global' && i.desc.global.type === 'exnref')) ||
+    m.tables.some(t => t.elem === 'exnref') ||
+    m.globals.some(g => g.type.type === 'exnref' || code(g.init)) ||
+    m.elems.some(e => e.type === 'exnref' || e.init.some(code)) ||
+    m.codes.some(c => ref(c.locals) || code(c.body));
 }

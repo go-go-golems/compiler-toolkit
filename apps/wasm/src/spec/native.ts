@@ -12,6 +12,7 @@ import { compileWasm } from '../compile.ts';
 import { CompileError, UnsupportedError, v128 } from '@go-go-golems/ctk-mid';
 import type { V128 } from '@go-go-golems/ctk-mid';
 import { hostTarget, linkAll } from '../native/build.ts';
+import type { Features } from '@go-go-golems/ctk-mid';
 import type { NativeTarget } from '@go-go-golems/ctk-backend';
 import { FEATURES, messageMatches, parseValue, specDir, v128Matches } from './runner.ts';
 import type { Command, JsonValue, ScriptResult } from './runner.ts';
@@ -19,6 +20,7 @@ import { readModule } from './modules.ts';
 
 export interface NativeOptions {
   suite: 'v1' | 'v2';
+  features?: Features;
   /** run every valid module after Wasm → mid → Wasm (spec/modules.ts) */
   roundtrip?: boolean;
   verbose?: boolean;
@@ -65,6 +67,7 @@ function encodeArg(v: JsonValue): string {
     case 'externref':
       return s === 'null' ? '0' : (BigInt(s) + 1n).toString(16);
     case 'funcref':
+    case 'exnref':
       if (s === 'null') return '0';
   }
   throw new Unsupported(`values of type ${v.type}`);
@@ -91,6 +94,7 @@ function resultMatches(bits: bigint, e: JsonValue): boolean {
     case 'externref':
       return s === 'null' ? bits === 0n : bits === BigInt(s) + 1n;
     case 'funcref':
+    case 'exnref':
       return s === 'null' ? bits === 0n : bits !== 0n;
   }
   throw new Unsupported(`values of type ${e.type}`);
@@ -99,7 +103,7 @@ function resultMatches(bits: bigint, e: JsonValue): boolean {
 /** Run one script natively; never throws for a failing assertion. */
 export async function runScriptNative(name: string, opts: NativeOptions): Promise<ScriptResult> {
   const dir = opts.dir ?? specDir(opts.suite);
-  const features = FEATURES[opts.suite];
+  const features = opts.features ?? FEATURES[opts.suite];
   const script = JSON.parse(readFileSync(join(dir, `${name}.json`), 'utf8')) as { commands: Command[] };
   const r: ScriptResult = { name, passed: 0, failed: 0, skipped: 0, unsupported: 0, mismatches: 0, failures: [], notes: [] };
   const work = join(opts.work, opts.suite, name);
@@ -217,7 +221,7 @@ export async function runScriptNative(name: string, opts: NativeOptions): Promis
         case 'assert_return': {
           if (onUnsupported(c)) break;
           const exp = c.expected ?? [];
-          for (const e of exp) if (!['i32', 'i64', 'f32', 'f64', 'v128', 'externref', 'funcref'].includes(e.type)) throw new Unsupported(`values of type ${e.type}`);
+          for (const e of exp) if (!['i32', 'i64', 'f32', 'f64', 'v128', 'externref', 'funcref', 'exnref'].includes(e.type)) throw new Unsupported(`values of type ${e.type}`);
           action(c, reply => {
             const [k, ...vals] = reply.split(' ');
             const expected = `expected [${exp.map(e => `${e.type}:${e.value}`).join(', ')}]`;

@@ -63,3 +63,23 @@ Two discovery commands returned path errors: `rg -n 'fetch\.argv|fetches\.get|ne
 ## 4. Pin and submit conformance
 
 Pinned the canonical WebAssembly/spec revision 4be0857b2e017869ed4c1e7e834a08bdada5caf8 and wasm-tools 1.264.0 in the ticket gate. Preserve the WAST source line numbers and omit only the cases that require tail calls, typed function references or recursive/subtyped tag types. The binary suite has 99 checks, and the pinned text assembler checks two quoted malformed modules. `npm run gate -- link` linked the ticket config. `npm run gate -- test --base 203187b76a1b --engines interp --detach` submitted r418 for the interpreter and both native hosts, in addition to the standard test event suites. Targeted `TK_CHECKS=1 node --conditions=ctk-source --test apps/wasm/test/exception.test.ts` also passed.
+
+Implementation and conformance setup committed as 5dfdc85. `npm run gate -- status r418` reports `no x64 host has data:wasm-exceptions-4be0857b2e01-wasm-tools-1.264.0` and the equivalent for arm64. Existing regression jobs are still queued. The declared fetch needs a matching scheduler data capability.
+
+The gate fetch was moved into the suite runner and the pin script remains a fingerprinted input. Resubmitted as r443. `npm run gate -- status r443` reported `spec/eh-interp @x64: fail: throw` and the same script failed on both x64 native modes. The converted fixture expects the required and actual operand stacks in two validation messages. Added those details specifically for throw; the rest of the validator's existing error format stays as before.
+
+Source discovery used two stale paths. `rg -n 'export .*forward|export .*load' tools/gate/src/{remote,load}.ts tools/gate/config.ts` reported `rg: tools/gate/src/load.ts: No such file or directory (os error 2)`. `rg -n 'interface LedgerLine|interface JobResult|job.*log' tools/gate/src/{protocol,client}.ts tools/gate/types.ts` reported `rg: tools/gate/src/protocol.ts: No such file or directory (os error 2)`. The CLI imports point to the actual client and deployment modules.
+
+r443 reached all EH jobs. Exact own-request evidence confirmed the two throw diagnostics were the only EH script failures. The package test reported `8 failed (258 passed, 2 skipped)` on x64. Its log shows `call_indirect has no attr 'eh' (attrs: sig, table, ty)` after feeding an instrumented module into the RV32 interpreter legalization and old binary cases expecting `illegal opcode` or `malformed import kind` for bytes that the newer format reserves for EH. The latter establishes the need to keep a historical WASM2 feature preset.
+
+`ssh manuel@uu.local "rg -m 22 '^✖ |has no attr .eh.|select: .*exn' /home/manuel/ctk-uu/gated/jobs/0cfb9f-j447/log"` returned `bash: line 1: rg: command not found`. Reading only this job's log with awk instead.
+
+Added explicit nullable exception-reference decoding and a dual-engine unit test for mixed vector/integer/float payloads, multi-value results, null traps, and repeated rethrow from a table. The decoder, validator, interpreter and native compiler now default to WASM3. Public WASM2 still rejects EH syntax for the historical suite. RV32 sampling paths translate without unwind polling and the RV32 legal IR excludes EH-specific operations, preserving the existing RV32 unit tests without implementing the proposal there.
+
+Request r484 used the broad `--engines interp` on a checkpoint and selected unrelated long-running interpreter workloads. Cancelled it and registered a dedicated `eh-interp` selector, so checkpoints include exactly the interpreter work the brief requires.
+
+## 5. Native and historical feature validation
+
+Submitted scoped checkpoint r516 with `npm run gate -- checkpoint --base 203187b76a1b --engines eh-interp --detach`. Its 25 demands include the EH interpreter, native and native-checked suites, ordinary package suites, the historical native specs, benchmarks, C corpora, and the native real-world ladder. The initial decoder checkpoint r350 passed the historical native spec counts on both hosts, benchmark checksums, corpora minima, and real-world checksums. Its six package failures were on the earlier intermediate schema before native/module consumers were updated.
+
+The mixed payload unit passed locally on x86-64 with checks off and on, and the Wasm workspace type-check passed. The pinned conformance suite and history keep exact message assertions. Legacy work was not attempted because the mandatory checkpoint was still in flight, and the brief places it after the final-form gates.

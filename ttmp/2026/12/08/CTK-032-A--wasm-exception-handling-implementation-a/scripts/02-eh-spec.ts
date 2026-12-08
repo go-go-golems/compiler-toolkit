@@ -1,17 +1,19 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { WASM3 } from '@go-go-golems/ctk-mid';
 import { Items, printItems } from '@go-go-golems/ctk-wasm/items';
 import { buildHost } from '@go-go-golems/ctk-wasm/native';
 import { runScriptNative } from '../../../../../../apps/wasm/src/spec/native.ts';
 import { runScript } from '../../../../../../apps/wasm/src/spec/runner.ts';
 import type { Command } from '../../../../../../apps/wasm/src/spec/runner.ts';
-import { dataName, scripts } from './01-eh-data.ts';
+import { dataName, fetchData, scripts } from './01-eh-data.ts';
 
 const [engine, thirdParty, work] = process.argv.slice(2);
 if (engine === '--list-items') {
   printItems(scripts);
 } else {
+  fetchData(thirdParty);
   const items = Items.fromEnv();
   const dir = join(thirdParty, dataName);
   const host = engine === 'interp' ? '' : buildHost(work);
@@ -19,8 +21,8 @@ if (engine === '--list-items') {
     if (!items.wants(name)) continue;
     const start = performance.now();
     const r = host
-      ? await runScriptNative(name, { suite: 'v2', dir, work, libDir: work, host, verify: true, checked: engine === 'checked' })
-      : runScript(name, { suite: 'v2', dir });
+      ? await runScriptNative(name, { suite: 'v2', features: WASM3, dir, work, libDir: work, host, verify: true, checked: engine === 'checked' })
+      : runScript(name, { suite: 'v2', features: WASM3, dir });
     // The compiler reads binary modules. Exercise the pinned text converter on the quoted malformed modules.
     const { commands } = JSON.parse(readFileSync(join(dir, `${name}.json`), 'utf8')) as { commands: Command[] };
     for (const c of commands) {

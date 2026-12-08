@@ -50,3 +50,38 @@
 - **What I expected:** Those paths would resolve to executor implementation files and manuals.
 - **Cost:** Search by content in verified directories.
 - **Severity:** annoyed
+
+## r418 rejected the new fetch before dispatch
+- **Command:** `npm run gate -- test --base 203187b76a1b --engines interp --detach` (r418), observed with `npm run gate -- status r418`
+- **What happened:** `spec/eh-interp @x64: error (no x64 host has data:wasm-exceptions-4be0857b2e01-wasm-tools-1.264.0): tag, throw, throw_ref, try_table`; the same error hit the four native demands on x64 and arm64.
+- **What I expected:** A declared fetch hook would make the data available before suite execution.
+- **Cost:** All 20 EH items were rejected at scheduling. Inspecting how fetches interact with host data capabilities.
+- **Severity:** blocked
+
+## r443 status omitted the failing assertion diagnostics
+- **Command:** `npm run gate -- status r443` and `npm run gate -- ledger r443`
+- **What happened:** Status printed `spec/eh-interp @x64: fail: throw` and likewise for both x64 native suites. The ledger's first page lists pending regular suites and hides the exception item details.
+- **What I expected:** See the failing assertion or error while unrelated jobs were queued.
+- **Cost:** Inspected the pinned converted fixture and compared its exact diagnostic text with the validator.
+- **Severity:** slowed
+
+## Gate diagnostic source discovery used stale paths
+- **Command:** `rg -n 'export .*forward|export .*load' tools/gate/src/{remote,load}.ts tools/gate/config.ts` and `rg -n 'interface LedgerLine|interface JobResult|job.*log' tools/gate/src/{protocol,client}.ts tools/gate/types.ts`
+- **What happened:** `rg: tools/gate/src/load.ts: No such file or directory (os error 2)` and `rg: tools/gate/src/protocol.ts: No such file or directory (os error 2)`.
+- **What I expected:** Source names corresponding to the imports I was looking for.
+- **Cost:** Read the CLI imports and queried only our request via its client.
+- **Severity:** annoyed
+
+## rg is missing on the gate worker's SSH PATH
+- **Command:** `ssh manuel@uu.local "rg -m 22 '^✖ |has no attr .eh.|select: .*exn' /home/manuel/ctk-uu/gated/jobs/0cfb9f-j447/log"`
+- **What happened:** `bash: line 1: rg: command not found`
+- **What I expected:** Filter our job log on the worker.
+- **Cost:** Use awk for the same read-only filter.
+- **Severity:** annoyed
+
+## r484 selected unrelated interpreter workloads
+- **Command:** `npm run gate -- checkpoint --base 203187b76a1b --engines interp --detach` (r484)
+- **What happened:** Alongside `spec/eh-interp`, it selected `corpus/c-testsuite/interp`, `corpus/torture/interp`, and the Doom, Lua, SQLite, and zstd interpreter runs.
+- **What I expected:** The required EH interpreter checks alongside the native checkpoint.
+- **Cost:** Cancelled my own overbroad request and assigned the EH interpreter suite its own engine selector.
+- **Severity:** slowed

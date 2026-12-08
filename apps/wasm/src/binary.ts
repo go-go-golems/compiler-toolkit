@@ -3,7 +3,7 @@
 // for assert_malformed ("unexpected end", "integer too large", "section size mismatch", …). Validity (types,
 // indices) is the validator's job, except where the binary format itself decides it.
 
-import { FC_OPS, FD_OPS, OPS, v128, WASM2, malformed } from '@go-go-golems/ctk-mid';
+import { FC_OPS, FD_OPS, OPS, v128, WASM3, malformed } from '@go-go-golems/ctk-mid';
 import type {
   BlockType,
   Data,
@@ -123,7 +123,7 @@ export interface DecodeOptions {
 
 /** Decode a module; throws a CompileError ('malformed') with the spec's message. */
 export function decode(bytes: Uint8Array, opts: DecodeOptions = {}): WasmModule {
-  const features = opts.features ?? WASM2;
+  const features = opts.features ?? WASM3;
   const r = new Reader(bytes);
   if (bytes.length < 4) throw malformed('unexpected end');
   const magic = bytes.subarray(0, 4);
@@ -290,6 +290,9 @@ class Decoder {
       case 0x69:
         if (this.f.exceptionHandling) return 'exnref';
         break;
+      case 0x63:
+        if (this.f.exceptionHandling && this.r.sN(33) === -23n) return 'exnref';
+        break;
       case 0x6f:
         if (this.f.referenceTypes) return 'externref';
         break;
@@ -297,6 +300,14 @@ class Decoder {
     throw malformed('malformed value type');
   }
   refType(): RefType {
+    if (this.r.peek() === 0x63 && this.f.exceptionHandling) {
+      this.r.u8();
+      if (this.r.sN(33) === -23n) return 'exnref';
+      throw malformed('malformed reference type');
+    }
+    return this.heapType();
+  }
+  heapType(): RefType {
     const b = this.typeCode();
     if (b === 0x69 && this.f.exceptionHandling) return 'exnref';
     if (b === 0x70) return 'funcref';
@@ -564,7 +575,7 @@ class Decoder {
           ins.types = this.vec(() => this.valType());
           break;
         case 'reftype':
-          ins.ref = this.refType();
+          ins.ref = this.heapType();
           break;
         case 'memory.init':
           ins.x = r.u32();

@@ -11,7 +11,8 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { render } from './render.ts';
 import type { DemandRecords } from './remote.ts';
-import type { LedgerLine, RequestSpec, RequestView } from './types.ts';
+import type { ToolVersions } from '../../gate/inputs.ts';
+import type { Arch, LedgerLine, RequestSpec, RequestView } from './types.ts';
 
 export interface Client {
   submit(spec: RequestSpec): Promise<string>;
@@ -26,6 +27,8 @@ export interface Client {
   explain(id: string): Promise<string[]>;
   cancel(id: string): Promise<void>;
   hosts(): Promise<unknown[]>;
+  /** the versions each architecture's jobs run with (remote.ts toolchains), for the planner's fingerprints */
+  toolchains(): Promise<Partial<Record<Arch, ToolVersions>>>;
   close(): void;
 }
 
@@ -66,6 +69,7 @@ export function connect(path: string): Promise<Client> {
         explain: async id => (await ask({ op: 'explain', id }))['lines'] as string[],
         cancel: async id => void (await ask({ op: 'cancel', id })),
         hosts: async () => (await ask({ op: 'hosts' }))['hosts'] as unknown[],
+        toolchains: async () => ((await ask({ op: 'toolchains' }))['toolchains'] ?? {}) as Partial<Record<Arch, ToolVersions>>,
         close: () => socket.end(),
       }),
     );

@@ -1,6 +1,7 @@
 // hostd.ts — a host's executor (CTK-029 design §6.3): the server's hands on one machine. It speaks JSON lines: commands
 // on stdin, events on stdout. On uu it is the server's own child; on another host it is started over ssh and its
-// stdio is joined to the server's socket by attach.ts (the server cannot reach that host itself: the host dials in).
+// stdio is joined to the server's socket: the server starts it over ssh (server.ts --ssh-hosts; bling from uu, with a
+// key of its own), or `npm run gate -- server attach HOST` joins it from a machine that reaches both (deploy.ts).
 //
 //   node tools/gated/src/hostd.ts --name HOST [--root DIR]      HOST as in tools/gate/hosts.ts
 //
@@ -16,7 +17,7 @@
 // dropped and runs the jobs' remaining items again.
 //
 // Commands:                                                      Events:
-//   {"op":"start","job":{…}}      start a job                     {"ev":"hello","name","arch","pid","nproc","jobs":[{id,state}]}
+//   {"op":"start","job":{…}}      start a job                     {"ev":"hello","name","arch","pid","nproc","jobs":[{id,state}],"toolchain"}
 //   {"op":"kill","id"}            stop it                         {"ev":"item","id","line"}       a finished item (ctk-records/2)
 //   {"op":"forget","id"}          its end was received            {"ev":"end","id","end"}         job.ts's end.json
 //   {"op":"list","re","tree","suites"}  the suites' items          {"ev":"listed","re","items","errors"}
@@ -30,6 +31,7 @@ import { cpus, homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { toolchain } from '../../gate/agent.ts';
 import { HOSTS } from '../../gate/hosts.ts';
 import type { Host } from '../../gate/types.ts';
 
@@ -46,6 +48,8 @@ export interface StartJob {
   cpus?: string;
   timeoutMs: number;
   commit?: string;
+  /** run it in a copy of its suite's declared inputs, traced (tools/gate/job.ts, enforce.ts) */
+  enforce?: boolean;
 }
 
 export interface Tracked {
@@ -93,7 +97,11 @@ export class Hostd {
       jobs.push({ id, state: ended ? 'ended' : 'running' });
       this.tracked.set(id, { id, dir, offset: 0, rest: '', ended: false });
     }
-    this.out({ ev: 'hello', name: this.host.name, arch: this.host.arch, pid: process.pid, nproc: cpus().length, jobs });
+    // the versions its jobs run with (the jobs' node is this one; their environment is this one's with the host's env):
+    // the toolchain part of the fingerprints the planner computes (tools/gate/inputs.ts)
+    const env: NodeJS.ProcessEnv = { ...process.env, ...Object.fromEntries(Object.entries(this.host.env).map(([k, v]) => [k, expand(v)])) };
+    const tc = toolchain(env);
+    this.out({ ev: 'hello', name: this.host.name, arch: this.host.arch, pid: process.pid, nproc: cpus().length, jobs, toolchain: { node: tc.node, ...tc.tools } });
     this.prune();
     this.timers.push(setInterval(() => this.poll(), 300));
     this.timers.push(setInterval(() => this.sample(), 10_000));

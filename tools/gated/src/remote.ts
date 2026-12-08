@@ -15,7 +15,12 @@
 //   - persists its state: the scheduler's snapshot() after every change (at most once a second), each job's item
 //     lines in a file of their own.
 //
-// Results are keyed by tree in this phase (design §4.3: `keyBy: 'tree'`); phase 6 switches to inputs.
+// Evidence reuse across trees (design §6.6, §7 phase 6) is on: the scheduler runs REUSE (keyed by the demands' input
+// fingerprints, a 5% audit at `pr`, a 7-day expiry), and every suite's job runs enforced (in a copy of its declared
+// inputs, traced: tools/gate/job.ts). A job's item lines count only when its end says the run was enforced and read
+// nothing outside its inputs; otherwise they are dropped and the items run again (an agent killed outright, a lost
+// host), or, when it read outside, every item fails, naming the files. The hosts' toolchains, from their executors'
+// hello, go to the planner on the client (`toolchains`), so that the fingerprints are comparable across trees.
 
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
@@ -23,8 +28,11 @@ import { join } from 'node:path';
 import { POLICY } from '../../gate/events.ts';
 import type { Event } from '../../gate/events.ts';
 import { Cores } from '../../gate/lock.ts';
+import type { ToolVersions } from '../../gate/inputs.ts';
+import { ITEM_SCHEMA } from '../../gate/records.ts';
+import { policy as makePolicy, REUSE } from './policy.ts';
 import { Scheduler } from './scheduler.ts';
-import type { HostSpec, ItemEnd, Job, JobEnd, Policy, RequestSpec, RequestView } from './types.ts';
+import type { Arch, HostSpec, ItemEnd, Job, JobEnd, Policy, RequestSpec, RequestView } from './types.ts';
 
 export interface Link {
   send(o: object): void;
@@ -48,6 +56,9 @@ export interface RemoteOptions {
   lostAfterMs?: number;
   /** the host whose executor lists items (default: the first) */
   lister?: string;
+  /** run every suite's job enforced, and take items only from enforced ends (default true; false only in tests of
+   * trees without declarations) */
+  enforce?: boolean;
   log?: (line: string) => void;
 }
 
@@ -60,6 +71,12 @@ export interface EndFile {
   stopped?: boolean;
   infra?: string;
   error?: string;
+  /** enforced (tools/gate/job.ts): its copy's size, traced */
+  enforced?: { files: number; traced: boolean };
+  /** enforced: the files of the tree it read outside its declared inputs */
+  outside?: string[];
+  /** enforcement was asked; the suite declares why it cannot be */
+  unenforced?: string;
 }
 
 /** what a client needs to judge a request (verdict.ts): per demand, its items' lines and its jobs' ends */
@@ -82,6 +99,8 @@ interface HostRt {
   link: Link | null;
   cores: Cores;
   load?: { load: number[]; nproc: number; at: number };
+  /** the versions its jobs run with, from its executor's hello */
+  toolchain?: ToolVersions;
   lostTimer?: NodeJS.Timeout;
   pending: Map<number, (m: Record<string, unknown>) => void>;
 }
@@ -116,11 +135,12 @@ export class Remote {
       const s = JSON.parse(readFileSync(snap, 'utf8')) as { serverId: string; scheduler: unknown };
       this.serverId = s.serverId;
       this.sched = Scheduler.restore(s.scheduler);
-      this.sched.policy = { ...this.sched.policy, ...o.policy };
+      // the policy is the code's, not the snapshot's
+      this.sched.policy = makePolicy({ ...REUSE, ...o.policy });
       this.log(`restored ${this.sched.requests.size} requests and ${this.sched.jobs.size} jobs from ${snap}`);
     } else {
       this.serverId = randomBytes(3).toString('hex');
-      this.sched = new Scheduler([], { keyBy: 'tree', ...o.policy }, now);
+      this.sched = new Scheduler([], { ...REUSE, ...o.policy }, now);
     }
     this.sched.onReport = v => {
       if (v.interim) return;
@@ -194,7 +214,7 @@ export class Remote {
     if (!h || this.closed) return;
     switch (m['ev']) {
       case 'hello':
-        return this.hello(name, h, m as { jobs: { id: string; state: string }[]; nproc: number });
+        return this.hello(name, h, m as { jobs: { id: string; state: string }[]; nproc: number; toolchain?: ToolVersions });
       case 'item': {
         const j = this.jobOf(String(m['id']));
         if (!j) return;
@@ -223,8 +243,8 @@ export class Remote {
         writeFileSync(join(this.o.state, 'lines', `${j.id}.end.json`), JSON.stringify({ ...end, host: name }));
         const asked = this.killAsked.has(j.id);
         const kind: JobEnd['kind'] = end.infra ? 'infra' : end.stopped ? (asked ? 'stopped' : 'lost') : 'done';
-        const error = end.infra ?? end.error ?? (end.exit !== 0 && end.exit !== null ? `exit ${end.exit}` : end.signal && !asked ? `killed by ${end.signal}` : undefined);
-        this.endJob(j, { kind, ms: end.ms, ...(error ? { error } : {}) });
+        const error = end.infra ?? end.error ?? (end.outside?.length ? `read outside its inputs: ${end.outside.slice(0, 5).join(', ')}` : undefined) ?? (end.exit !== 0 && end.exit !== null ? `exit ${end.exit}` : end.signal && !asked ? `killed by ${end.signal}` : undefined);
+        this.endJob(j, { kind, ms: end.ms, ...(error ? { error } : {}) }, end);
         this.pump();
         return;
       }
@@ -247,8 +267,9 @@ export class Remote {
     }
   }
 
-  private hello(name: string, h: HostRt, m: { jobs: { id: string; state: string }[]; nproc: number }): void {
+  private hello(name: string, h: HostRt, m: { jobs: { id: string; state: string }[]; nproc: number; toolchain?: ToolVersions }): void {
     clearTimeout(h.lostTimer);
+    if (m.toolchain) h.toolchain = m.toolchain;
     const now = Date.now();
     const st = this.sched.hosts.get(name)!;
     if (st.state === 'lost') this.sched.hostBack(name, now);
@@ -321,7 +342,7 @@ export class Remote {
     this.cpusOf.set(j.id, got.ids);
     const argv = j.params?.['argv'] ? (JSON.parse(j.params['argv']) as string[]) : undefined;
     const coarse = !!argv || !j.suite || (j.items.length === 1 && j.items[0] === j.suite);
-    h.link.send({ op: 'start', job: { id: this.hostId(j), tree: j.tree, ...(j.suite && !argv ? { suite: j.suite } : {}), ...(argv ? { argv } : {}), items: j.items, coarse, cpus: got.cpus, timeoutMs: j.timeoutMs, ...(j.params?.['commit'] ? { commit: j.params['commit'] } : {}) } });
+    h.link.send({ op: 'start', job: { id: this.hostId(j), tree: j.tree, ...(j.suite && !argv ? { suite: j.suite } : {}), ...(argv ? { argv } : {}), items: j.items, coarse, cpus: got.cpus, timeoutMs: j.timeoutMs, ...(j.params?.['commit'] ? { commit: j.params['commit'] } : {}), ...(this.enforced(j) ? { enforce: true } : {}) } });
     if (j.neighbours) {
       // a timed job: the host's load at its start, as fresh as the last sample
       h.link.send({ op: 'sample' });
@@ -329,12 +350,40 @@ export class Remote {
     }
   }
 
-  private endJob(j: Job, e: { kind: JobEnd['kind']; ms?: number; error?: string }): void {
+  /** a suite's job, run enforced (a timed run's command is not a suite: it runs in its tree) */
+  private enforced(j: Job): boolean {
+    return this.o.enforce !== false && !!j.suite && !j.params?.['argv'];
+  }
+
+  /** an enforced job's lines as its end allows: all of them when it ran enforced (or its suite declares why it
+   * cannot) and read nothing outside its inputs; each item failed when it read outside; none when nothing says how
+   * it ran (its agent killed outright, its host lost before its end): those items run again */
+  private vet(j: Job, end: EndFile | undefined): void {
+    if (!this.enforced(j)) return;
+    const seen = this.reload(j.id);
+    const f = join(this.o.state, 'lines', `${j.id}.jsonl`);
+    if (end?.outside?.length) {
+      const why = `read outside its inputs: ${end.outside.slice(0, 10).join(', ')}${end.outside.length > 10 ? `, … (${end.outside.length})` : ''}`;
+      for (const it of j.items) {
+        const old = seen.get(it);
+        const n = old ? Number(old['passed'] ?? 0) + Number(old['failed'] ?? 0) : 0;
+        seen.set(it, { ...(old ?? { schema: ITEM_SCHEMA, item: it, key: 'suite', ms: 0 }), outcome: 'fail', ...(n ? { passed: 0, failed: n } : {}), error: why });
+      }
+      this.log(`${j.id} ${j.suite} on ${j.host}: ${why}`);
+    } else if (!end?.enforced?.traced && !end?.unenforced) {
+      if (seen.size) this.log(`${j.id} ${j.suite} on ${j.host}: ${seen.size} item lines dropped (no enforced end: ${end ? 'its end does not say it was enforced' : 'it has no end'}); they run again`);
+      seen.clear();
+    } else return;
+    writeFileSync(f, [...seen.values()].map(r => `${JSON.stringify(r)}\n`).join(''));
+  }
+
+  private endJob(j: Job, e: { kind: JobEnd['kind']; ms?: number; error?: string }, end?: EndFile): void {
     const host = j.host ? this.hosts.get(j.host) : undefined;
     const ids = this.cpusOf.get(j.id);
     if (host && ids) host.cores.release(ids);
     this.cpusOf.delete(j.id);
     this.killAsked.delete(j.id);
+    this.vet(j, end);
     const results: Record<string, ItemEnd> = {};
     const seen = this.lines.get(j.id);
     for (const it of j.items) {
@@ -483,6 +532,19 @@ export class Remote {
     return existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8')) as EndFile & { host: string }) : {};
   }
 
+  /** the versions each architecture's jobs run with, for the planner's fingerprints: an architecture whose hosts are not
+   * all connected, or disagree, is left out (its fingerprints end in `?` and stay keyed by tree) */
+  toolchains(): Partial<Record<Arch, ToolVersions>> {
+    const out: Partial<Record<Arch, ToolVersions>> = {};
+    const byArch = new Map<Arch, (ToolVersions | undefined)[]>();
+    for (const h of this.hosts.values()) byArch.set(h.cfg.spec.arch, [...(byArch.get(h.cfg.spec.arch) ?? []), h.link ? h.toolchain : undefined]);
+    for (const [arch, tcs] of byArch) {
+      const keys = new Set(tcs.map(t => (t ? JSON.stringify(Object.entries(t).sort()) : '')));
+      if (keys.size === 1 && tcs[0]) out[arch] = tcs[0];
+    }
+    return out;
+  }
+
   /** each host: its cores, what it may use now and why, its load, its jobs */
   hostsView(): unknown[] {
     const now = Date.now();
@@ -524,9 +586,11 @@ export class Remote {
     renameSync(`${f}.tmp`, f);
   }
 
-  /** requests and jobs that ended two days ago, and their lines */
+  /** requests and jobs that ended two days ago, and their lines; evidence older than the policy allows (seven days),
+   * and the jobs and lines that only it kept */
   prune(): void {
-    this.sched.prune(Date.now(), 2 * 86_400_000);
+    const n = this.sched.prune(Date.now(), 2 * 86_400_000);
+    if (n.requests || n.jobs || n.evidence) this.log(`pruned ${n.requests} requests, ${n.jobs} jobs, ${n.evidence} items of expired evidence`);
     for (const f of readdirSync(join(this.o.state, 'lines'))) {
       const id = f.replace(/\.(jsonl|end\.json)$/, '');
       if (!this.sched.jobs.has(id)) {

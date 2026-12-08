@@ -1,6 +1,9 @@
 // cli.ts — `npm run gate -- EVENT …`: the client of gated (CTK-029 design §7 phase 4, §9). It plans with the planner
-// (tools/gate/events.ts), uploads the worktree to the hosts that will run it, submits to the server on uu, and waits for
-// the verdict, which it judges with this tree's tools/gate/suites.ts (verdict.ts).
+// (tools/gate/events.ts) with the hosts' toolchains from the server (so that the demands' fingerprints are comparable
+// across trees: the server reuses passes by them), uploads the worktree to the hosts that will run it, submits to the
+// server on uu, and waits for the verdict, which it judges with this tree's tools/gate/suites.ts (verdict.ts): the
+// request's own tree, since the client submits the worktree it runs in. `wait`, `status` and `ledger` from another
+// checkout say when they judge a request of another tree.
 //
 //   npm run gate -- test|checkpoint|pr|integrate|sweep|campaign [options]
 //     --base REV --changed f,g --engines a,b --parts r,s --campaigned r,s --seeds N    as for `plan`
@@ -84,6 +87,8 @@ export async function main(argv: string[]): Promise<number> {
               lines[0] = lines[0]!.replace(/^\S+/, word);
               lines.push(`  (by suites.ts; the scheduler's item verdict is ${v.verdict})`);
             }
+            const other = otherTree(v);
+            if (other) lines.push(other);
           }
           process.stdout.write(`${lines.join('\n')}\n`);
         }
@@ -160,8 +165,28 @@ async function submitEvent(event: Event, argv: string[]): Promise<number> {
   const tree = info.hash.slice(0, 16);
   o.requester ??= basename(REPO);
   o.task ??= branch() ?? 'worktree';
+  // the server first: its hosts' toolchains are the fingerprints' toolchain part (a dry run plans without them)
+  const fwd = dry ? null : await forward();
+  const c = fwd ? await connect(fwd.path) : null;
+  try {
+    if (c) o.toolchains = await c.toolchains();
+    return await submitPlanned(event, o, { c, info, tree, only, detach, dry, json, label, out, extra });
+  } finally {
+    c?.close();
+    fwd?.close();
+  }
+}
+
+async function submitPlanned(
+  event: Event,
+  o: TreePlanOptions,
+  a: { c: Client | null; info: ReturnType<typeof treeInfo>; tree: string; only: string[]; detach: boolean; dry: boolean; json: string | undefined; label: string | undefined; out: string; extra: string[] },
+): Promise<number> {
+  const { c, info, tree, only, detach, dry, json, label, out, extra } = a;
   const pl = planTree(o);
   const notes: string[] = [...pl.notes];
+  const known = Object.keys(o.toolchains ?? {});
+  if (!dry) notes.push(known.length ? `fingerprints with the toolchains of ${known.join(', ')} (from the server's executors)` : "no host's toolchain is known: every fingerprint ends in `?`, and evidence is reused on this tree only");
   let requests: RequestSpec[] = pl.requests.map(r => ({ ...r, tree }));
   if (event === 'timing') {
     if (!label || !/^[\w.-]+$/.test(label)) throw new Error('timing needs --label NAME (letters, digits, . _ -): the results are ~/ctk-uu/results/NAME.*');
@@ -186,13 +211,11 @@ async function submitEvent(event: Event, argv: string[]): Promise<number> {
     log('nothing to submit');
     return 0;
   }
-  if (dry) {
+  if (dry || !c) {
     log(`would upload the tree to ${hosts.join(', ')} and submit ${requests.length} request(s) to the server on ${GATED.server}`);
     return 0;
   }
-  const fwd = await forward();
-  const c = await connect(fwd.path);
-  try {
+  {
     await upload(REPO, tree, hosts, log);
     const ids: string[] = [];
     for (const r of requests) {
@@ -213,9 +236,16 @@ async function submitEvent(event: Event, argv: string[]): Promise<number> {
       log(r.status === 0 ? `results: ${out}/${label}.{json,md,csv,state.txt}` : `the results could not be fetched: ${r.stderr.trim()}`);
     }
     return code;
-  } finally {
-    c.close();
-    fwd.close();
+  }
+}
+
+/** a note when this checkout's suites.ts judges a request of another tree */
+function otherTree(v: RequestView): string | null {
+  try {
+    const mine = treeInfo(REPO).hash.slice(0, 16);
+    return v.tree === mine ? null : `  (judged with this checkout's tools/gate/suites.ts, tree ${mine}; the request ran tree ${v.tree}: wait from that tree's checkout for its own expectations)`;
+  } catch {
+    return null;
   }
 }
 
@@ -252,6 +282,8 @@ export async function waitFor(c: Client, ids: string[], o: { json?: string | und
     ok &&= pass;
     const took = v.finishedAt !== null ? clock(v.finishedAt - v.submittedAt) : '?';
     process.stdout.write(`${pass ? 'PASS' : 'FAIL'}  ${v.event} ${v.task} (${v.id}) on tree ${v.tree} after ${took}: ${v.items.total} items, ${v.items.run} run, ${v.items.shared} shared, ${v.items.cached} already proven${v.items.deferred ? `, ${v.items.deferred} deferred (budget)` : ''}${v.state !== 'done' ? `; the request was ${v.state}` : ''}\n`);
+    const other = otherTree(v);
+    if (other) process.stdout.write(`${other}\n`);
     process.stdout.write(`${renderVerdict(judged.demands).join('\n')}\n`);
     if (v.event === 'pr' || v.event === 'integrate' || !pass) process.stdout.write(`${ledgerLines(ledger, judged.demands, pass ? 0 : 20).join('\n')}\n`);
     for (const d of recs) for (const j of d.jobs) if (j.neighbours) process.stdout.write(`${neighbourLines(j.id, j.neighbours).join('\n')}\n`);

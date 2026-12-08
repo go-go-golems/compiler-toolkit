@@ -1,10 +1,10 @@
 // policy.ts — what the scheduler decides by. One default, and a model of how the gate schedules today (tools/gate:
 // every run its own scheduler, a host's slots as the only coordination, a whole-tree cache key).
 //
-// The server runs SERVING: evidence and sharing keyed by tree (design §4.3), until the declared inputs are enforced
-// in its executor's runs. Switching evidence reuse across trees on is running REUSE instead (design §6.6, §7 phase 6):
-// keyed by the inputs' fingerprints, with the audit (a `pr` re-runs 5% of what it takes from another tree's evidence)
-// and the 7-day expiry. The simulation's scenarios run DEFAULT, the scheduler's design without the audit.
+// The server runs REUSE (remote.ts; design §6.6, §7 phase 6): evidence and sharing keyed by the inputs' fingerprints,
+// with the audit (a `pr` re-runs 5% of what it takes from another tree's evidence) and the 7-day expiry, now that its
+// executor runs every suite's job enforced. SERVING, keyed by tree (design §4.3), is what it ran before. The
+// simulation's scenarios run DEFAULT, the scheduler's design without the audit.
 
 import type { Policy } from './types.ts';
 
@@ -59,10 +59,10 @@ export const TODAY: Policy = {
  * take from another tree's evidence */
 export const AUDIT: Policy['audit'] = { share: 0.05, events: ['pr'] };
 
-/** what the server runs until the switch: evidence and sharing only on identical trees */
+/** evidence and sharing only on identical trees: what the server ran before enforced inputs (phases 4-5) */
 export const SERVING: Policy = { ...DEFAULT, keyBy: 'tree' };
 
-/** the switch (design §7 phase 6): evidence and sharing across trees by declared, enforced inputs, audited */
+/** what the server runs (design §7 phase 6): evidence and sharing across trees by declared, enforced inputs, audited */
 export const REUSE: Policy = { ...DEFAULT, keyBy: 'inputs', audit: AUDIT };
 
 export function policy(over: Partial<Policy> = {}): Policy {

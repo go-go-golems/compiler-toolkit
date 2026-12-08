@@ -387,14 +387,23 @@ test('the state is data: a scheduler restored from a snapshot goes on as the old
   assert.deepEqual(copy.view(a), d.sched.view(a));
 });
 
-test('prune: old requests and jobs go, evidence stays', () => {
+test('prune: old requests go; a job that proved evidence stays until the evidence expires', () => {
   const d = new Driver();
   d.submit({ demands: [demand('one', 10)] });
-  d.end(d.running()[0]!);
+  const j = d.running()[0]!;
+  d.end(j);
   d.tick(3_600_000);
-  assert.deepEqual(d.sched.prune(d.now, 600_000), { requests: 1, jobs: 1 });
+  // the job's item lines are what a request taking its evidence is judged by: it stays, without its dependents
+  assert.deepEqual(d.sched.prune(d.now, 600_000), { requests: 1, jobs: 0, evidence: 0 });
+  assert.deepEqual(d.sched.jobs.get(j.id)!.dependents, []);
   const b = d.submit({ demands: [demand('one', 10)] });
   assert.equal(d.view(b).items.cached, 10);
+  // past the policy's 7 days the evidence goes, and with it the job; the next request runs again
+  d.tick(d.sched.policy.evidenceMaxAgeMs);
+  assert.deepEqual(d.sched.prune(d.now, 600_000), { requests: 1, jobs: 1, evidence: 10 });
+  assert.equal(d.sched.evidence.size, 0);
+  const c = d.submit({ demands: [demand('one', 10)] });
+  assert.equal(d.view(c).items.cached, 0);
 });
 
 test('render: a verdict, what ran, and failures by cause, in a few lines however many items failed', () => {

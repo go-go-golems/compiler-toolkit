@@ -2,7 +2,8 @@
 // (tools/gate/agent.ts --job) in a tree of their own: a copy of tools/gate whose suites.ts is a stub naming fake
 // suites (fixtures/items-runner.mjs). Items are listed on the host before submission, lines stream back as each item
 // ends, a suite run whole reports one line with its records, a preempted job keeps what it finished, and a host whose
-// executor goes away is lost, then reconciled when one is back.
+// executor goes away is lost, then reconciled when one is back. Every suite's job runs enforced where strace runs: one that reads a file
+// of the tree it does not declare fails every item, naming the file.
 
 import assert from 'node:assert/strict';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -11,6 +12,7 @@ import { dirname, join } from 'node:path';
 import test, { after } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type { Host, Suite } from '../../gate/types.ts';
+import { haveStrace } from '../../gate/enforce.ts';
 import { Hostd } from '../src/hostd.ts';
 import { Remote } from '../src/remote.ts';
 import type { Link } from '../src/remote.ts';
@@ -44,6 +46,8 @@ const SUITES: Suite[] = [
   suite('slow', 'run', { argv: ['node', RUNNER, 'run', '400'] }),
   suite('whole', 'whole', { list: undefined, expect: { a: { min: 2 }, b: { min: 1 } } }),
   suite('known', 'run', { expect: { k: { min: 18 } }, failuresAllowed: 'two programs it refuses' }),
+  suite('peeker', 'peek'),
+  suite('declared', 'peek', { inputs: { paths: ['secret.txt'] } }),
 ];
 
 const TREE = 'abc123';
@@ -57,6 +61,7 @@ function hostRoot(name: string): string {
   writeFileSync(join(tree, 'package-lock.json'), JSON.stringify({ lockfileVersion: 3, packages: {} }));
   mkdirSync(join(tree, 'node_modules'), { recursive: true });
   writeFileSync(join(tree, 'node_modules', '.package-lock.json'), JSON.stringify({ lockfileVersion: 3, packages: {} }));
+  writeFileSync(join(tree, 'secret.txt'), 'a file of the tree that only `declared` declares\n');
   writeFileSync(join(tree, '.complete'), '');
   return root;
 }
@@ -65,7 +70,8 @@ const HOST = (root: string): Host => ({ name: 'here', arch: 'x64', root, env: {}
 
 /** a Remote and an executor joined by a link, as the server joins them (asynchronously, as a pipe would) */
 function cluster(root: string, lostAfterMs = 60_000) {
-  const remote = new Remote({ hosts: [{ spec: { name: 'here', arch: 'x64', cores: 4, data: ['data:spec'] }, cpus: [] }], state: join(root, 'state'), lostAfterMs });
+  // enforced where strace runs: not inside an enforced gate's job, which is traced already (strace does not nest)
+  const remote = new Remote({ hosts: [{ spec: { name: 'here', arch: 'x64', cores: 4, data: ['data:spec'] }, cpus: [] }], state: join(root, 'state'), lostAfterMs, enforce: haveStrace() });
   const join_ = () => {
     let d: Hostd | null = null;
     const link: Link = { send: o => setImmediate(() => d?.handle(o as Record<string, unknown>)), close: () => d?.stop() };
@@ -146,6 +152,33 @@ test('remote: a host whose executor goes away is lost; its jobs run again when o
     assert.equal(v.verdict, 'pass');
     assert.ok(remote.sched.stats.lost >= 1);
     assert.ok(existsSync(join(root, 'state', 'scheduler.json')), 'the state is persisted');
+  } finally {
+    ex.d.stop();
+    await remote.close();
+  }
+});
+
+test('remote: every job enforced; a read outside the declared inputs fails each item by name; toolchains from the hello', { skip: !haveStrace() && 'no strace here (inside an enforced gate: strace does not nest)' }, async () => {
+  const root = hostRoot('four');
+  const { remote, join: attach } = cluster(root);
+  const ex = attach();
+  try {
+    await new Promise(r => setTimeout(r, 200));
+    const tc = remote.toolchains();
+    assert.equal(tc.x64?.node, process.version, 'the executor says which node its jobs run with');
+    const { id } = await remote.submit(request('checkpoint', [demand('peeker'), demand('declared')]));
+    await remote.report(id);
+    const judged = judgeRequest(remote.records(id), SUITES);
+    const [peeker, declared] = judged.demands;
+    assert.equal(peeker!.ok, false);
+    assert.equal(peeker!.d.lines.length, 20);
+    assert.ok(peeker!.d.lines.every(l => l['outcome'] === 'fail' && /read outside its inputs: secret\.txt/.test(String(l['error']))));
+    assert.deepEqual(peeker!.d.jobs[0]!.outside, ['secret.txt']);
+    assert.equal(declared!.ok, true, declared!.verdicts.map(v => v.message).join('\n'));
+    assert.equal(declared!.d.jobs[0]!.enforced?.traced, true);
+    // only the declared suite's passes are evidence
+    const proven = [...remote.sched.evidence.values()].reduce((n, m) => n + m.size, 0);
+    assert.equal(proven, 20);
   } finally {
     ex.d.stop();
     await remote.close();

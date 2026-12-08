@@ -1,12 +1,16 @@
 // deploy.ts — where gated runs, and how a client reaches it (CTK-029 design §4.4, §7 phase 4). The server is a user
 // process on uu (no systemd, no sudo); clients reach it over ssh through a forwarded unix socket; uu's executor is the
-// server's child, and bling's dials in through `server attach bling`, run from any machine that reaches both (today
-// the laptop: uu cannot ssh to bling, and bling's key is not trusted on uu).
+// server's child, and bling's is started by the server over ssh (GATED.sshHosts: uu reaches bling with a key of its
+// own, ~/.ssh/id_ed25519_gated, which bling accepts only from uu's address and with `restrict`: no forwarding, no
+// pty; the executor needs neither, only stdin and stdout). `server attach HOST` joins a host's executor from a machine
+// that reaches both, for a host the server cannot reach itself (not one of sshHosts: two executors of one host would
+// take each other's place).
 //
 //   npm run gate -- server up             copy the server's code to uu and bling, start the server on uu unless it runs
 //   npm run gate -- server down           stop it (SIGTERM: it saves its state first)
 //   npm run gate -- server status         whether it runs, its log's last lines
-//   npm run gate -- server attach bling   run bling's executor and join it to the server, until stopped
+//   npm run gate -- server attach HOST    run HOST's executor and join it to the server, until stopped (a host the
+//                                         server does not start itself)
 //
 // What is where (HOST_ROOT is hosts.ts's root: ~/ctk-uu on uu, ~/ctk-arm64 on bling):
 //   HOST_ROOT/gated/app/          tools/gate, tools/gated and the root package.json: the server's and executors' code
@@ -37,6 +41,8 @@ export const GATED = {
   server: 'uu',
   /** the hosts it schedules on */
   hosts: ['uu', 'bling'],
+  /** the hosts whose executors the server starts over ssh (the others but the server's own dial in: `server attach`) */
+  sshHosts: ['bling'],
   /** the socket on the server's host, absolute (ssh's -L needs it so) */
   remoteSocket: process.env['CTK_GATED_REMOTE_SOCKET'] ?? '/home/manuel/ctk-uu/gated/gated.sock',
 };
@@ -51,6 +57,12 @@ const host = (name: string): Host => {
   if (!h?.ssh) throw new Error(`no remote host ${name} in tools/gate/hosts.ts (${Object.keys(HOSTS).filter(n => HOSTS[n]!.ssh).join(', ')})`);
   return h;
 };
+
+/** the command that runs HOST's executor over ssh, from the server's host: its stdio is the executor's link */
+export function sshExecutor(name: string): string[] {
+  const h = host(name);
+  return [...SSH, h.ssh!, `cd ${remote(h.root)}/gated/app && exec ${h.node ?? 'node'} tools/gated/src/hostd.ts --name ${name}`];
+}
 
 /** the scheduler's view of hosts.ts's hosts */
 export function remoteHosts(names: string[]): RemoteHost[] {
@@ -161,11 +173,11 @@ export async function serverCommand(args: string[], repo: string): Promise<numbe
       }
       // one constant command line: no data crosses ssh in a shell string
       const r = ssh(
-        `. ~/ctk-uu/env && cd ${UU_DIR}/app && (setsid nohup node tools/gated/src/server.ts --socket ${UU_DIR}/gated.sock --state ${UU_DIR}/state --hosts ${GATED.hosts.join(',')} --here ${GATED.server} --lock ${UU_DIR}/server.lock --pidfile ${UU_DIR}/server.pid >> ${UU_DIR}/server.log 2>&1 < /dev/null &) && sleep 3 && tail -n 5 ${UU_DIR}/server.log`,
+        `. ~/ctk-uu/env && cd ${UU_DIR}/app && (setsid nohup node tools/gated/src/server.ts --socket ${UU_DIR}/gated.sock --state ${UU_DIR}/state --hosts ${GATED.hosts.join(',')} --here ${GATED.server} --ssh-hosts ${GATED.sshHosts.join(',')} --lock ${UU_DIR}/server.lock --pidfile ${UU_DIR}/server.pid >> ${UU_DIR}/server.log 2>&1 < /dev/null &) && sleep 3 && tail -n 5 ${UU_DIR}/server.log`,
       );
       say(r.stdout.trim() || r.stderr.trim());
       const p = pid();
-      say(p ? `the server runs on ${GATED.server} (pid ${p}); bling joins with \`npm run gate -- server attach bling\`` : 'the server did not start: see the log above');
+      say(p ? `the server runs on ${GATED.server} (pid ${p}); it starts the executors of ${GATED.sshHosts.join(', ')} over ssh` : 'the server did not start: see the log above');
       return p ? 0 : 1;
     }
     case 'down': {
@@ -200,7 +212,9 @@ export async function attach(name: string): Promise<number> {
   const sock = connect(fwd.path);
   await new Promise<void>((ok, fail) => sock.once('connect', ok).once('error', fail));
   sock.write(`${JSON.stringify({ op: 'host', name })}\n`);
-  const child = spawn(SSH[0]!, [...SSH.slice(1), h.ssh!, `cd ${remote(h.root)}/gated/app && exec ${h.node ?? 'node'} tools/gated/src/hostd.ts --name ${name}`], { stdio: ['pipe', 'pipe', 'inherit'] });
+  if (GATED.sshHosts.includes(name)) throw new Error(`the server starts ${name}'s executor itself (GATED.sshHosts): a second one would take its place`);
+  const [cmd, ...rest] = sshExecutor(name);
+  const child = spawn(cmd!, rest, { stdio: ['pipe', 'pipe', 'inherit'] });
   child.stdout!.pipe(sock);
   sock.pipe(child.stdin!);
   process.stderr.write(`${name}: executor attached to the server (ssh pid ${child.pid})\n`);

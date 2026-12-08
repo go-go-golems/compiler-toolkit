@@ -1,9 +1,10 @@
 // server.ts — the scheduler as a process that outlives the ones who ask it: a unix socket, JSON lines.
 //
 //   node src/server.ts --socket PATH --config FILE     FILE's default export: LocalOptions (src/local.ts): this machine
-//   node src/server.ts --socket PATH --state DIR --hosts uu,bling --here uu [--lock FILE]
+//   node src/server.ts --socket PATH --state DIR --hosts uu,bling --here uu [--ssh-hosts bling] [--lock FILE]
 //                                                      the deployment (deploy.ts): hosts from tools/gate/hosts.ts, the
-//                                                      executor of --here started as a child, the others dialling in
+//                                                      executor of --here started as a child, those of --ssh-hosts
+//                                                      over ssh (hosts.ts `ssh`), the others dialling in
 //
 // A client writes one JSON object per line and gets one line back for each, with the same `re`:
 //
@@ -16,6 +17,7 @@
 //   {"re":7,"op":"ledger","id":"r7"}               -> {"re":7,"ledger":[…]}   every item and its outcome
 //   {"re":8,"op":"records","id":"r7"}              -> {"re":8,"records":[…]}  per demand: lines and job ends
 //   {"re":9,"op":"requests"}                       -> {"re":9,"views":[…]}    the active requests, the last ended
+//   {"re":10,"op":"toolchains"}                    -> {"re":10,"toolchains":{"x64":{…},…}}  what the planner fingerprints
 //
 // A host's executor dials in on the same socket: its first line is {"op":"host","name":"bling"}; from then on the
 // connection carries its events in and the server's commands out (remote.ts).
@@ -52,6 +54,7 @@ export interface Backend {
   close(): Promise<void>;
   records?(id: string): unknown;
   hostsView?(): unknown[];
+  toolchains?(): unknown;
   attach?(name: string, link: Link): void;
   detach?(name: string, link: Link): void;
   event?(name: string, m: Record<string, unknown>): void;
@@ -117,6 +120,7 @@ export class Server {
         else if (m.op === 'explain') say({ re, lines: sched.explain(m.id!, Date.now()) });
         else if (m.op === 'cancel') say({ re, ok: (this.local.cancel(m.id!), true) });
         else if (m.op === 'ledger') say({ re, ledger: sched.ledger(m.id!) });
+        else if (m.op === 'toolchains') say({ re, toolchains: this.local.toolchains ? this.local.toolchains() : {} });
         else if (m.op === 'records') say({ re, records: this.local.records ? this.local.records(m.id!) : null });
         else if (m.op === 'requests') {
           const all = [...sched.requests.keys()].map(id => sched.view(id));
@@ -131,12 +135,15 @@ export class Server {
   }
 }
 
-/** the executor of this machine, as a child process whose stdio is its link; started again if it exits */
-export function childExecutor(backend: Backend, name: string, log: (l: string) => void): { stop(): void } {
+/** a host's executor as a child process whose stdio is its link, started again if it exits: this machine's (`argv`
+ * absent), or another's over ssh (`argv`: the ssh command, deploy.ts sshExecutor) */
+export function childExecutor(backend: Backend, name: string, log: (l: string) => void, argv?: string[]): { stop(): void } {
   const hostd = join(dirname(fileURLToPath(import.meta.url)), 'hostd.ts');
   let stopped = false;
+  let fails = 0;
   const run = (): void => {
-    const child = spawn(process.execPath, [hostd, '--name', name], { stdio: ['pipe', 'pipe', 'inherit'] });
+    const started = Date.now();
+    const child = argv ? spawn(argv[0]!, argv.slice(1), { stdio: ['pipe', 'pipe', 'inherit'] }) : spawn(process.execPath, [hostd, '--name', name], { stdio: ['pipe', 'pipe', 'inherit'] });
     const link: Link = { send: o => void (child.stdin.writable && child.stdin.write(`${JSON.stringify(o)}\n`)), close: () => child.stdin.end() };
     child.stdin.on('error', () => {});
     backend.attach!(name, link);
@@ -150,13 +157,19 @@ export function childExecutor(backend: Backend, name: string, log: (l: string) =
     child.on('close', code => {
       backend.detach!(name, link);
       if (!stopped) {
-        log(`${name} executor exited ${code}; starting it again in 5 s`);
-        setTimeout(run, 5_000).unref();
+        // an executor that keeps failing at once (a host that is down) is retried less and less often, up to 5 minutes
+        fails = Date.now() - started < 60_000 ? fails + 1 : 0;
+        const wait = Math.min(300_000, 5_000 * 2 ** Math.min(fails, 6));
+        log(`${name} executor exited ${code}; starting it again in ${wait / 1000} s`);
+        setTimeout(run, wait).unref();
       }
     });
+    current = () => child.stdin.end();
   };
+  let current = (): void => {};
   run();
-  return { stop: () => void (stopped = true) };
+  // stopping: the executor's input ends (it keeps its jobs for 30 s, for a new one to take over)
+  return { stop: () => ((stopped = true), current()) };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -171,7 +184,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   };
   const log = (l: string) => process.stderr.write(`${new Date().toISOString()} ${l}\n`);
   let backend: Backend;
-  let child: { stop(): void } | null = null;
+  const children: { stop(): void }[] = [];
   if (opt('--config')) {
     const config = ((await import(pathToFileURL(resolve(arg('--config'))).href)) as { default: LocalOptions }).default;
     backend = new Local(config);
@@ -186,7 +199,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const { remoteHosts } = await import('./deploy.ts');
     const { Remote } = await import('./remote.ts');
     backend = new Remote({ hosts: remoteHosts(arg('--hosts').split(',')), state: resolve(arg('--state')), lister: arg('--here'), log });
-    child = childExecutor(backend, arg('--here'), log);
+    children.push(childExecutor(backend, arg('--here'), log));
+    const { sshExecutor } = await import('./deploy.ts');
+    for (const h of (opt('--ssh-hosts') ?? '').split(',').filter(Boolean)) children.push(childExecutor(backend, h, log, sshExecutor(h)));
   }
   const server = new Server(backend, arg('--socket'));
   await server.listen();
@@ -195,7 +210,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   for (const sig of ['SIGINT', 'SIGTERM'] as const)
     process.once(sig, () => {
       log(`${sig}: saving state and stopping`);
-      child?.stop();
+      for (const c of children) c.stop();
       void server.close().then(() => process.exit(0));
     });
 }

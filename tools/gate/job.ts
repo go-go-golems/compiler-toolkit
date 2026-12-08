@@ -10,8 +10,16 @@
 //                  job then writes one line for the suite's one item, judged by verdict.ts with its records attached
 //   log            the runner's output;  agent.log  this process's own
 //   status.json    {pid, started}: the executor signals the process group of `pid` to stop the job
-//   end.json       how it ended: {exit, signal, timedOut, ms, stopped?, infra?}; absent while it runs, or when the
-//                  agent was killed outright (then reap.ts, run by the next agent on the host, cleans up)
+//   end.json       how it ended: {exit, signal, timedOut, ms, stopped?, infra?, enforced?, outside?, unenforced?};
+//                  absent while it runs, or when the agent was killed outright (then reap.ts, run by the next agent
+//                  on the host, cleans up)
+//   enforce/       an enforced job's copy of its declared inputs (enforce.ts), removed at its end; trace/ its strace
+//
+// Enforced (`enforce` in job.json; gated sends it for every suite): the runner runs in a copy of the tree that holds
+// only the suite's declared inputs (inputs.ts), under strace; end.json says `enforced: {files, traced}` and lists the
+// files of the tree it read outside them (`outside`). The server takes a job's items as evidence only from such an end
+// with nothing outside (remote.ts); a suite declared `unenforced` runs in the tree and says why. A host without strace
+// cannot run an enforced job: it ends `infra`.
 //
 // SIGTERM (preemption, a timeout, a request nobody waits for) stops the runner's process group, then writes end.json
 // with `stopped`. The job's work/ and tmp/ go at its end; its log and results stay until the executor prunes them.
@@ -24,6 +32,8 @@ import { appendFileSync, closeSync, existsSync, mkdirSync, readFileSync, renameS
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { haveStrace, outsideReads, readTraces, sparseTree, traceArgv, treeList } from './enforce.ts';
+import { filesOf, resolve as resolveInputs } from './inputs.ts';
 import { checkNodeModules, errorLine, provision } from './prepare.ts';
 import { listItems } from './items.ts';
 import { lockFile } from './lock.ts';
@@ -31,6 +41,7 @@ import { onSpawn, spawnGroup, stopAll, tailOf } from './proc.ts';
 import { reap, Registration } from './reap.ts';
 import { ITEM_SCHEMA, parseItems, sumItems } from './records.ts';
 import type { RunnerRecord } from './records.ts';
+import { readWorkspaces } from './select.ts';
 import { SUITES } from './suites.ts';
 import type { Arch, JobResult, Suite } from './types.ts';
 import { judge } from './verdict.ts';
@@ -59,6 +70,8 @@ export interface GatedJob {
   timeoutMs: number;
   /** CTK_COMMIT for runners that record one */
   commit?: string;
+  /** run the suite in a copy of its declared inputs, traced (enforce.ts) */
+  enforce?: boolean;
 }
 
 export interface JobEndFile {
@@ -71,6 +84,12 @@ export interface JobEndFile {
   /** it could not run on this host (no tree, node_modules, data): the scheduler retries it, elsewhere when it can */
   infra?: string;
   error?: string;
+  /** enforced: how many files its copy of its inputs held, and whether strace watched it */
+  enforced?: { files: number; traced: boolean };
+  /** enforced: the files of the tree it read outside its declared inputs (its items do not pass) */
+  outside?: string[];
+  /** enforcement was asked, but the suite declares why it cannot run with only its inputs: it ran in the tree */
+  unenforced?: string;
 }
 
 const REPORTER = join(dirname(fileURLToPath(import.meta.url)), 'reporter.ts');
@@ -200,12 +219,39 @@ export async function runJob(dirArg: string): Promise<number> {
     const inherited = (env['NODE_OPTIONS'] ?? '').split(/\s+/).filter(o => o && !o.startsWith('--test-reporter'));
     jenv['NODE_OPTIONS'] = [...inherited, '--test-reporter=spec', '--test-reporter-destination=stdout', `--test-reporter=${REPORTER}`, '--test-reporter-destination=stderr'].join(' ');
   }
-  const cwd = join(tree, suite?.cwd ?? '.');
+  let cwd = join(tree, suite?.cwd ?? '.');
+  // enforced: a copy of its declared inputs (outside every tree: the job's directory), node_modules linked, traced
+  let enforced: { root: string; all: string[]; files: string[]; links: Map<string, string>; trace: string } | null = null;
+  const unenforced = j.enforce && suite?.inputs?.unenforced ? suite.inputs.unenforced : undefined;
+  if (j.enforce && suite && !unenforced) {
+    if (!haveStrace()) return infra(`an enforced job needs strace, and ${j.host} has none that runs`);
+    const all = treeList(tree);
+    const files = filesOf(resolveInputs(suite, readWorkspaces(tree)), all);
+    const root = join(dir, 'enforce');
+    rmSync(root, { recursive: true, force: true });
+    const links = sparseTree(tree, root, files);
+    enforced = { root, all, files, links, trace: join(dir, 'trace') };
+    rmSync(enforced.trace, { recursive: true, force: true });
+    mkdirSync(enforced.trace, { recursive: true });
+    cwd = join(root, suite.cwd);
+    jenv['CTK_THIRD_PARTY'] = thirdParty;
+  }
+  const command = enforced ? [...traceArgv(join(enforced.trace, 't')), ...argv] : argv;
   say(`${j.suite ?? 'command'}: ${argv.join(' ')}`);
   say(`in ${cwd}${j.cpus ? ` on CPUs ${j.cpus}` : ''}; ${j.coarse ? 'whole' : `${j.items.length} items`}; ${new Date().toISOString()}`);
+  if (enforced) say(`enforced: ${enforced.files.length} of the tree's ${enforced.all.length} files (its declared inputs), traced`);
+  else if (unenforced) say(`not enforced: ${unenforced}`);
   if (stopped) return finish({ exit: null, signal: null, timedOut: false, ms: Date.now() - t0, stopped: true });
-  const e = await spawnGroup(j.cpus ? ['taskset', '-c', j.cpus, ...argv] : argv, { cwd, env: jenv, log, timeoutMs: j.timeoutMs + 60_000 }).done;
+  const e = await spawnGroup(j.cpus ? ['taskset', '-c', j.cpus, ...command] : command, { cwd, env: jenv, log, timeoutMs: j.timeoutMs + 60_000 }).done;
   if (e.error) return infra(e.error);
+  let outside: string[] = [];
+  if (enforced) {
+    outside = outsideReads(readTraces(enforced.trace, 't', cwd), enforced.root, enforced.all, new Set(enforced.files), enforced.links);
+    rmSync(enforced.trace, { recursive: true, force: true });
+    rmSync(enforced.root, { recursive: true, force: true });
+    if (outside.length) say(`read outside its inputs: ${outside.join(', ')}`);
+  }
+  const how = { ...(enforced ? { enforced: { files: enforced.files.length, traced: true } } : {}), ...(outside.length ? { outside } : {}), ...(unenforced ? { unenforced } : {}) };
   let error: string | undefined;
   if (j.coarse && !stopped) {
     let recs: RunnerRecord[] | null = null;
@@ -223,7 +269,7 @@ export async function runJob(dirArg: string): Promise<number> {
     if (r.exit !== 0 || error) r.tail = tailOf(log, 22).filter(l => !l.startsWith(HEADER));
     appendFileSync(results, coarseLine(j, suite, j.items[0]!, r));
   }
-  return finish({ exit: e.code, signal: e.signal, timedOut: e.timedOut, ms: Date.now() - t0, ...(stopped ? { stopped: true } : {}), ...(error ? { error } : {}) });
+  return finish({ exit: e.code, signal: e.signal, timedOut: e.timedOut, ms: Date.now() - t0, ...(stopped ? { stopped: true } : {}), ...(error ? { error } : {}), ...how });
 }
 
 /** `--list`: the items of some suites in a tree, by their listers */

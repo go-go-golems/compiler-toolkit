@@ -151,12 +151,15 @@ Each suite declares what it reads (CTK-029 design §6.6), in `suites.ts`:
 Globs: `*` within a path segment, `**` across segments, `!` takes paths away (the last pattern that decides wins), a
 plain directory takes what is under it.
 
-**The fingerprint** (`fingerprint`, the one function the gate and gated's catalogue use): sha256 over `ctk-inputs/2`,
-the git object id of each declared file of the tree, the workspace list (npm suites), the data's pins and the declared
-tools' versions on the host; 16 hex digits. A part that is not known (data without a pin: the c-testsuite and torture
+**The fingerprint** (`fingerprint`, the one function the gate and gated's catalogue use): sha256 over `ctk-inputs/3`,
+the git object id of each declared file of the tree, how the suite runs (a hash of its definition in `suites.ts`: cwd,
+argv, lister, environment, report, jobs, timeout, engine; not its expectations, which judge the records afterwards),
+the harness every job runs through (`HARNESS`: the git ids of `tools/gate/*.ts` but `suites.ts` and `events.ts`), the
+workspace list (npm suites), the data's pins and the declared tools' versions on the host; 16 hex digits. gated reuses
+one tree's passes on another with an equal fingerprint, so everything that decides a job's outcome is in it. A part that is not known (data without a pin: the c-testsuite and torture
 checkouts, gb-roms; no toolchain given) adds a trailing `?`: such a fingerprint is not compared across trees.
 
-**Enforcement** (`--enforce`, `plan.enforce`). Each job runs in a sparse copy of the tree that holds only its declared
+**Enforcement** (`--enforce`, `plan.enforce`; gated: every suite's job, `job.ts` with `enforce` in its job file). Each job runs in a sparse copy of the tree that holds only its declared
 files (on the laptop under `~/.cache/ctk-gate/enforce/<run>/<suite>`, outside every tree; on a copy host beside the
 copy), with a `node_modules` of links: packages by their real paths, workspace links as npm made them (relative), so a
 workspace the suite does not declare is not there either. The job runs under `strace -ff --seccomp-bpf -e trace=%file`;

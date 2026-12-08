@@ -53,6 +53,14 @@ test('declarations: every suite resolves; its own workspace and the root files a
   // a version only the suite does not declare leaves its fingerprint alone; one it declares changes it
   assert.equal(fingerprint(zlib, index, pins, { ...tc, gcc: 'gcc 12' }), fingerprint(zlib, index, pins, { ...tc, gcc: 'gcc 13' }));
   assert.notEqual(fingerprint(zlib, index, pins, tc), fingerprint(zlib, index, pins, { ...tc, clang: 'clang 19' }));
+  // how it runs is part of it: its definition (not its expectations) and the harness (tools/gate's code but the suite
+  // table and the events)
+  const def = SUITES.find(s => s.name === 'realworld/zlib/native')!;
+  const fp = (s: typeof def, idx = index) => fingerprint(resolve(s, ws), idx, pins, tc);
+  assert.notEqual(fp(def), fp({ ...def, argv: [...def.argv, '--opt'] }));
+  assert.equal(fp(def), fp({ ...def, expect: {}, minutes: 99, tiers: [] }));
+  assert.notEqual(fp(def), fp(def, new Map([...index, ['tools/gate/job.ts', 'a']])));
+  assert.equal(fp(def), fp(def, new Map([...index, ['tools/gate/suites.ts', 'a'], ['tools/gate/events.ts', 'b'], ['tools/gate/test/x.test.ts', 'c']])));
 });
 
 test("strace's failed calls: absolute, relative to a directory descriptor or to the job's directory; only the tree's files count", () => {

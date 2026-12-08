@@ -21,7 +21,10 @@
 // takes paths away. A directory pattern without a glob (`src`) is the directory and everything in it.
 //
 // The fingerprint is a hash of the tree's git object ids of the declared files, the data's pins and the declared
-// tools' versions: equal fingerprints are the same work. One that misses a part (data without a pin, a toolchain not
+// tools' versions, and of how the suite is run: its definition in suites.ts (argv, lister, environment, cwd, report,
+// timeout; not its expectations, which the verdict applies to the records afterwards) and the harness every job runs
+// through (HARNESS: tools/gate's code but suites.ts and events.ts). Equal fingerprints are the same work, so gated may
+// reuse one tree's passes on another (CTK-029 design §6.6). One that misses a part (data without a pin, a toolchain not
 // known) ends in `?`: it is not comparable across trees, and gated keys such a demand by tree.
 
 import { createHash } from 'node:crypto';
@@ -66,7 +69,16 @@ export interface Resolved {
   npm?: string[];
   /** why it is not run in a copy of its inputs (its selection then takes every change but ticket files) */
   unenforced?: string;
+  /** a hash of how it runs (its definition without expectations and scheduling hints): part of the fingerprint */
+  definition?: string;
 }
+
+/** the fields of a suite that say how it runs; the rest (expectations, minutes, tiers) judge or schedule it */
+const DEFINITION = ['cwd', 'argv', 'list', 'env', 'report', 'jobs', 'timeout', 'engine', 'prefix'] as const;
+
+/** the harness every job runs through, by path: tools/gate's code (job.ts, the reporter, the records, hosts' env…), not
+ * the suite table or the planner's events, whose parts that matter are each suite's definition */
+export const HARNESS = (path: string): boolean => /^tools\/gate\/[^/]+\.ts$/.test(path) && path !== 'tools/gate/suites.ts' && path !== 'tools/gate/events.ts';
 
 const esc = (s: string) => s.replace(/[.+^$()|[\]\\{}?]/g, '\\$&');
 
@@ -103,7 +115,7 @@ export function matcher(globs: string[]): (path: string) => boolean {
 const under = (dir: string, globs: string[]) => globs.map(g => (g.startsWith('!') ? `!${dir}/${g.slice(1)}` : `${dir}/${g}`));
 
 /** a suite's declared inputs against the workspaces */
-export function resolve(s: Pick<Suite, 'name' | 'workspaces' | 'data' | 'specData' | 'inputs'>, ws: Workspace[]): Resolved {
+export function resolve(s: Pick<Suite, 'name' | 'workspaces' | 'data' | 'specData' | 'inputs'> & Partial<Pick<Suite, (typeof DEFINITION)[number]>>, ws: Workspace[]): Resolved {
   const byName = new Map(ws.map(w => [w.name, w]));
   const byDir = new Map(ws.map(w => [w.dir, w]));
   const seen = new Set<string>();
@@ -131,6 +143,7 @@ export function resolve(s: Pick<Suite, 'name' | 'workspaces' | 'data' | 'specDat
     tools: s.inputs?.tools ?? TOOLS_DEFAULT,
     ...(s.inputs?.npm ? { npm: ws.map(w => `${w.dir}=${w.name}`).sort() } : {}),
     ...(s.inputs?.unenforced ? { unenforced: s.inputs.unenforced } : {}),
+    ...(s.argv ? { definition: createHash('sha256').update(JSON.stringify(DEFINITION.map(k => [k, s[k] ?? null]))).digest('hex').slice(0, 16) } : {}),
   };
 }
 
@@ -200,9 +213,13 @@ export type ToolVersions = Partial<Record<Tool, string | null>>;
 /** the fingerprint of a suite's inputs on a tree: 16 hex digits, and `?` when a part is not known (data without a pin,
  * no toolchain given): such a fingerprint is not comparable across trees */
 export function fingerprint(r: Resolved, tree: TreeIndex, pins: Record<string, string>, toolchain: ToolVersions | null): string {
-  const h = createHash('sha256').update('ctk-inputs/2\0');
+  const h = createHash('sha256').update('ctk-inputs/3\0');
   let unknown = false;
-  for (const [path, id] of [...tree].filter(([p]) => reads(r, p)).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) h.update(`f ${path}\0${id}\0`);
+  const sorted = [...tree].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  for (const [path, id] of sorted.filter(([p]) => reads(r, p))) h.update(`f ${path}\0${id}\0`);
+  // how it runs: its definition and the harness
+  if (r.definition) h.update(`s ${r.definition}\0`);
+  for (const [path, id] of sorted.filter(([p]) => HARNESS(p))) h.update(`h ${path}\0${id}\0`);
   // npm: the workspace list, not the package.json files' other contents
   for (const w of r.npm ?? []) h.update(`n ${w}\0`);
   for (const d of [...r.data].sort()) {

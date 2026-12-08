@@ -1160,11 +1160,24 @@ export class Scheduler {
     return lines;
   }
 
-  /** forget requests that ended, and jobs that ended and nobody refers to, more than keepMs ago. Evidence stays */
-  prune(now: number, keepMs: number): { requests: number; jobs: number } {
+  /** forget requests that ended, and jobs that ended and nobody refers to, more than keepMs ago; and evidence older
+   * than the policy's evidenceMaxAgeMs. A job that proved evidence still in use stays (its item lines are what a later
+   * request that takes the evidence is judged by), without its dependents */
+  prune(now: number, keepMs: number): { requests: number; jobs: number; evidence: number } {
     const before = now - keepMs;
     let requests = 0;
     let jobs = 0;
+    let evidence = 0;
+    const maxAge = this.policy.evidenceMaxAgeMs;
+    const proving = new Set<string>();
+    for (const [key, proven] of this.evidence) {
+      for (const [it, p] of proven)
+        if (maxAge && now - p.at > maxAge) {
+          proven.delete(it);
+          evidence++;
+        } else proving.add(p.job);
+      if (!proven.size) this.evidence.delete(key);
+    }
     for (const [id, r] of this.requests)
       if (r.state !== 'active' && (r.finishedAt ?? now) < before) {
         this.requests.delete(id);
@@ -1174,11 +1187,14 @@ export class Scheduler {
     for (const j of this.jobs.values()) if (j.state === 'queued') for (const a of j.after) needed.add(a);
     for (const [id, j] of this.jobs)
       if ((j.state === 'done' || j.state === 'cancelled') && (j.endedAt ?? now) < before && !needed.has(id) && !j.dependents.some(d => this.requests.has(d.request))) {
-        this.jobs.delete(id);
-        jobs++;
+        if (proving.has(id)) j.dependents = [];
+        else {
+          this.jobs.delete(id);
+          jobs++;
+        }
       }
     this.log = this.log.filter(l => l.at >= before);
-    return { requests, jobs };
+    return { requests, jobs, evidence };
   }
 
   private note(at: number, kind: string, text: string): void {

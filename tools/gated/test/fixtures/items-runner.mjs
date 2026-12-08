@@ -3,12 +3,15 @@
 //   node items-runner.mjs run PER_MS        runs the items GATED_ITEMS names (all N=20 when unset), one line each in
 //                                           GATED_RESULTS; an item whose name starts with `bad` fails
 //   node items-runner.mjs whole             writes three lines (keys a, a, b) for a suite run whole
+//   node items-runner.mjs peek PER_MS       as run, after looking for secret.txt in its directory (an input it may not
+//                                           declare: an enforced run then fails it)
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 
 const [mode, arg] = process.argv.slice(2);
 if (mode === 'list') {
   for (let i = 1; i <= Number(arg); i++) process.stdout.write(`i${i}\n`);
-} else if (mode === 'run') {
+} else if (mode === 'run' || mode === 'peek') {
+  if (mode === 'peek') process.stdout.write(`secret.txt is ${existsSync('secret.txt') ? 'here' : 'not here'}\n`);
   const file = process.env.GATED_ITEMS;
   const items = file && existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean) : Array.from({ length: 20 }, (_, i) => `i${i + 1}`);
   for (const item of items) {

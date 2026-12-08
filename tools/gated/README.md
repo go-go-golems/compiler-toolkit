@@ -21,11 +21,12 @@ families of items, evidence is kept per item, and a request says how urgent it i
   EVENT` as its client (`src/cli.ts`, judging with `src/verdict.ts`). "Running it on uu and bling" below.
 - **Quiet timing (phase 5)**: while a timed job holds `timing` on a host, other work there keeps to `quietCores` and
   memory-heavy jobs wait (scenario `quiet-timing`); `tools/bench/uu.sh` submits `timing` requests.
+- **Evidence across trees (phase 6)**: every suite declares its inputs (`tools/gate/inputs.ts`), every suite's job runs
+  enforced, and the server keys evidence and sharing by the inputs' fingerprints (`REUSE`), with a 5% audit at `pr`
+  and a 7-day expiry. "Evidence across trees" below.
 
 **Not here:**
 
-- **Evidence across trees.** Results are keyed by tree (`keyBy: 'tree'`) until inputs are declared and enforced
-  (CTK-029 phase 6). In the scenarios the model keys by inputs, as the design will.
 - **Some families have no runner**: Csmith (CTK-011's ticket script), the corpus build of `build-once`, the P4 board.
   The client reports them and does not submit them.
 - **The simulation's items** come from model listers (a workspace's test files, 240 spec scripts, as many items as
@@ -69,7 +70,7 @@ Nothing below `pr` selects every suite (the planner refuses a table that would);
 | Question | Rule |
 |---|---|
 | Does this need to run at all? | Not if every item already passed on the same inputs (evidence), and not if a queued or running job covers it (the request attaches). Otherwise a job for the remainder only. |
-| What is "the same work"? | Family, variant, architecture, and the fingerprint of the check's declared inputs on the request's tree (`tools/gate/inputs.ts`), or the tree itself: the policy's `keyBy`. `SERVING` (what the server runs now) keys by tree; `REUSE` keys by inputs, so two branches that differ in unrelated files share work. A fingerprint ending in `?` (unpinned data, unknown toolchain) is always keyed by tree. |
+| What is "the same work"? | Family, variant, architecture, and the fingerprint of the check's declared inputs on the request's tree (`tools/gate/inputs.ts`), or the tree itself: the policy's `keyBy`. `REUSE` (what the server runs) keys by inputs, so two branches that differ in unrelated files share work; `SERVING` keys by tree. A fingerprint ending in `?` (unpinned data, unknown toolchain) is always keyed by tree. |
 | How old may evidence be? | Seven days (`evidenceMaxAgeMs`); older evidence is not used. |
 | Is evidence from another tree trusted? | Under `REUSE`, a `pr` request re-runs a random 5% (at least one) of the required items it would take from another tree's evidence (`audit`). An item that does not pass fails the request, with a note naming who proved it on which tree (`view.audit.disagreed`), and drops that work's evidence. |
 | Who goes first? | The rank of the most urgent request waiting for a job: `timing`, `test`, `checkpoint`, `integrate`/`pr`, `sweep`, `campaign`. |
@@ -174,8 +175,8 @@ nothing; a pull request for a small change runs every suite.
 ## Running it on uu and bling
 
 ```sh
-npm run gate -- server up             # copy tools/gate and tools/gated to uu and bling; start the server on uu
-npm run gate -- server attach bling   # bling's executor, joined to the server (uu cannot ssh to bling: bling dials in)
+npm run gate -- server up             # copy tools/gate and tools/gated to uu and bling; start the server on uu,
+                                      # which starts uu's executor and, over ssh, bling's
 npm run gate -- hosts                 # each host: cores, what it may use now and why, load, jobs
 npm run gate -- test --base REV       # plan, upload the worktree, submit, wait, judge
 npm run gate -- pr --detach           # submit and return; then wait ID, explain ID, ledger ID, status, cancel ID
@@ -187,8 +188,10 @@ npm run gate -- server down           # stop it (it saves its state)
   a socket on this machine). Its state is the scheduler's `snapshot()`, written after every change (at most once a
   second), and each job's item lines in a file of their own; a restarted server resumes from them, and its
   executors report the jobs that ran on meanwhile.
-- **An executor** (`src/hostd.ts`) per host speaks JSON lines to the server: uu's is the server's child, bling's is
-  started by `server attach bling` from a machine that reaches both. It starts each job as `node
+- **An executor** (`src/hostd.ts`) per host speaks JSON lines to the server: uu's is the server's child, bling's the
+  server's ssh child (`--ssh-hosts bling`: uu's key `~/.ssh/id_ed25519_gated`, which bling accepts only from uu's
+  address and with `restrict`; the executor needs only stdin and stdout). A host the server cannot reach joins with
+  `npm run gate -- server attach HOST` from a machine that reaches both. It starts each job as `node
   TREE/tools/gate/agent.ts --job DIR`, detached (setsid), in a directory of its own, follows the job's results file
   and streams each item's line as it is written. A preemption is SIGTERM to the job's process group; reap.ts cleans
   up after an agent killed outright. A host whose executor is gone takes no new jobs; 45 s later it is lost and its
@@ -197,12 +200,32 @@ npm run gate -- server down           # stop it (it saves its state)
   `--list-items`), so jobs are per item: preemptible where the event says, and continued where they stopped.
 - **bling's capacity** follows its load: every 10 s its executor samples the load, and the server lets gated use what
   the user's other projects leave of bling's 4 cores.
-- **The verdict** is the client's, with the tree's own `tools/gate/suites.ts`: a suite's lines summed per key and
+- **The verdict** is the client's, with the tree's own `tools/gate/suites.ts` (the client submits the worktree it
+  runs in; `wait` or `status` from a checkout of another tree say so, since its expectations may differ): a suite's lines summed per key and
   judged by the gate's `judge()`, so suites with known failures (the corpora, the ladder) pass on their per-key
   minimums and any other suite needs every item; an item with no outcome fails. A `pr` or `integrate` prints its
   ledger: every required item by outcome.
 - **One machine** (`examples/local.config.ts`): `node src/server.ts --socket PATH --config FILE` runs `src/local.ts`
   instead, jobs as plain processes, as the tests do.
+
+## Evidence across trees
+
+- **What is the same work:** a demand's key is its family, variant, architecture, parameters and the fingerprint of
+  its suite's declared inputs on the request's tree (`tools/gate/inputs.ts fingerprint`): the git ids of the files it
+  reads, the workspace list for npm's suites, the data's pins, the toolchain versions it declares, its definition in
+  `suites.ts` (argv, lister, environment; not its expectations) and the harness every job runs through (tools/gate's
+  code but `suites.ts` and `events.ts`). A fingerprint with an unknown part ends in `?` and is keyed by tree.
+- **Toolchains:** each executor's hello carries the versions its jobs run with; the client asks the server for them
+  (`toolchains`: per architecture, when every host of it is connected and they agree) before it plans.
+- **Enforced:** the server sends `enforce` with every suite's job; `tools/gate/job.ts` runs it in a copy of its
+  declared inputs under strace. Only an end that says it ran enforced, with nothing read outside, makes its items count
+  (`remote.ts vet`): a read outside fails every item of the job, naming the files; lines of a job without such an end
+  (an agent killed outright, a host lost) are dropped and the items run again. A timed run's command is not a suite and
+  runs in its tree.
+- **The audit:** a `pr` re-runs a random 5% (at least one) of the required items it takes from another tree's
+  evidence; a disagreement fails the request and drops that work's evidence.
+- **Persistence:** evidence lives in the scheduler's snapshot; `prune()` (hourly) drops evidence older than seven days
+  and keeps the jobs (and their item lines, which the verdict reads) that still-valid evidence names.
 
 ## Files
 
@@ -230,7 +253,7 @@ npm run gate -- server down           # stop it (it saves its state)
 
 ## What is left
 
-1. **Enforced inputs** (done, CTK-029 phase 6): every suite declares its inputs, and an enforced run puts each job in
-   a copy of them (`tools/gate/README.md`, "Declared inputs"). REUSE-WIRING-TBD
+1. **Results of jobs that ended while their host was lost** are run again (the executor's 30 s grace, then the
+   server's 45 s): harvesting them when the executor comes back needs the scheduler to take late results.
 2. **Build once** across the per-engine corpus suites: a build job whose output the engine jobs read.
 3. **The old driver** (`npm run gate -- --local`) is deleted once gated has been in use for a while.

@@ -30,7 +30,8 @@ export interface LocalOptions {
   command: (job: Job) => Command;
   /** the host this machine is, as the scheduler sees it (default: `local`, every core, both data and devices none) */
   host?: HostSpec;
-  /** default SERVING (policy.ts): evidence keyed by tree until reuse across trees is switched on (REUSE) */
+  /** default SERVING (policy.ts): evidence keyed by tree (this one-machine backend does not run jobs enforced, so it
+   * may not reuse across trees as the deployment's REUSE does) */
   policy?: Partial<Policy>;
   /** the jobs' item and result files (default: a temporary directory, removed by close()) */
   dir?: string;

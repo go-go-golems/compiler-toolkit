@@ -90,8 +90,9 @@ const TESTS: TestSpec[] = [
   // CTK-029: gated, the scheduler (its core, the simulated cluster's scenarios on the catalogue generated from this
   // file, the real-process and socket tests) and its planner (the policy table events.ts on the pull requests of
   // 2026-12-07); phases 4-5 added the server's driver, host capacity, the timing cap and their scenarios; phase 6 the
-  // audit, the expiry, keying by tree or inputs, and two scenarios: 98 in a git checkout, 96 in a gate's copy or an
-  // enforced run (it skips the two that read git history)
+  // audit, the expiry, keying by tree or inputs, and two scenarios; the integration the enforced remote test: 99 in a
+  // git checkout, 97 in a gate's copy (it skips the two that read git history), 96 in an enforced run (the enforced
+  // remote test skips: strace does not nest)
   { ws: 'tools/gated', expect: { 'checks-off': at(96) }, minutes: 0.5, inputs: { paths: [...GATE_READS, ...WORKSPACE_PACKAGES] }, typecheck: {} },
 ];
 

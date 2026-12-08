@@ -529,3 +529,23 @@ gate; record the spread; set quietCores; a few minutes of uu; a ticket script), 
 
 ### Technical details
 - A cell's spread is (max − min) / median over its rounds (tools/bench/results.ts).
+
+## Step 7: Teardown; what is left on uu and bling
+
+`npm run -s gate -- server down` → `stopped the server (pid 3714319); its state is in ~/ctk-uu/gated/state`; bling's
+attach ended with it (`bling: the server closed the connection`). Both executors kept their 30 s grace and then exited
+(`19:39:51 uu=0 bling=0`). No gated process is left on uu, bling or the laptop.
+
+### Evidence and commits
+- Branch `ctk-029/server`: 7d90234, e9a76be, e5ed373, c8e2f79, 8e4519e, 52e0d7c, 2aa216d, and this entry's commit.
+- Left on uu (user files only, no service): `~/ctk-uu/gated/` — `app/` (tools/gate and tools/gated, 832K), `state/`
+  (snapshot and job lines, 744K), `trees/` (three uploaded trees with node_modules, 318M), `jobs/` (880K),
+  `server.log`, `server.pid`, `server.lock`, `hostd.owner`; `~/ctk-uu/results/ctk029-calib/` (104K, the calibration).
+  On bling: `~/ctk-arm64/gated/` — `app/` (832K), `trees/` (193M), `jobs/` (400K), `hostd.owner`. The executors prune
+  jobs after 3 days and trees after a day unused; `rm -rf ~/ctk-uu/gated ~/ctk-arm64/gated` removes it all.
+
+### Noteworthy decisions or failures
+- Nothing was installed system-wide; no sudo, no ssh trust changed.
+
+### Remaining requirements and next action
+- Phase 6 switches `keyBy` to `'inputs'` (Remote's option) once inputs are enforced; tasks.md lists what else is open.

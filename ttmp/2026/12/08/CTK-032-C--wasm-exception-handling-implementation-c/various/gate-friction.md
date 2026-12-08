@@ -48,3 +48,19 @@ One entry per problem, written when it happened.
   both archives' sha256s. That needs the pin naming a directory that is *already* on the hosts, which is not something
   a suite can arrange on its own.
 - **Severity:** blocked (for a suite with data of its own; two requests)
+
+## 08:4x `status` lists a demand as "fail" from allowed failures, with nothing that says so
+
+- **Command:** `npm run gate -- status r617` (the checkpoint)
+- **What happened:** three lines like `realworld/lua engine=native @x64: fail: lua/ref/lua/hello, … and 26 more` and
+  `corpus/torture engine=native @x64: fail: … and 122 more`. The suites declare
+  `failuresAllowed: "… the pass counts are the gate"` (`.gate.d/36-suites-realworld.ts:86`,
+  `.gate.d/30-suites-c.ts:54`), and the failures are pre-existing known gaps (a clang reference build's tag section,
+  ctk-c's unsupported nested functions). Nothing in the line says the failures are allowed or whether the demand failed
+  for *min*; `status` and `ledger` read alike, and I went looking for a regression in the native runtime that was not
+  there.
+- **What I expected:** `status` to say `fail (allowed): …` or to print only the demands that fail the gate, or the pass
+  count against its minimum.
+- **Cost:** about 15 minutes of ssh into uu reading the job logs (`jobs/<id>/results.jsonl`) to see the error texts, at
+  the end of the session, and a wrong first hypothesis (my native backend change) that I had to discard.
+- **Severity:** slowed

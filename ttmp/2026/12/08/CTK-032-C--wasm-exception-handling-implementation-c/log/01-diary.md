@@ -309,3 +309,22 @@ clang-18 --target=wasm32-wasip1 --sysroot=$CTK_THIRD_PARTY/ctk-c-libc-ref-*/sysr
 rust-lld -flavor wasm --no-entry --export=run --export=__heap_base --allow-undefined -o sjlj.wasm sjlj.o
 llvm-objdump-18 -d sjlj.o          # try at 0x8e, catch 0 at 0x96
 ```
+
+## 9. The checkpoint's other suites (r617), read carefully
+
+`status r617` listed failures in three suites I had never run locally, and they looked alarming right after a native
+backend change. They are not mine:
+
+- `realworld/lua … ref/lua/hello …`: `reference build failed: the native engine on the reference: malformed section id`
+  — the tag section, which the reference (clang) build of Lua has and `WASM2` (correctly) still refuses. That is
+  design-doc/02 §6's finding, unchanged by this branch.
+- `corpus/torture …`: `compile error: unsupported: … nested functions are not supported`, and one parse error — ctk-c's
+  own limits (`error: other: … expected ';' after expression before 'x'`).
+- `corpus/c-testsuite native/00219`: same class (a corpus entry ctk-c refuses).
+
+Both corpora and the realworld ladder declare `failuresAllowed` ("… the pass counts are the gate"),
+so a failure there is a known gap, not a gate failure, as long as the pass count holds. I did not verify the pass counts
+against the base commit — that is the coordinator's `checkpoint` on `203187b76a1b` to compare with, and I say so here
+rather than claim these suites are green.
+
+Final `test` request on the legacy commit: r672 (see the summary; the verdict arrived after the session's work).

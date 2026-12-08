@@ -315,6 +315,18 @@ demand the snapshot stores).
 
 **Size.** S.
 
+**As built (2026-12-08).** `DemandRecords.submitted` carries `ds.spec.run?.suite`; `judgeDemand`/`judgeRequest` take
+`{ asConfigured }` and report `by` (`submitted`, `configured`, or `mixed` for a request of which only some demands
+carry a suite); `DemandVerdict.suite` is the suite actually used, which `ledger` and `log` now read for
+`failuresAllowed` instead of looking the name up in the local configuration. `RequestView.config` gives the request's
+configuration hash. The note is a line under the verdict, not on it, and appears only when this checkout's tree is not
+the request's or the request was judged by the local configuration (`--as-configured`, or a request from before B3).
+`wait --as-configured` is the one new option (C5 declares it). Test: `test/remote.test.ts` "an ended request is judged
+by the suites it was submitted with …": the suite as submitted expects `k`, the local one also `v2`; judged by
+default it passes, `asConfigured` fails with `listed/v2 on here: no record`, and a `Remote` restarted on the same state
+directory still returns `submitted`. With the B3 sources at HEAD: `AssertionError … the snapshot keeps the submitted
+suite … actual: undefined`.
+
 ### 4.4 B4 — A request records the gate code it ran under (rank 14; a correctness risk)
 
 **Problem.** The coordinator's friction log, 2026-12-08: `npm run gate -- pr` in `gated-review` (PR #30, which changes

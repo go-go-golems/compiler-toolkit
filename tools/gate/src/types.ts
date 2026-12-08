@@ -293,6 +293,8 @@ export interface RequestView {
   task: string;
   event: EventClass;
   tree: string;
+  /** the hash of the configuration it was planned with (RequestSpec.config) */
+  config?: string;
   state: 'active' | 'done' | 'superseded' | 'cancelled';
   /** pass: every required and recommended item passed. fail: one failed, timed out or flaked. incomplete: none
    * failed but some could not be run. null while active */

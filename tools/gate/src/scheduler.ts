@@ -1126,6 +1126,7 @@ export class Scheduler {
       task: r.spec.task,
       event: r.spec.event,
       tree: r.spec.tree,
+      ...(r.spec.config ? { config: r.spec.config.hash } : {}),
       state: r.state,
       verdict: r.verdict,
       submittedAt: r.submittedAt,

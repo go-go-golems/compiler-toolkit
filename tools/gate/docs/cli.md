@@ -116,7 +116,7 @@ gate: pr: the configuration loads .gate.d/50-b-on-request.local.ts, a worktree's
 ## `test`, `checkpoint`, `pr`, `integrate`, `sweep`, `campaign` [options]
 
 Plans the event as `plan` does, uploads the worktree to the hosts that will run it, submits the requests to the
-server, waits for them, and judges each with this worktree's configuration. The planning options of `plan` apply
+server, waits for them, and judges each by the suites it submitted (this worktree's configuration). The planning options of `plan` apply
 (`--base`, `--changed`, `--engines`, `--parts`, `--campaigned`, `--seeds`, `--arch`, `--requester`, `--task`; not
 `--head`, `--toolchains`, `--json`), and:
 
@@ -224,13 +224,17 @@ which calls `gate timing --label ctk029-check -- …`.)
 
 These talk to the server through its socket (§ "The server's socket" below).
 
-- **`wait ID… [--json FILE]`** waits until the requests end, then prints and judges them as an event command does.
-  Exit 0 when every one passed, 1 otherwise. When this checkout's tree is not the request's, it adds `(judged with
-  this checkout's configuration, tree …; the request ran tree …: wait from that tree's checkout for its own
-  expectations)`.
+- **`wait ID… [--json FILE] [--as-configured]`** waits until the requests end, then prints and judges them as an event
+  command does. Exit 0 when every one passed, 1 otherwise. A request is judged by the expectations of the suites it
+  was submitted with (each demand carries its suite, and the server keeps it across restarts), so `wait` gives the
+  same verdict from any checkout. When this checkout's tree is not the request's, it says so: `(judged by the
+  expectations it was submitted with, config 09e93ed9a2c8; this checkout is tree …)`. `--as-configured` judges by this
+  checkout's suites instead, for the question "does an old request meet a minimum raised since?": `(judged by this
+  checkout's configuration, as --as-configured asks, tree …; the request ran tree … with config …)`. A request
+  submitted before CTK-033 carries no suites and is judged by this checkout's, with a note saying so.
 - **`status [ID…]`** prints the active requests and the last ended ones, or the named ones. An ended request is judged
-  with this checkout's suites, as `wait` does; when that differs from the scheduler's per-item verdict, it says so.
-  `no requests` when there are none.
+  as `wait` judges it (by its submitted suites); when that differs from the scheduler's per-item verdict, it says so:
+  `(by its suites' expectations; the scheduler's item verdict is fail)`. `no requests` when there are none.
 - **`explain ID…`** prints why each job a request waits for is not running:
 
   ```

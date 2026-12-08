@@ -360,3 +360,34 @@ test('remote: a suite whose fetch fails ends its demand in error at once, not re
     await remote.close();
   }
 });
+
+test('remote: an ended request is judged by the suites it was submitted with, from any configuration and after a restart; asConfigured by the given ones (CTK-033 B3)', async () => {
+  const root = hostRoot('as-submitted');
+  const { remote, join: attach } = cluster(root);
+  const ex = attach();
+  let id: string;
+  try {
+    id = (await remote.submit(request('checkpoint', [demand('listed')]))).id;
+    await remote.report(id);
+  } finally {
+    ex.d.stop();
+    await remote.close();
+  }
+  // the configuration moved on: `listed` now expects a key its runner never writes
+  const now = SUITES.map(s => (s.name === 'listed' ? { ...s, expect: { k: { min: 20 }, v2: { min: 1 } } } : s));
+  const again = new Remote({ hosts: [{ spec: { name: 'here', arch: 'x64', cores: 4 }, cpus: [] }], state: join(root, 'state') });
+  try {
+    const recs = again.records(id);
+    assert.deepEqual(recs[0]!.submitted?.expect, { k: { min: 20 } }, 'the snapshot keeps the submitted suite');
+    const judged = judgeRequest(recs, now);
+    assert.equal(judged.ok, true, judged.demands.flatMap(x => x.verdicts.filter(v => !v.ok).map(v => v.message)).join('\n'));
+    assert.deepEqual([judged.by, judged.demands[0]!.by], ['submitted', 'submitted']);
+    const asConfigured = judgeRequest(recs, now, {}, { asConfigured: true });
+    assert.equal(asConfigured.ok, false);
+    assert.equal(asConfigured.by, 'configured');
+    assert.match(asConfigured.demands[0]!.verdicts.filter(v => !v.ok).map(v => v.message).join('\n'), /listed\/v2 on here: no record/);
+    assert.equal(again.sched.view(id).config, undefined, 'this request carried no configuration stamp');
+  } finally {
+    await again.close();
+  }
+});

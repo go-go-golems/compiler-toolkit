@@ -52,13 +52,15 @@ flowchart LR
   B --> J2["job: agent.ts --job"]
   J1 -->|"one line per item"| S
   J2 -->|"one line per item"| S
-  S -->|"records, ledger"| V["client: verdict,<br/>judged with the worktree's configuration"]
+  S -->|"records, ledger"| V["client: verdict,<br/>judged by the suites it submitted"]
 ```
 
 The client plans, because the plan depends on the worktree's configuration and its changed files. The server
 schedules every agent's requests together, so identical work runs once and an agent's short test is not stuck behind
-someone's long run. The executors start one job per piece of work. The client judges the result with its own
-configuration's expectations. `--here` (§10) joins all four in one process on this machine.
+someone's long run. The executors start one job per piece of work. The client judges the result by the expectations
+of the suites the request was submitted with (each demand carries its suite), so the same request gets the same
+verdict from any checkout, however its configuration moved on since. `--here` (§10) joins all four in one process on
+this machine.
 
 ## 2. Configuring a repository from nothing
 

@@ -35,6 +35,7 @@ import { policy as makePolicy, REUSE } from './policy.ts';
 import { Scheduler } from './scheduler.ts';
 import type { Arch, Demand, HostSpec, ItemEnd, Job, JobEnd, Policy, RequestSpec, RequestView } from './types.ts';
 import type { HostFacts, JobFacts } from './dash.ts';
+import type { Suite } from '../types.ts';
 
 export interface Link {
   send(o: object): void;
@@ -106,6 +107,9 @@ export interface DemandRecords {
   variant: string;
   arch: string;
   suite?: string;
+  /** the suite as the request was submitted with it (its demand's `run.suite`): what it is judged by, whatever the
+   * judging checkout's configuration says now (CTK-033 B3); absent for a request from before */
+  submitted?: Suite;
   strength: string;
   items: number;
   /** items the budget left out (recommended work) */
@@ -618,6 +622,7 @@ export class Remote {
         variant: ds.spec.variant,
         arch: ds.spec.arch,
         ...(ds.spec.suite ? { suite: ds.spec.suite } : {}),
+        ...(ds.spec.run?.suite ? { submitted: ds.spec.run.suite } : {}),
         strength: ds.spec.strength,
         items: ds.spec.items.length,
         ...(ds.deferred.length ? { deferred: ds.deferred.length } : {}),

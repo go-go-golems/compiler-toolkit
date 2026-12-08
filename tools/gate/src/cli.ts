@@ -4,8 +4,9 @@
 // server reuses passes by them); uploads the worktree to the hosts that will run it; submits to the server, each
 // demand carrying its suite as the configuration resolved it (the executors never read a .gate.d/); and waits for the
 // verdict, which it judges with the configuration's suites (verdict.ts): the request's own tree's, since the client
-// submits the worktree it runs in. `wait`, `status` and `ledger` from another checkout say when they judge a request
-// of another tree.
+// submits the worktree it runs in. A request is judged by the suites it was submitted with (each demand carries its
+// suite), so `wait`, `status` and `ledger` agree from any checkout; `wait --as-configured` judges by this checkout's
+// instead (CTK-033 B3).
 //
 //   npm run gate -- test|checkpoint|pr|integrate|sweep|campaign [options]
 //     --base REV --changed f,g --engines a,b --parts r,s --campaigned r,s --seeds N    as for `plan`
@@ -22,7 +23,8 @@
 //   npm run gate -- timing --label L [--out DIR] [--arch x64] -- ARGS…
 //                    a timed run (the configuration's timing family, g.timing) on a reserved CPU, kept quiet (§6.4);
 //                    its results come back to DIR (default: the family's `results.to`)
-//   npm run gate -- wait ID…        the verdict of requests submitted earlier (judged with this tree's configuration)
+//   npm run gate -- wait ID… [--json FILE] [--as-configured]   the verdict of requests submitted earlier (judged by the
+//                                   expectations they were submitted with; --as-configured: by this checkout's)
 //   npm run gate -- status [ID]     the active requests and the last ended ones, or one
 //   npm run gate -- explain ID      why a request's jobs are not running
 //   npm run gate -- ledger ID       a request's items that did not pass, failures first, each with its job, and the counts
@@ -83,7 +85,7 @@ export async function main(argv: string[]): Promise<number> {
     const ids = argv.slice(1).filter((a, i, all) => !a.startsWith('--') && all[i - 1] !== '--json');
     switch (cmd) {
       case 'wait':
-        return await waitFor(c, ids, config, { json: opt(argv, '--json') });
+        return await waitFor(c, ids, config, { json: opt(argv, '--json'), asConfigured: argv.includes('--as-configured') });
       case 'status': {
         const views = ids.length ? await Promise.all(ids.map(id => c.status(id))) : await c.requests();
         for (const v of views) {
@@ -95,10 +97,10 @@ export async function main(argv: string[]): Promise<number> {
             const word = v.state === 'done' && judged.ok ? 'PASS' : 'FAIL';
             if (!lines[0]!.startsWith(word)) {
               lines[0] = lines[0]!.replace(/^\S+/, word);
-              lines.push(`  (by this configuration's suites; the scheduler's item verdict is ${v.verdict})`);
+              lines.push(`  (by its suites' expectations; the scheduler's item verdict is ${v.verdict})`);
             }
-            const other = otherTree(config, v);
-            if (other) lines.push(other);
+            const how = judgedNote(config, v, judged.by, false);
+            if (how) lines.push(how);
           }
           process.stdout.write(`${lines.join('\n')}\n`);
         }
@@ -112,14 +114,14 @@ export async function main(argv: string[]): Promise<number> {
         for (const id of ids) {
           const recs = await c.records(id);
           const judged = recs ? judgeRequest(recs, suites, rootsOf(config)).demands : [];
-          process.stdout.write(`${id}:\n${ledgerLines(await c.ledger(id), judged, suites, 50, id).join('\n')}\n`);
+          process.stdout.write(`${id}:\n${ledgerLines(await c.ledger(id), judged, 50, id).join('\n')}\n`);
         }
         return 0;
       case 'log': {
         const o = logOptions(argv.slice(1));
         const recs = await c.records(o.id);
         const judged = recs ? judgeRequest(recs, suites, rootsOf(config)).demands : [];
-        process.stdout.write(`${logLines(o.id, await c.log(o.id, o.opts), judged, suites, rootsOf(config), !!o.opts.suite).join('\n')}\n`);
+        process.stdout.write(`${logLines(o.id, await c.log(o.id, o.opts), judged, rootsOf(config), !!o.opts.suite).join('\n')}\n`);
         return 0;
       }
       case 'cancel':
@@ -363,14 +365,21 @@ async function submitPlanned(
   return code;
 }
 
-/** a note when this checkout's configuration judges a request of another tree */
-function otherTree(config: Config, v: RequestView): string | null {
+/** how a request of another tree was judged (CTK-033 B3): by the expectations it was submitted with, or by this
+ * checkout's configuration (`--as-configured`, or a request from before B3 that carries no suites). Nothing when the
+ * request ran this checkout's tree */
+function judgedNote(config: Pick<Config, 'root'>, v: RequestView, by: 'submitted' | 'configured' | 'mixed', asConfigured: boolean): string | null {
+  let mine: string;
   try {
-    const mine = treeInfo(config.root).hash.slice(0, 16);
-    return v.tree === mine ? null : `  (judged with this checkout's configuration, tree ${mine}; the request ran tree ${v.tree}: wait from that tree's checkout for its own expectations)`;
+    mine = treeInfo(config.root).hash.slice(0, 16);
   } catch {
     return null;
   }
+  if (v.tree === mine && by === 'submitted') return null;
+  const theirs = `the request ran tree ${v.tree}${v.config ? ` with config ${v.config.slice(0, 12)}` : ''}`;
+  if (by === 'submitted') return `  (judged by the expectations it was submitted with${v.config ? `, config ${v.config.slice(0, 12)}` : ''}; this checkout is tree ${mine})`;
+  if (asConfigured) return `  (judged by this checkout's configuration, as --as-configured asks, tree ${mine}; ${theirs})`;
+  return `  (judged with this checkout's configuration, tree ${mine}: ${by === 'mixed' ? 'some of its demands carry' : 'it carries'} no suites of its own (submitted before CTK-033 B3); ${theirs})`;
 }
 
 function branch(repo: string): string | null {
@@ -386,7 +395,7 @@ function branch(repo: string): string | null {
 /** each host's root, by name: where a job's directory is (`<root>/gated/jobs/…`) */
 const rootsOf = (config: Pick<Config, 'hosts'>): Record<string, string> => Object.fromEntries(Object.values(config.hosts).map(h => [h.name, h.root]));
 
-export async function waitFor(c: Client, ids: string[], config: Pick<Config, 'suites' | 'root' | 'hosts'>, o: { json?: string | undefined } = {}): Promise<number> {
+export async function waitFor(c: Client, ids: string[], config: Pick<Config, 'suites' | 'root' | 'hosts'>, o: { json?: string | undefined; asConfigured?: boolean } = {}): Promise<number> {
   const t0 = Date.now();
   const tick = setInterval(() => {
     void Promise.all(ids.map(id => c.status(id).catch(() => null))).then(vs => {
@@ -404,15 +413,15 @@ export async function waitFor(c: Client, ids: string[], config: Pick<Config, 'su
   for (const v of views) {
     const recs = (await c.records(v.id)) ?? [];
     const ledger = await c.ledger(v.id);
-    const judged = judgeRequest(recs, config.suites, rootsOf(config));
+    const judged = judgeRequest(recs, config.suites, rootsOf(config), { asConfigured: !!o.asConfigured });
     const pass = v.state === 'done' && judged.ok;
     ok &&= pass;
     const took = v.finishedAt !== null ? clock(v.finishedAt - v.submittedAt) : '?';
     process.stdout.write(`${pass ? 'PASS' : 'FAIL'}  ${v.event} ${v.task} (${v.id}) on tree ${v.tree} after ${took}: ${v.items.total} items, ${v.items.run} run, ${v.items.shared} shared, ${v.items.cached} already proven${v.items.deferred ? `, ${v.items.deferred} deferred (budget)` : ''}${v.state !== 'done' ? `; the request was ${v.state}` : ''}\n`);
-    const other = otherTree(config as Config, v);
-    if (other) process.stdout.write(`${other}\n`);
+    const how = judgedNote(config, v, judged.by, !!o.asConfigured);
+    if (how) process.stdout.write(`${how}\n`);
     process.stdout.write(`${renderVerdict(judged.demands).join('\n')}\n`);
-    if (v.event === 'pr' || v.event === 'integrate' || !pass) process.stdout.write(`${ledgerLines(ledger, judged.demands, config.suites, pass ? 0 : 20, v.id).join('\n')}\n`);
+    if (v.event === 'pr' || v.event === 'integrate' || !pass) process.stdout.write(`${ledgerLines(ledger, judged.demands, pass ? 0 : 20, v.id).join('\n')}\n`);
     // where to read why: each failing demand's jobs' logs, through the server
     for (const x of judged.demands) if (!x.ok && x.d.strength !== 'diagnostic') process.stdout.write(`  log: npm run gate -- log ${v.id} ${x.d.suite ?? x.d.family}@${x.d.arch}\n`);
     for (const d of recs) for (const j of d.jobs) if (j.neighbours) process.stdout.write(`${neighbourLines(j.id, j.neighbours).join('\n')}\n`);
@@ -427,8 +436,8 @@ const LEDGER_ORDER: Record<string, number> = { fail: 0, flaky: 0, timeout: 0, er
 
 /** a request's ledger in a few lines: the required items by outcome, known failures apart, and those that did not pass,
  * failures first, each with the job that gave its outcome (`gate log ID --job J` shows its log) */
-export function ledgerLines(ledger: LedgerLine[], judged: DemandVerdict[], suites: Suite[], max: number, id = 'ID'): string[] {
-  const allowed = new Set(judged.filter(x => x.ok && suites.find(s => s.name === x.d.suite)?.failuresAllowed).map(x => `${x.d.family}|${x.d.variant}|${x.d.arch}`));
+export function ledgerLines(ledger: LedgerLine[], judged: DemandVerdict[], max: number, id = 'ID'): string[] {
+  const allowed = new Set(judged.filter(x => x.ok && x.suite?.failuresAllowed).map(x => `${x.d.family}|${x.d.variant}|${x.d.arch}`));
   const req = ledger.filter(l => l.strength === 'required');
   const known = req.filter(l => l.outcome !== 'pass' && allowed.has(`${l.family}|${l.variant}|${l.arch}`));
   const bad = req.filter(l => l.outcome !== 'pass' && !allowed.has(`${l.family}|${l.variant}|${l.arch}`)).sort((a, b) => (LEDGER_ORDER[a.outcome] ?? 1) - (LEDGER_ORDER[b.outcome] ?? 1));
@@ -471,8 +480,8 @@ export function logOptions(args: string[]): { id: string; opts: { suite?: string
 
 /** `gate log`'s text: per job, its demand, host and failing items (with their errors), then the end of its log. A demand
  * whose failures its suite allows is one line unless it was named */
-export function logLines(id: string, parts: LogPart[], judged: DemandVerdict[], suites: Suite[], roots: Record<string, string>, named: boolean): string[] {
-  const allowed = new Set(judged.filter(x => x.ok && suites.find(s => s.name === x.d.suite)?.failuresAllowed).map(x => `${x.d.suite ?? x.d.family}@${x.d.arch}`));
+export function logLines(id: string, parts: LogPart[], judged: DemandVerdict[], roots: Record<string, string>, named: boolean): string[] {
+  const allowed = new Set(judged.filter(x => x.ok && x.suite?.failuresAllowed).map(x => `${x.d.suite ?? x.d.family}@${x.d.arch}`));
   const out: string[] = [];
   const known = new Map<string, number>();
   for (const p of parts) {

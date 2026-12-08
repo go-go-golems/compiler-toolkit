@@ -918,3 +918,88 @@ captured lines."
 
 ### Remaining requirements and next action
 - None from this round; the coordinator runs the PR's gate.
+
+## Step 14: Review of PR #34: status --head and the configuration; the old-tree limit of §7c
+
+A review found a gap in item 6. `status --head` counted a request whose tree differs only in `ttmp/`, but a
+worktree's `.local` scripts live there and enter every fingerprint. The fix compares the configuration hash each
+request was planned with against this checkout's, for exact-tree matches too. The design was amended first (§7.3a). The
+review's second point, old trees and the stop delivered inside their handler gap, is stated as a known limit in
+§7c.3a after reading the old `job.ts`.
+
+### Prompt Context
+**User prompt (verbatim, from the coordinator):** "PR #34 is open (PR gate r1312 passed). A review of the code found a
+gap in item 6 that this PR introduces. Fix it before merge. **The gap:** `status --head` counts a request whose tree
+differs from HEAD's only in inert directories (`ttmp/`). But a worktree's `.local` gate scripts are usually links into
+the ticket under `ttmp/` (`gate link ttmp/…/gate`), and they enter the configuration and so every fingerprint. If such
+a script is edited after a checkpoint, the tree differs only in `ttmp/`, yet the checkpoint no longer proves it, and
+`status --head` would still count it. **Fix it at the cause.** The principle stays: evidence rests on fingerprints. An
+inert-only difference may count only when the configuration the request was planned with is the same as the current
+one. Requests already record their config hash (`config 4c5465a6fc819cd0: …` in the server log); compare that. If you
+find a cleaner rule that is just as sound, use it and say why in the design doc. Design first: amend §7.3a (or the
+relevant section) before the code. **Test:** a checkpoint on a tree, then a `.local`-linked script under `ttmp/`
+edited; `status --head` must no longer count it, and must say why (e.g. `its configuration differs`). It must fail
+without the fix (check by reverting). **Also, a smaller point the same review raised:** trees whose `job.ts` predates
+this PR still have the old gap between writing `status.json` and installing signal handlers. The executor's new poll
+can deliver a pending stop inside it, and such a job ends `infra` rather than `stopped`. No fix is needed if that is
+the case, but state it in the design doc's §7c as a known limit for old trees. Verify it by reading the code. Then run
+`npm test` in tools/gate and the type-check, add a diary step, commit and push. Don't touch the server. Report the
+commit, the test's failure before the fix, and whether `cli.ts`/`types.ts`/`job.ts` changed: that decides whether the
+PR gate reruns everything."
+**Assistant interpretation:** Gate counting on the configuration hash; prove it with a toy test; document the
+old-tree limit.
+**Inferred user intent:** `status --head` never counts evidence that the fingerprints do not support.
+**Commit (code):** fcf11a2 — "gate: status --head counts a request only under this checkout's configuration (CTK-035
+item 6, PR #34 review)"; design 94c77aa.
+
+### What I did
+- Design 94c77aa:
+  - §7.3a's new bullet gives the rule and why it covers exact-tree matches too (`.local` links are git-ignored and may
+    point outside the tree).
+  - §7c.3a gives the old-tree limit, from `git show 0f28126:tools/gate/job.ts` lines 163–172: `status.json`, then
+    `new Registration` (sync `mkdirSync`/`writeFileSync`), then the handlers.
+- `src/cli.ts`:
+  - `HeadEntry.configNote`;
+  - `headLines` counts only `proves(e)` (passed, whole plan, no `configNote`) and prints the note;
+  - `headStatus` sets the note from `v.config` against `config.hash`: `its configuration differs: config X, this
+    checkout's Y`, or `its configuration is not recorded`.
+- Tests:
+  - `toy.test.ts`: the new test (a `.local` script linked from `ttmp/T-1`, a test planned with it is counted, the script
+    edited, then not counted with both notes). The existing head test's requests now carry the toy's config stamp.
+  - `cli.test.ts`: a `configNote` case.
+- Docs: cli.md's `status --head` bullet and guide §8.9.
+
+### Why
+- Design §7.3a: the configuration hash is coarse but sound. A per-suite comparison would be more precise and is not
+  needed for the question `status --head` answers.
+
+### What worked
+- Before the fix (the test written first, then again with `src/cli.ts` stashed): `✖ toy: status --head counts a
+  request only under this checkout's configuration …` with `actual: '… (its tree differs only in ttmp/)\nproven on
+  this tree: test (r1)\n…'`.
+- After: `✔` (574 ms). `npm test` → `ℹ tests 213 ℹ pass 213 ℹ fail 0`; type-check clean; doc tests `ℹ pass 5`.
+
+### What didn't work
+- N/A
+
+### What I learned
+- The existing toy head test sent requests without a config stamp. Under the new rule they would read `its
+  configuration is not recorded`; a real client always stamps its requests.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- The rule also applies to another worktree's request on the same tree. A coordinator's `pr`, sent with the tracked
+  configuration only, does not count for a worktree that has `.local` links. That is correct, because the worktree's
+  configuration defines more or other suites, and the note says why.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `git show 94c77aa fcf11a2`.
+
+### Technical details
+- Files changed by this review fix: `src/cli.ts`, `test/cli.test.ts`, `test/toy.test.ts`, `docs/cli.md`,
+  `docs/user-guide.md`; not `types.ts`, not `job.ts`.

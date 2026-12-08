@@ -64,7 +64,7 @@ class Out {
   }
 }
 
-const VALTYPE: Record<string, number> = { i32: 0x7f, i64: 0x7e, f32: 0x7d, f64: 0x7c, v128: 0x7b, funcref: 0x70, externref: 0x6f };
+const VALTYPE: Record<string, number> = { i32: 0x7f, i64: 0x7e, f32: 0x7d, f64: 0x7c, v128: 0x7b, funcref: 0x70, externref: 0x6f, exnref: 0x69 };
 const valType = (o: Out, t: ValType) => o.byte(VALTYPE[t]);
 
 function blockType(o: Out, bt: BlockType | undefined): void {
@@ -91,6 +91,14 @@ export function encodeInstrs(o: Out, body: Instr[]): void {
         break;
       case 'blocktype':
         blockType(o, ins.bt);
+        break;
+      case 'try_table':
+        blockType(o, ins.bt);
+        o.vec(ins.catches ?? [], c => {
+          o.byte({ catch: 0, catch_ref: 1, catch_all: 2, catch_all_ref: 3 }[c.kind]);
+          if (c.tag !== undefined) o.u32(c.tag);
+          o.u32(c.label);
+        });
         break;
       case 'label':
       case 'func':
@@ -288,6 +296,7 @@ export function encode(m: WasmModule): Uint8Array {
       }),
     );
   if (m.mems.length) section(out, 5, o => o.vec(m.mems, mm => limits(o, mm.limits)));
+  if (m.tags.length) section(out, 13, o => o.vec(m.tags, tag => { o.byte(0); o.u32(tag.type); }));
   if (m.globals.length)
     section(out, 6, o =>
       o.vec(m.globals, g => {

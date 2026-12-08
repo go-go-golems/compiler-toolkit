@@ -62,6 +62,28 @@ test('decodes a tag section and validates the tag type and throw operands', () =
   refuses(() => validate(invalidTag), 'invalid', 'tag type must not have results');
 });
 
+test('decodes exnref null and try_table control structure', () => {
+  const exn = decode(new Uint8Array([
+    0, 97, 115, 109, 1, 0, 0, 0,
+    1, 5, 1, 0x60, 0, 1, 0x69,
+    3, 2, 1, 0,
+    10, 6, 1, 4, 0, 0xd0, 0x69, 0x0b,
+  ]));
+  assert.equal(exn.codes[0].body[0].op, 'ref.null');
+  assert.equal(exn.codes[0].body[0].ref, 'exnref');
+  validate(exn);
+
+  const table = decode(new Uint8Array([
+    0, 97, 115, 109, 1, 0, 0, 0,
+    1, 4, 1, 0x60, 0, 0,
+    3, 2, 1, 0,
+    10, 8, 1, 6, 0, 0x1f, 0x40, 0, 0x0b, 0x0b,
+  ]));
+  assert.deepEqual(table.codes[0].body.map(i => i.op), ['try_table', 'end']);
+  assert.deepEqual(table.codes[0].body[0].catches, []);
+  validate(table);
+});
+
 test('malformed binaries', () => {
   refuses(() => decode(new Uint8Array([0x00, 0x61])), 'malformed', 'unexpected end');
   refuses(() => decode(new Uint8Array([0x00, 0x61, 0x73, 0x6e, 1, 0, 0, 0])), 'malformed', 'magic header not detected');

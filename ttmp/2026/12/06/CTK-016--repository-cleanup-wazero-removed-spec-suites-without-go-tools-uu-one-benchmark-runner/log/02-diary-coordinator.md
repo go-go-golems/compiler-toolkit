@@ -594,3 +594,88 @@ Phase 4c's three branches were merged into `ctk-015-4c/combined`. Its first full
 - **`__GNUC__`:** waiting on the user's decision.
 - **CTK-029:** phase 1 waiting on the user's go-ahead.
 - **MicroPython +2.8%:** a follow-up.
+
+## Step 14: CTK-029 phases 1-6 built and integrated; #27 merged; uu trusts bling; phase 7 designed and started
+
+CTK-029 was run as one ticket and one PR. Two parallel agents built phases 1+2 and phase 3, which I merged. Two more built phases 4+5 and phase 6, and an integration agent merged those, switched result reuse on, and ran the PR's gate through the new server with enforcement on. #27 got one more review fix and was merged. The user then asked for the gate to become a self-contained tool configured by `.gate.d/`, which became phase 7. I wrote its design, and an agent now implements it, removing the legacy runner as well.
+
+### Prompt Context
+**User prompts (verbatim):**
+- "ok, do CTK-029"
+- "we just need one PR for all of CTK-029 once it's all done"
+- "are we overtesting in the subagents?"
+- "yes trust bling on uu"
+- "we're good, let's wait for the gate runner to land, remove the legacy one, then use the new gate runner to do 4."
+- "so tools/gate is nto generic in that the behavior for this repo is not encoded as a separate script?"
+- "what the imported gated.zip generic?"
+- "yes ultimately i will want to make them a self contained tool. They should be able to load testing scripts from .gate.d/...js , and also .gate.d/worktrees/XXX/...js (so that worktree specific tests can be added) so that it's easy to configure the setup for a specific repository."
+- "actually, make it so that the worktree specific overrides are symlinked as ....local.js (which is git ignored), and order of the files 01-... 02-... determines loadnig order. repeat back . they can be js or ts, really"
+- "the symlink is not committed, and usually the files will be in a ttmp/... within the worktree, and thus kept in git, but "disabled" when merging back. gate link is nice."
+- "ok, can we update ctk-029 then to overhaul that"
+- "you decidewhat's best. Impement, commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)"
+- Plus a pasted codex P2 on PR #27 (vectorize.ts:723, "Reject runtime counts whose minimum advance exceeds u32").
+
+**Assistant interpretation:** Build all of CTK-029 on branches and open one PR at the end. Keep subagent testing narrow. Then make the gate repo-independent, configured by numbered `.gate.d` scripts with worktree `.local` symlinks, and remove the legacy runner.
+
+**Inferred user intent:** A gate tool that is reusable across repositories, that plans how much to test, and that stops the overtesting seen on 2026-12-07.
+
+**Commit (code):**
+- 3ab611e — "vectorize: a run-time count's least vector advance must fit in 32 bits (PR #27 review)"
+- 89985a8 — "Merge main (PR #26 …) into phase 4c"
+- 2a09639 (phases 1-3 merged)
+- e90dbfe (the phase 7 design)
+- 90bc440 (the phase 7 design merged)
+
+### What I did
+- **#27, after #26's merge:** #26 had made #27 conflict. I re-applied always_inline's three lines in the split files (`sema/tast.ts`, `sema/decl.ts`, `lower/function.ts`); apps/c passed 221/221 in both modes.
+- **#27's review comment (3ab611e):** `fits(k)` in the interleave choice, plus a refusal. The tests `bigstep` and `hugestep` were added.
+  - Without the fix, the verdict test fails ("AssertionError: bigstep"), and the differential run hangs until a 900 s timeout.
+  - mid 63 and apps/wasm 266 pass.
+  - I replied on the thread (discussion_r4834186626). CI passed, and I merged: eb32b09.
+- **CTK-029 phases 1+2 and 3:** two agents in parallel. I merged them as 2a09639.
+  - The ticket's files had been cherry-picked separately into each branch, so git saw add/add conflicts. I re-merged them against the ticket's original with `git merge-file`.
+  - suites.ts takes both sides. Phase 3's diary was renumbered 02.
+  - tools/gate 33 and tools/gated 84 pass.
+- **Phases 4+5 and 6:** two agents in parallel. The phase 6 agent's every-suite enforced run was stopped after the user asked about overtesting. That kind of check now rides on the PR's one gate, which is recorded in the how-work-is-gated memory.
+- **Integration (log/05):**
+  - r62, the PR gate through gated with enforcement on: `FAIL … (r62) … after 21:48: 5958 items, 5958 run`, with 1 failure (a stale ticket-references entry from the merge). Reruns: r118, r122 PASS. r127 shows reuse working live: "2 already proven".
+- **uu trusts bling:**
+  - bling's ED25519 host key (SHA256:mnWC1UaJ…, checked equal to the laptop's) added to uu's known_hosts.
+  - My attempt to create a key and authorize it on bling was blocked by the permission classifier. The user ran the key creation, and I ran the authorized_keys line at the user's direct request.
+  - The key `~/.ssh/id_ed25519_gated` is accepted on bling with `from="192.168.0.200",restrict`. From uu, `ssh bling.local hostname` prints `bling`.
+- **Phase 7:** I reviewed how generic the code is. The original zip's `src/` had no repository names; ours had them in catalogue.ts, plan.ts, inputs.ts and select.ts. I wrote design-doc/02 and decided its three open questions:
+  - the package stays at `tools/gate`;
+  - `link` takes files inside the worktree;
+  - no `.local` at `pr`.
+
+  An agent is now implementing it on `ctk-029/gated`.
+
+### Why
+- The user asked for one PR per ticket, and for an end to overtesting. Whole-suite checks are flags on the one final gate.
+
+### What worked
+- The planner replayed the phase 4c day: 681 against 1,103 core-minutes, and the bug found at 31:11 instead of 74:12.
+- Enforcement found no undeclared reads on the integrated tree.
+
+### What didn't work
+- The phase 7 design's first `Write` failed ("File has not been read yet"), so the first commit held docmgr's template; it was amended (e90dbfe).
+- `git worktree remove ../compiler-toolkit-wt/gated-p7` was run from inside gated-a, where the relative path is wrong: "fatal: … is not a working tree".
+- The user first ran the authorized_keys template with a literal `KEY`. That was fixed by restoring the backup.
+
+### What I learned
+- A narrowed per-agent suite list needs the final full gate; the remat bug (Step 13) and the stale-reference merge bug both showed it.
+
+### What was tricky to build
+- Making phase 7 keep r62's evidence. The fingerprint must hash resolved definitions, not the file that defines them.
+
+### What warrants a second pair of eyes
+- The uu→bling key: a passphrase-less key, limited by `from=` and `restrict`. It is the one new standing credential.
+
+### What should be done in the future
+- After CTK-029 merges: Wasm exception handling (item 4), using the new runner.
+
+### Code review instructions
+- `git log 2a09639..90bc440` on ctk-029/gated, and the CTK-029 diaries 01-05.
+
+### Technical details
+- N/A

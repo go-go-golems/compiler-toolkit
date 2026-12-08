@@ -592,9 +592,12 @@ export function requestDetail(src: DashSource, id: string, o: { at?: number } = 
       jobs: [...jobs],
     };
   });
-  const isFailed = (l: LedgerLine) => l.outcome !== 'pass' && l.outcome !== 'pending' && l.outcome !== 'deferred';
+  // an item without an outcome: `pending`, or `not-run` once its request ended without it (superseded, cancelled: the
+  // ledger says so since CTK-035); neither is a failure here, and both list as not done
+  const noOutcome = (l: LedgerLine) => !l.via && (l.outcome === 'pending' || l.outcome === 'not-run');
+  const isFailed = (l: LedgerLine) => l.outcome !== 'pass' && l.outcome !== 'deferred' && !noOutcome(l);
   const failed = ledger.filter(isFailed);
-  const pending = ledger.filter(l => l.outcome === 'pending');
+  const pending = ledger.filter(noOutcome);
   return {
     request,
     demands,

@@ -6,7 +6,7 @@
 // of the tree it does not declare fails every item, naming the file.
 
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test, { after } from 'node:test';
@@ -19,9 +19,10 @@ import { Hostd } from '../src/hostd.ts';
 import { Remote } from '../src/remote.ts';
 import type { Link } from '../src/remote.ts';
 import type { Demand, RequestSpec } from '../src/types.ts';
-import { judgeRequest } from '../src/verdict.ts';
-import { allowedOf } from '../src/cli.ts';
+import { judgeRequest, renderVerdict } from '../src/verdict.ts';
+import { allowedOf, ledgerLines } from '../src/cli.ts';
 import { render } from '../src/render.ts';
+import { until } from './sched-helpers.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const GATE = join(HERE, '..');
@@ -52,6 +53,9 @@ const SUITES: Suite[] = [
   suite('known', 'run', { expect: { k: { min: 18 } }, failuresAllowed: 'two programs it refuses' }),
   suite('peeker', 'peek'),
   suite('declared', 'peek', { inputs: { paths: ['secret.txt'] } }),
+  // runners that die before their first line: listed, and run whole (CTK-035)
+  suite('crashing', 'crash'),
+  suite('crashing-whole', 'crash', { list: undefined }),
   // its fetch makes $CTK_THIRD_PARTY/new-data (FETCH); it fails unless that is there
   suite('fetching', 'run', { fetch: ['new-data'], env: { CHECK: '{thirdParty}/new-data' }, argv: ['node', '-e', "if (!require('fs').existsSync(process.env.CHECK)) process.exit(3); require('child_process').execFileSync(process.execPath, [process.argv[1], 'run', '1'], { stdio: 'inherit' })", RUNNER] }),
 ];
@@ -75,20 +79,33 @@ function hostRoot(name: string): string {
 
 const HOST = (root: string): Host => ({ name: 'here', arch: 'x64', root, env: {}, cores: ['0', '1', '2', '3']});
 
-/** a Remote and an executor joined by a link, as the server joins them (asynchronously, as a pipe would) */
-function cluster(root: string, lostAfterMs = 60_000) {
+/** a Remote and an executor joined by a link, as the server joins them (asynchronously, as a pipe would); `node`: the
+ * executor's node for its jobs and listers */
+function cluster(root: string, lostAfterMs = 60_000, node?: string) {
   // enforced where strace runs: not inside an enforced gate's job, which is traced already (strace does not nest)
   const remote = new Remote({ hosts: [{ spec: { name: 'here', arch: 'x64', cores: 4, data: ['data:spec'] }, cpus: [] }], state: join(root, 'state'), lostAfterMs, enforce: haveStrace() });
   const join_ = () => {
     let d: Hostd | null = null;
     const link: Link = { send: o => setImmediate(() => d?.handle(o as Record<string, unknown>)), close: () => d?.stop() };
-    d = new Hostd(HOST(root), o => setImmediate(() => remote.event('here', o as Record<string, unknown>)));
+    d = new Hostd(HOST(root), o => setImmediate(() => remote.event('here', o as Record<string, unknown>)), node ? { node } : {});
     remote.attach('here', link);
     d.start();
     return { d, link };
   };
   return { remote, join: join_ };
 }
+
+/** the item lines a job has sent so far (the scheduler counts its items when it ends) */
+const linesOf = (root: string, job: string): number => {
+  try {
+    return readFileSync(join(root, 'state', 'lines', `${job}.jsonl`), 'utf8').split('\n').filter(Boolean).length;
+  } catch {
+    return 0;
+  }
+};
+
+/** the jobs of a remote, for a failure message */
+const jobsOf = (remote: Remote, root: string): string => `jobs: ${[...remote.sched.jobs.values()].map(j => `${j.id} ${j.family} ${j.state} (${linesOf(root, j.id)} item lines)`).join(', ') || 'none'}; host ${remote.sched.hosts.get('here')?.state}`;
 
 const run = (name: string): Demand['run'] => {
   const s = SUITES.find(x => x.name === name)!;
@@ -127,7 +144,19 @@ test('remote: a preempted job keeps what it finished; the rest runs in a new job
   try {
     // a preemptible pr job on all four cores, then a test that needs one
     const pr = await remote.submit(request('pr', [demand('slow', { cores: 4, preemptible: true, itemize: true })], 'bo'));
-    await new Promise(r => setTimeout(r, 1_500));
+    // once the pr job runs and has finished some of its 20 items (400 ms each): its agent is up and can be stopped, and
+    // the test, which preempts after waiting preempt.afterMs (2 s), has items left to take. (A fixed 1.5 s was not
+    // enough where a job's agent took longer to start: the stop came before it had a process, and it ran to the end.)
+    const slowJob = () => [...remote.sched.jobs.values()].find(j => j.family === 'slow');
+    await until(
+      'the slow job to run and finish some, not all, of its items',
+      () => {
+        const j = slowJob();
+        const n = j ? linesOf(root, j.id) : 0;
+        return j?.state === 'running' && n >= 1 && n < 20;
+      },
+      () => jobsOf(remote, root),
+    );
     const t = await remote.submit(request('test', [demand('listed', { inputs: 'y' })]));
     const [vt, vp] = await Promise.all([remote.report(t.id), remote.report(pr.id)]);
     assert.deepEqual([vt.verdict, vp.verdict], ['pass', 'pass']);
@@ -150,12 +179,16 @@ test('remote: a host whose executor goes away is lost; its jobs run again when o
   let ex = attach();
   try {
     const { id } = await remote.submit(request('checkpoint', [demand('slow')]));
-    await new Promise(r => setTimeout(r, 800));
-    // the executor's link drops: no new jobs meanwhile, and after lostAfterMs the host is lost
+    // its job runs on the host (an item line came back), then the executor's link drops: no new jobs meanwhile, and
+    // after lostAfterMs the host is lost
+    await until(
+      'the slow job to run and send an item line',
+      () => [...remote.sched.jobs.values()].some(j => j.family === 'slow' && j.state === 'running' && linesOf(root, j.id) >= 1),
+      () => jobsOf(remote, root),
+    );
     ex.d.stop();
     remote.detach('here', ex.link);
-    await new Promise(r => setTimeout(r, 1_000));
-    assert.equal(remote.sched.hosts.get('here')!.state, 'lost');
+    await until('the host to be lost', () => remote.sched.hosts.get('here')!.state === 'lost', () => jobsOf(remote, root));
     assert.match(remote.sched.explain(id, Date.now()).join('\n'), /here unreachable/);
     // a new executor: the old job (still running on the host) is stopped, its unfinished items run again
     ex = attach();
@@ -174,7 +207,7 @@ test('remote: every job enforced; a read outside the declared inputs fails each 
   const { remote, join: attach } = cluster(root);
   const ex = attach();
   try {
-    await new Promise(r => setTimeout(r, 200));
+    await until("the executor's hello", () => remote.toolchains().x64 !== undefined, () => jobsOf(remote, root));
     const tc = remote.toolchains();
     assert.equal(tc.x64?.node, process.version, 'the executor says which node its jobs run with');
     const { id } = await remote.submit(request('checkpoint', [demand('peeker'), demand('declared')]));
@@ -446,6 +479,85 @@ test('remote: log of a named demand shows every one of its jobs, the passing one
     const one = await remote.logOf(a.id, { job: passing });
     assert.deepEqual(one.map(p => [p.job, p.suite, p.items.length]), [[passing, 'known', 0]]);
     assert.ok(one[0]!.log?.length);
+  } finally {
+    ex.d.stop();
+    await remote.close();
+  }
+});
+
+test('remote: a runner that dies before reporting: its job finds the first error line of its output, each item says it, and the client prints one line per job (CTK-035 item 1)', async () => {
+  const root = hostRoot('crash');
+  const { remote, join: attach } = cluster(root);
+  const ex = attach();
+  try {
+    const { id } = await remote.submit(request('checkpoint', [demand('crashing'), demand('crashing-whole', { itemize: false })]));
+    await remote.report(id);
+    const line = "TypeError: Cannot read properties of undefined (reading 'tags')";
+    const recs = remote.records(id);
+    const [listed, whole] = recs;
+    assert.equal(listed!.jobs[0]!.firstError, line, JSON.stringify(listed!.jobs[0]));
+    assert.equal(listed!.jobs[0]!.unreported, 20);
+    assert.equal(whole!.jobs[0]!.firstError, line);
+    const notes = new Set(remote.sched.ledger(id).filter(l => l.family === 'crashing').map(l => l.note));
+    assert.deepEqual([...notes], [`did not report: exited 1: ${line}`]);
+    const judged = judgeRequest(recs, SUITES).demands;
+    const text = renderVerdict(judged);
+    assert.match(text.join('\n'), new RegExp(`FAIL  crashing @x64 +here +did not report \\(20 items\\): exited 1: TypeError: Cannot read properties of undefined \\(reading 'tags'\\)`));
+    assert.match(text.join('\n'), /FAIL  crashing-whole @x64 +here +did not report: exited 1: TypeError: Cannot read/);
+    const ledger = ledgerLines(remote.sched.ledger(id), judged, 20, id);
+    const jobs = recs.map(r => r.jobs[0]!.id);
+    assert.deepEqual(ledger.slice(1, 3), [
+      `  crashing-whole @x64: did not report: exited 1: ${line}  [${jobs[1]}] npm run gate -- log ${id} --job ${jobs[1]}`,
+      `  crashing @x64: did not report (20 items): exited 1: ${line}  [${jobs[0]}] npm run gate -- log ${id} --job ${jobs[0]}`,
+    ]);
+  } finally {
+    ex.d.stop();
+    await remote.close();
+  }
+});
+
+test('firstErrorLine: the first line of the runner\'s output that looks like an error; the gate\'s lines, the setup before `from` and npm\'s epilogue are not the runner\'s (CTK-035 item 1)', async () => {
+  const { firstErrorLine } = await import('../prepare.ts');
+  const f = join(tmp, 'first-error.log');
+  const setup = '#gate test/apps/c: npm test\nfetch: error: a retry that worked\n';
+  writeFileSync(f, `${setup}> c@0.1.0 test\n> tsc && node --test\n\nsrc/wasm.ts(41,7): error TS2741: Property 'tags' is missing.\nsrc/wasm.ts(52,1): error TS2322: Type 'x' is not assignable.\nnpm error Lifecycle script \`test\` failed with error:\nnpm error code 2\n`);
+  assert.equal(firstErrorLine(f, Buffer.byteLength(setup)), "src/wasm.ts(41,7): error TS2741: Property 'tags' is missing.");
+  assert.equal(firstErrorLine(f), 'fetch: error: a retry that worked', 'from 0, the setup is read too');
+  writeFileSync(f, 'file:///t/run.mjs:3\n  m.tags.length;\n    ^\n\nTypeError: Cannot read properties of undefined (reading \'tags\')\n    at file:///t/run.mjs:3:5\n');
+  assert.equal(firstErrorLine(f), "TypeError: Cannot read properties of undefined (reading 'tags')");
+  writeFileSync(f, "node:internal/modules/esm/resolve:1\nError [ERR_MODULE_NOT_FOUND]: Cannot find package 'x'\n");
+  assert.equal(firstErrorLine(f), "Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'x'");
+  writeFileSync(f, 'all fine\nnpm error code 1\n');
+  assert.equal(firstErrorLine(f), null);
+  assert.equal(firstErrorLine(join(tmp, 'no-such.log')), null);
+});
+
+test('remote: a job stopped while its agent starts ends stopped at once, not after the SIGKILL (CTK-035 design §7c)', async () => {
+  const root = hostRoot('stop-early');
+  // the executor's node for jobs starts them 2 s late, as on a loaded machine; listing is not delayed
+  const slowNode = join(root, 'slow-node.sh');
+  writeFileSync(slowNode, `#!/bin/sh\ncase "$*" in *--job*) sleep 2;; esac\nexec ${JSON.stringify(process.execPath)} "$@"\n`, { mode: 0o755 });
+  const { remote, join: attach } = cluster(root, 60_000, slowNode);
+  const ex = attach();
+  try {
+    const { id } = await remote.submit(request('checkpoint', [demand('slow')]));
+    const job = () => [...remote.sched.jobs.values()].find(j => j.family === 'slow');
+    const dir = () => {
+      const jobs = join(root, 'gated', 'jobs');
+      const d = existsSync(jobs) && job() ? readdirSync(jobs).find(x => x === job()!.id || x.endsWith(`-${job()!.id}`)) : undefined;
+      return d ? join(jobs, d) : undefined;
+    };
+    await until("the slow job's directory on the host", () => job()?.state === 'running' && !!dir() && existsSync(join(dir()!, 'job.json')), () => jobsOf(remote, root));
+    // its agent is not up yet: no status.json, so no pid to signal
+    assert.ok(!existsSync(join(dir()!, 'status.json')), 'the stop comes before the agent has a pid');
+    const t0 = Date.now();
+    remote.cancel(id);
+    await until('the job to end', () => existsSync(join(dir()!, 'end.json')), () => jobsOf(remote, root), 20_000);
+    const ms = Date.now() - t0;
+    const end = JSON.parse(readFileSync(join(dir()!, 'end.json'), 'utf8')) as { stopped?: boolean; infra?: string };
+    assert.equal(end.stopped, true, `its end: ${JSON.stringify(end)}`);
+    assert.ok(ms < 6_000, `it ended ${ms} ms after the stop (the SIGKILL comes after 10 s)`);
+    assert.equal(linesOf(root, job()!.id), 0, 'it ran nothing');
   } finally {
     ex.d.stop();
     await remote.close();

@@ -27,11 +27,13 @@
 //   npm run gate -- wait ID… [--json FILE] [--as-configured]   the verdict of requests submitted earlier (judged by the
 //                                   expectations they were submitted with; --as-configured: by this checkout's)
 //   npm run gate -- status [ID] [--all]   this worktree's active requests and last ended ones (--all: everyone's), or one
+//   npm run gate -- status --head   what is proven about this tree: the requests on it by event, and what the next event lacks
 //   npm run gate -- explain ID      why a request's jobs are not running
 //   npm run gate -- ledger ID       a request's items that did not pass, failures first, each with its job, and the counts
 //   npm run gate -- log ID [SUITE[@ARCH]] [--tail N] [--item ITEM] [--job J]
 //                                   why its items failed: each failing job's items with their errors, and the end of
-//                                   its log, read on its host by the server (no ssh)
+//                                   its log, read on its host by the server (no ssh); ID may be a job's (`log j1226`:
+//                                   the log of that job, in the request the server says has its outcomes)
 //   npm run gate -- cancel ID… [--force]   another requester's request from another worktree needs --force
 //   npm run gate -- hosts           each host: its cores, what it may use now and why, its load, its jobs
 //   npm run gate -- server up|down|status|attach HOST      the deployment (deploy.ts)
@@ -56,10 +58,10 @@ import { planTree } from './plan.ts';
 import type { TreePlanOptions } from './plan.ts';
 import type { DemandRecords, LogPart } from './remote.ts';
 import { codeCheck, gateCode, isGateCode } from './code.ts';
-import { render, sourceLine } from './render.ts';
+import { etaText, notRun, render, sourceLine } from './render.ts';
 import type { Allowed } from './render.ts';
-import type { Arch, LedgerLine, RequestSource, RequestSpec, RequestView } from './types.ts';
-import { judgeRequest, renderVerdict } from './verdict.ts';
+import type { Arch, ForecastResult, LedgerLine, RequestSource, RequestSpec, RequestView } from './types.ts';
+import { judgeRequest, renderVerdict, unreportedText } from './verdict.ts';
 import type { DemandVerdict } from './verdict.ts';
 
 const log = (l: string) => process.stderr.write(`${l}\n`);
@@ -91,6 +93,11 @@ export async function main(argv: string[]): Promise<number> {
       case 'wait':
         return await waitFor(c, ids, config, { json: a.json, asConfigured: a.asConfigured });
       case 'status': {
+        // what is proven about this tree (CTK-035)
+        if (a.head) {
+          process.stdout.write(`${(await headStatus(c, config)).join('\n')}\n`);
+          return 0;
+        }
         // without ids: this worktree's requests (its default requester name, or sent from here under another), unless
         // --all (CTK-033 C8)
         const mine = { requester: basename(config.root), worktree: config.root };
@@ -98,15 +105,8 @@ export async function main(argv: string[]): Promise<number> {
         for (const v of views) {
           const recs = (await c.records(v.id)) ?? [];
           const judged = judgeRequest(recs, suites, rootsOf(config));
-          const lines = render(v, { allowed: allowedOf(judged.demands, v.state === 'active') });
-          // the scheduler's verdict is per item; an ended request's verdict is the configuration's suites', as wait
-          // prints it (known failures pass by their counts)
-          if (v.state !== 'active') {
-            const word = v.state === 'done' && judged.ok ? 'PASS' : 'FAIL';
-            if (!lines[0]!.startsWith(word)) {
-              lines[0] = lines[0]!.replace(/^\S+/, word);
-              lines.push(`  (by its suites' expectations; the scheduler's item verdict is ${v.verdict})`);
-            }
+          const lines = statusLines(v, judged);
+          if (v.state === 'done') {
             const how = judgedNote(config, v, judged.by, false);
             if (how) lines.push(how);
           }
@@ -132,6 +132,21 @@ export async function main(argv: string[]): Promise<number> {
         return 0;
       case 'log': {
         const o = a.log!;
+        // a job id stands for its request's log of that job (CTK-035): the server says which request has its outcomes
+        if (JOB_ID.test(o.id)) {
+          const job = o.id;
+          let found: { request: string; requests: string[] };
+          try {
+            found = await c.job(job, { requester: basename(config.root), worktree: config.root });
+          } catch (e) {
+            if (/unknown op job/.test((e as Error).message)) throw new Error(`${job} is a job id, and this server does not look jobs up: npm run gate -- log REQUEST --job ${job} (the ledger of the request names its jobs)`);
+            throw e;
+          }
+          const others = found.requests.filter(x => x !== found.request);
+          process.stdout.write(`${job} is a job of ${found.request}${others.length ? ` (its outcomes are also ${others.join(', ')}'s)` : ''}: npm run gate -- log ${found.request} --job ${job}\n`);
+          o.id = found.request;
+          o.opts.job = job;
+        }
         const recs = await c.records(o.id);
         const judged = recs ? judgeRequest(recs, suites, rootsOf(config)).demands : [];
         // a demand or a job named: shown in full, even when its suite allows its failures
@@ -331,7 +346,9 @@ async function submitPlanned(
   const stamp = { hash: config.hash, files: config.files.map(f => ({ name: f.name, local: f.local, sha256: f.sha256 })) };
   // where it comes from (CTK-033 B5): the server knows the tree by its hash only
   const source: RequestSource = { head: info.head, dirty: info.dirty, branch: branch(config.root), worktree: config.root };
-  let requests: RequestSpec[] = pl.requests.map(r => ({ ...r, tree, config: stamp, source, ...(a.keep ? { supersede: false } : {}) }));
+  // what it narrowed or added (CTK-035): `status --head` does not count a request sent with --suites as its event's plan
+  const selection = o.suites?.length || o.also?.length ? { selection: { ...(o.suites?.length ? { suites: o.suites } : {}), ...(o.also?.length ? { also: o.also } : {}) } } : {};
+  let requests: RequestSpec[] = pl.requests.map(r => ({ ...r, tree, config: stamp, source, ...selection, ...(a.keep ? { supersede: false } : {}) }));
   const timing = catalogueOf(config).timings()[0];
   if (event === 'timing') {
     if (!label || !/^[\w.-]+$/.test(label)) throw new Error('timing needs --label NAME (letters, digits, . _ -): it names the results');
@@ -364,12 +381,7 @@ async function submitPlanned(
     return 0;
   }
   if (d) await upload(d, o.config.root, tree, hosts, log);
-  const ids: string[] = [];
-  for (const r of requests) {
-    const s = await c.submitNoted(r);
-    ids.push(s.id);
-    log(`submitted ${s.id}: ${r.event} ${r.task}${s.notes.length ? `\n  ${s.notes.join('\n  ')}` : ''}`);
-  }
+  const ids = await submitAll(c, event, requests, (r, s) => log(`${submittedLine(s.id, r, s)}${s.notes.length ? `\n  ${s.notes.join('\n  ')}` : ''}`));
   if (detach) {
     process.stdout.write(`${ids.join(' ')}\n`);
     log(`npm run gate -- wait ${ids.join(' ')}   (explain ID: why one waits)`);
@@ -385,6 +397,20 @@ async function submitPlanned(
     log(r.status === 0 ? `results: ${to}/${results.files.map(f => f.replaceAll('{label}', label)).join(', ')}` : `the results could not be fetched: ${r.stderr.trim()}`);
   }
   return code;
+}
+
+/** one command's requests, submitted in order, each with its submission (RequestSpec.submission): the command's event,
+ * how many requests it sends, and the first one's id. The command passes only when every one passes (`waitFor`), and
+ * `status --head` proves its event on the same terms */
+export async function submitAll(c: Pick<Client, 'submitNoted'>, event: Event, requests: RequestSpec[], each: (r: RequestSpec, s: Awaited<ReturnType<Client['submitNoted']>>) => void = () => {}): Promise<string[]> {
+  const ids: string[] = [];
+  for (const r of requests) {
+    const spec: RequestSpec = { ...r, submission: { event, size: requests.length, ...(ids[0] ? { first: ids[0] } : {}) } };
+    const s = await c.submitNoted(spec);
+    ids.push(s.id);
+    each(spec, s);
+  }
+  return ids;
 }
 
 /** how a request of another tree was judged (CTK-033 B3): by the expectations it was submitted with, or by this
@@ -420,8 +446,13 @@ const rootsOf = (config: Pick<Config, 'hosts'>): Record<string, string> => Objec
 export async function waitFor(c: Client, ids: string[], config: Pick<Config, 'suites' | 'root' | 'hosts'>, o: { json?: string | undefined; asConfigured?: boolean } = {}): Promise<number> {
   const t0 = Date.now();
   const tick = setInterval(() => {
-    void Promise.all(ids.map(id => c.status(id).catch(() => null))).then(vs => {
-      for (const v of vs) if (v && v.state === 'active') log(`[${clock(Date.now() - t0)}] ${v.id}: ${v.items.total - v.items.pending} of ${v.items.total} items have an outcome`);
+    void Promise.all(
+      ids.map(async id => {
+        const v = await c.status(id).catch(() => null);
+        return v && v.state === 'active' ? { v, eta: await c.estimate(id).catch(() => null) } : null;
+      }),
+    ).then(xs => {
+      for (const x of xs) if (x) log(progressLine(Date.now() - t0, x.v, x.eta));
     });
   }, 60_000);
   let views: RequestView[];
@@ -438,19 +469,223 @@ export async function waitFor(c: Client, ids: string[], config: Pick<Config, 'su
     const judged = judgeRequest(recs, config.suites, rootsOf(config), { asConfigured: !!o.asConfigured });
     const pass = v.state === 'done' && judged.ok;
     ok &&= pass;
-    const took = v.finishedAt !== null ? clock(v.finishedAt - v.submittedAt) : '?';
-    process.stdout.write(`${pass ? 'PASS' : 'FAIL'}  ${v.event} ${v.task} (${v.id}) on tree ${v.tree} after ${took}: ${v.items.total} items, ${v.items.run} run, ${v.items.shared} shared, ${v.items.cached} already proven${v.items.deferred ? `, ${v.items.deferred} deferred (budget)` : ''}${v.state !== 'done' ? `; the request was ${v.state}` : ''}\n`);
-    const how = judgedNote(config, v, judged.by, !!o.asConfigured);
-    if (how) process.stdout.write(`${how}\n`);
-    process.stdout.write(`${renderVerdict(judged.demands).join('\n')}\n`);
-    if (v.event === 'pr' || v.event === 'integrate' || !pass) process.stdout.write(`${ledgerLines(ledger, judged.demands, pass ? 0 : 20, v.id).join('\n')}\n`);
-    // where to read why: each failing demand's jobs' logs, through the server
-    for (const x of judged.demands) if (!x.ok && x.d.strength !== 'diagnostic') process.stdout.write(`  log: npm run gate -- log ${v.id} ${x.d.suite ?? x.d.family}@${x.d.arch}\n`);
+    process.stdout.write(`${verdictLines(v, judged.demands, ledger, v.state === 'done' ? judgedNote(config, v, judged.by, !!o.asConfigured) : null).join('\n')}\n`);
     for (const d of recs) for (const j of d.jobs) if (j.neighbours) process.stdout.write(`${neighbourLines(j.id, j.neighbours).join('\n')}\n`);
     dump.push({ view: v, verdicts: judged.demands.map(x => ({ suite: x.d.suite ?? x.d.family, arch: x.d.arch, hosts: x.hosts, ok: x.ok, records: x.records, verdicts: x.verdicts, missing: x.missing, deferred: x.deferred, jobs: x.d.jobs })), ledger });
   }
   if (o.json) writeFileSync(o.json, `${JSON.stringify(dump, null, 1)}\n`);
   return ok ? 0 : 1;
+}
+
+// ------------------------------------------------------------------ status --head (CTK-035, design-doc/01 §7)
+
+/** one request on this tree, as `status --head` shows it: how its client judged it (a request that ended `done`), when it
+ * is expected to end (an active one), and whether its tree is this one but for the configuration's inert directories */
+export interface HeadEntry {
+  v: RequestView;
+  judged?: { ok: boolean; demands: DemandVerdict[] };
+  eta?: ForecastResult | null;
+  /** its tree differs from this one only in these inert directories (`ttmp/`) */
+  differs?: string;
+  /** why the configuration it was planned with is not this checkout's (`its configuration differs: …`): it is listed,
+   * and proves nothing. Absent: the same configuration */
+  configNote?: string;
+  /** why it cannot stand for its submission: a request from a client that recorded none, of an event that plans
+   * campaigns (its campaigns are not known). It is listed, and proves nothing */
+  submissionNote?: string;
+  /** sent by this worktree (its requester name, or from it under another) */
+  mine: boolean;
+}
+
+/** the events `missing:` climbs, in this order, of those the configuration declares */
+const LADDER = ['test', 'checkpoint', 'pr'] as const;
+
+/** a step of the ladder: an event the configuration declares, and who sends it (its `sentBy`) */
+export interface Rung {
+  event: string;
+  sentBy: string;
+}
+
+/** the configuration's ladder: test, checkpoint, pr, those it declares */
+export const ladderOf = (events: Partial<Record<string, { sentBy: string }>>): Rung[] => LADDER.filter(e => events[e]).map(e => ({ event: e, sentBy: events[e]!.sentBy }));
+const EVENT_ORDER = ['test', 'checkpoint', 'pr', 'integrate', 'timing', 'sweep', 'campaign'];
+
+const ago = (ms: number): string => {
+  const min = Math.floor(ms / 60_000);
+  return min < 1 ? 'under a minute ago' : min < 60 ? `${min} min ago` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min ago`;
+};
+
+/** `status --head`'s text: the tree, each request on it by event (newest first), what is proven, and what is missing:
+ * the next event up the configuration's ladder (test, checkpoint, pr; those it declares) */
+export function headLines(tree: { hash: string; head: string; dirty: boolean; branch: string | null }, entries: HeadEntry[], now: number, ladder: Rung[]): string[] {
+  const out = [`tree ${tree.hash}: HEAD ${tree.head}${tree.dirty ? ' with changes' : ''}, on ${tree.branch ?? 'a detached HEAD'}`];
+  const rank = (e: string) => (EVENT_ORDER.includes(e) ? EVENT_ORDER.indexOf(e) : EVENT_ORDER.length);
+  const sorted = [...entries].sort((a, b) => rank(a.v.event) - rank(b.v.event) || b.v.submittedAt - a.v.submittedAt);
+  const passed = (e: HeadEntry) => e.v.state === 'done' && !!e.judged?.ok;
+  // evidence rests on fingerprints, and the configuration is part of every one: another configuration proves nothing
+  const proves = (e: HeadEntry) => passed(e) && whole(e) && !e.configNote && !e.submissionNote;
+  const whole = (e: HeadEntry) => !e.v.selection?.suites?.length;
+  const bad = (e: HeadEntry) => {
+    const b = (e.judged?.demands ?? []).filter(x => !x.ok && x.d.strength !== 'diagnostic').map(x => `${x.d.suite ?? x.d.family} @${x.d.arch}`);
+    return b.length ? `${b.slice(0, 3).join(', ')}${b.length > 3 ? `, and ${b.length - 3} more` : ''}` : '';
+  };
+  // one command's requests (RequestSpec.submission): a pr and the campaigns its change reaches. The command passes only
+  // when every one passes, and so its event is proven only then (design-doc/01 §7e)
+  const keyOf = (e: HeadEntry) => e.v.submission?.first ?? e.v.id;
+  const groups = new Map<string, HeadEntry[]>();
+  for (const e of sorted) groups.set(keyOf(e), [...(groups.get(keyOf(e)) ?? []), e]);
+  for (const [k, g] of groups) groups.set(k, g.sort((a, b) => a.v.submittedAt - b.v.submittedAt));
+  const eventOf = (g: HeadEntry[]) => g[0]!.v.submission?.event ?? g[0]!.v.event;
+  const sizeOf = (g: HeadEntry[]) => g[0]!.v.submission?.size ?? 1;
+  const leadOf = (g: HeadEntry[]) => g.find(x => x.v.id === keyOf(x)) ?? g[0]!;
+  const ids = (g: HeadEntry[]) => g.map(x => x.v.id).join(', ');
+  const stateOf = (x: HeadEntry) => (x.v.state === 'active' ? ': running' : x.v.state === 'done' ? (passed(x) ? '' : ': failed') : `: ${x.v.state}`);
+  for (const e of sorted) {
+    const v = e.v;
+    const took = v.finishedAt !== null ? `after ${clock(v.finishedAt - v.submittedAt)}, ${v.items.total} items; ${ago(now - v.finishedAt)}` : '';
+    let word: string;
+    let what: string;
+    if (v.state === 'active') {
+      word = 'RUNNING';
+      what = `${v.items.total - v.items.pending} of ${v.items.total} items have an outcome${e.eta ? `; ${etaText(e.eta, ' more')}` : ''}`;
+    } else if (v.state === 'superseded' || v.state === 'cancelled') {
+      word = v.state.toUpperCase();
+      const ran = v.items.cached + v.items.shared + v.items.run;
+      what = `${v.state === 'superseded' && v.supersededBy ? `by ${v.supersededBy}; ` : ''}${v.finishedAt !== null ? ago(now - v.finishedAt) : ''}: ${ran} of ${v.items.total} items run`;
+    } else {
+      word = passed(e) ? 'PASS' : 'FAIL';
+      what = `${took}${bad(e) ? `: ${bad(e)}` : ''}`;
+    }
+    const g = groups.get(keyOf(e))!;
+    const lead = leadOf(g) === e;
+    const notes = [
+      ...(v.submission && !v.submission.first && v.submission.event !== v.event ? [`sent as ${v.submission.event}`] : []),
+      ...(lead ? g.filter(x => x !== e).map(x => `with ${x.v.event} ${x.v.id}${stateOf(x)}`) : []),
+      ...(lead && g.length < sizeOf(g) ? [`${sizeOf(g) - g.length} of its requests not found`] : []),
+      ...(!lead && v.submission?.first ? [`sent with ${v.submission.event} ${v.submission.first}`] : []),
+      ...(e.submissionNote ? [e.submissionNote] : []),
+      ...(!whole(e) ? [`--suites ${v.selection!.suites!.join(',')}: not the event's whole plan`] : []),
+      ...(e.differs ? [`its tree differs only in ${e.differs}`] : []),
+      ...(e.configNote ? [e.configNote] : []),
+      ...(!e.mine ? [`sent by ${v.requester}`] : []),
+    ];
+    out.push(`  ${v.event.padEnd(11)} ${word.padEnd(11)} ${v.id.padEnd(6)} ${what}${notes.length ? ` (${notes.join('; ')})` : ''}`);
+  }
+  if (!entries.length) out.push('  no request ran this tree (the server keeps requests two days after they end)');
+  // proven: each event whose newest complete submission counts in every request (in the order of events)
+  const newest = (g: HeadEntry[]) => Math.max(...g.map(x => x.v.submittedAt));
+  const ordered = [...groups.values()].sort((a, b) => rank(eventOf(a)) - rank(eventOf(b)) || newest(b) - newest(a));
+  const proof = new Map<string, HeadEntry[]>();
+  for (const g of ordered) if (g.length >= sizeOf(g) && g.every(proves) && !proof.has(eventOf(g))) proof.set(eventOf(g), g);
+  out.push(`proven on this tree: ${proof.size ? [...proof].map(([ev, g]) => `${ev} (${ids(g)})`).join(', ') : 'nothing'}`);
+  // missing: the event above the highest one of the ladder proven, and who sends it
+  if (!ladder.length) return out;
+  const top = Math.max(-1, ...ladder.map((r, i) => (proof.has(r.event) ? i : -1)));
+  if (top === ladder.length - 1) out.push(`missing: nothing: ${ladder[top]!.event} passed on this tree (${ids(proof.get(ladder[top]!.event)!)})`);
+  else {
+    const next = ladder[top + 1]!;
+    const its = ordered.filter(g => eventOf(g) === next.event);
+    // the newest submission still running; else what the newest one failed in
+    const running = its.find(g => g.some(x => x.v.state === 'active'))?.filter(x => x.v.state === 'active');
+    const failed = running ? [] : (its[0] ?? []).filter(x => x.v.state === 'done' && !passed(x));
+    const how = running
+      ? `${ids(running)} ${running.length > 1 ? 'are' : 'is'} running: npm run gate -- wait ${running.map(x => x.v.id).join(' ')}`
+      : `${failed.map(x => `${x.v.event} ${x.v.id} failed${bad(x) ? `: ${bad(x)}` : ''}; `).join('')}npm run gate -- ${next.event}`;
+    out.push(`missing: no passing ${next.event} on this tree (${how}; sent by ${next.sentBy})`);
+  }
+  return out;
+}
+
+/** the configuration's inert directories that are all two trees differ in, or null when they differ elsewhere too (or
+ * git cannot compare them: a tree this repository does not have) */
+function inertOnly(repo: string, a: string, b: string, inert: string[]): string | null {
+  if (!inert.length) return null;
+  try {
+    const files = execFileSync('git', ['-C', repo, 'diff', '--name-only', '-z', a, b], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 26 }).split('\0').filter(Boolean);
+    if (!files.length || !files.every(f => inert.some(d => f.startsWith(d)))) return null;
+    return inert.filter(d => files.some(f => f.startsWith(d))).join(', ');
+  } catch {
+    return null;
+  }
+}
+
+/** `status --head`: the requests on this worktree's tree (HEAD and its changes), anyone's, and this worktree's on a tree
+ * that differs from it only in inert directories; each judged as `status` judges it */
+async function headStatus(c: Client, config: Config): Promise<string[]> {
+  const info = treeInfo(config.root);
+  const tree = info.hash.slice(0, 16);
+  const me = { requester: basename(config.root), worktree: config.root };
+  // a server from before CTK-035 ignores the filters it does not know: filter here too
+  const exact = (await c.requests({ tree })).filter(v => v.tree === tree);
+  const others = (await c.requests({ ...me, every: true })).filter(v => v.tree !== tree && !exact.some(x => x.id === v.id));
+  const near = new Map<string, string | null>();
+  for (const v of others) if (!near.has(v.tree)) near.set(v.tree, inertOnly(config.root, v.tree, info.hash, config.inert));
+  const entries: HeadEntry[] = [];
+  for (const v of [...exact, ...others.filter(v => near.get(v.tree))]) {
+    const judged = v.state === 'done' ? judgeRequest((await c.records(v.id)) ?? [], config.suites, rootsOf(config)) : undefined;
+    const eta = v.state === 'active' ? await c.estimate(v.id) : null;
+    const differs = near.get(v.tree);
+    // the configuration it was planned with: a `.local` script is git-ignored and may live in an inert directory, so
+    // neither an equal tree nor an inert-only difference says the configuration is the same (design-doc/01 §7.3a)
+    const configNote = v.config === undefined ? 'its configuration is not recorded' : v.config === config.hash ? undefined : `its configuration differs: config ${v.config.slice(0, 12)}, this checkout's ${config.hash.slice(0, 12)}`;
+    // a request from a client that recorded no submission stands alone only for an event that plans no campaigns
+    const submissionNote = v.submission || (config.events[v.event]?.campaigns ?? 'none') === 'none' ? undefined : 'its submission is not recorded: its campaigns are not known';
+    entries.push({ v, ...(judged ? { judged } : {}), eta, ...(differs ? { differs } : {}), ...(configNote ? { configNote } : {}), ...(submissionNote ? { submissionNote } : {}), mine: v.requester === me.requester || v.source?.worktree === me.worktree });
+  }
+  return headLines({ hash: tree, head: info.head, dirty: info.dirty, branch: branch(config.root) }, entries, Date.now(), ladderOf(config.events));
+}
+
+/** the line after a submission: its id, event and task, and once the server says so, its items and when it is expected
+ * to end (CTK-035): `submitted r1150: test ctk-032/f: 787 items, expected about 4 min (measured times)` */
+export function submittedLine(id: string, r: Pick<RequestSpec, 'event' | 'task'>, s: { items?: number; eta?: ForecastResult }): string {
+  const more = [s.items !== undefined ? `${s.items} items` : '', s.eta ? ('blocked' in s.eta ? etaText(s.eta) : `expected ${etaText(s.eta)}`) : ''].filter(Boolean);
+  return `submitted ${id}: ${r.event} ${r.task}${more.length ? `: ${more.join(', ')}` : ''}`;
+}
+
+/** `wait`'s line each minute: the items that have an outcome, and the time it is expected to take still (CTK-035) */
+export function progressLine(elapsedMs: number, v: RequestView, eta: ForecastResult | null): string {
+  return `[${clock(elapsedMs)}] ${v.id}: ${v.items.total - v.items.pending} of ${v.items.total} items have an outcome${eta ? `; ${etaText(eta, ' more')}` : ''}`;
+}
+
+/** `status`'s lines for one request: render's, with the word of a request that ended `done` judged by its suites, as
+ * wait judges it (known failures pass by their counts; the scheduler's verdict is per item). A superseded or cancelled
+ * request is neither a pass nor a fail: render's word stands, never FAIL (CTK-035) */
+export function statusLines(v: RequestView, judged: { ok: boolean; demands: DemandVerdict[] }): string[] {
+  const lines = render(v, { allowed: allowedOf(judged.demands, v.state === 'active') });
+  if (v.state === 'done') {
+    const word = judged.ok ? 'PASS' : 'FAIL';
+    if (!lines[0]!.startsWith(word)) {
+      lines[0] = lines[0]!.replace(/^\S+/, word);
+      lines.push(`  (by its suites' expectations; the scheduler's item verdict is ${v.verdict})`);
+    }
+  }
+  return lines;
+}
+
+/** what `wait` prints for a request that ended: its verdict line, how it was judged, its demands, the ledger (at `pr`,
+ * `integrate`, or when it failed) and where to read why. A superseded or cancelled request is neither a pass nor a fail
+ * (CTK-035): its word, its counts when it ended, the request whose verdict stands for it, and what failed before it
+ * ended, if anything did */
+export function verdictLines(v: RequestView, judged: DemandVerdict[], ledger: LedgerLine[], how: string | null): string[] {
+  const out: string[] = [];
+  const took = v.finishedAt !== null ? clock(v.finishedAt - v.submittedAt) : '?';
+  const counts = `${v.items.total} items, ${v.items.run} run, ${v.items.shared} shared, ${v.items.cached} already proven${v.items.deferred ? `, ${v.items.deferred} deferred (budget)` : ''}`;
+  if (v.state === 'superseded' || v.state === 'cancelled') {
+    const never = notRun(v);
+    out.push(`${v.state === 'superseded' ? `SUPERSEDED${v.supersededBy ? ` by ${v.supersededBy}` : ''}` : 'CANCELLED'}  ${v.event} ${v.task} (${v.id}) on tree ${v.tree} after ${took}: ${counts}${never ? `, ${never} not run` : ''}`);
+    if (v.supersededBy) out.push(`  its verdict is ${v.supersededBy}'s: npm run gate -- wait ${v.supersededBy}`);
+    // what failed before it ended is a finding all the same: the ledger of what has an outcome
+    if (v.failures.length) out.push('  before it ended:', ...ledgerLines(ledger.filter(l => l.via), judged, 20, v.id));
+    return out;
+  }
+  const pass = v.state === 'done' && judged.every(x => x.ok || x.d.strength === 'diagnostic');
+  out.push(`${pass ? 'PASS' : 'FAIL'}  ${v.event} ${v.task} (${v.id}) on tree ${v.tree} after ${took}: ${counts}`);
+  if (how) out.push(how);
+  out.push(...renderVerdict(judged));
+  if (v.event === 'pr' || v.event === 'integrate' || !pass) out.push(...ledgerLines(ledger, judged, pass ? 0 : 20, v.id));
+  // where to read why: each failing demand's jobs' logs, through the server
+  for (const x of judged) if (!x.ok && x.d.strength !== 'diagnostic') out.push(`  log: npm run gate -- log ${v.id} ${x.d.suite ?? x.d.family}@${x.d.arch}`);
+  return out;
 }
 
 /** the demands whose suites allow failures, for `status` (render.ts Allowed): once judged to pass, the line that stands
@@ -472,22 +707,53 @@ export function allowedOf(judged: DemandVerdict[], active: boolean): Allowed {
   return out;
 }
 
-/** the order the ledger lists what did not pass: failures, then what could not run, then what has no outcome yet */
-const LEDGER_ORDER: Record<string, number> = { fail: 0, flaky: 0, timeout: 0, error: 1, 'not-run': 1, pending: 2, deferred: 2 };
+/** the order the ledger lists what did not pass: root causes first (failures, item by item; then each job that did not
+ * report, one line), then what could not run for other reasons, then the consequences (`not-run`: work after a job that
+ * did not pass, a superseded request's items), then what has no outcome yet (CTK-035) */
+const LEDGER_ORDER: Record<string, number> = { fail: 0, flaky: 0, timeout: 0, unreported: 1, error: 2, 'not-run': 3, pending: 4, deferred: 4 };
+const rankOf = (outcome: string): number => LEDGER_ORDER[outcome] ?? 2;
 
 /** a request's ledger in a few lines: the required items by outcome, known failures apart, and those that did not pass,
- * failures first, each with the job that gave its outcome (`gate log ID --job J` shows its log) */
+ * root causes first. A failure is a line of its own, with the job that gave it (`gate log ID --job J` shows its log);
+ * a job that ended without reporting its items is one line with how it ended and the first error line of its output
+ * (CTK-035); other items that share a demand, job, outcome and note are one line with their count. `max` counts lines */
 export function ledgerLines(ledger: LedgerLine[], judged: DemandVerdict[], max: number, id = 'ID'): string[] {
   const allowed = new Set(judged.filter(x => x.ok && x.suite?.failuresAllowed).map(x => `${x.d.family}|${x.d.variant}|${x.d.arch}`));
+  // a demand run whole whose runner wrote no records: its one line is a job that did not report
+  const silent = new Map(judged.filter(x => x.unreported?.whole).map(x => [`${x.d.family}|${x.d.variant}|${x.d.arch}`, x.unreported!]));
   const req = ledger.filter(l => l.strength === 'required');
   const known = req.filter(l => l.outcome !== 'pass' && allowed.has(`${l.family}|${l.variant}|${l.arch}`));
-  const bad = req.filter(l => l.outcome !== 'pass' && !allowed.has(`${l.family}|${l.variant}|${l.arch}`)).sort((a, b) => (LEDGER_ORDER[a.outcome] ?? 1) - (LEDGER_ORDER[b.outcome] ?? 1));
+  const bad = req.filter(l => l.outcome !== 'pass' && !allowed.has(`${l.family}|${l.variant}|${l.arch}`)).sort((a, b) => rankOf(a.outcome) - rankOf(b.outcome));
   const by = new Map<string, number>();
   for (const l of bad) by.set(l.outcome, (by.get(l.outcome) ?? 0) + 1);
   const out = [`ledger: ${req.length} required items: ${req.length - known.length - bad.length} passed, ${known.length} known failures (suites that allow them)${bad.length ? `, ${[...by].map(([k, n]) => `${n} ${k}`).join(', ')}` : ''}; ${ledger.length - req.length} recommended or diagnostic`];
-  for (const l of bad.slice(0, max)) out.push(`  ${l.outcome.padEnd(8)} ${l.family}${l.variant ? ` ${l.variant}` : ''} @${l.arch}  ${l.item}${l.job ? `  [${l.job}]` : ''}${l.note ? `  (${l.note})` : ''}`);
-  if (bad.length > max && max) out.push(`  … and ${bad.length - max} more (npm run gate -- ledger ${id})`);
-  if (bad.some(l => (LEDGER_ORDER[l.outcome] ?? 1) < 2)) out.push(`  why they failed: npm run gate -- log ${id} (a job's log: --job J)`);
+  // the printed lines: one per failure, one per group of items with one cause
+  const groups = new Map<string, { rank: number; lines: LedgerLine[] }>();
+  for (const l of bad) {
+    const demand = `${l.family}|${l.variant}|${l.arch}`;
+    const dead = !!l.unreported || silent.has(demand);
+    const single = !dead && (l.outcome === 'fail' || l.outcome === 'flaky');
+    const key = single ? `item|${demand}|${l.item}` : `${dead ? 'unreported' : l.outcome}|${demand}|${l.job ?? ''}|${dead ? '' : (l.note ?? '')}`;
+    const g = groups.get(key) ?? { rank: rankOf(dead ? 'unreported' : l.outcome), lines: [] };
+    g.lines.push(l);
+    groups.set(key, g);
+  }
+  const entries = [...groups.values()].sort((a, b) => a.rank - b.rank);
+  const lineOf = ({ lines }: { lines: LedgerLine[] }): string => {
+    const l = lines[0]!;
+    const what = `${l.family}${l.variant ? ` ${l.variant}` : ''} @${l.arch}`;
+    const s = silent.get(`${l.family}|${l.variant}|${l.arch}`);
+    const log = l.job ? `  [${l.job}] npm run gate -- log ${id} --job ${l.job}` : '';
+    if (s) return `  ${what}: ${unreportedText(s)}${log}`;
+    if (l.unreported) return `  ${what}: did not report (${lines.length} item${lines.length === 1 ? '' : 's'}): ${l.unreported.how}${l.unreported.line ? `: ${l.unreported.line}` : ''}${log}`;
+    const items = lines.length === 1 ? l.item : `${lines.length} items (${lines.slice(0, 3).map(x => x.item).join(', ')}${lines.length > 3 ? ', …' : ''})`;
+    return `  ${l.outcome.padEnd(8)} ${what}  ${items}${l.job ? `  [${l.job}]` : ''}${l.note ? `  (${l.note})` : ''}`;
+  };
+  for (const e of entries.slice(0, max)) out.push(lineOf(e));
+  if (entries.length > max && max) out.push(`  … and ${entries.slice(max).reduce((n, e) => n + e.lines.length, 0)} more items (npm run gate -- ledger ${id})`);
+  // a log to read: an item that failed or could not run, or did not run after a job that did not pass; not one that
+  // never ran because its request ended (superseded, cancelled: no job)
+  if (bad.some(l => rankOf(l.outcome) < 3 || (l.outcome === 'not-run' && l.job))) out.push(`  why they failed: npm run gate -- log ${id} (a job's log: --job J)`);
   return out;
 }
 
@@ -495,7 +761,7 @@ export function ledgerLines(ledger: LedgerLine[], judged: DemandVerdict[], max: 
 /** what each server command takes besides request ids (`log` parses its own: logOptions) */
 const SERVER_OPTIONS: Record<string, { flags: string[]; values: string[]; ids: boolean; hint?: Record<string, string> }> = {
   wait: { flags: ['--as-configured'], values: ['--json'], ids: true, hint: { '--detach': 'to submit without waiting, pass --detach to the event' } },
-  status: { flags: ['--all'], values: [], ids: true },
+  status: { flags: ['--all', '--head'], values: [], ids: true },
   explain: { flags: [], values: [], ids: true },
   ledger: { flags: [], values: [], ids: true, hint: { '--verbose': "a job's log and its failing items' errors: npm run gate -- log ID" } },
   cancel: { flags: ['--force'], values: [], ids: true },
@@ -504,14 +770,14 @@ const SERVER_OPTIONS: Record<string, { flags: string[]; values: string[]; ids: b
 
 /** a server command's arguments, checked: an option it does not take, an option without its value, or an argument
  * `hosts` does not take throws (exit 2), naming what it does take (CTK-033 C5) */
-export function serverArgs(cmd: string, args: string[]): { ids: string[]; json?: string; asConfigured: boolean; all?: boolean; force?: boolean; log?: ReturnType<typeof logOptions> } {
+export function serverArgs(cmd: string, args: string[]): { ids: string[]; json?: string; asConfigured: boolean; all?: boolean; head?: boolean; force?: boolean; log?: ReturnType<typeof logOptions> } {
   if (cmd === 'log') return { ids: [], asConfigured: false, log: logOptions(args) };
   const spec = SERVER_OPTIONS[cmd];
   if (!spec) throw new Error(`${cmd}: not a server command`);
   const takes = [...spec.values.map(v => `${v} ${v === '--json' ? 'FILE' : 'VALUE'}`), ...spec.flags];
   const what = takes.length ? `${cmd} takes ${takes.join(', ')}` : `${cmd} takes no options`;
   const ids: string[] = [];
-  const out: { ids: string[]; json?: string; asConfigured: boolean; all?: boolean; force?: boolean } = { ids, asConfigured: false };
+  const out: { ids: string[]; json?: string; asConfigured: boolean; all?: boolean; head?: boolean; force?: boolean } = { ids, asConfigured: false };
   for (let i = 0; i < args.length; i++) {
     const x = args[i]!;
     if (spec.values.includes(x)) {
@@ -521,14 +787,19 @@ export function serverArgs(cmd: string, args: string[]): { ids: string[]; json?:
     } else if (spec.flags.includes(x)) {
       if (x === '--as-configured') out.asConfigured = true;
       if (x === '--all') out.all = true;
+      if (x === '--head') out.head = true;
       if (x === '--force') out.force = true;
     } else if (x.startsWith('-')) {
       throw new Error(`${cmd}: unknown option ${x} (${what}${spec.hint?.[x] ? `; ${spec.hint[x]}` : ''})`);
     } else if (!spec.ids) throw new Error(`${cmd}: takes no arguments, not ${x}`);
     else ids.push(x);
   }
+  if (out.head && (ids.length || out.all)) throw new Error(`status: --head takes no request ids and no --all: it lists the requests on this tree, whoever sent them`);
   return out;
 }
+
+/** a job's id (`j1226`), as the ledger prints it */
+const JOB_ID = /^j\d+$/;
 
 export function logOptions(args: string[]): { id: string; opts: { suite?: string; arch?: string; item?: string; job?: string; tail?: number } } {
   const pos: string[] = [];
@@ -549,6 +820,8 @@ export function logOptions(args: string[]): { id: string; opts: { suite?: string
     else pos.push(a);
   }
   if (!pos.length || pos.length > 2) throw new Error('log: a request id, and at most one demand: log ID [SUITE[@ARCH]] [--tail N] [--item ITEM] [--job J]');
+  // a job id alone is its request's log of that job (CTK-035); with --job it would name two jobs
+  if (JOB_ID.test(pos[0]!) && opts.job) throw new Error(`log: ${pos[0]} is a job id; give it alone (log ${pos[0]}), or a request id with --job`);
   if (pos[1]) {
     const at = pos[1].lastIndexOf('@');
     opts.suite = at > 0 ? pos[1].slice(0, at) : pos[1];
@@ -571,8 +844,14 @@ export function logLines(id: string, parts: LogPart[], judged: DemandVerdict[], 
     }
     const where = p.job ? `job ${p.job}${p.host ? ` on ${p.host}` : ''}` : 'no job';
     out.push(`${id} ${p.suite} @${p.arch} (${where}${p.strength !== 'required' ? `, ${p.strength}` : ''}): ${p.items.length ? `${p.items.length} item${p.items.length === 1 ? '' : 's'} did not pass${allowed.has(what) ? ' (known failures: the suite allows them)' : ''}` : 'its items passed'}`);
-    for (const it of p.items.slice(0, 20)) out.push(`  ${it.item}: ${it.outcome}${it.error ? `: ${it.error.split('\n').slice(0, 3).join(' / ').slice(0, 400)}` : ''}`);
-    if (p.items.length > 20) out.push(`  … and ${p.items.length - 20} more (npm run gate -- log ${id} ${what} --item ITEM)`);
+    // items that share an outcome and an error (a job that did not report them) are one line when there are three or
+    // more; every other item is a line of its own (CTK-035)
+    const err = (e: string | undefined): string => (e ? `: ${e.split('\n').slice(0, 3).join(' / ').slice(0, 400)}` : '');
+    const same = new Map<string, LogPart['items']>();
+    for (const it of p.items) same.set(`${it.outcome}|${it.error ?? ''}`, [...(same.get(`${it.outcome}|${it.error ?? ''}`) ?? []), it]);
+    const rows = [...same.values()].flatMap(g => (g.length >= 3 ? [`  ${g.length} items (${g.slice(0, 3).map(x => x.item).join(', ')}${g.length > 3 ? ', …' : ''}): ${g[0]!.outcome}${err(g[0]!.error)}`] : g.map(it => `  ${it.item}: ${it.outcome}${err(it.error)}`)));
+    for (const r of rows.slice(0, 20)) out.push(r);
+    if (rows.length > 20) out.push(`  … and ${rows.length - 20} more (npm run gate -- log ${id} ${what} --item ITEM)`);
     if (p.log) {
       const root = p.host ? roots[p.host] : undefined;
       out.push(`  ${p.host}:${root ? `${root.replace(/\/+$/, '')}/` : ''}${p.dir}/log, its last ${p.log.length} lines:`);

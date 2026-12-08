@@ -5,6 +5,7 @@
 //   node items-runner.mjs whole             writes three lines (keys a, a, b) for a suite run whole
 //   node items-runner.mjs peek PER_MS       as run, after looking for secret.txt in its directory (an input it may not
 //                                           declare: an enforced run then fails it)
+//   node items-runner.mjs crash             dies before its first line, as a runner whose import throws (CTK-035)
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 
 const [mode, arg] = process.argv.slice(2);
@@ -18,6 +19,10 @@ if (mode === 'list') {
     await new Promise(r => setTimeout(r, Number(arg)));
     appendFileSync(process.env.GATED_RESULTS, `${JSON.stringify({ schema: 'ctk-records/2', item, key: 'k', outcome: item.startsWith('bad') ? 'fail' : 'pass', ms: Number(arg) })}\n`);
   }
+} else if (mode === 'crash') {
+  process.stdout.write('loading the kernels\n');
+  const m = undefined;
+  m.tags.length; // TypeError: Cannot read properties of undefined (reading 'tags')
 } else if (mode === 'whole') {
   const line = (item, key) => `${JSON.stringify({ schema: 'ctk-records/2', item, key, outcome: 'pass', ms: 1 })}\n`;
   appendFileSync(process.env.GATED_RESULTS, line('f1', 'a') + line('f2', 'a') + line('f3', 'b'));

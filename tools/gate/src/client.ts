@@ -12,18 +12,24 @@ import { fileURLToPath } from 'node:url';
 import { render } from './render.ts';
 import type { DemandRecords, LogPart } from './remote.ts';
 import type { ToolVersions } from '../inputs.ts';
-import type { Arch, LedgerLine, RequestFilter, RequestSpec, RequestView } from './types.ts';
+import type { Arch, ForecastResult, LedgerLine, RequestFilter, RequestSpec, RequestView } from './types.ts';
 
 export interface Client {
   submit(spec: RequestSpec): Promise<string>;
-  /** submit, with what the server noted while preparing it (items listed, data checked) */
-  submitNoted(spec: RequestSpec): Promise<{ id: string; notes: string[] }>;
+  /** submit, with what the server noted while preparing it (items listed, data checked), its items once listed and when
+   * it is expected to end (a server from before CTK-035 sends neither) */
+  submitNoted(spec: RequestSpec): Promise<{ id: string; notes: string[]; items?: number; eta?: ForecastResult }>;
+  /** when an active request is expected to end (Scheduler.forecast); null: it is not active, or the server does not say */
+  estimate(id: string): Promise<ForecastResult | null>;
   ledger(id: string): Promise<LedgerLine[]>;
   records(id: string): Promise<DemandRecords[] | null>;
   /** a request's failing items and the end of their jobs' logs (remote.ts log) */
   log(id: string, o?: { suite?: string; arch?: string; item?: string; job?: string; tail?: number }): Promise<LogPart[]>;
   /** the active requests and the last ended, of the filter's requester or worktree (none: everyone's) */
   requests(filter?: RequestFilter): Promise<RequestView[]>;
+  /** the requests that have a job's outcomes, and the one to show for it: the asker's own first (`by`), else the one it
+   * was made for (`gate log jN`, CTK-035) */
+  job(id: string, by?: { requester: string; worktree: string }): Promise<{ request: string; requests: string[] }>;
   /** the request's final report */
   wait(id: string): Promise<RequestView>;
   status(id: string): Promise<RequestView>;
@@ -65,12 +71,20 @@ export function connect(path: string): Promise<Client> {
         submit: async spec => (await ask({ op: 'submit', spec }))['id'] as string,
         submitNoted: async spec => {
           const r = await ask({ op: 'submit', spec });
-          return { id: r['id'] as string, notes: (r['notes'] as string[] | undefined) ?? [] };
+          return { id: r['id'] as string, notes: (r['notes'] as string[] | undefined) ?? [], ...(typeof r['items'] === 'number' ? { items: r['items'] } : {}), ...(r['eta'] ? { eta: r['eta'] as ForecastResult } : {}) };
         },
+        estimate: id => ask({ op: 'estimate', id }).then(
+          r => (r['eta'] as ForecastResult | null | undefined) ?? null,
+          () => null, // `unknown op estimate`: a server from before CTK-035
+        ),
         ledger: async id => (await ask({ op: 'ledger', id }))['ledger'] as LedgerLine[],
         records: async id => (await ask({ op: 'records', id }))['records'] as DemandRecords[] | null,
         log: async (id, o = {}) => (await ask({ op: 'log', id, opts: o }))['parts'] as LogPart[],
         requests: async filter => (await ask({ op: 'requests', ...(filter ? { filter } : {}) }))['views'] as RequestView[],
+        job: async (id, by) => {
+          const r = await ask({ op: 'job', id, ...(by ? { by } : {}) });
+          return { request: r['request'] as string, requests: r['requests'] as string[] };
+        },
         wait: async id => (await ask({ op: 'wait', id }))['view'] as RequestView,
         status: async id => (await ask({ op: 'status', id }))['view'] as RequestView,
         explain: async id => (await ask({ op: 'explain', id }))['lines'] as string[],

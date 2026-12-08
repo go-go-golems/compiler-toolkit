@@ -25,9 +25,10 @@ Progress and diagnostics go to stderr; verdicts, tables and JSON go to stdout.
 | `timing --label L -- ARGS…` | a timed run on a reserved CPU | yes |
 | `wait ID… [--as-configured]` | waits for requests submitted earlier and judges them | yes |
 | `status [ID…] [--all]` | this worktree's active and recently ended requests (`--all`: everyone's), or the named ones | yes |
+| `status --head` | what is proven about this tree (HEAD and its changes): the requests on it by event, and what the next event lacks | yes |
 | `explain ID…` | why a request's jobs are not running | yes |
 | `ledger ID…` | a request's items that did not pass, failures first, each with its job, and the counts | yes |
-| `log ID [SUITE[@ARCH]]` | why items failed: each failing job's items with their errors, and the end of its log, read on its host by the server | yes |
+| `log ID [SUITE[@ARCH]]` | why items failed: each failing job's items with their errors, and the end of its log, read on its host by the server; ID may be a job's (`log j2`) | yes |
 | `cancel ID… [--force]` | cancels requests (another requester's from another worktree: `--force`) | yes |
 | `hosts` | each host's cores, capacity, load and jobs | yes |
 | `server up\|down\|status\|attach HOST` | deploys, stops and inspects the server | (it is the server) |
@@ -71,7 +72,7 @@ each campaign the event's table asks for. Nothing runs and no server is contacte
 | `--head REV` | a revision | plan for this commit instead of the worktree |
 | `--changed f,g` | paths | these changed files instead of git's |
 | `--engines a,b` | engines | also the suites on these on-request engines (`interp`, `rv32emu`) |
-| `--suites p,q` | patterns | only these suites of the plan (names, prefixes up to a slash, globs; a family's name matches too); a name without `*` also asks for that suite when it runs only on request (a slow engine's, an `optIn` one) |
+| `--suites p,q` | patterns | only these suites of the plan (names, prefixes up to a slash, globs; a family's name matches too); a name without `*` also asks for that suite when it runs only on request (a slow engine's, an `optIn` one). The plan names the tests of the changed workspaces it leaves out (below) |
 | `--also p,q` | exact suite names | these suites too, `required`, beside what the event takes (`why: asked for with --also`): whether or not they run on request, whether or not a row takes them; nothing is filtered, and `--suites` does not filter them. Refused at `pr` and `integrate` (exit 2), for a name that is no suite, and when the plan with them would select every suite of an event that may not (`policy: test with --also selects every suite, …`) |
 | `--parts r,s` | revisions | `integrate`: the parts' trees |
 | `--campaigned r,s` | revisions | `integrate`: the parts that ran their campaign on their final tree |
@@ -86,12 +87,19 @@ Example, in this repository (a change to one test file of `packages/mid`):
 ```
 $ npm run -s gate -- plan test --changed packages/mid/test/opt.test.ts
 config: .gate.d/ 01-hosts.ts, 02-data.ts, …, 90-events.ts
-plan test on tree 2d165a7ab0fe against origin/main: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, and for a compiler change spec native and the bench checksums
+plan test on tree 1f34e1e008a3 against origin/main: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, and for a compiler change spec native and the bench checksums
   changed: packages/mid
-  request 1: test worktree: 1 demands, 1 items, about 1 core-minutes
+  request 1: test worktree: 1 demands, 1 items, about 1 core-minutes; expected under a minute on idle hosts (configured times)
     why: the tests of the workspaces it changed, checks off and on
-    required    test/packages/mid                       x64        1 item       18 s on 2  3d21efb3df31da4b?
+    required    test/packages/mid                       x64        1 item       18 s on 2  278fb7a80ad5c8ea?
 ```
+
+Each request's line ends with how long it would take: `expected about 7 min on idle hosts (configured times)`. That
+is the gate's scheduler run forward on the configuration's server hosts (every host without a server), idle, with
+nothing proven and every demand at its configured time (`minutes`); an unlisted suite counts as one item that takes
+its whole time. The server's estimate, which counts the queue, the evidence and the measured times, comes with the
+submission (below). Times are rounded and said as estimates: `under a minute`, `about 4 min` (to the minute up to ten),
+`about 25 min` (to five minutes), `about 1 h 15 min` (to a quarter hour).
 
 A `why:` line gives the event row's reason (its `why`) for the demands under it; `--json` has it as each demand's
 `why`. Each demand line gives its strength, its suite (or family and variant), the architecture, the items known before
@@ -102,6 +110,18 @@ The last lines may say what the plan left out because it runs only on request, a
 their engine (--engines interp,rv32emu): N suites` (the engines of those suites), and `left out until named (by exact
 name in --suites): NAME, …` (`optIn` suites). A suite named exactly in `--suites` that the event's table does not take
 for the change gets a note: `NAME: named in --suites, but EVENT does not take it for this change (the event table)`.
+
+When `--suites` leaves out suites the event takes by an `own` row (the tests of the workspaces the change edits), the
+plan names them, and the event commands print the same note before they submit. It is a warning; the plan is submitted
+as asked. In this repository, a change to apps/wasm tested on one suite:
+
+```
+$ npm run -s gate -- plan test --changed apps/wasm/src/spec/main.ts --suites spec/native
+…
+  --suites leaves out test/apps/wasm: the tests of what you changed; add them, or use --also
+```
+
+The suites of other rows it leaves out (type-checks, spec, bench, which `--suites` is meant to narrow) are not named.
 
 Exit 2 for a refused plan:
 
@@ -132,8 +152,26 @@ server, waits for them, and judges each by the suites it submitted (this worktre
 | `--dashboard-port N` | a port | with `--here`: the same, on port `N` |
 
 What it prints, in order: the requests and their demands; notes (`fingerprints with the toolchains of x64, arm64 (from
-the server's executors)`, campaigns without a runner); the upload; `submitted rN`; a progress line each minute; then
-one verdict line per request, one line per demand, and for `pr`, `integrate` or a failure the ledger.
+the server's executors)`, campaigns without a runner); the upload; `submitted rN` with its items once listed and when
+it is expected to end; a progress line each minute with the time it is expected to take still; then one verdict line
+per request, one line per demand, and for `pr`, `integrate` or a failure the ledger.
+
+The estimates are the server's: its scheduler run forward on a copy of its state (the queue as it is, ranks, fair
+queueing, the hosts' capacity, the packer), every job taking its measured time per item (the scheduler's history of
+its suite on that architecture) or, never measured, its configured time, every item passing and nothing new
+submitted. What they come from follows in parentheses. In a small repository: its first request, a later one once
+its suites had run, and `wait` on a request whose job takes a while:
+
+```
+submitted r1: test work: 6 items, expected under a minute (configured times: no run of these suites measured yet)
+submitted r4: test work: 6 items, expected under a minute (measured times)
+[1:00] r3: 0 of 3 items have an outcome; under a minute more (configured times: no run of these suites measured yet)
+```
+
+`(measured, and configured for 2 of 9 demands not measured yet)` when some are new; `; some of its jobs have run past
+their estimates` when it waits for such a job (one is then assumed to need a tenth of its estimate more); `no estimate:
+x @arm64: bling unreachable` when its jobs can start nowhere. An older server gives no estimate, and the lines end
+before it.
 
 A `pr` verdict of this repository, shortened:
 
@@ -256,7 +294,7 @@ timed job j37: at its end 0 cores of other work (none), load 8.70 6.00 3.45
 (A run through `tools/bench/uu.sh LABEL --workloads fib,sieve --builds clang --rounds 2`, which calls `gate timing
 --label LABEL -- …`.)
 
-## `wait ID…`, `status [ID…]`, `explain ID…`, `ledger ID…`, `log ID`, `cancel ID… [--force]`, `hosts`
+## `wait ID…`, `status [ID…]`, `status --head`, `explain ID…`, `ledger ID…`, `log ID|JOB`, `cancel ID… [--force]`, `hosts`
 
 These talk to the server through its socket (§ "The server's socket" below). Each takes only the options listed
 here; anything else exits 2 before the server is asked, naming what the command takes:
@@ -278,12 +316,23 @@ every minute)`.
   checkout's suites instead, for the question "does an old request meet a minimum raised since?": `(judged by this
   checkout's configuration, as --as-configured asks, tree …; the request ran tree … with config …)`. A request
   that carries no suites (one submitted by an older client) is judged by this checkout's, with a note saying so.
+
+  A request that was superseded or cancelled is neither a pass nor a fail: `wait` prints its word, its counts when it
+  ended and, when superseded, the request whose verdict stands for it, and exits 1 (it did not pass). What failed
+  before it ended follows under `before it ended:` as a ledger; otherwise nothing more:
+
+  ```
+  SUPERSEDED by r3  test work (r1) on tree 77442ccfa9cf8828 after 0:01: 3 items, 0 run, 0 shared, 0 already proven, 3 not run
+    its verdict is r3's: npm run gate -- wait r3
+  ```
 - **`status [ID…] [--all]`** prints this worktree's active requests and its last ten ended ones (those of the
   requester name it submits under by default, the worktree's directory name, and any it sent under another
   `--requester`), or the named ones; `--all` lists everyone's. Without any: `no requests of NAME or from this worktree
-  (npm run gate -- status --all: everyone's)`. An ended request is judged
+  (npm run gate -- status --all: everyone's)`. A request that ended `done` is judged
   as `wait` judges it (by its submitted suites); when that differs from the scheduler's per-item verdict, it says so:
-  `(by its suites' expectations; the scheduler's item verdict is fail)`. `no requests` when there are none. A request
+  `(by its suites' expectations; the scheduler's item verdict is fail)`. A superseded request is never PASS or FAIL: it
+  is `SUPERSEDED by rN after …`, with its counts when it ended (`0 items run, 3 not run (superseded)`); a cancelled
+  one, `CANCELLED after …`. `no requests` when there are none. A request
   names where it came from, as its client said, `from HEAD 0f28126 (+changes) on ctk-034/user-guide, worktree
   /…/user-guide` (the server's log line for the request says the same), and the gate code of the server that took it,
   `gate code 6996fbb3986b (the server's)`, and this checkout's when it differs. A request whose tree is not this
@@ -293,19 +342,103 @@ every minute)`.
   minimums is one line, `realworld/lua engine=native @x64: 27 known failures (allowed; 45 passed, at least 40
   required)`, never `fail`; while the request runs, such a demand's failures print as `fail (allowed): …`. A demand
   that misses its minimums prints its failures as failures.
+- **`status --head`** answers "what has the gate said about the tree I am about to hand over?". The tree is the one an
+  event command would submit now (HEAD and its uncommitted and untracked files, one hash). It lists every request on
+  that tree, whoever sent it, and this worktree's requests on a tree that differs from it only in the configuration's
+  inert directories (notes written after a test do not hide it; the client compares the trees with `git diff`, so a
+  tree this repository does not have is not listed). They are sorted by event (test, checkpoint, pr, then the rest),
+  newest first, each with its word as `status` judges it, how long it took, how long ago it ended, and for a FAIL its
+  failing demands (three, then `and N more`); a running one, its progress and estimate. Notes follow on the line:
+  `(sent by NAME)` for another requester's, `(its tree differs only in ttmp/)`, and `(--suites …: not the event's whole
+  plan)` for a request sent with `--suites`, which proves nothing (`--also` narrows nothing: it counts). A request
+  counts only when it was planned with this checkout's configuration (the hash of every loaded `.gate.d/` file,
+  `.local` ones included, which enters every fingerprint); one planned with another is listed with `(its configuration
+  differs: config X, this checkout's Y)` and proves nothing. A `.local` script is git-ignored and often lives in an
+  inert directory, so linking, unlinking or editing one changes the configuration without changing the tree, or
+  changes it only in `ttmp/`.
+
+  An event is proven by everything its command sent. A command sends one request for its event and, at `pr`, one
+  `campaign` request for each campaign its change reaches. It passes only when every one passes, and `status --head`
+  counts the event on the same terms.
+  - The event's request lists the others: `(with campaign rN)`, `(with campaign rN: running)`, `(with campaign rN:
+    failed)`.
+  - Each of the others names the request it was sent with: `(sent with pr rN)`.
+  - A campaign sent alone because the pr's own request had nothing to run says `(sent as pr)`.
+  - A command's request the server no longer lists makes the rest prove nothing: `(N of its requests not found)`.
+  - A request from a client that did not record its command counts alone only for an event whose configuration plans
+    no campaigns. Otherwise it is listed with `(its submission is not recorded: its campaigns are not known)`.
+
+  Then `proven on this tree:` lists each event whose newest command passed in every request, with their ids. `missing:`
+  names the next event up the ladder test → checkpoint → pr, of those the configuration declares, with who sends it
+  (its `sentBy`):
+  - `no passing test on this tree (npm run gate -- test; sent by …)`;
+  - `(rN is running: npm run gate -- wait rN; …)` while one of the newest command's requests runs;
+  - `(campaign rN failed: NAME @ARCH; npm run gate -- pr; …)` when one failed;
+  - `nothing: pr passed on this tree (rN, rM)` at the top. With nothing on the tree: `no request ran this tree (the server
+  keeps requests two days after they end)`. It takes no ids and no `--all` (exit 2). In a repository that declares
+  test and pr, after a passing test, and again once a file under the inert `ttmp/` was written:
+
+  ```
+  $ node vendor/gate/bin/gate.ts status --head
+  tree cfaa415e7940477e: HEAD f407f2c with changes, on work
+    test        PASS        r3     after 1:10, 3 items; under a minute ago
+  proven on this tree: test (r3)
+  missing: no passing pr on this tree (npm run gate -- pr; sent by the coordinator)
+  $ node vendor/gate/bin/gate.ts status --head
+  tree f2dc1ca365b7c91e: HEAD f407f2c with changes, on work
+    test        PASS        r3     after 1:10, 3 items; under a minute ago (its tree differs only in ttmp/)
+  proven on this tree: test (r3)
+  missing: no passing pr on this tree (npm run gate -- pr; sent by the coordinator)
+  ```
+
+  While a test runs (another run of the same toy repository):
+
+  ```
+  tree 260cf5425b128436: HEAD 7b8607b with changes, on work
+    test        RUNNING     r3     0 of 3 items have an outcome; about 1 min more (configured times: no run of these suites measured yet)
+  proven on this tree: nothing
+  missing: no passing test on this tree (r3 is running: npm run gate -- wait r3; sent by an agent)
+  ```
+
+  An older server ignores the tree filter: the client filters what it returns (the active requests and the last ten
+  ended), so the list may be short, never wrong.
 - **`explain ID…`** prints why each job a request waits for is not running (for an ended request it does not judge:
   `r1265 ended (done); its verdict: npm run gate -- status r1265`, then `items: 0 passed, 1 did not pass (known
-  failures included: status judges them by their suites)`; when every job it waits for is running, `nothing blocked:
-  its jobs are running; npm run gate -- wait r1265`). A job that waits says what for, for example while bling's
-  executor was stopped:
+  failures included: status judges them by their suites)`; for a superseded one, `rN was superseded by rM: its verdict
+  is that one's (npm run gate -- wait rM)` and `items: 0 passed, 0 did not pass, 3 not run (it was superseded) (…)`:
+  items it never ran are not counted as passed; when every job it waits for is running, `nothing blocked: its jobs
+  are running; npm run gate -- wait r1265`). A job that waits says what for, for example while bling's executor was
+  stopped:
 
   ```
   spec/native @arm64, 163 items: queued 63 s, rank 3: bling unreachable
   ```
-- **`ledger ID…`** prints the required items by outcome, and up to 50 that did not pass: failures (`fail`, `flaky`,
-  `timeout`) first, then what could not run (`error`, `not-run`), then what has no outcome yet (`pending`,
-  `deferred`), each with the job that gave its outcome (`[j421]`) and its note. When some failed it ends with `why they
-  failed: npm run gate -- log ID (a job's log: --job J)`.
+
+  Then, for an active request, when it is expected to end, as the submission estimates it: `expected to end in about
+  3 min (measured times), if nothing more urgent arrives`, or `no estimate: spec/native @arm64: bling unreachable`.
+- **`ledger ID…`** prints the required items by outcome, then up to 50 lines of what did not pass, root causes first:
+  failures (`fail`, `flaky` one line per item; `timeout`), then each job that did not report (below), then what could
+  not run for another reason (`error`), then the consequences (`not-run`: work that runs after a job that did not
+  pass; a superseded or cancelled request's items that never ran, `not-run (superseded by rN)`, never `pending`),
+  then what has no outcome yet (`pending`, `deferred`). A failure is a line of its own with the job that gave it
+  (`[j421]`) and its note; other items that share a demand, a job, an outcome and a note are one line with their count
+  and first three items (`not-run  spec/eh @x64  20 items (t0, t1, t2, …)  (bench, which it runs after, did not
+  pass)`). When some failed it ends with `why they failed: npm run gate -- log ID (a job's log: --job J)`. A failing
+  `wait` prints the same ledger with up to 20 lines.
+
+  **A job that did not report** ran to its end without an outcome for its items: its runner died before its first
+  line (a type error before the first test, an exception at import). The job looks in its output for the first line
+  that says what went wrong (a TypeScript diagnostic, an exception, `error:`; the gate's own lines and npm's epilogue
+  are skipped) and the job is one line, with how it ended, that line, and the command that shows its log:
+
+  ```
+    test/a @x64: did not report (3 items): exited 1: TypeError: Cannot read properties of undefined (reading 'split')  [j2] npm run gate -- log r1 --job j2
+  ```
+
+  A suite run whole whose runner wrote no records (`npm test` stopped by its type-check) is the same case, `did not
+  report: exited 1: src/wasm.ts(41,7): error TS2741: …`, and its demand line in the verdict says so instead of counts
+  it does not have. Each such item's note is `did not report: exited 1: …`, which `status` groups by. A job run by an
+  older copy of the gate gives no first line: the line then says how it ended (`exited 1`).
 - **`log ID [SUITE[@ARCH]] [--tail N] [--item ITEM] [--job J]`** says why a request's items failed, without ssh: for
   each job that gave a failing outcome, its demand, host and items with the error each item's record carries, then the
   last N lines of the job's log (default 40), which the server reads from the host's executor. A demand whose failures
@@ -316,6 +449,30 @@ every minute)`.
   is refused (`j12 is not a job of r5: …`), as is a demand the request does not have (exit 2). A failing `wait` ends
   with one `log:` line per failing demand.
 
+  **A job id for ID** (`log j2`, as the ledger prints it, `[j2]`) is that job's log in the request that has its
+  outcomes: the server answers which (yours first, by requester name or worktree; else the request the job was made
+  for), and the first line says so, then the log follows as for `log r1 --job j2`:
+
+  ```
+  $ node vendor/gate/bin/gate.ts log j2
+  j2 is a job of r1: npm run gate -- log r1 --job j2
+  r1 test/a @x64 (job j2 on here): 3 items did not pass
+    3 items (one, two, three): error: did not report: exited 1: TypeError: Cannot read properties of undefined (reading 'split')
+    here:/tmp/guide/toy-host/gated/jobs/7b6e38-j2/log, its last 15 lines:
+      | #gate node_modules ready
+      | #gate test/a: node run.mjs
+      …
+      | TypeError: Cannot read properties of undefined (reading 'split')
+      …
+  ```
+
+  A job that another request shared names it too (`… (its outcomes are also r5's)`). With `--job` as well it is
+  refused (`log: j2 is a job id; give it alone (log j2), or a request id with --job`, exit 2); a job the server does
+  not know, `no job j999 (the server keeps a job two days after the requests that wait for it end)`; one still queued
+  or running, `j2 has no outcomes yet (running): its request is r1 (npm run gate -- explain r1)`. An older server does
+  not look jobs up; the client then says `j2 is a job id, and this server does not look jobs up: npm run gate -- log
+  REQUEST --job j2 (the ledger of the request names its jobs)`.
+
   Its form, as `test/cli.test.ts` checks it (one failing item, a one-line log):
 
   ```
@@ -324,6 +481,9 @@ every minute)`.
     uu:~/ctk-uu/gated/jobs/ab-j3/log, its last 1 lines:
       | boom
   ```
+
+  A job's items that share an outcome and an error are one line when there are three or more (`169 items (clang/fib,
+  clang/sieve, clang/nbody, …): error: did not report: exited 1: TypeError: …`); the 20-line limit counts lines.
 
   A log is kept on its host until three days after its job's end; after that `log` says `(no log: its directory is
   gone from uu (pruned three days after its end))`.

@@ -215,3 +215,21 @@ test('dash: after a restart, the history goes back to the restored requests, not
     await second.close();
   }
 });
+
+test('dash: a superseded request\'s items that never ran are not in its failed list (CTK-035 item 4)', async () => {
+  const remote = new Remote({ hosts: [{ spec: { name: 'here', arch: 'x64', cores: 4 }, cpus: ['0', '1', '2', '3'] }], state: join(tmp, 'superseded'), enforce: false, lostAfterMs: 60_000 });
+  // an executor that starts nothing it is sent: the jobs stay running until the request is superseded
+  remote.attach('here', { send: () => {}, close: () => {} });
+  remote.event('here', { ev: 'hello', jobs: [], nproc: 4 });
+  try {
+    const { requestDetail } = await import('../src/dash.ts');
+    const a = await remote.submit({ requester: 'ada', task: 't', event: 'checkpoint', tree: 'T', demands: [demand('main', ['m1', 'm2', 'm3'])] });
+    await remote.submit({ requester: 'ada', task: 't', event: 'checkpoint', tree: 'U', demands: [demand('main', ['m1', 'm2', 'm3'], { inputs: 'other' })] });
+    assert.equal(remote.sched.view(a.id).state, 'superseded');
+    const detail = requestDetail(remote, a.id)!;
+    assert.deepEqual(detail.failed, []);
+    assert.deepEqual(detail.pending.map(l => l.item), ['m1', 'm2', 'm3']);
+  } finally {
+    await remote.close();
+  }
+});

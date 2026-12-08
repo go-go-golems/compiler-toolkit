@@ -15,7 +15,8 @@
 // that cannot start reserves its start, and later jobs run only where they do not delay it.
 
 import { policy as makePolicy } from './policy.ts';
-import type { Action, Arch, Demand, Failure, HostSpec, ItemOutcome, ItemResult, Job, JobEnd, LedgerLine, LogLine, Neighbours, Policy, Proof, RequestSpec, RequestView } from './types.ts';
+import { etaText } from './render.ts';
+import type { Action, Arch, Demand, Failure, ForecastResult, HostSpec, ItemOutcome, ItemResult, Job, JobEnd, LedgerLine, LogLine, Neighbours, Policy, Proof, RequestSpec, RequestView, Unreported } from './types.ts';
 
 /** the exclusive resource of a timed run (design §6.4): while a job holds it, the host's other work is capped */
 export const TIMING = 'timing';
@@ -73,6 +74,8 @@ interface RequestState {
   work: number;
   /** the requests it superseded when it was submitted (the server's submit notes name them, CTK-033 C2) */
   supersedes?: string[];
+  /** the request that superseded it (CTK-035): its verdict is that one's */
+  supersededBy?: string;
 }
 
 interface Reservation {
@@ -349,6 +352,7 @@ export class Scheduler {
       for (const o of this.requests.values())
         if (o !== r && o.state === 'active' && o.spec.requester === spec.requester && o.spec.task === spec.task && o.spec.event === spec.event) {
           this.stats.superseded++;
+          o.supersededBy = id;
           this.endRequest(o, 'superseded', now);
           this.note(now, 'supersede', `${o.id} superseded by ${id}`);
           r.supersedes = [...(r.supersedes ?? []), o.id];
@@ -748,7 +752,12 @@ export class Scheduler {
       this.deliver(j, rest, () => ({ outcome: 'error', note: `could not be run: ${end.error ?? end.kind} (${j.attempt} attempts)` }));
       return;
     }
-    this.deliver(j, rest, () => ({ outcome: 'error', note: 'the runner reported no outcome for it' }));
+    // it ran to its end and left these without an outcome: its runner died before reporting them (a crash at import, a
+    // type-check before the first test). How it ended and the first error line of its output are the cause; the client
+    // prints them once per job, not once per item (CTK-035)
+    const u: Unreported = { how: end.error ?? 'exited 0', ...(end.firstError ? { line: end.firstError } : {}) };
+    this.note(now, 'unreported', `${j.id} ${j.family} @${j.arch} ended without an outcome for ${rest.length} of its ${j.items.length} items: ${u.how}${u.line ? `: ${u.line}` : ''}`);
+    this.deliver(j, rest, () => ({ outcome: 'error', note: `did not report: ${u.how}${u.line ? `: ${u.line}` : ''}`, unreported: u }));
   }
 
   private charge(requester: string, coreMs: number, now: number): void {
@@ -1129,6 +1138,8 @@ export class Scheduler {
     let checked = 0;
     for (const ds of r.demands) checked += ds.audits?.size ?? 0;
     const disagreed = failures.filter(f => f.note?.startsWith('audit: '));
+    // who superseded it: recorded since CTK-035; before, only the successor knew (its `supersedes`)
+    const by = r.state === 'superseded' ? (r.supersededBy ?? [...this.requests.values()].find(o => o.supersedes?.includes(id))?.id) : undefined;
     return {
       id,
       requester: r.spec.requester,
@@ -1138,7 +1149,10 @@ export class Scheduler {
       ...(r.spec.config ? { config: r.spec.config.hash } : {}),
       ...(r.spec.serverCode ? { serverCode: r.spec.serverCode } : {}),
       ...(r.spec.source ? { source: r.spec.source } : {}),
+      ...(r.spec.selection ? { selection: r.spec.selection } : {}),
+      ...(r.spec.submission ? { submission: r.spec.submission } : {}),
       state: r.state,
+      ...(by ? { supersededBy: by } : {}),
       verdict: r.verdict,
       submittedAt: r.submittedAt,
       firstStartAt: r.firstStartAt,
@@ -1157,15 +1171,28 @@ export class Scheduler {
     const r = this.requests.get(id);
     if (!r) throw new Error(`no request ${id}`);
     const out: LedgerLine[] = [];
+    // a request that ended before its items had outcomes (superseded, cancelled): they will never run, so they are
+    // `not-run`, never `pending` (CTK-035)
+    const gone = r.state === 'superseded' || r.state === 'cancelled' ? (r.state === 'superseded' ? `superseded by ${this.view(id).supersededBy ?? 'a newer request'}` : 'the request was cancelled') : null;
     for (const ds of r.demands) {
       const deferred = new Set(ds.deferred);
       for (const item of ds.spec.items) {
         const res = ds.results.get(item);
-        const outcome = res?.outcome ?? (deferred.has(item) ? 'deferred' : 'pending');
-        out.push({ family: ds.spec.family, variant: ds.spec.variant, arch: ds.spec.arch, item, strength: ds.spec.strength, outcome, ...(res ? { via: res.via } : {}), ...(res?.job ? { job: res.job } : {}), ...(res?.note ? { note: res.note } : {}) });
+        const outcome = res?.outcome ?? (deferred.has(item) ? 'deferred' : gone ? 'not-run' : 'pending');
+        const note = res?.note ?? (!res && outcome === 'not-run' ? gone! : undefined);
+        out.push({ family: ds.spec.family, variant: ds.spec.variant, arch: ds.spec.arch, item, strength: ds.spec.strength, outcome, ...(res ? { via: res.via } : {}), ...(res?.job ? { job: res.job } : {}), ...(note ? { note } : {}), ...(res?.unreported ? { unreported: res.unreported } : {}) });
       }
     }
     return out;
+  }
+
+  /** the requests that have outcomes from a job (their results name it): the one it was made for first, then those that
+   * shared it or took its evidence, in submission order (`gate log jN`, CTK-035) */
+  requestsOf(job: string): string[] {
+    const out: string[] = [];
+    for (const r of this.requests.values()) if (r.demands.some(ds => [...ds.results.values()].some(res => res.job === job))) out.push(r.id);
+    const made = this.jobs.get(job)?.createdFor;
+    return [...out.filter(x => x === made), ...out.filter(x => x !== made)];
   }
 
   /** why a request is not done: one line per job it waits for */
@@ -1174,10 +1201,18 @@ export class Scheduler {
     if (!r) throw new Error(`no request ${id}`);
     if (r.state !== 'active') {
       // its verdict is the suites' (known failures pass by their counts), which only `status` and `wait` judge: the
-      // scheduler's per-item word would contradict them (CTK-033 C3)
+      // scheduler's per-item word would contradict them (CTK-033 C3). Counted by outcome: a superseded or cancelled
+      // request's items that never ran are not passes (CTK-035)
       const v = this.view(id);
-      const counted = v.items.total - v.items.pending - v.items.deferred;
-      return [`${id} ended (${r.state}); its verdict: npm run gate -- status ${id}`, `items: ${counted - v.failures.length} passed, ${v.failures.length} did not pass (known failures included: status judges them by their suites)`];
+      const outcomes = v.items.cached + v.items.shared + v.items.run;
+      const never = v.items.total - outcomes - v.items.deferred;
+      const head =
+        r.state === 'superseded'
+          ? `${id} was superseded by ${v.supersededBy ?? 'a newer request'}${v.supersededBy ? `: its verdict is that one's (npm run gate -- wait ${v.supersededBy})` : ''}`
+          : r.state === 'cancelled'
+            ? `${id} was cancelled`
+            : `${id} ended (${r.state}); its verdict: npm run gate -- status ${id}`;
+      return [head, `items: ${outcomes - v.failures.length} passed, ${v.failures.length} did not pass${never ? `, ${never} not run (it was ${r.state})` : ''} (known failures included: status judges them by their suites)`];
     }
     const lines: string[] = [];
     const seen = new Set<string>();
@@ -1192,10 +1227,134 @@ export class Scheduler {
         else if (!this.depsReady(j)) lines.push(`${what}${whose}: after ${j.after.map(a => this.jobs.get(a)!.family).join(', ')}`);
         else lines.push(`${what}${whose}: queued ${seconds(now - j.queuedAt)}, rank ${this.rankOf(j, now)}${j.blocked ? `: ${j.blocked}` : ''}`);
       }
+    // when it is expected to end (CTK-035)
+    const f = this.forecast(id, now);
+    if (f) lines.push('blocked' in f ? etaText(f) : `expected to end in ${etaText(f)}, if nothing more urgent arrives`);
     // nothing to explain: say so, and name the command that waits (CTK-033 C7)
     const waiting = [...seen].some(jid => !['running', 'stopping'].includes(this.jobs.get(jid)!.state));
     if (!waiting) lines.push(`nothing blocked: ${seen.size ? 'its jobs are running' : 'its last results are being recorded'}; npm run gate -- wait ${id}`);
     return lines;
+  }
+
+  // ---------------------------------------------------------------- forecasts (CTK-035, design-doc/01 §6.3)
+
+  /** when an active request is expected to end: this scheduler run forward on a copy of its live state (fork), so the
+   * ranks, fair queueing, the hosts' capacity and the packer (reservations, backfilling, headroom, quiet cores,
+   * preemption) decide the order, as they will. Every job takes its estimate (its history, else its configuration),
+   * every item passes, nothing new is submitted. null: no such active request */
+  forecast(id: string, now: number): ForecastResult | null {
+    const r = this.requests.get(id);
+    if (!r || r.state !== 'active') return null;
+    return this.fork().runTo(id, now);
+  }
+
+  /** when a request not yet submitted would end if it were submitted now (items already proven take no time; a request
+   * it would supersede ends) */
+  forecastSpec(spec: RequestSpec, now: number): ForecastResult {
+    const s = this.fork(spec);
+    return s.runTo(s.submit(spec, now), now);
+  }
+
+  /** a copy of what a forecast changes: the hosts, the active requests and those the live jobs name, the live jobs and
+   * the jobs they run after, fair queueing's tags, the history; of the evidence, only what `spec` would read. Nothing it
+   * shares is written to (the demands' specs, the jobs' items arrays are replaced, never mutated) */
+  private fork(spec?: RequestSpec): Scheduler {
+    const s = new Scheduler([], this.policy);
+    const live = [...this.jobs.values()].filter(j => j.state === 'queued' || j.state === 'running' || j.state === 'stopping');
+    const reqs = new Set<string>();
+    for (const r of this.requests.values()) if (r.state === 'active') reqs.add(r.id);
+    for (const j of live) {
+      reqs.add(j.createdFor);
+      for (const d of j.dependents) reqs.add(d.request);
+    }
+    const jobs = new Set(live.map(j => j.id));
+    for (const j of live) for (const a of j.after) jobs.add(a);
+    for (const [name, h] of this.hosts) s.hosts.set(name, { ...h, running: [...h.running], held: { ...h.held }, slotHolders: [...h.slotHolders] });
+    for (const id of reqs) {
+      const r = this.requests.get(id);
+      if (!r) continue;
+      s.requests.set(id, {
+        ...r,
+        ...(r.supersedes ? { supersedes: [...r.supersedes] } : {}),
+        demands: r.demands.map(ds => ({ ...ds, results: new Map(ds.results), awaiting: new Map(ds.awaiting), deferred: [...ds.deferred], ...(ds.audits ? { audits: new Map(ds.audits) } : {}) })),
+      });
+    }
+    for (const id of jobs) {
+      const j = this.jobs.get(id);
+      if (j) s.jobs.set(id, { ...j, dependents: j.dependents.map(d => ({ ...d })), after: [...j.after], avoid: [...j.avoid], ...(j.neighbours ? { neighbours: { ...j.neighbours } } : {}) });
+    }
+    s.history = new Map(this.history);
+    s.vtime = this.vtime;
+    s.finishTag = new Map(this.finishTag);
+    s.lastUrgent = new Map(this.lastUrgent);
+    s.seq = this.seq;
+    if (spec)
+      for (const d of spec.demands) {
+        const key = this.keyOf(d, spec.tree);
+        const proven = this.evidence.get(key);
+        if (proven) s.evidence.set(key, new Map(proven));
+      }
+    return s;
+  }
+
+  /** run this fork forward from `now` until request `id` ends */
+  private runTo(id: string, now: number): ForecastResult {
+    const r = this.requests.get(id)!;
+    // what its times come from: its demands with work left, measured or configured
+    let measured = 0;
+    const configured: string[] = [];
+    for (const ds of r.demands) {
+      if (!ds.awaiting.size) continue;
+      if (this.history.has(`${ds.spec.family}|${ds.spec.variant}|${ds.spec.arch}`)) measured++;
+      else configured.push(`${ds.spec.family}${ds.spec.variant ? ` ${ds.spec.variant}` : ''} @${ds.spec.arch}`);
+    }
+    // a running job ends at its estimate; one already past it, a tenth of its estimate from now (at least 10 s)
+    const waitsFor = new Set(r.demands.flatMap(ds => [...ds.awaiting.values()]));
+    let overrun = false;
+    const due = new Map<string, number>();
+    for (const j of this.jobs.values()) {
+      if (j.state !== 'running' && j.state !== 'stopping') continue;
+      const at = j.startedAt! + this.estimate(j);
+      if (j.state === 'stopping') due.set(j.id, now);
+      else if (at > now) due.set(j.id, at);
+      else {
+        due.set(j.id, now + Math.max(10_000, 0.1 * this.estimate(j)));
+        if (waitsFor.has(j.id)) overrun = true;
+      }
+    }
+    /** a job ends: a running one with all its items passed, one being stopped with the share its run time covers */
+    const end = (j: Job, t: number): void => {
+      due.delete(j.id);
+      if (j.state === 'running') this.jobEnded(j.id, { kind: 'done', results: Object.fromEntries(j.items.map(it => [it, 'pass' as const])), ms: this.estimate(j) }, t);
+      else {
+        const share = Math.min(1, Math.max(0, (t - j.startedAt!) / Math.max(1, this.estimate(j))));
+        this.jobEnded(j.id, { kind: 'stopped', results: Object.fromEntries(j.items.slice(0, Math.floor(j.items.length * share)).map(it => [it, 'pass' as const])) }, t);
+      }
+    };
+    const blocked = (): ForecastResult => {
+      const j = r.demands.flatMap(ds => [...ds.awaiting.values()]).map(x => this.jobs.get(x)!).find(x => x.state === 'queued');
+      return { blocked: j ? `${j.family}${j.variant ? ` ${j.variant}` : ''} @${j.arch}: ${j.blocked ?? 'it cannot start'}` : 'its jobs cannot start' };
+    };
+    let t = now;
+    let idle = 0;
+    for (let step = 0; step < 20_000 && r.state === 'active'; step++) {
+      // what the scheduler starts and stops now; what it stops (preemption, a timeout) ends at once
+      for (const a of this.schedule(t)) if (a.type === 'kill' && this.jobs.get(a.job)?.state === 'stopping') end(this.jobs.get(a.job)!, t);
+      if (r.state !== 'active') break;
+      const running = [...this.jobs.values()].filter(j => j.state === 'running' || j.state === 'stopping');
+      for (const j of running) if (!due.has(j.id)) due.set(j.id, j.startedAt! + this.estimate(j));
+      let next = Number.POSITIVE_INFINITY;
+      for (const j of running) next = Math.min(next, due.get(j.id)!);
+      const wake = this.nextWake(t);
+      if (wake !== null) next = Math.min(next, wake);
+      // nothing runs and nothing starts: the clock alone (aging, a drained host's return) may help, a few times
+      idle = running.length ? 0 : idle + 1;
+      if (!Number.isFinite(next) || idle > 50 || next - now > 7 * 86_400_000) return blocked();
+      t = Math.max(t, next);
+      for (const j of running) if (due.get(j.id)! <= t && (j.state === 'running' || j.state === 'stopping')) end(j, t);
+    }
+    if (r.state === 'active') return blocked();
+    return { remainingMs: Math.max(0, r.finishedAt! - now), measured, configured, overrun };
   }
 
   /** forget requests that ended, and jobs that ended and nobody refers to, more than keepMs ago; and evidence older

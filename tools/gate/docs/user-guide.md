@@ -103,51 +103,55 @@ Here is one request from start to finish, in this repository. The change is a ne
 wrong on purpose: it asserts that two and two make five.
 
 First, ask what the `test` event would run for this change. `plan` reads the configuration and the worktree's changed
-files, prints the plan and runs nothing:
+files, prints the plan and runs nothing. `--base` names the commit the branch started from, so that only this branch's
+changes count (§8.4):
 
 ```
-$ npm run -s gate -- plan test
+$ npm run -s gate -- plan test --base 003b28b
 config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 40-suites-gb.ts, 50-campaigns.ts, 60-inputs.ts, 90-events.ts
-plan test on tree 732674303ffd against origin/main: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, and for a compiler change spec native and the bench checksums
+plan test on tree e3720732bb0d against 003b28b: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, and for a compiler change spec native and the bench checksums
   changed: apps/typed
-  request 1: test worktree: 1 demands, 1 items, about 1 core-minutes
+  request 1: test worktree: 1 demands, 1 items, about 1 core-minutes; expected under a minute on idle hosts (configured times)
     why: the tests of the workspaces it changed, checks off and on
-    required    test/apps/typed                         x64        1 item       18 s on 2  1241e2891c71b110?
+    required    test/apps/typed                         x64        1 item       18 s on 2  8ff44eeef60b3fe2?
 ```
 
 The first line lists the configuration files it loaded (every command prints it). The plan has one *demand*: the suite
 `test/apps/typed` (the workspace's `npm test`) on x86-64, required, about 18 seconds on two cores. The `why:` line is
-the reason the event's policy gives for taking it.
+the reason the event's policy gives for taking it. The request line ends with how long the request would take if the
+configuration's hosts were idle, at the times the suites are configured with (`expected under a minute on idle hosts`);
+the server's own estimate, which counts the queue, comes with the submission (§8.6).
 
-Then send the request. `--detach` submits it and returns at once with its id; `--base` names the commit the branch
-started from, so that only this branch's changes count (§8.4):
+Then send the request. `--detach` submits it and returns at once with its id:
 
 ```
-$ npm run -s gate -- test --base 0f28126 --detach
+$ npm run -s gate -- test --base 003b28b --detach
 config: .gate.d/ 01-hosts.ts, …, 90-events.ts
-test ctk-034/user-guide for user-guide on tree 732674303ffde7c3 (HEAD 0f28126 + changes): 1 demands, 1 items before listing
+test ctk-035/gate-usability for gate-usability on tree e3720732bb0dcd85 (HEAD 003b28b + changes): 1 demands, 1 items before listing
   required    test/apps/typed                     x64
   fingerprints with the toolchains of x64, arm64 (from the server's executors)
-uu: copied 2294 files of tree 732674303ffde7c3 in 1.8 s
-submitted r1265: test ctk-034/user-guide
-r1265
-npm run gate -- wait r1265   (explain ID: why one waits)
+uu: copied 2309 files of tree e3720732bb0dcd85 in 1.7 s
+submitted r1310: test ctk-035/gate-usability: 1 items, expected under a minute (measured times)
+r1310
+npm run gate -- wait r1310   (explain ID: why one waits)
 ```
 
-The request is `r1265`. Its *task* is the branch's name and its *requester* the worktree's directory name; the tree is
-the worktree as it is, uncommitted changes included. `wait` returns when the verdict is in:
+The request is `r1310`. Its *task* is the branch's name and its *requester* the worktree's directory name; the tree is
+the worktree as it is, uncommitted changes included. The `submitted` line says how many items it has and when it is
+expected to end, here from the times this suite took in earlier runs (`measured times`, §8.6). `wait` returns when the
+verdict is in:
 
 ```
-$ npm run -s gate -- wait r1265
+$ npm run -s gate -- wait r1310
 config: .gate.d/ 01-hosts.ts, …, 90-events.ts
-FAIL  test ctk-034/user-guide (r1265) on tree 732674303ffde7c3 after 0:07: 1 items, 1 run, 0 shared, 0 already proven
+FAIL  test ctk-035/gate-usability (r1310) on tree e3720732bb0dcd85 after 0:06: 1 items, 1 run, 0 shared, 0 already proven
 FAIL  test/apps/typed @x64                 uu        checks-off 35 (1 failed)
-      test/apps/typed on uu: exited 1; log uu:~/ctk-uu/gated/jobs/0cfb9f-j1266/log
+      test/apps/typed on uu: exited 1; log uu:~/ctk-uu/gated/jobs/0cfb9f-j1311/log
       test/apps/typed/checks-off on uu: 1 failed (35 passed)
 ledger: 1 required items: 0 passed, 0 known failures (suites that allow them), 1 fail; 0 recommended or diagnostic
-  fail     test/apps/typed @x64  test/apps/typed  [j1266]
-  why they failed: npm run gate -- log r1265 (a job's log: --job J)
-  log: npm run gate -- log r1265 test/apps/typed@x64
+  fail     test/apps/typed @x64  test/apps/typed  [j1311]
+  why they failed: npm run gate -- log r1310 (a job's log: --job J)
+  log: npm run gate -- log r1310 test/apps/typed@x64
 ```
 
 The first line is the request's verdict. The next says that the suite's *record* `checks-off` counted 35 passing tests
@@ -530,16 +534,16 @@ under `ttmp/` reaches nothing:
 ```
 $ npm run -s gate -- plan test --changed tools/gate/docs/user-guide.md
 config: .gate.d/ 01-hosts.ts, …, 90-events.ts
-plan test on tree 2d165a7ab0fe against origin/main: the checks of the workspaces it changed, …
+plan test on tree 1f34e1e008a3 against origin/main: the checks of the workspaces it changed, …
   changed: none; documents of tools/gate
-  request 1: test worktree: 1 demands, 1 items, about 2 core-minutes
+  request 1: test worktree: 1 demands, 1 items, about 2 core-minutes; expected about 1 min on idle hosts (configured times)
     why: the tests of the workspaces it changed, checks off and on
-    required    test/tools/gate                         x64        1 item    1.0 min on 2  47ca8deca909e5e4?
+    required    test/tools/gate                         x64        1 item    1.0 min on 2  fc882ba374f7a3f6?
 $ npm run -s gate -- plan test --changed ttmp/2026/12/08/notes.md
 config: .gate.d/ 01-hosts.ts, …, 90-events.ts
-plan test on tree 2d165a7ab0fe against origin/main: the checks of the workspaces it changed, …
+plan test on tree 1f34e1e008a3 against origin/main: the checks of the workspaces it changed, …
   changed: none
-  request 1: test worktree: 0 demands, 0 items, about 0 core-minutes
+  request 1: test worktree: 0 demands, 0 items, about 0 core-minutes; expected under a minute on idle hosts (configured times)
 ```
 
 Each demand line gives its strength, its suite, the architecture, the items known before listing (a suite with a lister
@@ -563,41 +567,41 @@ The same one-line change to the x86-64 backend, at `test` and at `checkpoint`:
 ```
 $ npm run -s gate -- plan test --changed packages/backend/src/x64/emit.ts
 config: .gate.d/ 01-hosts.ts, …, 90-events.ts
-plan test on tree 2d165a7ab0fe against origin/main: the checks of the workspaces it changed, …
+plan test on tree 1f34e1e008a3 against origin/main: the checks of the workspaces it changed, …
   changed: packages/backend
-  request 1: test worktree: 9 demands, 9 items, about 10 core-minutes
+  request 1: test worktree: 9 demands, 9 items, about 10 core-minutes; expected about 2 min on idle hosts (configured times)
     why: the tests of the workspaces it changed, checks off and on
-    required    test/packages/backend                   x64        1 item       18 s on 2  585def855abb0d03?
+    required    test/packages/backend                   x64        1 item       18 s on 2  5811c3695f265c3d?
     why: the type-check of every workspace the change reaches
-    required    typecheck/apps/c                        x64        1 item       12 s on 1  56a34e6100602324?
-    required    typecheck/apps/wasm                     x64        1 item       12 s on 1  367045d9e323c79c?
-    required    typecheck/apps/workbench                x64        1 item       12 s on 1  4b69bbc021d5c830?
-    required    typecheck/tools/bench                   x64        1 item       12 s on 1  d8725fcbb38885c8?
+    required    typecheck/apps/c                        x64        1 item       12 s on 1  531aff4103890021?
+    required    typecheck/apps/wasm                     x64        1 item       12 s on 1  b9c7a5bfab30074e?
+    required    typecheck/apps/workbench                x64        1 item       12 s on 1  af0fe49216c322d4?
+    required    typecheck/tools/bench                   x64        1 item       12 s on 1  b8f29a77ec87cc2d?
     why: for a compiler change: the spec suites natively and the benchmarks' checksums
-    required    spec/native                             x64        1 item       36 s on 2  d6a37aea0b83d43f?
-    required    spec/native                             arm64      1 item       36 s on 2  33987b822d1bca35?
-    required    bench                                   x64        1 item    1.6 min on 2  b4c54e0685016e0c?
-    required    bench                                   arm64      1 item    1.6 min on 2  ff7235f3f35a8e30?
+    required    spec/native                             x64        1 item       36 s on 2  939dcb5bead0973c?
+    required    spec/native                             arm64      1 item       36 s on 2  4ab7d64997c1fceb?
+    required    bench                                   x64        1 item    1.6 min on 2  671fd66bcc4c1da1?
+    required    bench                                   arm64      1 item    1.6 min on 2  4f7d06eba20e815d?
 $ npm run -s gate -- plan checkpoint --changed packages/backend/src/x64/emit.ts
 config: .gate.d/ 01-hosts.ts, …, 90-events.ts
-plan checkpoint on tree 2d165a7ab0fe against origin/main: everything in test, the tests of the workspaces it reaches, …
+plan checkpoint on tree 1f34e1e008a3 against origin/main: everything in test, the tests of the workspaces it reaches, …
   changed: packages/backend
-  request 1: checkpoint worktree: 14 demands, 14 items, about 61 core-minutes
+  request 1: checkpoint worktree: 14 demands, 14 items, about 61 core-minutes; expected about 7 min on idle hosts (configured times)
     why: the tests of the workspaces it changed, checks off and on
-    required    test/packages/backend                   x64        1 item       18 s on 2  585def855abb0d03?
+    required    test/packages/backend                   x64        1 item       18 s on 2  5811c3695f265c3d?
     why: the tests of the workspaces that depend on it: minutes, and otherwise `pr` is the first to see a dependent's unit test break
-    required    test/apps/c                             x64        1 item    3.0 min on 4  530ff67f232df94d?
-    required    test/apps/wasm                          x64        1 item    1.0 min on 4  bb7b21ccf6095e6a?
-    required    test/apps/wasm                          arm64      1 item    1.0 min on 4  427cfc1056830303?
-    required    test/apps/workbench                     x64        1 item    6.0 min on 2  a267541279b5e2b5?
-    required    test/tools/bench                        x64        1 item       18 s on 2  2c0fcba5b17d589e?
+    required    test/apps/c                             x64        1 item    3.0 min on 4  0aac3957056a6e03?
+    required    test/apps/wasm                          x64        1 item    1.0 min on 4  99b31582c1836a50?
+    required    test/apps/wasm                          arm64      1 item    1.0 min on 4  bc1b387626aa968a?
+    required    test/apps/workbench                     x64        1 item    6.0 min on 2  e9b054d3ead7a136?
+    required    test/tools/bench                        x64        1 item       18 s on 2  37d29654c8c71f15?
     why: for a compiler change: the spec suites natively and the benchmarks' checksums
     …
     why: the representative real-world programs, natively, not round-tripped
-    required    realworld/doom engine=native            x64        1 item    1.0 min on 2  53beb0a0ecb83a57?
-    required    realworld/lua engine=native             x64        1 item       36 s on 2  f8bf1d94ab1768b0?
-    required    realworld/sqlite engine=native          x64        1 item    1.0 min on 2  4735ca217e057280?
-    required    realworld/zstd engine=native            x64        1 item    7.0 min on 2  06781ee443e7ce7a?
+    required    realworld/doom engine=native            x64        1 item    1.0 min on 2  ddcecd44c16f2cb7?
+    required    realworld/lua engine=native             x64        1 item       36 s on 2  626908e708f4c356?
+    required    realworld/sqlite engine=native          x64        1 item    1.0 min on 2  5a0085d337a0bf51?
+    required    realworld/zstd engine=native            x64        1 item    7.0 min on 2  b839cc2715d9b2ee?
   left out for their engine (--engines interp,rv32emu): 8 suites
 ```
 
@@ -607,18 +611,18 @@ recommended, and a second request for the Csmith campaign:
 ```
 $ npm run -s gate -- plan pr --changed apps/c/src/sema/decl.ts
 config: .gate.d/ 01-hosts.ts, …, 90-events.ts
-plan pr on tree 2d165a7ab0fe against origin/main: every suite the change reaches, natively, required; the others recommended, within a budget
+plan pr on tree 1f34e1e008a3 against origin/main: every suite the change reaches, natively, required; the others recommended, within a budget
   changed: apps/c
-  request 1: pr worktree: 54 demands, 54 items, about 199 core-minutes; recommended work within 30.0 min
+  request 1: pr worktree: 54 demands, 54 items, about 199 core-minutes; expected about 20 min on idle hosts (configured times); recommended work within 30.0 min
     why: the others, as far as the budget goes (their inputs did not change)
-    recommended test/packages/toolkit                   x64        1 item       18 s on 2  85ea9f15f4ef8ae8?
+    recommended test/packages/toolkit                   x64        1 item       18 s on 2  dbb11ce462f7690f?
     …
     why: every suite the change reaches
-    required    test/apps/c                             x64        1 item    3.0 min on 4  530ff67f232df94d?
+    required    test/apps/c                             x64        1 item    3.0 min on 4  0aac3957056a6e03?
     …
-  request 2: campaign worktree/csmith: 1 demands, 440 items, about 13 core-minutes
+  request 2: campaign worktree/csmith: 1 demands, 440 items, about 13 core-minutes; expected about 2 min on idle hosts (configured times)
     why: a campaign the change reaches (apps/c), once at pr
-    required    csmith engine=native                    x64      440 items   6.7 min on 2  8c199148861643ad?
+    required    csmith engine=native                    x64      440 items   6.7 min on 2  de6e8709bd62108a?
   left out for their engine (--engines interp,rv32emu): 57 suites
 ```
 
@@ -642,32 +646,40 @@ Three options change a plan. They differ in a way that matters:
 | `--engines E,…` | also takes the suites on these on-request engines that the event's rows take | a change to an engine itself |
 
 `--also` adds; `--suites` replaces. For the same change to the specification runner, `--also spec/interp` adds one
-demand to the nine `test` takes, while `--suites spec` keeps two of the nine and drops the workspace's tests:
+demand to the nine `test` takes, while `--suites spec` keeps two of the nine and drops the workspace's tests, and says
+so on its last line:
 
 ```
 $ npm run -s gate -- plan test --changed apps/wasm/src/spec/main.ts --also spec/interp
 config: .gate.d/ 01-hosts.ts, …, 90-events.ts
-plan test on tree 2d165a7ab0fe against origin/main: the checks of the workspaces it changed, …
+plan test on tree 1f34e1e008a3 against origin/main: the checks of the workspaces it changed, …
   changed: apps/wasm
-  request 1: test worktree: 10 demands, 10 items, about 18 core-minutes
+  request 1: test worktree: 10 demands, 10 items, about 18 core-minutes; expected about 3 min on idle hosts (configured times)
     why: the tests of the workspaces it changed, checks off and on
-    required    test/apps/wasm                          x64        1 item    1.0 min on 4  bb7b21ccf6095e6a?
-    required    test/apps/wasm                          arm64      1 item    1.0 min on 4  427cfc1056830303?
+    required    test/apps/wasm                          x64        1 item    1.0 min on 4  99b31582c1836a50?
+    required    test/apps/wasm                          arm64      1 item    1.0 min on 4  bc1b387626aa968a?
     why: the type-check of every workspace the change reaches
     …
     why: for a compiler change: the spec suites natively and the benchmarks' checksums
     …
     why: asked for with --also
-    required    spec/interp                             x64        1 item       36 s on 1  07a24237ef9a1d1c?
+    required    spec/interp                             x64        1 item       36 s on 1  77f556b03b0d5030?
 $ npm run -s gate -- plan test --changed apps/wasm/src/spec/main.ts --suites spec
 config: .gate.d/ 01-hosts.ts, …, 90-events.ts
-plan test on tree 2d165a7ab0fe against origin/main: the checks of the workspaces it changed, …
+plan test on tree 1f34e1e008a3 against origin/main: the checks of the workspaces it changed, …
   changed: apps/wasm
-  request 1: test worktree: 2 demands, 2 items, about 2 core-minutes
+  request 1: test worktree: 2 demands, 2 items, about 2 core-minutes; expected under a minute on idle hosts (configured times)
     why: for a compiler change: the spec suites natively and the benchmarks' checksums
-    required    spec/native                             x64        1 item       36 s on 2  d6a37aea0b83d43f?
-    required    spec/native                             arm64      1 item       36 s on 2  33987b822d1bca35?
+    required    spec/native                             x64        1 item       36 s on 2  939dcb5bead0973c?
+    required    spec/native                             arm64      1 item       36 s on 2  4ab7d64997c1fceb?
+  --suites leaves out test/apps/wasm: the tests of what you changed; add them, or use --also
 ```
+
+The last line is a warning, not a refusal. The tests of the workspaces you edited (the suites an `own` row takes) are the
+ones most likely to fail, and a request without them can pass while the change breaks its own package; `--suites`
+names those it leaves out, and the request is still sent as asked. When you want one suite more, `--also` keeps the
+plan whole. The suites of other rows that `--suites` drops (type-checks, the specification suites, the benchmarks'
+checksums) are what it is for, and are not named.
 
 `--suites` only keeps what the event took. A suite named in `--suites` that the event does not take for the change
 stays out, with a note; `--engines interp` adds nothing at `test`, whose rows take no interpreter suite:
@@ -675,9 +687,10 @@ stays out, with a note; `--engines interp` adds nothing at `test`, whose rows ta
 ```
 $ npm run -s gate -- plan test --changed apps/wasm/src/spec/main.ts --suites spec/interp
 config: .gate.d/ 01-hosts.ts, …, 90-events.ts
-plan test on tree 2d165a7ab0fe against origin/main: the checks of the workspaces it changed, …
+plan test on tree 1f34e1e008a3 against origin/main: the checks of the workspaces it changed, …
   changed: apps/wasm
-  request 1: test worktree: 0 demands, 0 items, about 0 core-minutes
+  request 1: test worktree: 0 demands, 0 items, about 0 core-minutes; expected under a minute on idle hosts (configured times)
+  --suites leaves out test/apps/wasm: the tests of what you changed; add them, or use --also
   spec/interp: named in --suites, but test does not take it for this change (the event table)
 ```
 
@@ -827,7 +840,7 @@ $ node vendor/gate/bin/gate.ts plan test --base main --changed b/src/answer.txt
 config: .gate.d/ 01-hosts.ts, 10-suites.ts, 20-a-reads-b.ts, 90-events.ts
 plan test on tree 2a217d8bf600 against main: what the change reaches
   changed: b
-  request 1: test worktree: 2 demands, 2 items, about 0 core-minutes
+  request 1: test worktree: 2 demands, 2 items, about 0 core-minutes; expected under a minute on idle hosts (configured times)
     why: reached
     required    test/a                                  x64        1 item        3 s on 1  ee10646a9fd34b89?
     required    test/b                                  x64        1 item        3 s on 1  6ff227e7f330237a?
@@ -1009,6 +1022,36 @@ supersedes nothing, because it was sent with `--no-supersede` or under another t
 requests of the event the requester has and how many items they have left (`… has 1 other active test (…: N items to
 go): each runs to its own end`). §8.5 says when to use it.
 
+A superseded request has no verdict of its own: it neither passed nor failed, and its items that never ran are not
+counted as anything. Every command that reports on it says so and points at the request that took its place. In the
+toy repository, a `test` (`r1`) was superseded by the next one (`r3`) a second after it was sent. (The toy's examples
+here and in chapter 8 ran against a server of the toy's own on the same machine: a `.local` script added `g.server` and
+the host's `ssh`, and the commands reached the server's socket through `CTK_GATED_SOCKET`; `docs/cli.md` describes
+both.)
+
+```
+$ node vendor/gate/bin/gate.ts status r1
+SUPERSEDED by r3 after 1.6 s  test work on 77442ccfa9cf8828 (r1)
+  0 items run, 3 not run (superseded)
+  from HEAD f407f2c on work, worktree /tmp/guide/toy
+  gate code ec0d2d5eacf9 (the server's)
+$ node vendor/gate/bin/gate.ts wait r1
+SUPERSEDED by r3  test work (r1) on tree 77442ccfa9cf8828 after 0:01: 3 items, 0 run, 0 shared, 0 already proven, 3 not run
+  its verdict is r3's: npm run gate -- wait r3
+$ node vendor/gate/bin/gate.ts ledger r1
+r1:
+ledger: 3 required items: 0 passed, 0 known failures (suites that allow them), 3 not-run; 0 recommended or diagnostic
+  not-run  test/b @x64  3 items (one, two, three)  (superseded by r3)
+$ node vendor/gate/bin/gate.ts explain r1
+r1:
+  r1 was superseded by r3: its verdict is that one's (npm run gate -- wait r3)
+  items: 0 passed, 0 did not pass, 3 not run (it was superseded) (known failures included: status judges them by their suites)
+```
+
+`wait` on a superseded request exits 1, since it did not pass; the verdict to wait for is its successor's. A cancelled
+request reads the same way, with `CANCELLED` and `(the request was cancelled)`. If some of its items failed before it
+ended, `wait` lists them under `before it ended:`.
+
 ### 7.4 When something goes wrong
 
 | what happens | what the server does |
@@ -1113,11 +1156,11 @@ The size of a request depends on which suites read the changed files, not on how
 ```
 $ npm run -s gate -- plan test --changed packages/mid/test/opt.test.ts
 config: .gate.d/ 01-hosts.ts, …, 90-events.ts
-plan test on tree 2d165a7ab0fe against origin/main: the checks of the workspaces it changed, …
+plan test on tree 1f34e1e008a3 against origin/main: the checks of the workspaces it changed, …
   changed: packages/mid
-  request 1: test worktree: 1 demands, 1 items, about 1 core-minutes
+  request 1: test worktree: 1 demands, 1 items, about 1 core-minutes; expected under a minute on idle hosts (configured times)
     why: the tests of the workspaces it changed, checks off and on
-    required    test/packages/mid                       x64        1 item       18 s on 2  3d21efb3df31da4b?
+    required    test/packages/mid                       x64        1 item       18 s on 2  278fb7a80ad5c8ea?
 ```
 
 A five-hundred-line change to that file is still one demand. One line in the x86-64 backend is read by every
@@ -1146,9 +1189,45 @@ request then runs to its end beside the others, on the same shared machines.
 
 ### 8.6 Waiting for a verdict
 
-An event command waits by itself, printing a line of progress each minute (`[m:ss] rN: X of Y items have an outcome`),
-and prints the verdict when it is in. With `--detach` it returns at once with the request's id, and
-`npm run gate -- wait ID` waits for it later.
+An event command waits by itself, printing a line of progress each minute, and prints the verdict when it is in. With
+`--detach` it returns at once with the request's id, and `npm run gate -- wait ID` waits for it later.
+
+**How long it will take.** The server estimates when a request will end, and says so three times: on the submission
+line, on each progress line, and in `explain`. In the toy repository (with the server of §7.3), a request whose job
+takes a little over a minute:
+
+```
+$ node vendor/gate/bin/gate.ts test --base main --detach
+…
+submitted r3: test work: 3 items, expected about 2 min (configured times: no run of these suites measured yet)
+…
+$ node vendor/gate/bin/gate.ts explain r3
+r3:
+  test/b @x64, 3 items: running on here for 0 s, about 90 s left
+  expected to end in about 1 min (configured times: no run of these suites measured yet), if nothing more urgent arrives
+  nothing blocked: its jobs are running; npm run gate -- wait r3
+$ node vendor/gate/bin/gate.ts wait r3
+[1:00] r3: 0 of 3 items have an outcome; under a minute more (configured times: no run of these suites measured yet)
+PASS  test work (r3) on tree cfaa415e7940477e after 1:10: 3 items, 3 run, 0 shared, 0 already proven
+pass  test/b @x64                          here      k 3
+```
+
+The estimate is the server's scheduler run forward from the present: the queue as it is, the hosts' capacity, the
+order in which the scheduler would start the jobs, each job taking its expected time and every item passing. The
+parentheses say where the times come from. `measured times` are the times per item that the suites' earlier jobs on
+that architecture actually took; the server keeps them. `configured times` are the suites' `minutes`, used for a suite
+that has not run on the server yet; they are the configuration author's guess. Once the toy's suites had run once, its
+next request said:
+
+```
+submitted r4: test work: 6 items, expected under a minute (measured times)
+```
+
+A mix says `measured, and configured for N of M demands not measured yet`. A job that has run past its estimate adds
+`some of its jobs have run past their estimates`; a request whose jobs can start nowhere has `no estimate: …` with the
+reason. Estimates are rounded (`under a minute`, `about 4 min`, `about 25 min`, `about 1 h 15 min`), and they assume
+nothing more urgent arrives: a request of a higher rank sent later may still go first (§7.2). `plan` gives an estimate
+before anything is sent, for idle hosts at the configured times (§1.3).
 
 **One `wait`, not polling.** `wait` returns the moment the verdict is in. Do not run several `wait`s on the same
 request, and do not loop `status`, `explain` or `ledger` with `sleep`s: each call reports a snapshot that is stale by
@@ -1160,13 +1239,15 @@ request. When it stops the command, the request goes on running on the server; n
 tool a longer time limit, or run the `wait` in the background where the tool supports that. Do not send the event
 again instead: that uploads the tree again and submits a second request, which supersedes the first.
 
-While a request waits longer than you expect, `explain` says why, and `hosts` shows each host's capacity and load:
+While a request waits longer than you expect, `explain` says why (above it said that nothing blocked the job; a job
+that waits names what it waits for), and `hosts` shows each host's capacity and load:
 
 ```
-$ npm run -s gate -- explain r1265
-r1265:
-  test/apps/typed @x64, 1 items: running on uu for 3 s, about 6 s left
-  nothing blocked: its jobs are running; npm run gate -- wait r1265
+$ npm run -s gate -- explain r1310
+r1310:
+  test/apps/typed @x64, 1 items: running on uu for 1 s, about 6 s left
+  expected to end in under a minute (measured times), if nothing more urgent arrives
+  nothing blocked: its jobs are running; npm run gate -- wait r1310
 $ npm run -s gate -- hosts
 uu (x64): up, executor connected; may use 12 of 12 cores; load 0.12 0.03 0.47 of 32 CPUs, sampled 9 s ago; 12 cores beside a timed run
 bling (arm64): up, executor connected; may use 4 of 4 cores; load 0.33 0.21 0.26 of 20 CPUs, sampled 9 s ago
@@ -1184,38 +1265,41 @@ machine. Here is the failing request of §1.3.
 `status` with an id prints that request; without one, your worktree's active requests and its last ten ended ones:
 
 ```
-$ npm run -s gate -- status r1265
-FAIL after 7.1 s  test ctk-034/user-guide on 732674303ffde7c3 (r1265)
+$ npm run -s gate -- status r1310
+FAIL after 6.9 s  test ctk-035/gate-usability on e3720732bb0dcd85 (r1310)
   1 items run
   test/apps/typed @x64: fail: test/apps/typed
-  from HEAD 0f28126 (+changes) on ctk-034/user-guide, worktree /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/user-guide
-  gate code 6996fbb3986b (the server's)
+  from HEAD 003b28b (+changes) on ctk-035/gate-usability, worktree /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/gate-usability
+  gate code ec0d2d5eacf9 (the server's)
 ```
 
-`ledger` lists the required items that did not pass, failures first, each with its job:
+`ledger` lists the required items that did not pass, causes before consequences: failures first, then jobs that died
+before they reported, then items that could not run, then items that did not run because something they depend on
+failed, then what has no outcome yet. Each has its job, and items that share a demand, a job, an outcome and a note are
+one line with their count:
 
 ```
-$ npm run -s gate -- ledger r1265
-r1265:
+$ npm run -s gate -- ledger r1310
+r1310:
 ledger: 1 required items: 0 passed, 0 known failures (suites that allow them), 1 fail; 0 recommended or diagnostic
-  fail     test/apps/typed @x64  test/apps/typed  [j1266]
-  why they failed: npm run gate -- log r1265 (a job's log: --job J)
+  fail     test/apps/typed @x64  test/apps/typed  [j1311]
+  why they failed: npm run gate -- log r1310 (a job's log: --job J)
 ```
 
 `log` prints, for each job that gave a failing outcome, its items with their errors and the last 40 lines of its log,
 read on the host by the server:
 
 ```
-$ npm run -s gate -- log r1265
-r1265 test/apps/typed @x64 (job j1266 on uu): 1 item did not pass
-  test/apps/typed: fail: test/apps/typed on uu: exited 1; log /home/manuel/ctk-uu/gated/jobs/0cfb9f-j1266/log / test/apps/typed/checks-off on uu: 1 failed (35 passed)
-  uu:~/ctk-uu/gated/jobs/0cfb9f-j1266/log, its last 40 lines:
-    | ✔ each pass alone on r0: trees kept, agrees with r0 and with its image; each changes a project (1755.369448ms)
+$ npm run -s gate -- log r1310
+r1310 test/apps/typed @x64 (job j1311 on uu): 1 item did not pass
+  test/apps/typed: fail: test/apps/typed on uu: exited 1; log /home/manuel/ctk-uu/gated/jobs/0cfb9f-j1311/log / test/apps/typed/checks-off on uu: 1 failed (35 passed)
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j1311/log, its last 40 lines:
+    | ✔ each pass alone on r0: trees kept, agrees with r0 and with its image; each changes a project (1785.594343ms)
     …
     | ✖ failing tests:
     | 
     | test at test/example.test.ts:5:1
-    | ✖ two and two (1.801385ms)
+    | ✖ two and two (2.033694ms)
     |   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
     |   
     |   4 !== 5
@@ -1227,24 +1311,62 @@ names the file and the test. `log ID SUITE[@ARCH]` narrows it to one demand and 
 one job, whether or not it passed; `--tail N` shows more lines; `--item ITEM` one item. Logs are kept on their hosts for
 three days after their job ends.
 
-**When a job died before it reported.** A job that crashes before its runner writes its lines leaves the gate nothing
-to count, and the verdict looks different. A suite run whole shows a record `suite` instead of its own keys:
+**When a job died before it reported.** A runner that crashes before it writes its first line (a type error before
+the first test, an exception at start-up) leaves the gate no outcome for its items. The job then looks in its own
+output for the first line that says what went wrong (a TypeScript diagnostic, an exception, `error:`; the gate's lines
+and npm's closing summary are skipped), and the verdict and the ledger show the job as one line with that line and the
+command that shows its log. In the toy repository, `a`'s runner was changed to read a setting the job does not have:
 
 ```
-FAIL  test/apps/typed @x64                 uu        suite 0 (1 failed)
-      test/apps/typed on uu: exited 1; log uu:~/ctk-uu/gated/jobs/0cfb9f-j1294/log
-      test/apps/typed/checks-off on uu: no record with key "checks-off" (expected at least 35 passed); the records have keys: suite
-      test/apps/typed/suite on uu: 1 failed (0 passed; no expectation)
+$ node vendor/gate/bin/gate.ts test --base main
+…
+FAIL  test work (r1) on tree aa050695615c4219 after 0:00: 6 items, 6 run, 0 shared, 0 already proven
+FAIL  test/a @x64                          here      did not report (3 items): exited 1: TypeError: Cannot read properties of undefined (reading 'split')
+      test/a on here: exited 1, and no records (TypeError: Cannot read properties of undefined (reading 'split')); expected test/a/k; log here:/tmp/guide/toy-host/gated/jobs/7b6e38-j2/log
+      test/a @x64 on here: 3 of 3 items not run (j2 did not report them)
+pass  test/b @x64                          here      k 3
+ledger: 6 required items: 3 passed, 0 known failures (suites that allow them), 3 error; 0 recommended or diagnostic
+  test/a @x64: did not report (3 items): exited 1: TypeError: Cannot read properties of undefined (reading 'split')  [j2] npm run gate -- log r1 --job j2
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 test/a@x64
 ```
 
-and a suite with a lister shows `error` items whose note is `the runner reported no outcome for it`. Either way the
-cause is in the job's log, near its top or its end: `npm run gate -- log ID SUITE` (add `--tail N` for more lines), or
-`--job J` with the job the ledger names. Here a type error stopped `npm test` before any test ran:
+The ledger line ends with the job's id and its `log` command. `log` also takes the job id alone, as the ledger prints
+it; it says first which request has the job's outcomes, then shows that job's log:
+
+```
+$ node vendor/gate/bin/gate.ts log j2
+j2 is a job of r1: npm run gate -- log r1 --job j2
+r1 test/a @x64 (job j2 on here): 3 items did not pass
+  3 items (one, two, three): error: did not report: exited 1: TypeError: Cannot read properties of undefined (reading 'split')
+  here:/tmp/guide/toy-host/gated/jobs/7b6e38-j2/log, its last 15 lines:
+    | #gate node_modules ready
+    | #gate test/a: node run.mjs
+    | #gate in /tmp/guide/toy-host/gated/jobs/7b6e38-j2/enforce/a on CPUs 0; 3 items; 2026-12-08T17:34:30.314Z
+    | #gate enforced: 5 of the tree's 83 files (its declared inputs), traced
+    | file:///tmp/guide/toy-host/gated/jobs/7b6e38-j2/enforce/a/run.mjs:7
+    |   const parts = process.env.TOY_PARTS.split(','); // a setting this runner expects
+    |                                       ^
+    | 
+    | TypeError: Cannot read properties of undefined (reading 'split')
+    …
+```
+
+A suite run whole (one item, no lister) that dies the same way says `did not report` on its demand line instead of
+counts it does not have:
+
+```
+FAIL  test/a @x64                          here      did not report: exited 1: TypeError: Cannot read properties of undefined (reading 'split')
+      test/a on here: exited 1, and no records (TypeError: Cannot read properties of undefined (reading 'split')); expected test/a/k; log here:/tmp/guide/toy-host/gated/jobs/6df305-j2/log
+```
+
+The first error line is usually the cause. When it is not, or when the job ran an older copy of the gate, which gives
+only how the job ended (`exited 1`), the log has the rest: `log ID SUITE --tail N` shows more lines of one demand. In
+this repository, a package's `npm test` stopped by its type-check before any test ran:
 
 ```
 $ npm run -s gate -- log r1293 test/apps/typed --tail 30
-r1293 test/apps/typed @x64 (job j1294 on uu): 1 item did not pass
-  test/apps/typed: fail: test/apps/typed on uu: exited 1, and no records (the runner wrote no item records to /home/manuel/ctk-uu/gated/jobs/0cfb9f-j1294/inner.jsonl); expected test/apps/typed/checks-off; log /home/manuel/ctk-uu/gated/jobs/0cfb9f-j1294/log
+…
   uu:~/ctk-uu/gated/jobs/0cfb9f-j1294/log, its last 27 lines:
     | #gate node_modules ready
     | #gate test/apps/typed: npm test
@@ -1300,17 +1422,63 @@ FAIL after 38 s  test ctk-034/user-guide on e919e05bcece337d (r1293)
   …
 ```
 
-When the hashes differ, the tree changed after the checkpoint, even if only by a diary entry: send the checkpoint
-again. Items whose inputs did not change come from evidence (`already proven`), so a checkpoint after a change that
-reaches nothing costs little; only suites whose fingerprint ends in `?` and known failures run again. Record the request
-id, its event, its tree and its verdict line in your diary or hand-off.
+**One command answers it: `status --head`.** It takes the tree an event command would submit now (HEAD and your
+uncommitted files), lists every request that ran that tree, whoever sent it, by event and newest first, each with its
+verdict, and then says what is proven on the tree and what is missing: the next event up the ladder test → checkpoint →
+pr, of the events the configuration declares, with who sends it. In the toy repository, which declares `test` and `pr`,
+after a passing test:
+
+```
+$ node vendor/gate/bin/gate.ts status --head
+tree cfaa415e7940477e: HEAD f407f2c with changes, on work
+  test        PASS        r3     after 1:10, 3 items; under a minute ago
+proven on this tree: test (r3)
+missing: no passing pr on this tree (npm run gate -- pr; sent by the coordinator)
+```
+
+In this repository the step after `test` is `checkpoint`, sent by an agent at a milestone, and the one after it `pr`,
+sent by the coordinator: when `missing:` names an event someone else sends, your part is done. A request of that event
+that is still running is named with its `wait` command, and its line shows its progress and estimate. A request sent
+with `--suites` is marked `not the event's whole plan` and proves nothing; one sent with `--also` counts.
+
+An event is proven only by everything its command sent. A `pr` whose change reaches a campaign (§10.4) sends the
+campaign as a request of its own, and the `pr` command passes only when both pass. `status --head` judges the same way:
+- until the campaign has passed, the pr's line says `with campaign rN: running` or `with campaign rN: failed`;
+- the campaign's line says `sent with pr rM`;
+- `missing:` names the campaign that runs or what it failed.
+
+Files that no suite reads do not change what is proven. The configuration names such *inert* directories (this
+repository's `ttmp/`, where tickets and diaries live). No suite reads them, so a change there leaves the fingerprint of
+every suite as it was (§6.1), and the fingerprints are what evidence rests on: a checkpoint of the tree before the
+change proves the same about the tree after it. `status --head` therefore also lists your requests on a tree that
+differs from this one only in inert directories, marked, and counts them. The configuration is part of every
+fingerprint too, so a request counts only when it was planned with this checkout's configuration. A `.local` script
+(§9.2) usually lives in a ticket under `ttmp/`, so editing it after a checkpoint changes the tree only in an inert
+directory, yet changes what the suites are. `status --head` then lists the checkpoint with `its configuration differs:
+config …, this checkout's …` and does not count it; linking or unlinking a script, which leaves the tree as it was,
+does the same. After writing notes under `ttmp/`, with the configuration unchanged, the toy's test still counts:
+
+```
+$ node vendor/gate/bin/gate.ts status --head
+tree f2dc1ca365b7c91e: HEAD f407f2c with changes, on work
+  test        PASS        r3     after 1:10, 3 items; under a minute ago (its tree differs only in ttmp/)
+proven on this tree: test (r3)
+missing: no passing pr on this tree (npm run gate -- pr; sent by the coordinator)
+```
+
+When the tree changed after the checkpoint in a file a suite reads, `status --head` no longer lists it: send the
+checkpoint again. Items whose inputs did not change come from evidence (`already proven`), so a checkpoint after a change
+that reaches nothing costs little; only suites whose fingerprint ends in `?` and known failures run again. Record the
+request id, its event, its tree and its verdict line in your diary or hand-off.
 
 **Summary.**
 
 - Run one test file by hand; send `test` after each change, `checkpoint` at a milestone on a tree whose `test` passed.
 - `plan` first when unsure; a request's size follows what the change reaches; `--base` keeps a parent branch out.
-- Wait once with `wait`; read a failure with `status`, `ledger`, `log`, `log --job`; cancel only your own.
-- Done is a passing `checkpoint` on exactly the final tree, checked by tree hash.
+- Wait once with `wait`, which says how long it expects still; read a failure with `status`, `ledger`, `log`, `log
+  JOB`; cancel only your own.
+- Done is a passing `checkpoint` on exactly the final tree, checked by tree hash: `status --head` lists what is proven
+  on the tree and what is missing.
 
 ## 9. Writing tests and suites
 
@@ -1395,11 +1563,11 @@ $ node vendor/gate/bin/gate.ts link ttmp/T-1
 .gate.d/50-slow-b.local.ts -> ttmp/T-1/gate/50-slow-b.ts
 $ node vendor/gate/bin/gate.ts plan test --base main --changed ttmp/T-1/gate/50-slow-b.ts
 config: .gate.d/ 01-hosts.ts, 10-suites.ts, 20-a-reads-b.ts, 50-slow-b.local.ts -> ttmp/T-1/gate/50-slow-b.ts, 90-events.ts (1 .local: this worktree's own)
-plan test on tree c68dee3edc78 against main: what the change reaches
+plan test on tree d9a7c706b285 against main: what the change reaches
   changed: none; outside the workspaces ttmp/T-1/gate/50-slow-b.ts
-  request 1: test worktree: 1 demands, 1 items, about 0 core-minutes
+  request 1: test worktree: 1 demands, 1 items, about 0 core-minutes; expected under a minute on idle hosts (configured times)
     why: reached
-    required    test/b                                  x64        1 item        3 s on 1  a0fbfeb623267d2c?
+    required    test/b                                  x64        1 item        3 s on 1  bee1dc5575b07afd?
 $ node vendor/gate/bin/gate.ts plan pr --base main
 config: .gate.d/ 01-hosts.ts, 10-suites.ts, 20-a-reads-b.ts, 50-slow-b.local.ts -> ttmp/T-1/gate/50-slow-b.ts, 90-events.ts (1 .local: this worktree's own)
 gate: pr: the configuration loads .gate.d/50-slow-b.local.ts, a worktree's own; a pull request's gate is the tracked configuration (npm run gate -- unlink, or move the file into .gate.d/ as a regular numbered file)
@@ -1556,13 +1724,13 @@ suites count as reached (§4.2). Even a change that reaches nothing else takes t
 ```
 $ npm run -s gate -- plan test --changed ttmp/x.md
 config: .gate.d/ 01-hosts.ts, …, 40-suites-gb.ts, 45-task.local.ts -> ttmp/…/<ticket>/gate/45-task.ts, 50-campaigns.ts, 60-inputs.ts, 90-events.ts (1 .local: this worktree's own)
-plan test on tree 7885c94f278d against origin/main: the checks of the workspaces it changed, …
+plan test on tree 1f34e1e008a3 against origin/main: the checks of the workspaces it changed, …
   changed: none
-  request 1: test worktree: 3 demands, 3 items, about 1 core-minutes
+  request 1: test worktree: 3 demands, 3 items, about 1 core-minutes; expected under a minute on idle hosts (configured times)
     why: this task: the optimizer regression and the memory scripts (g.join in 45-task.local.ts)
-    required    task/mid-opt                            x64        1 item       12 s on 1  b96e462d8015e2ec?
-    required    task/spec-memory-native                 x64        1 item       12 s on 2  57cb0ca64421a7e1?
-    required    task/spec-memory-native                 arm64      1 item       12 s on 2  a2f17d6b7892380b?
+    required    task/mid-opt                            x64        1 item       12 s on 1  febbb7a2a05bf659?
+    required    task/spec-memory-native                 x64        1 item       12 s on 2  b1f3a406dac61b19?
+    required    task/spec-memory-native                 arm64      1 item       12 s on 2  e35b0a0fe464e7a6?
 ```
 
 The interpreter's subset runs on an on-request engine and joins no event; ask for it when you want it:
@@ -1570,18 +1738,18 @@ The interpreter's subset runs on an on-request engine and joins no event; ask fo
 ```
 $ npm run -s gate -- plan test --changed apps/wasm/src/spec/main.ts --also task/spec-memory-interp
 config: .gate.d/ 01-hosts.ts, …, 45-task.local.ts -> ttmp/…/<ticket>/gate/45-task.ts, …, 90-events.ts (1 .local: this worktree's own)
-plan test on tree 7885c94f278d against origin/main: the checks of the workspaces it changed, …
+plan test on tree 1f34e1e008a3 against origin/main: the checks of the workspaces it changed, …
   changed: apps/wasm
-  request 1: test worktree: 13 demands, 13 items, about 19 core-minutes
+  request 1: test worktree: 13 demands, 13 items, about 19 core-minutes; expected about 3 min on idle hosts (configured times)
     why: the tests of the workspaces it changed, checks off and on
-    required    test/apps/wasm                          x64        1 item    1.0 min on 4  5cdadc1adb08953f?
+    required    test/apps/wasm                          x64        1 item    1.0 min on 4  7a3e1b23cee11d78?
     …
     why: this task: the optimizer regression and the memory scripts (g.join in 45-task.local.ts)
-    required    task/mid-opt                            x64        1 item       12 s on 1  b96e462d8015e2ec?
-    required    task/spec-memory-native                 x64        1 item       12 s on 2  57cb0ca64421a7e1?
-    required    task/spec-memory-native                 arm64      1 item       12 s on 2  a2f17d6b7892380b?
+    required    task/mid-opt                            x64        1 item       12 s on 1  febbb7a2a05bf659?
+    required    task/spec-memory-native                 x64        1 item       12 s on 2  b1f3a406dac61b19?
+    required    task/spec-memory-native                 arm64      1 item       12 s on 2  e35b0a0fe464e7a6?
     why: asked for with --also
-    required    task/spec-memory-interp                 x64        1 item       12 s on 1  296ea79f60e4c944?
+    required    task/spec-memory-interp                 x64        1 item       12 s on 1  0b36010131ba7c99?
 ```
 
 And a pull request's gate cannot see it:
@@ -1777,12 +1945,13 @@ export default (g: GateConfig) => {
 ```
 $ npm run -s gate -- plan checkpoint --changed packages/mid/src/opt/sccp.ts --suites task
 config: .gate.d/ 01-hosts.ts, …, 45-task.local.ts -> ttmp/…/<ticket>/gate/45-task.ts, …, 90-events.ts, 95-task-checkpoint.local.ts -> ttmp/…/<ticket>/gate/95-task-checkpoint.ts (2 .local: this worktree's own)
-plan checkpoint on tree 7885c94f278d against origin/main: everything in test, the tests of the workspaces it reaches, …
+plan checkpoint on tree 1f34e1e008a3 against origin/main: everything in test, the tests of the workspaces it reaches, …
   changed: packages/mid
-  request 1: checkpoint worktree: 0 demands, 0 items, about 0 core-minutes
-  request 2: campaign worktree/task/fuzz-mid: 1 demands, 50 items, about 3 core-minutes
+  request 1: checkpoint worktree: 0 demands, 0 items, about 0 core-minutes; expected under a minute on idle hosts (configured times)
+  request 2: campaign worktree/task/fuzz-mid: 1 demands, 50 items, about 3 core-minutes; expected about 3 min on idle hosts (configured times)
     why: a campaign the change reaches (packages/mid), once at checkpoint
-    required    task/fuzz-mid engine=native             x64       50 items   2.6 min on 1  15862ade64b67a3a?
+    required    task/fuzz-mid engine=native             x64       50 items   2.6 min on 1  3af00ca98759bd5b?
+  --suites leaves out test/packages/mid: the tests of what you changed; add them, or use --also
 ```
 
 (`task/fuzz-mid` is the campaign of §10.2's script; `--suites task` keeps only the task's families, so the checkpoint's
@@ -1938,9 +2107,18 @@ Each entry is a symptom, its cause, and what to do.
 prints each failing job's items and the end of its log; `log ID SUITE[@ARCH] --tail 200` shows more of one demand's;
 `log ID --job J` one job's.
 
-**`suite 0 (1 failed)`, or many items with `the runner reported no outcome for it`.** The job died before its runner
-wrote its lines (a type error in a package's `npm test`, a crash at start-up). The cause is at the end of the job's log
-(§8.7).
+**`did not report (N items): exited 1: …`.** The job's runner died before it wrote its lines (a type error in a
+package's `npm test`, a crash at start-up). The line after `exited 1:` is the first error line of its output, usually
+the cause; the ledger line ends with the command that shows the job's log, `npm run gate -- log ID --job J`, or
+`npm run gate -- log J` with the job id alone (§8.7). A job of an older copy of the gate shows `suite 0 (1 failed)` or
+items with `the runner reported no outcome for it` instead; its log has the cause.
+
+**`SUPERSEDED by rN`.** A newer request of yours for the same task and event replaced this one before it ended (§7.3).
+It has no verdict; `npm run gate -- wait rN` gives the verdict that stands for it.
+
+**`--suites leaves out …: the tests of what you changed`.** `--suites` dropped the tests of the workspaces you edited.
+The request is sent as asked; add those suites to `--suites`, or use `--also` to keep the whole plan and add one
+suite (§4.4).
 
 **`read outside its inputs: <files>`.** A suite read a file it does not declare. Declare it (§5.3's table) and rerun
 the suite. Do not mark the suite `unenforced`.
@@ -2021,6 +2199,7 @@ the machines' owner's to read, so tell the owner if the host does not come back.
 | client | the `npm run gate` process in your worktree: plans, uploads, judges | §7.1 |
 | demand | a suite on one architecture in a plan, with its strength, items and fingerprint | §1.3 |
 | enforced run | a job in a copy of its declared inputs, under `strace`, failing on any other read | §5.2 |
+| estimate | when a request is expected to end: the scheduler run forward, at measured or configured times | §8.6 |
 | event | the reason for a request (`test`, `checkpoint`, `pr`, …), which decides what it runs | §4.1 |
 | evidence | a record that an item passed with a given fingerprint, reused for seven days | §6.2 |
 | executor | the process on a host that starts jobs and streams their results | §7.1 |
@@ -2044,7 +2223,7 @@ the machines' owner's to read, so tell the owner if the host does not come back.
 | row | one `take` of an event: patterns, `own`/`reached`/`rest`, strength, why | §4.2 |
 | seeded suite | a suite whose items are seeds, so a randomized failure names its seed | §10.4 |
 | suite | one check: a command, where it runs, what it reads, what it must pass | §3.1 |
-| supersession | a newer request of the same requester, task and event ends the older | §7.3 |
+| supersession | a newer request of the same requester, task and event ends the older, which has no verdict of its own | §7.3 |
 | sweep | the event for background coverage on asked-for engines | §10.4 |
 | timing family | the command a `timing` request runs on a reserved CPU | §10.5 |
-| verdict | PASS or FAIL for a request, judged by the expectations it was submitted with | §3.3 |
+| verdict | PASS or FAIL for a request, judged by the expectations it was submitted with; a superseded or cancelled request has none | §3.3 |

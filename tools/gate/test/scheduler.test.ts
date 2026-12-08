@@ -492,3 +492,106 @@ test('a job waiting for cores names the cores kept for test work, and says when 
   d.tick(60_000); // a runs on, 40 s past its estimate
   assert.equal(d.queued()[0]!.blocked, 'waiting for 4 cores on uu (and 2 kept for test work); the jobs holding them have run past their estimates');
 });
+
+test('a job that ran to its end without reporting its items: each is an error that says how it ended and its first error line, once per job in the log (CTK-035 item 1)', () => {
+  const d = new Driver();
+  const a = d.submit({ demands: [demand('bench', 5)] });
+  const [j] = d.running();
+  d.sched.jobEnded(j!.id, { kind: 'done', results: { i1: 'pass' }, error: 'exited 1', firstError: "TypeError: Cannot read properties of undefined (reading 'tags')" }, d.now);
+  const left = d.sched.ledger(a).filter(l => l.outcome !== 'pass');
+  assert.equal(left.length, 4);
+  for (const l of left) {
+    assert.equal(l.outcome, 'error');
+    assert.equal(l.note, "did not report: exited 1: TypeError: Cannot read properties of undefined (reading 'tags')");
+    assert.deepEqual(l.unreported, { how: 'exited 1', line: "TypeError: Cannot read properties of undefined (reading 'tags')" });
+  }
+  assert.deepEqual(d.sched.log.filter(l => l.kind === 'unreported').map(l => l.text), [`${j!.id} bench @x64 ended without an outcome for 4 of its 5 items: exited 1: TypeError: Cannot read properties of undefined (reading 'tags')`]);
+  // no first line (a tree from before CTK-035, or nothing in the log looks like an error): how it ended
+  const b = d.submit({ task: 'b', demands: [demand('other', 2, { inputs: 'b' })] });
+  d.sched.jobEnded(d.running()[0]!.id, { kind: 'done', results: {}, error: 'exited 3' }, d.now);
+  assert.deepEqual(d.sched.ledger(b).map(l => l.note), ['did not report: exited 3', 'did not report: exited 3']);
+});
+
+test('a superseded request names its successor; explain counts no item it never ran as passed; its ledger says not-run, not pending (CTK-035 item 4)', () => {
+  const d = new Driver([UU]);
+  // G's r1174: a checkpoint of 3310 items, one of which had run when r1221 superseded it
+  const a = d.submit({ requester: 'g', task: 't', demands: [demand('spec/native', 3309, { cores: 12 }), demand('first', 1, { cores: 12, inputs: 'f' })] });
+  const [j] = d.running();
+  d.end(j!);
+  d.tick(408_000);
+  const b = d.submit({ requester: 'g', task: 't', demands: [demand('other', 1, { inputs: 'o' })] });
+  const v = d.view(a);
+  assert.deepEqual([v.state, v.supersededBy, v.verdict], ['superseded', b, null]);
+  const ran = j!.family === 'first' ? 1 : 3309;
+  assert.deepEqual(d.sched.explain(a, d.now), [
+    `${a} was superseded by ${b}: its verdict is that one's (npm run gate -- wait ${b})`,
+    `items: ${ran} passed, 0 did not pass, ${3310 - ran} not run (it was superseded) (known failures included: status judges them by their suites)`,
+  ]);
+  const ledger = d.sched.ledger(a);
+  assert.ok(!ledger.some(l => l.outcome === 'pending'));
+  assert.deepEqual([...new Set(ledger.filter(l => !l.via).map(l => `${l.outcome} ${l.note}`))], [`not-run superseded by ${b}`]);
+  // a request superseded before CTK-035 recorded its successor: the successor's `supersedes` names it
+  delete (d.sched.requests.get(a) as { supersededBy?: string }).supersededBy;
+  assert.equal(d.view(a).supersededBy, b);
+  // render (status): the word and the counts when it ended, never FAIL
+  const text = render(d.view(a));
+  assert.match(text[0]!, new RegExp(`^SUPERSEDED by ${b} after 6\\.8 min  checkpoint t on T \\(${a}\\)$`));
+  assert.equal(text[1], `  ${ran} items run, ${3310 - ran} not run (superseded)`);
+  // a cancelled one says so the same way
+  const c = d.submit({ requester: 'h', task: 'u', demands: [demand('x', 4, { inputs: 'x', cores: 12 })] });
+  d.sched.cancel(c, d.now);
+  assert.match(render(d.view(c))[0]!, /^CANCELLED after 0\.0 s  checkpoint u on T/);
+  assert.deepEqual(d.sched.explain(c, d.now)[0], `${c} was cancelled`);
+});
+
+test('forecast: the scheduler run forward on a copy of its state: side by side or one after the other as the packer places them, behind the queue, measured or configured times, blocked, and the real state untouched (CTK-035 item 5)', () => {
+  // two demands of 20 s each (10 s fixed, 10 items of 1 s) on uu's 12 cores: two cores each, side by side
+  const d = new Driver([UU]);
+  const a = d.submit({ requester: 'ada', demands: [demand('x', 10), demand('y', 10, { inputs: 'y' })] });
+  const before = JSON.stringify(d.sched.snapshot());
+  assert.deepEqual(d.sched.forecast(a, d.now), { remainingMs: 20_000, measured: 0, configured: ['x @x64', 'y @x64'], overrun: false });
+  assert.equal(JSON.stringify(d.sched.snapshot()), before, 'a forecast changes nothing of the real state');
+  // as wide as the host, one after the other
+  const e = new Driver([UU]);
+  const w = e.submit({ requester: 'ada', demands: [demand('x', 10, { cores: 12 }), demand('y', 10, { cores: 12, inputs: 'y' })] });
+  assert.equal((e.sched.forecast(w, e.now) as { remainingMs: number }).remainingMs, 40_000);
+  // behind the queue: a request that arrives while a 110 s job holds the host waits for it
+  e.tick(5_000);
+  const b = e.submit({ requester: 'bo', tree: 'B', demands: [demand('z', 10, { cores: 12, inputs: 'z' })] });
+  const fb = e.sched.forecast(b, e.now) as { remainingMs: number };
+  assert.ok(fb.remainingMs > 20_000, `${fb.remainingMs}: it waits for what runs and what is queued ahead`);
+  // measured: the history of the family, not its configured time per item
+  const h = new Driver([UU]);
+  h.sched.history.set('x||x64', { perItemMs: 5_000, n: 3 });
+  const m = h.submit({ demands: [demand('x', 10), demand('y', 10, { inputs: 'y' })] });
+  assert.deepEqual(h.sched.forecast(m, h.now), { remainingMs: 60_000, measured: 1, configured: ['y @x64'], overrun: false });
+  // a job past its estimate: a tenth of its estimate from now, and said so
+  h.tick(100_000);
+  const late = h.sched.forecast(m, h.now) as { remainingMs: number; overrun: boolean };
+  assert.deepEqual([late.remainingMs, late.overrun], [10_000, true]);
+  // its jobs can start nowhere: no estimate, and why
+  const l = new Driver();
+  l.sched.hostLost('bling', l.now);
+  const arm = l.submit({ demands: [demand('x', 3, { arch: 'arm64' })] });
+  assert.deepEqual(l.sched.forecast(arm, l.now), { blocked: 'x @arm64: bling unreachable' });
+  assert.equal(l.sched.forecast('r999', l.now), null);
+  // explain says it
+  assert.ok(d.sched.explain(a, d.now).includes('expected to end in under a minute (configured times: no run of these suites measured yet), if nothing more urgent arrives'), d.sched.explain(a, d.now).join('\n'));
+  // a request not yet submitted, with what is proven taking no time
+  const p = new Driver([UU]);
+  p.sched.learn(demand('x', 10), 'T');
+  assert.equal((p.sched.forecastSpec({ requester: 'c', task: 't', event: 'test', tree: 'T', demands: [demand('x', 10), demand('y', 10, { inputs: 'y', cores: 12 })] }, 0) as { remainingMs: number }).remainingMs, 20_000);
+  assert.equal(p.sched.requests.size, 0, 'nothing was submitted to the real scheduler');
+});
+
+test('forecast: a few hundred live jobs on two hosts in well under a second (CTK-035 item 5)', () => {
+  const d = new Driver();
+  for (let k = 0; k < 300; k++) d.submit({ requester: `r${k % 7}`, task: `t${k}`, tree: `T${k}`, event: k % 3 ? 'test' : 'checkpoint', demands: [demand(`f${k % 11}`, 20, { inputs: `i${k}`, arch: k % 4 ? 'x64' : 'arm64' })] });
+  const id = [...d.sched.requests.keys()].at(-1)!;
+  const t0 = performance.now();
+  const f = d.sched.forecast(id, d.now) as { remainingMs: number };
+  const ms = performance.now() - t0;
+  assert.ok(f.remainingMs > 0, JSON.stringify(f));
+  assert.ok(ms < 1000, `${ms.toFixed(0)} ms`);
+  if (process.env['CTK_TIMES']) process.stderr.write(`forecast of the last of 300 requests: ${ms.toFixed(1)} ms, ${Math.round(f.remainingMs / 1000)} s ahead\n`);
+});

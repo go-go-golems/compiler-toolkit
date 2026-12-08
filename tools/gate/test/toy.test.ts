@@ -185,6 +185,8 @@ test('toy: test --here runs the plan in-process, in the worktree, through vendor
   assert.match(r.stderr, /^config: \.gate\.d\/ 01-hosts\.mjs, 10-suites\.ts, 90-events\.ts\n/);
   assert.match(r.stderr, new RegExp(`here: here, 2 cores; ${haveStrace() ? 'every job enforced' : 'no strace here'}`));
   assert.match(r.stdout, /^PASS/m);
+  // the submission says its items once listed and when it is expected to end (CTK-035 item 5)
+  assert.match(r.stderr, /^submitted r1: test work: 6 items, expected (under a minute|about 1 min) \(configured times: no run of these suites measured yet\)$/m);
   assert.ok(!existsSync(join(repo, '.gate.d/.gated-prepare.lock')));
   // its jobs ran the tree's own copy of the gate
   const jobs = join(tmp, 'here-host', 'gated', 'jobs');
@@ -518,6 +520,257 @@ test('toy: status without ids lists this worktree\'s requests; --all lists every
     const all = await run(['status', '--all']);
     assert.match(all, /my-task/);
     assert.match(all, /their-task/);
+  } finally {
+    await server.close();
+  }
+});
+
+test('toy: log with a job id asks the server which request has its outcomes, and says so first (CTK-035 item 3)', { timeout: 120_000 }, async () => {
+  const repo = toy('log-job');
+  writeFileSync(join(repo, '.gate.d/02-server.mjs'), "export default g => { g.host.replace('here', h => ({ ...h, ssh: 'nobody@nowhere.invalid' })); g.server({ host: 'here', hosts: ['here'], sshHosts: [], dir: '/tmp/none', socket: '/tmp/none.sock' }); };\n");
+  const sock = join(tmp, 'log-job.sock');
+  const server = new Server(new Local({ command: () => ({ argv: ['true'] }), host: { name: 'here', arch: 'x64', cores: 2 } }), sock);
+  await server.listen();
+  try {
+    const { connect } = await import('../src/client.ts');
+    const c = await connect(sock);
+    const { demand, items } = await import('./sched-helpers.ts');
+    const id = await c.submit({ requester: 'log-job', task: 't', event: 'test', tree: 'T', demands: [demand('f', items(1), { fixedMs: 10, perItemMs: 5, cores: 1 })] });
+    await c.wait(id);
+    const job = (await c.ledger(id))[0]!.job!;
+    c.close();
+    const r = await new Promise<{ out: string; err: string; code: number | null }>(res => {
+      const p = spawn(process.execPath, [join(repo, 'vendor/gate/bin/gate.ts'), 'log', job], { cwd: repo, env: { ...process.env, NODE_TEST_CONTEXT: '', CTK_GATED_SOCKET: sock } });
+      let out = '';
+      let err = '';
+      p.stdout.on('data', (d: Buffer) => (out += d.toString()));
+      p.stderr.on('data', (d: Buffer) => (err += d.toString()));
+      p.on('close', code => res({ out, err, code }));
+    });
+    assert.equal(r.out.split('\n')[0], `${job} is a job of ${id}: npm run gate -- log ${id} --job ${job}`, `${r.out}\n${r.err}`);
+    // this test's server runs jobs on this machine and reads no logs: what follows is that server's answer, not "no request jN"
+    assert.doesNotMatch(r.err, /no request j/);
+  } finally {
+    await server.close();
+  }
+});
+
+test('toy: status and wait of a superseded request say SUPERSEDED by its successor, never FAIL; wait exits 1 (CTK-035 item 4)', { timeout: 120_000 }, async () => {
+  const repo = toy('superseded');
+  writeFileSync(join(repo, '.gate.d/02-server.mjs'), "export default g => { g.host.replace('here', h => ({ ...h, ssh: 'nobody@nowhere.invalid' })); g.server({ host: 'here', hosts: ['here'], sshHosts: [], dir: '/tmp/none', socket: '/tmp/none.sock' }); };\n");
+  const sock = join(tmp, 'superseded.sock');
+  const server = new Server(new Local({ command: () => ({ argv: ['sleep', '30'] }), host: { name: 'here', arch: 'x64', cores: 1 } }), sock);
+  await server.listen();
+  try {
+    const { connect } = await import('../src/client.ts');
+    const c = await connect(sock);
+    const { demand, items } = await import('./sched-helpers.ts');
+    const spec = (inputs: string) => ({ requester: 'superseded', task: 't', event: 'checkpoint' as const, tree: 'T', demands: [demand('f', items(40), { fixedMs: 10, perItemMs: 5, cores: 1, inputs })] });
+    const old = await c.submit(spec('a'));
+    const next = await c.submit(spec('b'));
+    assert.equal((await c.status(old)).state, 'superseded');
+    await c.cancel(next);
+    c.close();
+    const run = (args: string[]) =>
+      new Promise<{ out: string; code: number | null }>(res => {
+        const p = spawn(process.execPath, [join(repo, 'vendor/gate/bin/gate.ts'), ...args], { cwd: repo, env: { ...process.env, NODE_TEST_CONTEXT: '', CTK_GATED_SOCKET: sock } });
+        let out = '';
+        p.stdout.on('data', (d: Buffer) => (out += d.toString()));
+        p.stderr.resume();
+        p.on('close', code => res({ out, code }));
+      });
+    const status = await run(['status', old]);
+    assert.match(status.out, new RegExp(`^SUPERSEDED by ${next} after .* checkpoint t on T \\(${old}\\)\\n  0 items run, 40 not run \\(superseded\\)`), status.out);
+    assert.doesNotMatch(status.out, /FAIL/);
+    const wait = await run(['wait', old]);
+    assert.equal(wait.code, 1, 'a superseded request did not pass');
+    assert.match(wait.out, new RegExp(`^SUPERSEDED by ${next}  checkpoint t \\(${old}\\) on tree T after .*: 40 items, 0 run, 0 shared, 0 already proven, 40 not run\\n  its verdict is ${next}'s: npm run gate -- wait ${next}\\n$`), wait.out);
+    const ledger = await run(['ledger', old]);
+    assert.match(ledger.out, new RegExp(`40 not-run;.*\\n  not-run  f @x64  40 items \\(i1, i2, i3, …\\)  \\(superseded by ${next}\\)`), ledger.out);
+  } finally {
+    await server.close();
+  }
+});
+
+test('toy: status --head lists the requests on this tree, anyone\'s, and this worktree\'s on a tree that differs only in ttmp/; not the others (CTK-035 item 6)', { timeout: 120_000 }, async () => {
+  const repo = toy('head');
+  writeFileSync(join(repo, '.gate.d/02-server.mjs'), "export default g => { g.host.replace('here', h => ({ ...h, ssh: 'nobody@nowhere.invalid' })); g.server({ host: 'here', hosts: ['here'], sshHosts: [], dir: '/tmp/none', socket: '/tmp/none.sock' }); g.inert(['ttmp/']); };\n");
+  const { treeInfo } = await import('../cache.ts');
+  const tree = () => treeInfo(repo).hash.slice(0, 16);
+  // before the diary; with a source change (then undone); now, with the diary written
+  const before = tree();
+  writeFileSync(join(repo, 'a/src/answer.txt'), '43\n');
+  const elsewhere = tree();
+  writeFileSync(join(repo, 'a/src/answer.txt'), '42\n');
+  mkdirSync(join(repo, 'ttmp'));
+  writeFileSync(join(repo, 'ttmp/diary.md'), 'Step 9: the checkpoint passed\n');
+  const now = tree();
+  assert.equal(new Set([before, elsewhere, now]).size, 3);
+  const sock = join(tmp, 'head.sock');
+  const WORKER = fileURLToPath(new URL('./fixtures/worker.mjs', import.meta.url));
+  const server = new Server(new Local({ command: () => ({ argv: [process.execPath, WORKER, '1'] }), host: { name: 'here', arch: 'x64', cores: 2 } }), sock);
+  await server.listen();
+  try {
+    const { connect } = await import('../src/client.ts');
+    const c = await connect(sock);
+    const { demand, items } = await import('./sched-helpers.ts');
+    // planned with the toy's configuration, as a client stamps it (status --head counts a request only under the same)
+    const stamp = { hash: (await loadConfig(repo)).hash, files: [] };
+    const send = async (requester: string, task: string, event: 'test' | 'checkpoint', t: string) => {
+      const id = await c.submit({ requester, task, event, tree: t, config: stamp, demands: [demand('f', items(3), { fixedMs: 10, perItemMs: 5, cores: 1, inputs: `${task}-${t}` })] });
+      await c.wait(id);
+      return id;
+    };
+    const exact = await send('coordinator', 'pr-check', 'test', now);
+    const near = await send('head', 'mine', 'checkpoint', before);
+    const notNear = await send('head', 'other', 'test', elsewhere);
+    const notMine = await send('coordinator', 'theirs', 'checkpoint', before);
+    c.close();
+    const r = await new Promise<{ out: string; err: string; code: number | null }>(res => {
+      const p = spawn(process.execPath, [join(repo, 'vendor/gate/bin/gate.ts'), 'status', '--head'], { cwd: repo, env: { ...process.env, NODE_TEST_CONTEXT: '', CTK_GATED_SOCKET: sock } });
+      let out = '';
+      let err = '';
+      p.stdout.on('data', (d: Buffer) => (out += d.toString()));
+      p.stderr.on('data', (d: Buffer) => (err += d.toString()));
+      p.on('close', code => res({ out, err, code }));
+    });
+    assert.equal(r.code, 0, `${r.out}\n${r.err}`);
+    const lines = r.out.trimEnd().split('\n');
+    assert.match(lines[0]!, new RegExp(`^tree ${now}: HEAD [0-9a-f]{7} with changes, on work$`));
+    assert.match(r.out, new RegExp(`^ {2}test {8}PASS {8}${exact} .*\\(sent by coordinator\\)$`, 'm'));
+    assert.match(r.out, new RegExp(`^ {2}checkpoint {2}PASS {8}${near} .*\\(its tree differs only in ttmp/\\)$`, 'm'));
+    assert.doesNotMatch(r.out, new RegExp(`${notNear}|${notMine}`));
+    // the toy declares test and pr (no checkpoint): pr is next, sent by the coordinator
+    assert.deepEqual(lines.slice(-2), [`proven on this tree: test (${exact}), checkpoint (${near})`, 'missing: no passing pr on this tree (npm run gate -- pr; sent by the coordinator)']);
+  } finally {
+    await server.close();
+  }
+});
+
+test("toy: status --head counts a request only under this checkout's configuration: a .local script under ttmp/ edited after the test is not proven by it (CTK-035 item 6)", { timeout: 120_000 }, async () => {
+  const repo = toy('head-config');
+  writeFileSync(join(repo, '.gate.d/02-server.mjs'), "export default g => { g.host.replace('here', h => ({ ...h, ssh: 'nobody@nowhere.invalid' })); g.server({ host: 'here', hosts: ['here'], sshHosts: [], dir: '/tmp/none', socket: '/tmp/none.sock' }); g.inert(['ttmp/']); };\n");
+  // a ticket's own script, linked into .gate.d/ as a .local file: part of the configuration, under the inert ttmp/
+  mkdirSync(join(repo, 'ttmp/T-1/gate'), { recursive: true });
+  const script = (timeout: number) => `export default g => { g.suite.replace('test/b', s => ({ ...s, timeout: ${timeout} })); };\n`;
+  writeFileSync(join(repo, 'ttmp/T-1/gate/50-slow-b.mjs'), script(10));
+  assert.equal(gate(repo, ['link', 'ttmp/T-1']).status, 0);
+  const { treeInfo } = await import('../cache.ts');
+  const tree = () => treeInfo(repo).hash.slice(0, 16);
+  const sock = join(tmp, 'head-config.sock');
+  const WORKER = fileURLToPath(new URL('./fixtures/worker.mjs', import.meta.url));
+  const server = new Server(new Local({ command: () => ({ argv: [process.execPath, WORKER, '1'] }), host: { name: 'here', arch: 'x64', cores: 2 } }), sock);
+  await server.listen();
+  const head = () =>
+    new Promise<{ out: string; err: string; code: number | null }>(res => {
+      const p = spawn(process.execPath, [join(repo, 'vendor/gate/bin/gate.ts'), 'status', '--head'], { cwd: repo, env: { ...process.env, NODE_TEST_CONTEXT: '', CTK_GATED_SOCKET: sock } });
+      let out = '';
+      let err = '';
+      p.stdout.on('data', (d: Buffer) => (out += d.toString()));
+      p.stderr.on('data', (d: Buffer) => (err += d.toString()));
+      p.on('close', code => res({ out, err, code }));
+    });
+  try {
+    const { connect } = await import('../src/client.ts');
+    const c = await connect(sock);
+    const { demand, items } = await import('./sched-helpers.ts');
+    // a test planned with the script as it is
+    const before = (await loadConfig(repo)).hash;
+    const id = await c.submit({ requester: 'head-config', task: 't', event: 'test', tree: tree(), config: { hash: before, files: [] }, demands: [demand('f', items(3), { fixedMs: 10, perItemMs: 5, cores: 1 })] });
+    await c.wait(id);
+    c.close();
+    const counted = await head();
+    assert.equal(counted.code, 0, `${counted.out}\n${counted.err}`);
+    assert.match(counted.out, /^proven on this tree: test \(r\d+\)$/m, counted.out);
+    // the script is edited: the tree differs only in ttmp/, the configuration does not
+    writeFileSync(join(repo, 'ttmp/T-1/gate/50-slow-b.mjs'), script(20));
+    const after = (await loadConfig(repo)).hash;
+    assert.notEqual(after, before);
+    const r = await head();
+    assert.equal(r.code, 0, `${r.out}\n${r.err}`);
+    assert.match(r.out, new RegExp(`^ {2}test {8}PASS {8}${id} .*\\(its tree differs only in ttmp/; its configuration differs: config ${before.slice(0, 12)}, this checkout's ${after.slice(0, 12)}\\)$`, 'm'), r.out);
+    assert.deepEqual(r.out.trimEnd().split('\n').slice(-2), ['proven on this tree: nothing', 'missing: no passing test on this tree (npm run gate -- test; sent by an agent)']);
+  } finally {
+    await server.close();
+  }
+});
+
+test("toy: status --head proves an event only when every request of its submission passed: a pr's campaign running, then failed; a request without a record (CTK-035 item 6)", { timeout: 120_000 }, async () => {
+  const repo = toy('head-submission');
+  writeFileSync(join(repo, '.gate.d/02-server.mjs'), "export default g => { g.host.replace('here', h => ({ ...h, ssh: 'nobody@nowhere.invalid' })); g.server({ host: 'here', hosts: ['here'], sshHosts: [], dir: '/tmp/none', socket: '/tmp/none.sock' }); };\n");
+  // pr plans the campaigns its change reaches
+  writeFileSync(join(repo, '.gate.d/95-campaigns.mjs'), "export default g => { g.event.replace('pr', p => ({ ...p, campaigns: 'once' })); };\n");
+  const { treeInfo } = await import('../cache.ts');
+  const tree = treeInfo(repo).hash.slice(0, 16);
+  // the campaign's runner holds until the test lets it go, then fails every item named bad…
+  const release = join(tmp, 'head-submission.release');
+  const hold = join(tmp, 'head-submission-hold.mjs');
+  writeFileSync(
+    hold,
+    "import { appendFileSync, existsSync, readFileSync } from 'node:fs';\nwhile (!existsSync(process.argv[2])) await new Promise(r => setTimeout(r, 20));\nfor (const item of readFileSync(process.env.GATED_ITEMS, 'utf8').split('\\n').filter(Boolean)) appendFileSync(process.env.GATED_RESULTS, JSON.stringify({ item, outcome: item.startsWith('bad') ? 'fail' : 'pass' }) + '\\n');\n",
+  );
+  const sock = join(tmp, 'head-submission.sock');
+  const WORKER = fileURLToPath(new URL('./fixtures/worker.mjs', import.meta.url));
+  const ex = new Local({ command: job => ({ argv: job.family === 'fuzz' ? [process.execPath, hold, release] : [process.execPath, WORKER, '1'] }), host: { name: 'here', arch: 'x64', cores: 2 } });
+  // each item's outcome as a record, as a remote executor keeps them: status --head judges a request by its records, and
+  // Local keeps none
+  const sent = new Map<string, RequestSpec['demands']>();
+  Object.assign(ex, {
+    records: (id: string) => {
+      const failed = new Set(ex.sched.view(id).failures.map(x => `${x.family}#${x.item}`));
+      return (sent.get(id) ?? []).map(d => ({ family: d.family, variant: d.variant, arch: d.arch, strength: d.strength, items: d.items.length, jobs: [], lines: d.items.map(item => ({ schema: 'ctk-records/2', item, key: 'seed', outcome: failed.has(`${d.family}#${item}`) ? 'fail' : 'pass', ms: 1 })) }));
+    },
+  });
+  const server = new Server(ex, sock);
+  await server.listen();
+  const head = () =>
+    new Promise<string>((res, rej) => {
+      const p = spawn(process.execPath, [join(repo, 'vendor/gate/bin/gate.ts'), 'status', '--head'], { cwd: repo, env: { ...process.env, NODE_TEST_CONTEXT: '', CTK_GATED_SOCKET: sock } });
+      let out = '';
+      let err = '';
+      p.stdout.on('data', (d: Buffer) => (out += d.toString()));
+      p.stderr.on('data', (d: Buffer) => (err += d.toString()));
+      p.on('close', code => (code === 0 ? res(out) : rej(new Error(`status --head exited ${code}: ${out}\n${err}`))));
+    });
+  try {
+    const { connect } = await import('../src/client.ts');
+    const c = await connect(sock);
+    const submit = async (spec: RequestSpec) => {
+      const id = await c.submit(spec);
+      sent.set(id, spec.demands);
+      return id;
+    };
+    const { demand, items } = await import('./sched-helpers.ts');
+    const config = { hash: (await loadConfig(repo)).hash, files: [] };
+    const base = { requester: 'head-submission', tree, config };
+    const f = (inputs: string) => demand('f', items(3), { fixedMs: 10, perItemMs: 5, cores: 1, inputs });
+    // as the client sends them (submitAll): a test; then a pr and the campaign its change reaches
+    const t = await submit({ ...base, task: 't', event: 'test', demands: [f('t')], submission: { event: 'test', size: 1 } });
+    await c.wait(t);
+    const p = await submit({ ...base, task: 't', event: 'pr', demands: [f('p')], submission: { event: 'pr', size: 2 } });
+    const k = await submit({ ...base, task: 't/fuzz', event: 'campaign', demands: [demand('fuzz', ['bad1', 'bad2'], { fixedMs: 10, perItemMs: 5, cores: 1, inputs: 'k', preemptible: true })], submission: { event: 'pr', size: 2, first: p } });
+    await c.wait(p);
+    // it cannot end before the test lets it go
+    assert.equal((await c.status(k))?.state, 'active');
+    // the pr's own request passed; its campaign runs: the pr is not proven
+    const running = await head();
+    assert.match(running, new RegExp(`^ {2}pr {10}PASS {8}${p} .*\\(with campaign ${k}: running\\)$`, 'm'), running);
+    assert.match(running, new RegExp(`^ {2}campaign {4}RUNNING {5}${k} .*\\(sent with pr ${p}\\)$`, 'm'), running);
+    assert.deepEqual(running.trimEnd().split('\n').slice(-2), [`proven on this tree: test (${t})`, `missing: no passing pr on this tree (${k} is running: npm run gate -- wait ${k}; sent by the coordinator)`], running);
+    // the campaign fails: the line says what failed
+    writeFileSync(release, '');
+    await c.wait(k);
+    const failed = await head();
+    assert.match(failed, new RegExp(`^ {2}pr {10}PASS {8}${p} .*\\(with campaign ${k}: failed\\)$`, 'm'), failed);
+    assert.match(failed, new RegExp(`^ {2}campaign {4}FAIL {8}${k} .*: fuzz @x64 \\(sent with pr ${p}\\)$`, 'm'), failed);
+    assert.deepEqual(failed.trimEnd().split('\n').slice(-2), [`proven on this tree: test (${t})`, `missing: no passing pr on this tree (campaign ${k} failed: fuzz @x64; npm run gate -- pr; sent by the coordinator)`], failed);
+    // a pr from a client that recorded no submission, where the configuration plans campaigns: its campaigns are not known
+    const q = await submit({ ...base, task: 't', event: 'pr', demands: [f('q')] });
+    await c.wait(q);
+    c.close();
+    const legacy = await head();
+    assert.match(legacy, new RegExp(`^ {2}pr {10}PASS {8}${q} .*\\(its submission is not recorded: its campaigns are not known\\)$`, 'm'), legacy);
+    assert.deepEqual(legacy.trimEnd().split('\n').slice(-2), [`proven on this tree: test (${t})`, 'missing: no passing pr on this tree (npm run gate -- pr; sent by the coordinator)'], legacy);
   } finally {
     await server.close();
   }

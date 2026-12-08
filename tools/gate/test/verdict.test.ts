@@ -165,3 +165,25 @@ test('verdicts: an expected key with no record names the key and the keys the re
   assert.deepEqual(bad(s, job({ records: [{ key: 'eh', passed: 98, failed: 0, skipped: 0 }] })), ['spec/native-eh/tag on uu: no record with key "tag" (expected at least 6 passed); the records have keys: eh']);
   assert.match(bad(s, job({ records: [] }))[0]!, /no record with key "tag" \(expected at least 6 passed\); the runner wrote no records/);
 });
+
+test('a demand run whole whose runner wrote no records did not report: the first error line of its job, never `suite 0 (1 failed)` (CTK-035 item 1)', async () => {
+  const { judgeDemand, renderVerdict } = await import('../src/verdict.ts');
+  const s = suite({ name: 'test/apps/c', expect: { 'checks-off': { min: 10 }, 'checks-on': { min: 10 } } });
+  const tsc = "src/wasm.ts(41,7): error TS2741: Property 'tags' is missing in type '{ types: never[]; }' but required in type 'WasmModule'.";
+  const d = {
+    family: 'test/apps/c', variant: '', arch: 'x64', suite: 'test/apps/c', submitted: s, strength: 'required', items: 1,
+    lines: [{ schema: 'ctk-records/2', item: 'test/apps/c', key: 'suite', outcome: 'fail', ms: 9, error: 'test/apps/c on uu: exited 1, and no records (the runner wrote no item records to /j/inner.jsonl); expected …' }],
+    jobs: [{ id: 'j1196', host: 'uu', dir: 'gated/jobs/ab-j1196', exit: 1, signal: null, timedOut: false, ms: 9, firstError: tsc }],
+  };
+  const v = judgeDemand(d, [], { uu: '~/ctk-uu' });
+  assert.deepEqual(v.unreported, { items: 1, whole: true, jobs: [{ id: 'j1196', how: 'exited 1', line: tsc }] });
+  assert.deepEqual(v.verdicts.filter(x => !x.ok).map(x => x.message), [`test/apps/c on uu: exited 1, and no records (${tsc}); expected test/apps/c/checks-off, test/apps/c/checks-on; log uu:~/ctk-uu/gated/jobs/ab-j1196/log`]);
+  const text = renderVerdict([v]);
+  assert.match(text[0]!, new RegExp(`^FAIL  test/apps/c @x64 +uu +did not report: exited 1: src/wasm\\.ts\\(41,7\\): error TS2741`));
+  assert.ok(!text.some(l => /suite 0|no record with key/.test(l)), text.join('\n'));
+  // a type-check reports through its exit status: its line always carries records, and its failure is a failure
+  const tc = suite({ name: 'typecheck/x', report: 'exit', expect: { ok: { min: 1 } } });
+  const t = judgeDemand({ ...d, family: 'typecheck/x', suite: 'typecheck/x', submitted: tc, lines: [{ schema: 'ctk-records/2', item: 'typecheck/x', key: 'suite', outcome: 'fail', ms: 9, records: [{ key: 'ok', passed: 0, failed: 1, skipped: 0 }] }] }, []);
+  assert.equal(t.unreported, undefined);
+  assert.match(renderVerdict([t])[0]!, /ok 0 \(1 failed\)/);
+});

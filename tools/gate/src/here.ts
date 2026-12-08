@@ -69,11 +69,22 @@ export async function startHere(config: Config, repo: string, tree: string, o: {
   for (let i = 0; i < 200 && !remote.toolchains()[host.arch]; i++) await new Promise(r => setTimeout(r, 50));
   const client: Client = {
     submit: async spec => (await remote.submit(spec)).id,
-    submitNoted: spec => remote.submit(spec),
+    submitNoted: async spec => {
+      const r = await remote.submit(spec);
+      const eta = remote.sched.forecast(r.id, Date.now());
+      return { ...r, items: remote.sched.view(r.id).items.total, ...(eta ? { eta } : {}) };
+    },
+    estimate: async id => remote.sched.forecast(id, Date.now()),
     ledger: async id => remote.sched.ledger(id),
     records: async id => remote.records(id),
     log: (id, o) => remote.logOf(id, o),
     requests: async filter => listRequests([...remote.sched.requests.keys()].map(id => remote.sched.view(id)), filter),
+    // one process, one worktree: the request it was made for, or the first that has its outcomes
+    job: async id => {
+      const requests = remote.sched.requestsOf(id);
+      if (!requests.length) throw new Error(`no job ${id} with outcomes in this run`);
+      return { request: requests[0]!, requests };
+    },
     wait: id => remote.report(id),
     status: async id => remote.sched.view(id),
     explain: async id => remote.sched.explain(id, Date.now()),

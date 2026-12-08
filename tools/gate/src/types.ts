@@ -129,6 +129,20 @@ export interface RequestSpec {
   /** where the client planned it (CTK-033 B5): the tree is its hash; this is the commit, branch and worktree it came
    * from, as the client says. Absent on a request from before */
   source?: RequestSource;
+  /** what `--suites` (only these of the plan) and `--also` (these too) asked for, as the client says (CTK-035): a request
+   * sent with `--suites` ran part of its event's plan */
+  selection?: { suites?: string[]; also?: string[] };
+  /** the command it was sent by, as the client says (CTK-035): its event (`pr` for a pr's campaign requests too), how
+   * many requests it sent, and the id of its first (absent on the first itself). `status --head` counts the event only
+   * when every request of the submission passed, as the command's own exit status does */
+  submission?: Submission;
+}
+
+/** one command's requests: `event` is the command's, `size` how many it sent, `first` the first one's id */
+export interface Submission {
+  event: EventClass;
+  size: number;
+  first?: string;
 }
 
 /** a request's origin, as its client describes it */
@@ -277,6 +291,9 @@ export interface JobEnd {
   /** false: its passes are outcomes for the requests waiting for it, not evidence for others (it did not run
    * enforced: remote.ts); default true */
   evidence?: boolean;
+  /** its runner failed as a process: the first line of its output that looks like an error (job.ts): why, when it
+   * ended without the outcomes of some items (CTK-035) */
+  firstError?: string;
 }
 
 export type Action = { type: 'start'; job: Job; host: string } | { type: 'kill'; job: string; host: string; reason: string };
@@ -288,12 +305,21 @@ export interface Proof {
   tree: string;
 }
 
+/** a job ran to its end without an outcome for an item (CTK-035): how it ended (`exited 1`, `killed by SIGSEGV`), and the
+ * first line of its output that looks like an error, when there is one */
+export interface Unreported {
+  how: string;
+  line?: string;
+}
+
 export interface ItemResult {
   outcome: ItemOutcome;
   /** cache: evidence existed. shared: a job made for another request proved it. run: a job made for this one did */
   via: 'cache' | 'shared' | 'run';
   job?: string;
   note?: string;
+  /** its job ended without reporting it (an `error`): the client prints such items one line per job */
+  unreported?: Unreported;
 }
 
 export interface Failure {
@@ -317,7 +343,13 @@ export interface RequestView {
   serverCode?: string;
   /** where it came from (RequestSpec.source) */
   source?: RequestSource;
+  /** what --suites and --also asked for (RequestSpec.selection) */
+  selection?: RequestSpec['selection'];
+  /** the command it was sent with (RequestSpec.submission) */
+  submission?: Submission;
   state: 'active' | 'done' | 'superseded' | 'cancelled';
+  /** superseded: the request that superseded it, whose verdict stands for it (CTK-035) */
+  supersededBy?: string;
   /** pass: every required and recommended item passed. fail: one failed, timed out or flaked. incomplete: none
    * failed but some could not be run. null while active */
   verdict: 'pass' | 'fail' | 'incomplete' | null;
@@ -334,6 +366,22 @@ export interface RequestView {
   audit?: { checked: number; disagreed: Failure[] };
 }
 
+/** when a request is expected to end (Scheduler.forecast, CTK-035): the scheduler run forward on a copy of its state,
+ * every job taking its estimate and every item passing, nothing new submitted */
+export interface Forecast {
+  /** from now to its end */
+  remainingMs: number;
+  /** its demands with work left whose time per item is measured (the scheduler's history) */
+  measured: number;
+  /** those whose time is the configuration's (no run measured yet): `family[ variant] @arch` */
+  configured: string[];
+  /** some of the jobs it waits for have run past their estimates */
+  overrun: boolean;
+}
+
+/** a forecast, or why there is none (its jobs can start nowhere) */
+export type ForecastResult = Forecast | { blocked: string };
+
 /** one item of a request and what became of it (Scheduler.ledger) */
 export interface LedgerLine {
   family: string;
@@ -346,6 +394,8 @@ export interface LedgerLine {
   /** the job that gave its outcome (or the evidence's) */
   job?: string;
   note?: string;
+  /** its job ended without reporting it (ItemResult.unreported) */
+  unreported?: Unreported;
 }
 
 export interface LogLine {
@@ -359,4 +409,8 @@ export interface LogLine {
 export interface RequestFilter {
   requester?: string;
   worktree?: string;
+  /** every request on this tree, anyone's, ended or not (`status --head`, CTK-035); the others are then ignored */
+  tree?: string;
+  /** with requester or worktree: every ended request, not the last ten */
+  every?: boolean;
 }

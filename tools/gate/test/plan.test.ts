@@ -309,3 +309,34 @@ test('--also cannot make test or checkpoint select every suite: the policy is ch
     assert.deepEqual(suitesOf(planFor(event, change, { also: rest.slice(1) })).length, all.length - 1);
   }
 });
+
+test('--suites names the tests of what the change edits that it leaves out (the own rows); a warning, the plan stays as asked (CTK-035 item 2)', () => {
+  // G's case: a change to apps/wasm (and packages/mid), tested with --suites on its new spec suite only
+  const c = changeFor(['apps/wasm/src/spec/main.ts', 'packages/mid/src/x.ts']);
+  const narrowed = planFor('test', c, { suites: ['spec/native'] });
+  assert.deepEqual(suitesOf(narrowed), ['spec/native']);
+  assert.ok(narrowed.notes.includes('--suites leaves out test/apps/wasm, test/packages/mid: the tests of what you changed; add them, or use --also'), narrowed.notes.join('\n'));
+  // the type-checks and bench it also leaves out (reached rows) are what --suites is for: not named
+  assert.ok(!narrowed.notes.some(n => /typecheck\/|bench/.test(n)), narrowed.notes.join('\n'));
+  // the plan's text and the submission carry the note (both print the plan's notes)
+  assert.ok(render(narrowed, POLICY).includes('  --suites leaves out test/apps/wasm, test/packages/mid: the tests of what you changed; add them, or use --also'));
+  // asked for, or added with --also, or no --suites at all: nothing to say
+  const quiet = (o: Partial<Parameters<typeof plan>[0]>) => planFor('test', c, o).notes.filter(n => n.startsWith('--suites leaves out'));
+  assert.deepEqual(quiet({ suites: ['spec/native', 'test/apps/wasm', 'test/packages/mid'] }), []);
+  assert.deepEqual(quiet({ suites: ['spec/native'], also: ['test/apps/wasm', 'test/packages/mid'] }), []);
+  assert.deepEqual(quiet({}), []);
+  assert.deepEqual(quiet({ suites: ['spec/native', 'test/apps/wasm'] }), ['--suites leaves out test/packages/mid: the tests of what you changed; add them, or use --also']);
+});
+
+test('plan: each request says how long it would take on idle hosts, at the configured times (CTK-035 item 5)', async () => {
+  const { idleForecast } = await import('../src/plan.ts');
+  const pl = planFor('test', changeFor(['apps/wasm/src/spec/main.ts']));
+  const f = idleForecast(CONFIG, pl.requests[0]!);
+  assert.ok(!('blocked' in f), JSON.stringify(f));
+  // every demand's configured time, packed on uu and bling: more than the longest demand, less than all of them in a row
+  const ests = pl.requests[0]!.demands.map(d => d.fixedMs + d.perItemMs * d.items.length);
+  assert.ok(f.remainingMs >= Math.max(...ests) && f.remainingMs < ests.reduce((a, b) => a + b, 0), `${f.remainingMs} of ${ests.join(', ')}`);
+  assert.equal(f.configured.length, pl.requests[0]!.demands.length);
+  const text = render({ ...pl, expected: [f] }, POLICY).find(l => l.startsWith('  request 1:'))!;
+  assert.match(text, /, about \d+ core-minutes; expected (about \d+ min|under a minute) on idle hosts \(configured times\)$/);
+});

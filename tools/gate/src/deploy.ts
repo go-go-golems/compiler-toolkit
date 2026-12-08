@@ -41,6 +41,7 @@ import type { Deployment } from './hostd.ts';
 import { toolIn } from './catalogue.ts';
 import { TIMING } from './scheduler.ts';
 import type { RemoteHost } from './remote.ts';
+import type { HostSpec } from './types.ts';
 
 export const SSH = ['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', '-o', 'ServerAliveInterval=30', '-o', 'ServerAliveCountMax=4'];
 
@@ -73,21 +74,22 @@ export function sshExecutor(d: Deployment, name: string): string[] {
   return [...SSH, h.ssh!, `cd ${safe(remote(h.root), 'root')}/gated/app && exec ${safe(h.node ?? 'node', 'node')} ${safe(d.tool, 'path')}/src/hostd.ts --name ${safe(name, 'host')} --deploy deploy.json`];
 }
 
+/** a configuration host as the scheduler sees it: its cores' number, its timing CPUs and devices, its quiet cores */
+export function hostSpec(h: Host): HostSpec {
+  return {
+    name: h.name,
+    arch: h.arch,
+    cores: h.cores.length,
+    ...(h.timing || h.exclusive ? { exclusive: { ...(h.timing ? { [TIMING]: 1 } : {}), ...h.exclusive } } : {}),
+    ...(h.quietCores !== undefined ? { quietCores: h.quietCores } : {}),
+  };
+}
+
 /** the scheduler's view of the deployment's hosts */
 export function remoteHosts(d: Deployment, names: string[]): RemoteHost[] {
   return names.map(n => {
     const h = host(d, n);
-    return {
-      spec: {
-        name: h.name,
-        arch: h.arch,
-        cores: h.cores.length,
-        ...(h.timing || h.exclusive ? { exclusive: { ...(h.timing ? { [TIMING]: 1 } : {}), ...h.exclusive } } : {}),
-        ...(h.quietCores !== undefined ? { quietCores: h.quietCores } : {}),
-      },
-      cpus: h.cores,
-      ...(h.shared ? { shared: true } : {}),
-    };
+    return { spec: hostSpec(h), cpus: h.cores, ...(h.shared ? { shared: true } : {}) };
   });
 }
 

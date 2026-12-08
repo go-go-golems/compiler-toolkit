@@ -3,7 +3,7 @@
 // One vocabulary with the verdict (CTK-033 C3): a demand whose suite allows failures (`failuresAllowed`) and passes
 // its minimums is one line of known failures, never `fail`; while its request runs, its failures are marked allowed.
 
-import type { Failure, RequestFilter, RequestSource, RequestView } from './types.ts';
+import type { Failure, Forecast, ForecastResult, RequestFilter, RequestSource, RequestView } from './types.ts';
 
 const seconds = (ms: number): string => (ms < 10_000 ? `${(ms / 1000).toFixed(1)} s` : ms < 90_000 ? `${Math.round(ms / 1000)} s` : `${(ms / 60_000).toFixed(1)} min`);
 
@@ -17,13 +17,16 @@ export function render(v: RequestView, o: { causes?: number; itemsPerCause?: num
   const per = o.itemsPerCause ?? 4;
   const out: string[] = [];
   const took = v.finishedAt === null ? '' : ` after ${seconds(v.finishedAt - v.submittedAt)}`;
-  const head = v.state === 'done' ? `${v.verdict!.toUpperCase()}${took}` : v.interim ? 'NO VERDICT YET' : v.state.toUpperCase();
+  // superseded or cancelled: neither a pass nor a fail (CTK-035); a superseded one names the request whose verdict it is
+  const head = v.state === 'done' ? `${v.verdict!.toUpperCase()}${took}` : v.interim ? 'NO VERDICT YET' : v.state === 'superseded' ? `SUPERSEDED${v.supersededBy ? ` by ${v.supersededBy}` : ''}${took}` : `${v.state.toUpperCase()}${took}`;
   out.push(`${head}  ${v.event} ${v.task} on ${v.tree} (${v.id})`);
   const parts = [`${v.items.run} items run`];
   if (v.items.cached) parts.push(`${v.items.cached} already proven`);
   if (v.items.shared) parts.push(`${v.items.shared} from jobs other requests had asked for`);
   if (v.items.pending) parts.push(`${v.items.pending} still owed`);
   if (v.items.deferred) parts.push(`${v.items.deferred} left for next time (budget)`);
+  const never = notRun(v);
+  if (never) parts.push(`${never} not run (${v.state})`);
   out.push(`  ${parts.join(', ')}${v.savedMs > 1000 ? `; about ${seconds(v.savedMs)} of job time not spent` : ''}`);
   // one line per cause: the same check, outcome and reason
   const groups = new Map<string, Failure[]>();
@@ -47,6 +50,37 @@ export function render(v: RequestView, o: { causes?: number; itemsPerCause?: num
   return out;
 }
 
+/** an estimated time, rounded and said as one (CTK-035): `under a minute`, `about 4 min` (to the minute up to ten), `about
+ * 25 min` (to five minutes up to an hour), `about 1 h 15 min` (to a quarter hour) */
+export function about(ms: number): string {
+  const min = ms / 60_000;
+  if (min < 1) return 'under a minute';
+  if (min < 10) return `about ${Math.max(1, Math.round(min))} min`;
+  if (min < 57.5) return `about ${Math.round(min / 5) * 5} min`;
+  const q = Math.round(min / 15) * 15;
+  return `about ${Math.floor(q / 60)} h${q % 60 ? ` ${q % 60} min` : ''}`;
+}
+
+/** what a forecast's times come from: `measured times`, `configured times: no run of these suites measured yet`, or both */
+export function basisOf(f: Forecast): string {
+  if (!f.configured.length) return 'measured times';
+  if (!f.measured) return 'configured times: no run of these suites measured yet';
+  const n = f.measured + f.configured.length;
+  return `measured, and configured for ${f.configured.length} of ${n} demands not measured yet`;
+}
+
+/** a forecast in words: `about 4 min (measured times)` (`after` follows the time: ` more`), with a note when jobs have
+ * run past their estimates; or `no estimate: …` */
+export function etaText(f: ForecastResult, after = ''): string {
+  if ('blocked' in f) return `no estimate: ${f.blocked}`;
+  return `${about(f.remainingMs)}${after} (${basisOf(f)}${f.overrun ? '; some of its jobs have run past their estimates' : ''})`;
+}
+
+/** the items of a request that ended without them (superseded, cancelled): no outcome, not deferred, not owed */
+export function notRun(v: RequestView): number {
+  return v.state === 'active' ? 0 : Math.max(0, v.items.total - v.items.cached - v.items.shared - v.items.run - v.items.deferred - v.items.pending);
+}
+
 /** real failures first, then what could not be run */
 function rank(f: Failure): number {
   return ['fail', 'flaky', 'timeout', 'error', 'not-run'].indexOf(f.outcome);
@@ -57,9 +91,12 @@ export function sourceLine(s: RequestSource): string {
   return `HEAD ${s.head}${s.dirty ? ' (+changes)' : ''} on ${s.branch ?? 'a detached HEAD'}, worktree ${s.worktree}`;
 }
 
-/** the requests a listing shows: the active ones, then the last ten that ended; of those that match the filter */
+/** the requests a listing shows: the active ones, then the last ten that ended (`every`: all of them); of those that
+ * match the filter. A tree: every request on it, whoever sent it (CTK-035) */
 export function listRequests(views: RequestView[], f: RequestFilter = {}): RequestView[] {
+  if (f.tree !== undefined) return views.filter(v => v.tree === f.tree);
   const any = f.requester !== undefined || f.worktree !== undefined;
   const mine = any ? views.filter(v => v.requester === f.requester || (f.worktree !== undefined && v.source?.worktree === f.worktree)) : views;
-  return [...mine.filter(v => v.state === 'active'), ...mine.filter(v => v.state !== 'active').slice(-10)];
+  const ended = mine.filter(v => v.state !== 'active');
+  return [...mine.filter(v => v.state === 'active'), ...(f.every ? ended : ended.slice(-10))];
 }

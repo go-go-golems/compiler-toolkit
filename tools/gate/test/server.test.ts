@@ -118,3 +118,83 @@ test('cancel: another requester\'s request from another worktree is refused unle
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('job: a job id stands for the request that has its outcomes, the asker\'s own first, else the one it was made for (CTK-035 item 3)', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'gated-test-'));
+  const server = new Server(new Local({ command: () => ({ argv: [process.execPath, WORKER, '20'] }), host: { name: 'here', arch: 'x64', cores: 1 } }), join(dir, 'sock'));
+  await server.listen();
+  try {
+    const c = await connect(join(dir, 'sock'));
+    const spec = (requester: string, worktree: string) => ({ requester, task: requester, event: 'test' as const, tree: 'T', source: { head: 'abc1234', dirty: false, branch: 'b', worktree }, demands: [demand('suite', items(5), { fixedMs: 10, perItemMs: 20, cores: 1 })] });
+    const ada = await c.submit(spec('ada', '/w/ada'));
+    // bo asks for the same work while ada's job runs: it waits for that job, which gives both their outcomes
+    const bo = await c.submit(spec('bo', '/w/bo'));
+    await Promise.all([c.wait(ada), c.wait(bo)]);
+    const job = (await c.ledger(ada))[0]!.job!;
+    assert.equal((await c.ledger(bo))[0]!.job, job, 'bo shared ada\'s job');
+    assert.deepEqual(await c.job(job, { requester: 'bo', worktree: '/w/bo' }), { request: bo, requests: [ada, bo] });
+    assert.deepEqual(await c.job(job, { requester: 'cy', worktree: '/w/cy' }), { request: ada, requests: [ada, bo] });
+    await assert.rejects(c.job('j999'), /no job j999 \(the server keeps a job two days/);
+    // a job still running has no outcomes yet: its request is named
+    const later = await c.submit({ ...spec('ada', '/w/ada'), task: 'later', demands: [demand('slow', items(50), { fixedMs: 10, perItemMs: 20, cores: 1, inputs: 'later' })] });
+    const running = (await c.ledger(later))[0]!;
+    const queued = [...((server.local.sched.jobs as Map<string, { id: string; createdFor: string }>).values())].find(j => j.createdFor === later)!.id;
+    assert.equal(running.job, undefined);
+    await assert.rejects(c.job(queued), new RegExp(`${queued} has no outcomes yet \\((queued|running)\\): its request is ${later}`));
+    await c.cancel(later);
+    c.close();
+  } finally {
+    await server.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a submission\'s answer carries its items and when it is expected to end; estimate answers for an active request (CTK-035 item 5)', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'gated-test-'));
+  const server = new Server(new Local({ command: () => ({ argv: [process.execPath, WORKER, '20'] }), host: { name: 'here', arch: 'x64', cores: 1 } }), join(dir, 'sock'));
+  await server.listen();
+  try {
+    const c = await connect(join(dir, 'sock'));
+    const s = await c.submitNoted({ requester: 'ada', task: 't', event: 'test', tree: 'T', demands: [demand('suite', items(30), { fixedMs: 60_000, perItemMs: 6_000, cores: 1 })] });
+    assert.equal(s.items, 30);
+    const eta = s.eta as { remainingMs: number; configured: string[] };
+    assert.ok(eta.remainingMs > 200_000 && eta.remainingMs <= 240_000, JSON.stringify(eta));
+    assert.deepEqual(eta.configured, ['suite @x64']);
+    const now = (await c.estimate(s.id)) as { remainingMs: number };
+    assert.ok(now.remainingMs <= eta.remainingMs, JSON.stringify(now));
+    await c.cancel(s.id);
+    assert.equal(await c.estimate(s.id), null, 'an ended request has no estimate');
+    c.close();
+  } finally {
+    await server.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('requests by tree: every request on it, anyone\'s, ended or not, more than ten; `every`: all of a requester\'s ended ones; the selection is kept (CTK-035 item 6)', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'gated-test-'));
+  const server = new Server(new Local({ command: () => ({ argv: ['sleep', '30'] }), host: { name: 'here', arch: 'x64', cores: 1 } }), join(dir, 'sock'));
+  await server.listen();
+  try {
+    const c = await connect(join(dir, 'sock'));
+    const ids: string[] = [];
+    for (let k = 0; k < 12; k++) {
+      const id = await c.submit({ requester: k % 2 ? 'ada' : 'bo', task: `t${k}`, event: 'test', tree: 'T', demands: [demand('f', items(2), { inputs: `i${k}` })], ...(k === 0 ? { selection: { suites: ['f'] } } : {}) });
+      await c.cancel(id);
+      ids.push(id);
+    }
+    const other = await c.submit({ requester: 'ada', task: 'u', event: 'test', tree: 'U', demands: [demand('g', items(2))] });
+    const onT = await c.requests({ tree: 'T' });
+    assert.deepEqual(onT.map(v => v.id), ids);
+    assert.deepEqual(onT[0]!.selection, { suites: ['f'] });
+    assert.ok(!onT.some(v => v.id === other));
+    // a requester's: the active ones and the last ten ended, or every ended one
+    assert.equal((await c.requests({ requester: 'ada' })).length, 1 + 6);
+    assert.equal((await c.requests({ requester: 'bo', every: true })).length, 6);
+    await c.cancel(other);
+    c.close();
+  } finally {
+    await server.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

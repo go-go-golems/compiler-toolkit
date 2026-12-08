@@ -83,6 +83,8 @@ export interface EndFile {
   outside?: string[];
   /** enforcement was asked; the suite declares why it cannot be */
   unenforced?: string;
+  /** the runner failed as a process: the first line of its output that looks like an error (job.ts, CTK-035) */
+  firstError?: string;
 }
 
 /** `gate log` (CTK-033 C1): one job's part of a request's failures, or of a demand asked for by name: the items that did
@@ -117,8 +119,9 @@ export interface DemandRecords {
   deferred?: number;
   /** each item's ctk-records/2 line, from the job that proved or ran it (absent: no outcome) */
   lines: Record<string, unknown>[];
-  /** `dir`: the job's directory on its host, under the host's root (`gated/jobs/<server id>-<job>`, hostd.ts) */
-  jobs: ({ id: string } & Partial<EndFile> & { host?: string; dir?: string; neighbours?: Job['neighbours'] })[];
+  /** `dir`: the job's directory on its host, under the host's root (`gated/jobs/<server id>-<job>`, hostd.ts);
+   * `unreported`: how many of the demand's items it ran to its end without reporting (CTK-035) */
+  jobs: ({ id: string } & Partial<EndFile> & { host?: string; dir?: string; neighbours?: Job['neighbours']; unreported?: number })[];
 }
 
 interface HostRt {
@@ -286,8 +289,9 @@ export class Remote {
         writeFileSync(join(this.o.state, 'lines', `${j.id}.end.json`), JSON.stringify({ ...end, host: name }));
         const asked = this.killAsked.has(j.id);
         const kind: JobEnd['kind'] = end.infra ? 'infra' : end.setup ? 'setup' : end.stopped ? (asked ? 'stopped' : 'lost') : 'done';
-        const error = end.infra ?? end.setup ?? end.error ?? (end.outside?.length ? `read outside its inputs: ${end.outside.slice(0, 5).join(', ')}` : undefined) ?? (end.exit !== 0 && end.exit !== null ? `exit ${end.exit}` : end.signal && !asked ? `killed by ${end.signal}` : undefined);
-        this.endJob(j, { kind, ms: end.ms, ...(error ? { error } : {}) }, end);
+        // how it ended, for the items it left without an outcome (the scheduler's `did not report: …`, CTK-035)
+        const error = end.infra ?? end.setup ?? end.error ?? (end.outside?.length ? `read outside its inputs: ${end.outside.slice(0, 5).join(', ')}` : undefined) ?? (end.exit !== 0 && end.exit !== null ? `exited ${end.exit}` : end.signal && !asked ? `killed by ${end.signal}` : undefined);
+        this.endJob(j, { kind, ms: end.ms, ...(error ? { error } : {}), ...(end.firstError ? { firstError: end.firstError } : {}) }, end);
         this.pump();
         return;
       }
@@ -450,7 +454,7 @@ export class Remote {
     writeFileSync(f, [...seen.values()].map(r => `${JSON.stringify(r)}\n`).join(''));
   }
 
-  private endJob(j: Job, e: { kind: JobEnd['kind']; ms?: number; error?: string }, end?: EndFile): void {
+  private endJob(j: Job, e: { kind: JobEnd['kind']; ms?: number; error?: string; firstError?: string }, end?: EndFile): void {
     const host = j.host ? this.hosts.get(j.host) : undefined;
     const ids = this.cpusOf.get(j.id);
     if (host && ids) host.cores.release(ids);
@@ -464,7 +468,7 @@ export class Remote {
       const out = rec ? OUTCOME[String(rec['outcome'])] : undefined;
       if (out) results[it] = out;
     }
-    this.sched.jobEnded(j.id, { kind: e.kind, results, ...(e.ms !== undefined ? { ms: e.ms } : {}), ...(e.error ? { error: e.error } : {}), ...(this.evidence(j, end) ? {} : { evidence: false }) }, Date.now());
+    this.sched.jobEnded(j.id, { kind: e.kind, results, ...(e.ms !== undefined ? { ms: e.ms } : {}), ...(e.error ? { error: e.error } : {}), ...(e.firstError ? { firstError: e.firstError } : {}), ...(this.evidence(j, end) ? {} : { evidence: false }) }, Date.now());
     if (j.neighbours?.end && host?.load) j.neighbours.end.load = host.load.load;
     this.emit('job', { id: j.id, what: 'ended', kind: e.kind });
   }
@@ -614,10 +618,12 @@ export class Remote {
     return r.demands.map(ds => {
       const jobs = new Set<string>();
       const lines: Record<string, unknown>[] = [];
+      const unreported = new Map<string, number>();
       for (const [item, res] of ds.results) {
         if (!res.job || !this.sched.jobs.has(res.job)) continue;
         // evidence from an earlier job of the same work: the job that proved it
         jobs.add(res.job);
+        if (res.unreported) unreported.set(res.job, (unreported.get(res.job) ?? 0) + 1);
         const rec = this.reload(res.job).get(item);
         if (rec) lines.push(rec);
       }
@@ -633,7 +639,7 @@ export class Remote {
         lines,
         jobs: [...jobs].map(j => {
           const job = this.sched.jobs.get(j);
-          return { id: j, ...(job?.host ? { host: job.host } : {}), dir: `gated/jobs/${this.serverId}-${j}`, ...this.endOf(j), ...(job?.neighbours ? { neighbours: job.neighbours } : {}) };
+          return { id: j, ...(job?.host ? { host: job.host } : {}), dir: `gated/jobs/${this.serverId}-${j}`, ...this.endOf(j), ...(job?.neighbours ? { neighbours: job.neighbours } : {}), ...(unreported.has(j) ? { unreported: unreported.get(j)! } : {}) };
         }),
       };
     });

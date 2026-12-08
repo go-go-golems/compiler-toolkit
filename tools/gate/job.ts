@@ -11,6 +11,9 @@
 //                  job then writes one line for the suite's one item, judged by verdict.ts with its records attached
 //   log            the runner's output;  agent.log  this process's own
 //   status.json    {pid, started}: the executor signals the process group of `pid` to stop the job
+//   stop           {at, signal}: the executor's request to stop it, written before it signals; a stop asked before the
+//                  agent wrote status.json is found here (the agent reads it after writing status.json) or delivered
+//                  by the executor once the pid appears
 //   end.json       how it ended: {exit, signal, timedOut, ms, stopped?, infra?, setup?, enforced?, outside?, unenforced?};
 //                  absent while it runs, or when the agent was killed outright (then reap.ts, run by the next agent
 //                  on the host, cleans up)
@@ -29,14 +32,14 @@
 // resolved them) and prints {items, errors}: each suite's items by its lister (items.ts), after node_modules is ready in
 // the tree. The server lists a request's suites so before it submits.
 
-import { appendFileSync, closeSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, closeSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { haveStrace, outsideReads, readTraces, sparseTree, traceArgv, treeList } from './enforce.ts';
 import { filesOf } from './inputs.ts';
 import type { Resolved } from './inputs.ts';
-import { checkNodeModules, errorLine, provision } from './prepare.ts';
+import { checkNodeModules, errorLine, firstErrorLine, provision } from './prepare.ts';
 import { listItems } from './items.ts';
 import { lockFile } from './lock.ts';
 import { onSpawn, spawnGroup, stopAll, tailOf } from './proc.ts';
@@ -95,6 +98,9 @@ export interface JobEndFile {
   outside?: string[];
   /** enforcement was asked, but the suite declares why it cannot run with only its inputs: it ran in the tree */
   unenforced?: string;
+  /** the runner exited non-zero, was killed, or (run whole) wrote no records: the first line of its output that looks
+   * like an error (prepare.ts firstErrorLine), which says why when it died before reporting (CTK-035) */
+  firstError?: string;
 }
 
 const REPORTER = join(dirname(fileURLToPath(import.meta.url)), 'reporter.ts');
@@ -160,16 +166,20 @@ export async function runJob(dirArg: string): Promise<number> {
   const results = join(dir, 'results.jsonl');
   const inner = join(dir, 'inner.jsonl');
   const t0 = Date.now();
-  writeFileSync(join(dir, 'status.json'), JSON.stringify({ pid: process.pid, started: new Date().toISOString() }));
-  const run = `gated-${j.id}`;
-  const registration = new Registration(root, { run, pid: process.pid, dir, tree, tmp, copy: false, groups: [], started: new Date().toISOString() });
-  onSpawn(pgid => registration.add(pgid));
+  // a stop is a SIGTERM once the pid is known, or the executor's stop file before: the handlers are in place before the
+  // pid is written, and the file is read after it, so a stop asked at any moment is seen (the executor writes its file,
+  // then reads the pid)
   let stopped = false;
   for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const)
     process.on(sig, () => {
       stopped = true;
       stopAll();
     });
+  writeFileSync(join(dir, 'status.json'), JSON.stringify({ pid: process.pid, started: new Date().toISOString() }));
+  if (existsSync(join(dir, 'stop'))) stopped = true;
+  const run = `gated-${j.id}`;
+  const registration = new Registration(root, { run, pid: process.pid, dir, tree, tmp, copy: false, groups: [], started: new Date().toISOString() });
+  onSpawn(pgid => registration.add(pgid));
   const finish = (end: JobEndFile): number => {
     rmSync(work, { recursive: true, force: true });
     rmSync(tmp, { recursive: true, force: true });
@@ -180,6 +190,8 @@ export async function runJob(dirArg: string): Promise<number> {
     return 0;
   };
   const infra = (why: string): number => finish({ exit: null, signal: null, timedOut: false, ms: Date.now() - t0, infra: why });
+  // stopped before it began: nothing to prepare or run
+  if (stopped) return finish({ exit: null, signal: null, timedOut: false, ms: Date.now() - t0, stopped: true });
   mkdirSync(tmp, { recursive: true });
   mkdirSync(work, { recursive: true });
   const say = (m: string) => appendFileSync(log, `${HEADER}${m}\n`);
@@ -247,6 +259,8 @@ export async function runJob(dirArg: string): Promise<number> {
   if (enforced) say(`enforced: ${enforced.files.length} of the tree's ${enforced.all.length} files (its declared inputs), traced`);
   else if (unenforced) say(`not enforced: ${unenforced}`);
   if (stopped) return finish({ exit: null, signal: null, timedOut: false, ms: Date.now() - t0, stopped: true });
+  // where the runner's output starts in the log: its first error line is looked for from there (not in a fetch's)
+  const from = existsSync(log) ? statSync(log).size : 0;
   const e = await spawnGroup(j.cpus ? ['taskset', '-c', j.cpus, ...command] : command, { cwd, env: jenv, log, timeoutMs: j.timeoutMs + 60_000 }).done;
   if (e.error) return infra(e.error);
   let outside: string[] = [];
@@ -279,7 +293,9 @@ export async function runJob(dirArg: string): Promise<number> {
     if (r.exit !== 0 || error) r.tail = tailOf(log, 22).filter(l => !l.startsWith(HEADER));
     appendFileSync(results, coarseLine(j, suite, j.items[0]!, r));
   }
-  return finish({ exit: e.code, signal: e.signal, timedOut: e.timedOut, ms: Date.now() - t0, ...(stopped ? { stopped: true } : {}), ...(error ? { error } : {}), ...how });
+  // a runner that failed as a process (not item by item): the line that says why, for a job that died before it reported
+  const first = !stopped && (e.code !== 0 || e.signal || e.timedOut || error) ? firstErrorLine(log, from) : null;
+  return finish({ exit: e.code, signal: e.signal, timedOut: e.timedOut, ms: Date.now() - t0, ...(stopped ? { stopped: true } : {}), ...(error ? { error } : {}), ...how, ...(first ? { firstError: first } : {}) });
 }
 
 /** `--list`: the items of some suites in a tree, by their listers */

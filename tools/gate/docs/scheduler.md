@@ -124,6 +124,17 @@ p4/spec @x64, 240 items: queued 50 s, rank 2: board:p4 on uu is held by j55
 spec/rt-native @arm64, 240 items: queued 5.0 min, rank 1: bling unreachable
 ```
 
+`forecast(request, now)` says when it is expected to end. The scheduler has no clock,
+so it can run itself forward: on a copy of its live state (the hosts as they are, the active requests and the live
+jobs, fair queueing's tags, the history; not the evidence) it schedules, ends every running job at its estimate with
+every item passing, schedules again, and so on until the request has ended. The order is the real one: ranks, aging,
+fair queueing, reservations and backfilling, headroom, quiet cores and preemption are the same code. A job's estimate
+is its fixed time and its items at the measured rate of its suite on that architecture (`history`), or the configured
+rate when none was measured; a running job past its estimate is given a tenth of it more. The forecast assumes nothing
+new is submitted. `forecastSpec(spec, now)` does the same for a request not yet submitted (with the evidence it would
+take), and the planner runs it on a fresh scheduler of the configuration's hosts for `plan`'s idle estimate. Three
+hundred queued requests forecast in about 0.1 s (`test/scheduler.test.ts`, `CTK_TIMES=1`).
+
 ## The scenarios
 
 `npm run report` writes each one's story, expectations, request table, host use and timeline to `out/SCENARIOS.md`.

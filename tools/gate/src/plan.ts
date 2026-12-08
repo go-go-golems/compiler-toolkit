@@ -37,11 +37,15 @@ import type { Reach } from '../roots.ts';
 import { affected as affectedBy, changeAgainst, matches, reachOf } from '../select.ts';
 import type { Affected } from '../select.ts';
 import { EVENTS } from '../types.ts';
-import type { Event, EventPolicy } from '../types.ts';
+import type { Event, EventPolicy, Take } from '../types.ts';
 import { catalogueOf, MIN } from './catalogue.ts';
 import type { Catalogue, Family } from './catalogue.ts';
+import { hostSpec } from './deploy.ts';
 import { fingerprinter, treeOf } from './inputs.ts';
-import type { Arch, Demand, EventClass, RequestSpec, Strength } from './types.ts';
+import { REUSE } from './policy.ts';
+import { about } from './render.ts';
+import { Scheduler } from './scheduler.ts';
+import type { Arch, Demand, EventClass, ForecastResult, RequestSpec, Strength } from './types.ts';
 
 /** what a change touches: select.ts's reading of the changed files, against which each family's declared inputs are
  * matched (a family is reached when it reads a changed file, its own when that file is in its own workspace) */
@@ -58,6 +62,8 @@ export interface Choice {
   family: Family;
   strength: Strength;
   why: string;
+  /** the event row that took it (`own`: the tests of a workspace the change edits); absent: added with --also */
+  when?: Take['when'];
 }
 
 export interface PartPlan {
@@ -104,6 +110,20 @@ export interface Plan {
   /** integrate: per demand of the first request (by index), the parts whose tree has the same inputs */
   fromParts: Map<number, string[]>;
   notes: string[];
+  /** per request, how long it would take on the configuration's hosts, idle, nothing proven, at the configured times
+   * (idleForecast; planTree fills it, CTK-035) */
+  expected?: ForecastResult[];
+}
+
+/** how long a request would take on the configuration's hosts if they were idle, with nothing proven and the configured
+ * times (CTK-035, design-doc/01 §6.3): a fresh scheduler with the server's hosts (every host when there is no server),
+ * which have the data the request needs, runs it forward. The server's own forecast (the queue, evidence, measured
+ * times) comes with the submission */
+export function idleForecast(config: Pick<Config, 'hosts' | 'server'>, spec: RequestSpec): ForecastResult {
+  const names = config.server ? [...new Set([config.server.host, ...config.server.hosts])] : Object.keys(config.hosts);
+  const data = [...new Set(spec.demands.flatMap(d => d.needs ?? []).filter(n => n.startsWith('data:')))];
+  const hosts = names.flatMap(n => (config.hosts[n] ? [{ ...hostSpec(config.hosts[n]!), data }] : []));
+  return new Scheduler(hosts, REUSE).forecastSpec(spec, 0);
 }
 
 /** the families a full run takes by default: every suite of the full tier on its default engines */
@@ -155,7 +175,7 @@ export function plan(o: PlanOptions): Plan {
       continue;
     }
     const by = joinedBy.get(take);
-    picks.push({ family: f, strength: take.strength, why: by ? `${take.why} (g.join in ${by})` : take.why });
+    picks.push({ family: f, strength: take.strength, why: by ? `${take.why} (g.join in ${by})` : take.why, when: take.when });
   }
   // a type-check is redundant where the workspace's tests run: they type-check first
   const tested = new Set(picks.filter(x => x.family.name.startsWith('test/')).flatMap(x => x.family.workspaces));
@@ -177,6 +197,12 @@ export function plan(o: PlanOptions): Plan {
     else selected.push({ family: f, strength: 'required', why: 'asked for with --also' });
   }
   if (also.length && everything(selected)) throw new Error(`policy: ${o.event} with --also selects every suite, which only pr and above may: ask for fewer, or send pr`);
+  // what --suites removed of the event's `own` rows, the tests of the workspaces the change edits: named, so that
+  // narrowing to one suite never silently drops them (CTK-035). A warning: the plan stays as asked
+  if (only.length) {
+    const left = [...new Set(chosen.filter(x => x.when === 'own' && !selected.some(y => y.family === x.family)).map(x => x.family.suite?.name ?? x.family.name))].sort();
+    if (left.length) notes.push(`--suites leaves out ${left.slice(0, 6).join(', ')}${left.length > 6 ? `, and ${left.length - 6} more` : ''}: the tests of what you changed; add them, or use --also`);
+  }
   for (const n of named) if (cat.ofSuite(n) && !selected.some(x => x.family.suite?.name === n)) notes.push(`${n}: named in --suites, but ${o.event} does not take it for this change (the event table)`);
   const requester = o.requester ?? 'agent';
   const task = o.task ?? o.event;
@@ -284,7 +310,7 @@ export function planTree(o: TreePlanOptions): Plan & { base: string } {
   const inputs = git ? fingerprinter(cat, tree, fp) : (f: Family) => `no-git:${f.inputs.suite}?`;
   const parts: PartPlan[] = (o.parts ?? []).map(r => ({ name: r, inputs: fingerprinter(cat, treeOf(repo, r), fp), campaigned: (o.campaigned ?? []).includes(r) }));
   for (const r of o.campaigned ?? []) if (!(o.parts ?? []).includes(r)) throw new Error(`--campaigned ${r} is not one of --parts`);
-  return {
+  const pl = {
     ...plan({
       event: o.event,
       change: changeOf(cat, ch.files, ch.roots),
@@ -302,6 +328,7 @@ export function planTree(o: TreePlanOptions): Plan & { base: string } {
     }),
     base,
   };
+  return { ...pl, expected: pl.requests.map(r => idleForecast(o.config, r)) };
 }
 
 // ------------------------------------------------------------------ text
@@ -319,7 +346,10 @@ export function render(pl: Plan & { base?: string }, table: Partial<Record<Event
   for (const [i, r] of pl.requests.entries()) {
     const items = r.demands.reduce((n, d) => n + d.items.length, 0);
     const work = r.demands.reduce((n, d) => n + d.cores * (d.fixedMs + d.perItemMs * d.items.length), 0);
-    out.push(`  request ${i + 1}: ${r.event} ${r.task}: ${r.demands.length} demands, ${items} items, about ${(work / MIN).toFixed(0)} core-minutes${r.budgetMs ? `; recommended work within ${minutes(r.budgetMs)}` : ''}`);
+    // how long, on idle hosts at the configured times (CTK-035)
+    const f = pl.expected?.[i];
+    const expected = !f ? '' : 'blocked' in f ? `; no estimate: ${f.blocked}` : `; expected ${about(f.remainingMs)} on idle hosts (configured times)`;
+    out.push(`  request ${i + 1}: ${r.event} ${r.task}: ${r.demands.length} demands, ${items} items, about ${(work / MIN).toFixed(0)} core-minutes${expected}${r.budgetMs ? `; recommended work within ${minutes(r.budgetMs)}` : ''}`);
     let why: string | undefined;
     for (const [j, d] of r.demands.entries()) {
       // the event row's reason, once for the demands it chose

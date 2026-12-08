@@ -866,3 +866,87 @@ default is one PR per ticket, opened when the ticket is finished").
 ### Code review instructions
 - `apps/js/src/rtq/heap.ts` (Tagging), `apps/js/src/rtq/lib.ts` (the tag helpers), `ttmp/2026/12/08/CTK-038--apps-js-a-javascript-engine-in-v8-s-shape-on-the-toolkit-the-ctk-js-handoff-milestone-1-spike-tjs-rtq/scripts/04-tagged-width.ts`.
 - `node --conditions=ctk-source ttmp/2026/12/08/CTK-038--apps-js-a-javascript-engine-in-v8-s-shape-on-the-toolkit-the-ctk-js-handoff-milestone-1-spike-tjs-rtq/scripts/04-tagged-width.ts --n 200000 --repeats 3` checks the counts anywhere.
+
+## Step 12: rtq phase 1, the Number library's breadth, checked against the host on three engines
+
+The library gained the rest of phase 1: Smi subtraction, multiplication, division and remainder with their exits,
+Float64ToNumber, ToInt32, comparisons and Oddballs. The rtq document's harness exists now as `test/rtq-harness.ts`. It
+runs every builtin on mid's interpreter, as WebAssembly and as native code through apps/wasm's host, on a grid and on
+seeded random values. The first run was clean, so three faults were planted on purpose to show that each one fails
+every engine.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 2.
+**Assistant interpretation:** Phase B step 2 of the handoff: the rtq document's §10 phase 1 tasks.
+**Inferred user intent:** Same as Step 2.
+**Commit (code):** 698bc63 — "apps/js rtq phase 1: the Number library's breadth, tested against the host on three engines"
+
+### What I did
+- `src/rtq/lib.ts`: `trySmiSub`, `trySmiMul` (an i64 product, the Smi range test, the -0 exit), `smiDiv` (zero, -0,
+  not-a-Smi exits; the smallest Smi divided by -1 goes to not-a-Smi before `i32.div_s` could trap), `smiMod` (zero and
+  -0 exits), `float64ToNumber`, `float64ToInt32` (exact modulo 2³² in doubles), `numberToInt32`, `oddball`,
+  `booleanFrom`, `compareTagged`, `initHeap`; a field at offset 0 (the map) is addressed as pointer - 1 with offset 0,
+  since a memory offset cannot be negative.
+- `src/rtq/heap.ts`: the Oddball map and the four Oddballs at fixed addresses (to_number at the HeapNumber value's
+  offset, so a ToNumber of either reads the same place); `fixedObjects(tagging)`, one table written both by
+  `HeapView.init` and by the runtime's `InitHeap`; `HeapView.oddball`, `HeapView.value`.
+- `src/rtq/number.ts`: NumberSubtract, NumberMultiply, NumberDivide, SmiModulus, the five comparisons, NumberToInt32,
+  Float64ToNumber, InitHeap. The binary ones share NumberAdd's typeswitch (`defineNumberBinary`), whose Smi fallback
+  label is made only if the Smi path uses it.
+- `test/rtq-harness.ts`: probes, `checkAgainstHost`, the three engines, `GRID` (36 values), `randomValues(seed)`,
+  `operandLists` (every integral operand also boxed). `test/rtq-builtins.test.ts`: 8 tests.
+
+### Why
+- **Probes**: the engines take values differently (mid's interpreter: f64 as bits, i64 as BigInt; the native host:
+  hex bit patterns) and none can receive a HeapNumber built outside it. A probe builds the operands inside the module,
+  from doubles, and returns machine values only, so one list of calls serves all three engines.
+- **Every integral operand also boxed**: V8's float paths make HeapNumbers holding integers (`0.5 + 0.5`), and the
+  Smi fast paths must not be the only ones tested on integers.
+- **The allocation pointer as a result** (the document's third check, heap consistency): it counts exactly what the
+  probe and the builtin allocated, on every engine, the native one included.
+- **SmiModulus only**: the remainder of doubles needs fmod, which is not a mid op; it belongs with the rest of the
+  Number runtime in phase 4.
+
+### What worked
+- First full run: every value check passed on the three engines and both taggings; only the planned count assertion
+  failed (`AssertionError [ERR_ASSERTION]: 26477 checks` and `31803 checks`, against a guessed `> 40_000`). It became
+  a per-spec "checked something" assertion.
+- Planted faults, each run alone:
+  - `f64.add` for `f64.sub` in NumberSubtract: `interpreter, i32 tagging: NumberSubtract(0, 1 (boxed)): heapNumber 1,
+    want -1`, the same on WebAssembly and native, both taggings (`ℹ fail 6`).
+  - trySmiMul without its -0 exit: `NumberMultiply(0, -1): smi 0, want 0` on all six (the message printed -0 as 0;
+    fixed to print `-0`).
+  - one HeapNumber too many in NumberMultiply's float path: `NumberMultiply(0, 0 (boxed)): allocated 48 bytes, want
+    2 HeapNumbers`.
+- `npm test`: node 24.18.0 `ℹ pass 118 / ℹ skipped 24` in each mode; node 22.23.5 `# pass 142` in each mode.
+- `npm run gate -- test --base 7f56903` (r1657): `PASS … 16 items, 3 run`; `test/apps/js @x64 uu checks-off 118 (24
+  skipped), checks-on 118` and the same `@arm64 bling`; the 13 typechecks and `test/tools/gate 211`.
+
+### What didn't work
+- Nothing beyond the count assertion above.
+
+### What I learned
+- A clean first run of a new harness proves little; the planted faults are what showed that the value, the
+  representation and the allocation checks each have teeth.
+- With the i64 tagging every int32 is a Smi, so `float64ToNumber` needs no range test there; with i32 it needs one.
+
+### What was tricky to build
+- `float64ToInt32`: the truncated value modulo 2³² computed in doubles (`t - floor(t / 2³²) * 2³²`), each step exact
+  because 2³² is a power of two and every intermediate is an integer below 2⁵³ or a power-of-two multiple; the result,
+  in [0, 2³²), goes through `i64.trunc_sat_f64_s` and `i32.wrap_i64`.
+- trySmiMul's -0: the product is 0 and one operand negative (`(x | y) < 0`), which a Smi cannot hold.
+
+### What warrants a second pair of eyes
+- `compareTagged` compares tagged words as signed integers; it is right for two Smis (the tag shift keeps order) and
+  for identity, and wrong for anything else, which only the callers' typeswitch rules out.
+- The probes allocate the boxed operands themselves; a builtin that returned an operand's HeapNumber instead of a new
+  one would be counted as one allocation short.
+
+### What should be done in the future
+- rtq phase 2: the compiler (ast, syntax, types, check, externs, lower), `runtime/number.rtq`, the differential test
+  against number.ts, ten error-message tests, `rtq check` and `rtq mid`.
+
+### Code review instructions
+- `apps/js/src/rtq/lib.ts` (the Smi section and "numbers from machine values"), `apps/js/test/rtq-harness.ts`.
+- `node --conditions=ctk-source --test apps/js/test/rtq-builtins.test.ts`; `CTK_JS_RTQ_SEED=n` changes the random
+  values.

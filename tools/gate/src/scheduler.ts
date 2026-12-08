@@ -15,7 +15,8 @@
 // that cannot start reserves its start, and later jobs run only where they do not delay it.
 
 import { policy as makePolicy } from './policy.ts';
-import type { Action, Arch, Demand, Failure, HostSpec, ItemOutcome, ItemResult, Job, JobEnd, LedgerLine, LogLine, Neighbours, Policy, Proof, RequestSpec, RequestView, Unreported } from './types.ts';
+import { etaText } from './render.ts';
+import type { Action, Arch, Demand, Failure, ForecastResult, HostSpec, ItemOutcome, ItemResult, Job, JobEnd, LedgerLine, LogLine, Neighbours, Policy, Proof, RequestSpec, RequestView, Unreported } from './types.ts';
 
 /** the exclusive resource of a timed run (design §6.4): while a job holds it, the host's other work is capped */
 export const TIMING = 'timing';
@@ -1224,10 +1225,134 @@ export class Scheduler {
         else if (!this.depsReady(j)) lines.push(`${what}${whose}: after ${j.after.map(a => this.jobs.get(a)!.family).join(', ')}`);
         else lines.push(`${what}${whose}: queued ${seconds(now - j.queuedAt)}, rank ${this.rankOf(j, now)}${j.blocked ? `: ${j.blocked}` : ''}`);
       }
+    // when it is expected to end (CTK-035)
+    const f = this.forecast(id, now);
+    if (f) lines.push('blocked' in f ? etaText(f) : `expected to end in ${etaText(f)}, if nothing more urgent arrives`);
     // nothing to explain: say so, and name the command that waits (CTK-033 C7)
     const waiting = [...seen].some(jid => !['running', 'stopping'].includes(this.jobs.get(jid)!.state));
     if (!waiting) lines.push(`nothing blocked: ${seen.size ? 'its jobs are running' : 'its last results are being recorded'}; npm run gate -- wait ${id}`);
     return lines;
+  }
+
+  // ---------------------------------------------------------------- forecasts (CTK-035, design-doc/01 §6.3)
+
+  /** when an active request is expected to end: this scheduler run forward on a copy of its live state (fork), so the
+   * ranks, fair queueing, the hosts' capacity and the packer (reservations, backfilling, headroom, quiet cores,
+   * preemption) decide the order, as they will. Every job takes its estimate (its history, else its configuration),
+   * every item passes, nothing new is submitted. null: no such active request */
+  forecast(id: string, now: number): ForecastResult | null {
+    const r = this.requests.get(id);
+    if (!r || r.state !== 'active') return null;
+    return this.fork().runTo(id, now);
+  }
+
+  /** when a request not yet submitted would end if it were submitted now (items already proven take no time; a request
+   * it would supersede ends) */
+  forecastSpec(spec: RequestSpec, now: number): ForecastResult {
+    const s = this.fork(spec);
+    return s.runTo(s.submit(spec, now), now);
+  }
+
+  /** a copy of what a forecast changes: the hosts, the active requests and those the live jobs name, the live jobs and
+   * the jobs they run after, fair queueing's tags, the history; of the evidence, only what `spec` would read. Nothing it
+   * shares is written to (the demands' specs, the jobs' items arrays are replaced, never mutated) */
+  private fork(spec?: RequestSpec): Scheduler {
+    const s = new Scheduler([], this.policy);
+    const live = [...this.jobs.values()].filter(j => j.state === 'queued' || j.state === 'running' || j.state === 'stopping');
+    const reqs = new Set<string>();
+    for (const r of this.requests.values()) if (r.state === 'active') reqs.add(r.id);
+    for (const j of live) {
+      reqs.add(j.createdFor);
+      for (const d of j.dependents) reqs.add(d.request);
+    }
+    const jobs = new Set(live.map(j => j.id));
+    for (const j of live) for (const a of j.after) jobs.add(a);
+    for (const [name, h] of this.hosts) s.hosts.set(name, { ...h, running: [...h.running], held: { ...h.held }, slotHolders: [...h.slotHolders] });
+    for (const id of reqs) {
+      const r = this.requests.get(id);
+      if (!r) continue;
+      s.requests.set(id, {
+        ...r,
+        ...(r.supersedes ? { supersedes: [...r.supersedes] } : {}),
+        demands: r.demands.map(ds => ({ ...ds, results: new Map(ds.results), awaiting: new Map(ds.awaiting), deferred: [...ds.deferred], ...(ds.audits ? { audits: new Map(ds.audits) } : {}) })),
+      });
+    }
+    for (const id of jobs) {
+      const j = this.jobs.get(id);
+      if (j) s.jobs.set(id, { ...j, dependents: j.dependents.map(d => ({ ...d })), after: [...j.after], avoid: [...j.avoid], ...(j.neighbours ? { neighbours: { ...j.neighbours } } : {}) });
+    }
+    s.history = new Map(this.history);
+    s.vtime = this.vtime;
+    s.finishTag = new Map(this.finishTag);
+    s.lastUrgent = new Map(this.lastUrgent);
+    s.seq = this.seq;
+    if (spec)
+      for (const d of spec.demands) {
+        const key = this.keyOf(d, spec.tree);
+        const proven = this.evidence.get(key);
+        if (proven) s.evidence.set(key, new Map(proven));
+      }
+    return s;
+  }
+
+  /** run this fork forward from `now` until request `id` ends */
+  private runTo(id: string, now: number): ForecastResult {
+    const r = this.requests.get(id)!;
+    // what its times come from: its demands with work left, measured or configured
+    let measured = 0;
+    const configured: string[] = [];
+    for (const ds of r.demands) {
+      if (!ds.awaiting.size) continue;
+      if (this.history.has(`${ds.spec.family}|${ds.spec.variant}|${ds.spec.arch}`)) measured++;
+      else configured.push(`${ds.spec.family}${ds.spec.variant ? ` ${ds.spec.variant}` : ''} @${ds.spec.arch}`);
+    }
+    // a running job ends at its estimate; one already past it, a tenth of its estimate from now (at least 10 s)
+    const waitsFor = new Set(r.demands.flatMap(ds => [...ds.awaiting.values()]));
+    let overrun = false;
+    const due = new Map<string, number>();
+    for (const j of this.jobs.values()) {
+      if (j.state !== 'running' && j.state !== 'stopping') continue;
+      const at = j.startedAt! + this.estimate(j);
+      if (j.state === 'stopping') due.set(j.id, now);
+      else if (at > now) due.set(j.id, at);
+      else {
+        due.set(j.id, now + Math.max(10_000, 0.1 * this.estimate(j)));
+        if (waitsFor.has(j.id)) overrun = true;
+      }
+    }
+    /** a job ends: a running one with all its items passed, one being stopped with the share its run time covers */
+    const end = (j: Job, t: number): void => {
+      due.delete(j.id);
+      if (j.state === 'running') this.jobEnded(j.id, { kind: 'done', results: Object.fromEntries(j.items.map(it => [it, 'pass' as const])), ms: this.estimate(j) }, t);
+      else {
+        const share = Math.min(1, Math.max(0, (t - j.startedAt!) / Math.max(1, this.estimate(j))));
+        this.jobEnded(j.id, { kind: 'stopped', results: Object.fromEntries(j.items.slice(0, Math.floor(j.items.length * share)).map(it => [it, 'pass' as const])) }, t);
+      }
+    };
+    const blocked = (): ForecastResult => {
+      const j = r.demands.flatMap(ds => [...ds.awaiting.values()]).map(x => this.jobs.get(x)!).find(x => x.state === 'queued');
+      return { blocked: j ? `${j.family}${j.variant ? ` ${j.variant}` : ''} @${j.arch}: ${j.blocked ?? 'it cannot start'}` : 'its jobs cannot start' };
+    };
+    let t = now;
+    let idle = 0;
+    for (let step = 0; step < 20_000 && r.state === 'active'; step++) {
+      // what the scheduler starts and stops now; what it stops (preemption, a timeout) ends at once
+      for (const a of this.schedule(t)) if (a.type === 'kill' && this.jobs.get(a.job)?.state === 'stopping') end(this.jobs.get(a.job)!, t);
+      if (r.state !== 'active') break;
+      const running = [...this.jobs.values()].filter(j => j.state === 'running' || j.state === 'stopping');
+      for (const j of running) if (!due.has(j.id)) due.set(j.id, j.startedAt! + this.estimate(j));
+      let next = Number.POSITIVE_INFINITY;
+      for (const j of running) next = Math.min(next, due.get(j.id)!);
+      const wake = this.nextWake(t);
+      if (wake !== null) next = Math.min(next, wake);
+      // nothing runs and nothing starts: the clock alone (aging, a drained host's return) may help, a few times
+      idle = running.length ? 0 : idle + 1;
+      if (!Number.isFinite(next) || idle > 50 || next - now > 7 * 86_400_000) return blocked();
+      t = Math.max(t, next);
+      for (const j of running) if (due.get(j.id)! <= t && (j.state === 'running' || j.state === 'stopping')) end(j, t);
+    }
+    if (r.state === 'active') return blocked();
+    return { remainingMs: Math.max(0, r.finishedAt! - now), measured, configured, overrun };
   }
 
   /** forget requests that ended, and jobs that ended and nobody refers to, more than keepMs ago; and evidence older

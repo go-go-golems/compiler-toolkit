@@ -91,10 +91,17 @@ $ npm run -s gate -- plan test --changed packages/mid/test/opt.test.ts
 config: .gate.d/ 01-hosts.ts, 02-data.ts, …, 90-events.ts
 plan test on tree 77a9965f1112 against origin/main: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, and for a compiler change spec native and the bench checksums
   changed: packages/mid
-  request 1: test worktree: 1 demands, 1 items, about 1 core-minutes
+  request 1: test worktree: 1 demands, 1 items, about 1 core-minutes; expected under a minute on idle hosts (configured times)
     why: the tests of the workspaces it changed, checks off and on
-    required    test/packages/mid                       x64        1 item       18 s on 2  f184858c6232cbf0?
+    required    test/packages/mid                       x64        1 item       18 s on 2  7cd65909f201d3f8?
 ```
+
+Each request's line ends with how long it would take: `expected about 7 min on idle hosts (configured times)`. That
+is the gate's scheduler run forward on the configuration's server hosts (every host without a server), idle, with
+nothing proven and every demand at its configured time (`minutes`); an unlisted suite counts as one item that takes
+its whole time. The server's estimate, which counts the queue, the evidence and the measured times, comes with the
+submission (below). Times are rounded and said as estimates: `under a minute`, `about 4 min` (to the minute up to ten),
+`about 25 min` (to five minutes), `about 1 h 15 min` (to a quarter hour).
 
 A `why:` line gives the event row's reason (its `why`) for the demands under it; `--json` has it as each demand's
 `why`. Each demand line gives its strength, its suite (or family and variant), the architecture, the items known before
@@ -145,8 +152,26 @@ server, waits for them, and judges each by the suites it submitted (this worktre
 | `--json FILE` | a path | also write the views, verdicts and ledgers as JSON |
 
 What it prints, in order: the requests and their demands; notes (`fingerprints with the toolchains of x64, arm64 (from
-the server's executors)`, campaigns without a runner); the upload; `submitted rN`; a progress line each minute; then
-one verdict line per request, one line per demand, and for `pr`, `integrate` or a failure the ledger.
+the server's executors)`, campaigns without a runner); the upload; `submitted rN` with its items once listed and when
+it is expected to end; a progress line each minute with the time it is expected to take still; then one verdict line
+per request, one line per demand, and for `pr`, `integrate` or a failure the ledger.
+
+The estimates are the server's: its scheduler run forward on a copy of its state (the queue as it is, ranks, fair
+queueing, the hosts' capacity, the packer), every job taking its measured time per item (the scheduler's history of
+its suite on that architecture) or, never measured, its configured time, every item passing and nothing new
+submitted. What they come from follows in parentheses (the form `test/cli.test.ts` checks; `--here` in the toy
+repository printed the second):
+
+```
+submitted r1150: test ctk-032/f: 787 items, expected about 4 min (measured times)
+submitted r1: test work: 6 items, expected under a minute (configured times: no run of these suites measured yet)
+[2:00] r1150: 444 of 787 items have an outcome; about 2 min more (measured times)
+```
+
+`(measured, and configured for 2 of 9 demands not measured yet)` when some are new; `; some of its jobs have run past
+their estimates` when it waits for such a job (one is then assumed to need a tenth of its estimate more); `no estimate:
+x @arm64: bling unreachable` when its jobs can start nowhere. A server from before CTK-035 gives no estimate and the
+lines are as before.
 
 The final gate of PR #28, recorded in CTK-029's diary (`log/06`, Step 8):
 
@@ -316,7 +341,9 @@ every minute)`.
   spec/native @arm64, 163 items: queued 63 s, rank 3: bling unreachable
   ```
 
-  (CTK-029 `log/03`, Step 4, after bling's executor was stopped.)
+  (CTK-029 `log/03`, Step 4, after bling's executor was stopped.) Then, for an active request, when it is expected to
+  end, as the submission estimates it: `expected to end in about 3 min (measured times), if nothing more urgent
+  arrives`, or `no estimate: spec/native @arm64: bling unreachable`.
 - **`ledger ID…`** prints the required items by outcome, then up to 50 lines of what did not pass, root causes first:
   failures (`fail`, `flaky` one line per item; `timeout`), then each job that did not report (below), then what could
   not run for another reason (`error`), then the consequences (`not-run`: work that runs after a job that did not

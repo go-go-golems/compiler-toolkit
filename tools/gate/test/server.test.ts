@@ -148,3 +148,25 @@ test('job: a job id stands for the request that has its outcomes, the asker\'s o
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('a submission\'s answer carries its items and when it is expected to end; estimate answers for an active request (CTK-035 item 5)', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'gated-test-'));
+  const server = new Server(new Local({ command: () => ({ argv: [process.execPath, WORKER, '20'] }), host: { name: 'here', arch: 'x64', cores: 1 } }), join(dir, 'sock'));
+  await server.listen();
+  try {
+    const c = await connect(join(dir, 'sock'));
+    const s = await c.submitNoted({ requester: 'ada', task: 't', event: 'test', tree: 'T', demands: [demand('suite', items(30), { fixedMs: 60_000, perItemMs: 6_000, cores: 1 })] });
+    assert.equal(s.items, 30);
+    const eta = s.eta as { remainingMs: number; configured: string[] };
+    assert.ok(eta.remainingMs > 200_000 && eta.remainingMs <= 240_000, JSON.stringify(eta));
+    assert.deepEqual(eta.configured, ['suite @x64']);
+    const now = (await c.estimate(s.id)) as { remainingMs: number };
+    assert.ok(now.remainingMs <= eta.remainingMs, JSON.stringify(now));
+    await c.cancel(s.id);
+    assert.equal(await c.estimate(s.id), null, 'an ended request has no estimate');
+    c.close();
+  } finally {
+    await server.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

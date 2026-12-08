@@ -69,7 +69,12 @@ export async function startHere(config: Config, repo: string, tree: string, o: {
   for (let i = 0; i < 200 && !remote.toolchains()[host.arch]; i++) await new Promise(r => setTimeout(r, 50));
   const client: Client = {
     submit: async spec => (await remote.submit(spec)).id,
-    submitNoted: spec => remote.submit(spec),
+    submitNoted: async spec => {
+      const r = await remote.submit(spec);
+      const eta = remote.sched.forecast(r.id, Date.now());
+      return { ...r, items: remote.sched.view(r.id).items.total, ...(eta ? { eta } : {}) };
+    },
+    estimate: async id => remote.sched.forecast(id, Date.now()),
     ledger: async id => remote.sched.ledger(id),
     records: async id => remote.records(id),
     log: (id, o) => remote.logOf(id, o),

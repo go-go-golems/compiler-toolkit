@@ -28,7 +28,11 @@
 //   {"re":13,"op":"job","id":"j7","by":{…}}       -> {"re":13,"request":"r3","requests":["r3","r5"]}  the requests that
 //                                                    have the job's outcomes; `request`: the caller's own first, else the
 //                                                    one it was made for (`gate log jN`, CTK-035)
+//   {"re":14,"op":"estimate","id":"r7"}            -> {"re":14,"eta":{…}|null}  when it is expected to end
+//                                                    (Scheduler.forecast, CTK-035); null: it is not active
 //
+// A submission's answer carries its items once listed and its forecast: {"re":1,"id":"r7","notes":[…],"items":787,
+// "eta":{…}} (CTK-035).
 // A submitted request records the server's gate code (RequestSpec.serverCode), whatever the client sent.
 //
 // A host's executor dials in on the same socket: its first line is {"op":"host","name":"bling"}; from then on the
@@ -49,7 +53,7 @@ import type { Dashboard, DashMeta, DashSource } from './dash.ts';
 import type { Link } from './remote.ts';
 import type { Scheduler } from './scheduler.ts';
 import { listRequests } from './render.ts';
-import type { RequestFilter, RequestSpec, RequestView } from './types.ts';
+import type { ForecastResult, RequestFilter, RequestSpec, RequestView } from './types.ts';
 
 interface Message {
   re?: number;
@@ -143,6 +147,19 @@ export class Server {
     return { request: mine ?? requests[0]!, requests };
   }
 
+  /** a request just submitted: its items (listed by now) and when it is expected to end; a forecast that fails costs
+   * the submission nothing */
+  private expected(id: string): { items?: number; eta?: ForecastResult } {
+    try {
+      const sched = this.local.sched;
+      const eta = sched.forecast(id, Date.now());
+      return { items: sched.view(id).items.total, ...(eta ? { eta } : {}) };
+    } catch (e) {
+      this.log(`${id}: no forecast: ${(e as Error).message}`);
+      return {};
+    }
+  }
+
   private serve(socket: Socket): void {
     this.sockets.add(socket);
     socket.on('close', () => this.sockets.delete(socket));
@@ -173,7 +190,7 @@ export class Server {
         } else if (m.op === 'submit') {
           const { serverCode: _, ...spec } = m.spec!;
           Promise.resolve(this.local.submit(this.code ? { ...spec, serverCode: this.code } : spec)).then(
-            r => say({ re, id: r.id, notes: 'notes' in r ? (r.notes ?? []) : [] }),
+            r => say({ re, id: r.id, notes: 'notes' in r ? (r.notes ?? []) : [], ...this.expected(r.id) }),
             e => say({ re, error: (e as Error).message }),
           );
         } else if (m.op === 'wait') this.local.report(m.id!).then(view => say({ re, view }), e => say({ re, error: (e as Error).message }));
@@ -184,6 +201,10 @@ export class Server {
         else if (m.op === 'toolchains') say({ re, toolchains: this.local.toolchains ? this.local.toolchains() : {} });
         else if (m.op === 'code') say({ re, code: this.code });
         else if (m.op === 'job') say({ re, ...this.jobRequest(m.id!, m.by) });
+        else if (m.op === 'estimate') {
+          sched.view(m.id!); // throws `no request rN`
+          say({ re, eta: sched.forecast(m.id!, Date.now()) });
+        }
         else if (m.op === 'records') say({ re, records: this.local.records ? this.local.records(m.id!) : null });
         else if (m.op === 'log') {
           if (!this.local.logOf) say({ re, error: 'this server reads no job logs (a local scheduler: its jobs log on this machine)' });

@@ -121,3 +121,22 @@ test('status and wait show a superseded request as SUPERSEDED by its successor, 
   // a done request is still PASS or FAIL by its suites
   assert.match(statusLines({ ...v, state: 'done', verdict: 'fail', supersededBy: undefined }, { ok: true, demands: [] })[0]!, /^PASS after/);
 });
+
+test('estimates in words: rounded, "about", and what they come from; the submission and wait\'s progress lines (CTK-035 item 5)', async () => {
+  const { about, etaText } = await import('../src/render.ts');
+  const { progressLine, submittedLine } = await import('../src/cli.ts');
+  assert.deepEqual([20_000, 60_000, 89_000, 4.4 * 60_000, 9.6 * 60_000, 12 * 60_000, 23 * 60_000, 57 * 60_000, 64 * 60_000, 80 * 60_000, 150 * 60_000].map(about), [
+    'under a minute', 'about 1 min', 'about 1 min', 'about 4 min', 'about 10 min', 'about 10 min', 'about 25 min', 'about 55 min', 'about 1 h', 'about 1 h 15 min', 'about 2 h 30 min',
+  ]);
+  const measured = { remainingMs: 4 * 60_000, measured: 9, configured: [], overrun: false };
+  assert.equal(etaText(measured), 'about 4 min (measured times)');
+  assert.equal(etaText({ ...measured, measured: 0, configured: ['spec/eh @x64'] }), 'about 4 min (configured times: no run of these suites measured yet)');
+  assert.equal(etaText({ ...measured, measured: 7, configured: ['a @x64', 'b @arm64'] }), 'about 4 min (measured, and configured for 2 of 9 demands not measured yet)');
+  assert.equal(etaText({ ...measured, overrun: true }, ' more'), 'about 4 min more (measured times; some of its jobs have run past their estimates)');
+  assert.equal(etaText({ blocked: 'x @arm64: bling unreachable' }), 'no estimate: x @arm64: bling unreachable');
+  assert.equal(submittedLine('r1150', { event: 'test', task: 'ctk-032/f' }, { items: 787, eta: measured }), 'submitted r1150: test ctk-032/f: 787 items, expected about 4 min (measured times)');
+  assert.equal(submittedLine('r1150', { event: 'test', task: 'ctk-032/f' }, {}), 'submitted r1150: test ctk-032/f', 'a server from before says neither');
+  const v: RequestView = { id: 'r1150', requester: 'f', task: 't', event: 'test', tree: 'T', state: 'active', verdict: null, submittedAt: 0, firstStartAt: 0, finishedAt: null, items: { total: 787, cached: 0, shared: 0, run: 444, pending: 343, deferred: 0 }, savedMs: 0, failures: [] };
+  assert.equal(progressLine(120_000, v, { ...measured, remainingMs: 2 * 60_000 }), '[2:00] r1150: 444 of 787 items have an outcome; about 2 min more (measured times)');
+  assert.equal(progressLine(120_000, v, null), '[2:00] r1150: 444 of 787 items have an outcome');
+});

@@ -327,3 +327,16 @@ test('--suites names the tests of what the change edits that it leaves out (the 
   assert.deepEqual(quiet({}), []);
   assert.deepEqual(quiet({ suites: ['spec/native', 'test/apps/wasm'] }), ['--suites leaves out test/packages/mid: the tests of what you changed; add them, or use --also']);
 });
+
+test('plan: each request says how long it would take on idle hosts, at the configured times (CTK-035 item 5)', async () => {
+  const { idleForecast } = await import('../src/plan.ts');
+  const pl = planFor('test', changeFor(['apps/wasm/src/spec/main.ts']));
+  const f = idleForecast(CONFIG, pl.requests[0]!);
+  assert.ok(!('blocked' in f), JSON.stringify(f));
+  // every demand's configured time, packed on uu and bling: more than the longest demand, less than all of them in a row
+  const ests = pl.requests[0]!.demands.map(d => d.fixedMs + d.perItemMs * d.items.length);
+  assert.ok(f.remainingMs >= Math.max(...ests) && f.remainingMs < ests.reduce((a, b) => a + b, 0), `${f.remainingMs} of ${ests.join(', ')}`);
+  assert.equal(f.configured.length, pl.requests[0]!.demands.length);
+  const text = render({ ...pl, expected: [f] }, POLICY).find(l => l.startsWith('  request 1:'))!;
+  assert.match(text, /, about \d+ core-minutes; expected (about \d+ min|under a minute) on idle hosts \(configured times\)$/);
+});

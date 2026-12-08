@@ -57,9 +57,9 @@ import { planTree } from './plan.ts';
 import type { TreePlanOptions } from './plan.ts';
 import type { DemandRecords, LogPart } from './remote.ts';
 import { codeCheck, gateCode, isGateCode } from './code.ts';
-import { notRun, render, sourceLine } from './render.ts';
+import { etaText, notRun, render, sourceLine } from './render.ts';
 import type { Allowed } from './render.ts';
-import type { Arch, LedgerLine, RequestSource, RequestSpec, RequestView } from './types.ts';
+import type { Arch, ForecastResult, LedgerLine, RequestSource, RequestSpec, RequestView } from './types.ts';
 import { judgeRequest, renderVerdict, unreportedText } from './verdict.ts';
 import type { DemandVerdict } from './verdict.ts';
 
@@ -377,7 +377,7 @@ async function submitPlanned(
   for (const r of requests) {
     const s = await c.submitNoted(r);
     ids.push(s.id);
-    log(`submitted ${s.id}: ${r.event} ${r.task}${s.notes.length ? `\n  ${s.notes.join('\n  ')}` : ''}`);
+    log(`${submittedLine(s.id, r, s)}${s.notes.length ? `\n  ${s.notes.join('\n  ')}` : ''}`);
   }
   if (detach) {
     process.stdout.write(`${ids.join(' ')}\n`);
@@ -429,8 +429,13 @@ const rootsOf = (config: Pick<Config, 'hosts'>): Record<string, string> => Objec
 export async function waitFor(c: Client, ids: string[], config: Pick<Config, 'suites' | 'root' | 'hosts'>, o: { json?: string | undefined; asConfigured?: boolean } = {}): Promise<number> {
   const t0 = Date.now();
   const tick = setInterval(() => {
-    void Promise.all(ids.map(id => c.status(id).catch(() => null))).then(vs => {
-      for (const v of vs) if (v && v.state === 'active') log(`[${clock(Date.now() - t0)}] ${v.id}: ${v.items.total - v.items.pending} of ${v.items.total} items have an outcome`);
+    void Promise.all(
+      ids.map(async id => {
+        const v = await c.status(id).catch(() => null);
+        return v && v.state === 'active' ? { v, eta: await c.estimate(id).catch(() => null) } : null;
+      }),
+    ).then(xs => {
+      for (const x of xs) if (x) log(progressLine(Date.now() - t0, x.v, x.eta));
     });
   }, 60_000);
   let views: RequestView[];
@@ -453,6 +458,18 @@ export async function waitFor(c: Client, ids: string[], config: Pick<Config, 'su
   }
   if (o.json) writeFileSync(o.json, `${JSON.stringify(dump, null, 1)}\n`);
   return ok ? 0 : 1;
+}
+
+/** the line after a submission: its id, event and task, and once the server says so, its items and when it is expected
+ * to end (CTK-035): `submitted r1150: test ctk-032/f: 787 items, expected about 4 min (measured times)` */
+export function submittedLine(id: string, r: Pick<RequestSpec, 'event' | 'task'>, s: { items?: number; eta?: ForecastResult }): string {
+  const more = [s.items !== undefined ? `${s.items} items` : '', s.eta ? ('blocked' in s.eta ? etaText(s.eta) : `expected ${etaText(s.eta)}`) : ''].filter(Boolean);
+  return `submitted ${id}: ${r.event} ${r.task}${more.length ? `: ${more.join(', ')}` : ''}`;
+}
+
+/** `wait`'s line each minute: the items that have an outcome, and the time it is expected to take still (CTK-035) */
+export function progressLine(elapsedMs: number, v: RequestView, eta: ForecastResult | null): string {
+  return `[${clock(elapsedMs)}] ${v.id}: ${v.items.total - v.items.pending} of ${v.items.total} items have an outcome${eta ? `; ${etaText(eta, ' more')}` : ''}`;
 }
 
 /** `status`'s lines for one request: render's, with the word of a request that ended `done` judged by its suites, as

@@ -3,7 +3,7 @@
 // One vocabulary with the verdict (CTK-033 C3): a demand whose suite allows failures (`failuresAllowed`) and passes
 // its minimums is one line of known failures, never `fail`; while its request runs, its failures are marked allowed.
 
-import type { Failure, RequestFilter, RequestSource, RequestView } from './types.ts';
+import type { Failure, Forecast, ForecastResult, RequestFilter, RequestSource, RequestView } from './types.ts';
 
 const seconds = (ms: number): string => (ms < 10_000 ? `${(ms / 1000).toFixed(1)} s` : ms < 90_000 ? `${Math.round(ms / 1000)} s` : `${(ms / 60_000).toFixed(1)} min`);
 
@@ -48,6 +48,32 @@ export function render(v: RequestView, o: { causes?: number; itemsPerCause?: num
   // polling status is what agents did instead (CTK-033 C7): name the command that returns when the verdict is in
   if (v.state === 'active') out.push(`  (npm run gate -- wait ${v.id}: returns with the verdict; progress every minute)`);
   return out;
+}
+
+/** an estimated time, rounded and said as one (CTK-035): `under a minute`, `about 4 min` (to the minute up to ten), `about
+ * 25 min` (to five minutes up to an hour), `about 1 h 15 min` (to a quarter hour) */
+export function about(ms: number): string {
+  const min = ms / 60_000;
+  if (min < 1) return 'under a minute';
+  if (min < 10) return `about ${Math.max(1, Math.round(min))} min`;
+  if (min < 57.5) return `about ${Math.round(min / 5) * 5} min`;
+  const q = Math.round(min / 15) * 15;
+  return `about ${Math.floor(q / 60)} h${q % 60 ? ` ${q % 60} min` : ''}`;
+}
+
+/** what a forecast's times come from: `measured times`, `configured times: no run of these suites measured yet`, or both */
+export function basisOf(f: Forecast): string {
+  if (!f.configured.length) return 'measured times';
+  if (!f.measured) return 'configured times: no run of these suites measured yet';
+  const n = f.measured + f.configured.length;
+  return `measured, and configured for ${f.configured.length} of ${n} demands not measured yet`;
+}
+
+/** a forecast in words: `about 4 min (measured times)` (`after` follows the time: ` more`), with a note when jobs have
+ * run past their estimates; or `no estimate: …` */
+export function etaText(f: ForecastResult, after = ''): string {
+  if ('blocked' in f) return `no estimate: ${f.blocked}`;
+  return `${about(f.remainingMs)}${after} (${basisOf(f)}${f.overrun ? '; some of its jobs have run past their estimates' : ''})`;
 }
 
 /** the items of a request that ended without them (superseded, cancelled): no outcome, not deferred, not owed */

@@ -348,6 +348,22 @@ export interface RequestView {
   audit?: { checked: number; disagreed: Failure[] };
 }
 
+/** when a request is expected to end (Scheduler.forecast, CTK-035): the scheduler run forward on a copy of its state,
+ * every job taking its estimate and every item passing, nothing new submitted */
+export interface Forecast {
+  /** from now to its end */
+  remainingMs: number;
+  /** its demands with work left whose time per item is measured (the scheduler's history) */
+  measured: number;
+  /** those whose time is the configuration's (no run measured yet): `family[ variant] @arch` */
+  configured: string[];
+  /** some of the jobs it waits for have run past their estimates */
+  overrun: boolean;
+}
+
+/** a forecast, or why there is none (its jobs can start nowhere) */
+export type ForecastResult = Forecast | { blocked: string };
+
 /** one item of a request and what became of it (Scheduler.ledger) */
 export interface LedgerLine {
   family: string;

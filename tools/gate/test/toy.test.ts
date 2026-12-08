@@ -185,6 +185,8 @@ test('toy: test --here runs the plan in-process, in the worktree, through vendor
   assert.match(r.stderr, /^config: \.gate\.d\/ 01-hosts\.mjs, 10-suites\.ts, 90-events\.ts\n/);
   assert.match(r.stderr, new RegExp(`here: here, 2 cores; ${haveStrace() ? 'every job enforced' : 'no strace here'}`));
   assert.match(r.stdout, /^PASS/m);
+  // the submission says its items once listed and when it is expected to end (CTK-035 item 5)
+  assert.match(r.stderr, /^submitted r1: test work: 6 items, expected (under a minute|about 1 min) \(configured times: no run of these suites measured yet\)$/m);
   assert.ok(!existsSync(join(repo, '.gate.d/.gated-prepare.lock')));
   // its jobs ran the tree's own copy of the gate
   const jobs = join(tmp, 'here-host', 'gated', 'jobs');

@@ -543,3 +543,55 @@ test('a superseded request names its successor; explain counts no item it never 
   assert.match(render(d.view(c))[0]!, /^CANCELLED after 0\.0 s  checkpoint u on T/);
   assert.deepEqual(d.sched.explain(c, d.now)[0], `${c} was cancelled`);
 });
+
+test('forecast: the scheduler run forward on a copy of its state: side by side or one after the other as the packer places them, behind the queue, measured or configured times, blocked, and the real state untouched (CTK-035 item 5)', () => {
+  // two demands of 20 s each (10 s fixed, 10 items of 1 s) on uu's 12 cores: two cores each, side by side
+  const d = new Driver([UU]);
+  const a = d.submit({ requester: 'ada', demands: [demand('x', 10), demand('y', 10, { inputs: 'y' })] });
+  const before = JSON.stringify(d.sched.snapshot());
+  assert.deepEqual(d.sched.forecast(a, d.now), { remainingMs: 20_000, measured: 0, configured: ['x @x64', 'y @x64'], overrun: false });
+  assert.equal(JSON.stringify(d.sched.snapshot()), before, 'a forecast changes nothing of the real state');
+  // as wide as the host, one after the other
+  const e = new Driver([UU]);
+  const w = e.submit({ requester: 'ada', demands: [demand('x', 10, { cores: 12 }), demand('y', 10, { cores: 12, inputs: 'y' })] });
+  assert.equal((e.sched.forecast(w, e.now) as { remainingMs: number }).remainingMs, 40_000);
+  // behind the queue: a request that arrives while a 110 s job holds the host waits for it
+  e.tick(5_000);
+  const b = e.submit({ requester: 'bo', tree: 'B', demands: [demand('z', 10, { cores: 12, inputs: 'z' })] });
+  const fb = e.sched.forecast(b, e.now) as { remainingMs: number };
+  assert.ok(fb.remainingMs > 20_000, `${fb.remainingMs}: it waits for what runs and what is queued ahead`);
+  // measured: the history of the family, not its configured time per item
+  const h = new Driver([UU]);
+  h.sched.history.set('x||x64', { perItemMs: 5_000, n: 3 });
+  const m = h.submit({ demands: [demand('x', 10), demand('y', 10, { inputs: 'y' })] });
+  assert.deepEqual(h.sched.forecast(m, h.now), { remainingMs: 60_000, measured: 1, configured: ['y @x64'], overrun: false });
+  // a job past its estimate: a tenth of its estimate from now, and said so
+  h.tick(100_000);
+  const late = h.sched.forecast(m, h.now) as { remainingMs: number; overrun: boolean };
+  assert.deepEqual([late.remainingMs, late.overrun], [10_000, true]);
+  // its jobs can start nowhere: no estimate, and why
+  const l = new Driver();
+  l.sched.hostLost('bling', l.now);
+  const arm = l.submit({ demands: [demand('x', 3, { arch: 'arm64' })] });
+  assert.deepEqual(l.sched.forecast(arm, l.now), { blocked: 'x @arm64: bling unreachable' });
+  assert.equal(l.sched.forecast('r999', l.now), null);
+  // explain says it
+  assert.ok(d.sched.explain(a, d.now).includes('expected to end in under a minute (configured times: no run of these suites measured yet), if nothing more urgent arrives'), d.sched.explain(a, d.now).join('\n'));
+  // a request not yet submitted, with what is proven taking no time
+  const p = new Driver([UU]);
+  p.sched.learn(demand('x', 10), 'T');
+  assert.equal((p.sched.forecastSpec({ requester: 'c', task: 't', event: 'test', tree: 'T', demands: [demand('x', 10), demand('y', 10, { inputs: 'y', cores: 12 })] }, 0) as { remainingMs: number }).remainingMs, 20_000);
+  assert.equal(p.sched.requests.size, 0, 'nothing was submitted to the real scheduler');
+});
+
+test('forecast: a few hundred live jobs on two hosts in well under a second (CTK-035 item 5)', () => {
+  const d = new Driver();
+  for (let k = 0; k < 300; k++) d.submit({ requester: `r${k % 7}`, task: `t${k}`, tree: `T${k}`, event: k % 3 ? 'test' : 'checkpoint', demands: [demand(`f${k % 11}`, 20, { inputs: `i${k}`, arch: k % 4 ? 'x64' : 'arm64' })] });
+  const id = [...d.sched.requests.keys()].at(-1)!;
+  const t0 = performance.now();
+  const f = d.sched.forecast(id, d.now) as { remainingMs: number };
+  const ms = performance.now() - t0;
+  assert.ok(f.remainingMs > 0, JSON.stringify(f));
+  assert.ok(ms < 1000, `${ms.toFixed(0)} ms`);
+  if (process.env['CTK_TIMES']) process.stderr.write(`forecast of the last of 300 requests: ${ms.toFixed(1)} ms, ${Math.round(f.remainingMs / 1000)} s ahead\n`);
+});

@@ -407,6 +407,26 @@ estimates`.
   urgent arrives`; or `no estimate: <why its jobs cannot start>`.
 - **`status --head`** (§7) for a running request.
 
+### 6.5a As built
+
+- **The fork copies less than §6.3 says for a new spec**: of the evidence, only the keys of the spec's own demands
+  (what `submit` reads), not the whole map. The requests' and jobs' mutable parts are copied (results, awaiting,
+  dependents, `after`, hosts' running lists); the demands' specs and items arrays are shared, since nothing in the
+  scheduler mutates them in place. Its audit draws from `Math.random`, never from the real scheduler's (seeded) one.
+- **Jobs being stopped** when the fork is taken end at once, `stopped`, with the share of their items their run time
+  covers (their continuation is queued as in the real scheduler).
+- **"Blocked"** is decided by the run itself: nothing running for 50 steps in a row (the clock alone, aging or a
+  drained host's return, may still start something), no next event, or more than seven simulated days; the reason is
+  the first queued job's `blocked` text.
+- **The idle estimate's hosts have the data** the request needs (`data:` needs): the configuration does not declare
+  what data a host has (the server learns it by asking), and without it every such demand would be unrunnable at once.
+- **The submission's estimate is computed by the server** (`Server.expected`, for any backend) and by `--here`'s client,
+  not inside `remote.ts`; the reply also carries the item count once listed (`items`).
+- **`explain`'s line** goes after the jobs' lines and before `nothing blocked: …` (which stays last, as CTK-033 C7 has
+  it).
+- Measured: three hundred queued requests on uu and bling forecast in 98 ms (`CTK_TIMES=1 node --test
+  --test-name-pattern="few hundred" test/scheduler.test.ts`).
+
 ### 6.6 Alternatives
 
 - **Remaining core-minutes ÷ the hosts' cores**: ignores the queue, ranks, arm64 vs x64, and a 4-core host's packing;

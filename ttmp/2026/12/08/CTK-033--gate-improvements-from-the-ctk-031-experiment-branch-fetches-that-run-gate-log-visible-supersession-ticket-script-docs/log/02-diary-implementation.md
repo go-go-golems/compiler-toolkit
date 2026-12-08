@@ -609,3 +609,52 @@ judged demands (B3's suites), and `explain` on an ended request leaves the verdi
 
 ### Technical details
 - Line form: `realworld/lua engine=native @x64: 2 known failures (allowed; 28 passed, at least 20 required)`.
+
+## Step 11: C4 — `--also SUITE`
+
+`--suites` both asks for an on-request suite and filters the plan to it, and still needs an event row to take it;
+`--engines` takes every suite of an engine. `--also` adds named suites, required, to whatever the event plans, and
+nothing else changes.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Item C4, with tests and docs.
+**Inferred user intent:** A two-minute single-suite request through the gate instead of 18 hand runs.
+**Commit (code):** 1ad3f05 — "gate: --also SUITE runs one more suite beside the event's plan, filtering nothing (CTK-033 C4)"
+
+### What I did
+- `src/plan.ts`: `PlanOptions.also`/`TreePlanOptions.also`, the refusals (pr/integrate, unknown name), the additions
+  after the selection, `--also` in `plan`'s argument loop and header; `src/cli.ts` `--also` on submit.
+- Tests: `test/plan.test.ts`, `test/toy.test.ts` (one new case each). Docs: cli.md `plan` and submit tables; user
+  guide §4.3 bullet and §11's `nothing to submit`.
+
+### Why
+- Exact names only: `--also` is a request for specific work, and a pattern would invite the 5,252-item surprise again.
+
+### What worked
+- `✔` both; with `src/{plan,cli}.ts` at HEAD both `✖` (`actual: [ 'test/packages/mid' ]`; the toy's `--also` is an
+  unknown argument). `npm test`: `ℹ tests 170 … ℹ pass 170 ℹ fail 0`.
+
+### What didn't work
+- No failures observed.
+
+### What I learned
+- `selected` aliases `chosen` when no `--suites` is given; pushing the additions into it is safe because the policy
+  check (`mayTakeEverything`) ran before.
+
+### What was tricky to build
+- N/A.
+
+### What warrants a second pair of eyes
+- `--also` bypasses the "selects every suite" policy check by construction (it runs after); an agent could `--also`
+  every suite by name. That is an explicit request, not the table's doing.
+
+### What should be done in the future
+- N/A.
+
+### Code review instructions
+- `git show 1ad3f05 -- tools/gate/src/plan.ts`.
+
+### Technical details
+- Refusal: `--also: pr's plan is the tracked event table; a suite main should run at pr joins it (g.join('pr', row) in
+  .gate.d/), and a suite of your own runs with test --also or checkpoint --also`.

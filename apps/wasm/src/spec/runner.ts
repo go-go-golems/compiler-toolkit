@@ -19,7 +19,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { join } from 'node:path';
-import { CompileError, UnsupportedError, WASM1, WASM2, Trap, isNaN32, isNaN64, fromLanes, isV128, lanes, LEGALIZATIONS, Mid, verifyMid } from '@go-go-golems/ctk-mid';
+import { CompileError, UnsupportedError, WASM1, WASM2, WASM_EH, WasmException, Trap, isNaN32, isNaN64, fromLanes, isV128, lanes, laneBytes, LEGALIZATIONS, Mid, verifyMid } from '@go-go-golems/ctk-mid';
 import type { Features, Lane, Shape, V128 } from '@go-go-golems/ctk-mid';
 import { ExternRef, Global, LinkError, Memory, Table, compile, hostFunc, instantiate } from '../runtime.ts';
 import type { Compiled, Extern, Instance } from '../runtime.ts';
@@ -27,15 +27,22 @@ import { specDir } from './data.ts';
 import { readModule } from './modules.ts';
 
 export { specDir } from './data.ts';
-export const FEATURES: Record<'v1' | 'v2', Features> = { v1: WASM1, v2: WASM2 };
+export const FEATURES = { v1: WASM1, v2: WASM2, eh: WASM_EH } satisfies Record<string, Features>;
+export type SpecSuite = keyof typeof FEATURES;
+
+export function scriptDir(suite: SpecSuite, dir?: string): string {
+  if (dir) return dir;
+  if (suite === 'eh') throw new Error('the eh suite needs --dir for its pinned data');
+  return specDir(suite);
+}
 
 /** the scripts of a suite that are outside the design's scope, with the reason */
-export function outOfScope(_suite: 'v1' | 'v2', _file: string): string | null {
+export function outOfScope(_suite: SpecSuite, _file: string): string | null {
   return null; // none since SIMD (CTK-009 S1)
 }
 
-export function listScripts(suite: 'v1' | 'v2'): string[] {
-  return readdirSync(specDir(suite))
+export function listScripts(suite: SpecSuite, dir?: string): string[] {
+  return readdirSync(scriptDir(suite, dir))
     .filter(f => f.endsWith('.json'))
     .map(f => f.slice(0, -5))
     .sort();
@@ -146,6 +153,7 @@ export function parseValue(v: JsonValue): unknown {
       return BigInt(s);
     case 'externref':
       return s === 'null' ? null : ExternRef.of(s);
+    case 'exnref':
     case 'funcref':
       if (s === 'null') return null;
   }
@@ -170,9 +178,11 @@ export function v128Matches(actual: unknown, e: JsonValue): boolean {
   if (!isV128(actual)) return false;
   const shape = laneShape(e);
   const got = lanes(actual as V128, shape, false);
+  const width = laneBytes(shape) * 8;
   return (e.value as string[]).every((s, i) => {
     if (s.startsWith('nan:')) return valueMatches(got[i], { type: e.lane_type!, value: s });
-    return typeof got[i] === 'bigint' ? got[i] === BigInt(s) : got[i] === Number(s);
+    const bits = BigInt.asUintN(width, BigInt(s));
+    return typeof got[i] === 'bigint' ? got[i] === bits : got[i] === Number(bits);
   });
 }
 
@@ -196,6 +206,8 @@ function valueMatches(actual: unknown, e: JsonValue): boolean {
     }
     case 'externref':
       return s === 'null' ? actual === null : actual instanceof ExternRef && actual.value === s;
+    case 'exnref':
+      return s === 'null' ? actual === null : actual instanceof WasmException;
     case 'funcref':
       return s === 'null' ? actual === null : actual !== null && typeof actual === 'object';
   }
@@ -203,7 +215,7 @@ function valueMatches(actual: unknown, e: JsonValue): boolean {
 }
 
 export interface RunOptions {
-  suite: 'v1' | 'v2';
+  suite: SpecSuite;
   /** print each failure as it happens */
   verbose?: boolean;
   /** check every translated module with tk.std.verifySSA, and a module of mid with mid's verifier (default on) */
@@ -220,7 +232,7 @@ export interface RunOptions {
 
 /** Run one script; never throws for a failing assertion. */
 export function runScript(name: string, opts: RunOptions): ScriptResult {
-  const dir = opts.dir ?? specDir(opts.suite);
+  const dir = scriptDir(opts.suite, opts.dir);
   const features = FEATURES[opts.suite];
   const script = JSON.parse(readFileSync(join(dir, `${name}.json`), 'utf8')) as { commands: Command[] };
   const r: ScriptResult = { name, passed: 0, failed: 0, skipped: 0, unsupported: 0, mismatches: 0, failures: [], notes: [] };
@@ -310,6 +322,15 @@ export function runScript(name: string, opts: RunOptions): ScriptResult {
             );
           break;
         }
+        case 'assert_exception':
+          try {
+            act(c.action!);
+            fail(c, `${c.action!.field} returned, expected a Wasm exception`);
+          } catch (e) {
+            if (!(e instanceof WasmException)) throw e;
+            r.passed++;
+          }
+          break;
         case 'assert_trap':
         case 'assert_exhaustion':
           try {

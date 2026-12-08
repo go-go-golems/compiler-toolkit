@@ -284,6 +284,9 @@ class Decoder {
       case 0x7b:
         if (this.f.simd) return 'v128';
         break;
+      case 0x63:
+        if (this.f.exceptionHandling && this.r.u8() === 0x69) return 'exnref';
+        break;
       case 0x70:
         if (this.f.referenceTypes) return 'funcref';
         break;
@@ -295,7 +298,12 @@ class Decoder {
     throw malformed('malformed value type');
   }
   refType(): RefType {
-    const b = this.typeCode();
+    const code = this.typeCode();
+    if (code !== 0x63) return this.abstractRefType(code);
+    if (this.f.exceptionHandling && this.r.u8() === 0x69) return 'exnref';
+    throw malformed('malformed reference type');
+  }
+  abstractRefType(b: number): RefType {
     if (b === 0x70) return 'funcref';
     if (b === 0x6f && this.f.referenceTypes) return 'externref';
     if (b === 0x69 && this.f.exceptionHandling) return 'exnref';
@@ -559,7 +567,7 @@ class Decoder {
           ins.types = this.vec(() => this.valType());
           break;
         case 'reftype':
-          ins.ref = this.refType();
+          ins.ref = this.abstractRefType(this.typeCode());
           break;
         case 'memory.init':
           ins.x = r.u32();

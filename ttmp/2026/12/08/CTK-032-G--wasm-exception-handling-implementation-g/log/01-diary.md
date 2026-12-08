@@ -51,3 +51,18 @@ Added the tag descriptor and runtime for both native targets. Native propagation
 
 `npm run check -w @go-go-golems/ctk-wasm` passed after updating the descriptor consumers. `node --conditions=ctk-source --test apps/wasm/test/eh.test.ts` passed its one test, exercising interpreter propagation, rethrows, distinguished traps, and verified selection on both architectures. Native execution is for the gate.
 Git staging and commit failed on the worktree index lock (read-only file system, exact commands and error in friction log). Retrying with the sandbox approval path.
+Committed e97cb44 with escalation after the Git index denial. Submitted checkpoint r1174 on tree a1ece91b4afc29b1 against d02bca240a9a. It requests 20 native/default demands across uu and bling.
+The spec history probe with a mistyped SHA returned HTTP 422. The exact Option B commit 123ac59cb650e9537ce129bb2977243bcbe9a773 resolved and supplied all four scripts.
+
+## 4. Pinned upstream tests
+
+Selected 123ac59cb650e9537ce129bb2977243bcbe9a773, the upstream change that switches the proposal to Option B'. Later core snapshots combine EH with GC and typed function references, outside this ticket. The four unchanged scripts are pinned individually, and the gate downloads a checksum-verified wasm-tools 1.245.1 converter on each architecture. An upstream text-malformed assertion is skipped by this binary-only runner, as with earlier suites. The expected count is 80 assertions and module loads, with two text-only skips.
+
+Submitted r1213 on tree 708e24ea2f4da895 for spec/native-eh-g on uu and bling and spec/interp-eh-g on uu. The gate reported the new fetch was scheduled before the jobs.
+r1213 PASS after 50 seconds, with 80 passes and two text-only skips on each engine/architecture.
+
+## 5. Integration coverage
+
+Submitted r1217 against d02bca240a9a with the added integration script. Its 15 items all passed in 19 seconds, giving 90 passes and two text-only skips per engine/architecture. It exercises exception identity across three modules with distinct tags, propagation across an unprotected intermediate module, a v128 payload through the call and catch ABIs, catch-by-reference lifetime in a table and global, a null local, null throw traps and incompatible tag linkage.
+
+Exposed EH in the regular Wasm CLI and app API. A module's tag section can be absent in the module description. That represents an empty tag index space for C-produced and serialized pre-EH modules. EH conformance continues to use the dedicated feature preset. The final checkpoint also includes checked native bounds mode for the EH suite.

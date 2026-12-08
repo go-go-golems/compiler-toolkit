@@ -24,8 +24,8 @@
 // GATED_RESULTS gets one line per script, keyed by its suite (`v1`, `v2`), with its assertions' counts: passed, failed,
 // and skipped (text-format modules and what the engine does not support).
 
-import { listScripts, outOfScope, runScript } from './runner.ts';
-import type { ScriptResult } from './runner.ts';
+import { FEATURES, listScripts, outOfScope, runScript } from './runner.ts';
+import type { ScriptResult, SpecSuite } from './runner.ts';
 import { runScriptNative } from './native.ts';
 import { buildHost, hostTarget } from '../native/build.ts';
 import { Items, printItems } from '../items.ts';
@@ -51,15 +51,17 @@ const rv32board = argv.includes('--rv32-board');
 const port = rv32board ? openBoard() : null;
 const jobs = argv.includes('--jobs') ? Number(argv[argv.indexOf('--jobs') + 1]) : 4;
 const valued = (f: string) => (argv.includes(f) ? resolve(argv[argv.indexOf(f) + 1]) : null);
-const words = argv.filter((a, i) => !a.startsWith('-') && !['--legalize', '--jobs', '--work'].includes(argv[i - 1]));
+const words = argv.filter((a, i) => !a.startsWith('-') && !['--legalize', '--jobs', '--work', '--dir'].includes(argv[i - 1]));
 const work = valued('--work') ?? join(dirname(fileURLToPath(import.meta.url)), '../../out/native');
 /** where a build's shared objects go: x86-64's as before, AArch64's beside them */
 const buildDir = (checked: boolean) => join(work, `${target === 'a64' ? 'a64-' : ''}${roundtrip ? 'rt-' : ''}${checked ? 'checked' : 'plain'}`);
-const suites = (words.filter(w => w === 'v1' || w === 'v2') as ('v1' | 'v2')[]).concat();
-const only = words.filter(w => w !== 'v1' && w !== 'v2');
+const isSuite = (w: string): w is SpecSuite => Object.hasOwn(FEATURES, w);
+const suites = words.filter(isSuite);
+const only = words.filter(w => !isSuite(w));
+const dir = valued('--dir') ?? undefined;
 if (!suites.length) suites.push('v1', 'v2');
 /** a suite's scripts the words select, outside the scope or not */
-const selected = (suite: 'v1' | 'v2') => listScripts(suite).filter(s => !only.length || only.includes(s));
+const selected = (suite: SpecSuite) => listScripts(suite, dir).filter(s => !only.length || only.includes(s));
 if (argv.includes('--list-items')) {
   printItems(suites.flatMap(suite => selected(suite).filter(s => !outOfScope(suite, s)).map(s => `${suite}/${s}`)));
   process.exit(0);
@@ -74,6 +76,8 @@ const engine = argv.includes('--rv32') ? rv32Engine({ opt }) : {}; // --rv32: th
 
 let failedAny = false;
 for (const suite of suites) {
+  if (suite === 'eh' && (rv32emu || rv32board || argv.includes('--rv32') || roundtrip))
+    throw new Error('the eh suite requires the interpreter or the native backend');
   const scripts = selected(suite).filter(s => items.wants(`${suite}/${s}`));
   const total = { passed: 0, failed: 0, skipped: 0, unsupported: 0, mismatches: 0 };
   const unsupported: string[] = [];
@@ -94,12 +98,12 @@ for (const suite of suites) {
     let crashed = false;
     try {
       r = native
-        ? await runScriptNative(name, { suite, verbose, checked, work: buildDir(checked), libDir: work, host, jobs, verify, opt, target, roundtrip })
+        ? await runScriptNative(name, { suite, dir, verbose, checked, work: buildDir(checked), libDir: work, host, jobs, verify, opt, target, roundtrip })
         : rv32emu
-          ? runScriptRv32Emu(name, { suite, verbose, opt, roundtrip })
+          ? runScriptRv32Emu(name, { suite: suite as 'v1' | 'v2', verbose, opt, roundtrip })
           : port
-            ? runScriptRv32Board(name, { suite, verbose, port, opt })
-            : runScript(name, { suite, verbose, legalize, roundtrip, ...engine });
+            ? runScriptRv32Board(name, { suite: suite as 'v1' | 'v2', verbose, port, opt })
+            : runScript(name, { suite, dir, verbose, legalize, roundtrip, ...engine });
     } catch (e) {
       r = { name, passed: 0, failed: 1, skipped: 0, unsupported: 0, mismatches: 0, failures: [`${name}: ${(e as Error).stack}`], notes: [] };
       crashed = true;

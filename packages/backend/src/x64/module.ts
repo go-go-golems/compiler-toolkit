@@ -444,7 +444,8 @@ export function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF
     dataData.push(q(d.mode === 'active' ? 0 : 1), q(d.memory), q(op), q(v), q(d.bytes.length), q(bytes));
   }
   const tags = lbl('tags');
-  data.push(`${tags}:`, ...m.tags.map(t => q(t)));
+  const tagTypes = m.tags ?? [];
+  data.push(`${tags}:`, ...tagTypes.map(t => q(t)));
   const mem = m.mems[0];
   const [nameLen, name] = str(opts.name ?? 'module');
   void nameLen;
@@ -493,7 +494,7 @@ export function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF
     q(importCount(m, 'global')),
     q(name),
     q(importCount(m, 'tag')),
-    q(m.tags.length),
+    q(tagTypes.length),
     q(tags),
   );
   return [...o, ...typeData, ...importData, ...exportData, ...elemData, ...dataData, ...data, ...v128s];

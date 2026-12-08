@@ -401,7 +401,7 @@ export function instantiate(c: Compiled, resolve: Resolver = () => undefined): I
   }
   const nImported = inst.funcs.length;
   for (let i = nImported; i < fts.length; i++) inst.funcs.push(new FuncInst(fts[i], inst, fnNames[i], null));
-  for (const t of m.tags) inst.tags.push(new ExceptionTag(m.types[t]));
+  for (const t of m.tags ?? []) inst.tags.push(new ExceptionTag(m.types[t]));
   for (const t of m.tables) inst.tables.push(new Table(t.elem, t.limits));
   for (const mt of m.mems) inst.mems.push(new Memory(mt.limits));
   for (const g of m.globals) inst.globals.push(new Global(g.type, inst.evalConst(g.init)));

@@ -6,6 +6,7 @@
 // here: `compileWasm` (to assembler text) and `roundTrip` (through the structurizer); `compileRv32Image` is
 // src/rv32/compile.ts.
 
+export { ExceptionTag, WasmException, WASM_EH } from '@go-go-golems/ctk-mid';
 export { decode } from './binary.ts';
 export type { DecodeOptions } from './binary.ts';
 export { validate } from './validate.ts';

@@ -297,7 +297,12 @@ export function encode(m: WasmModule): Uint8Array {
       }),
     );
   if (m.mems.length) section(out, 5, o => o.vec(m.mems, mm => limits(o, mm.limits)));
-  if (m.tags.length) section(out, 13, o => o.vec(m.tags, t => { o.byte(0); o.u32(t); }));
+  const tags = m.tags;
+  if (tags?.length)
+    section(out, 13, o => o.vec(tags, t => {
+      o.byte(0);
+      o.u32(t);
+    }));
   if (m.globals.length)
     section(out, 6, o =>
       o.vec(m.globals, g => {

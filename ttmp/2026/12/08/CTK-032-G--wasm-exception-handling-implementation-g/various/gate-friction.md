@@ -34,3 +34,10 @@
 - **What I expected:** The authorized writable Git metadata path to permit staging and committing on my branch.
 - **Cost:** Retry Git with its own approval wrapper.
 - **Severity:** slowed
+
+## Spec history — mistyped commit probe
+- **Command:** `curl -fsSL 'https://api.github.com/repos/WebAssembly/spec/commits/0f7a95af2931bfd558a49cf6a917c4ab00b5a39' | head -4`
+- **What happened:** `curl: (22) The requested URL returned error: 422`.
+- **What I expected:** Commit details.
+- **Cost:** Continued with the exact upstream Option B commit from the path history.
+- **Severity:** annoyed

@@ -122,7 +122,7 @@ export interface WasmModule {
   tables: TableType[];
   mems: MemType[];
   /** Type indices of the locally defined exception tags. */
-  tags: number[];
+  tags?: number[];
   globals: Global[];
   exports: Export[];
   start: number | null;
@@ -200,7 +200,7 @@ export function funcTypes(m: WasmModule): FuncType[] {
 }
 /** Type indices of the tag index space, imported tags first. */
 export function tagTypeIndices(m: WasmModule): number[] {
-  return m.imports.flatMap(i => i.desc.kind === 'tag' ? [i.desc.type] : []).concat(m.tags);
+  return m.imports.flatMap(i => i.desc.kind === 'tag' ? [i.desc.type] : []).concat(m.tags ?? []);
 }
 export function importCount(m: WasmModule, kind: ExternKind): number {
   return m.imports.filter(i => i.desc.kind === kind).length;

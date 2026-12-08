@@ -1,0 +1,78 @@
+;; Cross-instance tag identity and propagation through an unprotected intermediary.
+(module $source
+  (tag $vector (export "vector") (param v128))
+  (func (export "raise") (param v128) (throw $vector (local.get 0)))
+)
+(register "source" $source)
+
+(module $relay
+  (func $raise (import "source" "raise") (param v128))
+  (func (export "pass") (param v128) (call $raise (local.get 0)))
+)
+(register "relay" $relay)
+
+(module $catcher
+  (func $pass (import "relay" "pass") (param v128))
+  (tag $vector (import "source" "vector") (param v128))
+  (tag $distinct (param v128))
+  (type $vector-exn (func (result v128 exnref)))
+  (table 2 exnref)
+  (global $ref (mut exnref) (ref.null exn))
+
+  (func $keep (param exnref)
+    (global.set $ref (local.get 0))
+    (table.set (i32.const 1) (local.get 0))
+  )
+  (func $retrieve (result exnref) (table.get (i32.const 1)))
+
+  (func (export "catch") (param v128) (result v128)
+    (block $done (result v128)
+      (block $miss (result v128)
+        (block $matched (type $vector-exn)
+          (try_table (catch $distinct $miss) (catch_ref $vector $matched)
+            (call $pass (local.get 0))
+          )
+          (unreachable)
+        )
+        (call $keep)
+        (br $done)
+      )
+      (unreachable)
+    )
+  )
+
+  (func (export "rethrow") (result v128)
+    (block $done (result v128)
+      (try_table (catch $vector $done)
+        (throw_ref (call $retrieve))
+      )
+      (unreachable)
+    )
+  )
+
+  (func (export "rethrow-global")
+    (throw_ref (global.get $ref))
+  )
+  (func (export "null") (result i32)
+    (local exnref)
+    (ref.is_null (local.get 0))
+  )
+  (func (export "null-throw")
+    (try_table (catch_all 0)
+      (throw_ref (table.get (i32.const 0)))
+    )
+  )
+)
+
+(assert_return (invoke $catcher "null") (i32.const 1))
+(assert_trap (invoke $catcher "null-throw") "null exception reference")
+(assert_return
+  (invoke $catcher "catch" (v128.const i32x4 -1 42 -128 12345678))
+  (v128.const i32x4 -1 42 -128 12345678))
+(assert_return (invoke $catcher "rethrow") (v128.const i32x4 -1 42 -128 12345678))
+(assert_exception (invoke $catcher "rethrow-global"))
+(assert_return (invoke $catcher "rethrow") (v128.const i32x4 -1 42 -128 12345678))
+
+(assert_unlinkable
+  (module (tag (import "source" "vector") (param i64)))
+  "incompatible import type")

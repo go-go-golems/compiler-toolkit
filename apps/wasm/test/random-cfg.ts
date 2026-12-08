@@ -146,7 +146,6 @@ export const SHELL: WasmModule = {
   funcs: [0],
   tables: [],
   mems: [],
-  tags: [],
   globals: [],
   exports: [{ name: 'f', kind: 'func', index: 0 }],
   start: null,

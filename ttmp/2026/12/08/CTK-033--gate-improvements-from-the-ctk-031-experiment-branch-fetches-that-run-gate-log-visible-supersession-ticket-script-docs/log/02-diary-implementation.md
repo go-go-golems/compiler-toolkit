@@ -1044,3 +1044,63 @@ jobs read a worktree that changed under them, so it does not count. After commit
 ### Remaining requirements and next action
 - Task 19 (§8.1-8.3) is the user's decision; the design doc has a recommendation under each question. Report to the
   coordinator.
+
+## Step 19: §8.3 decided — the `cancel` guard
+
+After my report, the coordinator relayed the user's decision on §8.3, and I built the recommendation it took: `cancel`
+says who asks, and the server refuses another requester's request from another worktree unless `--force`, logging
+every cancel. §8.1 and §8.2 stay recommendations, marked "not decided; the round runs without".
+
+### Prompt Context
+**User prompt (verbatim):** "Add the small `cancel` guard … Yes, in CTK-033" (relayed by the coordinator, with the
+build: the client sends its requester and worktree; refusal names the request's requester and worktree; every cancel
+logged with who asked and whether `--force`; one's own unchanged; a failing-without test; cli.md and user guide; §8.3
+marked decided with an As-built note; §8.1/§8.2 "not decided; the round runs without"; task ticked; commit and push
+`ctk-033/gate-improve`; do not touch the server, r1011 is running).
+**Assistant interpretation:** Implement §8.3's recommendation as specified, test it, document it, commit and push.
+**Inferred user intent:** A mistaken `cancel` of someone else's request cannot happen silently.
+**Commit (code):** bd05bfe — "gate: cancel refuses another requester's request from another worktree unless --force;
+every cancel logged (CTK-033 §8.3)"
+
+### What I did
+- `src/server.ts`: `Message.by`/`force`, `Server` takes `log` (main passes its logger), private `cancel(id, by, force)`;
+  `src/client.ts` `cancel(id, { by, force })`; `src/cli.ts` (`--force` in C5's table, the identity sent);
+  `src/here.ts` comment (no guard in one process).
+- Tests: `test/server.test.ts` (new case), `test/cli.test.ts` (`serverArgs('cancel', ['r7', '--force'])`).
+- Docs: cli.md (table, section title, `cancel` bullet with the refusal and log forms), user guide §7.3 (the `cancel`
+  line; also the `status` line, which still said "the active and recent requests" after C8).
+- Design doc: §8.1/§8.2 status lines, §8.3 decided with the user's words and an As-built note. Tasks: task 19 reworded
+  to §8.1-8.2 (still open); a new task for §8.3, checked.
+
+### Why
+- The guard sits in `Server`, not in `Remote`, so a local server and the remote one behave alike, and the log is the
+  server's.
+- A client without `by` (a checkout from before) is allowed and logged: refusing it would lock older checkouts out of
+  cancelling their own requests, and the guard is a seatbelt.
+
+### What worked
+- `✔ cancel: another requester's request from another worktree is refused …`; with `src/server.ts` at HEAD:
+  `AssertionError [ERR_ASSERTION]: Missing expected rejection.` With all four sources at HEAD the C5 case fails too
+  (`--force` unknown). `npm test`: `ℹ tests 187 … ℹ pass 187 ℹ fail 0`.
+
+### What didn't work
+- N/A.
+
+### What I learned
+- B5's `source.worktree` makes "one's own" robust to `--requester` aliases, the same way C8's `status` default is.
+
+### What was tricky to build
+- N/A.
+
+### What warrants a second pair of eyes
+- The caller's requester is the worktree's directory name; an agent that submits with `--requester X` from another
+  worktree is "another requester from another worktree" to its own requests, and needs `--force`.
+
+### What should be done in the future
+- §8.1 and §8.2 when the user takes them up.
+
+### Code review instructions
+- `git show bd05bfe -- tools/gate/src/server.ts tools/gate/test/server.test.ts`.
+
+### Technical details
+- Refusal: `r7 is ada's, from worktree /w/ada, not yours (bo, worktree /w/bo): npm run gate -- cancel r7 --force cancels it anyway`.

@@ -169,7 +169,10 @@ export class Workbench {
     if (!this.conn) {
       this.conn = this.cfg.connect(note => this.busy(note));
       this.conn.then(
-        c => (this.targets = c.targets),
+        c => {
+          this.targets = c.targets;
+          this.renderBar(); // the target menu fills as soon as the worker says what it can show
+        },
         e => {
           this.conn = null;
           report(e);
@@ -395,7 +398,8 @@ export class Workbench {
     $('#cancelBtn').hidden = !this.compiling;
     const sel = $('#targetSel') as HTMLSelectElement;
     if (this.targets.length && sel.options.length !== this.targets.length) sel.innerHTML = this.targets.map(t => `<option value="${esc(t.id)}">${esc(t.title)}</option>`).join('');
-    sel.value = S.target;
+    sel.disabled = !this.targets.length;
+    if (this.targets.length) sel.value = S.target;
   }
   projectMenu(): void {
     const menu = $('#projMenu');
@@ -500,7 +504,7 @@ export function shellHtml(title: string, subtitle: string): string {
     <div class="brand">${esc(title)} <i>${esc(subtitle)}</i></div>
     <div class="proj"><button class="projbtn" id="projBtn" aria-haspopup="true"><span class="pcode"></span><span class="ptitle">Loading</span><span class="caret">▾</span></button><div class="menu presets" id="projMenu" hidden></div></div>
     <span class="pill" id="statusPill"><b>—</b><span>starting</span></span>
-    <div class="runctl"><button class="btn primary" id="compileBtn" title="Compile the project (Ctrl+Enter)">Compile</button><button class="btn" id="cancelBtn" hidden title="Stop the compile">Cancel</button><select id="targetSel" class="tsel" title="The target the Output and IR views show"></select></div>
+    <div class="runctl"><button class="btn primary" id="compileBtn" title="Compile the project (Ctrl+Enter)">Compile</button><button class="btn" id="cancelBtn" hidden title="Stop the compile">Cancel</button><select id="targetSel" class="tsel" title="The target the Output and IR views show (known once the compiler has started)" disabled><option value="">target</option></select></div>
     <span class="sp"></span>
     <span class="buildinfo" id="buildInfo"></span>
     <button class="btn" id="layoutBtn" title="Layouts: drag tabs to make your own">Layout ▾</button>

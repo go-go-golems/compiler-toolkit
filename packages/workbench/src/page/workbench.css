@@ -815,8 +815,9 @@ canvas.spark { width: 100%; height: 56px; display: block; }
 .ivwrap svg.ivs { max-width: 100%; height: auto; }
 
 /* the header on narrower windows: the project title gives way (ellipsis), the controls keep their size */
-.bar .proj { flex: 0 1 auto; min-width: 120px; overflow: hidden; }
-.bar .projbtn { max-width: 100%; min-width: 0; }
+/* the button clips its title; .proj must not clip, or the project menu that hangs below it is cut off */
+.bar .proj { flex: 0 1 auto; min-width: 120px; }
+.bar .projbtn { max-width: 100%; min-width: 0; overflow: hidden; }
 .bar .projbtn .pcode { white-space: nowrap; }
 .bar .projbtn .ptitle { min-width: 0; }
 .bar .pill, .bar .runctl, .bar .btn, .bar .tog { flex: none; }

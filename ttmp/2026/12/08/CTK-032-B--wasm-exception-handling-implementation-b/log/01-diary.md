@@ -125,3 +125,5 @@ The `catch_all_ref` test commit attempt failed exactly with `fatal: Unable to cr
 Submitted checkpoint `r894` for commit `45ea027` with `npm run gate -- checkpoint --base 203187b76a1b`; its tree is `f8b80dbdb10210d1`, with 20 demands and 3310 required items. It is active.
 
 The r894 diary commit failed exactly with `fatal: Unable to create '/home/manuel/code/wesen/go-go-golems/compiler-toolkit/.git/worktrees/eh-b/index.lock': Read-only file system`; the entry is saved and will be committed through authorized Git metadata access.
+
+At nine minutes, `r894` still has 1415 outcomes; `npm run gate -- explain r894` shows the x64 Wasm suite queued for four cores. The request has no known failures, and the AArch64 suite already completed.

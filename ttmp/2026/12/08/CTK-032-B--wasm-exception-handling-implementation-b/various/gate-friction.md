@@ -162,3 +162,10 @@ No gate friction encountered yet.
 - **What I expected:** commit the r894 request identifier and tree.
 - **Cost:** one failed attempt; diary entry remains saved; retrying with authorized metadata write.
 - **Severity:** slowed
+
+## 2026-12-08 catch_all_ref checkpoint waiting on x64
+- **Command:** `npm run gate -- checkpoint --base 203187b76a1b` (request `r894`), followed by `npm run gate -- explain r894`
+- **What happened:** at nine minutes, 1415/3310 items had outcomes; the x64 Wasm test suite remained queued for four cores. The ledger showed no failures; AArch64 had completed.
+- **What I expected:** x64 to start shortly after the AArch64 job.
+- **Cost:** delayed checkpoint verdict; request remains active.
+- **Severity:** slowed

@@ -195,9 +195,13 @@ The Claude session crashed after §6 (the user: "we crashed btw"). The server on
 `db "SELECT count(*), max(at) FROM host_samples"` gave a newest sample 1,299 s old, while `hosts` said both executors
 had sampled 8 s before. The cause was mine: the recorder queued items, CPU samples and load samples and wrote them only
 in `sync()`, at the driver's save. The driver saves only after a pump, and a pump needs activity. After the last
-request ended (about 22:44 UTC) the samples piled up in memory; a crash of the server would have lost them.
+request ended (about 22:22 UTC) the samples piled up in memory; a crash of the server would have lost them.
 
 Fix: `Recorder.enqueue` arms a one-second timer at the first queued row, and `flush()` writes the queue in one
 transaction. A save still drains it first, and `close()` flushes. The new test sends a load sample to an idle `Remote`
 and waits for the row without calling `save()`. Against the previous db.ts it fails (`✖ … (6229 ms)`); with the fix it
 passes. `npm test`: 228 of 228.
+
+Redeployed at 22:46:08 UTC (pid 1535064, gate code dc0bfc2aadee) after `status --all` showed no active request. The
+old server's shutdown save wrote the queued rows (`host_samples` 266 → 556), and 25 s after the start the newest sample
+was 5 s old with the gate idle.

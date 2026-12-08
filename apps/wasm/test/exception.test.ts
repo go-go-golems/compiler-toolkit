@@ -109,11 +109,16 @@ test('uncaught exceptions cross the exported boundary; catch_ref and throw_ref p
       ] },
       { type: 1, locals: [], body: [ins('throw', { x: 0 })] },
       { type: 2, locals: [], body: [ins('local.get', { x: 0 }), ins('throw_ref')] },
+      { type: 0, locals: [], body: [
+        ins('try_table', { bt: 'exnref', catches: [{ kind: 'catch_all_ref', label: 0 }] }),
+        ins('call', { x: 1 }), ins('end'),
+      ] },
     ],
     [
       { name: 'caught', kind: 'func', index: 0 },
       { name: 'thrower', kind: 'func', index: 1 },
       { name: 'throw_ref', kind: 'func', index: 2 },
+      { name: 'caught_any', kind: 'func', index: 3 },
       { name: 'tag', kind: 'tag', index: 0 },
     ],
   );
@@ -126,4 +131,7 @@ test('uncaught exceptions cross the exported boundary; catch_ref and throw_ref p
   assert.equal((instance.export('tag')?.value), caught.tag);
   assert.throws(() => instance.invoke('throw_ref', [caught]), e => e === caught);
   assert.throws(() => instance.invoke('thrower', []), e => e instanceof WasmException && e.tag === caught.tag);
+  const caughtByCatchAll = instance.invoke('caught_any', [])[0];
+  assert.ok(caughtByCatchAll instanceof WasmException);
+  assert.throws(() => instance.invoke('throw_ref', [caughtByCatchAll]), e => e === caughtByCatchAll);
 });

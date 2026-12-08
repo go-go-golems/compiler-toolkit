@@ -148,3 +148,10 @@ No gate friction encountered yet.
 - **What I expected:** record the full r859 pass in a commit.
 - **Cost:** one failed attempt; diary update remains saved; retrying with authorized metadata write.
 - **Severity:** slowed
+
+## 2026-12-08 catch_all_ref test commit hit read-only index
+- **Command:** `git add apps/wasm/test/exception.test.ts ... && git diff --cached --check && git commit -m "Test catch_all_ref exception identity"`
+- **What happened:** `fatal: Unable to create '/home/manuel/code/wesen/go-go-golems/compiler-toolkit/.git/worktrees/eh-b/index.lock': Read-only file system`.
+- **What I expected:** commit the passing catch_all_ref test.
+- **Cost:** one failed attempt; test and diary remain in the worktree; retrying through the authorized Git metadata write path.
+- **Severity:** slowed

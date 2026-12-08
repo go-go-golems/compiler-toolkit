@@ -179,7 +179,7 @@ new gate runner to do 4").
 **Assistant interpretation:** delete the old driver; `npm run gate -- EVENT` is the only way in. A local run comes
 back in Step 5 through the same planner and executor, in-process.
 **Inferred user intent:** one code path for every test request.
-**Commit (code):** (this step's commit; hash in Step 4)
+**Commit (code):** 1032555 — "gate: the legacy in-process runner removed (CTK-029 phase 7)" (hash added in Step 4)
 
 ### What I did
 - `git rm`: `gate.ts`, `schedule.ts`, `report.ts`, `test/faults.test.ts` (the old agent's fault injection),
@@ -228,3 +228,119 @@ back in Step 5 through the same planner and executor, in-process.
 
 ### Technical details
 - N/A
+
+## Step 4: The repository's setup moves into .gate.d/
+
+This step makes the gate a tool configured by the repository instead of a tool that is the repository's
+configuration. `.gate.d/` holds eleven numbered scripts and a helper (`lib.ts`); `tools/gate/load.ts` lists and
+imports them in order, and `tools/gate/config.ts` is the API they call (`g.suite`, `g.host`, `g.event`,
+`g.campaign`, `g.timing`, `g.proposal`, `g.fetch`, `g.inputRule`, `g.dataPins`, `g.onRequest`, `g.inert`,
+`g.server`; each declaration kind has `.replace`, `.remove` and `.get` by name). suites.ts, hosts.ts and events.ts are
+gone from the gate; so are the per-workspace exclusions of inputs.ts, ON_REQUEST of select.ts, the data pins and
+plan.ts's Csmith special case (now the general campaign rule: each declared campaign whose workspaces the change
+reaches, once at `pr`, unless every part ran it at `integrate`, all at `campaign`).
+
+The server and the executors never execute configuration code. Each demand carries `run: {tool, suite, inputs,
+fetch}` (the suite and its resolved inputs as the client's configuration made them); the executor starts
+`TREE/<tool>/agent.ts --job` and job.ts runs from `run`; listing sends the suite definitions too. `server up` writes the
+configuration's server and hosts as `deploy.json` beside the app; hostd and the server read that. The plans before and
+after the move are the same (a new test against the Step 1 fixture), and a new import scan keeps the gate's code free
+of the repository.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1 (the `.gate.d/...js` / `.local` / numbering requests and "you decide what's
+best. Impement, commit at appropriate intervals and keep a detailed diary").
+**Assistant interpretation:** move every repository fact into numbered config scripts, give the gate a loader and a
+declaration API, and make the remote side run from what the client resolved.
+**Inferred user intent:** one gate tool that any repository (or worktree, via `.local`) configures by dropping scripts
+into `.gate.d/`.
+**Commit (code):** a9943f3 — "CTK-029 phase 7: the repository's setup moves into .gate.d/; the gate reads it and
+imports nothing of the repository"
+
+### What I did
+- New: `tools/gate/config.ts` (the API, checks, the Builder, `Config`), `tools/gate/load.ts` (`findRoot`,
+  `listConfig`, `loadConfig`, `link`, `unlink`, `describeConfig`, `TOOL_DIR`), `tools/gate/index.ts` (the package's
+  exports; `package.json` `"exports": {".": "./index.ts"}`), `tools/gate/src/here.ts` (an in-process scheduler and
+  executor for `--here`; wired into cli.ts, tested in Step 5).
+- `.gate.d/`: `01-hosts.ts` (laptop, uu, bling; `g.server` uu with sshHosts bling), `02-data.ts` (the pins provider,
+  the `spec` fetch, `g.inert(['ttmp/'])`), `10-suites-packages.ts`, `20-suites-wasm.ts`, `30-suites-c.ts`,
+  `35-suites-bench.ts`, `36-suites-realworld.ts`, `40-suites-gb.ts`, `50-campaigns.ts` (csmith, bench/timed, the two
+  proposals), `60-inputs.ts` (input rules, on-request engines), `90-events.ts` (the event table), `lib.ts` (shared
+  constants; not numbered, so listed as ignored), `tsconfig.json` (type-checks them against the package's types).
+- src/catalogue.ts builds families from a `Config` (`catalogueOf(config)`); a family knows its `kind` and its
+  `origin` (the `.gate.d/` files that declared or touched it); `demand()` adds `run`.
+- src/plan.ts: the table from the configuration; the general campaign loop; a timing family from `g.timing`;
+  refuses `.local` files at `pr` and `integrate`; a changed numbered `.gate.d/` file reaches the families it declared,
+  a changed helper reaches everything; prints the loaded files first.
+- src/inputs.ts: `fingerprinter(cat, tree, {toolchains, env})`; the harness relative to where the gate is;
+  extra lines for the hosts' job environment per architecture and the `.local` files' hash.
+- job.ts, items.ts, src/hostd.ts, src/remote.ts, src/server.ts, src/deploy.ts, src/cli.ts as described above;
+  refs.ts takes `--inert DIR/` and exempts its own directory; cache.ts's `treeIndex` takes the inert directories.
+- Tests: `test/repo.ts` (this repository's configuration for the tests), `test/same-plans.test.ts`,
+  `test/selfcontained.test.ts`; the existing tests moved off `SUITES`, `POLICY` and `REPO` imports.
+- `tools/bench/uu.sh` called `tools/gate/gate.ts`, which Step 3 removed: now `tools/gate/bin/gate.ts`.
+- `.gitignore`: `.gate.d/*.local.*`; `tools/gate/out/` is the scenario report now.
+
+### Why
+- The user's "self contained tool … load testing scripts from .gate.d/" and the brief's work list.
+- No configuration execution on the server: the server is shared by every worktree; a worktree's `.local` script
+  must not run there, and the executors must run what the client planned, not what their copy says.
+
+### What worked
+- `npx tsc --noEmit -p .` clean; `node --test --test-concurrency=4 test/*.test.ts`: `tests 131, pass 131` in 26 s.
+- Loading this repository's configuration directly:
+  `01-hosts.ts 02-data.ts 10-suites-packages.ts 20-suites-wasm.ts 30-suites-c.ts 35-suites-bench.ts
+  36-suites-realworld.ts 40-suites-gb.ts 50-campaigns.ts 60-inputs.ts 90-events.ts | lib.ts (not
+  NN-name.{js,ts,mjs,mts}) | 120 [ 'laptop', 'uu', 'bling' ] 1 1 [ 'test', 'checkpoint', 'pr', 'integrate', 'timing',
+  'sweep', 'campaign' ]`.
+- The same plans: every one of the 124 remaining families is identical to the fixture (resolved globs, data, tools,
+  npm list, definition hash, items, cores, minutes, tiers, onRequest), and all 133 plans (19 cases × 7 events) are
+  identical, Csmith's campaign requests included, with three stated exceptions (test/typecheck tools/gate and
+  check/ticket-references: picked in the same places with the same strength, their inputs/definition differ) and
+  tools/gated's two families gone.
+- The PR fixtures' `EXPECTED` test and checkpoint sets in plan.test.ts did not need a single change.
+- `node tools/gate/refs.ts --inert ttmp/` → `no workspace's code names a path under ttmp/ (.)`.
+- `cd .gate.d && ../node_modules/.bin/tsc -p tsconfig.json` clean, with all eleven scripts and lib.ts in `--listFiles`.
+
+### What didn't work
+- The first full test run hung in `test/remote.test.ts` (the old version, before its demands carried `run`): every
+  job ended `infra` at start. Stopped by PID (`kill 3155891 3155770 3155765`). Reading `Remote.start` showed the
+  missing-`run` check came after `h.cores.take(...)`, so each refused job leaked its cores; moved the check first.
+- Second run: `tests 70, pass 65, fail 5`, five files failing to load with
+  `SyntaxError: Unexpected identifier 'declare'` at `config.ts:233` (`private declare<T …>(…)`): Node's type stripping
+  reads `private declare` as TypeScript's `declare` field modifier. Renamed the method `declarer`.
+- The import scan's first run flagged `test/refs.test.ts` (a `new URL('../../../ttmp/…')` inside a string it writes to
+  a fixture) and its own self-test string; both are listed as data-only files.
+- `same-plans.test.ts` first asserted `16 * 7` plans; the fixture has 19 cases (nine PR cases, ten single files).
+
+### What I learned
+- `tsc` accepts `private declare(...)` as a method but Node's `--experimental-strip-types` path does not: tsc
+  passing is not proof that Node will load a `.ts` file.
+
+### What was tricky to build
+- Keeping the plans identical: the suite declaration order in `.gate.d/` must match old SUITES (packages tests,
+  typechecks, refs, spec, corpus, libc, bench, realworld, gb), then campaign, timing, proposals; a campaign's inputs
+  are resolved like a suite's from its workspaces and `needs: data:*`.
+- `preemptible` after listing used to come from `POLICY[spec.event]` on the server; the server has no table now, so
+  the planner marks an itemized demand `preemptibleListed` and the server applies it after listing.
+
+### What warrants a second pair of eyes
+- Fingerprints: every suite's fingerprint changes, correctly. The scheme is `ctk-inputs/4`; the harness changed (job.ts,
+  inputs.ts, items.ts, select.ts, types.ts changed content; hosts.ts left the harness), and a new `env` line holds the
+  hosts' job environment. Beyond that, check/ticket-references' definition changed (its argv) and test/typecheck
+  tools/gate read `.gate.d/**`. No r62 evidence will be reused; the brief says correctness over reuse.
+- The `env` line is the environment of the server's hosts of that architecture; a `--here` run fingerprints with its
+  own host's environment, so its evidence never mixes with the server's.
+
+### What should be done in the future
+- N/A (Step 5 continues: link/unlink/config, the toy repository, `--here`).
+
+### Code review instructions
+- Start with `tools/gate/config.ts` and `tools/gate/load.ts`, then `.gate.d/`, then `git show a9943f3 --
+  tools/gate/src/plan.ts tools/gate/src/catalogue.ts tools/gate/job.ts`.
+- Validate: `cd tools/gate && npx tsc --noEmit -p . && node --test --test-concurrency=4 test/*.test.ts`.
+
+### Technical details
+- `Demand.run` / `Job.run` (src/types.ts) = `JobRun {tool, suite?, inputs?, fetch?}`; `RequestSpec.config` =
+  `{hash, files: [{name, local, sha256}]}` (logged by the server).
+- `deploy.json` = `{schema: 'ctk-gate-deploy/1', server, hosts, fetches, config, tool}`.

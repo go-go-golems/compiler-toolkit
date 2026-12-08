@@ -357,3 +357,59 @@ job id; a failing `wait` names the `log` command per failing demand.
 
 ### Technical details
 - Socket: `{"re":11,"op":"log","id":"r7","opts":{"suite":"spec/x","arch":"x64","tail":40}}` → `{"re":11,"parts":[…]}`.
+
+## Step 6: C2 — supersession announced, optional, and visible when worked around
+
+The scheduler already superseded silently and already honoured `supersede: false`; nothing told the submitter and no
+flag set it. The scheduler now records whom a request superseded, the server adds the notes at submit (superseded
+requests; the requester's other active requests of the event), and `--no-supersede` reaches the spec.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1.
+**Assistant interpretation:** Item C2, with tests and docs.
+**Inferred user intent:** No milestone verdict lost without the agent knowing why, and no silent pile-up of parallel
+checkpoints.
+**Commit (code):** eb04abb — "gate: supersession announced at submit; --no-supersede; the requester's other active requests named (CTK-033 C2)"
+
+### What I did
+- `src/scheduler.ts`: `RequestState.supersedes`, filled where the supersede loop ends an older request.
+- `src/remote.ts`: `supersession(id)` notes, appended to `submit`'s notes.
+- `src/cli.ts`: `--no-supersede` → `supersede: false` on every submitted request.
+- Tests: `test/scheduler.test.ts` (one extended, one new), `test/remote.test.ts` (new), `test/toy.test.ts` (`--here`
+  run with `--no-supersede`).
+- Docs: `docs/cli.md` option row and a "Supersession" section; user guide §7.3 paragraph.
+
+### Why
+- Grouping by requester instead of B5's worktree: B5 comes later in the order, and the requester defaults to the
+  worktree's directory name; the As-built note in §5.2 says so.
+
+### What worked
+- With `src/{scheduler,remote,cli}.ts` at HEAD (copies in `/tmp/c2bak`): `✖ remote: a submission names …`
+  (`AssertionError`), `✖ supersede: a new request … replaces the old one` (`Expected values to be strictly
+  deep-equal`), `✖ toy: test --here runs the plan …` (the flag unknown). With the change: all `✔`.
+- `npm test`: `ℹ tests 163 … ℹ pass 163 ℹ fail 0`.
+
+### What didn't work
+- My first cli.md example of the other-requests note used task labels I had made up for A's requests; replaced with
+  the test's own form and said which ids are CTK-031's.
+
+### What I learned
+- `supersede: false` was already in `RequestSpec` and the scheduler; the only gap was the CLI and the telling.
+
+### What was tricky to build
+- The other-requests note must include same-task requests when the new one is `--no-supersede` (they stay active), but
+  not when it superseded them; the filter is "other task, or this one keeps them".
+
+### What warrants a second pair of eyes
+- N/A.
+
+### What should be done in the future
+- When B5 lands, the note could group by `source.worktree`; requester is equivalent by default.
+
+### Code review instructions
+- `git show eb04abb -- tools/gate/src`.
+
+### Technical details
+- Note forms: `supersedes rA (ada, milestone-1, checkpoint): its queued jobs are cancelled and its running jobs
+  stopped, unless this request shares them (--no-supersede keeps it)`; `ada has 1 other active checkpoint (rB
+  milestone-1: N items to go): each runs to its own end`.

@@ -9,7 +9,7 @@ import type { OpenProject, ProjectInfo, ProjectStore, RunSpec } from '../project
 import { Revisions } from '../revisions.ts';
 import { C, Dock, R, T } from './dock.ts';
 import type { Layout, View } from './dock.ts';
-import { $, esc, guarded, ms, report, store, toast } from './ui.ts';
+import { $, esc, guarded, ms, report, store, targetOptions, toast } from './ui.ts';
 import type { Terminal } from './terminal.ts';
 import type { KV } from '../project.ts';
 
@@ -397,7 +397,8 @@ export class Workbench {
     ($('#compileBtn') as HTMLButtonElement).disabled = !p || !!this.compiling;
     $('#cancelBtn').hidden = !this.compiling;
     const sel = $('#targetSel') as HTMLSelectElement;
-    if (this.targets.length && sel.options.length !== this.targets.length) sel.innerHTML = this.targets.map(t => `<option value="${esc(t.id)}">${esc(t.title)}</option>`).join('');
+    const opts = targetOptions([...sel.options].map(o => o.value), this.targets);
+    if (opts !== null) sel.innerHTML = opts;
     sel.disabled = !this.targets.length;
     if (this.targets.length) sel.value = S.target;
   }

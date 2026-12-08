@@ -3,6 +3,15 @@
 
 export const esc = (s: unknown): string => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
+/** the target menu's options for `targets`, or null when the menu already shows exactly those targets (by id, in
+ *  order). Comparing ids, not counts: the menu starts with one placeholder option, which a one-target adapter would
+ *  otherwise match. */
+export function targetOptions(shown: readonly string[], targets: readonly { id: string; title: string }[]): string | null {
+  if (!targets.length) return null;
+  if (shown.length === targets.length && targets.every((t, i) => t.id === shown[i])) return null;
+  return targets.map(t => `<option value="${esc(t.id)}">${esc(t.title)}</option>`).join('');
+}
+
 export const $ = <T extends Element = HTMLElement>(sel: string, root: ParentNode = document): T => {
   const el = root.querySelector<T>(sel);
   if (!el) throw new Error(`no element ${sel}`);

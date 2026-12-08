@@ -373,3 +373,52 @@ N/A
 ### Technical details
 - The cause line, before: `.bar .proj { flex: 0 1 auto; min-width: 120px; overflow: hidden; }`.
 - The page's `#projMenu` is `position: absolute; top: calc(100% + 6px)` inside `.proj`, which has `position: relative`, so `.proj` is its containing block and its overflow clips the menu.
+
+## Step 6: PR #32's review: a one-target adapter never got its target
+
+The automated review of PR #32 (comment 4842443847, `packages/workbench/src/page/app.ts:507`) found a real bug in Step 5's fix. The target `<select>` starts with one placeholder option. `renderBar()` rebuilt the options only when their count differed from the number of targets, so an adapter with exactly one target matched the placeholder's count and never got its option: the menu stayed on the placeholder, enabled. The comparison is now by ids, in a helper with a unit test.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 5 (standing authorization to address review comments and merge)
+**Assistant interpretation:** Fix the review finding at its cause, with a test that fails without the fix.
+**Inferred user intent:** A working target menu for every adapter, not only for apps/workbench's four targets.
+**Commit (code):** see below — "workbench: the target menu compares target ids, not counts, so a one-target adapter replaces the placeholder (PR #32 review)"
+
+### What I did
+- **`targetOptions(shown, targets)`** in `src/page/ui.ts` returns the options' HTML, or null when the select already shows exactly those ids in order, or when there are no targets. `renderBar()` uses it.
+- **`test/ui.test.ts`:**
+  - a one-target adapter replaces the placeholder;
+  - four targets do too;
+  - no rebuild when the ids already match, or when there are no targets;
+  - a rebuild when the targets change;
+  - escaping.
+- **With the old count comparison put back into the helper:** `✖ the target menu replaces its placeholder, even for a one-target adapter`, and `ℹ pass 1 ℹ fail 3`. Restored: `ℹ pass 4 ℹ fail 0`.
+
+### Why
+The smoke test's page has four targets, so it cannot see a one-target adapter. A helper that needs no DOM can be tested in node.
+
+### What worked
+- packages/workbench: `npm test`, 14/14 in both modes.
+- apps/workbench: 16/16.
+- The full build, then `npm run smoke -w apps/workbench`: "smoke: all passed", including the two header checks in both sessions.
+
+### What didn't work
+N/A
+
+### What I learned
+A count is not an identity. A placeholder makes "same number of options" true for the wrong options.
+
+### What was tricky to build
+N/A
+
+### What warrants a second pair of eyes
+N/A
+
+### What should be done in the future
+N/A
+
+### Code review instructions
+`packages/workbench/src/page/ui.ts` (`targetOptions`), `app.ts` (`renderBar`), `test/ui.test.ts`.
+
+### Technical details
+PR gate before this change: `PASS  pr ctk-026/project-menu (r1267) on tree 62424285e6b13e4e after 4:38: 5957 items, 2746 run, 0 shared, 3211 already proven`.

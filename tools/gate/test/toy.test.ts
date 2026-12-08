@@ -193,7 +193,8 @@ test('toy: test --here runs the plan in-process, in the worktree, through vendor
 
 test('toy: a suite that runs only on request runs when --suites names it exactly (plan, test --here)', { timeout: 240_000 }, () => {
   const repo = toy('opt-in');
-  writeFileSync(join(repo, '.gate.d/50-b-on-request.mjs'), "export default g => { g.suite.replace('test/b', s => ({ ...s, optIn: true })); };\n");
+  // opt-in, on an engine of its own: only its name selects it, not --engines
+  writeFileSync(join(repo, '.gate.d/50-b-on-request.mjs'), "export default g => { g.suite.replace('test/b', s => ({ ...s, optIn: true, engine: 'slow' })); };\n");
   // the client: the planner takes it before the selection filters the plan, and it runs
   const r = gate(repo, ['test', '--here', '--base', 'main', '--suites', 'test/b']);
   assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
@@ -206,7 +207,12 @@ test('toy: a suite that runs only on request runs when --suites names it exactly
     return (JSON.parse(p.stdout) as RequestSpec[]).flatMap(q => q.demands.map(d => d.suite));
   };
   assert.deepEqual(planned([]), []);
+  // the plan says how to ask for it: by name, not with --engines (it has no engine)
+  const text = gate(repo, ['plan', 'test', '--base', 'main', '--changed', 'b/src/answer.txt']);
+  assert.match(text.stdout, /left out until named \(by exact name in --suites\): test\/b/);
+  assert.doesNotMatch(text.stdout, /--engines/);
   assert.deepEqual(planned(['--suites', 'test/*']), []);
+  assert.deepEqual(planned(['--engines', 'slow']), []);
   assert.deepEqual(planned(['--suites', 'test/b']), ['test/b']);
 });
 

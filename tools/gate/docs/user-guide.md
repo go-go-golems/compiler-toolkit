@@ -373,7 +373,7 @@ Two rules hold for every row:
   refuses a plan that would take every suite of such an event (`gate: policy: test selects every suite, which only pr
   and above may (.gate.d/, the event table)`), and the configuration refuses a row that would always do so.
 - **The slow engines only on request.** Suites on the interpreter and the RV32 emulator run only with `--engines
-  interp,rv32emu` (`g.onRequest` in `.gate.d/60-inputs.ts`).
+  interp,rv32emu`, or when `--suites` names one exactly (`g.onRequest` in `.gate.d/60-inputs.ts`).
 
 ### 4.4 What the planner chooses, for real changes
 
@@ -898,20 +898,20 @@ toy repository sets it).
 commands (`hosts`, `status`, `wait`, a submission without `--here`) need `g.server`, even with `CTK_GATED_SOCKET` set.
 Use `--here`, or declare a server.
 
-**`nothing to submit`.** The plan is empty after `--suites` filtered it, or the change reaches nothing. `--suites`
-only keeps suites the plan chose; it cannot add one. An on-request suite needs `--engines` with its engine:
+**`nothing to submit`.** The plan is empty after `--suites` filtered it, or the change reaches nothing. A pattern in
+`--suites` (a prefix, a glob) only keeps suites the plan chose; a name without `*` also asks for a suite that runs only
+on request (a slow engine's, an `optIn` one), as `--engines` asks for an engine's:
 
 ```
-$ npm run -s gate -- pr --dry-run --changed apps/wasm/src/spec/main.ts --suites spec/interp
-nothing to submit
-$ npm run -s gate -- pr --dry-run --changed apps/wasm/src/spec/main.ts --engines interp --suites spec/interp
-pr ctk-029/gated for gated-a on tree 74a077a98f85ed72 (HEAD 3c5034f + changes): 1 demands, 1 items before listing
-  required    spec/interp                         x64
+$ npm run -s gate -- pr --dry-run --changed apps/c/src/index.ts --suites corpus/torture/interp
+pr ctk-029/review for gated-review on tree e9f128a4485af09c (HEAD e9157d1 + changes): 1 demands, 1 items before listing
+  required    corpus/torture/interp               x64
 would upload the tree to uu and submit 1 request(s) to the server on uu
 ```
 
-A suite marked `optIn: true` without an `engine` cannot be selected by any flag today (`config-api.md`, §3); the hint
-`left out for their engine (--engines …)` then names the suite's last segment, which is not an engine.
+A name the event's table does not take for the change still stays out, and the plan says so (at `test`, which takes
+no corpus: `corpus/torture/interp: named in --suites, but test does not take it for this change (the event table)`).
+`plan` lists what it left out and how to ask for it (`--engines interp,rv32emu`, or by exact name).
 
 **A suite passes alone but fails its minimum in a gated job.** Count the tests that skip inside a gated job. In PR #28
 the gate's own tests counted 137 there, not 139: three tests skip in a job (the enforced test, because `strace` does not

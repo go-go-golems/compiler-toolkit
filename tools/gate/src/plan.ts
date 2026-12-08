@@ -91,8 +91,11 @@ export interface Plan {
   change: Change;
   picks: Choice[];
   requests: RequestSpec[];
-  /** suites left out for their engine (`--engines`) */
+  /** suites left out because they run only on request */
   onRequest: string[];
+  /** how to ask for them: the engines of those left out for their engine (`--engines`), and the suites that run only
+   * when named (`optIn`: their exact name in `--suites`) */
+  askFor: { engines: string[]; named: string[] };
   /** integrate: per demand of the first request (by index), the parts whose tree has the same inputs */
   fromParts: Map<number, string[]>;
   notes: string[];
@@ -125,14 +128,20 @@ export function plan(o: PlanOptions): Plan {
   const holds = { own, reached, rest: (f: Family) => !reached(f) };
   const picks: Choice[] = [];
   const onRequest: string[] = [];
+  const askFor = { engines: new Set<string>(), named: new Set<string>() };
   for (const f of cat.families) {
     const s = f.suite;
     if (!s) continue;
     if (p.tier && !s.tiers.includes(p.tier)) continue;
     const take = p.take.find(t => t.suites.some(pat => matches(s.name, pat)) && holds[t.when](f));
     if (!take) continue;
-    if (f.onRequest && !(f.engine && engines.includes(f.engine)) && !named.has(s.name)) {
-      if (kept(f)) onRequest.push(s.name);
+    // on request: a slow engine's suite with `--engines`, an opt-in one (`optIn`) only by its exact name in --suites
+    if (f.onRequest && !named.has(s.name) && !(!s.optIn && f.engine && engines.includes(f.engine))) {
+      if (kept(f)) {
+        onRequest.push(s.name);
+        if (!s.optIn && s.engine) askFor.engines.add(s.engine);
+        else askFor.named.add(s.name);
+      }
       continue;
     }
     picks.push({ family: f, strength: take.strength, why: take.why });
@@ -195,7 +204,7 @@ export function plan(o: PlanOptions): Plan {
       })),
     });
   }
-  return { event: o.event, tree: o.tree, change: c, picks: selected, requests, onRequest, fromParts, notes };
+  return { event: o.event, tree: o.tree, change: c, picks: selected, requests, onRequest, askFor: { engines: [...askFor.engines].sort(), named: [...askFor.named].sort() }, fromParts, notes };
 }
 
 // ------------------------------------------------------------------ the repository
@@ -296,7 +305,9 @@ export function render(pl: Plan & { base?: string }, table: Partial<Record<Event
     }
   }
   if (!pl.requests.length) out.push('  nothing to run');
-  if (pl.onRequest.length) out.push(`  left out for their engine (--engines ${[...new Set(pl.onRequest.map(n => n.split('/').pop()))].join(',')}): ${pl.onRequest.length} suites`);
+  const { engines, named } = pl.askFor;
+  if (engines.length) out.push(`  left out for their engine (--engines ${engines.join(',')}): ${pl.onRequest.length - named.length} suites`);
+  if (named.length) out.push(`  left out until named (by exact name in --suites): ${named.slice(0, 5).join(', ')}${named.length > 5 ? `, and ${named.length - 5} more` : ''}`);
   for (const n of pl.notes) out.push(`  ${n}`);
   return out;
 }

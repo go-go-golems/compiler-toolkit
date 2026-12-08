@@ -112,7 +112,7 @@ Some messages and code comments name sections of this README that are now in the
 
 **Native only by default.** The user, 2026-12-07: "skip the rv32 emulator and interpreter unless explicitly
 requested", then "native only by default". Suites on the `interp` and `rv32emu` engines run only with `--engines
-interp,rv32emu`. The interpreter is where C's facts are checked (undefined behaviour stops with a `UBError`), and the
+interp,rv32emu`, or when `--suites` names one exactly. The interpreter is where C's facts are checked (undefined behaviour stops with a `UBError`), and the
 emulator runs RV32 code before it reaches the ESP32-P4: ask for them when a change touches those.
 
 **The hosts:**

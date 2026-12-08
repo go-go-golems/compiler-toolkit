@@ -56,6 +56,11 @@ config: .gate.d/ 01-hosts.ts, 10-suites.ts, 50-b-on-request.local.ts -> ttmp/T-1
 gate: unknown argument --with
 ```
 
+(There is no `--with`: an opt-in suite is asked for by its exact name in `--suites`.)
+
+```
+```
+
 ## `plan EVENT [options]`
 
 Prints the requests an event would submit for this tree: one request for the event, and one `campaign` request for
@@ -67,6 +72,7 @@ each campaign the event's table asks for. Nothing runs and no server is contacte
 | `--head REV` | a revision | plan for this commit instead of the worktree |
 | `--changed f,g` | paths | these changed files instead of git's |
 | `--engines a,b` | engines | also the suites on these on-request engines (`interp`, `rv32emu`) |
+| `--suites p,q` | patterns | only these suites of the plan (names, prefixes up to a slash, globs; a family's name matches too); a name without `*` also asks for that suite when it runs only on request (a slow engine's, an `optIn` one) |
 | `--parts r,s` | revisions | `integrate`: the parts' trees |
 | `--campaigned r,s` | revisions | `integrate`: the parts that ran their campaign on their final tree |
 | `--seeds N` | number | a campaign's items (default: the event's `campaignItems`) |
@@ -92,10 +98,10 @@ A `why:` line gives the event row's reason (its `why`) for the demands under it;
 listing, the estimated time and cores, and its fingerprint. A suite with a lister shows one item here; the server
 lists its real items before it submits.
 
-The last line may be `left out for their engine (--engines …): N suites`. The list after `--engines` is built from
-the last segment of each suite's name, not from its engine, so it can name things that are not engines (this
-repository's `plan pr` prints `--engines interp,rv32,rv32-emu,rt-interp,rt-rv32-emu,rv32emu`; only `interp` and
-`rv32emu` are engines).
+The last lines may say what the plan left out because it runs only on request, and how to ask for it: `left out for
+their engine (--engines interp,rv32emu): N suites` (the engines of those suites), and `left out until named (by exact
+name in --suites): NAME, …` (`optIn` suites). A suite named exactly in `--suites` that the event's table does not take
+for the change gets a note: `NAME: named in --suites, but EVENT does not take it for this change (the event table)`.
 
 Exit 2 for a refused plan:
 
@@ -114,7 +120,7 @@ server, waits for them, and judges each with this worktree's configuration. The 
 
 | option | value | meaning |
 |---|---|---|
-| `--suites p,q` | patterns | keep only these suites of the plan (names, prefixes up to a slash, globs); it does not add suites the plan left out |
+| `--suites p,q` | patterns | as for `plan`: only these suites of the plan; a name without `*` also asks for a suite that runs only on request |
 | `--here` | | run on this machine, in-process: the same planner, scheduler and executor, no server (see below) |
 | `--host NAME` | a host | with `--here`: which host without `ssh` this machine is (default: the first) |
 | `--detach` | | submit, print the request ids on stdout, return |
@@ -147,8 +153,8 @@ pr ctk-029/gated for gated-a on tree 74a077a98f85ed72 (HEAD 3c5034f + changes): 
 would upload the tree to uu and submit 1 request(s) to the server on uu
 ```
 
-Without `--engines interp` the same command prints `nothing to submit`: `--suites` keeps suites of the plan and cannot
-add an on-request one.
+Without `--engines interp` the same command plans the same demand: `spec/interp` is named exactly in `--suites`, which
+asks for it. `--suites 'spec/*'` (a glob) or `--suites spec` (a prefix) only filters, and leaves it out.
 
 ### `--here`
 

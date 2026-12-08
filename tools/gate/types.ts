@@ -81,7 +81,8 @@ export interface Suite {
   tiers: Tier[];
   /** why it uses much memory: gated admits no such job on a host while a timed run holds it (CTK-029 design §6.4) */
   memoryHeavy?: string;
-  /** only when named (`--with NAME` or the suite's name): too slow for every full run */
+  /** only when named: its exact name in `--suites` (the planner takes it then; `--engines` does not): too slow for
+   * every full run */
   optIn?: boolean;
   /** the engine it runs programs on (`interp`, `native`, `rv32emu`): the interpreter's and the RV32 emulator's run only
    * when asked for (`--engines`, or the suite's exact name in `--suites`); native only by default (`g.onRequest`) */

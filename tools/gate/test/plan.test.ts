@@ -73,6 +73,9 @@ test('--suites: a suite on request named exactly is taken; a prefix or a glob on
   const t = planFor('test', c, { suites: ['corpus/torture/interp'] });
   assert.deepEqual(suitesOf(t), []);
   assert.ok(t.notes.some(n => n.includes('corpus/torture/interp: named in --suites, but test does not take it')), t.notes.join('\n'));
+  // the hint names engines, not the last part of the suites' names (spec/rv32, spec/rt-interp, …)
+  const hint = render(planFor('pr', EVERYTHING), POLICY).filter(l => l.includes('left out'));
+  assert.deepEqual(hint, [`  left out for their engine (--engines interp,rv32emu): ${planFor('pr', EVERYTHING).onRequest.length} suites`]);
   // what --suites filters out is not counted as left out for its engine
   assert.deepEqual(planFor('checkpoint', c, { suites: ['corpus/torture'] }).onRequest.sort(), ['corpus/torture/interp', 'corpus/torture/rv32emu']);
 });

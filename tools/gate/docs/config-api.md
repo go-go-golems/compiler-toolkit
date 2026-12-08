@@ -116,7 +116,7 @@ A suite is one command the gate runs on a tree: its argv, how it reports, where 
 | `failuresAllowed` | `string` |  | why the records' failures are allowed (a corpus has programs ctk-c refuses): then `min` is the gate |
 | `tiers` | `Tier[]` | yes |  |
 | `memoryHeavy` | `string` |  | why it uses much memory: gated admits no such job on a host while a timed run holds it (CTK-029 design §6.4) |
-| `optIn` | `boolean` |  | only when named (`--with NAME` or the suite's name): too slow for every full run |
+| `optIn` | `boolean` |  | only when named: its exact name in `--suites` (the planner takes it then; `--engines` does not): too slow for every full run |
 | `engine` | `string` |  | the engine it runs programs on (`interp`, `native`, `rv32emu`): the interpreter's and the RV32 emulator's run only when asked for (`--engines`, or the suite's exact name in `--suites`); native only by default (`g.onRequest`) |
 <!-- /fields:suite -->
 
@@ -136,7 +136,10 @@ A suite is one command the gate runs on a tree: its argv, how it reports, where 
 - **`env`** is added to the job's environment.
 - **Placeholders in `argv` and `list`:** `{work}` (a fresh directory of the job's own), `{thirdParty}` (the host's
   third-party directory, `$CTK_THIRD_PARTY`), `{jobs}` (the suite's `jobs`).
-- **`engine` and `optIn`.** See the note at the end of this section before relying on either.
+- **`engine` and `optIn`: asking for a suite that runs only on request.** A suite on an engine listed in
+  `g.onRequest` runs with `--engines ENGINE`, or when `--suites` names it exactly. An `optIn` suite runs only when
+  `--suites` names it exactly (with or without an `engine`). A prefix or a glob in `--suites` never asks for one: it
+  only filters the plan. `plan` says how to ask for what it left out.
 
 **Defaults:** `prefix` is the name; `list` absent makes the suite one item, run whole; `inputs` absent means all of
 each workspace in `workspaces` and the defaults of §4; `inputs.tools` absent means `['node']`.
@@ -193,11 +196,6 @@ export default (g: GateConfig) => {
 };
 ```
 
-> **Note: `optIn`, and on-request suites by name.** The planner admits an on-request suite only when `--engines`
-> names its `engine` (`src/plan.ts`). A suite with `optIn: true` and no `engine` therefore cannot be planned at all.
-> The doc comments above mention `--with NAME` and "the suite's exact name in `--suites`": neither selects a suite
-> today (`--with` is refused as an unknown argument, and `--suites` filters what the planner already chose). Give a
-> slow suite an `engine` listed in `g.onRequest` instead.
 
 ## 4. `inputs`: what a suite reads
 

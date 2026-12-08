@@ -36,3 +36,33 @@ test('a request outlives the client that submitted it; another client waits for 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('a server names the gate code it runs, and every request it takes records that code, whatever the client sent (CTK-033 B4)', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'gated-test-'));
+  const X = 'c0de'.repeat(16);
+  const server = new Server(new Local({ command: () => ({ argv: [process.execPath, WORKER, '10'] }), host: { name: 'here', arch: 'x64', cores: 2 } }), join(dir, 'sock'), { code: X });
+  await server.listen();
+  try {
+    const c = await connect(join(dir, 'sock'));
+    assert.equal(await c.serverCode(), X);
+    const id = await c.submit({ requester: 'ada', task: 't', event: 'test', tree: 'T', serverCode: 'forged', demands: [demand('suite', items(2), { fixedMs: 10, perItemMs: 5, cores: 1 })] });
+    assert.equal((await c.status(id)).serverCode, X);
+    assert.equal((await c.wait(id)).serverCode, X);
+    c.close();
+  } finally {
+    await server.close();
+  }
+  // a server that does not know its code (constructed without one) says null, and records nothing
+  const plain = new Server(new Local({ command: () => ({ argv: [process.execPath, WORKER, '10'] }), host: { name: 'here', arch: 'x64', cores: 2 } }), join(dir, 'sock2'));
+  await plain.listen();
+  try {
+    const c = await connect(join(dir, 'sock2'));
+    assert.equal(await c.serverCode(), null);
+    const id = await c.submit({ requester: 'ada', task: 't', event: 'test', tree: 'T', serverCode: 'forged', demands: [demand('suite', items(2), { fixedMs: 10, perItemMs: 5, cores: 1 })] });
+    assert.equal((await c.status(id)).serverCode, undefined);
+    c.close();
+  } finally {
+    await plain.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

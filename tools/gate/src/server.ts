@@ -21,6 +21,9 @@
 //   {"re":9,"op":"requests"}                       -> {"re":9,"views":[…]}    the active requests, the last ended
 //   {"re":10,"op":"toolchains"}                    -> {"re":10,"toolchains":{"x64":{…},…}}  what the planner fingerprints
 //   {"re":11,"op":"log","id":"r7","opts":{…}}      -> {"re":11,"parts":[…]}   failing items and their jobs' logs (remote.ts logOf)
+//   {"re":12,"op":"code"}                          -> {"re":12,"code":"9f2c…"}  the gate code it runs (code.ts; null: not known)
+//
+// A submitted request records the server's gate code (RequestSpec.serverCode), whatever the client sent.
 //
 // A host's executor dials in on the same socket: its first line is {"op":"host","name":"bling"}; from then on the
 // connection carries its events in and the server's commands out (remote.ts).
@@ -68,12 +71,15 @@ export interface Backend {
 
 export class Server {
   local: Backend;
+  /** the gate code this server runs (code.ts gateCode): what every request it takes records (CTK-033 B4) */
+  readonly code: string | null;
   private path: string;
   private net: NetServer;
   private sockets = new Set<Socket>();
 
-  constructor(local: Backend, path: string) {
+  constructor(local: Backend, path: string, o: { code?: string } = {}) {
     this.local = local;
+    this.code = o.code ?? null;
     this.path = path;
     this.net = createServer(s => this.serve(s));
   }
@@ -116,17 +122,19 @@ export class Server {
           const me = { name: m.name!, link };
           host = me;
           socket.on('close', () => this.local.detach?.(me.name, me.link));
-        } else if (m.op === 'submit')
-          Promise.resolve(this.local.submit(m.spec!)).then(
+        } else if (m.op === 'submit') {
+          const { serverCode: _, ...spec } = m.spec!;
+          Promise.resolve(this.local.submit(this.code ? { ...spec, serverCode: this.code } : spec)).then(
             r => say({ re, id: r.id, notes: 'notes' in r ? (r.notes ?? []) : [] }),
             e => say({ re, error: (e as Error).message }),
           );
-        else if (m.op === 'wait') this.local.report(m.id!).then(view => say({ re, view }), e => say({ re, error: (e as Error).message }));
+        } else if (m.op === 'wait') this.local.report(m.id!).then(view => say({ re, view }), e => say({ re, error: (e as Error).message }));
         else if (m.op === 'status') say({ re, view: sched.view(m.id!) });
         else if (m.op === 'explain') say({ re, lines: sched.explain(m.id!, Date.now()) });
         else if (m.op === 'cancel') say({ re, ok: (this.local.cancel(m.id!), true) });
         else if (m.op === 'ledger') say({ re, ledger: sched.ledger(m.id!) });
         else if (m.op === 'toolchains') say({ re, toolchains: this.local.toolchains ? this.local.toolchains() : {} });
+        else if (m.op === 'code') say({ re, code: this.code });
         else if (m.op === 'records') say({ re, records: this.local.records ? this.local.records(m.id!) : null });
         else if (m.op === 'log') {
           if (!this.local.logOf) say({ re, error: 'this server reads no job logs (a local scheduler: its jobs log on this machine)' });
@@ -223,10 +231,14 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     children.push(childExecutor(backend, d.server.host, log, undefined, deploy));
     for (const h of d.server.sshHosts) children.push(childExecutor(backend, h, log, sshExecutor(d, h)));
   }
-  const server = new Server(backend, arg('--socket'));
+  // the code it runs, from the copy it runs from: `server up` copies nothing while a server runs, so this is also what
+  // an executor it starts again later runs (CTK-033 B4)
+  const { gateCode } = await import('./code.ts');
+  const code = gateCode(dirname(dirname(fileURLToPath(import.meta.url))));
+  const server = new Server(backend, arg('--socket'), { code });
   await server.listen();
   if (opt('--pidfile')) writeFileSync(resolve(arg('--pidfile')), `${process.pid}\n`);
-  log(`gated: listening on ${arg('--socket')} (pid ${process.pid})`);
+  log(`gated: listening on ${arg('--socket')} (pid ${process.pid}, gate code ${code.slice(0, 12)})`);
   let dash: Dashboard | null = null;
   if (opt('--http')) {
     const { serveDashboard, parseListen } = await import('./dash.ts');

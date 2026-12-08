@@ -367,6 +367,27 @@ temporary directory: `server up` leaves `gated/app` unchanged while a pid is ali
 
 **Size.** S.
 
+**As built (2026-12-08).** `src/code.ts`: `gateCode(dir)` (sha256 over path and bytes of every file of the gate's
+directory except `node_modules/`, `out/`, `test/`, `docs/`, `examples/`, `sim/`, Markdown and dot-files: the runtime
+imports none of the excluded directories), `isGateCode(rel)`, and `codeCheck` (the warning and the refusal). The server
+gets its code through a new op, `{"op":"code"}`, not in the `toolchains` reply: an older server answers `unknown op
+code`, which the client reads as "does not name its code" (null), while a changed `toolchains` reply would have needed
+a version check of its own. `Server` takes `{ code }`; at start the server hashes the copy it runs from and logs
+`gated: listening on … (pid N, gate code X)`; on `submit` it sets `RequestSpec.serverCode` itself, dropping any value the
+client sent. `RequestView.serverCode`, the server's per-request log line (`…, gate code X`), and a `status` line
+(`gate code X (the server's)`, with this checkout's when it differs). The refusal counts a change to the gate when a
+changed file is under `toolIn(root)` and `isGateCode`; it also refuses when the server does not name its code, since
+nothing then shows the branch's code runs. The messages name the gate's directory (`vendor/gate` in the toy).
+`server up` asks for the pid first and copies nothing when the server runs; `server status` adds the start line, which
+names the code. `serverCommand` takes an optional `ServerExec` (ssh and rsync) so a test can run `up` without hosts.
+Tests: `test/code.test.ts` (the hash's coverage, `codeCheck`'s three outcomes, `server up` with a fake `ServerExec`: no
+rsync while a pid answers, the pid asked before any copy otherwise), `test/server.test.ts` (a server's code, recorded
+on a request whatever the client sent; a server without one says null) and `test/toy.test.ts` (a real `pr --base main`
+against an in-process server running other code: exit 2 with the refusal; `test` warned; the same code: no word, and
+the `pr` gets as far as copying the tree). Without the change these fail (`Cannot find module '…/src/code.ts'`; with only
+`src/server.ts` and `src/client.ts` at HEAD, `TypeError: c.serverCode is not a function`). The `server up` test was not run against the old `deploy.ts`, which would have used
+real ssh.
+
 ### 4.5 B5 — A request records its HEAD commit, branch and worktree (rank 15)
 
 **Problem.** The coordinator's friction log: "the server knows a request's tree hash, not its commit. The vault-report

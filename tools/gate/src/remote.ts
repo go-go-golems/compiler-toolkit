@@ -571,7 +571,7 @@ export class Remote {
     const id = this.sched.submit(spec, Date.now());
     notes.push(...this.supersession(id));
     this.emit('request', { id, what: 'submitted' });
-    this.log(`${id}: ${spec.requester} ${spec.event} ${spec.task} on ${spec.tree}${spec.config ? ` (config ${spec.config.hash}: ${spec.config.files.map(f => `${f.name}${f.local ? ' (local)' : ''}`).join(', ')})` : ''}${notes.length ? `; ${notes.join('; ')}` : ''}`);
+    this.log(`${id}: ${spec.requester} ${spec.event} ${spec.task} on ${spec.tree}${spec.config ? ` (config ${spec.config.hash}: ${spec.config.files.map(f => `${f.name}${f.local ? ' (local)' : ''}`).join(', ')})` : ''}${spec.serverCode ? `, gate code ${spec.serverCode.slice(0, 12)}` : ''}${notes.length ? `; ${notes.join('; ')}` : ''}`);
     this.pump();
     return { id, notes };
   }

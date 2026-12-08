@@ -752,6 +752,13 @@ must not run there. Each demand carries its suite as the client resolved it.
 The server's state is the scheduler's snapshot (`state/scheduler.json`, written whole at most once a second) and each
 job's item lines (`state/lines/`). A restarted server resumes from them.
 
+**`server up` keeps whatever code already runs.** With a server running it copies nothing and says so; the code in
+`gated/app/` is then still the code the server and its executors run. To run a tree's gate code (a pull request that
+changes the scheduler or the executor), `server down`, then `server up` from that tree. Every request records the gate
+code of the server that took it, and an event command says when that is not its tree's: `pr` and `integrate` refuse
+when they change the gate (cli.md, "The server's gate code"). On 2026-12-08 a `pr` of a pull request that changed
+`src/remote.ts` passed (r228) on the server and executors another worktree had started.
+
 ### 7.3 Submitting and following
 
 ```sh

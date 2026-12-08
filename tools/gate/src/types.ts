@@ -123,6 +123,9 @@ export interface RequestSpec {
   /** how many requests' worth it stands for among equal ranks (default 1): an `integrate` of three parts is 3. Fair
    * queueing orders equal start tags by work / weight (Smith's rule: the least weighted completion time) */
   weight?: number;
+  /** the gate code the server that took it runs (code.ts gateCode of its copy): set by the server at submission, never
+   * by the client; absent under --here and on a server from before CTK-033 B4 */
+  serverCode?: string;
 }
 
 export interface Policy {
@@ -295,6 +298,8 @@ export interface RequestView {
   tree: string;
   /** the hash of the configuration it was planned with (RequestSpec.config) */
   config?: string;
+  /** the gate code of the server that took it (RequestSpec.serverCode) */
+  serverCode?: string;
   state: 'active' | 'done' | 'superseded' | 'cancelled';
   /** pass: every required and recommended item passed. fail: one failed, timed out or flaked. incomplete: none
    * failed but some could not be run. null while active */

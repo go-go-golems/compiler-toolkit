@@ -55,6 +55,7 @@ import { startHere } from './here.ts';
 import { planTree } from './plan.ts';
 import type { TreePlanOptions } from './plan.ts';
 import type { DemandRecords, LogPart } from './remote.ts';
+import { codeCheck, gateCode, isGateCode } from './code.ts';
 import { render } from './render.ts';
 import type { Allowed } from './render.ts';
 import type { Arch, LedgerLine, RequestSpec, RequestView } from './types.ts';
@@ -105,6 +106,10 @@ export async function main(argv: string[]): Promise<number> {
             }
             const how = judgedNote(config, v, judged.by, false);
             if (how) lines.push(how);
+          }
+          if (v.serverCode) {
+            const mine = gateCode(join(config.root, toolIn(config.root)));
+            lines.push(`  gate code ${v.serverCode.slice(0, 12)} (the server's)${v.serverCode === mine ? '' : `; this checkout's tools/gate is ${mine.slice(0, 12)}`}`);
           }
           process.stdout.write(`${lines.join('\n')}\n`);
         }
@@ -290,7 +295,8 @@ async function submitEvent(config: Config, event: Event, argv: string[]): Promis
   const c = fwd ? await connect(fwd.path) : null;
   try {
     if (c) o.toolchains = await c.toolchains();
-    return await submitPlanned(event, o, { c, d, info, tree, detach, dry, json, label, out, extra, keep });
+    const code = c ? { server: await c.serverCode(), mine: gateCode(join(repo, toolIn(repo))), dir: toolIn(repo) } : undefined;
+    return await submitPlanned(event, o, { c, d, info, tree, detach, dry, json, label, out, extra, keep, ...(code ? { code } : {}) });
   } finally {
     c?.close();
     fwd?.close();
@@ -300,12 +306,20 @@ async function submitEvent(config: Config, event: Event, argv: string[]): Promis
 async function submitPlanned(
   event: Event,
   o: TreePlanOptions,
-  a: { c: Client | null; d?: Deployment; info: ReturnType<typeof treeInfo>; tree: string; detach: boolean; dry: boolean; json: string | undefined; label: string | undefined; out: string | undefined; extra: string[]; keep?: boolean; here?: Arch },
+  a: { c: Client | null; d?: Deployment; info: ReturnType<typeof treeInfo>; tree: string; detach: boolean; dry: boolean; json: string | undefined; label: string | undefined; out: string | undefined; extra: string[]; keep?: boolean; here?: Arch; code?: { server: string | null; mine: string; dir: string } },
 ): Promise<number> {
   const { c, d, info, tree, detach, dry, json, label, extra } = a;
   const config = o.config;
   const pl = planTree(o);
   const notes: string[] = [...pl.notes];
+  // the server's code against this tree's (CTK-033 B4): a pr that changes the gate is refused unless its own code runs
+  if (a.code) {
+    const dir = `${a.code.dir}/`;
+    const changesGate = pl.change.affected.files.some(f => f.startsWith(dir) && isGateCode(f.slice(dir.length)));
+    const check = codeCheck({ event, server: a.code.server, mine: a.code.mine, changesGate, dir: a.code.dir });
+    if (check.refuse) throw new Error(check.refuse);
+    if (check.warn) notes.push(check.warn);
+  }
   const known = Object.keys(o.toolchains ?? {});
   if (!dry) notes.push(known.length ? `fingerprints with the toolchains of ${known.join(', ')} (from ${a.here ? 'this machine' : "the server's executors"})` : "no host's toolchain is known: every fingerprint ends in `?`, and evidence is reused on this tree only");
   const stamp = { hash: config.hash, files: config.files.map(f => ({ name: f.name, local: f.local, sha256: f.sha256 })) };

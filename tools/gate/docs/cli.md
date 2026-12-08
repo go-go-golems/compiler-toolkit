@@ -161,6 +161,28 @@ would upload the tree to uu and submit 1 request(s) to the server on uu
 Without `--engines interp` the same command plans the same demand: `spec/interp` is named exactly in `--suites`, which
 asks for it. `--suites 'spec/*'` (a glob) or `--suites spec` (a prefix) only filters, and leaves it out.
 
+### The server's gate code
+
+The scheduler and the executors are the server's code, not the tree's (a job's runner is the tree's own). Before it
+plans, an event command asks the server which gate code it runs and hashes its own tree's gate directory the same way
+(`src/code.ts`). When they differ, `test`, `checkpoint` and the other events say so among the plan's notes (the
+messages' form, as `test/code.test.ts` checks it; the hashes are made up):
+
+```
+the server runs gate code 9f2c4e0b1a7d; this tree's tools/gate is 3b81d0c94e22: its scheduler and executors are not this tree's
+```
+
+`pr` and `integrate` refuse (exit 2) when the change touches the gate's code, since their verdict would come from code
+other than the branch's:
+
+```
+gate: pr: this branch changes tools/gate and the server runs other gate code 9f2c4e0b1a7d; this tree's is 3b81d0c94e22: npm run gate -- server down, then server up from this tree
+```
+
+A server from before CTK-033 does not name its code; the same messages then say `gate code it does not name`. Every
+request records the code of the server that took it (`RequestSpec.serverCode`, set by the server), which the server's
+log line for the request and `status` print. `--here` runs this tree's code by construction and checks nothing.
+
 ### Supersession
 
 A new request from the same requester for the same task and event **supersedes** the older one if it is still
@@ -246,7 +268,9 @@ every minute)`.
   submitted before CTK-033 carries no suites and is judged by this checkout's, with a note saying so.
 - **`status [ID…]`** prints the active requests and the last ended ones, or the named ones. An ended request is judged
   as `wait` judges it (by its submitted suites); when that differs from the scheduler's per-item verdict, it says so:
-  `(by its suites' expectations; the scheduler's item verdict is fail)`. `no requests` when there are none. Its
+  `(by its suites' expectations; the scheduler's item verdict is fail)`. `no requests` when there are none. A request
+  names the gate code of the server that took it, `gate code 9f2c4e0b1a7d (the server's)`, and this checkout's when
+  it differs. Its
   failure lines speak the verdict's language: a demand whose suite allows failures (`failuresAllowed`) and meets its
   minimums is one line, `realworld/lua engine=native @x64: 27 known failures (allowed; 45 passed, at least 40
   required)`, never `fail`; while the request runs, such a demand's failures print as `fail (allowed): …`. A demand
@@ -301,11 +325,15 @@ All of them exit 0, except `wait` as above, and 2 when the server cannot be reac
 
 The deployment named by the configuration's `g.server` and `g.host`s.
 
-- **`up`** copies the root `package.json`, the gate's directory and `deploy.json` (the configuration's server and
-  hosts) to `ROOT/gated/app/` of every host of the server, then starts the server on its host unless it runs. The
-  server starts its host's executor, and the executors of `sshHosts` over ssh. Exit 0 when it runs, 1 when it did not
-  start (the log's last lines are printed), 2 when copying to a host failed. When it already runs: `the server runs (pid N); \`server down\` then
-  \`server up\` to restart it with the new code`.
+- **`up`** starts the server unless it runs. It copies the root `package.json`, the gate's directory and
+  `deploy.json` (the configuration's server and hosts) to `ROOT/gated/app/` of every host of the server, then starts
+  the server on its host. The server starts its host's executor, and the executors of `sshHosts` over ssh. Exit 0 when
+  it runs, 1 when it did not start (the log's last lines are printed), 2 when copying to a host failed. When the server
+  already runs, `up` copies nothing, so `gated/app/` is always the code the server runs (an executor it starts again
+  later runs that copy): `the server runs (pid N); server up copied nothing, so uu:~/ctk-uu/gated/app is the code it
+  runs (…). To run this tree's code: server down, then server up`. The server hashes the gate's code it runs at start
+  (`src/code.ts`: every file of the gate's directory but `test/`, `docs/`, `examples/`, `sim/` and Markdown) and logs
+  it: `gated: listening on … (pid N, gate code 9f2c4e…)`.
 
   ```
   uu: the code and deploy.json (config 919e5c23a43fc157) are in ~/ctk-uu/gated/app
@@ -317,7 +345,8 @@ The deployment named by the configuration's `g.server` and `g.host`s.
 - **`down`** sends SIGTERM (the server saves its state first) and waits up to 10 s: `stopped the server (pid
   4006277); its state is in ~/ctk-uu/gated/state`, or `the server is not running`. Exit 0. The executors outlive it
   for their 30-second grace.
-- **`status`** prints whether it runs and its log's last 15 lines. Exit 0 when it runs, 1 when not.
+- **`status`** prints whether it runs, the line it logged when it started (which names its gate code), and its log's
+  last 15 lines. Exit 0 when it runs, 1 when not.
 - **`attach HOST`** runs HOST's executor over ssh from this machine and joins it to the server, until either ends or
   this process gets SIGINT, SIGTERM or SIGHUP (exit 0 for a signal, 1 otherwise). It refuses a host the server
   starts itself (one of `sshHosts`), since two executors of one host would displace each other.

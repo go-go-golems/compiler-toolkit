@@ -79,6 +79,8 @@ export async function startHere(config: Config, repo: string, tree: string, o: {
     cancel: async id => remote.cancel(id),
     hosts: async () => remote.hostsView(),
     toolchains: async () => remote.toolchains() as Partial<Record<Arch, ToolVersions>>,
+    // the scheduler and the executor are this process: this tree's code by construction, nothing to compare
+    serverCode: async () => null,
     close: () => {},
   };
   return {

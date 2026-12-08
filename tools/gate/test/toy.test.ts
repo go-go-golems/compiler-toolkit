@@ -13,7 +13,7 @@
 //     fingerprint, `pr` refuses it, and `unlink` removes it; a file outside the worktree is refused.
 
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -24,6 +24,9 @@ import { fileURLToPath } from 'node:url';
 import { haveStrace } from '../enforce.ts';
 import { listConfig, loadConfig } from '../load.ts';
 import type { RequestSpec } from '../src/types.ts';
+import { gateCode } from '../src/code.ts';
+import { Local } from '../src/local.ts';
+import { Server } from '../src/server.ts';
 
 const GATE = join(dirname(fileURLToPath(import.meta.url)), '..');
 const tmp = mkdtempSync(join(tmpdir(), 'ctk-gate-toy-'));
@@ -420,4 +423,48 @@ test('toy: a server command with an option it does not take exits 2 before it co
   const good = run(['wait', 'r766', '--json', join(repo, 'v.json')]);
   assert.doesNotMatch(good.stderr, /unknown option/);
   assert.match(good.stderr, /declares no server|nobody\.sock|ENOENT|ECONNREFUSED/, 'it went on toward the server');
+});
+
+test('toy: a pr that changes the gate is refused while the server runs other gate code; a test is warned; the same code says nothing (CTK-033 B4)', { timeout: 240_000 }, async () => {
+  const repo = toy('server-code');
+  // a server declared (its host reachable by ssh in name only: nothing here gets as far as copying to it)
+  writeFileSync(join(repo, '.gate.d/02-server.mjs'), "export default g => { g.host.replace('here', h => ({ ...h, ssh: 'nobody@nowhere.invalid' })); g.server({ host: 'here', hosts: ['here'], sshHosts: [], dir: '/tmp/none', socket: '/tmp/none.sock' }); };\n");
+  const sock = join(tmp, 'server-code.sock');
+  // the client must not block this process, which is the server
+  const run = (args: string[]) =>
+    new Promise<{ status: number | null; stderr: string }>(res => {
+      const c = spawn(process.execPath, [join(repo, 'vendor/gate/bin/gate.ts'), ...args], { cwd: repo, env: { ...process.env, NODE_TEST_CONTEXT: '', CTK_GATED_SOCKET: sock } });
+      let stderr = '';
+      c.stderr.on('data', (d: Buffer) => (stderr += d.toString()));
+      c.stdout.resume();
+      c.on('close', status => res({ status, stderr }));
+    });
+  const serve = async (code: string) => {
+    const s = new Server(new Local({ command: () => ({ argv: ['true'] }), host: { name: 'here', arch: 'x64', cores: 2 } }), sock, { code });
+    await s.listen();
+    return s;
+  };
+  const mine = gateCode(join(repo, 'vendor/gate'));
+  writeFileSync(join(repo, 'vendor/gate/src/render.ts'), `${readFileSync(join(repo, 'vendor/gate/src/render.ts'), 'utf8')}\n// this branch changes the gate\n`);
+  const changed = gateCode(join(repo, 'vendor/gate'));
+  let s = await serve(mine);
+  try {
+    const pr = await run(['pr', '--base', 'main']);
+    assert.equal(pr.status, 2, pr.stderr);
+    assert.match(pr.stderr, new RegExp(`^gate: pr: this branch changes vendor/gate and the server runs other gate code ${mine.slice(0, 12)}; this tree's is ${changed.slice(0, 12)}: npm run gate -- server down, then server up from this tree$`, 'm'));
+    const t = await run(['test', '--base', 'main']);
+    assert.match(t.stderr, new RegExp(`the server runs gate code ${mine.slice(0, 12)}; this tree's vendor/gate is ${changed.slice(0, 12)}: its scheduler and executors are not this tree's`));
+  } finally {
+    await s.close();
+  }
+  // the server runs this tree's code: no word about it, and the pr gets as far as copying the tree (which fails here)
+  s = await serve(changed);
+  try {
+    const pr = await run(['pr', '--base', 'main']);
+    assert.doesNotMatch(pr.stderr, /gate code/);
+    assert.doesNotMatch(pr.stderr, /server down, then server up/);
+    assert.match(pr.stderr, /here unreachable|the copy to here failed/, pr.stderr);
+  } finally {
+    await s.close();
+  }
 });

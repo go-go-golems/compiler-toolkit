@@ -31,6 +31,8 @@ export interface Client {
   hosts(): Promise<unknown[]>;
   /** the versions each architecture's jobs run with (remote.ts toolchains), for the planner's fingerprints */
   toolchains(): Promise<Partial<Record<Arch, ToolVersions>>>;
+  /** the gate code the server runs (code.ts), or null when it does not say (a server from before CTK-033 B4) */
+  serverCode(): Promise<string | null>;
   close(): void;
 }
 
@@ -73,6 +75,10 @@ export function connect(path: string): Promise<Client> {
         cancel: async id => void (await ask({ op: 'cancel', id })),
         hosts: async () => (await ask({ op: 'hosts' }))['hosts'] as unknown[],
         toolchains: async () => ((await ask({ op: 'toolchains' }))['toolchains'] ?? {}) as Partial<Record<Arch, ToolVersions>>,
+        serverCode: () => ask({ op: 'code' }).then(
+          m => (typeof m['code'] === 'string' ? m['code'] : null),
+          () => null, // `unknown op code`: an older server
+        ),
         close: () => socket.end(),
       }),
     );

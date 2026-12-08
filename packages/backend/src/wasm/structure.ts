@@ -52,7 +52,7 @@ type Move = { dst: number; src: AnyValue };
 
 const SIMD_KINDS: ReadonlySet<string> = new Set([...SIMD.values()].map(s => s.kind));
 const MEMORY = /^[if](32|64)\.(load|store)/;
-const REF_TYPES: ReadonlySet<string> = new Set(['funcref', 'externref']);
+const REF_TYPES: ReadonlySet<string> = new Set(['funcref', 'externref', 'exnref']);
 
 /** the Wasm instruction of a mid value (of the Wasm subset), without its operands */
 export function instrOf(v: AnyValue): Instr {

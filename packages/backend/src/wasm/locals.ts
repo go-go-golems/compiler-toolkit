@@ -16,7 +16,7 @@ import { REMAT } from './stackify.ts';
 
 type AnyFn = Fn<any>;
 
-const TYPES: readonly ValType[] = ['i32', 'i64', 'f32', 'f64', 'v128', 'funcref', 'externref'];
+const TYPES: readonly ValType[] = ['i32', 'i64', 'f32', 'f64', 'v128', 'funcref', 'externref', 'exnref'];
 
 export interface Locals {
   /** the local of each value that has one */

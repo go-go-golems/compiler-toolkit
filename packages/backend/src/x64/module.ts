@@ -69,7 +69,7 @@ export interface FunctionStats {
   slots: number;
 }
 
-const TYPE_CODE: Record<string, number> = { i32: 0x7f, i64: 0x7e, f32: 0x7d, f64: 0x7c, v128: 0x7b, funcref: 0x70, externref: 0x6f };
+const TYPE_CODE: Record<string, number> = { i32: 0x7f, i64: 0x7e, f32: 0x7d, f64: 0x7c, v128: 0x7b, funcref: 0x70, externref: 0x6f, exnref: 0x69 };
 const CONST_OP: Record<string, number> = {
   'i32.const': 0x41, 'i64.const': 0x42, 'f32.const': 0x43, 'f64.const': 0x44, 'ref.null': 0xd0, 'ref.func': 0xd2, 'global.get': 0x23,
 };

@@ -121,6 +121,25 @@ export class Global {
   }
 }
 
+/** Runtime identity for a WebAssembly exception tag. */
+export class TagInst {
+  declare type: FuncType;
+  constructor(type: FuncType) {
+    this.type = type;
+  }
+}
+
+export class WasmException extends Error {
+  declare tag: TagInst;
+  declare args: unknown[];
+  constructor(tag: TagInst, args: unknown[]) {
+    super('WebAssembly exception');
+    this.name = 'WebAssembly.Exception';
+    this.tag = tag;
+    this.args = args;
+  }
+}
+
 /** a host function: arguments and results in the IR's representation (see numeric.ts) */
 export type HostFn = (args: unknown[]) => unknown[];
 
@@ -159,7 +178,8 @@ export type Extern =
   | { kind: 'func'; value: FuncInst }
   | { kind: 'table'; value: Table }
   | { kind: 'memory'; value: Memory }
-  | { kind: 'global'; value: Global };
+  | { kind: 'global'; value: Global }
+  | { kind: 'tag'; value: TagInst };
 
 /** finds an import: by module and field name */
 export type Resolver = (module: string, name: string) => Extern | undefined;
@@ -208,6 +228,7 @@ export class Instance implements MidRuntime {
   declare tables: Table[];
   declare mems: Memory[];
   declare globals: Global[];
+  declare tags: TagInst[];
   declare elems: (Ref[] | null)[];
   declare datas: (Uint8Array | null)[];
   declare exports: Map<string, Extern>;
@@ -223,6 +244,7 @@ export class Instance implements MidRuntime {
     this.tables = [];
     this.mems = [];
     this.globals = [];
+    this.tags = [];
     this.elems = [];
     this.datas = [];
     this.exports = new Map();
@@ -365,6 +387,12 @@ export function instantiate(c: Compiled, resolve: Resolver = () => undefined): I
         inst.globals.push(g);
         break;
       }
+      case 'tag': {
+        const t = ext.value as TagInst;
+        if (!sameFuncType(t.type, m.types[im.desc.tag.type])) throw new LinkError(`incompatible import type: tag ${im.module}.${im.name}`);
+        inst.tags.push(t);
+        break;
+      }
     }
   }
   const nImported = inst.funcs.length;
@@ -372,8 +400,9 @@ export function instantiate(c: Compiled, resolve: Resolver = () => undefined): I
   for (const t of m.tables) inst.tables.push(new Table(t.elem, t.limits));
   for (const mt of m.mems) inst.mems.push(new Memory(mt.limits));
   for (const g of m.globals) inst.globals.push(new Global(g.type, inst.evalConst(g.init)));
+  for (const tag of m.tags) inst.tags.push(new TagInst(m.types[tag.type]));
   for (const e of m.exports) {
-    const space = { func: inst.funcs, table: inst.tables, memory: inst.mems, global: inst.globals, tag: [] as unknown[] }[e.kind];
+    const space = { func: inst.funcs, table: inst.tables, memory: inst.mems, global: inst.globals, tag: inst.tags }[e.kind];
     inst.exports.set(e.name, { kind: e.kind, value: space[e.index] } as Extern);
   }
   inst.elems = m.elems.map(e => e.init.map(x => inst.evalConst(x) as Ref));

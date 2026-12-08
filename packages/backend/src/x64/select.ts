@@ -89,7 +89,7 @@ const STORE_KIND: Record<string, string> = {
   'i32.store': '32', 'i64.store': '64', 'f32.store': 'f32', 'f64.store': 'f64',
   'i32.store8': '8', 'i32.store16': '16', 'i64.store8': '8', 'i64.store16': '16', 'i64.store32': '32',
 };
-const GLOBAL_KIND: Record<string, string> = { i32: 'i32', i64: 'i64', f32: 'f32', f64: 'f64', funcref: 'i64', externref: 'i64', v128: 'v128' };
+const GLOBAL_KIND: Record<string, string> = { i32: 'i32', i64: 'i64', f32: 'f32', f64: 'f64', funcref: 'i64', externref: 'i64', exnref: 'i64', v128: 'v128' };
 
 /** a precolored copy of x in register r */
 export function fixed(b: B, x: V, r: string): V {

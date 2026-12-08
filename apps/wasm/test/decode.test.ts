@@ -6,6 +6,8 @@ import { decode } from '../src/binary.ts';
 import { validate } from '../src/validate.ts';
 import { CompileError, WASM1, WASM2 } from '@go-go-golems/ctk-mid';
 import { I, wasm } from './asm.ts';
+import { encode } from '@go-go-golems/ctk-backend/wasm';
+import { compile, instantiate, TagInst } from '../src/runtime.ts';
 
 const refuses = (f: () => unknown, kind: 'malformed' | 'invalid', message: string) =>
   assert.throws(f, (e: unknown) => e instanceof CompileError && e.kind === kind && e.message.startsWith(message));
@@ -62,6 +64,22 @@ test('decodes a tag section and validates the tag type and throw operands', () =
   refuses(() => validate(invalidTag), 'invalid', 'tag type must not have results');
 });
 
+test('decodes tag imports and exports as a separate index space', () => {
+  const bytes = new Uint8Array([
+    0, 97, 115, 109, 1, 0, 0, 0,
+    1, 4, 1, 0x60, 0, 0,
+    2, 8, 1, 1, 109, 1, 116, 4, 0, 0,
+    7, 5, 1, 1, 116, 4, 0,
+  ]);
+  const m = decode(bytes);
+  assert.deepEqual(m.imports[0].desc, { kind: 'tag', tag: { type: 0 } });
+  assert.deepEqual(m.exports, [{ name: 't', kind: 'tag', index: 0 }]);
+  validate(m);
+  const t = new TagInst(m.types[0]);
+  const instance = instantiate(compile(bytes), () => ({ kind: 'tag', value: t }));
+  assert.equal(instance.export('t')?.value, t);
+});
+
 test('decodes exnref null and try_table control structure', () => {
   const exn = decode(new Uint8Array([
     0, 97, 115, 109, 1, 0, 0, 0,
@@ -82,6 +100,19 @@ test('decodes exnref null and try_table control structure', () => {
   assert.deepEqual(table.codes[0].body.map(i => i.op), ['try_table', 'end']);
   assert.deepEqual(table.codes[0].body[0].catches, []);
   validate(table);
+
+  const caught = decode(new Uint8Array([
+    0, 97, 115, 109, 1, 0, 0, 0,
+    1, 9, 2, 0x60, 0, 1, 0x7f, 0x60, 1, 0x7f, 0,
+    3, 2, 1, 0,
+    13, 3, 1, 0, 1,
+    10, 13, 1, 11, 0, 0x1f, 0x7f, 1, 0, 0, 0, 0x41, 7, 0x0b, 0x0b,
+  ]));
+  assert.deepEqual(caught.codes[0].body[0].catches, [{ kind: 'catch', tag: 0, label: 0 }]);
+  validate(caught);
+  const roundTrip = decode(encode(caught));
+  assert.deepEqual(roundTrip.tags, caught.tags);
+  assert.deepEqual(roundTrip.codes[0].body[0].catches, caught.codes[0].body[0].catches);
 });
 
 test('malformed binaries', () => {

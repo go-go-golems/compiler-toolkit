@@ -102,8 +102,18 @@ class CodeValidator {
   popCtrl(): Ctrl {
     if (!this.ctrls.length) throw invalid('type mismatch');
     const frame = this.ctrls[this.ctrls.length - 1];
-    this.popVals(frame.end);
-    if (this.vals.length !== frame.height) throw invalid('type mismatch');
+    const legacy = frame.op === 'try' || frame.op === 'catch' || frame.op === 'catch_all';
+    const stack = legacy ? this.vals.slice(frame.height) : [];
+    try {
+      this.popVals(frame.end);
+    } catch (error) {
+      if (legacy) throw invalid(`type mismatch: instruction requires [${frame.end.join(' ')}] but stack has [${stack.join(' ')}]`);
+      throw error;
+    }
+    if (this.vals.length !== frame.height) {
+      if (legacy) throw invalid(`type mismatch: block requires [${frame.end.join(' ')}] but stack has [${stack.join(' ')}]`);
+      throw invalid('type mismatch');
+    }
     this.ctrls.pop();
     return frame;
   }
@@ -260,8 +270,8 @@ class CodeValidator {
         return;
       }
       case 'rethrow': {
-        const label = this.label(ins.x!);
-        if (label.op !== 'catch' && label.op !== 'catch_all') throw invalid('rethrow requires a catch label');
+        const label = this.ctrls[this.ctrls.length - 1 - ins.x!];
+        if (label?.op !== 'catch' && label?.op !== 'catch_all') throw invalid('invalid rethrow label');
         this.unreachable();
         return;
       }

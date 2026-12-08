@@ -110,3 +110,24 @@
 - **What I expected:** The legacy compiler milestone and the clang reference checkpoint would keep running independently.
 - **Cost:** The first checkpoint lost its independent verdict. r644 contains the same compiler changes and the reference suites. Waiting for that verdict before submitting the next checkpoint under the same task.
 - **Severity:** slowed
+
+## 2026-12-08T06:42:48Z Legacy fixture paths have an extra core directory
+- **Command:** `curl -fsSL https://raw.githubusercontent.com/WebAssembly/spec/4be0857b2e017869ed4c1e7e834a08bdada5caf8/test/legacy/exceptions/$name.wast -o /tmp/ctk032a-legacy-wast/legacy_$name.wast` for rethrow, throw, try_catch, and try_delegate.
+- **What happened:** `curl: (22) The requested URL returned error: 404` for each script.
+- **What I expected:** The legacy fixtures immediately under test/legacy/exceptions.
+- **Cost:** Retried with the core subdirectory shown by the repository API.
+- **Severity:** annoyed
+
+## 2026-12-08T06:43:04Z wasm-tools cannot parse the legacy folded syntax
+- **Command:** `/tmp/ctk032a-wasm-tools/wasm-tools json-from-wast /tmp/ctk032a-legacy-wast/legacy_$name.wast --wasm-dir /tmp/ctk032a-legacy-bin -o /tmp/ctk032a-legacy-bin/legacy_$name.json`
+- **What happened:** `error: unknown operator or unexpected token` at `(do` in rethrow:9, throw:26, try_catch:27, and try_delegate:9.
+- **What I expected:** The converter could assemble the archived syntax used by the upstream legacy tests.
+- **Cost:** Looking for a pinned assembler that accepts legacy folded instructions.
+- **Severity:** slowed
+
+## 2026-12-08T06:47:00Z Clang reference imports an unresolved setjmp helper
+- **Command:** `npm run gate -- checkpoint --base 203187b76a1b --engines eh-interp --detach` (r644)
+- **What happened:** The xz and MicroPython reference items reported `engine error: ctkc-wasi: unknown import env.saveSetjmp`.
+- **What I expected:** Linking pinned wasi-libc's libsetjmp would satisfy the clang 18 generated runtime symbols.
+- **Cost:** The 16 xz tuktests and 389 MicroPython reference items could not start. Inspecting clang 18's emitted helper ABI.
+- **Severity:** slowed

@@ -159,7 +159,7 @@ test('legacy catches, rethrow and delegate use the same exception edges', () => 
   const inst = instantiate(compiled);
   for (const name of ['payload', 'delegate', 'rethrow', 'plain']) assert.deepEqual(inst.invoke(name, []), [42], name);
   const bad = wasm({ types: [[[], []]], funcs: [{ type: 0, body: [[0x09, 0]] }] });
-  assert.throws(() => compile(bad), /rethrow requires a catch label/);
+  assert.throws(() => compile(bad), /invalid rethrow label/);
 });
 
 

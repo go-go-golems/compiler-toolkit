@@ -7,7 +7,7 @@ import { buildHost } from '@go-go-golems/ctk-wasm/native';
 import { runScriptNative } from '../../../../../../apps/wasm/src/spec/native.ts';
 import { runScript } from '../../../../../../apps/wasm/src/spec/runner.ts';
 import type { Command } from '../../../../../../apps/wasm/src/spec/runner.ts';
-import { dataName, fetchData, scripts } from './01-eh-data.ts';
+import { dataName, fetchData, runLegacyTool, scripts } from './01-eh-data.ts';
 
 const [engine, thirdParty, work] = process.argv.slice(2);
 if (engine === '--list-items') {
@@ -28,13 +28,22 @@ if (engine === '--list-items') {
     for (const c of commands) {
       if (c.type !== 'assert_malformed' || c.module_type !== 'text') continue;
       r.skipped--;
-      try {
-        execFileSync(join(dir, 'wasm-tools'), ['parse', join(dir, c.filename!), '-o', '/dev/null'], { stdio: 'pipe' });
+      let status: number;
+      if (name.startsWith('legacy_')) {
+        status = runLegacyTool(dir, 'wat2wasm', ['--enable-all', '--no-check', c.filename!, '-o', '/output/malformed.wasm'], work);
+      } else {
+        try {
+          execFileSync(join(dir, 'wasm-tools'), ['parse', join(dir, c.filename!), '-o', '/dev/null'], { stdio: 'pipe' });
+          status = 0;
+        } catch (error) {
+          if (typeof error !== 'object' || error === null || !('status' in error) || typeof error.status !== 'number') throw error;
+          status = error.status;
+        }
+      }
+      if (status === 1) r.passed++;
+      else {
         r.failed++;
-        r.failures.push(`${name}:${c.line}: malformed text accepted by wasm-tools`);
-      } catch (error) {
-        if (typeof error === 'object' && error !== null && 'status' in error && error.status === 1) r.passed++;
-        else throw error;
+        r.failures.push(`${name}:${c.line}: expected malformed text, assembler exited ${status}`);
       }
     }
     const failed = r.failed + r.skipped + r.unsupported + r.mismatches;

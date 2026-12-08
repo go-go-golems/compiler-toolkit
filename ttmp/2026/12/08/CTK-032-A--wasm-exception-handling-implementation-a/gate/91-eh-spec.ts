@@ -29,7 +29,8 @@ export default (g: GateConfig) => {
       inputs: { own: ['package.json', 'src/**'], paths: [fetch, run], tools: interp ? ['node'] : ['node', 'cc'] },
       // A branch-local fetch is absent from the shared server deployment's data capabilities.
       // The runner fetches and verifies the pins before execution. The pin script is an explicit input.
-      expect: { tag: { min: 12 }, throw: { min: 13 }, throw_ref: { min: 22 }, try_table: { min: 72 } },
+      expect: { tag: { min: 12 }, throw: { min: 13 }, throw_ref: { min: 22 }, try_table: { min: 72 },
+        legacy_rethrow: { min: 16 }, legacy_throw: { min: 11 }, legacy_try_catch: { min: 42 }, legacy_try_delegate: { min: 26 } },
       tiers: ['full'],
     });
   }

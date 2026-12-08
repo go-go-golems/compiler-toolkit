@@ -25,6 +25,7 @@ import { COMPILER_RT, sourceDir, thirdParty, WASI_LIBC } from './fetch.ts';
 import { ARCHIVES, PROGRAM_DEFINES, START } from './library.ts';
 
 const run = promisify(execFile);
+const legacySjLj = fileURLToPath(new URL('./reference-sjlj.c', import.meta.url));
 
 /** clang: $CLANG, else clang-18 or clang, whichever runs */
 export function clang(): string {
@@ -72,8 +73,8 @@ export interface ClangReference {
   /**
    * clang's flags for a program's sources: the target, the sysroot, the macros ctk-c's programs get, and
    * `-mllvm -wasm-enable-sjlj`, without which wasi-libc's <setjmp.h> is an #error (its documented way in; a program
-   * that only includes it compiles to the same code. Programs that use setjmp link wasi-libc's libsetjmp,
-   * which uses the legacy exception instructions emitted by clang 18.)
+   * that only includes it compiles to the same code). Programs that use setjmp link wasi-libc's libsetjmp.
+   * Clang 18 uses the table helpers in reference-sjlj.c and emits legacy exception instructions.
    */
   cflags: string[];
   /** rust-lld's arguments after the program's objects: the start file, the library in ctk-c's archive order, builtins */
@@ -96,6 +97,7 @@ function key(cc: string): string {
   h.update(`${WASI_LIBC.name} ${WASI_LIBC.sha256} ${COMPILER_RT.name} ${COMPILER_RT.sha256}\n`);
   h.update(execFileSync(cc, ['--version'], { encoding: 'utf8' }));
   h.update(readFileSync(fileURLToPath(import.meta.url)));
+  h.update(readFileSync(legacySjLj));
   return h.digest('hex').slice(0, 20);
 }
 
@@ -172,6 +174,8 @@ export async function clangReference(opts: { jobs?: number; log?: (s: string) =>
         refused.push(`${f}: ${String((e as { stderr?: string }).stderr ?? e).split('\n')[0]}`);
       }
     });
+    await run(cc, ['--target=wasm32-wasip1', `--sysroot=${join(tmp, 'sysroot')}`, '-O2', '-std=c11',
+      '-fvisibility=hidden', '-c', legacySjLj, '-o', join(out, 'reference-sjlj.o')]);
     writeFileSync(join(tmp, 'builtins-refused.txt'), refused.sort().join('\n') + '\n');
     writeFileSync(join(tmp, 'done'), `${cc}\n`);
     try {
